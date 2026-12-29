@@ -441,6 +441,8 @@ const RELEASED: &[(&str, &str)] = &[
     (crate::SecurityReason::CannotDeleteDefaultAdmin.code(), "SECURITY_CANNOT_DELETE_DEFAULT_ADMIN"),
     (crate::SecurityReason::CannotDeleteLastFullAdministrator.code(), "SECURITY_CANNOT_DELETE_LAST_FULL_ADMINISTRATOR"),
     (crate::SecurityReason::CannotResetOwnAuthenticationFactors.code(), "SECURITY_CANNOT_RESET_OWN_AUTHENTICATION_FACTORS"),
+    (crate::SecurityReason::TargetOutranksActor.code(), "SECURITY_TARGET_OUTRANKS_ACTOR"),
+    (crate::SecurityReason::GrantExceedsActor.code(), "SECURITY_GRANT_EXCEEDS_ACTOR"),
     (crate::SecurityReason::EncryptedBackupHeaderTruncated.code(), "SECURITY_ENCRYPTED_BACKUP_HEADER_TRUNCATED"),
     (crate::SecurityReason::EncryptedBackupVersionUnsupported.code(), "SECURITY_ENCRYPTED_BACKUP_VERSION_UNSUPPORTED"),
     (crate::SecurityReason::EncryptedBackupMetadataHeaderTruncated.code(), "SECURITY_ENCRYPTED_BACKUP_METADATA_HEADER_TRUNCATED"),

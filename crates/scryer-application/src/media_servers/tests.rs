@@ -1469,6 +1469,40 @@ async fn media_server_update_rejects_adding_non_empty_default_grants_even_when_a
     assert_unauthorized(error);
 }
 
+/// New users get what a connection gives them, so its editor gives no
+/// permission they do not hold; what it already gave can stay.
+#[tokio::test]
+async fn media_server_defaults_give_nothing_the_editor_does_not_hold() {
+    let app = app_with_connection(grant_bearing_jellyfin_connection());
+    let mut patch = empty_update_patch("jellyfin-main");
+    patch.default_app_permissions = Some(AppPermissionMask::from_permissions([
+        AppPermission::ManageCatalogSettings,
+        AppPermission::ManageUsers,
+    ]));
+    let refused = app
+        .update_media_server_connection(&permission_manager_user(), patch.clone())
+        .await
+        .expect_err("the editor does not hold ManageUsers");
+    assert_eq!(
+        refused.reason(),
+        Some(crate::SecurityReason::GrantExceedsActor.code())
+    );
+
+    patch.default_app_permissions = Some(AppPermissionMask::from_permissions([
+        AppPermission::ManageCatalogSettings,
+        AppPermission::ManageSystemSettings,
+    ]));
+    let updated = app
+        .update_media_server_connection(&permission_manager_user(), patch)
+        .await
+        .expect("held or already given permissions are accepted");
+    assert!(
+        updated
+            .default_app_permissions
+            .contains(AppPermissionMask::MANAGE_SYSTEM_SETTINGS)
+    );
+}
+
 #[tokio::test]
 async fn media_server_update_allows_permission_manager_to_activate_preserved_grants() {
     let mut connection = grant_bearing_jellyfin_connection();

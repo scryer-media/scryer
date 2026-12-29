@@ -3789,6 +3789,10 @@ const nb: LocaleDictionary = {
     "Du kan ikke fjerne din egen tilgang til å administrere brukere eller tillatelser.",
   "error.reason.SECURITY_CANNOT_RESET_OWN_AUTHENTICATION_FACTORS":
     "Du kan ikke tilbakestille dine egne autentiseringsfaktorer.",
+  "error.reason.SECURITY_GRANT_EXCEEDS_ACTOR":
+    "Du kan bare gi tillatelser du selv har.",
+  "error.reason.SECURITY_TARGET_OUTRANKS_ACTOR":
+    "Denne brukeren har tillatelser du ikke har, så du kan ikke administrere kontoen.",
   "error.reason.SECURITY_CANNOT_RESOLVE_BACKUP_DOWNLOAD_SIGNING_KEY_ACTOR":
     "Kan ikke slå opp signeringsnøkkelen for nedlasting av sikkerhetskopi for denne brukeren.",
   "error.reason.SECURITY_CANNOT_RESOLVE_RELEASE_CANDIDATE_SIGNING_KEY_ACTOR":

@@ -48,7 +48,7 @@ fn everywhere(set: &PermissionSet) -> LibraryPermissionMask {
 /// grants on every library. Masks are added as stored: every check expands
 /// what a mask implies, and expanding a union expands each part, so a user
 /// in no group keeps exactly the masks stored for them.
-fn build_authorization(sets: &UserPermissionSets) -> UserAuthorization {
+pub(super) fn build_authorization(sets: &UserPermissionSets) -> UserAuthorization {
     let own_default = everywhere(&sets.own);
     let group_default = everywhere(&sets.groups);
     let library_ids = sets
@@ -112,13 +112,32 @@ fn with_stored_authorization(mut user: User, stored: UserAuthorization) -> User 
     user
 }
 
-pub(super) fn permission_allows_app_library_override(permission: LibraryPermission) -> bool {
+fn permission_allows_app_library_override(permission: LibraryPermission) -> bool {
     !matches!(
         permission,
         LibraryPermission::Request
             | LibraryPermission::AutoApproveRequests
             | LibraryPermission::ManageTitles
     )
+}
+
+/// Everything a stored library mask holds in effect: what it implies, and
+/// what Manage Catalog Settings gives on every library.
+pub(super) fn held_library_mask(
+    app: AppPermissionMask,
+    stored: LibraryPermissionMask,
+) -> LibraryPermissionMask {
+    let mut mask = stored.with_request_shadowing();
+    if app.contains(AppPermissionMask::MANAGE_CATALOG_SETTINGS) {
+        mask.insert(LibraryPermissionMask::from_permissions(
+            administrator_authorization()
+                .default_library
+                .to_permissions()
+                .into_iter()
+                .filter(|permission| permission_allows_app_library_override(*permission)),
+        ));
+    }
+    mask
 }
 
 /// The one rule for library access.
@@ -314,6 +333,76 @@ impl AppUseCase {
         } else {
             self.load_user_authorization(actor).await
         }
+    }
+
+    /// What this caller may give; `None` when nothing is above them.
+    pub(crate) async fn grant_limit_for(
+        &self,
+        actor: &User,
+    ) -> AppResult<Option<super::guard::GrantLimit>> {
+        Ok(super::guard::GrantLimit::of(
+            actor.id.clone(),
+            self.authorization_for_actor(actor).await?,
+        ))
+    }
+
+    /// Refuses unless the actor holds everything the target user holds,
+    /// their groups included. Every operation on another user's
+    /// credentials, factors, sign-in methods, login status or existence asks
+    /// this after the actor's own permission check; a change to their
+    /// permissions or groups is checked inside its own write. Someone acting on
+    /// themself passes; the operation's own rules decide there. One read of
+    /// the target's stored permissions, never a cached one.
+    pub(crate) async fn require_may_manage_user(
+        &self,
+        actor: &User,
+        target_user_id: &str,
+    ) -> AppResult<()> {
+        if actor.id == target_user_id {
+            return Ok(());
+        }
+        let Some(limit) = self.grant_limit_for(actor).await? else {
+            return Ok(());
+        };
+        // A user with no stored set is absent, and holds nothing.
+        limit.check_rank(
+            &self
+                .user_permission_sets(&[target_user_id.to_string()])
+                .await?,
+        )
+    }
+
+    /// Refuses unless the actor holds everything `after` grants beyond
+    /// `before`: a new user's own set, or what a setting gives new users.
+    pub(crate) async fn require_may_grant(
+        &self,
+        actor: &User,
+        before: &PermissionSet,
+        after: &PermissionSet,
+    ) -> AppResult<()> {
+        match self.grant_limit_for(actor).await? {
+            Some(limit) => limit.check_set(before, after),
+            None => Ok(()),
+        }
+    }
+
+    /// Refuses unless the actor holds everything each of these groups
+    /// grants. Asked before a setting starts leading people into them.
+    pub(super) async fn require_may_grant_groups(
+        &self,
+        actor: &User,
+        group_ids: &[String],
+    ) -> AppResult<()> {
+        if group_ids.is_empty() {
+            return Ok(());
+        }
+        let Some(limit) = self.grant_limit_for(actor).await? else {
+            return Ok(());
+        };
+        let groups = self.permission_groups_by_ids(group_ids).await?;
+        groups
+            .iter()
+            .try_for_each(|group| limit.check_set(&PermissionSet::default(), &group.permissions))
     }
 
     pub async fn require_app_permission(

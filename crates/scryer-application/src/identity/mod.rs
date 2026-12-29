@@ -43,7 +43,7 @@ pub use callers::{
 pub(crate) use callers::{
     keep_sign_in_place, mark_signed_in_with, session_sign_in_of, single_sign_on_person,
 };
-pub use guard::{AccessGuard, AdminCensus, AdminCensusEntry};
+pub use guard::{AccessGuard, AdminCensus, AdminCensusEntry, GrantLimit, GrantedSets};
 pub(crate) use guard::{GuardRefusals, admin_guard};
 pub(crate) use key_limits::set_key_limit;
 pub use key_limits::{everything_held_by, never_on_a_key};
@@ -157,6 +157,79 @@ pub enum AccessChange {
     UnlinkOidcIdentity {
         account_id: String,
     },
+}
+
+/// Whose permissions a change sets.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GrantScope<'a> {
+    /// These users' effective permissions.
+    Users(&'a [String]),
+    /// What this group grants, to its members now and later.
+    Group(&'a str),
+    /// The change sets nobody's permissions here.
+    Nothing,
+}
+
+impl AccessChange {
+    /// Whose permissions this change sets, so the store reads only those to
+    /// check the change against what its actor holds. The actor must hold
+    /// everything each of these users holds.
+    pub fn grant_scope(&self) -> GrantScope<'_> {
+        match self {
+            Self::CreateGroup { group_id, .. } | Self::UpdateGroup { group_id, .. } => {
+                GrantScope::Group(group_id)
+            }
+            Self::AddGroupMembers { user_ids, .. } | Self::RemoveGroupMembers { user_ids, .. } => {
+                GrantScope::Users(user_ids)
+            }
+            Self::SetUserManualGroups { user_id, .. }
+            | Self::SetUserAppPermissions { user_id, .. }
+            | Self::SetUserLibraryPermissions { user_id, .. }
+            | Self::SetUserPermissions { user_id, .. }
+            | Self::SyncOidcMemberships { user_id, .. } => {
+                GrantScope::Users(std::slice::from_ref(user_id))
+            }
+            // A mapping gives a membership only at a later sign-in; the
+            // groups it leads to are checked when it is saved.
+            Self::DeleteGroup { .. }
+            | Self::SetUserLoginStatus { .. }
+            | Self::DeleteUser { .. }
+            | Self::SetOidcGroupMappings { .. }
+            | Self::DeleteOidcProvider { .. }
+            | Self::ChangeOidcIssuer { .. }
+            | Self::UnlinkOidcIdentity { .. } => GrantScope::Nothing,
+        }
+    }
+
+    /// The group whose members' permissions this change alters through the
+    /// group itself, given what the group grants now. The actor must hold
+    /// everything each member holds. A new name or description alters
+    /// nobody's permissions.
+    pub fn regrouped_members(&self, granted_now: &PermissionSet) -> Option<&str> {
+        match self {
+            Self::UpdateGroup { group_id, group } => {
+                (group.permissions.clone().normalized_for_storage() != *granted_now)
+                    .then_some(group_id)
+            }
+            Self::DeleteGroup { group_id } => Some(group_id),
+            // A new group has no members.
+            Self::CreateGroup { .. }
+            | Self::AddGroupMembers { .. }
+            | Self::RemoveGroupMembers { .. }
+            | Self::SetUserManualGroups { .. }
+            | Self::SetUserAppPermissions { .. }
+            | Self::SetUserLibraryPermissions { .. }
+            | Self::SetUserPermissions { .. }
+            | Self::SetUserLoginStatus { .. }
+            | Self::DeleteUser { .. }
+            | Self::SyncOidcMemberships { .. }
+            | Self::SetOidcGroupMappings { .. }
+            | Self::DeleteOidcProvider { .. }
+            | Self::ChangeOidcIssuer { .. }
+            | Self::UnlinkOidcIdentity { .. } => None,
+        }
+        .map(String::as_str)
+    }
 }
 
 /// What an applied [`AccessChange`] touched.
@@ -276,7 +349,9 @@ pub trait AccessRepository: Send + Sync {
     /// Apply one change and check `guard` against the administrators before
     /// and after it, in the same write. A refusal from the guard leaves
     /// nothing changed. Two changes never pass the guard against the same
-    /// starting state.
+    /// starting state. When the guard has a grant limit, the sets in the
+    /// change's [`GrantScope`] are read before and after and checked too, and
+    /// so is the rank of everyone whose permissions the change alters.
     async fn apply_access_change(
         &self,
         change: AccessChange,
@@ -386,7 +461,9 @@ impl AppUseCase {
 
     /// Apply one access change under the administrator guard, then close the
     /// live connections of every user it affected. Every change to who holds
-    /// what goes through here.
+    /// what goes through here. A change an actor makes gives nobody a
+    /// permission the actor does not hold, unless they had it already, and
+    /// alters the permissions of nobody else who holds more than the actor.
     ///
     /// The guard counts administrators who can sign in with a password while
     /// form login is on in saved settings, or when `form_login_enabled` says
@@ -402,11 +479,17 @@ impl AppUseCase {
     ) -> AppResult<AccessChangeOutcome> {
         let form_login_enabled =
             form_login_enabled || self.load_security_settings().await?.form_login_enabled;
+        // Scryer's own changes have no actor and no limit.
+        let grant_limit = match actor {
+            Some(actor) => self.grant_limit_for(actor).await?,
+            None => None,
+        };
         let guard = admin_guard(
             actor.map(|actor| actor.id.clone()),
             form_login_enabled,
             refusals,
-        );
+        )
+        .with_grant_limit(grant_limit);
         let outcome = self
             .services
             .identity

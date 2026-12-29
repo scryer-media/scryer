@@ -101,11 +101,12 @@ pub mod source_import;
 pub use grabbed_file_names::GrabbedFileName;
 pub use identity::{
     AccessChange, AccessChangeOutcome, AccessGuard, AccessRepository, AdminCensus, AdmittedKey,
-    CallerCredential, CallerRequestFacts, ConnectionRevoker, GroupDraft, GroupListEntry,
-    GroupListParts, GroupMember, GroupMemberPage, GroupPage, IdentifiedCaller, MemberListParts,
-    NullAccessRepository, OAuthAuthorizer, OAuthAuthorizerCredential, OAuthAuthorizerRefusal,
-    UserGroupMembership, UserPermissionSets, WorkOwner, is_api_key_credential,
-    restrict_to_api_key_access, restrict_to_oauth_access, same_permissions,
+    CallerCredential, CallerRequestFacts, ConnectionRevoker, GrantLimit, GrantScope, GrantedSets,
+    GroupDraft, GroupListEntry, GroupListParts, GroupMember, GroupMemberPage, GroupPage,
+    IdentifiedCaller, MemberListParts, NullAccessRepository, OAuthAuthorizer,
+    OAuthAuthorizerCredential, OAuthAuthorizerRefusal, UserGroupMembership, UserPermissionSets,
+    WorkOwner, is_api_key_credential, restrict_to_api_key_access, restrict_to_oauth_access,
+    same_permissions,
 };
 mod health;
 mod helpers;

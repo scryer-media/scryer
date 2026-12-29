@@ -8,8 +8,8 @@ use chrono::Utc;
 use scryer_application::identity::refusal;
 use scryer_application::{
     AccessChange, AccessChangeOutcome, AccessGuard, AccessRepository, AdminCensus, AppError,
-    AppResult, GroupDraft, GroupListEntry, GroupListParts, GroupMember, GroupMemberPage, GroupPage,
-    MemberListParts, UserGroupMembership, UserPermissionSets,
+    AppResult, GrantScope, GrantedSets, GroupDraft, GroupListEntry, GroupListParts, GroupMember,
+    GroupMemberPage, GroupPage, MemberListParts, UserGroupMembership, UserPermissionSets,
 };
 use scryer_domain::{
     AppPermissionMask, GroupMembershipSource, Id, LibraryPermissionMask, PermissionGroup,
@@ -1113,30 +1113,32 @@ async fn unlink_oidc_identity_tx(
     Ok(user_set_outcome(&user_id, memberships > 0))
 }
 
-#[async_trait]
-impl AccessRepository for UserStore {
-    async fn permission_sets_for_users(
-        &self,
-        user_ids: &[String],
-    ) -> AppResult<HashMap<String, UserPermissionSets>> {
-        let ids = distinct_ids(user_ids);
-        let mut sets: HashMap<String, UserPermissionSets> = HashMap::new();
-        fn side<'a>(
-            sets: &'a mut HashMap<String, UserPermissionSets>,
-            row: &SqlRow,
-        ) -> AppResult<&'a mut PermissionSet> {
-            let entry = sets.entry(row.text("user_id")?).or_default();
-            Ok(if row.i64("own")? == 1 {
-                &mut entry.own
-            } else {
-                &mut entry.groups
-            })
-        }
-        for chunk in ids.chunks(USER_ID_BATCH) {
-            let marks = placeholders(chunk.len());
-            let mut args = text_args(chunk);
-            args.extend(text_args(chunk));
-            let sql = format!(
+/// The two reads of some users' own sets and their groups' sets.
+struct UserSetsRead {
+    masks: String,
+    libraries: String,
+    args: Vec<SqlArg>,
+}
+
+impl UserSetsRead {
+    fn of(chunk: &[String]) -> Self {
+        Self::matching(&placeholders(chunk.len()), text_args(chunk))
+    }
+
+    /// Everyone belonging to this group, by hand or through a provider.
+    fn of_members(group_id: &str) -> Self {
+        Self::matching(
+            "SELECT member.user_id FROM permission_group_members member
+              WHERE member.group_id = {}",
+            vec![SqlArg::Text(group_id.to_string())],
+        )
+    }
+
+    /// The users `marks` lists inside `IN (...)`, which takes `args`.
+    fn matching(marks: &str, args: Vec<SqlArg>) -> Self {
+        let args = [args.clone(), args].concat();
+        Self {
+            masks: format!(
                 "SELECT s.user_id AS user_id, 1 AS own,
                         s.app_permission_mask, s.all_libraries_permission_mask
                    FROM permission_sets s
@@ -1147,14 +1149,8 @@ impl AccessRepository for UserStore {
                    FROM permission_group_members m
                    JOIN permission_sets s ON s.group_id = m.group_id
                   WHERE m.user_id IN ({marks})"
-            );
-            for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
-                let set = side(&mut sets, &row)?;
-                set.app.insert(app_mask(&row, "app_permission_mask")?);
-                set.all_libraries
-                    .insert(library_mask(&row, "all_libraries_permission_mask")?);
-            }
-            let sql = format!(
+            ),
+            libraries: format!(
                 "SELECT s.user_id AS user_id, 1 AS own, l.library_id, l.permission_mask
                    FROM permission_sets s
                    JOIN permission_set_libraries l ON l.set_id = s.id
@@ -1165,15 +1161,102 @@ impl AccessRepository for UserStore {
                    JOIN permission_sets s ON s.group_id = m.group_id
                    JOIN permission_set_libraries l ON l.set_id = s.id
                   WHERE m.user_id IN ({marks})"
-            );
-            for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
-                let mask = library_mask(&row, "permission_mask")?;
-                side(&mut sets, &row)?
-                    .libraries
-                    .entry(row.text("library_id")?)
-                    .or_default()
-                    .insert(mask);
+            ),
+            args,
+        }
+    }
+
+    async fn fetch_tx(
+        &self,
+        tx: &mut SqlTx<'_>,
+        sets: &mut HashMap<String, UserPermissionSets>,
+    ) -> AppResult<()> {
+        let rows = SqlRuntime::fetch_all(SqlExec::Tx(tx), &self.masks, &self.args).await?;
+        add_user_masks(sets, &rows)?;
+        let rows = SqlRuntime::fetch_all(SqlExec::Tx(tx), &self.libraries, &self.args).await?;
+        add_user_libraries(sets, &rows)
+    }
+}
+
+/// The set a [`UserSetsRead`] row adds to: the user's own, or their groups'.
+fn row_set<'a>(
+    sets: &'a mut HashMap<String, UserPermissionSets>,
+    row: &SqlRow,
+) -> AppResult<&'a mut PermissionSet> {
+    let entry = sets.entry(row.text("user_id")?).or_default();
+    Ok(if row.i64("own")? == 1 {
+        &mut entry.own
+    } else {
+        &mut entry.groups
+    })
+}
+
+fn add_user_masks(
+    sets: &mut HashMap<String, UserPermissionSets>,
+    rows: &[SqlRow],
+) -> AppResult<()> {
+    for row in rows {
+        let set = row_set(sets, row)?;
+        set.app.insert(app_mask(row, "app_permission_mask")?);
+        set.all_libraries
+            .insert(library_mask(row, "all_libraries_permission_mask")?);
+    }
+    Ok(())
+}
+
+fn add_user_libraries(
+    sets: &mut HashMap<String, UserPermissionSets>,
+    rows: &[SqlRow],
+) -> AppResult<()> {
+    for row in rows {
+        let mask = library_mask(row, "permission_mask")?;
+        row_set(sets, row)?
+            .libraries
+            .entry(row.text("library_id")?)
+            .or_default()
+            .insert(mask);
+    }
+    Ok(())
+}
+
+/// The sets a change sets, as they are now in the write.
+async fn read_granted_sets_tx(tx: &mut SqlTx<'_>, scope: GrantScope<'_>) -> AppResult<GrantedSets> {
+    let mut granted = GrantedSets::default();
+    match scope {
+        GrantScope::Users(user_ids) => {
+            for chunk in distinct_ids(user_ids).chunks(USER_ID_BATCH) {
+                UserSetsRead::of(chunk)
+                    .fetch_tx(tx, &mut granted.users)
+                    .await?;
             }
+        }
+        GrantScope::Group(group_id) => {
+            granted.group = read_set_tx(tx, SetOwner::Group(group_id)).await?;
+        }
+        GrantScope::Nothing => {}
+    }
+    Ok(granted)
+}
+
+#[async_trait]
+impl AccessRepository for UserStore {
+    async fn permission_sets_for_users(
+        &self,
+        user_ids: &[String],
+    ) -> AppResult<HashMap<String, UserPermissionSets>> {
+        let mut sets = HashMap::new();
+        for chunk in distinct_ids(user_ids).chunks(USER_ID_BATCH) {
+            let read = UserSetsRead::of(chunk);
+            let exec = self.datastore.read_exec();
+            add_user_masks(
+                &mut sets,
+                &SqlRuntime::fetch_all(exec, &read.masks, &read.args).await?,
+            )?;
+            let exec = self.datastore.read_exec();
+            add_user_libraries(
+                &mut sets,
+                &SqlRuntime::fetch_all(exec, &read.libraries, &read.args).await?,
+            )?;
         }
         Ok(sets)
     }
@@ -1412,9 +1495,28 @@ impl AccessRepository for UserStore {
                     .await?;
                 }
                 let before = read_admin_census(SqlExec::Tx(tx)).await?;
+                let granted_before = match guard.grant_limit() {
+                    Some(limit) => {
+                        let granted = read_granted_sets_tx(tx, change.grant_scope()).await?;
+                        limit.check_rank(&granted.users)?;
+                        if let Some(group_id) = change.regrouped_members(&granted.group) {
+                            let mut members = HashMap::new();
+                            UserSetsRead::of_members(group_id)
+                                .fetch_tx(tx, &mut members)
+                                .await?;
+                            limit.check_rank(&members)?;
+                        }
+                        Some(granted)
+                    }
+                    None => None,
+                };
                 let outcome = apply_change_tx(tx, &change).await?;
                 let after = read_admin_census(SqlExec::Tx(tx)).await?;
-                guard(&before, &after)?;
+                guard.check_administrators(&before, &after)?;
+                if let (Some(limit), Some(granted_before)) = (guard.grant_limit(), granted_before) {
+                    let granted_after = read_granted_sets_tx(tx, change.grant_scope()).await?;
+                    limit.check(&granted_before, &granted_after)?;
+                }
                 Ok(outcome)
             })
         })

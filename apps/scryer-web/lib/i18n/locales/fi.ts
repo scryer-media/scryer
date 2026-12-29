@@ -3785,6 +3785,10 @@ const fi: LocaleDictionary = {
     "Et voi poistaa omaa käyttäjien hallinnan tai oikeuksien hallinnan oikeuttasi.",
   "error.reason.SECURITY_CANNOT_RESET_OWN_AUTHENTICATION_FACTORS":
     "Et voi nollata omia todennustekijöitäsi.",
+  "error.reason.SECURITY_GRANT_EXCEEDS_ACTOR":
+    "Voit antaa vain oikeuksia, jotka sinulla itselläsi on.",
+  "error.reason.SECURITY_TARGET_OUTRANKS_ACTOR":
+    "Tällä käyttäjällä on oikeuksia, joita sinulla ei ole, joten et voi hallita hänen tiliään.",
   "error.reason.SECURITY_CANNOT_RESOLVE_BACKUP_DOWNLOAD_SIGNING_KEY_ACTOR":
     "Varmuuskopion latauksen allekirjoitusavainta ei voi selvittää tälle käyttäjälle.",
   "error.reason.SECURITY_CANNOT_RESOLVE_RELEASE_CANDIDATE_SIGNING_KEY_ACTOR":

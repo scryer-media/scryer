@@ -3781,6 +3781,10 @@ const uk: LocaleDictionary = {
     "Неможливо вилучити власний доступ до керування користувачами чи дозволами.",
   "error.reason.SECURITY_CANNOT_RESET_OWN_AUTHENTICATION_FACTORS":
     "Неможливо скинути власні фактори автентифікації.",
+  "error.reason.SECURITY_GRANT_EXCEEDS_ACTOR":
+    "Можна надавати лише дозволи, які маєте ви самі.",
+  "error.reason.SECURITY_TARGET_OUTRANKS_ACTOR":
+    "Цей користувач має дозволи, яких немає у вас, тому ви не можете керувати його обліковим записом.",
   "error.reason.SECURITY_CANNOT_RESOLVE_BACKUP_DOWNLOAD_SIGNING_KEY_ACTOR":
     "Не вдалося визначити ключ підпису завантаження резервної копії для цього користувача.",
   "error.reason.SECURITY_CANNOT_RESOLVE_RELEASE_CANDIDATE_SIGNING_KEY_ACTOR":

@@ -255,6 +255,23 @@ impl AppUseCase {
         if media_server_update_requires_manage_permissions(&existing, &patch, &provider) {
             self.require_app_permission(actor, AppPermission::ManagePermissions)
                 .await?;
+            self.require_may_grant(
+                actor,
+                &default_permission_set(
+                    existing.default_app_permissions,
+                    &existing.default_library_grants,
+                ),
+                &default_permission_set(
+                    patch
+                        .default_app_permissions
+                        .unwrap_or(existing.default_app_permissions),
+                    patch
+                        .default_library_grants
+                        .as_deref()
+                        .unwrap_or(&existing.default_library_grants),
+                ),
+            )
+            .await?;
         }
         if provider != existing.provider
             && self
@@ -676,6 +693,15 @@ impl AppUseCase {
         {
             self.require_app_permission(actor, AppPermission::ManagePermissions)
                 .await?;
+            self.require_may_grant(
+                actor,
+                &scryer_domain::PermissionSet::default(),
+                &default_permission_set(
+                    draft.default_app_permissions,
+                    &draft.default_library_grants,
+                ),
+            )
+            .await?;
         }
         Ok(())
     }

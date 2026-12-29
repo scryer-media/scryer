@@ -3282,6 +3282,10 @@ const pt_BR: LocaleDictionary = {
     "Não é possível remover seu próprio acesso ao gerenciamento de usuários ou de permissões.",
   "error.reason.SECURITY_CANNOT_RESET_OWN_AUTHENTICATION_FACTORS":
     "Não é possível redefinir seus próprios fatores de autenticação.",
+  "error.reason.SECURITY_GRANT_EXCEEDS_ACTOR":
+    "Você só pode conceder permissões que você mesmo tem.",
+  "error.reason.SECURITY_TARGET_OUTRANKS_ACTOR":
+    "Este usuário tem permissões que você não tem, por isso você não pode gerenciar a conta dele.",
   "error.reason.SECURITY_CANNOT_RESOLVE_BACKUP_DOWNLOAD_SIGNING_KEY_ACTOR":
     "Não é possível resolver a chave de assinatura de download de backup deste usuário.",
   "error.reason.SECURITY_CANNOT_RESOLVE_RELEASE_CANDIDATE_SIGNING_KEY_ACTOR":

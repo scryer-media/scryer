@@ -11173,6 +11173,10 @@ const ru: LocaleDictionary = {
     "Нельзя лишить себя доступа к управлению пользователями или разрешениями.",
   "error.reason.SECURITY_CANNOT_RESET_OWN_AUTHENTICATION_FACTORS":
     "Нельзя сбросить собственные факторы аутентификации.",
+  "error.reason.SECURITY_GRANT_EXCEEDS_ACTOR":
+    "Можно выдавать только те разрешения, которые есть у вас.",
+  "error.reason.SECURITY_TARGET_OUTRANKS_ACTOR":
+    "У этого пользователя есть разрешения, которых нет у вас, поэтому вы не можете управлять его учётной записью.",
   "error.reason.SECURITY_CANNOT_RESOLVE_BACKUP_DOWNLOAD_SIGNING_KEY_ACTOR":
     "Не удалось получить ключ подписи загрузки резервной копии для этого пользователя.",
   "error.reason.SECURITY_CANNOT_RESOLVE_RELEASE_CANDIDATE_SIGNING_KEY_ACTOR":

@@ -898,6 +898,8 @@ impl AppUseCase {
                 .collect(),
         }
         .normalized_for_storage();
+        self.require_may_grant(actor, &Default::default(), &permissions)
+            .await?;
         let user = self
             .services
             .identity
@@ -1059,6 +1061,7 @@ impl AppUseCase {
                     format!("user {user_id}"),
                 )
             })?;
+        self.require_may_manage_user(actor, user_id).await?;
         if !existing.account_kind.allows_local_credentials() {
             return Err(AppError::validation_refused(
                 crate::SecurityReason::ExternallyManagedUsersCannotSetScryerPassword,
@@ -1429,6 +1432,9 @@ impl AppUseCase {
                 "recovery-admin login is managed by the environment",
             ));
         }
+        if let Some(actor) = actor {
+            self.require_may_manage_user(actor, &user.id).await?;
+        }
         let user = self.attach_user_authorization(user).await?;
 
         let status = if enabled {
@@ -1533,6 +1539,8 @@ impl AppUseCase {
             ));
         }
 
+        self.require_may_manage_user(actor, &user.id).await?;
+
         // Someone must still hold every app permission afterwards, counting
         // what groups grant; the check runs inside the delete.
         self.apply_access_change(
@@ -1583,6 +1591,7 @@ impl AppUseCase {
                 "cannot reset your own authentication factors",
             ));
         }
+        self.require_may_manage_user(actor, &user.id).await?;
 
         let auth_session_version = Id::new().0;
         self.services

@@ -1,4 +1,4 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::hash::BuildHasher;
 use std::net::IpAddr;
 use std::num::NonZeroU32;
@@ -21,7 +21,10 @@ use scryer_application::rate_limit_proxy_policy::{
 };
 use scryer_interface::{GRAPHQL_RECURSIVE_DEPTH_LIMIT, GraphqlErrorCode, LoginAttemptPrincipal};
 
-const GRAPHQL_SELECTION_TRAVERSAL_BUDGET: usize = 1_024;
+/// Top-level selections one operation may reach by spreading a fragment again.
+/// The first visit of each selection is bounded by the document's own length,
+/// so an operation listing many fields, as a bulk edit does, is read whole.
+const GRAPHQL_REPEATED_SELECTION_BUDGET: usize = 1_024;
 const AUTHENTICATION_BUCKET_CLEANUP_INTERVAL: usize = 256;
 
 #[derive(Clone)]
@@ -666,7 +669,7 @@ pub(crate) fn classify_graphql(batch: &BatchRequest) -> GraphqlRateLimitClass {
 pub(crate) fn classify_graphql_request(request: &graphql_turbo::Request) -> GraphqlRateLimitClass {
     let analysis = analyze_authentication_request(request);
     analysis
-        .class
+        .class()
         .unwrap_or_else(|| classify_query(&request.query))
 }
 
@@ -674,81 +677,108 @@ pub(crate) fn classify_graphql_request(request: &graphql_turbo::Request) -> Grap
 pub(crate) fn should_precheck_graphql_login(batch: &BatchRequest) -> bool {
     batch
         .iter()
-        .any(|request| analyze_authentication_request(request).class.is_some())
+        .any(|request| analyze_authentication_request(request).class().is_some())
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct AuthenticationRequestAnalysis {
-    pub(crate) class: Option<GraphqlRateLimitClass>,
-    pub(crate) principal: Option<LoginAttemptPrincipal>,
-    pub(crate) rejected: bool,
+/// What a request's selected operation does about authentication.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum AuthenticationRequestAnalysis {
+    /// Read whole, and it selects no authentication field.
+    NotAuthentication,
+    /// The document does not parse, or it spreads a fragment that is missing
+    /// or contains itself. The schema refuses it with its own error.
+    Invalid,
+    /// One authentication field and nothing else.
+    Authentication {
+        class: GraphqlRateLimitClass,
+        principal: Option<LoginAttemptPrincipal>,
+    },
+    /// An authentication field beside others, or in an invalid document.
+    /// Never executed.
+    NotAlone { class: GraphqlRateLimitClass },
+    /// Reading stopped at a limit, so what else the operation selects is
+    /// unknown. Never executed. `class` is the strictest one found by then.
+    GaveUp {
+        class: Option<GraphqlRateLimitClass>,
+    },
+}
+
+/// Whether a request may go on to execution, as far as authentication goes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[must_use]
+pub(crate) enum AuthenticationVerdict {
+    Proceed,
+    /// Refuse: authentication must be the operation's only field, and this
+    /// operation breaks that or could not be shown to keep it.
+    Refuse,
+}
+
+impl AuthenticationRequestAnalysis {
+    /// The authentication bucket the request draws on, if any.
+    pub(crate) fn class(&self) -> Option<GraphqlRateLimitClass> {
+        match self {
+            Self::NotAuthentication | Self::Invalid => None,
+            Self::Authentication { class, .. } | Self::NotAlone { class } => Some(*class),
+            Self::GaveUp { class } => *class,
+        }
+    }
+
+    pub(crate) fn principal(&self) -> Option<&LoginAttemptPrincipal> {
+        match self {
+            Self::Authentication { principal, .. } => principal.as_ref(),
+            Self::NotAuthentication
+            | Self::Invalid
+            | Self::NotAlone { .. }
+            | Self::GaveUp { .. } => None,
+        }
+    }
+
+    pub(crate) fn verdict(&self) -> AuthenticationVerdict {
+        match self {
+            Self::NotAuthentication | Self::Invalid | Self::Authentication { .. } => {
+                AuthenticationVerdict::Proceed
+            }
+            Self::NotAlone { .. } | Self::GaveUp { .. } => AuthenticationVerdict::Refuse,
+        }
+    }
 }
 
 pub(crate) fn analyze_authentication_request(
     request: &graphql_turbo::Request,
 ) -> AuthenticationRequestAnalysis {
     let Ok(document) = parse_query(&request.query) else {
-        return rejected_authentication_request(None);
+        return AuthenticationRequestAnalysis::Invalid;
     };
     let Some(operation) = selected_operation(&document, request.operation_name.as_deref()) else {
-        return AuthenticationRequestAnalysis::default();
+        return AuthenticationRequestAnalysis::NotAuthentication;
     };
     if operation.node.ty != OperationType::Mutation {
-        return AuthenticationRequestAnalysis::default();
+        return AuthenticationRequestAnalysis::NotAuthentication;
     }
-    let mut fields = Vec::new();
-    let mut fragment_stack = Vec::new();
-    let mut traversed = 0;
-    if !collect_top_level_fields(
-        &document,
-        &operation.node.selection_set.node,
-        0,
-        &mut fields,
-        &mut fragment_stack,
-        &mut traversed,
-    ) {
-        return rejected_authentication_request(authentication_class_for_fields(&fields));
-    }
-    let authentication_fields = fields
-        .iter()
-        .filter_map(|field| {
-            authentication_rate_limit_class(field.name.node.as_str()).map(|class| (*field, class))
-        })
-        .collect::<Vec<_>>();
-    if authentication_fields.is_empty() {
-        return AuthenticationRequestAnalysis::default();
-    }
-    if fields.len() != 1 || authentication_fields.len() != 1 {
-        let class = authentication_fields
-            .iter()
-            .map(|(_, class)| *class)
-            .reduce(stricter_class)
-            .expect("authentication fields are known to be non-empty");
-        return rejected_authentication_request(Some(class));
-    }
-    let (field, class) = authentication_fields[0];
-    let variables = operation_variables(request, operation);
-    AuthenticationRequestAnalysis {
-        class: Some(class),
-        principal: login_principal_for_field(&variables, field),
-        rejected: false,
-    }
-}
-
-fn authentication_class_for_fields(fields: &[&Field]) -> Option<GraphqlRateLimitClass> {
-    fields
+    let mut top_level = TopLevelFields::new(&document);
+    let read = top_level.collect(&operation.node.selection_set.node);
+    let fields = top_level.fields;
+    let class = fields
         .iter()
         .filter_map(|field| authentication_rate_limit_class(field.name.node.as_str()))
-        .reduce(stricter_class)
-}
-
-fn rejected_authentication_request(
-    class: Option<GraphqlRateLimitClass>,
-) -> AuthenticationRequestAnalysis {
-    AuthenticationRequestAnalysis {
-        class,
-        rejected: true,
-        ..AuthenticationRequestAnalysis::default()
+        .reduce(stricter_class);
+    match (read, class) {
+        (Err(TraversalStop::GaveUp), class) => AuthenticationRequestAnalysis::GaveUp { class },
+        (Err(TraversalStop::Invalid), None) => AuthenticationRequestAnalysis::Invalid,
+        (Ok(()), None) => AuthenticationRequestAnalysis::NotAuthentication,
+        (Err(TraversalStop::Invalid), Some(class)) => {
+            AuthenticationRequestAnalysis::NotAlone { class }
+        }
+        (Ok(()), Some(class)) => match fields.as_slice() {
+            [field] => AuthenticationRequestAnalysis::Authentication {
+                class,
+                principal: login_principal_for_field(
+                    &operation_variables(request, operation),
+                    field,
+                ),
+            },
+            _ => AuthenticationRequestAnalysis::NotAlone { class },
+        },
     }
 }
 
@@ -931,60 +961,81 @@ fn selected_operation<'a>(
     }
 }
 
-fn collect_top_level_fields<'a>(
+/// Why reading an operation's top-level fields stopped early.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TraversalStop {
+    /// A spread of a missing fragment, or of one that contains itself.
+    Invalid,
+    /// The depth limit or the repeated-selection budget ran out.
+    GaveUp,
+}
+
+/// An operation's top-level fields, through fragments, in document order.
+struct TopLevelFields<'a> {
     document: &'a ExecutableDocument,
-    selection_set: &'a SelectionSet,
-    depth: usize,
-    fields: &mut Vec<&'a Field>,
-    fragment_stack: &mut Vec<&'a str>,
-    traversed: &mut usize,
-) -> bool {
-    if depth > GRAPHQL_RECURSIVE_DEPTH_LIMIT {
-        return false;
-    }
-    for selection in &selection_set.items {
-        if *traversed >= GRAPHQL_SELECTION_TRAVERSAL_BUDGET {
-            return false;
-        }
-        *traversed += 1;
-        match &selection.node {
-            Selection::Field(field) => fields.push(&field.node),
-            Selection::FragmentSpread(spread) => {
-                let fragment_name = spread.node.fragment_name.node.as_str();
-                if fragment_stack.contains(&fragment_name) {
-                    return false;
-                }
-                let Some(fragment) = document.fragments.get(&spread.node.fragment_name.node) else {
-                    return false;
-                };
-                fragment_stack.push(fragment_name);
-                if !collect_top_level_fields(
-                    document,
-                    &fragment.node.selection_set.node,
-                    depth + 1,
-                    fields,
-                    fragment_stack,
-                    traversed,
-                ) {
-                    return false;
-                }
-                fragment_stack.pop();
-            }
-            Selection::InlineFragment(fragment) => {
-                if !collect_top_level_fields(
-                    document,
-                    &fragment.node.selection_set.node,
-                    depth + 1,
-                    fields,
-                    fragment_stack,
-                    traversed,
-                ) {
-                    return false;
-                }
-            }
+    fields: Vec<&'a Field>,
+    fragment_stack: Vec<&'a str>,
+    visited_fragments: HashSet<&'a str>,
+    repeated_selections: usize,
+}
+
+impl<'a> TopLevelFields<'a> {
+    fn new(document: &'a ExecutableDocument) -> Self {
+        Self {
+            document,
+            fields: Vec::new(),
+            fragment_stack: Vec::new(),
+            visited_fragments: HashSet::new(),
+            repeated_selections: 0,
         }
     }
-    true
+
+    /// Reads every field, or keeps those reached before it stopped.
+    fn collect(&mut self, selection_set: &'a SelectionSet) -> Result<(), TraversalStop> {
+        self.visit(selection_set, 0, false)
+    }
+
+    /// `repeated` says these selections were visited before.
+    fn visit(
+        &mut self,
+        selection_set: &'a SelectionSet,
+        depth: usize,
+        repeated: bool,
+    ) -> Result<(), TraversalStop> {
+        if depth > GRAPHQL_RECURSIVE_DEPTH_LIMIT {
+            return Err(TraversalStop::GaveUp);
+        }
+        for selection in &selection_set.items {
+            if repeated {
+                if self.repeated_selections >= GRAPHQL_REPEATED_SELECTION_BUDGET {
+                    return Err(TraversalStop::GaveUp);
+                }
+                self.repeated_selections += 1;
+            }
+            match &selection.node {
+                Selection::Field(field) => self.fields.push(&field.node),
+                Selection::FragmentSpread(spread) => {
+                    let name = spread.node.fragment_name.node.as_str();
+                    if self.fragment_stack.contains(&name) {
+                        return Err(TraversalStop::Invalid);
+                    }
+                    let Some(fragment) =
+                        self.document.fragments.get(&spread.node.fragment_name.node)
+                    else {
+                        return Err(TraversalStop::Invalid);
+                    };
+                    let repeated = !self.visited_fragments.insert(name);
+                    self.fragment_stack.push(name);
+                    self.visit(&fragment.node.selection_set.node, depth + 1, repeated)?;
+                    self.fragment_stack.pop();
+                }
+                Selection::InlineFragment(fragment) => {
+                    self.visit(&fragment.node.selection_set.node, depth + 1, repeated)?;
+                }
+            }
+        }
+        Ok(())
+    }
 }
 
 fn operation_variables(
@@ -1069,20 +1120,13 @@ pub(crate) fn graphql_search_cost(request: &graphql_turbo::Request) -> u32 {
     let Some(operation) = selected_operation(&document, request.operation_name.as_deref()) else {
         return 1;
     };
-    let mut fields = Vec::new();
-    let mut fragment_stack = Vec::new();
-    let mut traversed = 0;
-    // A traversal cut short by a cycle, the depth cap or the selection budget
-    // keeps the fields it reached; the executor refuses such documents anyway.
-    let _complete = collect_top_level_fields(
-        &document,
-        &operation.node.selection_set.node,
-        0,
-        &mut fields,
-        &mut fragment_stack,
-        &mut traversed,
-    );
-    let expensive = fields
+    let mut top_level = TopLevelFields::new(&document);
+    // A traversal cut short keeps the fields it reached. The executor refuses
+    // an invalid or too deeply nested document; one stopped by the
+    // repeated-selection budget is charged for what was reached.
+    let _reached = top_level.collect(&operation.node.selection_set.node);
+    let expensive = top_level
+        .fields
         .iter()
         .filter(|field| EXPENSIVE_FIELDS.contains(&field.name.node.as_str()))
         .count();
@@ -1287,24 +1331,33 @@ mod tests {
             "mutation { password: accountSecurityPasswordVerify(currentPassword: \"password\") { token } totp: mfaVerifyStepUp(input: { code: \"123456\" }) { token } }",
         );
         let aliased_analysis = analyze_authentication_request(&aliased);
-        assert!(aliased_analysis.rejected);
-        assert_eq!(aliased_analysis.class, Some(GraphqlRateLimitClass::Login));
+        assert_eq!(
+            aliased_analysis,
+            AuthenticationRequestAnalysis::NotAlone {
+                class: GraphqlRateLimitClass::Login
+            }
+        );
 
         let fragment = graphql_turbo::Request::new(
             "mutation { ...Authentication } fragment Authentication on Mutation { login(input: { username: \"a\", password: \"b\" }) { token } updateSecuritySettings(input: {}) { formLoginEnabled } }",
         );
         let fragment_analysis = analyze_authentication_request(&fragment);
-        assert!(fragment_analysis.rejected);
-        assert_eq!(fragment_analysis.class, Some(GraphqlRateLimitClass::Login));
+        assert_eq!(
+            fragment_analysis,
+            AuthenticationRequestAnalysis::NotAlone {
+                class: GraphqlRateLimitClass::Login
+            }
+        );
 
         let auth_start = graphql_turbo::Request::new(
             "mutation { webauthnAuthenticateStart(username: \"a\") { challengeId } updateSecuritySettings(input: {}) { formLoginEnabled } }",
         );
         let auth_start_analysis = analyze_authentication_request(&auth_start);
-        assert!(auth_start_analysis.rejected);
         assert_eq!(
-            auth_start_analysis.class,
-            Some(GraphqlRateLimitClass::AuthStart)
+            auth_start_analysis,
+            AuthenticationRequestAnalysis::NotAlone {
+                class: GraphqlRateLimitClass::AuthStart
+            }
         );
     }
 
@@ -1312,8 +1365,7 @@ mod tests {
     fn malformed_generic_mutation_has_no_authentication_class() {
         let request = graphql_turbo::Request::new("mutation { updateSecuritySettings(input: {");
         let analysis = analyze_authentication_request(&request);
-        assert!(analysis.rejected);
-        assert_eq!(analysis.class, None);
+        assert_eq!(analysis, AuthenticationRequestAnalysis::Invalid);
     }
 
     #[test]
@@ -1324,7 +1376,7 @@ mod tests {
         .operation_name("Update");
         assert_eq!(
             analyze_authentication_request(&request),
-            AuthenticationRequestAnalysis::default()
+            AuthenticationRequestAnalysis::NotAuthentication
         );
     }
 
@@ -1333,7 +1385,12 @@ mod tests {
         let request = graphql_turbo::Request::new(
             "mutation Authenticate { login(input: { username: \"a\", password: \"b\" }) { token } mfaVerifyStepUp(input: { code: \"123456\" }) { token } }",
         );
-        assert!(analyze_authentication_request(&request).rejected);
+        assert_eq!(
+            analyze_authentication_request(&request),
+            AuthenticationRequestAnalysis::NotAlone {
+                class: GraphqlRateLimitClass::Login
+            }
+        );
     }
 
     #[test]
@@ -1342,41 +1399,102 @@ mod tests {
             "mutation Login($input: LoginInput! = { username: \" alice \", password: \"b\" }) { alias: login(input: $input) { token } }",
         );
         let analysis = analyze_authentication_request(&request);
-        assert_eq!(analysis.class, Some(GraphqlRateLimitClass::Login));
-        assert_eq!(analysis.principal, LoginAttemptPrincipal::local("alice"),);
-        assert!(!analysis.rejected);
+        assert_eq!(
+            analysis,
+            AuthenticationRequestAnalysis::Authentication {
+                class: GraphqlRateLimitClass::Login,
+                principal: LoginAttemptPrincipal::local("alice"),
+            }
+        );
     }
 
     #[test]
     fn authentication_analysis_fails_closed_for_fragment_depth_and_cycles() {
         let at_limit = authentication_fragment_chain(GRAPHQL_RECURSIVE_DEPTH_LIMIT);
         assert_eq!(
-            analyze_authentication_request(&graphql_turbo::Request::new(at_limit)).class,
+            analyze_authentication_request(&graphql_turbo::Request::new(at_limit)).class(),
             Some(GraphqlRateLimitClass::Login),
         );
 
         let beyond_limit = authentication_fragment_chain(GRAPHQL_RECURSIVE_DEPTH_LIMIT + 1);
         let beyond_limit =
             analyze_authentication_request(&graphql_turbo::Request::new(beyond_limit));
-        assert!(beyond_limit.rejected);
-        assert_eq!(beyond_limit.class, None);
+        assert_eq!(
+            beyond_limit,
+            AuthenticationRequestAnalysis::GaveUp { class: None }
+        );
 
         let cycle = graphql_turbo::Request::new(
             "mutation { ...A } fragment A on Mutation { ...B } fragment B on Mutation { ...A }",
         );
         let cycle = analyze_authentication_request(&cycle);
-        assert!(cycle.rejected);
-        assert_eq!(cycle.class, None);
+        assert_eq!(cycle, AuthenticationRequestAnalysis::Invalid);
 
         let classified_cycle = graphql_turbo::Request::new(
             "mutation { webauthnAuthenticateStart(username: \"a\") { challengeId } ...A } fragment A on Mutation { ...A }",
         );
         let classified_cycle = analyze_authentication_request(&classified_cycle);
-        assert!(classified_cycle.rejected);
         assert_eq!(
-            classified_cycle.class,
-            Some(GraphqlRateLimitClass::AuthStart)
+            classified_cycle,
+            AuthenticationRequestAnalysis::NotAlone {
+                class: GraphqlRateLimitClass::AuthStart
+            }
         );
+    }
+
+    const LOGIN_FIELD: &str = "login(input: { username: \"a\", password: \"b\" }) { token }";
+
+    /// `last`, after a fragment of one field spread `spreads` times.
+    fn repeated_selections(spreads: usize, last: &str) -> graphql_turbo::Request {
+        graphql_turbo::Request::new(format!(
+            "mutation {{ {} {last} }} fragment F on Mutation {{ __typename }}",
+            "...F ".repeat(spreads)
+        ))
+    }
+
+    #[test]
+    fn an_operation_of_many_fields_is_read_whole() {
+        let fields = (0..5_000).fold(String::new(), |fields, index| {
+            fields + &format!("item{index}: setTitleMonitored(input: $input) {{ id }} ")
+        });
+        let bulk = graphql_turbo::Request::new(format!("mutation {{ {fields} }}"));
+        let analysis = analyze_authentication_request(&bulk);
+        assert_eq!(analysis, AuthenticationRequestAnalysis::NotAuthentication);
+        assert_eq!(analysis.verdict(), AuthenticationVerdict::Proceed);
+
+        let with_login =
+            graphql_turbo::Request::new(format!("mutation {{ {fields} {LOGIN_FIELD} }}"));
+        let analysis = analyze_authentication_request(&with_login);
+        assert_eq!(
+            analysis,
+            AuthenticationRequestAnalysis::NotAlone {
+                class: GraphqlRateLimitClass::Login
+            }
+        );
+        assert_eq!(analysis.verdict(), AuthenticationVerdict::Refuse);
+    }
+
+    #[test]
+    fn repeated_selections_are_read_up_to_the_budget_and_refused_past_it() {
+        // The first spread is not a repeat.
+        let at_budget = GRAPHQL_REPEATED_SELECTION_BUDGET + 1;
+        for (last, expected) in [
+            ("", AuthenticationRequestAnalysis::NotAuthentication),
+            (
+                LOGIN_FIELD,
+                AuthenticationRequestAnalysis::NotAlone {
+                    class: GraphqlRateLimitClass::Login,
+                },
+            ),
+        ] {
+            assert_eq!(
+                analyze_authentication_request(&repeated_selections(at_budget, last)),
+                expected
+            );
+            let past = analyze_authentication_request(&repeated_selections(at_budget + 1, last));
+            assert_eq!(past, AuthenticationRequestAnalysis::GaveUp { class: None });
+            assert_eq!(past.verdict(), AuthenticationVerdict::Refuse);
+        }
     }
 
     fn authentication_fragment_chain(depth: usize) -> String {

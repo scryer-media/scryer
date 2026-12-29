@@ -827,10 +827,10 @@ async fn self_app_permission_edit_keeps_the_management_floor() {
 }
 
 #[tokio::test]
-async fn self_app_permission_edit_adds_and_drops_settings_access() {
+async fn self_app_permission_edit_drops_settings_access_and_cannot_take_it_back() {
     let (app, actor) = bootstrap();
     let admin = create_full_admin(&app, &actor, "self-editing-admin").await;
-    let _other = create_full_admin(&app, &actor, "other-admin").await;
+    let other = create_full_admin(&app, &actor, "other-admin").await;
 
     let management_only = scryer_domain::AppPermissionMask::from_permissions([
         scryer_domain::AppPermission::ManageUsers,
@@ -847,13 +847,18 @@ async fn self_app_permission_edit_adds_and_drops_settings_access() {
 
     let mut admin = admin;
     admin.authorization = authorization;
-    app.set_user_app_permissions(
-        &admin,
-        &admin.id,
-        scryer_domain::UserAuthorization::full_admin().app,
-    )
-    .await
-    .expect("admin restores own settings access");
+    let full = scryer_domain::UserAuthorization::full_admin().app;
+    let refused = app
+        .set_user_app_permissions(&admin, &admin.id, full)
+        .await
+        .expect_err("nobody gives themselves what they do not hold");
+    assert_eq!(
+        refused.reason(),
+        Some(crate::SecurityReason::GrantExceedsActor.code())
+    );
+    app.set_user_app_permissions(&other, &admin.id, full)
+        .await
+        .expect("another full administrator restores settings access");
     let authorization = app
         .load_user_authorization(&admin)
         .await

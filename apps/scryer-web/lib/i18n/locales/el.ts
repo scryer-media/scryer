@@ -3854,6 +3854,10 @@ const el: LocaleDictionary = {
     "Δεν μπορείτε να αφαιρέσετε τη δική σας πρόσβαση διαχείρισης χρηστών ή δικαιωμάτων.",
   "error.reason.SECURITY_CANNOT_RESET_OWN_AUTHENTICATION_FACTORS":
     "Δεν μπορείτε να επαναφέρετε τους δικούς σας παράγοντες ελέγχου ταυτότητας.",
+  "error.reason.SECURITY_GRANT_EXCEEDS_ACTOR":
+    "Μπορείτε να δώσετε μόνο δικαιώματα που έχετε εσείς.",
+  "error.reason.SECURITY_TARGET_OUTRANKS_ACTOR":
+    "Αυτός ο χρήστης έχει δικαιώματα που δεν έχετε, επομένως δεν μπορείτε να διαχειριστείτε τον λογαριασμό του.",
   "error.reason.SECURITY_CANNOT_RESOLVE_BACKUP_DOWNLOAD_SIGNING_KEY_ACTOR":
     "Δεν είναι δυνατός ο προσδιορισμός του κλειδιού υπογραφής λήψης αντιγράφων ασφαλείας για αυτόν τον χρήστη.",
   "error.reason.SECURITY_CANNOT_RESOLVE_RELEASE_CANDIDATE_SIGNING_KEY_ACTOR":

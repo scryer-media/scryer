@@ -68,6 +68,12 @@ pub(crate) enum CodeOutcome {
         /// The person signed in again at the provider just now to confirm
         /// a protected change, so the session starts with it confirmed.
         confirms_protected_change: bool,
+        /// The provider settings the identity was verified under.
+        provider_version: String,
+        /// The identity that signed in, linked to the user then.
+        subject: String,
+        /// The user's session version when the code was made.
+        auth_session_version: Option<String>,
     },
     /// Join this identity at the provider to this user's account, once that
     /// user, signed in, asks for it.
@@ -315,6 +321,9 @@ mod tests {
             user_id: "u".into(),
             browser_binding: scryer_media_auth::Secret::new("b".to_string()),
             confirms_protected_change: true,
+            provider_version: "p".into(),
+            subject: "s".into(),
+            auth_session_version: None,
         };
         runtime.keep_code("a".into(), outcome.clone(), 100).unwrap();
         assert!(matches!(

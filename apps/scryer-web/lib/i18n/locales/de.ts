@@ -3283,6 +3283,10 @@ const de: LocaleDictionary = {
     "Du kannst dir den Zugriff auf die Benutzer- oder Rechteverwaltung nicht selbst entziehen.",
   "error.reason.SECURITY_CANNOT_RESET_OWN_AUTHENTICATION_FACTORS":
     "Du kannst deine eigenen Anmeldefaktoren nicht zurücksetzen.",
+  "error.reason.SECURITY_GRANT_EXCEEDS_ACTOR":
+    "Du kannst nur Berechtigungen vergeben, die du selbst hast.",
+  "error.reason.SECURITY_TARGET_OUTRANKS_ACTOR":
+    "Dieser Benutzer hat Berechtigungen, die du nicht hast. Deshalb kannst du sein Konto nicht verwalten.",
   "error.reason.SECURITY_CANNOT_RESOLVE_BACKUP_DOWNLOAD_SIGNING_KEY_ACTOR":
     "Der Signaturschlüssel für Sicherungs-Downloads konnte für diesen Benutzer nicht ermittelt werden.",
   "error.reason.SECURITY_CANNOT_RESOLVE_RELEASE_CANDIDATE_SIGNING_KEY_ACTOR":

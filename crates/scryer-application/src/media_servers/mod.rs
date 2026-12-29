@@ -118,6 +118,7 @@ mod users;
 pub use playback::MediaServerPlaybackLink;
 pub use scanner::start_background_media_server_playback_reconciliation_loop;
 
+pub(crate) use policy::default_permission_set;
 use policy::*;
 
 #[cfg(test)]

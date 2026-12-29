@@ -3745,6 +3745,10 @@ const en: LocaleDictionary = {
     "Cannot remove your own user-management or permission-management access.",
   "error.reason.SECURITY_CANNOT_RESET_OWN_AUTHENTICATION_FACTORS":
     "Cannot reset your own authentication factors.",
+  "error.reason.SECURITY_GRANT_EXCEEDS_ACTOR":
+    "You can only grant permissions you have yourself.",
+  "error.reason.SECURITY_TARGET_OUTRANKS_ACTOR":
+    "This user has permissions you do not have, so you cannot manage their account.",
   "error.reason.SECURITY_CANNOT_RESOLVE_BACKUP_DOWNLOAD_SIGNING_KEY_ACTOR":
     "Cannot resolve the backup download signing key for this user.",
   "error.reason.SECURITY_CANNOT_RESOLVE_RELEASE_CANDIDATE_SIGNING_KEY_ACTOR":

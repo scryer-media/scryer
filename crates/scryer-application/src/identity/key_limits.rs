@@ -184,18 +184,8 @@ fn owner_holds(held: &UserAuthorization, set: &PermissionSet) -> bool {
         return false;
     }
     let holds_on = |owner: LibraryPermissionMask, wanted: LibraryPermissionMask| {
-        let owner = owner.with_request_shadowing();
-        wanted
-            .with_request_shadowing()
-            .to_permissions()
-            .into_iter()
-            .all(|permission| {
-                owner.contains(LibraryPermissionMask::from_permission(permission))
-                    || (held
-                        .app
-                        .contains(AppPermissionMask::MANAGE_CATALOG_SETTINGS)
-                        && super::authorization::permission_allows_app_library_override(permission))
-            })
+        super::authorization::held_library_mask(held.app, owner)
+            .contains(wanted.with_request_shadowing())
     };
     let everywhere_ok = holds_on(held.default_library, set.all_libraries)
         && held

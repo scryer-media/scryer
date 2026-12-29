@@ -3836,6 +3836,10 @@ const ro: LocaleDictionary = {
     "Nu vă puteți elimina propriul acces la administrarea utilizatorilor sau a permisiunilor.",
   "error.reason.SECURITY_CANNOT_RESET_OWN_AUTHENTICATION_FACTORS":
     "Nu vă puteți reseta propriii factori de autentificare.",
+  "error.reason.SECURITY_GRANT_EXCEEDS_ACTOR":
+    "Puteți acorda doar permisiuni pe care le aveți.",
+  "error.reason.SECURITY_TARGET_OUTRANKS_ACTOR":
+    "Acest utilizator are permisiuni pe care nu le aveți, așa că nu îi puteți gestiona contul.",
   "error.reason.SECURITY_CANNOT_RESOLVE_BACKUP_DOWNLOAD_SIGNING_KEY_ACTOR":
     "Cheia de semnare pentru descărcarea backupului nu poate fi stabilită pentru acest utilizator.",
   "error.reason.SECURITY_CANNOT_RESOLVE_RELEASE_CANDIDATE_SIGNING_KEY_ACTOR":

@@ -133,26 +133,7 @@ pub(super) fn test_quality_profile(id: &str) -> QualityProfile {
 
 pub(super) fn test_admin_user() -> User {
     let mut user = User::new_admin("admin");
-    user.authorization = scryer_domain::UserAuthorization {
-        app: AppPermissionMask::from_permissions([
-            AppPermission::ManageUsers,
-            AppPermission::ManagePermissions,
-            AppPermission::ManageSystemSettings,
-            AppPermission::ManageCatalogSettings,
-        ]),
-        default_library: scryer_domain::LibraryPermissionMask::from_permissions([
-            scryer_domain::LibraryPermission::View,
-            scryer_domain::LibraryPermission::ManageTitles,
-            scryer_domain::LibraryPermission::ResolveImports,
-            scryer_domain::LibraryPermission::ManageLibrary,
-            scryer_domain::LibraryPermission::Request,
-            scryer_domain::LibraryPermission::AutoApproveRequests,
-            scryer_domain::LibraryPermission::ManageSubtitles,
-        ]),
-        actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
-        loaded: true,
-        ..Default::default()
-    };
+    user.authorization = scryer_domain::UserAuthorization::full_admin();
     user
 }
 

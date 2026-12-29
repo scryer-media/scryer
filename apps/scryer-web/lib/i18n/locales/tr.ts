@@ -3725,6 +3725,10 @@ const tr: LocaleDictionary = {
     "Kendi kullanıcı yönetimi veya izin yönetimi erişiminizi kaldıramazsınız.",
   "error.reason.SECURITY_CANNOT_RESET_OWN_AUTHENTICATION_FACTORS":
     "Kendi kimlik doğrulama faktörlerinizi sıfırlayamazsınız.",
+  "error.reason.SECURITY_GRANT_EXCEEDS_ACTOR":
+    "Yalnızca kendinizin sahip olduğu izinleri verebilirsiniz.",
+  "error.reason.SECURITY_TARGET_OUTRANKS_ACTOR":
+    "Bu kullanıcı sizde olmayan izinlere sahip, bu yüzden hesabını yönetemezsiniz.",
   "error.reason.SECURITY_CANNOT_RESOLVE_BACKUP_DOWNLOAD_SIGNING_KEY_ACTOR":
     "Bu kullanıcı için yedek indirme imzalama anahtarı çözümlenemiyor.",
   "error.reason.SECURITY_CANNOT_RESOLVE_RELEASE_CANDIDATE_SIGNING_KEY_ACTOR":
