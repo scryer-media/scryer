@@ -34,6 +34,7 @@ import {
   transcodeLocalWorkerEndedCleanly,
   transcodeLocalWorkerExitMessage,
 } from "@/lib/utils/transcode-error-message";
+import { transcodeLocalWorkerShown } from "@/lib/utils/transcode-local";
 
 const ID = "settings-transcoding-local-worker";
 
@@ -42,7 +43,12 @@ const ID = "settings-transcoding-local-worker";
  * has. It is read again when the server says it changed, while the tab is
  * visible, and once on return to the tab.
  */
-export function TranscodeLocalWorkerStatus() {
+export function TranscodeLocalWorkerStatus({
+  installed,
+}: {
+  /** Whether a worker is installed now; its record outlives it. */
+  installed: boolean;
+}) {
   const t = useTranslate();
   const client = useClient();
   const dateTimeFormat = useUiDateTimeFormat();
@@ -100,12 +106,13 @@ export function TranscodeLocalWorkerStatus() {
   };
 
   if (!status) return null;
-  const worker = status.worker;
+  const { worker, lastExitReason, restartingAt } = transcodeLocalWorkerShown(
+    status,
+    installed,
+  );
   const connected = worker?.connected ?? false;
   // Once it has run or tried to, there is a worker to restart.
-  const started = Boolean(
-    worker || status.lastExitReason || status.restartingAt,
-  );
+  const started = Boolean(worker || lastExitReason || restartingAt);
   const state = worker
     ? transcodeWorkerStatus(worker, t)
     : { text: t("transcoding.localWorker.notStarted"), tone: "muted" as const };
@@ -160,24 +167,24 @@ export function TranscodeLocalWorkerStatus() {
           id={`${ID}-outside-schedule`}
           schedule={status.schedule}
         />
-        {!connected && status.lastExitReason ? (
+        {!connected && lastExitReason ? (
           <p
             id={`${ID}-exit`}
-            data-code={status.lastExitReason}
+            data-code={lastExitReason}
             className={cn(
               "text-xs",
-              transcodeLocalWorkerEndedCleanly(status.lastExitReason)
+              transcodeLocalWorkerEndedCleanly(lastExitReason)
                 ? "text-muted-foreground"
                 : STATUS_TONE_CLASS.warn,
             )}
           >
-            {transcodeLocalWorkerExitMessage(status.lastExitReason, t)}
+            {transcodeLocalWorkerExitMessage(lastExitReason, t)}
           </p>
         ) : null}
-        {!connected && status.restartingAt ? (
+        {!connected && restartingAt ? (
           <p id={`${ID}-restarting`} className="text-xs text-muted-foreground">
             {t("transcoding.localWorker.restartingAt", {
-              time: formatUiDateTime(status.restartingAt, dateTimeFormat),
+              time: formatUiDateTime(restartingAt, dateTimeFormat),
             })}
           </p>
         ) : null}
@@ -188,8 +195,8 @@ export function TranscodeLocalWorkerStatus() {
           idPrefix={ID}
           t={t}
           lastExit={
-            connected && status.lastExitReason
-              ? transcodeLocalWorkerExitMessage(status.lastExitReason, t)
+            connected && lastExitReason
+              ? transcodeLocalWorkerExitMessage(lastExitReason, t)
               : null
           }
           actions={
@@ -221,7 +228,7 @@ export function TranscodeLocalWorkerStatus() {
         />
       ) : null}
       <ConfirmDialog
-        open={dialog === "restart"}
+        open={worker !== null && dialog === "restart"}
         title={t("transcoding.localWorker.restartConfirmTitle")}
         description={t("transcoding.localWorker.restartConfirm")}
         confirmLabel={t("transcoding.localWorker.restart")}

@@ -4,6 +4,7 @@ import test from "node:test";
 import type {
   TranscodeLocal,
   TranscodeLocalTool,
+  TranscodeWorker,
 } from "../graphql/transcoding.ts";
 import en from "../i18n/locales/en.ts";
 import {
@@ -15,6 +16,7 @@ import {
   transcodeLocalSwitchConfirm,
   transcodeLocalSwitchDisabled,
   transcodeLocalUnavailableKey,
+  transcodeLocalWorkerShown,
 } from "./transcode-local.ts";
 
 const tool = (
@@ -170,4 +172,18 @@ test("every confirmation and platform message has English copy", () => {
     );
     assert.ok(key && dictionary[key], String(key));
   }
+});
+
+test("nothing of the last worker shows while none is installed", () => {
+  const status = {
+    worker: { id: "local", version: "1.0.0" } as unknown as TranscodeWorker,
+    lastExitReason: "TRANSCODE_LOCAL_WORKER_EXIT_ENDED",
+    restartingAt: "2026-01-01T00:00:00Z",
+  };
+  assert.deepEqual(transcodeLocalWorkerShown(status, false), {
+    worker: null,
+    lastExitReason: null,
+    restartingAt: null,
+  });
+  assert.deepEqual(transcodeLocalWorkerShown(status, true), status);
 });

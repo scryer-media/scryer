@@ -328,7 +328,9 @@ export function TranscodeLocalPanel() {
               else void run("setTranscodeLocalAutoUpdate", { enabled });
             }}
           />
-          <TranscodeLocalWorkerStatus />
+          <TranscodeLocalWorkerStatus
+            installed={state.worker.installedVersion !== null}
+          />
         </>
       ) : (
         <>
