@@ -13,7 +13,7 @@ use crate::transcoding::workers::{
 };
 use crate::transcoding::workers::{
     FfmpegRelease, FfmpegSource, LINK_PROTOCOL_VERSION, LiveTranscodeWorker, MIN_FFMPEG_RELEASE,
-    WorkerEnrolOutcome, WorkerLiveStatus, WorkerProblem, WorkerProtocolRange,
+    PassFields, WorkerEnrolOutcome, WorkerLiveStatus, WorkerProblem, WorkerProtocolRange,
 };
 
 #[derive(Default)]
@@ -839,6 +839,54 @@ fn a_health_code_is_stored_and_read_back_as_its_wire_string() {
         serde_json::from_str::<WorkerCheckIn>(&json).expect("read back"),
         check_in
     );
+}
+
+/// The pass fields a check-in stores are the names the worker sent that this
+/// build knows, once each and in the order of the full list, whatever order
+/// they came in.
+#[test]
+fn pass_fields_are_stored_as_the_known_names_in_order() {
+    use scryer_transcode_command::fields::Field;
+    let every: Vec<&str> = Field::ALL.iter().map(|field| field.name()).collect();
+    let mut sent = every.clone();
+    sent.reverse();
+    sent.push("synthetic_newer_field");
+    sent.push(every[0]);
+    let check_in = WorkerCheckIn {
+        pass_fields: PassFields::named(&sent),
+        ..WorkerCheckIn::default()
+    };
+    assert!(
+        Field::ALL
+            .iter()
+            .all(|field| check_in.pass_fields.reads(*field))
+    );
+    let json = check_in.clone().bounded().to_stored_json().expect("fits");
+    let value: serde_json::Value = serde_json::from_str(&json).expect("json");
+    assert_eq!(value["pass_fields"], serde_json::json!(every));
+    assert_eq!(
+        serde_json::from_str::<WorkerCheckIn>(&json)
+            .expect("read back")
+            .pass_fields,
+        check_in.pass_fields
+    );
+}
+
+/// A stored list of names decodes to the fields this build knows, and a
+/// record from before workers named them reads none.
+#[test]
+fn stored_pass_field_names_read_back_as_fields() {
+    use scryer_transcode_command::fields::Field;
+    let stored: WorkerCheckIn =
+        serde_json::from_str(r#"{"pass_fields":["remux","synthetic_newer_field","bit_depth"]}"#)
+            .expect("read");
+    assert_eq!(
+        stored.pass_fields,
+        [Field::BitDepth, Field::Remux].into_iter().collect()
+    );
+    assert!(!stored.pass_fields.reads(Field::Probe));
+    let older: WorkerCheckIn = serde_json::from_str("{}").expect("read");
+    assert_eq!(older.pass_fields, PassFields::default());
 }
 
 #[tokio::test]

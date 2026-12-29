@@ -702,8 +702,12 @@ impl AppUseCase {
             length_us,
             source_codec,
         );
-        let reads = |field: &str| check_in.pass_fields.iter().any(|read| read == field);
-        if !spec.fields_used().into_iter().all(reads) {
+        let read = pass_spec::fields_of(&spec).is_some_and(|fields| {
+            fields
+                .into_iter()
+                .all(|field| plan::reads_field(check_in, field))
+        });
+        if !read {
             return Err(unavailable_refusal(TrialUnavailable::TooOld));
         }
 

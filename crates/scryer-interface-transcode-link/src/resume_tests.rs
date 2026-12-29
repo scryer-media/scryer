@@ -18,7 +18,8 @@ use scryer_application::optical::{
 use scryer_application::transcoding::jobs::{KeptDiscExtent, KeptDiscSource, OpticalReadKeep};
 use scryer_transcode_link::accept::ChunkLease;
 use scryer_transcode_link::chunks::{
-    AcceptedFile, CHUNK, ChunkMap, FileDamage, MAX_KEEP_SECS, ReadId, chunk_hash, chunk_span,
+    AcceptedFile, CHUNK, ChunkMap, FileDamage, FileSize, MAX_KEEP_SECS, ReadId, chunk_hash,
+    chunk_span,
 };
 use scryer_transcode_link::messages::Unreadable;
 use scryer_transcode_link::messages::validate_push;
@@ -179,16 +180,18 @@ impl Keeping {
         start: &OpticalReadStart,
         index: u32,
     ) -> Result<ChunkLease, LinkError> {
-        self.sized_lease(worker, start, index, start.files[index as usize].length)
+        let size = FileSize::Known(start.files[index as usize].length);
+        self.sized_lease(worker, start, index, size)
     }
 
-    /// The lease of file `index`, of the `size` its worker says it has.
+    /// The lease of file `index`, of the `size` its worker says it has, or
+    /// with its size still to come.
     fn sized_lease(
         &self,
         worker: &str,
         start: &OpticalReadStart,
         index: u32,
-        size: u64,
+        size: FileSize,
     ) -> Result<ChunkLease, LinkError> {
         let run = start.run;
         match self.jobs.leases().authorize(
@@ -221,7 +224,7 @@ impl Keeping {
         if start.titles.is_empty() {
             self.chunk_lease(worker, start, index)
         } else {
-            self.sized_lease(worker, start, index, bytes.len() as u64)
+            self.sized_lease(worker, start, index, FileSize::Known(bytes.len() as u64))
         }
     }
 
@@ -411,6 +414,8 @@ fn take_resumed(pushes: &mut mpsc::Receiver<Push>, start: &OpticalReadStart) -> 
     // The menu's files are asked for ahead of the others, in a read of the
     // whole disc: a read of chosen titles has none.
     assert_eq!(resume.menu_first, start.titles.is_empty());
+    // Only a title is read before anyone knows how long it is.
+    assert_eq!(resume.size_later, !start.titles.is_empty());
     // The import has three days left, less what the test took.
     let days = 3 * 24 * 60 * 60;
     assert!(resume.keep_secs <= days && resume.keep_secs > days - 3600);
@@ -530,7 +535,7 @@ async fn a_writer_stalled_past_its_lease_cannot_change_an_accepted_file() {
     // One chunk was admitted and its writer stalls before it asks for the
     // file; another waits for the file.
     let admitted = core.jobs.leases().admit_chunk(&lease, 1, 1).unwrap();
-    let turn = bounded(core.jobs.store.lock(&held, 0, size)).await;
+    let turn = bounded(core.jobs.store.lock(&held, 0, FileSize::Known(size))).await;
     let old_worker = worker(0);
     let mut stalled =
         std::pin::pin!(
@@ -554,7 +559,7 @@ async fn a_writer_stalled_past_its_lease_cannot_change_an_accepted_file() {
     assert_eq!(refused.unwrap_err().kind(), ErrorKind::LeaseUnknown);
     bounded(core.deliver(&worker(1), &second, &files)).await;
 
-    let mut late = bounded(core.jobs.store.lock(&held, 0, size)).await;
+    let mut late = bounded(core.jobs.store.lock(&held, 0, FileSize::Known(size))).await;
     let refused = tokio::task::spawn_blocking(move || {
         late.store(&admitted, 1, chunk_hash(size, 1, b"x").unwrap(), b"x")
     })
@@ -1795,6 +1800,64 @@ async fn a_read_of_chosen_titles_goes_on_from_what_arrived() {
     assert_eq!(titles_arrived(&core), [true, true]);
 }
 
+/// A title's whole chunks arrive while its reader still writes it, also
+/// before a restart of Scryer. Its size comes with its last chunk, and an
+/// accepted title asked about without its size stays accepted.
+#[tokio::test]
+async fn a_title_is_sent_before_its_size_is_known() {
+    let mut core = Keeping::new("resume-title-open");
+    let mut pushes = connect_titles(&mut core, 0);
+    let title = stream_files(24, &[2 * MIB4 + 9]).remove(0);
+    let start = titles_start("read-open", 1, 1);
+    core.start(&worker(0), &start).await;
+    take_resumed(&mut pushes, &start);
+    let send_open = async |core: &Keeping, chunk: u32| {
+        let data = part(&title, chunk);
+        let lease = core.sized_lease(&worker(0), &start, 0, FileSize::Open)?;
+        let hash = FileSize::Open.hash(chunk, data).expect("a whole chunk");
+        let sent = Bytes::copy_from_slice(data);
+        bounded(
+            core.jobs
+                .upload_chunk(&worker(0), &lease, chunk, hash, sent),
+        )
+        .await
+    };
+    send_open(&core, 1).await.unwrap();
+    assert_eq!(
+        core.sink.arriving.lock().unwrap().first(),
+        Some(&("read-open".to_string(), 1, 0, CHUNK))
+    );
+    core.rest(&start).await;
+    core.restart();
+    let mut pushes = connect_titles(&mut core, 0);
+    core.start(&worker(0), &start).await;
+    take_resumed(&mut pushes, &start);
+    assert_eq!(core.jobs.held_of(&start).await.bytes, CHUNK);
+    send_open(&core, 0).await.unwrap();
+
+    let early = bounded(core.finish(&worker(0), &start, 0, &title)).await;
+    assert_eq!(early.unwrap_err().kind(), ErrorKind::UploadIncomplete);
+    assert!(core.recorded().is_empty());
+    let sent = bounded(core.deliver(&worker(0), &start, std::slice::from_ref(&title))).await;
+    assert_eq!(sent, [(0, 2)], "what was held with its size open stands");
+    let accepted = core.accepted(IMPORT, &start, 0);
+    assert_eq!(std::fs::read(&accepted).unwrap(), title);
+
+    let window = {
+        let lease = core
+            .sized_lease(&worker(0), &start, 0, FileSize::Open)
+            .unwrap();
+        bounded(core.jobs.held_chunks(&worker(0), &lease, 0, 3))
+            .await
+            .unwrap()
+    };
+    let mut held = ChunkMap::open();
+    held.take_window(0, 3, &window).unwrap();
+    assert_eq!(held.held(), 2, "its last chunk is no whole one");
+    assert!(accepted.exists());
+    assert!(core.sink.withdrawn.lock().unwrap().is_empty());
+}
+
 /// MakeMKV need not write the same file twice. A title read anew is another
 /// file: what was accepted of the one before is withdrawn, never joined to
 /// it, and the title beside it stays.
@@ -1913,7 +1976,7 @@ async fn a_read_that_stays_with_its_worker_is_told_of_and_not_sent() {
     else {
         panic!("not a kept pass: {pass:?}");
     };
-    assert!(resume.hold && !resume.menu_first);
+    assert!(resume.hold && !resume.menu_first && !resume.size_later);
 
     // The first run holds one file whole; the second says both.
     core.end_pass(&worker(0), &first, cut_short(&[good(1, &files[1])]))

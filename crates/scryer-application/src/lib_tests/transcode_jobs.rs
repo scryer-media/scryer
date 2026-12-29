@@ -883,10 +883,10 @@ fn ffmpeg_with(encoders: &[&str]) -> WorkerFfmpeg {
 }
 
 /// Every pass field this build knows, as a current worker names them.
-fn every_pass_field() -> Vec<String> {
-    scryer_transcode_command::fields::ALL
+fn every_pass_field() -> crate::transcoding::workers::PassFields {
+    scryer_transcode_command::fields::Field::ALL
         .iter()
-        .map(|field| field.to_string())
+        .copied()
         .collect()
 }
 
@@ -1635,7 +1635,7 @@ async fn an_eight_bit_source_raised_to_ten_waits_for_a_worker_that_reads_the_dep
     let mut older = software_worker();
     older
         .pass_fields
-        .retain(|field| field != scryer_transcode_command::fields::BIT_DEPTH);
+        .remove(scryer_transcode_command::fields::Field::BitDepth);
     f.worker("Cpu box", older).await;
     let file = f.media_file("file-one").await;
     for stored in f.files.store.lock().await.iter_mut() {
@@ -1705,7 +1705,7 @@ async fn an_executor_thread_count_rides_the_pass_and_is_noted_when_not_read() {
         start
             .pass
             .fields_used()
-            .contains(&scryer_transcode_command::fields::THREADS)
+            .contains(&scryer_transcode_command::fields::Field::Threads)
     );
     assert!(f.job(&job.id).await.ledger.threads_not_sent.is_empty());
 
@@ -1714,7 +1714,7 @@ async fn an_executor_thread_count_rides_the_pass_and_is_noted_when_not_read() {
     let mut older = software_worker();
     older
         .pass_fields
-        .retain(|field| field != scryer_transcode_command::fields::THREADS);
+        .remove(scryer_transcode_command::fields::Field::Threads);
     let older_id = f.worker("Older box", older).await;
     f.app
         .set_transcode_executor_threads(

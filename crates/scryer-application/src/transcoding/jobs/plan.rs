@@ -10,6 +10,7 @@
 
 use scryer_media_types::{AnalysisDetails, StreamDetail, StreamKind};
 use scryer_transcode_command::codes as command_codes;
+use scryer_transcode_command::fields::Field;
 use serde::{Deserialize, Serialize};
 
 use super::notice::{self, PlanNotice};
@@ -1252,22 +1253,20 @@ impl RemuxSide {
 
 impl TranscodePass {
     /// The pass fields this pass sets that a worker must name in its
-    /// check-in before it is given the pass, by the names in
-    /// [`scryer_transcode_command::fields`]. A worker that does not know a
+    /// check-in before it is given the pass. A worker that does not know a
     /// field ignores it without saying so.
-    pub fn fields_used(&self) -> Vec<&'static str> {
-        use scryer_transcode_command::fields;
+    pub fn fields_used(&self) -> Vec<Field> {
         if self.builds_title() {
             // The copy of each play item, which the worker runs itself.
-            return vec![fields::REMUX, fields::PROBE, fields::STREAM_ID];
+            return vec![Field::Remux, Field::Probe, Field::StreamId];
         }
         let mut used = Vec::new();
         if let Some(video) = &self.video {
             if video.bit_depth != PlannedBitDepth::Source {
-                used.push(fields::BIT_DEPTH);
+                used.push(Field::BitDepth);
             }
             if video.stream.is_some() {
-                used.push(fields::VIDEO_STREAM);
+                used.push(Field::VideoStream);
             }
         }
         let streams = StreamDemands::of(
@@ -1281,62 +1280,62 @@ impl TranscodePass {
             }),
         );
         if streams.attachments {
-            used.push(fields::ATTACHMENTS);
+            used.push(Field::Attachments);
         }
         if streams.probe {
-            used.push(fields::PROBE);
+            used.push(Field::Probe);
         }
         if streams.stream_ids {
-            used.push(fields::STREAM_ID);
+            used.push(Field::StreamId);
         }
         if streams.added_track {
-            used.push(fields::TITLE);
+            used.push(Field::Title);
         }
         if streams.default_flags {
-            used.push(fields::DEFAULT);
+            used.push(Field::Default);
         }
         if streams.subtitles {
-            used.push(fields::SUBTITLE);
+            used.push(Field::Subtitle);
         }
         if streams.remux {
-            used.push(fields::REMUX);
+            used.push(Field::Remux);
         }
         if self.threads.is_some() {
-            used.push(fields::THREADS);
+            used.push(Field::Threads);
         }
         if self
             .video
             .as_ref()
             .is_some_and(|video| video.rate_cap.is_some())
         {
-            used.push(fields::RATE_CAP);
+            used.push(Field::RateCap);
         }
         if self.video.is_some() && self.remux.is_none() {
-            used.push(fields::CUT_EVERY);
+            used.push(Field::CutEvery);
         }
         if self.video.as_ref().is_some_and(|video| video.crop_even) {
-            used.push(fields::CROP_EVEN);
+            used.push(Field::CropEven);
         }
         if self
             .video
             .as_ref()
             .is_some_and(|video| video.scale.is_some())
         {
-            used.push(fields::SCALE);
+            used.push(Field::Scale);
         }
         if self
             .video
             .as_ref()
             .is_some_and(|video| video.encoder.format() == TranscodeVideoFormat::H264)
         {
-            used.push(fields::H264);
+            used.push(Field::H264);
         }
         if self
             .video
             .as_ref()
             .is_some_and(|video| video.tonemap.is_some())
         {
-            used.push(fields::TONEMAP);
+            used.push(Field::Tonemap);
         }
         if self
             .video
@@ -1344,7 +1343,7 @@ impl TranscodePass {
             .and_then(|video| video.fields)
             .is_some_and(|fields| fields.treats())
         {
-            used.push(fields::FIELDS);
+            used.push(Field::Fields);
         }
         if self
             .video
@@ -1355,38 +1354,38 @@ impl TranscodePass {
                 None => fields.film_rate,
             })
         {
-            used.push(fields::FILM_RATE);
+            used.push(Field::FilmRate);
         }
         if self.covers {
-            used.push(fields::COVERS);
+            used.push(Field::Covers);
         }
         if self.video.as_ref().is_some_and(|video| {
             video.encoder == PlannedEncoder::HevcVideotoolbox && video.hdr.is_some()
         }) {
-            used.push(fields::VIDEOTOOLBOX_HDR);
+            used.push(Field::VideotoolboxHdr);
         }
         if self.video.as_ref().is_some_and(|video| video.dolby_vision) {
-            used.push(fields::DOLBY_VISION);
+            used.push(Field::DolbyVision);
         }
         if self
             .video
             .as_ref()
             .is_some_and(|video| video.dolby_vision_dual_layer)
         {
-            used.push(fields::DOLBY_VISION_DUAL_LAYER);
+            used.push(Field::DolbyVisionDualLayer);
         }
         if self
             .video
             .as_ref()
             .is_some_and(|video| video.expert.is_some())
         {
-            used.push(fields::EXPERT_VIDEO);
+            used.push(Field::ExpertVideo);
         }
         if streams.expert_audio {
-            used.push(fields::EXPERT_AUDIO);
+            used.push(Field::ExpertAudio);
         }
         if self.length_us.is_some() {
-            used.push(fields::EXPERT_LENGTH);
+            used.push(Field::ExpertLength);
         }
         let tuned = self.video.iter().flat_map(|video| &video.tuning);
         for field in tuned.filter_map(|setting| setting.pass_field()) {
@@ -1410,13 +1409,8 @@ impl TranscodePass {
         threads: crate::transcoding::threads::ExecutorThreads,
         check_in: &WorkerCheckIn,
     ) -> Option<u16> {
-        use scryer_transcode_command::fields;
         let count = threads.count()?;
-        if check_in
-            .pass_fields
-            .iter()
-            .any(|read| read == fields::THREADS)
-        {
+        if reads_field(check_in, Field::Threads) {
             self.threads = Some(count);
             None
         } else {
@@ -1428,7 +1422,7 @@ impl TranscodePass {
     /// Whether a worker with this check-in reads every field the pass sets.
     pub fn read_by(&self, check_in: &WorkerCheckIn) -> bool {
         self.fields_used()
-            .iter()
+            .into_iter()
             .all(|field| reads_field(check_in, field))
     }
 }
@@ -1658,11 +1652,11 @@ impl FixNeeds {
 /// Whether a worker can copy a disc's titles into their own files: a copy
 /// uses no encoder, which a worker that takes hardware jobs only refuses.
 pub(crate) fn copies_disc_titles(check_in: &WorkerCheckIn) -> bool {
-    !check_in.hardware_only && reads_field(check_in, scryer_transcode_command::fields::REMUX)
+    !check_in.hardware_only && reads_field(check_in, Field::Remux)
 }
 
-pub(crate) fn reads_field(check_in: &WorkerCheckIn, field: &str) -> bool {
-    check_in.pass_fields.iter().any(|read| read == field)
+pub(crate) fn reads_field(check_in: &WorkerCheckIn, field: Field) -> bool {
+    check_in.pass_fields.reads(field)
 }
 
 fn unsupported(setting: &str) -> AppError {
@@ -3785,7 +3779,7 @@ pub fn choose_encoder_for(
     };
     // Any encoder takes a scaled picture, but only from a worker that reads
     // the scale; one that does not would encode the source's size.
-    if video.scales && !reads_field(check_in, scryer_transcode_command::fields::SCALE) {
+    if video.scales && !reads_field(check_in, Field::Scale) {
         return None;
     }
     // A tone map runs only on an ffmpeg that lists its filters. Leaving the
@@ -3797,7 +3791,7 @@ pub fn choose_encoder_for(
     // field: one that does not would encode the fields as they are.
     if video.fields
         && (depths.is_some_and(|depths| !depths.treats_fields)
-            || !reads_field(check_in, scryer_transcode_command::fields::FIELDS))
+            || !reads_field(check_in, Field::Fields))
     {
         return None;
     }
@@ -3828,11 +3822,7 @@ pub fn choose_encoder_for(
     // x265 and x264 take an odd-sized picture only cropped, which a worker
     // that does not read the crop field would not do.
     let crops = |encoder: PlannedEncoder| {
-        !(video.odd_size && encoder.is_x26x())
-            || check_in
-                .pass_fields
-                .iter()
-                .any(|field| field == scryer_transcode_command::fields::CROP_EVEN)
+        !(video.odd_size && encoder.is_x26x()) || reads_field(check_in, Field::CropEven)
     };
     // Dolby Vision is carried only by an encoder that writes it, on a
     // worker whose ffmpeg lists its option. Leaving the depths out leaves
@@ -3929,28 +3919,28 @@ impl RunChoices {
         encoder: Option<PlannedEncoder>,
         check_in: Option<&WorkerCheckIn>,
     ) -> Self {
-        use scryer_transcode_command::{ForkLevel, fields};
+        use scryer_transcode_command::ForkLevel;
         let Some(check_in) = check_in else {
             return Self::default();
         };
-        let has = |level: ForkLevel, field: &str| {
+        let has = |level: ForkLevel, field: Field| {
             check_in.ffmpeg.reaches(level) && reads_field(check_in, field)
         };
         Self {
             carry_covers: plan.covers > 0
                 && plan.covers_convertible
                 && !plan.tracks.is_empty()
-                && has(ForkLevel::COVER_ATTACHMENTS, fields::COVERS),
-            videotoolbox_hdr: has(ForkLevel::VIDEOTOOLBOX_HDR, fields::VIDEOTOOLBOX_HDR),
+                && has(ForkLevel::COVER_ATTACHMENTS, Field::Covers),
+            videotoolbox_hdr: has(ForkLevel::VIDEOTOOLBOX_HDR, Field::VideotoolboxHdr),
             // An encoder parameter, not a fix of Scryer's build: any
             // executor that reads the field passes it to SVT-AV1.
-            variance_boost: reads_field(check_in, fields::VARIANCE_BOOST),
+            variance_boost: reads_field(check_in, Field::VarianceBoost),
             // A mode the driver or the platform may not offer
             // (VideoToolbox's `-q:v` is Apple silicon only); the worker's
             // probe encodes in it.
             hardware_quality: encoder.is_some_and(|encoder| {
                 EncoderSet::named(&check_in.proven_quality).contains(encoder)
-                    && (encoder.is_nvenc() || reads_field(check_in, fields::RATE_QUALITY))
+                    && (encoder.is_nvenc() || reads_field(check_in, Field::RateQuality))
             }),
             scryer_ffmpeg: check_in.ffmpeg.fork_level.is_some(),
             // An executor that does not name the field is not asked. Whole
@@ -3962,8 +3952,8 @@ impl RunChoices {
                 .as_ref()
                 .and_then(|video| video.fields)
                 .is_some_and(|fields| {
-                    reads_field(check_in, fields::FILM_RATE)
-                        && (!fields.film_only || has(ForkLevel::DISC_AND_MENU_WORK, fields::FIELDS))
+                    reads_field(check_in, Field::FilmRate)
+                        && (!fields.film_only || has(ForkLevel::DISC_AND_MENU_WORK, Field::Fields))
                 }),
         }
     }
@@ -4445,6 +4435,7 @@ pub(crate) fn tests_snapshot() -> crate::transcoding::record::ProfileSnapshot {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::transcoding::workers::PassFields;
 
     #[test]
     fn rate_factors_run_from_best_to_worst_across_the_scale() {
@@ -4769,7 +4760,6 @@ mod tests {
     #[test]
     fn a_disc_copy_plans_its_length_and_asks_for_the_copy_fields() {
         use super::super::disc::{DiscItem, DiscRemux, DiscStage, RemuxTrack};
-        use scryer_transcode_command::fields;
         let item = |in_45k: u32, out_45k: u32, tracks: Vec<RemuxTrack>| DiscItem {
             carried: None,
             clip_path: "BDMV/STREAM/00001.m2ts".into(),
@@ -4821,12 +4811,12 @@ mod tests {
 
         let pass = remux_pass(&plan, &disc.items[0]);
         let used = pass.fields_used();
-        for field in [fields::REMUX, fields::STREAM_ID, fields::PROBE] {
-            assert!(used.contains(&field), "{field} in {used:?}");
+        for field in [Field::Remux, Field::StreamId, Field::Probe] {
+            assert!(used.contains(&field), "{field:?} in {used:?}");
         }
         assert!(!pass.read_by(&WorkerCheckIn::default()));
         let knows_all = WorkerCheckIn {
-            pass_fields: fields::ALL.iter().map(|field| field.to_string()).collect(),
+            pass_fields: Field::ALL.iter().copied().collect(),
             ..WorkerCheckIn::default()
         };
         assert!(pass.read_by(&knows_all));
@@ -4844,7 +4834,7 @@ mod tests {
         assert_eq!(plan.source_format, PlannedSourceFormat::Mpeg);
         let pass = remux_pass(&plan, &dvd.items[0]);
         assert_eq!(pass.source_format, PlannedSourceFormat::Mpeg);
-        assert!(pass.fields_used().contains(&fields::PROBE));
+        assert!(pass.fields_used().contains(&Field::Probe));
         let spec = super::super::pass_spec::pass_spec(&pass);
         assert_eq!(
             spec.source.as_ref().map(|source| source.format),
@@ -5134,7 +5124,6 @@ mod tests {
     /// Check-ins across encoder sets, each reading no pass field, every
     /// one, or every one but one.
     fn keyed_check_ins() -> Vec<WorkerCheckIn> {
-        use scryer_transcode_command::fields;
         let offers: [(&[&str], &[&str]); 6] = [
             (&["libx265"], &[]),
             (&["libx265"], &["hevc_vaapi"]),
@@ -5143,16 +5132,14 @@ mod tests {
             (&["libsvtav1", "libaom-av1", "libx265"], &[]),
             (&[], &["hevc_vaapi"]),
         ];
-        let mut field_sets: Vec<Vec<String>> = vec![
-            Vec::new(),
-            fields::ALL.iter().map(|field| field.to_string()).collect(),
-        ];
-        for left_out in fields::ALL {
+        let mut field_sets: Vec<PassFields> =
+            vec![PassFields::default(), Field::ALL.iter().copied().collect()];
+        for left_out in Field::ALL {
             field_sets.push(
-                fields::ALL
+                Field::ALL
                     .iter()
                     .filter(|field| *field != left_out)
-                    .map(|field| field.to_string())
+                    .copied()
                     .collect(),
             );
         }
@@ -5246,7 +5233,6 @@ mod tests {
 
     #[test]
     fn odd_size_and_a_rate_cap_each_change_which_workers_can_run_a_plan() {
-        use scryer_transcode_command::fields;
         let variants = keyed_variants();
         let of = |wanted: &str| {
             variants
@@ -5256,7 +5242,7 @@ mod tests {
                 .unwrap()
         };
         let base = of("base");
-        let all_fields: Vec<String> = fields::ALL.iter().map(|field| field.to_string()).collect();
+        let all_fields: PassFields = Field::ALL.iter().copied().collect();
         // Every encoder lists the 10 bits the base keeps, so only the field
         // under test decides.
         let listed = depths(&[
@@ -5268,11 +5254,8 @@ mod tests {
         // x265 runs an odd-sized picture only where the crop is read.
         let odd = of("odd size");
         let mut no_crop = check_in_offering(&["libx265"], &[]);
-        no_crop.pass_fields = all_fields
-            .iter()
-            .filter(|field| *field != fields::CROP_EVEN)
-            .cloned()
-            .collect();
+        no_crop.pass_fields = all_fields.clone();
+        no_crop.pass_fields.remove(Field::CropEven);
         assert_eq!(
             eligibility(&base, &no_crop, &listed).0,
             Some((Some(PlannedEncoder::X265), true))
@@ -5393,8 +5376,6 @@ mod tests {
         );
     }
 
-    use scryer_transcode_command::fields;
-
     /// A 10-bit HEVC stream tagged BT.2020 with `transfer`, carrying a
     /// Dolby Vision record of `profile` and `compatibility`, when given.
     fn dolby_vision_stream(transfer: u32, dovi: Option<(u8, u8)>) -> StreamDetail {
@@ -5445,7 +5426,7 @@ mod tests {
             assert!(video.dolby_vision, "{dovi:?}");
             let pass = resolve(&plan, Some(PlannedEncoder::SvtAv1));
             assert!(pass.video.as_ref().expect("pass video").dolby_vision);
-            assert!(pass.fields_used().contains(&fields::DOLBY_VISION));
+            assert!(pass.fields_used().contains(&Field::DolbyVision));
             // Only profile 7 is dual layer, and needs the fixed build.
             let dual = dovi.0 == 7;
             assert_eq!(
@@ -5459,8 +5440,7 @@ mod tests {
                 "{dovi:?}"
             );
             assert_eq!(
-                pass.fields_used()
-                    .contains(&fields::DOLBY_VISION_DUAL_LAYER),
+                pass.fields_used().contains(&Field::DolbyVisionDualLayer),
                 dual
             );
             assert_eq!(FixNeeds::of(&plan).dolby_vision_dual_layer, dual);
@@ -5512,7 +5492,7 @@ mod tests {
             assert!(!video.dolby_vision, "{transfer}");
             let pass = resolve(&plan, Some(PlannedEncoder::SvtAv1));
             assert!(!pass.video.as_ref().unwrap().dolby_vision);
-            assert!(!pass.fields_used().contains(&fields::DOLBY_VISION));
+            assert!(!pass.fields_used().contains(&Field::DolbyVision));
             assert!(
                 !CapabilityKey::of(&plan).video.unwrap().dolby_vision,
                 "{transfer}"
@@ -5642,8 +5622,8 @@ mod tests {
         let pass_video = pass.video.as_ref().unwrap();
         assert_eq!(pass_video.tonemap, video.tonemap);
         assert!(pass_video.colour.is_none() && pass_video.hdr.is_none());
-        assert!(pass.fields_used().contains(&fields::TONEMAP));
-        assert!(!pass.fields_used().contains(&fields::DOLBY_VISION));
+        assert!(pass.fields_used().contains(&Field::Tonemap));
+        assert!(!pass.fields_used().contains(&Field::DolbyVision));
         assert!(CapabilityKey::of(&plan).video.unwrap().tonemap);
     }
 
@@ -5731,7 +5711,7 @@ mod tests {
         assert!(matches!(pass_video.rate, PassRate::Crf { .. }));
         assert!(matches!(pass_video.preset, Some(PassPreset::X264 { .. })));
         let used = pass.fields_used();
-        assert!(used.contains(&fields::H264) && used.contains(&fields::TONEMAP));
+        assert!(used.contains(&Field::H264) && used.contains(&Field::Tonemap));
         // An SDR source needs no tone map.
         let sdr = planned_with(h264_video(), video_stream(Some(8))).unwrap();
         assert_eq!(sdr.video.as_ref().unwrap().tonemap, None);
@@ -5798,7 +5778,7 @@ mod tests {
         let mut check_in = WorkerCheckIn::default();
         check_in.ffmpeg.found = true;
         check_in.ffmpeg.encoders = vec!["libsvtav1".into()];
-        check_in.pass_fields = vec![fields::FIELDS.to_string()];
+        check_in.pass_fields = [Field::Fields].into_iter().collect();
         let mut lacking = depths(&[("libsvtav1", &[8, 10])]);
         lacking.treats_fields = false;
         assert_eq!(
@@ -5812,13 +5792,13 @@ mod tests {
         );
         // A worker that does not read the treatment would encode the fields
         // as they are.
-        check_in.pass_fields.clear();
+        check_in.pass_fields = PassFields::default();
         assert_eq!(
             choose_encoder_for(Some(&needs), &check_in, Some(&listing)),
             None
         );
         let pass = resolve(&plan, Some(PlannedEncoder::SvtAv1));
-        assert!(pass.fields_used().contains(&fields::FIELDS));
+        assert!(pass.fields_used().contains(&Field::Fields));
 
         let filters = [
             "idet",
@@ -5980,7 +5960,7 @@ mod tests {
         // Rates are judged by the picture the encoder is given.
         assert_eq!(video.source_pixels, Some(1920 * 1080));
         let mut pass = resolve(&plan, Some(PlannedEncoder::X265));
-        assert!(pass.fields_used().contains(&fields::SCALE));
+        assert!(pass.fields_used().contains(&Field::Scale));
         assert_eq!(
             filter_chain(&pass).as_deref(),
             Some("scale=w=1920:h=1080:flags=lanczos,format=pix_fmts=yuv420p|yuv420p10le")
@@ -6015,7 +5995,7 @@ mod tests {
         .unwrap();
         assert_eq!(plan.video.as_ref().unwrap().scale, None);
         let pass = resolve(&plan, Some(PlannedEncoder::X265));
-        assert!(!pass.fields_used().contains(&fields::SCALE));
+        assert!(!pass.fields_used().contains(&Field::Scale));
         assert_eq!(
             filter_chain(&pass).as_deref(),
             Some("format=pix_fmts=yuv420p|yuv420p10le")
@@ -6053,14 +6033,14 @@ mod tests {
         .unwrap();
         assert!(CapabilityKey::of(&plan).video.unwrap().scales);
         let mut older = check_in_offering(&["libx265"], &[]);
-        older.pass_fields = fields::ALL
+        older.pass_fields = Field::ALL
             .iter()
-            .filter(|field| **field != fields::SCALE)
-            .map(|field| field.to_string())
+            .filter(|field| **field != Field::Scale)
+            .copied()
             .collect();
         assert_eq!(choose_encoder(&plan, &older, None), None);
         let mut newer = older.clone();
-        newer.pass_fields = fields::ALL.iter().map(|field| field.to_string()).collect();
+        newer.pass_fields = Field::ALL.iter().copied().collect();
         assert_eq!(
             choose_encoder(&plan, &newer, None),
             Some(Some(PlannedEncoder::X265))
@@ -6113,7 +6093,7 @@ mod tests {
             assert_eq!(planned, on_purpose.video.as_ref().unwrap(), "{hdr:?}");
             assert!(planned.hdr.is_some());
             let pass = resolve(&plan, Some(PlannedEncoder::SvtAv1));
-            assert!(!pass.fields_used().contains(&fields::DOLBY_VISION));
+            assert!(!pass.fields_used().contains(&Field::DolbyVision));
             // Profile 5 has no base layer to keep.
             assert_eq!(
                 refused_setting(planned_with(video.clone(), uhd((5, 0))).unwrap_err()),
@@ -6203,7 +6183,7 @@ mod tests {
     #[test]
     fn a_dolby_vision_source_is_encoded_to_hevc_by_x265_over_the_dolby_vision_hrd() {
         let mut check_in = check_in_offering(&["libx265"], &["hevc_nvenc"]);
-        check_in.pass_fields = fields::ALL.iter().map(|field| field.to_string()).collect();
+        check_in.pass_fields = Field::ALL.iter().copied().collect();
         let mut listed = depths(&[("libx265", &[8, 10]), ("hevc_nvenc", &[8, 10])]);
         listed.dolby_vision.insert(encoder_named("libx265"));
         listed.dolby_vision.insert(encoder_named("hevc_nvenc"));
@@ -6239,7 +6219,7 @@ mod tests {
                     buffer_kbits: Some(100_000),
                 })
             );
-            assert!(pass.fields_used().contains(&fields::DOLBY_VISION));
+            assert!(pass.fields_used().contains(&Field::DolbyVision));
             if profile == 5 {
                 // Nothing relabels the IPT base layer as HDR10.
                 assert_eq!((pass_video.colour, pass_video.hdr), (None, None));
@@ -6540,7 +6520,7 @@ mod tests {
     fn dolby_vision_runs_only_on_an_encoder_whose_ffmpeg_lists_it() {
         let plan = planned_with(av1_video(), dolby_vision_stream(16, Some((8, 1)))).unwrap();
         let mut check_in = check_in_offering(&["libsvtav1", "libaom-av1"], &["av1_nvenc"]);
-        check_in.pass_fields = fields::ALL.iter().map(|field| field.to_string()).collect();
+        check_in.pass_fields = Field::ALL.iter().copied().collect();
         let mut listed = depths(&[
             ("libsvtav1", &[8, 10]),
             ("libaom-av1", &[8, 10]),
@@ -6562,9 +6542,7 @@ mod tests {
             Some(Some(PlannedEncoder::SvtAv1))
         );
         // A worker that does not read the field cannot run it.
-        check_in
-            .pass_fields
-            .retain(|field| field != fields::DOLBY_VISION);
+        check_in.pass_fields.remove(Field::DolbyVision);
         let pass = resolve(&plan, Some(PlannedEncoder::SvtAv1));
         assert!(!pass.read_by(&check_in));
     }
@@ -6589,12 +6567,11 @@ mod tests {
         let pass = resolve(&plan, Some(PlannedEncoder::SvtAv1));
         assert!(pass.attachments);
         assert_eq!(pass.video.as_ref().and_then(|video| video.stream), Some(0));
-        use scryer_transcode_command::fields;
-        assert!(pass.fields_used().contains(&fields::ATTACHMENTS));
+        assert!(pass.fields_used().contains(&Field::Attachments));
         let older = WorkerCheckIn::default();
         assert!(!pass.read_by(&older));
         let newer = WorkerCheckIn {
-            pass_fields: fields::ALL.iter().map(|field| field.to_string()).collect(),
+            pass_fields: Field::ALL.iter().copied().collect(),
             ..WorkerCheckIn::default()
         };
         assert!(pass.read_by(&newer));
@@ -7034,10 +7011,7 @@ mod tests {
             ]
         );
         let pass = resolve(&plan, Some(PlannedEncoder::SvtAv1));
-        assert!(
-            pass.fields_used()
-                .contains(&scryer_transcode_command::fields::DEFAULT)
-        );
+        assert!(pass.fields_used().contains(&Field::Default));
         let spec = super::super::pass_spec::pass_spec(&pass);
         let defaults: Vec<scryer_transcode_command::DefaultFlag> = spec
             .tracks
@@ -7213,10 +7187,7 @@ mod tests {
             ]
         );
         let pass = resolve(&plan, Some(PlannedEncoder::SvtAv1));
-        assert!(
-            pass.fields_used()
-                .contains(&scryer_transcode_command::fields::SUBTITLE)
-        );
+        assert!(pass.fields_used().contains(&Field::Subtitle));
 
         for codec in ["ttml", "dvb_teletext", "synthetic_unknown"] {
             let error = plan_with(vec![
@@ -7256,17 +7227,14 @@ mod tests {
         let plan = compose(&profile, &mp4, &[]).unwrap();
         assert_eq!(plan.stream_ids, BTreeMap::from([(0, 1), (1, 2)]));
         let pass = resolve(&plan, Some(PlannedEncoder::SvtAv1));
-        assert!(
-            pass.fields_used()
-                .contains(&scryer_transcode_command::fields::STREAM_ID)
-        );
+        assert!(pass.fields_used().contains(&Field::StreamId));
 
         // MPEG-TS also widens the probe.
         let mut ts = source(streams.clone());
         ts.container_format = Some("mpegts".into());
         let plan = compose(&profile, &ts, &[]).unwrap();
         let used = resolve(&plan, Some(PlannedEncoder::SvtAv1)).fields_used();
-        assert!(used.contains(&scryer_transcode_command::fields::PROBE));
+        assert!(used.contains(&Field::Probe));
 
         // Matroska stays positional, and so does a source missing an id.
         let plan = compose(&profile, &source(streams.clone()), &[]).unwrap();
@@ -7293,7 +7261,6 @@ mod tests {
 
     #[test]
     fn x265_crops_an_odd_sized_picture_for_a_worker_that_reads_the_crop() {
-        use scryer_transcode_command::fields;
         let mut odd = video_stream(Some(10));
         odd.width = Some(1919);
         let mut hevc = intermediate_video();
@@ -7311,14 +7278,14 @@ mod tests {
         let older = check_in_offering(&["libx265"], &[]);
         assert_eq!(choose_encoder(&plan, &older, None), None);
         let mut newer = older.clone();
-        newer.pass_fields = fields::ALL.iter().map(|field| field.to_string()).collect();
+        newer.pass_fields = Field::ALL.iter().copied().collect();
         assert_eq!(
             choose_encoder(&plan, &newer, None),
             Some(Some(PlannedEncoder::X265))
         );
         let pass = resolve(&plan, Some(PlannedEncoder::X265));
         assert!(pass.video.as_ref().unwrap().crop_even);
-        assert!(pass.fields_used().contains(&fields::CROP_EVEN));
+        assert!(pass.fields_used().contains(&Field::CropEven));
         assert!(!pass.read_by(&older));
         let spec = super::super::pass_spec::pass_spec(&pass);
         spec.validate().expect("the spec is valid");
@@ -7333,12 +7300,11 @@ mod tests {
         .unwrap();
         let pass = resolve(&plan, Some(PlannedEncoder::X265));
         assert!(!pass.video.as_ref().unwrap().crop_even);
-        assert!(!pass.fields_used().contains(&fields::CROP_EVEN));
+        assert!(!pass.fields_used().contains(&Field::CropEven));
     }
 
     #[test]
     fn only_an_encoder_that_keeps_the_rate_cap_is_chosen() {
-        use scryer_transcode_command::fields;
         let audio = crate::transcode_profiles::tests::simple_audio();
         let plan_for = |format, buffer_kbits| {
             let mut video = intermediate_video();
@@ -7377,7 +7343,7 @@ mod tests {
                 buffer_kbits: Some(16_000),
             })
         );
-        assert!(pass.fields_used().contains(&fields::RATE_CAP));
+        assert!(pass.fields_used().contains(&Field::RateCap));
         let spec = super::super::pass_spec::pass_spec(&pass);
         spec.validate().expect("the spec is valid");
         assert_eq!(
@@ -7591,7 +7557,7 @@ mod tests {
         let plan = compose(&encode, &source, &[]).expect("planned");
         let spec_fields = |plan: &TranscodePlan| {
             let pass = resolve(plan, Some(PlannedEncoder::SvtAv1));
-            let used = pass.fields_used().contains(&fields::FIELDS);
+            let used = pass.fields_used().contains(&Field::Fields);
             let needs = plan
                 .video
                 .as_ref()
@@ -7727,9 +7693,7 @@ mod tests {
         let encoder = Some(PlannedEncoder::SvtAv1);
         let able = executor(Some(7), true);
         let mut unaware = able.clone();
-        unaware
-            .pass_fields
-            .retain(|field| field != fields::FILM_RATE);
+        unaware.pass_fields.remove(Field::FilmRate);
         let spec = |plan: &TranscodePlan, check_in: &WorkerCheckIn| {
             let pass = resolve_on(plan, encoder, check_in);
             let mut noted = plan.clone();
@@ -8030,22 +7994,20 @@ mod tests {
     /// A check-in whose ffmpeg is at `fork_level` and that reads every
     /// pass field, or only those before `covers` and `videotoolbox_hdr`.
     fn executor(fork_level: Option<u32>, reads_new_fields: bool) -> WorkerCheckIn {
-        use scryer_transcode_command::fields;
         let mut check_in = check_in_offering(&["libsvtav1", "libx265"], &["hevc_videotoolbox"]);
         check_in.ffmpeg.fork_level = fork_level;
-        check_in.pass_fields = fields::ALL
+        check_in.pass_fields = Field::ALL
             .iter()
             .filter(|field| {
-                reads_new_fields || ![fields::COVERS, fields::VIDEOTOOLBOX_HDR].contains(field)
+                reads_new_fields || ![Field::Covers, Field::VideotoolboxHdr].contains(field)
             })
-            .map(|field| field.to_string())
+            .copied()
             .collect();
         check_in
     }
 
     #[test]
     fn videotoolbox_writes_hdr_metadata_on_scryers_ffmpeg_only() {
-        use scryer_transcode_command::fields;
         let mut picture = video_stream(Some(10));
         picture.metadata.hdr.pq = Some(true);
         picture.metadata.hdr.hdr10 = Some(true);
@@ -8077,7 +8039,7 @@ mod tests {
             assert_eq!(plan.notices, not_written, "{:?}", check_in.ffmpeg);
             let pass = resolve(&plan, vt);
             assert_eq!(pass.video.as_ref().unwrap().hdr, None);
-            assert!(!pass.fields_used().contains(&fields::VIDEOTOOLBOX_HDR));
+            assert!(!pass.fields_used().contains(&Field::VideotoolboxHdr));
             assert!(pass.read_by(&check_in));
             assert_eq!(resolve_on(&plan, vt, &check_in), pass);
         }
@@ -8089,7 +8051,7 @@ mod tests {
         assert!(plan.notices.is_empty(), "{:?}", plan.notices);
         let pass = resolve(&plan, vt);
         assert_eq!(pass.video.as_ref().unwrap().hdr, hdr);
-        assert!(pass.fields_used().contains(&fields::VIDEOTOOLBOX_HDR));
+        assert!(pass.fields_used().contains(&Field::VideotoolboxHdr));
         assert!(pass.read_by(&fork));
         let spec = super::super::pass_spec::pass_spec(&pass);
         assert!(spec.validate().is_ok());
@@ -8240,7 +8202,6 @@ mod tests {
 
     #[test]
     fn covers_are_carried_only_on_scryers_ffmpeg_at_fix_level_two() {
-        use scryer_transcode_command::fields;
         let stock = executor(None, true);
         let fork_one = executor(Some(1), true);
         let fork_two = executor(Some(2), true);
@@ -8271,7 +8232,7 @@ mod tests {
         assert!(
             resolve(&plan, encoder)
                 .fields_used()
-                .contains(&fields::COVERS)
+                .contains(&Field::Covers)
         );
         // Back on a stock build the next run leaves them out again.
         assert_eq!(run_on(&mut plan, &stock), (0, false, false, true));
@@ -8460,7 +8421,7 @@ mod tests {
                                 spec.validate()
                                     .unwrap_or_else(|error| panic!("{case}: {error:?}"));
                                 let mut planned = pass.fields_used();
-                                let mut named = spec.fields_used();
+                                let mut named = super::super::pass_spec::fields_of(&spec).unwrap();
                                 planned.sort_unstable();
                                 named.sort_unstable();
                                 assert_eq!(planned, named, "{case}");
@@ -8542,9 +8503,7 @@ mod tests {
             let mut check_in = executor(None, true);
             check_in.proven_quality = proven.iter().map(|name| name.to_string()).collect();
             if !reads {
-                check_in
-                    .pass_fields
-                    .retain(|field| field != scryer_transcode_command::fields::RATE_QUALITY);
+                check_in.pass_fields.remove(Field::RateQuality);
             }
             RunChoices::on(&plan, Some(encoder), Some(&check_in)).hardware_quality
         };
@@ -8949,9 +8908,8 @@ mod tests {
         assert!(pass_video.tuning.is_empty());
         assert_eq!(pass_video.expert, video.expert);
         assert_eq!(pass.audio_arguments, plan.audio_arguments);
-        use scryer_transcode_command::fields;
         let used = pass.fields_used();
-        assert!(used.contains(&fields::EXPERT_VIDEO) && used.contains(&fields::EXPERT_AUDIO));
+        assert!(used.contains(&Field::ExpertVideo) && used.contains(&Field::ExpertAudio));
         let spec = super::super::pass_spec::pass_spec(&pass);
         let encode = spec.video.as_ref().unwrap();
         assert_eq!(encode.expert, video.expert);
@@ -8969,23 +8927,19 @@ mod tests {
             Some(3_600_000_000 + 36_000_000 + 10_000_000)
         );
         assert_eq!(
-            spec.fields_used(),
+            super::super::pass_spec::fields_of(&spec).unwrap(),
             vec![
-                fields::VIDEO_STREAM,
-                fields::CUT_EVERY,
-                fields::EXPERT_VIDEO,
-                fields::EXPERT_AUDIO,
-                fields::EXPERT_LENGTH
+                Field::VideoStream,
+                Field::CutEvery,
+                Field::ExpertVideo,
+                Field::ExpertAudio,
+                Field::ExpertLength
             ]
         );
         assert!(
-            [
-                fields::EXPERT_VIDEO,
-                fields::EXPERT_AUDIO,
-                fields::EXPERT_LENGTH
-            ]
-            .iter()
-            .all(|field| used.contains(field))
+            [Field::ExpertVideo, Field::ExpertAudio, Field::ExpertLength]
+                .iter()
+                .all(|field| used.contains(field))
         );
     }
 
@@ -8997,11 +8951,7 @@ mod tests {
         assert_eq!(plan.tracks, vec![PlannedTrack::copy(1)]);
         assert!(plan.audio_arguments.is_empty());
         let pass = resolve(&plan, Some(PlannedEncoder::SvtAv1));
-        assert!(
-            !pass
-                .fields_used()
-                .contains(&scryer_transcode_command::fields::EXPERT_AUDIO)
-        );
+        assert!(!pass.fields_used().contains(&Field::ExpertAudio));
 
         let plan = expert_plan("", "-c:a libopus", &source).unwrap();
         assert!(plan.video.is_none());
@@ -9101,13 +9051,13 @@ mod tests {
         let spec = super::super::pass_spec::pass_spec(&pass);
         spec.validate().unwrap();
         assert_eq!(
-            spec.fields_used(),
-            vec![
-                scryer_transcode_command::fields::EXPERT_AUDIO,
-                scryer_transcode_command::fields::EXPERT_LENGTH
-            ]
+            super::super::pass_spec::fields_of(&spec).unwrap(),
+            vec![Field::ExpertAudio, Field::ExpertLength]
         );
-        assert_eq!(pass.fields_used(), spec.fields_used());
+        assert_eq!(
+            Some(pass.fields_used()),
+            super::super::pass_spec::fields_of(&spec)
+        );
     }
 
     #[test]
@@ -9116,10 +9066,7 @@ mod tests {
         let plan = expert_plan("-c:v hevc_nvenc -cq 24", "", &source).unwrap();
         let offers = |software: &[&str], hardware: &[&str]| {
             let mut check_in = check_in_offering(software, hardware);
-            check_in.pass_fields = scryer_transcode_command::fields::ALL
-                .iter()
-                .map(|field| field.to_string())
-                .collect();
+            check_in.pass_fields = Field::ALL.iter().copied().collect();
             let chosen = choose_encoder(&plan, &check_in, Some(&EncoderDepths::default()));
             chosen.map(|encoder| {
                 (
@@ -9136,10 +9083,10 @@ mod tests {
             Some((Some(PlannedEncoder::HevcNvenc), true))
         );
         let mut old = check_in_offering(&[], &["hevc_nvenc"]);
-        old.pass_fields = scryer_transcode_command::fields::ALL
+        old.pass_fields = Field::ALL
             .iter()
-            .filter(|field| **field != scryer_transcode_command::fields::EXPERT_VIDEO)
-            .map(|field| field.to_string())
+            .filter(|field| **field != Field::ExpertVideo)
+            .copied()
             .collect();
         let encoder = choose_encoder(&plan, &old, None).unwrap();
         assert!(!resolve_on(&plan, encoder, &old).read_by(&old));

@@ -924,7 +924,7 @@ async fn stretches_read_on_one_machine_are_transcoded_on_another_through_scryer(
     read.encodes_titles().await;
     read.f.app.services.config.transcode_assembler = Arc::new(DiscAssembler::default());
     let reader = WorkerCheckIn {
-        pass_fields: vec![],
+        pass_fields: Default::default(),
         ..without_encoders()
     };
     let capabilities = listed_capabilities(&reader, &[]);

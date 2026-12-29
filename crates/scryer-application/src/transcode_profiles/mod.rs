@@ -126,7 +126,7 @@ pub fn video_choices(
     tone_maps: &std::collections::HashSet<String>,
 ) -> TranscodeVideoChoices {
     use crate::transcoding::jobs::plan::{PlannedEncoder, reads_field as reads, worker_offers};
-    use scryer_transcode_command::fields;
+    use scryer_transcode_command::fields::Field;
     let reporting: Vec<_> = workers
         .iter()
         .filter(|worker| worker.revoked_at.is_none())
@@ -144,7 +144,7 @@ pub fn video_choices(
             // it.
             let worker_offers = |check_in: &crate::transcoding::workers::WorkerCheckIn,
                                  encoder: PlannedEncoder| {
-                (format != TranscodeVideoFormat::H264 || reads(check_in, fields::H264))
+                (format != TranscodeVideoFormat::H264 || reads(check_in, Field::H264))
                     && worker_offers(check_in, encoder)
             };
             let machines_with = |software: bool| -> Vec<String> {
@@ -186,7 +186,7 @@ pub fn video_choices(
         tone_mapping: reporting
             .iter()
             .filter(|(worker, check_in)| {
-                tone_maps.contains(&worker.id) && reads(check_in, fields::TONEMAP)
+                tone_maps.contains(&worker.id) && reads(check_in, Field::Tonemap)
             })
             .map(|(worker, _)| worker.id.clone())
             .collect(),

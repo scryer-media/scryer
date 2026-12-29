@@ -15,7 +15,8 @@
 //! said of its files when they were read ([`crate::read_record`]). If
 //! nothing was said of one of them, the worker is given the run to say it.
 //! A chosen title is as long as its worker says, up to what was asked for,
-//! and counts as held only whole: MakeMKV may write another file from the
+//! and is sent while its reader still writes it ([`Resume::size_later`]). It
+//! counts as held only whole: MakeMKV may write another file from the
 //! same title, so a worker that reads it anew sends what its own lacks here.
 //! A read that waits for its worker or its disc ends the same way, without
 //! either ([`LinkJobs::settled_read`]).
@@ -50,11 +51,12 @@ use scryer_application::transcoding::jobs::{
     OpticalReadFile, OpticalReadHeld, OpticalReadKept, OpticalReadStart, SettledOpticalRead,
     TranscodePiece, TranscodeRunAnswer,
 };
+use scryer_transcode_command::PassKind;
 use scryer_transcode_link::accept::{ChunkLease, UploadLease};
 use scryer_transcode_link::checkin::Optical;
 use scryer_transcode_link::chunks::{
-    AcceptedFile, ChunkMap, Hash, KeptUse, MAX_KEEP_SECS, MAX_RELEASED_READS, ReadId, Resume,
-    hash_header_value,
+    AcceptedFile, ChunkMap, FileSize, Hash, KeptUse, MAX_KEEP_SECS, MAX_RELEASED_READS, ReadId,
+    Resume, hash_header_value,
 };
 use scryer_transcode_link::clip_ranges::{RangeOutcome, RangeResult};
 use scryer_transcode_link::messages::{PassEnd, PassReport, Push, UploadFinish};
@@ -620,16 +622,19 @@ impl LinkJobs {
             .map_or(0, |keep| (keep.expires_at - Utc::now()).num_seconds());
         let keep_secs =
             u32::try_from(left.max(1)).map_or(MAX_KEEP_SECS, |left| left.min(MAX_KEEP_SECS));
+        let spec = convert::disc_read_spec(start);
+        let size_later = spec.kind == PassKind::DiscTitleRead && !hold;
         let pass = Push::Pass {
             job: start.job_id.clone(),
             run: start.run,
-            spec: Box::new(convert::disc_read_spec(start)),
+            spec: Box::new(spec),
             keep_from: None,
             mapped: None,
             resume: Some(Resume {
                 keep_secs,
                 menu_first: reads_whole_disc(start) && !hold,
                 hold,
+                size_later,
             }),
             title: None,
             menu_language: convert::menu_language(start),
@@ -798,7 +803,7 @@ impl LinkJobs {
             locked.save()?;
             locked
                 .chunks()?
-                .or_else(|| ChunkMap::new(size))
+                .or_else(|| ChunkMap::of(size))
                 .and_then(|map| map.window(from, count))
                 .map(Bytes::from)
                 .ok_or_else(|| LinkError::new(ErrorKind::Protocol, "chunks outside the file"))
@@ -876,14 +881,16 @@ impl LinkJobs {
         Self::blocking_within(&self.finishes, move || {
             let accepted = leases.accept_chunks(&on, &finish, || {
                 // Its chunks are looked up on the disk.
-                let mut locked = store.lock_blocking(&at, index, size);
+                let mut locked = store.lock_blocking(&at, index, FileSize::Known(size));
                 locked.save()?;
                 Ok(locked)
             });
             match accepted {
                 Ok(()) => {}
                 Err(error) if error.kind() == ErrorKind::UploadCommitted => {
-                    let held = store.lock_blocking(&at, index, size).accepted()?;
+                    let held = store
+                        .lock_blocking(&at, index, FileSize::Known(size))
+                        .accepted()?;
                     if held.is_none() || held != finish.blake3 {
                         return Err(error);
                     }

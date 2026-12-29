@@ -9,7 +9,10 @@
 //! host name, an address or markup, and every list and string is cut to the
 //! link's bound.
 
-use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
+
+use scryer_transcode_command::fields::Field;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use super::ffmpeg::FfmpegRelease;
 
@@ -190,6 +193,50 @@ pub enum WorkerFfmpegBuild {
     Unknown,
 }
 
+/// The pass fields a worker reads. A worker names them, and they are stored
+/// as those names in the order of [`Field::ALL`]; a name this build does not
+/// know is dropped where names become fields ([`Self::named`]).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PassFields(BTreeSet<Field>);
+
+impl PassFields {
+    /// Those of `names` this build knows.
+    pub fn named<S: AsRef<str>>(names: &[S]) -> Self {
+        names
+            .iter()
+            .filter_map(|name| Field::named(name.as_ref()))
+            .collect()
+    }
+
+    /// Whether the worker reads `field`.
+    pub fn reads(&self, field: Field) -> bool {
+        self.0.contains(&field)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn remove(&mut self, field: Field) {
+        self.0.remove(&field);
+    }
+}
+
+impl FromIterator<Field> for PassFields {
+    fn from_iter<I: IntoIterator<Item = Field>>(fields: I) -> Self {
+        Self(fields.into_iter().collect())
+    }
+}
+
+impl Serialize for PassFields {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_seq(self.0.iter().map(|field| field.name()))
+    }
+}
+
+impl<'de> Deserialize<'de> for PassFields {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Vec::<String>::deserialize(deserializer).map(|names| Self::named(&names))
+    }
+}
+
 /// A worker's check-in.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -215,10 +262,8 @@ pub struct WorkerCheckIn {
     /// Jobs the worker parked since its state folder was made. The ones
     /// Scryer holds are kept beside the worker, not here.
     pub parked_total: u64,
-    /// The pass fields the worker reads, by the names in
-    /// [`scryer_transcode_command::fields`]; names this build does not know
-    /// are dropped.
-    pub pass_fields: Vec<String>,
+    /// The pass fields the worker reads.
+    pub pass_fields: PassFields,
     /// The bit depths each hardware encoder wrote in the worker's own
     /// probe, by ffmpeg name; for an encoder probed on several devices,
     /// the depths every device wrote. `None` from a worker that does not
@@ -269,11 +314,6 @@ impl WorkerCheckIn {
             ),
             proven_quality: clean_list(self.proven_quality, MAX_HARDWARE_ENCODERS, short_name),
             health_problems: clean_health(self.health_problems),
-            pass_fields: scryer_transcode_command::fields::ALL
-                .iter()
-                .filter(|field| self.pass_fields.iter().any(|read| read == *field))
-                .map(|field| field.to_string())
-                .collect(),
             proven_depths: self.proven_depths.map(|proven| {
                 proven
                     .into_iter()

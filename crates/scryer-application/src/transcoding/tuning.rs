@@ -4,6 +4,7 @@
 //! The table never touches rate control, the quality value or the speed
 //! preset, and never applies to an Expert profile.
 
+use scryer_transcode_command::fields::Field;
 use serde::{Deserialize, Serialize};
 
 use crate::reason_codes::StoredReason;
@@ -82,13 +83,11 @@ impl TunedSetting {
     }
 
     /// The pass field an executor must read for the setting to reach the
-    /// encoder, by the names in [`scryer_transcode_command::fields`];
-    /// `None` for a setting every executor reads.
-    pub fn pass_field(self) -> Option<&'static str> {
-        use scryer_transcode_command::fields;
+    /// encoder; `None` for a setting every executor reads.
+    pub fn pass_field(self) -> Option<Field> {
         match self {
             Self::X265Tune { .. } | Self::SvtAv1Tune { .. } => None,
-            Self::SvtAv1VarianceBoostStrength { .. } => Some(fields::VARIANCE_BOOST),
+            Self::SvtAv1VarianceBoostStrength { .. } => Some(Field::VarianceBoost),
         }
     }
 

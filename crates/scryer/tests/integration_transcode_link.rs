@@ -85,6 +85,7 @@ fn facts() -> HelloFacts {
 fn status(rev: u64, health: Vec<Problem>) -> Status {
     Status {
         checkin_rev: rev,
+        seq: Default::default(),
         jobs: Vec::new(),
         uptime_s: 1,
         memory_available_bytes: Some(1 << 32),
@@ -1195,6 +1196,7 @@ fn report_from(end: PassEnd, source: Option<SourceUse>) -> Vec<u8> {
 /// A pass report that also says how many attachments the side piece holds.
 fn report_with(end: PassEnd, source: Option<SourceUse>, attachments: Option<u32>) -> Vec<u8> {
     PassReport {
+        last_status: Default::default(),
         phases: Vec::new(),
         title: None,
         menu_clips: None,

@@ -26,8 +26,8 @@ use scryer_transcode_link::checkin::{
     ReaderMissing, Registration,
 };
 use scryer_transcode_link::chunks::{
-    AcceptedFile, CHUNK, CHUNK_HASH_HEADER, ChunkMap, FileDamage, KeptUse, chunk_hash, chunk_span,
-    hash_header_value,
+    AcceptedFile, CHUNK, CHUNK_HASH_HEADER, ChunkMap, FileDamage, FileSize, KeptUse, chunk_hash,
+    chunk_span, hash_header_value,
 };
 use scryer_transcode_link::navigation::{NavEntry, contents_required};
 
@@ -405,7 +405,7 @@ impl Import {
         )
         .await;
         assert_eq!(answer.status, 200, "{:?}", answer.reason());
-        let mut held = ChunkMap::new(own.size()).expect("map");
+        let mut held = ChunkMap::of(own.size()).expect("map");
         held.take_window(0, own.chunks(), &answer.body)
             .expect("a window of the file's chunks");
         own.missing_from(&held)
@@ -418,7 +418,7 @@ impl Import {
         let route = Route::UploadChunk {
             job: run.job.clone(),
             target: run.target(index),
-            size,
+            size: FileSize::Known(size),
             index: number,
         };
         let request = http::Request::builder()
