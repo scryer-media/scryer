@@ -1159,6 +1159,22 @@ impl UserSetsRead {
         Self::matching(&members, args)
     }
 
+    /// Everyone holding a link to this provider, or a membership it set.
+    fn of_provider(provider_id: &str) -> Self {
+        Self::matching(
+            "SELECT account.user_id FROM user_external_accounts account
+              WHERE account.oidc_provider_id = {}
+             UNION
+             SELECT member.user_id FROM permission_group_members member
+              WHERE member.source_kind = {} AND member.source_id = {}",
+            vec![
+                SqlArg::Text(provider_id.to_string()),
+                SqlArg::Text(GroupMembershipSource::OIDC_KIND.to_string()),
+                SqlArg::Text(provider_id.to_string()),
+            ],
+        )
+    }
+
     /// The users a change alters without naming them; `None` for nobody.
     fn of_regrouped(members: &RegroupedMembers<'_>) -> Option<Self> {
         match members {
@@ -1168,6 +1184,7 @@ impl UserSetsRead {
                 provider_id,
                 kept_group_ids,
             } => Some(Self::of_provider_members(provider_id, kept_group_ids)),
+            RegroupedMembers::OfProvider(provider_id) => Some(Self::of_provider(provider_id)),
         }
     }
 

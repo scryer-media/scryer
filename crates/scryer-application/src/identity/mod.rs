@@ -170,8 +170,8 @@ pub enum GrantScope<'a> {
     Nothing,
 }
 
-/// Whose permissions a change alters without naming the users: through
-/// their group, or by removing memberships a provider set.
+/// Whom a change alters without naming them: through their group, or by
+/// removing what ties them to a provider.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RegroupedMembers<'a> {
     /// Nobody beyond the users the change names.
@@ -184,6 +184,9 @@ pub enum RegroupedMembers<'a> {
         provider_id: &'a str,
         kept_group_ids: BTreeSet<&'a str>,
     },
+    /// Everyone tied to this provider: holding a link to it, or any
+    /// membership it set.
+    OfProvider(&'a str),
 }
 
 impl AccessChange {
@@ -207,7 +210,7 @@ impl AccessChange {
             }
             // A mapping gives a membership only at a later sign-in; the
             // groups it leads to are checked when it is saved. Whoever
-            // loses a membership is in `regrouped_members`.
+            // loses a membership or a link is in `regrouped_members`.
             Self::DeleteGroup { .. }
             | Self::SetUserLoginStatus { .. }
             | Self::DeleteUser { .. }
@@ -218,8 +221,8 @@ impl AccessChange {
         }
     }
 
-    /// Whose permissions or memberships this change alters without naming
-    /// them, given what the changed group grants now. The actor must hold
+    /// Whose permissions, memberships or provider links this change alters
+    /// without naming them, given what the changed group grants now. The actor must hold
     /// everything each of them holds. A new name or description alters
     /// nobody's permissions, and mappings that still lead to a group leave
     /// the memberships in it.
@@ -244,10 +247,9 @@ impl AccessChange {
                     .collect(),
             },
             Self::DeleteOidcProvider { provider_id }
-            | Self::ChangeOidcIssuer { provider_id, .. } => RegroupedMembers::FromProvider {
-                provider_id,
-                kept_group_ids: BTreeSet::new(),
-            },
+            | Self::ChangeOidcIssuer { provider_id, .. } => {
+                RegroupedMembers::OfProvider(provider_id)
+            }
             // A new group has no members.
             Self::CreateGroup { .. }
             | Self::AddGroupMembers { .. }
