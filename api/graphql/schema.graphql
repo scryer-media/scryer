@@ -27540,8 +27540,8 @@ type MutationRoot {
 	): QualityProfileTranscodingPayload
 	"""
 	Register a transcode worker and issue its single-use enrolment token.
-	The enrolment string names the host this request was made to, unless
-	the environment names the address workers connect to.
+	The enrolment string names Scryer's public URL, or without one the
+	address this request was made to.
 	"""
 	registerTranscodeWorker(
 		"""
@@ -40969,9 +40969,11 @@ type RegisterTranscodeWorkerPayload {
 	"""
 	enrolmentToken: String!
 	"""
-	What the worker is given to enrol: Scryer's link address, the
-	fingerprint of its link key and the token. Null while the worker link
-	is not listening. Returned only here and never again.
+	What the worker is given to enrol: Scryer's web address, the
+	fingerprint of its link key and the token. Null while workers cannot
+	connect, and when Scryer cannot tell the address it is reached at; a
+	public URL set in the settings gives it one. Returned only here and
+	never again.
 	"""
 	enrolmentString: String
 }
@@ -53861,7 +53863,7 @@ type TranscodeWorkerLibraryVersion {
 }
 
 """
-The listener that transcode workers connect to.
+What transcode workers connect to, at Scryer's web address.
 """
 type TranscodeWorkerLink {
 	"""
@@ -53869,64 +53871,35 @@ type TranscodeWorkerLink {
 	"""
 	state: TranscodeWorkerLinkState!
 	"""
-	The TCP port it listens on, or could not open. Null while it is off,
-	and when no port is known.
-	"""
-	port: Int
-	"""
-	Why it does not listen; null unless it failed.
+	Why they cannot; null unless it failed.
 	"""
 	failure: TranscodeWorkerLinkFailure
 }
 
 """
-Why Scryer does not listen for transcode workers.
+Why transcode workers cannot connect.
 """
 enum TranscodeWorkerLinkFailure {
-	"""
-	Another program has the port.
-	"""
-	PORT_IN_USE
-	"""
-	The system does not let Scryer open the port.
-	"""
-	NOT_PERMITTED
-	"""
-	The address to listen on is not one of the host's.
-	"""
-	ADDRESS_UNAVAILABLE
-	"""
-	The environment's link settings cannot be used.
-	"""
-	SETTING_INVALID
 	"""
 	Scryer's link key could not be loaded or created.
 	"""
 	IDENTITY_UNAVAILABLE
-	"""
-	The port could not be opened for another reason.
-	"""
-	NOT_OPENED
-	"""
-	The listener ended while Scryer runs.
-	"""
-	STOPPED
 }
 
 """
-Where the listener that transcode workers connect to stands.
+Whether transcode workers can connect.
 """
 enum TranscodeWorkerLinkState {
 	"""
-	Not started: it starts when transcoding is first turned on.
+	Not opened: it opens when transcoding is first turned on.
 	"""
 	OFF
 	"""
 	Workers can connect.
 	"""
-	LISTENING
+	OPEN
 	"""
-	It could not start, or ended; `failure` says why.
+	It could not open; `failure` says why.
 	"""
 	FAILED
 }
@@ -54456,7 +54429,7 @@ type TranscodeWorkers {
 	"""
 	minimumFfmpegRelease: String!
 	"""
-	The listener workers connect to.
+	Whether workers can connect.
 	"""
 	link: TranscodeWorkerLink!
 }

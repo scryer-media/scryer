@@ -17038,7 +17038,7 @@ const de: LocaleDictionary = {
   "transcoding.refusal.pairingAlreadyRegistered":
     "Dieser Rechner ist bereits als Worker registriert. Entfernen Sie ihn aus der Liste, um ihn erneut zu verbinden.",
   "transcoding.refusal.pairingDisabled":
-    "Worker können sich so nicht verbinden, solange die Transkodierung ausgeschaltet ist oder Scryer nicht auf Worker wartet.",
+    "Worker können sich so nicht verbinden, solange die Transkodierung ausgeschaltet ist oder Scryer keine Worker annimmt.",
   "transcoding.refusal.workerNotFound": "Dieser Worker existiert nicht mehr.",
   "transcoding.health.scratchNotWritable":
     "Der Arbeitsordner hat den Schreibtest nicht bestanden.",
@@ -17088,19 +17088,11 @@ const de: LocaleDictionary = {
   "transcoding.workers.tokenHelp":
     "Geben Sie dieses Token dem Worker, um ihn zu verbinden. Es wird nur jetzt angezeigt, funktioniert einmal und läuft ab, wenn es nicht verwendet wird.",
   "transcoding.workers.enrolmentHelp":
-    "Geben Sie diese Registrierungszeichenfolge dem Worker, um ihn zu verbinden. Sie enthält die Link-Adresse von Scryer, den Fingerabdruck seines Schlüssels und ein Token. Sie wird nur jetzt angezeigt, funktioniert einmal und läuft ab, wenn sie nicht verwendet wird.",
-  "transcoding.workers.linkNotListening":
-    "Scryer hat keine Adresse, die es diesem Worker geben kann, daher wird nur das Token angezeigt. Wenn Scryer auf Worker lauscht, setzen Sie SCRYER_TRANSCODE_LINK_ADDRESS und starten Sie Scryer neu, um Registrierungszeichenfolgen auszugeben.",
-  "transcoding.link.listening":
-    "Worker verbinden sich mit Scryer über den TCP-Port {{port}}. Wenn Scryer in Docker läuft, geben Sie auch diesen Port frei.",
-  "transcoding.link.portInUse":
-    "Worker können sich nicht verbinden: Ein anderes Programm auf diesem Server verwendet den TCP-Port {{port}}. Geben Sie den Port frei und schalten Sie die Transkodierung aus und wieder ein, oder setzen Sie SCRYER_TRANSCODE_LINK_BIND auf einen anderen Port und starten Sie Scryer neu.",
-  "transcoding.link.settingInvalid":
-    "Worker können sich nicht verbinden: SCRYER_TRANSCODE_LINK_BIND oder SCRYER_TRANSCODE_LINK_ADDRESS ist nicht richtig gesetzt. Korrigieren Sie den Wert und starten Sie Scryer neu.",
+    "Geben Sie diese Registrierungszeichenfolge dem Worker, um ihn zu verbinden. Sie enthält die Webadresse von Scryer, den Fingerabdruck seines Schlüssels und ein Token. Sie wird nur jetzt angezeigt, funktioniert einmal und läuft ab, wenn sie nicht verwendet wird.",
+  "transcoding.workers.noAddress":
+    "Scryer hat keine Adresse, die es diesem Worker geben kann, daher wird nur das Token angezeigt. Legen Sie die öffentliche URL in den Einstellungen fest, entfernen Sie dann diesen Worker und registrieren Sie ihn erneut, um eine Registrierungszeichenfolge zu erhalten.",
   "transcoding.link.failed":
-    "Worker können sich nicht verbinden: Scryer konnte den Port für sie nicht öffnen. Der Grund steht im Protokoll von Scryer.",
-  "transcoding.link.stopped":
-    "Worker können sich nicht verbinden: Scryer lauscht nicht mehr auf sie. Solange die Transkodierung eingeschaltet ist, versucht Scryer von selbst, wieder zu lauschen.",
+    "Worker können sich nicht verbinden: Scryer konnte seinen Schlüssel für sie nicht laden. Der Grund steht im Protokoll von Scryer.",
   "transcoding.workers.disconnected": "Nicht verbunden",
   "transcoding.workers.holdsJob": "Hält einen Auftrag",
   "transcoding.workers.tokenExpires": "Token läuft ab: {{time}}",

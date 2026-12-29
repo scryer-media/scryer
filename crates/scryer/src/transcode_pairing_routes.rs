@@ -5,7 +5,7 @@
 //! and only with the secret that entry was given: it acts as nobody, reads
 //! nothing else and grants nothing. An administrator who compared the code
 //! decides, over GraphQL. Every call is refused while transcoding is turned
-//! off or Scryer does not listen for workers, starting is metered per address
+//! off or workers cannot connect to Scryer, starting is metered per address
 //! by the shared rate limiter, and bodies are bounded before they are parsed.
 
 use std::net::SocketAddr;
@@ -17,7 +17,7 @@ use axum::extract::{ConnectInfo, Path, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, Uri, header};
 use axum::response::Response;
 use axum::routing::post;
-use scryer_application::transcoding::workers::listener::LinkHost;
+use scryer_application::transcoding::workers::link::{LinkAddress, WebAddress};
 use scryer_application::transcoding::workers::pairing::{
     PAIRING_PROTOCOL, PairingBytes, PairingOutcome, PairingPlatform, PairingReason, PairingRequest,
 };
@@ -27,7 +27,7 @@ use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
 use crate::error_reasons::HttpReason;
-use crate::middleware::{request_client_ip, request_host_header};
+use crate::middleware::{LocalTrustContext, request_client_ip, request_host};
 
 pub(crate) const TRANSCODE_PAIRING_PATH: &str = "/api/transcode/pairing";
 const REVEAL_PATH: &str = "/api/transcode/pairing/{pairing}/reveal";
@@ -75,6 +75,10 @@ struct StartBody {
     version: Option<String>,
     worker_key: Option<String>,
     commitment: Option<String>,
+    /// The web address the worker reached Scryer at, base path included, as
+    /// workers from 0.2.6 say it. It goes into this worker's own enrolment
+    /// and nowhere else.
+    web_address: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -126,13 +130,20 @@ async fn start(
 ) -> Response {
     // Shown to the administrator; nothing is decided by it.
     let address = request_client_ip(&headers, Some(remote_addr));
-    // HTTP/2 carries the host in the authority.
-    let reached_by = state.app.reached_link_host(
-        request_host_header(&headers)
-            .or_else(|| uri.authority().map(|authority| authority.as_str())),
-    );
+    let seen_at = || {
+        let request = LocalTrustContext::from_app(&state.app).request_address(
+            request_host(&headers, &uri),
+            &headers,
+            remote_addr,
+        );
+        state.app.reached_link_address(request.as_ref())
+    };
     let started = async {
         let bytes = read_body(body).await?;
+        let reached_by = |said: Option<WebAddress>| match said {
+            Some(said) => state.app.worker_link_address(said),
+            None => seen_at(),
+        };
         let request = pairing_request(decode::<StartBody>(&bytes)?, address, reached_by)?;
         state.app.start_transcode_worker_pairing(request).await
     };
@@ -218,11 +229,16 @@ fn decode<'a, T: Deserialize<'a>>(bytes: &'a [u8]) -> Result<T, AppError> {
 fn pairing_request(
     body: StartBody,
     address: Option<std::net::IpAddr>,
-    reached_by: Option<LinkHost>,
+    reached_by: impl FnOnce(Option<WebAddress>) -> Option<LinkAddress>,
 ) -> Result<PairingRequest, AppError> {
     if body.protocol != PAIRING_PROTOCOL {
         return Err(PairingReason::UnsupportedProtocol.refusal());
     }
+    let said = body
+        .web_address
+        .map(|address| address.parse::<WebAddress>())
+        .transpose()
+        .map_err(|_| malformed())?;
     let bytes = |hex: Option<String>| hex.as_deref().and_then(PairingBytes::parse);
     Ok(PairingRequest {
         protocol: body.protocol,
@@ -236,7 +252,7 @@ fn pairing_request(
         worker_key: bytes(body.worker_key).ok_or_else(malformed)?,
         commitment: bytes(body.commitment).ok_or_else(malformed)?,
         address,
-        reached_by,
+        reached_by: reached_by(said),
     })
 }
 

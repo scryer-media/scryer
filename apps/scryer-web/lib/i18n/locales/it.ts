@@ -17043,7 +17043,7 @@ const it: LocaleDictionary = {
   "transcoding.refusal.pairingAlreadyRegistered":
     "Questo computer è già registrato come worker. Rimuovilo dall'elenco per collegarlo di nuovo.",
   "transcoding.refusal.pairingDisabled":
-    "I worker non possono collegarsi in questo modo finché la transcodifica è disattivata o Scryer non è in ascolto dei worker.",
+    "I worker non possono collegarsi in questo modo finché la transcodifica è disattivata o Scryer non accetta worker.",
   "transcoding.refusal.workerNotFound": "Questo worker non esiste più.",
   "transcoding.health.scratchNotWritable":
     "La cartella di lavoro non ha superato il test di scrittura.",
@@ -17091,19 +17091,11 @@ const it: LocaleDictionary = {
   "transcoding.workers.tokenHelp":
     "Dai questo token al worker per collegarlo. Viene mostrato solo ora, funziona una volta e scade se non viene usato.",
   "transcoding.workers.enrolmentHelp":
-    "Dai questa stringa di registrazione al worker per collegarlo. Contiene l'indirizzo di collegamento di Scryer, l'impronta della sua chiave e un token. Viene mostrata solo ora, funziona una volta e scade se non viene usata.",
-  "transcoding.workers.linkNotListening":
-    "Scryer non ha un indirizzo da dare a questo worker, quindi viene mostrato solo il token. Se Scryer è in ascolto dei worker, imposta SCRYER_TRANSCODE_LINK_ADDRESS e riavvia Scryer per emettere stringhe di registrazione.",
-  "transcoding.link.listening":
-    "I worker si collegano a Scryer sulla porta TCP {{port}}. Se Scryer è in esecuzione in Docker, pubblica anche quella porta.",
-  "transcoding.link.portInUse":
-    "I worker non possono collegarsi: un altro programma su questo server usa la porta TCP {{port}}. Libera la porta, poi disattiva e riattiva la transcodifica, oppure imposta un'altra porta in SCRYER_TRANSCODE_LINK_BIND e riavvia Scryer.",
-  "transcoding.link.settingInvalid":
-    "I worker non possono collegarsi: SCRYER_TRANSCODE_LINK_BIND o SCRYER_TRANSCODE_LINK_ADDRESS non è impostata correttamente. Correggila e riavvia Scryer.",
+    "Dai questa stringa di registrazione al worker per collegarlo. Contiene l'indirizzo web di Scryer, l'impronta della sua chiave e un token. Viene mostrata solo ora, funziona una volta e scade se non viene usata.",
+  "transcoding.workers.noAddress":
+    "Scryer non ha un indirizzo da dare a questo worker, quindi viene mostrato solo il token. Imposta l'URL pubblico nelle impostazioni, poi rimuovi questo worker e registralo di nuovo per ottenere una stringa di registrazione.",
   "transcoding.link.failed":
-    "I worker non possono collegarsi: Scryer non è riuscito ad aprire la porta per loro. Il log di Scryer ne indica il motivo.",
-  "transcoding.link.stopped":
-    "I worker non possono collegarsi: Scryer ha smesso di essere in ascolto. Finché la transcodifica è attiva, Scryer prova da solo a rimettersi in ascolto.",
+    "I worker non possono collegarsi: Scryer non è riuscito a caricare la propria chiave per loro. Il log di Scryer ne indica il motivo.",
   "transcoding.workers.disconnected": "Non connesso",
   "transcoding.workers.holdsJob": "Trattiene un lavoro",
   "transcoding.workers.tokenExpires": "Il token scade il {{time}}",

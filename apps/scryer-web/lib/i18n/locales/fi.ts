@@ -16775,7 +16775,7 @@ const fi: LocaleDictionary = {
   "transcoding.refusal.pairingAlreadyRegistered":
     "Tämä kone on jo rekisteröity työntekijäksi. Poista se luettelosta, jos haluat yhdistää sen uudelleen.",
   "transcoding.refusal.pairingDisabled":
-    "Työntekijät eivät voi yhdistää näin, kun transkoodaus on pois käytöstä tai Scryer ei kuuntele työntekijöitä.",
+    "Työntekijät eivät voi yhdistää näin, kun transkoodaus on pois käytöstä tai Scryer ei ota vastaan työntekijöitä.",
   "transcoding.refusal.workerNotFound":
     "Tätä työntekijää ei ole enää olemassa.",
   "transcoding.health.scratchNotWritable":
@@ -16824,19 +16824,11 @@ const fi: LocaleDictionary = {
   "transcoding.workers.tokenHelp":
     "Anna tämä tunnus työntekijälle sen yhdistämiseksi. Se näytetään vain nyt, toimii kerran ja vanhenee, jos sitä ei käytetä.",
   "transcoding.workers.enrolmentHelp":
-    "Anna tämä rekisteröintimerkkijono työntekijälle sen yhdistämiseksi. Se sisältää Scryerin linkkiosoitteen, sen avaimen sormenjäljen ja tunnuksen. Se näytetään vain nyt, toimii kerran ja vanhenee, jos sitä ei käytetä.",
-  "transcoding.workers.linkNotListening":
-    "Scryerillä ei ole osoitetta annettavaksi tälle työntekijälle, joten vain tunnus näytetään. Jos Scryer kuuntelee työntekijöitä, aseta SCRYER_TRANSCODE_LINK_ADDRESS ja käynnistä Scryer uudelleen, jotta se voi antaa rekisteröintimerkkijonoja.",
-  "transcoding.link.listening":
-    "Työntekijät yhdistävät Scryeriin TCP-portissa {{port}}. Jos Scryer toimii Dockerissa, julkaise myös tämä portti.",
-  "transcoding.link.portInUse":
-    "Työntekijät eivät voi yhdistää: toinen ohjelma tällä palvelimella käyttää TCP-porttia {{port}}. Vapauta portti ja poista transkoodaus käytöstä ja ota se uudelleen käyttöön, tai aseta muuttujaan SCRYER_TRANSCODE_LINK_BIND toinen portti ja käynnistä Scryer uudelleen.",
-  "transcoding.link.settingInvalid":
-    "Työntekijät eivät voi yhdistää: SCRYER_TRANSCODE_LINK_BIND tai SCRYER_TRANSCODE_LINK_ADDRESS on asetettu väärin. Korjaa se ja käynnistä Scryer uudelleen.",
+    "Anna tämä rekisteröintimerkkijono työntekijälle sen yhdistämiseksi. Se sisältää Scryerin verkko-osoitteen, sen avaimen sormenjäljen ja tunnuksen. Se näytetään vain nyt, toimii kerran ja vanhenee, jos sitä ei käytetä.",
+  "transcoding.workers.noAddress":
+    "Scryerillä ei ole osoitetta annettavaksi tälle työntekijälle, joten vain tunnus näytetään. Aseta julkinen URL asetuksissa, poista sitten tämä työntekijä ja rekisteröi se uudelleen, niin saat rekisteröintimerkkijonon.",
   "transcoding.link.failed":
-    "Työntekijät eivät voi yhdistää: Scryer ei voinut avata niille porttia. Syy on Scryerin lokissa.",
-  "transcoding.link.stopped":
-    "Työntekijät eivät voi yhdistää: Scryer lakkasi kuuntelemasta niitä. Kun transkoodaus on käytössä, Scryer yrittää itse aloittaa kuuntelun uudelleen.",
+    "Työntekijät eivät voi yhdistää: Scryer ei voinut ladata avaintaan niitä varten. Syy on Scryerin lokissa.",
   "transcoding.workers.disconnected": "Ei yhdistetty",
   "transcoding.workers.holdsJob": "Pitää työtä",
   "transcoding.workers.tokenExpires": "Tunnus vanhenee {{time}}",

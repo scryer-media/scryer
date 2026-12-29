@@ -66,9 +66,7 @@ use scryer_infrastructure_workflow::workflow::stores::{
     DownloadRegistryStore, DownloadSubmissionStore, ImportStore,
 };
 use scryer_interface_transcode_link::MatroskaJoinAssembler;
-use scryer_interface_transcode_link::link::accept::ServeLimits;
 use serde_json::Value;
-use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
 
 use crate::common::TestContext;
@@ -743,18 +741,7 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
                 ),
             ))
     });
-    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
-    let address = listener.local_addr().expect("address");
-    tokio::spawn(
-        link.start_on(
-            app.clone(),
-            listener,
-            address.to_string(),
-            ServeLimits::default(),
-        )
-        .await
-        .expect("the link listens"),
-    );
+    link.open(app.clone()).await.expect("the link opens");
 
     // The quality profile hands discs to a transcode profile that copies the
     // title, or encodes its video to AV1 and keeps Dolby Vision.

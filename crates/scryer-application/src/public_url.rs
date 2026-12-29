@@ -319,6 +319,40 @@ pub struct InstanceAddressing {
     pub passkey_rp_id: Option<String>,
     pub passkey_rp_origin: Option<String>,
     pub passkey_rp_source: PasskeyRelyingPartySource,
+    /// Whether Scryer's own web server speaks TLS.
+    pub serves_tls: bool,
+}
+
+/// How a web address is reached.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WebScheme {
+    Http,
+    Https,
+}
+
+impl WebScheme {
+    /// The scheme `value` names, in either case; `None` for any other.
+    pub fn parse(value: &str) -> Option<Self> {
+        [Self::Http, Self::Https]
+            .into_iter()
+            .find(|scheme| scheme.as_str().eq_ignore_ascii_case(value.trim()))
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Http => "http",
+            Self::Https => "https",
+        }
+    }
+}
+
+/// Where one request reached Scryer, as its transport adapter makes it out
+/// from the request and the forwarding headers Scryer trusts. The authority
+/// is text from the client: `host[:port]`, unchecked.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RequestAddress {
+    pub scheme: WebScheme,
+    pub authority: String,
 }
 
 /// Shared handle to the public URL policy and the startup addressing facts.

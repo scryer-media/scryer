@@ -16665,19 +16665,11 @@ const cs: LocaleDictionary = {
   "transcoding.workers.tokenHelp":
     "Předejte tento token workeru, aby se připojil. Zobrazuje se jen teď, funguje jednou a vyprší, pokud se nepoužije.",
   "transcoding.workers.enrolmentHelp":
-    "Předejte tento registrační řetězec workeru, aby se připojil. Obsahuje adresu spojení Scryeru, otisk jeho klíče a token. Zobrazuje se jen teď, funguje jednou a vyprší, pokud se nepoužije.",
-  "transcoding.workers.linkNotListening":
-    "Scryer nemá adresu, kterou by tomuto workeru dal, proto se zobrazuje jen token. Pokud Scryer workerům naslouchá, nastavte SCRYER_TRANSCODE_LINK_ADDRESS a restartujte Scryer, aby vydával registrační řetězce.",
-  "transcoding.link.listening":
-    "Workery se ke Scryeru připojují na TCP portu {{port}}. Pokud Scryer běží v Dockeru, zveřejněte i tento port.",
-  "transcoding.link.portInUse":
-    "Workery se nemohou připojit: TCP port {{port}} na tomto serveru používá jiný program. Uvolněte port a překódování vypněte a znovu zapněte, nebo nastavte SCRYER_TRANSCODE_LINK_BIND na jiný port a restartujte Scryer.",
-  "transcoding.link.settingInvalid":
-    "Workery se nemohou připojit: SCRYER_TRANSCODE_LINK_BIND nebo SCRYER_TRANSCODE_LINK_ADDRESS není nastavena správně. Opravte ji a restartujte Scryer.",
+    "Předejte tento registrační řetězec workeru, aby se připojil. Obsahuje webovou adresu Scryeru, otisk jeho klíče a token. Zobrazuje se jen teď, funguje jednou a vyprší, pokud se nepoužije.",
+  "transcoding.workers.noAddress":
+    "Scryer nemá adresu, kterou by tomuto workeru dal, proto se zobrazuje jen token. Nastavte veřejnou URL v nastavení, potom tento worker odeberte a zaregistrujte znovu, abyste získali registrační řetězec.",
   "transcoding.link.failed":
-    "Workery se nemohou připojit: Scryer pro ně nedokázal otevřít port. Důvod je v protokolu Scryeru.",
-  "transcoding.link.stopped":
-    "Workery se nemohou připojit: Scryer jim přestal naslouchat. Dokud je překódování zapnuté, Scryer se sám pokouší naslouchání obnovit.",
+    "Workery se nemohou připojit: Scryer pro ně nedokázal načíst svůj klíč. Důvod je v protokolu Scryeru.",
   "transcoding.workers.disconnected": "Nepřipojen",
   "transcoding.workers.holdsJob": "Drží úlohu",
   "transcoding.workers.tokenExpires": "Token vyprší {{time}}",

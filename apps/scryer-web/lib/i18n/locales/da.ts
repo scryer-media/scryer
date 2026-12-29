@@ -16798,7 +16798,7 @@ const da: LocaleDictionary = {
   "transcoding.refusal.pairingAlreadyRegistered":
     "Denne computer er allerede registreret som worker. Fjern den fra listen for at tilslutte den igen.",
   "transcoding.refusal.pairingDisabled":
-    "Workers kan ikke oprette forbindelse på denne måde, mens transkodning er slået fra, eller Scryer ikke lytter efter workers.",
+    "Workers kan ikke oprette forbindelse på denne måde, mens transkodning er slået fra, eller Scryer ikke tager imod workers.",
   "transcoding.refusal.workerNotFound": "Denne worker findes ikke længere.",
   "transcoding.health.scratchNotWritable":
     "Arbejdsmappen bestod ikke sin skrivetest.",
@@ -16847,19 +16847,11 @@ const da: LocaleDictionary = {
   "transcoding.workers.tokenHelp":
     "Giv dette token til workeren for at tilslutte den. Det vises kun nu, virker én gang og udløber, hvis det ikke bruges.",
   "transcoding.workers.enrolmentHelp":
-    "Giv denne tilmeldingsstreng til workeren for at tilslutte den. Den indeholder Scryers forbindelsesadresse, fingeraftrykket af dens nøgle og et token. Den vises kun nu, virker én gang og udløber, hvis den ikke bruges.",
-  "transcoding.workers.linkNotListening":
-    "Scryer har ingen adresse at give denne worker, så kun tokenet vises. Hvis Scryer lytter efter workers, så angiv SCRYER_TRANSCODE_LINK_ADDRESS, og genstart Scryer for at udstede tilmeldingsstrenge.",
-  "transcoding.link.listening":
-    "Workers opretter forbindelse til Scryer på TCP-port {{port}}. Hvis Scryer kører i Docker, skal den port også udgives.",
-  "transcoding.link.portInUse":
-    "Workers kan ikke oprette forbindelse: et andet program på denne server bruger TCP-port {{port}}. Frigør porten, og slå transkodning fra og til igen, eller angiv en anden port i SCRYER_TRANSCODE_LINK_BIND, og genstart Scryer.",
-  "transcoding.link.settingInvalid":
-    "Workers kan ikke oprette forbindelse: SCRYER_TRANSCODE_LINK_BIND eller SCRYER_TRANSCODE_LINK_ADDRESS er ikke angivet korrekt. Ret den, og genstart Scryer.",
+    "Giv denne tilmeldingsstreng til workeren for at tilslutte den. Den indeholder Scryers webadresse, fingeraftrykket af dens nøgle og et token. Den vises kun nu, virker én gang og udløber, hvis den ikke bruges.",
+  "transcoding.workers.noAddress":
+    "Scryer har ingen adresse at give denne worker, så kun tokenet vises. Angiv den offentlige URL i indstillingerne, fjern derefter denne worker, og registrer den igen for at få en tilmeldingsstreng.",
   "transcoding.link.failed":
-    "Workers kan ikke oprette forbindelse: Scryer kunne ikke åbne porten til dem. Årsagen står i Scryers log.",
-  "transcoding.link.stopped":
-    "Workers kan ikke oprette forbindelse: Scryer er holdt op med at lytte efter dem. Så længe transkodning er slået til, forsøger Scryer selv at lytte igen.",
+    "Workers kan ikke oprette forbindelse: Scryer kunne ikke indlæse sin nøgle til dem. Årsagen står i Scryers log.",
   "transcoding.workers.disconnected": "Ikke tilsluttet",
   "transcoding.workers.holdsJob": "Holder et job",
   "transcoding.workers.tokenExpires": "Tokenet udløber {{time}}",

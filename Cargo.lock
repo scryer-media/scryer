@@ -6352,16 +6352,16 @@ version = "0.24.1"
 
 [[package]]
 name = "scryer-transcode-command"
-version = "0.2.5"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=eb3a33338ef7c846742c3561bf359e053e300570#eb3a33338ef7c846742c3561bf359e053e300570"
+version = "0.2.6"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=47afbaa7f5b0255a05dbda8af7ffaedeeb15c253#47afbaa7f5b0255a05dbda8af7ffaedeeb15c253"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "scryer-transcode-link"
-version = "0.2.5"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=eb3a33338ef7c846742c3561bf359e053e300570#eb3a33338ef7c846742c3561bf359e053e300570"
+version = "0.2.6"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=47afbaa7f5b0255a05dbda8af7ffaedeeb15c253#47afbaa7f5b0255a05dbda8af7ffaedeeb15c253"
 dependencies = [
  "aws-lc-rs",
  "base64-simd",
@@ -6369,20 +6369,23 @@ dependencies = [
  "bytes",
  "crc-turbo 1.13.1",
  "flate2",
+ "futures-util",
  "h2",
  "http",
  "mediaprobe",
+ "rustls",
  "scryer-transcode-command",
  "serde",
  "serde_json",
  "tokio",
+ "tokio-tungstenite",
  "zeroize",
 ]
 
 [[package]]
 name = "scryer-transcode-run"
-version = "0.2.5"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=eb3a33338ef7c846742c3561bf359e053e300570#eb3a33338ef7c846742c3561bf359e053e300570"
+version = "0.2.6"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=47afbaa7f5b0255a05dbda8af7ffaedeeb15c253#47afbaa7f5b0255a05dbda8af7ffaedeeb15c253"
 dependencies = [
  "anyhow",
  "crc-turbo 1.13.1",

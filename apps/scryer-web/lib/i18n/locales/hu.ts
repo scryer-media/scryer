@@ -16897,19 +16897,11 @@ const hu: LocaleDictionary = {
   "transcoding.workers.tokenHelp":
     "A csatlakoztatáshoz adja meg ezt a tokent a feldolgozónak. Csak most látható, egyszer használható, és lejár, ha nem használják.",
   "transcoding.workers.enrolmentHelp":
-    "A csatlakoztatáshoz adja meg ezt a regisztrációs karakterláncot a feldolgozónak. Tartalmazza a Scryer kapcsolati címét, a kulcsa ujjlenyomatát és egy tokent. Csak most látható, egyszer használható, és lejár, ha nem használják.",
-  "transcoding.workers.linkNotListening":
-    "A Scryer nem tud címet adni ennek a feldolgozónak, ezért csak a token látható. Ha a Scryer figyel a feldolgozókra, regisztrációs karakterláncok kiadásához állítsa be a SCRYER_TRANSCODE_LINK_ADDRESS változót, majd indítsa újra a Scryert.",
-  "transcoding.link.listening":
-    "A feldolgozók a(z) {{port}} TCP-porton csatlakoznak a Scryerhez. Ha a Scryer Dockerben fut, ezt a portot is tegye közzé.",
-  "transcoding.link.portInUse":
-    "A feldolgozók nem tudnak csatlakozni: ezen a kiszolgálón egy másik program használja a(z) {{port}} TCP-portot. Szabadítsa fel a portot, majd kapcsolja ki és újra be az átkódolást, vagy adjon meg másik portot a SCRYER_TRANSCODE_LINK_BIND változóban, és indítsa újra a Scryert.",
-  "transcoding.link.settingInvalid":
-    "A feldolgozók nem tudnak csatlakozni: a SCRYER_TRANSCODE_LINK_BIND vagy a SCRYER_TRANSCODE_LINK_ADDRESS változó értéke nem megfelelő. Javítsa ki, majd indítsa újra a Scryert.",
+    "A csatlakoztatáshoz adja meg ezt a regisztrációs karakterláncot a feldolgozónak. Tartalmazza a Scryer webcímét, a kulcsa ujjlenyomatát és egy tokent. Csak most látható, egyszer használható, és lejár, ha nem használják.",
+  "transcoding.workers.noAddress":
+    "A Scryer nem tud címet adni ennek a feldolgozónak, ezért csak a token látható. Állítsa be a nyilvános URL-t a beállításokban, majd távolítsa el ezt a feldolgozót, és regisztrálja újra, hogy regisztrációs karakterláncot kapjon.",
   "transcoding.link.failed":
-    "A feldolgozók nem tudnak csatlakozni: a Scryer nem tudta megnyitni számukra a portot. Az ok a Scryer naplójában olvasható.",
-  "transcoding.link.stopped":
-    "A feldolgozók nem tudnak csatlakozni: a Scryer már nem figyel rájuk. Amíg az átkódolás be van kapcsolva, a Scryer magától megpróbálja újrakezdeni a figyelést.",
+    "A feldolgozók nem tudnak csatlakozni: a Scryer nem tudta betölteni a hozzájuk használt kulcsát. Az ok a Scryer naplójában olvasható.",
   "transcoding.workers.disconnected": "Nincs csatlakozva",
   "transcoding.workers.holdsJob": "Egy feladatot tart",
   "transcoding.workers.tokenExpires": "A token lejár: {{time}}",
