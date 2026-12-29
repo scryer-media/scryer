@@ -383,8 +383,13 @@ function LibraryFiles({
   if (selection.key !== requestKey) {
     setSelection({ key: requestKey, ids: NO_SELECTION });
   }
-  const setSelectedIds = (ids: ReadonlySet<string>) =>
-    setSelection({ key: requestKey, ids });
+  const updateSelectedIds = (
+    update: (current: ReadonlySet<string>) => ReadonlySet<string>,
+  ) =>
+    setSelection((current) => ({
+      key: requestKey,
+      ids: update(current.key === requestKey ? current.ids : NO_SELECTION),
+    }));
 
   const loadFilesRef = React.useRef(loadFiles);
   React.useEffect(() => {
@@ -395,14 +400,14 @@ function LibraryFiles({
     await loadFilesRef.current();
   };
   const selectionDeletion = useMediaFilesDeletion<LibraryMediaFile>({
-    onQueued: () => setSelectedIds(NO_SELECTION),
+    onQueued: () => updateSelectedIds(() => NO_SELECTION),
     onFinished: refreshAfterDelete,
   });
   const fileDeletion = useMediaFileDeletion<LibraryMediaFile, null>({
     captureContext: () => null,
     onQueued: (file) =>
-      setSelectedIds(
-        new Set([...selection.ids].filter((id) => id !== file.id)),
+      updateSelectedIds(
+        (current) => new Set([...current].filter((id) => id !== file.id)),
       ),
     onFinished: refreshAfterDelete,
   });
@@ -447,7 +452,7 @@ function LibraryFiles({
         canViewPath={(file) => hasPrivilegedLibraryAccess(user, file.libraryId)}
         canViewReleaseGroup={canViewReleaseGroup}
         selectedIds={selection.ids}
-        onSelectedIdsChange={setSelectedIds}
+        onSelectedIdsChange={updateSelectedIds}
         onDeleteFile={fileDeletion.requestDelete}
         onDeleteFiles={selectionDeletion.requestDelete}
         onOpenTitle={(file) =>

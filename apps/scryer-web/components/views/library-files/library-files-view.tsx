@@ -39,7 +39,11 @@ import type {
   LibraryMediaFilesPage,
 } from "@/lib/types/library-files";
 import { cn } from "@/lib/utils";
-import { toggleEveryFile, totalFileSize } from "@/lib/utils/library-files";
+import {
+  toggleEveryFile,
+  toggleOneFile,
+  totalFileSize,
+} from "@/lib/utils/library-files";
 import {
   defaultHiddenLibraryFileColumns,
   libraryFilesTableFits,
@@ -80,7 +84,10 @@ type LibraryFilesViewProps = {
   /** Whether the viewer may see release groups in any library shown here. */
   canViewReleaseGroup: boolean;
   selectedIds: ReadonlySet<string>;
-  onSelectedIdsChange: (ids: ReadonlySet<string>) => void;
+  /** Takes the selection as it stands, which a render may not show yet. */
+  onSelectedIdsChange: (
+    update: (current: ReadonlySet<string>) => ReadonlySet<string>,
+  ) => void;
   /** Deletes one file, from its own menu. */
   onDeleteFile: (file: LibraryMediaFile) => void;
   /** Deletes the selected files. */
@@ -199,11 +206,10 @@ export function LibraryFilesView({
     { items: LIBRARY_FILE_ROW_SELECTOR },
   );
 
-  const toggleFile = (file: LibraryMediaFile) => {
-    const next = new Set(selected.map((other) => other.id));
-    if (!next.delete(file.id)) next.add(file.id);
-    onSelectedIdsChange(next);
-  };
+  const toggleFile = (file: LibraryMediaFile) =>
+    onSelectedIdsChange((current) =>
+      toggleOneFile(selectable, current, file.id),
+    );
   const list = {
     files,
     loading,
@@ -219,7 +225,7 @@ export function LibraryFilesView({
           ? true
           : ("indeterminate" as const),
     onToggleAll: () =>
-      onSelectedIdsChange(toggleEveryFile(selectable, selectedIds)),
+      onSelectedIdsChange((current) => toggleEveryFile(selectable, current)),
     canViewPath,
     itemMenu,
     menuContents,
@@ -322,7 +328,7 @@ export function LibraryFilesView({
                 appearance="ghost"
                 label={t("settings.recycleBinClearSelection")}
                 className="max-md:size-11"
-                onClick={() => onSelectedIdsChange(new Set())}
+                onClick={() => onSelectedIdsChange(() => new Set())}
                 tooltipUseProvider={false}
               >
                 <X className="size-4" />
