@@ -15,8 +15,14 @@ pub const GRAPHQL_INT_WIDTH: IntWidth = IntWidth::Bits64;
 
 /// How much one operation may bring, hold and answer: a full library page with
 /// nested lists, or the bytes of an uploaded plugin, stays inside of these.
+///
+/// A bulk edit is one document with a variable and an aliased field for each
+/// selected item, and a select-all covers the whole library. The document
+/// items and the selections leave room for 100,000 of them, at up to 20 items
+/// and 10 selections each.
 const GRAPHQL_MAX_INPUT_VALUES: usize = 10_000_000;
-const GRAPHQL_MAX_SELECTIONS: usize = 250_000;
+const GRAPHQL_MAX_DOCUMENT_ITEMS: usize = 2_000_000;
+const GRAPHQL_MAX_SELECTIONS: usize = 1_000_000;
 const GRAPHQL_MAX_EXECUTION_ERRORS: usize = 100_000;
 const GRAPHQL_MAX_RESPONSE_BYTES: usize = 256 * 1024 * 1024;
 
@@ -31,6 +37,7 @@ pub fn with_api_limits<Q, M, S>(builder: SchemaBuilder<Q, M, S>) -> SchemaBuilde
         .limit_recursive_depth(GRAPHQL_RECURSIVE_DEPTH_LIMIT)
         .limit_nested_selections(GRAPHQL_RECURSIVE_DEPTH_LIMIT)
         .limit_input_values(GRAPHQL_MAX_INPUT_VALUES)
+        .limit_document_items(GRAPHQL_MAX_DOCUMENT_ITEMS)
         .limit_selections(GRAPHQL_MAX_SELECTIONS)
         .limit_execution_errors(GRAPHQL_MAX_EXECUTION_ERRORS)
         .limit_response_bytes(GRAPHQL_MAX_RESPONSE_BYTES)
@@ -98,6 +105,52 @@ mod tests {
         assert_eq!(
             beyond.errors[0].sent_code(),
             Some("TOO_MANY_NESTED_SELECTIONS")
+        );
+    }
+
+    /// A bulk edit as the web writes one: a variable and an aliased field
+    /// for each item, each asking for three fields back.
+    #[tokio::test]
+    async fn a_bulk_edit_of_100_000_items_is_inside_the_limits() {
+        const ITEMS: usize = 100_000;
+        let schema = super::with_api_limits(Schema::build(Echo, EmptyMutation, EmptySubscription))
+            .int_width(super::GRAPHQL_INT_WIDTH)
+            .finish()
+            .expect("the schema is valid");
+
+        let mut document = String::from("query Bulk(");
+        for index in 0..ITEMS {
+            document.push_str(&format!("$input{index}: ProviderConfigValueInput! "));
+        }
+        document.push_str(") {");
+        for index in 0..ITEMS {
+            document.push_str(&format!(
+                "item{index}: echo(value: $input{index}) {{ kind: value removed: value commandId: value }}\n"
+            ));
+        }
+        document.push('}');
+        let variables: serde_json::Map<String, serde_json::Value> = (0..ITEMS)
+            .map(|index| {
+                (
+                    format!("input{index}"),
+                    serde_json::json!({ "key": "limit", "intValue": index }),
+                )
+            })
+            .collect();
+
+        let response = schema
+            .execute(
+                Request::new(document)
+                    .variables(Variables::from_json(serde_json::Value::Object(variables))),
+            )
+            .await;
+        assert!(response.errors.is_empty(), "{:?}", response.errors.first());
+        let data = response.data.into_json().expect("the data is JSON");
+        assert_eq!(data.as_object().map(serde_json::Map::len), Some(ITEMS));
+        let last = ITEMS - 1;
+        assert_eq!(
+            data[format!("item{last}")],
+            serde_json::json!({ "kind": last, "removed": last, "commandId": last })
         );
     }
 
