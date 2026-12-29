@@ -23,7 +23,7 @@ mod source_check_tests;
 mod stored_work;
 mod watched_stores;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, RwLock};
 
 use async_trait::async_trait;
@@ -170,6 +170,22 @@ pub enum GrantScope<'a> {
     Nothing,
 }
 
+/// Whose permissions a change alters without naming the users: through
+/// their group, or by removing memberships a provider set.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RegroupedMembers<'a> {
+    /// Nobody beyond the users the change names.
+    Nobody,
+    /// Everyone belonging to this group.
+    OfGroup(&'a str),
+    /// Everyone holding a membership this provider set in a group outside
+    /// `kept_group_ids`.
+    FromProvider {
+        provider_id: &'a str,
+        kept_group_ids: BTreeSet<&'a str>,
+    },
+}
+
 impl AccessChange {
     /// Whose permissions this change sets, so the store reads only those to
     /// check the change against what its actor holds. The actor must hold
@@ -190,7 +206,8 @@ impl AccessChange {
                 GrantScope::Users(std::slice::from_ref(user_id))
             }
             // A mapping gives a membership only at a later sign-in; the
-            // groups it leads to are checked when it is saved.
+            // groups it leads to are checked when it is saved. Whoever
+            // loses a membership is in `regrouped_members`.
             Self::DeleteGroup { .. }
             | Self::SetUserLoginStatus { .. }
             | Self::DeleteUser { .. }
@@ -201,17 +218,36 @@ impl AccessChange {
         }
     }
 
-    /// The group whose members' permissions this change alters through the
-    /// group itself, given what the group grants now. The actor must hold
-    /// everything each member holds. A new name or description alters
-    /// nobody's permissions.
-    pub fn regrouped_members(&self, granted_now: &PermissionSet) -> Option<&str> {
+    /// Whose permissions or memberships this change alters without naming
+    /// them, given what the changed group grants now. The actor must hold
+    /// everything each of them holds. A new name or description alters
+    /// nobody's permissions, and mappings that still lead to a group leave
+    /// the memberships in it.
+    pub fn regrouped_members(&self, granted_now: &PermissionSet) -> RegroupedMembers<'_> {
         match self {
             Self::UpdateGroup { group_id, group } => {
-                (group.permissions.clone().normalized_for_storage() != *granted_now)
-                    .then_some(group_id)
+                if group.permissions.clone().normalized_for_storage() == *granted_now {
+                    RegroupedMembers::Nobody
+                } else {
+                    RegroupedMembers::OfGroup(group_id)
+                }
             }
-            Self::DeleteGroup { group_id } => Some(group_id),
+            Self::DeleteGroup { group_id } => RegroupedMembers::OfGroup(group_id),
+            Self::SetOidcGroupMappings {
+                provider_id,
+                mappings,
+            } => RegroupedMembers::FromProvider {
+                provider_id,
+                kept_group_ids: mappings
+                    .iter()
+                    .map(|mapping| mapping.group_id.as_str())
+                    .collect(),
+            },
+            Self::DeleteOidcProvider { provider_id }
+            | Self::ChangeOidcIssuer { provider_id, .. } => RegroupedMembers::FromProvider {
+                provider_id,
+                kept_group_ids: BTreeSet::new(),
+            },
             // A new group has no members.
             Self::CreateGroup { .. }
             | Self::AddGroupMembers { .. }
@@ -223,12 +259,8 @@ impl AccessChange {
             | Self::SetUserLoginStatus { .. }
             | Self::DeleteUser { .. }
             | Self::SyncOidcMemberships { .. }
-            | Self::SetOidcGroupMappings { .. }
-            | Self::DeleteOidcProvider { .. }
-            | Self::ChangeOidcIssuer { .. }
-            | Self::UnlinkOidcIdentity { .. } => None,
+            | Self::UnlinkOidcIdentity { .. } => RegroupedMembers::Nobody,
         }
-        .map(String::as_str)
     }
 }
 

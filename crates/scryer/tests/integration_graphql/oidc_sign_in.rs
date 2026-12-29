@@ -1379,6 +1379,25 @@ async fn require_second_factor_stops_at_the_code_prompt() {
     );
 }
 
+/// A second issuer the test provider also answers for.
+async fn other_issuer(idp: &Idp) -> String {
+    let issuer = format!("{}/other/", idp.server.uri());
+    Mock::given(method("GET"))
+        .and(path("/other/.well-known/openid-configuration"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "issuer": issuer,
+            "authorization_endpoint": format!("{}/authorize", idp.server.uri()),
+            "token_endpoint": format!("{}/token", idp.server.uri()),
+            "jwks_uri": format!("{}/jwks", idp.server.uri()),
+            "response_types_supported": ["code"],
+            "subject_types_supported": ["public"],
+            "id_token_signing_alg_values_supported": ["ES256"],
+        })))
+        .mount(&idp.server)
+        .await;
+    issuer
+}
+
 #[tokio::test]
 async fn the_administrator_guard_holds_sign_in_unlink_and_issuer_changes() {
     let ctx = TestContext::new().await;
@@ -1441,20 +1460,7 @@ async fn the_administrator_guard_holds_sign_in_unlink_and_issuer_changes() {
     assert!(is_member(&ctx, &admins, &person.id).await);
 
     // So is a new issuer, which removes every link and provider membership.
-    let other_issuer = format!("{}/other/", idp.server.uri());
-    Mock::given(method("GET"))
-        .and(path("/other/.well-known/openid-configuration"))
-        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
-            "issuer": other_issuer,
-            "authorization_endpoint": format!("{}/authorize", idp.server.uri()),
-            "token_endpoint": format!("{}/token", idp.server.uri()),
-            "jwks_uri": format!("{}/jwks", idp.server.uri()),
-            "response_types_supported": ["code"],
-            "subject_types_supported": ["public"],
-            "id_token_signing_alg_values_supported": ["ES256"],
-        })))
-        .mount(&idp.server)
-        .await;
+    let other_issuer = other_issuer(&idp).await;
     let count = exec(
         &ctx,
         &admin,
@@ -1686,4 +1692,182 @@ async fn single_sign_on_administration_stays_within_the_callers_permissions() {
     exec(&ctx, &editor, save("")).await;
     exec(&ctx, &admin, save(&starting)).await;
     exec(&ctx, &editor, save(&starting)).await;
+}
+
+/// Someone who may edit users and permissions, holding every library
+/// permission as an account loaded with these does, and nothing else.
+fn provider_editor() -> scryer_domain::User {
+    let mut editor = manage_users_actor("editor");
+    editor.authorization.app = scryer_domain::AppPermissionMask::from_permissions([
+        scryer_domain::AppPermission::ManageUsers,
+        scryer_domain::AppPermission::ManagePermissions,
+    ]);
+    editor.authorization.default_library =
+        scryer_domain::UserAuthorization::full_admin().default_library;
+    editor
+}
+
+fn mapping_mutation(name: &str, provider_group: &str, group: &str) -> String {
+    format!(
+        r#"mutation {{ {name}(input: {{
+            providerGroup: "{provider_group}", groupId: "{group}"
+        }}) {{ id }} }}"#
+    )
+}
+
+/// The provider's issuer and mappings as stored.
+async fn stored_provider(ctx: &TestContext) -> Option<(String, Vec<(String, String)>)> {
+    let issuer: Option<String> = sqlx::query_scalar("SELECT issuer FROM oidc_providers")
+        .fetch_optional(ctx.db.pool())
+        .await
+        .unwrap();
+    let mappings = sqlx::query_as(
+        "SELECT provider_group, group_id FROM oidc_group_mappings ORDER BY provider_group, group_id",
+    )
+    .fetch_all(ctx.db.pool())
+    .await
+    .unwrap();
+    issuer.map(|issuer| (issuer, mappings))
+}
+
+/// Removing a mapping, changing the issuer and removing the provider each
+/// take memberships away, so a person without every permission may do so
+/// only while they hold everything the people losing one hold.
+#[tokio::test]
+async fn provider_changes_that_remove_memberships_need_everything_their_holders_hold() {
+    let ctx = TestContext::new().await;
+    let idp = Idp::start().await;
+    let (admin, viewers) = set_up(&ctx, &idp, false, "").await;
+    let editor = provider_editor();
+    let outranks = Some(scryer_application::SecurityReason::TargetOutranksActor.code());
+
+    let above = local_session_user(&ctx, &admin, "above").await;
+    link(&ctx, &idp, &above, "subject-0020").await;
+    signed_in_user(&ctx, &idp, "subject-0020", Some(json!([PROVIDER_GROUP]))).await;
+    assert!(is_member(&ctx, &viewers, &above.id).await);
+    let full = scryer_domain::UserAuthorization::full_admin().app;
+    ctx.store_app_permissions(&above.id, full).await;
+    let links = oidc_links(&ctx, &admin, &above.id).await;
+    assert_eq!(links.len(), 1);
+
+    let other_issuer = other_issuer(&idp).await;
+    let remove_mapping = mapping_mutation("removeOidcGroupMapping", PROVIDER_GROUP, &viewers);
+    let change_issuer = format!(
+        "mutation {{ saveOidcProvider(input: {}) {{ id }} }}",
+        provider_input(&other_issuer, false, "")
+    );
+    let delete_provider = "mutation { deleteOidcProvider }".to_string();
+
+    let before = stored_provider(&ctx).await;
+    assert_eq!(
+        before,
+        Some((
+            idp.issuer.clone(),
+            vec![(PROVIDER_GROUP.to_string(), viewers.clone())]
+        ))
+    );
+    for change in [&remove_mapping, &change_issuer, &delete_provider] {
+        let refused = schema_exec(&ctx, change, Some(editor.clone())).await;
+        assert_eq!(reason_of(&refused), outranks, "{change}: {refused}");
+        assert_eq!(stored_provider(&ctx).await, before, "{change}");
+        assert!(is_member(&ctx, &viewers, &above.id).await, "{change}");
+        assert_eq!(oidc_links(&ctx, &admin, &above.id).await, links, "{change}");
+    }
+
+    // Settings that take no membership away are saved as before, and so is
+    // a mapping whose group another mapping still leads to.
+    let second = mapping_mutation("addOidcGroupMapping", "scryer-viewers-2", &viewers);
+    exec(&ctx, &editor, second).await;
+    exec(&ctx, &editor, remove_mapping.clone()).await;
+    assert!(is_member(&ctx, &viewers, &above.id).await);
+
+    // An administrator holding everything is not held back.
+    let last = mapping_mutation("removeOidcGroupMapping", "scryer-viewers-2", &viewers);
+    let refused = schema_exec(&ctx, &last, Some(editor.clone())).await;
+    assert_eq!(reason_of(&refused), outranks, "{refused}");
+    exec(&ctx, &admin, last).await;
+    assert!(!is_member(&ctx, &viewers, &above.id).await);
+
+    // With no membership left to take away, the rest is saved too.
+    exec(&ctx, &editor, change_issuer).await;
+    exec(&ctx, &editor, delete_provider).await;
+    assert_eq!(stored_provider(&ctx).await, None);
+}
+
+/// The same three changes go through when everyone losing a membership
+/// holds no more than the person making them.
+#[tokio::test]
+async fn provider_changes_reach_people_holding_no_more_than_the_caller() {
+    let ctx = TestContext::new().await;
+    let idp = Idp::start().await;
+    let (admin, viewers) = set_up(&ctx, &idp, false, "").await;
+    let editor = provider_editor();
+    let person = local_session_user(&ctx, &admin, "person").await;
+    let equal = local_session_user(&ctx, &admin, "equal").await;
+    ctx.store_app_permissions(&equal.id, editor.authorization.app)
+        .await;
+    let people = [(&person, "subject-0021"), (&equal, "subject-0022")];
+    let other_issuer = other_issuer(&idp).await;
+
+    let join = async || {
+        for (user, subject) in people {
+            if oidc_links(&ctx, &admin, &user.id).await.is_empty() {
+                link(&ctx, &idp, user, subject).await;
+            }
+            signed_in_user(&ctx, &idp, subject, Some(json!([PROVIDER_GROUP]))).await;
+            assert!(is_member(&ctx, &viewers, &user.id).await);
+        }
+    };
+    let nobody_left = async || {
+        for (user, _) in people {
+            assert!(!is_member(&ctx, &viewers, &user.id).await);
+        }
+    };
+
+    join().await;
+    let remove = mapping_mutation("removeOidcGroupMapping", PROVIDER_GROUP, &viewers);
+    exec(&ctx, &editor, remove).await;
+    nobody_left().await;
+
+    let add = mapping_mutation("addOidcGroupMapping", PROVIDER_GROUP, &viewers);
+    exec(&ctx, &editor, add.clone()).await;
+    join().await;
+    let save = |issuer: &str| {
+        format!(
+            "mutation {{ saveOidcProvider(input: {}) {{ id }} }}",
+            provider_input(issuer, false, "")
+        )
+    };
+    exec(&ctx, &editor, save(&other_issuer)).await;
+    nobody_left().await;
+
+    exec(&ctx, &editor, save(&idp.issuer)).await;
+    join().await;
+    exec(&ctx, &editor, "mutation { deleteOidcProvider }".into()).await;
+    nobody_left().await;
+    assert_eq!(stored_provider(&ctx).await, None);
+}
+
+/// A new mapping may lead only to a group granting nothing the person
+/// saving it lacks.
+#[tokio::test]
+async fn a_new_mapping_leads_only_to_groups_within_the_callers_permissions() {
+    let ctx = TestContext::new().await;
+    let idp = Idp::start().await;
+    let (admin, _) = set_up(&ctx, &idp, false, "").await;
+    let admins = create_group(&ctx, &admin, "Admins", ADMIN_GROUP).await;
+    let full = scryer_domain::UserAuthorization::full_admin().app;
+    set_app_mask(&ctx, "group_id", &admins, full).await;
+    let before = stored_provider(&ctx).await;
+
+    let add = mapping_mutation("addOidcGroupMapping", "another-group", &admins);
+    let refused = schema_exec(&ctx, &add, Some(provider_editor())).await;
+    assert_eq!(
+        reason_of(&refused),
+        Some(scryer_application::SecurityReason::GrantExceedsActor.code()),
+        "{refused}"
+    );
+    assert_eq!(stored_provider(&ctx).await, before);
+    exec(&ctx, &admin, add).await;
+    assert_ne!(stored_provider(&ctx).await, before);
 }

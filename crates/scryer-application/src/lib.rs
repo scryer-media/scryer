@@ -104,9 +104,9 @@ pub use identity::{
     CallerCredential, CallerRequestFacts, ConnectionRevoker, GrantLimit, GrantScope, GrantedSets,
     GroupDraft, GroupListEntry, GroupListParts, GroupMember, GroupMemberPage, GroupPage,
     IdentifiedCaller, MemberListParts, NullAccessRepository, OAuthAuthorizer,
-    OAuthAuthorizerCredential, OAuthAuthorizerRefusal, UserGroupMembership, UserPermissionSets,
-    WorkOwner, is_api_key_credential, restrict_to_api_key_access, restrict_to_oauth_access,
-    same_permissions,
+    OAuthAuthorizerCredential, OAuthAuthorizerRefusal, RegroupedMembers, UserGroupMembership,
+    UserPermissionSets, WorkOwner, is_api_key_credential, restrict_to_api_key_access,
+    restrict_to_oauth_access, same_permissions,
 };
 mod health;
 mod helpers;
