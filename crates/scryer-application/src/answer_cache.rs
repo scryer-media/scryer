@@ -11,8 +11,8 @@ use tokio::sync::OnceCell;
 use tokio::time::Instant;
 
 /// At most `capacity` answers by key, each reused for `ttl`. A failure is
-/// never kept: the next caller asks again. An answer past its lifetime is
-/// dropped when its key is asked for or room is needed.
+/// never kept: the next caller asks again. An answer past its lifetime, and
+/// what a failure left, is dropped when a key not kept is asked for.
 pub(crate) struct AnswerCache<K, V> {
     ttl: Duration,
     capacity: usize,
@@ -28,6 +28,12 @@ impl<V> Kept<V> {
         self.answer
             .get()
             .is_some_and(|(at, _)| now.duration_since(*at) >= ttl)
+    }
+
+    /// Without an answer, and nobody is asking for one. Only meaningful
+    /// under the cache's lock, where no new holder can appear.
+    fn abandoned(self: &Arc<Self>) -> bool {
+        self.answer.get().is_none() && Arc::strong_count(self) == 1
     }
 }
 
@@ -64,8 +70,8 @@ impl<K: Clone + Eq + Hash, V: Clone> AnswerCache<K, V> {
         {
             answers.remove(&key);
         }
-        if !answers.contains_key(&key) && answers.len() >= self.capacity {
-            answers.retain(|_, kept| !kept.expired(now, self.ttl));
+        if !answers.contains_key(&key) {
+            answers.retain(|_, kept| !kept.expired(now, self.ttl) && !kept.abandoned());
             if answers.len() >= self.capacity {
                 // The oldest answer goes; one still asked for stays.
                 let oldest = answers
@@ -94,5 +100,46 @@ impl<K: Clone + Eq + Hash, V: Clone> AnswerCache<K, V> {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .len()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const KEPT_FOR: Duration = Duration::from_secs(60);
+
+    #[tokio::test(start_paused = true)]
+    async fn what_failed_or_expired_is_dropped_when_another_key_is_asked_for() {
+        let answers = AnswerCache::new(KEPT_FOR, 8);
+        for key in ["first", "second"] {
+            let failed: Result<u32, &str> = answers.get_or_ask(key, || async { Err("no") }).await;
+            assert_eq!(failed, Err("no"));
+        }
+        assert_eq!(answers.len(), 1, "the first failure went with the second");
+        let kept: Result<u32, &str> = answers.get_or_ask("third", || async { Ok(3) }).await;
+        assert_eq!(kept, Ok(3));
+        assert_eq!(answers.len(), 1);
+
+        tokio::time::advance(KEPT_FOR).await;
+        let next: Result<u32, &str> = answers.get_or_ask("fourth", || async { Ok(4) }).await;
+        assert_eq!(next, Ok(4));
+        assert_eq!(answers.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn an_answer_still_asked_for_is_not_dropped() {
+        let answers = AnswerCache::new(KEPT_FOR, 8);
+        let (reply, asked) = tokio::sync::oneshot::channel::<u32>();
+        let slow = answers.get_or_ask("slow", || async { asked.await });
+        tokio::pin!(slow);
+        assert!(futures_util::poll!(slow.as_mut()).is_pending());
+
+        let other: Result<u32, &str> = answers.get_or_ask("other", || async { Ok(1) }).await;
+        assert_eq!(other, Ok(1));
+        reply.send(7).expect("still asked for");
+        assert_eq!(slow.await, Ok(7));
+        let again: Result<u32, &str> = answers.get_or_ask("slow", || async { Err("asked") }).await;
+        assert_eq!(again, Ok(7));
     }
 }

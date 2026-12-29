@@ -454,8 +454,9 @@ impl AppUseCase {
     }
 
     /// The session part of a user's signing key. Permissions are not part of
-    /// it: every request loads them live, so changing a user's permissions or
-    /// groups leaves their sessions signed in with the new permissions.
+    /// it: every request uses the ones stored now, so changing a user's
+    /// permissions or groups leaves their sessions signed in with the new
+    /// permissions.
     fn auth_session_fingerprint_for_version(auth_session_version: Option<&str>) -> String {
         match auth_session_version {
             Some(auth_session_version) => format!("auth_session:{auth_session_version}"),
@@ -1365,18 +1366,12 @@ impl AppUseCase {
         token: &str,
     ) -> AppResult<User> {
         let subject = self.backup_download_token_subject(token)?;
-        let actor = self
-            .services
-            .identity
-            .users
-            .get_by_id(&subject)
-            .await?
-            .ok_or_else(|| {
-                AppError::unauthorized_reason(
-                    crate::SecurityReason::BackupDownloadSubjectUnknown,
-                    "unknown backup download subject",
-                )
-            })?;
+        let actor = self.account_for_request(&subject).await?.ok_or_else(|| {
+            AppError::unauthorized_reason(
+                crate::SecurityReason::BackupDownloadSubjectUnknown,
+                "unknown backup download subject",
+            )
+        })?;
         let actor = self.attach_user_authorization(actor).await?;
         self.require_app_permission(&actor, scryer_domain::AppPermission::ManageSystemSettings)
             .await?;

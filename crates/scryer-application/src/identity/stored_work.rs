@@ -101,7 +101,7 @@ impl AppUseCase {
             WorkOwner::Scryer => return Ok(Some(scryer_caller())),
             WorkOwner::User { user_id, limit } => (user_id, limit),
         };
-        let Some(mut user) = self.services.identity.users.get_by_id(user_id).await? else {
+        let Some(mut user) = self.account_for_request(user_id).await? else {
             return Ok(None);
         };
         if let Some(limit) = limit {
@@ -130,11 +130,12 @@ impl AppUseCase {
         if is_scryer(actor) {
             return Ok(Some(scryer_caller()));
         }
-        let Some(mut user) = self.services.identity.users.get_by_id(&actor.id).await? else {
+        let Some(mut user) = self.account_for_request(&actor.id).await? else {
             return Ok(None);
         };
-        // Always read the permissions again: this is asked for work that has
-        // outlived the request, and what the account held then may be gone.
+        // Always the stored permissions, never the actor's: this is asked for
+        // work that has outlived the request, and what the account held then
+        // may be gone.
         user.authorization.caller = actor.authorization.caller.clone();
         self.attach_user_authorization(user).await.map(Some)
     }

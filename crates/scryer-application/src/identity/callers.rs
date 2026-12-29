@@ -313,7 +313,7 @@ impl AppUseCase {
 
     /// The account access without login acts as: the default administrator.
     async fn access_without_login_account(&self, create_if_missing: bool) -> Option<User> {
-        match self.find_default_user().await {
+        match self.default_administrator_for_request().await {
             Ok(Some(user)) => Some(user),
             Ok(None) if create_if_missing => self.find_or_create_default_user().await.ok(),
             Ok(None) | Err(_) => None,

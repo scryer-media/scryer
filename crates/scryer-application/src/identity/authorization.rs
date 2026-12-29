@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
 use scryer_domain::{
-    ActorCapability, ActorCapabilityMask, AppPermission, AppPermissionMask, LibraryPermission,
-    LibraryPermissionMask, MediaFacet, PermissionSet, User, UserAuthorization,
+    ActorCapability, ActorCapabilityMask, AppPermission, AppPermissionMask, CallerKind,
+    LibraryPermission, LibraryPermissionMask, MediaFacet, PermissionSet, User, UserAuthorization,
 };
 
 use super::UserPermissionSets;
@@ -86,6 +86,30 @@ fn build_authorization(sets: &UserPermissionSets) -> UserAuthorization {
         loaded: true,
         caller: Default::default(),
     }
+}
+
+/// The user holding what is stored for them, less what their kind of caller
+/// and credential take away. The user's login status and caller stay.
+fn with_stored_authorization(mut user: User, stored: UserAuthorization) -> User {
+    let login_status = user.login_status();
+    let caller = std::mem::take(&mut user.authorization.caller);
+    user.authorization = stored;
+    user.set_login_status(login_status);
+    // A reload keeps what the caller's kind and credential take away, so
+    // code that loads the owner again cannot drop it.
+    if let Some(limit) = caller.limit.as_deref() {
+        super::key_limits::apply_key_limit(&mut user.authorization, limit);
+    }
+    match caller.identity.kind {
+        CallerKind::ApiKey => super::restrict_to_api_key_access(&mut user),
+        CallerKind::OAuthClient => super::restrict_to_oauth_access(&mut user),
+        CallerKind::Person
+        | CallerKind::AccessWithoutLogin
+        | CallerKind::IndexerClient
+        | CallerKind::Scryer => {}
+    }
+    user.authorization.caller = caller;
+    user
 }
 
 pub(super) fn permission_allows_app_library_override(permission: LibraryPermission) -> bool {
@@ -242,48 +266,41 @@ impl AppUseCase {
     /// The user's effective authorization: their own permissions and
     /// everything their groups grant. Every check uses this.
     pub async fn load_user_authorization(&self, actor: &User) -> AppResult<UserAuthorization> {
-        let mut user = self
-            .attach_users_authorization(vec![actor.clone()])
-            .await?
-            .remove(0);
-        Ok(std::mem::take(&mut user.authorization))
-    }
-
-    pub async fn attach_user_authorization(&self, actor: User) -> AppResult<User> {
         Ok(self
-            .attach_users_authorization(vec![actor])
+            .attach_user_authorization(actor.clone())
             .await?
-            .remove(0))
+            .authorization)
     }
 
-    /// [`Self::attach_user_authorization`] for several users, in one read.
+    /// The user with their effective authorization, from memory when nothing
+    /// that decides access was written since it was last read.
+    pub async fn attach_user_authorization(&self, actor: User) -> AppResult<User> {
+        let stored = self
+            .services
+            .identity
+            .loaded_accounts
+            .permissions(&actor.id, || async {
+                let mut sets = self
+                    .user_permission_sets(std::slice::from_ref(&actor.id))
+                    .await?;
+                Ok(build_authorization(
+                    &sets.remove(&actor.id).unwrap_or_default(),
+                ))
+            })
+            .await?;
+        Ok(with_stored_authorization(actor, stored))
+    }
+
+    /// [`Self::attach_user_authorization`] for several users, in one read of
+    /// the store.
     pub async fn attach_users_authorization(&self, users: Vec<User>) -> AppResult<Vec<User>> {
         let user_ids: Vec<String> = users.iter().map(|user| user.id.clone()).collect();
         let mut sets = self.user_permission_sets(&user_ids).await?;
         Ok(users
             .into_iter()
-            .map(|mut user| {
-                let login_status = user.login_status();
-                let caller = std::mem::take(&mut user.authorization.caller);
-                user.authorization =
-                    build_authorization(&sets.remove(&user.id).unwrap_or_default());
-                user.set_login_status(login_status);
-                // A reload keeps what the caller's kind and credential take
-                // away, so code that loads the owner again cannot drop it.
-                if let Some(limit) = caller.limit.as_deref() {
-                    super::key_limits::apply_key_limit(&mut user.authorization, limit);
-                }
-                match caller.identity.kind {
-                    scryer_domain::CallerKind::ApiKey => {
-                        super::restrict_to_api_key_access(&mut user)
-                    }
-                    scryer_domain::CallerKind::OAuthClient => {
-                        super::restrict_to_oauth_access(&mut user)
-                    }
-                    _ => {}
-                }
-                user.authorization.caller = caller;
-                user
+            .map(|user| {
+                let stored = build_authorization(&sets.remove(&user.id).unwrap_or_default());
+                with_stored_authorization(user, stored)
             })
             .collect())
     }

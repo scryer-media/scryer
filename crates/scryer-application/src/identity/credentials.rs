@@ -145,18 +145,12 @@ impl AppUseCase {
             sign_in: claims.sign_in,
             paired_device_id: claims.paired_device_id,
         };
-        let mut user = self
-            .services
-            .identity
-            .users
-            .get_by_id(&subject)
-            .await?
-            .ok_or_else(|| {
-                AppError::unauthorized_reason(
-                    crate::SecurityReason::TokenSubjectNoLongerExists,
-                    "token subject no longer exists",
-                )
-            })?;
+        let user = self.account_for_request(&subject).await?.ok_or_else(|| {
+            AppError::unauthorized_reason(
+                crate::SecurityReason::TokenSubjectNoLongerExists,
+                "token subject no longer exists",
+            )
+        })?;
         let disabled_authless_grant_allowed =
             is_authless_oauth && AppUseCase::is_default_admin_username(&user.username);
         // A paired device acts as the device's owner, who has no sign-in.
@@ -171,7 +165,6 @@ impl AppUseCase {
                 "credentials unavailable",
             ));
         }
-        user.password_hash = None;
         Ok((user, token_claims))
     }
 
@@ -211,10 +204,7 @@ impl AppUseCase {
             ));
         }
         let user = self
-            .services
-            .identity
-            .users
-            .get_by_id(&record.user_id)
+            .account_for_request(&record.user_id)
             .await?
             .ok_or_else(|| {
                 AppError::unauthorized_reason(

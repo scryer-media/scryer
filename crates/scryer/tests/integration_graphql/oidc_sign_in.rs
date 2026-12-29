@@ -426,6 +426,7 @@ async fn set_app_mask(
         .unwrap()
         .rows_affected();
     assert_eq!(changed, 1, "{column} {id}");
+    ctx.app.forget_loaded_accounts();
 }
 
 fn fragment_value<'a>(fragment: &'a [(String, String)], name: &str) -> Option<&'a str> {
