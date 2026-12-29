@@ -1765,6 +1765,11 @@ fn helper_of(helper: release::Helper, version: &ReleaseVersion) -> Vec<u8> {
     format!("#!/bin/sh\n# synthetic {name} {version}\nexit 0\n").into_bytes()
 }
 
+/// A synthetic key file: no real key.
+fn key_file_of(file: release::KeyFile, version: &ReleaseVersion) -> Vec<u8> {
+    format!("; synthetic {} {version}\n", file.file_name()).into_bytes()
+}
+
 /// The helpers a worker installed on this machine has beside it.
 fn host_helpers() -> &'static [release::Helper] {
     Product::Worker.helpers(TargetOs::HOST)
@@ -1809,12 +1814,30 @@ impl WorkerRelease {
         Self::for_target(version, worker, worker_target(), host_helpers())
     }
 
-    /// A release for `target` whose archive and manifest both have `helpers`.
+    /// A release for `target` whose archive and manifest both have `helpers`,
+    /// and whose archive has the key files.
     fn for_target(
         version: &str,
         worker: &[u8],
         target: &'static str,
         helpers: &[release::Helper],
+    ) -> Self {
+        Self::with_key_files(
+            version,
+            worker,
+            target,
+            helpers,
+            &[release::KeyFile::Keys, release::KeyFile::Source],
+        )
+    }
+
+    /// [`Self::for_target`] whose archive has `key_files`.
+    fn with_key_files(
+        version: &str,
+        worker: &[u8],
+        target: &'static str,
+        helpers: &[release::Helper],
+        key_files: &[release::KeyFile],
     ) -> Self {
         let version = w(version);
         let top = format!("scryer-transcode-worker-{version}-{target}");
@@ -1826,6 +1849,15 @@ impl WorkerRelease {
                 (helper, path, helper_of(helper, &version))
             })
             .collect();
+        let key_files: Vec<_> = key_files
+            .iter()
+            .map(|&file| {
+                let path = format!("{top}/{}", file.file_name());
+                (path, key_file_of(file, &version))
+            })
+            .collect();
+        // The name in another folder of the archive is no key file.
+        let elsewhere = format!("{top}/ffmpeg/{}", release::KeyFile::Keys.file_name());
         let dir = format!("{top}/");
         let licence = format!("{top}/LICENSE");
         let notices = format!("{top}/THIRD-PARTY-NOTICES.txt");
@@ -1837,6 +1869,12 @@ impl WorkerRelease {
             helpers
                 .iter()
                 .map(|(_, path, bytes)| Entry::File(path.as_bytes(), bytes)),
+        );
+        entries.push(Entry::File(elsewhere.as_bytes(), b"another file"));
+        entries.extend(
+            key_files
+                .iter()
+                .map(|(path, bytes)| Entry::File(path.as_bytes(), bytes)),
         );
         entries.extend([
             Entry::File(licence.as_bytes(), b"synthetic licence"),
@@ -2020,11 +2058,17 @@ impl WorkerBench {
         let lookalike = self.managed.join("scryer-transcode-worker-0.2.5.bak");
         std::fs::create_dir_all(&lookalike).expect("lookalike");
         std::fs::write(lookalike.join(WORKER_BINARY), b"keep").expect("lookalike binary");
+        let keys = release::KeyFile::Keys.file_name();
+        std::fs::write(lookalike.join(keys), b"keep").expect("lookalike key file");
+        std::fs::write(self.managed.join(keys), b"keep").expect("bare key file");
         let stale = self.folder("0.2.1");
         std::fs::create_dir_all(&stale).expect("stale");
         std::fs::write(stale.join(WORKER_BINARY), b"old").expect("stale binary");
         for helper in host_helpers() {
             std::fs::write(stale.join(helper.file_name()), b"old").expect("stale helper");
+        }
+        for file in Product::Worker.key_files() {
+            std::fs::write(stale.join(file.file_name()), b"old").expect("stale key file");
         }
         std::fs::write(stale.join("operator-file"), b"keep").expect("operator file");
         #[cfg(unix)]
@@ -2040,6 +2084,10 @@ impl WorkerBench {
         for path in [
             self.managed.join("operator-notes.txt"),
             self.managed.join("scryer-transcode-worker"),
+            self.managed.join(release::KeyFile::Keys.file_name()),
+            self.managed
+                .join("scryer-transcode-worker-0.2.5.bak")
+                .join(release::KeyFile::Keys.file_name()),
             self.managed
                 .join("scryer-transcode-worker-0.2.5.bak")
                 .join(WORKER_BINARY),
@@ -2104,10 +2152,17 @@ fn worker_names_are_exact() {
         release::Helper::FreeMkv.file_name(),
         release::Helper::MakeMkv.file_name(),
     );
+    let (keys, source) = ("findvuk-keydb.cfg", "findvuk-keydb.txt");
     for (os, names) in [
-        (TargetOs::Linux, vec![WORKER_BINARY, freemkv, makemkv]),
-        (TargetOs::MacOs, vec![WORKER_BINARY, freemkv]),
-        (TargetOs::Windows, vec![WORKER_BINARY, freemkv]),
+        (
+            TargetOs::Linux,
+            vec![WORKER_BINARY, freemkv, makemkv, keys, source],
+        ),
+        (TargetOs::MacOs, vec![WORKER_BINARY, freemkv, keys, source]),
+        (
+            TargetOs::Windows,
+            vec![WORKER_BINARY, freemkv, keys, source],
+        ),
     ] {
         assert_eq!(managed_file_names(Product::Worker, os), names, "{os:?}");
     }
@@ -2144,7 +2199,16 @@ async fn a_worker_install_places_the_worker_and_its_helpers_in_one_folder() {
         #[cfg(unix)]
         assert_eq!(mode(&installed), 0o700);
     }
-    // Only what Scryer runs is kept: not the licence or notices.
+    for file in [release::KeyFile::Keys, release::KeyFile::Source] {
+        let installed = bench.folder("0.2.5").join(file.file_name());
+        assert_eq!(
+            std::fs::read(&installed).expect("key file"),
+            key_file_of(file, &w("0.2.5"))
+        );
+        #[cfg(unix)]
+        assert_eq!(mode(&installed), 0o600);
+    }
+    // Only what the worker runs or reads is kept: not the licence or notices.
     assert_eq!(names(&bench.folder("0.2.5")), worker_files(TargetOs::HOST));
     #[cfg(unix)]
     assert_eq!(mode(&binary), 0o700);
@@ -2265,6 +2329,53 @@ async fn install_on_linux(dir: &Path, release: &WorkerRelease) -> AppResult<Path
 
 fn linux_release(version: &str, helpers: &[release::Helper]) -> WorkerRelease {
     WorkerRelease::for_target(version, &worker_of(&w(version)), LINUX_TARGET, helpers)
+}
+
+/// A release whose archive has no key files, or only one, installs what it
+/// has, and one that names a key file twice is refused.
+#[tokio::test]
+async fn a_worker_release_installs_with_the_key_files_it_has() {
+    use release::KeyFile::{Keys, Source};
+    let helpers = Product::Worker.helpers(TargetOs::Linux);
+    let programs = [
+        "scryer-optical-freemkv",
+        "scryer-optical-makemkv",
+        WORKER_BINARY,
+    ];
+    for key_files in [&[][..], &[Keys]] {
+        let release = WorkerRelease::with_key_files(
+            "0.2.5",
+            &worker_of(&w("0.2.5")),
+            LINUX_TARGET,
+            helpers,
+            key_files,
+        );
+        let dir = tempfile::tempdir().expect("dir");
+        let binary = install_on_linux(dir.path(), &release)
+            .await
+            .expect("installed");
+        let folder = install_folder(dir.path(), &w("0.2.5"));
+        assert_eq!(binary, folder.join(WORKER_BINARY));
+        let mut expected: Vec<&str> = key_files.iter().map(|file| file.file_name()).collect();
+        expected.extend(programs);
+        assert_eq!(names(&folder), expected);
+    }
+    let twice = WorkerRelease::with_key_files(
+        "0.2.5",
+        &worker_of(&w("0.2.5")),
+        LINUX_TARGET,
+        helpers,
+        &[Keys, Source, Keys],
+    );
+    let dir = tempfile::tempdir().expect("dir");
+    let refused = install_on_linux(dir.path(), &twice)
+        .await
+        .expect_err("refused");
+    assert_eq!(
+        refused.validation_reason(),
+        Some(refusal::worker::ManagedWorkerReason::ArchiveUnsafe.code())
+    );
+    assert!(names(&install_folder(dir.path(), &w("0.2.5"))).is_empty());
 }
 
 /// On Linux the MakeMKV helper is checked, placed and given its mode as the

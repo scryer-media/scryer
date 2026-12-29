@@ -909,12 +909,8 @@ impl AppUseCase {
         job.reason = None;
         job.reason_facts.clear();
         let read = job.optical.as_mut()?;
-        // A worker without libdvdcss refuses a list that names it, and one
-        // can come back without it.
-        if read.readers.len() > 1 && !self.optical_dvdcss_ready(&read.worker_id) {
-            read.readers
-                .retain(|reader| *reader != OpticalReaderKind::DvdCss);
-        }
+        // What the worker reports can have changed since the last run.
+        self.drop_unusable_optical_readers(&read.worker_id, &mut read.readers);
         read.read_generation = Some(generation);
         read.held_bytes = held.bytes;
         read.held_files = held.files;
@@ -1769,7 +1765,7 @@ impl AppUseCase {
     /// The readers a new run of `job` starts with after its run ended with
     /// `reason`, having `tried` these readers: the ones after the last that
     /// ran in the job's list, without those the worker could not start and
-    /// without MakeMKV when it reports that unregistered. Only an end that
+    /// without MakeMKV unless it reports that registered. Only an end that
     /// [`PassReason::lets_next_reader_try`] falls back, never a read error,
     /// a hash mismatch or a damaged disc, and only once Scryer accepted a
     /// file of the run: before that the worker moves on by itself. A reader
@@ -1791,11 +1787,11 @@ impl AppUseCase {
         }
         let failed = tried.iter().rfind(|tried| tried.started())?.reader;
         let at = read.readers.iter().position(|reader| *reader == failed)?;
-        let unregistered = self.optical_reader_missing_registration(worker_id);
+        let registered = self.optical_makemkv_registered(worker_id);
         let rest: Vec<OpticalReaderKind> = read.readers[at + 1..]
             .iter()
             .copied()
-            .filter(|reader| !(unregistered && *reader == OpticalReaderKind::MakeMkv))
+            .filter(|reader| registered || *reader != OpticalReaderKind::MakeMkv)
             .filter(|reader| {
                 !tried
                     .iter()

@@ -18031,9 +18031,9 @@ const ru: LocaleDictionary = {
   "optical.settings.enabled": "Импорт с оптических дисков",
   "optical.settings.enabledHelp":
     "Пока это выключено, приводы не показываются и диски не читаются.",
-  "optical.settings.autoFallback": "Переходить на MakeMKV",
+  "optical.settings.autoFallback": "Использовать MakeMKV автоматически",
   "optical.settings.autoFallbackHelp":
-    "Если никакая другая программа чтения не может прочитать диск, обработчик с регистрацией MakeMKV сам пробует MakeMKV.",
+    "Обработчик с регистрацией MakeMKV читает с помощью MakeMKV раньше, чем с помощью FreeMKV. DVD по-прежнему сначала читаются через libdvdcss.",
   "optical.settings.ejectAfterRead": "Извлекать после чтения",
   "optical.settings.ejectAfterReadHelp":
     "Открывать лоток, когда диск успешно прочитан.",
@@ -18072,7 +18072,7 @@ const ru: LocaleDictionary = {
   "optical.refusal.readerUnavailable":
     "Программа для этого чтения не готова на обработчике или не может прочитать этот диск.",
   "optical.refusal.readerKeysMissing":
-    "FreeMKV не может расшифровать этот диск. Прочитайте его с помощью зарегистрированного MakeMKV или, если это Blu-ray, дайте FreeMKV файл ключей.",
+    "У FreeMKV нет ключа для этого диска. Прочитайте его с помощью зарегистрированного MakeMKV или, если это Blu-ray, добавьте файл ключей, в котором есть его ключ.",
   "optical.refusal.readerRegistrationRequired":
     "MakeMKV нужен регистрационный ключ, чтобы прочитать этот диск.",
   "optical.refusal.readerCannotOpen":
@@ -18689,7 +18689,7 @@ const ru: LocaleDictionary = {
   "optical.read.readerLabel": "Считыватель для следующего чтения",
   "optical.read.readerAutomatic": "Автоматически",
   "optical.read.readerAutomaticHelp":
-    "Для DVD сначала libdvdcss, если она есть у обработчика. Затем FreeMKV, а после него MakeMKV, если автоматическое переключение включено.",
+    "Для DVD сначала libdvdcss. Затем MakeMKV, если он зарегистрирован и включено его автоматическое использование, а после него FreeMKV.",
   "optical.read.readerAlone":
     "Используется только этот считыватель, без переключения.",
   "optical.read.again": "Прочитать ещё раз",

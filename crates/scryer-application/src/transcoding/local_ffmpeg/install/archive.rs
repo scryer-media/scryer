@@ -6,10 +6,12 @@
 //! artifact picked; the archive is streamed to a staging file in the managed
 //! folder while its size, BLAKE3 and SHA-256 are taken, and checked; then it
 //! is read back, entry by entry, refusing anything that is not a plain file
-//! or folder at a plain relative path, and only the binary and the helpers
-//! the product needs beside it are written out, each to a staging file whose
-//! size and BLAKE3 are checked before any takes its name. Nothing is held
-//! whole in memory but the manifest and the bundle.
+//! or folder at a plain relative path, and only the binary, the helpers the
+//! product needs beside it and the key files the release may have are written
+//! out, each to a staging file. The size and BLAKE3 of the binary and the
+//! helpers are checked before any file takes its name; the key files are in
+//! no manifest of their own and vouched for by the archive's hashes. Nothing
+//! is held whole in memory but the manifest and the bundle.
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -30,6 +32,8 @@ const MAX_SIGNED_ASSET_BYTES: usize = 1024 * 1024;
 const MAX_ARCHIVE_BYTES: u64 = 1024 * 1024 * 1024;
 /// The largest binary a manifest may declare.
 const MAX_BINARY_BYTES: u64 = 1024 * 1024 * 1024;
+/// The largest key file an archive may hold: the most a worker reads.
+const MAX_KEY_FILE_BYTES: u64 = 128 * 1024 * 1024;
 /// The most bytes an archive may unpack to, all entries together.
 const MAX_UNPACKED_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 /// The most entries an archive may hold.
@@ -112,6 +116,16 @@ struct Artifact {
     sha256: String,
     /// The binary, then each helper the product needs beside it.
     files: Vec<Wanted>,
+    /// The key files kept when the archive has them.
+    key_files: Vec<Offered>,
+}
+
+/// One file the archive may hold.
+struct Offered {
+    /// Its path inside the archive: in the binary's folder.
+    parts: Vec<String>,
+    /// Where it is installed.
+    dest: PathBuf,
 }
 
 /// One file the archive must yield.
@@ -166,6 +180,9 @@ pub(super) async fn install_release(request: InstallRequest<'_>) -> AppResult<Pa
     artifact.files[0].dest = binary_path(dir, version);
     for wanted in &mut artifact.files[1..] {
         wanted.dest = folder.join(&wanted.dest);
+    }
+    for offered in &mut artifact.key_files {
+        offered.dest = folder.join(&offered.dest);
     }
 
     report(InstallPhase::Downloading, 0, artifact.size);
@@ -273,7 +290,7 @@ fn manifest_invalid(reasons: &InstallReasons, message: impl Into<String>) -> cra
 
 /// Read the verified manifest and pick this platform's artifact. The
 /// files' destinations are left empty for the caller, which knows the
-/// folder; a helper's is its file name.
+/// folder; a helper's and a key file's is its file name.
 fn checked_artifact(
     raw: &[u8],
     version: &ReleaseVersion,
@@ -381,12 +398,29 @@ fn checked_artifact(
             )));
         }
     }
+    let (_, beside) = files[0]
+        .parts
+        .split_last()
+        .ok_or_else(|| invalid("the release manifest names no binary".to_string()))?;
+    let key_files: Vec<Offered> = product
+        .key_files()
+        .iter()
+        .map(|file| Offered {
+            parts: beside
+                .iter()
+                .cloned()
+                .chain(std::iter::once(file.file_name().to_string()))
+                .collect(),
+            dest: PathBuf::from(file.file_name()),
+        })
+        .collect();
     Ok(Artifact {
         archive: artifact.archive.clone(),
         size: artifact.size,
         blake3: artifact.blake3.clone(),
         sha256: artifact.sha256.clone(),
         files,
+        key_files,
     })
 }
 
@@ -586,8 +620,9 @@ fn unsafe_archive(reasons: &InstallReasons, message: impl Into<String>) -> crate
 }
 
 /// Read the checked archive and write each wanted file to its destination,
-/// checked, as a program only the owner may run. None takes its name before
-/// every one has been read and checked.
+/// checked, as a program only the owner may run, and each key file it has as
+/// one only the owner may read. None takes its name before every one has been
+/// read and checked.
 fn unpack_files(
     format: ArchiveFormat,
     reasons: &InstallReasons,
@@ -612,6 +647,7 @@ fn unpack_files(
     let entries = tar.entries().map_err(unreadable)?;
     let mut found: Vec<Option<(Staged, blake3::Hash)>> =
         artifact.files.iter().map(|_| None).collect();
+    let mut key_files: Vec<Option<Staged>> = artifact.key_files.iter().map(|_| None).collect();
     let mut unpacked: u64 = 0;
     for (index, entry) in entries.enumerate() {
         if index >= MAX_ARCHIVE_ENTRIES {
@@ -648,7 +684,29 @@ fn unpack_files(
         if unpacked > MAX_UNPACKED_BYTES {
             return Err(unsafe_archive(reasons, "the archive unpacks to too much"));
         }
-        // Only the wanted files are kept; the rest is read past.
+        // Only the wanted files and the key files are kept; the rest is read
+        // past.
+        if let Some(at) = artifact
+            .key_files
+            .iter()
+            .position(|file| file.parts == parts)
+        {
+            if key_files[at].is_some() {
+                return Err(unsafe_archive(
+                    reasons,
+                    format!("the archive holds {} twice", parts.join("/")),
+                ));
+            }
+            if size > MAX_KEY_FILE_BYTES {
+                return Err(unsafe_archive(
+                    reasons,
+                    format!("{} is larger than a key file may be", parts.join("/")),
+                ));
+            }
+            let dest = &artifact.key_files[at].dest;
+            key_files[at] = Some(write_file(reasons, &disk, &mut entry, dest, size)?.0);
+            continue;
+        }
         let Some(at) = artifact.files.iter().position(|file| file.parts == parts) else {
             continue;
         };
@@ -688,12 +746,16 @@ fn unpack_files(
     }
     let write_failed =
         |error: crate::disk::DiskError| refused(reasons.install_write_failed, error.to_string());
-    // The binary is first; it takes its name last, once its helpers have.
+    // The binary is first; it takes its name last, once all beside it have.
     for staged in staged_files.iter() {
         disk.restrict_to_owner_blocking(staged.path(), OwnerOnly::Program)
             .map_err(write_failed)?;
     }
-    for staged in staged_files.into_iter().rev() {
+    for staged in key_files
+        .into_iter()
+        .flatten()
+        .chain(staged_files.into_iter().rev())
+    {
         staged
             .commit_blocking(Replace::Allowed)
             .map_err(write_failed)?;

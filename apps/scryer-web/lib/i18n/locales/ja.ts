@@ -17868,9 +17868,9 @@ const ja: LocaleDictionary = {
   "optical.settings.enabled": "光ディスクからインポート",
   "optical.settings.enabledHelp":
     "オフの間はドライブが表示されず、ディスクも読み取れません。",
-  "optical.settings.autoFallback": "MakeMKV に切り替える",
+  "optical.settings.autoFallback": "MakeMKV を自動で使う",
   "optical.settings.autoFallbackHelp":
-    "ほかのリーダーでディスクを読み取れないとき、MakeMKV の登録があるワーカーが自動で MakeMKV を試します。",
+    "MakeMKV の登録があるワーカーは、FreeMKV より先に MakeMKV で読み取ります。DVD は引き続き最初に libdvdcss で読み取ります。",
   "optical.settings.ejectAfterRead": "読み取り後に取り出す",
   "optical.settings.ejectAfterReadHelp":
     "ディスクを正常に読み取ったらトレイを開きます。",
@@ -17909,7 +17909,7 @@ const ja: LocaleDictionary = {
   "optical.refusal.readerUnavailable":
     "この読み取りに使うリーダーがワーカーで準備できていないか、このディスクを読み取れません。",
   "optical.refusal.readerKeysMissing":
-    "FreeMKV ではこのディスクを復号できません。登録済みの MakeMKV で読み取るか、Blu-ray の場合は FreeMKV にキーファイルを指定してください。",
+    "FreeMKV にはこのディスクのキーがありません。登録済みの MakeMKV で読み取るか、Blu-ray の場合はこのディスクのキーを含むキーファイルを追加してください。",
   "optical.refusal.readerRegistrationRequired":
     "このディスクを読み取るには、MakeMKV に登録キーが必要です。",
   "optical.refusal.readerCannotOpen":
@@ -18539,7 +18539,7 @@ const ja: LocaleDictionary = {
   "optical.read.readerLabel": "次の読み取りに使うリーダー",
   "optical.read.readerAutomatic": "自動",
   "optical.read.readerAutomaticHelp":
-    "DVD では、ワーカーに libdvdcss があれば最初に使います。次に FreeMKV、自動切り替えがオンならその次に MakeMKV。",
+    "DVD では、最初に libdvdcss を使います。次に、登録済みで自動使用がオンなら MakeMKV、その次に FreeMKV。",
   "optical.read.readerAlone": "このリーダーだけを使い、切り替えません。",
   "optical.read.again": "もう一度読み取る",
   "optical.attempt.of": "試行 {{attempt}} / {{most}}",

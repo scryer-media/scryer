@@ -17881,9 +17881,9 @@ const nb: LocaleDictionary = {
   "optical.settings.enabled": "Importer fra optiske plater",
   "optical.settings.enabledHelp":
     "Så lenge dette er av, vises ingen stasjon, og ingen plate kan leses.",
-  "optical.settings.autoFallback": "Fall tilbake på MakeMKV",
+  "optical.settings.autoFallback": "Bruk MakeMKV automatisk",
   "optical.settings.autoFallbackHelp":
-    "Når ingen annen leser kan lese en plate, prøver en arbeider med MakeMKV-registrering MakeMKV på egen hånd.",
+    "En arbeider med MakeMKV-registrering leser med MakeMKV før FreeMKV. DVD-er leses fortsatt først med libdvdcss.",
   "optical.settings.ejectAfterRead": "Løs ut etter lesing",
   "optical.settings.ejectAfterReadHelp":
     "Åpne skuffen når en plate er lest uten feil.",
@@ -17921,7 +17921,7 @@ const nb: LocaleDictionary = {
   "optical.refusal.readerUnavailable":
     "Leseren for denne lesingen er ikke klar på arbeideren, eller den kan ikke lese denne platen.",
   "optical.refusal.readerKeysMissing":
-    "FreeMKV kan ikke dekryptere denne platen. Les den med en registrert MakeMKV, eller gi FreeMKV en nøkkelfil hvis det er en Blu-ray.",
+    "FreeMKV har ingen nøkkel til denne platen. Les den med en registrert MakeMKV, eller legg til en nøkkelfil med nøkkelen dens hvis det er en Blu-ray.",
   "optical.refusal.readerRegistrationRequired":
     "MakeMKV trenger en registreringsnøkkel for å lese denne platen.",
   "optical.refusal.readerCannotOpen": "Leseren kunne ikke åpne platen.",
@@ -18532,7 +18532,7 @@ const nb: LocaleDictionary = {
   "optical.read.readerLabel": "Leser for neste lesing",
   "optical.read.readerAutomatic": "Automatisk",
   "optical.read.readerAutomaticHelp":
-    "For en DVD først libdvdcss når arbeideren har den. Deretter FreeMKV og så MakeMKV når automatisk reserve er på.",
+    "For en DVD først libdvdcss. Deretter MakeMKV når det er registrert og satt til automatisk bruk, og så FreeMKV.",
   "optical.read.readerAlone": "Bare denne leseren brukes, uten reserve.",
   "optical.read.again": "Les på nytt",
   "optical.attempt.of": "Forsøk {{attempt}} av {{most}}",

@@ -17889,9 +17889,9 @@ const uk: LocaleDictionary = {
   "optical.settings.enabled": "Імпорт з оптичних дисків",
   "optical.settings.enabledHelp":
     "Поки це вимкнено, приводи не показуються і диски не читаються.",
-  "optical.settings.autoFallback": "Переходити на MakeMKV",
+  "optical.settings.autoFallback": "Використовувати MakeMKV автоматично",
   "optical.settings.autoFallbackHelp":
-    "Якщо жодна інша програма читання не може прочитати диск, обробник із реєстрацією MakeMKV сам пробує MakeMKV.",
+    "Обробник із реєстрацією MakeMKV читає за допомогою MakeMKV раніше, ніж за допомогою FreeMKV. DVD, як і раніше, спершу читаються через libdvdcss.",
   "optical.settings.ejectAfterRead": "Виймати після читання",
   "optical.settings.ejectAfterReadHelp":
     "Відкривати лоток, коли диск успішно прочитано.",
@@ -17929,7 +17929,7 @@ const uk: LocaleDictionary = {
   "optical.refusal.readerUnavailable":
     "Програма для цього читання не готова на обробнику або не може прочитати цей диск.",
   "optical.refusal.readerKeysMissing":
-    "FreeMKV не може розшифрувати цей диск. Прочитайте його за допомогою зареєстрованого MakeMKV або, якщо це Blu-ray, дайте FreeMKV файл ключів.",
+    "FreeMKV не має ключа до цього диска. Прочитайте його за допомогою зареєстрованого MakeMKV або, якщо це Blu-ray, додайте файл ключів, у якому є його ключ.",
   "optical.refusal.readerRegistrationRequired":
     "MakeMKV потрібен реєстраційний ключ, щоб прочитати цей диск.",
   "optical.refusal.readerCannotOpen":
@@ -18546,7 +18546,7 @@ const uk: LocaleDictionary = {
   "optical.read.readerLabel": "Зчитувач для наступного читання",
   "optical.read.readerAutomatic": "Автоматично",
   "optical.read.readerAutomaticHelp":
-    "Для DVD спершу libdvdcss, якщо вона є в обробника. Потім FreeMKV, а після нього MakeMKV, якщо автоматичне перемикання ввімкнене.",
+    "Для DVD спершу libdvdcss. Потім MakeMKV, якщо він зареєстрований і його автоматичне використання ввімкнене, а після нього FreeMKV.",
   "optical.read.readerAlone":
     "Використовується лише цей зчитувач, без перемикання.",
   "optical.read.again": "Прочитати ще раз",

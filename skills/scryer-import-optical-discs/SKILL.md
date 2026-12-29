@@ -27,12 +27,12 @@ the operator first and waits for a yes.
 - Every response to a file; read with jq.
 - Branch on `extensions.reason`, `attentionCode`, `endCode` and
   `reasonCode`, never the error sentence (codes below).
-- Scryer never supplies, downloads or fetches disc keys or a reader
-  registration. It sends workers only the key files and the MakeMKV
-  registration key the operator entered themselves. Never look for, suggest
-  or fetch keys, never handle the contents of a key file, and never ask
-  for, accept or pass on a registration key: the operator types it into the
-  web UI.
+- Scryer never downloads or fetches disc keys or a reader registration. A
+  released worker comes with FindVUK's key file, and Scryer sends workers
+  only the key files and the MakeMKV registration key the operator entered
+  themselves. Never look for, suggest or fetch keys, never handle the
+  contents of a key file, and never ask for, accept or pass on a
+  registration key: the operator types it into the web UI.
 - Ids and codes are for you; show the operator names, labels, durations
   and plain words.
 - Never cancels, removes a key file or the registration key, or ejects
@@ -43,14 +43,15 @@ the operator first and waits for a yes.
 A worker reads DVDs itself with **libdvdcss** (`DVD_CSS`), which is built
 in: it needs no key file, no registration and no setup, and it reads
 nothing but DVDs. When it cannot read a DVD, the next reader starts the
-disc from the beginning. **MakeMKV** (`MAKE_MKV`) is the fallback for DVDs
-and the reader for Blu-ray and UHD. **FreeMKV** (`FREE_MKV`), where a worker
-has it, is tried before MakeMKV, and needs the operator's key file for a
-protected Blu-ray or UHD.
+disc from the beginning. **MakeMKV** (`MAKE_MKV`) comes next for a DVD and
+first for Blu-ray and UHD, on a worker that reports it registered.
+**FreeMKV** (`FREE_MKV`) comes last. It needs a key for a protected Blu-ray
+or UHD, which it looks for in the operator's own key files first, then in
+the FindVUK key file that comes with the worker.
 `OpticalWorkers` lists each worker's readers: `ready` and what each
-`missing` (`KEYS`, `REGISTRATION`, `EXECUTABLE`). A worker that does not
-list `DVD_CSS` does not have it. Missing `KEYS` do not stop FreeMKV from
-trying a DVD.
+`missing` (`KEYS`, `REGISTRATION`, `EXECUTABLE`). `KEYS` means the worker
+found no key file at all. Missing `KEYS` do not stop FreeMKV from trying a
+DVD.
 
 A MakeMKV registration belongs to the operator. It is set up on the
 worker's host, or its key is entered once in Scryer, which hands it to every
@@ -65,8 +66,8 @@ needs to be done.
 
 **MakeMKV contacts its vendor over the network when it runs, and Scryer
 cannot turn that off.** Say this whenever the operator chooses MakeMKV,
-turns on the fallback to it, enters a registration key in Scryer (which turns
-that fallback on), scans a disc for its titles, starts a read of chosen
+turns on `autoFallback`, enters a registration key in Scryer (which turns
+`autoFallback` on), scans a disc for its titles, starts a read of chosen
 titles, or asks about it.
 
 ## What a read copies
@@ -132,12 +133,12 @@ then, and `discUploadReason` is null.
 1. **Settings and workers.**
    `sh "$G" "$S"/operations/OpticalSettings.graphql > settings.json` and
    `sh "$G" "$S"/operations/OpticalWorkers.graphql > workers.json`.
-   - `enabled: false`: nothing is read anywhere. `autoFallback`: when
-     no reader before it can read a disc, MakeMKV tries on a worker
-     registered for it. libdvdcss comes first for a DVD whatever this
-     says. Saving a MakeMKV registration key in Scryer switches it on, and
-     removing that key switches it off (step 2). `ejectAfterRead`: the tray
-     opens after a successful read.
+   - `enabled: false`: nothing is read anywhere. `autoFallback`:
+     MakeMKV reads without being chosen, before FreeMKV, on a worker that
+     reports it registered; off, it reads only when chosen. libdvdcss comes
+     first for a DVD whatever this says. Saving a MakeMKV registration key
+     in Scryer switches it on, and removing that key switches it off
+     (step 2). `ejectAfterRead`: the tray opens after a successful read.
      Changes go through `UpdateOpticalSettings.graphql` with all three
      fields.
    - A worker's `enabled` is Scryer's own switch for it
@@ -158,9 +159,11 @@ then, and `discUploadReason` is null.
      **Update automatically** was turned off.
 
 2. **Key files (optional).** For FreeMKV only; a DVD read with libdvdcss
-   needs none. `OpticalKeyFiles.graphql` lists the files the
-   operator added and `heldBy`, how many workers hold each. The operator
-   adds a file in the web UI: **Settings → Transcoding → Optical discs →
+   needs none, and a released worker comes with FindVUK's key file, so a
+   Blu-ray needs one only when that file lacks its key. FreeMKV asks the
+   operator's files first; they add to the worker's own.
+   `OpticalKeyFiles.graphql` lists the files the operator added and
+   `heldBy`, how many workers hold each. The operator adds a file in the web UI: **Settings → Transcoding → Optical discs →
    Your key files → Add key file**. You do not upload, open or read key
    files. Removing one is `RemoveOpticalKeyFile.graphql`. A file whose
    `state` is `UNRECORDED` is in Scryer's key folder but not in its
@@ -430,10 +433,10 @@ then, and `discUploadReason` is null.
 
    To force one reader for this
    read, `SelectOpticalReader.graphql` first (`null` returns to the default
-   order: libdvdcss for a DVD on a worker that has it, then FreeMKV, then
-   MakeMKV when `autoFallback` is on). `DVD_CSS` can be named for a DVD only,
-   on a worker that lists it as ready; otherwise the choice is refused with
-   `OPTICAL_READER_UNAVAILABLE`. A named reader is the only one tried.
+   order: libdvdcss for a DVD, then MakeMKV when it is registered and
+   `autoFallback` is on, then FreeMKV). `DVD_CSS` can be named for a DVD
+   only; otherwise the choice is refused with `OPTICAL_READER_UNAVAILABLE`.
+   A named reader is the only one tried.
    Follow `readPhase` (`QUEUED`, `READING`, then `READY`). While
    `readerPhase` is `PREPARING`, the worker's reader is opening the disc,
    which can take a minute, and no byte count moves. While it is `READING`, the worker's reader is still reading the
@@ -683,7 +686,8 @@ then, and `discUploadReason` is null.
 - Readers: `OPTICAL_READER_UNAVAILABLE` (the worker has no such reader
   ready, or libdvdcss was named for a disc that is no DVD),
   `OPTICAL_READER_KEYS_MISSING`
-  (the reader lacks keys; see step 2), `OPTICAL_READER_REGISTRATION_REQUIRED`
+  (FreeMKV has no key for the disc; read it with a registered MakeMKV, or
+  see step 2), `OPTICAL_READER_REGISTRATION_REQUIRED`
   (MakeMKV has no registration on that worker; see its `registration` and
   step 2), `OPTICAL_READER_CANNOT_OPEN`, `OPTICAL_READER_FAILED`,
   `OPTICAL_READER_AUTH_REFUSED` (the drive refused the reader; may be
@@ -814,7 +818,7 @@ A code not listed here: report it with the step it came from through
   (give the network note first).
 - When the operator asks for keys, a registration, or help reading a disc
   their readers cannot read: Scryer uses only the readers the worker has,
-  and the key files and registration key the operator entered. Do not go
-  further.
+  the key file that came with it, and the key files and registration key the
+  operator entered. Do not go further.
 - When the choice of titles is unclear: show durations, chapters, tracks,
   `sameClipsAs` and the menu's buttons, and let the operator decide.

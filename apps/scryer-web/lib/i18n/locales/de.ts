@@ -18111,9 +18111,9 @@ const de: LocaleDictionary = {
   "optical.settings.enabled": "Von optischen Discs importieren",
   "optical.settings.enabledHelp":
     "Solange dies aus ist, wird kein Laufwerk angezeigt und keine Disc gelesen.",
-  "optical.settings.autoFallback": "Auf MakeMKV ausweichen",
+  "optical.settings.autoFallback": "MakeMKV automatisch verwenden",
   "optical.settings.autoFallbackHelp":
-    "Kann kein anderes Leseprogramm eine Disc lesen, versucht ein Worker mit MakeMKV-Registrierung selbst MakeMKV.",
+    "Ein Worker mit MakeMKV-Registrierung liest mit MakeMKV, bevor FreeMKV an der Reihe ist. DVDs werden weiterhin zuerst mit libdvdcss gelesen.",
   "optical.settings.ejectAfterRead": "Nach dem Lesen auswerfen",
   "optical.settings.ejectAfterReadHelp":
     "Die Lade öffnen, sobald eine Disc erfolgreich gelesen wurde.",
@@ -18153,7 +18153,7 @@ const de: LocaleDictionary = {
   "optical.refusal.readerUnavailable":
     "Das Leseprogramm für diesen Lesevorgang ist auf dem Worker nicht bereit oder kann diese Disc nicht lesen.",
   "optical.refusal.readerKeysMissing":
-    "FreeMKV kann diese Disc nicht entschlüsseln. Lies sie mit einem registrierten MakeMKV, oder gib FreeMKV bei einer Blu-ray eine Schlüsseldatei.",
+    "FreeMKV hat keinen Schlüssel für diese Disc. Lies sie mit einem registrierten MakeMKV, oder füge bei einer Blu-ray eine Schlüsseldatei hinzu, die ihren Schlüssel enthält.",
   "optical.refusal.readerRegistrationRequired":
     "MakeMKV benötigt einen Registrierungsschlüssel, um diese Disc zu lesen.",
   "optical.refusal.readerCannotOpen": "Der Leser konnte die Disc nicht öffnen.",
@@ -18790,7 +18790,7 @@ const de: LocaleDictionary = {
   "optical.read.readerLabel": "Reader für das nächste Lesen",
   "optical.read.readerAutomatic": "Automatisch",
   "optical.read.readerAutomaticHelp":
-    "Bei einer DVD zuerst libdvdcss, wenn der Worker es hat. Danach FreeMKV, dann MakeMKV, wenn der automatische Wechsel an ist.",
+    "Bei einer DVD zuerst libdvdcss. Danach MakeMKV, wenn es registriert ist und automatisch verwendet wird, dann FreeMKV.",
   "optical.read.readerAlone": "Nur dieser Reader wird verwendet, ohne Wechsel.",
   "optical.read.again": "Erneut lesen",
   "optical.attempt.of": "Versuch {{attempt}} von {{most}}",

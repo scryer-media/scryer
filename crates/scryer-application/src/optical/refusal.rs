@@ -522,15 +522,16 @@ impl PassReason {
     }
 
     /// Whether the next reader of a read's list may try the same disc after
-    /// a reader ended this way: a reader that is missing,
-    /// lacks keys, cannot open the disc, failed on its own, was refused
-    /// authentication by the drive, or could not tell which drive to read. A read error, a hash mismatch, a
-    /// damaged, removed or changed disc and a missing registration end the
-    /// read instead.
+    /// a reader ended this way: a reader that is missing, lacks keys or its
+    /// registration, cannot open the disc, failed on its own, was refused
+    /// authentication by the drive, or could not tell which drive to read. A
+    /// read error, a hash mismatch and a damaged, removed or changed disc end
+    /// the read instead.
     pub fn lets_next_reader_try(self) -> bool {
         match self {
             Self::ReaderUnavailable
             | Self::ReaderKeysMissing
+            | Self::ReaderRegistrationRequired
             | Self::ReaderCannotOpen
             | Self::ReaderFailed
             | Self::ReaderAuthRefused
@@ -539,7 +540,6 @@ impl PassReason {
             | Self::DiscChanged
             | Self::DiscUnreadable
             | Self::NavigationTooLarge
-            | Self::ReaderRegistrationRequired
             | Self::DriveReadError
             | Self::ReadHashMismatch
             | Self::TitleNotMapped
@@ -933,7 +933,7 @@ mod tests {
             (
                 PassEnd::PassReaderRegistrationRequired,
                 Some(R::ReaderRegistrationRequired),
-                false,
+                true,
             ),
             (
                 PassEnd::PassReaderCannotOpen,

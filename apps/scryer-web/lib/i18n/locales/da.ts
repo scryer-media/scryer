@@ -17841,9 +17841,9 @@ const da: LocaleDictionary = {
   "optical.settings.enabled": "Importér fra optiske diske",
   "optical.settings.enabledHelp":
     "Så længe det er slået fra, vises intet drev, og ingen disk kan læses.",
-  "optical.settings.autoFallback": "Fald tilbage på MakeMKV",
+  "optical.settings.autoFallback": "Brug MakeMKV automatisk",
   "optical.settings.autoFallbackHelp":
-    "Når ingen anden læser kan læse en disk, prøver en worker med en MakeMKV-registrering selv MakeMKV.",
+    "En worker med en MakeMKV-registrering læser med MakeMKV før FreeMKV. Dvd'er læses stadig først med libdvdcss.",
   "optical.settings.ejectAfterRead": "Skub ud efter læsning",
   "optical.settings.ejectAfterReadHelp":
     "Åbn skuffen, når en disk er læst uden fejl.",
@@ -17882,7 +17882,7 @@ const da: LocaleDictionary = {
   "optical.refusal.readerUnavailable":
     "Læseren til denne læsning er ikke klar på workeren eller kan ikke læse denne disk.",
   "optical.refusal.readerKeysMissing":
-    "FreeMKV kan ikke dekryptere denne disk. Læs den med en registreret MakeMKV, eller giv FreeMKV en nøglefil, hvis det er en Blu-ray.",
+    "FreeMKV har ingen nøgle til denne disk. Læs den med en registreret MakeMKV, eller tilføj en nøglefil med dens nøgle, hvis det er en Blu-ray.",
   "optical.refusal.readerRegistrationRequired":
     "MakeMKV skal bruge en registreringsnøgle for at læse denne disk.",
   "optical.refusal.readerCannotOpen": "Læseren kunne ikke åbne disken.",
@@ -18490,7 +18490,7 @@ const da: LocaleDictionary = {
   "optical.read.readerLabel": "Læser til næste læsning",
   "optical.read.readerAutomatic": "Automatisk",
   "optical.read.readerAutomaticHelp":
-    "For en dvd først libdvdcss, når workeren har den. Derefter FreeMKV og så MakeMKV, når automatisk reserve er slået til.",
+    "For en dvd først libdvdcss. Derefter MakeMKV, når det er registreret og sat til automatisk brug, og så FreeMKV.",
   "optical.read.readerAlone": "Kun denne læser bruges, uden reserve.",
   "optical.read.again": "Læs igen",
   "optical.attempt.of": "Forsøg {{attempt}} af {{most}}",

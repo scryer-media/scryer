@@ -56,7 +56,7 @@ export function OpticalSettingsPane({
   const [loading, setLoading] = useState(canManageSystem);
   const [saving, setSaving] = useState(false);
 
-  // The key decides whether MakeMKV is fallen back to.
+  // Saving or removing the key switches the automatic use of MakeMKV.
   const keyChanged = (next: OpticalSettingsRecord) => {
     setMakemkvKeySet(next.makemkvKeySet);
     setSettings(next);
