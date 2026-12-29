@@ -68,35 +68,113 @@ impl UpgradeFixture {
     }
 
     async fn set_upgrades(&self, on: bool) {
+        self.save_settings(|settings| settings.upgrade_enabled = Some(on))
+            .await;
+    }
+
+    async fn set_search_on_import(&self, on: bool) {
+        self.save_settings(|settings| settings.auto_download_on_import = on)
+            .await;
+    }
+
+    async fn save_settings(&self, change: impl FnOnce(&mut UpdateSubtitleSettings)) {
         let current = self.app.subtitle_settings().await.expect("settings");
+        let mut settings = UpdateSubtitleSettings {
+            enabled: current.enabled,
+            languages: current.languages.clone(),
+            legacy_exclude_positions: Vec::new(),
+            auto_download_on_import: current.auto_download_on_import,
+            minimum_score_series: current.minimum_score_series,
+            minimum_score_movie: current.minimum_score_movie,
+            search_interval_hours: current.search_interval_hours,
+            include_ai_translated: current.include_ai_translated,
+            include_machine_translated: current.include_machine_translated,
+            sync_enabled: current.sync_enabled,
+            sync_threshold_series: current.sync_threshold_series,
+            sync_threshold_movie: current.sync_threshold_movie,
+            sync_max_offset_seconds: current.sync_max_offset_seconds,
+            count_embedded_image_subtitles: None,
+            upgrade_enabled: None,
+            upgrade_window_days: None,
+            clean_downloaded_subtitles: None,
+            ocr_enabled: None,
+            ocr_backlog_time: None,
+            ocr_backlog_hours: None,
+        };
+        change(&mut settings);
         self.app
-            .update_subtitle_settings(
-                &test_admin_user(),
-                UpdateSubtitleSettings {
-                    enabled: current.enabled,
-                    languages: current.languages.clone(),
-                    legacy_exclude_positions: Vec::new(),
-                    auto_download_on_import: current.auto_download_on_import,
-                    minimum_score_series: current.minimum_score_series,
-                    minimum_score_movie: current.minimum_score_movie,
-                    search_interval_hours: current.search_interval_hours,
-                    include_ai_translated: current.include_ai_translated,
-                    include_machine_translated: current.include_machine_translated,
-                    sync_enabled: current.sync_enabled,
-                    sync_threshold_series: current.sync_threshold_series,
-                    sync_threshold_movie: current.sync_threshold_movie,
-                    sync_max_offset_seconds: current.sync_max_offset_seconds,
-                    count_embedded_image_subtitles: None,
-                    upgrade_enabled: Some(on),
-                    upgrade_window_days: None,
-                    clean_downloaded_subtitles: None,
-                    ocr_enabled: None,
-                    ocr_backlog_time: None,
-                    ocr_backlog_hours: None,
-                },
-            )
+            .update_subtitle_settings(&test_admin_user(), settings)
             .await
-            .expect("save upgrades setting");
+            .expect("save subtitle settings");
+    }
+
+    /// Replace the movie's only file with a better one, as an upgrade import
+    /// does, then let every background task it started finish. `transcode`
+    /// makes the new file a finished encode of the old one instead. Returns
+    /// the new file's id.
+    async fn upgrade_only_file(&self, transcode: bool) -> String {
+        let app = self.app.with_test_overrides(|services| {
+            services.with_file_importer(Arc::new(CopyingFileImporter))
+        });
+        let (title, file) = only_file(&app).await;
+        let source = self.tempdir.path().join("Quiet.Meridian.0.2160p.mkv");
+        std::fs::write(&source, b"better video").expect("write the better file");
+        let dest = Path::new(&file.file_path).with_file_name("Quiet Meridian 0 - 2160p.mkv");
+        let recycle = crate::upgrade::resolve_old_file_recycle_context(&app, &title, &file)
+            .await
+            .expect("recycle context");
+        let prepared = crate::post_download_gate::PreparedImportCandidate {
+            parsed: crate::parse_release_metadata("Quiet.Meridian.0.2160p.WEB-DL.x265-QUILL"),
+            accepted: Box::new(crate::post_download_gate::ImportedFileAcceptance {
+                analysis: None,
+                scan_error: None,
+                rule_file_doc: None,
+                audio_language_warning: None,
+                container_truncation: None,
+            }),
+            rescore_changes: Vec::new(),
+            source_snapshot: test_import_source_snapshot(&source).expect("source snapshot"),
+            release_listing_json: None,
+            produced_from: transcode
+                .then(|| crate::MediaFileSource::external_encode_of(&file, self.now)),
+            paired_link_proof: None,
+        };
+        let result = crate::upgrade::execute_upgrade(
+            &app,
+            &test_admin_user(),
+            "synthetic-upgrade-import",
+            &title,
+            &file,
+            &file.profile_slot,
+            &source,
+            &dest,
+            &prepared,
+            prepared.parsed.quality.as_deref(),
+            200,
+            100,
+            None,
+            &[],
+            &[],
+            Some(&recycle.media_root),
+            Some(&recycle.media_root),
+            &recycle.recycle_config,
+            scryer_domain::ImportMode::HardlinkOrCopy,
+            None,
+            None,
+            &crate::post_download_gate::TitleBadFiles::for_title(&title.id),
+        )
+        .await
+        .expect("upgrade runs");
+        let crate::upgrade::UpgradeResult::Upgraded(outcome) = result else {
+            panic!("the better file replaces the old one");
+        };
+        assert_ne!(outcome.new_file_id, file.id);
+        within_deadline(
+            "the upgrade's background work",
+            app.restore_coordinator().tracked_work_finished(),
+        )
+        .await;
+        outcome.new_file_id
     }
 
     async fn only_download(&self) -> SubtitleDownload {
@@ -464,4 +542,41 @@ async fn a_subtitle_under_no_library_root_is_watched_no_more() {
         fixture.wanted.upgrade_rows().is_empty(),
         "dropped, not searched again every interval"
     );
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_upgrade_import_starts_one_subtitle_search_for_the_new_file() {
+    let fixture = UpgradeFixture::new(0).await;
+    fixture.set_search_on_import(true).await;
+
+    let new_file_id = fixture.upgrade_only_file(false).await;
+
+    assert_eq!(fixture.calls.healthy_searches.load(Ordering::SeqCst), 1);
+    assert_eq!(
+        fixture.only_download().await.media_file_id,
+        new_file_id,
+        "the search is for the file that replaced the old one"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_upgrade_import_starts_no_subtitle_search_with_the_setting_off() {
+    let fixture = UpgradeFixture::new(0).await;
+    fixture.set_search_on_import(false).await;
+
+    fixture.upgrade_only_file(false).await;
+
+    assert_eq!(fixture.calls.healthy_searches.load(Ordering::SeqCst), 0);
+    assert!(fixture.downloads.rows.lock().await.is_empty());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_transcode_that_replaces_its_original_starts_no_subtitle_search() {
+    let fixture = UpgradeFixture::new(0).await;
+    fixture.set_search_on_import(true).await;
+
+    fixture.upgrade_only_file(true).await;
+
+    assert_eq!(fixture.calls.healthy_searches.load(Ordering::SeqCst), 0);
+    assert!(fixture.downloads.rows.lock().await.is_empty());
 }

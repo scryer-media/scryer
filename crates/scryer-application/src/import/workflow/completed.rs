@@ -1,5 +1,5 @@
 /// If subtitles.auto_download_on_import is enabled, spawn a background subtitle search.
-fn maybe_trigger_subtitle_search(app: &AppUseCase, title_id: &str, media_file_id: &str) {
+pub(crate) fn maybe_trigger_subtitle_search(app: &AppUseCase, title_id: &str, media_file_id: &str) {
     let app = app.clone();
     let title_id = title_id.to_string();
     let media_file_id = media_file_id.to_string();

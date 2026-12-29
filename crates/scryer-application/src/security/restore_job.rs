@@ -658,6 +658,15 @@ impl RestoreCoordinator {
         }
     }
 
+    /// Wait for every tracked task, and the tasks those start, to finish on
+    /// their own. Unlike [`Self::drain`], nothing is asked to stop.
+    #[cfg(test)]
+    pub(crate) async fn tracked_work_finished(&self) {
+        self.workers.close();
+        self.workers.wait().await;
+        self.workers.reopen();
+    }
+
     /// Stop admission and wait for tracked work, bounded by the restore
     /// deadline. Task handles are never aborted: work still running when the
     /// deadline passes keeps running, and the restore gives up instead of
