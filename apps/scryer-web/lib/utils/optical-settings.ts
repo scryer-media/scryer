@@ -10,15 +10,3 @@ export function opticalSettingsInput(
     ejectAfterRead: settings.ejectAfterRead,
   };
 }
-
-/** Whether the edited settings would save as something other than `saved`. */
-export function opticalSettingsDirty(
-  saved: OpticalSettings,
-  edited: OpticalSettings,
-): boolean {
-  return (
-    saved.enabled !== edited.enabled ||
-    saved.autoFallback !== edited.autoFallback ||
-    saved.ejectAfterRead !== edited.ejectAfterRead
-  );
-}

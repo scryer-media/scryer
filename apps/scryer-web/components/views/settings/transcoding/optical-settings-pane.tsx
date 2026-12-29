@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { useClient } from "urql";
 import { LoadingMark } from "@/components/common/loading-mark";
-import { Button } from "@/components/ui/button";
 import { OpticalMakemkvKeySection } from "@/components/views/settings/transcoding/optical-makemkv-key-section";
 import { OpticalKeyFilesSection } from "@/components/views/settings/transcoding/optical-settings-sections";
 import { OpticalWorkersSection } from "@/components/views/settings/transcoding/optical-workers-section";
 import {
-  SECTION_FOOTER_CLASS,
   SwitchRow,
   TranscodeSectionCard,
 } from "@/components/views/settings/transcoding/transcode-section-card";
@@ -21,11 +19,7 @@ import {
   type OpticalSettings,
   type OpticalSettingsRecord,
 } from "@/lib/graphql/optical";
-import { cn } from "@/lib/utils";
-import {
-  opticalSettingsDirty,
-  opticalSettingsInput,
-} from "@/lib/utils/optical-settings";
+import { opticalSettingsInput } from "@/lib/utils/optical-settings";
 import {
   opticalErrorMessage,
   opticalReasonMessage,
@@ -38,8 +32,8 @@ type UpdateResult = { updateOpticalSettings?: OpticalSettings | null };
 type KeyFilesResult = { opticalKeyFiles?: OpticalKeyFileRecord[] | null };
 
 /**
- * Whether Scryer imports from optical discs and how workers read them, which
- * save together, and the operator's own key files and MakeMKV registration
+ * Whether Scryer imports from optical discs and how workers read them, each
+ * saved as it is switched, and the operator's own key files and MakeMKV registration
  * key, which the workers that read discs are sent.
  */
 export function OpticalSettingsPane({
@@ -50,8 +44,7 @@ export function OpticalSettingsPane({
   const t = useTranslate();
   const client = useClient();
   const setGlobalStatus = useGlobalStatus();
-  const [saved, setSaved] = useState<OpticalSettings | null>(null);
-  const [draft, setDraft] = useState<OpticalSettings | null>(null);
+  const [settings, setSettings] = useState<OpticalSettings | null>(null);
   const [keyFiles, setKeyFiles] = useState<OpticalKeyFileRecord[]>([]);
   const [keyFilesBusy, setKeyFilesBusy] = useState(false);
   // How much of the key file being added has been sent, from 0 to 1.
@@ -63,17 +56,10 @@ export function OpticalSettingsPane({
   const [loading, setLoading] = useState(canManageSystem);
   const [saving, setSaving] = useState(false);
 
-  const show = useCallback((next: OpticalSettings) => {
-    setSaved(next);
-    setDraft(next);
-  }, []);
-
-  // The key decides whether MakeMKV is fallen back to. Switches changed here
-  // and not saved yet stay as they are.
+  // The key decides whether MakeMKV is fallen back to.
   const keyChanged = (next: OpticalSettingsRecord) => {
     setMakemkvKeySet(next.makemkvKeySet);
-    setSaved(next);
-    setDraft((value) => value && { ...value, autoFallback: next.autoFallback });
+    setSettings(next);
   };
 
   const loadKeyFiles = useCallback(async () => {
@@ -102,7 +88,7 @@ export function OpticalSettingsPane({
           .toPromise();
         if (error) throw error;
         if (live && data?.opticalSettings) {
-          show(data.opticalSettings);
+          setSettings(data.opticalSettings);
           setMakemkvKeySet(data.opticalSettings.makemkvKeySet);
         }
         if (live) await loadKeyFiles();
@@ -119,7 +105,7 @@ export function OpticalSettingsPane({
     return () => {
       live = false;
     };
-  }, [canManageSystem, client, loadKeyFiles, setGlobalStatus, show, t]);
+  }, [canManageSystem, client, loadKeyFiles, setGlobalStatus, t]);
 
   if (!canManageSystem) {
     return (
@@ -131,7 +117,7 @@ export function OpticalSettingsPane({
       </p>
     );
   }
-  if (loading || !draft || !saved) {
+  if (loading || !settings) {
     return (
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
         <LoadingMark className="h-4 w-4" />
@@ -140,23 +126,24 @@ export function OpticalSettingsPane({
     );
   }
 
-  const current = draft;
-  const dirty = opticalSettingsDirty(saved, current);
-  const patch = (next: Partial<OpticalSettings>) =>
-    setDraft((value) => (value ? { ...value, ...next } : value));
-
-  const save = async () => {
+  // A switch shows its new position at once and is saved; one that could
+  // not be saved goes back.
+  const change = async (next: Partial<OpticalSettings>) => {
+    const before = settings;
+    const edited = { ...before, ...next };
+    setSettings(edited);
     setSaving(true);
     try {
       const { data, error } = await client
         .mutation<UpdateResult>(updateOpticalSettingsMutation, {
-          input: opticalSettingsInput(current),
+          input: opticalSettingsInput(edited),
         })
         .toPromise();
       if (error) throw error;
-      if (data?.updateOpticalSettings) show(data.updateOpticalSettings);
+      if (data?.updateOpticalSettings) setSettings(data.updateOpticalSettings);
       setGlobalStatus(t("optical.settings.saved"), { level: "SUCCESS" });
     } catch (error) {
+      setSettings(before);
       setGlobalStatus(
         opticalErrorMessage(error, t, t("status.failedToUpdate")),
         { level: "ERROR" },
@@ -215,9 +202,9 @@ export function OpticalSettingsPane({
           id="settings-optical-enabled"
           label={t("optical.settings.enabled")}
           help={t("optical.settings.enabledHelp")}
-          checked={draft.enabled}
+          checked={settings.enabled}
           disabled={saving}
-          onChange={(enabled) => patch({ enabled })}
+          onChange={(enabled) => void change({ enabled })}
           first
           className="px-4 py-2.5"
         />
@@ -225,48 +212,20 @@ export function OpticalSettingsPane({
           id="settings-optical-auto-fallback"
           label={t("optical.settings.autoFallback")}
           help={`${t("optical.settings.autoFallbackHelp")} ${t("optical.reader.makemkvNetwork")}`}
-          checked={draft.autoFallback}
+          checked={settings.autoFallback}
           disabled={saving}
-          onChange={(autoFallback) => patch({ autoFallback })}
+          onChange={(autoFallback) => void change({ autoFallback })}
           className="px-4 py-2.5"
         />
         <SwitchRow
           id="settings-optical-eject-after-read"
           label={t("optical.settings.ejectAfterRead")}
           help={t("optical.settings.ejectAfterReadHelp")}
-          checked={draft.ejectAfterRead}
+          checked={settings.ejectAfterRead}
           disabled={saving}
-          onChange={(ejectAfterRead) => patch({ ejectAfterRead })}
+          onChange={(ejectAfterRead) => void change({ ejectAfterRead })}
           className="px-4 py-2.5"
         />
-        <div
-          className={cn(
-            SECTION_FOOTER_CLASS,
-            "flex items-center justify-end gap-2 py-2.5",
-          )}
-        >
-          {dirty ? (
-            <Button
-              id="settings-optical-reset"
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={saving}
-              onClick={() => show(saved)}
-            >
-              {t("label.cancel")}
-            </Button>
-          ) : null}
-          <Button
-            id="settings-optical-save"
-            type="button"
-            size="sm"
-            disabled={saving || !dirty}
-            onClick={() => void save()}
-          >
-            {saving ? t("label.saving") : t("label.save")}
-          </Button>
-        </div>
       </TranscodeSectionCard>
       <OpticalKeyFilesSection
         files={keyFiles}

@@ -9,10 +9,7 @@ import {
   opticalImportLoadFailure,
   opticalReasonMessage,
 } from "./optical-error-message.ts";
-import {
-  opticalSettingsDirty,
-  opticalSettingsInput,
-} from "./optical-settings.ts";
+import { opticalSettingsInput } from "./optical-settings.ts";
 
 const dictionary = en as Record<string, string>;
 const t = (key: string) => dictionary[key] ?? key;
@@ -79,11 +76,9 @@ const SAVED = {
   ejectAfterRead: false,
 } as const;
 
-test("each optical setting counts as an edit and saves as edited", () => {
-  assert.equal(opticalSettingsDirty(SAVED, { ...SAVED }), false);
+test("each optical setting saves as edited", () => {
   for (const key of ["enabled", "autoFallback", "ejectAfterRead"] as const) {
     const edited = { ...SAVED, [key]: !SAVED[key] };
-    assert.equal(opticalSettingsDirty(SAVED, edited), true, key);
     assert.deepEqual(opticalSettingsInput(edited), edited);
   }
 });
