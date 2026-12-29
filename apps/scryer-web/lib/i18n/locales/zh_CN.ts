@@ -15125,7 +15125,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.pairingAlreadyRegistered":
     "这台电脑已注册为工作节点。如需重新连接，请先将其从列表中移除。",
   "transcoding.refusal.pairingDisabled":
-    "转码已关闭或 Scryer 未监听工作节点时，工作节点无法以这种方式连接。",
+    "转码已关闭或 Scryer 不接受工作节点连接时，工作节点无法以这种方式连接。",
   "transcoding.refusal.workerNotFound": "此工作节点已不存在。",
   "transcoding.health.scratchNotWritable": "临时工作文件夹未通过写入测试。",
   "transcoding.health.scratchBelowFloor":
@@ -15172,19 +15172,11 @@ const zh_CN: LocaleDictionary = {
   "transcoding.workers.tokenHelp":
     "把此令牌交给工作节点以连接它。令牌只在此时显示，只能使用一次，未使用则会过期。",
   "transcoding.workers.enrolmentHelp":
-    "把此注册字符串交给工作节点以连接它。其中包含 Scryer 的链接地址、其密钥指纹和令牌。它只在此时显示，只能使用一次，未使用则会过期。",
-  "transcoding.workers.linkNotListening":
-    "Scryer 没有可提供给此工作节点的地址，因此只显示令牌。如果 Scryer 正在监听工作节点，请设置 SCRYER_TRANSCODE_LINK_ADDRESS 并重启 Scryer，即可签发注册字符串。",
-  "transcoding.link.listening":
-    "工作节点通过 TCP 端口 {{port}} 连接到 Scryer。如果 Scryer 在 Docker 中运行，请同时发布该端口。",
-  "transcoding.link.portInUse":
-    "工作节点无法连接：此服务器上的另一个程序正在使用 TCP 端口 {{port}}。请释放该端口，然后关闭并重新开启转码；或将 SCRYER_TRANSCODE_LINK_BIND 设置为其他端口并重启 Scryer。",
-  "transcoding.link.settingInvalid":
-    "工作节点无法连接：SCRYER_TRANSCODE_LINK_BIND 或 SCRYER_TRANSCODE_LINK_ADDRESS 设置不正确。请更正并重启 Scryer。",
+    "把此注册字符串交给工作节点以连接它。其中包含 Scryer 的网址、其密钥指纹和令牌。它只在此时显示，只能使用一次，未使用则会过期。",
+  "transcoding.workers.noAddress":
+    "Scryer 没有可提供给此工作节点的地址，因此只显示令牌。请在设置中填写公共 URL，然后移除此工作节点并重新注册，即可获得注册字符串。",
   "transcoding.link.failed":
-    "工作节点无法连接：Scryer 无法为其打开端口。原因请查看 Scryer 的日志。",
-  "transcoding.link.stopped":
-    "工作节点无法连接：Scryer 已停止监听工作节点。只要转码处于开启状态，Scryer 就会自动尝试重新监听。",
+    "工作节点无法连接：Scryer 无法为其加载密钥。原因请查看 Scryer 的日志。",
   "transcoding.workers.disconnected": "未连接",
   "transcoding.workers.holdsJob": "仍占用一个任务",
   "transcoding.workers.tokenExpires": "令牌过期时间：{{time}}",

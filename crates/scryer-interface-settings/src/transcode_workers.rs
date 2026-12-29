@@ -295,58 +295,43 @@ pub struct TranscodeWorkersPayload {
     /// The oldest ffmpeg release a worker may run and be given jobs, as
     /// `major.minor`.
     pub(crate) minimum_ffmpeg_release: String,
-    /// The listener workers connect to.
+    /// Whether workers can connect.
     pub(crate) link: TranscodeWorkerLinkPayload,
 }
 
-/// Where the listener that transcode workers connect to stands.
+/// Whether transcode workers can connect.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(
     name = "TranscodeWorkerLinkState",
     rename_items = "SCREAMING_SNAKE_CASE"
 )]
 pub enum TranscodeWorkerLinkStateValue {
-    /// Not started: it starts when transcoding is first turned on.
+    /// Not opened: it opens when transcoding is first turned on.
     Off,
     /// Workers can connect.
-    Listening,
-    /// It could not start, or ended; `failure` says why.
+    Open,
+    /// It could not open; `failure` says why.
     Failed,
 }
 
-/// Why Scryer does not listen for transcode workers.
+/// Why transcode workers cannot connect.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(
     name = "TranscodeWorkerLinkFailure",
     rename_items = "SCREAMING_SNAKE_CASE"
 )]
 pub enum TranscodeWorkerLinkFailureValue {
-    /// Another program has the port.
-    PortInUse,
-    /// The system does not let Scryer open the port.
-    NotPermitted,
-    /// The address to listen on is not one of the host's.
-    AddressUnavailable,
-    /// The environment's link settings cannot be used.
-    SettingInvalid,
     /// Scryer's link key could not be loaded or created.
     IdentityUnavailable,
-    /// The port could not be opened for another reason.
-    NotOpened,
-    /// The listener ended while Scryer runs.
-    Stopped,
 }
 
-/// The listener that transcode workers connect to.
+/// What transcode workers connect to, at Scryer's web address.
 #[derive(SimpleObject)]
 #[graphql(name = "TranscodeWorkerLink")]
 pub struct TranscodeWorkerLinkPayload {
     /// Whether workers can connect.
     pub(crate) state: TranscodeWorkerLinkStateValue,
-    /// The TCP port it listens on, or could not open. Null while it is off,
-    /// and when no port is known.
-    pub(crate) port: Option<i32>,
-    /// Why it does not listen; null unless it failed.
+    /// Why they cannot; null unless it failed.
     pub(crate) failure: Option<TranscodeWorkerLinkFailureValue>,
 }
 
@@ -397,9 +382,11 @@ pub struct RegisterTranscodeWorkerPayload {
     /// The single-use enrolment token. Returned only here and never again;
     /// Scryer keeps only its hash.
     pub(crate) enrolment_token: String,
-    /// What the worker is given to enrol: Scryer's link address, the
-    /// fingerprint of its link key and the token. Null while the worker link
-    /// is not listening. Returned only here and never again.
+    /// What the worker is given to enrol: Scryer's web address, the
+    /// fingerprint of its link key and the token. Null while workers cannot
+    /// connect, and when Scryer cannot tell the address it is reached at; a
+    /// public URL set in the settings gives it one. Returned only here and
+    /// never again.
     pub(crate) enrolment_string: Option<String>,
 }
 
@@ -545,8 +532,8 @@ pub struct TranscodeWorkerMutations;
 #[Object]
 impl TranscodeWorkerMutations {
     /// Register a transcode worker and issue its single-use enrolment token.
-    /// The enrolment string names the host this request was made to, unless
-    /// the environment names the address workers connect to.
+    /// The enrolment string names Scryer's public URL, or without one the
+    /// address this request was made to.
     async fn register_transcode_worker(
         &self,
         ctx: &Context<'_>,
@@ -556,7 +543,7 @@ impl TranscodeWorkerMutations {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let registered = app
-            .register_transcode_worker(&actor, &name, request_host_from_ctx(ctx).as_deref())
+            .register_transcode_worker(&actor, &name, request_address_from_ctx(ctx).as_ref())
             .await
             .map_err(to_gql_error)?;
         Ok(RegisterTranscodeWorkerPayload {

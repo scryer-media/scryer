@@ -3,6 +3,7 @@ use std::sync::Mutex as StdMutex;
 use chrono::Utc;
 
 use super::*;
+use crate::public_url::{RequestAddress, WebScheme};
 use crate::transcoding::workers::check_in::{
     MAX_CHECK_IN_JSON_BYTES, MAX_ENCODERS, MAX_TEXT_BYTES, WorkerFfmpeg, WorkerHealth,
 };
@@ -19,8 +20,8 @@ use crate::transcoding::workers::{
 #[derive(Default)]
 struct RecordedConnections {
     ended: StdMutex<Vec<String>>,
-    /// The address the link would give workers; `None` while it is off.
-    address: StdMutex<Option<String>>,
+    /// Whether the link is open.
+    open: std::sync::atomic::AtomicBool,
     live: StdMutex<std::collections::HashMap<String, LiveTranscodeWorker>>,
     released: StdMutex<Vec<(String, String)>>,
 }
@@ -34,15 +35,11 @@ impl TranscodeWorkerConnections for RecordedConnections {
     fn enrolment_string(
         &self,
         token: &str,
-        reached_by: Option<&crate::transcoding::workers::listener::LinkHost>,
+        address: &crate::transcoding::workers::link::LinkAddress,
     ) -> Option<String> {
-        let address = self
-            .address
-            .lock()
-            .unwrap()
-            .clone()
-            .or_else(|| reached_by.map(|host| host.with_port(7000)))?;
-        Some(format!("link:{token}@{address}"))
+        self.open
+            .load(std::sync::atomic::Ordering::SeqCst)
+            .then(|| format!("link:{token}@{}", address.web()))
     }
 
     fn live(&self) -> std::collections::HashMap<String, LiveTranscodeWorker> {
@@ -63,6 +60,21 @@ struct Fixture {
     admin: User,
     workers: Arc<InMemoryTranscodeWorkerRepository>,
     connections: Arc<RecordedConnections>,
+}
+
+impl Fixture {
+    fn open_link(&self) {
+        self.connections
+            .open
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+fn reached(scheme: WebScheme, authority: &str) -> RequestAddress {
+    RequestAddress {
+        scheme,
+        authority: authority.to_string(),
+    }
 }
 
 fn fixture() -> Fixture {
@@ -586,38 +598,51 @@ async fn a_worker_without_ffmpeg_is_blocked_by_its_own_report_only() {
 }
 
 #[tokio::test]
-async fn the_enrolment_string_is_given_only_while_the_link_listens() {
+async fn the_enrolment_string_is_given_only_while_the_link_is_open() {
     let f = fixture();
+    let request = reached(WebScheme::Http, "scryer.example:8080");
     let off = f
         .app
-        .register_transcode_worker(&f.admin, "One", None)
+        .register_transcode_worker(&f.admin, "One", Some(&request))
         .await
         .expect("registered");
     assert_eq!(off.enrolment_string, None);
 
-    *f.connections.address.lock().unwrap() = Some("scryer.test:7979".to_string());
+    f.open_link();
     let on = f
         .app
-        .register_transcode_worker(&f.admin, "Two", None)
+        .register_transcode_worker(&f.admin, "Two", Some(&request))
         .await
         .expect("registered");
     assert_eq!(
         on.enrolment_string.as_deref(),
-        Some(format!("link:{}@scryer.test:7979", on.enrolment_token).as_str())
+        Some(format!("link:{}@http://scryer.example:8080", on.enrolment_token).as_str())
     );
 }
 
 #[tokio::test]
-async fn the_enrolment_string_names_the_host_the_administrator_reached_scryer_at() {
+async fn the_enrolment_string_names_the_address_the_administrator_reached_scryer_at() {
+    use WebScheme::{Http, Https};
     let f = fixture();
-    for (name, host, told) in [
-        ("One", "scryer.example:8080", Some("scryer.example:7000")),
-        ("Two", "[2001:db8::4]:8080", Some("[2001:db8::4]:7000")),
-        ("Three", "user@scryer.example", None),
+    f.open_link();
+    for (name, scheme, authority, told) in [
+        (
+            "One",
+            Http,
+            "scryer.example:8080",
+            Some("http://scryer.example:8080"),
+        ),
+        (
+            "Two",
+            Https,
+            "[2001:db8::4]:8443",
+            Some("https://[2001:db8::4]:8443"),
+        ),
+        ("Three", Http, "user@scryer.example", None),
     ] {
         let registered = f
             .app
-            .register_transcode_worker(&f.admin, name, Some(host))
+            .register_transcode_worker(&f.admin, name, Some(&reached(scheme, authority)))
             .await
             .expect("registered");
         let token = &registered.enrolment_token;

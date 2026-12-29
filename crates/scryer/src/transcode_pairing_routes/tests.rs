@@ -10,8 +10,8 @@ use crate::middleware::{
     AuthState, AuthlessWebClientProofState, WebSocketOriginPolicy, rate_limit_http_api,
 };
 use crate::rate_limit::ScryerRateLimiter;
-use scryer_interface_transcode_link::LinkAddress;
-use scryer_interface_transcode_link::link::enrol::Enrolment;
+use scryer_application::public_url::{InstanceAddressing, PublicUrlPolicy};
+use scryer_interface_transcode_link::link::enrol::{CoreAddress, Enrolment};
 
 /// The first of the fixed vectors the application's own tests hold; the
 /// commitment does not depend on Scryer's side.
@@ -25,31 +25,17 @@ struct Rig {
 }
 
 /// The routes as Scryer mounts them, behind the shared rate limiter, with
-/// the worker link listening. Transcoding is off, as installed.
+/// the worker link open. Transcoding is off, as installed.
 async fn rig() -> Rig {
-    rig_telling(LinkAddress::Fixed("scryer.example:7000".to_string())).await
-}
-
-/// [`rig`], with workers told to connect to `address`.
-async fn rig_telling(address: LinkAddress) -> Rig {
     let context = common::TestContext::new().await;
     crate::settings_bootstrap::seed_service_setting_definitions(context.settings_store.clone())
         .await
         .expect("the settings are defined");
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
-        .await
-        .expect("bind");
-    let serving = context
+    context
         .transcode_link
-        .start_on(
-            context.app.clone(),
-            listener,
-            address,
-            scryer_interface_transcode_link::link::accept::ServeLimits::default(),
-        )
+        .open(context.app.clone())
         .await
-        .expect("the link listens");
-    tokio::spawn(serving);
+        .expect("the link opens");
     let state = AuthState {
         app: context.app.clone(),
         schema: context.schema.clone(),
@@ -100,20 +86,21 @@ impl Rig {
     }
 
     async fn post(&self, from: Ipv4Addr, path: &str, body: String) -> (StatusCode, Value) {
-        self.post_to(None, from, path, body).await
+        self.post_to(&[("host", "scryer.example")], from, path, body)
+            .await
     }
 
-    /// Post to Scryer reached at `host`.
+    /// Post with `headers`, which say where Scryer was reached.
     async fn post_to(
         &self,
-        host: Option<&str>,
+        headers: &[(&str, &str)],
         from: Ipv4Addr,
         path: &str,
         body: String,
     ) -> (StatusCode, Value) {
         let mut request = Request::builder().method("POST").uri(path);
-        if let Some(host) = host {
-            request = request.header(header::HOST, host);
+        for (name, value) in headers {
+            request = request.header(*name, *value);
         }
         let mut request = request
             .header(header::CONTENT_TYPE, "application/json")
@@ -256,6 +243,26 @@ async fn bodies_the_exchange_does_not_know_are_refused() {
         (with("worker_key", json!("00")), malformed),
         (with("name", json!("x".repeat(65))), malformed),
         (with("name", json!("x".repeat(5_000))), malformed),
+        (with("web_address", json!("scryer.example:8080")), malformed),
+        (
+            with("web_address", json!("ftp://scryer.example")),
+            malformed,
+        ),
+        (
+            with("web_address", json!("http://user@scryer.example")),
+            malformed,
+        ),
+        (
+            with("web_address", json!("http://scryer.example/a?b=c")),
+            malformed,
+        ),
+        (
+            with(
+                "web_address",
+                json!(format!("http://scryer.example/{}", "a".repeat(300))),
+            ),
+            malformed,
+        ),
     ]
     .into_iter()
     .enumerate()
@@ -308,70 +315,129 @@ async fn one_address_cannot_take_every_place() {
     }
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_worker_is_told_to_connect_to_the_host_it_reached_scryer_at() {
-    let rig = rig_telling(LinkAddress::RequestHost).await;
-    let admin = rig.turn_transcoding_on().await;
-    let scryer_application::transcoding::workers::listener::LinkListener::Listening { port } =
-        *scryer_application::transcoding::workers::TranscodeWorkerConnections::listener(
-            rig.context.transcode_link.as_ref(),
-        )
-        .borrow()
-    else {
-        panic!("the link listens");
-    };
+/// The address in the enrolment that a worker, which began with `headers` and
+/// said `web_address`, collects once approved.
+async fn told(
+    rig: &Rig,
+    admin: &scryer_domain::User,
+    headers: &[(&str, &str)],
+    web_address: Option<&str>,
+) -> String {
     let start = "/api/transcode/pairing";
-    for (host, told) in [
-        ("Scryer.example:8080", format!("scryer.example:{port}")),
-        ("[2001:db8::4]:8080", format!("[2001:db8::4]:{port}")),
-    ] {
-        let (status, started) = rig
-            .post_to(Some(host), HERE, start, start_body().to_string())
-            .await;
-        assert_eq!(status, StatusCode::CREATED, "{host}");
-        let id = started["pairing"].as_str().expect("id");
-        let poll = &started["poll"];
-        let path = |call: &str| format!("/api/transcode/pairing/{id}/{call}");
-        rig.post(
+    let mut body = start_body();
+    if let Some(address) = web_address {
+        body["web_address"] = json!(address);
+    }
+    let (status, started) = rig.post_to(headers, HERE, start, body.to_string()).await;
+    assert_eq!(status, StatusCode::CREATED, "{started}");
+    let id = started["pairing"].as_str().expect("id");
+    let poll = &started["poll"];
+    let path = |call: &str| format!("{start}/{id}/{call}");
+    rig.post(
+        HERE,
+        &path("reveal"),
+        json!({"poll": poll, "worker_nonce": WORKER_NONCE}).to_string(),
+    )
+    .await;
+    let worker = rig
+        .context
+        .app
+        .approve_transcode_worker_pairing(admin, id, Some("Desk"))
+        .await
+        .expect("approved");
+    // The administrator's own address plays no part, nor does the host of the
+    // call that collects.
+    let (_, approved) = rig
+        .post_to(
+            &[("host", "other.example")],
             HERE,
-            &path("reveal"),
-            json!({"poll": poll, "worker_nonce": WORKER_NONCE}).to_string(),
+            &path("wait"),
+            json!({"poll": poll}).to_string(),
         )
         .await;
-        let worker = rig
-            .context
-            .app
-            .approve_transcode_worker_pairing(&admin, id, Some("Desk"))
-            .await
-            .expect("approved");
-        // The administrator's own address plays no part, nor does the host
-        // of the call that collects.
-        let (_, approved) = rig
-            .post_to(
-                Some("other.example"),
-                HERE,
-                &path("wait"),
-                json!({"poll": poll}).to_string(),
-            )
-            .await;
-        let enrolment = Enrolment::parse(approved["enrolment"].as_str().expect("string"))
-            .expect("an enrolment string");
-        assert_eq!(enrolment.address, told);
-        rig.context
-            .app
-            .remove_transcode_worker(&admin, &worker.worker.id)
-            .await
-            .expect("removed");
+    rig.context
+        .app
+        .remove_transcode_worker(admin, &worker.worker.id)
+        .await
+        .expect("removed");
+    let enrolment = Enrolment::parse(approved["enrolment"].as_str().expect("string"))
+        .expect("an enrolment string");
+    match enrolment.address {
+        CoreAddress::Web(address) => address.to_string(),
+        CoreAddress::Tcp(_) => panic!("not a web address"),
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_worker_is_told_to_connect_where_it_reached_scryer() {
+    let rig = rig().await;
+    let admin = rig.turn_transcoding_on().await;
+    let https = ("x-forwarded-proto", "https");
+    for (host, expected) in [
+        ("Scryer.example:8080", "http://scryer.example:8080"),
+        ("[2001:db8::4]:8080", "http://[2001:db8::4]:8080"),
+    ] {
+        assert_eq!(told(&rig, &admin, &[("host", host)], None).await, expected);
+    }
+    // What the worker says wins: a proxy in between is unknown to Scryer.
+    for said in [
+        "https://media.example/scryer",
+        "http://192.0.2.4:8080",
+        "https://[2001:db8::4]:8443",
+    ] {
+        let headers = [("host", "scryer.example:8080"), https];
+        assert_eq!(told(&rig, &admin, &headers, Some(said)).await, said);
     }
 
-    for host in [None, Some("user@scryer.example"), Some("a/b")] {
+    let start = "/api/transcode/pairing";
+    let plain = ("host", "scryer.example");
+    // Each from an address of its own, which may begin only so many.
+    for (peer, headers) in (10..).zip([
+        &[][..],
+        &[("host", "user@scryer.example")],
+        &[("host", "a/b")],
+        // Not from a proxy on the list, and other than what Scryer sees.
+        &[plain, https],
+        &[plain, ("x-forwarded-host", "media.example")],
+    ]) {
+        let from = Ipv4Addr::new(192, 0, 2, peer);
         let refused = rig
-            .post_to(host, HERE, start, start_body().to_string())
+            .post_to(headers, from, start, start_body().to_string())
             .await;
         assert_eq!(
             code(&refused),
             (403, "TRANSCODE_PAIRING_HOST_REFUSED"),
-            "{host:?}"
+            "{headers:?}"
         );
     }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_worker_that_says_no_address_is_told_scryers_own_with_its_base_path() {
+    let rig = rig().await;
+    let admin = rig.turn_transcoding_on().await;
+    let install = |public_url: Option<&str>, serves_tls: bool| {
+        rig.context.app.install_public_url(
+            PublicUrlPolicy::new(None, public_url),
+            InstanceAddressing {
+                base_path: "/scryer".to_string(),
+                serves_tls,
+                ..Default::default()
+            },
+        );
+    };
+    let host = [("host", "scryer.example:8443")];
+    install(None, true);
+    assert_eq!(
+        told(&rig, &admin, &host, None).await,
+        "https://scryer.example:8443/scryer"
+    );
+    install(Some("https://media.example"), false);
+    assert_eq!(
+        told(&rig, &admin, &host, None).await,
+        "https://media.example/scryer"
+    );
+    // The public URL is not put over what the worker says it reached.
+    let said = "http://192.0.2.4:8080/scryer";
+    assert_eq!(told(&rig, &admin, &host, Some(said)).await, said);
 }

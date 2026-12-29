@@ -33,7 +33,7 @@ fn request(key: u8) -> (PairingRequest, PairingBytes) {
         worker_key,
         commitment: PairingBytes(commitment(Kind::TranscodeWorker, &worker_key.0, &nonce.0)),
         address: Some("192.0.2.4".parse().expect("ip")),
-        reached_by: None,
+        reached_by: Some(LinkAddress::for_test("http://scryer.example")),
     };
     (request, nonce)
 }
@@ -288,30 +288,26 @@ fn an_approval_is_collected_once_and_a_dropped_decision_waits_again() {
 
 #[derive(Default)]
 struct Link {
-    listening: bool,
+    open: bool,
 }
 
 #[async_trait::async_trait]
 impl TranscodeWorkerConnections for Link {
     async fn end_connections(&self, _worker_id: &str) {}
 
-    fn link_address(&self, _reached_by: Option<&LinkHost>) -> Option<String> {
-        self.listening.then(|| "scryer.example:7000".to_string())
-    }
-
-    fn enrolment_string(&self, token: &str, _reached_by: Option<&LinkHost>) -> Option<String> {
-        self.listening.then(|| format!("link:{token}"))
+    fn enrolment_string(&self, token: &str, address: &LinkAddress) -> Option<String> {
+        self.open.then(|| format!("link:{token}@{}", address.web()))
     }
 
     fn enrolment_fingerprint(&self) -> Option<String> {
-        self.listening.then(|| CORE_KEY.to_hex())
+        self.open.then(|| CORE_KEY.to_hex())
     }
 }
 
-fn app(listening: bool) -> (AppUseCase, User) {
+fn app(open: bool) -> (AppUseCase, User) {
     let (mut app, admin) = bootstrap();
     app.services.config.transcode_workers = Arc::new(InMemoryTranscodeWorkerRepository::default());
-    app.services.config.transcode_worker_connections = Arc::new(Link { listening });
+    app.services.config.transcode_worker_connections = Arc::new(Link { open });
     (app, admin)
 }
 
@@ -385,7 +381,11 @@ async fn an_approved_worker_enrols_with_the_key_that_paired_and_no_other() {
     let PairingOutcome::Approved(enrolment) = outcome else {
         panic!("approved, got {outcome:?}");
     };
-    let token = enrolment.expose().strip_prefix("link:").expect("a token");
+    let token = enrolment
+        .expose()
+        .strip_prefix("link:")
+        .and_then(|rest| rest.strip_suffix("@http://scryer.example"))
+        .expect("a token and the address the worker reached");
 
     assert_eq!(
         app.enrol_transcode_worker(token, &bytes(2).to_hex(), b"another key")
@@ -512,7 +512,7 @@ async fn deciding_and_listing_need_the_worker_permission_and_the_right_pairing()
 }
 
 #[tokio::test]
-async fn pairing_is_refused_while_transcoding_is_off_or_the_link_does_not_listen() {
+async fn pairing_is_refused_while_transcoding_is_off_or_the_link_is_not_open() {
     // Transcoding starts out hidden.
     let (off, _) = app(true);
     let (no_link, _) = app(false);
@@ -523,6 +523,16 @@ async fn pairing_is_refused_while_transcoding_is_off_or_the_link_does_not_listen
             Some(PairingReason::Disabled)
         );
     }
+
+    // A worker that could not be told where to connect does not wait.
+    let (app, _) = self::app(true);
+    hide(&app, &[]).await;
+    let mut nowhere = request(1).0;
+    nowhere.reached_by = None;
+    assert_eq!(
+        reason(app.start_transcode_worker_pairing(nowhere).await),
+        Some(PairingReason::HostRefused)
+    );
 
     // Turned off while a worker waits: every later call is refused too.
     let (app, admin, started) = app_with_waiting(1).await;

@@ -2737,7 +2737,9 @@ async fn waiting_pairing(ctx: &TestContext) -> String {
             worker_key: bytes("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"),
             commitment: bytes("917447d7c1467df720f77c582ca64046aa8eecec8f45c1dfd27c43958a932f6a"),
             address: Some("192.0.2.4".parse().expect("ip")),
-            reached_by: None,
+            reached_by: ctx
+                .app
+                .worker_link_address("http://scryer.example".parse().expect("an address")),
         })
         .await
         .expect("started");
@@ -2756,21 +2758,10 @@ async fn waiting_pairing(ctx: &TestContext) -> String {
 async fn graphql_waiting_transcode_workers_are_decided_by_administrators_only() {
     let ctx = TestContext::new().await;
     seed_typed_settings_definitions(&ctx).await;
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+    ctx.transcode_link
+        .open(ctx.app.clone())
         .await
-        .expect("bind");
-    let address = listener.local_addr().expect("address").to_string();
-    let serving = ctx
-        .transcode_link
-        .start_on(
-            ctx.app.clone(),
-            listener,
-            address,
-            scryer_interface_transcode_link::link::accept::ServeLimits::default(),
-        )
-        .await
-        .expect("the link listens");
-    tokio::spawn(serving);
+        .expect("the link opens");
     let on = gql(
         &ctx,
         "mutation { updateGeneralSettings(input: { hiddenSubsystems: [] }) { hiddenSubsystems } }",

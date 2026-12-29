@@ -1,5 +1,5 @@
 //! Whole-disc reads that end early and go on, and imports mapped and answered
-//! before their read: Scryer's own link listener and read queue, with a
+//! before their read: Scryer's own link and read queue, with a
 //! synthetic worker at the other end of the wire.
 
 use super::*;

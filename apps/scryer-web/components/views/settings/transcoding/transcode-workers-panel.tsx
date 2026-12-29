@@ -98,7 +98,7 @@ import { transcodeErrorMessage } from "@/lib/utils/transcode-error-message";
 import { focusesFieldOnOpen } from "@/lib/utils/open-focus";
 import { nextScheduleChange } from "@/lib/utils/transcode-schedule-week";
 import { WORKER_NAME_MAX_CHARS } from "@/lib/utils/transcode-worker-pairing";
-import { workerLinkNotice } from "@/lib/utils/transcode-worker-link";
+import { workerLinkProblem } from "@/lib/utils/transcode-worker-link";
 import { workerIsProbing } from "@/lib/utils/transcode-worker-state";
 
 type WorkersResult = { transcodeWorkers?: TranscodeWorkers | null };
@@ -154,9 +154,9 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
   const [registerName, setRegisterName] = useState("");
   const [issuedToken, setIssuedToken] = useState<{
     name: string;
-    /** The enrolment string, or the token alone while the link is off. */
+    /** The enrolment string, or the token alone when Scryer gave none. */
     token: string;
-    listening: boolean;
+    enrols: boolean;
   } | null>(null);
   const [tokenCopied, setTokenCopied] = useState(false);
   const [pending, setPending] = useState<PendingAction | null>(null);
@@ -294,7 +294,7 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
         setIssuedToken({
           name: result.worker.name,
           token: result.enrolmentString ?? result.enrolmentToken,
-          listening: result.enrolmentString !== null,
+          enrols: result.enrolmentString !== null,
         });
         setTokenCopied(false);
       }
@@ -562,7 +562,7 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
     />
   );
 
-  const linkNotice = workers ? workerLinkNotice(workers.link) : null;
+  const linkProblem = workers ? workerLinkProblem(workers.link) : null;
 
   return (
     <div className="space-y-4">
@@ -587,18 +587,13 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
           />
         }
       >
-        {linkNotice ? (
+        {linkProblem ? (
           <p
             id="settings-transcoding-worker-link"
-            role={linkNotice.kind === "problem" ? "alert" : undefined}
-            className={cn(
-              "px-3 py-2 text-sm",
-              linkNotice.kind === "problem"
-                ? "text-destructive"
-                : "text-muted-foreground",
-            )}
+            role="alert"
+            className="px-3 py-2 text-sm text-destructive"
           >
-            {t(linkNotice.key, linkNotice.values)}
+            {t(linkProblem)}
           </p>
         ) : null}
         <Table stacked id="settings-transcoding-workers-table" {...menuGesture}>
@@ -919,17 +914,21 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
               })}
             </DialogTitle>
             <DialogDescription>
-              {issuedToken?.listening
+              {issuedToken?.enrols
                 ? t("transcoding.workers.enrolmentHelp")
                 : t("transcoding.workers.tokenHelp")}
             </DialogDescription>
           </DialogHeader>
-          {issuedToken && !issuedToken.listening ? (
+          {issuedToken && !issuedToken.enrols ? (
             <p
-              id="settings-transcoding-token-link-off"
+              id="settings-transcoding-token-only"
               className="text-sm text-muted-foreground"
             >
-              {t("transcoding.workers.linkNotListening")}
+              {t(
+                workers?.link.state === "OPEN"
+                  ? "transcoding.workers.noAddress"
+                  : "transcoding.refusal.pairingDisabled",
+              )}
             </p>
           ) : null}
           <div className={SECTION_FRAME_CLASS}>

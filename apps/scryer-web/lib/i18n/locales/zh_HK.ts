@@ -15146,7 +15146,7 @@ const zh_HK: LocaleDictionary = {
   "transcoding.refusal.pairingAlreadyRegistered":
     "這部電腦已登記為工作節點。如要重新連接，請先將它從清單中移除。",
   "transcoding.refusal.pairingDisabled":
-    "轉碼已關閉或 Scryer 沒有監聽工作節點時，工作節點無法以這種方式連接。",
+    "轉碼已關閉或 Scryer 不接受工作節點連接時，工作節點無法以這種方式連接。",
   "transcoding.refusal.workerNotFound": "此工作節點已不存在。",
   "transcoding.health.scratchNotWritable": "臨時工作資料夾未通過寫入測試。",
   "transcoding.health.scratchBelowFloor":
@@ -15193,19 +15193,11 @@ const zh_HK: LocaleDictionary = {
   "transcoding.workers.tokenHelp":
     "把此權杖交給工作節點以連接它。權杖只在此時顯示，只能使用一次，未使用則會過期。",
   "transcoding.workers.enrolmentHelp":
-    "把此註冊字串交給工作節點以連接它。當中包含 Scryer 的連結地址、其密鑰指紋和權杖。它只在此時顯示，只能使用一次，未使用則會過期。",
-  "transcoding.workers.linkNotListening":
-    "Scryer 沒有可提供給此工作節點的地址，因此只顯示權杖。如果 Scryer 正在監聽工作節點，請設定 SCRYER_TRANSCODE_LINK_ADDRESS 並重新啟動 Scryer，即可簽發註冊字串。",
-  "transcoding.link.listening":
-    "工作節點經 TCP 連接埠 {{port}} 連接到 Scryer。如果 Scryer 在 Docker 中運行，請同時發佈該連接埠。",
-  "transcoding.link.portInUse":
-    "工作節點無法連接：此伺服器上的另一個程式正在使用 TCP 連接埠 {{port}}。請釋放該連接埠，然後關閉並重新開啟轉碼；或將 SCRYER_TRANSCODE_LINK_BIND 設定為其他連接埠並重新啟動 Scryer。",
-  "transcoding.link.settingInvalid":
-    "工作節點無法連接：SCRYER_TRANSCODE_LINK_BIND 或 SCRYER_TRANSCODE_LINK_ADDRESS 設定不正確。請更正並重新啟動 Scryer。",
+    "把此註冊字串交給工作節點以連接它。當中包含 Scryer 的網址、其密鑰指紋和權杖。它只在此時顯示，只能使用一次，未使用則會過期。",
+  "transcoding.workers.noAddress":
+    "Scryer 沒有可提供給此工作節點的地址，因此只顯示權杖。請在設定中填寫公開 URL，然後移除此工作節點並重新註冊，即可取得註冊字串。",
   "transcoding.link.failed":
-    "工作節點無法連接：Scryer 無法為其打開連接埠。原因請查看 Scryer 的記錄。",
-  "transcoding.link.stopped":
-    "工作節點無法連接：Scryer 已停止監聽工作節點。只要轉碼處於開啟狀態，Scryer 就會自動嘗試重新監聽。",
+    "工作節點無法連接：Scryer 無法為其載入密鑰。原因請查看 Scryer 的記錄。",
   "transcoding.workers.disconnected": "未連接",
   "transcoding.workers.holdsJob": "仍佔用一個工作",
   "transcoding.workers.tokenExpires": "權杖到期時間：{{time}}",

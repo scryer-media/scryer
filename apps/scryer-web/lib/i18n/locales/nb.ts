@@ -16834,7 +16834,7 @@ const nb: LocaleDictionary = {
   "transcoding.refusal.pairingAlreadyRegistered":
     "Denne datamaskinen er allerede registrert som arbeider. Fjern den fra listen for å koble den til på nytt.",
   "transcoding.refusal.pairingDisabled":
-    "Arbeidere kan ikke koble til på denne måten mens omkoding er slått av eller Scryer ikke lytter etter arbeidere.",
+    "Arbeidere kan ikke koble til på denne måten mens omkoding er slått av eller Scryer ikke tar imot arbeidere.",
   "transcoding.refusal.workerNotFound": "Denne arbeideren finnes ikke lenger.",
   "transcoding.health.scratchNotWritable":
     "Den midlertidige mappen besto ikke skrivetesten.",
@@ -16883,19 +16883,11 @@ const nb: LocaleDictionary = {
   "transcoding.workers.tokenHelp":
     "Gi dette tokenet til arbeideren for å koble den til. Det vises bare nå, virker én gang og utløper hvis det ikke brukes.",
   "transcoding.workers.enrolmentHelp":
-    "Gi denne registreringsstrengen til arbeideren for å koble den til. Den inneholder Scryers koblingsadresse, fingeravtrykket til nøkkelen og et token. Den vises bare nå, virker én gang og utløper hvis den ikke brukes.",
-  "transcoding.workers.linkNotListening":
-    "Scryer har ingen adresse å gi denne arbeideren, så bare tokenet vises. Hvis Scryer lytter etter arbeidere, angir du SCRYER_TRANSCODE_LINK_ADDRESS og starter Scryer på nytt for å utstede registreringsstrenger.",
-  "transcoding.link.listening":
-    "Arbeidere kobler til Scryer på TCP-port {{port}}. Hvis Scryer kjører i Docker, må du publisere den porten også.",
-  "transcoding.link.portInUse":
-    "Arbeidere kan ikke koble til: et annet program på denne serveren bruker TCP-port {{port}}. Frigjør porten, og slå omkoding av og på igjen, eller angi en annen port i SCRYER_TRANSCODE_LINK_BIND og start Scryer på nytt.",
-  "transcoding.link.settingInvalid":
-    "Arbeidere kan ikke koble til: SCRYER_TRANSCODE_LINK_BIND eller SCRYER_TRANSCODE_LINK_ADDRESS er ikke riktig angitt. Rett den og start Scryer på nytt.",
+    "Gi denne registreringsstrengen til arbeideren for å koble den til. Den inneholder Scryers nettadresse, fingeravtrykket til nøkkelen og et token. Den vises bare nå, virker én gang og utløper hvis den ikke brukes.",
+  "transcoding.workers.noAddress":
+    "Scryer har ingen adresse å gi denne arbeideren, så bare tokenet vises. Angi den offentlige URL-en i innstillingene, fjern deretter denne arbeideren og registrer den på nytt for å få en registreringsstreng.",
   "transcoding.link.failed":
-    "Arbeidere kan ikke koble til: Scryer kunne ikke åpne porten for dem. Årsaken står i Scryers logg.",
-  "transcoding.link.stopped":
-    "Arbeidere kan ikke koble til: Scryer har sluttet å lytte etter dem. Så lenge omkoding er på, prøver Scryer selv å lytte igjen.",
+    "Arbeidere kan ikke koble til: Scryer kunne ikke laste inn nøkkelen sin for dem. Årsaken står i Scryers logg.",
   "transcoding.workers.disconnected": "Ikke tilkoblet",
   "transcoding.workers.holdsJob": "Holder en jobb",
   "transcoding.workers.tokenExpires": "Tokenet utløper {{time}}",

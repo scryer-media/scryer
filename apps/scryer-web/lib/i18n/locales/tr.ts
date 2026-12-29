@@ -16557,7 +16557,7 @@ const tr: LocaleDictionary = {
   "transcoding.refusal.pairingAlreadyRegistered":
     "Bu bilgisayar zaten çalışan olarak kayıtlı. Yeniden bağlamak için listeden kaldırın.",
   "transcoding.refusal.pairingDisabled":
-    "Dönüştürme kapalıyken veya Scryer çalışanları dinlemiyorken çalışanlar bu yolla bağlanamaz.",
+    "Dönüştürme kapalıyken veya Scryer çalışan kabul etmiyorken çalışanlar bu yolla bağlanamaz.",
   "transcoding.refusal.workerNotFound": "Bu çalışan artık yok.",
   "transcoding.health.scratchNotWritable":
     "Geçici klasör yazma testini geçemedi.",
@@ -16605,19 +16605,11 @@ const tr: LocaleDictionary = {
   "transcoding.workers.tokenHelp":
     "Bağlamak için bu belirteci çalışana verin. Yalnızca şimdi gösterilir, bir kez çalışır ve kullanılmazsa süresi dolar.",
   "transcoding.workers.enrolmentHelp":
-    "Bağlamak için bu kayıt dizesini çalışana verin. Scryer'ın bağlantı adresini, anahtarının parmak izini ve bir belirteci taşır. Yalnızca şimdi gösterilir, bir kez çalışır ve kullanılmazsa süresi dolar.",
-  "transcoding.workers.linkNotListening":
-    "Scryer'ın bu çalışana verecek bir adresi yok, bu yüzden yalnızca belirteç gösteriliyor. Scryer çalışanları dinliyorsa kayıt dizeleri vermek için SCRYER_TRANSCODE_LINK_ADDRESS değerini ayarlayıp Scryer'ı yeniden başlatın.",
-  "transcoding.link.listening":
-    "Çalışanlar Scryer'a {{port}} numaralı TCP bağlantı noktasından bağlanır. Scryer Docker'da çalışıyorsa bu bağlantı noktasını da yayımlayın.",
-  "transcoding.link.portInUse":
-    "Çalışanlar bağlanamıyor: bu sunucuda başka bir program {{port}} numaralı TCP bağlantı noktasını kullanıyor. Bağlantı noktasını boşaltıp dönüştürmeyi kapatıp yeniden açın ya da SCRYER_TRANSCODE_LINK_BIND için başka bir bağlantı noktası ayarlayıp Scryer'ı yeniden başlatın.",
-  "transcoding.link.settingInvalid":
-    "Çalışanlar bağlanamıyor: SCRYER_TRANSCODE_LINK_BIND veya SCRYER_TRANSCODE_LINK_ADDRESS doğru ayarlanmamış. Düzeltip Scryer'ı yeniden başlatın.",
+    "Bağlamak için bu kayıt dizesini çalışana verin. Scryer'ın web adresini, anahtarının parmak izini ve bir belirteci taşır. Yalnızca şimdi gösterilir, bir kez çalışır ve kullanılmazsa süresi dolar.",
+  "transcoding.workers.noAddress":
+    "Scryer'ın bu çalışana verecek bir adresi yok, bu yüzden yalnızca belirteç gösteriliyor. Kayıt dizesi almak için ayarlarda genel URL'yi belirleyin, ardından bu çalışanı kaldırıp yeniden kaydedin.",
   "transcoding.link.failed":
-    "Çalışanlar bağlanamıyor: Scryer onlar için bağlantı noktasını açamadı. Nedeni Scryer günlüğünde yazıyor.",
-  "transcoding.link.stopped":
-    "Çalışanlar bağlanamıyor: Scryer onları dinlemeyi bıraktı. Dönüştürme açık olduğu sürece Scryer yeniden dinlemeyi kendiliğinden dener.",
+    "Çalışanlar bağlanamıyor: Scryer onlar için anahtarını yükleyemedi. Nedeni Scryer günlüğünde yazıyor.",
   "transcoding.workers.disconnected": "Bağlı değil",
   "transcoding.workers.holdsJob": "Bir işi tutuyor",
   "transcoding.workers.tokenExpires": "Belirtecin sona ermesi: {{time}}",
