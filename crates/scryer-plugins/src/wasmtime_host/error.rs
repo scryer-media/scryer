@@ -136,7 +136,7 @@ pub(crate) enum HostLoadError {
     },
     DescribeInstantiate {
         family: ModuleFlavor,
-        error: wasmtime::Error,
+        failure: RunFailure,
     },
     DescribeFailed {
         family: ModuleFlavor,
@@ -246,10 +246,12 @@ impl fmt::Display for HostLoadError {
                 "failed to instantiate {} component: {error:#}",
                 family.noun()
             ),
-            Self::DescribeInstantiate { family, error } => write!(
+            Self::DescribeInstantiate { family, failure } => write!(
                 formatter,
-                "failed to instantiate {} component for describe: {error:#}",
-                family.noun()
+                "failed to instantiate {} component for describe ({:?}): {}",
+                family.noun(),
+                failure.kind,
+                failure.detail
             ),
             Self::DescribeFailed {
                 family,

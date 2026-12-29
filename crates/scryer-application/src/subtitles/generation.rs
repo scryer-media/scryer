@@ -472,16 +472,7 @@ impl AppUseCase {
         media_file: &TitleMediaFile,
         wanted: &crate::subtitles::wanted::SubtitleLanguagePref,
     ) -> bool {
-        let Some((_, codec)) = ocr_source_for(media_file, wanted) else {
-            return false;
-        };
-        let Some(language) = crate::subtitles::normalize_subtitle_language_code(&wanted.code)
-        else {
-            return false;
-        };
-        generators
-            .iter()
-            .any(|generator| generator_serves(generator, codec, &language))
+        ocr_generator_for(generators, media_file, wanted).is_some()
     }
 
     /// Waits for the one generation the process runs at a time.
@@ -895,6 +886,21 @@ fn generator_serves(
                 .languages
                 .iter()
                 .any(|code| code.eq_ignore_ascii_case(language)))
+}
+
+/// The generator [`AppUseCase::generate_ocr_subtitle`] asks for `wanted`, and
+/// the language it asks it for.
+pub(super) fn ocr_generator_for<'a>(
+    generators: &'a [crate::ImageSubtitleGenerator],
+    media_file: &TitleMediaFile,
+    wanted: &crate::subtitles::wanted::SubtitleLanguagePref,
+) -> Option<(&'a crate::ImageSubtitleGenerator, String)> {
+    let (_, codec) = ocr_source_for(media_file, wanted)?;
+    let language = crate::subtitles::normalize_subtitle_language_code(&wanted.code)?;
+    generators
+        .iter()
+        .find(|generator| generator_serves(generator, codec, &language))
+        .map(|generator| (generator, language))
 }
 
 /// The codes the image subtitle generator plugins send beside the

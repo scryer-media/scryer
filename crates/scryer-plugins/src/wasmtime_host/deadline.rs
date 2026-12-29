@@ -12,16 +12,17 @@ use super::engine;
 pub(crate) enum DeadlinePolicy {
     /// One budget for the instantiation and the one call that follows it. A
     /// guest still running when it is spent traps. The guest gives its worker
-    /// back only where it waits for the host, and each of those waits ends by
-    /// the same deadline on its own.
+    /// back only where it waits for the host. The family host ends a guest that
+    /// waits past the deadline, with [`end_waiting_guest`].
     TrapWhenSpent,
     /// One budget as above, for guests that compute for a long time. A running
     /// guest gives its worker back at every tick, so that the job around it
-    /// can be cancelled or time out. The family also ends a guest that waits
-    /// past the deadline, with [`end_waiting_guest`].
+    /// can be cancelled or time out. A guest that waits past the deadline
+    /// is ended in the same way.
     YieldUntilSpent,
     /// A budget for each operation of an instance that serves many: the family
-    /// calls [`DeadlinePolicy::begin`] when an operation starts.
+    /// calls [`DeadlinePolicy::begin`] when an operation starts, and bounds the
+    /// waits of that operation itself.
     RenewedPerOperation,
 }
 
@@ -66,9 +67,9 @@ pub(super) fn configure_epoch_deadline<T: Send + 'static>(
 
 /// Drive `call`, and end it at `deadline` as the epoch would.
 ///
-/// The epoch ends a guest that is running. The guest of an `async` export also
-/// waits, for a read, a write or a timer, and no guest code runs then to reach
-/// an epoch check. Both ends are the same trap to the caller.
+/// The epoch ends a guest that is running. A guest also waits,
+/// for a read, a write or a timer, in any export and while it starts, and no
+/// guest code runs then to reach an epoch check. Both ends are the same trap to the caller.
 pub(super) async fn end_waiting_guest<R>(
     deadline: Instant,
     call: impl Future<Output = wasmtime::Result<R>>,

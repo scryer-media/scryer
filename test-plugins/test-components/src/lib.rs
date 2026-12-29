@@ -76,6 +76,13 @@ pub fn probe(family: &str) -> io::Result<String> {
     Ok(held)
 }
 
+/// The word in a request that makes a guest wait on a clock for a day.
+pub const WAIT: &str = "wait";
+
+pub fn wait_a_day() {
+    std::thread::sleep(Duration::from_secs(86_400));
+}
+
 fn fill(file: &mut fs::File, bytes: usize) -> io::Result<()> {
     file.write_all(&vec![b'x'; bytes])
 }

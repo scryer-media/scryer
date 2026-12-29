@@ -6,9 +6,11 @@
 //! guests see is served by [`super::held_payload_host`].
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use bytes::Bytes;
+use tokio::sync::Notify;
 
 use super::host_services::MAX_HOST_REQUEST_BYTES;
 use crate::http_body::{BodyPiece, HttpBody};
@@ -38,13 +40,24 @@ pub(crate) enum PayloadError {
 
 /// The payloads of one operation. Clones share them.
 #[derive(Clone, Default)]
-pub(crate) struct HeldPayloads(Arc<Mutex<HeldStore>>);
+pub(crate) struct HeldPayloads(Arc<SharedStore>);
+
+#[derive(Default)]
+struct SharedStore {
+    store: Mutex<HeldStore>,
+    /// Told whenever bytes come free.
+    freed: Notify,
+}
 
 #[derive(Default)]
 struct HeldStore {
     /// What all payloads together may hold. `None` holds nothing.
     limit: Option<usize>,
     held_bytes: usize,
+    /// What the responses still on their way may add. A count, not memory.
+    reserved_bytes: usize,
+    /// How many of those there are.
+    reservations: usize,
     /// Numbers only go up, also across operations that share a store, so a
     /// number a guest kept from an earlier one names nothing.
     next_id: u32,
@@ -82,7 +95,9 @@ impl HeldStore {
         if self.payloads.len() >= MAX_PAYLOADS {
             return Err(PayloadError::TooMany);
         }
-        Ok(limit.saturating_sub(self.held_bytes))
+        Ok(limit
+            .saturating_sub(self.held_bytes)
+            .saturating_sub(self.reserved_bytes))
     }
 
     fn insert(&mut self, held: Held) -> Result<u32, PayloadError> {
@@ -128,6 +143,7 @@ impl HeldPayloads {
 
     fn store(&self) -> MutexGuard<'_, HeldStore> {
         self.0
+            .store
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
@@ -143,6 +159,37 @@ impl HeldPayloads {
         self.store().insert(Held::Sealed(bytes))
     }
 
+    /// Set aside room for a response of up to `wanted` bytes before it is
+    /// asked for, so that the responses of one operation that arrive together
+    /// stay within the bound together.
+    ///
+    /// A response that does not fit beside the ones on their way waits for
+    /// them. Once none is, it gets what is left, as a single one does. The wait
+    /// ends without the guest, since what it waits for is host work, and with
+    /// the operation at the latest.
+    pub(crate) async fn reserve(&self, wanted: usize) -> Result<HeldReservation, PayloadError> {
+        loop {
+            let mut freed = std::pin::pin!(self.0.freed.notified());
+            // Listen before looking, or a release in between is missed.
+            freed.as_mut().enable();
+            {
+                let mut store = self.store();
+                let room = store.room()?;
+                if wanted <= room || store.reservations == 0 {
+                    let bytes = wanted.min(room);
+                    store.reserved_bytes += bytes;
+                    store.reservations += 1;
+                    return Ok(HeldReservation {
+                        payloads: self.clone(),
+                        bytes,
+                        outstanding: AtomicUsize::new(bytes),
+                    });
+                }
+            }
+            freed.await;
+        }
+    }
+
     pub(crate) fn create(&self) -> Result<u32, PayloadError> {
         self.store().insert(Held::Open(Vec::new()))
     }
@@ -151,11 +198,12 @@ impl HeldPayloads {
         let mut store = self.store();
         let limit = store.limit.ok_or(PayloadError::NotAvailable)?;
         let total = store.held_bytes.saturating_add(bytes.len());
+        let claimed = total.saturating_add(store.reserved_bytes);
         let too_large = store.too_large();
         match store.payloads.get_mut(&id) {
             None => return Err(PayloadError::UnknownPayload),
             Some(Held::Sealed(_)) => return Err(PayloadError::ReadOnly),
-            Some(Held::Open(_)) if total > limit => return Err(too_large),
+            Some(Held::Open(_)) if claimed > limit => return Err(too_large),
             Some(Held::Open(held)) => held.extend_from_slice(bytes),
         }
         store.held_bytes = total;
@@ -199,16 +247,17 @@ impl HeldPayloads {
 
     pub(crate) fn release(&self, id: u32) {
         drop(self.store().remove(id));
+        self.0.freed.notify_waiters();
     }
 
     /// The payload a reply names. It is no longer held.
     pub(crate) fn take(&self, id: u32) -> Result<Bytes, PayloadError> {
         let mut store = self.store();
         store.get(id)?;
-        store
-            .remove(id)
-            .map(Held::into_bytes)
-            .ok_or(PayloadError::UnknownPayload)
+        let taken = store.remove(id).ok_or(PayloadError::UnknownPayload)?;
+        drop(store);
+        self.0.freed.notify_waiters();
+        Ok(taken.into_bytes())
     }
 
     /// The refusal of content that does not fit.
@@ -216,9 +265,50 @@ impl HeldPayloads {
         self.store().too_large()
     }
 
-    /// How many more bytes fit.
+    /// How many more bytes fit beside what is held and on its way.
     pub(crate) fn room(&self) -> Result<usize, PayloadError> {
         self.store().room()
+    }
+}
+
+/// Room set aside for one response, given back when this is dropped. The work
+/// that receives the response keeps it, so the room stays taken for as long as
+/// the bytes may still arrive.
+pub(crate) struct HeldReservation {
+    payloads: HeldPayloads,
+    bytes: usize,
+    /// What of it the store still counts. Changed only under the store's lock.
+    outstanding: AtomicUsize,
+}
+
+impl HeldReservation {
+    /// The largest response there is room for.
+    pub(crate) fn bytes(&self) -> usize {
+        self.bytes
+    }
+
+    /// Hold the response in the place set aside for it. The guest cannot write
+    /// to it.
+    pub(crate) fn hold(&self, response: Bytes) -> Result<u32, PayloadError> {
+        let mut store = self.payloads.store();
+        // In one step: nobody else can take the room in between.
+        self.give_back(&mut store);
+        store.insert(Held::Sealed(response))
+    }
+
+    fn give_back(&self, store: &mut HeldStore) {
+        let outstanding = self.outstanding.swap(0, Ordering::Relaxed);
+        store.reserved_bytes = store.reserved_bytes.saturating_sub(outstanding);
+    }
+}
+
+impl Drop for HeldReservation {
+    fn drop(&mut self) {
+        let mut store = self.payloads.store();
+        self.give_back(&mut store);
+        store.reservations = store.reservations.saturating_sub(1);
+        drop(store);
+        self.payloads.0.freed.notify_waiters();
     }
 }
 
@@ -231,6 +321,9 @@ impl Drop for HeldPayloadScope {
         store.limit = None;
         store.held_bytes = 0;
         store.payloads = BTreeMap::new();
+        // Room that is set aside comes back when the work that took it ends.
+        drop(store);
+        self.0.0.freed.notify_waiters();
     }
 }
 
@@ -311,6 +404,8 @@ impl ComposedHead {
 
 #[cfg(test)]
 mod tests {
+    use futures_util::FutureExt;
+
     use super::*;
 
     fn head() -> ComposedHead {
@@ -484,5 +579,64 @@ mod tests {
         assert_eq!(payloads.room(), Ok(16));
         assert_eq!(payloads.length(kept), Err(PayloadError::UnknownPayload));
         assert_ne!(payloads.create().unwrap(), kept);
+    }
+
+    fn admitted(
+        reservation: impl Future<Output = Result<HeldReservation, PayloadError>>,
+    ) -> Option<Result<HeldReservation, PayloadError>> {
+        reservation.now_or_never()
+    }
+
+    #[test]
+    fn responses_near_the_bound_are_not_on_their_way_together() {
+        let payloads = HeldPayloads::open(100);
+        let first = admitted(payloads.reserve(90)).unwrap().unwrap();
+        assert_eq!(first.bytes(), 90);
+        let mut second = Box::pin(payloads.reserve(90));
+        assert!(second.as_mut().now_or_never().is_none());
+
+        // What is written meanwhile stays out of the room set aside.
+        let written = payloads.create().unwrap();
+        payloads.append(written, &[0; 10]).unwrap();
+        assert_eq!(
+            payloads.append(written, &[0]),
+            Err(PayloadError::TooLarge { limit: 100 })
+        );
+
+        // The first took less than it might have. The second gets the rest.
+        first.hold(Bytes::from(vec![0; 60])).unwrap();
+        drop(first);
+        let second = second.now_or_never().unwrap().unwrap();
+        assert_eq!(second.bytes(), 30);
+        second.hold(Bytes::from(vec![0; 30])).unwrap();
+        drop(second);
+        assert_eq!(payloads.room(), Ok(0));
+    }
+
+    #[test]
+    fn responses_that_fit_together_are_on_their_way_together() {
+        let payloads = HeldPayloads::open(100);
+        let first = admitted(payloads.reserve(60)).unwrap().unwrap();
+        let second = admitted(payloads.reserve(40)).unwrap().unwrap();
+        assert_eq!(payloads.room(), Ok(0));
+
+        // One that has no response gives its room back.
+        drop(first);
+        assert_eq!(payloads.room(), Ok(60));
+        drop(second);
+        assert_eq!(payloads.room(), Ok(100));
+    }
+
+    #[test]
+    fn room_taken_by_abandoned_work_is_not_given_out_again() {
+        let payloads = HeldPayloads::default();
+        let abandoned = {
+            let _scope = payloads.scope(100);
+            admitted(payloads.reserve(70)).unwrap().unwrap()
+        };
+        let _scope = payloads.scope(100);
+        assert_eq!(payloads.room(), Ok(30));
+        drop(abandoned);
+        assert_eq!(payloads.room(), Ok(100));
     }
 }

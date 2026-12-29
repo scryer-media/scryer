@@ -2600,6 +2600,26 @@ impl WasmSubtitlePluginProvider {
     }
 }
 
+/// The languages an image subtitle generator reads: the ones it says it
+/// supports, and the ones its downloaded resources are for. A generator that
+/// carries its models declares no resource. Empty means any language.
+fn image_generator_languages(capabilities: &crate::types::SubtitleCapabilities) -> Vec<String> {
+    let mut languages: Vec<String> = capabilities
+        .supported_languages
+        .iter()
+        .chain(
+            capabilities
+                .generator_resources
+                .iter()
+                .flat_map(|resource| resource.languages.iter()),
+        )
+        .cloned()
+        .collect();
+    languages.sort();
+    languages.dedup();
+    languages
+}
+
 impl SubtitlePluginProvider for WasmSubtitlePluginProvider {
     fn client_for_config(
         &self,
@@ -2675,17 +2695,10 @@ impl SubtitlePluginProvider for WasmSubtitlePluginProvider {
                 if codecs.is_empty() {
                     return None;
                 }
-                let mut languages: Vec<String> = capabilities
-                    .generator_resources
-                    .iter()
-                    .flat_map(|resource| resource.languages.iter().cloned())
-                    .collect();
-                languages.sort();
-                languages.dedup();
                 Some(scryer_application::ImageSubtitleGenerator {
                     provider_type: provider_type.clone(),
                     codecs,
-                    languages,
+                    languages: image_generator_languages(capabilities),
                 })
             })
             .collect();
@@ -4594,6 +4607,31 @@ mod tests {
         NotificationDescriptor, PluginHostBindingId, SubtitleCapabilities, SubtitleDescriptor,
     };
     use std::assert_matches;
+
+    #[test]
+    fn a_generator_that_carries_its_models_still_names_its_languages() {
+        let carried = SubtitleCapabilities {
+            supported_languages: vec!["eng".to_string()],
+            ..SubtitleCapabilities::default()
+        };
+        assert_eq!(image_generator_languages(&carried), ["eng"]);
+
+        let fetched = SubtitleCapabilities {
+            supported_languages: vec!["eng".to_string()],
+            generator_resources: vec![crate::types::PluginResource {
+                id: "model-fra".to_string(),
+                url: "https://example.invalid/fra".to_string(),
+                blake3: String::new(),
+                size_bytes: 1,
+                languages: vec!["fra".to_string(), "eng".to_string()],
+            }],
+            ..SubtitleCapabilities::default()
+        };
+        assert_eq!(image_generator_languages(&fetched), ["eng", "fra"]);
+
+        // Neither list: the generator takes any language.
+        assert!(image_generator_languages(&SubtitleCapabilities::default()).is_empty());
+    }
 
     fn builtin_descriptor(builtin: crate::builtins::BuiltinIndexer) -> PluginDescriptor {
         serde_json::from_str(builtin.descriptor_json()).expect("built-in descriptor")

@@ -214,29 +214,139 @@ async fn plugin_compatibility_does_not_revert_to_a_builtin_with_another_plugin_i
     assert_unchanged(&h, original, AUTO_UPDATE_WASM_BYTES).await;
 }
 
+/// An installation stored by a host that did not know a field of its
+/// component's descriptor, and the row it should become. The component is
+/// registered as what the stored bytes load as.
+fn installation_with_a_dropped_field(
+    h: &TestHarness,
+    source_kind: PluginSourceKind,
+) -> (PluginInstallation, PluginInstallation) {
+    let stored = make_runtime_plugin_load("alpha", "indexer", "alpha").descriptor;
+    let mut embedded = stored.clone();
+    let scryer_plugin_sdk::ProviderDescriptor::Indexer(indexer) = &mut embedded.provider else {
+        panic!("the fixture is an indexer");
+    };
+    indexer.config_fields[0].folder_access =
+        Some(scryer_plugin_sdk::ConfigFolderAccess::ReadWrite);
+    let mut original = official_catalog_installation("alpha", "0.1.0");
+    original.source_kind = source_kind;
+    if source_kind == PluginSourceKind::Manual {
+        original.support_tier = PluginSupportTier::Unverified;
+        original.source_url = None;
+        original.source_repo = None;
+        original.artifact_digest = None;
+    }
+    original.descriptor_json = Some(serde_json::to_string(&stored).unwrap());
+    let refreshed = PluginInstallation {
+        descriptor_json: Some(serde_json::to_string(&embedded).unwrap()),
+        ..original.clone()
+    };
+    assert_ne!(original.descriptor_json, refreshed.descriptor_json);
+    h.plugin_descriptor_loader
+        .register(AUTO_UPDATE_WASM_BYTES, embedded);
+    (original, refreshed)
+}
+
+/// No catalog is available here, so nothing could replace the plugin.
 #[tokio::test]
-async fn plugin_compatibility_rejects_descriptor_mismatch_and_wrong_provider_family() {
-    for wrong_family in [false, true] {
+async fn a_stored_descriptor_without_a_field_is_refreshed_from_the_component() {
+    for source_kind in [PluginSourceKind::Downloaded, PluginSourceKind::Manual] {
+        let h = bootstrap_plugins(None);
+        let (original, refreshed) = installation_with_a_dropped_field(&h, source_kind);
+        seed_auto_update_installation(&h, original.clone()).await;
+
+        // The second run finds nothing left to do.
+        for row in [original, refreshed.clone()] {
+            assert!(
+                !h.app
+                    .repair_plugin_installation_compatibility(row)
+                    .await
+                    .unwrap()
+            );
+            assert_unchanged(&h, refreshed.clone(), AUTO_UPDATE_WASM_BYTES).await;
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_blocker_clears_when_only_the_stored_descriptor_is_behind() {
+    let h = bootstrap_plugins(None);
+    let (original, refreshed) = installation_with_a_dropped_field(&h, PluginSourceKind::Manual);
+    seed_auto_update_installation(&h, original.clone()).await;
+    h.app
+        .set_plugin_blocker(&original, Some(incompatible("differs from its metadata")))
+        .await
+        .unwrap();
+    h.app
+        .finalize_runtime_plugin_mutation("notification", false)
+        .await
+        .unwrap();
+    assert!(
+        !h.app
+            .runtime
+            .plugins
+            .compatibility_blockers
+            .read()
+            .await
+            .contains_key("alpha")
+    );
+    assert_unchanged(&h, refreshed, AUTO_UPDATE_WASM_BYTES).await;
+}
+
+/// The component decides what it is, and the installation what it may be.
+#[tokio::test]
+async fn a_component_that_is_not_what_was_installed_is_refused_and_nothing_is_stored() {
+    let described = |plugin_type: &str| {
+        make_runtime_plugin_load("alpha", plugin_type, "alpha").descriptor
+    };
+    let mut other_id = described("indexer");
+    other_id.id = "beta".into();
+    let mut other_sdk = described("indexer");
+    other_sdk.sdk_constraint = ">=999.0.0".into();
+    let mut runs_programs = described("notification");
+    let scryer_plugin_sdk::ProviderDescriptor::Notification(notification) =
+        &mut runs_programs.provider
+    else {
+        panic!("the fixture is a notification provider");
+    };
+    notification.capabilities.requires_host_process = true;
+
+    use crate::PluginReason;
+    for (plugin_type, embedded, reason) in [
+        (
+            "indexer",
+            other_id,
+            PluginReason::ComponentReplacementChangedPluginIdentity,
+        ),
+        (
+            "indexer",
+            described("notification"),
+            PluginReason::ComponentReplacementChangedPluginIdentity,
+        ),
+        (
+            "indexer",
+            other_sdk,
+            PluginReason::DescriptorSdkIncompatible,
+        ),
+        // The stored copy does not mention the capability.
+        (
+            "notification",
+            runs_programs,
+            PluginReason::RequestsHostProcessCapabilityWhichReservedOfficialPlugins,
+        ),
+    ] {
         let h = bootstrap_plugins(None);
         let mut original = official_catalog_installation("alpha", "0.1.0");
-        let persisted = make_runtime_plugin_load(
-            "alpha",
-            if wrong_family {
-                "notification"
-            } else {
-                "indexer"
-            },
-            "alpha",
-        )
-        .descriptor;
-        original.descriptor_json = Some(serde_json::to_string(&persisted).unwrap());
+        original.source_kind = PluginSourceKind::Manual;
+        original.support_tier = PluginSupportTier::Unverified;
+        original.plugin_type = plugin_type.into();
+        original.descriptor_json = Some(serde_json::to_string(&described(plugin_type)).unwrap());
         seed_auto_update_installation(&h, original.clone()).await;
-        let mut embedded = persisted;
-        if !wrong_family {
-            embedded.name = "different embedded metadata".into();
-        }
         h.plugin_descriptor_loader
             .register(AUTO_UPDATE_WASM_BYTES, embedded);
+
+        let refused = h.app.check_stored_plugin(&original).await.err().unwrap();
+        assert_eq!(refused.reason(), Some(reason.code()), "{refused}");
         assert!(
             h.app
                 .repair_plugin_installation_compatibility(original.clone())
@@ -245,6 +355,41 @@ async fn plugin_compatibility_rejects_descriptor_mismatch_and_wrong_provider_fam
         );
         assert_unchanged(&h, original, AUTO_UPDATE_WASM_BYTES).await;
     }
+}
+
+#[tokio::test]
+async fn bytes_that_do_not_match_their_recorded_digest_refresh_nothing() {
+    for source_kind in [PluginSourceKind::Downloaded, PluginSourceKind::Manual] {
+        let h = bootstrap_plugins(None);
+        let (mut original, _) = installation_with_a_dropped_field(&h, source_kind);
+        original.wasm_digest = Some(blake3::hash(b"other bytes").to_hex().to_string());
+        seed_auto_update_installation(&h, original.clone()).await;
+        assert!(
+            h.app
+                .repair_plugin_installation_compatibility(original.clone())
+                .await
+                .is_err()
+        );
+        assert_unchanged(&h, original, AUTO_UPDATE_WASM_BYTES).await;
+    }
+}
+
+#[tokio::test]
+async fn plugin_compatibility_rejects_a_stored_descriptor_of_another_provider_family() {
+    let h = bootstrap_plugins(None);
+    let mut original = official_catalog_installation("alpha", "0.1.0");
+    let descriptor = make_runtime_plugin_load("alpha", "notification", "alpha").descriptor;
+    original.descriptor_json = Some(serde_json::to_string(&descriptor).unwrap());
+    seed_auto_update_installation(&h, original.clone()).await;
+    h.plugin_descriptor_loader
+        .register(AUTO_UPDATE_WASM_BYTES, descriptor);
+    assert!(
+        h.app
+            .repair_plugin_installation_compatibility(original.clone())
+            .await
+            .is_err()
+    );
+    assert_unchanged(&h, original, AUTO_UPDATE_WASM_BYTES).await;
 }
 
 #[tokio::test]

@@ -40,7 +40,7 @@ use wasmtime::{Engine, Store};
 use wasmtime_wasi::{WasiCtx, WasiCtxView, WasiView};
 
 use super::component_facts::ComponentFacts;
-use super::deadline::DeadlinePolicy;
+use super::deadline::{self, DeadlinePolicy};
 use super::engine;
 use super::error::{
     self, ComponentInvocationError, ComponentLoadError, FailureDetail, FailureKind, HostLoadError,
@@ -526,6 +526,20 @@ fn tail_of<F: CommandFamily>(pipe: &CapturedOutput) -> String {
 }
 
 impl<F: CommandFamily> FamilyRuntime<F> {
+    /// Drive `guest`, an instantiation or the one call that follows it, until
+    /// `deadline` at the latest, whether it computes or waits.
+    async fn run_until<R>(
+        &self,
+        deadline: Instant,
+        guest: impl Future<Output = wasmtime::Result<R>>,
+    ) -> wasmtime::Result<R> {
+        wasi::run_guest(
+            self.wasi_generations(),
+            deadline::end_waiting_guest(deadline, guest),
+        )
+        .await
+    }
+
     /// A fresh store and an instance in it, with `budget` for both the
     /// instantiation and the one call that follows.
     async fn new_instance(
@@ -537,6 +551,7 @@ impl<F: CommandFamily> FamilyRuntime<F> {
         budget: Duration,
     ) -> wasmtime::Result<(Store<InstanceCtx<F>>, F::Plugin)> {
         let clock_origin = Instant::now();
+        let deadline = clock_origin + budget;
         let (payloads, state) = F::store_content(content);
         let mut store = Store::new(
             self.module.component.engine(),
@@ -547,17 +562,15 @@ impl<F: CommandFamily> FamilyRuntime<F> {
                 host_services,
                 payloads,
                 clock_origin,
-                deadline: clock_origin + budget,
+                deadline,
                 state,
             },
         );
         store.limiter(|ctx: &mut InstanceCtx<F>| &mut ctx.limits);
         F::DEADLINE.begin(&mut store, clock_origin, budget);
-        let plugin = wasi::run_guest(
-            self.wasi_generations(),
-            F::instantiate(&self.bound, &mut store),
-        )
-        .await?;
+        let plugin = self
+            .run_until(deadline, F::instantiate(&self.bound, &mut store))
+            .await?;
         Ok((store, plugin))
     }
 }
@@ -572,6 +585,14 @@ impl<F: CommandFamily> FamilyRuntime<F> {
 pub(crate) fn describe<F: CommandFamily>(
     wasm: &[u8],
 ) -> Result<PluginDescriptor, ComponentLoadError> {
+    describe_within::<F>(wasm, DESCRIBE_TIMEOUT)
+}
+
+/// [`describe`] with `budget` for the guest to start and answer.
+pub(super) fn describe_within<F: CommandFamily>(
+    wasm: &[u8],
+    budget: Duration,
+) -> Result<PluginDescriptor, ComponentLoadError> {
     std::thread::scope(|scope| {
         scope
             .spawn(|| {
@@ -582,7 +603,7 @@ pub(crate) fn describe<F: CommandFamily>(
                         family: F::FLAVOR,
                         error,
                     })?;
-                runtime.block_on(describe_async::<F>(wasm))
+                runtime.block_on(describe_async::<F>(wasm, budget))
             })
             .join()
             .map_err(|_| HostLoadError::DescribePanicked(F::FLAVOR))?
@@ -591,6 +612,7 @@ pub(crate) fn describe<F: CommandFamily>(
 
 async fn describe_async<F: CommandFamily>(
     wasm: &[u8],
+    budget: Duration,
 ) -> Result<PluginDescriptor, ComponentLoadError> {
     let family = F::FLAVOR;
     let runtime = FamilyRuntime::<F>::new(engine::shared_async_engine(), wasm)?;
@@ -601,15 +623,17 @@ async fn describe_async<F: CommandFamily>(
             HostServices::disabled(),
             F::Content::default(),
             None,
-            DESCRIBE_TIMEOUT,
+            budget,
         )
         .await
-        .map_err(|error| HostLoadError::DescribeInstantiate { family, error })?;
-    let described = wasi::run_guest(
-        runtime.wasi_generations(),
-        F::call_describe(&plugin, &mut store),
-    )
-    .await;
+        .map_err(|error| HostLoadError::DescribeInstantiate {
+            family,
+            failure: error::classify_error(&error, false),
+        })?;
+    let deadline = store.data().deadline;
+    let described = runtime
+        .run_until(deadline, F::call_describe(&plugin, &mut store))
+        .await;
     let descriptor_json = described.map_err(|error| HostLoadError::DescribeFailed {
         family,
         failure: error::classify_error(&error, store.data().limits.memory_denied),
@@ -762,8 +786,10 @@ async fn exchange<F: CommandFamily>(
             )
         })?;
 
-    let call_result =
-        wasi::run_guest(generations, F::call_process(&plugin, &mut store, request)).await;
+    let deadline = store.data().deadline;
+    let call_result = runtime
+        .run_until(deadline, F::call_process(&plugin, &mut store, request))
+        .await;
     F::after_call(
         generations,
         &mut store,

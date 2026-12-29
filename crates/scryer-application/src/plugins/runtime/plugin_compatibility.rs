@@ -27,6 +27,11 @@ fn same_plugin_identity(installation: &PluginInstallation, descriptor: &PluginDe
                 && is_indexer_plugin_type(descriptor.plugin_type())))
 }
 
+/// Whether two descriptors say the same, in the form they are stored in.
+fn same_descriptor(left: &PluginDescriptor, right: &PluginDescriptor) -> AppResult<bool> {
+    Ok(persisted_plugin_descriptor_json(left)? == persisted_plugin_descriptor_json(right)?)
+}
+
 fn replacement_has_same_origin(
     installation: &PluginInstallation,
     resolved: &CatalogPluginResolution,
@@ -85,6 +90,14 @@ fn catalog_successor_for<'a>(
     candidates.next().is_none().then_some(successor)
 }
 
+/// An installed plugin that may run on this host.
+struct CheckedStoredPlugin {
+    /// What its component says about itself.
+    descriptor: PluginDescriptor,
+    /// The row with that descriptor, when the stored one differs.
+    refreshed: Option<PluginInstallation>,
+}
+
 impl AppUseCase {
     /// Repair one startup compatibility target, independently of routine
     /// auto-update policy. The caller journals the original row and digest.
@@ -103,14 +116,9 @@ impl AppUseCase {
         }
         if installation.source_kind != PluginSourceKind::Bundled
             && !installation_is_host_blocked(&installation)
-            && let Ok(current) = self
-                .load_runtime_plugin_for_installation(&installation)
-                .await
-            && self
-                .validate_plugin_compatibility(&installation, &current)
-                .await
-                .is_ok()
+            && let Ok(checked) = self.check_stored_plugin(&installation).await
         {
+            self.store_refreshed_descriptor(checked.refreshed).await?;
             return Ok(false);
         }
 
@@ -154,7 +162,7 @@ impl AppUseCase {
             .await?;
         let bytes = validated.persisted_wasm_bytes.clone();
         let (updated, runtime) = validated.into_updated_installation(installation.clone())?;
-        self.validate_plugin_compatibility(&installation, &runtime)
+        self.validate_replacement_component(&installation, runtime)
             .await?;
         self.services
             .customization
@@ -211,30 +219,110 @@ impl AppUseCase {
         )
     }
 
-    async fn validate_plugin_compatibility(
+    /// Check an installed plugin against its own component.
+    ///
+    /// Loading verifies the recorded digest, so the bytes are the ones that
+    /// were installed and what they say about themselves is the truth. The
+    /// stored descriptor is only a copy: a host that did not know a field yet
+    /// stored it without that field. Every check runs on the component's own
+    /// descriptor, and nothing is written here.
+    async fn check_stored_plugin(
         &self,
         installation: &PluginInstallation,
-        runtime: &RuntimePluginLoad,
-    ) -> AppResult<()> {
-        if !same_plugin_identity(installation, &runtime.descriptor) {
-            return Err(AppError::validation_refused(
-                crate::PluginReason::ComponentReplacementChangedPluginIdentity,
-                "Component replacement changed plugin identity",
-            ));
+    ) -> AppResult<CheckedStoredPlugin> {
+        let stored = self
+            .load_runtime_plugin_for_installation(installation)
+            .await?;
+        let descriptor = self
+            .checked_component_descriptor(installation, stored.wasm_bytes)
+            .await?;
+        if same_descriptor(&descriptor, &stored.descriptor)? {
+            return Ok(CheckedStoredPlugin {
+                descriptor,
+                refreshed: None,
+            });
         }
+        // The rest of what loading checked on the stored copy, so that the
+        // refreshed row loads too.
+        validate_downloaded_plugin_descriptor(
+            &installation.plugin_id,
+            &installation.plugin_type,
+            &installation.provider_type,
+            &installation_runtime_release(installation),
+            &descriptor,
+            installation.support_tier,
+            false,
+        )?;
+        let refreshed = PluginInstallation {
+            descriptor_json: Some(persisted_plugin_descriptor_json(&descriptor)?),
+            ..installation.clone()
+        };
+        Ok(CheckedStoredPlugin {
+            descriptor,
+            refreshed: Some(refreshed),
+        })
+    }
+
+    /// Store the row of a [`CheckedStoredPlugin`]. The component stays as it is.
+    async fn store_refreshed_descriptor(
+        &self,
+        refreshed: Option<PluginInstallation>,
+    ) -> AppResult<()> {
+        let Some(refreshed) = refreshed else {
+            return Ok(());
+        };
+        self.services
+            .customization
+            .plugin_installations
+            .update_plugin_installation(&refreshed, None)
+            .await?;
+        tracing::info!(
+            plugin_id = refreshed.plugin_id.as_str(),
+            version = refreshed.version.as_str(),
+            "stored plugin descriptor refreshed from its component"
+        );
+        Ok(())
+    }
+
+    /// Check a downloaded component before it replaces an installed one. Its
+    /// descriptor was read from the same bytes a moment ago, so a difference
+    /// here is a fault of the component.
+    async fn validate_replacement_component(
+        &self,
+        installation: &PluginInstallation,
+        replacement: RuntimePluginLoad,
+    ) -> AppResult<()> {
+        let descriptor = self
+            .checked_component_descriptor(installation, replacement.wasm_bytes)
+            .await?;
+        if same_descriptor(&descriptor, &replacement.descriptor)? {
+            Ok(())
+        } else {
+            Err(AppError::validation_refused(
+                crate::PluginReason::ComponentDescriptorDiffersPersistedMetadata,
+                "Component descriptor differs from its persisted metadata",
+            ))
+        }
+    }
+
+    /// Start a component and check what it says about itself against the
+    /// installation it belongs to.
+    async fn checked_component_descriptor(
+        &self,
+        installation: &PluginInstallation,
+        wasm_bytes: Vec<u8>,
+    ) -> AppResult<PluginDescriptor> {
         let loader = self.services.customization.plugin_descriptor_loader.clone();
-        let bytes = runtime.wasm_bytes.clone();
         let descriptor =
-            tokio::task::spawn_blocking(move || loader.validate_startup_component(&bytes))
+            tokio::task::spawn_blocking(move || loader.validate_startup_component(&wasm_bytes))
                 .await
                 .map_err(|error| {
                     AppError::Repository(format!("Component validation task failed: {error}"))
                 })??;
-        if serde_json::to_value(&descriptor).ok() != serde_json::to_value(&runtime.descriptor).ok()
-        {
+        if !same_plugin_identity(installation, &descriptor) {
             return Err(AppError::validation_refused(
-                crate::PluginReason::ComponentDescriptorDiffersPersistedMetadata,
-                "Component descriptor differs from its persisted metadata",
+                crate::PluginReason::ComponentReplacementChangedPluginIdentity,
+                "Component replacement changed plugin identity",
             ));
         }
         ensure_host_process_capability_allowed(&descriptor, installation.support_tier)?;
@@ -247,7 +335,7 @@ impl AppUseCase {
         .map_err(|message| {
             AppError::validation_refused(crate::PluginReason::DescriptorSdkIncompatible, message)
         })?;
-        Ok(())
+        Ok(descriptor)
     }
 
     /// The compatibility blocker standing in the way of a provider, if any.

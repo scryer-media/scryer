@@ -12,6 +12,7 @@ use std::time::Duration;
 use scryer_application::{AppError, RUNNABLE_WASI_TARGETS, WasiTarget};
 use scryer_plugin_sdk::command::{
     PluginCommand, PluginCommandRequest, PluginDownloadClientCommand, PluginListCommand,
+    PluginNotificationCommand, PluginSubtitleCommand,
 };
 use scryer_plugin_sdk::{
     ArchiveExtractionLimits, ArchivePluginFormat, ArchivePluginOperation,
@@ -35,22 +36,26 @@ use crate::wasmtime_host::archive_component_host::{
 use crate::wasmtime_host::archive_filesystem_limits::FilesystemLimits;
 use crate::wasmtime_host::download_client_component_host::{
     DownloadClientComponentInvocation, download_client_component_describe,
-    process_download_client_component,
+    process_download_client_component, validate_download_client_component,
 };
 use crate::wasmtime_host::engine;
-use crate::wasmtime_host::error::ComponentLoadError;
+use crate::wasmtime_host::error::{
+    ComponentLoadError, FailureDetail, FailureKind, HostLoadError, RunFailure,
+};
+use crate::wasmtime_host::family_host;
 use crate::wasmtime_host::held_payload::HeldPayloads;
 use crate::wasmtime_host::host_services::HostServices;
 use crate::wasmtime_host::list_component_host::{
-    ListComponentInvocation, list_component_describe, process_list_component,
+    ListComponentInvocation, ListFamily, list_component_describe, process_list_component,
+    validate_list_component,
 };
 use crate::wasmtime_host::notification_component_host::{
     NotificationComponentInvocation, notification_component_describe,
-    process_notification_component, tests as notification,
+    process_notification_component, tests as notification, validate_notification_component,
 };
 use crate::wasmtime_host::subtitle_component_host::{
     SubtitleComponentInvocation, process_subtitle_component, subtitle_component_describe,
-    tests as subtitle,
+    tests as subtitle, validate_subtitle_component,
 };
 
 fn built(component: &str, target: WasiTarget) -> Vec<u8> {
@@ -525,6 +530,208 @@ async fn every_build_of_the_async_archive_guest_ends_at_its_deadline() {
             );
             assert_eq!(left, 0);
         }
+    }
+}
+
+/// Far more than any guest here needs to be ended, so that one that is not
+/// fails its test instead of hanging it.
+const NEVER_ENDED: Duration = Duration::from_mins(5);
+
+/// Every family whose instance serves one call ends a guest that waits.
+#[tokio::test(flavor = "multi_thread")]
+async fn every_build_of_a_guest_that_waits_ends_at_its_deadline() {
+    // The time to compile the module also counts, and is not what is tested.
+    fn short_spec(
+        component: &str,
+        target: WasiTarget,
+        compile: fn(&[u8]) -> Result<(), ComponentLoadError>,
+    ) -> PluginInstanceSpec {
+        let spec = PluginInstanceSpec {
+            timeout: Duration::from_millis(500),
+            ..spec(component, target)
+        };
+        compile(&spec.wasm).unwrap();
+        spec
+    }
+
+    let mut waiting_send = notification::send_request();
+    let PluginCommand::Notification(PluginNotificationCommand::Send(send)) =
+        &mut waiting_send.command
+    else {
+        panic!("the fixture request sends a notification");
+    };
+    send.summary_title = "wait".to_string();
+    let mut waiting_search = subtitle::search_command_request();
+    let PluginCommand::Subtitle(PluginSubtitleCommand::Search(search)) =
+        &mut waiting_search.command
+    else {
+        panic!("the fixture request searches for subtitles");
+    };
+    search.title = "wait".to_string();
+
+    for target in RUNNABLE_WASI_TARGETS {
+        let list = short_spec("list", *target, validate_list_component);
+        let channel = short_spec("notification", *target, validate_notification_component);
+        let client = short_spec(
+            "download_client",
+            *target,
+            validate_download_client_component,
+        );
+        let subtitles = short_spec("subtitle", *target, validate_subtitle_component);
+        let calls = async {
+            [
+                process_list_component(
+                    &list,
+                    PluginCommandRequest::new(PluginCommand::List(PluginListCommand::Fetch(
+                        ListPluginFetchRequest {
+                            source_type: "wait".to_string(),
+                            params: Default::default(),
+                            credential: None,
+                            page_cursor: None,
+                            since_fingerprint: None,
+                        },
+                    ))),
+                    HeldPayloads::default(),
+                    ListComponentInvocation {
+                        plugin_id: "waits",
+                        plugin_version: "1.0.0",
+                        operation: "test",
+                    },
+                )
+                .await,
+                process_notification_component(
+                    &channel,
+                    waiting_send.clone(),
+                    HeldPayloads::default(),
+                    NotificationComponentInvocation {
+                        plugin_id: "waits",
+                        plugin_version: "1.0.0",
+                        operation: "test",
+                    },
+                )
+                .await,
+                process_download_client_component(
+                    &client,
+                    PluginCommandRequest::new(PluginCommand::DownloadClient(
+                        PluginDownloadClientCommand::Status,
+                    )),
+                    None,
+                    DownloadClientComponentInvocation {
+                        plugin_id: "waits",
+                        plugin_version: "1.0.0",
+                        operation: "test",
+                    },
+                )
+                .await,
+                process_subtitle_component(
+                    &subtitles,
+                    waiting_search.clone(),
+                    HeldPayloads::default(),
+                    SubtitleComponentInvocation {
+                        plugin_id: "waits",
+                        plugin_version: "1.0.0",
+                        operation: "test",
+                    },
+                )
+                .await,
+            ]
+        };
+        let answers = tokio::time::timeout(NEVER_ENDED, calls)
+            .await
+            .unwrap_or_else(|_| panic!("{}: a guest was not ended", target.as_str()));
+        for answer in answers {
+            let Err(AppError::Repository(message)) = answer else {
+                panic!("{}: {answer:?}", target.as_str());
+            };
+            assert!(
+                message.contains("waits@1.0.0 timed out during test after 500ms"),
+                "{}: {message}",
+                target.as_str()
+            );
+        }
+    }
+}
+
+/// A list provider that waits a day on a clock, while it starts or when it is
+/// asked for its descriptor. A Preview 2 guest can wait in both; a Preview 3
+/// one that tried would trap, since neither is `async`.
+fn waits_before_it_describes(while_starting: bool) -> Vec<u8> {
+    let (start, describe) = if while_starting {
+        ("(start $wait)", "")
+    } else {
+        ("", "(call $wait)")
+    };
+    wat::parse_str(format!(
+        r#"(component
+  (import "wasi:io/poll@0.2.0" (instance $poll
+    (export "pollable" (type $pollable (sub resource)))
+    (export "[method]pollable.block" (func (param "self" (borrow $pollable))))))
+  (alias export $poll "pollable" (type $pollable))
+  (import "wasi:clocks/monotonic-clock@0.2.0" (instance $clock
+    (alias outer 1 $pollable (type $outer))
+    (export "pollable" (type $pollable (eq $outer)))
+    (export "subscribe-duration" (func (param "when" u64) (result (own $pollable))))))
+  (type $error (enum "failed" "cancelled" "invalid-response"))
+  (export $errorX "invocation-error" (type $error))
+  (core func $subscribe (canon lower (func $clock "subscribe-duration")))
+  (core func $block (canon lower (func $poll "[method]pollable.block")))
+  (core module $main
+    (import "wasi" "subscribe" (func $subscribe (param i64) (result i32)))
+    (import "wasi" "block" (func $block (param i32)))
+    (memory (export "memory") 1)
+    (func (export "realloc") (param i32 i32 i32 i32) (result i32) (i32.const 1024))
+    (func $wait (call $block (call $subscribe (i64.const 86400000000000))))
+    {start}
+    (func (export "describe") (result i32) {describe} (i32.const 0))
+    (func (export "process") (param i32 i32) (result i32) (i32.const 0)))
+  (core instance $main (instantiate $main (with "wasi" (instance
+    (export "subscribe" (func $subscribe)) (export "block" (func $block))))))
+  (alias core export $main "memory" (core memory $memory))
+  (alias core export $main "realloc" (core func $realloc))
+  (func (export "describe") (result (list u8))
+    (canon lift (core func $main "describe") (memory $memory)))
+  (func (export "process") (param "request" (list u8))
+      (result (result (list u8) (error $errorX)))
+    (canon lift (core func $main "process")
+      (memory $memory) (realloc $realloc))))"#
+    ))
+    .expect("the component assembles")
+}
+
+/// The host asks every installed plugin for its descriptor when it starts, so
+/// a guest that never answers must not hold it up.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_guest_that_waits_before_it_describes_itself_ends_at_its_deadline() {
+    for while_starting in [true, false] {
+        let wasm = waits_before_it_describes(while_starting);
+        // The time to compile the module also counts, and is not what is tested.
+        validate_list_component(&wasm).unwrap();
+        let described = tokio::task::spawn_blocking(move || {
+            family_host::describe_within::<ListFamily>(&wasm, Duration::from_millis(500))
+        });
+        let error = tokio::time::timeout(NEVER_ENDED, described)
+            .await
+            .expect("the guest is ended")
+            .unwrap()
+            .unwrap_err();
+        let ComponentLoadError::Host(error) = error else {
+            panic!("{error}");
+        };
+        let failure = match &*error {
+            HostLoadError::DescribeInstantiate { failure, .. } if while_starting => failure,
+            HostLoadError::DescribeFailed { failure, .. } if !while_starting => failure,
+            other => panic!("while starting: {while_starting}: {other}"),
+        };
+        assert!(
+            matches!(
+                failure,
+                RunFailure {
+                    kind: FailureKind::Timeout,
+                    detail: FailureDetail::DeadlineExceeded,
+                }
+            ),
+            "{failure:?}"
+        );
     }
 }
 
