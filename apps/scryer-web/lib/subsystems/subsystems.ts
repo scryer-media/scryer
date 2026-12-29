@@ -1,4 +1,8 @@
-import type { SettingsSection, ViewId } from "@/components/root/types";
+import type {
+  SettingsSection,
+  ViewId,
+  WantedSection,
+} from "@/components/root/types";
 
 /**
  * Parts of Scryer an administrator can hide in the web app for the whole
@@ -24,6 +28,8 @@ export type SubsystemDefinition = {
   settingsSections: readonly SettingsSection[];
   /** Top-level views that belong to it. */
   views: readonly ViewId[];
+  /** Tabs of the Wanted page that belong to it. */
+  wantedSections: readonly WantedSection[];
   /** Route commands (command palette and search) that open it. */
   routeCommandIds: readonly string[];
 };
@@ -34,6 +40,7 @@ export const SUBSYSTEM_REGISTRY: readonly SubsystemDefinition[] = [
     labelKey: "settings.subtitles",
     settingsSections: ["subtitles"],
     views: [],
+    wantedSections: ["subtitles"],
     routeCommandIds: ["settings-subtitles", "wanted-subtitles"],
   },
   {
@@ -45,6 +52,7 @@ export const SUBSYSTEM_REGISTRY: readonly SubsystemDefinition[] = [
       "posterOverlaySync",
     ],
     views: [],
+    wantedSections: [],
     routeCommandIds: ["settings-poster-overlays"],
   },
   {
@@ -52,6 +60,7 @@ export const SUBSYSTEM_REGISTRY: readonly SubsystemDefinition[] = [
     labelKey: "transcoding.title",
     settingsSections: ["transcoding"],
     views: [],
+    wantedSections: [],
     routeCommandIds: ["settings-transcoding"],
   },
   {
@@ -59,6 +68,7 @@ export const SUBSYSTEM_REGISTRY: readonly SubsystemDefinition[] = [
     labelKey: "settings.postProcessing",
     settingsSections: ["post-processing"],
     views: [],
+    wantedSections: [],
     routeCommandIds: ["settings-post-processing"],
   },
   {
@@ -66,6 +76,7 @@ export const SUBSYSTEM_REGISTRY: readonly SubsystemDefinition[] = [
     labelKey: "nav.lists",
     settingsSections: [],
     views: ["lists"],
+    wantedSections: [],
     routeCommandIds: ["lists", "lists-exclusions"],
   },
   {
@@ -73,6 +84,7 @@ export const SUBSYSTEM_REGISTRY: readonly SubsystemDefinition[] = [
     labelKey: "settings.proxies",
     settingsSections: ["proxies"],
     views: [],
+    wantedSections: [],
     routeCommandIds: ["settings-proxies"],
   },
 ];
@@ -115,6 +127,38 @@ export function isSettingsSectionHidden(
 /** Whether a top-level view belongs to a hidden subsystem. */
 export function isViewHidden(view: ViewId, hidden: HiddenSubsystems): boolean {
   return anyHidden(hidden, (definition) => definition.views.includes(view));
+}
+
+/** Whether a tab of the Wanted page belongs to a hidden subsystem. */
+export function isWantedSectionHidden(
+  section: WantedSection,
+  hidden: HiddenSubsystems,
+): boolean {
+  return anyHidden(hidden, (definition) =>
+    definition.wantedSections.includes(section),
+  );
+}
+
+/**
+ * Whether an address opens a page of a hidden subsystem. The settings and
+ * wanted sections count only on the view they belong to: a route carries a
+ * default for each of them on every other view.
+ */
+export function isRouteHidden(
+  route: {
+    view: ViewId;
+    settingsSection: SettingsSection;
+    wantedSection: WantedSection;
+  },
+  hidden: HiddenSubsystems,
+): boolean {
+  return (
+    isViewHidden(route.view, hidden) ||
+    (route.view === "settings" &&
+      isSettingsSectionHidden(route.settingsSection, hidden)) ||
+    (route.view === "wanted" &&
+      isWantedSectionHidden(route.wantedSection, hidden))
+  );
 }
 
 /** Whether a route command opens a hidden subsystem. */

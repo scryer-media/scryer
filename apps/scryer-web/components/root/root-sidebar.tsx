@@ -112,6 +112,7 @@ import { useTranscodingAvailable } from "@/lib/hooks/use-transcoding-available";
 import {
   isSettingsSectionHidden,
   isViewHidden,
+  isWantedSectionHidden,
 } from "@/lib/subsystems/subsystems";
 import { useHiddenSubsystems } from "@/lib/subsystems/use-subsystems";
 import { TRANSCODING_TABS } from "@/components/views/settings/transcoding/transcoding-tabs";
@@ -1209,9 +1210,9 @@ function RootSidebarContent({
   );
   const visibleWantedSubPages = React.useMemo(
     () =>
-      hiddenSubsystems.has("SUBTITLES")
-        ? WANTED_SUB_PAGES.filter((entry) => entry.id !== "subtitles")
-        : WANTED_SUB_PAGES,
+      WANTED_SUB_PAGES.filter(
+        (entry) => !isWantedSectionHidden(entry.id, hiddenSubsystems),
+      ),
     [hiddenSubsystems],
   );
 

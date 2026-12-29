@@ -46,6 +46,7 @@ import { useNavigationBadges } from "@/lib/hooks/use-navigation-badges";
 import { useAutoBackupNotice } from "@/lib/hooks/use-auto-backup-notice";
 import { useConfigStepUp } from "@/lib/hooks/use-config-step-up";
 import { useTranscodingAvailable } from "@/lib/hooks/use-transcoding-available";
+import { isRouteHidden } from "@/lib/subsystems/subsystems";
 import { useHiddenSubsystems } from "@/lib/subsystems/use-subsystems";
 
 import { TranslateContext } from "@/lib/context/translate-context";
@@ -1728,6 +1729,33 @@ function AuthenticatedHomePage({
     routeIsCanonical,
     titleFilesRoute,
     view,
+  ]);
+
+  // Nor is a page of a feature turned off for the instance. The landing route
+  // never belongs to one, so this cannot bounce.
+  useEffect(() => {
+    if (
+      !routeIsCanonical ||
+      !isRouteHidden({ view, settingsSection, wantedSection }, hiddenSubsystems)
+    ) {
+      return;
+    }
+    navigate(
+      buildViewPath(
+        accessibleDefaultRoute.view,
+        accessibleDefaultRoute.settingsSection,
+        accessibleDefaultRoute.contentSettingsSection,
+      ),
+      { replace: true },
+    );
+  }, [
+    accessibleDefaultRoute,
+    hiddenSubsystems,
+    navigate,
+    routeIsCanonical,
+    settingsSection,
+    view,
+    wantedSection,
   ]);
 
   useEffect(() => {
