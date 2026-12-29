@@ -259,7 +259,9 @@ export const CompactTitleTable = React.memo(function CompactTitleTable({
   const titleTableMinWidthRem = selectedDrawerMode
     ? null
     : 3 +
-      16 +
+      // The name truncates, so it gives way first: this leaves Size in view
+      // on the movie table beside the open side panel.
+      12.5 +
       (showYearColumn ? 4.75 : 0) +
       (showLibraryColumn ? 7 : 0) +
       (showMonitoredColumn ? 4 : 0) +
