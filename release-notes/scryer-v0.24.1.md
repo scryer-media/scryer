@@ -24,7 +24,7 @@ These changes are relative to v0.24.0 and cover `scryer-v0.24.0..13a6ba202`.
 
 ## Upgrade notes
 
-- **Everyone signs in again once after the upgrade.** Sessions no longer carry permissions, so a permission or group change applies at once without ending a user's sessions.
+- **Everyone signs in again once after the upgrade.** A user's permissions are now looked up on every request instead of being fixed when they sign in, so a permission or group change applies at once and no longer signs the user out.
 - **The database upgrade converts stored data.** Title settings move out of the tags column into their own columns and rows, and acquisition options, discovery content ratings and indexer data are converted the same way. On SQLite one step rewrites the history table. The start-up upgrade screen names the running step and shows its row progress. When some old tags cannot be fully carried, the log names up to the first 50 titles.
 - Three passes run in the background after the first start: compressing stored rule sources, recording the audio languages of files already analysed, and moving failed analysis attempts to their own table. An interrupted pass continues at the next start.
 - Compiled plugin code is cleared once and rebuilt as each plugin next loads.
