@@ -66,7 +66,7 @@ impl PlannedSourceFormat {
 }
 
 /// A video encoder a pass may name: AV1, HEVC and H.264.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PlannedEncoder {
     SvtAv1,
@@ -3567,19 +3567,35 @@ fn added_stereo_languages(
 
 /// Encoders a worker can run, as its check-in reports them.
 pub(crate) fn worker_offers(check_in: &WorkerCheckIn, encoder: PlannedEncoder) -> bool {
-    let name = encoder.ffmpeg_name();
     if encoder.is_software() {
-        !check_in.hardware_only
-            && check_in
-                .ffmpeg
-                .encoders
-                .iter()
-                .any(|offered| offered == name)
+        !check_in.hardware_only && EncoderSet::named(&check_in.ffmpeg.encoders).contains(encoder)
     } else {
-        check_in
-            .hardware_encoders_passed
-            .iter()
-            .any(|passed| passed == name)
+        EncoderSet::named(&check_in.hardware_encoders_passed).contains(encoder)
+    }
+}
+
+/// The encoders a worker's list names. A worker reports encoders by
+/// ffmpeg's names, among them ones no pass names; this is the one reading
+/// of such a list, and nothing past it compares a name.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct EncoderSet(u32);
+
+impl EncoderSet {
+    pub(crate) fn named<'a>(names: impl IntoIterator<Item = &'a String>) -> Self {
+        Self(
+            names
+                .into_iter()
+                .filter_map(|name| PlannedEncoder::from_ffmpeg_name(name))
+                .fold(0, |set, encoder| set | Self::bit(encoder)),
+        )
+    }
+
+    pub(crate) fn contains(self, encoder: PlannedEncoder) -> bool {
+        self.0 & Self::bit(encoder) != 0
+    }
+
+    fn bit(encoder: PlannedEncoder) -> u32 {
+        1 << encoder as u32
     }
 }
 
@@ -3623,8 +3639,8 @@ pub fn lists_field_filters(capabilities: &WorkerFfmpegCapabilities) -> bool {
 /// field treatments'.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct EncoderDepths {
-    depths: BTreeMap<String, Vec<u8>>,
-    dolby_vision: BTreeSet<String>,
+    depths: BTreeMap<PlannedEncoder, Vec<u8>>,
+    dolby_vision: BTreeSet<PlannedEncoder>,
     tone_maps: bool,
     treats_fields: bool,
 }
@@ -3635,12 +3651,15 @@ impl EncoderDepths {
         Self {
             depths: encoders
                 .iter()
-                .map(|detail| (detail.name.clone(), detail.bit_depths.clone()))
+                .filter_map(|detail| {
+                    let encoder = PlannedEncoder::from_ffmpeg_name(&detail.name)?;
+                    Some((encoder, detail.bit_depths.clone()))
+                })
                 .collect(),
             dolby_vision: encoders
                 .iter()
                 .filter(|detail| detail.dolby_vision)
-                .map(|detail| detail.name.clone())
+                .filter_map(|detail| PlannedEncoder::from_ffmpeg_name(&detail.name))
                 .collect(),
             tone_maps: lists_tone_map_filters(capabilities),
             treats_fields: lists_field_filters(capabilities),
@@ -3678,13 +3697,13 @@ impl EncoderDepths {
 
     fn writes(&self, encoder: PlannedEncoder, depth: u8) -> bool {
         self.depths
-            .get(encoder.ffmpeg_name())
+            .get(&encoder)
             .is_some_and(|depths| depths.contains(&depth))
     }
 
     /// Whether the worker's ffmpeg lists the encoder's Dolby Vision option.
     fn writes_dolby_vision(&self, encoder: PlannedEncoder) -> bool {
-        encoder.writes_dolby_vision() && self.dolby_vision.contains(encoder.ffmpeg_name())
+        encoder.writes_dolby_vision() && self.dolby_vision.contains(&encoder)
     }
 
     /// These depths, as if every listed encoder also listed its Dolby Vision
@@ -3693,7 +3712,7 @@ impl EncoderDepths {
     pub fn with_every_dolby_vision(&self) -> Self {
         Self {
             depths: self.depths.clone(),
-            dolby_vision: self.depths.keys().cloned().collect(),
+            dolby_vision: self.depths.keys().copied().collect(),
             tone_maps: self.tone_maps,
             treats_fields: self.treats_fields,
         }
@@ -3792,8 +3811,9 @@ pub fn choose_encoder_for(
             .filter(|_| !encoder.is_software())
             .map(|proven| {
                 proven
-                    .get(encoder.ffmpeg_name())
-                    .is_some_and(|depths| depths.contains(&depth))
+                    .iter()
+                    .find(|(name, _)| PlannedEncoder::from_ffmpeg_name(name) == Some(encoder))
+                    .is_some_and(|(_, depths)| depths.contains(&depth))
             })
     };
     let depth_fits = |encoder: PlannedEncoder| {
@@ -3929,10 +3949,7 @@ impl RunChoices {
             // (VideoToolbox's `-q:v` is Apple silicon only); the worker's
             // probe encodes in it.
             hardware_quality: encoder.is_some_and(|encoder| {
-                check_in
-                    .proven_quality
-                    .iter()
-                    .any(|name| name == encoder.ffmpeg_name())
+                EncoderSet::named(&check_in.proven_quality).contains(encoder)
                     && (encoder.is_nvenc() || reads_field(check_in, fields::RATE_QUALITY))
             }),
             scryer_ffmpeg: check_in.ffmpeg.fork_level.is_some(),
@@ -5299,11 +5316,15 @@ mod tests {
         assert_ne!(CapabilityKey::of(&unbuffered), CapabilityKey::of(&buffered));
     }
 
+    fn encoder_named(name: &str) -> PlannedEncoder {
+        PlannedEncoder::from_ffmpeg_name(name).expect("an encoder a pass names")
+    }
+
     fn depths(listed: &[(&str, &[u8])]) -> EncoderDepths {
         EncoderDepths {
             depths: listed
                 .iter()
-                .map(|(name, depths)| (name.to_string(), depths.to_vec()))
+                .map(|(name, depths)| (encoder_named(name), depths.to_vec()))
                 .collect(),
             dolby_vision: BTreeSet::new(),
             tone_maps: true,
@@ -6184,8 +6205,8 @@ mod tests {
         let mut check_in = check_in_offering(&["libx265"], &["hevc_nvenc"]);
         check_in.pass_fields = fields::ALL.iter().map(|field| field.to_string()).collect();
         let mut listed = depths(&[("libx265", &[8, 10]), ("hevc_nvenc", &[8, 10])]);
-        listed.dolby_vision.insert("libx265".into());
-        listed.dolby_vision.insert("hevc_nvenc".into());
+        listed.dolby_vision.insert(encoder_named("libx265"));
+        listed.dolby_vision.insert(encoder_named("hevc_nvenc"));
         // 8.1, profile 7 over its HDR10 base layer, 8.4 over HLG and 8.2
         // over SDR become profile 8; profile 5 stays profile 5.
         for (stream, profile, dual) in [
@@ -6406,12 +6427,12 @@ mod tests {
         let mut dolby = av1(small);
         dolby.video.as_mut().unwrap().dolby_vision = true;
         let mut listed = depths(&[("libsvtav1", &[8, 10]), ("libaom-av1", &[8, 10])]);
-        listed.dolby_vision.insert("libsvtav1".into());
+        listed.dolby_vision.insert(encoder_named("libsvtav1"));
         assert_eq!(
             choose_encoder(&dolby, &both, Some(&listed)).flatten(),
             Some(PlannedEncoder::SvtAv1)
         );
-        listed.dolby_vision.insert("libaom-av1".into());
+        listed.dolby_vision.insert(encoder_named("libaom-av1"));
         assert_eq!(
             choose_encoder(&dolby, &both, Some(&listed)).flatten(),
             Some(PlannedEncoder::Aom)
@@ -6528,14 +6549,14 @@ mod tests {
         // Nothing lists the option: nothing runs it.
         assert_eq!(choose_encoder(&plan, &check_in, Some(&listed)), None);
         // A hardware encoder that lists it is still not one that writes it.
-        listed.dolby_vision.insert("av1_nvenc".into());
+        listed.dolby_vision.insert(encoder_named("av1_nvenc"));
         assert_eq!(choose_encoder(&plan, &check_in, Some(&listed)), None);
-        listed.dolby_vision.insert("libaom-av1".into());
+        listed.dolby_vision.insert(encoder_named("libaom-av1"));
         assert_eq!(
             choose_encoder(&plan, &check_in, Some(&listed)),
             Some(Some(PlannedEncoder::Aom))
         );
-        listed.dolby_vision.insert("libsvtav1".into());
+        listed.dolby_vision.insert(encoder_named("libsvtav1"));
         assert_eq!(
             choose_encoder(&plan, &check_in, Some(&listed)),
             Some(Some(PlannedEncoder::SvtAv1))

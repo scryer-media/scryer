@@ -18265,7 +18265,7 @@ const nl: LocaleDictionary = {
   "optical.place.worker":
     "Wat van de schijf wordt gelezen, blijft op de worker die hem leest. Die maakt de titels en stuurt alleen die naar Scryer.",
   "optical.place.profileEncodes":
-    "Wat van de schijf wordt gelezen, wordt naar Scryer gestuurd, omdat de worker die hem leest de titels niet met het kwaliteitsprofiel kan coderen.",
+    "Wat van de schijf wordt gelezen, wordt naar Scryer gestuurd, omdat de worker die hem leest de titels niet met het kwaliteitsprofiel kan coderen en ze ook niet kan maken zodat een andere worker ze codeert.",
   "optical.place.discFormat":
     "De hele schijf wordt naar Scryer gestuurd, omdat het een dvd is.",
   "optical.place.titlesNotChosen":

@@ -213,7 +213,8 @@ pub enum OpticalDiscPlaceValue {
     /// In Scryer's scratch: the worker sends every file it read.
     Scryer,
     /// On the worker that read it, which makes the titles from its own copy
-    /// and sends only those.
+    /// and sends only those. A title it cannot encode with the quality
+    /// profile is encoded by another worker once Scryer has it.
     Worker,
 }
 
@@ -224,7 +225,8 @@ pub enum OpticalDiscPlaceValue {
 #[graphql(name = "OpticalUploadReason")]
 pub enum OpticalUploadReasonValue {
     /// The quality profile encodes the titles, and the worker that reads the
-    /// disc cannot encode them from its own copy.
+    /// disc can neither encode them from its own copy nor copy them from it
+    /// for another worker to encode.
     #[graphql(name = "OPTICAL_UPLOAD_PROFILE_ENCODES")]
     ProfileEncodes,
     /// A DVD's titles are copied from the disc folder Scryer has.

@@ -16334,7 +16334,7 @@ const zh_CN: LocaleDictionary = {
   "optical.place.worker":
     "从光盘读取的内容保留在读取它的工作节点上。该节点制作标题，并且只将标题发送到 Scryer。",
   "optical.place.profileEncodes":
-    "由于读取光盘的工作节点无法按质量配置文件对标题进行编码，从光盘读取的内容将发送到 Scryer。",
+    "由于读取光盘的工作节点既无法按质量配置文件对标题进行编码，也无法制作标题供其他工作节点编码，从光盘读取的内容将发送到 Scryer。",
   "optical.place.discFormat": "由于这是 DVD，整张光盘将发送到 Scryer。",
   "optical.place.titlesNotChosen":
     "由于读取前未选择标题，整张光盘将发送到 Scryer。",

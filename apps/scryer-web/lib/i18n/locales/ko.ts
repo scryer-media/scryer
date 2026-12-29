@@ -17748,7 +17748,7 @@ const ko: LocaleDictionary = {
   "optical.place.worker":
     "디스크에서 읽은 내용은 읽은 워커에 남습니다. 그 워커가 타이틀을 만들어 타이틀만 Scryer로 보냅니다.",
   "optical.place.profileEncodes":
-    "디스크를 읽는 워커가 품질 프로필로 타이틀을 인코딩할 수 없어 디스크에서 읽은 내용을 Scryer로 보냅니다.",
+    "디스크를 읽는 워커가 품질 프로필로 타이틀을 인코딩할 수도 없고 다른 워커가 인코딩할 타이틀을 만들 수도 없어 디스크에서 읽은 내용을 Scryer로 보냅니다.",
   "optical.place.discFormat": "DVD이므로 디스크 전체를 Scryer로 보냅니다.",
   "optical.place.titlesNotChosen":
     "읽기 전에 선택한 타이틀이 없으므로 디스크 전체를 Scryer로 보냅니다.",

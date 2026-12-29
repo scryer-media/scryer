@@ -18520,7 +18520,7 @@ const ro: LocaleDictionary = {
   "optical.place.worker":
     "Ce se citește de pe disc rămâne pe lucrătorul care îl citește. Acesta creează titlurile și le trimite doar pe ele către Scryer.",
   "optical.place.profileEncodes":
-    "Ce se citește de pe disc este trimis către Scryer, deoarece lucrătorul care îl citește nu poate codifica titlurile cu profilul de calitate.",
+    "Ce se citește de pe disc este trimis către Scryer, deoarece lucrătorul care îl citește nu poate nici să codifice titlurile cu profilul de calitate, nici să le creeze pentru ca alt lucrător să le codifice.",
   "optical.place.discFormat":
     "Întregul disc este trimis către Scryer, deoarece este un DVD.",
   "optical.place.titlesNotChosen":

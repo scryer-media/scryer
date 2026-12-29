@@ -18376,7 +18376,7 @@ const pt_BR: LocaleDictionary = {
   "optical.place.worker":
     "O que é lido do disco fica no worker que o lê. Ele cria os títulos e envia somente eles ao Scryer.",
   "optical.place.profileEncodes":
-    "O que é lido do disco é enviado ao Scryer porque o worker que o lê não consegue codificar os títulos com o perfil de qualidade.",
+    "O que é lido do disco é enviado ao Scryer porque o worker que o lê não consegue codificar os títulos com o perfil de qualidade nem criá-los para que outro worker os codifique.",
   "optical.place.discFormat":
     "O disco inteiro é enviado ao Scryer porque é um DVD.",
   "optical.place.titlesNotChosen":

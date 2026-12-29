@@ -96,16 +96,21 @@ then, and `discUploadReason` is null.
 
 - `WORKER`: what is read stays on the worker that read it. That worker copies
   or encodes each title and sends only the results to Scryer, piece by
-  piece. This is so when the disc is a Blu-ray or UHD, its titles were
-  chosen before the read, and the worker is given transcode jobs, can do what
-  the title's transcode profile asks and has room for it. No setting
-  sends such titles to another worker. An encode follows that worker's
-  schedule and the pause switch. No new previews are made then once the read
+  piece. A worker that cannot encode with the title's transcode profile
+  copies each title's streams instead, and once Scryer has the title
+  another worker encodes it from there. This is so when the disc is a
+  Blu-ray or UHD, its titles were chosen before the read, and the worker is
+  given transcode jobs, can encode or copy the titles and has room for them.
+  A worker that can encode the titles does so: no setting sends them to
+  another worker. An encode follows the schedule of the worker that runs it
+  and the pause switch. No new previews are made then once the read
   has started; the menu still comes, as that worker draws it (step 7). The titles wait for that
-  one worker whenever it is away.
+  one worker whenever it is away, except a title it has already copied to
+  Scryer.
 - `SCRYER`: what is read is sent to Scryer, and any worker can go on from
   there. `discUploadReason` says why: `OPTICAL_UPLOAD_PROFILE_ENCODES` (the
-  worker cannot encode the titles with the profile from its own copy),
+  worker can neither encode the titles with the profile from its own copy
+  nor copy them for another worker to encode),
   `OPTICAL_UPLOAD_DISC_FORMAT` (a DVD), `OPTICAL_UPLOAD_TITLES_NOT_CHOSEN`,
   `OPTICAL_UPLOAD_WORKER_TOO_OLD` (update the worker),
   `OPTICAL_UPLOAD_WORKER_CANNOT_COPY` (the worker cannot copy a title's

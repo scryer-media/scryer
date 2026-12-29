@@ -17957,7 +17957,7 @@ const cs: LocaleDictionary = {
   "optical.place.worker":
     "To, co se z disku přečte, zůstává na workeru, který ho čte. Ten vytvoří tituly a do Scryeru pošle jen je.",
   "optical.place.profileEncodes":
-    "To, co se z disku přečte, se posílá do Scryeru, protože worker, který ho čte, neumí tituly překódovat podle profilu kvality.",
+    "To, co se z disku přečte, se posílá do Scryeru, protože worker, který ho čte, neumí tituly překódovat podle profilu kvality ani je vytvořit, aby je překódoval jiný worker.",
   "optical.place.discFormat":
     "Celý disk se posílá do Scryeru, protože jde o DVD.",
   "optical.place.titlesNotChosen":

@@ -988,8 +988,8 @@ impl AppUseCase {
 
     /// Where a read leaves what it reads, the whole disc or the clip
     /// stretches the chosen titles play: on the worker that reads it whenever
-    /// that worker can make the titles from it, else with Scryer, and then
-    /// why. A title MakeMKV writes as a file of its own is always sent, for no
+    /// that worker can make the titles from it, whether it encodes them or
+    /// another worker does, else with Scryer, and then why. A title MakeMKV writes as a file of its own is always sent, for no
     /// reason: that file is the title, and nothing is made from it.
     pub(crate) async fn optical_disc_place(
         &self,
@@ -1043,14 +1043,14 @@ impl AppUseCase {
                 ));
             }
         } else {
-            use crate::transcoding::jobs::plan;
-            // Its titles are encoded where the disc is, by that worker.
-            let needs = plan::EncoderNeeds::least_of(profile)?;
-            let depths = self.transcode_queue().encoder_depths(&row.worker_id);
-            let encodes = self.worker_makes_titles(&row.worker_id)
-                && plan::choose_encoder_for(needs.as_ref(), check_in, depths.as_deref()).is_some();
-            if !encodes {
-                return Ok(OpticalPlace::uploaded(OpticalUploadReason::ProfileEncodes));
+            use crate::transcoding::jobs::HeldTitleWork;
+            // Its titles are encoded where the disc is, by that worker, or are
+            // copied there and encoded by another: only the title crosses.
+            match self.held_title_work(&row.worker_id, check_in, profile)? {
+                HeldTitleWork::Encodes | HeldTitleWork::Copies => {}
+                HeldTitleWork::Neither => {
+                    return Ok(OpticalPlace::uploaded(OpticalUploadReason::ProfileEncodes));
+                }
             }
             // It makes each title's file beside what it read.
             let room = read.title_room().is_none_or(|room| {

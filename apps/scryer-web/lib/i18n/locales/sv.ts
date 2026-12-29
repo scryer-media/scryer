@@ -18214,7 +18214,7 @@ const sv: LocaleDictionary = {
   "optical.place.worker":
     "Det som läses från skivan stannar på arbetaren som läser den. Den skapar titlarna och skickar bara dem till Scryer.",
   "optical.place.profileEncodes":
-    "Det som läses från skivan skickas till Scryer eftersom arbetaren som läser den inte kan koda titlarna med kvalitetsprofilen.",
+    "Det som läses från skivan skickas till Scryer eftersom arbetaren som läser den varken kan koda titlarna med kvalitetsprofilen eller skapa dem så att en annan arbetare kan koda dem.",
   "optical.place.discFormat":
     "Hela skivan skickas till Scryer eftersom det är en DVD.",
   "optical.place.titlesNotChosen":

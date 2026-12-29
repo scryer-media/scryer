@@ -482,8 +482,14 @@ async fn a_disc_is_sent_only_when_its_worker_cannot_make_the_titles() {
     let quick = f.worker("Quick", hardware_only_worker()).await;
     let unable = f.worker("Unable", without_encoders()).await;
     let newer = f.worker("Newer", software_worker()).await;
+    // It takes only encodes on its hardware, and its hardware has no encoder.
+    let neither = WorkerCheckIn {
+        hardware_encoders_passed: vec![],
+        ..hardware_only_worker()
+    };
+    let neither = f.worker("Neither", neither).await;
     let analysis = scryer_media_types::ANALYSIS_REVISION;
-    for worker in [&maker, &quick, &unable] {
+    for worker in [&maker, &quick, &unable, &neither] {
         says_it_makes(&f, worker, true, Some(analysis));
     }
     says_it_makes(&f, &newer, true, Some(analysis + 1));
@@ -537,8 +543,10 @@ async fn a_disc_is_sent_only_when_its_worker_cannot_make_the_titles() {
         place(&able, BluRay, &remux, true, same).await,
         OpticalPlace::WORKER
     );
-    // A worker that takes only encodes on its hardware makes titles too.
-    for worker in [&maker, &quick] {
+    // A worker that takes only encodes on its hardware makes titles too, and
+    // one that cannot encode them, or says of them what this Scryer does not
+    // read, copies them for another worker to encode.
+    for worker in [&maker, &quick, &unable, &newer] {
         assert_eq!(
             place(worker, BluRay, &encode, true, same).await,
             OpticalPlace::WORKER
@@ -546,7 +554,7 @@ async fn a_disc_is_sent_only_when_its_worker_cannot_make_the_titles() {
     }
     for (worker, disc_type, profile, chosen, edit, reason) in [
         (
-            &unable,
+            &neither,
             BluRay,
             &encode,
             true,
@@ -554,12 +562,20 @@ async fn a_disc_is_sent_only_when_its_worker_cannot_make_the_titles() {
             OpticalUploadReason::ProfileEncodes,
         ),
         (
-            &newer,
-            BluRay,
+            &unable,
+            Dvd,
             &encode,
             true,
             same,
-            OpticalUploadReason::ProfileEncodes,
+            OpticalUploadReason::DiscFormat,
+        ),
+        (
+            &unable,
+            BluRay,
+            &encode,
+            true,
+            here,
+            OpticalUploadReason::AlreadyStarted,
         ),
         (
             &maker,
@@ -778,6 +794,11 @@ async fn stretches_are_sent_when_their_worker_would_never_make_the_titles() {
         scratch_free_bytes: Some(free),
         ..software_worker()
     };
+    // It cannot encode a title, only copy it for another worker.
+    let copies_with_free = |free| WorkerCheckIn {
+        scratch_free_bytes: Some(free),
+        ..without_encoders()
+    };
     let mut lacks_ffmpeg = software_worker();
     lacks_ffmpeg.ffmpeg.found = false;
     let below_floor = WorkerCheckIn {
@@ -790,6 +811,8 @@ async fn stretches_are_sent_when_their_worker_would_never_make_the_titles() {
     for (name, check_in, copied, encoded) in [
         ("Room", with_free(need), kept, kept),
         ("Tight", with_free(need - 1), kept, no_room),
+        ("Copies", copies_with_free(need), kept, kept),
+        ("Copies, tight", copies_with_free(need - 1), kept, no_room),
         ("Below floor", below_floor, no_room, no_room),
         ("No ffmpeg", lacks_ffmpeg, no_jobs, no_jobs),
     ] {
@@ -892,7 +915,7 @@ pub(super) async fn copied_to_scryer(
     panic!("a title of no play item");
 }
 
-/// The machine with the drive cannot encode: what it read goes to Scryer, and
+/// The machine with the drive can neither encode nor copy a title: what it read goes to Scryer, and
 /// another worker copies the title from there and encodes it, with Scryer
 /// between them. The machine with the drive is not needed again.
 #[tokio::test]
@@ -912,7 +935,8 @@ async fn stretches_read_on_one_machine_are_transcoded_on_another_through_scryer(
     read.end(TranscodePassOutcome::Done, "PASS_DONE", None, report)
         .await;
 
-    // It holds reads and makes titles, but not with this profile.
+    // It holds reads and makes titles, but neither encodes with this profile
+    // nor reads the pass that copies one.
     says_it_makes(
         &read.f,
         &read.worker,
@@ -1251,7 +1275,7 @@ async fn a_start_finishes_the_note_of_stretches_that_stay_on_their_worker() {
 }
 
 /// A worker whose ffmpeg has no encoder.
-fn without_encoders() -> WorkerCheckIn {
+pub(super) fn without_encoders() -> WorkerCheckIn {
     WorkerCheckIn {
         ffmpeg: ffmpeg_with(&[]),
         ..software_worker()
