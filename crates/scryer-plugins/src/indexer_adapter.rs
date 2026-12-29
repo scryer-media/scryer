@@ -81,8 +81,23 @@ struct ComponentIndexer {
     /// checked after every invocation.
     memory_policy: IndexerMemoryPolicy,
     invocation_lock: tokio::sync::Mutex<()>,
+    /// The instance kept between calls. A call holds the lock and takes the
+    /// instance out for as long as it runs: see [`ActorLease`].
     actor: tokio::sync::Mutex<Option<ComponentActor>>,
     idle: IdleTimer,
+}
+
+/// The instance one call runs on, taken out of its slot for the whole call.
+///
+/// Only [`WasmIndexerClient::finish_actor_invocation`] puts it back, once the
+/// call has delivered its reply. A call that ends in any other way, a caller
+/// dropping its future among them, drops the lease and with it the Store and
+/// every guest task in it. Dropping the future of a component call alone does
+/// not end the guest task: left in a kept Store, it would run on during the
+/// next call.
+struct ActorLease<'slot> {
+    actor: ComponentActor,
+    slot: &'slot mut Option<ComponentActor>,
 }
 
 /// How long an instance nobody calls is kept.
@@ -96,12 +111,12 @@ struct ComponentIndexer {
 /// action again.
 const ACTOR_IDLE_PERIOD: std::time::Duration = std::time::Duration::from_mins(2);
 
-/// The one timer that drops an idle instance: set again whenever a call starts
-/// to use an instance or leaves one behind, cancelled when the instance is
-/// dropped for another reason, and aborted with its client.
+/// The one timer that drops an idle instance: set whenever a call leaves an
+/// instance behind, cancelled when the instance is dropped for another reason,
+/// and aborted with its client.
 ///
-/// It is set at the start as well because the caller may drop a call before it
-/// finishes. A call in flight holds the actor lock, which the timer needs.
+/// One that fires during a later call waits for the actor lock, which that call
+/// holds. It then finds a newer timer or an empty slot, and does nothing.
 #[derive(Default)]
 struct IdleTimer {
     /// Counts how often the timer was set, so that one that has already fired
@@ -195,7 +210,8 @@ enum ActorRelease {
     /// Dropped because no call came for [`ACTOR_IDLE_PERIOD`].
     Idle,
     /// Dropped because the call trapped, timed out, was cancelled, or hit
-    /// the memory cap.
+    /// the memory cap. The instance of a call whose caller dropped it is gone
+    /// too, with its [`ActorLease`], and is not logged.
     Error,
 }
 
@@ -732,28 +748,45 @@ impl WasmIndexerClient {
         }
     }
 
-    /// Decide whether the actor survives this invocation, drop it if not, and
-    /// log what the guest cost. Returns the guest's memory usage so a failure
-    /// can be attributed to the memory cap.
+    /// Take the instance for one call out of its slot, or make one. Called
+    /// under the actor lock.
+    async fn lease_actor<'slot>(
+        &self,
+        slot: &'slot mut Option<ComponentActor>,
+        token: &CancellationToken,
+    ) -> AppResult<ActorLease<'slot>> {
+        let actor = match slot.take() {
+            Some(actor) => actor,
+            None => self.initialize_component(token).await?,
+        };
+        Ok(ActorLease { actor, slot })
+    }
+
+    /// Decide whether the actor survives this invocation, put it back in its
+    /// slot or drop it, and log what the guest cost. Returns the guest's memory
+    /// usage so a failure can be attributed to the memory cap. The native
+    /// engine has no lease.
     fn finish_actor_invocation(
         &self,
-        actor: &mut Option<ComponentActor>,
+        lease: Option<ActorLease<'_>>,
         operation: &'static str,
         context: IndexerErrorOperation,
         started: std::time::Instant,
         response_bytes: usize,
         failed: bool,
     ) -> Option<GuestMemoryUsage> {
-        let usage = actor.as_ref().map(ComponentActor::memory_usage);
+        let usage = lease.as_ref().map(|lease| lease.actor.memory_usage());
         let release =
             ActorRelease::after_invocation(context, usage, self.component.memory_policy, failed);
-        if release.drops_actor() {
-            actor.take();
-        }
-        if actor.is_some() {
-            self.component.arm_idle_release(self.actor_owner());
-        } else {
-            self.component.idle.set(None);
+        match lease {
+            Some(ActorLease { actor, slot }) if !release.drops_actor() => {
+                *slot = Some(actor);
+                self.component.arm_idle_release(self.actor_owner());
+            }
+            lease => {
+                drop(lease);
+                self.component.idle.set(None);
+            }
         }
         let duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
         match self.component.backend.kind() {
@@ -963,11 +996,12 @@ impl WasmIndexerClient {
     }
 
     /// Invoke one retained component operation with its encoded request and
-    /// return the encoded reply. Store ownership remains inside
-    /// the actor for ordinary calls. Cancellation, timeout, and a component
-    /// trap remove the actor while holding its serialization lock, which drops
-    /// the Store and therefore every in-flight async host HTTP future before a
-    /// subsequent request recreates the instance.
+    /// return the encoded reply. The call holds the actor lock and an
+    /// [`ActorLease`]; a call that delivers its reply returns the instance to
+    /// its slot. Cancellation, timeout, a component trap, and a caller that
+    /// drops this future each drop the instance before the lock is released,
+    /// which drops the Store and therefore every guest task and in-flight async
+    /// host HTTP future before a subsequent request creates a new instance.
     async fn invoke_component(
         &self,
         export: ComponentExport,
@@ -979,48 +1013,39 @@ impl WasmIndexerClient {
         let indexer = &self.component;
         record_operation(indexer.backend.kind(), operation);
         let token = cancel_token.cloned().unwrap_or_else(CancellationToken::new);
-        let _guard = indexer.actor.lock().await;
+        // Declared before the lease, so that it is dropped after it.
+        let mut slot = indexer.actor.lock().await;
         indexer.host.bind_cancellation(token.clone());
-        let mut actor = _guard;
-
-        if actor.is_none() {
-            *actor = Some(self.initialize_component(&token).await?);
-        }
-        indexer.arm_idle_release(self.actor_owner());
+        let mut lease = self.lease_actor(&mut slot, &token).await?;
 
         let started = std::time::Instant::now();
-        let call = async {
-            let Some(actor) = actor.as_mut() else {
-                unreachable!("component actor was initialized above");
-            };
-            tokio::time::timeout(indexer.timeout, async move {
-                match export {
-                    ComponentExport::Search(rows) => actor.search(request, rows).await,
-                    ComponentExport::Action => actor.action(request).await.map(|reply| {
-                        reply.map(|json| ComponentReply {
-                            json,
-                            rows: ReplyRows::InJson,
-                        })
-                    }),
-                }
-            })
-            .await
-        };
+        let actor = &mut lease.actor;
+        let call = tokio::time::timeout(indexer.timeout, async move {
+            match export {
+                ComponentExport::Search(rows) => actor.search(request, rows).await,
+                ComponentExport::Action => actor.action(request).await.map(|reply| {
+                    reply.map(|json| ComponentReply {
+                        json,
+                        rows: ReplyRows::InJson,
+                    })
+                }),
+            }
+        });
         let response = tokio::select! {
             _ = token.cancelled() => {
-                self.finish_actor_invocation(&mut actor, operation, context, started, 0, true);
+                self.finish_actor_invocation(Some(lease), operation, context, started, 0, true);
                 return Err(AppError::canceled("plugin indexer component search canceled"));
             }
             result = call => match result {
                 Ok(Ok(response)) => response,
                 Ok(Err(error)) => {
                     let usage =
-                        self.finish_actor_invocation(&mut actor, operation, context, started, 0, true);
+                        self.finish_actor_invocation(Some(lease), operation, context, started, 0, true);
                     return Err(self.call_failed(operation, usage, &error));
                 }
                 Err(_) => {
                     let usage =
-                        self.finish_actor_invocation(&mut actor, operation, context, started, 0, true);
+                        self.finish_actor_invocation(Some(lease), operation, context, started, 0, true);
                     return Err(self.component_call_error(
                         operation,
                         usage,
@@ -1036,7 +1061,7 @@ impl WasmIndexerClient {
         };
         let response_bytes = response.as_ref().map_or_default(ComponentReply::bytes);
         let usage = self.finish_actor_invocation(
-            &mut actor,
+            Some(lease),
             operation,
             context,
             started,
@@ -1103,7 +1128,7 @@ impl WasmIndexerClient {
         // No guest: the shared completion log and release decision run with
         // no actor; the bytes logged are the response bodies the engine read.
         self.finish_actor_invocation(
-            &mut None,
+            None,
             operation,
             context,
             started,
@@ -1212,7 +1237,7 @@ impl WasmIndexerClient {
             cancel_token.cancel();
         }
         self.finish_actor_invocation(
-            &mut None,
+            None,
             PLAN_OPERATION,
             context,
             started,
@@ -1272,35 +1297,29 @@ impl WasmIndexerClient {
                 "failed to encode indexer component strategy plan: {error}"
             ))
         })?;
-        let mut actor = indexer.actor.lock().await;
+        // Declared before the lease, so that it is dropped after it.
+        let mut slot = indexer.actor.lock().await;
         indexer.host.bind_cancellation(cancel_token.clone());
         indexer
             .host
             .begin_indexer_error_capture(self.indexer_error_capture(operation));
-        if actor.is_none() {
-            match self.initialize_component(&cancel_token).await {
-                Ok(initialized) => *actor = Some(initialized),
-                Err(error) => {
-                    let local_dispatch_refusal = indexer.host.captured_local_dispatch_refusal();
-                    indexer.host.finish_indexer_error_capture(true);
-                    return Err(local_dispatch_refusal.unwrap_or(error));
-                }
+        let mut lease = match self.lease_actor(&mut slot, &cancel_token).await {
+            Ok(lease) => lease,
+            Err(error) => {
+                let local_dispatch_refusal = indexer.host.captured_local_dispatch_refusal();
+                indexer.host.finish_indexer_error_capture(true);
+                return Err(local_dispatch_refusal.unwrap_or(error));
             }
-        }
-
-        indexer.arm_idle_release(self.actor_owner());
+        };
 
         const PLAN_OPERATION: &str = "strategy_plan";
         let started = std::time::Instant::now();
         let (raw_event_tx, mut raw_event_rx) = component_strategy_event_channel();
         let mut event_error = None;
         let call_result = {
-            let Some(component_actor) = actor.as_mut() else {
-                unreachable!("component actor was initialized above");
-            };
             let call = tokio::time::timeout(
                 indexer.timeout,
-                component_actor.search_plan(request, rows, raw_event_tx),
+                lease.actor.search_plan(request, rows, raw_event_tx),
             );
             tokio::pin!(call);
             loop {
@@ -1352,12 +1371,12 @@ impl WasmIndexerClient {
             .captured_host_policy_error()
             .or_else(|| indexer.host.captured_local_dispatch_refusal())
         {
-            self.finish_actor_invocation(&mut actor, PLAN_OPERATION, operation, started, 0, true);
+            self.finish_actor_invocation(Some(lease), PLAN_OPERATION, operation, started, 0, true);
             indexer.host.finish_indexer_error_capture(true);
             return Err(error);
         }
         if let Some(error) = event_error {
-            self.finish_actor_invocation(&mut actor, PLAN_OPERATION, operation, started, 0, true);
+            self.finish_actor_invocation(Some(lease), PLAN_OPERATION, operation, started, 0, true);
             indexer.host.finish_indexer_error_capture(true);
             return Err(error);
         }
@@ -1365,7 +1384,7 @@ impl WasmIndexerClient {
             Ok(response) => response,
             Err(error) => {
                 let usage = self.finish_actor_invocation(
-                    &mut actor,
+                    Some(lease),
                     PLAN_OPERATION,
                     operation,
                     started,
@@ -1390,7 +1409,7 @@ impl WasmIndexerClient {
                 forward_component_strategy_event(self, event, attested, event_sink).await
             {
                 self.finish_actor_invocation(
-                    &mut actor,
+                    Some(lease),
                     PLAN_OPERATION,
                     operation,
                     started,
@@ -1402,7 +1421,7 @@ impl WasmIndexerClient {
             }
         }
         let usage = self.finish_actor_invocation(
-            &mut actor,
+            Some(lease),
             PLAN_OPERATION,
             operation,
             started,

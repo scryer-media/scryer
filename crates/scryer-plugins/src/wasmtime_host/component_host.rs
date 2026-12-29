@@ -2273,7 +2273,9 @@ enum ComponentPlugin {
 
 /// A component instance is retained per configured indexer. The adapter owns
 /// its serialization and deliberately drops this whole value on cancellation,
-/// timeout, or trap; that drops outstanding component HTTP futures too.
+/// timeout, trap, or a call its caller abandoned; that drops outstanding
+/// component HTTP futures too. Dropping the future of a call does not end the
+/// guest task behind it: only dropping this value does.
 pub(crate) struct ComponentActor {
     store: Store<ComponentCtx>,
     plugin: ComponentPlugin,
