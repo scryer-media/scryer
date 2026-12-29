@@ -18321,6 +18321,15 @@ const ja: LocaleDictionary = {
     "このタイトルは、選択した別のタイトルと同じ内容を再生します。どちらか一方を選んでください。",
   "optical.refusal.titleUnsupported":
     "Scryer はこのタイトルをコピーできません。ディスクリーダーがその内容を判別できませんでした。このタイトルを外してください。",
+  "optical.unsupportedCause.HOLDS_ON_STILL": "一部が静止画で停止します。",
+  "optical.unsupportedCause.CLIP_TRACKS_DIFFER":
+    "クリップによって映像、音声、字幕のトラックが異なります。",
+  "optical.unsupportedCause.CLIP_DESCRIPTION_UNUSABLE":
+    "ディスクに記録されたクリップの情報の 1 つを使用できませんでした。",
+  "optical.unsupportedCause.CLIP_FORMATS_DIFFER":
+    "クリップによって映像または音声の形式が異なります。",
+  "optical.unsupportedCause.CLIP_UNSUPPORTED":
+    "クリップの 1 つが、Scryer で読み取れない形式です。",
   "optical.refusal.titleNavigationUnsupported":
     "ディスクがこのタイトルをどう再生するかを Scryer がたどれなかったため、内容は不明です。",
   "optical.refusal.titleStill": "このタイトルは静止画です。",

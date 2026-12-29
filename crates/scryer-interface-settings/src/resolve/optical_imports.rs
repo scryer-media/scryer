@@ -280,6 +280,11 @@ impl From<OpticalTitleNotOffered> for OpticalTitleNotOfferedPayload {
             disc_title_id: ID(title.disc_title_id),
             reason: title.reason.into(),
             navigation: title.navigation.into_iter().map(Into::into).collect(),
+            unsupported_causes: title
+                .unsupported_causes
+                .into_iter()
+                .map(Into::into)
+                .collect(),
             duration_seconds: title.duration_seconds,
         }
     }

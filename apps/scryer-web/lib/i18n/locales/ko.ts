@@ -17876,6 +17876,15 @@ const ko: LocaleDictionary = {
     "이 타이틀은 선택한 다른 타이틀과 같은 내용을 재생합니다. 둘 중 하나를 선택하세요.",
   "optical.refusal.titleUnsupported":
     "Scryer는 이 타이틀을 복사할 수 없습니다. 디스크 리더가 내용을 파악하지 못했습니다. 이 타이틀을 제외하세요.",
+  "optical.unsupportedCause.HOLDS_ON_STILL": "일부가 정지 화면에서 멈춥니다.",
+  "optical.unsupportedCause.CLIP_TRACKS_DIFFER":
+    "클립마다 비디오, 오디오, 자막 트랙이 서로 다릅니다.",
+  "optical.unsupportedCause.CLIP_DESCRIPTION_UNUSABLE":
+    "디스크에 있는 클립 정보 중 하나를 사용할 수 없었습니다.",
+  "optical.unsupportedCause.CLIP_FORMATS_DIFFER":
+    "클립마다 비디오 또는 오디오 형식이 서로 다릅니다.",
+  "optical.unsupportedCause.CLIP_UNSUPPORTED":
+    "클립 중 하나가 Scryer가 읽을 수 없는 형식입니다.",
   "optical.refusal.titleNavigationUnsupported":
     "디스크가 이 타이틀을 재생하는 방식을 Scryer가 따라갈 수 없어 내용을 알 수 없습니다.",
   "optical.refusal.titleStill": "이 타이틀은 정지 화면입니다.",

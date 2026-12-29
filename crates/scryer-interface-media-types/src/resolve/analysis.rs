@@ -186,6 +186,20 @@ impl From<scryer_media_types::DvdNavigationWarning> for MediaDvdNavigationWarnin
     }
 }
 
+impl From<scryer_media_types::UnsupportedTitleCause> for MediaUnsupportedTitleCauseValue {
+    fn from(value: scryer_media_types::UnsupportedTitleCause) -> Self {
+        use scryer_media_types::UnsupportedTitleCause as Cause;
+        match value {
+            Cause::HoldsOnStill => Self::HoldsOnStill,
+            Cause::ClipTracksDiffer => Self::ClipTracksDiffer,
+            Cause::ClipDescriptionUnusable => Self::ClipDescriptionUnusable,
+            Cause::ClipFormatsDiffer => Self::ClipFormatsDiffer,
+            Cause::ClipUnsupported => Self::ClipUnsupported,
+            Cause::Unknown => Self::Unknown,
+        }
+    }
+}
+
 #[test]
 pub(crate) fn a_probe_warning_names_its_dvd_navigation_cause() {
     use scryer_media_types::DvdNavigationWarning;

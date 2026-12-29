@@ -18506,6 +18506,16 @@ const pt_BR: LocaleDictionary = {
     "Este título reproduz o mesmo que outro título escolhido. Escolha um deles.",
   "optical.refusal.titleUnsupported":
     "O Scryer não pode copiar este título: o leitor do disco não conseguiu descrever o conteúdo dele. Deixe-o de fora.",
+  "optical.unsupportedCause.HOLDS_ON_STILL":
+    "Parte dele para em uma imagem estática.",
+  "optical.unsupportedCause.CLIP_TRACKS_DIFFER":
+    "Nem todos os clipes dele têm as mesmas faixas de vídeo, áudio e legendas.",
+  "optical.unsupportedCause.CLIP_DESCRIPTION_UNUSABLE":
+    "Não foi possível usar a descrição que o disco traz de um dos clipes dele.",
+  "optical.unsupportedCause.CLIP_FORMATS_DIFFER":
+    "Nem todos os clipes dele têm o mesmo formato de vídeo ou áudio.",
+  "optical.unsupportedCause.CLIP_UNSUPPORTED":
+    "Um dos clipes dele está em um formato que o Scryer não consegue ler.",
   "optical.refusal.titleNavigationUnsupported":
     "O Scryer não conseguiu acompanhar como o disco reproduz este título, então o conteúdo dele não é conhecido.",
   "optical.refusal.titleStill": "Este título é uma imagem estática.",

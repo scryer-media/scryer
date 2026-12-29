@@ -18344,6 +18344,16 @@ const sv: LocaleDictionary = {
     "Den här titeln spelar samma sak som en annan vald titel. Välj en av dem.",
   "optical.refusal.titleUnsupported":
     "Scryer kan inte kopiera den här titeln: skivläsaren kunde inte beskriva dess innehåll. Utelämna den.",
+  "optical.unsupportedCause.HOLDS_ON_STILL":
+    "En del av den stannar på en stillbild.",
+  "optical.unsupportedCause.CLIP_TRACKS_DIFFER":
+    "Alla dess klipp har inte samma video-, ljud- och undertextspår.",
+  "optical.unsupportedCause.CLIP_DESCRIPTION_UNUSABLE":
+    "Skivans beskrivning av ett av dess klipp kunde inte användas.",
+  "optical.unsupportedCause.CLIP_FORMATS_DIFFER":
+    "Alla dess klipp har inte samma video- eller ljudformat.",
+  "optical.unsupportedCause.CLIP_UNSUPPORTED":
+    "Ett av dess klipp har ett format som Scryer inte kan läsa.",
   "optical.refusal.titleNavigationUnsupported":
     "Scryer kunde inte följa hur skivan spelar den här titeln, så innehållet är inte känt.",
   "optical.refusal.titleStill": "Den här titeln är en stillbild.",

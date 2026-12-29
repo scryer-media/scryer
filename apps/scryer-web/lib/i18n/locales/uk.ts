@@ -18336,6 +18336,16 @@ const uk: LocaleDictionary = {
     "Цей заголовок відтворює те саме, що й інший вибраний заголовок. Виберіть один із них.",
   "optical.refusal.titleUnsupported":
     "Scryer не може скопіювати цей заголовок: програма читання диска не змогла описати його вміст. Вилучіть його.",
+  "optical.unsupportedCause.HOLDS_ON_STILL":
+    "Його частина зупиняється на нерухомому зображенні.",
+  "optical.unsupportedCause.CLIP_TRACKS_DIFFER":
+    "Не всі його кліпи мають однакові доріжки відео, аудіо та субтитрів.",
+  "optical.unsupportedCause.CLIP_DESCRIPTION_UNUSABLE":
+    "Не вдалося використати опис одного з його кліпів на диску.",
+  "optical.unsupportedCause.CLIP_FORMATS_DIFFER":
+    "Не всі його кліпи мають однаковий формат відео або аудіо.",
+  "optical.unsupportedCause.CLIP_UNSUPPORTED":
+    "Один з його кліпів має формат, який Scryer не може прочитати.",
   "optical.refusal.titleNavigationUnsupported":
     "Scryer не зміг простежити, як диск відтворює цей заголовок, тому його вміст невідомий.",
   "optical.refusal.titleStill": "Цей заголовок — нерухоме зображення.",

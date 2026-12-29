@@ -18443,6 +18443,16 @@ const pl: LocaleDictionary = {
     "Ten tytuł odtwarza to samo co inny wybrany tytuł. Wybierz jeden z nich.",
   "optical.refusal.titleUnsupported":
     "Scryer nie może skopiować tego tytułu: czytnik płyty nie zdołał opisać jego zawartości. Pomiń go.",
+  "optical.unsupportedCause.HOLDS_ON_STILL":
+    "Jego część zatrzymuje się na nieruchomym obrazie.",
+  "optical.unsupportedCause.CLIP_TRACKS_DIFFER":
+    "Nie wszystkie jego klipy mają te same ścieżki wideo, audio i napisów.",
+  "optical.unsupportedCause.CLIP_DESCRIPTION_UNUSABLE":
+    "Nie udało się użyć opisu jednego z jego klipów zapisanego na płycie.",
+  "optical.unsupportedCause.CLIP_FORMATS_DIFFER":
+    "Nie wszystkie jego klipy mają ten sam format wideo lub audio.",
+  "optical.unsupportedCause.CLIP_UNSUPPORTED":
+    "Jeden z jego klipów ma format, którego Scryer nie może odczytać.",
   "optical.refusal.titleNavigationUnsupported":
     "Scryer nie zdołał prześledzić, jak płyta odtwarza ten tytuł, więc jego zawartość nie jest znana.",
   "optical.refusal.titleStill": "Ten tytuł to nieruchomy obraz.",

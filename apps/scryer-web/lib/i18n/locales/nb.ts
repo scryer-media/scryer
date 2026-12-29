@@ -18325,6 +18325,16 @@ const nb: LocaleDictionary = {
     "Denne tittelen spiller det samme som en annen valgt tittel. Velg én av dem.",
   "optical.refusal.titleUnsupported":
     "Scryer kan ikke kopiere denne tittelen: diskleseren kunne ikke beskrive innholdet. Utelat den.",
+  "optical.unsupportedCause.HOLDS_ON_STILL":
+    "En del av den stopper på et stillbilde.",
+  "optical.unsupportedCause.CLIP_TRACKS_DIFFER":
+    "Ikke alle klippene har de samme video-, lyd- og undertekstsporene.",
+  "optical.unsupportedCause.CLIP_DESCRIPTION_UNUSABLE":
+    "Diskens beskrivelse av ett av klippene kunne ikke brukes.",
+  "optical.unsupportedCause.CLIP_FORMATS_DIFFER":
+    "Ikke alle klippene har samme video- eller lydformat.",
+  "optical.unsupportedCause.CLIP_UNSUPPORTED":
+    "Ett av klippene er i et format Scryer ikke kan lese.",
   "optical.refusal.titleNavigationUnsupported":
     "Scryer kunne ikke følge hvordan platen spiller av denne tittelen, så innholdet er ikke kjent.",
   "optical.refusal.titleStill": "Denne tittelen er et stillbilde.",

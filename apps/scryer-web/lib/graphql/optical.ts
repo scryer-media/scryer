@@ -1,4 +1,7 @@
-import type { MediaDvdNavigationWarning } from "../types/media-analysis.ts";
+import type {
+  MediaDvdNavigationWarning,
+  MediaUnsupportedTitleCause,
+} from "../types/media-analysis.ts";
 import { OPTICAL_TITLE_PIECE_FIELDS } from "../utils/optical-piece-types.ts";
 
 /** Where the files a disc's read copied are kept for its titles. */
@@ -78,6 +81,8 @@ export type OpticalTitleNotOffered = {
   reason: OpticalTitleReason | OpticalTitleWithheldReason;
   /** What of its navigation Scryer could not follow. */
   navigation: readonly MediaDvdNavigationWarning[];
+  /** Why Scryer cannot read what it plays. */
+  unsupportedCauses: readonly MediaUnsupportedTitleCause[];
   /** Null for a title MakeMKV cannot deliver alone. */
   durationSeconds: number | null;
 };
@@ -260,7 +265,7 @@ export const opticalStartCheckQuery = `query OpticalStartCheck($importId: ID!, $
 
 export const opticalTitlesNotOfferedQuery = `query OpticalTitlesNotOffered($importId: ID!, $first: Int, $after: String, $titleId: ID) {
   opticalTitlesNotOffered(importId: $importId, first: $first, after: $after, titleId: $titleId) {
-    titles { discTitleId reason navigation durationSeconds }
+    titles { discTitleId reason navigation unsupportedCauses durationSeconds }
     endCursor
     hasNextPage
   }

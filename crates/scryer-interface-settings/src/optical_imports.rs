@@ -9,7 +9,7 @@ use graphql_turbo::{
 };
 use scryer_interface_media::types::{
     JobRunProgressPayload, Long, ManualImportDiscFolderTitlePayload,
-    MediaDvdNavigationWarningValue, MediaFacetValue,
+    MediaDvdNavigationWarningValue, MediaFacetValue, MediaUnsupportedTitleCauseValue,
 };
 
 /// Whether an optical import is still live.
@@ -393,6 +393,9 @@ pub struct OpticalTitleNotOfferedPayload {
     /// What of its navigation Scryer could not follow; empty for any reason
     /// but `OPTICAL_TITLE_NAVIGATION_UNSUPPORTED`.
     pub(crate) navigation: Vec<MediaDvdNavigationWarningValue>,
+    /// Why Scryer cannot read what it plays; empty for any reason but
+    /// `OPTICAL_TITLE_UNSUPPORTED`.
+    pub(crate) unsupported_causes: Vec<MediaUnsupportedTitleCauseValue>,
     /// Its length in seconds; null for a title MakeMKV cannot deliver alone.
     pub(crate) duration_seconds: Option<f64>,
 }

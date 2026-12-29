@@ -21,6 +21,7 @@ const withheld = (
   durationSeconds,
   reason: "OPTICAL_TITLE_UNSUPPORTED",
   navigation: [],
+  unsupportedCauses: [],
 });
 /** Each line's title id, a withheld one in brackets. */
 const lines = (entries: DiscListEntry<{ id: string }>[]) =>

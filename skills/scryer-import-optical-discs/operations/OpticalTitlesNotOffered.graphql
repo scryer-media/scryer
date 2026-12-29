@@ -10,6 +10,7 @@ query OpticalTitlesNotOffered($importId: ID!, $first: Int, $after: String, $titl
       discTitleId
       reason
       navigation
+      unsupportedCauses
       durationSeconds
     }
     endCursor

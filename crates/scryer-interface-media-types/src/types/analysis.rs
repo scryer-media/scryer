@@ -141,6 +141,25 @@ pub enum MediaDvdNavigationWarningValue {
     CellNavigation,
 }
 
+#[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
+/// Why the disc reader could not describe what a disc title plays.
+pub enum MediaUnsupportedTitleCauseValue {
+    /// Part of the title holds on a still, or until something is chosen.
+    HoldsOnStill,
+    /// The disc does not list the same video, audio and subtitle tracks for
+    /// each of the title's clips.
+    ClipTracksDiffer,
+    /// The disc's own description of one of the title's clips could not be
+    /// used: it is of a kind Scryer does not know, damaged or unreadable.
+    ClipDescriptionUnusable,
+    /// The streams found in the title's clips differ in format.
+    ClipFormatsDiffer,
+    /// One of the title's clips is in a format Scryer cannot describe.
+    ClipUnsupported,
+    /// A cause this Scryer does not know.
+    Unknown,
+}
+
 #[derive(SimpleObject, Clone)]
 /// A structured warning from bounded media inspection.
 pub struct MediaProbeWarningPayload {

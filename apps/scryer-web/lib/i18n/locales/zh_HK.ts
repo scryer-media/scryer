@@ -16471,6 +16471,15 @@ const zh_HK: LocaleDictionary = {
     "此標題播放的內容與另一個已選標題相同。請只選擇其中一個。",
   "optical.refusal.titleUnsupported":
     "Scryer 無法複製此標題：光碟讀取器無法辨識其內容。請不要選擇它。",
+  "optical.unsupportedCause.HOLDS_ON_STILL": "其中一部分會停在靜止畫面。",
+  "optical.unsupportedCause.CLIP_TRACKS_DIFFER":
+    "它的各個片段的影片、音訊和字幕軌不完全相同。",
+  "optical.unsupportedCause.CLIP_DESCRIPTION_UNUSABLE":
+    "光碟上對其中一個片段的描述無法使用。",
+  "optical.unsupportedCause.CLIP_FORMATS_DIFFER":
+    "它的各個片段的影片或音訊格式不完全相同。",
+  "optical.unsupportedCause.CLIP_UNSUPPORTED":
+    "其中一個片段的格式 Scryer 無法讀取。",
   "optical.refusal.titleNavigationUnsupported":
     "Scryer 無法跟蹤光碟如何播放此標題，因此無法得知其內容。",
   "optical.refusal.titleStill": "此標題是靜止畫面。",

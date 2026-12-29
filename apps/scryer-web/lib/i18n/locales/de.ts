@@ -18571,6 +18571,16 @@ const de: LocaleDictionary = {
     "Dieser Titel spielt dasselbe wie ein anderer gewählter Titel. Wählen Sie einen von beiden.",
   "optical.refusal.titleUnsupported":
     "Scryer kann diesen Titel nicht kopieren: Der Disc-Leser konnte seinen Inhalt nicht beschreiben. Lassen Sie ihn weg.",
+  "optical.unsupportedCause.HOLDS_ON_STILL":
+    "Ein Teil davon hält auf einem Standbild an.",
+  "optical.unsupportedCause.CLIP_TRACKS_DIFFER":
+    "Seine Clips haben nicht alle dieselben Video-, Audio- und Untertitelspuren.",
+  "optical.unsupportedCause.CLIP_DESCRIPTION_UNUSABLE":
+    "Die Beschreibung eines seiner Clips auf der Disc war nicht verwendbar.",
+  "optical.unsupportedCause.CLIP_FORMATS_DIFFER":
+    "Seine Clips haben nicht alle dasselbe Video- oder Audioformat.",
+  "optical.unsupportedCause.CLIP_UNSUPPORTED":
+    "Einer seiner Clips hat ein Format, das Scryer nicht lesen kann.",
   "optical.refusal.titleNavigationUnsupported":
     "Scryer konnte nicht nachvollziehen, wie die Disc diesen Titel abspielt, daher ist sein Inhalt nicht bekannt.",
   "optical.refusal.titleStill": "Dieser Titel ist ein Standbild.",

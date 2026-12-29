@@ -17962,6 +17962,16 @@ const en: LocaleDictionary = {
     "This title plays the same as another chosen title. Choose one of them.",
   "optical.refusal.titleUnsupported":
     "Scryer cannot copy this title: the disc reader could not describe its contents. Leave it out.",
+  "optical.unsupportedCause.HOLDS_ON_STILL":
+    "Part of it stops on a still picture.",
+  "optical.unsupportedCause.CLIP_TRACKS_DIFFER":
+    "Its clips do not all have the same video, audio and subtitle tracks.",
+  "optical.unsupportedCause.CLIP_DESCRIPTION_UNUSABLE":
+    "The disc's description of one of its clips could not be used.",
+  "optical.unsupportedCause.CLIP_FORMATS_DIFFER":
+    "Its clips are not all in the same video or audio format.",
+  "optical.unsupportedCause.CLIP_UNSUPPORTED":
+    "One of its clips is in a format Scryer cannot read.",
   "optical.refusal.titleNavigationUnsupported":
     "Scryer could not follow how the disc plays this title, so what it holds is not known.",
   "optical.refusal.titleStill": "This title is a still picture.",
