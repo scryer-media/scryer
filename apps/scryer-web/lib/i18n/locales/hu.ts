@@ -12886,7 +12886,7 @@ const hu: LocaleDictionary = {
     "Ha beküldené ezt a mintabejelentést, a Scryer elutasítaná.",
   "settings.requestPreviewReportMarkBad":
     "Ha beküldené ezt a mintabejelentést, a Scryer hibásnak jelölné a fájlt. A kért törlés és keresés továbbra is egy üzemeltetőre várna.",
-  "requests.preflightReason": "Ok: {{reason}}.",
+  "requests.preflightReason": "Ok: {{reason}}",
   "requests.preflightMetadataPartial":
     "A Scryer nem tudott mindent beolvasni erről a címről, ezért egy személy dönt.",
   "requests.leaseForever": "Örökre megtartva",

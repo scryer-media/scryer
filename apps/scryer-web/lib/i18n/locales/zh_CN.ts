@@ -11205,7 +11205,7 @@ const zh_CN: LocaleDictionary = {
   "settings.requestPreviewReportReject": "提交此范例报告会将其拒绝。",
   "settings.requestPreviewReportMarkBad":
     "提交此范例报告会将文件标记为不良。要求的删除与搜索仍需等待管理员。",
-  "requests.preflightReason": "原因：{{reason}}。",
+  "requests.preflightReason": "原因：{{reason}}",
   "requests.preflightMetadataPartial":
     "Scryer 无法读取此作品的完整中继数据，因此将由人工决定。",
   "requests.leaseForever": "永久保留",

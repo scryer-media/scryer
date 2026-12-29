@@ -13125,7 +13125,7 @@ const nl: LocaleDictionary = {
     "Als deze voorbeeldmelding wordt ingediend, wordt ze afgewezen.",
   "settings.requestPreviewReportMarkBad":
     "Als deze voorbeeldmelding wordt ingediend, wordt het bestand als slecht gemarkeerd. Een gevraagde verwijdering en zoekactie wacht nog op een beheerder.",
-  "requests.preflightReason": "Reden: {{reason}}.",
+  "requests.preflightReason": "Reden: {{reason}}",
   "requests.preflightMetadataPartial":
     "Scryer kon niet alles over deze titel lezen, dus een persoon beslist.",
   "requests.leaseForever": "Voor altijd bewaard",

@@ -12613,7 +12613,7 @@ const en: LocaleDictionary = {
     "Submitting this sample report would reject it.",
   "settings.requestPreviewReportMarkBad":
     "Submitting this sample report would mark the file bad. A requested delete and search would still wait for an operator.",
-  "requests.preflightReason": "Reason: {{reason}}.",
+  "requests.preflightReason": "Reason: {{reason}}",
   "requests.preflightMetadataPartial":
     "Scryer could not read everything about this title, so a person will decide.",
   "requests.leaseForever": "Kept forever",

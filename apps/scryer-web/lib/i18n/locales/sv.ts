@@ -12893,7 +12893,7 @@ const sv: LocaleDictionary = {
     "Om den här exempelrapporten skickades skulle den avvisas.",
   "settings.requestPreviewReportMarkBad":
     "Om den här exempelrapporten skickades skulle filen markeras som dålig. En begärd radering och sökning skulle fortfarande vänta på en operatör.",
-  "requests.preflightReason": "Orsak: {{reason}}.",
+  "requests.preflightReason": "Orsak: {{reason}}",
   "requests.preflightMetadataPartial":
     "Scryer kunde inte läsa allt om den här titeln, så en person avgör.",
   "requests.leaseForever": "Behålls för alltid",

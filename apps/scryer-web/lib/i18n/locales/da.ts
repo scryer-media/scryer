@@ -12864,7 +12864,7 @@ const da: LocaleDictionary = {
     "Indsendelse af denne eksempelrapport ville afvise den.",
   "settings.requestPreviewReportMarkBad":
     "Indsendelse af denne eksempelrapport ville markere filen som dårlig. En anmodet sletning og søgning ville stadig vente på en operatør.",
-  "requests.preflightReason": "Årsag: {{reason}}.",
+  "requests.preflightReason": "Årsag: {{reason}}",
   "requests.preflightMetadataPartial":
     "Scryer kunne ikke læse alt om denne titel, så en person afgør det.",
   "requests.leaseForever": "Beholdes for altid",

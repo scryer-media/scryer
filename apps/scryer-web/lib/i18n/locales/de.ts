@@ -12675,7 +12675,7 @@ const de: LocaleDictionary = {
     "Das Einreichen dieser Beispielmeldung würde sie ablehnen.",
   "settings.requestPreviewReportMarkBad":
     "Das Einreichen dieser Beispielmeldung würde die Datei als fehlerhaft markieren. Ein angefragtes Löschen und Suchen würde weiterhin auf einen Betreiber warten.",
-  "requests.preflightReason": "Grund: {{reason}}.",
+  "requests.preflightReason": "Grund: {{reason}}",
   "requests.preflightMetadataPartial":
     "Scryer konnte nicht alles über diesen Titel lesen, daher entscheidet eine Person.",
   "requests.leaseForever": "Für immer behalten",

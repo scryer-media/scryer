@@ -12664,7 +12664,7 @@ const tr: LocaleDictionary = {
     "Bu örnek bildirimi göndermek onu reddeder.",
   "settings.requestPreviewReportMarkBad":
     "Bu örnek bildirimi göndermek dosyayı kötü olarak işaretler. İstenen silme ve arama yine bir yöneticiyi bekler.",
-  "requests.preflightReason": "Neden: {{reason}}.",
+  "requests.preflightReason": "Neden: {{reason}}",
   "requests.preflightMetadataPartial":
     "Scryer bu yapım hakkındaki her şeyi okuyamadı, bu yüzden bir kişi karar verecek.",
   "requests.leaseForever": "Sonsuza kadar tutulur",

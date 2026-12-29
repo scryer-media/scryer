@@ -9188,7 +9188,7 @@ const zh_HK: LocaleDictionary = {
   "settings.requestRuleEnabledUpdated": "已更新 {{name}}。",
   "settings.requestRuleRequesterFieldsHint":
     "此規則會讀取請求者欄位，需要「管理權限」才能儲存。",
-  "requests.preflightReason": "原因：{{reason}}。",
+  "requests.preflightReason": "原因：{{reason}}",
   "requests.preflightMetadataPartial":
     "Scryer 無法讀取此作品的完整中繼資料，因此將由人工決定。",
   "requests.leaseForever": "永久保留",

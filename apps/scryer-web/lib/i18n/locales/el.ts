@@ -13145,7 +13145,7 @@ const el: LocaleDictionary = {
     "Η υποβολή αυτού του δείγματος αναφοράς θα την απέρριπτε.",
   "settings.requestPreviewReportMarkBad":
     "Η υποβολή αυτού του δείγματος αναφοράς θα επισήμαινε το αρχείο ως προβληματικό. Μια διαγραφή και αναζήτηση που ζητήθηκε θα περίμενε ακόμα έναν διαχειριστή.",
-  "requests.preflightReason": "Αιτία: {{reason}}.",
+  "requests.preflightReason": "Αιτία: {{reason}}",
   "requests.preflightMetadataPartial":
     "Το Scryer δεν μπόρεσε να διαβάσει όλα τα στοιχεία αυτού του τίτλου, οπότε θα αποφασίσει ένα πρόσωπο.",
   "requests.leaseForever": "Διατηρείται για πάντα",

@@ -12842,7 +12842,7 @@ const sr: LocaleDictionary = {
     "Слање ове пробне пријаве би је одбило.",
   "settings.requestPreviewReportMarkBad":
     "Слање ове пробне пријаве означило би датотеку као лошу. Тражено брисање и претрага би и даље чекали администратора.",
-  "requests.preflightReason": "Разлог: {{reason}}.",
+  "requests.preflightReason": "Разлог: {{reason}}",
   "requests.preflightMetadataPartial":
     "Scryer није могао да прочита све о овом наслову, па ће одлучити особа.",
   "requests.leaseForever": "Задржано заувек",

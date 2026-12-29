@@ -12877,7 +12877,7 @@ const nb: LocaleDictionary = {
     "Hvis denne eksempelrapporten sendes inn, blir den avvist.",
   "settings.requestPreviewReportMarkBad":
     "Hvis denne eksempelrapporten sendes inn, blir filen merket som dårlig. En forespurt sletting og et søk ville fortsatt vente på en operatør.",
-  "requests.preflightReason": "Årsak: {{reason}}.",
+  "requests.preflightReason": "Årsak: {{reason}}",
   "requests.preflightMetadataPartial":
     "Scryer kunne ikke lese alt om denne tittelen, så en person avgjør.",
   "requests.leaseForever": "Beholdes for alltid",

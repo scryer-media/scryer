@@ -12229,7 +12229,7 @@ const ko: LocaleDictionary = {
   "settings.requestPreviewReportReject": "이 샘플 신고를 제출하면 거부됩니다.",
   "settings.requestPreviewReportMarkBad":
     "이 샘플 신고를 제출하면 파일이 불량으로 표시됩니다. 요청된 삭제 및 검색은 여전히 운영자를 기다립니다.",
-  "requests.preflightReason": "이유: {{reason}}.",
+  "requests.preflightReason": "이유: {{reason}}",
   "requests.preflightMetadataPartial":
     "Scryer가 이 타이틀의 정보를 모두 읽을 수 없어 사람이 결정합니다.",
   "requests.leaseForever": "영구 보관",

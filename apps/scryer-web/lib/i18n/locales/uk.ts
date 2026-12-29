@@ -12876,7 +12876,7 @@ const uk: LocaleDictionary = {
     "Надсилання цієї зразкової скарги відхилило б її.",
   "settings.requestPreviewReportMarkBad":
     "Надсилання цієї зразкової скарги позначило б файл як поганий. Запитані видалення й пошук однаково чекали б на адміністратора.",
-  "requests.preflightReason": "Причина: {{reason}}.",
+  "requests.preflightReason": "Причина: {{reason}}",
   "requests.preflightMetadataPartial":
     "Scryer не зміг прочитати все про цей тайтл, тож вирішуватиме людина.",
   "requests.leaseForever": "Зберігається назавжди",

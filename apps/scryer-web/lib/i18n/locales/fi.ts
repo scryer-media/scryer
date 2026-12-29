@@ -12822,7 +12822,7 @@ const fi: LocaleDictionary = {
     "Tämän esimerkki-ilmoituksen lähettäminen hylkäisi sen.",
   "settings.requestPreviewReportMarkBad":
     "Tämän esimerkki-ilmoituksen lähettäminen merkitsisi tiedoston huonoksi. Pyydetty poisto ja haku odottaisivat silti ylläpitäjää.",
-  "requests.preflightReason": "Syy: {{reason}}.",
+  "requests.preflightReason": "Syy: {{reason}}",
   "requests.preflightMetadataPartial":
     "Scryer ei voinut lukea kaikkea tästä nimikkeestä, joten henkilö päättää.",
   "requests.leaseForever": "Säilytetään ikuisesti",
