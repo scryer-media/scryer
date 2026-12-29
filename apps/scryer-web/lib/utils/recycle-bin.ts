@@ -1,3 +1,5 @@
+import { compareInstants } from "./instants.ts";
+
 export function buildRecycleBinItemHref(itemId: string): string {
   return `/system/recycle-bin?${new URLSearchParams({ itemId })}`;
 }
@@ -58,12 +60,14 @@ export function groupRecycleBinItems<TItem extends RecycleBinFilterItem>(
       return {
         ...group,
         items: [...visibleItems].sort((a, b) =>
-          b.recycledAt.localeCompare(a.recycledAt),
+          compareInstants(b.recycledAt, a.recycledAt),
         ),
       };
     })
     .filter((group) => group.items.length > 0)
-    .sort((a, b) => b.items[0].recycledAt.localeCompare(a.items[0].recycledAt));
+    .sort((a, b) =>
+      compareInstants(b.items[0].recycledAt, a.items[0].recycledAt),
+    );
 }
 
 /** Retention bounds the server accepts for recycled items, in days. */

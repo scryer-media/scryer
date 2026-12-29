@@ -104,6 +104,7 @@ import { SystemServicesCard } from "@/components/views/system-services-card";
 import { defaultLibraryIdForFacet } from "@/lib/utils/library-scan-sessions";
 import { cn } from "@/lib/utils";
 import { PANEL_BODY_CLASS, PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
+import { compareInstants } from "@/lib/utils/instants";
 
 const JOBS_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
 
@@ -454,7 +455,7 @@ function isStaleActiveRun(
     return true;
   }
 
-  return lastRun.startedAt.localeCompare(activeRun.startedAt) >= 0;
+  return compareInstants(lastRun.startedAt, activeRun.startedAt) >= 0;
 }
 
 /**

@@ -5,6 +5,7 @@
  */
 
 import type { DownloadDisplayState } from "../types/download-queue.ts";
+import { compareInstants } from "./instants.ts";
 
 /** The TV screens live under one root; everything else is the full app. */
 export const TV_APP_ROOT = "/tv";
@@ -169,7 +170,8 @@ export function newestTitle<T extends { createdAt: string }>(
   let newest: T | null = null;
   for (const row of rows) {
     for (const title of row) {
-      if (!newest || title.createdAt > newest.createdAt) newest = title;
+      if (!newest || compareInstants(title.createdAt, newest.createdAt) > 0)
+        newest = title;
     }
   }
   return newest;

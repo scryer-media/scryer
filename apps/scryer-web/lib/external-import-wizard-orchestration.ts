@@ -167,6 +167,7 @@ export function isFinalizeBlocked(state: {
   );
 }
 import type { ExternalImportSourceJob } from "./types/external-import.ts";
+import { compareInstants } from "./utils/instants.ts";
 
 /** Status responses from before a retry must never replace newer receipts. */
 export function preferSourceImportSnapshot(
@@ -175,7 +176,8 @@ export function preferSourceImportSnapshot(
 ): ExternalImportSourceJob {
   if (
     current &&
-    (current.runId !== incoming.runId || current.updatedAt > incoming.updatedAt)
+    (current.runId !== incoming.runId ||
+      compareInstants(current.updatedAt, incoming.updatedAt) > 0)
   )
     return current;
   return incoming;
