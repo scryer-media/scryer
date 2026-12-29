@@ -139,6 +139,7 @@ impl From<OpticalSelectionPhase> for OpticalSelectionPhaseValue {
 impl From<OpticalReaderKindValue> for OpticalReaderKind {
     fn from(value: OpticalReaderKindValue) -> Self {
         match value {
+            OpticalReaderKindValue::DvdCss => Self::DvdCss,
             OpticalReaderKindValue::FreeMkv => Self::FreeMkv,
             OpticalReaderKindValue::MakeMkv => Self::MakeMkv,
         }
@@ -148,6 +149,7 @@ impl From<OpticalReaderKindValue> for OpticalReaderKind {
 impl From<OpticalReaderKind> for OpticalReaderKindValue {
     fn from(value: OpticalReaderKind) -> Self {
         match value {
+            OpticalReaderKind::DvdCss => Self::DvdCss,
             OpticalReaderKind::FreeMkv => Self::FreeMkv,
             OpticalReaderKind::MakeMkv => Self::MakeMkv,
         }

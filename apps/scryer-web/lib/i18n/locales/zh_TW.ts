@@ -16122,7 +16122,7 @@ const zh_TW: LocaleDictionary = {
     "關閉時不會列出任何光碟機，也無法讀取任何光碟。",
   "optical.settings.autoFallback": "改用 MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "FreeMKV 無法讀取光碟時，擁有 MakeMKV 註冊的工作節點會自行嘗試 MakeMKV。",
+    "其他讀取程式都無法讀取光碟時，擁有 MakeMKV 註冊的工作節點會自行嘗試 MakeMKV。",
   "optical.settings.ejectAfterRead": "讀取後退出",
   "optical.settings.ejectAfterReadHelp": "光碟讀取成功後開啟托盤。",
   "optical.workerDrives": "光碟機",
@@ -16370,6 +16370,7 @@ const zh_TW: LocaleDictionary = {
   "optical.action.review": "審閱",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss（內建，用於 DVD）",
   "optical.reader.makemkvNetwork":
     "MakeMKV 執行時會透過網路聯絡其開發商，Scryer 無法關閉此行為。",
   "optical.place.worker":
@@ -16613,6 +16614,20 @@ const zh_TW: LocaleDictionary = {
   "optical.cause.noEnd": "讀取程式停止時沒有說明結果。",
   "optical.cause.noTree": "讀取程式已結束，但沒有留下可用的光碟副本。",
   "optical.cause.imageNotUnpacked": "工作節點無法解開讀取程式製作的光碟副本。",
+  "optical.cause.dvdNotOpened":
+    "libdvdcss 無法開啟此光碟。已嘗試下一個讀取程式。",
+  "optical.cause.dvdKeyNotFound":
+    "libdvdcss 找不到此光碟影片的金鑰。已嘗試下一個讀取程式。",
+  "optical.cause.dvdStillScrambled":
+    "libdvdcss 讀取的部分影片仍處於加密狀態。已嘗試下一個讀取程式。",
+  "optical.cause.dvdKeyWrong":
+    "libdvdcss 找到的金鑰與此光碟的影片不符。已嘗試下一個讀取程式。",
+  "optical.cause.dvdNotPlaced":
+    "光碟沒有說明其全部影片所在的位置，因此 libdvdcss 無法讀取。已嘗試下一個讀取程式。",
+  "optical.cause.dvdSectorNotRead":
+    "libdvdcss 無法讀取此光碟的部分影片。已嘗試下一個讀取程式。",
+  "optical.cause.dvdChecksFailed":
+    "libdvdcss 已讀取光碟，但影片未通過檢查，因此沒有傳送任何內容。已嘗試下一個讀取程式。",
   "optical.cause.scanTimedOut": "列出光碟標題耗時過長。",
   "optical.cause.scanTooLarge": "MakeMKV 給出的光碟標題清單過大或不完整。",
   "optical.cause.fileNotReported": "讀取程式始終沒有回報光碟的某個檔案已複製。",
@@ -16661,7 +16676,7 @@ const zh_TW: LocaleDictionary = {
   "optical.read.readerLabel": "下次讀取使用的讀取器",
   "optical.read.readerAutomatic": "自動",
   "optical.read.readerAutomaticHelp":
-    "先用 FreeMKV，開啟自動備援時再用 MakeMKV。",
+    "對於 DVD，工作節點有 libdvdcss 時先用它。然後用 FreeMKV，開啟自動備援時再用 MakeMKV。",
   "optical.read.readerAlone": "只使用此讀取器，不備援。",
   "optical.read.again": "重新讀取",
   "optical.attempt.of": "第 {{attempt}} 次嘗試，共 {{most}} 次",

@@ -17892,7 +17892,7 @@ const uk: LocaleDictionary = {
     "Поки це вимкнено, приводи не показуються і диски не читаються.",
   "optical.settings.autoFallback": "Переходити на MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "Якщо FreeMKV не може прочитати диск, обробник із реєстрацією MakeMKV сам пробує MakeMKV.",
+    "Якщо жодна інша програма читання не може прочитати диск, обробник із реєстрацією MakeMKV сам пробує MakeMKV.",
   "optical.settings.ejectAfterRead": "Виймати після читання",
   "optical.settings.ejectAfterReadHelp":
     "Відкривати лоток, коли диск успішно прочитано.",
@@ -18196,6 +18196,7 @@ const uk: LocaleDictionary = {
   "optical.action.review": "Переглянути",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss (вбудована, DVD)",
   "optical.reader.makemkvNetwork":
     "MakeMKV під час роботи зв'язується зі своїм розробником через мережу, і Scryer не може це вимкнути.",
   "optical.place.worker":
@@ -18469,6 +18470,20 @@ const uk: LocaleDictionary = {
     "Програма читання завершила роботу, але не залишила придатної копії диска.",
   "optical.cause.imageNotUnpacked":
     "Обробник не зміг розпакувати копію диска, створену програмою читання.",
+  "optical.cause.dvdNotOpened":
+    "libdvdcss не вдалося відкрити цей диск. Було випробувано наступну програму читання.",
+  "optical.cause.dvdKeyNotFound":
+    "libdvdcss не вдалося знайти ключ до відео на цьому диску. Було випробувано наступну програму читання.",
+  "optical.cause.dvdStillScrambled":
+    "Частина відео, прочитаного libdvdcss, залишилася зашифрованою. Було випробувано наступну програму читання.",
+  "optical.cause.dvdKeyWrong":
+    "Ключ, знайдений libdvdcss, не підходить до відео на цьому диску. Було випробувано наступну програму читання.",
+  "optical.cause.dvdNotPlaced":
+    "На диску не вказано, де розташоване все його відео, тому libdvdcss не вдалося його прочитати. Було випробувано наступну програму читання.",
+  "optical.cause.dvdSectorNotRead":
+    "libdvdcss не вдалося прочитати частину відео на цьому диску. Було випробувано наступну програму читання.",
+  "optical.cause.dvdChecksFailed":
+    "libdvdcss прочитала диск, але відео не пройшло перевірку, і нічого не було надіслано. Було випробувано наступну програму читання.",
   "optical.cause.scanTimedOut":
     "Складання списку заголовків диска тривало занадто довго.",
   "optical.cause.scanTooLarge":
@@ -18533,7 +18548,7 @@ const uk: LocaleDictionary = {
   "optical.read.readerLabel": "Зчитувач для наступного читання",
   "optical.read.readerAutomatic": "Автоматично",
   "optical.read.readerAutomaticHelp":
-    "Спершу FreeMKV, потім MakeMKV, якщо автоматичне перемикання ввімкнене.",
+    "Для DVD спершу libdvdcss, якщо вона є в обробника. Потім FreeMKV, а після нього MakeMKV, якщо автоматичне перемикання ввімкнене.",
   "optical.read.readerAlone":
     "Використовується лише цей зчитувач, без перемикання.",
   "optical.read.again": "Прочитати ще раз",

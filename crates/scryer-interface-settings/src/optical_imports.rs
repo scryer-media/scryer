@@ -177,6 +177,8 @@ pub enum OpticalSelectionPhaseValue {
 #[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
 #[graphql(name = "OpticalReaderKind", rename_items = "SCREAMING_SNAKE_CASE")]
 pub enum OpticalReaderKindValue {
+    /// libdvdcss, built into the worker: DVDs only.
+    DvdCss,
     /// FreeMKV.
     FreeMkv,
     /// MakeMKV.
@@ -1157,5 +1159,47 @@ mod tests {
             }
         );
         assert_eq!(asked(vec![], None).last_chapter, None);
+    }
+
+    #[test]
+    fn a_reader_is_named_the_same_in_and_out() {
+        use super::OpticalReaderKindValue;
+        use crate::optical::OpticalWorkerReaderPayload;
+        use graphql_turbo::resolver_utils::EnumType;
+        use scryer_transcode_link::checkin::{Reader, ReaderKind, ReaderMissing};
+        for (kind, reader, name) in [
+            (ReaderKind::DvdCss, OpticalReaderKind::DvdCss, "DVD_CSS"),
+            (ReaderKind::FreeMkv, OpticalReaderKind::FreeMkv, "FREE_MKV"),
+            (ReaderKind::MakeMkv, OpticalReaderKind::MakeMkv, "MAKE_MKV"),
+        ] {
+            let value = OpticalReaderKindValue::from(reader);
+            assert_eq!(EnumType::name(value), name);
+            assert_eq!(OpticalReaderKind::from(value), reader);
+            assert!(reported(kind).is_some_and(|payload| payload.kind == value));
+        }
+        assert!(reported(ReaderKind::Unknown).is_none());
+
+        fn reported(kind: ReaderKind) -> Option<OpticalWorkerReaderPayload> {
+            OpticalWorkerReaderPayload::from_reader(Reader {
+                kind,
+                version: None,
+                ready: true,
+                missing: ReaderMissing::None,
+                registration: None,
+                title_read: false,
+                key_unused: false,
+            })
+        }
+    }
+
+    #[test]
+    fn every_read_cause_reaches_the_api_under_its_code() {
+        use crate::optical_read_cause::OpticalReadCausePayload;
+        use graphql_turbo::resolver_utils::EnumType;
+        use scryer_domain::{OpticalReadCause, OpticalReadCauseKind};
+        for kind in OpticalReadCauseKind::ALL {
+            let payload = OpticalReadCausePayload::from(OpticalReadCause::new(kind));
+            assert_eq!(EnumType::name(payload.kind), kind.code());
+        }
     }
 }

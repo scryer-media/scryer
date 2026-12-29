@@ -17871,7 +17871,7 @@ const ja: LocaleDictionary = {
     "オフの間はドライブが表示されず、ディスクも読み取れません。",
   "optical.settings.autoFallback": "MakeMKV に切り替える",
   "optical.settings.autoFallbackHelp":
-    "FreeMKV でディスクを読み取れないとき、MakeMKV の登録があるワーカーが自動で MakeMKV を試します。",
+    "ほかのリーダーでディスクを読み取れないとき、MakeMKV の登録があるワーカーが自動で MakeMKV を試します。",
   "optical.settings.ejectAfterRead": "読み取り後に取り出す",
   "optical.settings.ejectAfterReadHelp":
     "ディスクを正常に読み取ったらトレイを開きます。",
@@ -18182,6 +18182,7 @@ const ja: LocaleDictionary = {
   "optical.action.review": "確認",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss（内蔵、DVD 用）",
   "optical.reader.makemkvNetwork":
     "MakeMKV は実行時にネットワーク経由で提供元に接続します。Scryer はこれを無効にできません。",
   "optical.place.worker":
@@ -18455,6 +18456,20 @@ const ja: LocaleDictionary = {
     "リーダーは終了しましたが、使用できるディスクのコピーがありません。",
   "optical.cause.imageNotUnpacked":
     "ワーカーが、リーダーの作成したディスクのコピーを展開できませんでした。",
+  "optical.cause.dvdNotOpened":
+    "libdvdcss はこのディスクを開けませんでした。次のリーダーを試しました。",
+  "optical.cause.dvdKeyNotFound":
+    "libdvdcss はこのディスクの映像のキーを見つけられませんでした。次のリーダーを試しました。",
+  "optical.cause.dvdStillScrambled":
+    "libdvdcss が読み取った映像の一部が、まだ暗号化されたままでした。次のリーダーを試しました。",
+  "optical.cause.dvdKeyWrong":
+    "libdvdcss が見つけたキーは、このディスクの映像に合いません。次のリーダーを試しました。",
+  "optical.cause.dvdNotPlaced":
+    "映像がすべてどこにあるかがディスクに示されていないため、libdvdcss は読み取れませんでした。次のリーダーを試しました。",
+  "optical.cause.dvdSectorNotRead":
+    "libdvdcss はこのディスクの映像の一部を読み取れませんでした。次のリーダーを試しました。",
+  "optical.cause.dvdChecksFailed":
+    "libdvdcss はディスクを読み取りましたが、映像が検査に合格しなかったため、何も送信されませんでした。次のリーダーを試しました。",
   "optical.cause.scanTimedOut":
     "ディスクのタイトル一覧の取得に時間がかかりすぎました。",
   "optical.cause.scanTooLarge":
@@ -18526,7 +18541,7 @@ const ja: LocaleDictionary = {
   "optical.read.readerLabel": "次の読み取りに使うリーダー",
   "optical.read.readerAutomatic": "自動",
   "optical.read.readerAutomaticHelp":
-    "まず FreeMKV、自動切り替えがオンなら次に MakeMKV。",
+    "DVD では、ワーカーに libdvdcss があれば最初に使います。次に FreeMKV、自動切り替えがオンならその次に MakeMKV。",
   "optical.read.readerAlone": "このリーダーだけを使い、切り替えません。",
   "optical.read.again": "もう一度読み取る",
   "optical.attempt.of": "試行 {{attempt}} / {{most}}",

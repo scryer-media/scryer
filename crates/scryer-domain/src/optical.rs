@@ -314,7 +314,11 @@ impl DiscImportTitleState {
     }
 }
 
+// The programs that read a disc's streams. `DvdCss` is libdvdcss, built into
+// the worker: it reads DVDs only, with no key file, registration or version,
+// and copies whole discs only.
 optical_codes!(OpticalReaderKind {
+    DvdCss => "dvd_css",
     FreeMkv => "free_mkv",
     MakeMkv => "make_mkv",
 });
@@ -1276,5 +1280,18 @@ mod tests {
             assert_eq!(OpticalPieceReason::parse(reason.as_str()), Some(reason));
         }
         assert_eq!(OpticalPieceReason::parse("OPTICAL_PIECE_UNKNOWN"), None);
+    }
+
+    #[test]
+    fn a_readers_stored_name_reads_back_and_an_unknown_one_is_none() {
+        for (reader, stored) in [
+            (OpticalReaderKind::DvdCss, "dvd_css"),
+            (OpticalReaderKind::FreeMkv, "free_mkv"),
+            (OpticalReaderKind::MakeMkv, "make_mkv"),
+        ] {
+            assert_eq!(reader.as_str(), stored);
+            assert_eq!(OpticalReaderKind::parse(stored), Some(reader));
+        }
+        assert_eq!(OpticalReaderKind::parse("synthetic_reader"), None);
     }
 }

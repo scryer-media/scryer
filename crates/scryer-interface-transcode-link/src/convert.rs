@@ -311,6 +311,7 @@ pub fn disc_read_spec(
                 .readers
                 .iter()
                 .map(|reader| match reader {
+                    OpticalReaderKind::DvdCss => ReaderKind::DvdCss,
                     OpticalReaderKind::FreeMkv => ReaderKind::FreeMkv,
                     OpticalReaderKind::MakeMkv => ReaderKind::MakeMkv,
                 })
@@ -529,6 +530,7 @@ pub(crate) fn reader_kind(
     use scryer_application::optical::OpticalReaderKind;
     use scryer_transcode_command::ReaderKind;
     match reader {
+        ReaderKind::DvdCss => Some(OpticalReaderKind::DvdCss),
         ReaderKind::FreeMkv => Some(OpticalReaderKind::FreeMkv),
         ReaderKind::MakeMkv => Some(OpticalReaderKind::MakeMkv),
         ReaderKind::Unknown => None,
@@ -645,6 +647,7 @@ mod tests {
         use scryer_transcode_link::messages::ReaderPhase;
         for phase in [ReaderPhase::Reading, ReaderPhase::Checking] {
             for (said, kept) in [
+                (Some(ReaderKind::DvdCss), Some(OpticalReaderKind::DvdCss)),
                 (Some(ReaderKind::FreeMkv), Some(OpticalReaderKind::FreeMkv)),
                 (Some(ReaderKind::MakeMkv), Some(OpticalReaderKind::MakeMkv)),
                 (Some(ReaderKind::Unknown), None),

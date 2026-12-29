@@ -325,7 +325,7 @@ export type OpticalSelectionPhase = "AWAITING" | "CONFIRMED";
 export type OpticalReaderPhase =
   "PREPARING" | "READING" | "CHECKING" | "FINISHED";
 
-export type OpticalReaderKind = "FREE_MKV" | "MAKE_MKV";
+export type OpticalReaderKind = "DVD_CSS" | "FREE_MKV" | "MAKE_MKV";
 
 /** The kind of disc an import holds. */
 export type OpticalDiscType = "BLU_RAY" | "UHD" | "DVD";
@@ -361,6 +361,13 @@ export type OpticalReadCauseKind =
   | "READ_READER_NO_TREE"
   | "READ_IMAGE_UNREADABLE"
   | "READ_IMAGE_NOT_UNPACKED"
+  | "READ_DVD_NOT_OPENED"
+  | "READ_DVD_KEY_NOT_FOUND"
+  | "READ_DVD_STILL_SCRAMBLED"
+  | "READ_DVD_KEY_WRONG"
+  | "READ_DVD_NOT_PLACED"
+  | "READ_DVD_SECTOR_NOT_READ"
+  | "READ_DVD_CHECKS_FAILED"
   | "READ_SCAN_TIMED_OUT"
   | "READ_SCAN_TOO_LONG"
   | "READ_SCAN_TOO_MANY"

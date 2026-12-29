@@ -18274,7 +18274,7 @@ const el: LocaleDictionary = {
     "Όσο είναι απενεργοποιημένο, δεν εμφανίζεται καμία μονάδα και δεν διαβάζεται κανένας δίσκος.",
   "optical.settings.autoFallback": "Εναλλακτικά MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "Όταν το FreeMKV δεν μπορεί να διαβάσει έναν δίσκο, ένας εργάτης με καταχώριση MakeMKV δοκιμάζει μόνος του το MakeMKV.",
+    "Όταν κανένα άλλο πρόγραμμα ανάγνωσης δεν μπορεί να διαβάσει έναν δίσκο, ένας εργάτης με καταχώριση MakeMKV δοκιμάζει μόνος του το MakeMKV.",
   "optical.settings.ejectAfterRead": "Εξαγωγή μετά την ανάγνωση",
   "optical.settings.ejectAfterReadHelp":
     "Άνοιγμα της θήκης μόλις ένας δίσκος διαβαστεί επιτυχώς.",
@@ -18589,6 +18589,7 @@ const el: LocaleDictionary = {
   "optical.action.review": "Έλεγχος",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss (ενσωματωμένο, DVD)",
   "optical.reader.makemkvNetwork":
     "Το MakeMKV επικοινωνεί μέσω δικτύου με τον κατασκευαστή του όταν εκτελείται, και το Scryer δεν μπορεί να το απενεργοποιήσει.",
   "optical.place.worker":
@@ -18869,6 +18870,20 @@ const el: LocaleDictionary = {
     "Το πρόγραμμα ανάγνωσης ολοκληρώθηκε αλλά δεν άφησε χρησιμοποιήσιμο αντίγραφο του δίσκου.",
   "optical.cause.imageNotUnpacked":
     "Ο εργάτης δεν μπόρεσε να αποσυμπιέσει το αντίγραφο του δίσκου που άφησε το πρόγραμμα ανάγνωσης.",
+  "optical.cause.dvdNotOpened":
+    "Το libdvdcss δεν μπόρεσε να ανοίξει αυτόν τον δίσκο. Δοκιμάστηκε το επόμενο πρόγραμμα ανάγνωσης.",
+  "optical.cause.dvdKeyNotFound":
+    "Το libdvdcss δεν μπόρεσε να βρει το κλειδί για το βίντεο αυτού του δίσκου. Δοκιμάστηκε το επόμενο πρόγραμμα ανάγνωσης.",
+  "optical.cause.dvdStillScrambled":
+    "Μέρος του βίντεο που διάβασε το libdvdcss ήταν ακόμη κρυπτογραφημένο. Δοκιμάστηκε το επόμενο πρόγραμμα ανάγνωσης.",
+  "optical.cause.dvdKeyWrong":
+    "Το κλειδί που βρήκε το libdvdcss δεν ταιριάζει με το βίντεο αυτού του δίσκου. Δοκιμάστηκε το επόμενο πρόγραμμα ανάγνωσης.",
+  "optical.cause.dvdNotPlaced":
+    "Ο δίσκος δεν δηλώνει πού βρίσκεται όλο το βίντεό του, οπότε το libdvdcss δεν μπόρεσε να τον διαβάσει. Δοκιμάστηκε το επόμενο πρόγραμμα ανάγνωσης.",
+  "optical.cause.dvdSectorNotRead":
+    "Το libdvdcss δεν μπόρεσε να διαβάσει μέρος του βίντεο αυτού του δίσκου. Δοκιμάστηκε το επόμενο πρόγραμμα ανάγνωσης.",
+  "optical.cause.dvdChecksFailed":
+    "Το libdvdcss διάβασε τον δίσκο, αλλά το βίντεο απέτυχε στον έλεγχο και δεν στάλθηκε τίποτα. Δοκιμάστηκε το επόμενο πρόγραμμα ανάγνωσης.",
   "optical.cause.scanTimedOut":
     "Η καταγραφή των τίτλων του δίσκου διήρκεσε πολύ.",
   "optical.cause.scanTooLarge":
@@ -18939,7 +18954,7 @@ const el: LocaleDictionary = {
   "optical.read.readerLabel": "Αναγνώστης για την επόμενη ανάγνωση",
   "optical.read.readerAutomatic": "Αυτόματα",
   "optical.read.readerAutomaticHelp":
-    "Πρώτα FreeMKV, μετά MakeMKV όταν η αυτόματη εναλλαγή είναι ενεργή.",
+    "Για DVD, πρώτα το libdvdcss όταν το έχει ο εργάτης. Μετά FreeMKV και ύστερα MakeMKV όταν η αυτόματη εναλλαγή είναι ενεργή.",
   "optical.read.readerAlone":
     "Χρησιμοποιείται μόνο αυτός ο αναγνώστης, χωρίς εναλλαγή.",
   "optical.read.again": "Ανάγνωση ξανά",

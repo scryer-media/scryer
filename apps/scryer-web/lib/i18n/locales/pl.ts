@@ -18003,7 +18003,7 @@ const pl: LocaleDictionary = {
     "Gdy ta opcja jest wyłączona, żaden napęd nie jest wyświetlany i nie można odczytać żadnej płyty.",
   "optical.settings.autoFallback": "Przejdź na MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "Gdy FreeMKV nie może odczytać płyty, proces roboczy z rejestracją MakeMKV sam próbuje użyć MakeMKV.",
+    "Gdy żaden inny program nie może odczytać płyty, proces roboczy z rejestracją MakeMKV sam próbuje użyć MakeMKV.",
   "optical.settings.ejectAfterRead": "Wysuń po odczycie",
   "optical.settings.ejectAfterReadHelp":
     "Otwórz tackę, gdy płyta zostanie odczytana bez błędów.",
@@ -18302,6 +18302,7 @@ const pl: LocaleDictionary = {
   "optical.action.review": "Przejrzyj",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss (wbudowany, DVD)",
   "optical.reader.makemkvNetwork":
     "MakeMKV podczas działania łączy się przez sieć ze swoim producentem i Scryer nie może tego wyłączyć.",
   "optical.place.worker":
@@ -18577,6 +18578,20 @@ const pl: LocaleDictionary = {
     "Program odczytujący zakończył pracę, ale nie zostawił użytecznej kopii płyty.",
   "optical.cause.imageNotUnpacked":
     "Proces roboczy nie mógł rozpakować kopii płyty utworzonej przez program odczytujący.",
+  "optical.cause.dvdNotOpened":
+    "libdvdcss nie mógł otworzyć tej płyty. Wypróbowano następny program odczytujący.",
+  "optical.cause.dvdKeyNotFound":
+    "libdvdcss nie mógł znaleźć klucza do wideo z tej płyty. Wypróbowano następny program odczytujący.",
+  "optical.cause.dvdStillScrambled":
+    "Część wideo odczytanego przez libdvdcss była nadal zaszyfrowana. Wypróbowano następny program odczytujący.",
+  "optical.cause.dvdKeyWrong":
+    "Klucz znaleziony przez libdvdcss nie pasuje do wideo z tej płyty. Wypróbowano następny program odczytujący.",
+  "optical.cause.dvdNotPlaced":
+    "Płyta nie podaje, gdzie znajduje się całe jej wideo, więc libdvdcss nie mógł jej odczytać. Wypróbowano następny program odczytujący.",
+  "optical.cause.dvdSectorNotRead":
+    "libdvdcss nie mógł odczytać części wideo z tej płyty. Wypróbowano następny program odczytujący.",
+  "optical.cause.dvdChecksFailed":
+    "libdvdcss odczytał płytę, ale wideo nie przeszło kontroli i nic nie zostało wysłane. Wypróbowano następny program odczytujący.",
   "optical.cause.scanTimedOut":
     "Tworzenie listy tytułów płyty trwało zbyt długo.",
   "optical.cause.scanTooLarge":
@@ -18645,7 +18660,7 @@ const pl: LocaleDictionary = {
   "optical.read.readerLabel": "Czytnik do następnego odczytu",
   "optical.read.readerAutomatic": "Automatycznie",
   "optical.read.readerAutomaticHelp":
-    "Najpierw FreeMKV, potem MakeMKV, gdy automatyczne przełączanie jest włączone.",
+    "W przypadku DVD najpierw libdvdcss, jeśli proces roboczy go ma. Potem FreeMKV, a następnie MakeMKV, gdy automatyczne przełączanie jest włączone.",
   "optical.read.readerAlone":
     "Używany jest tylko ten czytnik, bez przełączania.",
   "optical.read.again": "Odczytaj ponownie",

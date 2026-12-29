@@ -117,6 +117,7 @@ fn is_of(
 
 fn reader_code(reader: ReaderKind) -> &'static str {
     match reader {
+        ReaderKind::DvdCss => "dvd_css",
         ReaderKind::FreeMkv => "free_mkv",
         ReaderKind::MakeMkv => "make_mkv",
         ReaderKind::Unknown => "unknown",
@@ -124,7 +125,7 @@ fn reader_code(reader: ReaderKind) -> &'static str {
 }
 
 fn reader_of(code: &str) -> ReaderKind {
-    [ReaderKind::FreeMkv, ReaderKind::MakeMkv]
+    [ReaderKind::DvdCss, ReaderKind::FreeMkv, ReaderKind::MakeMkv]
         .into_iter()
         .find(|reader| reader_code(*reader) == code)
         .unwrap_or(ReaderKind::Unknown)
@@ -855,5 +856,18 @@ mod tests {
         let mut changed = whole.clone();
         changed[HEADER.len() + 1] ^= 1;
         assert_eq!(ReadRecord::decode(&changed), None);
+    }
+
+    #[test]
+    fn every_reader_reads_back_from_the_record() {
+        for reader in [
+            ReaderKind::DvdCss,
+            ReaderKind::FreeMkv,
+            ReaderKind::MakeMkv,
+            ReaderKind::Unknown,
+        ] {
+            assert_eq!(reader_of(reader_code(reader)), reader);
+        }
+        assert_eq!(reader_of("synthetic_reader"), ReaderKind::Unknown);
     }
 }

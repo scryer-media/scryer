@@ -17,6 +17,7 @@ import {
   opticalDriveTone,
 } from "@/lib/utils/optical-drives";
 import type { OpticalReaderKind } from "@/lib/utils/optical-import-status";
+import { OPTICAL_READER_NAME_KEYS } from "@/lib/utils/optical-reader-names";
 
 /** One reader on a worker: ready, or what it is missing. */
 export type OpticalReaderStatus = {
@@ -29,11 +30,6 @@ export type OpticalDriveRead = {
   /** 0 to 1, or null while the disc's size is unknown. */
   fraction: number | null;
   label: string;
-};
-
-const READER_NAME_KEYS: Record<OpticalReaderKind, string> = {
-  FREE_MKV: "optical.reader.freemkv",
-  MAKE_MKV: "optical.reader.makemkv",
 };
 
 const READER_MISSING_KEYS = {
@@ -53,7 +49,7 @@ export function OpticalReaderLine({
   return (
     <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
       {readers.map((reader) => {
-        const name = t(READER_NAME_KEYS[reader.kind]);
+        const name = t(OPTICAL_READER_NAME_KEYS[reader.kind]);
         return (
           <span
             key={reader.kind}

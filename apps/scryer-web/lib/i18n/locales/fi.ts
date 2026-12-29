@@ -17826,7 +17826,7 @@ const fi: LocaleDictionary = {
     "Kun tämä on pois päältä, asemia ei näytetä eikä levyjä voi lukea.",
   "optical.settings.autoFallback": "Varavaihtoehtona MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "Kun FreeMKV ei pysty lukemaan levyä, työntekijä, jolla on MakeMKV-rekisteröinti, kokeilee itse MakeMKV:tä.",
+    "Kun mikään muu lukija ei pysty lukemaan levyä, työntekijä, jolla on MakeMKV-rekisteröinti, kokeilee itse MakeMKV:tä.",
   "optical.settings.ejectAfterRead": "Avaa lukemisen jälkeen",
   "optical.settings.ejectAfterReadHelp":
     "Avaa levykelkka, kun levy on luettu onnistuneesti.",
@@ -18127,6 +18127,7 @@ const fi: LocaleDictionary = {
   "optical.action.review": "Tarkista",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss (sisäänrakennettu, DVD-levyt)",
   "optical.reader.makemkvNetwork":
     "MakeMKV ottaa ajettaessa yhteyden valmistajaansa verkon kautta, eikä Scryer voi estää sitä.",
   "optical.place.worker":
@@ -18394,6 +18395,20 @@ const fi: LocaleDictionary = {
     "Lukija valmistui, mutta ei jättänyt käyttökelpoista kopiota levystä.",
   "optical.cause.imageNotUnpacked":
     "Työntekijä ei voinut purkaa lukijan tekemää levyn kopiota.",
+  "optical.cause.dvdNotOpened":
+    "libdvdcss ei voinut avata tätä levyä. Seuraavaa lukijaa kokeiltiin.",
+  "optical.cause.dvdKeyNotFound":
+    "libdvdcss ei löytänyt avainta tämän levyn videoon. Seuraavaa lukijaa kokeiltiin.",
+  "optical.cause.dvdStillScrambled":
+    "Osa libdvdcss:n lukemasta videosta oli edelleen salattua. Seuraavaa lukijaa kokeiltiin.",
+  "optical.cause.dvdKeyWrong":
+    "libdvdcss:n löytämä avain ei sovi tämän levyn videoon. Seuraavaa lukijaa kokeiltiin.",
+  "optical.cause.dvdNotPlaced":
+    "Levy ei kerro, missä kaikki sen video sijaitsee, joten libdvdcss ei voinut lukea sitä. Seuraavaa lukijaa kokeiltiin.",
+  "optical.cause.dvdSectorNotRead":
+    "libdvdcss ei voinut lukea osaa tämän levyn videosta. Seuraavaa lukijaa kokeiltiin.",
+  "optical.cause.dvdChecksFailed":
+    "libdvdcss luki levyn, mutta video ei läpäissyt tarkistusta eikä mitään lähetetty. Seuraavaa lukijaa kokeiltiin.",
   "optical.cause.scanTimedOut":
     "Levyn nimikkeiden luettelointi kesti liian kauan.",
   "optical.cause.scanTooLarge":
@@ -18459,7 +18474,7 @@ const fi: LocaleDictionary = {
   "optical.read.readerLabel": "Lukija seuraavaan lukuun",
   "optical.read.readerAutomatic": "Automaattinen",
   "optical.read.readerAutomaticHelp":
-    "Ensin FreeMKV, sitten MakeMKV, kun automaattinen vaihto on päällä.",
+    "DVD-levylle ensin libdvdcss, jos työntekijällä on se. Sitten FreeMKV ja sen jälkeen MakeMKV, kun automaattinen vaihto on päällä.",
   "optical.read.readerAlone": "Vain tätä lukijaa käytetään, ilman vaihtoa.",
   "optical.read.again": "Lue uudelleen",
   "optical.attempt.of": "Yritys {{attempt}}/{{most}}",

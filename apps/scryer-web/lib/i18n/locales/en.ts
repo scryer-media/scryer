@@ -17528,7 +17528,7 @@ const en: LocaleDictionary = {
     "While off, no drive is listed and no disc can be read.",
   "optical.settings.autoFallback": "Fall back to MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "When FreeMKV cannot read a disc, a worker with a MakeMKV registration tries MakeMKV by itself.",
+    "When no other reader can read a disc, a worker with a MakeMKV registration tries MakeMKV by itself.",
   "optical.settings.ejectAfterRead": "Eject after reading",
   "optical.settings.ejectAfterReadHelp":
     "Open the tray once a disc has been read successfully.",
@@ -17823,6 +17823,7 @@ const en: LocaleDictionary = {
   "optical.action.review": "Review",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss (built in, DVDs)",
   "optical.reader.makemkvNetwork":
     "MakeMKV contacts its vendor over the network when it runs, and Scryer cannot turn that off.",
   "optical.place.worker":
@@ -18093,6 +18094,20 @@ const en: LocaleDictionary = {
     "The reader finished but left no usable copy of the disc.",
   "optical.cause.imageNotUnpacked":
     "The worker could not unpack the reader's copy of the disc.",
+  "optical.cause.dvdNotOpened":
+    "libdvdcss could not open this disc. The next reader was tried.",
+  "optical.cause.dvdKeyNotFound":
+    "libdvdcss could not find the key for this disc's video. The next reader was tried.",
+  "optical.cause.dvdStillScrambled":
+    "Part of the video libdvdcss read was still scrambled. The next reader was tried.",
+  "optical.cause.dvdKeyWrong":
+    "The key libdvdcss found does not fit this disc's video. The next reader was tried.",
+  "optical.cause.dvdNotPlaced":
+    "The disc does not say where all of its video lies, so libdvdcss could not read it. The next reader was tried.",
+  "optical.cause.dvdSectorNotRead":
+    "libdvdcss could not read part of this disc's video. The next reader was tried.",
+  "optical.cause.dvdChecksFailed":
+    "libdvdcss read the disc, but the video failed its check and nothing was sent. The next reader was tried.",
   "optical.cause.scanTimedOut": "Listing the disc's titles took too long.",
   "optical.cause.scanTooLarge":
     "MakeMKV's list of the disc's titles was too large or incomplete.",
@@ -18154,7 +18169,7 @@ const en: LocaleDictionary = {
   "optical.read.readerLabel": "Reader for the next read",
   "optical.read.readerAutomatic": "Automatic",
   "optical.read.readerAutomaticHelp":
-    "FreeMKV first, then MakeMKV when automatic fallback is on.",
+    "For a DVD, libdvdcss first when the worker has it. Then FreeMKV, then MakeMKV when automatic fallback is on.",
   "optical.read.readerAlone": "Only this reader is used, with no fallback.",
   "optical.read.again": "Read again",
   "optical.attempt.of": "Attempt {{attempt}} of {{most}}",

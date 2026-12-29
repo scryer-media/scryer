@@ -17844,7 +17844,7 @@ const da: LocaleDictionary = {
     "Så længe det er slået fra, vises intet drev, og ingen disk kan læses.",
   "optical.settings.autoFallback": "Fald tilbage på MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "Når FreeMKV ikke kan læse en disk, prøver en worker med en MakeMKV-registrering selv MakeMKV.",
+    "Når ingen anden læser kan læse en disk, prøver en worker med en MakeMKV-registrering selv MakeMKV.",
   "optical.settings.ejectAfterRead": "Skub ud efter læsning",
   "optical.settings.ejectAfterReadHelp":
     "Åbn skuffen, når en disk er læst uden fejl.",
@@ -18145,6 +18145,7 @@ const da: LocaleDictionary = {
   "optical.action.review": "Gennemse",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss (indbygget, DVD'er)",
   "optical.reader.makemkvNetwork":
     "MakeMKV kontakter sin udgiver over netværket, når det kører, og Scryer kan ikke slå det fra.",
   "optical.place.worker":
@@ -18415,6 +18416,20 @@ const da: LocaleDictionary = {
     "Læseren blev færdig, men efterlod ingen brugbar kopi af disken.",
   "optical.cause.imageNotUnpacked":
     "Workeren kunne ikke udpakke læserens kopi af disken.",
+  "optical.cause.dvdNotOpened":
+    "libdvdcss kunne ikke åbne denne disk. Den næste læser blev prøvet.",
+  "optical.cause.dvdKeyNotFound":
+    "libdvdcss kunne ikke finde nøglen til videoen på denne disk. Den næste læser blev prøvet.",
+  "optical.cause.dvdStillScrambled":
+    "En del af den video, libdvdcss læste, var stadig krypteret. Den næste læser blev prøvet.",
+  "optical.cause.dvdKeyWrong":
+    "Nøglen, som libdvdcss fandt, passer ikke til videoen på denne disk. Den næste læser blev prøvet.",
+  "optical.cause.dvdNotPlaced":
+    "Disken angiver ikke, hvor al dens video ligger, så libdvdcss kunne ikke læse den. Den næste læser blev prøvet.",
+  "optical.cause.dvdSectorNotRead":
+    "libdvdcss kunne ikke læse en del af videoen på denne disk. Den næste læser blev prøvet.",
+  "optical.cause.dvdChecksFailed":
+    "libdvdcss læste disken, men videoen bestod ikke kontrollen, og intet blev sendt. Den næste læser blev prøvet.",
   "optical.cause.scanTimedOut": "Det tog for lang tid at finde diskens titler.",
   "optical.cause.scanTooLarge":
     "MakeMKV's liste over diskens titler var for stor eller ufuldstændig.",
@@ -18477,7 +18492,7 @@ const da: LocaleDictionary = {
   "optical.read.readerLabel": "Læser til næste læsning",
   "optical.read.readerAutomatic": "Automatisk",
   "optical.read.readerAutomaticHelp":
-    "FreeMKV først, derefter MakeMKV, når automatisk reserve er slået til.",
+    "For en dvd først libdvdcss, når workeren har den. Derefter FreeMKV og så MakeMKV, når automatisk reserve er slået til.",
   "optical.read.readerAlone": "Kun denne læser bruges, uden reserve.",
   "optical.read.again": "Læs igen",
   "optical.attempt.of": "Forsøg {{attempt}} af {{most}}",

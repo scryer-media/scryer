@@ -17866,7 +17866,7 @@ const sr: LocaleDictionary = {
     "Док је ово искључено, ниједан уређај се не приказује и ниједан диск не може да се чита.",
   "optical.settings.autoFallback": "Пређи на MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "Када FreeMKV не може да прочита диск, радник са MakeMKV регистрацијом сам покушава MakeMKV.",
+    "Када ниједан други читач не може да прочита диск, радник са MakeMKV регистрацијом сам покушава MakeMKV.",
   "optical.settings.ejectAfterRead": "Избаци после читања",
   "optical.settings.ejectAfterReadHelp":
     "Отвори лежиште када се диск успешно прочита.",
@@ -18157,6 +18157,7 @@ const sr: LocaleDictionary = {
   "optical.action.review": "Прегледај",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss (уграђен, DVD)",
   "optical.reader.makemkvNetwork":
     "MakeMKV се током рада повезује преко мреже са својим произвођачем, и Scryer то не може да искључи.",
   "optical.place.worker":
@@ -18426,6 +18427,20 @@ const sr: LocaleDictionary = {
     "Читач је завршио, али није оставио употребљиву копију диска.",
   "optical.cause.imageNotUnpacked":
     "Радник није могао да распакује копију диска коју је направио читач.",
+  "optical.cause.dvdNotOpened":
+    "libdvdcss није могао да отвори овај диск. Испробан је следећи читач.",
+  "optical.cause.dvdKeyNotFound":
+    "libdvdcss није могао да пронађе кључ за видео на овом диску. Испробан је следећи читач.",
+  "optical.cause.dvdStillScrambled":
+    "Део видеа који је libdvdcss прочитао и даље је био шифрован. Испробан је следећи читач.",
+  "optical.cause.dvdKeyWrong":
+    "Кључ који је libdvdcss пронашао не одговара видеу на овом диску. Испробан је следећи читач.",
+  "optical.cause.dvdNotPlaced":
+    "Диск не наводи где се налази сав његов видео, па libdvdcss није могао да га прочита. Испробан је следећи читач.",
+  "optical.cause.dvdSectorNotRead":
+    "libdvdcss није могао да прочита део видеа на овом диску. Испробан је следећи читач.",
+  "optical.cause.dvdChecksFailed":
+    "libdvdcss је прочитао диск, али видео није прошао проверу и ништа није послато. Испробан је следећи читач.",
   "optical.cause.scanTimedOut": "Навођење наслова диска је трајало предуго.",
   "optical.cause.scanTooLarge":
     "MakeMKV-ова листа наслова диска била је превелика или непотпуна.",
@@ -18490,7 +18505,7 @@ const sr: LocaleDictionary = {
   "optical.read.readerLabel": "Читач за следеће читање",
   "optical.read.readerAutomatic": "Аутоматски",
   "optical.read.readerAutomaticHelp":
-    "Прво FreeMKV, затим MakeMKV када је аутоматска замена укључена.",
+    "За DVD прво libdvdcss, ако га радник има. Затим FreeMKV, па MakeMKV када је аутоматска замена укључена.",
   "optical.read.readerAlone": "Користи се само овај читач, без замене.",
   "optical.read.again": "Прочитај поново",
   "optical.attempt.of": "Покушај {{attempt}} од {{most}}",

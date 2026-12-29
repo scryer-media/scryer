@@ -125,3 +125,30 @@ test("a worker without MakeMKV names no registration", () => {
   assert.equal(row.registration, null);
   assert.equal(row.takesKey, false);
 });
+
+test("libdvdcss is ready beside the others and is asked no registration", () => {
+  const dvd = worker("w-a", "a", "ON", { registration: "UNREGISTERED" });
+  const [row] = opticalWorkerRows([
+    {
+      ...dvd,
+      readers: [
+        {
+          kind: "DVD_CSS",
+          missing: "NONE",
+          registration: null,
+          keyUnused: false,
+        },
+        ...dvd.readers,
+      ],
+    },
+  ]);
+  assert.deepEqual(row.readers, [
+    { kind: "DVD_CSS", missing: null },
+    { kind: "FREE_MKV", missing: null },
+    { kind: "MAKE_MKV", missing: "REGISTRATION" },
+  ]);
+  const [alone] = opticalWorkerRows([
+    { ...dvd, readers: [{ ...dvd.readers[0], kind: "DVD_CSS" }] },
+  ]);
+  assert.equal(alone.registration, null);
+});

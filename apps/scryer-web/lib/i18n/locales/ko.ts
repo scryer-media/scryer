@@ -17434,7 +17434,7 @@ const ko: LocaleDictionary = {
     "꺼져 있는 동안에는 드라이브가 표시되지 않고 디스크를 읽을 수 없습니다.",
   "optical.settings.autoFallback": "MakeMKV로 대체",
   "optical.settings.autoFallbackHelp":
-    "FreeMKV가 디스크를 읽지 못하면 MakeMKV 등록이 있는 워커가 스스로 MakeMKV를 시도합니다.",
+    "다른 리더가 디스크를 읽지 못하면 MakeMKV 등록이 있는 워커가 스스로 MakeMKV를 시도합니다.",
   "optical.settings.ejectAfterRead": "읽은 후 꺼내기",
   "optical.settings.ejectAfterReadHelp":
     "디스크를 성공적으로 읽으면 트레이를 엽니다.",
@@ -17737,6 +17737,7 @@ const ko: LocaleDictionary = {
   "optical.action.review": "검토",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss(내장, DVD용)",
   "optical.reader.makemkvNetwork":
     "MakeMKV는 실행될 때 네트워크를 통해 제작사에 연결하며, Scryer는 이를 끌 수 없습니다.",
   "optical.place.worker":
@@ -18005,6 +18006,20 @@ const ko: LocaleDictionary = {
     "리더가 끝났지만 사용할 수 있는 디스크 사본이 없습니다.",
   "optical.cause.imageNotUnpacked":
     "워커가 리더가 만든 디스크 사본의 압축을 풀지 못했습니다.",
+  "optical.cause.dvdNotOpened":
+    "libdvdcss가 이 디스크를 열지 못했습니다. 다음 리더를 시도했습니다.",
+  "optical.cause.dvdKeyNotFound":
+    "libdvdcss가 이 디스크 영상의 키를 찾지 못했습니다. 다음 리더를 시도했습니다.",
+  "optical.cause.dvdStillScrambled":
+    "libdvdcss가 읽은 영상의 일부가 여전히 암호화되어 있었습니다. 다음 리더를 시도했습니다.",
+  "optical.cause.dvdKeyWrong":
+    "libdvdcss가 찾은 키가 이 디스크의 영상과 맞지 않습니다. 다음 리더를 시도했습니다.",
+  "optical.cause.dvdNotPlaced":
+    "디스크에 모든 영상의 위치가 나와 있지 않아 libdvdcss가 읽지 못했습니다. 다음 리더를 시도했습니다.",
+  "optical.cause.dvdSectorNotRead":
+    "libdvdcss가 이 디스크 영상의 일부를 읽지 못했습니다. 다음 리더를 시도했습니다.",
+  "optical.cause.dvdChecksFailed":
+    "libdvdcss가 디스크를 읽었지만 영상이 검사를 통과하지 못해 아무것도 전송되지 않았습니다. 다음 리더를 시도했습니다.",
   "optical.cause.scanTimedOut":
     "디스크의 타이틀 목록을 만드는 데 너무 오래 걸렸습니다.",
   "optical.cause.scanTooLarge":
@@ -18064,7 +18079,7 @@ const ko: LocaleDictionary = {
   "optical.read.readerLabel": "다음 읽기에 사용할 리더",
   "optical.read.readerAutomatic": "자동",
   "optical.read.readerAutomaticHelp":
-    "먼저 FreeMKV, 자동 전환이 켜져 있으면 다음으로 MakeMKV.",
+    "DVD는 워커에 libdvdcss가 있으면 먼저 사용합니다. 그다음 FreeMKV, 자동 전환이 켜져 있으면 이어서 MakeMKV.",
   "optical.read.readerAlone": "이 리더만 사용하며 전환하지 않습니다.",
   "optical.read.again": "다시 읽기",
   "optical.attempt.of": "시도 {{attempt}}/{{most}}",

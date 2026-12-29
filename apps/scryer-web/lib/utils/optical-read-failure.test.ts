@@ -14,6 +14,8 @@ const failed = {
   readPhase: "FAILED",
   titleId: "title-1",
   copyMode: "WHOLE_DISC",
+  discType: "BLU_RAY",
+  readerChoice: null,
   discRelease: "NEEDED",
   readersTried: [{ reader: "FREE_MKV", endCode: "OPTICAL_DRIVE_READ_ERROR" }],
 } as const;
@@ -131,18 +133,25 @@ test("a title whose worker lost its copy waits for another read of the disc", ()
   }
 });
 
-test("every reader is offered, whatever the disc is", () => {
-  assert.deepEqual(
-    opticalReaderOptions(failed).map((option) => [
-      option.reader,
-      option.unavailable,
-    ]),
-    [
-      [null, null],
-      ["FREE_MKV", null],
-      ["MAKE_MKV", null],
-    ],
-  );
+test("libdvdcss is offered for a DVD only, the other readers for every disc", () => {
+  const offered = (discType: "BLU_RAY" | "UHD" | "DVD" | null) => {
+    const options = opticalReaderOptions({ ...failed, discType });
+    assert.ok(options.every((option) => option.unavailable === null));
+    return options.map((option) => option.reader);
+  };
+  assert.deepEqual(offered("DVD"), [null, "DVD_CSS", "FREE_MKV", "MAKE_MKV"]);
+  for (const other of ["BLU_RAY", "UHD", null] as const) {
+    assert.deepEqual(offered(other), [null, "FREE_MKV", "MAKE_MKV"]);
+  }
+});
+
+test("a chosen libdvdcss stays in the list", () => {
+  const options = opticalReaderOptions({
+    ...failed,
+    discType: null,
+    readerChoice: "DVD_CSS",
+  });
+  assert.ok(options.some((option) => option.reader === "DVD_CSS"));
 });
 
 test("MakeMKV found unregistered stays unavailable", () => {
@@ -153,7 +162,8 @@ test("MakeMKV found unregistered stays unavailable", () => {
     ],
   } as const;
   assert.equal(
-    opticalReaderOptions(row)[2].unavailable,
+    opticalReaderOptions(row).find((option) => option.reader === "MAKE_MKV")
+      ?.unavailable,
     "OPTICAL_READER_REGISTRATION_REQUIRED",
   );
 });

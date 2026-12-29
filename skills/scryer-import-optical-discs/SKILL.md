@@ -40,10 +40,17 @@ the operator first and waits for a yes.
 
 ## Readers
 
-A worker reads discs with **FreeMKV** or **MakeMKV**, whichever it has.
+A worker reads DVDs itself with **libdvdcss** (`DVD_CSS`), which is built
+in: it needs no key file, no registration and no setup, and it reads
+nothing but DVDs. When it cannot read a DVD, the next reader starts the
+disc from the beginning. **MakeMKV** (`MAKE_MKV`) is the fallback for DVDs
+and the reader for Blu-ray and UHD. **FreeMKV** (`FREE_MKV`), where a worker
+has it, is tried before MakeMKV, and needs the operator's key file for a
+protected Blu-ray or UHD.
 `OpticalWorkers` lists each worker's readers: `ready` and what each
-`missing` (`KEYS`, `REGISTRATION`, `EXECUTABLE`). Both read Blu-ray, UHD
-and DVD. Missing `KEYS` do not stop FreeMKV from trying a DVD.
+`missing` (`KEYS`, `REGISTRATION`, `EXECUTABLE`). A worker that does not
+list `DVD_CSS` does not have it. Missing `KEYS` do not stop FreeMKV from
+trying a DVD.
 
 A MakeMKV registration belongs to the operator. It is set up on the
 worker's host, or its key is entered once in Scryer, which hands it to every
@@ -76,7 +83,7 @@ no `copyMode` is sent. `OpticalStartCheck.graphql` answers what it decided:
   (step 7), the
   menu is there only when the worker drew it (step 7), and a title added
   later needs the disc again.
-- `WHOLE_DISC`: the whole disc, by either reader, when the chosen titles are
+- `WHOLE_DISC`: the whole disc, by any of the readers, when the chosen titles are
   nearly all of the disc's title data, when their size is not known, or when
   they cannot be read alone: a run of a title's chapters, a title in
   `OpticalTitlesNotOffered.graphql`, or a worker without a registered
@@ -126,8 +133,9 @@ then, and `discUploadReason` is null.
    `sh "$G" "$S"/operations/OpticalSettings.graphql > settings.json` and
    `sh "$G" "$S"/operations/OpticalWorkers.graphql > workers.json`.
    - `enabled: false`: nothing is read anywhere. `autoFallback`: when
-     FreeMKV cannot read a disc, MakeMKV tries on a worker registered
-     for it. Saving a MakeMKV registration key in Scryer switches it on, and
+     no reader before it can read a disc, MakeMKV tries on a worker
+     registered for it. libdvdcss comes first for a DVD whatever this
+     says. Saving a MakeMKV registration key in Scryer switches it on, and
      removing that key switches it off (step 2). `ejectAfterRead`: the tray
      opens after a successful read.
      Changes go through `UpdateOpticalSettings.graphql` with all three
@@ -149,7 +157,8 @@ then, and `discUploadReason` is null.
      ffmpeg that is too old. Newer releases install themselves there unless
      **Update automatically** was turned off.
 
-2. **Key files (optional).** `OpticalKeyFiles.graphql` lists the files the
+2. **Key files (optional).** For FreeMKV only; a DVD read with libdvdcss
+   needs none. `OpticalKeyFiles.graphql` lists the files the
    operator added and `heldBy`, how many workers hold each. The operator
    adds a file in the web UI: **Settings → Transcoding → Optical discs →
    Your key files → Add key file**. You do not upload, open or read key
@@ -159,7 +168,8 @@ then, and `discUploadReason` is null.
    sent it, it has no `name` or `createdAt`, and it may be the only copy.
    Scryer keeps it; remove it only when the operator says so.
 
-   **MakeMKV registration key (optional).** `makemkvKeySet` in
+   **MakeMKV registration key (optional).** Not needed for a DVD that
+   libdvdcss reads. `makemkvKeySet` in
    `OpticalSettings` says whether Scryer keeps one; the key itself is never
    returned. The operator enters or replaces it in the web UI: **Settings →
    Transcoding → Optical discs → MakeMKV registration key**. Saving one also
@@ -420,7 +430,10 @@ then, and `discUploadReason` is null.
 
    To force one reader for this
    read, `SelectOpticalReader.graphql` first (`null` returns to the default
-   order: FreeMKV, then MakeMKV when `autoFallback` is on).
+   order: libdvdcss for a DVD on a worker that has it, then FreeMKV, then
+   MakeMKV when `autoFallback` is on). `DVD_CSS` can be named for a DVD only,
+   on a worker that lists it as ready; otherwise the choice is refused with
+   `OPTICAL_READER_UNAVAILABLE`. A named reader is the only one tried.
    Follow `readPhase` (`QUEUED`, `READING`, then `READY`). While
    `readerPhase` is `PREPARING`, the worker's reader is opening the disc,
    which can take a minute, and no byte count moves. While it is `READING`, the worker's reader is still reading the
@@ -480,7 +493,14 @@ then, and `discUploadReason` is null.
    the others: read again). `READ_UNVOUCHED` is no
    damage: the read was clean, and its reader cannot confirm its files, so
    the titles' own findings or `acceptUnvouched` decide. A reader with
-   `READ_READER_NOT_STARTED` was never run. `hashesUnverified: true` means the disc's checksums could not
+   `READ_READER_NOT_STARTED` was never run. The `READ_DVD_` kinds say why
+   libdvdcss gave way: the DVD could not be opened (`READ_DVD_NOT_OPENED`),
+   no key was found for its video (`READ_DVD_KEY_NOT_FOUND`) or the key did
+   not fit (`READ_DVD_KEY_WRONG`), some of the video stayed scrambled
+   (`READ_DVD_STILL_SCRAMBLED`), the disc does not say where all of its
+   video lies (`READ_DVD_NOT_PLACED`), a sector could not be read
+   (`READ_DVD_SECTOR_NOT_READ`), or the titles failed their check
+   (`READ_DVD_CHECKS_FAILED`). `hashesUnverified: true` means the disc's checksums could not
    be checked on this read. `discRelease` says whether the disc can leave
    the drive: `NEEDED` while the import may still read it, `REMOVABLE`
    once the read ended, `EJECTED` when Scryer ejected it after the read
@@ -660,7 +680,9 @@ then, and `discUploadReason` is null.
   refused to read the disc's information files because of its copy
   protection), `OPTICAL_DISC_FORMAT_UNSUPPORTED`, `OPTICAL_NAVIGATION_TOO_LARGE`,
   `OPTICAL_NAVIGATION_TIMED_OUT`, `OPTICAL_EJECT_FAILED`.
-- Readers: `OPTICAL_READER_UNAVAILABLE`, `OPTICAL_READER_KEYS_MISSING`
+- Readers: `OPTICAL_READER_UNAVAILABLE` (the worker has no such reader
+  ready, or libdvdcss was named for a disc that is no DVD),
+  `OPTICAL_READER_KEYS_MISSING`
   (the reader lacks keys; see step 2), `OPTICAL_READER_REGISTRATION_REQUIRED`
   (MakeMKV has no registration on that worker; see its `registration` and
   step 2), `OPTICAL_READER_CANNOT_OPEN`, `OPTICAL_READER_FAILED`,

@@ -44,6 +44,23 @@ pub enum OpticalReadCauseKind {
     ImageUnreadable,
     /// The files of the reader's disc image could not be written to the worker's scratch.
     ImageNotUnpacked,
+    /// libdvdcss could not open the DVD; `error` is the system's code, when it
+    /// gave one.
+    DvdNotOpened,
+    /// libdvdcss found no key for a part of the DVD's video.
+    DvdKeyNotFound,
+    /// A sector libdvdcss read is still scrambled.
+    DvdStillScrambled,
+    /// The key libdvdcss found does not unscramble the DVD's video.
+    DvdKeyWrong,
+    /// The DVD's file system does not say where all of its video lies.
+    DvdNotPlaced,
+    /// libdvdcss could not read a sector of the DVD's video; `error` is the
+    /// system's code, when it gave one.
+    DvdSectorNotRead,
+    /// libdvdcss read everything, and the titles' sectors failed their check;
+    /// nothing was sent.
+    DvdChecksFailed,
     /// Listing the disc's titles ran past its time bound.
     ScanTimedOut,
     /// The list of the disc's titles has too many lines.
@@ -104,7 +121,7 @@ pub enum OpticalReadCauseKind {
 
 impl OpticalReadCauseKind {
     /// Every one, `Unknown` last.
-    pub const ALL: [Self; 44] = [
+    pub const ALL: [Self; 51] = [
         Self::DriveCheckFailed,
         Self::NavigationFailed,
         Self::MenuClipsFailed,
@@ -122,6 +139,13 @@ impl OpticalReadCauseKind {
         Self::ReaderNoTree,
         Self::ImageUnreadable,
         Self::ImageNotUnpacked,
+        Self::DvdNotOpened,
+        Self::DvdKeyNotFound,
+        Self::DvdStillScrambled,
+        Self::DvdKeyWrong,
+        Self::DvdNotPlaced,
+        Self::DvdSectorNotRead,
+        Self::DvdChecksFailed,
         Self::ScanTimedOut,
         Self::ScanTooLong,
         Self::ScanTooMany,
@@ -171,6 +195,13 @@ impl OpticalReadCauseKind {
             Self::ReaderNoTree => "READ_READER_NO_TREE",
             Self::ImageUnreadable => "READ_IMAGE_UNREADABLE",
             Self::ImageNotUnpacked => "READ_IMAGE_NOT_UNPACKED",
+            Self::DvdNotOpened => "READ_DVD_NOT_OPENED",
+            Self::DvdKeyNotFound => "READ_DVD_KEY_NOT_FOUND",
+            Self::DvdStillScrambled => "READ_DVD_STILL_SCRAMBLED",
+            Self::DvdKeyWrong => "READ_DVD_KEY_WRONG",
+            Self::DvdNotPlaced => "READ_DVD_NOT_PLACED",
+            Self::DvdSectorNotRead => "READ_DVD_SECTOR_NOT_READ",
+            Self::DvdChecksFailed => "READ_DVD_CHECKS_FAILED",
             Self::ScanTimedOut => "READ_SCAN_TIMED_OUT",
             Self::ScanTooLong => "READ_SCAN_TOO_LONG",
             Self::ScanTooMany => "READ_SCAN_TOO_MANY",
@@ -584,7 +615,8 @@ pub struct OpticalReadCause {
     /// The reader's own number for the message it gave.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub message: Option<u32>,
-    /// The error code of the reader's library.
+    /// The error code of the reader's library, or of the worker's system
+    /// where the kind says so.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<u32>,
     /// The status the reader exited with.

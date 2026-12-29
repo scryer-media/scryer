@@ -299,22 +299,29 @@ async fn an_optical_import_says_how_far_each_reader_got() {
     seed_import(&ctx, &admin).await;
     sqlx::query("UPDATE optical_imports SET readers_tried_json = ? WHERE id = ?")
         .bind(
-            r#"[{"reader":"free_mkv","end":"OPTICAL_READER_CANNOT_OPEN","read_bytes":0,"total_bytes":8275587072},{"reader":"make_mkv","end":"OPTICAL_READER_REGISTRATION_REQUIRED"}]"#,
+            r#"[{"reader":"dvd_css","end":"OPTICAL_READER_FAILED","cause":{"kind":"READ_DVD_KEY_NOT_FOUND"}},{"reader":"free_mkv","end":"OPTICAL_READER_CANNOT_OPEN","read_bytes":0,"total_bytes":8275587072},{"reader":"make_mkv","end":"OPTICAL_READER_REGISTRATION_REQUIRED"}]"#,
         )
         .bind(IMPORT_ID)
         .execute(ctx.db.pool())
         .await
         .expect("set the readers tried");
     let query = format!(
-        r#"{{ opticalImport(id: "{IMPORT_ID}") {{ readersTried {{ reader readBytes totalBytes }} }} }}"#
+        r#"{{ opticalImport(id: "{IMPORT_ID}") {{ readersTried {{ reader readBytes totalBytes cause {{ kind }} }} }} }}"#
     );
     let body = schema_exec(&ctx, &query, Some(admin)).await;
     assert_no_errors(&body);
     assert_eq!(
         body["data"]["opticalImport"]["readersTried"],
         json!([
-            { "reader": "FREE_MKV", "readBytes": 0, "totalBytes": 8_275_587_072_u64 },
-            { "reader": "MAKE_MKV", "readBytes": null, "totalBytes": null },
+            {
+                "reader": "DVD_CSS", "readBytes": null, "totalBytes": null,
+                "cause": { "kind": "READ_DVD_KEY_NOT_FOUND" },
+            },
+            {
+                "reader": "FREE_MKV", "readBytes": 0, "totalBytes": 8_275_587_072_u64,
+                "cause": null,
+            },
+            { "reader": "MAKE_MKV", "readBytes": null, "totalBytes": null, "cause": null },
         ])
     );
 }

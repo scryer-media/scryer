@@ -17653,7 +17653,7 @@ const cs: LocaleDictionary = {
     "Dokud je to vypnuté, nezobrazí se žádná mechanika a nelze číst žádný disk.",
   "optical.settings.autoFallback": "Přejít na MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "Když FreeMKV nedokáže přečíst disk, worker s registrací MakeMKV sám zkusí MakeMKV.",
+    "Když disk nedokáže přečíst žádná jiná čtečka, worker s registrací MakeMKV sám zkusí MakeMKV.",
   "optical.settings.ejectAfterRead": "Po přečtení vysunout",
   "optical.settings.ejectAfterReadHelp":
     "Otevřít mechaniku, jakmile se disk úspěšně přečte.",
@@ -17946,6 +17946,7 @@ const cs: LocaleDictionary = {
   "optical.action.review": "Zkontrolovat",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss (vestavěná, DVD)",
   "optical.reader.makemkvNetwork":
     "MakeMKV se při spuštění spojí po síti se svým výrobcem a Scryer to nemůže vypnout.",
   "optical.place.worker":
@@ -18216,6 +18217,20 @@ const cs: LocaleDictionary = {
     "Čtečka skončila, ale nezanechala použitelnou kopii disku.",
   "optical.cause.imageNotUnpacked":
     "Worker nemohl rozbalit kopii disku, kterou čtečka vytvořila.",
+  "optical.cause.dvdNotOpened":
+    "libdvdcss nedokázala tento disk otevřít. Byla vyzkoušena další čtečka.",
+  "optical.cause.dvdKeyNotFound":
+    "libdvdcss nedokázala najít klíč k videu na tomto disku. Byla vyzkoušena další čtečka.",
+  "optical.cause.dvdStillScrambled":
+    "Část videa, které libdvdcss přečetla, byla stále zašifrovaná. Byla vyzkoušena další čtečka.",
+  "optical.cause.dvdKeyWrong":
+    "Klíč, který libdvdcss našla, neodpovídá videu na tomto disku. Byla vyzkoušena další čtečka.",
+  "optical.cause.dvdNotPlaced":
+    "Disk neuvádí, kde leží všechno jeho video, takže ho libdvdcss nemohla přečíst. Byla vyzkoušena další čtečka.",
+  "optical.cause.dvdSectorNotRead":
+    "libdvdcss nedokázala přečíst část videa na tomto disku. Byla vyzkoušena další čtečka.",
+  "optical.cause.dvdChecksFailed":
+    "libdvdcss disk přečetla, ale video neprošlo kontrolou a nic nebylo odesláno. Byla vyzkoušena další čtečka.",
   "optical.cause.scanTimedOut": "Vypsání titulů disku trvalo příliš dlouho.",
   "optical.cause.scanTooLarge":
     "Seznam titulů disku od MakeMKV byl příliš velký nebo neúplný.",
@@ -18278,7 +18293,7 @@ const cs: LocaleDictionary = {
   "optical.read.readerLabel": "Čtečka pro další čtení",
   "optical.read.readerAutomatic": "Automaticky",
   "optical.read.readerAutomaticHelp":
-    "Nejprve FreeMKV, pak MakeMKV, je-li zapnuto automatické přepnutí.",
+    "U DVD nejprve libdvdcss, pokud ji worker má. Potom FreeMKV a pak MakeMKV, je-li zapnuto automatické přepnutí.",
   "optical.read.readerAlone":
     "Použije se jen tato čtečka, bez přepnutí na jinou.",
   "optical.read.again": "Přečíst znovu",
