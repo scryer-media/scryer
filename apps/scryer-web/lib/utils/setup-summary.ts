@@ -74,15 +74,15 @@ export function setupSummary(
       const profile = profiles.find(
         ({ id }) => id === selection.effectiveProfileId,
       );
-      const tier = profile?.criteria.qualityTiers[0];
+      if (!profile) return [];
+      const tier = profile.criteria.qualityTiers[0];
       return [
         {
           facet: selection.scope,
           quality:
             QUALITY_TIER_CHOICES.find(({ value }) => value === tier)?.label ??
             tier ??
-            profile?.name ??
-            selection.effectiveProfileId,
+            profile.name,
           persona: persona.effectivePersona,
         },
       ];

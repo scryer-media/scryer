@@ -103,3 +103,14 @@ test("a hidden media type is left out", () => {
   );
   assert.deepEqual(summary.mediaPaths, ["/media/films"]);
 });
+
+test("a choice whose profile is gone is left out rather than shown by its id", () => {
+  const summary = setupSummary(
+    {
+      ...saved,
+      qualityProfileSettings: { ...saved.qualityProfileSettings, profiles: [] },
+    },
+    showAll,
+  );
+  assert.deepEqual(summary.quality, []);
+});
