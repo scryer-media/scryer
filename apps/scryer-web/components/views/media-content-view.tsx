@@ -1208,7 +1208,10 @@ function TitleContextPanel({
     title ? { id: title.id, libraryId: title.libraryId } : null,
   );
   const settingsFocus = useTitleSettingsFocusRequest(titleId ?? "");
-  const hasDownloadClients = useDownloadClientsConfigured(titleId);
+  const hasDownloadClients = useDownloadClientsConfigured(
+    titleId,
+    title?.libraryId,
+  );
   const downloadFeedback = useTitleDownloadFeedback({
     titleId,
     libraryId: title?.libraryId ?? null,

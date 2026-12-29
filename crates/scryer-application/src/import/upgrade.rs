@@ -451,6 +451,17 @@ pub(crate) async fn execute_upgrade(
     let previous_path = (existing_file.file_path != replacement.final_path_string)
         .then(|| existing_file.file_path.clone());
 
+    // Every upgrade import ends here, so this is where the new file gets the
+    // search a first import starts. A transcode that replaced its original is
+    // the same release, not an import, and starts none.
+    if prepared.produced_from.is_none() {
+        crate::import_workflow::maybe_trigger_subtitle_search(
+            app,
+            &title.id,
+            &replacement.new_file_id,
+        );
+    }
+
     Ok(UpgradeResult::Upgraded(UpgradeOutcome {
         old_score,
         new_score: final_score,

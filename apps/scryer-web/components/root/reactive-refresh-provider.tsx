@@ -50,6 +50,7 @@ type TitleSidePanelOverviewAction = {
   titleId: string;
   blocklistLimit: number;
   projection: QueueTitleSidePanelOverviewRefreshOptions["projection"];
+  includePrivileged?: QueueTitleSidePanelOverviewRefreshOptions["includePrivileged"];
   apply: (
     snapshot: TitleSidePanelOverviewSnapshot<
       unknown,
@@ -114,6 +115,7 @@ function actionInputFromPendingAction(
         titleId: action.titleId,
         blocklistLimit: action.blocklistLimit,
         projection: action.projection,
+        includePrivileged: action.includePrivileged,
       };
     case "titleOverviewDownloadFeedback":
       return {
@@ -174,6 +176,10 @@ function applyReactiveRefreshActionResult(
         ? (payload[typedActionPlan.titleHistoryAlias] as
             { items?: unknown[] } | null | undefined)
         : null;
+      const setupStatus = typedActionPlan.setupStatusAlias
+        ? (payload[typedActionPlan.setupStatusAlias] as
+            { hasDownloadClients?: boolean } | null | undefined)
+        : null;
       action.apply({
         title: payload[typedActionPlan.titleAlias] ?? null,
         acquisitionDiagnostics: null,
@@ -202,11 +208,7 @@ function applyReactiveRefreshActionResult(
           unknown,
           unknown
         >["externalSubtitles"],
-        hasDownloadClients:
-          (
-            payload[typedActionPlan.setupStatusAlias] as
-              { hasDownloadClients?: boolean } | null | undefined
-          )?.hasDownloadClients !== false,
+        hasDownloadClients: setupStatus?.hasDownloadClients !== false,
       });
       return;
     }
@@ -263,7 +265,7 @@ function reactiveRefreshActionAliases(
           ? [actionPlan.titleReleaseBlocklistAlias]
           : []),
         actionPlan.externalSubtitlesAlias,
-        actionPlan.setupStatusAlias,
+        ...(actionPlan.setupStatusAlias ? [actionPlan.setupStatusAlias] : []),
       ];
     case "titleOverviewDownloadFeedback":
       return [

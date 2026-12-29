@@ -7,7 +7,7 @@ use scryer_application::{JobKey, JobRunStatus};
 
 const OTHER_LIBRARY: &str = "movies-other-library";
 
-fn viewer(library_ids: &[&str], permissions: &[LibraryPermission]) -> User {
+pub(super) fn viewer(library_ids: &[&str], permissions: &[LibraryPermission]) -> User {
     User {
         id: Id::new().0,
         username: "media-file-caller".to_string(),

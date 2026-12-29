@@ -96,6 +96,8 @@ mod title_folder_recovery;
 mod title_image_cache;
 #[path = "integration_graphql/title_match.rs"]
 mod title_match;
+#[path = "integration_graphql/title_overview_access.rs"]
+mod title_overview_access;
 #[path = "integration_graphql/typed_settings.rs"]
 mod typed_settings;
 #[path = "integration_graphql/ui_settings.rs"]

@@ -64,8 +64,11 @@ impl AppUseCase {
     }
 }
 impl AppUseCase {
-    /// Whether any download client and any indexer is configured, under the
-    /// same permission as listing them. Each read runs only when wanted.
+    /// Whether any download client and any indexer is configured. An app
+    /// settings permission answers both, as it does for listing them. Whether
+    /// a download client is configured is also answered to a caller with
+    /// privileged access to at least one library, who needs it to search and
+    /// grab there. Each read runs only when wanted.
     pub async fn setup_integration_presence(
         &self,
         actor: &User,
@@ -76,10 +79,13 @@ impl AppUseCase {
             scryer_domain::AppPermission::ManageSystemSettings,
             scryer_domain::AppPermission::ManageCatalogSettings,
         ]);
-        if !self
+        let allowed = self
             .has_any_app_permission(actor, settings_permissions)
             .await?
-        {
+            || (want_download_clients
+                && !want_indexers
+                && !self.privileged_library_ids(actor, None).await?.is_empty());
+        if !allowed {
             return Err(AppError::unauthorized_reason(
                 crate::IntegrationReason::ActionPermissionDenied,
                 "You do not have permission to perform this action".to_string(),
