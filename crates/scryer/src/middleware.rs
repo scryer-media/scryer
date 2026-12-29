@@ -99,6 +99,7 @@ pub(crate) struct AuthlessAccessGuardState {
     pub(crate) policy: AuthlessAccessPolicy,
     pub(crate) allowlist: AuthlessAccessAllowlist,
     pub(crate) local_trust: LocalTrustContext,
+    pub(crate) transcode_link: Arc<scryer_interface_transcode_link::TranscodeLink>,
 }
 
 /// The opt-in limits on local trust, with the policies they are judged
@@ -2807,6 +2808,15 @@ pub(crate) async fn enforce_authless_access_guard(
     if crate::nab_api::is_endpoint(request.uri().path()) {
         return next.run(request).await;
     }
+    // This exact route authenticates a transcode worker in the link's own
+    // handshake, and serves nothing else. A local address or a sign-in turned
+    // off lets nobody through it. While the link is closed it is an unknown
+    // path, guarded like any other.
+    if crate::transcode_link_routes::is_endpoint(request.uri().path())
+        && state.transcode_link.is_open()
+    {
+        return next.run(request).await;
+    }
     let mut request = request;
     let local_trust = state.local_trust.snapshot();
     if local_trust.host_check_enabled() {
@@ -4225,6 +4235,7 @@ fn classify_http_rate_limit(_method: &Method, path: &str) -> Option<HttpRateLimi
         || path == "/api"
         || path.starts_with("/api/")
         || path == crate::mcp::MCP_PATH
+        || crate::transcode_link_routes::is_endpoint(path)
         || path.starts_with("/compat/sonarr/api/")
         || path.starts_with("/compat/radarr/api/")
         || ["/compat/sonarr/library/", "/compat/radarr/library/"]
@@ -6305,6 +6316,7 @@ mod tests {
             policy,
             allowlist,
             local_trust: LocalTrustContext::default(),
+            transcode_link: Default::default(),
         };
         Router::new()
             .route("/graphql", get(|| async { "graphql ok" }))
@@ -6604,6 +6616,7 @@ mod tests {
                 policy: protected_authless_policy(),
                 allowlist: AuthlessAccessAllowlist::default(),
                 local_trust: LocalTrustContext::default(),
+                transcode_link: Default::default(),
             },
             enforce_authless_access_guard,
         ));
@@ -6993,6 +7006,7 @@ mod tests {
                     policy: protected_authless_policy(),
                     allowlist: AuthlessAccessAllowlist::default(),
                     local_trust,
+                    transcode_link: Default::default(),
                 },
                 enforce_authless_access_guard,
             ))
@@ -7831,6 +7845,15 @@ mod tests {
         );
         assert!(!skip_http_rate_limit(&Method::POST, "/mcp"));
         assert!(skip_http_rate_limit(&Method::POST, "/mcp-elsewhere"));
+    }
+
+    #[test]
+    fn the_worker_link_consumes_http_api_quota() {
+        assert_eq!(
+            classify_http_rate_limit(&Method::GET, "/transcode-link"),
+            Some(HttpRateLimitClass::Api)
+        );
+        assert!(skip_http_rate_limit(&Method::GET, "/transcode-link/extra"));
     }
 
     #[test]

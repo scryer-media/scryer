@@ -1,4 +1,8 @@
-//! The accepting side of the worker link: the port transcode workers dial.
+//! The accepting side of the worker link, reached through a port of its own
+//! or through Scryer's web server.
+//!
+//! Both ways bring a byte stream to [`door`], which serves it: everything
+//! below holds for either.
 //!
 //! The handshake, the record layer, the h2 limits and the wire types are the
 //! link crate's. This adapter decides who a worker is through the worker
@@ -24,6 +28,7 @@ mod chunk_store;
 mod config;
 mod convert;
 mod crc;
+mod door;
 mod gate;
 mod handler;
 mod jobs;
@@ -49,10 +54,11 @@ use scryer_application::transcoding::workers::{
 };
 use scryer_application::{AppError, AppUseCase};
 use scryer_transcode_link::Identity;
-use scryer_transcode_link::accept::{ServeLimits, serve, serve_one};
+use scryer_transcode_link::accept::{ServeLimits, serve_one};
 use scryer_transcode_link::enrol::Enrolment;
 use scryer_transcode_link::log::LogIntake;
 use scryer_transcode_link::messages::Push;
+use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::TcpListener;
 use tokio::sync::watch;
 use tracing::{info, warn};
@@ -69,6 +75,7 @@ pub use scryer_transcode_command as command;
 pub use scryer_transcode_link as link;
 pub use {bytes, h2};
 
+use door::Door;
 use handler::LinkHandler;
 use jobs::LinkJobs;
 use policy::{LinkPolicy, StartedPolicy};
@@ -139,6 +146,10 @@ pub struct TranscodeLink {
     address: watch::Sender<Option<LinkAddress>>,
     listener: watch::Sender<LinkListener>,
     serving: OnceLock<Serving>,
+    /// Where enrolled workers come in, on either way, from the first start
+    /// that wanted them.
+    door: OnceLock<Arc<Door>>,
+    stopped: watch::Sender<bool>,
 }
 
 impl Default for TranscodeLink {
@@ -157,6 +168,8 @@ impl TranscodeLink {
             address: watch::Sender::new(None),
             listener: watch::Sender::new(LinkListener::Off),
             serving: OnceLock::new(),
+            door: OnceLock::new(),
+            stopped: watch::Sender::new(false),
         }
     }
 
@@ -173,12 +186,16 @@ impl TranscodeLink {
     /// for administrators to see. After a failure, or once that future ended,
     /// the link may be started again. Connected workers outlive the listener:
     /// each connection has its own task.
+    ///
+    /// The way in through the web server opens here too, before the port is
+    /// bound, so a port that cannot be opened does not close it.
     pub async fn start(
         self: &Arc<Self>,
         app: AppUseCase,
         config: &LinkConfig,
     ) -> Result<impl Future<Output = ()> + Send + 'static, LinkStartError> {
         let started = async {
+            self.open(app.clone(), ServeLimits::default()).await?;
             let listener =
                 TcpListener::bind(config.bind)
                     .await
@@ -208,7 +225,8 @@ impl TranscodeLink {
     }
 
     /// [`TranscodeLink::start`] on a listener already bound, with the given
-    /// limits.
+    /// limits. The caps count both ways in and every start together, so the
+    /// first start decides them.
     pub async fn start_on(
         self: &Arc<Self>,
         app: AppUseCase,
@@ -216,7 +234,7 @@ impl TranscodeLink {
         address: impl Into<LinkAddress> + 'static,
         limits: ServeLimits,
     ) -> Result<impl Future<Output = ()> + Send + 'static, LinkStartError> {
-        let (identity, handler) = self.prepare(app.clone(), limits).await?;
+        let (identity, door) = self.open(app, limits).await?;
         let fingerprint = identity.fingerprint();
         let local = listener.local_addr().map_err(LinkStartError::Listener)?;
         let address = address.into();
@@ -238,13 +256,66 @@ impl TranscodeLink {
             fingerprint = %fingerprint,
             "the transcode worker link is listening"
         );
-        let policy = Arc::new(LinkPolicy::new(app, self.registry.clone()));
         let link = self.clone();
         Ok(async move {
-            serve(listener, identity, policy, limits, handler).await;
+            while let Ok((tcp, peer)) = listener.accept().await {
+                let _ = tcp.set_nodelay(true);
+                if let Some(connection) = door.admit(tcp, peer.to_string()) {
+                    // Owned by the link: it ends at `stop` at the latest.
+                    tokio::spawn(connection);
+                }
+            }
             link.note_failure(LinkFailure::Stopped, Some(local.port()));
             warn!("the transcode worker link stopped accepting connections");
         })
+    }
+
+    /// Let enrolled workers in, on whichever way they come.
+    async fn open(
+        &self,
+        app: AppUseCase,
+        limits: ServeLimits,
+    ) -> Result<(Arc<Identity>, Arc<Door>), LinkStartError> {
+        let (identity, handler) = self.prepare(app.clone(), limits).await?;
+        let door = self.door.get_or_init(|| {
+            Arc::new(Door::new(
+                identity.clone(),
+                Arc::new(LinkPolicy::new(app, self.registry.clone())),
+                handler,
+                limits,
+                self.stopped.subscribe(),
+            ))
+        });
+        Ok((identity, door.clone()))
+    }
+
+    /// Whether enrolled workers are let in. True from the first
+    /// [`TranscodeLink::start`] until [`TranscodeLink::stop`]: like the
+    /// port, it is not closed by turning transcoding off, which would cut off
+    /// connected workers and their jobs.
+    pub fn is_open(&self) -> bool {
+        self.door.get().is_some() && !*self.stopped.borrow()
+    }
+
+    /// Serve one enrolled worker whose bytes another server carries, exactly
+    /// as one that dialled the port. Returns when the connection ends; a
+    /// stream that comes while the link is not open is closed.
+    pub async fn serve_stream<S>(&self, io: S, peer: String)
+    where
+        S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+    {
+        if !self.is_open() {
+            return;
+        }
+        if let Some(connection) = self.door.get().and_then(|door| door.admit(io, peer)) {
+            connection.await;
+        }
+    }
+
+    /// End every enrolled worker's connection and let no more in. For when
+    /// Scryer ends; a stopped link is not started again.
+    pub fn stop(&self) {
+        self.stopped.send_replace(true);
     }
 
     /// Make the link ready for the workers Scryer starts itself, without

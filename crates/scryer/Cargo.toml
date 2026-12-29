@@ -44,7 +44,7 @@ scryer-runtime-info = { path = "../scryer-runtime-info" }
 graphql-turbo = { workspace = true, features = ["resolvers", "tempfile"] }
 graphql-turbo-axum = { version = "1.0.0", features = ["ws"] }
 axum = { version = "0.8", features = ["macros", "http1", "http2", "json", "multipart", "ws"] }
-futures-util = "0.3"
+futures-util = { version = "0.3", features = ["sink"] }
 axum-server = { version = "0.9", features = ["tls-rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "logging", "std", "tls12"] }
 tower = "0.5"
@@ -115,6 +115,8 @@ tikv-jemalloc-ctl = { version = "0.8", features = ["use_std"] }
 [dev-dependencies]
 # Synthetic Matroska pieces a test worker uploads for the join.
 scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "eb3a33338ef7c846742c3561bf359e053e300570", features = ["test-support"] }
+# The WebSocket client a test worker reaches the web server with.
+scryer-infrastructure-acquisition = { path = "../scryer-infrastructure-acquisition", features = ["test-support"] }
 scryer-infrastructure-workflow = { path = "../scryer-infrastructure-workflow", features = ["test-support"] }
 # `test-util` gives tests a paused clock: a test observes a timer by the
 # virtual time it advances rather than by wall-clock elapsed time.

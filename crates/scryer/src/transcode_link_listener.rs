@@ -7,6 +7,9 @@
 //! logged once and shown to administrators, stops nothing else, and is tried
 //! again when transcoding is turned off and on. One that stops while Scryer
 //! runs is started again after a growing wait, while it is wanted.
+//!
+//! The same start opens the way in through the web server, which the route in
+//! [`crate::transcode_link_routes`] serves whether or not the port opened.
 
 use std::hash::{BuildHasher, Hasher, RandomState};
 use std::net::IpAddr;
@@ -45,8 +48,12 @@ pub(crate) async fn start(
     };
     let shutdown = restore.shutdown_workers.child_token();
     let start = config.start;
-    let open = opener(link, app.clone(), config);
-    restore.spawn_worker(run(app, start, Waits::STOPPED, open, shutdown));
+    let open = opener(link.clone(), app.clone(), config);
+    restore.spawn_worker(async move {
+        run(app, start, Waits::STOPPED, open, shutdown).await;
+        // Only at shutdown: connections have tasks of their own.
+        link.stop();
+    });
 }
 
 /// The future that serves a listener until it stops.
