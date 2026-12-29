@@ -17436,7 +17436,6 @@ const ko: LocaleDictionary = {
     "트랜스코딩 워커의 드라이브에 있는 Blu-ray 및 DVD 디스크에서 영화와 에피소드를 가져옵니다.",
   "optical.settings.needsPermission":
     "시스템 설정을 관리하는 관리자만 광 디스크 설정을 변경할 수 있습니다.",
-  "optical.settings.saved": "광 디스크 설정을 저장했습니다.",
   "optical.settings.enabled": "광 디스크에서 가져오기",
   "optical.settings.enabledHelp":
     "꺼져 있는 동안에는 드라이브가 표시되지 않고 디스크를 읽을 수 없습니다.",

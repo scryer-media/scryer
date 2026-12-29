@@ -17873,7 +17873,6 @@ const ja: LocaleDictionary = {
     "トランスコードワーカーのドライブにある Blu-ray や DVD から映画とエピソードをインポートします。",
   "optical.settings.needsPermission":
     "光ディスクの設定を変更できるのは、システム設定を管理する管理者だけです。",
-  "optical.settings.saved": "光ディスクの設定を保存しました。",
   "optical.settings.enabled": "光ディスクからインポート",
   "optical.settings.enabledHelp":
     "オフの間はドライブが表示されず、ディスクも読み取れません。",

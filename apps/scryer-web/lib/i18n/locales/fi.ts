@@ -17828,7 +17828,6 @@ const fi: LocaleDictionary = {
     "Tuo elokuvia ja jaksoja Blu-ray- ja DVD-levyiltä transkoodaustyöntekijän asemasta.",
   "optical.settings.needsPermission":
     "Vain järjestelmäasetuksia hallinnoivat ylläpitäjät voivat muuttaa optisten levyjen asetuksia.",
-  "optical.settings.saved": "Optisten levyjen asetukset tallennettu.",
   "optical.settings.enabled": "Tuo optisilta levyiltä",
   "optical.settings.enabledHelp":
     "Kun tämä on pois päältä, asemia ei näytetä eikä levyjä voi lukea.",

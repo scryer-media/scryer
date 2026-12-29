@@ -17530,7 +17530,6 @@ const en: LocaleDictionary = {
     "Import films and episodes from Blu-ray and DVD discs in a transcode worker's drive.",
   "optical.settings.needsPermission":
     "Only administrators who manage system settings can change optical disc settings.",
-  "optical.settings.saved": "Optical disc settings saved.",
   "optical.settings.enabled": "Import from optical discs",
   "optical.settings.enabledHelp":
     "While off, no drive is listed and no disc can be read.",

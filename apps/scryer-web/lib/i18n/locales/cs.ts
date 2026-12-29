@@ -17655,7 +17655,6 @@ const cs: LocaleDictionary = {
     "Importujte filmy a epizody z disků Blu-ray a DVD v mechanice překódovacího workeru.",
   "optical.settings.needsPermission":
     "Nastavení optických disků mohou měnit jen administrátoři, kteří spravují nastavení systému.",
-  "optical.settings.saved": "Nastavení optických disků bylo uloženo.",
   "optical.settings.enabled": "Importovat z optických disků",
   "optical.settings.enabledHelp":
     "Dokud je to vypnuté, nezobrazí se žádná mechanika a nelze číst žádný disk.",

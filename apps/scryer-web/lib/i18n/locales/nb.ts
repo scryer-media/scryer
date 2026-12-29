@@ -17886,7 +17886,6 @@ const nb: LocaleDictionary = {
     "Importer filmer og episoder fra Blu-ray- og DVD-plater i stasjonen til en omkodingsarbeider.",
   "optical.settings.needsPermission":
     "Bare administratorer som håndterer systeminnstillinger, kan endre innstillingene for optiske plater.",
-  "optical.settings.saved": "Innstillingene for optiske plater er lagret.",
   "optical.settings.enabled": "Importer fra optiske plater",
   "optical.settings.enabledHelp":
     "Så lenge dette er av, vises ingen stasjon, og ingen plate kan leses.",

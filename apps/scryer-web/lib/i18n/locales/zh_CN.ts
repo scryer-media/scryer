@@ -16079,7 +16079,6 @@ const zh_CN: LocaleDictionary = {
     "从转码工作节点光驱中的蓝光和 DVD 光盘导入电影和剧集。",
   "optical.settings.needsPermission":
     "只有管理系统设置的管理员才能更改光盘设置。",
-  "optical.settings.saved": "光盘设置已保存。",
   "optical.settings.enabled": "从光盘导入",
   "optical.settings.enabledHelp": "关闭时不列出任何光驱，也无法读取任何光盘。",
   "optical.settings.autoFallback": "回退到 MakeMKV",

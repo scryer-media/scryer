@@ -18109,7 +18109,6 @@ const it: LocaleDictionary = {
     "Importa film ed episodi da dischi Blu-ray e DVD nell'unità di un worker di transcodifica.",
   "optical.settings.needsPermission":
     "Solo gli amministratori che gestiscono le impostazioni di sistema possono modificare le impostazioni dei dischi ottici.",
-  "optical.settings.saved": "Impostazioni dei dischi ottici salvate.",
   "optical.settings.enabled": "Importa da dischi ottici",
   "optical.settings.enabledHelp":
     "Finché è disattivato, nessuna unità viene mostrata e nessun disco può essere letto.",

@@ -18248,7 +18248,6 @@ const fr: LocaleDictionary = {
     "Importer des films et des épisodes depuis des disques Blu-ray et DVD placés dans le lecteur d'un worker de transcodage.",
   "optical.settings.needsPermission":
     "Seuls les administrateurs qui gèrent les paramètres système peuvent modifier les paramètres des disques optiques.",
-  "optical.settings.saved": "Paramètres des disques optiques enregistrés.",
   "optical.settings.enabled": "Importer depuis des disques optiques",
   "optical.settings.enabledHelp":
     "Tant que c'est désactivé, aucun lecteur n'est affiché et aucun disque ne peut être lu.",

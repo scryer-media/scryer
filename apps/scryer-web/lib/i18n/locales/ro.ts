@@ -18207,7 +18207,6 @@ const ro: LocaleDictionary = {
     "Importă filme și episoade de pe discuri Blu-ray și DVD din unitatea unui lucrător de transcodare.",
   "optical.settings.needsPermission":
     "Doar administratorii care gestionează setările de sistem pot modifica setările pentru discuri optice.",
-  "optical.settings.saved": "Setările pentru discuri optice au fost salvate.",
   "optical.settings.enabled": "Importă de pe discuri optice",
   "optical.settings.enabledHelp":
     "Cât timp este dezactivat, nu se afișează nicio unitate și niciun disc nu poate fi citit.",
