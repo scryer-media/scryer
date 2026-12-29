@@ -522,7 +522,7 @@ export function SettingsUsersSection({
               id="settings-users-table"
               {...menuGesture}
               overflow="visible"
-              className="table-fixed sm:min-w-[1180px]"
+              className="table-fixed sm:min-w-[1080px]"
             >
               <TableHeader>
                 <TableRow className={USERS_TABLE_HEADER_ROW_CLASS}>
@@ -531,9 +531,8 @@ export function SettingsUsersSection({
                   >
                     {t("settings.username")}
                   </TableHead>
-                  <TableHead
-                    className={cn("w-[32rem]", USERS_TABLE_HEADER_CELL_CLASS)}
-                  >
+                  {/* No width: it takes what the other columns leave. */}
+                  <TableHead className={USERS_TABLE_HEADER_CELL_CLASS}>
                     {t("settings.permissions")}
                   </TableHead>
                   <TableHead
@@ -547,7 +546,7 @@ export function SettingsUsersSection({
                     {t("settings.passkey")}
                   </TableHead>
                   <TableHead
-                    className={cn("w-72", USERS_TABLE_HEADER_CELL_CLASS)}
+                    className={cn("w-64", USERS_TABLE_HEADER_CELL_CLASS)}
                   >
                     {t("settings.temporaryPassword")}
                   </TableHead>
@@ -651,6 +650,7 @@ export function SettingsUsersSection({
                               selectedLibraryPermissions={libraryDrafts}
                               disabled={permissionControlsDisabled}
                               showSelectAll
+                              className="xl:grid-cols-2"
                               onAppChange={(nextPermissions) => {
                                 if (!canManagePermissions) return;
                                 updateUserAppPermissionDraft(

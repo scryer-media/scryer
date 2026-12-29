@@ -418,6 +418,7 @@ export function PermissionDropdowns({
   disabled,
   showSelectAll = false,
   idPrefix,
+  className,
   onAppChange,
   onLibraryChange,
 }: {
@@ -429,12 +430,19 @@ export function PermissionDropdowns({
   disabled?: boolean;
   showSelectAll?: boolean;
   idPrefix?: string;
+  /** Column overrides for a place narrower than the page. */
+  className?: string;
   onAppChange: (next: string[]) => void;
   onLibraryChange: (changes: LibraryPermissionDrafts) => void;
 }) {
   const t = useTranslate();
   return (
-    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+    <div
+      className={cn(
+        "grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4",
+        className,
+      )}
+    >
       <AppPermissionDropdown
         permissions={appPermissions}
         selected={selectedAppPermissions}
