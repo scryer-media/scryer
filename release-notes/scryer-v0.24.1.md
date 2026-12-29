@@ -10,7 +10,8 @@ These changes are relative to v0.24.0 and cover `scryer-v0.24.0..13a6ba202`.
 - **Subtitle language profiles and a Wanted list for subtitles**: ordered languages with audio conditions and a cutoff, set per library or title, and a Wanted > Subtitles tab of the files missing a wanted language.
 - **Subtitle tools**: subtitles can be uploaded, viewed, shifted and re-synced with a preview, and a subtitle chosen below a full match is upgraded when a better one appears.
 - **Files page**: every media file of a media type in one table with filters, sorting and saved filters, and deletion of up to 500 files at a time.
-- **Discovery knows what you watched**: "Because you watched" rails, finished movies left out, "Not interested" kept for each user on every device, and a title panel with the reason for a suggestion, where to watch, the trailer, cast and collection.
+- **Discovery suggestions made on your own server**: "Because you watched" rails and the order of personal rails are worked out by your Scryer instance from the watch history it already holds. Watch history is never sent anywhere: not to the metadata gateway and not to any other service. Finished movies are left out, and "Not interested" is kept for each user on your server.
+- **Discovery title panel**: a card opens in a side panel with the reason for the suggestion, where to watch, the trailer, cast and collection.
 - **Scryer on a phone**: tables, filters, dialogs, the calendar, the dashboard, setup and Manual Import are laid out for small and touch screens.
 - **Item menus**: titles, files, releases, downloads, requests and most other rows have a menu on right click, a held finger or a more button, and Shift+click ticks a range.
 - **Choose which features Scryer shows**: Settings > General has a Features switch for subtitles, poster overlays, transcoding, post-processing, lists and proxies, and setup asks which media types and features to show.
@@ -38,7 +39,7 @@ These changes are relative to v0.24.0 and cover `scryer-v0.24.0..13a6ba202`.
 - **Existing API keys keep their owner's full access and MCP use.** New keys get chosen permissions, never hold Manage Users or Manage Permissions, and cannot use MCP unless that is turned on for the key.
 - **File uploads to `/graphql` need a header.** A multipart request without `x-graphql-turbo-preflight` is refused. JSON request bodies are limited to 64 MiB.
 - Existing installs keep every feature shown. New installs start with Transcoding, Post-processing and Proxies turned off under Settings > General > Features.
-- Finished movies from a linked media server are left out of a viewer's personal suggestions by default ("Hide what I have watched"). Discovery leaves low-rated titles off its rails.
+- Finished movies from a linked media server are left out of a viewer's personal suggestions by default ("Hide what I have watched"). This is decided on the instance; watch history is not sent anywhere. Discovery leaves low-rated titles off its rails.
 - Titles marked "Not interested" move from the browser to the server. A list an earlier version kept in the browser is imported once.
 - Discovery's "All-Time Favorites" rail is named "Streaming Favorites".
 - Rule set history keeps the source text of the newest three versions of each rule set. Older entries keep who changed what and when, and existing history is trimmed on upgrade.
@@ -133,8 +134,9 @@ These changes are relative to v0.24.0 and cover `scryer-v0.24.0..13a6ba202`.
 
 - **Title panel**: a card, or the featured title, opens in a side panel with the overview, scores, genres, runtime, studio or network, seasons, external links, cast, a trailer and related titles. The panel says why a title was suggested, lists the other films of its collection, and shows where to watch it (Stream, Rent, Buy) with data from JustWatch. Search results and request rows open titles outside the library in the same panel.
 - Cards carry a one-line reason, such as Related to your library, Fans also watch, Same collection, Matches your taste, Popular or New release.
-- **"Because you watched" rails** are built from titles each person finished on a linked media server, closest titles first. Personal rails and the featured title rank by what the viewer recently watched, finished or marked as a favourite. Watch data is not sent to the metadata gateway.
-- **"Not interested" is kept on the server for each user**, the newest 5,000, with Undo and a Hidden titles list with Restore and Restore all. Titles like a dismissed one rank lower.
+- **Watch history stays on your server.** What you and your users watch is read from your linked media servers into your own Scryer instance and is never sent to the metadata gateway or to any other service. Everything below that uses it is worked out locally, from recommendations the instance already has stored.
+- **"Because you watched" rails** are built on the instance from titles each person finished, closest titles first. Personal rails and the featured title rank by what the viewer recently watched, finished or marked as a favourite. Nothing is asked of the metadata gateway to build them.
+- **"Not interested" is kept on your server for each user**, the newest 5,000, with Undo and a Hidden titles list with Restore and Restore all. Titles like a dismissed one rank lower.
 - **"Hide what I have watched"**, per user and on by default: movies finished on a linked media server are left out of personal rails, Complete the Collection, Top Rated and the featured title.
 - **Discovery country** in Settings > General sets the country for discovery lists and where to watch. The default is the United States, the country used before.
 - Personal rails leave out titles rated below 6.0, and popular, new and airing rails titles below 5.0. An unknown rating does not count against a title there. Popular rails leave out talk shows, news, soaps and reality television, and new rails keep titles from this year and the last.
