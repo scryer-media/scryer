@@ -18247,9 +18247,6 @@ const fr: LocaleDictionary = {
   "optical.settings.enabled": "Importer depuis des disques optiques",
   "optical.settings.enabledHelp":
     "Tant que c'est désactivé, aucun lecteur n'est affiché et aucun disque ne peut être lu.",
-  "optical.settings.autoFallback": "Utiliser MakeMKV automatiquement",
-  "optical.settings.autoFallbackHelp":
-    "Un worker disposant d'un enregistrement MakeMKV lit avec MakeMKV avant FreeMKV. Les DVD sont toujours lus d'abord avec libdvdcss.",
   "optical.settings.ejectAfterRead": "Éjecter après la lecture",
   "optical.settings.ejectAfterReadHelp":
     "Ouvrir le tiroir une fois le disque lu avec succès.",
@@ -18925,7 +18922,7 @@ const fr: LocaleDictionary = {
   "optical.read.readerLabel": "Programme de lecture pour la prochaine lecture",
   "optical.read.readerAutomatic": "Automatique",
   "optical.read.readerAutomaticHelp":
-    "Pour un DVD, libdvdcss d'abord. Ensuite MakeMKV, s'il est enregistré et réglé pour être utilisé automatiquement, puis FreeMKV.",
+    "Pour un DVD, libdvdcss d'abord. Ensuite MakeMKV, s'il est enregistré, puis FreeMKV.",
   "optical.read.readerAlone":
     "Seul ce programme de lecture est utilisé, sans repli.",
   "optical.read.again": "Relire",

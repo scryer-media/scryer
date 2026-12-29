@@ -17907,9 +17907,6 @@ const hu: LocaleDictionary = {
   "optical.settings.enabled": "Importálás optikai lemezekről",
   "optical.settings.enabledHelp":
     "Amíg ki van kapcsolva, egy meghajtó sem jelenik meg, és lemez sem olvasható.",
-  "optical.settings.autoFallback": "A MakeMKV automatikus használata",
-  "optical.settings.autoFallbackHelp":
-    "A MakeMKV-regisztrációval rendelkező feldolgozó előbb a MakeMKV-vel olvas, és csak utána a FreeMKV-vel. A DVD-ket továbbra is először a libdvdcss olvassa.",
   "optical.settings.ejectAfterRead": "Kiadás olvasás után",
   "optical.settings.ejectAfterReadHelp":
     "A tálca kinyitása, miután egy lemez sikeresen beolvasásra került.",
@@ -18566,7 +18563,7 @@ const hu: LocaleDictionary = {
   "optical.read.readerLabel": "Olvasó a következő olvasáshoz",
   "optical.read.readerAutomatic": "Automatikus",
   "optical.read.readerAutomaticHelp":
-    "DVD esetén először a libdvdcss. Utána a MakeMKV, ha regisztrálva van és az automatikus használata be van kapcsolva, majd a FreeMKV.",
+    "DVD esetén először a libdvdcss. Utána a MakeMKV, ha regisztrálva van, majd a FreeMKV.",
   "optical.read.readerAlone": "Csak ez az olvasó fut, váltás nélkül.",
   "optical.read.again": "Újraolvasás",
   "optical.attempt.of": "{{attempt}}. próbálkozás, legfeljebb {{most}}",

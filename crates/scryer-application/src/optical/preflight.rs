@@ -350,18 +350,17 @@ impl AppUseCase {
         disc_type == Some(OpticalDiscType::Dvd) && self.optical_dvdcss_ready(worker_id)
     }
 
-    /// The readers a read of the import's whole disc tries when the operator
-    /// named none, in order. MakeMKV is among them when `auto_fallback` lets
-    /// it be used unasked and the worker reports it registered.
-    pub(super) fn default_optical_readers(
-        &self,
-        row: &OpticalImport,
-        auto_fallback: bool,
-    ) -> Vec<OpticalReaderKind> {
-        super::read::default_readers(
-            self.optical_reads_with_dvdcss(&row.worker_id, row.disc_type),
-            auto_fallback && self.optical_makemkv_registered(&row.worker_id),
-        )
+    /// The readers a read of the import's whole disc tries, in order: the one
+    /// the operator named alone, or the default ones, among them MakeMKV when
+    /// the worker reports it registered.
+    pub(super) fn whole_disc_readers(&self, row: &OpticalImport) -> Vec<OpticalReaderKind> {
+        match row.reader_choice {
+            Some(reader) => vec![reader],
+            None => super::read::default_readers(
+                self.optical_reads_with_dvdcss(&row.worker_id, row.disc_type),
+                self.optical_makemkv_registered(&row.worker_id),
+            ),
+        }
     }
 
     /// Whether the worker `worker_id` last reported its built-in libdvdcss
@@ -694,7 +693,7 @@ mod tests {
                 all
             };
             assert_eq!(
-                h.app.default_optical_readers(&row, true),
+                h.app.whole_disc_readers(&row),
                 expected(&[FreeMkv]),
                 "{disc:?} {readers:?}"
             );
@@ -702,12 +701,11 @@ mod tests {
         // A disc not inspected yet is no DVD.
         let (h, mut row) = reporting(OpticalDiscType::Dvd, &[ready]);
         row.disc_type = None;
-        assert_eq!(h.app.default_optical_readers(&row, true), [FreeMkv]);
+        assert_eq!(h.app.whole_disc_readers(&row), [FreeMkv]);
     }
 
     /// A registered MakeMKV comes before FreeMKV, after libdvdcss for a DVD.
-    /// Without a registration, or with its unasked use turned off, no list
-    /// has it.
+    /// Without a registration no list has it. No setting has a say.
     #[tokio::test]
     async fn a_registered_makemkv_comes_before_freemkv() {
         use OpticalReaderKind::{DvdCss, FreeMkv, MakeMkv};
@@ -717,68 +715,78 @@ mod tests {
         let makemkv = |missing, said| (ReaderKind::MakeMkv, missing, Some(said));
         let (none, lacks) = (ReaderMissing::None, ReaderMissing::Registration);
         let dvd = OpticalDiscType::Dvd;
-        for (disc, makemkv, unasked, order) in [
+        for (disc, makemkv, order) in [
             (
                 dvd,
                 makemkv(none, Registration::Core),
-                true,
                 &[DvdCss, MakeMkv, FreeMkv][..],
             ),
             (
                 dvd,
                 makemkv(none, Registration::Worker),
-                true,
                 &[DvdCss, MakeMkv, FreeMkv],
             ),
-            (
-                dvd,
-                makemkv(lacks, Registration::None),
-                true,
-                &[DvdCss, FreeMkv],
-            ),
-            (
-                dvd,
-                makemkv(none, Registration::Core),
-                false,
-                &[DvdCss, FreeMkv],
-            ),
+            (dvd, makemkv(lacks, Registration::None), &[DvdCss, FreeMkv]),
             (
                 OpticalDiscType::BluRay,
                 makemkv(none, Registration::Core),
-                true,
                 &[MakeMkv, FreeMkv],
             ),
             (
                 OpticalDiscType::BluRay,
                 makemkv(lacks, Registration::None),
-                true,
                 &[FreeMkv],
             ),
             (
                 OpticalDiscType::BluRay,
                 makemkv(none, Registration::Worker),
-                false,
-                &[FreeMkv],
+                &[MakeMkv, FreeMkv],
             ),
             (
                 OpticalDiscType::Uhd,
                 makemkv(none, Registration::Worker),
-                true,
                 &[MakeMkv, FreeMkv],
             ),
             (
                 OpticalDiscType::Uhd,
                 makemkv(none, Registration::Unknown),
-                true,
                 &[FreeMkv],
             ),
         ] {
             let (h, row) = reporting(disc, &[freemkv, makemkv, dvdcss]);
             assert_eq!(
-                h.app.default_optical_readers(&row, unasked),
+                h.app.whole_disc_readers(&row),
                 order,
-                "{disc:?} {makemkv:?} {unasked}"
+                "{disc:?} {makemkv:?}"
             );
+        }
+    }
+
+    /// A reader the operator named is the only one tried, whatever else the
+    /// worker reports ready and registered.
+    #[tokio::test]
+    async fn a_named_reader_is_the_only_one_tried() {
+        use OpticalReaderKind::{DvdCss, FreeMkv, MakeMkv};
+        use scryer_transcode_link::checkin::ReaderKind;
+        let reported = [
+            (ReaderKind::DvdCss, ReaderMissing::None, None),
+            (ReaderKind::FreeMkv, ReaderMissing::None, None),
+            (
+                ReaderKind::MakeMkv,
+                ReaderMissing::None,
+                Some(Registration::Core),
+            ),
+        ];
+        for (disc, named) in [
+            (OpticalDiscType::Dvd, DvdCss),
+            (OpticalDiscType::Dvd, FreeMkv),
+            (OpticalDiscType::Dvd, MakeMkv),
+            (OpticalDiscType::BluRay, FreeMkv),
+            (OpticalDiscType::BluRay, MakeMkv),
+        ] {
+            let (h, mut row) = reporting(disc, &reported);
+            row.reader_choice = Some(named);
+            assert_eq!(h.app.whole_disc_readers(&row), [named], "{disc:?}");
         }
     }
 
@@ -794,7 +802,7 @@ mod tests {
                 (ReaderMissing::Keys, lacks_keys),
             ] {
                 let (h, row) = reporting(disc, &[(ReaderKind::FreeMkv, missing, None)]);
-                let readers = h.app.default_optical_readers(&row, true);
+                let readers = h.app.whole_disc_readers(&row);
                 let ready = h.app.ensure_optical_reader_ready(&row, &readers);
                 assert_eq!(
                     ready.err().and_then(|error| error.reason()),
@@ -824,10 +832,7 @@ mod tests {
         let refused = |disc, reported: &[_], chosen: Option<OpticalReaderKind>| {
             let (h, mut row) = reporting(disc, reported);
             row.reader_choice = chosen;
-            let readers = chosen.map_or_else(
-                || h.app.default_optical_readers(&row, true),
-                |reader| vec![reader],
-            );
+            let readers = h.app.whole_disc_readers(&row);
             h.app
                 .ensure_optical_reader_ready(&row, &readers)
                 .err()

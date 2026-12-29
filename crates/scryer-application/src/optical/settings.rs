@@ -1,7 +1,6 @@
 //! Typed optical settings. Every worker, Scryer's own among them, finds its
 //! drives and readers itself; Scryer stores only whether optical imports are
-//! on, whether MakeMKV reads unasked, how a read ends, and which workers it
-//! reads no disc on.
+//! on, how a read ends, and which workers it reads no disc on.
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -10,7 +9,6 @@ use crate::{AppError, AppResult, AppUseCase, User};
 use scryer_domain::AppPermission;
 
 pub const ENABLED: &str = "optical.enabled";
-pub const AUTO_FALLBACK: &str = "optical.auto_fallback";
 pub const EJECT_AFTER_READ: &str = "optical.eject_after_read";
 /// The ids of the workers Scryer reads no disc on, as a JSON list. A worker
 /// not listed reads discs.
@@ -34,23 +32,10 @@ impl OpticalKeyAccess {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct OpticalSettings {
     pub enabled: bool,
-    /// Whether a worker reads with MakeMKV without being told to: before
-    /// FreeMKV, where it is registered.
-    pub auto_fallback: bool,
     pub eject_after_read: bool,
-}
-
-impl Default for OpticalSettings {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            auto_fallback: true,
-            eject_after_read: false,
-        }
-    }
 }
 
 impl OpticalSettings {
@@ -60,10 +45,6 @@ impl OpticalSettings {
             (
                 ENABLED.to_owned(),
                 serde_json::json!(self.enabled).to_string(),
-            ),
-            (
-                AUTO_FALLBACK.to_owned(),
-                serde_json::json!(self.auto_fallback).to_string(),
             ),
             (
                 EJECT_AFTER_READ.to_owned(),
@@ -225,10 +206,6 @@ impl AppUseCase {
             .await?;
         Ok(OpticalSettings {
             enabled: self.optical_enabled().await?,
-            auto_fallback: self
-                .read_setting_bool_value(AUTO_FALLBACK, None)
-                .await?
-                .unwrap_or(true),
             eject_after_read: self
                 .read_setting_bool_value(EJECT_AFTER_READ, None)
                 .await?
@@ -315,8 +292,7 @@ mod tests {
     fn disabled_by_default_and_worker_ids_are_checked() {
         let settings = OpticalSettings::default();
         assert!(!settings.enabled && !settings.eject_after_read);
-        assert!(settings.auto_fallback);
-        assert_eq!(settings.setting_values().unwrap().len(), 3);
+        assert_eq!(settings.setting_values().unwrap().len(), 2);
         assert!(valid_worker_id("local"));
         assert!(valid_worker_id("worker-1.lan:7"));
         for bad in ["", "a b", "../x", "a\nb", &"w".repeat(257)] {

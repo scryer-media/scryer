@@ -18,6 +18,8 @@ import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { opticalErrorMessage } from "@/lib/utils/optical-error-message";
 
+type KeyRecord = Pick<OpticalSettingsRecord, "makemkvKeySet">;
+
 /**
  * Settings → Transcoding → Optical discs → MakeMKV registration key. The
  * key is only ever sent: once saved, the section shows that one is kept,
@@ -39,8 +41,8 @@ export function OpticalMakemkvKeySection({
    */
   entryRequest: number;
   onRequestEntry: () => void;
-  /** The settings as the change left them: a key turns the fallback on. */
-  onChanged: (settings: OpticalSettingsRecord) => void;
+  /** Whether a key is kept after the change. */
+  onChanged: (keySet: boolean) => void;
 }) {
   const t = useTranslate();
   const client = useClient();
@@ -69,14 +71,15 @@ export function OpticalMakemkvKeySection({
     setProblem(null);
     try {
       const { data, error } = await client
-        .mutation<{ setOpticalMakemkvKey?: OpticalSettingsRecord | null }>(
+        .mutation<{ setOpticalMakemkvKey?: KeyRecord | null }>(
           setOpticalMakemkvKeyMutation,
           { registrationKey: typed },
         )
         .toPromise();
       if (error) throw error;
       close();
-      if (data?.setOpticalMakemkvKey) onChanged(data.setOpticalMakemkvKey);
+      if (data?.setOpticalMakemkvKey)
+        onChanged(data.setOpticalMakemkvKey.makemkvKeySet);
       setGlobalStatus(t("optical.makemkvKey.savedStatus"), {
         level: "SUCCESS",
       });
@@ -93,14 +96,14 @@ export function OpticalMakemkvKeySection({
     setProblem(null);
     try {
       const { data, error } = await client
-        .mutation<{ removeOpticalMakemkvKey?: OpticalSettingsRecord | null }>(
+        .mutation<{ removeOpticalMakemkvKey?: KeyRecord | null }>(
           removeOpticalMakemkvKeyMutation,
           {},
         )
         .toPromise();
       if (error) throw error;
       if (data?.removeOpticalMakemkvKey) {
-        onChanged(data.removeOpticalMakemkvKey);
+        onChanged(data.removeOpticalMakemkvKey.makemkvKeySet);
       }
       setGlobalStatus(t("optical.makemkvKey.removedStatus"), {
         level: "SUCCESS",
@@ -128,7 +131,7 @@ export function OpticalMakemkvKeySection({
     <TranscodeSectionCard
       id={id}
       title={t("optical.makemkvKey.title")}
-      help={t("optical.makemkvKey.help")}
+      help={`${t("optical.makemkvKey.help")} ${t("optical.reader.makemkvNetwork")}`}
     >
       {entering ? (
         <form

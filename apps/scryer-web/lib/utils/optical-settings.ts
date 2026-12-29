@@ -6,7 +6,6 @@ export function opticalSettingsInput(
 ): OpticalSettings {
   return {
     enabled: settings.enabled,
-    autoFallback: settings.autoFallback,
     ejectAfterRead: settings.ejectAfterRead,
   };
 }

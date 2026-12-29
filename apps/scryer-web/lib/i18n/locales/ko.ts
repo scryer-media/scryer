@@ -17435,9 +17435,6 @@ const ko: LocaleDictionary = {
   "optical.settings.enabled": "광 디스크에서 가져오기",
   "optical.settings.enabledHelp":
     "꺼져 있는 동안에는 드라이브가 표시되지 않고 디스크를 읽을 수 없습니다.",
-  "optical.settings.autoFallback": "MakeMKV 자동 사용",
-  "optical.settings.autoFallbackHelp":
-    "MakeMKV 등록이 있는 워커는 FreeMKV보다 먼저 MakeMKV로 읽습니다. DVD는 계속 libdvdcss로 먼저 읽습니다.",
   "optical.settings.ejectAfterRead": "읽은 후 꺼내기",
   "optical.settings.ejectAfterReadHelp":
     "디스크를 성공적으로 읽으면 트레이를 엽니다.",
@@ -18081,7 +18078,7 @@ const ko: LocaleDictionary = {
   "optical.read.readerLabel": "다음 읽기에 사용할 리더",
   "optical.read.readerAutomatic": "자동",
   "optical.read.readerAutomaticHelp":
-    "DVD는 libdvdcss를 먼저 사용합니다. 그다음 MakeMKV가 등록되어 있고 자동 사용이 켜져 있으면 MakeMKV, 이어서 FreeMKV.",
+    "DVD는 libdvdcss를 먼저 사용합니다. 그다음 MakeMKV가 등록되어 있으면 MakeMKV, 이어서 FreeMKV.",
   "optical.read.readerAlone": "이 리더만 사용하며 전환하지 않습니다.",
   "optical.read.again": "다시 읽기",
   "optical.attempt.of": "시도 {{attempt}}/{{most}}",

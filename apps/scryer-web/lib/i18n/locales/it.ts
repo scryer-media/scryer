@@ -18108,9 +18108,6 @@ const it: LocaleDictionary = {
   "optical.settings.enabled": "Importa da dischi ottici",
   "optical.settings.enabledHelp":
     "Finché è disattivato, nessuna unità viene mostrata e nessun disco può essere letto.",
-  "optical.settings.autoFallback": "Usa MakeMKV automaticamente",
-  "optical.settings.autoFallbackHelp":
-    "Un worker con una registrazione MakeMKV legge con MakeMKV prima che con FreeMKV. I DVD vengono comunque letti prima con libdvdcss.",
   "optical.settings.ejectAfterRead": "Espelli dopo la lettura",
   "optical.settings.ejectAfterReadHelp":
     "Apri il vassoio quando un disco è stato letto correttamente.",
@@ -18782,7 +18779,7 @@ const it: LocaleDictionary = {
   "optical.read.readerLabel": "Lettore per la prossima lettura",
   "optical.read.readerAutomatic": "Automatico",
   "optical.read.readerAutomaticHelp":
-    "Per un DVD, prima libdvdcss. Poi MakeMKV, se è registrato e impostato per l'uso automatico, quindi FreeMKV.",
+    "Per un DVD, prima libdvdcss. Poi MakeMKV, se è registrato, quindi FreeMKV.",
   "optical.read.readerAlone": "Viene usato solo questo lettore, senza ripiego.",
   "optical.read.again": "Leggi di nuovo",
   "optical.attempt.of": "Tentativo {{attempt}} di {{most}}",

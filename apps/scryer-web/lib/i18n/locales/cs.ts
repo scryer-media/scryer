@@ -17654,9 +17654,6 @@ const cs: LocaleDictionary = {
   "optical.settings.enabled": "Importovat z optických disků",
   "optical.settings.enabledHelp":
     "Dokud je to vypnuté, nezobrazí se žádná mechanika a nelze číst žádný disk.",
-  "optical.settings.autoFallback": "Používat MakeMKV automaticky",
-  "optical.settings.autoFallbackHelp":
-    "Worker s registrací MakeMKV čte pomocí MakeMKV dříve než pomocí FreeMKV. DVD se i nadále čtou nejprve pomocí libdvdcss.",
   "optical.settings.ejectAfterRead": "Po přečtení vysunout",
   "optical.settings.ejectAfterReadHelp":
     "Otevřít mechaniku, jakmile se disk úspěšně přečte.",
@@ -18295,7 +18292,7 @@ const cs: LocaleDictionary = {
   "optical.read.readerLabel": "Čtečka pro další čtení",
   "optical.read.readerAutomatic": "Automaticky",
   "optical.read.readerAutomaticHelp":
-    "U DVD nejprve libdvdcss. Potom MakeMKV, je-li registrované a zapnuté pro automatické použití, a pak FreeMKV.",
+    "U DVD nejprve libdvdcss. Potom MakeMKV, je-li registrované, a pak FreeMKV.",
   "optical.read.readerAlone":
     "Použije se jen tato čtečka, bez přepnutí na jinou.",
   "optical.read.again": "Přečíst znovu",

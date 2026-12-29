@@ -17867,9 +17867,6 @@ const sr: LocaleDictionary = {
   "optical.settings.enabled": "Увоз са оптичких дискова",
   "optical.settings.enabledHelp":
     "Док је ово искључено, ниједан уређај се не приказује и ниједан диск не може да се чита.",
-  "optical.settings.autoFallback": "Користи MakeMKV аутоматски",
-  "optical.settings.autoFallbackHelp":
-    "Радник са MakeMKV регистрацијом чита помоћу MakeMKV-а пре FreeMKV-а. DVD дискови се и даље прво читају помоћу libdvdcss-а.",
   "optical.settings.ejectAfterRead": "Избаци после читања",
   "optical.settings.ejectAfterReadHelp":
     "Отвори лежиште када се диск успешно прочита.",
@@ -18507,7 +18504,7 @@ const sr: LocaleDictionary = {
   "optical.read.readerLabel": "Читач за следеће читање",
   "optical.read.readerAutomatic": "Аутоматски",
   "optical.read.readerAutomaticHelp":
-    "За DVD прво libdvdcss. Затим MakeMKV када је регистрован и подешен за аутоматску употребу, па FreeMKV.",
+    "За DVD прво libdvdcss. Затим MakeMKV када је регистрован, па FreeMKV.",
   "optical.read.readerAlone": "Користи се само овај читач, без замене.",
   "optical.read.again": "Прочитај поново",
   "optical.attempt.of": "Покушај {{attempt}} од {{most}}",

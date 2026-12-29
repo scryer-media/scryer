@@ -108,7 +108,6 @@ impl From<OpticalSettings> for OpticalSettingsPayload {
     fn from(value: OpticalSettings) -> Self {
         Self {
             enabled: value.enabled,
-            auto_fallback: value.auto_fallback,
             eject_after_read: value.eject_after_read,
         }
     }
@@ -118,7 +117,6 @@ impl From<UpdateOpticalSettingsInput> for OpticalSettings {
     fn from(value: UpdateOpticalSettingsInput) -> Self {
         Self {
             enabled: value.enabled,
-            auto_fallback: value.auto_fallback,
             eject_after_read: value.eject_after_read,
         }
     }

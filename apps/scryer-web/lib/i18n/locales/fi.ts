@@ -17827,9 +17827,6 @@ const fi: LocaleDictionary = {
   "optical.settings.enabled": "Tuo optisilta levyiltä",
   "optical.settings.enabledHelp":
     "Kun tämä on pois päältä, asemia ei näytetä eikä levyjä voi lukea.",
-  "optical.settings.autoFallback": "Käytä MakeMKV:tä automaattisesti",
-  "optical.settings.autoFallbackHelp":
-    "Työntekijä, jolla on MakeMKV-rekisteröinti, lukee MakeMKV:llä ennen FreeMKV:tä. DVD-levyt luetaan edelleen ensin libdvdcss:llä.",
   "optical.settings.ejectAfterRead": "Avaa lukemisen jälkeen",
   "optical.settings.ejectAfterReadHelp":
     "Avaa levykelkka, kun levy on luettu onnistuneesti.",
@@ -18476,7 +18473,7 @@ const fi: LocaleDictionary = {
   "optical.read.readerLabel": "Lukija seuraavaan lukuun",
   "optical.read.readerAutomatic": "Automaattinen",
   "optical.read.readerAutomaticHelp":
-    "DVD-levylle ensin libdvdcss. Sitten MakeMKV, kun se on rekisteröity ja asetettu automaattiseen käyttöön, ja sen jälkeen FreeMKV.",
+    "DVD-levylle ensin libdvdcss. Sitten MakeMKV, kun se on rekisteröity, ja sen jälkeen FreeMKV.",
   "optical.read.readerAlone": "Vain tätä lukijaa käytetään, ilman vaihtoa.",
   "optical.read.again": "Lue uudelleen",
   "optical.attempt.of": "Yritys {{attempt}}/{{most}}",

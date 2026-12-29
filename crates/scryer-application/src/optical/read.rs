@@ -12,7 +12,7 @@ use scryer_domain::{
 };
 
 use super::starts_waiting::ScanFirst;
-use super::{folder, refusal, settings};
+use super::{folder, refusal};
 use crate::transcode_profiles::TranscodeProfile;
 use crate::transcoding::jobs::{
     OpticalRead, OpticalReadFile, TranscodeExecutorKind, TranscodeJob, TranscodeJobState,
@@ -791,14 +791,7 @@ impl AppUseCase {
         }
         let disc_bytes = listing.stream_bytes();
         let inspected_bytes = listing.other_bytes();
-        let auto_fallback = self
-            .read_setting_bool_value(settings::AUTO_FALLBACK, None)
-            .await?
-            .unwrap_or(true);
-        let readers = match row.reader_choice {
-            Some(reader) => vec![reader],
-            None => self.default_optical_readers(row, auto_fallback),
-        };
+        let readers = self.whole_disc_readers(row);
         // The disc once, the titles copied from it once more (the largest
         // title until a selection is confirmed), and the disc once more when
         // Scryer's own worker reads it into the same volume.

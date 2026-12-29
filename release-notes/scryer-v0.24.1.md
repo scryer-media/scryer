@@ -31,7 +31,7 @@ These changes are relative to v0.24.0 and cover `scryer-v0.24.0..13a6ba202`.
 - **Archival quality now caps automatic upgrades.** Automatic grabs and imports no longer replace a file with one above the quality profile's archival quality. Manual and forced grabs and imports are not capped, and a first grab for something missing is not capped.
 - **Subtitle upgrades are on by default** for 7 days after a download. They replace a file only while the recycle bin is on.
 - The saved subtitle languages become the default subtitle language profile. The hearing-impaired setting becomes a mode per language: off becomes Exclude, on becomes Require.
-- **With transcoding turned on, Scryer listens for workers on port 7975** on the interface the web server uses. In 0.24.0 no listener opened unless `SCRYER_TRANSCODE_LINK_BIND` was set. While that listener is up Scryer announces itself on the local network as `_scryer._tcp` over mDNS; "Announce Scryer on the local network" in Settings > General is on by default.
+- **Transcode workers connect through Scryer's web address.** The separate worker listener and the variables `SCRYER_TRANSCODE_LINK_BIND` and `SCRYER_TRANSCODE_LINK_ADDRESS` are removed, and no other port is opened. Workers older than 0.2.7 cannot connect until they are updated and enrolled again. While transcoding is on Scryer announces itself on the local network as `_scryer._tcp` over mDNS; "Announce Scryer on the local network" in Settings > General is on by default.
 - **The transcode worker is no longer part of Scryer's executable.** An install that already transcodes on its own machine downloads the managed worker after the upgrade, and no local worker runs until it is installed.
 - Any host can run local transcoding. 0.24.0 refused hosts with 8 GiB of memory or less, or four cores or fewer.
 - **Newznab and Torznab are part of Scryer** and no longer update from the plugin catalog. Existing indexers, credentials and limits are kept. An installed override of a built-in indexer that this version cannot use goes back to the built-in at start-up.
@@ -88,7 +88,7 @@ These changes are relative to v0.24.0 and cover `scryer-v0.24.0..13a6ba202`.
 - **Interlaced sources are encoded.** The worker samples the pictures: hard telecine is restored to film rate, interlaced or mixed pictures are deinterlaced at field rate, and progressive or soft-telecined video is left as it is. The Transcode info record shows what was found under "Interlacing". `TRANSCODE_JOB_SOURCE_INTERLACED` now applies only to Expert encodes and to sources without a known duration.
 - Film-rate sources are encoded at an even 24000/1001 on workers that support it, and the record says when that was not done and why.
 - A worker that is still checking its hardware shows as starting up and gets no jobs until it is done. Joining pieces shows its progress.
-- `SCRYER_TRANSCODE_LINK_BIND` still sets another listener address, and opens the listener at start-up whether or not transcoding is on. `SCRYER_TRANSCODE_LINK_ADDRESS` can be set alone, and is no longer required when the bind address is unspecified: workers are then told the host they reached Scryer on. A port that cannot be opened is reported in the Workers card and does not stop start-up.
+- An enrolment names Scryer's web address: the public URL when one is set, else the address the request reached Scryer at. Where Scryer cannot tell its address, no enrolment string is issued.
 - A managed worker older than the release this Scryer needs is not started (`TRANSCODE_MANAGED_WORKER_OUTDATED`).
 - Starting a comparison of a file whose media type is turned off for the instance is refused with `FACET_DISABLED`.
 - Transcode profile text for discs reads "Blu-ray and DVD discs".
@@ -279,7 +279,6 @@ These changes are relative to v0.24.0 and cover `scryer-v0.24.0..13a6ba202`.
 - A kept transcode is matched to its original by more than its size.
 - An E-AC-3 Atmos track is no longer converted to Opus without a notice when the file's analysis came from an older version; such files are analysed again before a transcode is planned.
 - Files analysed before 0.23.2, or whose earlier analysis attempt failed, are no longer refused a transcode.
-- `SCRYER_TRANSCODE_LINK_ADDRESS` set without a bind address no longer keeps the worker link off.
 - A recycle bin purge goes on past an expired entry it cannot remove, and a restored link that leads through a linked folder keeps its path.
 - Complete the Collection lists only films that share a collection with a library title.
 - Plex plays of items since deleted no longer fail the read of who watched what.

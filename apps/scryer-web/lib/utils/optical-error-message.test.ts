@@ -72,12 +72,11 @@ test("an optical import that is gone is named by its not-found reason", () => {
 
 const SAVED = {
   enabled: true,
-  autoFallback: true,
   ejectAfterRead: false,
 } as const;
 
 test("each optical setting saves as edited", () => {
-  for (const key of ["enabled", "autoFallback", "ejectAfterRead"] as const) {
+  for (const key of ["enabled", "ejectAfterRead"] as const) {
     const edited = { ...SAVED, [key]: !SAVED[key] };
     assert.deepEqual(opticalSettingsInput(edited), edited);
   }

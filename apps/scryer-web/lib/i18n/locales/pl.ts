@@ -18004,9 +18004,6 @@ const pl: LocaleDictionary = {
   "optical.settings.enabled": "Importuj z dysków optycznych",
   "optical.settings.enabledHelp":
     "Gdy ta opcja jest wyłączona, żaden napęd nie jest wyświetlany i nie można odczytać żadnej płyty.",
-  "optical.settings.autoFallback": "Używaj MakeMKV automatycznie",
-  "optical.settings.autoFallbackHelp":
-    "Proces roboczy z rejestracją MakeMKV odczytuje płyty za pomocą MakeMKV przed FreeMKV. Płyty DVD są nadal odczytywane najpierw przez libdvdcss.",
   "optical.settings.ejectAfterRead": "Wysuń po odczycie",
   "optical.settings.ejectAfterReadHelp":
     "Otwórz tackę, gdy płyta zostanie odczytana bez błędów.",
@@ -18662,7 +18659,7 @@ const pl: LocaleDictionary = {
   "optical.read.readerLabel": "Czytnik do następnego odczytu",
   "optical.read.readerAutomatic": "Automatycznie",
   "optical.read.readerAutomaticHelp":
-    "W przypadku DVD najpierw libdvdcss. Potem MakeMKV, gdy jest zarejestrowany i włączony do automatycznego użycia, a następnie FreeMKV.",
+    "W przypadku DVD najpierw libdvdcss. Potem MakeMKV, gdy jest zarejestrowany, a następnie FreeMKV.",
   "optical.read.readerAlone":
     "Używany jest tylko ten czytnik, bez przełączania.",
   "optical.read.again": "Odczytaj ponownie",
