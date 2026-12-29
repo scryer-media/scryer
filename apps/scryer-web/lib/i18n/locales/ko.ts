@@ -17052,7 +17052,8 @@ const ko: LocaleDictionary = {
   "sso.requiredGroup": "필수 공급자 그룹",
   "sso.requiredGroupHint": "비워 두면 공급자의 누구나 로그인할 수 있습니다.",
   "sso.callbackUrl": "공급자용 리디렉션 URL",
-  "sso.callbackUrlMissing": "먼저 설정 → 일반에서 공개 URL을 설정하세요.",
+  "sso.callbackUrlMissing":
+    "먼저 설정 → 보안 및 접근에서 공개 URL을 설정하세요.",
   "sso.addNewUsers": "첫 로그인 시 계정 만들기",
   "sso.startingGroups": "새 계정의 그룹",
   "sso.requireSecondFactor": "Scryer 2단계 인증도 요구",
@@ -17127,7 +17128,7 @@ const ko: LocaleDictionary = {
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
     "통합 인증이 설정되지 않았습니다.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "통합 인증에는 공개 URL이 필요합니다. 설정 → 일반에서 설정하세요.",
+    "통합 인증에는 공개 URL이 필요합니다. 설정 → 보안 및 접근에서 설정하세요.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "공급자 이름을 100자 이하로 입력하세요.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "클라이언트 시크릿을 입력하세요.",

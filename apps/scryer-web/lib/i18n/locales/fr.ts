@@ -17850,7 +17850,7 @@ const fr: LocaleDictionary = {
     "Si vide, toute personne du fournisseur peut se connecter.",
   "sso.callbackUrl": "URL de redirection pour le fournisseur",
   "sso.callbackUrlMissing":
-    "Définissez d'abord l'URL publique dans Paramètres → Général.",
+    "Définissez d'abord l'URL publique dans Paramètres → Sécurité et accès.",
   "sso.addNewUsers":
     "Créer un compte lors de la première connexion d'une personne",
   "sso.startingGroups": "Groupes des nouveaux comptes",
@@ -17928,7 +17928,7 @@ const fr: LocaleDictionary = {
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
     "L'authentification unique n'est pas configurée.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "L'authentification unique nécessite l'URL publique. Définissez-la dans Paramètres → Général.",
+    "L'authentification unique nécessite l'URL publique. Définissez-la dans Paramètres → Sécurité et accès.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "Saisissez un nom de fournisseur de 100 caractères au plus.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Saisissez le secret client.",

@@ -17715,7 +17715,7 @@ const it: LocaleDictionary = {
     "Se vuoto, chiunque presso il provider può accedere.",
   "sso.callbackUrl": "URL di reindirizzamento per il provider",
   "sso.callbackUrlMissing":
-    "Imposta prima l'URL pubblico in Impostazioni → Generali.",
+    "Imposta prima l'URL pubblico in Impostazioni → Sicurezza e accesso.",
   "sso.addNewUsers": "Crea un account al primo accesso di una persona",
   "sso.startingGroups": "Gruppi per i nuovi account",
   "sso.requireSecondFactor": "Richiedi anche il secondo fattore di Scryer",
@@ -17792,7 +17792,7 @@ const it: LocaleDictionary = {
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
     "Il single sign-on non è configurato.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "Il single sign-on richiede l'URL pubblico. Impostalo in Impostazioni → Generali.",
+    "Il single sign-on richiede l'URL pubblico. Impostalo in Impostazioni → Sicurezza e accesso.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "Inserisci un nome del provider di massimo 100 caratteri.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Inserisci il segreto client.",

@@ -17497,7 +17497,7 @@ const nb: LocaleDictionary = {
     "Når feltet er tomt, kan alle hos leverandøren logge på.",
   "sso.callbackUrl": "Omdirigerings-URL for leverandøren",
   "sso.callbackUrlMissing":
-    "Angi først den offentlige URL-en under Innstillinger → Generelt.",
+    "Angi først den offentlige URL-en under Innstillinger → Sikkerhet og tilgang.",
   "sso.addNewUsers": "Opprett en konto ved en persons første pålogging",
   "sso.startingGroups": "Grupper for nye kontoer",
   "sso.requireSecondFactor": "Krev også Scryers andre faktor",
@@ -17573,7 +17573,7 @@ const nb: LocaleDictionary = {
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
     "Enkel pålogging er ikke satt opp.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "Enkel pålogging trenger den offentlige URL-en. Angi den under Innstillinger → Generelt.",
+    "Enkel pålogging trenger den offentlige URL-en. Angi den under Innstillinger → Sikkerhet og tilgang.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "Skriv inn et leverandørnavn på høyst 100 tegn.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Skriv inn klienthemmeligheten.",

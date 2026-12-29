@@ -17147,7 +17147,8 @@ const en: LocaleDictionary = {
   "sso.requiredGroupHint":
     "Anyone at the provider can sign in when this is blank.",
   "sso.callbackUrl": "Redirect URL for the provider",
-  "sso.callbackUrlMissing": "Set the public URL in Settings → General first.",
+  "sso.callbackUrlMissing":
+    "Set the public URL in Settings → Security & Access first.",
   "sso.addNewUsers": "Create an account on a person's first sign-in",
   "sso.startingGroups": "Groups for new accounts",
   "sso.requireSecondFactor": "Also require Scryer's second factor",
@@ -17221,7 +17222,7 @@ const en: LocaleDictionary = {
     "Send this one-time link to the person. Their next single sign-on connects to this account.",
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED": "Single sign-on is not set up.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "Single sign-on needs the public URL. Set it in Settings → General.",
+    "Single sign-on needs the public URL. Set it in Settings → Security & Access.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "Enter a provider name of up to 100 characters.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Enter the client secret.",

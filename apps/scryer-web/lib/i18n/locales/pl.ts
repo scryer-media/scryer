@@ -17617,7 +17617,7 @@ const pl: LocaleDictionary = {
   "sso.requiredGroupHint": "Gdy puste, zalogować się może każdy u dostawcy.",
   "sso.callbackUrl": "URL przekierowania dla dostawcy",
   "sso.callbackUrlMissing":
-    "Najpierw ustaw publiczny URL w Ustawienia → Ogólne.",
+    "Najpierw ustaw publiczny URL w Ustawienia → Bezpieczeństwo i dostęp.",
   "sso.addNewUsers": "Twórz konto przy pierwszym logowaniu danej osoby",
   "sso.startingGroups": "Grupy dla nowych kont",
   "sso.requireSecondFactor": "Wymagaj też drugiego składnika Scryer",
@@ -17694,7 +17694,7 @@ const pl: LocaleDictionary = {
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
     "Logowanie jednokrotne nie jest skonfigurowane.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "Logowanie jednokrotne wymaga publicznego URL. Ustaw go w Ustawienia → Ogólne.",
+    "Logowanie jednokrotne wymaga publicznego URL. Ustaw go w Ustawienia → Bezpieczeństwo i dostęp.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "Podaj nazwę dostawcy o długości do 100 znaków.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Podaj sekret klienta.",

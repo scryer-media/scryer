@@ -15723,7 +15723,7 @@ const zh_CN: LocaleDictionary = {
   "sso.requiredGroup": "必需的提供商组",
   "sso.requiredGroupHint": "留空时,提供商中的任何人都可以登录。",
   "sso.callbackUrl": "提供商的重定向 URL",
-  "sso.callbackUrlMissing": "请先在 设置 → 常规 中设置公开 URL。",
+  "sso.callbackUrlMissing": "请先在 设置 → 安全与访问 中设置公开 URL。",
   "sso.addNewUsers": "在首次登录时创建账户",
   "sso.startingGroups": "新账户的组",
   "sso.requireSecondFactor": "同时要求 Scryer 的第二验证因素",
@@ -15791,7 +15791,7 @@ const zh_CN: LocaleDictionary = {
     "将此一次性链接发送给对方。对方下次单点登录时会关联到此账户。",
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED": "尚未设置单点登录。",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "单点登录需要公开 URL。请在 设置 → 常规 中设置。",
+    "单点登录需要公开 URL。请在 设置 → 安全与访问 中设置。",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "请输入不超过 100 个字符的提供商名称。",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "请输入客户端密钥。",

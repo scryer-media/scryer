@@ -17774,7 +17774,7 @@ const es: LocaleDictionary = {
     "Si está en blanco, cualquiera del proveedor puede iniciar sesión.",
   "sso.callbackUrl": "URL de redirección para el proveedor",
   "sso.callbackUrlMissing":
-    "Primero configura la URL pública en Ajustes → General.",
+    "Primero configura la URL pública en Ajustes → Seguridad y acceso.",
   "sso.addNewUsers":
     "Crear una cuenta en el primer inicio de sesión de cada persona",
   "sso.startingGroups": "Grupos para cuentas nuevas",
@@ -17853,7 +17853,7 @@ const es: LocaleDictionary = {
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
     "El inicio de sesión único no está configurado.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "El inicio de sesión único necesita la URL pública. Configúrala en Ajustes → General.",
+    "El inicio de sesión único necesita la URL pública. Configúrala en Ajustes → Seguridad y acceso.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "Escribe un nombre de proveedor de hasta 100 caracteres.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Escribe el secreto de cliente.",

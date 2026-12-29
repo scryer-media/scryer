@@ -17717,7 +17717,7 @@ const de: LocaleDictionary = {
   "sso.requiredGroupHint": "Wenn leer, kann sich jeder beim Anbieter anmelden.",
   "sso.callbackUrl": "Weiterleitungs-URL für den Anbieter",
   "sso.callbackUrlMissing":
-    "Lege zuerst die öffentliche URL unter Einstellungen → Allgemein fest.",
+    "Lege zuerst die öffentliche URL unter Einstellungen → Sicherheit & Zugriff fest.",
   "sso.addNewUsers": "Bei der ersten Anmeldung ein Konto anlegen",
   "sso.startingGroups": "Gruppen für neue Konten",
   "sso.requireSecondFactor":
@@ -17796,7 +17796,7 @@ const de: LocaleDictionary = {
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
     "Single Sign-on ist nicht eingerichtet.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "Single Sign-on braucht die öffentliche URL. Lege sie unter Einstellungen → Allgemein fest.",
+    "Single Sign-on braucht die öffentliche URL. Lege sie unter Einstellungen → Sicherheit & Zugriff fest.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "Gib einen Anbieternamen mit höchstens 100 Zeichen ein.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Gib das Client-Geheimnis ein.",

@@ -17480,7 +17480,8 @@ const sr: LocaleDictionary = {
   "sso.requiredGroupHint":
     "Ако је празно, свако код добављача може да се пријави.",
   "sso.callbackUrl": "URL преусмеравања за добављача",
-  "sso.callbackUrlMissing": "Прво подесите јавни URL у Подешавања → Опште.",
+  "sso.callbackUrlMissing":
+    "Прво подесите јавни URL у Подешавања → Безбедност и приступ.",
   "sso.addNewUsers": "Направи налог при првој пријави особе",
   "sso.startingGroups": "Групе за нове налоге",
   "sso.requireSecondFactor": "Захтевај и други фактор Scryer-а",
@@ -17555,7 +17556,7 @@ const sr: LocaleDictionary = {
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
     "Јединствена пријава није подешена.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "Јединствена пријава захтева јавни URL. Подесите га у Подешавања → Опште.",
+    "Јединствена пријава захтева јавни URL. Подесите га у Подешавања → Безбедност и приступ.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "Унесите назив добављача од највише 100 знакова.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Унесите тајну клијента.",

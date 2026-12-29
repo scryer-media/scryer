@@ -17670,7 +17670,7 @@ const pt_BR: LocaleDictionary = {
     "Se estiver em branco, qualquer pessoa do provedor pode entrar.",
   "sso.callbackUrl": "URL de redirecionamento para o provedor",
   "sso.callbackUrlMissing":
-    "Defina primeiro a URL pública em Configurações → Geral.",
+    "Defina primeiro a URL pública em Configurações → Segurança e acesso.",
   "sso.addNewUsers": "Criar uma conta no primeiro login da pessoa",
   "sso.startingGroups": "Grupos para novas contas",
   "sso.requireSecondFactor": "Exigir também o segundo fator do Scryer",
@@ -17747,7 +17747,7 @@ const pt_BR: LocaleDictionary = {
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
     "O login único não está configurado.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "O login único precisa da URL pública. Defina-a em Configurações → Geral.",
+    "O login único precisa da URL pública. Defina-a em Configurações → Segurança e acesso.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "Informe um nome de provedor com até 100 caracteres.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Informe o segredo do cliente.",

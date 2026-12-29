@@ -15745,7 +15745,7 @@ const zh_HK: LocaleDictionary = {
   "sso.requiredGroup": "必要的供應商群組",
   "sso.requiredGroupHint": "留空時,供應商中的任何人都可以登入。",
   "sso.callbackUrl": "供應商的重新導向 URL",
-  "sso.callbackUrlMissing": "請先在 設定 → 一般 中設定公開 URL。",
+  "sso.callbackUrlMissing": "請先在 設定 → 安全與訪問 中設定公開 URL。",
   "sso.addNewUsers": "在首次登入時建立帳戶",
   "sso.startingGroups": "新帳戶的群組",
   "sso.requireSecondFactor": "同時要求 Scryer 的第二驗證因素",
@@ -15813,7 +15813,7 @@ const zh_HK: LocaleDictionary = {
     "將此一次性連結傳送給對方。對方下次單一登入時會連結到此帳戶。",
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED": "尚未設定單一登入。",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "單一登入需要公開 URL。請在 設定 → 一般 中設定。",
+    "單一登入需要公開 URL。請在 設定 → 安全與訪問 中設定。",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "請輸入不多於 100 個字元的供應商名稱。",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "請輸入用戶端密鑰。",

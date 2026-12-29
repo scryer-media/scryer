@@ -17462,7 +17462,7 @@ const da: LocaleDictionary = {
     "Når feltet er tomt, kan alle hos udbyderen logge ind.",
   "sso.callbackUrl": "Omdirigerings-URL til udbyderen",
   "sso.callbackUrlMissing":
-    "Angiv først den offentlige URL under Indstillinger → Generelt.",
+    "Angiv først den offentlige URL under Indstillinger → Sikkerhed og adgang.",
   "sso.addNewUsers": "Opret en konto ved en persons første login",
   "sso.startingGroups": "Grupper til nye konti",
   "sso.requireSecondFactor": "Kræv også Scryers anden faktor",
@@ -17536,7 +17536,7 @@ const da: LocaleDictionary = {
     "Send dette engangslink til personen. Personens næste single sign-on forbindes med denne konto.",
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED": "Single sign-on er ikke sat op.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "Single sign-on kræver den offentlige URL. Angiv den under Indstillinger → Generelt.",
+    "Single sign-on kræver den offentlige URL. Angiv den under Indstillinger → Sikkerhed og adgang.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "Angiv et udbydernavn på højst 100 tegn.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Angiv klienthemmeligheden.",

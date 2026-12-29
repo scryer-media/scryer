@@ -17559,7 +17559,7 @@ const nl: LocaleDictionary = {
     "Als dit leeg is, kan iedereen bij de provider aanmelden.",
   "sso.callbackUrl": "Omleidings-URL voor de provider",
   "sso.callbackUrlMissing":
-    "Stel eerst de openbare URL in via Instellingen → Algemeen.",
+    "Stel eerst de openbare URL in via Instellingen → Beveiliging & toegang.",
   "sso.addNewUsers": "Een account aanmaken bij iemands eerste aanmelding",
   "sso.startingGroups": "Groepen voor nieuwe accounts",
   "sso.requireSecondFactor": "Ook de tweede factor van Scryer vereisen",
@@ -17635,7 +17635,7 @@ const nl: LocaleDictionary = {
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
     "Single sign-on is niet ingesteld.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "Single sign-on heeft de openbare URL nodig. Stel die in via Instellingen → Algemeen.",
+    "Single sign-on heeft de openbare URL nodig. Stel die in via Instellingen → Beveiliging & toegang.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "Voer een providernaam in van maximaal 100 tekens.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Voer het clientgeheim in.",

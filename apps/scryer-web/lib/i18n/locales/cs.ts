@@ -17269,7 +17269,7 @@ const cs: LocaleDictionary = {
     "Když je prázdné, může se přihlásit kdokoli u poskytovatele.",
   "sso.callbackUrl": "URL přesměrování pro poskytovatele",
   "sso.callbackUrlMissing":
-    "Nejprve nastavte veřejnou URL v Nastavení → Obecné.",
+    "Nejprve nastavte veřejnou URL v Nastavení → Zabezpečení a přístup.",
   "sso.addNewUsers": "Vytvořit účet při prvním přihlášení dané osoby",
   "sso.startingGroups": "Skupiny pro nové účty",
   "sso.requireSecondFactor": "Vyžadovat také druhý faktor Scryeru",
@@ -17344,7 +17344,7 @@ const cs: LocaleDictionary = {
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
     "Jednotné přihlášení není nastaveno.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "Jednotné přihlášení potřebuje veřejnou URL. Nastavte ji v Nastavení → Obecné.",
+    "Jednotné přihlášení potřebuje veřejnou URL. Nastavte ji v Nastavení → Zabezpečení a přístup.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "Zadejte název poskytovatele o délce nejvýše 100 znaků.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Zadejte tajný klíč klienta.",

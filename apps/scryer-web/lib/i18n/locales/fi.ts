@@ -17443,7 +17443,7 @@ const fi: LocaleDictionary = {
     "Kun tyhjä, kuka tahansa palveluntarjoajan käyttäjä voi kirjautua.",
   "sso.callbackUrl": "Palveluntarjoajan uudelleenohjaus-URL",
   "sso.callbackUrlMissing":
-    "Aseta ensin julkinen URL kohdassa Asetukset → Yleiset.",
+    "Aseta ensin julkinen URL kohdassa Asetukset → Suojaus ja käyttö.",
   "sso.addNewUsers": "Luo tili henkilön ensimmäisellä kirjautumisella",
   "sso.startingGroups": "Ryhmät uusille tileille",
   "sso.requireSecondFactor": "Vaadi myös Scryerin toinen tunnistautumistekijä",
@@ -17517,7 +17517,7 @@ const fi: LocaleDictionary = {
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
     "Kertakirjautumista ei ole määritetty.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "Kertakirjautuminen tarvitsee julkisen URL:n. Aseta se kohdassa Asetukset → Yleiset.",
+    "Kertakirjautuminen tarvitsee julkisen URL:n. Aseta se kohdassa Asetukset → Suojaus ja käyttö.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "Anna enintään 100 merkin pituinen palveluntarjoajan nimi.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Anna asiakkaan salaisuus.",

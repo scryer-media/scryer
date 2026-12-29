@@ -17214,7 +17214,7 @@ const tr: LocaleDictionary = {
     "Boş bırakılırsa sağlayıcıdaki herkes oturum açabilir.",
   "sso.callbackUrl": "Sağlayıcı için yönlendirme URL'si",
   "sso.callbackUrlMissing":
-    "Önce Ayarlar → Genel bölümünde genel URL'yi ayarlayın.",
+    "Önce Ayarlar → Güvenlik ve erişim bölümünde genel URL'yi ayarlayın.",
   "sso.addNewUsers": "Kişinin ilk oturum açışında hesap oluştur",
   "sso.startingGroups": "Yeni hesaplar için gruplar",
   "sso.requireSecondFactor": "Scryer'ın ikinci faktörünü de iste",
@@ -17289,7 +17289,7 @@ const tr: LocaleDictionary = {
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
     "Çoklu oturum açma ayarlanmamış.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "Çoklu oturum açma genel URL'yi gerektirir. Ayarlar → Genel bölümünde ayarlayın.",
+    "Çoklu oturum açma genel URL'yi gerektirir. Ayarlar → Güvenlik ve erişim bölümünde ayarlayın.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "En fazla 100 karakterlik bir sağlayıcı adı girin.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "İstemci gizli anahtarını girin.",

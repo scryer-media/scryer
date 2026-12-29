@@ -17520,7 +17520,7 @@ const sv: LocaleDictionary = {
     "När fältet är tomt kan alla hos leverantören logga in.",
   "sso.callbackUrl": "Omdirigerings-URL för leverantören",
   "sso.callbackUrlMissing":
-    "Ange först den offentliga URL:en under Inställningar → Allmänt.",
+    "Ange först den offentliga URL:en under Inställningar → Säkerhet och åtkomst.",
   "sso.addNewUsers": "Skapa ett konto vid en persons första inloggning",
   "sso.startingGroups": "Grupper för nya konton",
   "sso.requireSecondFactor": "Kräv även Scryers andra faktor",
@@ -17595,7 +17595,7 @@ const sv: LocaleDictionary = {
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
     "Enkel inloggning är inte konfigurerad.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "Enkel inloggning kräver den offentliga URL:en. Ange den under Inställningar → Allmänt.",
+    "Enkel inloggning kräver den offentliga URL:en. Ange den under Inställningar → Säkerhet och åtkomst.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "Ange ett leverantörsnamn på högst 100 tecken.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Ange klienthemligheten.",

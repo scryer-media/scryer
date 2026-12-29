@@ -17815,7 +17815,7 @@ const ro: LocaleDictionary = {
     "Dacă este gol, oricine de la furnizor se poate conecta.",
   "sso.callbackUrl": "URL de redirecționare pentru furnizor",
   "sso.callbackUrlMissing":
-    "Setează mai întâi URL-ul public în Setări → General.",
+    "Setează mai întâi URL-ul public în Setări → Securitate și acces.",
   "sso.addNewUsers": "Creează un cont la prima conectare a unei persoane",
   "sso.startingGroups": "Grupuri pentru conturile noi",
   "sso.requireSecondFactor": "Solicită și al doilea factor Scryer",
@@ -17893,7 +17893,7 @@ const ro: LocaleDictionary = {
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
     "Autentificarea unică nu este configurată.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "Autentificarea unică are nevoie de URL-ul public. Setează-l în Setări → General.",
+    "Autentificarea unică are nevoie de URL-ul public. Setează-l în Setări → Securitate și acces.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "Introdu un nume de furnizor de cel mult 100 de caractere.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Introdu secretul clientului.",

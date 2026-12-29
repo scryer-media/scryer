@@ -17517,7 +17517,7 @@ const hu: LocaleDictionary = {
   "sso.requiredGroupHint": "Ha üres, a szolgáltatónál bárki bejelentkezhet.",
   "sso.callbackUrl": "Átirányítási URL a szolgáltatónak",
   "sso.callbackUrlMissing":
-    "Előbb állítsa be a nyilvános URL-t a Beállítások → Általános részben.",
+    "Előbb állítsa be a nyilvános URL-t a Beállítások → Biztonság és hozzáférés részben.",
   "sso.addNewUsers": "Fiók létrehozása az első bejelentkezéskor",
   "sso.startingGroups": "Csoportok az új fiókokhoz",
   "sso.requireSecondFactor": "A Scryer második faktorának megkövetelése is",
@@ -17596,7 +17596,7 @@ const hu: LocaleDictionary = {
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
     "Az egyszeri bejelentkezés nincs beállítva.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "Az egyszeri bejelentkezéshez nyilvános URL kell. Állítsa be a Beállítások → Általános részben.",
+    "Az egyszeri bejelentkezéshez nyilvános URL kell. Állítsa be a Beállítások → Biztonság és hozzáférés részben.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "Adjon meg legfeljebb 100 karakteres szolgáltatónevet.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Adja meg a klienstitkot.",

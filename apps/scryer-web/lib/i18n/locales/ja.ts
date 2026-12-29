@@ -17480,7 +17480,8 @@ const ja: LocaleDictionary = {
   "sso.requiredGroupHint":
     "空欄の場合、プロバイダーの誰でもサインインできます。",
   "sso.callbackUrl": "プロバイダー用のリダイレクト URL",
-  "sso.callbackUrlMissing": "先に 設定 → 一般 で公開 URL を設定してください。",
+  "sso.callbackUrlMissing":
+    "先に 設定 → セキュリティとアクセス で公開 URL を設定してください。",
   "sso.addNewUsers": "初回サインイン時にアカウントを作成する",
   "sso.startingGroups": "新しいアカウントのグループ",
   "sso.requireSecondFactor": "Scryer の 2 要素認証も必須にする",
@@ -17557,7 +17558,7 @@ const ja: LocaleDictionary = {
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
     "シングルサインオンは設定されていません。",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "シングルサインオンには公開 URL が必要です。設定 → 一般 で設定してください。",
+    "シングルサインオンには公開 URL が必要です。設定 → セキュリティとアクセス で設定してください。",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "プロバイダー名は 100 文字以内で入力してください。",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED":
