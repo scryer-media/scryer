@@ -718,356 +718,181 @@ export function ManualImportDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         id="activity-manual-import-dialog"
-        className="sm:max-h-[85dvh] sm:max-w-[67.2rem] max-sm:gap-3 max-sm:p-4"
+        // The header and footer stay in view; only the body scrolls.
+        className="flex flex-col sm:max-h-[85dvh] sm:max-w-[67.2rem] max-sm:gap-3 max-sm:p-4"
       >
-        <DialogHeader>
+        <DialogHeader className="shrink-0">
           <DialogTitle>{t("queue.manualImport")}</DialogTitle>
           <DialogDescription className="max-sm:line-clamp-2 max-sm:text-xs">
             {t("uiText.matchFilesToEpisodesOrSeriesMoviesFor")} {titleName}
           </DialogDescription>
         </DialogHeader>
 
-        {loading ? (
-          <div
-            id="activity-manual-import-loading"
-            className="flex items-center justify-center gap-3 py-12"
-          >
-            <LoadingMark className="h-5 w-5 text-[var(--scry-accent-text)]" />
-            <span className="text-sm text-muted-foreground">
-              {extractingArchives
-                ? t("queue.manualImportExtractingArchives")
-                : t("queue.manualImportScanningFiles")}
-            </span>
-          </div>
-        ) : error && files.length === 0 ? (
-          <div
-            id="activity-manual-import-error"
-            className="py-8 text-center text-sm text-[var(--scry-danger-text-soft)]"
-          >
-            <p>{error}</p>
-            {archivePluginRequired && (
-              <Button
-                id="activity-manual-import-open-archive-plugin-settings"
-                variant="outline"
-                className="mt-4"
-                onClick={openArchivePluginSettings}
-              >
-                {t("uiText.openDownloadClientsSettings")}
-              </Button>
-            )}
-          </div>
-        ) : (
-          <>
-            {files.length === 0 ? (
-              archiveExtractionNeeded ? (
-                <div
-                  id="activity-manual-import-archive-extraction-needed"
-                  className="flex flex-col items-center gap-3 py-8 text-center"
+        <div
+          id="activity-manual-import-body"
+          className="relative -mx-[var(--dialog-padding)] min-h-0 space-y-4 overflow-y-auto overscroll-contain px-[var(--dialog-padding)] py-1 max-sm:space-y-3"
+        >
+          {loading ? (
+            <div
+              id="activity-manual-import-loading"
+              className="flex items-center justify-center gap-3 py-12"
+            >
+              <LoadingMark className="h-5 w-5 text-[var(--scry-accent-text)]" />
+              <span className="text-sm text-muted-foreground">
+                {extractingArchives
+                  ? t("queue.manualImportExtractingArchives")
+                  : t("queue.manualImportScanningFiles")}
+              </span>
+            </div>
+          ) : error && files.length === 0 ? (
+            <div
+              id="activity-manual-import-error"
+              className="py-8 text-center text-sm text-[var(--scry-danger-text-soft)]"
+            >
+              <p>{error}</p>
+              {archivePluginRequired && (
+                <Button
+                  id="activity-manual-import-open-archive-plugin-settings"
+                  variant="outline"
+                  className="mt-4"
+                  onClick={openArchivePluginSettings}
                 >
-                  <p className="text-sm text-muted-foreground">
+                  {t("uiText.openDownloadClientsSettings")}
+                </Button>
+              )}
+            </div>
+          ) : (
+            <>
+              {files.length === 0 ? (
+                archiveExtractionNeeded ? (
+                  <div
+                    id="activity-manual-import-archive-extraction-needed"
+                    className="flex flex-col items-center gap-3 py-8 text-center"
+                  >
+                    <p className="text-sm text-muted-foreground">
+                      {t(
+                        "uiText.thisDownloadContainsArchivesExtractThemBeforeMappingMediaFiles",
+                      )}
+                    </p>
+                    <Button
+                      id="activity-manual-import-extract-archives"
+                      onClick={() => void loadPreview(true)}
+                    >
+                      {t("uiText.extractArchivesPreview")}
+                    </Button>
+                  </div>
+                ) : (
+                  <p
+                    id="activity-manual-import-empty"
+                    className="py-8 text-center text-sm text-muted-foreground"
+                  >
                     {t(
-                      "uiText.thisDownloadContainsArchivesExtractThemBeforeMappingMediaFiles",
+                      "uiText.theVideoFilesInThisDownloadDoNotHaveARecognizedExtension",
                     )}
                   </p>
-                  <Button
-                    id="activity-manual-import-extract-archives"
-                    onClick={() => void loadPreview(true)}
-                  >
-                    {t("uiText.extractArchivesPreview")}
-                  </Button>
-                </div>
+                )
               ) : (
-                <p
-                  id="activity-manual-import-empty"
-                  className="py-8 text-center text-sm text-muted-foreground"
-                >
-                  {t(
-                    "uiText.theVideoFilesInThisDownloadDoNotHaveARecognizedExtension",
-                  )}
-                </p>
-              )
-            ) : (
-              <>
-                <div
-                  id="activity-manual-import-selection-bar"
-                  className="flex flex-wrap items-center gap-2 max-sm:gap-1.5"
-                >
-                  <Button
-                    id="activity-manual-import-select-all"
-                    variant="outline"
-                    size="sm"
-                    className={MOBILE_BAR_BUTTON_CLASS}
-                    onClick={() => setSelectedRows(allRowsSelected(files))}
+                <>
+                  <div
+                    id="activity-manual-import-selection-bar"
+                    className="flex flex-wrap items-center gap-2 max-sm:gap-1.5"
                   >
-                    {t("queue.manualImportSelectAll")}
-                  </Button>
-                  <Button
-                    id="activity-manual-import-select-none"
-                    variant="outline"
-                    size="sm"
-                    className={MOBILE_BAR_BUTTON_CLASS}
-                    onClick={() => setSelectedRows(new Set())}
-                    disabled={selectedRows.size === 0}
-                  >
-                    {t("queue.manualImportSelectNone")}
-                  </Button>
-                  <Button
-                    id="activity-manual-import-select-invert"
-                    variant="outline"
-                    size="sm"
-                    className={MOBILE_BAR_BUTTON_CLASS}
-                    onClick={() =>
-                      setSelectedRows((previous) =>
-                        invertedRowSelection(files, previous),
-                      )
-                    }
-                  >
-                    {t("queue.manualImportSelectInvert")}
-                  </Button>
-                  <form
-                    className="flex items-center gap-2 max-sm:w-full"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      setSelectedRows((previous) =>
-                        withRowsMatching(files, previous, rowFilterText),
-                      );
-                    }}
-                  >
-                    <Input
-                      id="activity-manual-import-select-matching-text"
-                      enterKeyHint="done"
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      aria-label={t("queue.manualImportSelectMatchingLabel")}
-                      placeholder={t("queue.manualImportSelectMatchingLabel")}
-                      className="h-8 pointer-coarse:h-10 min-w-0 max-sm:flex-1 sm:w-56"
-                      value={rowFilterText}
-                      onChange={(event) => setRowFilterText(event.target.value)}
-                    />
                     <Button
-                      id="activity-manual-import-select-matching"
-                      type="submit"
+                      id="activity-manual-import-select-all"
                       variant="outline"
                       size="sm"
-                      disabled={!rowFilterText.trim()}
+                      className={MOBILE_BAR_BUTTON_CLASS}
+                      onClick={() => setSelectedRows(allRowsSelected(files))}
                     >
-                      {t("queue.manualImportSelectMatching")}
+                      {t("queue.manualImportSelectAll")}
                     </Button>
-                  </form>
-                  {selectedRows.size > 0 ? (
-                    <>
-                      <span className="text-xs text-muted-foreground max-sm:w-full">
-                        {t("queue.manualImportSelectedCount", {
-                          count: selectedRows.size,
-                        })}
-                        {" · "}
-                        {t("queue.manualImportSelectedOnlyHint")}
-                      </span>
+                    <Button
+                      id="activity-manual-import-select-none"
+                      variant="outline"
+                      size="sm"
+                      className={MOBILE_BAR_BUTTON_CLASS}
+                      onClick={() => setSelectedRows(new Set())}
+                      disabled={selectedRows.size === 0}
+                    >
+                      {t("queue.manualImportSelectNone")}
+                    </Button>
+                    <Button
+                      id="activity-manual-import-select-invert"
+                      variant="outline"
+                      size="sm"
+                      className={MOBILE_BAR_BUTTON_CLASS}
+                      onClick={() =>
+                        setSelectedRows((previous) =>
+                          invertedRowSelection(files, previous),
+                        )
+                      }
+                    >
+                      {t("queue.manualImportSelectInvert")}
+                    </Button>
+                    <form
+                      className="flex items-center gap-2 max-sm:w-full"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        setSelectedRows((previous) =>
+                          withRowsMatching(files, previous, rowFilterText),
+                        );
+                      }}
+                    >
+                      <Input
+                        id="activity-manual-import-select-matching-text"
+                        enterKeyHint="done"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        aria-label={t("queue.manualImportSelectMatchingLabel")}
+                        placeholder={t("queue.manualImportSelectMatchingLabel")}
+                        className="h-8 pointer-coarse:h-10 min-w-0 max-sm:flex-1 sm:w-56"
+                        value={rowFilterText}
+                        onChange={(event) =>
+                          setRowFilterText(event.target.value)
+                        }
+                      />
                       <Button
-                        id="activity-manual-import-skip-selected"
+                        id="activity-manual-import-select-matching"
+                        type="submit"
                         variant="outline"
                         size="sm"
-                        className={MOBILE_BAR_BUTTON_CLASS}
-                        onClick={skipSelectedRows}
+                        disabled={!rowFilterText.trim()}
                       >
-                        {t("queue.manualImportSkipSelected")}
+                        {t("queue.manualImportSelectMatching")}
                       </Button>
-                      <div className="w-full sm:w-[280px]">
-                        {facet === "MOVIE" ? (
-                          <select
-                            id="activity-manual-import-assign-selected"
-                            aria-label={t("queue.manualImportAssignSelected")}
-                            className="w-full rounded border bg-background p-2 text-sm"
-                            value=""
-                            onChange={(event) =>
-                              assignTargetToSelectedRows(event.target.value)
-                            }
-                          >
-                            <option value="" disabled>
-                              {t("queue.manualImportAssignSelected")}
-                            </option>
-                            <option
-                              value={manualImportTargetValue(
-                                MOVIE_IMPORT_TARGET,
-                              )}
-                            >
-                              {t("mediaInfo.discImportMovie")}
-                            </option>
-                          </select>
-                        ) : (
-                          <EpisodeTargetSelect
-                            triggerId="activity-manual-import-assign-selected"
-                            idPrefix="activity-manual-import-bulk"
-                            labels={bulkPickerLabels}
-                            value=""
-                            groupedEpisodes={groupedEpisodes}
-                            seriesMovies={seriesMovies}
-                            targetLabels={targetLabels}
-                            onChange={assignTargetToSelectedRows}
-                          />
-                        )}
-                      </div>
-                    </>
-                  ) : null}
-                </div>
-                <Table
-                  id="activity-manual-import-table"
-                  layout="fixed"
-                  density="dense"
-                  overflow="clip"
-                  wrapperClassName={`overflow-hidden ${TABLE_FRAME_CLASS} max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent`}
-                  className="max-sm:block"
-                >
-                  <TableHeader className="max-sm:hidden">
-                    <TableRow>
-                      <TableCheckboxHead scope="col">
-                        <Checkbox
-                          id="activity-manual-import-select-all-rows"
-                          size="table"
-                          aria-label={t("queue.manualImportSelectAll")}
-                          checked={
-                            selectedRows.size === 0
-                              ? false
-                              : selectedRows.size === files.length
-                                ? true
-                                : "indeterminate"
-                          }
-                          onCheckedChange={() =>
-                            setSelectedRows(
-                              selectedRows.size === files.length
-                                ? new Set()
-                                : allRowsSelected(files),
-                            )
-                          }
-                        />
-                      </TableCheckboxHead>
-                      <TableHead scope="col">
-                        {t("move.transferFilePath")}
-                      </TableHead>
-                      <TableHead scope="col" className="w-24 text-right">
-                        {t("title.table.size")}
-                      </TableHead>
-                      <TableHead scope="col" className="w-24 text-center">
-                        {t("facetSettings.quality")}
-                      </TableHead>
-                      <TableHead scope="col" className="w-[280px]">
-                        {t("system.auditTarget")}
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody className="max-sm:block">
-                    {files.map((file) => (
-                      <TableRow
-                        key={file.candidateId}
-                        data-state={
-                          selectedRows.has(file.candidateId)
-                            ? "selected"
-                            : undefined
-                        }
-                        className={MOBILE_ROW_CLASS}
-                        id={selectorId(
-                          "activity-manual-import-file-row",
-                          file.candidateId,
-                        )}
-                      >
-                        <TableCheckboxCell className="max-sm:w-auto max-sm:self-start max-sm:p-0 max-sm:pt-0.5 max-sm:text-left">
-                          <Checkbox
-                            id={selectorId(
-                              "activity-manual-import-row-select",
-                              file.candidateId,
-                            )}
-                            size="table"
-                            aria-label={file.fileName}
-                            checked={selectedRows.has(file.candidateId)}
-                            onCheckedChange={() => toggleRow(file.candidateId)}
-                          />
-                        </TableCheckboxCell>
-                        <TableCell className="max-sm:col-span-2 max-sm:p-0">
-                          <div className="flex items-start gap-2">
-                            <FileVideo className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground/60 max-sm:hidden" />
-                            <div className="min-w-0">
-                              <span className="block font-[family-name:var(--font-code)] text-xs text-card-foreground max-sm:[overflow-wrap:anywhere] sm:break-all">
-                                {file.fileName}
-                              </span>
-                              {file.videoFacts ? (
-                                <div className="mt-1">
-                                  <MediaInfoBadges
-                                    file={mediaInfoFileForManualImport(
-                                      file.videoFacts,
-                                    )}
-                                    includeContainer
-                                  />
-                                </div>
-                              ) : null}
-                            </div>
-                          </div>
-                        </TableCell>
-                        <TableCodeCell className="text-right text-xs text-muted-foreground max-sm:col-start-2 max-sm:p-0 max-sm:text-left">
-                          {file.sizeBytes > 0
-                            ? formatByteCount(file.sizeBytes, {
-                                fractionDigits: 1,
-                              })
-                            : "—"}
-                        </TableCodeCell>
-                        <TableCell className="text-center max-sm:p-0 max-sm:text-left">
-                          {file.quality ? (
-                            <Badge tone="info" className="px-1.5 text-[10px]">
-                              {file.quality}
-                            </Badge>
-                          ) : (
-                            <span className="text-xs text-muted-foreground/60">
-                              —
-                            </span>
-                          )}
-                        </TableCell>
-                        <TableCell className="max-sm:col-span-2 max-sm:col-start-2 max-sm:p-0">
-                          {file.discFolder ? (
-                            <ManualDiscFolderSelectionControl
-                              folder={file.discFolder}
-                              value={discSelections[file.candidateId] ?? null}
-                              onChange={(selection) =>
-                                handleDiscSelectionChange(
-                                  file.candidateId,
-                                  selection,
-                                )
-                              }
-                            />
-                          ) : isDiscImageFileName(file.fileName) ? (
-                            <ManualDiscSelectionControl
-                              disc={file.videoFacts?.disc ?? null}
-                              report={file.videoFacts?.report}
-                              isMovie={facet === "MOVIE"}
-                              episodes={episodes.map((episode) => ({
-                                id: episode.id,
-                                label: episodeTargetLabel(episode, t),
-                              }))}
-                              value={discSelections[file.candidateId] ?? null}
-                              onChange={(selection) =>
-                                handleDiscSelectionChange(
-                                  file.candidateId,
-                                  selection,
-                                )
-                              }
-                            />
-                          ) : facet === "MOVIE" ? (
+                    </form>
+                    {selectedRows.size > 0 ? (
+                      <>
+                        <span className="text-xs text-muted-foreground max-sm:w-full">
+                          {t("queue.manualImportSelectedCount", {
+                            count: selectedRows.size,
+                          })}
+                          {" · "}
+                          {t("queue.manualImportSelectedOnlyHint")}
+                        </span>
+                        <Button
+                          id="activity-manual-import-skip-selected"
+                          variant="outline"
+                          size="sm"
+                          className={MOBILE_BAR_BUTTON_CLASS}
+                          onClick={skipSelectedRows}
+                        >
+                          {t("queue.manualImportSkipSelected")}
+                        </Button>
+                        <div className="w-full sm:w-[280px]">
+                          {facet === "MOVIE" ? (
                             <select
-                              aria-label={file.fileName}
-                              className="rounded border bg-background p-2 text-sm max-sm:w-full"
-                              value={manualImportTargetValue(
-                                mappings[file.candidateId] ?? UNASSIGNED,
-                              )}
+                              id="activity-manual-import-assign-selected"
+                              aria-label={t("queue.manualImportAssignSelected")}
+                              className="w-full rounded border bg-background p-2 text-sm"
+                              value=""
                               onChange={(event) =>
-                                handleTargetValueChange(
-                                  file.candidateId,
-                                  event.target.value,
-                                )
+                                assignTargetToSelectedRows(event.target.value)
                               }
                             >
-                              <option
-                                value={manualImportTargetValue(UNASSIGNED)}
-                              >
-                                {t("mediaInfo.discSkip")}
+                              <option value="" disabled>
+                                {t("queue.manualImportAssignSelected")}
                               </option>
                               <option
                                 value={manualImportTargetValue(
@@ -1078,123 +903,310 @@ export function ManualImportDialog({
                               </option>
                             </select>
                           ) : (
-                            <ManualImportTargetSelect
-                              candidateId={file.candidateId}
-                              value={manualImportTargetValue(
-                                mappings[file.candidateId] ?? UNASSIGNED,
-                              )}
+                            <EpisodeTargetSelect
+                              triggerId="activity-manual-import-assign-selected"
+                              idPrefix="activity-manual-import-bulk"
+                              labels={bulkPickerLabels}
+                              value=""
                               groupedEpisodes={groupedEpisodes}
                               seriesMovies={seriesMovies}
                               targetLabels={targetLabels}
-                              labels={pickerLabels}
-                              onChange={handleTargetValueChange}
+                              onChange={assignTargetToSelectedRows}
                             />
                           )}
-                          {profileOptions.length > 0 ? (
-                            <select
+                        </div>
+                      </>
+                    ) : null}
+                  </div>
+                  <Table
+                    id="activity-manual-import-table"
+                    layout="fixed"
+                    density="dense"
+                    overflow="clip"
+                    wrapperClassName={`overflow-hidden ${TABLE_FRAME_CLASS} max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent`}
+                    className="max-sm:block"
+                  >
+                    <TableHeader className="max-sm:hidden">
+                      <TableRow>
+                        <TableCheckboxHead scope="col">
+                          <Checkbox
+                            id="activity-manual-import-select-all-rows"
+                            size="table"
+                            aria-label={t("queue.manualImportSelectAll")}
+                            checked={
+                              selectedRows.size === 0
+                                ? false
+                                : selectedRows.size === files.length
+                                  ? true
+                                  : "indeterminate"
+                            }
+                            onCheckedChange={() =>
+                              setSelectedRows(
+                                selectedRows.size === files.length
+                                  ? new Set()
+                                  : allRowsSelected(files),
+                              )
+                            }
+                          />
+                        </TableCheckboxHead>
+                        <TableHead scope="col">
+                          {t("move.transferFilePath")}
+                        </TableHead>
+                        <TableHead scope="col" className="w-24 text-right">
+                          {t("title.table.size")}
+                        </TableHead>
+                        <TableHead scope="col" className="w-24 text-center">
+                          {t("facetSettings.quality")}
+                        </TableHead>
+                        <TableHead scope="col" className="w-[280px]">
+                          {t("system.auditTarget")}
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody className="max-sm:block">
+                      {files.map((file) => (
+                        <TableRow
+                          key={file.candidateId}
+                          data-state={
+                            selectedRows.has(file.candidateId)
+                              ? "selected"
+                              : undefined
+                          }
+                          className={MOBILE_ROW_CLASS}
+                          id={selectorId(
+                            "activity-manual-import-file-row",
+                            file.candidateId,
+                          )}
+                        >
+                          <TableCheckboxCell className="max-sm:w-auto max-sm:self-start max-sm:p-0 max-sm:pt-0.5 max-sm:text-left">
+                            <Checkbox
                               id={selectorId(
-                                "activity-manual-import-quality-profile",
+                                "activity-manual-import-row-select",
                                 file.candidateId,
                               )}
-                              aria-label={t(
-                                "qualityProfiles.import.fileLabel",
-                                { file: file.fileName },
-                              )}
-                              className="mt-1 w-full rounded border bg-background p-2 text-sm"
-                              value={profileChoices[file.candidateId] ?? ""}
-                              onChange={(event) => {
-                                const value = event.target.value;
-                                setProfileChoices((previous) => {
-                                  const next = { ...previous };
-                                  if (value) next[file.candidateId] = value;
-                                  else delete next[file.candidateId];
-                                  return next;
-                                });
-                              }}
-                            >
-                              <option value="">
-                                {t("qualityProfiles.import.asDownloaded")}
-                              </option>
-                              {profileOptions.map((profile) => (
+                              size="table"
+                              aria-label={file.fileName}
+                              checked={selectedRows.has(file.candidateId)}
+                              onCheckedChange={() =>
+                                toggleRow(file.candidateId)
+                              }
+                            />
+                          </TableCheckboxCell>
+                          <TableCell className="max-sm:col-span-2 max-sm:p-0">
+                            <div className="flex items-start gap-2">
+                              <FileVideo className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground/60 max-sm:hidden" />
+                              <div className="min-w-0">
+                                <span className="block font-[family-name:var(--font-code)] text-xs text-card-foreground max-sm:[overflow-wrap:anywhere] sm:break-all">
+                                  {file.fileName}
+                                </span>
+                                {file.videoFacts ? (
+                                  <div className="mt-1">
+                                    <MediaInfoBadges
+                                      file={mediaInfoFileForManualImport(
+                                        file.videoFacts,
+                                      )}
+                                      includeContainer
+                                    />
+                                  </div>
+                                ) : null}
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCodeCell className="text-right text-xs text-muted-foreground max-sm:col-start-2 max-sm:p-0 max-sm:text-left">
+                            {file.sizeBytes > 0
+                              ? formatByteCount(file.sizeBytes, {
+                                  fractionDigits: 1,
+                                })
+                              : "—"}
+                          </TableCodeCell>
+                          <TableCell className="text-center max-sm:p-0 max-sm:text-left">
+                            {file.quality ? (
+                              <Badge tone="info" className="px-1.5 text-[10px]">
+                                {file.quality}
+                              </Badge>
+                            ) : (
+                              <span className="text-xs text-muted-foreground/60">
+                                —
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell className="max-sm:col-span-2 max-sm:col-start-2 max-sm:p-0">
+                            {file.discFolder ? (
+                              <ManualDiscFolderSelectionControl
+                                folder={file.discFolder}
+                                value={discSelections[file.candidateId] ?? null}
+                                onChange={(selection) =>
+                                  handleDiscSelectionChange(
+                                    file.candidateId,
+                                    selection,
+                                  )
+                                }
+                              />
+                            ) : isDiscImageFileName(file.fileName) ? (
+                              <ManualDiscSelectionControl
+                                disc={file.videoFacts?.disc ?? null}
+                                report={file.videoFacts?.report}
+                                isMovie={facet === "MOVIE"}
+                                episodes={episodes.map((episode) => ({
+                                  id: episode.id,
+                                  label: episodeTargetLabel(episode, t),
+                                }))}
+                                value={discSelections[file.candidateId] ?? null}
+                                onChange={(selection) =>
+                                  handleDiscSelectionChange(
+                                    file.candidateId,
+                                    selection,
+                                  )
+                                }
+                              />
+                            ) : facet === "MOVIE" ? (
+                              <select
+                                aria-label={file.fileName}
+                                className="rounded border bg-background p-2 text-sm max-sm:w-full"
+                                value={manualImportTargetValue(
+                                  mappings[file.candidateId] ?? UNASSIGNED,
+                                )}
+                                onChange={(event) =>
+                                  handleTargetValueChange(
+                                    file.candidateId,
+                                    event.target.value,
+                                  )
+                                }
+                              >
                                 <option
-                                  key={profile.key}
-                                  value={qualityProfileSelectValue(profile.key)}
+                                  value={manualImportTargetValue(UNASSIGNED)}
                                 >
-                                  {qualityProfileDisplayName(profile, t)}
+                                  {t("mediaInfo.discSkip")}
                                 </option>
-                              ))}
-                            </select>
-                          ) : null}
-                          {(() => {
-                            const estimate = currentManualImportVerdict(
-                              verdicts[file.candidateId],
-                              mappings[file.candidateId],
-                              profileKeys[file.candidateId],
-                            );
-                            if (!estimate?.verdict) return null;
-                            return (
-                              <div
+                                <option
+                                  value={manualImportTargetValue(
+                                    MOVIE_IMPORT_TARGET,
+                                  )}
+                                >
+                                  {t("mediaInfo.discImportMovie")}
+                                </option>
+                              </select>
+                            ) : (
+                              <ManualImportTargetSelect
+                                candidateId={file.candidateId}
+                                value={manualImportTargetValue(
+                                  mappings[file.candidateId] ?? UNASSIGNED,
+                                )}
+                                groupedEpisodes={groupedEpisodes}
+                                seriesMovies={seriesMovies}
+                                targetLabels={targetLabels}
+                                labels={pickerLabels}
+                                onChange={handleTargetValueChange}
+                              />
+                            )}
+                            {profileOptions.length > 0 ? (
+                              <select
                                 id={selectorId(
-                                  "activity-manual-import-verdict",
+                                  "activity-manual-import-quality-profile",
                                   file.candidateId,
                                 )}
-                                data-verdict={estimate.verdict}
-                                className="mt-1 flex items-center gap-1.5"
+                                aria-label={t(
+                                  "qualityProfiles.import.fileLabel",
+                                  { file: file.fileName },
+                                )}
+                                className="mt-1 w-full rounded border bg-background p-2 text-sm"
+                                value={profileChoices[file.candidateId] ?? ""}
+                                onChange={(event) => {
+                                  const value = event.target.value;
+                                  setProfileChoices((previous) => {
+                                    const next = { ...previous };
+                                    if (value) next[file.candidateId] = value;
+                                    else delete next[file.candidateId];
+                                    return next;
+                                  });
+                                }}
                               >
-                                <Badge
-                                  tone={
-                                    MANUAL_IMPORT_VERDICT_TONES[
-                                      estimate.verdict
-                                    ]
-                                  }
-                                  className="px-1.5 text-[10px]"
-                                >
-                                  {t(
-                                    `queue.manualImportVerdict.${estimate.verdict}`,
+                                <option value="">
+                                  {t("qualityProfiles.import.asDownloaded")}
+                                </option>
+                                {profileOptions.map((profile) => (
+                                  <option
+                                    key={profile.key}
+                                    value={qualityProfileSelectValue(
+                                      profile.key,
+                                    )}
+                                  >
+                                    {qualityProfileDisplayName(profile, t)}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : null}
+                            {(() => {
+                              const estimate = currentManualImportVerdict(
+                                verdicts[file.candidateId],
+                                mappings[file.candidateId],
+                                profileKeys[file.candidateId],
+                              );
+                              if (!estimate?.verdict) return null;
+                              return (
+                                <div
+                                  id={selectorId(
+                                    "activity-manual-import-verdict",
+                                    file.candidateId,
                                   )}
-                                </Badge>
-                                {estimate.episodeCount > 1 ? (
-                                  <span className="text-[10px] text-muted-foreground">
-                                    {t("title.episodeCountOther", {
-                                      count: estimate.episodeCount,
-                                    })}
+                                  data-verdict={estimate.verdict}
+                                  className="mt-1 flex items-center gap-1.5"
+                                >
+                                  <Badge
+                                    tone={
+                                      MANUAL_IMPORT_VERDICT_TONES[
+                                        estimate.verdict
+                                      ]
+                                    }
+                                    className="px-1.5 text-[10px]"
+                                  >
+                                    {t(
+                                      `queue.manualImportVerdict.${estimate.verdict}`,
+                                    )}
+                                  </Badge>
+                                  {estimate.episodeCount > 1 ? (
+                                    <span className="text-[10px] text-muted-foreground">
+                                      {t("title.episodeCountOther", {
+                                        count: estimate.episodeCount,
+                                      })}
+                                    </span>
+                                  ) : null}
+                                  <span className="text-[10px] italic text-muted-foreground">
+                                    {t("queue.manualImportVerdictEstimated")}
                                   </span>
-                                ) : null}
-                                <span className="text-[10px] italic text-muted-foreground">
-                                  {t("queue.manualImportVerdictEstimated")}
-                                </span>
-                              </div>
-                            );
-                          })()}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </>
-            )}
-            {error && (
-              <div
-                id="activity-manual-import-error"
-                className="text-sm text-[var(--scry-danger-text-soft)]"
-              >
-                <p>{error}</p>
-                {archivePluginRequired && (
-                  <Button
-                    id="activity-manual-import-open-archive-plugin-settings"
-                    variant="outline"
-                    className="mt-3"
-                    onClick={openArchivePluginSettings}
-                  >
-                    {t("uiText.openDownloadClientsSettings")}
-                  </Button>
-                )}
-              </div>
-            )}
-          </>
-        )}
+                                </div>
+                              );
+                            })()}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </>
+              )}
+              {error && (
+                <div
+                  id="activity-manual-import-error"
+                  className="text-sm text-[var(--scry-danger-text-soft)]"
+                >
+                  <p>{error}</p>
+                  {archivePluginRequired && (
+                    <Button
+                      id="activity-manual-import-open-archive-plugin-settings"
+                      variant="outline"
+                      className="mt-3"
+                      onClick={openArchivePluginSettings}
+                    >
+                      {t("uiText.openDownloadClientsSettings")}
+                    </Button>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </div>
 
-        <DialogFooter>
+        <DialogFooter className="shrink-0">
           {files.length > 0 ? (
             <Button
               id="activity-manual-import-apply-suggestions"

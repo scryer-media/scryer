@@ -5,6 +5,7 @@
  * filters where it already does.
  */
 import * as React from "react";
+import { flushSync } from "react-dom";
 import { Check, ChevronDown, Plus, CircleMinus, FilterX } from "lucide-react";
 
 import { SubtitleLanguagePicker } from "@/components/common/subtitle-language-picker";
@@ -20,6 +21,7 @@ import {
 import type { SubtitleLanguage } from "@/lib/constants/subtitle-languages";
 import { useTranslate } from "@/lib/context/translate-context";
 import { cn } from "@/lib/utils";
+import { excludeListState } from "@/lib/utils/exclude-list";
 
 export type FilterOption = {
   value: string;
@@ -177,7 +179,15 @@ export function IncludeExcludeField({
     if (open) onOpen?.();
   };
   const [excludeAsked, setExcludeAsked] = React.useState(false);
-  const showExclude = excludeAsked || exclude.length > 0;
+  const excludeLinkRef = React.useRef<HTMLButtonElement>(null);
+  const excludeState = excludeListState(excludeAsked, exclude.length);
+  const showExclude = excludeState !== "closed";
+  // The close button goes away with the list, so focus moves to the link that
+  // takes its place.
+  const closeExclude = () => {
+    flushSync(() => setExcludeAsked(false));
+    excludeLinkRef.current?.focus();
+  };
   // A value picked on one side leaves the other.
   const setInclude = (values: string[]) =>
     onChange(
@@ -200,6 +210,7 @@ export function IncludeExcludeField({
         </span>
         {showExclude ? null : (
           <button
+            ref={excludeLinkRef}
             type="button"
             disabled={disabled}
             onClick={() => setExcludeAsked(true)}
@@ -241,6 +252,18 @@ export function IncludeExcludeField({
             ariaLabel={t("filterBuilder.excludeAria", { label })}
             placeholder={t("filterBuilder.nothingExcluded")}
           />
+          {excludeState === "empty" ? (
+            <button
+              type="button"
+              disabled={disabled}
+              aria-label={t("filterBuilder.removeCondition")}
+              title={t("filterBuilder.removeCondition")}
+              onClick={closeExclude}
+              className="touch-target mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-[8px] text-[var(--scry-muted2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] disabled:opacity-40"
+            >
+              <CircleMinus className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          ) : null}
         </div>
       ) : null}
     </div>
