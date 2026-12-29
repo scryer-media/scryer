@@ -1545,9 +1545,11 @@ html[data-style="GLASS"]
   --scry-inset: var(--glass-field);
 }
 
-/* The list box is the field; its rows and their number chips are lines. */
+/* The list box is the field; its rows and their number chips are lines. A
+   row filled with the pane tint on top of the field shade turns milky. */
 html[data-style="GLASS"] [data-slot="nested-panels"] [data-reorder-list] > * {
   --scry-inset: transparent;
+  --scry-card2: transparent;
 }
 
 /* Panels resting on the colour field. */
