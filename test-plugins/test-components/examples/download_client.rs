@@ -45,11 +45,15 @@ impl Guest for DownloadClient {
     async fn process(request: Vec<u8>) -> Result<Vec<u8>, InvocationError> {
         let request: PluginCommandRequest =
             serde_json::from_slice(&request).map_err(|_| InvocationError::InvalidResponse)?;
-        let PluginCommand::DownloadClient(PluginDownloadClientCommand::TestConnection) =
-            request.command
-        else {
-            return Err(InvocationError::Failed);
-        };
+        match request.command {
+            PluginCommand::DownloadClient(PluginDownloadClientCommand::TestConnection) => {}
+            // Asked for its status, it waits.
+            PluginCommand::DownloadClient(PluginDownloadClientCommand::Status) => {
+                test_components::wait_a_day();
+                return Err(InvocationError::Failed);
+            }
+            _ => return Err(InvocationError::Failed),
+        }
         // A connection test carries no torrent or NZB.
         if payload::info().is_some() {
             return Err(InvocationError::Failed);

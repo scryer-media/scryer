@@ -42,6 +42,9 @@ impl Guest for Subtitles {
         let PluginCommand::Subtitle(PluginSubtitleCommand::Search(search)) = request.command else {
             return Err(InvocationError::Failed);
         };
+        if search.title == test_components::WAIT {
+            test_components::wait_a_day();
+        }
         // The call suspends and resumes this guest.
         host::sleep(1).await;
         let held = test_components::probe("subtitle").map_err(|_| InvocationError::Failed)?;

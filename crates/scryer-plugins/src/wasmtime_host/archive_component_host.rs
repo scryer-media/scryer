@@ -28,7 +28,7 @@ use wasmtime::component::{HasSelf, Linker};
 
 use super::archive_filesystem_limits::{FilesystemLimits, LimitsFilesystem};
 use super::component_facts::ComponentFacts;
-use super::deadline::{self, DeadlinePolicy};
+use super::deadline::DeadlinePolicy;
 use super::error::{
     ComponentLoadError, HostInterface, HostLoadError, PluginHostKind, contract_invocation_errors,
 };
@@ -342,11 +342,10 @@ impl CommandFamily for ArchiveFamily {
                 .map(|reply| reply.map_err(Into::into)),
             ArchivePlugin::V1_3(plugin) => {
                 let request = request.into_owned();
-                let deadline = store.data().deadline;
-                let call = store.run_concurrent(async move |accessor| {
-                    plugin.call_process(accessor, request).await
-                });
-                deadline::end_waiting_guest(deadline, call)
+                store
+                    .run_concurrent(async move |accessor| {
+                        plugin.call_process(accessor, request).await
+                    })
                     .await
                     .flatten()
                     .map(|reply| reply.map_err(Into::into))

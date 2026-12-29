@@ -44,10 +44,13 @@ impl Guest for Channel {
     async fn process(request: Vec<u8>) -> Result<Vec<u8>, InvocationError> {
         let request: PluginCommandRequest =
             serde_json::from_slice(&request).map_err(|_| InvocationError::InvalidResponse)?;
-        let PluginCommand::Notification(PluginNotificationCommand::Send(_)) = request.command
+        let PluginCommand::Notification(PluginNotificationCommand::Send(send)) = request.command
         else {
             return Err(InvocationError::Failed);
         };
+        if send.summary_title == test_components::WAIT {
+            test_components::wait_a_day();
+        }
         // Nothing holds a payload for this call.
         if held::length(0).is_ok() {
             return Err(InvocationError::Failed);
