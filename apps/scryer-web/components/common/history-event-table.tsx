@@ -325,18 +325,28 @@ function historyEpisodesQuery(episodeCount: number): string {
   return `query HistoryEventEpisodes($titleId: ID!, ${variables}) {${selections}\n}`;
 }
 
-function HistoryEpisodes({
+/**
+ * An expanded event's details, then the episodes it is about. One lookup reads
+ * those episodes for both.
+ */
+function HistoryEventDetails({
   event,
-  episodeIds,
-  label,
+  hasDetail,
 }: {
   event: TitleHistoryEvent;
-  episodeIds: string[];
-  label: string;
+  hasDetail: boolean;
 }) {
   const t = useTranslate();
+  const listsEpisodes =
+    (event.eventType === "imported" || event.eventType === "grabbed") &&
+    event.episodeIds.length > 0;
+  const episodeIds = React.useMemo(
+    () => [...new Set(event.episodeIds)],
+    [event.episodeIds],
+  );
+  // A query must select something, also while it is paused for want of ids.
   const query = React.useMemo(
-    () => historyEpisodesQuery(episodeIds.length),
+    () => historyEpisodesQuery(Math.max(1, episodeIds.length)),
     [episodeIds.length],
   );
   const variables = React.useMemo(
@@ -351,11 +361,59 @@ function HistoryEpisodes({
   const [{ data, fetching }] = useQuery<Record<string, HistoryEpisode | null>>({
     query,
     variables,
+    pause: !listsEpisodes,
   });
+  const episodesById = React.useMemo(
+    () =>
+      new Map(
+        episodeIds.flatMap((episodeId, index) => {
+          const episode = data?.[`episode${index}`];
+          return episode ? [[episodeId, episode] as const] : [];
+        }),
+      ),
+    [data, episodeIds],
+  );
+
+  return (
+    <>
+      {hasDetail ? (
+        <HistoryEventDetailContent event={event} episodesById={episodesById} />
+      ) : null}
+      {listsEpisodes ? (
+        <HistoryEpisodes
+          event={event}
+          episodeIds={episodeIds}
+          episodesById={episodesById}
+          fetching={fetching}
+          label={
+            event.eventType === "grabbed"
+              ? t("history.prospectiveEpisodes")
+              : t("history.imported")
+          }
+        />
+      ) : null}
+    </>
+  );
+}
+
+function HistoryEpisodes({
+  event,
+  episodeIds,
+  episodesById,
+  fetching,
+  label,
+}: {
+  event: TitleHistoryEvent;
+  episodeIds: string[];
+  episodesById: ReadonlyMap<string, HistoryEpisode>;
+  fetching: boolean;
+  label: string;
+}) {
+  const t = useTranslate();
   const orderedEpisodes = episodeIds
-    .map((episodeId, index) => ({
+    .map((episodeId) => ({
       episodeId,
-      episode: data?.[`episode${index}`] ?? null,
+      episode: episodesById.get(episodeId) ?? null,
     }))
     .sort((left, right) => compareHistoryEpisodes(left.episode, right.episode));
 
@@ -367,7 +425,7 @@ function HistoryEpisodes({
           const href = historyEpisodeHref(event, episodeId);
           const label = fetching
             ? t("label.loading")
-            : formatHistoryEpisodeLabel(episode, episodeId, t);
+            : formatHistoryEpisodeLabel(episode, t);
           return (
             <HistoryTitleHoverLink
               key={episodeId}
@@ -838,22 +896,10 @@ export function HistoryEventTable({
                       className="bg-card/30 @max-[64rem]/history:block @max-[64rem]/history:p-3"
                     >
                       <div className="min-w-0 space-y-4 rounded-lg border border-border/60 bg-background/40 p-3 sm:p-4">
-                        {detail.hasDetail ? (
-                          <HistoryEventDetailContent event={event} />
-                        ) : null}
-                        {(event.eventType === "imported" ||
-                          event.eventType === "grabbed") &&
-                        event.episodeIds.length > 0 ? (
-                          <HistoryEpisodes
-                            event={event}
-                            episodeIds={[...new Set(event.episodeIds)]}
-                            label={
-                              event.eventType === "grabbed"
-                                ? t("history.prospectiveEpisodes")
-                                : t("history.imported")
-                            }
-                          />
-                        ) : null}
+                        <HistoryEventDetails
+                          event={event}
+                          hasDetail={detail.hasDetail}
+                        />
                         {event.collectionId ? (
                           <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 text-xs">
                             <span className="whitespace-nowrap text-muted-foreground">
