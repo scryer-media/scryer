@@ -322,8 +322,14 @@ fn maintenance_html(status_text: &str, health: &serde_json::Value) -> String {
   </div>
   <form id="restore-retry" hidden>
     <p class="detail">Restore stopped safely. Enter the backup password to try again.</p>
-    <label>Backup password <input id="restore-password" type="password" autocomplete="off"/></label>
-    <label>Setup code (if your first-run restore requires one) <input id="restore-setup-code" autocomplete="one-time-code" maxlength="32"/></label>
+    <div class="field">
+      <label for="restore-password">Backup password</label>
+      <input id="restore-password" type="password" autocomplete="off"/>
+    </div>
+    <div class="field">
+      <label for="restore-setup-code">Setup code (if your first-run restore requires one)</label>
+      <input id="restore-setup-code" autocomplete="one-time-code" maxlength="32"/>
+    </div>
     <button type="submit">Retry restore</button>
     <p id="retry-message" class="detail" role="status"></p>
   </form>
@@ -615,6 +621,72 @@ main {
   max-width: 36rem;
   margin: 1rem auto 0;
   word-break: break-word;
+}
+/* The web UI's field, label and primary button, in its dark palette. */
+#restore-retry {
+  display: grid;
+  gap: 1rem;
+  width: 24rem;
+  max-width: 100%;
+  margin: 1.5rem auto 0;
+  text-align: left;
+}
+#restore-retry[hidden] {
+  display: none;
+}
+#restore-retry .detail {
+  margin: 0;
+}
+#restore-retry .field {
+  display: grid;
+  gap: 0.5rem;
+}
+#restore-retry label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25;
+}
+#restore-retry input {
+  width: 100%;
+  height: 2.5rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid #2a3656;
+  border-radius: 0.375rem;
+  background: #070f1e;
+  color: inherit;
+  font: inherit;
+  font-size: 1rem;
+  outline: none;
+}
+#restore-retry input:focus-visible {
+  border-color: #7b8cff;
+  box-shadow: 0 0 0 3px rgba(123, 140, 255, 0.5);
+}
+#restore-retry button {
+  height: 2.25rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: #5b64ff;
+  color: #f9fbff;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+#restore-retry button:hover {
+  background: rgba(91, 100, 255, 0.9);
+}
+#restore-retry button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px #7b8cff;
+}
+#restore-retry button:disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+#retry-message:empty {
+  display: none;
 }
 .loading-mark img {
   display: block;
