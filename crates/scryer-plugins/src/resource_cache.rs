@@ -45,6 +45,22 @@ pub const MAX_REDIRECTS: usize = 5;
 /// stops sending must not hold the others up for good.
 pub const FETCH_STALL: std::time::Duration = std::time::Duration::from_secs(120);
 
+/// The time every fetch gets whatever its size: redirects, a slow start and
+/// the storing.
+pub const FETCH_ALLOWANCE: std::time::Duration = std::time::Duration::from_hours(1);
+
+/// The slowest transfer worth waiting for, far below any usable connection.
+/// With [`FETCH_ALLOWANCE`] it bounds a server that keeps sending, but never
+/// enough to finish.
+pub const FETCH_MIN_BYTES_PER_SECOND: u64 = 16 * 1024;
+
+/// The longest a fetch of `size_bytes` may take.
+fn fetch_ceiling(size_bytes: u64) -> std::time::Duration {
+    FETCH_ALLOWANCE.saturating_add(std::time::Duration::from_secs(
+        size_bytes / FETCH_MIN_BYTES_PER_SECOND,
+    ))
+}
+
 /// Bytes gathered before they are handed to the writer thread.
 const WRITE_BATCH: usize = 1 << 20;
 
@@ -69,6 +85,9 @@ pub enum ResourceError {
     HashMismatch,
     /// The cache holds as much as it may, all of it needed.
     CacheFull,
+    /// The server kept sending, but too slowly to finish in the time a file of
+    /// this size may take.
+    TooSlow,
     Transport(String),
     Storage(String),
 }
@@ -82,6 +101,7 @@ impl std::fmt::Display for ResourceError {
             Self::SizeMismatch => write!(f, "size differs from the declared size"),
             Self::HashMismatch => write!(f, "BLAKE3 differs from the declared hash"),
             Self::CacheFull => write!(f, "the plugin resource cache is full"),
+            Self::TooSlow => write!(f, "the server sends too slowly"),
             Self::Transport(message) => write!(f, "transfer failed: {message}"),
             Self::Storage(message) => write!(f, "cannot store the resource: {message}"),
         }
@@ -177,7 +197,8 @@ pub struct ResourceCache {
     /// rehash a large file it already trusts. At most [`MAX_VERIFIED`].
     verified: Arc<Mutex<HashSet<PathBuf>>>,
     claims: Arc<Mutex<Claims>>,
-    /// One fetch or eviction at a time.
+    /// One fetch or eviction at a time. A file that is here is found without
+    /// it, so a long fetch holds up only calls that need one themselves.
     fetching: Arc<tokio::sync::Mutex<()>>,
 }
 
@@ -188,6 +209,9 @@ struct Claims {
     installed: Option<Declared>,
     /// Set when `installed` changed since the last eviction.
     changed: bool,
+    /// Set while an eviction removes the files it chose. A call that took its
+    /// lease after the choice waits for the end of it.
+    evicting: bool,
     /// How many calls of each plugin run, by the plugin's directory.
     in_use: HashMap<PathBuf, usize>,
 }
@@ -218,10 +242,28 @@ impl Drop for ResourceLease {
     }
 }
 
+/// Clears [`Claims::evicting`] however the eviction ends.
+struct Evicting<'a>(&'a Mutex<Claims>);
+
+impl Drop for Evicting<'_> {
+    fn drop(&mut self) {
+        lock(self.0).evicting = false;
+    }
+}
+
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// What is at a resource's place in the cache.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Cached {
+    Missing,
+    Valid,
+    /// Not the declared file: a damaged entry Scryer wrote.
+    Damaged,
 }
 
 /// One cached file, as the directory listing found it.
@@ -324,18 +366,31 @@ impl ResourceCache {
         let path = self
             .plugin_dir(plugin_id)
             .join(Self::relative_path(resource));
-        let _fetching = self.fetching.lock().await;
-        if self.cached_and_valid(&path, resource).await? {
-            if lock(&self.claims).changed {
-                // The file is here either way; room matters to a fetch only.
-                if let Err(error) = self.make_room(0, &path).await {
-                    tracing::warn!(error = %error, "plugin resource cache not trimmed");
-                }
+        // The caller's lease keeps the file from an eviction that has not
+        // chosen its files yet. One that has may be about to remove it.
+        let evicting = lock(&self.claims).evicting;
+        if !evicting && self.look_up(&path, resource).await? == Cached::Valid {
+            // A fetch or an eviction in progress leaves the trim to the next
+            // use.
+            if let Ok(_fetching) = self.fetching.try_lock() {
+                self.trim_if_changed(&path).await;
             }
             return Ok(path);
         }
+        let _fetching = self.fetching.lock().await;
+        // Another call may have fetched it while this one waited.
+        if self.cached_and_valid(&path, resource).await? {
+            self.trim_if_changed(&path).await;
+            return Ok(path);
+        }
         self.make_room(resource.size_bytes, &path).await?;
-        if !fetch_into(&path, resource, transport).await? {
+        let fetched = tokio::time::timeout(
+            fetch_ceiling(resource.size_bytes),
+            fetch_into(&path, resource, transport),
+        )
+        .await
+        .map_err(|_| ResourceError::TooSlow)??;
+        if !fetched {
             // Another process stored a file under this name first. It is
             // trusted only once it has been read and checked like any other.
             if !self.cached_and_valid(&path, resource).await? {
@@ -357,6 +412,17 @@ impl ResourceCache {
         verified.insert(path);
     }
 
+    /// Evicts what the last change of the installed plugins freed. Called with
+    /// [`Self::fetching`] held.
+    async fn trim_if_changed(&self, wanted: &Path) {
+        if lock(&self.claims).changed {
+            // The file is here either way; room matters to a fetch only.
+            if let Err(error) = self.make_room(0, wanted).await {
+                tracing::warn!(error = %error, "plugin resource cache not trimmed");
+            }
+        }
+    }
+
     /// Evicts until `incoming` more bytes fit the budget, keeping `wanted`
     /// and everything claimed. Called with [`Self::fetching`] held.
     async fn make_room(&self, incoming: u64, wanted: &Path) -> Result<(), ResourceError> {
@@ -372,12 +438,12 @@ impl ResourceCache {
         if total <= self.max_bytes {
             return Ok(());
         }
-        let mut evictable = {
-            let claims = lock(&self.claims);
+        let (mut evictable, _evicting) = {
+            let mut claims = lock(&self.claims);
             let Some(installed) = &claims.installed else {
                 return Err(ResourceError::CacheFull);
             };
-            files
+            let evictable = files
                 .into_iter()
                 .filter(|file| {
                     let plugin = file.path.parent().and_then(Path::parent);
@@ -388,7 +454,10 @@ impl ResourceCache {
                                 && !claims.in_use.contains_key(dir)
                         })
                 })
-                .collect::<Vec<_>>()
+                .collect::<Vec<_>>();
+            // Under the lock the choice was made with.
+            claims.evicting = true;
+            (evictable, Evicting(&self.claims))
         };
         evictable
             .sort_by(|left, right| (left.stored, &left.path).cmp(&(right.stored, &right.path)));
@@ -420,19 +489,38 @@ impl ResourceCache {
         Ok(())
     }
 
-    /// Whether `path` holds `resource`. A file that does not match is a
-    /// damaged cache entry Scryer wrote; it is removed so it can be fetched
-    /// again.
+    /// Whether `path` holds `resource`. A damaged file is removed so it can
+    /// be fetched again. Called with [`Self::fetching`] held: without it the
+    /// file removed could be the one a fetch has just stored.
     async fn cached_and_valid(
         &self,
         path: &Path,
         resource: &PluginResource,
     ) -> Result<bool, ResourceError> {
+        match self.look_up(path, resource).await? {
+            Cached::Missing => Ok(false),
+            Cached::Valid => Ok(true),
+            Cached::Damaged => {
+                Disk::process()
+                    .remove(path.to_path_buf(), Remove::File)
+                    .await
+                    .map_err(|error| ResourceError::Storage(error.to_string()))?;
+                Ok(false)
+            }
+        }
+    }
+
+    /// What `path` holds. Changes nothing on disk.
+    async fn look_up(
+        &self,
+        path: &Path,
+        resource: &PluginResource,
+    ) -> Result<Cached, ResourceError> {
         let known = lock(&self.verified).contains(path);
         let path_owned = path.to_path_buf();
         let expected = resource.blake3.clone();
         let size = resource.size_bytes;
-        let check = tokio::task::spawn_blocking(move || -> Result<Option<bool>, String> {
+        let check = tokio::task::spawn_blocking(move || -> Result<Cached, String> {
             let disk = Disk::process();
             let mut file = match disk
                 .open_blocking(&path_owned, scryer_application::disk::Open::read())
@@ -441,38 +529,32 @@ impl ResourceCache {
                 Err(error)
                     if error.reason() == scryer_application::disk::reason::DISK_PATH_MISSING =>
                 {
-                    return Ok(None);
+                    return Ok(Cached::Missing);
                 }
                 Err(error) => return Err(error.to_string()),
             };
             let length = file.len().map_err(|error| error.to_string())?;
             if length != size {
-                return Ok(Some(false));
+                return Ok(Cached::Damaged);
             }
             if known {
-                return Ok(Some(true));
+                return Ok(Cached::Valid);
             }
             let mut hasher = blake3::Hasher::new();
             std::io::copy(&mut file, &mut hasher).map_err(|error| error.to_string())?;
-            Ok(Some(hasher.finalize().to_hex().as_str() == expected))
+            Ok(if hasher.finalize().to_hex().as_str() == expected {
+                Cached::Valid
+            } else {
+                Cached::Damaged
+            })
         })
         .await
         .map_err(|error| ResourceError::Storage(error.to_string()))?
         .map_err(ResourceError::Storage)?;
-        match check {
-            None => Ok(false),
-            Some(true) => {
-                self.remember(path.to_path_buf());
-                Ok(true)
-            }
-            Some(false) => {
-                Disk::process()
-                    .remove(path.to_path_buf(), Remove::File)
-                    .await
-                    .map_err(|error| ResourceError::Storage(error.to_string()))?;
-                Ok(false)
-            }
+        if check == Cached::Valid {
+            self.remember(path.to_path_buf());
         }
+        Ok(check)
     }
 }
 
@@ -658,6 +740,9 @@ mod tests {
         Stalls(Vec<u8>),
         /// Never answers the request.
         Silent,
+        /// Sends these bytes one at a time, each well before the server would
+        /// count as stalled.
+        Drips(Vec<u8>),
     }
 
     struct ThenSilence(Option<Vec<u8>>);
@@ -672,16 +757,29 @@ mod tests {
         }
     }
 
+    struct Dripping(std::vec::IntoIter<u8>);
+
+    #[async_trait]
+    impl BodyChunks for Dripping {
+        async fn next_chunk(&mut self) -> Result<Option<bytes::Bytes>, ResourceError> {
+            tokio::time::sleep(FETCH_STALL / 2).await;
+            Ok(self.0.next().map(|byte| vec![byte].into()))
+        }
+    }
+
     #[derive(Default)]
     struct Fake {
         answers: HashMap<String, Answer>,
         calls: AtomicUsize,
+        /// Told when a request arrives.
+        requested: tokio::sync::Notify,
     }
 
     #[async_trait]
     impl ResourceTransport for Fake {
         async fn get(&self, url: &url::Url) -> Result<Hop, ResourceError> {
             self.calls.fetch_add(1, Ordering::SeqCst);
+            self.requested.notify_one();
             Ok(match self.answers.get(url.as_str()) {
                 Some(Answer::Redirect(to)) => Hop::Redirect((*to).to_string()),
                 Some(Answer::Body(bytes)) => {
@@ -692,6 +790,9 @@ mod tests {
                     Hop::Body(Box::new(ThenSilence(Some(bytes.clone()))))
                 }
                 Some(Answer::Silent) => std::future::pending().await,
+                Some(Answer::Drips(bytes)) => {
+                    Hop::Body(Box::new(Dripping(bytes.clone().into_iter())))
+                }
                 None => Hop::Status(404),
             })
         }
@@ -793,6 +894,127 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(std::fs::read(path).unwrap(), CONTENT);
+    }
+
+    /// A server that never stalls, but would take hours for a small file, is
+    /// given up. Nothing of it stays, and the next fetch can run.
+    #[tokio::test(start_paused = true)]
+    async fn a_server_that_only_drips_is_given_up_and_leaves_nothing_behind() {
+        let root = tempfile::tempdir().unwrap();
+        let cache = ResourceCache::new(root.path());
+        let content = vec![7; 1000];
+        let mut fake = Fake::default();
+        fake.answers.insert(
+            "https://m.example/drips".into(),
+            Answer::Drips(content.clone()),
+        );
+        fake.answers.insert(
+            "https://m.example/good".into(),
+            Answer::Body(content.clone()),
+        );
+        let started = tokio::time::Instant::now();
+
+        let error = cache
+            .ensure("p", &declared("https://m.example/drips", &content), &fake)
+            .await
+            .unwrap_err();
+
+        assert_eq!(error, ResourceError::TooSlow);
+        assert!(started.elapsed() >= FETCH_ALLOWANCE);
+        let dir = cache
+            .plugin_dir("p")
+            .join(blake3::hash(&content).to_hex().as_str());
+        assert_eq!(listing(&dir), Vec::<String>::new());
+        let path = cache
+            .ensure("p", &declared("https://m.example/good", &content), &fake)
+            .await
+            .unwrap();
+        assert_eq!(std::fs::read(path).unwrap(), content);
+    }
+
+    #[test]
+    fn a_larger_file_may_take_longer() {
+        assert_eq!(fetch_ceiling(0), FETCH_ALLOWANCE);
+        assert_eq!(
+            fetch_ceiling(FETCH_MIN_BYTES_PER_SECOND * 60),
+            FETCH_ALLOWANCE + std::time::Duration::from_mins(1)
+        );
+    }
+
+    /// While one plugin's file is still being fetched, another plugin's file
+    /// that is already here is used at once. The trim it would have made is
+    /// left to a later use.
+    #[tokio::test]
+    async fn a_cached_file_does_not_wait_for_another_fetch() {
+        let root = tempfile::tempdir().unwrap();
+        let cache = ResourceCache::new(root.path());
+        let (kept, kept_path) = store(&cache, "stays", b"declared--", 10);
+        let mut fake = Fake::default();
+        fake.answers
+            .insert("https://m.example/silent".into(), Answer::Silent);
+        let missing = declared("https://m.example/silent", CONTENT);
+        let hit = async {
+            fake.requested.notified().await;
+            cache.set_installed(&[installed("stays", vec![kept.clone()])]);
+            cache.ensure("stays", &kept, &fake).await
+        };
+
+        let found = tokio::select! {
+            fetched = cache.ensure("slow", &missing, &fake) => panic!("{fetched:?}"),
+            found = tokio::time::timeout(std::time::Duration::from_mins(1), hit) => found,
+        };
+
+        assert_eq!(
+            found
+                .expect("the cached file waited for the fetch")
+                .unwrap(),
+            kept_path
+        );
+        assert!(lock(&cache.claims).changed);
+        cache.ensure("stays", &kept, &fake).await.unwrap();
+        assert!(!lock(&cache.claims).changed);
+    }
+
+    /// An eviction that chose its files before the call took its lease ends
+    /// first, and the call then fetches what it removed.
+    #[tokio::test]
+    async fn a_file_an_eviction_is_removing_is_not_handed_out() {
+        let root = tempfile::tempdir().unwrap();
+        let cache = ResourceCache::new(root.path());
+        let (resource, path) = store(&cache, "p", b"evicted---", 10);
+        let mut fake = Fake::default();
+        fake.answers
+            .insert(resource.url.clone(), Answer::Body(b"evicted---".to_vec()));
+        let evicting = cache.fetching.lock().await;
+        lock(&cache.claims).evicting = true;
+        let mut call = Box::pin(cache.ensure("p", &resource, &fake));
+        assert!(futures_util::poll!(call.as_mut()).is_pending());
+
+        std::fs::remove_file(&path).unwrap();
+        drop(Evicting(&cache.claims));
+        drop(evicting);
+
+        assert_eq!(std::fs::read(call.await.unwrap()).unwrap(), b"evicted---");
+        assert_eq!(fake.calls.load(Ordering::SeqCst), 1);
+    }
+
+    /// Calls that miss the same file share one fetch.
+    #[tokio::test]
+    async fn calls_that_miss_the_same_file_fetch_it_once() {
+        let root = tempfile::tempdir().unwrap();
+        let cache = ResourceCache::new(root.path());
+        let mut fake = Fake::default();
+        fake.answers
+            .insert("https://m.example/m".into(), Answer::Body(CONTENT.to_vec()));
+        let resource = declared("https://m.example/m", CONTENT);
+
+        let (first, second) = tokio::join!(
+            cache.ensure("p", &resource, &fake),
+            cache.ensure("p", &resource, &fake)
+        );
+
+        assert_eq!(first.unwrap(), second.unwrap());
+        assert_eq!(fake.calls.load(Ordering::SeqCst), 1);
     }
 
     #[tokio::test]

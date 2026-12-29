@@ -378,6 +378,8 @@ struct StubSearchControl {
     cleaned: Arc<std::sync::Mutex<Vec<Vec<u8>>>>,
     /// When set, every generate call waits for a permit of this gate.
     generate_gate: Arc<std::sync::Mutex<Option<Arc<tokio::sync::Semaphore>>>>,
+    /// When set, every generate call is refused with this reason.
+    generate_refusal: Arc<std::sync::Mutex<Option<crate::SubtitleReason>>>,
     /// Rung each time a generate call starts.
     generate_entered: Arc<tokio::sync::Notify>,
     /// Generate calls running now, and the most that ever ran at once.
@@ -568,6 +570,9 @@ impl crate::SubtitleProviderClient for StubGeneratorClient {
             .lock()
             .unwrap()
             .push((request.input_path.clone(), staged));
+        if let Some(reason) = *self.control.generate_refusal.lock().unwrap() {
+            return Err(AppError::validation_refused(reason, "refused by the test"));
+        }
         let content = self
             .control
             .generator_output

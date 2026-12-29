@@ -609,6 +609,112 @@ async fn the_nightly_run_counts_failures() {
     }
 }
 
+/// The state of both seeded files, the failed one last.
+async fn both_states(fixture: &OcrFixture) -> Vec<(Option<SubtitleOcrState>, Option<String>)> {
+    let mut states = Vec::new();
+    for file in [
+        &fixture.base.movie_media_file_id,
+        &fixture.base.series_media_file_id,
+    ] {
+        states.push(fixture.state(file).await.expect("the row is kept"));
+    }
+    states.sort_by_key(|(_, reason)| reason.is_some());
+    states
+}
+
+/// A file the plugin cannot get is missing for every video: one pass asks for
+/// it once and leaves the other videos waiting, and the next pass asks again.
+#[tokio::test]
+async fn a_pass_asks_once_for_a_generator_whose_files_are_unavailable() {
+    let fixture = seed_ocr(true, true).await;
+    let reason = crate::SubtitleReason::GenerateResourceUnavailable;
+    let refusal = fixture.base.search_control.generate_refusal.clone();
+    *refusal.lock().unwrap() = Some(reason);
+    let nightly = async || {
+        let summary = fixture
+            .app()
+            .run_subtitle_ocr_backlog_until(
+                &CancellationToken::new(),
+                Utc::now() + chrono::Duration::hours(5),
+                &Utc::now,
+            )
+            .await
+            .unwrap();
+        (summary.made, summary.failed, summary.left)
+    };
+
+    assert_eq!(nightly().await, (0, 1, 1));
+    assert_eq!(fixture.generations(), 1);
+    assert_eq!(
+        both_states(&fixture).await,
+        [
+            (Some(SubtitleOcrState::Backlog), None),
+            (
+                Some(SubtitleOcrState::Failed),
+                Some(reason.code().to_string())
+            ),
+        ]
+    );
+
+    *refusal.lock().unwrap() = None;
+    assert_eq!(nightly().await, (1, 0, 0));
+    assert_eq!(fixture.generations(), 2);
+}
+
+/// What is wrong with one video says nothing about the next.
+#[tokio::test]
+async fn a_pass_tries_every_file_when_the_failure_is_the_files_own() {
+    let fixture = seed_ocr(true, true).await;
+    *fixture.base.search_control.generate_refusal.lock().unwrap() =
+        Some(crate::SubtitleReason::GenerateNoText);
+    let summary = fixture
+        .app()
+        .run_subtitle_ocr_backlog_until(
+            &CancellationToken::new(),
+            Utc::now() + chrono::Duration::hours(5),
+            &Utc::now,
+        )
+        .await
+        .unwrap();
+    assert_eq!((summary.made, summary.failed, summary.left), (0, 2, 0));
+    assert_eq!(fixture.generations(), 2);
+}
+
+#[tokio::test]
+async fn an_immediate_pass_asks_once_for_a_generator_whose_files_are_unavailable() {
+    let fixture = seed_ocr(true, true).await;
+    let reason = crate::SubtitleReason::GenerateResourceUnavailable;
+    let refusal = fixture.base.search_control.generate_refusal.clone();
+    *refusal.lock().unwrap() = Some(reason);
+    for file in [
+        &fixture.base.movie_media_file_id,
+        &fixture.base.series_media_file_id,
+    ] {
+        fixture
+            .wanted
+            .set_subtitle_missing_ocr_state(file, Some(SubtitleOcrState::Immediate), None)
+            .await
+            .unwrap();
+    }
+
+    assert_eq!(fixture.immediate_pass().await, 0);
+    assert_eq!(fixture.generations(), 1);
+    assert_eq!(
+        both_states(&fixture).await,
+        [
+            (Some(SubtitleOcrState::Immediate), None),
+            (
+                Some(SubtitleOcrState::Failed),
+                Some(reason.code().to_string())
+            ),
+        ]
+    );
+
+    *refusal.lock().unwrap() = None;
+    assert_eq!(fixture.immediate_pass().await, 1);
+    assert_eq!(fixture.generations(), 2);
+}
+
 #[tokio::test]
 async fn the_two_lanes_never_generate_at_once() {
     let fixture = seed_ocr_import(true).await;

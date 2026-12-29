@@ -9,6 +9,8 @@
 //! then searched for it as for any other file, and OCR tries it again only
 //! when the file is analysed again.
 
+use std::collections::HashSet;
+
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use tokio_util::sync::CancellationToken;
@@ -29,6 +31,16 @@ pub(crate) struct OcrRowOutcome {
     /// The reason of the first failure, when one failed.
     pub(crate) failure: Option<crate::reason_codes::StoredReason<crate::SubtitleReason>>,
 }
+
+/// The generators found without a resource they need, by plugin and language,
+/// during one pass of a lane.
+///
+/// Such a resource is missing for every file, and asking again fetches it
+/// again. The files after the first are not tried and keep waiting. Dropped
+/// with the pass, so the next one asks again. Holds at most one entry per
+/// installed generator and language OCR is asked for.
+#[derive(Debug, Default)]
+pub(crate) struct UnavailableGenerators(HashSet<(String, String)>);
 
 /// What one nightly OCR run did.
 #[derive(Clone, Debug, Default, Serialize)]
@@ -85,10 +97,12 @@ impl AppUseCase {
 
     /// Makes the subtitles OCR serves for one missing row, one language at a
     /// time under the generation permit, then works out the file's row
-    /// again. A failure leaves the row `failed` with its reason.
+    /// again. A failure leaves the row `failed` with its reason. A language
+    /// whose generator is `unavailable` is left waiting.
     pub(crate) async fn work_subtitle_ocr_row(
         &self,
         row: &SubtitleMissingRow,
+        unavailable: &mut UnavailableGenerators,
     ) -> AppResult<OcrRowOutcome> {
         let mut outcome = OcrRowOutcome::default();
         let file = self
@@ -126,15 +140,23 @@ impl AppUseCase {
                 file
             }
         };
+        let mut left_waiting = false;
         for pref in wanted {
-            let result = if self.ocr_generator_serves(&generators, &file, pref) {
-                let _permit = self.subtitle_generation_permit().await?;
-                self.generate_ocr_subtitle(&file, &title, pref).await
-            } else {
-                Err(crate::AppError::validation_refused(
+            let asked = super::generation::ocr_generator_for(&generators, &file, pref)
+                .map(|(generator, language)| (generator.provider_type.clone(), language));
+            let result = match &asked {
+                Some(asked) if unavailable.0.contains(asked) => {
+                    left_waiting = true;
+                    continue;
+                }
+                Some(_) => {
+                    let _permit = self.subtitle_generation_permit().await?;
+                    self.generate_ocr_subtitle(&file, &title, pref).await
+                }
+                None => Err(crate::AppError::validation_refused(
                     crate::SubtitleReason::GenerateGeneratorUnavailable,
                     format!("no installed plugin makes {} subtitles", pref.code),
-                ))
+                )),
             };
             match result {
                 Ok(record) => outcome.made.push(record.language),
@@ -147,6 +169,9 @@ impl AppUseCase {
                         %error,
                         "automatic subtitle OCR failed"
                     );
+                    if reason == crate::SubtitleReason::GenerateResourceUnavailable.into() {
+                        unavailable.0.extend(asked);
+                    }
                     outcome.failure.get_or_insert(reason);
                 }
             }
@@ -162,7 +187,7 @@ impl AppUseCase {
         }
         self.recompute_subtitle_missing_for_file(&row.title_id, &row.media_file_id)
             .await?;
-        if outcome.failure.is_none() {
+        if outcome.failure.is_none() && !left_waiting {
             // Every language OCR served was made, so the row is gone or no
             // longer OCR's. One that still waits made something that does not
             // count as the wanted subtitle: it fails rather than being tried
@@ -187,6 +212,44 @@ impl AppUseCase {
             }
         }
         Ok(outcome)
+    }
+
+    /// Whether every language OCR serves for this row needs a generator found
+    /// unavailable in this pass. Such a row is left as it is, with nothing
+    /// written and no run recorded.
+    async fn ocr_row_waits_for_next_pass(
+        &self,
+        row: &SubtitleMissingRow,
+        generators: &[crate::ImageSubtitleGenerator],
+        unavailable: &UnavailableGenerators,
+    ) -> AppResult<bool> {
+        if unavailable.0.is_empty() {
+            return Ok(false);
+        }
+        let Some(file) = self
+            .services
+            .library
+            .media_files
+            .get_media_file_by_id(&row.media_file_id)
+            .await?
+        else {
+            return Ok(false);
+        };
+        let mut served = row
+            .missing
+            .iter()
+            .filter(|pref| super::generation::ocr_source_for(&file, pref).is_some())
+            .peekable();
+        Ok(served.peek().is_some()
+            && served.all(|pref| {
+                super::generation::ocr_generator_for(generators, &file, pref).is_some_and(
+                    |(generator, language)| {
+                        unavailable
+                            .0
+                            .contains(&(generator.provider_type.clone(), language))
+                    },
+                )
+            }))
     }
 
     /// Settles a row none of whose missing languages any installed generator
@@ -237,6 +300,7 @@ impl AppUseCase {
         let skip_facets = self.disabled_facet_names().await?;
         let repo = self.services.workflow.subtitle_wanted.clone();
         let generators = self.image_generators();
+        let mut unavailable = UnavailableGenerators::default();
         let mut after: Option<String> = None;
         let mut made = 0;
         loop {
@@ -252,10 +316,14 @@ impl AppUseCase {
                 if token.is_cancelled() {
                     return Ok(made);
                 }
-                if self.settle_unserved_ocr_row(row, &generators).await? {
+                if self.settle_unserved_ocr_row(row, &generators).await?
+                    || self
+                        .ocr_row_waits_for_next_pass(row, &generators, &unavailable)
+                        .await?
+                {
                     continue;
                 }
-                made += self.work_immediate_ocr_row(row).await;
+                made += self.work_immediate_ocr_row(row, &mut unavailable).await;
             }
             match rows.last() {
                 Some(last) if rows.len() == OCR_ROW_PAGE => {
@@ -267,7 +335,11 @@ impl AppUseCase {
     }
 
     /// One immediate row, recorded as a run of its own.
-    async fn work_immediate_ocr_row(&self, row: &SubtitleMissingRow) -> usize {
+    async fn work_immediate_ocr_row(
+        &self,
+        row: &SubtitleMissingRow,
+        unavailable: &mut UnavailableGenerators,
+    ) -> usize {
         let kind = "subtitle_generation";
         let event_actor = DomainEventActor::system();
         let handle = match self
@@ -298,7 +370,7 @@ impl AppUseCase {
             }
         };
         let run = handle.record().clone();
-        let result = self.work_subtitle_ocr_row(row).await;
+        let result = self.work_subtitle_ocr_row(row, unavailable).await;
         handle.release();
         let made = result.as_ref().map_or(0, |outcome| outcome.made.len());
         let recorded = match result {
@@ -381,6 +453,7 @@ impl AppUseCase {
         }
         let skip_facets = self.disabled_facet_names().await?;
         let generators = self.image_generators();
+        let mut unavailable = UnavailableGenerators::default();
         let mut after: Option<String> = None;
         'pages: loop {
             let rows = repo
@@ -399,10 +472,14 @@ impl AppUseCase {
                     summary.outcome = Some(crate::SubtitleReason::OcrBacklogWindowEnded);
                     break 'pages;
                 }
-                if self.settle_unserved_ocr_row(row, &generators).await? {
+                if self.settle_unserved_ocr_row(row, &generators).await?
+                    || self
+                        .ocr_row_waits_for_next_pass(row, &generators, &unavailable)
+                        .await?
+                {
                     continue;
                 }
-                match self.work_subtitle_ocr_row(row).await {
+                match self.work_subtitle_ocr_row(row, &mut unavailable).await {
                     Ok(outcome) => {
                         summary.made += outcome.made.len();
                         if outcome.failure.is_some() {
