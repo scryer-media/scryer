@@ -50,7 +50,8 @@ pub fn decode_png(bytes: &[u8], max_pixels: u64) -> ImageResult<Rgba8> {
 /// filter adaptively; the levels are the `png` crate's own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PngCompression {
-    /// Quick, for a PNG made on request and not kept.
+    /// Quick. Only tests ask for it.
+    #[cfg(test)]
     Fast,
     /// The `png` crate's default.
     Balanced,
@@ -80,6 +81,7 @@ pub fn encode_png_with(
     encoder.set_color(ColorType::Rgba);
     encoder.set_depth(BitDepth::Eight);
     encoder.set_compression(match compression {
+        #[cfg(test)]
         PngCompression::Fast => Compression::Fast,
         PngCompression::Balanced => Compression::Balanced,
         PngCompression::High => Compression::High,

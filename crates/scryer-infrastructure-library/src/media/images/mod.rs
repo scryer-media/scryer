@@ -15,6 +15,8 @@ pub mod processor;
 #[cfg(all(test, feature = "image-processing"))]
 mod proxy_tests;
 #[cfg(feature = "image-processing")]
+pub(crate) mod raster;
+#[cfg(feature = "image-processing")]
 pub(crate) mod sniff;
 pub(crate) mod title_artwork_store;
 pub mod title_image_store;

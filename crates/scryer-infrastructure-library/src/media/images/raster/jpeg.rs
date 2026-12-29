@@ -82,7 +82,8 @@ pub enum ProgressiveRows {
     /// for bands to hold less.
     Banded,
     /// With the whole image's coefficient planes held until the last scan:
-    /// the faster decode, and the more memory.
+    /// the faster decode, and the more memory. Only tests ask for it.
+    #[cfg(test)]
     WholePlanes,
 }
 
@@ -116,8 +117,7 @@ pub(crate) fn decode_jpeg_rows(
 /// at a half or a quarter of its size, three times that size or more, and the
 /// resize starts from there. From any other the pixels are those of
 /// [`decode_jpeg`] turned upright for EXIF `orientation`, through
-/// [`resize_many`](crate::artwork::resize_many), and they are from every
-/// picture without the `jpeg-reduced` feature.
+/// [`resize_many`](crate::media::images::raster::artwork::resize_many).
 ///
 /// For orientations 1 and 2 the rows go from the decoder straight into the
 /// resize, and no whole source exists. Orientations 3 to 8 need the last
@@ -255,6 +255,7 @@ pub fn decode_jpeg_upright(
 /// Decodes a JPEG to RGBA8, refusing it on its header's dimensions, before
 /// any pixel buffer exists, when it has more than `max_pixels`. Grey and
 /// CMYK JPEGs come out as RGB; alpha is opaque.
+#[cfg(test)]
 pub fn decode_jpeg(bytes: &[u8], max_pixels: u64) -> ImageResult<Rgba8> {
     let still = open(bytes, max_pixels)?;
     let mut picture = Rgba8::new(still.width(), still.height(), max_pixels)?;

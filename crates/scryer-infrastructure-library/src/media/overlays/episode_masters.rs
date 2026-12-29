@@ -63,9 +63,9 @@ use crate::media::images::encode_policy::{
 };
 use crate::media::images::pixels::{artwork_error, load_fitted};
 use crate::media::images::processor::HttpTitleImageProcessor;
-use scryer_image_processing::artwork::{resize, scaled_height};
-use scryer_image_processing::codec::webp::encode_webp_lossy;
-use scryer_image_processing::{Rgba8, Rgba8View};
+use crate::media::images::raster::artwork::{resize, scaled_height};
+use crate::media::images::raster::codec::webp::encode_webp_lossy;
+use crate::media::images::raster::{Rgba8, Rgba8View};
 
 const EPISODES_DIR: &str = "episodes";
 const MAX_ID_LEN: usize = 128;

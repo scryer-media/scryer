@@ -11,7 +11,6 @@ members = [
     "crates/scryer-outbound-http",
     "crates/scryer-codec",
     "crates/scryer-release-parser",
-    "crates/scryer-image-processing",
     "crates/scryer-infrastructure-sql",
     "crates/scryer-infrastructure-crypto",
     "crates/scryer-infrastructure-library",
@@ -132,9 +131,6 @@ opt-level = 1
 
 # Poster images and overlays: AVIF encoding, decoding, resizing and SVG
 # rendering take minutes per poster unoptimized.
-[profile.dev.package.scryer-image-processing]
-opt-level = 3
-
 [profile.dev.package.avif-turbo]
 opt-level = 3
 
@@ -310,9 +306,6 @@ opt-level = 3
 [profile.release-lean.package.jpeg-turbo]
 opt-level = 3
 
-[profile.release-lean.package.scryer-image-processing]
-opt-level = 3
-
 [profile.release-lean.package.webp-turbo]
 opt-level = 3
 
@@ -402,9 +395,6 @@ opt-level = 3
 opt-level = 3
 
 [profile.rc.package.jpeg-turbo]
-opt-level = 3
-
-[profile.rc.package.scryer-image-processing]
 opt-level = 3
 
 [profile.rc.package.webp-turbo]

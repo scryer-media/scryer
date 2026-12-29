@@ -5,32 +5,20 @@
 //! ([`artwork::resize`], [`artwork::resize_many`]). Each decoder refuses
 //! oversized artwork on its own header, before any pixel buffer exists.
 //! Nothing here knows about the application: refusals are [`ImageError`]s,
-//! which the caller maps to its own reason codes.
-
-// disk-guard: test, example and build-script code may call the filesystem directly.
-#![cfg_attr(test, allow(clippy::disallowed_methods))]
+//! which [`pixels`](super::pixels) maps to the application's reason codes.
 
 pub mod alpha;
 pub mod artwork;
-#[cfg(feature = "codecs")]
 pub mod codec;
 pub mod error;
-#[cfg(feature = "codecs")]
 pub mod jpeg;
-#[cfg(feature = "codecs")]
 mod jpeg_reduced;
-#[cfg(feature = "codecs")]
 mod jpeg_sampling;
 pub mod limits;
-#[cfg(all(test, feature = "codecs"))]
-mod measurements;
 pub mod orient;
-#[cfg(feature = "codecs")]
 pub mod png;
-#[cfg(feature = "codecs")]
 pub mod proxy;
 
-#[cfg(feature = "codecs")]
 use error::decode_failed;
 pub use error::{ImageError, ImageResult};
 use image_resize_turbo::{ResizeError, RgbaImage};
@@ -116,7 +104,6 @@ impl Rgba8 {
 
     /// Records that every alpha is 255, for a decoder that knows it from
     /// the format.
-    #[cfg(feature = "codecs")]
     fn known_opaque(mut self) -> Self {
         self.opaque = true;
         self
@@ -272,7 +259,6 @@ fn checked_len(width: u32, height: u32, max_pixels: u64) -> ImageResult<usize> {
 /// RGBA8 in place, from the last pixel back so no source byte is
 /// overwritten before it is read. Grey and grey-alpha are replicated to
 /// RGB; a missing alpha is opaque.
-#[cfg(feature = "codecs")]
 fn expand_to_rgba(data: &mut [u8], channels: usize) {
     let pixels = data.len() / 4;
     for i in (0..pixels).rev() {
@@ -287,8 +273,5 @@ fn expand_to_rgba(data: &mut [u8], channels: usize) {
     }
 }
 
-#[cfg(all(test, feature = "codecs"))]
-#[allow(dead_code)]
-mod test_jpeg;
-#[cfg(all(test, feature = "codecs"))]
+#[cfg(test)]
 mod tests;

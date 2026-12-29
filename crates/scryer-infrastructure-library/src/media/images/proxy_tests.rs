@@ -2,11 +2,11 @@
 //! `HttpTitleImageProcessor::encode_cached_jpeg`, over synthetic JPEGs. A
 //! downscale is the crate's one resize rather than `image`'s Lanczos3.
 
+use crate::media::images::raster::Rgba8;
+use crate::media::images::raster::artwork::{resize, scaled_height};
+use crate::media::images::raster::codec::webp::encode_webp_lossy;
 use image::{DynamicImage, RgbaImage};
 use scryer_application::TitleImageProcessor;
-use scryer_image_processing::Rgba8;
-use scryer_image_processing::artwork::{resize, scaled_height};
-use scryer_image_processing::codec::webp::encode_webp_lossy;
 
 use super::encode_policy::{PROXY_WEBP_CHROMA, PROXY_WEBP_QUALITY};
 use super::pixels::{encode_proxy_webp, proxy_picture};

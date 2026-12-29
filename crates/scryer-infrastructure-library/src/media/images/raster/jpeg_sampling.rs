@@ -9,7 +9,7 @@
 //! never refused here: 4:4:4, 4:2:2, 4:2:0, 4:4:0, 4:1:1, greyscale, CMYK and
 //! YCCK.
 
-use crate::{ImageError, ImageResult};
+use crate::media::images::raster::{ImageError, ImageResult};
 
 const MARKER_PREFIX: u8 = 0xFF;
 const SOI: [u8; 2] = [0xFF, 0xD8];

@@ -3,8 +3,7 @@
 
 use image_resize_turbo::ResizeError;
 
-#[cfg(feature = "codecs")]
-use crate::codec::avif::AvifEncodeError;
+use crate::media::images::raster::codec::avif::AvifEncodeError;
 
 /// A refusal or failure from the pixel code.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -51,7 +50,6 @@ pub enum ImageError {
     /// The resize itself failed, not for the picture or the sizes.
     ResizeFailed(String),
     /// The AVIF encoder refused or failed.
-    #[cfg(feature = "codecs")]
     Avif(AvifEncodeError),
 }
 
@@ -95,7 +93,6 @@ impl std::fmt::Display for ImageError {
             ),
             Self::ResizeRefused(detail) => write!(f, "image cannot be resized: {detail}"),
             Self::ResizeFailed(detail) => write!(f, "failed to resize image: {detail}"),
-            #[cfg(feature = "codecs")]
             Self::Avif(error) => write!(f, "failed to encode AVIF image: {error}"),
         }
     }
@@ -104,14 +101,12 @@ impl std::fmt::Display for ImageError {
 impl std::error::Error for ImageError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            #[cfg(feature = "codecs")]
             Self::Avif(error) => Some(error),
             _ => None,
         }
     }
 }
 
-#[cfg(feature = "codecs")]
 impl From<AvifEncodeError> for ImageError {
     fn from(error: AvifEncodeError) -> Self {
         Self::Avif(error)
@@ -141,7 +136,6 @@ impl From<ResizeError> for ImageError {
 
 pub type ImageResult<T> = Result<T, ImageError>;
 
-#[cfg(feature = "codecs")]
 pub(crate) fn decode_failed(detail: impl std::fmt::Display) -> ImageError {
     ImageError::DecodeFailed(detail.to_string())
 }

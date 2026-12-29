@@ -1,7 +1,7 @@
 use super::avif::encode_rgba8;
 use super::avif_decode::{AlphaOutput, read_avif};
 use super::webp::{WebpChroma, decode_webp_into, encode_webp_lossy, webp_dimensions};
-use crate::ImageError;
+use crate::media::images::raster::ImageError;
 use image::RgbaImage;
 
 /// The poster pipeline's AVIF settings.
@@ -379,7 +379,7 @@ fn with_alpha_plane(source: &RgbaImage) -> Vec<u8> {
 #[test]
 fn an_avif_resized_by_its_rows_is_the_whole_picture_resized() {
     use super::avif_decode::{resize_avif_rows, resize_avif_rows_into};
-    use crate::{artwork::resize_many, orient};
+    use crate::media::images::raster::{artwork::resize_many, orient};
     use image_resize_turbo::{RowSink, SinkError};
     struct Collected(Vec<u8>);
     impl RowSink for Collected {

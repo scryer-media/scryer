@@ -1,6 +1,5 @@
 //! The boundary between the application and the pixel code in
-//! [`scryer_image_processing`]:
-//! the format sniff, artwork and proxy input policy, title image variant
+//! [`raster`](super::raster): the format sniff, artwork and proxy input policy, title image variant
 //! records, the AVIF encodes, which run only on an artwork worker, and the
 //! one mapping of each [`ImageError`] to the application's reason codes.
 
@@ -11,11 +10,15 @@ use scryer_application::{
     AppError, AppResult, RefusalFact, TitleImageVariantRecord, TitleImageVariantSpec,
 };
 
-use scryer_image_processing::artwork::{self, read_exif_orientation, resize_many, scaled_height};
-use scryer_image_processing::codec::avif::AvifRows;
-use scryer_image_processing::codec::avif_decode::{self, AlphaOutput, AvifStill, DecodeLimits};
-use scryer_image_processing::codec::webp;
-use scryer_image_processing::{ImageError, Rgba8, Rgba8View, alpha, jpeg, orient, png, proxy};
+use crate::media::images::raster::artwork::{
+    self, read_exif_orientation, resize_many, scaled_height,
+};
+use crate::media::images::raster::codec::avif::AvifRows;
+use crate::media::images::raster::codec::avif_decode::{
+    self, AlphaOutput, AvifStill, DecodeLimits,
+};
+use crate::media::images::raster::codec::webp;
+use crate::media::images::raster::{ImageError, Rgba8, Rgba8View, alpha, jpeg, orient, png, proxy};
 
 use super::MAX_SOURCE_BYTES;
 use super::encode_policy::{PROXY_WEBP_CHROMA, PROXY_WEBP_QUALITY};

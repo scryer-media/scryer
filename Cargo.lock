@@ -5644,20 +5644,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "scryer-image-processing"
-version = "0.24.1"
-dependencies = [
- "avif-turbo",
- "image",
- "image-resize-turbo",
- "jpeg-turbo",
- "kamadak-exif",
- "png",
- "rayon",
- "webp-turbo",
-]
-
-[[package]]
 name = "scryer-infrastructure-acquisition"
 version = "0.24.1"
 dependencies = [
@@ -5799,9 +5785,11 @@ name = "scryer-infrastructure-library"
 version = "0.24.1"
 dependencies = [
  "async-trait",
+ "avif-turbo",
  "blake3",
  "chrono",
  "image",
+ "image-resize-turbo",
  "jpeg-turbo",
  "kamadak-exif",
  "png",
@@ -5812,7 +5800,6 @@ dependencies = [
  "scryer-application",
  "scryer-codec",
  "scryer-domain",
- "scryer-image-processing",
  "scryer-infrastructure-crypto",
  "scryer-infrastructure-datastore",
  "scryer-infrastructure-library-search",
@@ -5830,6 +5817,7 @@ dependencies = [
  "unicode-normalization",
  "url",
  "uuid",
+ "webp-turbo",
  "zstd",
 ]
 

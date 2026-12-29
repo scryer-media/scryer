@@ -13,12 +13,12 @@ use super::sniff::ImageFormat;
 use crate::error_reasons::ImageDecodeReason;
 use crate::media::images::encode_policy;
 use crate::media::images::processor::{self, HttpTitleImageProcessor, source_pixel_limit};
-use scryer_image_processing::Rgba8;
-use scryer_image_processing::artwork::{encode_avif, resize, scaled_height};
-use scryer_image_processing::codec::avif::pool_threads;
-use scryer_image_processing::jpeg::ProgressiveRows;
+use crate::media::images::raster::Rgba8;
+use crate::media::images::raster::artwork::{encode_avif, resize, scaled_height};
+use crate::media::images::raster::codec::avif::pool_threads;
+use crate::media::images::raster::jpeg::ProgressiveRows;
 
-const LIMIT: u64 = scryer_image_processing::limits::MAX_SOURCE_PIXELS;
+const LIMIT: u64 = crate::media::images::raster::limits::MAX_SOURCE_PIXELS;
 
 fn pattern(width: u32, height: u32, alpha: bool) -> RgbaImage {
     RgbaImage::from_fn(width, height, |x, y| {
@@ -126,7 +126,7 @@ fn avif_with_orientation(
     let source = pattern(width, height, translucent);
     artwork_pool(1)
         .install(|| {
-            scryer_image_processing::codec::avif::encode_rgba8(
+            crate::media::images::raster::codec::avif::encode_rgba8(
                 source.as_raw(),
                 width,
                 height,
@@ -717,7 +717,14 @@ fn crate_avif_exif_reads_back_as_the_overlay_marker() {
     for exif in [tiff.clone(), [vec![0; 4], tiff].concat()] {
         let avif = pool
             .install(|| {
-                scryer_image_processing::codec::avif::encode_rgba8(&rgba, w, h, 10, 60, Some(&exif))
+                crate::media::images::raster::codec::avif::encode_rgba8(
+                    &rgba,
+                    w,
+                    h,
+                    10,
+                    60,
+                    Some(&exif),
+                )
             })
             .unwrap();
         assert!(crate::media::overlays::has_marker(&avif));
@@ -776,7 +783,7 @@ fn an_avif_is_turned_by_its_container_or_else_by_its_exif() {
     let stored = load(&encode(1));
     assert_eq!((stored.width(), stored.height()), (40, 60));
     // One quarter turn anticlockwise is orientation 8.
-    let upright = scryer_image_processing::orient::orient(stored, 8);
+    let upright = crate::media::images::raster::orient::orient(stored, 8);
     assert_eq!((upright.width(), upright.height()), (60, 40));
     assert!(load(&encode(8)) == upright, "EXIF alone");
     for (case, orientation) in [("container alone", 1), ("both", 8)] {
@@ -792,7 +799,7 @@ fn an_avif_is_turned_by_its_container_or_else_by_its_exif() {
 /// so, a translucent one is multiplied and says it has alpha.
 #[test]
 fn a_premultiplied_master_reports_the_alpha_it_has() {
-    use scryer_image_processing::codec::avif_decode::{AlphaOutput, read_avif};
+    use crate::media::images::raster::codec::avif_decode::{AlphaOutput, read_avif};
 
     for translucent in [false, true] {
         let source = Rgba8::from_vec(40, 60, pattern(40, 60, translucent).into_raw()).unwrap();
@@ -827,8 +834,10 @@ fn a_premultiplied_master_reports_the_alpha_it_has() {
 /// codes.
 #[test]
 fn codec_decodes_and_refusals_keep_their_reason_codes() {
-    use scryer_image_processing::codec::avif_decode::{AlphaOutput, read_avif};
-    use scryer_image_processing::codec::webp::{WebpChroma, decode_webp_into, encode_webp_lossy};
+    use crate::media::images::raster::codec::avif_decode::{AlphaOutput, read_avif};
+    use crate::media::images::raster::codec::webp::{
+        WebpChroma, decode_webp_into, encode_webp_lossy,
+    };
 
     use super::pixels::artwork_error;
 
@@ -906,7 +915,7 @@ fn codec_decodes_and_refusals_keep_their_reason_codes() {
     );
 
     assert_eq!(
-        artwork_error(scryer_image_processing::ImageError::JpegSamplingUnsupported)
+        artwork_error(crate::media::images::raster::ImageError::JpegSamplingUnsupported)
             .validation_reason(),
         Some(ImageDecodeReason::JpegSamplingUnsupported.code())
     );
@@ -954,10 +963,10 @@ fn jpegs_cut_short_are_refused_as_truncated_by_artwork_and_the_proxy() {
 /// each EXIF orientation, larger than the masters and within them.
 #[test]
 fn masters_from_source_rows_are_the_whole_picture_masters() {
+    use crate::media::images::raster::codec::webp::encode_webp_lossy;
     use scryer_application::overlays::{
         EPISODE_MASTER_MAX_HEIGHT, EPISODE_MASTER_MAX_WIDTH, EPISODE_MASTER_SMALL_WIDTH, fit_within,
     };
-    use scryer_image_processing::codec::webp::encode_webp_lossy;
     let webp = |picture: &Rgba8| {
         encode_webp_lossy(
             picture.as_bytes(),
@@ -1255,7 +1264,8 @@ async fn title_artwork_tier_profiles() {
             .position(|m| m == [0xFF, 0xDA])
             .unwrap_or(bytes.len());
         let progressive = bytes[..sos].windows(2).any(|m| m == [0xFF, 0xC2]);
-        let (width, height) = scryer_image_processing::jpeg::jpeg_dimensions(bytes, LIMIT).unwrap();
+        let (width, height) =
+            crate::media::images::raster::jpeg::jpeg_dimensions(bytes, LIMIT).unwrap();
         let kind = if width > height {
             TitleImageKind::Fanart
         } else {

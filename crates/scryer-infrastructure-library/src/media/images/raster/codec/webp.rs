@@ -8,7 +8,7 @@ use webp_turbo::{
     AlphaOutput, DecodeLimits, EncodeOptions, Image, Lossy, MAX_DIMENSION, encode_rgba8, read,
 };
 
-use crate::{ImageError, ImageResult, decode_failed};
+use crate::media::images::raster::{ImageError, ImageResult, decode_failed};
 
 /// The encoder's compression effort for lossy output: its default, the
 /// balance between size and speed.
@@ -68,6 +68,7 @@ pub fn encode_webp_lossy<'a>(
 }
 
 /// Width and height of a WebP image, from its header.
+#[cfg(test)]
 pub fn webp_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
     let header = read_header(bytes)?;
     Some((header.width(), header.height()))

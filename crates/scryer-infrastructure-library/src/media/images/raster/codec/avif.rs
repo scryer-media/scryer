@@ -18,12 +18,13 @@ use avif_turbo::{EncodeError, EncodeOptions, RowEncoder};
 
 use image_resize_turbo::{RowSink, SinkError};
 
-use crate::ImageError;
+use crate::media::images::raster::ImageError;
 
 /// The longest frame side the encoder accepts.
+#[cfg(test)]
 pub const MAX_DIMENSION: u32 = avif_turbo::MAX_DIMENSION;
 /// The largest source the artwork pipeline accepts.
-pub const MAX_PIXELS: u64 = crate::limits::MAX_SOURCE_PIXELS;
+pub const MAX_PIXELS: u64 = crate::media::images::raster::limits::MAX_SOURCE_PIXELS;
 
 // The encoder checks the area against its own limit, which has to be the
 // pipeline's.
@@ -32,7 +33,7 @@ const _: () = assert!(avif_turbo::MAX_PIXELS == MAX_PIXELS);
 /// Why an image was not encoded.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AvifEncodeError {
-    /// A side is zero or exceeds [`MAX_DIMENSION`], or the area exceeds
+    /// A side is zero or longer than the encoder accepts, or the area exceeds
     /// [`MAX_PIXELS`].
     Dimensions { width: u32, height: u32 },
     /// The pixels are not `width * height * 4` bytes of RGBA.
@@ -105,6 +106,7 @@ impl From<EncodeError> for AvifEncodeError {
 /// picture alone. Called off any pool, the encoder starts its own threads
 /// for the call, as many as the global pool has and no more than there are
 /// tiles.
+#[cfg(test)]
 pub fn encode_rgba8(
     rgba: &[u8],
     width: u32,
@@ -121,6 +123,7 @@ pub fn encode_rgba8(
 /// encoder's own planes are filled from it, before the encode runs, so it
 /// is never held alongside the encoder's working memory. The bytes are
 /// the same as [`encode_rgba8`] gives.
+#[cfg(test)]
 pub fn encode_rgba8_owned(
     rgba: Vec<u8>,
     width: u32,
@@ -133,9 +136,10 @@ pub fn encode_rgba8_owned(
     Ok(avif_turbo::encode_rgba8(rgba, width, height, &options)?)
 }
 
-/// [`encode_rgba8`] without Exif, or [`encode_rgba8_owned`] for an owned
-/// buffer, on up to `threads` threads: with 1 the calling thread does all of
-/// the work, on a pool or off it. The bytes do not depend on it.
+/// Encode RGBA8 pixels (row-major, no padding) as AVIF, without Exif, on up
+/// to `threads` threads: with 1 the calling thread does all of the work, on
+/// a pool or off it. The bytes do not depend on it. An owned buffer is freed
+/// once the encoder's own planes are filled from it, before the encode runs.
 pub(crate) fn encode_on(
     rgba: Cow<'_, [u8]>,
     width: u32,

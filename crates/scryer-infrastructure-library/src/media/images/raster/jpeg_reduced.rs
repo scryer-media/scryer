@@ -10,17 +10,13 @@ use super::limits::resize_memory;
 use super::{ImageResult, Rgba8, orient::upright_size, pictures};
 
 /// How many times as wide and as high as the largest size asked for a reduced
-/// decode has to be; `None` decodes every JPEG at its full size.
+/// decode has to be; with `None` every JPEG would be decoded at its full size.
 ///
 /// The filter of the resize then still has three source pixels or more to
 /// each of its own on both sides, which keeps the picture close to the one
 /// from the full size: the difference is a small part of what the AVIF encode
 /// takes from either.
-pub(crate) const KEEP: Option<f32> = if cfg!(feature = "jpeg-reduced") {
-    Some(3.0)
-} else {
-    None
-};
+pub(crate) const KEEP: Option<f32> = Some(3.0);
 
 /// The scale at which `still` is decoded for `sizes`: the smallest that
 /// leaves every side `keep` times the largest of them, before the EXIF
@@ -114,7 +110,7 @@ pub(crate) fn resize_jpeg_keeping_into(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::jpeg::resize_jpeg_rows;
+    use crate::media::images::raster::jpeg::resize_jpeg_rows;
 
     fn jpeg(width: u32, height: u32) -> Vec<u8> {
         let picture = image::RgbImage::from_fn(width, height, |x, y| {
