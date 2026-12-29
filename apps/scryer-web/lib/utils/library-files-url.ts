@@ -221,6 +221,21 @@ export function hasLibraryFilesFilters(state: LibraryFilesUrlState): boolean {
   );
 }
 
+/** How many conditions are set, leaving out the search, which has its own box. */
+export function libraryFilesConditionCount(
+  state: LibraryFilesUrlState,
+): number {
+  return [
+    state.titleId !== null,
+    state.season !== null,
+    state.libraryIds.length > 0,
+    state.qualityLabels.length > 0,
+    state.releaseGroups.length > 0,
+    state.roles.length > 0,
+    state.unassignedOnly,
+  ].filter(Boolean).length;
+}
+
 /**
  * Whether an address says what to show: a filter, a sort or a title. A page
  * number alone does not.

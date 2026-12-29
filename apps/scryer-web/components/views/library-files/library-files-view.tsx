@@ -1,7 +1,9 @@
 import * as React from "react";
 import { ArrowUpRight, HardDrive, Trash2, X } from "lucide-react";
 
+import { PageFilterBuilder } from "@/components/common/page-filter-builder";
 import { PageHeader } from "@/components/common/page-header";
+import { useOpensAsSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import {
@@ -52,6 +54,7 @@ import {
 import {
   changeLibraryFilesState,
   hasLibraryFilesFilters,
+  libraryFilesConditionCount,
   LIBRARY_FILES_PAGE_SIZE,
   sortLibraryFilesBy,
   type LibraryFilesUrlState,
@@ -122,6 +125,7 @@ export function LibraryFilesView({
 }: LibraryFilesViewProps) {
   const t = useTranslate();
   const isMobile = useIsMobile();
+  const filtersInSheet = useOpensAsSheet();
   const { columnChoices, setColumnVisible } = useLibraryFileColumns(
     facet.viewId,
   );
@@ -232,6 +236,18 @@ export function LibraryFilesView({
     menuGesture,
   };
 
+  const filterRow = (
+    <LibraryFilesFilterRow
+      state={state}
+      onChange={change}
+      options={options}
+      libraries={libraries}
+      hasEpisodes={facet.hasEpisodes}
+      showReleaseGroup={canViewReleaseGroup}
+      titleName={titleName}
+      seasons={seasons}
+    />
+  );
   const pageStart = state.page * LIBRARY_FILES_PAGE_SIZE;
   return (
     <TooltipProvider>
@@ -265,7 +281,9 @@ export function LibraryFilesView({
             ref={widthRef}
             className="flex flex-col gap-3 rounded-[14px] border border-[var(--scry-border3)] bg-[var(--scry-surfC)] p-3"
           >
-            <CatalogSavedFiltersBar binding={savedFilters} className="mb-0" />
+            {filtersInSheet ? null : (
+              <CatalogSavedFiltersBar binding={savedFilters} className="mb-0" />
+            )}
             <div className="flex items-center justify-between gap-2">
               <LibraryFilesSearch
                 search={state.search}
@@ -277,17 +295,18 @@ export function LibraryFilesView({
                   onColumnVisibleChange={setColumnVisible}
                 />
               )}
+              {filtersInSheet ? (
+                <PageFilterBuilder
+                  count={libraryFilesConditionCount(state)}
+                  className="h-11"
+                  onClear={onClearFilters}
+                  binding={savedFilters}
+                >
+                  {filterRow}
+                </PageFilterBuilder>
+              ) : null}
             </div>
-            <LibraryFilesFilterRow
-              state={state}
-              onChange={change}
-              options={options}
-              libraries={libraries}
-              hasEpisodes={facet.hasEpisodes}
-              showReleaseGroup={canViewReleaseGroup}
-              titleName={titleName}
-              seasons={seasons}
-            />
+            {filtersInSheet ? null : filterRow}
           </div>
           {selected.length > 0 ? (
             <div
