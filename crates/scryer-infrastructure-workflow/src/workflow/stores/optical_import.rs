@@ -3094,6 +3094,9 @@ pub(crate) mod tests {
             assert!(store.select_optical_reader("disc", Some(OpticalReaderKind::MakeMkv), now).await.unwrap());
             let read = store.optical_import("disc").await.unwrap().unwrap();
             assert_eq!(read.reader_choice, Some(OpticalReaderKind::MakeMkv));
+            assert!(store.select_optical_reader("disc", Some(OpticalReaderKind::DvdCss), now).await.unwrap());
+            let read = store.optical_import("disc").await.unwrap().unwrap();
+            assert_eq!(read.reader_choice, Some(OpticalReaderKind::DvdCss));
             assert!(store.select_optical_reader("disc", None, now).await.unwrap());
             assert_eq!(store.optical_import("disc").await.unwrap().unwrap().reader_choice, None);
 
@@ -3104,6 +3107,12 @@ pub(crate) mod tests {
                 evidence: None,
                 reader: Some(OpticalReaderKind::MakeMkv),
                 tried: vec![
+                    scryer_domain::OpticalReaderTried {
+                        reader: OpticalReaderKind::DvdCss,
+                        end: Some("OPTICAL_READER_FAILED".into()),
+                        cause: Some(scryer_domain::OpticalReadCause::new(
+                            scryer_domain::OpticalReadCauseKind::DvdKeyNotFound,
+                        )), read_bytes: Some(0), total_bytes: Some(4096) },
                     scryer_domain::OpticalReaderTried {
                         reader: OpticalReaderKind::FreeMkv,
                         end: Some("OPTICAL_READER_CANNOT_OPEN".into()),

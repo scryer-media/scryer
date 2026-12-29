@@ -12090,6 +12090,30 @@ async fn an_operator_names_the_reader_of_a_disc_read_unless_it_cannot_read_it() 
         .expect("a registered MakeMKV reads a DVD");
     assert_eq!(dvd.reader_choice, Some(OpticalReaderKind::MakeMkv));
 
+    // libdvdcss reads a DVD on a worker that reports it, and nothing else.
+    let unavailable = Some(refusal::OpticalReason::ReaderUnavailable.code());
+    let dvdcss = Some(OpticalReaderKind::DvdCss);
+    assert_eq!(refused("dvd", dvdcss).await, unavailable);
+    for worker in f.link.optical.lock().unwrap().iter_mut() {
+        let optical = worker.optical.as_mut().expect("optical");
+        optical.readers.push(Reader {
+            kind: ReaderKind::DvdCss,
+            version: None,
+            ready: true,
+            missing: ReaderMissing::None,
+            registration: None,
+            title_read: false,
+            key_unused: false,
+        });
+    }
+    assert_eq!(refused("bd", dvdcss).await, unavailable);
+    let dvd = f
+        .app
+        .select_optical_reader(&f.admin, "dvd", dvdcss)
+        .await
+        .expect("libdvdcss reads a DVD");
+    assert_eq!(dvd.reader_choice, dvdcss);
+
     // Denied: a caller who may resolve no imports. Wrong object: one who
     // may, for an import of no library yet that another user started.
     let mut member = test_user_with_app_permissions("member", AppPermissionMask::NONE);
@@ -12115,10 +12139,43 @@ async fn an_operator_names_the_reader_of_a_disc_read_unless_it_cannot_read_it() 
     );
     let dvd = f.app.optical_import(&f.admin, "dvd").await.expect("read");
     assert_eq!(
-        dvd.reader_choice,
-        Some(OpticalReaderKind::MakeMkv),
+        dvd.reader_choice, dvdcss,
         "a refused choice changes nothing"
     );
+}
+
+/// A run names libdvdcss only to a worker that reports it: one that came back
+/// without it would refuse the whole list. A read that names it alone has no
+/// other reader to go to.
+#[tokio::test]
+async fn a_run_names_libdvdcss_only_to_a_worker_that_reports_it() {
+    use scryer_domain::OpticalReaderKind::{DvdCss, FreeMkv, MakeMkv};
+    use scryer_transcode_link::checkin::{Reader, ReaderKind, ReaderMissing};
+    let reported = Reader {
+        kind: ReaderKind::DvdCss,
+        version: None,
+        ready: true,
+        missing: ReaderMissing::None,
+        registration: None,
+        title_read: false,
+        key_unused: false,
+    };
+    let all = vec![DvdCss, FreeMkv, MakeMkv];
+    for (listed, reports, sent) in [
+        (all.clone(), vec![reported.clone()], all.clone()),
+        (all, vec![], vec![FreeMkv, MakeMkv]),
+        (vec![DvdCss], vec![reported], vec![DvdCss]),
+        (vec![DvdCss], vec![], vec![DvdCss]),
+    ] {
+        let f = fixture();
+        queue_disc_read_with(&f, listed, reports).await;
+        f.pass().await;
+        let started = f.link.optical_started.lock().unwrap();
+        let [(_, start)] = started.as_slice() else {
+            panic!("one run");
+        };
+        assert_eq!(start.readers, sent);
+    }
 }
 
 #[tokio::test]

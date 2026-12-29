@@ -121,3 +121,31 @@ test("only a read that did not end well has an end to tell", () => {
   assert.ok(opticalReadEndedBadly({ readPhase: "READY", readDetail: "x" }));
   assert.ok(!opticalReadEndedBadly({ readPhase: "READY", readDetail: null }));
 });
+
+test("libdvdcss giving way says why", () => {
+  const gaveWay: OpticalReadCause = {
+    ...damaged,
+    kind: "READ_DVD_KEY_NOT_FOUND",
+    count: null,
+  };
+  const outcome = opticalReadOutcome(
+    {
+      ...row,
+      readersTried: [
+        {
+          ...row.readersTried[0],
+          reader: "DVD_CSS",
+          endCode: "OPTICAL_READER_CANNOT_OPEN",
+          cause: gaveWay,
+        },
+        row.readersTried[1],
+      ],
+    },
+    t,
+  );
+  assert.equal(outcome.readers[0].reader, "DVD_CSS");
+  assert.deepEqual(opticalReadCauseText(outcome.readers[0].cause, t), {
+    sentences: ["libdvdcss could not find the key for this disc's video."],
+    facts: [],
+  });
+});

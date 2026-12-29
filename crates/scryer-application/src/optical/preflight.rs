@@ -124,6 +124,7 @@ pub(super) fn checked_in_kind(
 ) -> scryer_transcode_link::checkin::ReaderKind {
     use scryer_transcode_link::checkin::ReaderKind;
     match reader {
+        OpticalReaderKind::DvdCss => ReaderKind::DvdCss,
         OpticalReaderKind::FreeMkv => ReaderKind::FreeMkv,
         OpticalReaderKind::MakeMkv => ReaderKind::MakeMkv,
     }
@@ -306,9 +307,43 @@ impl AppUseCase {
             .collect()
     }
 
+    /// Whether the worker `worker_id` reads a disc of `disc_type` with its
+    /// built-in libdvdcss: a DVD, on a worker that reports it ready.
+    pub(super) fn optical_reads_with_dvdcss(
+        &self,
+        worker_id: &str,
+        disc_type: Option<OpticalDiscType>,
+    ) -> bool {
+        disc_type == Some(OpticalDiscType::Dvd) && self.optical_dvdcss_ready(worker_id)
+    }
+
+    /// The readers a read of the import's whole disc tries when the operator
+    /// named none, in order.
+    pub(super) fn default_optical_readers(
+        &self,
+        row: &OpticalImport,
+        auto_fallback: bool,
+    ) -> Vec<OpticalReaderKind> {
+        super::read::default_readers(
+            self.optical_reads_with_dvdcss(&row.worker_id, row.disc_type),
+            auto_fallback,
+        )
+    }
+
+    /// Whether the worker `worker_id` last reported its built-in libdvdcss
+    /// ready.
+    pub(crate) fn optical_dvdcss_ready(&self, worker_id: &str) -> bool {
+        let kind = checked_in_kind(OpticalReaderKind::DvdCss);
+        self.reported_optical_readers(worker_id)
+            .iter()
+            .any(|reader| reader.kind == kind && reader.ready)
+    }
+
     /// Refuse a read none of whose `readers` its worker reports ready, with
     /// what the first of them misses that is installed. A reader the worker
-    /// says nothing of is taken as ready: the read says why when it is not.
+    /// says nothing of is taken as ready, and the read says why when it is
+    /// not; but a worker with libdvdcss built in says so, and it reads DVDs
+    /// only.
     pub(super) fn ensure_optical_reader_ready(
         &self,
         row: &OpticalImport,
@@ -319,10 +354,19 @@ impl AppUseCase {
         let mut absent = false;
         for reader in readers {
             let kind = checked_in_kind(*reader);
-            let missing = reported
+            let said = reported
                 .iter()
                 .find(|reported| reported.kind == kind)
-                .map_or(ReaderMissing::None, |reported| reported.missing);
+                .map(|reported| reported.missing);
+            let missing = match reader {
+                OpticalReaderKind::DvdCss if row.disc_type == Some(OpticalDiscType::Dvd) => {
+                    said.unwrap_or(ReaderMissing::Executable)
+                }
+                OpticalReaderKind::DvdCss => ReaderMissing::Executable,
+                OpticalReaderKind::FreeMkv | OpticalReaderKind::MakeMkv => {
+                    said.unwrap_or(ReaderMissing::None)
+                }
+            };
             let lacks = match missing {
                 ReaderMissing::None | ReaderMissing::Unknown => return Ok(()),
                 // A DVD is read without a key file.
@@ -534,5 +578,127 @@ mod tests {
             warning(true, 22),
             Some(OpticalStartWarning::TranscodingPaused)
         );
+    }
+
+    /// A harness whose worker reports `readers`, each ready or missing what
+    /// it says, and an import of a `disc` in that worker's drive.
+    fn reporting(
+        disc: OpticalDiscType,
+        readers: &[(scryer_transcode_link::checkin::ReaderKind, ReaderMissing)],
+    ) -> (super::super::test_harness::Harness, OpticalImport) {
+        use scryer_transcode_link::checkin::{OPTICAL_CONTRACT, Optical};
+        let h = super::super::test_harness::Harness::new(scryer_domain::OpticalReadPhase::None);
+        let mut row = h.imports.row.lock().unwrap().clone().expect("an import");
+        row.disc_type = Some(disc);
+        *h.link.optical.lock().unwrap() = vec![super::super::inventory::OpticalWorker {
+            worker_id: row.worker_id.clone(),
+            name: "Drive".into(),
+            off: false,
+            started_at: None,
+            optical: Some(Optical {
+                menu_clips: false,
+                menu_pages: false,
+                resume_reads: false,
+                hold_reads: false,
+                early_previews: false,
+                clip_ranges: false,
+                title_builds: None,
+                contract: OPTICAL_CONTRACT,
+                readers: readers
+                    .iter()
+                    .map(|&(kind, missing)| Reader {
+                        kind,
+                        version: None,
+                        ready: missing == ReaderMissing::None,
+                        missing,
+                        registration: None,
+                        title_read: false,
+                        key_unused: false,
+                    })
+                    .collect(),
+                drives: vec![],
+            }),
+        }];
+        (h, row)
+    }
+
+    #[tokio::test]
+    async fn libdvdcss_comes_first_for_a_dvd_its_worker_reports_it_for() {
+        use OpticalReaderKind::{DvdCss, FreeMkv, MakeMkv};
+        use scryer_transcode_link::checkin::ReaderKind;
+        let ready = (ReaderKind::DvdCss, ReaderMissing::None);
+        let broken = (ReaderKind::DvdCss, ReaderMissing::Executable);
+        let other = (ReaderKind::MakeMkv, ReaderMissing::None);
+        for (disc, readers, first) in [
+            (OpticalDiscType::Dvd, vec![other, ready], true),
+            (OpticalDiscType::Dvd, vec![other, broken], false),
+            (OpticalDiscType::Dvd, vec![other], false),
+            (OpticalDiscType::Dvd, vec![], false),
+            (OpticalDiscType::BluRay, vec![other, ready], false),
+            (OpticalDiscType::Uhd, vec![other, ready], false),
+        ] {
+            let (h, row) = reporting(disc, &readers);
+            let expected = |rest: &[OpticalReaderKind]| {
+                let mut all = if first { vec![DvdCss] } else { vec![] };
+                all.extend_from_slice(rest);
+                all
+            };
+            assert_eq!(
+                h.app.default_optical_readers(&row, true),
+                expected(&[FreeMkv, MakeMkv]),
+                "{disc:?} {readers:?}"
+            );
+            assert_eq!(
+                h.app.default_optical_readers(&row, false),
+                expected(&[FreeMkv]),
+                "{disc:?} {readers:?}"
+            );
+        }
+        // A disc not inspected yet is no DVD.
+        let (h, mut row) = reporting(OpticalDiscType::Dvd, &[ready]);
+        row.disc_type = None;
+        assert_eq!(
+            h.app.default_optical_readers(&row, true),
+            [FreeMkv, MakeMkv]
+        );
+    }
+
+    /// With libdvdcss alone ready, a DVD needs no MakeMKV registration and no
+    /// key file; a Blu-ray is refused for what its own readers miss.
+    #[tokio::test]
+    async fn a_dvd_is_ready_to_read_with_libdvdcss_alone() {
+        use OpticalReaderKind::DvdCss;
+        use scryer_transcode_link::checkin::ReaderKind;
+        let dvdcss = (ReaderKind::DvdCss, ReaderMissing::None);
+        let others = [
+            (ReaderKind::FreeMkv, ReaderMissing::Executable),
+            (ReaderKind::MakeMkv, ReaderMissing::Registration),
+        ];
+        let all = [dvdcss, others[0], others[1]];
+        let refused = |disc, reported: &[_], chosen: Option<OpticalReaderKind>| {
+            let (h, row) = reporting(disc, reported);
+            let readers = chosen.map_or_else(
+                || h.app.default_optical_readers(&row, true),
+                |reader| vec![reader],
+            );
+            h.app
+                .ensure_optical_reader_ready(&row, &readers)
+                .err()
+                .and_then(|error| error.reason())
+        };
+        let unregistered = Some(OpticalReason::ReaderRegistrationRequired.code());
+        let unavailable = Some(OpticalReason::ReaderUnavailable.code());
+        assert_eq!(refused(OpticalDiscType::Dvd, &all, None), None);
+        assert_eq!(refused(OpticalDiscType::Dvd, &all, Some(DvdCss)), None);
+        assert_eq!(refused(OpticalDiscType::Dvd, &others, None), unregistered);
+        assert_eq!(
+            refused(OpticalDiscType::Dvd, &others, Some(DvdCss)),
+            unavailable,
+            "a worker that has libdvdcss says so"
+        );
+        for disc in [OpticalDiscType::BluRay, OpticalDiscType::Uhd] {
+            assert_eq!(refused(disc, &all, None), unregistered, "{disc:?}");
+            assert_eq!(refused(disc, &all, Some(DvdCss)), unavailable, "{disc:?}");
+        }
     }
 }

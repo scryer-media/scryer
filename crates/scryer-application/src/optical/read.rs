@@ -648,8 +648,8 @@ impl AppUseCase {
     /// not possible, or the one the titles it names call for
     /// ([`super::chosen_titles::copy_mode_for`]). A start that names no
     /// titles goes on as the import was read before, and reads the whole disc
-    /// the first time. FreeMKV, when the operator chose it for the disc, reads
-    /// only whole discs.
+    /// the first time. FreeMKV and libdvdcss, when the operator chose one for
+    /// the disc, read only whole discs.
     pub(crate) async fn optical_read_mode(
         &self,
         row: &OpticalImport,
@@ -666,7 +666,7 @@ impl AppUseCase {
             Some(OpticalCopyMode::WholeDisc) => Ok(OpticalCopyMode::WholeDisc),
             None => {
                 let available = self.optical_reads_titles_alone(row)
-                    && row.reader_choice != Some(OpticalReaderKind::FreeMkv);
+                    && row.reader_choice.is_none_or(reads_titles_alone);
                 if !available {
                     return Ok(OpticalCopyMode::WholeDisc);
                 }
@@ -797,7 +797,7 @@ impl AppUseCase {
             .unwrap_or(true);
         let readers = match row.reader_choice {
             Some(reader) => vec![reader],
-            None => default_readers(auto_fallback),
+            None => self.default_optical_readers(row, auto_fallback),
         };
         // The disc once, the titles copied from it once more (the largest
         // title until a selection is confirmed), and the disc once more when
@@ -1103,7 +1103,9 @@ impl AppUseCase {
     /// and without fallback, or go back to the default order with `None`.
     /// Only while a read could be started (`OPTICAL_IMPORT_NOT_READY`
     /// otherwise). Refuses MakeMKV when the import's worker reports its
-    /// registration missing with `OPTICAL_READER_REGISTRATION_REQUIRED`.
+    /// registration missing with `OPTICAL_READER_REGISTRATION_REQUIRED`, and
+    /// libdvdcss for anything but a DVD on a worker that reports it ready
+    /// with `OPTICAL_READER_UNAVAILABLE`.
     pub async fn select_optical_reader(
         &self,
         actor: &User,
@@ -1126,6 +1128,14 @@ impl AppUseCase {
             return Err(AppError::validation_refused(
                 refusal::OpticalReason::ReaderRegistrationRequired,
                 "The worker has no MakeMKV registration.",
+            ));
+        }
+        if reader == Some(OpticalReaderKind::DvdCss)
+            && !self.optical_reads_with_dvdcss(&row.worker_id, row.disc_type)
+        {
+            return Err(AppError::validation_refused(
+                refusal::OpticalReason::ReaderUnavailable,
+                "libdvdcss reads DVDs only, on a worker that has it built in.",
             ));
         }
         let taken = self
@@ -1248,13 +1258,25 @@ fn may_choose_reader(row: &OpticalImport) -> bool {
     }
 }
 
-/// FreeMKV, then MakeMKV when fallback is on, whatever the disc is.
-pub(crate) fn default_readers(auto_fallback: bool) -> Vec<OpticalReaderKind> {
-    if auto_fallback {
-        vec![OpticalReaderKind::FreeMkv, OpticalReaderKind::MakeMkv]
-    } else {
-        vec![OpticalReaderKind::FreeMkv]
+/// Whether `reader` can read chosen titles alone.
+pub(super) fn reads_titles_alone(reader: OpticalReaderKind) -> bool {
+    match reader {
+        OpticalReaderKind::DvdCss | OpticalReaderKind::FreeMkv => false,
+        OpticalReaderKind::MakeMkv => true,
     }
+}
+
+/// libdvdcss first when `with_dvdcss`, which holds only for a DVD on a worker
+/// that has it; then FreeMKV, then MakeMKV when fallback is on.
+pub(crate) fn default_readers(with_dvdcss: bool, auto_fallback: bool) -> Vec<OpticalReaderKind> {
+    [
+        (OpticalReaderKind::DvdCss, with_dvdcss),
+        (OpticalReaderKind::FreeMkv, true),
+        (OpticalReaderKind::MakeMkv, auto_fallback),
+    ]
+    .into_iter()
+    .filter_map(|(reader, used)| used.then_some(reader))
+    .collect()
 }
 
 /// The disc's listing, and the bytes its titles copied from the read need:
@@ -1310,10 +1332,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn makemkv_follows_freemkv_only_with_fallback_on() {
-        use OpticalReaderKind::{FreeMkv, MakeMkv};
-        assert_eq!(default_readers(true), [FreeMkv, MakeMkv]);
-        assert_eq!(default_readers(false), [FreeMkv]);
+    fn the_default_order_is_libdvdcss_freemkv_makemkv() {
+        use OpticalReaderKind::{DvdCss, FreeMkv, MakeMkv};
+        assert_eq!(default_readers(false, true), [FreeMkv, MakeMkv]);
+        assert_eq!(default_readers(false, false), [FreeMkv]);
+        assert_eq!(default_readers(true, true), [DvdCss, FreeMkv, MakeMkv]);
+        assert_eq!(default_readers(true, false), [DvdCss, FreeMkv]);
     }
 
     /// A disc is read again from its finished read only for the library

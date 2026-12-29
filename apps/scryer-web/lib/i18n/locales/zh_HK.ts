@@ -16099,7 +16099,7 @@ const zh_HK: LocaleDictionary = {
     "關閉時不會列出任何光碟機，亦無法讀取任何光碟。",
   "optical.settings.autoFallback": "改用 MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "FreeMKV 無法讀取光碟時，擁有 MakeMKV 註冊的工作節點會自行嘗試 MakeMKV。",
+    "其他讀取程式都無法讀取光碟時，擁有 MakeMKV 註冊的工作節點會自行嘗試 MakeMKV。",
   "optical.settings.ejectAfterRead": "讀取後彈出",
   "optical.settings.ejectAfterReadHelp": "光碟成功讀取後打開托盤。",
   "optical.workerDrives": "光碟機",
@@ -16130,7 +16130,8 @@ const zh_HK: LocaleDictionary = {
     "由於此光碟受複製保護，光碟機拒絕讀取其資訊檔案。",
   "optical.refusal.discFormatUnsupported": "不支援此光碟格式。",
   "optical.refusal.navigationTooLarge": "光碟的導覽檔案太大，無法讀取。",
-  "optical.refusal.readerUnavailable": "工作節點上沒有可用的光碟讀取器。",
+  "optical.refusal.readerUnavailable":
+    "用於本次讀取的讀取程式在工作節點上尚未就緒，或無法讀取此光碟。",
   "optical.refusal.readerKeysMissing":
     "FreeMKV 無法解密此光碟。請用已註冊的 MakeMKV 讀取；如果是 Blu-ray，也可以為 FreeMKV 提供密鑰檔案。",
   "optical.refusal.readerRegistrationRequired":
@@ -16344,6 +16345,7 @@ const zh_HK: LocaleDictionary = {
   "optical.action.review": "審閱",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss（內置，用於 DVD）",
   "optical.reader.makemkvNetwork":
     "MakeMKV 執行時會透過網絡聯絡其開發商，Scryer 無法關閉此行為。",
   "optical.place.worker":
@@ -16584,6 +16586,15 @@ const zh_HK: LocaleDictionary = {
   "optical.cause.noEnd": "讀取程式停止時沒有說明結果。",
   "optical.cause.noTree": "讀取程式已結束，但沒有留下可用的光碟副本。",
   "optical.cause.imageNotUnpacked": "工作節點無法解開讀取程式製作的光碟副本。",
+  "optical.cause.dvdNotOpened": "libdvdcss 無法開啟此光碟。",
+  "optical.cause.dvdKeyNotFound": "libdvdcss 找不到此光碟影片的密鑰。",
+  "optical.cause.dvdStillScrambled": "libdvdcss 讀取的部分影片仍處於加密狀態。",
+  "optical.cause.dvdKeyWrong": "libdvdcss 找到的密鑰與此光碟的影片不符。",
+  "optical.cause.dvdNotPlaced":
+    "光碟沒有說明其全部影片所在的位置，因此 libdvdcss 無法讀取。",
+  "optical.cause.dvdSectorNotRead": "libdvdcss 無法讀取此光碟的部分影片。",
+  "optical.cause.dvdChecksFailed":
+    "libdvdcss 已讀取光碟，但影片未通過檢查，因此沒有傳送任何內容。",
   "optical.cause.scanTimedOut": "列出光碟標題耗時過長。",
   "optical.cause.scanTooLarge": "MakeMKV 給出的光碟標題清單過大或不完整。",
   "optical.cause.fileNotReported": "讀取程式始終沒有報告光碟的某個檔案已複製。",
@@ -16632,7 +16643,7 @@ const zh_HK: LocaleDictionary = {
   "optical.read.readerLabel": "下次讀取使用的讀取器",
   "optical.read.readerAutomatic": "自動",
   "optical.read.readerAutomaticHelp":
-    "先用 FreeMKV，開啟自動後備時再用 MakeMKV。",
+    "對於 DVD，工作節點有 libdvdcss 時先用它。然後用 FreeMKV，開啟自動後備時再用 MakeMKV。",
   "optical.read.readerAlone": "只使用此讀取器，不轉用其他。",
   "optical.read.again": "重新讀取",
   "optical.attempt.of": "第 {{attempt}} 次嘗試，共 {{most}} 次",

@@ -6352,16 +6352,16 @@ version = "0.24.1"
 
 [[package]]
 name = "scryer-transcode-command"
-version = "0.2.6"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=47afbaa7f5b0255a05dbda8af7ffaedeeb15c253#47afbaa7f5b0255a05dbda8af7ffaedeeb15c253"
+version = "0.2.7"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=b8f1214e5c2299e9b87837026156aeceefd8501d#b8f1214e5c2299e9b87837026156aeceefd8501d"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "scryer-transcode-link"
-version = "0.2.6"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=47afbaa7f5b0255a05dbda8af7ffaedeeb15c253#47afbaa7f5b0255a05dbda8af7ffaedeeb15c253"
+version = "0.2.7"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=b8f1214e5c2299e9b87837026156aeceefd8501d#b8f1214e5c2299e9b87837026156aeceefd8501d"
 dependencies = [
  "aws-lc-rs",
  "base64-simd",
@@ -6384,8 +6384,8 @@ dependencies = [
 
 [[package]]
 name = "scryer-transcode-run"
-version = "0.2.6"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=47afbaa7f5b0255a05dbda8af7ffaedeeb15c253#47afbaa7f5b0255a05dbda8af7ffaedeeb15c253"
+version = "0.2.7"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=b8f1214e5c2299e9b87837026156aeceefd8501d#b8f1214e5c2299e9b87837026156aeceefd8501d"
 dependencies = [
  "anyhow",
  "crc-turbo 1.13.1",

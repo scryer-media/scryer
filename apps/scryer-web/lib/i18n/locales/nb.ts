@@ -17883,7 +17883,7 @@ const nb: LocaleDictionary = {
     "Så lenge dette er av, vises ingen stasjon, og ingen plate kan leses.",
   "optical.settings.autoFallback": "Fall tilbake på MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "Når FreeMKV ikke kan lese en plate, prøver en arbeider med MakeMKV-registrering MakeMKV på egen hånd.",
+    "Når ingen annen leser kan lese en plate, prøver en arbeider med MakeMKV-registrering MakeMKV på egen hånd.",
   "optical.settings.ejectAfterRead": "Løs ut etter lesing",
   "optical.settings.ejectAfterReadHelp":
     "Åpne skuffen når en plate er lest uten feil.",
@@ -17919,7 +17919,7 @@ const nb: LocaleDictionary = {
   "optical.refusal.navigationTooLarge":
     "Navigasjonsfilene på platen er for store til å leses.",
   "optical.refusal.readerUnavailable":
-    "Ingen platelesere er tilgjengelige på arbeideren.",
+    "Leseren for denne lesingen er ikke klar på arbeideren, eller den kan ikke lese denne platen.",
   "optical.refusal.readerKeysMissing":
     "FreeMKV kan ikke dekryptere denne platen. Les den med en registrert MakeMKV, eller gi FreeMKV en nøkkelfil hvis det er en Blu-ray.",
   "optical.refusal.readerRegistrationRequired":
@@ -18183,6 +18183,7 @@ const nb: LocaleDictionary = {
   "optical.action.review": "Gå gjennom",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss (innebygd, DVD-er)",
   "optical.reader.makemkvNetwork":
     "MakeMKV kontakter leverandøren sin over nettverket når det kjører, og Scryer kan ikke slå det av.",
   "optical.place.worker":
@@ -18455,6 +18456,19 @@ const nb: LocaleDictionary = {
     "Leseren ble ferdig, men etterlot ingen brukbar kopi av platen.",
   "optical.cause.imageNotUnpacked":
     "Arbeideren kunne ikke pakke ut leserens kopi av platen.",
+  "optical.cause.dvdNotOpened": "libdvdcss kunne ikke åpne denne platen.",
+  "optical.cause.dvdKeyNotFound":
+    "libdvdcss fant ikke nøkkelen til videoen på denne platen.",
+  "optical.cause.dvdStillScrambled":
+    "En del av videoen libdvdcss leste, var fortsatt kryptert.",
+  "optical.cause.dvdKeyWrong":
+    "Nøkkelen libdvdcss fant, passer ikke til videoen på denne platen.",
+  "optical.cause.dvdNotPlaced":
+    "Platen oppgir ikke hvor all videoen ligger, så libdvdcss kunne ikke lese den.",
+  "optical.cause.dvdSectorNotRead":
+    "libdvdcss kunne ikke lese en del av videoen på denne platen.",
+  "optical.cause.dvdChecksFailed":
+    "libdvdcss leste platen, men videoen besto ikke kontrollen, og ingenting ble sendt.",
   "optical.cause.scanTimedOut":
     "Det tok for lang tid å liste opp platens titler.",
   "optical.cause.scanTooLarge":
@@ -18518,7 +18532,7 @@ const nb: LocaleDictionary = {
   "optical.read.readerLabel": "Leser for neste lesing",
   "optical.read.readerAutomatic": "Automatisk",
   "optical.read.readerAutomaticHelp":
-    "FreeMKV først, deretter MakeMKV når automatisk reserve er på.",
+    "For en DVD først libdvdcss når arbeideren har den. Deretter FreeMKV og så MakeMKV når automatisk reserve er på.",
   "optical.read.readerAlone": "Bare denne leseren brukes, uten reserve.",
   "optical.read.again": "Les på nytt",
   "optical.attempt.of": "Forsøk {{attempt}} av {{most}}",

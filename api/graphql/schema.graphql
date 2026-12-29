@@ -28268,7 +28268,9 @@ type MutationRoot {
 	fallback, or go back to the default order when `reader` is omitted.
 	Only while no read is queued or running (`OPTICAL_IMPORT_NOT_READY`
 	otherwise). MakeMKV is refused while the import's worker lacks its
-	registration with `OPTICAL_READER_REGISTRATION_REQUIRED`.
+	registration with `OPTICAL_READER_REGISTRATION_REQUIRED`. libdvdcss is
+	refused for anything but a DVD in a drive of a worker that reports it
+	ready with `OPTICAL_READER_UNAVAILABLE`.
 	"""
 	selectOpticalReader(
 		"""
@@ -32082,7 +32084,8 @@ type OpticalReadCause {
 	"""
 	message: Long
 	"""
-	The error code of the reader's library.
+	The error code of the reader's library, or of the worker's system
+	where the kind says so.
 	"""
 	error: Long
 	"""
@@ -32193,6 +32196,37 @@ enum OpticalReadCauseKind {
 	The files of the reader's disc image could not be written to the worker's scratch.
 	"""
 	READ_IMAGE_NOT_UNPACKED
+	"""
+	libdvdcss could not open the DVD; `error` is the system's code, when it
+	gave one.
+	"""
+	READ_DVD_NOT_OPENED
+	"""
+	libdvdcss found no key for a part of the DVD's video.
+	"""
+	READ_DVD_KEY_NOT_FOUND
+	"""
+	A sector libdvdcss read is still scrambled.
+	"""
+	READ_DVD_STILL_SCRAMBLED
+	"""
+	The key libdvdcss found does not unscramble the DVD's video.
+	"""
+	READ_DVD_KEY_WRONG
+	"""
+	The DVD's file system does not say where all of its video lies.
+	"""
+	READ_DVD_NOT_PLACED
+	"""
+	libdvdcss could not read a sector of the DVD's video; `error` is the
+	system's code, when it gave one.
+	"""
+	READ_DVD_SECTOR_NOT_READ
+	"""
+	libdvdcss read everything, and the titles' sectors failed their check;
+	nothing was sent.
+	"""
+	READ_DVD_CHECKS_FAILED
 	"""
 	Listing the disc's titles ran past its time bound.
 	"""
@@ -32493,6 +32527,10 @@ A program that reads a disc's streams.
 """
 enum OpticalReaderKind {
 	"""
+	libdvdcss, built into the worker: DVDs only.
+	"""
+	DVD_CSS
+	"""
 	FreeMKV.
 	"""
 	FREE_MKV
@@ -32716,8 +32754,8 @@ type OpticalSettings {
 	"""
 	enabled: Boolean!
 	"""
-	Whether a worker falls back to MakeMKV by itself when FreeMKV cannot
-	read a disc and a MakeMKV registration is present.
+	Whether a worker falls back to MakeMKV by itself when no reader before
+	it can read a disc and a MakeMKV registration is present.
 	"""
 	autoFallback: Boolean!
 	"""

@@ -16075,7 +16075,7 @@ const zh_CN: LocaleDictionary = {
   "optical.settings.enabledHelp": "关闭时不列出任何光驱，也无法读取任何光盘。",
   "optical.settings.autoFallback": "回退到 MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "FreeMKV 无法读取光盘时，拥有 MakeMKV 注册的工作节点会自行尝试 MakeMKV。",
+    "其他读取程序都无法读取光盘时，拥有 MakeMKV 注册的工作节点会自行尝试 MakeMKV。",
   "optical.settings.ejectAfterRead": "读取后弹出",
   "optical.settings.ejectAfterReadHelp": "光盘读取成功后打开托盘。",
   "optical.workerDrives": "光驱",
@@ -16106,7 +16106,8 @@ const zh_CN: LocaleDictionary = {
     "由于此光盘受复制保护，光驱拒绝读取其信息文件。",
   "optical.refusal.discFormatUnsupported": "不支持此光盘格式。",
   "optical.refusal.navigationTooLarge": "光盘的导航文件太大，无法读取。",
-  "optical.refusal.readerUnavailable": "工作节点上没有可用的光盘读取器。",
+  "optical.refusal.readerUnavailable":
+    "用于本次读取的读取程序在工作节点上尚未就绪，或无法读取此光盘。",
   "optical.refusal.readerKeysMissing":
     "FreeMKV 无法解密此光盘。请用已注册的 MakeMKV 读取；如果是 Blu-ray，也可以为 FreeMKV 提供密钥文件。",
   "optical.refusal.readerRegistrationRequired":
@@ -16322,6 +16323,7 @@ const zh_CN: LocaleDictionary = {
   "optical.action.review": "审核",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss（内置，用于 DVD）",
   "optical.reader.makemkvNetwork":
     "MakeMKV 运行时会通过网络联系其开发商，Scryer 无法关闭此行为。",
   "optical.place.worker":
@@ -16565,6 +16567,15 @@ const zh_CN: LocaleDictionary = {
   "optical.cause.noEnd": "读取程序停止时没有说明结果。",
   "optical.cause.noTree": "读取程序已结束，但没有留下可用的光盘副本。",
   "optical.cause.imageNotUnpacked": "工作节点无法解包读取程序生成的光盘副本。",
+  "optical.cause.dvdNotOpened": "libdvdcss 无法打开此光盘。",
+  "optical.cause.dvdKeyNotFound": "libdvdcss 找不到此光盘视频的密钥。",
+  "optical.cause.dvdStillScrambled": "libdvdcss 读取的部分视频仍处于加密状态。",
+  "optical.cause.dvdKeyWrong": "libdvdcss 找到的密钥与此光盘的视频不匹配。",
+  "optical.cause.dvdNotPlaced":
+    "光盘没有说明其全部视频所在的位置，因此 libdvdcss 无法读取。",
+  "optical.cause.dvdSectorNotRead": "libdvdcss 无法读取此光盘的部分视频。",
+  "optical.cause.dvdChecksFailed":
+    "libdvdcss 已读取光盘，但视频未通过检查，因此没有发送任何内容。",
   "optical.cause.scanTimedOut": "列出光盘标题耗时过长。",
   "optical.cause.scanTooLarge": "MakeMKV 给出的光盘标题列表过大或不完整。",
   "optical.cause.fileNotReported": "读取程序始终没有报告光盘的某个文件已复制。",
@@ -16613,7 +16624,7 @@ const zh_CN: LocaleDictionary = {
   "optical.read.readerLabel": "下次读取使用的读取器",
   "optical.read.readerAutomatic": "自动",
   "optical.read.readerAutomaticHelp":
-    "先用 FreeMKV，开启自动回退时再用 MakeMKV。",
+    "对于 DVD，工作节点有 libdvdcss 时先用它。然后用 FreeMKV，开启自动回退时再用 MakeMKV。",
   "optical.read.readerAlone": "只使用此读取器，不回退。",
   "optical.read.again": "重新读取",
   "optical.attempt.of": "第 {{attempt}} 次尝试，共 {{most}} 次",

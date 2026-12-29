@@ -17591,7 +17591,7 @@ const tr: LocaleDictionary = {
     "Kapalıyken hiçbir sürücü listelenmez ve hiçbir disk okunamaz.",
   "optical.settings.autoFallback": "MakeMKV'ye geri dön",
   "optical.settings.autoFallbackHelp":
-    "FreeMKV bir diski okuyamadığında, MakeMKV kaydı olan bir çalışan MakeMKV'yi kendiliğinden dener.",
+    "Başka hiçbir okuyucu bir diski okuyamadığında, MakeMKV kaydı olan bir çalışan MakeMKV'yi kendiliğinden dener.",
   "optical.settings.ejectAfterRead": "Okuduktan sonra çıkar",
   "optical.settings.ejectAfterReadHelp":
     "Bir disk başarıyla okunduğunda tepsiyi aç.",
@@ -17626,7 +17626,7 @@ const tr: LocaleDictionary = {
   "optical.refusal.navigationTooLarge":
     "Diskin gezinme dosyaları okunamayacak kadar büyük.",
   "optical.refusal.readerUnavailable":
-    "Çalışanda kullanılabilir disk okuyucu yok.",
+    "Bu okuma için kullanılacak okuyucu çalışanda hazır değil veya bu diski okuyamıyor.",
   "optical.refusal.readerKeysMissing":
     "FreeMKV bu diskin şifresini çözemiyor. Diski kayıtlı bir MakeMKV ile okuyun veya Blu-ray ise FreeMKV'ye bir anahtar dosyası verin.",
   "optical.refusal.readerRegistrationRequired":
@@ -17883,6 +17883,7 @@ const tr: LocaleDictionary = {
   "optical.action.review": "İncele",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss (yerleşik, DVD'ler)",
   "optical.reader.makemkvNetwork":
     "MakeMKV çalışırken ağ üzerinden üreticisiyle iletişim kurar ve Scryer bunu kapatamaz.",
   "optical.place.worker":
@@ -18150,6 +18151,19 @@ const tr: LocaleDictionary = {
     "Okuyucu bitirdi ancak diskin kullanılabilir bir kopyasını bırakmadı.",
   "optical.cause.imageNotUnpacked":
     "Çalışan, okuyucunun oluşturduğu disk kopyasını açamadı.",
+  "optical.cause.dvdNotOpened": "libdvdcss bu diski açamadı.",
+  "optical.cause.dvdKeyNotFound":
+    "libdvdcss bu diskin videosu için anahtarı bulamadı.",
+  "optical.cause.dvdStillScrambled":
+    "libdvdcss'in okuduğu videonun bir bölümü hâlâ şifreliydi.",
+  "optical.cause.dvdKeyWrong":
+    "libdvdcss'in bulduğu anahtar bu diskin videosuna uymuyor.",
+  "optical.cause.dvdNotPlaced":
+    "Disk, videosunun tamamının nerede olduğunu belirtmiyor, bu yüzden libdvdcss onu okuyamadı.",
+  "optical.cause.dvdSectorNotRead":
+    "libdvdcss bu diskin videosunun bir bölümünü okuyamadı.",
+  "optical.cause.dvdChecksFailed":
+    "libdvdcss diski okudu, ancak video denetimden geçemedi ve hiçbir şey gönderilmedi.",
   "optical.cause.scanTimedOut":
     "Diskin başlıklarını listelemek çok uzun sürdü.",
   "optical.cause.scanTooLarge":
@@ -18209,7 +18223,7 @@ const tr: LocaleDictionary = {
   "optical.read.readerLabel": "Sonraki okuma için okuyucu",
   "optical.read.readerAutomatic": "Otomatik",
   "optical.read.readerAutomaticHelp":
-    "Önce FreeMKV, otomatik geçiş açıksa ardından MakeMKV.",
+    "DVD için, çalışanda varsa önce libdvdcss. Sonra FreeMKV, otomatik geçiş açıksa ardından MakeMKV.",
   "optical.read.readerAlone": "Yalnızca bu okuyucu kullanılır, geçiş yapılmaz.",
   "optical.read.again": "Yeniden oku",
   "optical.attempt.of": "Deneme {{attempt}} / {{most}}",

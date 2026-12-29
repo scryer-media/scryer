@@ -17905,7 +17905,7 @@ const hu: LocaleDictionary = {
     "Amíg ki van kapcsolva, egy meghajtó sem jelenik meg, és lemez sem olvasható.",
   "optical.settings.autoFallback": "Visszalépés MakeMKV-re",
   "optical.settings.autoFallbackHelp":
-    "Ha a FreeMKV nem tud beolvasni egy lemezt, a MakeMKV-regisztrációval rendelkező feldolgozó magától megpróbálja a MakeMKV-t.",
+    "Ha egyetlen másik olvasó sem tud beolvasni egy lemezt, a MakeMKV-regisztrációval rendelkező feldolgozó magától megpróbálja a MakeMKV-t.",
   "optical.settings.ejectAfterRead": "Kiadás olvasás után",
   "optical.settings.ejectAfterReadHelp":
     "A tálca kinyitása, miután egy lemez sikeresen beolvasásra került.",
@@ -17942,7 +17942,7 @@ const hu: LocaleDictionary = {
   "optical.refusal.navigationTooLarge":
     "A lemez navigációs fájljai túl nagyok a beolvasáshoz.",
   "optical.refusal.readerUnavailable":
-    "A feldolgozón nem érhető el lemezolvasó.",
+    "Az ehhez az olvasáshoz tartozó olvasó nem áll készen a feldolgozón, vagy nem tudja beolvasni ezt a lemezt.",
   "optical.refusal.readerKeysMissing":
     "A FreeMKV nem tudja visszafejteni ezt a lemezt. Olvassa be regisztrált MakeMKV-vel, vagy Blu-ray esetén adjon kulcsfájlt a FreeMKV-nek.",
   "optical.refusal.readerRegistrationRequired":
@@ -18210,6 +18210,7 @@ const hu: LocaleDictionary = {
   "optical.action.review": "Áttekintés",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss (beépített, DVD-k)",
   "optical.reader.makemkvNetwork":
     "A MakeMKV futás közben a hálózaton keresztül kapcsolatba lép a gyártójával, és ezt a Scryer nem tudja kikapcsolni.",
   "optical.place.worker":
@@ -18484,6 +18485,19 @@ const hu: LocaleDictionary = {
     "Az olvasó végzett, de nem hagyott használható másolatot a lemezről.",
   "optical.cause.imageNotUnpacked":
     "A feldolgozó nem tudta kicsomagolni az olvasó által készített lemezmásolatot.",
+  "optical.cause.dvdNotOpened": "A libdvdcss nem tudta megnyitni ezt a lemezt.",
+  "optical.cause.dvdKeyNotFound":
+    "A libdvdcss nem találta meg a lemez videójának kulcsát.",
+  "optical.cause.dvdStillScrambled":
+    "A libdvdcss által beolvasott videó egy része még titkosított volt.",
+  "optical.cause.dvdKeyWrong":
+    "A libdvdcss által talált kulcs nem illik a lemez videójához.",
+  "optical.cause.dvdNotPlaced":
+    "A lemez nem adja meg, hol található az összes videója, ezért a libdvdcss nem tudta beolvasni.",
+  "optical.cause.dvdSectorNotRead":
+    "A libdvdcss nem tudta beolvasni a lemez videójának egy részét.",
+  "optical.cause.dvdChecksFailed":
+    "A libdvdcss beolvasta a lemezt, de a videó nem ment át az ellenőrzésen, ezért semmi sem lett elküldve.",
   "optical.cause.scanTimedOut":
     "A lemez címeinek listázása túl sokáig tartott.",
   "optical.cause.scanTooLarge":
@@ -18548,7 +18562,7 @@ const hu: LocaleDictionary = {
   "optical.read.readerLabel": "Olvasó a következő olvasáshoz",
   "optical.read.readerAutomatic": "Automatikus",
   "optical.read.readerAutomaticHelp":
-    "Először FreeMKV, majd MakeMKV, ha az automatikus váltás be van kapcsolva.",
+    "DVD esetén először a libdvdcss, ha a feldolgozón megvan. Utána a FreeMKV, majd a MakeMKV, ha az automatikus váltás be van kapcsolva.",
   "optical.read.readerAlone": "Csak ez az olvasó fut, váltás nélkül.",
   "optical.read.again": "Újraolvasás",
   "optical.attempt.of": "{{attempt}}. próbálkozás, legfeljebb {{most}}",

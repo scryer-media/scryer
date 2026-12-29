@@ -18033,7 +18033,7 @@ const ru: LocaleDictionary = {
     "Пока это выключено, приводы не показываются и диски не читаются.",
   "optical.settings.autoFallback": "Переходить на MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "Если FreeMKV не может прочитать диск, обработчик с регистрацией MakeMKV сам пробует MakeMKV.",
+    "Если никакая другая программа чтения не может прочитать диск, обработчик с регистрацией MakeMKV сам пробует MakeMKV.",
   "optical.settings.ejectAfterRead": "Извлекать после чтения",
   "optical.settings.ejectAfterReadHelp":
     "Открывать лоток, когда диск успешно прочитан.",
@@ -18070,7 +18070,7 @@ const ru: LocaleDictionary = {
   "optical.refusal.navigationTooLarge":
     "Файлы навигации диска слишком велики для чтения.",
   "optical.refusal.readerUnavailable":
-    "На обработчике нет доступной программы чтения дисков.",
+    "Программа для этого чтения не готова на обработчике или не может прочитать этот диск.",
   "optical.refusal.readerKeysMissing":
     "FreeMKV не может расшифровать этот диск. Прочитайте его с помощью зарегистрированного MakeMKV или, если это Blu-ray, дайте FreeMKV файл ключей.",
   "optical.refusal.readerRegistrationRequired":
@@ -18335,6 +18335,7 @@ const ru: LocaleDictionary = {
   "optical.action.review": "Проверить",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss (встроенная, DVD)",
   "optical.reader.makemkvNetwork":
     "MakeMKV при запуске связывается со своим разработчиком по сети, и Scryer не может это отключить.",
   "optical.place.worker":
@@ -18610,6 +18611,19 @@ const ru: LocaleDictionary = {
     "Программа чтения завершила работу, но не оставила пригодной копии диска.",
   "optical.cause.imageNotUnpacked":
     "Обработчик не смог распаковать копию диска, созданную программой чтения.",
+  "optical.cause.dvdNotOpened": "libdvdcss не удалось открыть этот диск.",
+  "optical.cause.dvdKeyNotFound":
+    "libdvdcss не удалось найти ключ к видео на этом диске.",
+  "optical.cause.dvdStillScrambled":
+    "Часть видео, прочитанного libdvdcss, осталась зашифрованной.",
+  "optical.cause.dvdKeyWrong":
+    "Ключ, найденный libdvdcss, не подходит к видео на этом диске.",
+  "optical.cause.dvdNotPlaced":
+    "На диске не указано, где находится всё его видео, поэтому libdvdcss не удалось его прочитать.",
+  "optical.cause.dvdSectorNotRead":
+    "libdvdcss не удалось прочитать часть видео на этом диске.",
+  "optical.cause.dvdChecksFailed":
+    "libdvdcss прочитала диск, но видео не прошло проверку, и ничего не было отправлено.",
   "optical.cause.scanTimedOut":
     "Составление списка заголовков диска заняло слишком много времени.",
   "optical.cause.scanTooLarge":
@@ -18675,7 +18689,7 @@ const ru: LocaleDictionary = {
   "optical.read.readerLabel": "Считыватель для следующего чтения",
   "optical.read.readerAutomatic": "Автоматически",
   "optical.read.readerAutomaticHelp":
-    "Сначала FreeMKV, затем MakeMKV, если автоматическое переключение включено.",
+    "Для DVD сначала libdvdcss, если она есть у обработчика. Затем FreeMKV, а после него MakeMKV, если автоматическое переключение включено.",
   "optical.read.readerAlone":
     "Используется только этот считыватель, без переключения.",
   "optical.read.again": "Прочитать ещё раз",

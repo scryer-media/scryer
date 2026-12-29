@@ -18245,7 +18245,7 @@ const fr: LocaleDictionary = {
     "Tant que c'est désactivé, aucun lecteur n'est affiché et aucun disque ne peut être lu.",
   "optical.settings.autoFallback": "Basculer sur MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "Quand FreeMKV ne peut pas lire un disque, un worker disposant d'un enregistrement MakeMKV essaie MakeMKV de lui-même.",
+    "Quand aucun autre programme de lecture ne peut lire un disque, un worker disposant d'un enregistrement MakeMKV essaie MakeMKV de lui-même.",
   "optical.settings.ejectAfterRead": "Éjecter après la lecture",
   "optical.settings.ejectAfterReadHelp":
     "Ouvrir le tiroir une fois le disque lu avec succès.",
@@ -18283,7 +18283,7 @@ const fr: LocaleDictionary = {
   "optical.refusal.navigationTooLarge":
     "Les fichiers de navigation du disque sont trop volumineux pour être lus.",
   "optical.refusal.readerUnavailable":
-    "Aucun lecteur de disque logiciel n'est disponible sur le worker.",
+    "Le programme de lecture prévu pour cette lecture n'est pas prêt sur le worker ou ne peut pas lire ce disque.",
   "optical.refusal.readerKeysMissing":
     "FreeMKV ne peut pas déchiffrer ce disque. Lisez-le avec un MakeMKV enregistré ou, pour un Blu-ray, donnez un fichier de clés à FreeMKV.",
   "optical.refusal.readerRegistrationRequired":
@@ -18559,6 +18559,7 @@ const fr: LocaleDictionary = {
   "optical.action.review": "Vérifier",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss (intégré, DVD)",
   "optical.reader.makemkvNetwork":
     "MakeMKV contacte son éditeur par le réseau lorsqu'il s'exécute, et Scryer ne peut pas le désactiver.",
   "optical.place.worker":
@@ -18838,6 +18839,19 @@ const fr: LocaleDictionary = {
     "Le programme de lecture a terminé, mais n'a laissé aucune copie utilisable du disque.",
   "optical.cause.imageNotUnpacked":
     "Le worker n'a pas pu extraire les fichiers de la copie du disque faite par le programme de lecture.",
+  "optical.cause.dvdNotOpened": "libdvdcss n'a pas pu ouvrir ce disque.",
+  "optical.cause.dvdKeyNotFound":
+    "libdvdcss n'a pas pu trouver la clé de la vidéo de ce disque.",
+  "optical.cause.dvdStillScrambled":
+    "Une partie de la vidéo lue par libdvdcss était encore chiffrée.",
+  "optical.cause.dvdKeyWrong":
+    "La clé trouvée par libdvdcss ne correspond pas à la vidéo de ce disque.",
+  "optical.cause.dvdNotPlaced":
+    "Le disque n'indique pas où se trouve toute sa vidéo, libdvdcss n'a donc pas pu le lire.",
+  "optical.cause.dvdSectorNotRead":
+    "libdvdcss n'a pas pu lire une partie de la vidéo de ce disque.",
+  "optical.cause.dvdChecksFailed":
+    "libdvdcss a lu le disque, mais la vidéo n'a pas passé la vérification et rien n'a été envoyé.",
   "optical.cause.scanTimedOut":
     "Le relevé des titres du disque a pris trop de temps.",
   "optical.cause.scanTooLarge":
@@ -18907,7 +18921,7 @@ const fr: LocaleDictionary = {
   "optical.read.readerLabel": "Programme de lecture pour la prochaine lecture",
   "optical.read.readerAutomatic": "Automatique",
   "optical.read.readerAutomaticHelp":
-    "FreeMKV d'abord, puis MakeMKV quand le repli automatique est activé.",
+    "Pour un DVD, libdvdcss d'abord si le worker en dispose. Ensuite FreeMKV, puis MakeMKV quand le repli automatique est activé.",
   "optical.read.readerAlone":
     "Seul ce programme de lecture est utilisé, sans repli.",
   "optical.read.again": "Relire",

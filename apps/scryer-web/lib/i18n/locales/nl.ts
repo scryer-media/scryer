@@ -17946,7 +17946,7 @@ const nl: LocaleDictionary = {
     "Zolang dit uit staat, wordt geen station getoond en kan geen schijf worden gelezen.",
   "optical.settings.autoFallback": "Terugvallen op MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "Als FreeMKV een schijf niet kan lezen, probeert een worker met een MakeMKV-registratie zelf MakeMKV.",
+    "Als geen andere lezer een schijf kan lezen, probeert een worker met een MakeMKV-registratie zelf MakeMKV.",
   "optical.settings.ejectAfterRead": "Uitwerpen na het lezen",
   "optical.settings.ejectAfterReadHelp":
     "De lade openen zodra een schijf goed is gelezen.",
@@ -17984,7 +17984,7 @@ const nl: LocaleDictionary = {
   "optical.refusal.navigationTooLarge":
     "De navigatiebestanden van de schijf zijn te groot om te lezen.",
   "optical.refusal.readerUnavailable":
-    "Er is geen schijflezer beschikbaar op de worker.",
+    "De lezer voor deze leesbeurt is niet gereed op de worker of kan deze schijf niet lezen.",
   "optical.refusal.readerKeysMissing":
     "FreeMKV kan deze schijf niet ontsleutelen. Lees de schijf met een geregistreerde MakeMKV, of geef FreeMKV bij een Blu-ray een sleutelbestand.",
   "optical.refusal.readerRegistrationRequired":
@@ -18253,6 +18253,7 @@ const nl: LocaleDictionary = {
   "optical.action.review": "Beoordelen",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss (ingebouwd, dvd's)",
   "optical.reader.makemkvNetwork":
     "MakeMKV neemt tijdens het draaien via het netwerk contact op met de leverancier, en Scryer kan dat niet uitschakelen.",
   "optical.place.worker":
@@ -18526,6 +18527,19 @@ const nl: LocaleDictionary = {
     "De lezer was klaar, maar liet geen bruikbare kopie van de schijf achter.",
   "optical.cause.imageNotUnpacked":
     "De worker kon de kopie van de schijf die de lezer maakte niet uitpakken.",
+  "optical.cause.dvdNotOpened": "libdvdcss kon deze schijf niet openen.",
+  "optical.cause.dvdKeyNotFound":
+    "libdvdcss kon de sleutel voor de video van deze schijf niet vinden.",
+  "optical.cause.dvdStillScrambled":
+    "Een deel van de video die libdvdcss las, was nog versleuteld.",
+  "optical.cause.dvdKeyWrong":
+    "De sleutel die libdvdcss vond, past niet bij de video van deze schijf.",
+  "optical.cause.dvdNotPlaced":
+    "De schijf geeft niet aan waar al haar video staat, dus libdvdcss kon haar niet lezen.",
+  "optical.cause.dvdSectorNotRead":
+    "libdvdcss kon een deel van de video van deze schijf niet lezen.",
+  "optical.cause.dvdChecksFailed":
+    "libdvdcss heeft de schijf gelezen, maar de video doorstond de controle niet en er is niets verzonden.",
   "optical.cause.scanTimedOut":
     "Het opsommen van de titels van de schijf duurde te lang.",
   "optical.cause.scanTooLarge":
@@ -18595,7 +18609,7 @@ const nl: LocaleDictionary = {
   "optical.read.readerLabel": "Lezer voor de volgende keer lezen",
   "optical.read.readerAutomatic": "Automatisch",
   "optical.read.readerAutomaticHelp":
-    "Eerst FreeMKV, daarna MakeMKV als automatisch terugvallen aan staat.",
+    "Voor een dvd eerst libdvdcss als de worker die heeft. Daarna FreeMKV en vervolgens MakeMKV als automatisch terugvallen aan staat.",
   "optical.read.readerAlone":
     "Alleen deze lezer wordt gebruikt, zonder terugvallen.",
   "optical.read.again": "Opnieuw lezen",

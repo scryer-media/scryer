@@ -276,6 +276,8 @@ pub(crate) struct PreviewLink {
     pub(crate) calls: Mutex<Vec<PreviewCall>>,
     /// The workers that say they are paused on their machine.
     pub(crate) paused: Mutex<Vec<String>>,
+    /// What the workers report of their disc reading.
+    pub(crate) optical: Mutex<Vec<crate::optical::inventory::OpticalWorker>>,
 }
 
 /// `workers` connected, each saying it is paused on its machine.
@@ -318,6 +320,10 @@ impl TranscodeWorkerConnections for PreviewLink {
 
     fn disc_and_menu_workers(&self) -> Vec<String> {
         self.workers.lock().unwrap().clone()
+    }
+
+    fn optical_workers(&self) -> Vec<crate::optical::inventory::OpticalWorker> {
+        self.optical.lock().unwrap().clone()
     }
 
     fn start_optical_preview(
