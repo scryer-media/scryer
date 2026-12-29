@@ -10074,6 +10074,8 @@ const ja: LocaleDictionary = {
   "status.requestSubmitted": "{{name}} のリクエストを送信しました。",
   "status.queueSuccess": "{{name}}をキューに追加しました",
   "status.primaryMovieFileUpdated": "プライマリ映画ファイルを更新しました",
+  "status.primaryEpisodeFileUpdated":
+    "プライマリエピソードファイルを更新しました",
   "status.blocklistEntryCleared": "ブロックされたリリースを削除しました",
   "status.episodeFilesDeleteQueued":
     "{{count}} 個のエピソードファイルの削除をキューに追加しました",

@@ -10344,6 +10344,7 @@ const el: LocaleDictionary = {
   "status.requestSubmitted": "Υποβλήθηκε αίτημα: {{name}}.",
   "status.queueSuccess": "Στην ουρά: {{name}}",
   "status.primaryMovieFileUpdated": "Το κύριο αρχείο ταινίας ενημερώθηκε",
+  "status.primaryEpisodeFileUpdated": "Το κύριο αρχείο επεισοδίου ενημερώθηκε",
   "status.blocklistEntryCleared": "Η αποκλεισμένη κυκλοφορία αφαιρέθηκε",
   "status.episodeFilesDeleteQueued":
     "Διαγραφή αρχείων επεισοδίων στην ουρά: {{count}}",

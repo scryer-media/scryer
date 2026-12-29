@@ -3852,6 +3852,7 @@ const ru: LocaleDictionary = {
   "status.requestSubmitted": "Запрос для {{name}} отправлен.",
   "status.queueSuccess": "{{name}} добавлено в очередь",
   "status.primaryMovieFileUpdated": "Основной файл фильма обновлён",
+  "status.primaryEpisodeFileUpdated": "Основной файл эпизода обновлён",
   "status.queuedLatest": "Последний релиз для {{name}} добавлен в очередь",
   "status.nothingFound": "Результаты не найдены.",
   "status.searchingTvdb": "Поиск метаданных TVDB для «{{query}}».",

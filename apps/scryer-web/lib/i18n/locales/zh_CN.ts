@@ -8984,6 +8984,7 @@ const zh_CN: LocaleDictionary = {
   "status.requestSubmitted": "已提交 {{name}} 的请求。",
   "status.queueSuccess": "已将 {{name}} 加入队列",
   "status.primaryMovieFileUpdated": "主要电影文件已更新",
+  "status.primaryEpisodeFileUpdated": "主要单集文件已更新",
   "status.blocklistEntryCleared": "已移除被封锁的发布版本",
   "status.episodeFilesDeleteQueued": "已将 {{count}} 个单集文件的删除加入队列",
   "status.episodeFilesDeleted": "已删除 {{count}} 个单集文件",

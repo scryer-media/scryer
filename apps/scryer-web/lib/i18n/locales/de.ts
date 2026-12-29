@@ -10157,6 +10157,7 @@ const de: LocaleDictionary = {
   "status.requestSubmitted": "Anfrage für {{name}} gesendet.",
   "status.queueSuccess": "{{name}} in Warteschlange gestellt",
   "status.primaryMovieFileUpdated": "Primäre Filmdatei aktualisiert",
+  "status.primaryEpisodeFileUpdated": "Primäre Folgendatei aktualisiert",
   "status.blocklistEntryCleared": "Gesperrtes Release entfernt",
   "status.episodeFilesDeleteQueued":
     "Löschen von {{count}} Folgendateien eingereiht",

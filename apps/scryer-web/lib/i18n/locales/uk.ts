@@ -10131,6 +10131,7 @@ const uk: LocaleDictionary = {
   "status.requestSubmitted": "Запит на {{name}} надіслано.",
   "status.queueSuccess": "{{name}} поставлено в чергу",
   "status.primaryMovieFileUpdated": "Основний файл фільму оновлено",
+  "status.primaryEpisodeFileUpdated": "Основний файл епізоду оновлено",
   "status.blocklistEntryCleared": "Заблокований реліз вилучено",
   "status.episodeFilesDeleteQueued":
     "Видалення файлів епізодів поставлено в чергу: {{count}}",

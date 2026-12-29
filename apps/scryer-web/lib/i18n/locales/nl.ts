@@ -10071,6 +10071,7 @@ const nl: LocaleDictionary = {
   "status.requestSubmitted": "Aanvraag ingediend voor {{name}}.",
   "status.queueSuccess": "{{name}} in wachtrij gezet",
   "status.primaryMovieFileUpdated": "Primair filmbestand bijgewerkt",
+  "status.primaryEpisodeFileUpdated": "Primair afleveringsbestand bijgewerkt",
   "status.blocklistEntryCleared": "Geblokkeerde release verwijderd",
   "status.episodeFilesDeleteQueued":
     "Verwijdering van {{count}} afleveringsbestanden in wachtrij gezet",

@@ -10099,6 +10099,7 @@ const fi: LocaleDictionary = {
   "status.requestSubmitted": "Pyyntö lähetetty: {{name}}.",
   "status.queueSuccess": "Lisätty jonoon: {{name}}",
   "status.primaryMovieFileUpdated": "Elokuvan ensisijainen tiedosto päivitetty",
+  "status.primaryEpisodeFileUpdated": "Jakson ensisijainen tiedosto päivitetty",
   "status.blocklistEntryCleared": "Estetty julkaisu poistettu",
   "status.episodeFilesDeleteQueued":
     "Jaksotiedostojen poisto lisätty jonoon ({{count}} kpl)",

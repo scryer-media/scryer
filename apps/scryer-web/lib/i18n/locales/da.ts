@@ -10121,6 +10121,7 @@ const da: LocaleDictionary = {
   "status.requestSubmitted": "Anmodning indsendt for {{name}}.",
   "status.queueSuccess": "{{name}} sat i kø",
   "status.primaryMovieFileUpdated": "Primær filmfil opdateret",
+  "status.primaryEpisodeFileUpdated": "Primær afsnitsfil opdateret",
   "status.blocklistEntryCleared": "Blokeret udgivelse fjernet",
   "status.episodeFilesDeleteQueued":
     "Sletning af {{count}} afsnitsfiler sat i kø",

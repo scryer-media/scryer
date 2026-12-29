@@ -9936,6 +9936,7 @@ const en: LocaleDictionary = {
   "status.requestSubmitted": "Request submitted for {{name}}.",
   "status.queueSuccess": "Queued {{name}}",
   "status.primaryMovieFileUpdated": "Primary movie file updated",
+  "status.primaryEpisodeFileUpdated": "Primary episode file updated",
   "status.blocklistEntryCleared": "Blocked release removed",
   "status.episodeFilesDeleteQueued":
     "Queued deletion of {{count}} episode files",

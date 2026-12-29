@@ -6382,6 +6382,7 @@ const zh_HK: LocaleDictionary = {
   "status.requestSubmitted": "已提交 {{name}} 的請求。",
   "status.queueSuccess": "已將 {{name}} 加入隊列",
   "status.primaryMovieFileUpdated": "主要電影檔案已更新",
+  "status.primaryEpisodeFileUpdated": "主要單集檔案已更新",
   "status.blocklistEntryCleared": "已移除被封鎖的發行版本",
   "status.episodeFilesDeleteQueued": "已將 {{count}} 個單集檔案的刪除加入隊列",
   "status.episodeFilesDeleted": "已刪除 {{count}} 個單集檔案",

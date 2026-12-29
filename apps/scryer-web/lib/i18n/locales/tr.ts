@@ -9964,6 +9964,7 @@ const tr: LocaleDictionary = {
   "status.requestSubmitted": "İstek gönderildi: {{name}}.",
   "status.queueSuccess": "Kuyruğa alındı: {{name}}",
   "status.primaryMovieFileUpdated": "Birincil film dosyası güncellendi",
+  "status.primaryEpisodeFileUpdated": "Birincil bölüm dosyası güncellendi",
   "status.blocklistEntryCleared": "Engellenen sürüm kaldırıldı",
   "status.episodeFilesDeleteQueued":
     "{{count}} bölüm dosyasının silinmesi kuyruğa alındı",

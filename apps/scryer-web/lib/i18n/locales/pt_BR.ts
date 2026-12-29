@@ -10159,6 +10159,8 @@ const pt_BR: LocaleDictionary = {
   "status.requestSubmitted": "Solicitação enviada para {{name}}.",
   "status.queueSuccess": "{{name}} adicionado à fila",
   "status.primaryMovieFileUpdated": "Arquivo principal do filme atualizado",
+  "status.primaryEpisodeFileUpdated":
+    "Arquivo principal do episódio atualizado",
   "status.blocklistEntryCleared": "Lançamento bloqueado removido",
   "status.episodeFilesDeleteQueued":
     "Exclusão de {{count}} arquivos de episódio enfileirada",

@@ -10316,6 +10316,8 @@ const ro: LocaleDictionary = {
   "status.queueSuccess": "{{name}} a fost pus în coadă",
   "status.primaryMovieFileUpdated":
     "Fișierul principal al filmului a fost actualizat",
+  "status.primaryEpisodeFileUpdated":
+    "Fișierul principal al episodului a fost actualizat",
   "status.blocklistEntryCleared": "Lansarea blocată a fost eliminată",
   "status.episodeFilesDeleteQueued":
     "Ștergere pusă în coadă pentru fișiere de episoade: {{count}}",

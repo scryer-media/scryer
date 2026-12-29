@@ -10167,6 +10167,7 @@ const hu: LocaleDictionary = {
   "status.requestSubmitted": "Kérés elküldve: {{name}}.",
   "status.queueSuccess": "Sorba állítva: {{name}}",
   "status.primaryMovieFileUpdated": "Az elsődleges filmfájl frissítve",
+  "status.primaryEpisodeFileUpdated": "Az elsődleges epizódfájl frissítve",
   "status.blocklistEntryCleared": "Tiltott kiadás eltávolítva",
   "status.episodeFilesDeleteQueued":
     "{{count}} epizódfájl törlése sorba állítva",

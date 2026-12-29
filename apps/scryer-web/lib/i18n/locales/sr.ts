@@ -10115,6 +10115,7 @@ const sr: LocaleDictionary = {
   "status.requestSubmitted": "Захтев за {{name}} је послат.",
   "status.queueSuccess": "{{name}} је стављен у ред",
   "status.primaryMovieFileUpdated": "Главна датотека филма је ажурирана",
+  "status.primaryEpisodeFileUpdated": "Главна датотека епизоде је ажурирана",
   "status.blocklistEntryCleared": "Блокирано издање је уклоњено",
   "status.episodeFilesDeleteQueued":
     "Брисање датотека епизода стављено у ред: {{count}}",

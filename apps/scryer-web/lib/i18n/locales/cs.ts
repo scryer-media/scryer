@@ -6878,6 +6878,7 @@ const cs: LocaleDictionary = {
   "status.requestSubmitted": "Žádost o {{name}} byla odeslána.",
   "status.queueSuccess": "{{name}} zařazeno do fronty",
   "status.primaryMovieFileUpdated": "Primární soubor filmu aktualizován",
+  "status.primaryEpisodeFileUpdated": "Primární soubor epizody aktualizován",
   "status.blocklistEntryCleared": "Blokované vydání odebráno",
   "status.episodeFilesDeleteQueued":
     "Zařazeno do fronty smazání souborů epizod: {{count}}",

@@ -10133,6 +10133,8 @@ const sv: LocaleDictionary = {
   "status.requestSubmitted": "Begäran har skickats för {{name}}.",
   "status.queueSuccess": "{{name}} har köats",
   "status.primaryMovieFileUpdated": "Den primära filmfilen har uppdaterats",
+  "status.primaryEpisodeFileUpdated":
+    "Den primära avsnittsfilen har uppdaterats",
   "status.blocklistEntryCleared": "Den spärrade utgåvan har tagits bort",
   "status.episodeFilesDeleteQueued":
     "Radering av {{count}} avsnittsfiler har köats",

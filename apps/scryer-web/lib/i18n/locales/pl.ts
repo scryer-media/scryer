@@ -10223,6 +10223,7 @@ const pl: LocaleDictionary = {
   "status.requestSubmitted": "Wysłano prośbę o {{name}}.",
   "status.queueSuccess": "Dodano do kolejki: {{name}}",
   "status.primaryMovieFileUpdated": "Zaktualizowano główny plik filmu",
+  "status.primaryEpisodeFileUpdated": "Zaktualizowano główny plik odcinka",
   "status.blocklistEntryCleared": "Usunięto zablokowane wydanie",
   "status.episodeFilesDeleteQueued":
     "Zlecono usunięcie plików odcinków: {{count}}",

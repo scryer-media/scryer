@@ -9837,6 +9837,7 @@ const ko: LocaleDictionary = {
   "status.requestSubmitted": "{{name}}에 대한 요청을 제출했습니다.",
   "status.queueSuccess": "{{name}} 대기열에 추가됨",
   "status.primaryMovieFileUpdated": "기본 영화 파일이 업데이트됨",
+  "status.primaryEpisodeFileUpdated": "기본 에피소드 파일이 업데이트됨",
   "status.blocklistEntryCleared": "차단된 릴리스를 제거했습니다",
   "status.episodeFilesDeleteQueued":
     "에피소드 파일 {{count}}개의 삭제를 대기열에 넣었습니다",
