@@ -3824,6 +3824,10 @@ const pl: LocaleDictionary = {
     "Nie możesz odebrać sobie dostępu do zarządzania użytkownikami ani uprawnieniami.",
   "error.reason.SECURITY_CANNOT_RESET_OWN_AUTHENTICATION_FACTORS":
     "Nie możesz zresetować własnych składników uwierzytelniania.",
+  "error.reason.SECURITY_GRANT_EXCEEDS_ACTOR":
+    "Możesz nadawać tylko uprawnienia, które sam masz.",
+  "error.reason.SECURITY_TARGET_OUTRANKS_ACTOR":
+    "Ten użytkownik ma uprawnienia, których nie masz, więc nie możesz zarządzać jego kontem.",
   "error.reason.SECURITY_CANNOT_RESOLVE_BACKUP_DOWNLOAD_SIGNING_KEY_ACTOR":
     "Nie można ustalić klucza podpisującego pobieranie kopii zapasowej dla tego użytkownika.",
   "error.reason.SECURITY_CANNOT_RESOLVE_RELEASE_CANDIDATE_SIGNING_KEY_ACTOR":

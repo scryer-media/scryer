@@ -3806,6 +3806,10 @@ const hu: LocaleDictionary = {
     "Saját felhasználókezelési vagy jogosultságkezelési hozzáférése nem távolítható el.",
   "error.reason.SECURITY_CANNOT_RESET_OWN_AUTHENTICATION_FACTORS":
     "Saját hitelesítési tényezői nem állíthatók vissza.",
+  "error.reason.SECURITY_GRANT_EXCEEDS_ACTOR":
+    "Csak olyan jogosultságot adhat, amellyel Ön is rendelkezik.",
+  "error.reason.SECURITY_TARGET_OUTRANKS_ACTOR":
+    "Ennek a felhasználónak olyan jogosultságai vannak, amelyekkel Ön nem rendelkezik, ezért nem kezelheti a fiókját.",
   "error.reason.SECURITY_CANNOT_RESOLVE_BACKUP_DOWNLOAD_SIGNING_KEY_ACTOR":
     "Nem sikerült meghatározni a biztonsági mentés letöltésének aláírókulcsát ehhez a felhasználóhoz.",
   "error.reason.SECURITY_CANNOT_RESOLVE_RELEASE_CANDIDATE_SIGNING_KEY_ACTOR":

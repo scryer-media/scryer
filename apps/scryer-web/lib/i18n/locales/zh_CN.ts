@@ -2885,6 +2885,9 @@ const zh_CN: LocaleDictionary = {
     "无法移除您自己的用户管理或权限管理访问权。",
   "error.reason.SECURITY_CANNOT_RESET_OWN_AUTHENTICATION_FACTORS":
     "无法重设您自己的验证因素。",
+  "error.reason.SECURITY_GRANT_EXCEEDS_ACTOR": "您只能授予自己拥有的权限。",
+  "error.reason.SECURITY_TARGET_OUTRANKS_ACTOR":
+    "该用户拥有您没有的权限，因此您无法管理其账号。",
   "error.reason.SECURITY_CANNOT_RESOLVE_BACKUP_DOWNLOAD_SIGNING_KEY_ACTOR":
     "无法解析此用户的备份下载签署密钥。",
   "error.reason.SECURITY_CANNOT_RESOLVE_RELEASE_CANDIDATE_SIGNING_KEY_ACTOR":

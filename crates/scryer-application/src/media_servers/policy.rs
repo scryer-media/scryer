@@ -1,5 +1,21 @@
 use super::*;
 
+/// What a connection gives the users it adds, as their own set.
+pub(crate) fn default_permission_set(
+    app: AppPermissionMask,
+    grants: &[MediaServerDefaultLibraryGrant],
+) -> scryer_domain::PermissionSet {
+    scryer_domain::PermissionSet {
+        app,
+        all_libraries: scryer_domain::LibraryPermissionMask::NONE,
+        libraries: grants
+            .iter()
+            .map(|grant| (grant.library_id.clone(), grant.permissions))
+            .collect(),
+    }
+    .normalized_for_storage()
+}
+
 pub(super) fn media_server_update_requires_manage_permissions(
     existing: &MediaServerConnection,
     patch: &MediaServerConnectionPatch,

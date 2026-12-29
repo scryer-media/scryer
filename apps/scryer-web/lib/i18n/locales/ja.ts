@@ -3280,6 +3280,10 @@ const ja: LocaleDictionary = {
     "自分自身のユーザー管理または権限管理のアクセス権は削除できません。",
   "error.reason.SECURITY_CANNOT_RESET_OWN_AUTHENTICATION_FACTORS":
     "自分自身の認証要素はリセットできません。",
+  "error.reason.SECURITY_GRANT_EXCEEDS_ACTOR":
+    "付与できるのは、あなた自身が持つ権限だけです。",
+  "error.reason.SECURITY_TARGET_OUTRANKS_ACTOR":
+    "このユーザーはあなたにない権限を持っているため、そのアカウントを管理できません。",
   "error.reason.SECURITY_CANNOT_RESOLVE_BACKUP_DOWNLOAD_SIGNING_KEY_ACTOR":
     "このユーザーのバックアップダウンロード用の署名キーを解決できません。",
   "error.reason.SECURITY_CANNOT_RESOLVE_RELEASE_CANDIDATE_SIGNING_KEY_ACTOR":

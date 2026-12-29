@@ -3277,6 +3277,10 @@ const fr: LocaleDictionary = {
     "Impossible de retirer votre propre accès à la gestion des utilisateurs ou des autorisations.",
   "error.reason.SECURITY_CANNOT_RESET_OWN_AUTHENTICATION_FACTORS":
     "Impossible de réinitialiser vos propres facteurs d'authentification.",
+  "error.reason.SECURITY_GRANT_EXCEEDS_ACTOR":
+    "Vous ne pouvez accorder que des droits que vous détenez vous-même.",
+  "error.reason.SECURITY_TARGET_OUTRANKS_ACTOR":
+    "Cet utilisateur a des droits que vous n'avez pas ; vous ne pouvez donc pas gérer son compte.",
   "error.reason.SECURITY_CANNOT_RESOLVE_BACKUP_DOWNLOAD_SIGNING_KEY_ACTOR":
     "Impossible de déterminer la clé de signature de téléchargement de sauvegarde pour cet utilisateur.",
   "error.reason.SECURITY_CANNOT_RESOLVE_RELEASE_CANDIDATE_SIGNING_KEY_ACTOR":

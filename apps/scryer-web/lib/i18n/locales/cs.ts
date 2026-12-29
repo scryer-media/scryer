@@ -751,6 +751,10 @@ const cs: LocaleDictionary = {
     "Nemůžete si odebrat vlastní přístup ke správě uživatelů nebo oprávnění.",
   "error.reason.SECURITY_CANNOT_RESET_OWN_AUTHENTICATION_FACTORS":
     "Nemůžete resetovat vlastní ověřovací faktory.",
+  "error.reason.SECURITY_GRANT_EXCEEDS_ACTOR":
+    "Udělit můžete jen oprávnění, která sami máte.",
+  "error.reason.SECURITY_TARGET_OUTRANKS_ACTOR":
+    "Tento uživatel má oprávnění, která vy nemáte, proto nemůžete spravovat jeho účet.",
   "error.reason.SECURITY_CANNOT_RESOLVE_BACKUP_DOWNLOAD_SIGNING_KEY_ACTOR":
     "Pro tohoto uživatele nelze určit podpisový klíč pro stažení zálohy.",
   "error.reason.SECURITY_CANNOT_RESOLVE_RELEASE_CANDIDATE_SIGNING_KEY_ACTOR":

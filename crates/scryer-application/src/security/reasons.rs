@@ -365,6 +365,10 @@ crate::reason_codes! {
         CannotDeleteLastFullAdministrator => "SECURITY_CANNOT_DELETE_LAST_FULL_ADMINISTRATOR",
         /// Cannot reset your own authentication factors.
         CannotResetOwnAuthenticationFactors => "SECURITY_CANNOT_RESET_OWN_AUTHENTICATION_FACTORS",
+        /// The user holds permissions the caller does not hold.
+        TargetOutranksActor => "SECURITY_TARGET_OUTRANKS_ACTOR",
+        /// The change would grant a permission the caller does not hold.
+        GrantExceedsActor => "SECURITY_GRANT_EXCEEDS_ACTOR",
         /// Encrypted backup header is truncated.
         EncryptedBackupHeaderTruncated => "SECURITY_ENCRYPTED_BACKUP_HEADER_TRUNCATED",
         /// This encrypted backup version is not supported.

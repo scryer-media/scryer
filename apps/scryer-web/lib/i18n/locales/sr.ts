@@ -3780,6 +3780,10 @@ const sr: LocaleDictionary = {
     "Не можете уклонити сопствени приступ управљању корисницима или дозволама.",
   "error.reason.SECURITY_CANNOT_RESET_OWN_AUTHENTICATION_FACTORS":
     "Не можете ресетовати сопствене факторе аутентификације.",
+  "error.reason.SECURITY_GRANT_EXCEEDS_ACTOR":
+    "Можете доделити само дозволе које и сами имате.",
+  "error.reason.SECURITY_TARGET_OUTRANKS_ACTOR":
+    "Овај корисник има дозволе које ви немате, па не можете управљати његовим налогом.",
   "error.reason.SECURITY_CANNOT_RESOLVE_BACKUP_DOWNLOAD_SIGNING_KEY_ACTOR":
     "Кључ за потписивање преузимања резервне копије не може да се утврди за овог корисника.",
   "error.reason.SECURITY_CANNOT_RESOLVE_RELEASE_CANDIDATE_SIGNING_KEY_ACTOR":

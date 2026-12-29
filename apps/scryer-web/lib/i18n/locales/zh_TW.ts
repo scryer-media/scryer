@@ -406,6 +406,9 @@ const zh_TW: LocaleDictionary = {
     "無法移除您自己的使用者管理或權限管理存取權。",
   "error.reason.SECURITY_CANNOT_RESET_OWN_AUTHENTICATION_FACTORS":
     "無法重設您自己的驗證因素。",
+  "error.reason.SECURITY_GRANT_EXCEEDS_ACTOR": "您只能授予自己擁有的權限。",
+  "error.reason.SECURITY_TARGET_OUTRANKS_ACTOR":
+    "該使用者擁有您沒有的權限，因此您無法管理其帳號。",
   "error.reason.SECURITY_CANNOT_RESOLVE_BACKUP_DOWNLOAD_SIGNING_KEY_ACTOR":
     "無法解析此使用者的備份下載簽署金鑰。",
   "error.reason.SECURITY_CANNOT_RESOLVE_RELEASE_CANDIDATE_SIGNING_KEY_ACTOR":

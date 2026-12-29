@@ -3266,6 +3266,10 @@ const it: LocaleDictionary = {
     "Non puoi rimuovere il tuo accesso alla gestione degli utenti o dei permessi.",
   "error.reason.SECURITY_CANNOT_RESET_OWN_AUTHENTICATION_FACTORS":
     "Non puoi reimpostare i tuoi fattori di autenticazione.",
+  "error.reason.SECURITY_GRANT_EXCEEDS_ACTOR":
+    "Puoi concedere solo permessi che possiedi.",
+  "error.reason.SECURITY_TARGET_OUTRANKS_ACTOR":
+    "Questo utente ha permessi che tu non hai, quindi non puoi gestire il suo account.",
   "error.reason.SECURITY_CANNOT_RESOLVE_BACKUP_DOWNLOAD_SIGNING_KEY_ACTOR":
     "Impossibile risolvere la chiave di firma per il download del backup per questo utente.",
   "error.reason.SECURITY_CANNOT_RESOLVE_RELEASE_CANDIDATE_SIGNING_KEY_ACTOR":

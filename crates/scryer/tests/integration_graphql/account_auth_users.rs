@@ -6207,3 +6207,432 @@ async fn each_access_change_applies_to_the_next_request() {
         .expect("delete");
     assert!(next_request(&ctx, &guest_key).await.is_none());
 }
+
+const AUTHORITY_TEST_PASSWORD: &str = "s3cr3t!!s3cr3t";
+
+/// A stored user with these app permissions of their own, as they are when
+/// they make a request.
+async fn stored_user(ctx: &TestContext, admin: &User, name: &str, app: AppPermissionMask) -> User {
+    let user = ctx
+        .app
+        .create_user(
+            admin,
+            name.to_string(),
+            AUTHORITY_TEST_PASSWORD.to_string(),
+            app,
+            Vec::new(),
+        )
+        .await
+        .expect("create user");
+    ctx.app
+        .attach_user_authorization(user)
+        .await
+        .expect("load the user's permissions")
+}
+
+fn refusal_reason(body: &Value) -> Option<&str> {
+    body["errors"][0]["extensions"]["reason"].as_str()
+}
+
+/// What an operation on someone's account could change.
+async fn account_state(ctx: &TestContext, user_id: &str) -> (Option<String>, bool, i64) {
+    let row = sqlx::query("SELECT password_hash FROM users WHERE id = ?")
+        .bind(user_id)
+        .fetch_one(ctx.db.pool())
+        .await
+        .expect("the account still exists");
+    let user = ctx
+        .users
+        .get_by_id(user_id)
+        .await
+        .expect("read user")
+        .expect("the account still exists");
+    let accounts =
+        sqlx::query_scalar("SELECT COUNT(*) FROM user_external_accounts WHERE user_id = ?")
+            .bind(user_id)
+            .fetch_one(ctx.db.pool())
+            .await
+            .expect("count linked accounts");
+    (
+        row.get("password_hash"),
+        user.login_status().is_enabled(),
+        accounts,
+    )
+}
+
+async fn insert_jellyfin_connection(ctx: &TestContext, id: &str) {
+    let now = Utc::now().to_rfc3339();
+    sqlx::query(
+        "INSERT INTO media_server_connections (
+             id, provider, display_name, base_url, enabled, login_enabled,
+             linking_enabled, auto_add_enabled, default_app_permissions, created_at, updated_at
+         ) VALUES (?, 'jellyfin', 'Fixture', 'https://jellyfin.example.test', 1, 1, 1, 0, 0, ?, ?)",
+    )
+    .bind(id)
+    .bind(&now)
+    .bind(&now)
+    .execute(ctx.db.pool())
+    .await
+    .expect("insert connection fixture");
+}
+
+/// Every operation on another user's account, deletion last.
+fn account_operations(user_id: &str) -> [(&'static str, String); 5] {
+    [
+        (
+            "setUserPassword",
+            format!(
+                r#"mutation {{ setUserPassword(input: {{ userId: "{user_id}", password: "another-pass-1" }}) {{ id }} }}"#
+            ),
+        ),
+        (
+            "resetUserMfa",
+            format!(r#"mutation {{ resetUserMfa(id: "{user_id}") {{ id }} }}"#),
+        ),
+        (
+            "createExternalAccountInvite",
+            format!(
+                r#"mutation {{ createExternalAccountInvite(input: {{
+                    userId: "{user_id}", connectionId: "authority-jellyfin", provider: JELLYFIN,
+                    providerUserIdentifier: "fixture"
+                }}) {{ id }} }}"#
+            ),
+        ),
+        (
+            "setUserLoginEnabled",
+            format!(
+                r#"mutation {{ setUserLoginEnabled(input: {{ userId: "{user_id}", enabled: false }}) {{ id }} }}"#
+            ),
+        ),
+        (
+            "deleteUser",
+            format!(r#"mutation {{ deleteUser(id: "{user_id}") {{ id }} }}"#),
+        ),
+    ]
+}
+
+/// Someone managing users acts on accounts holding no more than they do,
+/// and is refused on one holding more, whether of its own or through a
+/// group or on a library.
+#[tokio::test]
+async fn a_user_manager_acts_only_on_accounts_holding_no_more_than_theirs() {
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+    insert_jellyfin_connection(&ctx, "authority-jellyfin").await;
+    let manager = stored_user(&ctx, &admin, "manager", AppPermissionMask::MANAGE_USERS).await;
+    let full = scryer_domain::UserAuthorization::full_admin().app;
+
+    let second_admin = stored_user(&ctx, &admin, "second-admin", full).await;
+    let settings = stored_user(
+        &ctx,
+        &admin,
+        "settings",
+        AppPermissionMask::MANAGE_SYSTEM_SETTINGS,
+    )
+    .await;
+    let grouped = stored_user(&ctx, &admin, "grouped", AppPermissionMask::NONE).await;
+    let group = schema_exec(
+        &ctx,
+        r#"mutation { createPermissionGroup(input: {
+            name: "Operators", appPermissions: [MANAGE_SYSTEM_SETTINGS],
+            allLibrariesPermissions: [], libraryPermissions: []
+        }) { id } }"#,
+        Some(admin.clone()),
+    )
+    .await;
+    assert_no_errors(&group);
+    let group_id = group["data"]["createPermissionGroup"]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    ctx.app
+        .add_permission_group_members(&admin, &group_id, vec![grouped.id.clone()])
+        .await
+        .expect("join the group");
+    let viewer = ctx
+        .app
+        .create_user(
+            &admin,
+            "viewer".to_string(),
+            AUTHORITY_TEST_PASSWORD.to_string(),
+            AppPermissionMask::NONE,
+            vec![scryer_domain::LibraryGrant {
+                user_id: String::new(),
+                library_id: scryer_domain::default_library_id_for_facet(&MediaFacet::Movie),
+                permissions: LibraryPermissionMask::from_permission(LibraryPermission::View),
+            }],
+        )
+        .await
+        .expect("create viewer");
+
+    for target in [&second_admin, &settings, &grouped, &viewer] {
+        let before = account_state(&ctx, &target.id).await;
+        for (operation, query) in account_operations(&target.id) {
+            let body = schema_exec(&ctx, &query, Some(manager.clone())).await;
+            assert_eq!(
+                refusal_reason(&body),
+                Some(scryer_application::SecurityReason::TargetOutranksActor.code()),
+                "{operation} on {}: {body}",
+                target.username
+            );
+        }
+        assert_eq!(
+            account_state(&ctx, &target.id).await,
+            before,
+            "{} is untouched",
+            target.username
+        );
+    }
+
+    // An account at or below their own, and anyone for a full administrator.
+    let equal = stored_user(&ctx, &admin, "equal", AppPermissionMask::MANAGE_USERS).await;
+    let plain = stored_user(&ctx, &admin, "plain", AppPermissionMask::NONE).await;
+    for (actor, target) in [
+        (&manager, &equal),
+        (&manager, &plain),
+        (&admin, &second_admin),
+        (&admin, &grouped),
+    ] {
+        for (operation, query) in account_operations(&target.id) {
+            let body = schema_exec(&ctx, &query, Some(actor.clone())).await;
+            if operation == "createExternalAccountInvite" {
+                // Past the check on the account; the fixture picked nobody.
+                assert_eq!(
+                    refusal_reason(&body),
+                    Some(
+                        scryer_application::SecurityReason::JellyfinInvitesRequireSelectingJellyfinUserPicker
+                            .code()
+                    ),
+                    "{body}"
+                );
+            } else {
+                assert!(
+                    body["errors"].is_null(),
+                    "{operation} by {} on {}: {body}",
+                    actor.username,
+                    target.username
+                );
+            }
+        }
+        assert!(ctx.users.get_by_id(&target.id).await.unwrap().is_none());
+    }
+}
+
+/// A caller gives permissions they hold and is refused any other, whatever
+/// the change, and changes no permission or group of a user holding more.
+#[tokio::test]
+async fn an_access_change_gives_nothing_the_caller_does_not_hold() {
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    let access = AppPermissionMask::from_permissions([
+        scryer_domain::AppPermission::ManageUsers,
+        scryer_domain::AppPermission::ManagePermissions,
+    ]);
+    // Manage Permissions carries every library permission, except on a
+    // library where the user's own row says less.
+    let manager = stored_user(&ctx, &admin, "manager", access).await;
+    ctx.app
+        .set_user_library_permissions(
+            &admin,
+            &manager.id,
+            vec![scryer_domain::LibraryGrant {
+                user_id: manager.id.clone(),
+                library_id: library_id.clone(),
+                permissions: LibraryPermissionMask::from_permission(LibraryPermission::View),
+            }],
+        )
+        .await
+        .expect("narrow the manager on one library");
+    let manager = ctx
+        .app
+        .attach_user_authorization(manager)
+        .await
+        .expect("reload the manager");
+    let plain = stored_user(&ctx, &admin, "plain", AppPermissionMask::NONE).await;
+    let richer = stored_user(
+        &ctx,
+        &admin,
+        "richer",
+        AppPermissionMask::from_permissions([
+            scryer_domain::AppPermission::ManageSystemSettings,
+            scryer_domain::AppPermission::ManageLists,
+        ]),
+    )
+    .await;
+    let group = async |name: &str, app: &str| {
+        let body = schema_exec(
+            &ctx,
+            &format!(
+                r#"mutation {{ createPermissionGroup(input: {{
+                    name: "{name}", appPermissions: [{app}],
+                    allLibrariesPermissions: [], libraryPermissions: []
+                }}) {{ id }} }}"#
+            ),
+            Some(admin.clone()),
+        )
+        .await;
+        assert_no_errors(&body);
+        body["data"]["createPermissionGroup"]["id"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+    let operators = group("Operators", "MANAGE_SYSTEM_SETTINGS").await;
+    let managers = group("Managers", "MANAGE_USERS").await;
+    // One group with a member holding more than the manager, one without.
+    let staff = group("Staff", "MANAGE_USERS").await;
+    let crew = group("Crew", "MANAGE_USERS").await;
+    let equal = stored_user(&ctx, &admin, "equal", AppPermissionMask::MANAGE_USERS).await;
+    for (group_id, user) in [(&staff, &richer), (&crew, &equal)] {
+        ctx.app
+            .add_permission_group_members(&admin, group_id, vec![user.id.clone()])
+            .await
+            .expect("join the group");
+    }
+    let run = async |actor: &User, query: &str| schema_exec(&ctx, query, Some(actor.clone())).await;
+
+    let app_edit = |user: &User, app: &str| {
+        format!(
+            r#"mutation {{ setUserAppPermissions(input: {{ userId: "{}", permissions: [{app}] }}) {{ id }} }}"#,
+            user.id
+        )
+    };
+    let library_edit = |user: &User, permission: &str| {
+        format!(
+            r#"mutation {{ setUserLibraryPermissions(input: {{ userId: "{}", grants: [{{ libraryId: "{library_id}", permissions: [{permission}] }}] }}) {{ id }} }}"#,
+            user.id
+        )
+    };
+    let create_user = |name: &str, app: &str| {
+        format!(
+            r#"mutation {{ createUser(input: {{ username: "{name}", password: "{AUTHORITY_TEST_PASSWORD}", appPermissions: [{app}], libraryPermissions: [] }}) {{ id }} }}"#
+        )
+    };
+    let edit_group = |id: &str, name: &str, app: &str| {
+        format!(
+            r#"mutation {{ updatePermissionGroup(input: {{ id: "{id}", group: {{
+                name: "{name}", appPermissions: [{app}],
+                allLibrariesPermissions: [], libraryPermissions: []
+            }} }}) {{ id }} }}"#
+        )
+    };
+    let join = |id: &str, user: &User| {
+        format!(
+            r#"mutation {{ addPermissionGroupMembers(input: {{ groupId: "{id}", userIds: ["{}"] }}) {{ groupId }} }}"#,
+            user.id
+        )
+    };
+    let set_groups = |id: &str, user: &User| {
+        format!(
+            r#"mutation {{ setUserPermissionGroups(input: {{ userId: "{}", groupIds: ["{id}"] }}) {{ id }} }}"#,
+            user.id
+        )
+    };
+    let leave = |id: &str, user: &User| {
+        format!(
+            r#"mutation {{ removePermissionGroupMembers(input: {{ groupId: "{id}", userIds: ["{}"] }}) {{ groupId }} }}"#,
+            user.id
+        )
+    };
+    let delete_group =
+        |id: &str| format!(r#"mutation {{ deletePermissionGroup(id: "{id}") {{ id }} }}"#);
+    let outranked = [
+        app_edit(&richer, "MANAGE_SYSTEM_SETTINGS, MANAGE_LISTS"),
+        app_edit(&richer, "MANAGE_SYSTEM_SETTINGS"),
+        app_edit(&richer, ""),
+        library_edit(&richer, ""),
+        join(&managers, &richer),
+        set_groups(&managers, &richer),
+        leave(&staff, &richer),
+        edit_group(&staff, "Staff", ""),
+        delete_group(&staff),
+    ];
+    let exceeding = [
+        app_edit(
+            &manager,
+            "MANAGE_USERS, MANAGE_PERMISSIONS, MANAGE_SYSTEM_SETTINGS",
+        ),
+        library_edit(&manager, "MANAGE_TITLES"),
+        app_edit(&plain, "MANAGE_SYSTEM_SETTINGS"),
+        library_edit(&plain, "MANAGE_TITLES"),
+        create_user("too-much", "MANAGE_SYSTEM_SETTINGS"),
+        r#"mutation { createPermissionGroup(input: {
+            name: "Too much", appPermissions: [MANAGE_SYSTEM_SETTINGS],
+            allLibrariesPermissions: [], libraryPermissions: []
+        }) { id } }"#
+            .to_string(),
+        r#"mutation { createPermissionGroup(input: {
+            name: "Too much", appPermissions: [],
+            allLibrariesPermissions: [MANAGE_TITLES], libraryPermissions: []
+        }) { id } }"#
+            .to_string(),
+        edit_group(&managers, "Managers", "MANAGE_USERS, MANAGE_LISTS"),
+        join(&operators, &plain),
+        join(&operators, &manager),
+        set_groups(&operators, &plain),
+    ];
+    let stored = async || {
+        let sets: Vec<(Option<String>, Option<String>, i64, i64, i64)> = sqlx::query_as(
+            "SELECT s.user_id, s.group_id, s.app_permission_mask, s.all_libraries_permission_mask,
+                    COALESCE((SELECT SUM(l.permission_mask) FROM permission_set_libraries l
+                               WHERE l.set_id = s.id), 0)
+               FROM permission_sets s
+              ORDER BY s.user_id, s.group_id",
+        )
+        .fetch_all(ctx.db.pool())
+        .await
+        .unwrap();
+        let members: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM permission_group_members")
+            .fetch_one(ctx.db.pool())
+            .await
+            .unwrap();
+        (sets, members)
+    };
+    let before = stored().await;
+    for query in &exceeding {
+        let body = run(&manager, query).await;
+        assert_eq!(
+            refusal_reason(&body),
+            Some(scryer_application::SecurityReason::GrantExceedsActor.code()),
+            "{query}: {body}"
+        );
+    }
+    for query in &outranked {
+        let body = run(&manager, query).await;
+        assert_eq!(
+            refusal_reason(&body),
+            Some(scryer_application::SecurityReason::TargetOutranksActor.code()),
+            "{query}: {body}"
+        );
+    }
+    assert_eq!(stored().await, before, "a refused change stores nothing");
+
+    // Giving what they hold, changing users holding no more than they do,
+    // and editing a group without adding to it. A group's new name changes
+    // no member's permissions.
+    for query in [
+        app_edit(&plain, "MANAGE_USERS"),
+        library_edit(&plain, "VIEW"),
+        create_user("within", "MANAGE_USERS"),
+        join(&managers, &plain),
+        edit_group(&operators, "Operators renamed", "MANAGE_SYSTEM_SETTINGS"),
+        edit_group(&staff, "Staff renamed", "MANAGE_USERS"),
+        app_edit(&equal, ""),
+        library_edit(&equal, ""),
+        set_groups(&managers, &equal),
+        leave(&managers, &equal),
+        join(&crew, &equal),
+        edit_group(&crew, "Crew", ""),
+        delete_group(&crew),
+    ] {
+        let body = run(&manager, &query).await;
+        assert!(body["errors"].is_null(), "{query}: {body}");
+    }
+
+    // A full administrator makes every one of the refused changes.
+    for query in outranked.iter().chain(&exceeding) {
+        let body = run(&admin, &query.replace("Too much", &Id::new().0)).await;
+        assert!(body["errors"].is_null(), "{query}: {body}");
+    }
+}

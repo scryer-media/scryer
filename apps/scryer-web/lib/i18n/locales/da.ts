@@ -3787,6 +3787,10 @@ const da: LocaleDictionary = {
     "Du kan ikke fjerne din egen adgang til at administrere brugere eller tilladelser.",
   "error.reason.SECURITY_CANNOT_RESET_OWN_AUTHENTICATION_FACTORS":
     "Du kan ikke nulstille dine egne godkendelsesfaktorer.",
+  "error.reason.SECURITY_GRANT_EXCEEDS_ACTOR":
+    "Du kan kun give tilladelser, du selv har.",
+  "error.reason.SECURITY_TARGET_OUTRANKS_ACTOR":
+    "Denne bruger har tilladelser, du ikke har, så du kan ikke administrere brugerens konto.",
   "error.reason.SECURITY_CANNOT_RESOLVE_BACKUP_DOWNLOAD_SIGNING_KEY_ACTOR":
     "Kan ikke finde signeringsnøglen til download af sikkerhedskopier for denne bruger.",
   "error.reason.SECURITY_CANNOT_RESOLVE_RELEASE_CANDIDATE_SIGNING_KEY_ACTOR":

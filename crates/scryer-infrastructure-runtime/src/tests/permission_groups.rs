@@ -40,12 +40,12 @@ fn all_member_parts() -> MemberListParts {
 }
 
 fn allow_all() -> AccessGuard {
-    Arc::new(|_: &AdminCensus, _: &AdminCensus| Ok(()))
+    AccessGuard::new(|_: &AdminCensus, _: &AdminCensus| Ok(()))
 }
 
 /// Someone must still hold every app permission if anyone did before.
 fn keep_an_administrator() -> AccessGuard {
-    Arc::new(|before: &AdminCensus, after: &AdminCensus| {
+    AccessGuard::new(|before: &AdminCensus, after: &AdminCensus| {
         if before.has_full_admin() && !after.has_full_admin() {
             return Err(AppError::validation_refused(
                 refusal::GroupRefusal::LastAdministrator,

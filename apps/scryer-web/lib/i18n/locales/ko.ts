@@ -3225,6 +3225,10 @@ const ko: LocaleDictionary = {
     "본인의 사용자 관리 또는 권한 관리 접근 권한은 제거할 수 없습니다.",
   "error.reason.SECURITY_CANNOT_RESET_OWN_AUTHENTICATION_FACTORS":
     "본인의 인증 수단은 초기화할 수 없습니다.",
+  "error.reason.SECURITY_GRANT_EXCEEDS_ACTOR":
+    "본인이 보유한 권한만 부여할 수 있습니다.",
+  "error.reason.SECURITY_TARGET_OUTRANKS_ACTOR":
+    "이 사용자는 본인에게 없는 권한을 가지고 있으므로 해당 계정을 관리할 수 없습니다.",
   "error.reason.SECURITY_CANNOT_RESOLVE_BACKUP_DOWNLOAD_SIGNING_KEY_ACTOR":
     "이 사용자의 백업 다운로드 서명 키를 확인할 수 없습니다.",
   "error.reason.SECURITY_CANNOT_RESOLVE_RELEASE_CANDIDATE_SIGNING_KEY_ACTOR":

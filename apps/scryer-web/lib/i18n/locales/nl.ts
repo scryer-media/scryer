@@ -3260,6 +3260,10 @@ const nl: LocaleDictionary = {
     "Je kunt je eigen toegang tot gebruikersbeheer of rechtenbeheer niet verwijderen.",
   "error.reason.SECURITY_CANNOT_RESET_OWN_AUTHENTICATION_FACTORS":
     "Je kunt je eigen authenticatiefactoren niet resetten.",
+  "error.reason.SECURITY_GRANT_EXCEEDS_ACTOR":
+    "Je kunt alleen rechten geven die je zelf hebt.",
+  "error.reason.SECURITY_TARGET_OUTRANKS_ACTOR":
+    "Deze gebruiker heeft rechten die jij niet hebt, dus je kunt dit account niet beheren.",
   "error.reason.SECURITY_CANNOT_RESOLVE_BACKUP_DOWNLOAD_SIGNING_KEY_ACTOR":
     "Kan de ondertekeningssleutel voor back-updownloads van deze gebruiker niet bepalen.",
   "error.reason.SECURITY_CANNOT_RESOLVE_RELEASE_CANDIDATE_SIGNING_KEY_ACTOR":

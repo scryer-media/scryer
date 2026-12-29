@@ -1400,7 +1400,8 @@ pub fn password_change_required_actor_from_ctx(ctx: &Context<'_>) -> GqlResult<U
     current_user_any_scope_from_ctx(ctx).ok_or_else(authentication_required_error)
 }
 
-fn authentication_required_error() -> Error {
+/// The refusal of a request that no one is signed in for.
+pub fn authentication_required_error() -> Error {
     Error::new(AUTHENTICATION_REQUIRED_MESSAGE).extend_with(|_, extensions| {
         extensions.set("code", GraphqlErrorCode::AuthenticationRequired.code());
     })

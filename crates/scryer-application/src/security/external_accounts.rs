@@ -417,6 +417,7 @@ impl AppUseCase {
                     format!("user {user_id}"),
                 )
             })?;
+        self.require_may_manage_user(actor, user_id).await?;
 
         let (external_user_id, username, display_name, avatar_url) = match provider {
             scryer_domain::ExternalAccountProvider::Jellyfin => {
@@ -1373,16 +1374,10 @@ impl AppUseCase {
             account_kind: scryer_domain::UserAccountKind::ExternalAutoProvisioned,
             authorization: Default::default(),
         };
-        let permissions = scryer_domain::PermissionSet {
-            app: connection.default_app_permissions,
-            all_libraries: scryer_domain::LibraryPermissionMask::NONE,
-            libraries: connection
-                .default_library_grants
-                .iter()
-                .map(|grant| (grant.library_id.clone(), grant.permissions))
-                .collect(),
-        }
-        .normalized_for_storage();
+        let permissions = crate::media_servers::default_permission_set(
+            connection.default_app_permissions,
+            &connection.default_library_grants,
+        );
 
         let now = Utc::now();
         self.services
@@ -1468,6 +1463,8 @@ impl AppUseCase {
             })?;
         if account.user_id != actor.id {
             self.require_app_permission(actor, scryer_domain::AppPermission::ManageUsers)
+                .await?;
+            self.require_may_manage_user(actor, &account.user_id)
                 .await?;
         } else {
             self.require_actor_capability(actor, scryer_domain::ActorCapability::ManageOwnAccount)

@@ -630,7 +630,7 @@ mod tests {
         reads_around!(2, watch_access(NullAccessRepository):
             apply_access_change(
                 AccessChange::DeleteUser { user_id: "u".into() },
-                Arc::new(|_, _| Ok(()))
+                AccessGuard::new(|_, _| Ok(()))
             ),
         );
         reads_around!(2, watch_external_accounts(NullUserExternalAccountRepository):

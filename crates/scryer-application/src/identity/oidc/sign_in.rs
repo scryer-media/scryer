@@ -340,14 +340,23 @@ impl AppUseCase {
             OidcFlowPurpose::SignIn { return_to } => {
                 check_groups_claim(&provider, &identity)?;
                 let user_id = self.oidc_account_for_sign_in(&provider, &identity).await?;
-                self.sign_in_code_outcome(user_id, return_to, false, now)
+                self.sign_in_code_outcome(&provider, &identity, user_id, return_to, false, now)
+                    .await
             }
             OidcFlowPurpose::Claim { token_hash } => {
                 check_groups_claim(&provider, &identity)?;
                 let user_id = self
                     .oidc_account_for_claim(&provider, &identity, &token_hash)
                     .await?;
-                self.sign_in_code_outcome(user_id, "/".to_string(), false, now)
+                self.sign_in_code_outcome(
+                    &provider,
+                    &identity,
+                    user_id,
+                    "/".to_string(),
+                    false,
+                    now,
+                )
+                .await
             }
             OidcFlowPurpose::Link { user_id } => {
                 // The link is written only when this user, signed in,
@@ -397,26 +406,39 @@ impl AppUseCase {
                 let user_id = self
                     .sign_in_linked_oidc_account(&provider, &identity, linked, false)
                     .await?;
-                self.sign_in_code_outcome(user_id, return_to, true, now)
+                self.sign_in_code_outcome(&provider, &identity, user_id, return_to, true, now)
+                    .await
             }
         }
     }
 
     /// A sign-in code in the fragment, and the cookie value that must come
-    /// back with it.
-    fn sign_in_code_outcome(
+    /// back with it. The code keeps the provider settings, the identity and
+    /// the session version it was made under.
+    async fn sign_in_code_outcome(
         &self,
+        provider: &OidcProviderRecord,
+        identity: &VerifiedIdentity,
         user_id: String,
         return_to: String,
         confirms_protected_change: bool,
         now: i64,
     ) -> AppResult<OidcCallbackOutcome> {
+        let auth_session_version = self
+            .services
+            .identity
+            .users
+            .auth_session_version(&user_id)
+            .await?;
         let browser_binding = random_token()?;
         let code = self.oidc_code(
             CodeOutcome::SignIn {
                 user_id,
                 browser_binding: Secret::new(browser_binding.clone()),
                 confirms_protected_change,
+                provider_version: provider.version(),
+                subject: identity.subject.clone(),
+                auth_session_version,
             },
             now,
         )?;
@@ -870,30 +892,35 @@ impl AppUseCase {
     /// in at the provider. `browser_binding` is the [`CODE_BINDING_COOKIE`]
     /// the request brought: a code works only in the browser that finished
     /// signing in, so a code from someone else's sign-in cannot sign this
-    /// browser into their account.
+    /// browser into their account. It works only while what it was made
+    /// under stands: the same provider settings, the identity still linked
+    /// to the account, and none of the account's sessions ended since.
     pub async fn complete_oidc_sign_in(
         &self,
         code: &str,
         browser_binding: Option<&str>,
     ) -> AppResult<OidcSignedIn> {
-        let (user_id, confirms_protected_change) =
-            match self.runtime.security.oidc.take_code(code, unix_now()) {
-                Some(CodeOutcome::SignIn {
-                    user_id,
-                    browser_binding: expected,
-                    confirms_protected_change,
-                }) => {
-                    if !browser_binding.is_some_and(|binding| expected.matches(binding)) {
-                        return Err(AppError::unauthorized_reason(
-                            refusal::OidcRefusal::SignInOtherBrowser,
-                            "finish signing in in the browser that started it",
-                        ));
-                    }
-                    (user_id, confirms_protected_change)
-                }
-                _ => return Err(code_invalid()),
-            };
+        let Some(CodeOutcome::SignIn {
+            user_id,
+            browser_binding: expected,
+            confirms_protected_change,
+            provider_version,
+            subject,
+            auth_session_version: issued_session_version,
+        }) = self.runtime.security.oidc.take_code(code, unix_now())
+        else {
+            return Err(code_invalid());
+        };
+        if !browser_binding.is_some_and(|binding| expected.matches(binding)) {
+            return Err(AppError::unauthorized_reason(
+                refusal::OidcRefusal::SignInOtherBrowser,
+                "finish signing in in the browser that started it",
+            ));
+        }
         let (provider, _) = self.oidc_client().await?;
+        if provider.version() != provider_version {
+            return Err(code_invalid());
+        }
         let mut user = self
             .services
             .identity
@@ -907,13 +934,26 @@ impl AppUseCase {
                     "this Scryer account cannot sign in",
                 )
             })?;
-        crate::identity::single_sign_on_person(&mut user);
+        self.oidc_account_by_subject(&provider, &subject)
+            .await?
+            .filter(|account| {
+                account.user_id == user.id && account.status != ExternalAccountStatus::Disabled
+            })
+            .ok_or_else(code_invalid)?;
         let auth_session_version = self
             .services
             .identity
             .users
             .auth_session_version(&user.id)
             .await?;
+        // Confirming at the provider can make it send a logout for its
+        // older session, which ends the user's sessions here before the
+        // browser is back. A confirmation is a new sign-in of its own, so it
+        // outlives that; its link and provider settings still have to stand.
+        if !confirms_protected_change && auth_session_version != issued_session_version {
+            return Err(code_invalid());
+        }
+        crate::identity::single_sign_on_person(&mut user);
         self.cache_jwt_signing_key(&user).await?;
         // A factor enrolled since the confirmation started takes over from
         // the provider: the person is signed in, and confirms with it.
@@ -1055,6 +1095,7 @@ impl AppUseCase {
                     format!("user {user_id}"),
                 )
             })?;
+        self.require_may_manage_user(actor, user_id).await?;
         if self
             .oidc_account_of_user(&provider, user_id)
             .await?

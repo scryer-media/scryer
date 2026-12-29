@@ -178,11 +178,12 @@ fn no_catalog_operation_is_an_authentication_operation() {
     let analyze =
         |document: &str| crate::rate_limit::analyze_authentication_request(&Request::new(document));
     let control = analyze("mutation Fixture { login(input: {}) { token } }");
-    assert!(control.class.is_some(), "the check must see a login");
+    assert!(control.class().is_some(), "the check must see a login");
     for (name, document) in catalog_documents() {
         let analysis = analyze(document);
-        assert!(
-            analysis.class.is_none() && !analysis.rejected,
+        assert_eq!(
+            analysis,
+            crate::rate_limit::AuthenticationRequestAnalysis::NotAuthentication,
             "{name} is an authentication operation or could not be read"
         );
     }

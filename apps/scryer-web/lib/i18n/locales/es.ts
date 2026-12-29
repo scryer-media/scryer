@@ -3280,6 +3280,10 @@ const es: LocaleDictionary = {
     "No puedes quitar tu propio acceso de gestión de usuarios o de gestión de permisos.",
   "error.reason.SECURITY_CANNOT_RESET_OWN_AUTHENTICATION_FACTORS":
     "No puedes restablecer tus propios factores de autenticación.",
+  "error.reason.SECURITY_GRANT_EXCEEDS_ACTOR":
+    "Solo puedes conceder permisos que tú tengas.",
+  "error.reason.SECURITY_TARGET_OUTRANKS_ACTOR":
+    "Este usuario tiene permisos que tú no tienes, así que no puedes gestionar su cuenta.",
   "error.reason.SECURITY_CANNOT_RESOLVE_BACKUP_DOWNLOAD_SIGNING_KEY_ACTOR":
     "No se puede resolver la clave de firma de descarga de copias de seguridad para este usuario.",
   "error.reason.SECURITY_CANNOT_RESOLVE_RELEASE_CANDIDATE_SIGNING_KEY_ACTOR":

@@ -3594,7 +3594,33 @@ impl crate::AccessRepository for InMemoryAccessRepo {
         let before = self.census().await;
         let outcome = self.apply(&change).await?;
         let after = self.census().await;
-        if let Err(error) = guard(&before, &after) {
+        let sets_after = self.users.permission_sets.lock().await.clone();
+        // Users here belong to no group, so a user's own set is all.
+        let scoped = |sets: &HashMap<String, scryer_domain::PermissionSet>| {
+            let mut granted = crate::GrantedSets::default();
+            if let crate::GrantScope::Users(user_ids) = change.grant_scope() {
+                for user_id in user_ids {
+                    if let Some(own) = sets.get(user_id) {
+                        granted.users.insert(
+                            user_id.clone(),
+                            crate::UserPermissionSets {
+                                own: own.clone(),
+                                groups: Default::default(),
+                            },
+                        );
+                    }
+                }
+            }
+            granted
+        };
+        let checked = guard.check_administrators(&before, &after).and_then(|()| {
+            let Some(limit) = guard.grant_limit() else {
+                return Ok(());
+            };
+            limit.check_rank(&scoped(&sets_before).users)?;
+            limit.check(&scoped(&sets_before), &scoped(&sets_after))
+        });
+        if let Err(error) = checked {
             *self.users.store.lock().await = users_before;
             *self.users.auth_session_versions.lock().await = sessions_before;
             *self.users.permission_sets.lock().await = sets_before;
@@ -3618,7 +3644,7 @@ pub(super) async fn set_test_app_permissions(
                 user_id: user_id.to_string(),
                 permissions,
             },
-            Arc::new(|_, _| Ok(())),
+            crate::AccessGuard::new(|_, _| Ok(())),
         )
         .await
         .map(drop)
@@ -3642,7 +3668,7 @@ pub(super) async fn set_test_library_grants(
                     .map(|grant| (grant.library_id, grant.permissions))
                     .collect(),
             },
-            Arc::new(|_, _| Ok(())),
+            crate::AccessGuard::new(|_, _| Ok(())),
         )
         .await
         .map(drop)

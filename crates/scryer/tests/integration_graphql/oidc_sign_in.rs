@@ -1415,9 +1415,22 @@ async fn the_administrator_guard_holds_sign_in_unlink_and_issuer_changes() {
     // Unlinking would take the membership with it, so it is refused.
     let links = oidc_links(&ctx, &admin, &person.id).await;
     assert_eq!(links.len(), 1);
+    // The one asking still holds the permissions their request came with;
+    // with less than the account they act on, that is refused first.
     let refused = ctx
         .app
         .unlink_external_account(&admin, &links[0])
+        .await
+        .unwrap_err();
+    assert_eq!(
+        refused.reason(),
+        Some(scryer_application::SecurityReason::TargetOutranksActor.code())
+    );
+    let mut still_admin = admin.clone();
+    still_admin.authorization = scryer_domain::UserAuthorization::full_admin();
+    let refused = ctx
+        .app
+        .unlink_external_account(&still_admin, &links[0])
         .await
         .unwrap_err();
     assert_eq!(
@@ -1456,6 +1469,12 @@ async fn the_administrator_guard_holds_sign_in_unlink_and_issuer_changes() {
     let refused = schema_exec(&ctx, &save_other, Some(admin.clone())).await;
     assert_eq!(
         reason_of(&refused),
+        Some(scryer_application::SecurityReason::GrantExceedsActor.code()),
+        "{refused}"
+    );
+    let refused = schema_exec(&ctx, &save_other, Some(still_admin)).await;
+    assert_eq!(
+        reason_of(&refused),
         Some(scryer_application::identity::refusal::GroupRefusal::LastAdministrator.code()),
         "{refused}"
     );
@@ -1484,4 +1503,187 @@ async fn the_administrator_guard_holds_sign_in_unlink_and_issuer_changes() {
     )
     .await;
     assert_eq!(count["oidcSettings"]["linkedAccountCount"], 0);
+}
+
+/// A code works only while the identity is still linked, the provider's
+/// settings are the ones it was made under, and the user's sessions have
+/// not been ended since. An untouched one signs in.
+#[tokio::test]
+async fn a_sign_in_code_ends_with_what_it_was_made_under() {
+    let ctx = TestContext::new().await;
+    let idp = Idp::start().await;
+    let (admin, _) = set_up(&ctx, &idp, false, "").await;
+    let person = local_session_user(&ctx, &admin, "code-holder").await;
+    let subject = SUBJECT;
+    link(&ctx, &idp, &person, subject).await;
+    let redeem = async |back: &Callback| {
+        ctx.app
+            .complete_oidc_sign_in(&back.code(), back.binding.as_deref())
+            .await
+    };
+    let refused = async |back: &Callback, why: &str| {
+        let error = redeem(back).await.err().unwrap_or_else(|| panic!("{why}"));
+        assert_eq!(
+            error.reason(),
+            Some(refusal::OidcRefusal::CodeInvalid.code()),
+            "{why}"
+        );
+    };
+
+    let untouched = sign_in_as(&ctx, &idp, subject, None).await;
+    assert_eq!(redeem(&untouched).await.unwrap().user.id, person.id);
+
+    // The user's sessions are ended.
+    let held = sign_in_as(&ctx, &idp, subject, None).await;
+    ctx.app
+        .oidc_back_channel_logout(&idp.logout_token("held-code-logout"))
+        .await
+        .unwrap();
+    refused(&held, "sessions ended").await;
+
+    // The provider's settings change, here to ask for a second factor.
+    let held = sign_in_as(&ctx, &idp, subject, None).await;
+    exec(
+        &ctx,
+        &admin,
+        format!(
+            "mutation {{ saveOidcProvider(input: {}) {{ id }} }}",
+            provider_input(&idp.issuer, true, "")
+        ),
+    )
+    .await;
+    refused(&held, "provider changed").await;
+
+    // The identity is unlinked; then linked to someone else. The session
+    // version is put back so that only the link is missing.
+    let held = sign_in_as(&ctx, &idp, subject, None).await;
+    let held_for_other = sign_in_as(&ctx, &idp, subject, None).await;
+    let version: Option<String> =
+        sqlx::query_scalar("SELECT auth_session_version FROM users WHERE id = ?")
+            .bind(&person.id)
+            .fetch_one(ctx.db.pool())
+            .await
+            .unwrap();
+    let links = oidc_links(&ctx, &admin, &person.id).await;
+    ctx.app
+        .unlink_external_account(&admin, &links[0])
+        .await
+        .unwrap();
+    sqlx::query("UPDATE users SET auth_session_version = ? WHERE id = ?")
+        .bind(&version)
+        .bind(&person.id)
+        .execute(ctx.db.pool())
+        .await
+        .unwrap();
+    ctx.app.forget_loaded_accounts();
+    refused(&held, "unlinked").await;
+    let other = local_session_user(&ctx, &admin, "new-holder").await;
+    link(&ctx, &idp, &other, subject).await;
+    refused(&held_for_other, "linked to someone else").await;
+}
+
+/// A confirmation outlives the ending of the user's sessions, but not its
+/// link.
+#[tokio::test]
+async fn a_confirmation_code_ends_with_its_link() {
+    let ctx = TestContext::new().await;
+    let idp = Idp::start().await;
+    let (admin, _) = set_up(&ctx, &idp, false, "").await;
+    let person = signed_in_user(&ctx, &idp, SUBJECT, None).await;
+    let ticket = ctx.app.start_oidc_step_up(&person, None).await.unwrap();
+    let request = OidcStartRequest::Ticket { ticket };
+    let back = callback(&ctx, &idp, request, SUBJECT, None).await;
+    let removed = sqlx::query("DELETE FROM user_external_accounts WHERE user_id = ?")
+        .bind(&person.id)
+        .execute(ctx.db.pool())
+        .await
+        .unwrap()
+        .rows_affected();
+    assert_eq!(removed, 1);
+    let refused = ctx
+        .app
+        .complete_oidc_sign_in(&back.code(), back.binding.as_deref())
+        .await
+        .unwrap_err();
+    assert_eq!(
+        refused.reason(),
+        Some(refusal::OidcRefusal::CodeInvalid.code())
+    );
+    assert!(oidc_links(&ctx, &admin, &person.id).await.is_empty());
+}
+
+/// Someone managing users makes claim links and removes links only for
+/// accounts holding no more than they do, and nobody's settings lead people
+/// into a group that carries more than the person saving them holds.
+#[tokio::test]
+async fn single_sign_on_administration_stays_within_the_callers_permissions() {
+    let ctx = TestContext::new().await;
+    let idp = Idp::start().await;
+    let (admin, _) = set_up(&ctx, &idp, false, "").await;
+    let outranks = Some(scryer_application::SecurityReason::TargetOutranksActor.code());
+    let exceeds = Some(scryer_application::SecurityReason::GrantExceedsActor.code());
+    let claim = |user: &scryer_domain::User| {
+        format!(
+            r#"mutation {{ createOidcClaimLink(userId: "{}") {{ url }} }}"#,
+            user.id
+        )
+    };
+
+    let above = local_session_user(&ctx, &admin, "above").await;
+    link(&ctx, &idp, &above, "subject-0012").await;
+    let below = local_session_user(&ctx, &admin, "below").await;
+    link(&ctx, &idp, &below, "subject-0013").await;
+    let unlinked = create_local_user(&ctx, &admin, "unlinked").await;
+    let unlinked_above = create_local_user(&ctx, &admin, "unlinked-above").await;
+    let full = scryer_domain::UserAuthorization::full_admin().app;
+    ctx.store_app_permissions(&above.id, full).await;
+    ctx.store_app_permissions(&unlinked_above.id, full).await;
+
+    let manager = manage_users_actor("manager");
+    let refused = schema_exec(&ctx, &claim(&unlinked_above), Some(manager.clone())).await;
+    assert_eq!(reason_of(&refused), outranks, "{refused}");
+    exec(&ctx, &manager, claim(&unlinked)).await;
+    exec(&ctx, &admin, claim(&unlinked_above)).await;
+
+    let link_of =
+        async |user: &scryer_domain::User| oidc_links(&ctx, &admin, &user.id).await.remove(0);
+    let above_link = link_of(&above).await;
+    let refused = ctx
+        .app
+        .unlink_external_account(&manager, &above_link)
+        .await
+        .unwrap_err();
+    assert_eq!(refused.reason(), outranks);
+    assert_eq!(link_of(&above).await, above_link);
+    ctx.app
+        .unlink_external_account(&manager, &link_of(&below).await)
+        .await
+        .unwrap();
+    ctx.app
+        .unlink_external_account(&admin, &above_link)
+        .await
+        .unwrap();
+
+    // Groups the provider's settings lead to.
+    let admins = create_group(&ctx, &admin, "Admins", ADMIN_GROUP).await;
+    set_app_mask(&ctx, "group_id", &admins, full).await;
+    let mut editor = manage_users_actor("editor");
+    editor.authorization.app = scryer_domain::AppPermissionMask::from_permissions([
+        scryer_domain::AppPermission::ManageUsers,
+        scryer_domain::AppPermission::ManagePermissions,
+        scryer_domain::AppPermission::ManageSystemSettings,
+    ]);
+    let save = |extra: &str| {
+        format!(
+            "mutation {{ saveOidcProvider(input: {}) {{ id }} }}",
+            provider_input(&idp.issuer, false, extra)
+        )
+    };
+    let starting = format!(r#", startingGroupIds: ["{admins}"]"#);
+    let refused = schema_exec(&ctx, &save(&starting), Some(editor.clone())).await;
+    assert_eq!(reason_of(&refused), exceeds, "{refused}");
+    // The mapping an administrator made stays when the editor saves the rest.
+    exec(&ctx, &editor, save("")).await;
+    exec(&ctx, &admin, save(&starting)).await;
+    exec(&ctx, &editor, save(&starting)).await;
 }

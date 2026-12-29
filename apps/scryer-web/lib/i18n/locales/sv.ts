@@ -3781,6 +3781,10 @@ const sv: LocaleDictionary = {
     "Du kan inte ta bort din egen åtkomst till användarhantering eller behörighetshantering.",
   "error.reason.SECURITY_CANNOT_RESET_OWN_AUTHENTICATION_FACTORS":
     "Du kan inte återställa dina egna autentiseringsfaktorer.",
+  "error.reason.SECURITY_GRANT_EXCEEDS_ACTOR":
+    "Du kan bara ge behörigheter som du själv har.",
+  "error.reason.SECURITY_TARGET_OUTRANKS_ACTOR":
+    "Den här användaren har behörigheter som du inte har, så du kan inte hantera kontot.",
   "error.reason.SECURITY_CANNOT_RESOLVE_BACKUP_DOWNLOAD_SIGNING_KEY_ACTOR":
     "Det går inte att hitta signeringsnyckeln för nedladdning av säkerhetskopior för den här användaren.",
   "error.reason.SECURITY_CANNOT_RESOLVE_RELEASE_CANDIDATE_SIGNING_KEY_ACTOR":

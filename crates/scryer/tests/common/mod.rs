@@ -1117,7 +1117,7 @@ impl TestContext {
                 user_id: user_id.to_string(),
                 permissions,
             },
-            Arc::new(|_, _| Ok(())),
+            scryer_application::AccessGuard::new(|_, _| Ok(())),
         )
         .await
         .expect("store test app permissions");

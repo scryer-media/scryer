@@ -1683,7 +1683,7 @@ fn check_graphql_request_rate_limits(
         1
     };
     rate_limiter.check_graphql_cells(class, cells, rate_limit_key)?;
-    if let Some(principal) = authentication.principal.as_ref() {
+    if let Some(principal) = authentication.principal() {
         rate_limiter.check_login_principal(rate_limit_key, principal)?;
     }
     Ok(())
@@ -1693,11 +1693,10 @@ fn graphql_request_rate_limit_class(
     request: &GraphQLRequest,
     authentication: &AuthenticationRequestAnalysis,
 ) -> GraphqlRateLimitClass {
-    // A rejection that never identified an authentication field is not an
-    // authentication concern: the request is metered under its ordinary class
-    // and the executor produces the real (e.g. parse) error.
+    // A request in which no authentication field was found is metered under
+    // its ordinary class.
     authentication
-        .class
+        .class()
         .unwrap_or_else(|| classify_graphql_request(request))
 }
 
@@ -1727,8 +1726,8 @@ impl Executor for ContextualGraphqlExecutor {
             ) {
                 return rate_limited_graphql_single_response(&decision);
             }
-            if authentication.rejected && authentication.class.is_some() {
-                return authentication_mutation_single_field_response();
+            if let Some(refusal) = authentication_refusal(&authentication) {
+                return refusal;
             }
             if validate_ws_oauth_session(&app, &oauth_session)
                 .await
@@ -1771,10 +1770,8 @@ impl Executor for ContextualGraphqlExecutor {
                 rate_limited_graphql_single_response(&decision)
             }));
         }
-        if authentication.rejected && authentication.class.is_some() {
-            return Box::pin(stream::once(async {
-                authentication_mutation_single_field_response()
-            }));
+        if let Some(refusal) = authentication_refusal(&authentication) {
+            return Box::pin(stream::once(async move { refusal }));
         }
         let request = request.data(login_attempt_limiter(
             self.rate_limiter.clone(),
@@ -1891,6 +1888,17 @@ fn rate_limited_graphql_http_response(decision: &crate::rate_limit::RateLimitDec
         .unwrap()
 }
 
+/// The answer to a request whose operation must not run: authentication beside
+/// other fields, or an operation too large to tell.
+fn authentication_refusal(analysis: &AuthenticationRequestAnalysis) -> Option<GraphQLResponse> {
+    match analysis.verdict() {
+        crate::rate_limit::AuthenticationVerdict::Proceed => None,
+        crate::rate_limit::AuthenticationVerdict::Refuse => {
+            Some(authentication_mutation_single_field_response())
+        }
+    }
+}
+
 fn authentication_mutation_single_field_response() -> GraphQLResponse {
     let mut extensions = ErrorExtensionValues::default();
     extensions.set(
@@ -1905,9 +1913,8 @@ fn authentication_mutation_single_field_response() -> GraphQLResponse {
     GraphQLResponse::from_errors(vec![error])
 }
 
-fn authentication_mutation_single_field_http_response() -> Response {
-    let batch =
-        graphql_turbo::BatchResponse::Single(authentication_mutation_single_field_response());
+fn authentication_refusal_http_response(refusal: GraphQLResponse) -> Response {
+    let batch = graphql_turbo::BatchResponse::Single(refusal);
     let body = scryer_codec::json::to_vec(&batch).unwrap_or_else(|_| b"{}".to_vec());
     Response::builder()
         .status(StatusCode::OK)
@@ -2198,9 +2205,27 @@ pub(crate) async fn graphql_handler(
     uri: Uri,
     ConnectInfo(remote_addr): ConnectInfo<SocketAddr>,
     setup_admission: Option<axum::Extension<crate::initial_auth::SetupAdmission>>,
-    body: graphql_turbo_axum::GraphQLBatchRequest,
+    request: Request<Body>,
 ) -> Response {
-    let batch = body.into_inner();
+    use axum::extract::FromRequest;
+
+    // Reading a multipart body writes its files to disk, so its caller is
+    // admitted first. A JSON body stays in memory, up to its limit.
+    if graphql_request_uploads(request.method(), &headers)
+        && let Err(refusal) = admit_graphql_upload(
+            &state,
+            &headers,
+            remote_addr,
+            setup_admission.as_ref().map(|admission| &admission.0),
+        )
+        .await
+    {
+        return *refusal;
+    }
+    let batch = match <graphql_turbo_axum::GraphQLBatchRequest>::from_request(request, &()).await {
+        Ok(body) => body.into_inner(),
+        Err(rejection) => return rejection.into_response(),
+    };
     // The general cap runs before per-operation analysis so an oversized
     // batch never costs up to its own length in query parses.
     if batch.iter().count() > GRAPHQL_MAX_BATCH_OPERATIONS {
@@ -2275,7 +2300,7 @@ pub(crate) async fn graphql_handler(
         .collect::<Vec<_>>();
     let has_authentication_request = authentication_requests
         .iter()
-        .any(|analysis| analysis.class.is_some());
+        .any(|analysis| analysis.class().is_some());
     // Batches carrying authentication operations get a much tighter cap,
     // still before any quota is spent.
     if has_authentication_request && batch.iter().count() > GRAPHQL_MAX_AUTH_BATCH_OPERATIONS {
@@ -2292,20 +2317,16 @@ pub(crate) async fn graphql_handler(
             return rate_limited_graphql_http_response(&decision);
         }
     }
-    if authentication_requests
+    if let Some(refusal) = authentication_requests
         .iter()
-        .any(|analysis| analysis.rejected && analysis.class.is_some())
+        .find_map(authentication_refusal)
     {
-        return authentication_mutation_single_field_http_response();
+        return authentication_refusal_http_response(refusal);
     }
 
-    let api_key_bearer = authorization_token_from_headers(&headers)
-        .ok()
-        .flatten()
-        .is_some_and(is_api_key_credential);
     // Public first-run metadata and the code-authorized choice must also work
     // when this browser retains a token from an earlier database.
-    let actor_result = if setup.is_some()
+    let mut actor = if setup.is_some()
         && (authorization_token_from_headers(&headers)
             .ok()
             .flatten()
@@ -2316,35 +2337,13 @@ pub(crate) async fn graphql_handler(
                     &scryer_application::initial_auth::SetupState::Choice,
                 )
             })) {
-        Ok(None)
+        None
     } else {
-        resolve_actor(&state, &headers, Some(remote_addr)).await
-    };
-    let actor = match actor_result {
-        Ok(actor) => actor,
-        Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }) if api_key_bearer => {
-            return api_key_unauthorized_graphql_response();
-        }
-        Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }) => {
-            return oauth_access_revoked_graphql_response();
-        }
-        Err(error) => {
-            tracing::error!(error = %error, "failed to resolve GraphQL actor");
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        match resolve_graphql_actor(&state, &headers, remote_addr).await {
+            Ok(actor) => actor,
+            Err(refusal) => return *refusal,
         }
     };
-    if actor
-        .as_ref()
-        .is_some_and(ResolvedActor::requires_authless_web_client_proof)
-        && !state
-            .authless_web_client_proof
-            .validate_headers(&headers, None)
-    {
-        return authless_web_client_forbidden_response(
-            "Scryer web client proof is required for unauthenticated access",
-        );
-    }
-    let mut actor = actor;
     match api_explorer::http_mode(&headers) {
         Ok(Some(mode)) => {
             let Some(actor) = actor.as_mut() else {
@@ -2476,6 +2475,113 @@ pub(crate) async fn graphql_handler(
         response = response.header(header::SET_COOKIE, cookie);
     }
     response.body(Body::from(body)).unwrap()
+}
+
+/// The caller of a `/graphql` request, from what comes before its body, or
+/// the answer that refuses it.
+async fn resolve_graphql_actor(
+    state: &AuthState,
+    headers: &HeaderMap,
+    remote_addr: SocketAddr,
+) -> Result<Option<ResolvedActor>, Box<Response>> {
+    let actor = match resolve_actor(state, headers, Some(remote_addr)).await {
+        Ok(actor) => actor,
+        Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }) => {
+            let api_key_bearer = authorization_token_from_headers(headers)
+                .ok()
+                .flatten()
+                .is_some_and(is_api_key_credential);
+            return Err(Box::new(if api_key_bearer {
+                api_key_unauthorized_graphql_response()
+            } else {
+                oauth_access_revoked_graphql_response()
+            }));
+        }
+        Err(error) => {
+            tracing::error!(error = %error, "failed to resolve GraphQL actor");
+            return Err(Box::new(StatusCode::INTERNAL_SERVER_ERROR.into_response()));
+        }
+    };
+    if actor
+        .as_ref()
+        .is_some_and(ResolvedActor::requires_authless_web_client_proof)
+        && !state
+            .authless_web_client_proof
+            .validate_headers(headers, None)
+    {
+        return Err(Box::new(authless_web_client_forbidden_response(
+            "Scryer web client proof is required for unauthenticated access",
+        )));
+    }
+    Ok(actor)
+}
+
+/// Whether this request, by its method and content type alone, can be one
+/// whose files are written to disk as its body is read. Any multipart type
+/// counts, so nothing the extractor would read as an upload is missed; it
+/// refuses the other ones itself.
+fn graphql_request_uploads(method: &Method, headers: &HeaderMap) -> bool {
+    const MULTIPART: &[u8] = b"multipart/";
+    method == Method::POST
+        && headers
+            .get_all(header::CONTENT_TYPE)
+            .iter()
+            .any(|content_type| {
+                content_type
+                    .as_bytes()
+                    .trim_ascii_start()
+                    .get(..MULTIPART.len())
+                    .is_some_and(|start| start.eq_ignore_ascii_case(MULTIPART))
+            })
+}
+
+/// Admits the caller of an upload before its body is read: someone signed in
+/// or let in without a login, or, while the first-run choice is open, whoever
+/// is setting up. Restoring a backup then has no account to sign in with; its
+/// setup code is in the body, and the operation checks it.
+async fn admit_graphql_upload(
+    state: &AuthState,
+    headers: &HeaderMap,
+    remote_addr: SocketAddr,
+    setup_admission: Option<&crate::initial_auth::SetupAdmission>,
+) -> Result<(), Box<Response>> {
+    use scryer_application::initial_auth::{SetupState, refusal::InitialAuthRefusal};
+    let setup = match setup_admission {
+        Some(admission) => admission.0.clone(),
+        None => match crate::initial_auth::setup_state(state).await {
+            Ok(setup) => setup,
+            Err(_) => return Err(Box::new(StatusCode::SERVICE_UNAVAILABLE.into_response())),
+        },
+    };
+    match setup {
+        Some(SetupState::Choice) => return Ok(()),
+        // No operation of this stage takes a file.
+        Some(SetupState::PasswordReplacement { .. }) => {
+            return Err(Box::new(crate::initial_auth::refused(
+                InitialAuthRefusal::Required,
+            )));
+        }
+        Some(SetupState::Complete) | None => {}
+    }
+    match resolve_graphql_actor(state, headers, remote_addr).await? {
+        // Any other session can only finish signing in.
+        Some(actor) if actor.token_claims.session_scope == JwtSessionScope::Full => Ok(()),
+        Some(_) | None => Err(Box::new(authentication_required_graphql_response())),
+    }
+}
+
+/// The answer an operation gives when no one is signed in.
+fn authentication_required_graphql_response() -> Response {
+    let error =
+        unpositioned_graphql_error(scryer_interface::context::authentication_required_error());
+    let batch = graphql_turbo::BatchResponse::Single(GraphQLResponse::from_errors(vec![error]));
+    let body = scryer_codec::json::to_vec(&batch).unwrap_or_else(|_| b"{}".to_vec());
+    (
+        StatusCode::UNAUTHORIZED,
+        [(header::CONTENT_TYPE, "application/json")],
+        body,
+    )
+        .into_response()
 }
 
 /// Per-request facts every HTTP GraphQL operation carries, whatever its actor.
@@ -2671,8 +2777,8 @@ pub(crate) async fn execute_graphql_as_api_key_caller(
         client_ip: caller.provenance.client_ip,
     });
     let authentication = analyze_authentication_request(&request);
-    if authentication.rejected && authentication.class.is_some() {
-        return authentication_mutation_single_field_response();
+    if let Some(refusal) = authentication_refusal(&authentication) {
+        return refusal;
     }
     let user_key = caller.provenance.key(Some(&caller.actor.user.id));
 
@@ -5274,6 +5380,326 @@ mod tests {
         );
     }
 
+    #[test]
+    fn an_upload_is_recognised_from_the_request_head() {
+        let uploads = |method: Method, content_types: &[&'static str]| {
+            let mut headers = HeaderMap::new();
+            for content_type in content_types {
+                headers.append(header::CONTENT_TYPE, HeaderValue::from_static(content_type));
+            }
+            graphql_request_uploads(&method, &headers)
+        };
+        assert!(uploads(Method::POST, &["multipart/form-data; boundary=b"]));
+        assert!(uploads(Method::POST, &["Multipart/Form-Data;boundary=b"]));
+        assert!(uploads(Method::POST, &["multipart/form-data"]));
+        assert!(uploads(
+            Method::POST,
+            &["application/json", "multipart/form-data; boundary=b"]
+        ));
+        assert!(!uploads(Method::POST, &["application/json"]));
+        assert!(!uploads(
+            Method::POST,
+            &["application/graphql-response+json"]
+        ));
+        assert!(!uploads(Method::POST, &[]));
+        assert!(!uploads(Method::GET, &["multipart/form-data; boundary=b"]));
+    }
+
+    /// A body that records whether anything read it.
+    fn watched_body(body: &'static str) -> (Body, Arc<std::sync::atomic::AtomicBool>) {
+        let read = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let flag = read.clone();
+        let stream = futures_util::stream::once(async move {
+            flag.store(true, Ordering::SeqCst);
+            Ok::<_, std::convert::Infallible>(axum::body::Bytes::from_static(body.as_bytes()))
+        });
+        (Body::from_stream(stream), read)
+    }
+
+    #[tokio::test]
+    async fn an_upload_is_read_only_for_an_admitted_caller() {
+        use crate::initial_auth::SetupAdmission;
+        use scryer_application::initial_auth::SetupState;
+        const UPLOAD: &str = concat!(
+            "--b\r\nContent-Disposition: form-data; name=\"operations\"\r\n\r\n",
+            r#"{"query":"query($file: Upload) { __typename }","variables":{"file":null}}"#,
+            "\r\n--b\r\nContent-Disposition: form-data; name=\"map\"\r\n\r\n",
+            r#"{"0":["variables.file"]}"#,
+            "\r\n--b\r\nContent-Disposition: form-data; name=\"0\"; filename=\"a.enc\"\r\n\r\n",
+            "fixture\r\n--b--\r\n",
+        );
+        const JSON: &str = r#"{"query":"{ __typename }"}"#;
+        const MULTIPART: &str = "multipart/form-data; boundary=b";
+
+        let context = common::TestContext::new().await;
+        let admin = context
+            .app
+            .find_or_create_default_user()
+            .await
+            .expect("administrator");
+        let api_key = context
+            .app
+            .create_api_key(
+                &admin,
+                scryer_application::CreateApiKey::with_everything_offered(
+                    "upload fixture",
+                    scryer_application::ApiKeyExpiryPreset::Never,
+                ),
+            )
+            .await
+            .expect("API key")
+            .raw_key;
+        let session = context
+            .app
+            .issue_access_token(&admin)
+            .await
+            .expect("session token");
+        let proof = AuthlessWebClientProofState::new();
+        let router = |snapshot| {
+            Router::new()
+                .route(
+                    "/graphql",
+                    post(graphql_handler)
+                        .layer(graphql_turbo_axum::GraphQLOptions(graphql_request_options())),
+                )
+                .with_state(AuthState {
+                    app: context.app.clone(),
+                    schema: context.schema.clone(),
+                    auth_runtime: AuthRuntimeStateHandle::new(snapshot),
+                    rate_limiter: ScryerRateLimiter::from_env(Default::default()),
+                    ws_origin_policy: WebSocketOriginPolicy::default(),
+                    list_account_origin_policy: Default::default(),
+                    authless_web_client_proof: proof.clone(),
+                })
+        };
+        let open = auth_disabled_snapshot();
+        let mut login = auth_disabled_snapshot();
+        login.effective_form_login_enabled = true;
+
+        // Who asks, and whether their upload is read.
+        let bearer = |token: &str| Some(format!("Bearer {token}"));
+        let cases: [(&str, _, Option<String>, Option<SetupState>, bool, bool); 9] = [
+            ("nobody", &login, None, None, false, false),
+            (
+                "a bad token",
+                &login,
+                bearer("not-a-token"),
+                None,
+                false,
+                false,
+            ),
+            ("a session", &login, bearer(&session), None, false, true),
+            ("an API key", &login, bearer(&api_key), None, false, true),
+            (
+                "nobody, login off, no proof",
+                &open,
+                None,
+                None,
+                false,
+                false,
+            ),
+            ("the web client, login off", &open, None, None, true, true),
+            (
+                "first-run choice",
+                &login,
+                None,
+                Some(SetupState::Choice),
+                false,
+                true,
+            ),
+            (
+                "first-run password",
+                &login,
+                None,
+                Some(SetupState::PasswordReplacement {
+                    user_id: admin.id.clone(),
+                }),
+                false,
+                false,
+            ),
+            (
+                "nobody, set up",
+                &login,
+                None,
+                Some(SetupState::Complete),
+                false,
+                false,
+            ),
+        ];
+        for (who, snapshot, authorization, setup, web_client, admitted) in cases {
+            let (body, read) = watched_body(UPLOAD);
+            let mut request = request_with_peer_and_authless_proof(
+                "/graphql",
+                SocketAddr::from((Ipv4Addr::LOCALHOST, 3000)),
+                &proof,
+            );
+            *request.method_mut() = Method::POST;
+            if !web_client {
+                request.headers_mut().remove(AUTHLESS_WEB_CLIENT_HEADER);
+            }
+            request
+                .headers_mut()
+                .insert(header::CONTENT_TYPE, HeaderValue::from_static(MULTIPART));
+            request
+                .headers_mut()
+                .insert("x-graphql-turbo-preflight", HeaderValue::from_static("1"));
+            if let Some(authorization) = authorization {
+                request.headers_mut().insert(
+                    header::AUTHORIZATION,
+                    HeaderValue::from_str(&authorization).unwrap(),
+                );
+            }
+            let first_run = matches!(setup, Some(SetupState::Choice));
+            if let Some(setup) = setup {
+                request.extensions_mut().insert(SetupAdmission(Some(setup)));
+            }
+            *request.body_mut() = body;
+            let response = tokio::time::timeout(
+                Duration::from_mins(1),
+                router(snapshot.clone()).oneshot(request),
+            )
+            .await
+            .expect("answered")
+            .unwrap();
+            let status = response.status();
+            let bytes = to_bytes(response.into_body(), 65536).await.unwrap();
+            let text = String::from_utf8_lossy(&bytes);
+            assert_eq!(
+                read.load(Ordering::SeqCst),
+                admitted,
+                "{who}: {status} {text}"
+            );
+            if who == "nobody" {
+                assert_eq!(status, StatusCode::UNAUTHORIZED, "{text}");
+                let answer: Value = serde_json::from_slice(&bytes).unwrap();
+                assert_eq!(
+                    answer["errors"][0]["extensions"]["code"],
+                    "AUTHENTICATION_REQUIRED"
+                );
+            } else if admitted && !first_run {
+                assert_eq!(status, StatusCode::OK, "{who}: {text}");
+            } else {
+                // First-run setup reads the body, then allows its own
+                // operations only, and this is not one of them.
+                assert!(status.is_client_error(), "{who}: {status} {text}");
+            }
+        }
+
+        // A JSON body is read and answered without anyone signed in.
+        let (body, read) = watched_body(JSON);
+        let mut request = Request::post("/graphql")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(body)
+            .unwrap();
+        request
+            .extensions_mut()
+            .insert(ConnectInfo(SocketAddr::from((Ipv4Addr::LOCALHOST, 3000))));
+        let response = tokio::time::timeout(Duration::from_mins(1), router(login).oneshot(request))
+            .await
+            .expect("answered")
+            .unwrap();
+        assert!(read.load(Ordering::SeqCst));
+        let bytes = to_bytes(response.into_body(), 65536).await.unwrap();
+        let answer: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(answer["data"]["__typename"], "QueryRoot", "{answer}");
+    }
+
+    /// Mutations whose sign-in field follows more selections than are read.
+    fn sign_in_past_the_selection_budget() -> [String; 2] {
+        let login = r#"login(input: { username: "a", password: "b" }) { token }"#;
+        let repeated = "...F ".repeat(2_000);
+        let listed = (0..2_000).fold(String::new(), |fields, index| {
+            fields + &format!("a{index}: __typename ")
+        });
+        [
+            format!("mutation {{ {repeated} {login} }} fragment F on Mutation {{ __typename }}"),
+            format!("mutation {{ {listed} {login} }}"),
+        ]
+    }
+
+    fn is_authentication_refusal(response: &Value) -> bool {
+        response["errors"][0]["extensions"]["code"]
+            == GraphqlErrorCode::AuthenticationMutationSingleFieldRequired.code()
+            && response["data"].is_null()
+    }
+
+    #[tokio::test]
+    async fn http_refuses_sign_in_past_the_selection_budget() {
+        let context = common::TestContext::new().await;
+        let mut login = auth_disabled_snapshot();
+        login.effective_form_login_enabled = true;
+        let router = Router::new()
+            .route(
+                "/graphql",
+                post(graphql_handler)
+                    .layer(graphql_turbo_axum::GraphQLOptions(graphql_request_options())),
+            )
+            .with_state(AuthState {
+                app: context.app.clone(),
+                schema: context.schema.clone(),
+                auth_runtime: AuthRuntimeStateHandle::new(login),
+                rate_limiter: ScryerRateLimiter::for_authentication_test(100, 100, 100, 100),
+                ws_origin_policy: WebSocketOriginPolicy::default(),
+                list_account_origin_policy: Default::default(),
+                authless_web_client_proof: AuthlessWebClientProofState::new(),
+            });
+        let send = async |body: Value| {
+            let mut request = Request::post("/graphql")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(body.to_string()))
+                .unwrap();
+            request
+                .extensions_mut()
+                .insert(ConnectInfo(SocketAddr::from((Ipv4Addr::LOCALHOST, 3000))));
+            let response =
+                tokio::time::timeout(Duration::from_mins(1), router.clone().oneshot(request))
+                    .await
+                    .expect("answered")
+                    .unwrap();
+            let bytes = to_bytes(response.into_body(), 65536).await.unwrap();
+            serde_json::from_slice::<Value>(&bytes).unwrap()
+        };
+        let plain = "{ __typename }";
+        for query in sign_in_past_the_selection_budget() {
+            let single = send(serde_json::json!({ "query": query })).await;
+            assert!(is_authentication_refusal(&single), "{single}");
+            let batch = send(serde_json::json!([{ "query": plain }, { "query": query }])).await;
+            assert!(is_authentication_refusal(&batch), "{batch}");
+        }
+    }
+
+    #[tokio::test]
+    async fn websocket_refuses_sign_in_past_the_selection_budget() {
+        let context = common::TestContext::new().await;
+        let (_explorer_sender, explorer_session) = tokio::sync::watch::channel(None);
+        let executor = ContextualGraphqlExecutor::new(ContextualGraphqlExecutorConfig {
+            explorer_session,
+            schema: context.schema.clone(),
+            app: context.app.clone(),
+            connection_context: Default::default(),
+            oauth_session: Default::default(),
+            rate_limit_user_id: Default::default(),
+            rate_limiter: ScryerRateLimiter::for_authentication_test(100, 100, 100, 100),
+            rate_limit_provenance: RateLimitProvenance::direct(IpAddr::V4(Ipv4Addr::LOCALHOST)),
+        });
+        for query in sign_in_past_the_selection_budget() {
+            let answers = tokio::time::timeout(Duration::from_mins(1), async {
+                let answered = executor.execute(GraphQLRequest::new(query.as_str())).await;
+                let mut streamed =
+                    Executor::execute_stream(&executor, GraphQLRequest::new(query.as_str()), None);
+                let first = streamed.next().await.expect("an answer");
+                assert!(streamed.next().await.is_none(), "one answer only");
+                [answered, first]
+            })
+            .await
+            .expect("answered");
+            for answer in answers {
+                let answer = serde_json::to_value(&answer).unwrap();
+                assert!(is_authentication_refusal(&answer), "{answer}");
+            }
+        }
+    }
+
     #[tokio::test]
     async fn account_link_origin_rejects_spoofed_http_headers_in_single_and_batch_requests() {
         tokio::time::timeout(Duration::from_mins(1), async {
@@ -7553,7 +7979,7 @@ mod tests {
 
     #[test]
     fn http_and_websocket_share_positive_authentication_classification() {
-        for (query, expected_class, expected_rejected) in [
+        for (query, expected_class, expected_refused) in [
             (
                 "mutation { login(input: { username: \"alice\", password: \"password\" }) { token } }",
                 GraphqlRateLimitClass::Login,
@@ -7569,22 +7995,25 @@ mod tests {
                 GraphqlRateLimitClass::Login,
                 true,
             ),
-            // Generic rejections carry no authentication class; they meter
-            // under their ordinary bucket and fall through to the executor.
+            // Invalid documents without an authentication field meter under
+            // their ordinary bucket and fall through to the executor.
             (
                 "mutation { updateSecuritySettings(input: {",
                 GraphqlRateLimitClass::Mutation,
-                true,
+                false,
             ),
             (
                 "mutation { ...A } fragment A on Mutation { ...A }",
                 GraphqlRateLimitClass::Mutation,
-                true,
+                false,
             ),
         ] {
             let request = GraphQLRequest::new(query);
             let authentication = analyze_authentication_request(&request);
-            assert_eq!(authentication.rejected, expected_rejected);
+            assert_eq!(
+                authentication_refusal(&authentication).is_some(),
+                expected_refused
+            );
             assert_eq!(
                 graphql_request_rate_limit_class(&request, &authentication),
                 expected_class
@@ -7641,7 +8070,7 @@ mod tests {
             "mutation { login(input: { username: \"alice\", password: \"password\" }) { token } }",
         );
         let authentication = analyze_authentication_request(&request);
-        let principal = authentication.principal.as_ref().expect("login principal");
+        let principal = authentication.principal().expect("login principal");
 
         let peer_limiter = ScryerRateLimiter::for_authentication_test(10, 10, 1, 1);
         let first_key = RateLimitKey::for_client_and_peer(client_ip, peer_ip, None);

@@ -1229,7 +1229,7 @@ mod tests {
                             user_id,
                             libraries: [("movie_default_library".to_string(), permissions)].into(),
                         },
-                        std::sync::Arc::new(|_, _| Ok(())),
+                        scryer_application::AccessGuard::new(|_, _| Ok(())),
                     )
                     .await
                 });

@@ -157,6 +157,27 @@ pub(crate) fn build_client(record: &OidcProviderRecord) -> AppResult<OidcClient>
     Ok(OidcClient { provider, http })
 }
 
+/// Every group the provider's settings give people, with the provider group
+/// it comes from; a starting group comes from none.
+fn led_to_groups(provider: &OidcProviderRecord) -> BTreeSet<(Option<&str>, &str)> {
+    provider
+        .mappings
+        .iter()
+        .map(|mapping| {
+            (
+                Some(mapping.provider_group.as_str()),
+                mapping.group_id.as_str(),
+            )
+        })
+        .chain(
+            provider
+                .starting_group_ids
+                .iter()
+                .map(|group_id| (None, group_id.as_str())),
+        )
+        .collect()
+}
+
 impl AppUseCase {
     /// The address this instance is reached at: the public URL's origin and
     /// the base path. Single sign-on needs it.
@@ -227,16 +248,19 @@ impl AppUseCase {
         self.require_oidc_editor(actor).await?;
         let existing = self.services.identity.oidc.get_provider().await?;
         let record = self.checked_oidc_record(input).await?;
+        let new_issuer = existing.as_ref().is_some_and(|existing| {
+            existing.id == record.id
+                && super::sign_in::link_issuer(existing) != super::sign_in::link_issuer(&record)
+        });
+        self.require_may_lead_to_groups(actor, existing.as_ref(), &record, new_issuer)
+            .await?;
         let client = build_client(&record)?;
         client
             .provider
             .check(&client.http, SystemTime::now())
             .await
             .map_err(|error| protocol_refusal(&error))?;
-        if let Some(existing) = existing
-            && existing.id == record.id
-            && super::sign_in::link_issuer(&existing) != super::sign_in::link_issuer(&record)
-        {
+        if new_issuer {
             self.apply_access_change(
                 Some(actor),
                 AccessChange::ChangeOidcIssuer {
@@ -251,6 +275,29 @@ impl AppUseCase {
         self.services.identity.oidc.save_provider(&record).await?;
         self.runtime.security.oidc.forget_provider();
         Ok(record)
+    }
+
+    /// Refuses settings that would start giving people a group carrying
+    /// more than the actor holds. Groups the provider already led to stay
+    /// as they are; a new issuer is a different set of people, so with one
+    /// every group counts.
+    async fn require_may_lead_to_groups(
+        &self,
+        actor: &User,
+        existing: Option<&OidcProviderRecord>,
+        record: &OidcProviderRecord,
+        new_issuer: bool,
+    ) -> AppResult<()> {
+        let kept: BTreeSet<(Option<&str>, &str)> = existing
+            .filter(|_| !new_issuer)
+            .map(led_to_groups)
+            .unwrap_or_default();
+        let added: BTreeSet<String> = led_to_groups(record)
+            .difference(&kept)
+            .map(|(_, group_id)| (*group_id).to_string())
+            .collect();
+        self.require_may_grant_groups(actor, &added.into_iter().collect::<Vec<_>>())
+            .await
     }
 
     /// The provider these settings describe, checked, with the stored
@@ -480,20 +527,23 @@ impl AppUseCase {
             .into_iter()
             .collect();
         self.require_groups_exist(&group_ids).await?;
+        let provider_with_mappings = OidcProviderRecord {
+            mappings: mappings.clone(),
+            ..provider.clone()
+        };
+        self.require_may_lead_to_groups(actor, Some(&provider), &provider_with_mappings, false)
+            .await?;
         self.apply_access_change(
             Some(actor),
             AccessChange::SetOidcGroupMappings {
                 provider_id: provider.id.clone(),
-                mappings: mappings.clone(),
+                mappings,
             },
             GuardRefusals::groups(),
             form_login_enabled,
         )
         .await?;
-        Ok(OidcProviderRecord {
-            mappings,
-            ..provider
-        })
+        Ok(provider_with_mappings)
     }
 
     /// How many accounts are linked to an identity at the provider: the
