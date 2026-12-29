@@ -17593,9 +17593,9 @@ const tr: LocaleDictionary = {
   "optical.settings.enabled": "Optik disklerden içe aktar",
   "optical.settings.enabledHelp":
     "Kapalıyken hiçbir sürücü listelenmez ve hiçbir disk okunamaz.",
-  "optical.settings.autoFallback": "MakeMKV'ye geri dön",
+  "optical.settings.autoFallback": "MakeMKV'yi otomatik kullan",
   "optical.settings.autoFallbackHelp":
-    "Başka hiçbir okuyucu bir diski okuyamadığında, MakeMKV kaydı olan bir çalışan MakeMKV'yi kendiliğinden dener.",
+    "MakeMKV kaydı olan bir çalışan, FreeMKV'den önce MakeMKV ile okur. DVD'ler yine önce libdvdcss ile okunur.",
   "optical.settings.ejectAfterRead": "Okuduktan sonra çıkar",
   "optical.settings.ejectAfterReadHelp":
     "Bir disk başarıyla okunduğunda tepsiyi aç.",
@@ -17632,7 +17632,7 @@ const tr: LocaleDictionary = {
   "optical.refusal.readerUnavailable":
     "Bu okuma için kullanılacak okuyucu çalışanda hazır değil veya bu diski okuyamıyor.",
   "optical.refusal.readerKeysMissing":
-    "FreeMKV bu diskin şifresini çözemiyor. Diski kayıtlı bir MakeMKV ile okuyun veya Blu-ray ise FreeMKV'ye bir anahtar dosyası verin.",
+    "FreeMKV'de bu diskin anahtarı yok. Diski kayıtlı bir MakeMKV ile okuyun veya Blu-ray ise anahtarını içeren bir anahtar dosyası ekleyin.",
   "optical.refusal.readerRegistrationRequired":
     "MakeMKV'nin bu diski okumak için bir kayıt anahtarına ihtiyacı var.",
   "optical.refusal.readerCannotOpen": "Okuyucu diski açamadı.",
@@ -18227,7 +18227,7 @@ const tr: LocaleDictionary = {
   "optical.read.readerLabel": "Sonraki okuma için okuyucu",
   "optical.read.readerAutomatic": "Otomatik",
   "optical.read.readerAutomaticHelp":
-    "DVD için, çalışanda varsa önce libdvdcss. Sonra FreeMKV, otomatik geçiş açıksa ardından MakeMKV.",
+    "DVD için önce libdvdcss. Sonra kayıtlıysa ve otomatik kullanımı açıksa MakeMKV, ardından FreeMKV.",
   "optical.read.readerAlone": "Yalnızca bu okuyucu kullanılır, geçiş yapılmaz.",
   "optical.read.again": "Yeniden oku",
   "optical.attempt.of": "Deneme {{attempt}} / {{most}}",

@@ -139,9 +139,9 @@ test("libdvdcss is offered for a DVD only, the other readers for every disc", ()
     assert.ok(options.every((option) => option.unavailable === null));
     return options.map((option) => option.reader);
   };
-  assert.deepEqual(offered("DVD"), [null, "DVD_CSS", "FREE_MKV", "MAKE_MKV"]);
+  assert.deepEqual(offered("DVD"), [null, "DVD_CSS", "MAKE_MKV", "FREE_MKV"]);
   for (const other of ["BLU_RAY", "UHD", null] as const) {
-    assert.deepEqual(offered(other), [null, "FREE_MKV", "MAKE_MKV"]);
+    assert.deepEqual(offered(other), [null, "MAKE_MKV", "FREE_MKV"]);
   }
 });
 

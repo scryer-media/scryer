@@ -17907,9 +17907,9 @@ const hu: LocaleDictionary = {
   "optical.settings.enabled": "Importálás optikai lemezekről",
   "optical.settings.enabledHelp":
     "Amíg ki van kapcsolva, egy meghajtó sem jelenik meg, és lemez sem olvasható.",
-  "optical.settings.autoFallback": "Visszalépés MakeMKV-re",
+  "optical.settings.autoFallback": "A MakeMKV automatikus használata",
   "optical.settings.autoFallbackHelp":
-    "Ha egyetlen másik olvasó sem tud beolvasni egy lemezt, a MakeMKV-regisztrációval rendelkező feldolgozó magától megpróbálja a MakeMKV-t.",
+    "A MakeMKV-regisztrációval rendelkező feldolgozó előbb a MakeMKV-vel olvas, és csak utána a FreeMKV-vel. A DVD-ket továbbra is először a libdvdcss olvassa.",
   "optical.settings.ejectAfterRead": "Kiadás olvasás után",
   "optical.settings.ejectAfterReadHelp":
     "A tálca kinyitása, miután egy lemez sikeresen beolvasásra került.",
@@ -17948,7 +17948,7 @@ const hu: LocaleDictionary = {
   "optical.refusal.readerUnavailable":
     "Az ehhez az olvasáshoz tartozó olvasó nem áll készen a feldolgozón, vagy nem tudja beolvasni ezt a lemezt.",
   "optical.refusal.readerKeysMissing":
-    "A FreeMKV nem tudja visszafejteni ezt a lemezt. Olvassa be regisztrált MakeMKV-vel, vagy Blu-ray esetén adjon kulcsfájlt a FreeMKV-nek.",
+    "A FreeMKV-nek nincs kulcsa ehhez a lemezhez. Olvassa be regisztrált MakeMKV-vel, vagy Blu-ray esetén adjon hozzá egy kulcsfájlt, amely tartalmazza a kulcsát.",
   "optical.refusal.readerRegistrationRequired":
     "A MakeMKV-nek regisztrációs kulcsra van szüksége a lemez olvasásához.",
   "optical.refusal.readerCannotOpen": "Az olvasó nem tudta megnyitni a lemezt.",
@@ -18566,7 +18566,7 @@ const hu: LocaleDictionary = {
   "optical.read.readerLabel": "Olvasó a következő olvasáshoz",
   "optical.read.readerAutomatic": "Automatikus",
   "optical.read.readerAutomaticHelp":
-    "DVD esetén először a libdvdcss, ha a feldolgozón megvan. Utána a FreeMKV, majd a MakeMKV, ha az automatikus váltás be van kapcsolva.",
+    "DVD esetén először a libdvdcss. Utána a MakeMKV, ha regisztrálva van és az automatikus használata be van kapcsolva, majd a FreeMKV.",
   "optical.read.readerAlone": "Csak ez az olvasó fut, váltás nélkül.",
   "optical.read.again": "Újraolvasás",
   "optical.attempt.of": "{{attempt}}. próbálkozás, legfeljebb {{most}}",

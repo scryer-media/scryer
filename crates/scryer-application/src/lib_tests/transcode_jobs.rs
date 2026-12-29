@@ -11177,6 +11177,29 @@ async fn queue_disc_read_with(
     queue_disc_read_of(f, readers, reports, "ab".repeat(32)).await
 }
 
+/// A MakeMKV as a worker reports it: ready with its own registration, or
+/// without one.
+fn makemkv_reported(registered: bool) -> scryer_transcode_link::checkin::Reader {
+    use scryer_transcode_link::checkin::{Reader, ReaderKind, ReaderMissing, Registration};
+    Reader {
+        kind: ReaderKind::MakeMkv,
+        version: None,
+        ready: registered,
+        missing: if registered {
+            ReaderMissing::None
+        } else {
+            ReaderMissing::Registration
+        },
+        registration: Some(if registered {
+            Registration::Worker
+        } else {
+            Registration::None
+        }),
+        title_read: false,
+        key_unused: false,
+    }
+}
+
 /// [`queue_disc_read_with`] for the disc of `fingerprint`.
 async fn queue_disc_read_of(
     f: &Fixture,
@@ -11359,17 +11382,8 @@ async fn a_lost_disc_read_starts_again_at_most_twice() {
 async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
     use crate::optical::refusal;
     use scryer_domain::OpticalReaderKind::{FreeMkv, MakeMkv};
-    use scryer_transcode_link::checkin::{Reader, ReaderKind, ReaderMissing};
     let both = vec![FreeMkv, MakeMkv];
-    let unregistered = vec![Reader {
-        kind: ReaderKind::MakeMkv,
-        version: None,
-        ready: false,
-        missing: ReaderMissing::Registration,
-        registration: None,
-        title_read: false,
-        key_unused: false,
-    }];
+    let registered = vec![makemkv_reported(true)];
     let accept = |f: &Fixture, worker: String, run: u32| {
         let app = f.app.clone();
         async move {
@@ -11451,7 +11465,7 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
         f
     };
     let f = with_imports();
-    let worker = queue_disc_read_with(&f, both.clone(), vec![]).await;
+    let worker = queue_disc_read_with(&f, both.clone(), registered.clone()).await;
     f.pass().await;
     accept(&f, worker.clone(), 1).await;
     end(
@@ -11497,7 +11511,7 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
     // The worker could not start MakeMKV, so the reader that failed is
     // FreeMKV, and MakeMKV is not asked for again.
     let f = with_imports();
-    let worker = queue_disc_read_with(&f, both.clone(), vec![]).await;
+    let worker = queue_disc_read_with(&f, both.clone(), registered.clone()).await;
     f.pass().await;
     accept(&f, worker.clone(), 1).await;
     let reason = refusal::PassReason::ReaderCannotOpen;
@@ -11554,7 +11568,7 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
     // The drive refused MakeMKV's authentication after a file was
     // accepted: FreeMKV, after it in the list, runs next with key files.
     let f = with_imports();
-    let worker = queue_disc_read_with(&f, vec![MakeMkv, FreeMkv], vec![]).await;
+    let worker = queue_disc_read_with(&f, vec![MakeMkv, FreeMkv], registered.clone()).await;
     f.pass().await;
     accept(&f, worker.clone(), 1).await;
     end(
@@ -11572,7 +11586,7 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
     // With no reader after it, a refused authentication ends the read
     // with its own reason.
     let f = with_imports();
-    let worker = queue_disc_read_with(&f, both.clone(), vec![]).await;
+    let worker = queue_disc_read_with(&f, both.clone(), registered.clone()).await;
     f.pass().await;
     accept(&f, worker.clone(), 1).await;
     end(
@@ -11603,13 +11617,13 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
             false,
             "PASS_READER_CANNOT_OPEN",
             refusal::PassReason::ReaderCannotOpen,
-            vec![],
+            registered.clone(),
         ),
         (
             true,
             "PASS_READER_CANNOT_OPEN",
             refusal::PassReason::ReaderCannotOpen,
-            unregistered.clone(),
+            vec![makemkv_reported(false)],
         ),
     ] {
         let f = with_imports();
@@ -12144,11 +12158,11 @@ async fn an_operator_names_the_reader_of_a_disc_read_unless_it_cannot_read_it() 
     );
 }
 
-/// A run names libdvdcss only to a worker that reports it: one that came back
-/// without it would refuse the whole list. A read that names it alone has no
-/// other reader to go to.
+/// A run names libdvdcss only to a worker that reports it, which would refuse
+/// the whole list otherwise, and MakeMKV only to one that reports it
+/// registered. A read that names either alone has no other reader to go to.
 #[tokio::test]
-async fn a_run_names_libdvdcss_only_to_a_worker_that_reports_it() {
+async fn a_run_names_only_readers_its_worker_reports_usable() {
     use scryer_domain::OpticalReaderKind::{DvdCss, FreeMkv, MakeMkv};
     use scryer_transcode_link::checkin::{Reader, ReaderKind, ReaderMissing};
     let reported = Reader {
@@ -12160,10 +12174,22 @@ async fn a_run_names_libdvdcss_only_to_a_worker_that_reports_it() {
         title_read: false,
         key_unused: false,
     };
-    let all = vec![DvdCss, FreeMkv, MakeMkv];
+    let all = vec![DvdCss, MakeMkv, FreeMkv];
+    let (registered, unregistered) = (makemkv_reported(true), makemkv_reported(false));
     for (listed, reports, sent) in [
-        (all.clone(), vec![reported.clone()], all.clone()),
-        (all, vec![], vec![FreeMkv, MakeMkv]),
+        (
+            all.clone(),
+            vec![reported.clone(), registered.clone()],
+            all.clone(),
+        ),
+        (all.clone(), vec![registered], vec![MakeMkv, FreeMkv]),
+        (
+            all,
+            vec![reported.clone(), unregistered.clone()],
+            vec![DvdCss, FreeMkv],
+        ),
+        (vec![MakeMkv, FreeMkv], vec![], vec![FreeMkv]),
+        (vec![MakeMkv], vec![unregistered], vec![MakeMkv]),
         (vec![DvdCss], vec![reported], vec![DvdCss]),
         (vec![DvdCss], vec![], vec![DvdCss]),
     ] {
@@ -12176,6 +12202,61 @@ async fn a_run_names_libdvdcss_only_to_a_worker_that_reports_it() {
         };
         assert_eq!(start.readers, sent);
     }
+}
+
+/// A later run of the same read leaves MakeMKV out once its worker no longer
+/// reports it registered, though the run before named it.
+#[tokio::test]
+async fn a_later_run_leaves_out_a_makemkv_that_lost_its_registration() {
+    use crate::optical::refusal::PassReason;
+    use scryer_domain::OpticalReaderKind::{FreeMkv, MakeMkv};
+    let mut f = fixture();
+    let imports = Arc::new(TrackingImportRepo::default());
+    f.app = f
+        .app
+        .with_test_overrides(|services| services.with_imports(imports.clone()));
+    let listed = vec![MakeMkv, FreeMkv];
+    let worker = queue_disc_read_with(&f, listed.clone(), vec![makemkv_reported(true)]).await;
+    f.pass().await;
+    for worker in f.link.optical.lock().unwrap().iter_mut() {
+        worker.optical.as_mut().expect("optical").readers = vec![makemkv_reported(false)];
+    }
+    // No file came, so the whole list is tried again after a wait.
+    let clock =
+        |seconds: i64| chrono::DateTime::from_timestamp(1_900_000_000 + seconds, 0).unwrap();
+    f.app.transcode_queue().set_schedule_now(clock(0));
+    f.app
+        .optical_read_pass_ended(
+            &worker,
+            "read-job",
+            1,
+            pass_end(TranscodePassOutcome::Failed, "PASS_READER_FAILED"),
+            Some(PassReason::ReaderFailed),
+            &scryer_domain::OpticalReadReport {
+                tried: vec![scryer_domain::OpticalReaderTried {
+                    reader: MakeMkv,
+                    end: Some(PassReason::ReaderFailed.code().into()),
+                    cause: None,
+                    read_bytes: None,
+                    total_bytes: None,
+                }],
+                ..Default::default()
+            },
+            None,
+        )
+        .await
+        .expect("answered");
+    f.app.transcode_queue().set_schedule_now(clock(60));
+    f.pass().await;
+    let started: Vec<_> = f
+        .link
+        .optical_started
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|(_, start)| start.readers.clone())
+        .collect();
+    assert_eq!(started, [listed, vec![FreeMkv]]);
 }
 
 #[tokio::test]
@@ -13891,7 +13972,7 @@ async fn a_file_being_sent_counts_as_received_before_it_is_whole() {
 #[tokio::test]
 async fn a_running_read_names_the_only_reader_that_can_run() {
     use scryer_domain::{OpticalReaderKind, OpticalReaderPhase, OpticalReaderProgress};
-    use scryer_transcode_link::checkin::{Reader, ReaderKind, ReaderMissing};
+    use scryer_transcode_link::checkin::{Reader, ReaderKind, ReaderMissing, Registration};
     let reports = |free_ready| {
         [
             (ReaderKind::FreeMkv, free_ready),
@@ -13906,7 +13987,7 @@ async fn a_running_read_names_the_only_reader_that_can_run() {
             } else {
                 ReaderMissing::Executable
             },
-            registration: None,
+            registration: (kind == ReaderKind::MakeMkv).then_some(Registration::Worker),
             title_read: false,
             key_unused: false,
         })

@@ -18206,9 +18206,9 @@ const ro: LocaleDictionary = {
   "optical.settings.enabled": "Importă de pe discuri optice",
   "optical.settings.enabledHelp":
     "Cât timp este dezactivat, nu se afișează nicio unitate și niciun disc nu poate fi citit.",
-  "optical.settings.autoFallback": "Revino la MakeMKV",
+  "optical.settings.autoFallback": "Folosește MakeMKV automat",
   "optical.settings.autoFallbackHelp":
-    "Când niciun alt cititor nu poate citi un disc, un lucrător cu înregistrare MakeMKV încearcă singur MakeMKV.",
+    "Un lucrător cu înregistrare MakeMKV citește cu MakeMKV înainte de FreeMKV. DVD-urile sunt citite în continuare mai întâi cu libdvdcss.",
   "optical.settings.ejectAfterRead": "Scoate discul după citire",
   "optical.settings.ejectAfterReadHelp":
     "Deschide sertarul după ce un disc a fost citit cu succes.",
@@ -18247,7 +18247,7 @@ const ro: LocaleDictionary = {
   "optical.refusal.readerUnavailable":
     "Cititorul pentru această citire nu este pregătit pe lucrător sau nu poate citi acest disc.",
   "optical.refusal.readerKeysMissing":
-    "FreeMKV nu poate decripta acest disc. Citiți-l cu un MakeMKV înregistrat sau, pentru un Blu-ray, dați-i lui FreeMKV un fișier de chei.",
+    "FreeMKV nu are o cheie pentru acest disc. Citiți-l cu un MakeMKV înregistrat sau, pentru un Blu-ray, adăugați un fișier de chei care conține cheia lui.",
   "optical.refusal.readerRegistrationRequired":
     "MakeMKV are nevoie de o cheie de înregistrare pentru a citi acest disc.",
   "optical.refusal.readerCannotOpen": "Cititorul nu a putut deschide discul.",
@@ -18870,7 +18870,7 @@ const ro: LocaleDictionary = {
   "optical.read.readerLabel": "Cititorul pentru următoarea citire",
   "optical.read.readerAutomatic": "Automat",
   "optical.read.readerAutomaticHelp":
-    "Pentru un DVD, întâi libdvdcss, dacă lucrătorul îl are. Apoi FreeMKV, iar după el MakeMKV când comutarea automată este activă.",
+    "Pentru un DVD, întâi libdvdcss. Apoi MakeMKV, când este înregistrat și setat să fie folosit automat, iar după el FreeMKV.",
   "optical.read.readerAlone": "Se folosește doar acest cititor, fără comutare.",
   "optical.read.again": "Citește din nou",
   "optical.attempt.of": "Încercarea {{attempt}} din {{most}}",

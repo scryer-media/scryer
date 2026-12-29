@@ -17867,9 +17867,9 @@ const sr: LocaleDictionary = {
   "optical.settings.enabled": "Увоз са оптичких дискова",
   "optical.settings.enabledHelp":
     "Док је ово искључено, ниједан уређај се не приказује и ниједан диск не може да се чита.",
-  "optical.settings.autoFallback": "Пређи на MakeMKV",
+  "optical.settings.autoFallback": "Користи MakeMKV аутоматски",
   "optical.settings.autoFallbackHelp":
-    "Када ниједан други читач не може да прочита диск, радник са MakeMKV регистрацијом сам покушава MakeMKV.",
+    "Радник са MakeMKV регистрацијом чита помоћу MakeMKV-а пре FreeMKV-а. DVD дискови се и даље прво читају помоћу libdvdcss-а.",
   "optical.settings.ejectAfterRead": "Избаци после читања",
   "optical.settings.ejectAfterReadHelp":
     "Отвори лежиште када се диск успешно прочита.",
@@ -17907,7 +17907,7 @@ const sr: LocaleDictionary = {
   "optical.refusal.readerUnavailable":
     "Читач за ово читање није спреман на раднику или не може да прочита овај диск.",
   "optical.refusal.readerKeysMissing":
-    "FreeMKV не може да дешифрује овај диск. Прочитајте га регистрованим MakeMKV-ом или, за Blu-ray, дајте FreeMKV-у датотеку кључева.",
+    "FreeMKV нема кључ за овај диск. Прочитајте га регистрованим MakeMKV-ом или, за Blu-ray, додајте датотеку кључева која садржи његов кључ.",
   "optical.refusal.readerRegistrationRequired":
     "MakeMKV-у је потребан регистрациони кључ да прочита овај диск.",
   "optical.refusal.readerCannotOpen": "Читач није могао да отвори диск.",
@@ -18507,7 +18507,7 @@ const sr: LocaleDictionary = {
   "optical.read.readerLabel": "Читач за следеће читање",
   "optical.read.readerAutomatic": "Аутоматски",
   "optical.read.readerAutomaticHelp":
-    "За DVD прво libdvdcss, ако га радник има. Затим FreeMKV, па MakeMKV када је аутоматска замена укључена.",
+    "За DVD прво libdvdcss. Затим MakeMKV када је регистрован и подешен за аутоматску употребу, па FreeMKV.",
   "optical.read.readerAlone": "Користи се само овај читач, без замене.",
   "optical.read.again": "Прочитај поново",
   "optical.attempt.of": "Покушај {{attempt}} од {{most}}",

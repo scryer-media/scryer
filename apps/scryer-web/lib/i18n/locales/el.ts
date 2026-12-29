@@ -18275,9 +18275,9 @@ const el: LocaleDictionary = {
   "optical.settings.enabled": "Εισαγωγή από οπτικούς δίσκους",
   "optical.settings.enabledHelp":
     "Όσο είναι απενεργοποιημένο, δεν εμφανίζεται καμία μονάδα και δεν διαβάζεται κανένας δίσκος.",
-  "optical.settings.autoFallback": "Εναλλακτικά MakeMKV",
+  "optical.settings.autoFallback": "Αυτόματη χρήση του MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "Όταν κανένα άλλο πρόγραμμα ανάγνωσης δεν μπορεί να διαβάσει έναν δίσκο, ένας εργάτης με καταχώριση MakeMKV δοκιμάζει μόνος του το MakeMKV.",
+    "Ένας εργάτης με καταχώριση MakeMKV διαβάζει με το MakeMKV πριν από το FreeMKV. Τα DVD εξακολουθούν να διαβάζονται πρώτα με το libdvdcss.",
   "optical.settings.ejectAfterRead": "Εξαγωγή μετά την ανάγνωση",
   "optical.settings.ejectAfterReadHelp":
     "Άνοιγμα της θήκης μόλις ένας δίσκος διαβαστεί επιτυχώς.",
@@ -18317,7 +18317,7 @@ const el: LocaleDictionary = {
   "optical.refusal.readerUnavailable":
     "Το πρόγραμμα ανάγνωσης για αυτή την ανάγνωση δεν είναι έτοιμο στον εργάτη ή δεν μπορεί να διαβάσει αυτόν τον δίσκο.",
   "optical.refusal.readerKeysMissing":
-    "Το FreeMKV δεν μπορεί να αποκρυπτογραφήσει αυτόν τον δίσκο. Διαβάστε τον με καταχωρισμένο MakeMKV ή, για Blu-ray, δώστε στο FreeMKV αρχείο κλειδιών.",
+    "Το FreeMKV δεν έχει κλειδί για αυτόν τον δίσκο. Διαβάστε τον με καταχωρισμένο MakeMKV ή, για Blu-ray, προσθέστε ένα αρχείο κλειδιών που περιέχει το κλειδί του.",
   "optical.refusal.readerRegistrationRequired":
     "Το MakeMKV χρειάζεται κλειδί καταχώρισης για να διαβάσει αυτόν τον δίσκο.",
   "optical.refusal.readerCannotOpen":
@@ -18957,7 +18957,7 @@ const el: LocaleDictionary = {
   "optical.read.readerLabel": "Αναγνώστης για την επόμενη ανάγνωση",
   "optical.read.readerAutomatic": "Αυτόματα",
   "optical.read.readerAutomaticHelp":
-    "Για DVD, πρώτα το libdvdcss όταν το έχει ο εργάτης. Μετά FreeMKV και ύστερα MakeMKV όταν η αυτόματη εναλλαγή είναι ενεργή.",
+    "Για DVD, πρώτα το libdvdcss. Μετά το MakeMKV, όταν είναι καταχωρισμένο και έχει οριστεί να χρησιμοποιείται αυτόματα, και ύστερα το FreeMKV.",
   "optical.read.readerAlone":
     "Χρησιμοποιείται μόνο αυτός ο αναγνώστης, χωρίς εναλλαγή.",
   "optical.read.again": "Ανάγνωση ξανά",

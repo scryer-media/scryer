@@ -1,7 +1,7 @@
 //! Typed optical settings. Every worker, Scryer's own among them, finds its
 //! drives and readers itself; Scryer stores only whether optical imports are
-//! on, how a read falls back and ends, and which workers it reads no disc
-//! on.
+//! on, whether MakeMKV reads unasked, how a read ends, and which workers it
+//! reads no disc on.
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -37,6 +37,8 @@ impl OpticalKeyAccess {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OpticalSettings {
     pub enabled: bool,
+    /// Whether a worker reads with MakeMKV without being told to: before
+    /// FreeMKV, where it is registered.
     pub auto_fallback: bool,
     pub eject_after_read: bool,
 }

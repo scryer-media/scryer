@@ -17907,9 +17907,9 @@ const sv: LocaleDictionary = {
   "optical.settings.enabled": "Importera från optiska skivor",
   "optical.settings.enabledHelp":
     "Så länge detta är avstängt visas ingen enhet och ingen skiva kan läsas.",
-  "optical.settings.autoFallback": "Fall tillbaka på MakeMKV",
+  "optical.settings.autoFallback": "Använd MakeMKV automatiskt",
   "optical.settings.autoFallbackHelp":
-    "När ingen annan läsare kan läsa en skiva provar en arbetare med MakeMKV-registrering MakeMKV på egen hand.",
+    "En arbetare med MakeMKV-registrering läser med MakeMKV före FreeMKV. DVD-skivor läses fortfarande först med libdvdcss.",
   "optical.settings.ejectAfterRead": "Mata ut efter läsning",
   "optical.settings.ejectAfterReadHelp":
     "Öppna luckan när en skiva har lästs utan fel.",
@@ -17947,7 +17947,7 @@ const sv: LocaleDictionary = {
   "optical.refusal.readerUnavailable":
     "Läsaren för den här läsningen är inte redo på arbetaren eller kan inte läsa den här skivan.",
   "optical.refusal.readerKeysMissing":
-    "FreeMKV kan inte dekryptera den här skivan. Läs den med ett registrerat MakeMKV, eller ge FreeMKV en nyckelfil om det är en Blu-ray.",
+    "FreeMKV har ingen nyckel till den här skivan. Läs den med ett registrerat MakeMKV, eller lägg till en nyckelfil som innehåller dess nyckel om det är en Blu-ray.",
   "optical.refusal.readerRegistrationRequired":
     "MakeMKV behöver en registreringsnyckel för att läsa den här skivan.",
   "optical.refusal.readerCannotOpen": "Läsaren kunde inte öppna skivan.",
@@ -18557,7 +18557,7 @@ const sv: LocaleDictionary = {
   "optical.read.readerLabel": "Läsare för nästa läsning",
   "optical.read.readerAutomatic": "Automatiskt",
   "optical.read.readerAutomaticHelp":
-    "För en DVD först libdvdcss när arbetaren har den. Sedan FreeMKV och därefter MakeMKV när automatisk reserv är på.",
+    "För en DVD först libdvdcss. Sedan MakeMKV när det är registrerat och inställt på att användas automatiskt, och därefter FreeMKV.",
   "optical.read.readerAlone": "Bara den här läsaren används, utan reserv.",
   "optical.read.again": "Läs igen",
   "optical.attempt.of": "Försök {{attempt}} av {{most}}",

@@ -1104,8 +1104,7 @@ impl AppUseCase {
     /// Only while a read could be started (`OPTICAL_IMPORT_NOT_READY`
     /// otherwise). Refuses MakeMKV when the import's worker reports its
     /// registration missing with `OPTICAL_READER_REGISTRATION_REQUIRED`, and
-    /// libdvdcss for anything but a DVD on a worker that reports it ready
-    /// with `OPTICAL_READER_UNAVAILABLE`.
+    /// libdvdcss for anything but a DVD with `OPTICAL_READER_UNAVAILABLE`.
     pub async fn select_optical_reader(
         &self,
         actor: &User,
@@ -1135,7 +1134,7 @@ impl AppUseCase {
         {
             return Err(AppError::validation_refused(
                 refusal::OpticalReason::ReaderUnavailable,
-                "libdvdcss reads DVDs only, on a worker that has it built in.",
+                "libdvdcss reads DVDs only.",
             ));
         }
         let taken = self
@@ -1266,13 +1265,14 @@ pub(super) fn reads_titles_alone(reader: OpticalReaderKind) -> bool {
     }
 }
 
-/// libdvdcss first when `with_dvdcss`, which holds only for a DVD on a worker
-/// that has it; then FreeMKV, then MakeMKV when fallback is on.
-pub(crate) fn default_readers(with_dvdcss: bool, auto_fallback: bool) -> Vec<OpticalReaderKind> {
+/// libdvdcss first when `with_dvdcss`, which holds only for a DVD; then
+/// MakeMKV when `with_makemkv`, which holds only where it is registered; then
+/// FreeMKV.
+pub(crate) fn default_readers(with_dvdcss: bool, with_makemkv: bool) -> Vec<OpticalReaderKind> {
     [
         (OpticalReaderKind::DvdCss, with_dvdcss),
+        (OpticalReaderKind::MakeMkv, with_makemkv),
         (OpticalReaderKind::FreeMkv, true),
-        (OpticalReaderKind::MakeMkv, auto_fallback),
     ]
     .into_iter()
     .filter_map(|(reader, used)| used.then_some(reader))
@@ -1332,11 +1332,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_default_order_is_libdvdcss_freemkv_makemkv() {
+    fn the_default_order_is_libdvdcss_makemkv_freemkv() {
         use OpticalReaderKind::{DvdCss, FreeMkv, MakeMkv};
-        assert_eq!(default_readers(false, true), [FreeMkv, MakeMkv]);
+        assert_eq!(default_readers(false, true), [MakeMkv, FreeMkv]);
         assert_eq!(default_readers(false, false), [FreeMkv]);
-        assert_eq!(default_readers(true, true), [DvdCss, FreeMkv, MakeMkv]);
+        assert_eq!(default_readers(true, true), [DvdCss, MakeMkv, FreeMkv]);
         assert_eq!(default_readers(true, false), [DvdCss, FreeMkv]);
     }
 

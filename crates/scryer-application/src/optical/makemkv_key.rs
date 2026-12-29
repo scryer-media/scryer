@@ -92,7 +92,7 @@ impl AppUseCase {
 
     /// Keep `key` as the MakeMKV registration key, replacing the one kept,
     /// and hand it to the connected workers that take one. In the same write
-    /// reads fall back to MakeMKV from now on, until the operator turns that
+    /// reads use MakeMKV unasked from now on, until the operator turns that
     /// off. Refuses with `OPTICAL_MAKEMKV_KEY_INVALID` what cannot be a key.
     pub async fn set_optical_makemkv_key(&self, actor: &User, key: String) -> AppResult<()> {
         self.require_app_permission(actor, AppPermission::ManageSystemSettings)
@@ -133,8 +133,7 @@ impl AppUseCase {
         Ok(())
     }
 
-    /// Stop keeping the MakeMKV registration key and falling back to
-    /// MakeMKV; every worker that was handed it is told to drop it. Nothing
+    /// Stop keeping the MakeMKV registration key and using MakeMKV unasked; every worker that was handed it is told to drop it. Nothing
     /// happens when none is kept.
     pub async fn remove_optical_makemkv_key(&self, actor: &User) -> AppResult<()> {
         self.require_app_permission(actor, AppPermission::ManageSystemSettings)

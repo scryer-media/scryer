@@ -17654,9 +17654,9 @@ const cs: LocaleDictionary = {
   "optical.settings.enabled": "Importovat z optických disků",
   "optical.settings.enabledHelp":
     "Dokud je to vypnuté, nezobrazí se žádná mechanika a nelze číst žádný disk.",
-  "optical.settings.autoFallback": "Přejít na MakeMKV",
+  "optical.settings.autoFallback": "Používat MakeMKV automaticky",
   "optical.settings.autoFallbackHelp":
-    "Když disk nedokáže přečíst žádná jiná čtečka, worker s registrací MakeMKV sám zkusí MakeMKV.",
+    "Worker s registrací MakeMKV čte pomocí MakeMKV dříve než pomocí FreeMKV. DVD se i nadále čtou nejprve pomocí libdvdcss.",
   "optical.settings.ejectAfterRead": "Po přečtení vysunout",
   "optical.settings.ejectAfterReadHelp":
     "Otevřít mechaniku, jakmile se disk úspěšně přečte.",
@@ -17695,7 +17695,7 @@ const cs: LocaleDictionary = {
   "optical.refusal.readerUnavailable":
     "Čtečka pro toto čtení není na workeru připravena, nebo tento disk nedokáže přečíst.",
   "optical.refusal.readerKeysMissing":
-    "FreeMKV nedokáže tento disk dešifrovat. Přečtěte ho registrovaným MakeMKV, nebo u Blu-ray dejte FreeMKV soubor klíčů.",
+    "FreeMKV nemá pro tento disk klíč. Přečtěte ho registrovaným MakeMKV, nebo u Blu-ray přidejte soubor klíčů, který jeho klíč obsahuje.",
   "optical.refusal.readerRegistrationRequired":
     "MakeMKV potřebuje k přečtení tohoto disku registrační klíč.",
   "optical.refusal.readerCannotOpen": "Čtečka nedokázala disk otevřít.",
@@ -18295,7 +18295,7 @@ const cs: LocaleDictionary = {
   "optical.read.readerLabel": "Čtečka pro další čtení",
   "optical.read.readerAutomatic": "Automaticky",
   "optical.read.readerAutomaticHelp":
-    "U DVD nejprve libdvdcss, pokud ji worker má. Potom FreeMKV a pak MakeMKV, je-li zapnuto automatické přepnutí.",
+    "U DVD nejprve libdvdcss. Potom MakeMKV, je-li registrované a zapnuté pro automatické použití, a pak FreeMKV.",
   "optical.read.readerAlone":
     "Použije se jen tato čtečka, bez přepnutí na jinou.",
   "optical.read.again": "Přečíst znovu",

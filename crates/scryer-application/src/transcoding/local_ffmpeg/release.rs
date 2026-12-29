@@ -256,6 +256,16 @@ impl Product {
             (Self::Worker, TargetOs::MacOs | TargetOs::Windows) => &[Helper::FreeMkv],
         }
     }
+
+    /// The disc key files a release's archive may carry beside the product's
+    /// binary, installed in the same folder under their own names. The
+    /// signed manifest does not list them, and a release may have none.
+    pub const fn key_files(self) -> &'static [KeyFile] {
+        match self {
+            Self::Ffmpeg => &[],
+            Self::Worker => &[KeyFile::Keys, KeyFile::Source],
+        }
+    }
 }
 
 /// An operating system releases are made for.
@@ -294,6 +304,26 @@ impl Helper {
             Self::FreeMkv if cfg!(windows) => "scryer-optical-freemkv.exe",
             Self::FreeMkv => "scryer-optical-freemkv",
             Self::MakeMkv => "scryer-optical-makemkv",
+        }
+    }
+}
+
+/// A file of FindVUK's community disc keys. The worker looks for it beside
+/// its own executable.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KeyFile {
+    /// The keys, which FreeMKV is given after the operator's own.
+    Keys,
+    /// Where the keys are from, and their date.
+    Source,
+}
+
+impl KeyFile {
+    /// The file name the worker looks for.
+    pub const fn file_name(self) -> &'static str {
+        match self {
+            Self::Keys => "findvuk-keydb.cfg",
+            Self::Source => "findvuk-keydb.txt",
         }
     }
 }

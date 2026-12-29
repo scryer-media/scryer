@@ -17827,9 +17827,9 @@ const fi: LocaleDictionary = {
   "optical.settings.enabled": "Tuo optisilta levyiltä",
   "optical.settings.enabledHelp":
     "Kun tämä on pois päältä, asemia ei näytetä eikä levyjä voi lukea.",
-  "optical.settings.autoFallback": "Varavaihtoehtona MakeMKV",
+  "optical.settings.autoFallback": "Käytä MakeMKV:tä automaattisesti",
   "optical.settings.autoFallbackHelp":
-    "Kun mikään muu lukija ei pysty lukemaan levyä, työntekijä, jolla on MakeMKV-rekisteröinti, kokeilee itse MakeMKV:tä.",
+    "Työntekijä, jolla on MakeMKV-rekisteröinti, lukee MakeMKV:llä ennen FreeMKV:tä. DVD-levyt luetaan edelleen ensin libdvdcss:llä.",
   "optical.settings.ejectAfterRead": "Avaa lukemisen jälkeen",
   "optical.settings.ejectAfterReadHelp":
     "Avaa levykelkka, kun levy on luettu onnistuneesti.",
@@ -17867,7 +17867,7 @@ const fi: LocaleDictionary = {
   "optical.refusal.readerUnavailable":
     "Tämän lukukerran lukija ei ole valmiina työntekijällä tai ei pysty lukemaan tätä levyä.",
   "optical.refusal.readerKeysMissing":
-    "FreeMKV ei pysty purkamaan tämän levyn salausta. Lue se rekisteröidyllä MakeMKV:llä tai anna Blu-ray-levyä varten FreeMKV:lle avaintiedosto.",
+    "FreeMKV:llä ei ole avainta tähän levyyn. Lue se rekisteröidyllä MakeMKV:llä tai lisää Blu-ray-levyä varten avaintiedosto, jossa sen avain on.",
   "optical.refusal.readerRegistrationRequired":
     "MakeMKV tarvitsee rekisteröintiavaimen lukeakseen tämän levyn.",
   "optical.refusal.readerCannotOpen": "Lukija ei voinut avata levyä.",
@@ -18476,7 +18476,7 @@ const fi: LocaleDictionary = {
   "optical.read.readerLabel": "Lukija seuraavaan lukuun",
   "optical.read.readerAutomatic": "Automaattinen",
   "optical.read.readerAutomaticHelp":
-    "DVD-levylle ensin libdvdcss, jos työntekijällä on se. Sitten FreeMKV ja sen jälkeen MakeMKV, kun automaattinen vaihto on päällä.",
+    "DVD-levylle ensin libdvdcss. Sitten MakeMKV, kun se on rekisteröity ja asetettu automaattiseen käyttöön, ja sen jälkeen FreeMKV.",
   "optical.read.readerAlone": "Vain tätä lukijaa käytetään, ilman vaihtoa.",
   "optical.read.again": "Lue uudelleen",
   "optical.attempt.of": "Yritys {{attempt}}/{{most}}",

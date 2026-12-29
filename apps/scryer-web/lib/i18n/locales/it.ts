@@ -18108,9 +18108,9 @@ const it: LocaleDictionary = {
   "optical.settings.enabled": "Importa da dischi ottici",
   "optical.settings.enabledHelp":
     "Finché è disattivato, nessuna unità viene mostrata e nessun disco può essere letto.",
-  "optical.settings.autoFallback": "Ripiega su MakeMKV",
+  "optical.settings.autoFallback": "Usa MakeMKV automaticamente",
   "optical.settings.autoFallbackHelp":
-    "Quando nessun altro lettore riesce a leggere un disco, un worker con una registrazione MakeMKV prova MakeMKV da solo.",
+    "Un worker con una registrazione MakeMKV legge con MakeMKV prima che con FreeMKV. I DVD vengono comunque letti prima con libdvdcss.",
   "optical.settings.ejectAfterRead": "Espelli dopo la lettura",
   "optical.settings.ejectAfterReadHelp":
     "Apri il vassoio quando un disco è stato letto correttamente.",
@@ -18149,7 +18149,7 @@ const it: LocaleDictionary = {
   "optical.refusal.readerUnavailable":
     "Il lettore per questa lettura non è pronto sul worker oppure non può leggere questo disco.",
   "optical.refusal.readerKeysMissing":
-    "FreeMKV non può decifrare questo disco. Leggilo con un MakeMKV registrato oppure, per un Blu-ray, dai a FreeMKV un file delle chiavi.",
+    "FreeMKV non ha una chiave per questo disco. Leggilo con un MakeMKV registrato oppure, per un Blu-ray, aggiungi un file delle chiavi che contenga la sua.",
   "optical.refusal.readerRegistrationRequired":
     "MakeMKV ha bisogno di una chiave di registrazione per leggere questo disco.",
   "optical.refusal.readerCannotOpen":
@@ -18782,7 +18782,7 @@ const it: LocaleDictionary = {
   "optical.read.readerLabel": "Lettore per la prossima lettura",
   "optical.read.readerAutomatic": "Automatico",
   "optical.read.readerAutomaticHelp":
-    "Per un DVD, prima libdvdcss se il worker lo ha. Poi FreeMKV e quindi MakeMKV quando il ripiego automatico è attivo.",
+    "Per un DVD, prima libdvdcss. Poi MakeMKV, se è registrato e impostato per l'uso automatico, quindi FreeMKV.",
   "optical.read.readerAlone": "Viene usato solo questo lettore, senza ripiego.",
   "optical.read.again": "Leggi di nuovo",
   "optical.attempt.of": "Tentativo {{attempt}} di {{most}}",

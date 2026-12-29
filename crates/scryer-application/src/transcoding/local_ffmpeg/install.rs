@@ -15,8 +15,9 @@
 //! A managed folder holds only names Scryer builds, and the disk service's
 //! `.scryer-<digest>.partial` staging files. The ffmpeg folder holds the
 //! binary `ffmpeg-<version>`; the worker folder holds one folder per release,
-//! `scryer-transcode-worker-<version>`, with the worker and the helpers
-//! it runs from beside itself: the FreeMKV one, and on Linux the MakeMKV one.
+//! `scryer-transcode-worker-<version>`, with the worker, the helpers it runs
+//! from beside itself (the FreeMKV one, and on Linux the MakeMKV one), and
+//! FindVUK's key file with the note of its source when the release has them.
 //! Nothing else in them is touched.
 
 #[cfg(feature = "runtime-plugin-trust")]
@@ -134,6 +135,7 @@ pub(super) fn managed_file_names(product: Product, os: TargetOs) -> Vec<&'static
         Product::Ffmpeg => Vec::new(),
         Product::Worker => std::iter::once(WORKER_BINARY)
             .chain(product.helpers(os).iter().map(|helper| helper.file_name()))
+            .chain(product.key_files().iter().map(|file| file.file_name()))
             .collect(),
     }
 }

@@ -17948,9 +17948,9 @@ const nl: LocaleDictionary = {
   "optical.settings.enabled": "Importeren van optische schijven",
   "optical.settings.enabledHelp":
     "Zolang dit uit staat, wordt geen station getoond en kan geen schijf worden gelezen.",
-  "optical.settings.autoFallback": "Terugvallen op MakeMKV",
+  "optical.settings.autoFallback": "MakeMKV automatisch gebruiken",
   "optical.settings.autoFallbackHelp":
-    "Als geen andere lezer een schijf kan lezen, probeert een worker met een MakeMKV-registratie zelf MakeMKV.",
+    "Een worker met een MakeMKV-registratie leest met MakeMKV vóór FreeMKV. Dvd's worden nog steeds eerst met libdvdcss gelezen.",
   "optical.settings.ejectAfterRead": "Uitwerpen na het lezen",
   "optical.settings.ejectAfterReadHelp":
     "De lade openen zodra een schijf goed is gelezen.",
@@ -17990,7 +17990,7 @@ const nl: LocaleDictionary = {
   "optical.refusal.readerUnavailable":
     "De lezer voor deze leesbeurt is niet gereed op de worker of kan deze schijf niet lezen.",
   "optical.refusal.readerKeysMissing":
-    "FreeMKV kan deze schijf niet ontsleutelen. Lees de schijf met een geregistreerde MakeMKV, of geef FreeMKV bij een Blu-ray een sleutelbestand.",
+    "FreeMKV heeft geen sleutel voor deze schijf. Lees de schijf met een geregistreerde MakeMKV, of voeg bij een Blu-ray een sleutelbestand toe dat de sleutel ervan bevat.",
   "optical.refusal.readerRegistrationRequired":
     "MakeMKV heeft een registratiesleutel nodig om deze schijf te lezen.",
   "optical.refusal.readerCannotOpen": "De lezer kon de schijf niet openen.",
@@ -18613,7 +18613,7 @@ const nl: LocaleDictionary = {
   "optical.read.readerLabel": "Lezer voor de volgende keer lezen",
   "optical.read.readerAutomatic": "Automatisch",
   "optical.read.readerAutomaticHelp":
-    "Voor een dvd eerst libdvdcss als de worker die heeft. Daarna FreeMKV en vervolgens MakeMKV als automatisch terugvallen aan staat.",
+    "Voor een dvd eerst libdvdcss. Daarna MakeMKV als het geregistreerd is en automatisch wordt gebruikt, en vervolgens FreeMKV.",
   "optical.read.readerAlone":
     "Alleen deze lezer wordt gebruikt, zonder terugvallen.",
   "optical.read.again": "Opnieuw lezen",
