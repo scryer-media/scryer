@@ -1,4 +1,6 @@
 import { Check, ClipboardCheck, Minus } from "lucide-react";
+import { useQuery } from "urql";
+import { LoadingMark } from "@/components/common/loading-mark";
 import { Button } from "@/components/ui/button";
 import {
   SETUP_FOOTER_CLASS,
@@ -15,14 +17,13 @@ import type {
   ExternalImportMonitorWarmupProgress,
 } from "@/lib/types/external-import";
 import { SCORING_PERSONA_CHOICES } from "@/lib/constants/quality-profiles";
-import type {
-  FacetQualityPrefs,
-  ViewCategoryId,
-} from "@/lib/types/quality-profiles";
-import type {
-  SetupStepOutcomes,
-  SetupSummaryStep,
-} from "@/lib/utils/setup-step-outcomes";
+import { setupSummaryQuery } from "@/lib/graphql/queries";
+import type { ViewCategoryId } from "@/lib/types/quality-profiles";
+import {
+  setupSummary,
+  type SetupSummary,
+  type SetupSummaryData,
+} from "@/lib/utils/setup-summary";
 
 interface SummaryItem {
   label: string;
@@ -34,14 +35,6 @@ interface SummaryItem {
 
 interface SetupSummaryViewProps {
   t: (key: string) => string;
-  facetPrefs: Record<ViewCategoryId, FacetQualityPrefs>;
-  moviesPaths: string[];
-  seriesPaths: string[];
-  animePaths?: string[];
-  downloadClientName: string;
-  indexerName: string;
-  /** What became of each step; a step not named was not skipped. */
-  stepOutcomes?: SetupStepOutcomes;
   importedDcCount?: number;
   importedIdxCount?: number;
   monitorWarmupProgress?: ExternalImportMonitorWarmupProgress | null;
@@ -54,40 +47,23 @@ interface SetupSummaryViewProps {
   finishingAction?: "finish" | "importOnly" | "importAndScan" | null;
 }
 
-function formatFacetPrefs(
-  facetPrefs: Record<ViewCategoryId, FacetQualityPrefs>,
+function formatQuality(
+  quality: SetupSummary["quality"],
   t: (key: string) => string,
-  isVisible: (facet: string) => boolean,
 ): string {
   const FACET_LABELS: Record<ViewCategoryId, string> = {
     MOVIE: t("setup.facetMovies"),
     SERIES: t("setup.facetSeries"),
     ANIME: t("setup.facetAnime"),
   };
-  // eslint-disable-next-line no-restricted-syntax -- setup creates libraries for every facet before any user preference exists
-  return (["MOVIE", "SERIES", "ANIME"] as ViewCategoryId[])
-    .filter(isVisible)
-    .map((facet) => {
-      const p = facetPrefs[facet];
-      const quality = formatQualityTarget(p.quality);
+  return quality
+    .map(({ facet, quality: target, persona }) => {
       const personaChoice = SCORING_PERSONA_CHOICES.find(
-        (choice) => choice.value === p.persona,
+        (choice) => choice.value === persona,
       );
-      const persona = personaChoice ? t(personaChoice.labelKey) : p.persona;
-      return `${FACET_LABELS[facet]}: ${quality} ${persona}`;
+      return `${FACET_LABELS[facet]}: ${target} ${personaChoice ? t(personaChoice.labelKey) : persona}`;
     })
     .join(", ");
-}
-
-function formatQualityTarget(target: FacetQualityPrefs["quality"]): string {
-  switch (target) {
-    case "8k":
-      return "8K";
-    case "4k":
-      return "4K";
-    case "1080p":
-      return "1080P";
-  }
 }
 
 function activeWarmupPhaseState(
@@ -142,13 +118,6 @@ function activeWarmupPhaseState(
 
 export function SetupSummaryView({
   t,
-  facetPrefs,
-  moviesPaths,
-  seriesPaths,
-  animePaths,
-  downloadClientName,
-  indexerName,
-  stepOutcomes,
   importedDcCount,
   importedIdxCount,
   monitorWarmupProgress,
@@ -163,11 +132,12 @@ export function SetupSummaryView({
   const isImportPath =
     importedDcCount !== undefined || importedIdxCount !== undefined;
   const { isVisible } = useFacets();
-  const mediaPathsSummary = [
-    ...(isVisible("MOVIE") ? moviesPaths : []),
-    ...(isVisible("SERIES") ? seriesPaths : []),
-    ...(isVisible("ANIME") ? (animePaths ?? []) : []),
-  ].join(", ");
+  // Every step has been left by now, so what is saved is the whole answer.
+  const [{ data, error, fetching }, reload] = useQuery<SetupSummaryData>({
+    query: setupSummaryQuery,
+    requestPolicy: "network-only",
+  });
+  const summary = data && !error ? setupSummary(data, isVisible) : null;
   const warmupPhaseState = monitorWarmupProgress
     ? activeWarmupPhaseState(monitorWarmupProgress, t)
     : null;
@@ -187,31 +157,30 @@ export function SetupSummaryView({
         )
       : null;
 
-  const stepItem = (step: SetupSummaryStep, item: SummaryItem): SummaryItem =>
-    stepOutcomes?.[step] === "skipped"
-      ? { label: item.label, value: t("setup.summarySkipped"), notSet: true }
-      : item;
+  /** A step's line; `empty` stands in when nothing was saved. */
+  const stepItem = (
+    label: string,
+    value: string,
+    empty: string,
+    code?: boolean,
+  ): SummaryItem =>
+    value ? { label, value, code } : { label, value: empty, notSet: true };
 
-  const items: SummaryItem[] = [
-    stepItem("quality", {
-      label: t("setup.summaryPersona"),
-      value: formatFacetPrefs(facetPrefs, t, isVisible),
-    }),
-    stepItem(
-      "mediaPaths",
-      mediaPathsSummary
-        ? {
-            label: t("setup.summaryMediaPaths"),
-            value: mediaPathsSummary,
-            code: true,
-          }
-        : {
-            label: t("setup.summaryMediaPaths"),
-            value: t("label.none"),
-            notSet: true,
-          },
-    ),
-  ];
+  const items: SummaryItem[] = summary
+    ? [
+        stepItem(
+          t("setup.summaryPersona"),
+          formatQuality(summary.quality, t),
+          t("setup.summarySkipped"),
+        ),
+        stepItem(
+          t("setup.summaryMediaPaths"),
+          summary.mediaPaths.join(", "),
+          t("label.none"),
+          true,
+        ),
+      ]
+    : [];
 
   if (isImportPath) {
     if (importedDcCount !== undefined && importedDcCount > 0) {
@@ -226,16 +195,18 @@ export function SetupSummaryView({
         value: `${importedIdxCount} ${t("setup.summaryImportedIndexers")}`,
       });
     }
-  } else {
+  } else if (summary) {
     items.push(
-      stepItem("downloadClient", {
-        label: t("setup.summaryDownloadClient"),
-        value: downloadClientName,
-      }),
-      stepItem("indexer", {
-        label: t("setup.summaryIndexer"),
-        value: indexerName,
-      }),
+      stepItem(
+        t("setup.summaryDownloadClient"),
+        summary.downloadClients.join(", "),
+        t("setup.summarySkipped"),
+      ),
+      stepItem(
+        t("setup.summaryIndexer"),
+        summary.indexers.join(", "),
+        t("setup.summarySkipped"),
+      ),
     );
   }
 
@@ -248,6 +219,32 @@ export function SetupSummaryView({
       />
       <Card className="mx-auto w-full max-w-md">
         <CardContent className="flex flex-col gap-3 p-5 max-sm:p-0">
+          {summary ? null : fetching ? (
+            <p
+              role="status"
+              className="flex items-center gap-2 text-sm text-muted-foreground"
+            >
+              <LoadingMark className="h-4 w-4" />
+              {t("label.loading")}
+            </p>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p
+                role="alert"
+                className="text-sm text-[var(--scry-danger-text)]"
+              >
+                {t("status.failedToLoad")}
+              </p>
+              <Button
+                id="setup-summary-retry"
+                variant="outline"
+                size="sm"
+                onClick={() => reload({ requestPolicy: "network-only" })}
+              >
+                {t("label.retry")}
+              </Button>
+            </div>
+          )}
           {items.map((item) => (
             <div key={item.label} className="flex items-start gap-3">
               {item.notSet ? (

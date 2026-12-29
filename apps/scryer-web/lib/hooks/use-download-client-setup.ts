@@ -58,7 +58,6 @@ export function useDownloadClientSetup({
   );
   const [dcSaving, setDcSaving] = useState(false);
   const [dcSaved, setDcSaved] = useState(false);
-  const [dcSavedName, setDcSavedName] = useState<string | null>(null);
   const [dcError, setDcError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -148,7 +147,6 @@ export function useDownloadClientSetup({
 
       setDcDraft(next);
       setDcSaved(false);
-      setDcSavedName(null);
       setDcTestResult(null);
       setDcError(null);
     },
@@ -199,7 +197,6 @@ export function useDownloadClientSetup({
         .toPromise();
       if (!error) {
         setDcSaved(true);
-        setDcSavedName(name);
         return;
       }
 
@@ -230,7 +227,6 @@ export function useDownloadClientSetup({
         .toPromise();
       if (updateError) throw updateError;
       setDcSaved(true);
-      setDcSavedName(name);
     } catch (err) {
       setDcError(
         userFacingGraphQlErrorMessage(err, t("error.fallback.failedToSave"), t),
@@ -294,7 +290,6 @@ export function useDownloadClientSetup({
     dcTestResult,
     dcSaving,
     dcSaved,
-    dcSavedName,
     dcError,
     handleDcDraftChange,
     testDownloadClient,
