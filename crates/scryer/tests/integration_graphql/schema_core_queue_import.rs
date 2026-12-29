@@ -1808,7 +1808,7 @@ async fn graphql_traverses_core_graph_relationships() {
     );
     assert_eq!(
         title_wanted_item["pendingReleases"]["items"][0]["delayUntil"],
-        "2026-03-20T01:06:00+00:00"
+        "2026-03-20T01:06:00Z"
     );
     assert_eq!(
         title_wanted_item["pendingReleases"]["items"][0]["lastDecisionCode"],

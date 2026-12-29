@@ -44,6 +44,7 @@ import type {
   JobTarget,
   PostProcessingScript,
 } from "@/lib/types";
+import { compareInstants } from "@/lib/utils/instants";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -546,7 +547,7 @@ export const SystemJobsContainer = memo(function SystemJobsContainer() {
   const activeRuns = useMemo(
     () =>
       Object.values(activeRunsById).sort((left, right) =>
-        left.startedAt.localeCompare(right.startedAt),
+        compareInstants(left.startedAt, right.startedAt),
       ),
     [activeRunsById],
   );

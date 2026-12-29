@@ -20,6 +20,7 @@ import {
   isTerminalLibraryScanStatus,
 } from "@/lib/utils/library-scan-sessions";
 import { LibraryScanState } from "@/lib/utils/library-scan-state";
+import { compareInstants } from "@/lib/utils/instants";
 
 export function useLibraryScanEventStream() {
   const client = useClient();
@@ -124,7 +125,9 @@ export function useLibraryScanEventStream() {
     () =>
       Object.values(sessionsById)
         .filter((session) => session.mode === "FULL")
-        .sort((left, right) => left.startedAt.localeCompare(right.startedAt)),
+        .sort((left, right) =>
+          compareInstants(left.startedAt, right.startedAt),
+        ),
     [sessionsById],
   );
 

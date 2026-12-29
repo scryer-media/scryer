@@ -20,6 +20,7 @@ import {
   normalizeJobRunStatus,
   normalizeTriggerSource,
 } from "./job-runs.ts";
+import { compareInstants } from "./instants.ts";
 
 /** The run controls the section offers. */
 export type JobRunControl = "cancel" | "pause" | "resume";
@@ -389,7 +390,7 @@ export function applyRunningJobEvent(
     return {
       ...state,
       active: [...others, named].sort((left, right) =>
-        left.startedAt.localeCompare(right.startedAt),
+        compareInstants(left.startedAt, right.startedAt),
       ),
     };
   }

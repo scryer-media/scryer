@@ -116,12 +116,11 @@ async fn validate(
 }
 
 fn validating_schema() -> Schema<QueryRoot, MutationRoot, SubscriptionRoot> {
-    Schema::build(
+    scryer_interface::with_api_limits(Schema::build(
         QueryRoot::default(),
         MutationRoot::default(),
         SubscriptionRoot,
-    )
-    .limit_recursive_depth(scryer_interface::GRAPHQL_RECURSIVE_DEPTH_LIMIT)
+    ))
     .int_width(scryer_interface::GRAPHQL_INT_WIDTH)
     .extension(ValidateOnly)
     .finish()

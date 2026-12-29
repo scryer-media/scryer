@@ -11,6 +11,7 @@ import type {
   LibraryScanStatus,
 } from "@/lib/types";
 import { resolveFacetId } from "../facets/visibility.ts";
+import { compareInstants } from "./instants.ts";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -414,12 +415,12 @@ export function preferJobRunSnapshot(
   if (
     existing.completedAt &&
     incoming.completedAt &&
-    existing.completedAt.localeCompare(incoming.completedAt) > 0
+    compareInstants(existing.completedAt, incoming.completedAt) > 0
   ) {
     return existing;
   }
   if (
-    existing.startedAt.localeCompare(incoming.startedAt) > 0 &&
+    compareInstants(existing.startedAt, incoming.startedAt) > 0 &&
     !incoming.completedAt
   ) {
     return existing;
