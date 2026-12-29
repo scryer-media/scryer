@@ -19,6 +19,7 @@
 use std::collections::BTreeMap;
 
 use scryer_transcode_command::ReaderKind;
+use scryer_transcode_link::checkin::StatusSeq;
 use scryer_transcode_link::chunks::{
     AcceptedFile, FileDamage, Hash, hash_header_value, parse_hash_header,
 };
@@ -90,6 +91,8 @@ fn blank_report() -> PassReport {
         kept: None,
         accepted: Vec::new(),
         evidence: None,
+        // No pass ran, so no status came before its report.
+        last_status: StatusSeq::default(),
     }
 }
 

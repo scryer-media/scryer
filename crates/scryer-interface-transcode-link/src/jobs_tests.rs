@@ -381,6 +381,7 @@ fn report(end: PassEnd) -> PassReport {
         unreadable: Vec::new(),
         end,
         evidence: None,
+        last_status: Default::default(),
         detail: "synthetic detail".to_string(),
         exit_code: Some(0),
         wall_ms: 1,

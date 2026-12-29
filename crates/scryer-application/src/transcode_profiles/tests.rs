@@ -579,10 +579,12 @@ fn the_video_choices_are_what_the_machines_last_reported() {
     revoked.revoked_at = Some(chrono::Utc::now());
     let mut h264 = machine("h264", &["libx264"], &["h264_videotoolbox"], false);
     if let Some(check_in) = h264.check_in.as_mut() {
-        check_in.pass_fields = vec![
-            scryer_transcode_command::fields::H264.to_string(),
-            scryer_transcode_command::fields::TONEMAP.to_string(),
-        ];
+        check_in.pass_fields = [
+            scryer_transcode_command::fields::Field::H264,
+            scryer_transcode_command::fields::Field::Tonemap,
+        ]
+        .into_iter()
+        .collect();
     }
     let workers = vec![
         machine(

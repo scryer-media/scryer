@@ -39,7 +39,7 @@ use tokio::sync::Mutex;
 use tracing::{info, warn};
 
 pub use capabilities::{StoredWorkerCapabilities, WorkerCapabilities};
-pub use check_in::{FfmpegSource, WorkerCheckIn};
+pub use check_in::{FfmpegSource, PassFields, WorkerCheckIn};
 pub use ffmpeg::{
     FfmpegRelease, MIN_FFMPEG_RELEASE, WorkerProblem, ffmpeg_floor_problem, ffmpeg_meets_floor,
 };

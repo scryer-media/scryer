@@ -3,6 +3,7 @@
 //! host runs.
 
 use scryer_transcode_command as command;
+use scryer_transcode_command::fields::Field;
 
 use super::TranscodePass;
 use super::disc::{DvdVideoCodec, RemuxTrack};
@@ -52,6 +53,13 @@ pub(crate) fn field_treatment(fields: PlannedFields) -> Option<command::Fields> 
             Some(command::Fields::FilmRate { first_frame_us })
         }
     }
+}
+
+/// The pass fields `spec` sets that a worker must read, which the command
+/// crate gives by name; `None` when it sets one this build has no name for,
+/// so no worker is known to read it.
+pub(crate) fn fields_of(spec: &command::PassSpec) -> Option<Vec<Field>> {
+    spec.fields_used().into_iter().map(Field::named).collect()
 }
 
 /// A pass as the worker runs it: always Matroska out, the video encoded
@@ -584,8 +592,8 @@ pub(crate) mod tests {
                 peak_nits: Some(4000),
             })
         );
-        assert!(spec.fields_used().contains(&command::fields::TONEMAP));
-        assert!(spec.fields_used().contains(&command::fields::H264));
+        assert!(fields_of(&spec).unwrap().contains(&Field::Tonemap));
+        assert!(fields_of(&spec).unwrap().contains(&Field::H264));
     }
 
     #[test]
@@ -724,7 +732,7 @@ pub(crate) mod tests {
         passes.push(tone_mapped);
         for pass in passes {
             let mut planned = pass.fields_used();
-            let mut named = pass_spec(&pass).fields_used();
+            let mut named = fields_of(&pass_spec(&pass)).unwrap();
             planned.sort_unstable();
             named.sort_unstable();
             assert_eq!(planned, named, "{pass:?}");
@@ -861,11 +869,11 @@ pub(crate) mod tests {
             }
         );
         let mut planned = pass.fields_used();
-        let mut named = spec.fields_used();
+        let mut named = fields_of(&spec).unwrap();
         planned.sort_unstable();
         named.sort_unstable();
         assert_eq!(planned, named);
-        assert!(planned.contains(&command::fields::REMUX));
+        assert!(planned.contains(&Field::Remux));
     }
 
     #[test]

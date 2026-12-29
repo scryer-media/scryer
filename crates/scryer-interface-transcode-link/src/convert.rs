@@ -15,7 +15,7 @@ use scryer_application::transcoding::workers::check_in::{
     ScratchWriteTest, WorkerArch, WorkerDistribution, WorkerFfmpeg, WorkerRuntime,
 };
 use scryer_application::transcoding::workers::{
-    FfmpegRelease, FfmpegSource, ParkedJobReport, WorkerCheckIn, WorkerLiveStatus,
+    FfmpegRelease, FfmpegSource, ParkedJobReport, PassFields, WorkerCheckIn, WorkerLiveStatus,
     WorkerMetricBucket, WorkerMetricKind, WorkerMetricSample, WorkerMetricsSnapshot,
 };
 use scryer_transcode_link::checkin::{
@@ -75,7 +75,7 @@ pub fn check_in(value: &CheckIn) -> WorkerCheckIn {
         hardware_only: value.hardware_only,
         health_problems: live.health_problems,
         parked_total: live.parked_total,
-        pass_fields: value.pass_fields.clone(),
+        pass_fields: PassFields::named(&value.pass_fields),
         proven_depths: proven_depths(&value.hardware.encoder_depths),
         proven_quality: proven_quality(&value.hardware.encoder_depths),
     }
