@@ -18193,7 +18193,7 @@ const ja: LocaleDictionary = {
   "optical.place.worker":
     "ディスクから読み取った内容は、読み取ったワーカーに残ります。そのワーカーがタイトルを作成し、タイトルだけを Scryer に送ります。",
   "optical.place.profileEncodes":
-    "ディスクを読み取るワーカーが品質プロファイルでタイトルをエンコードできないため、ディスクから読み取った内容を Scryer に送ります。",
+    "ディスクを読み取るワーカーが品質プロファイルでタイトルをエンコードすることも、別のワーカーがエンコードするためのタイトルを作成することもできないため、ディスクから読み取った内容を Scryer に送ります。",
   "optical.place.discFormat": "DVD のため、ディスク全体を Scryer に送ります。",
   "optical.place.titlesNotChosen":
     "読み取り前にタイトルが選択されていないため、ディスク全体を Scryer に送ります。",

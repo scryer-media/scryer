@@ -52,6 +52,7 @@ pub(crate) use place::{PlacedTranscode, PlacementFailure, place_transcode_output
 pub(crate) use place::{PlacementRequest, placement_error_may_pass};
 pub(crate) use plan::copies_disc_titles;
 pub use plan::{TranscodePass, TranscodePlan};
+pub(crate) use queue::HeldTitleWork;
 #[cfg(test)]
 pub(crate) use queue::ProofGate;
 pub(crate) use queue::TranscodeJobOrigin;

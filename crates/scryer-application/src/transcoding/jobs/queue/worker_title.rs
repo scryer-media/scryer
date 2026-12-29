@@ -2,6 +2,10 @@
 //! own scratch. The worker first makes the title's file and says what it
 //! measured of it; the job is then planned from that as any source is, and
 //! its encode runs on that worker. Scryer receives the encoded pieces.
+//!
+//! A worker that holds a disc but cannot encode its titles with their profile
+//! copies them instead: Scryer receives each title, and any worker encodes it
+//! from there.
 
 use std::time::Duration as StdDuration;
 
@@ -101,12 +105,26 @@ pub(super) fn started_progress(job: &TranscodeJob) -> JobRunProgress {
     }
 }
 
+/// What a worker does with the titles of a disc it holds, whose profile
+/// encodes them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum HeldTitleWork {
+    /// It makes each title's file and encodes it.
+    Encodes,
+    /// It cannot encode them, but copies each title for Scryer, from which
+    /// another worker encodes it.
+    Copies,
+    /// It can do neither.
+    Neither,
+}
+
 /// Whether a title made by its worker can start there now.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum TitleStart {
     Ready,
     /// The worker cannot make the title, or not one Scryer can read what it
-    /// says of: Scryer copies the title to its own scratch instead.
+    /// says of, or cannot encode it: the worker copies the title to Scryer's
+    /// scratch instead, for any worker to encode.
     CopyToScryer,
     /// It waits, looked at again at `until`, or at the next recheck.
     Waits {
@@ -126,9 +144,51 @@ fn room_beside(view: &TranscodeWorkerView, disc: &DiscRemux) -> Option<u64> {
 }
 
 impl AppUseCase {
+    /// What the worker `worker_id`, which reported `check_in`, does with the
+    /// titles of a disc it holds that `profile` encodes. Refuses a profile
+    /// whose arguments cannot be read.
+    pub(crate) fn held_title_work(
+        &self,
+        worker_id: &str,
+        check_in: &WorkerCheckIn,
+        profile: &crate::transcode_profiles::TranscodeProfile,
+    ) -> AppResult<HeldTitleWork> {
+        let needs = plan::EncoderNeeds::least_of(profile)?;
+        let depths = self.transcode_queue().encoder_depths(worker_id);
+        let encodes = self.worker_makes_titles(worker_id)
+            && plan::choose_encoder_for(needs.as_ref(), check_in, depths.as_deref()).is_some();
+        // Scryer measures a copied title itself, so any revision will do.
+        let copies =
+            self.worker_title_builds(worker_id).is_some() && plan::copies_disc_titles(check_in);
+        Ok(match (encodes, copies) {
+            (true, _) => HeldTitleWork::Encodes,
+            (false, true) => HeldTitleWork::Copies,
+            (false, false) => HeldTitleWork::Neither,
+        })
+    }
+
+    /// Whether the worker of `view` would make the title of `job` only for
+    /// another worker to encode. Not said of a worker whose abilities are not
+    /// known now, nor of a profile that cannot be read: planning says why.
+    fn only_copies_title(&self, job: &TranscodeJob, view: &TranscodeWorkerView) -> bool {
+        let Some(check_in) = view
+            .worker
+            .check_in
+            .as_ref()
+            .filter(|_| view.given_jobs_unpaused())
+        else {
+            return false;
+        };
+        let profile = job.plan.profile.profile(job.queued_at);
+        matches!(
+            self.held_title_work(&view.worker.id, check_in, &profile),
+            Ok(HeldTitleWork::Copies)
+        )
+    }
+
     /// Whether the worker `worker_id` makes titles of the discs it holds
     /// and says of them what this Scryer reads.
-    pub(crate) fn worker_makes_titles(&self, worker_id: &str) -> bool {
+    fn worker_makes_titles(&self, worker_id: &str) -> bool {
         self.worker_title_builds(worker_id)
             .is_some_and(|analysis| analysis == scryer_media_types::ANALYSIS_REVISION)
     }
@@ -162,7 +222,7 @@ impl AppUseCase {
             return TitleStart::Ready;
         };
         if builds_title(job) {
-            if !self.worker_makes_titles(&view.worker.id) {
+            if !self.worker_makes_titles(&view.worker.id) || self.only_copies_title(job, view) {
                 return TitleStart::CopyToScryer;
             }
         } else if self.worker_title_builds(&view.worker.id).is_none() {

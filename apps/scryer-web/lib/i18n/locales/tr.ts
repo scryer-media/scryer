@@ -17895,7 +17895,7 @@ const tr: LocaleDictionary = {
   "optical.place.worker":
     "Diskten okunanlar, diski okuyan çalışanda kalır. Çalışan başlıkları oluşturur ve Scryer'a yalnızca onları gönderir.",
   "optical.place.profileEncodes":
-    "Diski okuyan çalışan başlıkları kalite profiliyle kodlayamadığı için diskten okunanlar Scryer'a gönderilir.",
+    "Diski okuyan çalışan başlıkları ne kalite profiliyle kodlayabildiği ne de başka bir çalışanın kodlaması için oluşturabildiği için diskten okunanlar Scryer'a gönderilir.",
   "optical.place.discFormat":
     "DVD olduğu için diskin tamamı Scryer'a gönderilir.",
   "optical.place.titlesNotChosen":

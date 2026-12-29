@@ -16356,7 +16356,7 @@ const zh_HK: LocaleDictionary = {
   "optical.place.worker":
     "從光碟讀取的內容保留在讀取它的工作節點上。該節點製作標題，並只將標題傳送到 Scryer。",
   "optical.place.profileEncodes":
-    "由於讀取光碟的工作節點無法按質素設定檔將標題編碼，從光碟讀取的內容會傳送到 Scryer。",
+    "由於讀取光碟的工作節點既無法按質素設定檔將標題編碼，也無法製作標題供其他工作節點編碼，從光碟讀取的內容會傳送到 Scryer。",
   "optical.place.discFormat": "由於這是 DVD，整張光碟會傳送到 Scryer。",
   "optical.place.titlesNotChosen":
     "由於讀取前未選擇標題，整張光碟會傳送到 Scryer。",

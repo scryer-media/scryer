@@ -18313,7 +18313,7 @@ const pl: LocaleDictionary = {
   "optical.place.worker":
     "To, co jest odczytywane z płyty, zostaje na węźle roboczym, który ją odczytuje. Ten węzeł tworzy tytuły i wysyła do Scryera tylko je.",
   "optical.place.profileEncodes":
-    "To, co jest odczytywane z płyty, jest wysyłane do Scryera, ponieważ węzeł roboczy, który ją odczytuje, nie może zakodować tytułów z profilem jakości.",
+    "To, co jest odczytywane z płyty, jest wysyłane do Scryera, ponieważ węzeł roboczy, który ją odczytuje, nie może ani zakodować tytułów z profilem jakości, ani utworzyć ich, aby zakodował je inny węzeł roboczy.",
   "optical.place.discFormat":
     "Cała płyta jest wysyłana do Scryera, ponieważ to DVD.",
   "optical.place.titlesNotChosen":

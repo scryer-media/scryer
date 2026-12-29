@@ -5,8 +5,8 @@
 use scryer_transcode_link::kept_title::{PhaseFound, StreamGrid, TitleFacts, TitleFile, TitleGrid};
 
 use super::worker_copies::{
-    FIRST_CLIP, HeldDisc, SECOND_CLIP, TITLES, copied_to_scryer, held_disc_on, kept_names,
-    says_it_makes, stretches_on, title_job, tree,
+    FIRST_CLIP, HeldDisc, ID, SECOND_CLIP, TITLES, copied_to_scryer, held_disc_on, kept_names,
+    says_it_makes, stretches_on, title_job, tree, without_encoders,
 };
 use super::*;
 use crate::transcoding::jobs::disc::DiscStage;
@@ -574,6 +574,155 @@ async fn a_title_its_worker_cannot_encode_goes_to_scryer() {
     assert!(
         matches!(encode.unwrap().source, TranscodeSource::File { path, .. } if path.to_string_lossy() == copied.source_path)
     );
+}
+
+/// The machine with the drive cannot encode, but copies titles: what it read
+/// stays there, it copies the chosen title once without making it for itself
+/// first, and another worker encodes that title from Scryer. Of the disc only
+/// the title crosses.
+#[tokio::test]
+async fn a_title_its_reader_cannot_encode_is_copied_there_and_encoded_elsewhere() {
+    use scryer_domain::{OpticalDiscPlace, OpticalDiscType, OpticalImport, OpticalPlace};
+    let mut read = running_ranges_read_leaving(OpticalDiscPlace::Worker).await;
+    read.encodes_titles().await;
+    read.f.app.services.config.transcode_assembler = Arc::new(DiscAssembler::default());
+    let reader = without_encoders();
+    let capabilities = listed_capabilities(&reader, &[]);
+    read.f.report_as(&read.worker, reader, capabilities).await;
+    let optical = read.f.job("read-job").await.optical.expect("the read");
+    let length = read.clip.len() as u64;
+    let mut report = read.titles_report(&[(TITLES[0], None), (TITLES[1], None)]);
+    let held = [
+        (0, FIRST_CLIP, length, "aa"),
+        (1, SECOND_CLIP, length, "bb"),
+    ];
+    report.held = Some(stretches_on(&read.worker, &held));
+    read.end(TranscodePassOutcome::Done, "PASS_DONE", None, report)
+        .await;
+    let encoder = read.f.worker("Encoder", software_worker()).await;
+    for worker in [&read.worker, &encoder] {
+        says_it_makes(&read.f, worker, true, Some(ANALYSIS));
+    }
+    let queued = title_job(&read.f.app, &read, TITLES[0]).await;
+
+    // Such a read is left where it was made.
+    let import = OpticalImport::navigating(
+        "synthetic-import".into(),
+        read.f.admin.id.clone(),
+        read.worker.clone(),
+        "drive-1".into(),
+        Utc::now(),
+    );
+    let profile = queued.plan.profile.profile(queued.queued_at);
+    let place = read
+        .f
+        .app
+        .optical_disc_place(&import, OpticalDiscType::BluRay, &profile, true, &optical)
+        .await
+        .expect("decided");
+    assert_eq!(place, OpticalPlace::WORKER);
+
+    read.f.pass().await;
+    let start = read.f.started().pop().expect("the title's job");
+    assert_eq!(start.job_id, queued.id);
+    assert!(start.pass.remux.is_some() && start.pass.title.is_none());
+    let TranscodeSource::Kept(source) = &start.source else {
+        panic!("not of the reader's copy: {:?}", start.source);
+    };
+    assert_eq!(source.copy.read, "synthetic-read");
+    let copying = read.f.job(&queued.id).await;
+    assert_eq!(stage(&copying), DiscStage::Remux);
+    assert_eq!(
+        TranscodeJobStage::of(&copying),
+        Some(TranscodeJobStage::Copying)
+    );
+
+    let copied = copied_to_scryer(&read.f, read.scratch.path(), &read.worker, &queued.id).await;
+    read.f.pass().await;
+    let runs = read.f.link.started_on(&queued.id);
+    let ((last, _), copies) = runs.split_last().expect("the encode");
+    assert_eq!(last, &encoder);
+    assert!(copies.iter().all(|(worker, _)| *worker == read.worker));
+    let starts = read.f.started();
+    let encode = starts.iter().rfind(|start| start.job_id == queued.id);
+    let encode = encode.expect("the encode");
+    assert!(encode.pass.video.is_some() && encode.pass.title.is_none());
+    assert!(
+        matches!(&encode.source, TranscodeSource::File { path, .. } if path.to_string_lossy() == copied.source_path),
+        "read from Scryer: {:?}",
+        encode.source
+    );
+    let encoding = read.f.job(&queued.id).await;
+    assert_eq!(
+        TranscodeJobStage::of(&encoding),
+        Some(TranscodeJobStage::Encoding)
+    );
+    assert_eq!(kept_names(&read), ["arrived.json"], "no clip came");
+}
+
+/// A reader that only copies titles leaves, or its copy of a title fails for
+/// good or is cancelled: what it read stays its own and is asked for again
+/// when the title is retried, and no other worker is asked for the copy.
+#[tokio::test]
+async fn a_copy_that_does_not_end_well_leaves_the_read_for_a_retry() {
+    use crate::optical::held_copy;
+    for cancelled in [false, true] {
+        let held = encoding_disc_on(without_encoders()).await;
+        let kept = || held_copy::read_blocking(held.scratch.path(), ID).expect("still held");
+        let before = kept();
+        held.f.pass().await;
+        let (worker, start) = held.last_start();
+        assert_eq!(worker, held.holder);
+        assert!(start.pass.remux.is_some() && start.pass.title.is_none());
+        let id = start.job_id;
+        assert_eq!(held.job_of(TITLES[0]).await.id, id);
+
+        // It drops out and comes back: nothing is counted against the title.
+        let queue = held.f.app.transcode_queue();
+        queue.set_worker_away_limit(Duration::ZERO);
+        held.f.link.disconnect(&held.holder);
+        held.f.pass().await;
+        let waiting = held.f.job(&id).await;
+        assert_eq!(
+            (waiting.state, waiting.failed_runs, stage(&waiting)),
+            (TranscodeJobState::Queued, 0, DiscStage::Remux)
+        );
+        held.f.link.connect(&held.holder);
+        held.f.pass().await;
+        let running = held.f.job(&id).await;
+        assert_eq!(running.state, TranscodeJobState::Running);
+
+        let ended = if cancelled {
+            held.f
+                .app
+                .cancel_transcode_job(&held.f.admin, &id)
+                .await
+                .expect("cancelled");
+            TranscodeJobState::Cancelled
+        } else {
+            for _ in 0..MAX_RUNS {
+                held.ended(&running, pass_end(TranscodePassOutcome::Failed, "PASS"))
+                    .await;
+            }
+            TranscodeJobState::Failed
+        };
+        assert_eq!(held.f.job(&id).await.state, ended);
+        assert_eq!(kept(), before);
+        assert!(held.f.link.optical_released.lock().unwrap().is_empty());
+
+        held.f
+            .app
+            .retry_optical_titles(&held.f.admin, ID, Some(TITLES[0]))
+            .await
+            .expect("tried again");
+        let again = held.job_of(TITLES[0]).await;
+        assert_ne!(again.id, id);
+        let disc = again.disc.expect("a disc's title");
+        assert_eq!(disc.worker_copy.expect("held").read, before.read);
+        assert_eq!(kept(), before);
+        let started = held.f.link.started.lock().unwrap();
+        assert!(started.iter().all(|(worker, _)| *worker == held.holder));
+    }
 }
 
 /// The pause switch stops the encode and a title waits for the schedule of

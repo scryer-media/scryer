@@ -18195,7 +18195,7 @@ const nb: LocaleDictionary = {
   "optical.place.worker":
     "Det som leses fra platen, blir på arbeideren som leser den. Den lager titlene og sender bare dem til Scryer.",
   "optical.place.profileEncodes":
-    "Det som leses fra platen, sendes til Scryer fordi arbeideren som leser den, ikke kan kode titlene med kvalitetsprofilen.",
+    "Det som leses fra platen, sendes til Scryer fordi arbeideren som leser den, verken kan kode titlene med kvalitetsprofilen eller lage dem slik at en annen arbeider kan kode dem.",
   "optical.place.discFormat":
     "Hele platen sendes til Scryer fordi det er en DVD.",
   "optical.place.titlesNotChosen":

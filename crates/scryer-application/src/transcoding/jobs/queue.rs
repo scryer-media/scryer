@@ -54,6 +54,7 @@ pub use summary::{
     RunningTranscodeJob, TranscodeJobCounts, TranscodeWaitingCount, TranscodeWaitingFor,
 };
 mod worker_title;
+pub(crate) use worker_title::HeldTitleWork;
 
 use super::disc::DiscStage;
 use super::plan::{self, PlannedEncoder, TranscodePass};
@@ -2757,7 +2758,8 @@ impl AppUseCase {
         let copies = delivered.is_none();
         let mut disc = import.disc;
         if copies && !profile.is_remux() && disc.worker_copy.is_some() && disc.dvd.is_none() {
-            // The worker that read the disc makes the title and encodes it.
+            // The worker that read the disc makes the title and encodes it, or
+            // copies it for another when it is found unable to as it starts.
             disc.stage = DiscStage::Title;
         }
         let recorded = tokio::task::spawn_blocking(move || {
@@ -5007,7 +5009,7 @@ impl AppUseCase {
                 match self.worker_title_start(&state, job, view) {
                     worker_title::TitleStart::Ready => {}
                     worker_title::TitleStart::CopyToScryer => {
-                        info!(job_id = %job_id, worker_id = %view.worker.id, "the worker that holds a title's disc cannot make the title itself; Scryer copies the title to encode it");
+                        info!(job_id = %job_id, worker_id = %view.worker.id, "the worker that holds a title's disc cannot make and encode the title itself; it copies the title to Scryer for any worker to encode");
                         let mut job = job.clone();
                         if let Some(disc) = job.disc.as_mut() {
                             disc.stage = DiscStage::Remux;

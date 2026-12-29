@@ -18222,7 +18222,7 @@ const hu: LocaleDictionary = {
   "optical.place.worker":
     "A lemezről beolvasott tartalom azon a feldolgozón marad, amelyik beolvassa. Az elkészíti a címeket, és csak azokat küldi el a Scryernek.",
   "optical.place.profileEncodes":
-    "A lemezről beolvasott tartalom a Scryerhez kerül, mert az azt beolvasó feldolgozó nem tudja a címeket a minőségi profillal kódolni.",
+    "A lemezről beolvasott tartalom a Scryerhez kerül, mert az azt beolvasó feldolgozó sem kódolni nem tudja a címeket a minőségi profillal, sem elkészíteni őket, hogy egy másik feldolgozó kódolja.",
   "optical.place.discFormat":
     "A teljes lemez a Scryerhez kerül, mert ez egy DVD.",
   "optical.place.titlesNotChosen":

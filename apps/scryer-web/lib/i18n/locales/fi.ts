@@ -18138,7 +18138,7 @@ const fi: LocaleDictionary = {
   "optical.place.worker":
     "Levyltä luettu sisältö pysyy työntekijällä, joka lukee levyn. Työntekijä tekee nimikkeet ja lähettää vain ne Scryeriin.",
   "optical.place.profileEncodes":
-    "Levyltä luettu sisältö lähetetään Scryeriin, koska levyn lukeva työntekijä ei voi koodata nimikkeitä laatuprofiililla.",
+    "Levyltä luettu sisältö lähetetään Scryeriin, koska levyn lukeva työntekijä ei voi koodata nimikkeitä laatuprofiililla eikä tehdä niitä toisen työntekijän koodattaviksi.",
   "optical.place.discFormat":
     "Koko levy lähetetään Scryeriin, koska se on DVD.",
   "optical.place.titlesNotChosen":
