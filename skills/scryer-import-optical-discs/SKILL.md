@@ -87,7 +87,8 @@ no `copyMode` is sent. `OpticalStartCheck.graphql` answers what it decided:
   nearly all of the disc's title data, when their size is not known, or when
   they cannot be read alone: a run of a title's chapters, a title in
   `OpticalTitlesNotOffered.graphql`, or a worker without a registered
-  MakeMKV.
+  MakeMKV. A DVD on a worker with libdvdcss ready is also read whole when
+  no `copyMode` is sent and no reader is named: libdvdcss reads it first.
   `OpticalCopyChoices.graphql` has `SELECTED_TITLES` in `available` when the
   worker can read titles alone.
 
