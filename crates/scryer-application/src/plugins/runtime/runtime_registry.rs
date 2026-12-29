@@ -175,18 +175,13 @@ impl AppUseCase {
                     self.bundled_plugin_settings(installation).await.is_ok()
                 }
                 Some(ref installation) => {
-                    match self
-                        .load_runtime_plugin_for_installation(installation)
-                        .await
-                    {
-                        Ok(runtime) => {
-                            self.validate_plugin_compatibility(installation, &runtime)
+                    match self.check_stored_plugin(installation).await {
+                        Ok(checked) => {
+                            // Before the reload below, which reads the row.
+                            self.store_refreshed_descriptor(checked.refreshed).await?;
+                            self.runtime_plugin_settings(installation, &checked.descriptor)
                                 .await
                                 .is_ok()
-                                && self
-                                    .runtime_plugin_settings(installation, &runtime.descriptor)
-                                    .await
-                                    .is_ok()
                         }
                         Err(_) => false,
                     }
