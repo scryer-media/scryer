@@ -9,7 +9,8 @@ use scryer_application::identity::refusal;
 use scryer_application::{
     AccessChange, AccessChangeOutcome, AccessGuard, AccessRepository, AdminCensus, AppError,
     AppResult, GrantScope, GrantedSets, GroupDraft, GroupListEntry, GroupListParts, GroupMember,
-    GroupMemberPage, GroupPage, MemberListParts, UserGroupMembership, UserPermissionSets,
+    GroupMemberPage, GroupPage, MemberListParts, RegroupedMembers, UserGroupMembership,
+    UserPermissionSets,
 };
 use scryer_domain::{
     AppPermissionMask, GroupMembershipSource, Id, LibraryPermissionMask, PermissionGroup,
@@ -1134,6 +1135,42 @@ impl UserSetsRead {
         )
     }
 
+    /// Everyone holding a membership this provider set in a group outside
+    /// `kept_group_ids`. The mappings a provider may have bound that list.
+    fn of_provider_members(provider_id: &str, kept_group_ids: &BTreeSet<&str>) -> Self {
+        let mut members = "SELECT member.user_id FROM permission_group_members member
+              WHERE member.source_kind = {} AND member.source_id = {}"
+            .to_string();
+        let mut args = vec![
+            SqlArg::Text(GroupMembershipSource::OIDC_KIND.to_string()),
+            SqlArg::Text(provider_id.to_string()),
+        ];
+        if !kept_group_ids.is_empty() {
+            members.push_str(&format!(
+                " AND member.group_id NOT IN ({})",
+                placeholders(kept_group_ids.len())
+            ));
+            args.extend(
+                kept_group_ids
+                    .iter()
+                    .map(|group_id| SqlArg::Text((*group_id).to_string())),
+            );
+        }
+        Self::matching(&members, args)
+    }
+
+    /// The users a change alters without naming them; `None` for nobody.
+    fn of_regrouped(members: &RegroupedMembers<'_>) -> Option<Self> {
+        match members {
+            RegroupedMembers::Nobody => None,
+            RegroupedMembers::OfGroup(group_id) => Some(Self::of_members(group_id)),
+            RegroupedMembers::FromProvider {
+                provider_id,
+                kept_group_ids,
+            } => Some(Self::of_provider_members(provider_id, kept_group_ids)),
+        }
+    }
+
     /// The users `marks` lists inside `IN (...)`, which takes `args`.
     fn matching(marks: &str, args: Vec<SqlArg>) -> Self {
         let args = [args.clone(), args].concat();
@@ -1499,11 +1536,10 @@ impl AccessRepository for UserStore {
                     Some(limit) => {
                         let granted = read_granted_sets_tx(tx, change.grant_scope()).await?;
                         limit.check_rank(&granted.users)?;
-                        if let Some(group_id) = change.regrouped_members(&granted.group) {
+                        let regrouped = change.regrouped_members(&granted.group);
+                        if let Some(read) = UserSetsRead::of_regrouped(&regrouped) {
                             let mut members = HashMap::new();
-                            UserSetsRead::of_members(group_id)
-                                .fetch_tx(tx, &mut members)
-                                .await?;
+                            read.fetch_tx(tx, &mut members).await?;
                             limit.check_rank(&members)?;
                         }
                         Some(granted)
