@@ -6003,3 +6003,207 @@ async fn upgrading_to_permission_sets_keeps_every_users_effective_permissions() 
     .unwrap();
     assert_eq!(set_owners, ["curator", "owner", "requester"]);
 }
+
+/// The caller this credential is on its next request, or `None` when it is
+/// refused.
+async fn next_request(ctx: &TestContext, credential: &str) -> Option<User> {
+    ctx.app
+        .identify_caller(
+            scryer_application::CallerCredential::Bearer(credential),
+            scryer_application::CallerRequestFacts {
+                login_required: true,
+                host_allows_access_without_login: false,
+                trusted_local_address: false,
+                device_session: false,
+            },
+        )
+        .await
+        .ok()
+        .flatten()
+        .map(|caller| caller.user)
+}
+
+/// Every step asks once more after the change it makes, so each change meets
+/// an account the previous request already loaded.
+#[tokio::test]
+async fn each_access_change_applies_to_the_next_request() {
+    use scryer_application::{ApiKeyExpiryPreset, CreateApiKey, GroupDraft};
+    use scryer_domain::{AppPermission, LibraryGrant, PermissionSet};
+
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+    let library = ctx
+        .app
+        .create_library(
+            &admin,
+            MediaFacet::Movie,
+            "Synthetic Loaded Movies".to_string(),
+            vec![LibraryRootDraft {
+                id: None,
+                path: "/loaded-accounts/movies".to_string(),
+                is_default: true,
+            }],
+            None,
+        )
+        .await
+        .expect("create library");
+    let member = ctx
+        .app
+        .create_user(
+            &admin,
+            "loaded-member".into(),
+            "s3cr3t!!s3cr3t".into(),
+            AppPermissionMask::MANAGE_LISTS,
+            vec![LibraryGrant {
+                user_id: String::new(),
+                library_id: library.id.clone(),
+                permissions: LibraryPermissionMask::MANAGE_TITLES,
+            }],
+        )
+        .await
+        .expect("create member");
+    let token = ctx.app.issue_access_token(&member).await.expect("session");
+    let key = ctx
+        .app
+        .create_api_key(
+            &member,
+            CreateApiKey {
+                label: "loaded fixture".into(),
+                expiry: ApiKeyExpiryPreset::Never,
+                permissions: PermissionSet {
+                    libraries: [(library.id.clone(), LibraryPermissionMask::VIEW)].into(),
+                    ..PermissionSet::default()
+                },
+                mcp_access: false,
+            },
+        )
+        .await
+        .expect("create key");
+
+    let holds = |user: &User, permission| user.authorization.has_app_permission(permission);
+    let in_library = |user: &User| user.authorization.library_permissions(&library.id);
+
+    // The person's request loads the account; the key's reuses it, and the
+    // key still holds only what it was given, every time.
+    let person = next_request(&ctx, &token).await.expect("signed in");
+    assert!(holds(&person, AppPermission::ManageLists));
+    for _ in 0..2 {
+        let by_key = next_request(&ctx, &key.raw_key).await.expect("key");
+        assert!(!holds(&by_key, AppPermission::ManageLists));
+        assert_eq!(in_library(&by_key), LibraryPermissionMask::VIEW);
+    }
+    let person = next_request(&ctx, &token).await.expect("signed in");
+    assert!(holds(&person, AppPermission::ManageLists));
+
+    // Own permissions.
+    ctx.app
+        .set_user_app_permissions(&admin, &member.id, AppPermissionMask::NONE)
+        .await
+        .expect("set own permissions");
+    let person = next_request(&ctx, &token).await.expect("signed in");
+    assert!(!holds(&person, AppPermission::ManageLists));
+
+    // A group's members, then its permissions, then the group itself.
+    let draft = |app| GroupDraft {
+        name: "Synthetic Loaded Group".into(),
+        description: String::new(),
+        permissions: PermissionSet {
+            app,
+            ..PermissionSet::default()
+        },
+    };
+    let group = ctx
+        .app
+        .create_permission_group(&admin, draft(AppPermissionMask::MANAGE_LISTS))
+        .await
+        .expect("create group");
+    ctx.app
+        .add_permission_group_members(&admin, &group.id, vec![member.id.clone()])
+        .await
+        .expect("add member");
+    let person = next_request(&ctx, &token).await.expect("signed in");
+    assert!(holds(&person, AppPermission::ManageLists));
+    ctx.app
+        .update_permission_group(
+            &admin,
+            &group.id,
+            draft(AppPermissionMask::MANAGE_CATALOG_SETTINGS),
+        )
+        .await
+        .expect("change group");
+    let person = next_request(&ctx, &token).await.expect("signed in");
+    assert!(!holds(&person, AppPermission::ManageLists));
+    assert!(holds(&person, AppPermission::ManageCatalogSettings));
+    ctx.app
+        .delete_permission_group(&admin, &group.id)
+        .await
+        .expect("delete group");
+    let person = next_request(&ctx, &token).await.expect("signed in");
+    assert!(!holds(&person, AppPermission::ManageCatalogSettings));
+
+    // Deleting a library takes the permissions held on it.
+    assert_ne!(in_library(&person), LibraryPermissionMask::NONE);
+    let deletion = ctx
+        .app
+        .start_delete_library_job(&admin, &library.id)
+        .await
+        .expect("delete library");
+    let deletion =
+        wait_for_interactive_job(&ctx, &admin, JobKey::LibraryDeletion, &deletion.job_run.id).await;
+    assert_eq!(deletion.status, JobRunStatus::Completed);
+    let person = next_request(&ctx, &token).await.expect("signed in");
+    assert_eq!(in_library(&person), LibraryPermissionMask::NONE);
+
+    // A new password ends the session; a disabled or deleted account is
+    // refused on the very next request, by session and by key.
+    ctx.app
+        .set_user_password(&admin, &member.id, "an0ther!!s3cr3t".into())
+        .await
+        .expect("set password");
+    assert!(next_request(&ctx, &token).await.is_none());
+
+    let guest = ctx
+        .app
+        .create_user(
+            &admin,
+            "loaded-guest".into(),
+            "s3cr3t!!s3cr3t".into(),
+            AppPermissionMask::MANAGE_LISTS,
+            Vec::new(),
+        )
+        .await
+        .expect("create guest");
+    let guest_key = ctx
+        .app
+        .create_api_key(
+            &guest,
+            CreateApiKey {
+                label: "guest fixture".into(),
+                expiry: ApiKeyExpiryPreset::Never,
+                permissions: PermissionSet {
+                    app: AppPermissionMask::MANAGE_LISTS,
+                    ..PermissionSet::default()
+                },
+                mcp_access: false,
+            },
+        )
+        .await
+        .expect("create guest key")
+        .raw_key;
+    assert!(next_request(&ctx, &guest_key).await.is_some());
+    ctx.app
+        .set_user_login_enabled(&admin, &guest.id, false, true)
+        .await
+        .expect("disable");
+    assert!(next_request(&ctx, &guest_key).await.is_none());
+    ctx.app
+        .set_user_login_enabled(&admin, &guest.id, true, true)
+        .await
+        .expect("enable");
+    assert!(next_request(&ctx, &guest_key).await.is_some());
+    ctx.app
+        .delete_user(&admin, &guest.id)
+        .await
+        .expect("delete");
+    assert!(next_request(&ctx, &guest_key).await.is_none());
+}

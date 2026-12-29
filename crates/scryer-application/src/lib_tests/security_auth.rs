@@ -2001,7 +2001,9 @@ async fn authenticate_token_uses_cached_signing_key_and_loads_current_user() {
         .await
         .expect("authenticate token from warm cache");
 
-    assert_eq!(users.get_by_id_call_count(), 3);
+    // Issuing reads the account for its password, and the first request
+    // loads it.
+    assert_eq!(users.get_by_id_call_count(), 2);
     assert_eq!(users.list_all_call_count(), 1);
 }
 

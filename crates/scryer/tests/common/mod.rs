@@ -1121,6 +1121,7 @@ impl TestContext {
         )
         .await
         .expect("store test app permissions");
+        self.app.forget_loaded_accounts();
     }
 
     pub async fn new() -> Self {

@@ -32,6 +32,9 @@ pub struct AppIdentityServices {
     pub(crate) oauth: Arc<dyn OAuthRepository>,
     pub(crate) access: Arc<dyn crate::identity::AccessRepository>,
     pub(crate) oidc: Arc<dyn crate::identity::oidc::OidcRepository>,
+    /// What requests loaded from `users` and `access`. The builder wraps the
+    /// stores whose writes decide access, so each write forgets it.
+    pub(crate) loaded_accounts: Arc<crate::identity::LoadedAccounts>,
 }
 
 #[derive(Clone)]
@@ -406,6 +409,7 @@ impl AppServices {
         quality_profiles: Arc<dyn QualityProfileRepository>,
         backup_dir: PathBuf,
     ) -> Self {
+        let loaded_accounts = Arc::new(crate::identity::LoadedAccounts::default());
         Self {
             catalog: AppCatalogServices {
                 titles,
@@ -417,7 +421,7 @@ impl AppServices {
                 arr_compat: Arc::new(crate::arr_compat::NullArrCompatRepository),
             },
             identity: AppIdentityServices {
-                users,
+                users: loaded_accounts.watch_users(users),
                 ui_settings: Arc::new(null_repositories::NullUserUiSettingsRepository),
                 external_accounts: Arc::new(null_repositories::NullUserExternalAccountRepository),
                 webauthn: Arc::new(null_repositories::NullWebauthnRepository),
@@ -425,6 +429,7 @@ impl AppServices {
                 oauth: Arc::new(null_repositories::NullOAuthRepository),
                 access: Arc::new(crate::identity::NullAccessRepository),
                 oidc: Arc::new(crate::identity::oidc::NullOidcRepository),
+                loaded_accounts,
             },
             events: AppEventServices {
                 domain_events: Arc::new(NullDomainEventRepository),

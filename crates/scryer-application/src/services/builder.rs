@@ -9,6 +9,17 @@ macro_rules! app_services_builder_setter {
     };
 }
 
+/// Sets a store whose writes decide who may do what, wrapped so that each
+/// write forgets the accounts and permissions requests have loaded.
+macro_rules! app_services_builder_watched_setter {
+    ($name:ident, $($field:ident).+, $watch:ident, $ty:ty) => {
+        pub fn $name(mut self, value: $ty) -> Self {
+            self.services.$($field).+ = self.services.identity.loaded_accounts.$watch(value);
+            self
+        }
+    };
+}
+
 macro_rules! app_services_builder_required_setter {
     ($name:ident, $($field:ident).+, $config_field:ident, $ty:ty) => {
         pub fn $name(mut self, value: $ty) -> Self {
@@ -220,9 +231,10 @@ impl AppServicesBuilder {
 
 impl AppServicesBuilder {
     app_services_builder_setter!(with_shows, catalog.shows, Arc<dyn ShowRepository>);
-    app_services_builder_setter!(
+    app_services_builder_watched_setter!(
         with_libraries,
         catalog.libraries,
+        watch_libraries,
         Arc<dyn LibraryRepository>
     );
     app_services_builder_setter!(
@@ -246,15 +258,17 @@ impl AppServicesBuilder {
         identity.ui_settings,
         Arc<dyn UserUiSettingsRepository>
     );
-    app_services_builder_setter!(
+    app_services_builder_watched_setter!(
         with_external_account_store,
         identity.external_accounts,
+        watch_external_accounts,
         Arc<dyn UserExternalAccountRepository>
     );
     app_services_builder_setter!(with_oauth_store, identity.oauth, Arc<dyn OAuthRepository>);
-    app_services_builder_setter!(
+    app_services_builder_watched_setter!(
         with_access_store,
         identity.access,
+        watch_access,
         Arc<dyn crate::identity::AccessRepository>
     );
     app_services_builder_setter!(

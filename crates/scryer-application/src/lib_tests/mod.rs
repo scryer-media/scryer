@@ -73,6 +73,7 @@ mod list_adult_titles;
 mod list_experimental_gate;
 mod list_provider_settings;
 mod list_user_events;
+mod loaded_accounts;
 mod media_analysis;
 mod media_requests;
 mod media_server_season_items;

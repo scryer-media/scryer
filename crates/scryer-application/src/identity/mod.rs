@@ -13,6 +13,7 @@ mod credentials;
 mod groups;
 mod guard;
 mod key_limits;
+mod loaded_accounts;
 pub mod oidc;
 pub mod paired_devices;
 pub mod pairing;
@@ -20,6 +21,7 @@ pub mod refusal;
 #[cfg(test)]
 mod source_check_tests;
 mod stored_work;
+mod watched_stores;
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, RwLock};
@@ -45,6 +47,7 @@ pub use guard::{AccessGuard, AdminCensus, AdminCensusEntry};
 pub(crate) use guard::{GuardRefusals, admin_guard};
 pub(crate) use key_limits::set_key_limit;
 pub use key_limits::{everything_held_by, never_on_a_key};
+pub(crate) use loaded_accounts::LoadedAccounts;
 pub use stored_work::{WorkOwner, is_scryer, scryer_caller};
 
 /// The most groups one page lists, and the default page size.
