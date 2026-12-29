@@ -17154,6 +17154,8 @@ const ro: LocaleDictionary = {
     "Lucrătorul este setat să folosească doar hardware, dar niciun codificator hardware nu a trecut testul.",
   "transcoding.health.clockSkew":
     "Ceasul lucrătorului diferă de cel al Scryer mai mult decât permite conexiunea.",
+  "transcoding.health.scratchGroupWritable":
+    "Alți membri ai grupului folderului de lucru pot modifica fișierele din el. Eliminați permisiunea de scriere a grupului pentru acest folder.",
   "transcoding.health.sourceGuardUnavailable":
     "Lucrătorul nu a putut securiza modul în care ffmpeg citește fișierele sursă, așa că nu acceptă sarcini.",
   "transcoding.health.probing":

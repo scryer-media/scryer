@@ -18,7 +18,7 @@ use serde::Deserialize;
 use tokio_util::sync::CancellationToken;
 
 use super::super::refusal::{self, InstallReasons};
-use super::super::release::{ArchiveFormat, ReleaseVersion};
+use super::super::release::{ArchiveFormat, Helper, ReleaseVersion, TargetOs};
 use super::pipeline::{GlibcVersion, InstallRequest, signature_failure, stopped};
 use super::{InstallPhase, InstallProgress, binary_path, install_folder, refused};
 use crate::disk::{Access, Disk, Open, OwnerOnly, Parents, Replace, Staged};
@@ -72,14 +72,36 @@ struct ReleaseArtifact {
     binary: String,
     binary_size: u64,
     binary_blake3: String,
-    /// The program the archive carries beside the binary, at this path;
-    /// the worker's disc-reading helper.
+    /// The program the archive carries beside the binary, at this path; the
+    /// worker's FreeMKV helper.
     #[serde(default)]
     helper: Option<String>,
     #[serde(default)]
     helper_size: Option<u64>,
     #[serde(default)]
     helper_blake3: Option<String>,
+    /// The worker's MakeMKV helper, in its Linux archives.
+    #[serde(default)]
+    makemkv_helper: Option<String>,
+    #[serde(default)]
+    makemkv_helper_size: Option<u64>,
+    #[serde(default)]
+    makemkv_helper_blake3: Option<String>,
+}
+
+impl ReleaseArtifact {
+    /// The path, size and BLAKE3 listed for `helper`; `None` unless all are.
+    fn helper(&self, helper: Helper) -> Option<(&str, u64, &str)> {
+        let (path, size, blake3) = match helper {
+            Helper::FreeMkv => (&self.helper, self.helper_size, &self.helper_blake3),
+            Helper::MakeMkv => (
+                &self.makemkv_helper,
+                self.makemkv_helper_size,
+                &self.makemkv_helper_blake3,
+            ),
+        };
+        Some((path.as_deref()?, size?, blake3.as_deref()?))
+    }
 }
 
 /// The artifact to install, checked.
@@ -108,6 +130,7 @@ pub(super) async fn install_release(request: InstallRequest<'_>) -> AppResult<Pa
         source,
         version,
         target,
+        os,
         verify,
         host_glibc,
         progress,
@@ -138,7 +161,7 @@ pub(super) async fn install_release(request: InstallRequest<'_>) -> AppResult<Pa
     verify(manifest_raw.clone(), bundle_raw, version.signer())
         .await
         .map_err(|error| signature_failure(reasons, error))?;
-    let mut artifact = checked_artifact(&manifest_raw, version, target, host_glibc.as_ref())?;
+    let mut artifact = checked_artifact(&manifest_raw, version, target, os, host_glibc.as_ref())?;
     let folder = install_folder(dir, version);
     artifact.files[0].dest = binary_path(dir, version);
     for wanted in &mut artifact.files[1..] {
@@ -255,6 +278,7 @@ fn checked_artifact(
     raw: &[u8],
     version: &ReleaseVersion,
     target: &str,
+    os: TargetOs,
     host_glibc: Option<&GlibcVersion>,
 ) -> AppResult<Artifact> {
     let product = version.product();
@@ -331,18 +355,15 @@ fn checked_artifact(
         &artifact.binary_blake3,
         PathBuf::new(),
     )?];
-    for name in product.helpers() {
-        let (Some(path), Some(size), Some(blake3)) = (
-            artifact.helper.as_deref(),
-            artifact.helper_size,
-            artifact.helper_blake3.as_deref(),
-        ) else {
+    for &helper in product.helpers(os) {
+        let name = helper.file_name();
+        let Some((path, size, blake3)) = artifact.helper(helper) else {
             return Err(invalid(format!(
-                "the release manifest lists no helper for {target}"
+                "the release manifest lists no {name} for {target}"
             )));
         };
         let helper = wanted(path, size, blake3, PathBuf::from(name))?;
-        if helper.parts.last().map(String::as_str) != Some(*name) {
+        if helper.parts.last().map(String::as_str) != Some(name) {
             return Err(invalid(format!(
                 "the release manifest's helper {path:?} is not {name}"
             )));
@@ -829,8 +850,14 @@ mod tests {
             ("macos-aarch64", "ffmpeg", None),
             ("windows-x86_64", "ffmpeg.exe", None),
         ] {
-            let artifact = checked_artifact(PUBLISHED_MANIFEST, &version, target, host.as_ref())
-                .unwrap_or_else(|error| panic!("{target}: {error}"));
+            let artifact = checked_artifact(
+                PUBLISHED_MANIFEST,
+                &version,
+                target,
+                TargetOs::HOST,
+                host.as_ref(),
+            )
+            .unwrap_or_else(|error| panic!("{target}: {error}"));
             assert_eq!(artifact.archive, version.archive_name(target), "{target}");
             assert_eq!(artifact.files.len(), 1, "{target}");
             assert_eq!(
@@ -860,6 +887,7 @@ mod tests {
             PUBLISHED_MANIFEST,
             &version,
             "linux-aarch64",
+            TargetOs::Linux,
             Some(&glibc("2.27")),
         )
         .err()
@@ -869,9 +897,15 @@ mod tests {
             Some(refusal::LocalFfmpegReason::GlibcTooOld.code())
         );
 
-        let unsupported = checked_artifact(PUBLISHED_MANIFEST, &version, "windows-aarch64", None)
-            .err()
-            .expect("the release has no Windows build for Arm");
+        let unsupported = checked_artifact(
+            PUBLISHED_MANIFEST,
+            &version,
+            "windows-aarch64",
+            TargetOs::Windows,
+            None,
+        )
+        .err()
+        .expect("the release has no Windows build for Arm");
         assert_eq!(
             unsupported.validation_reason(),
             Some(refusal::LocalFfmpegReason::PlatformUnsupported.code())
@@ -884,8 +918,8 @@ mod tests {
     fn windows_worker_manifest(archive: &str, target: &str) -> Vec<u8> {
         serde_json::to_vec(&serde_json::json!({
             "schema": "scryer.transcode.worker.release.v1",
-            "version": "0.2.4",
-            "tag": "v0.2.4",
+            "version": "0.2.5",
+            "tag": "v0.2.5",
             "commit": "0123456789abcdef0123456789abcdef01234567",
             "artifacts": [{
                 "target": target,
@@ -896,7 +930,7 @@ mod tests {
                 "binary": "scryer-transcode-worker.exe",
                 "binary_size": 512,
                 "binary_blake3": "c".repeat(64),
-                "helper": super::super::super::release::WORKER_OPTICAL_HELPER,
+                "helper": Helper::FreeMkv.file_name(),
                 "helper_size": 256,
                 "helper_blake3": "d".repeat(64),
                 "notices": [],
@@ -909,23 +943,25 @@ mod tests {
     fn a_windows_worker_is_read_from_its_tar_gz_archive() {
         let version = super::super::super::release::Product::Worker.default_version();
         for target in ["x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc"] {
-            let archive = format!("scryer-transcode-worker-0.2.4-{target}.tar.gz");
+            let archive = format!("scryer-transcode-worker-0.2.5-{target}.tar.gz");
             assert_eq!(version.archive_name(target), archive, "{target}");
             let artifact = checked_artifact(
                 &windows_worker_manifest(&archive, target),
                 &version,
                 target,
+                TargetOs::Windows,
                 None,
             )
             .unwrap_or_else(|error| panic!("{target}: {error}"));
             assert_eq!(artifact.archive, archive, "{target}");
 
             // Any other archive, a zip among them, is not the release's.
-            let zip = format!("scryer-transcode-worker-0.2.4-{target}.zip");
+            let zip = format!("scryer-transcode-worker-0.2.5-{target}.zip");
             let refused = checked_artifact(
                 &windows_worker_manifest(&zip, target),
                 &version,
                 target,
+                TargetOs::Windows,
                 None,
             )
             .err()

@@ -16831,6 +16831,8 @@ const ja: LocaleDictionary = {
     "ワーカーはハードウェアのみを使う設定ですが、どのハードウェアエンコーダーもテストに合格しませんでした。",
   "transcoding.health.clockSkew":
     "ワーカーの時計と Scryer の時計の差が、接続で許される範囲を超えています。",
+  "transcoding.health.scratchGroupWritable":
+    "作業フォルダーのグループに属する他のユーザーが、中のファイルを変更できます。このフォルダーに対するグループの書き込み権限を外してください。",
   "transcoding.health.sourceGuardUnavailable":
     "ワーカーは ffmpeg によるソースファイルの読み取りを保護できなかったため、ジョブを受け付けません。",
   "transcoding.health.probing":

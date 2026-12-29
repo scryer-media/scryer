@@ -123,10 +123,13 @@ async fn navigation_delivers_only_verified_frame_after_report() {
         .await
         .unwrap();
     }
-    bounded(
-        f.jobs
-            .report(&f.sink, WORKER, &f.pass_lease(0), report(PassEnd::PassDone)),
-    )
+    bounded(f.jobs.report(
+        &f.sink,
+        WORKER,
+        &f.pass_lease(0),
+        report(PassEnd::PassDone),
+        StatusAt::default(),
+    ))
     .await
     .unwrap();
     assert_eq!(bounded(reply).await.unwrap(), frame);
@@ -182,9 +185,15 @@ async fn a_failed_navigation_pass_says_why() {
             }),
             ..report(PassEnd::PassDiscUnreadable)
         };
-        bounded(f.jobs.report(&f.sink, WORKER, &f.pass_lease(0), failed))
-            .await
-            .unwrap();
+        bounded(f.jobs.report(
+            &f.sink,
+            WORKER,
+            &f.pass_lease(0),
+            failed,
+            StatusAt::default(),
+        ))
+        .await
+        .unwrap();
         let why = bounded(reply).await.unwrap_err();
         assert_eq!(why.error, error);
         let said = why.report.expect("what the worker said");
@@ -216,6 +225,7 @@ async fn a_drive_takes_its_next_job_only_after_a_status_without_the_last() {
         WORKER,
         &f.pass_lease(0),
         report(PassEnd::PassDiscUnreadable),
+        StatusAt::default(),
     ))
     .await
     .unwrap();
@@ -253,6 +263,37 @@ async fn a_drive_takes_its_next_job_only_after_a_status_without_the_last() {
     assert!(f.jobs.registry.note_held_jobs(1, &Status::default()));
     assert_eq!(state(), DriveState::Ready);
     let _next = start(&f.jobs, &mut f.pushes);
+}
+
+/// A status that crossed the report on its way says nothing of the drive: the
+/// one from before the job shows no job, and still the drive counts as in use
+/// until a status later than the last the report names. The lease ending after
+/// the report takes nothing of that back.
+#[tokio::test]
+async fn a_status_from_before_the_report_does_not_free_the_drive() {
+    use scryer_transcode_link::checkin::{Status, StatusSeq};
+    let mut f = Fixture::new("navigation-crossed", 16);
+    ready(&f.jobs, 1, 5);
+    let reply = start(&f.jobs, &mut f.pushes);
+    let let_go = f.jobs.registry.status_at(1, StatusSeq(7));
+    bounded(f.jobs.report(
+        &f.sink,
+        WORKER,
+        &f.pass_lease(0),
+        report(PassEnd::PassDiscUnreadable),
+        let_go,
+    ))
+    .await
+    .unwrap();
+    assert!(bounded(reply).await.is_err());
+    let numbered = |seq| Status {
+        seq: StatusSeq(seq),
+        ..Default::default()
+    };
+    for seq in [3, 7] {
+        assert!(!f.jobs.registry.note_held_jobs(1, &numbered(seq)), "{seq}");
+    }
+    assert!(f.jobs.registry.note_held_jobs(1, &numbered(8)));
 }
 
 /// A scan of MakeMKV's titles names the disc it is for, uploads nothing and
@@ -346,9 +387,12 @@ async fn a_title_scan_answers_with_the_reports_list_for_the_disc_it_names() {
         ));
         let mut end = report(PassEnd::PassDone);
         end.title_scan = list;
-        bounded(f.jobs.report(&f.sink, WORKER, &f.pass_lease(0), end))
-            .await
-            .unwrap();
+        bounded(
+            f.jobs
+                .report(&f.sink, WORKER, &f.pass_lease(0), end, StatusAt::default()),
+        )
+        .await
+        .unwrap();
         assert_eq!(bounded(reply).await, wanted);
     }
 }
@@ -546,9 +590,12 @@ async fn a_menu_is_answered_with_what_the_worker_brought_of_it() {
             menu_pages: state,
             ..report(end)
         };
-        bounded(f.jobs.report(&f.sink, WORKER, &f.pass_lease(0), told))
-            .await
-            .unwrap();
+        bounded(
+            f.jobs
+                .report(&f.sink, WORKER, &f.pass_lease(0), told, StatusAt::default()),
+        )
+        .await
+        .unwrap();
         assert_eq!(bounded(reply).await, wanted.into());
         // The worker frees the drive by itself only after a fetch that was
         // done.
@@ -626,9 +673,12 @@ async fn a_failed_menu_fetch_says_why() {
             navigation_fault: fault,
             ..report(reason.end())
         };
-        bounded(f.jobs.report(&f.sink, WORKER, &f.pass_lease(0), told))
-            .await
-            .unwrap();
+        bounded(
+            f.jobs
+                .report(&f.sink, WORKER, &f.pass_lease(0), told, StatusAt::default()),
+        )
+        .await
+        .unwrap();
         let end = bounded(reply).await.menu.unwrap_err();
         assert_eq!((end.outcome, end.state), (outcome, Some(state)));
         let cause = end.cause.expect("a cause");
@@ -659,9 +709,12 @@ async fn a_fetch_whose_pages_failed_names_the_file() {
         ),
         ..report(PassEnd::PassDone)
     };
-    bounded(f.jobs.report(&f.sink, WORKER, &f.pass_lease(0), told))
-        .await
-        .unwrap();
+    bounded(
+        f.jobs
+            .report(&f.sink, WORKER, &f.pass_lease(0), told, StatusAt::default()),
+    )
+    .await
+    .unwrap();
     let end = bounded(reply).await.menu.unwrap_err();
     assert_eq!(
         (end.outcome, end.state),
@@ -753,9 +806,12 @@ async fn early_previews_come_while_the_menus_pass_goes_on() {
         )),
         ..report(PassEnd::PassDone)
     };
-    bounded(f.jobs.report(&f.sink, WORKER, &f.pass_lease(0), told))
-        .await
-        .unwrap();
+    bounded(
+        f.jobs
+            .report(&f.sink, WORKER, &f.pass_lease(0), told, StatusAt::default()),
+    )
+    .await
+    .unwrap();
     let answer = bounded(reply).await;
     assert_eq!(
         answer.menu,
@@ -802,9 +858,12 @@ async fn why_no_early_preview_came_is_told_beside_the_menu() {
         early_previews: Some(EarlyPreviewsReport::failed(EarlyPreviewFault::Scrambled)),
         ..report(PassEnd::PassDone)
     };
-    bounded(f.jobs.report(&f.sink, WORKER, &f.pass_lease(0), told))
-        .await
-        .unwrap();
+    bounded(
+        f.jobs
+            .report(&f.sink, WORKER, &f.pass_lease(0), told, StatusAt::default()),
+    )
+    .await
+    .unwrap();
     let answer = bounded(reply).await;
     assert_eq!(answer.menu.unwrap_err().outcome, OpticalMenuFetch::NoMenu);
     let previews = answer.previews.expect("how the previews ended");
@@ -898,10 +957,13 @@ async fn navigation_bad_crc_and_missing_finish_never_publish() {
         // The worker let go of the drive after the answer.
         assert!(f.jobs.registry.note_held_jobs(1, &Default::default()));
         let reply = start(&f.jobs, &mut f.pushes);
-        bounded(
-            f.jobs
-                .report(&f.sink, WORKER, &f.pass_lease(0), report(end)),
-        )
+        bounded(f.jobs.report(
+            &f.sink,
+            WORKER,
+            &f.pass_lease(0),
+            report(end),
+            StatusAt::default(),
+        ))
         .await
         .unwrap();
         assert_eq!(bounded(reply).await, Err(reason));

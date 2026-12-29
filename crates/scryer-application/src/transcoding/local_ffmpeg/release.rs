@@ -22,7 +22,7 @@ pub const OIDC_ISSUER: &str = "https://token.actions.githubusercontent.com";
 pub const FFMPEG_DEFAULT_VERSION: &str = "9.1-scryer.7";
 /// The worker release an install takes, and the oldest an update offers: the
 /// release whose link crates Scryer is built against.
-pub const WORKER_DEFAULT_VERSION: &str = "0.2.4";
+pub const WORKER_DEFAULT_VERSION: &str = "0.2.5";
 
 /// The longest version accepted.
 const MAX_VERSION_LEN: usize = 48;
@@ -32,7 +32,7 @@ const MAX_VERSION_LEN: usize = 48;
 pub enum Product {
     /// The scryer-ffmpeg fork the local worker runs.
     Ffmpeg,
-    /// The transcode worker, with the disc-reading helper beside it.
+    /// The transcode worker, with its disc-reading helpers beside it.
     Worker,
 }
 
@@ -246,12 +246,54 @@ impl Product {
     }
 
     /// The programs a release's archive must carry beside the product's
-    /// binary, installed in the same folder under these names: the worker
-    /// finds its disc-reading helper beside its own executable.
-    pub fn helpers(self) -> &'static [&'static str] {
+    /// binary on `os`, installed in the same folder under their own names:
+    /// the worker finds its disc-reading helpers beside its own executable.
+    pub const fn helpers(self, os: TargetOs) -> &'static [Helper] {
+        match (self, os) {
+            (Self::Ffmpeg, _) => &[],
+            (Self::Worker, TargetOs::Linux) => &[Helper::FreeMkv, Helper::MakeMkv],
+            // Only the Linux archives carry the MakeMKV helper.
+            (Self::Worker, TargetOs::MacOs | TargetOs::Windows) => &[Helper::FreeMkv],
+        }
+    }
+}
+
+/// An operating system releases are made for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TargetOs {
+    Linux,
+    MacOs,
+    Windows,
+}
+
+impl TargetOs {
+    /// The one this build runs on. Where no release is made for
+    /// ([`Product::this_target`]) nothing is installed, so it says nothing.
+    pub const HOST: Self = if cfg!(windows) {
+        Self::Windows
+    } else if cfg!(target_os = "macos") {
+        Self::MacOs
+    } else {
+        Self::Linux
+    };
+}
+
+/// A program the worker runs from beside its own executable to read discs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Helper {
+    /// Reads with the FreeMKV code built into it.
+    FreeMkv,
+    /// Reads with MakeMKV. Linux archives only.
+    MakeMkv,
+}
+
+impl Helper {
+    /// The file name the worker looks for.
+    pub const fn file_name(self) -> &'static str {
         match self {
-            Self::Ffmpeg => &[],
-            Self::Worker => &[WORKER_OPTICAL_HELPER],
+            Self::FreeMkv if cfg!(windows) => "scryer-optical-freemkv.exe",
+            Self::FreeMkv => "scryer-optical-freemkv",
+            Self::MakeMkv => "scryer-optical-makemkv",
         }
     }
 }
@@ -271,13 +313,6 @@ impl ArchiveFormat {
         }
     }
 }
-
-/// The disc-reading helper the worker runs from beside its own executable.
-pub const WORKER_OPTICAL_HELPER: &str = if cfg!(windows) {
-    "scryer-optical-freemkv.exe"
-} else {
-    "scryer-optical-freemkv"
-};
 
 /// A release version of one [`Product`].
 #[derive(Clone, Debug)]
@@ -477,19 +512,19 @@ mod tests {
     #[test]
     fn the_default_worker_release_derives_its_tag_urls_and_signer() {
         let version = Product::Worker.default_version();
-        assert_eq!(version.tag(), "v0.2.4");
+        assert_eq!(version.tag(), "v0.2.5");
         let source = ReleaseSource::github(Product::Worker);
         assert_eq!(
             source.manifest_url(&version),
-            "https://github.com/scryer-media/scryer-transcode/releases/download/v0.2.4/scryer-transcode-worker.json"
+            "https://github.com/scryer-media/scryer-transcode/releases/download/v0.2.5/scryer-transcode-worker.json"
         );
         assert_eq!(
             source.bundle_url(&version),
-            "https://github.com/scryer-media/scryer-transcode/releases/download/v0.2.4/scryer-transcode-worker.json.sigstore.json"
+            "https://github.com/scryer-media/scryer-transcode/releases/download/v0.2.5/scryer-transcode-worker.json.sigstore.json"
         );
         assert_eq!(
             source.archive_url(&version, "x86_64-unknown-linux-musl"),
-            "https://github.com/scryer-media/scryer-transcode/releases/download/v0.2.4/scryer-transcode-worker-0.2.4-x86_64-unknown-linux-musl.tar.gz"
+            "https://github.com/scryer-media/scryer-transcode/releases/download/v0.2.5/scryer-transcode-worker-0.2.5-x86_64-unknown-linux-musl.tar.gz"
         );
         assert_eq!(
             source.latest_url(),
@@ -503,8 +538,23 @@ mod tests {
                 signer.github_workflow.as_deref().unwrap(),
                 signer.github_ref.as_deref().unwrap()
             ),
-            "https://github.com/scryer-media/scryer-transcode/.github/workflows/release.yml@refs/tags/v0.2.4"
+            "https://github.com/scryer-media/scryer-transcode/.github/workflows/release.yml@refs/tags/v0.2.5"
         );
+    }
+
+    /// Only the worker's Linux archives carry the MakeMKV helper.
+    #[test]
+    fn the_worker_needs_the_makemkv_helper_on_linux_only() {
+        for os in [TargetOs::Linux, TargetOs::MacOs, TargetOs::Windows] {
+            let helpers = Product::Worker.helpers(os);
+            assert!(helpers.contains(&Helper::FreeMkv), "{os:?}");
+            assert_eq!(
+                helpers.contains(&Helper::MakeMkv),
+                os == TargetOs::Linux,
+                "{os:?}"
+            );
+            assert!(Product::Ffmpeg.helpers(os).is_empty(), "{os:?}");
+        }
     }
 
     #[test]

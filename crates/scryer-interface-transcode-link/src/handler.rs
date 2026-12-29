@@ -20,7 +20,7 @@ use scryer_transcode_link::api::{
 };
 use scryer_transcode_link::body::{read_body, send_all};
 use scryer_transcode_link::checkin::{
-    CheckIn, Heartbeat, JobState, MAX_CHECKIN, MAX_HEARTBEAT, Status,
+    CheckIn, Heartbeat, JobState, MAX_CHECKIN, MAX_HEARTBEAT, Status, StatusSeq,
 };
 use scryer_transcode_link::chunks::{CHUNK_HASH_HEADER, Hash, parse_hash_header};
 use scryer_transcode_link::handshake::Accepted;
@@ -36,7 +36,7 @@ use tracing::{debug, info, warn};
 
 use crate::convert;
 use crate::jobs::{LinkJobs, is_direct, worker_refusal};
-use crate::registry::{ConnectionId, Known, Registry};
+use crate::registry::{ConnectionId, Heard, Known, Registry, StatusAt};
 
 pub struct LinkHandler {
     app: AppUseCase,
@@ -268,7 +268,7 @@ impl Handler for LinkHandler {
                                 return refuse(&mut respond, &error);
                             }
                             return self
-                                .job_route(&worker, authorized, sent, body, respond)
+                                .job_route(id, &worker, authorized, sent, body, respond)
                                 .await;
                         }
                         Err(error) => {
@@ -359,6 +359,11 @@ impl LinkHandler {
     ) -> Result<(), LinkError> {
         let bytes = read_body(body, MAX_CHECKIN).await?;
         let check_in = CheckIn::decode_for(&bytes, who)?;
+        let seq = check_in.status.seq;
+        let Some(at) = self.registry.check_in_arrived(id, seq, Utc::now()) else {
+            debug!(worker_id = %worker.worker_id, seq = seq.0, "a check-in came after a later one and was dropped");
+            return self.registry.worker(id).map(|_| ()).ok_or_else(ended);
+        };
         // First, so the drives are never seen without what reads them.
         self.registry.note_disc_and_menu_work(id, &check_in);
         self.registry
@@ -395,12 +400,12 @@ impl LinkHandler {
         let status = convert::live_status(&check_in.status);
         let Some(worker_id) =
             self.registry
-                .check_in(id, digest, status, check_in.trials, Utc::now())
+                .check_in(id, seq, digest, status, check_in.trials, Utc::now())
         else {
             return if self.registry.worker(id).is_some() {
                 self.app.transcode_workers_changed();
-                self.reconcile_parked(id, &check_in.status).await;
-                self.settle(&worker.worker_id, &check_in.status).await;
+                self.reconcile_parked(id, at, &check_in.status).await;
+                self.settle(&worker.worker_id, at, &check_in.status).await;
                 Ok(())
             } else {
                 Err(ended())
@@ -431,8 +436,8 @@ impl LinkHandler {
             return Err(busy());
         }
         debug!(worker_id = %worker.worker_id, "a transcode worker checked in");
-        self.reconcile_parked(id, &check_in.status).await;
-        self.settle(&worker.worker_id, &check_in.status).await;
+        self.reconcile_parked(id, at, &check_in.status).await;
+        self.settle(&worker.worker_id, at, &check_in.status).await;
         Ok(())
     }
 
@@ -473,20 +478,33 @@ impl LinkHandler {
         let heartbeat = Heartbeat::decode(&bytes)?;
         let now = Utc::now();
         let status = convert::live_status(&heartbeat.status);
-        if self.registry.heartbeat(id, status, now) {
+        let seq = heartbeat.status.seq;
+        let heard = self.registry.heartbeat(id, seq, status, now);
+        if matches!(heard, Heard::Taken { changed: true, .. }) {
             self.app.transcode_workers_changed();
         }
         if self.registry.worker(id).is_none() {
             return Err(ended());
         }
+        let at = match heard {
+            Heard::Taken { at, .. } => at,
+            Heard::Stale => {
+                debug!(
+                    seq = seq.0,
+                    "a worker's status came after a later one and was dropped"
+                );
+                return Ok(());
+            }
+            Heard::Ended => return Err(ended()),
+        };
         let freed = self.registry.note_held_jobs(id, &heartbeat.status);
-        self.reconcile_parked(id, &heartbeat.status).await;
+        self.reconcile_parked(id, at, &heartbeat.status).await;
         if let Some(worker) = self.registry.worker(id) {
             if freed {
                 self.app
                     .transcode_optical_drives_reported(&worker.worker_id);
             }
-            self.settle(&worker.worker_id, &heartbeat.status).await;
+            self.settle(&worker.worker_id, at, &heartbeat.status).await;
         }
         Ok(())
     }
@@ -496,14 +514,24 @@ impl LinkHandler {
     /// A held entry in a state this core does not know names no job, so it
     /// is skipped. While one is there, an expected job the status does not
     /// show running is not settled from it: it may be that entry.
-    async fn settle(&self, worker_id: &str, status: &Status) {
+    ///
+    /// `at` is the status's place among the worker's. One a later status
+    /// overtook settles nothing: the later one does.
+    async fn settle(&self, worker_id: &str, at: StatusAt, status: &Status) {
+        if self.registry.overtaken(worker_id, at) {
+            return;
+        }
         let unknown = matches!(status.job, JobState::Unknown)
             || status
                 .held_jobs()
                 .iter()
                 .any(|job| matches!(job, JobState::Unknown));
         let watch = self.jobs.take_hold_watch(worker_id);
-        let expected = self.jobs.take_settle(worker_id);
+        let expected = self.jobs.take_settle(worker_id, at, |id, run| {
+            status.held_jobs().iter().any(|held| {
+                matches!(held, JobState::Running { job, run: shown } if job == id && *shown == Some(run))
+            })
+        });
         if !watch && expected.is_none() {
             return;
         }
@@ -685,6 +713,7 @@ impl LinkHandler {
     /// A request on a job the worker holds a lease on.
     async fn job_route(
         &self,
+        id: ConnectionId,
         worker: &Known,
         authorized: Authorized,
         sent: Sent,
@@ -834,7 +863,12 @@ impl LinkHandler {
                     .await
                     .and_then(|bytes| PassReport::decode(&bytes))
                 {
-                    Ok(report) => self.jobs.report(&self.app, worker_id, &pass, report).await,
+                    Ok(report) => {
+                        let let_go = self.registry.status_at(id, report.last_status);
+                        self.jobs
+                            .report(&self.app, worker_id, &pass, report, let_go)
+                            .await
+                    }
                     Err(error) => Err(error),
                 }
             }
@@ -919,7 +953,14 @@ impl LinkHandler {
     /// when the list changed since it was last compared. Released jobs it
     /// still lists are pushed again. A failure is logged and retried at the
     /// next beat; it does not fail the beat.
-    async fn reconcile_parked(&self, id: ConnectionId, status: &Status) {
+    async fn reconcile_parked(&self, id: ConnectionId, at: StatusAt, status: &Status) {
+        if self
+            .registry
+            .worker(id)
+            .is_some_and(|worker| self.registry.overtaken(&worker.worker_id, at))
+        {
+            return;
+        }
         let mut listed = status.parked_jobs.clone();
         listed.sort();
         listed.dedup();
@@ -944,6 +985,11 @@ impl LinkHandler {
                 warn!(worker_id = %worker_id, error = %error, "could not compare a transcode worker's parked jobs");
                 self.registry.parked_stale(&worker_id);
             }
+        }
+        // A later list may have been compared meanwhile, before this one:
+        // the next beat compares again.
+        if self.registry.overtaken(&worker_id, at) {
+            self.registry.parked_stale(&worker_id);
         }
     }
 
@@ -1106,7 +1152,11 @@ impl LinkHandler {
             };
             kept.push(job);
         }
-        self.jobs.settle_on_open(&worker.worker_id, expected);
+        // Only a status sent on this connection says what the worker holds
+        // now: an earlier one's may be from before the worker restarted.
+        let opened = self.registry.status_at(id, StatusSeq::default());
+        self.jobs
+            .settle_on_open(&worker.worker_id, opened, expected);
         for job in &kept {
             if !send_push(&mut stream, job).await {
                 return;

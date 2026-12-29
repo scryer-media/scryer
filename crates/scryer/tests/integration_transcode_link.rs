@@ -55,7 +55,8 @@ use scryer_transcode_link::checkin::{
     CheckIn, CodecEntry, Ffmpeg, FfmpegBuild, FfmpegCapabilities, FfmpegRelease, FfmpegSource,
     GpuDevice, GpuVendor, Hardware, Heartbeat, HwProbe, JobState, LibVersion, LibraryVersion,
     Licence, Listing, MediaKind, ProbeFailure, ProbeKind, Problem, ProblemCode, Runtime,
-    RuntimeEvidence, RuntimeKind, ScratchConfig, ScratchStatus, Status, System, WriteTest,
+    RuntimeEvidence, RuntimeKind, ScratchConfig, ScratchStatus, Status, StatusSeq, System,
+    WriteTest,
 };
 use scryer_transcode_link::enrol::Enrolment;
 use scryer_transcode_link::handshake::{ClientHello, CorePin, client_handshake};
@@ -522,6 +523,33 @@ async fn a_worker_enrols_reports_reconnects_and_is_cut_off_when_revoked() {
     let view = listed(&ctx, &admin, &worker).await;
     assert_eq!(
         view.worker.check_in.expect("checked in").health_problems,
+        vec![ProblemCode::ScratchBelowFloor]
+    );
+
+    // A numbered status that arrives after a later one is answered and
+    // changes nothing.
+    for (seq, problem) in [
+        (6, ProblemCode::ScratchBelowFloor),
+        (5, ProblemCode::ClockSkew),
+    ] {
+        let mut numbered = status(1, vec![Problem::new(problem)]);
+        numbered.seq = StatusSeq(seq);
+        let heartbeat = Heartbeat {
+            seq,
+            status: numbered,
+        };
+        assert_eq!(
+            call(&first.send, &Route::Heartbeat, heartbeat.encode().unwrap()).await,
+            (204, None)
+        );
+    }
+    assert_eq!(
+        listed(&ctx, &admin, &worker)
+            .await
+            .worker
+            .check_in
+            .expect("checked in")
+            .health_problems,
         vec![ProblemCode::ScratchBelowFloor]
     );
 

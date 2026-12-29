@@ -15,7 +15,7 @@ use scryer_application::transcoding::trials::{TrialStop, TrialUnavailable};
 use scryer_application::transcoding::workers::{LiveTranscodeWorker, WorkerLiveStatus};
 use scryer_transcode_command::{TrialEnd, TrialSpec};
 use scryer_transcode_link::accept::Closer;
-use scryer_transcode_link::checkin::{Ffmpeg, Registration};
+use scryer_transcode_link::checkin::{Ffmpeg, Registration, StatusSeq};
 use scryer_transcode_link::chunks::ReadId;
 use scryer_transcode_link::keys::MakeMkvKey;
 use scryer_transcode_link::messages::{Push, ReaderKind, TRIAL_CANCELLED};
@@ -35,6 +35,69 @@ pub type ConnectionId = usize;
 pub struct Known {
     pub worker_id: String,
     pub name: String,
+}
+
+/// The place of a status among all its worker sent: first by the connection
+/// it came on, then by its number. A worker process numbers its statuses
+/// across its connections and a new process starts again from 1, always on a
+/// connection of its own, so the later of two is the one a worker gathered
+/// last whether or not it restarted between them. The default comes before
+/// every status.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub struct StatusAt {
+    /// The connection's place among those opened; 0 for one that has ended.
+    opened: u64,
+    seq: StatusSeq,
+}
+
+impl StatusAt {
+    /// Whether its worker numbers its statuses. One older than 0.2.5 does
+    /// not.
+    pub fn numbered(self) -> bool {
+        self.seq > StatusSeq::default()
+    }
+
+    /// Whether this status was gathered after `earlier`. One without a
+    /// number cannot be told apart and counts as later than any.
+    pub fn follows(self, earlier: Self) -> bool {
+        !self.numbered() || self > earlier
+    }
+}
+
+/// The last status and the last check-in taken from a worker. In memory
+/// only, and gone with the worker's last connection: what connects next is a
+/// later connection, so its first status is taken.
+#[derive(Default)]
+struct Taken {
+    status: StatusAt,
+    check_in: StatusAt,
+}
+
+/// Move `last` on to `at` if that follows it. Returns whether it did.
+fn take_later(last: &mut StatusAt, at: StatusAt) -> bool {
+    let later = at.follows(*last);
+    if later {
+        *last = at.max(*last);
+    }
+    later
+}
+
+/// What became of a heartbeat's status.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Heard {
+    /// Its connection has ended.
+    Ended,
+    /// A later status, or this one, was already taken: it says nothing.
+    Stale,
+    /// It is the worker's last status, and `changed` from the one before.
+    Taken { at: StatusAt, changed: bool },
+}
+
+/// A drive whose last job ended here and which its worker still holds.
+struct Releasing {
+    job: String,
+    /// The last status that may still show the job, or be from before it.
+    after: StatusAt,
 }
 
 /// What a connection was last told of the operator's MakeMKV key.
@@ -115,9 +178,9 @@ struct Connection {
     disc_and_menu_check_in: Option<Arc<scryer_transcode_link::checkin::CheckIn>>,
     /// The drives whose last job ended here, by resource, with that job: the
     /// worker frees a drive only once it has the answer to the job's end, so
-    /// it holds the drive until a status without the job says otherwise. At
-    /// most one entry per drive.
-    releasing: HashMap<String, String>,
+    /// it holds the drive until a status without the job, later than the last
+    /// its report names, says otherwise. At most one entry per drive.
+    releasing: HashMap<String, Releasing>,
     /// Whether it was told which disc reads were released while its worker
     /// was away.
     released_offered: bool,
@@ -179,6 +242,8 @@ struct Inner {
     opened: u64,
     connections: HashMap<ConnectionId, Connection>,
     written: HashMap<String, Written>,
+    /// How far each connected worker's statuses were taken.
+    taken: HashMap<String, Taken>,
     /// Trials waiting for their end, by trial id.
     trials: HashMap<String, TrialWaiter>,
     /// Ejects waiting for their outcome, by request id.
@@ -194,7 +259,7 @@ pub(crate) struct OpticalControl<'a> {
     pub ffmpeg: &'a Arc<Ffmpeg>,
     pub control: &'a mpsc::Sender<Push>,
     opened: u64,
-    releasing: &'a HashMap<String, String>,
+    releasing: &'a HashMap<String, Releasing>,
 }
 
 impl OpticalControl<'_> {
@@ -228,6 +293,13 @@ pub(crate) fn drive_resource(drive: &str) -> String {
 }
 
 impl Inner {
+    /// Whether a status later than `at` was taken from the worker.
+    fn overtaken(&self, worker_id: &str, at: StatusAt) -> bool {
+        self.taken
+            .get(worker_id)
+            .is_some_and(|taken| at.numbered() && taken.status > at)
+    }
+
     fn optical_controls(&self) -> impl Iterator<Item = OpticalControl<'_>> {
         self.connections.iter().filter_map(|(&id, conn)| {
             let control = conn.control.as_ref()?;
@@ -331,6 +403,7 @@ impl Registry {
         {
             return None;
         }
+        inner.taken.remove(&connection.worker_id);
         let written = inner
             .written
             .entry(connection.worker_id.clone())
@@ -352,40 +425,106 @@ impl Registry {
         })
     }
 
-    /// A heartbeat arrived: kept in memory only. Returns whether its status
-    /// differs from the connection's last one.
+    /// The place of the status numbered `seq` that came on connection `id`.
+    pub fn status_at(&self, id: ConnectionId, seq: StatusSeq) -> StatusAt {
+        let opened = self
+            .lock()
+            .connections
+            .get(&id)
+            .map_or(0, |connection| connection.opened);
+        StatusAt { opened, seq }
+    }
+
+    /// Whether a status later than `at` was taken from the worker, so what
+    /// the one at `at` says no longer counts.
+    pub fn overtaken(&self, worker_id: &str, at: StatusAt) -> bool {
+        self.lock().overtaken(worker_id, at)
+    }
+
+    /// A heartbeat arrived: kept in memory only. Its status counts when it
+    /// follows the last one taken from the worker, on whichever connection.
     pub fn heartbeat(
         &self,
         id: ConnectionId,
+        seq: StatusSeq,
         status: WorkerLiveStatus,
         now: DateTime<Utc>,
-    ) -> bool {
+    ) -> Heard {
         let mut inner = self.lock();
-        let Some(connection) = inner.connections.get_mut(&id) else {
-            return false;
+        let Inner {
+            connections, taken, ..
+        } = &mut *inner;
+        let Some(connection) = connections.get_mut(&id) else {
+            return Heard::Ended;
         };
         connection.last_seen = now;
+        let at = StatusAt {
+            opened: connection.opened,
+            seq,
+        };
+        let taken = taken.entry(connection.worker_id.clone()).or_default();
+        if !take_later(&mut taken.status, at) {
+            return Heard::Stale;
+        }
         let changed = connection.status.as_ref() != Some(&status);
         connection.status = Some(status);
-        changed
+        Heard::Taken { at, changed }
+    }
+
+    /// A check-in whose status is numbered `seq` arrived. Returns the place
+    /// of its status; `None` when its connection has ended or a later
+    /// check-in was taken, so that nothing of it counts. The facts of one
+    /// that only a heartbeat overtook still count, and its status does not
+    /// ([`Self::overtaken`]).
+    pub fn check_in_arrived(
+        &self,
+        id: ConnectionId,
+        seq: StatusSeq,
+        now: DateTime<Utc>,
+    ) -> Option<StatusAt> {
+        let mut inner = self.lock();
+        let Inner {
+            connections, taken, ..
+        } = &mut *inner;
+        let connection = connections.get_mut(&id)?;
+        connection.last_seen = now;
+        let at = StatusAt {
+            opened: connection.opened,
+            seq,
+        };
+        let taken = taken.entry(connection.worker_id.clone()).or_default();
+        if !take_later(&mut taken.check_in, at) {
+            return None;
+        }
+        take_later(&mut taken.status, at);
+        Some(at)
     }
 
     /// A check-in arrived with facts hashing to `digest`, saying whether
     /// the worker runs trials. Returns the worker when the facts are to be
     /// written: they differ from the last ones written, however long ago
-    /// that was.
+    /// that was. Its status, numbered `seq`, is kept unless it was overtaken.
     pub fn check_in(
         &self,
         id: ConnectionId,
+        seq: StatusSeq,
         digest: blake3::Hash,
         status: WorkerLiveStatus,
         trials: bool,
         now: DateTime<Utc>,
     ) -> Option<String> {
         let mut inner = self.lock();
+        let connection = inner.connections.get(&id)?;
+        let at = StatusAt {
+            opened: connection.opened,
+            seq,
+        };
+        let overtaken = inner.overtaken(&connection.worker_id, at);
         let connection = inner.connections.get_mut(&id)?;
         connection.last_seen = now;
-        connection.status = Some(status);
+        if !overtaken {
+            connection.status = Some(status);
+        }
         connection.trials = Some(trials);
         let worker_id = connection.worker_id.clone();
         let written = inner.written.entry(worker_id.clone()).or_default();
@@ -750,11 +889,29 @@ impl Registry {
     }
 
     /// The job `job` on the worker's `drive` ended here, or is about to:
-    /// the drive counts as held until the worker reports that it let go.
-    pub(crate) fn drive_job_ended(&self, worker: &str, drive: &str, job: &str) {
+    /// the drive counts as held until the worker reports that it let go, in
+    /// a status that follows `after`, the last one the job's report names. A
+    /// job that ended without a report has none to name.
+    pub(crate) fn drive_job_ended(&self, worker: &str, drive: &str, job: &str, after: StatusAt) {
         for conn in self.lock().connections.values_mut() {
-            if conn.worker_id == worker {
-                conn.releasing.insert(drive_resource(drive), job.to_owned());
+            if conn.worker_id != worker {
+                continue;
+            }
+            let ended = conn
+                .releasing
+                .entry(drive_resource(drive))
+                .or_insert_with(|| Releasing {
+                    job: job.to_owned(),
+                    after,
+                });
+            if ended.job == job {
+                // Its lease ends after its report: what that named stands.
+                ended.after = ended.after.max(after);
+            } else {
+                *ended = Releasing {
+                    job: job.to_owned(),
+                    after,
+                };
             }
         }
     }
@@ -770,7 +927,8 @@ impl Registry {
 
     /// Take from a connection's status which drives its worker let go of.
     /// Returns whether it let go of one. A held entry this core cannot read
-    /// may be any job, so with one nothing is let go.
+    /// may be any job, so with one nothing is let go; nor is it by a status
+    /// that was overtaken or does not follow the last its job's report names.
     pub fn note_held_jobs(
         &self,
         id: ConnectionId,
@@ -778,6 +936,16 @@ impl Registry {
     ) -> bool {
         use scryer_transcode_link::checkin::JobState;
         let mut inner = self.lock();
+        let Some(conn) = inner.connections.get(&id) else {
+            return false;
+        };
+        let at = StatusAt {
+            opened: conn.opened,
+            seq: status.seq,
+        };
+        if inner.overtaken(&conn.worker_id, at) {
+            return false;
+        }
         let Some(conn) = inner.connections.get_mut(&id) else {
             return false;
         };
@@ -787,8 +955,10 @@ impl Registry {
         }
         let before = conn.releasing.len();
         conn.releasing.retain(|_, ended| {
-            held.iter()
-                .any(|state| matches!(state, JobState::Running { job, .. } if job == ended))
+            !at.follows(ended.after)
+                || held.iter().any(
+                    |state| matches!(state, JobState::Running { job, .. } if *job == ended.job),
+                )
         });
         conn.releasing.len() != before
     }
@@ -917,6 +1087,7 @@ impl Registry {
         let mut inner = self.lock();
         inner.ended.insert(worker_id.to_string());
         inner.written.remove(worker_id);
+        inner.taken.remove(worker_id);
         inner
             .trials
             .retain(|_, waiter| waiter.worker_id != worker_id);
@@ -1162,17 +1333,24 @@ mod tests {
             let facts = blake3::hash(b"facts");
             let status = WorkerLiveStatus::default();
             assert_eq!(
-                registry.check_in(1, facts, status.clone(), true, start),
+                registry.check_in(1, StatusSeq::default(), facts, status.clone(), true, start),
                 Some(worker.to_string()),
                 "its first check-in is written"
             );
             let mut now = start;
             for beat in 1..=2_000 {
                 now = start + Duration::seconds(15 * beat);
-                registry.heartbeat(1, status.clone(), now);
+                registry.heartbeat(1, StatusSeq::default(), status.clone(), now);
                 if beat % 40 == 0 {
                     assert_eq!(
-                        registry.check_in(1, facts, status.clone(), true, now),
+                        registry.check_in(
+                            1,
+                            StatusSeq::default(),
+                            facts,
+                            status.clone(),
+                            true,
+                            now
+                        ),
                         None,
                         "{worker}"
                     );
@@ -1180,12 +1358,19 @@ mod tests {
             }
             assert_eq!(registry.live()[worker].last_seen_at, now, "{worker}");
             assert_eq!(
-                registry.check_in(1, blake3::hash(b"other"), status, true, now),
+                registry.check_in(
+                    1,
+                    StatusSeq::default(),
+                    blake3::hash(b"other"),
+                    status,
+                    true,
+                    now
+                ),
                 Some(worker.to_string()),
                 "changed facts are written"
             );
             let last = now + Duration::seconds(15);
-            registry.heartbeat(1, WorkerLiveStatus::default(), last);
+            registry.heartbeat(1, StatusSeq::default(), WorkerLiveStatus::default(), last);
             assert_eq!(registry.close(1), Some((worker.to_string(), last)));
 
             // A connection that closes right after a written check-in, with
@@ -1195,6 +1380,7 @@ mod tests {
             assert_eq!(
                 registry.check_in(
                     2,
+                    StatusSeq::default(),
                     blake3::hash(b"third"),
                     WorkerLiveStatus::default(),
                     true,
@@ -1204,6 +1390,141 @@ mod tests {
             );
             assert_eq!(registry.close(2), Some((worker.to_string(), later)));
         }
+    }
+
+    fn paused(paused: bool) -> WorkerLiveStatus {
+        WorkerLiveStatus {
+            health_problems: paused
+                .then_some(scryer_application::transcoding::workers::check_in::WorkerHealth::Paused)
+                .into_iter()
+                .collect(),
+            ..WorkerLiveStatus::default()
+        }
+    }
+
+    fn worker_a(connections: impl IntoIterator<Item = ConnectionId>) -> Registry {
+        let registry = Registry::default();
+        registry.remember("fp-a", known("worker-a"));
+        for id in connections {
+            registry
+                .open(id, "fp-a", Closer::default(), Utc::now())
+                .unwrap();
+        }
+        registry
+    }
+
+    fn is_taken(heard: Heard) -> bool {
+        matches!(heard, Heard::Taken { .. })
+    }
+
+    /// A status counts once, and only when it is later than the last one that
+    /// did. One that does not count still says the worker is there.
+    #[test]
+    fn a_status_that_is_not_newer_than_the_last_is_dropped() {
+        let registry = worker_a([1]);
+        let start = Utc::now();
+        let beat = |seq, status, after| {
+            registry.heartbeat(1, StatusSeq(seq), status, start + Duration::seconds(after))
+        };
+        assert!(is_taken(beat(2, paused(true), 0)));
+        for (seq, after) in [(1, 1), (2, 2)] {
+            assert_eq!(beat(seq, paused(false), after), Heard::Stale, "{seq}");
+        }
+        let live = &registry.live()["worker-a"];
+        assert_eq!(live.last_seen_at, start + Duration::seconds(2));
+        assert_eq!(live.status, Some(paused(true)));
+        assert!(matches!(
+            beat(9, paused(false), 3),
+            Heard::Taken { changed: true, .. }
+        ));
+        assert_eq!(registry.live()["worker-a"].status, Some(paused(false)));
+    }
+
+    #[test]
+    fn a_status_without_a_number_is_always_taken() {
+        let registry = worker_a([1]);
+        for wanted in [true, false, true] {
+            let heard = registry.heartbeat(1, StatusSeq(0), paused(wanted), Utc::now());
+            let Heard::Taken { at, changed: true } = heard else {
+                panic!("{heard:?}");
+            };
+            assert!(!registry.overtaken("worker-a", at));
+            assert_eq!(registry.live()["worker-a"].status, Some(paused(wanted)));
+        }
+        assert!(
+            registry
+                .check_in_arrived(1, StatusSeq(0), Utc::now())
+                .is_some()
+        );
+        assert!(
+            registry
+                .check_in_arrived(1, StatusSeq(0), Utc::now())
+                .is_some()
+        );
+    }
+
+    /// The numbers go on over a reconnect and start again with the worker:
+    /// the first status of a later connection is taken either way, and none
+    /// of an earlier one is after it.
+    #[test]
+    fn a_later_connections_statuses_follow_an_earlier_ones() {
+        for first in [41, 1] {
+            let registry = worker_a([1, 2]);
+            let beat = |id, seq| {
+                registry.heartbeat(id, StatusSeq(seq), WorkerLiveStatus::default(), Utc::now())
+            };
+            assert!(is_taken(beat(1, 40)));
+            assert!(is_taken(beat(2, first)), "{first}");
+            assert_eq!(beat(1, 42), Heard::Stale, "{first}");
+            assert_eq!(beat(2, first), Heard::Stale, "{first}");
+            assert!(is_taken(beat(2, first + 1)), "{first}");
+        }
+    }
+
+    /// A heartbeat carries no facts, so those of a check-in it overtook still
+    /// count while its status does not. Nothing of a check-in counts after a
+    /// later one.
+    #[test]
+    fn a_check_in_a_heartbeat_overtook_gives_its_facts_and_not_its_status() {
+        let registry = worker_a([1]);
+        let now = Utc::now();
+        registry.heartbeat(1, StatusSeq(3), paused(true), now);
+        let at = registry.check_in_arrived(1, StatusSeq(2), now).unwrap();
+        assert!(registry.overtaken("worker-a", at));
+        let facts = blake3::hash(b"facts");
+        assert_eq!(
+            registry.check_in(1, StatusSeq(2), facts, paused(false), true, now),
+            Some("worker-a".to_string())
+        );
+        assert_eq!(registry.live()["worker-a"].status, Some(paused(true)));
+        for seq in [1, 2] {
+            assert_eq!(registry.check_in_arrived(1, StatusSeq(seq), now), None);
+        }
+        let at = registry.check_in_arrived(1, StatusSeq(4), now).unwrap();
+        assert!(!registry.overtaken("worker-a", at));
+        registry.check_in(1, StatusSeq(4), facts, paused(false), true, now);
+        assert_eq!(registry.live()["worker-a"].status, Some(paused(false)));
+    }
+
+    /// One entry is kept per connected worker, and none after it.
+    #[test]
+    fn how_far_a_worker_was_heard_goes_with_its_last_connection() {
+        let registry = worker_a([1, 2]);
+        let beat = |id| {
+            registry.heartbeat(id, StatusSeq(1), WorkerLiveStatus::default(), Utc::now());
+            registry.lock().taken.len()
+        };
+        assert_eq!((beat(1), beat(2)), (1, 1));
+        registry.close(2);
+        assert_eq!(registry.lock().taken.len(), 1);
+        registry.close(1);
+        assert_eq!(registry.lock().taken.len(), 0);
+        registry
+            .open(3, "fp-a", Closer::default(), Utc::now())
+            .unwrap();
+        assert_eq!(beat(3), 1);
+        registry.end("worker-a");
+        assert_eq!(registry.lock().taken.len(), 0);
     }
 
     #[test]
@@ -1270,18 +1591,33 @@ mod tests {
         let facts = blake3::hash(b"facts");
         assert!(
             registry
-                .check_in(1, facts, WorkerLiveStatus::default(), false, start)
+                .check_in(
+                    1,
+                    StatusSeq::default(),
+                    facts,
+                    WorkerLiveStatus::default(),
+                    false,
+                    start
+                )
                 .is_some()
         );
         assert!(
             registry
-                .check_in(1, facts, WorkerLiveStatus::default(), false, start)
+                .check_in(
+                    1,
+                    StatusSeq::default(),
+                    facts,
+                    WorkerLiveStatus::default(),
+                    false,
+                    start
+                )
                 .is_none()
         );
         assert!(
             registry
                 .check_in(
                     1,
+                    StatusSeq::default(),
                     blake3::hash(b"other"),
                     WorkerLiveStatus::default(),
                     false,
@@ -1294,6 +1630,7 @@ mod tests {
             registry
                 .check_in(
                     1,
+                    StatusSeq::default(),
                     blake3::hash(b"other"),
                     WorkerLiveStatus::default(),
                     false,
@@ -1351,9 +1688,9 @@ mod tests {
         registry.remember("fp-a", known("worker-a"));
         registry.open(1, "fp-a", Closer::default(), start).unwrap();
         registry.open(2, "fp-a", Closer::default(), start).unwrap();
-        registry.heartbeat(1, WorkerLiveStatus::default(), start);
+        registry.heartbeat(1, StatusSeq::default(), WorkerLiveStatus::default(), start);
         let later = start + Duration::seconds(40);
-        registry.heartbeat(1, WorkerLiveStatus::default(), later);
+        registry.heartbeat(1, StatusSeq::default(), WorkerLiveStatus::default(), later);
         assert_eq!(registry.close(2), None);
         assert_eq!(registry.close(1), Some(("worker-a".to_string(), later)));
     }
@@ -1367,6 +1704,7 @@ mod tests {
         registry.open(1, "fp-a", Closer::default(), now).unwrap();
         registry.check_in(
             1,
+            StatusSeq::default(),
             blake3::hash(b"facts"),
             WorkerLiveStatus::default(),
             trials,
@@ -1453,6 +1791,7 @@ mod tests {
         assert_eq!(unavailable(&registry), TrialUnavailable::NotConnected);
         registry.check_in(
             1,
+            StatusSeq::default(),
             blake3::hash(b"facts"),
             WorkerLiveStatus::default(),
             true,

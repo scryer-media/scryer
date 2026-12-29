@@ -598,6 +598,7 @@ export const TRANSCODE_WORKER_HEALTH_KEYS = {
   WORKER_PAUSED: "transcoding.health.paused",
   WORKER_PROBING: "transcoding.health.probing",
   WORKER_SCRATCH_BELOW_FLOOR: "transcoding.health.scratchBelowFloor",
+  WORKER_SCRATCH_GROUP_WRITABLE: "transcoding.health.scratchGroupWritable",
   WORKER_SCRATCH_NOT_WRITABLE: "transcoding.health.scratchNotWritable",
   WORKER_SOURCE_GUARD_UNAVAILABLE: "transcoding.health.sourceGuardUnavailable",
 } as const satisfies Readonly<Record<string, string>>;

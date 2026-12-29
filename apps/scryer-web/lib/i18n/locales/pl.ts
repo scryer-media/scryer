@@ -16969,6 +16969,8 @@ const pl: LocaleDictionary = {
     "Proces roboczy ma używać tylko sprzętu, ale żaden koder sprzętowy nie przeszedł testu.",
   "transcoding.health.clockSkew":
     "Zegar procesu roboczego różni się od zegara Scryera bardziej, niż pozwala połączenie.",
+  "transcoding.health.scratchGroupWritable":
+    "Inni członkowie grupy folderu roboczego mogą zmieniać znajdujące się w nim pliki. Odbierz grupie uprawnienie do zapisu w tym folderze.",
   "transcoding.health.sourceGuardUnavailable":
     "Proces roboczy nie mógł zabezpieczyć sposobu, w jaki ffmpeg odczytuje pliki źródłowe, więc nie przyjmuje zadań.",
   "transcoding.health.probing":

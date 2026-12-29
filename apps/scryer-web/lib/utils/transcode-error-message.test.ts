@@ -138,6 +138,10 @@ test("a health code is translated, and an unknown one shown as sent", () => {
     en["transcoding.health.ffmpegMissing"],
   );
   assert.equal(
+    transcodeWorkerHealthMessage("WORKER_SCRATCH_GROUP_WRITABLE", t),
+    en["transcoding.health.scratchGroupWritable"],
+  );
+  assert.equal(
     transcodeWorkerHealthMessage("WORKER_NEW_THING", t),
     "WORKER_NEW_THING",
   );
@@ -1202,11 +1206,11 @@ test("a managed worker Scryer does not start names both releases", () => {
   const held = {
     heldReason: "TRANSCODE_MANAGED_WORKER_OUTDATED",
     installedVersion: "0.2.3",
-    defaultVersion: "0.2.4",
+    defaultVersion: "0.2.5",
   };
   const expected = en["transcoding.managedWorker.outdated"]
     .replace("{{installed}}", "0.2.3")
-    .replaceAll("{{required}}", "0.2.4");
+    .replaceAll("{{required}}", "0.2.5");
   assert.equal(transcodeManagedWorkerHeldMessage(held, t), expected);
   // A code this client does not know still says the worker is held.
   assert.equal(

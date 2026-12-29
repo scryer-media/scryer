@@ -261,9 +261,12 @@ impl Drop for Request<'_> {
         // The registry's lock is taken before this one, never under it.
         drop(inner);
         if let Some(nav) = ended {
-            self.jobs
-                .registry
-                .drive_job_ended(self.worker, &nav.drive, self.job);
+            self.jobs.registry.drive_job_ended(
+                self.worker,
+                &nav.drive,
+                self.job,
+                StatusAt::default(),
+            );
         }
         self.jobs.refusals.job_ended(self.worker, self.job);
     }
@@ -768,7 +771,13 @@ impl LinkJobs {
         }
     }
 
-    pub(super) fn navigation_report(&self, worker: &str, job: &str, report: &PassReport) -> bool {
+    pub(super) fn navigation_report(
+        &self,
+        worker: &str,
+        job: &str,
+        report: &PassReport,
+        let_go: StatusAt,
+    ) -> bool {
         // Its caller may give the drive its next job once it has the answer.
         let drive = self
             .lock()
@@ -777,7 +786,7 @@ impl LinkJobs {
             .filter(|nav| nav.worker == worker)
             .map(|nav| nav.drive.clone());
         if let Some(drive) = drive {
-            self.registry.drive_job_ended(worker, &drive, job);
+            self.registry.drive_job_ended(worker, &drive, job, let_go);
             held_reads::log_read_causes(worker, job, RUN, report);
         }
         let mut inner = self.lock();

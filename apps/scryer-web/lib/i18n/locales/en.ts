@@ -16505,6 +16505,8 @@ const en: LocaleDictionary = {
     "The worker is set to use hardware only, but no hardware encoder passed its test.",
   "transcoding.health.clockSkew":
     "The worker's clock differs from Scryer's by more than the connection allows.",
+  "transcoding.health.scratchGroupWritable":
+    "Others in the scratch folder's group can change the files in it. Remove the group's write permission on that folder.",
   "transcoding.health.sourceGuardUnavailable":
     "The worker could not secure how ffmpeg reads source files, so it takes no jobs.",
   "transcoding.health.probing":

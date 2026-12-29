@@ -16847,6 +16847,8 @@ const nb: LocaleDictionary = {
     "Arbeideren er satt til bare å bruke maskinvare, men ingen maskinvarekoder besto testen.",
   "transcoding.health.clockSkew":
     "Klokken til arbeideren avviker fra Scryers mer enn tilkoblingen tillater.",
+  "transcoding.health.scratchGroupWritable":
+    "Andre i gruppen til den midlertidige mappen kan endre filene i den. Fjern gruppens skrivetilgang til mappen.",
   "transcoding.health.sourceGuardUnavailable":
     "Arbeideren kunne ikke sikre hvordan ffmpeg leser kildefiler, så den tar ingen jobber.",
   "transcoding.health.probing":

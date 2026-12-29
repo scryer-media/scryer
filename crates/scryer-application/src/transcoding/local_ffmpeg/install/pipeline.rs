@@ -9,7 +9,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 
 use super::super::refusal::InstallReasons;
-use super::super::release::{Product, ReleaseSource, ReleaseVersion};
+use super::super::release::{Product, ReleaseSource, ReleaseVersion, TargetOs};
 use super::{
     InstallProgress, folder_version, is_leftover, is_staging_name, managed_file_names, refused,
 };
@@ -40,6 +40,8 @@ pub(super) struct InstallRequest<'a> {
     pub source: &'a ReleaseSource,
     pub version: &'a ReleaseVersion,
     pub target: &'static str,
+    /// The system `target` is for, which decides the helpers it must bring.
+    pub os: TargetOs,
     pub verify: VerifyManifest,
     /// The host's glibc, on Linux with glibc; `None` elsewhere.
     pub host_glibc: Option<GlibcVersion>,
@@ -132,6 +134,23 @@ pub(super) async fn sweep_leftovers(
     dir: &Path,
     keep: Option<&ReleaseVersion>,
 ) -> bool {
+    sweep_release_files(
+        product,
+        &managed_file_names(product, TargetOs::HOST),
+        dir,
+        keep,
+    )
+    .await
+}
+
+/// [`sweep_leftovers`], where `ours` are the names Scryer installs in a
+/// release's own folder.
+pub(super) async fn sweep_release_files(
+    product: Product,
+    ours: &[&str],
+    dir: &Path,
+    keep: Option<&ReleaseVersion>,
+) -> bool {
     let disk = Disk::process();
     let listed = match disk.list(dir.to_path_buf()).await {
         Ok(listed) => listed,
@@ -173,11 +192,10 @@ pub(super) async fn sweep_leftovers(
                 continue;
             }
         };
-        let ours = managed_file_names(product);
         let names: Vec<std::ffi::OsString> = inside
             .iter()
             .filter_map(|entry| entry.path.file_name()?.to_str())
-            .filter(|name| is_staging_name(name) || (stale && ours.iter().any(|ours| ours == name)))
+            .filter(|name| is_staging_name(name) || (stale && ours.contains(name)))
             .map(Into::into)
             .collect();
         let mut others = inside.len() > names.len();

@@ -17056,6 +17056,8 @@ const it: LocaleDictionary = {
     "Il worker è impostato per usare solo l’hardware, ma nessun encoder hardware ha superato il test.",
   "transcoding.health.clockSkew":
     "L’orologio del worker differisce da quello di Scryer più di quanto consenta la connessione.",
+  "transcoding.health.scratchGroupWritable":
+    "Altri nel gruppo della cartella di lavoro possono modificarne i file. Togli al gruppo il permesso di scrittura su quella cartella.",
   "transcoding.health.sourceGuardUnavailable":
     "Il worker non è riuscito a proteggere il modo in cui ffmpeg legge i file sorgente, quindi non accetta lavori.",
   "transcoding.health.probing":

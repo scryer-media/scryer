@@ -16417,6 +16417,8 @@ const ko: LocaleDictionary = {
     "워커가 하드웨어만 쓰도록 설정되어 있지만 테스트를 통과한 하드웨어 인코더가 없습니다.",
   "transcoding.health.clockSkew":
     "워커의 시계가 Scryer의 시계와 연결이 허용하는 범위보다 더 차이 납니다.",
+  "transcoding.health.scratchGroupWritable":
+    "작업 폴더의 그룹에 속한 다른 사용자가 폴더 안의 파일을 변경할 수 있습니다. 이 폴더에서 그룹의 쓰기 권한을 제거하세요.",
   "transcoding.health.sourceGuardUnavailable":
     "워커가 ffmpeg의 소스 파일 읽기를 보호할 수 없어 작업을 받지 않습니다.",
   "transcoding.health.probing":

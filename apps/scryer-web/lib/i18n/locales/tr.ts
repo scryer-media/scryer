@@ -16570,6 +16570,8 @@ const tr: LocaleDictionary = {
     "Çalışan yalnızca donanım kullanacak şekilde ayarlı, ancak hiçbir donanım kodlayıcısı testini geçmedi.",
   "transcoding.health.clockSkew":
     "Çalışanın saati Scryer'ınkinden bağlantının izin verdiğinden fazla farklı.",
+  "transcoding.health.scratchGroupWritable":
+    "Geçici klasörün grubundaki diğer kullanıcılar içindeki dosyaları değiştirebilir. Grubun bu klasördeki yazma iznini kaldırın.",
   "transcoding.health.sourceGuardUnavailable":
     "Çalışan ffmpeg'in kaynak dosyaları okuma biçimini güvenceye alamadı, bu yüzden iş almıyor.",
   "transcoding.health.probing":
