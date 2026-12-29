@@ -175,7 +175,8 @@ then, and `discUploadReason` is null.
    import that already took this disc in: show that one, and inspect the disc
    again only when the operator asks for it.
    `OpticalDiscsWaiting.graphql` counts the drives with a film or series disc
-   nobody has imported; the web UI shows it beside **Optical discs**.
+   nobody has imported or is importing; a disc put back in while its import
+   is open is not counted. The web UI shows it beside **Optical discs**.
 
 4. **Inspect the disc.** `InspectOpticalDisc.graphql` with `driveId`
    returns the import id at once. Re-read `OpticalImport.graphql` every 15
@@ -419,7 +420,10 @@ then, and `discUploadReason` is null.
    are the check's; it can go back to `READING` when the check has the disc
    read again. Once it is `FINISHED`, which
    can be short of `readerTotalBytes`, follow `receivedBytes` of
-   `totalBytes`, the copy to Scryer. A DVD's files are checked on the worker
+   `totalBytes`, the copy to Scryer. `totalBytes` is the disc's size for a
+   whole-disc read; for `SELECTED_TITLES` it is what the chosen titles take
+   of the disc, or the most they may take where MakeMKV writes them as
+   files. A DVD's files are checked on the worker
    before they are sent, so `receivedBytes` stays 0 until its reader ended,
    whichever reader it is; at the end of a whole-disc read it is
    `totalBytes`. `readerKind` names the reader that runs: from the moment

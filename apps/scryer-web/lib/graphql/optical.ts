@@ -518,7 +518,11 @@ export type OpticalImport = {
   discRelease: OpticalDiscRelease;
   /** Why ejecting the disc after its read failed; null otherwise. */
   discEjectCode: OpticalEjectCode | null;
-  /** Long scalars, as the API sends them. */
+  /**
+   * Long scalars, as the API sends them. `receivedBytes` counts towards
+   * `totalBytes`: what the chosen titles take where only those are read, else
+   * the disc's size.
+   */
   totalBytes: number | string;
   receivedBytes: number | string;
   /** Bytes the worker's reader has read and will read; null when unknown. */

@@ -6,8 +6,8 @@ use scryer_application::AppResult;
 use scryer_domain::{
     MediaFacet, OpticalDraft, OpticalDraftChange, OpticalDraftOrigin, OpticalDraftPieces,
     OpticalDraftTitle, OpticalDraftTitleState, OpticalDriveDisc, OpticalDriveImport,
-    OpticalImportAccess, OpticalImportState, OpticalStartWait, OpticalTitleScan,
-    optical_copy_expires_at,
+    OpticalImportAccess, OpticalImportState, OpticalOpenImportDisc, OpticalStartWait,
+    OpticalTitleScan, optical_copy_expires_at,
 };
 
 use super::optical_import::{give_answers, invalid};
@@ -465,6 +465,40 @@ fn drive_import(row: &SqlRow) -> AppResult<OpticalDriveImport> {
     })
 }
 
+fn open_on_drives_sql(count: usize) -> String {
+    format!(
+        "SELECT DISTINCT worker_id, drive_id, read_phase, read_paused, disc_label
+         FROM optical_imports WHERE {}",
+        vec!["(state = 'open' AND worker_id = {} AND drive_id = {})"; count].join(" OR ")
+    )
+}
+
+/// Which disc each open import on the drives `(worker, drive)` is of, one
+/// statement for all of them.
+pub(super) async fn open_on_drives(
+    db: &StoreDatastore,
+    drives: &[(String, String)],
+) -> AppResult<Vec<OpticalOpenImportDisc>> {
+    let mut found = Vec::new();
+    for chunk in drives.chunks(CHUNK) {
+        let args: Vec<SqlArg> = chunk
+            .iter()
+            .flat_map(|(worker, drive)| [worker, drive])
+            .map(|id| SqlArg::Text(id.clone()))
+            .collect();
+        let sql = open_on_drives_sql(chunk.len());
+        for row in SqlRuntime::fetch_all(db.read_exec(), &sql, &args).await? {
+            found.push(OpticalOpenImportDisc {
+                worker_id: row.text("worker_id")?,
+                drive_id: row.text("drive_id")?,
+                read_phase: super::optical_import::read_phase(&row)?,
+                disc_label: row.opt_text("disc_label")?,
+            });
+        }
+    }
+    Ok(found)
+}
+
 const OPEN_OF_DISC: &str = "SELECT id FROM optical_imports
     WHERE state = 'open' AND worker_id = {} AND drive_id = {} AND disc_fingerprint = {}
       AND id <> {} AND read_phase <> 'navigation_failed'
@@ -851,10 +885,61 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn open_imports_are_told_by_the_drive_they_are_on() {
+        let store = store().await;
+        let mut other = OpticalImport::navigating(
+            "elsewhere".into(),
+            "operator".into(),
+            "worker".into(),
+            "shelf".into(),
+            now(),
+        );
+        other.disc_label = Some("SAMPLE_DISC".into());
+        assert!(store.create_optical_import(&other).await.unwrap());
+        let on = async |drives: &[(&str, &str)]| {
+            let drives: Vec<_> = drives
+                .iter()
+                .map(|(worker, drive)| ((*worker).to_owned(), (*drive).to_owned()))
+                .collect();
+            store.open_optical_imports_on_drives(&drives).await.unwrap()
+        };
+        let found = on(&[("worker", "shelf"), ("other", "tray")]).await;
+        assert_eq!(
+            found,
+            [OpticalOpenImportDisc {
+                worker_id: "worker".into(),
+                drive_id: "shelf".into(),
+                read_phase: OpticalReadPhase::Navigating,
+                disc_label: Some("SAMPLE_DISC".into()),
+            }]
+        );
+        assert_eq!(
+            on(&[("worker", "shelf"), ("worker", "tray")]).await.len(),
+            2
+        );
+        assert!(on(&[]).await.is_empty());
+        // An import that is over is of no disc in a drive.
+        end(&store, "elsewhere").await;
+        assert!(on(&[("worker", "shelf")]).await.is_empty());
+    }
+
+    async fn end(store: &ImportStore, id: &str) {
+        SqlRuntime::execute_write(
+            &store.datastore,
+            "cancel_optical_import",
+            "UPDATE optical_imports SET state = 'cancelled' WHERE id = {}",
+            vec![SqlArg::Text(id.to_owned())],
+        )
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
     async fn reads_of_discs_in_drives_use_their_indexes() {
         let store = store().await;
         for (sql, index) in [
             (in_drives_sql(3), "idx_optical_imports_drive_disc"),
+            (open_on_drives_sql(3), "idx_optical_imports_"),
             (OPEN_OF_DISC.to_owned(), "idx_optical_imports_"),
             (
                 STARTS_WAITING.to_owned(),

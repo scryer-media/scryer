@@ -258,8 +258,8 @@ export function opticalReadProgress(
       totalBytes: null,
     };
   }
-  // What a finished reader read is what is copied: the selected titles, not
-  // the whole disc.
+  // What a finished reader read is what is copied. Before it says, the size of
+  // the read: of the selected titles where only those are read.
   const total =
     reader?.phase === "FINISHED" && reader.totalBytes > 0
       ? reader.totalBytes
@@ -362,7 +362,7 @@ function byteCount(value: number | string): number {
 
 /**
  * How much of a failed read had reached Scryer when it stopped; null when
- * nothing had, or the disc's size is unknown.
+ * nothing had, or the read's size is unknown.
  */
 export function opticalReadStoppedAt(
   row: Pick<OpticalImport, "readPhase" | "receivedBytes" | "totalBytes">,

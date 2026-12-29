@@ -72,6 +72,24 @@ optical_codes!(OpticalReadPhase {
     Paused => "paused",
 });
 
+impl OpticalReadPhase {
+    /// Whether an open import in this phase holds its drive: its disc is
+    /// being inspected or read, or its read is queued. In any other phase
+    /// the drive is free for another disc.
+    pub fn holds_drive(self) -> bool {
+        match self {
+            Self::Navigating | Self::Queued | Self::Reading => true,
+            Self::None
+            | Self::NavigationFailed
+            | Self::HeldForDisc
+            | Self::WaitingForWorker
+            | Self::Ready
+            | Self::Failed
+            | Self::Paused => false,
+        }
+    }
+}
+
 optical_codes!(OpticalReadFailure {
     DiscUnreadable => "OPTICAL_DISC_UNREADABLE",
     ReadError => "OPTICAL_DRIVE_READ_ERROR",
@@ -391,6 +409,9 @@ pub struct OpticalImport {
     /// The last read's reader could not check the disc's hashes; its files
     /// were read without that check. Not a failure.
     pub hashes_unverified: bool,
+    /// What `received_bytes` counts towards: what the last read of chosen
+    /// titles takes of the disc, or may at most take where MakeMKV writes
+    /// them as files, and otherwise the disc's size. 0 while unknown.
     pub total_bytes: u64,
     pub reserved_bytes: u64,
     /// Bytes of the disc Scryer has: what the read sent, and with a whole
@@ -656,6 +677,9 @@ pub struct OpticalReadReservation {
     pub disc_place: OpticalPlace,
     /// The answers given with the start; `None` keeps the import's.
     pub answers: Option<OpticalAnswersGiven>,
+    /// Bytes a read of chosen titles takes, or may at most take; `None` for
+    /// the whole disc, whose size the import has.
+    pub chosen_bytes: Option<u64>,
     /// Bytes the read needs on Scryer's scratch volume.
     pub required_bytes: u64,
     /// Bytes of those already there from an earlier read of the disc.

@@ -120,6 +120,12 @@ type OpticalImportDisc = Pick<
  * Whether an open import is of the disc its drive holds now: it holds the
  * drive, or its disc has the same name. A disc without a name counts as the
  * import's; one with another name went in after the import's disc left.
+ *
+ * The server counts the discs that wait by the same rule, in
+ * `OpticalOpenImportDisc::is_of_disc`. The drives and the imports are loaded
+ * apart and change at different times, so it is asked here again of what is
+ * shown. Both are tested over `optical_import_of_disc_cases.json`: change them
+ * together.
  */
 export function opticalImportIsOfDisc(
   drive: Pick<OpticalDrive, "label">,

@@ -1032,6 +1032,12 @@ impl OpticalRead {
         self.files.iter().map(|file| file.length).sum()
     }
 
+    /// [`Self::total_bytes`] of a read of chosen titles; `None` for the
+    /// whole disc, whose size its import has.
+    pub fn chosen_bytes(&self) -> Option<u64> {
+        self.reads_chosen().then(|| self.total_bytes())
+    }
+
     /// Bytes of the disc Scryer has once it `received` that much of the
     /// read: 0 before the first, and the whole disc's at the read's end.
     pub fn with_inspected(&self, received: u64) -> u64 {

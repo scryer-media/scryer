@@ -715,7 +715,10 @@ pub struct OpticalImportPayload {
     /// null unless this inspection ended `CANCELLED` for it, and where the
     /// caller may not see that import.
     pub(crate) same_disc_import_id: Option<ID>,
-    /// The disc's size in bytes; 0 while it is unknown.
+    /// The bytes `receivedBytes` counts towards; 0 while they are unknown.
+    /// Once a read with `copyMode` `SELECTED_TITLES` is queued, what the
+    /// chosen titles take of the disc, or the most they may take where
+    /// MakeMKV writes them as files. Otherwise the disc's size.
     pub(crate) total_bytes: Long,
     /// Bytes of the disc Scryer has so far; 0 until the read sent any. With
     /// a whole disc's read the files that came with its inspection count

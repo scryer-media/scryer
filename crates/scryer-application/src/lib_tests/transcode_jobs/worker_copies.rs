@@ -700,6 +700,20 @@ async fn chosen_stretches_stay_with_a_worker_that_can_make_the_titles() {
             vec![(TITLES[0].into(), request)],
         )
     };
+    // Only a read of chosen titles has a size of its own beside the disc's.
+    let whole = OpticalRead::new(
+        able.clone(),
+        "drive-1".into(),
+        "ab".repeat(32),
+        vec![scryer_domain::OpticalReaderKind::MakeMkv],
+        vec![crate::transcoding::jobs::OpticalReadFile {
+            path: "BDMV/STREAM/00001.m2ts".into(),
+            length: 12_288,
+        }],
+    );
+    assert_eq!(whole.chosen_bytes(), None);
+    assert_eq!(stretches(&able).chosen_bytes(), Some(6_144));
+    assert_eq!(own_file(&able).chosen_bytes(), Some(1 << 20));
     let place = async |read: OpticalRead, profile| {
         let row = OpticalImport::navigating(
             ID.into(),

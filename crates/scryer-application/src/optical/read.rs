@@ -474,6 +474,7 @@ impl AppUseCase {
         let now = Utc::now();
         let (read, required) = (planned.read, planned.required);
         let held = read.with_inspected(read.held_bytes);
+        let chosen_bytes = read.chosen_bytes();
         let job = TranscodeJob {
             id: scryer_domain::Id::new().0,
             subject: TranscodeSubject::OpticalDisc {
@@ -520,6 +521,7 @@ impl AppUseCase {
             title_id: title.id.clone(),
             library_id,
             quality_profile_id: quality_profile_id.to_string(),
+            chosen_bytes,
             required_bytes: required,
             held_bytes: held,
             free_bytes: free,
