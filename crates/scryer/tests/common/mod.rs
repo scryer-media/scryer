@@ -2136,7 +2136,9 @@ fn build_test_router_with(
         post(test_graphql_handler)
             // The body limit the product serves `/graphql` with.
             .layer(graphql_turbo_axum::GraphQLOptions(
-                graphql_turbo::http::RequestOptions::default().max_json_size(64 * 1024 * 1024),
+                graphql_turbo::http::RequestOptions::default()
+                    .max_json_size(64 * 1024 * 1024)
+                    .max_json_values(1_000_000),
             ))
             .with_state((app, schema, auth_runtime, request_loaders)),
     )

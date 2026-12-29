@@ -215,7 +215,7 @@ async fn graphql_rule_tester_scores_a_stored_file_from_its_frozen_snapshot() {
     assert_eq!(result["mediaFileId"], with_snapshot.as_str());
     // Aged at the grab, not today: 151 days, however long ago that was.
     assert_eq!(result["listing"]["ageDays"], 151);
-    assert_eq!(result["listing"]["capturedAt"], "2025-06-01T12:00:00+00:00");
+    assert_eq!(result["listing"]["capturedAt"], "2025-06-01T12:00:00Z");
 
     let body = gql(
         &ctx,

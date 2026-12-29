@@ -13,14 +13,36 @@ pub const GRAPHQL_RECURSIVE_DEPTH_LIMIT: usize = 32;
 /// integers past 32 bits reach clients unchanged.
 pub const GRAPHQL_INT_WIDTH: IntWidth = IntWidth::Bits64;
 
+/// How much one operation may bring, hold and answer: a full library page with
+/// nested lists, or the bytes of an uploaded plugin, stays inside of these.
+const GRAPHQL_MAX_INPUT_VALUES: usize = 10_000_000;
+const GRAPHQL_MAX_SELECTIONS: usize = 250_000;
+const GRAPHQL_MAX_EXECUTION_ERRORS: usize = 100_000;
+const GRAPHQL_MAX_RESPONSE_BYTES: usize = 256 * 1024 * 1024;
+
+/// Sets the limits every schema of this API has.
+///
+/// The library counts fields and fragments apart, and lets fragments nest far
+/// deeper than fields. The authentication classifier counts both together and
+/// leaves a deeper document to the schema, so the schema has to refuse one:
+/// otherwise a sign-in inside enough fragments would run unclassified.
+pub fn with_api_limits<Q, M, S>(builder: SchemaBuilder<Q, M, S>) -> SchemaBuilder<Q, M, S> {
+    builder
+        .limit_recursive_depth(GRAPHQL_RECURSIVE_DEPTH_LIMIT)
+        .limit_nested_selections(GRAPHQL_RECURSIVE_DEPTH_LIMIT)
+        .limit_input_values(GRAPHQL_MAX_INPUT_VALUES)
+        .limit_selections(GRAPHQL_MAX_SELECTIONS)
+        .limit_execution_errors(GRAPHQL_MAX_EXECUTION_ERRORS)
+        .limit_response_bytes(GRAPHQL_MAX_RESPONSE_BYTES)
+}
+
 /// The schema before its data, for the server and for the export alike.
 pub(crate) fn schema_builder() -> SchemaBuilder<QueryRoot, MutationRoot, SubscriptionRoot> {
-    Schema::build(
+    with_api_limits(Schema::build(
         QueryRoot::default(),
         MutationRoot::default(),
         SubscriptionRoot,
-    )
-    .limit_recursive_depth(GRAPHQL_RECURSIVE_DEPTH_LIMIT)
+    ))
     .int_width(GRAPHQL_INT_WIDTH)
 }
 
@@ -41,6 +63,42 @@ mod tests {
         async fn echo(&self, value: ProviderConfigValueInput) -> Option<IntConfigValuePayload> {
             value.int_value.map(|value| IntConfigValuePayload { value })
         }
+    }
+
+    /// `depth` fragments in each other around one field.
+    fn fragment_chain(depth: usize) -> String {
+        let mut document = String::from("{ ...F0 }");
+        for index in 0..depth {
+            let selected = if index + 1 == depth {
+                "__typename".to_string()
+            } else {
+                format!("...F{}", index + 1)
+            };
+            document.push_str(&format!(" fragment F{index} on Echo {{ {selected} }}"));
+        }
+        document
+    }
+
+    #[tokio::test]
+    async fn fragments_nest_no_deeper_than_the_authentication_classifier_reads() {
+        let schema = super::with_api_limits(Schema::build(Echo, EmptyMutation, EmptySubscription))
+            .int_width(super::GRAPHQL_INT_WIDTH)
+            .finish()
+            .expect("the schema is valid");
+
+        let at_limit = schema
+            .execute(fragment_chain(super::GRAPHQL_RECURSIVE_DEPTH_LIMIT))
+            .await;
+        assert!(at_limit.errors.is_empty(), "{:?}", at_limit.errors);
+
+        let beyond = schema
+            .execute(fragment_chain(super::GRAPHQL_RECURSIVE_DEPTH_LIMIT + 1))
+            .await;
+        assert_eq!(beyond.errors.len(), 1, "{:?}", beyond.errors);
+        assert_eq!(
+            beyond.errors[0].sent_code(),
+            Some("TOO_MANY_NESTED_SELECTIONS")
+        );
     }
 
     #[tokio::test]

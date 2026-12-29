@@ -10,12 +10,15 @@ use futures_util::{
     Stream, StreamExt,
     stream::{self, BoxStream},
 };
-use graphql_turbo::http::ALL_WEBSOCKET_PROTOCOLS;
+use graphql_turbo::http::{
+    ALL_WEBSOCKET_PROTOCOLS, OriginPolicy, RequestHead, WebSocketConnection, WebSocketOptions,
+    WebSocketProtocols,
+};
+use graphql_turbo::runtime::Runtime;
 use graphql_turbo::{
     Data, ErrorExtensionValues, Executor, Request as GraphQLRequest, Response as GraphQLResponse,
     ServerError,
 };
-use graphql_turbo_axum::{GraphQLProtocol, GraphQLWebSocket};
 use scryer_application::{
     AppError, AppResult, AppUseCase, AuthenticatedTokenClaims, CallerCredential,
     CallerRequestFacts, IdentifiedCaller, JwtSessionScope, is_api_key_credential,
@@ -44,6 +47,7 @@ use uuid::Uuid;
 
 use crate::base_path::BasePath;
 mod api_explorer;
+mod graphql_ws_transport;
 use crate::http_error::ErrorResponse;
 use crate::rate_limit::{
     AuthenticationRequestAnalysis, GraphqlRateLimitClass, HttpRateLimitClass, RateLimitDecision,
@@ -58,6 +62,9 @@ const X_FORWARDED_PROTO: &str = "x-forwarded-proto";
 // travel inline as base64, so this must stay well above the artifact ceiling.
 pub(crate) const GRAPHQL_MAX_MESSAGE_BYTES: usize = 64 * 1024 * 1024;
 
+/// How many values one JSON body or WebSocket message has at most.
+const GRAPHQL_MAX_JSON_VALUES: usize = 1_000_000;
+
 /// What the `/graphql` route accepts. A JSON body, and the JSON parts of a
 /// multipart one, are bounded like a WebSocket message. An uploaded file goes
 /// to a temporary file and has no bound here: a restore bundle is as large as
@@ -65,6 +72,7 @@ pub(crate) const GRAPHQL_MAX_MESSAGE_BYTES: usize = 64 * 1024 * 1024;
 pub(crate) fn graphql_request_options() -> graphql_turbo::http::RequestOptions {
     graphql_turbo::http::RequestOptions::default()
         .max_json_size(GRAPHQL_MAX_MESSAGE_BYTES)
+        .max_json_values(GRAPHQL_MAX_JSON_VALUES)
         .multipart(
             graphql_turbo::http::MultipartOptions::default()
                 .max_file_size(None)
@@ -72,6 +80,8 @@ pub(crate) fn graphql_request_options() -> graphql_turbo::http::RequestOptions {
         )
 }
 const GRAPHQL_MAX_BATCH_OPERATIONS: usize = 200;
+/// How many operations one WebSocket connection has at once at most.
+const GRAPHQL_MAX_WS_OPERATIONS: usize = 10_000;
 const GRAPHQL_MAX_AUTH_BATCH_OPERATIONS: usize = 10;
 const MFA_STEP_UP_REQUIRED_STATUS_CODE: u16 = 460;
 const INTERNAL_SERVER_ERROR_MESSAGE: &str = "Internal server error";
@@ -1292,9 +1302,11 @@ pub(crate) async fn graphql_ws_handler(
     State(state): State<AuthState>,
     headers: HeaderMap,
     ConnectInfo(remote_addr): ConnectInfo<SocketAddr>,
-    protocol: GraphQLProtocol,
     ws: WebSocketUpgrade,
 ) -> Response {
+    if WebSocketProtocols::negotiate(&&headers).is_none() {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
     let schema = state.schema.clone();
     let app = state.app.clone();
     let rate_limiter = state.rate_limiter.clone();
@@ -1427,8 +1439,14 @@ pub(crate) async fn graphql_ws_handler(
             });
             let sign_in_failed = tokio_util::sync::CancellationToken::new();
             let sign_in_failed_for_init = sign_in_failed.clone();
-            let connection = GraphQLWebSocket::new(stream, executor, protocol)
-                .with_data(initial_data)
+            // The browser Origin was checked before the upgrade, by the one policy
+            // the operator configures.
+            let options = WebSocketOptions::default()
+                .origin_policy(OriginPolicy::any())
+                .keepalive_interval(None)
+                .write_timeout(None)
+                .max_frame_size(GRAPHQL_MAX_MESSAGE_BYTES)
+                .max_operations(GRAPHQL_MAX_WS_OPERATIONS)
                 .on_connection_init(move |value: graphql_turbo::Value| {
                     let connection_span = connection_span_for_init.clone();
                     let connection_context = connection_context_for_init.clone();
@@ -1521,8 +1539,14 @@ pub(crate) async fn graphql_ws_handler(
                             revocation,
                         ))
                     }
-                })
-                .serve()
+                });
+            let Ok(accepted) = options.accept(&RequestHead::new("GET", "", &ws_headers)) else {
+                return;
+            };
+            let connection = WebSocketConnection::new(executor, accepted)
+                .request_options(&graphql_request_options())
+                .connection_data(initial_data)
+                .serve(graphql_ws_transport::transport(stream), &Runtime::tokio())
                 .instrument(connection_span);
             tokio::select! {
                 biased;

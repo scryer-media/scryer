@@ -1126,11 +1126,11 @@ async fn graphql_smg_scryer_update_notice_reads_persisted_notice() {
     );
     assert_eq!(
         body["data"]["smgScryerUpdateNotice"]["publishedAt"],
-        "2026-06-14T12:00:00+00:00"
+        "2026-06-14T12:00:00Z"
     );
     assert_eq!(
         body["data"]["smgScryerUpdateNotice"]["checkedAt"],
-        "2026-06-15T12:00:00+00:00"
+        "2026-06-15T12:00:00Z"
     );
 }
 
