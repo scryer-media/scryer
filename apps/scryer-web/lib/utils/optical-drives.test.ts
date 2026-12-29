@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
@@ -6,6 +7,7 @@ import {
   opticalDiscNoteKey,
   opticalDriveCanInspect,
   opticalDrivesWithDisc,
+  opticalImportIsOfDisc,
   opticalOpenImportsByDrive,
 } from "./optical-drives.ts";
 import en from "../i18n/locales/en.ts";
@@ -93,5 +95,33 @@ test("a disc Scryer cannot import, or has imported, is listed but not inspected"
 test("every kind of disc that has a name has it in English", () => {
   for (const key of Object.values(OPTICAL_DISC_KIND_KEYS)) {
     if (key !== null) assert.ok((en as Record<string, string>)[key], key);
+  }
+});
+
+test("an open import is of the disc in its drive as the server tells it", () => {
+  const cases = JSON.parse(
+    readFileSync(
+      new URL(
+        "../../../../crates/scryer-domain/src/optical_import_of_disc_cases.json",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  ) as {
+    readPhase: OpticalImport["readPhase"];
+    importLabel: string | null;
+    driveLabel: string | null;
+    ofDisc: boolean;
+  }[];
+  assert.ok(cases.length > 0);
+  for (const { readPhase, importLabel, driveLabel, ofDisc } of cases) {
+    assert.equal(
+      opticalImportIsOfDisc(
+        { label: driveLabel },
+        { state: "OPEN", readPhase, discLabel: importLabel },
+      ),
+      ofDisc,
+      `${readPhase} ${importLabel} ${driveLabel}`,
+    );
   }
 });

@@ -2131,6 +2131,8 @@ async fn one_play_item_is_read_as_the_stretch_it_plays() {
     assert_eq!(planned.copy_mode, Some(OpticalCopyMode::SelectedTitles));
     assert_eq!(planned.read_bytes, Some(half));
     let queued = import.queue_as(choice()).await.expect("the read starts");
+    // The read is measured against the stretch, not the whole disc.
+    assert_eq!(import.row().await.total_bytes, half);
     let (run, merged) = loop {
         match import.control.next().await {
             Push::Pass { job, run, spec, .. } => {
@@ -2222,8 +2224,21 @@ async fn a_disc_waits_until_its_one_import_is_made() {
             .expect("the counts")
             .optical_discs_waiting_count
     };
-    // The import made here says of no disc in the drive that it is its own.
-    assert_eq!(waiting().await, 1);
+    // An open import on the drive whose disc has another label went out of it;
+    // one of the same label is of the disc that was put back in.
+    for (label, count) in [
+        ("Another disc", 1),
+        ("Synthetic drive", 0),
+        ("Another disc", 1),
+    ] {
+        sqlx::query("UPDATE optical_imports SET disc_label = ? WHERE id = ?")
+            .bind(label)
+            .bind(IMPORT)
+            .execute(&import.ctx.db.pool)
+            .await
+            .expect("the disc's label");
+        assert_eq!(waiting().await, count, "{label}");
+    }
     let drives = app.optical_drives(admin).await.expect("the drives");
     let first = app
         .inspect_optical_disc(admin, &drives[0].id)

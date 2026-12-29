@@ -144,3 +144,73 @@ pub struct OpticalDriveImport {
     pub read_phase: OpticalReadPhase,
     pub title_scan: OpticalTitleScan,
 }
+
+/// An open import on a drive, as far as it tells which disc it is of.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpticalOpenImportDisc {
+    pub worker_id: String,
+    pub drive_id: String,
+    pub read_phase: OpticalReadPhase,
+    pub disc_label: Option<String>,
+}
+
+impl OpticalOpenImportDisc {
+    /// Whether this import is of the disc its drive holds now, which has
+    /// `label`: it holds the drive, or its disc has the same label, letter
+    /// for letter. A disc without a label counts as the import's; one with
+    /// another label went in after the import's disc left. So a disc taken
+    /// out and put back in is still the import's.
+    ///
+    /// The web app asks the same of the lists it holds, in
+    /// `opticalImportIsOfDisc`: both are tested over
+    /// `optical_import_of_disc_cases.json`.
+    pub fn is_of_disc(&self, label: Option<&str>) -> bool {
+        self.read_phase.holds_drive()
+            || match (self.disc_label.as_deref(), label) {
+                (Some(own), Some(now)) => own == now,
+                (None, _) | (_, None) => true,
+            }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase", deny_unknown_fields)]
+    struct Case {
+        read_phase: String,
+        import_label: Option<String>,
+        drive_label: Option<String>,
+        of_disc: bool,
+    }
+
+    #[test]
+    fn an_open_import_is_of_the_disc_in_its_drive_as_the_web_app_tells_it() {
+        let cases: Vec<Case> =
+            scryer_codec::json::from_str(include_str!("optical_import_of_disc_cases.json"))
+                .expect("the cases");
+        let mut phases = std::collections::HashSet::new();
+        for case in &cases {
+            let import = OpticalOpenImportDisc {
+                worker_id: "worker".into(),
+                drive_id: "drive".into(),
+                read_phase: OpticalReadPhase::parse(&case.read_phase.to_ascii_lowercase())
+                    .expect("a phase"),
+                disc_label: case.import_label.clone(),
+            };
+            phases.insert(import.read_phase.as_str());
+            assert_eq!(
+                import.is_of_disc(case.drive_label.as_deref()),
+                case.of_disc,
+                "{} {:?} {:?}",
+                case.read_phase,
+                case.import_label,
+                case.drive_label
+            );
+        }
+        // Every phase there is.
+        assert_eq!(phases.len(), 10);
+    }
+}

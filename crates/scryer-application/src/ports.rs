@@ -11336,6 +11336,16 @@ pub trait ImportRepository: Send + Sync {
         ))
     }
 
+    /// Which disc each open import on the drives `(worker, drive)` is of.
+    async fn open_optical_imports_on_drives(
+        &self,
+        _drives: &[(String, String)],
+    ) -> AppResult<Vec<scryer_domain::OpticalOpenImportDisc>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
     /// The newest open import of the disc `fingerprint` read in that drive,
     /// other than `except`.
     async fn open_optical_import_of_disc(

@@ -2,7 +2,10 @@
 use super::refusal;
 use crate::{AppError, AppResult, AppUseCase, RefusalFact, User};
 use chrono::{DateTime, Utc};
-use scryer_domain::{OpticalDiscKind, OpticalDriveDisc, OpticalDriveImport, OpticalImportState};
+use scryer_domain::{
+    OpticalDiscKind, OpticalDriveDisc, OpticalDriveImport, OpticalImportState,
+    OpticalOpenImportDisc,
+};
 use scryer_transcode_link::checkin::{
     DiscFormat, DiscKind, Drive, DriveState, OPTICAL_CONTRACT, Optical,
 };
@@ -161,6 +164,44 @@ fn finished_in(
         .collect()
 }
 
+/// How many of `drives` hold a disc nobody imports or has imported: neither
+/// one of `imports`, which are of the discs as they were put in this time,
+/// nor one of `open`, the open imports on the drives, is of it.
+fn waiting_among(
+    drives: &[OpticalDrive],
+    imports: &[OpticalDriveImport],
+    open: &[OpticalOpenImportDisc],
+) -> usize {
+    let known: HashSet<(&str, &str, u64)> = imports
+        .iter()
+        .map(|import| {
+            (
+                import.worker_id.as_str(),
+                import.drive_id.as_str(),
+                import.generation,
+            )
+        })
+        .collect();
+    let mut open_on: HashMap<(&str, &str), Vec<&OpticalOpenImportDisc>> = HashMap::new();
+    for import in open {
+        open_on
+            .entry((import.worker_id.as_str(), import.drive_id.as_str()))
+            .or_default()
+            .push(import);
+    }
+    drives
+        .iter()
+        .filter(|drive| {
+            let (worker, tray) = (drive.worker_id.as_str(), drive.drive.id.as_str());
+            !known.contains(&(worker, tray, drive.drive.generation))
+                && !open_on.get(&(worker, tray)).is_some_and(|open| {
+                    open.iter()
+                        .any(|import| import.is_of_disc(drive.drive.label.as_deref()))
+                })
+        })
+        .count()
+}
+
 impl AppUseCase {
     pub async fn optical_drives(&self, actor: &User) -> AppResult<Vec<OpticalDrive>> {
         self.require_any_library_permission(
@@ -233,7 +274,9 @@ impl AppUseCase {
     }
 
     /// How many drives hold a film or series disc, ready to read, that has
-    /// no open and no finished import. 0 while optical imports or
+    /// no open and no finished import. A disc put back in while its import
+    /// is open still has it: [`OpticalOpenImportDisc::is_of_disc`] decides,
+    /// as it does where the discs are listed. 0 while optical imports or
     /// transcoding are off. Reads nothing when no drive holds one.
     pub(crate) async fn optical_discs_waiting(&self) -> AppResult<i64> {
         let mut waiting = self.reported_drives();
@@ -242,26 +285,23 @@ impl AppUseCase {
         if waiting.is_empty() || !self.transcoding_turned_on().await? {
             return Ok(0);
         }
-        let mut waiting = self.offered_drives(waiting).await?;
-        let imports = self.imports_of_discs_in(&waiting).await?;
-        let known: HashSet<(&str, &str, u64)> = imports
+        let waiting = self.offered_drives(waiting).await?;
+        if waiting.is_empty() {
+            return Ok(0);
+        }
+        let on: Vec<(String, String)> = waiting
             .iter()
-            .map(|import| {
-                (
-                    import.worker_id.as_str(),
-                    import.drive_id.as_str(),
-                    import.generation,
-                )
-            })
+            .map(|drive| (drive.worker_id.clone(), drive.drive.id.clone()))
             .collect();
-        waiting.retain(|drive| {
-            !known.contains(&(
-                drive.worker_id.as_str(),
-                drive.drive.id.as_str(),
-                drive.drive.generation,
-            ))
-        });
-        Ok(i64::try_from(waiting.len()).unwrap_or(i64::MAX))
+        let imports = self.imports_of_discs_in(&waiting).await?;
+        let open = self
+            .services
+            .workflow
+            .imports
+            .open_optical_imports_on_drives(&on)
+            .await?;
+        let count = waiting_among(&waiting, &imports, &open);
+        Ok(i64::try_from(count).unwrap_or(i64::MAX))
     }
 
     /// The generation of the disc in the drive, when it can be scanned now;
@@ -459,5 +499,48 @@ mod tests {
             found,
             HashMap::from([("worker:a".to_owned(), "done".to_owned())])
         );
+    }
+    #[test]
+    fn a_disc_put_back_in_during_its_open_import_is_not_waiting() {
+        // The disc the import was made of went in as the first.
+        let mut again = drive("tray", DriveState::Ready, 2);
+        again.drive.label = Some("SAMPLE_DISC".into());
+        let import = |tray: &str, read_phase, label: Option<&str>| OpticalOpenImportDisc {
+            worker_id: "worker".into(),
+            drive_id: tray.into(),
+            read_phase,
+            disc_label: label.map(str::to_owned),
+        };
+        let ready = scryer_domain::OpticalReadPhase::Ready;
+        let queued = scryer_domain::OpticalReadPhase::Queued;
+        let waiting =
+            |open: &[OpticalOpenImportDisc]| waiting_among(std::slice::from_ref(&again), &[], open);
+        assert_eq!(waiting(&[]), 1);
+        assert_eq!(waiting(&[import("tray", ready, Some("SAMPLE_DISC"))]), 0);
+        assert_eq!(waiting(&[import("tray", ready, Some("ANOTHER_DISC"))]), 1);
+        assert_eq!(waiting(&[import("tray", queued, Some("ANOTHER_DISC"))]), 0);
+        assert_eq!(waiting(&[import("other", ready, Some("SAMPLE_DISC"))]), 1);
+        // One of several on the drive is enough.
+        assert_eq!(
+            waiting(&[
+                import("tray", ready, Some("ANOTHER_DISC")),
+                import("tray", ready, Some("SAMPLE_DISC")),
+            ]),
+            0
+        );
+        // A finished import counts for the disc as it was put in then.
+        let finished = |generation| OpticalDriveImport {
+            id: "done".into(),
+            worker_id: "worker".into(),
+            drive_id: "tray".into(),
+            generation,
+            state: OpticalImportState::Completed,
+            read_phase: ready,
+            title_scan: scryer_domain::OpticalTitleScan::None,
+        };
+        for (generation, count) in [(1, 1), (2, 0)] {
+            let found = waiting_among(std::slice::from_ref(&again), &[finished(generation)], &[]);
+            assert_eq!(found, count, "{generation}");
+        }
     }
 }

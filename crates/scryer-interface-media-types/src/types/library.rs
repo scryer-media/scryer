@@ -556,9 +556,10 @@ pub struct NavigationBadgeCountsPayload {
     /// Count of installed plugins blocked on this version of Scryer and visible to the caller.
     pub plugin_blocked_count: i32,
     /// Count of drives on connected workers that hold a film or series disc,
-    /// ready to read, with no open and no finished import. 0 while optical
-    /// imports or transcoding are off and when the caller may resolve imports
-    /// in no library. Changes ride on `transcodeWorkersChanged` and
+    /// ready to read, with no open and no finished import. A disc put back in
+    /// while its import is open is not counted. 0 while optical imports or
+    /// transcoding are off and when the caller may resolve imports in no
+    /// library. Changes ride on `transcodeWorkersChanged` and
     /// `opticalImportChanged`.
     pub optical_discs_waiting_count: i32,
 }

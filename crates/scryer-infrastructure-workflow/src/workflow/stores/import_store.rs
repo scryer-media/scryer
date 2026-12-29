@@ -287,6 +287,13 @@ impl ImportRepository for ImportStore {
         optical_draft::in_drives(&self.datastore, discs).await
     }
 
+    async fn open_optical_imports_on_drives(
+        &self,
+        drives: &[(String, String)],
+    ) -> AppResult<Vec<scryer_domain::OpticalOpenImportDisc>> {
+        optical_draft::open_on_drives(&self.datastore, drives).await
+    }
+
     async fn open_optical_import_of_disc(
         &self,
         worker_id: &str,

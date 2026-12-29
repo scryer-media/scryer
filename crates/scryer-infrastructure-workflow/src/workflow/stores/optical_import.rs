@@ -46,7 +46,7 @@ const COLUMNS: &str = "id, import_id, created_by, worker_id, drive_id,
     unvouched_accepted_by, unvouched_accepted_at, unvouched_declined, existing_files, created_at,
     updated_at, read_paused, read_attempt, read_finished_files, read_total_files, read_failure,
     read_retry_at, disc_place, upload_reason, drive_generation, start_waiting_by,
-    start_waiting_at, start_waiting_mode, same_disc_import_id";
+    start_waiting_at, start_waiting_mode, same_disc_import_id, read_total_bytes";
 
 /// `phase` as the `read_phase` and `read_paused` columns keep it: a paused
 /// read is a failed one that waits for the operator.
@@ -491,6 +491,7 @@ const QUEUE: &str = "UPDATE optical_imports
     SET earlier_read_job_id = CASE WHEN read_phase = 'ready' THEN read_job_id END,
         earlier_copy_mode = CASE WHEN read_phase = 'ready' THEN copy_mode END,
         earlier_received_bytes = CASE WHEN read_phase = 'ready' THEN received_bytes END,
+        earlier_read_total_bytes = CASE WHEN read_phase = 'ready' THEN read_total_bytes END,
         earlier_disc_place = CASE WHEN read_phase = 'ready' THEN disc_place END,
         earlier_upload_reason = CASE WHEN read_phase = 'ready' THEN upload_reason END,
         earlier_read_kept = {},
@@ -502,7 +503,7 @@ const QUEUE: &str = "UPDATE optical_imports
         read_paused = {}, read_attempt = 1, read_finished_files = 0, read_total_files = 0,
         read_failure = NULL, read_retry_at = NULL,
         title_id = {}, library_id = {}, quality_profile_id = {}, copy_mode = {},
-        disc_place = {}, upload_reason = {},
+        disc_place = {}, upload_reason = {}, read_total_bytes = {},
         start_waiting_by = NULL, start_waiting_at = NULL, start_waiting_mode = NULL,
         expires_at = {}, updated_at = {}
     WHERE id = {} AND state = 'open' AND read_phase IN ('none', 'failed', 'ready')";
@@ -513,6 +514,7 @@ const CHANGE: &str = "UPDATE optical_imports
         reader_phase = {}, reader_running = {},
         disc_eject = NULL, disc_eject_code = NULL, earlier_read_kept = {},
         earlier_copy_mode = CASE WHEN {} THEN NULL ELSE earlier_copy_mode END,
+        read_total_bytes = CASE WHEN {} THEN NULL ELSE read_total_bytes END,
         reserved_bytes = CASE WHEN {} THEN 0 ELSE reserved_bytes END,
         read_paused = {}, read_attempt = {}, read_finished_files = {}, read_total_files = {},
         read_failure = {}, read_retry_at = {},
@@ -530,6 +532,7 @@ fn restore_earlier(read: &str) -> String {
              upload_reason = earlier_upload_reason,
              earlier_disc_place = NULL, earlier_upload_reason = NULL,
              received_bytes = COALESCE(earlier_received_bytes, 0),
+             read_total_bytes = earlier_read_total_bytes, earlier_read_total_bytes = NULL,
              reader_read_bytes = NULL, reader_total_bytes = NULL, reader_phase = NULL,
              reader_running = NULL, earlier_read_job_id = NULL, earlier_copy_mode = NULL,
              earlier_received_bytes = NULL, earlier_read_kept = {{}},
@@ -564,7 +567,7 @@ const THIS_READ: &str = "id = {} AND read_job_id = {}";
 
 const UNQUEUE: &str = "UPDATE optical_imports
     SET read_phase = 'none', read_job_id = NULL, reserved_bytes = 0, received_bytes = 0,
-        read_attempt = 0, read_finished_files = 0, read_total_files = 0,
+        read_total_bytes = NULL, read_attempt = 0, read_finished_files = 0, read_total_files = 0,
         expires_at = {}, updated_at = {}
     WHERE id = {} AND read_job_id = {} AND state = 'open'";
 
@@ -643,10 +646,12 @@ pub(super) async fn queue_read(
     let reservation = reservation.clone();
     let required = byte_arg(reservation.required_bytes)?;
     let received = byte_arg(reservation.held_bytes)?;
+    let chosen = opt_byte_arg(reservation.chosen_bytes)?;
     SqlRuntime::run_in_transaction(db, "queue_optical_read", move |tx| {
         let reservation = reservation.clone();
         let required = required.clone();
         let received = received.clone();
+        let chosen = chosen.clone();
         Box::pin(async move {
             let id = SqlArg::Text(reservation.id.clone());
             let Some(target) = SqlRuntime::fetch_optional(
@@ -709,6 +714,7 @@ pub(super) async fn queue_read(
                             .upload_reason
                             .map(|reason| reason.as_str().to_owned()),
                     ),
+                    chosen,
                     SqlArg::Timestamp(optical_copy_expires_at(reservation.at)),
                     SqlArg::Timestamp(reservation.at),
                     id,
@@ -825,6 +831,8 @@ pub(super) async fn change_read(
             SqlArg::Bool(false),
             // A read that is ready stands in no other's place.
             SqlArg::Bool(change.read_phase == OpticalReadPhase::Ready),
+            // With the read taken back, the disc's own size counts again.
+            SqlArg::Bool(change.read_phase == OpticalReadPhase::None),
             SqlArg::Bool(change.release_reservation),
             SqlArg::Bool(paused),
             SqlArg::I64(i64::from(attempts.attempt)),
@@ -936,7 +944,7 @@ const NOTE_REPORT: &str = "UPDATE optical_imports SET reader_kind = {},
     readers_tried_json = {}, hashes_unverified = {}, read_detail = {},
     read_cause_json = {}, earlier_read_job_id = NULL, earlier_copy_mode = NULL,
     earlier_disc_place = NULL, earlier_upload_reason = NULL,
-    earlier_received_bytes = NULL, updated_at = {}
+    earlier_received_bytes = NULL, earlier_read_total_bytes = NULL, updated_at = {}
     WHERE read_job_id = {} AND state = 'open'
     RETURNING id, import_id";
 
@@ -1690,7 +1698,10 @@ fn decode(row: SqlRow, selection: bool) -> AppResult<OpticalImport> {
             .map(|cause| scryer_codec::json::from_str(&cause).map_err(|_| invalid("read cause")))
             .transpose()?,
         hashes_unverified: row.bool("hashes_unverified")?,
-        total_bytes: bytes("total_bytes")?,
+        total_bytes: match row.opt_i64("read_total_bytes")? {
+            Some(read) => u64::try_from(read).map_err(|_| invalid("read_total_bytes"))?,
+            None => bytes("total_bytes")?,
+        },
         reserved_bytes: bytes("reserved_bytes")?,
         received_bytes: bytes("received_bytes")?,
         reader_progress: match (
@@ -1843,6 +1854,11 @@ pub(crate) mod tests {
         "../../../../scryer/src/db/postgres/migrations/0451_optical_import_dialog.sql"
     );
 
+    const SQLITE_READ_SIZE: &str =
+        include_str!("../../../../scryer/src/db/migrations/0453_optical_read_size.sql");
+    const POSTGRES_READ_SIZE: &str =
+        include_str!("../../../../scryer/src/db/postgres/migrations/0453_optical_read_size.sql");
+
     const SQLITE_EARLIER_READ: &str =
         include_str!("../../../../scryer/src/db/migrations/0436_optical_earlier_read.sql");
     const SQLITE_MENU_FETCH: &str =
@@ -1876,6 +1892,7 @@ pub(crate) mod tests {
             SQLITE_EVIDENCE,
             SQLITE_READER_RUNNING,
             SQLITE_DIALOG,
+            SQLITE_READ_SIZE,
         ] {
             sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
                 .execute(pool)
@@ -1981,6 +1998,10 @@ pub(crate) mod tests {
             SQLITE_MENU_FETCH
         );
         assert_eq!(POSTGRES_DISC_EJECT, SQLITE_DISC_EJECT);
+        assert_eq!(
+            POSTGRES_READ_SIZE.replace("bigint", "INTEGER"),
+            SQLITE_READ_SIZE
+        );
         assert_eq!(
             POSTGRES_READER_PROGRESS.replace("bigint", "INTEGER"),
             SQLITE_READER_PROGRESS
@@ -2322,6 +2343,7 @@ pub(crate) mod tests {
                 quality_profile_id: "profile".into(),
                 copy_mode: OpticalCopyMode::WholeDisc,
                 disc_place: OpticalPlace::default(),
+                chosen_bytes: None,
                 required_bytes: 1,
                 held_bytes: 0,
                 free_bytes: 100,
@@ -2396,6 +2418,7 @@ pub(crate) mod tests {
                 quality_profile_id: "profile".into(),
                 copy_mode: OpticalCopyMode::WholeDisc,
                 disc_place,
+                chosen_bytes: None,
                 required_bytes: 1,
                 held_bytes: 0,
                 free_bytes: 100,
@@ -2494,6 +2517,7 @@ pub(crate) mod tests {
                 quality_profile_id: "profile".into(),
                 copy_mode: OpticalCopyMode::WholeDisc,
                 disc_place: OpticalPlace::default(),
+                chosen_bytes: None,
                 required_bytes: 1,
                 held_bytes: 0,
                 free_bytes: 100,
@@ -2848,7 +2872,7 @@ pub(crate) mod tests {
             sqlx::query(
                 "UPDATE optical_imports SET read_phase = 'ready', selection_phase = 'confirmed',
                  import_id = 'import-1', reader_kind = 'free_mkv', read_job_id = 'job-0',
-                 received_bytes = 700 WHERE id = 'disc'",
+                 received_bytes = 700, total_bytes = 49000 WHERE id = 'disc'",
             )
             .execute(&pool).await.unwrap();
             sqlx::query(
@@ -2872,6 +2896,7 @@ pub(crate) mod tests {
                         quality_profile_id: "profile".into(),
                         copy_mode: OpticalCopyMode::SelectedTitles,
                         disc_place: OpticalPlace::default(),
+                        chosen_bytes: Some(7700),
                         required_bytes: 1,
                 held_bytes: 0,
                         free_bytes: 100,
@@ -2883,6 +2908,8 @@ pub(crate) mod tests {
                 assert_eq!(queued, OpticalReadQueued::Queued);
                 let read = store.optical_import("disc").await.unwrap().unwrap();
                 assert_eq!(read.copy_mode, OpticalCopyMode::SelectedTitles);
+                // Not the disc's size: what the chosen titles take of it.
+                assert_eq!(read.total_bytes, 7700);
                 assert!(!read.earlier_read_kept);
             };
             let change = |job: &str, phase, code: Option<&str>| OpticalReadChange {
@@ -2910,6 +2937,7 @@ pub(crate) mod tests {
                 assert_eq!(read.copy_mode, OpticalCopyMode::WholeDisc);
                 assert_eq!(read.reader_kind, Some(OpticalReaderKind::FreeMkv));
                 assert_eq!((read.received_bytes, read.reserved_bytes), (700, 0));
+                assert_eq!(read.total_bytes, 49_000);
                 assert_eq!(read.attention_code.as_deref(), code);
                 assert_eq!(read.earlier_read_kept, code.is_some());
                 assert!(!read.hashes_unverified && read.unreadable_pending);
@@ -2987,6 +3015,7 @@ pub(crate) mod tests {
             }
             assert!(!store.optical_drive_busy("worker", "drive").await.unwrap());
             let read = store.optical_import("disc").await.unwrap().unwrap();
+            assert_eq!(read.total_bytes, 7700);
             assert_eq!(read.read_job_id.as_deref(), Some("job-5"));
             assert_eq!(read.reader_kind, Some(OpticalReaderKind::MakeMkv));
             assert!(!read.earlier_read_kept);
@@ -3005,6 +3034,34 @@ pub(crate) mod tests {
             assert!(store.unqueue_optical_read("disc", "job-6", now).await.unwrap());
             let read = store.optical_import("disc").await.unwrap().unwrap();
             assert_eq!((read.read_phase, read.read_job_id), (OpticalReadPhase::None, None));
+            assert_eq!(read.total_bytes, 49_000);
+            // Nor does one taken back once it was queued.
+            queue("job-7").await;
+            assert!(store.change_optical_read(&change("job-7", OpticalReadPhase::None, None)).await.unwrap());
+            let read = store.optical_import("disc").await.unwrap().unwrap();
+            assert_eq!((read.read_phase, read.total_bytes), (OpticalReadPhase::None, 49_000));
+            // A read of the whole disc after one of chosen titles is measured
+            // against the disc.
+            queue("job-8").await;
+            assert!(store.change_optical_read(&change("job-8", OpticalReadPhase::Failed, failed)).await.unwrap());
+            assert_eq!(store.optical_import("disc").await.unwrap().unwrap().total_bytes, 7700);
+            let whole = OpticalReadReservation {
+                id: "disc".into(),
+                job_id: "job-9".into(),
+                title_id: "title".into(),
+                library_id: "library".into(),
+                quality_profile_id: "profile".into(),
+                copy_mode: OpticalCopyMode::WholeDisc,
+                disc_place: OpticalPlace::default(),
+                chosen_bytes: None,
+                required_bytes: 1,
+                held_bytes: 0,
+                free_bytes: 100,
+                answers: None,
+                at: now,
+            };
+            assert_eq!(store.queue_optical_read(&whole).await.unwrap(), OpticalReadQueued::Queued);
+            assert_eq!(store.optical_import("disc").await.unwrap().unwrap().total_bytes, 49_000);
         })
         .await
         .expect("bounded");
@@ -3270,6 +3327,7 @@ pub(crate) mod tests {
                 quality_profile_id: "profile".into(),
                 copy_mode: OpticalCopyMode::WholeDisc,
                 disc_place: OpticalPlace::default(),
+                chosen_bytes: None,
                 required_bytes: required,
                 held_bytes: 0,
                 free_bytes: free,
@@ -3493,6 +3551,7 @@ pub(crate) mod tests {
                     quality_profile_id: format!("profile-{id}"),
                     copy_mode: OpticalCopyMode::WholeDisc,
                     disc_place: OpticalPlace::default(),
+                    chosen_bytes: None,
                     required_bytes: 1,
                 held_bytes: 0,
                     free_bytes: 100,
