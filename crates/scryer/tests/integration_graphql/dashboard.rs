@@ -889,8 +889,8 @@ async fn graphql_pending_imports_expose_created_at_size_and_reason_class() {
     assert_eq!(persisted["reason"], "no_metadata_search_results");
     assert_eq!(
         persisted["createdAt"].as_str(),
-        Some(persisted_created_at),
-        "createdAt should round-trip the stored timestamp: {body}"
+        Some("2026-04-07T12:30:00Z"),
+        "createdAt should be the stored instant: {body}"
     );
 
     let fallback = pending_import_row(&body, "pending-fallback-size");

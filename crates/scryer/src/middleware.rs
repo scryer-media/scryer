@@ -62,8 +62,9 @@ const X_FORWARDED_PROTO: &str = "x-forwarded-proto";
 // travel inline as base64, so this must stay well above the artifact ceiling.
 pub(crate) const GRAPHQL_MAX_MESSAGE_BYTES: usize = 64 * 1024 * 1024;
 
-/// How many values one JSON body or WebSocket message has at most.
-const GRAPHQL_MAX_JSON_VALUES: usize = 1_000_000;
+/// How many values one JSON body or WebSocket message has at most: the
+/// variables of a bulk edit of 100,000 items, at up to 100 values each.
+const GRAPHQL_MAX_JSON_VALUES: usize = 10_000_000;
 
 /// What the `/graphql` route accepts. A JSON body, and the JSON parts of a
 /// multipart one, are bounded like a WebSocket message. An uploaded file goes
