@@ -862,6 +862,7 @@ mod imported {
                 OpticalTitleNotOfferedReason::NavigationUnsupported
             );
             assert_eq!(title.navigation, [DvdNavigationWarning::CellNavigation]);
+            assert!(title.unsupported_causes.is_empty());
             assert!(
                 title
                     .duration_seconds
@@ -878,6 +879,82 @@ mod imported {
         assert_eq!(
             ask(None, Some("2")).await.unwrap_err().validation_reason(),
             Some(refusal::OpticalReason::CursorInvalid.code())
+        );
+    }
+
+    /// A Blu-ray's title says which of its clips' facts kept it from being
+    /// read, from the disc's navigation files alone.
+    #[tokio::test]
+    async fn a_long_bluray_title_that_cannot_be_read_says_why() {
+        use crate::optical::titles::tests::authored;
+        use scryer_media_types::UnsupportedTitleCause;
+        const LENGTH: u32 = 400 * 45_000;
+        let info = authored::clpi(32, LENGTH, &[(0, 0)]);
+        // The clip's audio track, declared MPEG-2 and French.
+        let declared = [5, 3, 0x31, b'f', b'r', b'a'];
+        let with_audio = |audio: [u8; 6]| {
+            let mut info = info.clone();
+            let at = info
+                .windows(declared.len())
+                .position(|bytes| bytes == declared)
+                .unwrap();
+            info[at..at + audio.len()].copy_from_slice(&audio);
+            info
+        };
+        let plays = |clips: &[&str]| {
+            let items: Vec<_> = clips.iter().map(|clip| (*clip, 0, LENGTH)).collect();
+            authored::mpls(&items)
+        };
+        let mut held = plays(&["00004"]);
+        // The still mode of its one play item.
+        held[52 + 29] = 1;
+        let clip = vec![0; 32 * 192];
+        let harness = inspected_with(&[
+            ("BDMV/CLIPINF/00001.clpi", info.clone()),
+            (
+                "BDMV/CLIPINF/00002.clpi",
+                with_audio([5, 3, 0x31, b'e', b'n', b'g']),
+            ),
+            (
+                "BDMV/CLIPINF/00003.clpi",
+                with_audio([5, 0x7f, 0x31, b'f', b'r', b'a']),
+            ),
+            ("BDMV/CLIPINF/00004.clpi", info.clone()),
+            ("BDMV/PLAYLIST/00001.mpls", plays(&["00001"])),
+            ("BDMV/PLAYLIST/00002.mpls", plays(&["00001", "00002"])),
+            ("BDMV/PLAYLIST/00003.mpls", plays(&["00001", "00003"])),
+            ("BDMV/PLAYLIST/00004.mpls", held),
+            ("BDMV/STREAM/00001.m2ts", clip.clone()),
+            ("BDMV/STREAM/00002.m2ts", clip.clone()),
+            ("BDMV/STREAM/00003.m2ts", clip.clone()),
+            ("BDMV/STREAM/00004.m2ts", clip),
+            ("BDMV/index.bdmv", b"INDX0300".to_vec()),
+        ]);
+        for_series(&harness, MediaFacet::Series).await;
+        let page = harness
+            .app
+            .optical_titles_not_offered(&harness.admin, IMPORT_ID, None, None, None)
+            .await
+            .unwrap();
+        let found: Vec<_> = page
+            .titles
+            .iter()
+            .map(|title| {
+                assert_eq!(title.reason, OpticalTitleNotOfferedReason::Unsupported);
+                assert!(title.navigation.is_empty());
+                (title.disc_title_id.as_str(), &title.unsupported_causes[..])
+            })
+            .collect();
+        assert_eq!(
+            found,
+            [
+                ("00002", &[UnsupportedTitleCause::ClipTracksDiffer][..]),
+                (
+                    "00003",
+                    &[UnsupportedTitleCause::ClipDescriptionUnusable][..]
+                ),
+                ("00004", &[UnsupportedTitleCause::HoldsOnStill][..]),
+            ]
         );
     }
 

@@ -18296,6 +18296,16 @@ const sr: LocaleDictionary = {
     "Овај наслов пушта исто што и други изабрани наслов. Изаберите један од њих.",
   "optical.refusal.titleUnsupported":
     "Scryer не може да копира овај наслов: читач диска није могао да опише његов садржај. Изоставите га.",
+  "optical.unsupportedCause.HOLDS_ON_STILL":
+    "Његов део се зауставља на статичној слици.",
+  "optical.unsupportedCause.CLIP_TRACKS_DIFFER":
+    "Немају сви његови клипови исте записе видеа, звука и титлова.",
+  "optical.unsupportedCause.CLIP_DESCRIPTION_UNUSABLE":
+    "Опис једног од његових клипова на диску није могао да се употреби.",
+  "optical.unsupportedCause.CLIP_FORMATS_DIFFER":
+    "Нису сви његови клипови у истом видео или аудио формату.",
+  "optical.unsupportedCause.CLIP_UNSUPPORTED":
+    "Један од његових клипова је у формату који Scryer не може да прочита.",
   "optical.refusal.titleNavigationUnsupported":
     "Scryer није могао да испрати како диск пушта овај наслов, па његов садржај није познат.",
   "optical.refusal.titleStill": "Овај наслов је статична слика.",

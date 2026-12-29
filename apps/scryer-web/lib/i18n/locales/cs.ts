@@ -18087,6 +18087,16 @@ const cs: LocaleDictionary = {
     "Tento titul přehrává totéž co jiný vybraný titul. Vyberte jen jeden z nich.",
   "optical.refusal.titleUnsupported":
     "Scryer tento titul nemůže zkopírovat: čtečka disku nedokázala popsat jeho obsah. Vynechte ho.",
+  "optical.unsupportedCause.HOLDS_ON_STILL":
+    "Jeho část se zastaví na statickém obrázku.",
+  "optical.unsupportedCause.CLIP_TRACKS_DIFFER":
+    "Jeho klipy nemají všechny stejné video, zvukové a titulkové stopy.",
+  "optical.unsupportedCause.CLIP_DESCRIPTION_UNUSABLE":
+    "Popis jednoho z jeho klipů na disku nebylo možné použít.",
+  "optical.unsupportedCause.CLIP_FORMATS_DIFFER":
+    "Jeho klipy nemají všechny stejný formát videa nebo zvuku.",
+  "optical.unsupportedCause.CLIP_UNSUPPORTED":
+    "Jeden z jeho klipů je ve formátu, který Scryer neumí přečíst.",
   "optical.refusal.titleNavigationUnsupported":
     "Scryer nedokázal sledovat, jak disk tento titul přehrává, takže jeho obsah není znám.",
   "optical.refusal.titleStill": "Tento titul je statický obrázek.",

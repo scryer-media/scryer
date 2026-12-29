@@ -18733,6 +18733,16 @@ const el: LocaleDictionary = {
     "Αυτός ο τίτλος αναπαράγει το ίδιο με έναν άλλο επιλεγμένο τίτλο. Επιλέξτε έναν από τους δύο.",
   "optical.refusal.titleUnsupported":
     "Το Scryer δεν μπορεί να αντιγράψει αυτόν τον τίτλο: ο αναγνώστης του δίσκου δεν μπόρεσε να περιγράψει το περιεχόμενό του. Παραλείψτε τον.",
+  "optical.unsupportedCause.HOLDS_ON_STILL":
+    "Μέρος του σταματά σε στατική εικόνα.",
+  "optical.unsupportedCause.CLIP_TRACKS_DIFFER":
+    "Τα κλιπ του δεν έχουν όλα τα ίδια κομμάτια βίντεο, ήχου και υποτίτλων.",
+  "optical.unsupportedCause.CLIP_DESCRIPTION_UNUSABLE":
+    "Η περιγραφή ενός από τα κλιπ του στον δίσκο δεν μπόρεσε να χρησιμοποιηθεί.",
+  "optical.unsupportedCause.CLIP_FORMATS_DIFFER":
+    "Τα κλιπ του δεν έχουν όλα την ίδια μορφή βίντεο ή ήχου.",
+  "optical.unsupportedCause.CLIP_UNSUPPORTED":
+    "Ένα από τα κλιπ του έχει μορφή που το Scryer δεν μπορεί να διαβάσει.",
   "optical.refusal.titleNavigationUnsupported":
     "Το Scryer δεν μπόρεσε να παρακολουθήσει πώς ο δίσκος αναπαράγει αυτόν τον τίτλο, οπότε το περιεχόμενό του δεν είναι γνωστό.",
   "optical.refusal.titleStill": "Αυτός ο τίτλος είναι μια στατική εικόνα.",

@@ -18395,6 +18395,16 @@ const nl: LocaleDictionary = {
     "Deze titel speelt hetzelfde af als een andere gekozen titel. Kies er één van.",
   "optical.refusal.titleUnsupported":
     "Scryer kan deze titel niet kopiëren: de schijflezer kon de inhoud niet beschrijven. Laat hem weg.",
+  "optical.unsupportedCause.HOLDS_ON_STILL":
+    "Een deel ervan stopt op een stilstaand beeld.",
+  "optical.unsupportedCause.CLIP_TRACKS_DIFFER":
+    "Niet alle clips hebben dezelfde video-, audio- en ondertitelsporen.",
+  "optical.unsupportedCause.CLIP_DESCRIPTION_UNUSABLE":
+    "De beschrijving van een van de clips op de schijf kon niet worden gebruikt.",
+  "optical.unsupportedCause.CLIP_FORMATS_DIFFER":
+    "Niet alle clips hebben hetzelfde video- of audioformaat.",
+  "optical.unsupportedCause.CLIP_UNSUPPORTED":
+    "Een van de clips heeft een formaat dat Scryer niet kan lezen.",
   "optical.refusal.titleNavigationUnsupported":
     "Scryer kon niet volgen hoe de schijf deze titel afspeelt, dus de inhoud is niet bekend.",
   "optical.refusal.titleStill": "Deze titel is een stilstaand beeld.",

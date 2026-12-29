@@ -2463,9 +2463,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     }
     // Why a re-sync left the timing alone adds SubtitleSyncSkipReasonValue:
     // 1609->1610.
+    // Why a disc title is unsupported adds MediaUnsupportedTitleCauseValue:
+    // 1610->1611.
     assert_eq!(
         public_types.len(),
-        1610,
+        1611,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2976,7 +2978,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"OpticalDiscKind"));
     // SubtitleSyncSkipReasonValue: 431->432.
     assert!(public_type_names.contains(&"SubtitleSyncSkipReasonValue"));
-    assert_eq!(kind_count("ENUM"), 432);
+    // MediaUnsupportedTitleCauseValue: 432->433.
+    assert!(public_type_names.contains(&"MediaUnsupportedTitleCauseValue"));
+    assert_eq!(kind_count("ENUM"), 433);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

@@ -18653,6 +18653,16 @@ const ro: LocaleDictionary = {
     "Acest titlu redă același lucru ca alt titlu ales. Alegeți unul dintre ele.",
   "optical.refusal.titleUnsupported":
     "Scryer nu poate copia acest titlu: cititorul discului nu i-a putut descrie conținutul. Lăsați-l deoparte.",
+  "optical.unsupportedCause.HOLDS_ON_STILL":
+    "O parte din el se oprește pe o imagine statică.",
+  "optical.unsupportedCause.CLIP_TRACKS_DIFFER":
+    "Nu toate clipurile sale au aceleași piste video, audio și de subtitrare.",
+  "optical.unsupportedCause.CLIP_DESCRIPTION_UNUSABLE":
+    "Descrierea de pe disc a unuia dintre clipurile sale nu a putut fi folosită.",
+  "optical.unsupportedCause.CLIP_FORMATS_DIFFER":
+    "Nu toate clipurile sale au același format video sau audio.",
+  "optical.unsupportedCause.CLIP_UNSUPPORTED":
+    "Unul dintre clipurile sale este într-un format pe care Scryer nu îl poate citi.",
   "optical.refusal.titleNavigationUnsupported":
     "Scryer nu a putut urmări cum redă discul acest titlu, așa că nu i se cunoaște conținutul.",
   "optical.refusal.titleStill": "Acest titlu este o imagine statică.",

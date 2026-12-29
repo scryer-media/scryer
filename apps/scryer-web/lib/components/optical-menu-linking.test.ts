@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test, { after, before } from "node:test";
 import { fileURLToPath } from "node:url";
+import { buildSchema, isEnumType } from "graphql";
 import {
   createElement,
   type ComponentType,
@@ -14,6 +16,7 @@ import en from "../i18n/locales/en.ts";
 import { opticalRefusalMessage } from "../utils/optical-error-message.ts";
 import { interpolate } from "../i18n/types.ts";
 import type { OpticalTitleNotOffered } from "../graphql/optical.ts";
+import type { MediaUnsupportedTitleCause } from "../types/media-analysis.ts";
 import type {
   DiscMenu,
   MenuButton,
@@ -551,12 +554,14 @@ const withheldTitles: OpticalTitleNotOffered[] = [
     discTitleId: "t2.5",
     reason: "OPTICAL_TITLE_NAVIGATION_UNSUPPORTED",
     navigation: ["PROGRAM_CHAIN_LOOP"],
+    unsupportedCauses: [],
     durationSeconds: 1500,
   },
   {
     discTitleId: "t4",
     reason: "OPTICAL_TITLE_STILL",
     navigation: [],
+    unsupportedCauses: [],
     durationSeconds: null,
   },
 ];
@@ -593,6 +598,52 @@ test("a title that is not offered is a row of the listing with its reason", () =
     for (const row of [loop, still]) {
       assert.doesNotMatch(row, /<(button|input|select)|role="(alert|status)"/);
     }
+  }
+});
+
+test("a title that cannot be read says why where the server names it", () => {
+  const reason = renderText(
+    opticalRefusalMessage("OPTICAL_TITLE_UNSUPPORTED", t),
+  );
+  const row = (...unsupportedCauses: MediaUnsupportedTitleCause[]) => {
+    const html = renderMapping([], {
+      withheld: [
+        {
+          discTitleId: "t9",
+          reason: "OPTICAL_TITLE_UNSUPPORTED",
+          navigation: [],
+          unsupportedCauses,
+          durationSeconds: 750,
+        },
+      ],
+    });
+    return element(html, "map-titles-withheld-t9", "tr");
+  };
+  const schema = buildSchema(
+    readFileSync(
+      new URL("../../../../api/graphql/schema.graphql", import.meta.url),
+      "utf8",
+    ),
+  );
+  const type = schema.getType("MediaUnsupportedTitleCauseValue");
+  assert.ok(isEnumType(type));
+  const generic = row();
+  assert.ok(generic.includes(reason));
+  const known = type
+    .getValues()
+    .map((value) => value.name as MediaUnsupportedTitleCause)
+    .filter((cause) => cause !== "UNKNOWN");
+  assert.equal(known.length, 5);
+  for (const cause of known) {
+    const sentence = en[
+      `optical.unsupportedCause.${cause}` as keyof typeof en
+    ] as string | undefined;
+    assert.ok(sentence, cause);
+    assert.ok(row(cause).includes(`${reason} ${renderText(sentence)}`), cause);
+  }
+  // Nothing but the reason for a cause without a name, or a later one.
+  for (const cause of ["UNKNOWN", "SOMETHING_LATER"]) {
+    assert.equal(row(cause as MediaUnsupportedTitleCause), generic, cause);
   }
 });
 

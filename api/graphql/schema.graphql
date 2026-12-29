@@ -23305,6 +23305,38 @@ type MediaStructuralDiagnosticsPayload {
 }
 
 """
+Why the disc reader could not describe what a disc title plays.
+"""
+enum MediaUnsupportedTitleCauseValue {
+	"""
+	Part of the title holds on a still, or until something is chosen.
+	"""
+	HOLDS_ON_STILL
+	"""
+	The disc does not list the same video, audio and subtitle tracks for
+	each of the title's clips.
+	"""
+	CLIP_TRACKS_DIFFER
+	"""
+	The disc's own description of one of the title's clips could not be
+	used: it is of a kind Scryer does not know, damaged or unreadable.
+	"""
+	CLIP_DESCRIPTION_UNUSABLE
+	"""
+	The streams found in the title's clips differ in format.
+	"""
+	CLIP_FORMATS_DIFFER
+	"""
+	One of the title's clips is in a format Scryer cannot describe.
+	"""
+	CLIP_UNSUPPORTED
+	"""
+	A cause this Scryer does not know.
+	"""
+	UNKNOWN
+}
+
+"""
 One member's list policy.
 """
 type MemberListPolicyPayload {
@@ -32952,6 +32984,11 @@ type OpticalTitleNotOffered {
 	but `OPTICAL_TITLE_NAVIGATION_UNSUPPORTED`.
 	"""
 	navigation: [MediaDvdNavigationWarningValue!]!
+	"""
+	Why Scryer cannot read what it plays; empty for any reason but
+	`OPTICAL_TITLE_UNSUPPORTED`.
+	"""
+	unsupportedCauses: [MediaUnsupportedTitleCauseValue!]!
 	"""
 	Its length in seconds; null for a title MakeMKV cannot deliver alone.
 	"""

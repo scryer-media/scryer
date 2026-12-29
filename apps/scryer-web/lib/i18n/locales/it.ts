@@ -18564,6 +18564,16 @@ const it: LocaleDictionary = {
     "Questo titolo riproduce lo stesso contenuto di un altro titolo scelto. Scegline uno.",
   "optical.refusal.titleUnsupported":
     "Scryer non può copiare questo titolo: il lettore del disco non è riuscito a descriverne il contenuto. Escludilo.",
+  "optical.unsupportedCause.HOLDS_ON_STILL":
+    "Una parte si ferma su un'immagine fissa.",
+  "optical.unsupportedCause.CLIP_TRACKS_DIFFER":
+    "I suoi clip non hanno tutti le stesse tracce video, audio e dei sottotitoli.",
+  "optical.unsupportedCause.CLIP_DESCRIPTION_UNUSABLE":
+    "Non è stato possibile usare la descrizione di uno dei suoi clip presente sul disco.",
+  "optical.unsupportedCause.CLIP_FORMATS_DIFFER":
+    "I suoi clip non hanno tutti lo stesso formato video o audio.",
+  "optical.unsupportedCause.CLIP_UNSUPPORTED":
+    "Uno dei suoi clip è in un formato che Scryer non può leggere.",
   "optical.refusal.titleNavigationUnsupported":
     "Scryer non è riuscito a seguire il modo in cui il disco riproduce questo titolo, quindi il suo contenuto non è noto.",
   "optical.refusal.titleStill": "Questo titolo è un'immagine fissa.",

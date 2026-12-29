@@ -18477,6 +18477,16 @@ const ru: LocaleDictionary = {
     "Этот заголовок воспроизводит то же, что и другой выбранный заголовок. Выберите один из них.",
   "optical.refusal.titleUnsupported":
     "Scryer не может скопировать этот заголовок: программа чтения диска не смогла описать его содержимое. Исключите его.",
+  "optical.unsupportedCause.HOLDS_ON_STILL":
+    "Его часть останавливается на неподвижном кадре.",
+  "optical.unsupportedCause.CLIP_TRACKS_DIFFER":
+    "Не у всех его клипов одинаковые дорожки видео, аудио и субтитров.",
+  "optical.unsupportedCause.CLIP_DESCRIPTION_UNUSABLE":
+    "Не удалось использовать описание одного из его клипов на диске.",
+  "optical.unsupportedCause.CLIP_FORMATS_DIFFER":
+    "Не все его клипы имеют одинаковый формат видео или аудио.",
+  "optical.unsupportedCause.CLIP_UNSUPPORTED":
+    "Один из его клипов имеет формат, который Scryer не может прочитать.",
   "optical.refusal.titleNavigationUnsupported":
     "Scryer не смог проследить, как диск воспроизводит этот заголовок, поэтому его содержимое неизвестно.",
   "optical.refusal.titleStill": "Этот заголовок — неподвижный кадр.",

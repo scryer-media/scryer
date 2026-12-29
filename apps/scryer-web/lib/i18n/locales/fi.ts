@@ -18265,6 +18265,16 @@ const fi: LocaleDictionary = {
     "Tämä nimike toistaa saman kuin toinen valittu nimike. Valitse niistä yksi.",
   "optical.refusal.titleUnsupported":
     "Scryer ei voi kopioida tätä nimikettä: levyn lukija ei pystynyt kuvaamaan sen sisältöä. Jätä se pois.",
+  "optical.unsupportedCause.HOLDS_ON_STILL":
+    "Osa siitä pysähtyy pysäytyskuvaan.",
+  "optical.unsupportedCause.CLIP_TRACKS_DIFFER":
+    "Sen kaikissa leikkeissä ei ole samoja video-, ääni- ja tekstitysraitoja.",
+  "optical.unsupportedCause.CLIP_DESCRIPTION_UNUSABLE":
+    "Levyn kuvausta yhdestä sen leikkeestä ei voitu käyttää.",
+  "optical.unsupportedCause.CLIP_FORMATS_DIFFER":
+    "Sen kaikki leikkeet eivät ole samassa video- tai äänimuodossa.",
+  "optical.unsupportedCause.CLIP_UNSUPPORTED":
+    "Yksi sen leikkeistä on muodossa, jota Scryer ei voi lukea.",
   "optical.refusal.titleNavigationUnsupported":
     "Scryer ei pystynyt seuraamaan, miten levy toistaa tämän nimikkeen, joten sen sisältöä ei tunneta.",
   "optical.refusal.titleStill": "Tämä nimike on pysäytyskuva.",

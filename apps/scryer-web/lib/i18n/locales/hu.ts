@@ -18352,6 +18352,15 @@ const hu: LocaleDictionary = {
     "Ez a cím ugyanazt játssza le, mint egy másik kiválasztott cím. Válasszon közülük egyet.",
   "optical.refusal.titleUnsupported":
     "A Scryer nem tudja másolni ezt a címet: a lemezolvasó nem tudta leírni a tartalmát. Hagyja ki.",
+  "optical.unsupportedCause.HOLDS_ON_STILL": "Egy része állóképen megáll.",
+  "optical.unsupportedCause.CLIP_TRACKS_DIFFER":
+    "Nem minden klipjében azonosak a videó-, hang- és feliratsávok.",
+  "optical.unsupportedCause.CLIP_DESCRIPTION_UNUSABLE":
+    "Az egyik klipjének a lemezen lévő leírása nem volt használható.",
+  "optical.unsupportedCause.CLIP_FORMATS_DIFFER":
+    "Nem minden klipje azonos videó- vagy hangformátumú.",
+  "optical.unsupportedCause.CLIP_UNSUPPORTED":
+    "Az egyik klipje olyan formátumú, amelyet a Scryer nem tud olvasni.",
   "optical.refusal.titleNavigationUnsupported":
     "A Scryer nem tudta követni, hogyan játssza le a lemez ezt a címet, ezért a tartalma nem ismert.",
   "optical.refusal.titleStill": "Ez a cím egy állókép.",

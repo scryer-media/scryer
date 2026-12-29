@@ -54,12 +54,14 @@ test("the titles Scryer leaves out are told apart, each reason translated", () =
     discTitleId: String(index + 1),
     reason,
     navigation: [],
+    unsupportedCauses: [],
     durationSeconds: 3376,
   }));
   const reader = {
     discTitleId: "9",
     reason: "OPTICAL_TITLE_PART_OF_CLIP",
     navigation: [],
+    unsupportedCauses: [],
     durationSeconds: null,
   } as const;
   assert.deepEqual(opticalTitlesWithheld([...withheld, reader]), withheld);

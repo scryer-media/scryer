@@ -13,7 +13,7 @@
 use std::path::{Path, PathBuf};
 
 use scryer_domain::{OpticalCopyMode, OpticalHeldCopy, OpticalTitleReason};
-use scryer_media_types::DvdNavigationWarning;
+use scryer_media_types::{DvdNavigationWarning, UnsupportedTitleCause};
 use scryer_transcode_link::titles::{TitleScan, TitleUnmapped};
 use serde::{Deserialize, Serialize};
 
@@ -115,6 +115,9 @@ pub struct OpticalTitleNotOffered {
     /// What of its navigation Scryer could not follow, each once; empty for
     /// any reason but [`OpticalTitleNotOfferedReason::NavigationUnsupported`].
     pub navigation: Vec<DvdNavigationWarning>,
+    /// Why the disc reader could not describe it, each once; empty for any
+    /// reason but [`OpticalTitleNotOfferedReason::Unsupported`].
+    pub unsupported_causes: Vec<UnsupportedTitleCause>,
     /// Known for a title the inspection withholds.
     pub duration_seconds: Option<f64>,
 }
@@ -829,6 +832,7 @@ mod scan {
                             disc_title_id,
                             reason: OpticalTitleNotOfferedReason::Reader(reason),
                             navigation: Vec::new(),
+                            unsupported_causes: Vec::new(),
                             duration_seconds: None,
                         }),
                 );
@@ -951,6 +955,7 @@ mod scan {
                 .filter(|(title, _)| listed.insert(title.id.as_str()))
                 .map(|(title, why)| {
                     let mut navigation = Vec::new();
+                    let mut unsupported_causes = Vec::new();
                     let reason = match why {
                         TitleWithheld::Unsupported => {
                             for warning in DvdNavigationWarning::of(title) {
@@ -959,6 +964,7 @@ mod scan {
                                 }
                             }
                             if navigation.is_empty() {
+                                unsupported_causes = UnsupportedTitleCause::of(title);
                                 OpticalTitleNotOfferedReason::Unsupported
                             } else {
                                 OpticalTitleNotOfferedReason::NavigationUnsupported
@@ -971,6 +977,7 @@ mod scan {
                         disc_title_id: title.id.clone(),
                         reason,
                         navigation,
+                        unsupported_causes,
                         duration_seconds: title.duration_seconds,
                     }
                 })

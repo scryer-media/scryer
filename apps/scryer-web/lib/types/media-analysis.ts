@@ -50,6 +50,15 @@ export type MediaDvdNavigationWarning =
   | "INTERLEAVED_ANGLES"
   | "CELL_NAVIGATION";
 
+/** Why the disc reader could not describe what a disc title plays. */
+export type MediaUnsupportedTitleCause =
+  | "HOLDS_ON_STILL"
+  | "CLIP_TRACKS_DIFFER"
+  | "CLIP_DESCRIPTION_UNUSABLE"
+  | "CLIP_FORMATS_DIFFER"
+  | "CLIP_UNSUPPORTED"
+  | "UNKNOWN";
+
 export type MediaProbeWarning = {
   code: string;
   message: string;

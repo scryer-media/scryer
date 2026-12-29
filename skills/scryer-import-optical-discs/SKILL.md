@@ -202,7 +202,12 @@ then, and `discUploadReason` is null.
      long which are left out, each with a `reason` and `durationSeconds`:
      `OPTICAL_TITLE_NAVIGATION_UNSUPPORTED` (Scryer cannot follow what
      `navigation` names, so it does not know what the title plays),
-     `OPTICAL_TITLE_UNSUPPORTED`, `OPTICAL_TITLE_STILL` or
+     `OPTICAL_TITLE_UNSUPPORTED` (the disc reader could not describe it, for
+     what `unsupportedCauses` names: `CLIP_TRACKS_DIFFER`, its clips do not
+     all have the same tracks; `CLIP_FORMATS_DIFFER`, nor the same format;
+     `CLIP_DESCRIPTION_UNUSABLE`, the disc's description of a clip is of an
+     unknown kind, damaged or unreadable; `CLIP_UNSUPPORTED`, a clip's
+     format; `HOLDS_ON_STILL`; or `UNKNOWN`), `OPTICAL_TITLE_STILL` or
      `OPTICAL_TITLE_REPEATS_CLIP`. When an episode seems to be missing,
      tell the operator about these; they cannot be chosen. A title whose
      length the disc does not give is in neither list.

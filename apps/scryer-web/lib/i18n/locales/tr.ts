@@ -18023,6 +18023,16 @@ const tr: LocaleDictionary = {
     "Bu başlık seçilen başka bir başlıkla aynı şeyi oynatır. Bunlardan birini seçin.",
   "optical.refusal.titleUnsupported":
     "Scryer bu başlığı kopyalayamaz: disk okuyucu içeriğini tanımlayamadı. Bunu dışarıda bırakın.",
+  "optical.unsupportedCause.HOLDS_ON_STILL":
+    "Bir kısmı durağan bir görüntüde duruyor.",
+  "optical.unsupportedCause.CLIP_TRACKS_DIFFER":
+    "Kliplerinin tümünde aynı video, ses ve altyazı parçaları yok.",
+  "optical.unsupportedCause.CLIP_DESCRIPTION_UNUSABLE":
+    "Diskin, kliplerinden birine ait açıklaması kullanılamadı.",
+  "optical.unsupportedCause.CLIP_FORMATS_DIFFER":
+    "Kliplerinin tümü aynı video veya ses biçiminde değil.",
+  "optical.unsupportedCause.CLIP_UNSUPPORTED":
+    "Kliplerinden biri Scryer'ın okuyamadığı bir biçimde.",
   "optical.refusal.titleNavigationUnsupported":
     "Scryer, diskin bu başlığı nasıl oynattığını izleyemedi, bu yüzden içeriği bilinmiyor.",
   "optical.refusal.titleStill": "Bu başlık bir durağan görüntü.",

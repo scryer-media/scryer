@@ -16452,6 +16452,15 @@ const zh_CN: LocaleDictionary = {
     "此标题播放的内容与另一个选中的标题相同。请只选择其中一个。",
   "optical.refusal.titleUnsupported":
     "Scryer 无法复制此标题：光盘读取器无法识别其内容。请不要选择它。",
+  "optical.unsupportedCause.HOLDS_ON_STILL": "其中一部分会停在静止画面。",
+  "optical.unsupportedCause.CLIP_TRACKS_DIFFER":
+    "它的各个片段的视频、音频和字幕轨道不完全相同。",
+  "optical.unsupportedCause.CLIP_DESCRIPTION_UNUSABLE":
+    "光盘上对其中一个片段的描述无法使用。",
+  "optical.unsupportedCause.CLIP_FORMATS_DIFFER":
+    "它的各个片段的视频或音频格式不完全相同。",
+  "optical.unsupportedCause.CLIP_UNSUPPORTED":
+    "其中一个片段的格式 Scryer 无法读取。",
   "optical.refusal.titleNavigationUnsupported":
     "Scryer 无法跟踪光盘如何播放此标题，因此无法得知其内容。",
   "optical.refusal.titleStill": "此标题是静止画面。",
