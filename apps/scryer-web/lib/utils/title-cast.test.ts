@@ -128,6 +128,28 @@ test("live-action actor rows stay on the main rail and produce no dub rail", () 
   assert.deepEqual(titleCastDubCredits(credits), []);
 });
 
+test("the main rail lists the cast without the crew, each person once", () => {
+  const credits = [
+    credit({ kind: "director", personName: "Sample Director" }),
+    credit({ kind: "writer", personName: "Sample Director" }),
+    credit({ kind: "composer", personName: "Sample Composer" }),
+    credit({ personName: "Support", character: "Second", billingOrder: 2 }),
+    credit({ personName: "Lead", character: "Twin", billingOrder: 3 }),
+    credit({ personName: "Lead", character: "Hero", billingOrder: 1 }),
+  ];
+
+  assert.deepEqual(
+    titleCastOriginalCredits(credits).map((entry) => [
+      entry.personName,
+      entry.character,
+    ]),
+    [
+      ["Lead", "Hero"],
+      ["Support", "Second"],
+    ],
+  );
+});
+
 test("each rail caps independently at the display limit", () => {
   const many = Array.from({ length: 40 }, (_, index) => [
     credit({
