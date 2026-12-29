@@ -701,35 +701,4 @@ mod tests {
             assert_eq!(refused(disc, &all, Some(DvdCss)), unavailable, "{disc:?}");
         }
     }
-
-    /// Chosen titles of a DVD are read by MakeMKV alone only where libdvdcss
-    /// does not read the disc first, or the operator named MakeMKV.
-    #[tokio::test]
-    async fn a_dvd_libdvdcss_reads_is_read_whole() {
-        use scryer_domain::OpticalCopyMode::{SelectedTitles, WholeDisc};
-        use scryer_transcode_link::checkin::ReaderKind;
-        let dvdcss = (ReaderKind::DvdCss, ReaderMissing::None);
-        let makemkv = (ReaderKind::MakeMkv, ReaderMissing::None);
-        let mode = async |disc, readers: &[_], choice| {
-            let (h, mut row) = reporting(disc, readers);
-            for worker in h.link.optical.lock().unwrap().iter_mut() {
-                for reader in worker.optical.iter_mut().flat_map(|o| o.readers.iter_mut()) {
-                    reader.title_read = reader.kind == ReaderKind::MakeMkv;
-                }
-            }
-            row.copy_mode = SelectedTitles;
-            row.reader_choice = choice;
-            h.app.optical_read_mode(&row, None, &[]).await.unwrap()
-        };
-        let dvd = OpticalDiscType::Dvd;
-        assert_eq!(mode(dvd, &[makemkv], None).await, SelectedTitles);
-        assert_eq!(mode(dvd, &[makemkv, dvdcss], None).await, WholeDisc);
-        let named = Some(OpticalReaderKind::MakeMkv);
-        assert_eq!(mode(dvd, &[makemkv, dvdcss], named).await, SelectedTitles);
-        let blu_ray = OpticalDiscType::BluRay;
-        assert_eq!(
-            mode(blu_ray, &[makemkv, dvdcss], None).await,
-            SelectedTitles
-        );
-    }
 }

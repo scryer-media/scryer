@@ -649,8 +649,7 @@ impl AppUseCase {
     /// ([`super::chosen_titles::copy_mode_for`]). A start that names no
     /// titles goes on as the import was read before, and reads the whole disc
     /// the first time. FreeMKV and libdvdcss, when the operator chose one for
-    /// the disc, read only whole discs, and so does libdvdcss as the first
-    /// reader of a DVD.
+    /// the disc, read only whole discs.
     pub(crate) async fn optical_read_mode(
         &self,
         row: &OpticalImport,
@@ -666,12 +665,7 @@ impl AppUseCase {
             }
             Some(OpticalCopyMode::WholeDisc) => Ok(OpticalCopyMode::WholeDisc),
             None => {
-                // A DVD its worker reads with libdvdcss is read whole by
-                // it, unless the operator named another reader.
-                let by_dvdcss = row.reader_choice.is_none()
-                    && self.optical_reads_with_dvdcss(&row.worker_id, row.disc_type);
-                let available = !by_dvdcss
-                    && self.optical_reads_titles_alone(row)
+                let available = self.optical_reads_titles_alone(row)
                     && row.reader_choice.is_none_or(reads_titles_alone);
                 if !available {
                     return Ok(OpticalCopyMode::WholeDisc);
