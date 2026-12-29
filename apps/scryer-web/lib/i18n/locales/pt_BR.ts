@@ -18064,7 +18064,6 @@ const pt_BR: LocaleDictionary = {
     "Importe filmes e episódios de discos Blu-ray e DVD na unidade de um worker de transcodificação.",
   "optical.settings.needsPermission":
     "Somente administradores que gerenciam as configurações do sistema podem alterar as configurações de discos ópticos.",
-  "optical.settings.saved": "Configurações de discos ópticos salvas.",
   "optical.settings.enabled": "Importar de discos ópticos",
   "optical.settings.enabledHelp":
     "Enquanto estiver desativado, nenhuma unidade é listada e nenhum disco pode ser lido.",

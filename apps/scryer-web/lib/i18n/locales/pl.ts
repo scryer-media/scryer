@@ -18009,7 +18009,6 @@ const pl: LocaleDictionary = {
     "Importuj filmy i odcinki z płyt Blu-ray i DVD w napędzie procesu roboczego transkodowania.",
   "optical.settings.needsPermission":
     "Ustawienia dysków optycznych mogą zmieniać tylko administratorzy zarządzający ustawieniami systemu.",
-  "optical.settings.saved": "Zapisano ustawienia dysków optycznych.",
   "optical.settings.enabled": "Importuj z dysków optycznych",
   "optical.settings.enabledHelp":
     "Gdy ta opcja jest wyłączona, żaden napęd nie jest wyświetlany i nie można odczytać żadnej płyty.",

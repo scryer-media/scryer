@@ -17850,7 +17850,6 @@ const da: LocaleDictionary = {
     "Importér film og afsnit fra Blu-ray- og dvd-diske i drevet på en transkodnings-worker.",
   "optical.settings.needsPermission":
     "Kun administratorer, der administrerer systemindstillinger, kan ændre indstillingerne for optiske diske.",
-  "optical.settings.saved": "Indstillinger for optiske diske gemt.",
   "optical.settings.enabled": "Importér fra optiske diske",
   "optical.settings.enabledHelp":
     "Så længe det er slået fra, vises intet drev, og ingen disk kan læses.",

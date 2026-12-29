@@ -17912,7 +17912,6 @@ const hu: LocaleDictionary = {
     "Filmek és epizódok importálása Blu-ray és DVD lemezekről egy átkódoló feldolgozó meghajtójából.",
   "optical.settings.needsPermission":
     "Az optikai lemezek beállításait csak a rendszerbeállításokat kezelő rendszergazdák módosíthatják.",
-  "optical.settings.saved": "Az optikai lemezek beállításai mentve.",
   "optical.settings.enabled": "Importálás optikai lemezekről",
   "optical.settings.enabledHelp":
     "Amíg ki van kapcsolva, egy meghajtó sem jelenik meg, és lemez sem olvasható.",

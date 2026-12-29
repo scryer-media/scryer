@@ -17912,7 +17912,6 @@ const sv: LocaleDictionary = {
     "Importera filmer och avsnitt från Blu-ray- och dvd-skivor i enheten på en omkodningsarbetare.",
   "optical.settings.needsPermission":
     "Endast administratörer som hanterar systeminställningar kan ändra inställningarna för optiska skivor.",
-  "optical.settings.saved": "Inställningarna för optiska skivor har sparats.",
   "optical.settings.enabled": "Importera från optiska skivor",
   "optical.settings.enabledHelp":
     "Så länge detta är avstängt visas ingen enhet och ingen skiva kan läsas.",

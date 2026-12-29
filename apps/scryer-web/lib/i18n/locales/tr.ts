@@ -17598,7 +17598,6 @@ const tr: LocaleDictionary = {
     "Bir dönüştürme çalışanının sürücüsündeki Blu-ray ve DVD disklerden film ve bölüm içe aktarın.",
   "optical.settings.needsPermission":
     "Optik disk ayarlarını yalnızca sistem ayarlarını yöneten yöneticiler değiştirebilir.",
-  "optical.settings.saved": "Optik disk ayarları kaydedildi.",
   "optical.settings.enabled": "Optik disklerden içe aktar",
   "optical.settings.enabledHelp":
     "Kapalıyken hiçbir sürücü listelenmez ve hiçbir disk okunamaz.",

@@ -141,7 +141,6 @@ export function OpticalSettingsPane({
         .toPromise();
       if (error) throw error;
       if (data?.updateOpticalSettings) setSettings(data.updateOpticalSettings);
-      setGlobalStatus(t("optical.settings.saved"), { level: "SUCCESS" });
     } catch (error) {
       setSettings(before);
       setGlobalStatus(

@@ -17953,7 +17953,6 @@ const nl: LocaleDictionary = {
     "Importeer films en afleveringen van Blu-ray- en dvd-schijven in het station van een transcodeerworker.",
   "optical.settings.needsPermission":
     "Alleen beheerders die systeeminstellingen beheren, kunnen de instellingen voor optische schijven wijzigen.",
-  "optical.settings.saved": "Instellingen voor optische schijven opgeslagen.",
   "optical.settings.enabled": "Importeren van optische schijven",
   "optical.settings.enabledHelp":
     "Zolang dit uit staat, wordt geen station getoond en kan geen schijf worden gelezen.",

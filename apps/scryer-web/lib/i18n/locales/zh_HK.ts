@@ -16105,7 +16105,6 @@ const zh_HK: LocaleDictionary = {
     "從轉碼工作節點光碟機中的藍光及 DVD 光碟導入電影和劇集。",
   "optical.settings.needsPermission":
     "只有管理系統設定的管理員才可更改光碟設定。",
-  "optical.settings.saved": "光碟設定已儲存。",
   "optical.settings.enabled": "從光碟導入",
   "optical.settings.enabledHelp":
     "關閉時不會列出任何光碟機，亦無法讀取任何光碟。",

@@ -18120,7 +18120,6 @@ const de: LocaleDictionary = {
     "Filme und Episoden von Blu-ray- und DVD-Discs im Laufwerk eines Transkodierungs-Workers importieren.",
   "optical.settings.needsPermission":
     "Nur Administratoren, die Systemeinstellungen verwalten, können die Einstellungen für optische Discs ändern.",
-  "optical.settings.saved": "Einstellungen für optische Discs gespeichert.",
   "optical.settings.enabled": "Von optischen Discs importieren",
   "optical.settings.enabledHelp":
     "Solange dies aus ist, wird kein Laufwerk angezeigt und keine Disc gelesen.",
