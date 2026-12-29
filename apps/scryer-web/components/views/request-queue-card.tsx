@@ -1,7 +1,7 @@
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import { Check, Clock, ShieldX, X, type LucideIcon } from "lucide-react";
 
-import { TitlePoster } from "@/components/title-poster";
+import { TitlePosterSlot } from "@/components/title-poster-slot";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { MediaRequestRecord } from "@/lib/types/titles";
 import { cn } from "@/lib/utils";
@@ -51,18 +51,17 @@ export function RequestQueueCard({
         {/* On phones the poster is a thumbnail beside the heading block. */}
         <div className="flex w-full shrink-0 items-center justify-center p-4 max-sm:absolute max-sm:start-3 max-sm:top-3 max-sm:w-auto max-sm:p-0 sm:w-[236px] sm:pr-0">
           <div className="aspect-[2/3] w-[200px] shrink-0 max-sm:w-20 overflow-hidden rounded-[9px] border border-[#2a3556] bg-[var(--scry-inset)] shadow-[0_8px_22px_rgba(0,0,0,0.5)]">
-            {posterUrl ? (
-              <TitlePoster
-                src={posterUrl}
-                alt={t("media.posterAlt", { name: title })}
-                className="h-full w-full object-cover"
-                loading="lazy"
-              />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center text-xs text-[var(--scry-muted3)]">
-                {t("label.noArt")}
-              </div>
-            )}
+            <TitlePosterSlot
+              src={posterUrl}
+              // A row's artwork is settled: none is on its way to wait for.
+              metadataFetchedAt=""
+              alt={t("media.posterAlt", { name: title })}
+              className="h-full w-full object-cover"
+              placeholderClassName="flex h-full w-full items-center justify-center text-xs text-[var(--scry-muted3)]"
+              emptyLabel={t("label.noArt")}
+              fallbackTitle={title}
+              loading="lazy"
+            />
           </div>
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 max-sm:gap-3 max-sm:p-3 max-sm:[&>:first-child]:min-h-[120px] max-sm:[&>:first-child]:ps-[92px] sm:p-5">
