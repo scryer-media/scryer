@@ -10,6 +10,8 @@
 //! `scryer:payload/archive@1.0.0` beside it opens a held archive with the
 //! extraction service of the family's [`HostServices`].
 
+use std::sync::Arc;
+
 use bytes::Bytes;
 use scryer_application::{AppError, AppResult};
 use scryer_plugin_sdk::{ArchivePluginFormat, PluginDescriptor};
@@ -18,7 +20,7 @@ use wasmtime::component::{Accessor, HasData, Linker};
 use super::component_host::ComponentHost;
 use super::guest_http;
 use super::held_payload::{
-    ComposedHead, ComposedHttpError, GuestBodyPart, HeldPayloads, PayloadError,
+    ComposedHead, ComposedHttpError, GuestBodyPart, HeldPayloads, HeldReservation, PayloadError,
 };
 use super::host_services::{
     ArchiveRefusal, ArchiveToExtract, HeldExtractError, HostServices, MAX_ARCHIVE_RESPONSE_FILES,
@@ -112,24 +114,32 @@ impl PayloadEgress {
         payloads: &HeldPayloads,
         mut head: ComposedHead,
         parts: Vec<GuestBodyPart>,
-        max_response_bytes: usize,
+        room: &Arc<HeldReservation>,
     ) -> Result<HeldAnswer, ComposedHttpError> {
+        let max_response_bytes = room.bytes();
         match self {
-            Self::Services(host) => guest_http::dispatch_composed_http_request(
-                host,
-                payloads,
-                head,
-                parts,
-                move |host, request, body| {
-                    host.exchange(request, body, Some(max_response_bytes as u64))
-                },
-            )
-            .await
-            .map(|response| HeldAnswer {
-                status: response.status,
-                headers: response.headers.into_iter().collect(),
-                body: response.body,
-            }),
+            Self::Services(host) => {
+                // The request runs on a thread of its own, which goes on
+                // receiving when the guest gives the request up.
+                let receiving = Arc::clone(room);
+                guest_http::dispatch_composed_http_request(
+                    host,
+                    payloads,
+                    head,
+                    parts,
+                    move |host, request, body| {
+                        let answer = host.exchange(request, body, Some(max_response_bytes as u64));
+                        drop(receiving);
+                        answer
+                    },
+                )
+                .await
+                .map(|response| HeldAnswer {
+                    status: response.status,
+                    headers: response.headers.into_iter().collect(),
+                    body: response.body,
+                })
+            }
             Self::Indexer(host) => {
                 let body = head.compose_body(payloads, parts)?;
                 host.http_held(head, body, max_response_bytes)
@@ -147,21 +157,28 @@ impl HeldAccess {
         request: held::HttpRequest,
     ) -> Result<held::HttpResponse, held::HttpError> {
         // Refused before anything is sent when the answer has no place to go.
-        let room = self
-            .payloads
+        self.payloads
             .room()
             .map_err(|error| held::HttpError::Payload(payload_error(error)))?;
-        let limit = self
+        let wanted = self
             .egress
             .max_response_bytes()
             .map_err(|kind| transport_error(kind, 0))?
-            .min(room)
             .min(
                 request
                     .max_response_bytes
                     .and_then(|max| usize::try_from(max).ok())
                     .unwrap_or(usize::MAX),
             );
+        // A guest may have several requests in flight. Each takes its room
+        // before it is sent, so their answers fit together.
+        let room = Arc::new(
+            self.payloads
+                .reserve(wanted)
+                .await
+                .map_err(|error| held::HttpError::Payload(payload_error(error)))?,
+        );
+        let limit = room.bytes();
         let parts = request
             .body
             .into_iter()
@@ -182,7 +199,7 @@ impl HeldAccess {
         };
         let answer = self
             .egress
-            .send(&self.payloads, head, parts, limit)
+            .send(&self.payloads, head, parts, &room)
             .await
             .map_err(|error| match error {
                 ComposedHttpError::Payload(error) => held::HttpError::Payload(payload_error(error)),
@@ -196,9 +213,8 @@ impl HeldAccess {
                 ComposedHttpError::Transport(kind) => transport_error(kind, limit),
             })?;
         let length = answer.body.len() as u64;
-        let body = self
-            .payloads
-            .supply(answer.body)
+        let body = room
+            .hold(answer.body)
             .map_err(|error| held::HttpError::Payload(payload_error(error)))?;
         Ok(held::HttpResponse {
             status: answer.status,
@@ -372,5 +388,56 @@ impl<T: Send + 'static> archive::HostWithStore<T> for ArchiveInterface {
     ) -> Result<Vec<archive::ExtractedFile>, archive::ExtractError> {
         let access = accessor.with(|mut access| access.get());
         access.extract(request).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+    use std::time::Duration;
+
+    use wiremock::matchers::method;
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    use super::*;
+
+    /// Two answers that each fit alone and not together: the second request
+    /// is only allowed what the first one left.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn requests_in_flight_together_share_the_room_that_is_left() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(vec![7; 60]))
+            .mount(&server)
+            .await;
+        let access = HeldAccess {
+            payloads: HeldPayloads::open(100),
+            egress: PayloadEgress::Services(HostServices::with_archive_provider(
+                "fixture".to_string(),
+                BTreeMap::new(),
+                vec!["127.0.0.1".to_string()],
+                scryer_outbound_http::PluginEgressPolicy::default(),
+                Duration::from_mins(5),
+                None,
+                None,
+            )),
+        };
+        let get = || held::HttpRequest {
+            method: "GET".to_string(),
+            url: server.uri(),
+            headers: Vec::new(),
+            body: Vec::new(),
+            max_response_bytes: Some(90),
+        };
+        let (first, second) = tokio::time::timeout(Duration::from_mins(5), async {
+            tokio::join!(access.exchange(get()), access.exchange(get()))
+        })
+        .await
+        .expect("both requests end");
+        assert_eq!(first.expect("the first answer fits").length, 60);
+        assert!(
+            matches!(second, Err(held::HttpError::ResponseTooLarge(40))),
+            "{second:?}"
+        );
     }
 }
