@@ -844,7 +844,8 @@ export function DashboardGrid({
           data-slot="dashboard-edit-toolbar"
           className="sticky top-0 z-20 flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-[var(--scry-accent)] bg-[var(--scry-bg)] px-3 py-2 shadow-sm"
         >
-          <span className="flex min-w-0 flex-1 flex-col">
+          {/* On a phone the text has its own line above the buttons. */}
+          <span className="flex min-w-0 flex-1 flex-col max-sm:basis-full">
             <span className="text-[12px] font-semibold text-[var(--scry-ink2)]">
               {t("dashboard.layout.editing")}
             </span>
