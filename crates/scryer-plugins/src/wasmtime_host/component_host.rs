@@ -2247,16 +2247,28 @@ impl FamilyRuntime<IndexerFamily> {
         host: &ComponentHost,
     ) -> Result<ComponentActor, ComponentLoadError> {
         let rows = RowInbox::new(self.bound.streams_rows);
+        // The same budget the store's epoch deadline starts with just below. A
+        // start function that waits, on a timer for one, reaches no epoch
+        // check, so the wait is ended here.
+        let deadline = std::time::Instant::now() + host.inner.timeout;
         let mut store = host.new_store(self.module.component.engine(), rows);
         let plugin = match &self.bound.exports {
-            IndexerExports::V1_0(instance_pre) => instance_pre
-                .instantiate_async(&mut store)
+            IndexerExports::V1_0(instance_pre) => {
+                crate::wasmtime_host::deadline::end_waiting_guest(
+                    deadline,
+                    instance_pre.instantiate_async(&mut store),
+                )
                 .await
-                .map(ComponentPlugin::V1_0),
-            IndexerExports::V1_1(instance_pre) => instance_pre
-                .instantiate_async(&mut store)
+                .map(ComponentPlugin::V1_0)
+            }
+            IndexerExports::V1_1(instance_pre) => {
+                crate::wasmtime_host::deadline::end_waiting_guest(
+                    deadline,
+                    instance_pre.instantiate_async(&mut store),
+                )
                 .await
-                .map(ComponentPlugin::V1_1),
+                .map(ComponentPlugin::V1_1)
+            }
         }
         .map_err(|error| HostLoadError::Instantiate {
             family: IndexerFamily::FLAVOR,
@@ -2273,7 +2285,9 @@ enum ComponentPlugin {
 
 /// A component instance is retained per configured indexer. The adapter owns
 /// its serialization and deliberately drops this whole value on cancellation,
-/// timeout, or trap; that drops outstanding component HTTP futures too.
+/// timeout, trap, or a call its caller abandoned; that drops outstanding
+/// component HTTP futures too. Dropping the future of a call does not end the
+/// guest task behind it: only dropping this value does.
 pub(crate) struct ComponentActor {
     store: Store<ComponentCtx>,
     plugin: ComponentPlugin,

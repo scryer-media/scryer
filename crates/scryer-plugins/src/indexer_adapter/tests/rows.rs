@@ -411,6 +411,101 @@ async fn a_cancelled_search_makes_the_guest_stop() {
     );
 }
 
+/// Polls `call` until its guest waits at the gate, and then drops it: what a
+/// caller does whose own deadline passes first.
+async fn abandon_at_the_gate<T>(client: &WasmIndexerClient, call: impl Future<Output = T>) {
+    let mut call = std::pin::pin!(call);
+    let waiting = async {
+        while !client
+            .component
+            .host
+            .state_snapshot()
+            .contains_key("waiting")
+        {
+            tokio::task::yield_now().await;
+        }
+    };
+    tokio::time::timeout(DEADLINE, async {
+        tokio::select! {
+            _ = &mut call => panic!("a gated call does not answer"),
+            () = waiting => {}
+        }
+    })
+    .await
+    .expect("the guest reaches the gate");
+}
+
+/// The rows an abandoned search would still send belong to nobody. The guest of
+/// the second search lets the first one go on, if that is still there.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_search_never_meets_an_abandoned_one() {
+    for (query, titles) in [
+        (
+            "beside releases 3",
+            vec![release_title(0), release_title(1), release_title(2)],
+        ),
+        ("beside releases 0", Vec::new()),
+    ] {
+        let client = client(STREAM);
+        // The instance is one that has served a call and was kept.
+        search(&client, "releases 1").await.expect("the search");
+        assert!(client.component.actor.lock().await.is_some());
+
+        abandon_at_the_gate(&client, search(&client, "gated releases 2")).await;
+        assert!(client.component.actor.lock().await.is_none(), "{query}");
+
+        let next = search(&client, query).await.expect(query);
+        assert_eq!(titles_of(&next.results), titles, "{query}");
+        assert_eq!(next.completion, IndexerSearchCompletion::Complete);
+        assert!(client.component.actor.lock().await.is_some(), "{query}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_plan_never_meets_an_abandoned_one() {
+    let client = client(STREAM);
+    abandon_at_the_gate(&client, plan(&client, &[("first", "gated releases 2")])).await;
+    assert!(client.component.actor.lock().await.is_none());
+
+    let (events, ended) = plan(
+        &client,
+        &[("first", "beside releases 3"), ("second", "releases 0")],
+    )
+    .await;
+    assert_eq!(
+        ended.expect("the summary").emitted_strategy_ids,
+        ["first", "second"]
+    );
+    let answers = events
+        .iter()
+        .map(|event| {
+            let response = event.response.as_ref().expect("an answer");
+            (event.strategy_id.as_str(), response.results.len())
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(answers, [("first", 3), ("second", 0)]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_search_never_meets_an_abandoned_action() {
+    let client = client(STREAM);
+    let payload = serde_json::json!({});
+    let action = client.invoke_action::<_, serde_json::Value>(
+        "gated probe",
+        &payload,
+        "probe",
+        IndexerErrorOperation::InteractiveSearch,
+        |error| AppError::Repository(error.to_string()),
+    );
+    abandon_at_the_gate(&client, action).await;
+    assert!(client.component.actor.lock().await.is_none());
+
+    let next = search(&client, "beside releases 1")
+        .await
+        .expect("the search");
+    assert_eq!(titles_of(&next.results), [release_title(0)]);
+}
+
 fn decoded(json: &str) -> Result<SearchReply, ReplyFault> {
     decode_reply(
         &row_context(),

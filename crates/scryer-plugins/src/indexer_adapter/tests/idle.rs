@@ -68,11 +68,10 @@ async fn a_call_in_flight_keeps_its_instance_past_the_period() {
     let client = test_component_client(IndexerMemoryPolicy::default());
     run_probe_action(&client, IndexerErrorOperation::InteractiveSearch).await;
 
-    // What a call does: it takes the lock and sets the timer, and sets it again
-    // when it finishes.
-    let in_flight = client.component.actor.lock().await;
-    client.component.arm_idle_release(client.actor_owner());
+    // What a call does: it holds the lock, and sets the timer again when it
+    // finishes.
     let timer = idle_timer(&client);
+    let in_flight = client.component.actor.lock().await;
     tokio::time::advance(ACTOR_IDLE_PERIOD * 2).await;
     tokio::task::yield_now().await;
     assert!(!timer.is_finished(), "the timer waits for the call");
@@ -91,18 +90,28 @@ async fn a_call_in_flight_keeps_its_instance_past_the_period() {
     assert!(!has_instance(&client).await);
 }
 
-/// A caller may give up on a call. Its instance is not kept for good.
+/// A caller may give up on a call. The instance goes with the call, not with the
+/// timer.
 #[tokio::test(start_paused = true)]
-async fn the_instance_of_an_abandoned_call_is_dropped_too() {
+async fn the_instance_of_an_abandoned_call_is_dropped_with_it() {
     let client = test_component_client(IndexerMemoryPolicy::default());
     run_probe_action(&client, IndexerErrorOperation::InteractiveSearch).await;
-    let abandoned = client.component.actor.lock().await;
-    client.component.arm_idle_release(client.actor_owner());
-    drop(abandoned);
-    idle_timer(&client)
-        .await
-        .expect("the timer runs to its end");
+    {
+        let mut slot = client.component.actor.lock().await;
+        let abandoned = client
+            .lease_actor(&mut slot, &CancellationToken::new())
+            .await
+            .expect("the kept instance");
+        drop(abandoned);
+    }
     assert!(!has_instance(&client).await);
+
+    // The timer the first call left does nothing to the instance of a later one.
+    let stale = idle_timer(&client);
+    tokio::time::advance(std::time::Duration::from_millis(10)).await;
+    run_probe_action(&client, IndexerErrorOperation::InteractiveSearch).await;
+    stale.await.expect("the replaced timer ends");
+    assert!(has_instance(&client).await);
 }
 
 #[tokio::test(start_paused = true)]

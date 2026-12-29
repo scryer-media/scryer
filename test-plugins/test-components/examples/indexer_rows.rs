@@ -1,11 +1,14 @@
 //! An indexer of contract 1.3: the rows of a search go through `accept-rows`.
 //!
 //! The query names the answer, as in `indexer_json`. The queries only this
-//! indexer has are those of [`misbehave`] and [`Indexer::plan_event`].
+//! indexer has are those of [`misbehave`] and [`Indexer::plan_event`]. Either
+//! kind can also wait first: see [`wait_turn`].
+
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use scryer::indexer1_1_0::host;
 use scryer::indexer1_3_0::results as row;
-use scryer_plugin_sdk::command::PluginActionResponse;
+use scryer_plugin_sdk::command::{PluginActionRequest, PluginActionResponse};
 use scryer_plugin_sdk::{
     self as sdk, IndexerSearchPluginError, PluginErrorDetails, PluginResult,
     PluginSearchPlanRequest, PluginSearchPlanSummary, PluginSearchRequest, PluginSearchResponse,
@@ -26,6 +29,50 @@ wit_bindgen::generate!({
 
 /// Set in the plugin's state by a search the host stopped listening to.
 const STOPPED_KEY: &str = "stopped";
+/// Set in the plugin's state by a `gated` call once it waits.
+const WAITING_KEY: &str = "waiting";
+
+// What the calls of one instance know of each other.
+static GATED: AtomicBool = AtomicBool::new(false);
+static OPEN: AtomicBool = AtomicBool::new(false);
+static ANSWERED: AtomicBool = AtomicBool::new(false);
+
+/// Held by a `gated` call until it has sent everything it sends.
+struct Gated;
+
+impl Drop for Gated {
+    fn drop(&mut self) {
+        ANSWERED.store(true, Ordering::Relaxed);
+    }
+}
+
+async fn until(flag: &AtomicBool) {
+    while !flag.load(Ordering::Relaxed) {
+        host::sleep(1).await;
+    }
+}
+
+/// Splits off how a call waits before it does what the rest of `text` names:
+///
+/// - `gated <text>`: until a `beside` call runs in this instance
+/// - `beside <text>`: until the `gated` call left in this instance has answered.
+///   In an instance without one it does not wait.
+async fn wait_turn(text: &str) -> (&str, Option<Gated>) {
+    if let Some(text) = text.strip_prefix("gated ") {
+        GATED.store(true, Ordering::Relaxed);
+        host::state_cas(WAITING_KEY, None, Some(b"yes"));
+        until(&OPEN).await;
+        return (text, Some(Gated));
+    }
+    if let Some(text) = text.strip_prefix("beside ") {
+        if GATED.load(Ordering::Relaxed) {
+            OPEN.store(true, Ordering::Relaxed);
+            until(&ANSWERED).await;
+        }
+        return (text, None);
+    }
+    (text, None)
+}
 
 struct Indexer;
 
@@ -151,6 +198,7 @@ impl Indexer {
     /// - `rows-in-json`: rows left in the event
     /// - `no-event`: rows no event follows
     async fn plan_event(strategy: &str, query: &str) -> Result<(), InvocationError> {
+        let (query, _gated) = wait_turn(query).await;
         let one = || [search::release(1)];
         let mut result = PluginResult::Ok(PluginSearchResponse::default());
         match query.split_whitespace().collect::<Vec<_>>().as_slice() {
@@ -193,10 +241,11 @@ impl Guest for Indexer {
     async fn search(request: Vec<u8>) -> Result<Vec<u8>, InvocationError> {
         let request: PluginSearchRequest =
             serde_json::from_slice(&request).map_err(|_| InvocationError::InvalidResponse)?;
-        if let Some(answer) = misbehave(&request.query).await? {
+        let (query, _gated) = wait_turn(&request.query).await;
+        if let Some(answer) = misbehave(query).await? {
             return encode!(&answer);
         }
-        let mut answer = search::answer(&request.query).ok_or(InvocationError::Failed)?;
+        let mut answer = search::answer(query).ok_or(InvocationError::Failed)?;
         send(None, take_rows(&mut answer)).await?;
         encode!(&answer)
     }
@@ -215,7 +264,10 @@ impl Guest for Indexer {
         })
     }
 
-    async fn action(_: Vec<u8>) -> Result<Vec<u8>, InvocationError> {
+    async fn action(request: Vec<u8>) -> Result<Vec<u8>, InvocationError> {
+        let request: PluginActionRequest =
+            serde_json::from_slice(&request).map_err(|_| InvocationError::InvalidResponse)?;
+        let _gated = wait_turn(&request.action).await;
         encode!(&PluginResult::Ok(PluginActionResponse {
             payload: serde_json::json!({}),
         }))
