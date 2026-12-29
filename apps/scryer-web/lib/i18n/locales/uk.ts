@@ -17893,9 +17893,6 @@ const uk: LocaleDictionary = {
   "optical.settings.enabled": "Імпорт з оптичних дисків",
   "optical.settings.enabledHelp":
     "Поки це вимкнено, приводи не показуються і диски не читаються.",
-  "optical.settings.autoFallback": "Використовувати MakeMKV автоматично",
-  "optical.settings.autoFallbackHelp":
-    "Обробник із реєстрацією MakeMKV читає за допомогою MakeMKV раніше, ніж за допомогою FreeMKV. DVD, як і раніше, спершу читаються через libdvdcss.",
   "optical.settings.ejectAfterRead": "Виймати після читання",
   "optical.settings.ejectAfterReadHelp":
     "Відкривати лоток, коли диск успішно прочитано.",
@@ -18550,7 +18547,7 @@ const uk: LocaleDictionary = {
   "optical.read.readerLabel": "Зчитувач для наступного читання",
   "optical.read.readerAutomatic": "Автоматично",
   "optical.read.readerAutomaticHelp":
-    "Для DVD спершу libdvdcss. Потім MakeMKV, якщо він зареєстрований і його автоматичне використання ввімкнене, а після нього FreeMKV.",
+    "Для DVD спершу libdvdcss. Потім MakeMKV, якщо він зареєстрований, а після нього FreeMKV.",
   "optical.read.readerAlone":
     "Використовується лише цей зчитувач, без перемикання.",
   "optical.read.again": "Прочитати ще раз",

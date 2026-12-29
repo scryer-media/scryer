@@ -372,31 +372,20 @@ async fn columns_holding(ctx: &TestContext, text: &str) -> Vec<String> {
 async fn the_makemkv_key_is_written_and_never_shown() {
     const KEY: &str = "T-synthetic-fixture-key";
     const SET: &str = "mutation($registrationKey: String!) {
-        setOpticalMakemkvKey(registrationKey: $registrationKey) { enabled autoFallback makemkvKeySet }
+        setOpticalMakemkvKey(registrationKey: $registrationKey) { enabled makemkvKeySet }
     }";
     const READ: &str = "{ opticalSettings { makemkvKeySet } }";
     let ctx = TestContext::new().await;
     ctx.settings_store
-        .batch_ensure_setting_definitions(vec![
-            SettingDefinitionSeed {
-                category: "transcoding".into(),
-                scope: "system".into(),
-                key_name: scryer_application::optical::makemkv_key::SETTING.into(),
-                data_type: "string".into(),
-                default_value_json: "null".into(),
-                is_sensitive: true,
-                validation_json: None,
-            },
-            SettingDefinitionSeed {
-                category: "transcoding".into(),
-                scope: "system".into(),
-                key_name: scryer_application::optical::settings::AUTO_FALLBACK.into(),
-                data_type: "boolean".into(),
-                default_value_json: "true".into(),
-                is_sensitive: false,
-                validation_json: None,
-            },
-        ])
+        .batch_ensure_setting_definitions(vec![SettingDefinitionSeed {
+            category: "transcoding".into(),
+            scope: "system".into(),
+            key_name: scryer_application::optical::makemkv_key::SETTING.into(),
+            data_type: "string".into(),
+            default_value_json: "null".into(),
+            is_sensitive: true,
+            validation_json: None,
+        }])
         .await
         .expect("define the key's setting");
     let logs = LogLines::default();
@@ -460,7 +449,7 @@ async fn the_makemkv_key_is_written_and_never_shown() {
     assert_no_errors(&body);
     assert_eq!(
         body["data"]["setOpticalMakemkvKey"],
-        json!({ "enabled": false, "autoFallback": true, "makemkvKeySet": true })
+        json!({ "enabled": false, "makemkvKeySet": true })
     );
     responses.push(body);
     let body = run(READ, None, admin.clone()).await;
@@ -478,7 +467,7 @@ async fn the_makemkv_key_is_written_and_never_shown() {
     );
 
     let body = run(
-        "mutation { removeOpticalMakemkvKey { autoFallback makemkvKeySet } }",
+        "mutation { removeOpticalMakemkvKey { enabled makemkvKeySet } }",
         None,
         admin.clone(),
     )
@@ -486,7 +475,7 @@ async fn the_makemkv_key_is_written_and_never_shown() {
     assert_no_errors(&body);
     assert_eq!(
         body["data"]["removeOpticalMakemkvKey"],
-        json!({ "autoFallback": false, "makemkvKeySet": false })
+        json!({ "enabled": false, "makemkvKeySet": false })
     );
     responses.push(body);
 

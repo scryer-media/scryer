@@ -18206,9 +18206,6 @@ const ro: LocaleDictionary = {
   "optical.settings.enabled": "Importă de pe discuri optice",
   "optical.settings.enabledHelp":
     "Cât timp este dezactivat, nu se afișează nicio unitate și niciun disc nu poate fi citit.",
-  "optical.settings.autoFallback": "Folosește MakeMKV automat",
-  "optical.settings.autoFallbackHelp":
-    "Un lucrător cu înregistrare MakeMKV citește cu MakeMKV înainte de FreeMKV. DVD-urile sunt citite în continuare mai întâi cu libdvdcss.",
   "optical.settings.ejectAfterRead": "Scoate discul după citire",
   "optical.settings.ejectAfterReadHelp":
     "Deschide sertarul după ce un disc a fost citit cu succes.",
@@ -18870,7 +18867,7 @@ const ro: LocaleDictionary = {
   "optical.read.readerLabel": "Cititorul pentru următoarea citire",
   "optical.read.readerAutomatic": "Automat",
   "optical.read.readerAutomaticHelp":
-    "Pentru un DVD, întâi libdvdcss. Apoi MakeMKV, când este înregistrat și setat să fie folosit automat, iar după el FreeMKV.",
+    "Pentru un DVD, întâi libdvdcss. Apoi MakeMKV, când este înregistrat, iar după el FreeMKV.",
   "optical.read.readerAlone": "Se folosește doar acest cititor, fără comutare.",
   "optical.read.again": "Citește din nou",
   "optical.attempt.of": "Încercarea {{attempt}} din {{most}}",

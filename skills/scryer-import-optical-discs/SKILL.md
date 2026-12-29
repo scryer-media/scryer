@@ -66,9 +66,8 @@ needs to be done.
 
 **MakeMKV contacts its vendor over the network when it runs, and Scryer
 cannot turn that off.** Say this whenever the operator chooses MakeMKV,
-turns on `autoFallback`, enters a registration key in Scryer (which turns
-`autoFallback` on), scans a disc for its titles, starts a read of chosen
-titles, or asks about it.
+enters a registration key in Scryer, scans a disc for its titles, starts a
+read on a worker whose MakeMKV is registered, or asks about it.
 
 ## What a read copies
 
@@ -133,14 +132,9 @@ then, and `discUploadReason` is null.
 1. **Settings and workers.**
    `sh "$G" "$S"/operations/OpticalSettings.graphql > settings.json` and
    `sh "$G" "$S"/operations/OpticalWorkers.graphql > workers.json`.
-   - `enabled: false`: nothing is read anywhere. `autoFallback`:
-     MakeMKV reads without being chosen, before FreeMKV, on a worker that
-     reports it registered; off, it reads only when chosen. libdvdcss comes
-     first for a DVD whatever this says. Saving a MakeMKV registration key
-     in Scryer switches it on, and removing that key switches it off
-     (step 2). `ejectAfterRead`: the tray opens after a successful read.
-     Changes go through `UpdateOpticalSettings.graphql` with all three
-     fields.
+   - `enabled: false`: nothing is read anywhere. `ejectAfterRead`: the
+     tray opens after a successful read. Changes go through
+     `UpdateOpticalSettings.graphql` with both fields.
    - A worker's `enabled` is Scryer's own switch for it
      (`SetOpticalWorkerEnabled.graphql`). Its `reading` is what the worker
      reports: `OFF` means disc reading is off in the worker's own
@@ -163,9 +157,9 @@ then, and `discUploadReason` is null.
    Blu-ray needs one only when that file lacks its key. FreeMKV asks the
    operator's files first; they add to the worker's own.
    `OpticalKeyFiles.graphql` lists the files the operator added and
-   `heldBy`, how many workers hold each. The operator adds a file in the web UI: **Settings → Transcoding → Optical discs →
-   Your key files → Add key file**. You do not upload, open or read key
-   files. Removing one is `RemoveOpticalKeyFile.graphql`. A file whose
+   `heldBy`, how many workers hold each. The operator adds a file in the web
+   UI: **Settings → Transcoding → Optical discs → Your key files → Add key
+   file**. You do not upload, open or read key files. Removing one is `RemoveOpticalKeyFile.graphql`. A file whose
    `state` is `UNRECORDED` is in Scryer's key folder but not in its
    database, for example after an older backup was restored: workers are not
    sent it, it has no `name` or `createdAt`, and it may be the only copy.
@@ -175,14 +169,12 @@ then, and `discUploadReason` is null.
    libdvdcss reads. `makemkvKeySet` in
    `OpticalSettings` says whether Scryer keeps one; the key itself is never
    returned. The operator enters or replaces it in the web UI: **Settings →
-   Transcoding → Optical discs → MakeMKV registration key**. Saving one also
-   turns `autoFallback` on, so give the network note first; the operator can
-   turn it off again. Then re-read
-   `OpticalWorkers.graphql`: a worker that took it shows `SCRYER`. Removing
-   it is `RemoveOpticalMakemkvKey.graphql`; workers holding it drop it, and
-   `autoFallback` turns off. Agree on both before removing it: a worker with a
-   registration of its own needs `autoFallback` turned on again
-   (`UpdateOpticalSettings.graphql`).
+   Transcoding → Optical discs → MakeMKV registration key**. A worker
+   whose MakeMKV is registered uses it before FreeMKV, so give the network
+   note first. Then re-read `OpticalWorkers.graphql`: a worker that took the
+   key shows `SCRYER`. Removing it is `RemoveOpticalMakemkvKey.graphql`;
+   workers holding it drop it, and one with a registration of its own goes
+   on using MakeMKV.
 
 3. **Pick the drive.** `OpticalDrives.graphql`. A drive is usable when
    `state` is `READY`. Show worker name, label and formats. `discKind` is
@@ -433,9 +425,9 @@ then, and `discUploadReason` is null.
 
    To force one reader for this
    read, `SelectOpticalReader.graphql` first (`null` returns to the default
-   order: libdvdcss for a DVD, then MakeMKV when it is registered and
-   `autoFallback` is on, then FreeMKV). `DVD_CSS` can be named for a DVD
-   only; otherwise the choice is refused with `OPTICAL_READER_UNAVAILABLE`.
+   order: libdvdcss for a DVD, then MakeMKV when the worker reports it
+   registered, then FreeMKV). `DVD_CSS` can be named for a DVD only;
+   otherwise the choice is refused with `OPTICAL_READER_UNAVAILABLE`.
    A named reader is the only one tried.
    Follow `readPhase` (`QUEUED`, `READING`, then `READY`). While
    `readerPhase` is `PREPARING`, the worker's reader is opening the disc,
@@ -814,8 +806,8 @@ A code not listed here: report it with the step it came from through
 
 - Before every mutation.
 - Before choosing MakeMKV, scanning for its titles, starting a read of
-  `SELECTED_TITLES`, or turning on `autoFallback`, also by a registration key
-  (give the network note first).
+  `SELECTED_TITLES` or any read on a worker whose MakeMKV is registered, or
+  entering a registration key (give the network note first).
 - When the operator asks for keys, a registration, or help reading a disc
   their readers cannot read: Scryer uses only the readers the worker has,
   the key file that came with it, and the key files and registration key the

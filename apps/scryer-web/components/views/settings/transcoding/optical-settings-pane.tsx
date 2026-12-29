@@ -56,12 +56,6 @@ export function OpticalSettingsPane({
   const [loading, setLoading] = useState(canManageSystem);
   const [saving, setSaving] = useState(false);
 
-  // Saving or removing the key switches the automatic use of MakeMKV.
-  const keyChanged = (next: OpticalSettingsRecord) => {
-    setMakemkvKeySet(next.makemkvKeySet);
-    setSettings(next);
-  };
-
   const loadKeyFiles = useCallback(async () => {
     const { data, error } = await client
       .query<KeyFilesResult>(
@@ -208,15 +202,6 @@ export function OpticalSettingsPane({
           className="px-4 py-2.5"
         />
         <SwitchRow
-          id="settings-optical-auto-fallback"
-          label={t("optical.settings.autoFallback")}
-          help={`${t("optical.settings.autoFallbackHelp")} ${t("optical.reader.makemkvNetwork")}`}
-          checked={settings.autoFallback}
-          disabled={saving}
-          onChange={(autoFallback) => void change({ autoFallback })}
-          className="px-4 py-2.5"
-        />
-        <SwitchRow
           id="settings-optical-eject-after-read"
           label={t("optical.settings.ejectAfterRead")}
           help={t("optical.settings.ejectAfterReadHelp")}
@@ -238,7 +223,7 @@ export function OpticalSettingsPane({
         keySet={makemkvKeySet}
         entryRequest={keyEntryRequest}
         onRequestEntry={requestKeyEntry}
-        onChanged={keyChanged}
+        onChanged={setMakemkvKeySet}
       />
       <OpticalWorkersSection
         canManage={canManageSystem}

@@ -17872,9 +17872,6 @@ const ja: LocaleDictionary = {
   "optical.settings.enabled": "光ディスクからインポート",
   "optical.settings.enabledHelp":
     "オフの間はドライブが表示されず、ディスクも読み取れません。",
-  "optical.settings.autoFallback": "MakeMKV を自動で使う",
-  "optical.settings.autoFallbackHelp":
-    "MakeMKV の登録があるワーカーは、FreeMKV より先に MakeMKV で読み取ります。DVD は引き続き最初に libdvdcss で読み取ります。",
   "optical.settings.ejectAfterRead": "読み取り後に取り出す",
   "optical.settings.ejectAfterReadHelp":
     "ディスクを正常に読み取ったらトレイを開きます。",
@@ -18543,7 +18540,7 @@ const ja: LocaleDictionary = {
   "optical.read.readerLabel": "次の読み取りに使うリーダー",
   "optical.read.readerAutomatic": "自動",
   "optical.read.readerAutomaticHelp":
-    "DVD では、最初に libdvdcss を使います。次に、登録済みで自動使用がオンなら MakeMKV、その次に FreeMKV。",
+    "DVD では、最初に libdvdcss を使います。次に、登録済みなら MakeMKV、その次に FreeMKV。",
   "optical.read.readerAlone": "このリーダーだけを使い、切り替えません。",
   "optical.read.again": "もう一度読み取る",
   "optical.attempt.of": "試行 {{attempt}} / {{most}}",

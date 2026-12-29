@@ -17885,9 +17885,6 @@ const nb: LocaleDictionary = {
   "optical.settings.enabled": "Importer fra optiske plater",
   "optical.settings.enabledHelp":
     "Så lenge dette er av, vises ingen stasjon, og ingen plate kan leses.",
-  "optical.settings.autoFallback": "Bruk MakeMKV automatisk",
-  "optical.settings.autoFallbackHelp":
-    "En arbeider med MakeMKV-registrering leser med MakeMKV før FreeMKV. DVD-er leses fortsatt først med libdvdcss.",
   "optical.settings.ejectAfterRead": "Løs ut etter lesing",
   "optical.settings.ejectAfterReadHelp":
     "Åpne skuffen når en plate er lest uten feil.",
@@ -18536,7 +18533,7 @@ const nb: LocaleDictionary = {
   "optical.read.readerLabel": "Leser for neste lesing",
   "optical.read.readerAutomatic": "Automatisk",
   "optical.read.readerAutomaticHelp":
-    "For en DVD først libdvdcss. Deretter MakeMKV når det er registrert og satt til automatisk bruk, og så FreeMKV.",
+    "For en DVD først libdvdcss. Deretter MakeMKV når det er registrert, og så FreeMKV.",
   "optical.read.readerAlone": "Bare denne leseren brukes, uten reserve.",
   "optical.read.again": "Les på nytt",
   "optical.attempt.of": "Forsøk {{attempt}} av {{most}}",

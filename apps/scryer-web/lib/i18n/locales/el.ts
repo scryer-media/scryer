@@ -18275,9 +18275,6 @@ const el: LocaleDictionary = {
   "optical.settings.enabled": "Εισαγωγή από οπτικούς δίσκους",
   "optical.settings.enabledHelp":
     "Όσο είναι απενεργοποιημένο, δεν εμφανίζεται καμία μονάδα και δεν διαβάζεται κανένας δίσκος.",
-  "optical.settings.autoFallback": "Αυτόματη χρήση του MakeMKV",
-  "optical.settings.autoFallbackHelp":
-    "Ένας εργάτης με καταχώριση MakeMKV διαβάζει με το MakeMKV πριν από το FreeMKV. Τα DVD εξακολουθούν να διαβάζονται πρώτα με το libdvdcss.",
   "optical.settings.ejectAfterRead": "Εξαγωγή μετά την ανάγνωση",
   "optical.settings.ejectAfterReadHelp":
     "Άνοιγμα της θήκης μόλις ένας δίσκος διαβαστεί επιτυχώς.",
@@ -18957,7 +18954,7 @@ const el: LocaleDictionary = {
   "optical.read.readerLabel": "Αναγνώστης για την επόμενη ανάγνωση",
   "optical.read.readerAutomatic": "Αυτόματα",
   "optical.read.readerAutomaticHelp":
-    "Για DVD, πρώτα το libdvdcss. Μετά το MakeMKV, όταν είναι καταχωρισμένο και έχει οριστεί να χρησιμοποιείται αυτόματα, και ύστερα το FreeMKV.",
+    "Για DVD, πρώτα το libdvdcss. Μετά το MakeMKV, όταν είναι καταχωρισμένο, και ύστερα το FreeMKV.",
   "optical.read.readerAlone":
     "Χρησιμοποιείται μόνο αυτός ο αναγνώστης, χωρίς εναλλαγή.",
   "optical.read.again": "Ανάγνωση ξανά",

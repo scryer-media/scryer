@@ -17948,9 +17948,6 @@ const nl: LocaleDictionary = {
   "optical.settings.enabled": "Importeren van optische schijven",
   "optical.settings.enabledHelp":
     "Zolang dit uit staat, wordt geen station getoond en kan geen schijf worden gelezen.",
-  "optical.settings.autoFallback": "MakeMKV automatisch gebruiken",
-  "optical.settings.autoFallbackHelp":
-    "Een worker met een MakeMKV-registratie leest met MakeMKV vóór FreeMKV. Dvd's worden nog steeds eerst met libdvdcss gelezen.",
   "optical.settings.ejectAfterRead": "Uitwerpen na het lezen",
   "optical.settings.ejectAfterReadHelp":
     "De lade openen zodra een schijf goed is gelezen.",
@@ -18613,7 +18610,7 @@ const nl: LocaleDictionary = {
   "optical.read.readerLabel": "Lezer voor de volgende keer lezen",
   "optical.read.readerAutomatic": "Automatisch",
   "optical.read.readerAutomaticHelp":
-    "Voor een dvd eerst libdvdcss. Daarna MakeMKV als het geregistreerd is en automatisch wordt gebruikt, en vervolgens FreeMKV.",
+    "Voor een dvd eerst libdvdcss. Daarna MakeMKV als het geregistreerd is, en vervolgens FreeMKV.",
   "optical.read.readerAlone":
     "Alleen deze lezer wordt gebruikt, zonder terugvallen.",
   "optical.read.again": "Opnieuw lezen",

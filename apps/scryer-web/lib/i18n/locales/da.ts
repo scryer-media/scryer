@@ -17845,9 +17845,6 @@ const da: LocaleDictionary = {
   "optical.settings.enabled": "Importér fra optiske diske",
   "optical.settings.enabledHelp":
     "Så længe det er slået fra, vises intet drev, og ingen disk kan læses.",
-  "optical.settings.autoFallback": "Brug MakeMKV automatisk",
-  "optical.settings.autoFallbackHelp":
-    "En worker med en MakeMKV-registrering læser med MakeMKV før FreeMKV. Dvd'er læses stadig først med libdvdcss.",
   "optical.settings.ejectAfterRead": "Skub ud efter læsning",
   "optical.settings.ejectAfterReadHelp":
     "Åbn skuffen, når en disk er læst uden fejl.",
@@ -18494,7 +18491,7 @@ const da: LocaleDictionary = {
   "optical.read.readerLabel": "Læser til næste læsning",
   "optical.read.readerAutomatic": "Automatisk",
   "optical.read.readerAutomaticHelp":
-    "For en dvd først libdvdcss. Derefter MakeMKV, når det er registreret og sat til automatisk brug, og så FreeMKV.",
+    "For en dvd først libdvdcss. Derefter MakeMKV, når det er registreret, og så FreeMKV.",
   "optical.read.readerAlone": "Kun denne læser bruges, uden reserve.",
   "optical.read.again": "Læs igen",
   "optical.attempt.of": "Forsøg {{attempt}} af {{most}}",

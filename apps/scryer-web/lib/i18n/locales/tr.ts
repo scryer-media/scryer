@@ -17593,9 +17593,6 @@ const tr: LocaleDictionary = {
   "optical.settings.enabled": "Optik disklerden içe aktar",
   "optical.settings.enabledHelp":
     "Kapalıyken hiçbir sürücü listelenmez ve hiçbir disk okunamaz.",
-  "optical.settings.autoFallback": "MakeMKV'yi otomatik kullan",
-  "optical.settings.autoFallbackHelp":
-    "MakeMKV kaydı olan bir çalışan, FreeMKV'den önce MakeMKV ile okur. DVD'ler yine önce libdvdcss ile okunur.",
   "optical.settings.ejectAfterRead": "Okuduktan sonra çıkar",
   "optical.settings.ejectAfterReadHelp":
     "Bir disk başarıyla okunduğunda tepsiyi aç.",
@@ -18227,7 +18224,7 @@ const tr: LocaleDictionary = {
   "optical.read.readerLabel": "Sonraki okuma için okuyucu",
   "optical.read.readerAutomatic": "Otomatik",
   "optical.read.readerAutomaticHelp":
-    "DVD için önce libdvdcss. Sonra kayıtlıysa ve otomatik kullanımı açıksa MakeMKV, ardından FreeMKV.",
+    "DVD için önce libdvdcss. Sonra kayıtlıysa MakeMKV, ardından FreeMKV.",
   "optical.read.readerAlone": "Yalnızca bu okuyucu kullanılır, geçiş yapılmaz.",
   "optical.read.again": "Yeniden oku",
   "optical.attempt.of": "Deneme {{attempt}} / {{most}}",

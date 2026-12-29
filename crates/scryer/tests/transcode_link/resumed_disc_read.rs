@@ -199,7 +199,6 @@ impl Import {
             .batch_ensure_setting_definitions(
                 [
                     (settings::ENABLED, "boolean", "false"),
-                    (settings::AUTO_FALLBACK, "boolean", "true"),
                     (settings::EJECT_AFTER_READ, "boolean", "false"),
                     (scryer_application::HIDDEN_SUBSYSTEMS_KEY, "json", "[]"),
                     (

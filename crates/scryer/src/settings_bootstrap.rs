@@ -1700,14 +1700,6 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
         ServiceSettingSeed {
             category: SETTINGS_CATEGORY_TRANSCODING,
             scope: SETTINGS_SCOPE_SYSTEM,
-            key_name: scryer_application::optical::settings::AUTO_FALLBACK,
-            data_type: "boolean",
-            default_value_json: "true",
-            is_sensitive: false,
-        },
-        ServiceSettingSeed {
-            category: SETTINGS_CATEGORY_TRANSCODING,
-            scope: SETTINGS_SCOPE_SYSTEM,
             key_name: scryer_application::optical::settings::EJECT_AFTER_READ,
             data_type: "boolean",
             default_value_json: "false",
@@ -3168,7 +3160,6 @@ mod tests {
         }
         let changed = OpticalSettings {
             enabled: true,
-            auto_fallback: false,
             eject_after_read: true,
         };
         let mut values = changed.setting_values().unwrap();

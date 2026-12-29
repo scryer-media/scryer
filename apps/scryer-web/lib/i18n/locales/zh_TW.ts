@@ -16122,9 +16122,6 @@ const zh_TW: LocaleDictionary = {
   "optical.settings.enabled": "從光碟匯入",
   "optical.settings.enabledHelp":
     "關閉時不會列出任何光碟機，也無法讀取任何光碟。",
-  "optical.settings.autoFallback": "自動使用 MakeMKV",
-  "optical.settings.autoFallbackHelp":
-    "擁有 MakeMKV 註冊的工作節點會先用 MakeMKV 讀取，再用 FreeMKV。DVD 仍會先用 libdvdcss 讀取。",
   "optical.settings.ejectAfterRead": "讀取後退出",
   "optical.settings.ejectAfterReadHelp": "光碟讀取成功後開啟托盤。",
   "optical.workerDrives": "光碟機",
@@ -16674,7 +16671,7 @@ const zh_TW: LocaleDictionary = {
   "optical.read.readerLabel": "下次讀取使用的讀取器",
   "optical.read.readerAutomatic": "自動",
   "optical.read.readerAutomaticHelp":
-    "對於 DVD，先用 libdvdcss。然後在 MakeMKV 已註冊且開啟自動使用時用 MakeMKV，再用 FreeMKV。",
+    "對於 DVD，先用 libdvdcss。然後在 MakeMKV 已註冊時用 MakeMKV，再用 FreeMKV。",
   "optical.read.readerAlone": "只使用此讀取器，不備援。",
   "optical.read.again": "重新讀取",
   "optical.attempt.of": "第 {{attempt}} 次嘗試，共 {{most}} 次",

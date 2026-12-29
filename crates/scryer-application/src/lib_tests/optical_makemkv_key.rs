@@ -121,49 +121,27 @@ async fn a_kept_key_is_offered_on_every_change_and_withdrawn_when_removed() {
     );
 }
 
-/// Providing a key turns the fallback to MakeMKV on and removing it turns it
-/// off; turned off with a key kept, it stays off until a key is provided.
+/// Keeping, replacing and removing the key leave the optical settings as they
+/// are.
 #[tokio::test]
-async fn the_fallback_to_makemkv_follows_the_key() {
+async fn changing_the_key_changes_no_other_setting() {
     let (app, _settings, _offers) = app_with_offers();
     let admin = test_admin_user();
-    let fallback_off = || OpticalSettings {
-        auto_fallback: false,
-        ..settings_with(true)
+    let saved = OpticalSettings {
+        enabled: true,
+        eject_after_read: true,
     };
-    let falls_back = async || app.optical_settings(&admin).await.unwrap().auto_fallback;
-    app.update_optical_settings(&admin, fallback_off())
+    app.update_optical_settings(&admin, saved.clone())
         .await
         .unwrap();
-    app.remove_optical_makemkv_key(&admin).await.unwrap();
-    assert!(!falls_back().await);
-
-    app.set_optical_makemkv_key(&admin, KEY.to_owned())
-        .await
+    for key in [Some(KEY), Some(NEXT_KEY), None] {
+        match key {
+            Some(key) => app.set_optical_makemkv_key(&admin, key.to_owned()).await,
+            None => app.remove_optical_makemkv_key(&admin).await,
+        }
         .unwrap();
-    assert!(falls_back().await, "the key was provided");
-    assert!(app.optical_settings(&admin).await.unwrap().enabled);
-
-    app.update_optical_settings(&admin, fallback_off())
-        .await
-        .unwrap();
-    app.optical_makemkv_key_offer().await.unwrap();
-    assert!(app.optical_makemkv_key_set(&admin).await.unwrap());
-    assert!(!falls_back().await, "the operator's choice stands");
-
-    app.set_optical_makemkv_key(&admin, NEXT_KEY.to_owned())
-        .await
-        .unwrap();
-    assert!(falls_back().await, "a key was provided again");
-    app.remove_optical_makemkv_key(&admin).await.unwrap();
-    assert!(!falls_back().await, "the key is gone");
-
-    // With no key kept, removing one changes nothing.
-    app.update_optical_settings(&admin, settings_with(true))
-        .await
-        .unwrap();
-    app.remove_optical_makemkv_key(&admin).await.unwrap();
-    assert!(falls_back().await);
+        assert_eq!(app.optical_settings(&admin).await.unwrap(), saved);
+    }
 }
 
 /// A worker's check-in asks for the key each time; only the first after a

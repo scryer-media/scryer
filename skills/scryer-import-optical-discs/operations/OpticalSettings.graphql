@@ -2,7 +2,6 @@
 query OpticalSettings {
   opticalSettings {
     enabled
-    autoFallback
     ejectAfterRead
     makemkvKeySet
   }

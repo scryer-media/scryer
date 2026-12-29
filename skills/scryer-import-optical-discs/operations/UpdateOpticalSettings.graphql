@@ -1,9 +1,8 @@
-# Save the optical disc settings; send all three fields. Needs the
-# operator's yes. Variables: {"input": {"enabled": true, "autoFallback": false, "ejectAfterRead": false}}
+# Save the optical disc settings; send both fields. Needs the
+# operator's yes. Variables: {"input": {"enabled": true, "ejectAfterRead": false}}
 mutation UpdateOpticalSettings($input: UpdateOpticalSettingsInput!) {
   updateOpticalSettings(input: $input) {
     enabled
-    autoFallback
     ejectAfterRead
   }
 }

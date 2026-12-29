@@ -26,10 +26,6 @@ pub struct OpticalSettingsPayload {
     /// Whether optical imports are on. Off by default; while off no disc is
     /// offered and no drive is listed.
     pub(crate) enabled: bool,
-    /// Whether a worker reads with MakeMKV without being told to: before
-    /// FreeMKV, on a worker that reports MakeMKV registered. libdvdcss still
-    /// reads a DVD first.
-    pub(crate) auto_fallback: bool,
     /// Whether the tray opens once a read ends well.
     pub(crate) eject_after_read: bool,
 }
@@ -52,9 +48,6 @@ impl OpticalSettingsPayload {
 pub struct UpdateOpticalSettingsInput {
     /// Whether optical imports are on.
     pub(crate) enabled: bool,
-    /// Whether a worker reads with MakeMKV without being told to, where it is
-    /// registered.
-    pub(crate) auto_fallback: bool,
     /// Whether the tray opens once a read ends well.
     pub(crate) eject_after_read: bool,
 }
@@ -775,10 +768,10 @@ impl OpticalMutations {
 
     /// Keep a MakeMKV registration key, replacing the one kept, and hand it
     /// to every connected worker that reads discs with MakeMKV and has no
-    /// key of its own. It is never returned. Turns `autoFallback` on; turned
-    /// off afterwards, it stays off until a key is given again. Needs the
-    /// system settings permission. Refused with `OPTICAL_MAKEMKV_KEY_INVALID` for what
-    /// cannot be a key.
+    /// key of its own. It is never returned. Where MakeMKV is registered, a
+    /// disc is read with it before FreeMKV. Needs the system settings
+    /// permission. Refused with `OPTICAL_MAKEMKV_KEY_INVALID` for what cannot
+    /// be a key.
     async fn set_optical_makemkv_key(
         &self,
         ctx: &Context<'_>,
@@ -796,8 +789,8 @@ impl OpticalMutations {
     }
 
     /// Stop keeping the MakeMKV registration key; every worker it was
-    /// handed to is told to drop it. Turns `autoFallback` off. Needs the
-    /// system settings permission. Changes nothing when none is kept.
+    /// handed to is told to drop it. Needs the system settings permission.
+    /// Changes nothing when none is kept.
     async fn remove_optical_makemkv_key(
         &self,
         ctx: &Context<'_>,

@@ -16076,9 +16076,6 @@ const zh_CN: LocaleDictionary = {
     "只有管理系统设置的管理员才能更改光盘设置。",
   "optical.settings.enabled": "从光盘导入",
   "optical.settings.enabledHelp": "关闭时不列出任何光驱，也无法读取任何光盘。",
-  "optical.settings.autoFallback": "自动使用 MakeMKV",
-  "optical.settings.autoFallbackHelp":
-    "拥有 MakeMKV 注册的工作节点会先用 MakeMKV 读取，再用 FreeMKV。DVD 仍先用 libdvdcss 读取。",
   "optical.settings.ejectAfterRead": "读取后弹出",
   "optical.settings.ejectAfterReadHelp": "光盘读取成功后打开托盘。",
   "optical.workerDrives": "光驱",
@@ -16627,7 +16624,7 @@ const zh_CN: LocaleDictionary = {
   "optical.read.readerLabel": "下次读取使用的读取器",
   "optical.read.readerAutomatic": "自动",
   "optical.read.readerAutomaticHelp":
-    "对于 DVD，先用 libdvdcss。然后在 MakeMKV 已注册且开启自动使用时用 MakeMKV，再用 FreeMKV。",
+    "对于 DVD，先用 libdvdcss。然后在 MakeMKV 已注册时用 MakeMKV，再用 FreeMKV。",
   "optical.read.readerAlone": "只使用此读取器，不回退。",
   "optical.read.again": "重新读取",
   "optical.attempt.of": "第 {{attempt}} 次尝试，共 {{most}} 次",

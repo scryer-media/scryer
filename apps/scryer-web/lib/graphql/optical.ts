@@ -21,7 +21,6 @@ export type OpticalUploadReason =
 /** The optical import settings, all saved together. */
 export type OpticalSettings = {
   enabled: boolean;
-  autoFallback: boolean;
   ejectAfterRead: boolean;
 };
 
@@ -136,7 +135,6 @@ export type OpticalDrive = {
 
 const SETTINGS_FIELDS = `
     enabled
-    autoFallback
     ejectAfterRead`;
 
 export const opticalSettingsQuery = `query OpticalSettings {
@@ -146,13 +144,13 @@ export const opticalSettingsQuery = `query OpticalSettings {
 }`;
 
 export const setOpticalMakemkvKeyMutation = `mutation SetOpticalMakemkvKey($registrationKey: String!) {
-  setOpticalMakemkvKey(registrationKey: $registrationKey) {${SETTINGS_FIELDS}
+  setOpticalMakemkvKey(registrationKey: $registrationKey) {
     makemkvKeySet
   }
 }`;
 
 export const removeOpticalMakemkvKeyMutation = `mutation RemoveOpticalMakemkvKey {
-  removeOpticalMakemkvKey {${SETTINGS_FIELDS}
+  removeOpticalMakemkvKey {
     makemkvKeySet
   }
 }`;
