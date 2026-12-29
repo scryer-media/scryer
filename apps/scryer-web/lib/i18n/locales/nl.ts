@@ -16900,6 +16900,8 @@ const nl: LocaleDictionary = {
     "De worker is ingesteld op alleen hardware, maar geen enkele hardware-encoder is door de test gekomen.",
   "transcoding.health.clockSkew":
     "De klok van de worker wijkt meer van die van Scryer af dan de verbinding toestaat.",
+  "transcoding.health.scratchGroupWritable":
+    "Anderen in de groep van de werkmap kunnen de bestanden erin wijzigen. Verwijder de schrijfrechten van de groep voor die map.",
   "transcoding.health.sourceGuardUnavailable":
     "De worker kon niet beveiligen hoe ffmpeg bronbestanden leest en neemt daarom geen taken aan.",
   "transcoding.health.probing":

@@ -17010,6 +17010,8 @@ const pt_BR: LocaleDictionary = {
     "O worker está configurado para usar somente hardware, mas nenhum codificador de hardware passou no teste.",
   "transcoding.health.clockSkew":
     "O relógio do worker difere do relógio do Scryer mais do que a conexão permite.",
+  "transcoding.health.scratchGroupWritable":
+    "Outros membros do grupo da pasta de trabalho podem alterar os arquivos dela. Remova a permissão de gravação do grupo nessa pasta.",
   "transcoding.health.sourceGuardUnavailable":
     "O worker não conseguiu proteger a forma como o ffmpeg lê os arquivos de origem, por isso não aceita tarefas.",
   "transcoding.health.probing":

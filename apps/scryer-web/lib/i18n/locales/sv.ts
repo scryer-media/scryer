@@ -16875,6 +16875,8 @@ const sv: LocaleDictionary = {
     "Arbetaren är inställd på att bara använda hårdvara, men ingen hårdvarukodare klarade sitt test.",
   "transcoding.health.clockSkew":
     "Arbetarens klocka skiljer sig från Scryers med mer än anslutningen tillåter.",
+  "transcoding.health.scratchGroupWritable":
+    "Andra i arbetsmappens grupp kan ändra filerna i den. Ta bort gruppens skrivbehörighet för mappen.",
   "transcoding.health.sourceGuardUnavailable":
     "Arbetaren kunde inte säkra hur ffmpeg läser källfiler, så den tar inga jobb.",
   "transcoding.health.probing":

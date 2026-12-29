@@ -16789,6 +16789,8 @@ const fi: LocaleDictionary = {
     "Työntekijä on asetettu käyttämään vain laitteistoa, mutta yksikään laitteistokooderi ei läpäissyt testiään.",
   "transcoding.health.clockSkew":
     "Työntekijän kello poikkeaa Scryerin kellosta enemmän kuin yhteys sallii.",
+  "transcoding.health.scratchGroupWritable":
+    "Muut työkansion ryhmään kuuluvat voivat muuttaa sen tiedostoja. Poista ryhmältä kirjoitusoikeus kansioon.",
   "transcoding.health.sourceGuardUnavailable":
     "Työntekijä ei voinut suojata tapaa, jolla ffmpeg lukee lähdetiedostoja, joten se ei ota tehtäviä.",
   "transcoding.health.probing":

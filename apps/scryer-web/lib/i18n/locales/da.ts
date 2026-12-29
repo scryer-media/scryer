@@ -16811,6 +16811,8 @@ const da: LocaleDictionary = {
     "Workeren er sat til kun at bruge hardware, men ingen hardware-encoder bestod sin test.",
   "transcoding.health.clockSkew":
     "Workerens ur afviger fra Scryers med mere, end forbindelsen tillader.",
+  "transcoding.health.scratchGroupWritable":
+    "Andre i arbejdsmappens gruppe kan ændre filerne i den. Fjern gruppens skriverettighed til mappen.",
   "transcoding.health.sourceGuardUnavailable":
     "Workeren kunne ikke sikre, hvordan ffmpeg læser kildefiler, så den tager ingen jobs.",
   "transcoding.health.probing":

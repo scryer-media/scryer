@@ -93,7 +93,7 @@ use crate::chunk_store::ChunkStore;
 use crate::convert;
 use crate::crc::Crc64;
 use crate::refusals::{Refusals, target_facts};
-use crate::registry::{CONTROL_QUEUE, ConnectionId, Registry};
+use crate::registry::{CONTROL_QUEUE, ConnectionId, Registry, StatusAt};
 use crate::released::ReleasedReads;
 
 /// Most file reads and writes the link runs at once.
@@ -884,6 +884,14 @@ struct Served {
     lease: Arc<Lease>,
 }
 
+/// A run its worker's next status settles.
+struct Owed {
+    run: u32,
+    /// The status that settles it follows this one: the last its report says
+    /// may still show it, or, with no number, those of earlier connections.
+    after: StatusAt,
+}
+
 /// The run of a file's job its worker was told to stop.
 #[derive(PartialEq, Eq)]
 struct StoppedRun {
@@ -899,7 +907,7 @@ struct Inner {
     /// How many grants have been made.
     grants: u64,
     /// Runs awaiting reconciliation at each worker’s next status.
-    settle: HashMap<String, HashMap<String, u32>>,
+    settle: HashMap<String, HashMap<String, Owed>>,
     watching_holds: HashSet<String>,
     /// Runs of files' jobs their workers were told to stop, oldest first, at
     /// most [`MOST_STOPPED`]: the report of a run's pass comes after the
@@ -1767,7 +1775,7 @@ impl LinkJobs {
         };
         if let Some(drive) = removed.as_ref().and_then(|served| served.drive.as_ref()) {
             self.registry
-                .drive_job_ended(worker_id, &drive.drive_id, job_id);
+                .drive_job_ended(worker_id, &drive.drive_id, job_id, StatusAt::default());
         }
         self.refusals.job_ended(worker_id, job_id);
         self.end_leases(removed.into_iter().collect());
@@ -1842,18 +1850,40 @@ impl LinkJobs {
         Ok((held, pending, pushes))
     }
 
-    /// Replace the previous connection's snapshot when the control stream opens.
-    pub fn settle_on_open(&self, worker_id: &str, runs: HashMap<String, u32>) {
-        self.lock().settle.insert(worker_id.to_owned(), runs);
+    /// Replace the previous connection's snapshot when the control stream
+    /// opens. A status settles these when it follows `opened`.
+    pub fn settle_on_open(&self, worker_id: &str, opened: StatusAt, runs: HashMap<String, u32>) {
+        let owed = runs
+            .into_iter()
+            .map(|(id, run)| (id, Owed { run, after: opened }))
+            .collect();
+        self.lock().settle.insert(worker_id.to_owned(), owed);
     }
 
-    /// A failed push only affects its own job.
+    /// A failed push only affects its own job. The worker's next status
+    /// settles it.
     pub fn settle_later(&self, worker_id: &str, runs: impl IntoIterator<Item = (String, u32)>) {
+        self.settle_after(worker_id, runs, StatusAt::default());
+    }
+
+    /// The runs are settled by the worker's first status that follows
+    /// `after`. A job's later run replaces an earlier one with what it waits
+    /// for; the same run again waits for the later of the two.
+    fn settle_after(
+        &self,
+        worker_id: &str,
+        runs: impl IntoIterator<Item = (String, u32)>,
+        after: StatusAt,
+    ) {
         let mut inner = self.lock();
         let pending = inner.settle.entry(worker_id.to_owned()).or_default();
         for (id, run) in runs {
-            let previous = pending.entry(id).or_default();
-            *previous = (*previous).max(run);
+            let owed = pending.entry(id).or_insert(Owed { run, after });
+            match owed.run.cmp(&run) {
+                std::cmp::Ordering::Less => *owed = Owed { run, after },
+                std::cmp::Ordering::Equal => owed.after = owed.after.max(after),
+                std::cmp::Ordering::Greater => {}
+            }
         }
     }
 
@@ -1878,18 +1908,34 @@ impl LinkJobs {
         self.lock().watching_holds.remove(worker_id)
     }
 
-    /// The runs the worker's status settles. One a task is giving waits: no
-    /// status can show it yet.
-    pub fn take_settle(&self, worker_id: &str) -> Option<HashMap<String, u32>> {
+    /// The runs the worker's status at `at` settles; `shows` says whether it
+    /// shows a run of a job. These wait for a later one: a run a task is
+    /// giving, which no status can show yet; one `at` does not follow what it
+    /// waits for; and one that is shown though its report came, whose last
+    /// work the worker is still ending.
+    pub fn take_settle(
+        &self,
+        worker_id: &str,
+        at: StatusAt,
+        shows: impl Fn(&str, u32) -> bool,
+    ) -> Option<HashMap<String, u32>> {
         let mut inner = self.lock();
         let mut runs = inner.settle.remove(worker_id)?;
-        let starting: HashMap<String, u32> = runs
-            .extract_if(|job, _| inner.jobs.get(job).is_some_and(|served| served.starting))
+        let waiting: HashMap<String, Owed> = runs
+            .extract_if(|job, owed| {
+                inner.jobs.get(job).is_some_and(|served| served.starting)
+                    || !at.follows(owed.after)
+                    || (owed.after.numbered() && shows(job, owed.run))
+            })
             .collect();
-        if starting.is_empty() {
+        let runs: HashMap<String, u32> = runs
+            .into_iter()
+            .map(|(job, owed)| (job, owed.run))
+            .collect();
+        if waiting.is_empty() {
             return Some(runs);
         }
-        inner.settle.insert(worker_id.to_owned(), starting);
+        inner.settle.insert(worker_id.to_owned(), waiting);
         (!runs.is_empty()).then_some(runs)
     }
 
@@ -2999,13 +3045,16 @@ impl LinkJobs {
         }
     }
 
-    /// `POST /v1/report`: the end of a pass.
+    /// `POST /v1/report`: the end of a pass. `let_go` is the place of the last
+    /// status its worker gathered before it let the run go: one that does not
+    /// follow it says nothing of what the worker holds after the report.
     pub async fn report(
         self: &Arc<Self>,
         sink: &dyn JobSink,
         worker_id: &str,
         pass: &PassLease,
         report: PassReport,
+        let_go: StatusAt,
     ) -> Result<(), LinkError> {
         if !self.leases.current(pass) {
             // The job was stopped while its report was read.
@@ -3013,7 +3062,7 @@ impl LinkJobs {
                 .await;
             return Err(unknown());
         }
-        if self.navigation_report(worker_id, pass.job(), &report) {
+        if self.navigation_report(worker_id, pass.job(), &report, let_go) {
             return Ok(());
         }
         let not_held = report.end == PassEnd::PassNotHeld;
@@ -3051,7 +3100,7 @@ impl LinkJobs {
             // The queue gives the drive's next job as soon as this one ends
             // there; the worker frees the drive only after its answer.
             self.registry
-                .drive_job_ended(worker_id, &start.drive_id, pass.job());
+                .drive_job_ended(worker_id, &start.drive_id, pass.job(), let_go);
             held_reads::read_ended(sink, worker_id, &start, report).await
         } else {
             sink.pass_ended(worker_id, pass.job(), pass.run(), pass_end(report))
@@ -3068,10 +3117,10 @@ impl LinkJobs {
         }
         if cancelled && matches!(answer, TranscodeRunAnswer::Nothing) {
             // The worker stopped a run it still holds the lease of, and no
-            // one told it to. Its next status settles the run as one held
-            // over a reconnect is settled; a worker that is going away
-            // sends none, and is settled when it is back.
-            self.settle_later(worker_id, [(pass.job().to_owned(), pass.run())]);
+            // one told it to. Its next status since then settles the run as
+            // one held over a reconnect is settled; a worker that is going
+            // away sends none, and is settled when it is back.
+            self.settle_after(worker_id, [(pass.job().to_owned(), pass.run())], let_go);
         }
         self.act(worker_id, answer);
         Ok(())

@@ -15178,6 +15178,8 @@ const zh_TW: LocaleDictionary = {
     "工作節點設為僅使用硬體，但沒有任何硬體編碼器通過測試。",
   "transcoding.health.clockSkew":
     "工作節點的時鐘與 Scryer 的時鐘相差超出連線允許的範圍。",
+  "transcoding.health.scratchGroupWritable":
+    "暫存工作資料夾所屬群組中的其他使用者可以變更其中的檔案。請移除該群組對此資料夾的寫入權限。",
   "transcoding.health.sourceGuardUnavailable":
     "工作節點無法保護 ffmpeg 讀取來源檔案的方式，因此不接受任務。",
   "transcoding.health.probing":

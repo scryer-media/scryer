@@ -1654,6 +1654,7 @@ async fn the_published_default_release_installs_for_linux_aarch64() {
         source: &source,
         version: &version,
         target,
+        os: TargetOs::HOST,
         verify: pipeline::verify_manifest_signature,
         host_glibc: pipeline::GlibcVersion::parse("2.28"),
         progress: &progress,
@@ -1759,14 +1760,40 @@ fn worker_of(version: &ReleaseVersion) -> Vec<u8> {
     .into_bytes()
 }
 
-fn helper_of(version: &ReleaseVersion) -> Vec<u8> {
-    format!("#!/bin/sh\n# synthetic optical helper {version}\nexit 0\n").into_bytes()
+fn helper_of(helper: release::Helper, version: &ReleaseVersion) -> Vec<u8> {
+    let name = helper.file_name();
+    format!("#!/bin/sh\n# synthetic {name} {version}\nexit 0\n").into_bytes()
+}
+
+/// The helpers a worker installed on this machine has beside it.
+fn host_helpers() -> &'static [release::Helper] {
+    Product::Worker.helpers(TargetOs::HOST)
+}
+
+/// All a worker release's folder holds on `os`, sorted.
+fn worker_files(os: TargetOs) -> Vec<String> {
+    let mut files: Vec<String> = managed_file_names(Product::Worker, os)
+        .into_iter()
+        .map(str::to_string)
+        .collect();
+    files.sort();
+    files
+}
+
+/// The release manifest's field for `helper`, and the start of the names of
+/// its size's and hash's.
+fn helper_field(helper: release::Helper) -> &'static str {
+    match helper {
+        release::Helper::FreeMkv => "helper",
+        release::Helper::MakeMkv => "makemkv_helper",
+    }
 }
 
 /// A worker release as the mock serves it, in the shape the worker's
 /// release workflow publishes.
 struct WorkerRelease {
     version: ReleaseVersion,
+    target: &'static str,
     archive: Vec<u8>,
     manifest: serde_json::Value,
 }
@@ -1779,45 +1806,86 @@ impl WorkerRelease {
     }
 
     fn with_worker(version: &str, worker: &[u8]) -> Self {
+        Self::for_target(version, worker, worker_target(), host_helpers())
+    }
+
+    /// A release for `target` whose archive and manifest both have `helpers`.
+    fn for_target(
+        version: &str,
+        worker: &[u8],
+        target: &'static str,
+        helpers: &[release::Helper],
+    ) -> Self {
         let version = w(version);
-        let helper = helper_of(&version);
-        let top = format!("scryer-transcode-worker-{version}-{}", worker_target());
+        let top = format!("scryer-transcode-worker-{version}-{target}");
         let binary_path = format!("{top}/{WORKER_BINARY}");
-        let helper_path = format!("{top}/{}", release::WORKER_OPTICAL_HELPER);
+        let helpers: Vec<_> = helpers
+            .iter()
+            .map(|&helper| {
+                let path = format!("{top}/{}", helper.file_name());
+                (helper, path, helper_of(helper, &version))
+            })
+            .collect();
         let dir = format!("{top}/");
         let licence = format!("{top}/LICENSE");
         let notices = format!("{top}/THIRD-PARTY-NOTICES.txt");
-        let archive = tar_gz(&[
+        let mut entries = vec![
             Entry::Dir(dir.as_bytes()),
             Entry::File(binary_path.as_bytes(), worker),
-            Entry::File(helper_path.as_bytes(), &helper),
+        ];
+        entries.extend(
+            helpers
+                .iter()
+                .map(|(_, path, bytes)| Entry::File(path.as_bytes(), bytes)),
+        );
+        entries.extend([
             Entry::File(licence.as_bytes(), b"synthetic licence"),
             Entry::File(notices.as_bytes(), b"synthetic notices"),
         ]);
+        let archive = tar_gz(&entries);
+        let mut artifact = serde_json::json!({
+            "target": target,
+            "archive": version.archive_name(target),
+            "size": archive.len(),
+            "blake3": blake3::hash(&archive).to_hex().to_string(),
+            "sha256": sha256_hex(&archive),
+            "binary": binary_path,
+            "binary_size": worker.len(),
+            "binary_blake3": blake3::hash(worker).to_hex().to_string(),
+            "notices": notices,
+        });
+        for (helper, path, bytes) in &helpers {
+            let field = helper_field(*helper);
+            artifact[field] = serde_json::json!(path);
+            artifact[format!("{field}_size")] = serde_json::json!(bytes.len());
+            artifact[format!("{field}_blake3")] =
+                serde_json::json!(blake3::hash(bytes).to_hex().to_string());
+        }
         let manifest = serde_json::json!({
             "schema": "scryer.transcode.worker.release.v1",
             "version": version.as_str(),
             "tag": version.tag(),
             "commit": "0123456789abcdef0123456789abcdef01234567",
-            "artifacts": [{
-                "target": worker_target(),
-                "archive": version.archive_name(worker_target()),
-                "size": archive.len(),
-                "blake3": blake3::hash(&archive).to_hex().to_string(),
-                "sha256": sha256_hex(&archive),
-                "binary": binary_path,
-                "binary_size": worker.len(),
-                "binary_blake3": blake3::hash(worker).to_hex().to_string(),
-                "helper": helper_path,
-                "helper_size": helper.len(),
-                "helper_blake3": blake3::hash(&helper).to_hex().to_string(),
-                "notices": notices,
-            }],
+            "artifacts": [artifact],
         });
         Self {
             version,
+            target,
             archive,
             manifest,
+        }
+    }
+
+    /// The manifest lists no `helper`.
+    fn unlist(&mut self, helper: release::Helper) {
+        let field = helper_field(helper);
+        let artifact = self.artifact().as_object_mut().expect("artifact");
+        for key in [
+            field.to_string(),
+            format!("{field}_size"),
+            format!("{field}_blake3"),
+        ] {
+            artifact.remove(&key).expect("a listed helper");
         }
     }
 
@@ -1839,10 +1907,7 @@ impl WorkerRelease {
                 "scryer-transcode-worker.json.sigstore.json".to_string(),
                 bundle,
             ),
-            (
-                self.version.archive_name(worker_target()),
-                self.archive.clone(),
-            ),
+            (self.version.archive_name(self.target), self.archive.clone()),
         ] {
             Mock::given(method("GET"))
                 .and(path(format!("/download/{tag}/{asset}")))
@@ -1952,13 +2017,15 @@ impl WorkerBench {
         std::fs::create_dir_all(&self.managed).expect("managed dir");
         std::fs::write(self.managed.join("operator-notes.txt"), b"keep").expect("notes");
         std::fs::write(self.managed.join("scryer-transcode-worker"), b"keep").expect("bare");
-        let lookalike = self.managed.join("scryer-transcode-worker-0.2.4.bak");
+        let lookalike = self.managed.join("scryer-transcode-worker-0.2.5.bak");
         std::fs::create_dir_all(&lookalike).expect("lookalike");
         std::fs::write(lookalike.join(WORKER_BINARY), b"keep").expect("lookalike binary");
         let stale = self.folder("0.2.1");
         std::fs::create_dir_all(&stale).expect("stale");
         std::fs::write(stale.join(WORKER_BINARY), b"old").expect("stale binary");
-        std::fs::write(stale.join(release::WORKER_OPTICAL_HELPER), b"old").expect("stale helper");
+        for helper in host_helpers() {
+            std::fs::write(stale.join(helper.file_name()), b"old").expect("stale helper");
+        }
         std::fs::write(stale.join("operator-file"), b"keep").expect("operator file");
         #[cfg(unix)]
         {
@@ -1974,7 +2041,7 @@ impl WorkerBench {
             self.managed.join("operator-notes.txt"),
             self.managed.join("scryer-transcode-worker"),
             self.managed
-                .join("scryer-transcode-worker-0.2.4.bak")
+                .join("scryer-transcode-worker-0.2.5.bak")
                 .join(WORKER_BINARY),
             self.folder("0.2.1").join("operator-file"),
         ] {
@@ -2005,7 +2072,7 @@ impl WorkerBench {
 
 #[test]
 fn worker_names_are_exact() {
-    let version = w("0.2.4");
+    let version = w("0.2.5");
     let folder = format!("scryer-transcode-worker-{version}");
     assert_eq!(
         folder_version(Product::Worker, &folder),
@@ -2015,10 +2082,10 @@ fn worker_names_are_exact() {
         "scryer-transcode-worker",
         "scryer-transcode-worker-",
         "scryer-transcode-worker-0.2",
-        "scryer-transcode-worker-0.2.4.bak",
-        "scryer-transcode-worker-0.2.04",
-        "scryer-transcode-worker-v0.2.4",
-        "xscryer-transcode-worker-0.2.4",
+        "scryer-transcode-worker-0.2.5.bak",
+        "scryer-transcode-worker-0.2.05",
+        "scryer-transcode-worker-v0.2.5",
+        "xscryer-transcode-worker-0.2.5",
     ] {
         assert_eq!(folder_version(Product::Worker, other), None, "{other}");
     }
@@ -2033,14 +2100,21 @@ fn worker_names_are_exact() {
         ".scryer-0123abcde.partial",
         Some(&version)
     ));
-    assert_eq!(
-        managed_file_names(Product::Worker),
-        vec![WORKER_BINARY, release::WORKER_OPTICAL_HELPER]
+    let (freemkv, makemkv) = (
+        release::Helper::FreeMkv.file_name(),
+        release::Helper::MakeMkv.file_name(),
     );
+    for (os, names) in [
+        (TargetOs::Linux, vec![WORKER_BINARY, freemkv, makemkv]),
+        (TargetOs::MacOs, vec![WORKER_BINARY, freemkv]),
+        (TargetOs::Windows, vec![WORKER_BINARY, freemkv]),
+    ] {
+        assert_eq!(managed_file_names(Product::Worker, os), names, "{os:?}");
+    }
 }
 
 #[tokio::test]
-async fn a_worker_install_places_the_worker_and_its_helper_in_one_folder() {
+async fn a_worker_install_places_the_worker_and_its_helpers_in_one_folder() {
     let bench = WorkerBench::new().await;
     bench.plant_neighbours();
     WorkerRelease::good(release::WORKER_DEFAULT_VERSION)
@@ -2050,32 +2124,30 @@ async fn a_worker_install_places_the_worker_and_its_helper_in_one_folder() {
     let status = bench.install().await;
 
     assert_eq!(status.last_failure, None);
-    assert_eq!(status.installed_version.as_deref(), Some("0.2.4"));
-    assert_eq!(status.default_version, "0.2.4");
+    assert_eq!(status.installed_version.as_deref(), Some("0.2.5"));
+    assert_eq!(status.default_version, "0.2.5");
     assert!(!status.binary_missing);
-    let binary = bench.binary("0.2.4");
-    assert_eq!(binary, bench.folder("0.2.4").join(WORKER_BINARY));
+    let binary = bench.binary("0.2.5");
+    assert_eq!(binary, bench.folder("0.2.5").join(WORKER_BINARY));
     assert_eq!(status.path.as_deref(), Some(binary.as_path()));
     assert_eq!(bench.active().as_deref(), Some(binary.as_path()));
     assert_eq!(
         std::fs::read(&binary).expect("worker"),
-        worker_of(&w("0.2.4"))
+        worker_of(&w("0.2.5"))
     );
-    let helper = bench.folder("0.2.4").join(release::WORKER_OPTICAL_HELPER);
-    assert_eq!(
-        std::fs::read(&helper).expect("helper"),
-        helper_of(&w("0.2.4"))
-    );
-    // Only what Scryer runs is kept: not the licence or notices.
-    assert_eq!(
-        names(&bench.folder("0.2.4")),
-        vec![release::WORKER_OPTICAL_HELPER, WORKER_BINARY]
-    );
-    #[cfg(unix)]
-    {
-        assert_eq!(mode(&binary), 0o700);
-        assert_eq!(mode(&helper), 0o700);
+    for &helper in host_helpers() {
+        let installed = bench.folder("0.2.5").join(helper.file_name());
+        assert_eq!(
+            std::fs::read(&installed).expect("helper"),
+            helper_of(helper, &w("0.2.5"))
+        );
+        #[cfg(unix)]
+        assert_eq!(mode(&installed), 0o700);
     }
+    // Only what Scryer runs is kept: not the licence or notices.
+    assert_eq!(names(&bench.folder("0.2.5")), worker_files(TargetOs::HOST));
+    #[cfg(unix)]
+    assert_eq!(mode(&binary), 0o700);
     bench.neighbours_survive();
 
     // The record survives a restart.
@@ -2117,7 +2189,7 @@ async fn a_failed_worker_update_leaves_the_old_worker(broken: WorkerRelease, cod
         .await;
     bench.install().await;
     let before = names(&bench.managed);
-    let old = bench.binary("0.2.4");
+    let old = bench.binary("0.2.5");
 
     answer_latest(&bench.server, &broken.version.tag()).await;
     broken.publish(&bench.server).await;
@@ -2127,12 +2199,12 @@ async fn a_failed_worker_update_leaves_the_old_worker(broken: WorkerRelease, cod
         status.last_failure.map(|failure| failure.code.code()),
         Some(code)
     );
-    assert_eq!(status.installed_version.as_deref(), Some("0.2.4"));
+    assert_eq!(status.installed_version.as_deref(), Some("0.2.5"));
     assert_eq!(status.progress, None);
     assert_eq!(bench.active().as_deref(), Some(old.as_path()));
     assert_eq!(
         std::fs::read(&old).expect("old worker"),
-        worker_of(&w("0.2.4"))
+        worker_of(&w("0.2.5"))
     );
     bench.neighbours_survive();
     assert_eq!(names(&bench.managed), before);
@@ -2140,7 +2212,7 @@ async fn a_failed_worker_update_leaves_the_old_worker(broken: WorkerRelease, cod
 
 #[tokio::test]
 async fn a_worker_archive_with_a_bad_hash_is_refused() {
-    let mut broken = WorkerRelease::good("0.2.5");
+    let mut broken = WorkerRelease::good("0.2.6");
     broken.artifact()["sha256"] = serde_json::json!("0".repeat(64));
     a_failed_worker_update_leaves_the_old_worker(
         broken,
@@ -2151,7 +2223,7 @@ async fn a_worker_archive_with_a_bad_hash_is_refused() {
 
 #[tokio::test]
 async fn a_worker_helper_with_a_bad_hash_is_refused() {
-    let mut broken = WorkerRelease::good("0.2.5");
+    let mut broken = WorkerRelease::good("0.2.6");
     broken.artifact()["helper_blake3"] = serde_json::json!("0".repeat(64));
     a_failed_worker_update_leaves_the_old_worker(
         broken,
@@ -2162,11 +2234,8 @@ async fn a_worker_helper_with_a_bad_hash_is_refused() {
 
 #[tokio::test]
 async fn a_worker_release_without_its_helper_is_refused() {
-    let mut broken = WorkerRelease::good("0.2.5");
-    let artifact = broken.artifact().as_object_mut().expect("artifact");
-    artifact.remove("helper");
-    artifact.remove("helper_size");
-    artifact.remove("helper_blake3");
+    let mut broken = WorkerRelease::good("0.2.6");
+    broken.unlist(release::Helper::FreeMkv);
     a_failed_worker_update_leaves_the_old_worker(
         broken,
         refusal::worker::ManagedWorkerReason::ReleaseManifestInvalid.code(),
@@ -2174,11 +2243,147 @@ async fn a_worker_release_without_its_helper_is_refused() {
     .await;
 }
 
+const LINUX_TARGET: &str = "x86_64-unknown-linux-musl";
+
+/// Install `release`, made for Linux, from a server of its own into `dir`.
+async fn install_on_linux(dir: &Path, release: &WorkerRelease) -> AppResult<PathBuf> {
+    let server = MockServer::start().await;
+    release.publish(&server).await;
+    bounded(pipeline::install_release(pipeline::InstallRequest {
+        dir,
+        source: &ReleaseSource::at(&server.uri()),
+        version: &release.version,
+        target: LINUX_TARGET,
+        os: TargetOs::Linux,
+        verify: synthetic_worker_verifier,
+        host_glibc: None,
+        stop: &CancellationToken::new(),
+        progress: &|_| {},
+    }))
+    .await
+}
+
+fn linux_release(version: &str, helpers: &[release::Helper]) -> WorkerRelease {
+    WorkerRelease::for_target(version, &worker_of(&w(version)), LINUX_TARGET, helpers)
+}
+
+/// On Linux the MakeMKV helper is checked, placed and given its mode as the
+/// FreeMKV one is.
+#[tokio::test]
+async fn a_linux_worker_install_places_the_makemkv_helper_beside_the_worker() {
+    let dir = tempfile::tempdir().expect("dir");
+    let helpers = Product::Worker.helpers(TargetOs::Linux);
+    let binary = install_on_linux(dir.path(), &linux_release("0.2.5", helpers))
+        .await
+        .expect("installed");
+    let folder = install_folder(dir.path(), &w("0.2.5"));
+    assert_eq!(binary, folder.join(WORKER_BINARY));
+    assert_eq!(names(&folder), worker_files(TargetOs::Linux));
+    for &helper in helpers {
+        let installed = folder.join(helper.file_name());
+        assert_eq!(
+            std::fs::read(&installed).expect("helper"),
+            helper_of(helper, &w("0.2.5"))
+        );
+        #[cfg(unix)]
+        assert_eq!(mode(&installed), 0o700);
+    }
+}
+
+/// A Linux release without the MakeMKV helper, in its manifest or in its
+/// archive, or with other bytes for it, is refused with its reason and
+/// installs nothing. The same archive is whole on macOS and Windows.
+#[tokio::test]
+async fn a_linux_worker_release_without_a_good_makemkv_helper_is_refused() {
+    use refusal::worker::ManagedWorkerReason;
+    let both = Product::Worker.helpers(TargetOs::Linux);
+    let mut unlisted = linux_release("0.2.5", both);
+    unlisted.unlist(release::Helper::MakeMkv);
+    // The manifest lists it, and the archive does not hold it.
+    let mut absent = linux_release("0.2.5", &[release::Helper::FreeMkv]);
+    let listed = linux_release("0.2.5", both);
+    for key in [
+        "makemkv_helper",
+        "makemkv_helper_size",
+        "makemkv_helper_blake3",
+    ] {
+        absent.artifact()[key] = listed.manifest["artifacts"][0][key].clone();
+    }
+    let mut changed = linux_release("0.2.5", both);
+    changed.artifact()["makemkv_helper_blake3"] = serde_json::json!("0".repeat(64));
+    let mut renamed = linux_release("0.2.5", both);
+    renamed.artifact()["makemkv_helper"] = renamed.artifact()["helper"].clone();
+    for (release, reason) in [
+        (unlisted, ManagedWorkerReason::ReleaseManifestInvalid),
+        (absent, ManagedWorkerReason::ArchiveUnsafe),
+        (changed, ManagedWorkerReason::BinaryMismatch),
+        (renamed, ManagedWorkerReason::ReleaseManifestInvalid),
+    ] {
+        let dir = tempfile::tempdir().expect("dir");
+        let refused = install_on_linux(dir.path(), &release)
+            .await
+            .expect_err("refused");
+        assert_eq!(refused.validation_reason(), Some(reason.code()));
+        let folder = install_folder(dir.path(), &release.version);
+        assert!(!folder.exists() || names(&folder).is_empty(), "{reason:?}");
+    }
+}
+
+/// A superseded release's MakeMKV helper goes with its worker on Linux.
+/// The operator's files stay, one under that name outside a release's folder
+/// among them, and elsewhere, where Scryer never installs it, so does the
+/// name itself.
+#[tokio::test]
+async fn a_superseded_linux_worker_goes_with_its_makemkv_helper_and_nothing_else() {
+    let makemkv = release::Helper::MakeMkv.file_name();
+    for (os, goes) in [(TargetOs::Linux, true), (TargetOs::MacOs, false)] {
+        let dir = tempfile::tempdir().expect("dir");
+        let (stale, shared, kept) = (
+            install_folder(dir.path(), &w("0.2.3")),
+            install_folder(dir.path(), &w("0.2.4")),
+            install_folder(dir.path(), &w("0.2.5")),
+        );
+        let lookalike = dir.path().join("scryer-transcode-worker-0.2.4.bak");
+        for folder in [&stale, &shared, &kept, &lookalike] {
+            std::fs::create_dir_all(folder).expect("folder");
+            for name in managed_file_names(Product::Worker, TargetOs::Linux) {
+                std::fs::write(folder.join(name), b"keep").expect("file");
+            }
+        }
+        std::fs::write(dir.path().join(makemkv), b"keep").expect("bare");
+        for name in ["operator-file", "scryer-optical-makemkv.conf"] {
+            std::fs::write(shared.join(name), b"keep").expect("operator file");
+        }
+
+        pipeline::sweep_release_files(
+            Product::Worker,
+            &managed_file_names(Product::Worker, os),
+            dir.path(),
+            Some(&w("0.2.5")),
+        )
+        .await;
+
+        assert_eq!(stale.exists(), !goes, "{os:?}");
+        let mut left = vec!["operator-file", "scryer-optical-makemkv.conf"];
+        if !goes {
+            left.insert(1, makemkv);
+        }
+        assert_eq!(names(&shared), left, "{os:?}");
+        for folder in [&kept, &lookalike] {
+            assert_eq!(names(folder), worker_files(TargetOs::Linux), "{os:?}");
+        }
+        assert_eq!(
+            std::fs::read(dir.path().join(makemkv)).expect("bare"),
+            b"keep"
+        );
+    }
+}
+
 #[tokio::test]
 async fn a_worker_archive_under_another_name_is_refused() {
-    let mut broken = WorkerRelease::good("0.2.5");
+    let mut broken = WorkerRelease::good("0.2.6");
     broken.artifact()["archive"] = serde_json::json!(format!(
-        "scryer-transcode-worker-0.2.5-{}.zip",
+        "scryer-transcode-worker-0.2.6-{}.zip",
         worker_target()
     ));
     a_failed_worker_update_leaves_the_old_worker(
@@ -2190,7 +2395,7 @@ async fn a_worker_archive_under_another_name_is_refused() {
 
 #[tokio::test]
 async fn a_worker_release_with_a_bad_signature_is_refused() {
-    let broken = WorkerRelease::good("0.2.5");
+    let broken = WorkerRelease::good("0.2.6");
     let bench = WorkerBench::new().await;
     WorkerRelease::good(release::WORKER_DEFAULT_VERSION)
         .publish(&bench.server)
@@ -2199,7 +2404,7 @@ async fn a_worker_release_with_a_bad_signature_is_refused() {
     answer_latest(&bench.server, &broken.version.tag()).await;
     let manifest = serde_json::to_vec(&broken.manifest).expect("manifest");
     // Signed for another tag than the release's.
-    let bundle = synthetic_bundle(&manifest, "refs/tags/v0.2.4");
+    let bundle = synthetic_bundle(&manifest, "refs/tags/v0.2.5");
     broken.publish_signed(&bench.server, manifest, bundle).await;
 
     let status = bench.update().await;
@@ -2208,12 +2413,12 @@ async fn a_worker_release_with_a_bad_signature_is_refused() {
         status.last_failure.map(|failure| failure.code.code()),
         Some(refusal::worker::ManagedWorkerReason::ReleaseSignatureInvalid.code())
     );
-    assert_eq!(status.installed_version.as_deref(), Some("0.2.4"));
+    assert_eq!(status.installed_version.as_deref(), Some("0.2.5"));
     assert_eq!(
         bench.active().as_deref(),
-        Some(bench.binary("0.2.4").as_path())
+        Some(bench.binary("0.2.5").as_path())
     );
-    assert_eq!(names(&bench.managed), vec!["scryer-transcode-worker-0.2.4"]);
+    assert_eq!(names(&bench.managed), vec!["scryer-transcode-worker-0.2.5"]);
 }
 
 /// A new worker whose banner names another release is never made active.
@@ -2221,7 +2426,7 @@ async fn a_worker_release_with_a_bad_signature_is_refused() {
 #[tokio::test]
 async fn a_worker_update_that_reports_another_version_keeps_the_old_one() {
     let wrong = worker_of(&w("0.2.3"));
-    let broken = WorkerRelease::with_worker("0.2.5", &wrong);
+    let broken = WorkerRelease::with_worker("0.2.6", &wrong);
     let bench = WorkerBench::new().await;
     WorkerRelease::good(release::WORKER_DEFAULT_VERSION)
         .publish(&bench.server)
@@ -2241,12 +2446,12 @@ async fn a_worker_update_that_reports_another_version_keeps_the_old_one() {
         failure.check_reason.map(|reason| reason.code()),
         Some(refusal::worker::ManagedWorkerReason::NewBinaryWrongVersion.code())
     );
-    assert_eq!(failure.kept_version.as_deref(), Some("0.2.4"));
+    assert_eq!(failure.kept_version.as_deref(), Some("0.2.5"));
     assert_eq!(
         bench.active().as_deref(),
-        Some(bench.binary("0.2.4").as_path())
+        Some(bench.binary("0.2.5").as_path())
     );
-    assert_eq!(names(&bench.managed), vec!["scryer-transcode-worker-0.2.4"]);
+    assert_eq!(names(&bench.managed), vec!["scryer-transcode-worker-0.2.5"]);
 }
 
 #[tokio::test]
@@ -2257,20 +2462,20 @@ async fn a_worker_update_switches_to_the_new_folder_and_removes_the_old_one() {
         .publish(&bench.server)
         .await;
     bench.install().await;
-    answer_latest(&bench.server, "v0.2.5").await;
-    WorkerRelease::good("0.2.5").publish(&bench.server).await;
+    answer_latest(&bench.server, "v0.2.6").await;
+    WorkerRelease::good("0.2.6").publish(&bench.server).await;
 
     let status = bench.update().await;
 
     assert_eq!(status.last_failure, None);
-    assert_eq!(status.installed_version.as_deref(), Some("0.2.5"));
+    assert_eq!(status.installed_version.as_deref(), Some("0.2.6"));
     assert_eq!(status.update_version, None);
     assert_eq!(
         bench.active().as_deref(),
-        Some(bench.binary("0.2.5").as_path())
+        Some(bench.binary("0.2.6").as_path())
     );
     assert!(
-        !bench.folder("0.2.4").exists(),
+        !bench.folder("0.2.5").exists(),
         "the replaced release's folder"
     );
     bench.neighbours_survive();
@@ -2320,10 +2525,10 @@ async fn transcoding_on_this_machine_installs_and_upgrades_the_worker() {
 
     let status = bench.status().await;
     assert_eq!(status.last_failure, None);
-    assert_eq!(status.installed_version.as_deref(), Some("0.2.4"));
+    assert_eq!(status.installed_version.as_deref(), Some("0.2.5"));
     assert_eq!(
         bench.active().as_deref(),
-        Some(bench.binary("0.2.4").as_path())
+        Some(bench.binary("0.2.5").as_path())
     );
     assert!(!bench.folder("0.2.3").exists());
 
@@ -2331,13 +2536,13 @@ async fn transcoding_on_this_machine_installs_and_upgrades_the_worker() {
     assert!(!bench.app.ensure_managed(Product::Worker).await);
 
     // The binary gone: the next pass puts it back.
-    std::fs::remove_dir_all(bench.folder("0.2.4")).expect("removed");
+    std::fs::remove_dir_all(bench.folder("0.2.5")).expect("removed");
     assert!(bench.status().await.binary_missing);
     assert!(bench.app.ensure_managed(Product::Worker).await);
     bench.settle().await;
     let status = bench.status().await;
     assert!(!status.binary_missing);
-    assert_eq!(status.installed_version.as_deref(), Some("0.2.4"));
+    assert_eq!(status.installed_version.as_deref(), Some("0.2.5"));
 }
 
 /// Offline, the install fails with a code the status shows, nothing is
@@ -2424,10 +2629,10 @@ async fn an_older_installed_worker_is_replaced_by_the_pinned_release_before_it_s
     let status = bench.status().await;
     assert_eq!(status.last_failure, None);
     assert_eq!(status.held_reason, None);
-    assert_eq!(status.installed_version.as_deref(), Some("0.2.4"));
+    assert_eq!(status.installed_version.as_deref(), Some("0.2.5"));
     assert_eq!(
         bench.active().as_deref(),
-        Some(bench.binary("0.2.4").as_path())
+        Some(bench.binary("0.2.5").as_path())
     );
     assert!(!bench.folder("0.2.3").exists());
 }
@@ -2472,10 +2677,10 @@ async fn a_failed_pinned_install_does_not_start_the_older_worker() {
     let status = bench.install().await;
     assert_eq!(status.last_failure, None);
     assert_eq!(status.held_reason, None);
-    assert_eq!(status.installed_version.as_deref(), Some("0.2.4"));
+    assert_eq!(status.installed_version.as_deref(), Some("0.2.5"));
     assert_eq!(
         bench.active().as_deref(),
-        Some(bench.binary("0.2.4").as_path())
+        Some(bench.binary("0.2.5").as_path())
     );
 }
 
@@ -2510,7 +2715,7 @@ async fn a_pinned_release_that_fails_its_check_names_no_worker_in_use() {
 /// installed or looked up.
 #[tokio::test]
 async fn a_worker_at_or_past_the_pin_is_used_as_is() {
-    for version in [release::WORKER_DEFAULT_VERSION, "0.2.5"] {
+    for version in [release::WORKER_DEFAULT_VERSION, "0.2.6"] {
         let bench = WorkerBench::new().await;
         bench.installed_by_an_earlier_build(version).await;
         bench.transcode_here().await;
@@ -2589,7 +2794,7 @@ async fn a_worker_repair_that_fails_its_check_leaves_nothing_active() {
         .await;
     bench.install().await;
     bench.plant_neighbours();
-    std::fs::remove_file(bench.binary("0.2.4")).expect("binary gone");
+    std::fs::remove_file(bench.binary("0.2.5")).expect("binary gone");
     // The same release, now serving a binary that reports another version.
     bench.server.reset().await;
     WorkerRelease::with_worker(release::WORKER_DEFAULT_VERSION, &worker_of(&w("0.2.3")))
@@ -2607,8 +2812,8 @@ async fn a_worker_repair_that_fails_its_check_leaves_nothing_active() {
     assert_eq!(bench.active(), None);
     assert_eq!(bench.app.local_worker_wanted().await.expect("wanted"), None);
     assert!(status.binary_missing);
-    assert_eq!(status.installed_version.as_deref(), Some("0.2.4"));
-    assert!(!bench.folder("0.2.4").exists(), "the failed files are gone");
+    assert_eq!(status.installed_version.as_deref(), Some("0.2.5"));
+    assert!(!bench.folder("0.2.5").exists(), "the failed files are gone");
     bench.neighbours_survive();
 
     // An install with a good release puts it back.
@@ -2621,7 +2826,7 @@ async fn a_worker_repair_that_fails_its_check_leaves_nothing_active() {
     assert!(!status.binary_missing);
     assert_eq!(
         bench.active().as_deref(),
-        Some(bench.binary("0.2.4").as_path())
+        Some(bench.binary("0.2.5").as_path())
     );
 }
 
@@ -2666,7 +2871,9 @@ async fn a_missing_worker_helper_is_reported_and_put_back() {
         .publish(&bench.server)
         .await;
     assert!(!bench.install().await.binary_missing);
-    let helper = bench.folder("0.2.4").join(release::WORKER_OPTICAL_HELPER);
+    let helper = bench
+        .folder("0.2.5")
+        .join(release::Helper::FreeMkv.file_name());
 
     std::fs::remove_file(&helper).expect("helper gone");
     assert!(bench.status().await.binary_missing);
@@ -2681,7 +2888,7 @@ async fn a_missing_worker_helper_is_reported_and_put_back() {
     assert!(!status.binary_missing);
     assert_eq!(
         std::fs::read(&helper).expect("helper"),
-        helper_of(&w("0.2.4"))
+        helper_of(release::Helper::FreeMkv, &w("0.2.5"))
     );
 
     std::fs::remove_file(&helper).expect("helper gone again");
@@ -2757,10 +2964,10 @@ async fn a_held_worker_is_retried_once_per_auto_update_tick() {
     let status = bench.status().await;
     assert_eq!(status.held_reason, None);
     assert_eq!(status.last_failure, None);
-    assert_eq!(status.installed_version.as_deref(), Some("0.2.4"));
+    assert_eq!(status.installed_version.as_deref(), Some("0.2.5"));
     assert_eq!(
         bench.active().as_deref(),
-        Some(bench.binary("0.2.4").as_path())
+        Some(bench.binary("0.2.5").as_path())
     );
 }
 
@@ -2853,7 +3060,7 @@ impl crate::SettingsRepository for CountingWrites {
 /// it makes no request and writes nothing, whatever release is installed.
 #[tokio::test]
 async fn a_tick_with_nothing_held_makes_no_request_and_no_write() {
-    for version in [None, Some(release::WORKER_DEFAULT_VERSION), Some("0.2.5")] {
+    for version in [None, Some(release::WORKER_DEFAULT_VERSION), Some("0.2.6")] {
         let bench = WorkerBench::new().await;
         match version {
             Some(version) => bench.installed_by_an_earlier_build(version).await,
@@ -2902,11 +3109,11 @@ async fn the_startup_sweep_removes_only_what_earlier_runs_left() {
     bench.plant_neighbours();
     // Left by runs cut short.
     std::fs::write(bench.managed.join(".scryer-0123abcde.partial"), b"partial").expect("partial");
-    let cut_short = bench.folder("0.2.5");
+    let cut_short = bench.folder("0.2.6");
     std::fs::create_dir_all(&cut_short).expect("cut short");
     std::fs::write(cut_short.join(".scryer-0123abcdf.partial"), b"partial").expect("partial");
     std::fs::write(cut_short.join(WORKER_BINARY), b"partial").expect("partial binary");
-    let active = bench.folder("0.2.4");
+    let active = bench.folder("0.2.5");
     std::fs::write(active.join(".scryer-0123abce0.partial"), b"partial").expect("partial");
     // The managed ffmpeg's folder, with nothing recorded there.
     let ffmpeg = bench
@@ -2940,16 +3147,10 @@ async fn the_startup_sweep_removes_only_what_earlier_runs_left() {
     bench.neighbours_survive();
     assert!(!cut_short.exists());
     assert!(!bench.managed.join(".scryer-0123abcde.partial").exists());
-    assert_eq!(
-        names(&active),
-        vec![
-            release::WORKER_OPTICAL_HELPER.to_string(),
-            WORKER_BINARY.to_string()
-        ]
-    );
+    assert_eq!(names(&active), worker_files(TargetOs::HOST));
     assert_eq!(
         bench.active().as_deref(),
-        Some(bench.binary("0.2.4").as_path())
+        Some(bench.binary("0.2.5").as_path())
     );
     assert!(!bench.status().await.binary_missing);
 }
@@ -3440,7 +3641,7 @@ async fn auto_update_is_on_by_default_and_covers_both() {
     assert!(status.auto_update && status.ffmpeg.auto_update && status.worker.auto_update);
 
     Release::good("9.1-scryer.8").publish(&bench.server).await;
-    WorkerRelease::good("0.2.5").publish(&bench.server).await;
+    WorkerRelease::good("0.2.6").publish(&bench.server).await;
     Mock::given(method("GET"))
         .and(path("/latest-ffmpeg"))
         .respond_with(
@@ -3449,14 +3650,14 @@ async fn auto_update_is_on_by_default_and_covers_both() {
         )
         .mount(&bench.server)
         .await;
-    answer_latest(&bench.server, "v0.2.5").await;
+    answer_latest(&bench.server, "v0.2.6").await;
     bench.app.managed_auto_update_pass().await;
     let status = bench.ended().await;
     assert_eq!(
         status.ffmpeg.installed_version.as_deref(),
         Some("9.1-scryer.8")
     );
-    assert_eq!(status.worker.installed_version.as_deref(), Some("0.2.5"));
+    assert_eq!(status.worker.installed_version.as_deref(), Some("0.2.6"));
 
     // One setting for both, changed through either operation.
     let status = bench
@@ -3525,15 +3726,15 @@ async fn both_are_checked_and_updated_together() {
         )
         .mount(&bench.server)
         .await;
-    answer_latest(&bench.server, "v0.2.5").await;
-    WorkerRelease::good("0.2.5").publish(&bench.server).await;
+    answer_latest(&bench.server, "v0.2.6").await;
+    WorkerRelease::good("0.2.6").publish(&bench.server).await;
     let status = bench
         .app
         .check_transcode_local_update(&bench.admin)
         .await
         .expect("checked");
     assert_eq!(status.ffmpeg.update_version, None);
-    assert_eq!(status.worker.update_version.as_deref(), Some("0.2.5"));
+    assert_eq!(status.worker.update_version.as_deref(), Some("0.2.6"));
 
     bench
         .app
@@ -3541,7 +3742,7 @@ async fn both_are_checked_and_updated_together() {
         .await
         .expect("update started");
     let status = bench.ended().await;
-    assert_eq!(status.worker.installed_version.as_deref(), Some("0.2.5"));
+    assert_eq!(status.worker.installed_version.as_deref(), Some("0.2.6"));
     assert_eq!(
         status.ffmpeg.installed_version.as_deref(),
         Some(release::FFMPEG_DEFAULT_VERSION)

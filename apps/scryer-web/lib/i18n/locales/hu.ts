@@ -16861,6 +16861,8 @@ const hu: LocaleDictionary = {
     "A feldolgozó csak hardveres kódolásra van beállítva, de egyetlen hardveres kódoló sem felelt meg a tesztjének.",
   "transcoding.health.clockSkew":
     "A feldolgozó órája jobban eltér a Scryerétől, mint amennyit a kapcsolat megenged.",
+  "transcoding.health.scratchGroupWritable":
+    "A munkamappa csoportjának más tagjai is módosíthatják a benne lévő fájlokat. Vonja meg a csoport írási jogát ezen a mappán.",
   "transcoding.health.sourceGuardUnavailable":
     "A feldolgozó nem tudta biztonságossá tenni, hogyan olvassa az ffmpeg a forrásfájlokat, ezért nem vállal feladatot.",
   "transcoding.health.probing":

@@ -674,6 +674,7 @@ mod trial_tests {
     use chrono::Utc;
     use scryer_application::transcoding::workers::WorkerLiveStatus;
     use scryer_transcode_link::accept::Closer;
+    use scryer_transcode_link::checkin::StatusSeq;
     use tokio::sync::mpsc;
 
     use super::*;
@@ -692,6 +693,7 @@ mod trial_tests {
         registry.open(1, "fp-a", Closer::default(), now).unwrap();
         registry.check_in(
             1,
+            StatusSeq::default(),
             blake3::hash(b"facts"),
             WorkerLiveStatus::default(),
             true,

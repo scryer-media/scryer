@@ -244,6 +244,7 @@ impl Drives {
                 worker,
                 &self.pass_lease(worker, &start.job_id, start.run),
                 report(end),
+                StatusAt::default(),
             )
             .await
             .unwrap();
@@ -395,6 +396,7 @@ async fn a_disc_read_brings_its_menu_where_the_worker_draws_menus() {
             &worker,
             &drives.pass_lease(&worker, &start.job_id, 1),
             told,
+            StatusAt::default(),
         ))
         .await
         .unwrap();
@@ -997,6 +999,7 @@ async fn a_read_of_chosen_titles_keeps_each_mkv_and_reports_each_title() {
         &worker,
         &drives.pass_lease(&worker, "read-titles", 1),
         end,
+        StatusAt::default(),
     ))
     .await
     .unwrap();
@@ -1134,6 +1137,7 @@ async fn a_read_of_clip_stretches_reports_each_title_by_what_it_plays() {
         &worker,
         &drives.pass_lease(&worker, "read-ranges", 1),
         end,
+        StatusAt::default(),
     ))
     .await
     .unwrap();

@@ -16630,6 +16630,8 @@ const cs: LocaleDictionary = {
     "Worker je nastaven jen na hardware, ale žádný hardwarový kodér neprošel testem.",
   "transcoding.health.clockSkew":
     "Hodiny workeru se od hodin Scryeru liší víc, než spojení dovoluje.",
+  "transcoding.health.scratchGroupWritable":
+    "Ostatní členové skupiny pracovní složky mohou měnit soubory v ní. Odeberte skupině oprávnění k zápisu do této složky.",
   "transcoding.health.sourceGuardUnavailable":
     "Worker nedokázal zabezpečit, jak ffmpeg čte zdrojové soubory, a proto nepřijímá žádné úlohy.",
   "transcoding.health.probing":

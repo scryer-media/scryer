@@ -10,6 +10,7 @@ use tokio::sync::mpsc;
 
 use super::*;
 use crate::registry::{CONTROL_QUEUE, Known};
+use scryer_transcode_link::checkin::StatusSeq;
 
 const WORKER: &str = "worker-a";
 const JOB: &str = "job-a";
@@ -1005,10 +1006,17 @@ async fn a_run_its_worker_cancelled_is_settled_by_the_next_status() {
             WORKER,
             &pass,
             report(PassEnd::PassFfmpegFailed),
+            StatusAt::default(),
         )
         .await
         .unwrap();
-    assert_eq!(fixture.jobs.take_settle(WORKER), None, "it failed");
+    assert_eq!(
+        fixture
+            .jobs
+            .take_settle(WORKER, StatusAt::default(), |_, _| false),
+        None,
+        "it failed"
+    );
 
     *fixture.sink.answer.lock().unwrap() = Some(TranscodeRunAnswer::Continue {
         job_id: JOB.to_string(),
@@ -1017,21 +1025,155 @@ async fn a_run_its_worker_cancelled_is_settled_by_the_next_status() {
     });
     fixture
         .jobs
-        .report(&fixture.sink, WORKER, &pass, report(PassEnd::PassCancelled))
-        .await
-        .unwrap();
-    assert_eq!(fixture.jobs.take_settle(WORKER), None, "the queue answered");
-
-    fixture
-        .jobs
-        .report(&fixture.sink, WORKER, &pass, report(PassEnd::PassCancelled))
+        .report(
+            &fixture.sink,
+            WORKER,
+            &pass,
+            report(PassEnd::PassCancelled),
+            StatusAt::default(),
+        )
         .await
         .unwrap();
     assert_eq!(
-        fixture.jobs.take_settle(WORKER),
+        fixture
+            .jobs
+            .take_settle(WORKER, StatusAt::default(), |_, _| false),
+        None,
+        "the queue answered"
+    );
+
+    fixture
+        .jobs
+        .report(
+            &fixture.sink,
+            WORKER,
+            &pass,
+            report(PassEnd::PassCancelled),
+            StatusAt::default(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        fixture
+            .jobs
+            .take_settle(WORKER, StatusAt::default(), |_, _| false),
         Some(HashMap::from([(JOB.to_string(), 1)]))
     );
-    assert_eq!(fixture.jobs.take_settle(WORKER), None, "settled once");
+    assert_eq!(
+        fixture
+            .jobs
+            .take_settle(WORKER, StatusAt::default(), |_, _| false),
+        None,
+        "settled once"
+    );
+}
+
+/// A cancelled run is settled by a status its worker gathered after it let the
+/// run go. One gathered before may still show the run, or be from before it,
+/// and one that shows it since then shows the last of its work.
+#[tokio::test]
+async fn a_cancelled_run_waits_for_a_status_later_than_the_last_its_report_names() {
+    let fixture = Fixture::new("cancelled-crossed", 10);
+    fixture.grant();
+    fixture.jobs.leases().allow_run(WORKER, JOB, 1);
+    let at = |seq| fixture.jobs.registry.status_at(1, StatusSeq(seq));
+    fixture
+        .jobs
+        .report(
+            &fixture.sink,
+            WORKER,
+            &fixture.pass_lease(1),
+            report(PassEnd::PassCancelled),
+            at(4),
+        )
+        .await
+        .unwrap();
+    let shown = |job: &str, run| job == JOB && run == 1;
+    assert_eq!(
+        fixture.jobs.take_settle(WORKER, at(3), |_, _| false),
+        None,
+        "it is from before the run"
+    );
+    assert_eq!(fixture.jobs.take_settle(WORKER, at(4), shown), None);
+    assert_eq!(
+        fixture.jobs.take_settle(WORKER, at(5), shown),
+        None,
+        "its work lingers"
+    );
+    assert_eq!(
+        fixture.jobs.take_settle(WORKER, at(6), |_, _| false),
+        Some(HashMap::from([(JOB.to_string(), 1)]))
+    );
+}
+
+/// What a report names holds only for its own run and its own worker process:
+/// the job's next run is settled by the next status, and so is the run once
+/// the worker restarted, whose numbers start again on a new connection.
+#[tokio::test]
+async fn what_a_report_names_holds_for_its_run_and_its_worker_process_only() {
+    let fixture = Fixture::new("cancelled-again", 10);
+    let registry = &fixture.jobs.registry;
+    let cancelled = async || {
+        fixture.grant();
+        fixture.jobs.leases().allow_run(WORKER, JOB, 1);
+        fixture
+            .jobs
+            .report(
+                &fixture.sink,
+                WORKER,
+                &fixture.pass_lease(1),
+                report(PassEnd::PassCancelled),
+                registry.status_at(1, StatusSeq(400)),
+            )
+            .await
+            .unwrap();
+    };
+    cancelled().await;
+    fixture.jobs.settle_later(WORKER, [(JOB.to_string(), 2)]);
+    assert_eq!(
+        fixture
+            .jobs
+            .take_settle(WORKER, registry.status_at(1, StatusSeq(5)), |_, _| false),
+        Some(HashMap::from([(JOB.to_string(), 2)]))
+    );
+
+    cancelled().await;
+    registry
+        .open(2, "fp-a", Closer::default(), Utc::now())
+        .unwrap();
+    assert_eq!(
+        fixture
+            .jobs
+            .take_settle(WORKER, registry.status_at(2, StatusSeq(1)), |_, _| false),
+        Some(HashMap::from([(JOB.to_string(), 1)]))
+    );
+}
+
+/// The runs a worker holds when its control stream opens are settled by a
+/// status sent on that connection, or by one without a number.
+#[tokio::test]
+async fn a_status_of_an_earlier_connection_does_not_settle_what_the_next_one_opens_with() {
+    let fixture = Fixture::new("opened-crossed", 10);
+    let registry = &fixture.jobs.registry;
+    registry
+        .open(2, "fp-a", Closer::default(), Utc::now())
+        .unwrap();
+    let held = || HashMap::from([(JOB.to_string(), 1)]);
+    let open = || {
+        let opened = registry.status_at(2, StatusSeq::default());
+        fixture.jobs.settle_on_open(WORKER, opened, held());
+    };
+    let settled = |id, seq| {
+        let at = registry.status_at(id, StatusSeq(seq));
+        fixture
+            .jobs
+            .take_settle(WORKER, at, |job, run| job == JOB && run == 1)
+    };
+    open();
+    assert_eq!(settled(1, 9), None);
+    assert_eq!(settled(2, 1), Some(held()));
+    open();
+    assert_eq!(settled(1, 0), Some(held()));
 }
 
 #[tokio::test]
@@ -1055,6 +1197,7 @@ async fn a_report_goes_to_the_queue_and_its_answer_is_pushed() {
             WORKER,
             &pass,
             report(PassEnd::PassFfmpegFailed),
+            StatusAt::default(),
         )
         .await
         .unwrap();
@@ -1087,7 +1230,13 @@ async fn a_report_goes_to_the_queue_and_its_answer_is_pushed() {
     let pass = fixture.pass_lease(2);
     fixture
         .jobs
-        .report(&fixture.sink, WORKER, &pass, report(PassEnd::PassDone))
+        .report(
+            &fixture.sink,
+            WORKER,
+            &pass,
+            report(PassEnd::PassDone),
+            StatusAt::default(),
+        )
         .await
         .unwrap();
     assert_eq!(
@@ -1153,7 +1302,10 @@ async fn a_job_given_before_the_first_status_is_not_settled_by_it() {
     };
     fixture.jobs.settle_later(WORKER, [(JOB.to_string(), 1)]);
     assert!(fixture.jobs.start(WORKER, &start));
-    let expected = fixture.jobs.take_settle(WORKER).unwrap_or_default();
+    let expected = fixture
+        .jobs
+        .take_settle(WORKER, StatusAt::default(), |_, _| false)
+        .unwrap_or_default();
     assert!(!expected.contains_key(JOB));
 }
 
@@ -1911,7 +2063,9 @@ fn a_run_after_one_that_could_not_go_on_is_given_with_its_job() {
     assert!(fixture.pushes.try_recv().is_err());
     // The worker's next status, which shows no job, settles the run.
     assert_eq!(
-        fixture.jobs.take_settle(WORKER),
+        fixture
+            .jobs
+            .take_settle(WORKER, StatusAt::default(), |_, _| false),
         Some(HashMap::from([(JOB.to_string(), 1)]))
     );
 
@@ -1935,7 +2089,12 @@ fn a_run_after_one_that_could_not_go_on_is_given_with_its_job() {
     ));
     assert_eq!(fixture.jobs.leased_jobs(WORKER), [JOB]);
     fixture.pass_lease(2);
-    assert_eq!(fixture.jobs.take_settle(WORKER), None);
+    assert_eq!(
+        fixture
+            .jobs
+            .take_settle(WORKER, StatusAt::default(), |_, _| false),
+        None
+    );
 }
 
 /// The tracks a job's second run copied are checked against what that run
@@ -2006,6 +2165,7 @@ async fn a_later_runs_copied_tracks_are_checked_against_what_it_was_served() {
                 WORKER,
                 &pass,
                 report(PassEnd::PassFfmpegFailed),
+                StatusAt::default(),
             )
             .await
             .unwrap();

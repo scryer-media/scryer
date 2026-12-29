@@ -322,7 +322,13 @@ impl Keeping {
     async fn end_pass(&self, worker: &str, start: &OpticalReadStart, report: PassReport) {
         let pass = self.pass_of(worker, start).unwrap();
         self.jobs
-            .report(self.sink.as_ref(), worker, &pass, report)
+            .report(
+                self.sink.as_ref(),
+                worker,
+                &pass,
+                report,
+                StatusAt::default(),
+            )
             .await
             .unwrap();
     }
@@ -864,15 +870,27 @@ async fn a_status_does_not_settle_a_run_that_is_being_given() {
     let runs = |job: &str| HashMap::from([(job.to_string(), 1)]);
     core.jobs.settle_later(&worker(0), runs("read-p"));
     core.jobs.settle_later(&worker(0), runs("beside"));
-    assert_eq!(core.jobs.take_settle(&worker(0)), Some(runs("beside")));
-    assert_eq!(core.jobs.take_settle(&worker(0)), None);
+    assert_eq!(
+        core.jobs
+            .take_settle(&worker(0), StatusAt::default(), |_, _| false),
+        Some(runs("beside"))
+    );
+    assert_eq!(
+        core.jobs
+            .take_settle(&worker(0), StatusAt::default(), |_, _| false),
+        None
+    );
     // Given again meanwhile, it is still given once.
     assert!(core.jobs.start_optical_read(&worker(0), &start));
     drop(turn);
     core.given().await;
     take_resumed(&mut pushes, &start);
     assert!(pushes.try_recv().is_err());
-    assert_eq!(core.jobs.take_settle(&worker(0)), Some(HashMap::new()));
+    assert_eq!(
+        core.jobs
+            .take_settle(&worker(0), StatusAt::default(), |_, _| false),
+        Some(HashMap::new())
+    );
 }
 
 #[tokio::test]
@@ -889,7 +907,8 @@ async fn a_run_its_worker_cannot_be_given_is_settled_by_its_next_status() {
     drop(turn);
     core.given().await;
     assert_eq!(
-        core.jobs.take_settle(&worker(0)),
+        core.jobs
+            .take_settle(&worker(0), StatusAt::default(), |_, _| false),
         Some(HashMap::from([("read-q".to_string(), 1)]))
     );
 }
@@ -1226,10 +1245,13 @@ async fn a_report_whose_word_on_the_files_cannot_be_kept_is_asked_for_again() {
     let said = cut_short(&[good(0, &files[0]), bad(1, &files[1])]);
     let of = worker(0);
     let send = || {
-        bounded(
-            core.jobs
-                .report(core.sink.as_ref(), &of, &pass, said.clone()),
-        )
+        bounded(core.jobs.report(
+            core.sink.as_ref(),
+            &of,
+            &pass,
+            said.clone(),
+            StatusAt::default(),
+        ))
     };
     for _ in 0..2 {
         assert_eq!(send().await.unwrap_err().kind(), ErrorKind::Busy);
@@ -1282,10 +1304,13 @@ async fn what_a_cancelled_job_was_not_heard_to_say_the_next_one_says() {
     core.jobs.stop(&worker(0), &first.job_id);
     assert!(matches!(pushes.try_recv(), Ok(Push::Cancel { .. })));
     // The report is refused, on its way already or not.
-    let refused = bounded(
-        core.jobs
-            .report(core.sink.as_ref(), &worker(0), &pass, said.clone()),
-    )
+    let refused = bounded(core.jobs.report(
+        core.sink.as_ref(),
+        &worker(0),
+        &pass,
+        said.clone(),
+        StatusAt::default(),
+    ))
     .await
     .unwrap_err();
     assert_eq!(refused.kind(), ErrorKind::LeaseUnknown);
@@ -1386,7 +1411,11 @@ async fn a_run_whose_form_cannot_be_told_is_dropped_and_given_anew() {
     assert_eq!(core.jobs.leased_jobs(&worker(0)), [""; 0]);
     // The worker's next status settles it, and without a lease again.
     let later = Some(HashMap::from([("read-w".to_string(), 1)]));
-    assert_eq!(core.jobs.take_settle(&worker(0)), later);
+    assert_eq!(
+        core.jobs
+            .take_settle(&worker(0), StatusAt::default(), |_, _| false),
+        later
+    );
     core.jobs.act(
         &worker(0),
         TranscodeRunAnswer::Continue {
@@ -1395,7 +1424,11 @@ async fn a_run_whose_form_cannot_be_told_is_dropped_and_given_anew() {
             run: 1,
         },
     );
-    assert_eq!(core.jobs.take_settle(&worker(0)), later);
+    assert_eq!(
+        core.jobs
+            .take_settle(&worker(0), StatusAt::default(), |_, _| false),
+        later
+    );
 }
 
 #[tokio::test]
@@ -1626,7 +1659,8 @@ async fn a_run_whose_giving_panics_is_settled_by_its_next_status() {
     let ended = bounded(giving.join_next()).await.unwrap();
     assert!(ended.unwrap_err().is_panic());
     assert_eq!(
-        core.jobs.take_settle(&worker(0)),
+        core.jobs
+            .take_settle(&worker(0), StatusAt::default(), |_, _| false),
         Some(HashMap::from([("read-ae".to_string(), 2)]))
     );
 }

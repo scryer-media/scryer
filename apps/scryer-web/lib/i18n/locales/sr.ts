@@ -16842,6 +16842,8 @@ const sr: LocaleDictionary = {
     "Радник је подешен да користи само хардвер, али ниједан хардверски кодер није прошао тест.",
   "transcoding.health.clockSkew":
     "Сат радника се разликује од Scryer-овог више него што веза дозвољава.",
+  "transcoding.health.scratchGroupWritable":
+    "Други чланови групе радне фасцикле могу да мењају датотеке у њој. Уклоните групи дозволу за упис у ту фасциклу.",
   "transcoding.health.sourceGuardUnavailable":
     "Радник није могао да обезбеди начин на који ffmpeg чита изворне датотеке, па не прима послове.",
   "transcoding.health.probing":
