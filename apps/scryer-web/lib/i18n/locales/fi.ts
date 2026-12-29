@@ -17862,7 +17862,7 @@ const fi: LocaleDictionary = {
   "optical.refusal.navigationTooLarge":
     "Levyn navigointitiedostot ovat liian suuria luettaviksi.",
   "optical.refusal.readerUnavailable":
-    "Työntekijällä ei ole käytettävissä levynlukijaa.",
+    "Tämän lukukerran lukija ei ole valmiina työntekijällä tai ei pysty lukemaan tätä levyä.",
   "optical.refusal.readerKeysMissing":
     "FreeMKV ei pysty purkamaan tämän levyn salausta. Lue se rekisteröidyllä MakeMKV:llä tai anna Blu-ray-levyä varten FreeMKV:lle avaintiedosto.",
   "optical.refusal.readerRegistrationRequired":
@@ -18395,20 +18395,19 @@ const fi: LocaleDictionary = {
     "Lukija valmistui, mutta ei jättänyt käyttökelpoista kopiota levystä.",
   "optical.cause.imageNotUnpacked":
     "Työntekijä ei voinut purkaa lukijan tekemää levyn kopiota.",
-  "optical.cause.dvdNotOpened":
-    "libdvdcss ei voinut avata tätä levyä. Seuraavaa lukijaa kokeiltiin.",
+  "optical.cause.dvdNotOpened": "libdvdcss ei voinut avata tätä levyä.",
   "optical.cause.dvdKeyNotFound":
-    "libdvdcss ei löytänyt avainta tämän levyn videoon. Seuraavaa lukijaa kokeiltiin.",
+    "libdvdcss ei löytänyt avainta tämän levyn videoon.",
   "optical.cause.dvdStillScrambled":
-    "Osa libdvdcss:n lukemasta videosta oli edelleen salattua. Seuraavaa lukijaa kokeiltiin.",
+    "Osa libdvdcss:n lukemasta videosta oli edelleen salattua.",
   "optical.cause.dvdKeyWrong":
-    "libdvdcss:n löytämä avain ei sovi tämän levyn videoon. Seuraavaa lukijaa kokeiltiin.",
+    "libdvdcss:n löytämä avain ei sovi tämän levyn videoon.",
   "optical.cause.dvdNotPlaced":
-    "Levy ei kerro, missä kaikki sen video sijaitsee, joten libdvdcss ei voinut lukea sitä. Seuraavaa lukijaa kokeiltiin.",
+    "Levy ei kerro, missä kaikki sen video sijaitsee, joten libdvdcss ei voinut lukea sitä.",
   "optical.cause.dvdSectorNotRead":
-    "libdvdcss ei voinut lukea osaa tämän levyn videosta. Seuraavaa lukijaa kokeiltiin.",
+    "libdvdcss ei voinut lukea osaa tämän levyn videosta.",
   "optical.cause.dvdChecksFailed":
-    "libdvdcss luki levyn, mutta video ei läpäissyt tarkistusta eikä mitään lähetetty. Seuraavaa lukijaa kokeiltiin.",
+    "libdvdcss luki levyn, mutta video ei läpäissyt tarkistusta eikä mitään lähetetty.",
   "optical.cause.scanTimedOut":
     "Levyn nimikkeiden luettelointi kesti liian kauan.",
   "optical.cause.scanTooLarge":

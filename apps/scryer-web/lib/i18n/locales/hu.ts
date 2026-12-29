@@ -17943,7 +17943,7 @@ const hu: LocaleDictionary = {
   "optical.refusal.navigationTooLarge":
     "A lemez navigációs fájljai túl nagyok a beolvasáshoz.",
   "optical.refusal.readerUnavailable":
-    "A feldolgozón nem érhető el lemezolvasó.",
+    "Az ehhez az olvasáshoz tartozó olvasó nem áll készen a feldolgozón, vagy nem tudja beolvasni ezt a lemezt.",
   "optical.refusal.readerKeysMissing":
     "A FreeMKV nem tudja visszafejteni ezt a lemezt. Olvassa be regisztrált MakeMKV-vel, vagy Blu-ray esetén adjon kulcsfájlt a FreeMKV-nek.",
   "optical.refusal.readerRegistrationRequired":
@@ -18486,20 +18486,19 @@ const hu: LocaleDictionary = {
     "Az olvasó végzett, de nem hagyott használható másolatot a lemezről.",
   "optical.cause.imageNotUnpacked":
     "A feldolgozó nem tudta kicsomagolni az olvasó által készített lemezmásolatot.",
-  "optical.cause.dvdNotOpened":
-    "A libdvdcss nem tudta megnyitni ezt a lemezt. A következő olvasó is sorra került.",
+  "optical.cause.dvdNotOpened": "A libdvdcss nem tudta megnyitni ezt a lemezt.",
   "optical.cause.dvdKeyNotFound":
-    "A libdvdcss nem találta meg a lemez videójának kulcsát. A következő olvasó is sorra került.",
+    "A libdvdcss nem találta meg a lemez videójának kulcsát.",
   "optical.cause.dvdStillScrambled":
-    "A libdvdcss által beolvasott videó egy része még titkosított volt. A következő olvasó is sorra került.",
+    "A libdvdcss által beolvasott videó egy része még titkosított volt.",
   "optical.cause.dvdKeyWrong":
-    "A libdvdcss által talált kulcs nem illik a lemez videójához. A következő olvasó is sorra került.",
+    "A libdvdcss által talált kulcs nem illik a lemez videójához.",
   "optical.cause.dvdNotPlaced":
-    "A lemez nem adja meg, hol található az összes videója, ezért a libdvdcss nem tudta beolvasni. A következő olvasó is sorra került.",
+    "A lemez nem adja meg, hol található az összes videója, ezért a libdvdcss nem tudta beolvasni.",
   "optical.cause.dvdSectorNotRead":
-    "A libdvdcss nem tudta beolvasni a lemez videójának egy részét. A következő olvasó is sorra került.",
+    "A libdvdcss nem tudta beolvasni a lemez videójának egy részét.",
   "optical.cause.dvdChecksFailed":
-    "A libdvdcss beolvasta a lemezt, de a videó nem ment át az ellenőrzésen, ezért semmi sem lett elküldve. A következő olvasó is sorra került.",
+    "A libdvdcss beolvasta a lemezt, de a videó nem ment át az ellenőrzésen, ezért semmi sem lett elküldve.",
   "optical.cause.scanTimedOut":
     "A lemez címeinek listázása túl sokáig tartott.",
   "optical.cause.scanTooLarge":

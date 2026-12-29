@@ -17471,7 +17471,7 @@ const ko: LocaleDictionary = {
   "optical.refusal.navigationTooLarge":
     "디스크의 탐색 파일이 너무 커서 읽을 수 없습니다.",
   "optical.refusal.readerUnavailable":
-    "워커에서 사용할 수 있는 디스크 리더가 없습니다.",
+    "이번 읽기에 사용할 리더가 워커에 준비되어 있지 않거나 이 디스크를 읽을 수 없습니다.",
   "optical.refusal.readerKeysMissing":
     "FreeMKV가 이 디스크의 암호를 해독할 수 없습니다. 등록된 MakeMKV로 읽거나, Blu-ray인 경우 FreeMKV에 키 파일을 제공하세요.",
   "optical.refusal.readerRegistrationRequired":
@@ -18006,20 +18006,19 @@ const ko: LocaleDictionary = {
     "리더가 끝났지만 사용할 수 있는 디스크 사본이 없습니다.",
   "optical.cause.imageNotUnpacked":
     "워커가 리더가 만든 디스크 사본의 압축을 풀지 못했습니다.",
-  "optical.cause.dvdNotOpened":
-    "libdvdcss가 이 디스크를 열지 못했습니다. 다음 리더를 시도했습니다.",
+  "optical.cause.dvdNotOpened": "libdvdcss가 이 디스크를 열지 못했습니다.",
   "optical.cause.dvdKeyNotFound":
-    "libdvdcss가 이 디스크 영상의 키를 찾지 못했습니다. 다음 리더를 시도했습니다.",
+    "libdvdcss가 이 디스크 영상의 키를 찾지 못했습니다.",
   "optical.cause.dvdStillScrambled":
-    "libdvdcss가 읽은 영상의 일부가 여전히 암호화되어 있었습니다. 다음 리더를 시도했습니다.",
+    "libdvdcss가 읽은 영상의 일부가 여전히 암호화되어 있었습니다.",
   "optical.cause.dvdKeyWrong":
-    "libdvdcss가 찾은 키가 이 디스크의 영상과 맞지 않습니다. 다음 리더를 시도했습니다.",
+    "libdvdcss가 찾은 키가 이 디스크의 영상과 맞지 않습니다.",
   "optical.cause.dvdNotPlaced":
-    "디스크에 모든 영상의 위치가 나와 있지 않아 libdvdcss가 읽지 못했습니다. 다음 리더를 시도했습니다.",
+    "디스크에 모든 영상의 위치가 나와 있지 않아 libdvdcss가 읽지 못했습니다.",
   "optical.cause.dvdSectorNotRead":
-    "libdvdcss가 이 디스크 영상의 일부를 읽지 못했습니다. 다음 리더를 시도했습니다.",
+    "libdvdcss가 이 디스크 영상의 일부를 읽지 못했습니다.",
   "optical.cause.dvdChecksFailed":
-    "libdvdcss가 디스크를 읽었지만 영상이 검사를 통과하지 못해 아무것도 전송되지 않았습니다. 다음 리더를 시도했습니다.",
+    "libdvdcss가 디스크를 읽었지만 영상이 검사를 통과하지 못해 아무것도 전송되지 않았습니다.",
   "optical.cause.scanTimedOut":
     "디스크의 타이틀 목록을 만드는 데 너무 오래 걸렸습니다.",
   "optical.cause.scanTooLarge":

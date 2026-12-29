@@ -16107,7 +16107,8 @@ const zh_CN: LocaleDictionary = {
     "由于此光盘受复制保护，光驱拒绝读取其信息文件。",
   "optical.refusal.discFormatUnsupported": "不支持此光盘格式。",
   "optical.refusal.navigationTooLarge": "光盘的导航文件太大，无法读取。",
-  "optical.refusal.readerUnavailable": "工作节点上没有可用的光盘读取器。",
+  "optical.refusal.readerUnavailable":
+    "用于本次读取的读取程序在工作节点上尚未就绪，或无法读取此光盘。",
   "optical.refusal.readerKeysMissing":
     "FreeMKV 无法解密此光盘。请用已注册的 MakeMKV 读取；如果是 Blu-ray，也可以为 FreeMKV 提供密钥文件。",
   "optical.refusal.readerRegistrationRequired":
@@ -16567,20 +16568,15 @@ const zh_CN: LocaleDictionary = {
   "optical.cause.noEnd": "读取程序停止时没有说明结果。",
   "optical.cause.noTree": "读取程序已结束，但没有留下可用的光盘副本。",
   "optical.cause.imageNotUnpacked": "工作节点无法解包读取程序生成的光盘副本。",
-  "optical.cause.dvdNotOpened":
-    "libdvdcss 无法打开此光盘。已尝试下一个读取程序。",
-  "optical.cause.dvdKeyNotFound":
-    "libdvdcss 找不到此光盘视频的密钥。已尝试下一个读取程序。",
-  "optical.cause.dvdStillScrambled":
-    "libdvdcss 读取的部分视频仍处于加密状态。已尝试下一个读取程序。",
-  "optical.cause.dvdKeyWrong":
-    "libdvdcss 找到的密钥与此光盘的视频不匹配。已尝试下一个读取程序。",
+  "optical.cause.dvdNotOpened": "libdvdcss 无法打开此光盘。",
+  "optical.cause.dvdKeyNotFound": "libdvdcss 找不到此光盘视频的密钥。",
+  "optical.cause.dvdStillScrambled": "libdvdcss 读取的部分视频仍处于加密状态。",
+  "optical.cause.dvdKeyWrong": "libdvdcss 找到的密钥与此光盘的视频不匹配。",
   "optical.cause.dvdNotPlaced":
-    "光盘没有说明其全部视频所在的位置，因此 libdvdcss 无法读取。已尝试下一个读取程序。",
-  "optical.cause.dvdSectorNotRead":
-    "libdvdcss 无法读取此光盘的部分视频。已尝试下一个读取程序。",
+    "光盘没有说明其全部视频所在的位置，因此 libdvdcss 无法读取。",
+  "optical.cause.dvdSectorNotRead": "libdvdcss 无法读取此光盘的部分视频。",
   "optical.cause.dvdChecksFailed":
-    "libdvdcss 已读取光盘，但视频未通过检查，因此没有发送任何内容。已尝试下一个读取程序。",
+    "libdvdcss 已读取光盘，但视频未通过检查，因此没有发送任何内容。",
   "optical.cause.scanTimedOut": "列出光盘标题耗时过长。",
   "optical.cause.scanTooLarge": "MakeMKV 给出的光盘标题列表过大或不完整。",
   "optical.cause.fileNotReported": "读取程序始终没有报告光盘的某个文件已复制。",

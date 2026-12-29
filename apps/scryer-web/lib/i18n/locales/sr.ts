@@ -17902,7 +17902,7 @@ const sr: LocaleDictionary = {
   "optical.refusal.navigationTooLarge":
     "Навигационе датотеке диска су превелике за читање.",
   "optical.refusal.readerUnavailable":
-    "На раднику није доступан ниједан читач дискова.",
+    "Читач за ово читање није спреман на раднику или не може да прочита овај диск.",
   "optical.refusal.readerKeysMissing":
     "FreeMKV не може да дешифрује овај диск. Прочитајте га регистрованим MakeMKV-ом или, за Blu-ray, дајте FreeMKV-у датотеку кључева.",
   "optical.refusal.readerRegistrationRequired":
@@ -18427,20 +18427,19 @@ const sr: LocaleDictionary = {
     "Читач је завршио, али није оставио употребљиву копију диска.",
   "optical.cause.imageNotUnpacked":
     "Радник није могао да распакује копију диска коју је направио читач.",
-  "optical.cause.dvdNotOpened":
-    "libdvdcss није могао да отвори овај диск. Испробан је следећи читач.",
+  "optical.cause.dvdNotOpened": "libdvdcss није могао да отвори овај диск.",
   "optical.cause.dvdKeyNotFound":
-    "libdvdcss није могао да пронађе кључ за видео на овом диску. Испробан је следећи читач.",
+    "libdvdcss није могао да пронађе кључ за видео на овом диску.",
   "optical.cause.dvdStillScrambled":
-    "Део видеа који је libdvdcss прочитао и даље је био шифрован. Испробан је следећи читач.",
+    "Део видеа који је libdvdcss прочитао и даље је био шифрован.",
   "optical.cause.dvdKeyWrong":
-    "Кључ који је libdvdcss пронашао не одговара видеу на овом диску. Испробан је следећи читач.",
+    "Кључ који је libdvdcss пронашао не одговара видеу на овом диску.",
   "optical.cause.dvdNotPlaced":
-    "Диск не наводи где се налази сав његов видео, па libdvdcss није могао да га прочита. Испробан је следећи читач.",
+    "Диск не наводи где се налази сав његов видео, па libdvdcss није могао да га прочита.",
   "optical.cause.dvdSectorNotRead":
-    "libdvdcss није могао да прочита део видеа на овом диску. Испробан је следећи читач.",
+    "libdvdcss није могао да прочита део видеа на овом диску.",
   "optical.cause.dvdChecksFailed":
-    "libdvdcss је прочитао диск, али видео није прошао проверу и ништа није послато. Испробан је следећи читач.",
+    "libdvdcss је прочитао диск, али видео није прошао проверу и ништа није послато.",
   "optical.cause.scanTimedOut": "Навођење наслова диска је трајало предуго.",
   "optical.cause.scanTooLarge":
     "MakeMKV-ова листа наслова диска била је превелика или непотпуна.",

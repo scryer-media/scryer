@@ -17627,7 +17627,7 @@ const tr: LocaleDictionary = {
   "optical.refusal.navigationTooLarge":
     "Diskin gezinme dosyaları okunamayacak kadar büyük.",
   "optical.refusal.readerUnavailable":
-    "Çalışanda kullanılabilir disk okuyucu yok.",
+    "Bu okuma için kullanılacak okuyucu çalışanda hazır değil veya bu diski okuyamıyor.",
   "optical.refusal.readerKeysMissing":
     "FreeMKV bu diskin şifresini çözemiyor. Diski kayıtlı bir MakeMKV ile okuyun veya Blu-ray ise FreeMKV'ye bir anahtar dosyası verin.",
   "optical.refusal.readerRegistrationRequired":
@@ -18152,20 +18152,19 @@ const tr: LocaleDictionary = {
     "Okuyucu bitirdi ancak diskin kullanılabilir bir kopyasını bırakmadı.",
   "optical.cause.imageNotUnpacked":
     "Çalışan, okuyucunun oluşturduğu disk kopyasını açamadı.",
-  "optical.cause.dvdNotOpened":
-    "libdvdcss bu diski açamadı. Sıradaki okuyucu denendi.",
+  "optical.cause.dvdNotOpened": "libdvdcss bu diski açamadı.",
   "optical.cause.dvdKeyNotFound":
-    "libdvdcss bu diskin videosu için anahtarı bulamadı. Sıradaki okuyucu denendi.",
+    "libdvdcss bu diskin videosu için anahtarı bulamadı.",
   "optical.cause.dvdStillScrambled":
-    "libdvdcss'in okuduğu videonun bir bölümü hâlâ şifreliydi. Sıradaki okuyucu denendi.",
+    "libdvdcss'in okuduğu videonun bir bölümü hâlâ şifreliydi.",
   "optical.cause.dvdKeyWrong":
-    "libdvdcss'in bulduğu anahtar bu diskin videosuna uymuyor. Sıradaki okuyucu denendi.",
+    "libdvdcss'in bulduğu anahtar bu diskin videosuna uymuyor.",
   "optical.cause.dvdNotPlaced":
-    "Disk, videosunun tamamının nerede olduğunu belirtmiyor, bu yüzden libdvdcss onu okuyamadı. Sıradaki okuyucu denendi.",
+    "Disk, videosunun tamamının nerede olduğunu belirtmiyor, bu yüzden libdvdcss onu okuyamadı.",
   "optical.cause.dvdSectorNotRead":
-    "libdvdcss bu diskin videosunun bir bölümünü okuyamadı. Sıradaki okuyucu denendi.",
+    "libdvdcss bu diskin videosunun bir bölümünü okuyamadı.",
   "optical.cause.dvdChecksFailed":
-    "libdvdcss diski okudu, ancak video denetimden geçemedi ve hiçbir şey gönderilmedi. Sıradaki okuyucu denendi.",
+    "libdvdcss diski okudu, ancak video denetimden geçemedi ve hiçbir şey gönderilmedi.",
   "optical.cause.scanTimedOut":
     "Diskin başlıklarını listelemek çok uzun sürdü.",
   "optical.cause.scanTooLarge":

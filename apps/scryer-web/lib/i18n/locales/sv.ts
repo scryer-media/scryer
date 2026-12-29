@@ -17942,7 +17942,7 @@ const sv: LocaleDictionary = {
   "optical.refusal.navigationTooLarge":
     "Skivans navigeringsfiler är för stora för att läsas.",
   "optical.refusal.readerUnavailable":
-    "Ingen skivläsare är tillgänglig på arbetaren.",
+    "Läsaren för den här läsningen är inte redo på arbetaren eller kan inte läsa den här skivan.",
   "optical.refusal.readerKeysMissing":
     "FreeMKV kan inte dekryptera den här skivan. Läs den med ett registrerat MakeMKV, eller ge FreeMKV en nyckelfil om det är en Blu-ray.",
   "optical.refusal.readerRegistrationRequired":
@@ -18477,20 +18477,19 @@ const sv: LocaleDictionary = {
     "Läsaren blev klar men lämnade ingen användbar kopia av skivan.",
   "optical.cause.imageNotUnpacked":
     "Arbetaren kunde inte packa upp läsarens kopia av skivan.",
-  "optical.cause.dvdNotOpened":
-    "libdvdcss kunde inte öppna den här skivan. Nästa läsare provades.",
+  "optical.cause.dvdNotOpened": "libdvdcss kunde inte öppna den här skivan.",
   "optical.cause.dvdKeyNotFound":
-    "libdvdcss kunde inte hitta nyckeln till videon på den här skivan. Nästa läsare provades.",
+    "libdvdcss kunde inte hitta nyckeln till videon på den här skivan.",
   "optical.cause.dvdStillScrambled":
-    "En del av videon som libdvdcss läste var fortfarande krypterad. Nästa läsare provades.",
+    "En del av videon som libdvdcss läste var fortfarande krypterad.",
   "optical.cause.dvdKeyWrong":
-    "Nyckeln som libdvdcss hittade passar inte till videon på den här skivan. Nästa läsare provades.",
+    "Nyckeln som libdvdcss hittade passar inte till videon på den här skivan.",
   "optical.cause.dvdNotPlaced":
-    "Skivan anger inte var all dess video finns, så libdvdcss kunde inte läsa den. Nästa läsare provades.",
+    "Skivan anger inte var all dess video finns, så libdvdcss kunde inte läsa den.",
   "optical.cause.dvdSectorNotRead":
-    "libdvdcss kunde inte läsa en del av videon på den här skivan. Nästa läsare provades.",
+    "libdvdcss kunde inte läsa en del av videon på den här skivan.",
   "optical.cause.dvdChecksFailed":
-    "libdvdcss läste skivan, men videon klarade inte kontrollen och inget skickades. Nästa läsare provades.",
+    "libdvdcss läste skivan, men videon klarade inte kontrollen och inget skickades.",
   "optical.cause.scanTimedOut":
     "Det tog för lång tid att lista skivans titlar.",
   "optical.cause.scanTooLarge":

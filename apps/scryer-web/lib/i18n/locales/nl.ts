@@ -17985,7 +17985,7 @@ const nl: LocaleDictionary = {
   "optical.refusal.navigationTooLarge":
     "De navigatiebestanden van de schijf zijn te groot om te lezen.",
   "optical.refusal.readerUnavailable":
-    "Er is geen schijflezer beschikbaar op de worker.",
+    "De lezer voor deze leesbeurt is niet gereed op de worker of kan deze schijf niet lezen.",
   "optical.refusal.readerKeysMissing":
     "FreeMKV kan deze schijf niet ontsleutelen. Lees de schijf met een geregistreerde MakeMKV, of geef FreeMKV bij een Blu-ray een sleutelbestand.",
   "optical.refusal.readerRegistrationRequired":
@@ -18528,20 +18528,19 @@ const nl: LocaleDictionary = {
     "De lezer was klaar, maar liet geen bruikbare kopie van de schijf achter.",
   "optical.cause.imageNotUnpacked":
     "De worker kon de kopie van de schijf die de lezer maakte niet uitpakken.",
-  "optical.cause.dvdNotOpened":
-    "libdvdcss kon deze schijf niet openen. De volgende lezer is geprobeerd.",
+  "optical.cause.dvdNotOpened": "libdvdcss kon deze schijf niet openen.",
   "optical.cause.dvdKeyNotFound":
-    "libdvdcss kon de sleutel voor de video van deze schijf niet vinden. De volgende lezer is geprobeerd.",
+    "libdvdcss kon de sleutel voor de video van deze schijf niet vinden.",
   "optical.cause.dvdStillScrambled":
-    "Een deel van de video die libdvdcss las, was nog versleuteld. De volgende lezer is geprobeerd.",
+    "Een deel van de video die libdvdcss las, was nog versleuteld.",
   "optical.cause.dvdKeyWrong":
-    "De sleutel die libdvdcss vond, past niet bij de video van deze schijf. De volgende lezer is geprobeerd.",
+    "De sleutel die libdvdcss vond, past niet bij de video van deze schijf.",
   "optical.cause.dvdNotPlaced":
-    "De schijf geeft niet aan waar al haar video staat, dus libdvdcss kon haar niet lezen. De volgende lezer is geprobeerd.",
+    "De schijf geeft niet aan waar al haar video staat, dus libdvdcss kon haar niet lezen.",
   "optical.cause.dvdSectorNotRead":
-    "libdvdcss kon een deel van de video van deze schijf niet lezen. De volgende lezer is geprobeerd.",
+    "libdvdcss kon een deel van de video van deze schijf niet lezen.",
   "optical.cause.dvdChecksFailed":
-    "libdvdcss heeft de schijf gelezen, maar de video doorstond de controle niet en er is niets verzonden. De volgende lezer is geprobeerd.",
+    "libdvdcss heeft de schijf gelezen, maar de video doorstond de controle niet en er is niets verzonden.",
   "optical.cause.scanTimedOut":
     "Het opsommen van de titels van de schijf duurde te lang.",
   "optical.cause.scanTooLarge":

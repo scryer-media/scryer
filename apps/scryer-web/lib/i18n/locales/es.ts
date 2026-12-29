@@ -18207,7 +18207,7 @@ const es: LocaleDictionary = {
   "optical.refusal.navigationTooLarge":
     "Los archivos de navegación del disco son demasiado grandes para leerlos.",
   "optical.refusal.readerUnavailable":
-    "No hay ningún lector de discos disponible en el worker.",
+    "El lector para esta lectura no está listo en el worker o no puede leer este disco.",
   "optical.refusal.readerKeysMissing":
     "FreeMKV no puede descifrar este disco. Léelo con un MakeMKV registrado o, si es un Blu-ray, dale a FreeMKV un archivo de claves.",
   "optical.refusal.readerRegistrationRequired":
@@ -18753,20 +18753,19 @@ const es: LocaleDictionary = {
     "El lector terminó, pero no dejó una copia utilizable del disco.",
   "optical.cause.imageNotUnpacked":
     "El worker no pudo desempaquetar la copia del disco que dejó el lector.",
-  "optical.cause.dvdNotOpened":
-    "libdvdcss no pudo abrir este disco. Se probó el siguiente lector.",
+  "optical.cause.dvdNotOpened": "libdvdcss no pudo abrir este disco.",
   "optical.cause.dvdKeyNotFound":
-    "libdvdcss no pudo encontrar la clave del vídeo de este disco. Se probó el siguiente lector.",
+    "libdvdcss no pudo encontrar la clave del vídeo de este disco.",
   "optical.cause.dvdStillScrambled":
-    "Parte del vídeo que leyó libdvdcss seguía cifrada. Se probó el siguiente lector.",
+    "Parte del vídeo que leyó libdvdcss seguía cifrada.",
   "optical.cause.dvdKeyWrong":
-    "La clave que encontró libdvdcss no corresponde al vídeo de este disco. Se probó el siguiente lector.",
+    "La clave que encontró libdvdcss no corresponde al vídeo de este disco.",
   "optical.cause.dvdNotPlaced":
-    "El disco no indica dónde está todo su vídeo, así que libdvdcss no pudo leerlo. Se probó el siguiente lector.",
+    "El disco no indica dónde está todo su vídeo, así que libdvdcss no pudo leerlo.",
   "optical.cause.dvdSectorNotRead":
-    "libdvdcss no pudo leer parte del vídeo de este disco. Se probó el siguiente lector.",
+    "libdvdcss no pudo leer parte del vídeo de este disco.",
   "optical.cause.dvdChecksFailed":
-    "libdvdcss leyó el disco, pero el vídeo no superó la comprobación y no se envió nada. Se probó el siguiente lector.",
+    "libdvdcss leyó el disco, pero el vídeo no superó la comprobación y no se envió nada.",
   "optical.cause.scanTimedOut":
     "Enumerar los títulos del disco tardó demasiado.",
   "optical.cause.scanTooLarge":

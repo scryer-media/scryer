@@ -17908,7 +17908,7 @@ const ja: LocaleDictionary = {
   "optical.refusal.navigationTooLarge":
     "ディスクのナビゲーションファイルが大きすぎて読み取れません。",
   "optical.refusal.readerUnavailable":
-    "ワーカーで使えるディスク読み取りツールがありません。",
+    "この読み取りに使うリーダーがワーカーで準備できていないか、このディスクを読み取れません。",
   "optical.refusal.readerKeysMissing":
     "FreeMKV ではこのディスクを復号できません。登録済みの MakeMKV で読み取るか、Blu-ray の場合は FreeMKV にキーファイルを指定してください。",
   "optical.refusal.readerRegistrationRequired":
@@ -18456,20 +18456,19 @@ const ja: LocaleDictionary = {
     "リーダーは終了しましたが、使用できるディスクのコピーがありません。",
   "optical.cause.imageNotUnpacked":
     "ワーカーが、リーダーの作成したディスクのコピーを展開できませんでした。",
-  "optical.cause.dvdNotOpened":
-    "libdvdcss はこのディスクを開けませんでした。次のリーダーを試しました。",
+  "optical.cause.dvdNotOpened": "libdvdcss はこのディスクを開けませんでした。",
   "optical.cause.dvdKeyNotFound":
-    "libdvdcss はこのディスクの映像のキーを見つけられませんでした。次のリーダーを試しました。",
+    "libdvdcss はこのディスクの映像のキーを見つけられませんでした。",
   "optical.cause.dvdStillScrambled":
-    "libdvdcss が読み取った映像の一部が、まだ暗号化されたままでした。次のリーダーを試しました。",
+    "libdvdcss が読み取った映像の一部が、まだ暗号化されたままでした。",
   "optical.cause.dvdKeyWrong":
-    "libdvdcss が見つけたキーは、このディスクの映像に合いません。次のリーダーを試しました。",
+    "libdvdcss が見つけたキーは、このディスクの映像に合いません。",
   "optical.cause.dvdNotPlaced":
-    "映像がすべてどこにあるかがディスクに示されていないため、libdvdcss は読み取れませんでした。次のリーダーを試しました。",
+    "映像がすべてどこにあるかがディスクに示されていないため、libdvdcss は読み取れませんでした。",
   "optical.cause.dvdSectorNotRead":
-    "libdvdcss はこのディスクの映像の一部を読み取れませんでした。次のリーダーを試しました。",
+    "libdvdcss はこのディスクの映像の一部を読み取れませんでした。",
   "optical.cause.dvdChecksFailed":
-    "libdvdcss はディスクを読み取りましたが、映像が検査に合格しなかったため、何も送信されませんでした。次のリーダーを試しました。",
+    "libdvdcss はディスクを読み取りましたが、映像が検査に合格しなかったため、何も送信されませんでした。",
   "optical.cause.scanTimedOut":
     "ディスクのタイトル一覧の取得に時間がかかりすぎました。",
   "optical.cause.scanTooLarge":

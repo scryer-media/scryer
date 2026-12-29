@@ -17564,7 +17564,7 @@ const en: LocaleDictionary = {
   "optical.refusal.navigationTooLarge":
     "The disc's navigation files are too large to read.",
   "optical.refusal.readerUnavailable":
-    "No disc reader is available on the worker.",
+    "The reader for this read is not ready on the worker, or cannot read this disc.",
   "optical.refusal.readerKeysMissing":
     "FreeMKV cannot decrypt this disc. Read it with a registered MakeMKV, or for a Blu-ray give FreeMKV a key file.",
   "optical.refusal.readerRegistrationRequired":
@@ -18094,20 +18094,19 @@ const en: LocaleDictionary = {
     "The reader finished but left no usable copy of the disc.",
   "optical.cause.imageNotUnpacked":
     "The worker could not unpack the reader's copy of the disc.",
-  "optical.cause.dvdNotOpened":
-    "libdvdcss could not open this disc. The next reader was tried.",
+  "optical.cause.dvdNotOpened": "libdvdcss could not open this disc.",
   "optical.cause.dvdKeyNotFound":
-    "libdvdcss could not find the key for this disc's video. The next reader was tried.",
+    "libdvdcss could not find the key for this disc's video.",
   "optical.cause.dvdStillScrambled":
-    "Part of the video libdvdcss read was still scrambled. The next reader was tried.",
+    "Part of the video libdvdcss read was still scrambled.",
   "optical.cause.dvdKeyWrong":
-    "The key libdvdcss found does not fit this disc's video. The next reader was tried.",
+    "The key libdvdcss found does not fit this disc's video.",
   "optical.cause.dvdNotPlaced":
-    "The disc does not say where all of its video lies, so libdvdcss could not read it. The next reader was tried.",
+    "The disc does not say where all of its video lies, so libdvdcss could not read it.",
   "optical.cause.dvdSectorNotRead":
-    "libdvdcss could not read part of this disc's video. The next reader was tried.",
+    "libdvdcss could not read part of this disc's video.",
   "optical.cause.dvdChecksFailed":
-    "libdvdcss read the disc, but the video failed its check and nothing was sent. The next reader was tried.",
+    "libdvdcss read the disc, but the video failed its check and nothing was sent.",
   "optical.cause.scanTimedOut": "Listing the disc's titles took too long.",
   "optical.cause.scanTooLarge":
     "MakeMKV's list of the disc's titles was too large or incomplete.",

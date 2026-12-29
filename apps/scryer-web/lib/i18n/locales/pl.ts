@@ -18040,7 +18040,7 @@ const pl: LocaleDictionary = {
   "optical.refusal.navigationTooLarge":
     "Pliki nawigacyjne płyty są zbyt duże, aby je odczytać.",
   "optical.refusal.readerUnavailable":
-    "W procesie roboczym nie jest dostępny żaden czytnik płyt.",
+    "Program do tego odczytu nie jest gotowy w procesie roboczym albo nie może odczytać tej płyty.",
   "optical.refusal.readerKeysMissing":
     "FreeMKV nie może odszyfrować tej płyty. Odczytaj ją zarejestrowanym MakeMKV albo, w przypadku Blu-ray, daj FreeMKV plik kluczy.",
   "optical.refusal.readerRegistrationRequired":
@@ -18578,20 +18578,19 @@ const pl: LocaleDictionary = {
     "Program odczytujący zakończył pracę, ale nie zostawił użytecznej kopii płyty.",
   "optical.cause.imageNotUnpacked":
     "Proces roboczy nie mógł rozpakować kopii płyty utworzonej przez program odczytujący.",
-  "optical.cause.dvdNotOpened":
-    "libdvdcss nie mógł otworzyć tej płyty. Wypróbowano następny program odczytujący.",
+  "optical.cause.dvdNotOpened": "libdvdcss nie mógł otworzyć tej płyty.",
   "optical.cause.dvdKeyNotFound":
-    "libdvdcss nie mógł znaleźć klucza do wideo z tej płyty. Wypróbowano następny program odczytujący.",
+    "libdvdcss nie mógł znaleźć klucza do wideo z tej płyty.",
   "optical.cause.dvdStillScrambled":
-    "Część wideo odczytanego przez libdvdcss była nadal zaszyfrowana. Wypróbowano następny program odczytujący.",
+    "Część wideo odczytanego przez libdvdcss była nadal zaszyfrowana.",
   "optical.cause.dvdKeyWrong":
-    "Klucz znaleziony przez libdvdcss nie pasuje do wideo z tej płyty. Wypróbowano następny program odczytujący.",
+    "Klucz znaleziony przez libdvdcss nie pasuje do wideo z tej płyty.",
   "optical.cause.dvdNotPlaced":
-    "Płyta nie podaje, gdzie znajduje się całe jej wideo, więc libdvdcss nie mógł jej odczytać. Wypróbowano następny program odczytujący.",
+    "Płyta nie podaje, gdzie znajduje się całe jej wideo, więc libdvdcss nie mógł jej odczytać.",
   "optical.cause.dvdSectorNotRead":
-    "libdvdcss nie mógł odczytać części wideo z tej płyty. Wypróbowano następny program odczytujący.",
+    "libdvdcss nie mógł odczytać części wideo z tej płyty.",
   "optical.cause.dvdChecksFailed":
-    "libdvdcss odczytał płytę, ale wideo nie przeszło kontroli i nic nie zostało wysłane. Wypróbowano następny program odczytujący.",
+    "libdvdcss odczytał płytę, ale wideo nie przeszło kontroli i nic nie zostało wysłane.",
   "optical.cause.scanTimedOut":
     "Tworzenie listy tytułów płyty trwało zbyt długo.",
   "optical.cause.scanTooLarge":

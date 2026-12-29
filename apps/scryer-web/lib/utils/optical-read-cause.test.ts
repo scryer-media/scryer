@@ -134,12 +134,10 @@ test("each way libdvdcss gives way has a sentence of its own", () => {
     "READ_DVD_SECTOR_NOT_READ",
     "READ_DVD_CHECKS_FAILED",
   ] as const;
-  const keys = codes.map((code) => OPTICAL_READ_CAUSE_KEYS[code]);
-  assert.equal(new Set(keys).size, codes.length);
-  for (const key of keys) {
-    assert.match(
-      (en as Record<string, string>)[key ?? ""] ?? "",
-      /The next reader was tried\.$/,
-    );
-  }
+  const sentences = codes.map(
+    (code) =>
+      (en as Record<string, string>)[OPTICAL_READ_CAUSE_KEYS[code] ?? ""],
+  );
+  assert.ok(sentences.every(Boolean));
+  assert.equal(new Set(sentences).size, codes.length);
 });

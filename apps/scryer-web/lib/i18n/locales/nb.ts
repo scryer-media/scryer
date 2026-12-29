@@ -17920,7 +17920,7 @@ const nb: LocaleDictionary = {
   "optical.refusal.navigationTooLarge":
     "Navigasjonsfilene på platen er for store til å leses.",
   "optical.refusal.readerUnavailable":
-    "Ingen platelesere er tilgjengelige på arbeideren.",
+    "Leseren for denne lesingen er ikke klar på arbeideren, eller den kan ikke lese denne platen.",
   "optical.refusal.readerKeysMissing":
     "FreeMKV kan ikke dekryptere denne platen. Les den med en registrert MakeMKV, eller gi FreeMKV en nøkkelfil hvis det er en Blu-ray.",
   "optical.refusal.readerRegistrationRequired":
@@ -18457,20 +18457,19 @@ const nb: LocaleDictionary = {
     "Leseren ble ferdig, men etterlot ingen brukbar kopi av platen.",
   "optical.cause.imageNotUnpacked":
     "Arbeideren kunne ikke pakke ut leserens kopi av platen.",
-  "optical.cause.dvdNotOpened":
-    "libdvdcss kunne ikke åpne denne platen. Den neste leseren ble prøvd.",
+  "optical.cause.dvdNotOpened": "libdvdcss kunne ikke åpne denne platen.",
   "optical.cause.dvdKeyNotFound":
-    "libdvdcss fant ikke nøkkelen til videoen på denne platen. Den neste leseren ble prøvd.",
+    "libdvdcss fant ikke nøkkelen til videoen på denne platen.",
   "optical.cause.dvdStillScrambled":
-    "En del av videoen libdvdcss leste, var fortsatt kryptert. Den neste leseren ble prøvd.",
+    "En del av videoen libdvdcss leste, var fortsatt kryptert.",
   "optical.cause.dvdKeyWrong":
-    "Nøkkelen libdvdcss fant, passer ikke til videoen på denne platen. Den neste leseren ble prøvd.",
+    "Nøkkelen libdvdcss fant, passer ikke til videoen på denne platen.",
   "optical.cause.dvdNotPlaced":
-    "Platen oppgir ikke hvor all videoen ligger, så libdvdcss kunne ikke lese den. Den neste leseren ble prøvd.",
+    "Platen oppgir ikke hvor all videoen ligger, så libdvdcss kunne ikke lese den.",
   "optical.cause.dvdSectorNotRead":
-    "libdvdcss kunne ikke lese en del av videoen på denne platen. Den neste leseren ble prøvd.",
+    "libdvdcss kunne ikke lese en del av videoen på denne platen.",
   "optical.cause.dvdChecksFailed":
-    "libdvdcss leste platen, men videoen besto ikke kontrollen, og ingenting ble sendt. Den neste leseren ble prøvd.",
+    "libdvdcss leste platen, men videoen besto ikke kontrollen, og ingenting ble sendt.",
   "optical.cause.scanTimedOut":
     "Det tok for lang tid å liste opp platens titler.",
   "optical.cause.scanTooLarge":

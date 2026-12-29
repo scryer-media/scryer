@@ -18242,7 +18242,7 @@ const ro: LocaleDictionary = {
   "optical.refusal.navigationTooLarge":
     "Fișierele de navigare ale discului sunt prea mari pentru a fi citite.",
   "optical.refusal.readerUnavailable":
-    "Pe lucrător nu este disponibil niciun cititor de discuri.",
+    "Cititorul pentru această citire nu este pregătit pe lucrător sau nu poate citi acest disc.",
   "optical.refusal.readerKeysMissing":
     "FreeMKV nu poate decripta acest disc. Citiți-l cu un MakeMKV înregistrat sau, pentru un Blu-ray, dați-i lui FreeMKV un fișier de chei.",
   "optical.refusal.readerRegistrationRequired":
@@ -18786,20 +18786,19 @@ const ro: LocaleDictionary = {
     "Cititorul a terminat, dar nu a lăsat o copie utilizabilă a discului.",
   "optical.cause.imageNotUnpacked":
     "Lucrătorul nu a putut extrage fișierele din copia discului făcută de cititor.",
-  "optical.cause.dvdNotOpened":
-    "libdvdcss nu a putut deschide acest disc. A fost încercat următorul cititor.",
+  "optical.cause.dvdNotOpened": "libdvdcss nu a putut deschide acest disc.",
   "optical.cause.dvdKeyNotFound":
-    "libdvdcss nu a putut găsi cheia pentru conținutul video al acestui disc. A fost încercat următorul cititor.",
+    "libdvdcss nu a putut găsi cheia pentru conținutul video al acestui disc.",
   "optical.cause.dvdStillScrambled":
-    "O parte din conținutul video citit de libdvdcss era încă criptată. A fost încercat următorul cititor.",
+    "O parte din conținutul video citit de libdvdcss era încă criptată.",
   "optical.cause.dvdKeyWrong":
-    "Cheia găsită de libdvdcss nu se potrivește cu conținutul video al acestui disc. A fost încercat următorul cititor.",
+    "Cheia găsită de libdvdcss nu se potrivește cu conținutul video al acestui disc.",
   "optical.cause.dvdNotPlaced":
-    "Discul nu indică unde se află tot conținutul său video, așa că libdvdcss nu l-a putut citi. A fost încercat următorul cititor.",
+    "Discul nu indică unde se află tot conținutul său video, așa că libdvdcss nu l-a putut citi.",
   "optical.cause.dvdSectorNotRead":
-    "libdvdcss nu a putut citi o parte din conținutul video al acestui disc. A fost încercat următorul cititor.",
+    "libdvdcss nu a putut citi o parte din conținutul video al acestui disc.",
   "optical.cause.dvdChecksFailed":
-    "libdvdcss a citit discul, dar conținutul video nu a trecut verificarea și nu a fost trimis nimic. A fost încercat următorul cititor.",
+    "libdvdcss a citit discul, dar conținutul video nu a trecut verificarea și nu a fost trimis nimic.",
   "optical.cause.scanTimedOut":
     "Listarea titlurilor discului a durat prea mult.",
   "optical.cause.scanTooLarge":

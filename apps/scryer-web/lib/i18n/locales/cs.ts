@@ -17690,7 +17690,7 @@ const cs: LocaleDictionary = {
   "optical.refusal.navigationTooLarge":
     "Navigační soubory disku jsou příliš velké na přečtení.",
   "optical.refusal.readerUnavailable":
-    "Na workeru není k dispozici žádná čtečka disků.",
+    "Čtečka pro toto čtení není na workeru připravena, nebo tento disk nedokáže přečíst.",
   "optical.refusal.readerKeysMissing":
     "FreeMKV nedokáže tento disk dešifrovat. Přečtěte ho registrovaným MakeMKV, nebo u Blu-ray dejte FreeMKV soubor klíčů.",
   "optical.refusal.readerRegistrationRequired":
@@ -18217,20 +18217,19 @@ const cs: LocaleDictionary = {
     "Čtečka skončila, ale nezanechala použitelnou kopii disku.",
   "optical.cause.imageNotUnpacked":
     "Worker nemohl rozbalit kopii disku, kterou čtečka vytvořila.",
-  "optical.cause.dvdNotOpened":
-    "libdvdcss nedokázala tento disk otevřít. Byla vyzkoušena další čtečka.",
+  "optical.cause.dvdNotOpened": "libdvdcss nedokázala tento disk otevřít.",
   "optical.cause.dvdKeyNotFound":
-    "libdvdcss nedokázala najít klíč k videu na tomto disku. Byla vyzkoušena další čtečka.",
+    "libdvdcss nedokázala najít klíč k videu na tomto disku.",
   "optical.cause.dvdStillScrambled":
-    "Část videa, které libdvdcss přečetla, byla stále zašifrovaná. Byla vyzkoušena další čtečka.",
+    "Část videa, které libdvdcss přečetla, byla stále zašifrovaná.",
   "optical.cause.dvdKeyWrong":
-    "Klíč, který libdvdcss našla, neodpovídá videu na tomto disku. Byla vyzkoušena další čtečka.",
+    "Klíč, který libdvdcss našla, neodpovídá videu na tomto disku.",
   "optical.cause.dvdNotPlaced":
-    "Disk neuvádí, kde leží všechno jeho video, takže ho libdvdcss nemohla přečíst. Byla vyzkoušena další čtečka.",
+    "Disk neuvádí, kde leží všechno jeho video, takže ho libdvdcss nemohla přečíst.",
   "optical.cause.dvdSectorNotRead":
-    "libdvdcss nedokázala přečíst část videa na tomto disku. Byla vyzkoušena další čtečka.",
+    "libdvdcss nedokázala přečíst část videa na tomto disku.",
   "optical.cause.dvdChecksFailed":
-    "libdvdcss disk přečetla, ale video neprošlo kontrolou a nic nebylo odesláno. Byla vyzkoušena další čtečka.",
+    "libdvdcss disk přečetla, ale video neprošlo kontrolou a nic nebylo odesláno.",
   "optical.cause.scanTimedOut": "Vypsání titulů disku trvalo příliš dlouho.",
   "optical.cause.scanTooLarge":
     "Seznam titulů disku od MakeMKV byl příliš velký nebo neúplný.",

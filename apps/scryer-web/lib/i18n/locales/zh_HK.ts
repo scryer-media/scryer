@@ -16131,7 +16131,8 @@ const zh_HK: LocaleDictionary = {
     "由於此光碟受複製保護，光碟機拒絕讀取其資訊檔案。",
   "optical.refusal.discFormatUnsupported": "不支援此光碟格式。",
   "optical.refusal.navigationTooLarge": "光碟的導覽檔案太大，無法讀取。",
-  "optical.refusal.readerUnavailable": "工作節點上沒有可用的光碟讀取器。",
+  "optical.refusal.readerUnavailable":
+    "用於本次讀取的讀取程式在工作節點上尚未就緒，或無法讀取此光碟。",
   "optical.refusal.readerKeysMissing":
     "FreeMKV 無法解密此光碟。請用已註冊的 MakeMKV 讀取；如果是 Blu-ray，也可以為 FreeMKV 提供密鑰檔案。",
   "optical.refusal.readerRegistrationRequired":
@@ -16586,20 +16587,15 @@ const zh_HK: LocaleDictionary = {
   "optical.cause.noEnd": "讀取程式停止時沒有說明結果。",
   "optical.cause.noTree": "讀取程式已結束，但沒有留下可用的光碟副本。",
   "optical.cause.imageNotUnpacked": "工作節點無法解開讀取程式製作的光碟副本。",
-  "optical.cause.dvdNotOpened":
-    "libdvdcss 無法開啟此光碟。已嘗試下一個讀取程式。",
-  "optical.cause.dvdKeyNotFound":
-    "libdvdcss 找不到此光碟影片的密鑰。已嘗試下一個讀取程式。",
-  "optical.cause.dvdStillScrambled":
-    "libdvdcss 讀取的部分影片仍處於加密狀態。已嘗試下一個讀取程式。",
-  "optical.cause.dvdKeyWrong":
-    "libdvdcss 找到的密鑰與此光碟的影片不符。已嘗試下一個讀取程式。",
+  "optical.cause.dvdNotOpened": "libdvdcss 無法開啟此光碟。",
+  "optical.cause.dvdKeyNotFound": "libdvdcss 找不到此光碟影片的密鑰。",
+  "optical.cause.dvdStillScrambled": "libdvdcss 讀取的部分影片仍處於加密狀態。",
+  "optical.cause.dvdKeyWrong": "libdvdcss 找到的密鑰與此光碟的影片不符。",
   "optical.cause.dvdNotPlaced":
-    "光碟沒有說明其全部影片所在的位置，因此 libdvdcss 無法讀取。已嘗試下一個讀取程式。",
-  "optical.cause.dvdSectorNotRead":
-    "libdvdcss 無法讀取此光碟的部分影片。已嘗試下一個讀取程式。",
+    "光碟沒有說明其全部影片所在的位置，因此 libdvdcss 無法讀取。",
+  "optical.cause.dvdSectorNotRead": "libdvdcss 無法讀取此光碟的部分影片。",
   "optical.cause.dvdChecksFailed":
-    "libdvdcss 已讀取光碟，但影片未通過檢查，因此沒有傳送任何內容。已嘗試下一個讀取程式。",
+    "libdvdcss 已讀取光碟，但影片未通過檢查，因此沒有傳送任何內容。",
   "optical.cause.scanTimedOut": "列出光碟標題耗時過長。",
   "optical.cause.scanTooLarge": "MakeMKV 給出的光碟標題清單過大或不完整。",
   "optical.cause.fileNotReported": "讀取程式始終沒有報告光碟的某個檔案已複製。",

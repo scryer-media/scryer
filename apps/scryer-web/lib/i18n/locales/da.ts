@@ -17881,7 +17881,7 @@ const da: LocaleDictionary = {
   "optical.refusal.navigationTooLarge":
     "Diskens navigationsfiler er for store til at blive læst.",
   "optical.refusal.readerUnavailable":
-    "Der er ingen disklæser tilgængelig på workeren.",
+    "Læseren til denne læsning er ikke klar på workeren eller kan ikke læse denne disk.",
   "optical.refusal.readerKeysMissing":
     "FreeMKV kan ikke dekryptere denne disk. Læs den med en registreret MakeMKV, eller giv FreeMKV en nøglefil, hvis det er en Blu-ray.",
   "optical.refusal.readerRegistrationRequired":
@@ -18416,20 +18416,19 @@ const da: LocaleDictionary = {
     "Læseren blev færdig, men efterlod ingen brugbar kopi af disken.",
   "optical.cause.imageNotUnpacked":
     "Workeren kunne ikke udpakke læserens kopi af disken.",
-  "optical.cause.dvdNotOpened":
-    "libdvdcss kunne ikke åbne denne disk. Den næste læser blev prøvet.",
+  "optical.cause.dvdNotOpened": "libdvdcss kunne ikke åbne denne disk.",
   "optical.cause.dvdKeyNotFound":
-    "libdvdcss kunne ikke finde nøglen til videoen på denne disk. Den næste læser blev prøvet.",
+    "libdvdcss kunne ikke finde nøglen til videoen på denne disk.",
   "optical.cause.dvdStillScrambled":
-    "En del af den video, libdvdcss læste, var stadig krypteret. Den næste læser blev prøvet.",
+    "En del af den video, libdvdcss læste, var stadig krypteret.",
   "optical.cause.dvdKeyWrong":
-    "Nøglen, som libdvdcss fandt, passer ikke til videoen på denne disk. Den næste læser blev prøvet.",
+    "Nøglen, som libdvdcss fandt, passer ikke til videoen på denne disk.",
   "optical.cause.dvdNotPlaced":
-    "Disken angiver ikke, hvor al dens video ligger, så libdvdcss kunne ikke læse den. Den næste læser blev prøvet.",
+    "Disken angiver ikke, hvor al dens video ligger, så libdvdcss kunne ikke læse den.",
   "optical.cause.dvdSectorNotRead":
-    "libdvdcss kunne ikke læse en del af videoen på denne disk. Den næste læser blev prøvet.",
+    "libdvdcss kunne ikke læse en del af videoen på denne disk.",
   "optical.cause.dvdChecksFailed":
-    "libdvdcss læste disken, men videoen bestod ikke kontrollen, og intet blev sendt. Den næste læser blev prøvet.",
+    "libdvdcss læste disken, men videoen bestod ikke kontrollen, og intet blev sendt.",
   "optical.cause.scanTimedOut": "Det tog for lang tid at finde diskens titler.",
   "optical.cause.scanTooLarge":
     "MakeMKV's liste over diskens titler var for stor eller ufuldstændig.",
