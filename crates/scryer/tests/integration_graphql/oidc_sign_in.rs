@@ -1730,11 +1730,12 @@ async fn stored_provider(ctx: &TestContext) -> Option<(String, Vec<(String, Stri
     issuer.map(|issuer| (issuer, mappings))
 }
 
-/// Removing a mapping, changing the issuer and removing the provider each
-/// take memberships away, so a person without every permission may do so
-/// only while they hold everything the people losing one hold.
+/// Removing a mapping takes memberships away; changing the issuer and
+/// removing the provider take the links away too. A person without every
+/// permission may do so only while they hold everything the people losing
+/// one hold.
 #[tokio::test]
-async fn provider_changes_that_remove_memberships_need_everything_their_holders_hold() {
+async fn provider_changes_that_remove_ties_need_everything_their_holders_hold() {
     let ctx = TestContext::new().await;
     let idp = Idp::start().await;
     let (admin, viewers) = set_up(&ctx, &idp, false, "").await;
@@ -1788,14 +1789,75 @@ async fn provider_changes_that_remove_memberships_need_everything_their_holders_
     exec(&ctx, &admin, last).await;
     assert!(!is_member(&ctx, &viewers, &above.id).await);
 
-    // With no membership left to take away, the rest is saved too.
-    exec(&ctx, &editor, change_issuer).await;
-    exec(&ctx, &editor, delete_provider).await;
+    // A link alone still counts: both changes would remove it.
+    let unmapped = Some((idp.issuer.clone(), Vec::new()));
+    let link_only = async || {
+        let links = oidc_links(&ctx, &admin, &above.id).await;
+        assert_eq!(links.len(), 1);
+        for change in [&change_issuer, &delete_provider] {
+            let refused = schema_exec(&ctx, change, Some(editor.clone())).await;
+            assert_eq!(reason_of(&refused), outranks, "{change}: {refused}");
+            assert_eq!(stored_provider(&ctx).await, unmapped, "{change}");
+            assert_eq!(oidc_links(&ctx, &admin, &above.id).await, links, "{change}");
+        }
+    };
+    link_only().await;
+
+    // Settings and mappings that remove no link are saved.
+    let same_issuer = format!(
+        "mutation {{ saveOidcProvider(input: {}) {{ id }} }}",
+        provider_input(&idp.issuer, false, r#", extraScopes: ["roles"]"#)
+    );
+    exec(&ctx, &editor, same_issuer.clone()).await;
+    let add = mapping_mutation("addOidcGroupMapping", PROVIDER_GROUP, &viewers);
+    exec(&ctx, &editor, add).await;
+    exec(&ctx, &editor, remove_mapping).await;
+    assert_eq!(oidc_links(&ctx, &admin, &above.id).await.len(), 1);
+
+    // An administrator holding everything may make both changes.
+    exec(&ctx, &admin, change_issuer.clone()).await;
+    assert!(oidc_links(&ctx, &admin, &above.id).await.is_empty());
+    exec(&ctx, &admin, same_issuer).await;
+    link(&ctx, &idp, &above, "subject-0020").await;
+    link_only().await;
+    exec(&ctx, &admin, delete_provider.clone()).await;
     assert_eq!(stored_provider(&ctx).await, None);
+    assert!(oidc_links(&ctx, &admin, &above.id).await.is_empty());
 }
 
-/// The same three changes go through when everyone losing a membership
-/// holds no more than the person making them.
+/// A person's own link never holds them back, even when their account holds
+/// more than the request they make does.
+#[tokio::test]
+async fn provider_changes_may_remove_the_callers_own_link() {
+    let ctx = TestContext::new().await;
+    let idp = Idp::start().await;
+    let (admin, _) = set_up(&ctx, &idp, false, "").await;
+    let own = local_session_user(&ctx, &admin, "own").await;
+    link(&ctx, &idp, &own, "subject-0023").await;
+    let full = scryer_domain::UserAuthorization::full_admin().app;
+    ctx.store_app_permissions(&own.id, full).await;
+    let mut caller = own.clone();
+    caller.authorization = provider_editor().authorization;
+
+    let other_issuer = other_issuer(&idp).await;
+    let save = |issuer: &str| {
+        format!(
+            "mutation {{ saveOidcProvider(input: {}) {{ id }} }}",
+            provider_input(issuer, false, "")
+        )
+    };
+    exec(&ctx, &caller, save(&other_issuer)).await;
+    assert!(oidc_links(&ctx, &admin, &own.id).await.is_empty());
+
+    exec(&ctx, &caller, save(&idp.issuer)).await;
+    link(&ctx, &idp, &own, "subject-0023").await;
+    exec(&ctx, &caller, "mutation { deleteOidcProvider }".into()).await;
+    assert_eq!(stored_provider(&ctx).await, None);
+    assert!(oidc_links(&ctx, &admin, &own.id).await.is_empty());
+}
+
+/// The same three changes go through when everyone losing a link or a
+/// membership holds no more than the person making them.
 #[tokio::test]
 async fn provider_changes_reach_people_holding_no_more_than_the_caller() {
     let ctx = TestContext::new().await;
@@ -1840,11 +1902,17 @@ async fn provider_changes_reach_people_holding_no_more_than_the_caller() {
     };
     exec(&ctx, &editor, save(&other_issuer)).await;
     nobody_left().await;
+    for (user, _) in people {
+        assert!(oidc_links(&ctx, &admin, &user.id).await.is_empty());
+    }
 
     exec(&ctx, &editor, save(&idp.issuer)).await;
     join().await;
     exec(&ctx, &editor, "mutation { deleteOidcProvider }".into()).await;
     nobody_left().await;
+    for (user, _) in people {
+        assert!(oidc_links(&ctx, &admin, &user.id).await.is_empty());
+    }
     assert_eq!(stored_provider(&ctx).await, None);
 }
 

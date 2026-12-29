@@ -239,7 +239,7 @@ impl AppUseCase {
     /// A new issuer is a different set of people: the links and the
     /// memberships the provider set are removed first, under the
     /// administrator guard, and a refusal there refuses the save. The actor
-    /// must hold everything each person losing a membership holds.
+    /// must hold everything each person losing a link or a membership holds.
     pub async fn save_oidc_provider(
         &self,
         actor: &User,
@@ -568,7 +568,7 @@ impl AppUseCase {
 
     /// Remove the provider with its links, mappings and the memberships it
     /// set. Manual memberships stay. The actor must hold everything each
-    /// person losing a membership holds.
+    /// person losing a link or a membership holds.
     pub async fn delete_oidc_provider(
         &self,
         actor: &User,
