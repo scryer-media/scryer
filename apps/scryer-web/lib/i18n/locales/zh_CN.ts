@@ -15128,7 +15128,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.pairingAlreadyRegistered":
     "这台电脑已注册为工作节点。如需重新连接，请先将其从列表中移除。",
   "transcoding.refusal.pairingDisabled":
-    "转码已关闭或 Scryer 未监听工作节点时，工作节点无法以这种方式连接。",
+    "转码已关闭或 Scryer 不接受工作节点连接时，工作节点无法以这种方式连接。",
   "transcoding.refusal.workerNotFound": "此工作节点已不存在。",
   "transcoding.health.scratchNotWritable": "临时工作文件夹未通过写入测试。",
   "transcoding.health.scratchBelowFloor":
@@ -15175,19 +15175,11 @@ const zh_CN: LocaleDictionary = {
   "transcoding.workers.tokenHelp":
     "把此令牌交给工作节点以连接它。令牌只在此时显示，只能使用一次，未使用则会过期。",
   "transcoding.workers.enrolmentHelp":
-    "把此注册字符串交给工作节点以连接它。其中包含 Scryer 的链接地址、其密钥指纹和令牌。它只在此时显示，只能使用一次，未使用则会过期。",
-  "transcoding.workers.linkNotListening":
-    "Scryer 没有可提供给此工作节点的地址，因此只显示令牌。如果 Scryer 正在监听工作节点，请设置 SCRYER_TRANSCODE_LINK_ADDRESS 并重启 Scryer，即可签发注册字符串。",
-  "transcoding.link.listening":
-    "工作节点通过 TCP 端口 {{port}} 连接到 Scryer。如果 Scryer 在 Docker 中运行，请同时发布该端口。",
-  "transcoding.link.portInUse":
-    "工作节点无法连接：此服务器上的另一个程序正在使用 TCP 端口 {{port}}。请释放该端口，然后关闭并重新开启转码；或将 SCRYER_TRANSCODE_LINK_BIND 设置为其他端口并重启 Scryer。",
-  "transcoding.link.settingInvalid":
-    "工作节点无法连接：SCRYER_TRANSCODE_LINK_BIND 或 SCRYER_TRANSCODE_LINK_ADDRESS 设置不正确。请更正并重启 Scryer。",
+    "把此注册字符串交给工作节点以连接它。其中包含 Scryer 的网址、其密钥指纹和令牌。它只在此时显示，只能使用一次，未使用则会过期。",
+  "transcoding.workers.noAddress":
+    "Scryer 没有可提供给此工作节点的地址，因此只显示令牌。请在设置中填写公共 URL，然后移除此工作节点并重新注册，即可获得注册字符串。",
   "transcoding.link.failed":
-    "工作节点无法连接：Scryer 无法为其打开端口。原因请查看 Scryer 的日志。",
-  "transcoding.link.stopped":
-    "工作节点无法连接：Scryer 已停止监听工作节点。只要转码处于开启状态，Scryer 就会自动尝试重新监听。",
+    "工作节点无法连接：Scryer 无法为其加载密钥。原因请查看 Scryer 的日志。",
   "transcoding.workers.disconnected": "未连接",
   "transcoding.workers.holdsJob": "仍占用一个任务",
   "transcoding.workers.tokenExpires": "令牌过期时间：{{time}}",
@@ -16086,7 +16078,7 @@ const zh_CN: LocaleDictionary = {
   "optical.settings.enabledHelp": "关闭时不列出任何光驱，也无法读取任何光盘。",
   "optical.settings.autoFallback": "回退到 MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "FreeMKV 无法读取光盘时，拥有 MakeMKV 注册的工作节点会自行尝试 MakeMKV。",
+    "其他读取程序都无法读取光盘时，拥有 MakeMKV 注册的工作节点会自行尝试 MakeMKV。",
   "optical.settings.ejectAfterRead": "读取后弹出",
   "optical.settings.ejectAfterReadHelp": "光盘读取成功后打开托盘。",
   "optical.workerDrives": "光驱",
@@ -16117,7 +16109,8 @@ const zh_CN: LocaleDictionary = {
     "由于此光盘受复制保护，光驱拒绝读取其信息文件。",
   "optical.refusal.discFormatUnsupported": "不支持此光盘格式。",
   "optical.refusal.navigationTooLarge": "光盘的导航文件太大，无法读取。",
-  "optical.refusal.readerUnavailable": "工作节点上没有可用的光盘读取器。",
+  "optical.refusal.readerUnavailable":
+    "用于本次读取的读取程序在工作节点上尚未就绪，或无法读取此光盘。",
   "optical.refusal.readerKeysMissing":
     "FreeMKV 无法解密此光盘。请用已注册的 MakeMKV 读取；如果是 Blu-ray，也可以为 FreeMKV 提供密钥文件。",
   "optical.refusal.readerRegistrationRequired":
@@ -16333,6 +16326,7 @@ const zh_CN: LocaleDictionary = {
   "optical.action.review": "审核",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss（内置，用于 DVD）",
   "optical.reader.makemkvNetwork":
     "MakeMKV 运行时会通过网络联系其开发商，Scryer 无法关闭此行为。",
   "optical.place.worker":
@@ -16576,6 +16570,15 @@ const zh_CN: LocaleDictionary = {
   "optical.cause.noEnd": "读取程序停止时没有说明结果。",
   "optical.cause.noTree": "读取程序已结束，但没有留下可用的光盘副本。",
   "optical.cause.imageNotUnpacked": "工作节点无法解包读取程序生成的光盘副本。",
+  "optical.cause.dvdNotOpened": "libdvdcss 无法打开此光盘。",
+  "optical.cause.dvdKeyNotFound": "libdvdcss 找不到此光盘视频的密钥。",
+  "optical.cause.dvdStillScrambled": "libdvdcss 读取的部分视频仍处于加密状态。",
+  "optical.cause.dvdKeyWrong": "libdvdcss 找到的密钥与此光盘的视频不匹配。",
+  "optical.cause.dvdNotPlaced":
+    "光盘没有说明其全部视频所在的位置，因此 libdvdcss 无法读取。",
+  "optical.cause.dvdSectorNotRead": "libdvdcss 无法读取此光盘的部分视频。",
+  "optical.cause.dvdChecksFailed":
+    "libdvdcss 已读取光盘，但视频未通过检查，因此没有发送任何内容。",
   "optical.cause.scanTimedOut": "列出光盘标题耗时过长。",
   "optical.cause.scanTooLarge": "MakeMKV 给出的光盘标题列表过大或不完整。",
   "optical.cause.fileNotReported": "读取程序始终没有报告光盘的某个文件已复制。",
@@ -16624,7 +16627,7 @@ const zh_CN: LocaleDictionary = {
   "optical.read.readerLabel": "下次读取使用的读取器",
   "optical.read.readerAutomatic": "自动",
   "optical.read.readerAutomaticHelp":
-    "先用 FreeMKV，开启自动回退时再用 MakeMKV。",
+    "对于 DVD，工作节点有 libdvdcss 时先用它。然后用 FreeMKV，开启自动回退时再用 MakeMKV。",
   "optical.read.readerAlone": "只使用此读取器，不回退。",
   "optical.read.again": "重新读取",
   "optical.attempt.of": "第 {{attempt}} 次尝试，共 {{most}} 次",

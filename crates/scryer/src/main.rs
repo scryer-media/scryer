@@ -93,7 +93,7 @@ mod splash;
 mod startup_auth;
 mod startup_migrations;
 mod transcode_comparison_routes;
-mod transcode_link_listener;
+mod transcode_link_opening;
 mod transcode_link_routes;
 mod transcode_pairing_routes;
 mod tray_commands;
@@ -1995,8 +1995,8 @@ async fn bootstrap_application(
                 uuid::Uuid::new_v4().to_string()
             }
         };
-    // The port transcode workers dial: built before the services, which end
-    // a revoked worker's connections through it, and started once the use
+    // What transcode workers connect to: built before the services, which end
+    // a revoked worker's connections through it, and opened once the use
     // cases exist. Jobs upload their pieces into its scratch folder.
     let transcode_link = Arc::new(
         scryer_interface_transcode_link::TranscodeLink::new()
@@ -2127,6 +2127,9 @@ async fn bootstrap_application(
         });
     }
     let _ = script_shutdown.set(app_use_case.clone());
+    let serves_tls = ["SCRYER_TLS_CERT", "SCRYER_TLS_KEY"]
+        .into_iter()
+        .all(|key| normalize_env_option(key).is_some());
     {
         use scryer_application::public_url::{ConfigValueSource, InstanceAddressing};
         let env_source = |configured: bool| {
@@ -2146,6 +2149,7 @@ async fn bootstrap_application(
                 passkey_rp_id,
                 passkey_rp_origin,
                 passkey_rp_source,
+                serves_tls,
             },
         );
     }
@@ -2224,10 +2228,9 @@ async fn bootstrap_application(
     // way, before any worker is handed the kept ones.
     app_use_case.sweep_optical_key_folder().await;
     if !transcoding_disabled {
-        transcode_link_listener::start(
+        transcode_link_opening::start(
             transcode_link.clone(),
             app_use_case.clone(),
-            bind.listening.ip(),
             &restore_workers,
         )
         .await;
@@ -2984,9 +2987,6 @@ async fn bootstrap_application(
         .current_encryption_key_base64()
         .await?
         .ok_or("indexer reference encryption key is unavailable after bootstrap")?;
-    let serves_tls = ["SCRYER_TLS_CERT", "SCRYER_TLS_KEY"]
-        .iter()
-        .all(|key| std::env::var(key).is_ok_and(|value| !value.trim().is_empty()));
     if let Some(announcer) = local_network::announcer(bind.listening) {
         restore_workers.spawn_worker(
             scryer_application::transcoding::local_network::run_local_network_announcement(

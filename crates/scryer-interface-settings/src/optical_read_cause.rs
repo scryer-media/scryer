@@ -61,6 +61,30 @@ pub enum OpticalReadCauseKindValue {
     /// The files of the reader's disc image could not be written to the worker's scratch.
     #[graphql(name = "READ_IMAGE_NOT_UNPACKED")]
     ImageNotUnpacked,
+    /// libdvdcss could not open the DVD; `error` is the system's code, when it
+    /// gave one.
+    #[graphql(name = "READ_DVD_NOT_OPENED")]
+    DvdNotOpened,
+    /// libdvdcss found no key for a part of the DVD's video.
+    #[graphql(name = "READ_DVD_KEY_NOT_FOUND")]
+    DvdKeyNotFound,
+    /// A sector libdvdcss read is still scrambled.
+    #[graphql(name = "READ_DVD_STILL_SCRAMBLED")]
+    DvdStillScrambled,
+    /// The key libdvdcss found does not unscramble the DVD's video.
+    #[graphql(name = "READ_DVD_KEY_WRONG")]
+    DvdKeyWrong,
+    /// The DVD's file system does not say where all of its video lies.
+    #[graphql(name = "READ_DVD_NOT_PLACED")]
+    DvdNotPlaced,
+    /// libdvdcss could not read a sector of the DVD's video; `error` is the
+    /// system's code, when it gave one.
+    #[graphql(name = "READ_DVD_SECTOR_NOT_READ")]
+    DvdSectorNotRead,
+    /// libdvdcss read everything, and the titles' sectors failed their check;
+    /// nothing was sent.
+    #[graphql(name = "READ_DVD_CHECKS_FAILED")]
+    DvdChecksFailed,
     /// Listing the disc's titles ran past its time bound.
     #[graphql(name = "READ_SCAN_TIMED_OUT")]
     ScanTimedOut,
@@ -300,7 +324,8 @@ pub struct OpticalReadCausePayload {
     pub(crate) actual_bytes: Option<Long>,
     /// The reader's own number for the message it gave.
     pub(crate) message: Option<Long>,
-    /// The error code of the reader's library.
+    /// The error code of the reader's library, or of the worker's system
+    /// where the kind says so.
     pub(crate) error: Option<Long>,
     /// The status the reader exited with.
     pub(crate) exit_status: Option<i32>,

@@ -17176,7 +17176,7 @@ const fr: LocaleDictionary = {
   "transcoding.refusal.pairingAlreadyRegistered":
     "Cet ordinateur est déjà enregistré comme worker. Retirez-le de la liste pour le connecter à nouveau.",
   "transcoding.refusal.pairingDisabled":
-    "Les workers ne peuvent pas se connecter ainsi tant que le transcodage est désactivé ou que Scryer n'est pas à l'écoute des workers.",
+    "Les workers ne peuvent pas se connecter ainsi tant que le transcodage est désactivé ou que Scryer n'accepte pas de workers.",
   "transcoding.refusal.workerNotFound": "Ce worker n’existe plus.",
   "transcoding.health.scratchNotWritable":
     "Le dossier de travail a échoué au test d’écriture.",
@@ -17225,19 +17225,11 @@ const fr: LocaleDictionary = {
   "transcoding.workers.tokenHelp":
     "Donnez ce jeton au worker pour le connecter. Il n’est affiché que maintenant, ne fonctionne qu’une fois et expire s’il n’est pas utilisé.",
   "transcoding.workers.enrolmentHelp":
-    "Donnez cette chaîne d’inscription au worker pour le connecter. Elle contient l’adresse de liaison de Scryer, l’empreinte de sa clé et un jeton. Elle n’est affichée que maintenant, ne fonctionne qu’une fois et expire si elle n’est pas utilisée.",
-  "transcoding.workers.linkNotListening":
-    "Scryer n’a aucune adresse à donner à ce worker, seul le jeton est donc affiché. Si Scryer écoute les workers, définissez SCRYER_TRANSCODE_LINK_ADDRESS puis redémarrez Scryer pour émettre des chaînes d’inscription.",
-  "transcoding.link.listening":
-    "Les workers se connectent à Scryer sur le port TCP {{port}}. Si Scryer s’exécute dans Docker, publiez aussi ce port.",
-  "transcoding.link.portInUse":
-    "Les workers ne peuvent pas se connecter : un autre programme de ce serveur utilise le port TCP {{port}}. Libérez le port, puis désactivez et réactivez le transcodage, ou définissez un autre port dans SCRYER_TRANSCODE_LINK_BIND et redémarrez Scryer.",
-  "transcoding.link.settingInvalid":
-    "Les workers ne peuvent pas se connecter : SCRYER_TRANSCODE_LINK_BIND ou SCRYER_TRANSCODE_LINK_ADDRESS n’est pas correctement définie. Corrigez-la et redémarrez Scryer.",
+    "Donnez cette chaîne d’inscription au worker pour le connecter. Elle contient l’adresse web de Scryer, l’empreinte de sa clé et un jeton. Elle n’est affichée que maintenant, ne fonctionne qu’une fois et expire si elle n’est pas utilisée.",
+  "transcoding.workers.noAddress":
+    "Scryer n’a aucune adresse à donner à ce worker, seul le jeton est donc affiché. Définissez l’URL publique dans les paramètres, puis supprimez ce worker et inscrivez-le à nouveau pour obtenir une chaîne d’inscription.",
   "transcoding.link.failed":
-    "Les workers ne peuvent pas se connecter : Scryer n’a pas pu ouvrir le port pour eux. Le journal de Scryer en donne la raison.",
-  "transcoding.link.stopped":
-    "Les workers ne peuvent pas se connecter : Scryer a cessé de les écouter. Tant que le transcodage est activé, Scryer essaie de lui-même d’écouter à nouveau.",
+    "Les workers ne peuvent pas se connecter : Scryer n’a pas pu charger sa clé pour eux. Le journal de Scryer en donne la raison.",
   "transcoding.workers.disconnected": "Non connecté",
   "transcoding.workers.holdsJob": "Retient une tâche",
   "transcoding.workers.tokenExpires": "Le jeton expire le {{time}}",
@@ -18257,7 +18249,7 @@ const fr: LocaleDictionary = {
     "Tant que c'est désactivé, aucun lecteur n'est affiché et aucun disque ne peut être lu.",
   "optical.settings.autoFallback": "Basculer sur MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "Quand FreeMKV ne peut pas lire un disque, un worker disposant d'un enregistrement MakeMKV essaie MakeMKV de lui-même.",
+    "Quand aucun autre programme de lecture ne peut lire un disque, un worker disposant d'un enregistrement MakeMKV essaie MakeMKV de lui-même.",
   "optical.settings.ejectAfterRead": "Éjecter après la lecture",
   "optical.settings.ejectAfterReadHelp":
     "Ouvrir le tiroir une fois le disque lu avec succès.",
@@ -18295,7 +18287,7 @@ const fr: LocaleDictionary = {
   "optical.refusal.navigationTooLarge":
     "Les fichiers de navigation du disque sont trop volumineux pour être lus.",
   "optical.refusal.readerUnavailable":
-    "Aucun lecteur de disque logiciel n'est disponible sur le worker.",
+    "Le programme de lecture prévu pour cette lecture n'est pas prêt sur le worker ou ne peut pas lire ce disque.",
   "optical.refusal.readerKeysMissing":
     "FreeMKV ne peut pas déchiffrer ce disque. Lisez-le avec un MakeMKV enregistré ou, pour un Blu-ray, donnez un fichier de clés à FreeMKV.",
   "optical.refusal.readerRegistrationRequired":
@@ -18571,6 +18563,7 @@ const fr: LocaleDictionary = {
   "optical.action.review": "Vérifier",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss (intégré, DVD)",
   "optical.reader.makemkvNetwork":
     "MakeMKV contacte son éditeur par le réseau lorsqu'il s'exécute, et Scryer ne peut pas le désactiver.",
   "optical.place.worker":
@@ -18850,6 +18843,19 @@ const fr: LocaleDictionary = {
     "Le programme de lecture a terminé, mais n'a laissé aucune copie utilisable du disque.",
   "optical.cause.imageNotUnpacked":
     "Le worker n'a pas pu extraire les fichiers de la copie du disque faite par le programme de lecture.",
+  "optical.cause.dvdNotOpened": "libdvdcss n'a pas pu ouvrir ce disque.",
+  "optical.cause.dvdKeyNotFound":
+    "libdvdcss n'a pas pu trouver la clé de la vidéo de ce disque.",
+  "optical.cause.dvdStillScrambled":
+    "Une partie de la vidéo lue par libdvdcss était encore chiffrée.",
+  "optical.cause.dvdKeyWrong":
+    "La clé trouvée par libdvdcss ne correspond pas à la vidéo de ce disque.",
+  "optical.cause.dvdNotPlaced":
+    "Le disque n'indique pas où se trouve toute sa vidéo, libdvdcss n'a donc pas pu le lire.",
+  "optical.cause.dvdSectorNotRead":
+    "libdvdcss n'a pas pu lire une partie de la vidéo de ce disque.",
+  "optical.cause.dvdChecksFailed":
+    "libdvdcss a lu le disque, mais la vidéo n'a pas passé la vérification et rien n'a été envoyé.",
   "optical.cause.scanTimedOut":
     "Le relevé des titres du disque a pris trop de temps.",
   "optical.cause.scanTooLarge":
@@ -18919,7 +18925,7 @@ const fr: LocaleDictionary = {
   "optical.read.readerLabel": "Programme de lecture pour la prochaine lecture",
   "optical.read.readerAutomatic": "Automatique",
   "optical.read.readerAutomaticHelp":
-    "FreeMKV d'abord, puis MakeMKV quand le repli automatique est activé.",
+    "Pour un DVD, libdvdcss d'abord si le worker en dispose. Ensuite FreeMKV, puis MakeMKV quand le repli automatique est activé.",
   "optical.read.readerAlone":
     "Seul ce programme de lecture est utilisé, sans repli.",
   "optical.read.again": "Relire",

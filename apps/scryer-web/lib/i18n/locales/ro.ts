@@ -17145,7 +17145,7 @@ const ro: LocaleDictionary = {
   "transcoding.refusal.pairingAlreadyRegistered":
     "Acest calculator este deja înregistrat ca lucrător. Eliminați-l din listă pentru a-l conecta din nou.",
   "transcoding.refusal.pairingDisabled":
-    "Lucrătorii nu se pot conecta astfel cât timp transcodarea este dezactivată sau Scryer nu ascultă conexiuni de la lucrători.",
+    "Lucrătorii nu se pot conecta astfel cât timp transcodarea este dezactivată sau Scryer nu acceptă lucrători.",
   "transcoding.refusal.workerNotFound": "Acest lucrător nu mai există.",
   "transcoding.health.scratchNotWritable":
     "Folderul de lucru nu a trecut testul de scriere.",
@@ -17194,19 +17194,11 @@ const ro: LocaleDictionary = {
   "transcoding.workers.tokenHelp":
     "Dați acest token lucrătorului pentru a-l conecta. Este afișat doar acum, funcționează o singură dată și expiră dacă nu este folosit.",
   "transcoding.workers.enrolmentHelp":
-    "Dați acest șir de înrolare lucrătorului pentru a-l conecta. Conține adresa de legătură a Scryer, amprenta cheii sale și un token. Este afișat doar acum, funcționează o singură dată și expiră dacă nu este folosit.",
-  "transcoding.workers.linkNotListening":
-    "Scryer nu are o adresă pe care să o dea acestui lucrător, așa că este afișat doar tokenul. Dacă Scryer ascultă conexiunile lucrătorilor, setați SCRYER_TRANSCODE_LINK_ADDRESS și reporniți Scryer pentru a emite șiruri de înrolare.",
-  "transcoding.link.listening":
-    "Lucrătorii se conectează la Scryer pe portul TCP {{port}}. Dacă Scryer rulează în Docker, publicați și acest port.",
-  "transcoding.link.portInUse":
-    "Lucrătorii nu se pot conecta: alt program de pe acest server folosește portul TCP {{port}}. Eliberați portul, apoi dezactivați și reactivați transcodarea, sau setați alt port în SCRYER_TRANSCODE_LINK_BIND și reporniți Scryer.",
-  "transcoding.link.settingInvalid":
-    "Lucrătorii nu se pot conecta: SCRYER_TRANSCODE_LINK_BIND sau SCRYER_TRANSCODE_LINK_ADDRESS nu este setată corect. Corectați-o și reporniți Scryer.",
+    "Dați acest șir de înrolare lucrătorului pentru a-l conecta. Conține adresa web a Scryer, amprenta cheii sale și un token. Este afișat doar acum, funcționează o singură dată și expiră dacă nu este folosit.",
+  "transcoding.workers.noAddress":
+    "Scryer nu are o adresă pe care să o dea acestui lucrător, așa că este afișat doar tokenul. Setați URL-ul public în setări, apoi eliminați acest lucrător și înregistrați-l din nou pentru a obține un șir de înrolare.",
   "transcoding.link.failed":
-    "Lucrătorii nu se pot conecta: Scryer nu a putut deschide portul pentru ei. Jurnalul Scryer arată motivul.",
-  "transcoding.link.stopped":
-    "Lucrătorii nu se pot conecta: Scryer a încetat să le asculte conexiunile. Cât timp transcodarea este activată, Scryer încearcă singur să asculte din nou.",
+    "Lucrătorii nu se pot conecta: Scryer nu și-a putut încărca cheia pentru ei. Jurnalul Scryer arată motivul.",
   "transcoding.workers.disconnected": "Neconectat",
   "transcoding.workers.holdsJob": "Reține o sarcină",
   "transcoding.workers.tokenExpires": "Tokenul expiră {{time}}",
@@ -18216,7 +18208,7 @@ const ro: LocaleDictionary = {
     "Cât timp este dezactivat, nu se afișează nicio unitate și niciun disc nu poate fi citit.",
   "optical.settings.autoFallback": "Revino la MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "Când FreeMKV nu poate citi un disc, un lucrător cu înregistrare MakeMKV încearcă singur MakeMKV.",
+    "Când niciun alt cititor nu poate citi un disc, un lucrător cu înregistrare MakeMKV încearcă singur MakeMKV.",
   "optical.settings.ejectAfterRead": "Scoate discul după citire",
   "optical.settings.ejectAfterReadHelp":
     "Deschide sertarul după ce un disc a fost citit cu succes.",
@@ -18253,7 +18245,7 @@ const ro: LocaleDictionary = {
   "optical.refusal.navigationTooLarge":
     "Fișierele de navigare ale discului sunt prea mari pentru a fi citite.",
   "optical.refusal.readerUnavailable":
-    "Pe lucrător nu este disponibil niciun cititor de discuri.",
+    "Cititorul pentru această citire nu este pregătit pe lucrător sau nu poate citi acest disc.",
   "optical.refusal.readerKeysMissing":
     "FreeMKV nu poate decripta acest disc. Citiți-l cu un MakeMKV înregistrat sau, pentru un Blu-ray, dați-i lui FreeMKV un fișier de chei.",
   "optical.refusal.readerRegistrationRequired":
@@ -18520,6 +18512,7 @@ const ro: LocaleDictionary = {
   "optical.action.review": "Revizuiește",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss (integrat, DVD-uri)",
   "optical.reader.makemkvNetwork":
     "MakeMKV contactează producătorul prin rețea când rulează, iar Scryer nu poate dezactiva acest lucru.",
   "optical.place.worker":
@@ -18796,6 +18789,19 @@ const ro: LocaleDictionary = {
     "Cititorul a terminat, dar nu a lăsat o copie utilizabilă a discului.",
   "optical.cause.imageNotUnpacked":
     "Lucrătorul nu a putut extrage fișierele din copia discului făcută de cititor.",
+  "optical.cause.dvdNotOpened": "libdvdcss nu a putut deschide acest disc.",
+  "optical.cause.dvdKeyNotFound":
+    "libdvdcss nu a putut găsi cheia pentru conținutul video al acestui disc.",
+  "optical.cause.dvdStillScrambled":
+    "O parte din conținutul video citit de libdvdcss era încă criptată.",
+  "optical.cause.dvdKeyWrong":
+    "Cheia găsită de libdvdcss nu se potrivește cu conținutul video al acestui disc.",
+  "optical.cause.dvdNotPlaced":
+    "Discul nu indică unde se află tot conținutul său video, așa că libdvdcss nu l-a putut citi.",
+  "optical.cause.dvdSectorNotRead":
+    "libdvdcss nu a putut citi o parte din conținutul video al acestui disc.",
+  "optical.cause.dvdChecksFailed":
+    "libdvdcss a citit discul, dar conținutul video nu a trecut verificarea și nu a fost trimis nimic.",
   "optical.cause.scanTimedOut":
     "Listarea titlurilor discului a durat prea mult.",
   "optical.cause.scanTooLarge":
@@ -18864,7 +18870,7 @@ const ro: LocaleDictionary = {
   "optical.read.readerLabel": "Cititorul pentru următoarea citire",
   "optical.read.readerAutomatic": "Automat",
   "optical.read.readerAutomaticHelp":
-    "Întâi FreeMKV, apoi MakeMKV când comutarea automată este activă.",
+    "Pentru un DVD, întâi libdvdcss, dacă lucrătorul îl are. Apoi FreeMKV, iar după el MakeMKV când comutarea automată este activă.",
   "optical.read.readerAlone": "Se folosește doar acest cititor, fără comutare.",
   "optical.read.again": "Citește din nou",
   "optical.attempt.of": "Încercarea {{attempt}} din {{most}}",

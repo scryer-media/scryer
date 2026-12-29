@@ -485,6 +485,11 @@ pub struct RequestClientIp(pub std::net::IpAddr);
 #[derive(Clone)]
 pub struct RequestHost(pub Option<String>);
 
+/// Where the HTTP request reached Scryer, when the transport adapter can tell.
+/// Absent from schema-level and WebSocket contexts.
+#[derive(Clone)]
+pub struct RequestReachedAt(pub Option<scryer_application::public_url::RequestAddress>);
+
 /// The single sign-on code binding cookie the HTTP request brought.
 /// Absent from schema-level and WebSocket contexts.
 #[derive(Clone)]
@@ -532,6 +537,13 @@ pub fn weaver_link_cookie(base_path: &str, value: &str, max_age: u64, secure: bo
 pub fn request_host_from_ctx(ctx: &Context<'_>) -> Option<String> {
     ctx.data_opt::<RequestHost>()
         .and_then(|host| host.0.clone())
+}
+
+pub fn request_address_from_ctx(
+    ctx: &Context<'_>,
+) -> Option<scryer_application::public_url::RequestAddress> {
+    ctx.data_opt::<RequestReachedAt>()
+        .and_then(|reached| reached.0.clone())
 }
 
 /// Where the callback origins approved for account linking come from.

@@ -5,7 +5,7 @@ use scryer_application::transcoding::workers::{
     check_in::{
         FfmpegSource, ScratchWriteTest, WorkerDistribution, WorkerFfmpegBuild, WorkerRuntime,
     },
-    listener::{LinkFailure, LinkListener},
+    link::{LinkFailure, LinkState},
     pairing::{PairingPlatform, WaitingPairing},
 };
 use scryer_interface_media::types::Long;
@@ -170,33 +170,21 @@ impl From<app_workers::TranscodeWorkers> for TranscodeWorkersPayload {
 impl From<LinkFailure> for TranscodeWorkerLinkFailureValue {
     fn from(value: LinkFailure) -> Self {
         match value {
-            LinkFailure::PortInUse => Self::PortInUse,
-            LinkFailure::NotPermitted => Self::NotPermitted,
-            LinkFailure::AddressUnavailable => Self::AddressUnavailable,
-            LinkFailure::SettingInvalid => Self::SettingInvalid,
             LinkFailure::IdentityUnavailable => Self::IdentityUnavailable,
-            LinkFailure::NotOpened => Self::NotOpened,
-            LinkFailure::Stopped => Self::Stopped,
         }
     }
 }
 
-impl From<LinkListener> for TranscodeWorkerLinkPayload {
-    fn from(value: LinkListener) -> Self {
-        let (state, port, failure) = match value {
-            LinkListener::Off => (TranscodeWorkerLinkStateValue::Off, None, None),
-            LinkListener::Listening { port } => {
-                (TranscodeWorkerLinkStateValue::Listening, Some(port), None)
-            }
-            LinkListener::Failed { failure, port } => {
-                (TranscodeWorkerLinkStateValue::Failed, port, Some(failure))
+impl From<LinkState> for TranscodeWorkerLinkPayload {
+    fn from(value: LinkState) -> Self {
+        let (state, failure) = match value {
+            LinkState::Off => (TranscodeWorkerLinkStateValue::Off, None),
+            LinkState::Open => (TranscodeWorkerLinkStateValue::Open, None),
+            LinkState::Failed(failure) => {
+                (TranscodeWorkerLinkStateValue::Failed, Some(failure.into()))
             }
         };
-        Self {
-            state,
-            port: port.map(i32::from),
-            failure: failure.map(Into::into),
-        }
+        Self { state, failure }
     }
 }
 

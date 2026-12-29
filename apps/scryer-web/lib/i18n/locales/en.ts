@@ -16496,7 +16496,7 @@ const en: LocaleDictionary = {
   "transcoding.refusal.pairingAlreadyRegistered":
     "This computer is already registered as a worker. Remove it from the list to connect it again.",
   "transcoding.refusal.pairingDisabled":
-    "Workers cannot connect this way while transcoding is off or Scryer is not listening for workers.",
+    "Workers cannot connect this way while transcoding is off or Scryer is not accepting workers.",
   "transcoding.refusal.workerNotFound": "This worker no longer exists.",
   "transcoding.health.scratchNotWritable":
     "The scratch folder failed its write test.",
@@ -16544,19 +16544,11 @@ const en: LocaleDictionary = {
   "transcoding.workers.tokenHelp":
     "Give this token to the worker to connect it. It is shown only now, works once, and expires if it is not used.",
   "transcoding.workers.enrolmentHelp":
-    "Give this enrolment string to the worker to connect it. It carries Scryer's link address, the fingerprint of its key and a token. It is shown only now, works once, and expires if it is not used.",
-  "transcoding.workers.linkNotListening":
-    "Scryer has no address to give this worker, so only the token is shown. If Scryer is listening for workers, set SCRYER_TRANSCODE_LINK_ADDRESS and restart Scryer to issue enrolment strings.",
-  "transcoding.link.listening":
-    "Workers connect to Scryer on TCP port {{port}}. If Scryer runs in Docker, publish that port as well.",
-  "transcoding.link.portInUse":
-    "Workers cannot connect: another program on this server uses TCP port {{port}}. Free the port, then turn transcoding off and on again, or set SCRYER_TRANSCODE_LINK_BIND to another port and restart Scryer.",
-  "transcoding.link.settingInvalid":
-    "Workers cannot connect: SCRYER_TRANSCODE_LINK_BIND or SCRYER_TRANSCODE_LINK_ADDRESS is not set correctly. Correct it and restart Scryer.",
+    "Give this enrolment string to the worker to connect it. It carries Scryer's web address, the fingerprint of its key and a token. It is shown only now, works once, and expires if it is not used.",
+  "transcoding.workers.noAddress":
+    "Scryer has no address to give this worker, so only the token is shown. Set the public URL in the settings, then remove this worker and register it again to get an enrolment string.",
   "transcoding.link.failed":
-    "Workers cannot connect: Scryer could not open the port for them. Scryer's log says why.",
-  "transcoding.link.stopped":
-    "Workers cannot connect: Scryer stopped listening for them. While transcoding is on, Scryer tries to listen again by itself.",
+    "Workers cannot connect: Scryer could not load its key for them. Scryer's log says why.",
   "transcoding.workers.disconnected": "Not connected",
   "transcoding.workers.holdsJob": "Holds a job",
   "transcoding.workers.tokenExpires": "Token expires {{time}}",
@@ -17539,7 +17531,7 @@ const en: LocaleDictionary = {
     "While off, no drive is listed and no disc can be read.",
   "optical.settings.autoFallback": "Fall back to MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "When FreeMKV cannot read a disc, a worker with a MakeMKV registration tries MakeMKV by itself.",
+    "When no other reader can read a disc, a worker with a MakeMKV registration tries MakeMKV by itself.",
   "optical.settings.ejectAfterRead": "Eject after reading",
   "optical.settings.ejectAfterReadHelp":
     "Open the tray once a disc has been read successfully.",
@@ -17575,7 +17567,7 @@ const en: LocaleDictionary = {
   "optical.refusal.navigationTooLarge":
     "The disc's navigation files are too large to read.",
   "optical.refusal.readerUnavailable":
-    "No disc reader is available on the worker.",
+    "The reader for this read is not ready on the worker, or cannot read this disc.",
   "optical.refusal.readerKeysMissing":
     "FreeMKV cannot decrypt this disc. Read it with a registered MakeMKV, or for a Blu-ray give FreeMKV a key file.",
   "optical.refusal.readerRegistrationRequired":
@@ -17834,6 +17826,7 @@ const en: LocaleDictionary = {
   "optical.action.review": "Review",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss (built in, DVDs)",
   "optical.reader.makemkvNetwork":
     "MakeMKV contacts its vendor over the network when it runs, and Scryer cannot turn that off.",
   "optical.place.worker":
@@ -18104,6 +18097,19 @@ const en: LocaleDictionary = {
     "The reader finished but left no usable copy of the disc.",
   "optical.cause.imageNotUnpacked":
     "The worker could not unpack the reader's copy of the disc.",
+  "optical.cause.dvdNotOpened": "libdvdcss could not open this disc.",
+  "optical.cause.dvdKeyNotFound":
+    "libdvdcss could not find the key for this disc's video.",
+  "optical.cause.dvdStillScrambled":
+    "Part of the video libdvdcss read was still scrambled.",
+  "optical.cause.dvdKeyWrong":
+    "The key libdvdcss found does not fit this disc's video.",
+  "optical.cause.dvdNotPlaced":
+    "The disc does not say where all of its video lies, so libdvdcss could not read it.",
+  "optical.cause.dvdSectorNotRead":
+    "libdvdcss could not read part of this disc's video.",
+  "optical.cause.dvdChecksFailed":
+    "libdvdcss read the disc, but the video failed its check and nothing was sent.",
   "optical.cause.scanTimedOut": "Listing the disc's titles took too long.",
   "optical.cause.scanTooLarge":
     "MakeMKV's list of the disc's titles was too large or incomplete.",
@@ -18165,7 +18171,7 @@ const en: LocaleDictionary = {
   "optical.read.readerLabel": "Reader for the next read",
   "optical.read.readerAutomatic": "Automatic",
   "optical.read.readerAutomaticHelp":
-    "FreeMKV first, then MakeMKV when automatic fallback is on.",
+    "For a DVD, libdvdcss first when the worker has it. Then FreeMKV, then MakeMKV when automatic fallback is on.",
   "optical.read.readerAlone": "Only this reader is used, with no fallback.",
   "optical.read.again": "Read again",
   "optical.attempt.of": "Attempt {{attempt}} of {{most}}",

@@ -1,13 +1,13 @@
 //! Announcing Scryer on the local network.
 //!
 //! A worker's desktop app asks for Scryer's address. While transcoding is on,
-//! the instance setting allows it and Scryer listens for workers, so that one
-//! can pair, Scryer announces its web address over mDNS for the app to offer. It
+//! the instance setting allows it and workers can connect, so that one can
+//! pair, Scryer announces its web address over mDNS for the app to offer. It
 //! is a convenience only: what the app finds this way is not trusted, and the
 //! worker still has to pair.
 //!
 //! [`run_local_network_announcement`] owns the announcement. It follows the
-//! two switches and the listener as they change, withdraws the announcement on
+//! two switches and the worker link as they change, withdraws the announcement on
 //! shutdown, and waits for a change in between. The responder is behind
 //! [`LocalNetworkAnnouncer`].
 
@@ -111,23 +111,23 @@ pub trait LocalNetworkAnnouncer: Send + Sync {
 impl AppUseCase {
     /// Whether Scryer announces itself on the local network now: a worker
     /// that finds it could pair, because transcoding is on and the link
-    /// listens, and the setting is on.
+    /// is open, and the setting is on.
     async fn announces_on_local_network(&self) -> AppResult<bool> {
-        let listening = self
+        let open = self
             .services
             .config
             .transcode_worker_connections
-            .listener()
+            .link_state()
             .borrow()
-            .is_listening();
-        Ok(listening
+            .is_open();
+        Ok(open
             && self.transcoding_turned_on().await?
             && self.local_network_announce_enabled().await?)
     }
 }
 
-/// Announce Scryer on the local network whenever both switches are on and it
-/// listens for workers, until `shutdown`. A host that cannot announce is
+/// Announce Scryer on the local network whenever both switches are on and
+/// workers can connect, until `shutdown`. A host that cannot announce is
 /// logged once; it is tried again only when one of them goes off and on.
 pub async fn run_local_network_announcement(
     app: AppUseCase,
@@ -137,7 +137,11 @@ pub async fn run_local_network_announcement(
 ) {
     let announcement = Announcement::new(&address);
     let mut settings_changed = app.runtime.events.settings_changed_broadcast.subscribe();
-    let mut listener = app.services.config.transcode_worker_connections.listener();
+    let mut link = app
+        .services
+        .config
+        .transcode_worker_connections
+        .link_state();
     // What the switches last said, whether or not announcing then worked.
     let mut wanted = false;
     let mut failure_logged = false;
@@ -170,7 +174,7 @@ pub async fn run_local_network_announcement(
             more = next_settings_change(&mut settings_changed, |key| {
                 key == HIDDEN_SUBSYSTEMS_KEY || key == LOCAL_NETWORK_ANNOUNCE_ENABLED_KEY
             }) => more,
-            Ok(()) = listener.changed() => true,
+            Ok(()) = link.changed() => true,
         };
         if !more {
             announcer.withdraw().await;

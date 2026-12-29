@@ -3,7 +3,7 @@
 //! An administrator registers a worker by name and receives a single-use
 //! enrolment token, shown once and stored only as its BLAKE3 hash with an
 //! expiry, together with the enrolment string the worker is given when the
-//! link is listening. The link itself is a transport adapter: it calls the
+//! link is open. The link itself is a transport adapter: it calls the
 //! use cases here to find a worker by its key, enrol one with a token, record
 //! its check-ins and heartbeats and pass on its logs, and it implements
 //! [`TranscodeWorkerConnections`] so that revoking or removing a worker ends
@@ -20,7 +20,7 @@ pub mod capabilities;
 pub mod capabilities_from_link;
 pub mod check_in;
 pub mod ffmpeg;
-pub mod listener;
+pub mod link;
 pub mod metrics;
 pub mod pairing;
 pub mod parked;
@@ -213,8 +213,8 @@ impl TranscodeWorkerView {
 pub struct TranscodeWorkers {
     pub workers: Vec<TranscodeWorkerView>,
     pub latest_release: LatestWorkerRelease,
-    /// The listener the workers connect to.
-    pub link: listener::LinkListener,
+    /// Whether the workers can connect.
+    pub link: link::LinkState,
 }
 
 /// How many enrolled workers have a connection now, and how many do not.
@@ -230,9 +230,9 @@ pub struct TranscodeWorkerCounts {
 pub struct RegisteredTranscodeWorker {
     pub worker: TranscodeWorkerView,
     pub enrolment_token: String,
-    /// What the worker is given to enrol: Scryer's link address, the
+    /// What the worker is given to enrol: Scryer's web address, the
     /// fingerprint of its link key and the token. `None` while the link is
-    /// not listening or no address is known to give.
+    /// not open or no address is known to give.
     pub enrolment_string: Option<String>,
 }
 
@@ -399,27 +399,15 @@ pub trait TranscodeWorkerConnections: Send + Sync {
     /// handshake already under way.
     async fn end_connections(&self, worker_id: &str);
 
-    /// Where the listener workers connect to stands, and each change of it.
-    fn listener(&self) -> tokio::sync::watch::Receiver<listener::LinkListener> {
-        tokio::sync::watch::channel(listener::LinkListener::Off).1
+    /// Whether enrolled workers can connect, and each change of it.
+    fn link_state(&self) -> tokio::sync::watch::Receiver<link::LinkState> {
+        tokio::sync::watch::channel(link::LinkState::Off).1
     }
 
-    /// The `host:port` a worker is told to dial: the one the environment
-    /// names, else `reached_by` with the port the link listens on. `None`
-    /// while the link is not listening, or when neither says a host.
-    fn link_address(&self, reached_by: Option<&listener::LinkHost>) -> Option<String> {
-        let _ = reached_by;
-        None
-    }
-
-    /// The enrolment string for `token`, or `None` when
-    /// [`Self::link_address`] is.
-    fn enrolment_string(
-        &self,
-        token: &str,
-        reached_by: Option<&listener::LinkHost>,
-    ) -> Option<String> {
-        let _ = (token, reached_by);
+    /// The enrolment string for `token`, which tells a worker to connect to
+    /// `address`. `None` while the link is not open.
+    fn enrolment_string(&self, token: &str, address: &link::LinkAddress) -> Option<String> {
+        let _ = (token, address);
         None
     }
 
@@ -621,7 +609,7 @@ pub trait TranscodeWorkerConnections: Send + Sync {
         let _ = (worker_id, job_id);
     }
 
-    /// The fingerprint an enrolment string carries, while the link listens for
+    /// The fingerprint an enrolment string carries, while the link is open to
     /// workers that connect to it.
     fn enrolment_fingerprint(&self) -> Option<String> {
         None
@@ -993,7 +981,7 @@ impl AppUseCase {
                 .services
                 .config
                 .transcode_worker_connections
-                .listener()
+                .link_state()
                 .borrow(),
         })
     }
@@ -1121,17 +1109,17 @@ impl AppUseCase {
     }
 
     /// Register a worker and issue its single-use enrolment token.
-    /// `request_host` is the host the administrator's request named; the
-    /// worker is told to connect there when the environment says no address.
+    /// `request` is where the administrator's request reached Scryer; the
+    /// worker is told to connect there when no public URL is configured.
     pub async fn register_transcode_worker(
         &self,
         actor: &User,
         name: &str,
-        request_host: Option<&str>,
+        request: Option<&crate::public_url::RequestAddress>,
     ) -> AppResult<RegisteredTranscodeWorker> {
         self.require_transcode_worker_admin(actor).await?;
-        let reached_by = self.reached_link_host(request_host);
-        self.register_worker_awaiting_key(name, None, reached_by.as_ref())
+        let address = self.reached_link_address(request);
+        self.register_worker_awaiting_key(name, None, address.as_ref())
             .await
     }
 
@@ -1142,7 +1130,7 @@ impl AppUseCase {
         &self,
         name: &str,
         bound_key: Option<String>,
-        reached_by: Option<&listener::LinkHost>,
+        address: Option<&link::LinkAddress>,
     ) -> AppResult<RegisteredTranscodeWorker> {
         self.ensure_transcoding_allowed()?;
         let name = checked_name(name)?;
@@ -1173,11 +1161,12 @@ impl AppUseCase {
             .await?;
         info!(worker_id = %worker.id, "registered a transcode worker");
         let latest = self.services.config.transcode_worker_releases.latest();
-        let enrolment_string = self
-            .services
-            .config
-            .transcode_worker_connections
-            .enrolment_string(&token, reached_by);
+        let enrolment_string = address.and_then(|address| {
+            self.services
+                .config
+                .transcode_worker_connections
+                .enrolment_string(&token, address)
+        });
         let mut worker = view(worker, None, &latest, now);
         worker.parked_jobs = Some(0);
         self.transcode_queue().note_workers_changed();

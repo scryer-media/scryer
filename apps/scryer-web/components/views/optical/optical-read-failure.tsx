@@ -19,11 +19,7 @@ import {
   opticalReadOutcome,
 } from "@/lib/utils/optical-read-outcome";
 import { opticalReaderOptions } from "@/lib/utils/optical-read-failure";
-
-const READER_NAME_KEYS: Record<OpticalReaderKind, string> = {
-  FREE_MKV: "optical.reader.freemkv",
-  MAKE_MKV: "optical.reader.makemkv",
-};
+import { OPTICAL_READER_NAME_KEYS } from "@/lib/utils/optical-reader-names";
 
 const AUTOMATIC = "AUTOMATIC";
 
@@ -49,6 +45,7 @@ export function OpticalReadFailure({
     | "state"
     | "readPhase"
     | "titleId"
+    | "discType"
     | "readersTried"
     | "readerChoice"
     | "attentionCode"
@@ -150,7 +147,7 @@ export function OpticalReadOutcomeDetails({
                 className="flex flex-wrap gap-x-2"
               >
                 <span className="font-medium text-[var(--scry-ink2)]">
-                  {t(READER_NAME_KEYS[tried.reader])}
+                  {t(OPTICAL_READER_NAME_KEYS[tried.reader])}
                 </span>
                 <span className="text-muted-foreground">{tried.text}</span>
                 <OpticalReadCauseLine
@@ -237,7 +234,7 @@ export function OpticalReadAgain({
   id: string;
   row: Pick<
     OpticalImport,
-    "state" | "readPhase" | "readersTried" | "readerChoice"
+    "state" | "readPhase" | "discType" | "readersTried" | "readerChoice"
   >;
   canReadAgain: boolean;
   canChooseReader: boolean;
@@ -285,7 +282,7 @@ export function OpticalReadAgain({
                   <label htmlFor={optionId} className="min-w-0 space-y-0.5">
                     <span className="block text-[var(--scry-ink2)]">
                       {option.reader
-                        ? t(READER_NAME_KEYS[option.reader])
+                        ? t(OPTICAL_READER_NAME_KEYS[option.reader])
                         : t("optical.read.readerAutomatic")}
                     </span>
                     <span className="block text-xs text-muted-foreground">
@@ -294,7 +291,7 @@ export function OpticalReadAgain({
                           ? t("optical.read.readerAlone")
                           : t("optical.read.readerAutomaticHelp"))}
                     </span>
-                    {option.reader !== "FREE_MKV" ? (
+                    {option.reader === null || option.reader === "MAKE_MKV" ? (
                       <span className="block text-xs text-muted-foreground">
                         {t("optical.reader.makemkvNetwork")}
                       </span>

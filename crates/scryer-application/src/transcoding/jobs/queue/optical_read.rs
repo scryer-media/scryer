@@ -909,6 +909,12 @@ impl AppUseCase {
         job.reason = None;
         job.reason_facts.clear();
         let read = job.optical.as_mut()?;
+        // A worker without libdvdcss refuses a list that names it, and one
+        // can come back without it.
+        if read.readers.len() > 1 && !self.optical_dvdcss_ready(&read.worker_id) {
+            read.readers
+                .retain(|reader| *reader != OpticalReaderKind::DvdCss);
+        }
         read.read_generation = Some(generation);
         read.held_bytes = held.bytes;
         read.held_files = held.files;

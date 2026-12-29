@@ -1075,15 +1075,17 @@ mod scan {
         /// Whether chosen titles of the import's disc can be read as the
         /// clip stretches they play: it is a Blu-ray, and its worker says
         /// that MakeMKV's library and a registration are there. Never where
-        /// the operator chose FreeMKV for the disc. Read from memory.
+        /// the operator chose a reader of whole discs. Read from memory.
         pub(in super::super) fn optical_ranges_mode(&self, row: &OpticalImport) -> bool {
-            use scryer_domain::{OpticalDiscType, OpticalReaderKind};
+            use scryer_domain::OpticalDiscType;
             let bluray = match row.disc_type {
                 Some(OpticalDiscType::BluRay | OpticalDiscType::Uhd) => true,
                 Some(OpticalDiscType::Dvd) | None => false,
             };
             bluray
-                && row.reader_choice != Some(OpticalReaderKind::FreeMkv)
+                && row
+                    .reader_choice
+                    .is_none_or(super::super::read::reads_titles_alone)
                 && self
                     .optical_disc_worker(row)
                     .is_some_and(|optical| optical.clip_ranges)

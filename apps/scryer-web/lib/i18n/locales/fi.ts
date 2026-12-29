@@ -16779,7 +16779,7 @@ const fi: LocaleDictionary = {
   "transcoding.refusal.pairingAlreadyRegistered":
     "Tämä kone on jo rekisteröity työntekijäksi. Poista se luettelosta, jos haluat yhdistää sen uudelleen.",
   "transcoding.refusal.pairingDisabled":
-    "Työntekijät eivät voi yhdistää näin, kun transkoodaus on pois käytöstä tai Scryer ei kuuntele työntekijöitä.",
+    "Työntekijät eivät voi yhdistää näin, kun transkoodaus on pois käytöstä tai Scryer ei ota vastaan työntekijöitä.",
   "transcoding.refusal.workerNotFound":
     "Tätä työntekijää ei ole enää olemassa.",
   "transcoding.health.scratchNotWritable":
@@ -16828,19 +16828,11 @@ const fi: LocaleDictionary = {
   "transcoding.workers.tokenHelp":
     "Anna tämä tunnus työntekijälle sen yhdistämiseksi. Se näytetään vain nyt, toimii kerran ja vanhenee, jos sitä ei käytetä.",
   "transcoding.workers.enrolmentHelp":
-    "Anna tämä rekisteröintimerkkijono työntekijälle sen yhdistämiseksi. Se sisältää Scryerin linkkiosoitteen, sen avaimen sormenjäljen ja tunnuksen. Se näytetään vain nyt, toimii kerran ja vanhenee, jos sitä ei käytetä.",
-  "transcoding.workers.linkNotListening":
-    "Scryerillä ei ole osoitetta annettavaksi tälle työntekijälle, joten vain tunnus näytetään. Jos Scryer kuuntelee työntekijöitä, aseta SCRYER_TRANSCODE_LINK_ADDRESS ja käynnistä Scryer uudelleen, jotta se voi antaa rekisteröintimerkkijonoja.",
-  "transcoding.link.listening":
-    "Työntekijät yhdistävät Scryeriin TCP-portissa {{port}}. Jos Scryer toimii Dockerissa, julkaise myös tämä portti.",
-  "transcoding.link.portInUse":
-    "Työntekijät eivät voi yhdistää: toinen ohjelma tällä palvelimella käyttää TCP-porttia {{port}}. Vapauta portti ja poista transkoodaus käytöstä ja ota se uudelleen käyttöön, tai aseta muuttujaan SCRYER_TRANSCODE_LINK_BIND toinen portti ja käynnistä Scryer uudelleen.",
-  "transcoding.link.settingInvalid":
-    "Työntekijät eivät voi yhdistää: SCRYER_TRANSCODE_LINK_BIND tai SCRYER_TRANSCODE_LINK_ADDRESS on asetettu väärin. Korjaa se ja käynnistä Scryer uudelleen.",
+    "Anna tämä rekisteröintimerkkijono työntekijälle sen yhdistämiseksi. Se sisältää Scryerin verkko-osoitteen, sen avaimen sormenjäljen ja tunnuksen. Se näytetään vain nyt, toimii kerran ja vanhenee, jos sitä ei käytetä.",
+  "transcoding.workers.noAddress":
+    "Scryerillä ei ole osoitetta annettavaksi tälle työntekijälle, joten vain tunnus näytetään. Aseta julkinen URL asetuksissa, poista sitten tämä työntekijä ja rekisteröi se uudelleen, niin saat rekisteröintimerkkijonon.",
   "transcoding.link.failed":
-    "Työntekijät eivät voi yhdistää: Scryer ei voinut avata niille porttia. Syy on Scryerin lokissa.",
-  "transcoding.link.stopped":
-    "Työntekijät eivät voi yhdistää: Scryer lakkasi kuuntelemasta niitä. Kun transkoodaus on käytössä, Scryer yrittää itse aloittaa kuuntelun uudelleen.",
+    "Työntekijät eivät voi yhdistää: Scryer ei voinut ladata avaintaan niitä varten. Syy on Scryerin lokissa.",
   "transcoding.workers.disconnected": "Ei yhdistetty",
   "transcoding.workers.holdsJob": "Pitää työtä",
   "transcoding.workers.tokenExpires": "Tunnus vanhenee {{time}}",
@@ -17837,7 +17829,7 @@ const fi: LocaleDictionary = {
     "Kun tämä on pois päältä, asemia ei näytetä eikä levyjä voi lukea.",
   "optical.settings.autoFallback": "Varavaihtoehtona MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "Kun FreeMKV ei pysty lukemaan levyä, työntekijä, jolla on MakeMKV-rekisteröinti, kokeilee itse MakeMKV:tä.",
+    "Kun mikään muu lukija ei pysty lukemaan levyä, työntekijä, jolla on MakeMKV-rekisteröinti, kokeilee itse MakeMKV:tä.",
   "optical.settings.ejectAfterRead": "Avaa lukemisen jälkeen",
   "optical.settings.ejectAfterReadHelp":
     "Avaa levykelkka, kun levy on luettu onnistuneesti.",
@@ -17873,7 +17865,7 @@ const fi: LocaleDictionary = {
   "optical.refusal.navigationTooLarge":
     "Levyn navigointitiedostot ovat liian suuria luettaviksi.",
   "optical.refusal.readerUnavailable":
-    "Työntekijällä ei ole käytettävissä levynlukijaa.",
+    "Tämän lukukerran lukija ei ole valmiina työntekijällä tai ei pysty lukemaan tätä levyä.",
   "optical.refusal.readerKeysMissing":
     "FreeMKV ei pysty purkamaan tämän levyn salausta. Lue se rekisteröidyllä MakeMKV:llä tai anna Blu-ray-levyä varten FreeMKV:lle avaintiedosto.",
   "optical.refusal.readerRegistrationRequired":
@@ -18138,6 +18130,7 @@ const fi: LocaleDictionary = {
   "optical.action.review": "Tarkista",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss (sisäänrakennettu, DVD-levyt)",
   "optical.reader.makemkvNetwork":
     "MakeMKV ottaa ajettaessa yhteyden valmistajaansa verkon kautta, eikä Scryer voi estää sitä.",
   "optical.place.worker":
@@ -18405,6 +18398,19 @@ const fi: LocaleDictionary = {
     "Lukija valmistui, mutta ei jättänyt käyttökelpoista kopiota levystä.",
   "optical.cause.imageNotUnpacked":
     "Työntekijä ei voinut purkaa lukijan tekemää levyn kopiota.",
+  "optical.cause.dvdNotOpened": "libdvdcss ei voinut avata tätä levyä.",
+  "optical.cause.dvdKeyNotFound":
+    "libdvdcss ei löytänyt avainta tämän levyn videoon.",
+  "optical.cause.dvdStillScrambled":
+    "Osa libdvdcss:n lukemasta videosta oli edelleen salattua.",
+  "optical.cause.dvdKeyWrong":
+    "libdvdcss:n löytämä avain ei sovi tämän levyn videoon.",
+  "optical.cause.dvdNotPlaced":
+    "Levy ei kerro, missä kaikki sen video sijaitsee, joten libdvdcss ei voinut lukea sitä.",
+  "optical.cause.dvdSectorNotRead":
+    "libdvdcss ei voinut lukea osaa tämän levyn videosta.",
+  "optical.cause.dvdChecksFailed":
+    "libdvdcss luki levyn, mutta video ei läpäissyt tarkistusta eikä mitään lähetetty.",
   "optical.cause.scanTimedOut":
     "Levyn nimikkeiden luettelointi kesti liian kauan.",
   "optical.cause.scanTooLarge":
@@ -18470,7 +18476,7 @@ const fi: LocaleDictionary = {
   "optical.read.readerLabel": "Lukija seuraavaan lukuun",
   "optical.read.readerAutomatic": "Automaattinen",
   "optical.read.readerAutomaticHelp":
-    "Ensin FreeMKV, sitten MakeMKV, kun automaattinen vaihto on päällä.",
+    "DVD-levylle ensin libdvdcss, jos työntekijällä on se. Sitten FreeMKV ja sen jälkeen MakeMKV, kun automaattinen vaihto on päällä.",
   "optical.read.readerAlone": "Vain tätä lukijaa käytetään, ilman vaihtoa.",
   "optical.read.again": "Lue uudelleen",
   "optical.attempt.of": "Yritys {{attempt}}/{{most}}",

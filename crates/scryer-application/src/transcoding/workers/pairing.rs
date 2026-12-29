@@ -23,7 +23,7 @@ use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 use tracing::info;
 
-use super::listener::LinkHost;
+use super::link::LinkAddress;
 use super::{MAX_NAME_CHARS, TranscodeWorkerView};
 use crate::identity::pairing::compared::{
     Application, ComparedKind, RoomLimits, Waiting, WaitingRoom,
@@ -51,7 +51,7 @@ const AUDIT_RESOURCE: &str = "transcode_worker_pairing";
 crate::reason_codes! {
     /// Why a request about a pairing was refused.
     pub enum PairingReason {
-        /// Transcoding is off, or Scryer's worker link does not listen, so no
+        /// Transcoding is off, or Scryer's worker link is not open, so no
         /// worker could connect.
         Disabled => "TRANSCODE_PAIRING_DISABLED",
         /// As many pairings wait as may.
@@ -71,8 +71,8 @@ crate::reason_codes! {
         /// The waiting worker's key already belongs to a registered worker,
         /// which has to be removed first. Said to administrators only.
         AlreadyRegistered => "TRANSCODE_PAIRING_ALREADY_REGISTERED",
-        /// The worker reached Scryer at a host Scryer does not accept, so it
-        /// could not be told where to connect.
+        /// Where the worker reached Scryer is not known, or is a host Scryer
+        /// does not accept, so it could not be told where to connect.
         HostRefused => "TRANSCODE_PAIRING_HOST_REFUSED",
     }
 }
@@ -82,7 +82,7 @@ impl PairingReason {
     pub fn message(self) -> &'static str {
         match self {
             Self::Disabled => {
-                "Pairing is not available: transcoding is turned off here, or Scryer does not listen for workers."
+                "Pairing is not available: transcoding is turned off here, or workers cannot connect to Scryer."
             }
             Self::Busy => "Too many workers are waiting to pair. Try again in a few minutes.",
             Self::RateLimited => {
@@ -100,7 +100,7 @@ impl PairingReason {
                 "This worker's key already belongs to a registered worker. Remove that worker first."
             }
             Self::HostRefused => {
-                "Scryer does not accept this address. Use one its administrator allows."
+                "Scryer does not know this address or does not accept it. Use one its administrator allows."
             }
         }
     }
@@ -156,9 +156,8 @@ pub struct PairingRequest {
     /// Where the request came from. Shown to the administrator, and decides
     /// nothing.
     pub address: Option<IpAddr>,
-    /// The host the worker reached Scryer at, where it is told to connect
-    /// when the environment names no address.
-    pub reached_by: Option<LinkHost>,
+    /// Where the worker reached Scryer, and is told to connect.
+    pub reached_by: Option<LinkAddress>,
 }
 
 /// Where a pairing stands, as its worker is told. Approved, it carries the
@@ -201,7 +200,7 @@ pub(crate) struct WaitingWorker {
     platform: PairingPlatform,
     version: String,
     address: Option<IpAddr>,
-    reached_by: Option<LinkHost>,
+    reached_by: Option<LinkAddress>,
 }
 
 impl From<PairingRequest> for Application<WaitingWorker> {
@@ -280,7 +279,7 @@ fn checked_request(mut request: PairingRequest) -> AppResult<PairingRequest> {
 
 impl AppUseCase {
     /// Scryer's link key, which a pairing's code covers, while a worker can
-    /// be paired: transcoding is on and the link listens for workers.
+    /// be paired: transcoding is on and the link is open.
     async fn pairing_core_key(&self) -> AppResult<PairingBytes> {
         if !self.transcoding_turned_on().await? {
             return Err(PairingReason::Disabled.refusal());
@@ -301,13 +300,7 @@ impl AppUseCase {
         request: PairingRequest,
     ) -> AppResult<StartedPairing> {
         let core_key = self.pairing_core_key().await?;
-        if self
-            .services
-            .config
-            .transcode_worker_connections
-            .link_address(request.reached_by.as_ref())
-            .is_none()
-        {
+        if request.reached_by.is_none() {
             return Err(PairingReason::HostRefused.refusal());
         }
         self.transcode_queue().pairings.start(

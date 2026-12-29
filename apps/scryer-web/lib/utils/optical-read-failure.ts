@@ -133,17 +133,24 @@ export function opticalCanReadAgain(
 }
 
 /**
- * The reader picker: Automatic, FreeMKV and MakeMKV. Once a read found
- * MakeMKV unregistered it stays unavailable here; the server refuses it the
- * same way.
+ * The reader picker: Automatic, FreeMKV and MakeMKV, and for a DVD
+ * libdvdcss, which reads nothing else. Once a read found MakeMKV
+ * unregistered it stays unavailable here; the server refuses it the same
+ * way, and libdvdcss on a worker without it.
  */
-export function opticalReaderOptions(row: ReadRow): OpticalReaderOption[] {
+export function opticalReaderOptions(
+  row: ReadRow & Pick<OpticalImport, "discType" | "readerChoice">,
+): OpticalReaderOption[] {
   const makemkvUnregistered = row.readersTried.some(
     (tried) =>
       tried.reader === "MAKE_MKV" && tried.endCode === READER_UNREGISTERED,
   );
   return [
     { reader: null, unavailable: null },
+    // A saved choice stays in the list.
+    ...(row.discType === "DVD" || row.readerChoice === "DVD_CSS"
+      ? [{ reader: "DVD_CSS" as const, unavailable: null }]
+      : []),
     { reader: "FREE_MKV", unavailable: null },
     {
       reader: "MAKE_MKV",

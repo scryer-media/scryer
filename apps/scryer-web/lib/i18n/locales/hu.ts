@@ -16901,19 +16901,11 @@ const hu: LocaleDictionary = {
   "transcoding.workers.tokenHelp":
     "A csatlakoztatáshoz adja meg ezt a tokent a feldolgozónak. Csak most látható, egyszer használható, és lejár, ha nem használják.",
   "transcoding.workers.enrolmentHelp":
-    "A csatlakoztatáshoz adja meg ezt a regisztrációs karakterláncot a feldolgozónak. Tartalmazza a Scryer kapcsolati címét, a kulcsa ujjlenyomatát és egy tokent. Csak most látható, egyszer használható, és lejár, ha nem használják.",
-  "transcoding.workers.linkNotListening":
-    "A Scryer nem tud címet adni ennek a feldolgozónak, ezért csak a token látható. Ha a Scryer figyel a feldolgozókra, regisztrációs karakterláncok kiadásához állítsa be a SCRYER_TRANSCODE_LINK_ADDRESS változót, majd indítsa újra a Scryert.",
-  "transcoding.link.listening":
-    "A feldolgozók a(z) {{port}} TCP-porton csatlakoznak a Scryerhez. Ha a Scryer Dockerben fut, ezt a portot is tegye közzé.",
-  "transcoding.link.portInUse":
-    "A feldolgozók nem tudnak csatlakozni: ezen a kiszolgálón egy másik program használja a(z) {{port}} TCP-portot. Szabadítsa fel a portot, majd kapcsolja ki és újra be az átkódolást, vagy adjon meg másik portot a SCRYER_TRANSCODE_LINK_BIND változóban, és indítsa újra a Scryert.",
-  "transcoding.link.settingInvalid":
-    "A feldolgozók nem tudnak csatlakozni: a SCRYER_TRANSCODE_LINK_BIND vagy a SCRYER_TRANSCODE_LINK_ADDRESS változó értéke nem megfelelő. Javítsa ki, majd indítsa újra a Scryert.",
+    "A csatlakoztatáshoz adja meg ezt a regisztrációs karakterláncot a feldolgozónak. Tartalmazza a Scryer webcímét, a kulcsa ujjlenyomatát és egy tokent. Csak most látható, egyszer használható, és lejár, ha nem használják.",
+  "transcoding.workers.noAddress":
+    "A Scryer nem tud címet adni ennek a feldolgozónak, ezért csak a token látható. Állítsa be a nyilvános URL-t a beállításokban, majd távolítsa el ezt a feldolgozót, és regisztrálja újra, hogy regisztrációs karakterláncot kapjon.",
   "transcoding.link.failed":
-    "A feldolgozók nem tudnak csatlakozni: a Scryer nem tudta megnyitni számukra a portot. Az ok a Scryer naplójában olvasható.",
-  "transcoding.link.stopped":
-    "A feldolgozók nem tudnak csatlakozni: a Scryer már nem figyel rájuk. Amíg az átkódolás be van kapcsolva, a Scryer magától megpróbálja újrakezdeni a figyelést.",
+    "A feldolgozók nem tudnak csatlakozni: a Scryer nem tudta betölteni a hozzájuk használt kulcsát. Az ok a Scryer naplójában olvasható.",
   "transcoding.workers.disconnected": "Nincs csatlakozva",
   "transcoding.workers.holdsJob": "Egy feladatot tart",
   "transcoding.workers.tokenExpires": "A token lejár: {{time}}",
@@ -17917,7 +17909,7 @@ const hu: LocaleDictionary = {
     "Amíg ki van kapcsolva, egy meghajtó sem jelenik meg, és lemez sem olvasható.",
   "optical.settings.autoFallback": "Visszalépés MakeMKV-re",
   "optical.settings.autoFallbackHelp":
-    "Ha a FreeMKV nem tud beolvasni egy lemezt, a MakeMKV-regisztrációval rendelkező feldolgozó magától megpróbálja a MakeMKV-t.",
+    "Ha egyetlen másik olvasó sem tud beolvasni egy lemezt, a MakeMKV-regisztrációval rendelkező feldolgozó magától megpróbálja a MakeMKV-t.",
   "optical.settings.ejectAfterRead": "Kiadás olvasás után",
   "optical.settings.ejectAfterReadHelp":
     "A tálca kinyitása, miután egy lemez sikeresen beolvasásra került.",
@@ -17954,7 +17946,7 @@ const hu: LocaleDictionary = {
   "optical.refusal.navigationTooLarge":
     "A lemez navigációs fájljai túl nagyok a beolvasáshoz.",
   "optical.refusal.readerUnavailable":
-    "A feldolgozón nem érhető el lemezolvasó.",
+    "Az ehhez az olvasáshoz tartozó olvasó nem áll készen a feldolgozón, vagy nem tudja beolvasni ezt a lemezt.",
   "optical.refusal.readerKeysMissing":
     "A FreeMKV nem tudja visszafejteni ezt a lemezt. Olvassa be regisztrált MakeMKV-vel, vagy Blu-ray esetén adjon kulcsfájlt a FreeMKV-nek.",
   "optical.refusal.readerRegistrationRequired":
@@ -18222,6 +18214,7 @@ const hu: LocaleDictionary = {
   "optical.action.review": "Áttekintés",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss (beépített, DVD-k)",
   "optical.reader.makemkvNetwork":
     "A MakeMKV futás közben a hálózaton keresztül kapcsolatba lép a gyártójával, és ezt a Scryer nem tudja kikapcsolni.",
   "optical.place.worker":
@@ -18496,6 +18489,19 @@ const hu: LocaleDictionary = {
     "Az olvasó végzett, de nem hagyott használható másolatot a lemezről.",
   "optical.cause.imageNotUnpacked":
     "A feldolgozó nem tudta kicsomagolni az olvasó által készített lemezmásolatot.",
+  "optical.cause.dvdNotOpened": "A libdvdcss nem tudta megnyitni ezt a lemezt.",
+  "optical.cause.dvdKeyNotFound":
+    "A libdvdcss nem találta meg a lemez videójának kulcsát.",
+  "optical.cause.dvdStillScrambled":
+    "A libdvdcss által beolvasott videó egy része még titkosított volt.",
+  "optical.cause.dvdKeyWrong":
+    "A libdvdcss által talált kulcs nem illik a lemez videójához.",
+  "optical.cause.dvdNotPlaced":
+    "A lemez nem adja meg, hol található az összes videója, ezért a libdvdcss nem tudta beolvasni.",
+  "optical.cause.dvdSectorNotRead":
+    "A libdvdcss nem tudta beolvasni a lemez videójának egy részét.",
+  "optical.cause.dvdChecksFailed":
+    "A libdvdcss beolvasta a lemezt, de a videó nem ment át az ellenőrzésen, ezért semmi sem lett elküldve.",
   "optical.cause.scanTimedOut":
     "A lemez címeinek listázása túl sokáig tartott.",
   "optical.cause.scanTooLarge":
@@ -18560,7 +18566,7 @@ const hu: LocaleDictionary = {
   "optical.read.readerLabel": "Olvasó a következő olvasáshoz",
   "optical.read.readerAutomatic": "Automatikus",
   "optical.read.readerAutomaticHelp":
-    "Először FreeMKV, majd MakeMKV, ha az automatikus váltás be van kapcsolva.",
+    "DVD esetén először a libdvdcss, ha a feldolgozón megvan. Utána a FreeMKV, majd a MakeMKV, ha az automatikus váltás be van kapcsolva.",
   "optical.read.readerAlone": "Csak ez az olvasó fut, váltás nélkül.",
   "optical.read.again": "Újraolvasás",
   "optical.attempt.of": "{{attempt}}. próbálkozás, legfeljebb {{most}}",

@@ -16456,19 +16456,11 @@ const ko: LocaleDictionary = {
   "transcoding.workers.tokenHelp":
     "이 토큰을 워커에 전달해 연결하세요. 지금만 표시되고, 한 번만 쓸 수 있으며, 사용하지 않으면 만료됩니다.",
   "transcoding.workers.enrolmentHelp":
-    "이 등록 문자열을 워커에 전달해 연결하세요. Scryer의 링크 주소, 키 지문, 토큰이 담겨 있습니다. 지금만 표시되고, 한 번만 쓸 수 있으며, 사용하지 않으면 만료됩니다.",
-  "transcoding.workers.linkNotListening":
-    "이 워커에 알려 줄 주소가 없어 토큰만 표시됩니다. Scryer가 워커 연결을 수신 대기 중이라면 SCRYER_TRANSCODE_LINK_ADDRESS를 설정하고 Scryer를 다시 시작하면 등록 문자열을 발급합니다.",
-  "transcoding.link.listening":
-    "워커는 TCP 포트 {{port}}로 Scryer에 연결합니다. Scryer를 Docker에서 실행한다면 이 포트도 게시하세요.",
-  "transcoding.link.portInUse":
-    "워커가 연결할 수 없습니다. 이 서버의 다른 프로그램이 TCP 포트 {{port}}를 사용 중입니다. 포트를 비운 뒤 트랜스코딩을 껐다가 다시 켜거나, SCRYER_TRANSCODE_LINK_BIND에 다른 포트를 설정하고 Scryer를 다시 시작하세요.",
-  "transcoding.link.settingInvalid":
-    "워커가 연결할 수 없습니다. SCRYER_TRANSCODE_LINK_BIND 또는 SCRYER_TRANSCODE_LINK_ADDRESS 설정이 올바르지 않습니다. 고친 뒤 Scryer를 다시 시작하세요.",
+    "이 등록 문자열을 워커에 전달해 연결하세요. Scryer의 웹 주소, 키 지문, 토큰이 담겨 있습니다. 지금만 표시되고, 한 번만 쓸 수 있으며, 사용하지 않으면 만료됩니다.",
+  "transcoding.workers.noAddress":
+    "이 워커에 알려 줄 주소가 없어 토큰만 표시됩니다. 설정에서 공개 URL을 지정한 다음 이 워커를 제거하고 다시 등록하면 등록 문자열을 받을 수 있습니다.",
   "transcoding.link.failed":
-    "워커가 연결할 수 없습니다. Scryer가 워커용 포트를 열지 못했습니다. 이유는 Scryer 로그에 있습니다.",
-  "transcoding.link.stopped":
-    "워커가 연결할 수 없습니다. Scryer가 워커 연결 수신 대기를 중단했습니다. 트랜스코딩이 켜져 있는 동안 Scryer가 스스로 수신 대기를 다시 시도합니다.",
+    "워커가 연결할 수 없습니다. Scryer가 워커용 키를 불러오지 못했습니다. 이유는 Scryer 로그에 있습니다.",
   "transcoding.workers.disconnected": "연결 안 됨",
   "transcoding.workers.holdsJob": "작업을 보유 중",
   "transcoding.workers.tokenExpires": "토큰 만료: {{time}}",
@@ -17445,7 +17437,7 @@ const ko: LocaleDictionary = {
     "꺼져 있는 동안에는 드라이브가 표시되지 않고 디스크를 읽을 수 없습니다.",
   "optical.settings.autoFallback": "MakeMKV로 대체",
   "optical.settings.autoFallbackHelp":
-    "FreeMKV가 디스크를 읽지 못하면 MakeMKV 등록이 있는 워커가 스스로 MakeMKV를 시도합니다.",
+    "다른 리더가 디스크를 읽지 못하면 MakeMKV 등록이 있는 워커가 스스로 MakeMKV를 시도합니다.",
   "optical.settings.ejectAfterRead": "읽은 후 꺼내기",
   "optical.settings.ejectAfterReadHelp":
     "디스크를 성공적으로 읽으면 트레이를 엽니다.",
@@ -17482,7 +17474,7 @@ const ko: LocaleDictionary = {
   "optical.refusal.navigationTooLarge":
     "디스크의 탐색 파일이 너무 커서 읽을 수 없습니다.",
   "optical.refusal.readerUnavailable":
-    "워커에서 사용할 수 있는 디스크 리더가 없습니다.",
+    "이번 읽기에 사용할 리더가 워커에 준비되어 있지 않거나 이 디스크를 읽을 수 없습니다.",
   "optical.refusal.readerKeysMissing":
     "FreeMKV가 이 디스크의 암호를 해독할 수 없습니다. 등록된 MakeMKV로 읽거나, Blu-ray인 경우 FreeMKV에 키 파일을 제공하세요.",
   "optical.refusal.readerRegistrationRequired":
@@ -17748,6 +17740,7 @@ const ko: LocaleDictionary = {
   "optical.action.review": "검토",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss(내장, DVD용)",
   "optical.reader.makemkvNetwork":
     "MakeMKV는 실행될 때 네트워크를 통해 제작사에 연결하며, Scryer는 이를 끌 수 없습니다.",
   "optical.place.worker":
@@ -18016,6 +18009,19 @@ const ko: LocaleDictionary = {
     "리더가 끝났지만 사용할 수 있는 디스크 사본이 없습니다.",
   "optical.cause.imageNotUnpacked":
     "워커가 리더가 만든 디스크 사본의 압축을 풀지 못했습니다.",
+  "optical.cause.dvdNotOpened": "libdvdcss가 이 디스크를 열지 못했습니다.",
+  "optical.cause.dvdKeyNotFound":
+    "libdvdcss가 이 디스크 영상의 키를 찾지 못했습니다.",
+  "optical.cause.dvdStillScrambled":
+    "libdvdcss가 읽은 영상의 일부가 여전히 암호화되어 있었습니다.",
+  "optical.cause.dvdKeyWrong":
+    "libdvdcss가 찾은 키가 이 디스크의 영상과 맞지 않습니다.",
+  "optical.cause.dvdNotPlaced":
+    "디스크에 모든 영상의 위치가 나와 있지 않아 libdvdcss가 읽지 못했습니다.",
+  "optical.cause.dvdSectorNotRead":
+    "libdvdcss가 이 디스크 영상의 일부를 읽지 못했습니다.",
+  "optical.cause.dvdChecksFailed":
+    "libdvdcss가 디스크를 읽었지만 영상이 검사를 통과하지 못해 아무것도 전송되지 않았습니다.",
   "optical.cause.scanTimedOut":
     "디스크의 타이틀 목록을 만드는 데 너무 오래 걸렸습니다.",
   "optical.cause.scanTooLarge":
@@ -18075,7 +18081,7 @@ const ko: LocaleDictionary = {
   "optical.read.readerLabel": "다음 읽기에 사용할 리더",
   "optical.read.readerAutomatic": "자동",
   "optical.read.readerAutomaticHelp":
-    "먼저 FreeMKV, 자동 전환이 켜져 있으면 다음으로 MakeMKV.",
+    "DVD는 워커에 libdvdcss가 있으면 먼저 사용합니다. 그다음 FreeMKV, 자동 전환이 켜져 있으면 이어서 MakeMKV.",
   "optical.read.readerAlone": "이 리더만 사용하며 전환하지 않습니다.",
   "optical.read.again": "다시 읽기",
   "optical.attempt.of": "시도 {{attempt}}/{{most}}",

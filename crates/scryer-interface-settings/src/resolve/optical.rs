@@ -227,9 +227,10 @@ impl From<OpticalReaderRegistration> for OpticalReaderRegistrationValue {
 impl OpticalWorkerReaderPayload {
     pub(crate) fn from_reader(reader: Reader) -> Option<Self> {
         let kind = match reader.kind {
+            ReaderKind::DvdCss => OpticalReaderKindValue::DvdCss,
             ReaderKind::FreeMkv => OpticalReaderKindValue::FreeMkv,
             ReaderKind::MakeMkv => OpticalReaderKindValue::MakeMkv,
-            _ => return None,
+            ReaderKind::Unknown => return None,
         };
         Some(Self {
             kind,

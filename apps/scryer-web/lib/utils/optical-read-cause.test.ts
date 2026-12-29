@@ -123,3 +123,21 @@ test("a cause this client does not know leaves the worker's own words alone", ()
   const later = { ...cause, kind: "READ_LATER" } as unknown as OpticalReadCause;
   assert.equal(opticalReadCauseText(later, t), null);
 });
+
+test("each way libdvdcss gives way has a sentence of its own", () => {
+  const codes = [
+    "READ_DVD_NOT_OPENED",
+    "READ_DVD_KEY_NOT_FOUND",
+    "READ_DVD_STILL_SCRAMBLED",
+    "READ_DVD_KEY_WRONG",
+    "READ_DVD_NOT_PLACED",
+    "READ_DVD_SECTOR_NOT_READ",
+    "READ_DVD_CHECKS_FAILED",
+  ] as const;
+  const sentences = codes.map(
+    (code) =>
+      (en as Record<string, string>)[OPTICAL_READ_CAUSE_KEYS[code] ?? ""],
+  );
+  assert.ok(sentences.every(Boolean));
+  assert.equal(new Set(sentences).size, codes.length);
+});

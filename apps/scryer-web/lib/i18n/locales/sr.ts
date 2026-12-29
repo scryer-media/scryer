@@ -16833,7 +16833,7 @@ const sr: LocaleDictionary = {
   "transcoding.refusal.pairingAlreadyRegistered":
     "Овај рачунар је већ регистрован као радник. Уклоните га са листе да бисте га поново повезали.",
   "transcoding.refusal.pairingDisabled":
-    "Радници не могу овако да се повежу док је транскодирање искључено или док Scryer не ослушкује раднике.",
+    "Радници не могу овако да се повежу док је транскодирање искључено или док Scryer не прихвата раднике.",
   "transcoding.refusal.workerNotFound": "Овај радник више не постоји.",
   "transcoding.health.scratchNotWritable":
     "Радна фасцикла није прошла тест уписа.",
@@ -16881,19 +16881,11 @@ const sr: LocaleDictionary = {
   "transcoding.workers.tokenHelp":
     "Дајте овај токен раднику да бисте га повезали. Приказује се само сада, ради једном и истиче ако се не искористи.",
   "transcoding.workers.enrolmentHelp":
-    "Дајте овај низ за упис раднику да бисте га повезали. Садржи адресу Scryer-ове везе, отисак његовог кључа и токен. Приказује се само сада, ради једном и истиче ако се не искористи.",
-  "transcoding.workers.linkNotListening":
-    "Scryer нема адресу коју би дао овом раднику, па се приказује само токен. Ако Scryer ослушкује раднике, подесите SCRYER_TRANSCODE_LINK_ADDRESS и поново покрените Scryer да бисте издавали низове за упис.",
-  "transcoding.link.listening":
-    "Радници се повезују са Scryer-ом преко TCP порта {{port}}. Ако Scryer ради у Docker-у, објавите и тај порт.",
-  "transcoding.link.portInUse":
-    "Радници не могу да се повежу: други програм на овом серверу користи TCP порт {{port}}. Ослободите порт, па искључите и поново укључите транскодирање, или подесите други порт у SCRYER_TRANSCODE_LINK_BIND и поново покрените Scryer.",
-  "transcoding.link.settingInvalid":
-    "Радници не могу да се повежу: SCRYER_TRANSCODE_LINK_BIND или SCRYER_TRANSCODE_LINK_ADDRESS није исправно подешена. Исправите је и поново покрените Scryer.",
+    "Дајте овај низ за упис раднику да бисте га повезали. Садржи веб-адресу Scryer-а, отисак његовог кључа и токен. Приказује се само сада, ради једном и истиче ако се не искористи.",
+  "transcoding.workers.noAddress":
+    "Scryer нема адресу коју би дао овом раднику, па се приказује само токен. Подесите јавни URL у подешавањима, затим уклоните овог радника и поново га региструјте да бисте добили низ за упис.",
   "transcoding.link.failed":
-    "Радници не могу да се повежу: Scryer није могао да отвори порт за њих. Разлог је у Scryer дневнику.",
-  "transcoding.link.stopped":
-    "Радници не могу да се повежу: Scryer је престао да их ослушкује. Док је транскодирање укључено, Scryer сам покушава да поново почне да ослушкује.",
+    "Радници не могу да се повежу: Scryer није могао да учита свој кључ за њих. Разлог је у Scryer дневнику.",
   "transcoding.workers.disconnected": "Није повезан",
   "transcoding.workers.holdsJob": "Држи посао",
   "transcoding.workers.tokenExpires": "Токен истиче {{time}}",
@@ -17877,7 +17869,7 @@ const sr: LocaleDictionary = {
     "Док је ово искључено, ниједан уређај се не приказује и ниједан диск не може да се чита.",
   "optical.settings.autoFallback": "Пређи на MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "Када FreeMKV не може да прочита диск, радник са MakeMKV регистрацијом сам покушава MakeMKV.",
+    "Када ниједан други читач не може да прочита диск, радник са MakeMKV регистрацијом сам покушава MakeMKV.",
   "optical.settings.ejectAfterRead": "Избаци после читања",
   "optical.settings.ejectAfterReadHelp":
     "Отвори лежиште када се диск успешно прочита.",
@@ -17913,7 +17905,7 @@ const sr: LocaleDictionary = {
   "optical.refusal.navigationTooLarge":
     "Навигационе датотеке диска су превелике за читање.",
   "optical.refusal.readerUnavailable":
-    "На раднику није доступан ниједан читач дискова.",
+    "Читач за ово читање није спреман на раднику или не може да прочита овај диск.",
   "optical.refusal.readerKeysMissing":
     "FreeMKV не може да дешифрује овај диск. Прочитајте га регистрованим MakeMKV-ом или, за Blu-ray, дајте FreeMKV-у датотеку кључева.",
   "optical.refusal.readerRegistrationRequired":
@@ -18168,6 +18160,7 @@ const sr: LocaleDictionary = {
   "optical.action.review": "Прегледај",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss (уграђен, DVD)",
   "optical.reader.makemkvNetwork":
     "MakeMKV се током рада повезује преко мреже са својим произвођачем, и Scryer то не може да искључи.",
   "optical.place.worker":
@@ -18437,6 +18430,19 @@ const sr: LocaleDictionary = {
     "Читач је завршио, али није оставио употребљиву копију диска.",
   "optical.cause.imageNotUnpacked":
     "Радник није могао да распакује копију диска коју је направио читач.",
+  "optical.cause.dvdNotOpened": "libdvdcss није могао да отвори овај диск.",
+  "optical.cause.dvdKeyNotFound":
+    "libdvdcss није могао да пронађе кључ за видео на овом диску.",
+  "optical.cause.dvdStillScrambled":
+    "Део видеа који је libdvdcss прочитао и даље је био шифрован.",
+  "optical.cause.dvdKeyWrong":
+    "Кључ који је libdvdcss пронашао не одговара видеу на овом диску.",
+  "optical.cause.dvdNotPlaced":
+    "Диск не наводи где се налази сав његов видео, па libdvdcss није могао да га прочита.",
+  "optical.cause.dvdSectorNotRead":
+    "libdvdcss није могао да прочита део видеа на овом диску.",
+  "optical.cause.dvdChecksFailed":
+    "libdvdcss је прочитао диск, али видео није прошао проверу и ништа није послато.",
   "optical.cause.scanTimedOut": "Навођење наслова диска је трајало предуго.",
   "optical.cause.scanTooLarge":
     "MakeMKV-ова листа наслова диска била је превелика или непотпуна.",
@@ -18501,7 +18507,7 @@ const sr: LocaleDictionary = {
   "optical.read.readerLabel": "Читач за следеће читање",
   "optical.read.readerAutomatic": "Аутоматски",
   "optical.read.readerAutomaticHelp":
-    "Прво FreeMKV, затим MakeMKV када је аутоматска замена укључена.",
+    "За DVD прво libdvdcss, ако га радник има. Затим FreeMKV, па MakeMKV када је аутоматска замена укључена.",
   "optical.read.readerAlone": "Користи се само овај читач, без замене.",
   "optical.read.again": "Прочитај поново",
   "optical.attempt.of": "Покушај {{attempt}} од {{most}}",

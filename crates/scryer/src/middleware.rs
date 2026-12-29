@@ -19,6 +19,7 @@ use graphql_turbo::{
     Data, ErrorExtensionValues, Executor, Request as GraphQLRequest, Response as GraphQLResponse,
     ServerError,
 };
+use scryer_application::public_url::{RequestAddress, WebScheme};
 use scryer_application::{
     AppError, AppResult, AppUseCase, AuthenticatedTokenClaims, CallerCredential,
     CallerRequestFacts, IdentifiedCaller, JwtSessionScope, is_api_key_credential,
@@ -29,7 +30,7 @@ use scryer_domain::{CallerKind, Id};
 use scryer_interface::context::{
     ApiKeyManagementSession, AuthRuntimeStateHandle, AuthlessDefaultSession, ConnectionAuthEpoch,
     ConnectionUserRevocation, InteractiveSession, LoginAttemptLimiter, MfaVerification,
-    OAuthActorSession, RequestClientIp, RequestHost, RequestSessionPersistence,
+    OAuthActorSession, RequestClientIp, RequestHost, RequestReachedAt, RequestSessionPersistence,
     UserRevocationWatch, to_gql_error,
 };
 use scryer_interface::{GraphqlErrorCode, RequestLoaders};
@@ -58,6 +59,7 @@ use crate::rate_limit::{
 };
 
 const X_FORWARDED_PROTO: &str = "x-forwarded-proto";
+const X_FORWARDED_HOST: &str = "x-forwarded-host";
 // Sized for `installUploadedPlugin`: real plugin components are multi-MB and
 // travel inline as base64, so this must stay well above the artifact ceiling.
 pub(crate) const GRAPHQL_MAX_MESSAGE_BYTES: usize = 64 * 1024 * 1024;
@@ -167,6 +169,47 @@ impl LocalTrustContext {
         }
     }
 
+    /// Where a request that named `host` reached Scryer, as far as Scryer can vouch for it: what
+    /// it sees itself, or behind a proxy on the operator's list, what that
+    /// proxy says. `None` when neither gives a host.
+    ///
+    /// A proxy that is not listed is not believed. When its headers contradict
+    /// what Scryer sees, the client used an address Scryer cannot tell, and
+    /// `None` is the answer rather than a wrong one.
+    pub(crate) fn request_address(
+        &self,
+        host: Option<&str>,
+        headers: &HeaderMap,
+        remote_addr: SocketAddr,
+    ) -> Option<RequestAddress> {
+        let seen = RequestAddress {
+            scheme: if self.public_url.addressing().serves_tls {
+                WebScheme::Https
+            } else {
+                WebScheme::Http
+            },
+            authority: host?.to_string(),
+        };
+        let told = RequestAddress {
+            scheme: match forwarded_value(headers, X_FORWARDED_PROTO, "proto") {
+                Some(scheme) => WebScheme::parse(&scheme)?,
+                None => seen.scheme,
+            },
+            authority: forwarded_value(headers, X_FORWARDED_HOST, "host")
+                .unwrap_or_else(|| seen.authority.clone()),
+        };
+        if self
+            .trusted_proxies
+            .snapshot()
+            .matches(remote_addr.ip().to_canonical())
+        {
+            return Some(told);
+        }
+        (told.scheme == seen.scheme
+            && normalize_authority(&told.authority) == normalize_authority(&seen.authority))
+        .then_some(seen)
+    }
+
     fn snapshot(&self) -> LocalTrustSnapshot {
         LocalTrustSnapshot {
             policy: self.local_trust.snapshot(),
@@ -242,6 +285,12 @@ pub(crate) fn request_host_header(headers: &HeaderMap) -> Option<&str> {
     headers
         .get(header::HOST)
         .and_then(|value| value.to_str().ok())
+}
+
+/// The host a request named: its `Host`, or the authority, where HTTP/2
+/// carries it.
+pub(crate) fn request_host<'a>(headers: &'a HeaderMap, uri: &'a Uri) -> Option<&'a str> {
+    request_host_header(headers).or_else(|| uri.authority().map(|authority| authority.as_str()))
 }
 
 /// Copies an HTTP/2 request's authority into `Host` when it has none, so
@@ -1063,6 +1112,23 @@ fn split_origin(origin: &str) -> Option<(String, String)> {
 
 fn normalize_authority(authority: &str) -> String {
     authority.trim().trim_end_matches('.').to_ascii_lowercase()
+}
+
+/// The value the outermost proxy gave for `header`, or without that header
+/// for `parameter` of `Forwarded`. Text that is no address stays none.
+fn forwarded_value(headers: &HeaderMap, header: &str, parameter: &str) -> Option<String> {
+    let first = |name: &str| {
+        let value = String::from_utf8_lossy(headers.get(name)?.as_bytes());
+        Some(value.split(',').next()?.trim().to_string())
+    };
+    first(header).or_else(|| {
+        first("forwarded")?.split(';').find_map(|part| {
+            let (name, value) = part.split_once('=')?;
+            name.trim()
+                .eq_ignore_ascii_case(parameter)
+                .then(|| value.trim().trim_matches('"').to_string())
+        })
+    })
 }
 
 fn forwarded_proto(headers: &HeaderMap) -> Option<String> {
@@ -2389,16 +2455,17 @@ pub(crate) async fn graphql_handler(
     let loaders = actor
         .as_ref()
         .map(|actor| RequestLoaders::new(state.app.clone(), actor.user.clone()));
+    let host = request_host(&headers, &uri);
     let facts = GraphqlRequestFacts {
         session_persistence,
         login_attempt_limiter,
         client_ip,
-        host: request_host_header(&headers)
-            .map(str::to_string)
-            .or_else(|| {
-                uri.authority()
-                    .map(|authority| authority.as_str().to_string())
-            }),
+        host: host.map(str::to_string),
+        address: LocalTrustContext::from_app(&state.app).request_address(
+            host,
+            &headers,
+            remote_addr,
+        ),
         oidc_code_binding: crate::oidc_routes::code_binding_cookie(&headers),
         user_agent: bounded_user_agent(&headers),
         public_origin: crate::weaver_link_routes::public_origin_of(&state.app, &headers),
@@ -2592,6 +2659,8 @@ struct GraphqlRequestFacts {
     client_ip: IpAddr,
     /// The `Host` header, or the HTTP/2 authority when there is none.
     host: Option<String>,
+    /// Where the request reached Scryer, when Scryer can tell.
+    address: Option<RequestAddress>,
     /// The single sign-on code binding cookie, when the request brought one.
     oidc_code_binding: Option<String>,
     /// The start of the `User-Agent` header, when the request brought one.
@@ -2634,6 +2703,7 @@ fn attach_graphql_request_data(
         .data(facts.login_attempt_limiter.clone())
         .data(RequestClientIp(facts.client_ip))
         .data(RequestHost(facts.host.clone()))
+        .data(RequestReachedAt(facts.address.clone()))
         .data(scryer_interface::context::RequestOidcCodeBinding(
             facts.oidc_code_binding.clone(),
         ))
@@ -2663,6 +2733,7 @@ pub(crate) struct ApiKeyCaller {
     client_ip: IpAddr,
     default_persist_session: bool,
     host: Option<String>,
+    address: Option<RequestAddress>,
 }
 
 impl ApiKeyCaller {
@@ -2741,6 +2812,11 @@ pub(crate) async fn admit_api_key_caller(
         client_ip: request_client_ip(headers, Some(remote_addr)).unwrap_or(remote_addr.ip()),
         default_persist_session: default_persist_session_for_request(headers, Some(remote_addr)),
         host: request_host_header(headers).map(str::to_string),
+        address: LocalTrustContext::from_app(&state.app).request_address(
+            request_host_header(headers),
+            headers,
+            remote_addr,
+        ),
     })
 }
 
@@ -2803,6 +2879,7 @@ pub(crate) async fn execute_graphql_as_api_key_caller(
         login_attempt_limiter: login_attempt_limiter(state.rate_limiter.clone(), user_key),
         client_ip: caller.client_ip,
         host: caller.host.clone(),
+        address: caller.address.clone(),
         oidc_code_binding: None,
         user_agent: None,
         // An agent holds no cookie jar for the browser Weaver returns to.
@@ -4968,6 +5045,95 @@ mod tests {
         assert!(
             String::from_utf8_lossy(&body).contains("API key is invalid or no longer authorized")
         );
+    }
+
+    /// An enrolment string names the address the administrator reached Scryer
+    /// at; someone who may not add workers gets neither string nor worker.
+    #[tokio::test]
+    async fn adding_a_worker_needs_permission_and_names_the_address_reached() {
+        use scryer_interface_transcode_link::link::enrol::{CoreAddress, Enrolment};
+        let context = common::TestContext::new().await;
+        context
+            .transcode_link
+            .open(context.app.clone())
+            .await
+            .expect("the link opens");
+        let admin = context
+            .app
+            .find_or_create_default_user()
+            .await
+            .expect("default administrator");
+        let manager = context
+            .app
+            .create_user(
+                &admin,
+                "user-manager".into(),
+                "manager-password".into(),
+                AppPermissionMask::MANAGE_USERS,
+                Vec::new(),
+            )
+            .await
+            .expect("create ManageUsers actor");
+        let router = Router::new()
+            .route("/graphql", post(graphql_handler))
+            .with_state(AuthState {
+                app: context.app.clone(),
+                schema: context.schema.clone(),
+                auth_runtime: AuthRuntimeStateHandle::new(auth_enabled_snapshot()),
+                rate_limiter: ScryerRateLimiter::from_env(Default::default()),
+                ws_origin_policy: WebSocketOriginPolicy::default(),
+                list_account_origin_policy: Default::default(),
+                authless_web_client_proof: AuthlessWebClientProofState::new(),
+            });
+        let register = async |user: &scryer_domain::User, name: &str| {
+            let token = context
+                .app
+                .issue_access_token(user)
+                .await
+                .expect("access token");
+            let query = format!(
+                "mutation {{ registerTranscodeWorker(name: \"{name}\") {{ enrolmentString }} }}"
+            );
+            let mut request = Request::builder()
+                .method("POST")
+                .uri("/graphql")
+                .header(header::HOST, "scryer.example:8080")
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::from(
+                    serde_json::json!({ "query": query }).to_string(),
+                ))
+                .expect("GraphQL request");
+            request
+                .extensions_mut()
+                .insert(ConnectInfo(SocketAddr::from((Ipv4Addr::LOCALHOST, 3000))));
+            let response = router.clone().oneshot(request).await.expect("answered");
+            let body = to_bytes(response.into_body(), usize::MAX)
+                .await
+                .expect("body");
+            serde_json::from_slice::<Value>(&body).expect("JSON")
+        };
+
+        let refused = register(&manager, "Refused").await;
+        assert!(refused["errors"][0].is_object(), "{refused}");
+        assert!(refused["data"]["registerTranscodeWorker"].is_null());
+        let workers = context
+            .app
+            .list_transcode_workers(&admin)
+            .await
+            .expect("listed")
+            .workers;
+        assert!(!workers.iter().any(|view| view.worker.name == "Refused"));
+
+        let added = register(&admin, "Desk").await;
+        let string = added["data"]["registerTranscodeWorker"]["enrolmentString"]
+            .as_str()
+            .unwrap_or_else(|| panic!("an enrolment string: {added}"));
+        let enrolment = Enrolment::parse(string).expect("the link crate reads it");
+        let CoreAddress::Web(address) = enrolment.address else {
+            panic!("not a web address");
+        };
+        assert_eq!(address.to_string(), "http://scryer.example:8080");
     }
 
     #[tokio::test]
@@ -7646,6 +7812,90 @@ mod tests {
             &missing_chain_headers,
             peer
         ));
+    }
+
+    #[test]
+    fn the_address_a_request_reached_is_what_scryer_sees_or_a_listed_proxy_says() {
+        use scryer_application::public_url::{
+            InstanceAddressing, PublicUrlPolicy, PublicUrlRuntime,
+        };
+        let context = |serves_tls| LocalTrustContext {
+            public_url: PublicUrlRuntime::new(
+                PublicUrlPolicy::new(None, None),
+                InstanceAddressing {
+                    serves_tls,
+                    ..Default::default()
+                },
+            ),
+            ..LocalTrustContext::for_test(&[], false, &["172.18.0.2"], None)
+        };
+        let address = |serves_tls, peer: Ipv4Addr, headers: &[(&'static str, &'static str)]| {
+            let mut map = HeaderMap::new();
+            for (name, value) in headers {
+                map.insert(*name, HeaderValue::from_static(value));
+            }
+            context(serves_tls)
+                .request_address(
+                    request_host_header(&map),
+                    &map,
+                    SocketAddr::from((peer, 3000)),
+                )
+                .map(|reached| format!("{}://{}", reached.scheme.as_str(), reached.authority))
+        };
+        let listed = Ipv4Addr::new(172, 18, 0, 2);
+        let other = Ipv4Addr::new(172, 18, 0, 3);
+        let host = ("host", "scryer.example:8080");
+        let https = ("x-forwarded-proto", "https");
+        let outside = ("x-forwarded-host", "media.example, inner.example");
+
+        for peer in [listed, other] {
+            let plain = address(false, peer, &[host]);
+            assert_eq!(plain.as_deref(), Some("http://scryer.example:8080"));
+            let tls = address(true, peer, &[host]);
+            assert_eq!(tls.as_deref(), Some("https://scryer.example:8080"));
+            assert_eq!(address(false, peer, &[]), None);
+        }
+
+        for (headers, told) in [
+            (&[host, https][..], "https://scryer.example:8080"),
+            (&[host, https, outside], "https://media.example"),
+            (
+                &[
+                    host,
+                    (
+                        "forwarded",
+                        "for=192.0.2.4;host=\"media.example\";proto=https",
+                    ),
+                ],
+                "https://media.example",
+            ),
+            (
+                &[host, ("x-forwarded-proto", "http, https")],
+                "http://scryer.example:8080",
+            ),
+        ] {
+            assert_eq!(address(false, listed, headers).as_deref(), Some(told));
+            // One that is not listed says something else than Scryer sees:
+            // neither is taken for the address.
+            let seen = "http://scryer.example:8080";
+            assert_eq!(
+                address(false, other, headers).as_deref(),
+                (told == seen).then_some(seen)
+            );
+        }
+        // One that says the same changes nothing, listed or not.
+        let same = [
+            host,
+            ("x-forwarded-proto", "http"),
+            ("x-forwarded-host", "Scryer.example:8080"),
+        ];
+        assert_eq!(
+            address(false, other, &same).as_deref(),
+            Some("http://scryer.example:8080")
+        );
+        let unreadable = [host, ("x-forwarded-proto", "gopher")];
+        assert_eq!(address(false, listed, &unreadable), None);
+        assert_eq!(address(false, other, &unreadable), None);
     }
 
     #[test]

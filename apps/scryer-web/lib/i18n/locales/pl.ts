@@ -16960,7 +16960,7 @@ const pl: LocaleDictionary = {
   "transcoding.refusal.pairingAlreadyRegistered":
     "Ten komputer jest już zarejestrowany jako proces roboczy. Usuń go z listy, aby połączyć go ponownie.",
   "transcoding.refusal.pairingDisabled":
-    "Procesy robocze nie mogą się tak łączyć, gdy transkodowanie jest wyłączone lub Scryer nie nasłuchuje procesów roboczych.",
+    "Procesy robocze nie mogą się tak łączyć, gdy transkodowanie jest wyłączone lub Scryer nie przyjmuje procesów roboczych.",
   "transcoding.refusal.workerNotFound": "Ten proces roboczy już nie istnieje.",
   "transcoding.health.scratchNotWritable":
     "Folder roboczy nie przeszedł testu zapisu.",
@@ -17009,19 +17009,11 @@ const pl: LocaleDictionary = {
   "transcoding.workers.tokenHelp":
     "Przekaż ten token procesowi roboczemu, aby go połączyć. Jest pokazywany tylko teraz, działa raz i wygasa, jeśli nie zostanie użyty.",
   "transcoding.workers.enrolmentHelp":
-    "Przekaż ten ciąg rejestracji procesowi roboczemu, aby go połączyć. Zawiera adres łącza Scryera, odcisk jego klucza i token. Jest pokazywany tylko teraz, działa raz i wygasa, jeśli nie zostanie użyty.",
-  "transcoding.workers.linkNotListening":
-    "Scryer nie ma adresu, który mógłby podać temu procesowi roboczemu, więc pokazano tylko token. Jeśli Scryer nasłuchuje procesów roboczych, ustaw SCRYER_TRANSCODE_LINK_ADDRESS i uruchom ponownie Scryera, aby wydawać ciągi rejestracji.",
-  "transcoding.link.listening":
-    "Procesy robocze łączą się ze Scryerem przez port TCP {{port}}. Jeśli Scryer działa w Dockerze, opublikuj także ten port.",
-  "transcoding.link.portInUse":
-    "Procesy robocze nie mogą się połączyć: inny program na tym serwerze używa portu TCP {{port}}. Zwolnij port, a następnie wyłącz i ponownie włącz transkodowanie albo ustaw inny port w SCRYER_TRANSCODE_LINK_BIND i uruchom ponownie Scryera.",
-  "transcoding.link.settingInvalid":
-    "Procesy robocze nie mogą się połączyć: zmienna SCRYER_TRANSCODE_LINK_BIND lub SCRYER_TRANSCODE_LINK_ADDRESS nie jest poprawnie ustawiona. Popraw ją i uruchom ponownie Scryera.",
+    "Przekaż ten ciąg rejestracji procesowi roboczemu, aby go połączyć. Zawiera adres internetowy Scryera, odcisk jego klucza i token. Jest pokazywany tylko teraz, działa raz i wygasa, jeśli nie zostanie użyty.",
+  "transcoding.workers.noAddress":
+    "Scryer nie ma adresu, który mógłby podać temu procesowi roboczemu, więc pokazano tylko token. Ustaw publiczny adres URL w ustawieniach, a potem usuń ten proces roboczy i zarejestruj go ponownie, aby otrzymać ciąg rejestracji.",
   "transcoding.link.failed":
-    "Procesy robocze nie mogą się połączyć: Scryer nie mógł otworzyć dla nich portu. Przyczynę podaje dziennik Scryera.",
-  "transcoding.link.stopped":
-    "Procesy robocze nie mogą się połączyć: Scryer przestał ich nasłuchiwać. Dopóki transkodowanie jest włączone, Scryer sam próbuje wznowić nasłuchiwanie.",
+    "Procesy robocze nie mogą się połączyć: Scryer nie mógł wczytać swojego klucza dla nich. Przyczynę podaje dziennik Scryera.",
   "transcoding.workers.disconnected": "Niepołączony",
   "transcoding.workers.holdsJob": "Trzyma zadanie",
   "transcoding.workers.tokenExpires": "Token wygasa {{time}}",
@@ -18014,7 +18006,7 @@ const pl: LocaleDictionary = {
     "Gdy ta opcja jest wyłączona, żaden napęd nie jest wyświetlany i nie można odczytać żadnej płyty.",
   "optical.settings.autoFallback": "Przejdź na MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "Gdy FreeMKV nie może odczytać płyty, proces roboczy z rejestracją MakeMKV sam próbuje użyć MakeMKV.",
+    "Gdy żaden inny program nie może odczytać płyty, proces roboczy z rejestracją MakeMKV sam próbuje użyć MakeMKV.",
   "optical.settings.ejectAfterRead": "Wysuń po odczycie",
   "optical.settings.ejectAfterReadHelp":
     "Otwórz tackę, gdy płyta zostanie odczytana bez błędów.",
@@ -18051,7 +18043,7 @@ const pl: LocaleDictionary = {
   "optical.refusal.navigationTooLarge":
     "Pliki nawigacyjne płyty są zbyt duże, aby je odczytać.",
   "optical.refusal.readerUnavailable":
-    "W procesie roboczym nie jest dostępny żaden czytnik płyt.",
+    "Program do tego odczytu nie jest gotowy w procesie roboczym albo nie może odczytać tej płyty.",
   "optical.refusal.readerKeysMissing":
     "FreeMKV nie może odszyfrować tej płyty. Odczytaj ją zarejestrowanym MakeMKV albo, w przypadku Blu-ray, daj FreeMKV plik kluczy.",
   "optical.refusal.readerRegistrationRequired":
@@ -18313,6 +18305,7 @@ const pl: LocaleDictionary = {
   "optical.action.review": "Przejrzyj",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss (wbudowany, DVD)",
   "optical.reader.makemkvNetwork":
     "MakeMKV podczas działania łączy się przez sieć ze swoim producentem i Scryer nie może tego wyłączyć.",
   "optical.place.worker":
@@ -18588,6 +18581,19 @@ const pl: LocaleDictionary = {
     "Program odczytujący zakończył pracę, ale nie zostawił użytecznej kopii płyty.",
   "optical.cause.imageNotUnpacked":
     "Proces roboczy nie mógł rozpakować kopii płyty utworzonej przez program odczytujący.",
+  "optical.cause.dvdNotOpened": "libdvdcss nie mógł otworzyć tej płyty.",
+  "optical.cause.dvdKeyNotFound":
+    "libdvdcss nie mógł znaleźć klucza do wideo z tej płyty.",
+  "optical.cause.dvdStillScrambled":
+    "Część wideo odczytanego przez libdvdcss była nadal zaszyfrowana.",
+  "optical.cause.dvdKeyWrong":
+    "Klucz znaleziony przez libdvdcss nie pasuje do wideo z tej płyty.",
+  "optical.cause.dvdNotPlaced":
+    "Płyta nie podaje, gdzie znajduje się całe jej wideo, więc libdvdcss nie mógł jej odczytać.",
+  "optical.cause.dvdSectorNotRead":
+    "libdvdcss nie mógł odczytać części wideo z tej płyty.",
+  "optical.cause.dvdChecksFailed":
+    "libdvdcss odczytał płytę, ale wideo nie przeszło kontroli i nic nie zostało wysłane.",
   "optical.cause.scanTimedOut":
     "Tworzenie listy tytułów płyty trwało zbyt długo.",
   "optical.cause.scanTooLarge":
@@ -18656,7 +18662,7 @@ const pl: LocaleDictionary = {
   "optical.read.readerLabel": "Czytnik do następnego odczytu",
   "optical.read.readerAutomatic": "Automatycznie",
   "optical.read.readerAutomaticHelp":
-    "Najpierw FreeMKV, potem MakeMKV, gdy automatyczne przełączanie jest włączone.",
+    "W przypadku DVD najpierw libdvdcss, jeśli proces roboczy go ma. Potem FreeMKV, a następnie MakeMKV, gdy automatyczne przełączanie jest włączone.",
   "optical.read.readerAlone":
     "Używany jest tylko ten czytnik, bez przełączania.",
   "optical.read.again": "Odczytaj ponownie",

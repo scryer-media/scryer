@@ -26,8 +26,8 @@ pub struct OpticalSettingsPayload {
     /// Whether optical imports are on. Off by default; while off no disc is
     /// offered and no drive is listed.
     pub(crate) enabled: bool,
-    /// Whether a worker falls back to MakeMKV by itself when FreeMKV cannot
-    /// read a disc and a MakeMKV registration is present.
+    /// Whether a worker falls back to MakeMKV by itself when no reader before
+    /// it can read a disc and a MakeMKV registration is present.
     pub(crate) auto_fallback: bool,
     /// Whether the tray opens once a read ends well.
     pub(crate) eject_after_read: bool,
@@ -1151,7 +1151,9 @@ impl OpticalMutations {
     /// fallback, or go back to the default order when `reader` is omitted.
     /// Only while no read is queued or running (`OPTICAL_IMPORT_NOT_READY`
     /// otherwise). MakeMKV is refused while the import's worker lacks its
-    /// registration with `OPTICAL_READER_REGISTRATION_REQUIRED`.
+    /// registration with `OPTICAL_READER_REGISTRATION_REQUIRED`. libdvdcss is
+    /// refused for anything but a DVD in a drive of a worker that reports it
+    /// ready with `OPTICAL_READER_UNAVAILABLE`.
     async fn select_optical_reader(
         &self,
         ctx: &Context<'_>,

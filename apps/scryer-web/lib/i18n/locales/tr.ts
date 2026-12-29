@@ -16561,7 +16561,7 @@ const tr: LocaleDictionary = {
   "transcoding.refusal.pairingAlreadyRegistered":
     "Bu bilgisayar zaten çalışan olarak kayıtlı. Yeniden bağlamak için listeden kaldırın.",
   "transcoding.refusal.pairingDisabled":
-    "Dönüştürme kapalıyken veya Scryer çalışanları dinlemiyorken çalışanlar bu yolla bağlanamaz.",
+    "Dönüştürme kapalıyken veya Scryer çalışan kabul etmiyorken çalışanlar bu yolla bağlanamaz.",
   "transcoding.refusal.workerNotFound": "Bu çalışan artık yok.",
   "transcoding.health.scratchNotWritable":
     "Geçici klasör yazma testini geçemedi.",
@@ -16609,19 +16609,11 @@ const tr: LocaleDictionary = {
   "transcoding.workers.tokenHelp":
     "Bağlamak için bu belirteci çalışana verin. Yalnızca şimdi gösterilir, bir kez çalışır ve kullanılmazsa süresi dolar.",
   "transcoding.workers.enrolmentHelp":
-    "Bağlamak için bu kayıt dizesini çalışana verin. Scryer'ın bağlantı adresini, anahtarının parmak izini ve bir belirteci taşır. Yalnızca şimdi gösterilir, bir kez çalışır ve kullanılmazsa süresi dolar.",
-  "transcoding.workers.linkNotListening":
-    "Scryer'ın bu çalışana verecek bir adresi yok, bu yüzden yalnızca belirteç gösteriliyor. Scryer çalışanları dinliyorsa kayıt dizeleri vermek için SCRYER_TRANSCODE_LINK_ADDRESS değerini ayarlayıp Scryer'ı yeniden başlatın.",
-  "transcoding.link.listening":
-    "Çalışanlar Scryer'a {{port}} numaralı TCP bağlantı noktasından bağlanır. Scryer Docker'da çalışıyorsa bu bağlantı noktasını da yayımlayın.",
-  "transcoding.link.portInUse":
-    "Çalışanlar bağlanamıyor: bu sunucuda başka bir program {{port}} numaralı TCP bağlantı noktasını kullanıyor. Bağlantı noktasını boşaltıp dönüştürmeyi kapatıp yeniden açın ya da SCRYER_TRANSCODE_LINK_BIND için başka bir bağlantı noktası ayarlayıp Scryer'ı yeniden başlatın.",
-  "transcoding.link.settingInvalid":
-    "Çalışanlar bağlanamıyor: SCRYER_TRANSCODE_LINK_BIND veya SCRYER_TRANSCODE_LINK_ADDRESS doğru ayarlanmamış. Düzeltip Scryer'ı yeniden başlatın.",
+    "Bağlamak için bu kayıt dizesini çalışana verin. Scryer'ın web adresini, anahtarının parmak izini ve bir belirteci taşır. Yalnızca şimdi gösterilir, bir kez çalışır ve kullanılmazsa süresi dolar.",
+  "transcoding.workers.noAddress":
+    "Scryer'ın bu çalışana verecek bir adresi yok, bu yüzden yalnızca belirteç gösteriliyor. Kayıt dizesi almak için ayarlarda genel URL'yi belirleyin, ardından bu çalışanı kaldırıp yeniden kaydedin.",
   "transcoding.link.failed":
-    "Çalışanlar bağlanamıyor: Scryer onlar için bağlantı noktasını açamadı. Nedeni Scryer günlüğünde yazıyor.",
-  "transcoding.link.stopped":
-    "Çalışanlar bağlanamıyor: Scryer onları dinlemeyi bıraktı. Dönüştürme açık olduğu sürece Scryer yeniden dinlemeyi kendiliğinden dener.",
+    "Çalışanlar bağlanamıyor: Scryer onlar için anahtarını yükleyemedi. Nedeni Scryer günlüğünde yazıyor.",
   "transcoding.workers.disconnected": "Bağlı değil",
   "transcoding.workers.holdsJob": "Bir işi tutuyor",
   "transcoding.workers.tokenExpires": "Belirtecin sona ermesi: {{time}}",
@@ -17603,7 +17595,7 @@ const tr: LocaleDictionary = {
     "Kapalıyken hiçbir sürücü listelenmez ve hiçbir disk okunamaz.",
   "optical.settings.autoFallback": "MakeMKV'ye geri dön",
   "optical.settings.autoFallbackHelp":
-    "FreeMKV bir diski okuyamadığında, MakeMKV kaydı olan bir çalışan MakeMKV'yi kendiliğinden dener.",
+    "Başka hiçbir okuyucu bir diski okuyamadığında, MakeMKV kaydı olan bir çalışan MakeMKV'yi kendiliğinden dener.",
   "optical.settings.ejectAfterRead": "Okuduktan sonra çıkar",
   "optical.settings.ejectAfterReadHelp":
     "Bir disk başarıyla okunduğunda tepsiyi aç.",
@@ -17638,7 +17630,7 @@ const tr: LocaleDictionary = {
   "optical.refusal.navigationTooLarge":
     "Diskin gezinme dosyaları okunamayacak kadar büyük.",
   "optical.refusal.readerUnavailable":
-    "Çalışanda kullanılabilir disk okuyucu yok.",
+    "Bu okuma için kullanılacak okuyucu çalışanda hazır değil veya bu diski okuyamıyor.",
   "optical.refusal.readerKeysMissing":
     "FreeMKV bu diskin şifresini çözemiyor. Diski kayıtlı bir MakeMKV ile okuyun veya Blu-ray ise FreeMKV'ye bir anahtar dosyası verin.",
   "optical.refusal.readerRegistrationRequired":
@@ -17895,6 +17887,7 @@ const tr: LocaleDictionary = {
   "optical.action.review": "İncele",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss (yerleşik, DVD'ler)",
   "optical.reader.makemkvNetwork":
     "MakeMKV çalışırken ağ üzerinden üreticisiyle iletişim kurar ve Scryer bunu kapatamaz.",
   "optical.place.worker":
@@ -18162,6 +18155,19 @@ const tr: LocaleDictionary = {
     "Okuyucu bitirdi ancak diskin kullanılabilir bir kopyasını bırakmadı.",
   "optical.cause.imageNotUnpacked":
     "Çalışan, okuyucunun oluşturduğu disk kopyasını açamadı.",
+  "optical.cause.dvdNotOpened": "libdvdcss bu diski açamadı.",
+  "optical.cause.dvdKeyNotFound":
+    "libdvdcss bu diskin videosu için anahtarı bulamadı.",
+  "optical.cause.dvdStillScrambled":
+    "libdvdcss'in okuduğu videonun bir bölümü hâlâ şifreliydi.",
+  "optical.cause.dvdKeyWrong":
+    "libdvdcss'in bulduğu anahtar bu diskin videosuna uymuyor.",
+  "optical.cause.dvdNotPlaced":
+    "Disk, videosunun tamamının nerede olduğunu belirtmiyor, bu yüzden libdvdcss onu okuyamadı.",
+  "optical.cause.dvdSectorNotRead":
+    "libdvdcss bu diskin videosunun bir bölümünü okuyamadı.",
+  "optical.cause.dvdChecksFailed":
+    "libdvdcss diski okudu, ancak video denetimden geçemedi ve hiçbir şey gönderilmedi.",
   "optical.cause.scanTimedOut":
     "Diskin başlıklarını listelemek çok uzun sürdü.",
   "optical.cause.scanTooLarge":
@@ -18221,7 +18227,7 @@ const tr: LocaleDictionary = {
   "optical.read.readerLabel": "Sonraki okuma için okuyucu",
   "optical.read.readerAutomatic": "Otomatik",
   "optical.read.readerAutomaticHelp":
-    "Önce FreeMKV, otomatik geçiş açıksa ardından MakeMKV.",
+    "DVD için, çalışanda varsa önce libdvdcss. Sonra FreeMKV, otomatik geçiş açıksa ardından MakeMKV.",
   "optical.read.readerAlone": "Yalnızca bu okuyucu kullanılır, geçiş yapılmaz.",
   "optical.read.again": "Yeniden oku",
   "optical.attempt.of": "Deneme {{attempt}} / {{most}}",

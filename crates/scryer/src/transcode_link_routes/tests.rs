@@ -1,3 +1,4 @@
+use std::io;
 use std::net::Ipv4Addr;
 use std::time::Duration;
 
@@ -10,12 +11,12 @@ use scryer_infrastructure_acquisition::tokio_tungstenite as ws;
 use scryer_interface::context::{AuthRuntimeStateHandle, AuthRuntimeStateSnapshot};
 use scryer_interface_transcode_link::link::accept::ServeLimits;
 use scryer_interface_transcode_link::link::api::Route;
+use scryer_interface_transcode_link::link::carrier;
 use scryer_interface_transcode_link::link::checkin::Heartbeat;
+use scryer_interface_transcode_link::link::enrol::{CoreAddress, Enrolment};
 use scryer_interface_transcode_link::link::handshake::CorePin;
 use scryer_interface_transcode_link::link::{ErrorKind, Identity};
-use scryer_interface_transcode_link::{LinkAddress, LinkConfig, LinkStart, LinkStartError};
-use tokio::io::DuplexStream;
-use tokio::net::{TcpListener, TcpStream};
+use tokio::io::{AsyncRead, AsyncWrite, DuplexStream};
 use tokio::sync::mpsc;
 use tokio_util::io::{CopyToBytes, SinkWriter, StreamReader};
 use tower::ServiceExt as _;
@@ -160,25 +161,12 @@ fn websocket_request(path: &str, protocol: Option<&str>) -> Request<()> {
 }
 
 impl Rig {
-    /// Open the link, with its own port on this computer.
-    async fn open(&self, limits: ServeLimits) -> SocketAddr {
-        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
-            .await
-            .expect("bind");
-        let address = listener.local_addr().expect("address");
-        let serving = self
-            .context
+    async fn open(&self, limits: ServeLimits) {
+        self.context
             .transcode_link
-            .start_on(
-                self.context.app.clone(),
-                listener,
-                LinkAddress::RequestHost,
-                limits,
-            )
+            .open_with(self.context.app.clone(), limits)
             .await
-            .expect("the link listens");
-        tokio::spawn(serving);
-        address
+            .expect("the link opens");
     }
 
     async fn dial(
@@ -277,16 +265,6 @@ impl Rig {
     }
 }
 
-async fn over_tcp(
-    address: SocketAddr,
-    rig: &Rig,
-    me: &Identity,
-    token: Option<&str>,
-) -> Result<Connected, ErrorKind> {
-    let tcp = TcpStream::connect(address).await.expect("dial");
-    connect_over(tcp, me, &rig.pin(), token).await
-}
-
 /// Read until the other side ends the connection.
 async fn until_ended(socket: &mut Client) {
     while let Some(Ok(message)) = socket.next().await {
@@ -297,50 +275,28 @@ async fn until_ended(socket: &mut Client) {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_worker_over_the_web_is_served_and_listed_as_one_on_the_port() {
+async fn an_enrolled_worker_is_served_and_listed() {
     let rig = rig(FAR, "").await;
-    let address = rig.open(ServeLimits::default()).await;
+    rig.open(ServeLimits::default()).await;
     let admin = rig.admin().await;
-    let (web_id, web_token) = rig.registered(&admin, "Web worker").await;
-    let (port_id, port_token) = rig.registered(&admin, "Port worker").await;
-
-    let (web_key, port_key) = (Identity::generate(), Identity::generate());
-    let web = rig
-        .connect(TRANSCODE_LINK_PATH, &web_key, Some(&web_token))
+    let (id, token) = rig.registered(&admin, "Web worker").await;
+    let worker = rig
+        .connect(TRANSCODE_LINK_PATH, &Identity::generate(), Some(&token))
         .await
-        .expect("enrolled over the web");
-    let port = over_tcp(address, &rig, &port_key, Some(&port_token))
-        .await
-        .expect("enrolled on the port");
-    assert_eq!(web.core_public, port.core_public);
+        .expect("enrolled");
 
     let heartbeat = Heartbeat {
         seq: 1,
         status: status(1, Vec::new()),
     };
-    for worker in [&web, &port] {
-        assert_eq!(
-            call(
-                &worker.send,
-                &Route::CheckIn,
-                check_in().encode().expect("check-in")
-            )
-            .await,
-            (204, None)
-        );
-        assert_eq!(
-            call(
-                &worker.send,
-                &Route::Heartbeat,
-                heartbeat.encode().expect("heartbeat")
-            )
-            .await,
-            (204, None)
-        );
+    for (route, body) in [
+        (Route::CheckIn, check_in().encode().expect("check-in")),
+        (Route::Heartbeat, heartbeat.encode().expect("heartbeat")),
+    ] {
+        assert_eq!(call(&worker.send, &route, body).await, (204, None));
     }
 
-    let live = rig.context.transcode_link.live();
-    assert!(live.contains_key(&web_id) && live.contains_key(&port_id));
+    assert!(rig.context.transcode_link.live().contains_key(&id));
     let listed = rig
         .context
         .app
@@ -348,30 +304,89 @@ async fn a_worker_over_the_web_is_served_and_listed_as_one_on_the_port() {
         .await
         .expect("listed")
         .workers;
-    let view = |id: &str| {
-        listed
-            .iter()
-            .find(|view| view.worker.id == id)
-            .expect("the worker is listed")
+    let view = listed
+        .iter()
+        .find(|view| view.worker.id == id)
+        .expect("the worker is listed");
+    assert_eq!(view.status, WorkerStatus::Seen);
+    assert!(view.connected);
+}
+
+/// The whole way a worker goes: the string an administrator is given, the
+/// address in it, the route at that address, and the list.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_worker_reaches_the_link_at_the_address_its_enrolment_names() {
+    use scryer_application::public_url::{
+        InstanceAddressing, PublicUrlPolicy, RequestAddress, WebScheme,
     };
-    let (web_view, port_view) = (view(&web_id), view(&port_id));
-    assert_eq!(web_view.status, WorkerStatus::Seen);
-    assert!(web_view.connected);
-    assert_eq!(web_view.status, port_view.status);
-    assert_eq!(web_view.connected, port_view.connected);
-    assert_eq!(web_view.standing, port_view.standing);
-    assert_eq!(web_view.problems, port_view.problems);
-    assert_eq!(web_view.takes_jobs, port_view.takes_jobs);
-    assert_eq!(
-        web_view.worker.worker_version,
-        port_view.worker.worker_version
-    );
+    for base_path in ["", "/scryer"] {
+        let rig = rig(FAR, base_path).await;
+        rig.open(ServeLimits::default()).await;
+        rig.context.app.install_public_url(
+            PublicUrlPolicy::new(None, None),
+            InstanceAddressing {
+                base_path: base_path.to_string(),
+                ..Default::default()
+            },
+        );
+        let admin = rig.admin().await;
+        let reached = RequestAddress {
+            scheme: WebScheme::Http,
+            authority: "scryer.example:8080".to_string(),
+        };
+        let registered = rig
+            .context
+            .app
+            .register_transcode_worker(&admin, "Synthetic worker", Some(&reached))
+            .await
+            .expect("registered");
+        let enrolment = Enrolment::parse(&registered.enrolment_string.expect("a string"))
+            .expect("the link crate reads it");
+        let CoreAddress::Web(address) = enrolment.address else {
+            panic!("not a web address");
+        };
+        assert_eq!(
+            address.to_string(),
+            format!("http://scryer.example:8080{base_path}")
+        );
+
+        // The link crate's own client finds the route from the address.
+        let (ours, theirs) = tokio::io::duplex(64 << 10);
+        rig.dial.send(theirs).await.expect("the server runs");
+        let carrier = tokio::time::timeout(BOUND, carrier::open(ours, &address))
+            .await
+            .expect("answered in time")
+            .expect("the route upgrades");
+        let pin = CorePin::Fingerprint(enrolment.fingerprint);
+        let me = Identity::generate();
+        let connected = connect_over(carrier, &me, &pin, Some(&enrolment.token))
+            .await
+            .expect("enrolled");
+        // Answered once its connection is on the list.
+        let check_in = check_in().encode().expect("check-in");
+        assert_eq!(
+            call(&connected.send, &Route::CheckIn, check_in).await,
+            (204, None)
+        );
+        assert!(
+            rig.context
+                .transcode_link
+                .live()
+                .contains_key(&registered.worker.worker.id)
+        );
+        // Enrolled, it comes back with its key alone.
+        let path = address.link_path().to_string();
+        let known = CorePin::Key(connected.core_public.clone());
+        connect_over(rig.stream(&path).await, &me, &known, None)
+            .await
+            .expect("known by its key");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_revoked_worker_is_cut_off_and_refused_as_on_the_port() {
+async fn a_revoked_worker_is_cut_off_and_refused() {
     let rig = rig(FAR, "").await;
-    let address = rig.open(ServeLimits::default()).await;
+    rig.open(ServeLimits::default()).await;
     let admin = rig.admin().await;
     let (id, token) = rig.registered(&admin, "Synthetic worker").await;
     let me = Identity::generate();
@@ -402,10 +417,6 @@ async fn a_revoked_worker_is_cut_off_and_refused_as_on_the_port() {
     ] {
         assert_eq!(
             rig.connect(TRANSCODE_LINK_PATH, key, token).await.err(),
-            Some(refusal)
-        );
-        assert_eq!(
-            over_tcp(address, &rig, key, token).await.err(),
             Some(refusal)
         );
     }
@@ -527,27 +538,22 @@ async fn a_socket_that_never_shakes_hands_is_dropped_at_the_deadline() {
     assert!(held < limits.handshake, "{held:?}");
 }
 
-/// A silent web socket takes the one place there is, and the port refuses the
-/// next worker for it.
+/// A silent connection takes the one place there is, and the next worker is
+/// refused for it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn both_ways_in_share_the_handshake_places() {
+async fn every_connection_shares_the_handshake_places() {
     let rig = rig(FAR, "").await;
-    let address = rig
-        .open(ServeLimits {
-            handshakes: 1,
-            ..patient()
-        })
-        .await;
+    rig.open(ServeLimits {
+        handshakes: 1,
+        ..patient()
+    })
+    .await;
     let (_silent, theirs) = tokio::io::duplex(1024);
     let link = rig.context.transcode_link.clone();
     let mut held = Box::pin(link.serve_stream(theirs, "synthetic".to_string()));
     // The place is taken at the first poll.
     assert!(futures_util::poll!(&mut held).is_pending());
     let me = Identity::generate();
-    assert_eq!(
-        over_tcp(address, &rig, &me, None).await.err(),
-        Some(ErrorKind::Busy)
-    );
     assert_eq!(
         rig.connect(TRANSCODE_LINK_PATH, &me, None).await.err(),
         Some(ErrorKind::Busy)
@@ -588,56 +594,21 @@ async fn while_the_link_is_closed_the_route_answers_as_an_unknown_path() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_port_in_use_leaves_the_web_way_open() {
-    let rig = rig(FAR, "").await;
-    let taken = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
-        .await
-        .expect("bind");
-    let link = &rig.context.transcode_link;
-    assert!(!link.is_open());
-    let started = link
-        .start(
-            rig.context.app.clone(),
-            &LinkConfig {
-                bind: taken.local_addr().expect("address"),
-                address: LinkAddress::RequestHost,
-                start: LinkStart::WithTranscoding,
-            },
-        )
-        .await;
-    assert!(matches!(started.err(), Some(LinkStartError::Bind { .. })));
-
-    let admin = rig.admin().await;
-    let (_, token) = rig.registered(&admin, "Synthetic worker").await;
-    assert!(
-        rig.connect(TRANSCODE_LINK_PATH, &Identity::generate(), Some(&token))
-            .await
-            .is_ok()
-    );
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn stopping_the_link_ends_connections_and_closes_the_route() {
     let rig = rig(Ipv4Addr::LOCALHOST, "").await;
-    let address = rig.open(ServeLimits::default()).await;
+    rig.open(ServeLimits::default()).await;
     let admin = rig.admin().await;
-    let (_, web_token) = rig.registered(&admin, "Web worker").await;
-    let (_, port_token) = rig.registered(&admin, "Port worker").await;
-    let web = rig
-        .connect(TRANSCODE_LINK_PATH, &Identity::generate(), Some(&web_token))
+    let (_, token) = rig.registered(&admin, "Web worker").await;
+    let connected = rig
+        .connect(TRANSCODE_LINK_PATH, &Identity::generate(), Some(&token))
         .await
-        .expect("enrolled over the web");
-    let port = over_tcp(address, &rig, &Identity::generate(), Some(&port_token))
-        .await
-        .expect("enrolled on the port");
+        .expect("enrolled");
 
     rig.context.transcode_link.stop();
-    for connected in [web, port] {
-        tokio::time::timeout(BOUND, connected.driver)
-            .await
-            .expect("the connection ends")
-            .expect("no panic");
-    }
+    tokio::time::timeout(BOUND, connected.driver)
+        .await
+        .expect("the connection ends")
+        .expect("no panic");
     assert!(!rig.context.transcode_link.is_open());
     let unknown = rig.refused("/no-such-path", Some(SUBPROTOCOL)).await;
     let link = rig.refused(TRANSCODE_LINK_PATH, Some(SUBPROTOCOL)).await;

@@ -16866,7 +16866,7 @@ const sv: LocaleDictionary = {
   "transcoding.refusal.pairingAlreadyRegistered":
     "Den här datorn är redan registrerad som arbetare. Ta bort den från listan för att ansluta den igen.",
   "transcoding.refusal.pairingDisabled":
-    "Arbetare kan inte ansluta så här medan omkodning är avstängd eller Scryer inte lyssnar efter arbetare.",
+    "Arbetare kan inte ansluta så här medan omkodning är avstängd eller Scryer inte tar emot arbetare.",
   "transcoding.refusal.workerNotFound": "Arbetaren finns inte längre.",
   "transcoding.health.scratchNotWritable":
     "Arbetsmappen klarade inte skrivtestet.",
@@ -16915,19 +16915,11 @@ const sv: LocaleDictionary = {
   "transcoding.workers.tokenHelp":
     "Ge den här token till arbetaren för att ansluta den. Den visas bara nu, fungerar en gång och går ut om den inte används.",
   "transcoding.workers.enrolmentHelp":
-    "Ge den här registreringssträngen till arbetaren för att ansluta den. Den innehåller Scryers länkadress, fingeravtrycket för dess nyckel och en token. Den visas bara nu, fungerar en gång och går ut om den inte används.",
-  "transcoding.workers.linkNotListening":
-    "Scryer har ingen adress att ge den här arbetaren, så bara token visas. Om Scryer lyssnar efter arbetare anger du SCRYER_TRANSCODE_LINK_ADDRESS och startar om Scryer för att utfärda registreringssträngar.",
-  "transcoding.link.listening":
-    "Arbetare ansluter till Scryer på TCP-port {{port}}. Om Scryer körs i Docker måste du publicera även den porten.",
-  "transcoding.link.portInUse":
-    "Arbetare kan inte ansluta: ett annat program på den här servern använder TCP-port {{port}}. Frigör porten och stäng av och slå på omkodning igen, eller ange en annan port i SCRYER_TRANSCODE_LINK_BIND och starta om Scryer.",
-  "transcoding.link.settingInvalid":
-    "Arbetare kan inte ansluta: SCRYER_TRANSCODE_LINK_BIND eller SCRYER_TRANSCODE_LINK_ADDRESS är inte rätt angiven. Rätta den och starta om Scryer.",
+    "Ge den här registreringssträngen till arbetaren för att ansluta den. Den innehåller Scryers webbadress, fingeravtrycket för dess nyckel och en token. Den visas bara nu, fungerar en gång och går ut om den inte används.",
+  "transcoding.workers.noAddress":
+    "Scryer har ingen adress att ge den här arbetaren, så bara token visas. Ange den offentliga URL:en i inställningarna, ta sedan bort den här arbetaren och registrera den igen för att få en registreringssträng.",
   "transcoding.link.failed":
-    "Arbetare kan inte ansluta: Scryer kunde inte öppna porten för dem. Orsaken står i Scryers logg.",
-  "transcoding.link.stopped":
-    "Arbetare kan inte ansluta: Scryer har slutat lyssna efter dem. Så länge omkodning är på försöker Scryer själv börja lyssna igen.",
+    "Arbetare kan inte ansluta: Scryer kunde inte läsa in sin nyckel för dem. Orsaken står i Scryers logg.",
   "transcoding.workers.disconnected": "Inte ansluten",
   "transcoding.workers.holdsJob": "Håller ett jobb",
   "transcoding.workers.tokenExpires": "Token går ut {{time}}",
@@ -17917,7 +17909,7 @@ const sv: LocaleDictionary = {
     "Så länge detta är avstängt visas ingen enhet och ingen skiva kan läsas.",
   "optical.settings.autoFallback": "Fall tillbaka på MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "När FreeMKV inte kan läsa en skiva provar en arbetare med MakeMKV-registrering MakeMKV på egen hand.",
+    "När ingen annan läsare kan läsa en skiva provar en arbetare med MakeMKV-registrering MakeMKV på egen hand.",
   "optical.settings.ejectAfterRead": "Mata ut efter läsning",
   "optical.settings.ejectAfterReadHelp":
     "Öppna luckan när en skiva har lästs utan fel.",
@@ -17953,7 +17945,7 @@ const sv: LocaleDictionary = {
   "optical.refusal.navigationTooLarge":
     "Skivans navigeringsfiler är för stora för att läsas.",
   "optical.refusal.readerUnavailable":
-    "Ingen skivläsare är tillgänglig på arbetaren.",
+    "Läsaren för den här läsningen är inte redo på arbetaren eller kan inte läsa den här skivan.",
   "optical.refusal.readerKeysMissing":
     "FreeMKV kan inte dekryptera den här skivan. Läs den med ett registrerat MakeMKV, eller ge FreeMKV en nyckelfil om det är en Blu-ray.",
   "optical.refusal.readerRegistrationRequired":
@@ -18214,6 +18206,7 @@ const sv: LocaleDictionary = {
   "optical.action.review": "Granska",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss (inbyggd, DVD-skivor)",
   "optical.reader.makemkvNetwork":
     "MakeMKV kontaktar sin leverantör över nätverket när det körs, och Scryer kan inte stänga av det.",
   "optical.place.worker":
@@ -18487,6 +18480,19 @@ const sv: LocaleDictionary = {
     "Läsaren blev klar men lämnade ingen användbar kopia av skivan.",
   "optical.cause.imageNotUnpacked":
     "Arbetaren kunde inte packa upp läsarens kopia av skivan.",
+  "optical.cause.dvdNotOpened": "libdvdcss kunde inte öppna den här skivan.",
+  "optical.cause.dvdKeyNotFound":
+    "libdvdcss kunde inte hitta nyckeln till videon på den här skivan.",
+  "optical.cause.dvdStillScrambled":
+    "En del av videon som libdvdcss läste var fortfarande krypterad.",
+  "optical.cause.dvdKeyWrong":
+    "Nyckeln som libdvdcss hittade passar inte till videon på den här skivan.",
+  "optical.cause.dvdNotPlaced":
+    "Skivan anger inte var all dess video finns, så libdvdcss kunde inte läsa den.",
+  "optical.cause.dvdSectorNotRead":
+    "libdvdcss kunde inte läsa en del av videon på den här skivan.",
+  "optical.cause.dvdChecksFailed":
+    "libdvdcss läste skivan, men videon klarade inte kontrollen och inget skickades.",
   "optical.cause.scanTimedOut":
     "Det tog för lång tid att lista skivans titlar.",
   "optical.cause.scanTooLarge":
@@ -18551,7 +18557,7 @@ const sv: LocaleDictionary = {
   "optical.read.readerLabel": "Läsare för nästa läsning",
   "optical.read.readerAutomatic": "Automatiskt",
   "optical.read.readerAutomaticHelp":
-    "FreeMKV först, sedan MakeMKV när automatisk reserv är på.",
+    "För en DVD först libdvdcss när arbetaren har den. Sedan FreeMKV och därefter MakeMKV när automatisk reserv är på.",
   "optical.read.readerAlone": "Bara den här läsaren används, utan reserv.",
   "optical.read.again": "Läs igen",
   "optical.attempt.of": "Försök {{attempt}} av {{most}}",

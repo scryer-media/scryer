@@ -17041,19 +17041,11 @@ const ru: LocaleDictionary = {
   "transcoding.workers.tokenHelp":
     "Передайте этот токен обработчику для подключения. Он показан только сейчас, действует один раз и истекает, если не использован.",
   "transcoding.workers.enrolmentHelp":
-    "Передайте эту строку регистрации обработчику для подключения. В ней адрес связи Scryer, отпечаток его ключа и токен. Она показана только сейчас, действует один раз и истекает, если не использована.",
-  "transcoding.workers.linkNotListening":
-    "У Scryer нет адреса, который можно дать этому обработчику, поэтому показан только токен. Если Scryer принимает подключения обработчиков, задайте SCRYER_TRANSCODE_LINK_ADDRESS и перезапустите Scryer, чтобы выдавать строки регистрации.",
-  "transcoding.link.listening":
-    "Обработчики подключаются к Scryer через TCP-порт {{port}}. Если Scryer работает в Docker, опубликуйте и этот порт.",
-  "transcoding.link.portInUse":
-    "Обработчики не могут подключиться: TCP-порт {{port}} на этом сервере занят другой программой. Освободите порт, затем выключите и снова включите перекодирование, либо задайте другой порт в SCRYER_TRANSCODE_LINK_BIND и перезапустите Scryer.",
-  "transcoding.link.settingInvalid":
-    "Обработчики не могут подключиться: SCRYER_TRANSCODE_LINK_BIND или SCRYER_TRANSCODE_LINK_ADDRESS задана неверно. Исправьте значение и перезапустите Scryer.",
+    "Передайте эту строку регистрации обработчику для подключения. В ней веб-адрес Scryer, отпечаток его ключа и токен. Она показана только сейчас, действует один раз и истекает, если не использована.",
+  "transcoding.workers.noAddress":
+    "У Scryer нет адреса, который можно дать этому обработчику, поэтому показан только токен. Задайте публичный URL в настройках, затем удалите этот обработчик и зарегистрируйте его снова, чтобы получить строку регистрации.",
   "transcoding.link.failed":
-    "Обработчики не могут подключиться: Scryer не смог открыть для них порт. Причина указана в журнале Scryer.",
-  "transcoding.link.stopped":
-    "Обработчики не могут подключиться: Scryer перестал принимать их подключения. Пока перекодирование включено, Scryer сам пытается возобновить приём.",
+    "Обработчики не могут подключиться: Scryer не смог загрузить свой ключ для них. Причина указана в журнале Scryer.",
   "transcoding.workers.disconnected": "Не подключён",
   "transcoding.workers.holdsJob": "Удерживает задание",
   "transcoding.workers.tokenExpires": "Токен истекает {{time}}",
@@ -18045,7 +18037,7 @@ const ru: LocaleDictionary = {
     "Пока это выключено, приводы не показываются и диски не читаются.",
   "optical.settings.autoFallback": "Переходить на MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "Если FreeMKV не может прочитать диск, обработчик с регистрацией MakeMKV сам пробует MakeMKV.",
+    "Если никакая другая программа чтения не может прочитать диск, обработчик с регистрацией MakeMKV сам пробует MakeMKV.",
   "optical.settings.ejectAfterRead": "Извлекать после чтения",
   "optical.settings.ejectAfterReadHelp":
     "Открывать лоток, когда диск успешно прочитан.",
@@ -18082,7 +18074,7 @@ const ru: LocaleDictionary = {
   "optical.refusal.navigationTooLarge":
     "Файлы навигации диска слишком велики для чтения.",
   "optical.refusal.readerUnavailable":
-    "На обработчике нет доступной программы чтения дисков.",
+    "Программа для этого чтения не готова на обработчике или не может прочитать этот диск.",
   "optical.refusal.readerKeysMissing":
     "FreeMKV не может расшифровать этот диск. Прочитайте его с помощью зарегистрированного MakeMKV или, если это Blu-ray, дайте FreeMKV файл ключей.",
   "optical.refusal.readerRegistrationRequired":
@@ -18347,6 +18339,7 @@ const ru: LocaleDictionary = {
   "optical.action.review": "Проверить",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss (встроенная, DVD)",
   "optical.reader.makemkvNetwork":
     "MakeMKV при запуске связывается со своим разработчиком по сети, и Scryer не может это отключить.",
   "optical.place.worker":
@@ -18622,6 +18615,19 @@ const ru: LocaleDictionary = {
     "Программа чтения завершила работу, но не оставила пригодной копии диска.",
   "optical.cause.imageNotUnpacked":
     "Обработчик не смог распаковать копию диска, созданную программой чтения.",
+  "optical.cause.dvdNotOpened": "libdvdcss не удалось открыть этот диск.",
+  "optical.cause.dvdKeyNotFound":
+    "libdvdcss не удалось найти ключ к видео на этом диске.",
+  "optical.cause.dvdStillScrambled":
+    "Часть видео, прочитанного libdvdcss, осталась зашифрованной.",
+  "optical.cause.dvdKeyWrong":
+    "Ключ, найденный libdvdcss, не подходит к видео на этом диске.",
+  "optical.cause.dvdNotPlaced":
+    "На диске не указано, где находится всё его видео, поэтому libdvdcss не удалось его прочитать.",
+  "optical.cause.dvdSectorNotRead":
+    "libdvdcss не удалось прочитать часть видео на этом диске.",
+  "optical.cause.dvdChecksFailed":
+    "libdvdcss прочитала диск, но видео не прошло проверку, и ничего не было отправлено.",
   "optical.cause.scanTimedOut":
     "Составление списка заголовков диска заняло слишком много времени.",
   "optical.cause.scanTooLarge":
@@ -18687,7 +18693,7 @@ const ru: LocaleDictionary = {
   "optical.read.readerLabel": "Считыватель для следующего чтения",
   "optical.read.readerAutomatic": "Автоматически",
   "optical.read.readerAutomaticHelp":
-    "Сначала FreeMKV, затем MakeMKV, если автоматическое переключение включено.",
+    "Для DVD сначала libdvdcss, если она есть у обработчика. Затем FreeMKV, а после него MakeMKV, если автоматическое переключение включено.",
   "optical.read.readerAlone":
     "Используется только этот считыватель, без переключения.",
   "optical.read.again": "Прочитать ещё раз",

@@ -16838,7 +16838,7 @@ const nb: LocaleDictionary = {
   "transcoding.refusal.pairingAlreadyRegistered":
     "Denne datamaskinen er allerede registrert som arbeider. Fjern den fra listen for å koble den til på nytt.",
   "transcoding.refusal.pairingDisabled":
-    "Arbeidere kan ikke koble til på denne måten mens omkoding er slått av eller Scryer ikke lytter etter arbeidere.",
+    "Arbeidere kan ikke koble til på denne måten mens omkoding er slått av eller Scryer ikke tar imot arbeidere.",
   "transcoding.refusal.workerNotFound": "Denne arbeideren finnes ikke lenger.",
   "transcoding.health.scratchNotWritable":
     "Den midlertidige mappen besto ikke skrivetesten.",
@@ -16887,19 +16887,11 @@ const nb: LocaleDictionary = {
   "transcoding.workers.tokenHelp":
     "Gi dette tokenet til arbeideren for å koble den til. Det vises bare nå, virker én gang og utløper hvis det ikke brukes.",
   "transcoding.workers.enrolmentHelp":
-    "Gi denne registreringsstrengen til arbeideren for å koble den til. Den inneholder Scryers koblingsadresse, fingeravtrykket til nøkkelen og et token. Den vises bare nå, virker én gang og utløper hvis den ikke brukes.",
-  "transcoding.workers.linkNotListening":
-    "Scryer har ingen adresse å gi denne arbeideren, så bare tokenet vises. Hvis Scryer lytter etter arbeidere, angir du SCRYER_TRANSCODE_LINK_ADDRESS og starter Scryer på nytt for å utstede registreringsstrenger.",
-  "transcoding.link.listening":
-    "Arbeidere kobler til Scryer på TCP-port {{port}}. Hvis Scryer kjører i Docker, må du publisere den porten også.",
-  "transcoding.link.portInUse":
-    "Arbeidere kan ikke koble til: et annet program på denne serveren bruker TCP-port {{port}}. Frigjør porten, og slå omkoding av og på igjen, eller angi en annen port i SCRYER_TRANSCODE_LINK_BIND og start Scryer på nytt.",
-  "transcoding.link.settingInvalid":
-    "Arbeidere kan ikke koble til: SCRYER_TRANSCODE_LINK_BIND eller SCRYER_TRANSCODE_LINK_ADDRESS er ikke riktig angitt. Rett den og start Scryer på nytt.",
+    "Gi denne registreringsstrengen til arbeideren for å koble den til. Den inneholder Scryers nettadresse, fingeravtrykket til nøkkelen og et token. Den vises bare nå, virker én gang og utløper hvis den ikke brukes.",
+  "transcoding.workers.noAddress":
+    "Scryer har ingen adresse å gi denne arbeideren, så bare tokenet vises. Angi den offentlige URL-en i innstillingene, fjern deretter denne arbeideren og registrer den på nytt for å få en registreringsstreng.",
   "transcoding.link.failed":
-    "Arbeidere kan ikke koble til: Scryer kunne ikke åpne porten for dem. Årsaken står i Scryers logg.",
-  "transcoding.link.stopped":
-    "Arbeidere kan ikke koble til: Scryer har sluttet å lytte etter dem. Så lenge omkoding er på, prøver Scryer selv å lytte igjen.",
+    "Arbeidere kan ikke koble til: Scryer kunne ikke laste inn nøkkelen sin for dem. Årsaken står i Scryers logg.",
   "transcoding.workers.disconnected": "Ikke tilkoblet",
   "transcoding.workers.holdsJob": "Holder en jobb",
   "transcoding.workers.tokenExpires": "Tokenet utløper {{time}}",
@@ -17895,7 +17887,7 @@ const nb: LocaleDictionary = {
     "Så lenge dette er av, vises ingen stasjon, og ingen plate kan leses.",
   "optical.settings.autoFallback": "Fall tilbake på MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "Når FreeMKV ikke kan lese en plate, prøver en arbeider med MakeMKV-registrering MakeMKV på egen hånd.",
+    "Når ingen annen leser kan lese en plate, prøver en arbeider med MakeMKV-registrering MakeMKV på egen hånd.",
   "optical.settings.ejectAfterRead": "Løs ut etter lesing",
   "optical.settings.ejectAfterReadHelp":
     "Åpne skuffen når en plate er lest uten feil.",
@@ -17931,7 +17923,7 @@ const nb: LocaleDictionary = {
   "optical.refusal.navigationTooLarge":
     "Navigasjonsfilene på platen er for store til å leses.",
   "optical.refusal.readerUnavailable":
-    "Ingen platelesere er tilgjengelige på arbeideren.",
+    "Leseren for denne lesingen er ikke klar på arbeideren, eller den kan ikke lese denne platen.",
   "optical.refusal.readerKeysMissing":
     "FreeMKV kan ikke dekryptere denne platen. Les den med en registrert MakeMKV, eller gi FreeMKV en nøkkelfil hvis det er en Blu-ray.",
   "optical.refusal.readerRegistrationRequired":
@@ -18195,6 +18187,7 @@ const nb: LocaleDictionary = {
   "optical.action.review": "Gå gjennom",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss (innebygd, DVD-er)",
   "optical.reader.makemkvNetwork":
     "MakeMKV kontakter leverandøren sin over nettverket når det kjører, og Scryer kan ikke slå det av.",
   "optical.place.worker":
@@ -18467,6 +18460,19 @@ const nb: LocaleDictionary = {
     "Leseren ble ferdig, men etterlot ingen brukbar kopi av platen.",
   "optical.cause.imageNotUnpacked":
     "Arbeideren kunne ikke pakke ut leserens kopi av platen.",
+  "optical.cause.dvdNotOpened": "libdvdcss kunne ikke åpne denne platen.",
+  "optical.cause.dvdKeyNotFound":
+    "libdvdcss fant ikke nøkkelen til videoen på denne platen.",
+  "optical.cause.dvdStillScrambled":
+    "En del av videoen libdvdcss leste, var fortsatt kryptert.",
+  "optical.cause.dvdKeyWrong":
+    "Nøkkelen libdvdcss fant, passer ikke til videoen på denne platen.",
+  "optical.cause.dvdNotPlaced":
+    "Platen oppgir ikke hvor all videoen ligger, så libdvdcss kunne ikke lese den.",
+  "optical.cause.dvdSectorNotRead":
+    "libdvdcss kunne ikke lese en del av videoen på denne platen.",
+  "optical.cause.dvdChecksFailed":
+    "libdvdcss leste platen, men videoen besto ikke kontrollen, og ingenting ble sendt.",
   "optical.cause.scanTimedOut":
     "Det tok for lang tid å liste opp platens titler.",
   "optical.cause.scanTooLarge":
@@ -18530,7 +18536,7 @@ const nb: LocaleDictionary = {
   "optical.read.readerLabel": "Leser for neste lesing",
   "optical.read.readerAutomatic": "Automatisk",
   "optical.read.readerAutomaticHelp":
-    "FreeMKV først, deretter MakeMKV når automatisk reserve er på.",
+    "For en DVD først libdvdcss når arbeideren har den. Deretter FreeMKV og så MakeMKV når automatisk reserve er på.",
   "optical.read.readerAlone": "Bare denne leseren brukes, uten reserve.",
   "optical.read.again": "Les på nytt",
   "optical.attempt.of": "Forsøk {{attempt}} av {{most}}",

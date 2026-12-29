@@ -16669,19 +16669,11 @@ const cs: LocaleDictionary = {
   "transcoding.workers.tokenHelp":
     "Předejte tento token workeru, aby se připojil. Zobrazuje se jen teď, funguje jednou a vyprší, pokud se nepoužije.",
   "transcoding.workers.enrolmentHelp":
-    "Předejte tento registrační řetězec workeru, aby se připojil. Obsahuje adresu spojení Scryeru, otisk jeho klíče a token. Zobrazuje se jen teď, funguje jednou a vyprší, pokud se nepoužije.",
-  "transcoding.workers.linkNotListening":
-    "Scryer nemá adresu, kterou by tomuto workeru dal, proto se zobrazuje jen token. Pokud Scryer workerům naslouchá, nastavte SCRYER_TRANSCODE_LINK_ADDRESS a restartujte Scryer, aby vydával registrační řetězce.",
-  "transcoding.link.listening":
-    "Workery se ke Scryeru připojují na TCP portu {{port}}. Pokud Scryer běží v Dockeru, zveřejněte i tento port.",
-  "transcoding.link.portInUse":
-    "Workery se nemohou připojit: TCP port {{port}} na tomto serveru používá jiný program. Uvolněte port a překódování vypněte a znovu zapněte, nebo nastavte SCRYER_TRANSCODE_LINK_BIND na jiný port a restartujte Scryer.",
-  "transcoding.link.settingInvalid":
-    "Workery se nemohou připojit: SCRYER_TRANSCODE_LINK_BIND nebo SCRYER_TRANSCODE_LINK_ADDRESS není nastavena správně. Opravte ji a restartujte Scryer.",
+    "Předejte tento registrační řetězec workeru, aby se připojil. Obsahuje webovou adresu Scryeru, otisk jeho klíče a token. Zobrazuje se jen teď, funguje jednou a vyprší, pokud se nepoužije.",
+  "transcoding.workers.noAddress":
+    "Scryer nemá adresu, kterou by tomuto workeru dal, proto se zobrazuje jen token. Nastavte veřejnou URL v nastavení, potom tento worker odeberte a zaregistrujte znovu, abyste získali registrační řetězec.",
   "transcoding.link.failed":
-    "Workery se nemohou připojit: Scryer pro ně nedokázal otevřít port. Důvod je v protokolu Scryeru.",
-  "transcoding.link.stopped":
-    "Workery se nemohou připojit: Scryer jim přestal naslouchat. Dokud je překódování zapnuté, Scryer se sám pokouší naslouchání obnovit.",
+    "Workery se nemohou připojit: Scryer pro ně nedokázal načíst svůj klíč. Důvod je v protokolu Scryeru.",
   "transcoding.workers.disconnected": "Nepřipojen",
   "transcoding.workers.holdsJob": "Drží úlohu",
   "transcoding.workers.tokenExpires": "Token vyprší {{time}}",
@@ -17664,7 +17656,7 @@ const cs: LocaleDictionary = {
     "Dokud je to vypnuté, nezobrazí se žádná mechanika a nelze číst žádný disk.",
   "optical.settings.autoFallback": "Přejít na MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "Když FreeMKV nedokáže přečíst disk, worker s registrací MakeMKV sám zkusí MakeMKV.",
+    "Když disk nedokáže přečíst žádná jiná čtečka, worker s registrací MakeMKV sám zkusí MakeMKV.",
   "optical.settings.ejectAfterRead": "Po přečtení vysunout",
   "optical.settings.ejectAfterReadHelp":
     "Otevřít mechaniku, jakmile se disk úspěšně přečte.",
@@ -17701,7 +17693,7 @@ const cs: LocaleDictionary = {
   "optical.refusal.navigationTooLarge":
     "Navigační soubory disku jsou příliš velké na přečtení.",
   "optical.refusal.readerUnavailable":
-    "Na workeru není k dispozici žádná čtečka disků.",
+    "Čtečka pro toto čtení není na workeru připravena, nebo tento disk nedokáže přečíst.",
   "optical.refusal.readerKeysMissing":
     "FreeMKV nedokáže tento disk dešifrovat. Přečtěte ho registrovaným MakeMKV, nebo u Blu-ray dejte FreeMKV soubor klíčů.",
   "optical.refusal.readerRegistrationRequired":
@@ -17957,6 +17949,7 @@ const cs: LocaleDictionary = {
   "optical.action.review": "Zkontrolovat",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss (vestavěná, DVD)",
   "optical.reader.makemkvNetwork":
     "MakeMKV se při spuštění spojí po síti se svým výrobcem a Scryer to nemůže vypnout.",
   "optical.place.worker":
@@ -18227,6 +18220,19 @@ const cs: LocaleDictionary = {
     "Čtečka skončila, ale nezanechala použitelnou kopii disku.",
   "optical.cause.imageNotUnpacked":
     "Worker nemohl rozbalit kopii disku, kterou čtečka vytvořila.",
+  "optical.cause.dvdNotOpened": "libdvdcss nedokázala tento disk otevřít.",
+  "optical.cause.dvdKeyNotFound":
+    "libdvdcss nedokázala najít klíč k videu na tomto disku.",
+  "optical.cause.dvdStillScrambled":
+    "Část videa, které libdvdcss přečetla, byla stále zašifrovaná.",
+  "optical.cause.dvdKeyWrong":
+    "Klíč, který libdvdcss našla, neodpovídá videu na tomto disku.",
+  "optical.cause.dvdNotPlaced":
+    "Disk neuvádí, kde leží všechno jeho video, takže ho libdvdcss nemohla přečíst.",
+  "optical.cause.dvdSectorNotRead":
+    "libdvdcss nedokázala přečíst část videa na tomto disku.",
+  "optical.cause.dvdChecksFailed":
+    "libdvdcss disk přečetla, ale video neprošlo kontrolou a nic nebylo odesláno.",
   "optical.cause.scanTimedOut": "Vypsání titulů disku trvalo příliš dlouho.",
   "optical.cause.scanTooLarge":
     "Seznam titulů disku od MakeMKV byl příliš velký nebo neúplný.",
@@ -18289,7 +18295,7 @@ const cs: LocaleDictionary = {
   "optical.read.readerLabel": "Čtečka pro další čtení",
   "optical.read.readerAutomatic": "Automaticky",
   "optical.read.readerAutomaticHelp":
-    "Nejprve FreeMKV, pak MakeMKV, je-li zapnuto automatické přepnutí.",
+    "U DVD nejprve libdvdcss, pokud ji worker má. Potom FreeMKV a pak MakeMKV, je-li zapnuto automatické přepnutí.",
   "optical.read.readerAlone":
     "Použije se jen tato čtečka, bez přepnutí na jinou.",
   "optical.read.again": "Přečíst znovu",

@@ -1,6 +1,6 @@
 #![recursion_limit = "256"]
 //! A worker's side of the link, driven with the link crate's own handshake
-//! and h2 client against Scryer's listener: enrolment with the string the
+//! and h2 client against Scryer's: enrolment with the string the
 //! register mutation gives, check-in, heartbeat, log, the control stream,
 //! reconnecting by key, and revocation ending the connection.
 
@@ -24,10 +24,10 @@ mod synthetic_worker;
 
 use synthetic_worker::*;
 
-use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 
 use common::{TestContext, wait_until};
+use scryer_application::public_url::{RequestAddress, WebScheme};
 use scryer_application::transcode_profiles::{
     TranscodeAudio, TranscodeAudioAction, TranscodeAudioChannels, TranscodeAudioFormat,
     TranscodeAudioLanguages, TranscodeBitDepth, TranscodeEffort, TranscodeHardware, TranscodeHdr,
@@ -49,7 +49,6 @@ use scryer_domain::{MediaFacet, Title};
 use scryer_interface_transcode_link::bytes::Bytes;
 use scryer_interface_transcode_link::h2;
 use scryer_interface_transcode_link::link as scryer_transcode_link;
-use scryer_transcode_link::accept::ServeLimits;
 use scryer_transcode_link::api::{
     CRC_HEADER, KEEP_FROM_HEADER, REASON_HEADER, RECEIVED_HEADER, Route, Target, UNIT,
     crc_header_value, parse_crc_header,
@@ -58,7 +57,7 @@ use scryer_transcode_link::body::send_all;
 use scryer_transcode_link::checkin::{
     CheckIn, Ffmpeg, Heartbeat, JobState, Problem, ProblemCode, StatusSeq,
 };
-use scryer_transcode_link::enrol::Enrolment;
+use scryer_transcode_link::enrol::{CoreAddress, Enrolment, WebAddress};
 use scryer_transcode_link::handshake::{ClientHello, CorePin, client_handshake};
 use scryer_transcode_link::log::{Batch, Level, Record, Source};
 use scryer_transcode_link::mapped::codes as link_mapped_codes;
@@ -67,18 +66,26 @@ use scryer_transcode_link::messages::{
 };
 use scryer_transcode_link::version::{Distribution, Semver};
 use scryer_transcode_link::{ErrorKind, Identity, crc64, worker_id};
-use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
 async fn connect(
-    address: SocketAddr,
+    ctx: &TestContext,
     me: &Identity,
     pin: &CorePin,
     token: Option<&str>,
 ) -> Result<Connected, ErrorKind> {
-    let tcp = TcpStream::connect(address).await.expect("dial");
-    connect_over(tcp, me, pin, token).await
+    let (ours, theirs) = tokio::io::duplex(64 * 1024);
+    let link = ctx.transcode_link.clone();
+    tokio::spawn(async move { link.serve_stream(theirs, "synthetic".to_string()).await });
+    connect_over(ours, me, pin, token).await
+}
+
+async fn open_link(ctx: &TestContext) {
+    ctx.transcode_link
+        .open(ctx.app.clone())
+        .await
+        .expect("the link opens");
 }
 
 /// The worker's capabilities through the API, and whether the request
@@ -141,23 +148,15 @@ async fn a_worker_enrols_reports_reconnects_and_is_cut_off_when_revoked() {
     let ctx = TestContext::new().await;
     let admin = ctx.app.find_or_create_default_user().await.expect("admin");
 
-    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
-    let address = listener.local_addr().expect("address");
-    let serving = ctx
-        .transcode_link
-        .start_on(
-            ctx.app.clone(),
-            listener,
-            address.to_string(),
-            ServeLimits::default(),
-        )
-        .await
-        .expect("the link listens");
-    tokio::spawn(serving);
+    open_link(&ctx).await;
 
+    let reached = RequestAddress {
+        scheme: WebScheme::Http,
+        authority: "scryer.example:8080".to_string(),
+    };
     let registered = ctx
         .app
-        .register_transcode_worker(&admin, "Synthetic worker", None)
+        .register_transcode_worker(&admin, "Synthetic worker", Some(&reached))
         .await
         .expect("registered");
     let worker = registered.worker.worker.id.clone();
@@ -165,10 +164,11 @@ async fn a_worker_enrols_reports_reconnects_and_is_cut_off_when_revoked() {
         registered
             .enrolment_string
             .as_deref()
-            .expect("an enrolment string while the link listens"),
+            .expect("an enrolment string while the link is open"),
     )
     .expect("the enrolment string parses");
-    assert_eq!(enrolment.address, address.to_string());
+    let address: WebAddress = "http://scryer.example:8080".parse().expect("an address");
+    assert_eq!(enrolment.address, CoreAddress::Web(address));
     assert_eq!(enrolment.token, registered.enrolment_token);
     assert_eq!(
         Some(enrolment.fingerprint.as_str()),
@@ -179,14 +179,14 @@ async fn a_worker_enrols_reports_reconnects_and_is_cut_off_when_revoked() {
     let me = Identity::generate();
     let pin = CorePin::Fingerprint(enrolment.fingerprint.clone());
     assert_eq!(
-        connect(address, &me, &pin, Some("sctw_never_issued"))
+        connect(&ctx, &me, &pin, Some("sctw_never_issued"))
             .await
             .err(),
         Some(ErrorKind::TokenUnknown)
     );
 
     // Enrolment: the worker pins Scryer's key by the fingerprint it was given.
-    let first = connect(address, &me, &pin, Some(&enrolment.token))
+    let first = connect(&ctx, &me, &pin, Some(&enrolment.token))
         .await
         .expect("enrolled");
     let found = ctx
@@ -200,7 +200,7 @@ async fn a_worker_enrols_reports_reconnects_and_is_cut_off_when_revoked() {
     // Another key cannot reuse the token.
     let other = Identity::generate();
     assert_eq!(
-        connect(address, &other, &pin, Some(&enrolment.token))
+        connect(&ctx, &other, &pin, Some(&enrolment.token))
             .await
             .err(),
         Some(ErrorKind::TokenUsed)
@@ -383,7 +383,7 @@ async fn a_worker_enrols_reports_reconnects_and_is_cut_off_when_revoked() {
 
     // Later connections present the key alone, pinned by Scryer's full key.
     let pinned = CorePin::Key(first.core_public.clone());
-    let second = connect(address, &me, &pinned, None)
+    let second = connect(&ctx, &me, &pinned, None)
         .await
         .expect("reconnected by key");
     assert_eq!(
@@ -421,7 +421,7 @@ async fn a_worker_enrols_reports_reconnects_and_is_cut_off_when_revoked() {
             .expect("driver");
     }
     assert_eq!(
-        connect(address, &me, &pinned, None).await.err(),
+        connect(&ctx, &me, &pinned, None).await.err(),
         Some(ErrorKind::WorkerRevoked)
     );
     assert!(!listed(&ctx, &admin, &worker).await.connected);
@@ -431,30 +431,12 @@ async fn a_worker_enrols_reports_reconnects_and_is_cut_off_when_revoked() {
 async fn an_unknown_key_is_refused_and_a_bad_body_carries_its_code() {
     let ctx = TestContext::new().await;
     let admin = ctx.app.find_or_create_default_user().await.expect("admin");
-    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
-    let address = listener.local_addr().expect("address");
-    tokio::spawn(
-        ctx.transcode_link
-            .start_on(
-                ctx.app.clone(),
-                listener,
-                address.to_string(),
-                ServeLimits::default(),
-            )
-            .await
-            .expect("the link listens"),
-    );
-    let fingerprint = ctx
-        .transcode_link
-        .fingerprint()
-        .expect("listening")
-        .to_string();
+    open_link(&ctx).await;
+    let fingerprint = ctx.transcode_link.fingerprint().expect("open").to_string();
     let pin = CorePin::Fingerprint(fingerprint);
 
     assert_eq!(
-        connect(address, &Identity::generate(), &pin, None)
-            .await
-            .err(),
+        connect(&ctx, &Identity::generate(), &pin, None).await.err(),
         Some(ErrorKind::WorkerUnknown)
     );
 
@@ -464,7 +446,7 @@ async fn an_unknown_key_is_refused_and_a_bad_body_carries_its_code() {
         .await
         .expect("registered");
     let me = Identity::generate();
-    let connected = connect(address, &me, &pin, Some(&registered.enrolment_token))
+    let connected = connect(&ctx, &me, &pin, Some(&registered.enrolment_token))
         .await
         .expect("enrolled");
     assert_eq!(
@@ -490,25 +472,8 @@ async fn an_unknown_key_is_refused_and_a_bad_body_carries_its_code() {
 async fn a_worker_scryer_starts_is_served_only_on_its_own_stream_and_its_name_is_reserved() {
     let ctx = TestContext::new().await;
     let admin = ctx.app.find_or_create_default_user().await.expect("admin");
-    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
-    let address = listener.local_addr().expect("address");
-    tokio::spawn(
-        ctx.transcode_link
-            .start_on(
-                ctx.app.clone(),
-                listener,
-                address.to_string(),
-                ServeLimits::default(),
-            )
-            .await
-            .expect("the link listens"),
-    );
-    let pin = CorePin::Fingerprint(
-        ctx.transcode_link
-            .fingerprint()
-            .expect("listening")
-            .to_string(),
-    );
+    open_link(&ctx).await;
+    let pin = CorePin::Fingerprint(ctx.transcode_link.fingerprint().expect("open").to_string());
 
     // A started worker takes its key on the stream Scryer started it on.
     let seat = StartedWorkerSeat::new("ssh:synthetic-host".to_string(), Default::default());
@@ -542,11 +507,11 @@ async fn a_worker_scryer_starts_is_served_only_on_its_own_stream_and_its_name_is
     // The same key dialled in is not served: the record is a started
     // worker's.
     assert_eq!(
-        connect(address, &me, &pin, None).await.err(),
+        connect(&ctx, &me, &pin, None).await.err(),
         Some(ErrorKind::WorkerUnknown)
     );
     assert_eq!(
-        connect(address, &me, &pin, Some("offered")).await.err(),
+        connect(&ctx, &me, &pin, Some("offered")).await.err(),
         Some(ErrorKind::TokenUnknown)
     );
 
@@ -1121,19 +1086,7 @@ fn scratch(ctx: &TestContext) -> PathBuf {
 async fn a_worker_runs_a_job_over_the_wire_resumes_it_and_is_cancelled() {
     let ctx = TestContext::new().await;
     let admin = ctx.app.find_or_create_default_user().await.expect("admin");
-    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
-    let address = listener.local_addr().expect("address");
-    tokio::spawn(
-        ctx.transcode_link
-            .start_on(
-                ctx.app.clone(),
-                listener,
-                address.to_string(),
-                ServeLimits::default(),
-            )
-            .await
-            .expect("the link listens"),
-    );
+    open_link(&ctx).await;
     let stop = CancellationToken::new();
     let dispatcher = {
         let app = ctx.app.clone();
@@ -1150,14 +1103,9 @@ async fn a_worker_runs_a_job_over_the_wire_resumes_it_and_is_cancelled() {
         .register_transcode_worker(&admin, "Synthetic worker", None)
         .await
         .expect("registered");
-    let pin = CorePin::Fingerprint(
-        ctx.transcode_link
-            .fingerprint()
-            .expect("listening")
-            .to_string(),
-    );
+    let pin = CorePin::Fingerprint(ctx.transcode_link.fingerprint().expect("open").to_string());
     let me = Identity::generate();
-    let first = connect(address, &me, &pin, Some(&registered.enrolment_token))
+    let first = connect(&ctx, &me, &pin, Some(&registered.enrolment_token))
         .await
         .expect("enrolled");
     assert_eq!(
@@ -1236,7 +1184,7 @@ async fn a_worker_runs_a_job_over_the_wire_resumes_it_and_is_cancelled() {
     drop(control);
     first.driver.abort();
     drop(first.send);
-    let second = connect(address, &me, &CorePin::Key(first.core_public), None)
+    let second = connect(&ctx, &me, &CorePin::Key(first.core_public), None)
         .await
         .expect("reconnected by key");
     assert_eq!(
@@ -1535,39 +1483,22 @@ async fn a_worker_runs_a_job_over_the_wire_resumes_it_and_is_cancelled() {
         .expect("dispatcher");
 }
 
-/// The link listening and the dispatcher running for one test.
+/// The link open and the dispatcher running for one test.
 struct Wire {
-    address: SocketAddr,
     stop: CancellationToken,
     dispatcher: JoinHandle<()>,
 }
 
 impl Wire {
     async fn start(ctx: &TestContext) -> Self {
-        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
-        let address = listener.local_addr().expect("address");
-        tokio::spawn(
-            ctx.transcode_link
-                .start_on(
-                    ctx.app.clone(),
-                    listener,
-                    address.to_string(),
-                    ServeLimits::default(),
-                )
-                .await
-                .expect("the link listens"),
-        );
+        open_link(ctx).await;
         let stop = CancellationToken::new();
         let dispatcher = {
             let app = ctx.app.clone();
             let stop = stop.clone();
             tokio::spawn(async move { app.run_transcode_dispatcher(stop).await })
         };
-        Self {
-            address,
-            stop,
-            dispatcher,
-        }
+        Self { stop, dispatcher }
     }
 
     /// Enrol a worker, check it in with `check_in` and open its control
@@ -1584,14 +1515,9 @@ impl Wire {
             .register_transcode_worker(admin, name, None)
             .await
             .expect("registered");
-        let pin = CorePin::Fingerprint(
-            ctx.transcode_link
-                .fingerprint()
-                .expect("listening")
-                .to_string(),
-        );
+        let pin = CorePin::Fingerprint(ctx.transcode_link.fingerprint().expect("open").to_string());
         let me = Identity::generate();
-        let connected = connect(self.address, &me, &pin, Some(&registered.enrolment_token))
+        let connected = connect(ctx, &me, &pin, Some(&registered.enrolment_token))
             .await
             .expect("enrolled");
         assert_eq!(
