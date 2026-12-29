@@ -5,6 +5,10 @@ edition.workspace = true
 publish = false
 build = "build.rs"
 
+[features]
+# Seams for other crates' tests. Only dev-dependencies turn it on.
+test-support = []
+
 [dependencies]
 scryer-domain = { path = "../scryer-domain" }
 scryer-application = { path = "../scryer-application" }

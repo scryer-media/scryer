@@ -35,6 +35,8 @@ scryer_application::reason_codes! {
         OpticalKeyFileFailed => "HTTP_OPTICAL_KEY_FILE_FAILED",
         /// A transcode worker's pairing call failed for a reason other than a refusal.
         TranscodePairingFailed => "HTTP_TRANSCODE_PAIRING_FAILED",
+        /// A worker opening the link over the web server did not offer the link's subprotocol.
+        TranscodeLinkSubprotocolRequired => "HTTP_TRANSCODE_LINK_SUBPROTOCOL_REQUIRED",
         /// An import's menu pictures and preview files need a signed-in, fully authenticated session or an API key.
         OpticalPreviewAuthenticationRequired => "HTTP_OPTICAL_PREVIEW_AUTHENTICATION_REQUIRED",
         /// An import's menu pictures and preview files need access to the import.
@@ -141,6 +143,7 @@ mod tests {
                 "HTTP_OPTICAL_KEY_FILE_PERMISSION_DENIED",
                 "HTTP_OPTICAL_KEY_FILE_FAILED",
                 "HTTP_TRANSCODE_PAIRING_FAILED",
+                "HTTP_TRANSCODE_LINK_SUBPROTOCOL_REQUIRED",
                 "HTTP_OPTICAL_PREVIEW_AUTHENTICATION_REQUIRED",
                 "HTTP_OPTICAL_PREVIEW_PERMISSION_DENIED",
                 "HTTP_OPTICAL_PREVIEW_NOT_FOUND",

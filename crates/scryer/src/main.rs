@@ -94,6 +94,7 @@ mod startup_auth;
 mod startup_migrations;
 mod transcode_comparison_routes;
 mod transcode_link_listener;
+mod transcode_link_routes;
 mod transcode_pairing_routes;
 mod tray_commands;
 /// The messages the desktop wrapper and the server it started exchange. Both
@@ -2956,6 +2957,7 @@ async fn bootstrap_application(
         policy: authless_access_policy,
         allowlist: authless_access_allowlist.clone(),
         local_trust: middleware::LocalTrustContext::from_app(&app_use_case),
+        transcode_link: transcode_link.clone(),
     };
     let authless_web_client_proof_route_state = AuthlessWebClientProofRouteState {
         auth_runtime: auth_runtime.clone(),
@@ -3037,6 +3039,11 @@ async fn bootstrap_application(
         "/graphql/ws",
         get(graphql_ws_handler).with_state(ws_auth_state),
     );
+    // Outside compression for the same reason.
+    let ws_router = ws_router.merge(transcode_link_routes::router(
+        transcode_link.clone(),
+        auth_state.clone(),
+    ));
 
     let mut compressed_router = Router::new()
         .route("/health", get(health_handler))
