@@ -289,6 +289,79 @@ function EffectiveChip({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** How many clients or indexers a routing chip names before it counts them. */
+const ROUTING_CHIP_NAMES = 3;
+
+/** What a library's routing uses: its enabled entries by name, in order. */
+function RoutingEffectiveChip<T extends { id: string; name: string }>({
+  items,
+  order,
+  isUsed,
+}: {
+  items: readonly T[];
+  order: readonly string[];
+  isUsed: (item: T) => boolean;
+}) {
+  const t = useTranslate();
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const names = order.flatMap((id) => {
+    const item = byId.get(id);
+    return item && isUsed(item) ? [item.name] : [];
+  });
+  const more = names.length - ROUTING_CHIP_NAMES;
+  const shown = names.slice(0, ROUTING_CHIP_NAMES).join(", ");
+  return (
+    <EffectiveChip>
+      {t("settings.libraryEffectiveValue", {
+        value:
+          names.length === 0
+            ? t("label.none")
+            : more > 0
+              ? `${shown} +${more}`
+              : shown,
+      })}
+    </EffectiveChip>
+  );
+}
+
+/**
+ * The catalog's routing entries while a library inherits them, or null until
+ * they are read. A failed read shows no effective value; choosing the library's
+ * own routing reads the same entries and reports the failure.
+ */
+function useInheritedRouting<T>(
+  load: (scopeId: LibraryRecord["facet"]) => Promise<T[]>,
+  facet: LibraryRecord["facet"],
+  inherited: boolean,
+): T[] | null {
+  const [loaded, setLoaded] = React.useState<{
+    facet: LibraryRecord["facet"];
+    entries: T[];
+  } | null>(null);
+  React.useEffect(() => {
+    if (!inherited) {
+      return;
+    }
+    let cancelled = false;
+    load(facet).then(
+      (entries) => {
+        if (!cancelled) {
+          setLoaded({ facet, entries });
+        }
+      },
+      () => {
+        if (!cancelled) {
+          setLoaded(null);
+        }
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [facet, inherited, load]);
+  return inherited && loaded?.facet === facet ? loaded.entries : null;
+}
+
 function rootsFromLibrary(library: LibraryRecord | null): RootFolderOption[] {
   return (library?.roots ?? []).map((root) => ({
     id: root.id,
@@ -578,6 +651,58 @@ export const MediaLibrarySettingsPanel = React.memo(
           currentFacet,
         ),
       [currentFacet, indexerIds, savedIndexerRoutingEntries],
+    );
+
+    // What the library uses now: its own saved list, or the catalog's.
+    const inheritedDownloadClientRouting = useInheritedRouting(
+      loadFacetDownloadClientRouting,
+      currentFacet,
+      canManageDownloadClientRouting &&
+        savedSettings !== null &&
+        savedDownloadClientRoutingEntries === null,
+    );
+    const effectiveDownloadClientRouting = React.useMemo(
+      () =>
+        savedDownloadClientRoutingEntries
+          ? savedDownloadClientRoutingState
+          : inheritedDownloadClientRouting
+            ? buildDownloadClientRoutingState(
+                downloadClients,
+                inheritedDownloadClientRouting,
+              )
+            : null,
+      [
+        downloadClients,
+        inheritedDownloadClientRouting,
+        savedDownloadClientRoutingEntries,
+        savedDownloadClientRoutingState,
+      ],
+    );
+    const inheritedIndexerRouting = useInheritedRouting(
+      loadFacetIndexerRouting,
+      currentFacet,
+      canManageIndexerRouting &&
+        savedSettings !== null &&
+        savedIndexerRoutingEntries === null,
+    );
+    const effectiveIndexerRouting = React.useMemo(
+      () =>
+        savedIndexerRoutingEntries
+          ? savedIndexerRoutingState
+          : inheritedIndexerRouting
+            ? buildIndexerRoutingState(
+                indexerIds,
+                inheritedIndexerRouting,
+                currentFacet,
+              )
+            : null,
+      [
+        currentFacet,
+        indexerIds,
+        inheritedIndexerRouting,
+        savedIndexerRoutingEntries,
+        savedIndexerRoutingState,
+      ],
     );
 
     const hydrateSavedSettings = React.useCallback(
@@ -1786,7 +1911,7 @@ export const MediaLibrarySettingsPanel = React.memo(
           </SelectContent>
         </Select>
         {savedSettings?.monitorSpecials != null ? (
-          <p className="text-xs text-muted-foreground">
+          <EffectiveChip>
             {t("settings.libraryEffectiveProfile", {
               value: t(
                 savedSettings.monitorSpecials
@@ -1794,7 +1919,7 @@ export const MediaLibrarySettingsPanel = React.memo(
                   : "label.disabled",
               ),
             })}
-          </p>
+          </EffectiveChip>
         ) : null}
       </div>
     );
@@ -2294,6 +2419,17 @@ export const MediaLibrarySettingsPanel = React.memo(
                   <p className="text-xs text-muted-foreground">
                     {t("settings.defaultMonitorTypeHelp")}
                   </p>
+                  {savedSettings?.defaultMonitorType ? (
+                    <EffectiveChip>
+                      {t("settings.libraryEffectiveValue", {
+                        value: t(
+                          MONITOR_TYPE_LABEL_KEYS[
+                            savedSettings.defaultMonitorType
+                          ],
+                        ),
+                      })}
+                    </EffectiveChip>
+                  ) : null}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="library-after-file-delete">
@@ -2841,6 +2977,18 @@ export const MediaLibrarySettingsPanel = React.memo(
                           </SelectItem>
                         </SelectContent>
                       </Select>
+                      {effectiveDownloadClientRouting &&
+                      !downloadClientsLoading ? (
+                        <RoutingEffectiveChip
+                          items={downloadClients}
+                          order={effectiveDownloadClientRouting.order}
+                          isUsed={(client) =>
+                            client.isEnabled &&
+                            effectiveDownloadClientRouting.routing[client.id]
+                              ?.enabled === true
+                          }
+                        />
+                      ) : null}
                     </div>
                   ) : null}
                   {canManageIndexerRouting ? (
@@ -2876,6 +3024,17 @@ export const MediaLibrarySettingsPanel = React.memo(
                           </SelectItem>
                         </SelectContent>
                       </Select>
+                      {effectiveIndexerRouting && indexersLoaded ? (
+                        <RoutingEffectiveChip
+                          items={indexers}
+                          order={effectiveIndexerRouting.order}
+                          isUsed={(indexer) =>
+                            indexer.isEnabled &&
+                            effectiveIndexerRouting.routing[indexer.id]
+                              ?.enabled === true
+                          }
+                        />
+                      ) : null}
                     </div>
                   ) : null}
                 </div>
@@ -3055,13 +3214,13 @@ export const MediaLibrarySettingsPanel = React.memo(
                         </SelectContent>
                       </Select>
                       {savedSettings?.fillerPolicy ? (
-                        <p className="text-xs text-muted-foreground">
+                        <EffectiveChip>
                           {t("settings.libraryEffectiveProfile", {
                             value: t(
                               fillerPolicyLabelKey(savedSettings.fillerPolicy),
                             ),
                           })}
-                        </p>
+                        </EffectiveChip>
                       ) : null}
                     </div>
                     <div className="space-y-2">
@@ -3086,13 +3245,13 @@ export const MediaLibrarySettingsPanel = React.memo(
                         </SelectContent>
                       </Select>
                       {savedSettings?.recapPolicy ? (
-                        <p className="text-xs text-muted-foreground">
+                        <EffectiveChip>
                           {t("settings.libraryEffectiveProfile", {
                             value: t(
                               recapPolicyLabelKey(savedSettings.recapPolicy),
                             ),
                           })}
-                        </p>
+                        </EffectiveChip>
                       ) : null}
                     </div>
                     {monitorSpecialsField}
@@ -3115,7 +3274,7 @@ export const MediaLibrarySettingsPanel = React.memo(
                         </SelectContent>
                       </Select>
                       {savedSettings?.interSeasonMovies != null ? (
-                        <p className="text-xs text-muted-foreground">
+                        <EffectiveChip>
                           {t("settings.libraryEffectiveProfile", {
                             value: t(
                               savedSettings.interSeasonMovies
@@ -3123,7 +3282,7 @@ export const MediaLibrarySettingsPanel = React.memo(
                                 : "label.disabled",
                             ),
                           })}
-                        </p>
+                        </EffectiveChip>
                       ) : null}
                     </div>
                     <div className="space-y-2">
@@ -3145,7 +3304,7 @@ export const MediaLibrarySettingsPanel = React.memo(
                         </SelectContent>
                       </Select>
                       {savedSettings?.monitorFillerMovies != null ? (
-                        <p className="text-xs text-muted-foreground">
+                        <EffectiveChip>
                           {t("settings.libraryEffectiveProfile", {
                             value: t(
                               savedSettings.monitorFillerMovies
@@ -3153,7 +3312,7 @@ export const MediaLibrarySettingsPanel = React.memo(
                                 : "label.disabled",
                             ),
                           })}
-                        </p>
+                        </EffectiveChip>
                       ) : null}
                     </div>
                   </div>

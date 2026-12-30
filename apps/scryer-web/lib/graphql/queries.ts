@@ -2151,6 +2151,7 @@ export const librarySettingsQuery = `query LibrarySettings($libraryId: ID!) {
     useSeasonFoldersOverride
     useSeasonFolders
     defaultMonitorTypeOverride
+    defaultMonitorType
     defaultTitleTags
     qualityProfileIdOverride
     qualityProfileId
