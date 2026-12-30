@@ -525,9 +525,7 @@ export function HistoryEventTable({
   const [retryingId, setRetryingId] = React.useState<string | null>(null);
   const { request: requestDownloadPassword, dialog: downloadPasswordDialog } =
     useDownloadPasswordRetry();
-  const showActions =
-    Boolean(onRetry) ||
-    events.some((event) => passwordRetryTarget(event) !== null);
+  const showActions = events.some((event) => canRetryEvent(event, onRetry));
   const columnCount =
     1 + // expander
     1 + // event
