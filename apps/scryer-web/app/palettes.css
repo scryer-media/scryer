@@ -979,6 +979,9 @@ html[data-style="GLASS"] {
   --glass-select: color-mix(in srgb, var(--palette-ink) 8%, transparent);
   --glass-nested: color-mix(in srgb, var(--palette-ink) 4%, transparent);
   --glass-blur: blur(12px) saturate(170%);
+  /* For a pane that floats over pictures, not the wallpaper: heavy enough
+     that posters behind it melt into colour. */
+  --glass-blur-heavy: blur(44px) saturate(170%);
   --glass-lift: 0 1px 2px rgba(0, 0, 0, 0.05), 0 6px 20px rgba(0, 0, 0, 0.05);
   /* A quiet fall of the palette's own ground, so a fixed palette reads as
      itself under the glass. */
@@ -1477,6 +1480,7 @@ html[data-style="GLASS"][data-palette="HIGH_CONTRAST"] {
   --glass-edge: transparent;
   --glass-rim: var(--glass-line);
   --glass-blur: none;
+  --glass-blur-heavy: none;
   --glass-wallpaper: linear-gradient(var(--palette-page), var(--palette-page));
 }
 
@@ -1961,9 +1965,15 @@ html[data-style="GLASS"] [data-slot="filter-rail"] {
   margin: 12px 12px 12px 0;
   border: 0;
   border-radius: 18px;
-  background: var(--glass-tint);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
+  /* Poster rails run on beneath this pane, so it takes the heavy frost and a
+     denser tint than a pane over the wallpaper. */
+  background: color-mix(
+    in srgb,
+    var(--glass-tint) 85%,
+    var(--glass-tint-strong)
+  );
+  -webkit-backdrop-filter: var(--glass-blur-heavy);
+  backdrop-filter: var(--glass-blur-heavy);
   box-shadow:
     inset 0 1px 0 var(--glass-edge),
     inset 0 0 0 1px var(--glass-rim),
