@@ -4287,6 +4287,16 @@ export const subtitleLanguageProfilesQuery = `query SubtitleLanguageProfiles($li
   }
 }`;
 
+/** What names a library's subtitle profile: the libraries with one of their
+ *  own, and the default profile, always first, that the others use. */
+export const librarySubtitleProfileQuery = `query LibrarySubtitleProfile {
+  subtitleSettings { enabled }
+  subtitleLanguageProfiles(limit: 1) {
+    items { name }
+    libraryProfiles { libraryId profileName }
+  }
+}`;
+
 /** A later page of the profiles alone. */
 export const moreSubtitleLanguageProfilesQuery = `query MoreSubtitleLanguageProfiles($limit: Int!, $offset: Int!) {
   subtitleLanguageProfiles(limit: $limit, offset: $offset) {

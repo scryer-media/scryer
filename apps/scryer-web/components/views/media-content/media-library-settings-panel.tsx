@@ -40,6 +40,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { LibraryFullHashBackfillToggle } from "@/components/views/media-content/library-full-hash-backfill-toggle";
 import { LibraryAddedQualityProfiles } from "@/components/views/media-content/library-added-quality-profiles";
+import { LibrarySubtitleProfile } from "@/components/views/media-content/library-subtitle-profile";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -2133,6 +2134,9 @@ export const MediaLibrarySettingsPanel = React.memo(
                       </EffectiveChip>
                     ) : null}
                   </div>
+                  {mode === "existing" && activeLibrary ? (
+                    <LibrarySubtitleProfile libraryId={activeLibrary.id} />
+                  ) : null}
                   <div className="space-y-2">
                     <Label>{t("settings.libraryMetadataLanguageLabel")}</Label>
                     <Select
