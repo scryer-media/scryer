@@ -3,9 +3,15 @@ use crate::mappers::monitor_selection_from_input;
 use crate::mutation::titles::*;
 use crate::types::*;
 use crate::utils::ResolvedTitleOptionsInput;
-use graphql_turbo::{ID, MaybeUndefined, Result as GqlResult};
+use graphql_turbo::{Context, ID, MaybeUndefined, Result as GqlResult};
 use scryer_application::{AppError, AppUseCase, TitleOptionsPatch};
 use scryer_domain::{Library, LibraryPermission, LibraryRoot, MediaFacet, Title, User};
+
+/// Read only when the caller selects it.
+pub(crate) async fn automatic_search_available(ctx: &Context<'_>, app: &AppUseCase) -> bool {
+    ctx.look_ahead().field("automaticSearchAvailable").exists()
+        && app.automatic_search_available().await
+}
 
 pub(crate) fn queued_download_payload(
     title: &scryer_domain::Title,
