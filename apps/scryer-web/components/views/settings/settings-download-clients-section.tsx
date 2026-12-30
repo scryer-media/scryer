@@ -37,7 +37,7 @@ import {
 import {
   buildWeaverApiKeyUrl,
   buildUrlPreview,
-  defaultDownloadClientConfigValuesForFields,
+  downloadClientDraftForType,
   downloadClientConfigFieldValue,
   downloadClientCredentialUse,
   isApiKeyDownloadClientType,
@@ -47,7 +47,6 @@ import {
   localizedDownloadClientConfigFields,
   supportsRoutingSeedingProfile,
 } from "@/lib/utils/download-clients";
-import { DEFAULT_PORT_FOR_CLIENT_TYPE } from "@/lib/constants/download-clients";
 import {
   Table,
   TableBody,
@@ -68,6 +67,7 @@ import {
   useRecordMenuGesture,
 } from "@/components/views/settings/record-menu";
 import { formatUiRelativeTime } from "@/lib/utils/date-format";
+import { translateProviderConfigText } from "@/lib/i18n/provider-config-text";
 import { useTranslate } from "@/lib/context/translate-context";
 import type {
   DownloadClientRecord,
@@ -563,8 +563,14 @@ export type SettingsDownloadClientsSectionProps = {
   editorMode: "create" | "edit";
   localPathStyle: LocalPathStyle | undefined;
   startCreateDownloadClient: () => void;
-  /** The Weaver link of the client being edited, shown beside its API key. */
+  /** The Weaver link of the client being edited, on a row of its own. */
   weaverLink: React.ReactNode;
+  /** A linked Weaver signs in through its link, so it takes no API key. */
+  isWeaverLinked: boolean;
+  /** Told when the operator picks another client type. */
+  onDownloadClientTypeChanged: () => void;
+  /** A required field refused for being blank, by its key. */
+  missingConfigFieldKey: string | null;
 };
 
 function DownloadClientTypeOptionContent({
@@ -627,6 +633,9 @@ export function SettingsDownloadClientsSection({
   localPathStyle,
   startCreateDownloadClient,
   weaverLink,
+  isWeaverLinked,
+  onDownloadClientTypeChanged,
+  missingConfigFieldKey,
 }: SettingsDownloadClientsSectionProps) {
   const t = useTranslate();
   const apiKeyInputRef = React.useRef<HTMLInputElement>(null);
@@ -662,6 +671,7 @@ export function SettingsDownloadClientsSection({
     selectedFieldKeys.has("username") || selectedFieldKeys.has("password");
   const hasApiKeyField =
     !hasDescriptorApiKeyField &&
+    !isWeaverLinked &&
     isApiKeyDownloadClientType(normalizedClientType);
   const showCredentialFields =
     !hasDescriptorCredentialFields &&
@@ -710,34 +720,16 @@ export function SettingsDownloadClientsSection({
 
   const handleDownloadClientTypeChange = React.useCallback(
     (value: string) => {
-      setDownloadClientDraft((prev: DownloadClientDraft) => {
-        const prevDefault =
-          DEFAULT_PORT_FOR_CLIENT_TYPE[prev.clientType] ?? "8080";
-        const isDefaultPort = prev.port === "" || prev.port === prevDefault;
-        const previousLabel =
-          downloadClientTypeOptions.find(
-            (option) => option.value === prev.clientType.trim().toLowerCase(),
-          )?.label ?? prev.clientType.trim();
-        const nextLabel =
-          downloadClientTypeOptions.find((option) => option.value === value)
-            ?.label ?? value;
-        const nextFields =
-          downloadClientTypeOptions.find((option) => option.value === value)
-            ?.configFields ?? [];
-        const shouldAutofillName =
-          prev.name.trim().length === 0 || prev.name === previousLabel;
-        return {
-          ...prev,
-          clientType: value,
-          name: shouldAutofillName ? nextLabel : prev.name,
-          port: isDefaultPort
-            ? (DEFAULT_PORT_FOR_CLIENT_TYPE[value] ?? "8080")
-            : prev.port,
-          configValues: defaultDownloadClientConfigValuesForFields(nextFields),
-        };
-      });
+      setDownloadClientDraft((prev: DownloadClientDraft) =>
+        downloadClientDraftForType(prev, value, downloadClientTypeOptions),
+      );
+      onDownloadClientTypeChanged();
     },
-    [downloadClientTypeOptions, setDownloadClientDraft],
+    [
+      downloadClientTypeOptions,
+      onDownloadClientTypeChanged,
+      setDownloadClientDraft,
+    ],
   );
   const orderedClients = React.useMemo(() => {
     if (downloadClientOrder.length === 0) return settingsDownloadClients;
@@ -1492,22 +1484,37 @@ export function SettingsDownloadClientsSection({
                   const hasStoredSecretValue =
                     storedSecretKeys.has(field.key) &&
                     !Object.hasOwn(downloadClientDraft.configValues, field.key);
+                  const fieldValue = downloadClientConfigFieldValue(
+                    downloadClientDraft,
+                    field,
+                    hasStoredSecretValue,
+                  );
                   return (
                     <div
                       key={field.key}
                       className={
                         field.fieldType === "MULTILINE"
                           ? "md:col-span-3"
-                          : undefined
+                          : field.fieldType === "BOOL"
+                            ? // Level with the boxes of the fields beside it.
+                              "md:mt-7 md:flex md:h-10 md:items-center"
+                            : undefined
                       }
                     >
                       <DownloadClientConfigField
                         field={field}
-                        value={downloadClientConfigFieldValue(
-                          downloadClientDraft,
-                          field,
-                          hasStoredSecretValue,
-                        )}
+                        value={fieldValue}
+                        error={
+                          field.key === missingConfigFieldKey &&
+                          fieldValue.trim() === ""
+                            ? t("validation.fieldRequired", {
+                                field: translateProviderConfigText(
+                                  field.label,
+                                  t,
+                                ),
+                              })
+                            : null
+                        }
                         hasStoredSecretValue={hasStoredSecretValue}
                         idPrefix="settings-download-client-field"
                         onChange={(key, value) =>

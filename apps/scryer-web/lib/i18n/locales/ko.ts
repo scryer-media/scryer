@@ -18295,6 +18295,7 @@ const ko: LocaleDictionary = {
   "tvApp.shareRemoveAsk": "{{share}}을(를) 제거할까요?",
   "validation.wholeNumberRange":
     "{{min}}에서 {{max}} 사이의 정수를 입력하세요.",
+  "validation.fieldRequired": "{{field}} 항목은 필수입니다.",
 };
 
 export default ko;

@@ -18779,6 +18779,7 @@ const sv: LocaleDictionary = {
   "tvSetup.privacyDiscdbShort": "Uppslagning av Blu-ray-titel",
   "tvApp.shareRemoveAsk": "Ta bort {{share}}?",
   "validation.wholeNumberRange": "Ange ett heltal från {{min}} till {{max}}.",
+  "validation.fieldRequired": "{{field}} måste fyllas i.",
 };
 
 export default sv;

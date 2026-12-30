@@ -18388,6 +18388,7 @@ const en: LocaleDictionary = {
   "tvApp.shareRemoveAsk": "Remove {{share}}?",
   "validation.wholeNumberRange":
     "Enter a whole number from {{min}} to {{max}}.",
+  "validation.fieldRequired": "{{field}} is required.",
 };
 
 export default en;

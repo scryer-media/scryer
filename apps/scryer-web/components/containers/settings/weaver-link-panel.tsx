@@ -29,13 +29,16 @@ type LinkState = {
   availability: WeaverLinkAvailability | null;
 };
 
-/** The link of a saved Weaver download client, beside its API key. */
+/** The link of a saved Weaver download client, on a row of its own. */
 export function WeaverLinkPanel({
   clientId,
   hasUnsavedChanges,
+  onLinkedChange,
 }: {
   clientId: string;
   hasUnsavedChanges: boolean;
+  /** Told whether this Weaver has a working link, once that is known. */
+  onLinkedChange: (linked: boolean) => void;
 }) {
   const client = useClient();
   const t = useTranslate();
@@ -75,7 +78,10 @@ export function WeaverLinkPanel({
       setFailure(null);
       return load().then(
         (next) => {
-          if (isCurrent()) setState(next);
+          if (isCurrent()) {
+            setState(next);
+            onLinkedChange(next.link !== null && !next.link.problem);
+          }
         },
         (error: unknown) => {
           if (isCurrent()) {
@@ -86,7 +92,7 @@ export function WeaverLinkPanel({
         },
       );
     },
-    [load, t],
+    [load, onLinkedChange, t],
   );
 
   useEffect(() => {
@@ -152,7 +158,7 @@ export function WeaverLinkPanel({
   }
 
   return (
-    <div id="settings-weaver-link">
+    <div id="settings-weaver-link" className="md:col-span-3">
       <Label className="mb-2 block">{t("settings.weaverLinkTitle")}</Label>
       {!state && !failure ? <LoadingMark /> : null}
       {link ? (

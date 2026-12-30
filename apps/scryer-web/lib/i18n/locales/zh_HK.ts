@@ -16836,6 +16836,7 @@ const zh_HK: LocaleDictionary = {
   "tvSetup.privacyDiscdbShort": "藍光標題查詢",
   "tvApp.shareRemoveAsk": "要移除 {{share}} 嗎？",
   "validation.wholeNumberRange": "請輸入 {{min}} 至 {{max}} 之間的整數。",
+  "validation.fieldRequired": "{{field}} 為必填項目。",
 };
 
 export default zh_HK;

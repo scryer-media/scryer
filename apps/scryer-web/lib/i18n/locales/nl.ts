@@ -18839,6 +18839,7 @@ const nl: LocaleDictionary = {
   "tvApp.shareRemoveAsk": "{{share}} verwijderen?",
   "validation.wholeNumberRange":
     "Voer een geheel getal in van {{min}} tot {{max}}.",
+  "validation.fieldRequired": "{{field}} is verplicht.",
 };
 
 export default nl;

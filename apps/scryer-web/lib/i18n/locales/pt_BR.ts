@@ -18948,6 +18948,7 @@ const pt_BR: LocaleDictionary = {
   "tvApp.shareRemoveAsk": "Remover {{share}}?",
   "validation.wholeNumberRange":
     "Digite um número inteiro de {{min}} a {{max}}.",
+  "validation.fieldRequired": "{{field}} é obrigatório.",
 };
 
 export default pt_BR;

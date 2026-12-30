@@ -18791,6 +18791,7 @@ const hu: LocaleDictionary = {
   "tvApp.shareRemoveAsk": "Eltávolítja ezt: {{share}}?",
   "validation.wholeNumberRange":
     "Adjon meg egy egész számot {{min}} és {{max}} között.",
+  "validation.fieldRequired": "A(z) {{field}} mező kitöltése kötelező.",
 };
 
 export default hu;

@@ -45,6 +45,14 @@ export const PLUGIN_FAILURE_KEYS: Readonly<Record<string, string>> = {
   PLUGIN_PATH_NOT_WRITABLE: "plugins.failure.pathNotWritable",
 };
 
+/**
+ * Reasons whose translated sentence says everything a person can use. What
+ * comes with them is the transport's own text, or the same sentence again.
+ */
+const REASONS_WITHOUT_DETAIL: ReadonlySet<string> = new Set([
+  "PLUGIN_UPSTREAM_UNAVAILABLE",
+]);
+
 const PLUGIN_REASON_PREFIX = "PLUGIN_";
 
 const PLUGIN_FAILED = "PLUGIN_FAILED";
@@ -84,8 +92,12 @@ export function humanisePluginReason(reason: string): string {
     .toLowerCase();
 }
 
-/** The plugin's own sentence about a failed call, when it gave one. */
+/** The plugin's own sentence about a failed call, when it adds something. */
 export function pluginFailureDetail(error: unknown): string | null {
+  const reason = graphQlErrorExtension(error, PLUGIN_FAILED, "reason");
+  if (reason !== null && REASONS_WITHOUT_DETAIL.has(reason)) {
+    return null;
+  }
   const detail = graphQlErrorExtension(error, PLUGIN_FAILED, "detail")?.trim();
   return detail ? detail : null;
 }

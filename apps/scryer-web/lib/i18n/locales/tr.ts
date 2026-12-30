@@ -18442,6 +18442,7 @@ const tr: LocaleDictionary = {
   "tvApp.shareRemoveAsk": "{{share}} kaldırılsın mı?",
   "validation.wholeNumberRange":
     "{{min}} ile {{max}} arasında bir tam sayı girin.",
+  "validation.fieldRequired": "{{field}} zorunludur.",
 };
 
 export default tr;

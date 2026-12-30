@@ -13,6 +13,7 @@ import { SettingsIndexersSection } from "@/components/views/settings/settings-in
 import { FilteredPluginList } from "@/components/views/settings/filtered-plugin-list";
 import { SETTINGS_REFERENCE_SLOT_ID } from "@/components/containers/settings/settings-container";
 import { useClient } from "urql";
+import { translateProviderConfigText } from "@/lib/i18n/provider-config-text";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useIndexersSubscription } from "@/lib/hooks/use-indexers-subscription";
@@ -372,6 +373,12 @@ export function SettingsIndexersContainer({
   const didMountRef = useRef(false);
   const providerCatalogVersionRef = useRef(providerCatalogVersion);
 
+  // The blank required field the last save or test refused, and the type it
+  // belongs to.
+  const [missingConfigField, setMissingConfigField] = useState<{
+    providerType: string;
+    key: string;
+  } | null>(null);
   const resetIndexerDraft = useCallback(() => {
     const newznabProvider =
       providerTypes.find(
@@ -379,6 +386,7 @@ export function SettingsIndexersContainer({
           providerType.providerType.trim().toLowerCase() === "newznab",
       ) ?? null;
     setEditingIndexerId(null);
+    setMissingConfigField(null);
     setIndexerDraft(() =>
       cloneIndexerDraft({
         ...INDEXER_INITIAL_DRAFT,
@@ -1101,9 +1109,23 @@ export function SettingsIndexersContainer({
       return;
     }
 
+    setMissingConfigField(
+      missingRequiredConfigField
+        ? {
+            providerType: indexerDraft.providerType,
+            key: missingRequiredConfigField.key,
+          }
+        : null,
+    );
     if (missingRequiredConfigField) {
       setGlobalStatus(
-        `${missingRequiredConfigField.label}: ${t("setup.required")}`,
+        t("validation.fieldRequired", {
+          field: translateProviderConfigText(
+            missingRequiredConfigField.label,
+            t,
+          ),
+        }),
+        { level: "ERROR" },
       );
       return;
     }
@@ -1765,9 +1787,23 @@ export function SettingsIndexersContainer({
       setGlobalStatus(t("form.indexerValidation"));
       return;
     }
+    setMissingConfigField(
+      missingRequiredConfigField
+        ? {
+            providerType: indexerDraft.providerType,
+            key: missingRequiredConfigField.key,
+          }
+        : null,
+    );
     if (missingRequiredConfigField) {
       setGlobalStatus(
-        `${missingRequiredConfigField.label}: ${t("setup.required")}`,
+        t("validation.fieldRequired", {
+          field: translateProviderConfigText(
+            missingRequiredConfigField.label,
+            t,
+          ),
+        }),
+        { level: "ERROR" },
       );
       return;
     }
@@ -1849,6 +1885,11 @@ export function SettingsIndexersContainer({
         syncIndexer={syncIndexer}
         providerTypes={effectiveProviderTypes}
         dynamicConfigFieldsStatus={dynamicConfigFieldsStatus}
+        missingConfigFieldKey={
+          missingConfigField?.providerType === indexerDraft.providerType
+            ? missingConfigField.key
+            : null
+        }
         loginChallenge={loginChallenge}
         refreshLoginChallenge={refreshLoginChallenge}
         testIndexerConnection={testIndexerConnection}

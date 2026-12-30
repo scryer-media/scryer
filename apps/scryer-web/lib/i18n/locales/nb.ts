@@ -18758,6 +18758,7 @@ const nb: LocaleDictionary = {
   "tvApp.shareRemoveAsk": "Fjerne {{share}}?",
   "validation.wholeNumberRange":
     "Skriv inn et heltall fra {{min}} til {{max}}.",
+  "validation.fieldRequired": "{{field}} må fylles ut.",
 };
 
 export default nb;

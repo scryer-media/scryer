@@ -63,6 +63,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatUiRelativeTime } from "@/lib/utils/date-format";
+import { translateProviderConfigText } from "@/lib/i18n/provider-config-text";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useSubsystemOffered } from "@/lib/subsystems/use-subsystems";
 import { visibleIndexerConfigFields } from "@/lib/types";
@@ -187,6 +188,8 @@ type SettingsIndexersSectionProps = {
   /// Where the request for the selected plugin's value-dependent fields
   /// stands. Their fields are already merged into `providerTypes`.
   dynamicConfigFieldsStatus?: DynamicConfigFieldsStatus;
+  /** A required field refused for being blank, by its key. */
+  missingConfigFieldKey?: string | null;
   /// The sign-in image for the draft, when the provider's login asks for one.
   loginChallenge?: LoginChallengeStatus;
   refreshLoginChallenge?: () => void;
@@ -629,6 +632,7 @@ function DynamicConfigField(props: {
   value: string;
   hasStoredSecretValue?: boolean;
   onChange: (key: string, value: string) => void;
+  error?: string | null;
 }) {
   return (
     <DownloadClientConfigField {...props} idPrefix="settings-indexer-field" />
@@ -645,13 +649,17 @@ export function ProviderConfigFieldGroup({
   onChange,
   loginChallenge,
   onRefreshLoginChallenge,
+  missingFieldKey = null,
 }: {
   fields: ConfigFieldDef[];
   draft: IndexerDraft;
   onChange: (key: string, value: string) => void;
   loginChallenge?: LoginChallengeStatus;
   onRefreshLoginChallenge?: () => void;
+  /** The blank required field to mark, by its key. */
+  missingFieldKey?: string | null;
 }) {
+  const t = useTranslate();
   if (fields.length === 0) {
     return null;
   }
@@ -674,6 +682,14 @@ export function ProviderConfigFieldGroup({
                   field.key,
                 )}
                 onChange={onChange}
+                error={
+                  field.key === missingFieldKey &&
+                  valueFor(field, "").trim() === ""
+                    ? t("validation.fieldRequired", {
+                        field: translateProviderConfigText(field.label, t),
+                      })
+                    : null
+                }
               />
             );
             if (field.role !== "LOGIN_CHALLENGE_ANSWER" || !loginChallenge) {
@@ -1317,6 +1333,7 @@ export function SettingsIndexersSection({
   syncIndexer,
   providerTypes,
   dynamicConfigFieldsStatus = { state: "idle" },
+  missingConfigFieldKey = null,
   loginChallenge,
   refreshLoginChallenge,
   testIndexerConnection,
@@ -2256,6 +2273,7 @@ export function SettingsIndexersSection({
                             onChange={handleConfigValueChange}
                             loginChallenge={loginChallenge}
                             onRefreshLoginChallenge={refreshLoginChallenge}
+                            missingFieldKey={missingConfigFieldKey}
                           />
                           {dynamicConfigFieldsStatus.state === "loading" ? (
                             <p
@@ -2307,6 +2325,7 @@ export function SettingsIndexersSection({
                               onChange={handleConfigValueChange}
                               loginChallenge={loginChallenge}
                               onRefreshLoginChallenge={refreshLoginChallenge}
+                              missingFieldKey={missingConfigFieldKey}
                             />
                           ) : null}
                           {!isManagedSyncProvider ? (

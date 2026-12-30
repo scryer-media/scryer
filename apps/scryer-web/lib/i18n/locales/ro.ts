@@ -19096,6 +19096,7 @@ const ro: LocaleDictionary = {
   "tvApp.shareRemoveAsk": "Eliminați {{share}}?",
   "validation.wholeNumberRange":
     "Introdu un număr întreg de la {{min}} la {{max}}.",
+  "validation.fieldRequired": "Câmpul {{field}} este obligatoriu.",
 };
 
 export default ro;

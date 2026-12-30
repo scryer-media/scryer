@@ -18691,6 +18691,7 @@ const fi: LocaleDictionary = {
   "tvSetup.privacyDiscdbShort": "Blu-ray-nimikkeen haku",
   "tvApp.shareRemoveAsk": "Poistetaanko {{share}}?",
   "validation.wholeNumberRange": "Anna kokonaisluku väliltä {{min}}–{{max}}.",
+  "validation.fieldRequired": "{{field}} on pakollinen.",
 };
 
 export default fi;

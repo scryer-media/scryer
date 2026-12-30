@@ -58,6 +58,21 @@ test("the plugin's own sentence follows the translated reason", () => {
   );
 });
 
+test("an unreachable service shows its own sentence without the transport's text", () => {
+  const error = failure("weaver request failed", {
+    code: "PLUGIN_FAILED",
+    reason: "PLUGIN_UPSTREAM_UNAVAILABLE",
+    detail:
+      "weaver request failed: error sending request for url (http://weaver.invalid/graphql)",
+  });
+
+  assert.equal(pluginFailureDetail(error), null);
+  assert.equal(
+    pluginErrorMessage(error, t, "Test failed"),
+    t("plugins.failure.upstreamUnavailable"),
+  );
+});
+
 test("a reason this client does not know shows the plugin's own sentence", () => {
   const error = failure(
     "plugin error quota_exhausted: the dial is set to eleven",

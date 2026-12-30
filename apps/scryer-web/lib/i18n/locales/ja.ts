@@ -18773,6 +18773,7 @@ const ja: LocaleDictionary = {
   "tvApp.shareRemoveAsk": "{{share}} を削除しますか？",
   "validation.wholeNumberRange":
     "{{min}} から {{max}} までの整数を入力してください。",
+  "validation.fieldRequired": "{{field}}は必須です。",
 };
 
 export default ja;

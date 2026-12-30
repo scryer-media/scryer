@@ -16812,6 +16812,7 @@ const zh_CN: LocaleDictionary = {
   "tvSetup.privacyDiscdbShort": "蓝光标题查询",
   "tvApp.shareRemoveAsk": "要移除 {{share}} 吗？",
   "validation.wholeNumberRange": "请输入 {{min}} 到 {{max}} 之间的整数。",
+  "validation.fieldRequired": "{{field}}为必填项。",
 };
 
 export default zh_CN;

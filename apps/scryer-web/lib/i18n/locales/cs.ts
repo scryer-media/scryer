@@ -18513,6 +18513,7 @@ const cs: LocaleDictionary = {
   "tvSetup.privacyDiscdbShort": "Vyhledání titulu na Blu-ray",
   "tvApp.shareRemoveAsk": "Odebrat {{share}}?",
   "validation.wholeNumberRange": "Zadejte celé číslo od {{min}} do {{max}}.",
+  "validation.fieldRequired": "Pole {{field}} je povinné.",
 };
 
 export default cs;

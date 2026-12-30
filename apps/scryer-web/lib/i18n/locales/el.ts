@@ -19191,6 +19191,7 @@ const el: LocaleDictionary = {
   "tvApp.shareRemoveAsk": "Κατάργηση του {{share}};",
   "validation.wholeNumberRange":
     "Εισαγάγετε ακέραιο αριθμό από {{min}} έως {{max}}.",
+  "validation.fieldRequired": "Το πεδίο {{field}} είναι υποχρεωτικό.",
 };
 
 export default el;
