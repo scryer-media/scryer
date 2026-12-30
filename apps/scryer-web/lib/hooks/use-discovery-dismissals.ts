@@ -11,6 +11,7 @@ import {
 import type { DiscoveryHomeCard } from "@/lib/types";
 import {
   DiscoveryDismissals,
+  discoveryDismissedToastId,
   type DiscoveryDismissalCalls,
 } from "@/lib/utils/discovery-dismissals";
 import { discoveryItemDisplayTitle } from "@/lib/utils/discovery-display";
@@ -77,7 +78,7 @@ export function useDiscoveryDismissals(userId: string | null | undefined) {
 
   const dismissItem = React.useCallback(
     (item: DiscoveryHomeCard) => {
-      const toastId = `discovery-dismissed:${item.targetKey}`;
+      const toastId = discoveryDismissedToastId(item.targetKey);
       toast(
         t("discovery.dismissedToast", {
           name: discoveryItemDisplayTitle(item),
@@ -105,5 +106,21 @@ export function useDiscoveryDismissals(userId: string | null | undefined) {
     [dismissals, t],
   );
 
-  return { dismissals, hiddenKeys, dismissItem };
+  // A restored title is suggested again, so the notice that it will not be goes.
+  const restoreItem = React.useCallback(
+    async (targetKey: string) => {
+      await dismissals.restore(targetKey);
+      toast.dismiss(discoveryDismissedToastId(targetKey));
+    },
+    [dismissals],
+  );
+  const restoreAllItems = React.useCallback(async () => {
+    const restored = [...dismissals.hidden()];
+    await dismissals.restoreAll();
+    for (const targetKey of restored) {
+      toast.dismiss(discoveryDismissedToastId(targetKey));
+    }
+  }, [dismissals]);
+
+  return { dismissals, hiddenKeys, dismissItem, restoreItem, restoreAllItems };
 }

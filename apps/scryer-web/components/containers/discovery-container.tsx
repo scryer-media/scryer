@@ -186,7 +186,7 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
   } = useSearchContext();
   const { ids: visibleFacetIds } = useFacets();
   const itemFacet = useDiscoveryItemFacet();
-  const { dismissals, hiddenKeys, dismissItem } =
+  const { dismissals, hiddenKeys, dismissItem, restoreItem, restoreAllItems } =
     useDiscoveryDismissals(userId);
   const [hiddenTitlesOpen, setHiddenTitlesOpen] = useState(false);
   const restoredTitlesRef = useRef(false);
@@ -948,15 +948,15 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
   );
   const restoreHiddenTitle = useCallback(
     async (targetKey: string) => {
-      await dismissals.restore(targetKey);
+      await restoreItem(targetKey);
       restoredTitlesRef.current = true;
     },
-    [dismissals],
+    [restoreItem],
   );
   const restoreAllHiddenTitles = useCallback(async () => {
-    await dismissals.restoreAll();
+    await restoreAllItems();
     restoredTitlesRef.current = true;
-  }, [dismissals]);
+  }, [restoreAllItems]);
 
   return (
     <>
