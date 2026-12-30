@@ -59,6 +59,13 @@ export function toggledFacetScope(
   return declared.every((value) => next.includes(value)) ? [] : next;
 }
 
+/** The facets that cannot be switched off: the last one a rule applies to. */
+export function lockedFacets(rule: FacetScopedRule): Facet[] {
+  return selectedFacets(rule).filter(
+    (facet) => toggledFacetScope(rule, facet, false) === null,
+  );
+}
+
 /**
  * The facets a whole pack can be narrowed by at once, or an empty list when
  * its rules declare different facets or only one.
@@ -100,6 +107,13 @@ export function toggledPackFacetScopes(
     changes.push({ templateId: rule.templateId, facets });
   }
   return changes;
+}
+
+/** The facets that cannot be switched off for the pack as a whole. */
+export function lockedPackFacets(rules: readonly FacetScopedRule[]): Facet[] {
+  return packWideSelection(rules).filter(
+    (facet) => toggledPackFacetScopes(rules, facet, false) === null,
+  );
 }
 
 /** The one facet two selections differ by, and whether `next` has it. */

@@ -6478,7 +6478,7 @@ const tr: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "Genel olarak etkin",
   "settings.downloadClientRoutingEnabled": "Etkin",
   "settings.noDownloadClientsFound": "İndirme istemcisi bulunamadı.",
-  "settings.indexerRoutingScope": "İndeksleyici üst verisi ({{scope}})",
+  "settings.indexerRoutingScope": "İndeksleyici yönlendirmesi ({{scope}})",
   "settings.indexerRoutingCategories": "Kategoriler",
   "settings.indexerRoutingGloballyEnabled": "Genel olarak etkin",
   "settings.indexerRoutingEnabled": "Etkin",

@@ -6615,7 +6615,7 @@ const hu: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "Globálisan engedélyezve",
   "settings.downloadClientRoutingEnabled": "Engedélyezve",
   "settings.noDownloadClientsFound": "Nem található letöltőkliens.",
-  "settings.indexerRoutingScope": "Indexelő-metaadatok: {{scope}}",
+  "settings.indexerRoutingScope": "Indexelő-irányítás: {{scope}}",
   "settings.indexerRoutingCategories": "Kategóriák",
   "settings.indexerRoutingGloballyEnabled": "Globálisan engedélyezve",
   "settings.indexerRoutingEnabled": "Engedélyezve",

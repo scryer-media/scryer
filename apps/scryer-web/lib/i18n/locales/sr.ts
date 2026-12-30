@@ -6589,7 +6589,7 @@ const sr: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "Глобално укључено",
   "settings.downloadClientRoutingEnabled": "Укључено",
   "settings.noDownloadClientsFound": "Нису пронађени клијенти за преузимање.",
-  "settings.indexerRoutingScope": "Метаподаци индексера за {{scope}}",
+  "settings.indexerRoutingScope": "Рутирање индексера за {{scope}}",
   "settings.indexerRoutingCategories": "Категорије",
   "settings.indexerRoutingGloballyEnabled": "Глобално укључено",
   "settings.indexerRoutingEnabled": "Укључено",

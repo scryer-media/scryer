@@ -6575,7 +6575,7 @@ const fi: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "Käytössä yleisesti",
   "settings.downloadClientRoutingEnabled": "Käytössä",
   "settings.noDownloadClientsFound": "Latauspalveluja ei löytynyt.",
-  "settings.indexerRoutingScope": "Hakupalvelujen metatiedot: {{scope}}",
+  "settings.indexerRoutingScope": "Hakupalvelujen reititys: {{scope}}",
   "settings.indexerRoutingCategories": "Luokat",
   "settings.indexerRoutingGloballyEnabled": "Käytössä yleisesti",
   "settings.indexerRoutingEnabled": "Käytössä",

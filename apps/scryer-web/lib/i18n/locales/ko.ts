@@ -6248,7 +6248,7 @@ const ko: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "전역 활성화",
   "settings.downloadClientRoutingEnabled": "활성화",
   "settings.noDownloadClientsFound": "다운로드 클라이언트를 찾을 수 없습니다.",
-  "settings.indexerRoutingScope": "{{scope}}에 대한 인덱서 메타데이터",
+  "settings.indexerRoutingScope": "{{scope}} 인덱서 라우팅",
   "settings.indexerRoutingCategories": "카테고리",
   "settings.indexerRoutingGloballyEnabled": "전역 활성화",
   "settings.indexerRoutingEnabled": "활성화",
@@ -8496,7 +8496,7 @@ const ko: LocaleDictionary = {
   "system.dbPathLabel": "DB 경로",
   "system.totalTitlesLabel": "전체 타이틀",
   "system.usersLabel": "사용자",
-  "system.facetLabel": "유형",
+  "system.facetLabel": "미디어 유형",
   "system.recentEventSample": "최근 이벤트 샘플",
   "system.sourcesTitle": "데이터 소스",
   "system.sourcesSupport":

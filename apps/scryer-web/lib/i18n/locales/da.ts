@@ -6561,7 +6561,7 @@ const da: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "Globalt aktiveret",
   "settings.downloadClientRoutingEnabled": "Aktiveret",
   "settings.noDownloadClientsFound": "Ingen downloadklienter fundet.",
-  "settings.indexerRoutingScope": "Indekserens metadata for {{scope}}",
+  "settings.indexerRoutingScope": "Ruter for indeksere til {{scope}}",
   "settings.indexerRoutingCategories": "Kategorier",
   "settings.indexerRoutingGloballyEnabled": "Globalt aktiveret",
   "settings.indexerRoutingEnabled": "Aktiveret",
@@ -8372,7 +8372,7 @@ const da: LocaleDictionary = {
   "system.dbPathLabel": "DB-sti",
   "system.totalTitlesLabel": "Titler i alt",
   "system.usersLabel": "Brugere",
-  "system.facetLabel": "Facetter",
+  "system.facetLabel": "Medietyper",
   "system.recentEventSample": "Udsnit af seneste hændelser",
   "system.sourcesTitle": "Datakilder",
   "system.sourcesSupport":

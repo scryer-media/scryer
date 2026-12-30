@@ -40,6 +40,8 @@ import {
   declaredFacets,
   effectiveFacets,
   facetToggle,
+  lockedFacets,
+  lockedPackFacets,
   packWideFacets,
   packWideSelection,
   toggledFacetScope,
@@ -130,6 +132,7 @@ function FacetScopeSelect({
   declared,
   saved,
   selected,
+  locked,
   label,
   idPrefix,
   disabled,
@@ -138,11 +141,14 @@ function FacetScopeSelect({
   declared: readonly Facet[];
   saved: readonly Facet[];
   selected: readonly Facet[];
+  /** The facets that cannot be switched off. */
+  locked: readonly Facet[];
   label: string;
   idPrefix: string;
   disabled: boolean;
   onToggle: (facet: Facet, selected: boolean) => void;
 }) {
+  const t = useTranslate();
   const { values } = useFacets();
   const offered = values([...new Set([...declared, ...saved])], saved);
   const shown = offered.filter((facet) => selected.includes(facet));
@@ -151,6 +157,10 @@ function FacetScopeSelect({
       <FacetSelect
         values={offered}
         selected={shown}
+        locked={{
+          values: locked,
+          reason: t("settings.rulePackFacetScopeLast"),
+        }}
         disabled={disabled}
         idPrefix={idPrefix}
         className="gap-1"
@@ -186,6 +196,7 @@ function MemberFacets({
           declared={declared}
           saved={member.facetScope}
           selected={narrowed ? member.facetScope : declared}
+          locked={lockedFacets(member)}
           label={t("settings.rulePackFacetScopeRule", {
             name: member.name ?? member.templateId,
           })}
@@ -229,27 +240,36 @@ function PackFacets({
   );
   const declared = packWideFacets(rules);
   if (declared.length === 0) return null;
+  const locked = lockedPackFacets(rules);
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-3">
-      <span className="text-sm font-medium">
-        {t("settings.rulePackFacetScopeAll")}
-      </span>
-      <FacetScopeSelect
-        declared={declared}
-        saved={declared.filter((facet) =>
-          rules.some((rule) => rule.facetScope.includes(facet)),
-        )}
-        selected={packWideSelection(rules)}
-        label={t("settings.rulePackFacetScopeRule", { name: pack.name })}
-        idPrefix={selectorId(
-          "settings-tracked-rule-pack-all-facets",
-          pack.packId,
-        )}
-        disabled={disabled}
-        onToggle={(facet, selected) =>
-          onChange(toggledPackFacetScopes(rules, facet, selected))
-        }
-      />
+    <div className="mb-3 space-y-1">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="text-sm font-medium">
+          {t("settings.rulePackFacetScopeAll")}
+        </span>
+        <FacetScopeSelect
+          declared={declared}
+          saved={declared.filter((facet) =>
+            rules.some((rule) => rule.facetScope.includes(facet)),
+          )}
+          selected={packWideSelection(rules)}
+          locked={locked}
+          label={t("settings.rulePackFacetScopeRule", { name: pack.name })}
+          idPrefix={selectorId(
+            "settings-tracked-rule-pack-all-facets",
+            pack.packId,
+          )}
+          disabled={disabled}
+          onToggle={(facet, selected) =>
+            onChange(toggledPackFacetScopes(rules, facet, selected))
+          }
+        />
+      </div>
+      {locked.length > 0 ? (
+        <p className="text-xs text-[var(--scry-muted3)]">
+          {t("settings.rulePackFacetScopeLast")}
+        </p>
+      ) : null}
     </div>
   );
 }

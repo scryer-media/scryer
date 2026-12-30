@@ -6592,7 +6592,7 @@ const uk: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "Увімкнено глобально",
   "settings.downloadClientRoutingEnabled": "Увімкнено",
   "settings.noDownloadClientsFound": "Клієнтів завантаження не знайдено.",
-  "settings.indexerRoutingScope": "Метадані індексаторів для {{scope}}",
+  "settings.indexerRoutingScope": "Маршрутизація індексаторів для {{scope}}",
   "settings.indexerRoutingCategories": "Категорії",
   "settings.indexerRoutingGloballyEnabled": "Увімкнено глобально",
   "settings.indexerRoutingEnabled": "Увімкнено",

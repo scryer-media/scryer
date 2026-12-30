@@ -6285,7 +6285,7 @@ const nl: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "Globaal ingeschakeld",
   "settings.downloadClientRoutingEnabled": "Ingeschakeld",
   "settings.noDownloadClientsFound": "Geen downloadclients gevonden.",
-  "settings.indexerRoutingScope": "Indexermetadata voor {{scope}}",
+  "settings.indexerRoutingScope": "Indexer-routing voor {{scope}}",
   "settings.indexerRoutingCategories": "Categorieën",
   "settings.indexerRoutingGloballyEnabled": "Globaal ingeschakeld",
   "settings.indexerRoutingEnabled": "Ingeschakeld",
@@ -8601,7 +8601,7 @@ const nl: LocaleDictionary = {
   "system.dbPathLabel": "DB-pad",
   "system.totalTitlesLabel": "Totaal titels",
   "system.usersLabel": "Gebruikers",
-  "system.facetLabel": "Facetten",
+  "system.facetLabel": "Mediatypen",
   "system.recentEventSample": "Recente gebeurtenisvoorbeeld",
   "system.sourcesTitle": "Gegevensbronnen",
   "system.sourcesSupport":

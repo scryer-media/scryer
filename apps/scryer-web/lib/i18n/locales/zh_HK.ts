@@ -2916,7 +2916,7 @@ const zh_HK: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "全局啓用",
   "settings.downloadClientRoutingEnabled": "啓用",
   "settings.noDownloadClientsFound": "未找到下載客戶端。",
-  "settings.indexerRoutingScope": "{{scope}} 的索引器元數據",
+  "settings.indexerRoutingScope": "{{scope}} 的索引器路由",
   "settings.indexerRoutingCategories": "分類",
   "settings.indexerRoutingGloballyEnabled": "全局啓用",
   "settings.indexerRoutingEnabled": "啓用",
@@ -5076,7 +5076,7 @@ const zh_HK: LocaleDictionary = {
   "system.dbPathLabel": "數據庫路徑",
   "system.totalTitlesLabel": "標題總數",
   "system.usersLabel": "用戶",
-  "system.facetLabel": "類型",
+  "system.facetLabel": "媒體類型",
   "system.recentEventSample": "近期事件樣本",
   "system.sourcesTitle": "數據源",
   "system.sourcesSupport":

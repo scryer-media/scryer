@@ -3383,7 +3383,7 @@ const cs: LocaleDictionary = {
   "settings.downloadClientRoutingEnabled": "Zapnuto",
   "settings.noDownloadClientsFound":
     "Nebyli nalezeni žádní klienti pro stahování.",
-  "settings.indexerRoutingScope": "Metadata indexeru pro {{scope}}",
+  "settings.indexerRoutingScope": "Směrování indexerů pro {{scope}}",
   "settings.indexerRoutingCategories": "Kategorie",
   "settings.indexerRoutingGloballyEnabled": "Globálně zapnuto",
   "settings.indexerRoutingEnabled": "Zapnuto",
@@ -5422,7 +5422,7 @@ const cs: LocaleDictionary = {
   "system.dbPathLabel": "Cesta k DB",
   "system.totalTitlesLabel": "Celkem titulů",
   "system.usersLabel": "Uživatelé",
-  "system.facetLabel": "Oblasti",
+  "system.facetLabel": "Typy médií",
   "system.recentEventSample": "Ukázka nedávných událostí",
   "system.sourcesTitle": "Zdroje dat",
   "system.sourcesSupport":

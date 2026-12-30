@@ -6655,7 +6655,7 @@ const pl: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "Włączony globalnie",
   "settings.downloadClientRoutingEnabled": "Włączony",
   "settings.noDownloadClientsFound": "Nie znaleziono klientów pobierania.",
-  "settings.indexerRoutingScope": "Metadane indeksera dla {{scope}}",
+  "settings.indexerRoutingScope": "Kierowanie do indekserów dla {{scope}}",
   "settings.indexerRoutingCategories": "Kategorie",
   "settings.indexerRoutingGloballyEnabled": "Włączony globalnie",
   "settings.indexerRoutingEnabled": "Włączony",

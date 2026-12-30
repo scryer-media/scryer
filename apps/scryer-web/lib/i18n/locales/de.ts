@@ -6396,7 +6396,7 @@ const de: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "Global aktiviert",
   "settings.downloadClientRoutingEnabled": "Aktiviert",
   "settings.noDownloadClientsFound": "Keine Download-Clients gefunden.",
-  "settings.indexerRoutingScope": "Indexer-Metadaten für {{scope}}",
+  "settings.indexerRoutingScope": "Indexer-Routing für {{scope}}",
   "settings.indexerRoutingCategories": "Kategorien",
   "settings.indexerRoutingGloballyEnabled": "Global aktiviert",
   "settings.indexerRoutingEnabled": "Aktiviert",
@@ -8743,7 +8743,7 @@ const de: LocaleDictionary = {
   "system.dbPathLabel": "Datenbankpfad",
   "system.totalTitlesLabel": "Titel gesamt",
   "system.usersLabel": "Benutzer",
-  "system.facetLabel": "Typen",
+  "system.facetLabel": "Medientypen",
   "system.recentEventSample": "Aktuelle Ereignisstichprobe",
   "system.sourcesTitle": "Datenquellen",
   "system.sourcesSupport":

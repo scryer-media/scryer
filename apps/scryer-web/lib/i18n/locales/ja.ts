@@ -6370,7 +6370,7 @@ const ja: LocaleDictionary = {
   "settings.downloadClientRoutingEnabled": "有効",
   "settings.noDownloadClientsFound":
     "ダウンロードクライアントが見つかりません。",
-  "settings.indexerRoutingScope": "{{scope}}のインデクサーメタデータ",
+  "settings.indexerRoutingScope": "{{scope}}のインデクサールーティング",
   "settings.indexerRoutingCategories": "カテゴリ",
   "settings.indexerRoutingGloballyEnabled": "グローバル有効",
   "settings.indexerRoutingEnabled": "有効",
@@ -8672,7 +8672,7 @@ const ja: LocaleDictionary = {
   "system.dbPathLabel": "DBパス",
   "system.totalTitlesLabel": "総タイトル数",
   "system.usersLabel": "ユーザー",
-  "system.facetLabel": "タイプ",
+  "system.facetLabel": "メディアタイプ",
   "system.recentEventSample": "最近のイベントサンプル",
   "system.sourcesTitle": "データソース",
   "system.sourcesSupport":

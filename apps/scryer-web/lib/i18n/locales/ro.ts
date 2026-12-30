@@ -6704,7 +6704,7 @@ const ro: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "Activat global",
   "settings.downloadClientRoutingEnabled": "Activat",
   "settings.noDownloadClientsFound": "Nu au fost găsiți clienți de descărcare.",
-  "settings.indexerRoutingScope": "Metadatele indexatorilor pentru {{scope}}",
+  "settings.indexerRoutingScope": "Rutarea indexatorilor pentru {{scope}}",
   "settings.indexerRoutingCategories": "Categorii",
   "settings.indexerRoutingGloballyEnabled": "Activat global",
   "settings.indexerRoutingEnabled": "Activat",

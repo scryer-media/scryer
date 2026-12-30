@@ -6708,7 +6708,7 @@ const el: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "Ενεργό καθολικά",
   "settings.downloadClientRoutingEnabled": "Ενεργό",
   "settings.noDownloadClientsFound": "Δεν βρέθηκαν προγράμματα λήψης.",
-  "settings.indexerRoutingScope": "Μεταδεδομένα indexer για {{scope}}",
+  "settings.indexerRoutingScope": "Δρομολόγηση indexer για {{scope}}",
   "settings.indexerRoutingCategories": "Κατηγορίες",
   "settings.indexerRoutingGloballyEnabled": "Ενεργός καθολικά",
   "settings.indexerRoutingEnabled": "Ενεργός",

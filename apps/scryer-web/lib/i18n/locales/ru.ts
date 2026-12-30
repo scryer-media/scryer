@@ -1264,7 +1264,7 @@ const ru: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "Глобально включено",
   "settings.downloadClientRoutingEnabled": "Включено",
   "settings.noDownloadClientsFound": "Клиенты загрузки не найдены.",
-  "settings.indexerRoutingScope": "Метаданные индексатора для {{scope}}",
+  "settings.indexerRoutingScope": "Маршрутизация индексаторов для {{scope}}",
   "settings.indexerRoutingCategories": "Категории",
   "settings.indexerRoutingGloballyEnabled": "Глобально включено",
   "settings.indexerRoutingEnabled": "Включено",
@@ -2843,7 +2843,7 @@ const ru: LocaleDictionary = {
   "system.dbPathLabel": "Путь к базе данных",
   "system.totalTitlesLabel": "Всего материалов",
   "system.usersLabel": "Пользователи",
-  "system.facetLabel": "Категории",
+  "system.facetLabel": "Типы медиа",
   "system.recentEventSample": "Примеры последних событий",
   "system.sourcesTitle": "Источники данных",
   "system.sourcesSupport":

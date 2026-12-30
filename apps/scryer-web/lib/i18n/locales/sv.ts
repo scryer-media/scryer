@@ -6578,7 +6578,7 @@ const sv: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "Aktiverad globalt",
   "settings.downloadClientRoutingEnabled": "Aktiverad",
   "settings.noDownloadClientsFound": "Inga nedladdningsklienter hittades.",
-  "settings.indexerRoutingScope": "Metadata för indexerare för {{scope}}",
+  "settings.indexerRoutingScope": "Routning av indexerare för {{scope}}",
   "settings.indexerRoutingCategories": "Kategorier",
   "settings.indexerRoutingGloballyEnabled": "Aktiverad globalt",
   "settings.indexerRoutingEnabled": "Aktiverad",
@@ -8390,7 +8390,7 @@ const sv: LocaleDictionary = {
   "system.dbPathLabel": "Databassökväg",
   "system.totalTitlesLabel": "Totalt antal titlar",
   "system.usersLabel": "Användare",
-  "system.facetLabel": "Fasetter",
+  "system.facetLabel": "Medietyper",
   "system.recentEventSample": "Urval av senaste händelser",
   "system.sourcesTitle": "Datakällor",
   "system.sourcesSupport":

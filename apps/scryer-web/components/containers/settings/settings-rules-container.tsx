@@ -722,7 +722,9 @@ export function SettingsRulesContainer({
       member?: TrackedRulePackMember,
     ) => {
       if (facetScopes === null) {
-        setGlobalStatus(t("settings.rulePackFacetScopeLast"));
+        setGlobalStatus(t("settings.rulePackFacetScopeLast"), {
+          level: "WARNING",
+        });
         return false;
       }
       return updateTrackedRulePackSettings(
