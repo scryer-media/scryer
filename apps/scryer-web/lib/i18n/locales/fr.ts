@@ -16343,9 +16343,6 @@ const fr: LocaleDictionary = {
   "savedFilters.skippedHere":
     "Conditions qui ne s’appliquent pas ici : {{count}}",
   "savedFilters.savedOn": "Enregistré sur {{page}}",
-  "savedFilters.pageMovieFiles": "Films · Fichiers",
-  "savedFilters.pageSeriesFiles": "Séries · Fichiers",
-  "savedFilters.pageAnimeFiles": "Animé · Fichiers",
   "savedFilters.defaultFor": "Par défaut sur :",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Le disque n'indique pas lequel de ses titres est le film. Vérifiez-le dans Importation manuelle.",

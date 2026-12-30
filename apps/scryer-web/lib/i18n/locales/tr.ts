@@ -15747,9 +15747,6 @@ const tr: LocaleDictionary = {
   "filterBuilder.choose": "Seçin",
   "savedFilters.skippedHere": "Burada uygulanmayan koşullar: {{count}}",
   "savedFilters.savedOn": "Kaydedildiği sayfa: {{page}}",
-  "savedFilters.pageMovieFiles": "Filmler · Dosyalar",
-  "savedFilters.pageSeriesFiles": "Diziler · Dosyalar",
-  "savedFilters.pageAnimeFiles": "Anime · Dosyalar",
   "savedFilters.defaultFor": "Varsayılan olduğu yer:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Disk, başlıklarından hangisinin film olduğunu belirtmiyor. Elle içe aktarmada inceleyin.",

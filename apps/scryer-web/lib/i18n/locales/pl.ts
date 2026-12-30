@@ -16134,9 +16134,6 @@ const pl: LocaleDictionary = {
   "savedFilters.skippedHere":
     "Warunki, które tu nie mają zastosowania: {{count}}",
   "savedFilters.savedOn": "Zapisany na stronie {{page}}",
-  "savedFilters.pageMovieFiles": "Filmy · Pliki",
-  "savedFilters.pageSeriesFiles": "Seriale · Pliki",
-  "savedFilters.pageAnimeFiles": "Anime · Pliki",
   "savedFilters.defaultFor": "Domyślny na:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Płyta nie wskazuje, który z jej tytułów jest filmem. Przejrzyj ją w Imporcie ręcznym.",

@@ -16165,9 +16165,6 @@ const ru: LocaleDictionary = {
   "savedFilters.skippedHere":
     "Условия, которые здесь не применяются: {{count}}",
   "savedFilters.savedOn": "Сохранено на странице «{{page}}»",
-  "savedFilters.pageMovieFiles": "Фильмы · Файлы",
-  "savedFilters.pageSeriesFiles": "Сериалы · Файлы",
-  "savedFilters.pageAnimeFiles": "Аниме · Файлы",
   "savedFilters.defaultFor": "По умолчанию на:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Диск не указывает, какой из его тайтлов является фильмом. Проверьте его в разделе «Ручной импорт».",

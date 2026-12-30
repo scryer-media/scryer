@@ -21,10 +21,7 @@ import {
 import { librariesQuery } from "@/lib/graphql/queries";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { useLibraryFilesSavedFilters } from "@/lib/hooks/use-library-files-saved-filters";
-import {
-  savedFilterFilesScopeForFacet,
-  setActiveSavedFilterId,
-} from "@/lib/hooks/use-saved-filters";
+import { setActiveSavedFilterId } from "@/lib/hooks/use-saved-filters";
 import type { LibraryRecord } from "@/lib/types";
 import type {
   LibraryFilesTitle,
@@ -219,7 +216,6 @@ function LibraryFiles({
     [searchParams],
   );
   const savedFilters = useLibraryFilesSavedFilters({
-    scope: savedFilterFilesScopeForFacet(facet.id),
     state,
     changeState,
     named,

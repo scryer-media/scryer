@@ -15591,9 +15591,6 @@ const ko: LocaleDictionary = {
   "filterBuilder.choose": "선택",
   "savedFilters.skippedHere": "여기에 적용되지 않는 조건: {{count}}",
   "savedFilters.savedOn": "{{page}}에서 저장됨",
-  "savedFilters.pageMovieFiles": "영화 · 파일",
-  "savedFilters.pageSeriesFiles": "시리즈 · 파일",
-  "savedFilters.pageAnimeFiles": "애니메이션 · 파일",
   "savedFilters.defaultFor": "기본값으로 쓰는 곳:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "디스크가 어느 타이틀이 본편인지 알려 주지 않습니다. 수동 가져오기에서 확인하세요.",

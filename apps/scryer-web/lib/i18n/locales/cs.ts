@@ -15805,9 +15805,6 @@ const cs: LocaleDictionary = {
   "filterBuilder.choose": "Vyberte",
   "savedFilters.skippedHere": "Podmínky, které zde neplatí: {{count}}",
   "savedFilters.savedOn": "Uloženo na stránce {{page}}",
-  "savedFilters.pageMovieFiles": "Filmy · Soubory",
-  "savedFilters.pageSeriesFiles": "Seriály · Soubory",
-  "savedFilters.pageAnimeFiles": "Anime · Soubory",
   "savedFilters.defaultFor": "Výchozí na:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Disk neuvádí, který z jeho titulů je film. Zkontrolujte jej v Ručním importu.",

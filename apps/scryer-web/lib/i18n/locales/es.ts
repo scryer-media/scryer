@@ -16270,9 +16270,6 @@ const es: LocaleDictionary = {
   "filterBuilder.choose": "Elegir",
   "savedFilters.skippedHere": "Condiciones que no se aplican aquí: {{count}}",
   "savedFilters.savedOn": "Guardado en {{page}}",
-  "savedFilters.pageMovieFiles": "Películas · Archivos",
-  "savedFilters.pageSeriesFiles": "Series · Archivos",
-  "savedFilters.pageAnimeFiles": "Anime · Archivos",
   "savedFilters.defaultFor": "Predeterminado en:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "El disco no indica cuál de sus títulos es la película. Revísalo en Importar manualmente.",

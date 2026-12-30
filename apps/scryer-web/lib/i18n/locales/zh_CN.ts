@@ -14369,9 +14369,6 @@ const zh_CN: LocaleDictionary = {
   "filterBuilder.choose": "选择",
   "savedFilters.skippedHere": "此处不适用的条件：{{count}}",
   "savedFilters.savedOn": "保存于{{page}}",
-  "savedFilters.pageMovieFiles": "电影 · 文件",
-  "savedFilters.pageSeriesFiles": "剧集 · 文件",
-  "savedFilters.pageAnimeFiles": "动漫 · 文件",
   "savedFilters.defaultFor": "默认用于：",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "光盘没有说明哪个标题是正片。请在手动导入中检查。",

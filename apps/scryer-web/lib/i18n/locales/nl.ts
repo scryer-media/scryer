@@ -16062,9 +16062,6 @@ const nl: LocaleDictionary = {
   "filterBuilder.choose": "Kiezen",
   "savedFilters.skippedHere": "Voorwaarden die hier niet gelden: {{count}}",
   "savedFilters.savedOn": "Opgeslagen op {{page}}",
-  "savedFilters.pageMovieFiles": "Films · Bestanden",
-  "savedFilters.pageSeriesFiles": "Series · Bestanden",
-  "savedFilters.pageAnimeFiles": "Anime · Bestanden",
   "savedFilters.defaultFor": "Standaard op:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "De schijf geeft niet aan welke van zijn titels de film is. Controleer hem in Handmatige import.",

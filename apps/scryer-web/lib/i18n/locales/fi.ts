@@ -15954,9 +15954,6 @@ const fi: LocaleDictionary = {
   "filterBuilder.choose": "Valitse",
   "savedFilters.skippedHere": "Ehdot, jotka eivät päde täällä: {{count}}",
   "savedFilters.savedOn": "Tallennettu sivulla {{page}}",
-  "savedFilters.pageMovieFiles": "Elokuvat · Tiedostot",
-  "savedFilters.pageSeriesFiles": "Sarjat · Tiedostot",
-  "savedFilters.pageAnimeFiles": "Anime · Tiedostot",
   "savedFilters.defaultFor": "Oletuksena:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Levy ei kerro, mikä sen nimikkeistä on elokuva. Tarkista se Manuaalisessa tuonnissa.",

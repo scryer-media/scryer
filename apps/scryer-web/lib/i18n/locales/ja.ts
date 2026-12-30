@@ -15994,9 +15994,6 @@ const ja: LocaleDictionary = {
   "filterBuilder.choose": "選択",
   "savedFilters.skippedHere": "ここでは適用されない条件: {{count}}",
   "savedFilters.savedOn": "{{page}} で保存",
-  "savedFilters.pageMovieFiles": "映画 · ファイル",
-  "savedFilters.pageSeriesFiles": "シリーズ · ファイル",
-  "savedFilters.pageAnimeFiles": "アニメ · ファイル",
   "savedFilters.defaultFor": "既定にするページ:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "このディスクは、どのタイトルが本編かを示していません。手動インポートで確認してください。",

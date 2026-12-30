@@ -16037,9 +16037,6 @@ const uk: LocaleDictionary = {
   "filterBuilder.choose": "Вибрати",
   "savedFilters.skippedHere": "Умов, що тут не застосовуються: {{count}}",
   "savedFilters.savedOn": "Збережено на сторінці {{page}}",
-  "savedFilters.pageMovieFiles": "Фільми · Файли",
-  "savedFilters.pageSeriesFiles": "Серіали · Файли",
-  "savedFilters.pageAnimeFiles": "Аніме · Файли",
   "savedFilters.defaultFor": "Типовий на:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Диск не вказує, який із його тайтлів є фільмом. Перегляньте його в Ручному імпорті.",

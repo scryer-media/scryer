@@ -16026,9 +16026,6 @@ const hu: LocaleDictionary = {
   "filterBuilder.choose": "Válasszon",
   "savedFilters.skippedHere": "Itt nem érvényes feltételek: {{count}}",
   "savedFilters.savedOn": "Mentve itt: {{page}}",
-  "savedFilters.pageMovieFiles": "Filmek · Fájlok",
-  "savedFilters.pageSeriesFiles": "Sorozatok · Fájlok",
-  "savedFilters.pageAnimeFiles": "Anime · Fájlok",
   "savedFilters.defaultFor": "Alapértelmezett itt:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "A lemez nem jelzi, hogy melyik címe a film. Ellenőrizze a Kézi importálásban.",

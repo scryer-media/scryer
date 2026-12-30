@@ -16020,9 +16020,6 @@ const sr: LocaleDictionary = {
   "filterBuilder.choose": "Изаберите",
   "savedFilters.skippedHere": "Услови који се овде не примењују: {{count}}",
   "savedFilters.savedOn": "Сачувано на: {{page}}",
-  "savedFilters.pageMovieFiles": "Филмови · Датотеке",
-  "savedFilters.pageSeriesFiles": "Серије · Датотеке",
-  "savedFilters.pageAnimeFiles": "Аниме · Датотеке",
   "savedFilters.defaultFor": "Подразумевано на:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Диск не наводи који од његових наслова је филм. Прегледајте га у Ручном увозу.",

@@ -16023,9 +16023,6 @@ const nb: LocaleDictionary = {
   "filterBuilder.choose": "Velg",
   "savedFilters.skippedHere": "Betingelser som ikke gjelder her: {{count}}",
   "savedFilters.savedOn": "Lagret på {{page}}",
-  "savedFilters.pageMovieFiles": "Filmer · Filer",
-  "savedFilters.pageSeriesFiles": "Serier · Filer",
-  "savedFilters.pageAnimeFiles": "Anime · Filer",
   "savedFilters.defaultFor": "Standard på:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Disken sier ikke hvilken av titlene som er filmen. Gå gjennom den i Manuell import.",

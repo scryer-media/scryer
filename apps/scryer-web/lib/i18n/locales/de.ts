@@ -16213,9 +16213,6 @@ const de: LocaleDictionary = {
   "filterBuilder.choose": "Auswählen",
   "savedFilters.skippedHere": "Bedingungen, die hier nicht gelten: {{count}}",
   "savedFilters.savedOn": "Gespeichert unter {{page}}",
-  "savedFilters.pageMovieFiles": "Filme · Dateien",
-  "savedFilters.pageSeriesFiles": "Serien · Dateien",
-  "savedFilters.pageAnimeFiles": "Anime · Dateien",
   "savedFilters.defaultFor": "Standard auf:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Die Disc gibt nicht an, welcher ihrer Titel der Film ist. Prüfen Sie sie im Manuellen Import.",

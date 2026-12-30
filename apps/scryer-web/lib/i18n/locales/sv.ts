@@ -16052,9 +16052,6 @@ const sv: LocaleDictionary = {
   "filterBuilder.choose": "Välj",
   "savedFilters.skippedHere": "Villkor som inte gäller här: {{count}}",
   "savedFilters.savedOn": "Sparat på {{page}}",
-  "savedFilters.pageMovieFiles": "Filmer · Filer",
-  "savedFilters.pageSeriesFiles": "Serier · Filer",
-  "savedFilters.pageAnimeFiles": "Anime · Filer",
   "savedFilters.defaultFor": "Standard på:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Skivan anger inte vilken av dess titlar som är filmen. Granska den i Manuell import.",

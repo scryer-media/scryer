@@ -6,7 +6,7 @@ import type {
   LibraryFileSort,
   LibraryFileSortDirection,
 } from "../types/library-files.ts";
-import type { SavedFilterRecord, SavedFilterScope } from "../types/settings.ts";
+import type { SavedFilterRecord } from "../types/settings.ts";
 import { filterRecord, filterStrings } from "./catalog-filter-persistence.ts";
 import {
   changeLibraryFilesState,
@@ -114,19 +114,17 @@ export function applyLibraryFilesConditions(
  * address already names what to show or the filter cannot be read.
  */
 export function libraryFilesOpeningFilter({
-  scope,
   named,
   items,
   readable,
 }: {
-  scope: SavedFilterScope;
   named: boolean;
   items: readonly SavedFilterRecord[];
   readable: (item: SavedFilterRecord) => boolean;
 }): SavedFilterRecord | null {
   if (named) return null;
   return (
-    items.find((item) => item.defaultFor.includes(scope) && readable(item)) ??
+    items.find((item) => item.defaultFor.includes("FILES") && readable(item)) ??
     null
   );
 }

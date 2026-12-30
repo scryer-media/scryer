@@ -14389,9 +14389,6 @@ const zh_HK: LocaleDictionary = {
   "filterBuilder.choose": "選擇",
   "savedFilters.skippedHere": "此處不適用的條件：{{count}}",
   "savedFilters.savedOn": "儲存於{{page}}",
-  "savedFilters.pageMovieFiles": "電影 · 檔案",
-  "savedFilters.pageSeriesFiles": "劇集 · 檔案",
-  "savedFilters.pageAnimeFiles": "動漫 · 檔案",
   "savedFilters.defaultFor": "預設用於：",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "光碟沒有說明哪個標題是正片。請在手動導入中檢查。",
