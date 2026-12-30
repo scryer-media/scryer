@@ -92,8 +92,13 @@ impl AdultLeftOut {
 /// person who is not shown adult titles does not see one the gateway marks
 /// adult, nor one it has not answered for, unless that one is a title in a
 /// library they can see, which `in_visible_library` tells by title id.
+///
+/// An entry the gateway could not match is never asked about, so it would stay
+/// unanswered for good. Someone who `manages_lists` sees it, since they are the
+/// one who can act on it; it stays hidden from everyone else.
 pub(crate) fn rows_shown_with(
     adult_titles: AdultTitles,
+    manages_lists: bool,
     mut rows: Vec<ListMembership>,
     in_visible_library: impl Fn(&str) -> bool,
 ) -> Vec<ListMembership> {
@@ -102,9 +107,18 @@ pub(crate) fn rows_shown_with(
             row.is_adult
                 .is_some_and(|is_adult| adult_titles.shows(is_adult))
                 || row.title_id.as_deref().is_some_and(&in_visible_library)
+                || (manages_lists && never_answered(row))
         });
     }
     rows
+}
+
+/// Whether `row` has no adult answer and, naming no gateway title, cannot get
+/// one while it stays unmatched.
+fn never_answered(row: &ListMembership) -> bool {
+    row.state == ListMembershipState::Unresolved
+        && row.smg_title_id.is_none()
+        && row.is_adult.is_none()
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

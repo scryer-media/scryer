@@ -572,7 +572,7 @@ fn same_source(left: &ListSubscription, right: &ClassifiedSource) -> bool {
 }
 
 impl AppUseCase {
-    async fn can_manage_lists(&self, actor: &User) -> AppResult<bool> {
+    pub(super) async fn can_manage_lists(&self, actor: &User) -> AppResult<bool> {
         match self
             .require_app_permission(actor, AppPermission::ManageLists)
             .await
@@ -809,7 +809,9 @@ impl AppUseCase {
             .collect::<HashMap<_, _>>();
         let viewable = self.viewable_library_ids(actor).await?;
         let rows = visible_memberships(&subscription, rows, &title_libraries, &viewable);
-        let rows = rows_shown_with(self.adult_titles_for(actor).await?, rows, |title_id| {
+        let adult_titles = self.adult_titles_for(actor).await?;
+        let manages_lists = self.can_manage_lists(actor).await?;
+        let rows = rows_shown_with(adult_titles, manages_lists, rows, |title_id| {
             title_libraries
                 .get(title_id)
                 .is_some_and(|library_id| viewable.contains(library_id))
