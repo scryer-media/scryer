@@ -17613,7 +17613,6 @@ const pt_BR: LocaleDictionary = {
   "settings.groups.descriptionLabel": "Descrição",
   "settings.groups.allLibraries": "Todas as bibliotecas, incluindo as novas",
   "settings.groups.members": "Membros",
-  "settings.groups.memberCount": "Membros: {{count}}",
   "settings.groups.membersTitle": "Membros de {{name}}",
   "settings.groups.noMembers": "Nenhum membro.",
   "settings.groups.membersMore": "Mostrando {{shown}} de {{total}} membros.",
@@ -17627,7 +17626,8 @@ const pt_BR: LocaleDictionary = {
   "settings.groups.summaryApp": "Aplicativo: {{permissions}}",
   "settings.groups.summaryAllLibraries":
     "Todas as bibliotecas: {{permissions}}",
-  "settings.groups.summaryLibraries": "Bibliotecas escolhidas: {{count}}",
+  "settings.groups.summaryLibraries":
+    "Adiciona permissões nas bibliotecas escolhidas ({{count}})",
   "settings.groups.summaryNone": "Nenhuma permissão",
   "settings.groups.deleteConfirm":
     "Excluir {{name}}? Os membros ({{count}}) perdem as permissões que ele dá. As permissões das próprias contas continuam.",

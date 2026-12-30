@@ -17757,7 +17757,6 @@ const ro: LocaleDictionary = {
   "settings.groups.descriptionLabel": "Descriere",
   "settings.groups.allLibraries": "Toate bibliotecile, inclusiv cele noi",
   "settings.groups.members": "Membri",
-  "settings.groups.memberCount": "Membri: {{count}}",
   "settings.groups.membersTitle": "Membrii grupului {{name}}",
   "settings.groups.noMembers": "Niciun membru.",
   "settings.groups.membersMore": "Se afișează {{shown}} din {{total}} membri.",
@@ -17770,7 +17769,8 @@ const ro: LocaleDictionary = {
   "settings.groups.userGroups": "Grupuri",
   "settings.groups.summaryApp": "Aplicație: {{permissions}}",
   "settings.groups.summaryAllLibraries": "Toate bibliotecile: {{permissions}}",
-  "settings.groups.summaryLibraries": "Biblioteci alese: {{count}}",
+  "settings.groups.summaryLibraries":
+    "Adaugă permisiuni în bibliotecile alese ({{count}})",
   "settings.groups.summaryNone": "Nicio permisiune",
   "settings.groups.deleteConfirm":
     "Ștergi {{name}}? Membrii săi ({{count}}) pierd permisiunile pe care le oferă. Permisiunile propriilor conturi rămân.",

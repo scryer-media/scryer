@@ -628,9 +628,7 @@ export function PermissionGroupsPanel({
                   data-label={t("settings.groups.members")}
                   className="align-middle"
                 >
-                  {t("settings.groups.memberCount", {
-                    count: entry.memberCount,
-                  })}
+                  {entry.memberCount}
                 </TableCell>
                 <TableActionsCell className="text-right">
                   <div className="flex justify-end gap-1">

@@ -17156,7 +17156,6 @@ const tr: LocaleDictionary = {
   "settings.groups.descriptionLabel": "Açıklama",
   "settings.groups.allLibraries": "Yeni olanlar dahil tüm kütüphaneler",
   "settings.groups.members": "Üyeler",
-  "settings.groups.memberCount": "Üyeler: {{count}}",
   "settings.groups.membersTitle": "{{name}} üyeleri",
   "settings.groups.noMembers": "Üye yok.",
   "settings.groups.membersMore":
@@ -17171,7 +17170,8 @@ const tr: LocaleDictionary = {
   "settings.groups.userGroups": "Gruplar",
   "settings.groups.summaryApp": "Uygulama: {{permissions}}",
   "settings.groups.summaryAllLibraries": "Tüm kütüphaneler: {{permissions}}",
-  "settings.groups.summaryLibraries": "Seçilen kütüphaneler: {{count}}",
+  "settings.groups.summaryLibraries":
+    "Seçilen kütüphanelerde izin ekler ({{count}})",
   "settings.groups.summaryNone": "İzin yok",
   "settings.groups.deleteConfirm":
     "{{name}} silinsin mi? Üyeleri ({{count}}) bu grubun verdiği izinleri kaybeder. Kendi hesaplarındaki izinler kalır.",

@@ -209,7 +209,10 @@ function UserGroupsEditor({
         options={options}
         selectedValues={manual}
         onSelectedValuesChange={onChange}
-        triggerLabel={t("settings.groups.userGroups")}
+        triggerLabel={`${t("settings.groups.userGroups")}: ${t(
+          "title.catalogFilters.selectedCount",
+          { count: manual.length },
+        )}`}
         placeholder={t("settings.groups.userGroups")}
         disabled={disabled || options.length === 0}
       />
@@ -650,7 +653,6 @@ export function SettingsUsersSection({
                               selectedLibraryPermissions={libraryDrafts}
                               disabled={permissionControlsDisabled}
                               showSelectAll
-                              className="xl:grid-cols-2"
                               onAppChange={(nextPermissions) => {
                                 if (!canManagePermissions) return;
                                 updateUserAppPermissionDraft(

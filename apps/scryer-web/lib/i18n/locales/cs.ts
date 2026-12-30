@@ -17213,7 +17213,6 @@ const cs: LocaleDictionary = {
   "settings.groups.descriptionLabel": "Popis",
   "settings.groups.allLibraries": "Všechny knihovny, včetně nových",
   "settings.groups.members": "Členové",
-  "settings.groups.memberCount": "Členové: {{count}}",
   "settings.groups.membersTitle": "Členové skupiny {{name}}",
   "settings.groups.noMembers": "Žádní členové.",
   "settings.groups.membersMore": "Zobrazeno {{shown}} z {{total}} členů.",
@@ -17226,7 +17225,8 @@ const cs: LocaleDictionary = {
   "settings.groups.userGroups": "Skupiny",
   "settings.groups.summaryApp": "Aplikace: {{permissions}}",
   "settings.groups.summaryAllLibraries": "Všechny knihovny: {{permissions}}",
-  "settings.groups.summaryLibraries": "Vybrané knihovny: {{count}}",
+  "settings.groups.summaryLibraries":
+    "Přidává oprávnění ve vybraných knihovnách ({{count}})",
   "settings.groups.summaryNone": "Žádná oprávnění",
   "settings.groups.deleteConfirm":
     "Smazat {{name}}? Její členové ({{count}}) přijdou o oprávnění, která jim dává. Oprávnění na jejich vlastních účtech zůstanou.",

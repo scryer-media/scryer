@@ -17453,7 +17453,6 @@ const uk: LocaleDictionary = {
   "settings.groups.descriptionLabel": "Опис",
   "settings.groups.allLibraries": "Усі бібліотеки, зокрема нові",
   "settings.groups.members": "Учасники",
-  "settings.groups.memberCount": "Учасників: {{count}}",
   "settings.groups.membersTitle": "Учасники групи {{name}}",
   "settings.groups.noMembers": "Немає учасників.",
   "settings.groups.membersMore": "Показано учасників: {{shown}} з {{total}}.",
@@ -17466,7 +17465,8 @@ const uk: LocaleDictionary = {
   "settings.groups.userGroups": "Групи",
   "settings.groups.summaryApp": "Застосунок: {{permissions}}",
   "settings.groups.summaryAllLibraries": "Усі бібліотеки: {{permissions}}",
-  "settings.groups.summaryLibraries": "Вибрані бібліотеки: {{count}}",
+  "settings.groups.summaryLibraries":
+    "Додає дозволи у вибраних бібліотеках ({{count}})",
   "settings.groups.summaryNone": "Немає дозволів",
   "settings.groups.deleteConfirm":
     "Видалити {{name}}? Її учасники ({{count}}) втратять дозволи, які вона надає. Дозволи їхніх власних облікових записів залишаться.",

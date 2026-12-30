@@ -17093,7 +17093,6 @@ const en: LocaleDictionary = {
   "settings.groups.descriptionLabel": "Description",
   "settings.groups.allLibraries": "All libraries, including new ones",
   "settings.groups.members": "Members",
-  "settings.groups.memberCount": "Members: {{count}}",
   "settings.groups.membersTitle": "Members of {{name}}",
   "settings.groups.noMembers": "No members.",
   "settings.groups.membersMore": "Showing {{shown}} of {{total}} members.",
@@ -17106,7 +17105,8 @@ const en: LocaleDictionary = {
   "settings.groups.userGroups": "Groups",
   "settings.groups.summaryApp": "App: {{permissions}}",
   "settings.groups.summaryAllLibraries": "All libraries: {{permissions}}",
-  "settings.groups.summaryLibraries": "Chosen libraries: {{count}}",
+  "settings.groups.summaryLibraries":
+    "Adds permissions in chosen libraries ({{count}})",
   "settings.groups.summaryNone": "No permissions",
   "settings.groups.deleteConfirm":
     "Delete {{name}}? Its members ({{count}}) lose the permissions it gives them. Permissions on their own accounts stay.",

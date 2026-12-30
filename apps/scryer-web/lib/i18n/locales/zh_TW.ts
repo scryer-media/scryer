@@ -15717,7 +15717,6 @@ const zh_TW: LocaleDictionary = {
   "settings.groups.descriptionLabel": "說明",
   "settings.groups.allLibraries": "所有媒體庫，包含新建立的媒體庫",
   "settings.groups.members": "成員",
-  "settings.groups.memberCount": "成員：{{count}}",
   "settings.groups.membersTitle": "{{name}} 的成員",
   "settings.groups.noMembers": "沒有成員。",
   "settings.groups.membersMore": "正在顯示 {{total}} 位成員中的 {{shown}} 位。",
@@ -15729,7 +15728,7 @@ const zh_TW: LocaleDictionary = {
   "settings.groups.userGroups": "群組",
   "settings.groups.summaryApp": "應用程式：{{permissions}}",
   "settings.groups.summaryAllLibraries": "所有媒體庫：{{permissions}}",
-  "settings.groups.summaryLibraries": "已選媒體庫：{{count}}",
+  "settings.groups.summaryLibraries": "在已選媒體庫（{{count}}）中加入權限",
   "settings.groups.summaryNone": "沒有權限",
   "settings.groups.deleteConfirm":
     "要刪除 {{name}} 嗎？其成員（{{count}}）將失去此群組授予的權限。他們自己帳戶上的權限會保留。",

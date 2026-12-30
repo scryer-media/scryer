@@ -17407,7 +17407,6 @@ const da: LocaleDictionary = {
   "settings.groups.descriptionLabel": "Beskrivelse",
   "settings.groups.allLibraries": "Alle biblioteker, også nye",
   "settings.groups.members": "Medlemmer",
-  "settings.groups.memberCount": "Medlemmer: {{count}}",
   "settings.groups.membersTitle": "Medlemmer af {{name}}",
   "settings.groups.noMembers": "Ingen medlemmer.",
   "settings.groups.membersMore": "Viser {{shown}} af {{total}} medlemmer.",
@@ -17420,7 +17419,8 @@ const da: LocaleDictionary = {
   "settings.groups.userGroups": "Grupper",
   "settings.groups.summaryApp": "App: {{permissions}}",
   "settings.groups.summaryAllLibraries": "Alle biblioteker: {{permissions}}",
-  "settings.groups.summaryLibraries": "Valgte biblioteker: {{count}}",
+  "settings.groups.summaryLibraries":
+    "Tilføjer tilladelser i valgte biblioteker ({{count}})",
   "settings.groups.summaryNone": "Ingen tilladelser",
   "settings.groups.deleteConfirm":
     "Slet {{name}}? Medlemmerne ({{count}}) mister de tilladelser, gruppen giver dem. Tilladelser på deres egne konti bevares.",

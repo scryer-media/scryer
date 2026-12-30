@@ -17503,7 +17503,6 @@ const nl: LocaleDictionary = {
   "settings.groups.descriptionLabel": "Beschrijving",
   "settings.groups.allLibraries": "Alle bibliotheken, ook nieuwe",
   "settings.groups.members": "Leden",
-  "settings.groups.memberCount": "Leden: {{count}}",
   "settings.groups.membersTitle": "Leden van {{name}}",
   "settings.groups.noMembers": "Geen leden.",
   "settings.groups.membersMore": "{{shown}} van {{total}} leden weergegeven.",
@@ -17516,7 +17515,8 @@ const nl: LocaleDictionary = {
   "settings.groups.userGroups": "Groepen",
   "settings.groups.summaryApp": "App: {{permissions}}",
   "settings.groups.summaryAllLibraries": "Alle bibliotheken: {{permissions}}",
-  "settings.groups.summaryLibraries": "Gekozen bibliotheken: {{count}}",
+  "settings.groups.summaryLibraries":
+    "Voegt rechten toe in gekozen bibliotheken ({{count}})",
   "settings.groups.summaryNone": "Geen rechten",
   "settings.groups.deleteConfirm":
     "{{name}} verwijderen? De leden ({{count}}) verliezen de rechten die deze groep hun geeft. Rechten op hun eigen accounts blijven.",

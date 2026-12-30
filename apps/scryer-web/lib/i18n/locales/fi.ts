@@ -17386,7 +17386,6 @@ const fi: LocaleDictionary = {
   "settings.groups.descriptionLabel": "Kuvaus",
   "settings.groups.allLibraries": "Kaikki kirjastot, myös uudet",
   "settings.groups.members": "Jäsenet",
-  "settings.groups.memberCount": "Jäseniä: {{count}}",
   "settings.groups.membersTitle": "Ryhmän {{name}} jäsenet",
   "settings.groups.noMembers": "Ei jäseniä.",
   "settings.groups.membersMore": "Näytetään {{shown}}/{{total}} jäsentä.",
@@ -17399,7 +17398,8 @@ const fi: LocaleDictionary = {
   "settings.groups.userGroups": "Ryhmät",
   "settings.groups.summaryApp": "Sovellus: {{permissions}}",
   "settings.groups.summaryAllLibraries": "Kaikki kirjastot: {{permissions}}",
-  "settings.groups.summaryLibraries": "Valitut kirjastot: {{count}}",
+  "settings.groups.summaryLibraries":
+    "Lisää oikeuksia valituissa kirjastoissa ({{count}})",
   "settings.groups.summaryNone": "Ei oikeuksia",
   "settings.groups.deleteConfirm":
     "Poistetaanko {{name}}? Sen jäsenet ({{count}}) menettävät ryhmän antamat oikeudet. Heidän omien tiliensä oikeudet säilyvät.",

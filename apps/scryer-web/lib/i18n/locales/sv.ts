@@ -17465,7 +17465,6 @@ const sv: LocaleDictionary = {
   "settings.groups.descriptionLabel": "Beskrivning",
   "settings.groups.allLibraries": "Alla bibliotek, även nya",
   "settings.groups.members": "Medlemmar",
-  "settings.groups.memberCount": "Medlemmar: {{count}}",
   "settings.groups.membersTitle": "Medlemmar i {{name}}",
   "settings.groups.noMembers": "Inga medlemmar.",
   "settings.groups.membersMore": "Visar {{shown}} av {{total}} medlemmar.",
@@ -17478,7 +17477,8 @@ const sv: LocaleDictionary = {
   "settings.groups.userGroups": "Grupper",
   "settings.groups.summaryApp": "App: {{permissions}}",
   "settings.groups.summaryAllLibraries": "Alla bibliotek: {{permissions}}",
-  "settings.groups.summaryLibraries": "Valda bibliotek: {{count}}",
+  "settings.groups.summaryLibraries":
+    "Lägger till behörigheter i valda bibliotek ({{count}})",
   "settings.groups.summaryNone": "Inga behörigheter",
   "settings.groups.deleteConfirm":
     "Ta bort {{name}}? Medlemmarna ({{count}}) förlorar de behörigheter gruppen ger dem. Behörigheter på deras egna konton finns kvar.",

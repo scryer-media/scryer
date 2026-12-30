@@ -16999,7 +16999,6 @@ const ko: LocaleDictionary = {
   "settings.groups.descriptionLabel": "설명",
   "settings.groups.allLibraries": "새 라이브러리를 포함한 모든 라이브러리",
   "settings.groups.members": "구성원",
-  "settings.groups.memberCount": "구성원: {{count}}",
   "settings.groups.membersTitle": "{{name}} 구성원",
   "settings.groups.noMembers": "구성원이 없습니다.",
   "settings.groups.membersMore":
@@ -17013,7 +17012,8 @@ const ko: LocaleDictionary = {
   "settings.groups.userGroups": "그룹",
   "settings.groups.summaryApp": "앱: {{permissions}}",
   "settings.groups.summaryAllLibraries": "모든 라이브러리: {{permissions}}",
-  "settings.groups.summaryLibraries": "선택한 라이브러리: {{count}}",
+  "settings.groups.summaryLibraries":
+    "선택한 라이브러리({{count}})에 권한을 추가합니다",
   "settings.groups.summaryNone": "권한 없음",
   "settings.groups.deleteConfirm":
     "{{name}} 그룹을 삭제할까요? 구성원({{count}}명)은 이 그룹이 부여한 권한을 잃습니다. 각자 계정의 권한은 유지됩니다.",

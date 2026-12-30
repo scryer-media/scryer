@@ -17423,7 +17423,6 @@ const ja: LocaleDictionary = {
   "settings.groups.allLibraries":
     "すべてのライブラリ（新しいライブラリを含む）",
   "settings.groups.members": "メンバー",
-  "settings.groups.memberCount": "メンバー: {{count}}",
   "settings.groups.membersTitle": "{{name}} のメンバー",
   "settings.groups.noMembers": "メンバーはいません。",
   "settings.groups.membersMore":
@@ -17438,7 +17437,8 @@ const ja: LocaleDictionary = {
   "settings.groups.userGroups": "グループ",
   "settings.groups.summaryApp": "アプリ: {{permissions}}",
   "settings.groups.summaryAllLibraries": "すべてのライブラリ: {{permissions}}",
-  "settings.groups.summaryLibraries": "選択したライブラリ: {{count}}",
+  "settings.groups.summaryLibraries":
+    "選択したライブラリ ({{count}}) に権限を追加します",
   "settings.groups.summaryNone": "権限なし",
   "settings.groups.deleteConfirm":
     "{{name}} を削除しますか？メンバー（{{count}} 人）はこのグループが与える権限を失います。各自のアカウントの権限はそのまま残ります。",

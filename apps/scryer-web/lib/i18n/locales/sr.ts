@@ -17425,7 +17425,6 @@ const sr: LocaleDictionary = {
   "settings.groups.descriptionLabel": "Опис",
   "settings.groups.allLibraries": "Све библиотеке, укључујући нове",
   "settings.groups.members": "Чланови",
-  "settings.groups.memberCount": "Чланови: {{count}}",
   "settings.groups.membersTitle": "Чланови групе {{name}}",
   "settings.groups.noMembers": "Нема чланова.",
   "settings.groups.membersMore": "Приказано је {{shown}} од {{total}} чланова.",
@@ -17438,7 +17437,8 @@ const sr: LocaleDictionary = {
   "settings.groups.userGroups": "Групе",
   "settings.groups.summaryApp": "Апликација: {{permissions}}",
   "settings.groups.summaryAllLibraries": "Све библиотеке: {{permissions}}",
-  "settings.groups.summaryLibraries": "Изабране библиотеке: {{count}}",
+  "settings.groups.summaryLibraries":
+    "Додаје дозволе у изабраним библиотекама ({{count}})",
   "settings.groups.summaryNone": "Нема дозвола",
   "settings.groups.deleteConfirm":
     "Обрисати {{name}}? Њени чланови ({{count}}) губе дозволе које им она даје. Дозволе њихових сопствених налога остају.",

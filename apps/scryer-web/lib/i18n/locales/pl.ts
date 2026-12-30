@@ -17560,7 +17560,6 @@ const pl: LocaleDictionary = {
   "settings.groups.descriptionLabel": "Opis",
   "settings.groups.allLibraries": "Wszystkie biblioteki, także nowe",
   "settings.groups.members": "Członkowie",
-  "settings.groups.memberCount": "Członkowie: {{count}}",
   "settings.groups.membersTitle": "Członkowie grupy {{name}}",
   "settings.groups.noMembers": "Brak członków.",
   "settings.groups.membersMore": "Wyświetlono {{shown}} z {{total}} członków.",
@@ -17574,7 +17573,8 @@ const pl: LocaleDictionary = {
   "settings.groups.summaryApp": "Aplikacja: {{permissions}}",
   "settings.groups.summaryAllLibraries":
     "Wszystkie biblioteki: {{permissions}}",
-  "settings.groups.summaryLibraries": "Wybrane biblioteki: {{count}}",
+  "settings.groups.summaryLibraries":
+    "Dodaje uprawnienia w wybranych bibliotekach ({{count}})",
   "settings.groups.summaryNone": "Brak uprawnień",
   "settings.groups.deleteConfirm":
     "Usunąć {{name}}? Jej członkowie ({{count}}) stracą uprawnienia, które im daje. Uprawnienia na ich własnych kontach pozostaną.",

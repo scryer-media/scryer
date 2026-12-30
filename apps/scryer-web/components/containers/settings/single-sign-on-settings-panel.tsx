@@ -489,7 +489,10 @@ export function SingleSignOnSettingsPanel() {
             onSelectedValuesChange={(values) =>
               update("startingGroupIds", values)
             }
-            triggerLabel={t("sso.startingGroups")}
+            triggerLabel={`${t("sso.startingGroups")}: ${t(
+              "title.catalogFilters.selectedCount",
+              { count: draft.startingGroupIds.length },
+            )}`}
             placeholder={t("sso.startingGroups")}
             disabled={locked || groupOptions.length === 0}
           />

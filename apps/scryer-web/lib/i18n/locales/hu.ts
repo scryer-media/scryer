@@ -17462,7 +17462,6 @@ const hu: LocaleDictionary = {
   "settings.groups.descriptionLabel": "Leírás",
   "settings.groups.allLibraries": "Minden könyvtár, az újakat is beleértve",
   "settings.groups.members": "Tagok",
-  "settings.groups.memberCount": "Tagok: {{count}}",
   "settings.groups.membersTitle": "{{name}} tagjai",
   "settings.groups.noMembers": "Nincsenek tagok.",
   "settings.groups.membersMore": "{{shown}} / {{total}} tag látható.",
@@ -17475,7 +17474,8 @@ const hu: LocaleDictionary = {
   "settings.groups.userGroups": "Csoportok",
   "settings.groups.summaryApp": "Alkalmazás: {{permissions}}",
   "settings.groups.summaryAllLibraries": "Minden könyvtár: {{permissions}}",
-  "settings.groups.summaryLibraries": "Kiválasztott könyvtárak: {{count}}",
+  "settings.groups.summaryLibraries":
+    "Jogosultságokat ad a kiválasztott könyvtárakban ({{count}})",
   "settings.groups.summaryNone": "Nincs jogosultság",
   "settings.groups.deleteConfirm":
     "Törlöd a(z) {{name}} csoportot? A tagjai ({{count}}) elveszítik az általa adott jogosultságokat. A saját fiókjuk jogosultságai megmaradnak.",

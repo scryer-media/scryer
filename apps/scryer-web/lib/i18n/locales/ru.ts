@@ -17593,7 +17593,6 @@ const ru: LocaleDictionary = {
   "settings.groups.descriptionLabel": "Описание",
   "settings.groups.allLibraries": "Все библиотеки, включая новые",
   "settings.groups.members": "Участники",
-  "settings.groups.memberCount": "Участников: {{count}}",
   "settings.groups.membersTitle": "Участники группы {{name}}",
   "settings.groups.noMembers": "Нет участников.",
   "settings.groups.membersMore": "Показано участников: {{shown}} из {{total}}.",
@@ -17606,7 +17605,8 @@ const ru: LocaleDictionary = {
   "settings.groups.userGroups": "Группы",
   "settings.groups.summaryApp": "Приложение: {{permissions}}",
   "settings.groups.summaryAllLibraries": "Все библиотеки: {{permissions}}",
-  "settings.groups.summaryLibraries": "Выбранные библиотеки: {{count}}",
+  "settings.groups.summaryLibraries":
+    "Добавляет права в выбранных библиотеках ({{count}})",
   "settings.groups.summaryNone": "Нет прав",
   "settings.groups.deleteConfirm":
     "Удалить {{name}}? Её участники ({{count}}) потеряют права, которые она даёт. Права их собственных учётных записей сохранятся.",

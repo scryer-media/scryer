@@ -17818,7 +17818,6 @@ const el: LocaleDictionary = {
   "settings.groups.descriptionLabel": "Περιγραφή",
   "settings.groups.allLibraries": "Όλες οι βιβλιοθήκες, και οι νέες",
   "settings.groups.members": "Μέλη",
-  "settings.groups.memberCount": "Μέλη: {{count}}",
   "settings.groups.membersTitle": "Μέλη της ομάδας {{name}}",
   "settings.groups.noMembers": "Κανένα μέλος.",
   "settings.groups.membersMore": "Εμφανίζονται {{shown}} από {{total}} μέλη.",
@@ -17831,7 +17830,8 @@ const el: LocaleDictionary = {
   "settings.groups.userGroups": "Ομάδες",
   "settings.groups.summaryApp": "Εφαρμογή: {{permissions}}",
   "settings.groups.summaryAllLibraries": "Όλες οι βιβλιοθήκες: {{permissions}}",
-  "settings.groups.summaryLibraries": "Επιλεγμένες βιβλιοθήκες: {{count}}",
+  "settings.groups.summaryLibraries":
+    "Προσθέτει δικαιώματα σε επιλεγμένες βιβλιοθήκες ({{count}})",
   "settings.groups.summaryNone": "Κανένα δικαίωμα",
   "settings.groups.deleteConfirm":
     "Διαγραφή της ομάδας {{name}}; Τα μέλη της ({{count}}) χάνουν τα δικαιώματα που τους δίνει. Τα δικαιώματα των δικών τους λογαριασμών παραμένουν.",

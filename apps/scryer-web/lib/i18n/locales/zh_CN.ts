@@ -15673,7 +15673,6 @@ const zh_CN: LocaleDictionary = {
   "settings.groups.descriptionLabel": "描述",
   "settings.groups.allLibraries": "所有媒体库，包括新建的媒体库",
   "settings.groups.members": "成员",
-  "settings.groups.memberCount": "成员：{{count}}",
   "settings.groups.membersTitle": "{{name}} 的成员",
   "settings.groups.noMembers": "没有成员。",
   "settings.groups.membersMore": "正在显示 {{total}} 名成员中的 {{shown}} 名。",
@@ -15686,7 +15685,7 @@ const zh_CN: LocaleDictionary = {
   "settings.groups.userGroups": "用户组",
   "settings.groups.summaryApp": "应用：{{permissions}}",
   "settings.groups.summaryAllLibraries": "所有媒体库：{{permissions}}",
-  "settings.groups.summaryLibraries": "所选媒体库：{{count}}",
+  "settings.groups.summaryLibraries": "在所选媒体库（{{count}}）中添加权限",
   "settings.groups.summaryNone": "无权限",
   "settings.groups.deleteConfirm":
     "要删除 {{name}} 吗？其成员（{{count}}）将失去该用户组授予的权限。他们自己账户上的权限保持不变。",

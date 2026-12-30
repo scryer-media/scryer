@@ -17660,7 +17660,6 @@ const it: LocaleDictionary = {
   "settings.groups.descriptionLabel": "Descrizione",
   "settings.groups.allLibraries": "Tutte le librerie, comprese le nuove",
   "settings.groups.members": "Membri",
-  "settings.groups.memberCount": "Membri: {{count}}",
   "settings.groups.membersTitle": "Membri di {{name}}",
   "settings.groups.noMembers": "Nessun membro.",
   "settings.groups.membersMore": "Mostrati {{shown}} membri su {{total}}.",
@@ -17673,7 +17672,8 @@ const it: LocaleDictionary = {
   "settings.groups.userGroups": "Gruppi",
   "settings.groups.summaryApp": "App: {{permissions}}",
   "settings.groups.summaryAllLibraries": "Tutte le librerie: {{permissions}}",
-  "settings.groups.summaryLibraries": "Librerie scelte: {{count}}",
+  "settings.groups.summaryLibraries":
+    "Aggiunge permessi nelle librerie scelte ({{count}})",
   "settings.groups.summaryNone": "Nessun permesso",
   "settings.groups.deleteConfirm":
     "Eliminare {{name}}? I suoi membri ({{count}}) perdono i permessi che dà loro. I permessi dei loro account restano.",

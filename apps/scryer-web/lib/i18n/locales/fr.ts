@@ -17792,7 +17792,6 @@ const fr: LocaleDictionary = {
   "settings.groups.allLibraries":
     "Toutes les bibliothèques, y compris les nouvelles",
   "settings.groups.members": "Membres",
-  "settings.groups.memberCount": "Membres : {{count}}",
   "settings.groups.membersTitle": "Membres de {{name}}",
   "settings.groups.noMembers": "Aucun membre.",
   "settings.groups.membersMore": "{{shown}} membres affichés sur {{total}}.",
@@ -17806,7 +17805,8 @@ const fr: LocaleDictionary = {
   "settings.groups.summaryApp": "Application : {{permissions}}",
   "settings.groups.summaryAllLibraries":
     "Toutes les bibliothèques : {{permissions}}",
-  "settings.groups.summaryLibraries": "Bibliothèques choisies : {{count}}",
+  "settings.groups.summaryLibraries":
+    "Ajoute des droits dans les bibliothèques choisies ({{count}})",
   "settings.groups.summaryNone": "Aucun droit",
   "settings.groups.deleteConfirm":
     "Supprimer {{name}} ? Ses membres ({{count}}) perdent les droits qu’il leur donne. Les droits de leurs propres comptes sont conservés.",
