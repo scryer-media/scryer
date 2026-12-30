@@ -483,7 +483,14 @@ function StandbyChip({
  * How far search has got with the item: its convergence, or, for a movie
  * automatic search is waiting on, the hold the overview shows in its place.
  */
-function WantedProgress({ item }: { item: WantedItem }) {
+function WantedProgress({
+  item,
+  asText = false,
+}: {
+  item: WantedItem;
+  /** Shows the hold as plain text, for a table column, not as a chip. */
+  asText?: boolean;
+}) {
   const t = useTranslate();
   // A missing row is a monitored scope with no file, so the hold applies.
   const hold = movieAvailabilityHold(item.movieAvailability, t, {
@@ -498,6 +505,27 @@ function WantedProgress({ item }: { item: WantedItem }) {
         indexersRouted={item.indexersRouted}
         recencyLane={item.recencyLane}
       />
+    );
+  }
+  if (asText) {
+    const details = [hold.dateLabel, hold.reasonLabel].filter(Boolean);
+    return (
+      <div
+        data-ui="wanted-item-availability"
+        data-status={hold.status}
+        title={t("settings.movieAvailability")}
+        className="text-left text-xs"
+      >
+        <div className="flex items-center gap-1.5 font-medium text-[var(--scry-warning-text)]">
+          <Clock className="h-3.5 w-3.5 shrink-0" />
+          {hold.statusLabel}
+        </div>
+        {details.map((detail) => (
+          <div key={detail} className="mt-0.5 text-muted-foreground">
+            {detail}
+          </div>
+        ))}
+      </div>
     );
   }
   return (
@@ -1180,7 +1208,7 @@ function WantedItemsCard({
                   <TableHead className="min-w-[96px] text-center">
                     {t("wanted.colStatus")}
                   </TableHead>
-                  <TableHead className="min-w-[128px] text-center">
+                  <TableHead className="min-w-[208px] text-center">
                     {t("wanted.colConvergence")}
                   </TableHead>
                   <TableHead className="min-w-[144px] text-center">
@@ -1274,7 +1302,7 @@ function WantedItemsCard({
                         {statusBadge(item.status, t)}
                       </TableCell>
                       <TableCell className="text-center">
-                        <WantedProgress item={item} />
+                        <WantedProgress item={item} asText />
                         <NoStandbyCandidates item={item} />
                       </TableCell>
                       <TableCell className="text-center text-xs">
