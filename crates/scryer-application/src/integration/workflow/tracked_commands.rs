@@ -2226,6 +2226,16 @@ pub(crate) async fn run_full_listing_for_tests(
 /// submission gets this long to show up once before "never listed" means gone.
 const NEVER_LISTED_SUBMISSION_GRACE_SECS: i64 = 60;
 
+/// How long a grab handed to another program may wait for its download.
+///
+/// A Blackhole client lists only finished downloads: until the program that
+/// took the NZB or torrent has finished, nothing of the grab is in the watch
+/// folder, and a listing without it says nothing. The short grace would call
+/// every such grab gone while it downloads, and the title would be grabbed
+/// again. This bound only ends a grab whose download never arrived, so its
+/// title can be searched for again; it is far longer than a download takes.
+const HANDED_OFF_SUBMISSION_GRACE_DAYS: i64 = 7;
+
 /// A job its client dropped before Scryer ever saw it is gone too.
 ///
 /// The prune above only knows jobs the tracker has tracked, and the tracker
@@ -2241,8 +2251,9 @@ async fn drop_submissions_never_listed_by_client(
     authoritative_client_ids: &HashSet<String>,
     excluded_client_types: &[&str],
 ) {
-    let created_before =
-        chrono::Utc::now() - chrono::Duration::seconds(NEVER_LISTED_SUBMISSION_GRACE_SECS);
+    let now = chrono::Utc::now();
+    let created_before = now - chrono::Duration::seconds(NEVER_LISTED_SUBMISSION_GRACE_SECS);
+    let handed_off_created_before = now - chrono::Duration::days(HANDED_OFF_SUBMISSION_GRACE_DAYS);
     let bindings = match app
         .services
         .workflow
@@ -2268,6 +2279,7 @@ async fn drop_submissions_never_listed_by_client(
         &listed_jobs,
         authoritative_client_ids,
         excluded_client_types,
+        handed_off_created_before,
     ) {
         drop_source_removed_from_client(app, &locator).await;
     }
@@ -2275,12 +2287,15 @@ async fn drop_submissions_never_listed_by_client(
 
 /// The never-observed bindings this listing is entitled to call gone: their
 /// client answered in full, its type is polled here, and the listing in hand
-/// does not carry the job after all.
+/// does not carry the job after all. A grab handed to another program is not
+/// expected in a listing until its download has finished, so it is called
+/// gone only when it was made before `handed_off_created_before`.
 fn never_listed_submission_locators(
     bindings: &[crate::DownloadClientBindingRecord],
     listed_jobs: &HashSet<(String, String)>,
     authoritative_client_ids: &HashSet<String>,
     excluded_client_types: &[&str],
+    handed_off_created_before: chrono::DateTime<chrono::Utc>,
 ) -> Vec<crate::ClientJobLocator> {
     bindings
         .iter()
@@ -2294,6 +2309,8 @@ fn never_listed_submission_locators(
                     excluded_client_types,
                 )
                 || listed_jobs.contains(&listed_job_key(client_id, item_id))
+                || (crate::download_handoff::client_type_is_handed_off(client_type)
+                    && binding.created_at >= handed_off_created_before)
             {
                 return None;
             }
@@ -5455,7 +5472,9 @@ mod ignored_submission_scope_release_tests {
 mod never_listed_submission_tests {
     use std::collections::HashSet;
 
-    use super::{listed_job_key, never_listed_submission_locators};
+    use super::{
+        HANDED_OFF_SUBMISSION_GRACE_DAYS, listed_job_key, never_listed_submission_locators,
+    };
     use crate::DownloadClientBindingRecord;
 
     fn binding(client_id: &str, client_type: &str, item_id: &str) -> DownloadClientBindingRecord {
@@ -5471,6 +5490,10 @@ mod never_listed_submission_tests {
         }
     }
 
+    fn week_ago() -> chrono::DateTime<chrono::Utc> {
+        chrono::Utc::now() - chrono::Duration::days(HANDED_OFF_SUBMISSION_GRACE_DAYS)
+    }
+
     fn clients(ids: &[&str]) -> HashSet<String> {
         ids.iter().map(|id| id.to_string()).collect()
     }
@@ -5482,6 +5505,7 @@ mod never_listed_submission_tests {
             &HashSet::new(),
             &clients(&["qbit"]),
             &[],
+            week_ago(),
         );
         assert_eq!(gone.len(), 1);
         assert_eq!(gone[0].client_id.as_deref(), Some("qbit"));
@@ -5506,8 +5530,43 @@ mod never_listed_submission_tests {
                 &listed,
                 &clients(&["qbit", "weaver"]),
                 &["weaver"],
+                week_ago(),
             )
             .is_empty()
         );
+    }
+
+    #[test]
+    fn a_handed_off_grab_waits_for_its_download() {
+        let waiting = [
+            binding("nzb-hole", "usenet-blackhole", "/hole/Release.nzb"),
+            binding("torrent-hole", "torrent-blackhole", "/hole/Release.torrent"),
+        ];
+        let answering = clients(&["nzb-hole", "torrent-hole"]);
+        // Still downloading in the other program: no listing carries it yet.
+        assert!(
+            never_listed_submission_locators(
+                &waiting,
+                &HashSet::new(),
+                &answering,
+                &[],
+                week_ago(),
+            )
+            .is_empty()
+        );
+
+        // A grab whose download never arrived is let go in the end.
+        let mut abandoned = waiting.to_vec();
+        for binding in &mut abandoned {
+            binding.created_at = week_ago() - chrono::Duration::seconds(1);
+        }
+        let gone = never_listed_submission_locators(
+            &abandoned,
+            &HashSet::new(),
+            &answering,
+            &[],
+            week_ago(),
+        );
+        assert_eq!(gone.len(), 2);
     }
 }

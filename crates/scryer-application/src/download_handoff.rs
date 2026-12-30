@@ -48,6 +48,11 @@ pub(crate) fn is_handed_off(job: &ClientJobLocator) -> bool {
     HandedOffClientKind::from_client_type(&job.client_type).is_some()
 }
 
+/// Whether a client of this stored type hands its downloads off.
+pub(crate) fn client_type_is_handed_off(client_type: &str) -> bool {
+    HandedOffClientKind::from_client_type(client_type).is_some()
+}
+
 /// The last component of a path the client reported. The client may run its
 /// paths with either separator, whatever this host uses.
 fn reported_file_name(item_id: &str) -> Option<&str> {
