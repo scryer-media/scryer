@@ -131,7 +131,11 @@ import {
   DISCOVERY_PANEL_PARAM,
   discoveryLookUpFacet,
 } from "@/lib/utils/discovery-target-keys";
-import { openedRequestState } from "@/lib/utils/own-request-state";
+import {
+  nextPanelLocationState,
+  openedRequestState,
+  requestsStepsBack,
+} from "@/lib/utils/own-request-state";
 
 /** One section opened as a full grid, paged by the container. */
 export type DiscoverySectionGridModel = {
@@ -2119,13 +2123,14 @@ export function DiscoveryView({
   // The trail is the walk; the cards are the titles seen along it.
   const [searchParams, setSearchParams] = useSearchParams();
   const { state: locationState } = useLocation();
+  const navigate = useNavigate();
   const panelParam = searchParams.get(DISCOVERY_PANEL_PARAM);
   const [panelCards, setPanelCards] = React.useState<
     ReadonlyMap<string, DiscoveryHomeCard>
   >(() => new Map());
   const [panelTrail, setPanelTrail] = React.useState<string[]>([]);
   const setPanelParam = React.useCallback(
-    (targetKey: string | null, replace: boolean) =>
+    (targetKey: string | null, replace: boolean, state: unknown = null) =>
       setSearchParams(
         (current) => {
           const next = new URLSearchParams(current);
@@ -2133,7 +2138,7 @@ export function DiscoveryView({
           else next.delete(DISCOVERY_PANEL_PARAM);
           return next;
         },
-        { replace },
+        { replace, state },
       ),
     [setSearchParams],
   );
@@ -2150,10 +2155,14 @@ export function DiscoveryView({
     },
     [rememberPanelCard, setPanelParam],
   );
+  // Back to Requests when the panel was opened there, however far the walk
+  // between titles went; otherwise the page stays.
+  const stepsBackToRequests = requestsStepsBack(locationState);
   const closePanel = React.useCallback(() => {
     setPanelTrail([]);
-    setPanelParam(null, true);
-  }, [setPanelParam]);
+    if (stepsBackToRequests === null) setPanelParam(null, true);
+    else void navigate(-stepsBackToRequests);
+  }, [navigate, setPanelParam, stepsBackToRequests]);
   const shownPanelCard = React.useMemo(() => {
     if (!panelParam) return null;
     for (const item of menuItemsByKey.values()) {
@@ -2197,7 +2206,11 @@ export function DiscoveryView({
         if (card) rememberPanelCard(card);
         // A title found by another of its ids goes by the key it answers with.
         if (card?.targetKey !== panelParam) {
-          setPanelParam(card?.targetKey ?? null, true);
+          setPanelParam(
+            card?.targetKey ?? null,
+            true,
+            card ? locationState : null,
+          );
         }
       });
     return () => {
@@ -2205,6 +2218,7 @@ export function DiscoveryView({
     };
   }, [
     client,
+    locationState,
     panelParam,
     panelSubjectKnown,
     rememberPanelCard,
@@ -2269,7 +2283,12 @@ export function DiscoveryView({
       onClose={closePanel}
       onBack={
         panelTrailIndex > 0
-          ? () => setPanelParam(panelTrail[panelTrailIndex - 1] ?? null, true)
+          ? () =>
+              setPanelParam(
+                panelTrail[panelTrailIndex - 1] ?? null,
+                true,
+                locationState,
+              )
           : undefined
       }
       onOpenRelated={(item) => {
@@ -2280,7 +2299,11 @@ export function DiscoveryView({
           ...panelTrail.slice(0, panelTrailIndex + 1),
           card.targetKey,
         ]);
-        setPanelParam(card.targetKey, false);
+        setPanelParam(
+          card.targetKey,
+          false,
+          nextPanelLocationState(locationState),
+        );
       }}
       canAddRelated={(item) => relatedFacetIn(item, manageableFacetSet)}
       canRequestRelated={(item) =>

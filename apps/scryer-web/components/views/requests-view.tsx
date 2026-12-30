@@ -1302,12 +1302,9 @@ export function RequestsView({
     request: MediaRequestRecord,
     targetKeys: string[],
   ) =>
-    openDiscoveryTitle(
-      request.facet,
-      targetKeys,
-      undefined,
-      liveRequestState(request),
-    );
+    openDiscoveryTitle(request.facet, targetKeys, undefined, {
+      state: liveRequestState(request),
+    });
 
   const requestMenuEntries = (request: MediaRequestRecord): ItemMenuEntry[] => {
     const disabled = actionRequestId !== null;

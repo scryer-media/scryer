@@ -131,6 +131,35 @@ export function openedRequestLocationState(request: OpenedRequest): {
   return { openedRequest: request };
 }
 
+/**
+ * Carried by each history entry of a title panel opened from Requests: how
+ * many entries back Requests is. Closing the panel goes there.
+ */
+type FromRequestsState = { requestsStepsBack: number };
+
+export function openedFromRequestsLocationState(): FromRequestsState {
+  return { requestsStepsBack: 1 };
+}
+
+/** Entries back to Requests; null when the panel was not opened there. */
+export function requestsStepsBack(locationState: unknown): number | null {
+  if (typeof locationState !== "object" || locationState === null) return null;
+  const { requestsStepsBack: steps } = locationState as Partial<
+    Record<keyof FromRequestsState, unknown>
+  >;
+  return typeof steps === "number" && Number.isInteger(steps) && steps > 0
+    ? steps
+    : null;
+}
+
+/** What the entry of the next title in the panel's walk carries. */
+export function nextPanelLocationState(
+  locationState: unknown,
+): FromRequestsState | null {
+  const steps = requestsStepsBack(locationState);
+  return steps === null ? null : { requestsStepsBack: steps + 1 };
+}
+
 function isOwnRequestState(value: unknown): value is OwnRequestState {
   return value === "PENDING" || value === "APPROVED" || value === "REJECTED";
 }

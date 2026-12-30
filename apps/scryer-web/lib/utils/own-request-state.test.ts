@@ -6,7 +6,10 @@ import {
   indexOwnRequests,
   liveRequestState,
   openedRequestLocationState,
+  nextPanelLocationState,
+  openedFromRequestsLocationState,
   openedRequestState,
+  requestsStepsBack,
   ownRequestPresentation,
   requestKeyForTargetKey,
   requestKeysForExternalIds,
@@ -130,4 +133,25 @@ test("an open request outranks an older declined one", () => {
     ]),
     { state: "PENDING", libraryIds: ["one"] },
   );
+});
+
+test("a title panel opened from Requests knows the way back through a walk", () => {
+  const opened = openedFromRequestsLocationState();
+  assert.equal(requestsStepsBack(opened), 1);
+  const second = nextPanelLocationState(opened);
+  assert.equal(requestsStepsBack(second), 2);
+  assert.equal(requestsStepsBack(nextPanelLocationState(second)), 3);
+
+  for (const elsewhere of [
+    null,
+    undefined,
+    "requests",
+    {},
+    { requestsStepsBack: 0 },
+    { requestsStepsBack: 1.5 },
+    { requestsStepsBack: "1" },
+  ]) {
+    assert.equal(requestsStepsBack(elsewhere), null);
+    assert.equal(nextPanelLocationState(elsewhere), null);
+  }
 });
