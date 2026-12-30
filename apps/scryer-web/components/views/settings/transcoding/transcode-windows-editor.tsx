@@ -50,19 +50,21 @@ function axisLabel(hour: number, format: UiDateTimeFormat): string {
 /**
  * The week as seven short day rows over a 24-hour axis, with the hours the
  * windows cover filled. Where no windows means any time, a schedule
- * without them has every day lightly filled. It only shows the schedule; the windows
- * table below edits it.
+ * without them has every day filled. While the schedule is paused the fill is
+ * grey. It only shows the schedule; the windows table below edits it.
  */
 function WeekChart({
   id,
   windows,
   format,
   emptyIsAnyTime,
+  paused,
 }: {
   id: string;
   windows: readonly TranscodeWindow[];
   format: UiDateTimeFormat;
   emptyIsAnyTime: boolean;
+  paused: boolean;
 }) {
   const t = useTranslate();
   const week = useMemo(() => transcodeWeekSegments(windows), [windows]);
@@ -87,9 +89,11 @@ function WeekChart({
                     key={segment.start}
                     className={cn(
                       "absolute inset-y-px rounded-[2px]",
-                      anyTime
-                        ? "bg-[rgba(var(--scry-accent-rgb),0.14)]"
-                        : "bg-primary",
+                      paused
+                        ? "bg-[var(--scry-muted3)] opacity-40"
+                        : anyTime
+                          ? "bg-[rgba(var(--scry-accent-rgb),0.55)]"
+                          : "bg-primary",
                     )}
                     style={{ left: `${left}%`, width: `${width}%` }}
                   />
@@ -120,6 +124,7 @@ export function TranscodeWindowsEditor({
   disabled,
   emptyText,
   emptyIsAnyTime = false,
+  paused = false,
   actions = null,
 }: {
   idPrefix: string;
@@ -130,6 +135,8 @@ export function TranscodeWindowsEditor({
   emptyText: string;
   /** Whether a schedule without windows allows any time. */
   emptyIsAnyTime?: boolean;
+  /** Whether the schedule is paused, so that its hours do not count. */
+  paused?: boolean;
   /** Shown beside the add button. */
   actions?: ReactNode;
 }) {
@@ -148,6 +155,7 @@ export function TranscodeWindowsEditor({
         windows={windows}
         format={dateTimeFormat}
         emptyIsAnyTime={emptyIsAnyTime}
+        paused={paused}
       />
 
       <Table stacked id={selectorId(idPrefix, "windows")}>

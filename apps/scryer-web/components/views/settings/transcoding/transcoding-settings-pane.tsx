@@ -187,6 +187,7 @@ export function TranscodingSettingsPane({ canManage }: { canManage: boolean }) {
         disabled={disabled}
         emptyText={t("transcoding.settings.noWindows")}
         emptyIsAnyTime
+        paused={settings.paused}
         actions={
           <div className="flex flex-wrap gap-2">
             {dirty ? (
