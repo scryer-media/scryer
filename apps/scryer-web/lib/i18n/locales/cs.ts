@@ -7619,7 +7619,6 @@ const cs: LocaleDictionary = {
   "wanted.tabWaiting": "Čeká na dostupnost",
   "waiting.title": "Čeká na dostupnost",
   "waiting.noItems": "Žádné sledované filmy nečekají na dostupnost.",
-  "cutoff.title": "Upgrady",
   "cutoff.searchAll": "Hledat vše",
   "cutoff.searchProgress": "Hledání {{current}} z {{total}}…",
   "cutoff.colTitleEpisode": "Název / epizoda",

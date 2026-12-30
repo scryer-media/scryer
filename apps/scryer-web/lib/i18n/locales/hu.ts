@@ -10724,7 +10724,6 @@ const hu: LocaleDictionary = {
   "wanted.tabWaiting": "Várakozik",
   "waiting.title": "Várakozás az elérhetőségre",
   "waiting.noItems": "Nincs elérhetővé válásra váró figyelt film.",
-  "cutoff.title": "Minőségjavítások",
   "cutoff.searchAll": "Összes keresése",
   "cutoff.searchProgress": "Keresés: {{current}} / {{total}}…",
   "cutoff.colTitleEpisode": "Cím / epizód",

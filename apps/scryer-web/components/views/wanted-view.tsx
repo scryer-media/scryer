@@ -623,7 +623,7 @@ export function WantedView({
     },
     {
       section: "cutoff",
-      label: t("cutoff.title"),
+      label: t("wanted.tabCutoff"),
       count: cutoffState.total,
       icon: Gauge,
       to: buildViewPath("wanted", undefined, undefined, undefined, "cutoff"),

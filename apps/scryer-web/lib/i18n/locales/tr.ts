@@ -10516,7 +10516,6 @@ const tr: LocaleDictionary = {
   "wanted.tabWaiting": "Bekleyen",
   "waiting.title": "Kullanılabilirlik bekleniyor",
   "waiting.noItems": "Kullanılabilir olmayı bekleyen takip edilen film yok.",
-  "cutoff.title": "Yükseltmeler",
   "cutoff.searchAll": "Tümünü ara",
   "cutoff.searchProgress": "Aranıyor: {{current}} / {{total}}…",
   "cutoff.colTitleEpisode": "Yapım / Bölüm",

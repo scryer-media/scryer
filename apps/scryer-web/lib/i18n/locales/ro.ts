@@ -10893,7 +10893,6 @@ const ro: LocaleDictionary = {
   "waiting.title": "Se așteaptă disponibilitatea",
   "waiting.noItems":
     "Niciun film monitorizat nu așteaptă să devină disponibil.",
-  "cutoff.title": "Îmbunătățiri",
   "cutoff.searchAll": "Caută tot",
   "cutoff.searchProgress": "Se caută {{current}} din {{total}}…",
   "cutoff.colTitleEpisode": "Titlu / Episod",

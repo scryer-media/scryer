@@ -10690,7 +10690,6 @@ const uk: LocaleDictionary = {
   "wanted.tabWaiting": "Очікування",
   "waiting.title": "Очікування доступності",
   "waiting.noItems": "Жоден відстежуваний фільм не очікує доступності.",
-  "cutoff.title": "Покращення",
   "cutoff.searchAll": "Шукати всі",
   "cutoff.searchProgress": "Пошук {{current}} з {{total}}…",
   "cutoff.colTitleEpisode": "Тайтл / Епізод",

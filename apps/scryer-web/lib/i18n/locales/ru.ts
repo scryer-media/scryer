@@ -4301,7 +4301,6 @@ const ru: LocaleDictionary = {
   "wanted.tabWaiting": "Ожидают доступности",
   "waiting.title": "Ожидают доступности",
   "waiting.noItems": "Нет отслеживаемых фильмов, ожидающих доступности.",
-  "cutoff.title": "Обновления",
   "cutoff.searchAll": "Искать всё",
   "cutoff.searchProgress": "Поиск {{current}} из {{total}}…",
   "cutoff.colTitleEpisode": "Название / Эпизод",

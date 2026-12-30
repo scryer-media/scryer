@@ -10658,7 +10658,6 @@ const fi: LocaleDictionary = {
   "wanted.tabWaiting": "Odottaa",
   "waiting.title": "Odottaa saatavuutta",
   "waiting.noItems": "Yksikään valvottu elokuva ei odota saatavuutta.",
-  "cutoff.title": "Parannukset",
   "cutoff.searchAll": "Hae kaikki",
   "cutoff.searchProgress": "Haetaan {{current}}/{{total}}…",
   "cutoff.colTitleEpisode": "Nimike / jakso",

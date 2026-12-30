@@ -10704,7 +10704,6 @@ const nb: LocaleDictionary = {
   "wanted.tabWaiting": "Venter",
   "waiting.title": "Venter på tilgjengelighet",
   "waiting.noItems": "Ingen overvåkede filmer venter på å bli tilgjengelige.",
-  "cutoff.title": "Oppgraderinger",
   "cutoff.searchAll": "Søk i alle",
   "cutoff.searchProgress": "Søker {{current}} av {{total}}…",
   "cutoff.colTitleEpisode": "Tittel / episode",

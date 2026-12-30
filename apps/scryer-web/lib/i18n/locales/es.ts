@@ -10711,7 +10711,6 @@ const es: LocaleDictionary = {
   "waiting.title": "En espera de disponibilidad",
   "waiting.noItems":
     "Ninguna película monitorizada está esperando su disponibilidad.",
-  "cutoff.title": "Mejoras",
   "cutoff.searchAll": "Buscar todos",
   "cutoff.searchProgress": "Buscando {{current}} de {{total}}…",
   "cutoff.colTitleEpisode": "Título / Episodio",

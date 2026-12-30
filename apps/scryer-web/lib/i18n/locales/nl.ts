@@ -10613,7 +10613,6 @@ const nl: LocaleDictionary = {
   "wanted.tabWaiting": "Wacht op beschikbaarheid",
   "waiting.title": "Wacht op beschikbaarheid",
   "waiting.noItems": "Er wachten geen gemonitorde films op beschikbaarheid.",
-  "cutoff.title": "Upgrades",
   "cutoff.searchAll": "Alles doorzoeken",
   "cutoff.searchProgress": "{{current}} van {{total}} doorzoeken…",
   "cutoff.colTitleEpisode": "Titel / aflevering",

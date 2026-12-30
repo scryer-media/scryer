@@ -10915,7 +10915,6 @@ const el: LocaleDictionary = {
   "waiting.title": "Αναμονή διαθεσιμότητας",
   "waiting.noItems":
     "Καμία παρακολουθούμενη ταινία δεν περιμένει να γίνει διαθέσιμη.",
-  "cutoff.title": "Αναβαθμίσεις",
   "cutoff.searchAll": "Αναζήτηση όλων",
   "cutoff.searchProgress": "Αναζήτηση {{current}} από {{total}}…",
   "cutoff.colTitleEpisode": "Τίτλος / Επεισόδιο",

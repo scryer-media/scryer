@@ -9411,7 +9411,6 @@ const zh_CN: LocaleDictionary = {
   "wanted.tabWaiting": "等待可用",
   "waiting.title": "等待可用",
   "waiting.noItems": "没有正在等待可用的监控电影。",
-  "cutoff.title": "升级",
   "cutoff.searchAll": "全部搜索",
   "cutoff.searchProgress": "正在搜索 {{total}} 中的第 {{current}} 个…",
   "cutoff.colTitleEpisode": "标题 / 剧集",

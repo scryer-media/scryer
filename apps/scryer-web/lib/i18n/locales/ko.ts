@@ -10318,7 +10318,6 @@ const ko: LocaleDictionary = {
   "wanted.tabWaiting": "공개 대기",
   "waiting.title": "공개 대기",
   "waiting.noItems": "공개를 기다리는 모니터링 중인 영화가 없습니다.",
-  "cutoff.title": "업그레이드",
   "cutoff.searchAll": "전체 검색",
   "cutoff.searchProgress": "{{total}}개 중 {{current}}개 검색 중…",
   "cutoff.colTitleEpisode": "제목 / 에피소드",

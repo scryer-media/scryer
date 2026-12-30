@@ -10668,7 +10668,6 @@ const sr: LocaleDictionary = {
   "wanted.tabWaiting": "Чека",
   "waiting.title": "Чека доступност",
   "waiting.noItems": "Ниједан праћени филм не чека да постане доступан.",
-  "cutoff.title": "Надоградње",
   "cutoff.searchAll": "Претражи све",
   "cutoff.searchProgress": "Претрага {{current}} од {{total}}…",
   "cutoff.colTitleEpisode": "Наслов / Епизода",

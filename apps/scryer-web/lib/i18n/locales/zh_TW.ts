@@ -7052,7 +7052,6 @@ const zh_TW: LocaleDictionary = {
   "wanted.tabWaiting": "等待可用",
   "waiting.title": "等待可用",
   "waiting.noItems": "沒有正在等待可用的監控電影。",
-  "cutoff.title": "升級",
   "cutoff.searchAll": "全部搜尋",
   "cutoff.searchProgress": "正在搜尋 {{total}} 中的第 {{current}} 個…",
   "cutoff.colTitleEpisode": "標題 / 劇集",

@@ -10659,7 +10659,6 @@ const de: LocaleDictionary = {
   "wanted.tabWaiting": "Wartet auf Verfügbarkeit",
   "waiting.title": "Wartet auf Verfügbarkeit",
   "waiting.noItems": "Keine überwachten Filme warten auf ihre Verfügbarkeit.",
-  "cutoff.title": "Upgrades",
   "cutoff.searchAll": "Alle durchsuchen",
   "cutoff.searchProgress": "Suche {{current}} von {{total}}…",
   "cutoff.colTitleEpisode": "Titel / Episode",

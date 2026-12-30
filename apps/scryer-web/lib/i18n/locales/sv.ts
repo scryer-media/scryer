@@ -10718,7 +10718,6 @@ const sv: LocaleDictionary = {
   "wanted.tabWaiting": "Väntar",
   "waiting.title": "Väntar på tillgänglighet",
   "waiting.noItems": "Inga bevakade filmer väntar på att bli tillgängliga.",
-  "cutoff.title": "Uppgraderingar",
   "cutoff.searchAll": "Sök alla",
   "cutoff.searchProgress": "Söker {{current}} av {{total}}…",
   "cutoff.colTitleEpisode": "Titel/avsnitt",

@@ -10572,7 +10572,6 @@ const ja: LocaleDictionary = {
   "wanted.tabWaiting": "公開待ち",
   "waiting.title": "公開待ち",
   "waiting.noItems": "公開を待っている監視中の映画はありません。",
-  "cutoff.title": "アップグレード",
   "cutoff.searchAll": "すべて検索",
   "cutoff.searchProgress": "{{total}}件中{{current}}件を検索中…",
   "cutoff.colTitleEpisode": "タイトル / エピソード",

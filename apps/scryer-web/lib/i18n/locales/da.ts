@@ -10697,7 +10697,6 @@ const da: LocaleDictionary = {
   "wanted.tabWaiting": "Venter",
   "waiting.title": "Venter på tilgængelighed",
   "waiting.noItems": "Ingen overvågede film venter på at blive tilgængelige.",
-  "cutoff.title": "Opgraderinger",
   "cutoff.searchAll": "Søg i alle",
   "cutoff.searchProgress": "Søger {{current}} af {{total}}…",
   "cutoff.colTitleEpisode": "Titel/afsnit",

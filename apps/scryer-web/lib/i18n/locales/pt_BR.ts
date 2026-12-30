@@ -10650,7 +10650,6 @@ const pt_BR: LocaleDictionary = {
   "wanted.tabWaiting": "Aguardando disponibilidade",
   "waiting.title": "Aguardando disponibilidade",
   "waiting.noItems": "Nenhum filme monitorado está aguardando disponibilidade.",
-  "cutoff.title": "Atualizações",
   "cutoff.searchAll": "Pesquisar todos",
   "cutoff.searchProgress": "Pesquisando {{current}} de {{total}}…",
   "cutoff.colTitleEpisode": "Título / Episódio",
