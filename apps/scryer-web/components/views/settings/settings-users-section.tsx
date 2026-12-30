@@ -135,10 +135,12 @@ type SettingsUsersSectionProps = {
 
 function CollapsiblePermissionSection({
   id,
+  summaryId,
   title,
   children,
 }: {
   id?: string;
+  summaryId?: string;
   title: string;
   children: React.ReactNode;
 }) {
@@ -147,7 +149,10 @@ function CollapsiblePermissionSection({
       id={id}
       className="group rounded-[10px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-2.5"
     >
-      <summary className="flex items-center text-sm font-medium text-[var(--scry-ink2)]">
+      <summary
+        id={summaryId}
+        className="flex items-center text-sm font-medium text-[var(--scry-ink2)]"
+      >
         <span>{title}</span>
       </summary>
       <div className="mt-2">{children}</div>
@@ -638,6 +643,11 @@ export function SettingsUsersSection({
                               "settings-user-permissions",
                               user.username,
                               "section",
+                            )}
+                            summaryId={selectorId(
+                              "settings-user-permissions",
+                              user.username,
+                              "summary",
                             )}
                             title={t("uiAttr.Permissions")}
                           >
