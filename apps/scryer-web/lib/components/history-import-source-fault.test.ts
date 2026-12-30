@@ -61,3 +61,84 @@ test("an import failure shows its source fault, and the server's sentence for an
     await server.close();
   }
 });
+
+test("an expanded grab names its episodes and shows no id, code or JSON", async () => {
+  const server = await createServer({
+    root: WEB_ROOT,
+    server: { middlewareMode: true },
+    appType: "custom",
+    logLevel: "silent",
+  });
+
+  try {
+    const [detailModule, contextModule] = await Promise.all([
+      server.ssrLoadModule("/components/common/history-event-detail.tsx"),
+      server.ssrLoadModule("/lib/context/translate-context.tsx"),
+    ]);
+    const Detail = detailModule.HistoryEventDetailContent as ComponentType<{
+      event: TitleHistoryEvent;
+      episodesById: ReadonlyMap<string, object>;
+    }>;
+    const TranslateContext =
+      contextModule.TranslateContext as Context<Translate | null>;
+    const episode = (id: string, episodeNumber: number, title: string) => ({
+      id,
+      seasonNumber: "1",
+      episodeNumber: String(episodeNumber),
+      episodeLabel: null,
+      title,
+    });
+    const comparison = (fileId: string, episodeIds: string[]) => ({
+      fileId,
+      episodeIds,
+      previousScore: 245,
+      delta: 15,
+    });
+    const html = renderToStaticMarkup(
+      createElement(
+        TranslateContext.Provider,
+        { value: translate },
+        createElement(Detail, {
+          event: {
+            id: "event-1",
+            eventType: "grabbed",
+            episodeIds: ["raw-ep-1", "raw-ep-2"],
+            scoring: {
+              candidateScore: 260,
+              previousScore: 245,
+              delta: 15,
+              decisionCode: "upgrade",
+              decidedBy: null,
+              entries: [],
+              comparisons: [
+                comparison("raw-file-1", ["raw-ep-1"]),
+                comparison("raw-file-2", ["raw-ep-2"]),
+              ],
+            },
+            dataJson: {
+              type: "release_grabbed",
+              data: {
+                title: { title_name: "Example Show", facet: "anime" },
+                episode_ids: ["raw-ep-1", "raw-ep-2"],
+                release_facts: { quality: "1080P" },
+              },
+            },
+          } as unknown as TitleHistoryEvent,
+          episodesById: new Map([
+            ["raw-ep-1", episode("raw-ep-1", 1, "First")],
+            ["raw-ep-2", episode("raw-ep-2", 2, "Second")],
+          ]),
+        }),
+      ),
+    );
+
+    for (const text of ["S01E01 · First", "S01E02 · Second", "1080P"]) {
+      assert.ok(html.includes(text), html);
+    }
+    for (const raw of ["raw-ep", "raw-file", "release_grabbed", "title_name"]) {
+      assert.ok(!html.includes(raw), html);
+    }
+  } finally {
+    await server.close();
+  }
+});

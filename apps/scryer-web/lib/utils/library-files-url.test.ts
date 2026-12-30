@@ -5,6 +5,7 @@ import {
   changeLibraryFilesState,
   clearLibraryFilesFilters,
   hasLibraryFilesFilters,
+  libraryFilesConditionCount,
   libraryFilesTotalsVariables,
   libraryFilesVariables,
   parseLibraryFilesUrl,
@@ -19,6 +20,21 @@ const parse = (query: string) =>
   parseLibraryFilesUrl(new URLSearchParams(query));
 const write = (state: ReturnType<typeof parse>, over = "") =>
   writeLibraryFilesUrl(new URLSearchParams(over), state).toString();
+
+test("the Filters button counts each condition once, and not the search", () => {
+  const state = parse("");
+  assert.equal(libraryFilesConditionCount({ ...state, search: "dune" }), 0);
+  assert.equal(
+    libraryFilesConditionCount({
+      ...state,
+      titleId: "title-1",
+      season: 0,
+      qualityLabels: ["1080P", "2160P"],
+      unassignedOnly: true,
+    }),
+    4,
+  );
+});
 
 test("an empty address is the first page of every file, by title", () => {
   const state = parse("");

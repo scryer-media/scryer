@@ -871,6 +871,10 @@ impl UserUiSettingsRepository for UserStore {
         .await?;
         let defaults = saved_filter_defaults(self.datastore.read_exec(), user_id).await?;
         rows.iter()
+            // One saved on a page this version does not know is left out.
+            .filter(|row| {
+                !matches!(row.text("scope"), Ok(scope) if SavedFilterScope::parse(&scope).is_none())
+            })
             .map(|row| row_to_saved_filter(row, &defaults))
             .collect()
     }
@@ -3563,7 +3567,7 @@ mod tests {
             &user_a.id,
             SavedFilterDraft {
                 view: Some(serde_json::json!({ "sort": { "key": "SIZE" } })),
-                ..saved_filter_draft(SavedFilterScope::Files, "Zulu picks", true)
+                ..saved_filter_draft(SavedFilterScope::MovieFiles, "Zulu picks", true)
             },
         )
         .await
@@ -3571,7 +3575,7 @@ mod tests {
         let files_taken = UserUiSettingsRepository::create_saved_filter(
             &store,
             &user_a.id,
-            saved_filter_draft(SavedFilterScope::Files, " zulu PICKS", false),
+            saved_filter_draft(SavedFilterScope::MovieFiles, " zulu PICKS", false),
         )
         .await
         .expect_err("duplicate name on Files");
@@ -3584,14 +3588,14 @@ mod tests {
         let files_second = UserUiSettingsRepository::create_saved_filter(
             &store,
             &user_a.id,
-            saved_filter_draft(SavedFilterScope::Files, "Yankee picks", true),
+            saved_filter_draft(SavedFilterScope::MovieFiles, "Yankee picks", true),
         )
         .await
         .expect("second filter on Files");
         let files = UserUiSettingsRepository::list_saved_filters(
             &store,
             &user_a.id,
-            Some(SavedFilterScope::Files),
+            Some(SavedFilterScope::MovieFiles),
         )
         .await
         .expect("list files");
@@ -3610,11 +3614,31 @@ mod tests {
             [
                 (
                     "Yankee picks",
-                    SavedFilterScope::Files,
-                    vec![SavedFilterScope::Files]
+                    SavedFilterScope::MovieFiles,
+                    vec![SavedFilterScope::MovieFiles]
                 ),
-                ("Zulu picks", SavedFilterScope::Files, Vec::new()),
+                ("Zulu picks", SavedFilterScope::MovieFiles, Vec::new()),
             ]
+        );
+        let series_files = UserUiSettingsRepository::create_saved_filter(
+            &store,
+            &user_a.id,
+            saved_filter_draft(SavedFilterScope::SeriesFiles, "Yankee picks", true),
+        )
+        .await
+        .expect("same name on another Files page");
+        assert_eq!(series_files.default_for, [SavedFilterScope::SeriesFiles]);
+        let movie_files = UserUiSettingsRepository::list_saved_filters(
+            &store,
+            &user_a.id,
+            Some(SavedFilterScope::MovieFiles),
+        )
+        .await
+        .expect("list the first Files page again");
+        assert_eq!(
+            movie_files[0].default_for,
+            [SavedFilterScope::MovieFiles],
+            "a default on one Files page leaves another's alone"
         );
         assert_eq!(
             files[1].view,
@@ -3716,7 +3740,7 @@ mod tests {
         let everything = UserUiSettingsRepository::list_saved_filters(&store, &user_a.id, None)
             .await
             .expect("list every page");
-        assert_eq!(everything.len(), 5);
+        assert_eq!(everything.len(), 6);
         assert_eq!(
             everything
                 .iter()
@@ -3813,13 +3837,14 @@ mod tests {
         // Deleting a filter takes its defaults with it.
         assert_eq!(
             count_user_rows(&store, "user_saved_filter_defaults", &user_a.id).await,
-            2,
-            "the series and Discover defaults remain"
+            3,
+            "the series, Discover and series Files defaults remain"
         );
-        // The renamed movies filter and the series, Discover and Files ones remain.
+        // The renamed movies filter and the series, Discover and both Files
+        // pages' ones remain.
         assert_eq!(
             count_user_rows(&store, "user_saved_filters", &user_a.id).await,
-            4
+            5
         );
 
         UserRepository::delete(&store, &user_a.id)

@@ -10131,6 +10131,7 @@ const uk: LocaleDictionary = {
   "status.requestSubmitted": "Запит на {{name}} надіслано.",
   "status.queueSuccess": "{{name}} поставлено в чергу",
   "status.primaryMovieFileUpdated": "Основний файл фільму оновлено",
+  "status.primaryEpisodeFileUpdated": "Основний файл епізоду оновлено",
   "status.blocklistEntryCleared": "Заблокований реліз вилучено",
   "status.episodeFilesDeleteQueued":
     "Видалення файлів епізодів поставлено в чергу: {{count}}",
@@ -11234,6 +11235,36 @@ const uk: LocaleDictionary = {
   "history.rematched": "Повторно зіставлено",
   "history.seedingStarted": "Роздача",
   "history.seedingCompleted": "Роздачу завершено",
+  "history.seedingOutcome.removed": "Видалено з клієнта завантаження",
+  "history.seedingOutcome.paused": "Призупинено в клієнті завантаження",
+  "history.seedingOutcome.kept": "Залишено в клієнті завантаження",
+  "history.seedingOutcome.vanished": "У клієнті завантаження вже немає",
+  "history.seedingOutcome.handedOff":
+    "Залишено в клієнті завантаження і більше не відстежується",
+  "history.seedingReason.notTorrent": "Не торент",
+  "history.seedingReason.notInClient":
+    "У клієнті завантаження більше немає цього торента",
+  "history.seedingReason.blackhole": "Видалення стерло б його файли",
+  "history.seedingReason.privateWithoutGoal":
+    "Приватний торент без цілі роздачі",
+  "history.seedingReason.goalUnmet": "Ціль роздачі ще не досягнуто",
+  "history.seedingReason.clientLimitMet":
+    "Клієнт завантаження повідомляє, що ліміт роздачі досягнуто",
+  "history.seedingReason.clientLimitUnmet":
+    "Клієнт завантаження повідомляє, що ліміт роздачі не досягнуто",
+  "history.seedingReason.noVerdict":
+    "Цілі роздачі немає, і клієнт завантаження не повідомляє, чи завершено",
+  "history.seedingReason.handedOff": "Передано після імпорту",
+  "history.seedingReason.unfinishedPrivate": "Незавершений приватний торент",
+  "history.seedingReason.unfinishedNoGoal":
+    "Незавершений торент, якому нічого роздавати",
+  "history.seedingReason.stateUnavailable": "Не вдалося прочитати стан роздачі",
+  "history.seedingReason.protocolUnavailable":
+    "Не вдалося прочитати протокол клієнта завантаження",
+  "history.seedingReason.goalsUnavailable":
+    "Не вдалося прочитати збережені цілі роздачі",
+  "history.seedingReason.removalOff":
+    "Видалення завершених завантажень вимкнено",
   "history.subtitleDownloaded": "Субтитри завантажено",
   "history.subtitleFailed": "Не вдалося отримати субтитри",
   "history.subtitleDeleted": "Субтитри видалено",
@@ -14049,7 +14080,9 @@ const uk: LocaleDictionary = {
   "lists.followed.empty":
     "Поки немає публічних списків, за якими ведеться стеження.",
   "lists.followed.emptyManager":
-    "Публічних списків ще немає. Вставте URL списку вище або виберіть його з каталогу нижче.",
+    "Публічних списків ще немає. Виберіть список нижче в розділі «Огляд списків» або виберіть там «Власне», щоб вставити URL списку.",
+  "lists.followed.emptyPersonal":
+    "Особистих списків ще немає. Почніть стежити за списком зі своїх облікових записів нижче.",
   "lists.table.list": "Список",
   "lists.table.coverage": "Охоплення",
   "lists.table.mode": "Режим",
@@ -15921,6 +15954,8 @@ const uk: LocaleDictionary = {
   "savedFilters.restoreFailed": "Не вдалося зберегти налаштування.",
   "savedFilters.conditionCount": "Умови: {{count}}",
   "savedFilters.noConditions": "Немає умов",
+  "savedFilters.needsCondition":
+    "Спочатку задайте принаймні один фільтр, а потім збережіть його.",
   "savedFilters.keepsView": "Зберігає подання й сортування",
   "savedFilters.rename": "Перейменувати",
   "savedFilters.renameAria": "Назва збереженого фільтра",
@@ -15993,6 +16028,9 @@ const uk: LocaleDictionary = {
   "filterBuilder.choose": "Вибрати",
   "savedFilters.skippedHere": "Умов, що тут не застосовуються: {{count}}",
   "savedFilters.savedOn": "Збережено на сторінці {{page}}",
+  "savedFilters.pageMovieFiles": "Фільми · Файли",
+  "savedFilters.pageSeriesFiles": "Серіали · Файли",
+  "savedFilters.pageAnimeFiles": "Аніме · Файли",
   "savedFilters.defaultFor": "Типовий на:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Диск не вказує, який із його тайтлів є фільмом. Перегляньте його в Ручному імпорті.",

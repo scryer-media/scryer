@@ -3852,6 +3852,7 @@ const ru: LocaleDictionary = {
   "status.requestSubmitted": "Запрос для {{name}} отправлен.",
   "status.queueSuccess": "{{name}} добавлено в очередь",
   "status.primaryMovieFileUpdated": "Основной файл фильма обновлён",
+  "status.primaryEpisodeFileUpdated": "Основной файл эпизода обновлён",
   "status.queuedLatest": "Последний релиз для {{name}} добавлен в очередь",
   "status.nothingFound": "Результаты не найдены.",
   "status.searchingTvdb": "Поиск метаданных TVDB для «{{query}}».",
@@ -7083,7 +7084,9 @@ const ru: LocaleDictionary = {
   "lists.followed.heading": "Отслеживаемые списки",
   "lists.followed.empty": "Публичные списки пока не отслеживаются.",
   "lists.followed.emptyManager":
-    "Публичных списков пока нет. Вставьте URL выше или выберите список в каталоге ниже.",
+    "Публичных списков пока нет. Выберите список ниже в разделе «Обзор списков» или выберите там «Пользовательский», чтобы вставить URL списка.",
+  "lists.followed.emptyPersonal":
+    "Личных списков пока нет. Начните отслеживать список из своих аккаунтов ниже.",
   "lists.table.list": "Список",
   "lists.table.coverage": "Покрытие",
   "lists.table.mode": "Режим",
@@ -13467,6 +13470,36 @@ const ru: LocaleDictionary = {
   "history.titleMoved": "Перемещён",
   "history.seedingStarted": "Сидирование",
   "history.seedingCompleted": "Сидирование завершено",
+  "history.seedingOutcome.removed": "Удалено из клиента загрузки",
+  "history.seedingOutcome.paused": "Приостановлено в клиенте загрузки",
+  "history.seedingOutcome.kept": "Оставлено в клиенте загрузки",
+  "history.seedingOutcome.vanished": "В клиенте загрузки уже отсутствует",
+  "history.seedingOutcome.handedOff":
+    "Оставлено в клиенте загрузки и больше не отслеживается",
+  "history.seedingReason.notTorrent": "Не торрент",
+  "history.seedingReason.notInClient":
+    "В клиенте загрузки больше нет этого торрента",
+  "history.seedingReason.blackhole": "Удаление стёрло бы его файлы",
+  "history.seedingReason.privateWithoutGoal":
+    "Приватный торрент без цели сидирования",
+  "history.seedingReason.goalUnmet": "Цель сидирования ещё не достигнута",
+  "history.seedingReason.clientLimitMet":
+    "Клиент загрузки сообщает, что лимит сидирования достигнут",
+  "history.seedingReason.clientLimitUnmet":
+    "Клиент загрузки сообщает, что лимит сидирования не достигнут",
+  "history.seedingReason.noVerdict":
+    "Цели сидирования нет, и клиент загрузки не сообщает, завершено ли оно",
+  "history.seedingReason.handedOff": "Передано после импорта",
+  "history.seedingReason.unfinishedPrivate": "Незавершённый приватный торрент",
+  "history.seedingReason.unfinishedNoGoal":
+    "Незавершённый торрент, которому нечего раздавать",
+  "history.seedingReason.stateUnavailable":
+    "Не удалось прочитать состояние сидирования",
+  "history.seedingReason.protocolUnavailable":
+    "Не удалось прочитать протокол клиента загрузки",
+  "history.seedingReason.goalsUnavailable":
+    "Не удалось прочитать сохранённые цели сидирования",
+  "history.seedingReason.removalOff": "Удаление завершённых загрузок выключено",
   "history.subtitleDownloaded": "Субтитры загружены",
   "history.subtitleFailed": "Ошибка субтитров",
   "history.subtitleDeleted": "Субтитры удалены",
@@ -16049,6 +16082,8 @@ const ru: LocaleDictionary = {
   "savedFilters.restoreFailed": "Не удалось сохранить настройку.",
   "savedFilters.conditionCount": "Условий: {{count}}",
   "savedFilters.noConditions": "Нет условий",
+  "savedFilters.needsCondition":
+    "Сначала задайте хотя бы один фильтр, затем сохраните его.",
   "savedFilters.keepsView": "Сохраняет вид и сортировку",
   "savedFilters.rename": "Переименовать",
   "savedFilters.renameAria": "Название сохранённого фильтра",
@@ -16121,6 +16156,9 @@ const ru: LocaleDictionary = {
   "savedFilters.skippedHere":
     "Условия, которые здесь не применяются: {{count}}",
   "savedFilters.savedOn": "Сохранено на странице «{{page}}»",
+  "savedFilters.pageMovieFiles": "Фильмы · Файлы",
+  "savedFilters.pageSeriesFiles": "Сериалы · Файлы",
+  "savedFilters.pageAnimeFiles": "Аниме · Файлы",
   "savedFilters.defaultFor": "По умолчанию на:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Диск не указывает, какой из его тайтлов является фильмом. Проверьте его в разделе «Ручной импорт».",

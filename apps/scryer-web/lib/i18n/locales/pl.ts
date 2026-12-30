@@ -10223,6 +10223,7 @@ const pl: LocaleDictionary = {
   "status.requestSubmitted": "Wysłano prośbę o {{name}}.",
   "status.queueSuccess": "Dodano do kolejki: {{name}}",
   "status.primaryMovieFileUpdated": "Zaktualizowano główny plik filmu",
+  "status.primaryEpisodeFileUpdated": "Zaktualizowano główny plik odcinka",
   "status.blocklistEntryCleared": "Usunięto zablokowane wydanie",
   "status.episodeFilesDeleteQueued":
     "Zlecono usunięcie plików odcinków: {{count}}",
@@ -11332,6 +11333,37 @@ const pl: LocaleDictionary = {
   "history.rematched": "Ponownie dopasowano",
   "history.seedingStarted": "Seedowanie",
   "history.seedingCompleted": "Seedowanie zakończone",
+  "history.seedingOutcome.removed": "Usunięto z klienta pobierania",
+  "history.seedingOutcome.paused": "Wstrzymano w kliencie pobierania",
+  "history.seedingOutcome.kept": "Zachowano w kliencie pobierania",
+  "history.seedingOutcome.vanished": "Nie było już w kliencie pobierania",
+  "history.seedingOutcome.handedOff":
+    "Pozostawiono w kliencie pobierania i nie jest już śledzone",
+  "history.seedingReason.notTorrent": "To nie torrent",
+  "history.seedingReason.notInClient":
+    "Klient pobierania nie ma już tego torrenta",
+  "history.seedingReason.blackhole": "Usunięcie skasowałoby jego pliki",
+  "history.seedingReason.privateWithoutGoal":
+    "Prywatny torrent bez celu seedowania",
+  "history.seedingReason.goalUnmet": "Cel seedowania jeszcze nieosiągnięty",
+  "history.seedingReason.clientLimitMet":
+    "Klient pobierania zgłasza, że limit seedowania został osiągnięty",
+  "history.seedingReason.clientLimitUnmet":
+    "Klient pobierania zgłasza, że limit seedowania nie został osiągnięty",
+  "history.seedingReason.noVerdict":
+    "Brak celu seedowania, a klient pobierania nie podaje, czy zakończył",
+  "history.seedingReason.handedOff": "Przekazano po imporcie",
+  "history.seedingReason.unfinishedPrivate": "Nieukończony prywatny torrent",
+  "history.seedingReason.unfinishedNoGoal":
+    "Nieukończony torrent, który nie ma czego seedować",
+  "history.seedingReason.stateUnavailable":
+    "Nie udało się odczytać stanu seedowania",
+  "history.seedingReason.protocolUnavailable":
+    "Nie udało się odczytać protokołu klienta pobierania",
+  "history.seedingReason.goalsUnavailable":
+    "Nie udało się odczytać zapisanych celów seedowania",
+  "history.seedingReason.removalOff":
+    "Usuwanie ukończonych pobrań jest wyłączone",
   "history.subtitleDownloaded": "Pobrano napisy",
   "history.subtitleFailed": "Napisy nieudane",
   "history.subtitleDeleted": "Usunięto napisy",
@@ -14149,7 +14181,9 @@ const pl: LocaleDictionary = {
   "lists.followed.heading": "Obserwowane listy",
   "lists.followed.empty": "Nie obserwujesz jeszcze żadnych publicznych list.",
   "lists.followed.emptyManager":
-    "Brak publicznych list. Wklej adres URL listy powyżej lub wybierz listę z katalogu poniżej.",
+    "Brak publicznych list. Wybierz listę poniżej w sekcji „Przeglądaj listy” lub wybierz tam „Niestandardowe”, aby wkleić adres URL listy.",
+  "lists.followed.emptyPersonal":
+    "Brak osobistych list. Zacznij obserwować listę ze swoich kont poniżej.",
   "lists.table.list": "Lista",
   "lists.table.coverage": "Pokrycie",
   "lists.table.mode": "Tryb",
@@ -16018,6 +16052,8 @@ const pl: LocaleDictionary = {
   "savedFilters.restoreFailed": "Nie udało się zapisać ustawienia.",
   "savedFilters.conditionCount": "Warunki: {{count}}",
   "savedFilters.noConditions": "Brak warunków",
+  "savedFilters.needsCondition":
+    "Najpierw ustaw co najmniej jeden filtr, a potem go zapisz.",
   "savedFilters.keepsView": "Zachowuje widok i sortowanie",
   "savedFilters.rename": "Zmień nazwę",
   "savedFilters.renameAria": "Nazwa zapisanego filtra",
@@ -16089,6 +16125,9 @@ const pl: LocaleDictionary = {
   "savedFilters.skippedHere":
     "Warunki, które tu nie mają zastosowania: {{count}}",
   "savedFilters.savedOn": "Zapisany na stronie {{page}}",
+  "savedFilters.pageMovieFiles": "Filmy · Pliki",
+  "savedFilters.pageSeriesFiles": "Seriale · Pliki",
+  "savedFilters.pageAnimeFiles": "Anime · Pliki",
   "savedFilters.defaultFor": "Domyślny na:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Płyta nie wskazuje, który z jej tytułów jest filmem. Przejrzyj ją w Imporcie ręcznym.",

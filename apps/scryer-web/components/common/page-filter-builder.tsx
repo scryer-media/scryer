@@ -10,8 +10,9 @@ import { useTranslate } from "@/lib/context/translate-context";
 import { cn } from "@/lib/utils";
 
 /**
- * The Filters button on Wanted, Calendar and History: it opens the page's
- * conditions and its saved filters beside the page's own controls.
+ * The Filters button on Wanted, Calendar and History, and on phones on Files
+ * and missing subtitles: it opens the page's conditions, and its saved filters
+ * where the page has them, beside the page's own controls.
  */
 export function PageFilterBuilder({
   count,
@@ -27,7 +28,8 @@ export function PageFilterBuilder({
   compact?: boolean;
   className?: string;
   onClear: () => void;
-  binding: CatalogSavedFiltersBinding;
+  /** Left out on a page that has no saved filters. */
+  binding?: CatalogSavedFiltersBinding;
   children: React.ReactNode;
 }) {
   const t = useTranslate();
@@ -67,7 +69,7 @@ export function PageFilterBuilder({
         </button>
       }
     >
-      <CatalogSavedFiltersBar binding={binding} />
+      {binding ? <CatalogSavedFiltersBar binding={binding} /> : null}
       {children}
     </PopoverOrSheet>
   );

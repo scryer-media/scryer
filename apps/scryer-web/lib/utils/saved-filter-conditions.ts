@@ -75,6 +75,10 @@ export function savedFilterSurface(
     case "SERIES":
     case "ANIME":
       return "CATALOG";
+    case "MOVIE_FILES":
+    case "SERIES_FILES":
+    case "ANIME_FILES":
+      return "FILES";
     default:
       return scope;
   }

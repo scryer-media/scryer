@@ -10074,6 +10074,8 @@ const ja: LocaleDictionary = {
   "status.requestSubmitted": "{{name}} のリクエストを送信しました。",
   "status.queueSuccess": "{{name}}をキューに追加しました",
   "status.primaryMovieFileUpdated": "プライマリ映画ファイルを更新しました",
+  "status.primaryEpisodeFileUpdated":
+    "プライマリエピソードファイルを更新しました",
   "status.blocklistEntryCleared": "ブロックされたリリースを削除しました",
   "status.episodeFilesDeleteQueued":
     "{{count}} 個のエピソードファイルの削除をキューに追加しました",
@@ -11047,6 +11049,36 @@ const ja: LocaleDictionary = {
   "history.rematched": "再マッチ",
   "history.seedingStarted": "シード中",
   "history.seedingCompleted": "シード完了",
+  "history.seedingOutcome.removed": "ダウンロードクライアントから削除",
+  "history.seedingOutcome.paused": "ダウンロードクライアントで一時停止",
+  "history.seedingOutcome.kept": "ダウンロードクライアントに保持",
+  "history.seedingOutcome.vanished":
+    "ダウンロードクライアントにすでに存在しない",
+  "history.seedingOutcome.handedOff":
+    "ダウンロードクライアントに残し、追跡を終了",
+  "history.seedingReason.notTorrent": "Torrentではない",
+  "history.seedingReason.notInClient":
+    "ダウンロードクライアントにTorrentがもう存在しない",
+  "history.seedingReason.blackhole": "削除するとファイルも消える",
+  "history.seedingReason.privateWithoutGoal":
+    "シード目標のないプライベートTorrent",
+  "history.seedingReason.goalUnmet": "シード目標は未達成",
+  "history.seedingReason.clientLimitMet":
+    "ダウンロードクライアントはシード上限に達したと報告",
+  "history.seedingReason.clientLimitUnmet":
+    "ダウンロードクライアントはシード上限に未達と報告",
+  "history.seedingReason.noVerdict":
+    "シード目標がなく、ダウンロードクライアントも完了を報告していない",
+  "history.seedingReason.handedOff": "インポート後に引き渡し済み",
+  "history.seedingReason.unfinishedPrivate": "未完了のプライベートTorrent",
+  "history.seedingReason.unfinishedNoGoal":
+    "シードするものがない未完了のTorrent",
+  "history.seedingReason.stateUnavailable": "シード状態を読み取れなかった",
+  "history.seedingReason.protocolUnavailable":
+    "ダウンロードクライアントのプロトコルを読み取れなかった",
+  "history.seedingReason.goalsUnavailable":
+    "保存されたシード目標を読み取れなかった",
+  "history.seedingReason.removalOff": "完了したダウンロードの削除はオフ",
   "history.subtitleDownloaded": "字幕をダウンロード",
   "history.subtitleFailed": "字幕の取得に失敗",
   "history.subtitleDeleted": "字幕を削除",
@@ -13105,7 +13137,9 @@ const ja: LocaleDictionary = {
   "lists.followed.heading": "フォロー中のリスト",
   "lists.followed.empty": "フォロー中の公開リストはまだありません。",
   "lists.followed.emptyManager":
-    "公開リストはまだありません。上に URL を貼り付けるか、下のカタログから選んでください。",
+    "公開リストはまだありません。下の「リストを探す」から選ぶか、そこで「カスタム」を選んでリストの URL を貼り付けてください。",
+  "lists.followed.emptyPersonal":
+    "個人リストはまだありません。下の自分のアカウントからリストをフォローしてください。",
   "lists.table.list": "リスト",
   "lists.table.coverage": "カバー率",
   "lists.table.mode": "モード",
@@ -15878,6 +15912,8 @@ const ja: LocaleDictionary = {
   "savedFilters.restoreFailed": "設定を保存できませんでした。",
   "savedFilters.conditionCount": "条件: {{count}}",
   "savedFilters.noConditions": "条件なし",
+  "savedFilters.needsCondition":
+    "まずフィルターを1つ以上設定してから保存してください。",
   "savedFilters.keepsView": "表示と並び順を保持",
   "savedFilters.rename": "名前を変更",
   "savedFilters.renameAria": "保存したフィルターの名前",
@@ -15949,6 +15985,9 @@ const ja: LocaleDictionary = {
   "filterBuilder.choose": "選択",
   "savedFilters.skippedHere": "ここでは適用されない条件: {{count}}",
   "savedFilters.savedOn": "{{page}} で保存",
+  "savedFilters.pageMovieFiles": "映画 · ファイル",
+  "savedFilters.pageSeriesFiles": "シリーズ · ファイル",
+  "savedFilters.pageAnimeFiles": "アニメ · ファイル",
   "savedFilters.defaultFor": "既定にするページ:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "このディスクは、どのタイトルが本編かを示していません。手動インポートで確認してください。",

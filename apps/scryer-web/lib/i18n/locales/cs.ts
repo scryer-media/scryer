@@ -6878,6 +6878,7 @@ const cs: LocaleDictionary = {
   "status.requestSubmitted": "Žádost o {{name}} byla odeslána.",
   "status.queueSuccess": "{{name}} zařazeno do fronty",
   "status.primaryMovieFileUpdated": "Primární soubor filmu aktualizován",
+  "status.primaryEpisodeFileUpdated": "Primární soubor epizody aktualizován",
   "status.blocklistEntryCleared": "Blokované vydání odebráno",
   "status.episodeFilesDeleteQueued":
     "Zařazeno do fronty smazání souborů epizod: {{count}}",
@@ -8113,6 +8114,36 @@ const cs: LocaleDictionary = {
   "history.rematched": "Přiřazeno znovu",
   "history.seedingStarted": "Seedování",
   "history.seedingCompleted": "Seedování dokončeno",
+  "history.seedingOutcome.removed": "Odebráno z klienta pro stahování",
+  "history.seedingOutcome.paused": "Pozastaveno v klientovi pro stahování",
+  "history.seedingOutcome.kept": "Ponecháno v klientovi pro stahování",
+  "history.seedingOutcome.vanished": "Z klienta pro stahování již zmizelo",
+  "history.seedingOutcome.handedOff":
+    "Ponecháno v klientovi pro stahování a dále se nesleduje",
+  "history.seedingReason.notTorrent": "Není to torrent",
+  "history.seedingReason.notInClient": "Klient pro stahování už torrent nemá",
+  "history.seedingReason.blackhole": "Odebrání by smazalo jeho soubory",
+  "history.seedingReason.privateWithoutGoal":
+    "Soukromý torrent bez cíle seedování",
+  "history.seedingReason.goalUnmet": "Cíl seedování zatím nesplněn",
+  "history.seedingReason.clientLimitMet":
+    "Klient pro stahování hlásí, že limit seedování je splněn",
+  "history.seedingReason.clientLimitUnmet":
+    "Klient pro stahování hlásí, že limit seedování není splněn",
+  "history.seedingReason.noVerdict":
+    "Bez cíle seedování a klient pro stahování neuvádí, zda je hotovo",
+  "history.seedingReason.handedOff": "Předáno po importu",
+  "history.seedingReason.unfinishedPrivate": "Nedokončený soukromý torrent",
+  "history.seedingReason.unfinishedNoGoal":
+    "Nedokončený torrent, který nemá co seedovat",
+  "history.seedingReason.stateUnavailable":
+    "Stav seedování se nepodařilo načíst",
+  "history.seedingReason.protocolUnavailable":
+    "Protokol klienta pro stahování se nepodařilo načíst",
+  "history.seedingReason.goalsUnavailable":
+    "Uložené cíle seedování se nepodařilo načíst",
+  "history.seedingReason.removalOff":
+    "Odebírání dokončených stahování je vypnuté",
   "history.subtitleDownloaded": "Titulky staženy",
   "history.subtitleFailed": "Titulky selhaly",
   "history.subtitleDeleted": "Titulky smazány",
@@ -11262,7 +11293,9 @@ const cs: LocaleDictionary = {
   "lists.followed.heading": "Sledované seznamy",
   "lists.followed.empty": "Zatím nejsou sledovány žádné veřejné seznamy.",
   "lists.followed.emptyManager":
-    "Zatím žádné veřejné seznamy. Vložte výše adresu URL seznamu nebo vyberte některý z katalogu níže.",
+    "Zatím žádné veřejné seznamy. Vyberte některý níže v části „Procházet seznamy“, nebo tam zvolte „Vlastní“ a vložte adresu URL seznamu.",
+  "lists.followed.emptyPersonal":
+    "Zatím žádné osobní seznamy. Začněte některý sledovat ze svých účtů níže.",
   "lists.table.list": "Seznam",
   "lists.table.coverage": "Pokrytí",
   "lists.table.mode": "Režim",
@@ -15691,6 +15724,8 @@ const cs: LocaleDictionary = {
   "savedFilters.restoreFailed": "Nastavení se nepodařilo uložit.",
   "savedFilters.conditionCount": "Podmínky: {{count}}",
   "savedFilters.noConditions": "Žádné podmínky",
+  "savedFilters.needsCondition":
+    "Nejprve nastavte alespoň jeden filtr, pak ho uložte.",
   "savedFilters.keepsView": "Zachovává zobrazení a řazení",
   "savedFilters.rename": "Přejmenovat",
   "savedFilters.renameAria": "Název uloženého filtru",
@@ -15761,6 +15796,9 @@ const cs: LocaleDictionary = {
   "filterBuilder.choose": "Vyberte",
   "savedFilters.skippedHere": "Podmínky, které zde neplatí: {{count}}",
   "savedFilters.savedOn": "Uloženo na stránce {{page}}",
+  "savedFilters.pageMovieFiles": "Filmy · Soubory",
+  "savedFilters.pageSeriesFiles": "Seriály · Soubory",
+  "savedFilters.pageAnimeFiles": "Anime · Soubory",
   "savedFilters.defaultFor": "Výchozí na:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Disk neuvádí, který z jeho titulů je film. Zkontrolujte jej v Ručním importu.",

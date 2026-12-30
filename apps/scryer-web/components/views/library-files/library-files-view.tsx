@@ -1,7 +1,9 @@
 import * as React from "react";
 import { ArrowUpRight, HardDrive, Trash2, X } from "lucide-react";
 
+import { PageFilterBuilder } from "@/components/common/page-filter-builder";
 import { PageHeader } from "@/components/common/page-header";
+import { useOpensAsSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import {
@@ -39,7 +41,11 @@ import type {
   LibraryMediaFilesPage,
 } from "@/lib/types/library-files";
 import { cn } from "@/lib/utils";
-import { toggleEveryFile, totalFileSize } from "@/lib/utils/library-files";
+import {
+  toggleEveryFile,
+  toggleOneFile,
+  totalFileSize,
+} from "@/lib/utils/library-files";
 import {
   defaultHiddenLibraryFileColumns,
   libraryFilesTableFits,
@@ -48,6 +54,7 @@ import {
 import {
   changeLibraryFilesState,
   hasLibraryFilesFilters,
+  libraryFilesConditionCount,
   LIBRARY_FILES_PAGE_SIZE,
   sortLibraryFilesBy,
   type LibraryFilesUrlState,
@@ -80,7 +87,10 @@ type LibraryFilesViewProps = {
   /** Whether the viewer may see release groups in any library shown here. */
   canViewReleaseGroup: boolean;
   selectedIds: ReadonlySet<string>;
-  onSelectedIdsChange: (ids: ReadonlySet<string>) => void;
+  /** Takes the selection as it stands, which a render may not show yet. */
+  onSelectedIdsChange: (
+    update: (current: ReadonlySet<string>) => ReadonlySet<string>,
+  ) => void;
   /** Deletes one file, from its own menu. */
   onDeleteFile: (file: LibraryMediaFile) => void;
   /** Deletes the selected files. */
@@ -115,6 +125,7 @@ export function LibraryFilesView({
 }: LibraryFilesViewProps) {
   const t = useTranslate();
   const isMobile = useIsMobile();
+  const filtersInSheet = useOpensAsSheet();
   const { columnChoices, setColumnVisible } = useLibraryFileColumns(
     facet.viewId,
   );
@@ -156,6 +167,33 @@ export function LibraryFilesView({
   );
 
   const menuContents = (file: LibraryMediaFile) => {
+    // A ticked file's menu acts on every ticked file, as the bar does.
+    if (selected.some((candidate) => candidate.id === file.id)) {
+      const entries: ItemMenuEntry[] = [
+        {
+          kind: "action",
+          id: "delete-selected",
+          label: t("label.delete"),
+          icon: Trash2,
+          tone: "danger",
+          onSelect: () => onDeleteFiles(selected),
+        },
+        { kind: "separator" },
+        {
+          kind: "action",
+          id: "clear-selection",
+          label: t("settings.recycleBinClearSelection"),
+          icon: X,
+          onSelect: () => onSelectedIdsChange(() => new Set()),
+        },
+      ];
+      return {
+        heading: t("pendingImports.conflict.selected", {
+          count: selected.length,
+        }),
+        entries,
+      };
+    }
     const entries: ItemMenuEntry[] = [
       {
         kind: "action",
@@ -199,11 +237,10 @@ export function LibraryFilesView({
     { items: LIBRARY_FILE_ROW_SELECTOR },
   );
 
-  const toggleFile = (file: LibraryMediaFile) => {
-    const next = new Set(selected.map((other) => other.id));
-    if (!next.delete(file.id)) next.add(file.id);
-    onSelectedIdsChange(next);
-  };
+  const toggleFile = (file: LibraryMediaFile) =>
+    onSelectedIdsChange((current) =>
+      toggleOneFile(selectable, current, file.id),
+    );
   const list = {
     files,
     loading,
@@ -219,13 +256,25 @@ export function LibraryFilesView({
           ? true
           : ("indeterminate" as const),
     onToggleAll: () =>
-      onSelectedIdsChange(toggleEveryFile(selectable, selectedIds)),
+      onSelectedIdsChange((current) => toggleEveryFile(selectable, current)),
     canViewPath,
     itemMenu,
     menuContents,
     menuGesture,
   };
 
+  const filterRow = (
+    <LibraryFilesFilterRow
+      state={state}
+      onChange={change}
+      options={options}
+      libraries={libraries}
+      hasEpisodes={facet.hasEpisodes}
+      showReleaseGroup={canViewReleaseGroup}
+      titleName={titleName}
+      seasons={seasons}
+    />
+  );
   const pageStart = state.page * LIBRARY_FILES_PAGE_SIZE;
   return (
     <TooltipProvider>
@@ -259,7 +308,9 @@ export function LibraryFilesView({
             ref={widthRef}
             className="flex flex-col gap-3 rounded-[14px] border border-[var(--scry-border3)] bg-[var(--scry-surfC)] p-3"
           >
-            <CatalogSavedFiltersBar binding={savedFilters} className="mb-0" />
+            {filtersInSheet ? null : (
+              <CatalogSavedFiltersBar binding={savedFilters} className="mb-0" />
+            )}
             <div className="flex items-center justify-between gap-2">
               <LibraryFilesSearch
                 search={state.search}
@@ -271,17 +322,18 @@ export function LibraryFilesView({
                   onColumnVisibleChange={setColumnVisible}
                 />
               )}
+              {filtersInSheet ? (
+                <PageFilterBuilder
+                  count={libraryFilesConditionCount(state)}
+                  className="h-11"
+                  onClear={onClearFilters}
+                  binding={savedFilters}
+                >
+                  {filterRow}
+                </PageFilterBuilder>
+              ) : null}
             </div>
-            <LibraryFilesFilterRow
-              state={state}
-              onChange={change}
-              options={options}
-              libraries={libraries}
-              hasEpisodes={facet.hasEpisodes}
-              showReleaseGroup={canViewReleaseGroup}
-              titleName={titleName}
-              seasons={seasons}
-            />
+            {filtersInSheet ? null : filterRow}
           </div>
           {selected.length > 0 ? (
             <div
@@ -292,7 +344,7 @@ export function LibraryFilesView({
               })}
               // Below the list at every width: appearing above it would move
               // the rows under the pointer between two ticks.
-              className="sticky bottom-2 z-20 order-last flex items-center gap-2 rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-soft)] px-3 py-2 shadow-[0_8px_28px_rgba(0,0,0,0.45)]"
+              className="sticky bottom-2 z-20 order-last flex items-center gap-2 rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-bg)] px-3 py-2 shadow-[0_8px_28px_rgba(0,0,0,0.45)]"
             >
               <p
                 aria-live="polite"
@@ -322,7 +374,7 @@ export function LibraryFilesView({
                 appearance="ghost"
                 label={t("settings.recycleBinClearSelection")}
                 className="max-md:size-11"
-                onClick={() => onSelectedIdsChange(new Set())}
+                onClick={() => onSelectedIdsChange(() => new Set())}
                 tooltipUseProvider={false}
               >
                 <X className="size-4" />

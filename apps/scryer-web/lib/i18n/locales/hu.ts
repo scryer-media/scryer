@@ -10167,6 +10167,7 @@ const hu: LocaleDictionary = {
   "status.requestSubmitted": "Kérés elküldve: {{name}}.",
   "status.queueSuccess": "Sorba állítva: {{name}}",
   "status.primaryMovieFileUpdated": "Az elsődleges filmfájl frissítve",
+  "status.primaryEpisodeFileUpdated": "Az elsődleges epizódfájl frissítve",
   "status.blocklistEntryCleared": "Tiltott kiadás eltávolítva",
   "status.episodeFilesDeleteQueued":
     "{{count}} epizódfájl törlése sorba állítva",
@@ -11270,6 +11271,36 @@ const hu: LocaleDictionary = {
   "history.rematched": "Újraegyeztetve",
   "history.seedingStarted": "Seedelés",
   "history.seedingCompleted": "Seedelés kész",
+  "history.seedingOutcome.removed": "Eltávolítva a letöltőkliensből",
+  "history.seedingOutcome.paused": "Szüneteltetve a letöltőkliensben",
+  "history.seedingOutcome.kept": "Megtartva a letöltőkliensben",
+  "history.seedingOutcome.vanished": "Már nem volt a letöltőkliensben",
+  "history.seedingOutcome.handedOff":
+    "A letöltőkliensben maradt, követése megszűnt",
+  "history.seedingReason.notTorrent": "Nem torrent",
+  "history.seedingReason.notInClient": "A torrent már nincs a letöltőkliensben",
+  "history.seedingReason.blackhole": "Az eltávolítás törölné a fájljait",
+  "history.seedingReason.privateWithoutGoal":
+    "Privát torrent seedelési cél nélkül",
+  "history.seedingReason.goalUnmet": "A seedelési cél még nem teljesült",
+  "history.seedingReason.clientLimitMet":
+    "A letöltőkliens szerint a seedelési korlát teljesült",
+  "history.seedingReason.clientLimitUnmet":
+    "A letöltőkliens szerint a seedelési korlát nem teljesült",
+  "history.seedingReason.noVerdict":
+    "Nincs seedelési cél, és a letöltőkliens nem jelzi, hogy kész-e",
+  "history.seedingReason.handedOff": "Importálás után átadva",
+  "history.seedingReason.unfinishedPrivate": "Befejezetlen privát torrent",
+  "history.seedingReason.unfinishedNoGoal":
+    "Befejezetlen torrent, nincs mit seedelni",
+  "history.seedingReason.stateUnavailable":
+    "A seedelés állapota nem olvasható be",
+  "history.seedingReason.protocolUnavailable":
+    "A letöltőkliens protokollja nem olvasható be",
+  "history.seedingReason.goalsUnavailable":
+    "A mentett seedelési célok nem olvashatók be",
+  "history.seedingReason.removalOff":
+    "A befejezett letöltések eltávolítása ki van kapcsolva",
   "history.subtitleDownloaded": "Felirat letöltve",
   "history.subtitleFailed": "Felirat sikertelen",
   "history.subtitleDeleted": "Felirat törölve",
@@ -14035,7 +14066,9 @@ const hu: LocaleDictionary = {
   "lists.followed.heading": "Követett listák",
   "lists.followed.empty": "Még nincs követett nyilvános lista.",
   "lists.followed.emptyManager":
-    "Még nincsenek nyilvános listák. Illesszen be fent egy lista-URL-t, vagy válasszon egyet az alábbi katalógusból.",
+    "Még nincsenek nyilvános listák. Válasszon egyet alább a „Listák böngészése” részben, vagy válassza ott az „Egyéni” lehetőséget egy lista-URL beillesztéséhez.",
+  "lists.followed.emptyPersonal":
+    "Még nincsenek személyes listák. Kövessen egyet az alábbi fiókjaiból.",
   "lists.table.list": "Lista",
   "lists.table.coverage": "Lefedettség",
   "lists.table.mode": "Mód",
@@ -15909,6 +15942,8 @@ const hu: LocaleDictionary = {
   "savedFilters.restoreFailed": "A beállítást nem sikerült menteni.",
   "savedFilters.conditionCount": "Feltételek: {{count}}",
   "savedFilters.noConditions": "Nincsenek feltételek",
+  "savedFilters.needsCondition":
+    "Először állítson be legalább egy szűrőt, majd mentse el.",
   "savedFilters.keepsView": "Megtartja a nézetet és a rendezést",
   "savedFilters.rename": "Átnevezés",
   "savedFilters.renameAria": "Mentett szűrő neve",
@@ -15982,6 +16017,9 @@ const hu: LocaleDictionary = {
   "filterBuilder.choose": "Válasszon",
   "savedFilters.skippedHere": "Itt nem érvényes feltételek: {{count}}",
   "savedFilters.savedOn": "Mentve itt: {{page}}",
+  "savedFilters.pageMovieFiles": "Filmek · Fájlok",
+  "savedFilters.pageSeriesFiles": "Sorozatok · Fájlok",
+  "savedFilters.pageAnimeFiles": "Anime · Fájlok",
   "savedFilters.defaultFor": "Alapértelmezett itt:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "A lemez nem jelzi, hogy melyik címe a film. Ellenőrizze a Kézi importálásban.",

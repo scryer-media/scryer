@@ -5,6 +5,8 @@ import { useMeasuredElementWidth } from "@/lib/hooks/use-measured-element-width"
 import { PANEL_ICON_TILE_CLASS } from "@/lib/utils/panel-styles";
 import {
   RefreshScoresButton,
+  scoreRefreshMenuEntries,
+  useScoreRefresh,
   useScoreRefreshUpdates,
 } from "@/components/common/refresh-scores-button";
 import { useLocation } from "react-router";
@@ -2671,6 +2673,10 @@ export function MediaContentView({
     [monitoredTitles, selectedTitleIds],
   );
   const itemMenu = useItemMenu();
+  // A poster has no row to show search results in, so they get a dialog.
+  const [cardSearchTitle, setCardSearchTitle] =
+    React.useState<TitleRecord | null>(null);
+  const scoreRefresh = useScoreRefresh();
   // The bulk bar's actions, in its order, for the menu of a selected title.
   const menuSelection = React.useMemo<TitleMenuSelection>(() => {
     const entries: ItemMenuEntry[] = [
@@ -2699,6 +2705,16 @@ export function MediaContentView({
         onSelect: openBulkTitleEdit,
       },
     ];
+    if (canManageTitle) {
+      entries.push(
+        ...scoreRefreshMenuEntries(
+          t,
+          scoreRefresh,
+          { titleIds: [...selectedTitleIds] },
+          bulkActionBusy,
+        ),
+      );
+    }
     if (canRenameSelectedTitles) {
       entries.push({
         kind: "action",
@@ -2747,10 +2763,12 @@ export function MediaContentView({
   }, [
     bulkActionBusy,
     bulkMonitorTitles,
+    canManageTitle,
     canMoveSelectedTitles,
     canRenameSelectedTitles,
     clearSelectedTitles,
     compactSelectedVisibleCount,
+    scoreRefresh,
     selectedTitleIds,
     openBulkTitleDelete,
     openBulkTitleEdit,
@@ -4348,6 +4366,7 @@ export function MediaContentView({
                       saveCatalogPageScroll={saveCatalogPageScroll}
                       onDelete={handleDeleteCatalogTitle}
                       onAutoQueue={queueExisting}
+                      onOpenInteractiveSearch={setCardSearchTitle}
                       isDeletingById={isDeletingCatalogTitleById}
                       onToggleMonitored={toggleTitleMonitored}
                       isTogglingMonitoredById={isTogglingTitleMonitoredById}
@@ -4614,6 +4633,7 @@ export function MediaContentView({
                         {canManageTitle ? (
                           <RefreshScoresButton
                             selection={{ titleIds: [...selectedTitleIds] }}
+                            refresh={scoreRefresh}
                             disabled={bulkActionBusy}
                             size="default"
                             className="flex-1 justify-center gap-2"
@@ -4873,6 +4893,28 @@ export function MediaContentView({
         </Card>
       ) : null}
       {itemMenu.element}
+      {cardSearchTitle ? (
+        <InteractiveSearchDialog
+          id="title-card-release-search"
+          open
+          onOpenChange={(open) => {
+            if (!open) setCardSearchTitle(null);
+          }}
+          title={`${cardSearchTitle.name} — ${t("label.interactiveSearch")}`}
+        >
+          <div aria-live="polite">
+            <TitleContextReleaseSearchPanel
+              key={cardSearchTitle.id}
+              title={cardSearchTitle}
+              onInteractiveSearch={runInteractiveSearchForTitle}
+              onQueueFromInteractive={queueExistingFromRelease}
+              onQueueAdditionalFromInteractive={queueAdditionalFromRelease}
+              disabled={bulkActionBusy}
+              runRequestId={1}
+            />
+          </div>
+        </InteractiveSearchDialog>
+      ) : null}
     </div>
   );
 }

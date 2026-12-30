@@ -134,6 +134,9 @@ function formatDate(iso: string, dateTimeFormat: UiDateTimeFormat): string {
 
 type BadgeTone = NonNullable<ComponentProps<typeof Badge>["tone"]>;
 
+/** The table dates wrap onto two lines, so the actions stay in view. */
+const DATE_CLASS = "block w-28 @max-[72rem]/recycle:w-auto";
+
 const REASON_BADGES: Record<string, { labelKey: string; tone: BadgeTone }> = {
   upgrade_replaced: {
     labelKey: "settings.recycleBinReasonUpgrade",
@@ -946,10 +949,10 @@ export function SettingsRecycleBinSection({
                       <TableHead className="@max-[72rem]/recycle:hidden">
                         {t("settings.recycleBinSize")}
                       </TableHead>
-                      <TableHead className="@max-[72rem]/recycle:hidden">
+                      <TableHead className="whitespace-normal @max-[72rem]/recycle:hidden">
                         {t("settings.recycleBinRecycled")}
                       </TableHead>
-                      <TableHead className="@max-[72rem]/recycle:hidden">
+                      <TableHead className="whitespace-normal @max-[72rem]/recycle:hidden">
                         {t("settings.recycleBinScheduledDeletion")}
                       </TableHead>
                       <TableHead className="text-right @max-[72rem]/recycle:hidden">
@@ -1070,7 +1073,7 @@ export function SettingsRecycleBinSection({
                                     }
                                   />
                                 </TableCheckboxCell>
-                                <TableCell className="w-full min-w-64 max-w-0 @max-[72rem]/recycle:col-span-full @max-[72rem]/recycle:w-auto @max-[72rem]/recycle:min-w-0 @max-[72rem]/recycle:max-w-none @max-[72rem]/recycle:pl-8!">
+                                <TableCell className="w-full min-w-48 max-w-0 @max-[72rem]/recycle:col-span-full @max-[72rem]/recycle:w-auto @max-[72rem]/recycle:min-w-0 @max-[72rem]/recycle:max-w-none @max-[72rem]/recycle:pl-8!">
                                   <div className="flex items-center gap-3 @max-[72rem]/recycle:items-start">
                                     <TableDisclosureButton
                                       id={selectorId(
@@ -1141,22 +1144,28 @@ export function SettingsRecycleBinSection({
                                   </span>
                                   {formatSize(item.sizeBytes)}
                                 </TableCell>
-                                <TableCell className="text-sm text-muted-foreground whitespace-nowrap @max-[72rem]/recycle:whitespace-normal">
+                                <TableCell className="text-sm text-muted-foreground">
                                   <span className="mb-1 hidden font-sans text-xs text-muted-foreground @max-[72rem]/recycle:block">
                                     {t("settings.recycleBinRecycled")}
                                   </span>
-                                  <time dateTime={item.recycledAt}>
+                                  <time
+                                    className={DATE_CLASS}
+                                    dateTime={item.recycledAt}
+                                  >
                                     {formatDate(
                                       item.recycledAt,
                                       dateTimeFormat,
                                     )}
                                   </time>
                                 </TableCell>
-                                <TableCell className="text-sm text-muted-foreground whitespace-nowrap @max-[72rem]/recycle:whitespace-normal">
+                                <TableCell className="text-sm text-muted-foreground">
                                   <span className="mb-1 hidden font-sans text-xs text-muted-foreground @max-[72rem]/recycle:block">
                                     {t("settings.recycleBinScheduledDeletion")}
                                   </span>
-                                  <time dateTime={item.scheduledDeletionAt}>
+                                  <time
+                                    className={DATE_CLASS}
+                                    dateTime={item.scheduledDeletionAt}
+                                  >
                                     {formatDate(
                                       item.scheduledDeletionAt,
                                       dateTimeFormat,

@@ -10157,6 +10157,7 @@ const de: LocaleDictionary = {
   "status.requestSubmitted": "Anfrage für {{name}} gesendet.",
   "status.queueSuccess": "{{name}} in Warteschlange gestellt",
   "status.primaryMovieFileUpdated": "Primäre Filmdatei aktualisiert",
+  "status.primaryEpisodeFileUpdated": "Primäre Folgendatei aktualisiert",
   "status.blocklistEntryCleared": "Gesperrtes Release entfernt",
   "status.episodeFilesDeleteQueued":
     "Löschen von {{count}} Folgendateien eingereiht",
@@ -11140,6 +11141,39 @@ const de: LocaleDictionary = {
   "history.rematched": "Neu zugeordnet",
   "history.seedingStarted": "Seedet",
   "history.seedingCompleted": "Seeding beendet",
+  "history.seedingOutcome.removed": "Aus dem Download-Client entfernt",
+  "history.seedingOutcome.paused": "Im Download-Client pausiert",
+  "history.seedingOutcome.kept": "Im Download-Client behalten",
+  "history.seedingOutcome.vanished":
+    "Im Download-Client bereits nicht mehr vorhanden",
+  "history.seedingOutcome.handedOff":
+    "Im Download-Client belassen und nicht mehr verfolgt",
+  "history.seedingReason.notTorrent": "Kein Torrent",
+  "history.seedingReason.notInClient":
+    "Der Download-Client hat den Torrent nicht mehr",
+  "history.seedingReason.blackhole":
+    "Das Entfernen würde seine Dateien löschen",
+  "history.seedingReason.privateWithoutGoal":
+    "Privater Torrent ohne Seeding-Ziel",
+  "history.seedingReason.goalUnmet": "Seeding-Ziel noch nicht erreicht",
+  "history.seedingReason.clientLimitMet":
+    "Der Download-Client meldet sein Seeding-Limit als erreicht",
+  "history.seedingReason.clientLimitUnmet":
+    "Der Download-Client meldet sein Seeding-Limit als nicht erreicht",
+  "history.seedingReason.noVerdict":
+    "Kein Seeding-Ziel, und der Download-Client meldet nicht, ob er fertig ist",
+  "history.seedingReason.handedOff": "Nach dem Import übergeben",
+  "history.seedingReason.unfinishedPrivate": "Unfertiger privater Torrent",
+  "history.seedingReason.unfinishedNoGoal":
+    "Unfertiger Torrent ohne etwas zum Seeden",
+  "history.seedingReason.stateUnavailable":
+    "Der Seeding-Status konnte nicht gelesen werden",
+  "history.seedingReason.protocolUnavailable":
+    "Das Protokoll des Download-Clients konnte nicht gelesen werden",
+  "history.seedingReason.goalsUnavailable":
+    "Die gespeicherten Seeding-Ziele konnten nicht gelesen werden",
+  "history.seedingReason.removalOff":
+    "Das Entfernen abgeschlossener Downloads ist ausgeschaltet",
   "history.subtitleDownloaded": "Untertitel geladen",
   "history.subtitleFailed": "Untertitel fehlgeschlagen",
   "history.subtitleDeleted": "Untertitel gelöscht",
@@ -13270,7 +13304,9 @@ const de: LocaleDictionary = {
   "lists.followed.heading": "Gefolgte Listen",
   "lists.followed.empty": "Noch werden keine öffentlichen Listen verfolgt.",
   "lists.followed.emptyManager":
-    "Noch keine öffentlichen Listen. Füge oben eine Listen-URL ein oder wähle eine aus dem Katalog unten.",
+    "Noch keine öffentlichen Listen. Wähle unten unter „Listen durchsuchen“ eine aus oder wähle dort „Benutzerdefiniert“, um eine Listen-URL einzufügen.",
+  "lists.followed.emptyPersonal":
+    "Noch keine persönlichen Listen. Folge einer Liste aus deinen Konten unten.",
   "lists.table.list": "Liste",
   "lists.table.coverage": "Abdeckung",
   "lists.table.mode": "Modus",
@@ -16094,6 +16130,8 @@ const de: LocaleDictionary = {
     "Die Einstellung konnte nicht gespeichert werden.",
   "savedFilters.conditionCount": "Bedingungen: {{count}}",
   "savedFilters.noConditions": "Keine Bedingungen",
+  "savedFilters.needsCondition":
+    "Legen Sie zuerst mindestens einen Filter fest und speichern Sie ihn dann.",
   "savedFilters.keepsView": "Behält Ansicht und Sortierung",
   "savedFilters.rename": "Umbenennen",
   "savedFilters.renameAria": "Name des gespeicherten Filters",
@@ -16166,6 +16204,9 @@ const de: LocaleDictionary = {
   "filterBuilder.choose": "Auswählen",
   "savedFilters.skippedHere": "Bedingungen, die hier nicht gelten: {{count}}",
   "savedFilters.savedOn": "Gespeichert unter {{page}}",
+  "savedFilters.pageMovieFiles": "Filme · Dateien",
+  "savedFilters.pageSeriesFiles": "Serien · Dateien",
+  "savedFilters.pageAnimeFiles": "Anime · Dateien",
   "savedFilters.defaultFor": "Standard auf:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Die Disc gibt nicht an, welcher ihrer Titel der Film ist. Prüfen Sie sie im Manuellen Import.",

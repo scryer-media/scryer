@@ -18,6 +18,23 @@ export function toggleEveryFile(
 }
 
 /**
+ * Tick one file, or untick it. Works from the selection as it stands, so
+ * several ticks in one go, as a Shift+click range makes, all count. Only files
+ * that can be selected stay in the selection.
+ */
+export function toggleOneFile(
+  selectable: readonly { id: string }[],
+  selected: ReadonlySet<string>,
+  id: string,
+): Set<string> {
+  const next = new Set<string>();
+  for (const file of selectable) {
+    if (selected.has(file.id) !== (file.id === id)) next.add(file.id);
+  }
+  return next;
+}
+
+/**
  * "S01E03", followed by "+N" for the N other episodes the file covers; "S01"
  * for a file that names only its season, else null.
  */

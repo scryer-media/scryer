@@ -10115,6 +10115,7 @@ const sr: LocaleDictionary = {
   "status.requestSubmitted": "Захтев за {{name}} је послат.",
   "status.queueSuccess": "{{name}} је стављен у ред",
   "status.primaryMovieFileUpdated": "Главна датотека филма је ажурирана",
+  "status.primaryEpisodeFileUpdated": "Главна датотека епизоде је ажурирана",
   "status.blocklistEntryCleared": "Блокирано издање је уклоњено",
   "status.episodeFilesDeleteQueued":
     "Брисање датотека епизода стављено у ред: {{count}}",
@@ -11207,6 +11208,36 @@ const sr: LocaleDictionary = {
   "history.rematched": "Поново упарено",
   "history.seedingStarted": "Донирање",
   "history.seedingCompleted": "Донирање завршено",
+  "history.seedingOutcome.removed": "Уклоњено из клијента за преузимање",
+  "history.seedingOutcome.paused": "Паузирано у клијенту за преузимање",
+  "history.seedingOutcome.kept": "Задржано у клијенту за преузимање",
+  "history.seedingOutcome.vanished": "Више није било у клијенту за преузимање",
+  "history.seedingOutcome.handedOff":
+    "Остављено у клијенту за преузимање и више се не прати",
+  "history.seedingReason.notTorrent": "Није торент",
+  "history.seedingReason.notInClient": "Клијент за преузимање више нема торент",
+  "history.seedingReason.blackhole": "Уклањање би обрисало његове датотеке",
+  "history.seedingReason.privateWithoutGoal":
+    "Приватни торент без циља донирања",
+  "history.seedingReason.goalUnmet": "Циљ донирања још није испуњен",
+  "history.seedingReason.clientLimitMet":
+    "Клијент за преузимање јавља да је ограничење донирања испуњено",
+  "history.seedingReason.clientLimitUnmet":
+    "Клијент за преузимање јавља да ограничење донирања није испуњено",
+  "history.seedingReason.noVerdict":
+    "Нема циља донирања, а клијент за преузимање не јавља да ли је готово",
+  "history.seedingReason.handedOff": "Предато након увоза",
+  "history.seedingReason.unfinishedPrivate": "Недовршен приватни торент",
+  "history.seedingReason.unfinishedNoGoal":
+    "Недовршен торент без ичега за донирање",
+  "history.seedingReason.stateUnavailable":
+    "Стање донирања није могло да се прочита",
+  "history.seedingReason.protocolUnavailable":
+    "Протокол клијента за преузимање није могао да се прочита",
+  "history.seedingReason.goalsUnavailable":
+    "Сачувани циљеви донирања нису могли да се прочитају",
+  "history.seedingReason.removalOff":
+    "Уклањање завршених преузимања је искључено",
   "history.subtitleDownloaded": "Титл преузет",
   "history.subtitleFailed": "Титл неуспео",
   "history.subtitleDeleted": "Титл обрисан",
@@ -14044,7 +14075,9 @@ const sr: LocaleDictionary = {
   "lists.followed.heading": "Праћене листе",
   "lists.followed.empty": "Још се не прати ниједна јавна листа.",
   "lists.followed.emptyManager":
-    "Још нема јавних листа. Налепите URL листе изнад или изаберите једну из каталога испод.",
+    "Још нема јавних листа. Изаберите једну испод у одељку „Прегледај листе“ или тамо изаберите „Прилагођено“ да бисте налепили URL листе.",
+  "lists.followed.emptyPersonal":
+    "Још нема личних листа. Запратите неку са својих налога испод.",
   "lists.table.list": "Листа",
   "lists.table.coverage": "Покривеност",
   "lists.table.mode": "Режим",
@@ -15905,6 +15938,8 @@ const sr: LocaleDictionary = {
   "savedFilters.restoreFailed": "Подешавање није могло да се сачува.",
   "savedFilters.conditionCount": "Услови: {{count}}",
   "savedFilters.noConditions": "Нема услова",
+  "savedFilters.needsCondition":
+    "Прво поставите бар један филтер, па га сачувајте.",
   "savedFilters.keepsView": "Задржава приказ и сортирање",
   "savedFilters.rename": "Преименуј",
   "savedFilters.renameAria": "Име сачуваног филтера",
@@ -15976,6 +16011,9 @@ const sr: LocaleDictionary = {
   "filterBuilder.choose": "Изаберите",
   "savedFilters.skippedHere": "Услови који се овде не примењују: {{count}}",
   "savedFilters.savedOn": "Сачувано на: {{page}}",
+  "savedFilters.pageMovieFiles": "Филмови · Датотеке",
+  "savedFilters.pageSeriesFiles": "Серије · Датотеке",
+  "savedFilters.pageAnimeFiles": "Аниме · Датотеке",
   "savedFilters.defaultFor": "Подразумевано на:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Диск не наводи који од његових наслова је филм. Прегледајте га у Ручном увозу.",

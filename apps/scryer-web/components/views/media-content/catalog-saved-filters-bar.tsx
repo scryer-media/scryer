@@ -25,6 +25,7 @@ import type { SavedFilterRecord, SavedFilterScope } from "@/lib/types/settings";
 import { cn } from "@/lib/utils";
 import { savedFiltersBarId } from "@/lib/utils/dom-ids";
 import { focusesFieldOnOpen } from "@/lib/utils/open-focus";
+import { savedFilterConditionCount } from "@/lib/utils/saved-filter-conditions";
 
 /** Longest name the server accepts for a saved filter. */
 const MAX_SAVED_FILTER_NAME_CHARS = 120;
@@ -63,7 +64,9 @@ function openWithKey(scope: SavedFilterScope): string {
     case "WANTED":
     case "CALENDAR":
     case "HISTORY":
-    case "FILES":
+    case "MOVIE_FILES":
+    case "SERIES_FILES":
+    case "ANIME_FILES":
       return "savedFilters.openPageWithThis";
     default:
       return "savedFilters.openWithThis";
@@ -114,6 +117,9 @@ export function CatalogSavedFiltersBar({
   // Only a filter saved on this page is overwritten from it: one saved on
   // another page holds conditions this page cannot show.
   const updatable = active !== null && active.scope === scope;
+  // A filter that asks for nothing is what "No saved filter" already is.
+  const hasConditions =
+    (savedFilterConditionCount(conditions(), scope) ?? 0) > 0;
   const activeSkipped = active ? skipped(active) : 0;
 
   const [saveOpen, setSaveOpen] = React.useState(false);
@@ -141,7 +147,7 @@ export function CatalogSavedFiltersBar({
 
   const save = async () => {
     const trimmed = name.trim();
-    if (!trimmed || writing.current) return;
+    if (!trimmed || !hasConditions || writing.current) return;
     writing.current = true;
     setBusy(true);
     const result = await createSavedFilter(client, {
@@ -170,7 +176,7 @@ export function CatalogSavedFiltersBar({
   };
 
   const update = async () => {
-    if (!active || !updatable || writing.current) return;
+    if (!active || !updatable || !hasConditions || writing.current) return;
     writing.current = true;
     setBusy(true);
     const result = await updateSavedFilter(client, {
@@ -296,7 +302,11 @@ export function CatalogSavedFiltersBar({
                 {t("savedFilters.saveTitle")}
               </div>
               <p className="mt-0.5 text-xs text-[var(--scry-muted3)]">
-                {t("savedFilters.saveHint")}
+                {t(
+                  hasConditions
+                    ? "savedFilters.saveHint"
+                    : "savedFilters.needsCondition",
+                )}
               </p>
             </div>
             <Input
@@ -343,7 +353,7 @@ export function CatalogSavedFiltersBar({
                 id={savedFiltersBarId(scope, "save")}
                 type="button"
                 size="sm"
-                disabled={!name.trim() || busy}
+                disabled={!name.trim() || !hasConditions || busy}
                 onClick={() => void save()}
               >
                 {t("label.save")}
@@ -365,7 +375,7 @@ export function CatalogSavedFiltersBar({
               id={savedFiltersBarId(scope, "update")}
               type="button"
               className={LINK_CLASS}
-              disabled={busy}
+              disabled={busy || !hasConditions}
               onClick={() => void update()}
             >
               {t("savedFilters.update")}

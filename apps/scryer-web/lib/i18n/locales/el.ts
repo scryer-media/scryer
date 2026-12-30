@@ -10344,6 +10344,7 @@ const el: LocaleDictionary = {
   "status.requestSubmitted": "Υποβλήθηκε αίτημα: {{name}}.",
   "status.queueSuccess": "Στην ουρά: {{name}}",
   "status.primaryMovieFileUpdated": "Το κύριο αρχείο ταινίας ενημερώθηκε",
+  "status.primaryEpisodeFileUpdated": "Το κύριο αρχείο επεισοδίου ενημερώθηκε",
   "status.blocklistEntryCleared": "Η αποκλεισμένη κυκλοφορία αφαιρέθηκε",
   "status.episodeFilesDeleteQueued":
     "Διαγραφή αρχείων επεισοδίων στην ουρά: {{count}}",
@@ -11472,6 +11473,38 @@ const el: LocaleDictionary = {
   "history.rematched": "Νέα αντιστοίχιση",
   "history.seedingStarted": "Seeding",
   "history.seedingCompleted": "Το seeding ολοκληρώθηκε",
+  "history.seedingOutcome.removed": "Αφαιρέθηκε από το πρόγραμμα λήψης",
+  "history.seedingOutcome.paused": "Σε παύση στο πρόγραμμα λήψης",
+  "history.seedingOutcome.kept": "Διατηρήθηκε στο πρόγραμμα λήψης",
+  "history.seedingOutcome.vanished": "Δεν υπήρχε πλέον στο πρόγραμμα λήψης",
+  "history.seedingOutcome.handedOff":
+    "Παρέμεινε στο πρόγραμμα λήψης και δεν παρακολουθείται πια",
+  "history.seedingReason.notTorrent": "Δεν είναι torrent",
+  "history.seedingReason.notInClient":
+    "Το πρόγραμμα λήψης δεν έχει πλέον το torrent",
+  "history.seedingReason.blackhole": "Η αφαίρεση θα διέγραφε τα αρχεία του",
+  "history.seedingReason.privateWithoutGoal":
+    "Ιδιωτικό torrent χωρίς στόχο seeding",
+  "history.seedingReason.goalUnmet":
+    "Ο στόχος seeding δεν έχει επιτευχθεί ακόμη",
+  "history.seedingReason.clientLimitMet":
+    "Το πρόγραμμα λήψης αναφέρει ότι το όριο seeding επιτεύχθηκε",
+  "history.seedingReason.clientLimitUnmet":
+    "Το πρόγραμμα λήψης αναφέρει ότι το όριο seeding δεν επιτεύχθηκε",
+  "history.seedingReason.noVerdict":
+    "Δεν υπάρχει στόχος seeding και το πρόγραμμα λήψης δεν αναφέρει αν ολοκληρώθηκε",
+  "history.seedingReason.handedOff": "Παραδόθηκε μετά την εισαγωγή",
+  "history.seedingReason.unfinishedPrivate": "Ημιτελές ιδιωτικό torrent",
+  "history.seedingReason.unfinishedNoGoal":
+    "Ημιτελές torrent χωρίς κάτι για seeding",
+  "history.seedingReason.stateUnavailable":
+    "Δεν ήταν δυνατή η ανάγνωση της κατάστασης seeding",
+  "history.seedingReason.protocolUnavailable":
+    "Δεν ήταν δυνατή η ανάγνωση του πρωτοκόλλου του προγράμματος λήψης",
+  "history.seedingReason.goalsUnavailable":
+    "Δεν ήταν δυνατή η ανάγνωση των αποθηκευμένων στόχων seeding",
+  "history.seedingReason.removalOff":
+    "Η αφαίρεση ολοκληρωμένων λήψεων είναι απενεργοποιημένη",
   "history.subtitleDownloaded": "Λήψη υποτίτλου",
   "history.subtitleFailed": "Αποτυχία υποτίτλου",
   "history.subtitleDeleted": "Ο υπότιτλος διαγράφηκε",
@@ -14338,7 +14371,9 @@ const el: LocaleDictionary = {
   "lists.followed.heading": "Παρακολουθούμενες λίστες",
   "lists.followed.empty": "Δεν παρακολουθείται ακόμα καμία δημόσια λίστα.",
   "lists.followed.emptyManager":
-    "Δεν υπάρχουν ακόμα δημόσιες λίστες. Επικολλήστε ένα URL λίστας παραπάνω ή επιλέξτε μία από τον κατάλογο παρακάτω.",
+    "Δεν υπάρχουν ακόμα δημόσιες λίστες. Επιλέξτε μία παρακάτω στην ενότητα «Περιήγηση σε λίστες» ή επιλέξτε εκεί «Προσαρμοσμένο» για να επικολλήσετε ένα URL λίστας.",
+  "lists.followed.emptyPersonal":
+    "Δεν υπάρχουν ακόμα προσωπικές λίστες. Ακολουθήστε μία από τους λογαριασμούς σας παρακάτω.",
   "lists.table.list": "Λίστα",
   "lists.table.coverage": "Κάλυψη",
   "lists.table.mode": "Λειτουργία",
@@ -16241,6 +16276,8 @@ const el: LocaleDictionary = {
   "savedFilters.restoreFailed": "Δεν ήταν δυνατή η αποθήκευση της ρύθμισης.",
   "savedFilters.conditionCount": "Συνθήκες: {{count}}",
   "savedFilters.noConditions": "Χωρίς συνθήκες",
+  "savedFilters.needsCondition":
+    "Ορίστε πρώτα τουλάχιστον ένα φίλτρο και μετά αποθηκεύστε το.",
   "savedFilters.keepsView": "Διατηρεί προβολή και ταξινόμηση",
   "savedFilters.rename": "Μετονομασία",
   "savedFilters.renameAria": "Όνομα αποθηκευμένου φίλτρου",
@@ -16315,6 +16352,9 @@ const el: LocaleDictionary = {
   "filterBuilder.choose": "Επιλογή",
   "savedFilters.skippedHere": "Συνθήκες που δεν ισχύουν εδώ: {{count}}",
   "savedFilters.savedOn": "Αποθηκεύτηκε στη σελίδα {{page}}",
+  "savedFilters.pageMovieFiles": "Ταινίες · Αρχεία",
+  "savedFilters.pageSeriesFiles": "Σειρές · Αρχεία",
+  "savedFilters.pageAnimeFiles": "Anime · Αρχεία",
   "savedFilters.defaultFor": "Προεπιλογή σε:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Ο δίσκος δεν δείχνει ποιος από τους τίτλους του είναι η ταινία. Ελέγξτε τον στη Χειροκίνητη εισαγωγή.",

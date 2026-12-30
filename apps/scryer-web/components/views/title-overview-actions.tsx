@@ -116,7 +116,6 @@ export function TitleOverviewActions({
           label={
             monitored ? t("title.unmonitorAction") : t("title.monitorAction")
           }
-          active={monitored}
           pressed={monitored}
           loading={monitoredUpdating}
           disabled={busy || !onToggleMonitoring}

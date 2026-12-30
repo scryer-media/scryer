@@ -10121,6 +10121,7 @@ const da: LocaleDictionary = {
   "status.requestSubmitted": "Anmodning indsendt for {{name}}.",
   "status.queueSuccess": "{{name}} sat i kø",
   "status.primaryMovieFileUpdated": "Primær filmfil opdateret",
+  "status.primaryEpisodeFileUpdated": "Primær afsnitsfil opdateret",
   "status.blocklistEntryCleared": "Blokeret udgivelse fjernet",
   "status.episodeFilesDeleteQueued":
     "Sletning af {{count}} afsnitsfiler sat i kø",
@@ -11244,6 +11245,36 @@ const da: LocaleDictionary = {
   "history.rematched": "Matchet igen",
   "history.seedingStarted": "Seeder",
   "history.seedingCompleted": "Seeding færdig",
+  "history.seedingOutcome.removed": "Fjernet fra downloadklienten",
+  "history.seedingOutcome.paused": "Sat på pause i downloadklienten",
+  "history.seedingOutcome.kept": "Beholdt i downloadklienten",
+  "history.seedingOutcome.vanished": "Allerede væk fra downloadklienten",
+  "history.seedingOutcome.handedOff":
+    "Efterladt i downloadklienten og følges ikke længere",
+  "history.seedingReason.notTorrent": "Ikke en torrent",
+  "history.seedingReason.notInClient":
+    "Downloadklienten har ikke længere torrenten",
+  "history.seedingReason.blackhole": "Fjernelse ville slette dens filer",
+  "history.seedingReason.privateWithoutGoal": "Privat torrent uden seedingmål",
+  "history.seedingReason.goalUnmet": "Seedingmål endnu ikke nået",
+  "history.seedingReason.clientLimitMet":
+    "Downloadklienten melder, at seedinggrænsen er nået",
+  "history.seedingReason.clientLimitUnmet":
+    "Downloadklienten melder, at seedinggrænsen ikke er nået",
+  "history.seedingReason.noVerdict":
+    "Intet seedingmål, og downloadklienten oplyser ikke, om den er færdig",
+  "history.seedingReason.handedOff": "Overdraget efter import",
+  "history.seedingReason.unfinishedPrivate": "Ufærdig privat torrent",
+  "history.seedingReason.unfinishedNoGoal":
+    "Ufærdig torrent uden noget at seede",
+  "history.seedingReason.stateUnavailable":
+    "Seedingtilstanden kunne ikke læses",
+  "history.seedingReason.protocolUnavailable":
+    "Downloadklientens protokol kunne ikke læses",
+  "history.seedingReason.goalsUnavailable":
+    "De gemte seedingmål kunne ikke læses",
+  "history.seedingReason.removalOff":
+    "Fjernelse af fuldførte downloads er slået fra",
   "history.subtitleDownloaded": "Undertekst hentet",
   "history.subtitleFailed": "Undertekst mislykkedes",
   "history.subtitleDeleted": "Undertekst slettet",
@@ -14022,7 +14053,9 @@ const da: LocaleDictionary = {
   "lists.followed.heading": "Fulgte lister",
   "lists.followed.empty": "Der følges endnu ingen offentlige lister.",
   "lists.followed.emptyManager":
-    "Ingen offentlige lister endnu. Indsæt en liste-URL ovenfor, eller vælg en fra kataloget nedenfor.",
+    "Ingen offentlige lister endnu. Vælg en under “Gennemse lister” nedenfor, eller vælg “Brugerdefineret” der for at indsætte en liste-URL.",
+  "lists.followed.emptyPersonal":
+    "Ingen personlige lister endnu. Følg en fra dine konti nedenfor.",
   "lists.table.list": "Liste",
   "lists.table.coverage": "Dækning",
   "lists.table.mode": "Tilstand",
@@ -15874,6 +15907,8 @@ const da: LocaleDictionary = {
   "savedFilters.restoreFailed": "Indstillingen kunne ikke gemmes.",
   "savedFilters.conditionCount": "Betingelser: {{count}}",
   "savedFilters.noConditions": "Ingen betingelser",
+  "savedFilters.needsCondition":
+    "Angiv mindst ét filter først, og gem det derefter.",
   "savedFilters.keepsView": "Beholder visning og sortering",
   "savedFilters.rename": "Omdøb",
   "savedFilters.renameAria": "Navn på gemt filter",
@@ -15944,6 +15979,9 @@ const da: LocaleDictionary = {
   "filterBuilder.choose": "Vælg",
   "savedFilters.skippedHere": "Betingelser, der ikke gælder her: {{count}}",
   "savedFilters.savedOn": "Gemt på {{page}}",
+  "savedFilters.pageMovieFiles": "Film · Filer",
+  "savedFilters.pageSeriesFiles": "Serier · Filer",
+  "savedFilters.pageAnimeFiles": "Anime · Filer",
   "savedFilters.defaultFor": "Standard på:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Disken angiver ikke, hvilken af dens titler der er filmen. Gennemgå den i Manuel import.",

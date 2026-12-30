@@ -612,7 +612,7 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
         data-media-file-id={file.id}
         data-quality-profile-key={file.qualityProfile?.key ?? ""}
         className={cn(
-          "text-sm",
+          "@container/media-file text-sm",
           ITEM_MENU_HOLD_CLASS,
           selectedTitlePresentation
             ? fileIndex === 0
@@ -621,7 +621,7 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
             : "rounded-lg bg-card/55 px-4 py-4 max-sm:bg-transparent max-sm:px-0 max-sm:py-1",
         )}
       >
-        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="grid grid-cols-1 items-start gap-4 @[56rem]/media-file:grid-cols-[minmax(0,1fr)_auto]">
           <div className="min-w-0 space-y-3">
             {/* The path wraps, so the icon sits beside its first line. */}
             <div className="flex items-start gap-2.5">
@@ -644,8 +644,8 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
                   // A phone leads with the file's name, its folder below.
                   "min-w-0 leading-5 max-sm:flex max-sm:flex-col-reverse",
                   selectedTitlePresentation
-                    ? "break-all font-[family-name:var(--font-code)] text-[12px] text-[var(--scry-text2)]"
-                    : "break-all font-[family-name:var(--font-code)] text-sm text-muted-foreground",
+                    ? "font-[family-name:var(--font-code)] text-[12px] [overflow-wrap:anywhere] text-[var(--scry-text2)]"
+                    : "font-[family-name:var(--font-code)] text-sm text-muted-foreground [overflow-wrap:anywhere]",
                 )}
               >
                 {shownPath.length > shownName.length ? (
@@ -808,17 +808,19 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
           </div>
           <div
             className={cn(
-              "flex shrink-0 flex-col items-start gap-3 max-sm:flex-row max-sm:items-center max-sm:justify-between lg:items-end lg:self-start",
-              selectedTitlePresentation ? "lg:pl-4" : "lg:pl-6",
+              "flex min-w-0 items-center justify-between gap-3 @[56rem]/media-file:shrink-0 @[56rem]/media-file:flex-col @[56rem]/media-file:items-end @[56rem]/media-file:self-start",
+              selectedTitlePresentation
+                ? "@[56rem]/media-file:pl-4"
+                : "@[56rem]/media-file:pl-6",
             )}
           >
-            <div className="w-full text-right max-sm:w-auto max-sm:shrink-0">
+            <div className="shrink-0 text-right @[56rem]/media-file:w-full">
               <div
                 className={cn(
                   "font-semibold tracking-tight",
                   selectedTitlePresentation
-                    ? "text-[23px] text-foreground max-sm:text-sm dark:text-white"
-                    : "text-sm text-foreground sm:text-4xl",
+                    ? "text-sm text-foreground dark:text-white @[56rem]/media-file:text-[23px]"
+                    : "text-sm text-foreground @[56rem]/media-file:text-4xl",
                 )}
                 style={{
                   fontFamily:
@@ -837,7 +839,7 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
             onDeleteFile ||
             reportAction ||
             discAnalysis ? (
-              <div className="flex w-full flex-wrap items-center justify-end gap-1.5 max-sm:w-auto">
+              <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5 @[56rem]/media-file:w-full">
                 {canSearchSubtitles ? (
                   <IconButton
                     id={selectorId(subtitleSearchIdPrefix, file.id)}

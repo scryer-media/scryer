@@ -663,7 +663,9 @@ pub(crate) fn to_app_saved_filter_scope(
         SavedFilterScopeValue::Wanted => scryer_application::SavedFilterScope::Wanted,
         SavedFilterScopeValue::Calendar => scryer_application::SavedFilterScope::Calendar,
         SavedFilterScopeValue::History => scryer_application::SavedFilterScope::History,
-        SavedFilterScopeValue::Files => scryer_application::SavedFilterScope::Files,
+        SavedFilterScopeValue::MovieFiles => scryer_application::SavedFilterScope::MovieFiles,
+        SavedFilterScopeValue::SeriesFiles => scryer_application::SavedFilterScope::SeriesFiles,
+        SavedFilterScopeValue::AnimeFiles => scryer_application::SavedFilterScope::AnimeFiles,
     }
 }
 
@@ -678,7 +680,9 @@ pub(crate) fn from_saved_filter_scope(
         scryer_application::SavedFilterScope::Wanted => SavedFilterScopeValue::Wanted,
         scryer_application::SavedFilterScope::Calendar => SavedFilterScopeValue::Calendar,
         scryer_application::SavedFilterScope::History => SavedFilterScopeValue::History,
-        scryer_application::SavedFilterScope::Files => SavedFilterScopeValue::Files,
+        scryer_application::SavedFilterScope::MovieFiles => SavedFilterScopeValue::MovieFiles,
+        scryer_application::SavedFilterScope::SeriesFiles => SavedFilterScopeValue::SeriesFiles,
+        scryer_application::SavedFilterScope::AnimeFiles => SavedFilterScopeValue::AnimeFiles,
     }
 }
 

@@ -10133,6 +10133,8 @@ const sv: LocaleDictionary = {
   "status.requestSubmitted": "Begäran har skickats för {{name}}.",
   "status.queueSuccess": "{{name}} har köats",
   "status.primaryMovieFileUpdated": "Den primära filmfilen har uppdaterats",
+  "status.primaryEpisodeFileUpdated":
+    "Den primära avsnittsfilen har uppdaterats",
   "status.blocklistEntryCleared": "Den spärrade utgåvan har tagits bort",
   "status.episodeFilesDeleteQueued":
     "Radering av {{count}} avsnittsfiler har köats",
@@ -11265,6 +11267,37 @@ const sv: LocaleDictionary = {
   "history.rematched": "Matchad på nytt",
   "history.seedingStarted": "Distribuerar",
   "history.seedingCompleted": "Distribution klar",
+  "history.seedingOutcome.removed": "Borttagen från nedladdningsklienten",
+  "history.seedingOutcome.paused": "Pausad i nedladdningsklienten",
+  "history.seedingOutcome.kept": "Behållen i nedladdningsklienten",
+  "history.seedingOutcome.vanished": "Redan borta från nedladdningsklienten",
+  "history.seedingOutcome.handedOff":
+    "Lämnad i nedladdningsklienten och följs inte längre",
+  "history.seedingReason.notTorrent": "Inte en torrent",
+  "history.seedingReason.notInClient":
+    "Nedladdningsklienten har inte längre torrenten",
+  "history.seedingReason.blackhole": "Borttagning skulle radera dess filer",
+  "history.seedingReason.privateWithoutGoal":
+    "Privat torrent utan distributionsmål",
+  "history.seedingReason.goalUnmet": "Distributionsmålet är inte uppnått än",
+  "history.seedingReason.clientLimitMet":
+    "Nedladdningsklienten uppger att distributionsgränsen är nådd",
+  "history.seedingReason.clientLimitUnmet":
+    "Nedladdningsklienten uppger att distributionsgränsen inte är nådd",
+  "history.seedingReason.noVerdict":
+    "Inget distributionsmål, och nedladdningsklienten uppger inte om den är klar",
+  "history.seedingReason.handedOff": "Överlämnad efter import",
+  "history.seedingReason.unfinishedPrivate": "Oavslutad privat torrent",
+  "history.seedingReason.unfinishedNoGoal":
+    "Oavslutad torrent utan något att distribuera",
+  "history.seedingReason.stateUnavailable":
+    "Distributionsläget kunde inte läsas",
+  "history.seedingReason.protocolUnavailable":
+    "Nedladdningsklientens protokoll kunde inte läsas",
+  "history.seedingReason.goalsUnavailable":
+    "De sparade distributionsmålen kunde inte läsas",
+  "history.seedingReason.removalOff":
+    "Borttagning av slutförda nedladdningar är avstängd",
   "history.subtitleDownloaded": "Undertext nedladdad",
   "history.subtitleFailed": "Undertext misslyckades",
   "history.subtitleDeleted": "Undertext raderad",
@@ -14080,7 +14113,9 @@ const sv: LocaleDictionary = {
   "lists.followed.heading": "Följda listor",
   "lists.followed.empty": "Inga offentliga listor följs än.",
   "lists.followed.emptyManager":
-    "Inga offentliga listor än. Klistra in en list-URL ovan eller välj en från katalogen nedan.",
+    "Inga offentliga listor än. Välj en under ”Bläddra bland listor” nedan, eller välj ”Anpassad” där för att klistra in en list-URL.",
+  "lists.followed.emptyPersonal":
+    "Inga personliga listor än. Följ en från dina konton nedan.",
   "lists.table.list": "Lista",
   "lists.table.coverage": "Täckning",
   "lists.table.mode": "Läge",
@@ -15936,6 +15971,8 @@ const sv: LocaleDictionary = {
   "savedFilters.restoreFailed": "Det gick inte att spara inställningen.",
   "savedFilters.conditionCount": "Villkor: {{count}}",
   "savedFilters.noConditions": "Inga villkor",
+  "savedFilters.needsCondition":
+    "Ange minst ett filter först och spara det sedan.",
   "savedFilters.keepsView": "Behåller vy och sortering",
   "savedFilters.rename": "Byt namn",
   "savedFilters.renameAria": "Namn på sparat filter",
@@ -16006,6 +16043,9 @@ const sv: LocaleDictionary = {
   "filterBuilder.choose": "Välj",
   "savedFilters.skippedHere": "Villkor som inte gäller här: {{count}}",
   "savedFilters.savedOn": "Sparat på {{page}}",
+  "savedFilters.pageMovieFiles": "Filmer · Filer",
+  "savedFilters.pageSeriesFiles": "Serier · Filer",
+  "savedFilters.pageAnimeFiles": "Anime · Filer",
   "savedFilters.defaultFor": "Standard på:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Skivan anger inte vilken av dess titlar som är filmen. Granska den i Manuell import.",

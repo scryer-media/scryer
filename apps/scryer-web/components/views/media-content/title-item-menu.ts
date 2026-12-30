@@ -9,7 +9,10 @@ export type TitleMenuSelection = {
   selecting: boolean;
   /** How many selected titles the selection's actions reach. */
   count: number;
-  /** The entries that act on every selected title, as the bulk bar does. */
+  /**
+   * The entries that act on every selected title, as the bulk bar does. They
+   * include the one that clears the selection.
+   */
   entries: readonly ItemMenuEntry[];
 };
 
@@ -76,7 +79,7 @@ export function titleMenuContents({
   if (selection.selecting && selected) {
     return {
       heading: t("title.bulkSelectionCount", { count: selection.count }),
-      entries: [...selection.entries, { kind: "separator" }, ...select()],
+      entries: selection.entries,
     };
   }
   if (selection.selecting) {

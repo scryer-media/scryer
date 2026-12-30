@@ -10250,6 +10250,8 @@ const fr: LocaleDictionary = {
   "status.requestSubmitted": "Demande envoyée pour {{name}}.",
   "status.queueSuccess": "{{name}} mis en file d'attente",
   "status.primaryMovieFileUpdated": "Fichier principal du film mis à jour",
+  "status.primaryEpisodeFileUpdated":
+    "Fichier principal de l'épisode mis à jour",
   "status.blocklistEntryCleared": "Release bloquée retirée",
   "status.episodeFilesDeleteQueued":
     "Suppression de {{count}} fichiers d'épisodes mise en file d'attente",
@@ -11244,6 +11246,38 @@ const fr: LocaleDictionary = {
   "history.rematched": "Réassocié",
   "history.seedingStarted": "Partage",
   "history.seedingCompleted": "Partage terminé",
+  "history.seedingOutcome.removed": "Retiré du client de téléchargement",
+  "history.seedingOutcome.paused":
+    "Mis en pause dans le client de téléchargement",
+  "history.seedingOutcome.kept": "Conservé dans le client de téléchargement",
+  "history.seedingOutcome.vanished": "Déjà absent du client de téléchargement",
+  "history.seedingOutcome.handedOff":
+    "Laissé dans le client de téléchargement et plus suivi",
+  "history.seedingReason.notTorrent": "Pas un torrent",
+  "history.seedingReason.notInClient":
+    "Le client de téléchargement n’a plus le torrent",
+  "history.seedingReason.blackhole": "Le retirer supprimerait ses fichiers",
+  "history.seedingReason.privateWithoutGoal":
+    "Torrent privé sans objectif de partage",
+  "history.seedingReason.goalUnmet": "Objectif de partage pas encore atteint",
+  "history.seedingReason.clientLimitMet":
+    "Le client de téléchargement indique que sa limite de partage est atteinte",
+  "history.seedingReason.clientLimitUnmet":
+    "Le client de téléchargement indique que sa limite de partage n’est pas atteinte",
+  "history.seedingReason.noVerdict":
+    "Aucun objectif de partage, et le client de téléchargement n’indique pas si c’est terminé",
+  "history.seedingReason.handedOff": "Transféré après l’importation",
+  "history.seedingReason.unfinishedPrivate": "Torrent privé inachevé",
+  "history.seedingReason.unfinishedNoGoal":
+    "Torrent inachevé sans rien à partager",
+  "history.seedingReason.stateUnavailable":
+    "L’état du partage n’a pas pu être lu",
+  "history.seedingReason.protocolUnavailable":
+    "Le protocole du client de téléchargement n’a pas pu être lu",
+  "history.seedingReason.goalsUnavailable":
+    "Les objectifs de partage enregistrés n’ont pas pu être lus",
+  "history.seedingReason.removalOff":
+    "Le retrait des téléchargements terminés est désactivé",
   "history.subtitleDownloaded": "Sous-titre téléchargé",
   "history.subtitleFailed": "Échec du sous-titre",
   "history.subtitleDeleted": "Sous-titre supprimé",
@@ -13378,7 +13412,9 @@ const fr: LocaleDictionary = {
   "lists.followed.heading": "Listes suivies",
   "lists.followed.empty": "Aucune liste publique n'est encore suivie.",
   "lists.followed.emptyManager":
-    "Aucune liste publique pour l'instant. Collez une URL ci-dessus ou choisissez-en une dans le catalogue ci-dessous.",
+    "Aucune liste publique pour l'instant. Choisissez-en une ci-dessous dans « Parcourir les listes », ou choisissez-y « Personnalisé » pour coller l'URL d'une liste.",
+  "lists.followed.emptyPersonal":
+    "Aucune liste personnelle pour l'instant. Suivez-en une depuis vos comptes ci-dessous.",
   "lists.table.list": "Liste",
   "lists.table.coverage": "Couverture",
   "lists.table.mode": "Mode",
@@ -16224,6 +16260,8 @@ const fr: LocaleDictionary = {
   "savedFilters.restoreFailed": "Impossible d’enregistrer le paramètre.",
   "savedFilters.conditionCount": "Conditions : {{count}}",
   "savedFilters.noConditions": "Aucune condition",
+  "savedFilters.needsCondition":
+    "Définissez d’abord au moins un filtre, puis enregistrez-le.",
   "savedFilters.keepsView": "Conserve l’affichage et le tri",
   "savedFilters.rename": "Renommer",
   "savedFilters.renameAria": "Nom du filtre enregistré",
@@ -16296,6 +16334,9 @@ const fr: LocaleDictionary = {
   "savedFilters.skippedHere":
     "Conditions qui ne s’appliquent pas ici : {{count}}",
   "savedFilters.savedOn": "Enregistré sur {{page}}",
+  "savedFilters.pageMovieFiles": "Films · Fichiers",
+  "savedFilters.pageSeriesFiles": "Séries · Fichiers",
+  "savedFilters.pageAnimeFiles": "Animé · Fichiers",
   "savedFilters.defaultFor": "Par défaut sur :",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Le disque n'indique pas lequel de ses titres est le film. Vérifiez-le dans Importation manuelle.",

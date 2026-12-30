@@ -804,7 +804,9 @@ export type SavedFilterScope =
   | "WANTED"
   | "CALENDAR"
   | "HISTORY"
-  | "FILES";
+  | "MOVIE_FILES"
+  | "SERIES_FILES"
+  | "ANIME_FILES";
 
 /** A named filter kept on the user's profile, private to them. */
 export type SavedFilterRecord = {

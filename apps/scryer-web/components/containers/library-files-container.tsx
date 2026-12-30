@@ -21,7 +21,10 @@ import {
 import { librariesQuery } from "@/lib/graphql/queries";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { useLibraryFilesSavedFilters } from "@/lib/hooks/use-library-files-saved-filters";
-import { setActiveSavedFilterId } from "@/lib/hooks/use-saved-filters";
+import {
+  savedFilterFilesScopeForFacet,
+  setActiveSavedFilterId,
+} from "@/lib/hooks/use-saved-filters";
 import type { LibraryRecord } from "@/lib/types";
 import type {
   LibraryFilesTitle,
@@ -216,6 +219,7 @@ function LibraryFiles({
     [searchParams],
   );
   const savedFilters = useLibraryFilesSavedFilters({
+    scope: savedFilterFilesScopeForFacet(facet.id),
     state,
     changeState,
     named,
@@ -383,8 +387,13 @@ function LibraryFiles({
   if (selection.key !== requestKey) {
     setSelection({ key: requestKey, ids: NO_SELECTION });
   }
-  const setSelectedIds = (ids: ReadonlySet<string>) =>
-    setSelection({ key: requestKey, ids });
+  const updateSelectedIds = (
+    update: (current: ReadonlySet<string>) => ReadonlySet<string>,
+  ) =>
+    setSelection((current) => ({
+      key: requestKey,
+      ids: update(current.key === requestKey ? current.ids : NO_SELECTION),
+    }));
 
   const loadFilesRef = React.useRef(loadFiles);
   React.useEffect(() => {
@@ -395,14 +404,14 @@ function LibraryFiles({
     await loadFilesRef.current();
   };
   const selectionDeletion = useMediaFilesDeletion<LibraryMediaFile>({
-    onQueued: () => setSelectedIds(NO_SELECTION),
+    onQueued: () => updateSelectedIds(() => NO_SELECTION),
     onFinished: refreshAfterDelete,
   });
   const fileDeletion = useMediaFileDeletion<LibraryMediaFile, null>({
     captureContext: () => null,
     onQueued: (file) =>
-      setSelectedIds(
-        new Set([...selection.ids].filter((id) => id !== file.id)),
+      updateSelectedIds(
+        (current) => new Set([...current].filter((id) => id !== file.id)),
       ),
     onFinished: refreshAfterDelete,
   });
@@ -447,7 +456,7 @@ function LibraryFiles({
         canViewPath={(file) => hasPrivilegedLibraryAccess(user, file.libraryId)}
         canViewReleaseGroup={canViewReleaseGroup}
         selectedIds={selection.ids}
-        onSelectedIdsChange={setSelectedIds}
+        onSelectedIdsChange={updateSelectedIds}
         onDeleteFile={fileDeletion.requestDelete}
         onDeleteFiles={selectionDeletion.requestDelete}
         onOpenTitle={(file) =>

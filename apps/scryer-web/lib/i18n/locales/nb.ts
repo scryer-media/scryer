@@ -10132,6 +10132,7 @@ const nb: LocaleDictionary = {
   "status.requestSubmitted": "Forespørsel sendt for {{name}}.",
   "status.queueSuccess": "{{name}} lagt i kø",
   "status.primaryMovieFileUpdated": "Primær filmfil oppdatert",
+  "status.primaryEpisodeFileUpdated": "Primær episodefil oppdatert",
   "status.blocklistEntryCleared": "Blokkert utgivelse fjernet",
   "status.episodeFilesDeleteQueued":
     "Sletting av {{count}} episodefiler lagt i kø",
@@ -11246,6 +11247,35 @@ const nb: LocaleDictionary = {
   "history.rematched": "Koblet på nytt",
   "history.seedingStarted": "Deler",
   "history.seedingCompleted": "Deling ferdig",
+  "history.seedingOutcome.removed": "Fjernet fra nedlastingsklienten",
+  "history.seedingOutcome.paused": "Satt på pause i nedlastingsklienten",
+  "history.seedingOutcome.kept": "Beholdt i nedlastingsklienten",
+  "history.seedingOutcome.vanished": "Allerede borte fra nedlastingsklienten",
+  "history.seedingOutcome.handedOff":
+    "Latt være i nedlastingsklienten og følges ikke lenger",
+  "history.seedingReason.notTorrent": "Ikke en torrent",
+  "history.seedingReason.notInClient":
+    "Nedlastingsklienten har ikke lenger torrenten",
+  "history.seedingReason.blackhole": "Fjerning ville slettet filene",
+  "history.seedingReason.privateWithoutGoal": "Privat torrent uten delingsmål",
+  "history.seedingReason.goalUnmet": "Delingsmål ikke nådd ennå",
+  "history.seedingReason.clientLimitMet":
+    "Nedlastingsklienten melder at delingsgrensen er nådd",
+  "history.seedingReason.clientLimitUnmet":
+    "Nedlastingsklienten melder at delingsgrensen ikke er nådd",
+  "history.seedingReason.noVerdict":
+    "Ingen delingsmål, og nedlastingsklienten sier ikke om den er ferdig",
+  "history.seedingReason.handedOff": "Overlevert etter import",
+  "history.seedingReason.unfinishedPrivate": "Uferdig privat torrent",
+  "history.seedingReason.unfinishedNoGoal": "Uferdig torrent uten noe å dele",
+  "history.seedingReason.stateUnavailable":
+    "Delingstilstanden kunne ikke leses",
+  "history.seedingReason.protocolUnavailable":
+    "Nedlastingsklientens protokoll kunne ikke leses",
+  "history.seedingReason.goalsUnavailable":
+    "De lagrede delingsmålene kunne ikke leses",
+  "history.seedingReason.removalOff":
+    "Fjerning av fullførte nedlastinger er slått av",
   "history.subtitleDownloaded": "Undertekst lastet ned",
   "history.subtitleFailed": "Undertekst mislyktes",
   "history.subtitleDeleted": "Undertekst slettet",
@@ -14044,7 +14074,9 @@ const nb: LocaleDictionary = {
   "lists.followed.heading": "Fulgte lister",
   "lists.followed.empty": "Ingen offentlige lister følges ennå.",
   "lists.followed.emptyManager":
-    "Ingen offentlige lister ennå. Lim inn en liste-URL ovenfor, eller velg en fra katalogen nedenfor.",
+    "Ingen offentlige lister ennå. Velg en under «Bla gjennom lister» nedenfor, eller velg «Egendefinert» der for å lime inn en liste-URL.",
+  "lists.followed.emptyPersonal":
+    "Ingen personlige lister ennå. Følg en fra kontoene dine nedenfor.",
   "lists.table.list": "Liste",
   "lists.table.coverage": "Dekning",
   "lists.table.mode": "Modus",
@@ -15909,6 +15941,8 @@ const nb: LocaleDictionary = {
   "savedFilters.restoreFailed": "Innstillingen kunne ikke lagres.",
   "savedFilters.conditionCount": "Betingelser: {{count}}",
   "savedFilters.noConditions": "Ingen betingelser",
+  "savedFilters.needsCondition":
+    "Angi minst ett filter først, og lagre det deretter.",
   "savedFilters.keepsView": "Beholder visning og sortering",
   "savedFilters.rename": "Gi nytt navn",
   "savedFilters.renameAria": "Navn på lagret filter",
@@ -15980,6 +16014,9 @@ const nb: LocaleDictionary = {
   "filterBuilder.choose": "Velg",
   "savedFilters.skippedHere": "Betingelser som ikke gjelder her: {{count}}",
   "savedFilters.savedOn": "Lagret på {{page}}",
+  "savedFilters.pageMovieFiles": "Filmer · Filer",
+  "savedFilters.pageSeriesFiles": "Serier · Filer",
+  "savedFilters.pageAnimeFiles": "Anime · Filer",
   "savedFilters.defaultFor": "Standard på:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Disken sier ikke hvilken av titlene som er filmen. Gå gjennom den i Manuell import.",

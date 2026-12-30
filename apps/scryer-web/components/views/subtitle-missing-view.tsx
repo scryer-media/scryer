@@ -6,8 +6,10 @@ import { Captions, RefreshCw } from "lucide-react";
 
 import { LibraryMultiSelect } from "@/components/common/library-multi-select";
 import { LoadingMark } from "@/components/common/loading-mark";
+import { PageFilterBuilder } from "@/components/common/page-filter-builder";
 import { useJobRunToasts } from "@/components/root/job-run-provider";
 import type { ViewId } from "@/components/root/types";
+import { useOpensAsSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -151,6 +153,7 @@ export function SubtitleMissingView({
   const setStatus = useGlobalStatus();
   const { registerInteractiveJobRun } = useJobRunToasts();
   const visible = useFacets();
+  const filtersInSheet = useOpensAsSheet();
   const [facetFilter, setFacetFilter] = React.useState<Facet | undefined>();
   const [selectedLibraryIds, setSelectedLibraryIds] = React.useState<string[]>(
     [],
@@ -343,63 +346,87 @@ export function SubtitleMissingView({
     });
   }, SUBTITLE_FILE_MENU_ITEMS);
 
+  const filterCount = [
+    selectedLibraryIds.length > 0,
+    facetFilter !== undefined,
+    ocrFilter !== "ANY",
+  ].filter(Boolean).length;
+  const clearFilters = () => {
+    setSelectedLibraryIds([]);
+    setFacetFilter(undefined);
+    setOcrFilter("ANY");
+  };
+  const filters = (
+    <>
+      <LibraryMultiSelect
+        libraries={visibleLibraries}
+        selectedLibraryIds={selectedLibraryIds}
+        onSelectedLibraryIdsChange={setSelectedLibraryIds}
+        disabled={librariesLoading}
+        triggerClassName="h-10 w-full rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[13px] text-[var(--scry-body)] shadow-none sm:w-[210px]"
+      />
+      <Select
+        value={facetFilter ?? "__all__"}
+        onValueChange={(value) =>
+          setFacetFilter(value === "__all__" ? undefined : (value as Facet))
+        }
+      >
+        <SelectTrigger className="h-10 w-full rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[13px] text-[var(--scry-body)] shadow-none sm:w-[150px]">
+          <SelectValue placeholder={t("cutoff.filterFacet")} />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="__all__">{t("cutoff.allFacets")}</SelectItem>
+          <FacetGate facet="MOVIE">
+            <SelectItem value="MOVIE">{t("uiText.movie")}</SelectItem>
+          </FacetGate>
+          <FacetGate facet="SERIES">
+            <SelectItem value="SERIES">
+              {t("dashboard.metricSeries")}
+            </SelectItem>
+          </FacetGate>
+          <FacetGate facet="ANIME">
+            <SelectItem value="ANIME">{t("dashboard.metricAnime")}</SelectItem>
+          </FacetGate>
+        </SelectContent>
+      </Select>
+      <Select
+        value={ocrFilter}
+        onValueChange={(value) =>
+          setOcrFilter(value as SubtitleMissingOcrFilter)
+        }
+      >
+        <SelectTrigger
+          aria-label={t("subtitleMissing.ocrFilter")}
+          className="h-10 w-full rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[13px] text-[var(--scry-body)] shadow-none sm:w-[170px]"
+        >
+          <SelectValue placeholder={t("subtitleMissing.ocrFilter")} />
+        </SelectTrigger>
+        <SelectContent>
+          {OCR_FILTERS.map((filter) => (
+            <SelectItem key={filter.value} value={filter.value}>
+              {t(filter.labelKey)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </>
+  );
+
   return (
     <Card className="overflow-hidden rounded-none border-0 bg-transparent p-0 shadow-none">
       <CardContent>
         <div className="mb-4 flex flex-col gap-3 rounded-[14px] border border-[var(--scry-border3)] bg-[var(--scry-surfC)] p-3 sm:flex-row sm:flex-wrap sm:items-center">
-          <LibraryMultiSelect
-            libraries={visibleLibraries}
-            selectedLibraryIds={selectedLibraryIds}
-            onSelectedLibraryIdsChange={setSelectedLibraryIds}
-            disabled={librariesLoading}
-            triggerClassName="h-10 w-full rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[13px] text-[var(--scry-body)] shadow-none sm:w-[210px]"
-          />
-          <Select
-            value={facetFilter ?? "__all__"}
-            onValueChange={(value) =>
-              setFacetFilter(value === "__all__" ? undefined : (value as Facet))
-            }
-          >
-            <SelectTrigger className="h-10 w-full rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[13px] text-[var(--scry-body)] shadow-none sm:w-[150px]">
-              <SelectValue placeholder={t("cutoff.filterFacet")} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all__">{t("cutoff.allFacets")}</SelectItem>
-              <FacetGate facet="MOVIE">
-                <SelectItem value="MOVIE">{t("uiText.movie")}</SelectItem>
-              </FacetGate>
-              <FacetGate facet="SERIES">
-                <SelectItem value="SERIES">
-                  {t("dashboard.metricSeries")}
-                </SelectItem>
-              </FacetGate>
-              <FacetGate facet="ANIME">
-                <SelectItem value="ANIME">
-                  {t("dashboard.metricAnime")}
-                </SelectItem>
-              </FacetGate>
-            </SelectContent>
-          </Select>
-          <Select
-            value={ocrFilter}
-            onValueChange={(value) =>
-              setOcrFilter(value as SubtitleMissingOcrFilter)
-            }
-          >
-            <SelectTrigger
-              aria-label={t("subtitleMissing.ocrFilter")}
-              className="h-10 w-full rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[13px] text-[var(--scry-body)] shadow-none sm:w-[170px]"
+          {filtersInSheet ? (
+            <PageFilterBuilder
+              count={filterCount}
+              className="h-11 self-start"
+              onClear={clearFilters}
             >
-              <SelectValue placeholder={t("subtitleMissing.ocrFilter")} />
-            </SelectTrigger>
-            <SelectContent>
-              {OCR_FILTERS.map((filter) => (
-                <SelectItem key={filter.value} value={filter.value}>
-                  {t(filter.labelKey)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+              <div className="flex flex-col gap-3">{filters}</div>
+            </PageFilterBuilder>
+          ) : (
+            filters
+          )}
           <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
             {total !== null ? (
               <span className="text-sm font-medium text-[var(--scry-muted3)]">

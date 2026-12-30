@@ -119,6 +119,7 @@ import {
   hasAppPermission,
 } from "@/lib/utils/permissions";
 import { exclusionInputFromTitle } from "@/lib/utils/lists";
+import { primaryFileUpdatedKey } from "@/lib/utils/primary-file-status";
 import type { SameFilmPairing } from "@/lib/types/titles";
 import { useTitleMoreLikeThisActions } from "@/lib/hooks/use-title-more-like-this-actions";
 import { useTitleOverviewReactiveRefresh } from "@/lib/hooks/use-title-overview-reactive-refresh";
@@ -1938,7 +1939,7 @@ export const SeriesOverviewContainer = React.memo(
             })
             .toPromise();
           if (error) throw error;
-          setGlobalStatus(t("status.primaryMovieFileUpdated"), {
+          setGlobalStatus(t(primaryFileUpdatedKey(episodeId)), {
             level: "SUCCESS",
           });
           await refreshTitleDetail();

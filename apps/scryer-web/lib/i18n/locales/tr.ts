@@ -9964,6 +9964,7 @@ const tr: LocaleDictionary = {
   "status.requestSubmitted": "İstek gönderildi: {{name}}.",
   "status.queueSuccess": "Kuyruğa alındı: {{name}}",
   "status.primaryMovieFileUpdated": "Birincil film dosyası güncellendi",
+  "status.primaryEpisodeFileUpdated": "Birincil bölüm dosyası güncellendi",
   "status.blocklistEntryCleared": "Engellenen sürüm kaldırıldı",
   "status.episodeFilesDeleteQueued":
     "{{count}} bölüm dosyasının silinmesi kuyruğa alındı",
@@ -11055,6 +11056,34 @@ const tr: LocaleDictionary = {
   "history.rematched": "Yeniden eşleştirildi",
   "history.seedingStarted": "Gönderiliyor",
   "history.seedingCompleted": "Gönderim bitti",
+  "history.seedingOutcome.removed": "İndirme istemcisinden kaldırıldı",
+  "history.seedingOutcome.paused": "İndirme istemcisinde duraklatıldı",
+  "history.seedingOutcome.kept": "İndirme istemcisinde tutuldu",
+  "history.seedingOutcome.vanished": "İndirme istemcisinde zaten yoktu",
+  "history.seedingOutcome.handedOff":
+    "İndirme istemcisinde bırakıldı ve artık izlenmiyor",
+  "history.seedingReason.notTorrent": "Torrent değil",
+  "history.seedingReason.notInClient": "İndirme istemcisinde torrent artık yok",
+  "history.seedingReason.blackhole": "Kaldırmak dosyalarını silerdi",
+  "history.seedingReason.privateWithoutGoal":
+    "Gönderim hedefi olmayan özel torrent",
+  "history.seedingReason.goalUnmet": "Gönderim hedefi henüz karşılanmadı",
+  "history.seedingReason.clientLimitMet":
+    "İndirme istemcisi gönderim sınırına ulaşıldığını bildiriyor",
+  "history.seedingReason.clientLimitUnmet":
+    "İndirme istemcisi gönderim sınırına ulaşılmadığını bildiriyor",
+  "history.seedingReason.noVerdict":
+    "Gönderim hedefi yok ve indirme istemcisi bitip bitmediğini bildirmiyor",
+  "history.seedingReason.handedOff": "İçe aktarmadan sonra devredildi",
+  "history.seedingReason.unfinishedPrivate": "Tamamlanmamış özel torrent",
+  "history.seedingReason.unfinishedNoGoal":
+    "Gönderilecek bir şeyi olmayan tamamlanmamış torrent",
+  "history.seedingReason.stateUnavailable": "Gönderim durumu okunamadı",
+  "history.seedingReason.protocolUnavailable":
+    "İndirme istemcisinin protokolü okunamadı",
+  "history.seedingReason.goalsUnavailable":
+    "Kayıtlı gönderim hedefleri okunamadı",
+  "history.seedingReason.removalOff": "Tamamlanan indirmeleri kaldırma kapalı",
   "history.subtitleDownloaded": "Altyazı indirildi",
   "history.subtitleFailed": "Altyazı başarısız oldu",
   "history.subtitleDeleted": "Altyazı silindi",
@@ -13799,7 +13828,9 @@ const tr: LocaleDictionary = {
   "lists.followed.heading": "Takip edilen listeler",
   "lists.followed.empty": "Henüz takip edilen ortak liste yok.",
   "lists.followed.emptyManager":
-    "Henüz ortak liste yok. Yukarıya bir liste URL'si yapıştırın veya aşağıdaki katalogdan birini seçin.",
+    "Henüz ortak liste yok. Aşağıdaki “Listelere göz at” bölümünden birini seçin veya orada “Özel” seçeneğini seçip bir liste URL'si yapıştırın.",
+  "lists.followed.emptyPersonal":
+    "Henüz kişisel liste yok. Aşağıdaki hesaplarınızdan bir liste takip edin.",
   "lists.table.list": "Liste",
   "lists.table.coverage": "Kapsam",
   "lists.table.mode": "Mod",
@@ -15635,6 +15666,8 @@ const tr: LocaleDictionary = {
   "savedFilters.restoreFailed": "Ayar kaydedilemedi.",
   "savedFilters.conditionCount": "Koşullar: {{count}}",
   "savedFilters.noConditions": "Koşul yok",
+  "savedFilters.needsCondition":
+    "Önce en az bir filtre ayarlayın, ardından kaydedin.",
   "savedFilters.keepsView": "Görünümü ve sıralamayı korur",
   "savedFilters.rename": "Yeniden adlandır",
   "savedFilters.renameAria": "Kayıtlı filtre adı",
@@ -15705,6 +15738,9 @@ const tr: LocaleDictionary = {
   "filterBuilder.choose": "Seçin",
   "savedFilters.skippedHere": "Burada uygulanmayan koşullar: {{count}}",
   "savedFilters.savedOn": "Kaydedildiği sayfa: {{page}}",
+  "savedFilters.pageMovieFiles": "Filmler · Dosyalar",
+  "savedFilters.pageSeriesFiles": "Diziler · Dosyalar",
+  "savedFilters.pageAnimeFiles": "Anime · Dosyalar",
   "savedFilters.defaultFor": "Varsayılan olduğu yer:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Disk, başlıklarından hangisinin film olduğunu belirtmiyor. Elle içe aktarmada inceleyin.",

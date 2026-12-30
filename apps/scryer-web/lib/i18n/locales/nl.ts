@@ -10071,6 +10071,7 @@ const nl: LocaleDictionary = {
   "status.requestSubmitted": "Aanvraag ingediend voor {{name}}.",
   "status.queueSuccess": "{{name}} in wachtrij gezet",
   "status.primaryMovieFileUpdated": "Primair filmbestand bijgewerkt",
+  "status.primaryEpisodeFileUpdated": "Primair afleveringsbestand bijgewerkt",
   "status.blocklistEntryCleared": "Geblokkeerde release verwijderd",
   "status.episodeFilesDeleteQueued":
     "Verwijdering van {{count}} afleveringsbestanden in wachtrij gezet",
@@ -11118,6 +11119,36 @@ const nl: LocaleDictionary = {
   "history.rematched": "Opnieuw gematcht",
   "history.seedingStarted": "Seeden",
   "history.seedingCompleted": "Seeden voltooid",
+  "history.seedingOutcome.removed": "Verwijderd uit de downloadclient",
+  "history.seedingOutcome.paused": "Gepauzeerd in de downloadclient",
+  "history.seedingOutcome.kept": "Behouden in de downloadclient",
+  "history.seedingOutcome.vanished": "Al verdwenen uit de downloadclient",
+  "history.seedingOutcome.handedOff":
+    "In de downloadclient gelaten en niet meer gevolgd",
+  "history.seedingReason.notTorrent": "Geen torrent",
+  "history.seedingReason.notInClient":
+    "De downloadclient heeft de torrent niet meer",
+  "history.seedingReason.blackhole": "Verwijderen zou de bestanden wissen",
+  "history.seedingReason.privateWithoutGoal": "Privétorrent zonder seeddoel",
+  "history.seedingReason.goalUnmet": "Seeddoel nog niet bereikt",
+  "history.seedingReason.clientLimitMet":
+    "De downloadclient meldt dat de seedlimiet is bereikt",
+  "history.seedingReason.clientLimitUnmet":
+    "De downloadclient meldt dat de seedlimiet niet is bereikt",
+  "history.seedingReason.noVerdict":
+    "Geen seeddoel, en de downloadclient meldt niet of hij klaar is",
+  "history.seedingReason.handedOff": "Overgedragen na import",
+  "history.seedingReason.unfinishedPrivate": "Onvoltooide privétorrent",
+  "history.seedingReason.unfinishedNoGoal":
+    "Onvoltooide torrent zonder iets om te seeden",
+  "history.seedingReason.stateUnavailable":
+    "De seedstatus kon niet worden gelezen",
+  "history.seedingReason.protocolUnavailable":
+    "Het protocol van de downloadclient kon niet worden gelezen",
+  "history.seedingReason.goalsUnavailable":
+    "De opgeslagen seeddoelen konden niet worden gelezen",
+  "history.seedingReason.removalOff":
+    "Voltooide downloads verwijderen staat uit",
   "history.subtitleDownloaded": "Ondertitel gedownload",
   "history.subtitleFailed": "Ondertitel mislukt",
   "history.subtitleDeleted": "Ondertitel verwijderd",
@@ -11973,7 +12004,9 @@ const nl: LocaleDictionary = {
   "lists.followed.heading": "Gevolgde lijsten",
   "lists.followed.empty": "Er worden nog geen openbare lijsten gevolgd.",
   "lists.followed.emptyManager":
-    "Nog geen openbare lijsten. Plak hierboven een URL of kies er een uit de catalogus hieronder.",
+    "Nog geen openbare lijsten. Kies er hieronder een bij ‘Lijsten bekijken’, of kies daar ‘Aangepast’ om de URL van een lijst te plakken.",
+  "lists.followed.emptyPersonal":
+    "Nog geen persoonlijke lijsten. Volg er een via je accounts hieronder.",
   "lists.table.list": "Lijst",
   "lists.table.coverage": "Dekking",
   "lists.table.mode": "Modus",
@@ -15947,6 +15980,8 @@ const nl: LocaleDictionary = {
   "savedFilters.restoreFailed": "De instelling kon niet worden opgeslagen.",
   "savedFilters.conditionCount": "Voorwaarden: {{count}}",
   "savedFilters.noConditions": "Geen voorwaarden",
+  "savedFilters.needsCondition":
+    "Stel eerst minstens één filter in en sla het dan op.",
   "savedFilters.keepsView": "Behoudt weergave en sortering",
   "savedFilters.rename": "Naam wijzigen",
   "savedFilters.renameAria": "Naam van opgeslagen filter",
@@ -16018,6 +16053,9 @@ const nl: LocaleDictionary = {
   "filterBuilder.choose": "Kiezen",
   "savedFilters.skippedHere": "Voorwaarden die hier niet gelden: {{count}}",
   "savedFilters.savedOn": "Opgeslagen op {{page}}",
+  "savedFilters.pageMovieFiles": "Films · Bestanden",
+  "savedFilters.pageSeriesFiles": "Series · Bestanden",
+  "savedFilters.pageAnimeFiles": "Anime · Bestanden",
   "savedFilters.defaultFor": "Standaard op:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "De schijf geeft niet aan welke van zijn titels de film is. Controleer hem in Handmatige import.",

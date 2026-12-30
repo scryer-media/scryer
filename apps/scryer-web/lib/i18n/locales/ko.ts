@@ -9837,6 +9837,7 @@ const ko: LocaleDictionary = {
   "status.requestSubmitted": "{{name}}에 대한 요청을 제출했습니다.",
   "status.queueSuccess": "{{name}} 대기열에 추가됨",
   "status.primaryMovieFileUpdated": "기본 영화 파일이 업데이트됨",
+  "status.primaryEpisodeFileUpdated": "기본 에피소드 파일이 업데이트됨",
   "status.blocklistEntryCleared": "차단된 릴리스를 제거했습니다",
   "status.episodeFilesDeleteQueued":
     "에피소드 파일 {{count}}개의 삭제를 대기열에 넣었습니다",
@@ -10779,6 +10780,32 @@ const ko: LocaleDictionary = {
   "history.rematched": "재매칭",
   "history.seedingStarted": "시딩 중",
   "history.seedingCompleted": "시딩 완료",
+  "history.seedingOutcome.removed": "다운로드 클라이언트에서 제거됨",
+  "history.seedingOutcome.paused": "다운로드 클라이언트에서 일시 정지됨",
+  "history.seedingOutcome.kept": "다운로드 클라이언트에 유지됨",
+  "history.seedingOutcome.vanished": "다운로드 클라이언트에 이미 없음",
+  "history.seedingOutcome.handedOff":
+    "다운로드 클라이언트에 남겨 두고 더 이상 추적하지 않음",
+  "history.seedingReason.notTorrent": "토렌트가 아님",
+  "history.seedingReason.notInClient":
+    "다운로드 클라이언트에 토렌트가 더 이상 없음",
+  "history.seedingReason.blackhole": "제거하면 파일이 삭제됨",
+  "history.seedingReason.privateWithoutGoal": "시딩 목표가 없는 비공개 토렌트",
+  "history.seedingReason.goalUnmet": "시딩 목표를 아직 달성하지 못함",
+  "history.seedingReason.clientLimitMet":
+    "다운로드 클라이언트가 시딩 한도에 도달했다고 보고함",
+  "history.seedingReason.clientLimitUnmet":
+    "다운로드 클라이언트가 시딩 한도에 도달하지 않았다고 보고함",
+  "history.seedingReason.noVerdict":
+    "시딩 목표가 없고 다운로드 클라이언트가 완료 여부를 알려 주지 않음",
+  "history.seedingReason.handedOff": "가져오기 후 인계됨",
+  "history.seedingReason.unfinishedPrivate": "완료되지 않은 비공개 토렌트",
+  "history.seedingReason.unfinishedNoGoal": "시딩할 것이 없는 미완료 토렌트",
+  "history.seedingReason.stateUnavailable": "시딩 상태를 읽을 수 없음",
+  "history.seedingReason.protocolUnavailable":
+    "다운로드 클라이언트의 프로토콜을 읽을 수 없음",
+  "history.seedingReason.goalsUnavailable": "저장된 시딩 목표를 읽을 수 없음",
+  "history.seedingReason.removalOff": "완료된 다운로드 제거가 꺼져 있음",
   "history.subtitleDownloaded": "자막 다운로드됨",
   "history.subtitleFailed": "자막 실패",
   "history.subtitleDeleted": "자막 삭제됨",
@@ -12778,7 +12805,9 @@ const ko: LocaleDictionary = {
   "lists.followed.heading": "팔로우 중인 목록",
   "lists.followed.empty": "아직 팔로우 중인 공개 목록이 없습니다.",
   "lists.followed.emptyManager":
-    "아직 공개 목록이 없습니다. 위에 URL을 붙여넣거나 아래 카탈로그에서 고르세요.",
+    "아직 공개 목록이 없습니다. 아래 '목록 둘러보기'에서 고르거나, 그곳에서 '사용자 지정'을 선택해 목록 URL을 붙여넣으세요.",
+  "lists.followed.emptyPersonal":
+    "아직 개인 목록이 없습니다. 아래의 내 계정에서 목록을 팔로우하세요.",
   "lists.table.list": "목록",
   "lists.table.coverage": "보유율",
   "lists.table.mode": "모드",
@@ -15481,6 +15510,8 @@ const ko: LocaleDictionary = {
   "savedFilters.restoreFailed": "설정을 저장할 수 없습니다.",
   "savedFilters.conditionCount": "조건: {{count}}",
   "savedFilters.noConditions": "조건 없음",
+  "savedFilters.needsCondition":
+    "먼저 필터를 하나 이상 설정한 다음 저장하세요.",
   "savedFilters.keepsView": "보기와 정렬 유지",
   "savedFilters.rename": "이름 바꾸기",
   "savedFilters.renameAria": "저장한 필터 이름",
@@ -15551,6 +15582,9 @@ const ko: LocaleDictionary = {
   "filterBuilder.choose": "선택",
   "savedFilters.skippedHere": "여기에 적용되지 않는 조건: {{count}}",
   "savedFilters.savedOn": "{{page}}에서 저장됨",
+  "savedFilters.pageMovieFiles": "영화 · 파일",
+  "savedFilters.pageSeriesFiles": "시리즈 · 파일",
+  "savedFilters.pageAnimeFiles": "애니메이션 · 파일",
   "savedFilters.defaultFor": "기본값으로 쓰는 곳:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "디스크가 어느 타이틀이 본편인지 알려 주지 않습니다. 수동 가져오기에서 확인하세요.",

@@ -10,6 +10,7 @@ import {
   fileEpisodeCode,
   splitDeletePreview,
   toggleEveryFile,
+  toggleOneFile,
   totalFileSize,
 } from "./library-files.ts";
 
@@ -23,6 +24,35 @@ test("the page checkbox ticks every file, then unticks them all", () => {
   const all = toggleEveryFile(files, new Set(["a"]));
   assert.deepEqual([...all], ["a", "b"]);
   assert.equal(toggleEveryFile(files, all).size, 0);
+});
+
+test("a Shift+click range ticks every file in it and no other", () => {
+  const files = ["a", "b", "c", "d", "e"].map((id) => ({ id }));
+  // The clicked row ticks first, then the range helper clicks each row between
+  // in one go: one update per row, each on the result of the last.
+  const tick = (selected: ReadonlySet<string>, ids: string[]) =>
+    ids.reduce(
+      (current, id) => toggleOneFile(files, current, id),
+      selected as ReadonlySet<string>,
+    );
+  const first = tick(new Set(), ["b"]);
+  assert.deepEqual([...tick(first, ["d", "c"])], ["b", "c", "d"]);
+  assert.deepEqual(
+    [...tick(new Set(["a", "b", "c", "d"]), ["b", "c"])],
+    ["a", "d"],
+  );
+});
+
+test("a tick never selects a file that cannot be deleted", () => {
+  const selectable = [{ id: "a" }, { id: "b" }];
+  assert.deepEqual(
+    [...toggleOneFile(selectable, new Set(["a"]), "locked")],
+    ["a"],
+  );
+  assert.deepEqual(
+    [...toggleOneFile(selectable, new Set(["gone"]), "b")],
+    ["b"],
+  );
 });
 
 test("each exclusion reason has its own string in every language", async () => {

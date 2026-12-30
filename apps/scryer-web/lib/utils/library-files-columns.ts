@@ -46,26 +46,33 @@ export type LibraryFileColumn =
   | OptionalLibraryFileColumn;
 
 /**
- * Pixels a column needs, and the most it takes when there is room. The title
+ * Pixels a column needs, and the most it takes when there is room. `header`
+ * is what a heading longer than the cells needs to be read in full. The title
  * has no limit: it takes whatever the others leave.
  */
 const COLUMN_WIDTH = {
   select: { min: 40, max: 48 },
   title: { min: 100, max: Infinity },
   episode: { min: 88, max: 220 },
-  version: { min: 84, max: 116 },
+  version: { min: 104, max: 124 },
   quality: { min: 98, max: 170 },
-  releaseGroup: { min: 96, max: 170 },
+  releaseGroup: { min: 96, header: 150, max: 170 },
   video: { min: 104, max: 220 },
   audio: { min: 92, max: 130 },
   languages: { min: 100, max: 180 },
   size: { min: 80, max: 104 },
   added: { min: 100, max: 120 },
   menu: { min: 48, max: 56 },
-} satisfies Record<LibraryFileColumn, { min: number; max: number }>;
+} satisfies Record<
+  LibraryFileColumn,
+  { min: number; header?: number; max: number }
+>;
 
 /** The title width Audio and Added must leave to show without being asked for. */
 const COMFORTABLE_TITLE_WIDTH = 220;
+
+/** The title width the other columns leave alone: a file name is long. */
+const READABLE_TITLE_WIDTH = 440;
 
 type ColumnContext = {
   /** Whether the files are of episodes. */
@@ -147,25 +154,38 @@ export function hiddenLibraryFileColumns(
 }
 
 /**
- * Share a table's width out: every column gets what it needs, half of the rest
- * goes to the title, and the other half to the columns that can use more. The
- * widths add up to the table's, or to more when the columns cannot fit.
+ * Share a table's width out: every column gets what it needs, then what its
+ * heading needs, then the title grows until a file name can be read. Half of
+ * the rest goes to the title, and the other half to the columns that can use
+ * more. The widths add up to the table's, or to more when the columns cannot
+ * fit.
  */
 export function libraryFileColumnWidths(
   columns: readonly LibraryFileColumn[],
   tableWidth: number,
 ): { column: LibraryFileColumn; width: number }[] {
-  const spare = Math.max(0, tableWidth - minimumWidth(columns));
   const others = columns.filter((column) => column !== "title");
+  let spare = Math.max(0, tableWidth - minimumWidth(columns));
+  const starts = new Map<LibraryFileColumn, number>();
+  for (const column of others) {
+    const size: { min: number; header?: number } = COLUMN_WIDTH[column];
+    const forHeader = Math.min(spare, (size.header ?? size.min) - size.min);
+    starts.set(column, size.min + forHeader);
+    spare -= forHeader;
+  }
+  spare = Math.max(0, spare - (READABLE_TITLE_WIDTH - COLUMN_WIDTH.title.min));
+  const startOf = (column: LibraryFileColumn) =>
+    starts.get(column) ?? COLUMN_WIDTH[column].min;
   const growth = others.reduce(
-    (sum, column) => sum + COLUMN_WIDTH[column].max - COLUMN_WIDTH[column].min,
+    (sum, column) => sum + COLUMN_WIDTH[column].max - startOf(column),
     0,
   );
   const share = growth === 0 ? 0 : Math.min(1, spare / 2 / growth);
   const widths = new Map<LibraryFileColumn, number>(
     others.map((column) => {
-      const { min, max } = COLUMN_WIDTH[column];
-      return [column, min + Math.floor((max - min) * share)] as const;
+      const start = startOf(column);
+      const { max } = COLUMN_WIDTH[column];
+      return [column, start + Math.floor((max - start) * share)] as const;
     }),
   );
   const taken = [...widths.values()].reduce((sum, width) => sum + width, 0);

@@ -6,7 +6,7 @@ import {
   useSavedFilters,
 } from "@/lib/hooks/use-saved-filters";
 import type { ScopedSavedFiltersBinding } from "@/lib/hooks/use-scoped-saved-filters";
-import type { SavedFilterRecord } from "@/lib/types/settings";
+import type { SavedFilterRecord, SavedFilterScope } from "@/lib/types/settings";
 import {
   applyLibraryFilesConditions,
   libraryFilesConditionSignature,
@@ -24,8 +24,6 @@ import {
   type LibraryFilesFilterReader,
 } from "@/lib/utils/saved-filter-conditions";
 import { savedFilterRestoreStep } from "@/lib/utils/saved-filter-restore";
-
-const SCOPE = "FILES";
 
 function entryState(state: unknown): Record<string, unknown> {
   return typeof state === "object" && state !== null
@@ -45,6 +43,7 @@ function entrySavedFilter(state: unknown): string | null | undefined {
  * list is never replaced by the default.
  */
 export function useLibraryFilesSavedFilters({
+  scope,
   state,
   changeState,
   named,
@@ -53,6 +52,8 @@ export function useLibraryFilesSavedFilters({
   ready,
   readyFailed,
 }: {
+  /** The Files page shown. */
+  scope: SavedFilterScope;
   state: LibraryFilesUrlState;
   /** `opened` marks the address as one whose opening is decided. */
   changeState: (
@@ -69,7 +70,7 @@ export function useLibraryFilesSavedFilters({
   /** True when that could not be loaded. */
   readyFailed: boolean;
 }): ScopedSavedFiltersBinding {
-  const { status, items, activeId } = useSavedFilters(SCOPE);
+  const { status, items, activeId } = useSavedFilters(scope);
 
   const read = React.useCallback(
     (record: SavedFilterRecord) => {
@@ -96,10 +97,10 @@ export function useLibraryFilesSavedFilters({
       if (!saved) return null;
       // A view belongs to the page it was saved on.
       const sort =
-        record.scope === SCOPE ? readLibraryFilesSavedSort(record.view) : null;
+        record.scope === scope ? readLibraryFilesSavedSort(record.view) : null;
       return applyLibraryFilesConditions(state, saved.state, sort);
     },
-    [read, state],
+    [read, scope, state],
   );
   const apply = React.useCallback(
     (record: SavedFilterRecord | null) => {
@@ -124,6 +125,7 @@ export function useLibraryFilesSavedFilters({
   // address, so Back and a reload show the list as it was left.
   const active = items.find((item) => item.id === activeId) ?? null;
   const preset = libraryFilesOpeningFilter({
+    scope,
     named,
     items,
     readable: (item) => read(item) !== null,
@@ -139,13 +141,13 @@ export function useLibraryFilesSavedFilters({
     if (step === "wait") return;
     const next = step === "restore" && preset ? stateWith(preset) : null;
     if (next && preset) {
-      setActiveSavedFilterId(SCOPE, preset.id);
+      setActiveSavedFilterId(scope, preset.id);
     } else if (
       step === "restore" &&
       (!active || savedSignature(active) !== signature)
     ) {
       // The filter chosen on an earlier visit is not what this one shows.
-      setActiveSavedFilterId(SCOPE, null);
+      setActiveSavedFilterId(scope, null);
     }
     changeState(next ?? state, { replace: true, opened: true });
   }, [
@@ -157,6 +159,7 @@ export function useLibraryFilesSavedFilters({
     ready,
     readyFailed,
     savedSignature,
+    scope,
     signature,
     state,
     stateWith,
@@ -182,7 +185,7 @@ export function useLibraryFilesSavedFilters({
             ? active
             : null;
       if ((kept?.id ?? null) !== activeId) {
-        setActiveSavedFilterId(SCOPE, kept?.id ?? null);
+        setActiveSavedFilterId(scope, kept?.id ?? null);
         return;
       }
     }
@@ -209,6 +212,7 @@ export function useLibraryFilesSavedFilters({
     navigate,
     opened,
     savedSignature,
+    scope,
     signature,
     status,
   ]);
@@ -221,7 +225,7 @@ export function useLibraryFilesSavedFilters({
   const settled = opened || named;
   return React.useMemo(
     () => ({
-      scope: SCOPE,
+      scope,
       signature,
       savedSignature,
       skipped,
@@ -230,6 +234,15 @@ export function useLibraryFilesSavedFilters({
       apply,
       settled,
     }),
-    [apply, conditions, savedSignature, settled, signature, skipped, view],
+    [
+      apply,
+      conditions,
+      savedSignature,
+      scope,
+      settled,
+      signature,
+      skipped,
+      view,
+    ],
   );
 }

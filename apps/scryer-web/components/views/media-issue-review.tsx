@@ -425,7 +425,7 @@ function ReportDetails({ issue }: { issue: MediaIssue }) {
               <ul>
                 {issue.affectedEpisodes.map((episode) => (
                   <li key={episode.id} className="break-words">
-                    {formatHistoryEpisodeLabel(episode, episode.id, t)}
+                    {formatHistoryEpisodeLabel(episode, t)}
                   </li>
                 ))}
               </ul>

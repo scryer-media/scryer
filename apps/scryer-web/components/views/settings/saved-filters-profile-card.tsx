@@ -26,6 +26,7 @@ import {
   SAVED_FILTER_SCOPES,
   deleteSavedFilter,
   isSavedFilterDefaultFor,
+  savedFilterFilesScopeForFacet,
   savedFilterScopeForFacet,
   savedFilterScopeLabelKey,
   setDefaultSavedFilter,
@@ -74,7 +75,7 @@ export function SavedFiltersProfileCard() {
       "WANTED",
       "CALENDAR",
       "HISTORY",
-      "FILES",
+      ...facets.map((facet) => savedFilterFilesScopeForFacet(facet.id)),
     ],
     [discoverable, facets],
   );

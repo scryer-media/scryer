@@ -9936,6 +9936,7 @@ const en: LocaleDictionary = {
   "status.requestSubmitted": "Request submitted for {{name}}.",
   "status.queueSuccess": "Queued {{name}}",
   "status.primaryMovieFileUpdated": "Primary movie file updated",
+  "status.primaryEpisodeFileUpdated": "Primary episode file updated",
   "status.blocklistEntryCleared": "Blocked release removed",
   "status.episodeFilesDeleteQueued":
     "Queued deletion of {{count}} episode files",
@@ -11015,6 +11016,36 @@ const en: LocaleDictionary = {
   "history.rematched": "Rematched",
   "history.seedingStarted": "Seeding",
   "history.seedingCompleted": "Seeding done",
+  "history.seedingOutcome.removed": "Removed from the download client",
+  "history.seedingOutcome.paused": "Paused in the download client",
+  "history.seedingOutcome.kept": "Kept in the download client",
+  "history.seedingOutcome.vanished": "Already gone from the download client",
+  "history.seedingOutcome.handedOff":
+    "Left in the download client and no longer tracked",
+  "history.seedingReason.notTorrent": "Not a torrent",
+  "history.seedingReason.notInClient":
+    "The download client no longer has the torrent",
+  "history.seedingReason.blackhole": "Removing it would delete its files",
+  "history.seedingReason.privateWithoutGoal":
+    "Private torrent without a seed goal",
+  "history.seedingReason.goalUnmet": "Seed goal not met yet",
+  "history.seedingReason.clientLimitMet":
+    "The download client reports its seed limit as met",
+  "history.seedingReason.clientLimitUnmet":
+    "The download client reports its seed limit as not met",
+  "history.seedingReason.noVerdict":
+    "No seed goal, and the download client does not say whether it is done",
+  "history.seedingReason.handedOff": "Handed over after import",
+  "history.seedingReason.unfinishedPrivate": "Unfinished private torrent",
+  "history.seedingReason.unfinishedNoGoal":
+    "Unfinished torrent with nothing to seed",
+  "history.seedingReason.stateUnavailable":
+    "The seeding state could not be read",
+  "history.seedingReason.protocolUnavailable":
+    "The download client's protocol could not be read",
+  "history.seedingReason.goalsUnavailable":
+    "The saved seed goals could not be read",
+  "history.seedingReason.removalOff": "Removing completed downloads is off",
   "history.subtitleDownloaded": "Subtitle downloaded",
   "history.subtitleFailed": "Subtitle failed",
   "history.subtitleDeleted": "Subtitle deleted",
@@ -13748,7 +13779,9 @@ const en: LocaleDictionary = {
   "lists.followed.heading": "Followed lists",
   "lists.followed.empty": "No public lists are being followed yet.",
   "lists.followed.emptyManager":
-    "No public lists yet. Paste a list URL above or pick one from the catalog below.",
+    "No public lists yet. Pick one under “Browse lists” below, or choose “Custom” there to paste a list URL.",
+  "lists.followed.emptyPersonal":
+    "No personal lists yet. Follow one from your accounts below.",
   "lists.table.list": "List",
   "lists.table.coverage": "Coverage",
   "lists.table.mode": "Mode",
@@ -15568,6 +15601,7 @@ const en: LocaleDictionary = {
   "savedFilters.restoreFailed": "The setting could not be saved.",
   "savedFilters.conditionCount": "Conditions: {{count}}",
   "savedFilters.noConditions": "No conditions",
+  "savedFilters.needsCondition": "Set at least one filter first, then save it.",
   "savedFilters.keepsView": "Keeps view and sort",
   "savedFilters.rename": "Rename",
   "savedFilters.renameAria": "Saved filter name",
@@ -15638,6 +15672,9 @@ const en: LocaleDictionary = {
   "filterBuilder.choose": "Choose",
   "savedFilters.skippedHere": "Conditions that don't apply here: {{count}}",
   "savedFilters.savedOn": "Saved on {{page}}",
+  "savedFilters.pageMovieFiles": "Movies · Files",
+  "savedFilters.pageSeriesFiles": "Series · Files",
+  "savedFilters.pageAnimeFiles": "Anime · Files",
   "savedFilters.defaultFor": "Default on:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "The disc does not say which of its titles is the film. Review it in Manual Import.",

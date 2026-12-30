@@ -10099,6 +10099,7 @@ const fi: LocaleDictionary = {
   "status.requestSubmitted": "Pyyntö lähetetty: {{name}}.",
   "status.queueSuccess": "Lisätty jonoon: {{name}}",
   "status.primaryMovieFileUpdated": "Elokuvan ensisijainen tiedosto päivitetty",
+  "status.primaryEpisodeFileUpdated": "Jakson ensisijainen tiedosto päivitetty",
   "status.blocklistEntryCleared": "Estetty julkaisu poistettu",
   "status.episodeFilesDeleteQueued":
     "Jaksotiedostojen poisto lisätty jonoon ({{count}} kpl)",
@@ -11196,6 +11197,35 @@ const fi: LocaleDictionary = {
   "history.rematched": "Yhdistetty uudelleen",
   "history.seedingStarted": "Jaetaan",
   "history.seedingCompleted": "Jakaminen valmis",
+  "history.seedingOutcome.removed": "Poistettu latauspalvelusta",
+  "history.seedingOutcome.paused": "Keskeytetty latauspalvelussa",
+  "history.seedingOutcome.kept": "Säilytetty latauspalvelussa",
+  "history.seedingOutcome.vanished": "Ei enää ollut latauspalvelussa",
+  "history.seedingOutcome.handedOff":
+    "Jätetty latauspalveluun, eikä sitä enää seurata",
+  "history.seedingReason.notTorrent": "Ei torrent",
+  "history.seedingReason.notInClient": "Latauspalvelussa ei enää ole torrentia",
+  "history.seedingReason.blackhole": "Poistaminen tuhoaisi sen tiedostot",
+  "history.seedingReason.privateWithoutGoal":
+    "Yksityinen torrent ilman jakotavoitetta",
+  "history.seedingReason.goalUnmet": "Jakotavoitetta ei ole vielä saavutettu",
+  "history.seedingReason.clientLimitMet":
+    "Latauspalvelu ilmoittaa jakorajan täyttyneen",
+  "history.seedingReason.clientLimitUnmet":
+    "Latauspalvelu ilmoittaa, ettei jakoraja ole täyttynyt",
+  "history.seedingReason.noVerdict":
+    "Ei jakotavoitetta, eikä latauspalvelu kerro, onko jako valmis",
+  "history.seedingReason.handedOff": "Luovutettu tuonnin jälkeen",
+  "history.seedingReason.unfinishedPrivate": "Keskeneräinen yksityinen torrent",
+  "history.seedingReason.unfinishedNoGoal":
+    "Keskeneräinen torrent, jossa ei ole jaettavaa",
+  "history.seedingReason.stateUnavailable": "Jakamisen tilaa ei voitu lukea",
+  "history.seedingReason.protocolUnavailable":
+    "Latauspalvelun protokollaa ei voitu lukea",
+  "history.seedingReason.goalsUnavailable":
+    "Tallennettuja jakotavoitteita ei voitu lukea",
+  "history.seedingReason.removalOff":
+    "Valmiiden latausten poistaminen on pois käytöstä",
   "history.subtitleDownloaded": "Tekstitys ladattu",
   "history.subtitleFailed": "Tekstitys epäonnistui",
   "history.subtitleDeleted": "Tekstitys poistettu",
@@ -13989,7 +14019,9 @@ const fi: LocaleDictionary = {
   "lists.followed.heading": "Seuratut listat",
   "lists.followed.empty": "Julkisia listoja ei vielä seurata.",
   "lists.followed.emptyManager":
-    "Julkisia listoja ei vielä ole. Liitä listan URL yllä tai valitse lista alla olevasta luettelosta.",
+    "Julkisia listoja ei vielä ole. Valitse lista alta kohdasta ”Selaa listoja” tai valitse siellä ”Mukautettu” ja liitä listan URL.",
+  "lists.followed.emptyPersonal":
+    "Henkilökohtaisia listoja ei vielä ole. Ala seurata listaa alla olevista tileistäsi.",
   "lists.table.list": "Lista",
   "lists.table.coverage": "Kattavuus",
   "lists.table.mode": "Tila",
@@ -15840,6 +15872,8 @@ const fi: LocaleDictionary = {
   "savedFilters.restoreFailed": "Asetusta ei voitu tallentaa.",
   "savedFilters.conditionCount": "Ehtoja: {{count}}",
   "savedFilters.noConditions": "Ei ehtoja",
+  "savedFilters.needsCondition":
+    "Aseta ensin vähintään yksi suodatin ja tallenna se sitten.",
   "savedFilters.keepsView": "Säilyttää näkymän ja lajittelun",
   "savedFilters.rename": "Nimeä uudelleen",
   "savedFilters.renameAria": "Tallennetun suodattimen nimi",
@@ -15911,6 +15945,9 @@ const fi: LocaleDictionary = {
   "filterBuilder.choose": "Valitse",
   "savedFilters.skippedHere": "Ehdot, jotka eivät päde täällä: {{count}}",
   "savedFilters.savedOn": "Tallennettu sivulla {{page}}",
+  "savedFilters.pageMovieFiles": "Elokuvat · Tiedostot",
+  "savedFilters.pageSeriesFiles": "Sarjat · Tiedostot",
+  "savedFilters.pageAnimeFiles": "Anime · Tiedostot",
   "savedFilters.defaultFor": "Oletuksena:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Levy ei kerro, mikä sen nimikkeistä on elokuva. Tarkista se Manuaalisessa tuonnissa.",
