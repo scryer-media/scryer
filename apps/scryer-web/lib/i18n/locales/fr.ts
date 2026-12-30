@@ -5852,6 +5852,9 @@ const fr: LocaleDictionary = {
   "deletePreview.other": "Autre",
   "deletePreview.folders": "Dossiers",
   "deletePreview.samplePaths": "Exemples de chemins",
+  "deletePreview.movedToRecycleBin": "Déplacés dans la corbeille : {{count}}",
+  "deletePreview.missingOnDisk":
+    "Dans le catalogue mais absents du disque : {{count}}",
   "deletePreview.confirmPrompt":
     "Tapez DELETE pour confirmer cette suppression.",
   "deletePreview.linkedFilm.heading":

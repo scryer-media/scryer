@@ -5840,6 +5840,9 @@ const de: LocaleDictionary = {
   "deletePreview.other": "Andere",
   "deletePreview.folders": "Ordner",
   "deletePreview.samplePaths": "Beispielpfade",
+  "deletePreview.movedToRecycleBin": "In den Papierkorb verschoben: {{count}}",
+  "deletePreview.missingOnDisk":
+    "Im Katalog, fehlt aber auf dem Datenträger: {{count}}",
   "deletePreview.confirmPrompt":
     "Geben Sie DELETE ein, um den Löschvorgang zu bestätigen.",
   "deletePreview.linkedFilm.heading":

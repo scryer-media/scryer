@@ -6111,6 +6111,8 @@ const uk: LocaleDictionary = {
   "deletePreview.other": "Інше",
   "deletePreview.folders": "Папки",
   "deletePreview.samplePaths": "Приклади шляхів",
+  "deletePreview.movedToRecycleBin": "Переміщується в кошик: {{count}}",
+  "deletePreview.missingOnDisk": "Є в каталозі, але немає на диску: {{count}}",
   "deletePreview.confirmPrompt": "Введіть DELETE, щоб підтвердити видалення.",
   "settings.movieSettingsSaved": "Параметри фільмів збережено.",
   "settings.seriesSettingsSaved": "Параметри серіалів збережено.",

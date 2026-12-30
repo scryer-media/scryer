@@ -6212,6 +6212,10 @@ const el: LocaleDictionary = {
   "deletePreview.other": "Άλλα",
   "deletePreview.folders": "Φάκελοι",
   "deletePreview.samplePaths": "Δείγματα διαδρομών",
+  "deletePreview.movedToRecycleBin":
+    "Μετακινούνται στον κάδο ανακύκλωσης: {{count}}",
+  "deletePreview.missingOnDisk":
+    "Στον κατάλογο αλλά λείπουν από τον δίσκο: {{count}}",
   "deletePreview.confirmPrompt":
     "Πληκτρολογήστε DELETE για να επιβεβαιώσετε αυτή τη διαγραφή.",
   "settings.movieSettingsSaved": "Οι ρυθμίσεις ταινιών αποθηκεύτηκαν.",

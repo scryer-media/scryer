@@ -6097,6 +6097,9 @@ const nb: LocaleDictionary = {
   "deletePreview.other": "Annet",
   "deletePreview.folders": "Mapper",
   "deletePreview.samplePaths": "Eksempelstier",
+  "deletePreview.movedToRecycleBin": "Flyttes til papirkurven: {{count}}",
+  "deletePreview.missingOnDisk":
+    "I katalogen, men mangler på disken: {{count}}",
   "deletePreview.confirmPrompt":
     "Skriv DELETE for å bekrefte denne slettingen.",
   "settings.movieSettingsSaved": "Filminnstillinger lagret.",

@@ -5849,6 +5849,10 @@ const es: LocaleDictionary = {
   "deletePreview.other": "Otro",
   "deletePreview.folders": "Carpetas",
   "deletePreview.samplePaths": "Rutas de muestra",
+  "deletePreview.movedToRecycleBin":
+    "Se mueven a la papelera de reciclaje: {{count}}",
+  "deletePreview.missingOnDisk":
+    "En el catálogo, pero faltan en el disco: {{count}}",
   "deletePreview.confirmPrompt":
     "Escriba DELETE para confirmar esta eliminación.",
   "deletePreview.linkedFilm.heading":

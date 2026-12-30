@@ -5810,6 +5810,9 @@ const nl: LocaleDictionary = {
   "deletePreview.other": "Overig",
   "deletePreview.folders": "Mappen",
   "deletePreview.samplePaths": "Voorbeeldpaden",
+  "deletePreview.movedToRecycleBin": "Naar de prullenbak verplaatst: {{count}}",
+  "deletePreview.missingOnDisk":
+    "In de catalogus, maar ontbreekt op schijf: {{count}}",
   "deletePreview.confirmPrompt":
     "Typ DELETE om deze verwijdering te bevestigen.",
   "settings.movieSettingsSaved": "Filminstellingen opgeslagen.",

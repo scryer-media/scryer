@@ -5519,6 +5519,8 @@ const zh_CN: LocaleDictionary = {
   "deletePreview.other": "其他",
   "deletePreview.folders": "文件夹",
   "deletePreview.samplePaths": "示例路径",
+  "deletePreview.movedToRecycleBin": "移到回收站：{{count}}",
+  "deletePreview.missingOnDisk": "目录中有但磁盘上缺失：{{count}}",
   "deletePreview.confirmPrompt": "键入 DELETE 以确认此删除。",
   "deletePreview.linkedFilm.heading": "此电影文件与 {{names}} 共享。",
   "deletePreview.linkedFilm.anotherTitle": "另一个标题",

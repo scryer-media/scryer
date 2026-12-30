@@ -15,6 +15,13 @@ pub fn from_delete_preview(preview: DeletePreview) -> DeletePreviewPayload {
         sample_paths: preview.sample_paths,
         linked_film: preview.linked_film.map(from_linked_film_preview),
         recycle_bin_enabled: preview.recycle_bin_enabled,
+        media_files: preview
+            .media_files
+            .map(|files| MediaFilesDeletePreviewPayload {
+                recycled_count: files.recycled_count,
+                recycled_sample_paths: files.recycled_sample_paths,
+                missing_count: files.missing_count,
+            }),
         stop_monitoring_default: None,
     }
 }

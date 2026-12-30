@@ -6108,6 +6108,10 @@ const sr: LocaleDictionary = {
   "deletePreview.other": "Остало",
   "deletePreview.folders": "Фасцикле",
   "deletePreview.samplePaths": "Примери путања",
+  "deletePreview.movedToRecycleBin":
+    "Премешта се у корпу за отпатке: {{count}}",
+  "deletePreview.missingOnDisk":
+    "У каталогу, али недостаје на диску: {{count}}",
   "deletePreview.confirmPrompt":
     "Упишите DELETE да бисте потврдили ово брисање.",
   "settings.movieSettingsSaved": "Подешавања филмова су сачувана.",

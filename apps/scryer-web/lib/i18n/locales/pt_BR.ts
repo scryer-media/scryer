@@ -5836,6 +5836,9 @@ const pt_BR: LocaleDictionary = {
   "deletePreview.other": "Outro",
   "deletePreview.folders": "Pastas",
   "deletePreview.samplePaths": "Exemplos de caminhos",
+  "deletePreview.movedToRecycleBin": "Movidos para a lixeira: {{count}}",
+  "deletePreview.missingOnDisk":
+    "No catálogo, mas ausentes no disco: {{count}}",
   "deletePreview.confirmPrompt": "Digite DELETE para confirmar esta exclusão.",
   "deletePreview.linkedFilm.heading":
     "Este arquivo de filme é compartilhado com {{names}}.",

@@ -5820,6 +5820,9 @@ const ja: LocaleDictionary = {
   "deletePreview.other": "他の",
   "deletePreview.folders": "フォルダー",
   "deletePreview.samplePaths": "サンプルパス",
+  "deletePreview.movedToRecycleBin": "ごみ箱に移動: {{count}}",
+  "deletePreview.missingOnDisk":
+    "カタログにあるがディスク上に存在しない: {{count}}",
   "deletePreview.confirmPrompt": "「DELETE」と入力して削除を確認します。",
   "deletePreview.linkedFilm.heading":
     "この映画ファイルは {{names}} と共有されています。",

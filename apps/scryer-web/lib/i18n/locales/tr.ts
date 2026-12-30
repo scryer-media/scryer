@@ -6001,6 +6001,8 @@ const tr: LocaleDictionary = {
   "deletePreview.other": "Diğer",
   "deletePreview.folders": "Klasörler",
   "deletePreview.samplePaths": "Örnek yollar",
+  "deletePreview.movedToRecycleBin": "Geri dönüşüm kutusuna taşınan: {{count}}",
+  "deletePreview.missingOnDisk": "Katalogda var ama diskte yok: {{count}}",
   "deletePreview.confirmPrompt": "Bu silmeyi onaylamak için DELETE yazın.",
   "settings.movieSettingsSaved": "Film ayarları kaydedildi.",
   "settings.seriesSettingsSaved": "Dizi ayarları kaydedildi.",

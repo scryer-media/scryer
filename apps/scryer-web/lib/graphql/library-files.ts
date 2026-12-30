@@ -1,4 +1,7 @@
-import { DELETE_PREVIEW_FIELDS } from "./queries.ts";
+import {
+  DELETE_PREVIEW_FIELDS,
+  DELETE_PREVIEW_MEDIA_FILES_FIELDS,
+} from "./queries.ts";
 
 /** The arguments both reads of the Files page take. */
 const LIBRARY_MEDIA_FILES_HEAD = `(
@@ -90,7 +93,7 @@ export const libraryFilesTitleQuery = `query LibraryFilesTitle($id: ID!) {
 
 export const deleteMediaFilesPreviewQuery = `query DeleteMediaFilesPreview($input: DeleteMediaFilesPreviewInput!) {
   deleteMediaFilesPreview(input: $input) {
-    preview {${DELETE_PREVIEW_FIELDS}
+    preview {${DELETE_PREVIEW_FIELDS}${DELETE_PREVIEW_MEDIA_FILES_FIELDS}
       recycleBinEnabled
     }
     items {

@@ -6082,6 +6082,9 @@ const da: LocaleDictionary = {
   "deletePreview.other": "Andet",
   "deletePreview.folders": "Mapper",
   "deletePreview.samplePaths": "Eksempelstier",
+  "deletePreview.movedToRecycleBin": "Flyttes til papirkurven: {{count}}",
+  "deletePreview.missingOnDisk":
+    "I kataloget, men mangler på disken: {{count}}",
   "deletePreview.confirmPrompt": "Skriv DELETE for at bekræfte denne sletning.",
   "settings.movieSettingsSaved": "Filmindstillinger gemt.",
   "settings.seriesSettingsSaved": "Serieindstillinger gemt.",

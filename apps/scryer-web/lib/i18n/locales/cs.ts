@@ -2904,6 +2904,8 @@ const cs: LocaleDictionary = {
   "deletePreview.other": "Ostatní",
   "deletePreview.folders": "Složky",
   "deletePreview.samplePaths": "Ukázkové cesty",
+  "deletePreview.movedToRecycleBin": "Přesunuto do koše: {{count}}",
+  "deletePreview.missingOnDisk": "V katalogu, ale na disku chybí: {{count}}",
   "deletePreview.confirmPrompt": "Pro potvrzení tohoto mazání napište DELETE.",
   "settings.movieSettingsSaved": "Nastavení filmů uloženo.",
   "settings.seriesSettingsSaved": "Nastavení seriálů uloženo.",

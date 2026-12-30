@@ -6196,6 +6196,9 @@ const ro: LocaleDictionary = {
   "deletePreview.other": "Altele",
   "deletePreview.folders": "Foldere",
   "deletePreview.samplePaths": "Căi exemplu",
+  "deletePreview.movedToRecycleBin": "Mutate în coșul de reciclare: {{count}}",
+  "deletePreview.missingOnDisk":
+    "În catalog, dar lipsesc de pe disc: {{count}}",
   "deletePreview.confirmPrompt":
     "Tastați DELETE pentru a confirma această ștergere.",
   "settings.movieSettingsSaved": "Setările pentru filme au fost salvate.",

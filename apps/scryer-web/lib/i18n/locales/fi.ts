@@ -6097,6 +6097,9 @@ const fi: LocaleDictionary = {
   "deletePreview.other": "Muut",
   "deletePreview.folders": "Kansiot",
   "deletePreview.samplePaths": "Esimerkkipolut",
+  "deletePreview.movedToRecycleBin": "Siirretään roskakoriin: {{count}}",
+  "deletePreview.missingOnDisk":
+    "Luettelossa, mutta puuttuu levyltä: {{count}}",
   "deletePreview.confirmPrompt":
     "Kirjoita DELETE vahvistaaksesi tämän poiston.",
   "settings.movieSettingsSaved": "Elokuva-asetukset tallennettu.",

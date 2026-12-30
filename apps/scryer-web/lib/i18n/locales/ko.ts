@@ -5717,6 +5717,8 @@ const ko: LocaleDictionary = {
   "deletePreview.other": "기타",
   "deletePreview.folders": "폴더",
   "deletePreview.samplePaths": "샘플 경로",
+  "deletePreview.movedToRecycleBin": "휴지통으로 이동: {{count}}",
+  "deletePreview.missingOnDisk": "카탈로그에는 있지만 디스크에 없음: {{count}}",
   "deletePreview.confirmPrompt": "삭제를 확인하려면 DELETE를 입력하세요.",
   "deletePreview.linkedFilm.heading":
     "이 영화 파일은 {{names}}와(과) 공유됩니다.",

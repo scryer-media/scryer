@@ -6126,6 +6126,9 @@ const hu: LocaleDictionary = {
   "deletePreview.other": "Egyéb",
   "deletePreview.folders": "Mappák",
   "deletePreview.samplePaths": "Mintaútvonalak",
+  "deletePreview.movedToRecycleBin": "A lomtárba kerül: {{count}}",
+  "deletePreview.missingOnDisk":
+    "A katalógusban szerepel, de hiányzik a lemezről: {{count}}",
   "deletePreview.confirmPrompt": "A törlés megerősítéséhez írja be: DELETE.",
   "settings.movieSettingsSaved": "Filmbeállítások mentve.",
   "settings.seriesSettingsSaved": "Sorozatbeállítások mentve.",

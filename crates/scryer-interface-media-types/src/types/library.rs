@@ -796,10 +796,25 @@ pub struct DeletePreviewPayload {
     /// delete may choose `RECYCLE`. Set only by `deleteMediaFilePreview` and
     /// `deleteMediaFilesPreview`; null for every other preview.
     pub recycle_bin_enabled: Option<bool>,
+    /// The media files themselves, which is all a `RECYCLE` moves; the other
+    /// counts and paths are what a `PERMANENT` delete removes. Set for deletes
+    /// of media files; null for every other preview.
+    pub media_files: Option<MediaFilesDeletePreviewPayload>,
     /// What the delete does to monitoring when `stopMonitoring` is omitted, from
     /// the `afterFileDelete` setting of the file's library. Set only by
     /// `deleteMediaFilePreview`; null for every other preview.
     pub stop_monitoring_default: Option<StopMonitoringDefaultValue>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// The media files a delete covers, apart from what is removed with them.
+pub struct MediaFilesDeletePreviewPayload {
+    /// Files on disk now, which a `RECYCLE` moves into the recycle bin.
+    pub recycled_count: i32,
+    /// Sample paths from the files a `RECYCLE` moves.
+    pub recycled_sample_paths: Vec<String>,
+    /// Files the catalog lists that are missing on disk.
+    pub missing_count: i32,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]

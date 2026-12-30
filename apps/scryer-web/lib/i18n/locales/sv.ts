@@ -6090,6 +6090,8 @@ const sv: LocaleDictionary = {
   "deletePreview.other": "Övrigt",
   "deletePreview.folders": "Mappar",
   "deletePreview.samplePaths": "Exempelsökvägar",
+  "deletePreview.movedToRecycleBin": "Flyttas till papperskorgen: {{count}}",
+  "deletePreview.missingOnDisk": "I katalogen men saknas på disken: {{count}}",
   "deletePreview.confirmPrompt": "Skriv DELETE för att bekräfta raderingen.",
   "settings.movieSettingsSaved": "Filminställningarna har sparats.",
   "settings.seriesSettingsSaved": "Serieinställningarna har sparats.",

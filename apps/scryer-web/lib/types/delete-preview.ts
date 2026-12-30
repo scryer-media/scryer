@@ -14,8 +14,21 @@ export type DeletePreview = {
   linkedFilm?: LinkedFilmPreview | null;
   /** Whether the file's recycle bin is on; selected only by the single-file delete preview. */
   recycleBinEnabled?: boolean | null;
+  /** The media files themselves; selected only by the media-file delete previews. */
+  mediaFiles?: MediaFilesDeletePreview | null;
   /** Selected only by the single-file delete preview. */
   stopMonitoringDefault?: StopMonitoringDefault | null;
+};
+
+/**
+ * The media files a delete covers. A recycle moves these and nothing else; the
+ * preview's own counts and paths are what a permanent delete removes.
+ */
+export type MediaFilesDeletePreview = {
+  recycledCount: number;
+  recycledSamplePaths: string[];
+  /** Files the catalog lists that are not on disk. */
+  missingCount: number;
 };
 
 /**

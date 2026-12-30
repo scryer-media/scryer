@@ -6019,6 +6019,9 @@ const en: LocaleDictionary = {
   "deletePreview.other": "Other",
   "deletePreview.folders": "Folders",
   "deletePreview.samplePaths": "Sample paths",
+  "deletePreview.movedToRecycleBin": "Moved to the recycle bin: {{count}}",
+  "deletePreview.missingOnDisk":
+    "In the catalog but missing on disk: {{count}}",
   "deletePreview.confirmPrompt": "Type DELETE to confirm this delete.",
   "settings.movieSettingsSaved": "Movie settings saved.",
   "settings.seriesSettingsSaved": "Series settings saved.",

@@ -1329,6 +1329,7 @@ impl AppUseCase {
                 // reaches the other title.
                 linked_film: None,
                 recycle_bin_enabled: None,
+                media_files: None,
             },
             hard_link_reason: linked.then_some(crate::MediaReason::RecycleHardlinkedDownloadCopy),
             permanent,

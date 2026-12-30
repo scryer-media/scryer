@@ -2485,6 +2485,8 @@ const zh_TW: LocaleDictionary = {
   "deletePreview.other": "其他",
   "deletePreview.folders": "資料夾",
   "deletePreview.samplePaths": "示例路徑",
+  "deletePreview.movedToRecycleBin": "移到資源回收筒：{{count}}",
+  "deletePreview.missingOnDisk": "目錄中有但磁碟上遺失：{{count}}",
   "deletePreview.confirmPrompt": "鍵入 DELETE 以確認此刪除。",
   "settings.movieSettingsSaved": "電影設定已儲存。",
   "settings.seriesSettingsSaved": "影集設定已儲存。",

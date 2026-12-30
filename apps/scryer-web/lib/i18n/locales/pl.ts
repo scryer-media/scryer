@@ -6165,6 +6165,8 @@ const pl: LocaleDictionary = {
   "deletePreview.other": "Inne",
   "deletePreview.folders": "Foldery",
   "deletePreview.samplePaths": "Przykładowe ścieżki",
+  "deletePreview.movedToRecycleBin": "Przenoszone do kosza: {{count}}",
+  "deletePreview.missingOnDisk": "W katalogu, ale brak na dysku: {{count}}",
   "deletePreview.confirmPrompt": "Wpisz DELETE, aby potwierdzić usunięcie.",
   "settings.movieSettingsSaved": "Zapisano ustawienia filmów.",
   "settings.seriesSettingsSaved": "Zapisano ustawienia seriali.",

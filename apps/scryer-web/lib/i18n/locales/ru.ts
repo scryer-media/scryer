@@ -997,6 +997,8 @@ const ru: LocaleDictionary = {
   "deletePreview.other": "Другое",
   "deletePreview.folders": "Папки",
   "deletePreview.samplePaths": "Примеры путей",
+  "deletePreview.movedToRecycleBin": "Перемещается в корзину: {{count}}",
+  "deletePreview.missingOnDisk": "Есть в каталоге, но нет на диске: {{count}}",
   "deletePreview.confirmPrompt": "Введите DELETE для подтверждения удаления.",
   "settings.movieSettingsSaved": "Настройки фильмов сохранены.",
   "settings.seriesSettingsSaved": "Настройки сериалов сохранены.",
