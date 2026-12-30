@@ -6050,3 +6050,20 @@ kind = "sql"
 file = "postgres/migrations/0453_optical_read_size.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 454
+description = "subtitle missing episode order"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0454_subtitle_missing_episode_order.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0454_subtitle_missing_episode_order.sql"
+engine = "postgres"
+scope = "all"

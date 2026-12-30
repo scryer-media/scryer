@@ -19253,8 +19253,8 @@ pub trait SubtitleWantedRepository: Send + Sync {
         after: Option<&crate::subtitles::missing::SubtitleMissingCursor>,
         limit: usize,
     ) -> AppResult<Vec<crate::subtitles::missing::SubtitleMissingRow>>;
-    /// Monitored rows of `library_ids` that `ocr` keeps, in library, title
-    /// and file order, after `after`, at most `limit`, each with its title's
+    /// Monitored rows of `library_ids` that `ocr` keeps, in library,
+    /// title, season and episode order, after `after`, at most `limit`, each with its title's
     /// name and its file's path.
     async fn list_subtitle_missing_page(
         &self,

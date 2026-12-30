@@ -106,7 +106,7 @@ pub struct SubtitleMissingFilePayload {
 #[derive(SimpleObject, Clone)]
 /// A page of the files missing a subtitle.
 pub struct SubtitleMissingFilesPayload {
-    /// The files of this page, by library, title and file.
+    /// The files of this page, by library, title, season and episode.
     pub items: Vec<SubtitleMissingFilePayload>,
     /// The cursor of the next page; null on the last page.
     pub next_cursor: Option<String>,

@@ -1037,7 +1037,7 @@ impl SettingsQueries {
 
     /// One page of the monitored files that miss a wanted subtitle language,
     /// in the libraries the viewer may manage subtitles in: by library, then
-    /// title, then file.
+    /// title, then season and episode.
     async fn subtitle_missing_files(
         &self,
         ctx: &Context<'_>,

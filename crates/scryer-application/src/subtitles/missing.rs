@@ -74,6 +74,25 @@ pub(crate) fn subtitle_missing_follows(event_type: DomainEventType) -> bool {
     SUBTITLE_MISSING_EVENT_TYPES.contains(&event_type)
 }
 
+/// Where a file stands within its title on the Wanted page: the season and
+/// number of the first episode it carries, both zero for a file with none.
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    serde::Serialize,
+    serde::Deserialize,
+)]
+pub struct SubtitleMissingPosition {
+    pub season: i64,
+    pub episode: i64,
+}
+
 /// One media file that misses at least one wanted subtitle.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SubtitleMissingRow {
@@ -88,6 +107,8 @@ pub struct SubtitleMissingRow {
     pub monitored: bool,
     /// The title's name in lower case: the order of the Wanted page.
     pub sort_title: String,
+    /// The order of the title's files on the Wanted page.
+    pub position: SubtitleMissingPosition,
     /// The wanted languages the file misses, in profile order.
     pub missing: Vec<SubtitleLanguagePref>,
     /// When an automatic search may next look for the file: the earliest
@@ -231,11 +252,14 @@ impl From<&SubtitleMissingRow> for SubtitleMissingCursor {
 }
 
 /// Where a page of the Wanted list continues: after this row, in library,
-/// title and file order.
+/// title, season and episode order.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SubtitleMissingPageCursor {
     pub library_id: String,
     pub sort_title: String,
+    /// Keeps the files of two titles of one name apart.
+    pub title_id: String,
+    pub position: SubtitleMissingPosition,
     pub media_file_id: String,
 }
 
@@ -244,6 +268,8 @@ impl From<&SubtitleMissingRow> for SubtitleMissingPageCursor {
         Self {
             library_id: row.library_id.clone(),
             sort_title: row.sort_title.clone(),
+            title_id: row.title_id.clone(),
+            position: row.position,
             media_file_id: row.media_file_id.clone(),
         }
     }
@@ -375,10 +401,10 @@ impl SubtitleProfileResolver {
 /// The rows of one title's files. `files` holds one row per episode a file
 /// carries; `unmonitored` the title's unmonitored episodes.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn missing_rows_for_title<F: SubtitleFileFacts>(
+pub(crate) fn missing_rows_for_title(
     title: &Title,
     profile: &SubtitleLanguageProfile,
-    files: &[&F],
+    files: &[&MediaFileSubtitleFacts],
     unmonitored: &HashSet<String>,
     downloads: &HashMap<&str, Vec<SubtitleDownload>>,
     backoffs: &HashMap<&str, Vec<&SubtitleSearchBackoff>>,
@@ -390,7 +416,7 @@ pub(crate) fn missing_rows_for_title<F: SubtitleFileFacts>(
     }
     let wanted_key = wanted_languages_key(&profile.languages());
     let mut order = Vec::new();
-    let mut by_file: HashMap<&str, Vec<&F>> = HashMap::new();
+    let mut by_file: HashMap<&str, Vec<&MediaFileSubtitleFacts>> = HashMap::new();
     for file in files {
         let rows = by_file.entry(file.id()).or_default();
         if rows.is_empty() {
@@ -431,6 +457,11 @@ pub(crate) fn missing_rows_for_title<F: SubtitleFileFacts>(
             facet: title.facet.as_str().to_string(),
             monitored: title.monitored && carries_monitored_episode,
             sort_title: subtitle_missing_sort_title(&title.name),
+            position: rows
+                .iter()
+                .map(|row| row.position)
+                .min()
+                .unwrap_or_default(),
             missing,
             due_at,
             ocr_state: None,
@@ -1278,7 +1309,7 @@ impl AppUseCase {
 
     /// A page of the files missing a subtitle in the libraries `actor` may
     /// manage subtitles in: monitored files that `ocr` keeps, by library,
-    /// title and file.
+    /// title, season and episode.
     pub async fn list_subtitle_missing_page(
         &self,
         actor: &scryer_domain::User,
@@ -1628,6 +1659,8 @@ impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
             (
                 row.library_id.clone(),
                 row.sort_title.clone(),
+                row.title_id.clone(),
+                row.position,
                 row.media_file_id.clone(),
             )
         };
@@ -1643,6 +1676,8 @@ impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
                         > (
                             after.library_id.clone(),
                             after.sort_title.clone(),
+                            after.title_id.clone(),
+                            after.position,
                             after.media_file_id.clone(),
                         )
                 })
@@ -1964,6 +1999,7 @@ mod tests {
             facet: "movie".to_string(),
             monitored: true,
             sort_title: id.to_string(),
+            position: SubtitleMissingPosition::default(),
             missing: vec![SubtitleLanguagePref {
                 code: "swe".to_string(),
                 hearing_impaired: crate::subtitles::wanted::SubtitleHearingImpaired::Exclude,
@@ -2041,13 +2077,21 @@ mod tests {
     #[test]
     fn a_page_cursor_is_unpadded_base64_with_space_around_it_ignored() {
         // Two characters past a whole group, so a padded form would differ.
-        let json = br#"{"library_id":"l","sort_title":"a title","media_file_id":"f"}"#;
+        let json = br#"{"library_id":"l","sort_title":"a title","title_id":"t","position":{"season":1,"episode":2},"media_file_id":"f1"}"#;
         let text = base64_simd::URL_SAFE_NO_PAD.encode_to_string(json);
         for accepted in [text.clone(), format!(" {text}\n")] {
             let cursor = decode_missing_cursor(&accepted).expect("a cursor the server made");
             assert_eq!(cursor.library_id, "l");
             assert_eq!(cursor.sort_title, "a title");
-            assert_eq!(cursor.media_file_id, "f");
+            assert_eq!(cursor.title_id, "t");
+            assert_eq!(
+                cursor.position,
+                SubtitleMissingPosition {
+                    season: 1,
+                    episode: 2,
+                }
+            );
+            assert_eq!(cursor.media_file_id, "f1");
         }
         let padding = "=".repeat((4 - text.len() % 4) % 4);
         assert!(!padding.is_empty());

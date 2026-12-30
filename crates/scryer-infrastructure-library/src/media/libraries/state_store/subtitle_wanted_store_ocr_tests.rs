@@ -39,6 +39,7 @@ fn row(id: &str, facet: &str, state: Option<SubtitleOcrState>) -> SubtitleMissin
         facet: facet.to_string(),
         monitored: true,
         sort_title: format!("synthetic {id}"),
+        position: Default::default(),
         missing: vec![SubtitleLanguagePref {
             code: "swe".to_string(),
             hearing_impaired: SubtitleHearingImpaired::Exclude,
@@ -295,11 +296,12 @@ async fn the_wanted_page_by_ocr_state_is_served_by_its_index() {
                LEFT JOIN titles t ON t.id = m.title_id
                LEFT JOIN media_files f ON f.id = m.media_file_id
               WHERE m.library_id = {{}} AND m.monitored = {{}} {condition} {keyset}
-              ORDER BY m.sort_title, m.media_file_id
+              ORDER BY m.sort_title, m.title_id, m.season_number, m.episode_number,
+                       m.media_file_id
               LIMIT {{}}"
         )
     };
-    let keyset = "AND (m.sort_title, m.media_file_id) > ({}, {})";
+    let keyset = "AND (m.sort_title, m.title_id, m.season_number, m.episode_number, m.media_file_id) > ({}, {}, {}, {}, {})";
     let first_args = || {
         vec![
             SqlArg::Text("library-a".to_string()),
@@ -312,6 +314,9 @@ async fn the_wanted_page_by_ocr_state_is_served_by_its_index() {
             SqlArg::Text("library-a".to_string()),
             SqlArg::Bool(true),
             SqlArg::Text("synthetic title".to_string()),
+            SqlArg::Text("title".to_string()),
+            SqlArg::I64(1),
+            SqlArg::I64(2),
             SqlArg::Text("file".to_string()),
             SqlArg::I64(50),
         ]

@@ -38752,7 +38752,7 @@ type QueryRoot {
 	"""
 	One page of the monitored files that miss a wanted subtitle language,
 	in the libraries the viewer may manage subtitles in: by library, then
-	title, then file.
+	title, then season and episode.
 	"""
 	subtitleMissingFiles(
 		"""
@@ -46729,7 +46729,7 @@ A page of the files missing a subtitle.
 """
 type SubtitleMissingFilesPayload {
 	"""
-	The files of this page, by library, title and file.
+	The files of this page, by library, title, season and episode.
 	"""
 	items: [SubtitleMissingFilePayload!]!
 	"""

@@ -1160,11 +1160,13 @@ impl MediaFileStore {
         let dialect = dialect_for_datastore(&self.datastore);
         let sql = format!(
             "SELECT mf.id, mf.title_id, fem.episode_id AS episode_id, mf.file_path,
+                    e.season_number AS season_number, e.episode_number AS episode_number,
                     mf.size_bytes, mf.scan_status, mf.container_format, mf.arr_file_evidence,
                     (SELECT mfa.analysis FROM media_file_analyses mfa WHERE mfa.media_file_id = mf.id)
                         AS analysis
              FROM media_files mf
              LEFT JOIN file_episode_map fem ON fem.file_id = mf.id
+             LEFT JOIN episodes e ON e.id = fem.episode_id
              WHERE {} IN ({})
                AND {}
              ORDER BY mf.title_id, mf.created_at DESC",
@@ -6182,6 +6184,15 @@ enum SubtitleFactsKey {
     File,
 }
 
+/// A season or episode number, which `episodes` holds as text; zero when there
+/// is none or it is no number.
+fn stored_number(row: &SqlRow, column: &str) -> AppResult<i64> {
+    Ok(row
+        .opt_text(column)?
+        .and_then(|value| value.trim().parse().ok())
+        .unwrap_or(0))
+}
+
 /// Decodes the rows of one subtitle facts read. A file on several rows, one
 /// per episode, has its stored analysis decoded once.
 #[derive(Default)]
@@ -6223,6 +6234,10 @@ impl SubtitleFactsRowDecoder {
             id,
             title_id: row.text("title_id")?,
             episode_id: row.opt_text("episode_id")?,
+            position: scryer_application::subtitles::missing::SubtitleMissingPosition {
+                season: stored_number(row, "season_number")?,
+                episode: stored_number(row, "episode_number")?,
+            },
             file_path: row.text("file_path")?,
             size_bytes: row.i64("size_bytes")?,
             container_format: row.opt_text("container_format")?,
