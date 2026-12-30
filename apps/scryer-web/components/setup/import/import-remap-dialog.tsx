@@ -1,10 +1,5 @@
 import { useEffect, useState, type CSSProperties } from "react";
-import {
-  ArrowDown,
-  ArrowLeftRight,
-  FolderOpen,
-  Undo2,
-} from "lucide-react";
+import { ArrowDown, ArrowLeftRight, FolderOpen, Undo2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";

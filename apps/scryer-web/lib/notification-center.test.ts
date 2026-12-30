@@ -239,7 +239,13 @@ test("the first account a page sees keeps what was recorded before it", () => {
 });
 
 test("every tone crosses to the server and back, and an unknown server tone reads as neutral", () => {
-  for (const tone of ["success", "error", "warning", "info", "neutral"] as const) {
+  for (const tone of [
+    "success",
+    "error",
+    "warning",
+    "info",
+    "neutral",
+  ] as const) {
     assert.equal(fromServerTone(toServerTone(tone)), tone);
   }
   assert.equal(toServerTone("warning"), "WARNING");

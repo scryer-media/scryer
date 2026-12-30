@@ -1,7 +1,5 @@
 import * as React from "react";
-import {
-  Edit,
-} from "lucide-react";
+import { Edit } from "lucide-react";
 
 import { useTranslate } from "@/lib/context/translate-context";
 import { cn } from "@/lib/utils";

@@ -295,9 +295,7 @@ export function assignSpiralSlots(
   // The most tied titles first; also the order the swap passes visit them in.
   const seeds = Uint32Array.from(identity).sort(
     (a, b) =>
-      degree[b] - degree[a] ||
-      anchors.weight[b] - anchors.weight[a] ||
-      a - b,
+      degree[b] - degree[a] || anchors.weight[b] - anchors.weight[a] || a - b,
   );
   const tree = new SlotTree(slots);
   const grown = growAssignment(slots, relations, anchors, seeds, tree);
@@ -333,7 +331,8 @@ function assignmentCost(
     const weight = anchors.weight[node];
     if (!weight) continue;
     const slot = assignment[node];
-    sum += weight * distance(x[slot], y[slot], anchors.x[node], anchors.y[node]);
+    sum +=
+      weight * distance(x[slot], y[slot], anchors.x[node], anchors.y[node]);
   }
   return sum;
 }
@@ -598,7 +597,8 @@ function improveBySwapping(
           if (at === skip) continue;
           const dx = x - nodeX[neighbour[at]];
           const dy = y - nodeY[neighbour[at]];
-          otherDelta += weight[at] * (Math.sqrt(dx * dx + dy * dy) - lengths[at]);
+          otherDelta +=
+            weight[at] * (Math.sqrt(dx * dx + dy * dy) - lengths[at]);
         }
         const change = delta[index] + otherDelta;
         if (change < bestDelta) {

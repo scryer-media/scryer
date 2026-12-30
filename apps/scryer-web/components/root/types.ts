@@ -17,11 +17,7 @@ export type SystemSection = "overview" | "jobs" | "recycleBin";
 export type LogsSection = "logs" | "audit";
 export type ActivitySection = "activity" | "import" | "history" | "optical";
 export type WantedSection =
-  | "wanted"
-  | "waiting"
-  | "cutoff"
-  | "pending"
-  | "subtitles";
+  "wanted" | "waiting" | "cutoff" | "pending" | "subtitles";
 /// Panes of the Lists page. Public lists are the default and have no segment
 /// of their own, so `/lists` keeps meaning the list table.
 export type ListsSection =

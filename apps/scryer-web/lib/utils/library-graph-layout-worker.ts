@@ -2,7 +2,10 @@
 // same layout the page would run.
 
 import { arrayBuffers } from "./library-graph-arrays.ts";
-import type { LayoutReply, LayoutRequest } from "./library-graph-layout-client.ts";
+import type {
+  LayoutReply,
+  LayoutRequest,
+} from "./library-graph-layout-client.ts";
 import { layoutPackedGraph } from "./library-graph-packed-layout.ts";
 
 type WorkerScope = {

@@ -631,7 +631,9 @@ export function refusalReasonMessage(
   if (reason === "INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK") {
     const { realPath } = facts;
     if (typeof realPath === "string" && realPath !== "") {
-      return translate("error.downloadClientFolderBehindLinkNamed", { realPath });
+      return translate("error.downloadClientFolderBehindLinkNamed", {
+        realPath,
+      });
     }
     return translate(key);
   }

@@ -185,7 +185,10 @@ function SeriesMovieSearchResults({
       {searchBlockedForMovie ? <TitleSearchDownloadClientNotice /> : null}
       {!searchBlockedForMovie && searchLoading ? (
         <div className="flex flex-col items-center justify-center gap-4 py-16">
-          <LoadingMark size="full" className="h-10 w-10 text-[var(--scry-accent-text)]" />
+          <LoadingMark
+            size="full"
+            className="h-10 w-10 text-[var(--scry-accent-text)]"
+          />
           <p className="text-lg text-muted-foreground">
             {t("label.searching")}
           </p>

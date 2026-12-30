@@ -253,8 +253,7 @@ export function layoutPackedGraph(graph: GraphArrays): LayoutArrays {
       positions[node * 2] = slotX[slot];
       positions[node * 2 + 1] = slotY[slot];
     }
-    for (const point of convexHull(points))
-      hulls.push(nodeAt[point.slot]);
+    for (const point of convexHull(points)) hulls.push(nodeAt[point.slot]);
     hullStarts[id + 1] = hulls.length;
     // A bounded sample of the actual title positions, so overview dots and
     // the detail boundary occupy the same space through the crossfade.

@@ -197,9 +197,7 @@ export function TvActivity() {
           </i>
         </span>
         <span className="tva-act-end">
-          <span className="tva-act-state">
-            {t(queueStateLabels[state])}
-          </span>
+          <span className="tva-act-state">{t(queueStateLabels[state])}</span>
           <span className="tva-act-sub">
             {left
               ? t("tvApp.timeLeft", { time: left })

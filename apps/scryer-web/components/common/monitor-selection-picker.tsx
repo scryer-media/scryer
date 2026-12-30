@@ -155,7 +155,9 @@ export function MonitorSelectionPicker({
       return;
     }
     seededSelectionRef.current = choicesKey;
-    onChangeRef.current(defaultMonitorSelection(choices, includeSpecialsByDefault));
+    onChangeRef.current(
+      defaultMonitorSelection(choices, includeSpecialsByDefault),
+    );
   }, [choices, choicesKey, includeSpecialsByDefault]);
 
   const selectedSeasons = React.useMemo(

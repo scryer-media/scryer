@@ -29,8 +29,7 @@ export type LayoutReply =
   | { kind: "failed"; id: number };
 
 export type LayoutOutcome =
-  | { kind: "laidOut"; layout: LibraryGraphLayout }
-  | { kind: "superseded" };
+  { kind: "laidOut"; layout: LibraryGraphLayout } | { kind: "superseded" };
 
 /** The part of a `Worker` the client uses. */
 export type LayoutWorker = {

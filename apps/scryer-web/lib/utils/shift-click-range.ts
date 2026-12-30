@@ -49,7 +49,10 @@ function depthBelow(ancestor: Element, node: Element): number {
  * The checkboxes from `anchor` to `clicked` inclusive, in document order,
  * that belong to the same list. Empty when the two are not rows of one list.
  */
-export function checkboxesInRange(anchor: Element, clicked: Element): Element[] {
+export function checkboxesInRange(
+  anchor: Element,
+  clicked: Element,
+): Element[] {
   const root = commonAncestor(anchor, clicked);
   if (root === null) {
     return [];

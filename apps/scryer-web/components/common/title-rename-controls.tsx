@@ -1,6 +1,4 @@
-import {
-  ScanEye,
-} from "lucide-react";
+import { ScanEye } from "lucide-react";
 
 import { LoadingMark } from "@/components/common/loading-mark";
 import {

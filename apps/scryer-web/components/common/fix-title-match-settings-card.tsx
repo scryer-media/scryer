@@ -1,6 +1,4 @@
-import {
-  ScanSearch,
-} from "lucide-react";
+import { ScanSearch } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useTranslate } from "@/lib/context/translate-context";

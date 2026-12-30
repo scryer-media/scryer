@@ -183,8 +183,7 @@ export type DownloadQueueItem = {
   /** The structure behind a `MEDIA_PROBE_CONTAINER_TRUNCATED` hold. */
   attentionDeclaredExtent?: MediaDeclaredExtent | null;
   /** Why the import could not read the finished download. */
-  attentionSourceFault?:
-    import("./import-history").ImportSourceFault | null;
+  attentionSourceFault?: import("./import-history").ImportSourceFault | null;
   attentionReason: string | null;
   passwordFailureCode?:
     "ARCHIVE_PASSWORD_REQUIRED" | "ARCHIVE_PASSWORD_OR_CORRUPTION" | null;
