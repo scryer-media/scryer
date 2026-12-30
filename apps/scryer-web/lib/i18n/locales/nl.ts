@@ -9331,6 +9331,8 @@ const nl: LocaleDictionary = {
   "settings.sub.profileEdit": "Profiel bewerken",
   "settings.sub.profileDefaultBadge": "Standaard",
   "settings.sub.profileNoLanguages": "Geen talen",
+  "settings.sub.profileNoLanguagesHelp":
+    "Een profiel zonder talen wil geen ondertitels.",
   "settings.sub.libraryProfiles": "Bibliotheekprofielen",
   "settings.sub.libraryProfileLabel": "Profiel voor {{library}}",
   "settings.sub.profileAudioCondition": "Audiovoorwaarde",

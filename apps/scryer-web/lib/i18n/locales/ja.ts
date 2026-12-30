@@ -9368,6 +9368,8 @@ const ja: LocaleDictionary = {
   "settings.sub.profileEdit": "プロファイルを編集",
   "settings.sub.profileDefaultBadge": "既定",
   "settings.sub.profileNoLanguages": "言語なし",
+  "settings.sub.profileNoLanguagesHelp":
+    "言語のないプロファイルでは字幕を取得しません。",
   "settings.sub.libraryProfiles": "ライブラリのプロファイル",
   "settings.sub.libraryProfileLabel": "{{library}} のプロファイル",
   "settings.sub.profileAudioCondition": "音声の条件",

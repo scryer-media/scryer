@@ -9474,6 +9474,8 @@ const pl: LocaleDictionary = {
   "settings.sub.profileEdit": "Edytuj profil",
   "settings.sub.profileDefaultBadge": "Domyślny",
   "settings.sub.profileNoLanguages": "Brak języków",
+  "settings.sub.profileNoLanguagesHelp":
+    "Profil bez języków nie wymaga napisów.",
   "settings.sub.libraryProfiles": "Profile bibliotek",
   "settings.sub.libraryProfileLabel": "Profil dla {{library}}",
   "settings.sub.profileAudioCondition": "Warunek dźwięku",

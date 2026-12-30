@@ -9559,6 +9559,8 @@ const ro: LocaleDictionary = {
   "settings.sub.profileEdit": "Editează profilul",
   "settings.sub.profileDefaultBadge": "Implicit",
   "settings.sub.profileNoLanguages": "Nicio limbă",
+  "settings.sub.profileNoLanguagesHelp":
+    "Un profil fără limbi nu cere subtitrări.",
   "settings.sub.libraryProfiles": "Profilurile bibliotecilor",
   "settings.sub.libraryProfileLabel": "Profil pentru {{library}}",
   "settings.sub.profileAudioCondition": "Condiție audio",

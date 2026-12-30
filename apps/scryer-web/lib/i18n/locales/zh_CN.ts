@@ -8345,6 +8345,7 @@ const zh_CN: LocaleDictionary = {
   "settings.sub.profileEdit": "编辑配置",
   "settings.sub.profileDefaultBadge": "默认",
   "settings.sub.profileNoLanguages": "无语言",
+  "settings.sub.profileNoLanguagesHelp": "没有语言的配置不需要任何字幕。",
   "settings.sub.libraryProfiles": "媒体库配置",
   "settings.sub.libraryProfileLabel": "{{library}} 的配置",
   "settings.sub.profileAudioCondition": "音频条件",

@@ -9583,6 +9583,8 @@ const el: LocaleDictionary = {
   "settings.sub.profileEdit": "Επεξεργασία προφίλ",
   "settings.sub.profileDefaultBadge": "Προεπιλογή",
   "settings.sub.profileNoLanguages": "Καμία γλώσσα",
+  "settings.sub.profileNoLanguagesHelp":
+    "Ένα προφίλ χωρίς γλώσσες δεν ζητά υπότιτλους.",
   "settings.sub.libraryProfiles": "Προφίλ βιβλιοθηκών",
   "settings.sub.libraryProfileLabel": "Προφίλ για {{library}}",
   "settings.sub.profileAudioCondition": "Συνθήκη ήχου",

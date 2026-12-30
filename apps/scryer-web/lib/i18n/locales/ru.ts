@@ -3317,6 +3317,8 @@ const ru: LocaleDictionary = {
   "settings.sub.profileEdit": "Изменить профиль",
   "settings.sub.profileDefaultBadge": "По умолчанию",
   "settings.sub.profileNoLanguages": "Нет языков",
+  "settings.sub.profileNoLanguagesHelp":
+    "Профиль без языков не требует субтитров.",
   "settings.sub.libraryProfiles": "Профили библиотек",
   "settings.sub.libraryProfileLabel": "Профиль для {{library}}",
   "settings.sub.profileAudioCondition": "Условие по звуку",

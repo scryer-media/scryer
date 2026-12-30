@@ -9455,6 +9455,8 @@ const it: LocaleDictionary = {
   "settings.sub.profileEdit": "Modifica profilo",
   "settings.sub.profileDefaultBadge": "Predefinito",
   "settings.sub.profileNoLanguages": "Nessuna lingua",
+  "settings.sub.profileNoLanguagesHelp":
+    "Un profilo senza lingue non richiede sottotitoli.",
   "settings.sub.libraryProfiles": "Profili delle librerie",
   "settings.sub.libraryProfileLabel": "Profilo per {{library}}",
   "settings.sub.profileAudioCondition": "Condizione audio",

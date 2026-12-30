@@ -9154,6 +9154,8 @@ const ko: LocaleDictionary = {
   "settings.sub.profileEdit": "프로필 편집",
   "settings.sub.profileDefaultBadge": "기본",
   "settings.sub.profileNoLanguages": "언어 없음",
+  "settings.sub.profileNoLanguagesHelp":
+    "언어가 없는 프로필은 자막을 원하지 않습니다.",
   "settings.sub.libraryProfiles": "라이브러리 프로필",
   "settings.sub.libraryProfileLabel": "{{library}} 프로필",
   "settings.sub.profileAudioCondition": "오디오 조건",

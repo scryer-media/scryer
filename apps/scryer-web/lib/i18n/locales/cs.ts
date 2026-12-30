@@ -6143,6 +6143,8 @@ const cs: LocaleDictionary = {
   "settings.sub.profileEdit": "Upravit profil",
   "settings.sub.profileDefaultBadge": "Výchozí",
   "settings.sub.profileNoLanguages": "Žádné jazyky",
+  "settings.sub.profileNoLanguagesHelp":
+    "Profil bez jazyků nechce žádné titulky.",
   "settings.sub.libraryProfiles": "Profily knihoven",
   "settings.sub.libraryProfileLabel": "Profil pro {{library}}",
   "settings.sub.profileAudioCondition": "Podmínka zvuku",

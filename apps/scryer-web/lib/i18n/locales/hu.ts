@@ -9425,6 +9425,8 @@ const hu: LocaleDictionary = {
   "settings.sub.profileEdit": "Profil szerkesztése",
   "settings.sub.profileDefaultBadge": "Alapértelmezett",
   "settings.sub.profileNoLanguages": "Nincs nyelv",
+  "settings.sub.profileNoLanguagesHelp":
+    "A nyelv nélküli profil nem kér feliratot.",
   "settings.sub.libraryProfiles": "Könyvtárprofilok",
   "settings.sub.libraryProfileLabel": "Profil ehhez: {{library}}",
   "settings.sub.profileAudioCondition": "Hangfeltétel",

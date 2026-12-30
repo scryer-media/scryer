@@ -9380,6 +9380,8 @@ const da: LocaleDictionary = {
   "settings.sub.profileEdit": "Rediger profil",
   "settings.sub.profileDefaultBadge": "Standard",
   "settings.sub.profileNoLanguages": "Ingen sprog",
+  "settings.sub.profileNoLanguagesHelp":
+    "En profil uden sprog ønsker ingen undertekster.",
   "settings.sub.libraryProfiles": "Biblioteksprofiler",
   "settings.sub.libraryProfileLabel": "Profil for {{library}}",
   "settings.sub.profileAudioCondition": "Lydbetingelse",

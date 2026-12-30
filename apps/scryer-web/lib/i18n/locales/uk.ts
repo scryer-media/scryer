@@ -9389,6 +9389,8 @@ const uk: LocaleDictionary = {
   "settings.sub.profileEdit": "Редагувати профіль",
   "settings.sub.profileDefaultBadge": "Типовий",
   "settings.sub.profileNoLanguages": "Немає мов",
+  "settings.sub.profileNoLanguagesHelp":
+    "Профіль без мов не потребує субтитрів.",
   "settings.sub.libraryProfiles": "Профілі бібліотек",
   "settings.sub.libraryProfileLabel": "Профіль для {{library}}",
   "settings.sub.profileAudioCondition": "Умова звуку",

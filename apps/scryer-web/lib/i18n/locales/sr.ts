@@ -9380,6 +9380,7 @@ const sr: LocaleDictionary = {
   "settings.sub.profileEdit": "Уреди профил",
   "settings.sub.profileDefaultBadge": "Подразумевани",
   "settings.sub.profileNoLanguages": "Нема језика",
+  "settings.sub.profileNoLanguagesHelp": "Профил без језика не тражи титлове.",
   "settings.sub.libraryProfiles": "Профили библиотека",
   "settings.sub.libraryProfileLabel": "Профил за {{library}}",
   "settings.sub.profileAudioCondition": "Услов звука",

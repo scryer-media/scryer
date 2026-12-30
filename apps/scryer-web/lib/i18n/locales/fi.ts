@@ -9360,6 +9360,8 @@ const fi: LocaleDictionary = {
   "settings.sub.profileEdit": "Muokkaa profiilia",
   "settings.sub.profileDefaultBadge": "Oletus",
   "settings.sub.profileNoLanguages": "Ei kieliä",
+  "settings.sub.profileNoLanguagesHelp":
+    "Profiili, jossa ei ole kieliä, ei halua tekstityksiä.",
   "settings.sub.libraryProfiles": "Kirjastojen profiilit",
   "settings.sub.libraryProfileLabel": "Profiili kirjastolle {{library}}",
   "settings.sub.profileAudioCondition": "Ääniehto",

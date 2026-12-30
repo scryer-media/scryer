@@ -5709,6 +5709,7 @@ const zh_HK: LocaleDictionary = {
   "settings.sub.profileEdit": "編輯配置",
   "settings.sub.profileDefaultBadge": "預設",
   "settings.sub.profileNoLanguages": "沒有語言",
+  "settings.sub.profileNoLanguagesHelp": "沒有語言的配置不需要任何字幕。",
   "settings.sub.libraryProfiles": "媒體庫配置",
   "settings.sub.libraryProfileLabel": "{{library}} 的配置",
   "settings.sub.profileAudioCondition": "音訊條件",

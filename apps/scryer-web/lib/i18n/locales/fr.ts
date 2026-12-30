@@ -9520,6 +9520,8 @@ const fr: LocaleDictionary = {
   "settings.sub.profileEdit": "Modifier le profil",
   "settings.sub.profileDefaultBadge": "Par défaut",
   "settings.sub.profileNoLanguages": "Aucune langue",
+  "settings.sub.profileNoLanguagesHelp":
+    "Un profil sans langue ne demande aucun sous-titre.",
   "settings.sub.libraryProfiles": "Profils des bibliothèques",
   "settings.sub.libraryProfileLabel": "Profil pour {{library}}",
   "settings.sub.profileAudioCondition": "Condition audio",

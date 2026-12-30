@@ -9232,6 +9232,8 @@ const tr: LocaleDictionary = {
   "settings.sub.profileEdit": "Profili düzenle",
   "settings.sub.profileDefaultBadge": "Varsayılan",
   "settings.sub.profileNoLanguages": "Dil yok",
+  "settings.sub.profileNoLanguagesHelp":
+    "Dili olmayan bir profil altyazı istemez.",
   "settings.sub.libraryProfiles": "Kitaplık profilleri",
   "settings.sub.libraryProfileLabel": "{{library}} için profil",
   "settings.sub.profileAudioCondition": "Ses koşulu",

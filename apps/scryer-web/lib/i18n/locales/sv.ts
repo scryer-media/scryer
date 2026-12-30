@@ -9401,6 +9401,8 @@ const sv: LocaleDictionary = {
   "settings.sub.profileEdit": "Redigera profil",
   "settings.sub.profileDefaultBadge": "Standard",
   "settings.sub.profileNoLanguages": "Inga språk",
+  "settings.sub.profileNoLanguagesHelp":
+    "En profil utan språk vill inte ha några undertexter.",
   "settings.sub.libraryProfiles": "Biblioteksprofiler",
   "settings.sub.libraryProfileLabel": "Profil för {{library}}",
   "settings.sub.profileAudioCondition": "Ljudvillkor",
