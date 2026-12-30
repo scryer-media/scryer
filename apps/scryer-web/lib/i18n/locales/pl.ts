@@ -10943,7 +10943,6 @@ const pl: LocaleDictionary = {
     "Gdy automatyczny import dotyczy folderu płyty Blu-ray, Scryer wysyła do TheDiscDB odcisk utworzony z rozmiarów plików wideo płyty, aby ustalić, który tytuł na płycie jest filmem.",
   "setup.privacyDiscdbIsNot":
     "Nie wysyła nazw plików, ścieżek ani niczego innego o twojej bibliotece lub płycie.",
-  "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Ścieżki mediów",
   "setup.stepPlugins": "Wtyczki",
   "setup.stepDownloadClient": "Klient pobierania",
@@ -11041,7 +11040,7 @@ const pl: LocaleDictionary = {
   "setup.otherPluginsHeading": "Więcej wtyczek",
   "setup.mediaPathsTitle": "Gdzie przechowujesz media?",
   "setup.mediaPathsDescription":
-    "Ustaw foldery główne, w których Scryer będzie porządkować twoje filmy i seriale.",
+    "Ustaw foldery główne, w których Scryer będzie porządkować twoje media.",
   "setup.moviesPath": "Ścieżka filmów",
   "setup.seriesPath": "Ścieżka seriali",
   "setup.animePath": "Ścieżka anime",

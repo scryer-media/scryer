@@ -11053,7 +11053,6 @@ const ro: LocaleDictionary = {
     "Când un import automat este un folder de disc Blu-ray, Scryer trimite către TheDiscDB o amprentă făcută din dimensiunile fișierelor video ale discului, pentru a afla care titlu de pe disc este filmul.",
   "setup.privacyDiscdbIsNot":
     "Nu trimite nume de fișiere, căi sau orice altceva despre biblioteca dvs. sau disc.",
-  "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Căi media",
   "setup.stepPlugins": "Pluginuri",
   "setup.stepDownloadClient": "Client de descărcare",
@@ -11153,7 +11152,7 @@ const ro: LocaleDictionary = {
   "setup.otherPluginsHeading": "Mai multe pluginuri",
   "setup.mediaPathsTitle": "Unde sunt stocate fișierele media?",
   "setup.mediaPathsDescription":
-    "Setați folderele rădăcină în care Scryer va organiza filmele și serialele.",
+    "Setați folderele rădăcină în care Scryer va organiza conținutul media.",
   "setup.moviesPath": "Calea filmelor",
   "setup.seriesPath": "Calea serialelor",
   "setup.animePath": "Calea anime",

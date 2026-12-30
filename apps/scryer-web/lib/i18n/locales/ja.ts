@@ -10731,7 +10731,6 @@ const ja: LocaleDictionary = {
     "自動インポートが Blu-ray ディスクのフォルダーである場合、Scryer はディスクの動画ファイルのサイズから作ったフィンガープリントを TheDiscDB に送信し、ディスク上のどのタイトルが本編かを調べます。",
   "setup.privacyDiscdbIsNot":
     "ファイル名、パス、ライブラリやディスクに関するその他の情報は送信しません。",
-  "setup.stepPersona": "ペルソナ",
   "setup.stepMediaPaths": "メディアパス",
   "setup.stepPlugins": "プラグイン",
   "setup.stepDownloadClient": "ダウンロードクライアント",
@@ -10830,7 +10829,7 @@ const ja: LocaleDictionary = {
   "setup.otherPluginsHeading": "その他のプラグイン",
   "setup.mediaPathsTitle": "メディアの保存場所は？",
   "setup.mediaPathsDescription":
-    "Scryerが映画とシリーズを整理するルートフォルダを設定してください。",
+    "Scryerがメディアを整理するルートフォルダを設定してください。",
   "setup.moviesPath": "映画パス",
   "setup.seriesPath": "シリーズパス",
   "setup.animePath": "アニメパス",

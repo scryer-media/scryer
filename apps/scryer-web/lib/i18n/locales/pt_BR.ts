@@ -10815,7 +10815,6 @@ const pt_BR: LocaleDictionary = {
     "Quando uma importação automática é uma pasta de disco Blu-ray, o Scryer envia ao TheDiscDB uma impressão digital feita a partir dos tamanhos dos arquivos de vídeo do disco, para descobrir qual título do disco é o filme.",
   "setup.privacyDiscdbIsNot":
     "Ele não envia nomes de arquivos, caminhos nem mais nada sobre sua biblioteca ou o disco.",
-  "setup.stepPersona": "Perfil",
   "setup.stepMediaPaths": "Caminhos de mídia",
   "setup.stepPlugins": "Plugins",
   "setup.stepDownloadClient": "Cliente de download",
@@ -10913,7 +10912,7 @@ const pt_BR: LocaleDictionary = {
   "setup.otherPluginsHeading": "Mais plugins",
   "setup.mediaPathsTitle": "Onde sua mídia está armazenada?",
   "setup.mediaPathsDescription":
-    "Defina as pastas raiz onde o Scryer organizará seus filmes e séries.",
+    "Defina as pastas raiz onde o Scryer organizará sua mídia.",
   "setup.moviesPath": "Caminho de filmes",
   "setup.seriesPath": "Caminho de séries",
   "setup.animePath": "Caminho de anime",

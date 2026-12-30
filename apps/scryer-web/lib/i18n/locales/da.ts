@@ -10857,7 +10857,6 @@ const da: LocaleDictionary = {
     "Når en automatisk import er en Blu-ray-diskmappe, sender Scryer et fingeraftryk, lavet ud fra størrelserne på diskens videofiler, til TheDiscDB for at finde ud af, hvilken titel på disken der er filmen.",
   "setup.privacyDiscdbIsNot":
     "Der sendes ingen filnavne, stier eller andet om dit bibliotek eller disken.",
-  "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Mediestier",
   "setup.stepPlugins": "Plugins",
   "setup.stepDownloadClient": "Downloadklient",
@@ -10955,7 +10954,7 @@ const da: LocaleDictionary = {
   "setup.otherPluginsHeading": "Flere plugins",
   "setup.mediaPathsTitle": "Hvor er dine medier gemt?",
   "setup.mediaPathsDescription":
-    "Angiv de rodmapper, hvor Scryer skal organisere dine film og serier.",
+    "Angiv de rodmapper, hvor Scryer skal organisere dine medier.",
   "setup.moviesPath": "Sti til film",
   "setup.seriesPath": "Sti til serier",
   "setup.animePath": "Sti til anime",

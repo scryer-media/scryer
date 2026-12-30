@@ -10835,7 +10835,6 @@ const it: LocaleDictionary = {
     "Quando un'importazione automatica è una cartella di un disco Blu-ray, Scryer invia a TheDiscDB un'impronta ricavata dalle dimensioni dei file video del disco, per sapere quale titolo del disco è il film.",
   "setup.privacyDiscdbIsNot":
     "Non invia nomi di file, percorsi o altro sulla tua libreria o sul disco.",
-  "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Percorsi media",
   "setup.stepPlugins": "Plugin",
   "setup.stepDownloadClient": "Client di download",
@@ -10933,7 +10932,7 @@ const it: LocaleDictionary = {
   "setup.otherPluginsHeading": "Altri plugin",
   "setup.mediaPathsTitle": "Dove sono archiviati i tuoi media?",
   "setup.mediaPathsDescription":
-    "Imposta le cartelle radice in cui Scryer organizzerà i tuoi film e le tue serie.",
+    "Imposta le cartelle radice in cui Scryer organizzerà i tuoi contenuti multimediali.",
   "setup.moviesPath": "Percorso film",
   "setup.seriesPath": "Percorso serie",
   "setup.animePath": "Percorso anime",

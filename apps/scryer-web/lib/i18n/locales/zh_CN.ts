@@ -9548,7 +9548,6 @@ const zh_CN: LocaleDictionary = {
     "当自动导入的是 Blu-ray 光盘文件夹时，Scryer 会把根据光盘视频文件大小生成的指纹发送给 TheDiscDB，以确定光盘中哪个标题是正片。",
   "setup.privacyDiscdbIsNot":
     "不会发送文件名、路径或有关媒体库或光盘的任何其他信息。",
-  "setup.stepPersona": "人格",
   "setup.stepMediaPaths": "媒体路径",
   "setup.stepPlugins": "插件",
   "setup.stepDownloadClient": "下载客户端",
@@ -9638,7 +9637,7 @@ const zh_CN: LocaleDictionary = {
   "setup.rulePackUnavailable": "当前无法使用。请刷新注册表以重试。",
   "setup.otherPluginsHeading": "更多插件",
   "setup.mediaPathsTitle": "您的媒体存储在哪里？",
-  "setup.mediaPathsDescription": "设置 Scryer 整理电影和剧集的根文件夹。",
+  "setup.mediaPathsDescription": "设置 Scryer 整理媒体的根文件夹。",
   "setup.moviesPath": "电影路径",
   "setup.seriesPath": "剧集路径",
   "setup.animePath": "动漫路径",

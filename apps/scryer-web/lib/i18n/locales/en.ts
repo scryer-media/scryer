@@ -10633,7 +10633,6 @@ const en: LocaleDictionary = {
     "When an automatic import is a Blu-ray disc folder, Scryer sends a fingerprint made from the sizes of the disc's video files to TheDiscDB to find which title on the disc is the film.",
   "setup.privacyDiscdbIsNot":
     "It does not send file names, paths or anything else about your library or the disc.",
-  "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Media Paths",
   "setup.stepPlugins": "Plugins",
   "setup.stepDownloadClient": "Download Client",
@@ -10731,7 +10730,7 @@ const en: LocaleDictionary = {
   "setup.otherPluginsHeading": "More plugins",
   "setup.mediaPathsTitle": "Where is your media stored?",
   "setup.mediaPathsDescription":
-    "Set the root folders where Scryer will organize your movies and series.",
+    "Set the root folders where Scryer will organize your media.",
   "setup.moviesPath": "Movies path",
   "setup.seriesPath": "Series path",
   "setup.animePath": "Anime path",

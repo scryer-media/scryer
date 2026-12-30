@@ -1,9 +1,16 @@
-import { useState, type KeyboardEvent } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type KeyboardEvent,
+} from "react";
 import { FolderOpen, Plus, CircleMinus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
+import { ActionTooltip } from "@/components/ui/tooltip";
 import { useFacets } from "@/lib/facets/use-facets";
 import {
   SETUP_MEDIA_PATH_FIELDS,
@@ -47,6 +54,47 @@ type BrowseTarget = { field: SetupMediaPathField; index: number | null } | null;
 function rowId(field: SetupMediaPathField, part: string, index: number) {
   const suffix = index === 0 ? "" : `-${index + 1}`;
   return `setup-media-paths-${field}-${part}${suffix}`;
+}
+
+/**
+ * A chosen folder. A path too long for the field shows its end, the part that
+ * tells two folders apart; the whole path shows on hover and on focus.
+ */
+function ChosenPathInput({
+  value,
+  ...props
+}: Omit<ComponentProps<typeof Input>, "value"> & { value: string }) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    const input = box?.querySelector("input");
+    if (!box || !input) return;
+    const showEnd = () => {
+      input.scrollLeft = input.scrollWidth;
+    };
+    showEnd();
+    // The field's width follows the window, and a browser puts a field it
+    // leaves back at its start.
+    const resize = new ResizeObserver(showEnd);
+    resize.observe(box);
+    const afterBlur = () => requestAnimationFrame(showEnd);
+    input.addEventListener("blur", afterBlur);
+    return () => {
+      resize.disconnect();
+      input.removeEventListener("blur", afterBlur);
+    };
+  }, [value]);
+  return (
+    <div ref={boxRef} className="min-w-0 flex-1">
+      <ActionTooltip
+        content={value}
+        wrapperClassName="flex w-full"
+        className="max-w-[min(36rem,calc(100vw-2rem))] break-all font-[family-name:var(--font-code)]"
+      >
+        <Input {...props} value={value} readOnly />
+      </ActionTooltip>
+    </div>
+  );
 }
 
 export function SetupMediaPathsView({
@@ -142,20 +190,17 @@ export function SetupMediaPathsView({
                     return (
                       <li key={`${root.path}-${index}`} className="space-y-1">
                         <div className="flex items-center gap-2">
-                          <div className="min-w-0 flex-1">
-                            <Input
-                              id={rowId(field, "path", index)}
-                              aria-label={label}
-                              value={root.path}
-                              readOnly
-                              onClick={() => setBrowseTarget(target)}
-                              onKeyDown={(event) =>
-                                handlePathInputKeyDown(event, target)
-                              }
-                              className="cursor-pointer font-[family-name:var(--font-code)]"
-                              aria-invalid={invalid}
-                            />
-                          </div>
+                          <ChosenPathInput
+                            id={rowId(field, "path", index)}
+                            aria-label={label}
+                            value={root.path}
+                            onClick={() => setBrowseTarget(target)}
+                            onKeyDown={(event) =>
+                              handlePathInputKeyDown(event, target)
+                            }
+                            className="cursor-pointer font-[family-name:var(--font-code)]"
+                            aria-invalid={invalid}
+                          />
                           <IconButton
                             id={rowId(field, "browse", index)}
                             label={t("setup.browse")}

@@ -7778,7 +7778,6 @@ const cs: LocaleDictionary = {
     "Když je automatický import složka disku Blu-ray, Scryer odešle službě TheDiscDB otisk vytvořený z velikostí videosouborů disku, aby zjistil, který titul na disku je film.",
   "setup.privacyDiscdbIsNot":
     "Neodesílá názvy souborů, cesty ani nic dalšího o vaší knihovně nebo disku.",
-  "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Mediální cesty",
   "setup.stepPlugins": "Pluginy",
   "setup.stepDownloadClient": "Klient pro stahování",
@@ -7862,7 +7861,7 @@ const cs: LocaleDictionary = {
   "setup.otherPluginsHeading": "Další pluginy",
   "setup.mediaPathsTitle": "Kde jsou uložena vaše média?",
   "setup.mediaPathsDescription":
-    "Nastavte kořenové složky, ve kterých Scryer bude organizovat vaše filmy a seriály.",
+    "Nastavte kořenové složky, ve kterých Scryer bude organizovat vaše média.",
   "setup.moviesPath": "Cesta k filmům",
   "setup.seriesPath": "Cesta k seriálům",
   "setup.animePath": "Cesta k anime",

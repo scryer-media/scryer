@@ -10467,7 +10467,6 @@ const ko: LocaleDictionary = {
     "자동 가져오기가 Blu-ray 디스크 폴더인 경우, Scryer는 디스크 동영상 파일의 크기로 만든 지문을 TheDiscDB에 보내 디스크의 어느 타이틀이 본편인지 찾습니다.",
   "setup.privacyDiscdbIsNot":
     "파일 이름, 경로 등 라이브러리나 디스크에 관한 다른 어떤 정보도 보내지 않습니다.",
-  "setup.stepPersona": "페르소나",
   "setup.stepMediaPaths": "미디어 경로",
   "setup.stepPlugins": "플러그인",
   "setup.stepDownloadClient": "다운로드 클라이언트",
@@ -10563,7 +10562,7 @@ const ko: LocaleDictionary = {
   "setup.otherPluginsHeading": "추가 플러그인",
   "setup.mediaPathsTitle": "미디어는 어디에 저장되어 있나요?",
   "setup.mediaPathsDescription":
-    "Scryer가 영화와 시리즈를 정리할 루트 폴더를 설정하세요.",
+    "Scryer가 미디어를 정리할 루트 폴더를 설정하세요.",
   "setup.moviesPath": "영화 경로",
   "setup.seriesPath": "시리즈 경로",
   "setup.animePath": "애니메이션 경로",

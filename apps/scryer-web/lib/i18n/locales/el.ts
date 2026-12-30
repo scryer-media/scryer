@@ -11078,7 +11078,6 @@ const el: LocaleDictionary = {
     "Όταν μια αυτόματη εισαγωγή είναι φάκελος δίσκου Blu-ray, το Scryer στέλνει στο TheDiscDB ένα αποτύπωμα φτιαγμένο από τα μεγέθη των αρχείων βίντεο του δίσκου, για να βρει ποιος τίτλος του δίσκου είναι η ταινία.",
   "setup.privacyDiscdbIsNot":
     "Δεν στέλνει ονόματα αρχείων, διαδρομές ή οτιδήποτε άλλο για τη βιβλιοθήκη σας ή τον δίσκο.",
-  "setup.stepPersona": "Προφίλ βαθμολόγησης",
   "setup.stepMediaPaths": "Διαδρομές πολυμέσων",
   "setup.stepPlugins": "Πρόσθετα",
   "setup.stepDownloadClient": "Πρόγραμμα λήψης",
@@ -11179,7 +11178,7 @@ const el: LocaleDictionary = {
   "setup.otherPluginsHeading": "Περισσότερα πρόσθετα",
   "setup.mediaPathsTitle": "Πού αποθηκεύονται τα πολυμέσα σας;",
   "setup.mediaPathsDescription":
-    "Ορίστε τους ριζικούς φακέλους όπου το Scryer θα οργανώνει τις ταινίες και τις σειρές σας.",
+    "Ορίστε τους ριζικούς φακέλους όπου το Scryer θα οργανώνει τα πολυμέσα σας.",
   "setup.moviesPath": "Διαδρομή ταινιών",
   "setup.seriesPath": "Διαδρομή σειρών",
   "setup.animePath": "Διαδρομή anime",

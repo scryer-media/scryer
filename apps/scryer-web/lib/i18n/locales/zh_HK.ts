@@ -7182,7 +7182,6 @@ const zh_HK: LocaleDictionary = {
     "當自動導入的是 Blu-ray 光碟資料夾時，Scryer 會把根據光碟影片檔案大小產生的指紋傳送給 TheDiscDB，以確定光碟中哪個標題是正片。",
   "setup.privacyDiscdbIsNot":
     "不會傳送檔案名稱、路徑或有關媒體庫或光碟的任何其他資料。",
-  "setup.stepPersona": "人格",
   "setup.stepMediaPaths": "媒體路徑",
   "setup.stepPlugins": "插件",
   "setup.stepDownloadClient": "下載客戶端",
@@ -7262,7 +7261,7 @@ const zh_HK: LocaleDictionary = {
   "setup.rulePackUnavailable": "目前無法使用。請重新整理註冊表以重試。",
   "setup.otherPluginsHeading": "更多插件",
   "setup.mediaPathsTitle": "您的媒體存儲在哪裏？",
-  "setup.mediaPathsDescription": "設定 Scryer 整理電影和劇集的根資料夾。",
+  "setup.mediaPathsDescription": "設定 Scryer 整理媒體的根資料夾。",
   "setup.moviesPath": "電影路徑",
   "setup.seriesPath": "劇集路徑",
   "setup.animePath": "動漫路徑",

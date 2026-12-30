@@ -10672,7 +10672,6 @@ const tr: LocaleDictionary = {
     "Otomatik bir içe aktarma bir Blu-ray disk klasörü olduğunda Scryer, diskteki hangi başlığın film olduğunu bulmak için diskin video dosyalarının boyutlarından oluşturulan bir parmak izini TheDiscDB'ye gönderir.",
   "setup.privacyDiscdbIsNot":
     "Dosya adlarını, yolları veya kitaplığınız ya da disk hakkında başka hiçbir şeyi göndermez.",
-  "setup.stepPersona": "Kişilik",
   "setup.stepMediaPaths": "Medya yolları",
   "setup.stepPlugins": "Eklentiler",
   "setup.stepDownloadClient": "İndirme istemcisi",
@@ -10770,7 +10769,7 @@ const tr: LocaleDictionary = {
   "setup.otherPluginsHeading": "Diğer eklentiler",
   "setup.mediaPathsTitle": "Medyanız nerede depolanıyor?",
   "setup.mediaPathsDescription":
-    "Scryer'ın filmlerinizi ve dizilerinizi düzenleyeceği kök klasörleri ayarlayın.",
+    "Scryer'ın medyanızı düzenleyeceği kök klasörleri ayarlayın.",
   "setup.moviesPath": "Filmler yolu",
   "setup.seriesPath": "Diziler yolu",
   "setup.animePath": "Anime yolu",

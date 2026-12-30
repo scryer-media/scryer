@@ -384,7 +384,7 @@ export function SetupWizardContainer({
             t("setup.stepAppearance"),
             t("setup.stepVisibility"),
             t("setup.stepPrivacy"),
-            t("setup.stepPersona"),
+            t("setup.stepQuality"),
             t("setup.stepMediaPaths"),
             t("setup.stepPlugins"),
             t("setup.stepDownloadClient"),
@@ -572,7 +572,8 @@ export function SetupWizardContainer({
       ) : null}
 
       {currentStep > 0 && (
-        <div className="mb-8 w-full max-sm:mb-5">
+        // Every step on one line needs more room than the panel below has.
+        <div className="mb-8 w-full max-sm:mb-5 xl:w-max xl:max-w-[calc(100vw-2rem)]">
           <SetupProgressBar
             currentStep={progressStep}
             stepLabels={stepLabels}

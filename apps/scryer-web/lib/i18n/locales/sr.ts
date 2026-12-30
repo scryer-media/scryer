@@ -10824,7 +10824,6 @@ const sr: LocaleDictionary = {
     "Када је аутоматски увоз фасцикла Blu-ray диска, Scryer шаље TheDiscDB-у отисак направљен од величина видео датотека диска, да би сазнао који наслов на диску је филм.",
   "setup.privacyDiscdbIsNot":
     "Не шаље називе датотека, путање ни било шта друго о вашој библиотеци или диску.",
-  "setup.stepPersona": "Персона",
   "setup.stepMediaPaths": "Медијске путање",
   "setup.stepPlugins": "Додаци",
   "setup.stepDownloadClient": "Клијент за преузимање",
@@ -10922,7 +10921,7 @@ const sr: LocaleDictionary = {
   "setup.otherPluginsHeading": "Још додатака",
   "setup.mediaPathsTitle": "Где се чувају ваши медији?",
   "setup.mediaPathsDescription":
-    "Поставите коренске фасцикле у којима ће Scryer организовати ваше филмове и серије.",
+    "Поставите коренске фасцикле у којима ће Scryer организовати ваше медије.",
   "setup.moviesPath": "Путања филмова",
   "setup.seriesPath": "Путања серија",
   "setup.animePath": "Путања анимеа",

@@ -10846,7 +10846,6 @@ const uk: LocaleDictionary = {
     "Коли автоматичний імпорт є текою диска Blu-ray, Scryer надсилає до TheDiscDB відбиток, створений із розмірів відеофайлів диска, щоб дізнатися, який тайтл на диску є фільмом.",
   "setup.privacyDiscdbIsNot":
     "Він не надсилає імена файлів, шляхи чи будь-що інше про вашу бібліотеку або диск.",
-  "setup.stepPersona": "Персона",
   "setup.stepMediaPaths": "Шляхи до медіа",
   "setup.stepPlugins": "Плагіни",
   "setup.stepDownloadClient": "Клієнт завантаження",
@@ -10944,7 +10943,7 @@ const uk: LocaleDictionary = {
   "setup.otherPluginsHeading": "Інші плагіни",
   "setup.mediaPathsTitle": "Де зберігаються ваші медіа?",
   "setup.mediaPathsDescription":
-    "Задайте кореневі папки, у яких Scryer упорядковуватиме ваші фільми й серіали.",
+    "Задайте кореневі папки, у яких Scryer упорядковуватиме ваші медіафайли.",
   "setup.moviesPath": "Шлях до фільмів",
   "setup.seriesPath": "Шлях до серіалів",
   "setup.animePath": "Шлях до аніме",

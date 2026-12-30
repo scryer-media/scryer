@@ -10880,7 +10880,6 @@ const hu: LocaleDictionary = {
     "Ha egy automatikus importálás Blu-ray lemezmappa, a Scryer a lemez videofájljainak méretéből készült ujjlenyomatot küld a TheDiscDB-nek, hogy kiderítse, melyik cím a film a lemezen.",
   "setup.privacyDiscdbIsNot":
     "Nem küld fájlneveket, elérési utakat, sem semmi mást a könyvtáráról vagy a lemezről.",
-  "setup.stepPersona": "Perszóna",
   "setup.stepMediaPaths": "Médiaútvonalak",
   "setup.stepPlugins": "Bővítmények",
   "setup.stepDownloadClient": "Letöltőkliens",
@@ -10979,7 +10978,7 @@ const hu: LocaleDictionary = {
   "setup.otherPluginsHeading": "További bővítmények",
   "setup.mediaPathsTitle": "Hol tárolja a médiát?",
   "setup.mediaPathsDescription":
-    "Adja meg azokat a gyökérmappákat, ahová a Scryer a filmjeit és sorozatait rendezi.",
+    "Adja meg azokat a gyökérmappákat, ahová a Scryer a médiatartalmait rendezi.",
   "setup.moviesPath": "Filmek útvonala",
   "setup.seriesPath": "Sorozatok útvonala",
   "setup.animePath": "Anime útvonala",

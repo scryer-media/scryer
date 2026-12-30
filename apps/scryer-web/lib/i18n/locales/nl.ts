@@ -10766,7 +10766,6 @@ const nl: LocaleDictionary = {
     "Wanneer een automatische import een Blu-ray-schijfmap is, stuurt Scryer een vingerafdruk op basis van de groottes van de videobestanden van de schijf naar TheDiscDB, om te bepalen welke titel op de schijf de film is.",
   "setup.privacyDiscdbIsNot":
     "Er worden geen bestandsnamen, paden of andere gegevens over je bibliotheek of de schijf verstuurd.",
-  "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Mediapaden",
   "setup.stepPlugins": "Plugins",
   "setup.stepDownloadClient": "Downloadclient",
@@ -10864,7 +10863,7 @@ const nl: LocaleDictionary = {
   "setup.otherPluginsHeading": "Meer plugins",
   "setup.mediaPathsTitle": "Waar staat je media?",
   "setup.mediaPathsDescription":
-    "Stel de rootmappen in waar Scryer je films en series organiseert.",
+    "Stel de rootmappen in waar Scryer je media organiseert.",
   "setup.moviesPath": "Filmpad",
   "setup.seriesPath": "Seriepad",
   "setup.animePath": "Animepad",

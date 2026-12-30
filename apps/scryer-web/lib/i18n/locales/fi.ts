@@ -10813,7 +10813,6 @@ const fi: LocaleDictionary = {
     "Kun automaattinen tuonti on Blu-ray-levykansio, Scryer lähettää TheDiscDB:lle levyn videotiedostojen kooista muodostetun sormenjäljen selvittääkseen, mikä levyn nimike on elokuva.",
   "setup.privacyDiscdbIsNot":
     "Se ei lähetä tiedostonimiä, polkuja eikä mitään muuta kirjastostasi tai levystä.",
-  "setup.stepPersona": "Persoona",
   "setup.stepMediaPaths": "Mediapolut",
   "setup.stepPlugins": "Liitännäiset",
   "setup.stepDownloadClient": "Latauspalvelu",
@@ -10910,7 +10909,7 @@ const fi: LocaleDictionary = {
   "setup.otherPluginsHeading": "Lisää liitännäisiä",
   "setup.mediaPathsTitle": "Missä mediasi on tallennettu?",
   "setup.mediaPathsDescription":
-    "Aseta juurikansiot, joihin Scryer järjestää elokuvasi ja sarjasi.",
+    "Aseta juurikansiot, joihin Scryer järjestää mediasi.",
   "setup.moviesPath": "Elokuvien polku",
   "setup.seriesPath": "Sarjojen polku",
   "setup.animePath": "Animen polku",
