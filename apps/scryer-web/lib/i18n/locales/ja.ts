@@ -9978,6 +9978,9 @@ const ja: LocaleDictionary = {
     "字幕を検索する前に、字幕の設定で字幕のダウンロードをオンにしてください。",
   "subtitle.blocklist": "ブロックリスト",
   "subtitle.blocklisted": "字幕をブロックリストに追加しました",
+  "subtitle.deleteTitle": "この字幕ファイルを削除しますか?",
+  "subtitle.deletePermanentHint":
+    "ファイルは完全に削除されます。ごみ箱には移動しません。",
   "subtitle.deleted": "字幕を削除しました",
   "subtitle.onDisk": "ディスク上",
   "subtitle.adjusted": "調整済み",

@@ -6295,6 +6295,8 @@ const zh_HK: LocaleDictionary = {
     "搜尋字幕前，請先在字幕設定中開啟字幕下載。",
   "subtitle.blocklist": "阻止列表",
   "subtitle.blocklisted": "字幕已添加到阻止列表",
+  "subtitle.deleteTitle": "刪除此字幕檔案?",
+  "subtitle.deletePermanentHint": "檔案會被永久刪除，不會移到垃圾桶。",
   "subtitle.deleted": "字幕已刪除",
   "subtitle.onDisk": "硬碟上",
   "subtitle.adjusted": "已調整",

@@ -10026,6 +10026,9 @@ const da: LocaleDictionary = {
     "Slå hentning af undertekster til i undertekstindstillingerne, før du søger efter undertekster.",
   "subtitle.blocklist": "Blokeringsliste",
   "subtitle.blocklisted": "Undertekst føjet til blokeringslisten",
+  "subtitle.deleteTitle": "Slet denne undertekstfil?",
+  "subtitle.deletePermanentHint":
+    "Filen slettes permanent. Den flyttes ikke til papirkurven.",
   "subtitle.deleted": "Undertekst slettet",
   "subtitle.onDisk": "På disken",
   "subtitle.adjusted": "Justeret",

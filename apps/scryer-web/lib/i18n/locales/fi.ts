@@ -10003,6 +10003,9 @@ const fi: LocaleDictionary = {
     "Ota tekstitysten lataus käyttöön tekstitysasetuksissa ennen tekstitysten hakua.",
   "subtitle.blocklist": "Estolista",
   "subtitle.blocklisted": "Tekstitys lisätty estolistalle",
+  "subtitle.deleteTitle": "Poistetaanko tämä tekstitystiedosto?",
+  "subtitle.deletePermanentHint":
+    "Tiedosto poistetaan pysyvästi. Sitä ei siirretä roskakoriin.",
   "subtitle.deleted": "Tekstitys poistettu",
   "subtitle.onDisk": "Levyllä",
   "subtitle.adjusted": "Säädetty",

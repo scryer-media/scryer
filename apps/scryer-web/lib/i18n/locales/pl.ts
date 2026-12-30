@@ -10127,6 +10127,9 @@ const pl: LocaleDictionary = {
     "Przed wyszukiwaniem napisów włącz pobieranie napisów w ustawieniach napisów.",
   "subtitle.blocklist": "Czarna lista",
   "subtitle.blocklisted": "Dodano napisy do czarnej listy",
+  "subtitle.deleteTitle": "Usunąć ten plik napisów?",
+  "subtitle.deletePermanentHint":
+    "Plik zostanie trwale usunięty. Nie trafi do kosza.",
   "subtitle.deleted": "Usunięto napisy",
   "subtitle.onDisk": "Na dysku",
   "subtitle.adjusted": "Dostosowane",

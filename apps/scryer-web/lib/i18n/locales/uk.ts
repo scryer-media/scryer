@@ -10034,6 +10034,9 @@ const uk: LocaleDictionary = {
     "Перед пошуком субтитрів увімкніть їх завантаження в налаштуваннях субтитрів.",
   "subtitle.blocklist": "До чорного списку",
   "subtitle.blocklisted": "Субтитри додано до чорного списку",
+  "subtitle.deleteTitle": "Видалити цей файл субтитрів?",
+  "subtitle.deletePermanentHint":
+    "Файл видаляється остаточно. Він не потрапляє до кошика.",
   "subtitle.deleted": "Субтитри видалено",
   "subtitle.onDisk": "На диску",
   "subtitle.adjusted": "Скориговано",

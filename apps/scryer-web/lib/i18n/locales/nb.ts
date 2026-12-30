@@ -10037,6 +10037,9 @@ const nb: LocaleDictionary = {
     "Slå på nedlasting av undertekster i undertekstinnstillingene før du søker etter undertekster.",
   "subtitle.blocklist": "Blokkeringsliste",
   "subtitle.blocklisted": "Underteksten er lagt til i blokkeringslisten",
+  "subtitle.deleteTitle": "Slette denne undertekstfilen?",
+  "subtitle.deletePermanentHint":
+    "Filen slettes permanent. Den flyttes ikke til papirkurven.",
   "subtitle.deleted": "Underteksten er slettet",
   "subtitle.onDisk": "På disk",
   "subtitle.adjusted": "Justert",

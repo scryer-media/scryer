@@ -10021,6 +10021,9 @@ const sr: LocaleDictionary = {
     "Укључите преузимање титлова у подешавањима титлова пре претраге.",
   "subtitle.blocklist": "Блокирај",
   "subtitle.blocklisted": "Титл је додат на листу блокираних",
+  "subtitle.deleteTitle": "Обрисати ову датотеку титла?",
+  "subtitle.deletePermanentHint":
+    "Датотека се трајно брише. Не иде у корпу за отпатке.",
   "subtitle.deleted": "Титл је обрисан",
   "subtitle.onDisk": "На диску",
   "subtitle.adjusted": "Подешено",

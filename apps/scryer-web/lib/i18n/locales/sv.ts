@@ -10039,6 +10039,9 @@ const sv: LocaleDictionary = {
     "Slå på nedladdning av undertexter i undertextinställningarna innan du söker efter undertexter.",
   "subtitle.blocklist": "Spärrlista",
   "subtitle.blocklisted": "Undertexten har lagts till i spärrlistan",
+  "subtitle.deleteTitle": "Ta bort den här undertextfilen?",
+  "subtitle.deletePermanentHint":
+    "Filen raderas permanent. Den hamnar inte i papperskorgen.",
   "subtitle.deleted": "Undertexten har raderats",
   "subtitle.onDisk": "På disk",
   "subtitle.adjusted": "Justerad",

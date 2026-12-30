@@ -9975,6 +9975,9 @@ const nl: LocaleDictionary = {
     "Zet ondertiteldownloads aan in de ondertitelinstellingen voordat je naar ondertitels zoekt.",
   "subtitle.blocklist": "Blokkeerlijst",
   "subtitle.blocklisted": "Ondertitel toegevoegd aan blocklist",
+  "subtitle.deleteTitle": "Dit ondertitelbestand verwijderen?",
+  "subtitle.deletePermanentHint":
+    "Het bestand wordt definitief verwijderd. Het gaat niet naar de prullenbak.",
   "subtitle.deleted": "Ondertitel verwijderd",
   "subtitle.onDisk": "Op schijf",
   "subtitle.adjusted": "Aangepast",

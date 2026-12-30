@@ -6784,6 +6784,9 @@ const cs: LocaleDictionary = {
     "Před hledáním titulků zapněte stahování titulků v nastavení titulků.",
   "subtitle.blocklist": "Seznam blokovaných",
   "subtitle.blocklisted": "Titulky přidány na seznam blokovaných",
+  "subtitle.deleteTitle": "Smazat tento soubor s titulky?",
+  "subtitle.deletePermanentHint":
+    "Soubor bude trvale smazán. Nepřesune se do koše.",
   "subtitle.deleted": "Titulky smazány",
   "subtitle.onDisk": "Na disku",
   "subtitle.adjusted": "Upraveno",

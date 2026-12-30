@@ -9868,6 +9868,9 @@ const tr: LocaleDictionary = {
     "Altyazı aramadan önce altyazı ayarlarından altyazı indirmelerini açın.",
   "subtitle.blocklist": "Engelle",
   "subtitle.blocklisted": "Altyazı engellenenler listesine eklendi",
+  "subtitle.deleteTitle": "Bu altyazı dosyası silinsin mi?",
+  "subtitle.deletePermanentHint":
+    "Dosya kalıcı olarak silinir. Geri dönüşüm kutusuna gitmez.",
   "subtitle.deleted": "Altyazı silindi",
   "subtitle.onDisk": "Diskte",
   "subtitle.adjusted": "Ayarlandı",

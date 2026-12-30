@@ -10065,6 +10065,9 @@ const pt_BR: LocaleDictionary = {
     "Ligue os downloads de legendas nas configurações de legendas antes de buscar legendas.",
   "subtitle.blocklist": "Lista de bloqueio",
   "subtitle.blocklisted": "Legenda adicionada à lista de bloqueio",
+  "subtitle.deleteTitle": "Excluir este arquivo de legenda?",
+  "subtitle.deletePermanentHint":
+    "O arquivo é excluído permanentemente. Ele não vai para a lixeira.",
   "subtitle.deleted": "Legenda excluída",
   "subtitle.onDisk": "No disco",
   "subtitle.adjusted": "Ajustado",

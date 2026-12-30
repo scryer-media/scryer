@@ -10105,6 +10105,9 @@ const es: LocaleDictionary = {
     "Activa las descargas de subtítulos en los ajustes de subtítulos antes de buscar subtítulos.",
   "subtitle.blocklist": "Lista de bloqueo",
   "subtitle.blocklisted": "Subtítulo añadido a la lista de bloqueo",
+  "subtitle.deleteTitle": "¿Eliminar este archivo de subtítulos?",
+  "subtitle.deletePermanentHint":
+    "El archivo se elimina permanentemente. No va a la papelera de reciclaje.",
   "subtitle.deleted": "Subtítulo eliminado",
   "subtitle.onDisk": "En disco",
   "subtitle.adjusted": "Ajustado",

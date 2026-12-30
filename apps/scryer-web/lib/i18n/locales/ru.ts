@@ -3771,6 +3771,9 @@ const ru: LocaleDictionary = {
     "Сервис субтитров в данный момент недоступен для этого файла.",
   "subtitle.blocklist": "Список блокировок",
   "subtitle.blocklisted": "Субтитры добавлены в список блокировок",
+  "subtitle.deleteTitle": "Удалить этот файл субтитров?",
+  "subtitle.deletePermanentHint":
+    "Файл удаляется навсегда. Он не попадает в корзину.",
   "subtitle.deleted": "Субтитры удалены",
   "subtitle.onDisk": "На диске",
   "subtitle.adjusted": "Скорректировано",

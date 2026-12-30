@@ -10150,6 +10150,9 @@ const fr: LocaleDictionary = {
     "Activez les téléchargements de sous-titres dans les paramètres des sous-titres avant de rechercher des sous-titres.",
   "subtitle.blocklist": "Liste de blocage",
   "subtitle.blocklisted": "Sous-titre ajouté à la liste de blocage",
+  "subtitle.deleteTitle": "Supprimer ce fichier de sous-titres ?",
+  "subtitle.deletePermanentHint":
+    "Le fichier est supprimé définitivement. Il ne va pas dans la corbeille.",
   "subtitle.deleted": "Sous-titre supprimé",
   "subtitle.onDisk": "Sur le disque",
   "subtitle.adjusted": "Ajusté",

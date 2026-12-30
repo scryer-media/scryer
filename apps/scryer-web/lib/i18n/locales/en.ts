@@ -9842,6 +9842,9 @@ const en: LocaleDictionary = {
     "Turn subtitle downloads on in the subtitle settings before searching for subtitles.",
   "subtitle.blocklist": "Blocklist",
   "subtitle.blocklisted": "Subtitle added to blocklist",
+  "subtitle.deleteTitle": "Delete this subtitle file?",
+  "subtitle.deletePermanentHint":
+    "The file is deleted permanently. It does not go to the recycle bin.",
   "subtitle.deleted": "Subtitle deleted",
   "subtitle.onDisk": "On Disk",
   "subtitle.adjusted": "Adjusted",

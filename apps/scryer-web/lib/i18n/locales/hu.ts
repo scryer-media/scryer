@@ -10069,6 +10069,9 @@ const hu: LocaleDictionary = {
     "Feliratkeresés előtt kapcsolja be a feliratletöltést a feliratbeállításokban.",
   "subtitle.blocklist": "Tiltólista",
   "subtitle.blocklisted": "Felirat tiltólistára téve",
+  "subtitle.deleteTitle": "Törli ezt a feliratfájlt?",
+  "subtitle.deletePermanentHint":
+    "A fájl véglegesen törlődik. Nem kerül a lomtárba.",
   "subtitle.deleted": "Felirat törölve",
   "subtitle.onDisk": "A lemezen",
   "subtitle.adjusted": "Igazítva",

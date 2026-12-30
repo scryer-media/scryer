@@ -10061,6 +10061,9 @@ const de: LocaleDictionary = {
     "Aktiviere Untertitel-Downloads in den Untertiteleinstellungen, bevor du nach Untertiteln suchst.",
   "subtitle.blocklist": "Sperrliste",
   "subtitle.blocklisted": "Untertitel zur Sperrliste hinzugefügt",
+  "subtitle.deleteTitle": "Diese Untertiteldatei löschen?",
+  "subtitle.deletePermanentHint":
+    "Die Datei wird endgültig gelöscht. Sie kommt nicht in den Papierkorb.",
   "subtitle.deleted": "Untertitel gelöscht",
   "subtitle.onDisk": "Auf Datenträger",
   "subtitle.adjusted": "Angepasst",

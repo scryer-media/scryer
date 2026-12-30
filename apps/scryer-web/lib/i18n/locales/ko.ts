@@ -9744,6 +9744,9 @@ const ko: LocaleDictionary = {
     "자막을 검색하기 전에 자막 설정에서 자막 다운로드를 켜세요.",
   "subtitle.blocklist": "차단 목록",
   "subtitle.blocklisted": "자막이 차단 목록에 추가되었습니다.",
+  "subtitle.deleteTitle": "이 자막 파일을 삭제할까요?",
+  "subtitle.deletePermanentHint":
+    "파일이 영구 삭제됩니다. 휴지통으로 이동하지 않습니다.",
   "subtitle.deleted": "자막을 삭제했습니다",
   "subtitle.onDisk": "디스크에 있음",
   "subtitle.adjusted": "조정됨",

@@ -10217,6 +10217,9 @@ const ro: LocaleDictionary = {
     "Porniți descărcarea subtitrărilor din setările de subtitrări înainte de a căuta subtitrări.",
   "subtitle.blocklist": "Adaugă în lista de blocare",
   "subtitle.blocklisted": "Subtitrarea a fost adăugată în lista de blocare",
+  "subtitle.deleteTitle": "Ștergi acest fișier de subtitrare?",
+  "subtitle.deletePermanentHint":
+    "Fișierul este șters definitiv. Nu ajunge în coșul de reciclare.",
   "subtitle.deleted": "Subtitrarea a fost ștearsă",
   "subtitle.onDisk": "Pe disc",
   "subtitle.adjusted": "Ajustat",
