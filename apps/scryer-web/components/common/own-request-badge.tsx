@@ -11,6 +11,13 @@ import {
 export const OWN_REQUEST_BADGE_CARD_CLASS =
   "pointer-events-none absolute left-2.5 top-10 z-10 max-w-[calc(100%-3.5rem)]";
 
+/**
+ * The same on a search card, which is narrower and has one control at its top
+ * right: the badge starts below that control and may use the whole width.
+ */
+export const OWN_REQUEST_BADGE_SEARCH_CARD_CLASS =
+  "pointer-events-none absolute left-2.5 top-10 z-10 max-w-[calc(100%-1.25rem)] no-hover:top-12";
+
 const PRESENTATION: Record<OwnTitleState, { Icon: LucideIcon; tone: string }> =
   {
     IN_LIBRARY: {

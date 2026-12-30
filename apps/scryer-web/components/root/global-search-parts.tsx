@@ -40,7 +40,7 @@ import { TitlePosterSlot } from "@/components/title-poster-slot";
 import { TitleCard } from "@/components/title-card";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
-  OWN_REQUEST_BADGE_CARD_CLASS,
+  OWN_REQUEST_BADGE_SEARCH_CARD_CLASS,
   OwnRequestBadge,
 } from "@/components/common/own-request-badge";
 import type { OwnTitleState } from "@/lib/utils/own-request-state";
@@ -615,7 +615,7 @@ export function SearchMetadataPosterButton({
       {ownTitleState ? (
         <OwnRequestBadge
           state={ownTitleState}
-          className={OWN_REQUEST_BADGE_CARD_CLASS}
+          className={OWN_REQUEST_BADGE_SEARCH_CARD_CLASS}
         />
       ) : null}
     </div>
