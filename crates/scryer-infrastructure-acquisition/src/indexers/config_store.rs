@@ -370,6 +370,16 @@ impl IndexerConfigRepository for IndexerConfigStore {
         .is_some())
     }
 
+    async fn any_enabled(&self) -> AppResult<bool> {
+        SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT EXISTS(SELECT 1 FROM indexers WHERE is_enabled = {}) AS present",
+            &[SqlArg::Bool(true)],
+        )
+        .await?
+        .map_or(Ok(false), |row| row.bool("present"))
+    }
+
     async fn list(&self, provider_type: Option<String>) -> AppResult<Vec<IndexerConfig>> {
         let encryption_key = self.encryption_key()?;
         let (sql, args) = match provider_type {
@@ -1257,6 +1267,42 @@ mod tests {
             .await
             .expect("mapping clear should succeed");
         assert_eq!(cleared.download_client_id, None);
+    }
+
+    #[tokio::test]
+    async fn any_enabled_answers_without_reading_a_config() {
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .expect("in-memory sqlite should open");
+        create_test_indexers_table(&pool).await;
+        let store = IndexerConfigStore::new(
+            StoreDatastore::Sqlite {
+                pool: pool.clone(),
+                writer_gate: Arc::new(tokio::sync::Mutex::new(())),
+            },
+            Arc::new(RwLock::new(None)),
+        );
+        assert!(!store.any_enabled().await.expect("no indexers"));
+
+        // The creation time cannot be decoded, so reading either config fails.
+        sqlx::query(
+            "INSERT INTO indexers (id, name, provider_type, is_enabled, created_at, updated_at)
+             VALUES ('first', 'First', 'newznab', 0, 'unreadable', 'unreadable'),
+                    ('second', 'Second', 'newznab', 0, 'unreadable', 'unreadable')",
+        )
+        .execute(&pool)
+        .await
+        .expect("indexers should be inserted");
+        assert!(store.list(None).await.is_err());
+        assert!(!store.any_enabled().await.expect("all disabled"));
+
+        sqlx::query("UPDATE indexers SET is_enabled = 1 WHERE id = 'second'")
+            .execute(&pool)
+            .await
+            .expect("indexer should be enabled");
+        assert!(store.any_enabled().await.expect("one enabled"));
     }
 
     #[tokio::test]

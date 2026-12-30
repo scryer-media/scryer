@@ -24,9 +24,15 @@ pub(crate) async fn has_enabled_indexers(app: &AppUseCase) -> bool {
 }
 
 impl AppUseCase {
-    /// Whether an automatic search has any enabled indexer to ask.
+    /// Whether an automatic search has any enabled indexer to ask. A failed
+    /// read counts as yes, as it does for the search itself.
     pub async fn automatic_search_available(&self) -> bool {
-        has_enabled_indexers(self).await
+        self.services
+            .integrations
+            .indexer_configs
+            .any_enabled()
+            .await
+            .unwrap_or(true)
     }
 
     pub async fn get_wanted_item(
