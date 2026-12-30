@@ -167,6 +167,33 @@ export function LibraryFilesView({
   );
 
   const menuContents = (file: LibraryMediaFile) => {
+    // A ticked file's menu acts on every ticked file, as the bar does.
+    if (selected.some((candidate) => candidate.id === file.id)) {
+      const entries: ItemMenuEntry[] = [
+        {
+          kind: "action",
+          id: "delete-selected",
+          label: t("label.delete"),
+          icon: Trash2,
+          tone: "danger",
+          onSelect: () => onDeleteFiles(selected),
+        },
+        { kind: "separator" },
+        {
+          kind: "action",
+          id: "clear-selection",
+          label: t("settings.recycleBinClearSelection"),
+          icon: X,
+          onSelect: () => onSelectedIdsChange(() => new Set()),
+        },
+      ];
+      return {
+        heading: t("pendingImports.conflict.selected", {
+          count: selected.length,
+        }),
+        entries,
+      };
+    }
     const entries: ItemMenuEntry[] = [
       {
         kind: "action",
@@ -317,7 +344,7 @@ export function LibraryFilesView({
               })}
               // Below the list at every width: appearing above it would move
               // the rows under the pointer between two ticks.
-              className="sticky bottom-2 z-20 order-last flex items-center gap-2 rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-soft)] px-3 py-2 shadow-[0_8px_28px_rgba(0,0,0,0.45)]"
+              className="sticky bottom-2 z-20 order-last flex items-center gap-2 rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-bg)] px-3 py-2 shadow-[0_8px_28px_rgba(0,0,0,0.45)]"
             >
               <p
                 aria-live="polite"
