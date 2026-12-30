@@ -2693,6 +2693,35 @@ async fn subtitle_batch_periodic_unavailable_provider_stops_before_library_walk(
 /// A search of the Wanted list with no provider set up is refused with its
 /// own reason and queues nothing. A provider paused for a while is set up.
 #[tokio::test]
+async fn an_episode_subtitle_search_needs_a_provider() {
+    let (fixture, title_id, episodes) = seed_subtitle_batch().await;
+    let mut turned_off = stub_provider_config();
+    turned_off.is_enabled = false;
+    for configs in [vec![], vec![turned_off]] {
+        let configs = Arc::new(StubSubtitleProviderConfigRepo::with_configs(configs));
+        let app = fixture
+            .app
+            .with_test_overrides(|services| services.with_subtitle_provider_configs(configs));
+        let error = app
+            .start_episode_subtitle_search(&fixture.admin, &title_id, episodes.clone())
+            .await
+            .expect_err("no provider could answer");
+        assert_eq!(
+            error
+                .validation_reason()
+                .and_then(crate::SubtitleReason::parse),
+            Some(crate::SubtitleReason::NoEnabledSubtitleProvidersNotConfigured)
+        );
+        assert!(
+            app.active_job_runs(&fixture.admin)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+    }
+}
+
+#[tokio::test]
 async fn a_missing_subtitle_search_needs_a_provider() {
     let fixture = seed_fixture(true, StubProviders::Ready).await;
     let search = |app: AppUseCase, admin: User| async move {

@@ -226,6 +226,7 @@ impl AppUseCase {
                 "No wanted subtitle languages are configured",
             ));
         }
+        self.ensure_subtitle_provider_set_up().await?;
         let guard = self
             .runtime
             .jobs
