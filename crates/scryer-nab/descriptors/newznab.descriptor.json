@@ -441,6 +441,14 @@
         "key": "base_url",
         "label": "Base URL",
         "required": false,
+        "required_when": {
+          "key": "profile_id",
+          "op": "in",
+          "values": [
+            "",
+            "custom"
+          ]
+        },
         "role": "connection_url",
         "value_source": "user"
       },
