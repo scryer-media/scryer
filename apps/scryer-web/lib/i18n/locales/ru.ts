@@ -16425,6 +16425,7 @@ const ru: LocaleDictionary = {
   "transcoding.managedFfmpeg.installed": "Установлен: {{version}}",
   "transcoding.managedFfmpeg.updateAvailable": "Доступна версия {{version}}.",
   "transcoding.managedFfmpeg.upToDate": "Обновлений нет.",
+  "transcoding.managedFfmpeg.notChecked": "Обновления ещё не проверялись.",
   "transcoding.managedFfmpeg.lastChecked": "Последняя проверка: {{time}}.",
   "transcoding.managedFfmpeg.check": "Проверить обновления",
   "transcoding.managedFfmpeg.outdated":

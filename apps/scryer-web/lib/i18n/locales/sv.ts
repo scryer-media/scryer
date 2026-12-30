@@ -16309,6 +16309,7 @@ const sv: LocaleDictionary = {
   "transcoding.managedFfmpeg.updateAvailable":
     "Version {{version}} är tillgänglig.",
   "transcoding.managedFfmpeg.upToDate": "Aktuell.",
+  "transcoding.managedFfmpeg.notChecked": "Inga uppdateringar har sökts ännu.",
   "transcoding.managedFfmpeg.lastChecked": "Senast kontrollerad {{time}}.",
   "transcoding.managedFfmpeg.check": "Sök efter uppdateringar",
   "transcoding.managedFfmpeg.outdated":

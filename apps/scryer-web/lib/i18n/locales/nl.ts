@@ -16322,6 +16322,7 @@ const nl: LocaleDictionary = {
   "transcoding.managedFfmpeg.updateAvailable":
     "Versie {{version}} is beschikbaar.",
   "transcoding.managedFfmpeg.upToDate": "Up-to-date.",
+  "transcoding.managedFfmpeg.notChecked": "Nog niet op updates gecontroleerd.",
   "transcoding.managedFfmpeg.lastChecked": "Laatst gecontroleerd: {{time}}.",
   "transcoding.managedFfmpeg.check": "Controleren op updates",
   "transcoding.managedFfmpeg.outdated":

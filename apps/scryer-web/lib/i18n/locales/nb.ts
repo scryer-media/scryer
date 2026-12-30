@@ -16278,6 +16278,8 @@ const nb: LocaleDictionary = {
   "transcoding.managedFfmpeg.updateAvailable":
     "Versjon {{version}} er tilgjengelig.",
   "transcoding.managedFfmpeg.upToDate": "Oppdatert.",
+  "transcoding.managedFfmpeg.notChecked":
+    "Det er ikke sett etter oppdateringer ennå.",
   "transcoding.managedFfmpeg.lastChecked": "Sist sjekket {{time}}.",
   "transcoding.managedFfmpeg.check": "Se etter oppdateringer",
   "transcoding.managedFfmpeg.outdated":

@@ -16577,6 +16577,8 @@ const ro: LocaleDictionary = {
   "transcoding.managedFfmpeg.updateAvailable":
     "Versiunea {{version}} este disponibilă.",
   "transcoding.managedFfmpeg.upToDate": "La zi.",
+  "transcoding.managedFfmpeg.notChecked":
+    "Actualizările nu au fost verificate încă.",
   "transcoding.managedFfmpeg.lastChecked": "Ultima verificare: {{time}}.",
   "transcoding.managedFfmpeg.check": "Caută actualizări",
   "transcoding.managedFfmpeg.outdated":

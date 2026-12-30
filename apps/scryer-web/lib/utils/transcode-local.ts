@@ -150,3 +150,20 @@ export function transcodeLocalAction(
   }
   return worker.updateVersion || ffmpeg.updateVersion ? "UPDATE" : "CHECK";
 }
+
+/**
+ * What is known about a newer release of an installed tool. The server keeps
+ * the last answer in memory, so after a restart nothing is known until a
+ * lookup has succeeded again.
+ */
+export function transcodeLocalUpdateKey(
+  tool: Pick<TranscodeLocalTool, "updateVersion" | "lastCheckedAt">,
+):
+  | "transcoding.managedFfmpeg.updateAvailable"
+  | "transcoding.managedFfmpeg.upToDate"
+  | "transcoding.managedFfmpeg.notChecked" {
+  if (tool.updateVersion) return "transcoding.managedFfmpeg.updateAvailable";
+  return tool.lastCheckedAt
+    ? "transcoding.managedFfmpeg.upToDate"
+    : "transcoding.managedFfmpeg.notChecked";
+}

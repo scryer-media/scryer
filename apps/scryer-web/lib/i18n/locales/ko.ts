@@ -15846,6 +15846,8 @@ const ko: LocaleDictionary = {
   "transcoding.managedFfmpeg.updateAvailable":
     "버전 {{version}}을(를) 사용할 수 있습니다.",
   "transcoding.managedFfmpeg.upToDate": "최신 상태입니다.",
+  "transcoding.managedFfmpeg.notChecked":
+    "아직 업데이트를 확인하지 않았습니다.",
   "transcoding.managedFfmpeg.lastChecked": "마지막 확인: {{time}}.",
   "transcoding.managedFfmpeg.check": "업데이트 확인",
   "transcoding.managedFfmpeg.outdated":

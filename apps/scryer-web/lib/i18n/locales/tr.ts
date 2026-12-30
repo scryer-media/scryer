@@ -16002,6 +16002,7 @@ const tr: LocaleDictionary = {
   "transcoding.managedFfmpeg.updateAvailable":
     "{{version}} sürümü kullanılabilir.",
   "transcoding.managedFfmpeg.upToDate": "Güncel.",
+  "transcoding.managedFfmpeg.notChecked": "Güncellemeler henüz denetlenmedi.",
   "transcoding.managedFfmpeg.lastChecked": "Son denetim: {{time}}.",
   "transcoding.managedFfmpeg.check": "Güncellemeleri denetle",
   "transcoding.managedFfmpeg.outdated":

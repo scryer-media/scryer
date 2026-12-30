@@ -14609,6 +14609,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.managedFfmpeg.installed": "已安装：{{version}}",
   "transcoding.managedFfmpeg.updateAvailable": "版本 {{version}} 可用。",
   "transcoding.managedFfmpeg.upToDate": "已是最新。",
+  "transcoding.managedFfmpeg.notChecked": "尚未检查更新。",
   "transcoding.managedFfmpeg.lastChecked": "上次检查：{{time}}。",
   "transcoding.managedFfmpeg.check": "检查更新",
   "transcoding.managedFfmpeg.outdated":

@@ -14628,6 +14628,7 @@ const zh_HK: LocaleDictionary = {
   "transcoding.managedFfmpeg.installed": "已安裝：{{version}}",
   "transcoding.managedFfmpeg.updateAvailable": "版本 {{version}} 可供使用。",
   "transcoding.managedFfmpeg.upToDate": "已是最新版本。",
+  "transcoding.managedFfmpeg.notChecked": "尚未檢查更新。",
   "transcoding.managedFfmpeg.lastChecked": "上次檢查：{{time}}。",
   "transcoding.managedFfmpeg.check": "檢查更新",
   "transcoding.managedFfmpeg.outdated":

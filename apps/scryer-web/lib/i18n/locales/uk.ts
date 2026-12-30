@@ -16293,6 +16293,7 @@ const uk: LocaleDictionary = {
   "transcoding.managedFfmpeg.installed": "Установлено: {{version}}",
   "transcoding.managedFfmpeg.updateAvailable": "Доступна версія {{version}}.",
   "transcoding.managedFfmpeg.upToDate": "Актуальна версія.",
+  "transcoding.managedFfmpeg.notChecked": "Оновлення ще не перевірялися.",
   "transcoding.managedFfmpeg.lastChecked": "Востаннє перевірено {{time}}.",
   "transcoding.managedFfmpeg.check": "Перевірити оновлення",
   "transcoding.managedFfmpeg.outdated":

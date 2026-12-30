@@ -16274,6 +16274,7 @@ const sr: LocaleDictionary = {
   "transcoding.managedFfmpeg.updateAvailable":
     "Доступна је верзија {{version}}.",
   "transcoding.managedFfmpeg.upToDate": "Ажурно.",
+  "transcoding.managedFfmpeg.notChecked": "Ажурирања још нису проверена.",
   "transcoding.managedFfmpeg.lastChecked": "Последња провера: {{time}}.",
   "transcoding.managedFfmpeg.check": "Провери ажурирања",
   "transcoding.managedFfmpeg.outdated":

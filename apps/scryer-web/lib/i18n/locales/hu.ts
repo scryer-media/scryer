@@ -16283,6 +16283,8 @@ const hu: LocaleDictionary = {
   "transcoding.managedFfmpeg.updateAvailable":
     "Elérhető a(z) {{version}} verzió.",
   "transcoding.managedFfmpeg.upToDate": "Naprakész.",
+  "transcoding.managedFfmpeg.notChecked":
+    "A frissítések még nem voltak ellenőrizve.",
   "transcoding.managedFfmpeg.lastChecked": "Utoljára ellenőrizve: {{time}}.",
   "transcoding.managedFfmpeg.check": "Frissítések keresése",
   "transcoding.managedFfmpeg.outdated":

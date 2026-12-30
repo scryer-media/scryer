@@ -16258,6 +16258,7 @@ const ja: LocaleDictionary = {
   "transcoding.managedFfmpeg.updateAvailable":
     "バージョン {{version}} が利用できます。",
   "transcoding.managedFfmpeg.upToDate": "最新です。",
+  "transcoding.managedFfmpeg.notChecked": "更新はまだ確認されていません。",
   "transcoding.managedFfmpeg.lastChecked": "最終確認: {{time}}。",
   "transcoding.managedFfmpeg.check": "アップデートを確認",
   "transcoding.managedFfmpeg.outdated":

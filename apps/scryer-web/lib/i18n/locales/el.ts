@@ -16621,6 +16621,8 @@ const el: LocaleDictionary = {
   "transcoding.managedFfmpeg.updateAvailable":
     "Η έκδοση {{version}} είναι διαθέσιμη.",
   "transcoding.managedFfmpeg.upToDate": "Ενημερωμένο.",
+  "transcoding.managedFfmpeg.notChecked":
+    "Δεν έχει γίνει ακόμη έλεγχος για ενημερώσεις.",
   "transcoding.managedFfmpeg.lastChecked": "Τελευταίος έλεγχος: {{time}}.",
   "transcoding.managedFfmpeg.check": "Έλεγχος για ενημερώσεις",
   "transcoding.managedFfmpeg.outdated":

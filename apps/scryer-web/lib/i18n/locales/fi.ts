@@ -16211,6 +16211,8 @@ const fi: LocaleDictionary = {
   "transcoding.managedFfmpeg.updateAvailable":
     "Versio {{version}} on saatavilla.",
   "transcoding.managedFfmpeg.upToDate": "Ajan tasalla.",
+  "transcoding.managedFfmpeg.notChecked":
+    "Päivityksiä ei ole vielä tarkistettu.",
   "transcoding.managedFfmpeg.lastChecked": "Tarkistettu viimeksi {{time}}.",
   "transcoding.managedFfmpeg.check": "Tarkista päivitykset",
   "transcoding.managedFfmpeg.outdated":

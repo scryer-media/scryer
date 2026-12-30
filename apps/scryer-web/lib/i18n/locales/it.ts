@@ -16474,6 +16474,8 @@ const it: LocaleDictionary = {
   "transcoding.managedFfmpeg.updateAvailable":
     "È disponibile la versione {{version}}.",
   "transcoding.managedFfmpeg.upToDate": "Aggiornato.",
+  "transcoding.managedFfmpeg.notChecked":
+    "Aggiornamenti non ancora controllati.",
   "transcoding.managedFfmpeg.lastChecked": "Ultimo controllo: {{time}}.",
   "transcoding.managedFfmpeg.check": "Cerca aggiornamenti",
   "transcoding.managedFfmpeg.outdated":
