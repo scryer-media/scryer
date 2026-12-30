@@ -40,6 +40,7 @@ import {
   type MetadataCatalogRequestOptions,
 } from "@/lib/hooks/use-global-search";
 import type { Facet, LibraryRecord } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import type { RequestPreflightResult } from "@/lib/types/request-rule-sets";
 import {
   REQUEST_LEASE_DAYS_MAX,
@@ -87,7 +88,8 @@ type LeaseChoice = "forever" | "custom" | `${number}`;
 ///
 /// It is a courtesy, not a gate: a "would be denied" answer still leaves submit
 /// enabled, because the server denying it for real is what writes the decision
-/// trace the requester can then read.
+/// trace the requester can then read. It stops being the main button, though,
+/// and the reasons are shown to requesters as well.
 ///
 /// Renders nothing at all when the pre-flight has not answered or failed, so a
 /// broken evaluation never blocks a request.
@@ -96,7 +98,7 @@ function RequestPreflightBanner({
   requestOnly,
 }: {
   preflight: RequestPreflightResult | null;
-  /** Leaves out tags, rule codes and what an approval would change. */
+  /** Leaves out tags and what an approval would change. */
   requestOnly: boolean;
 }) {
   const t = useTranslate();
@@ -136,7 +138,10 @@ function RequestPreflightBanner({
             title: requestOnly
               ? t("requests.requesterPreflightDeny")
               : t("requests.preflightDeny", { reasons: reasonCodes }),
-            body: null,
+            body:
+              requestOnly && reasonCodes
+                ? t("requests.denyReason", { reasons: reasonCodes })
+                : null,
           }
         : {
             Icon: Clock,
@@ -505,6 +510,8 @@ export function RequestMediaDialog({
   const showMonitorType =
     canRequestMonitorType && !(requestOnly && facet === "MOVIE");
 
+  const wouldBeDeclined = preflight?.outcome === "DENY";
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -761,6 +768,7 @@ export function RequestMediaDialog({
             <Button
               id="request-media-submit"
               type="button"
+              variant={wouldBeDeclined ? "outline" : "default"}
               onClick={() => void handleSubmit()}
               disabled={
                 isSubmitting ||
@@ -769,7 +777,11 @@ export function RequestMediaDialog({
                 (canRequestMonitorType && !monitorType) ||
                 advancedBlocksSubmit
               }
-              className="h-12 gap-2 bg-primary px-8 text-primary-foreground hover:bg-primary/90"
+              className={cn(
+                "h-12 gap-2 px-8",
+                !wouldBeDeclined &&
+                  "bg-primary text-primary-foreground hover:bg-primary/90",
+              )}
             >
               {isSubmitting ? (
                 <LoadingMark className="h-4 w-4" />

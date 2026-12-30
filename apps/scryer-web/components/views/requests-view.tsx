@@ -1434,8 +1434,10 @@ export function RequestsView({
     // A denial's "why" is the decision's reasons; there is no separate field,
     // and a requester is permitted exactly this much of it.
     const denyReasons =
-      mode === "mine" && request.status === "REJECTED"
-        ? (decision?.reasons ?? [])
+      mode === "mine" &&
+      request.status === "REJECTED" &&
+      decision?.effectiveOutcome === "DENY"
+        ? decision.reasons
         : [];
     const libraryLabel =
       libraries.find((library) => library.id === request.libraryId)?.name ??
@@ -1548,7 +1550,7 @@ export function RequestsView({
                 ))}
               </div>
             ) : null}
-            {!requestOnly && denyReasons.length > 0 ? (
+            {denyReasons.length > 0 ? (
               <p
                 id={mediaRequestDenyReasonId(request.id)}
                 className="mt-2 text-xs text-[var(--scry-danger-text)]"
