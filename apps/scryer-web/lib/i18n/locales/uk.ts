@@ -11236,6 +11236,36 @@ const uk: LocaleDictionary = {
   "history.rematched": "Повторно зіставлено",
   "history.seedingStarted": "Роздача",
   "history.seedingCompleted": "Роздачу завершено",
+  "history.seedingOutcome.removed": "Видалено з клієнта завантаження",
+  "history.seedingOutcome.paused": "Призупинено в клієнті завантаження",
+  "history.seedingOutcome.kept": "Залишено в клієнті завантаження",
+  "history.seedingOutcome.vanished": "У клієнті завантаження вже немає",
+  "history.seedingOutcome.handedOff":
+    "Залишено в клієнті завантаження і більше не відстежується",
+  "history.seedingReason.notTorrent": "Не торент",
+  "history.seedingReason.notInClient":
+    "У клієнті завантаження більше немає цього торента",
+  "history.seedingReason.blackhole": "Видалення стерло б його файли",
+  "history.seedingReason.privateWithoutGoal":
+    "Приватний торент без цілі роздачі",
+  "history.seedingReason.goalUnmet": "Ціль роздачі ще не досягнуто",
+  "history.seedingReason.clientLimitMet":
+    "Клієнт завантаження повідомляє, що ліміт роздачі досягнуто",
+  "history.seedingReason.clientLimitUnmet":
+    "Клієнт завантаження повідомляє, що ліміт роздачі не досягнуто",
+  "history.seedingReason.noVerdict":
+    "Цілі роздачі немає, і клієнт завантаження не повідомляє, чи завершено",
+  "history.seedingReason.handedOff": "Передано після імпорту",
+  "history.seedingReason.unfinishedPrivate": "Незавершений приватний торент",
+  "history.seedingReason.unfinishedNoGoal":
+    "Незавершений торент, якому нічого роздавати",
+  "history.seedingReason.stateUnavailable": "Не вдалося прочитати стан роздачі",
+  "history.seedingReason.protocolUnavailable":
+    "Не вдалося прочитати протокол клієнта завантаження",
+  "history.seedingReason.goalsUnavailable":
+    "Не вдалося прочитати збережені цілі роздачі",
+  "history.seedingReason.removalOff":
+    "Видалення завершених завантажень вимкнено",
   "history.subtitleDownloaded": "Субтитри завантажено",
   "history.subtitleFailed": "Не вдалося отримати субтитри",
   "history.subtitleDeleted": "Субтитри видалено",

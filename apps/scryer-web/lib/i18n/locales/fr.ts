@@ -11247,6 +11247,38 @@ const fr: LocaleDictionary = {
   "history.rematched": "Réassocié",
   "history.seedingStarted": "Partage",
   "history.seedingCompleted": "Partage terminé",
+  "history.seedingOutcome.removed": "Retiré du client de téléchargement",
+  "history.seedingOutcome.paused":
+    "Mis en pause dans le client de téléchargement",
+  "history.seedingOutcome.kept": "Conservé dans le client de téléchargement",
+  "history.seedingOutcome.vanished": "Déjà absent du client de téléchargement",
+  "history.seedingOutcome.handedOff":
+    "Laissé dans le client de téléchargement et plus suivi",
+  "history.seedingReason.notTorrent": "Pas un torrent",
+  "history.seedingReason.notInClient":
+    "Le client de téléchargement n’a plus le torrent",
+  "history.seedingReason.blackhole": "Le retirer supprimerait ses fichiers",
+  "history.seedingReason.privateWithoutGoal":
+    "Torrent privé sans objectif de partage",
+  "history.seedingReason.goalUnmet": "Objectif de partage pas encore atteint",
+  "history.seedingReason.clientLimitMet":
+    "Le client de téléchargement indique que sa limite de partage est atteinte",
+  "history.seedingReason.clientLimitUnmet":
+    "Le client de téléchargement indique que sa limite de partage n’est pas atteinte",
+  "history.seedingReason.noVerdict":
+    "Aucun objectif de partage, et le client de téléchargement n’indique pas si c’est terminé",
+  "history.seedingReason.handedOff": "Transféré après l’importation",
+  "history.seedingReason.unfinishedPrivate": "Torrent privé inachevé",
+  "history.seedingReason.unfinishedNoGoal":
+    "Torrent inachevé sans rien à partager",
+  "history.seedingReason.stateUnavailable":
+    "L’état du partage n’a pas pu être lu",
+  "history.seedingReason.protocolUnavailable":
+    "Le protocole du client de téléchargement n’a pas pu être lu",
+  "history.seedingReason.goalsUnavailable":
+    "Les objectifs de partage enregistrés n’ont pas pu être lus",
+  "history.seedingReason.removalOff":
+    "Le retrait des téléchargements terminés est désactivé",
   "history.subtitleDownloaded": "Sous-titre téléchargé",
   "history.subtitleFailed": "Échec du sous-titre",
   "history.subtitleDeleted": "Sous-titre supprimé",

@@ -11198,6 +11198,35 @@ const fi: LocaleDictionary = {
   "history.rematched": "Yhdistetty uudelleen",
   "history.seedingStarted": "Jaetaan",
   "history.seedingCompleted": "Jakaminen valmis",
+  "history.seedingOutcome.removed": "Poistettu latauspalvelusta",
+  "history.seedingOutcome.paused": "Keskeytetty latauspalvelussa",
+  "history.seedingOutcome.kept": "Säilytetty latauspalvelussa",
+  "history.seedingOutcome.vanished": "Ei enää ollut latauspalvelussa",
+  "history.seedingOutcome.handedOff":
+    "Jätetty latauspalveluun, eikä sitä enää seurata",
+  "history.seedingReason.notTorrent": "Ei torrent",
+  "history.seedingReason.notInClient": "Latauspalvelussa ei enää ole torrentia",
+  "history.seedingReason.blackhole": "Poistaminen tuhoaisi sen tiedostot",
+  "history.seedingReason.privateWithoutGoal":
+    "Yksityinen torrent ilman jakotavoitetta",
+  "history.seedingReason.goalUnmet": "Jakotavoitetta ei ole vielä saavutettu",
+  "history.seedingReason.clientLimitMet":
+    "Latauspalvelu ilmoittaa jakorajan täyttyneen",
+  "history.seedingReason.clientLimitUnmet":
+    "Latauspalvelu ilmoittaa, ettei jakoraja ole täyttynyt",
+  "history.seedingReason.noVerdict":
+    "Ei jakotavoitetta, eikä latauspalvelu kerro, onko jako valmis",
+  "history.seedingReason.handedOff": "Luovutettu tuonnin jälkeen",
+  "history.seedingReason.unfinishedPrivate": "Keskeneräinen yksityinen torrent",
+  "history.seedingReason.unfinishedNoGoal":
+    "Keskeneräinen torrent, jossa ei ole jaettavaa",
+  "history.seedingReason.stateUnavailable": "Jakamisen tilaa ei voitu lukea",
+  "history.seedingReason.protocolUnavailable":
+    "Latauspalvelun protokollaa ei voitu lukea",
+  "history.seedingReason.goalsUnavailable":
+    "Tallennettuja jakotavoitteita ei voitu lukea",
+  "history.seedingReason.removalOff":
+    "Valmiiden latausten poistaminen on pois käytöstä",
   "history.subtitleDownloaded": "Tekstitys ladattu",
   "history.subtitleFailed": "Tekstitys epäonnistui",
   "history.subtitleDeleted": "Tekstitys poistettu",

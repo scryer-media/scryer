@@ -11158,6 +11158,38 @@ const it: LocaleDictionary = {
   "history.rematched": "Riassegnato",
   "history.seedingStarted": "In seeding",
   "history.seedingCompleted": "Seeding completato",
+  "history.seedingOutcome.removed": "Rimosso dal client di download",
+  "history.seedingOutcome.paused": "In pausa nel client di download",
+  "history.seedingOutcome.kept": "Mantenuto nel client di download",
+  "history.seedingOutcome.vanished": "Non era più nel client di download",
+  "history.seedingOutcome.handedOff":
+    "Lasciato nel client di download e non più seguito",
+  "history.seedingReason.notTorrent": "Non è un torrent",
+  "history.seedingReason.notInClient":
+    "Il client di download non ha più il torrent",
+  "history.seedingReason.blackhole": "Rimuoverlo eliminerebbe i suoi file",
+  "history.seedingReason.privateWithoutGoal":
+    "Torrent privato senza obiettivo di seeding",
+  "history.seedingReason.goalUnmet":
+    "Obiettivo di seeding non ancora raggiunto",
+  "history.seedingReason.clientLimitMet":
+    "Il client di download segnala che il limite di seeding è raggiunto",
+  "history.seedingReason.clientLimitUnmet":
+    "Il client di download segnala che il limite di seeding non è raggiunto",
+  "history.seedingReason.noVerdict":
+    "Nessun obiettivo di seeding e il client di download non indica se ha finito",
+  "history.seedingReason.handedOff": "Consegnato dopo l'importazione",
+  "history.seedingReason.unfinishedPrivate": "Torrent privato incompleto",
+  "history.seedingReason.unfinishedNoGoal":
+    "Torrent incompleto senza nulla di cui fare seeding",
+  "history.seedingReason.stateUnavailable":
+    "Impossibile leggere lo stato del seeding",
+  "history.seedingReason.protocolUnavailable":
+    "Impossibile leggere il protocollo del client di download",
+  "history.seedingReason.goalsUnavailable":
+    "Impossibile leggere gli obiettivi di seeding salvati",
+  "history.seedingReason.removalOff":
+    "La rimozione dei download completati è disattivata",
   "history.subtitleDownloaded": "Sottotitolo scaricato",
   "history.subtitleFailed": "Sottotitolo non riuscito",
   "history.subtitleDeleted": "Sottotitolo eliminato",

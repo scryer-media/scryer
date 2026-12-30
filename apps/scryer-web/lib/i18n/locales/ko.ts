@@ -10781,6 +10781,32 @@ const ko: LocaleDictionary = {
   "history.rematched": "재매칭",
   "history.seedingStarted": "시딩 중",
   "history.seedingCompleted": "시딩 완료",
+  "history.seedingOutcome.removed": "다운로드 클라이언트에서 제거됨",
+  "history.seedingOutcome.paused": "다운로드 클라이언트에서 일시 정지됨",
+  "history.seedingOutcome.kept": "다운로드 클라이언트에 유지됨",
+  "history.seedingOutcome.vanished": "다운로드 클라이언트에 이미 없음",
+  "history.seedingOutcome.handedOff":
+    "다운로드 클라이언트에 남겨 두고 더 이상 추적하지 않음",
+  "history.seedingReason.notTorrent": "토렌트가 아님",
+  "history.seedingReason.notInClient":
+    "다운로드 클라이언트에 토렌트가 더 이상 없음",
+  "history.seedingReason.blackhole": "제거하면 파일이 삭제됨",
+  "history.seedingReason.privateWithoutGoal": "시딩 목표가 없는 비공개 토렌트",
+  "history.seedingReason.goalUnmet": "시딩 목표를 아직 달성하지 못함",
+  "history.seedingReason.clientLimitMet":
+    "다운로드 클라이언트가 시딩 한도에 도달했다고 보고함",
+  "history.seedingReason.clientLimitUnmet":
+    "다운로드 클라이언트가 시딩 한도에 도달하지 않았다고 보고함",
+  "history.seedingReason.noVerdict":
+    "시딩 목표가 없고 다운로드 클라이언트가 완료 여부를 알려 주지 않음",
+  "history.seedingReason.handedOff": "가져오기 후 인계됨",
+  "history.seedingReason.unfinishedPrivate": "완료되지 않은 비공개 토렌트",
+  "history.seedingReason.unfinishedNoGoal": "시딩할 것이 없는 미완료 토렌트",
+  "history.seedingReason.stateUnavailable": "시딩 상태를 읽을 수 없음",
+  "history.seedingReason.protocolUnavailable":
+    "다운로드 클라이언트의 프로토콜을 읽을 수 없음",
+  "history.seedingReason.goalsUnavailable": "저장된 시딩 목표를 읽을 수 없음",
+  "history.seedingReason.removalOff": "완료된 다운로드 제거가 꺼져 있음",
   "history.subtitleDownloaded": "자막 다운로드됨",
   "history.subtitleFailed": "자막 실패",
   "history.subtitleDeleted": "자막 삭제됨",

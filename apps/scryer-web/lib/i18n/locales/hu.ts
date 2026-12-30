@@ -11272,6 +11272,36 @@ const hu: LocaleDictionary = {
   "history.rematched": "Újraegyeztetve",
   "history.seedingStarted": "Seedelés",
   "history.seedingCompleted": "Seedelés kész",
+  "history.seedingOutcome.removed": "Eltávolítva a letöltőkliensből",
+  "history.seedingOutcome.paused": "Szüneteltetve a letöltőkliensben",
+  "history.seedingOutcome.kept": "Megtartva a letöltőkliensben",
+  "history.seedingOutcome.vanished": "Már nem volt a letöltőkliensben",
+  "history.seedingOutcome.handedOff":
+    "A letöltőkliensben maradt, követése megszűnt",
+  "history.seedingReason.notTorrent": "Nem torrent",
+  "history.seedingReason.notInClient": "A torrent már nincs a letöltőkliensben",
+  "history.seedingReason.blackhole": "Az eltávolítás törölné a fájljait",
+  "history.seedingReason.privateWithoutGoal":
+    "Privát torrent seedelési cél nélkül",
+  "history.seedingReason.goalUnmet": "A seedelési cél még nem teljesült",
+  "history.seedingReason.clientLimitMet":
+    "A letöltőkliens szerint a seedelési korlát teljesült",
+  "history.seedingReason.clientLimitUnmet":
+    "A letöltőkliens szerint a seedelési korlát nem teljesült",
+  "history.seedingReason.noVerdict":
+    "Nincs seedelési cél, és a letöltőkliens nem jelzi, hogy kész-e",
+  "history.seedingReason.handedOff": "Importálás után átadva",
+  "history.seedingReason.unfinishedPrivate": "Befejezetlen privát torrent",
+  "history.seedingReason.unfinishedNoGoal":
+    "Befejezetlen torrent, nincs mit seedelni",
+  "history.seedingReason.stateUnavailable":
+    "A seedelés állapota nem olvasható be",
+  "history.seedingReason.protocolUnavailable":
+    "A letöltőkliens protokollja nem olvasható be",
+  "history.seedingReason.goalsUnavailable":
+    "A mentett seedelési célok nem olvashatók be",
+  "history.seedingReason.removalOff":
+    "A befejezett letöltések eltávolítása ki van kapcsolva",
   "history.subtitleDownloaded": "Felirat letöltve",
   "history.subtitleFailed": "Felirat sikertelen",
   "history.subtitleDeleted": "Felirat törölve",

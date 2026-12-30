@@ -11445,6 +11445,37 @@ const ro: LocaleDictionary = {
   "history.rematched": "Repotrivit",
   "history.seedingStarted": "Partajare",
   "history.seedingCompleted": "Partajare încheiată",
+  "history.seedingOutcome.removed": "Eliminat din clientul de descărcare",
+  "history.seedingOutcome.paused": "În pauză în clientul de descărcare",
+  "history.seedingOutcome.kept": "Păstrat în clientul de descărcare",
+  "history.seedingOutcome.vanished": "Nu mai exista în clientul de descărcare",
+  "history.seedingOutcome.handedOff":
+    "Lăsat în clientul de descărcare și nu mai este urmărit",
+  "history.seedingReason.notTorrent": "Nu este un torrent",
+  "history.seedingReason.notInClient":
+    "Clientul de descărcare nu mai are torrentul",
+  "history.seedingReason.blackhole": "Eliminarea i-ar șterge fișierele",
+  "history.seedingReason.privateWithoutGoal":
+    "Torrent privat fără obiectiv de partajare",
+  "history.seedingReason.goalUnmet": "Obiectiv de partajare încă neatins",
+  "history.seedingReason.clientLimitMet":
+    "Clientul de descărcare raportează că limita de partajare este atinsă",
+  "history.seedingReason.clientLimitUnmet":
+    "Clientul de descărcare raportează că limita de partajare nu este atinsă",
+  "history.seedingReason.noVerdict":
+    "Fără obiectiv de partajare, iar clientul de descărcare nu spune dacă a terminat",
+  "history.seedingReason.handedOff": "Predat după import",
+  "history.seedingReason.unfinishedPrivate": "Torrent privat neterminat",
+  "history.seedingReason.unfinishedNoGoal":
+    "Torrent neterminat, fără nimic de partajat",
+  "history.seedingReason.stateUnavailable":
+    "Starea partajării nu a putut fi citită",
+  "history.seedingReason.protocolUnavailable":
+    "Protocolul clientului de descărcare nu a putut fi citit",
+  "history.seedingReason.goalsUnavailable":
+    "Obiectivele de partajare salvate nu au putut fi citite",
+  "history.seedingReason.removalOff":
+    "Eliminarea descărcărilor finalizate este dezactivată",
   "history.subtitleDownloaded": "Subtitrare descărcată",
   "history.subtitleFailed": "Subtitrare eșuată",
   "history.subtitleDeleted": "Subtitrare ștearsă",

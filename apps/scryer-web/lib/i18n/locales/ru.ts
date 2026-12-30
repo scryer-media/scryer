@@ -13471,6 +13471,36 @@ const ru: LocaleDictionary = {
   "history.titleMoved": "Перемещён",
   "history.seedingStarted": "Сидирование",
   "history.seedingCompleted": "Сидирование завершено",
+  "history.seedingOutcome.removed": "Удалено из клиента загрузки",
+  "history.seedingOutcome.paused": "Приостановлено в клиенте загрузки",
+  "history.seedingOutcome.kept": "Оставлено в клиенте загрузки",
+  "history.seedingOutcome.vanished": "В клиенте загрузки уже отсутствует",
+  "history.seedingOutcome.handedOff":
+    "Оставлено в клиенте загрузки и больше не отслеживается",
+  "history.seedingReason.notTorrent": "Не торрент",
+  "history.seedingReason.notInClient":
+    "В клиенте загрузки больше нет этого торрента",
+  "history.seedingReason.blackhole": "Удаление стёрло бы его файлы",
+  "history.seedingReason.privateWithoutGoal":
+    "Приватный торрент без цели сидирования",
+  "history.seedingReason.goalUnmet": "Цель сидирования ещё не достигнута",
+  "history.seedingReason.clientLimitMet":
+    "Клиент загрузки сообщает, что лимит сидирования достигнут",
+  "history.seedingReason.clientLimitUnmet":
+    "Клиент загрузки сообщает, что лимит сидирования не достигнут",
+  "history.seedingReason.noVerdict":
+    "Цели сидирования нет, и клиент загрузки не сообщает, завершено ли оно",
+  "history.seedingReason.handedOff": "Передано после импорта",
+  "history.seedingReason.unfinishedPrivate": "Незавершённый приватный торрент",
+  "history.seedingReason.unfinishedNoGoal":
+    "Незавершённый торрент, которому нечего раздавать",
+  "history.seedingReason.stateUnavailable":
+    "Не удалось прочитать состояние сидирования",
+  "history.seedingReason.protocolUnavailable":
+    "Не удалось прочитать протокол клиента загрузки",
+  "history.seedingReason.goalsUnavailable":
+    "Не удалось прочитать сохранённые цели сидирования",
+  "history.seedingReason.removalOff": "Удаление завершённых загрузок выключено",
   "history.subtitleDownloaded": "Субтитры загружены",
   "history.subtitleFailed": "Ошибка субтитров",
   "history.subtitleDeleted": "Субтитры удалены",

@@ -11334,6 +11334,37 @@ const pl: LocaleDictionary = {
   "history.rematched": "Ponownie dopasowano",
   "history.seedingStarted": "Seedowanie",
   "history.seedingCompleted": "Seedowanie zakończone",
+  "history.seedingOutcome.removed": "Usunięto z klienta pobierania",
+  "history.seedingOutcome.paused": "Wstrzymano w kliencie pobierania",
+  "history.seedingOutcome.kept": "Zachowano w kliencie pobierania",
+  "history.seedingOutcome.vanished": "Nie było już w kliencie pobierania",
+  "history.seedingOutcome.handedOff":
+    "Pozostawiono w kliencie pobierania i nie jest już śledzone",
+  "history.seedingReason.notTorrent": "To nie torrent",
+  "history.seedingReason.notInClient":
+    "Klient pobierania nie ma już tego torrenta",
+  "history.seedingReason.blackhole": "Usunięcie skasowałoby jego pliki",
+  "history.seedingReason.privateWithoutGoal":
+    "Prywatny torrent bez celu seedowania",
+  "history.seedingReason.goalUnmet": "Cel seedowania jeszcze nieosiągnięty",
+  "history.seedingReason.clientLimitMet":
+    "Klient pobierania zgłasza, że limit seedowania został osiągnięty",
+  "history.seedingReason.clientLimitUnmet":
+    "Klient pobierania zgłasza, że limit seedowania nie został osiągnięty",
+  "history.seedingReason.noVerdict":
+    "Brak celu seedowania, a klient pobierania nie podaje, czy zakończył",
+  "history.seedingReason.handedOff": "Przekazano po imporcie",
+  "history.seedingReason.unfinishedPrivate": "Nieukończony prywatny torrent",
+  "history.seedingReason.unfinishedNoGoal":
+    "Nieukończony torrent, który nie ma czego seedować",
+  "history.seedingReason.stateUnavailable":
+    "Nie udało się odczytać stanu seedowania",
+  "history.seedingReason.protocolUnavailable":
+    "Nie udało się odczytać protokołu klienta pobierania",
+  "history.seedingReason.goalsUnavailable":
+    "Nie udało się odczytać zapisanych celów seedowania",
+  "history.seedingReason.removalOff":
+    "Usuwanie ukończonych pobrań jest wyłączone",
   "history.subtitleDownloaded": "Pobrano napisy",
   "history.subtitleFailed": "Napisy nieudane",
   "history.subtitleDeleted": "Usunięto napisy",

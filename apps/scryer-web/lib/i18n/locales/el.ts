@@ -11474,6 +11474,38 @@ const el: LocaleDictionary = {
   "history.rematched": "Νέα αντιστοίχιση",
   "history.seedingStarted": "Seeding",
   "history.seedingCompleted": "Το seeding ολοκληρώθηκε",
+  "history.seedingOutcome.removed": "Αφαιρέθηκε από το πρόγραμμα λήψης",
+  "history.seedingOutcome.paused": "Σε παύση στο πρόγραμμα λήψης",
+  "history.seedingOutcome.kept": "Διατηρήθηκε στο πρόγραμμα λήψης",
+  "history.seedingOutcome.vanished": "Δεν υπήρχε πλέον στο πρόγραμμα λήψης",
+  "history.seedingOutcome.handedOff":
+    "Παρέμεινε στο πρόγραμμα λήψης και δεν παρακολουθείται πια",
+  "history.seedingReason.notTorrent": "Δεν είναι torrent",
+  "history.seedingReason.notInClient":
+    "Το πρόγραμμα λήψης δεν έχει πλέον το torrent",
+  "history.seedingReason.blackhole": "Η αφαίρεση θα διέγραφε τα αρχεία του",
+  "history.seedingReason.privateWithoutGoal":
+    "Ιδιωτικό torrent χωρίς στόχο seeding",
+  "history.seedingReason.goalUnmet":
+    "Ο στόχος seeding δεν έχει επιτευχθεί ακόμη",
+  "history.seedingReason.clientLimitMet":
+    "Το πρόγραμμα λήψης αναφέρει ότι το όριο seeding επιτεύχθηκε",
+  "history.seedingReason.clientLimitUnmet":
+    "Το πρόγραμμα λήψης αναφέρει ότι το όριο seeding δεν επιτεύχθηκε",
+  "history.seedingReason.noVerdict":
+    "Δεν υπάρχει στόχος seeding και το πρόγραμμα λήψης δεν αναφέρει αν ολοκληρώθηκε",
+  "history.seedingReason.handedOff": "Παραδόθηκε μετά την εισαγωγή",
+  "history.seedingReason.unfinishedPrivate": "Ημιτελές ιδιωτικό torrent",
+  "history.seedingReason.unfinishedNoGoal":
+    "Ημιτελές torrent χωρίς κάτι για seeding",
+  "history.seedingReason.stateUnavailable":
+    "Δεν ήταν δυνατή η ανάγνωση της κατάστασης seeding",
+  "history.seedingReason.protocolUnavailable":
+    "Δεν ήταν δυνατή η ανάγνωση του πρωτοκόλλου του προγράμματος λήψης",
+  "history.seedingReason.goalsUnavailable":
+    "Δεν ήταν δυνατή η ανάγνωση των αποθηκευμένων στόχων seeding",
+  "history.seedingReason.removalOff":
+    "Η αφαίρεση ολοκληρωμένων λήψεων είναι απενεργοποιημένη",
   "history.subtitleDownloaded": "Λήψη υποτίτλου",
   "history.subtitleFailed": "Αποτυχία υποτίτλου",
   "history.subtitleDeleted": "Ο υπότιτλος διαγράφηκε",

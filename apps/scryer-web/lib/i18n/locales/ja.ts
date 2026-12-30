@@ -11050,6 +11050,36 @@ const ja: LocaleDictionary = {
   "history.rematched": "再マッチ",
   "history.seedingStarted": "シード中",
   "history.seedingCompleted": "シード完了",
+  "history.seedingOutcome.removed": "ダウンロードクライアントから削除",
+  "history.seedingOutcome.paused": "ダウンロードクライアントで一時停止",
+  "history.seedingOutcome.kept": "ダウンロードクライアントに保持",
+  "history.seedingOutcome.vanished":
+    "ダウンロードクライアントにすでに存在しない",
+  "history.seedingOutcome.handedOff":
+    "ダウンロードクライアントに残し、追跡を終了",
+  "history.seedingReason.notTorrent": "Torrentではない",
+  "history.seedingReason.notInClient":
+    "ダウンロードクライアントにTorrentがもう存在しない",
+  "history.seedingReason.blackhole": "削除するとファイルも消える",
+  "history.seedingReason.privateWithoutGoal":
+    "シード目標のないプライベートTorrent",
+  "history.seedingReason.goalUnmet": "シード目標は未達成",
+  "history.seedingReason.clientLimitMet":
+    "ダウンロードクライアントはシード上限に達したと報告",
+  "history.seedingReason.clientLimitUnmet":
+    "ダウンロードクライアントはシード上限に未達と報告",
+  "history.seedingReason.noVerdict":
+    "シード目標がなく、ダウンロードクライアントも完了を報告していない",
+  "history.seedingReason.handedOff": "インポート後に引き渡し済み",
+  "history.seedingReason.unfinishedPrivate": "未完了のプライベートTorrent",
+  "history.seedingReason.unfinishedNoGoal":
+    "シードするものがない未完了のTorrent",
+  "history.seedingReason.stateUnavailable": "シード状態を読み取れなかった",
+  "history.seedingReason.protocolUnavailable":
+    "ダウンロードクライアントのプロトコルを読み取れなかった",
+  "history.seedingReason.goalsUnavailable":
+    "保存されたシード目標を読み取れなかった",
+  "history.seedingReason.removalOff": "完了したダウンロードの削除はオフ",
   "history.subtitleDownloaded": "字幕をダウンロード",
   "history.subtitleFailed": "字幕の取得に失敗",
   "history.subtitleDeleted": "字幕を削除",

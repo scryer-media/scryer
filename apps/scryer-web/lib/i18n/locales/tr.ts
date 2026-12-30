@@ -11057,6 +11057,34 @@ const tr: LocaleDictionary = {
   "history.rematched": "Yeniden eşleştirildi",
   "history.seedingStarted": "Gönderiliyor",
   "history.seedingCompleted": "Gönderim bitti",
+  "history.seedingOutcome.removed": "İndirme istemcisinden kaldırıldı",
+  "history.seedingOutcome.paused": "İndirme istemcisinde duraklatıldı",
+  "history.seedingOutcome.kept": "İndirme istemcisinde tutuldu",
+  "history.seedingOutcome.vanished": "İndirme istemcisinde zaten yoktu",
+  "history.seedingOutcome.handedOff":
+    "İndirme istemcisinde bırakıldı ve artık izlenmiyor",
+  "history.seedingReason.notTorrent": "Torrent değil",
+  "history.seedingReason.notInClient": "İndirme istemcisinde torrent artık yok",
+  "history.seedingReason.blackhole": "Kaldırmak dosyalarını silerdi",
+  "history.seedingReason.privateWithoutGoal":
+    "Gönderim hedefi olmayan özel torrent",
+  "history.seedingReason.goalUnmet": "Gönderim hedefi henüz karşılanmadı",
+  "history.seedingReason.clientLimitMet":
+    "İndirme istemcisi gönderim sınırına ulaşıldığını bildiriyor",
+  "history.seedingReason.clientLimitUnmet":
+    "İndirme istemcisi gönderim sınırına ulaşılmadığını bildiriyor",
+  "history.seedingReason.noVerdict":
+    "Gönderim hedefi yok ve indirme istemcisi bitip bitmediğini bildirmiyor",
+  "history.seedingReason.handedOff": "İçe aktarmadan sonra devredildi",
+  "history.seedingReason.unfinishedPrivate": "Tamamlanmamış özel torrent",
+  "history.seedingReason.unfinishedNoGoal":
+    "Gönderilecek bir şeyi olmayan tamamlanmamış torrent",
+  "history.seedingReason.stateUnavailable": "Gönderim durumu okunamadı",
+  "history.seedingReason.protocolUnavailable":
+    "İndirme istemcisinin protokolü okunamadı",
+  "history.seedingReason.goalsUnavailable":
+    "Kayıtlı gönderim hedefleri okunamadı",
+  "history.seedingReason.removalOff": "Tamamlanan indirmeleri kaldırma kapalı",
   "history.subtitleDownloaded": "Altyazı indirildi",
   "history.subtitleFailed": "Altyazı başarısız oldu",
   "history.subtitleDeleted": "Altyazı silindi",

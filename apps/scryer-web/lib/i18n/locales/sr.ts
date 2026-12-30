@@ -11209,6 +11209,36 @@ const sr: LocaleDictionary = {
   "history.rematched": "Поново упарено",
   "history.seedingStarted": "Донирање",
   "history.seedingCompleted": "Донирање завршено",
+  "history.seedingOutcome.removed": "Уклоњено из клијента за преузимање",
+  "history.seedingOutcome.paused": "Паузирано у клијенту за преузимање",
+  "history.seedingOutcome.kept": "Задржано у клијенту за преузимање",
+  "history.seedingOutcome.vanished": "Више није било у клијенту за преузимање",
+  "history.seedingOutcome.handedOff":
+    "Остављено у клијенту за преузимање и више се не прати",
+  "history.seedingReason.notTorrent": "Није торент",
+  "history.seedingReason.notInClient": "Клијент за преузимање више нема торент",
+  "history.seedingReason.blackhole": "Уклањање би обрисало његове датотеке",
+  "history.seedingReason.privateWithoutGoal":
+    "Приватни торент без циља донирања",
+  "history.seedingReason.goalUnmet": "Циљ донирања још није испуњен",
+  "history.seedingReason.clientLimitMet":
+    "Клијент за преузимање јавља да је ограничење донирања испуњено",
+  "history.seedingReason.clientLimitUnmet":
+    "Клијент за преузимање јавља да ограничење донирања није испуњено",
+  "history.seedingReason.noVerdict":
+    "Нема циља донирања, а клијент за преузимање не јавља да ли је готово",
+  "history.seedingReason.handedOff": "Предато након увоза",
+  "history.seedingReason.unfinishedPrivate": "Недовршен приватни торент",
+  "history.seedingReason.unfinishedNoGoal":
+    "Недовршен торент без ичега за донирање",
+  "history.seedingReason.stateUnavailable":
+    "Стање донирања није могло да се прочита",
+  "history.seedingReason.protocolUnavailable":
+    "Протокол клијента за преузимање није могао да се прочита",
+  "history.seedingReason.goalsUnavailable":
+    "Сачувани циљеви донирања нису могли да се прочитају",
+  "history.seedingReason.removalOff":
+    "Уклањање завршених преузимања је искључено",
   "history.subtitleDownloaded": "Титл преузет",
   "history.subtitleFailed": "Титл неуспео",
   "history.subtitleDeleted": "Титл обрисан",

@@ -11248,6 +11248,35 @@ const nb: LocaleDictionary = {
   "history.rematched": "Koblet på nytt",
   "history.seedingStarted": "Deler",
   "history.seedingCompleted": "Deling ferdig",
+  "history.seedingOutcome.removed": "Fjernet fra nedlastingsklienten",
+  "history.seedingOutcome.paused": "Satt på pause i nedlastingsklienten",
+  "history.seedingOutcome.kept": "Beholdt i nedlastingsklienten",
+  "history.seedingOutcome.vanished": "Allerede borte fra nedlastingsklienten",
+  "history.seedingOutcome.handedOff":
+    "Latt være i nedlastingsklienten og følges ikke lenger",
+  "history.seedingReason.notTorrent": "Ikke en torrent",
+  "history.seedingReason.notInClient":
+    "Nedlastingsklienten har ikke lenger torrenten",
+  "history.seedingReason.blackhole": "Fjerning ville slettet filene",
+  "history.seedingReason.privateWithoutGoal": "Privat torrent uten delingsmål",
+  "history.seedingReason.goalUnmet": "Delingsmål ikke nådd ennå",
+  "history.seedingReason.clientLimitMet":
+    "Nedlastingsklienten melder at delingsgrensen er nådd",
+  "history.seedingReason.clientLimitUnmet":
+    "Nedlastingsklienten melder at delingsgrensen ikke er nådd",
+  "history.seedingReason.noVerdict":
+    "Ingen delingsmål, og nedlastingsklienten sier ikke om den er ferdig",
+  "history.seedingReason.handedOff": "Overlevert etter import",
+  "history.seedingReason.unfinishedPrivate": "Uferdig privat torrent",
+  "history.seedingReason.unfinishedNoGoal": "Uferdig torrent uten noe å dele",
+  "history.seedingReason.stateUnavailable":
+    "Delingstilstanden kunne ikke leses",
+  "history.seedingReason.protocolUnavailable":
+    "Nedlastingsklientens protokoll kunne ikke leses",
+  "history.seedingReason.goalsUnavailable":
+    "De lagrede delingsmålene kunne ikke leses",
+  "history.seedingReason.removalOff":
+    "Fjerning av fullførte nedlastinger er slått av",
   "history.subtitleDownloaded": "Undertekst lastet ned",
   "history.subtitleFailed": "Undertekst mislyktes",
   "history.subtitleDeleted": "Undertekst slettet",

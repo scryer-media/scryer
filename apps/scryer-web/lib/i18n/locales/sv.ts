@@ -11268,6 +11268,37 @@ const sv: LocaleDictionary = {
   "history.rematched": "Matchad på nytt",
   "history.seedingStarted": "Distribuerar",
   "history.seedingCompleted": "Distribution klar",
+  "history.seedingOutcome.removed": "Borttagen från nedladdningsklienten",
+  "history.seedingOutcome.paused": "Pausad i nedladdningsklienten",
+  "history.seedingOutcome.kept": "Behållen i nedladdningsklienten",
+  "history.seedingOutcome.vanished": "Redan borta från nedladdningsklienten",
+  "history.seedingOutcome.handedOff":
+    "Lämnad i nedladdningsklienten och följs inte längre",
+  "history.seedingReason.notTorrent": "Inte en torrent",
+  "history.seedingReason.notInClient":
+    "Nedladdningsklienten har inte längre torrenten",
+  "history.seedingReason.blackhole": "Borttagning skulle radera dess filer",
+  "history.seedingReason.privateWithoutGoal":
+    "Privat torrent utan distributionsmål",
+  "history.seedingReason.goalUnmet": "Distributionsmålet är inte uppnått än",
+  "history.seedingReason.clientLimitMet":
+    "Nedladdningsklienten uppger att distributionsgränsen är nådd",
+  "history.seedingReason.clientLimitUnmet":
+    "Nedladdningsklienten uppger att distributionsgränsen inte är nådd",
+  "history.seedingReason.noVerdict":
+    "Inget distributionsmål, och nedladdningsklienten uppger inte om den är klar",
+  "history.seedingReason.handedOff": "Överlämnad efter import",
+  "history.seedingReason.unfinishedPrivate": "Oavslutad privat torrent",
+  "history.seedingReason.unfinishedNoGoal":
+    "Oavslutad torrent utan något att distribuera",
+  "history.seedingReason.stateUnavailable":
+    "Distributionsläget kunde inte läsas",
+  "history.seedingReason.protocolUnavailable":
+    "Nedladdningsklientens protokoll kunde inte läsas",
+  "history.seedingReason.goalsUnavailable":
+    "De sparade distributionsmålen kunde inte läsas",
+  "history.seedingReason.removalOff":
+    "Borttagning av slutförda nedladdningar är avstängd",
   "history.subtitleDownloaded": "Undertext nedladdad",
   "history.subtitleFailed": "Undertext misslyckades",
   "history.subtitleDeleted": "Undertext raderad",

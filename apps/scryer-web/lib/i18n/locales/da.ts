@@ -11246,6 +11246,36 @@ const da: LocaleDictionary = {
   "history.rematched": "Matchet igen",
   "history.seedingStarted": "Seeder",
   "history.seedingCompleted": "Seeding færdig",
+  "history.seedingOutcome.removed": "Fjernet fra downloadklienten",
+  "history.seedingOutcome.paused": "Sat på pause i downloadklienten",
+  "history.seedingOutcome.kept": "Beholdt i downloadklienten",
+  "history.seedingOutcome.vanished": "Allerede væk fra downloadklienten",
+  "history.seedingOutcome.handedOff":
+    "Efterladt i downloadklienten og følges ikke længere",
+  "history.seedingReason.notTorrent": "Ikke en torrent",
+  "history.seedingReason.notInClient":
+    "Downloadklienten har ikke længere torrenten",
+  "history.seedingReason.blackhole": "Fjernelse ville slette dens filer",
+  "history.seedingReason.privateWithoutGoal": "Privat torrent uden seedingmål",
+  "history.seedingReason.goalUnmet": "Seedingmål endnu ikke nået",
+  "history.seedingReason.clientLimitMet":
+    "Downloadklienten melder, at seedinggrænsen er nået",
+  "history.seedingReason.clientLimitUnmet":
+    "Downloadklienten melder, at seedinggrænsen ikke er nået",
+  "history.seedingReason.noVerdict":
+    "Intet seedingmål, og downloadklienten oplyser ikke, om den er færdig",
+  "history.seedingReason.handedOff": "Overdraget efter import",
+  "history.seedingReason.unfinishedPrivate": "Ufærdig privat torrent",
+  "history.seedingReason.unfinishedNoGoal":
+    "Ufærdig torrent uden noget at seede",
+  "history.seedingReason.stateUnavailable":
+    "Seedingtilstanden kunne ikke læses",
+  "history.seedingReason.protocolUnavailable":
+    "Downloadklientens protokol kunne ikke læses",
+  "history.seedingReason.goalsUnavailable":
+    "De gemte seedingmål kunne ikke læses",
+  "history.seedingReason.removalOff":
+    "Fjernelse af fuldførte downloads er slået fra",
   "history.subtitleDownloaded": "Undertekst hentet",
   "history.subtitleFailed": "Undertekst mislykkedes",
   "history.subtitleDeleted": "Undertekst slettet",

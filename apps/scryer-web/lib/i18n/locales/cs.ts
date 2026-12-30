@@ -8115,6 +8115,36 @@ const cs: LocaleDictionary = {
   "history.rematched": "Přiřazeno znovu",
   "history.seedingStarted": "Seedování",
   "history.seedingCompleted": "Seedování dokončeno",
+  "history.seedingOutcome.removed": "Odebráno z klienta pro stahování",
+  "history.seedingOutcome.paused": "Pozastaveno v klientovi pro stahování",
+  "history.seedingOutcome.kept": "Ponecháno v klientovi pro stahování",
+  "history.seedingOutcome.vanished": "Z klienta pro stahování již zmizelo",
+  "history.seedingOutcome.handedOff":
+    "Ponecháno v klientovi pro stahování a dále se nesleduje",
+  "history.seedingReason.notTorrent": "Není to torrent",
+  "history.seedingReason.notInClient": "Klient pro stahování už torrent nemá",
+  "history.seedingReason.blackhole": "Odebrání by smazalo jeho soubory",
+  "history.seedingReason.privateWithoutGoal":
+    "Soukromý torrent bez cíle seedování",
+  "history.seedingReason.goalUnmet": "Cíl seedování zatím nesplněn",
+  "history.seedingReason.clientLimitMet":
+    "Klient pro stahování hlásí, že limit seedování je splněn",
+  "history.seedingReason.clientLimitUnmet":
+    "Klient pro stahování hlásí, že limit seedování není splněn",
+  "history.seedingReason.noVerdict":
+    "Bez cíle seedování a klient pro stahování neuvádí, zda je hotovo",
+  "history.seedingReason.handedOff": "Předáno po importu",
+  "history.seedingReason.unfinishedPrivate": "Nedokončený soukromý torrent",
+  "history.seedingReason.unfinishedNoGoal":
+    "Nedokončený torrent, který nemá co seedovat",
+  "history.seedingReason.stateUnavailable":
+    "Stav seedování se nepodařilo načíst",
+  "history.seedingReason.protocolUnavailable":
+    "Protokol klienta pro stahování se nepodařilo načíst",
+  "history.seedingReason.goalsUnavailable":
+    "Uložené cíle seedování se nepodařilo načíst",
+  "history.seedingReason.removalOff":
+    "Odebírání dokončených stahování je vypnuté",
   "history.subtitleDownloaded": "Titulky staženy",
   "history.subtitleFailed": "Titulky selhaly",
   "history.subtitleDeleted": "Titulky smazány",

@@ -359,14 +359,14 @@ export function HistoryEventDetailContent({
           </span>
         </div>
       ))}
-      {facts.map(({ labelKey, value }) => (
+      {facts.map(({ labelKey, value, valueKey }) => (
         <div
           key={labelKey}
           className="grid min-w-0 grid-cols-1 gap-x-3 gap-y-1 text-xs @min-[28rem]/history-detail:grid-cols-[max-content_minmax(0,1fr)]"
         >
           <span className="text-muted-foreground">{t(labelKey)}</span>
           <span className="min-w-0 whitespace-pre-line text-foreground">
-            {formatValue(value)}
+            {valueKey ? t(valueKey) : formatValue(value)}
           </span>
         </div>
       ))}

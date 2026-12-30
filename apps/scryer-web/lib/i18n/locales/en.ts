@@ -11017,6 +11017,36 @@ const en: LocaleDictionary = {
   "history.rematched": "Rematched",
   "history.seedingStarted": "Seeding",
   "history.seedingCompleted": "Seeding done",
+  "history.seedingOutcome.removed": "Removed from the download client",
+  "history.seedingOutcome.paused": "Paused in the download client",
+  "history.seedingOutcome.kept": "Kept in the download client",
+  "history.seedingOutcome.vanished": "Already gone from the download client",
+  "history.seedingOutcome.handedOff":
+    "Left in the download client and no longer tracked",
+  "history.seedingReason.notTorrent": "Not a torrent",
+  "history.seedingReason.notInClient":
+    "The download client no longer has the torrent",
+  "history.seedingReason.blackhole": "Removing it would delete its files",
+  "history.seedingReason.privateWithoutGoal":
+    "Private torrent without a seed goal",
+  "history.seedingReason.goalUnmet": "Seed goal not met yet",
+  "history.seedingReason.clientLimitMet":
+    "The download client reports its seed limit as met",
+  "history.seedingReason.clientLimitUnmet":
+    "The download client reports its seed limit as not met",
+  "history.seedingReason.noVerdict":
+    "No seed goal, and the download client does not say whether it is done",
+  "history.seedingReason.handedOff": "Handed over after import",
+  "history.seedingReason.unfinishedPrivate": "Unfinished private torrent",
+  "history.seedingReason.unfinishedNoGoal":
+    "Unfinished torrent with nothing to seed",
+  "history.seedingReason.stateUnavailable":
+    "The seeding state could not be read",
+  "history.seedingReason.protocolUnavailable":
+    "The download client's protocol could not be read",
+  "history.seedingReason.goalsUnavailable":
+    "The saved seed goals could not be read",
+  "history.seedingReason.removalOff": "Removing completed downloads is off",
   "history.subtitleDownloaded": "Subtitle downloaded",
   "history.subtitleFailed": "Subtitle failed",
   "history.subtitleDeleted": "Subtitle deleted",

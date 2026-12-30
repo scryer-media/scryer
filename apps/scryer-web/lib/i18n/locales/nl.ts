@@ -11120,6 +11120,36 @@ const nl: LocaleDictionary = {
   "history.rematched": "Opnieuw gematcht",
   "history.seedingStarted": "Seeden",
   "history.seedingCompleted": "Seeden voltooid",
+  "history.seedingOutcome.removed": "Verwijderd uit de downloadclient",
+  "history.seedingOutcome.paused": "Gepauzeerd in de downloadclient",
+  "history.seedingOutcome.kept": "Behouden in de downloadclient",
+  "history.seedingOutcome.vanished": "Al verdwenen uit de downloadclient",
+  "history.seedingOutcome.handedOff":
+    "In de downloadclient gelaten en niet meer gevolgd",
+  "history.seedingReason.notTorrent": "Geen torrent",
+  "history.seedingReason.notInClient":
+    "De downloadclient heeft de torrent niet meer",
+  "history.seedingReason.blackhole": "Verwijderen zou de bestanden wissen",
+  "history.seedingReason.privateWithoutGoal": "Privétorrent zonder seeddoel",
+  "history.seedingReason.goalUnmet": "Seeddoel nog niet bereikt",
+  "history.seedingReason.clientLimitMet":
+    "De downloadclient meldt dat de seedlimiet is bereikt",
+  "history.seedingReason.clientLimitUnmet":
+    "De downloadclient meldt dat de seedlimiet niet is bereikt",
+  "history.seedingReason.noVerdict":
+    "Geen seeddoel, en de downloadclient meldt niet of hij klaar is",
+  "history.seedingReason.handedOff": "Overgedragen na import",
+  "history.seedingReason.unfinishedPrivate": "Onvoltooide privétorrent",
+  "history.seedingReason.unfinishedNoGoal":
+    "Onvoltooide torrent zonder iets om te seeden",
+  "history.seedingReason.stateUnavailable":
+    "De seedstatus kon niet worden gelezen",
+  "history.seedingReason.protocolUnavailable":
+    "Het protocol van de downloadclient kon niet worden gelezen",
+  "history.seedingReason.goalsUnavailable":
+    "De opgeslagen seeddoelen konden niet worden gelezen",
+  "history.seedingReason.removalOff":
+    "Voltooide downloads verwijderen staat uit",
   "history.subtitleDownloaded": "Ondertitel gedownload",
   "history.subtitleFailed": "Ondertitel mislukt",
   "history.subtitleDeleted": "Ondertitel verwijderd",
