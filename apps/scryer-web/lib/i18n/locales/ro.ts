@@ -13145,7 +13145,7 @@ const ro: LocaleDictionary = {
     "Trimiterea acestei raportări de probă ar respinge-o.",
   "settings.requestPreviewReportMarkBad":
     "Trimiterea acestei raportări de probă ar marca fișierul ca defect. O ștergere și căutare cerută ar aștepta totuși un operator.",
-  "requests.preflightReason": "Motiv: {{reason}}.",
+  "requests.preflightReason": "Motiv: {{reason}}",
   "requests.preflightMetadataPartial":
     "Scryer nu a putut citi tot despre acest titlu, așa că va decide o persoană.",
   "requests.leaseForever": "Păstrat pentru totdeauna",

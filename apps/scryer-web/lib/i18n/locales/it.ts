@@ -12719,7 +12719,7 @@ const it: LocaleDictionary = {
     "Inviare questa segnalazione di esempio la rifiuterebbe.",
   "settings.requestPreviewReportMarkBad":
     "Inviare questa segnalazione di esempio segnerebbe il file come difettoso. Un'eliminazione e una ricerca richieste attenderebbero comunque un operatore.",
-  "requests.preflightReason": "Motivo: {{reason}}.",
+  "requests.preflightReason": "Motivo: {{reason}}",
   "requests.preflightMetadataPartial":
     "Scryer non è riuscito a leggere tutto su questo titolo, quindi deciderà una persona.",
   "requests.leaseForever": "Conservato per sempre",

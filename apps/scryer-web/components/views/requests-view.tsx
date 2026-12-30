@@ -23,7 +23,7 @@ import {
   Save,
   Undo2,
   XCircle,
-  ThumbsDown,
+  X,
 } from "lucide-react";
 
 import {
@@ -95,7 +95,10 @@ import {
 import { formatAudioLanguageLabels } from "@/lib/constants/audio-languages";
 import { useRequester } from "@/lib/context/requester-context";
 import { useTranslate } from "@/lib/context/translate-context";
-import { OWN_TITLE_STATE_LABEL_KEY } from "@/lib/utils/own-request-state";
+import {
+  liveRequestState,
+  OWN_TITLE_STATE_LABEL_KEY,
+} from "@/lib/utils/own-request-state";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import {
   facetPassesToggles,
@@ -520,6 +523,7 @@ function RequestLeaseBadge({
 }) {
   const t = useTranslate();
   const badge = requestLeaseBadge(request);
+  if (!badge) return null;
   const label =
     badge.variant === "forever"
       ? t("requests.leaseForever")
@@ -1265,6 +1269,17 @@ export function RequestsView({
       ? []
       : discoveryTargetKeys(request.facet, request.externalIds);
 
+  const openRequestTitle = (
+    request: MediaRequestRecord,
+    targetKeys: string[],
+  ) =>
+    openDiscoveryTitle(
+      request.facet,
+      targetKeys,
+      undefined,
+      liveRequestState(request),
+    );
+
   const requestMenuEntries = (request: MediaRequestRecord): ItemMenuEntry[] => {
     const disabled = actionRequestId !== null;
     const rowActions = mediaRequestRowActions(mode, request.status);
@@ -1276,7 +1291,7 @@ export function RequestsView({
         id: "open",
         label: t("title.menuOpen"),
         icon: PanelRightOpen,
-        onSelect: () => void openDiscoveryTitle(request.facet, targetKeys),
+        onSelect: () => void openRequestTitle(request, targetKeys),
       });
     }
     if (rowActions.resolve) {
@@ -1293,7 +1308,7 @@ export function RequestsView({
           kind: "action",
           id: "dismiss",
           label: t("requests.dismiss"),
-          icon: ThumbsDown,
+          icon: X,
           disabled,
           onSelect: () => onDismiss(request),
         },
@@ -1419,8 +1434,10 @@ export function RequestsView({
     // A denial's "why" is the decision's reasons; there is no separate field,
     // and a requester is permitted exactly this much of it.
     const denyReasons =
-      mode === "mine" && request.status === "REJECTED"
-        ? (decision?.reasons ?? [])
+      mode === "mine" &&
+      request.status === "REJECTED" &&
+      decision?.effectiveOutcome === "DENY"
+        ? decision.reasons
         : [];
     const libraryLabel =
       libraries.find((library) => library.id === request.libraryId)?.name ??
@@ -1533,7 +1550,7 @@ export function RequestsView({
                 ))}
               </div>
             ) : null}
-            {!requestOnly && denyReasons.length > 0 ? (
+            {denyReasons.length > 0 ? (
               <p
                 id={mediaRequestDenyReasonId(request.id)}
                 className="mt-2 text-xs text-[var(--scry-danger-text)]"
@@ -1558,9 +1575,7 @@ export function RequestsView({
                 variant="secondary"
                 data-request-open-title
                 aria-label={`${t("title.menuOpen")}: ${request.title}`}
-                onClick={() =>
-                  void openDiscoveryTitle(request.facet, targetKeys)
-                }
+                onClick={() => void openRequestTitle(request, targetKeys)}
               >
                 <PanelRightOpen className="h-4 w-4" />
                 {t("title.menuOpen")}
@@ -1591,7 +1606,7 @@ export function RequestsView({
                   onClick={() => onDismiss(request)}
                   disabled={actionsDisabled}
                 >
-                  <ThumbsDown className="h-4 w-4" />
+                  <X className="h-4 w-4" />
                   {t("requests.dismiss")}
                 </Button>
               </>

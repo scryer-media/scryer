@@ -10153,7 +10153,7 @@ const cs: LocaleDictionary = {
   "error.reason.SCRIPTS_FACETS_UNREADABLE":
     "Typy médií, na které je tento skript omezen, nelze přečíst. Před zapnutím skriptu zvolte jeho typy médií.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Plán skriptu je neplatný.",
-  "requests.preflightReason": "Důvod: {{reason}}.",
+  "requests.preflightReason": "Důvod: {{reason}}",
   "requests.preflightMetadataPartial":
     "Scryeru se nepodařilo zjistit vše o tomto titulu, takže rozhodne člověk.",
   "requests.leaseForever": "Uchováno navždy",

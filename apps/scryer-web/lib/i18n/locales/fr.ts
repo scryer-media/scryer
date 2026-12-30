@@ -12816,7 +12816,7 @@ const fr: LocaleDictionary = {
     "Envoyer cet exemple de signalement le rejetterait.",
   "settings.requestPreviewReportMarkBad":
     "Envoyer cet exemple de signalement marquerait le fichier comme défectueux. Une suppression et une recherche demandées attendraient toujours un opérateur.",
-  "requests.preflightReason": "Motif : {{reason}}.",
+  "requests.preflightReason": "Motif : {{reason}}",
   "requests.preflightMetadataPartial":
     "Scryer n'a pas pu lire toutes les informations sur ce titre ; une personne décidera donc.",
   "requests.leaseForever": "Conservé indéfiniment",

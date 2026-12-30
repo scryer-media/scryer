@@ -12688,7 +12688,7 @@ const pt_BR: LocaleDictionary = {
     "Enviar este relatório de exemplo o rejeitaria.",
   "settings.requestPreviewReportMarkBad":
     "Enviar este relatório de exemplo marcaria o arquivo como ruim. Uma exclusão e busca solicitadas ainda aguardariam um operador.",
-  "requests.preflightReason": "Motivo: {{reason}}.",
+  "requests.preflightReason": "Motivo: {{reason}}",
   "requests.preflightMetadataPartial":
     "O Scryer não conseguiu ler tudo sobre este título, então uma pessoa decidirá.",
   "requests.leaseForever": "Mantido para sempre",

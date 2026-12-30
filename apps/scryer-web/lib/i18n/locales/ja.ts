@@ -12575,7 +12575,7 @@ const ja: LocaleDictionary = {
     "このサンプルのレポートを送信すると、却下されます。",
   "settings.requestPreviewReportMarkBad":
     "このサンプルのレポートを送信すると、ファイルが不良としてマークされます。リクエストされた削除と検索は、引き続きオペレーターを待ちます。",
-  "requests.preflightReason": "理由: {{reason}}。",
+  "requests.preflightReason": "理由: {{reason}}",
   "requests.preflightMetadataPartial":
     "Scryer がこのタイトルの情報をすべて読み取れなかったため、人が判断します。",
   "requests.leaseForever": "無期限に保持",

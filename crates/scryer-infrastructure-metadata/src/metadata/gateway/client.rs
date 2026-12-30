@@ -5631,6 +5631,48 @@ mod tests {
     }
 
     #[test]
+    fn a_source_that_has_not_rated_a_title_gives_it_no_rating() {
+        let provenance = |source: &str, score: f64, normalized: f64, votes| {
+            scryer_application::DiscoveryRatingProvenance {
+                metadata_source: "mdblist".to_string(),
+                rating_source: source.to_string(),
+                value: Some(score),
+                score: Some(score),
+                normalized,
+                votes,
+                url: String::new(),
+            }
+        };
+        let mut item = scryer_application::DiscoveryTitle {
+            rating_provenance: vec![
+                provenance("mdblist", 0.0, 0.0, None),
+                provenance("trakt", -1.0, 0.0, None),
+                provenance("tomatoes", 0.0, 0.0, Some(12)),
+                provenance("imdb", 64.0, 6.4, Some(900)),
+            ],
+            ..scryer_application::DiscoveryTitle::default()
+        };
+        item.apply_rating_provenance();
+        let sources = |ratings: &[scryer_domain::TitleExternalRating]| {
+            ratings
+                .iter()
+                .map(|rating| rating.source.clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(sources(&item.external_ratings), ["tomatoes", "imdb"]);
+
+        let mut movie = movie_item_payload(303);
+        movie["rating"] = json!(0.0);
+        movie["external_ratings"] = json!([
+            {"source": "mdblist", "value": 0.0, "score": 0.0, "normalized": 0.0, "votes": null, "url": ""},
+            {"source": "imdb", "value": 6.4, "score": 64.0, "normalized": 6.4, "votes": 900, "url": ""},
+        ]);
+        let movie = movie_metadata_from_item(serde_json::from_value(movie).unwrap());
+        assert_eq!(movie.ratings.rating, None);
+        assert_eq!(sources(&movie.ratings.external_ratings), ["imdb"]);
+    }
+
+    #[test]
     fn bulk_artwork_url_query_uses_narrow_projection() {
         let query = build_bulk_artwork_url_query(&[11], &[22], "eng").unwrap();
 
@@ -8434,18 +8476,19 @@ fn rating_summary_from_gateway(
             if source.is_empty() {
                 return None;
             }
-            Some(TitleExternalRating {
+            let rating = TitleExternalRating {
                 source,
                 value: rating.value,
                 score: rating.score,
                 normalized: rating.normalized,
                 votes: rating.votes,
                 url: trimmed(rating.url),
-            })
+            };
+            rating.is_rated().then_some(rating)
         })
         .collect();
     TitleRatingSummary {
-        rating,
+        rating: rating.filter(|rating| *rating > 0.0),
         rating_sources,
         external_ratings,
     }

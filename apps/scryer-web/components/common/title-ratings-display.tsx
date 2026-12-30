@@ -7,7 +7,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import {
-  compactRatingNumber,
+  combinedRatingLabel,
   normalizedRatingSource,
   ratingSourceInfo,
   ratingValueLabel,
@@ -385,7 +385,8 @@ export function TitleRatingsDisplay({
 }: TitleRatingsDisplayProps) {
   const visibleExternalRatings = visibleTitleExternalRatings(externalRatings);
   const ratingPillEntries = groupedRatingPillEntries(visibleExternalRatings);
-  if (visibleExternalRatings.length === 0 && fallbackRating == null) {
+  const fallbackLabel = combinedRatingLabel(fallbackRating);
+  if (visibleExternalRatings.length === 0 && fallbackLabel === null) {
     return null;
   }
 
@@ -397,15 +398,15 @@ export function TitleRatingsDisplay({
         {ratingPillEntries.map((entry) =>
           renderRatingPillEntry(entry, variant),
         )}
-        {visibleExternalRatings.length === 0 && fallbackRating != null
+        {visibleExternalRatings.length === 0 && fallbackLabel !== null
           ? fallbackTopSource != null
             ? renderStaticRatingPill({
                 sourceName: fallbackTopSource,
-                value: compactRatingNumber(fallbackRating),
+                value: fallbackLabel,
                 variant,
               })
             : renderNeutralRatingPill({
-                value: compactRatingNumber(fallbackRating),
+                value: fallbackLabel,
                 variant,
               })
           : null}

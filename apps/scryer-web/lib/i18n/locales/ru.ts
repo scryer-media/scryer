@@ -6113,7 +6113,7 @@ const ru: LocaleDictionary = {
   "settings.requestPreviewReportReject": "Этот пример отчёта был бы отклонён.",
   "settings.requestPreviewReportMarkBad":
     "Этот пример отчёта пометил бы файл плохим. Запрошенные удаление и поиск всё равно ждали бы оператора.",
-  "requests.preflightReason": "Причина: {{reason}}.",
+  "requests.preflightReason": "Причина: {{reason}}",
   "requests.preflightMetadataPartial":
     "Scryer не смог прочитать всё об этом тайтле, поэтому решение примет человек.",
   "requests.leaseForever": "Хранится вечно",

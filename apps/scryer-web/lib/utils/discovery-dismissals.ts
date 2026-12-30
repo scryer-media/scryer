@@ -28,6 +28,11 @@ function normalizedKey(targetKey: string): string {
   return targetKey.trim().toLowerCase();
 }
 
+/** The notice that says a title was hidden, one per title. */
+export function discoveryDismissedToastId(targetKey: string): string {
+  return `discovery-dismissed:${normalizedKey(targetKey)}`;
+}
+
 /** Whether `hidden` holds the title with this target key. */
 export function discoveryTitleIsHidden(
   hidden: ReadonlySet<string>,

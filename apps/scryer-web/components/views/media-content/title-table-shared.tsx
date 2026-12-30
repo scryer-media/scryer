@@ -19,6 +19,7 @@ import {
   episodeProgressText,
 } from "@/lib/utils/episode-progress";
 import {
+  combinedRatingLabel,
   compactRatingNumber,
   externalRatingLabelForAliases,
 } from "@/lib/utils/title-ratings";
@@ -774,9 +775,7 @@ export function titleTableRatingColumnValue(
     return "—";
   }
   if (key === "ratingScryer") {
-    return typeof ratings.rating === "number" && Number.isFinite(ratings.rating)
-      ? compactRatingNumber(ratings.rating)
-      : "—";
+    return combinedRatingLabel(ratings.rating) ?? "—";
   }
   const definition = RATING_COLUMN_DEFINITIONS[key];
   if (!definition) {

@@ -10,6 +10,7 @@ import type {
   RequestShaping,
   RequestVote,
 } from "@/lib/types/request-rule-sets";
+import type { MediaRequestRecord } from "@/lib/types/titles";
 import {
   MONITOR_TYPE_LABEL_KEYS,
   defaultMonitorTypesForFacet,
@@ -597,17 +598,21 @@ export type RequestLeaseBadge =
   | { variant: "expired" }
   | { variant: "released" };
 
+/// Null for a request that was declined or cancelled without asking for a
+/// window: nothing is kept, so "forever" would say the opposite.
 export function requestLeaseBadge(request: {
+  status: MediaRequestRecord["status"];
   requestedLeaseDays?: number | null;
   approvedLeaseDays?: number | null;
   lease?: MediaRequestLeaseRecord | null;
-}): RequestLeaseBadge {
+}): RequestLeaseBadge | null {
   const lease = request.lease ?? null;
   if (!lease) {
     const days = request.requestedLeaseDays ?? null;
-    return days === null || days <= 0
-      ? { variant: "forever" }
-      : { variant: "requested", days };
+    if (days !== null && days > 0) return { variant: "requested", days };
+    return request.status === "REJECTED" || request.status === "CANCELED"
+      ? null
+      : { variant: "forever" };
   }
 
   const days = lease.approvedDays ?? lease.requestedDays ?? null;

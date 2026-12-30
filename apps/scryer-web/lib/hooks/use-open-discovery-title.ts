@@ -13,6 +13,10 @@ import {
   discoveryLookUpFacet,
   discoveryTitlePath,
 } from "@/lib/utils/discovery-target-keys";
+import {
+  openedRequestLocationState,
+  type OwnRequestState,
+} from "@/lib/utils/own-request-state";
 
 /**
  * Opens a title outside the library in the discovery title panel. Discovery
@@ -20,7 +24,8 @@ import {
  * one of its ids, so the keys are looked up first, one at a time, when asked.
  * Only when none of them is held is the title read from the metadata gateway.
  * A title neither knows leaves the user where they are, with a notice.
- * `onOpen` runs just before the page changes.
+ * `onOpen` runs just before the page changes. `requestState` is how the request
+ * the title is opened from stands, for the panel to show.
  */
 export function useOpenDiscoveryTitle() {
   const client = useClient();
@@ -41,6 +46,7 @@ export function useOpenDiscoveryTitle() {
       facet: Facet,
       targetKeys: readonly string[],
       onOpen?: () => void,
+      requestState?: OwnRequestState | null,
     ): Promise<void> => {
       const ask = ++latest.current;
       const asks = [
@@ -71,7 +77,17 @@ export function useOpenDiscoveryTitle() {
         if (!item || (facet === "ANIME" && discoveryItemFacet(item) !== facet))
           continue;
         onOpen?.();
-        void navigate(discoveryTitlePath(item.targetKey));
+        void navigate(
+          discoveryTitlePath(item.targetKey),
+          requestState
+            ? {
+                state: openedRequestLocationState({
+                  targetKey: item.targetKey,
+                  state: requestState,
+                }),
+              }
+            : undefined,
+        );
         return;
       }
       setGlobalStatus(t("discovery.panel.titleUnavailable"), {

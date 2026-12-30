@@ -13015,7 +13015,7 @@ const pl: LocaleDictionary = {
     "Wysłanie tego przykładowego zgłoszenia spowodowałoby jego odrzucenie.",
   "settings.requestPreviewReportMarkBad":
     "Wysłanie tego przykładowego zgłoszenia oznaczyłoby plik jako zły. Żądane usunięcie i wyszukiwanie nadal czekałyby na administratora.",
-  "requests.preflightReason": "Przyczyna: {{reason}}.",
+  "requests.preflightReason": "Przyczyna: {{reason}}",
   "requests.preflightMetadataPartial":
     "Scryer nie mógł odczytać wszystkiego o tym tytule, więc zdecyduje osoba.",
   "requests.leaseForever": "Zachowany na zawsze",

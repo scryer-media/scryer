@@ -20,6 +20,7 @@ import {
   TvdbMovieExternalLink,
   TvdbSeriesExternalLink,
 } from "@/components/common/external-media-links";
+import { OwnRequestBadge } from "@/components/common/own-request-badge";
 import { HorizontalRailScrollGroup } from "@/components/common/horizontal-scroll-fade";
 import { TitlePosterSlot } from "@/components/title-poster-slot";
 import { Button } from "@/components/ui/button";
@@ -51,6 +52,7 @@ import {
   discoveryTopReasonKey,
 } from "@/lib/utils/discovery-display";
 import { cn } from "@/lib/utils";
+import type { OwnRequestState } from "@/lib/utils/own-request-state";
 import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
 import { formatRuntimeLabel } from "@/lib/utils/runtime-label";
 import { titleCastOriginalCredits } from "@/lib/utils/title-cast";
@@ -73,6 +75,8 @@ type Props = {
   subject: DiscoveryPanelSubject;
   /** The subject's type, as its card words it. */
   typeLabel: string | null;
+  /** How the request for the title stands, when there is one to tell of. */
+  requestState: OwnRequestState | null;
   canAdd: boolean;
   canRequest: boolean;
   onAction: () => void;
@@ -119,6 +123,7 @@ function LoadingStrip({ title }: { title: string }) {
 export function DiscoveryTitlePanel({
   subject,
   typeLabel,
+  requestState,
   canAdd,
   canRequest,
   onAction,
@@ -173,9 +178,9 @@ export function DiscoveryTitlePanel({
     ),
   ].slice(0, 4);
   const statusLabel = localizedTitleStatus(t, facts?.status);
+  const studio = facts?.studioOrNetwork?.trim() || null;
   const mutedFacts = [
     formatRuntimeLabel(facts?.runtimeMinutes),
-    facts?.studioOrNetwork?.trim() || null,
     facts?.seasonCount
       ? t("discovery.panel.seasonCount", { count: facts.seasonCount })
       : null,
@@ -251,6 +256,11 @@ export function DiscoveryTitlePanel({
                     <Check className="h-3.5 w-3.5" />
                     {t("discovery.panel.inLibrary")}
                   </span>
+                ) : requestState ? (
+                  <OwnRequestBadge
+                    state={requestState}
+                    className="h-6 rounded-[7px] px-2.5 text-[11px]"
+                  />
                 ) : null}
                 {typeLabel ? (
                   <span className="inline-flex h-6 items-center rounded-[7px] bg-[rgba(var(--scry-accent-rgb),0.15)] px-2.5 text-[11px] font-semibold text-[var(--scry-accent-text)]">
@@ -262,10 +272,20 @@ export function DiscoveryTitlePanel({
                     {statusLabel}
                   </span>
                 ) : null}
+                {studio ? (
+                  <ActionTooltip content={studio}>
+                    <span
+                      tabIndex={0}
+                      className="block h-6 max-w-[12rem] truncate rounded-[5px] text-[12px] font-medium leading-6 text-[var(--scry-muted2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)]"
+                    >
+                      {studio}
+                    </span>
+                  </ActionTooltip>
+                ) : null}
                 {mutedFacts.map((fact, index) => (
                   <span
                     key={`${index}-${fact}`}
-                    className="inline-flex h-6 max-w-[12rem] items-center truncate text-[12px] font-medium text-[var(--scry-muted2)]"
+                    className="inline-flex h-6 items-center text-[12px] font-medium text-[var(--scry-muted2)]"
                   >
                     {fact}
                   </span>

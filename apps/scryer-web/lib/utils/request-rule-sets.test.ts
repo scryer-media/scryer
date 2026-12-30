@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
+import { readdirSync } from "node:fs";
+
 import en from "../i18n/locales/en.ts";
 import {
   REQUEST_FALLBACKS,
@@ -18,6 +20,7 @@ import {
   requestDecisionOutcomeText,
   requestFallbackText,
   requestHoldReasonText,
+  requestLeaseBadge,
   requestReasonsText,
   requestVoteLabelKey,
   requestDeclaredActionEntries,
@@ -26,6 +29,33 @@ import {
   requestShapingEntries,
   titleClaimStateLabelKey,
 } from "./request-rule-sets.ts";
+
+test("a reason that is a sentence ends with one full stop in every language", async () => {
+  const locales = readdirSync(
+    new URL("../i18n/locales/", import.meta.url),
+  ).filter((file) => file.endsWith(".ts"));
+  assert.ok(locales.length >= 25);
+  for (const file of locales) {
+    const { default: dictionary } = (await import(
+      `../i18n/locales/${file}`
+    )) as { default: Record<string, string> };
+    for (const fallback of REQUEST_FALLBACKS) {
+      const reason = requestFallbackText(
+        { fallback, fallbackReason: null },
+        (key) => dictionary[key] ?? key,
+      );
+      const line = dictionary["requests.preflightReason"]?.replace(
+        "{{reason}}",
+        reason ?? "",
+      );
+      assert.doesNotMatch(
+        line ?? "..",
+        /[.。]\s*[.。]$/u,
+        `${file} ${fallback}`,
+      );
+    }
+  }
+});
 
 test("a matcher reading requester fields raises the permission hint", () => {
   assert.equal(
@@ -479,4 +509,19 @@ test("monitoring values are spelled the way the request fact reports them", asyn
       "none",
     ],
   );
+});
+
+test("a request that keeps nothing is not shown as kept forever", () => {
+  for (const status of ["REJECTED", "CANCELED"] as const) {
+    assert.equal(requestLeaseBadge({ status, requestedLeaseDays: null }), null);
+    assert.deepEqual(requestLeaseBadge({ status, requestedLeaseDays: 30 }), {
+      variant: "requested",
+      days: 30,
+    });
+  }
+  for (const status of ["PENDING", "APPROVED"] as const) {
+    assert.deepEqual(requestLeaseBadge({ status, requestedLeaseDays: null }), {
+      variant: "forever",
+    });
+  }
 });
