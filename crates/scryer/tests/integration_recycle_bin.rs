@@ -2411,7 +2411,7 @@ async fn restoring_root_equal_manifest_is_refused_and_entry_remains() {
 }
 
 #[tokio::test]
-async fn disabled_recycle_bin_paths_are_inert_and_direct_delete_new_files() {
+async fn disabled_recycle_bin_manages_existing_entries_and_direct_deletes_new_files() {
     let ctx = TestContext::new().await;
     seed_recycle_bin_setting_definition(&ctx).await;
     let root = tempfile::tempdir().expect("library root");
@@ -2426,27 +2426,37 @@ async fn disabled_recycle_bin_paths_are_inert_and_direct_delete_new_files() {
         .await
         .expect("disable recycle bin");
 
+    // A bin that is switched off still holds what was recycled before: the
+    // operator can see it and clear it.
     let items = ctx
         .app
         .list_recycled_items(&manager, None)
         .await
-        .expect("disabled list is inert");
-    assert!(items.is_empty());
+        .expect("list a switched-off bin");
+    assert_eq!(items.len(), 1);
     assert_eq!(
         ctx.app
             .empty_recycle_bin(&manager, None)
             .await
-            .expect("disabled empty is inert"),
-        0
+            .expect("empty a switched-off bin"),
+        1
+    );
+    assert!(
+        ctx.app
+            .list_recycled_items(&manager, None)
+            .await
+            .expect("list after empty")
+            .is_empty()
     );
     assert!(
         ctx.app
             .restore_recycled_item(&manager, &entry_id)
             .await
             .is_err(),
-        "disabled restore should not traverse stored entries"
+        "an entry that was emptied is gone"
     );
 
+    // Nothing new goes into a bin that is switched off.
     let new_source = root.path().join("new-delete.mkv");
     std::fs::write(&new_source, b"delete directly").expect("write new source");
     let config = ctx
