@@ -20,7 +20,6 @@ import {
 } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { SingleSelectField } from "@/components/ui/select";
-import { ActionTooltip } from "@/components/ui/tooltip";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useSessionUser, type AuthUser } from "@/lib/hooks/use-auth";
 import {
@@ -487,7 +486,7 @@ function FollowListDialogBody({
           >
             {modes.map((mode) => {
               const selectable = isListModeSelectable(mode);
-              const option = (
+              return (
                 <label
                   key={mode}
                   htmlFor={`${ID}-mode-${mode.toLowerCase()}`}
@@ -504,18 +503,15 @@ function FollowListDialogBody({
                       {t(listModeLabelKey(mode))}
                     </span>
                   </span>
+                  {selectable ? null : (
+                    <span
+                      id={`${ID}-mode-${mode.toLowerCase()}-reason`}
+                      className="text-xs text-[var(--scry-muted)]"
+                    >
+                      {t("lists.mode.discoverUnavailable")}
+                    </span>
+                  )}
                 </label>
-              );
-              return selectable ? (
-                option
-              ) : (
-                <ActionTooltip
-                  key={mode}
-                  content={t("lists.mode.discoverUnavailable")}
-                  wrapperClassName="flex"
-                >
-                  {option}
-                </ActionTooltip>
               );
             })}
           </RadioGroup>
