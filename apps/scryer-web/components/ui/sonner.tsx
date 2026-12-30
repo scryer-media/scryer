@@ -45,15 +45,18 @@ const MODAL_HEADER_SELECTOR =
   '[data-slot="dialog-header"], [data-slot="sheet-header"]';
 const MODAL_CLOSE_SELECTOR =
   ':scope > [data-slot="dialog-close"], :scope > [data-slot="sheet-close"]';
+// A row of buttons a sheet keeps right under its header.
+const MODAL_ACTIONS_SELECTOR = '[data-slot="sheet-actions"]';
 
 /**
- * The lower edge of a modal's first header and its corner close button,
- * whichever is lower, if it has them.
+ * The lower edge of a modal's first header, its corner close button and the
+ * row of actions under the header, whichever is lowest, if it has them.
  */
 function modalHeaderBottom(modal: HTMLElement): number | null {
   const edges = [
     modal.querySelector<HTMLElement>(MODAL_HEADER_SELECTOR),
     modal.querySelector<HTMLElement>(MODAL_CLOSE_SELECTOR),
+    modal.querySelector<HTMLElement>(MODAL_ACTIONS_SELECTOR),
   ]
     .filter((element): element is HTMLElement => element !== null)
     .map((element) => element.getBoundingClientRect().bottom);
