@@ -1038,6 +1038,10 @@ export function MobileSearchOverlay({
         </div>
         {loading ? (
           <SearchSectionLoading compact label={t("label.loading")} />
+        ) : activeFilters.includes(facet) ? (
+          <div className="grid grid-cols-[repeat(auto-fill,124px)] justify-around gap-3 pb-1">
+            {visibleItems.map((result) => renderMetadataItem(result, facet))}
+          </div>
         ) : (
           <HorizontalRail
             className="flex gap-3 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
