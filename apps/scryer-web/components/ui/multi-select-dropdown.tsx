@@ -78,6 +78,8 @@ const MultiSelectOptionRow = React.memo(function MultiSelectOptionRow({
           optionLabelClassName,
         )}
         label={option.label}
+        description={option.description}
+        descriptionClassName="text-xs"
       />
     </div>
   );
