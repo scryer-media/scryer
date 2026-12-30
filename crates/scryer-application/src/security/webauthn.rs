@@ -976,6 +976,8 @@ impl AppUseCase {
         let password_change_required = verification.login_method
             == LoginVerificationMethod::LocalPassword
             && user.password_change_required;
+        self.sign_in_let_through(&user.id, verification.login_method)
+            .await?;
         let mut user = user;
         crate::identity::mark_signed_in_with(&mut user, verification.login_method);
         Ok((

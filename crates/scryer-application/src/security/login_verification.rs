@@ -18,6 +18,46 @@ impl AppUseCase {
         legacy_totp_code: Option<&str>,
         expected_auth_session_version: Option<&Option<String>>,
     ) -> AppResult<LoginVerificationRequirement> {
+        let requirement = self
+            .login_verification_requirement_inner(
+                user,
+                login_method,
+                policy_requires_mfa,
+                persist_session,
+                legacy_totp_code,
+                expected_auth_session_version,
+            )
+            .await?;
+        if matches!(requirement, LoginVerificationRequirement::Satisfied(_)) {
+            self.sign_in_let_through(&user.id, login_method).await?;
+        }
+        Ok(requirement)
+    }
+
+    /// A sign-in with `method` owes nothing more: what it was waiting to
+    /// change is written now. Only a single sign-on sign-in has anything.
+    pub(crate) async fn sign_in_let_through(
+        &self,
+        user_id: &str,
+        method: LoginVerificationMethod,
+    ) -> AppResult<()> {
+        match method {
+            LoginVerificationMethod::Oidc => self.apply_pending_oidc_group_sync(user_id).await,
+            LoginVerificationMethod::LocalPassword
+            | LoginVerificationMethod::Jellyfin
+            | LoginVerificationMethod::Emby => Ok(()),
+        }
+    }
+
+    async fn login_verification_requirement_inner(
+        &self,
+        user: &scryer_domain::User,
+        login_method: LoginVerificationMethod,
+        policy_requires_mfa: bool,
+        persist_session: bool,
+        legacy_totp_code: Option<&str>,
+        expected_auth_session_version: Option<&Option<String>>,
+    ) -> AppResult<LoginVerificationRequirement> {
         self.cleanup_expired_login_verification_challenges().await?;
         let factors = self.user_auth_factor_status(&user.id).await?;
         let current_auth_session_version = self
@@ -196,6 +236,8 @@ impl AppUseCase {
         let password_change_required = consumed.login_method
             == LoginVerificationMethod::LocalPassword
             && user.password_change_required;
+        self.sign_in_let_through(&user.id, consumed.login_method)
+            .await?;
         let mut user = user;
         crate::identity::mark_signed_in_with(&mut user, consumed.login_method);
         Ok((

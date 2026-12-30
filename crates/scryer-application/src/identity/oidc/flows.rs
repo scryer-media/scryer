@@ -28,6 +28,12 @@ pub const TICKET_TTL_SECS: i64 = 2 * 60;
 pub const CODE_TTL_SECS: i64 = 2 * 60;
 /// The most tickets, or one-time codes, held at once.
 pub const MAX_PENDING_CODES: usize = 1_024;
+/// How long the group memberships a sign-in asks for wait for it to be let
+/// through, in seconds: the code, a second-factor prompt, a first enrollment.
+/// One that runs out changes nothing; the next sign-in asks again.
+pub const GROUP_SYNC_TTL_SECS: i64 = 30 * 60;
+/// The most users with group memberships waiting at once.
+pub const MAX_PENDING_GROUP_SYNCS: usize = 16_384;
 /// The most accepted logout token ids remembered at once.
 pub const MAX_SEEN_LOGOUT_TOKENS: usize = 4_096;
 
@@ -87,6 +93,21 @@ pub(crate) enum CodeOutcome {
     },
 }
 
+/// The group memberships a verified identity asks for. Kept from the
+/// provider's callback until the sign-in is let through, so that signing in
+/// at the provider alone changes nobody's permissions.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct PendingGroupSync {
+    pub provider_id: String,
+    /// The provider settings the identity was verified under.
+    pub provider_version: String,
+    /// The groups the claim maps to. `None` leaves the provider's
+    /// memberships as they are.
+    pub group_ids: Option<Vec<String>>,
+    /// Starting groups of a user this sign-in added.
+    pub add_manual_group_ids: Vec<String>,
+}
+
 struct Expiring<T> {
     value: T,
     expires_at: i64,
@@ -98,6 +119,8 @@ struct State {
     weaver_links: HashMap<String, PendingWeaverLink>,
     tickets: HashMap<String, Expiring<OidcFlowPurpose>>,
     codes: HashMap<String, Expiring<CodeOutcome>>,
+    /// By user: the newest sign-in's memberships replace an older one's.
+    group_syncs: HashMap<String, Expiring<PendingGroupSync>>,
     seen_logout_tokens: HashMap<(String, String), i64>,
 }
 
@@ -283,6 +306,38 @@ impl OidcRuntime {
         (entry.expires_at > now).then_some(entry.value)
     }
 
+    /// Replaces what waits for `user_id` with `sync`, or with nothing: the
+    /// newest verified identity is the only one that counts.
+    pub(crate) fn keep_group_sync(
+        &self,
+        user_id: &str,
+        sync: Option<PendingGroupSync>,
+        now: i64,
+    ) -> Result<(), KeepRefusal> {
+        let mut state = self.state();
+        state.group_syncs.remove(user_id);
+        let Some(sync) = sync else {
+            return Ok(());
+        };
+        state.group_syncs.retain(|_, entry| entry.expires_at > now);
+        if state.group_syncs.len() >= MAX_PENDING_GROUP_SYNCS {
+            return Err(KeepRefusal::Full);
+        }
+        state.group_syncs.insert(
+            user_id.to_string(),
+            Expiring {
+                value: sync,
+                expires_at: now + GROUP_SYNC_TTL_SECS,
+            },
+        );
+        Ok(())
+    }
+
+    pub(crate) fn take_group_sync(&self, user_id: &str, now: i64) -> Option<PendingGroupSync> {
+        let entry = self.state().group_syncs.remove(user_id)?;
+        (entry.expires_at > now).then_some(entry.value)
+    }
+
     /// Records a logout token id until `remember_until`. Refuses one already
     /// recorded, and refuses when the store is full of ids still in force.
     pub(crate) fn remember_logout_token(
@@ -335,6 +390,41 @@ mod tests {
 
         runtime.keep_code("b".into(), outcome, 100).unwrap();
         assert!(runtime.take_code("b", 100 + CODE_TTL_SECS).is_none());
+    }
+
+    #[test]
+    fn waiting_group_memberships_are_the_newest_taken_once_and_expire() {
+        let runtime = OidcRuntime::default();
+        let sync = |group: &str| PendingGroupSync {
+            provider_id: "p".into(),
+            provider_version: "v".into(),
+            group_ids: Some(vec![group.to_string()]),
+            add_manual_group_ids: Vec::new(),
+        };
+        runtime
+            .keep_group_sync("u", Some(sync("old")), 100)
+            .unwrap();
+        runtime
+            .keep_group_sync("u", Some(sync("new")), 101)
+            .unwrap();
+        assert_eq!(runtime.take_group_sync("u", 102), Some(sync("new")));
+        assert!(runtime.take_group_sync("u", 102).is_none());
+
+        // A sign-in that asks for nothing drops what an older one asked for.
+        runtime
+            .keep_group_sync("u", Some(sync("old")), 100)
+            .unwrap();
+        runtime.keep_group_sync("u", None, 101).unwrap();
+        assert!(runtime.take_group_sync("u", 102).is_none());
+
+        runtime
+            .keep_group_sync("u", Some(sync("late")), 100)
+            .unwrap();
+        assert!(
+            runtime
+                .take_group_sync("u", 100 + GROUP_SYNC_TTL_SECS)
+                .is_none()
+        );
     }
 
     #[test]

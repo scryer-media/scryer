@@ -181,6 +181,9 @@ impl AppUseCase {
         let complete = self
             .totp_enrollment_complete_inner(actor, challenge_id, code)
             .await?;
+        // The session that enrolls does not say how it signed in. Only a
+        // sign-in at the provider leaves anything waiting for this user.
+        self.apply_pending_oidc_group_sync(&actor.id).await?;
         Ok(complete)
     }
 
