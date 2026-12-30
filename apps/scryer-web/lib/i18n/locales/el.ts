@@ -9598,6 +9598,12 @@ const el: LocaleDictionary = {
   "settings.sub.profileDeleted": "Το προφίλ {{name}} διαγράφηκε.",
   "settings.sub.profileDeleteConfirm":
     "Διαγραφή του προφίλ υποτίτλων {{name}};",
+  "settings.sub.profileDeleteDescription":
+    "Ένα προφίλ που χρησιμοποιείται ακόμη από βιβλιοθήκη ή τίτλο δεν μπορεί να διαγραφεί.",
+  "settings.sub.profileInUseByLibrary":
+    "Η βιβλιοθήκη {{library}} χρησιμοποιεί αυτό το προφίλ υποτίτλων. Επιλέξτε πρώτα άλλο προφίλ για αυτήν.",
+  "settings.sub.profileInUseByTitle":
+    "Ο τίτλος {{title}} χρησιμοποιεί αυτό το προφίλ υποτίτλων. Επιλέξτε πρώτα άλλο προφίλ για αυτόν.",
   "settings.sub.libraryProfileSaved":
     "Το προφίλ υποτίτλων για {{library}} ενημερώθηκε.",
   "settings.sub.removeLanguageRow": "Αφαίρεση αυτής της γραμμής",

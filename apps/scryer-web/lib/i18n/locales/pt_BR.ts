@@ -9465,6 +9465,12 @@ const pt_BR: LocaleDictionary = {
   "settings.sub.profileSaved": "Perfil {{name}} salvo.",
   "settings.sub.profileDeleted": "Perfil {{name}} excluído.",
   "settings.sub.profileDeleteConfirm": "Excluir o perfil de legendas {{name}}?",
+  "settings.sub.profileDeleteDescription":
+    "Um perfil ainda usado por uma biblioteca ou um título não pode ser excluído.",
+  "settings.sub.profileInUseByLibrary":
+    "A biblioteca {{library}} usa este perfil de legendas. Escolha antes outro perfil para ela.",
+  "settings.sub.profileInUseByTitle":
+    "O título {{title}} usa este perfil de legendas. Escolha antes outro perfil para ele.",
   "settings.sub.libraryProfileSaved":
     "Perfil de legendas de {{library}} atualizado.",
   "settings.sub.removeLanguageRow": "Remover esta linha",

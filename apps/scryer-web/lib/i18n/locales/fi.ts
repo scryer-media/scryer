@@ -9374,6 +9374,12 @@ const fi: LocaleDictionary = {
   "settings.sub.profileDeleted": "Profiili {{name}} poistettu.",
   "settings.sub.profileDeleteConfirm":
     "Poistetaanko tekstitysprofiili {{name}}?",
+  "settings.sub.profileDeleteDescription":
+    "Profiilia, jota jokin kirjasto tai nimike vielä käyttää, ei voi poistaa.",
+  "settings.sub.profileInUseByLibrary":
+    "Kirjasto {{library}} käyttää tätä tekstitysprofiilia. Valitse sille ensin toinen profiili.",
+  "settings.sub.profileInUseByTitle":
+    "Nimike {{title}} käyttää tätä tekstitysprofiilia. Valitse sille ensin toinen profiili.",
   "settings.sub.libraryProfileSaved":
     "Kirjaston {{library}} tekstitysprofiili päivitetty.",
   "settings.sub.removeLanguageRow": "Poista tämä rivi",

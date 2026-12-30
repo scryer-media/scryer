@@ -9345,6 +9345,12 @@ const nl: LocaleDictionary = {
   "settings.sub.profileDeleted": "Profiel {{name}} verwijderd.",
   "settings.sub.profileDeleteConfirm":
     "Ondertitelprofiel {{name}} verwijderen?",
+  "settings.sub.profileDeleteDescription":
+    "Een profiel dat nog door een bibliotheek of titel wordt gebruikt, kan niet worden verwijderd.",
+  "settings.sub.profileInUseByLibrary":
+    "De bibliotheek {{library}} gebruikt dit ondertitelprofiel. Kies er eerst een ander profiel voor.",
+  "settings.sub.profileInUseByTitle":
+    "De titel {{title}} gebruikt dit ondertitelprofiel. Kies er eerst een ander profiel voor.",
   "settings.sub.libraryProfileSaved":
     "Ondertitelprofiel voor {{library}} bijgewerkt.",
   "settings.sub.removeLanguageRow": "Deze rij verwijderen",

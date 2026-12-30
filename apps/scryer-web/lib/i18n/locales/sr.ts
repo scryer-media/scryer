@@ -9393,6 +9393,12 @@ const sr: LocaleDictionary = {
   "settings.sub.profileSaved": "Профил {{name}} је сачуван.",
   "settings.sub.profileDeleted": "Профил {{name}} је обрисан.",
   "settings.sub.profileDeleteConfirm": "Обрисати профил титлова {{name}}?",
+  "settings.sub.profileDeleteDescription":
+    "Профил који библиотека или наслов још користи не може да се обрише.",
+  "settings.sub.profileInUseByLibrary":
+    "Библиотека {{library}} користи овај профил титлова. Прво изаберите други профил за њу.",
+  "settings.sub.profileInUseByTitle":
+    "Наслов {{title}} користи овај профил титлова. Прво изаберите други профил за њега.",
   "settings.sub.libraryProfileSaved":
     "Профил титлова за {{library}} је ажуриран.",
   "settings.sub.removeLanguageRow": "Уклони овај ред",

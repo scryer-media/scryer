@@ -9382,6 +9382,12 @@ const ja: LocaleDictionary = {
   "settings.sub.profileDeleted": "プロファイル {{name}} を削除しました。",
   "settings.sub.profileDeleteConfirm":
     "字幕プロファイル {{name}} を削除しますか?",
+  "settings.sub.profileDeleteDescription":
+    "ライブラリまたはタイトルがまだ使用しているプロファイルは削除できません。",
+  "settings.sub.profileInUseByLibrary":
+    "ライブラリ {{library}} がこの字幕プロファイルを使用しています。先に別のプロファイルを選択してください。",
+  "settings.sub.profileInUseByTitle":
+    "タイトル {{title}} がこの字幕プロファイルを使用しています。先に別のプロファイルを選択してください。",
   "settings.sub.libraryProfileSaved":
     "{{library}} の字幕プロファイルを更新しました。",
   "settings.sub.removeLanguageRow": "この行を削除",

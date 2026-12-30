@@ -1504,14 +1504,14 @@ impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
         Ok(deleted)
     }
 
-    async fn count_subtitle_profile_users(&self, profile_id: &str) -> AppResult<i64> {
-        let state = self.state();
-        Ok((state
-            .libraries
-            .values()
-            .filter(|id| *id == profile_id)
-            .count()
-            + state.titles.values().filter(|id| *id == profile_id).count()) as i64)
+    async fn first_title_of_subtitle_profile(&self, profile_id: &str) -> AppResult<Option<String>> {
+        Ok(self
+            .state()
+            .titles
+            .iter()
+            .filter(|(_, profile)| *profile == profile_id)
+            .map(|(title, _)| title.clone())
+            .min())
     }
 
     async fn list_library_subtitle_profiles(&self) -> AppResult<Vec<(String, String)>> {

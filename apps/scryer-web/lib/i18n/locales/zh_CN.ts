@@ -8358,6 +8358,12 @@ const zh_CN: LocaleDictionary = {
   "settings.sub.profileSaved": "已保存配置 {{name}}。",
   "settings.sub.profileDeleted": "已删除配置 {{name}}。",
   "settings.sub.profileDeleteConfirm": "删除字幕配置 {{name}}?",
+  "settings.sub.profileDeleteDescription":
+    "仍被媒体库或作品使用的配置无法删除。",
+  "settings.sub.profileInUseByLibrary":
+    "媒体库 {{library}} 正在使用此字幕配置。请先为它选择其他配置。",
+  "settings.sub.profileInUseByTitle":
+    "作品 {{title}} 正在使用此字幕配置。请先为它选择其他配置。",
   "settings.sub.libraryProfileSaved": "已更新 {{library}} 的字幕配置。",
   "settings.sub.removeLanguageRow": "移除此行",
   "settings.sub.countImageSubtitles": "计入内嵌图形字幕",

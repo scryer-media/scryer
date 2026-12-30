@@ -9228,6 +9228,12 @@ const en: LocaleDictionary = {
   "settings.sub.profileSaved": "Saved profile {{name}}.",
   "settings.sub.profileDeleted": "Deleted profile {{name}}.",
   "settings.sub.profileDeleteConfirm": "Delete the subtitle profile {{name}}?",
+  "settings.sub.profileDeleteDescription":
+    "A profile that a library or title still uses cannot be deleted.",
+  "settings.sub.profileInUseByLibrary":
+    "The library {{library}} uses this subtitle profile. Choose another profile for it first.",
+  "settings.sub.profileInUseByTitle":
+    "The title {{title}} uses this subtitle profile. Choose another profile for it first.",
   "settings.sub.libraryProfileSaved":
     "Updated the subtitle profile for {{library}}.",
   "settings.sub.removeLanguageRow": "Remove this row",

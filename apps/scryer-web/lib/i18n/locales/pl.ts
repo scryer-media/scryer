@@ -9488,6 +9488,12 @@ const pl: LocaleDictionary = {
   "settings.sub.profileSaved": "Zapisano profil {{name}}.",
   "settings.sub.profileDeleted": "Usunięto profil {{name}}.",
   "settings.sub.profileDeleteConfirm": "Usunąć profil napisów {{name}}?",
+  "settings.sub.profileDeleteDescription":
+    "Nie można usunąć profilu, którego nadal używa biblioteka lub tytuł.",
+  "settings.sub.profileInUseByLibrary":
+    "Biblioteka {{library}} używa tego profilu napisów. Najpierw wybierz dla niej inny profil.",
+  "settings.sub.profileInUseByTitle":
+    "Tytuł {{title}} używa tego profilu napisów. Najpierw wybierz dla niego inny profil.",
   "settings.sub.libraryProfileSaved":
     "Zaktualizowano profil napisów dla {{library}}.",
   "settings.sub.removeLanguageRow": "Usuń ten wiersz",

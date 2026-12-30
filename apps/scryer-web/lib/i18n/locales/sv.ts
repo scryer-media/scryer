@@ -9414,6 +9414,12 @@ const sv: LocaleDictionary = {
   "settings.sub.profileSaved": "Profilen {{name}} sparades.",
   "settings.sub.profileDeleted": "Profilen {{name}} togs bort.",
   "settings.sub.profileDeleteConfirm": "Ta bort undertextprofilen {{name}}?",
+  "settings.sub.profileDeleteDescription":
+    "En profil som ett bibliotek eller en titel fortfarande använder kan inte tas bort.",
+  "settings.sub.profileInUseByLibrary":
+    "Biblioteket {{library}} använder den här undertextprofilen. Välj först en annan profil för det.",
+  "settings.sub.profileInUseByTitle":
+    "Titeln {{title}} använder den här undertextprofilen. Välj först en annan profil för den.",
   "settings.sub.libraryProfileSaved":
     "Undertextprofilen för {{library}} uppdaterades.",
   "settings.sub.removeLanguageRow": "Ta bort raden",

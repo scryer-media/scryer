@@ -3747,6 +3747,30 @@ async fn the_missing_list_follows_profile_changes_and_a_profile_in_use_is_kept()
         Some((true, vec!["swe".to_string()]))
     );
 
+    // Used by a title: refused, with the title's name.
+    let movie_title = app
+        .services
+        .catalog
+        .titles
+        .get_by_id(&movie_title_id)
+        .await
+        .unwrap()
+        .unwrap();
+    let error = app
+        .delete_subtitle_profile(&fixture.admin, &profile.id)
+        .await
+        .expect_err("a profile a title uses is kept");
+    assert_eq!(
+        error
+            .validation_reason()
+            .and_then(crate::SubtitleReason::parse),
+        Some(crate::SubtitleReason::ProfileInUse)
+    );
+    assert_eq!(
+        error.refusal_facts(),
+        [crate::RefusalFact::new("titleName", movie_title.name)]
+    );
+
     // A library profile reaches the titles that have none of their own.
     app.set_library_subtitle_profile(
         &fixture.admin,
@@ -3758,7 +3782,15 @@ async fn the_missing_list_follows_profile_changes_and_a_profile_in_use_is_kept()
     app.settle_subtitle_missing().await.unwrap();
     assert_eq!(missing_row(app, &series_title_id, series).await, None);
 
-    // In use: refused, with its reason.
+    // Used by a library: refused, with the library's name.
+    let library = app
+        .services
+        .catalog
+        .libraries
+        .get_by_id(&fixture.series_library_id)
+        .await
+        .unwrap()
+        .unwrap();
     let error = app
         .delete_subtitle_profile(&fixture.admin, &profile.id)
         .await
@@ -3768,6 +3800,10 @@ async fn the_missing_list_follows_profile_changes_and_a_profile_in_use_is_kept()
             .validation_reason()
             .and_then(crate::SubtitleReason::parse),
         Some(crate::SubtitleReason::ProfileInUse)
+    );
+    assert_eq!(
+        error.refusal_facts(),
+        [crate::RefusalFact::new("libraryName", library.name)]
     );
     let error = app
         .delete_subtitle_profile(

@@ -345,18 +345,18 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
         Ok(deleted > 0)
     }
 
-    async fn count_subtitle_profile_users(&self, profile_id: &str) -> AppResult<i64> {
-        let row = SqlRuntime::fetch_optional(
+    async fn first_title_of_subtitle_profile(&self, profile_id: &str) -> AppResult<Option<String>> {
+        SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
-            "SELECT (SELECT COUNT(*) FROM library_subtitle_profiles WHERE profile_id = {})
-                  + (SELECT COUNT(*) FROM title_subtitle_profiles WHERE profile_id = {}) AS users",
-            &[
-                SqlArg::Text(profile_id.to_string()),
-                SqlArg::Text(profile_id.to_string()),
-            ],
+            "SELECT title_id FROM title_subtitle_profiles
+              WHERE profile_id = {}
+              ORDER BY title_id
+              LIMIT 1",
+            &[SqlArg::Text(profile_id.to_string())],
         )
-        .await?;
-        row.map_or(Ok(0), |row| row.i64("users"))
+        .await?
+        .map(|row| row.text("title_id"))
+        .transpose()
     }
 
     async fn list_library_subtitle_profiles(&self) -> AppResult<Vec<(String, String)>> {

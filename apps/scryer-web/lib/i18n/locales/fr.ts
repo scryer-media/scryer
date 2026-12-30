@@ -9537,6 +9537,12 @@ const fr: LocaleDictionary = {
   "settings.sub.profileDeleted": "Profil {{name}} supprimé.",
   "settings.sub.profileDeleteConfirm":
     "Supprimer le profil de sous-titres {{name}} ?",
+  "settings.sub.profileDeleteDescription":
+    "Un profil encore utilisé par une bibliothèque ou un titre ne peut pas être supprimé.",
+  "settings.sub.profileInUseByLibrary":
+    "La bibliothèque {{library}} utilise ce profil de sous-titres. Choisissez d'abord un autre profil pour elle.",
+  "settings.sub.profileInUseByTitle":
+    "Le titre {{title}} utilise ce profil de sous-titres. Choisissez d'abord un autre profil pour lui.",
   "settings.sub.libraryProfileSaved":
     "Profil de sous-titres de {{library}} mis à jour.",
   "settings.sub.removeLanguageRow": "Retirer cette ligne",

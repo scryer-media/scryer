@@ -9407,6 +9407,12 @@ const nb: LocaleDictionary = {
   "settings.sub.profileSaved": "Profilen {{name}} er lagret.",
   "settings.sub.profileDeleted": "Profilen {{name}} er slettet.",
   "settings.sub.profileDeleteConfirm": "Slette undertekstprofilen {{name}}?",
+  "settings.sub.profileDeleteDescription":
+    "En profil som et bibliotek eller en tittel fortsatt bruker, kan ikke slettes.",
+  "settings.sub.profileInUseByLibrary":
+    "Biblioteket {{library}} bruker denne undertekstprofilen. Velg først en annen profil for det.",
+  "settings.sub.profileInUseByTitle":
+    "Tittelen {{title}} bruker denne undertekstprofilen. Velg først en annen profil for den.",
   "settings.sub.libraryProfileSaved":
     "Undertekstprofilen for {{library}} er oppdatert.",
   "settings.sub.removeLanguageRow": "Fjern denne raden",

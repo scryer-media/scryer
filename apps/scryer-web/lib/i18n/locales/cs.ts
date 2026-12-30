@@ -6156,6 +6156,12 @@ const cs: LocaleDictionary = {
   "settings.sub.profileSaved": "Profil {{name}} uložen.",
   "settings.sub.profileDeleted": "Profil {{name}} smazán.",
   "settings.sub.profileDeleteConfirm": "Smazat profil titulků {{name}}?",
+  "settings.sub.profileDeleteDescription":
+    "Profil, který ještě používá knihovna nebo titul, nelze smazat.",
+  "settings.sub.profileInUseByLibrary":
+    "Tento profil titulků používá knihovna {{library}}. Nejprve pro ni vyberte jiný profil.",
+  "settings.sub.profileInUseByTitle":
+    "Tento profil titulků používá titul {{title}}. Nejprve pro něj vyberte jiný profil.",
   "settings.sub.libraryProfileSaved":
     "Profil titulků pro {{library}} byl aktualizován.",
   "settings.sub.removeLanguageRow": "Odebrat tento řádek",

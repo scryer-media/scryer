@@ -3330,6 +3330,12 @@ const ru: LocaleDictionary = {
   "settings.sub.profileSaved": "Профиль {{name}} сохранён.",
   "settings.sub.profileDeleted": "Профиль {{name}} удалён.",
   "settings.sub.profileDeleteConfirm": "Удалить профиль субтитров {{name}}?",
+  "settings.sub.profileDeleteDescription":
+    "Профиль, который ещё использует библиотека или тайтл, нельзя удалить.",
+  "settings.sub.profileInUseByLibrary":
+    "Библиотека {{library}} использует этот профиль субтитров. Сначала выберите для неё другой профиль.",
+  "settings.sub.profileInUseByTitle":
+    "Тайтл {{title}} использует этот профиль субтитров. Сначала выберите для него другой профиль.",
   "settings.sub.libraryProfileSaved":
     "Профиль субтитров для {{library}} обновлён.",
   "settings.sub.removeLanguageRow": "Удалить эту строку",

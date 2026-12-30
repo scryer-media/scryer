@@ -9167,6 +9167,12 @@ const ko: LocaleDictionary = {
   "settings.sub.profileSaved": "프로필 {{name}}을(를) 저장했습니다.",
   "settings.sub.profileDeleted": "프로필 {{name}}을(를) 삭제했습니다.",
   "settings.sub.profileDeleteConfirm": "자막 프로필 {{name}}을(를) 삭제할까요?",
+  "settings.sub.profileDeleteDescription":
+    "라이브러리나 타이틀이 아직 사용 중인 프로필은 삭제할 수 없습니다.",
+  "settings.sub.profileInUseByLibrary":
+    "{{library}} 라이브러리에서 이 자막 프로필을 사용하고 있습니다. 먼저 다른 프로필을 선택하세요.",
+  "settings.sub.profileInUseByTitle":
+    "{{title}} 타이틀에서 이 자막 프로필을 사용하고 있습니다. 먼저 다른 프로필을 선택하세요.",
   "settings.sub.libraryProfileSaved":
     "{{library}}의 자막 프로필을 업데이트했습니다.",
   "settings.sub.removeLanguageRow": "이 행 제거",

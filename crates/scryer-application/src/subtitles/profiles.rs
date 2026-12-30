@@ -17,6 +17,11 @@ use scryer_domain::SubtitleDownload;
 /// never deleted.
 pub const DEFAULT_SUBTITLE_PROFILE_ID: &str = "default";
 
+/// The library that uses a profile whose deletion is refused.
+pub const SUBTITLE_PROFILE_LIBRARY_NAME_FACT: &str = "libraryName";
+/// The title that uses a profile whose deletion is refused.
+pub const SUBTITLE_PROFILE_TITLE_NAME_FACT: &str = "titleName";
+
 /// When a wanted language depends on the languages of the file's audio.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -529,7 +534,8 @@ impl AppUseCase {
     }
 
     /// Delete a profile no library or title names. One in use is refused
-    /// with `SUBTITLES_PROFILE_IN_USE`, and the default with
+    /// with `SUBTITLES_PROFILE_IN_USE` and the name of a library or title
+    /// that uses it, and the default with
     /// `SUBTITLES_PROFILE_DEFAULT_NOT_DELETABLE`.
     pub async fn delete_subtitle_profile(&self, actor: &User, profile_id: &str) -> AppResult<()> {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
@@ -541,12 +547,8 @@ impl AppUseCase {
             ));
         }
         let repo = &self.services.workflow.subtitle_wanted;
-        if repo.count_subtitle_profile_users(profile_id).await? > 0 {
-            return Err(profile_refusal(
-                crate::SubtitleReason::ProfileInUse,
-                "a library or title uses this subtitle language profile",
-            ));
-        }
+        self.ensure_subtitle_profile_unused(actor, profile_id)
+            .await?;
         if !repo.delete_subtitle_profile(profile_id).await? {
             return Err(profile_not_found());
         }
@@ -557,6 +559,56 @@ impl AppUseCase {
         )
         .await;
         Ok(())
+    }
+
+    /// Refuse a profile a library or title names, with the name of the first
+    /// one found. A title the actor may not view is left unnamed.
+    async fn ensure_subtitle_profile_unused(
+        &self,
+        actor: &User,
+        profile_id: &str,
+    ) -> AppResult<()> {
+        let repo = &self.services.workflow.subtitle_wanted;
+        let catalog = &self.services.catalog;
+        let user = if let Some((library_id, _)) = repo
+            .list_libraries_of_subtitle_profiles(&[profile_id.to_string()])
+            .await?
+            .into_iter()
+            .next()
+        {
+            catalog
+                .libraries
+                .get_by_id(&library_id)
+                .await?
+                .map(|library| {
+                    crate::RefusalFact::new(SUBTITLE_PROFILE_LIBRARY_NAME_FACT, library.name)
+                })
+        } else if let Some(title_id) = repo.first_title_of_subtitle_profile(profile_id).await? {
+            match catalog.titles.get_by_id(&title_id).await? {
+                Some(title)
+                    if self
+                        .has_library_permission(
+                            actor,
+                            &title.library_id,
+                            scryer_domain::LibraryPermission::View,
+                        )
+                        .await? =>
+                {
+                    Some(crate::RefusalFact::new(
+                        SUBTITLE_PROFILE_TITLE_NAME_FACT,
+                        title.name,
+                    ))
+                }
+                _ => None,
+            }
+        } else {
+            return Ok(());
+        };
+        Err(AppError::validation_refused_with_facts(
+            crate::SubtitleReason::ProfileInUse,
+            "a library or title uses this subtitle language profile",
+            user.into_iter().collect(),
+        ))
     }
 
     async fn require_existing_subtitle_profile(&self, profile_id: Option<&str>) -> AppResult<()> {

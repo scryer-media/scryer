@@ -9574,6 +9574,12 @@ const ro: LocaleDictionary = {
   "settings.sub.profileDeleted": "Profilul {{name}} a fost șters.",
   "settings.sub.profileDeleteConfirm":
     "Ștergi profilul de subtitrări {{name}}?",
+  "settings.sub.profileDeleteDescription":
+    "Un profil folosit încă de o bibliotecă sau de un titlu nu poate fi șters.",
+  "settings.sub.profileInUseByLibrary":
+    "Biblioteca {{library}} folosește acest profil de subtitrări. Alegeți mai întâi alt profil pentru ea.",
+  "settings.sub.profileInUseByTitle":
+    "Titlul {{title}} folosește acest profil de subtitrări. Alegeți mai întâi alt profil pentru el.",
   "settings.sub.libraryProfileSaved":
     "Profilul de subtitrări pentru {{library}} a fost actualizat.",
   "settings.sub.removeLanguageRow": "Elimină acest rând",

@@ -9245,6 +9245,12 @@ const tr: LocaleDictionary = {
   "settings.sub.profileSaved": "{{name}} profili kaydedildi.",
   "settings.sub.profileDeleted": "{{name}} profili silindi.",
   "settings.sub.profileDeleteConfirm": "{{name}} altyazı profili silinsin mi?",
+  "settings.sub.profileDeleteDescription":
+    "Bir kitaplığın veya başlığın hâlâ kullandığı profil silinemez.",
+  "settings.sub.profileInUseByLibrary":
+    "{{library}} kitaplığı bu altyazı profilini kullanıyor. Önce onun için başka bir profil seçin.",
+  "settings.sub.profileInUseByTitle":
+    "{{title}} başlığı bu altyazı profilini kullanıyor. Önce onun için başka bir profil seçin.",
   "settings.sub.libraryProfileSaved":
     "{{library}} için altyazı profili güncellendi.",
   "settings.sub.removeLanguageRow": "Bu satırı kaldır",

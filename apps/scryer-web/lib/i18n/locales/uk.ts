@@ -9402,6 +9402,12 @@ const uk: LocaleDictionary = {
   "settings.sub.profileSaved": "Профіль {{name}} збережено.",
   "settings.sub.profileDeleted": "Профіль {{name}} видалено.",
   "settings.sub.profileDeleteConfirm": "Видалити профіль субтитрів {{name}}?",
+  "settings.sub.profileDeleteDescription":
+    "Профіль, який ще використовує бібліотека або тайтл, не можна видалити.",
+  "settings.sub.profileInUseByLibrary":
+    "Бібліотека {{library}} використовує цей профіль субтитрів. Спершу виберіть для неї інший профіль.",
+  "settings.sub.profileInUseByTitle":
+    "Тайтл {{title}} використовує цей профіль субтитрів. Спершу виберіть для нього інший профіль.",
   "settings.sub.libraryProfileSaved":
     "Профіль субтитрів для {{library}} оновлено.",
   "settings.sub.removeLanguageRow": "Видалити цей рядок",

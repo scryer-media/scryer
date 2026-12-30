@@ -9469,6 +9469,12 @@ const it: LocaleDictionary = {
   "settings.sub.profileDeleted": "Profilo {{name}} eliminato.",
   "settings.sub.profileDeleteConfirm":
     "Eliminare il profilo sottotitoli {{name}}?",
+  "settings.sub.profileDeleteDescription":
+    "Un profilo ancora usato da una libreria o da un titolo non può essere eliminato.",
+  "settings.sub.profileInUseByLibrary":
+    "La libreria {{library}} usa questo profilo sottotitoli. Scegli prima un altro profilo per questa libreria.",
+  "settings.sub.profileInUseByTitle":
+    "Il titolo {{title}} usa questo profilo sottotitoli. Scegli prima un altro profilo per questo titolo.",
   "settings.sub.libraryProfileSaved":
     "Profilo sottotitoli di {{library}} aggiornato.",
   "settings.sub.removeLanguageRow": "Rimuovi questa riga",

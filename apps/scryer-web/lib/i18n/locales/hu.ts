@@ -9438,6 +9438,12 @@ const hu: LocaleDictionary = {
   "settings.sub.profileSaved": "A(z) {{name}} profil mentve.",
   "settings.sub.profileDeleted": "A(z) {{name}} profil törölve.",
   "settings.sub.profileDeleteConfirm": "Törli a(z) {{name}} feliratprofilt?",
+  "settings.sub.profileDeleteDescription":
+    "Olyan profil nem törölhető, amelyet egy könyvtár vagy cím még használ.",
+  "settings.sub.profileInUseByLibrary":
+    "A(z) {{library}} könyvtár ezt a feliratprofilt használja. Előbb válasszon neki másik profilt.",
+  "settings.sub.profileInUseByTitle":
+    "A(z) {{title}} cím ezt a feliratprofilt használja. Előbb válasszon neki másik profilt.",
   "settings.sub.libraryProfileSaved":
     "A(z) {{library}} feliratprofilja frissítve.",
   "settings.sub.removeLanguageRow": "Sor eltávolítása",
