@@ -15845,6 +15845,13 @@ const zh_CN: LocaleDictionary = {
   "settings.sub.ocrPluginDisabled":
     "OCR 插件已安装但已禁用。请在“插件”中启用它，以从图形字幕生成文本字幕。",
   "settings.sub.ocrPluginBlocked": "无法安装 OCR 插件：{{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "需要清理插件",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "安装 {{plugin}} 以清理下载和上传的字幕。",
+  "settings.sub.cleanupPluginUnavailable": "插件目录中没有清理插件。",
+  "settings.sub.cleanupPluginDisabled":
+    "清理插件已安装但已禁用。请在“插件”中启用它，以清理下载和上传的字幕。",
+  "settings.sub.cleanupPluginBlocked": "无法安装清理插件：{{reason}}",
   "subtitle.tools.cleanup": "修正 OCR 错误",
   "subtitle.tools.cleanupHelp":
     "用已安装的清理插件针对该语言的规则处理此字幕，并预览结果。点击“应用”即可保留。",

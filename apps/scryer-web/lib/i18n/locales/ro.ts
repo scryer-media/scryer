@@ -17956,6 +17956,16 @@ const ro: LocaleDictionary = {
     "Pluginul OCR este instalat, dar dezactivat. Activați-l în Pluginuri pentru a crea subtitrări text din subtitrări imagine.",
   "settings.sub.ocrPluginBlocked":
     "Pluginul OCR nu poate fi instalat: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle":
+    "Este necesar un plugin de curățare",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Instalați {{plugin}} pentru a curăța subtitrările descărcate și încărcate.",
+  "settings.sub.cleanupPluginUnavailable":
+    "Pluginul de curățare nu este disponibil în catalogul de pluginuri.",
+  "settings.sub.cleanupPluginDisabled":
+    "Pluginul de curățare este instalat, dar dezactivat. Activați-l în Pluginuri pentru a curăța subtitrările descărcate și încărcate.",
+  "settings.sub.cleanupPluginBlocked":
+    "Pluginul de curățare nu poate fi instalat: {{reason}}",
   "subtitle.tools.cleanup": "Corectează erorile OCR",
   "subtitle.tools.cleanupHelp":
     "Trece această subtitrare prin regulile unui plugin de curățare instalat pentru limba ei și afișează o previzualizare a rezultatului. Butonul Aplică îl păstrează.",

@@ -17620,6 +17620,16 @@ const ja: LocaleDictionary = {
     "OCR プラグインはインストールされていますが無効です。画像字幕からテキスト字幕を作成するには、「プラグイン」で有効にしてください。",
   "settings.sub.ocrPluginBlocked":
     "OCR プラグインをインストールできません: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle":
+    "クリーンアッププラグインが必要です",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "ダウンロードおよびアップロードした字幕をクリーンアップするには、{{plugin}} をインストールしてください。",
+  "settings.sub.cleanupPluginUnavailable":
+    "クリーンアッププラグインはプラグインカタログにありません。",
+  "settings.sub.cleanupPluginDisabled":
+    "クリーンアッププラグインはインストールされていますが無効です。ダウンロードおよびアップロードした字幕をクリーンアップするには、「プラグイン」で有効にしてください。",
+  "settings.sub.cleanupPluginBlocked":
+    "クリーンアッププラグインをインストールできません: {{reason}}",
   "subtitle.tools.cleanup": "OCR の誤りを修正",
   "subtitle.tools.cleanupHelp":
     "この字幕をその言語用のインストール済みクリーンアッププラグインのルールで処理し、結果をプレビューします。「適用」で保持されます。",

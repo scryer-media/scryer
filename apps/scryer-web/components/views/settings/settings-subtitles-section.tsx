@@ -46,6 +46,8 @@ type Props = {
   pluginsLoading: boolean;
   syncPlugin: RequiredPluginState;
   ocrPlugin: RequiredPluginState;
+  /** The plugin that cleans downloaded and uploaded text subtitles. */
+  cleanupPlugin: RequiredPluginState;
   ocrGenerators: SubtitleOcrGenerator[];
 };
 
@@ -252,6 +254,7 @@ export function SettingsSubtitlesSection({
   pluginsLoading,
   syncPlugin,
   ocrPlugin,
+  cleanupPlugin,
   ocrGenerators,
 }: Props) {
   const t = useTranslate();
@@ -303,19 +306,6 @@ export function SettingsSubtitlesSection({
       : plugin.available
         ? t(requiredKey, { plugin: plugin.name })
         : t(unavailableKey));
-  const ocrPluginCard = (id: string) => (
-    <PluginRequiredCard
-      id={id}
-      title={t("settings.sub.ocrPluginRequiredTitle")}
-      description={pluginDescription(
-        ocrPlugin,
-        "settings.sub.ocrPluginRequiredDescription",
-        "settings.sub.ocrPluginUnavailable",
-      )}
-      plugin={ocrPlugin}
-      loading={pluginsLoading}
-    />
-  );
   // A generator that names no languages takes any language.
   const ocrLanguages = ocrGenerators.some(
     (generator) => generator.languages.length === 0,
@@ -567,11 +557,19 @@ export function SettingsSubtitlesSection({
             <p className={`text-xs ${SUBTITLES_MUTED_CLASS}`}>
               {t("settings.sub.cleanDownloadedHelp")}
             </p>
-            {settings.cleanDownloadedSubtitles &&
-            !settings.ocrEnabled &&
-            !ocrPlugin.active
-              ? ocrPluginCard("settings-subtitles-cleanup-plugin-required")
-              : null}
+            {settings.cleanDownloadedSubtitles && !cleanupPlugin.active ? (
+              <PluginRequiredCard
+                id="settings-subtitles-cleanup-plugin-required"
+                title={t("settings.sub.cleanupPluginRequiredTitle")}
+                description={pluginDescription(
+                  cleanupPlugin,
+                  "settings.sub.cleanupPluginRequiredDescription",
+                  "settings.sub.cleanupPluginUnavailable",
+                )}
+                plugin={cleanupPlugin}
+                loading={pluginsLoading}
+              />
+            ) : null}
           </div>
           <div className="space-y-1">
             <Toggle
@@ -621,9 +619,19 @@ export function SettingsSubtitlesSection({
           <p className={`text-xs ${SUBTITLES_MUTED_CLASS}`}>
             {t("settings.sub.ocrEnabledHelp")}
           </p>
-          {settings.ocrEnabled && !ocrPlugin.active
-            ? ocrPluginCard("settings-subtitles-ocr-plugin-required")
-            : null}
+          {settings.ocrEnabled && !ocrPlugin.active ? (
+            <PluginRequiredCard
+              id="settings-subtitles-ocr-plugin-required"
+              title={t("settings.sub.ocrPluginRequiredTitle")}
+              description={pluginDescription(
+                ocrPlugin,
+                "settings.sub.ocrPluginRequiredDescription",
+                "settings.sub.ocrPluginUnavailable",
+              )}
+              plugin={ocrPlugin}
+              loading={pluginsLoading}
+            />
+          ) : null}
           {settings.ocrEnabled && ocrPlugin.active ? (
             <>
               <p

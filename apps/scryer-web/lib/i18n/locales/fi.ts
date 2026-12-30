@@ -17577,6 +17577,15 @@ const fi: LocaleDictionary = {
   "settings.sub.ocrPluginDisabled":
     "OCR-laajennus on asennettu, mutta pois käytöstä. Ota se käyttöön Liitännäiset-kohdassa, jotta voit luoda tekstitekstityksiä kuvatekstityksistä.",
   "settings.sub.ocrPluginBlocked": "OCR-laajennusta ei voi asentaa: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Siivouslaajennus tarvitaan",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Asenna {{plugin}}, jotta ladatut ja lähetetyt tekstitykset voidaan siivota.",
+  "settings.sub.cleanupPluginUnavailable":
+    "Siivouslaajennus ei ole saatavilla liitännäisluettelosta.",
+  "settings.sub.cleanupPluginDisabled":
+    "Siivouslaajennus on asennettu, mutta pois käytöstä. Ota se käyttöön Liitännäiset-kohdassa, jotta ladatut ja lähetetyt tekstitykset voidaan siivota.",
+  "settings.sub.cleanupPluginBlocked":
+    "Siivouslaajennusta ei voi asentaa: {{reason}}",
   "subtitle.tools.cleanup": "Korjaa OCR-virheet",
   "subtitle.tools.cleanupHelp":
     "Ajaa tämän tekstityksen asennetun siivouslaajennuksen kielikohtaisten sääntöjen läpi ja näyttää tuloksen esikatseluna. Käytä-painike säilyttää sen.",

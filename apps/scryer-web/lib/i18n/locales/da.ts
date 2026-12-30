@@ -17599,6 +17599,15 @@ const da: LocaleDictionary = {
     "OCR-pluginnet er installeret, men deaktiveret. Aktivér det under Plugins for at lave tekstundertekster ud fra billedundertekster.",
   "settings.sub.ocrPluginBlocked":
     "OCR-pluginnet kan ikke installeres: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Rense-plugin påkrævet",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Installer {{plugin}} for at rense downloadede og uploadede undertekster.",
+  "settings.sub.cleanupPluginUnavailable":
+    "Rense-pluginnet er ikke tilgængeligt i plugin-kataloget.",
+  "settings.sub.cleanupPluginDisabled":
+    "Rense-pluginnet er installeret, men deaktiveret. Aktivér det under Plugins for at rense downloadede og uploadede undertekster.",
+  "settings.sub.cleanupPluginBlocked":
+    "Rense-pluginnet kan ikke installeres: {{reason}}",
   "subtitle.tools.cleanup": "Ret OCR-fejl",
   "subtitle.tools.cleanupHelp":
     "Kører denne undertekst gennem et installeret rense-plugins regler for sproget og viser en forhåndsvisning af resultatet. Knappen Anvend gemmer det.",

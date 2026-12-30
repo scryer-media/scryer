@@ -17917,6 +17917,16 @@ const es: LocaleDictionary = {
     "El plugin de OCR está instalado pero desactivado. Actívalo en Plugins para crear subtítulos de texto a partir de subtítulos de imagen.",
   "settings.sub.ocrPluginBlocked":
     "No se puede instalar el plugin de OCR: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle":
+    "Se requiere un plugin de limpieza",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Instala {{plugin}} para limpiar los subtítulos descargados y subidos.",
+  "settings.sub.cleanupPluginUnavailable":
+    "El plugin de limpieza no está disponible en el catálogo de plugins.",
+  "settings.sub.cleanupPluginDisabled":
+    "El plugin de limpieza está instalado pero desactivado. Actívalo en Plugins para limpiar los subtítulos descargados y subidos.",
+  "settings.sub.cleanupPluginBlocked":
+    "No se puede instalar el plugin de limpieza: {{reason}}",
   "subtitle.tools.cleanup": "Corregir errores de OCR",
   "subtitle.tools.cleanupHelp":
     "Pasa este subtítulo por las reglas de un plugin de limpieza instalado para su idioma y muestra una vista previa del resultado. El botón Aplicar lo conserva.",

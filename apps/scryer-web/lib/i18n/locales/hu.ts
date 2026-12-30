@@ -17658,6 +17658,15 @@ const hu: LocaleDictionary = {
     "Az OCR-bővítmény telepítve van, de le van tiltva. Engedélyezze a Bővítmények között, hogy képfeliratokból szöveges feliratokat készíthessen.",
   "settings.sub.ocrPluginBlocked":
     "Az OCR-bővítmény nem telepíthető: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Tisztító bővítmény szükséges",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Telepítse a(z) {{plugin}} bővítményt a letöltött és feltöltött feliratok tisztításához.",
+  "settings.sub.cleanupPluginUnavailable":
+    "A tisztító bővítmény nem érhető el a bővítménykatalógusban.",
+  "settings.sub.cleanupPluginDisabled":
+    "A tisztító bővítmény telepítve van, de le van tiltva. Engedélyezze a Bővítmények között a letöltött és feltöltött feliratok tisztításához.",
+  "settings.sub.cleanupPluginBlocked":
+    "A tisztító bővítmény nem telepíthető: {{reason}}",
   "subtitle.tools.cleanup": "OCR-hibák javítása",
   "subtitle.tools.cleanupHelp":
     "Ezt a feliratot a nyelvéhez tartozó, telepített tisztító bővítmény szabályain futtatja végig, és előnézetet mutat az eredményről. Az Alkalmaz gomb megtartja.",

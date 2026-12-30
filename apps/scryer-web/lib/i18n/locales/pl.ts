@@ -17757,6 +17757,15 @@ const pl: LocaleDictionary = {
     "Wtyczka OCR jest zainstalowana, ale wyłączona. Włącz ją w sekcji „Wtyczki”, aby tworzyć napisy tekstowe z napisów obrazkowych.",
   "settings.sub.ocrPluginBlocked":
     "Nie można zainstalować wtyczki OCR: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Wymagana wtyczka czyszcząca",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Zainstaluj {{plugin}}, aby czyścić pobrane i przesłane napisy.",
+  "settings.sub.cleanupPluginUnavailable":
+    "Wtyczka czyszcząca nie jest dostępna w katalogu wtyczek.",
+  "settings.sub.cleanupPluginDisabled":
+    "Wtyczka czyszcząca jest zainstalowana, ale wyłączona. Włącz ją w sekcji „Wtyczki”, aby czyścić pobrane i przesłane napisy.",
+  "settings.sub.cleanupPluginBlocked":
+    "Nie można zainstalować wtyczki czyszczącej: {{reason}}",
   "subtitle.tools.cleanup": "Popraw błędy OCR",
   "subtitle.tools.cleanupHelp":
     "Przepuszcza te napisy przez reguły zainstalowanej wtyczki czyszczącej dla ich języka i pokazuje podgląd wyniku. Przycisk Zastosuj go zachowuje.",

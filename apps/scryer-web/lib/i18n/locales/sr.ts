@@ -17618,6 +17618,15 @@ const sr: LocaleDictionary = {
     "OCR додатак је инсталиран, али искључен. Укључите га у Додацима да бисте правили текстуалне титлове од сликовних титлова.",
   "settings.sub.ocrPluginBlocked":
     "OCR додатак не може да се инсталира: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Потребан је додатак за чишћење",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Инсталирајте {{plugin}} да бисте чистили преузете и отпремљене титлове.",
+  "settings.sub.cleanupPluginUnavailable":
+    "Додатак за чишћење није доступан у каталогу додатака.",
+  "settings.sub.cleanupPluginDisabled":
+    "Додатак за чишћење је инсталиран, али искључен. Укључите га у Додацима да бисте чистили преузете и отпремљене титлове.",
+  "settings.sub.cleanupPluginBlocked":
+    "Додатак за чишћење не може да се инсталира: {{reason}}",
   "subtitle.tools.cleanup": "Исправи OCR грешке",
   "subtitle.tools.cleanupHelp":
     "Пропушта овај титл кроз правила инсталираног додатка за чишћење за његов језик и приказује преглед резултата. Дугме Примени га задржава.",

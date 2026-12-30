@@ -17809,6 +17809,15 @@ const pt_BR: LocaleDictionary = {
     "O plugin de OCR está instalado, mas desativado. Ative-o em Plugins para criar legendas de texto a partir de legendas de imagem.",
   "settings.sub.ocrPluginBlocked":
     "Não é possível instalar o plugin de OCR: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Plugin de limpeza necessário",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Instale {{plugin}} para limpar legendas baixadas e enviadas.",
+  "settings.sub.cleanupPluginUnavailable":
+    "O plugin de limpeza não está disponível no catálogo de plugins.",
+  "settings.sub.cleanupPluginDisabled":
+    "O plugin de limpeza está instalado, mas desativado. Ative-o em Plugins para limpar legendas baixadas e enviadas.",
+  "settings.sub.cleanupPluginBlocked":
+    "Não é possível instalar o plugin de limpeza: {{reason}}",
   "subtitle.tools.cleanup": "Corrigir erros de OCR",
   "subtitle.tools.cleanupHelp":
     "Passa esta legenda pelas regras de um plugin de limpeza instalado para o idioma dela e mostra uma prévia do resultado. O botão Aplicar o mantém.",

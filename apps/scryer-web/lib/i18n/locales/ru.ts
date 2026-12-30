@@ -17786,6 +17786,15 @@ const ru: LocaleDictionary = {
     "Плагин OCR установлен, но отключён. Включите его в разделе «Плагины», чтобы создавать текстовые субтитры из графических.",
   "settings.sub.ocrPluginBlocked":
     "Не удаётся установить плагин OCR: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Требуется плагин очистки",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Установите {{plugin}}, чтобы очищать загруженные и отправленные субтитры.",
+  "settings.sub.cleanupPluginUnavailable":
+    "Плагин очистки недоступен в каталоге плагинов.",
+  "settings.sub.cleanupPluginDisabled":
+    "Плагин очистки установлен, но отключён. Включите его в разделе «Плагины», чтобы очищать загруженные и отправленные субтитры.",
+  "settings.sub.cleanupPluginBlocked":
+    "Не удаётся установить плагин очистки: {{reason}}",
   "subtitle.tools.cleanup": "Исправить ошибки OCR",
   "subtitle.tools.cleanupHelp":
     "Пропускает эти субтитры через правила установленного плагина очистки для их языка и показывает предпросмотр результата. «Применить» сохраняет его.",

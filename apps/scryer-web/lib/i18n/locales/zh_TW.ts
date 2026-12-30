@@ -15889,6 +15889,13 @@ const zh_TW: LocaleDictionary = {
   "settings.sub.ocrPluginDisabled":
     "OCR 外掛程式已安裝但已停用。請在「外掛程式」中啟用它，以從圖像字幕產生文字字幕。",
   "settings.sub.ocrPluginBlocked": "無法安裝 OCR 外掛程式：{{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "需要清理外掛程式",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "安裝 {{plugin}} 以清理下載和上傳的字幕。",
+  "settings.sub.cleanupPluginUnavailable": "外掛程式目錄中沒有清理外掛程式。",
+  "settings.sub.cleanupPluginDisabled":
+    "清理外掛程式已安裝但已停用。請在「外掛程式」中啟用它，以清理下載和上傳的字幕。",
+  "settings.sub.cleanupPluginBlocked": "無法安裝清理外掛程式：{{reason}}",
   "subtitle.tools.cleanup": "修正 OCR 錯誤",
   "subtitle.tools.cleanupHelp":
     "以已安裝的清理外掛程式針對該語言的規則處理此字幕，並預覽結果。按「套用」即可保留。",

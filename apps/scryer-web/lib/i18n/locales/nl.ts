@@ -17698,6 +17698,15 @@ const nl: LocaleDictionary = {
     "De OCR-plugin is geïnstalleerd maar uitgeschakeld. Schakel hem in bij Plugins om tekstondertitels te maken van beeldondertitels.",
   "settings.sub.ocrPluginBlocked":
     "De OCR-plugin kan niet worden geïnstalleerd: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Opschoonplugin vereist",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Installeer {{plugin}} om gedownloade en geüploade ondertitels op te schonen.",
+  "settings.sub.cleanupPluginUnavailable":
+    "De opschoonplugin is niet beschikbaar in de plugincatalogus.",
+  "settings.sub.cleanupPluginDisabled":
+    "De opschoonplugin is geïnstalleerd maar uitgeschakeld. Schakel hem in bij Plugins om gedownloade en geüploade ondertitels op te schonen.",
+  "settings.sub.cleanupPluginBlocked":
+    "De opschoonplugin kan niet worden geïnstalleerd: {{reason}}",
   "subtitle.tools.cleanup": "OCR-fouten herstellen",
   "subtitle.tools.cleanupHelp":
     "Haalt deze ondertitel door de regels van een geïnstalleerde opschoonplugin voor de taal en toont een voorbeeld van het resultaat. Met Toepassen bewaar je het.",

@@ -17636,6 +17636,15 @@ const nb: LocaleDictionary = {
     "OCR-tillegget er installert, men deaktivert. Aktiver det under Programtillegg for å lage tekstundertekster fra bildeundertekster.",
   "settings.sub.ocrPluginBlocked":
     "OCR-tillegget kan ikke installeres: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Rensetillegg kreves",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Installer {{plugin}} for å rense nedlastede og opplastede undertekster.",
+  "settings.sub.cleanupPluginUnavailable":
+    "Rensetillegget er ikke tilgjengelig i tilleggskatalogen.",
+  "settings.sub.cleanupPluginDisabled":
+    "Rensetillegget er installert, men deaktivert. Aktiver det under Programtillegg for å rense nedlastede og opplastede undertekster.",
+  "settings.sub.cleanupPluginBlocked":
+    "Rensetillegget kan ikke installeres: {{reason}}",
   "subtitle.tools.cleanup": "Rett OCR-feil",
   "subtitle.tools.cleanupHelp":
     "Kjører denne underteksten gjennom reglene til et installert rensetillegg for språket og viser en forhåndsvisning av resultatet. Bruk-knappen beholder det.",

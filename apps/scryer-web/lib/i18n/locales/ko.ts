@@ -17190,6 +17190,15 @@ const ko: LocaleDictionary = {
     "OCR 플러그인이 설치되어 있지만 비활성화되어 있습니다. 이미지 자막으로 텍스트 자막을 만들려면 플러그인에서 활성화하세요.",
   "settings.sub.ocrPluginBlocked":
     "OCR 플러그인을 설치할 수 없습니다: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "정리 플러그인 필요",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "다운로드하거나 업로드한 자막을 정리하려면 {{plugin}}을(를) 설치하세요.",
+  "settings.sub.cleanupPluginUnavailable":
+    "정리 플러그인을 플러그인 카탈로그에서 사용할 수 없습니다.",
+  "settings.sub.cleanupPluginDisabled":
+    "정리 플러그인이 설치되어 있지만 비활성화되어 있습니다. 다운로드하거나 업로드한 자막을 정리하려면 플러그인에서 활성화하세요.",
+  "settings.sub.cleanupPluginBlocked":
+    "정리 플러그인을 설치할 수 없습니다: {{reason}}",
   "subtitle.tools.cleanup": "OCR 오류 수정",
   "subtitle.tools.cleanupHelp":
     "이 자막을 해당 언어용으로 설치된 정리 플러그인의 규칙으로 처리하고 결과를 미리 봅니다. 적용하면 유지됩니다.",

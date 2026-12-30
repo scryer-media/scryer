@@ -216,9 +216,9 @@ export function SettingsSubtitlesContainer({
     null,
   );
   const [pluginsLoading, setPluginsLoading] = React.useState(true);
-  const [pluginsLoadError, setPluginsLoadError] = React.useState<
-    string | null
-  >(null);
+  const [pluginsLoadError, setPluginsLoadError] = React.useState<string | null>(
+    null,
+  );
   const [ocrGenerators, setOcrGenerators] = React.useState<
     SubtitleOcrGenerator[]
   >([]);
@@ -469,11 +469,7 @@ export function SettingsSubtitlesContainer({
 
   const refreshOcrGenerators = React.useCallback(async () => {
     const { data, error } = await client
-      .query(
-        subtitleOcrGeneratorsQuery,
-        {},
-        { requestPolicy: "network-only" },
-      )
+      .query(subtitleOcrGeneratorsQuery, {}, { requestPolicy: "network-only" })
       .toPromise();
     if (error) {
       throw error;
@@ -519,6 +515,25 @@ export function SettingsSubtitlesContainer({
     "settings.sub.ocrPluginDisabled",
     "settings.sub.ocrPluginBlocked",
   );
+  const ocrPlugin = {
+    active: ocrInstall.active,
+    available: ocrInstall.plugin !== null,
+    blockedReason: ocrPluginBlockedReason,
+    error: ocrInstall.error ?? pluginsLoadError,
+    installing: ocrInstall.busy,
+    name: ocrInstall.name,
+    progress: ocrInstall.progress,
+    onInstall: () => void ocrInstall.install(),
+  };
+  // The OCR plugin also carries the rules that clean text subtitles.
+  const cleanupPlugin = {
+    ...ocrPlugin,
+    blockedReason: pluginBlockedReason(
+      ocrInstall,
+      "settings.sub.cleanupPluginDisabled",
+      "settings.sub.cleanupPluginBlocked",
+    ),
+  };
 
   React.useEffect(() => {
     if (!loadedRef.current || settings === lastSubmittedSettingsRef.current) {
@@ -1058,16 +1073,8 @@ export function SettingsSubtitlesContainer({
                   progress: syncInstall.progress,
                   onInstall: () => void syncInstall.install(),
                 }}
-                ocrPlugin={{
-                  active: ocrInstall.active,
-                  available: ocrInstall.plugin !== null,
-                  blockedReason: ocrPluginBlockedReason,
-                  error: ocrInstall.error ?? pluginsLoadError,
-                  installing: ocrInstall.busy,
-                  name: ocrInstall.name,
-                  progress: ocrInstall.progress,
-                  onInstall: () => void ocrInstall.install(),
-                }}
+                ocrPlugin={ocrPlugin}
+                cleanupPlugin={cleanupPlugin}
                 ocrGenerators={ocrGenerators}
               />
               {!loading ? (

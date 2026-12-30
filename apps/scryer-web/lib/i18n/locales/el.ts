@@ -18017,6 +18017,15 @@ const el: LocaleDictionary = {
     "Το plugin OCR είναι εγκατεστημένο αλλά ανενεργό. Ενεργοποιήστε το στα Πρόσθετα για να δημιουργείτε υποτίτλους κειμένου από υποτίτλους εικόνας.",
   "settings.sub.ocrPluginBlocked":
     "Το plugin OCR δεν μπορεί να εγκατασταθεί: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Απαιτείται plugin καθαρισμού",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Εγκαταστήστε το {{plugin}} για να καθαρίζονται οι υπότιτλοι που λήφθηκαν ή μεταφορτώθηκαν.",
+  "settings.sub.cleanupPluginUnavailable":
+    "Το plugin καθαρισμού δεν είναι διαθέσιμο στον κατάλογο plugin.",
+  "settings.sub.cleanupPluginDisabled":
+    "Το plugin καθαρισμού είναι εγκατεστημένο αλλά ανενεργό. Ενεργοποιήστε το στα Πρόσθετα για να καθαρίζονται οι υπότιτλοι που λήφθηκαν ή μεταφορτώθηκαν.",
+  "settings.sub.cleanupPluginBlocked":
+    "Το plugin καθαρισμού δεν μπορεί να εγκατασταθεί: {{reason}}",
   "subtitle.tools.cleanup": "Διόρθωση σφαλμάτων OCR",
   "subtitle.tools.cleanupHelp":
     "Περνά αυτόν τον υπότιτλο από τους κανόνες ενός εγκατεστημένου plugin καθαρισμού για τη γλώσσα του και δείχνει προεπισκόπηση του αποτελέσματος. Το κουμπί Εφαρμογή το κρατά.",

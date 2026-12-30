@@ -17658,6 +17658,15 @@ const sv: LocaleDictionary = {
     "OCR-pluginet är installerat men inaktiverat. Aktivera det under Plugin för att skapa textundertexter från bildundertexter.",
   "settings.sub.ocrPluginBlocked":
     "OCR-pluginet kan inte installeras: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Rensningsplugin krävs",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Installera {{plugin}} för att rensa nedladdade och uppladdade undertexter.",
+  "settings.sub.cleanupPluginUnavailable":
+    "Rensningspluginet är inte tillgängligt i pluginkatalogen.",
+  "settings.sub.cleanupPluginDisabled":
+    "Rensningspluginet är installerat men inaktiverat. Aktivera det under Plugin för att rensa nedladdade och uppladdade undertexter.",
+  "settings.sub.cleanupPluginBlocked":
+    "Rensningspluginet kan inte installeras: {{reason}}",
   "subtitle.tools.cleanup": "Rätta OCR-fel",
   "subtitle.tools.cleanupHelp":
     "Kör den här undertexten genom reglerna i ett installerat rensningsplugin för språket och visar en förhandsgranskning av resultatet. Knappen Verkställ behåller det.",

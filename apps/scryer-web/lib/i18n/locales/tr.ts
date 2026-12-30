@@ -17346,6 +17346,15 @@ const tr: LocaleDictionary = {
   "settings.sub.ocrPluginDisabled":
     "OCR eklentisi yüklü ancak devre dışı. Görüntü altyazılarından metin altyazısı oluşturmak için Eklentiler'den etkinleştirin.",
   "settings.sub.ocrPluginBlocked": "OCR eklentisi yüklenemiyor: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Temizleme eklentisi gerekli",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "İndirilen ve yüklenen altyazıları temizlemek için {{plugin}} eklentisini yükleyin.",
+  "settings.sub.cleanupPluginUnavailable":
+    "Temizleme eklentisi eklenti kataloğunda yok.",
+  "settings.sub.cleanupPluginDisabled":
+    "Temizleme eklentisi yüklü ancak devre dışı. İndirilen ve yüklenen altyazıları temizlemek için Eklentiler'den etkinleştirin.",
+  "settings.sub.cleanupPluginBlocked":
+    "Temizleme eklentisi yüklenemiyor: {{reason}}",
   "subtitle.tools.cleanup": "OCR hatalarını düzelt",
   "subtitle.tools.cleanupHelp":
     "Bu altyazıyı dili için yüklü bir temizleme eklentisinin kurallarından geçirir ve sonucun önizlemesini gösterir. Uygula düğmesi sonucu korur.",

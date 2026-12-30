@@ -17282,6 +17282,15 @@ const en: LocaleDictionary = {
     "The OCR plugin is installed but disabled. Enable it in Plugins to make text subtitles from image subtitles.",
   "settings.sub.ocrPluginBlocked":
     "The OCR plugin cannot be installed: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Cleanup plugin required",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Install {{plugin}} to clean downloaded and uploaded subtitles.",
+  "settings.sub.cleanupPluginUnavailable":
+    "The cleanup plugin is not available from the plugin catalog.",
+  "settings.sub.cleanupPluginDisabled":
+    "The cleanup plugin is installed but disabled. Enable it in Plugins to clean downloaded and uploaded subtitles.",
+  "settings.sub.cleanupPluginBlocked":
+    "The cleanup plugin cannot be installed: {{reason}}",
   "subtitle.tools.cleanup": "Fix OCR errors",
   "subtitle.tools.cleanupHelp":
     "Runs this subtitle through an installed cleanup plugin's rules for its language and previews the result. Apply keeps it.",

@@ -17406,6 +17406,15 @@ const cs: LocaleDictionary = {
   "settings.sub.ocrPluginDisabled":
     "Plugin OCR je nainstalovaný, ale vypnutý. Zapněte ho v Pluginech, chcete-li vytvářet textové titulky z obrázkových titulků.",
   "settings.sub.ocrPluginBlocked": "Plugin OCR nelze nainstalovat: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Je vyžadován plugin pro čištění",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Nainstalujte {{plugin}}, chcete-li čistit stažené a nahrané titulky.",
+  "settings.sub.cleanupPluginUnavailable":
+    "Plugin pro čištění není v katalogu pluginů dostupný.",
+  "settings.sub.cleanupPluginDisabled":
+    "Plugin pro čištění je nainstalovaný, ale vypnutý. Zapněte ho v Pluginech, chcete-li čistit stažené a nahrané titulky.",
+  "settings.sub.cleanupPluginBlocked":
+    "Plugin pro čištění nelze nainstalovat: {{reason}}",
   "subtitle.tools.cleanup": "Opravit chyby OCR",
   "subtitle.tools.cleanupHelp":
     "Projde tyto titulky pravidly nainstalovaného pluginu pro čištění pro jejich jazyk a zobrazí náhled výsledku. Tlačítko Použít ho ponechá.",

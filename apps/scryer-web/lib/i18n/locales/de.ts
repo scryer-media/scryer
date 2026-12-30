@@ -17859,6 +17859,15 @@ const de: LocaleDictionary = {
     "Das OCR-Plugin ist installiert, aber deaktiviert. Aktiviere es unter Plugins, um Textuntertitel aus Bilduntertiteln zu erstellen.",
   "settings.sub.ocrPluginBlocked":
     "Das OCR-Plugin kann nicht installiert werden: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Bereinigungs-Plugin erforderlich",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Installiere {{plugin}}, um heruntergeladene und hochgeladene Untertitel zu bereinigen.",
+  "settings.sub.cleanupPluginUnavailable":
+    "Das Bereinigungs-Plugin ist im Plugin-Katalog nicht verfügbar.",
+  "settings.sub.cleanupPluginDisabled":
+    "Das Bereinigungs-Plugin ist installiert, aber deaktiviert. Aktiviere es unter Plugins, um heruntergeladene und hochgeladene Untertitel zu bereinigen.",
+  "settings.sub.cleanupPluginBlocked":
+    "Das Bereinigungs-Plugin kann nicht installiert werden: {{reason}}",
   "subtitle.tools.cleanup": "OCR-Fehler beheben",
   "subtitle.tools.cleanupHelp":
     "Wendet die Regeln eines installierten Bereinigungs-Plugins für die Sprache auf diesen Untertitel an und zeigt das Ergebnis als Vorschau. Mit Übernehmen wird es behalten.",

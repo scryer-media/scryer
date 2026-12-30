@@ -17645,6 +17645,15 @@ const uk: LocaleDictionary = {
     "Плагін OCR встановлено, але вимкнено. Увімкніть його в «Плагінах», щоб створювати текстові субтитри з графічних.",
   "settings.sub.ocrPluginBlocked":
     "Не вдається встановити плагін OCR: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Потрібен плагін очищення",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Встановіть {{plugin}}, щоб очищати завантажені й надіслані субтитри.",
+  "settings.sub.cleanupPluginUnavailable":
+    "Плагін очищення недоступний у каталозі плагінів.",
+  "settings.sub.cleanupPluginDisabled":
+    "Плагін очищення встановлено, але вимкнено. Увімкніть його в «Плагінах», щоб очищати завантажені й надіслані субтитри.",
+  "settings.sub.cleanupPluginBlocked":
+    "Не вдається встановити плагін очищення: {{reason}}",
   "subtitle.tools.cleanup": "Виправити помилки OCR",
   "subtitle.tools.cleanupHelp":
     "Пропускає ці субтитри через правила встановленого плагіна очищення для їхньої мови й показує попередній перегляд результату. «Застосувати» зберігає його.",
