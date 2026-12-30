@@ -16,6 +16,7 @@ import { transcodeWorkersChangedSubscription } from "@/lib/graphql/transcoding";
 import { useDeferredWsSubscription } from "@/lib/hooks/use-deferred-ws-subscription";
 import { useMediaRequestsSubscription } from "@/lib/hooks/use-media-requests-subscription";
 import { usePageVisible } from "@/lib/hooks/use-refresh-on-change";
+import { RefreshWindow } from "@/lib/utils/refresh-window";
 import { scheduleAfterFirstPaint } from "@/lib/utils/scheduling";
 import {
   dispatchNavigationBadgesRefresh,
@@ -164,26 +165,23 @@ export function useNavigationBadges({
     }
   }, [refreshScryerVersion, serviceRestarting]);
 
-  const lastBadgeRefreshStartedAtRef = useRef(0);
+  const [refreshWindow] = useState(
+    () => new RefreshWindow(BADGE_REFRESH_COALESCE_MS),
+  );
 
   // A request action reaches this hook twice: the explicit dispatch from the
   // page that ran the mutation and the subscription echo, in either order and
   // up to a second apart. Triggers inside the window ride the earlier fetch;
-  // the delayed delta confirmation forces through.
+  // the delayed delta confirmation forces through, and a request change inside
+  // it is read when the window closes.
   const refreshNavigationBadges = useCallback(
     async (options?: { force?: boolean }) => {
       if (activeRequestRef.current) {
         pendingRef.current = true;
         return;
       }
-      const now = Date.now();
-      if (
-        !options?.force &&
-        now - lastBadgeRefreshStartedAtRef.current < BADGE_REFRESH_COALESCE_MS
-      ) {
-        return;
-      }
-      lastBadgeRefreshStartedAtRef.current = now;
+      if (!options?.force && refreshWindow.isOpen()) return;
+      refreshWindow.open();
       const epoch = epochRef.current;
       const current = () =>
         epochRef.current === epoch &&
@@ -250,12 +248,12 @@ export function useNavigationBadges({
         if (!current() || !succeeded) break;
       } while (pendingRef.current);
     },
-    [authScope, scope],
+    [authScope, refreshWindow, scope],
   );
 
   useEffect(() => {
     epochRef.current += 1;
-    lastBadgeRefreshStartedAtRef.current = 0;
+    refreshWindow.reset();
     setLoadedAuth(null);
     setPendingImportCounts(null);
     setPendingMediaRequestCounts(null);
@@ -270,9 +268,10 @@ export function useNavigationBadges({
       activeRequestRef.current?.abort();
       activeRequestRef.current = null;
       pendingRef.current = false;
+      refreshWindow.reset();
       cancelScheduled();
     };
-  }, [refreshNavigationBadges]);
+  }, [refreshNavigationBadges, refreshWindow]);
 
   useEffect(() => {
     let confirmationTimer: ReturnType<typeof setTimeout> | undefined;
@@ -331,6 +330,14 @@ export function useNavigationBadges({
 
   useMediaRequestsSubscription(
     () => {
+      // Several requests can arrive together. The read under way may have
+      // counted only the first of them.
+      if (refreshWindow.isOpen()) {
+        refreshWindow.whenClosed(() => {
+          void refreshNavigationBadges({ force: true });
+        });
+        return;
+      }
       void refreshNavigationBadges();
     },
     { pause: !canManageTitle && !canRequestMedia },
