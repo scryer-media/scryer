@@ -44,6 +44,7 @@ import { ExclusionsTable } from "./exclusions-table";
 import { FollowListDialog, type FollowListTarget } from "./follow-list-dialog";
 import { ListDetailPanel } from "./list-detail-panel";
 import { ListTable } from "./list-table";
+import { ListUnfollowDialog } from "./list-unfollow-dialog";
 import { ProviderBrowser } from "./provider-browser";
 import { PersonalAccounts } from "./personal-accounts";
 import { ProviderAppsPanel } from "./provider-apps-panel";
@@ -154,6 +155,8 @@ export function ListsView(props: ListsViewProps) {
   const openItemMenu = itemMenu.open;
   const [followTarget, setFollowTarget] =
     React.useState<FollowListTarget | null>(null);
+  const [unfollowTarget, setUnfollowTarget] =
+    React.useState<ListSubscription | null>(null);
   const canManageSubscriptions = canManageLists || section === "personal";
   const providerByType = React.useMemo(
     () =>
@@ -396,6 +399,7 @@ export function ListsView(props: ListsViewProps) {
                     }
                     onSetEnabled={props.onSetEnabled}
                     onSyncNow={props.onSyncNow}
+                    onUnfollow={setUnfollowTarget}
                     onOpenItemMenu={openItemMenu}
                   />
                 )}
@@ -468,6 +472,13 @@ export function ListsView(props: ListsViewProps) {
       ) : null}
 
       {itemMenu.element}
+
+      <ListUnfollowDialog
+        subscription={unfollowTarget}
+        busy={unfollowTarget ? busyIds.has(unfollowTarget.id) : false}
+        onUnsubscribe={props.onUnsubscribe}
+        onClose={() => setUnfollowTarget(null)}
+      />
 
       <ListDetailPanel
         detail={detail}
