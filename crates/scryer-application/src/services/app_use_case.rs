@@ -836,7 +836,7 @@ impl AppUseCase {
             .await
     }
 
-    /// What opens metadata search and the series lookup the request dialog
+    /// What opens metadata search and the film and series lookups a requester
     /// uses: browsing a library, requesting into one, or managing its titles.
     const METADATA_SEARCH_PERMISSIONS: &'static [scryer_domain::LibraryPermission] = &[
         scryer_domain::LibraryPermission::View,
@@ -1184,11 +1184,8 @@ impl AppUseCase {
         movie_ref: &MovieTitleRef,
         language: &str,
     ) -> AppResult<MovieMetadata> {
-        self.require_any_library_permission_for_service(
-            actor,
-            &[scryer_domain::LibraryPermission::View],
-        )
-        .await?;
+        self.require_any_library_permission_for_service(actor, Self::METADATA_SEARCH_PERMISSIONS)
+            .await?;
         if movie_ref.smg_id.is_none()
             && movie_ref.tvdb_id.is_none()
             && movie_ref.tmdb_id.is_none()
