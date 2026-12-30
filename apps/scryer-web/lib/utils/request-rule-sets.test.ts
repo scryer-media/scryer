@@ -20,6 +20,7 @@ import {
   requestDecisionOutcomeText,
   requestFallbackText,
   requestHoldReasonText,
+  requestLeaseBadge,
   requestReasonsText,
   requestVoteLabelKey,
   requestDeclaredActionEntries,
@@ -508,4 +509,19 @@ test("monitoring values are spelled the way the request fact reports them", asyn
       "none",
     ],
   );
+});
+
+test("a request that keeps nothing is not shown as kept forever", () => {
+  for (const status of ["REJECTED", "CANCELED"] as const) {
+    assert.equal(requestLeaseBadge({ status, requestedLeaseDays: null }), null);
+    assert.deepEqual(requestLeaseBadge({ status, requestedLeaseDays: 30 }), {
+      variant: "requested",
+      days: 30,
+    });
+  }
+  for (const status of ["PENDING", "APPROVED"] as const) {
+    assert.deepEqual(requestLeaseBadge({ status, requestedLeaseDays: null }), {
+      variant: "forever",
+    });
+  }
 });

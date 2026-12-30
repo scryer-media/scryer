@@ -23,7 +23,7 @@ import {
   Save,
   Undo2,
   XCircle,
-  ThumbsDown,
+  X,
 } from "lucide-react";
 
 import {
@@ -523,6 +523,7 @@ function RequestLeaseBadge({
 }) {
   const t = useTranslate();
   const badge = requestLeaseBadge(request);
+  if (!badge) return null;
   const label =
     badge.variant === "forever"
       ? t("requests.leaseForever")
@@ -1307,7 +1308,7 @@ export function RequestsView({
           kind: "action",
           id: "dismiss",
           label: t("requests.dismiss"),
-          icon: ThumbsDown,
+          icon: X,
           disabled,
           onSelect: () => onDismiss(request),
         },
@@ -1603,7 +1604,7 @@ export function RequestsView({
                   onClick={() => onDismiss(request)}
                   disabled={actionsDisabled}
                 >
-                  <ThumbsDown className="h-4 w-4" />
+                  <X className="h-4 w-4" />
                   {t("requests.dismiss")}
                 </Button>
               </>
