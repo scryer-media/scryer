@@ -18873,6 +18873,9 @@ const nl: LocaleDictionary = {
   "error.reason.OIDC_JWKS_INVALID":
     "De provider heeft geen ondertekeningssleutel die Scryer kan gebruiken.",
   "sso.issuerChangeAction": "Issuer wijzigen",
+  "networkShares.removeTitle": "{{name}} verwijderen?",
+  "networkShares.removeDescription":
+    "Scryer verbreekt de verbinding met deze share en vergeet het account. De bestanden op de share blijven zoals ze zijn.",
 };
 
 export default nl;

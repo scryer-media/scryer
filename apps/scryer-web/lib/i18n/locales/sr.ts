@@ -18754,6 +18754,9 @@ const sr: LocaleDictionary = {
   "error.reason.OIDC_JWKS_INVALID":
     "Добављач нема кључ за потписивање који Scryer може да користи.",
   "sso.issuerChangeAction": "Промени издаваоца",
+  "networkShares.removeTitle": "Уклонити {{name}}?",
+  "networkShares.removeDescription":
+    "Scryer прекида везу са овим дељењем и заборавља његов налог. Датотеке на дељењу остају какве јесу.",
 };
 
 export default sr;

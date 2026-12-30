@@ -19189,6 +19189,9 @@ const fr: LocaleDictionary = {
   "error.reason.OIDC_JWKS_INVALID":
     "Le fournisseur n'a aucune clé de signature utilisable par Scryer.",
   "sso.issuerChangeAction": "Changer l'émetteur",
+  "networkShares.removeTitle": "Supprimer {{name}} ?",
+  "networkShares.removeDescription":
+    "Scryer se déconnecte de ce partage et oublie son compte. Les fichiers du partage restent tels quels.",
 };
 
 export default fr;

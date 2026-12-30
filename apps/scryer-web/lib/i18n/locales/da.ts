@@ -18752,6 +18752,9 @@ const da: LocaleDictionary = {
   "error.reason.OIDC_JWKS_INVALID":
     "Udbyderen har ingen signeringsnøgle, som Scryer kan bruge.",
   "sso.issuerChangeAction": "Skift udsteder",
+  "networkShares.removeTitle": "Fjern {{name}}?",
+  "networkShares.removeDescription":
+    "Scryer afbryder forbindelsen til dette share og glemmer dets konto. Filerne på sharet forbliver, som de er.",
 };
 
 export default da;

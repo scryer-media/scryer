@@ -19226,6 +19226,9 @@ const el: LocaleDictionary = {
   "error.reason.OIDC_JWKS_INVALID":
     "Ο πάροχος δεν έχει κλειδί υπογραφής που να μπορεί να χρησιμοποιήσει το Scryer.",
   "sso.issuerChangeAction": "Αλλαγή εκδότη",
+  "networkShares.removeTitle": "Αφαίρεση {{name}};",
+  "networkShares.removeDescription":
+    "Το Scryer αποσυνδέεται από αυτόν τον κοινόχρηστο φάκελο και ξεχνά τον λογαριασμό του. Τα αρχεία στον κοινόχρηστο φάκελο μένουν όπως είναι.",
 };
 
 export default el;

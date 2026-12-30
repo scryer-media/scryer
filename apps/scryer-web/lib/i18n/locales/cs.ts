@@ -18547,6 +18547,9 @@ const cs: LocaleDictionary = {
   "error.reason.OIDC_JWKS_INVALID":
     "Poskytovatel nemá žádný podpisový klíč, který by Scryer mohl použít.",
   "sso.issuerChangeAction": "Změnit vydavatele",
+  "networkShares.removeTitle": "Odebrat {{name}}?",
+  "networkShares.removeDescription":
+    "Scryer se od této sdílené složky odpojí a zapomene její účet. Soubory ve sdílené složce zůstanou beze změny.",
 };
 
 export default cs;

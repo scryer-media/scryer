@@ -18918,6 +18918,9 @@ const pl: LocaleDictionary = {
   "error.reason.OIDC_JWKS_INVALID":
     "Dostawca nie ma klucza podpisu, którego Scryer mógłby użyć.",
   "sso.issuerChangeAction": "Zmień wystawcę",
+  "networkShares.removeTitle": "Usunąć {{name}}?",
+  "networkShares.removeDescription":
+    "Scryer rozłącza się z tym udziałem i zapomina jego konto. Pliki w udziale pozostają bez zmian.",
 };
 
 export default pl;

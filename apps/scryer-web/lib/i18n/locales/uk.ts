@@ -18800,6 +18800,9 @@ const uk: LocaleDictionary = {
   "error.reason.OIDC_JWKS_INVALID":
     "Постачальник не має ключа підпису, який може використати Scryer.",
   "sso.issuerChangeAction": "Змінити видавця",
+  "networkShares.removeTitle": "Вилучити {{name}}?",
+  "networkShares.removeDescription":
+    "Scryer від'єднається від цієї мережевої папки й забуде її обліковий запис. Файли в папці залишаться без змін.",
 };
 
 export default uk;

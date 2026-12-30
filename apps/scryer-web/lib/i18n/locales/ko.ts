@@ -18330,6 +18330,9 @@ const ko: LocaleDictionary = {
   "error.reason.OIDC_JWKS_INVALID":
     "공급자에 Scryer가 사용할 수 있는 서명 키가 없습니다.",
   "sso.issuerChangeAction": "발급자 변경",
+  "networkShares.removeTitle": "{{name}}을(를) 제거할까요?",
+  "networkShares.removeDescription":
+    "Scryer가 이 공유와의 연결을 끊고 계정 정보를 삭제합니다. 공유에 있는 파일은 그대로 유지됩니다.",
 };
 
 export default ko;

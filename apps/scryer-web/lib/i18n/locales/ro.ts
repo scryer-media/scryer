@@ -19131,6 +19131,9 @@ const ro: LocaleDictionary = {
   "error.reason.OIDC_JWKS_INVALID":
     "Furnizorul nu are o cheie de semnare pe care Scryer o poate folosi.",
   "sso.issuerChangeAction": "Schimbă emitentul",
+  "networkShares.removeTitle": "Eliminați {{name}}?",
+  "networkShares.removeDescription":
+    "Scryer se deconectează de la această partajare și uită contul ei. Fișierele din partajare rămân neschimbate.",
 };
 
 export default ro;

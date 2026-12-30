@@ -18808,6 +18808,9 @@ const ja: LocaleDictionary = {
   "error.reason.OIDC_JWKS_INVALID":
     "Scryer が使用できる署名鍵がプロバイダーにありません。",
   "sso.issuerChangeAction": "発行者を変更",
+  "networkShares.removeTitle": "{{name}} を削除しますか？",
+  "networkShares.removeDescription":
+    "Scryer はこの共有から切断し、アカウント情報を破棄します。共有内のファイルはそのまま残ります。",
 };
 
 export default ja;

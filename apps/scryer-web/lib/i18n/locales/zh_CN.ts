@@ -16839,6 +16839,9 @@ const zh_CN: LocaleDictionary = {
     "提供商不支持 Scryer 登录所需的某项功能。",
   "error.reason.OIDC_JWKS_INVALID": "提供商没有 Scryer 可用的签名密钥。",
   "sso.issuerChangeAction": "更改颁发者",
+  "networkShares.removeTitle": "移除 {{name}}？",
+  "networkShares.removeDescription":
+    "Scryer 会断开与此共享的连接并忘记其账户。共享上的文件保持不变。",
 };
 
 export default zh_CN;

@@ -68,6 +68,8 @@ export function useNetworkShareSetup(onAdded: (share: AddedShare) => void) {
 
   const findServers = React.useCallback(() => {
     const ticket = ++searchTicket.current;
+    // What went wrong before says nothing about the new search.
+    setError(null);
     setSearch({ status: "searching" });
     void client
       .query<{ localNetworkServers: FoundServer[] }>(
@@ -208,11 +210,16 @@ export function useNetworkShareSetup(onAdded: (share: AddedShare) => void) {
     });
   }, [account.guest]);
 
-  const useAccount = React.useCallback(() => {
+  /** Signing in as a guest or with an account, after an attempt as the other. */
+  const setGuest = React.useCallback((guest: boolean) => {
     setError(null);
-    setAccount((current) => ({ ...current, guest: false }));
-    setStep("account");
+    setAccount((current) => ({ ...current, guest }));
   }, []);
+
+  const useAccount = React.useCallback(() => {
+    setGuest(false);
+    setStep("account");
+  }, [setGuest]);
 
   return {
     step,
@@ -222,6 +229,7 @@ export function useNetworkShareSetup(onAdded: (share: AddedShare) => void) {
     serverName: givenName ?? (server ? serverLabel(server) : ""),
     account,
     setAccount,
+    setGuest,
     offered,
     share,
     setShare,

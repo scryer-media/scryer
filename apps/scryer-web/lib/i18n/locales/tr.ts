@@ -18475,6 +18475,9 @@ const tr: LocaleDictionary = {
   "error.reason.OIDC_JWKS_INVALID":
     "Sağlayıcıda Scryer'ın kullanabileceği bir imzalama anahtarı yok.",
   "sso.issuerChangeAction": "Yayıncıyı değiştir",
+  "networkShares.removeTitle": "Kaldırılsın mı: {{name}}?",
+  "networkShares.removeDescription":
+    "Scryer bu paylaşımla bağlantısını keser ve hesabını unutur. Paylaşımdaki dosyalar olduğu gibi kalır.",
 };
 
 export default tr;

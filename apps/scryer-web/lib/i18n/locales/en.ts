@@ -18421,6 +18421,9 @@ const en: LocaleDictionary = {
   "error.reason.OIDC_JWKS_INVALID":
     "The provider has no signing key Scryer can use.",
   "sso.issuerChangeAction": "Change issuer",
+  "networkShares.removeTitle": "Remove {{name}}?",
+  "networkShares.removeDescription":
+    "Scryer disconnects from this share and forgets its account. The files on the share stay as they are.",
 };
 
 export default en;

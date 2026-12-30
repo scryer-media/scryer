@@ -182,7 +182,7 @@ function ServerStep({ setup, titleId }: StepProps) {
         </div>
       )}
       <form
-        className="space-y-1"
+        className="space-y-2"
         onSubmit={(event) => {
           event.preventDefault();
           setUnreadable(!setup.chooseTyped(typed));
@@ -250,7 +250,7 @@ function AccountStep({ setup, titleId }: StepProps) {
         aria-label={t("networkShares.stepAccount")}
         value={account.guest ? "guest" : "account"}
         onValueChange={(value) => {
-          if (value) update({ guest: value === "guest" });
+          if (value) setup.setGuest(value === "guest");
         }}
       >
         <ToggleGroupItem value="account" variant="outline" size="md">
@@ -261,8 +261,8 @@ function AccountStep({ setup, titleId }: StepProps) {
         </ToggleGroupItem>
       </ToggleGroup>
       {account.guest ? null : (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
             <Label htmlFor={`${formId}-username`}>
               {t("settings.username")}
             </Label>
@@ -279,7 +279,7 @@ function AccountStep({ setup, titleId }: StepProps) {
               onChange={(event) => update({ username: event.target.value })}
             />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-2">
             <Label htmlFor={`${formId}-password`}>
               {t("settings.password")}
             </Label>
@@ -293,7 +293,7 @@ function AccountStep({ setup, titleId }: StepProps) {
               onChange={(event) => update({ password: event.target.value })}
             />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-2">
             <Label htmlFor={`${formId}-domain`}>
               {t("networkShares.domain")}
             </Label>
@@ -390,7 +390,7 @@ function ShareStep({ setup, titleId }: StepProps) {
         </ul>
       )}
       <form
-        className="space-y-1"
+        className="space-y-2"
         onSubmit={(event) => {
           event.preventDefault();
           void setup.add(setup.share);

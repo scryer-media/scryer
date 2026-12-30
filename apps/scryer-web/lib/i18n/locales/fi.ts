@@ -18726,6 +18726,9 @@ const fi: LocaleDictionary = {
   "error.reason.OIDC_JWKS_INVALID":
     "Palveluntarjoajalla ei ole allekirjoitusavainta, jota Scryer voisi käyttää.",
   "sso.issuerChangeAction": "Vaihda myöntäjä",
+  "networkShares.removeTitle": "Poistetaanko {{name}}?",
+  "networkShares.removeDescription":
+    "Scryer katkaisee yhteyden tähän jakoon ja unohtaa sen tilin. Jaon tiedostot säilyvät ennallaan.",
 };
 
 export default fi;

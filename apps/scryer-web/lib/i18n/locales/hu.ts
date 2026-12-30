@@ -18824,6 +18824,9 @@ const hu: LocaleDictionary = {
   "error.reason.OIDC_JWKS_INVALID":
     "A szolgáltatónak nincs olyan aláíró kulcsa, amelyet a Scryer használhat.",
   "sso.issuerChangeAction": "Kibocsátó módosítása",
+  "networkShares.removeTitle": "Eltávolítja: {{name}}?",
+  "networkShares.removeDescription":
+    "A Scryer leválasztja ezt a megosztást, és elfelejti a fiókját. A megosztáson lévő fájlok változatlanok maradnak.",
 };
 
 export default hu;

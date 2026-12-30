@@ -18945,6 +18945,9 @@ const ru: LocaleDictionary = {
   "error.reason.OIDC_JWKS_INVALID":
     "У поставщика нет ключа подписи, который может использовать Scryer.",
   "sso.issuerChangeAction": "Сменить издателя",
+  "networkShares.removeTitle": "Удалить {{name}}?",
+  "networkShares.removeDescription":
+    "Scryer отключится от этой сетевой папки и забудет её учётную запись. Файлы в папке останутся без изменений.",
 };
 
 export default ru;

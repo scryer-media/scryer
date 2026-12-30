@@ -19058,6 +19058,9 @@ const de: LocaleDictionary = {
   "error.reason.OIDC_JWKS_INVALID":
     "Der Anbieter hat keinen Signaturschlüssel, den Scryer verwenden kann.",
   "sso.issuerChangeAction": "Aussteller ändern",
+  "networkShares.removeTitle": "{{name}} entfernen?",
+  "networkShares.removeDescription":
+    "Scryer trennt die Verbindung zu dieser Freigabe und vergisst das Konto. Die Dateien auf der Freigabe bleiben unverändert.",
 };
 
 export default de;

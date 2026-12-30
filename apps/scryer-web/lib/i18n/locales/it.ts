@@ -19044,6 +19044,9 @@ const it: LocaleDictionary = {
   "error.reason.OIDC_JWKS_INVALID":
     "Il provider non ha chiavi di firma utilizzabili da Scryer.",
   "sso.issuerChangeAction": "Cambia emittente",
+  "networkShares.removeTitle": "Rimuovere {{name}}?",
+  "networkShares.removeDescription":
+    "Scryer si scollega da questa condivisione e ne dimentica l'account. I file nella condivisione restano come sono.",
 };
 
 export default it;

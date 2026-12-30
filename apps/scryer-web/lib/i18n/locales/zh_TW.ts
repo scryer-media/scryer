@@ -16892,6 +16892,9 @@ const zh_TW: LocaleDictionary = {
     "提供者不支援 Scryer 登入所需的某項功能。",
   "error.reason.OIDC_JWKS_INVALID": "提供者沒有 Scryer 可用的簽署金鑰。",
   "sso.issuerChangeAction": "變更簽發者",
+  "networkShares.removeTitle": "移除 {{name}}？",
+  "networkShares.removeDescription":
+    "Scryer 會中斷與此共用資料夾的連線並忘記其帳戶。共用資料夾內的檔案保持不變。",
 };
 
 export default zh_TW;

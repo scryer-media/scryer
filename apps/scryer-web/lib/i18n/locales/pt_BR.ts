@@ -18983,6 +18983,9 @@ const pt_BR: LocaleDictionary = {
   "error.reason.OIDC_JWKS_INVALID":
     "O provedor não tem uma chave de assinatura que o Scryer possa usar.",
   "sso.issuerChangeAction": "Alterar emissor",
+  "networkShares.removeTitle": "Remover {{name}}?",
+  "networkShares.removeDescription":
+    "O Scryer se desconecta deste compartilhamento e esquece a conta dele. Os arquivos do compartilhamento ficam como estão.",
 };
 
 export default pt_BR;
