@@ -19,7 +19,7 @@ use scryer_media_auth::oidc::{
 };
 use scryer_media_auth::{Error as OAuthError, OsRandom, Secret};
 
-use super::flows::{CodeOutcome, KeepRefusal, OidcFlowPurpose, PendingFlow};
+use super::flows::{CodeOutcome, KeepRefusal, OidcFlowPurpose, PendingFlow, PendingGroupSync};
 use super::{CLAIM_LINK_TTL_HOURS, OidcClaimLink, OidcProviderRecord, protocol_refusal, refusal};
 use crate::identity::{AccessChange, GuardRefusals};
 use crate::reason_codes::{CarriedReason, IntoReasonCode};
@@ -768,8 +768,7 @@ impl AppUseCase {
                 "this Scryer account cannot sign in",
             ));
         }
-        self.sync_oidc_memberships(provider, identity, &user.id, new_user)
-            .await?;
+        self.keep_oidc_group_sync(provider, identity, &user.id, new_user)?;
         let now = Utc::now();
         account.status = ExternalAccountStatus::Active;
         account.username = link_username(identity);
@@ -785,11 +784,12 @@ impl AppUseCase {
         Ok(user.id)
     }
 
-    /// Make the user's memberships from the provider match the groups
-    /// claim, and give a new user the starting groups. Reads first: when
-    /// nothing would change, nothing is written and no connection closes.
-    /// A removal that would leave no administrator is skipped and logged.
-    async fn sync_oidc_memberships(
+    /// Keep the memberships this identity asks for until the sign-in is let
+    /// through. The provider's callback writes none of them: a person who
+    /// has signed in at the provider but not yet passed Scryer's second
+    /// factor has changed nobody's permissions, their own older sessions
+    /// included.
+    fn keep_oidc_group_sync(
         &self,
         provider: &OidcProviderRecord,
         identity: &VerifiedIdentity,
@@ -813,6 +813,53 @@ impl AppUseCase {
         } else {
             Vec::new()
         };
+        let sync =
+            (group_ids.is_some() || !add_manual_group_ids.is_empty()).then(|| PendingGroupSync {
+                provider_id: provider.id.clone(),
+                provider_version: provider.version(),
+                group_ids,
+                add_manual_group_ids,
+            });
+        self.runtime
+            .security
+            .oidc
+            .keep_group_sync(user_id, sync, unix_now())
+            .map_err(keep_refused)
+    }
+
+    /// Write the memberships the user's sign-in at the provider asked for.
+    /// Called where a single sign-on sign-in is let through: no second
+    /// factor is owed, or one has just been passed or enrolled. Nothing
+    /// waiting, or provider settings changed since, writes nothing.
+    pub(crate) async fn apply_pending_oidc_group_sync(&self, user_id: &str) -> AppResult<()> {
+        let Some(sync) = self
+            .runtime
+            .security
+            .oidc
+            .take_group_sync(user_id, unix_now())
+        else {
+            return Ok(());
+        };
+        let provider = self.services.identity.oidc.get_provider().await?;
+        if !provider
+            .is_some_and(|provider| provider.enabled && provider.version() == sync.provider_version)
+        {
+            return Ok(());
+        }
+        self.sync_oidc_memberships(user_id, sync).await
+    }
+
+    /// Make the user's memberships from the provider match the groups
+    /// claim, and give a new user the starting groups. Reads first: when
+    /// nothing would change, nothing is written and no connection closes.
+    /// A removal that would leave no administrator is skipped and logged.
+    async fn sync_oidc_memberships(&self, user_id: &str, sync: PendingGroupSync) -> AppResult<()> {
+        let PendingGroupSync {
+            provider_id,
+            group_ids,
+            add_manual_group_ids,
+            ..
+        } = sync;
         let current = self
             .services
             .identity
@@ -822,7 +869,7 @@ impl AppUseCase {
             .remove(user_id)
             .unwrap_or_default();
         let source = scryer_domain::GroupMembershipSource::Oidc {
-            provider_id: provider.id.clone(),
+            provider_id: provider_id.clone(),
         };
         let mut held: Vec<String> = current
             .iter()
@@ -845,7 +892,7 @@ impl AppUseCase {
         }
         let change = |group_ids: Option<Vec<String>>| AccessChange::SyncOidcMemberships {
             user_id: user_id.to_string(),
-            provider_id: provider.id.clone(),
+            provider_id: provider_id.clone(),
             group_ids,
             add_manual_group_ids: add_manual_group_ids.clone(),
         };

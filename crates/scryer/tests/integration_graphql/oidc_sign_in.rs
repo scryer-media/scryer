@@ -181,11 +181,6 @@ impl Callback {
     }
 }
 
-/// Sign in at the provider and return the callback's fragment parameters.
-async fn sign_in(ctx: &TestContext, idp: &Idp, groups: Option<Value>) -> Vec<(String, String)> {
-    sign_in_as(ctx, idp, SUBJECT, groups).await.params
-}
-
 async fn sign_in_as(
     ctx: &TestContext,
     idp: &Idp,
@@ -645,41 +640,25 @@ async fn single_sign_on_signs_in_syncs_groups_and_ends_sessions() {
 
     // The same groups again: nothing written, nothing closed.
     let before = revoker.0.load(Ordering::SeqCst);
-    let fragment = sign_in(&ctx, &idp, Some(json!([PROVIDER_GROUP]))).await;
-    assert!(
-        fragment_value(&fragment, "oidc_code").is_some(),
-        "{fragment:?}"
-    );
+    signed_in_user(&ctx, &idp, SUBJECT, Some(json!([PROVIDER_GROUP]))).await;
     assert_eq!(revoker.0.load(Ordering::SeqCst), before);
 
     // No groups claim leaves the provider's memberships as they are.
-    let fragment = sign_in(&ctx, &idp, None).await;
-    assert!(
-        fragment_value(&fragment, "oidc_code").is_some(),
-        "{fragment:?}"
-    );
+    signed_in_user(&ctx, &idp, SUBJECT, None).await;
     assert_eq!(
         member_ids(&ctx, &admin, &group).await,
         vec![user_id.clone()]
     );
 
     // A claim that is not a list of strings is treated as missing.
-    let fragment = sign_in(&ctx, &idp, Some(json!({"not": "a list"}))).await;
-    assert!(
-        fragment_value(&fragment, "oidc_code").is_some(),
-        "{fragment:?}"
-    );
+    signed_in_user(&ctx, &idp, SUBJECT, Some(json!({"not": "a list"}))).await;
     assert_eq!(
         member_ids(&ctx, &admin, &group).await,
         vec![user_id.clone()]
     );
 
     // An empty claim removes the provider's membership.
-    let fragment = sign_in(&ctx, &idp, Some(json!([]))).await;
-    assert!(
-        fragment_value(&fragment, "oidc_code").is_some(),
-        "{fragment:?}"
-    );
+    signed_in_user(&ctx, &idp, SUBJECT, Some(json!([]))).await;
     assert!(member_ids(&ctx, &admin, &group).await.is_empty());
     assert!(revoker.0.load(Ordering::SeqCst) > before);
 
@@ -1313,8 +1292,7 @@ async fn a_malformed_groups_claim_keeps_memberships() {
     let idp = Idp::start().await;
     let (_, viewers) = set_up(&ctx, &idp, false, "").await;
     let person = signed_in_user(&ctx, &idp, SUBJECT, Some(json!([PROVIDER_GROUP]))).await;
-    let back = sign_in_as(&ctx, &idp, SUBJECT, Some(json!([PROVIDER_GROUP, 7]))).await;
-    assert!(back.get("oidc_code").is_some(), "{:?}", back.params);
+    signed_in_user(&ctx, &idp, SUBJECT, Some(json!([PROVIDER_GROUP, 7]))).await;
     assert!(is_member(&ctx, &viewers, &person.id).await);
 }
 
@@ -1379,6 +1357,54 @@ async fn require_second_factor_stops_at_the_code_prompt() {
     );
 }
 
+/// Signing in at the provider alone changes nobody's groups. A person who
+/// owes a second factor gets what the provider asks for, and loses what it
+/// takes away, only once the factor has passed.
+#[tokio::test]
+async fn provider_groups_wait_for_the_second_factor() {
+    let ctx = TestContext::new().await;
+    let idp = Idp::start().await;
+    let (_, viewers) = set_up(&ctx, &idp, false, "").await;
+    let person = signed_in_user(&ctx, &idp, SUBJECT, None).await;
+    let (totp_code, recovery_code) = enroll_totp_for_test_credentials(&ctx, &person).await;
+    assert!(!is_member(&ctx, &viewers, &person.id).await);
+
+    // The callback and the prompt write nothing.
+    let back = sign_in_as(&ctx, &idp, SUBJECT, Some(json!([PROVIDER_GROUP]))).await;
+    assert!(!is_member(&ctx, &viewers, &person.id).await);
+    let prompt = complete_sign_in(&ctx, &back.code(), back.binding.as_deref(), None).await;
+    let extensions = &prompt["errors"][0]["extensions"];
+    assert_eq!(
+        extensions["code"].as_str(),
+        Some("MFA_STEP_UP_REQUIRED"),
+        "{prompt}"
+    );
+    assert!(!is_member(&ctx, &viewers, &person.id).await);
+
+    // Answering the prompt lets the sign-in through, and the group with it.
+    let challenge = extensions["loginChallengeId"].as_str().unwrap();
+    ctx.app
+        .complete_login_verification_totp(challenge, &recovery_code)
+        .await
+        .expect("second factor");
+    assert!(is_member(&ctx, &viewers, &person.id).await);
+
+    // Losing the group waits the same way, and a later sign-in that says
+    // nothing about groups drops what the earlier one asked for.
+    sign_in_as(&ctx, &idp, SUBJECT, Some(json!([]))).await;
+    assert!(is_member(&ctx, &viewers, &person.id).await);
+    let back = sign_in_as(&ctx, &idp, SUBJECT, None).await;
+    let prompt = complete_sign_in(&ctx, &back.code(), back.binding.as_deref(), None).await;
+    let challenge = prompt["errors"][0]["extensions"]["loginChallengeId"]
+        .as_str()
+        .unwrap();
+    ctx.app
+        .complete_login_verification_totp(challenge, &totp_code)
+        .await
+        .expect("second factor");
+    assert!(is_member(&ctx, &viewers, &person.id).await);
+}
+
 /// A second issuer the test provider also answers for.
 async fn other_issuer(idp: &Idp) -> String {
     let issuer = format!("{}/other/", idp.server.uri());
@@ -1427,8 +1453,7 @@ async fn the_administrator_guard_holds_sign_in_unlink_and_issuer_changes() {
 
     // Losing the group at the provider would leave no administrator: the
     // sign-in goes on and the membership stays.
-    let back = sign_in_as(&ctx, &idp, "subject-0010", Some(json!([]))).await;
-    assert!(back.get("oidc_code").is_some(), "{:?}", back.params);
+    signed_in_user(&ctx, &idp, "subject-0010", Some(json!([]))).await;
     assert!(is_member(&ctx, &admins, &person.id).await);
 
     // Unlinking would take the membership with it, so it is refused.
