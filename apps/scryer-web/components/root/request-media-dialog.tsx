@@ -509,6 +509,14 @@ export function RequestMediaDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         id="request-media-dialog"
+        // The first control is a field's help button, whose bubble opens on
+        // focus, so the dialog itself takes the focus.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          if (event.currentTarget instanceof HTMLElement) {
+            event.currentTarget.focus({ preventScroll: true });
+          }
+        }}
         className="gap-0 p-0 sm:max-h-[90dvh] sm:max-w-5xl"
       >
         <CatalogActionDialogSummary
