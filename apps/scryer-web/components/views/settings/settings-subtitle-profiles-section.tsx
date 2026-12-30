@@ -38,6 +38,7 @@ import type {
 } from "@/lib/types/settings";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
+import { subtitleProfileCanSave } from "@/lib/utils/subtitle-profile";
 
 const ROW_CLASS =
   "flex flex-col gap-2 rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2 sm:flex-row sm:items-center sm:justify-between";
@@ -75,6 +76,11 @@ function languageLabel(code: string): string {
 function itemLabel(item: SubtitleProfileItem, forcedLabel: string): string {
   const name = languageLabel(item.language.code);
   return item.language.forced ? `${name} · ${forcedLabel}` : name;
+}
+
+/** Whether a profile's own name already says what a badge would. */
+function isSameName(name: string, badge: string): boolean {
+  return name.trim().toLowerCase() === badge.trim().toLowerCase();
 }
 
 type SectionProps = {
@@ -199,7 +205,8 @@ export function SettingsSubtitleProfilesSection({
             <div className="min-w-0">
               <p className="text-sm font-medium text-[var(--scry-ink2)]">
                 {profile.name}
-                {profile.isDefault
+                {profile.isDefault &&
+                !isSameName(profile.name, t("settings.sub.profileDefaultBadge"))
                   ? ` · ${t("settings.sub.profileDefaultBadge")}`
                   : null}
               </p>
@@ -418,11 +425,31 @@ export function SubtitleProfileEditorDialog({
               triggerId="settings-subtitle-profile-languages"
             />
             {draft.items.map((item, index) => (
-              <div key={`${item.language.code}:${index}`} className={ROW_CLASS}>
-                <p className="min-w-0 text-sm font-medium text-[var(--scry-ink2)]">
-                  {itemLabel(item, t("settings.sub.forcedRow"))}
-                </p>
-                <div className="flex flex-wrap items-center gap-3">
+              <div
+                key={`${item.language.code}:${index}`}
+                className="space-y-2 rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <p className="min-w-0 text-sm font-medium text-[var(--scry-ink2)]">
+                    {itemLabel(item, t("settings.sub.forcedRow"))}
+                  </p>
+                  <Button
+                    id={selectorId(
+                      "settings-subtitle-profile-item",
+                      String(index),
+                      "remove",
+                    )}
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-label={t("settings.sub.removeLanguageRow")}
+                    title={t("settings.sub.removeLanguageRow")}
+                    onClick={() => removeItem(index)}
+                  >
+                    <CircleMinus className="h-4 w-4" />
+                  </Button>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] sm:items-end">
                   <SingleSelectField
                     id={selectorId(
                       "settings-subtitle-profile-item",
@@ -431,7 +458,6 @@ export function SubtitleProfileEditorDialog({
                     )}
                     size="compact"
                     label={t("settings.sub.hiPreference")}
-                    labelClassName="sr-only"
                     value={item.language.hearingImpairedMode}
                     onValueChange={(value) =>
                       updateItem(index, {
@@ -455,7 +481,6 @@ export function SubtitleProfileEditorDialog({
                     )}
                     size="compact"
                     label={t("settings.sub.profileAudioCondition")}
-                    labelClassName="sr-only"
                     value={item.audioCondition}
                     onValueChange={(value) =>
                       updateItem(index, {
@@ -467,7 +492,7 @@ export function SubtitleProfileEditorDialog({
                       label: t(AUDIO_CONDITION_KEYS[condition]),
                     }))}
                   />
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 sm:h-8">
                     <Label
                       htmlFor={selectorId(
                         "settings-subtitle-profile-item",
@@ -493,21 +518,6 @@ export function SubtitleProfileEditorDialog({
                       }
                     />
                   </div>
-                  <Button
-                    id={selectorId(
-                      "settings-subtitle-profile-item",
-                      String(index),
-                      "remove",
-                    )}
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    aria-label={t("settings.sub.removeLanguageRow")}
-                    title={t("settings.sub.removeLanguageRow")}
-                    onClick={() => removeItem(index)}
-                  >
-                    <CircleMinus className="h-4 w-4" />
-                  </Button>
                 </div>
               </div>
             ))}
@@ -553,7 +563,7 @@ export function SubtitleProfileEditorDialog({
             id="settings-subtitle-profile-save"
             type="button"
             onClick={onSave}
-            disabled={saving || draft.name.trim().length === 0}
+            disabled={saving || !subtitleProfileCanSave(draft)}
           >
             {saving ? t("label.saving") : t("label.save")}
           </Button>

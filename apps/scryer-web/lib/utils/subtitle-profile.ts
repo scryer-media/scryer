@@ -29,3 +29,11 @@ export function subtitleProfileDeleteErrorMessage(
   }
   return userFacingGraphQlErrorMessage(error, fallback, t);
 }
+
+/** Whether an edited profile can be saved: it has a name and a language. */
+export function subtitleProfileCanSave(draft: {
+  name: string;
+  items: readonly unknown[];
+}): boolean {
+  return draft.name.trim().length > 0 && draft.items.length > 0;
+}
