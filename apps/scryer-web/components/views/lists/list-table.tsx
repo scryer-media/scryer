@@ -1,5 +1,5 @@
 import * as React from "react";
-import { RefreshCw } from "lucide-react";
+import { ListMinus, RefreshCw } from "lucide-react";
 
 import { FacetTags } from "@/components/common/facet-select";
 import { Badge } from "@/components/ui/badge";
@@ -60,6 +60,8 @@ type ListTableProps = {
   onOpen: (subscription: ListSubscription) => void;
   onSetEnabled: (subscription: ListSubscription, enabled: boolean) => void;
   onSyncNow: (subscription: ListSubscription) => void;
+  /** Asks before the list is unfollowed. */
+  onUnfollow: (subscription: ListSubscription) => void;
   /** Opens the screen's one item menu; omitted = rows have no menu. */
   onOpenItemMenu?: (request: ItemMenuRequest) => void;
 };
@@ -73,6 +75,7 @@ export function ListTable({
   onOpen,
   onSetEnabled,
   onSyncNow,
+  onUnfollow,
   onOpenItemMenu,
 }: ListTableProps) {
   const t = useTranslate();
@@ -143,6 +146,16 @@ export function ListTable({
           icon: RefreshCw,
           disabled: busy || !subscription.enabled,
           onSelect: () => onSyncNow(subscription),
+        },
+        { kind: "separator" },
+        {
+          kind: "action",
+          id: "unfollow",
+          label: t("lists.action.unfollow"),
+          icon: ListMinus,
+          tone: "danger",
+          disabled: busy,
+          onSelect: () => onUnfollow(subscription),
         },
       );
     }

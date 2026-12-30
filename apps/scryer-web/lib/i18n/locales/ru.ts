@@ -884,14 +884,14 @@ const ru: LocaleDictionary = {
   "settings.libraryScanButton": "Сканировать библиотеку",
   "settings.libraryScanRunning": "Сканирование библиотеки…",
   "settings.libraryScanSummary":
-    "{{imported}} импортировано, {{skipped}} пропущено, {{unmatched}} не сопоставлено.",
+    "{{matched}} сопоставлено, {{imported}} импортировано, {{skipped}} пропущено, {{unmatched}} не сопоставлено.",
   "settings.libraryScanFailed": "Ошибка сканирования библиотеки.",
   "settings.libraryScanCancel": "Отмена",
   "settings.libraryScanRunInBackground": "Выполнить в фоновом режиме",
   "settings.libraryScanCancelFailed":
     "Не удалось отменить сканирование библиотеки.",
   "settings.libraryScanCanceledSummary":
-    "Сканирование библиотеки отменено. Импортировано: {{imported}}, пропущено: {{skipped}}, не сопоставлено: {{unmatched}}.",
+    "Сканирование библиотеки отменено. Сопоставлено: {{matched}}, импортировано: {{imported}}, пропущено: {{skipped}}, не сопоставлено: {{unmatched}}.",
   "settings.libraryScanToastTitle": "Сканирование библиотеки {{facet}}",
   "settings.libraryScanDiscovering": "Поиск материалов…",
   "settings.libraryScanProgressPending": "Ожидание обнаружения…",
@@ -997,6 +997,8 @@ const ru: LocaleDictionary = {
   "deletePreview.other": "Другое",
   "deletePreview.folders": "Папки",
   "deletePreview.samplePaths": "Примеры путей",
+  "deletePreview.movedToRecycleBin": "Перемещается в корзину: {{count}}",
+  "deletePreview.missingOnDisk": "Есть в каталоге, но нет на диске: {{count}}",
   "deletePreview.confirmPrompt": "Введите DELETE для подтверждения удаления.",
   "settings.movieSettingsSaved": "Настройки фильмов сохранены.",
   "settings.seriesSettingsSaved": "Настройки сериалов сохранены.",
@@ -1837,6 +1839,8 @@ const ru: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "Связано",
   "libraryGraph.edgeKind.recommendation": "Рекомендовано",
   "libraryGraph.notBuilt": "Граф библиотеки ещё не построен.",
+  "libraryGraph.builtByDiscoverySync":
+    "Граф строит задача «Синхронизация рекомендаций».",
   "discovery.refusal.neighborTargetKeyUnsupported":
     "Это произведение нельзя исследовать дальше.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":
@@ -4299,7 +4303,6 @@ const ru: LocaleDictionary = {
   "wanted.tabWaiting": "Ожидают доступности",
   "waiting.title": "Ожидают доступности",
   "waiting.noItems": "Нет отслеживаемых фильмов, ожидающих доступности.",
-  "cutoff.title": "Обновления",
   "cutoff.searchAll": "Искать всё",
   "cutoff.searchProgress": "Поиск {{current}} из {{total}}…",
   "cutoff.colTitleEpisode": "Название / Эпизод",
@@ -16165,9 +16168,6 @@ const ru: LocaleDictionary = {
   "savedFilters.skippedHere":
     "Условия, которые здесь не применяются: {{count}}",
   "savedFilters.savedOn": "Сохранено на странице «{{page}}»",
-  "savedFilters.pageMovieFiles": "Фильмы · Файлы",
-  "savedFilters.pageSeriesFiles": "Сериалы · Файлы",
-  "savedFilters.pageAnimeFiles": "Аниме · Файлы",
   "savedFilters.defaultFor": "По умолчанию на:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Диск не указывает, какой из его тайтлов является фильмом. Проверьте его в разделе «Ручной импорт».",

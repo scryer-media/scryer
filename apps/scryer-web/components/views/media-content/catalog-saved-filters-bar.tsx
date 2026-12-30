@@ -64,9 +64,7 @@ function openWithKey(scope: SavedFilterScope): string {
     case "WANTED":
     case "CALENDAR":
     case "HISTORY":
-    case "MOVIE_FILES":
-    case "SERIES_FILES":
-    case "ANIME_FILES":
+    case "FILES":
       return "savedFilters.openPageWithThis";
     default:
       return "savedFilters.openWithThis";

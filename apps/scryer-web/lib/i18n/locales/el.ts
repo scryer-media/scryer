@@ -6066,14 +6066,14 @@ const el: LocaleDictionary = {
   "settings.libraryScanButton": "Σάρωση βιβλιοθήκης",
   "settings.libraryScanRunning": "Σάρωση βιβλιοθήκης…",
   "settings.libraryScanSummary":
-    "Εισήχθησαν: {{imported}}, παραλείφθηκαν: {{skipped}}, χωρίς αντιστοίχιση: {{unmatched}}.",
+    "Αντιστοιχίστηκαν: {{matched}}, εισήχθησαν: {{imported}}, παραλείφθηκαν: {{skipped}}, χωρίς αντιστοίχιση: {{unmatched}}.",
   "settings.libraryScanFailed": "Η σάρωση βιβλιοθήκης απέτυχε.",
   "settings.libraryScanCancel": "Ακύρωση",
   "settings.libraryScanRunInBackground": "Εκτέλεση στο παρασκήνιο",
   "settings.libraryScanCancelFailed":
     "Η ακύρωση της σάρωσης βιβλιοθήκης απέτυχε.",
   "settings.libraryScanCanceledSummary":
-    "Η σάρωση βιβλιοθήκης ακυρώθηκε. Εισήχθησαν: {{imported}}, παραλείφθηκαν: {{skipped}}, χωρίς αντιστοίχιση: {{unmatched}}.",
+    "Η σάρωση βιβλιοθήκης ακυρώθηκε. Αντιστοιχίστηκαν: {{matched}}, εισήχθησαν: {{imported}}, παραλείφθηκαν: {{skipped}}, χωρίς αντιστοίχιση: {{unmatched}}.",
   "settings.libraryScanToastTitle": "Σάρωση βιβλιοθήκης: {{facet}}",
   "settings.libraryScanDiscovering": "Εντοπισμός τίτλων…",
   "settings.libraryScanProgressPending": "Αναμονή για εντοπισμό…",
@@ -6212,6 +6212,10 @@ const el: LocaleDictionary = {
   "deletePreview.other": "Άλλα",
   "deletePreview.folders": "Φάκελοι",
   "deletePreview.samplePaths": "Δείγματα διαδρομών",
+  "deletePreview.movedToRecycleBin":
+    "Μετακινούνται στον κάδο ανακύκλωσης: {{count}}",
+  "deletePreview.missingOnDisk":
+    "Στον κατάλογο αλλά λείπουν από τον δίσκο: {{count}}",
   "deletePreview.confirmPrompt":
     "Πληκτρολογήστε DELETE για να επιβεβαιώσετε αυτή τη διαγραφή.",
   "settings.movieSettingsSaved": "Οι ρυθμίσεις ταινιών αποθηκεύτηκαν.",
@@ -7460,6 +7464,8 @@ const el: LocaleDictionary = {
   "libraryGraph.edgeKind.recommendation": "Προτείνεται",
   "libraryGraph.notBuilt":
     "Το γράφημα βιβλιοθήκης δεν έχει δημιουργηθεί ακόμα.",
+  "libraryGraph.builtByDiscoverySync":
+    "Το γράφημα δημιουργείται από την εργασία «Συγχρονισμός ανακάλυψης».",
   "discovery.refusal.neighborTargetKeyUnsupported":
     "Αυτός ο τίτλος δεν μπορεί να εξερευνηθεί περαιτέρω.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":
@@ -10911,7 +10917,6 @@ const el: LocaleDictionary = {
   "waiting.title": "Αναμονή διαθεσιμότητας",
   "waiting.noItems":
     "Καμία παρακολουθούμενη ταινία δεν περιμένει να γίνει διαθέσιμη.",
-  "cutoff.title": "Αναβαθμίσεις",
   "cutoff.searchAll": "Αναζήτηση όλων",
   "cutoff.searchProgress": "Αναζήτηση {{current}} από {{total}}…",
   "cutoff.colTitleEpisode": "Τίτλος / Επεισόδιο",
@@ -16361,9 +16366,6 @@ const el: LocaleDictionary = {
   "filterBuilder.choose": "Επιλογή",
   "savedFilters.skippedHere": "Συνθήκες που δεν ισχύουν εδώ: {{count}}",
   "savedFilters.savedOn": "Αποθηκεύτηκε στη σελίδα {{page}}",
-  "savedFilters.pageMovieFiles": "Ταινίες · Αρχεία",
-  "savedFilters.pageSeriesFiles": "Σειρές · Αρχεία",
-  "savedFilters.pageAnimeFiles": "Anime · Αρχεία",
   "savedFilters.defaultFor": "Προεπιλογή σε:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Ο δίσκος δεν δείχνει ποιος από τους τίτλους του είναι η ταινία. Ελέγξτε τον στη Χειροκίνητη εισαγωγή.",

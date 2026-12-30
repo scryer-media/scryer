@@ -5589,13 +5589,13 @@ const ko: LocaleDictionary = {
   "settings.libraryScanButton": "라이브러리 스캔",
   "settings.libraryScanRunning": "라이브러리 스캔 중…",
   "settings.libraryScanSummary":
-    "{{imported}}개 가져옴, {{skipped}}개 건너뜀, {{unmatched}}개 매칭 안됨.",
+    "{{matched}}개 매칭됨, {{imported}}개 가져옴, {{skipped}}개 건너뜀, {{unmatched}}개 매칭 안됨.",
   "settings.libraryScanFailed": "라이브러리 스캔 실패.",
   "settings.libraryScanCancel": "취소",
   "settings.libraryScanRunInBackground": "백그라운드에서 실행",
   "settings.libraryScanCancelFailed": "라이브러리 스캔을 취소하지 못했습니다.",
   "settings.libraryScanCanceledSummary":
-    "라이브러리 스캔이 취소되었습니다. {{imported}} 가져옴, {{skipped}} 건너뛰기, {{unmatched}} 일치하지 않음.",
+    "라이브러리 스캔이 취소되었습니다. {{matched}}개 매칭됨, {{imported}} 가져옴, {{skipped}} 건너뛰기, {{unmatched}} 일치하지 않음.",
   "settings.libraryScanToastTitle": "{{facet}} 라이브러리 스캔",
   "settings.libraryScanDiscovering": "타이틀 확인 중…",
   "settings.libraryScanProgressPending": "탐색 대기 중…",
@@ -5717,6 +5717,8 @@ const ko: LocaleDictionary = {
   "deletePreview.other": "기타",
   "deletePreview.folders": "폴더",
   "deletePreview.samplePaths": "샘플 경로",
+  "deletePreview.movedToRecycleBin": "휴지통으로 이동: {{count}}",
+  "deletePreview.missingOnDisk": "카탈로그에는 있지만 디스크에 없음: {{count}}",
   "deletePreview.confirmPrompt": "삭제를 확인하려면 DELETE를 입력하세요.",
   "deletePreview.linkedFilm.heading":
     "이 영화 파일은 {{names}}와(과) 공유됩니다.",
@@ -6969,6 +6971,8 @@ const ko: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "연결됨",
   "libraryGraph.edgeKind.recommendation": "추천",
   "libraryGraph.notBuilt": "라이브러리 그래프가 아직 생성되지 않았습니다.",
+  "libraryGraph.builtByDiscoverySync":
+    '그래프는 "추천 동기화" 작업이 생성합니다.',
   "discovery.refusal.neighborTargetKeyUnsupported":
     "이 작품은 더 이상 탐색할 수 없습니다.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":
@@ -10316,7 +10320,6 @@ const ko: LocaleDictionary = {
   "wanted.tabWaiting": "공개 대기",
   "waiting.title": "공개 대기",
   "waiting.noItems": "공개를 기다리는 모니터링 중인 영화가 없습니다.",
-  "cutoff.title": "업그레이드",
   "cutoff.searchAll": "전체 검색",
   "cutoff.searchProgress": "{{total}}개 중 {{current}}개 검색 중…",
   "cutoff.colTitleEpisode": "제목 / 에피소드",
@@ -15591,9 +15594,6 @@ const ko: LocaleDictionary = {
   "filterBuilder.choose": "선택",
   "savedFilters.skippedHere": "여기에 적용되지 않는 조건: {{count}}",
   "savedFilters.savedOn": "{{page}}에서 저장됨",
-  "savedFilters.pageMovieFiles": "영화 · 파일",
-  "savedFilters.pageSeriesFiles": "시리즈 · 파일",
-  "savedFilters.pageAnimeFiles": "애니메이션 · 파일",
   "savedFilters.defaultFor": "기본값으로 쓰는 곳:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "디스크가 어느 타이틀이 본편인지 알려 주지 않습니다. 수동 가져오기에서 확인하세요.",

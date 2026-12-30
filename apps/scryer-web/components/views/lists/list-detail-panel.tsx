@@ -1,7 +1,6 @@
 import * as React from "react";
 import { RefreshCw, Edit, ScanEye, ListMinus } from "lucide-react";
 
-import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import {
   TITLE_TABLE_HEADER_CELL_CLASS,
   TITLE_TABLE_HEADER_ROW_CLASS,
@@ -57,6 +56,7 @@ import {
 import { ListCoverageBar } from "./list-coverage-bar";
 import { ListMembershipTitle } from "./list-membership-title";
 import { ListPreviewSummary } from "./list-preview-summary";
+import { ListUnfollowDialog } from "./list-unfollow-dialog";
 import { PlexCollectionSetting } from "./plex-collection-setting";
 import { ProviderTile } from "./provider-tile";
 import { SimklAttribution } from "./simkl-attribution";
@@ -516,24 +516,12 @@ export function ListDetailPanel({
           </div>
         )}
 
-        {subscription ? (
-          <ConfirmDialog
-            open={confirmUnfollow}
-            title={t("lists.unfollow.title", { name: subscription.name })}
-            description={t("lists.unfollow.description")}
-            confirmLabel={t("lists.action.unfollow")}
-            cancelLabel={t("label.cancel")}
-            contentId="list-unfollow-dialog"
-            confirmButtonId="list-unfollow-confirm"
-            confirmButtonVariant="destructive"
-            isBusy={busy}
-            onCancel={() => setConfirmUnfollow(false)}
-            onConfirm={async () => {
-              const ok = await onUnsubscribe(subscription);
-              if (ok) setConfirmUnfollow(false);
-            }}
-          />
-        ) : null}
+        <ListUnfollowDialog
+          subscription={confirmUnfollow ? subscription : null}
+          busy={busy}
+          onUnsubscribe={onUnsubscribe}
+          onClose={() => setConfirmUnfollow(false)}
+        />
       </SheetContent>
     </Sheet>
   );

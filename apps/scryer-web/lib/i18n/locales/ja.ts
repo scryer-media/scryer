@@ -5690,14 +5690,14 @@ const ja: LocaleDictionary = {
   "settings.libraryScanButton": "ライブラリをスキャン",
   "settings.libraryScanRunning": "ライブラリスキャン中…",
   "settings.libraryScanSummary":
-    "{{imported}}件インポート、{{skipped}}件スキップ、{{unmatched}}件未一致。",
+    "{{matched}}件一致、{{imported}}件インポート、{{skipped}}件スキップ、{{unmatched}}件未一致。",
   "settings.libraryScanFailed": "ライブラリスキャンに失敗しました。",
   "settings.libraryScanCancel": "キャンセル",
   "settings.libraryScanRunInBackground": "バックグラウンドで実行",
   "settings.libraryScanCancelFailed":
     "ライブラリスキャンのキャンセルに失敗しました。",
   "settings.libraryScanCanceledSummary":
-    "ライブラリのスキャンがキャンセルされました。{{imported}}件インポート、{{skipped}}件スキップ、{{unmatched}}件未一致。",
+    "ライブラリのスキャンがキャンセルされました。{{matched}}件一致、{{imported}}件インポート、{{skipped}}件スキップ、{{unmatched}}件未一致。",
   "settings.libraryScanToastTitle": "{{facet}} ライブラリスキャン",
   "settings.libraryScanDiscovering": "タイトルを検出中…",
   "settings.libraryScanProgressPending": "検出待機中…",
@@ -5820,6 +5820,9 @@ const ja: LocaleDictionary = {
   "deletePreview.other": "他の",
   "deletePreview.folders": "フォルダー",
   "deletePreview.samplePaths": "サンプルパス",
+  "deletePreview.movedToRecycleBin": "ごみ箱に移動: {{count}}",
+  "deletePreview.missingOnDisk":
+    "カタログにあるがディスク上に存在しない: {{count}}",
   "deletePreview.confirmPrompt": "「DELETE」と入力して削除を確認します。",
   "deletePreview.linkedFilm.heading":
     "この映画ファイルは {{names}} と共有されています。",
@@ -7111,6 +7114,8 @@ const ja: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "つながり",
   "libraryGraph.edgeKind.recommendation": "おすすめ",
   "libraryGraph.notBuilt": "ライブラリグラフはまだ作成されていません。",
+  "libraryGraph.builtByDiscoverySync":
+    "グラフは「ディスカバリーの同期」ジョブが作成します。",
   "discovery.refusal.neighborTargetKeyUnsupported":
     "この作品はこれ以上探索できません。",
   "discovery.refusal.neighborTargetKeyFacetMismatch":
@@ -10569,7 +10574,6 @@ const ja: LocaleDictionary = {
   "wanted.tabWaiting": "公開待ち",
   "waiting.title": "公開待ち",
   "waiting.noItems": "公開を待っている監視中の映画はありません。",
-  "cutoff.title": "アップグレード",
   "cutoff.searchAll": "すべて検索",
   "cutoff.searchProgress": "{{total}}件中{{current}}件を検索中…",
   "cutoff.colTitleEpisode": "タイトル / エピソード",
@@ -15994,9 +15998,6 @@ const ja: LocaleDictionary = {
   "filterBuilder.choose": "選択",
   "savedFilters.skippedHere": "ここでは適用されない条件: {{count}}",
   "savedFilters.savedOn": "{{page}} で保存",
-  "savedFilters.pageMovieFiles": "映画 · ファイル",
-  "savedFilters.pageSeriesFiles": "シリーズ · ファイル",
-  "savedFilters.pageAnimeFiles": "アニメ · ファイル",
   "savedFilters.defaultFor": "既定にするページ:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "このディスクは、どのタイトルが本編かを示していません。手動インポートで確認してください。",

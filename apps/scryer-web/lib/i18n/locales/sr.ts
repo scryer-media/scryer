@@ -5975,14 +5975,14 @@ const sr: LocaleDictionary = {
   "settings.libraryScanButton": "Скенирај библиотеку",
   "settings.libraryScanRunning": "Скенирање библиотеке…",
   "settings.libraryScanSummary":
-    "Увезено: {{imported}}, прескочено: {{skipped}}, неупарено: {{unmatched}}.",
+    "Упарено: {{matched}}, увезено: {{imported}}, прескочено: {{skipped}}, неупарено: {{unmatched}}.",
   "settings.libraryScanFailed": "Скенирање библиотеке није успело.",
   "settings.libraryScanCancel": "Откажи",
   "settings.libraryScanRunInBackground": "Покрени у позадини",
   "settings.libraryScanCancelFailed":
     "Отказивање скенирања библиотеке није успело.",
   "settings.libraryScanCanceledSummary":
-    "Скенирање библиотеке је отказано. Увезено: {{imported}}, прескочено: {{skipped}}, неупарено: {{unmatched}}.",
+    "Скенирање библиотеке је отказано. Упарено: {{matched}}, увезено: {{imported}}, прескочено: {{skipped}}, неупарено: {{unmatched}}.",
   "settings.libraryScanToastTitle": "Скенирање библиотеке: {{facet}}",
   "settings.libraryScanDiscovering": "Откривање наслова…",
   "settings.libraryScanProgressPending": "Чекање на откривање…",
@@ -6108,6 +6108,10 @@ const sr: LocaleDictionary = {
   "deletePreview.other": "Остало",
   "deletePreview.folders": "Фасцикле",
   "deletePreview.samplePaths": "Примери путања",
+  "deletePreview.movedToRecycleBin":
+    "Премешта се у корпу за отпатке: {{count}}",
+  "deletePreview.missingOnDisk":
+    "У каталогу, али недостаје на диску: {{count}}",
   "deletePreview.confirmPrompt":
     "Упишите DELETE да бисте потврдили ово брисање.",
   "settings.movieSettingsSaved": "Подешавања филмова су сачувана.",
@@ -7309,6 +7313,8 @@ const sr: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "Повезано",
   "libraryGraph.edgeKind.recommendation": "Препоручено",
   "libraryGraph.notBuilt": "Граф библиотеке још није изграђен.",
+  "libraryGraph.builtByDiscoverySync":
+    "Граф гради посао „Синхронизација открића“.",
   "discovery.refusal.neighborTargetKeyUnsupported":
     "Овај наслов не може даље да се истражује.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":
@@ -10664,7 +10670,6 @@ const sr: LocaleDictionary = {
   "wanted.tabWaiting": "Чека",
   "waiting.title": "Чека доступност",
   "waiting.noItems": "Ниједан праћени филм не чека да постане доступан.",
-  "cutoff.title": "Надоградње",
   "cutoff.searchAll": "Претражи све",
   "cutoff.searchProgress": "Претрага {{current}} од {{total}}…",
   "cutoff.colTitleEpisode": "Наслов / Епизода",
@@ -16020,9 +16025,6 @@ const sr: LocaleDictionary = {
   "filterBuilder.choose": "Изаберите",
   "savedFilters.skippedHere": "Услови који се овде не примењују: {{count}}",
   "savedFilters.savedOn": "Сачувано на: {{page}}",
-  "savedFilters.pageMovieFiles": "Филмови · Датотеке",
-  "savedFilters.pageSeriesFiles": "Серије · Датотеке",
-  "savedFilters.pageAnimeFiles": "Аниме · Датотеке",
   "savedFilters.defaultFor": "Подразумевано на:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Диск не наводи који од његових наслова је филм. Прегледајте га у Ручном увозу.",

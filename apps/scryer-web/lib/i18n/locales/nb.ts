@@ -5960,14 +5960,14 @@ const nb: LocaleDictionary = {
   "settings.libraryScanButton": "Skann biblioteket",
   "settings.libraryScanRunning": "Skanner biblioteket…",
   "settings.libraryScanSummary":
-    "{{imported}} importert, {{skipped}} hoppet over, {{unmatched}} uten treff.",
+    "{{matched}} med treff, {{imported}} importert, {{skipped}} hoppet over, {{unmatched}} uten treff.",
   "settings.libraryScanFailed": "Biblioteksskanningen mislyktes.",
   "settings.libraryScanCancel": "Avbryt",
   "settings.libraryScanRunInBackground": "Kjør i bakgrunnen",
   "settings.libraryScanCancelFailed":
     "Kunne ikke avbryte biblioteksskanningen.",
   "settings.libraryScanCanceledSummary":
-    "Biblioteksskanningen ble avbrutt. {{imported}} importert, {{skipped}} hoppet over, {{unmatched}} uten treff.",
+    "Biblioteksskanningen ble avbrutt. {{matched}} med treff, {{imported}} importert, {{skipped}} hoppet over, {{unmatched}} uten treff.",
   "settings.libraryScanToastTitle": "Biblioteksskanning: {{facet}}",
   "settings.libraryScanDiscovering": "Finner titler…",
   "settings.libraryScanProgressPending": "Venter på søk etter titler…",
@@ -6097,6 +6097,9 @@ const nb: LocaleDictionary = {
   "deletePreview.other": "Annet",
   "deletePreview.folders": "Mapper",
   "deletePreview.samplePaths": "Eksempelstier",
+  "deletePreview.movedToRecycleBin": "Flyttes til papirkurven: {{count}}",
+  "deletePreview.missingOnDisk":
+    "I katalogen, men mangler på disken: {{count}}",
   "deletePreview.confirmPrompt":
     "Skriv DELETE for å bekrefte denne slettingen.",
   "settings.movieSettingsSaved": "Filminnstillinger lagret.",
@@ -7286,6 +7289,8 @@ const nb: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "Koblet",
   "libraryGraph.edgeKind.recommendation": "Anbefalt",
   "libraryGraph.notBuilt": "Bibliotekgrafen er ikke bygd ennå.",
+  "libraryGraph.builtByDiscoverySync":
+    "Grafen bygges av jobben «Oppdag-synkronisering».",
   "discovery.refusal.neighborTargetKeyUnsupported":
     "Denne tittelen kan ikke utforskes videre.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":
@@ -10701,7 +10706,6 @@ const nb: LocaleDictionary = {
   "wanted.tabWaiting": "Venter",
   "waiting.title": "Venter på tilgjengelighet",
   "waiting.noItems": "Ingen overvåkede filmer venter på å bli tilgjengelige.",
-  "cutoff.title": "Oppgraderinger",
   "cutoff.searchAll": "Søk i alle",
   "cutoff.searchProgress": "Søker {{current}} av {{total}}…",
   "cutoff.colTitleEpisode": "Tittel / episode",
@@ -16023,9 +16027,6 @@ const nb: LocaleDictionary = {
   "filterBuilder.choose": "Velg",
   "savedFilters.skippedHere": "Betingelser som ikke gjelder her: {{count}}",
   "savedFilters.savedOn": "Lagret på {{page}}",
-  "savedFilters.pageMovieFiles": "Filmer · Filer",
-  "savedFilters.pageSeriesFiles": "Serier · Filer",
-  "savedFilters.pageAnimeFiles": "Anime · Filer",
   "savedFilters.defaultFor": "Standard på:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Disken sier ikke hvilken av titlene som er filmen. Gå gjennom den i Manuell import.",

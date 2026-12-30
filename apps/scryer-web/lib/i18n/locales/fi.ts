@@ -5959,14 +5959,14 @@ const fi: LocaleDictionary = {
   "settings.libraryScanButton": "Tarkista kirjasto",
   "settings.libraryScanRunning": "Tarkistetaan kirjastoa…",
   "settings.libraryScanSummary":
-    "Tuotu: {{imported}}, ohitettu: {{skipped}}, tunnistamatta: {{unmatched}}.",
+    "Tunnistettu: {{matched}}, tuotu: {{imported}}, ohitettu: {{skipped}}, tunnistamatta: {{unmatched}}.",
   "settings.libraryScanFailed": "Kirjaston tarkistus epäonnistui.",
   "settings.libraryScanCancel": "Peruuta",
   "settings.libraryScanRunInBackground": "Suorita taustalla",
   "settings.libraryScanCancelFailed":
     "Kirjaston tarkistuksen peruutus epäonnistui.",
   "settings.libraryScanCanceledSummary":
-    "Kirjaston tarkistus peruutettu. Tuotu: {{imported}}, ohitettu: {{skipped}}, tunnistamatta: {{unmatched}}.",
+    "Kirjaston tarkistus peruutettu. Tunnistettu: {{matched}}, tuotu: {{imported}}, ohitettu: {{skipped}}, tunnistamatta: {{unmatched}}.",
   "settings.libraryScanToastTitle": "Kirjaston tarkistus: {{facet}}",
   "settings.libraryScanDiscovering": "Etsitään nimikkeitä…",
   "settings.libraryScanProgressPending": "Odotetaan etsintää…",
@@ -6097,6 +6097,9 @@ const fi: LocaleDictionary = {
   "deletePreview.other": "Muut",
   "deletePreview.folders": "Kansiot",
   "deletePreview.samplePaths": "Esimerkkipolut",
+  "deletePreview.movedToRecycleBin": "Siirretään roskakoriin: {{count}}",
+  "deletePreview.missingOnDisk":
+    "Luettelossa, mutta puuttuu levyltä: {{count}}",
   "deletePreview.confirmPrompt":
     "Kirjoita DELETE vahvistaaksesi tämän poiston.",
   "settings.movieSettingsSaved": "Elokuva-asetukset tallennettu.",
@@ -7282,6 +7285,8 @@ const fi: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "Yhdistetty",
   "libraryGraph.edgeKind.recommendation": "Suositeltu",
   "libraryGraph.notBuilt": "Kirjaston verkkoa ei ole vielä rakennettu.",
+  "libraryGraph.builtByDiscoverySync":
+    "Verkon rakentaa työ ”Löytöjen synkronointi”.",
   "discovery.refusal.neighborTargetKeyUnsupported":
     "Tätä nimikettä ei voi tutkia pidemmälle.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":
@@ -10655,7 +10660,6 @@ const fi: LocaleDictionary = {
   "wanted.tabWaiting": "Odottaa",
   "waiting.title": "Odottaa saatavuutta",
   "waiting.noItems": "Yksikään valvottu elokuva ei odota saatavuutta.",
-  "cutoff.title": "Parannukset",
   "cutoff.searchAll": "Hae kaikki",
   "cutoff.searchProgress": "Haetaan {{current}}/{{total}}…",
   "cutoff.colTitleEpisode": "Nimike / jakso",
@@ -15954,9 +15958,6 @@ const fi: LocaleDictionary = {
   "filterBuilder.choose": "Valitse",
   "savedFilters.skippedHere": "Ehdot, jotka eivät päde täällä: {{count}}",
   "savedFilters.savedOn": "Tallennettu sivulla {{page}}",
-  "savedFilters.pageMovieFiles": "Elokuvat · Tiedostot",
-  "savedFilters.pageSeriesFiles": "Sarjat · Tiedostot",
-  "savedFilters.pageAnimeFiles": "Anime · Tiedostot",
   "savedFilters.defaultFor": "Oletuksena:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Levy ei kerro, mikä sen nimikkeistä on elokuva. Tarkista se Manuaalisessa tuonnissa.",

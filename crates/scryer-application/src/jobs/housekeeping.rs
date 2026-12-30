@@ -182,6 +182,7 @@ struct RestoreRecycledItemContext {
     payload_size: Option<u64>,
     library_id: String,
     library_roots: Vec<PathBuf>,
+    /// The bin as configured, for the file a restore replaces.
     recycle_config: crate::recycle_bin::RecycleBinConfig,
 }
 
@@ -1824,7 +1825,9 @@ impl AppUseCase {
         for (media_root, config) in self.resolve_all_recycle_configs().await {
             list_tasks.spawn(async move {
                 let retention_days = config.retention_days;
-                let entries = crate::recycle_bin::list_entries(&config, &media_root).await;
+                let entries =
+                    crate::recycle_bin::list_entries(&config.for_existing_entries(), &media_root)
+                        .await;
                 (media_root, retention_days, entries)
             });
         }
@@ -1944,7 +1947,8 @@ impl AppUseCase {
         crate::recycle_bin::validate_recycle_entry_id(entry_id)?;
         let roots = self.recycle_root_libraries().await?;
         for (media_root, config) in self.resolve_all_recycle_configs().await {
-            let Some((_, manifest)) = crate::recycle_bin::find_entry(&config, entry_id).await?
+            let Some((_, manifest)) =
+                crate::recycle_bin::find_entry(&config.for_existing_entries(), entry_id).await?
             else {
                 continue;
             };
@@ -2337,11 +2341,12 @@ impl AppUseCase {
 
         let mut found = Vec::new();
         for (media_root, config) in self.resolve_all_recycle_configs().await {
-            // A disabled bin lists nothing; the readiness of an enabled one
-            // is checked again by the lookup of each selected entry.
-            if !(config.enabled && config.cleanup_enabled) {
+            // A bin whose path was refused lists nothing; the readiness of
+            // any other is checked again by the lookup of each selected entry.
+            if !config.cleanup_enabled {
                 continue;
             }
+            let config = config.for_existing_entries();
             let names = match selected_names_in_recycle_bin(&config.base_path, &wanted).await {
                 Ok(names) => names,
                 Err(error) => {
@@ -2807,7 +2812,7 @@ impl AppUseCase {
 
         for (media_root, config) in self.resolve_all_recycle_configs().await {
             if let Some((entry_dir, manifest)) =
-                crate::recycle_bin::find_entry(&config, entry_id).await?
+                crate::recycle_bin::find_entry(&config.for_existing_entries(), entry_id).await?
             {
                 let entry = crate::recycle_bin::RecycleEntry {
                     entry_id: entry_id.to_string(),
@@ -2864,6 +2869,8 @@ impl AppUseCase {
                     payload_size,
                     library_id: library.id,
                     library_roots,
+                    // As configured: a file the restore replaces only goes
+                    // into a bin that is switched on.
                     recycle_config: config,
                 });
             }
@@ -3837,6 +3844,7 @@ impl AppUseCase {
         let roots = self.recycle_root_libraries().await?;
 
         for (media_root, config) in self.resolve_all_recycle_configs().await {
+            let config = config.for_existing_entries();
             if let Some(committed_entry) =
                 crate::recycle_bin::find_committed_entry(&config, entry_id).await?
             {
@@ -3965,6 +3973,7 @@ impl AppUseCase {
 
         let mut total = 0u32;
         for (media_root, config) in self.resolve_all_recycle_configs().await {
+            let config = config.for_existing_entries();
             match crate::recycle_bin::list_committed_entries_with_upgrade_links(&config).await {
                 Ok(listing) => {
                     let mut upgrades = UpgradePurgeContext::listed(listing.upgrade_links);

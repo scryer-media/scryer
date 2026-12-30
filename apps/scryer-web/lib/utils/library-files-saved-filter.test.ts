@@ -85,15 +85,14 @@ test("the sort is the view a saved filter keeps", () => {
 test("an address that names a filter, a sort or a title opens without the default", () => {
   const preset: SavedFilterRecord = {
     id: "a",
-    scope: "MOVIE_FILES",
+    scope: "FILES",
     name: "a",
     conditions: {},
     view: null,
-    defaultFor: ["MOVIE_FILES"],
+    defaultFor: ["FILES"],
   };
   const open = (query: string, items = [preset]) =>
     libraryFilesOpeningFilter({
-      scope: "MOVIE_FILES",
       named: libraryFilesAddressNamesList(new URLSearchParams(query)),
       items,
       readable: (item) => item.name !== "unreadable",
@@ -114,6 +113,6 @@ test("an address that names a filter, a sort or a title opens without the defaul
   for (const query of ["", "page=3", "other=1", "sort=other"]) {
     assert.equal(open(query), "a", query);
   }
-  assert.equal(open("", [{ ...preset, defaultFor: ["SERIES_FILES"] }]), null);
+  assert.equal(open("", [{ ...preset, defaultFor: ["WANTED"] }]), null);
   assert.equal(open("", [{ ...preset, name: "unreadable" }]), null);
 });

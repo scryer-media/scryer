@@ -5701,14 +5701,14 @@ const pt_BR: LocaleDictionary = {
   "settings.libraryScanButton": "Verificar biblioteca",
   "settings.libraryScanRunning": "Verificando biblioteca…",
   "settings.libraryScanSummary":
-    "{{imported}} importados, {{skipped}} ignorados, {{unmatched}} sem correspondência.",
+    "{{matched}} com correspondência, {{imported}} importados, {{skipped}} ignorados, {{unmatched}} sem correspondência.",
   "settings.libraryScanFailed": "A verificação da biblioteca falhou.",
   "settings.libraryScanCancel": "Cancelar",
   "settings.libraryScanRunInBackground": "Executar em segundo plano",
   "settings.libraryScanCancelFailed":
     "Falha ao cancelar a verificação da biblioteca.",
   "settings.libraryScanCanceledSummary":
-    "Verificação da biblioteca cancelada. {{imported}} importado, {{skipped}} ignorado, {{unmatched}} sem correspondência.",
+    "Verificação da biblioteca cancelada. {{matched}} com correspondência, {{imported}} importado, {{skipped}} ignorado, {{unmatched}} sem correspondência.",
   "settings.libraryScanToastTitle": "Verificação da biblioteca de {{facet}}",
   "settings.libraryScanDiscovering": "Descobrindo títulos…",
   "settings.libraryScanProgressPending": "Aguardando descoberta…",
@@ -5836,6 +5836,9 @@ const pt_BR: LocaleDictionary = {
   "deletePreview.other": "Outro",
   "deletePreview.folders": "Pastas",
   "deletePreview.samplePaths": "Exemplos de caminhos",
+  "deletePreview.movedToRecycleBin": "Movidos para a lixeira: {{count}}",
+  "deletePreview.missingOnDisk":
+    "No catálogo, mas ausentes no disco: {{count}}",
   "deletePreview.confirmPrompt": "Digite DELETE para confirmar esta exclusão.",
   "deletePreview.linkedFilm.heading":
     "Este arquivo de filme é compartilhado com {{names}}.",
@@ -7172,6 +7175,8 @@ const pt_BR: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "Ligado",
   "libraryGraph.edgeKind.recommendation": "Recomendado",
   "libraryGraph.notBuilt": "O grafo da biblioteca ainda não foi gerado.",
+  "libraryGraph.builtByDiscoverySync":
+    'O grafo é gerado pelo trabalho "Sincronização da descoberta".',
   "discovery.refusal.neighborTargetKeyUnsupported":
     "Este título não pode ser explorado mais.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":
@@ -10647,7 +10652,6 @@ const pt_BR: LocaleDictionary = {
   "wanted.tabWaiting": "Aguardando disponibilidade",
   "waiting.title": "Aguardando disponibilidade",
   "waiting.noItems": "Nenhum filme monitorado está aguardando disponibilidade.",
-  "cutoff.title": "Atualizações",
   "cutoff.searchAll": "Pesquisar todos",
   "cutoff.searchProgress": "Pesquisando {{current}} de {{total}}…",
   "cutoff.colTitleEpisode": "Título / Episódio",
@@ -16170,9 +16174,6 @@ const pt_BR: LocaleDictionary = {
   "filterBuilder.choose": "Escolher",
   "savedFilters.skippedHere": "Condições que não se aplicam aqui: {{count}}",
   "savedFilters.savedOn": "Salvo em {{page}}",
-  "savedFilters.pageMovieFiles": "Filmes · Arquivos",
-  "savedFilters.pageSeriesFiles": "Séries · Arquivos",
-  "savedFilters.pageAnimeFiles": "Anime · Arquivos",
   "savedFilters.defaultFor": "Padrão em:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "O disco não indica qual dos seus títulos é o filme. Revise-o em Importar manualmente.",

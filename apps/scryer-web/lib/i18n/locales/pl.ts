@@ -6033,14 +6033,14 @@ const pl: LocaleDictionary = {
   "settings.libraryScanButton": "Skanuj bibliotekę",
   "settings.libraryScanRunning": "Skanowanie biblioteki…",
   "settings.libraryScanSummary":
-    "Zaimportowano: {{imported}}, pominięto: {{skipped}}, nie dopasowano: {{unmatched}}.",
+    "Dopasowano: {{matched}}, zaimportowano: {{imported}}, pominięto: {{skipped}}, nie dopasowano: {{unmatched}}.",
   "settings.libraryScanFailed": "Skanowanie biblioteki nie powiodło się.",
   "settings.libraryScanCancel": "Anuluj",
   "settings.libraryScanRunInBackground": "Uruchom w tle",
   "settings.libraryScanCancelFailed":
     "Nie udało się anulować skanowania biblioteki.",
   "settings.libraryScanCanceledSummary":
-    "Anulowano skanowanie biblioteki. Zaimportowano: {{imported}}, pominięto: {{skipped}}, nie dopasowano: {{unmatched}}.",
+    "Anulowano skanowanie biblioteki. Dopasowano: {{matched}}, zaimportowano: {{imported}}, pominięto: {{skipped}}, nie dopasowano: {{unmatched}}.",
   "settings.libraryScanToastTitle": "Skanowanie biblioteki: {{facet}}",
   "settings.libraryScanDiscovering": "Wykrywanie tytułów…",
   "settings.libraryScanProgressPending": "Oczekiwanie na wykrywanie…",
@@ -6165,6 +6165,8 @@ const pl: LocaleDictionary = {
   "deletePreview.other": "Inne",
   "deletePreview.folders": "Foldery",
   "deletePreview.samplePaths": "Przykładowe ścieżki",
+  "deletePreview.movedToRecycleBin": "Przenoszone do kosza: {{count}}",
+  "deletePreview.missingOnDisk": "W katalogu, ale brak na dysku: {{count}}",
   "deletePreview.confirmPrompt": "Wpisz DELETE, aby potwierdzić usunięcie.",
   "settings.movieSettingsSaved": "Zapisano ustawienia filmów.",
   "settings.seriesSettingsSaved": "Zapisano ustawienia seriali.",
@@ -7376,6 +7378,8 @@ const pl: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "Połączone",
   "libraryGraph.edgeKind.recommendation": "Polecane",
   "libraryGraph.notBuilt": "Graf biblioteki nie został jeszcze zbudowany.",
+  "libraryGraph.builtByDiscoverySync":
+    "Graf buduje zadanie „Synchronizacja odkrywania”.",
   "discovery.refusal.neighborTargetKeyUnsupported":
     "Tego tytułu nie można dalej eksplorować.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":
@@ -10781,7 +10785,6 @@ const pl: LocaleDictionary = {
   "wanted.tabWaiting": "Oczekujące",
   "waiting.title": "Oczekiwanie na dostępność",
   "waiting.noItems": "Żaden monitorowany film nie czeka na dostępność.",
-  "cutoff.title": "Ulepszenia",
   "cutoff.searchAll": "Szukaj wszystkich",
   "cutoff.searchProgress": "Wyszukiwanie {{current}} z {{total}}…",
   "cutoff.colTitleEpisode": "Tytuł / odcinek",
@@ -16134,9 +16137,6 @@ const pl: LocaleDictionary = {
   "savedFilters.skippedHere":
     "Warunki, które tu nie mają zastosowania: {{count}}",
   "savedFilters.savedOn": "Zapisany na stronie {{page}}",
-  "savedFilters.pageMovieFiles": "Filmy · Pliki",
-  "savedFilters.pageSeriesFiles": "Seriale · Pliki",
-  "savedFilters.pageAnimeFiles": "Anime · Pliki",
   "savedFilters.defaultFor": "Domyślny na:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Płyta nie wskazuje, który z jej tytułów jest filmem. Przejrzyj ją w Imporcie ręcznym.",

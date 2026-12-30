@@ -93,6 +93,7 @@ impl TitleMutations {
             queued_download: None,
             file_link,
             link_refusal,
+            automatic_search_available: automatic_search_available(ctx, &app).await,
         })
     }
 
@@ -175,6 +176,7 @@ impl TitleMutations {
             queued_download: Some(queued_download),
             file_link: None,
             link_refusal: None,
+            automatic_search_available: automatic_search_available(ctx, &app).await,
         })
     }
 

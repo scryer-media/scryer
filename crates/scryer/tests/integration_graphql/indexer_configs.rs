@@ -167,3 +167,40 @@ async fn graphql_indexer_query_budget_rejects_zero() {
     );
     assert_eq!(stored_budget(&ctx, &id).await, Value::Null);
 }
+
+/// Adding a title reports "automatic search queued" only when this is true.
+#[tokio::test]
+async fn adding_a_title_says_whether_an_indexer_is_enabled_for_its_search() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    let created = gql(&ctx, CREATE_INDEXER, create_input(Value::Null)).await;
+    assert_no_errors(&created);
+    let add = async |tvdb_id: &str| {
+        let body = gql(
+            &ctx,
+            r#"mutation($input: AddTitleInput!) {
+                addTitle(input: $input) { automaticSearchAvailable }
+            }"#,
+            json!({
+                "input": {
+                    "name": format!("Search Notice Movie {tvdb_id}"),
+                    "facet": "MOVIE",
+                    "monitored": true,
+                    "tags": [],
+                    "externalIds": [{ "source": "tvdb", "value": tvdb_id }]
+                }
+            }),
+        )
+        .await;
+        assert_no_errors(&body);
+        body["data"]["addTitle"]["automaticSearchAvailable"].clone()
+    };
+
+    assert_eq!(add("880001").await, false, "the indexer is switched off");
+
+    sqlx::query("UPDATE indexers SET is_enabled = 1")
+        .execute(ctx.db.pool())
+        .await
+        .expect("switch the indexer on");
+    assert_eq!(add("880002").await, true);
+}

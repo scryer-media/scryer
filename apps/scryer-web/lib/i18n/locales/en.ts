@@ -5892,13 +5892,13 @@ const en: LocaleDictionary = {
   "settings.libraryScanButton": "Scan library",
   "settings.libraryScanRunning": "Scanning library…",
   "settings.libraryScanSummary":
-    "{{imported}} imported, {{skipped}} skipped, {{unmatched}} unmatched.",
+    "{{matched}} matched, {{imported}} imported, {{skipped}} skipped, {{unmatched}} unmatched.",
   "settings.libraryScanFailed": "Library scan failed.",
   "settings.libraryScanCancel": "Cancel",
   "settings.libraryScanRunInBackground": "Run in background",
   "settings.libraryScanCancelFailed": "Failed to cancel library scan.",
   "settings.libraryScanCanceledSummary":
-    "Library scan canceled. {{imported}} imported, {{skipped}} skipped, {{unmatched}} unmatched.",
+    "Library scan canceled. {{matched}} matched, {{imported}} imported, {{skipped}} skipped, {{unmatched}} unmatched.",
   "settings.libraryScanToastTitle": "{{facet}} library scan",
   "settings.libraryScanDiscovering": "Discovering titles…",
   "settings.libraryScanProgressPending": "Waiting for discovery…",
@@ -6019,6 +6019,9 @@ const en: LocaleDictionary = {
   "deletePreview.other": "Other",
   "deletePreview.folders": "Folders",
   "deletePreview.samplePaths": "Sample paths",
+  "deletePreview.movedToRecycleBin": "Moved to the recycle bin: {{count}}",
+  "deletePreview.missingOnDisk":
+    "In the catalog but missing on disk: {{count}}",
   "deletePreview.confirmPrompt": "Type DELETE to confirm this delete.",
   "settings.movieSettingsSaved": "Movie settings saved.",
   "settings.seriesSettingsSaved": "Series settings saved.",
@@ -7186,6 +7189,8 @@ const en: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "Linked",
   "libraryGraph.edgeKind.recommendation": "Recommended",
   "libraryGraph.notBuilt": "The library graph has not been built yet.",
+  "libraryGraph.builtByDiscoverySync":
+    "The Discovery Sync job builds the graph.",
   "discovery.refusal.neighborTargetKeyUnsupported":
     "This title can't be explored further.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":
@@ -10475,7 +10480,6 @@ const en: LocaleDictionary = {
   "wanted.tabWaiting": "Waiting",
   "waiting.title": "Waiting for Availability",
   "waiting.noItems": "No monitored movies are waiting to become available.",
-  "cutoff.title": "Upgrades",
   "cutoff.searchAll": "Search All",
   "cutoff.searchProgress": "Searching {{current}} of {{total}}…",
   "cutoff.colTitleEpisode": "Title / Episode",
@@ -15681,9 +15685,6 @@ const en: LocaleDictionary = {
   "filterBuilder.choose": "Choose",
   "savedFilters.skippedHere": "Conditions that don't apply here: {{count}}",
   "savedFilters.savedOn": "Saved on {{page}}",
-  "savedFilters.pageMovieFiles": "Movies · Files",
-  "savedFilters.pageSeriesFiles": "Series · Files",
-  "savedFilters.pageAnimeFiles": "Anime · Files",
   "savedFilters.defaultFor": "Default on:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "The disc does not say which of its titles is the film. Review it in Manual Import.",

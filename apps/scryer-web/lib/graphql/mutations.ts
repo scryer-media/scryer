@@ -698,6 +698,7 @@ export const addTitleMutation = `mutation AddTitle($input: AddTitleInput!) {
     }
     fileLink { state reason linkedAt }
     linkRefusal
+    automaticSearchAvailable
     metadataHydrationState
     reusedExistingTitle
     reusedQueuedDownload

@@ -389,8 +389,8 @@ function filesFilter() {
   const conditions = stored(
     savedFilterConditions(portableFromFiles(FILES_CONDITIONS)),
   );
-  assert.equal(savedFilterConditionCount(conditions, "MOVIE_FILES"), 6);
-  const portable = readSavedFilter(conditions, "MOVIE_FILES");
+  assert.equal(savedFilterConditionCount(conditions, "FILES"), 6);
+  const portable = readSavedFilter(conditions, "FILES");
   assert.ok(portable);
   return portable;
 }
@@ -468,17 +468,17 @@ test("a Files page takes the search and libraries of a catalog's filter", () => 
 test("every other page leaves a Files filter's conditions out and counts them", () => {
   const portable = filesFilter();
   for (const reading of [
-    catalogStateFromPortable(portable, "MOVIE_FILES", "SERIES"),
-    discoverStateFromPortable(portable, "MOVIE_FILES"),
-    wantedStateFromPortable(portable, "MOVIE_FILES"),
-    calendarStateFromPortable(portable, "MOVIE_FILES"),
-    historyStateFromPortable(portable, "MOVIE_FILES"),
+    catalogStateFromPortable(portable, "FILES", "SERIES"),
+    discoverStateFromPortable(portable, "FILES"),
+    wantedStateFromPortable(portable, "FILES"),
+    calendarStateFromPortable(portable, "FILES"),
+    historyStateFromPortable(portable, "FILES"),
   ]) {
     assert.equal(reading.skipped, 6);
   }
   assert.equal(
     catalogFilterSignature(
-      catalogStateFromPortable(portable, "MOVIE_FILES", "SERIES").state,
+      catalogStateFromPortable(portable, "FILES", "SERIES").state,
     ),
     catalogFilterSignature(emptyCatalogFilters()),
   );

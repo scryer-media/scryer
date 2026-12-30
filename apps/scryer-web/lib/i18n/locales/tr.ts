@@ -5872,13 +5872,13 @@ const tr: LocaleDictionary = {
   "settings.libraryScanButton": "Kitaplığı tara",
   "settings.libraryScanRunning": "Kitaplık taranıyor…",
   "settings.libraryScanSummary":
-    "{{imported}} içe aktarıldı, {{skipped}} atlandı, {{unmatched}} eşleşmedi.",
+    "{{matched}} eşleşti, {{imported}} içe aktarıldı, {{skipped}} atlandı, {{unmatched}} eşleşmedi.",
   "settings.libraryScanFailed": "Kitaplık taraması başarısız oldu.",
   "settings.libraryScanCancel": "İptal",
   "settings.libraryScanRunInBackground": "Arka planda çalıştır",
   "settings.libraryScanCancelFailed": "Kitaplık taraması iptal edilemedi.",
   "settings.libraryScanCanceledSummary":
-    "Kitaplık taraması iptal edildi. {{imported}} içe aktarıldı, {{skipped}} atlandı, {{unmatched}} eşleşmedi.",
+    "Kitaplık taraması iptal edildi. {{matched}} eşleşti, {{imported}} içe aktarıldı, {{skipped}} atlandı, {{unmatched}} eşleşmedi.",
   "settings.libraryScanToastTitle": "Kitaplık taraması: {{facet}}",
   "settings.libraryScanDiscovering": "Yapımlar bulunuyor…",
   "settings.libraryScanProgressPending": "Keşif bekleniyor…",
@@ -6001,6 +6001,8 @@ const tr: LocaleDictionary = {
   "deletePreview.other": "Diğer",
   "deletePreview.folders": "Klasörler",
   "deletePreview.samplePaths": "Örnek yollar",
+  "deletePreview.movedToRecycleBin": "Geri dönüşüm kutusuna taşınan: {{count}}",
+  "deletePreview.missingOnDisk": "Katalogda var ama diskte yok: {{count}}",
   "deletePreview.confirmPrompt": "Bu silmeyi onaylamak için DELETE yazın.",
   "settings.movieSettingsSaved": "Film ayarları kaydedildi.",
   "settings.seriesSettingsSaved": "Dizi ayarları kaydedildi.",
@@ -7184,6 +7186,8 @@ const tr: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "Bağlantılı",
   "libraryGraph.edgeKind.recommendation": "Önerilen",
   "libraryGraph.notBuilt": "Kitaplık grafiği henüz oluşturulmadı.",
+  "libraryGraph.builtByDiscoverySync":
+    'Grafiği "Keşif eşitlemesi" işi oluşturur.',
   "discovery.refusal.neighborTargetKeyUnsupported":
     "Bu yapım daha fazla keşfedilemez.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":
@@ -10514,7 +10518,6 @@ const tr: LocaleDictionary = {
   "wanted.tabWaiting": "Bekleyen",
   "waiting.title": "Kullanılabilirlik bekleniyor",
   "waiting.noItems": "Kullanılabilir olmayı bekleyen takip edilen film yok.",
-  "cutoff.title": "Yükseltmeler",
   "cutoff.searchAll": "Tümünü ara",
   "cutoff.searchProgress": "Aranıyor: {{current}} / {{total}}…",
   "cutoff.colTitleEpisode": "Yapım / Bölüm",
@@ -15747,9 +15750,6 @@ const tr: LocaleDictionary = {
   "filterBuilder.choose": "Seçin",
   "savedFilters.skippedHere": "Burada uygulanmayan koşullar: {{count}}",
   "savedFilters.savedOn": "Kaydedildiği sayfa: {{page}}",
-  "savedFilters.pageMovieFiles": "Filmler · Dosyalar",
-  "savedFilters.pageSeriesFiles": "Diziler · Dosyalar",
-  "savedFilters.pageAnimeFiles": "Anime · Dosyalar",
   "savedFilters.defaultFor": "Varsayılan olduğu yer:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Disk, başlıklarından hangisinin film olduğunu belirtmiyor. Elle içe aktarmada inceleyin.",

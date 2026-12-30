@@ -1166,6 +1166,14 @@ export const DELETE_PREVIEW_FIELDS = `
     targetLabel
     samplePaths`;
 
+/** The media files apart from what is removed with them; media-file deletes only. */
+export const DELETE_PREVIEW_MEDIA_FILES_FIELDS = `
+    mediaFiles {
+      recycledCount
+      recycledSamplePaths
+      missingCount
+    }`;
+
 const LINKED_FILM_PREVIEW_FIELDS = `
     linkedFilm {
       others {
@@ -1475,7 +1483,7 @@ ${fields}
 }
 
 export const deleteMediaFilePreviewQuery = `query DeleteMediaFilePreview($fileId: ID!) {
-  deleteMediaFilePreview(fileId: $fileId) {${DELETE_PREVIEW_FIELDS}${LINKED_FILM_PREVIEW_FIELDS}
+  deleteMediaFilePreview(fileId: $fileId) {${DELETE_PREVIEW_FIELDS}${LINKED_FILM_PREVIEW_FIELDS}${DELETE_PREVIEW_MEDIA_FILES_FIELDS}
     recycleBinEnabled
     stopMonitoringDefault
   }

@@ -1,11 +1,12 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LinkedFilmDeleteChoice } from "@/components/common/linked-film-delete-choice";
 import { useTranslate } from "@/lib/context/translate-context";
-import type {
-  DeletePreview,
-  LinkedFilmChoice,
+import {
+  mediaFileDisposalChoices,
+  type DeletePreview,
+  type LinkedFilmChoice,
 } from "@/lib/types/delete-preview";
 
 type DeletePreviewSummaryProps = {
@@ -96,50 +97,69 @@ export function DeletePreviewSummary({
     return null;
   }
 
+  const mediaFiles = preview.mediaFiles;
+  // With a recycle on offer the two choices remove different files, so each is
+  // shown apart.
+  const recycled =
+    mediaFileDisposalChoices(preview).primary === "RECYCLE" ? mediaFiles : null;
+
   return (
     <div className="space-y-3 rounded border border-border bg-muted/20 p-3">
-      <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
-        <PreviewCount
-          label={t("deletePreview.files")}
-          value={preview.totalFileCount}
-        />
-        <PreviewCount
-          label={t("deletePreview.media")}
-          value={preview.mediaCount}
-        />
-        <PreviewCount
-          label={t("deletePreview.subtitles")}
-          value={preview.subtitleCount}
-        />
-        <PreviewCount
-          label={t("deletePreview.images")}
-          value={preview.imageCount}
-        />
-        <PreviewCount
-          label={t("deletePreview.other")}
-          value={preview.otherCount}
-        />
-        <PreviewCount
-          label={t("deletePreview.folders")}
-          value={preview.directoryCount}
-        />
-      </div>
-      {preview.samplePaths.length > 0 ? (
-        <div className="space-y-1">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-            {t("deletePreview.samplePaths")}
+      {recycled ? (
+        <section className="space-y-2">
+          <PreviewChoiceHeading>{t("label.delete")}</PreviewChoiceHeading>
+          <p className="text-xs text-foreground">
+            {t("deletePreview.movedToRecycleBin", {
+              count: recycled.recycledCount,
+            })}
           </p>
-          <div className="space-y-1">
-            {preview.samplePaths.map((path) => (
-              <p
-                key={path}
-                className="break-all font-[family-name:var(--font-code)] text-[11px] text-muted-foreground"
-              >
-                {path}
-              </p>
-            ))}
-          </div>
+          <SamplePaths paths={recycled.recycledSamplePaths} />
+        </section>
+      ) : null}
+      <section
+        className={
+          recycled ? "space-y-2 border-t border-border pt-3" : "space-y-3"
+        }
+      >
+        {recycled ? (
+          <PreviewChoiceHeading>
+            {t("mediaFile.deletePermanently")}
+          </PreviewChoiceHeading>
+        ) : null}
+        <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
+          <PreviewCount
+            label={t("deletePreview.files")}
+            value={preview.totalFileCount}
+          />
+          <PreviewCount
+            label={t("deletePreview.media")}
+            value={preview.mediaCount}
+          />
+          <PreviewCount
+            label={t("deletePreview.subtitles")}
+            value={preview.subtitleCount}
+          />
+          <PreviewCount
+            label={t("deletePreview.images")}
+            value={preview.imageCount}
+          />
+          <PreviewCount
+            label={t("deletePreview.other")}
+            value={preview.otherCount}
+          />
+          <PreviewCount
+            label={t("deletePreview.folders")}
+            value={preview.directoryCount}
+          />
         </div>
+        <SamplePaths paths={preview.samplePaths} />
+      </section>
+      {mediaFiles && mediaFiles.missingCount > 0 ? (
+        <p className="text-xs text-foreground">
+          {t("deletePreview.missingOnDisk", {
+            count: mediaFiles.missingCount,
+          })}
+        </p>
       ) : null}
       {linkedFilm && preview.linkedFilm ? (
         <LinkedFilmDeleteChoice
@@ -167,6 +187,32 @@ export function DeletePreviewSummary({
           />
         </div>
       ) : null}
+    </div>
+  );
+}
+
+function PreviewChoiceHeading({ children }: { children: ReactNode }) {
+  return <p className="text-xs font-semibold text-foreground">{children}</p>;
+}
+
+function SamplePaths({ paths }: { paths: string[] }) {
+  const t = useTranslate();
+  if (paths.length === 0) return null;
+  return (
+    <div className="space-y-1">
+      <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+        {t("deletePreview.samplePaths")}
+      </p>
+      <div className="space-y-1">
+        {paths.map((path) => (
+          <p
+            key={path}
+            className="break-all font-[family-name:var(--font-code)] text-[11px] text-muted-foreground"
+          >
+            {path}
+          </p>
+        ))}
+      </div>
     </div>
   );
 }

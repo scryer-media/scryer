@@ -5693,14 +5693,14 @@ const it: LocaleDictionary = {
   "settings.libraryScanButton": "Scansiona libreria",
   "settings.libraryScanRunning": "Scansione libreria…",
   "settings.libraryScanSummary":
-    "{{imported}} importati, {{skipped}} saltati, {{unmatched}} senza corrispondenza.",
+    "{{matched}} con corrispondenza, {{imported}} importati, {{skipped}} saltati, {{unmatched}} senza corrispondenza.",
   "settings.libraryScanFailed": "Scansione della libreria non riuscita.",
   "settings.libraryScanCancel": "Annulla",
   "settings.libraryScanRunInBackground": "Esegui in background",
   "settings.libraryScanCancelFailed":
     "Impossibile annullare la scansione della libreria.",
   "settings.libraryScanCanceledSummary":
-    "Scansione della libreria annullata. {{imported}} importato, {{skipped}} saltato, {{unmatched}} senza corrispondenza.",
+    "Scansione della libreria annullata. {{matched}} con corrispondenza, {{imported}} importato, {{skipped}} saltato, {{unmatched}} senza corrispondenza.",
   "settings.libraryScanToastTitle": "Scansione libreria {{facet}}",
   "settings.libraryScanDiscovering": "Rilevamento titoli…",
   "settings.libraryScanProgressPending": "In attesa del rilevamento…",
@@ -5825,6 +5825,9 @@ const it: LocaleDictionary = {
   "deletePreview.other": "Altri",
   "deletePreview.folders": "Cartelle",
   "deletePreview.samplePaths": "Percorsi campione",
+  "deletePreview.movedToRecycleBin": "Spostati nel cestino: {{count}}",
+  "deletePreview.missingOnDisk":
+    "Nel catalogo ma mancanti sul disco: {{count}}",
   "deletePreview.confirmPrompt":
     "Digita DELETE per confermare questa eliminazione.",
   "deletePreview.linkedFilm.heading":
@@ -7157,6 +7160,8 @@ const it: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "Collegato",
   "libraryGraph.edgeKind.recommendation": "Consigliato",
   "libraryGraph.notBuilt": "Il grafo della libreria non è ancora stato creato.",
+  "libraryGraph.builtByDiscoverySync":
+    'Il grafo viene creato dal processo "Sincronizzazione Scopri".',
   "discovery.refusal.neighborTargetKeyUnsupported":
     "Questo titolo non può essere esplorato oltre.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":
@@ -10668,7 +10673,6 @@ const it: LocaleDictionary = {
   "wanted.tabWaiting": "In attesa di disponibilità",
   "waiting.title": "In attesa di disponibilità",
   "waiting.noItems": "Nessun film monitorato è in attesa di disponibilità.",
-  "cutoff.title": "Upgrade",
   "cutoff.searchAll": "Cerca tutti",
   "cutoff.searchProgress": "Ricerca {{current}} di {{total}}…",
   "cutoff.colTitleEpisode": "Titolo / Episodio",
@@ -16212,9 +16216,6 @@ const it: LocaleDictionary = {
   "filterBuilder.choose": "Scegli",
   "savedFilters.skippedHere": "Condizioni non applicabili qui: {{count}}",
   "savedFilters.savedOn": "Salvato in {{page}}",
-  "savedFilters.pageMovieFiles": "Film · File",
-  "savedFilters.pageSeriesFiles": "Serie · File",
-  "savedFilters.pageAnimeFiles": "Anime · File",
   "savedFilters.defaultFor": "Predefinito in:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Il disco non indica quale dei suoi titoli è il film. Controllalo in Importazione manuale.",

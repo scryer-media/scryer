@@ -1491,6 +1491,9 @@ pub struct AddTitleResult {
     pub file_link: Option<FilmFileLinkPayload>,
     /// The `FILM_LINK_*` or other reason code when `linkSameFilm` was refused, or null.
     pub link_refusal: Option<String>,
+    /// Whether an indexer is enabled, so the automatic search of a monitored
+    /// title has one to ask.
+    pub automatic_search_available: bool,
 }
 
 #[derive(SimpleObject, Clone)]

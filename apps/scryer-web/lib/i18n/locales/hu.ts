@@ -5993,14 +5993,14 @@ const hu: LocaleDictionary = {
   "settings.libraryScanButton": "Könyvtár átvizsgálása",
   "settings.libraryScanRunning": "A könyvtár átvizsgálása…",
   "settings.libraryScanSummary":
-    "{{imported}} importálva, {{skipped}} kihagyva, {{unmatched}} egyeztetés nélkül.",
+    "{{matched}} egyeztetve, {{imported}} importálva, {{skipped}} kihagyva, {{unmatched}} egyeztetés nélkül.",
   "settings.libraryScanFailed": "A könyvtár átvizsgálása sikertelen.",
   "settings.libraryScanCancel": "Mégse",
   "settings.libraryScanRunInBackground": "Futtatás a háttérben",
   "settings.libraryScanCancelFailed":
     "Nem sikerült megszakítani a könyvtár átvizsgálását.",
   "settings.libraryScanCanceledSummary":
-    "A könyvtár átvizsgálása megszakítva. {{imported}} importálva, {{skipped}} kihagyva, {{unmatched}} egyeztetés nélkül.",
+    "A könyvtár átvizsgálása megszakítva. {{matched}} egyeztetve, {{imported}} importálva, {{skipped}} kihagyva, {{unmatched}} egyeztetés nélkül.",
   "settings.libraryScanToastTitle": "Könyvtár átvizsgálása: {{facet}}",
   "settings.libraryScanDiscovering": "Címek felderítése…",
   "settings.libraryScanProgressPending": "Várakozás a felderítésre…",
@@ -6126,6 +6126,9 @@ const hu: LocaleDictionary = {
   "deletePreview.other": "Egyéb",
   "deletePreview.folders": "Mappák",
   "deletePreview.samplePaths": "Mintaútvonalak",
+  "deletePreview.movedToRecycleBin": "A lomtárba kerül: {{count}}",
+  "deletePreview.missingOnDisk":
+    "A katalógusban szerepel, de hiányzik a lemezről: {{count}}",
   "deletePreview.confirmPrompt": "A törlés megerősítéséhez írja be: DELETE.",
   "settings.movieSettingsSaved": "Filmbeállítások mentve.",
   "settings.seriesSettingsSaved": "Sorozatbeállítások mentve.",
@@ -7329,6 +7332,8 @@ const hu: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "Kapcsolt",
   "libraryGraph.edgeKind.recommendation": "Ajánlott",
   "libraryGraph.notBuilt": "A könyvtárgráf még nem készült el.",
+  "libraryGraph.builtByDiscoverySync":
+    "A gráfot a „Felfedezés szinkronizálása” feladat készíti el.",
   "discovery.refusal.neighborTargetKeyUnsupported":
     "Ez a cím tovább nem fedezhető fel.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":
@@ -10721,7 +10726,6 @@ const hu: LocaleDictionary = {
   "wanted.tabWaiting": "Várakozik",
   "waiting.title": "Várakozás az elérhetőségre",
   "waiting.noItems": "Nincs elérhetővé válásra váró figyelt film.",
-  "cutoff.title": "Minőségjavítások",
   "cutoff.searchAll": "Összes keresése",
   "cutoff.searchProgress": "Keresés: {{current}} / {{total}}…",
   "cutoff.colTitleEpisode": "Cím / epizód",
@@ -16026,9 +16030,6 @@ const hu: LocaleDictionary = {
   "filterBuilder.choose": "Válasszon",
   "savedFilters.skippedHere": "Itt nem érvényes feltételek: {{count}}",
   "savedFilters.savedOn": "Mentve itt: {{page}}",
-  "savedFilters.pageMovieFiles": "Filmek · Fájlok",
-  "savedFilters.pageSeriesFiles": "Sorozatok · Fájlok",
-  "savedFilters.pageAnimeFiles": "Anime · Fájlok",
   "savedFilters.defaultFor": "Alapértelmezett itt:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "A lemez nem jelzi, hogy melyik címe a film. Ellenőrizze a Kézi importálásban.",

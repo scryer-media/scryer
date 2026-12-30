@@ -2772,14 +2772,14 @@ const cs: LocaleDictionary = {
   "settings.libraryScanButton": "Prohledat knihovnu",
   "settings.libraryScanRunning": "Prohledává se knihovna…",
   "settings.libraryScanSummary":
-    "Importováno: {{imported}}, přeskočeno: {{skipped}}, nepřiřazeno: {{unmatched}}.",
+    "Přiřazeno: {{matched}}, importováno: {{imported}}, přeskočeno: {{skipped}}, nepřiřazeno: {{unmatched}}.",
   "settings.libraryScanFailed": "Prohledání knihovny se nezdařilo.",
   "settings.libraryScanCancel": "Zrušit",
   "settings.libraryScanRunInBackground": "Spustit na pozadí",
   "settings.libraryScanCancelFailed":
     "Zrušení prohledání knihovny se nezdařilo.",
   "settings.libraryScanCanceledSummary":
-    "Prohledání knihovny zrušeno. Importováno: {{imported}}, přeskočeno: {{skipped}}, nepřiřazeno: {{unmatched}}.",
+    "Prohledání knihovny zrušeno. Přiřazeno: {{matched}}, importováno: {{imported}}, přeskočeno: {{skipped}}, nepřiřazeno: {{unmatched}}.",
   "settings.libraryScanToastTitle": "Prohledání knihovny {{facet}}",
   "settings.libraryScanDiscovering": "Zjišťování titulů…",
   "settings.libraryScanProgressPending": "Čeká se na zjištění…",
@@ -2904,6 +2904,8 @@ const cs: LocaleDictionary = {
   "deletePreview.other": "Ostatní",
   "deletePreview.folders": "Složky",
   "deletePreview.samplePaths": "Ukázkové cesty",
+  "deletePreview.movedToRecycleBin": "Přesunuto do koše: {{count}}",
+  "deletePreview.missingOnDisk": "V katalogu, ale na disku chybí: {{count}}",
   "deletePreview.confirmPrompt": "Pro potvrzení tohoto mazání napište DELETE.",
   "settings.movieSettingsSaved": "Nastavení filmů uloženo.",
   "settings.seriesSettingsSaved": "Nastavení seriálů uloženo.",
@@ -4084,6 +4086,8 @@ const cs: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "Propojeno",
   "libraryGraph.edgeKind.recommendation": "Doporučeno",
   "libraryGraph.notBuilt": "Graf knihovny zatím nebyl vytvořen.",
+  "libraryGraph.builtByDiscoverySync":
+    "Graf vytváří úloha „Synchronizace objevování“.",
   "discovery.refusal.neighborTargetKeyUnsupported":
     "Tento titul nelze dále prozkoumat.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":
@@ -7617,7 +7621,6 @@ const cs: LocaleDictionary = {
   "wanted.tabWaiting": "Čeká na dostupnost",
   "waiting.title": "Čeká na dostupnost",
   "waiting.noItems": "Žádné sledované filmy nečekají na dostupnost.",
-  "cutoff.title": "Upgrady",
   "cutoff.searchAll": "Hledat vše",
   "cutoff.searchProgress": "Hledání {{current}} z {{total}}…",
   "cutoff.colTitleEpisode": "Název / epizoda",
@@ -15805,9 +15808,6 @@ const cs: LocaleDictionary = {
   "filterBuilder.choose": "Vyberte",
   "savedFilters.skippedHere": "Podmínky, které zde neplatí: {{count}}",
   "savedFilters.savedOn": "Uloženo na stránce {{page}}",
-  "savedFilters.pageMovieFiles": "Filmy · Soubory",
-  "savedFilters.pageSeriesFiles": "Seriály · Soubory",
-  "savedFilters.pageAnimeFiles": "Anime · Soubory",
   "savedFilters.defaultFor": "Výchozí na:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Disk neuvádí, který z jeho titulů je film. Zkontrolujte jej v Ručním importu.",

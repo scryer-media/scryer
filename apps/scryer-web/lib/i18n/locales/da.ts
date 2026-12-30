@@ -5946,14 +5946,14 @@ const da: LocaleDictionary = {
   "settings.libraryScanButton": "Scan bibliotek",
   "settings.libraryScanRunning": "Scanner bibliotek…",
   "settings.libraryScanSummary":
-    "{{imported}} importeret, {{skipped}} sprunget over, {{unmatched}} uden match.",
+    "{{matched}} matchet, {{imported}} importeret, {{skipped}} sprunget over, {{unmatched}} uden match.",
   "settings.libraryScanFailed": "Biblioteksscanningen mislykkedes.",
   "settings.libraryScanCancel": "Annuller",
   "settings.libraryScanRunInBackground": "Kør i baggrunden",
   "settings.libraryScanCancelFailed":
     "Kunne ikke annullere biblioteksscanningen.",
   "settings.libraryScanCanceledSummary":
-    "Biblioteksscanningen er annulleret. {{imported}} importeret, {{skipped}} sprunget over, {{unmatched}} uden match.",
+    "Biblioteksscanningen er annulleret. {{matched}} matchet, {{imported}} importeret, {{skipped}} sprunget over, {{unmatched}} uden match.",
   "settings.libraryScanToastTitle": "Biblioteksscanning: {{facet}}",
   "settings.libraryScanDiscovering": "Finder titler…",
   "settings.libraryScanProgressPending": "Venter på søgning…",
@@ -6082,6 +6082,9 @@ const da: LocaleDictionary = {
   "deletePreview.other": "Andet",
   "deletePreview.folders": "Mapper",
   "deletePreview.samplePaths": "Eksempelstier",
+  "deletePreview.movedToRecycleBin": "Flyttes til papirkurven: {{count}}",
+  "deletePreview.missingOnDisk":
+    "I kataloget, men mangler på disken: {{count}}",
   "deletePreview.confirmPrompt": "Skriv DELETE for at bekræfte denne sletning.",
   "settings.movieSettingsSaved": "Filmindstillinger gemt.",
   "settings.seriesSettingsSaved": "Serieindstillinger gemt.",
@@ -7274,6 +7277,8 @@ const da: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "Forbundet",
   "libraryGraph.edgeKind.recommendation": "Anbefalet",
   "libraryGraph.notBuilt": "Biblioteksgrafen er ikke bygget endnu.",
+  "libraryGraph.builtByDiscoverySync":
+    "Grafen bygges af jobbet “Opdag-synkronisering”.",
   "discovery.refusal.neighborTargetKeyUnsupported":
     "Denne titel kan ikke udforskes yderligere.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":
@@ -10694,7 +10699,6 @@ const da: LocaleDictionary = {
   "wanted.tabWaiting": "Venter",
   "waiting.title": "Venter på tilgængelighed",
   "waiting.noItems": "Ingen overvågede film venter på at blive tilgængelige.",
-  "cutoff.title": "Opgraderinger",
   "cutoff.searchAll": "Søg i alle",
   "cutoff.searchProgress": "Søger {{current}} af {{total}}…",
   "cutoff.colTitleEpisode": "Titel/afsnit",
@@ -15988,9 +15992,6 @@ const da: LocaleDictionary = {
   "filterBuilder.choose": "Vælg",
   "savedFilters.skippedHere": "Betingelser, der ikke gælder her: {{count}}",
   "savedFilters.savedOn": "Gemt på {{page}}",
-  "savedFilters.pageMovieFiles": "Film · Filer",
-  "savedFilters.pageSeriesFiles": "Serier · Filer",
-  "savedFilters.pageAnimeFiles": "Anime · Filer",
   "savedFilters.defaultFor": "Standard på:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Disken angiver ikke, hvilken af dens titler der er filmen. Gennemgå den i Manuel import.",

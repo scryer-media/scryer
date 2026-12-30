@@ -7370,6 +7370,14 @@ pub trait IndexerConfigRepository: Send + Sync {
     async fn any_configured(&self) -> AppResult<bool> {
         Ok(!self.list(None).await?.is_empty())
     }
+    /// Whether any indexer is enabled; stores answer without reading a config.
+    async fn any_enabled(&self) -> AppResult<bool> {
+        Ok(self
+            .list(None)
+            .await?
+            .iter()
+            .any(|config| config.is_enabled))
+    }
     async fn get_by_id(&self, id: &str) -> AppResult<Option<IndexerConfig>>;
     async fn create(&self, config: IndexerConfig) -> AppResult<IndexerConfig>;
     async fn touch_last_error(&self, id: &str) -> AppResult<()>;

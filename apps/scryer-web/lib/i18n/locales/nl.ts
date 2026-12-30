@@ -5680,13 +5680,13 @@ const nl: LocaleDictionary = {
   "settings.libraryScanButton": "Bibliotheek scannen",
   "settings.libraryScanRunning": "Bibliotheek scannen…",
   "settings.libraryScanSummary":
-    "{{imported}} geïmporteerd, {{skipped}} overgeslagen, {{unmatched}} niet gematcht.",
+    "{{matched}} gematcht, {{imported}} geïmporteerd, {{skipped}} overgeslagen, {{unmatched}} niet gematcht.",
   "settings.libraryScanFailed": "Bibliotheekscan mislukt.",
   "settings.libraryScanCancel": "Annuleren",
   "settings.libraryScanRunInBackground": "Op de achtergrond uitvoeren",
   "settings.libraryScanCancelFailed": "Bibliotheekscan annuleren mislukt.",
   "settings.libraryScanCanceledSummary":
-    "Bibliotheekscan geannuleerd. {{imported}} geïmporteerd, {{skipped}} overgeslagen, {{unmatched}} niet gematcht.",
+    "Bibliotheekscan geannuleerd. {{matched}} gematcht, {{imported}} geïmporteerd, {{skipped}} overgeslagen, {{unmatched}} niet gematcht.",
   "settings.libraryScanToastTitle": "{{facet}}-bibliotheekscan",
   "settings.libraryScanDiscovering": "Titels ontdekken…",
   "settings.libraryScanProgressPending": "Wachten op ontdekking…",
@@ -5810,6 +5810,9 @@ const nl: LocaleDictionary = {
   "deletePreview.other": "Overig",
   "deletePreview.folders": "Mappen",
   "deletePreview.samplePaths": "Voorbeeldpaden",
+  "deletePreview.movedToRecycleBin": "Naar de prullenbak verplaatst: {{count}}",
+  "deletePreview.missingOnDisk":
+    "In de catalogus, maar ontbreekt op schijf: {{count}}",
   "deletePreview.confirmPrompt":
     "Typ DELETE om deze verwijdering te bevestigen.",
   "settings.movieSettingsSaved": "Filminstellingen opgeslagen.",
@@ -6935,6 +6938,8 @@ const nl: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "Gekoppeld",
   "libraryGraph.edgeKind.recommendation": "Aanbevolen",
   "libraryGraph.notBuilt": "De bibliotheekgraaf is nog niet opgebouwd.",
+  "libraryGraph.builtByDiscoverySync":
+    'De taak "Ontdekken-synchronisatie" bouwt de graaf op.',
   "discovery.refusal.neighborTargetKeyUnsupported":
     "Deze titel kan niet verder worden verkend.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":
@@ -10610,7 +10615,6 @@ const nl: LocaleDictionary = {
   "wanted.tabWaiting": "Wacht op beschikbaarheid",
   "waiting.title": "Wacht op beschikbaarheid",
   "waiting.noItems": "Er wachten geen gemonitorde films op beschikbaarheid.",
-  "cutoff.title": "Upgrades",
   "cutoff.searchAll": "Alles doorzoeken",
   "cutoff.searchProgress": "{{current}} van {{total}} doorzoeken…",
   "cutoff.colTitleEpisode": "Titel / aflevering",
@@ -16062,9 +16066,6 @@ const nl: LocaleDictionary = {
   "filterBuilder.choose": "Kiezen",
   "savedFilters.skippedHere": "Voorwaarden die hier niet gelden: {{count}}",
   "savedFilters.savedOn": "Opgeslagen op {{page}}",
-  "savedFilters.pageMovieFiles": "Films · Bestanden",
-  "savedFilters.pageSeriesFiles": "Series · Bestanden",
-  "savedFilters.pageAnimeFiles": "Anime · Bestanden",
   "savedFilters.defaultFor": "Standaard op:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "De schijf geeft niet aan welke van zijn titels de film is. Controleer hem in Handmatige import.",

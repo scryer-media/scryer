@@ -194,6 +194,31 @@ pub struct DeletePreview {
     /// only by [`AppUseCase::preview_delete_single_media_file`], whose
     /// fingerprint also covers it; `None` for every other preview.
     pub recycle_bin_enabled: Option<bool>,
+    /// The media files themselves, apart from what is removed with them. Set
+    /// for a delete of media files; `None` for every other preview.
+    pub media_files: Option<MediaFilesDeletePreview>,
+}
+
+/// The media files a delete covers. A recycle moves these and nothing else;
+/// the preview's own counts and paths are what a permanent delete removes.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MediaFilesDeletePreview {
+    /// Files on disk now, which a recycle moves into the recycle bin.
+    pub recycled_count: i32,
+    pub recycled_sample_paths: Vec<String>,
+    /// Files the catalog lists that are not on disk.
+    pub missing_count: i32,
+}
+
+impl MediaFilesDeletePreview {
+    fn add(&mut self, other: &Self) {
+        self.recycled_count += other.recycled_count;
+        self.missing_count += other.missing_count;
+        let room =
+            DELETE_PREVIEW_SAMPLE_PATH_LIMIT.saturating_sub(self.recycled_sample_paths.len());
+        self.recycled_sample_paths
+            .extend(other.recycled_sample_paths.iter().take(room).cloned());
+    }
 }
 
 /// What the single-file delete does with the file on disk.
@@ -472,6 +497,9 @@ struct UserDeleteManifest {
     image_count: usize,
     other_count: usize,
     directory_count: usize,
+    /// See [`DeletePreview::media_files`]. Shown only: nothing is removed
+    /// from it and no fingerprint covers it.
+    media_files: Option<MediaFilesDeletePreview>,
 }
 
 #[derive(Clone, Debug)]
@@ -542,6 +570,7 @@ impl UserDeleteManifest {
                 .collect(),
             linked_film: None,
             recycle_bin_enabled: None,
+            media_files: self.media_files.clone(),
         }
     }
 }
@@ -3416,7 +3445,7 @@ fn build_media_file_delete_manifest(
     let mut paths = BTreeSet::new();
     let file_path = normalize_absolute_path(&stored_path_to_path_buf(&context.file_path))?;
     let nfo_path = file_path.with_extension("nfo");
-    paths.insert(file_path);
+    paths.insert(file_path.clone());
     paths.insert(nfo_path);
 
     for raw_path in context.subtitle_paths {
@@ -3427,12 +3456,24 @@ fn build_media_file_delete_manifest(
     ensure_leaf_paths_within_roots(&paths, context.root_folders, context.facet, "media file")?;
 
     let entries = collect_leaf_manifest_entries(paths)?;
-    Ok(finalize_manifest(
-        "media_file",
-        &context.file_id,
-        context.file_path,
-        entries,
-    ))
+    // The entries are what was found on disk, so the file is missing when it
+    // is not one of them.
+    let media_files = if entries.iter().any(|entry| entry.path == file_path) {
+        MediaFilesDeletePreview {
+            recycled_count: 1,
+            recycled_sample_paths: vec![file_path.display().to_string()],
+            missing_count: 0,
+        }
+    } else {
+        MediaFilesDeletePreview {
+            missing_count: 1,
+            ..Default::default()
+        }
+    };
+    let mut manifest =
+        finalize_manifest("media_file", &context.file_id, context.file_path, entries);
+    manifest.media_files = Some(media_files);
+    Ok(manifest)
 }
 
 fn build_subtitle_delete_manifest(context: SubtitleDeleteContext) -> AppResult<UserDeleteManifest> {
@@ -3807,6 +3848,7 @@ fn finalize_manifest(
         image_count,
         other_count,
         directory_count,
+        media_files: None,
     }
 }
 
@@ -3865,6 +3907,7 @@ pub(crate) fn aggregate_delete_title_previews(items: &[DeleteTitlePreviewResult]
         sample_paths,
         linked_film: None,
         recycle_bin_enabled: None,
+        media_files: None,
     }
 }
 
@@ -3937,6 +3980,7 @@ fn aggregate_file_previews<'a>(
     let mut other_count = 0i32;
     let mut directory_count = 0i32;
     let mut requires_typed_confirmation = false;
+    let mut media_files = MediaFilesDeletePreview::default();
     let mut sample_paths = Vec::new();
 
     let mut ordered = files.collect::<Vec<_>>();
@@ -3953,6 +3997,9 @@ fn aggregate_file_previews<'a>(
                 subtitle_count += preview.subtitle_count;
                 image_count += preview.image_count;
                 other_count += preview.other_count;
+                if let Some(files) = preview.media_files.as_ref() {
+                    media_files.add(files);
+                }
                 directory_count += preview.directory_count;
                 requires_typed_confirmation |= preview.requires_typed_confirmation;
                 for path in &preview.sample_paths {
@@ -3993,6 +4040,7 @@ fn aggregate_file_previews<'a>(
         sample_paths,
         linked_film: None,
         recycle_bin_enabled: None,
+        media_files: Some(media_files),
     }
 }
 
@@ -4810,6 +4858,46 @@ mod tests {
         assert!(paths.contains(&nfo_path));
         assert!(paths.contains(&subtitle_path));
         assert!(!paths.contains(&plexmatch_path));
+
+        // A permanent delete removes all three; a recycle moves the media file.
+        let preview = manifest.to_preview();
+        assert_eq!(preview.total_file_count, 3);
+        assert_eq!(
+            preview.media_files,
+            Some(MediaFilesDeletePreview {
+                recycled_count: 1,
+                recycled_sample_paths: vec![media_path.display().to_string()],
+                missing_count: 0,
+            })
+        );
+    }
+
+    #[test]
+    fn a_media_file_missing_on_disk_is_counted_and_recycles_nothing() {
+        let tempdir = tempfile::tempdir().expect("create temp dir");
+        let title_dir = tempdir.path().join("Show");
+        std::fs::create_dir(&title_dir).expect("create title dir");
+        std::fs::write(title_dir.join("Episode.nfo"), b"metadata").expect("write nfo");
+
+        let preview = build_media_file_delete_manifest(MediaFileDeleteContext {
+            title_id: "title-1".to_string(),
+            file_id: "file-1".to_string(),
+            file_path: path_to_stored_string(title_dir.join("Episode.mkv")),
+            subtitle_paths: Vec::new(),
+            root_folders: vec![test_root_entry(tempdir.path())],
+            facet: MediaFacet::Anime,
+        })
+        .expect("build manifest")
+        .to_preview();
+
+        assert_eq!(preview.total_file_count, 1);
+        assert_eq!(
+            preview.media_files,
+            Some(MediaFilesDeletePreview {
+                missing_count: 1,
+                ..Default::default()
+            })
+        );
     }
 
     #[test]
@@ -4892,6 +4980,11 @@ mod tests {
                 sample_paths: vec![format!("/data/series/{file_id}.mkv")],
                 linked_film: None,
                 recycle_bin_enabled: None,
+                media_files: Some(MediaFilesDeletePreview {
+                    recycled_count: media_count,
+                    recycled_sample_paths: vec![format!("/data/series/{file_id}.mkv")],
+                    missing_count: 1,
+                }),
             }),
             error: None,
         }
@@ -4908,6 +5001,17 @@ mod tests {
         assert_eq!(forward.fingerprint, reversed.fingerprint);
         assert_eq!(forward.media_count, 3);
         assert_eq!(forward.total_file_count, 3);
+        assert_eq!(
+            forward.media_files,
+            Some(MediaFilesDeletePreview {
+                recycled_count: 3,
+                recycled_sample_paths: vec![
+                    "/data/series/file-a.mkv".to_string(),
+                    "/data/series/file-b.mkv".to_string(),
+                ],
+                missing_count: 2,
+            })
+        );
     }
 
     #[test]

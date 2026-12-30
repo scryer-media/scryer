@@ -182,6 +182,7 @@ function scanSummaryText(
       ? "settings.libraryScanCanceledSummary"
       : "settings.libraryScanSummary",
     {
+      matched: summary.matched,
       imported: summary.imported,
       skipped: summary.skipped,
       unmatched: summary.unmatched,

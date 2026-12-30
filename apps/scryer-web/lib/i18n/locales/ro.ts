@@ -6062,14 +6062,14 @@ const ro: LocaleDictionary = {
   "settings.libraryScanButton": "Scanează biblioteca",
   "settings.libraryScanRunning": "Se scanează biblioteca…",
   "settings.libraryScanSummary":
-    "Importate: {{imported}}, omise: {{skipped}}, nepotrivite: {{unmatched}}.",
+    "Potrivite: {{matched}}, importate: {{imported}}, omise: {{skipped}}, nepotrivite: {{unmatched}}.",
   "settings.libraryScanFailed": "Scanarea bibliotecii a eșuat.",
   "settings.libraryScanCancel": "Anulează",
   "settings.libraryScanRunInBackground": "Rulează în fundal",
   "settings.libraryScanCancelFailed":
     "Scanarea bibliotecii nu a putut fi anulată.",
   "settings.libraryScanCanceledSummary":
-    "Scanarea bibliotecii a fost anulată. Importate: {{imported}}, omise: {{skipped}}, nepotrivite: {{unmatched}}.",
+    "Scanarea bibliotecii a fost anulată. Potrivite: {{matched}}, importate: {{imported}}, omise: {{skipped}}, nepotrivite: {{unmatched}}.",
   "settings.libraryScanToastTitle": "Scanarea bibliotecii {{facet}}",
   "settings.libraryScanDiscovering": "Se descoperă titlurile…",
   "settings.libraryScanProgressPending": "Se așteaptă descoperirea…",
@@ -6196,6 +6196,9 @@ const ro: LocaleDictionary = {
   "deletePreview.other": "Altele",
   "deletePreview.folders": "Foldere",
   "deletePreview.samplePaths": "Căi exemplu",
+  "deletePreview.movedToRecycleBin": "Mutate în coșul de reciclare: {{count}}",
+  "deletePreview.missingOnDisk":
+    "În catalog, dar lipsesc de pe disc: {{count}}",
   "deletePreview.confirmPrompt":
     "Tastați DELETE pentru a confirma această ștergere.",
   "settings.movieSettingsSaved": "Setările pentru filme au fost salvate.",
@@ -7446,6 +7449,8 @@ const ro: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "Legat",
   "libraryGraph.edgeKind.recommendation": "Recomandat",
   "libraryGraph.notBuilt": "Graficul bibliotecii nu a fost încă construit.",
+  "libraryGraph.builtByDiscoverySync":
+    "Graficul este construit de sarcina „Sincronizarea Descoperirii”.",
   "discovery.refusal.neighborTargetKeyUnsupported":
     "Acest titlu nu poate fi explorat mai departe.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":
@@ -10890,7 +10895,6 @@ const ro: LocaleDictionary = {
   "waiting.title": "Se așteaptă disponibilitatea",
   "waiting.noItems":
     "Niciun film monitorizat nu așteaptă să devină disponibil.",
-  "cutoff.title": "Îmbunătățiri",
   "cutoff.searchAll": "Caută tot",
   "cutoff.searchProgress": "Se caută {{current}} din {{total}}…",
   "cutoff.colTitleEpisode": "Titlu / Episod",
@@ -16319,9 +16323,6 @@ const ro: LocaleDictionary = {
   "filterBuilder.choose": "Alege",
   "savedFilters.skippedHere": "Condiții care nu se aplică aici: {{count}}",
   "savedFilters.savedOn": "Salvat pe {{page}}",
-  "savedFilters.pageMovieFiles": "Filme · Fișiere",
-  "savedFilters.pageSeriesFiles": "Seriale · Fișiere",
-  "savedFilters.pageAnimeFiles": "Anime · Fișiere",
   "savedFilters.defaultFor": "Implicit pe:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Discul nu indică care dintre titlurile sale este filmul. Revizuiește-l în Import manual.",

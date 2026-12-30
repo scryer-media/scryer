@@ -5952,14 +5952,14 @@ const sv: LocaleDictionary = {
   "settings.libraryScanButton": "Sök igenom biblioteket",
   "settings.libraryScanRunning": "Söker igenom biblioteket…",
   "settings.libraryScanSummary":
-    "Importerade: {{imported}}, överhoppade: {{skipped}}, utan matchning: {{unmatched}}.",
+    "Matchade: {{matched}}, importerade: {{imported}}, överhoppade: {{skipped}}, utan matchning: {{unmatched}}.",
   "settings.libraryScanFailed": "Biblioteksgenomsökningen misslyckades.",
   "settings.libraryScanCancel": "Avbryt",
   "settings.libraryScanRunInBackground": "Kör i bakgrunden",
   "settings.libraryScanCancelFailed":
     "Det gick inte att avbryta biblioteksgenomsökningen.",
   "settings.libraryScanCanceledSummary":
-    "Biblioteksgenomsökningen avbröts. Importerade: {{imported}}, överhoppade: {{skipped}}, utan matchning: {{unmatched}}.",
+    "Biblioteksgenomsökningen avbröts. Matchade: {{matched}}, importerade: {{imported}}, överhoppade: {{skipped}}, utan matchning: {{unmatched}}.",
   "settings.libraryScanToastTitle": "Biblioteksgenomsökning: {{facet}}",
   "settings.libraryScanDiscovering": "Letar efter titlar…",
   "settings.libraryScanProgressPending": "Väntar på att titlar hittas…",
@@ -6090,6 +6090,8 @@ const sv: LocaleDictionary = {
   "deletePreview.other": "Övrigt",
   "deletePreview.folders": "Mappar",
   "deletePreview.samplePaths": "Exempelsökvägar",
+  "deletePreview.movedToRecycleBin": "Flyttas till papperskorgen: {{count}}",
+  "deletePreview.missingOnDisk": "I katalogen men saknas på disken: {{count}}",
   "deletePreview.confirmPrompt": "Skriv DELETE för att bekräfta raderingen.",
   "settings.movieSettingsSaved": "Filminställningarna har sparats.",
   "settings.seriesSettingsSaved": "Serieinställningarna har sparats.",
@@ -7295,6 +7297,8 @@ const sv: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "Länkad",
   "libraryGraph.edgeKind.recommendation": "Rekommenderad",
   "libraryGraph.notBuilt": "Biblioteksgrafen har inte byggts än.",
+  "libraryGraph.builtByDiscoverySync":
+    "Grafen byggs av jobbet ”Upptäck-synkronisering”.",
   "discovery.refusal.neighborTargetKeyUnsupported":
     "Den här titeln kan inte utforskas vidare.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":
@@ -10716,7 +10720,6 @@ const sv: LocaleDictionary = {
   "wanted.tabWaiting": "Väntar",
   "waiting.title": "Väntar på tillgänglighet",
   "waiting.noItems": "Inga bevakade filmer väntar på att bli tillgängliga.",
-  "cutoff.title": "Uppgraderingar",
   "cutoff.searchAll": "Sök alla",
   "cutoff.searchProgress": "Söker {{current}} av {{total}}…",
   "cutoff.colTitleEpisode": "Titel/avsnitt",
@@ -16052,9 +16055,6 @@ const sv: LocaleDictionary = {
   "filterBuilder.choose": "Välj",
   "savedFilters.skippedHere": "Villkor som inte gäller här: {{count}}",
   "savedFilters.savedOn": "Sparat på {{page}}",
-  "savedFilters.pageMovieFiles": "Filmer · Filer",
-  "savedFilters.pageSeriesFiles": "Serier · Filer",
-  "savedFilters.pageAnimeFiles": "Anime · Filer",
   "savedFilters.defaultFor": "Standard på:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Skivan anger inte vilken av dess titlar som är filmen. Granska den i Manuell import.",

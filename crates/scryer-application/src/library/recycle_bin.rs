@@ -61,6 +61,24 @@ pub struct RecycleBinConfig {
     pub source_roots: Vec<PathBuf>,
 }
 
+impl RecycleBinConfig {
+    /// This bin as an operator sees it when they list, restore, remove or
+    /// empty what it already holds. A bin that is switched off still holds
+    /// its entries, so the switch does not hide them here.
+    ///
+    /// Only the switch is set aside. A bin whose path was refused stays
+    /// refused, and every check of the bin's folder, marker and entries
+    /// applies as before. Never recycle a file with the returned bin, and
+    /// never give it to a timed purge or a free-space pass: those follow the
+    /// operator's switch.
+    pub(crate) fn for_existing_entries(&self) -> Self {
+        Self {
+            enabled: true,
+            ..self.clone()
+        }
+    }
+}
+
 /// Metadata written alongside each recycled file.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecycleManifest {
