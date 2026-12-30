@@ -10550,6 +10550,9 @@ const sv: LocaleDictionary = {
   "requests.modifyTitle": "Ändra förfrågan",
   "requests.saveChanges": "Spara ändringar",
   "requests.cancelRequest": "Avbryt förfrågan",
+  "requests.cancelRequestConfirm":
+    "Din förfrågan för {{name}} dras tillbaka. Du kan begära titeln igen senare.",
+  "requests.keepRequest": "Behåll förfrågan",
   "requests.requesters": "Beställare",
   "requests.requestedQualityProfile": "Begärd kvalitetsprofil",
   "requests.requestedAudioLanguages": "Begärda ljudspråk",

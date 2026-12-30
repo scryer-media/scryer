@@ -110,6 +110,7 @@ import {
 } from "@/lib/utils/media-request-filters";
 import { mediaRequestRowActions } from "@/lib/utils/media-request-actions";
 import { discoveryTargetKeys } from "@/lib/utils/discovery-target-keys";
+import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { RequestLeaseFields } from "@/components/common/request-lease-fields";
 import {
   requestEditChanges,
@@ -996,6 +997,8 @@ export function RequestsView({
   );
   const [editAudioLanguages, setEditAudioLanguages] =
     React.useState<CatalogAudioLanguageDraft>(INHERIT_CATALOG_AUDIO_LANGUAGES);
+  const [cancelConfirmRequest, setCancelConfirmRequest] =
+    React.useState<MediaRequestRecord | null>(null);
   const editProfileOptions = React.useMemo(
     () =>
       editRequest
@@ -1366,7 +1369,7 @@ export function RequestsView({
           label: t("requests.cancelRequest"),
           icon: XCircle,
           disabled,
-          onSelect: () => onCancelRequest(request),
+          onSelect: () => setCancelConfirmRequest(request),
         },
       );
     }
@@ -1672,7 +1675,7 @@ export function RequestsView({
                   type="button"
                   size="sm"
                   variant="secondary"
-                  onClick={() => onCancelRequest(request)}
+                  onClick={() => setCancelConfirmRequest(request)}
                   disabled={actionsDisabled}
                 >
                   {isResolving ? (
@@ -2488,6 +2491,27 @@ export function RequestsView({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <ConfirmDialog
+        open={cancelConfirmRequest !== null}
+        contentId="cancel-media-request-dialog"
+        confirmButtonId="cancel-media-request-confirm"
+        cancelButtonId="cancel-media-request-keep"
+        title={t("requests.cancelRequest")}
+        description={
+          cancelConfirmRequest
+            ? t("requests.cancelRequestConfirm", {
+                name: cancelConfirmRequest.title,
+              })
+            : ""
+        }
+        confirmLabel={t("requests.cancelRequest")}
+        cancelLabel={t("requests.keepRequest")}
+        onConfirm={() => {
+          if (cancelConfirmRequest) onCancelRequest(cancelConfirmRequest);
+          setCancelConfirmRequest(null);
+        }}
+        onCancel={() => setCancelConfirmRequest(null)}
+      />
       <Dialog
         open={pendingClaimAction !== null}
         onOpenChange={(open) => {

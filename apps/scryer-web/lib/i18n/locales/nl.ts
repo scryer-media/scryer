@@ -10464,6 +10464,9 @@ const nl: LocaleDictionary = {
   "requests.modifyTitle": "Aanvraag wijzigen",
   "requests.saveChanges": "Wijzigingen opslaan",
   "requests.cancelRequest": "Aanvraag annuleren",
+  "requests.cancelRequestConfirm":
+    "Je aanvraag voor {{name}} wordt ingetrokken. Je kunt het later opnieuw aanvragen.",
+  "requests.keepRequest": "Aanvraag behouden",
   "requests.requesters": "Aanvragers",
   "requests.requestedQualityProfile": "Aangevraagd kwaliteitsprofiel",
   "requests.requestedMonitorType": "Aangevraagde monitoring",

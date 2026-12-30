@@ -10358,6 +10358,9 @@ const tr: LocaleDictionary = {
   "requests.modifyTitle": "İsteği değiştir",
   "requests.saveChanges": "Değişiklikleri kaydet",
   "requests.cancelRequest": "İsteği iptal et",
+  "requests.cancelRequestConfirm":
+    "İsteğiniz geri çekilecek: {{name}}. Daha sonra yeniden isteyebilirsiniz.",
+  "requests.keepRequest": "İsteği koru",
   "requests.requesters": "İsteyenler",
   "requests.requestedQualityProfile": "İstenen kalite profili",
   "requests.requestedAudioLanguages": "İstenen ses dilleri",

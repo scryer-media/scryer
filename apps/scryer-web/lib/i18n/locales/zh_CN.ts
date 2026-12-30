@@ -4730,6 +4730,9 @@ const zh_CN: LocaleDictionary = {
   "requests.modifyTitle": "修改请求",
   "requests.saveChanges": "保存变更",
   "requests.cancelRequest": "取消请求",
+  "requests.cancelRequestConfirm":
+    "你对 {{name}} 的请求将被撤回。你可以稍后再次请求。",
+  "requests.keepRequest": "保留请求",
   "requests.requesters": "请求者",
   "requests.requestedQualityProfile": "请求的质量配置文件",
   "nav.logs": "日志",

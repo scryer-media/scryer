@@ -10563,6 +10563,9 @@ const hu: LocaleDictionary = {
   "requests.modifyTitle": "Kérés módosítása",
   "requests.saveChanges": "Módosítások mentése",
   "requests.cancelRequest": "Kérés visszavonása",
+  "requests.cancelRequestConfirm":
+    "A kérésed visszavonásra kerül: {{name}}. Később újra kérheted.",
+  "requests.keepRequest": "Kérés megtartása",
   "requests.requesters": "Kérelmezők",
   "requests.requestedQualityProfile": "Kért minőségi profil",
   "requests.requestedAudioLanguages": "Kért hangnyelvek",

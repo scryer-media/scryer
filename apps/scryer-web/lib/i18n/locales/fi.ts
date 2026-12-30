@@ -10493,6 +10493,9 @@ const fi: LocaleDictionary = {
   "requests.modifyTitle": "Muokkaa pyyntöä",
   "requests.saveChanges": "Tallenna muutokset",
   "requests.cancelRequest": "Peru pyyntö",
+  "requests.cancelRequestConfirm":
+    "Pyyntösi perutaan: {{name}}. Voit pyytää sitä myöhemmin uudelleen.",
+  "requests.keepRequest": "Säilytä pyyntö",
   "requests.requesters": "Pyytäjät",
   "requests.requestedQualityProfile": "Pyydetty laatuprofiili",
   "requests.requestedAudioLanguages": "Pyydetyt äänikielet",

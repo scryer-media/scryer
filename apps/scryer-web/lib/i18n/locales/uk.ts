@@ -10531,6 +10531,9 @@ const uk: LocaleDictionary = {
   "requests.modifyTitle": "Змінити запит",
   "requests.saveChanges": "Зберегти зміни",
   "requests.cancelRequest": "Скасувати запит",
+  "requests.cancelRequestConfirm":
+    "Ваш запит на {{name}} буде відкликано. Пізніше його можна надіслати знову.",
+  "requests.keepRequest": "Залишити запит",
   "requests.requesters": "Запитувачі",
   "requests.requestedQualityProfile": "Запитаний профіль якості",
   "requests.requestedAudioLanguages": "Запитані мови аудіо",

@@ -4980,6 +4980,9 @@ const de: LocaleDictionary = {
   "requests.modifyTitle": "Anfrage ändern",
   "requests.saveChanges": "Änderungen speichern",
   "requests.cancelRequest": "Anfrage abbrechen",
+  "requests.cancelRequestConfirm":
+    "Deine Anfrage für {{name}} wird zurückgezogen. Du kannst den Titel später erneut anfragen.",
+  "requests.keepRequest": "Anfrage behalten",
   "requests.requesters": "Anfragende",
   "requests.requestedQualityProfile": "Angefragtes Qualitätsprofil",
   "nav.logs": "Protokolle",

@@ -4962,6 +4962,9 @@ const it: LocaleDictionary = {
   "requests.modifyTitle": "Modifica richiesta",
   "requests.saveChanges": "Salva modifiche",
   "requests.cancelRequest": "Annulla richiesta",
+  "requests.cancelRequestConfirm":
+    "La tua richiesta per {{name}} verrà ritirata. Potrai richiederlo di nuovo in seguito.",
+  "requests.keepRequest": "Mantieni richiesta",
   "requests.requesters": "Richiedenti",
   "requests.requestedQualityProfile": "Profilo qualità richiesto",
   "nav.logs": "Log",

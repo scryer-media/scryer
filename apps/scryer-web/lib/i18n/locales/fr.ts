@@ -4978,6 +4978,9 @@ const fr: LocaleDictionary = {
   "requests.modifyTitle": "Modifier la demande",
   "requests.saveChanges": "Enregistrer les modifications",
   "requests.cancelRequest": "Annuler la demande",
+  "requests.cancelRequestConfirm":
+    "Votre demande pour {{name}} sera retirée. Vous pourrez refaire la demande plus tard.",
+  "requests.keepRequest": "Conserver la demande",
   "requests.requesters": "Demandeurs",
   "requests.requestedQualityProfile": "Profil de qualité demandé",
   "nav.logs": "Journaux",
