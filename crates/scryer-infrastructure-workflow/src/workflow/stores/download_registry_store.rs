@@ -219,6 +219,74 @@ impl DownloadRegistryRepository for DownloadRegistryStore {
         .collect()
     }
 
+    async fn move_submission_binding(
+        &self,
+        id: &DownloadId,
+        submitted: &ClientJobLocator,
+        listed: &ClientJobLocator,
+    ) -> AppResult<bool> {
+        if self.find_active_binding_by_locator(listed).await?.is_some() {
+            return Ok(false);
+        }
+        let id = id.to_string();
+        let submitted = submitted.item_id.clone();
+        let listed = listed.item_id.clone();
+        let moved = SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "move_download_submission_binding",
+            move |tx| {
+                let (id, submitted, listed) = (id.clone(), submitted.clone(), listed.clone());
+                Box::pin(async move {
+                    let moved = SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "UPDATE download_client_bindings
+                            SET native_item_id = {}
+                          WHERE download_id = {}
+                            AND native_item_id = {}
+                            AND ended_at IS NULL",
+                        &[
+                            SqlArg::Text(listed.clone()),
+                            SqlArg::Text(id.clone()),
+                            SqlArg::Text(submitted.clone()),
+                        ],
+                    )
+                    .await?;
+                    if moved == 0 {
+                        return Ok(false);
+                    }
+                    for statement in [
+                        "UPDATE download_submissions
+                            SET download_client_item_id = {}
+                          WHERE id = {}
+                            AND download_client_item_id = {}",
+                        "UPDATE download_identity_states
+                            SET download_client_item_id = {}
+                          WHERE canonical_download_id = {}
+                            AND download_client_item_id = {}",
+                    ] {
+                        SqlRuntime::execute(
+                            SqlExec::Tx(tx),
+                            statement,
+                            &[
+                                SqlArg::Text(listed.clone()),
+                                SqlArg::Text(id.clone()),
+                                SqlArg::Text(submitted.clone()),
+                            ],
+                        )
+                        .await?;
+                    }
+                    Ok(true)
+                })
+            },
+        )
+        .await;
+        match moved {
+            // Another writer bound the listed job first: it is that download's.
+            Err(error) if is_unique_violation(&error) => Ok(false),
+            moved => moved,
+        }
+    }
+
     /// Write every due freshness refresh in ONE transaction.
     ///
     /// Callers reach this only for downloads whose identity they already

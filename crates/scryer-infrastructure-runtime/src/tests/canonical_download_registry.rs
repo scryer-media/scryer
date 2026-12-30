@@ -640,3 +640,89 @@ async fn readding_a_completed_delete_locator_creates_a_new_canonical_submission(
     drop(services);
     let _ = std::fs::remove_file(db);
 }
+
+/// A grab whose client lists it under another id moves to that id with every
+/// row that names it, so the listing resolves to the grab. A job another
+/// download holds is never taken over.
+#[tokio::test]
+async fn a_submission_moves_to_the_job_its_client_lists() {
+    let db = std::env::temp_dir().join(format!(
+        "scryer_moved_download_locator_{}.db",
+        scryer_domain::download_identity::DownloadId::new()
+    ));
+    let services = SqliteServices::new(db.to_string_lossy())
+        .await
+        .expect("database should migrate");
+    sqlx::query(
+        "INSERT INTO download_clients (
+            id, name, client_type, config_json, created_at, updated_at
+         ) VALUES ('client-one', 'Blackhole', 'usenet-blackhole', '{}', ?1, ?1)",
+    )
+    .bind(chrono::Utc::now().to_rfc3339())
+    .execute(services.pool())
+    .await
+    .expect("configured client should insert");
+    let submissions = DownloadSubmissionStore::new(services.datastore());
+    let registry = DownloadRegistryStore::new(services.datastore());
+    let at = |item: &str| ClientJobLocator::new(Some("client-one"), "usenet-blackhole", item);
+    let submitted = at("/nzb/Paper.Lantern.2024.nzb");
+    let listed = at("/watch/Paper.Lantern.2024");
+    let mut grab = submission(&submitted.item_id, "title-one");
+    grab.download_client_type = "usenet-blackhole".to_string();
+    let grab_id = grab.download_id;
+    submissions
+        .record_submission(grab)
+        .await
+        .expect("the grab should record");
+
+    let foreign = at("/watch/Someone.Elses.2024");
+    let observed = |locator: &ClientJobLocator| ObservedClientJob {
+        locator: locator.clone(),
+        wire_token: None,
+        observed_name: None,
+        observed_at: chrono::Utc::now(),
+    };
+    registry
+        .resolve_observation(&observed(&foreign))
+        .await
+        .expect("a stranger's job should resolve");
+    assert!(
+        !registry
+            .move_submission_binding(&grab_id, &submitted, &foreign)
+            .await
+            .expect("a held job should be refused"),
+    );
+
+    assert!(
+        registry
+            .move_submission_binding(&grab_id, &submitted, &listed)
+            .await
+            .expect("the grab should move"),
+    );
+    assert!(
+        !registry
+            .move_submission_binding(&grab_id, &submitted, &listed)
+            .await
+            .expect("a second move should find nothing to do"),
+    );
+    assert_eq!(
+        registry
+            .resolve_observation(&observed(&listed))
+            .await
+            .expect("the listed job should resolve"),
+        ObservationResolution::Resolved {
+            download_id: grab_id,
+            newly_foreign: false,
+            attached: false,
+        }
+    );
+    let found = submissions
+        .find_by_client_item_id(&listed)
+        .await
+        .expect("the submission should load")
+        .expect("the submission follows its job");
+    assert_eq!(found.title_id, "title-one");
+
+    drop(services);
+    let _ = std::fs::remove_file(db);
+}

@@ -9134,6 +9134,21 @@ pub trait DownloadRegistryRepository: Send + Sync {
         Ok(Vec::new())
     }
 
+    /// Move a submission's active binding from `submitted` to `listed`, the
+    /// job its client now lists it as, in one transaction with every row that
+    /// names the job. `false`, with nothing written, when the binding is no
+    /// longer the one submitted or another download holds `listed`.
+    ///
+    /// The default moves nothing, for repositories with no durable bindings.
+    async fn move_submission_binding(
+        &self,
+        _id: &DownloadId,
+        _submitted: &ClientJobLocator,
+        _listed: &ClientJobLocator,
+    ) -> AppResult<bool> {
+        Ok(false)
+    }
+
     /// Refresh the observation timestamps of already-resolved downloads.
     ///
     /// A client tick re-observes the same rows every 10 s, but a binding's
