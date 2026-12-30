@@ -30,22 +30,27 @@ export function useScoreRefresh() {
   const [pending, setPending] = React.useState(false);
   const [runId, setRunId] = React.useState<string | null>(null);
   const active = runs.some((run) => run.id === runId && !run.completedAt);
-  const start = async (selection: Selection) => {
-    setPending(true);
-    try {
-      const result = await client.mutation(refresh, { selection }).toPromise();
-      if (result.error) throw result.error;
-      const run = normalizeJobRun(result.data?.refreshFileScores);
-      if (!run) throw new Error(t("scoring.refreshFailed"));
-      setRunId(run.id);
-      registerInteractiveJobRun(run);
-    } catch {
-      setStatus(t("scoring.refreshFailed"), { level: "ERROR" });
-    } finally {
-      setPending(false);
-    }
-  };
-  const cancelRun = () =>
+  const start = React.useCallback(
+    async (selection: Selection) => {
+      setPending(true);
+      try {
+        const result = await client
+          .mutation(refresh, { selection })
+          .toPromise();
+        if (result.error) throw result.error;
+        const run = normalizeJobRun(result.data?.refreshFileScores);
+        if (!run) throw new Error(t("scoring.refreshFailed"));
+        setRunId(run.id);
+        registerInteractiveJobRun(run);
+      } catch {
+        setStatus(t("scoring.refreshFailed"), { level: "ERROR" });
+      } finally {
+        setPending(false);
+      }
+    },
+    [client, registerInteractiveJobRun, setStatus, t],
+  );
+  const cancelRun = React.useCallback(() => {
     void client
       .mutation(cancel, { id: runId })
       .toPromise()
@@ -53,7 +58,11 @@ export function useScoreRefresh() {
         if (result.error)
           setStatus(t("scoring.refreshFailed"), { level: "ERROR" });
       });
-  return { start, cancel: cancelRun, pending, active };
+  }, [client, runId, setStatus, t]);
+  return React.useMemo(
+    () => ({ start, cancel: cancelRun, pending, active }),
+    [active, cancelRun, pending, start],
+  );
 }
 
 export type ScoreRefresh = ReturnType<typeof useScoreRefresh>;
@@ -63,6 +72,7 @@ export function scoreRefreshMenuEntries(
   t: ReturnType<typeof useTranslate>,
   scoreRefresh: ScoreRefresh,
   selection: Selection,
+  disabled = false,
 ): ItemMenuEntry[] {
   const { start, cancel: cancelRun, pending, active } = scoreRefresh;
   const entries: ItemMenuEntry[] = [
@@ -71,7 +81,7 @@ export function scoreRefreshMenuEntries(
       id: "refresh-scores",
       label: t("scoring.refreshSelected"),
       icon: Calculator,
-      disabled: pending || active,
+      disabled: disabled || pending || active,
       onSelect: () => void start(selection),
     },
   ];

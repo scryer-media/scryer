@@ -53,6 +53,7 @@ type PosterGridProps = {
   saveCatalogPageScroll: () => void;
   onDelete: (title: TitleRecord) => void;
   onAutoQueue: (title: TitleRecord) => void;
+  onOpenInteractiveSearch: (title: TitleRecord) => void;
   isDeletingById: Record<string, boolean>;
   onToggleMonitored?: (title: TitleRecord, monitored: boolean) => void;
   isTogglingMonitoredById?: Record<string, boolean>;
@@ -92,6 +93,7 @@ export const PosterGrid = React.memo(function PosterGrid({
   saveCatalogPageScroll,
   onDelete,
   onAutoQueue,
+  onOpenInteractiveSearch,
   isDeletingById,
   onToggleMonitored,
   isTogglingMonitoredById,
@@ -184,6 +186,7 @@ export const PosterGrid = React.memo(function PosterGrid({
       actions: {
         onOpen: () => openTitle(title),
         onAutoSearch: () => onAutoQueue(title),
+        onInteractiveSearch: () => onOpenInteractiveSearch(title),
         onToggleMonitored: onToggleMonitored
           ? () => onToggleMonitored(title, !title.monitored)
           : undefined,
