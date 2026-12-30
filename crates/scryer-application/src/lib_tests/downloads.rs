@@ -24783,44 +24783,79 @@ async fn a_stored_import_blocked_download_is_released_after_a_restart() {
 }
 
 /// A Usenet Blackhole grab is recorded under the NZB file it wrote and listed
-/// under its watch folder path. The finished folder, or single video, named
-/// after the NZB is that grab's job; one with another name, one two grabs
-/// wait for, and one on another client are not.
+/// under its watch folder path.
 #[tokio::test]
 async fn a_usenet_blackhole_grab_is_found_by_its_finished_download() {
+    assert_blackhole_grabs_find_their_downloads("usenet-blackhole", "nzb", "nzb").await;
+}
+
+/// A Torrent Blackhole grab is recorded under the torrent file it wrote, or
+/// the magnet file.
+#[tokio::test]
+async fn a_torrent_blackhole_grab_is_found_by_its_finished_download() {
+    assert_blackhole_grabs_find_their_downloads("torrent-blackhole", "torrent", "magnet").await;
+}
+
+/// The finished folder, or single video, named after the written file is that
+/// grab's job; one with another name, one two grabs wait for, one on another
+/// client, and one written with an unknown extension are not.
+async fn assert_blackhole_grabs_find_their_downloads(
+    client_type: &str,
+    written: &str,
+    also_written: &str,
+) {
     let (base_app, user) = bootstrap();
     let registry = Arc::new(RecordingDownloadRegistry::default());
     let app =
         base_app.with_test_overrides(|services| services.with_download_registry(registry.clone()));
-    let on =
-        |client: &str, item: &str| ClientJobLocator::new(Some(client), "usenet-blackhole", item);
+    let on = |client: &str, item: &str| ClientJobLocator::new(Some(client), client_type, item);
     let mut grabs = Vec::new();
-    for (client, nzb) in [
-        ("blackhole-1", "/nzb/Paper.Lantern.2024.1080p.WEB-DL.nzb"),
-        ("blackhole-1", "/nzb/Glass.Harbor.2023.1080p.WEB-DL.nzb"),
-        ("blackhole-1", "/nzb/Quiet.Meadow.2022.1080p.WEB-DL.nzb"),
-        ("blackhole-1", "/nzb/Twin.Rivers.2021.1080p.WEB-DL.nzb"),
-        ("blackhole-1", "/other/Twin.Rivers.2021.1080p.WEB-DL.nzb"),
+    for (client, path) in [
+        (
+            "blackhole-1",
+            format!("/drop/Paper.Lantern.2024.1080p.WEB-DL.{written}"),
+        ),
+        (
+            "blackhole-1",
+            format!("/drop/Glass.Harbor.2023.1080p.WEB-DL.{also_written}"),
+        ),
+        (
+            "blackhole-1",
+            format!("/drop/Quiet.Meadow.2022.1080p.WEB-DL.{written}"),
+        ),
+        (
+            "blackhole-1",
+            format!("/drop/Twin.Rivers.2021.1080p.WEB-DL.{written}"),
+        ),
+        (
+            "blackhole-1",
+            format!("/other/Twin.Rivers.2021.1080p.WEB-DL.{also_written}"),
+        ),
+        (
+            "blackhole-1",
+            "/drop/Amber.Field.2020.1080p.WEB-DL.link".to_string(),
+        ),
     ] {
         let id = scryer_domain::download_identity::DownloadId::new();
-        registry.bind(on(client, nzb), id).await;
+        registry.bind(on(client, &path), id).await;
         registry
             .waiting_submissions
             .lock()
             .await
-            .push(on(client, nzb));
+            .push(on(client, &path));
         grabs.push(id);
     }
     let listed = |client: &str, path: &str| {
         let mut item = queue_history_fixture_item(path, DownloadQueueState::Downloading, 0);
         item.client_id = client.to_string();
-        item.client_type = "usenet-blackhole".to_string();
+        item.client_type = client_type.to_string();
         item
     };
     let folder = "/watch/paper.lantern.2024.1080p.WEB-DL";
     let video = "/watch/Glass.Harbor.2023.1080p.WEB-DL.mkv";
     let longer = "/watch/Quiet.Meadow.2022.1080p.WEB-DL.Extras";
     let twin = "/watch/Twin.Rivers.2021.1080p.WEB-DL";
+    let unknown = "/watch/Amber.Field.2020.1080p.WEB-DL";
     let elsewhere = "/watch/Quiet.Meadow.2022.1080p.WEB-DL";
 
     let tracker = crate::app_usecase_integration::run_full_listing_for_tests(
@@ -24832,6 +24867,7 @@ async fn a_usenet_blackhole_grab_is_found_by_its_finished_download() {
             listed("blackhole-1", video),
             listed("blackhole-1", longer),
             listed("blackhole-1", twin),
+            listed("blackhole-1", unknown),
             listed("blackhole-2", elsewhere),
         ],
         &HashSet::new(),
