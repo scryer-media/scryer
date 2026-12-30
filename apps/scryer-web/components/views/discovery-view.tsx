@@ -634,7 +634,7 @@ function DiscoveryRailCard({
         "relative flex-none",
         hasMenu && ITEM_MENU_HOLD_CLASS,
         fillHeight
-          ? "w-[152px] @min-[66rem]/featured:aspect-[2/3] @min-[66rem]/featured:h-full @min-[66rem]/featured:w-auto"
+          ? "w-[152px] featured-beside:aspect-[2/3] featured-beside:h-full featured-beside:w-auto"
           : compactSize
             ? "w-[120px]"
             : "w-[152px]",
@@ -726,7 +726,7 @@ function DiscoverySectionRail({
       className={cn(
         "mb-7",
         fillHeight &&
-          "@min-[66rem]/featured:flex @min-[66rem]/featured:h-full @min-[66rem]/featured:min-h-0 @min-[66rem]/featured:flex-col",
+          "featured-beside:flex featured-beside:h-full featured-beside:min-h-0 featured-beside:flex-col",
       )}
     >
       <div className="mb-3.5 flex items-center justify-between gap-3">
@@ -756,11 +756,10 @@ function DiscoverySectionRail({
       <HorizontalRail
         className={cn(
           "flex gap-3.5 overflow-x-auto pb-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-          fillHeight && "@min-[66rem]/featured:h-full",
+          fillHeight && "featured-beside:h-full",
         )}
         containerClassName={cn(
-          fillHeight &&
-            "@min-[66rem]/featured:min-h-0 @min-[66rem]/featured:flex-1",
+          fillHeight && "featured-beside:min-h-0 featured-beside:flex-1",
         )}
         fadeClassName="to-[var(--scry-bg)]"
         scrollControlLabel={t("discovery.railScroll.right", { heading })}
@@ -1076,7 +1075,7 @@ function DiscoveryHero({
       id="discovery-hero"
       data-discovery-item-key={itemStableKey(item)}
       className={cn(
-        "group relative min-h-[340px] overflow-hidden rounded-[18px] border border-[var(--scry-border2)] bg-slate-950 @min-[66rem]/featured:h-full",
+        "group relative min-h-[340px] overflow-hidden rounded-[18px] border border-[var(--scry-border2)] bg-slate-950 featured-beside:h-full",
         ITEM_MENU_HOLD_CLASS,
       )}
     >
@@ -1139,7 +1138,7 @@ function DiscoveryHero({
           <ThumbsDown className="h-4 w-4" aria-hidden="true" />
         </button>
       </ActionTooltip>
-      <div className="relative flex min-h-[340px] flex-col p-6 sm:p-8 @min-[66rem]/featured:h-full">
+      <div className="relative flex min-h-[340px] flex-col p-6 sm:p-8 featured-beside:h-full">
         <div className="max-w-[min(78%,760px)] max-sm:max-w-full">
           <div className="mb-3.5 flex flex-wrap gap-2">
             <span className="rounded-[7px] border border-[rgba(var(--scry-accent-rgb),0.4)] bg-[rgba(var(--scry-accent-rgb),0.22)] px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.04em] text-[#c3c9ff]">
@@ -2405,10 +2404,13 @@ export function DiscoveryView({
           ) : null}
 
           {!sectionGrid && heroItem ? (
-            // The rail stands beside the featured title only where it has room
-            // for whole cards, whatever else is open; otherwise it goes below.
-            <div className="@container/featured mb-7">
-              <div className="grid grid-cols-1 items-stretch gap-5 @min-[66rem]/featured:grid-cols-[minmax(0,clamp(30rem,42vw,50rem))_minmax(0,1fr)] @min-[66rem]/featured:min-h-[clamp(440px,46vh,520px)]">
+            // The rail stands beside the featured title. It goes below only while
+            // the title panel is open and leaves no room for whole cards.
+            <div
+              className={cn("mb-7", panelOpen && "@container/featured")}
+              data-title-panel-open={panelOpen}
+            >
+              <div className="grid grid-cols-1 items-stretch gap-5 featured-beside:grid-cols-[minmax(0,clamp(30rem,42vw,50rem))_minmax(0,1fr)] featured-beside:min-h-[clamp(440px,46vh,520px)]">
                 <DiscoveryHero
                   item={heroItem}
                   canManageTitle={

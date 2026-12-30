@@ -6,6 +6,22 @@
 @custom-variant dark (&:is(.dark *));
 /* Devices without a hover pointer (touch): affordances hover would reveal stay visible. */
 @custom-variant no-hover (@media (hover: none));
+/* Discovery's rail beside its featured title: from lg up. Where the title panel
+   stands beside the page (xl up; below that it slides over it), an open panel
+   leaves the rail there only if whole cards still fit. */
+@custom-variant featured-beside {
+  @media (width >= 64rem) and (width < 80rem) {
+    @slot;
+  }
+  @media (width >= 80rem) {
+    &:where([data-title-panel-open="false"] *) {
+      @slot;
+    }
+  }
+  @container featured (width >= 66rem) {
+    @slot;
+  }
+}
 
 @theme {
   --radius: 0.625rem;
