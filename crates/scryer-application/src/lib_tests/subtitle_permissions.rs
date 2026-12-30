@@ -4059,6 +4059,22 @@ async fn an_upload_needs_manage_subtitles_and_never_replaces_a_file() {
         Some(crate::SubtitleReason::UploadTooLarge)
     );
     assert!(!folder.join("Lumen Drift.fin.srt").exists());
+
+    let unknown_language = fixture
+        .app
+        .upload_subtitle(
+            &subtitle_manager_for(library),
+            upload_request(&fixture.movie_media_file_id, "zz9", SYNTHETIC_SRT),
+        )
+        .await
+        .expect_err("an unknown language is refused");
+    assert_eq!(
+        unknown_language
+            .validation_reason()
+            .and_then(crate::SubtitleReason::parse),
+        Some(crate::SubtitleReason::SubtitleLanguageCodeInvalid)
+    );
+    assert!(!folder.join("Lumen Drift.zz9.srt").exists());
 }
 
 #[tokio::test]

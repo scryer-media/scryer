@@ -125,10 +125,7 @@ impl AppUseCase {
             ));
         }
         let format = upload_format(&request.file_name, &request.content)?;
-        let language = crate::subtitles::normalize_subtitle_language_code(&request.language)
-            .filter(|code| {
-                (2..=3).contains(&code.len()) && code.chars().all(|c| c.is_ascii_alphanumeric())
-            })
+        let language = crate::subtitles::normalize_known_subtitle_language_code(&request.language)
             .ok_or_else(|| {
                 AppError::validation_refused(
                     crate::SubtitleReason::SubtitleLanguageCodeInvalid,

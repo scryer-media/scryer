@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { SingleSelectField } from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { LoadingMark } from "@/components/common/loading-mark";
+import { SubtitleLanguagePicker } from "@/components/common/subtitle-language-picker";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
@@ -534,7 +535,7 @@ export function SubtitleUploadDialog({
   const [error, setError] = React.useState<string | null>(null);
 
   const submit = React.useCallback(async () => {
-    if (!file || !language.trim()) return;
+    if (!file || !language) return;
     setSubmitting(true);
     setError(null);
     try {
@@ -543,7 +544,7 @@ export function SubtitleUploadDialog({
         {
           input: {
             mediaFileId,
-            language: language.trim(),
+            language,
             forced,
             hearingImpaired,
           },
@@ -598,17 +599,20 @@ export function SubtitleUploadDialog({
             onChange={(event) => setFile(event.target.files?.[0] ?? null)}
           />
         </label>
-        <label className="flex flex-col gap-1.5 text-sm font-medium text-[var(--scry-ink2)]">
-          {t("subtitle.tools.language")}
-          <Input
-            id="subtitle-upload-language"
-            value={language}
-            maxLength={3}
-            placeholder="en"
-            onChange={(event) => setLanguage(event.target.value)}
-            className="w-32"
+        <div className="flex flex-col gap-1.5 text-sm font-medium text-[var(--scry-ink2)]">
+          {t("label.language")}
+          <SubtitleLanguagePicker
+            value={language ? [language] : []}
+            onChange={(codes) => setLanguage(codes[0] ?? "")}
+            singleSelect
+            modal
+            disabled={submitting}
+            triggerId="subtitle-upload-language"
+            searchInputId="subtitle-upload-language-search"
+            optionIdPrefix="subtitle-upload-language-option"
+            ariaLabel={t("label.language")}
           />
-        </label>
+        </div>
         <CheckboxField
           id="subtitle-upload-forced"
           label={t("subtitle.forced")}
@@ -631,7 +635,7 @@ export function SubtitleUploadDialog({
           <Button
             id="subtitle-upload-submit"
             onClick={() => void submit()}
-            disabled={submitting || !file || !language.trim()}
+            disabled={submitting || !file || !language}
           >
             {submitting ? <LoadingMark className="mr-1 h-4 w-4" /> : null}
             {t("subtitle.tools.upload")}

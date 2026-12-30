@@ -229,6 +229,16 @@ pub fn two_letter_language_code(code: &str) -> Option<&'static str> {
         .filter(|two| two.len() == 2)
 }
 
+/// Whether `code` is the three-letter ISO 639-2 code of a language,
+/// terminological or bibliographic. The codes for no, an unknown, an uncoded
+/// or several languages name none.
+pub(crate) fn is_language_code(code: &str) -> bool {
+    !matches!(code, "mis" | "mul" | "und" | "zxx")
+        && ISO6392_LANGUAGE_ENTRIES.iter().any(|entry| {
+            code.len() == 3 && (entry.canonical == code || entry.bibliographic == code)
+        })
+}
+
 /// Languages a library or title may search release names under.
 ///
 /// This is the option list of Scryer's language picker
