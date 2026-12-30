@@ -243,3 +243,65 @@ async fn a_list_page_and_its_count_leave_out_adult_and_unanswered_entries() {
         }
     }
 }
+
+#[tokio::test]
+async fn a_list_page_and_its_count_show_an_unmatched_entry_only_to_a_list_manager() {
+    use crate::lists::test_support::{membership, subscription};
+    use scryer_domain::ListMembershipState;
+
+    let harness = bootstrap_media_request_app();
+    let library = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    let reader =
+        |id: &str| library_permission_user(id, &library, &[scryer_domain::LibraryPermission::View]);
+    let member = reader("unmatched-member");
+    let mut manager = reader("unmatched-manager");
+    manager.authorization.app = AppPermissionMask::MANAGE_LISTS;
+    let mut public = subscription("public-list-one");
+    public.routes.clear();
+    let personal = |owner: &User| {
+        let mut list = subscription(&format!("personal-{}", owner.id));
+        list.scope = scryer_domain::ListScope::Personal;
+        list.owner_user_id = owner.id.clone();
+        list
+    };
+    let lists = vec![public, personal(&member), personal(&manager)];
+    for list in &lists {
+        let row = |key: &str, smg_title_id, is_adult| {
+            let mut row = membership(&list.id, key, ListMembershipState::Unresolved);
+            row.smg_title_id = smg_title_id;
+            row.is_adult = is_adult;
+            row
+        };
+        harness.lists.insert_rows(vec![
+            row("adult", Some(ADULT), Some(true)),
+            row("matched-unanswered", Some(PLAIN), None),
+            row("plain", Some(PLAIN), Some(false)),
+            row("unmatched", None, None),
+        ]);
+    }
+    *harness.lists.subscriptions.lock().unwrap() = lists;
+
+    // Neither adult switch is on.
+    for (viewer, expected) in [
+        (&manager, &["plain", "unmatched"][..]),
+        (&member, &["plain"][..]),
+    ] {
+        for list in [
+            "public-list-one".to_string(),
+            format!("personal-{}", viewer.id),
+        ] {
+            let page = harness
+                .app
+                .visible_list_memberships(viewer, &list, 100, 0)
+                .await
+                .expect("memberships load");
+            let keys = page
+                .items
+                .iter()
+                .map(|row| row.item_key.as_str())
+                .collect::<Vec<_>>();
+            assert_eq!(keys, expected, "{}, {list}", viewer.id);
+            assert_eq!(page.total_count, expected.len() as u64, "{list}");
+        }
+    }
+}

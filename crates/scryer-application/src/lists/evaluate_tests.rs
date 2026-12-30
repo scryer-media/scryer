@@ -657,17 +657,56 @@ fn unowned_rows_known_adult_or_unanswered_show_only_to_someone_shown_them() {
         row("adult-owned", Some(true), Some("title-seen")),
     ];
     let keys = |adult_titles| {
-        rows_shown_with(adult_titles, rows.clone(), |title_id| {
-            title_id == "title-seen"
+        [false, true].map(|manages_lists| {
+            rows_shown_with(adult_titles, manages_lists, rows.clone(), |title_id| {
+                title_id == "title-seen"
+            })
+            .into_iter()
+            .map(|row| row.item_key)
+            .collect::<Vec<_>>()
         })
-        .into_iter()
-        .map(|row| row.item_key)
-        .collect::<Vec<_>>()
     };
     // A title in a library the viewer can see is a fact: it stays, adult or not.
-    assert_eq!(
-        keys(AdultTitles::LeaveOut),
-        ["plain", "unknown-owned", "adult-owned"]
-    );
-    assert_eq!(keys(AdultTitles::Include).len(), rows.len());
+    // Managing lists changes nothing for any of these.
+    for shown in keys(AdultTitles::LeaveOut) {
+        assert_eq!(shown, ["plain", "unknown-owned", "adult-owned"]);
+    }
+    for shown in keys(AdultTitles::Include) {
+        assert_eq!(shown.len(), rows.len());
+    }
+}
+
+#[test]
+fn an_unmatched_row_shows_to_whoever_manages_lists() {
+    use crate::AdultTitles;
+
+    let row = |key: &str, state, smg_title_id, is_adult| {
+        let mut row = membership("list-a", key, state);
+        row.smg_title_id = smg_title_id;
+        row.is_adult = is_adult;
+        row
+    };
+    let rows = vec![
+        row("unmatched", ListMembershipState::Unresolved, None, None),
+        row(
+            "matched-unanswered",
+            ListMembershipState::Unresolved,
+            Some(7),
+            None,
+        ),
+        row("pending", ListMembershipState::Pending, None, None),
+        row("adult", ListMembershipState::Unresolved, None, Some(true)),
+        row("plain", ListMembershipState::Pending, Some(8), Some(false)),
+    ];
+    let keys = |adult_titles, manages_lists| {
+        rows_shown_with(adult_titles, manages_lists, rows.clone(), |_| false)
+            .into_iter()
+            .map(|row| row.item_key)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(keys(AdultTitles::LeaveOut, true), ["unmatched", "plain"]);
+    assert_eq!(keys(AdultTitles::LeaveOut, false), ["plain"]);
+    for manages_lists in [false, true] {
+        assert_eq!(keys(AdultTitles::Include, manages_lists).len(), rows.len());
+    }
 }

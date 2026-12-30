@@ -45,15 +45,18 @@ const MODAL_HEADER_SELECTOR =
   '[data-slot="dialog-header"], [data-slot="sheet-header"]';
 const MODAL_CLOSE_SELECTOR =
   ':scope > [data-slot="dialog-close"], :scope > [data-slot="sheet-close"]';
+// A row of buttons a sheet keeps right under its header.
+const MODAL_ACTIONS_SELECTOR = '[data-slot="sheet-actions"]';
 
 /**
- * The lower edge of a modal's first header and its corner close button,
- * whichever is lower, if it has them.
+ * The lower edge of a modal's first header, its corner close button and the
+ * row of actions under the header, whichever is lowest, if it has them.
  */
 function modalHeaderBottom(modal: HTMLElement): number | null {
   const edges = [
     modal.querySelector<HTMLElement>(MODAL_HEADER_SELECTOR),
     modal.querySelector<HTMLElement>(MODAL_CLOSE_SELECTOR),
+    modal.querySelector<HTMLElement>(MODAL_ACTIONS_SELECTOR),
   ]
     .filter((element): element is HTMLElement => element !== null)
     .map((element) => element.getBoundingClientRect().bottom);
@@ -159,6 +162,27 @@ function useModalToastPlacement(preferred: ToastSide): ToastPlacement {
   return placement;
 }
 
+/**
+ * Lets a toaster's toasts time out again after it changes position. Sonner
+ * holds every close timer while the pointer is over its list or pressed on a
+ * toast, and draws a new list for a new position; the old one goes without
+ * the pointer leaving or being released, so the hold would never end. A
+ * pointer resting on the new list takes hold again on its next move.
+ */
+function useReleaseOnMove(position: string) {
+  const section = React.useRef<HTMLElement>(null);
+  const placedAt = React.useRef(position);
+  React.useEffect(() => {
+    if (placedAt.current === position) return;
+    placedAt.current = position;
+    const list = section.current?.querySelector("[data-sonner-toaster]");
+    // The list's own handlers for these clear the press and the hover.
+    list?.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+    list?.dispatchEvent(new Event("dragend", { bubbles: true }));
+  }, [position]);
+  return section;
+}
+
 const Toaster = ({
   style,
   toastOptions,
@@ -177,6 +201,7 @@ const Toaster = ({
   const placedPosition = `${placement.side}-${horizontal}` as NonNullable<
     ToasterProps["position"]
   >;
+  const section = useReleaseOnMove(placedPosition);
   const lowered =
     placement.topOffset === null ? null : `${placement.topOffset}px`;
 
@@ -226,6 +251,7 @@ const Toaster = ({
 
   return (
     <Sonner
+      ref={section}
       theme={isDark ? "dark" : "light"}
       richColors
       className="toaster group"

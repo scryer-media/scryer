@@ -595,9 +595,11 @@ impl AppUseCase {
             .into_iter()
             .collect::<std::collections::HashSet<_>>()
         };
-        let rows = super::evaluate::rows_shown_with(adult_titles, rows, |title_id| {
-            in_visible_library.contains(title_id)
-        });
+        let manages_lists = self.can_manage_lists(actor).await?;
+        let rows =
+            super::evaluate::rows_shown_with(adult_titles, manages_lists, rows, |title_id| {
+                in_visible_library.contains(title_id)
+            });
         let mut page = membership_page(rows, limit, offset);
         let title_ids = page
             .items
