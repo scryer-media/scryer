@@ -19192,6 +19192,40 @@ const el: LocaleDictionary = {
   "validation.wholeNumberRange":
     "Εισαγάγετε ακέραιο αριθμό από {{min}} έως {{max}}.",
   "validation.fieldRequired": "Το πεδίο {{field}} είναι υποχρεωτικό.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Εισαγάγετε τον εκδότη ως πλήρη διεύθυνση https://, χωρίς όνομα χρήστη, ερώτημα ή τμήμα.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID":
+    "Το αναγνωριστικό πελάτη είναι κενό ή πολύ μεγάλο.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID":
+    "Το μυστικό πελάτη δεν είναι έγκυρο.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "Ο πάροχος δηλώνει μια διεύθυνση που το Scryer δεν μπορεί να χρησιμοποιήσει. Οι διευθύνσεις του πρέπει να αρχίζουν με https://.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "Δεν ήταν δυνατή η ανάγνωση του πιστοποιητικού CA του παρόχου.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "Δεν ήταν δυνατή η σύνδεση με τον πάροχο. Ελέγξτε τη διεύθυνσή του και ότι λειτουργεί.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "Ο πάροχος δεν απάντησε εγκαίρως.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "Το πιστοποιητικό του παρόχου απορρίφθηκε. Αν χρησιμοποιεί ιδιωτική CA, προσθέστε το πιστοποιητικό της.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "Ο πάροχος βρίσκεται σε ιδιωτική διεύθυνση, κάτι που δεν επιτρέπεται εδώ.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "Το τελευταίο αίτημα προς τον πάροχο μόλις απέτυχε. Περιμένετε λίγο και δοκιμάστε ξανά.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "Ο πάροχος απάντησε με σφάλμα. Ελέγξτε τη διεύθυνσή του.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE":
+    "Η απάντηση του παρόχου είναι υπερβολικά μεγάλη.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "Δεν ήταν δυνατή η ανάγνωση της απάντησης του παρόχου. Ελέγξτε τη διεύθυνσή του.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "Το έγγραφο discovery του παρόχου είναι ελλιπές ή μη έγκυρο.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "Ο πάροχος δηλώνει διαφορετικό URL εκδότη. Εισαγάγετε τον εκδότη ακριβώς όπως τον δίνει ο πάροχος.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "Ο πάροχος δεν προσφέρει κάτι που χρειάζεται το Scryer για τη σύνδεση χρηστών.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "Ο πάροχος δεν έχει κλειδί υπογραφής που να μπορεί να χρησιμοποιήσει το Scryer.",
+  "sso.issuerChangeAction": "Αλλαγή εκδότη",
 };
 
 export default el;

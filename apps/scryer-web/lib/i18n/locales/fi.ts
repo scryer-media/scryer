@@ -18692,6 +18692,40 @@ const fi: LocaleDictionary = {
   "tvApp.shareRemoveAsk": "Poistetaanko {{share}}?",
   "validation.wholeNumberRange": "Anna kokonaisluku väliltä {{min}}–{{max}}.",
   "validation.fieldRequired": "{{field}} on pakollinen.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Anna myöntäjä täydellisenä https://-osoitteena ilman käyttäjänimeä, kyselyä tai fragmenttia.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID":
+    "Asiakastunnus on tyhjä tai liian pitkä.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID": "Asiakkaan salaisuus ei kelpaa.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "Palveluntarjoaja ilmoittaa osoitteen, jota Scryer ei voi käyttää. Sen osoitteiden on alettava https://.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "Palveluntarjoajan CA-varmennetta ei voitu lukea.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "Palveluntarjoajaan ei saatu yhteyttä. Tarkista osoite ja että palvelu on käynnissä.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT":
+    "Palveluntarjoaja ei vastannut ajoissa.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "Palveluntarjoajan varmenne hylättiin. Jos se käyttää yksityistä CA:ta, lisää sen varmenne.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "Palveluntarjoaja on yksityisessä osoitteessa, mikä ei ole tässä sallittua.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "Viimeisin pyyntö palveluntarjoajalle epäonnistui juuri. Odota hetki ja yritä uudelleen.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "Palveluntarjoaja vastasi virheellä. Tarkista sen osoite.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE":
+    "Palveluntarjoajan vastaus on liian suuri.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "Palveluntarjoajan vastausta ei voitu lukea. Tarkista sen osoite.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "Palveluntarjoajan discovery-asiakirja on puutteellinen tai virheellinen.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "Palveluntarjoaja ilmoittaa toisen myöntäjän URL-osoitteen. Anna myöntäjä täsmälleen palveluntarjoajan ilmoittamassa muodossa.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "Palveluntarjoaja ei tarjoa jotakin, mitä Scryer tarvitsee kirjautumiseen.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "Palveluntarjoajalla ei ole allekirjoitusavainta, jota Scryer voisi käyttää.",
+  "sso.issuerChangeAction": "Vaihda myöntäjä",
 };
 
 export default fi;

@@ -18792,6 +18792,38 @@ const hu: LocaleDictionary = {
   "validation.wholeNumberRange":
     "Adjon meg egy egész számot {{min}} és {{max}} között.",
   "validation.fieldRequired": "A(z) {{field}} mező kitöltése kötelező.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "A kibocsátót teljes https:// címként add meg, felhasználónév, lekérdezés és töredék nélkül.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID":
+    "A kliensazonosító üres vagy túl hosszú.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID": "A klienstitok érvénytelen.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "A szolgáltató olyan címet ad meg, amelyet a Scryer nem tud használni. A címeinek https:// előtaggal kell kezdődniük.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "A szolgáltató CA-tanúsítványa nem olvasható.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "A szolgáltató nem érhető el. Ellenőrizd a címét, és hogy fut-e.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "A szolgáltató nem válaszolt időben.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "A szolgáltató tanúsítványa el lett utasítva. Ha privát CA-t használ, add hozzá annak tanúsítványát.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "A szolgáltató privát címen van, ami itt nem engedélyezett.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "A szolgáltatóhoz küldött legutóbbi kérés épp most hiúsult meg. Várj egy kicsit, majd próbáld újra.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "A szolgáltató hibával válaszolt. Ellenőrizd a címét.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE": "A szolgáltató válasza túl nagy.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "A szolgáltató válasza nem olvasható. Ellenőrizd a címét.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "A szolgáltató discovery dokumentuma hiányos vagy érvénytelen.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "A szolgáltató másik kibocsátó-URL-t ad meg. A kibocsátót pontosan úgy add meg, ahogy a szolgáltató közli.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "A szolgáltató nem kínál valamit, amire a Scryernek a bejelentkeztetéshez szüksége van.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "A szolgáltatónak nincs olyan aláíró kulcsa, amelyet a Scryer használhat.",
+  "sso.issuerChangeAction": "Kibocsátó módosítása",
 };
 
 export default hu;

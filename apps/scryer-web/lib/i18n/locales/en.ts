@@ -18389,6 +18389,38 @@ const en: LocaleDictionary = {
   "validation.wholeNumberRange":
     "Enter a whole number from {{min}} to {{max}}.",
   "validation.fieldRequired": "{{field}} is required.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Enter the issuer as a full https:// address, without a user name, query or fragment.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID": "The client ID is empty or too long.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID": "The client secret is not valid.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "The provider names an address that Scryer cannot use. Its addresses must start with https://.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "The provider CA certificate could not be read.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "The provider could not be reached. Check its address and that it is running.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "The provider did not answer in time.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "The provider's certificate was refused. If it uses a private CA, add that certificate.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "The provider is at a private address, which is not allowed here.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "The last request to the provider just failed. Wait a moment and try again.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "The provider answered with an error. Check its address.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE":
+    "The provider's answer is too large to accept.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "The provider's answer could not be read. Check its address.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "The provider's discovery document is incomplete or not valid.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "The provider calls itself by a different issuer URL. Enter the issuer exactly as the provider gives it.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "The provider does not offer something Scryer needs to sign people in.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "The provider has no signing key Scryer can use.",
+  "sso.issuerChangeAction": "Change issuer",
 };
 
 export default en;

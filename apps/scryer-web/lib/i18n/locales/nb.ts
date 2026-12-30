@@ -18759,6 +18759,39 @@ const nb: LocaleDictionary = {
   "validation.wholeNumberRange":
     "Skriv inn et heltall fra {{min}} til {{max}}.",
   "validation.fieldRequired": "{{field}} må fylles ut.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Oppgi utstederen som en fullstendig https://-adresse uten brukernavn, spørring eller fragment.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID": "Klient-ID-en er tom eller for lang.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID":
+    "Klienthemmeligheten er ikke gyldig.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "Leverandøren oppgir en adresse Scryer ikke kan bruke. Adressene må begynne med https://.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "Leverandørens CA-sertifikat kunne ikke leses.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "Leverandøren kunne ikke nås. Kontroller adressen og at den kjører.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "Leverandøren svarte ikke i tide.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "Leverandørens sertifikat ble avvist. Hvis den bruker en privat CA, legg til det sertifikatet.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "Leverandøren har en privat adresse, noe som ikke er tillatt her.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "Den siste forespørselen til leverandøren mislyktes nettopp. Vent litt og prøv igjen.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "Leverandøren svarte med en feil. Kontroller adressen.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE":
+    "Svaret fra leverandøren er for stort.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "Svaret fra leverandøren kunne ikke leses. Kontroller adressen.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "Leverandørens discovery-dokument er ufullstendig eller ugyldig.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "Leverandøren oppgir en annen utsteder-URL. Oppgi utstederen nøyaktig slik leverandøren gjør.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "Leverandøren tilbyr ikke noe Scryer trenger for å logge folk på.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "Leverandøren har ingen signeringsnøkkel Scryer kan bruke.",
+  "sso.issuerChangeAction": "Endre utsteder",
 };
 
 export default nb;

@@ -18774,6 +18774,40 @@ const ja: LocaleDictionary = {
   "validation.wholeNumberRange":
     "{{min}} から {{max}} までの整数を入力してください。",
   "validation.fieldRequired": "{{field}}は必須です。",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "発行者は、ユーザー名、クエリ、フラグメントを含まない完全な https:// アドレスで入力してください。",
+  "error.reason.OAUTH_CLIENT_ID_INVALID":
+    "クライアント ID が空か、長すぎます。",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID":
+    "クライアントシークレットが無効です。",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "プロバイダーが示すアドレスを Scryer は使用できません。アドレスは https:// で始まる必要があります。",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "プロバイダーの CA 証明書を読み取れませんでした。",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "プロバイダーに接続できませんでした。アドレスと、稼働しているかを確認してください。",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT":
+    "プロバイダーが時間内に応答しませんでした。",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "プロバイダーの証明書が拒否されました。プライベート CA を使用している場合は、その証明書を追加してください。",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "プロバイダーがプライベートアドレスにあり、ここでは許可されていません。",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "プロバイダーへの直前のリクエストが失敗しました。しばらく待ってからもう一度お試しください。",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "プロバイダーがエラーを返しました。アドレスを確認してください。",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE": "プロバイダーの応答が大きすぎます。",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "プロバイダーの応答を読み取れませんでした。アドレスを確認してください。",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "プロバイダーのディスカバリードキュメントが不完全か無効です。",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "プロバイダーが示す発行者 URL が異なります。プロバイダーが示すとおりに発行者を入力してください。",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "Scryer のサインインに必要な機能をプロバイダーが提供していません。",
+  "error.reason.OIDC_JWKS_INVALID":
+    "Scryer が使用できる署名鍵がプロバイダーにありません。",
+  "sso.issuerChangeAction": "発行者を変更",
 };
 
 export default ja;

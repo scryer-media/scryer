@@ -18722,6 +18722,38 @@ const sr: LocaleDictionary = {
   "tvApp.shareRemoveAsk": "Уклонити {{share}}?",
   "validation.wholeNumberRange": "Унесите цео број од {{min}} до {{max}}.",
   "validation.fieldRequired": "Поље {{field}} је обавезно.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Унесите издаваоца као пуну https:// адресу, без корисничког имена, упита или фрагмента.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID":
+    "ID клијента је празан или предугачак.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID": "Тајна клијента није исправна.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "Добављач наводи адресу коју Scryer не може да користи. Његове адресе морају почињати са https://.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "CA сертификат добављача није могао да се прочита.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "Добављач није доступан. Проверите његову адресу и да ли ради.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "Добављач није одговорио на време.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "Сертификат добављача је одбијен. Ако користи приватни CA, додајте тај сертификат.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "Добављач је на приватној адреси, што овде није дозвољено.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "Последњи захтев добављачу управо није успео. Сачекајте мало и покушајте поново.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "Добављач је одговорио грешком. Проверите његову адресу.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE": "Одговор добављача је превелик.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "Одговор добављача није могао да се прочита. Проверите његову адресу.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "Discovery документ добављача је непотпун или неисправан.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "Добављач наводи други URL издаваоца. Унесите издаваоца тачно онако како га добављач наводи.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "Добављач не нуди нешто што је Scryer-у потребно за пријаву.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "Добављач нема кључ за потписивање који Scryer може да користи.",
+  "sso.issuerChangeAction": "Промени издаваоца",
 };
 
 export default sr;

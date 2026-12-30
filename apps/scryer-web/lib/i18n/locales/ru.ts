@@ -18913,6 +18913,38 @@ const ru: LocaleDictionary = {
   "tvApp.shareRemoveAsk": "Удалить {{share}}?",
   "validation.wholeNumberRange": "Введите целое число от {{min}} до {{max}}.",
   "validation.fieldRequired": "Поле «{{field}}» обязательно.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Укажите издателя полным адресом https:// без имени пользователя, запроса и фрагмента.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID":
+    "Идентификатор клиента пуст или слишком длинный.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID": "Секрет клиента недействителен.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "Поставщик указывает адрес, который Scryer не может использовать. Его адреса должны начинаться с https://.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "Не удалось прочитать сертификат ЦС поставщика.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "Не удалось связаться с поставщиком. Проверьте его адрес и что он работает.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "Поставщик не ответил вовремя.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "Сертификат поставщика отклонён. Если он использует частный ЦС, добавьте этот сертификат.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "Поставщик находится по частному адресу, что здесь не разрешено.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "Последний запрос к поставщику только что не удался. Подождите немного и повторите попытку.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "Поставщик ответил ошибкой. Проверьте его адрес.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE": "Ответ поставщика слишком большой.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "Не удалось прочитать ответ поставщика. Проверьте его адрес.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "Документ обнаружения поставщика неполон или недействителен.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "Поставщик указывает другой URL издателя. Введите издателя точно так, как его указывает поставщик.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "Поставщик не поддерживает то, что нужно Scryer для входа.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "У поставщика нет ключа подписи, который может использовать Scryer.",
+  "sso.issuerChangeAction": "Сменить издателя",
 };
 
 export default ru;

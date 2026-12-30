@@ -16837,6 +16837,33 @@ const zh_HK: LocaleDictionary = {
   "tvApp.shareRemoveAsk": "要移除 {{share}} 嗎？",
   "validation.wholeNumberRange": "請輸入 {{min}} 至 {{max}} 之間的整數。",
   "validation.fieldRequired": "{{field}} 為必填項目。",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "請輸入完整的 https:// 簽發者網址，不要包含使用者名稱、查詢或片段。",
+  "error.reason.OAUTH_CLIENT_ID_INVALID": "用戶端 ID 為空或過長。",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID": "用戶端密鑰無效。",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "供應商提供的網址 Scryer 無法使用。其網址必須以 https:// 開頭。",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID": "無法讀取供應商的 CA 證書。",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "無法連線至供應商。請檢查其網址以及是否正在運作。",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "供應商未及時回應。",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "供應商的證書被拒絕。如果它使用私人 CA，請加入該證書。",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "供應商位於私人位址，此處不允許使用。",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "對供應商的上一次請求剛剛失敗。請稍候再試。",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS": "供應商傳回錯誤。請檢查其網址。",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE": "供應商的回應過大。",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "無法讀取供應商的回應。請檢查其網址。",
+  "error.reason.OIDC_DISCOVERY_INVALID": "供應商的探索文件不完整或無效。",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "供應商使用的簽發者 URL 不同。請完全按照供應商提供的內容輸入簽發者。",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "供應商不支援 Scryer 登入所需的某項功能。",
+  "error.reason.OIDC_JWKS_INVALID": "供應商沒有 Scryer 可用的簽署金鑰。",
+  "sso.issuerChangeAction": "變更簽發者",
 };
 
 export default zh_HK;

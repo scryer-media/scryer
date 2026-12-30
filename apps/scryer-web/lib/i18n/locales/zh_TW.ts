@@ -16866,6 +16866,33 @@ const zh_TW: LocaleDictionary = {
   "tvApp.shareRemoveAsk": "要移除 {{share}} 嗎？",
   "validation.wholeNumberRange": "請輸入 {{min}} 到 {{max}} 之間的整數。",
   "validation.fieldRequired": "{{field}} 為必填欄位。",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "請輸入完整的 https:// 簽發者網址，不要包含使用者名稱、查詢或片段。",
+  "error.reason.OAUTH_CLIENT_ID_INVALID": "用戶端 ID 空白或過長。",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID": "用戶端密鑰無效。",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "提供者給出的網址 Scryer 無法使用。其網址必須以 https:// 開頭。",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID": "無法讀取提供者的 CA 憑證。",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "無法連線至提供者。請檢查其網址以及是否正在執行。",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "提供者未及時回應。",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "提供者的憑證遭拒絕。如果它使用私人 CA，請新增該憑證。",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "提供者位於私人位址，此處不允許使用。",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "對提供者的上一次請求剛剛失敗。請稍候再試。",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS": "提供者傳回錯誤。請檢查其網址。",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE": "提供者的回應過大。",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "無法讀取提供者的回應。請檢查其網址。",
+  "error.reason.OIDC_DISCOVERY_INVALID": "提供者的探索文件不完整或無效。",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "提供者使用的簽發者 URL 不同。請完全依照提供者給出的內容輸入簽發者。",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "提供者不支援 Scryer 登入所需的某項功能。",
+  "error.reason.OIDC_JWKS_INVALID": "提供者沒有 Scryer 可用的簽署金鑰。",
+  "sso.issuerChangeAction": "變更簽發者",
 };
 
 export default zh_TW;

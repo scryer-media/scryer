@@ -18514,6 +18514,39 @@ const cs: LocaleDictionary = {
   "tvApp.shareRemoveAsk": "Odebrat {{share}}?",
   "validation.wholeNumberRange": "Zadejte celé číslo od {{min}} do {{max}}.",
   "validation.fieldRequired": "Pole {{field}} je povinné.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Zadejte vydavatele jako úplnou adresu https://, bez uživatelského jména, dotazu nebo fragmentu.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID":
+    "ID klienta je prázdné nebo příliš dlouhé.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID": "Tajný klíč klienta není platný.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "Poskytovatel uvádí adresu, kterou Scryer nemůže použít. Jeho adresy musí začínat https://.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "Certifikát CA poskytovatele se nepodařilo přečíst.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "K poskytovateli se nelze připojit. Zkontrolujte jeho adresu a zda běží.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "Poskytovatel neodpověděl včas.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "Certifikát poskytovatele byl odmítnut. Pokud používá soukromou CA, přidejte její certifikát.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "Poskytovatel je na soukromé adrese, což zde není povoleno.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "Poslední požadavek na poskytovatele právě selhal. Chvíli počkejte a zkuste to znovu.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "Poskytovatel odpověděl chybou. Zkontrolujte jeho adresu.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE":
+    "Odpověď poskytovatele je příliš velká.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "Odpověď poskytovatele se nepodařilo přečíst. Zkontrolujte jeho adresu.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "Dokument discovery poskytovatele je neúplný nebo neplatný.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "Poskytovatel uvádí jinou adresu URL vydavatele. Zadejte vydavatele přesně tak, jak jej uvádí poskytovatel.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "Poskytovatel nenabízí něco, co Scryer potřebuje k přihlašování.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "Poskytovatel nemá žádný podpisový klíč, který by Scryer mohl použít.",
+  "sso.issuerChangeAction": "Změnit vydavatele",
 };
 
 export default cs;

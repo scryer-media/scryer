@@ -19023,6 +19023,41 @@ const de: LocaleDictionary = {
   "validation.wholeNumberRange":
     "Gib eine ganze Zahl von {{min}} bis {{max}} ein.",
   "validation.fieldRequired": "{{field}} ist erforderlich.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Gib den Aussteller als vollständige https://-Adresse ohne Benutzernamen, Abfrage oder Fragment ein.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID":
+    "Die Client-ID ist leer oder zu lang.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID":
+    "Das Client-Geheimnis ist ungültig.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "Der Anbieter nennt eine Adresse, die Scryer nicht verwenden kann. Seine Adressen müssen mit https:// beginnen.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "Das CA-Zertifikat des Anbieters konnte nicht gelesen werden.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "Der Anbieter ist nicht erreichbar. Prüfe seine Adresse und ob er läuft.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT":
+    "Der Anbieter hat nicht rechtzeitig geantwortet.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "Das Zertifikat des Anbieters wurde abgelehnt. Falls er eine private CA nutzt, füge deren Zertifikat hinzu.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "Der Anbieter hat eine private Adresse, was hier nicht erlaubt ist.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "Die letzte Anfrage an den Anbieter ist gerade fehlgeschlagen. Warte einen Moment und versuche es erneut.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "Der Anbieter hat mit einem Fehler geantwortet. Prüfe seine Adresse.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE":
+    "Die Antwort des Anbieters ist zu groß.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "Die Antwort des Anbieters konnte nicht gelesen werden. Prüfe seine Adresse.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "Das Discovery-Dokument des Anbieters ist unvollständig oder ungültig.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "Der Anbieter nennt eine andere Aussteller-URL. Gib den Aussteller genau so ein, wie der Anbieter ihn angibt.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "Der Anbieter bietet etwas nicht an, das Scryer für die Anmeldung braucht.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "Der Anbieter hat keinen Signaturschlüssel, den Scryer verwenden kann.",
+  "sso.issuerChangeAction": "Aussteller ändern",
 };
 
 export default de;

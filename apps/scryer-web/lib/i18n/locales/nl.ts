@@ -18840,6 +18840,39 @@ const nl: LocaleDictionary = {
   "validation.wholeNumberRange":
     "Voer een geheel getal in van {{min}} tot {{max}}.",
   "validation.fieldRequired": "{{field}} is verplicht.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Voer de issuer in als volledig https://-adres, zonder gebruikersnaam, query of fragment.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID": "De client-ID is leeg of te lang.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID":
+    "Het clientgeheim is niet geldig.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "De provider noemt een adres dat Scryer niet kan gebruiken. De adressen moeten met https:// beginnen.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "Het CA-certificaat van de provider kon niet worden gelezen.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "De provider is niet bereikbaar. Controleer het adres en of hij draait.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "De provider antwoordde niet op tijd.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "Het certificaat van de provider is geweigerd. Gebruikt hij een eigen CA, voeg dat certificaat dan toe.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "De provider staat op een privéadres, wat hier niet is toegestaan.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "Het laatste verzoek aan de provider is net mislukt. Wacht even en probeer het opnieuw.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "De provider antwoordde met een fout. Controleer het adres.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE":
+    "Het antwoord van de provider is te groot.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "Het antwoord van de provider kon niet worden gelezen. Controleer het adres.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "Het discovery-document van de provider is onvolledig of ongeldig.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "De provider noemt een andere issuer-URL. Voer de issuer precies in zoals de provider die opgeeft.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "De provider biedt iets niet aan dat Scryer nodig heeft om mensen aan te melden.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "De provider heeft geen ondertekeningssleutel die Scryer kan gebruiken.",
+  "sso.issuerChangeAction": "Issuer wijzigen",
 };
 
 export default nl;

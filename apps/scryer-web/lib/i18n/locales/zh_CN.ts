@@ -16813,6 +16813,33 @@ const zh_CN: LocaleDictionary = {
   "tvApp.shareRemoveAsk": "要移除 {{share}} 吗？",
   "validation.wholeNumberRange": "请输入 {{min}} 到 {{max}} 之间的整数。",
   "validation.fieldRequired": "{{field}}为必填项。",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "请输入完整的 https:// 颁发者地址，不要包含用户名、查询或片段。",
+  "error.reason.OAUTH_CLIENT_ID_INVALID": "客户端 ID 为空或过长。",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID": "客户端密钥无效。",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "提供商给出的地址 Scryer 无法使用。其地址必须以 https:// 开头。",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID": "无法读取提供商的 CA 证书。",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "无法连接到提供商。请检查其地址以及是否正在运行。",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "提供商未及时响应。",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "提供商的证书被拒绝。如果它使用私有 CA，请添加该证书。",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "提供商位于私有地址，此处不允许使用。",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "对提供商的上一次请求刚刚失败。请稍等片刻后重试。",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS": "提供商返回了错误。请检查其地址。",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE": "提供商的响应过大。",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "无法读取提供商的响应。请检查其地址。",
+  "error.reason.OIDC_DISCOVERY_INVALID": "提供商的发现文档不完整或无效。",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "提供商使用的颁发者 URL 不同。请完全按照提供商给出的内容输入颁发者。",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "提供商不支持 Scryer 登录所需的某项功能。",
+  "error.reason.OIDC_JWKS_INVALID": "提供商没有 Scryer 可用的签名密钥。",
+  "sso.issuerChangeAction": "更改颁发者",
 };
 
 export default zh_CN;

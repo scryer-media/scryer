@@ -18885,6 +18885,39 @@ const pl: LocaleDictionary = {
   "validation.wholeNumberRange":
     "Wpisz liczbę całkowitą od {{min}} do {{max}}.",
   "validation.fieldRequired": "Pole {{field}} jest wymagane.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Podaj wystawcę jako pełny adres https://, bez nazwy użytkownika, zapytania ani fragmentu.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID":
+    "Identyfikator klienta jest pusty lub za długi.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID":
+    "Sekret klienta jest nieprawidłowy.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "Dostawca podaje adres, którego Scryer nie może użyć. Jego adresy muszą zaczynać się od https://.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "Nie udało się odczytać certyfikatu CA dostawcy.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "Nie można połączyć się z dostawcą. Sprawdź jego adres i czy działa.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "Dostawca nie odpowiedział na czas.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "Certyfikat dostawcy został odrzucony. Jeśli używa prywatnego CA, dodaj ten certyfikat.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "Dostawca ma adres prywatny, co jest tu niedozwolone.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "Ostatnie żądanie do dostawcy właśnie się nie powiodło. Odczekaj chwilę i spróbuj ponownie.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "Dostawca odpowiedział błędem. Sprawdź jego adres.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE": "Odpowiedź dostawcy jest zbyt duża.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "Nie udało się odczytać odpowiedzi dostawcy. Sprawdź jego adres.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "Dokument discovery dostawcy jest niekompletny lub nieprawidłowy.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "Dostawca podaje inny adres URL wystawcy. Wpisz wystawcę dokładnie tak, jak podaje go dostawca.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "Dostawca nie oferuje czegoś, czego Scryer potrzebuje do logowania.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "Dostawca nie ma klucza podpisu, którego Scryer mógłby użyć.",
+  "sso.issuerChangeAction": "Zmień wystawcę",
 };
 
 export default pl;

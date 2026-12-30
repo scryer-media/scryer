@@ -18296,6 +18296,40 @@ const ko: LocaleDictionary = {
   "validation.wholeNumberRange":
     "{{min}}에서 {{max}} 사이의 정수를 입력하세요.",
   "validation.fieldRequired": "{{field}} 항목은 필수입니다.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "발급자를 사용자 이름, 쿼리, 프래그먼트가 없는 전체 https:// 주소로 입력하세요.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID":
+    "클라이언트 ID가 비어 있거나 너무 깁니다.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID":
+    "클라이언트 시크릿이 올바르지 않습니다.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "공급자가 알려 준 주소를 Scryer가 사용할 수 없습니다. 주소는 https://로 시작해야 합니다.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "공급자의 CA 인증서를 읽을 수 없습니다.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "공급자에 연결할 수 없습니다. 주소와 실행 여부를 확인하세요.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT":
+    "공급자가 제시간에 응답하지 않았습니다.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "공급자의 인증서가 거부되었습니다. 사설 CA를 사용하는 경우 해당 인증서를 추가하세요.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "공급자가 사설 주소에 있으며, 여기서는 허용되지 않습니다.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "공급자에 대한 마지막 요청이 방금 실패했습니다. 잠시 후 다시 시도하세요.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "공급자가 오류로 응답했습니다. 주소를 확인하세요.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE": "공급자의 응답이 너무 큽니다.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "공급자의 응답을 읽을 수 없습니다. 주소를 확인하세요.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "공급자의 디스커버리 문서가 불완전하거나 올바르지 않습니다.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "공급자가 다른 발급자 URL을 사용합니다. 공급자가 알려 준 그대로 발급자를 입력하세요.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "Scryer 로그인에 필요한 기능을 공급자가 지원하지 않습니다.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "공급자에 Scryer가 사용할 수 있는 서명 키가 없습니다.",
+  "sso.issuerChangeAction": "발급자 변경",
 };
 
 export default ko;

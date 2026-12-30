@@ -18780,6 +18780,39 @@ const sv: LocaleDictionary = {
   "tvApp.shareRemoveAsk": "Ta bort {{share}}?",
   "validation.wholeNumberRange": "Ange ett heltal från {{min}} till {{max}}.",
   "validation.fieldRequired": "{{field}} måste fyllas i.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Ange utfärdaren som en fullständig https://-adress utan användarnamn, fråga eller fragment.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID":
+    "Klient-ID:t är tomt eller för långt.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID":
+    "Klienthemligheten är inte giltig.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "Leverantören anger en adress som Scryer inte kan använda. Adresserna måste börja med https://.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "Leverantörens CA-certifikat kunde inte läsas.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "Det gick inte att nå leverantören. Kontrollera adressen och att den körs.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "Leverantören svarade inte i tid.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "Leverantörens certifikat avvisades. Om den använder en privat CA lägger du till det certifikatet.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "Leverantören har en privat adress, vilket inte är tillåtet här.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "Den senaste begäran till leverantören misslyckades nyss. Vänta en stund och försök igen.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "Leverantören svarade med ett fel. Kontrollera adressen.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE": "Leverantörens svar är för stort.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "Leverantörens svar kunde inte läsas. Kontrollera adressen.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "Leverantörens discovery-dokument är ofullständigt eller ogiltigt.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "Leverantören anger en annan utfärdar-URL. Ange utfärdaren exakt som leverantören gör.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "Leverantören erbjuder inte något som Scryer behöver för inloggning.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "Leverantören har ingen signeringsnyckel som Scryer kan använda.",
+  "sso.issuerChangeAction": "Byt utfärdare",
 };
 
 export default sv;

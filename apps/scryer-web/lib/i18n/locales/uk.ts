@@ -18768,6 +18768,38 @@ const uk: LocaleDictionary = {
   "tvApp.shareRemoveAsk": "Вилучити {{share}}?",
   "validation.wholeNumberRange": "Введіть ціле число від {{min}} до {{max}}.",
   "validation.fieldRequired": "Поле «{{field}}» обов'язкове.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Вкажіть видавця повною адресою https:// без імені користувача, запиту та фрагмента.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID":
+    "Ідентифікатор клієнта порожній або задовгий.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID": "Секрет клієнта недійсний.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "Постачальник вказує адресу, яку Scryer не може використати. Його адреси мають починатися з https://.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "Не вдалося прочитати сертифікат ЦС постачальника.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "Не вдалося зв’язатися з постачальником. Перевірте його адресу і чи він працює.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "Постачальник не відповів вчасно.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "Сертифікат постачальника відхилено. Якщо він використовує приватний ЦС, додайте цей сертифікат.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "Постачальник має приватну адресу, що тут не дозволено.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "Останній запит до постачальника щойно не вдався. Зачекайте трохи й спробуйте ще раз.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "Постачальник відповів помилкою. Перевірте його адресу.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE": "Відповідь постачальника завелика.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "Не вдалося прочитати відповідь постачальника. Перевірте його адресу.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "Документ виявлення постачальника неповний або недійсний.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "Постачальник вказує іншу URL-адресу видавця. Введіть видавця точно так, як його вказує постачальник.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "Постачальник не підтримує те, що потрібно Scryer для входу.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "Постачальник не має ключа підпису, який може використати Scryer.",
+  "sso.issuerChangeAction": "Змінити видавця",
 };
 
 export default uk;

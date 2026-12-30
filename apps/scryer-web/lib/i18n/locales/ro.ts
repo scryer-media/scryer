@@ -19097,6 +19097,40 @@ const ro: LocaleDictionary = {
   "validation.wholeNumberRange":
     "Introdu un număr întreg de la {{min}} la {{max}}.",
   "validation.fieldRequired": "Câmpul {{field}} este obligatoriu.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Introdu emitentul ca adresă https:// completă, fără nume de utilizator, interogare sau fragment.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID":
+    "ID-ul de client este gol sau prea lung.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID":
+    "Secretul de client nu este valid.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "Furnizorul indică o adresă pe care Scryer nu o poate folosi. Adresele lui trebuie să înceapă cu https://.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "Certificatul CA al furnizorului nu a putut fi citit.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "Furnizorul nu a putut fi contactat. Verifică adresa și dacă rulează.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "Furnizorul nu a răspuns la timp.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "Certificatul furnizorului a fost refuzat. Dacă folosește un CA privat, adaugă acel certificat.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "Furnizorul se află la o adresă privată, ceea ce nu este permis aici.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "Ultima cerere către furnizor tocmai a eșuat. Așteaptă puțin și încearcă din nou.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "Furnizorul a răspuns cu o eroare. Verifică adresa.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE":
+    "Răspunsul furnizorului este prea mare.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "Răspunsul furnizorului nu a putut fi citit. Verifică adresa.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "Documentul de descoperire al furnizorului este incomplet sau nevalid.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "Furnizorul indică alt URL de emitent. Introdu emitentul exact așa cum îl dă furnizorul.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "Furnizorul nu oferă ceva de care Scryer are nevoie pentru autentificare.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "Furnizorul nu are o cheie de semnare pe care Scryer o poate folosi.",
+  "sso.issuerChangeAction": "Schimbă emitentul",
 };
 
 export default ro;

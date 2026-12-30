@@ -18443,6 +18443,38 @@ const tr: LocaleDictionary = {
   "validation.wholeNumberRange":
     "{{min}} ile {{max}} arasında bir tam sayı girin.",
   "validation.fieldRequired": "{{field}} zorunludur.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Yayıncıyı kullanıcı adı, sorgu veya parça içermeyen tam bir https:// adresi olarak girin.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID": "İstemci kimliği boş veya çok uzun.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID":
+    "İstemci gizli anahtarı geçerli değil.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "Sağlayıcı, Scryer'ın kullanamayacağı bir adres bildiriyor. Adresleri https:// ile başlamalıdır.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "Sağlayıcının CA sertifikası okunamadı.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "Sağlayıcıya ulaşılamadı. Adresini ve çalıştığını denetleyin.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "Sağlayıcı zamanında yanıt vermedi.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "Sağlayıcının sertifikası reddedildi. Özel bir CA kullanıyorsa o sertifikayı ekleyin.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "Sağlayıcı özel bir adreste ve buna burada izin verilmiyor.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "Sağlayıcıya yapılan son istek az önce başarısız oldu. Biraz bekleyip yeniden deneyin.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "Sağlayıcı bir hatayla yanıt verdi. Adresini denetleyin.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE": "Sağlayıcının yanıtı çok büyük.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "Sağlayıcının yanıtı okunamadı. Adresini denetleyin.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "Sağlayıcının keşif belgesi eksik veya geçersiz.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "Sağlayıcı farklı bir yayıncı URL'si bildiriyor. Yayıncıyı tam olarak sağlayıcının verdiği gibi girin.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "Sağlayıcı, Scryer'ın oturum açmak için ihtiyaç duyduğu bir özelliği sunmuyor.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "Sağlayıcıda Scryer'ın kullanabileceği bir imzalama anahtarı yok.",
+  "sso.issuerChangeAction": "Yayıncıyı değiştir",
 };
 
 export default tr;

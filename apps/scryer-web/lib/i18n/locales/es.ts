@@ -19063,6 +19063,40 @@ const es: LocaleDictionary = {
   "validation.wholeNumberRange":
     "Introduce un número entero entre {{min}} y {{max}}.",
   "validation.fieldRequired": "{{field}} es obligatorio.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Introduce el emisor como una dirección https:// completa, sin nombre de usuario, consulta ni fragmento.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID":
+    "El ID de cliente está vacío o es demasiado largo.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID":
+    "El secreto de cliente no es válido.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "El proveedor indica una dirección que Scryer no puede usar. Sus direcciones deben empezar por https://.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "No se pudo leer el certificado de CA del proveedor.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "No se pudo contactar con el proveedor. Comprueba su dirección y que esté en funcionamiento.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "El proveedor no respondió a tiempo.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "Se rechazó el certificado del proveedor. Si usa una CA privada, añade ese certificado.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "El proveedor está en una dirección privada, lo que no se permite aquí.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "La última solicitud al proveedor acaba de fallar. Espera un momento e inténtalo de nuevo.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "El proveedor respondió con un error. Comprueba su dirección.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE":
+    "La respuesta del proveedor es demasiado grande.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "No se pudo leer la respuesta del proveedor. Comprueba su dirección.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "El documento de descubrimiento del proveedor está incompleto o no es válido.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "El proveedor indica otra URL de emisor. Introduce el emisor exactamente como lo da el proveedor.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "El proveedor no ofrece algo que Scryer necesita para iniciar sesión.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "El proveedor no tiene ninguna clave de firma que Scryer pueda usar.",
+  "sso.issuerChangeAction": "Cambiar emisor",
 };
 
 export default es;

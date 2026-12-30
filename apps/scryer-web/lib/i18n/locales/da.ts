@@ -18718,6 +18718,40 @@ const da: LocaleDictionary = {
   "tvApp.shareRemoveAsk": "Fjern {{share}}?",
   "validation.wholeNumberRange": "Indtast et heltal fra {{min}} til {{max}}.",
   "validation.fieldRequired": "{{field}} skal udfyldes.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Angiv udstederen som en fuld https://-adresse uden brugernavn, forespørgsel eller fragment.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID":
+    "Klient-id'et er tomt eller for langt.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID":
+    "Klienthemmeligheden er ikke gyldig.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "Udbyderen angiver en adresse, som Scryer ikke kan bruge. Dens adresser skal begynde med https://.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "Udbyderens CA-certifikat kunne ikke læses.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "Udbyderen kunne ikke nås. Kontrollér adressen, og at den kører.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "Udbyderen svarede ikke i tide.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "Udbyderens certifikat blev afvist. Hvis den bruger en privat CA, skal du tilføje det certifikat.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "Udbyderen er på en privat adresse, hvilket ikke er tilladt her.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "Den seneste forespørgsel til udbyderen mislykkedes lige. Vent et øjeblik, og prøv igen.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "Udbyderen svarede med en fejl. Kontrollér adressen.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE":
+    "Udbyderens svar er for stort til at blive accepteret.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "Udbyderens svar kunne ikke læses. Kontrollér adressen.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "Udbyderens discovery-dokument er ufuldstændigt eller ugyldigt.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "Udbyderen angiver en anden udsteder-URL. Angiv udstederen præcis, som udbyderen gør.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "Udbyderen tilbyder ikke noget, som Scryer skal bruge for at logge folk ind.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "Udbyderen har ingen signeringsnøgle, som Scryer kan bruge.",
+  "sso.issuerChangeAction": "Skift udsteder",
 };
 
 export default da;

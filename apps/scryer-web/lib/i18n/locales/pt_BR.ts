@@ -18949,6 +18949,40 @@ const pt_BR: LocaleDictionary = {
   "validation.wholeNumberRange":
     "Digite um número inteiro de {{min}} a {{max}}.",
   "validation.fieldRequired": "{{field}} é obrigatório.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Informe o emissor como um endereço https:// completo, sem nome de usuário, consulta ou fragmento.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID":
+    "O ID do cliente está vazio ou é longo demais.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID":
+    "O segredo do cliente não é válido.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "O provedor informa um endereço que o Scryer não pode usar. Os endereços dele devem começar com https://.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "Não foi possível ler o certificado de CA do provedor.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "Não foi possível acessar o provedor. Verifique o endereço e se ele está em execução.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "O provedor não respondeu a tempo.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "O certificado do provedor foi recusado. Se ele usa uma CA privada, adicione esse certificado.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "O provedor está em um endereço privado, o que não é permitido aqui.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "A última solicitação ao provedor acabou de falhar. Aguarde um momento e tente de novo.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "O provedor respondeu com um erro. Verifique o endereço.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE":
+    "A resposta do provedor é grande demais.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "Não foi possível ler a resposta do provedor. Verifique o endereço.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "O documento de descoberta do provedor está incompleto ou não é válido.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "O provedor informa outra URL de emissor. Informe o emissor exatamente como o provedor o fornece.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "O provedor não oferece algo de que o Scryer precisa para o login.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "O provedor não tem uma chave de assinatura que o Scryer possa usar.",
+  "sso.issuerChangeAction": "Alterar emissor",
 };
 
 export default pt_BR;

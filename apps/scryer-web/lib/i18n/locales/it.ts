@@ -19011,6 +19011,39 @@ const it: LocaleDictionary = {
   "validation.wholeNumberRange":
     "Inserisci un numero intero da {{min}} a {{max}}.",
   "validation.fieldRequired": "{{field}} è obbligatorio.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Inserisci l'emittente come indirizzo https:// completo, senza nome utente, query o frammento.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID": "L'ID client è vuoto o troppo lungo.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID": "Il segreto client non è valido.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "Il provider indica un indirizzo che Scryer non può usare. I suoi indirizzi devono iniziare con https://.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "Impossibile leggere il certificato CA del provider.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "Impossibile raggiungere il provider. Controlla l'indirizzo e che sia in funzione.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT":
+    "Il provider non ha risposto in tempo.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "Il certificato del provider è stato rifiutato. Se usa una CA privata, aggiungi quel certificato.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "Il provider si trova a un indirizzo privato, che qui non è consentito.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "L'ultima richiesta al provider è appena fallita. Attendi un momento e riprova.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "Il provider ha risposto con un errore. Controlla l'indirizzo.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE":
+    "La risposta del provider è troppo grande.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "Impossibile leggere la risposta del provider. Controlla l'indirizzo.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "Il documento di discovery del provider è incompleto o non valido.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "Il provider indica un altro URL dell'emittente. Inserisci l'emittente esattamente come lo fornisce il provider.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "Il provider non offre qualcosa di cui Scryer ha bisogno per l'accesso.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "Il provider non ha chiavi di firma utilizzabili da Scryer.",
+  "sso.issuerChangeAction": "Cambia emittente",
 };
 
 export default it;
