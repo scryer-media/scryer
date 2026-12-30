@@ -178,9 +178,9 @@ export function DiscoveryTitlePanel({
     ),
   ].slice(0, 4);
   const statusLabel = localizedTitleStatus(t, facts?.status);
+  const studio = facts?.studioOrNetwork?.trim() || null;
   const mutedFacts = [
     formatRuntimeLabel(facts?.runtimeMinutes),
-    facts?.studioOrNetwork?.trim() || null,
     facts?.seasonCount
       ? t("discovery.panel.seasonCount", { count: facts.seasonCount })
       : null,
@@ -272,10 +272,20 @@ export function DiscoveryTitlePanel({
                     {statusLabel}
                   </span>
                 ) : null}
+                {studio ? (
+                  <ActionTooltip content={studio}>
+                    <span
+                      tabIndex={0}
+                      className="block h-6 max-w-[12rem] truncate rounded-[5px] text-[12px] font-medium leading-6 text-[var(--scry-muted2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)]"
+                    >
+                      {studio}
+                    </span>
+                  </ActionTooltip>
+                ) : null}
                 {mutedFacts.map((fact, index) => (
                   <span
                     key={`${index}-${fact}`}
-                    className="inline-flex h-6 max-w-[12rem] items-center truncate text-[12px] font-medium text-[var(--scry-muted2)]"
+                    className="inline-flex h-6 items-center text-[12px] font-medium text-[var(--scry-muted2)]"
                   >
                     {fact}
                   </span>
