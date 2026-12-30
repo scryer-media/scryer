@@ -24,6 +24,11 @@ pub(crate) async fn has_enabled_indexers(app: &AppUseCase) -> bool {
 }
 
 impl AppUseCase {
+    /// Whether an automatic search has any enabled indexer to ask.
+    pub async fn automatic_search_available(&self) -> bool {
+        has_enabled_indexers(self).await
+    }
+
     pub async fn get_wanted_item(
         &self,
         actor: &User,

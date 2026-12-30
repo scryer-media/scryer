@@ -1784,11 +1784,13 @@ export function useGlobalSearch({
         const addedName = addData.addTitle.title.name;
         const linkRefusal: string | null =
           addData.addTitle?.linkRefusal ?? null;
+        const searchQueued =
+          monitored && addData.addTitle.automaticSearchAvailable === true;
         // The status line keeps the full sentence; the toast carries the same
         // news with artwork, so it renders the card instead of the plain text.
         setGlobalStatus(
           t(
-            monitored
+            searchQueued
               ? "status.catalogAddSuccessAutoSearch"
               : "status.catalogAddSuccess",
             { name: addedName },
@@ -1801,7 +1803,7 @@ export function useGlobalSearch({
           year: result.year,
           posterUrl: result.posterUrl,
           headline: t("toast.catalogAdded"),
-          note: monitored ? t("toast.catalogAddedAutoSearch") : null,
+          note: searchQueued ? t("toast.catalogAddedAutoSearch") : null,
           posterEmptyLabel: t("label.noArt"),
           viewLabel: t("toast.viewInCatalog"),
           dismissLabel: t("label.dismiss"),

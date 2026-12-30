@@ -718,6 +718,11 @@ type AddTitleResult {
 	The `FILM_LINK_*` or other reason code when `linkSameFilm` was refused, or null.
 	"""
 	linkRefusal: String
+	"""
+	Whether an indexer is enabled, so the automatic search of a monitored
+	title has one to ask.
+	"""
+	automaticSearchAvailable: Boolean!
 }
 
 """

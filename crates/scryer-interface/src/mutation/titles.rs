@@ -1,5 +1,6 @@
 use crate::resolve::*;
 use graphql_turbo::{Context, ID, MaybeUndefined, Object, Result as GqlResult};
+use scryer_application::AppUseCase;
 
 use crate::types::*;
 
@@ -13,6 +14,12 @@ pub(crate) fn maybe_undefined_patch<T>(value: MaybeUndefined<T>) -> Option<Optio
         MaybeUndefined::Null => Some(None),
         MaybeUndefined::Value(value) => Some(Some(value)),
     }
+}
+
+/// Read only when the caller selects it.
+async fn automatic_search_available(ctx: &Context<'_>, app: &AppUseCase) -> bool {
+    ctx.look_ahead().field("automaticSearchAvailable").exists()
+        && app.automatic_search_available().await
 }
 
 #[Object]
@@ -93,6 +100,7 @@ impl TitleMutations {
             queued_download: None,
             file_link,
             link_refusal,
+            automatic_search_available: automatic_search_available(ctx, &app).await,
         })
     }
 
@@ -175,6 +183,7 @@ impl TitleMutations {
             queued_download: Some(queued_download),
             file_link: None,
             link_refusal: None,
+            automatic_search_available: automatic_search_available(ctx, &app).await,
         })
     }
 
