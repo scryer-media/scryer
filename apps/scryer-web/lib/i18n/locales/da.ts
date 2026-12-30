@@ -16933,6 +16933,8 @@ const da: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "Ukendt",
   "transcoding.workers.status.REVOKED": "Tilbagekaldt",
   "transcoding.workers.status.AWAITING_ENROLMENT": "Venter på tilslutning",
+  "transcoding.workers.approvedWaiting":
+    "Godkendt, venter på at den tilslutter sig",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "Tokenet er udløbet",
   "transcoding.workers.status.NEVER_CONNECTED":
     "Tilsluttet, ikke meldt ind endnu",

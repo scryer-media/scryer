@@ -15283,6 +15283,7 @@ const zh_TW: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "未知",
   "transcoding.workers.status.REVOKED": "已撤銷",
   "transcoding.workers.status.AWAITING_ENROLMENT": "等待連線",
+  "transcoding.workers.approvedWaiting": "已核准，等待其連線",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "權杖已過期",
   "transcoding.workers.status.NEVER_CONNECTED": "已連線，尚未報到",
   "transcoding.workers.status.SEEN": "已報到",

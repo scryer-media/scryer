@@ -16961,6 +16961,7 @@ const sr: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "Непознато",
   "transcoding.workers.status.REVOKED": "Опозван",
   "transcoding.workers.status.AWAITING_ENROLMENT": "Чека повезивање",
+  "transcoding.workers.approvedWaiting": "Одобрен, чека повезивање",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "Токен је истекао",
   "transcoding.workers.status.NEVER_CONNECTED": "Повезан, још се није јавио",
   "transcoding.workers.status.SEEN": "Јавио се",

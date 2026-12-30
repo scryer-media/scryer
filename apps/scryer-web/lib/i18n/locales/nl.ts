@@ -17021,6 +17021,7 @@ const nl: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "Onbekend",
   "transcoding.workers.status.REVOKED": "Ingetrokken",
   "transcoding.workers.status.AWAITING_ENROLMENT": "Wacht op verbinding",
+  "transcoding.workers.approvedWaiting": "Goedgekeurd, wacht op verbinding",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "Token verlopen",
   "transcoding.workers.status.NEVER_CONNECTED": "Verbonden, nog niet gemeld",
   "transcoding.workers.status.SEEN": "Gemeld",

@@ -16688,6 +16688,7 @@ const tr: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "Bilinmiyor",
   "transcoding.workers.status.REVOKED": "İptal edildi",
   "transcoding.workers.status.AWAITING_ENROLMENT": "Bağlanmayı bekliyor",
+  "transcoding.workers.approvedWaiting": "Onaylandı, bağlanması bekleniyor",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "Belirtecin süresi doldu",
   "transcoding.workers.status.NEVER_CONNECTED":
     "Bağlandı, henüz bildirim yapmadı",

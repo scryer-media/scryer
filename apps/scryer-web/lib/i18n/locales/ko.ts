@@ -16534,6 +16534,7 @@ const ko: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "알 수 없음",
   "transcoding.workers.status.REVOKED": "해지됨",
   "transcoding.workers.status.AWAITING_ENROLMENT": "연결 대기 중",
+  "transcoding.workers.approvedWaiting": "승인됨, 연결 대기 중",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "토큰 만료됨",
   "transcoding.workers.status.NEVER_CONNECTED": "연결됨, 아직 응답 없음",
   "transcoding.workers.status.SEEN": "응답함",

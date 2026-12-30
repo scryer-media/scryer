@@ -16986,6 +16986,7 @@ const uk: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "Невідомо",
   "transcoding.workers.status.REVOKED": "Відкликано",
   "transcoding.workers.status.AWAITING_ENROLMENT": "Очікує підключення",
+  "transcoding.workers.approvedWaiting": "Схвалено, очікує підключення",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "Токен сплив",
   "transcoding.workers.status.NEVER_CONNECTED": "Підключено, ще не відзвітував",
   "transcoding.workers.status.SEEN": "Відзвітував",

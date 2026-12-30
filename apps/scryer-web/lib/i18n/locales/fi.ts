@@ -16909,6 +16909,7 @@ const fi: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "Tuntematon",
   "transcoding.workers.status.REVOKED": "Peruutettu",
   "transcoding.workers.status.AWAITING_ENROLMENT": "Odottaa yhdistämistä",
+  "transcoding.workers.approvedWaiting": "Hyväksytty, odottaa yhdistämistä",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "Tunnus vanhentunut",
   "transcoding.workers.status.NEVER_CONNECTED":
     "Yhdistetty, ei vielä ilmoittautunut",

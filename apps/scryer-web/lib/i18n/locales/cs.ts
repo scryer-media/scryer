@@ -16751,6 +16751,7 @@ const cs: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "Neznámé",
   "transcoding.workers.status.REVOKED": "Odvolán",
   "transcoding.workers.status.AWAITING_ENROLMENT": "Čeká na připojení",
+  "transcoding.workers.approvedWaiting": "Schváleno, čeká se na připojení",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "Token vypršel",
   "transcoding.workers.status.NEVER_CONNECTED": "Připojen, zatím se nehlásil",
   "transcoding.workers.status.SEEN": "Hlásí se",

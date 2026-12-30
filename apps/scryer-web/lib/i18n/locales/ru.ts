@@ -17122,6 +17122,7 @@ const ru: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "Неизвестно",
   "transcoding.workers.status.REVOKED": "Отозван",
   "transcoding.workers.status.AWAITING_ENROLMENT": "Ожидает подключения",
+  "transcoding.workers.approvedWaiting": "Одобрен, ожидает подключения",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "Токен истёк",
   "transcoding.workers.status.NEVER_CONNECTED":
     "Подключён, ещё не выходил на связь",

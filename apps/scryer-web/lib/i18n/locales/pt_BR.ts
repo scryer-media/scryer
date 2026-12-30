@@ -17134,6 +17134,7 @@ const pt_BR: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "Desconhecido",
   "transcoding.workers.status.REVOKED": "Revogado",
   "transcoding.workers.status.AWAITING_ENROLMENT": "Aguardando conexão",
+  "transcoding.workers.approvedWaiting": "Aprovado, aguardando a conexão",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "Token expirado",
   "transcoding.workers.status.NEVER_CONNECTED": "Conectado, ainda sem resposta",
   "transcoding.workers.status.SEEN": "Respondendo",

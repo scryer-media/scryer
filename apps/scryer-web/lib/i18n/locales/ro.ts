@@ -17278,6 +17278,7 @@ const ro: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "Necunoscut",
   "transcoding.workers.status.REVOKED": "Revocat",
   "transcoding.workers.status.AWAITING_ENROLMENT": "Așteaptă conectarea",
+  "transcoding.workers.approvedWaiting": "Aprobat, se așteaptă conectarea",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "Token expirat",
   "transcoding.workers.status.NEVER_CONNECTED": "Conectat, încă neraportat",
   "transcoding.workers.status.SEEN": "Raportat",

@@ -17334,6 +17334,7 @@ const el: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "Άγνωστο",
   "transcoding.workers.status.REVOKED": "Ανακλήθηκε",
   "transcoding.workers.status.AWAITING_ENROLMENT": "Αναμονή σύνδεσης",
+  "transcoding.workers.approvedWaiting": "Εγκρίθηκε, αναμονή σύνδεσης",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "Το διακριτικό έληξε",
   "transcoding.workers.status.NEVER_CONNECTED":
     "Συνδέθηκε, δεν έχει αναφερθεί ακόμα",

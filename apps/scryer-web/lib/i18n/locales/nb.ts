@@ -16968,6 +16968,8 @@ const nb: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "Ukjent",
   "transcoding.workers.status.REVOKED": "Tilbakekalt",
   "transcoding.workers.status.AWAITING_ENROLMENT": "Venter på tilkobling",
+  "transcoding.workers.approvedWaiting":
+    "Godkjent, venter på at den kobler til",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "Tokenet er utløpt",
   "transcoding.workers.status.NEVER_CONNECTED":
     "Tilkoblet, ikke meldt seg ennå",

@@ -17310,6 +17310,7 @@ const fr: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "Inconnu",
   "transcoding.workers.status.REVOKED": "Révoqué",
   "transcoding.workers.status.AWAITING_ENROLMENT": "En attente de connexion",
+  "transcoding.workers.approvedWaiting": "Approuvé, en attente de sa connexion",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "Jeton expiré",
   "transcoding.workers.status.NEVER_CONNECTED": "Connecté, pas encore signalé",
   "transcoding.workers.status.SEEN": "Signalé",

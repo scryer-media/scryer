@@ -107,6 +107,9 @@ pub struct TranscodeWorker {
     pub enrolment: WorkerEnrolment,
     /// When the enrolment token stops working; `None` once enrolled.
     pub enrolment_expires_at: Option<DateTime<Utc>>,
+    /// Whether an administrator approved the worker by the code it showed and
+    /// it has not enrolled yet.
+    pub approved: bool,
     /// The worker's public identity key, base64, once enrolled.
     pub public_key: Option<String>,
     pub created_at: DateTime<Utc>,
@@ -1141,6 +1144,7 @@ impl AppUseCase {
             name,
             enrolment: WorkerEnrolment::Awaiting,
             enrolment_expires_at: Some(now + ENROLMENT_TOKEN_LIFETIME),
+            approved: bound_key.is_some(),
             public_key: None,
             created_at: now,
             revoked_at: None,
@@ -1602,6 +1606,7 @@ impl InMemoryTranscodeWorkerRepository {
         if let Some(worker) = state.workers.iter_mut().find(|worker| worker.id == id) {
             worker.enrolment = WorkerEnrolment::Enrolled;
             worker.enrolment_expires_at = None;
+            worker.approved = false;
         }
     }
 }

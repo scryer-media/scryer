@@ -16952,6 +16952,7 @@ const ja: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "不明",
   "transcoding.workers.status.REVOKED": "失効済み",
   "transcoding.workers.status.AWAITING_ENROLMENT": "接続待ち",
+  "transcoding.workers.approvedWaiting": "承認済み、接続待ち",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "トークン期限切れ",
   "transcoding.workers.status.NEVER_CONNECTED": "接続済み、まだ応答なし",
   "transcoding.workers.status.SEEN": "応答あり",

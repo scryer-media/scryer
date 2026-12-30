@@ -16983,6 +16983,7 @@ const hu: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "Ismeretlen",
   "transcoding.workers.status.REVOKED": "Visszavonva",
   "transcoding.workers.status.AWAITING_ENROLMENT": "Csatlakozásra vár",
+  "transcoding.workers.approvedWaiting": "Jóváhagyva, csatlakozásra vár",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "A token lejárt",
   "transcoding.workers.status.NEVER_CONNECTED":
     "Csatlakozva, még nem jelentkezett be",

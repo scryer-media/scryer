@@ -16998,6 +16998,7 @@ const sv: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "Okänt",
   "transcoding.workers.status.REVOKED": "Återkallad",
   "transcoding.workers.status.AWAITING_ENROLMENT": "Väntar på anslutning",
+  "transcoding.workers.approvedWaiting": "Godkänd, väntar på att den ansluter",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "Token har gått ut",
   "transcoding.workers.status.NEVER_CONNECTED": "Ansluten, inte incheckad än",
   "transcoding.workers.status.SEEN": "Incheckad",
