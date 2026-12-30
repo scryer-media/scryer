@@ -191,6 +191,8 @@ function TitleCardImpl({
     ? `${addable ? t("discovery.add") : t("discovery.request")}: ${title}`
     : title;
   const hasCenter = requested || addable || requestable;
+  // The actions are buttons of their own on a card whose body opens it.
+  const ownButtons = actionCount > 0 && !wholeCardActs;
 
   // Frost the poster on hover/focus (or when selected). Transition only the
   // transform — the blur/brightness snap, so sweeping the cursor across many
@@ -206,13 +208,13 @@ function TitleCardImpl({
     "opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100",
     // With one action a tap anywhere on the card runs it, so the cue stays
     // hidden on touch. With two, the buttons are the only way to reach them.
-    (actionCount > 1 || (actionCount === 1 && !wholeCardActs)) &&
-      "no-hover:opacity-100",
+    ownButtons && "no-hover:opacity-100",
     selected && "opacity-100",
   );
   const actionBaseClass = cn(
     "flex items-center justify-center text-white shadow-lg transition",
     compact ? "h-11 w-11 rounded-[13px]" : "h-14 w-14 rounded-[16px]",
+    ownButtons && "no-hover:h-10 no-hover:w-10 no-hover:rounded-[12px]",
   );
   // Visual-only affordance (single action / requested) — the whole card clicks.
   const actionVisualClass = cn(actionBaseClass, "group-hover:brightness-110");
@@ -253,7 +255,7 @@ function TitleCardImpl({
         <div
           aria-hidden="true"
           className={cn(
-            "absolute inset-0 bg-gradient-to-t from-black/75 via-black/5 to-transparent",
+            "absolute inset-0 bg-gradient-to-t from-black/95 via-black/70 via-40% to-transparent to-75%",
             revealBaseTextOnHover &&
               "opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100 no-hover:opacity-100",
           )}
@@ -415,6 +417,9 @@ function TitleCardImpl({
         <div
           className={cn(
             "pointer-events-none absolute inset-0 z-20 flex items-center justify-center gap-2.5",
+            // Always shown on touch, so there it stays clear of the title.
+            ownButtons &&
+              "no-hover:items-start no-hover:justify-start no-hover:pl-2.5 no-hover:pt-16",
             revealClass,
           )}
         >
@@ -499,7 +504,7 @@ function TitleCardImpl({
         {hasYear ? (
           <p
             className={cn(
-              "mt-0.5 font-medium text-white/70",
+              "mt-0.5 font-medium text-white/85",
               compact ? "text-[11px]" : "text-[12.5px]",
             )}
           >
@@ -509,7 +514,7 @@ function TitleCardImpl({
         {caption ? (
           <p
             className={cn(
-              "mt-0.5 line-clamp-1 font-medium text-white/60",
+              "mt-0.5 line-clamp-1 font-medium text-white/80",
               compact ? "text-[10.5px] max-sm:text-[11px]" : "text-[11.5px]",
             )}
           >
