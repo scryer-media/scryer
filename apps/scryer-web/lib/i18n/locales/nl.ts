@@ -18933,6 +18933,8 @@ const nl: LocaleDictionary = {
     "Scryer verbreekt de verbinding met deze share en vergeet het account. De bestanden op de share blijven zoals ze zijn.",
   "settings.overlays.contentRatingValuesHelp":
     "Classificaties precies zoals het land ze schrijft, gescheiden door komma’s, bijvoorbeeld PG-13, TV-14. Laat Tonen als leeg om voor elke waarde te tonen. Verbergen gaat voor.",
+  "settings.weaverLinkAfterSaving":
+    "Je kunt de API-sleutel leeg laten en na het opslaan zonder sleutel verbinding maken met Weaver.",
 };
 
 export default nl;

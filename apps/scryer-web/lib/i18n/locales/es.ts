@@ -19160,6 +19160,8 @@ const es: LocaleDictionary = {
     "Scryer se desconecta de este recurso compartido y olvida su cuenta. Los archivos del recurso compartido se quedan como están.",
   "settings.overlays.contentRatingValuesHelp":
     "Clasificaciones tal como las escribe el país, separadas por comas, por ejemplo PG-13, TV-14. Deja Mostrar cuando vacío para mostrarla con cualquier valor. Ocultar tiene prioridad.",
+  "settings.weaverLinkAfterSaving":
+    "Puedes dejar vacía la clave API y conectarte a Weaver sin ella después de guardar.",
 };
 
 export default es;

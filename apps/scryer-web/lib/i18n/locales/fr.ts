@@ -19252,6 +19252,8 @@ const fr: LocaleDictionary = {
     "Scryer se déconnecte de ce partage et oublie son compte. Les fichiers du partage restent tels quels.",
   "settings.overlays.contentRatingValuesHelp":
     "Classifications exactement telles que le pays les écrit, séparées par des virgules, par exemple PG-13, TV-14. Laissez Afficher si vide pour afficher le badge pour toutes les valeurs. Masquer l’emporte.",
+  "settings.weaverLinkAfterSaving":
+    "Vous pouvez laisser la clé API vide et vous connecter à Weaver sans elle après l’enregistrement.",
 };
 
 export default fr;

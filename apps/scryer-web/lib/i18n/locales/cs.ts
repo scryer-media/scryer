@@ -18607,6 +18607,8 @@ const cs: LocaleDictionary = {
     "Scryer se od této sdílené složky odpojí a zapomene její účet. Soubory ve sdílené složce zůstanou beze změny.",
   "settings.overlays.contentRatingValuesHelp":
     "Hodnocení přesně tak, jak je daná země zapisuje, oddělené čárkami, například PG-13, TV-14. Ponechte Zobrazit, když prázdné, aby se odznak zobrazil pro každou hodnotu. Skrytí má přednost.",
+  "settings.weaverLinkAfterSaving":
+    "Klíč API můžete nechat prázdný a k Weaveru se po uložení připojit bez něj.",
 };
 
 export default cs;

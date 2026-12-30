@@ -16885,6 +16885,8 @@ const zh_CN: LocaleDictionary = {
     "Scryer 会断开与此共享的连接并忘记其账户。共享上的文件保持不变。",
   "settings.overlays.contentRatingValuesHelp":
     "按该国家/地区的写法原样填写分级，以逗号分隔，例如 PG-13, TV-14。将“显示条件”留空即可对任何值显示。隐藏优先。",
+  "settings.weaverLinkAfterSaving":
+    "可以将 API 密钥留空，保存后无需密钥即可连接到 Weaver。",
 };
 
 export default zh_CN;

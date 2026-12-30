@@ -16908,6 +16908,8 @@ const zh_HK: LocaleDictionary = {
     "Scryer 會中斷與此共用資料夾的連接並忘記其帳戶。共用資料夾內的檔案保持不變。",
   "settings.overlays.contentRatingValuesHelp":
     "按該國家/地區的寫法原樣填寫分級，以逗號分隔，例如 PG-13, TV-14。將「顯示條件」留空即可對任何值顯示。隱藏優先。",
+  "settings.weaverLinkAfterSaving":
+    "可以將 API 金鑰留空，儲存後無需金鑰即可連接到 Weaver。",
 };
 
 export default zh_HK;

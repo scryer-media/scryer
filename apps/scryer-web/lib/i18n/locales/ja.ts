@@ -18870,6 +18870,8 @@ const ja: LocaleDictionary = {
     "Scryer はこの共有から切断し、アカウント情報を破棄します。共有内のファイルはそのまま残ります。",
   "settings.overlays.contentRatingValuesHelp":
     "その国の表記どおりの年齢区分をカンマ区切りで入力します（例: PG-13, TV-14）。すべての値で表示するには「表示する条件」を空欄にします。非表示が優先されます。",
+  "settings.weaverLinkAfterSaving":
+    "API キーを空欄のままにして、保存後にキーなしで Weaver に接続できます。",
 };
 
 export default ja;

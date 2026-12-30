@@ -18533,6 +18533,8 @@ const tr: LocaleDictionary = {
     "Scryer bu paylaşımla bağlantısını keser ve hesabını unutur. Paylaşımdaki dosyalar olduğu gibi kalır.",
   "settings.overlays.contentRatingValuesHelp":
     "Ülkenin yazdığı şekliyle, virgülle ayrılmış yaş sınırları, örneğin PG-13, TV-14. Her değer için göstermek üzere Şu durumda göster alanını boş bırakın. Gizleme önceliklidir.",
+  "settings.weaverLinkAfterSaving":
+    "API anahtarını boş bırakabilir ve kaydettikten sonra Weaver'a anahtar olmadan bağlanabilirsiniz.",
 };
 
 export default tr;

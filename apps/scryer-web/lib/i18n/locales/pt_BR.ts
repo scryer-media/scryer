@@ -19045,6 +19045,8 @@ const pt_BR: LocaleDictionary = {
     "O Scryer se desconecta deste compartilhamento e esquece a conta dele. Os arquivos do compartilhamento ficam como estão.",
   "settings.overlays.contentRatingValuesHelp":
     "Classificações exatamente como o país as escreve, separadas por vírgulas, por exemplo PG-13, TV-14. Deixe Mostrar quando vazio para mostrar com qualquer valor. Ocultar tem prioridade.",
+  "settings.weaverLinkAfterSaving":
+    "Você pode deixar a chave de API vazia e se conectar ao Weaver sem ela depois de salvar.",
 };
 
 export default pt_BR;

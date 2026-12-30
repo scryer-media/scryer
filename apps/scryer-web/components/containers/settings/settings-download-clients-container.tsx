@@ -1157,7 +1157,11 @@ export function SettingsDownloadClientsContainer({
               hasUnsavedChanges={isDraftDirty}
               onLinkedChange={handleWeaverLinkedChange}
             />
-          ) : null
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              {t("settings.weaverLinkAfterSaving")}
+            </p>
+          )
         }
         isWeaverLinked={
           editingDownloadClientId !== null &&

@@ -18785,6 +18785,8 @@ const fi: LocaleDictionary = {
     "Scryer katkaisee yhteyden tähän jakoon ja unohtaa sen tilin. Jaon tiedostot säilyvät ennallaan.",
   "settings.overlays.contentRatingValuesHelp":
     "Ikärajat täsmälleen niin kuin maa ne kirjoittaa, pilkuin eroteltuina, esimerkiksi PG-13, TV-14. Jätä Näytä, kun tyhjäksi näyttääksesi jokaiselle arvolle. Piilotus voittaa.",
+  "settings.weaverLinkAfterSaving":
+    "Voit jättää API-avaimen tyhjäksi ja yhdistää Weaveriin ilman sitä tallentamisen jälkeen.",
 };
 
 export default fi;

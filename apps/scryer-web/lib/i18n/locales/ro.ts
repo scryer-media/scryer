@@ -19194,6 +19194,8 @@ const ro: LocaleDictionary = {
     "Scryer se deconectează de la această partajare și uită contul ei. Fișierele din partajare rămân neschimbate.",
   "settings.overlays.contentRatingValuesHelp":
     "Clasificări exact așa cum le scrie țara, separate prin virgulă, de exemplu PG-13, TV-14. Lăsați „Afișează când” gol pentru a afișa la orice valoare. Ascunderea are prioritate.",
+  "settings.weaverLinkAfterSaving":
+    "Puteți lăsa cheia API necompletată și vă puteți conecta la Weaver fără ea după salvare.",
 };
 
 export default ro;

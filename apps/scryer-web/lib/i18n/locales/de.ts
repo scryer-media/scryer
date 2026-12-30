@@ -19121,6 +19121,8 @@ const de: LocaleDictionary = {
     "Scryer trennt die Verbindung zu dieser Freigabe und vergisst das Konto. Die Dateien auf der Freigabe bleiben unverändert.",
   "settings.overlays.contentRatingValuesHelp":
     "Freigaben genau so, wie das Land sie schreibt, durch Kommas getrennt, zum Beispiel PG-13, TV-14. Lass Anzeigen bei leer, um es für jeden Wert anzuzeigen. Ausblenden hat Vorrang.",
+  "settings.weaverLinkAfterSaving":
+    "Du kannst den API-Schlüssel leer lassen und dich nach dem Speichern ohne ihn mit Weaver verbinden.",
 };
 
 export default de;

@@ -18979,6 +18979,8 @@ const pl: LocaleDictionary = {
     "Scryer rozłącza się z tym udziałem i zapomina jego konto. Pliki w udziale pozostają bez zmian.",
   "settings.overlays.contentRatingValuesHelp":
     "Kategorie dokładnie tak, jak zapisuje je dany kraj, oddzielone przecinkami, na przykład PG-13, TV-14. Pozostaw „Pokazuj, gdy” puste, aby pokazywać dla każdej wartości. Ukrywanie ma pierwszeństwo.",
+  "settings.weaverLinkAfterSaving":
+    "Możesz zostawić klucz API pusty i po zapisaniu połączyć się z Weaverem bez niego.",
 };
 
 export default pl;

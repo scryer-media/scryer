@@ -19106,6 +19106,8 @@ const it: LocaleDictionary = {
     "Scryer si scollega da questa condivisione e ne dimentica l'account. I file nella condivisione restano come sono.",
   "settings.overlays.contentRatingValuesHelp":
     "Classificazioni esattamente come le scrive il paese, separate da virgole, per esempio PG-13, TV-14. Lascia vuoto Mostra quando per mostrarlo per ogni valore. Nascondi ha la precedenza.",
+  "settings.weaverLinkAfterSaving":
+    "Puoi lasciare vuota la chiave API e collegarti a Weaver senza chiave dopo il salvataggio.",
 };
 
 export default it;

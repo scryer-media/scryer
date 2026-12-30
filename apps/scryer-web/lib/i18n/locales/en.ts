@@ -18480,6 +18480,8 @@ const en: LocaleDictionary = {
     "Scryer disconnects from this share and forgets its account. The files on the share stay as they are.",
   "settings.overlays.contentRatingValuesHelp":
     "Ratings exactly as the country writes them, separated by commas, for example PG-13, TV-14. Leave Show when empty to show for any value. Hide wins.",
+  "settings.weaverLinkAfterSaving":
+    "You can leave the API key empty and connect to Weaver without one after saving.",
 };
 
 export default en;

@@ -18386,6 +18386,8 @@ const ko: LocaleDictionary = {
     "Scryer가 이 공유와의 연결을 끊고 계정 정보를 삭제합니다. 공유에 있는 파일은 그대로 유지됩니다.",
   "settings.overlays.contentRatingValuesHelp":
     "해당 국가가 표기하는 그대로의 등급을 쉼표로 구분해 입력합니다(예: PG-13, TV-14). 모든 값에 표시하려면 표시 조건을 비워 두세요. 숨김이 우선합니다.",
+  "settings.weaverLinkAfterSaving":
+    "API 키를 비워 두고 저장한 뒤 키 없이 Weaver에 연결할 수 있습니다.",
 };
 
 export default ko;

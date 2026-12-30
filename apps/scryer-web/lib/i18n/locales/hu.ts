@@ -18884,6 +18884,8 @@ const hu: LocaleDictionary = {
     "A Scryer leválasztja ezt a megosztást, és elfelejti a fiókját. A megosztáson lévő fájlok változatlanok maradnak.",
   "settings.overlays.contentRatingValuesHelp":
     "Besorolások pontosan úgy, ahogy az ország írja őket, vesszővel elválasztva, például PG-13, TV-14. Ha a Megjelenítés, ha mezőt üresen hagyja, minden értéknél megjelenik. Az elrejtés az erősebb.",
+  "settings.weaverLinkAfterSaving":
+    "Az API-kulcsot üresen hagyhatja, és mentés után anélkül is csatlakozhat a Weaverhez.",
 };
 
 export default hu;
