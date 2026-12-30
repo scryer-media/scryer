@@ -6708,7 +6708,7 @@ const el: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "Ενεργό καθολικά",
   "settings.downloadClientRoutingEnabled": "Ενεργό",
   "settings.noDownloadClientsFound": "Δεν βρέθηκαν προγράμματα λήψης.",
-  "settings.indexerRoutingScope": "Μεταδεδομένα indexer για {{scope}}",
+  "settings.indexerRoutingScope": "Δρομολόγηση indexer για {{scope}}",
   "settings.indexerRoutingCategories": "Κατηγορίες",
   "settings.indexerRoutingGloballyEnabled": "Ενεργός καθολικά",
   "settings.indexerRoutingEnabled": "Ενεργός",
@@ -11078,7 +11078,6 @@ const el: LocaleDictionary = {
     "Όταν μια αυτόματη εισαγωγή είναι φάκελος δίσκου Blu-ray, το Scryer στέλνει στο TheDiscDB ένα αποτύπωμα φτιαγμένο από τα μεγέθη των αρχείων βίντεο του δίσκου, για να βρει ποιος τίτλος του δίσκου είναι η ταινία.",
   "setup.privacyDiscdbIsNot":
     "Δεν στέλνει ονόματα αρχείων, διαδρομές ή οτιδήποτε άλλο για τη βιβλιοθήκη σας ή τον δίσκο.",
-  "setup.stepPersona": "Προφίλ βαθμολόγησης",
   "setup.stepMediaPaths": "Διαδρομές πολυμέσων",
   "setup.stepPlugins": "Πρόσθετα",
   "setup.stepDownloadClient": "Πρόγραμμα λήψης",
@@ -11179,7 +11178,7 @@ const el: LocaleDictionary = {
   "setup.otherPluginsHeading": "Περισσότερα πρόσθετα",
   "setup.mediaPathsTitle": "Πού αποθηκεύονται τα πολυμέσα σας;",
   "setup.mediaPathsDescription":
-    "Ορίστε τους ριζικούς φακέλους όπου το Scryer θα οργανώνει τις ταινίες και τις σειρές σας.",
+    "Ορίστε τους ριζικούς φακέλους όπου το Scryer θα οργανώνει τα πολυμέσα σας.",
   "setup.moviesPath": "Διαδρομή ταινιών",
   "setup.seriesPath": "Διαδρομή σειρών",
   "setup.animePath": "Διαδρομή anime",
@@ -17818,7 +17817,6 @@ const el: LocaleDictionary = {
   "settings.groups.descriptionLabel": "Περιγραφή",
   "settings.groups.allLibraries": "Όλες οι βιβλιοθήκες, και οι νέες",
   "settings.groups.members": "Μέλη",
-  "settings.groups.memberCount": "Μέλη: {{count}}",
   "settings.groups.membersTitle": "Μέλη της ομάδας {{name}}",
   "settings.groups.noMembers": "Κανένα μέλος.",
   "settings.groups.membersMore": "Εμφανίζονται {{shown}} από {{total}} μέλη.",
@@ -17831,7 +17829,8 @@ const el: LocaleDictionary = {
   "settings.groups.userGroups": "Ομάδες",
   "settings.groups.summaryApp": "Εφαρμογή: {{permissions}}",
   "settings.groups.summaryAllLibraries": "Όλες οι βιβλιοθήκες: {{permissions}}",
-  "settings.groups.summaryLibraries": "Επιλεγμένες βιβλιοθήκες: {{count}}",
+  "settings.groups.summaryLibraries":
+    "Προσθέτει δικαιώματα σε επιλεγμένες βιβλιοθήκες ({{count}})",
   "settings.groups.summaryNone": "Κανένα δικαίωμα",
   "settings.groups.deleteConfirm":
     "Διαγραφή της ομάδας {{name}}; Τα μέλη της ({{count}}) χάνουν τα δικαιώματα που τους δίνει. Τα δικαιώματα των δικών τους λογαριασμών παραμένουν.",
@@ -17875,7 +17874,7 @@ const el: LocaleDictionary = {
     "Αν είναι κενό, οποιοσδήποτε στον πάροχο μπορεί να συνδεθεί.",
   "sso.callbackUrl": "URL ανακατεύθυνσης για τον πάροχο",
   "sso.callbackUrlMissing":
-    "Ορίστε πρώτα τη δημόσια διεύθυνση URL στις Ρυθμίσεις → Γενικά.",
+    "Ορίστε πρώτα τη δημόσια διεύθυνση URL στις Ρυθμίσεις → Ασφάλεια και πρόσβαση.",
   "sso.addNewUsers": "Δημιουργία λογαριασμού στην πρώτη σύνδεση ενός ατόμου",
   "sso.startingGroups": "Ομάδες για νέους λογαριασμούς",
   "sso.requireSecondFactor": "Απαίτηση και του δεύτερου παράγοντα του Scryer",
@@ -17953,7 +17952,7 @@ const el: LocaleDictionary = {
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
     "Η ενιαία σύνδεση δεν έχει ρυθμιστεί.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "Η ενιαία σύνδεση χρειάζεται τη δημόσια διεύθυνση URL. Ορίστε την στις Ρυθμίσεις → Γενικά.",
+    "Η ενιαία σύνδεση χρειάζεται τη δημόσια διεύθυνση URL. Ορίστε την στις Ρυθμίσεις → Ασφάλεια και πρόσβαση.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "Εισαγάγετε όνομα παρόχου έως 100 χαρακτήρες.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Εισαγάγετε το μυστικό πελάτη.",
@@ -19189,6 +19188,46 @@ const el: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "Ανάκτηση ονομάτων αρχείων",
   "tvSetup.privacyDiscdbShort": "Αναζήτηση τίτλου Blu-ray",
   "tvApp.shareRemoveAsk": "Κατάργηση του {{share}};",
+  "validation.wholeNumberRange":
+    "Εισαγάγετε ακέραιο αριθμό από {{min}} έως {{max}}.",
+  "validation.fieldRequired": "Το πεδίο {{field}} είναι υποχρεωτικό.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Εισαγάγετε τον εκδότη ως πλήρη διεύθυνση https://, χωρίς όνομα χρήστη, ερώτημα ή τμήμα.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID":
+    "Το αναγνωριστικό πελάτη είναι κενό ή πολύ μεγάλο.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID":
+    "Το μυστικό πελάτη δεν είναι έγκυρο.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "Ο πάροχος δηλώνει μια διεύθυνση που το Scryer δεν μπορεί να χρησιμοποιήσει. Οι διευθύνσεις του πρέπει να αρχίζουν με https://.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "Δεν ήταν δυνατή η ανάγνωση του πιστοποιητικού CA του παρόχου.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "Δεν ήταν δυνατή η σύνδεση με τον πάροχο. Ελέγξτε τη διεύθυνσή του και ότι λειτουργεί.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "Ο πάροχος δεν απάντησε εγκαίρως.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "Το πιστοποιητικό του παρόχου απορρίφθηκε. Αν χρησιμοποιεί ιδιωτική CA, προσθέστε το πιστοποιητικό της.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "Ο πάροχος βρίσκεται σε ιδιωτική διεύθυνση, κάτι που δεν επιτρέπεται εδώ.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "Το τελευταίο αίτημα προς τον πάροχο μόλις απέτυχε. Περιμένετε λίγο και δοκιμάστε ξανά.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "Ο πάροχος απάντησε με σφάλμα. Ελέγξτε τη διεύθυνσή του.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE":
+    "Η απάντηση του παρόχου είναι υπερβολικά μεγάλη.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "Δεν ήταν δυνατή η ανάγνωση της απάντησης του παρόχου. Ελέγξτε τη διεύθυνσή του.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "Το έγγραφο discovery του παρόχου είναι ελλιπές ή μη έγκυρο.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "Ο πάροχος δηλώνει διαφορετικό URL εκδότη. Εισαγάγετε τον εκδότη ακριβώς όπως τον δίνει ο πάροχος.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "Ο πάροχος δεν προσφέρει κάτι που χρειάζεται το Scryer για τη σύνδεση χρηστών.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "Ο πάροχος δεν έχει κλειδί υπογραφής που να μπορεί να χρησιμοποιήσει το Scryer.",
+  "sso.issuerChangeAction": "Αλλαγή εκδότη",
+  "networkShares.removeTitle": "Αφαίρεση {{name}};",
+  "networkShares.removeDescription":
+    "Το Scryer αποσυνδέεται από αυτόν τον κοινόχρηστο φάκελο και ξεχνά τον λογαριασμό του. Τα αρχεία στον κοινόχρηστο φάκελο μένουν όπως είναι.",
 };
 
 export default el;

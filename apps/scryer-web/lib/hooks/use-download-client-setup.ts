@@ -9,13 +9,11 @@ import {
   updateDownloadClientMutation,
 } from "@/lib/graphql/mutations";
 import { libraryDownloadClientsQuery } from "@/lib/graphql/queries";
-import {
-  DEFAULT_DOWNLOAD_CLIENT_DRAFT,
-  DEFAULT_PORT_FOR_CLIENT_TYPE,
-} from "@/lib/constants/download-clients";
+import { DEFAULT_DOWNLOAD_CLIENT_DRAFT } from "@/lib/constants/download-clients";
 import {
   buildDownloadClientTypeOptions,
   defaultDownloadClientConfigValuesForFields,
+  downloadClientDraftForType,
   ensureDownloadClientTypeOption,
   isHostlessDownloadClient,
   normalizeDownloadClientType,
@@ -58,7 +56,6 @@ export function useDownloadClientSetup({
   );
   const [dcSaving, setDcSaving] = useState(false);
   const [dcSaved, setDcSaved] = useState(false);
-  const [dcSavedName, setDcSavedName] = useState<string | null>(null);
   const [dcError, setDcError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -121,22 +118,17 @@ export function useDownloadClientSetup({
 
   const handleDcDraftChange = useCallback(
     (updates: Partial<DownloadClientDraft>) => {
-      const next = { ...dcDraft, ...updates };
-      if (updates.clientType && updates.clientType !== dcDraft.clientType) {
-        const nextClientType = updates.clientType;
-        const prevDefault =
-          DEFAULT_PORT_FOR_CLIENT_TYPE[dcDraft.clientType] ?? "8080";
-        if (dcDraft.port === "" || dcDraft.port === prevDefault) {
-          next.port = DEFAULT_PORT_FOR_CLIENT_TYPE[nextClientType] ?? "8080";
-        }
-        const nextFields =
-          dcTypeOptions.find(
-            (option) =>
-              option.value === normalizeDownloadClientType(nextClientType),
-          )?.configFields ?? [];
-        next.configValues =
-          defaultDownloadClientConfigValuesForFields(nextFields);
-      }
+      const next =
+        updates.clientType && updates.clientType !== dcDraft.clientType
+          ? {
+              ...downloadClientDraftForType(
+                dcDraft,
+                updates.clientType,
+                dcTypeOptions,
+              ),
+              ...updates,
+            }
+          : { ...dcDraft, ...updates };
 
       const hasChanged = (
         Object.keys(next) as Array<keyof DownloadClientDraft>
@@ -148,7 +140,6 @@ export function useDownloadClientSetup({
 
       setDcDraft(next);
       setDcSaved(false);
-      setDcSavedName(null);
       setDcTestResult(null);
       setDcError(null);
     },
@@ -199,7 +190,6 @@ export function useDownloadClientSetup({
         .toPromise();
       if (!error) {
         setDcSaved(true);
-        setDcSavedName(name);
         return;
       }
 
@@ -230,7 +220,6 @@ export function useDownloadClientSetup({
         .toPromise();
       if (updateError) throw updateError;
       setDcSaved(true);
-      setDcSavedName(name);
     } catch (err) {
       setDcError(
         userFacingGraphQlErrorMessage(err, t("error.fallback.failedToSave"), t),
@@ -294,7 +283,6 @@ export function useDownloadClientSetup({
     dcTestResult,
     dcSaving,
     dcSaved,
-    dcSavedName,
     dcError,
     handleDcDraftChange,
     testDownloadClient,

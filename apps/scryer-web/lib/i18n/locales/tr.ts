@@ -6478,7 +6478,7 @@ const tr: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "Genel olarak etkin",
   "settings.downloadClientRoutingEnabled": "Etkin",
   "settings.noDownloadClientsFound": "İndirme istemcisi bulunamadı.",
-  "settings.indexerRoutingScope": "İndeksleyici üst verisi ({{scope}})",
+  "settings.indexerRoutingScope": "İndeksleyici yönlendirmesi ({{scope}})",
   "settings.indexerRoutingCategories": "Kategoriler",
   "settings.indexerRoutingGloballyEnabled": "Genel olarak etkin",
   "settings.indexerRoutingEnabled": "Etkin",
@@ -10672,7 +10672,6 @@ const tr: LocaleDictionary = {
     "Otomatik bir içe aktarma bir Blu-ray disk klasörü olduğunda Scryer, diskteki hangi başlığın film olduğunu bulmak için diskin video dosyalarının boyutlarından oluşturulan bir parmak izini TheDiscDB'ye gönderir.",
   "setup.privacyDiscdbIsNot":
     "Dosya adlarını, yolları veya kitaplığınız ya da disk hakkında başka hiçbir şeyi göndermez.",
-  "setup.stepPersona": "Kişilik",
   "setup.stepMediaPaths": "Medya yolları",
   "setup.stepPlugins": "Eklentiler",
   "setup.stepDownloadClient": "İndirme istemcisi",
@@ -10770,7 +10769,7 @@ const tr: LocaleDictionary = {
   "setup.otherPluginsHeading": "Diğer eklentiler",
   "setup.mediaPathsTitle": "Medyanız nerede depolanıyor?",
   "setup.mediaPathsDescription":
-    "Scryer'ın filmlerinizi ve dizilerinizi düzenleyeceği kök klasörleri ayarlayın.",
+    "Scryer'ın medyanızı düzenleyeceği kök klasörleri ayarlayın.",
   "setup.moviesPath": "Filmler yolu",
   "setup.seriesPath": "Diziler yolu",
   "setup.animePath": "Anime yolu",
@@ -17156,7 +17155,6 @@ const tr: LocaleDictionary = {
   "settings.groups.descriptionLabel": "Açıklama",
   "settings.groups.allLibraries": "Yeni olanlar dahil tüm kütüphaneler",
   "settings.groups.members": "Üyeler",
-  "settings.groups.memberCount": "Üyeler: {{count}}",
   "settings.groups.membersTitle": "{{name}} üyeleri",
   "settings.groups.noMembers": "Üye yok.",
   "settings.groups.membersMore":
@@ -17171,7 +17169,8 @@ const tr: LocaleDictionary = {
   "settings.groups.userGroups": "Gruplar",
   "settings.groups.summaryApp": "Uygulama: {{permissions}}",
   "settings.groups.summaryAllLibraries": "Tüm kütüphaneler: {{permissions}}",
-  "settings.groups.summaryLibraries": "Seçilen kütüphaneler: {{count}}",
+  "settings.groups.summaryLibraries":
+    "Seçilen kütüphanelerde izin ekler ({{count}})",
   "settings.groups.summaryNone": "İzin yok",
   "settings.groups.deleteConfirm":
     "{{name}} silinsin mi? Üyeleri ({{count}}) bu grubun verdiği izinleri kaybeder. Kendi hesaplarındaki izinler kalır.",
@@ -17214,7 +17213,7 @@ const tr: LocaleDictionary = {
     "Boş bırakılırsa sağlayıcıdaki herkes oturum açabilir.",
   "sso.callbackUrl": "Sağlayıcı için yönlendirme URL'si",
   "sso.callbackUrlMissing":
-    "Önce Ayarlar → Genel bölümünde genel URL'yi ayarlayın.",
+    "Önce Ayarlar → Güvenlik ve erişim bölümünde genel URL'yi ayarlayın.",
   "sso.addNewUsers": "Kişinin ilk oturum açışında hesap oluştur",
   "sso.startingGroups": "Yeni hesaplar için gruplar",
   "sso.requireSecondFactor": "Scryer'ın ikinci faktörünü de iste",
@@ -17289,7 +17288,7 @@ const tr: LocaleDictionary = {
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
     "Çoklu oturum açma ayarlanmamış.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "Çoklu oturum açma genel URL'yi gerektirir. Ayarlar → Genel bölümünde ayarlayın.",
+    "Çoklu oturum açma genel URL'yi gerektirir. Ayarlar → Güvenlik ve erişim bölümünde ayarlayın.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "En fazla 100 karakterlik bir sağlayıcı adı girin.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "İstemci gizli anahtarını girin.",
@@ -18440,6 +18439,44 @@ const tr: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "Dosya adı kurtarma",
   "tvSetup.privacyDiscdbShort": "Blu-ray başlık sorgusu",
   "tvApp.shareRemoveAsk": "{{share}} kaldırılsın mı?",
+  "validation.wholeNumberRange":
+    "{{min}} ile {{max}} arasında bir tam sayı girin.",
+  "validation.fieldRequired": "{{field}} zorunludur.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Yayıncıyı kullanıcı adı, sorgu veya parça içermeyen tam bir https:// adresi olarak girin.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID": "İstemci kimliği boş veya çok uzun.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID":
+    "İstemci gizli anahtarı geçerli değil.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "Sağlayıcı, Scryer'ın kullanamayacağı bir adres bildiriyor. Adresleri https:// ile başlamalıdır.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "Sağlayıcının CA sertifikası okunamadı.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "Sağlayıcıya ulaşılamadı. Adresini ve çalıştığını denetleyin.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "Sağlayıcı zamanında yanıt vermedi.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "Sağlayıcının sertifikası reddedildi. Özel bir CA kullanıyorsa o sertifikayı ekleyin.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "Sağlayıcı özel bir adreste ve buna burada izin verilmiyor.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "Sağlayıcıya yapılan son istek az önce başarısız oldu. Biraz bekleyip yeniden deneyin.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "Sağlayıcı bir hatayla yanıt verdi. Adresini denetleyin.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE": "Sağlayıcının yanıtı çok büyük.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "Sağlayıcının yanıtı okunamadı. Adresini denetleyin.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "Sağlayıcının keşif belgesi eksik veya geçersiz.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "Sağlayıcı farklı bir yayıncı URL'si bildiriyor. Yayıncıyı tam olarak sağlayıcının verdiği gibi girin.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "Sağlayıcı, Scryer'ın oturum açmak için ihtiyaç duyduğu bir özelliği sunmuyor.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "Sağlayıcıda Scryer'ın kullanabileceği bir imzalama anahtarı yok.",
+  "sso.issuerChangeAction": "Yayıncıyı değiştir",
+  "networkShares.removeTitle": "Kaldırılsın mı: {{name}}?",
+  "networkShares.removeDescription":
+    "Scryer bu paylaşımla bağlantısını keser ve hesabını unutur. Paylaşımdaki dosyalar olduğu gibi kalır.",
 };
 
 export default tr;

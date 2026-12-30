@@ -40,6 +40,7 @@ export function DownloadClientConfigField({
   idPrefix = "download-client-field",
   onChange,
   onClearStoredSecret,
+  error = null,
 }: {
   field: ConfigFieldDef;
   value: string;
@@ -47,6 +48,8 @@ export function DownloadClientConfigField({
   idPrefix?: string;
   onChange: (key: string, value: string) => void;
   onClearStoredSecret?: (key: string) => void;
+  /** Why this field was refused, shown under it. */
+  error?: string | null;
 }) {
   const t = useTranslate();
   const field = {
@@ -63,6 +66,19 @@ export function DownloadClientConfigField({
   const [browserOpen, setBrowserOpen] = useState(false);
   const fieldId = selectorId(idPrefix, field.key);
   const optionIdPrefix = `${idPrefix}-option`;
+  const errorId = `${fieldId}-error`;
+  const invalidProps = error
+    ? { "aria-invalid": true, "aria-describedby": errorId }
+    : {};
+  const errorText = error ? (
+    <p
+      id={errorId}
+      role="alert"
+      className="mt-1.5 text-xs text-[var(--scry-danger-text)]"
+    >
+      {error}
+    </p>
+  ) : null;
   const isFileBackedField = isFileBackedDownloadClientConfigField(field);
   const help = field.helpText ? (
     <InfoHelp
@@ -120,8 +136,10 @@ export function DownloadClientConfigField({
           value={value || field.defaultValue || ""}
           onValueChange={(next) => onChange(field.key, next)}
         >
-          <SelectTrigger id={fieldId} className="w-full">
-            <SelectValue />
+          <SelectTrigger id={fieldId} className="w-full" {...invalidProps}>
+            <SelectValue
+              placeholder={t("settings.ruleBuilderActionChoicePlaceholder")}
+            />
           </SelectTrigger>
           <SelectContent>
             {field.options.map((option) => (
@@ -131,6 +149,7 @@ export function DownloadClientConfigField({
             ))}
           </SelectContent>
         </Select>
+        {errorText}
       </label>
     );
   }
@@ -151,12 +170,14 @@ export function DownloadClientConfigField({
           value={value || field.defaultValue || ""}
           onValueChange={(next) => onChange(field.key, next)}
           ariaLabel={field.label}
+          placeholder={t("settings.ruleBuilderActionChoicePlaceholder")}
           optionIdPrefix={optionIdPrefix}
           options={field.options.map((option) => ({
             value: option.value,
             label: option.label,
           }))}
         />
+        {errorText}
       </div>
     );
   }
@@ -213,6 +234,7 @@ export function DownloadClientConfigField({
             );
           })}
         </div>
+        {errorText}
       </div>
     );
   }
@@ -235,7 +257,9 @@ export function DownloadClientConfigField({
           required={field.required && !hasStoredSecretValue}
           placeholder={field.defaultValue ?? ""}
           rows={5}
+          {...invalidProps}
         />
+        {errorText}
       </label>
     );
   }
@@ -266,6 +290,7 @@ export function DownloadClientConfigField({
                 ? t("form.apiKeyStoredPlaceholder")
                 : (field.defaultValue ?? "")
             }
+            {...invalidProps}
           />
           <Button
             type="button"
@@ -278,6 +303,7 @@ export function DownloadClientConfigField({
             <FolderOpen className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
+        {errorText}
         <FolderBrowserDialog
           open={browserOpen}
           onOpenChange={setBrowserOpen}
@@ -317,6 +343,7 @@ export function DownloadClientConfigField({
               ? t("form.apiKeyStoredPlaceholder")
               : (field.defaultValue ?? "")
           }
+          {...invalidProps}
         />
         {field.fieldType === "PASSWORD" &&
         hasStoredSecretValue &&
@@ -331,6 +358,7 @@ export function DownloadClientConfigField({
           </Button>
         ) : null}
       </div>
+      {errorText}
     </div>
   );
 }

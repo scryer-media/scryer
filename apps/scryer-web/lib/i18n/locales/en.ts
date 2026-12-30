@@ -6491,7 +6491,7 @@ const en: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "Globally Enabled",
   "settings.downloadClientRoutingEnabled": "Enabled",
   "settings.noDownloadClientsFound": "No download clients found.",
-  "settings.indexerRoutingScope": "Indexer metadata for {{scope}}",
+  "settings.indexerRoutingScope": "Indexer routing for {{scope}}",
   "settings.indexerRoutingCategories": "Categories",
   "settings.indexerRoutingGloballyEnabled": "Globally Enabled",
   "settings.indexerRoutingEnabled": "Enabled",
@@ -8229,7 +8229,7 @@ const en: LocaleDictionary = {
   "system.dbPathLabel": "DB path",
   "system.totalTitlesLabel": "Total titles",
   "system.usersLabel": "Users",
-  "system.facetLabel": "Facets",
+  "system.facetLabel": "Media types",
   "system.recentEventSample": "Recent event sample",
   "system.sourcesTitle": "Data sources",
   "system.sourcesSupport":
@@ -10633,7 +10633,6 @@ const en: LocaleDictionary = {
     "When an automatic import is a Blu-ray disc folder, Scryer sends a fingerprint made from the sizes of the disc's video files to TheDiscDB to find which title on the disc is the film.",
   "setup.privacyDiscdbIsNot":
     "It does not send file names, paths or anything else about your library or the disc.",
-  "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Media Paths",
   "setup.stepPlugins": "Plugins",
   "setup.stepDownloadClient": "Download Client",
@@ -10731,7 +10730,7 @@ const en: LocaleDictionary = {
   "setup.otherPluginsHeading": "More plugins",
   "setup.mediaPathsTitle": "Where is your media stored?",
   "setup.mediaPathsDescription":
-    "Set the root folders where Scryer will organize your movies and series.",
+    "Set the root folders where Scryer will organize your media.",
   "setup.moviesPath": "Movies path",
   "setup.seriesPath": "Series path",
   "setup.animePath": "Anime path",
@@ -17093,7 +17092,6 @@ const en: LocaleDictionary = {
   "settings.groups.descriptionLabel": "Description",
   "settings.groups.allLibraries": "All libraries, including new ones",
   "settings.groups.members": "Members",
-  "settings.groups.memberCount": "Members: {{count}}",
   "settings.groups.membersTitle": "Members of {{name}}",
   "settings.groups.noMembers": "No members.",
   "settings.groups.membersMore": "Showing {{shown}} of {{total}} members.",
@@ -17106,7 +17104,8 @@ const en: LocaleDictionary = {
   "settings.groups.userGroups": "Groups",
   "settings.groups.summaryApp": "App: {{permissions}}",
   "settings.groups.summaryAllLibraries": "All libraries: {{permissions}}",
-  "settings.groups.summaryLibraries": "Chosen libraries: {{count}}",
+  "settings.groups.summaryLibraries":
+    "Adds permissions in chosen libraries ({{count}})",
   "settings.groups.summaryNone": "No permissions",
   "settings.groups.deleteConfirm":
     "Delete {{name}}? Its members ({{count}}) lose the permissions it gives them. Permissions on their own accounts stay.",
@@ -17147,7 +17146,8 @@ const en: LocaleDictionary = {
   "sso.requiredGroupHint":
     "Anyone at the provider can sign in when this is blank.",
   "sso.callbackUrl": "Redirect URL for the provider",
-  "sso.callbackUrlMissing": "Set the public URL in Settings → General first.",
+  "sso.callbackUrlMissing":
+    "Set the public URL in Settings → Security & Access first.",
   "sso.addNewUsers": "Create an account on a person's first sign-in",
   "sso.startingGroups": "Groups for new accounts",
   "sso.requireSecondFactor": "Also require Scryer's second factor",
@@ -17221,7 +17221,7 @@ const en: LocaleDictionary = {
     "Send this one-time link to the person. Their next single sign-on connects to this account.",
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED": "Single sign-on is not set up.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "Single sign-on needs the public URL. Set it in Settings → General.",
+    "Single sign-on needs the public URL. Set it in Settings → Security & Access.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "Enter a provider name of up to 100 characters.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Enter the client secret.",
@@ -18385,6 +18385,44 @@ const en: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "Filename recovery",
   "tvSetup.privacyDiscdbShort": "Blu-ray title lookup",
   "tvApp.shareRemoveAsk": "Remove {{share}}?",
+  "validation.wholeNumberRange":
+    "Enter a whole number from {{min}} to {{max}}.",
+  "validation.fieldRequired": "{{field}} is required.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Enter the issuer as a full https:// address, without a user name, query or fragment.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID": "The client ID is empty or too long.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID": "The client secret is not valid.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "The provider names an address that Scryer cannot use. Its addresses must start with https://.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "The provider CA certificate could not be read.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "The provider could not be reached. Check its address and that it is running.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "The provider did not answer in time.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "The provider's certificate was refused. If it uses a private CA, add that certificate.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "The provider is at a private address, which is not allowed here.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "The last request to the provider just failed. Wait a moment and try again.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "The provider answered with an error. Check its address.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE":
+    "The provider's answer is too large to accept.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "The provider's answer could not be read. Check its address.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "The provider's discovery document is incomplete or not valid.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "The provider calls itself by a different issuer URL. Enter the issuer exactly as the provider gives it.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "The provider does not offer something Scryer needs to sign people in.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "The provider has no signing key Scryer can use.",
+  "sso.issuerChangeAction": "Change issuer",
+  "networkShares.removeTitle": "Remove {{name}}?",
+  "networkShares.removeDescription":
+    "Scryer disconnects from this share and forgets its account. The files on the share stay as they are.",
 };
 
 export default en;

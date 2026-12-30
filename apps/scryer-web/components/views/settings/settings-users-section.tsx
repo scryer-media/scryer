@@ -209,7 +209,10 @@ function UserGroupsEditor({
         options={options}
         selectedValues={manual}
         onSelectedValuesChange={onChange}
-        triggerLabel={t("settings.groups.userGroups")}
+        triggerLabel={`${t("settings.groups.userGroups")}: ${t(
+          "title.catalogFilters.selectedCount",
+          { count: manual.length },
+        )}`}
         placeholder={t("settings.groups.userGroups")}
         disabled={disabled || options.length === 0}
       />
@@ -522,7 +525,7 @@ export function SettingsUsersSection({
               id="settings-users-table"
               {...menuGesture}
               overflow="visible"
-              className="table-fixed sm:min-w-[1180px]"
+              className="table-fixed sm:min-w-[1080px]"
             >
               <TableHeader>
                 <TableRow className={USERS_TABLE_HEADER_ROW_CLASS}>
@@ -531,9 +534,8 @@ export function SettingsUsersSection({
                   >
                     {t("settings.username")}
                   </TableHead>
-                  <TableHead
-                    className={cn("w-[32rem]", USERS_TABLE_HEADER_CELL_CLASS)}
-                  >
+                  {/* No width: it takes what the other columns leave. */}
+                  <TableHead className={USERS_TABLE_HEADER_CELL_CLASS}>
                     {t("settings.permissions")}
                   </TableHead>
                   <TableHead
@@ -547,7 +549,7 @@ export function SettingsUsersSection({
                     {t("settings.passkey")}
                   </TableHead>
                   <TableHead
-                    className={cn("w-72", USERS_TABLE_HEADER_CELL_CLASS)}
+                    className={cn("w-64", USERS_TABLE_HEADER_CELL_CLASS)}
                   >
                     {t("settings.temporaryPassword")}
                   </TableHead>

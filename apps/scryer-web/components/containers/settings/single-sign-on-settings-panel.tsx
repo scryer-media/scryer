@@ -36,7 +36,9 @@ import type {
   OidcProviderTest,
   OidcSettings,
 } from "@/lib/types/settings";
+import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
+import { oidcProviderCheckKey } from "@/lib/utils/oidc-refusal-keys";
 import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 
 type ProviderDraft = {
@@ -157,6 +159,14 @@ export function SingleSignOnSettingsPanel() {
   const [mappingGroupId, setMappingGroupId] = React.useState("");
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const provider = settings?.provider ?? null;
+  const testResultRef = React.useRef<HTMLParagraphElement>(null);
+
+  // The result is below a long form, off screen on a phone.
+  React.useEffect(() => {
+    if (testResult) {
+      testResultRef.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [testResult]);
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -242,13 +252,18 @@ export function SingleSignOnSettingsPanel() {
         return;
       }
       const result = data?.testOidcProvider;
+      const reasonKey = result?.reason
+        ? oidcProviderCheckKey(result.reason)
+        : null;
       setTestResult(
         result?.ok
           ? { state: "passed" }
           : {
               state: "failed",
               reason: result?.reason ?? "UNKNOWN",
-              message: result?.message ?? t("sso.testFailed"),
+              message: reasonKey
+                ? t(reasonKey)
+                : (result?.message ?? t("sso.testFailed")),
             },
       );
     } finally {
@@ -433,10 +448,16 @@ export function SingleSignOnSettingsPanel() {
             <Input
               id="settings-oidc-required-group"
               value={draft.requiredGroup}
-              placeholder={t("sso.requiredGroupHint")}
+              aria-describedby="settings-oidc-required-group-hint"
               disabled={locked}
               onChange={(event) => update("requiredGroup", event.target.value)}
             />
+            <p
+              id="settings-oidc-required-group-hint"
+              className="text-xs text-[var(--scry-muted3)]"
+            >
+              {t("sso.requiredGroupHint")}
+            </p>
           </div>
           <div className="space-y-1">
             <Label htmlFor="settings-oidc-callback-url">
@@ -468,7 +489,10 @@ export function SingleSignOnSettingsPanel() {
             onSelectedValuesChange={(values) =>
               update("startingGroupIds", values)
             }
-            triggerLabel={t("sso.startingGroups")}
+            triggerLabel={`${t("sso.startingGroups")}: ${t(
+              "title.catalogFilters.selectedCount",
+              { count: draft.startingGroupIds.length },
+            )}`}
             placeholder={t("sso.startingGroups")}
             disabled={locked || groupOptions.length === 0}
           />
@@ -533,13 +557,19 @@ export function SingleSignOnSettingsPanel() {
         </div>
         {testResult ? (
           <p
+            ref={testResultRef}
             id="settings-oidc-test-result"
             role="status"
             data-state={testResult.state}
             data-reason={
               testResult.state === "failed" ? testResult.reason : undefined
             }
-            className="text-sm text-[var(--scry-muted2)]"
+            className={cn(
+              "scroll-my-24 rounded-[10px] border px-3 py-2 text-sm",
+              testResult.state === "passed"
+                ? "border-[var(--scry-success-border)] bg-[var(--scry-success-bg)] text-[var(--scry-success-text)]"
+                : "border-[var(--scry-danger-border)] bg-[var(--scry-danger-bg)] text-[var(--scry-danger-text)]",
+            )}
           >
             {testResult.state === "passed"
               ? t("sso.testPassed")
@@ -598,8 +628,8 @@ export function SingleSignOnSettingsPanel() {
                 );
               })}
             </ul>
-            <div className="flex flex-wrap items-end gap-2">
-              <div className="min-w-[12rem] flex-1 space-y-1">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+              <div className="space-y-1">
                 <Label htmlFor="settings-oidc-mapping-provider-group">
                   {t("sso.mappingProviderGroup")}
                 </Label>
@@ -613,7 +643,7 @@ export function SingleSignOnSettingsPanel() {
                   }
                 />
               </div>
-              <div className="min-w-[12rem] flex-1 space-y-1">
+              <div className="space-y-1">
                 <Label htmlFor="settings-oidc-mapping-group-trigger">
                   {t("sso.mappingGroup")}
                 </Label>
@@ -622,7 +652,10 @@ export function SingleSignOnSettingsPanel() {
                   onValueChange={setMappingGroupId}
                   disabled={locked || groups.length === 0}
                 >
-                  <SelectTrigger id="settings-oidc-mapping-group-trigger">
+                  <SelectTrigger
+                    id="settings-oidc-mapping-group-trigger"
+                    className="w-full"
+                  >
                     <SelectValue placeholder={t("sso.mappingGroup")} />
                   </SelectTrigger>
                   <SelectContent>
@@ -644,6 +677,7 @@ export function SingleSignOnSettingsPanel() {
               <Button
                 id="settings-oidc-mapping-add"
                 type="button"
+                className="w-fit"
                 disabled={
                   busy || !mappingProviderGroup.trim() || !mappingGroupId
                 }
@@ -683,7 +717,7 @@ export function SingleSignOnSettingsPanel() {
         contentId="settings-oidc-issuer-change-dialog"
         title={t("sso.issuerChangeTitle")}
         description={t("sso.issuerChangeConfirm")}
-        confirmLabel={t("label.save")}
+        confirmLabel={t("sso.issuerChangeAction")}
         cancelLabel={t("label.cancel")}
         confirmButtonId="settings-oidc-issuer-change-confirm"
         cancelButtonId="settings-oidc-issuer-change-cancel"

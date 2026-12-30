@@ -6392,7 +6392,7 @@ const pt_BR: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "Habilitado globalmente",
   "settings.downloadClientRoutingEnabled": "Habilitado",
   "settings.noDownloadClientsFound": "Nenhum cliente de download encontrado.",
-  "settings.indexerRoutingScope": "Metadados do indexador para {{scope}}",
+  "settings.indexerRoutingScope": "Roteamento de indexadores para {{scope}}",
   "settings.indexerRoutingCategories": "Categorias",
   "settings.indexerRoutingGloballyEnabled": "Habilitado globalmente",
   "settings.indexerRoutingEnabled": "Habilitado",
@@ -8739,7 +8739,7 @@ const pt_BR: LocaleDictionary = {
   "system.dbPathLabel": "Caminho do BD",
   "system.totalTitlesLabel": "Total de títulos",
   "system.usersLabel": "Usuários",
-  "system.facetLabel": "Tipos",
+  "system.facetLabel": "Tipos de mídia",
   "system.recentEventSample": "Amostra de eventos recentes",
   "system.sourcesTitle": "Fontes de dados",
   "system.sourcesSupport":
@@ -10815,7 +10815,6 @@ const pt_BR: LocaleDictionary = {
     "Quando uma importação automática é uma pasta de disco Blu-ray, o Scryer envia ao TheDiscDB uma impressão digital feita a partir dos tamanhos dos arquivos de vídeo do disco, para descobrir qual título do disco é o filme.",
   "setup.privacyDiscdbIsNot":
     "Ele não envia nomes de arquivos, caminhos nem mais nada sobre sua biblioteca ou o disco.",
-  "setup.stepPersona": "Perfil",
   "setup.stepMediaPaths": "Caminhos de mídia",
   "setup.stepPlugins": "Plugins",
   "setup.stepDownloadClient": "Cliente de download",
@@ -10913,7 +10912,7 @@ const pt_BR: LocaleDictionary = {
   "setup.otherPluginsHeading": "Mais plugins",
   "setup.mediaPathsTitle": "Onde sua mídia está armazenada?",
   "setup.mediaPathsDescription":
-    "Defina as pastas raiz onde o Scryer organizará seus filmes e séries.",
+    "Defina as pastas raiz onde o Scryer organizará sua mídia.",
   "setup.moviesPath": "Caminho de filmes",
   "setup.seriesPath": "Caminho de séries",
   "setup.animePath": "Caminho de anime",
@@ -17613,7 +17612,6 @@ const pt_BR: LocaleDictionary = {
   "settings.groups.descriptionLabel": "Descrição",
   "settings.groups.allLibraries": "Todas as bibliotecas, incluindo as novas",
   "settings.groups.members": "Membros",
-  "settings.groups.memberCount": "Membros: {{count}}",
   "settings.groups.membersTitle": "Membros de {{name}}",
   "settings.groups.noMembers": "Nenhum membro.",
   "settings.groups.membersMore": "Mostrando {{shown}} de {{total}} membros.",
@@ -17627,7 +17625,8 @@ const pt_BR: LocaleDictionary = {
   "settings.groups.summaryApp": "Aplicativo: {{permissions}}",
   "settings.groups.summaryAllLibraries":
     "Todas as bibliotecas: {{permissions}}",
-  "settings.groups.summaryLibraries": "Bibliotecas escolhidas: {{count}}",
+  "settings.groups.summaryLibraries":
+    "Adiciona permissões nas bibliotecas escolhidas ({{count}})",
   "settings.groups.summaryNone": "Nenhuma permissão",
   "settings.groups.deleteConfirm":
     "Excluir {{name}}? Os membros ({{count}}) perdem as permissões que ele dá. As permissões das próprias contas continuam.",
@@ -17670,7 +17669,7 @@ const pt_BR: LocaleDictionary = {
     "Se estiver em branco, qualquer pessoa do provedor pode entrar.",
   "sso.callbackUrl": "URL de redirecionamento para o provedor",
   "sso.callbackUrlMissing":
-    "Defina primeiro a URL pública em Configurações → Geral.",
+    "Defina primeiro a URL pública em Configurações → Segurança e acesso.",
   "sso.addNewUsers": "Criar uma conta no primeiro login da pessoa",
   "sso.startingGroups": "Grupos para novas contas",
   "sso.requireSecondFactor": "Exigir também o segundo fator do Scryer",
@@ -17747,7 +17746,7 @@ const pt_BR: LocaleDictionary = {
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
     "O login único não está configurado.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "O login único precisa da URL pública. Defina-a em Configurações → Geral.",
+    "O login único precisa da URL pública. Defina-a em Configurações → Segurança e acesso.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "Informe um nome de provedor com até 100 caracteres.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Informe o segredo do cliente.",
@@ -18946,6 +18945,46 @@ const pt_BR: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "Recuperar nomes de arquivos",
   "tvSetup.privacyDiscdbShort": "Consulta de título de Blu-ray",
   "tvApp.shareRemoveAsk": "Remover {{share}}?",
+  "validation.wholeNumberRange":
+    "Digite um número inteiro de {{min}} a {{max}}.",
+  "validation.fieldRequired": "{{field}} é obrigatório.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Informe o emissor como um endereço https:// completo, sem nome de usuário, consulta ou fragmento.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID":
+    "O ID do cliente está vazio ou é longo demais.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID":
+    "O segredo do cliente não é válido.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "O provedor informa um endereço que o Scryer não pode usar. Os endereços dele devem começar com https://.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "Não foi possível ler o certificado de CA do provedor.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "Não foi possível acessar o provedor. Verifique o endereço e se ele está em execução.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "O provedor não respondeu a tempo.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "O certificado do provedor foi recusado. Se ele usa uma CA privada, adicione esse certificado.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "O provedor está em um endereço privado, o que não é permitido aqui.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "A última solicitação ao provedor acabou de falhar. Aguarde um momento e tente de novo.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "O provedor respondeu com um erro. Verifique o endereço.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE":
+    "A resposta do provedor é grande demais.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "Não foi possível ler a resposta do provedor. Verifique o endereço.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "O documento de descoberta do provedor está incompleto ou não é válido.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "O provedor informa outra URL de emissor. Informe o emissor exatamente como o provedor o fornece.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "O provedor não oferece algo de que o Scryer precisa para o login.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "O provedor não tem uma chave de assinatura que o Scryer possa usar.",
+  "sso.issuerChangeAction": "Alterar emissor",
+  "networkShares.removeTitle": "Remover {{name}}?",
+  "networkShares.removeDescription":
+    "O Scryer se desconecta deste compartilhamento e esquece a conta dele. Os arquivos do compartilhamento ficam como estão.",
 };
 
 export default pt_BR;

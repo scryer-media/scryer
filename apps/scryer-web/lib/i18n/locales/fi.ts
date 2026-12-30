@@ -6575,7 +6575,7 @@ const fi: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "Käytössä yleisesti",
   "settings.downloadClientRoutingEnabled": "Käytössä",
   "settings.noDownloadClientsFound": "Latauspalveluja ei löytynyt.",
-  "settings.indexerRoutingScope": "Hakupalvelujen metatiedot: {{scope}}",
+  "settings.indexerRoutingScope": "Hakupalvelujen reititys: {{scope}}",
   "settings.indexerRoutingCategories": "Luokat",
   "settings.indexerRoutingGloballyEnabled": "Käytössä yleisesti",
   "settings.indexerRoutingEnabled": "Käytössä",
@@ -10813,7 +10813,6 @@ const fi: LocaleDictionary = {
     "Kun automaattinen tuonti on Blu-ray-levykansio, Scryer lähettää TheDiscDB:lle levyn videotiedostojen kooista muodostetun sormenjäljen selvittääkseen, mikä levyn nimike on elokuva.",
   "setup.privacyDiscdbIsNot":
     "Se ei lähetä tiedostonimiä, polkuja eikä mitään muuta kirjastostasi tai levystä.",
-  "setup.stepPersona": "Persoona",
   "setup.stepMediaPaths": "Mediapolut",
   "setup.stepPlugins": "Liitännäiset",
   "setup.stepDownloadClient": "Latauspalvelu",
@@ -10910,7 +10909,7 @@ const fi: LocaleDictionary = {
   "setup.otherPluginsHeading": "Lisää liitännäisiä",
   "setup.mediaPathsTitle": "Missä mediasi on tallennettu?",
   "setup.mediaPathsDescription":
-    "Aseta juurikansiot, joihin Scryer järjestää elokuvasi ja sarjasi.",
+    "Aseta juurikansiot, joihin Scryer järjestää mediasi.",
   "setup.moviesPath": "Elokuvien polku",
   "setup.seriesPath": "Sarjojen polku",
   "setup.animePath": "Animen polku",
@@ -17386,7 +17385,6 @@ const fi: LocaleDictionary = {
   "settings.groups.descriptionLabel": "Kuvaus",
   "settings.groups.allLibraries": "Kaikki kirjastot, myös uudet",
   "settings.groups.members": "Jäsenet",
-  "settings.groups.memberCount": "Jäseniä: {{count}}",
   "settings.groups.membersTitle": "Ryhmän {{name}} jäsenet",
   "settings.groups.noMembers": "Ei jäseniä.",
   "settings.groups.membersMore": "Näytetään {{shown}}/{{total}} jäsentä.",
@@ -17399,7 +17397,8 @@ const fi: LocaleDictionary = {
   "settings.groups.userGroups": "Ryhmät",
   "settings.groups.summaryApp": "Sovellus: {{permissions}}",
   "settings.groups.summaryAllLibraries": "Kaikki kirjastot: {{permissions}}",
-  "settings.groups.summaryLibraries": "Valitut kirjastot: {{count}}",
+  "settings.groups.summaryLibraries":
+    "Lisää oikeuksia valituissa kirjastoissa ({{count}})",
   "settings.groups.summaryNone": "Ei oikeuksia",
   "settings.groups.deleteConfirm":
     "Poistetaanko {{name}}? Sen jäsenet ({{count}}) menettävät ryhmän antamat oikeudet. Heidän omien tiliensä oikeudet säilyvät.",
@@ -17443,7 +17442,7 @@ const fi: LocaleDictionary = {
     "Kun tyhjä, kuka tahansa palveluntarjoajan käyttäjä voi kirjautua.",
   "sso.callbackUrl": "Palveluntarjoajan uudelleenohjaus-URL",
   "sso.callbackUrlMissing":
-    "Aseta ensin julkinen URL kohdassa Asetukset → Yleiset.",
+    "Aseta ensin julkinen URL kohdassa Asetukset → Suojaus ja käyttö.",
   "sso.addNewUsers": "Luo tili henkilön ensimmäisellä kirjautumisella",
   "sso.startingGroups": "Ryhmät uusille tileille",
   "sso.requireSecondFactor": "Vaadi myös Scryerin toinen tunnistautumistekijä",
@@ -17517,7 +17516,7 @@ const fi: LocaleDictionary = {
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
     "Kertakirjautumista ei ole määritetty.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "Kertakirjautuminen tarvitsee julkisen URL:n. Aseta se kohdassa Asetukset → Yleiset.",
+    "Kertakirjautuminen tarvitsee julkisen URL:n. Aseta se kohdassa Asetukset → Suojaus ja käyttö.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "Anna enintään 100 merkin pituinen palveluntarjoajan nimi.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Anna asiakkaan salaisuus.",
@@ -18690,6 +18689,45 @@ const fi: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "Tiedostonimien palautus",
   "tvSetup.privacyDiscdbShort": "Blu-ray-nimikkeen haku",
   "tvApp.shareRemoveAsk": "Poistetaanko {{share}}?",
+  "validation.wholeNumberRange": "Anna kokonaisluku väliltä {{min}}–{{max}}.",
+  "validation.fieldRequired": "{{field}} on pakollinen.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Anna myöntäjä täydellisenä https://-osoitteena ilman käyttäjänimeä, kyselyä tai fragmenttia.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID":
+    "Asiakastunnus on tyhjä tai liian pitkä.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID": "Asiakkaan salaisuus ei kelpaa.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "Palveluntarjoaja ilmoittaa osoitteen, jota Scryer ei voi käyttää. Sen osoitteiden on alettava https://.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "Palveluntarjoajan CA-varmennetta ei voitu lukea.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "Palveluntarjoajaan ei saatu yhteyttä. Tarkista osoite ja että palvelu on käynnissä.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT":
+    "Palveluntarjoaja ei vastannut ajoissa.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "Palveluntarjoajan varmenne hylättiin. Jos se käyttää yksityistä CA:ta, lisää sen varmenne.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "Palveluntarjoaja on yksityisessä osoitteessa, mikä ei ole tässä sallittua.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "Viimeisin pyyntö palveluntarjoajalle epäonnistui juuri. Odota hetki ja yritä uudelleen.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "Palveluntarjoaja vastasi virheellä. Tarkista sen osoite.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE":
+    "Palveluntarjoajan vastaus on liian suuri.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "Palveluntarjoajan vastausta ei voitu lukea. Tarkista sen osoite.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "Palveluntarjoajan discovery-asiakirja on puutteellinen tai virheellinen.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "Palveluntarjoaja ilmoittaa toisen myöntäjän URL-osoitteen. Anna myöntäjä täsmälleen palveluntarjoajan ilmoittamassa muodossa.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "Palveluntarjoaja ei tarjoa jotakin, mitä Scryer tarvitsee kirjautumiseen.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "Palveluntarjoajalla ei ole allekirjoitusavainta, jota Scryer voisi käyttää.",
+  "sso.issuerChangeAction": "Vaihda myöntäjä",
+  "networkShares.removeTitle": "Poistetaanko {{name}}?",
+  "networkShares.removeDescription":
+    "Scryer katkaisee yhteyden tähän jakoon ja unohtaa sen tilin. Jaon tiedostot säilyvät ennallaan.",
 };
 
 export default fi;

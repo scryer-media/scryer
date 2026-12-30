@@ -32,6 +32,8 @@ import { DEFAULT_DOWNLOAD_CLIENT_DRAFT } from "@/lib/constants/download-clients"
 import { useClient } from "urql";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
+import { dismissGlobalStatusToast } from "@/lib/hooks/use-global-status-toast";
+import { translateProviderConfigText } from "@/lib/i18n/provider-config-text";
 import {
   isReportedConnectionFeedbackError,
   runConnectionFeedback,
@@ -44,8 +46,10 @@ import {
   normalizeDownloadClientDraft,
   buildDownloadClientDraftFromRecord,
   buildDownloadClientTypeOptions,
+  findMissingRequiredDownloadClientConfigField,
   ensureDownloadClientTypeOption,
   isBuiltInDownloadClientType,
+  localizedDownloadClientConfigFields,
   isHostlessDownloadClient,
   normalizeDownloadClientType,
 } from "@/lib/utils/download-clients";
@@ -148,6 +152,22 @@ export function SettingsDownloadClientsContainer({
   const [mutatingDownloadClientId, setMutatingDownloadClientId] = useState<
     string | null
   >(null);
+  const [missingConfigFieldKey, setMissingConfigFieldKey] = useState<
+    string | null
+  >(null);
+  // The Weaver known to be linked; the form asks for no API key while it is
+  // the client being edited.
+  const [linkedWeaverId, setLinkedWeaverId] = useState<string | null>(null);
+  const handleWeaverLinkedChange = useCallback(
+    (linked: boolean) =>
+      setLinkedWeaverId(linked ? editingDownloadClientId : null),
+    [editingDownloadClientId],
+  );
+  // What the last test or save said was about the type just replaced.
+  const handleDownloadClientTypeChanged = useCallback(() => {
+    dismissGlobalStatusToast(DOWNLOAD_CLIENT_TEST_FAILED_TOAST_ID);
+    setMissingConfigFieldKey(null);
+  }, []);
   const [
     isTestingDownloadClientConnection,
     setIsTestingDownloadClientConnection,
@@ -201,6 +221,7 @@ export function SettingsDownloadClientsContainer({
 
   const resetDownloadClientDraft = useCallback(() => {
     setEditingDownloadClientId(null);
+    setMissingConfigFieldKey(null);
     setDownloadClientDraft(
       cloneDownloadClientDraft({
         ...DEFAULT_DOWNLOAD_CLIENT_DRAFT,
@@ -585,6 +606,32 @@ export function SettingsDownloadClientsContainer({
     setAwaitingBaselineSync(true);
   }, [resetDownloadClientDraft]);
 
+  // Refuses a blank required field before anything is sent, naming the field by
+  // its label and marking it.
+  const refuseMissingConfigField = (draft: DownloadClientDraft): boolean => {
+    const missing = findMissingRequiredDownloadClientConfigField(
+      draft,
+      selectedDownloadClientConfigFields,
+      editingStoredSecretKeys,
+    );
+    setMissingConfigFieldKey(missing?.key ?? null);
+    if (!missing) {
+      return false;
+    }
+    const [shown = missing] = localizedDownloadClientConfigFields(
+      draft.clientType,
+      [missing],
+      t,
+    );
+    setGlobalStatus(
+      t("validation.fieldRequired", {
+        field: translateProviderConfigText(shown.label, t),
+      }),
+      { level: "ERROR", toastId: DOWNLOAD_CLIENT_TEST_FAILED_TOAST_ID },
+    );
+    return true;
+  };
+
   const submitDownloadClient = async (
     event: React.FormEvent<HTMLFormElement>,
   ) => {
@@ -609,6 +656,10 @@ export function SettingsDownloadClientsContainer({
     if (!payload.name || (!payload.host && !selectedDownloadClientIsHostless)) {
       const message = t("settings.downloadClientValidation");
       setGlobalStatus(message);
+      return;
+    }
+
+    if (refuseMissingConfigField(draft)) {
       return;
     }
 
@@ -739,6 +790,9 @@ export function SettingsDownloadClientsContainer({
     );
     if (blocker) {
       setGlobalStatus(t(blocker));
+      return;
+    }
+    if (refuseMissingConfigField(draft)) {
       return;
     }
 
@@ -1101,9 +1155,16 @@ export function SettingsDownloadClientsContainer({
               key={editingDownloadClientId}
               clientId={editingDownloadClientId}
               hasUnsavedChanges={isDraftDirty}
+              onLinkedChange={handleWeaverLinkedChange}
             />
           ) : null
         }
+        isWeaverLinked={
+          editingDownloadClientId !== null &&
+          linkedWeaverId === editingDownloadClientId
+        }
+        onDownloadClientTypeChanged={handleDownloadClientTypeChanged}
+        missingConfigFieldKey={missingConfigFieldKey}
       />
       <ConfirmDialog
         open={pendingEditorAction !== null}

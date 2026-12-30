@@ -6578,7 +6578,7 @@ const sv: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "Aktiverad globalt",
   "settings.downloadClientRoutingEnabled": "Aktiverad",
   "settings.noDownloadClientsFound": "Inga nedladdningsklienter hittades.",
-  "settings.indexerRoutingScope": "Metadata för indexerare för {{scope}}",
+  "settings.indexerRoutingScope": "Routning av indexerare för {{scope}}",
   "settings.indexerRoutingCategories": "Kategorier",
   "settings.indexerRoutingGloballyEnabled": "Aktiverad globalt",
   "settings.indexerRoutingEnabled": "Aktiverad",
@@ -8390,7 +8390,7 @@ const sv: LocaleDictionary = {
   "system.dbPathLabel": "Databassökväg",
   "system.totalTitlesLabel": "Totalt antal titlar",
   "system.usersLabel": "Användare",
-  "system.facetLabel": "Fasetter",
+  "system.facetLabel": "Medietyper",
   "system.recentEventSample": "Urval av senaste händelser",
   "system.sourcesTitle": "Datakällor",
   "system.sourcesSupport":
@@ -10878,7 +10878,6 @@ const sv: LocaleDictionary = {
     "När en automatisk import är en Blu-ray-skivmapp skickar Scryer ett fingeravtryck som bygger på storlekarna på skivans videofiler till TheDiscDB, för att ta reda på vilken titel på skivan som är filmen.",
   "setup.privacyDiscdbIsNot":
     "Inga filnamn, sökvägar eller något annat om ditt bibliotek eller skivan skickas.",
-  "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Mediesökvägar",
   "setup.stepPlugins": "Plugin",
   "setup.stepDownloadClient": "Nedladdningsklient",
@@ -10977,7 +10976,7 @@ const sv: LocaleDictionary = {
   "setup.otherPluginsHeading": "Fler plugin",
   "setup.mediaPathsTitle": "Var lagras din media?",
   "setup.mediaPathsDescription":
-    "Ange de rotmappar där Scryer ska organisera dina filmer och serier.",
+    "Ange de rotmappar där Scryer ska organisera dina medier.",
   "setup.moviesPath": "Sökväg för filmer",
   "setup.seriesPath": "Sökväg för serier",
   "setup.animePath": "Sökväg för anime",
@@ -17465,7 +17464,6 @@ const sv: LocaleDictionary = {
   "settings.groups.descriptionLabel": "Beskrivning",
   "settings.groups.allLibraries": "Alla bibliotek, även nya",
   "settings.groups.members": "Medlemmar",
-  "settings.groups.memberCount": "Medlemmar: {{count}}",
   "settings.groups.membersTitle": "Medlemmar i {{name}}",
   "settings.groups.noMembers": "Inga medlemmar.",
   "settings.groups.membersMore": "Visar {{shown}} av {{total}} medlemmar.",
@@ -17478,7 +17476,8 @@ const sv: LocaleDictionary = {
   "settings.groups.userGroups": "Grupper",
   "settings.groups.summaryApp": "App: {{permissions}}",
   "settings.groups.summaryAllLibraries": "Alla bibliotek: {{permissions}}",
-  "settings.groups.summaryLibraries": "Valda bibliotek: {{count}}",
+  "settings.groups.summaryLibraries":
+    "Lägger till behörigheter i valda bibliotek ({{count}})",
   "settings.groups.summaryNone": "Inga behörigheter",
   "settings.groups.deleteConfirm":
     "Ta bort {{name}}? Medlemmarna ({{count}}) förlorar de behörigheter gruppen ger dem. Behörigheter på deras egna konton finns kvar.",
@@ -17520,7 +17519,7 @@ const sv: LocaleDictionary = {
     "När fältet är tomt kan alla hos leverantören logga in.",
   "sso.callbackUrl": "Omdirigerings-URL för leverantören",
   "sso.callbackUrlMissing":
-    "Ange först den offentliga URL:en under Inställningar → Allmänt.",
+    "Ange först den offentliga URL:en under Inställningar → Säkerhet och åtkomst.",
   "sso.addNewUsers": "Skapa ett konto vid en persons första inloggning",
   "sso.startingGroups": "Grupper för nya konton",
   "sso.requireSecondFactor": "Kräv även Scryers andra faktor",
@@ -17595,7 +17594,7 @@ const sv: LocaleDictionary = {
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
     "Enkel inloggning är inte konfigurerad.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "Enkel inloggning kräver den offentliga URL:en. Ange den under Inställningar → Allmänt.",
+    "Enkel inloggning kräver den offentliga URL:en. Ange den under Inställningar → Säkerhet och åtkomst.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "Ange ett leverantörsnamn på högst 100 tecken.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Ange klienthemligheten.",
@@ -18778,6 +18777,44 @@ const sv: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "Återställning av filnamn",
   "tvSetup.privacyDiscdbShort": "Uppslagning av Blu-ray-titel",
   "tvApp.shareRemoveAsk": "Ta bort {{share}}?",
+  "validation.wholeNumberRange": "Ange ett heltal från {{min}} till {{max}}.",
+  "validation.fieldRequired": "{{field}} måste fyllas i.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Ange utfärdaren som en fullständig https://-adress utan användarnamn, fråga eller fragment.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID":
+    "Klient-ID:t är tomt eller för långt.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID":
+    "Klienthemligheten är inte giltig.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "Leverantören anger en adress som Scryer inte kan använda. Adresserna måste börja med https://.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "Leverantörens CA-certifikat kunde inte läsas.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "Det gick inte att nå leverantören. Kontrollera adressen och att den körs.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "Leverantören svarade inte i tid.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "Leverantörens certifikat avvisades. Om den använder en privat CA lägger du till det certifikatet.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "Leverantören har en privat adress, vilket inte är tillåtet här.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "Den senaste begäran till leverantören misslyckades nyss. Vänta en stund och försök igen.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "Leverantören svarade med ett fel. Kontrollera adressen.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE": "Leverantörens svar är för stort.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "Leverantörens svar kunde inte läsas. Kontrollera adressen.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "Leverantörens discovery-dokument är ofullständigt eller ogiltigt.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "Leverantören anger en annan utfärdar-URL. Ange utfärdaren exakt som leverantören gör.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "Leverantören erbjuder inte något som Scryer behöver för inloggning.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "Leverantören har ingen signeringsnyckel som Scryer kan använda.",
+  "sso.issuerChangeAction": "Byt utfärdare",
+  "networkShares.removeTitle": "Ta bort {{name}}?",
+  "networkShares.removeDescription":
+    "Scryer kopplar från den här delade resursen och glömmer dess konto. Filerna på resursen lämnas som de är.",
 };
 
 export default sv;

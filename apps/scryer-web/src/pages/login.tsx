@@ -203,7 +203,8 @@ const AUTH_ERROR_CLASS =
 /// The mark is the 512px icon rather than `scryer-logo.svg`: the SVG carries an
 /// embedded raster and weighs 2.6MB, which is a lot to spend on the one page
 /// every unauthenticated visitor loads. At 256 CSS px the 512px source is still
-/// pixel-doubled on retina.
+/// pixel-doubled on retina. A phone shows both much smaller, so an error, the
+/// fields and every sign-in button fit without scrolling.
 ///
 /// The wordmark letterforms are light ink for a dark
 /// background, so on the light theme it is darkened to stay legible. The theme
@@ -223,14 +224,14 @@ function AuthBrand() {
         alt=""
         width={256}
         height={256}
-        className="h-auto w-64 max-w-full"
+        className="h-auto w-64 max-w-full max-sm:w-16"
       />
       <img
         id="login-brand-wordmark"
         src={publicAssetUrl("scryer-wordmark-simple.svg")}
         alt="Scryer"
         className={cn(
-          "h-auto w-56 max-w-full",
+          "h-auto w-56 max-w-full max-sm:w-32",
           lightTheme && "[filter:brightness(0.2)_saturate(1.15)]",
         )}
       />

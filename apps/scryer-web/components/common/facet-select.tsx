@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Lock } from "lucide-react";
 import { Checkbox as CheckboxPrimitive } from "radix-ui";
 
 import { useTranslate } from "@/lib/context/translate-context";
@@ -34,6 +35,12 @@ type FacetSelectProps<T extends string> = {
   onChange: (next: T[]) => void;
   /** Prefix for each chip's selector id, e.g. "settings-rule-facet". */
   idPrefix: string;
+  /**
+   * Values that cannot be switched now, and why. A press is still reported
+   * through `onChange`, so the caller can say the reason where a pointer shows
+   * no tooltip.
+   */
+  locked?: { values: readonly T[]; reason: string };
   disabled?: boolean;
   className?: string;
 };
@@ -43,6 +50,7 @@ export function FacetSelect<T extends string>({
   selected,
   onChange,
   idPrefix,
+  locked,
   disabled,
   className,
 }: FacetSelectProps<T>) {
@@ -62,17 +70,21 @@ export function FacetSelect<T extends string>({
         const Icon = facet.icon;
         const checked = isFacetSelected(selected, value);
         const style = facetStyle(facet.id);
+        const isLocked = locked?.values.includes(value) ?? false;
         return (
           <CheckboxPrimitive.Root
             key={value}
             id={selectorId(idPrefix, value)}
             checked={checked}
             disabled={disabled}
+            aria-disabled={isLocked || undefined}
+            title={isLocked ? locked?.reason : undefined}
             onCheckedChange={(next) =>
               onChange(toggleFacetValue(selected, value, next === true))
             }
             className={cn(
               CHIP_CLASS,
+              isLocked && "cursor-not-allowed",
               checked
                 ? "shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
                 : UNCHECKED_CHIP_CLASS,
@@ -93,6 +105,9 @@ export function FacetSelect<T extends string>({
               aria-hidden
             />
             {t(facet.navLabelKey)}
+            {isLocked ? (
+              <Lock className="size-3 shrink-0 opacity-80" aria-hidden />
+            ) : null}
           </CheckboxPrimitive.Root>
         );
       })}

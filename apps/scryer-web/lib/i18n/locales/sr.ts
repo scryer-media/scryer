@@ -6589,7 +6589,7 @@ const sr: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "Глобално укључено",
   "settings.downloadClientRoutingEnabled": "Укључено",
   "settings.noDownloadClientsFound": "Нису пронађени клијенти за преузимање.",
-  "settings.indexerRoutingScope": "Метаподаци индексера за {{scope}}",
+  "settings.indexerRoutingScope": "Рутирање индексера за {{scope}}",
   "settings.indexerRoutingCategories": "Категорије",
   "settings.indexerRoutingGloballyEnabled": "Глобално укључено",
   "settings.indexerRoutingEnabled": "Укључено",
@@ -10824,7 +10824,6 @@ const sr: LocaleDictionary = {
     "Када је аутоматски увоз фасцикла Blu-ray диска, Scryer шаље TheDiscDB-у отисак направљен од величина видео датотека диска, да би сазнао који наслов на диску је филм.",
   "setup.privacyDiscdbIsNot":
     "Не шаље називе датотека, путање ни било шта друго о вашој библиотеци или диску.",
-  "setup.stepPersona": "Персона",
   "setup.stepMediaPaths": "Медијске путање",
   "setup.stepPlugins": "Додаци",
   "setup.stepDownloadClient": "Клијент за преузимање",
@@ -10922,7 +10921,7 @@ const sr: LocaleDictionary = {
   "setup.otherPluginsHeading": "Још додатака",
   "setup.mediaPathsTitle": "Где се чувају ваши медији?",
   "setup.mediaPathsDescription":
-    "Поставите коренске фасцикле у којима ће Scryer организовати ваше филмове и серије.",
+    "Поставите коренске фасцикле у којима ће Scryer организовати ваше медије.",
   "setup.moviesPath": "Путања филмова",
   "setup.seriesPath": "Путања серија",
   "setup.animePath": "Путања анимеа",
@@ -17425,7 +17424,6 @@ const sr: LocaleDictionary = {
   "settings.groups.descriptionLabel": "Опис",
   "settings.groups.allLibraries": "Све библиотеке, укључујући нове",
   "settings.groups.members": "Чланови",
-  "settings.groups.memberCount": "Чланови: {{count}}",
   "settings.groups.membersTitle": "Чланови групе {{name}}",
   "settings.groups.noMembers": "Нема чланова.",
   "settings.groups.membersMore": "Приказано је {{shown}} од {{total}} чланова.",
@@ -17438,7 +17436,8 @@ const sr: LocaleDictionary = {
   "settings.groups.userGroups": "Групе",
   "settings.groups.summaryApp": "Апликација: {{permissions}}",
   "settings.groups.summaryAllLibraries": "Све библиотеке: {{permissions}}",
-  "settings.groups.summaryLibraries": "Изабране библиотеке: {{count}}",
+  "settings.groups.summaryLibraries":
+    "Додаје дозволе у изабраним библиотекама ({{count}})",
   "settings.groups.summaryNone": "Нема дозвола",
   "settings.groups.deleteConfirm":
     "Обрисати {{name}}? Њени чланови ({{count}}) губе дозволе које им она даје. Дозволе њихових сопствених налога остају.",
@@ -17480,7 +17479,8 @@ const sr: LocaleDictionary = {
   "sso.requiredGroupHint":
     "Ако је празно, свако код добављача може да се пријави.",
   "sso.callbackUrl": "URL преусмеравања за добављача",
-  "sso.callbackUrlMissing": "Прво подесите јавни URL у Подешавања → Опште.",
+  "sso.callbackUrlMissing":
+    "Прво подесите јавни URL у Подешавања → Безбедност и приступ.",
   "sso.addNewUsers": "Направи налог при првој пријави особе",
   "sso.startingGroups": "Групе за нове налоге",
   "sso.requireSecondFactor": "Захтевај и други фактор Scryer-а",
@@ -17555,7 +17555,7 @@ const sr: LocaleDictionary = {
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
     "Јединствена пријава није подешена.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "Јединствена пријава захтева јавни URL. Подесите га у Подешавања → Опште.",
+    "Јединствена пријава захтева јавни URL. Подесите га у Подешавања → Безбедност и приступ.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "Унесите назив добављача од највише 100 знакова.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Унесите тајну клијента.",
@@ -18719,6 +18719,43 @@ const sr: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "Опоравак имена датотека",
   "tvSetup.privacyDiscdbShort": "Претрага Blu-ray наслова",
   "tvApp.shareRemoveAsk": "Уклонити {{share}}?",
+  "validation.wholeNumberRange": "Унесите цео број од {{min}} до {{max}}.",
+  "validation.fieldRequired": "Поље {{field}} је обавезно.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Унесите издаваоца као пуну https:// адресу, без корисничког имена, упита или фрагмента.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID":
+    "ID клијента је празан или предугачак.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID": "Тајна клијента није исправна.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "Добављач наводи адресу коју Scryer не може да користи. Његове адресе морају почињати са https://.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "CA сертификат добављача није могао да се прочита.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "Добављач није доступан. Проверите његову адресу и да ли ради.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "Добављач није одговорио на време.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "Сертификат добављача је одбијен. Ако користи приватни CA, додајте тај сертификат.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "Добављач је на приватној адреси, што овде није дозвољено.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "Последњи захтев добављачу управо није успео. Сачекајте мало и покушајте поново.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "Добављач је одговорио грешком. Проверите његову адресу.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE": "Одговор добављача је превелик.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "Одговор добављача није могао да се прочита. Проверите његову адресу.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "Discovery документ добављача је непотпун или неисправан.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "Добављач наводи други URL издаваоца. Унесите издаваоца тачно онако како га добављач наводи.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "Добављач не нуди нешто што је Scryer-у потребно за пријаву.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "Добављач нема кључ за потписивање који Scryer може да користи.",
+  "sso.issuerChangeAction": "Промени издаваоца",
+  "networkShares.removeTitle": "Уклонити {{name}}?",
+  "networkShares.removeDescription":
+    "Scryer прекида везу са овим дељењем и заборавља његов налог. Датотеке на дељењу остају какве јесу.",
 };
 
 export default sr;

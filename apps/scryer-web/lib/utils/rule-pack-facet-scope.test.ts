@@ -6,6 +6,8 @@ import {
   copiedFacets,
   effectiveFacets,
   facetToggle,
+  lockedFacets,
+  lockedPackFacets,
   packWideFacets,
   packWideSelection,
   toggledFacetScope,
@@ -69,6 +71,22 @@ test("a pack is narrowed as a whole when its rules declare the same facets", () 
   );
   assert.deepEqual(packWideFacets([rule([]), rule(["movie"])]), []);
   assert.deepEqual(packWideFacets([rule(["anime"]), rule(["anime"])]), []);
+});
+
+test("the last facet of a rule or a pack is locked", () => {
+  assert.deepEqual(lockedFacets(rule([])), []);
+  assert.deepEqual(lockedFacets(rule([], ["MOVIE"])), ["MOVIE"]);
+  assert.deepEqual(lockedFacets(rule(["movie", "anime"])), []);
+  assert.deepEqual(
+    lockedPackFacets([rule([], ["MOVIE"], "a"), rule([], ["MOVIE"], "b")]),
+    ["MOVIE"],
+  );
+  // One rule down to its last facet locks it for the pack.
+  assert.deepEqual(
+    lockedPackFacets([rule([], [], "a"), rule([], ["ANIME"], "b")]),
+    ["ANIME"],
+  );
+  assert.deepEqual(lockedPackFacets([rule([], [], "a"), rule([])]), []);
 });
 
 test("the switched facet is read from the two selections", () => {

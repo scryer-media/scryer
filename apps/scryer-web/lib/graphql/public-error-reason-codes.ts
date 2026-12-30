@@ -4,7 +4,10 @@ import { GROUP_REFUSAL_CODES } from "../utils/group-refusal-keys.ts";
 import { MEDIA_REFUSAL_KEYS } from "../utils/media-error-message.ts";
 import { MEDIA_FILES_REFUSAL_KEYS } from "../utils/media-files-refusal-keys.ts";
 import { NETWORK_SHARE_REFUSAL_CODES } from "../utils/network-share-refusal-keys.ts";
-import { OIDC_REFUSAL_CODES } from "../utils/oidc-refusal-keys.ts";
+import {
+  OIDC_PROVIDER_CHECK_KEYS,
+  OIDC_REFUSAL_CODES,
+} from "../utils/oidc-refusal-keys.ts";
 import { QUALITY_PROFILE_REFUSAL_KEYS } from "../utils/quality-profile-refusal-keys.ts";
 import { TORBOX_REFUSAL_CODES } from "../utils/torbox-error-message.ts";
 import { WEAVER_LINK_REFUSAL_KEYS } from "../utils/weaver-link.ts";
@@ -76,6 +79,10 @@ const GROUPS: readonly {
   {
     codes: ["VALIDATION_ERROR"],
     reasons: Object.keys(WEAVER_LINK_REFUSAL_KEYS),
+  },
+  {
+    codes: ["VALIDATION_ERROR"],
+    reasons: Object.keys(OIDC_PROVIDER_CHECK_KEYS),
   },
   ...Object.entries(OIDC_REFUSAL_CODES).map(([reason, code]) => ({
     codes: [code],

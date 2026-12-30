@@ -6592,7 +6592,7 @@ const uk: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "Увімкнено глобально",
   "settings.downloadClientRoutingEnabled": "Увімкнено",
   "settings.noDownloadClientsFound": "Клієнтів завантаження не знайдено.",
-  "settings.indexerRoutingScope": "Метадані індексаторів для {{scope}}",
+  "settings.indexerRoutingScope": "Маршрутизація індексаторів для {{scope}}",
   "settings.indexerRoutingCategories": "Категорії",
   "settings.indexerRoutingGloballyEnabled": "Увімкнено глобально",
   "settings.indexerRoutingEnabled": "Увімкнено",
@@ -10846,7 +10846,6 @@ const uk: LocaleDictionary = {
     "Коли автоматичний імпорт є текою диска Blu-ray, Scryer надсилає до TheDiscDB відбиток, створений із розмірів відеофайлів диска, щоб дізнатися, який тайтл на диску є фільмом.",
   "setup.privacyDiscdbIsNot":
     "Він не надсилає імена файлів, шляхи чи будь-що інше про вашу бібліотеку або диск.",
-  "setup.stepPersona": "Персона",
   "setup.stepMediaPaths": "Шляхи до медіа",
   "setup.stepPlugins": "Плагіни",
   "setup.stepDownloadClient": "Клієнт завантаження",
@@ -10944,7 +10943,7 @@ const uk: LocaleDictionary = {
   "setup.otherPluginsHeading": "Інші плагіни",
   "setup.mediaPathsTitle": "Де зберігаються ваші медіа?",
   "setup.mediaPathsDescription":
-    "Задайте кореневі папки, у яких Scryer упорядковуватиме ваші фільми й серіали.",
+    "Задайте кореневі папки, у яких Scryer упорядковуватиме ваші медіафайли.",
   "setup.moviesPath": "Шлях до фільмів",
   "setup.seriesPath": "Шлях до серіалів",
   "setup.animePath": "Шлях до аніме",
@@ -17453,7 +17452,6 @@ const uk: LocaleDictionary = {
   "settings.groups.descriptionLabel": "Опис",
   "settings.groups.allLibraries": "Усі бібліотеки, зокрема нові",
   "settings.groups.members": "Учасники",
-  "settings.groups.memberCount": "Учасників: {{count}}",
   "settings.groups.membersTitle": "Учасники групи {{name}}",
   "settings.groups.noMembers": "Немає учасників.",
   "settings.groups.membersMore": "Показано учасників: {{shown}} з {{total}}.",
@@ -17466,7 +17464,8 @@ const uk: LocaleDictionary = {
   "settings.groups.userGroups": "Групи",
   "settings.groups.summaryApp": "Застосунок: {{permissions}}",
   "settings.groups.summaryAllLibraries": "Усі бібліотеки: {{permissions}}",
-  "settings.groups.summaryLibraries": "Вибрані бібліотеки: {{count}}",
+  "settings.groups.summaryLibraries":
+    "Додає дозволи у вибраних бібліотеках ({{count}})",
   "settings.groups.summaryNone": "Немає дозволів",
   "settings.groups.deleteConfirm":
     "Видалити {{name}}? Її учасники ({{count}}) втратять дозволи, які вона надає. Дозволи їхніх власних облікових записів залишаться.",
@@ -17509,7 +17508,7 @@ const uk: LocaleDictionary = {
     "Якщо порожньо, увійти може будь-хто з постачальника.",
   "sso.callbackUrl": "URL переспрямування для постачальника",
   "sso.callbackUrlMissing":
-    "Спочатку вкажіть публічний URL у розділі Налаштування → Загальні.",
+    "Спочатку вкажіть публічний URL у розділі Налаштування → Безпека й доступ.",
   "sso.addNewUsers": "Створювати обліковий запис під час першого входу",
   "sso.startingGroups": "Групи для нових облікових записів",
   "sso.requireSecondFactor": "Також вимагати другий фактор Scryer",
@@ -17583,7 +17582,7 @@ const uk: LocaleDictionary = {
     "Надішліть це одноразове посилання людині. Її наступний єдиний вхід буде пов'язано з цим обліковим записом.",
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED": "Єдиний вхід не налаштовано.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "Для єдиного входу потрібен публічний URL. Вкажіть його в розділі Налаштування → Загальні.",
+    "Для єдиного входу потрібен публічний URL. Вкажіть його в розділі Налаштування → Безпека й доступ.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "Введіть назву постачальника довжиною до 100 символів.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Введіть секрет клієнта.",
@@ -18766,6 +18765,43 @@ const uk: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "Відновлення назв файлів",
   "tvSetup.privacyDiscdbShort": "Пошук тайтла на Blu-ray",
   "tvApp.shareRemoveAsk": "Вилучити {{share}}?",
+  "validation.wholeNumberRange": "Введіть ціле число від {{min}} до {{max}}.",
+  "validation.fieldRequired": "Поле «{{field}}» обов'язкове.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Вкажіть видавця повною адресою https:// без імені користувача, запиту та фрагмента.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID":
+    "Ідентифікатор клієнта порожній або задовгий.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID": "Секрет клієнта недійсний.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "Постачальник вказує адресу, яку Scryer не може використати. Його адреси мають починатися з https://.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "Не вдалося прочитати сертифікат ЦС постачальника.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "Не вдалося зв’язатися з постачальником. Перевірте його адресу і чи він працює.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "Постачальник не відповів вчасно.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "Сертифікат постачальника відхилено. Якщо він використовує приватний ЦС, додайте цей сертифікат.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "Постачальник має приватну адресу, що тут не дозволено.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "Останній запит до постачальника щойно не вдався. Зачекайте трохи й спробуйте ще раз.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "Постачальник відповів помилкою. Перевірте його адресу.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE": "Відповідь постачальника завелика.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "Не вдалося прочитати відповідь постачальника. Перевірте його адресу.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "Документ виявлення постачальника неповний або недійсний.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "Постачальник вказує іншу URL-адресу видавця. Введіть видавця точно так, як його вказує постачальник.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "Постачальник не підтримує те, що потрібно Scryer для входу.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "Постачальник не має ключа підпису, який може використати Scryer.",
+  "sso.issuerChangeAction": "Змінити видавця",
+  "networkShares.removeTitle": "Вилучити {{name}}?",
+  "networkShares.removeDescription":
+    "Scryer від'єднається від цієї мережевої папки й забуде її обліковий запис. Файли в папці залишаться без змін.",
 };
 
 export default uk;

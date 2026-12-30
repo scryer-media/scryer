@@ -4,7 +4,10 @@ import { GROUP_REFUSAL_KEYS } from "../utils/group-refusal-keys.ts";
 import { MEDIA_REFUSAL_KEYS } from "../utils/media-error-message.ts";
 import { MEDIA_FILES_REFUSAL_KEYS } from "../utils/media-files-refusal-keys.ts";
 import { NETWORK_SHARE_REFUSAL_KEYS } from "../utils/network-share-refusal-keys.ts";
-import { OIDC_REFUSAL_KEYS } from "../utils/oidc-refusal-keys.ts";
+import {
+  OIDC_PROVIDER_CHECK_KEYS,
+  OIDC_REFUSAL_KEYS,
+} from "../utils/oidc-refusal-keys.ts";
 import { QUALITY_PROFILE_REFUSAL_KEYS } from "../utils/quality-profile-refusal-keys.ts";
 import { TORBOX_REFUSAL_KEYS } from "../utils/torbox-error-message.ts";
 import { WEAVER_LINK_REFUSAL_KEYS } from "../utils/weaver-link.ts";
@@ -18,6 +21,7 @@ export const PUBLIC_ERROR_REASON_KEYS: Readonly<Record<string, string>> = {
   ...QUALITY_PROFILE_REFUSAL_KEYS,
   ...GROUP_REFUSAL_KEYS,
   ...OIDC_REFUSAL_KEYS,
+  ...OIDC_PROVIDER_CHECK_KEYS,
   ...NETWORK_SHARE_REFUSAL_KEYS,
   ...WEAVER_LINK_REFUSAL_KEYS,
   ...DEVICE_PAIRING_REFUSAL_KEYS,
@@ -2806,8 +2810,7 @@ export const PUBLIC_ERROR_REASON_KEYS: Readonly<Record<string, string>> = {
   PLUGIN_ARTIFACT_DIGEST_REQUIRED:
     "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED",
   PLUGIN_WASI_FILES_UNSUPPORTED: "error.reason.PLUGIN_WASI_FILES_UNSUPPORTED",
-  PLUGIN_ARTIFACT_NOT_COMPONENT:
-    "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT",
+  PLUGIN_ARTIFACT_NOT_COMPONENT: "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT",
   PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED:
     "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED",
   PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER:

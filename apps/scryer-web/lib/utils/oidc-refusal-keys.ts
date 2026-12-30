@@ -50,6 +50,34 @@ export const OIDC_REFUSAL_CODES: Readonly<Record<string, string>> = {
   OIDC_SIGN_IN_OTHER_BROWSER: "UNAUTHORIZED",
 };
 
+/** What a check of the provider's settings, discovery document and keys can
+ *  answer with. All arrive as validation errors, or as the reason of a test. */
+export const OIDC_PROVIDER_CHECK_KEYS: Readonly<Record<string, string>> = {
+  OIDC_ISSUER_INVALID: "error.reason.OIDC_ISSUER_INVALID",
+  OAUTH_CLIENT_ID_INVALID: "error.reason.OAUTH_CLIENT_ID_INVALID",
+  OAUTH_CLIENT_SECRET_INVALID: "error.reason.OAUTH_CLIENT_SECRET_INVALID",
+  OAUTH_ENDPOINT_INVALID: "error.reason.OAUTH_ENDPOINT_INVALID",
+  OAUTH_CA_CERTIFICATE_INVALID: "error.reason.OAUTH_CA_CERTIFICATE_INVALID",
+  OAUTH_PROVIDER_UNREACHABLE: "error.reason.OAUTH_PROVIDER_UNREACHABLE",
+  OAUTH_PROVIDER_TIMEOUT: "error.reason.OAUTH_PROVIDER_TIMEOUT",
+  OAUTH_PROVIDER_TLS: "error.reason.OAUTH_PROVIDER_TLS",
+  OAUTH_PROVIDER_ADDRESS_REFUSED: "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED",
+  OAUTH_PROVIDER_UNAVAILABLE: "error.reason.OAUTH_PROVIDER_UNAVAILABLE",
+  OAUTH_PROVIDER_HTTP_STATUS: "error.reason.OAUTH_PROVIDER_HTTP_STATUS",
+  OAUTH_RESPONSE_TOO_LARGE: "error.reason.OAUTH_RESPONSE_TOO_LARGE",
+  OAUTH_RESPONSE_MALFORMED: "error.reason.OAUTH_RESPONSE_MALFORMED",
+  OIDC_DISCOVERY_INVALID: "error.reason.OIDC_DISCOVERY_INVALID",
+  OIDC_DISCOVERY_ISSUER_MISMATCH: "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH",
+  OIDC_DISCOVERY_UNSUPPORTED: "error.reason.OIDC_DISCOVERY_UNSUPPORTED",
+  OIDC_JWKS_INVALID: "error.reason.OIDC_JWKS_INVALID",
+};
+
+/** The message for a failed provider test, or null for a reason this client
+ *  does not know. */
+export function oidcProviderCheckKey(reason: string): string | null {
+  return OIDC_PROVIDER_CHECK_KEYS[reason] ?? OIDC_REFUSAL_KEYS[reason] ?? null;
+}
+
 /** The sign-in page's message for a refusal in its `oidc_error` address
  *  parameter; a code this client does not know gets a general message. */
 export function oidcRefusalKey(reason: string): string {

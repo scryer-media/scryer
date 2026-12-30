@@ -9,9 +9,11 @@ import {
   defaultDownloadClientConfigValuesForFields,
   downloadClientConfigFieldValue,
   downloadClientConnectionTestBlocker,
+  downloadClientDraftForType,
   downloadClientIsTestedOnSave,
   downloadClientTakesArchivePassword,
   downloadClientTypeLabel,
+  findMissingRequiredDownloadClientConfigField,
   isFileBackedDownloadClientConfigField,
   isApiKeyDownloadClientType,
   isBetaDownloadClientType,
@@ -254,6 +256,80 @@ test("an edit sends empty only for a saved value the operator cleared", () => {
   });
   // Saved empty, still empty: nothing changed, nothing sent.
   assert.equal(values.has("directory"), false);
+});
+
+const typeOptions = [
+  { value: "weaver", label: "Weaver", configFields: [] },
+  {
+    value: "transmission",
+    label: "Transmission",
+    configFields: [configField({ key: "tag", defaultValue: "synthetic-tag" })],
+  },
+];
+
+test("another client type starts without the previous type's address", () => {
+  const next = downloadClientDraftForType(
+    draft({
+      name: "Weaver",
+      clientType: "weaver",
+      host: "weaver.invalid",
+      port: "1234",
+      urlBase: "/weaver",
+      useSsl: true,
+      configValues: { leftover: "value" },
+    }),
+    "transmission",
+    typeOptions,
+  );
+
+  assert.equal(next.clientType, "transmission");
+  assert.equal(next.name, "Transmission");
+  assert.equal(next.host, "");
+  assert.equal(next.port, DEFAULT_PORT_FOR_CLIENT_TYPE.transmission ?? "8080");
+  assert.equal(next.urlBase, "");
+  assert.equal(next.useSsl, false);
+  assert.deepEqual(next.configValues, { tag: "synthetic-tag" });
+});
+
+test("a name the operator typed survives a type change", () => {
+  const next = downloadClientDraftForType(
+    draft({ name: "Synthetic client", clientType: "weaver" }),
+    "transmission",
+    typeOptions,
+  );
+  assert.equal(next.name, "Synthetic client");
+});
+
+test("a blank required field is found, and an untouched stored secret is not one", () => {
+  const fields = [
+    configField({ key: "token", fieldType: "PASSWORD", required: true }),
+    configField({ key: "folder", required: true }),
+  ];
+  const stored = new Set(["token"]);
+  assert.equal(
+    findMissingRequiredDownloadClientConfigField(
+      draft({ configValues: {} }),
+      fields,
+      stored,
+    )?.key,
+    "folder",
+  );
+  assert.equal(
+    findMissingRequiredDownloadClientConfigField(
+      draft({ configValues: { token: "", folder: "/synthetic" } }),
+      fields,
+      stored,
+    )?.key,
+    "token",
+  );
+  assert.equal(
+    findMissingRequiredDownloadClientConfigField(
+      draft({ configValues: { folder: "/synthetic" } }),
+      fields,
+      stored,
+    ),
+    null,
+  );
 });
 
 test("stored descriptor secrets can be explicitly cleared", () => {

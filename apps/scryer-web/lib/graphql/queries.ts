@@ -6222,6 +6222,45 @@ export const setupStatusQuery = `query SetupStatus {
   }
 }`;
 
+/** What a fresh setup has saved, for its last page. */
+export const setupSummaryQuery = `query SetupSummary {
+  qualityProfileSettings {
+    profiles {
+      id
+      name
+      criteria {
+        qualityTiers
+      }
+    }
+    categorySelections {
+      scope
+      effectiveProfileId
+      inheritsGlobal
+    }
+    categoryPersonaSelections {
+      scope
+      effectivePersona
+      inheritsGlobal
+    }
+  }
+  libraries {
+    id
+    facet
+    isDefault
+    roots {
+      id
+      path
+      isDefault
+    }
+  }
+  downloadClientConfigs {
+    name
+  }
+  indexers {
+    name
+  }
+}`;
+
 export const browsePathQuery = `query BrowsePath($path: String!, $includeFiles: Boolean) {
   browsePath(path: $path, includeFiles: $includeFiles) {
     name

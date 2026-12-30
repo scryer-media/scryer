@@ -16,6 +16,7 @@ import {
   BETA_DOWNLOAD_CLIENT_TYPES,
   DEFAULT_DOWNLOAD_CLIENT_TYPE,
   DEFAULT_DOWNLOAD_CLIENT_DRAFT,
+  DEFAULT_PORT_FOR_CLIENT_TYPE,
   KNOWN_DOWNLOAD_CLIENT_TYPES,
   type KnownDownloadClientType,
   WEAVER_API_KEY_SETUP_PATH,
@@ -219,19 +220,66 @@ export function localizedDownloadClientConfigFields(
     );
 }
 
+/// The first required field other than a checkbox that is still blank in the
+/// draft. A stored secret the operator has not touched counts as filled in.
+export function findMissingRequiredDownloadClientConfigField(
+  draft: DownloadClientDraft,
+  fields: ConfigFieldDef[],
+  storedSecretKeys: ReadonlySet<string> = new Set(),
+): ConfigFieldDef | null {
+  return (
+    fields.find(
+      (field) =>
+        field.required &&
+        field.fieldType !== "BOOL" &&
+        !FIXED_DOWNLOAD_CLIENT_CONFIG_FIELD_KEYS.has(field.key) &&
+        !(
+          storedSecretKeys.has(field.key) &&
+          !Object.hasOwn(draft.configValues, field.key)
+        ) &&
+        downloadClientConfigFieldValue(draft, field).trim().length === 0,
+    ) ?? null
+  );
+}
+
 /// Whether a required field other than a checkbox is still blank in a new
 /// client's draft.
 export function hasMissingRequiredDownloadClientConfigValue(
   draft: DownloadClientDraft,
   fields: ConfigFieldDef[],
 ): boolean {
-  return fields.some(
-    (field) =>
-      field.required &&
-      field.fieldType !== "BOOL" &&
-      !FIXED_DOWNLOAD_CLIENT_CONFIG_FIELD_KEYS.has(field.key) &&
-      (draft.configValues[field.key] ?? "").trim().length === 0,
-  );
+  return findMissingRequiredDownloadClientConfigField(draft, fields) !== null;
+}
+
+/// The draft after its type changes. The address belonged to the previous
+/// type and goes; a name the operator typed stays, and one that was only the
+/// previous type's own name follows the new type.
+export function downloadClientDraftForType(
+  draft: DownloadClientDraft,
+  clientType: string,
+  options: readonly DownloadClientTypeOption[],
+): DownloadClientDraft {
+  const optionFor = (type: string) => {
+    const normalized = normalizeDownloadClientType(type, "");
+    return options.find((option) => option.value === normalized);
+  };
+  const previousLabel =
+    optionFor(draft.clientType)?.label ?? draft.clientType.trim();
+  const nextOption = optionFor(clientType);
+  const nameIsUntouched =
+    draft.name.trim().length === 0 || draft.name === previousLabel;
+  return {
+    ...draft,
+    clientType,
+    name: nameIsUntouched ? (nextOption?.label ?? clientType) : draft.name,
+    host: "",
+    port: DEFAULT_PORT_FOR_CLIENT_TYPE[clientType] ?? "8080",
+    urlBase: "",
+    useSsl: false,
+    configValues: defaultDownloadClientConfigValuesForFields(
+      nextOption?.configFields ?? [],
+    ),
+  };
 }
 
 /// The name, type and config a save sends, from the draft as normalized on

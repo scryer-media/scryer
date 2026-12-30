@@ -24,6 +24,8 @@ import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import type { Translate } from "@/components/root/types";
 import { viewFromFacet } from "@/lib/facets/helpers";
 import { resolveFacetId } from "@/lib/facets/visibility";
+import { isWantedSectionHidden } from "@/lib/subsystems/subsystems";
+import { useHiddenSubsystems } from "@/lib/subsystems/use-subsystems";
 import { buildViewPath } from "@/lib/utils/routing";
 import {
   wantedDecisionText,
@@ -566,7 +568,8 @@ export function WantedView({
 }: WantedViewProps) {
   const t = useTranslate();
   const itemMenu = useItemMenu();
-  const wantedNav: Array<{
+  const hiddenSubsystems = useHiddenSubsystems();
+  const allWantedNav: Array<{
     section: WantedSection;
     label: string;
     count: number | null;
@@ -615,6 +618,9 @@ export function WantedView({
       active: section === "subtitles",
     },
   ];
+  const wantedNav = allWantedNav.filter(
+    (item) => !isWantedSectionHidden(item.section, hiddenSubsystems),
+  );
   const activeWantedNavItem =
     wantedNav.find((item) => item.active) ?? wantedNav[0]!;
   const ActiveWantedIcon = activeWantedNavItem.icon;

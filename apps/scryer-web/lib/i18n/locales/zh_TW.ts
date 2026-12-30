@@ -2918,7 +2918,7 @@ const zh_TW: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "全域性啟用",
   "settings.downloadClientRoutingEnabled": "啟用",
   "settings.noDownloadClientsFound": "未找到下載使用者端。",
-  "settings.indexerRoutingScope": "{{scope}} 的索引器後設資料",
+  "settings.indexerRoutingScope": "{{scope}} 的索引器路由",
   "settings.indexerRoutingCategories": "分類",
   "settings.indexerRoutingGloballyEnabled": "全域性啟用",
   "settings.indexerRoutingEnabled": "啟用",
@@ -5078,7 +5078,7 @@ const zh_TW: LocaleDictionary = {
   "system.dbPathLabel": "資料庫路徑",
   "system.totalTitlesLabel": "標題總數",
   "system.usersLabel": "使用者",
-  "system.facetLabel": "型別",
+  "system.facetLabel": "媒體類型",
   "system.recentEventSample": "近期事件樣本",
   "system.sourcesTitle": "資料來源",
   "system.sourcesSupport":
@@ -7189,7 +7189,6 @@ const zh_TW: LocaleDictionary = {
     "當自動匯入的是 Blu-ray 光碟資料夾時，Scryer 會把根據光碟影片檔案大小產生的指紋傳送給 TheDiscDB，以確定光碟中哪個標題是正片。",
   "setup.privacyDiscdbIsNot":
     "不會傳送檔案名稱、路徑或有關媒體庫或光碟的任何其他資訊。",
-  "setup.stepPersona": "人格",
   "setup.stepMediaPaths": "媒體路徑",
   "setup.stepPlugins": "外掛",
   "setup.stepDownloadClient": "下載使用者端",
@@ -7269,7 +7268,7 @@ const zh_TW: LocaleDictionary = {
   "setup.rulePackUnavailable": "目前無法使用。請重新整理註冊表以重試。",
   "setup.otherPluginsHeading": "更多外掛程式",
   "setup.mediaPathsTitle": "您的媒體儲存在哪裡？",
-  "setup.mediaPathsDescription": "設定 Scryer 整理電影和劇集的根資料夾。",
+  "setup.mediaPathsDescription": "設定 Scryer 整理媒體的根資料夾。",
   "setup.moviesPath": "電影路徑",
   "setup.seriesPath": "影集路徑",
   "setup.animePath": "動漫路徑",
@@ -15717,7 +15716,6 @@ const zh_TW: LocaleDictionary = {
   "settings.groups.descriptionLabel": "說明",
   "settings.groups.allLibraries": "所有媒體庫，包含新建立的媒體庫",
   "settings.groups.members": "成員",
-  "settings.groups.memberCount": "成員：{{count}}",
   "settings.groups.membersTitle": "{{name}} 的成員",
   "settings.groups.noMembers": "沒有成員。",
   "settings.groups.membersMore": "正在顯示 {{total}} 位成員中的 {{shown}} 位。",
@@ -15729,7 +15727,7 @@ const zh_TW: LocaleDictionary = {
   "settings.groups.userGroups": "群組",
   "settings.groups.summaryApp": "應用程式：{{permissions}}",
   "settings.groups.summaryAllLibraries": "所有媒體庫：{{permissions}}",
-  "settings.groups.summaryLibraries": "已選媒體庫：{{count}}",
+  "settings.groups.summaryLibraries": "在已選媒體庫（{{count}}）中加入權限",
   "settings.groups.summaryNone": "沒有權限",
   "settings.groups.deleteConfirm":
     "要刪除 {{name}} 嗎？其成員（{{count}}）將失去此群組授予的權限。他們自己帳戶上的權限會保留。",
@@ -15766,7 +15764,7 @@ const zh_TW: LocaleDictionary = {
   "sso.requiredGroup": "必要的提供者群組",
   "sso.requiredGroupHint": "留空時,提供者中的任何人都能登入。",
   "sso.callbackUrl": "提供者的重新導向 URL",
-  "sso.callbackUrlMissing": "請先在 設定 → 一般 中設定公開 URL。",
+  "sso.callbackUrlMissing": "請先在 設定 → 安全與訪問 中設定公開 URL。",
   "sso.addNewUsers": "在首次登入時建立帳號",
   "sso.startingGroups": "新帳號的群組",
   "sso.requireSecondFactor": "同時要求 Scryer 的第二驗證因素",
@@ -15834,7 +15832,7 @@ const zh_TW: LocaleDictionary = {
     "將此一次性連結傳給對方。對方下次單一登入時會連結到此帳號。",
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED": "尚未設定單一登入。",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "單一登入需要公開 URL。請在 設定 → 一般 中設定。",
+    "單一登入需要公開 URL。請在 設定 → 安全與訪問 中設定。",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "請輸入不超過 100 個字元的提供者名稱。",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "請輸入用戶端密鑰。",
@@ -16864,6 +16862,38 @@ const zh_TW: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "還原檔案名稱",
   "tvSetup.privacyDiscdbShort": "藍光標題查詢",
   "tvApp.shareRemoveAsk": "要移除 {{share}} 嗎？",
+  "validation.wholeNumberRange": "請輸入 {{min}} 到 {{max}} 之間的整數。",
+  "validation.fieldRequired": "{{field}} 為必填欄位。",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "請輸入完整的 https:// 簽發者網址，不要包含使用者名稱、查詢或片段。",
+  "error.reason.OAUTH_CLIENT_ID_INVALID": "用戶端 ID 空白或過長。",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID": "用戶端密鑰無效。",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "提供者給出的網址 Scryer 無法使用。其網址必須以 https:// 開頭。",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID": "無法讀取提供者的 CA 憑證。",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "無法連線至提供者。請檢查其網址以及是否正在執行。",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "提供者未及時回應。",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "提供者的憑證遭拒絕。如果它使用私人 CA，請新增該憑證。",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "提供者位於私人位址，此處不允許使用。",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "對提供者的上一次請求剛剛失敗。請稍候再試。",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS": "提供者傳回錯誤。請檢查其網址。",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE": "提供者的回應過大。",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "無法讀取提供者的回應。請檢查其網址。",
+  "error.reason.OIDC_DISCOVERY_INVALID": "提供者的探索文件不完整或無效。",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "提供者使用的簽發者 URL 不同。請完全依照提供者給出的內容輸入簽發者。",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "提供者不支援 Scryer 登入所需的某項功能。",
+  "error.reason.OIDC_JWKS_INVALID": "提供者沒有 Scryer 可用的簽署金鑰。",
+  "sso.issuerChangeAction": "變更簽發者",
+  "networkShares.removeTitle": "移除 {{name}}？",
+  "networkShares.removeDescription":
+    "Scryer 會中斷與此共用資料夾的連線並忘記其帳戶。共用資料夾內的檔案保持不變。",
 };
 
 export default zh_TW;

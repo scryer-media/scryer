@@ -353,6 +353,8 @@ async fn tracked_pack_facet_scope_narrows_a_rule_and_survives_pack_updates() {
     .unwrap();
     assert_eq!(stored_scope().await, [Movie, Series]);
     assert_eq!(facet_scores(&app), [200, 200, 0]);
+    // The settings changed, not the pack.
+    assert_eq!(narrowed.last_updated, installed.last_updated);
 
     // The pack starts declaring facets: the scope stays and still narrows.
     let updated = app

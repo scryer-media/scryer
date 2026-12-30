@@ -63,11 +63,6 @@ import { SetupMediaPathsView } from "./setup-media-paths-view";
 import { SetupDownloadClientView } from "./setup-download-client-view";
 import { SetupIndexerView } from "./setup-indexer-view";
 import { SetupSummaryView } from "./setup-summary-view";
-import {
-  withSetupStepOutcome,
-  type SetupStepOutcomes,
-  type SetupSummaryStep,
-} from "@/lib/utils/setup-step-outcomes";
 import SetupImportWizard from "./setup-import-wizard";
 import { SetupPluginsView } from "./setup-plugins-view";
 import { SetupRestoreView } from "./setup-restore-view";
@@ -141,17 +136,6 @@ export function SetupWizardContainer({
       });
     },
     [wizardPath, setSearchParams],
-  );
-
-  const [stepOutcomes, setStepOutcomes] = useState<SetupStepOutcomes>({});
-  const leaveStep = useCallback(
-    (step: SetupSummaryStep, outcome: "saved" | "skipped", next: number) => {
-      setStepOutcomes((current) =>
-        withSetupStepOutcome(current, step, outcome),
-      );
-      goToStep(next);
-    },
-    [goToStep],
   );
 
   // The import wizard numbers its own steps from Connect (1). The container
@@ -286,7 +270,6 @@ export function SetupWizardContainer({
     dcTestResult,
     dcSaving,
     dcSaved,
-    dcSavedName,
     dcError,
     handleDcDraftChange,
     testDownloadClient,
@@ -401,7 +384,7 @@ export function SetupWizardContainer({
             t("setup.stepAppearance"),
             t("setup.stepVisibility"),
             t("setup.stepPrivacy"),
-            t("setup.stepPersona"),
+            t("setup.stepQuality"),
             t("setup.stepMediaPaths"),
             t("setup.stepPlugins"),
             t("setup.stepDownloadClient"),
@@ -415,16 +398,14 @@ export function SetupWizardContainer({
       setPersonaSaving(true);
       try {
         await saveSetupQualityPrefs(client, facetPrefs);
-
-        leaveStep("quality", "saved", nextStep);
       } catch (err) {
         console.warn("Failed to save quality preferences, continuing", err);
-        goToStep(nextStep);
       } finally {
         setPersonaSaving(false);
       }
+      goToStep(nextStep);
     },
-    [client, facetPrefs, goToStep, leaveStep],
+    [client, facetPrefs, goToStep],
   );
 
   // ── Media paths save ────────────────────────────────────────────────
@@ -499,7 +480,7 @@ export function SetupWizardContainer({
           } else if (unavailable) {
             toast.warning(t("setup.mediaPathsVerificationUnavailable"));
           }
-          leaveStep("mediaPaths", "saved", 6);
+          goToStep(6);
         },
       });
     } catch (err) {
@@ -520,7 +501,7 @@ export function SetupWizardContainer({
     } finally {
       setMediaPathsSaving(false);
     }
-  }, [client, leaveStep, loadMediaLibraries, mediaRoots, t]);
+  }, [client, goToStep, loadMediaLibraries, mediaRoots, t]);
 
   // ── Complete setup ──────────────────────────────────────────────────
   const navigateAfterSetup = useCallback(() => {
@@ -591,7 +572,8 @@ export function SetupWizardContainer({
       ) : null}
 
       {currentStep > 0 && (
-        <div className="mb-8 w-full max-sm:mb-5">
+        // Every step on one line needs more room than the panel below has.
+        <div className="mb-8 w-full max-sm:mb-5 xl:w-max xl:max-w-[calc(100vw-2rem)]">
           <SetupProgressBar
             currentStep={progressStep}
             stepLabels={stepLabels}
@@ -653,7 +635,7 @@ export function SetupWizardContainer({
           }
           onNext={() => saveFacetQualityPrefs(5)}
           onBack={() => goToStep(3)}
-          onSkip={() => leaveStep("quality", "skipped", 5)}
+          onSkip={() => goToStep(5)}
           saving={personaSaving}
         />
       )}
@@ -678,7 +660,7 @@ export function SetupWizardContainer({
           }
           onNext={saveMediaPaths}
           onBack={() => goToStep(4)}
-          onSkip={() => leaveStep("mediaPaths", "skipped", 6)}
+          onSkip={() => goToStep(6)}
           saving={mediaPathsSaving}
           error={mediaPathsError}
           invalidPaths={invalidMediaPaths}
@@ -718,11 +700,9 @@ export function SetupWizardContainer({
           localPathStyle={dcLocalPathStyle}
           onDraftChange={handleDcDraftChange}
           onTestConnection={dcSaved ? testDownloadClient : handleDcTestAndSave}
-          onNext={() => leaveStep("downloadClient", "saved", 8)}
+          onNext={() => goToStep(8)}
           onBack={() => goToStep(6)}
-          onSkip={() =>
-            leaveStep("downloadClient", dcSaved ? "saved" : "skipped", 8)
-          }
+          onSkip={() => goToStep(8)}
           testing={dcTesting}
           testResult={dcTestResult}
           saving={dcSaving}
@@ -742,9 +722,9 @@ export function SetupWizardContainer({
           onProviderTypeChange={handleIdxProviderTypeChange}
           onConfigValueChange={handleIdxConfigValueChange}
           onTestConnection={idxSaved ? testIndexer : handleIdxTestAndSave}
-          onNext={() => leaveStep("indexer", "saved", 9)}
+          onNext={() => goToStep(9)}
           onBack={() => goToStep(7)}
-          onSkip={() => leaveStep("indexer", idxSaved ? "saved" : "skipped", 9)}
+          onSkip={() => goToStep(9)}
           testing={idxTesting}
           testResult={idxTestResult}
           saving={idxSaving}
@@ -756,15 +736,6 @@ export function SetupWizardContainer({
       {currentStep === 9 && wizardPath === "fresh" && (
         <SetupSummaryView
           t={t}
-          facetPrefs={facetPrefs}
-          moviesPaths={mediaRoots.movies.map((root) => root.path)}
-          seriesPaths={mediaRoots.series.map((root) => root.path)}
-          animePaths={mediaRoots.anime.map((root) => root.path)}
-          downloadClientName={
-            dcSavedName ?? (dcDraft.name || dcDraft.clientType)
-          }
-          indexerName={idxName || idxProviderType}
-          stepOutcomes={stepOutcomes}
           onFinish={finishSetup}
           onBack={() => goToStep(8)}
           finishing={finishing}

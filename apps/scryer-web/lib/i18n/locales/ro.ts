@@ -6704,7 +6704,7 @@ const ro: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "Activat global",
   "settings.downloadClientRoutingEnabled": "Activat",
   "settings.noDownloadClientsFound": "Nu au fost găsiți clienți de descărcare.",
-  "settings.indexerRoutingScope": "Metadatele indexatorilor pentru {{scope}}",
+  "settings.indexerRoutingScope": "Rutarea indexatorilor pentru {{scope}}",
   "settings.indexerRoutingCategories": "Categorii",
   "settings.indexerRoutingGloballyEnabled": "Activat global",
   "settings.indexerRoutingEnabled": "Activat",
@@ -11053,7 +11053,6 @@ const ro: LocaleDictionary = {
     "Când un import automat este un folder de disc Blu-ray, Scryer trimite către TheDiscDB o amprentă făcută din dimensiunile fișierelor video ale discului, pentru a afla care titlu de pe disc este filmul.",
   "setup.privacyDiscdbIsNot":
     "Nu trimite nume de fișiere, căi sau orice altceva despre biblioteca dvs. sau disc.",
-  "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Căi media",
   "setup.stepPlugins": "Pluginuri",
   "setup.stepDownloadClient": "Client de descărcare",
@@ -11153,7 +11152,7 @@ const ro: LocaleDictionary = {
   "setup.otherPluginsHeading": "Mai multe pluginuri",
   "setup.mediaPathsTitle": "Unde sunt stocate fișierele media?",
   "setup.mediaPathsDescription":
-    "Setați folderele rădăcină în care Scryer va organiza filmele și serialele.",
+    "Setați folderele rădăcină în care Scryer va organiza conținutul media.",
   "setup.moviesPath": "Calea filmelor",
   "setup.seriesPath": "Calea serialelor",
   "setup.animePath": "Calea anime",
@@ -17757,7 +17756,6 @@ const ro: LocaleDictionary = {
   "settings.groups.descriptionLabel": "Descriere",
   "settings.groups.allLibraries": "Toate bibliotecile, inclusiv cele noi",
   "settings.groups.members": "Membri",
-  "settings.groups.memberCount": "Membri: {{count}}",
   "settings.groups.membersTitle": "Membrii grupului {{name}}",
   "settings.groups.noMembers": "Niciun membru.",
   "settings.groups.membersMore": "Se afișează {{shown}} din {{total}} membri.",
@@ -17770,7 +17768,8 @@ const ro: LocaleDictionary = {
   "settings.groups.userGroups": "Grupuri",
   "settings.groups.summaryApp": "Aplicație: {{permissions}}",
   "settings.groups.summaryAllLibraries": "Toate bibliotecile: {{permissions}}",
-  "settings.groups.summaryLibraries": "Biblioteci alese: {{count}}",
+  "settings.groups.summaryLibraries":
+    "Adaugă permisiuni în bibliotecile alese ({{count}})",
   "settings.groups.summaryNone": "Nicio permisiune",
   "settings.groups.deleteConfirm":
     "Ștergi {{name}}? Membrii săi ({{count}}) pierd permisiunile pe care le oferă. Permisiunile propriilor conturi rămân.",
@@ -17815,7 +17814,7 @@ const ro: LocaleDictionary = {
     "Dacă este gol, oricine de la furnizor se poate conecta.",
   "sso.callbackUrl": "URL de redirecționare pentru furnizor",
   "sso.callbackUrlMissing":
-    "Setează mai întâi URL-ul public în Setări → General.",
+    "Setează mai întâi URL-ul public în Setări → Securitate și acces.",
   "sso.addNewUsers": "Creează un cont la prima conectare a unei persoane",
   "sso.startingGroups": "Grupuri pentru conturile noi",
   "sso.requireSecondFactor": "Solicită și al doilea factor Scryer",
@@ -17893,7 +17892,7 @@ const ro: LocaleDictionary = {
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
     "Autentificarea unică nu este configurată.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "Autentificarea unică are nevoie de URL-ul public. Setează-l în Setări → General.",
+    "Autentificarea unică are nevoie de URL-ul public. Setează-l în Setări → Securitate și acces.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "Introdu un nume de furnizor de cel mult 100 de caractere.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Introdu secretul clientului.",
@@ -19094,6 +19093,46 @@ const ro: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "Recuperarea numelor de fișiere",
   "tvSetup.privacyDiscdbShort": "Căutarea titlului Blu-ray",
   "tvApp.shareRemoveAsk": "Eliminați {{share}}?",
+  "validation.wholeNumberRange":
+    "Introdu un număr întreg de la {{min}} la {{max}}.",
+  "validation.fieldRequired": "Câmpul {{field}} este obligatoriu.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Introdu emitentul ca adresă https:// completă, fără nume de utilizator, interogare sau fragment.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID":
+    "ID-ul de client este gol sau prea lung.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID":
+    "Secretul de client nu este valid.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "Furnizorul indică o adresă pe care Scryer nu o poate folosi. Adresele lui trebuie să înceapă cu https://.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "Certificatul CA al furnizorului nu a putut fi citit.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "Furnizorul nu a putut fi contactat. Verifică adresa și dacă rulează.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "Furnizorul nu a răspuns la timp.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "Certificatul furnizorului a fost refuzat. Dacă folosește un CA privat, adaugă acel certificat.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "Furnizorul se află la o adresă privată, ceea ce nu este permis aici.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "Ultima cerere către furnizor tocmai a eșuat. Așteaptă puțin și încearcă din nou.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "Furnizorul a răspuns cu o eroare. Verifică adresa.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE":
+    "Răspunsul furnizorului este prea mare.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "Răspunsul furnizorului nu a putut fi citit. Verifică adresa.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "Documentul de descoperire al furnizorului este incomplet sau nevalid.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "Furnizorul indică alt URL de emitent. Introdu emitentul exact așa cum îl dă furnizorul.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "Furnizorul nu oferă ceva de care Scryer are nevoie pentru autentificare.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "Furnizorul nu are o cheie de semnare pe care Scryer o poate folosi.",
+  "sso.issuerChangeAction": "Schimbă emitentul",
+  "networkShares.removeTitle": "Eliminați {{name}}?",
+  "networkShares.removeDescription":
+    "Scryer se deconectează de la această partajare și uită contul ei. Fișierele din partajare rămân neschimbate.",
 };
 
 export default ro;

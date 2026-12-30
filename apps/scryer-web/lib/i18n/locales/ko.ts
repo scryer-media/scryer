@@ -6248,7 +6248,7 @@ const ko: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "전역 활성화",
   "settings.downloadClientRoutingEnabled": "활성화",
   "settings.noDownloadClientsFound": "다운로드 클라이언트를 찾을 수 없습니다.",
-  "settings.indexerRoutingScope": "{{scope}}에 대한 인덱서 메타데이터",
+  "settings.indexerRoutingScope": "{{scope}} 인덱서 라우팅",
   "settings.indexerRoutingCategories": "카테고리",
   "settings.indexerRoutingGloballyEnabled": "전역 활성화",
   "settings.indexerRoutingEnabled": "활성화",
@@ -8496,7 +8496,7 @@ const ko: LocaleDictionary = {
   "system.dbPathLabel": "DB 경로",
   "system.totalTitlesLabel": "전체 타이틀",
   "system.usersLabel": "사용자",
-  "system.facetLabel": "유형",
+  "system.facetLabel": "미디어 유형",
   "system.recentEventSample": "최근 이벤트 샘플",
   "system.sourcesTitle": "데이터 소스",
   "system.sourcesSupport":
@@ -10467,7 +10467,6 @@ const ko: LocaleDictionary = {
     "자동 가져오기가 Blu-ray 디스크 폴더인 경우, Scryer는 디스크 동영상 파일의 크기로 만든 지문을 TheDiscDB에 보내 디스크의 어느 타이틀이 본편인지 찾습니다.",
   "setup.privacyDiscdbIsNot":
     "파일 이름, 경로 등 라이브러리나 디스크에 관한 다른 어떤 정보도 보내지 않습니다.",
-  "setup.stepPersona": "페르소나",
   "setup.stepMediaPaths": "미디어 경로",
   "setup.stepPlugins": "플러그인",
   "setup.stepDownloadClient": "다운로드 클라이언트",
@@ -10563,7 +10562,7 @@ const ko: LocaleDictionary = {
   "setup.otherPluginsHeading": "추가 플러그인",
   "setup.mediaPathsTitle": "미디어는 어디에 저장되어 있나요?",
   "setup.mediaPathsDescription":
-    "Scryer가 영화와 시리즈를 정리할 루트 폴더를 설정하세요.",
+    "Scryer가 미디어를 정리할 루트 폴더를 설정하세요.",
   "setup.moviesPath": "영화 경로",
   "setup.seriesPath": "시리즈 경로",
   "setup.animePath": "애니메이션 경로",
@@ -16999,7 +16998,6 @@ const ko: LocaleDictionary = {
   "settings.groups.descriptionLabel": "설명",
   "settings.groups.allLibraries": "새 라이브러리를 포함한 모든 라이브러리",
   "settings.groups.members": "구성원",
-  "settings.groups.memberCount": "구성원: {{count}}",
   "settings.groups.membersTitle": "{{name}} 구성원",
   "settings.groups.noMembers": "구성원이 없습니다.",
   "settings.groups.membersMore":
@@ -17013,7 +17011,8 @@ const ko: LocaleDictionary = {
   "settings.groups.userGroups": "그룹",
   "settings.groups.summaryApp": "앱: {{permissions}}",
   "settings.groups.summaryAllLibraries": "모든 라이브러리: {{permissions}}",
-  "settings.groups.summaryLibraries": "선택한 라이브러리: {{count}}",
+  "settings.groups.summaryLibraries":
+    "선택한 라이브러리({{count}})에 권한을 추가합니다",
   "settings.groups.summaryNone": "권한 없음",
   "settings.groups.deleteConfirm":
     "{{name}} 그룹을 삭제할까요? 구성원({{count}}명)은 이 그룹이 부여한 권한을 잃습니다. 각자 계정의 권한은 유지됩니다.",
@@ -17052,7 +17051,8 @@ const ko: LocaleDictionary = {
   "sso.requiredGroup": "필수 공급자 그룹",
   "sso.requiredGroupHint": "비워 두면 공급자의 누구나 로그인할 수 있습니다.",
   "sso.callbackUrl": "공급자용 리디렉션 URL",
-  "sso.callbackUrlMissing": "먼저 설정 → 일반에서 공개 URL을 설정하세요.",
+  "sso.callbackUrlMissing":
+    "먼저 설정 → 보안 및 접근에서 공개 URL을 설정하세요.",
   "sso.addNewUsers": "첫 로그인 시 계정 만들기",
   "sso.startingGroups": "새 계정의 그룹",
   "sso.requireSecondFactor": "Scryer 2단계 인증도 요구",
@@ -17127,7 +17127,7 @@ const ko: LocaleDictionary = {
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
     "통합 인증이 설정되지 않았습니다.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "통합 인증에는 공개 URL이 필요합니다. 설정 → 일반에서 설정하세요.",
+    "통합 인증에는 공개 URL이 필요합니다. 설정 → 보안 및 접근에서 설정하세요.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "공급자 이름을 100자 이하로 입력하세요.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "클라이언트 시크릿을 입력하세요.",
@@ -18292,6 +18292,46 @@ const ko: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "파일 이름 복구",
   "tvSetup.privacyDiscdbShort": "블루레이 타이틀 조회",
   "tvApp.shareRemoveAsk": "{{share}}을(를) 제거할까요?",
+  "validation.wholeNumberRange":
+    "{{min}}에서 {{max}} 사이의 정수를 입력하세요.",
+  "validation.fieldRequired": "{{field}} 항목은 필수입니다.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "발급자를 사용자 이름, 쿼리, 프래그먼트가 없는 전체 https:// 주소로 입력하세요.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID":
+    "클라이언트 ID가 비어 있거나 너무 깁니다.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID":
+    "클라이언트 시크릿이 올바르지 않습니다.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "공급자가 알려 준 주소를 Scryer가 사용할 수 없습니다. 주소는 https://로 시작해야 합니다.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "공급자의 CA 인증서를 읽을 수 없습니다.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "공급자에 연결할 수 없습니다. 주소와 실행 여부를 확인하세요.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT":
+    "공급자가 제시간에 응답하지 않았습니다.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "공급자의 인증서가 거부되었습니다. 사설 CA를 사용하는 경우 해당 인증서를 추가하세요.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "공급자가 사설 주소에 있으며, 여기서는 허용되지 않습니다.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "공급자에 대한 마지막 요청이 방금 실패했습니다. 잠시 후 다시 시도하세요.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "공급자가 오류로 응답했습니다. 주소를 확인하세요.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE": "공급자의 응답이 너무 큽니다.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "공급자의 응답을 읽을 수 없습니다. 주소를 확인하세요.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "공급자의 디스커버리 문서가 불완전하거나 올바르지 않습니다.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "공급자가 다른 발급자 URL을 사용합니다. 공급자가 알려 준 그대로 발급자를 입력하세요.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "Scryer 로그인에 필요한 기능을 공급자가 지원하지 않습니다.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "공급자에 Scryer가 사용할 수 있는 서명 키가 없습니다.",
+  "sso.issuerChangeAction": "발급자 변경",
+  "networkShares.removeTitle": "{{name}}을(를) 제거할까요?",
+  "networkShares.removeDescription":
+    "Scryer가 이 공유와의 연결을 끊고 계정 정보를 삭제합니다. 공유에 있는 파일은 그대로 유지됩니다.",
 };
 
 export default ko;

@@ -1264,7 +1264,7 @@ const ru: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "Глобально включено",
   "settings.downloadClientRoutingEnabled": "Включено",
   "settings.noDownloadClientsFound": "Клиенты загрузки не найдены.",
-  "settings.indexerRoutingScope": "Метаданные индексатора для {{scope}}",
+  "settings.indexerRoutingScope": "Маршрутизация индексаторов для {{scope}}",
   "settings.indexerRoutingCategories": "Категории",
   "settings.indexerRoutingGloballyEnabled": "Глобально включено",
   "settings.indexerRoutingEnabled": "Включено",
@@ -2843,7 +2843,7 @@ const ru: LocaleDictionary = {
   "system.dbPathLabel": "Путь к базе данных",
   "system.totalTitlesLabel": "Всего материалов",
   "system.usersLabel": "Пользователи",
-  "system.facetLabel": "Категории",
+  "system.facetLabel": "Типы медиа",
   "system.recentEventSample": "Примеры последних событий",
   "system.sourcesTitle": "Источники данных",
   "system.sourcesSupport":
@@ -4460,7 +4460,6 @@ const ru: LocaleDictionary = {
     "Когда автоматический импорт — это папка диска Blu-ray, Scryer отправляет в TheDiscDB отпечаток, составленный из размеров видеофайлов диска, чтобы узнать, какое название на диске является фильмом.",
   "setup.privacyDiscdbIsNot":
     "Он не отправляет имена файлов, пути и ничего другого о вашей библиотеке или диске.",
-  "setup.stepPersona": "Профиль",
   "setup.stepMediaPaths": "Пути к медиафайлам",
   "setup.stepPlugins": "Плагины",
   "setup.stepDownloadClient": "Клиент загрузки",
@@ -4516,7 +4515,7 @@ const ru: LocaleDictionary = {
     "Плагины не найдены. Обновите реестр или продолжайте использовать встроенные провайдеры.",
   "setup.mediaPathsTitle": "Где хранятся ваши медиафайлы?",
   "setup.mediaPathsDescription":
-    "Укажите корневые папки, в которых Scryer будет организовывать ваши фильмы и сериалы.",
+    "Укажите корневые папки, в которых Scryer будет организовывать ваши медиафайлы.",
   "setup.moviesPath": "Путь к фильмам",
   "setup.seriesPath": "Путь к сериалам",
   "setup.animePath": "Путь к аниме",
@@ -17593,7 +17592,6 @@ const ru: LocaleDictionary = {
   "settings.groups.descriptionLabel": "Описание",
   "settings.groups.allLibraries": "Все библиотеки, включая новые",
   "settings.groups.members": "Участники",
-  "settings.groups.memberCount": "Участников: {{count}}",
   "settings.groups.membersTitle": "Участники группы {{name}}",
   "settings.groups.noMembers": "Нет участников.",
   "settings.groups.membersMore": "Показано участников: {{shown}} из {{total}}.",
@@ -17606,7 +17604,8 @@ const ru: LocaleDictionary = {
   "settings.groups.userGroups": "Группы",
   "settings.groups.summaryApp": "Приложение: {{permissions}}",
   "settings.groups.summaryAllLibraries": "Все библиотеки: {{permissions}}",
-  "settings.groups.summaryLibraries": "Выбранные библиотеки: {{count}}",
+  "settings.groups.summaryLibraries":
+    "Добавляет права в выбранных библиотеках ({{count}})",
   "settings.groups.summaryNone": "Нет прав",
   "settings.groups.deleteConfirm":
     "Удалить {{name}}? Её участники ({{count}}) потеряют права, которые она даёт. Права их собственных учётных записей сохранятся.",
@@ -17649,7 +17648,7 @@ const ru: LocaleDictionary = {
     "Если пусто, войти может любой пользователь поставщика.",
   "sso.callbackUrl": "URL перенаправления для поставщика",
   "sso.callbackUrlMissing":
-    "Сначала укажите публичный URL в разделе Настройки → Общие.",
+    "Сначала укажите публичный URL в разделе Настройки → Безопасность и доступ.",
   "sso.addNewUsers": "Создавать учётную запись при первом входе",
   "sso.startingGroups": "Группы для новых учётных записей",
   "sso.requireSecondFactor": "Также требовать второй фактор Scryer",
@@ -17723,7 +17722,7 @@ const ru: LocaleDictionary = {
     "Отправьте эту одноразовую ссылку человеку. Его следующий единый вход будет связан с этой учётной записью.",
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED": "Единый вход не настроен.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "Для единого входа нужен публичный URL. Укажите его в разделе Настройки → Общие.",
+    "Для единого входа нужен публичный URL. Укажите его в разделе Настройки → Безопасность и доступ.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "Введите название поставщика длиной до 100 символов.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Введите секрет клиента.",
@@ -18911,6 +18910,43 @@ const ru: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "Восстановление имён файлов",
   "tvSetup.privacyDiscdbShort": "Поиск тайтла на Blu-ray",
   "tvApp.shareRemoveAsk": "Удалить {{share}}?",
+  "validation.wholeNumberRange": "Введите целое число от {{min}} до {{max}}.",
+  "validation.fieldRequired": "Поле «{{field}}» обязательно.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Укажите издателя полным адресом https:// без имени пользователя, запроса и фрагмента.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID":
+    "Идентификатор клиента пуст или слишком длинный.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID": "Секрет клиента недействителен.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "Поставщик указывает адрес, который Scryer не может использовать. Его адреса должны начинаться с https://.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "Не удалось прочитать сертификат ЦС поставщика.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "Не удалось связаться с поставщиком. Проверьте его адрес и что он работает.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "Поставщик не ответил вовремя.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "Сертификат поставщика отклонён. Если он использует частный ЦС, добавьте этот сертификат.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "Поставщик находится по частному адресу, что здесь не разрешено.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "Последний запрос к поставщику только что не удался. Подождите немного и повторите попытку.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "Поставщик ответил ошибкой. Проверьте его адрес.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE": "Ответ поставщика слишком большой.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "Не удалось прочитать ответ поставщика. Проверьте его адрес.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "Документ обнаружения поставщика неполон или недействителен.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "Поставщик указывает другой URL издателя. Введите издателя точно так, как его указывает поставщик.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "Поставщик не поддерживает то, что нужно Scryer для входа.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "У поставщика нет ключа подписи, который может использовать Scryer.",
+  "sso.issuerChangeAction": "Сменить издателя",
+  "networkShares.removeTitle": "Удалить {{name}}?",
+  "networkShares.removeDescription":
+    "Scryer отключится от этой сетевой папки и забудет её учётную запись. Файлы в папке останутся без изменений.",
 };
 
 export default ru;

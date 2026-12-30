@@ -6396,7 +6396,7 @@ const de: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "Global aktiviert",
   "settings.downloadClientRoutingEnabled": "Aktiviert",
   "settings.noDownloadClientsFound": "Keine Download-Clients gefunden.",
-  "settings.indexerRoutingScope": "Indexer-Metadaten für {{scope}}",
+  "settings.indexerRoutingScope": "Indexer-Routing für {{scope}}",
   "settings.indexerRoutingCategories": "Kategorien",
   "settings.indexerRoutingGloballyEnabled": "Global aktiviert",
   "settings.indexerRoutingEnabled": "Aktiviert",
@@ -8743,7 +8743,7 @@ const de: LocaleDictionary = {
   "system.dbPathLabel": "Datenbankpfad",
   "system.totalTitlesLabel": "Titel gesamt",
   "system.usersLabel": "Benutzer",
-  "system.facetLabel": "Typen",
+  "system.facetLabel": "Medientypen",
   "system.recentEventSample": "Aktuelle Ereignisstichprobe",
   "system.sourcesTitle": "Datenquellen",
   "system.sourcesSupport":
@@ -10823,7 +10823,6 @@ const de: LocaleDictionary = {
     "Wenn ein automatischer Import ein Blu-ray-Disc-Ordner ist, sendet Scryer einen Fingerabdruck aus den Größen der Videodateien der Disc an TheDiscDB, um herauszufinden, welcher Titel auf der Disc der Film ist.",
   "setup.privacyDiscdbIsNot":
     "Es werden keine Dateinamen, Pfade oder sonstigen Angaben über deine Bibliothek oder die Disc gesendet.",
-  "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Medienpfade",
   "setup.stepPlugins": "Plugins",
   "setup.stepDownloadClient": "Download-Client",
@@ -10921,7 +10920,7 @@ const de: LocaleDictionary = {
   "setup.otherPluginsHeading": "Weitere Plugins",
   "setup.mediaPathsTitle": "Wo sind deine Medien gespeichert?",
   "setup.mediaPathsDescription":
-    "Lege die Stammordner fest, in denen Scryer deine Filme und Serien organisiert.",
+    "Lege die Stammordner fest, in denen Scryer deine Medien organisiert.",
   "setup.moviesPath": "Filmpfad",
   "setup.seriesPath": "Serienpfad",
   "setup.animePath": "Animepfad",
@@ -17658,7 +17657,6 @@ const de: LocaleDictionary = {
   "settings.groups.descriptionLabel": "Beschreibung",
   "settings.groups.allLibraries": "Alle Bibliotheken, auch neue",
   "settings.groups.members": "Mitglieder",
-  "settings.groups.memberCount": "Mitglieder: {{count}}",
   "settings.groups.membersTitle": "Mitglieder von {{name}}",
   "settings.groups.noMembers": "Keine Mitglieder.",
   "settings.groups.membersMore":
@@ -17673,7 +17671,8 @@ const de: LocaleDictionary = {
   "settings.groups.userGroups": "Gruppen",
   "settings.groups.summaryApp": "App: {{permissions}}",
   "settings.groups.summaryAllLibraries": "Alle Bibliotheken: {{permissions}}",
-  "settings.groups.summaryLibraries": "Ausgewählte Bibliotheken: {{count}}",
+  "settings.groups.summaryLibraries":
+    "Fügt Berechtigungen in ausgewählten Bibliotheken hinzu ({{count}})",
   "settings.groups.summaryNone": "Keine Berechtigungen",
   "settings.groups.deleteConfirm":
     "{{name}} löschen? Die Mitglieder ({{count}}) verlieren die Berechtigungen, die diese Gruppe ihnen gibt. Berechtigungen ihrer eigenen Konten bleiben erhalten.",
@@ -17717,7 +17716,7 @@ const de: LocaleDictionary = {
   "sso.requiredGroupHint": "Wenn leer, kann sich jeder beim Anbieter anmelden.",
   "sso.callbackUrl": "Weiterleitungs-URL für den Anbieter",
   "sso.callbackUrlMissing":
-    "Lege zuerst die öffentliche URL unter Einstellungen → Allgemein fest.",
+    "Lege zuerst die öffentliche URL unter Einstellungen → Sicherheit & Zugriff fest.",
   "sso.addNewUsers": "Bei der ersten Anmeldung ein Konto anlegen",
   "sso.startingGroups": "Gruppen für neue Konten",
   "sso.requireSecondFactor":
@@ -17796,7 +17795,7 @@ const de: LocaleDictionary = {
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
     "Single Sign-on ist nicht eingerichtet.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "Single Sign-on braucht die öffentliche URL. Lege sie unter Einstellungen → Allgemein fest.",
+    "Single Sign-on braucht die öffentliche URL. Lege sie unter Einstellungen → Sicherheit & Zugriff fest.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "Gib einen Anbieternamen mit höchstens 100 Zeichen ein.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Gib das Client-Geheimnis ein.",
@@ -19020,6 +19019,47 @@ const de: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "Dateinamen wiederherstellen",
   "tvSetup.privacyDiscdbShort": "Blu-ray-Titel nachschlagen",
   "tvApp.shareRemoveAsk": "{{share}} entfernen?",
+  "validation.wholeNumberRange":
+    "Gib eine ganze Zahl von {{min}} bis {{max}} ein.",
+  "validation.fieldRequired": "{{field}} ist erforderlich.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Gib den Aussteller als vollständige https://-Adresse ohne Benutzernamen, Abfrage oder Fragment ein.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID":
+    "Die Client-ID ist leer oder zu lang.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID":
+    "Das Client-Geheimnis ist ungültig.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "Der Anbieter nennt eine Adresse, die Scryer nicht verwenden kann. Seine Adressen müssen mit https:// beginnen.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "Das CA-Zertifikat des Anbieters konnte nicht gelesen werden.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "Der Anbieter ist nicht erreichbar. Prüfe seine Adresse und ob er läuft.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT":
+    "Der Anbieter hat nicht rechtzeitig geantwortet.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "Das Zertifikat des Anbieters wurde abgelehnt. Falls er eine private CA nutzt, füge deren Zertifikat hinzu.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "Der Anbieter hat eine private Adresse, was hier nicht erlaubt ist.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "Die letzte Anfrage an den Anbieter ist gerade fehlgeschlagen. Warte einen Moment und versuche es erneut.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "Der Anbieter hat mit einem Fehler geantwortet. Prüfe seine Adresse.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE":
+    "Die Antwort des Anbieters ist zu groß.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "Die Antwort des Anbieters konnte nicht gelesen werden. Prüfe seine Adresse.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "Das Discovery-Dokument des Anbieters ist unvollständig oder ungültig.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "Der Anbieter nennt eine andere Aussteller-URL. Gib den Aussteller genau so ein, wie der Anbieter ihn angibt.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "Der Anbieter bietet etwas nicht an, das Scryer für die Anmeldung braucht.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "Der Anbieter hat keinen Signaturschlüssel, den Scryer verwenden kann.",
+  "sso.issuerChangeAction": "Aussteller ändern",
+  "networkShares.removeTitle": "{{name}} entfernen?",
+  "networkShares.removeDescription":
+    "Scryer trennt die Verbindung zu dieser Freigabe und vergisst das Konto. Die Dateien auf der Freigabe bleiben unverändert.",
 };
 
 export default de;

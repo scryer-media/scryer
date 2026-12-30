@@ -1660,33 +1660,38 @@ function ProfileFacetVisibility({
           const disabledByInstance = instanceDisabled.has(facet.id);
           const visible = !hidden.has(facet.id) && !disabledByInstance;
           const lastVisible = visible && visibleCount <= 1;
+          const lockedReason = disabledByInstance
+            ? t("profile.facetVisibilityDisabledByAdmin")
+            : lastVisible
+              ? t("profile.facetVisibilityLastVisible")
+              : null;
           return (
-            <div
-              key={facet.id}
-              className="flex items-center gap-2"
-              title={
-                disabledByInstance
-                  ? t("profile.facetVisibilityDisabledByAdmin")
-                  : lastVisible
-                    ? t("profile.facetVisibilityLastVisible")
-                    : undefined
-              }
-            >
-              <span className="text-sm text-[var(--scry-body)]">
-                {t(facet.navLabelKey)}
-              </span>
-              <SettingsToggleSwitch
-                id={`settings-profile-facet-${facet.viewId}`}
-                checked={visible}
-                disabled={saving || lastVisible || disabledByInstance}
-                onChange={(show) => {
-                  const next = new Set(hidden);
-                  if (show) next.delete(facet.id);
-                  else next.add(facet.id);
-                  onChange(hiddenFacetsToUiSettings(next));
-                }}
-                ariaLabel={t(facet.navLabelKey)}
-              />
+            <div key={facet.id} className="flex flex-col items-end gap-1">
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-[var(--scry-body)]">
+                  {t(facet.navLabelKey)}
+                </span>
+                <SettingsToggleSwitch
+                  id={`settings-profile-facet-${facet.viewId}`}
+                  checked={visible}
+                  disabled={saving || lastVisible || disabledByInstance}
+                  onChange={(show) => {
+                    const next = new Set(hidden);
+                    if (show) next.delete(facet.id);
+                    else next.add(facet.id);
+                    onChange(hiddenFacetsToUiSettings(next));
+                  }}
+                  ariaLabel={t(facet.navLabelKey)}
+                />
+              </div>
+              {lockedReason ? (
+                <p
+                  id={`settings-profile-facet-${facet.viewId}-locked`}
+                  className={`${PROFILE_MUTED_TEXT_CLASS} max-w-xs text-right`}
+                >
+                  {lockedReason}
+                </p>
+              ) : null}
             </div>
           );
         })}

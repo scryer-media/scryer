@@ -6561,7 +6561,7 @@ const da: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "Globalt aktiveret",
   "settings.downloadClientRoutingEnabled": "Aktiveret",
   "settings.noDownloadClientsFound": "Ingen downloadklienter fundet.",
-  "settings.indexerRoutingScope": "Indekserens metadata for {{scope}}",
+  "settings.indexerRoutingScope": "Ruter for indeksere til {{scope}}",
   "settings.indexerRoutingCategories": "Kategorier",
   "settings.indexerRoutingGloballyEnabled": "Globalt aktiveret",
   "settings.indexerRoutingEnabled": "Aktiveret",
@@ -8372,7 +8372,7 @@ const da: LocaleDictionary = {
   "system.dbPathLabel": "DB-sti",
   "system.totalTitlesLabel": "Titler i alt",
   "system.usersLabel": "Brugere",
-  "system.facetLabel": "Facetter",
+  "system.facetLabel": "Medietyper",
   "system.recentEventSample": "Udsnit af seneste hændelser",
   "system.sourcesTitle": "Datakilder",
   "system.sourcesSupport":
@@ -10857,7 +10857,6 @@ const da: LocaleDictionary = {
     "Når en automatisk import er en Blu-ray-diskmappe, sender Scryer et fingeraftryk, lavet ud fra størrelserne på diskens videofiler, til TheDiscDB for at finde ud af, hvilken titel på disken der er filmen.",
   "setup.privacyDiscdbIsNot":
     "Der sendes ingen filnavne, stier eller andet om dit bibliotek eller disken.",
-  "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Mediestier",
   "setup.stepPlugins": "Plugins",
   "setup.stepDownloadClient": "Downloadklient",
@@ -10955,7 +10954,7 @@ const da: LocaleDictionary = {
   "setup.otherPluginsHeading": "Flere plugins",
   "setup.mediaPathsTitle": "Hvor er dine medier gemt?",
   "setup.mediaPathsDescription":
-    "Angiv de rodmapper, hvor Scryer skal organisere dine film og serier.",
+    "Angiv de rodmapper, hvor Scryer skal organisere dine medier.",
   "setup.moviesPath": "Sti til film",
   "setup.seriesPath": "Sti til serier",
   "setup.animePath": "Sti til anime",
@@ -17407,7 +17406,6 @@ const da: LocaleDictionary = {
   "settings.groups.descriptionLabel": "Beskrivelse",
   "settings.groups.allLibraries": "Alle biblioteker, også nye",
   "settings.groups.members": "Medlemmer",
-  "settings.groups.memberCount": "Medlemmer: {{count}}",
   "settings.groups.membersTitle": "Medlemmer af {{name}}",
   "settings.groups.noMembers": "Ingen medlemmer.",
   "settings.groups.membersMore": "Viser {{shown}} af {{total}} medlemmer.",
@@ -17420,7 +17418,8 @@ const da: LocaleDictionary = {
   "settings.groups.userGroups": "Grupper",
   "settings.groups.summaryApp": "App: {{permissions}}",
   "settings.groups.summaryAllLibraries": "Alle biblioteker: {{permissions}}",
-  "settings.groups.summaryLibraries": "Valgte biblioteker: {{count}}",
+  "settings.groups.summaryLibraries":
+    "Tilføjer tilladelser i valgte biblioteker ({{count}})",
   "settings.groups.summaryNone": "Ingen tilladelser",
   "settings.groups.deleteConfirm":
     "Slet {{name}}? Medlemmerne ({{count}}) mister de tilladelser, gruppen giver dem. Tilladelser på deres egne konti bevares.",
@@ -17462,7 +17461,7 @@ const da: LocaleDictionary = {
     "Når feltet er tomt, kan alle hos udbyderen logge ind.",
   "sso.callbackUrl": "Omdirigerings-URL til udbyderen",
   "sso.callbackUrlMissing":
-    "Angiv først den offentlige URL under Indstillinger → Generelt.",
+    "Angiv først den offentlige URL under Indstillinger → Sikkerhed og adgang.",
   "sso.addNewUsers": "Opret en konto ved en persons første login",
   "sso.startingGroups": "Grupper til nye konti",
   "sso.requireSecondFactor": "Kræv også Scryers anden faktor",
@@ -17536,7 +17535,7 @@ const da: LocaleDictionary = {
     "Send dette engangslink til personen. Personens næste single sign-on forbindes med denne konto.",
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED": "Single sign-on er ikke sat op.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "Single sign-on kræver den offentlige URL. Angiv den under Indstillinger → Generelt.",
+    "Single sign-on kræver den offentlige URL. Angiv den under Indstillinger → Sikkerhed og adgang.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "Angiv et udbydernavn på højst 100 tegn.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Angiv klienthemmeligheden.",
@@ -18716,6 +18715,45 @@ const da: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "Gendannelse af filnavne",
   "tvSetup.privacyDiscdbShort": "Opslag af Blu-ray-titel",
   "tvApp.shareRemoveAsk": "Fjern {{share}}?",
+  "validation.wholeNumberRange": "Indtast et heltal fra {{min}} til {{max}}.",
+  "validation.fieldRequired": "{{field}} skal udfyldes.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Angiv udstederen som en fuld https://-adresse uden brugernavn, forespørgsel eller fragment.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID":
+    "Klient-id'et er tomt eller for langt.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID":
+    "Klienthemmeligheden er ikke gyldig.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "Udbyderen angiver en adresse, som Scryer ikke kan bruge. Dens adresser skal begynde med https://.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "Udbyderens CA-certifikat kunne ikke læses.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "Udbyderen kunne ikke nås. Kontrollér adressen, og at den kører.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "Udbyderen svarede ikke i tide.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "Udbyderens certifikat blev afvist. Hvis den bruger en privat CA, skal du tilføje det certifikat.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "Udbyderen er på en privat adresse, hvilket ikke er tilladt her.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "Den seneste forespørgsel til udbyderen mislykkedes lige. Vent et øjeblik, og prøv igen.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "Udbyderen svarede med en fejl. Kontrollér adressen.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE":
+    "Udbyderens svar er for stort til at blive accepteret.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "Udbyderens svar kunne ikke læses. Kontrollér adressen.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "Udbyderens discovery-dokument er ufuldstændigt eller ugyldigt.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "Udbyderen angiver en anden udsteder-URL. Angiv udstederen præcis, som udbyderen gør.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "Udbyderen tilbyder ikke noget, som Scryer skal bruge for at logge folk ind.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "Udbyderen har ingen signeringsnøgle, som Scryer kan bruge.",
+  "sso.issuerChangeAction": "Skift udsteder",
+  "networkShares.removeTitle": "Fjern {{name}}?",
+  "networkShares.removeDescription":
+    "Scryer afbryder forbindelsen til dette share og glemmer dets konto. Filerne på sharet forbliver, som de er.",
 };
 
 export default da;

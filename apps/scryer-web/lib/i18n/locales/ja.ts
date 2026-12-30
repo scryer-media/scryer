@@ -6370,7 +6370,7 @@ const ja: LocaleDictionary = {
   "settings.downloadClientRoutingEnabled": "有効",
   "settings.noDownloadClientsFound":
     "ダウンロードクライアントが見つかりません。",
-  "settings.indexerRoutingScope": "{{scope}}のインデクサーメタデータ",
+  "settings.indexerRoutingScope": "{{scope}}のインデクサールーティング",
   "settings.indexerRoutingCategories": "カテゴリ",
   "settings.indexerRoutingGloballyEnabled": "グローバル有効",
   "settings.indexerRoutingEnabled": "有効",
@@ -8672,7 +8672,7 @@ const ja: LocaleDictionary = {
   "system.dbPathLabel": "DBパス",
   "system.totalTitlesLabel": "総タイトル数",
   "system.usersLabel": "ユーザー",
-  "system.facetLabel": "タイプ",
+  "system.facetLabel": "メディアタイプ",
   "system.recentEventSample": "最近のイベントサンプル",
   "system.sourcesTitle": "データソース",
   "system.sourcesSupport":
@@ -10731,7 +10731,6 @@ const ja: LocaleDictionary = {
     "自動インポートが Blu-ray ディスクのフォルダーである場合、Scryer はディスクの動画ファイルのサイズから作ったフィンガープリントを TheDiscDB に送信し、ディスク上のどのタイトルが本編かを調べます。",
   "setup.privacyDiscdbIsNot":
     "ファイル名、パス、ライブラリやディスクに関するその他の情報は送信しません。",
-  "setup.stepPersona": "ペルソナ",
   "setup.stepMediaPaths": "メディアパス",
   "setup.stepPlugins": "プラグイン",
   "setup.stepDownloadClient": "ダウンロードクライアント",
@@ -10830,7 +10829,7 @@ const ja: LocaleDictionary = {
   "setup.otherPluginsHeading": "その他のプラグイン",
   "setup.mediaPathsTitle": "メディアの保存場所は？",
   "setup.mediaPathsDescription":
-    "Scryerが映画とシリーズを整理するルートフォルダを設定してください。",
+    "Scryerがメディアを整理するルートフォルダを設定してください。",
   "setup.moviesPath": "映画パス",
   "setup.seriesPath": "シリーズパス",
   "setup.animePath": "アニメパス",
@@ -17423,7 +17422,6 @@ const ja: LocaleDictionary = {
   "settings.groups.allLibraries":
     "すべてのライブラリ（新しいライブラリを含む）",
   "settings.groups.members": "メンバー",
-  "settings.groups.memberCount": "メンバー: {{count}}",
   "settings.groups.membersTitle": "{{name}} のメンバー",
   "settings.groups.noMembers": "メンバーはいません。",
   "settings.groups.membersMore":
@@ -17438,7 +17436,8 @@ const ja: LocaleDictionary = {
   "settings.groups.userGroups": "グループ",
   "settings.groups.summaryApp": "アプリ: {{permissions}}",
   "settings.groups.summaryAllLibraries": "すべてのライブラリ: {{permissions}}",
-  "settings.groups.summaryLibraries": "選択したライブラリ: {{count}}",
+  "settings.groups.summaryLibraries":
+    "選択したライブラリ ({{count}}) に権限を追加します",
   "settings.groups.summaryNone": "権限なし",
   "settings.groups.deleteConfirm":
     "{{name}} を削除しますか？メンバー（{{count}} 人）はこのグループが与える権限を失います。各自のアカウントの権限はそのまま残ります。",
@@ -17480,7 +17479,8 @@ const ja: LocaleDictionary = {
   "sso.requiredGroupHint":
     "空欄の場合、プロバイダーの誰でもサインインできます。",
   "sso.callbackUrl": "プロバイダー用のリダイレクト URL",
-  "sso.callbackUrlMissing": "先に 設定 → 一般 で公開 URL を設定してください。",
+  "sso.callbackUrlMissing":
+    "先に 設定 → セキュリティとアクセス で公開 URL を設定してください。",
   "sso.addNewUsers": "初回サインイン時にアカウントを作成する",
   "sso.startingGroups": "新しいアカウントのグループ",
   "sso.requireSecondFactor": "Scryer の 2 要素認証も必須にする",
@@ -17557,7 +17557,7 @@ const ja: LocaleDictionary = {
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
     "シングルサインオンは設定されていません。",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "シングルサインオンには公開 URL が必要です。設定 → 一般 で設定してください。",
+    "シングルサインオンには公開 URL が必要です。設定 → セキュリティとアクセス で設定してください。",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "プロバイダー名は 100 文字以内で入力してください。",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED":
@@ -18770,6 +18770,46 @@ const ja: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "ファイル名の復元",
   "tvSetup.privacyDiscdbShort": "Blu-ray タイトルの照会",
   "tvApp.shareRemoveAsk": "{{share}} を削除しますか？",
+  "validation.wholeNumberRange":
+    "{{min}} から {{max}} までの整数を入力してください。",
+  "validation.fieldRequired": "{{field}}は必須です。",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "発行者は、ユーザー名、クエリ、フラグメントを含まない完全な https:// アドレスで入力してください。",
+  "error.reason.OAUTH_CLIENT_ID_INVALID":
+    "クライアント ID が空か、長すぎます。",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID":
+    "クライアントシークレットが無効です。",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "プロバイダーが示すアドレスを Scryer は使用できません。アドレスは https:// で始まる必要があります。",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "プロバイダーの CA 証明書を読み取れませんでした。",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "プロバイダーに接続できませんでした。アドレスと、稼働しているかを確認してください。",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT":
+    "プロバイダーが時間内に応答しませんでした。",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "プロバイダーの証明書が拒否されました。プライベート CA を使用している場合は、その証明書を追加してください。",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "プロバイダーがプライベートアドレスにあり、ここでは許可されていません。",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "プロバイダーへの直前のリクエストが失敗しました。しばらく待ってからもう一度お試しください。",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "プロバイダーがエラーを返しました。アドレスを確認してください。",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE": "プロバイダーの応答が大きすぎます。",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "プロバイダーの応答を読み取れませんでした。アドレスを確認してください。",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "プロバイダーのディスカバリードキュメントが不完全か無効です。",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "プロバイダーが示す発行者 URL が異なります。プロバイダーが示すとおりに発行者を入力してください。",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "Scryer のサインインに必要な機能をプロバイダーが提供していません。",
+  "error.reason.OIDC_JWKS_INVALID":
+    "Scryer が使用できる署名鍵がプロバイダーにありません。",
+  "sso.issuerChangeAction": "発行者を変更",
+  "networkShares.removeTitle": "{{name}} を削除しますか？",
+  "networkShares.removeDescription":
+    "Scryer はこの共有から切断し、アカウント情報を破棄します。共有内のファイルはそのまま残ります。",
 };
 
 export default ja;

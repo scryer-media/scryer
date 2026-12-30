@@ -6655,7 +6655,7 @@ const pl: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "Włączony globalnie",
   "settings.downloadClientRoutingEnabled": "Włączony",
   "settings.noDownloadClientsFound": "Nie znaleziono klientów pobierania.",
-  "settings.indexerRoutingScope": "Metadane indeksera dla {{scope}}",
+  "settings.indexerRoutingScope": "Kierowanie do indekserów dla {{scope}}",
   "settings.indexerRoutingCategories": "Kategorie",
   "settings.indexerRoutingGloballyEnabled": "Włączony globalnie",
   "settings.indexerRoutingEnabled": "Włączony",
@@ -10943,7 +10943,6 @@ const pl: LocaleDictionary = {
     "Gdy automatyczny import dotyczy folderu płyty Blu-ray, Scryer wysyła do TheDiscDB odcisk utworzony z rozmiarów plików wideo płyty, aby ustalić, który tytuł na płycie jest filmem.",
   "setup.privacyDiscdbIsNot":
     "Nie wysyła nazw plików, ścieżek ani niczego innego o twojej bibliotece lub płycie.",
-  "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Ścieżki mediów",
   "setup.stepPlugins": "Wtyczki",
   "setup.stepDownloadClient": "Klient pobierania",
@@ -11041,7 +11040,7 @@ const pl: LocaleDictionary = {
   "setup.otherPluginsHeading": "Więcej wtyczek",
   "setup.mediaPathsTitle": "Gdzie przechowujesz media?",
   "setup.mediaPathsDescription":
-    "Ustaw foldery główne, w których Scryer będzie porządkować twoje filmy i seriale.",
+    "Ustaw foldery główne, w których Scryer będzie porządkować twoje media.",
   "setup.moviesPath": "Ścieżka filmów",
   "setup.seriesPath": "Ścieżka seriali",
   "setup.animePath": "Ścieżka anime",
@@ -17560,7 +17559,6 @@ const pl: LocaleDictionary = {
   "settings.groups.descriptionLabel": "Opis",
   "settings.groups.allLibraries": "Wszystkie biblioteki, także nowe",
   "settings.groups.members": "Członkowie",
-  "settings.groups.memberCount": "Członkowie: {{count}}",
   "settings.groups.membersTitle": "Członkowie grupy {{name}}",
   "settings.groups.noMembers": "Brak członków.",
   "settings.groups.membersMore": "Wyświetlono {{shown}} z {{total}} członków.",
@@ -17574,7 +17572,8 @@ const pl: LocaleDictionary = {
   "settings.groups.summaryApp": "Aplikacja: {{permissions}}",
   "settings.groups.summaryAllLibraries":
     "Wszystkie biblioteki: {{permissions}}",
-  "settings.groups.summaryLibraries": "Wybrane biblioteki: {{count}}",
+  "settings.groups.summaryLibraries":
+    "Dodaje uprawnienia w wybranych bibliotekach ({{count}})",
   "settings.groups.summaryNone": "Brak uprawnień",
   "settings.groups.deleteConfirm":
     "Usunąć {{name}}? Jej członkowie ({{count}}) stracą uprawnienia, które im daje. Uprawnienia na ich własnych kontach pozostaną.",
@@ -17617,7 +17616,7 @@ const pl: LocaleDictionary = {
   "sso.requiredGroupHint": "Gdy puste, zalogować się może każdy u dostawcy.",
   "sso.callbackUrl": "URL przekierowania dla dostawcy",
   "sso.callbackUrlMissing":
-    "Najpierw ustaw publiczny URL w Ustawienia → Ogólne.",
+    "Najpierw ustaw publiczny URL w Ustawienia → Bezpieczeństwo i dostęp.",
   "sso.addNewUsers": "Twórz konto przy pierwszym logowaniu danej osoby",
   "sso.startingGroups": "Grupy dla nowych kont",
   "sso.requireSecondFactor": "Wymagaj też drugiego składnika Scryer",
@@ -17694,7 +17693,7 @@ const pl: LocaleDictionary = {
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
     "Logowanie jednokrotne nie jest skonfigurowane.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "Logowanie jednokrotne wymaga publicznego URL. Ustaw go w Ustawienia → Ogólne.",
+    "Logowanie jednokrotne wymaga publicznego URL. Ustaw go w Ustawienia → Bezpieczeństwo i dostęp.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "Podaj nazwę dostawcy o długości do 100 znaków.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Podaj sekret klienta.",
@@ -18882,6 +18881,45 @@ const pl: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "Odzyskiwanie nazw plików",
   "tvSetup.privacyDiscdbShort": "Wyszukiwanie tytułu Blu-ray",
   "tvApp.shareRemoveAsk": "Usunąć {{share}}?",
+  "validation.wholeNumberRange":
+    "Wpisz liczbę całkowitą od {{min}} do {{max}}.",
+  "validation.fieldRequired": "Pole {{field}} jest wymagane.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Podaj wystawcę jako pełny adres https://, bez nazwy użytkownika, zapytania ani fragmentu.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID":
+    "Identyfikator klienta jest pusty lub za długi.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID":
+    "Sekret klienta jest nieprawidłowy.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "Dostawca podaje adres, którego Scryer nie może użyć. Jego adresy muszą zaczynać się od https://.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "Nie udało się odczytać certyfikatu CA dostawcy.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "Nie można połączyć się z dostawcą. Sprawdź jego adres i czy działa.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "Dostawca nie odpowiedział na czas.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "Certyfikat dostawcy został odrzucony. Jeśli używa prywatnego CA, dodaj ten certyfikat.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "Dostawca ma adres prywatny, co jest tu niedozwolone.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "Ostatnie żądanie do dostawcy właśnie się nie powiodło. Odczekaj chwilę i spróbuj ponownie.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "Dostawca odpowiedział błędem. Sprawdź jego adres.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE": "Odpowiedź dostawcy jest zbyt duża.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "Nie udało się odczytać odpowiedzi dostawcy. Sprawdź jego adres.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "Dokument discovery dostawcy jest niekompletny lub nieprawidłowy.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "Dostawca podaje inny adres URL wystawcy. Wpisz wystawcę dokładnie tak, jak podaje go dostawca.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "Dostawca nie oferuje czegoś, czego Scryer potrzebuje do logowania.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "Dostawca nie ma klucza podpisu, którego Scryer mógłby użyć.",
+  "sso.issuerChangeAction": "Zmień wystawcę",
+  "networkShares.removeTitle": "Usunąć {{name}}?",
+  "networkShares.removeDescription":
+    "Scryer rozłącza się z tym udziałem i zapomina jego konto. Pliki w udziale pozostają bez zmian.",
 };
 
 export default pl;

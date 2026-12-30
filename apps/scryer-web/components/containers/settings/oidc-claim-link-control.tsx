@@ -49,7 +49,7 @@ export function OidcClaimLinkControl({
   };
 
   return (
-    <div className="space-y-2">
+    <div className="mt-3 space-y-2">
       <Button
         id={selectorId("settings-user-oidc-claim-link-create", username)}
         type="button"

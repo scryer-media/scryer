@@ -6415,7 +6415,7 @@ const fr: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "Activé globalement",
   "settings.downloadClientRoutingEnabled": "Activé",
   "settings.noDownloadClientsFound": "Aucun client de téléchargement trouvé.",
-  "settings.indexerRoutingScope": "Métadonnées de l'indexeur pour {{scope}}",
+  "settings.indexerRoutingScope": "Routage des indexeurs pour {{scope}}",
   "settings.indexerRoutingCategories": "Catégories",
   "settings.indexerRoutingGloballyEnabled": "Activé globalement",
   "settings.indexerRoutingEnabled": "Activé",
@@ -8808,7 +8808,7 @@ const fr: LocaleDictionary = {
   "system.dbPathLabel": "Chemin de la base de données",
   "system.totalTitlesLabel": "Total des titres",
   "system.usersLabel": "Utilisateurs",
-  "system.facetLabel": "Types",
+  "system.facetLabel": "Types de média",
   "system.recentEventSample": "Échantillon d'événements récents",
   "system.sourcesTitle": "Sources de données",
   "system.sourcesSupport":
@@ -10920,7 +10920,6 @@ const fr: LocaleDictionary = {
     "Lorsqu'une importation automatique est un dossier de disque Blu-ray, Scryer envoie à TheDiscDB une empreinte calculée à partir des tailles des fichiers vidéo du disque, pour savoir quel titre du disque est le film.",
   "setup.privacyDiscdbIsNot":
     "Il n'envoie ni noms de fichiers, ni chemins, ni rien d'autre sur votre bibliothèque ou le disque.",
-  "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Chemins des médias",
   "setup.stepPlugins": "Plugins",
   "setup.stepDownloadClient": "Client de téléchargement",
@@ -11019,7 +11018,7 @@ const fr: LocaleDictionary = {
   "setup.otherPluginsHeading": "Autres plugins",
   "setup.mediaPathsTitle": "Où sont stockés vos médias ?",
   "setup.mediaPathsDescription":
-    "Définissez les dossiers racine où Scryer organisera vos films et séries.",
+    "Définissez les dossiers racine où Scryer organisera vos médias.",
   "setup.moviesPath": "Chemin des films",
   "setup.seriesPath": "Chemin des séries",
   "setup.animePath": "Chemin des anime",
@@ -17792,7 +17791,6 @@ const fr: LocaleDictionary = {
   "settings.groups.allLibraries":
     "Toutes les bibliothèques, y compris les nouvelles",
   "settings.groups.members": "Membres",
-  "settings.groups.memberCount": "Membres : {{count}}",
   "settings.groups.membersTitle": "Membres de {{name}}",
   "settings.groups.noMembers": "Aucun membre.",
   "settings.groups.membersMore": "{{shown}} membres affichés sur {{total}}.",
@@ -17806,7 +17804,8 @@ const fr: LocaleDictionary = {
   "settings.groups.summaryApp": "Application : {{permissions}}",
   "settings.groups.summaryAllLibraries":
     "Toutes les bibliothèques : {{permissions}}",
-  "settings.groups.summaryLibraries": "Bibliothèques choisies : {{count}}",
+  "settings.groups.summaryLibraries":
+    "Ajoute des droits dans les bibliothèques choisies ({{count}})",
   "settings.groups.summaryNone": "Aucun droit",
   "settings.groups.deleteConfirm":
     "Supprimer {{name}} ? Ses membres ({{count}}) perdent les droits qu’il leur donne. Les droits de leurs propres comptes sont conservés.",
@@ -17850,7 +17849,7 @@ const fr: LocaleDictionary = {
     "Si vide, toute personne du fournisseur peut se connecter.",
   "sso.callbackUrl": "URL de redirection pour le fournisseur",
   "sso.callbackUrlMissing":
-    "Définissez d'abord l'URL publique dans Paramètres → Général.",
+    "Définissez d'abord l'URL publique dans Paramètres → Sécurité et accès.",
   "sso.addNewUsers":
     "Créer un compte lors de la première connexion d'une personne",
   "sso.startingGroups": "Groupes des nouveaux comptes",
@@ -17928,7 +17927,7 @@ const fr: LocaleDictionary = {
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
     "L'authentification unique n'est pas configurée.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "L'authentification unique nécessite l'URL publique. Définissez-la dans Paramètres → Général.",
+    "L'authentification unique nécessite l'URL publique. Définissez-la dans Paramètres → Sécurité et accès.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "Saisissez un nom de fournisseur de 100 caractères au plus.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Saisissez le secret client.",
@@ -19151,6 +19150,47 @@ const fr: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "Récupération des noms de fichiers",
   "tvSetup.privacyDiscdbShort": "Recherche du titre d'un Blu-ray",
   "tvApp.shareRemoveAsk": "Retirer {{share}} ?",
+  "validation.wholeNumberRange":
+    "Saisissez un nombre entier de {{min}} à {{max}}.",
+  "validation.fieldRequired": "{{field}} est obligatoire.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Saisissez l'émetteur sous forme d'adresse https:// complète, sans nom d'utilisateur, requête ni fragment.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID":
+    "L'identifiant client est vide ou trop long.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID":
+    "Le secret client n'est pas valide.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "Le fournisseur indique une adresse que Scryer ne peut pas utiliser. Ses adresses doivent commencer par https://.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "Le certificat d'AC du fournisseur n'a pas pu être lu.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "Le fournisseur est injoignable. Vérifiez son adresse et qu'il fonctionne.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT":
+    "Le fournisseur n'a pas répondu à temps.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "Le certificat du fournisseur a été refusé. S'il utilise une AC privée, ajoutez son certificat.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "Le fournisseur se trouve à une adresse privée, ce qui n'est pas autorisé ici.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "La dernière requête au fournisseur vient d'échouer. Patientez un instant puis réessayez.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "Le fournisseur a répondu par une erreur. Vérifiez son adresse.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE":
+    "La réponse du fournisseur est trop volumineuse.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "La réponse du fournisseur n'a pas pu être lue. Vérifiez son adresse.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "Le document de découverte du fournisseur est incomplet ou non valide.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "Le fournisseur indique une autre URL d'émetteur. Saisissez l'émetteur exactement comme le fournisseur le donne.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "Le fournisseur ne propose pas un élément dont Scryer a besoin pour la connexion.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "Le fournisseur n'a aucune clé de signature utilisable par Scryer.",
+  "sso.issuerChangeAction": "Changer l'émetteur",
+  "networkShares.removeTitle": "Supprimer {{name}} ?",
+  "networkShares.removeDescription":
+    "Scryer se déconnecte de ce partage et oublie son compte. Les fichiers du partage restent tels quels.",
 };
 
 export default fr;

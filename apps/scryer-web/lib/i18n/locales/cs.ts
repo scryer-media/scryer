@@ -3383,7 +3383,7 @@ const cs: LocaleDictionary = {
   "settings.downloadClientRoutingEnabled": "Zapnuto",
   "settings.noDownloadClientsFound":
     "Nebyli nalezeni žádní klienti pro stahování.",
-  "settings.indexerRoutingScope": "Metadata indexeru pro {{scope}}",
+  "settings.indexerRoutingScope": "Směrování indexerů pro {{scope}}",
   "settings.indexerRoutingCategories": "Kategorie",
   "settings.indexerRoutingGloballyEnabled": "Globálně zapnuto",
   "settings.indexerRoutingEnabled": "Zapnuto",
@@ -5422,7 +5422,7 @@ const cs: LocaleDictionary = {
   "system.dbPathLabel": "Cesta k DB",
   "system.totalTitlesLabel": "Celkem titulů",
   "system.usersLabel": "Uživatelé",
-  "system.facetLabel": "Oblasti",
+  "system.facetLabel": "Typy médií",
   "system.recentEventSample": "Ukázka nedávných událostí",
   "system.sourcesTitle": "Zdroje dat",
   "system.sourcesSupport":
@@ -7778,7 +7778,6 @@ const cs: LocaleDictionary = {
     "Když je automatický import složka disku Blu-ray, Scryer odešle službě TheDiscDB otisk vytvořený z velikostí videosouborů disku, aby zjistil, který titul na disku je film.",
   "setup.privacyDiscdbIsNot":
     "Neodesílá názvy souborů, cesty ani nic dalšího o vaší knihovně nebo disku.",
-  "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Mediální cesty",
   "setup.stepPlugins": "Pluginy",
   "setup.stepDownloadClient": "Klient pro stahování",
@@ -7862,7 +7861,7 @@ const cs: LocaleDictionary = {
   "setup.otherPluginsHeading": "Další pluginy",
   "setup.mediaPathsTitle": "Kde jsou uložena vaše média?",
   "setup.mediaPathsDescription":
-    "Nastavte kořenové složky, ve kterých Scryer bude organizovat vaše filmy a seriály.",
+    "Nastavte kořenové složky, ve kterých Scryer bude organizovat vaše média.",
   "setup.moviesPath": "Cesta k filmům",
   "setup.seriesPath": "Cesta k seriálům",
   "setup.animePath": "Cesta k anime",
@@ -17213,7 +17212,6 @@ const cs: LocaleDictionary = {
   "settings.groups.descriptionLabel": "Popis",
   "settings.groups.allLibraries": "Všechny knihovny, včetně nových",
   "settings.groups.members": "Členové",
-  "settings.groups.memberCount": "Členové: {{count}}",
   "settings.groups.membersTitle": "Členové skupiny {{name}}",
   "settings.groups.noMembers": "Žádní členové.",
   "settings.groups.membersMore": "Zobrazeno {{shown}} z {{total}} členů.",
@@ -17226,7 +17224,8 @@ const cs: LocaleDictionary = {
   "settings.groups.userGroups": "Skupiny",
   "settings.groups.summaryApp": "Aplikace: {{permissions}}",
   "settings.groups.summaryAllLibraries": "Všechny knihovny: {{permissions}}",
-  "settings.groups.summaryLibraries": "Vybrané knihovny: {{count}}",
+  "settings.groups.summaryLibraries":
+    "Přidává oprávnění ve vybraných knihovnách ({{count}})",
   "settings.groups.summaryNone": "Žádná oprávnění",
   "settings.groups.deleteConfirm":
     "Smazat {{name}}? Její členové ({{count}}) přijdou o oprávnění, která jim dává. Oprávnění na jejich vlastních účtech zůstanou.",
@@ -17269,7 +17268,7 @@ const cs: LocaleDictionary = {
     "Když je prázdné, může se přihlásit kdokoli u poskytovatele.",
   "sso.callbackUrl": "URL přesměrování pro poskytovatele",
   "sso.callbackUrlMissing":
-    "Nejprve nastavte veřejnou URL v Nastavení → Obecné.",
+    "Nejprve nastavte veřejnou URL v Nastavení → Zabezpečení a přístup.",
   "sso.addNewUsers": "Vytvořit účet při prvním přihlášení dané osoby",
   "sso.startingGroups": "Skupiny pro nové účty",
   "sso.requireSecondFactor": "Vyžadovat také druhý faktor Scryeru",
@@ -17344,7 +17343,7 @@ const cs: LocaleDictionary = {
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
     "Jednotné přihlášení není nastaveno.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "Jednotné přihlášení potřebuje veřejnou URL. Nastavte ji v Nastavení → Obecné.",
+    "Jednotné přihlášení potřebuje veřejnou URL. Nastavte ji v Nastavení → Zabezpečení a přístup.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "Zadejte název poskytovatele o délce nejvýše 100 znaků.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Zadejte tajný klíč klienta.",
@@ -18512,6 +18511,44 @@ const cs: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "Obnova názvů souborů",
   "tvSetup.privacyDiscdbShort": "Vyhledání titulu na Blu-ray",
   "tvApp.shareRemoveAsk": "Odebrat {{share}}?",
+  "validation.wholeNumberRange": "Zadejte celé číslo od {{min}} do {{max}}.",
+  "validation.fieldRequired": "Pole {{field}} je povinné.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Zadejte vydavatele jako úplnou adresu https://, bez uživatelského jména, dotazu nebo fragmentu.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID":
+    "ID klienta je prázdné nebo příliš dlouhé.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID": "Tajný klíč klienta není platný.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "Poskytovatel uvádí adresu, kterou Scryer nemůže použít. Jeho adresy musí začínat https://.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "Certifikát CA poskytovatele se nepodařilo přečíst.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "K poskytovateli se nelze připojit. Zkontrolujte jeho adresu a zda běží.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "Poskytovatel neodpověděl včas.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "Certifikát poskytovatele byl odmítnut. Pokud používá soukromou CA, přidejte její certifikát.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "Poskytovatel je na soukromé adrese, což zde není povoleno.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "Poslední požadavek na poskytovatele právě selhal. Chvíli počkejte a zkuste to znovu.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "Poskytovatel odpověděl chybou. Zkontrolujte jeho adresu.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE":
+    "Odpověď poskytovatele je příliš velká.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "Odpověď poskytovatele se nepodařilo přečíst. Zkontrolujte jeho adresu.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "Dokument discovery poskytovatele je neúplný nebo neplatný.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "Poskytovatel uvádí jinou adresu URL vydavatele. Zadejte vydavatele přesně tak, jak jej uvádí poskytovatel.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "Poskytovatel nenabízí něco, co Scryer potřebuje k přihlašování.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "Poskytovatel nemá žádný podpisový klíč, který by Scryer mohl použít.",
+  "sso.issuerChangeAction": "Změnit vydavatele",
+  "networkShares.removeTitle": "Odebrat {{name}}?",
+  "networkShares.removeDescription":
+    "Scryer se od této sdílené složky odpojí a zapomene její účet. Soubory ve sdílené složce zůstanou beze změny.",
 };
 
 export default cs;

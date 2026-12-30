@@ -1,9 +1,10 @@
-import type * as React from "react";
+import * as React from "react";
 import type { Translate } from "@/components/root/types";
 import { useTranslate } from "@/lib/context/translate-context";
 import { ChevronDown } from "lucide-react";
 
 import { MultiSelectOptionList } from "@/components/ui/multi-select-dropdown";
+import { ScrollEdgeFades } from "@/components/views/media-content/catalog-filters-panel";
 import {
   Popover,
   PopoverContent,
@@ -192,6 +193,27 @@ function PermissionDropdownTrigger({
   );
 }
 
+/** A picker's list. Its edge fades while there is more to scroll to, which a
+ *  phone shows no scrollbar for. */
+function PermissionListScroller({ children }: { children: React.ReactNode }) {
+  const scrollRef = React.useRef<HTMLDivElement>(null);
+  return (
+    <div className="relative">
+      <div
+        ref={scrollRef}
+        className="flex max-h-80 flex-col gap-3 overflow-y-auto"
+      >
+        {children}
+      </div>
+      <ScrollEdgeFades
+        scrollRef={scrollRef}
+        ground="var(--popover)"
+        className="h-10"
+      />
+    </div>
+  );
+}
+
 function AppPermissionDropdown({
   permissions,
   selected,
@@ -229,38 +251,42 @@ function AppPermissionDropdown({
         align="start"
         className="w-max min-w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)] p-2"
       >
-        <MultiSelectOptionList
-          groups={[
-            {
-              options: options.map((permission) => ({
-                ...permission,
-                id: idPrefix
-                  ? `${idPrefix}-app-${permissionIdToken(permission.value)}`
-                  : undefined,
-              })),
-            },
-          ]}
-          selectedValues={selected}
-          onSelectedValuesChange={onChange}
-          allOption={
-            showSelectAll
-              ? {
-                  id: idPrefix ? `${idPrefix}-app-select-all` : undefined,
-                  label: t(
-                    allSelected
-                      ? "permissions.unselectAll"
-                      : "permissions.selectAll",
-                  ),
-                  selected: allSelected,
-                  onSelect: () => onChange(allSelected ? [] : allPermissions),
-                }
-              : undefined
-          }
-          allOptionClassName="mb-1 rounded-b-none border-b border-[var(--scry-line2)] pb-2"
-          disabled={disabled}
-          optionClassName="min-w-max"
-          optionLabelClassName="whitespace-nowrap"
-        />
+        <PermissionListScroller>
+          <MultiSelectOptionList
+            className="overflow-visible"
+            maxHeightClassName=""
+            groups={[
+              {
+                options: options.map((permission) => ({
+                  ...permission,
+                  id: idPrefix
+                    ? `${idPrefix}-app-${permissionIdToken(permission.value)}`
+                    : undefined,
+                })),
+              },
+            ]}
+            selectedValues={selected}
+            onSelectedValuesChange={onChange}
+            allOption={
+              showSelectAll
+                ? {
+                    id: idPrefix ? `${idPrefix}-app-select-all` : undefined,
+                    label: t(
+                      allSelected
+                        ? "permissions.unselectAll"
+                        : "permissions.selectAll",
+                    ),
+                    selected: allSelected,
+                    onSelect: () => onChange(allSelected ? [] : allPermissions),
+                  }
+                : undefined
+            }
+            allOptionClassName="mb-1 rounded-b-none border-b border-[var(--scry-line2)] pb-2"
+            disabled={disabled}
+            optionClassName="min-w-max"
+            optionLabelClassName="whitespace-nowrap"
+          />
+        </PermissionListScroller>
       </PopoverContent>
     </Popover>
   );
@@ -318,7 +344,7 @@ function FacetPermissionDropdown({
         align="start"
         className="w-max min-w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)] p-2"
       >
-        <div className="flex max-h-80 flex-col gap-3 overflow-y-auto">
+        <PermissionListScroller>
           {showSelectAll ? (
             <MultiSelectOptionList
               groups={[]}
@@ -403,7 +429,7 @@ function FacetPermissionDropdown({
               </div>
             );
           })}
-        </div>
+        </PermissionListScroller>
       </PopoverContent>
     </Popover>
   );
@@ -433,30 +459,34 @@ export function PermissionDropdowns({
   onLibraryChange: (changes: LibraryPermissionDrafts) => void;
 }) {
   const t = useTranslate();
+  // The columns follow the room the pickers have, not the window: a table row
+  // or a dialog is far narrower, and a trigger must fit its count.
   return (
-    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
-      <AppPermissionDropdown
-        permissions={appPermissions}
-        selected={selectedAppPermissions}
-        disabled={disabled}
-        showSelectAll={showSelectAll}
-        idPrefix={idPrefix}
-        onChange={onAppChange}
-      />
-      {FACETS.map((facet) => (
-        <FacetPermissionDropdown
-          key={facet}
-          facet={facet}
-          label={facetLabel(facet, t)}
-          libraries={libraries}
-          permissions={libraryPermissions}
-          selectedByLibrary={selectedLibraryPermissions}
+    <div className="@container">
+      <div className="grid grid-cols-1 gap-2 @sm:grid-cols-2 @4xl:grid-cols-4">
+        <AppPermissionDropdown
+          permissions={appPermissions}
+          selected={selectedAppPermissions}
           disabled={disabled}
           showSelectAll={showSelectAll}
           idPrefix={idPrefix}
-          onLibraryChange={onLibraryChange}
+          onChange={onAppChange}
         />
-      ))}
+        {FACETS.map((facet) => (
+          <FacetPermissionDropdown
+            key={facet}
+            facet={facet}
+            label={facetLabel(facet, t)}
+            libraries={libraries}
+            permissions={libraryPermissions}
+            selectedByLibrary={selectedLibraryPermissions}
+            disabled={disabled}
+            showSelectAll={showSelectAll}
+            idPrefix={idPrefix}
+            onLibraryChange={onLibraryChange}
+          />
+        ))}
+      </div>
     </div>
   );
 }
@@ -494,36 +524,43 @@ export function AllLibrariesPermissionDropdown({
         align="start"
         className="w-max min-w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)] p-2"
       >
-        <MultiSelectOptionList
-          groups={[
-            {
-              options: options.map((permission) => {
-                const shadowSource = libraryPermissionShadowSource(
-                  selected,
-                  permission.value,
-                );
-                return {
-                  ...permission,
-                  id: idPrefix
-                    ? `${idPrefix}-all-libraries-${permissionIdToken(permission.value)}`
-                    : undefined,
-                  disabled: shadowSource !== null,
-                  title: shadowTitle(shadowSource, t),
-                };
-              }),
-            },
-          ]}
-          selectedValues={effectiveSelected}
-          onSelectedValuesChange={(next) => {
-            const permission = changedPermissionValue(effectiveSelected, next);
-            if (permission) {
-              onChange(togglePermissionValue(selected, permission));
-            }
-          }}
-          disabled={disabled}
-          optionClassName="min-w-max"
-          optionLabelClassName="whitespace-nowrap"
-        />
+        <PermissionListScroller>
+          <MultiSelectOptionList
+            className="overflow-visible"
+            maxHeightClassName=""
+            groups={[
+              {
+                options: options.map((permission) => {
+                  const shadowSource = libraryPermissionShadowSource(
+                    selected,
+                    permission.value,
+                  );
+                  return {
+                    ...permission,
+                    id: idPrefix
+                      ? `${idPrefix}-all-libraries-${permissionIdToken(permission.value)}`
+                      : undefined,
+                    disabled: shadowSource !== null,
+                    title: shadowTitle(shadowSource, t),
+                  };
+                }),
+              },
+            ]}
+            selectedValues={effectiveSelected}
+            onSelectedValuesChange={(next) => {
+              const permission = changedPermissionValue(
+                effectiveSelected,
+                next,
+              );
+              if (permission) {
+                onChange(togglePermissionValue(selected, permission));
+              }
+            }}
+            disabled={disabled}
+            optionClassName="min-w-max"
+            optionLabelClassName="whitespace-nowrap"
+          />
+        </PermissionListScroller>
       </PopoverContent>
     </Popover>
   );

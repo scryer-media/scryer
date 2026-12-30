@@ -153,6 +153,15 @@ export function ApiKeysPanel({
     null,
   );
   const [status, setStatus] = useState<string | null>(null);
+  const statusRef = useRef<HTMLDivElement>(null);
+  // Every status here is a refusal or a failure, and the panel is longer than
+  // a phone's screen, so it is brought into view.
+  const revealStatus = useCallback(() => {
+    statusRef.current?.scrollIntoView({ block: "nearest" });
+  }, []);
+  useEffect(() => {
+    if (status) revealStatus();
+  }, [revealStatus, status]);
   const [mfaOpen, setMfaOpen] = useState(false);
   const [mfaCode, setMfaCode] = useState("");
   const [mfaBusy, setMfaBusy] = useState(false);
@@ -280,6 +289,8 @@ export function ApiKeysPanel({
     }
     if (!draftGivesAnything(draft)) {
       setStatus(t("apiKeys.permissions.chooseSome"));
+      // The same refusal twice changes nothing on the page.
+      revealStatus();
       return;
     }
     setBusy(true);
@@ -330,7 +341,18 @@ export function ApiKeysPanel({
     } finally {
       setBusy(false);
     }
-  }, [busy, client, draft, expiry, label, load, mcpAccess, requestMfa, t]);
+  }, [
+    busy,
+    client,
+    draft,
+    expiry,
+    label,
+    load,
+    mcpAccess,
+    requestMfa,
+    revealStatus,
+    t,
+  ]);
 
   const saveAccess = useCallback(async () => {
     if (!accessEdit || savingAccess) return;
@@ -338,6 +360,8 @@ export function ApiKeysPanel({
       accessEdit.key.accessKind === "LIMITED" || accessEdit.limit;
     if (limiting && !draftGivesAnything(accessEdit.draft)) {
       setStatus(t("apiKeys.permissions.chooseSome"));
+      // The same refusal twice changes nothing on the page.
+      revealStatus();
       return;
     }
     setSavingAccess(true);
@@ -376,7 +400,7 @@ export function ApiKeysPanel({
     } finally {
       setSavingAccess(false);
     }
-  }, [accessEdit, client, load, requestMfa, savingAccess, t]);
+  }, [accessEdit, client, load, requestMfa, revealStatus, savingAccess, t]);
 
   const copyRevealedKey = useCallback(async () => {
     if (!revealed) {
@@ -422,13 +446,20 @@ export function ApiKeysPanel({
     [client, load, t],
   );
 
-  const editKeyAccess = (key: ApiKeySummary) =>
+  const editKeyAccess = (key: ApiKeySummary) => {
+    setStatus(null);
     setAccessEdit({
       key,
       limit: false,
       draft: draftFromApiKey(key),
       mcpAccess: key.mcpAccess,
     });
+  };
+
+  const closeAccessEdit = () => {
+    setStatus(null);
+    setAccessEdit(null);
+  };
 
   const itemMenu = useItemMenu();
   const menuGesture = useRecordMenuGesture({
@@ -462,6 +493,17 @@ export function ApiKeysPanel({
             ],
     }),
   });
+
+  const statusNote = status ? (
+    <div
+      ref={statusRef}
+      id="settings-profile-api-key-status"
+      role="alert"
+      className="scroll-my-24 rounded-[10px] border border-[var(--scry-danger-border)] bg-[var(--scry-danger-bg)] px-3 py-2 text-sm text-[var(--scry-danger-text)]"
+    >
+      {status}
+    </div>
+  ) : null;
 
   return (
     <>
@@ -516,14 +558,7 @@ export function ApiKeysPanel({
           </div>
         </div>
 
-        {status ? (
-          <div
-            role="status"
-            className="rounded-[10px] border border-[var(--scry-border2)] bg-[var(--scry-inset)] px-3 py-2 text-sm text-[var(--scry-muted2)]"
-          >
-            {status}
-          </div>
-        ) : null}
+        {accessEdit ? null : statusNote}
 
         {revealed ? (
           <div className="space-y-3 rounded-[12px] border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] p-4">
@@ -715,7 +750,7 @@ export function ApiKeysPanel({
                         <dt className="text-[var(--scry-muted3)]">
                           {t("apiKeys.ui.Actor")}
                         </dt>
-                        <dd className="truncate font-[family-name:var(--font-code)] text-[var(--scry-ink2)]">
+                        <dd className="break-words font-[family-name:var(--font-code)] text-[var(--scry-ink2)]">
                           {key.actor}
                         </dd>
                       </div>
@@ -794,7 +829,7 @@ export function ApiKeysPanel({
       <Dialog
         open={accessEdit !== null}
         onOpenChange={(open) => {
-          if (!open && !savingAccess) setAccessEdit(null);
+          if (!open && !savingAccess) closeAccessEdit();
         }}
       >
         <DialogContent className="sm:max-w-3xl">
@@ -854,12 +889,13 @@ export function ApiKeysPanel({
               )}
             </div>
           ) : null}
+          {statusNote}
           <DialogFooter>
             <Button
               type="button"
               variant="outline"
               disabled={savingAccess}
-              onClick={() => setAccessEdit(null)}
+              onClick={closeAccessEdit}
             >
               {t("label.cancel")}
             </Button>

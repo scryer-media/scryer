@@ -419,8 +419,8 @@ impl AppUseCase {
             changed.push(rule);
         }
         installation.auto_update = auto_update;
+        // `last_updated` says when the pack itself changed, so it stays.
         installation.revision += 1;
-        installation.last_updated = Utc::now();
         let engine = if changed.is_empty() {
             None
         } else {

@@ -25,6 +25,7 @@ import { getSubtitleLanguage } from "@/lib/constants/subtitle-languages";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
+import { isWholeNumberInRange } from "@/lib/utils/whole-number-range";
 
 /** A plugin a block of settings needs, and how its install is going. */
 export type RequiredPluginState = {
@@ -101,26 +102,51 @@ function BlurIntegerInput({
   onCommit: (v: number) => void;
   disabled?: boolean;
   min?: number;
+  /** With a limit, the range is shown and a number outside it is refused. */
   max?: number;
 }) {
+  const t = useTranslate();
   const [local, setLocal] = React.useState(String(value));
+  const [refused, setRefused] = React.useState(false);
   React.useEffect(() => {
     setLocal(String(value));
+    setRefused(false);
   }, [value]);
-  return (
+  const input = (
     <Input
       id={id}
       {...integerInputProps}
       value={local}
-      onChange={(e) => setLocal(sanitizeDigits(e.target.value))}
+      aria-invalid={refused || undefined}
+      aria-describedby={max == null ? undefined : `${id}-range`}
+      onChange={(e) => {
+        setLocal(sanitizeDigits(e.target.value));
+        setRefused(false);
+      }}
       onBlur={() => {
-        let parsed = local === "" ? min : Number(local);
-        parsed = Math.max(min, max == null ? parsed : Math.min(max, parsed));
+        if (max != null && !isWholeNumberInRange(local, min, max)) {
+          setRefused(true);
+          return;
+        }
+        const parsed = Math.max(min, local === "" ? min : Number(local));
         setLocal(String(parsed));
         if (parsed !== value) onCommit(parsed);
       }}
       disabled={disabled}
     />
+  );
+  if (max == null) return input;
+  return (
+    <>
+      {input}
+      <p
+        id={`${id}-range`}
+        role={refused ? "alert" : undefined}
+        className={`text-xs ${refused ? "text-[var(--scry-danger-text)]" : SUBTITLES_MUTED_CLASS}`}
+      >
+        {t("validation.wholeNumberRange", { min, max })}
+      </p>
+    </>
   );
 }
 
@@ -593,9 +619,8 @@ export function SettingsSubtitlesSection({
               <BlurIntegerInput
                 id="settings-subtitles-upgrade-window-days"
                 value={settings.upgradeWindowDays}
-                onCommit={(v) =>
-                  update({ upgradeWindowDays: Math.min(30, Math.max(1, v)) })
-                }
+                onCommit={(v) => update({ upgradeWindowDays: v })}
+                min={1}
                 max={30}
                 disabled={disabled}
               />

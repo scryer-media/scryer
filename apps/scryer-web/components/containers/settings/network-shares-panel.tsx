@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useClient } from "urql";
+import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Panel } from "@/components/common/panel";
 import { Button } from "@/components/ui/button";
 import { CheckboxField } from "@/components/ui/checkbox";
@@ -63,6 +64,11 @@ const EMPTY_DRAFT: Draft = {
   requireEncryption: false,
 };
 
+/** A share the way its server is usually written down. */
+function shareName({ host, port, share }: NetworkShare) {
+  return `//${host}${port === 445 ? "" : `:${port}`}/${share}`;
+}
+
 /**
  * The shares on other computers that Scryer connects to itself. A share's
  * files appear under its path, where a library or download folder may be put.
@@ -77,6 +83,9 @@ export function NetworkSharesPanel() {
   const [shares, setShares] = React.useState<NetworkShare[] | null>(null);
   const [draft, setDraft] = React.useState<Draft | null>(null);
   const [adding, setAdding] = React.useState(false);
+  const [pendingRemove, setPendingRemove] = React.useState<NetworkShare | null>(
+    null,
+  );
   const [busy, setBusy] = React.useState<string | null>(null);
   const [space, setSpace] = React.useState<Record<string, ShareSpace>>({});
   const [error, setError] = React.useState<string | null>(null);
@@ -148,7 +157,9 @@ export function NetworkSharesPanel() {
       if (result.error || !result.data) throw result.error;
       const changed = result.data.updateNetworkShareAccount;
       setShares((list) =>
-        (list ?? []).map((share) => (share.id === changed.id ? changed : share)),
+        (list ?? []).map((share) =>
+          share.id === changed.id ? changed : share,
+        ),
       );
       setDraft(null);
     });
@@ -206,9 +217,11 @@ export function NetworkSharesPanel() {
           <p role="status">{t("label.loading")}</p>
         )
       ) : shares.length === 0 ? (
-        <p className="text-sm text-[var(--scry-muted)]">
-          {t("networkShares.empty")}
-        </p>
+        adding ? null : (
+          <p className="text-sm text-[var(--scry-muted)]">
+            {t("networkShares.empty")}
+          </p>
+        )
       ) : (
         <ul className="space-y-2">
           {shares.map((share) => {
@@ -223,7 +236,7 @@ export function NetworkSharesPanel() {
               >
                 <div className="min-w-0 space-y-1">
                   <p className="truncate text-sm font-medium text-[var(--scry-ink)]">
-                    {`//${share.host}${share.port === 445 ? "" : `:${share.port}`}/${share.share}`}
+                    {shareName(share)}
                   </p>
                   <p className="truncate font-mono text-xs text-[var(--scry-muted)]">
                     {share.root}
@@ -282,7 +295,7 @@ export function NetworkSharesPanel() {
                     size="sm"
                     variant="outline"
                     disabled={busy != null}
-                    onClick={() => void remove(share)}
+                    onClick={() => setPendingRemove(share)}
                   >
                     {t("label.remove")}
                   </Button>
@@ -401,11 +414,7 @@ export function NetworkSharesPanel() {
           />
           <div className="flex flex-wrap gap-3">
             <Button type="submit" disabled={busy != null}>
-              {t(
-                busy === "save"
-                  ? "networkShares.checking"
-                  : "label.save",
-              )}
+              {t(busy === "save" ? "networkShares.checking" : "label.save")}
             </Button>
             <Button
               type="button"
@@ -435,6 +444,25 @@ export function NetworkSharesPanel() {
           {error}
         </p>
       ) : null}
+      <ConfirmDialog
+        open={pendingRemove !== null}
+        title={
+          pendingRemove
+            ? t("networkShares.removeTitle", { name: shareName(pendingRemove) })
+            : ""
+        }
+        description={t("networkShares.removeDescription")}
+        confirmLabel={t("label.remove")}
+        cancelLabel={t("label.cancel")}
+        isBusy={busy != null}
+        onConfirm={async () => {
+          if (!pendingRemove) return;
+          // A refusal is shown in the panel, so the question closes either way.
+          await remove(pendingRemove);
+          setPendingRemove(null);
+        }}
+        onCancel={() => setPendingRemove(null)}
+      />
     </Panel>
   );
 }

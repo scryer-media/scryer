@@ -6285,7 +6285,7 @@ const nl: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "Globaal ingeschakeld",
   "settings.downloadClientRoutingEnabled": "Ingeschakeld",
   "settings.noDownloadClientsFound": "Geen downloadclients gevonden.",
-  "settings.indexerRoutingScope": "Indexermetadata voor {{scope}}",
+  "settings.indexerRoutingScope": "Indexer-routing voor {{scope}}",
   "settings.indexerRoutingCategories": "Categorieën",
   "settings.indexerRoutingGloballyEnabled": "Globaal ingeschakeld",
   "settings.indexerRoutingEnabled": "Ingeschakeld",
@@ -8601,7 +8601,7 @@ const nl: LocaleDictionary = {
   "system.dbPathLabel": "DB-pad",
   "system.totalTitlesLabel": "Totaal titels",
   "system.usersLabel": "Gebruikers",
-  "system.facetLabel": "Facetten",
+  "system.facetLabel": "Mediatypen",
   "system.recentEventSample": "Recente gebeurtenisvoorbeeld",
   "system.sourcesTitle": "Gegevensbronnen",
   "system.sourcesSupport":
@@ -10766,7 +10766,6 @@ const nl: LocaleDictionary = {
     "Wanneer een automatische import een Blu-ray-schijfmap is, stuurt Scryer een vingerafdruk op basis van de groottes van de videobestanden van de schijf naar TheDiscDB, om te bepalen welke titel op de schijf de film is.",
   "setup.privacyDiscdbIsNot":
     "Er worden geen bestandsnamen, paden of andere gegevens over je bibliotheek of de schijf verstuurd.",
-  "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Mediapaden",
   "setup.stepPlugins": "Plugins",
   "setup.stepDownloadClient": "Downloadclient",
@@ -10864,7 +10863,7 @@ const nl: LocaleDictionary = {
   "setup.otherPluginsHeading": "Meer plugins",
   "setup.mediaPathsTitle": "Waar staat je media?",
   "setup.mediaPathsDescription":
-    "Stel de rootmappen in waar Scryer je films en series organiseert.",
+    "Stel de rootmappen in waar Scryer je media organiseert.",
   "setup.moviesPath": "Filmpad",
   "setup.seriesPath": "Seriepad",
   "setup.animePath": "Animepad",
@@ -17503,7 +17502,6 @@ const nl: LocaleDictionary = {
   "settings.groups.descriptionLabel": "Beschrijving",
   "settings.groups.allLibraries": "Alle bibliotheken, ook nieuwe",
   "settings.groups.members": "Leden",
-  "settings.groups.memberCount": "Leden: {{count}}",
   "settings.groups.membersTitle": "Leden van {{name}}",
   "settings.groups.noMembers": "Geen leden.",
   "settings.groups.membersMore": "{{shown}} van {{total}} leden weergegeven.",
@@ -17516,7 +17514,8 @@ const nl: LocaleDictionary = {
   "settings.groups.userGroups": "Groepen",
   "settings.groups.summaryApp": "App: {{permissions}}",
   "settings.groups.summaryAllLibraries": "Alle bibliotheken: {{permissions}}",
-  "settings.groups.summaryLibraries": "Gekozen bibliotheken: {{count}}",
+  "settings.groups.summaryLibraries":
+    "Voegt rechten toe in gekozen bibliotheken ({{count}})",
   "settings.groups.summaryNone": "Geen rechten",
   "settings.groups.deleteConfirm":
     "{{name}} verwijderen? De leden ({{count}}) verliezen de rechten die deze groep hun geeft. Rechten op hun eigen accounts blijven.",
@@ -17559,7 +17558,7 @@ const nl: LocaleDictionary = {
     "Als dit leeg is, kan iedereen bij de provider aanmelden.",
   "sso.callbackUrl": "Omleidings-URL voor de provider",
   "sso.callbackUrlMissing":
-    "Stel eerst de openbare URL in via Instellingen → Algemeen.",
+    "Stel eerst de openbare URL in via Instellingen → Beveiliging & toegang.",
   "sso.addNewUsers": "Een account aanmaken bij iemands eerste aanmelding",
   "sso.startingGroups": "Groepen voor nieuwe accounts",
   "sso.requireSecondFactor": "Ook de tweede factor van Scryer vereisen",
@@ -17635,7 +17634,7 @@ const nl: LocaleDictionary = {
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
     "Single sign-on is niet ingesteld.",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "Single sign-on heeft de openbare URL nodig. Stel die in via Instellingen → Algemeen.",
+    "Single sign-on heeft de openbare URL nodig. Stel die in via Instellingen → Beveiliging & toegang.",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "Voer een providernaam in van maximaal 100 tekens.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Voer het clientgeheim in.",
@@ -18837,6 +18836,45 @@ const nl: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "Bestandsnamen herstellen",
   "tvSetup.privacyDiscdbShort": "Blu-ray-titel opzoeken",
   "tvApp.shareRemoveAsk": "{{share}} verwijderen?",
+  "validation.wholeNumberRange":
+    "Voer een geheel getal in van {{min}} tot {{max}}.",
+  "validation.fieldRequired": "{{field}} is verplicht.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Voer de issuer in als volledig https://-adres, zonder gebruikersnaam, query of fragment.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID": "De client-ID is leeg of te lang.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID":
+    "Het clientgeheim is niet geldig.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "De provider noemt een adres dat Scryer niet kan gebruiken. De adressen moeten met https:// beginnen.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "Het CA-certificaat van de provider kon niet worden gelezen.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "De provider is niet bereikbaar. Controleer het adres en of hij draait.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "De provider antwoordde niet op tijd.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "Het certificaat van de provider is geweigerd. Gebruikt hij een eigen CA, voeg dat certificaat dan toe.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "De provider staat op een privéadres, wat hier niet is toegestaan.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "Het laatste verzoek aan de provider is net mislukt. Wacht even en probeer het opnieuw.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "De provider antwoordde met een fout. Controleer het adres.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE":
+    "Het antwoord van de provider is te groot.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "Het antwoord van de provider kon niet worden gelezen. Controleer het adres.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "Het discovery-document van de provider is onvolledig of ongeldig.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "De provider noemt een andere issuer-URL. Voer de issuer precies in zoals de provider die opgeeft.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "De provider biedt iets niet aan dat Scryer nodig heeft om mensen aan te melden.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "De provider heeft geen ondertekeningssleutel die Scryer kan gebruiken.",
+  "sso.issuerChangeAction": "Issuer wijzigen",
+  "networkShares.removeTitle": "{{name}} verwijderen?",
+  "networkShares.removeDescription":
+    "Scryer verbreekt de verbinding met deze share en vergeet het account. De bestanden op de share blijven zoals ze zijn.",
 };
 
 export default nl;

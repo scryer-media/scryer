@@ -6008,7 +6008,7 @@ const zh_CN: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "全局启用",
   "settings.downloadClientRoutingEnabled": "启用",
   "settings.noDownloadClientsFound": "未找到下载客户端。",
-  "settings.indexerRoutingScope": "{{scope}} 的索引器元数据",
+  "settings.indexerRoutingScope": "{{scope}} 的索引器路由",
   "settings.indexerRoutingCategories": "分类",
   "settings.indexerRoutingGloballyEnabled": "全局启用",
   "settings.indexerRoutingEnabled": "启用",
@@ -8100,7 +8100,7 @@ const zh_CN: LocaleDictionary = {
   "system.dbPathLabel": "数据库路径",
   "system.totalTitlesLabel": "标题总数",
   "system.usersLabel": "用户",
-  "system.facetLabel": "类型",
+  "system.facetLabel": "媒体类型",
   "system.recentEventSample": "近期事件样本",
   "system.sourcesTitle": "数据源",
   "system.sourcesSupport":
@@ -9548,7 +9548,6 @@ const zh_CN: LocaleDictionary = {
     "当自动导入的是 Blu-ray 光盘文件夹时，Scryer 会把根据光盘视频文件大小生成的指纹发送给 TheDiscDB，以确定光盘中哪个标题是正片。",
   "setup.privacyDiscdbIsNot":
     "不会发送文件名、路径或有关媒体库或光盘的任何其他信息。",
-  "setup.stepPersona": "人格",
   "setup.stepMediaPaths": "媒体路径",
   "setup.stepPlugins": "插件",
   "setup.stepDownloadClient": "下载客户端",
@@ -9638,7 +9637,7 @@ const zh_CN: LocaleDictionary = {
   "setup.rulePackUnavailable": "当前无法使用。请刷新注册表以重试。",
   "setup.otherPluginsHeading": "更多插件",
   "setup.mediaPathsTitle": "您的媒体存储在哪里？",
-  "setup.mediaPathsDescription": "设置 Scryer 整理电影和剧集的根文件夹。",
+  "setup.mediaPathsDescription": "设置 Scryer 整理媒体的根文件夹。",
   "setup.moviesPath": "电影路径",
   "setup.seriesPath": "剧集路径",
   "setup.animePath": "动漫路径",
@@ -15673,7 +15672,6 @@ const zh_CN: LocaleDictionary = {
   "settings.groups.descriptionLabel": "描述",
   "settings.groups.allLibraries": "所有媒体库，包括新建的媒体库",
   "settings.groups.members": "成员",
-  "settings.groups.memberCount": "成员：{{count}}",
   "settings.groups.membersTitle": "{{name}} 的成员",
   "settings.groups.noMembers": "没有成员。",
   "settings.groups.membersMore": "正在显示 {{total}} 名成员中的 {{shown}} 名。",
@@ -15686,7 +15684,7 @@ const zh_CN: LocaleDictionary = {
   "settings.groups.userGroups": "用户组",
   "settings.groups.summaryApp": "应用：{{permissions}}",
   "settings.groups.summaryAllLibraries": "所有媒体库：{{permissions}}",
-  "settings.groups.summaryLibraries": "所选媒体库：{{count}}",
+  "settings.groups.summaryLibraries": "在所选媒体库（{{count}}）中添加权限",
   "settings.groups.summaryNone": "无权限",
   "settings.groups.deleteConfirm":
     "要删除 {{name}} 吗？其成员（{{count}}）将失去该用户组授予的权限。他们自己账户上的权限保持不变。",
@@ -15723,7 +15721,7 @@ const zh_CN: LocaleDictionary = {
   "sso.requiredGroup": "必需的提供商组",
   "sso.requiredGroupHint": "留空时,提供商中的任何人都可以登录。",
   "sso.callbackUrl": "提供商的重定向 URL",
-  "sso.callbackUrlMissing": "请先在 设置 → 常规 中设置公开 URL。",
+  "sso.callbackUrlMissing": "请先在 设置 → 安全与访问 中设置公开 URL。",
   "sso.addNewUsers": "在首次登录时创建账户",
   "sso.startingGroups": "新账户的组",
   "sso.requireSecondFactor": "同时要求 Scryer 的第二验证因素",
@@ -15791,7 +15789,7 @@ const zh_CN: LocaleDictionary = {
     "将此一次性链接发送给对方。对方下次单点登录时会关联到此账户。",
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED": "尚未设置单点登录。",
   "error.reason.OIDC_PUBLIC_URL_REQUIRED":
-    "单点登录需要公开 URL。请在 设置 → 常规 中设置。",
+    "单点登录需要公开 URL。请在 设置 → 安全与访问 中设置。",
   "error.reason.OIDC_DISPLAY_NAME_INVALID":
     "请输入不超过 100 个字符的提供商名称。",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "请输入客户端密钥。",
@@ -16811,6 +16809,38 @@ const zh_CN: LocaleDictionary = {
   "tvSetup.privacySrrdbShort": "恢复文件名",
   "tvSetup.privacyDiscdbShort": "蓝光标题查询",
   "tvApp.shareRemoveAsk": "要移除 {{share}} 吗？",
+  "validation.wholeNumberRange": "请输入 {{min}} 到 {{max}} 之间的整数。",
+  "validation.fieldRequired": "{{field}}为必填项。",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "请输入完整的 https:// 颁发者地址，不要包含用户名、查询或片段。",
+  "error.reason.OAUTH_CLIENT_ID_INVALID": "客户端 ID 为空或过长。",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID": "客户端密钥无效。",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "提供商给出的地址 Scryer 无法使用。其地址必须以 https:// 开头。",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID": "无法读取提供商的 CA 证书。",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "无法连接到提供商。请检查其地址以及是否正在运行。",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "提供商未及时响应。",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "提供商的证书被拒绝。如果它使用私有 CA，请添加该证书。",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "提供商位于私有地址，此处不允许使用。",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "对提供商的上一次请求刚刚失败。请稍等片刻后重试。",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS": "提供商返回了错误。请检查其地址。",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE": "提供商的响应过大。",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "无法读取提供商的响应。请检查其地址。",
+  "error.reason.OIDC_DISCOVERY_INVALID": "提供商的发现文档不完整或无效。",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "提供商使用的颁发者 URL 不同。请完全按照提供商给出的内容输入颁发者。",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "提供商不支持 Scryer 登录所需的某项功能。",
+  "error.reason.OIDC_JWKS_INVALID": "提供商没有 Scryer 可用的签名密钥。",
+  "sso.issuerChangeAction": "更改颁发者",
+  "networkShares.removeTitle": "移除 {{name}}？",
+  "networkShares.removeDescription":
+    "Scryer 会断开与此共享的连接并忘记其账户。共享上的文件保持不变。",
 };
 
 export default zh_CN;
