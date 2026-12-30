@@ -862,9 +862,6 @@ export function AddToCatalogDialog({
                   <span className="block text-base font-semibold text-card-foreground">
                     {t("title.monitored")}
                   </span>
-                  <span className="block text-sm text-muted-foreground">
-                    {t("search.monitorType.monitored")}
-                  </span>
                 </span>
               </label>
             ) : (
