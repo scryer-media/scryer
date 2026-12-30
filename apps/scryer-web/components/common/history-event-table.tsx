@@ -649,27 +649,27 @@ export function HistoryEventTable({
             <TableHead className="w-10 text-center" />
             <TableHead className="w-36">{t("history.event")}</TableHead>
             {showTitle ? (
-              <TableHead className="w-48">{t("history.titleColumn")}</TableHead>
+              <TableHead className="w-44">{t("history.titleColumn")}</TableHead>
             ) : null}
             <TableHead>
               {t("queue.releaseTitle")} {t("label.name")}
             </TableHead>
-            <TableHead className="w-36 text-center">
+            <TableHead className="w-32 text-center">
               {t("queue.source")}
             </TableHead>
             <TableHead className="w-24 text-center">
               {t("label.type")}
             </TableHead>
             {showActor ? (
-              <TableHead className="w-32 text-center">
+              <TableHead className="w-28 text-center">
                 {t("history.actor")}
               </TableHead>
             ) : null}
-            <TableHead className="w-40 text-center">
+            <TableHead className="w-28 text-center">
               {t("history.date")}
             </TableHead>
             {showActions ? (
-              <TableActionsHead className="w-40">
+              <TableActionsHead className="w-28">
                 {t("history.actions")}
               </TableActionsHead>
             ) : null}
@@ -841,7 +841,12 @@ export function HistoryEventTable({
                       <span className="mb-1 hidden text-xs @max-[64rem]/history:block">
                         {t("history.actor")}
                       </span>
-                      {actorLabel(event)}
+                      <span
+                        className="block truncate @max-[64rem]/history:whitespace-normal"
+                        title={actorLabel(event)}
+                      >
+                        {actorLabel(event)}
+                      </span>
                     </TableCell>
                   ) : null}
                   <TableCell className="align-middle text-center text-sm text-muted-foreground">
