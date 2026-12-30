@@ -16239,6 +16239,8 @@ const ro: LocaleDictionary = {
   "savedFilters.restoreFailed": "Setarea nu a putut fi salvată.",
   "savedFilters.conditionCount": "Condiții: {{count}}",
   "savedFilters.noConditions": "Nicio condiție",
+  "savedFilters.needsCondition":
+    "Setați mai întâi cel puțin un filtru, apoi salvați-l.",
   "savedFilters.keepsView": "Păstrează vizualizarea și sortarea",
   "savedFilters.rename": "Redenumește",
   "savedFilters.renameAria": "Numele filtrului salvat",
@@ -16309,6 +16311,9 @@ const ro: LocaleDictionary = {
   "filterBuilder.choose": "Alege",
   "savedFilters.skippedHere": "Condiții care nu se aplică aici: {{count}}",
   "savedFilters.savedOn": "Salvat pe {{page}}",
+  "savedFilters.pageMovieFiles": "Filme · Fișiere",
+  "savedFilters.pageSeriesFiles": "Seriale · Fișiere",
+  "savedFilters.pageAnimeFiles": "Anime · Fișiere",
   "savedFilters.defaultFor": "Implicit pe:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Discul nu indică care dintre titlurile sale este filmul. Revizuiește-l în Import manual.",

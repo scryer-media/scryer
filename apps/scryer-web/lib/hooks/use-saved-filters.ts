@@ -19,11 +19,25 @@ export const SAVED_FILTER_SCOPES: readonly SavedFilterScope[] = [
   "WANTED",
   "CALENDAR",
   "HISTORY",
-  "FILES",
+  "MOVIE_FILES",
+  "SERIES_FILES",
+  "ANIME_FILES",
 ];
 
 export function savedFilterScopeForFacet(facet: Facet): SavedFilterScope {
   return facet === "MOVIE" ? "MOVIES" : facet === "ANIME" ? "ANIME" : "SERIES";
+}
+
+/** The Files page of a facet, which keeps its own filters and default. */
+export function savedFilterFilesScopeForFacet(facet: Facet): SavedFilterScope {
+  switch (facet) {
+    case "MOVIE":
+      return "MOVIE_FILES";
+    case "SERIES":
+      return "SERIES_FILES";
+    case "ANIME":
+      return "ANIME_FILES";
+  }
 }
 
 /** The label key naming the page a filter was saved on. */
@@ -43,8 +57,12 @@ export function savedFilterScopeLabelKey(scope: SavedFilterScope): string {
       return "nav.calendar";
     case "HISTORY":
       return "history.title";
-    case "FILES":
-      return "title.files";
+    case "MOVIE_FILES":
+      return "savedFilters.pageMovieFiles";
+    case "SERIES_FILES":
+      return "savedFilters.pageSeriesFiles";
+    case "ANIME_FILES":
+      return "savedFilters.pageAnimeFiles";
   }
 }
 

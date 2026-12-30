@@ -14321,6 +14321,7 @@ const zh_HK: LocaleDictionary = {
   "savedFilters.restoreFailed": "無法儲存此設定。",
   "savedFilters.conditionCount": "條件：{{count}}",
   "savedFilters.noConditions": "無條件",
+  "savedFilters.needsCondition": "請先設定至少一個篩選條件，然後再儲存。",
   "savedFilters.keepsView": "保留檢視和排序",
   "savedFilters.rename": "重新命名",
   "savedFilters.renameAria": "已儲存篩選的名稱",
@@ -14381,6 +14382,9 @@ const zh_HK: LocaleDictionary = {
   "filterBuilder.choose": "選擇",
   "savedFilters.skippedHere": "此處不適用的條件：{{count}}",
   "savedFilters.savedOn": "儲存於{{page}}",
+  "savedFilters.pageMovieFiles": "電影 · 檔案",
+  "savedFilters.pageSeriesFiles": "劇集 · 檔案",
+  "savedFilters.pageAnimeFiles": "動漫 · 檔案",
   "savedFilters.defaultFor": "預設用於：",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "光碟沒有說明哪個標題是正片。請在手動導入中檢查。",

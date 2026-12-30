@@ -15972,6 +15972,8 @@ const sv: LocaleDictionary = {
   "savedFilters.restoreFailed": "Det gick inte att spara inställningen.",
   "savedFilters.conditionCount": "Villkor: {{count}}",
   "savedFilters.noConditions": "Inga villkor",
+  "savedFilters.needsCondition":
+    "Ange minst ett filter först och spara det sedan.",
   "savedFilters.keepsView": "Behåller vy och sortering",
   "savedFilters.rename": "Byt namn",
   "savedFilters.renameAria": "Namn på sparat filter",
@@ -16042,6 +16044,9 @@ const sv: LocaleDictionary = {
   "filterBuilder.choose": "Välj",
   "savedFilters.skippedHere": "Villkor som inte gäller här: {{count}}",
   "savedFilters.savedOn": "Sparat på {{page}}",
+  "savedFilters.pageMovieFiles": "Filmer · Filer",
+  "savedFilters.pageSeriesFiles": "Serier · Filer",
+  "savedFilters.pageAnimeFiles": "Anime · Filer",
   "savedFilters.defaultFor": "Standard på:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Skivan anger inte vilken av dess titlar som är filmen. Granska den i Manuell import.",

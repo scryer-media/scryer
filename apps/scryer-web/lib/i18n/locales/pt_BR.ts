@@ -16089,6 +16089,8 @@ const pt_BR: LocaleDictionary = {
   "savedFilters.restoreFailed": "Não foi possível salvar a configuração.",
   "savedFilters.conditionCount": "Condições: {{count}}",
   "savedFilters.noConditions": "Sem condições",
+  "savedFilters.needsCondition":
+    "Defina pelo menos um filtro primeiro e depois salve-o.",
   "savedFilters.keepsView": "Mantém visualização e ordenação",
   "savedFilters.rename": "Renomear",
   "savedFilters.renameAria": "Nome do filtro salvo",
@@ -16160,6 +16162,9 @@ const pt_BR: LocaleDictionary = {
   "filterBuilder.choose": "Escolher",
   "savedFilters.skippedHere": "Condições que não se aplicam aqui: {{count}}",
   "savedFilters.savedOn": "Salvo em {{page}}",
+  "savedFilters.pageMovieFiles": "Filmes · Arquivos",
+  "savedFilters.pageSeriesFiles": "Séries · Arquivos",
+  "savedFilters.pageAnimeFiles": "Anime · Arquivos",
   "savedFilters.defaultFor": "Padrão em:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "O disco não indica qual dos seus títulos é o filme. Revise-o em Importar manualmente.",

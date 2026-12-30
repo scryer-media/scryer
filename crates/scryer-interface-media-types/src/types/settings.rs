@@ -980,8 +980,12 @@ pub enum SavedFilterScopeValue {
     Calendar,
     /// The History page.
     History,
-    /// The Files page of every catalog.
-    Files,
+    /// The movies Files page.
+    MovieFiles,
+    /// The series Files page.
+    SeriesFiles,
+    /// The anime Files page.
+    AnimeFiles,
 }
 
 #[derive(SimpleObject, Clone)]

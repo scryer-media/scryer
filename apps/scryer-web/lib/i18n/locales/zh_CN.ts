@@ -14301,6 +14301,7 @@ const zh_CN: LocaleDictionary = {
   "savedFilters.restoreFailed": "无法保存此设置。",
   "savedFilters.conditionCount": "条件：{{count}}",
   "savedFilters.noConditions": "无条件",
+  "savedFilters.needsCondition": "请先设置至少一个筛选条件，然后再保存。",
   "savedFilters.keepsView": "保留视图和排序",
   "savedFilters.rename": "重命名",
   "savedFilters.renameAria": "已保存筛选的名称",
@@ -14361,6 +14362,9 @@ const zh_CN: LocaleDictionary = {
   "filterBuilder.choose": "选择",
   "savedFilters.skippedHere": "此处不适用的条件：{{count}}",
   "savedFilters.savedOn": "保存于{{page}}",
+  "savedFilters.pageMovieFiles": "电影 · 文件",
+  "savedFilters.pageSeriesFiles": "剧集 · 文件",
+  "savedFilters.pageAnimeFiles": "动漫 · 文件",
   "savedFilters.defaultFor": "默认用于：",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "光盘没有说明哪个标题是正片。请在手动导入中检查。",

@@ -16131,6 +16131,8 @@ const de: LocaleDictionary = {
     "Die Einstellung konnte nicht gespeichert werden.",
   "savedFilters.conditionCount": "Bedingungen: {{count}}",
   "savedFilters.noConditions": "Keine Bedingungen",
+  "savedFilters.needsCondition":
+    "Legen Sie zuerst mindestens einen Filter fest und speichern Sie ihn dann.",
   "savedFilters.keepsView": "Behält Ansicht und Sortierung",
   "savedFilters.rename": "Umbenennen",
   "savedFilters.renameAria": "Name des gespeicherten Filters",
@@ -16203,6 +16205,9 @@ const de: LocaleDictionary = {
   "filterBuilder.choose": "Auswählen",
   "savedFilters.skippedHere": "Bedingungen, die hier nicht gelten: {{count}}",
   "savedFilters.savedOn": "Gespeichert unter {{page}}",
+  "savedFilters.pageMovieFiles": "Filme · Dateien",
+  "savedFilters.pageSeriesFiles": "Serien · Dateien",
+  "savedFilters.pageAnimeFiles": "Anime · Dateien",
   "savedFilters.defaultFor": "Standard auf:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Die Disc gibt nicht an, welcher ihrer Titel der Film ist. Prüfen Sie sie im Manuellen Import.",

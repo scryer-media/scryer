@@ -15908,6 +15908,8 @@ const da: LocaleDictionary = {
   "savedFilters.restoreFailed": "Indstillingen kunne ikke gemmes.",
   "savedFilters.conditionCount": "Betingelser: {{count}}",
   "savedFilters.noConditions": "Ingen betingelser",
+  "savedFilters.needsCondition":
+    "Angiv mindst ét filter først, og gem det derefter.",
   "savedFilters.keepsView": "Beholder visning og sortering",
   "savedFilters.rename": "Omdøb",
   "savedFilters.renameAria": "Navn på gemt filter",
@@ -15978,6 +15980,9 @@ const da: LocaleDictionary = {
   "filterBuilder.choose": "Vælg",
   "savedFilters.skippedHere": "Betingelser, der ikke gælder her: {{count}}",
   "savedFilters.savedOn": "Gemt på {{page}}",
+  "savedFilters.pageMovieFiles": "Film · Filer",
+  "savedFilters.pageSeriesFiles": "Serier · Filer",
+  "savedFilters.pageAnimeFiles": "Anime · Filer",
   "savedFilters.defaultFor": "Standard på:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Disken angiver ikke, hvilken af dens titler der er filmen. Gennemgå den i Manuel import.",

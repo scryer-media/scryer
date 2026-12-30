@@ -44006,9 +44006,17 @@ enum SavedFilterScopeValue {
 	"""
 	HISTORY
 	"""
-	The Files page of every catalog.
+	The movies Files page.
 	"""
-	FILES
+	MOVIE_FILES
+	"""
+	The series Files page.
+	"""
+	SERIES_FILES
+	"""
+	The anime Files page.
+	"""
+	ANIME_FILES
 }
 
 """

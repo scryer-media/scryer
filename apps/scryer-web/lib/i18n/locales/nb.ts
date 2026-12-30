@@ -15942,6 +15942,8 @@ const nb: LocaleDictionary = {
   "savedFilters.restoreFailed": "Innstillingen kunne ikke lagres.",
   "savedFilters.conditionCount": "Betingelser: {{count}}",
   "savedFilters.noConditions": "Ingen betingelser",
+  "savedFilters.needsCondition":
+    "Angi minst ett filter først, og lagre det deretter.",
   "savedFilters.keepsView": "Beholder visning og sortering",
   "savedFilters.rename": "Gi nytt navn",
   "savedFilters.renameAria": "Navn på lagret filter",
@@ -16013,6 +16015,9 @@ const nb: LocaleDictionary = {
   "filterBuilder.choose": "Velg",
   "savedFilters.skippedHere": "Betingelser som ikke gjelder her: {{count}}",
   "savedFilters.savedOn": "Lagret på {{page}}",
+  "savedFilters.pageMovieFiles": "Filmer · Filer",
+  "savedFilters.pageSeriesFiles": "Serier · Filer",
+  "savedFilters.pageAnimeFiles": "Anime · Filer",
   "savedFilters.defaultFor": "Standard på:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Disken sier ikke hvilken av titlene som er filmen. Gå gjennom den i Manuell import.",

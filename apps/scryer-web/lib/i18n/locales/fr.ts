@@ -16261,6 +16261,8 @@ const fr: LocaleDictionary = {
   "savedFilters.restoreFailed": "Impossible d’enregistrer le paramètre.",
   "savedFilters.conditionCount": "Conditions : {{count}}",
   "savedFilters.noConditions": "Aucune condition",
+  "savedFilters.needsCondition":
+    "Définissez d’abord au moins un filtre, puis enregistrez-le.",
   "savedFilters.keepsView": "Conserve l’affichage et le tri",
   "savedFilters.rename": "Renommer",
   "savedFilters.renameAria": "Nom du filtre enregistré",
@@ -16333,6 +16335,9 @@ const fr: LocaleDictionary = {
   "savedFilters.skippedHere":
     "Conditions qui ne s’appliquent pas ici : {{count}}",
   "savedFilters.savedOn": "Enregistré sur {{page}}",
+  "savedFilters.pageMovieFiles": "Films · Fichiers",
+  "savedFilters.pageSeriesFiles": "Séries · Fichiers",
+  "savedFilters.pageAnimeFiles": "Animé · Fichiers",
   "savedFilters.defaultFor": "Par défaut sur :",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Le disque n'indique pas lequel de ses titres est le film. Vérifiez-le dans Importation manuelle.",

@@ -6782,12 +6782,16 @@ pub enum SavedFilterScope {
     Calendar,
     /// The History page's filters.
     History,
-    /// The Files page's filters, shared by every facet's Files page.
-    Files,
+    /// The movies Files page's filters.
+    MovieFiles,
+    /// The series Files page's filters.
+    SeriesFiles,
+    /// The anime Files page's filters.
+    AnimeFiles,
 }
 
 impl SavedFilterScope {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 10] = [
         Self::Movies,
         Self::Series,
         Self::Anime,
@@ -6795,7 +6799,9 @@ impl SavedFilterScope {
         Self::Wanted,
         Self::Calendar,
         Self::History,
-        Self::Files,
+        Self::MovieFiles,
+        Self::SeriesFiles,
+        Self::AnimeFiles,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -6807,7 +6813,9 @@ impl SavedFilterScope {
             Self::Wanted => "wanted",
             Self::Calendar => "calendar",
             Self::History => "history",
-            Self::Files => "files",
+            Self::MovieFiles => "movie_files",
+            Self::SeriesFiles => "series_files",
+            Self::AnimeFiles => "anime_files",
         }
     }
 

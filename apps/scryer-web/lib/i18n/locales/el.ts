@@ -16277,6 +16277,8 @@ const el: LocaleDictionary = {
   "savedFilters.restoreFailed": "Δεν ήταν δυνατή η αποθήκευση της ρύθμισης.",
   "savedFilters.conditionCount": "Συνθήκες: {{count}}",
   "savedFilters.noConditions": "Χωρίς συνθήκες",
+  "savedFilters.needsCondition":
+    "Ορίστε πρώτα τουλάχιστον ένα φίλτρο και μετά αποθηκεύστε το.",
   "savedFilters.keepsView": "Διατηρεί προβολή και ταξινόμηση",
   "savedFilters.rename": "Μετονομασία",
   "savedFilters.renameAria": "Όνομα αποθηκευμένου φίλτρου",
@@ -16351,6 +16353,9 @@ const el: LocaleDictionary = {
   "filterBuilder.choose": "Επιλογή",
   "savedFilters.skippedHere": "Συνθήκες που δεν ισχύουν εδώ: {{count}}",
   "savedFilters.savedOn": "Αποθηκεύτηκε στη σελίδα {{page}}",
+  "savedFilters.pageMovieFiles": "Ταινίες · Αρχεία",
+  "savedFilters.pageSeriesFiles": "Σειρές · Αρχεία",
+  "savedFilters.pageAnimeFiles": "Anime · Αρχεία",
   "savedFilters.defaultFor": "Προεπιλογή σε:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Ο δίσκος δεν δείχνει ποιος από τους τίτλους του είναι η ταινία. Ελέγξτε τον στη Χειροκίνητη εισαγωγή.",

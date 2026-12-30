@@ -15913,6 +15913,8 @@ const ja: LocaleDictionary = {
   "savedFilters.restoreFailed": "設定を保存できませんでした。",
   "savedFilters.conditionCount": "条件: {{count}}",
   "savedFilters.noConditions": "条件なし",
+  "savedFilters.needsCondition":
+    "まずフィルターを1つ以上設定してから保存してください。",
   "savedFilters.keepsView": "表示と並び順を保持",
   "savedFilters.rename": "名前を変更",
   "savedFilters.renameAria": "保存したフィルターの名前",
@@ -15984,6 +15986,9 @@ const ja: LocaleDictionary = {
   "filterBuilder.choose": "選択",
   "savedFilters.skippedHere": "ここでは適用されない条件: {{count}}",
   "savedFilters.savedOn": "{{page}} で保存",
+  "savedFilters.pageMovieFiles": "映画 · ファイル",
+  "savedFilters.pageSeriesFiles": "シリーズ · ファイル",
+  "savedFilters.pageAnimeFiles": "アニメ · ファイル",
   "savedFilters.defaultFor": "既定にするページ:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "このディスクは、どのタイトルが本編かを示していません。手動インポートで確認してください。",

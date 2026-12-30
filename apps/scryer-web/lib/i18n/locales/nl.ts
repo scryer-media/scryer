@@ -15981,6 +15981,8 @@ const nl: LocaleDictionary = {
   "savedFilters.restoreFailed": "De instelling kon niet worden opgeslagen.",
   "savedFilters.conditionCount": "Voorwaarden: {{count}}",
   "savedFilters.noConditions": "Geen voorwaarden",
+  "savedFilters.needsCondition":
+    "Stel eerst minstens één filter in en sla het dan op.",
   "savedFilters.keepsView": "Behoudt weergave en sortering",
   "savedFilters.rename": "Naam wijzigen",
   "savedFilters.renameAria": "Naam van opgeslagen filter",
@@ -16052,6 +16054,9 @@ const nl: LocaleDictionary = {
   "filterBuilder.choose": "Kiezen",
   "savedFilters.skippedHere": "Voorwaarden die hier niet gelden: {{count}}",
   "savedFilters.savedOn": "Opgeslagen op {{page}}",
+  "savedFilters.pageMovieFiles": "Films · Bestanden",
+  "savedFilters.pageSeriesFiles": "Series · Bestanden",
+  "savedFilters.pageAnimeFiles": "Anime · Bestanden",
   "savedFilters.defaultFor": "Standaard op:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "De schijf geeft niet aan welke van zijn titels de film is. Controleer hem in Handmatige import.",

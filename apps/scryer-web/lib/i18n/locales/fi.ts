@@ -15873,6 +15873,8 @@ const fi: LocaleDictionary = {
   "savedFilters.restoreFailed": "Asetusta ei voitu tallentaa.",
   "savedFilters.conditionCount": "Ehtoja: {{count}}",
   "savedFilters.noConditions": "Ei ehtoja",
+  "savedFilters.needsCondition":
+    "Aseta ensin vähintään yksi suodatin ja tallenna se sitten.",
   "savedFilters.keepsView": "Säilyttää näkymän ja lajittelun",
   "savedFilters.rename": "Nimeä uudelleen",
   "savedFilters.renameAria": "Tallennetun suodattimen nimi",
@@ -15944,6 +15946,9 @@ const fi: LocaleDictionary = {
   "filterBuilder.choose": "Valitse",
   "savedFilters.skippedHere": "Ehdot, jotka eivät päde täällä: {{count}}",
   "savedFilters.savedOn": "Tallennettu sivulla {{page}}",
+  "savedFilters.pageMovieFiles": "Elokuvat · Tiedostot",
+  "savedFilters.pageSeriesFiles": "Sarjat · Tiedostot",
+  "savedFilters.pageAnimeFiles": "Anime · Tiedostot",
   "savedFilters.defaultFor": "Oletuksena:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Levy ei kerro, mikä sen nimikkeistä on elokuva. Tarkista se Manuaalisessa tuonnissa.",

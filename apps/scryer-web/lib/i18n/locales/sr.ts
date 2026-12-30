@@ -15939,6 +15939,8 @@ const sr: LocaleDictionary = {
   "savedFilters.restoreFailed": "Подешавање није могло да се сачува.",
   "savedFilters.conditionCount": "Услови: {{count}}",
   "savedFilters.noConditions": "Нема услова",
+  "savedFilters.needsCondition":
+    "Прво поставите бар један филтер, па га сачувајте.",
   "savedFilters.keepsView": "Задржава приказ и сортирање",
   "savedFilters.rename": "Преименуј",
   "savedFilters.renameAria": "Име сачуваног филтера",
@@ -16010,6 +16012,9 @@ const sr: LocaleDictionary = {
   "filterBuilder.choose": "Изаберите",
   "savedFilters.skippedHere": "Услови који се овде не примењују: {{count}}",
   "savedFilters.savedOn": "Сачувано на: {{page}}",
+  "savedFilters.pageMovieFiles": "Филмови · Датотеке",
+  "savedFilters.pageSeriesFiles": "Серије · Датотеке",
+  "savedFilters.pageAnimeFiles": "Аниме · Датотеке",
   "savedFilters.defaultFor": "Подразумевано на:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Диск не наводи који од његових наслова је филм. Прегледајте га у Ручном увозу.",

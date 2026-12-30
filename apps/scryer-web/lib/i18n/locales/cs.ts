@@ -15725,6 +15725,8 @@ const cs: LocaleDictionary = {
   "savedFilters.restoreFailed": "Nastavení se nepodařilo uložit.",
   "savedFilters.conditionCount": "Podmínky: {{count}}",
   "savedFilters.noConditions": "Žádné podmínky",
+  "savedFilters.needsCondition":
+    "Nejprve nastavte alespoň jeden filtr, pak ho uložte.",
   "savedFilters.keepsView": "Zachovává zobrazení a řazení",
   "savedFilters.rename": "Přejmenovat",
   "savedFilters.renameAria": "Název uloženého filtru",
@@ -15795,6 +15797,9 @@ const cs: LocaleDictionary = {
   "filterBuilder.choose": "Vyberte",
   "savedFilters.skippedHere": "Podmínky, které zde neplatí: {{count}}",
   "savedFilters.savedOn": "Uloženo na stránce {{page}}",
+  "savedFilters.pageMovieFiles": "Filmy · Soubory",
+  "savedFilters.pageSeriesFiles": "Seriály · Soubory",
+  "savedFilters.pageAnimeFiles": "Anime · Soubory",
   "savedFilters.defaultFor": "Výchozí na:",
   "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
     "Disk neuvádí, který z jeho titulů je film. Zkontrolujte jej v Ručním importu.",
