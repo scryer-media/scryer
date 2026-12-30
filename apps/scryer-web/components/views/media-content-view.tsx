@@ -848,15 +848,19 @@ function TitleContextReleaseSearchPanel({
     React.useState<ReleaseSearchSortKey>("recommended");
   const [sortDirection, setSortDirection] =
     React.useState<ReleaseSearchSortDirection>("desc");
+  // A search asked for by opening the panel counts as running until it starts.
+  const searching =
+    loading ||
+    (runRequestId > 0 && !disabled && results === null && !searchFailed);
   const searchPresentation = React.useMemo(
     () =>
       deriveInteractiveSearchPresentation({
         hasSnapshot: results !== null,
-        loading,
+        loading: searching,
         resultCount: results ? distinctReleaseCount(results) : 0,
         indexers: indexerProgress ?? [],
       }),
-    [indexerProgress, loading, results],
+    [indexerProgress, results, searching],
   );
   const handleSortChange = React.useCallback(
     (
@@ -894,6 +898,7 @@ function TitleContextReleaseSearchPanel({
 
   React.useEffect(() => {
     requestIdRef.current += 1;
+    lastRunRequestIdRef.current = 0;
     setResults(null);
     setLoading(false);
     setSearchFailed(false);
@@ -945,12 +950,21 @@ function TitleContextReleaseSearchPanel({
   }, [disabled, loading, onInteractiveSearch, title]);
 
   React.useEffect(() => {
-    if (runRequestId <= 0 || lastRunRequestIdRef.current === runRequestId) {
+    if (
+      disabled ||
+      runRequestId <= 0 ||
+      lastRunRequestIdRef.current === runRequestId
+    ) {
       return;
     }
-    lastRunRequestIdRef.current = runRequestId;
-    runSearch();
-  }, [runRequestId, runSearch]);
+    // Started after the effects settle: an effect that is run twice would
+    // otherwise drop the search it had just started and never ask again.
+    const start = window.setTimeout(() => {
+      lastRunRequestIdRef.current = runRequestId;
+      runSearch();
+    }, 0);
+    return () => window.clearTimeout(start);
+  }, [disabled, runRequestId, runSearch]);
 
   const showRetrySearchControl =
     results === null || searchFailed || results.length === 0;
@@ -1009,14 +1023,16 @@ function TitleContextReleaseSearchPanel({
               variant={results === null ? "secondary" : "outline"}
               className="h-[30px] shrink-0 rounded-[8px] px-2.5 text-[11px] font-semibold"
               onClick={runSearch}
-              disabled={loading || disabled}
+              disabled={searching || disabled}
             >
-              {loading ? (
+              {searching ? (
                 <LoadingMark className="h-3.5 w-3.5" />
               ) : (
                 <Search className="h-3.5 w-3.5" />
               )}
-              <span>{loading ? t("label.searching") : t("label.search")}</span>
+              <span>
+                {searching ? t("label.searching") : t("label.search")}
+              </span>
             </Button>
           ) : null}
         </div>
