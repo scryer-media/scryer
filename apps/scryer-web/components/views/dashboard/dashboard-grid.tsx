@@ -838,7 +838,15 @@ export function DashboardGrid({
     : null;
 
   return (
-    <div ref={containerRef} className="flex min-w-0 flex-col gap-3">
+    <div
+      ref={containerRef}
+      className={cn(
+        "flex min-w-0 flex-col gap-3",
+        // Room for the panel tray, so it covers neither the toolbar nor the
+        // right-hand column a panel may be dropped into.
+        editing && trayOpen && "lg:mr-80",
+      )}
+    >
       {editing ? (
         <div
           data-slot="dashboard-edit-toolbar"
@@ -1067,7 +1075,8 @@ function DashboardPanelTray({
     <Sheet open={open} onOpenChange={onOpenChange} modal={false}>
       <SheetContent
         side="right"
-        className="w-80 gap-0 sm:max-w-sm"
+        // Beside the dashboard where there is room, below its toolbar where not.
+        className="w-80 gap-0 max-lg:top-auto max-lg:h-[50dvh] max-lg:w-full sm:max-w-none lg:max-w-sm"
         onInteractOutside={(event) => event.preventDefault()}
       >
         <SheetHeader>

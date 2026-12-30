@@ -1346,6 +1346,12 @@ export function RecentlyImportedPanel({
 
 // ── Indexers ────────────────────────────────────────────────────────────────
 
+/** With nothing set up there is nothing to be healthy, so the tone is neutral. */
+function healthTone(enabled: number, erroring: number) {
+  if (erroring > 0) return "warning";
+  return enabled > 0 ? "positive" : "neutral";
+}
+
 export function IndexersPanel({
   overview,
   onOpenItemMenu,
@@ -1429,7 +1435,7 @@ export function IndexersPanel({
       title={t("settings.indexers")}
       pills={
         <>
-          <Badge tone={health.erroring > 0 ? "warning" : "positive"}>
+          <Badge tone={healthTone(health.enabled, health.erroring)}>
             {t("dashboard.healthCount", {
               healthy: health.healthy,
               total: health.enabled,
@@ -1768,7 +1774,7 @@ export function DownloadClientsPanel({
       title={t("settings.downloadClients")}
       pills={
         <>
-          <Badge tone={down > 0 ? "warning" : "positive"}>
+          <Badge tone={healthTone(enabled.length, down)}>
             {t("dashboard.healthCount", {
               healthy: enabled.length - down,
               total: enabled.length,
