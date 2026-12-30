@@ -2572,6 +2572,17 @@ pub struct TitleExternalRating {
     pub url: String,
 }
 
+impl TitleExternalRating {
+    /// Whether the source rated the title at all. A source that has not still
+    /// lists it, with a zero or a negative score; a zero that people voted for
+    /// is a score.
+    pub fn is_rated(&self) -> bool {
+        self.normalized > 0.0
+            || (self.score.or(self.value).unwrap_or(self.normalized) == 0.0
+                && self.votes.is_some_and(|votes| votes > 0))
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct TitleRatingSummary {
     pub rating: Option<f64>,

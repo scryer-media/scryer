@@ -855,14 +855,15 @@ impl DiscoveryRatingProvenance {
         if source.is_empty() {
             return None;
         }
-        Some(TitleExternalRating {
+        let rating = TitleExternalRating {
             source: source.to_string(),
             value: self.value,
             score: self.score,
             normalized: self.normalized,
             votes: self.votes,
             url: self.url.clone(),
-        })
+        };
+        rating.is_rated().then_some(rating)
     }
 }
 

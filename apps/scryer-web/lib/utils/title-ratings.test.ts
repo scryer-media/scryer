@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  combinedRatingLabel,
   externalRatingLabelForAliases,
   ratingSourceInfo,
   ratingValueLabel,
@@ -174,9 +175,46 @@ test("external-only ratings resolve table column aliases", () => {
     externalRatingLabelForAliases(ratings, ["metacriticuser", "mcuser"]),
     "80",
   );
-  assert.equal(externalRatingLabelForAliases(ratings, ["tmdb"]), "79");
-  assert.equal(externalRatingLabelForAliases(ratings, ["trakt"]), "80");
-  assert.equal(externalRatingLabelForAliases(ratings, ["mdblist"]), "86");
+  assert.equal(externalRatingLabelForAliases(ratings, ["tmdb"]), "7.9");
+  assert.equal(externalRatingLabelForAliases(ratings, ["trakt"]), "8");
+  assert.equal(externalRatingLabelForAliases(ratings, ["mdblist"]), "8.6");
+});
+
+test("one source's score reads the same whoever supplied it", () => {
+  assert.equal(ratingValueLabel(ratingWith("tmdb", 77, 77, 7.7)), "7.7");
+  assert.equal(ratingValueLabel(ratingWith("tmdb", 7.7, 77, 7.7)), "7.7");
+});
+
+test("a source that has not rated the title shows no score", () => {
+  assert.deepEqual(
+    visibleTitleExternalRatings([
+      ratingWith("mdblist", 0, 0, 0),
+      ratingWith("trakt", -1, -1, 0),
+      { ...rating("letterboxd"), value: null, normalized: 0 },
+      ratingWith("imdb", 6.4, 64, 6.4),
+    ]).map((entry) => entry.source),
+    ["imdb"],
+  );
+  assert.equal(
+    externalRatingLabelForAliases(
+      [ratingWith("mdblist", 0, 0, 0)],
+      ["mdblist"],
+    ),
+    null,
+  );
+});
+
+test("a zero that people voted for is a score", () => {
+  const [found] = visibleTitleExternalRatings([
+    { ...ratingWith("tomatoes", 0, 0, 0), votes: 12 },
+  ]);
+  assert.equal(found && ratingValueLabel(found), "0%");
+});
+
+test("a combined rating of zero means the title has none", () => {
+  assert.equal(combinedRatingLabel(0), null);
+  assert.equal(combinedRatingLabel(null), null);
+  assert.equal(combinedRatingLabel(7.25), "7.3");
 });
 
 test("MAL rating pill reuses the existing media-site logo", () => {
