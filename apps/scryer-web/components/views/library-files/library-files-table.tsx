@@ -64,7 +64,7 @@ const SKELETON_ROWS = 10;
 /** Tighter than the shared cells, so the columns fit a narrow window. */
 const HEAD_CLASS = cn(
   TITLE_TABLE_HEADER_CELL_CLASS,
-  "overflow-hidden break-words px-2 text-xs leading-4",
+  "truncate px-2 text-xs leading-4",
 );
 const CELL_CLASS = "overflow-hidden px-2";
 
@@ -131,7 +131,9 @@ function SortableHead({
         onClick={() => onSort(column)}
         className="touch-target inline-flex min-h-8 max-w-full items-center gap-1 text-left text-xs leading-4 font-bold uppercase tracking-[0.05em] transition-colors hover:text-[var(--scry-muted2)]"
       >
-        <span className="min-w-0 break-words">{label}</span>
+        <span className="min-w-0 truncate" title={label}>
+          {label}
+        </span>
         <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
       </button>
     </TableHead>
@@ -229,11 +231,19 @@ export function LibraryFilesTable({
           ) : null}
           <SortableHead label={t("label.title")} column="TITLE" {...sortHead} />
           {hasEpisodes ? (
-            <TableHead scope="col" className={HEAD_CLASS}>
+            <TableHead
+              scope="col"
+              className={HEAD_CLASS}
+              title={t("episode.numberLabel")}
+            >
               {t("episode.numberLabel")}
             </TableHead>
           ) : null}
-          <TableHead scope="col" className={HEAD_CLASS}>
+          <TableHead
+            scope="col"
+            className={HEAD_CLASS}
+            title={t("label.version")}
+          >
             {t("label.version")}
           </TableHead>
           <SortableHead
@@ -249,16 +259,28 @@ export function LibraryFilesTable({
             />
           ) : null}
           {showVideo ? (
-            <TableHead scope="col" className={HEAD_CLASS}>
+            <TableHead
+              scope="col"
+              className={HEAD_CLASS}
+              title={t("transcoding.profile.video")}
+            >
               {t("transcoding.profile.video")}
             </TableHead>
           ) : null}
           {showAudio ? (
-            <TableHead scope="col" className={HEAD_CLASS}>
+            <TableHead
+              scope="col"
+              className={HEAD_CLASS}
+              title={t("transcoding.profile.audio")}
+            >
               {t("transcoding.profile.audio")}
             </TableHead>
           ) : null}
-          <TableHead scope="col" className={HEAD_CLASS}>
+          <TableHead
+            scope="col"
+            className={HEAD_CLASS}
+            title={t("transcoding.field.languages")}
+          >
             {t("transcoding.field.languages")}
           </TableHead>
           {showAdded ? (

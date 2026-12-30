@@ -42,16 +42,16 @@ test("the default table fits from 860px up, and keeps Video there", () => {
 
 test("Audio and Added show by default only where they leave the title room", () => {
   const withoutBoth = ["audio", "added"];
-  assert.deepEqual(defaultHiddenLibraryFileColumns(1149, SERIES), withoutBoth);
-  assert.deepEqual(defaultHiddenLibraryFileColumns(1150, SERIES), []);
-  assert.deepEqual(defaultHiddenLibraryFileColumns(1061, MOVIES), withoutBoth);
-  assert.deepEqual(defaultHiddenLibraryFileColumns(1062, MOVIES), []);
+  assert.deepEqual(defaultHiddenLibraryFileColumns(1169, SERIES), withoutBoth);
+  assert.deepEqual(defaultHiddenLibraryFileColumns(1170, SERIES), []);
+  assert.deepEqual(defaultHiddenLibraryFileColumns(1081, MOVIES), withoutBoth);
+  assert.deepEqual(defaultHiddenLibraryFileColumns(1082, MOVIES), []);
 });
 
 test("a narrower table hides Video by default too", () => {
   const all = ["video", "audio", "added"];
-  assert.deepEqual(defaultHiddenLibraryFileColumns(837, SERIES), all);
-  assert.deepEqual(defaultHiddenLibraryFileColumns(749, MOVIES), all);
+  assert.deepEqual(defaultHiddenLibraryFileColumns(857, SERIES), all);
+  assert.deepEqual(defaultHiddenLibraryFileColumns(769, MOVIES), all);
 });
 
 test("a column the viewer chose wins over the width's default", () => {
@@ -69,8 +69,24 @@ test("a column the viewer chose wins over the width's default", () => {
 test("columns that cannot fit keep their width, so the table scrolls", () => {
   const columns = shownLibraryFileColumns(SERIES, new Set());
   const widths = libraryFileColumnWidths(columns, 860);
-  assert.equal(totalWidth(widths), 1030);
+  assert.equal(totalWidth(widths), 1050);
   assert.equal(widths.find(({ column }) => column === "title")?.width, 100);
+});
+
+test("room goes to the headings, then to the title until a name can be read", () => {
+  const columns = shownLibraryFileColumns(MOVIES, new Set(["audio", "added"]));
+  const at = (width: number) =>
+    new Map(
+      libraryFileColumnWidths(columns, width).map((entry) => [
+        entry.column,
+        entry.width,
+      ]),
+    );
+  assert.equal(at(824).get("releaseGroup"), 150);
+  assert.equal(at(824).get("title"), 100);
+  assert.equal(at(1164).get("title"), 440);
+  assert.equal(at(1164).get("video"), 104);
+  assert.ok((at(1300).get("video") ?? 0) > 104);
 });
 
 test("Size and the row menu come last, whatever else shows", () => {
@@ -103,8 +119,8 @@ test("stored column choices keep only what is one", () => {
 });
 
 test("the table fits where its fixed columns do", () => {
-  assert.equal(libraryFilesTableFits(734, SERIES), true);
-  assert.equal(libraryFilesTableFits(733, SERIES), false);
-  assert.equal(libraryFilesTableFits(646, MOVIES), true);
-  assert.equal(libraryFilesTableFits(645, MOVIES), false);
+  assert.equal(libraryFilesTableFits(754, SERIES), true);
+  assert.equal(libraryFilesTableFits(753, SERIES), false);
+  assert.equal(libraryFilesTableFits(666, MOVIES), true);
+  assert.equal(libraryFilesTableFits(665, MOVIES), false);
 });
