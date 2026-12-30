@@ -1,4 +1,7 @@
-import { userFacingGraphQlErrorMessage } from "../../../lib/graphql/error-message.ts";
+import {
+  hasGraphQlErrorReason,
+  userFacingGraphQlErrorMessage,
+} from "../../../lib/graphql/error-message.ts";
 import type * as React from "react";
 import { useCallback, useEffect, useState } from "react";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -34,13 +37,17 @@ import { useSubsystemOffered } from "@/lib/subsystems/use-subsystems";
 import { useClient } from "urql";
 import type { LibraryRecord, UserRecord } from "@/lib/types";
 import { useTranslate } from "@/lib/context/translate-context";
-import { useGlobalStatus } from "@/lib/context/global-status-context";
+import {
+  type GlobalStatusOptions,
+  useGlobalStatus,
+} from "@/lib/context/global-status-context";
 import {
   APP_PERMISSIONS,
   LIBRARY_PERMISSIONS,
   hasAppPermission,
   normalizeLibraryPermissionsForStorage,
 } from "@/lib/utils/permissions";
+import { FORM_VALIDATION_STATUS } from "@/lib/utils/status-toast";
 
 type LibraryGrantDrafts = Record<string, string[]>;
 
@@ -71,6 +78,20 @@ function grantsToDrafts(
       ),
     ]),
   );
+}
+
+/** The server's refusal of a password shorter than the configured minimum. */
+const PASSWORD_OUT_OF_RANGE_REASON = "SECURITY_PASSWORD_OUT_OF_RANGE";
+
+/** A password the server finds too short is a form mistake like any other. */
+function passwordRefusalStatus(error: unknown): GlobalStatusOptions {
+  return hasGraphQlErrorReason(
+    error,
+    PASSWORD_OUT_OF_RANGE_REASON,
+    "VALIDATION_ERROR",
+  )
+    ? FORM_VALIDATION_STATUS
+    : { level: "ERROR" };
 }
 
 export function SettingsUsersContainer() {
@@ -300,7 +321,7 @@ export function SettingsUsersContainer() {
     event.preventDefault();
     const createdUsername = newUsername.trim();
     if (!createdUsername || !newPassword.trim()) {
-      setGlobalStatus(t("status.userRequired"));
+      setGlobalStatus(t("status.userRequired"), FORM_VALIDATION_STATUS);
       return;
     }
     try {
@@ -335,7 +356,7 @@ export function SettingsUsersContainer() {
     } catch (error) {
       setGlobalStatus(
         userFacingGraphQlErrorMessage(error, t("status.failedToCreate"), t),
-        { level: "ERROR" },
+        passwordRefusalStatus(error),
       );
     }
   };
@@ -346,12 +367,13 @@ export function SettingsUsersContainer() {
   ) => {
     const password = userPasswordDrafts[userId]?.trim();
     if (!password) {
-      setGlobalStatus(t("status.passwordRequired"));
+      setGlobalStatus(t("status.passwordRequired"), FORM_VALIDATION_STATUS);
       return false;
     }
     if (passwordMinLength !== null && password.length < passwordMinLength) {
       setGlobalStatus(
         t("settings.passwordMinLengthError", { min: passwordMinLength }),
+        FORM_VALIDATION_STATUS,
       );
       return false;
     }
@@ -381,7 +403,7 @@ export function SettingsUsersContainer() {
     } catch (error) {
       setGlobalStatus(
         userFacingGraphQlErrorMessage(error, t("status.failedToUpdate"), t),
-        { level: "ERROR" },
+        passwordRefusalStatus(error),
       );
       return false;
     } finally {

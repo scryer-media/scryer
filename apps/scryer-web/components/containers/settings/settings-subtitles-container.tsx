@@ -45,6 +45,7 @@ import type {
 import type { SubtitleOcrGenerator } from "@/lib/types/subtitles";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { PANEL_BODY_CLASS } from "@/lib/utils/panel-styles";
+import { FORM_VALIDATION_STATUS } from "@/lib/utils/status-toast";
 
 const DEFAULTS: SubtitleSettings = {
   enabled: false,
@@ -677,11 +678,17 @@ export function SettingsSubtitlesContainer({
       );
 
       if (!payload.name || !payload.providerType) {
-        setGlobalStatus(t("form.subtitleProviderValidation"));
+        setGlobalStatus(
+          t("form.subtitleProviderValidation"),
+          FORM_VALIDATION_STATUS,
+        );
         return;
       }
       if (payload.enabledFacets.length === 0) {
-        setGlobalStatus(t("form.subtitleProviderFacetsRequired"));
+        setGlobalStatus(
+          t("form.subtitleProviderFacetsRequired"),
+          FORM_VALIDATION_STATUS,
+        );
         return;
       }
 
@@ -976,7 +983,10 @@ export function SettingsSubtitlesContainer({
       providerDraft.persistedConfigValues,
     );
     if (!normalizedProviderType) {
-      setGlobalStatus(t("form.subtitleProviderValidation"));
+      setGlobalStatus(
+        t("form.subtitleProviderValidation"),
+        FORM_VALIDATION_STATUS,
+      );
       return;
     }
 

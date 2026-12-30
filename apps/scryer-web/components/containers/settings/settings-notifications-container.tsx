@@ -56,6 +56,7 @@ import {
   parseNotificationFacetScope,
   serializeNotificationFacetScope,
 } from "@/lib/utils/notification-facet-scope";
+import { FORM_VALIDATION_STATUS } from "@/lib/utils/status-toast";
 
 const CHANNEL_INITIAL_DRAFT: NotificationChannelDraft = {
   name: "",
@@ -543,7 +544,7 @@ export function SettingsNotificationsContainer({
     };
 
     if (!payload.name || !payload.channelType) {
-      setGlobalStatus(t("status.failedToCreate"), { level: "ERROR" });
+      setGlobalStatus(t("status.failedToCreate"), FORM_VALIDATION_STATUS);
       return;
     }
 
@@ -846,7 +847,7 @@ export function SettingsNotificationsContainer({
     const desiredSpecs = buildNotificationSubscriptionSpecs(subscriptionDraft);
 
     if (!subscriptionDraft.targetId || desiredSpecs.length === 0) {
-      setGlobalStatus(t("status.failedToCreate"), { level: "ERROR" });
+      setGlobalStatus(t("status.failedToCreate"), FORM_VALIDATION_STATUS);
       return;
     }
 

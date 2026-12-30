@@ -81,6 +81,7 @@ import {
   updateTrackedRulePackMutation,
   updateRuleSetMutation,
 } from "@/lib/graphql/mutations";
+import { FORM_VALIDATION_STATUS } from "@/lib/utils/status-toast";
 
 type PendingRuleEditorAction =
   | { type: "create" }
@@ -723,6 +724,7 @@ export function SettingsRulesContainer({
     ) => {
       if (facetScopes === null) {
         setGlobalStatus(t("settings.rulePackFacetScopeLast"), {
+          ...FORM_VALIDATION_STATUS,
           level: "WARNING",
         });
         return false;
