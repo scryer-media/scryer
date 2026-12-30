@@ -1,5 +1,3 @@
-import * as React from "react";
-
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { ListSubscription } from "@/lib/types/lists";
