@@ -9137,7 +9137,7 @@ const tr: LocaleDictionary = {
   "settings.overlays.conditionFieldUserTag": "Etiket",
   "settings.overlays.conditionFieldList": "Liste",
   "settings.overlays.namesValuesHelp":
-    "Scryer'ın gösterdiği şekliyle, virgülle ayrılmış adlar, örneğin HBO, A24. Her değer için göstermek üzere Şu durumda göster alanını boş bırakın. Gizleme önceliklidir.",
+    "Scryer'ın gösterdiği şekliyle, virgülle ayrılmış adlar, örneğin Example TV, Example Studios. Her değer için göstermek üzere Şu durumda göster alanını boş bırakın. Gizleme önceliklidir.",
   "settings.overlays.codeValuesHelp":
     "Virgülle ayrılmış iki veya üç harfli kodlar, örneğin en, ja. Her değer için göstermek üzere Şu durumda göster alanını boş bırakın. Gizleme önceliklidir.",
   "settings.overlays.positionX": "X",
@@ -18531,6 +18531,8 @@ const tr: LocaleDictionary = {
   "networkShares.removeTitle": "Kaldırılsın mı: {{name}}?",
   "networkShares.removeDescription":
     "Scryer bu paylaşımla bağlantısını keser ve hesabını unutur. Paylaşımdaki dosyalar olduğu gibi kalır.",
+  "settings.overlays.contentRatingValuesHelp":
+    "Ülkenin yazdığı şekliyle, virgülle ayrılmış yaş sınırları, örneğin PG-13, TV-14. Her değer için göstermek üzere Şu durumda göster alanını boş bırakın. Gizleme önceliklidir.",
 };
 
 export default tr;

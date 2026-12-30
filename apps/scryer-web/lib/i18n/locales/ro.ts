@@ -9463,7 +9463,7 @@ const ro: LocaleDictionary = {
   "settings.overlays.conditionFieldUserTag": "Etichetă",
   "settings.overlays.conditionFieldList": "Listă",
   "settings.overlays.namesValuesHelp":
-    "Nume așa cum le afișează Scryer, separate prin virgulă, de exemplu HBO, A24. Lăsați „Afișează când” gol pentru a afișa la orice valoare. Ascunderea are prioritate.",
+    "Nume așa cum le afișează Scryer, separate prin virgulă, de exemplu Example TV, Example Studios. Lăsați „Afișează când” gol pentru a afișa la orice valoare. Ascunderea are prioritate.",
   "settings.overlays.codeValuesHelp":
     "Coduri din două sau trei litere, separate prin virgulă, de exemplu en, ja. Lăsați „Afișează când” gol pentru a afișa la orice valoare. Ascunderea are prioritate.",
   "settings.overlays.positionX": "X",
@@ -19192,6 +19192,8 @@ const ro: LocaleDictionary = {
   "networkShares.removeTitle": "Eliminați {{name}}?",
   "networkShares.removeDescription":
     "Scryer se deconectează de la această partajare și uită contul ei. Fișierele din partajare rămân neschimbate.",
+  "settings.overlays.contentRatingValuesHelp":
+    "Clasificări exact așa cum le scrie țara, separate prin virgulă, de exemplu PG-13, TV-14. Lăsați „Afișează când” gol pentru a afișa la orice valoare. Ascunderea are prioritate.",
 };
 
 export default ro;

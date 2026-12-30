@@ -14136,7 +14136,7 @@ const zh_TW: LocaleDictionary = {
   "settings.overlays.conditionFieldUserTag": "標籤",
   "settings.overlays.conditionFieldList": "清單",
   "settings.overlays.namesValuesHelp":
-    "依 Scryer 顯示的名稱，以逗號分隔，例如 HBO, A24。將「顯示條件」留空即可對任何值顯示。隱藏優先。",
+    "依 Scryer 顯示的名稱，以逗號分隔，例如 Example TV, Example Studios。將「顯示條件」留空即可對任何值顯示。隱藏優先。",
   "settings.overlays.codeValuesHelp":
     "兩個或三個字母的代碼，以逗號分隔，例如 en, ja。將「顯示條件」留空即可對任何值顯示。隱藏優先。",
   "settings.overlays.positionX": "X",
@@ -16935,6 +16935,8 @@ const zh_TW: LocaleDictionary = {
   "networkShares.removeTitle": "移除 {{name}}？",
   "networkShares.removeDescription":
     "Scryer 會中斷與此共用資料夾的連線並忘記其帳戶。共用資料夾內的檔案保持不變。",
+  "settings.overlays.contentRatingValuesHelp":
+    "依該國家/地區的寫法原樣填寫分級，以逗號分隔，例如 PG-13, TV-14。將「顯示條件」留空即可對任何值顯示。隱藏優先。",
 };
 
 export default zh_TW;

@@ -9267,7 +9267,7 @@ const fi: LocaleDictionary = {
   "settings.overlays.conditionFieldUserTag": "Tunniste",
   "settings.overlays.conditionFieldList": "Lista",
   "settings.overlays.namesValuesHelp":
-    "Nimet niin kuin Scryer ne näyttää, pilkuin eroteltuina, esimerkiksi HBO, A24. Jätä Näytä, kun tyhjäksi näyttääksesi jokaiselle arvolle. Piilotus voittaa.",
+    "Nimet niin kuin Scryer ne näyttää, pilkuin eroteltuina, esimerkiksi Example TV, Example Studios. Jätä Näytä, kun tyhjäksi näyttääksesi jokaiselle arvolle. Piilotus voittaa.",
   "settings.overlays.codeValuesHelp":
     "Kahden tai kolmen kirjaimen koodit pilkuin eroteltuina, esimerkiksi en, ja. Jätä Näytä, kun tyhjäksi näyttääksesi jokaiselle arvolle. Piilotus voittaa.",
   "settings.overlays.positionX": "X",
@@ -18783,6 +18783,8 @@ const fi: LocaleDictionary = {
   "networkShares.removeTitle": "Poistetaanko {{name}}?",
   "networkShares.removeDescription":
     "Scryer katkaisee yhteyden tähän jakoon ja unohtaa sen tilin. Jaon tiedostot säilyvät ennallaan.",
+  "settings.overlays.contentRatingValuesHelp":
+    "Ikärajat täsmälleen niin kuin maa ne kirjoittaa, pilkuin eroteltuina, esimerkiksi PG-13, TV-14. Jätä Näytä, kun tyhjäksi näyttääksesi jokaiselle arvolle. Piilotus voittaa.",
 };
 
 export default fi;

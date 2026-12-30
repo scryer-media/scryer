@@ -9379,7 +9379,7 @@ const pl: LocaleDictionary = {
   "settings.overlays.conditionFieldUserTag": "Tag",
   "settings.overlays.conditionFieldList": "Lista",
   "settings.overlays.namesValuesHelp":
-    "Nazwy w postaci, w jakiej pokazuje je Scryer, oddzielone przecinkami, na przykład HBO, A24. Pozostaw „Pokazuj, gdy” puste, aby pokazywać dla każdej wartości. Ukrywanie ma pierwszeństwo.",
+    "Nazwy w postaci, w jakiej pokazuje je Scryer, oddzielone przecinkami, na przykład Example TV, Example Studios. Pozostaw „Pokazuj, gdy” puste, aby pokazywać dla każdej wartości. Ukrywanie ma pierwszeństwo.",
   "settings.overlays.codeValuesHelp":
     "Kody dwu- lub trzyliterowe oddzielone przecinkami, na przykład en, ja. Pozostaw „Pokazuj, gdy” puste, aby pokazywać dla każdej wartości. Ukrywanie ma pierwszeństwo.",
   "settings.overlays.positionX": "X",
@@ -18977,6 +18977,8 @@ const pl: LocaleDictionary = {
   "networkShares.removeTitle": "Usunąć {{name}}?",
   "networkShares.removeDescription":
     "Scryer rozłącza się z tym udziałem i zapomina jego konto. Pliki w udziale pozostają bez zmian.",
+  "settings.overlays.contentRatingValuesHelp":
+    "Kategorie dokładnie tak, jak zapisuje je dany kraj, oddzielone przecinkami, na przykład PG-13, TV-14. Pozostaw „Pokazuj, gdy” puste, aby pokazywać dla każdej wartości. Ukrywanie ma pierwszeństwo.",
 };
 
 export default pl;

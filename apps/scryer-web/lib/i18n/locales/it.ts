@@ -15917,7 +15917,7 @@ const it: LocaleDictionary = {
   "settings.overlays.conditionFieldUserTag": "Tag",
   "settings.overlays.conditionFieldList": "Lista",
   "settings.overlays.namesValuesHelp":
-    "Nomi come li mostra Scryer, separati da virgole, per esempio HBO, A24. Lascia vuoto Mostra quando per mostrarlo per ogni valore. Nascondi ha la precedenza.",
+    "Nomi come li mostra Scryer, separati da virgole, per esempio Example TV, Example Studios. Lascia vuoto Mostra quando per mostrarlo per ogni valore. Nascondi ha la precedenza.",
   "settings.overlays.codeValuesHelp":
     "Codici di due o tre lettere, separati da virgole, per esempio en, ja. Lascia vuoto Mostra quando per mostrarlo per ogni valore. Nascondi ha la precedenza.",
   "settings.overlays.positionX": "X",
@@ -19104,6 +19104,8 @@ const it: LocaleDictionary = {
   "networkShares.removeTitle": "Rimuovere {{name}}?",
   "networkShares.removeDescription":
     "Scryer si scollega da questa condivisione e ne dimentica l'account. I file nella condivisione restano come sono.",
+  "settings.overlays.contentRatingValuesHelp":
+    "Classificazioni esattamente come le scrive il paese, separate da virgole, per esempio PG-13, TV-14. Lascia vuoto Mostra quando per mostrarlo per ogni valore. Nascondi ha la precedenza.",
 };
 
 export default it;

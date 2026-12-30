@@ -5,6 +5,7 @@ import test from "node:test";
 import {
   BADGE_KINDS,
   CONDITION_FIELDS,
+  CONTENT_RATING_CONDITION_FIELDS,
   EPISODE_CANVAS_HEIGHT,
   EPISODE_CANVAS_WIDTH,
   OVERLAY_CANVAS_HEIGHT,
@@ -15,10 +16,13 @@ import {
   clampElement,
   codeToken,
   conditionFieldsFor,
+  contentRatingCountry,
+  contentRatingToken,
   editionToken,
   genreToken,
   elementBounds,
   formatBadgeCondition,
+  narrowedConditions,
   newElement,
   parseBadgeCondition,
   parseOverlay,
@@ -572,4 +576,62 @@ test("language and country codes become lowercase condition values", () => {
   assert.equal(codeToken("jpn"), "jpn");
   assert.equal(codeToken("english"), "");
   assert.equal(codeToken("e1"), "");
+});
+
+test("a poster badge can be conditioned on every country's content rating", () => {
+  const facts = readFileSync(
+    new URL(
+      "../../../../crates/scryer-application/src/overlays/facts.rs",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  const served = [...facts.matchAll(/=> "(content_rating_[a-z]{2})"/g)].map(
+    (match) => match[1],
+  );
+  assert.deepEqual([...CONTENT_RATING_CONDITION_FIELDS], served);
+  const episodeFields = conditionFieldsFor("EPISODE");
+  for (const field of CONTENT_RATING_CONDITION_FIELDS) {
+    assert.ok(conditionFieldsFor("POSTER").includes(field));
+    assert.ok(!episodeFields.includes(field));
+  }
+  assert.equal(contentRatingCountry("content_rating_gb"), "GB");
+});
+
+test("content ratings keep the way the country writes them", () => {
+  assert.equal(contentRatingToken(" PG-13 "), "PG-13");
+  assert.equal(contentRatingToken("R15+"), "R15+");
+  assert.equal(contentRatingToken("Not Rated"), "Not Rated");
+  assert.equal(contentRatingToken("a|b"), "");
+  assert.equal(contentRatingToken("a;b"), "");
+  assert.equal(contentRatingToken("x".repeat(17)), "");
+  const condition = {
+    field: "content_rating_us",
+    show: ["PG-13", "TV-14"],
+    hide: ["Not Rated"],
+  } as const;
+  const written = formatBadgeCondition({
+    ...condition,
+    show: [...condition.show],
+    hide: [...condition.hide],
+  });
+  assert.equal(written.showWhen, "content_rating_us=PG-13|TV-14");
+  assert.deepEqual(
+    parseBadgeCondition(written.showWhen, written.hideWhen),
+    condition,
+  );
+});
+
+test("a badge is named by the values its condition is narrowed to", () => {
+  assert.deepEqual(narrowedConditions("hdr"), []);
+  assert.deepEqual(narrowedConditions("hdr=dv|hdr10"), [
+    { field: "hdr", values: ["dv", "hdr10"] },
+  ]);
+  assert.deepEqual(
+    narrowedConditions("hdr=dv; resolution=2160p; source!=dvd; edition"),
+    [
+      { field: "hdr", values: ["dv"] },
+      { field: "resolution", values: ["2160p"] },
+    ],
+  );
 });

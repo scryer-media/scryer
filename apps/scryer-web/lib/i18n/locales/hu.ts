@@ -9331,7 +9331,7 @@ const hu: LocaleDictionary = {
   "settings.overlays.conditionFieldUserTag": "Címke",
   "settings.overlays.conditionFieldList": "Lista",
   "settings.overlays.namesValuesHelp":
-    "Nevek úgy, ahogy a Scryer megjeleníti őket, vesszővel elválasztva, például HBO, A24. Ha a Megjelenítés, ha mezőt üresen hagyja, minden értéknél megjelenik. Az elrejtés az erősebb.",
+    "Nevek úgy, ahogy a Scryer megjeleníti őket, vesszővel elválasztva, például Example TV, Example Studios. Ha a Megjelenítés, ha mezőt üresen hagyja, minden értéknél megjelenik. Az elrejtés az erősebb.",
   "settings.overlays.codeValuesHelp":
     "Két- vagy hárombetűs kódok vesszővel elválasztva, például en, ja. Ha a Megjelenítés, ha mezőt üresen hagyja, minden értéknél megjelenik. Az elrejtés az erősebb.",
   "settings.overlays.positionX": "X",
@@ -18882,6 +18882,8 @@ const hu: LocaleDictionary = {
   "networkShares.removeTitle": "Eltávolítja: {{name}}?",
   "networkShares.removeDescription":
     "A Scryer leválasztja ezt a megosztást, és elfelejti a fiókját. A megosztáson lévő fájlok változatlanok maradnak.",
+  "settings.overlays.contentRatingValuesHelp":
+    "Besorolások pontosan úgy, ahogy az ország írja őket, vesszővel elválasztva, például PG-13, TV-14. Ha a Megjelenítés, ha mezőt üresen hagyja, minden értéknél megjelenik. Az elrejtés az erősebb.",
 };
 
 export default hu;

@@ -16044,7 +16044,7 @@ const fr: LocaleDictionary = {
   "settings.overlays.conditionFieldUserTag": "Étiquette",
   "settings.overlays.conditionFieldList": "Liste",
   "settings.overlays.namesValuesHelp":
-    "Noms tels que Scryer les affiche, séparés par des virgules, par exemple HBO, A24. Laissez Afficher si vide pour afficher le badge pour toutes les valeurs. Masquer l’emporte.",
+    "Noms tels que Scryer les affiche, séparés par des virgules, par exemple Example TV, Example Studios. Laissez Afficher si vide pour afficher le badge pour toutes les valeurs. Masquer l’emporte.",
   "settings.overlays.codeValuesHelp":
     "Codes de deux ou trois lettres, séparés par des virgules, par exemple en, ja. Laissez Afficher si vide pour afficher le badge pour toutes les valeurs. Masquer l’emporte.",
   "settings.overlays.positionX": "X",
@@ -19250,6 +19250,8 @@ const fr: LocaleDictionary = {
   "networkShares.removeTitle": "Supprimer {{name}} ?",
   "networkShares.removeDescription":
     "Scryer se déconnecte de ce partage et oublie son compte. Les fichiers du partage restent tels quels.",
+  "settings.overlays.contentRatingValuesHelp":
+    "Classifications exactement telles que le pays les écrit, séparées par des virgules, par exemple PG-13, TV-14. Laissez Afficher si vide pour afficher le badge pour toutes les valeurs. Masquer l’emporte.",
 };
 
 export default fr;

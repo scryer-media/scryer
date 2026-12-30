@@ -15701,7 +15701,7 @@ const ja: LocaleDictionary = {
   "settings.overlays.conditionFieldUserTag": "タグ",
   "settings.overlays.conditionFieldList": "リスト",
   "settings.overlays.namesValuesHelp":
-    "Scryer に表示される名前をカンマ区切りで入力します（例: HBO, A24）。すべての値で表示するには「表示する条件」を空欄にします。非表示が優先されます。",
+    "Scryer に表示される名前をカンマ区切りで入力します（例: Example TV, Example Studios）。すべての値で表示するには「表示する条件」を空欄にします。非表示が優先されます。",
   "settings.overlays.codeValuesHelp":
     "2 文字または 3 文字のコードをカンマ区切りで入力します（例: en, ja）。すべての値で表示するには「表示する条件」を空欄にします。非表示が優先されます。",
   "settings.overlays.positionX": "X",
@@ -18868,6 +18868,8 @@ const ja: LocaleDictionary = {
   "networkShares.removeTitle": "{{name}} を削除しますか？",
   "networkShares.removeDescription":
     "Scryer はこの共有から切断し、アカウント情報を破棄します。共有内のファイルはそのまま残ります。",
+  "settings.overlays.contentRatingValuesHelp":
+    "その国の表記どおりの年齢区分をカンマ区切りで入力します（例: PG-13, TV-14）。すべての値で表示するには「表示する条件」を空欄にします。非表示が優先されます。",
 };
 
 export default ja;
