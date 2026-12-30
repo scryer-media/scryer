@@ -109,7 +109,7 @@ export function TitleWorkspaceActionGrid({
       id={id}
       data-slot="title-action-grid"
       className={cn(
-        "mb-3 grid grid-cols-12 overflow-hidden rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-border)] [gap:1px]",
+        "@container/title-actions mb-3 grid grid-cols-12 overflow-hidden rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-border)] [gap:1px]",
         columns === 6
           ? "[&>*]:col-span-4 sm:grid-cols-6 sm:[&>*]:col-span-1"
           : columns === 8
@@ -158,7 +158,7 @@ export function TitleWorkspaceActionButton({
       aria-expanded={expanded}
       aria-controls={controlsId}
       className={cn(
-        "flex min-h-[96px] min-w-0 flex-col items-center justify-center gap-2 bg-[var(--scry-card2)] px-2 py-3 max-sm:min-h-[76px] max-sm:gap-1.5 max-sm:px-1 max-sm:py-2 text-[var(--scry-muted2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--scry-focus)] disabled:cursor-not-allowed disabled:opacity-55",
+        "flex min-h-[96px] min-w-0 flex-col items-center justify-center gap-2 bg-[var(--scry-card2)] px-1 py-3 max-sm:min-h-[76px] max-sm:gap-1.5 max-sm:py-2 text-[var(--scry-muted2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--scry-focus)] disabled:cursor-not-allowed disabled:opacity-55",
         active &&
           "bg-[rgba(var(--scry-accent-rgb),0.13)] text-[var(--scry-accent-text)] shadow-[inset_0_-2px_0_var(--scry-accent-ring)]",
         destructive && "text-destructive hover:text-destructive",
@@ -171,7 +171,7 @@ export function TitleWorkspaceActionButton({
       ) : (
         <Icon className="size-6" />
       )}
-      <span className="max-w-full truncate text-center text-[11px] font-bold uppercase tracking-[0.04em] max-sm:whitespace-normal max-sm:text-[12px] max-sm:leading-tight max-sm:font-semibold max-sm:normal-case max-sm:tracking-normal max-sm:[overflow-wrap:anywhere] max-sm:hyphens-auto">
+      <span className="max-w-full hyphens-auto text-center text-[12px] leading-tight font-semibold [overflow-wrap:anywhere] @[56rem]/title-actions:text-[11px] @[56rem]/title-actions:font-bold @[56rem]/title-actions:uppercase @[56rem]/title-actions:tracking-[0.04em]">
         {label}
       </span>
     </button>
