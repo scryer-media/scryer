@@ -15,7 +15,7 @@ import {
 } from "@/components/common/feature-toggle-card";
 import { InfoHelp } from "@/components/common/info-help";
 import { Panel } from "@/components/common/panel";
-import { SubtitleLanguagePicker } from "@/components/common/subtitle-language-picker";
+import { FilterableSelect } from "@/components/ui/filterable-select";
 import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -125,7 +125,11 @@ export function SettingsOverviewSection({
 }: SettingsOverviewSectionProps) {
   const t = useTranslate();
   const countries = React.useMemo(
-    () => countryOptions(uiLanguage),
+    () =>
+      countryOptions(uiLanguage).map((country) => ({
+        value: country.code,
+        label: country.name,
+      })),
     [uiLanguage],
   );
   const transcodingDisabledByEnvironment =
@@ -306,7 +310,18 @@ export function SettingsOverviewSection({
         />
       </Panel>
 
-      <Panel title={t("settings.featuresHeader")} bodyClassName="space-y-4">
+      <Panel
+        title={
+          <>
+            {t("settings.featuresHeader")}
+            <InfoHelp
+              text={t("settings.hiddenSubsystemsHelp")}
+              ariaLabel={t("settings.hiddenSubsystemsLabel")}
+            />
+          </>
+        }
+        bodyClassName="space-y-4"
+      >
         {generalLoading ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <LoadingMark className="h-4 w-4" />
@@ -375,25 +390,19 @@ export function SettingsOverviewSection({
               </div>
               {/* Empty only when the settings could not be read. */}
               {generalSettings.discoveryCountry ? (
-                <SubtitleLanguagePicker
-                  singleSelect
-                  compact
+                <FilterableSelect
+                  size="compact"
                   className="max-w-xs"
-                  triggerId="settings-general-discovery-country"
-                  panelId="settings-general-discovery-country-panel"
-                  searchInputId="settings-general-discovery-country-search"
+                  id="settings-general-discovery-country"
                   optionIdPrefix="settings-general-discovery-country"
                   ariaLabel={t("settings.discoveryCountryLabel")}
-                  searchPlaceholder={t("settings.discoveryCountrySearch")}
-                  emptyMessage={t("settings.discoveryCountryNoMatch")}
-                  languageOptions={countries}
-                  value={[generalSettings.discoveryCountry]}
+                  filterPlaceholder={t("settings.discoveryCountrySearch")}
+                  emptyLabel={t("settings.discoveryCountryNoMatch")}
+                  options={countries}
+                  value={generalSettings.discoveryCountry}
                   disabled={generalSaving}
-                  onChange={([country]) => {
-                    if (
-                      country &&
-                      country !== generalSettings.discoveryCountry
-                    ) {
+                  onValueChange={(country) => {
+                    if (country !== generalSettings.discoveryCountry) {
                       onDiscoveryCountryChange(country);
                     }
                   }}
@@ -481,14 +490,7 @@ export function SettingsOverviewSection({
               </FeatureToggleGrid>
             </div>
 
-            <div className="space-y-3">
-              <div className="flex min-w-0 items-center gap-1.5">
-                <Label>{t("settings.hiddenSubsystemsLabel")}</Label>
-                <InfoHelp
-                  text={t("settings.hiddenSubsystemsHelp")}
-                  ariaLabel={t("settings.hiddenSubsystemsLabel")}
-                />
-              </div>
+            <div role="group" aria-label={t("settings.hiddenSubsystemsLabel")}>
               <FeatureToggleGrid>
                 {SUBSYSTEM_REGISTRY.map((subsystem) => {
                   const hiddenSubsystems = generalSettings.hiddenSubsystems;

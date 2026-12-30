@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/select";
 import { useTranslate } from "@/lib/context/translate-context";
 import { cn } from "@/lib/utils";
+import { prefixMatchesFirst } from "@/lib/utils/prefix-first";
 
 export type FilterableSelectOption = {
   value: string;
@@ -92,10 +93,14 @@ export function FilterableSelect({
       return options;
     }
 
-    return options.filter((option) =>
-      `${option.label} ${option.description ?? ""} ${option.detail ?? ""} ${filterByValue ? option.value : ""}`
-        .toLocaleLowerCase()
-        .includes(query),
+    return prefixMatchesFirst(
+      options.filter((option) =>
+        `${option.label} ${option.description ?? ""} ${option.detail ?? ""} ${filterByValue ? option.value : ""}`
+          .toLocaleLowerCase()
+          .includes(query),
+      ),
+      query,
+      (option) => option.label,
     );
   }, [filter, filterByValue, options]);
   const itemValue = (option: FilterableSelectOption) =>

@@ -10,7 +10,7 @@ type FeatureToggleCardProps = {
   label: string;
   checked: boolean;
   disabled?: boolean;
-  /** Why the switch cannot be changed, shown as the card's tooltip. */
+  /** Why the switch cannot be changed, shown under the name. */
   lockedReason?: string;
   /** Identity colors for the icon tile; the accent when omitted. */
   tone?: { color: string; background: string; border: string };
@@ -49,7 +49,6 @@ export function FeatureToggleCard({
         htmlFor={id}
         data-slot="feature-toggle-card"
         data-state={checked ? "on" : "off"}
-        title={lockedReason}
         className={cn(
           "flex flex-col gap-3 rounded-xl border border-border bg-card p-4 text-card-foreground transition-colors",
           disabled ? "cursor-default" : "cursor-pointer hover:border-ring/50",
@@ -87,6 +86,11 @@ export function FeatureToggleCard({
           >
             {label}
           </span>
+          {lockedReason ? (
+            <span className="text-xs leading-relaxed text-muted-foreground">
+              {lockedReason}
+            </span>
+          ) : null}
           {description ? (
             <span className="text-xs leading-relaxed text-muted-foreground">
               {description}
@@ -100,9 +104,8 @@ export function FeatureToggleCard({
     <div
       data-slot="feature-toggle-card"
       data-state={checked ? "on" : "off"}
-      title={lockedReason}
       className={cn(
-        "flex min-h-44 flex-col justify-between gap-6 rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-sm transition-colors",
+        "flex min-h-28 flex-col justify-between gap-3 rounded-2xl border border-border bg-card p-3 @2xl:min-h-44 @2xl:gap-6 @2xl:p-5 text-card-foreground shadow-sm transition-colors",
         !checked && "border-dashed bg-transparent shadow-none",
       )}
     >
@@ -110,7 +113,7 @@ export function FeatureToggleCard({
         <span
           aria-hidden
           className={cn(
-            "flex size-20 shrink-0 items-center justify-center rounded-2xl border transition-opacity",
+            "flex size-12 shrink-0 items-center justify-center rounded-xl border transition-opacity @2xl:size-20 @2xl:rounded-2xl",
             !checked && "opacity-50 grayscale",
           )}
           style={{
@@ -119,7 +122,7 @@ export function FeatureToggleCard({
             borderColor: tone.border,
           }}
         >
-          <Icon className="size-11" strokeWidth={1.5} />
+          <Icon className="size-7 @2xl:size-11" strokeWidth={1.5} />
         </span>
         <Switch
           id={id}
@@ -130,27 +133,36 @@ export function FeatureToggleCard({
           aria-label={label}
         />
       </div>
-      <label
-        htmlFor={id}
-        className={cn(
-          "text-lg font-semibold leading-tight",
-          !checked && "text-muted-foreground",
-        )}
-      >
-        {label}
-      </label>
+      <div className="min-w-0 space-y-1">
+        <label
+          htmlFor={id}
+          className={cn(
+            "block text-sm font-semibold leading-tight @2xl:text-lg",
+            !checked && "text-muted-foreground",
+          )}
+        >
+          {label}
+        </label>
+        {lockedReason ? (
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {lockedReason}
+          </p>
+        ) : null}
+      </div>
     </div>
   );
 }
 
 /**
  * Lays `FeatureToggleCard`s out, three to a row where the panel has the room
- * and one below that, so every group of them lines up with the next.
+ * and two below that, so every group of them lines up with the next.
  */
 export function FeatureToggleGrid({ children }: { children: React.ReactNode }) {
   return (
     <div className="@container">
-      <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-3">{children}</div>
+      <div className="grid grid-cols-2 gap-3 @2xl:grid-cols-3 @2xl:gap-4">
+        {children}
+      </div>
     </div>
   );
 }
