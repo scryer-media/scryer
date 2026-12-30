@@ -146,6 +146,51 @@ def features_enabled_by(packages):
     return enabled_by
 
 
+def enabled_features(packages, selected, direct, preserved):
+    """Features on in a lane's build of each workspace package it reaches.
+
+    The lane turns on every feature of the selected package and of its direct
+    dependencies. From there a feature is on when an edge that is built names
+    it, or when a feature that is on forwards to it as `crate/feature`.
+    """
+    on = {name: set(packages[name]["features"]) for name in direct | {selected}}
+    changed = True
+    while changed:
+        changed = False
+        for name in list(on):
+            package, features = packages[name], on[name]
+            values = {value for feature in list(features)
+                      for value in package["features"].get(feature, [])}
+            own = {value for value in values if value in package["features"]}
+            if not own <= features:
+                features |= own
+                changed = True
+                continue
+            for dep in package.get("dependencies", []):
+                # Only the selected package's tests are built, so only its
+                # dev-dependencies are.
+                if dep["name"] not in packages or not dep.get("path") or (
+                    dep.get("kind") == "dev" and name != selected
+                ):
+                    continue
+                alias = dep.get("rename") or dep["name"]
+                forwarded = {value.split("/", 1)[1] for value in values
+                             if value.startswith((f"{alias}/", f"dep:{alias}/"))}
+                built = not dep.get("optional") or forwarded or bool(
+                    {alias, f"dep:{alias}"} & (values | features))
+                if not built:
+                    continue
+                forwarded |= {value.split("/", 1)[1] for value in values
+                              if value.startswith(f"{alias}?/")}
+                target = on.setdefault(dep["name"], set(preserved[dep["name"]]))
+                wanted = (forwarded | set(dep.get("features", []))) & set(
+                    packages[dep["name"]]["features"])
+                if not wanted <= target:
+                    target |= wanted
+                    changed = True
+    return on
+
+
 def feature_args(document, lane):
     # Cargo accepts feature selectors for the selected package and its direct
     # dependencies, not arbitrary unrelated workspace packages.
@@ -164,6 +209,9 @@ def feature_args(document, lane):
         test_only_features(packages), default_features(packages), own_target_features(packages)
     )
     preserved = {name: test_only[name] | defaults[name] | own_target[name] for name in packages}
+    on = enabled_features(packages, selected["name"], direct, preserved)
+    for name in packages:
+        on.setdefault(name, preserved[name])
     pending = list(direct)
     visited = set()
     while pending:
@@ -172,8 +220,10 @@ def feature_args(document, lane):
             continue
         visited.add(name)
         package = packages[name]
+        # A feature that lists only features already on adds nothing to them.
         if name not in direct and any(
-            (feature != "default" or values) and feature not in preserved[name]
+            (feature != "default" or values) and feature not in on[name]
+            and not (values and all(value in on[name] for value in values))
             for feature, values in package["features"].items()
         ):
             raise ValueError(f"Cannot preserve transitive features of {name} in {lane['package']}")
