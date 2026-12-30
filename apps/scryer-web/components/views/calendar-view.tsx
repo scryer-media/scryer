@@ -419,14 +419,9 @@ function formatTooltip(
   return lines.join("\n");
 }
 
-/**
- * A phone's month cell is too narrow for one line of a title, so there it
- * wraps to three lines and takes the icon's room.
- */
-const PHONE_MONTH_TITLE_CLASS =
-  "max-sm:text-[11px]! max-sm:[.is-month_&]:line-clamp-3! max-sm:[.is-month_&]:whitespace-normal! max-sm:[.is-month_&]:hyphens-auto max-sm:[.is-month_&]:[overflow-wrap:anywhere]";
 const PHONE_BADGE_CLASS = "max-sm:text-[11px]!";
 
+/** A phone's month cell is narrow, so there the title takes the icon's room. */
 const PHONE_MONTH_ICON_CLASS = "max-sm:[.is-month_&]:hidden!";
 
 function EpisodeTile({ ep }: { ep: CalendarEpisodeItem }) {
@@ -454,7 +449,7 @@ function EpisodeTile({ ep }: { ep: CalendarEpisodeItem }) {
             <EyeOff aria-hidden="true" />
           )}
         </span>
-        <div className={`fc-scryer-event-title ${PHONE_MONTH_TITLE_CLASS}`}>
+        <div className="fc-scryer-event-title max-sm:text-[11px]!">
           {ep.titleName}
         </div>
       </div>
@@ -500,7 +495,12 @@ export type CalendarHoverPreview = {
     bottom: number;
     left: number;
   };
+  /** What is above this line stays uncovered. */
+  ceiling?: number;
 };
+
+/** The least height the card keeps, whatever it would cover. */
+const HOVER_CARD_MIN_HEIGHT = 280;
 
 function formatAirDateLabel(
   airDate: string | null,
@@ -531,12 +531,16 @@ export function CalendarEventHoverCard({
 }) {
   const t = useTranslate();
   const today = useLocalDay();
-  const { episode, anchor } = preview;
+  const { episode, anchor, ceiling = 0 } = preview;
   const [failedImages, setFailedImages] = useState<string[]>([]);
   const cardRef = useRef<HTMLElement | null>(null);
   const [measuredHeight, setMeasuredHeight] = useState<number | null>(null);
   useLayoutEffect(() => {
-    setMeasuredHeight(cardRef.current?.offsetHeight ?? null);
+    const card = cardRef.current;
+    // Its whole height, also while it is held to less and scrolls.
+    setMeasuredHeight(
+      card ? card.scrollHeight + card.offsetHeight - card.clientHeight : null,
+    );
   }, [episode]);
   // The episode's own still first, then its title's background, then a poster.
   const imageUrl =
@@ -575,8 +579,15 @@ export function CalendarEventHoverCard({
     viewportPadding,
     Math.min(unclampedLeft, window.innerWidth - width - viewportPadding),
   );
-  const top = Math.max(
+  const topLimit = Math.max(
     viewportPadding,
+    Math.min(
+      ceiling,
+      window.innerHeight - HOVER_CARD_MIN_HEIGHT - viewportPadding,
+    ),
+  );
+  const top = Math.max(
+    topLimit,
     Math.min(
       anchor.top + (anchor.bottom - anchor.top - height) / 2,
       window.innerHeight - height - viewportPadding,
@@ -599,7 +610,13 @@ export function CalendarEventHoverCard({
       role="dialog"
       aria-label={t("calendar.watchOptionsFor", { title: episode.titleName })}
       className={`fc-scryer-hover-card${isMovie ? " is-movie" : " is-episode"}`}
-      style={{ left, top, width }}
+      style={{
+        left,
+        top,
+        width,
+        maxHeight: window.innerHeight - top - viewportPadding,
+        overflowY: "auto",
+      }}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
     >
@@ -910,11 +927,15 @@ export function CalendarView({
             bottom: rect.bottom,
             left: rect.left,
           },
+          // The filters, the view switch and the arrows are above the grid.
+          ceiling: calendarEl
+            ?.querySelector(".fc-scryer-daygrid-body")
+            ?.getBoundingClientRect().top,
         });
         hoverTimerRef.current = null;
       }, 180);
     },
-    [clearHoverTimer, isMobile],
+    [calendarEl, clearHoverTimer, isMobile],
   );
 
   const handleEventMouseEnter = useCallback(
