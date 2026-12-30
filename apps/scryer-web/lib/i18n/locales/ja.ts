@@ -4964,6 +4964,9 @@ const ja: LocaleDictionary = {
   "requests.modifyTitle": "リクエストを変更",
   "requests.saveChanges": "変更を保存",
   "requests.cancelRequest": "リクエストをキャンセル",
+  "requests.cancelRequestConfirm":
+    "{{name}} のリクエストを取り下げます。後でもう一度リクエストできます。",
+  "requests.keepRequest": "リクエストを残す",
   "requests.requesters": "リクエストした人",
   "requests.requestedQualityProfile": "リクエストされた品質プロファイル",
   "nav.logs": "ログ",

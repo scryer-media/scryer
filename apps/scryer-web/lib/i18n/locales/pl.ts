@@ -10628,6 +10628,9 @@ const pl: LocaleDictionary = {
   "requests.modifyTitle": "Zmień prośbę",
   "requests.saveChanges": "Zapisz zmiany",
   "requests.cancelRequest": "Anuluj prośbę",
+  "requests.cancelRequestConfirm":
+    "Twoja prośba o {{name}} zostanie wycofana. Możesz poprosić ponownie później.",
+  "requests.keepRequest": "Zachowaj prośbę",
   "requests.requesters": "Proszący",
   "requests.requestedQualityProfile": "Wnioskowany profil jakości",
   "requests.requestedAudioLanguages": "Wnioskowane języki audio",

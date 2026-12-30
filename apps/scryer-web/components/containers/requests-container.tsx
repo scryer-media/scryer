@@ -22,6 +22,7 @@ import {
   qualityProfileOptionsQuery,
   titleClaimsQuery,
 } from "@/lib/graphql/queries";
+import type { RequestEditChanges } from "@/lib/utils/request-edit";
 import type { Facet, LibraryRecord, MediaRequestRecord } from "@/lib/types";
 import type { TitleClaimRecord } from "@/lib/types/request-rule-sets";
 import type { MonitorSelectionDraft } from "@/lib/types/titles";
@@ -65,7 +66,7 @@ type UpdateRequestValues = {
   requestedQualityProfileId: string;
   requestedMonitorType?: string;
   requestedMonitorSelection?: MonitorSelectionDraft;
-};
+} & RequestEditChanges;
 
 type ApproveRequestValues = {
   qualityProfileId: string;
@@ -768,8 +769,10 @@ export function RequestsContainer({ facet }: RequestsContainerProps) {
         const { error } = await client
           .mutation(updateMyMediaRequestMutation, {
             input: {
+              // The lease and languages left as asked are absent, which keeps
+              // them.
+              ...values,
               requestId: request.id,
-              requestedQualityProfileId: values.requestedQualityProfileId,
               requestedMonitorType: values.requestedMonitorType ?? null,
               requestedMonitorSelection:
                 values.requestedMonitorSelection ?? null,

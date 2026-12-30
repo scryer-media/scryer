@@ -10734,6 +10734,9 @@ const ro: LocaleDictionary = {
   "requests.modifyTitle": "Modifică cererea",
   "requests.saveChanges": "Salvează modificările",
   "requests.cancelRequest": "Anulează cererea",
+  "requests.cancelRequestConfirm":
+    "Cererea ta pentru {{name}} va fi retrasă. Poți face din nou cererea mai târziu.",
+  "requests.keepRequest": "Păstrează cererea",
   "requests.requesters": "Solicitanți",
   "requests.requestedQualityProfile": "Profil de calitate solicitat",
   "requests.requestedAudioLanguages": "Limbi audio solicitate",

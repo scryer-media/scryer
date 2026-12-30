@@ -10535,6 +10535,9 @@ const da: LocaleDictionary = {
   "requests.modifyTitle": "Rediger anmodning",
   "requests.saveChanges": "Gem ændringer",
   "requests.cancelRequest": "Annuller anmodning",
+  "requests.cancelRequestConfirm":
+    "Din anmodning om {{name}} trækkes tilbage. Du kan anmode om det igen senere.",
+  "requests.keepRequest": "Behold anmodning",
   "requests.requesters": "Anmodere",
   "requests.requestedQualityProfile": "Ønsket kvalitetsprofil",
   "requests.requestedAudioLanguages": "Ønskede lydsprog",

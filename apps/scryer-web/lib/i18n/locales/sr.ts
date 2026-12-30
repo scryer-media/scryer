@@ -10512,6 +10512,9 @@ const sr: LocaleDictionary = {
   "requests.modifyTitle": "Измени захтев",
   "requests.saveChanges": "Сачувај измене",
   "requests.cancelRequest": "Откажи захтев",
+  "requests.cancelRequestConfirm":
+    "Ваш захтев за {{name}} биће повучен. Касније можете поново да га поднесете.",
+  "requests.keepRequest": "Задржи захтев",
   "requests.requesters": "Подносиоци",
   "requests.requestedQualityProfile": "Тражени профил квалитета",
   "requests.requestedAudioLanguages": "Тражени језици звука",

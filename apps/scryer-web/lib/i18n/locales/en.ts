@@ -10328,6 +10328,9 @@ const en: LocaleDictionary = {
   "requests.modifyTitle": "Modify request",
   "requests.saveChanges": "Save changes",
   "requests.cancelRequest": "Cancel request",
+  "requests.cancelRequestConfirm":
+    "Your request for {{name}} will be withdrawn. You can request it again later.",
+  "requests.keepRequest": "Keep request",
   "requests.requesters": "Requesters",
   "requests.requestedQualityProfile": "Requested quality profile",
   "requests.requestedAudioLanguages": "Requested audio languages",

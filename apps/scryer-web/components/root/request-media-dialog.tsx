@@ -26,6 +26,7 @@ import { previewMyRequestDecisionQuery } from "@/lib/graphql/queries";
 import { stageMyRequestMetadataMutation } from "@/lib/graphql/mutations";
 import { metadataResultExternalIds } from "@/lib/utils/metadata-result-external-ids";
 import { requestKeysForExternalIds } from "@/lib/utils/own-request-state";
+import { RequestLeaseFields } from "@/components/common/request-lease-fields";
 import { CatalogAudioLanguageFields } from "@/components/common/catalog-audio-language-fields";
 import {
   catalogAudioLanguagesForSubmit,
@@ -43,10 +44,9 @@ import type { Facet, LibraryRecord } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import type { RequestPreflightResult } from "@/lib/types/request-rule-sets";
 import {
-  REQUEST_LEASE_DAYS_MAX,
-  REQUEST_LEASE_DAYS_MIN,
-  REQUEST_LEASE_DAY_CHOICES,
-  clampRequestLeaseDays,
+  FOREVER_REQUEST_LEASE,
+  requestLeaseDraftDays,
+  type RequestLeaseDraft,
   requestFallbackText,
   requestReasonsText,
 } from "@/lib/utils/request-rule-sets";
@@ -57,32 +57,18 @@ import {
   monitorSelectionInput,
 } from "@/lib/utils/monitor-selection";
 import {
-  REQUEST_MEDIA_LEASE_DAYS_ID,
-  REQUEST_MEDIA_LEASE_ID,
   REQUEST_PREFLIGHT_BANNER_ID,
   mediaRequestMonitorOptionId,
   mediaRequestProfileOptionId,
-  requestMediaLeaseOptionId,
   selectorId,
 } from "@/lib/utils/dom-ids";
-import {
-  Input,
-  integerInputProps,
-  sanitizeDigits,
-} from "@/components/ui/input";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { RequestShapingSummary } from "@/components/views/settings/lifecycle-action-summary";
-import { InfoHelp } from "@/components/common/info-help";
 
 /// How long the dialog waits after the requester stops changing the request
 /// before asking what would happen to it. Short enough to feel live, long
 /// enough that dragging a lease slider is one question rather than twenty.
 const PREFLIGHT_DEBOUNCE_MS = 400;
-
-/// "Forever" is the default and is not a number: the API models it as an absent
-/// `requestedLeaseDays`, so the picker keeps it as its own choice rather than
-/// as a sentinel day count.
-type LeaseChoice = "forever" | "custom" | `${number}`;
 
 /// What would happen to this request if it were submitted right now.
 ///
@@ -229,8 +215,9 @@ export function RequestMediaDialog({
   const [monitorSelectionLoading, setMonitorSelectionLoading] =
     React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
-  const [leaseChoice, setLeaseChoice] = React.useState<LeaseChoice>("forever");
-  const [customLeaseDays, setCustomLeaseDays] = React.useState(30);
+  const [lease, setLease] = React.useState<RequestLeaseDraft>(
+    FOREVER_REQUEST_LEASE,
+  );
   const [audioLanguages, setAudioLanguages] =
     React.useState<CatalogAudioLanguageDraft>(INHERIT_CATALOG_AUDIO_LANGUAGES);
   const [preflight, setPreflight] =
@@ -270,19 +257,13 @@ export function RequestMediaDialog({
     setQualityProfileId("");
     setMonitorSelectionLoading(false);
     setIsSubmitting(false);
-    setLeaseChoice("forever");
-    setCustomLeaseDays(30);
+    setLease(FOREVER_REQUEST_LEASE);
     setAudioLanguages(INHERIT_CATALOG_AUDIO_LANGUAGES);
     setPreflight(null);
   }, [facet, libraryId, open, requestableLibraries, result]);
 
   /// Null means forever, which is what the API models an absent lease as.
-  const requestedLeaseDays =
-    leaseChoice === "forever"
-      ? null
-      : leaseChoice === "custom"
-        ? clampRequestLeaseDays(customLeaseDays)
-        : Number(leaseChoice);
+  const requestedLeaseDays = requestLeaseDraftDays(lease);
   // Keyed on what would be sent, not on the draft: a draft change that sends
   // the same lists (switching to "choose" before ticking any) keeps the same
   // value, so the preview does not ask again with identical variables.
@@ -650,77 +631,12 @@ export function RequestMediaDialog({
               </label>
             ) : null}
 
-            <div className="space-y-1">
-              <span className="flex items-center gap-1 text-xs font-medium text-card-foreground">
-                <label htmlFor={REQUEST_MEDIA_LEASE_ID}>
-                  {t("search.keepFor")}
-                </label>
-                <InfoHelp
-                  text={t("search.keepForHelp")}
-                  ariaLabel={t("search.keepFor")}
-                />
-              </span>
-              <Select
-                value={leaseChoice}
-                onValueChange={(value) => setLeaseChoice(value as LeaseChoice)}
-                disabled={isSubmitting}
-              >
-                <SelectTrigger
-                  id={REQUEST_MEDIA_LEASE_ID}
-                  className="h-12 w-full"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem
-                    id={requestMediaLeaseOptionId("forever")}
-                    value="forever"
-                  >
-                    {t("search.keepForForever")}
-                  </SelectItem>
-                  {REQUEST_LEASE_DAY_CHOICES.map((days) => (
-                    <SelectItem
-                      id={requestMediaLeaseOptionId(String(days))}
-                      key={days}
-                      value={String(days)}
-                    >
-                      {t("search.keepForDays", { count: days })}
-                    </SelectItem>
-                  ))}
-                  <SelectItem
-                    id={requestMediaLeaseOptionId("custom")}
-                    value="custom"
-                  >
-                    {t("search.keepForCustom")}
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {leaseChoice === "custom" ? (
-              <label className="space-y-1">
-                <span className="block text-xs font-medium text-card-foreground">
-                  {t("search.keepForCustomLabel")}
-                </span>
-                <Input
-                  id={REQUEST_MEDIA_LEASE_DAYS_ID}
-                  {...integerInputProps}
-                  min={REQUEST_LEASE_DAYS_MIN}
-                  max={REQUEST_LEASE_DAYS_MAX}
-                  className="h-12"
-                  value={customLeaseDays}
-                  disabled={isSubmitting}
-                  onChange={(event) =>
-                    setCustomLeaseDays(
-                      Number(sanitizeDigits(event.target.value)) || 0,
-                    )
-                  }
-                  onBlur={() =>
-                    setCustomLeaseDays((days) => clampRequestLeaseDays(days))
-                  }
-                />
-              </label>
-            ) : null}
+            <RequestLeaseFields
+              idPrefix="request-media"
+              value={lease}
+              onChange={setLease}
+              disabled={isSubmitting}
+            />
 
             <CatalogAudioLanguageFields
               idPrefix="request-media"

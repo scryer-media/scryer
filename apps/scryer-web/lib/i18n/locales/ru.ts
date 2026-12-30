@@ -4193,6 +4193,9 @@ const ru: LocaleDictionary = {
   "requests.modifyTitle": "Изменить запрос",
   "requests.saveChanges": "Сохранить изменения",
   "requests.cancelRequest": "Отменить запрос",
+  "requests.cancelRequestConfirm":
+    "Ваш запрос для {{name}} будет отозван. Позже его можно отправить снова.",
+  "requests.keepRequest": "Оставить запрос",
   "requests.requesters": "Пользователи",
   "requests.requestedQualityProfile": "Запрошенный профиль качества",
   "requests.requestedMonitorType": "Запрошенный режим отслеживания",

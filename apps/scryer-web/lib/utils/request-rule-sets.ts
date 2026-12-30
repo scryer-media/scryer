@@ -753,3 +753,40 @@ export function approvalDisabledQualityProfileKeys(
 ): string[] | undefined {
   return choice?.requestId === requestId ? [...choice.keys] : undefined;
 }
+
+/// How the "Keep for" picker stands. Forever is a choice of its own: the API
+/// models it as an absent day count, never as a number.
+export type RequestLeaseChoice = "forever" | "custom" | `${number}`;
+export type RequestLeaseDraft = {
+  choice: RequestLeaseChoice;
+  customDays: number;
+};
+
+export const FOREVER_REQUEST_LEASE: RequestLeaseDraft = {
+  choice: "forever",
+  customDays: 30,
+};
+
+export function requestLeaseDraftFromDays(
+  days: number | null | undefined,
+): RequestLeaseDraft {
+  if (days == null) return FOREVER_REQUEST_LEASE;
+  return {
+    choice: (REQUEST_LEASE_DAY_CHOICES as readonly number[]).includes(days)
+      ? `${days}`
+      : "custom",
+    customDays: days,
+  };
+}
+
+/// Null means forever.
+export function requestLeaseDraftDays(draft: RequestLeaseDraft): number | null {
+  switch (draft.choice) {
+    case "forever":
+      return null;
+    case "custom":
+      return clampRequestLeaseDays(draft.customDays);
+    default:
+      return Number(draft.choice);
+  }
+}

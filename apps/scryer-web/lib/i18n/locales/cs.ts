@@ -7280,6 +7280,9 @@ const cs: LocaleDictionary = {
   "requests.modifyTitle": "Upravit žádost",
   "requests.saveChanges": "Uložit změny",
   "requests.cancelRequest": "Zrušit žádost",
+  "requests.cancelRequestConfirm":
+    "Vaše žádost pro {{name}} bude stažena. Později ji můžete podat znovu.",
+  "requests.keepRequest": "Ponechat žádost",
   "requests.requesters": "Žadatelé",
   "requests.requestedQualityProfile": "Požadovaný profil kvality",
   "requests.requestedMonitorType": "Požadované sledování",

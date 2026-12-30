@@ -4885,6 +4885,9 @@ const ko: LocaleDictionary = {
   "requests.modifyTitle": "요청 수정",
   "requests.saveChanges": "변경 사항 저장",
   "requests.cancelRequest": "요청 취소",
+  "requests.cancelRequestConfirm":
+    "{{name}}의 요청이 철회됩니다. 나중에 다시 요청할 수 있습니다.",
+  "requests.keepRequest": "요청 유지",
   "requests.requesters": "요청자",
   "requests.requestedQualityProfile": "요청된 품질 프로필",
   "nav.logs": "로그",

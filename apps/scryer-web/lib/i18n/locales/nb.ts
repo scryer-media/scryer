@@ -10544,6 +10544,9 @@ const nb: LocaleDictionary = {
   "requests.modifyTitle": "Endre forespørsel",
   "requests.saveChanges": "Lagre endringer",
   "requests.cancelRequest": "Avbryt forespørsel",
+  "requests.cancelRequestConfirm":
+    "Forespørselen din for {{name}} trekkes tilbake. Du kan be om det igjen senere.",
+  "requests.keepRequest": "Behold forespørsel",
   "requests.requesters": "Forespørrere",
   "requests.requestedQualityProfile": "Ønsket kvalitetsprofil",
   "requests.requestedAudioLanguages": "Ønskede lydspråk",

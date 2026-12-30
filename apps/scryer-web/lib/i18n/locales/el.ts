@@ -10758,6 +10758,9 @@ const el: LocaleDictionary = {
   "requests.modifyTitle": "Τροποποίηση αιτήματος",
   "requests.saveChanges": "Αποθήκευση αλλαγών",
   "requests.cancelRequest": "Ακύρωση αιτήματος",
+  "requests.cancelRequestConfirm":
+    "Το αίτημά σας θα αποσυρθεί: {{name}}. Μπορείτε να το ζητήσετε ξανά αργότερα.",
+  "requests.keepRequest": "Διατήρηση αιτήματος",
   "requests.requesters": "Αιτούντες",
   "requests.requestedQualityProfile": "Ζητούμενο προφίλ ποιότητας",
   "requests.requestedAudioLanguages": "Ζητούμενες γλώσσες ήχου",

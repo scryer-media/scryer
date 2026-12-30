@@ -6727,6 +6727,9 @@ const zh_HK: LocaleDictionary = {
   "requests.modifyTitle": "修改請求",
   "requests.saveChanges": "儲存變更",
   "requests.cancelRequest": "取消請求",
+  "requests.cancelRequestConfirm":
+    "你對 {{name}} 的請求將被撤回。你可以稍後再次請求。",
+  "requests.keepRequest": "保留請求",
   "requests.requesters": "請求者",
   "requests.requestedQualityProfile": "請求的質素設定檔",
   "requests.requestedMonitorType": "請求的監控方式",

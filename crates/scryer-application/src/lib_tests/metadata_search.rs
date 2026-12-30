@@ -350,17 +350,20 @@ fn denied_library_access(error: &AppError) -> bool {
     )
 }
 
-/// A request-only actor reaches metadata search and the series lookup the
-/// request dialog uses; an actor with no library grant is still refused, with
+/// A request-only actor reaches metadata search and the film and series lookups; an actor with no library grant is still refused, with
 /// the same reason code as before.
 #[tokio::test]
-async fn request_only_actor_can_search_metadata_and_look_up_series() {
+async fn request_only_actor_can_search_metadata_and_look_up_titles() {
     let gateway = Arc::new(RecordingSearchMetadataGateway::default());
     let (app, _admin, _titles) = bootstrap_with_metadata_gateway_and_titles(gateway.clone());
     let movie_library = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
     let series_ref = SeriesTitleRef {
         tvdb_id: Some(4242),
         ..SeriesTitleRef::default()
+    };
+    let movie_ref = MovieTitleRef {
+        tvdb_id: Some(4343),
+        ..MovieTitleRef::default()
     };
 
     for permission in [
@@ -377,8 +380,17 @@ async fn request_only_actor_can_search_metadata_and_look_up_series() {
         app.search_metadata_multi(&actor, "fixture", 10, "eng")
             .await
             .unwrap_or_else(|error| panic!("{permission:?} should multi-search: {error:?}"));
-        // The fixture gateway knows no series; the point is that the gate
+        // The fixture gateway knows no titles; the point is that the gate
         // lets the call through to it.
+        if let Err(error) = app
+            .get_metadata_movie_by_ref(&actor, &movie_ref, "eng")
+            .await
+        {
+            assert!(
+                !denied_library_access(&error),
+                "{permission:?} should pass the film lookup gate: {error:?}"
+            );
+        }
         if let Err(error) = app
             .get_metadata_series_by_ref(&actor, &series_ref, "eng", false)
             .await
@@ -403,6 +415,11 @@ async fn request_only_actor_can_search_metadata_and_look_up_series() {
         assert!(denied_library_access(&error), "{error:?}");
         let error = app
             .search_metadata_multi(&actor, "fixture", 10, "eng")
+            .await
+            .expect_err("no search grant should be refused");
+        assert!(denied_library_access(&error), "{error:?}");
+        let error = app
+            .get_metadata_movie_by_ref(&actor, &movie_ref, "eng")
             .await
             .expect_err("no search grant should be refused");
         assert!(denied_library_access(&error), "{error:?}");
