@@ -8988,14 +8988,15 @@ async fn the_due_and_title_reads_of_the_missing_list_use_their_indexes() {
     assert!(titles.contains("idx_subtitle_missing_title"), "{titles}");
     assert!(!titles.contains("TEMP B-TREE"), "{titles}");
     println!("due:\n{due}\nby title:\n{by_title}\ntitle ids:\n{titles}");
-    // The Wanted page: one library at a time, in title and file order, from
-    // the start or after a cursor; and its count.
+    // The Wanted page: one library at a time, in title and episode order,
+    // from the start or after a cursor; and its count.
     let first = plan(
         "SELECT m.media_file_id, t.name, f.file_path FROM subtitle_missing m
            LEFT JOIN titles t ON t.id = m.title_id
            LEFT JOIN media_files f ON f.id = m.media_file_id
           WHERE m.library_id = ? AND m.monitored = ?
-          ORDER BY m.sort_title, m.media_file_id LIMIT ?",
+          ORDER BY m.sort_title, m.title_id, m.season_number, m.episode_number,
+                   m.media_file_id LIMIT ?",
     )
     .await;
     assert!(first.contains("idx_subtitle_missing_page"), "{first}");
@@ -9005,8 +9006,10 @@ async fn the_due_and_title_reads_of_the_missing_list_use_their_indexes() {
            LEFT JOIN titles t ON t.id = m.title_id
            LEFT JOIN media_files f ON f.id = m.media_file_id
           WHERE m.library_id = ? AND m.monitored = ?
-            AND (m.sort_title, m.media_file_id) > (?, ?)
-          ORDER BY m.sort_title, m.media_file_id LIMIT ?",
+            AND (m.sort_title, m.title_id, m.season_number, m.episode_number, m.media_file_id)
+                > (?, ?, ?, ?, ?)
+          ORDER BY m.sort_title, m.title_id, m.season_number, m.episode_number,
+                   m.media_file_id LIMIT ?",
     )
     .await;
     assert!(after.contains("idx_subtitle_missing_page"), "{after}");

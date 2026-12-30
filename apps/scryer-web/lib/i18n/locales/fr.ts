@@ -9537,6 +9537,12 @@ const fr: LocaleDictionary = {
   "settings.sub.profileDeleted": "Profil {{name}} supprimé.",
   "settings.sub.profileDeleteConfirm":
     "Supprimer le profil de sous-titres {{name}} ?",
+  "settings.sub.profileDeleteDescription":
+    "Un profil encore utilisé par une bibliothèque ou un titre ne peut pas être supprimé.",
+  "settings.sub.profileInUseByLibrary":
+    "La bibliothèque {{library}} utilise ce profil de sous-titres. Choisissez d'abord un autre profil pour elle.",
+  "settings.sub.profileInUseByTitle":
+    "Le titre {{title}} utilise ce profil de sous-titres. Choisissez d'abord un autre profil pour lui.",
   "settings.sub.libraryProfileSaved":
     "Profil de sous-titres de {{library}} mis à jour.",
   "settings.sub.removeLanguageRow": "Retirer cette ligne",
@@ -10144,6 +10150,9 @@ const fr: LocaleDictionary = {
     "Activez les téléchargements de sous-titres dans les paramètres des sous-titres avant de rechercher des sous-titres.",
   "subtitle.blocklist": "Liste de blocage",
   "subtitle.blocklisted": "Sous-titre ajouté à la liste de blocage",
+  "subtitle.deleteTitle": "Supprimer ce fichier de sous-titres ?",
+  "subtitle.deletePermanentHint":
+    "Le fichier est supprimé définitivement. Il ne va pas dans la corbeille.",
   "subtitle.deleted": "Sous-titre supprimé",
   "subtitle.onDisk": "Sur le disque",
   "subtitle.adjusted": "Ajusté",
@@ -16576,7 +16585,7 @@ const fr: LocaleDictionary = {
   "transcoding.local.disableTitle":
     "Arrêter le transcodage sur cette machine ?",
   "transcoding.local.disableDescription":
-    "La désactivation du transcodage sur cette machine supprimera les logiciels installés.",
+    "La désactivation du transcodage sur cette machine supprimera les logiciels installés. Une tâche en cours sur celle-ci s'arrête et retourne dans la file d'attente, où elle attend un autre worker et recommence depuis le début.",
   "transcoding.local.disableConfirm": "Désactiver et supprimer",
   "transcoding.local.autoUpdateOffTitle":
     "Désactiver les mises à jour automatiques ?",
@@ -18027,6 +18036,15 @@ const fr: LocaleDictionary = {
     "Le plugin d'OCR est installé mais désactivé. Activez-le dans Plugins pour créer des sous-titres texte à partir de sous-titres image.",
   "settings.sub.ocrPluginBlocked":
     "Le plugin d'OCR ne peut pas être installé : {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Plugin de nettoyage requis",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Installez {{plugin}} pour nettoyer les sous-titres téléchargés et importés.",
+  "settings.sub.cleanupPluginUnavailable":
+    "Le plugin de nettoyage n'est pas disponible dans le catalogue de plugins.",
+  "settings.sub.cleanupPluginDisabled":
+    "Le plugin de nettoyage est installé mais désactivé. Activez-le dans Plugins pour nettoyer les sous-titres téléchargés et importés.",
+  "settings.sub.cleanupPluginBlocked":
+    "Le plugin de nettoyage ne peut pas être installé : {{reason}}",
   "subtitle.tools.cleanup": "Corriger les erreurs d'OCR",
   "subtitle.tools.cleanupHelp":
     "Applique à ce sous-titre les règles d'un plugin de nettoyage installé pour sa langue et affiche un aperçu du résultat. Appliquer le conserve.",

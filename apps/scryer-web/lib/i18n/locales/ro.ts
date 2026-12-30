@@ -9574,6 +9574,12 @@ const ro: LocaleDictionary = {
   "settings.sub.profileDeleted": "Profilul {{name}} a fost șters.",
   "settings.sub.profileDeleteConfirm":
     "Ștergi profilul de subtitrări {{name}}?",
+  "settings.sub.profileDeleteDescription":
+    "Un profil folosit încă de o bibliotecă sau de un titlu nu poate fi șters.",
+  "settings.sub.profileInUseByLibrary":
+    "Biblioteca {{library}} folosește acest profil de subtitrări. Alegeți mai întâi alt profil pentru ea.",
+  "settings.sub.profileInUseByTitle":
+    "Titlul {{title}} folosește acest profil de subtitrări. Alegeți mai întâi alt profil pentru el.",
   "settings.sub.libraryProfileSaved":
     "Profilul de subtitrări pentru {{library}} a fost actualizat.",
   "settings.sub.removeLanguageRow": "Elimină acest rând",
@@ -10211,6 +10217,9 @@ const ro: LocaleDictionary = {
     "Porniți descărcarea subtitrărilor din setările de subtitrări înainte de a căuta subtitrări.",
   "subtitle.blocklist": "Adaugă în lista de blocare",
   "subtitle.blocklisted": "Subtitrarea a fost adăugată în lista de blocare",
+  "subtitle.deleteTitle": "Ștergi acest fișier de subtitrare?",
+  "subtitle.deletePermanentHint":
+    "Fișierul este șters definitiv. Nu ajunge în coșul de reciclare.",
   "subtitle.deleted": "Subtitrarea a fost ștearsă",
   "subtitle.onDisk": "Pe disc",
   "subtitle.adjusted": "Ajustat",
@@ -16549,7 +16558,7 @@ const ro: LocaleDictionary = {
   "transcoding.local.enableConfirm": "Instalează și pornește",
   "transcoding.local.disableTitle": "Oprești transcodarea pe această mașină?",
   "transcoding.local.disableDescription":
-    "Dezactivarea transcodării pe această mașină va elimina software-ul instalat.",
+    "Dezactivarea transcodării pe această mașină va elimina software-ul instalat. O sarcină care rulează pe ea se oprește și revine în coadă, unde așteaptă alt lucrător și o ia de la început.",
   "transcoding.local.disableConfirm": "Oprește și elimină",
   "transcoding.local.autoUpdateOffTitle": "Oprești actualizările automate?",
   "transcoding.local.autoUpdateOffDescription":
@@ -17989,6 +17998,16 @@ const ro: LocaleDictionary = {
     "Pluginul OCR este instalat, dar dezactivat. Activați-l în Pluginuri pentru a crea subtitrări text din subtitrări imagine.",
   "settings.sub.ocrPluginBlocked":
     "Pluginul OCR nu poate fi instalat: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle":
+    "Este necesar un plugin de curățare",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Instalați {{plugin}} pentru a curăța subtitrările descărcate și încărcate.",
+  "settings.sub.cleanupPluginUnavailable":
+    "Pluginul de curățare nu este disponibil în catalogul de pluginuri.",
+  "settings.sub.cleanupPluginDisabled":
+    "Pluginul de curățare este instalat, dar dezactivat. Activați-l în Pluginuri pentru a curăța subtitrările descărcate și încărcate.",
+  "settings.sub.cleanupPluginBlocked":
+    "Pluginul de curățare nu poate fi instalat: {{reason}}",
   "subtitle.tools.cleanup": "Corectează erorile OCR",
   "subtitle.tools.cleanupHelp":
     "Trece această subtitrare prin regulile unui plugin de curățare instalat pentru limba ei și afișează o previzualizare a rezultatului. Butonul Aplică îl păstrează.",

@@ -9374,6 +9374,12 @@ const fi: LocaleDictionary = {
   "settings.sub.profileDeleted": "Profiili {{name}} poistettu.",
   "settings.sub.profileDeleteConfirm":
     "Poistetaanko tekstitysprofiili {{name}}?",
+  "settings.sub.profileDeleteDescription":
+    "Profiilia, jota jokin kirjasto tai nimike vielä käyttää, ei voi poistaa.",
+  "settings.sub.profileInUseByLibrary":
+    "Kirjasto {{library}} käyttää tätä tekstitysprofiilia. Valitse sille ensin toinen profiili.",
+  "settings.sub.profileInUseByTitle":
+    "Nimike {{title}} käyttää tätä tekstitysprofiilia. Valitse sille ensin toinen profiili.",
   "settings.sub.libraryProfileSaved":
     "Kirjaston {{library}} tekstitysprofiili päivitetty.",
   "settings.sub.removeLanguageRow": "Poista tämä rivi",
@@ -9997,6 +10003,9 @@ const fi: LocaleDictionary = {
     "Ota tekstitysten lataus käyttöön tekstitysasetuksissa ennen tekstitysten hakua.",
   "subtitle.blocklist": "Estolista",
   "subtitle.blocklisted": "Tekstitys lisätty estolistalle",
+  "subtitle.deleteTitle": "Poistetaanko tämä tekstitystiedosto?",
+  "subtitle.deletePermanentHint":
+    "Tiedosto poistetaan pysyvästi. Sitä ei siirretä roskakoriin.",
   "subtitle.deleted": "Tekstitys poistettu",
   "subtitle.onDisk": "Levyllä",
   "subtitle.adjusted": "Säädetty",
@@ -16182,7 +16191,7 @@ const fi: LocaleDictionary = {
   "transcoding.local.enableConfirm": "Asenna ja ota käyttöön",
   "transcoding.local.disableTitle": "Lopetetaanko transkoodaus tällä koneella?",
   "transcoding.local.disableDescription":
-    "Kun transkoodaus tällä koneella poistetaan käytöstä, asennettu ohjelmisto poistetaan.",
+    "Kun transkoodaus tällä koneella poistetaan käytöstä, asennettu ohjelmisto poistetaan. Sillä käynnissä oleva työ pysähtyy ja palaa jonoon, jossa se odottaa toista työntekijää ja alkaa uudelleen alusta.",
   "transcoding.local.disableConfirm": "Poista käytöstä ja poista ohjelmisto",
   "transcoding.local.autoUpdateOffTitle":
     "Poistetaanko automaattiset päivitykset käytöstä?",
@@ -17607,6 +17616,15 @@ const fi: LocaleDictionary = {
   "settings.sub.ocrPluginDisabled":
     "OCR-laajennus on asennettu, mutta pois käytöstä. Ota se käyttöön Liitännäiset-kohdassa, jotta voit luoda tekstitekstityksiä kuvatekstityksistä.",
   "settings.sub.ocrPluginBlocked": "OCR-laajennusta ei voi asentaa: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Siivouslaajennus tarvitaan",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Asenna {{plugin}}, jotta ladatut ja lähetetyt tekstitykset voidaan siivota.",
+  "settings.sub.cleanupPluginUnavailable":
+    "Siivouslaajennus ei ole saatavilla liitännäisluettelosta.",
+  "settings.sub.cleanupPluginDisabled":
+    "Siivouslaajennus on asennettu, mutta pois käytöstä. Ota se käyttöön Liitännäiset-kohdassa, jotta ladatut ja lähetetyt tekstitykset voidaan siivota.",
+  "settings.sub.cleanupPluginBlocked":
+    "Siivouslaajennusta ei voi asentaa: {{reason}}",
   "subtitle.tools.cleanup": "Korjaa OCR-virheet",
   "subtitle.tools.cleanupHelp":
     "Ajaa tämän tekstityksen asennetun siivouslaajennuksen kielikohtaisten sääntöjen läpi ja näyttää tuloksen esikatseluna. Käytä-painike säilyttää sen.",

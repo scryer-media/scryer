@@ -9469,6 +9469,12 @@ const it: LocaleDictionary = {
   "settings.sub.profileDeleted": "Profilo {{name}} eliminato.",
   "settings.sub.profileDeleteConfirm":
     "Eliminare il profilo sottotitoli {{name}}?",
+  "settings.sub.profileDeleteDescription":
+    "Un profilo ancora usato da una libreria o da un titolo non può essere eliminato.",
+  "settings.sub.profileInUseByLibrary":
+    "La libreria {{library}} usa questo profilo sottotitoli. Scegli prima un altro profilo per questa libreria.",
+  "settings.sub.profileInUseByTitle":
+    "Il titolo {{title}} usa questo profilo sottotitoli. Scegli prima un altro profilo per questo titolo.",
   "settings.sub.libraryProfileSaved":
     "Profilo sottotitoli di {{library}} aggiornato.",
   "settings.sub.removeLanguageRow": "Rimuovi questa riga",
@@ -10066,6 +10072,9 @@ const it: LocaleDictionary = {
     "Attiva i download dei sottotitoli nelle impostazioni dei sottotitoli prima di cercarli.",
   "subtitle.blocklist": "Lista di blocco",
   "subtitle.blocklisted": "Sottotitolo aggiunto alla lista di blocco",
+  "subtitle.deleteTitle": "Eliminare questo file di sottotitoli?",
+  "subtitle.deletePermanentHint":
+    "Il file viene eliminato definitivamente. Non va nel cestino.",
   "subtitle.deleted": "Sottotitolo eliminato",
   "subtitle.onDisk": "Su disco",
   "subtitle.adjusted": "Modificato",
@@ -16445,7 +16454,7 @@ const it: LocaleDictionary = {
   "transcoding.local.disableTitle":
     "Interrompere la transcodifica su questa macchina?",
   "transcoding.local.disableDescription":
-    "Disattivando la transcodifica su questa macchina, il software installato verrà rimosso.",
+    "Disattivando la transcodifica su questa macchina, il software installato verrà rimosso. Un lavoro in esecuzione su di essa si ferma e torna in coda, dove attende un altro worker e ricomincia dall'inizio.",
   "transcoding.local.disableConfirm": "Disattiva e rimuovi",
   "transcoding.local.autoUpdateOffTitle":
     "Disattivare gli aggiornamenti automatici?",
@@ -17889,6 +17898,15 @@ const it: LocaleDictionary = {
     "Il plugin OCR è installato ma disattivato. Attivalo in Plugin per creare sottotitoli di testo dai sottotitoli immagine.",
   "settings.sub.ocrPluginBlocked":
     "Impossibile installare il plugin OCR: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Plugin di pulizia necessario",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Installa {{plugin}} per pulire i sottotitoli scaricati e caricati.",
+  "settings.sub.cleanupPluginUnavailable":
+    "Il plugin di pulizia non è disponibile nel catalogo dei plugin.",
+  "settings.sub.cleanupPluginDisabled":
+    "Il plugin di pulizia è installato ma disattivato. Attivalo in Plugin per pulire i sottotitoli scaricati e caricati.",
+  "settings.sub.cleanupPluginBlocked":
+    "Impossibile installare il plugin di pulizia: {{reason}}",
   "subtitle.tools.cleanup": "Correggi errori OCR",
   "subtitle.tools.cleanupHelp":
     "Applica a questo sottotitolo le regole di un plugin di pulizia installato per la sua lingua e mostra un'anteprima del risultato. Applica lo conserva.",

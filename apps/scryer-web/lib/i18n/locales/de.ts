@@ -9462,6 +9462,12 @@ const de: LocaleDictionary = {
   "settings.sub.profileSaved": "Profil {{name}} gespeichert.",
   "settings.sub.profileDeleted": "Profil {{name}} gelöscht.",
   "settings.sub.profileDeleteConfirm": "Untertitelprofil {{name}} löschen?",
+  "settings.sub.profileDeleteDescription":
+    "Ein Profil, das eine Bibliothek oder ein Titel noch verwendet, kann nicht gelöscht werden.",
+  "settings.sub.profileInUseByLibrary":
+    "Die Bibliothek {{library}} verwendet dieses Untertitelprofil. Wähle zuerst ein anderes Profil für sie.",
+  "settings.sub.profileInUseByTitle":
+    "Der Titel {{title}} verwendet dieses Untertitelprofil. Wähle zuerst ein anderes Profil für ihn.",
   "settings.sub.libraryProfileSaved":
     "Untertitelprofil für {{library}} aktualisiert.",
   "settings.sub.removeLanguageRow": "Diese Zeile entfernen",
@@ -10055,6 +10061,9 @@ const de: LocaleDictionary = {
     "Aktiviere Untertitel-Downloads in den Untertiteleinstellungen, bevor du nach Untertiteln suchst.",
   "subtitle.blocklist": "Sperrliste",
   "subtitle.blocklisted": "Untertitel zur Sperrliste hinzugefügt",
+  "subtitle.deleteTitle": "Diese Untertiteldatei löschen?",
+  "subtitle.deletePermanentHint":
+    "Die Datei wird endgültig gelöscht. Sie kommt nicht in den Papierkorb.",
   "subtitle.deleted": "Untertitel gelöscht",
   "subtitle.onDisk": "Auf Datenträger",
   "subtitle.adjusted": "Angepasst",
@@ -16446,7 +16455,7 @@ const de: LocaleDictionary = {
   "transcoding.local.disableTitle":
     "Transkodierung auf diesem Rechner beenden?",
   "transcoding.local.disableDescription":
-    "Wenn Sie die Transkodierung auf diesem Rechner ausschalten, wird die installierte Software entfernt.",
+    "Wenn Sie die Transkodierung auf diesem Rechner ausschalten, wird die installierte Software entfernt. Ein dort laufender Auftrag wird angehalten und geht zurück in die Warteschlange, wo er auf einen anderen Worker wartet und von vorn beginnt.",
   "transcoding.local.disableConfirm": "Ausschalten und entfernen",
   "transcoding.local.autoUpdateOffTitle": "Automatische Updates ausschalten?",
   "transcoding.local.autoUpdateOffDescription":
@@ -17893,6 +17902,15 @@ const de: LocaleDictionary = {
     "Das OCR-Plugin ist installiert, aber deaktiviert. Aktiviere es unter Plugins, um Textuntertitel aus Bilduntertiteln zu erstellen.",
   "settings.sub.ocrPluginBlocked":
     "Das OCR-Plugin kann nicht installiert werden: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Bereinigungs-Plugin erforderlich",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Installiere {{plugin}}, um heruntergeladene und hochgeladene Untertitel zu bereinigen.",
+  "settings.sub.cleanupPluginUnavailable":
+    "Das Bereinigungs-Plugin ist im Plugin-Katalog nicht verfügbar.",
+  "settings.sub.cleanupPluginDisabled":
+    "Das Bereinigungs-Plugin ist installiert, aber deaktiviert. Aktiviere es unter Plugins, um heruntergeladene und hochgeladene Untertitel zu bereinigen.",
+  "settings.sub.cleanupPluginBlocked":
+    "Das Bereinigungs-Plugin kann nicht installiert werden: {{reason}}",
   "subtitle.tools.cleanup": "OCR-Fehler beheben",
   "subtitle.tools.cleanupHelp":
     "Wendet die Regeln eines installierten Bereinigungs-Plugins für die Sprache auf diesen Untertitel an und zeigt das Ergebnis als Vorschau. Mit Übernehmen wird es behalten.",

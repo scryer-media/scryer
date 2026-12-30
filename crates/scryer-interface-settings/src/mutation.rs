@@ -302,7 +302,8 @@ impl SettingsMutations {
 
     /// Deletes a subtitle language profile. Needs the catalog-settings
     /// permission. A profile a library or title names is refused with
-    /// `SUBTITLES_PROFILE_IN_USE`; the default profile with
+    /// `SUBTITLES_PROFILE_IN_USE` and one that uses it in the error extension
+    /// `libraryName` or `titleName`; the default profile with
     /// `SUBTITLES_PROFILE_DEFAULT_NOT_DELETABLE`.
     async fn delete_subtitle_language_profile(
         &self,

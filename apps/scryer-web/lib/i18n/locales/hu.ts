@@ -9438,6 +9438,12 @@ const hu: LocaleDictionary = {
   "settings.sub.profileSaved": "A(z) {{name}} profil mentve.",
   "settings.sub.profileDeleted": "A(z) {{name}} profil törölve.",
   "settings.sub.profileDeleteConfirm": "Törli a(z) {{name}} feliratprofilt?",
+  "settings.sub.profileDeleteDescription":
+    "Olyan profil nem törölhető, amelyet egy könyvtár vagy cím még használ.",
+  "settings.sub.profileInUseByLibrary":
+    "A(z) {{library}} könyvtár ezt a feliratprofilt használja. Előbb válasszon neki másik profilt.",
+  "settings.sub.profileInUseByTitle":
+    "A(z) {{title}} cím ezt a feliratprofilt használja. Előbb válasszon neki másik profilt.",
   "settings.sub.libraryProfileSaved":
     "A(z) {{library}} feliratprofilja frissítve.",
   "settings.sub.removeLanguageRow": "Sor eltávolítása",
@@ -10063,6 +10069,9 @@ const hu: LocaleDictionary = {
     "Feliratkeresés előtt kapcsolja be a feliratletöltést a feliratbeállításokban.",
   "subtitle.blocklist": "Tiltólista",
   "subtitle.blocklisted": "Felirat tiltólistára téve",
+  "subtitle.deleteTitle": "Törli ezt a feliratfájlt?",
+  "subtitle.deletePermanentHint":
+    "A fájl véglegesen törlődik. Nem kerül a lomtárba.",
   "subtitle.deleted": "Felirat törölve",
   "subtitle.onDisk": "A lemezen",
   "subtitle.adjusted": "Igazítva",
@@ -16254,7 +16263,7 @@ const hu: LocaleDictionary = {
   "transcoding.local.enableConfirm": "Telepítés és bekapcsolás",
   "transcoding.local.disableTitle": "Leállítja az átkódolást ezen a gépen?",
   "transcoding.local.disableDescription":
-    "Az átkódolás kikapcsolása ezen a gépen eltávolítja a telepített szoftvereket.",
+    "Az átkódolás kikapcsolása ezen a gépen eltávolítja a telepített szoftvereket. Az itt futó feladat leáll, és visszakerül a sorba, ahol másik feldolgozóra vár, és elölről kezdődik.",
   "transcoding.local.disableConfirm": "Kikapcsolás és eltávolítás",
   "transcoding.local.autoUpdateOffTitle":
     "Kikapcsolja az automatikus frissítéseket?",
@@ -17689,6 +17698,15 @@ const hu: LocaleDictionary = {
     "Az OCR-bővítmény telepítve van, de le van tiltva. Engedélyezze a Bővítmények között, hogy képfeliratokból szöveges feliratokat készíthessen.",
   "settings.sub.ocrPluginBlocked":
     "Az OCR-bővítmény nem telepíthető: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Tisztító bővítmény szükséges",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Telepítse a(z) {{plugin}} bővítményt a letöltött és feltöltött feliratok tisztításához.",
+  "settings.sub.cleanupPluginUnavailable":
+    "A tisztító bővítmény nem érhető el a bővítménykatalógusban.",
+  "settings.sub.cleanupPluginDisabled":
+    "A tisztító bővítmény telepítve van, de le van tiltva. Engedélyezze a Bővítmények között a letöltött és feltöltött feliratok tisztításához.",
+  "settings.sub.cleanupPluginBlocked":
+    "A tisztító bővítmény nem telepíthető: {{reason}}",
   "subtitle.tools.cleanup": "OCR-hibák javítása",
   "subtitle.tools.cleanupHelp":
     "Ezt a feliratot a nyelvéhez tartozó, telepített tisztító bővítmény szabályain futtatja végig, és előnézetet mutat az eredményről. Az Alkalmaz gomb megtartja.",

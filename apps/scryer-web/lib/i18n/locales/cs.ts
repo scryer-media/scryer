@@ -6156,6 +6156,12 @@ const cs: LocaleDictionary = {
   "settings.sub.profileSaved": "Profil {{name}} uložen.",
   "settings.sub.profileDeleted": "Profil {{name}} smazán.",
   "settings.sub.profileDeleteConfirm": "Smazat profil titulků {{name}}?",
+  "settings.sub.profileDeleteDescription":
+    "Profil, který ještě používá knihovna nebo titul, nelze smazat.",
+  "settings.sub.profileInUseByLibrary":
+    "Tento profil titulků používá knihovna {{library}}. Nejprve pro ni vyberte jiný profil.",
+  "settings.sub.profileInUseByTitle":
+    "Tento profil titulků používá titul {{title}}. Nejprve pro něj vyberte jiný profil.",
   "settings.sub.libraryProfileSaved":
     "Profil titulků pro {{library}} byl aktualizován.",
   "settings.sub.removeLanguageRow": "Odebrat tento řádek",
@@ -6778,6 +6784,9 @@ const cs: LocaleDictionary = {
     "Před hledáním titulků zapněte stahování titulků v nastavení titulků.",
   "subtitle.blocklist": "Seznam blokovaných",
   "subtitle.blocklisted": "Titulky přidány na seznam blokovaných",
+  "subtitle.deleteTitle": "Smazat tento soubor s titulky?",
+  "subtitle.deletePermanentHint":
+    "Soubor bude trvale smazán. Nepřesune se do koše.",
   "subtitle.deleted": "Titulky smazány",
   "subtitle.onDisk": "Na disku",
   "subtitle.adjusted": "Upraveno",
@@ -16033,7 +16042,7 @@ const cs: LocaleDictionary = {
   "transcoding.local.enableConfirm": "Nainstalovat a zapnout",
   "transcoding.local.disableTitle": "Ukončit překódování na tomto počítači?",
   "transcoding.local.disableDescription":
-    "Vypnutím překódování na tomto počítači se odebere nainstalovaný software.",
+    "Vypnutím překódování na tomto počítači se odebere nainstalovaný software. Úloha, která na něm běží, se zastaví a vrátí do fronty, kde počká na jiný worker a začne znovu od začátku.",
   "transcoding.local.disableConfirm": "Vypnout a odebrat",
   "transcoding.local.autoUpdateOffTitle": "Vypnout automatické aktualizace?",
   "transcoding.local.autoUpdateOffDescription":
@@ -17437,6 +17446,15 @@ const cs: LocaleDictionary = {
   "settings.sub.ocrPluginDisabled":
     "Plugin OCR je nainstalovaný, ale vypnutý. Zapněte ho v Pluginech, chcete-li vytvářet textové titulky z obrázkových titulků.",
   "settings.sub.ocrPluginBlocked": "Plugin OCR nelze nainstalovat: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Je vyžadován plugin pro čištění",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Nainstalujte {{plugin}}, chcete-li čistit stažené a nahrané titulky.",
+  "settings.sub.cleanupPluginUnavailable":
+    "Plugin pro čištění není v katalogu pluginů dostupný.",
+  "settings.sub.cleanupPluginDisabled":
+    "Plugin pro čištění je nainstalovaný, ale vypnutý. Zapněte ho v Pluginech, chcete-li čistit stažené a nahrané titulky.",
+  "settings.sub.cleanupPluginBlocked":
+    "Plugin pro čištění nelze nainstalovat: {{reason}}",
   "subtitle.tools.cleanup": "Opravit chyby OCR",
   "subtitle.tools.cleanupHelp":
     "Projde tyto titulky pravidly nainstalovaného pluginu pro čištění pro jejich jazyk a zobrazí náhled výsledku. Tlačítko Použít ho ponechá.",

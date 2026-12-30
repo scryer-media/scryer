@@ -9382,6 +9382,12 @@ const ja: LocaleDictionary = {
   "settings.sub.profileDeleted": "プロファイル {{name}} を削除しました。",
   "settings.sub.profileDeleteConfirm":
     "字幕プロファイル {{name}} を削除しますか?",
+  "settings.sub.profileDeleteDescription":
+    "ライブラリまたはタイトルがまだ使用しているプロファイルは削除できません。",
+  "settings.sub.profileInUseByLibrary":
+    "ライブラリ {{library}} がこの字幕プロファイルを使用しています。先に別のプロファイルを選択してください。",
+  "settings.sub.profileInUseByTitle":
+    "タイトル {{title}} がこの字幕プロファイルを使用しています。先に別のプロファイルを選択してください。",
   "settings.sub.libraryProfileSaved":
     "{{library}} の字幕プロファイルを更新しました。",
   "settings.sub.removeLanguageRow": "この行を削除",
@@ -9972,6 +9978,9 @@ const ja: LocaleDictionary = {
     "字幕を検索する前に、字幕の設定で字幕のダウンロードをオンにしてください。",
   "subtitle.blocklist": "ブロックリスト",
   "subtitle.blocklisted": "字幕をブロックリストに追加しました",
+  "subtitle.deleteTitle": "この字幕ファイルを削除しますか?",
+  "subtitle.deletePermanentHint":
+    "ファイルは完全に削除されます。ごみ箱には移動しません。",
   "subtitle.deleted": "字幕を削除しました",
   "subtitle.onDisk": "ディスク上",
   "subtitle.adjusted": "調整済み",
@@ -16229,7 +16238,7 @@ const ja: LocaleDictionary = {
   "transcoding.local.disableTitle":
     "このマシンでのトランスコードを停止しますか？",
   "transcoding.local.disableDescription":
-    "このマシンでのトランスコードをオフにすると、インストール済みのソフトウェアが削除されます。",
+    "このマシンでのトランスコードをオフにすると、インストール済みのソフトウェアが削除されます。このマシンで実行中のジョブは停止してキューに戻り、別のワーカーを待って最初からやり直されます。",
   "transcoding.local.disableConfirm": "オフにして削除",
   "transcoding.local.autoUpdateOffTitle": "自動アップデートをオフにしますか？",
   "transcoding.local.autoUpdateOffDescription":
@@ -17653,6 +17662,16 @@ const ja: LocaleDictionary = {
     "OCR プラグインはインストールされていますが無効です。画像字幕からテキスト字幕を作成するには、「プラグイン」で有効にしてください。",
   "settings.sub.ocrPluginBlocked":
     "OCR プラグインをインストールできません: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle":
+    "クリーンアッププラグインが必要です",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "ダウンロードおよびアップロードした字幕をクリーンアップするには、{{plugin}} をインストールしてください。",
+  "settings.sub.cleanupPluginUnavailable":
+    "クリーンアッププラグインはプラグインカタログにありません。",
+  "settings.sub.cleanupPluginDisabled":
+    "クリーンアッププラグインはインストールされていますが無効です。ダウンロードおよびアップロードした字幕をクリーンアップするには、「プラグイン」で有効にしてください。",
+  "settings.sub.cleanupPluginBlocked":
+    "クリーンアッププラグインをインストールできません: {{reason}}",
   "subtitle.tools.cleanup": "OCR の誤りを修正",
   "subtitle.tools.cleanupHelp":
     "この字幕をその言語用のインストール済みクリーンアッププラグインのルールで処理し、結果をプレビューします。「適用」で保持されます。",

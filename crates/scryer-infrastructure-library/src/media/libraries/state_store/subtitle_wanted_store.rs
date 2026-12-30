@@ -5,8 +5,8 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use scryer_application::subtitles::missing::{
     SubtitleMissingCursor, SubtitleMissingOcrFilter, SubtitleMissingPageCursor,
-    SubtitleMissingPageRow, SubtitleMissingRebuild, SubtitleMissingRow, SubtitleOcrState,
-    rebuild_scope,
+    SubtitleMissingPageRow, SubtitleMissingPosition, SubtitleMissingRebuild, SubtitleMissingRow,
+    SubtitleOcrState, rebuild_scope,
 };
 use scryer_application::subtitles::profiles::{
     DEFAULT_SUBTITLE_PROFILE_ID, LibrarySubtitleProfile, SubtitleLanguageProfile,
@@ -57,6 +57,8 @@ struct MissingWrite {
     facet: String,
     monitored: bool,
     sort_title: String,
+    season_number: i64,
+    episode_number: i64,
     missing: String,
     due_at: String,
     ocr_state: Option<&'static str>,
@@ -107,6 +109,10 @@ fn missing_from_row(row: &SqlRow) -> AppResult<SubtitleMissingRow> {
         facet: row.text("facet")?,
         monitored: row.bool("monitored")?,
         sort_title: row.text("sort_title")?,
+        position: SubtitleMissingPosition {
+            season: row.i64("season_number")?,
+            episode: row.i64("episode_number")?,
+        },
         missing,
         due_at: row.timestamp("due_at")?,
         // A state this build does not know reads as none: providers are
@@ -133,11 +139,11 @@ fn ocr_filter_sql(filter: SubtitleMissingOcrFilter, column: &str) -> String {
 }
 
 const MISSING_COLUMNS: &str = "media_file_id, title_id, library_id, facet, monitored, sort_title,
-     missing_json, due_at, ocr_state, ocr_failure_reason";
+     season_number, episode_number, missing_json, due_at, ocr_state, ocr_failure_reason";
 
 /// [`MISSING_COLUMNS`] qualified by the `m` alias, for joined reads.
 const MISSING_COLUMNS_M: &str = "m.media_file_id, m.title_id, m.library_id, m.facet, m.monitored,
-     m.sort_title, m.missing_json, m.due_at, m.ocr_state, m.ocr_failure_reason";
+     m.sort_title, m.season_number, m.episode_number, m.missing_json, m.due_at, m.ocr_state, m.ocr_failure_reason";
 
 #[async_trait]
 impl SubtitleWantedRepository for SubtitleWantedStore {
@@ -339,18 +345,18 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
         Ok(deleted > 0)
     }
 
-    async fn count_subtitle_profile_users(&self, profile_id: &str) -> AppResult<i64> {
-        let row = SqlRuntime::fetch_optional(
+    async fn first_title_of_subtitle_profile(&self, profile_id: &str) -> AppResult<Option<String>> {
+        SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
-            "SELECT (SELECT COUNT(*) FROM library_subtitle_profiles WHERE profile_id = {})
-                  + (SELECT COUNT(*) FROM title_subtitle_profiles WHERE profile_id = {}) AS users",
-            &[
-                SqlArg::Text(profile_id.to_string()),
-                SqlArg::Text(profile_id.to_string()),
-            ],
+            "SELECT title_id FROM title_subtitle_profiles
+              WHERE profile_id = {}
+              ORDER BY title_id
+              LIMIT 1",
+            &[SqlArg::Text(profile_id.to_string())],
         )
-        .await?;
-        row.map_or(Ok(0), |row| row.i64("users"))
+        .await?
+        .map(|row| row.text("title_id"))
+        .transpose()
     }
 
     async fn list_library_subtitle_profiles(&self) -> AppResult<Vec<(String, String)>> {
@@ -465,6 +471,8 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
                 facet: row.facet.clone(),
                 monitored: row.monitored,
                 sort_title: row.sort_title.clone(),
+                season_number: row.position.season,
+                episode_number: row.position.episode,
                 missing: scryer_codec::json::to_string(&row.missing).map_err(json_err)?,
                 due_at: due_text(row.due_at),
                 ocr_state: row.ocr_state.map(SubtitleOcrState::as_str),
@@ -503,6 +511,8 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
                             SqlArg::Text(row.facet),
                             SqlArg::Bool(row.monitored),
                             SqlArg::Text(row.sort_title),
+                            SqlArg::I64(row.season_number),
+                            SqlArg::I64(row.episode_number),
                             SqlArg::Text(row.missing),
                             tx.timestamp_text_arg(&row.due_at)?,
                             tx.timestamp_text_arg(&now)?,
@@ -514,8 +524,9 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
                         tx,
                         "INSERT INTO subtitle_missing
                              (media_file_id, title_id, library_id, facet, monitored, sort_title,
-                              missing_json, due_at, updated_at, ocr_state, ocr_failure_reason)",
-                        11,
+                              season_number, episode_number, missing_json, due_at, updated_at,
+                              ocr_state, ocr_failure_reason)",
+                        13,
                         values,
                         "ON CONFLICT (media_file_id) DO UPDATE SET
                              title_id = excluded.title_id,
@@ -523,6 +534,8 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
                              facet = excluded.facet,
                              monitored = excluded.monitored,
                              sort_title = excluded.sort_title,
+                             season_number = excluded.season_number,
+                             episode_number = excluded.episode_number,
                              missing_json = excluded.missing_json,
                              due_at = excluded.due_at,
                              updated_at = excluded.updated_at,
@@ -602,8 +615,12 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
             let keyset = match resume {
                 Some(after) => {
                     args.push(SqlArg::Text(after.sort_title.clone()));
+                    args.push(SqlArg::Text(after.title_id.clone()));
+                    args.push(SqlArg::I64(after.position.season));
+                    args.push(SqlArg::I64(after.position.episode));
                     args.push(SqlArg::Text(after.media_file_id.clone()));
-                    "AND (m.sort_title, m.media_file_id) > ({}, {})"
+                    "AND (m.sort_title, m.title_id, m.season_number, m.episode_number,
+                          m.media_file_id) > ({}, {}, {}, {}, {})"
                 }
                 None => "",
             };
@@ -619,7 +636,8 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
                    LEFT JOIN media_files f ON f.id = m.media_file_id
                   WHERE m.library_id = {{}} AND m.monitored = {{}} {ocr} {keyset}
                     AND m.{READABLE_FACET_SQL}
-                  ORDER BY m.sort_title, m.media_file_id
+                  ORDER BY m.sort_title, m.title_id, m.season_number, m.episode_number,
+                           m.media_file_id
                   LIMIT {{}}"
             );
             for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {

@@ -9407,6 +9407,12 @@ const nb: LocaleDictionary = {
   "settings.sub.profileSaved": "Profilen {{name}} er lagret.",
   "settings.sub.profileDeleted": "Profilen {{name}} er slettet.",
   "settings.sub.profileDeleteConfirm": "Slette undertekstprofilen {{name}}?",
+  "settings.sub.profileDeleteDescription":
+    "En profil som et bibliotek eller en tittel fortsatt bruker, kan ikke slettes.",
+  "settings.sub.profileInUseByLibrary":
+    "Biblioteket {{library}} bruker denne undertekstprofilen. Velg først en annen profil for det.",
+  "settings.sub.profileInUseByTitle":
+    "Tittelen {{title}} bruker denne undertekstprofilen. Velg først en annen profil for den.",
   "settings.sub.libraryProfileSaved":
     "Undertekstprofilen for {{library}} er oppdatert.",
   "settings.sub.removeLanguageRow": "Fjern denne raden",
@@ -10031,6 +10037,9 @@ const nb: LocaleDictionary = {
     "Slå på nedlasting av undertekster i undertekstinnstillingene før du søker etter undertekster.",
   "subtitle.blocklist": "Blokkeringsliste",
   "subtitle.blocklisted": "Underteksten er lagt til i blokkeringslisten",
+  "subtitle.deleteTitle": "Slette denne undertekstfilen?",
+  "subtitle.deletePermanentHint":
+    "Filen slettes permanent. Den flyttes ikke til papirkurven.",
   "subtitle.deleted": "Underteksten er slettet",
   "subtitle.onDisk": "På disk",
   "subtitle.adjusted": "Justert",
@@ -16250,7 +16259,7 @@ const nb: LocaleDictionary = {
   "transcoding.local.enableConfirm": "Installer og slå på",
   "transcoding.local.disableTitle": "Stoppe omkoding på denne maskinen?",
   "transcoding.local.disableDescription":
-    "Når omkoding på denne maskinen slås av, fjernes den installerte programvaren.",
+    "Når omkoding på denne maskinen slås av, fjernes den installerte programvaren. En jobb som kjører på den, stopper og går tilbake i køen, der den venter på en annen arbeider og begynner på nytt.",
   "transcoding.local.disableConfirm": "Slå av og fjern",
   "transcoding.local.autoUpdateOffTitle": "Slå av automatiske oppdateringer?",
   "transcoding.local.autoUpdateOffDescription":
@@ -17666,6 +17675,15 @@ const nb: LocaleDictionary = {
     "OCR-tillegget er installert, men deaktivert. Aktiver det under Programtillegg for å lage tekstundertekster fra bildeundertekster.",
   "settings.sub.ocrPluginBlocked":
     "OCR-tillegget kan ikke installeres: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Rensetillegg kreves",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Installer {{plugin}} for å rense nedlastede og opplastede undertekster.",
+  "settings.sub.cleanupPluginUnavailable":
+    "Rensetillegget er ikke tilgjengelig i tilleggskatalogen.",
+  "settings.sub.cleanupPluginDisabled":
+    "Rensetillegget er installert, men deaktivert. Aktiver det under Programtillegg for å rense nedlastede og opplastede undertekster.",
+  "settings.sub.cleanupPluginBlocked":
+    "Rensetillegget kan ikke installeres: {{reason}}",
   "subtitle.tools.cleanup": "Rett OCR-feil",
   "subtitle.tools.cleanupHelp":
     "Kjører denne underteksten gjennom reglene til et installert rensetillegg for språket og viser en forhåndsvisning av resultatet. Bruk-knappen beholder det.",

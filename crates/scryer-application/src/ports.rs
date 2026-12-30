@@ -19193,8 +19193,8 @@ pub trait SubtitleWantedRepository: Send + Sync {
     ) -> AppResult<()>;
     /// Delete a profile no library or title uses. Returns whether it existed.
     async fn delete_subtitle_profile(&self, profile_id: &str) -> AppResult<bool>;
-    /// How many libraries and titles name this profile.
-    async fn count_subtitle_profile_users(&self, profile_id: &str) -> AppResult<i64>;
+    /// The first title in id order that names this profile.
+    async fn first_title_of_subtitle_profile(&self, profile_id: &str) -> AppResult<Option<String>>;
     /// `(library_id, profile_id)` for every library that names a profile.
     async fn list_library_subtitle_profiles(&self) -> AppResult<Vec<(String, String)>>;
     /// `(library_id, profile_id)` for the libraries that name one of these
@@ -19253,8 +19253,8 @@ pub trait SubtitleWantedRepository: Send + Sync {
         after: Option<&crate::subtitles::missing::SubtitleMissingCursor>,
         limit: usize,
     ) -> AppResult<Vec<crate::subtitles::missing::SubtitleMissingRow>>;
-    /// Monitored rows of `library_ids` that `ocr` keeps, in library, title
-    /// and file order, after `after`, at most `limit`, each with its title's
+    /// Monitored rows of `library_ids` that `ocr` keeps, in library,
+    /// title, season and episode order, after `after`, at most `limit`, each with its title's
     /// name and its file's path.
     async fn list_subtitle_missing_page(
         &self,

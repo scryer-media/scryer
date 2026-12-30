@@ -50,6 +50,7 @@ pub(crate) use external::{
     reconcile_external_subtitles_for_media_file_with_cache,
 };
 pub use external_probe::{ExternalSubtitleDetectionSource, ExternalSubtitleProbeCacheEntry};
+pub(crate) use language::normalize_known_subtitle_language_code;
 pub use language::{normalize_subtitle_language_code, same_subtitle_language};
 pub use provider::{
     SubtitleCommunityEntry, SubtitleFile, SubtitleMatch, SubtitleMediaKind, SubtitleProvider,

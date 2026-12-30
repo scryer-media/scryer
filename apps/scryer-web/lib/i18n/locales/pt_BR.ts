@@ -9465,6 +9465,12 @@ const pt_BR: LocaleDictionary = {
   "settings.sub.profileSaved": "Perfil {{name}} salvo.",
   "settings.sub.profileDeleted": "Perfil {{name}} excluído.",
   "settings.sub.profileDeleteConfirm": "Excluir o perfil de legendas {{name}}?",
+  "settings.sub.profileDeleteDescription":
+    "Um perfil ainda usado por uma biblioteca ou um título não pode ser excluído.",
+  "settings.sub.profileInUseByLibrary":
+    "A biblioteca {{library}} usa este perfil de legendas. Escolha antes outro perfil para ela.",
+  "settings.sub.profileInUseByTitle":
+    "O título {{title}} usa este perfil de legendas. Escolha antes outro perfil para ele.",
   "settings.sub.libraryProfileSaved":
     "Perfil de legendas de {{library}} atualizado.",
   "settings.sub.removeLanguageRow": "Remover esta linha",
@@ -10059,6 +10065,9 @@ const pt_BR: LocaleDictionary = {
     "Ligue os downloads de legendas nas configurações de legendas antes de buscar legendas.",
   "subtitle.blocklist": "Lista de bloqueio",
   "subtitle.blocklisted": "Legenda adicionada à lista de bloqueio",
+  "subtitle.deleteTitle": "Excluir este arquivo de legenda?",
+  "subtitle.deletePermanentHint":
+    "O arquivo é excluído permanentemente. Ele não vai para a lixeira.",
   "subtitle.deleted": "Legenda excluída",
   "subtitle.onDisk": "No disco",
   "subtitle.adjusted": "Ajustado",
@@ -16403,7 +16412,7 @@ const pt_BR: LocaleDictionary = {
   "transcoding.local.enableConfirm": "Instalar e ativar",
   "transcoding.local.disableTitle": "Parar de transcodificar nesta máquina?",
   "transcoding.local.disableDescription":
-    "Desativar a transcodificação nesta máquina removerá o software instalado.",
+    "Desativar a transcodificação nesta máquina removerá o software instalado. Um trabalho em execução nela para e volta para a fila, onde aguarda outro worker e recomeça do início.",
   "transcoding.local.disableConfirm": "Desativar e remover",
   "transcoding.local.autoUpdateOffTitle":
     "Desativar as atualizações automáticas?",
@@ -17842,6 +17851,15 @@ const pt_BR: LocaleDictionary = {
     "O plugin de OCR está instalado, mas desativado. Ative-o em Plugins para criar legendas de texto a partir de legendas de imagem.",
   "settings.sub.ocrPluginBlocked":
     "Não é possível instalar o plugin de OCR: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Plugin de limpeza necessário",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Instale {{plugin}} para limpar legendas baixadas e enviadas.",
+  "settings.sub.cleanupPluginUnavailable":
+    "O plugin de limpeza não está disponível no catálogo de plugins.",
+  "settings.sub.cleanupPluginDisabled":
+    "O plugin de limpeza está instalado, mas desativado. Ative-o em Plugins para limpar legendas baixadas e enviadas.",
+  "settings.sub.cleanupPluginBlocked":
+    "Não é possível instalar o plugin de limpeza: {{reason}}",
   "subtitle.tools.cleanup": "Corrigir erros de OCR",
   "subtitle.tools.cleanupHelp":
     "Passa esta legenda pelas regras de um plugin de limpeza instalado para o idioma dela e mostra uma prévia do resultado. O botão Aplicar o mantém.",

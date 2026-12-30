@@ -9402,6 +9402,12 @@ const uk: LocaleDictionary = {
   "settings.sub.profileSaved": "Профіль {{name}} збережено.",
   "settings.sub.profileDeleted": "Профіль {{name}} видалено.",
   "settings.sub.profileDeleteConfirm": "Видалити профіль субтитрів {{name}}?",
+  "settings.sub.profileDeleteDescription":
+    "Профіль, який ще використовує бібліотека або тайтл, не можна видалити.",
+  "settings.sub.profileInUseByLibrary":
+    "Бібліотека {{library}} використовує цей профіль субтитрів. Спершу виберіть для неї інший профіль.",
+  "settings.sub.profileInUseByTitle":
+    "Тайтл {{title}} використовує цей профіль субтитрів. Спершу виберіть для нього інший профіль.",
   "settings.sub.libraryProfileSaved":
     "Профіль субтитрів для {{library}} оновлено.",
   "settings.sub.removeLanguageRow": "Видалити цей рядок",
@@ -10028,6 +10034,9 @@ const uk: LocaleDictionary = {
     "Перед пошуком субтитрів увімкніть їх завантаження в налаштуваннях субтитрів.",
   "subtitle.blocklist": "До чорного списку",
   "subtitle.blocklisted": "Субтитри додано до чорного списку",
+  "subtitle.deleteTitle": "Видалити цей файл субтитрів?",
+  "subtitle.deletePermanentHint":
+    "Файл видаляється остаточно. Він не потрапляє до кошика.",
   "subtitle.deleted": "Субтитри видалено",
   "subtitle.onDisk": "На диску",
   "subtitle.adjusted": "Скориговано",
@@ -16265,7 +16274,7 @@ const uk: LocaleDictionary = {
   "transcoding.local.enableConfirm": "Встановити й увімкнути",
   "transcoding.local.disableTitle": "Припинити перекодування на цій машині?",
   "transcoding.local.disableDescription":
-    "Вимкнення перекодування на цій машині видалить установлене програмне забезпечення.",
+    "Вимкнення перекодування на цій машині видалить установлене програмне забезпечення. Завдання, яке на ній виконується, зупиниться й повернеться до черги, де чекатиме на інший обробник і почнеться спочатку.",
   "transcoding.local.disableConfirm": "Вимкнути й видалити",
   "transcoding.local.autoUpdateOffTitle": "Вимкнути автоматичні оновлення?",
   "transcoding.local.autoUpdateOffDescription":
@@ -17676,6 +17685,15 @@ const uk: LocaleDictionary = {
     "Плагін OCR встановлено, але вимкнено. Увімкніть його в «Плагінах», щоб створювати текстові субтитри з графічних.",
   "settings.sub.ocrPluginBlocked":
     "Не вдається встановити плагін OCR: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Потрібен плагін очищення",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Встановіть {{plugin}}, щоб очищати завантажені й надіслані субтитри.",
+  "settings.sub.cleanupPluginUnavailable":
+    "Плагін очищення недоступний у каталозі плагінів.",
+  "settings.sub.cleanupPluginDisabled":
+    "Плагін очищення встановлено, але вимкнено. Увімкніть його в «Плагінах», щоб очищати завантажені й надіслані субтитри.",
+  "settings.sub.cleanupPluginBlocked":
+    "Не вдається встановити плагін очищення: {{reason}}",
   "subtitle.tools.cleanup": "Виправити помилки OCR",
   "subtitle.tools.cleanupHelp":
     "Пропускає ці субтитри через правила встановленого плагіна очищення для їхньої мови й показує попередній перегляд результату. «Застосувати» зберігає його.",

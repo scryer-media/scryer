@@ -9414,6 +9414,12 @@ const sv: LocaleDictionary = {
   "settings.sub.profileSaved": "Profilen {{name}} sparades.",
   "settings.sub.profileDeleted": "Profilen {{name}} togs bort.",
   "settings.sub.profileDeleteConfirm": "Ta bort undertextprofilen {{name}}?",
+  "settings.sub.profileDeleteDescription":
+    "En profil som ett bibliotek eller en titel fortfarande använder kan inte tas bort.",
+  "settings.sub.profileInUseByLibrary":
+    "Biblioteket {{library}} använder den här undertextprofilen. Välj först en annan profil för det.",
+  "settings.sub.profileInUseByTitle":
+    "Titeln {{title}} använder den här undertextprofilen. Välj först en annan profil för den.",
   "settings.sub.libraryProfileSaved":
     "Undertextprofilen för {{library}} uppdaterades.",
   "settings.sub.removeLanguageRow": "Ta bort raden",
@@ -10033,6 +10039,9 @@ const sv: LocaleDictionary = {
     "Slå på nedladdning av undertexter i undertextinställningarna innan du söker efter undertexter.",
   "subtitle.blocklist": "Spärrlista",
   "subtitle.blocklisted": "Undertexten har lagts till i spärrlistan",
+  "subtitle.deleteTitle": "Ta bort den här undertextfilen?",
+  "subtitle.deletePermanentHint":
+    "Filen raderas permanent. Den hamnar inte i papperskorgen.",
   "subtitle.deleted": "Undertexten har raderats",
   "subtitle.onDisk": "På disk",
   "subtitle.adjusted": "Justerad",
@@ -16280,7 +16289,7 @@ const sv: LocaleDictionary = {
   "transcoding.local.enableConfirm": "Installera och slå på",
   "transcoding.local.disableTitle": "Sluta koda om på den här datorn?",
   "transcoding.local.disableDescription":
-    "Om du stänger av omkodning på den här datorn tas den installerade programvaran bort.",
+    "Om du stänger av omkodning på den här datorn tas den installerade programvaran bort. Ett jobb som körs på den stoppas och går tillbaka till kön, där det väntar på en annan arbetare och börjar om från början.",
   "transcoding.local.disableConfirm": "Stäng av och ta bort",
   "transcoding.local.autoUpdateOffTitle":
     "Stänga av automatiska uppdateringar?",
@@ -17691,6 +17700,15 @@ const sv: LocaleDictionary = {
     "OCR-pluginet är installerat men inaktiverat. Aktivera det under Plugin för att skapa textundertexter från bildundertexter.",
   "settings.sub.ocrPluginBlocked":
     "OCR-pluginet kan inte installeras: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Rensningsplugin krävs",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Installera {{plugin}} för att rensa nedladdade och uppladdade undertexter.",
+  "settings.sub.cleanupPluginUnavailable":
+    "Rensningspluginet är inte tillgängligt i pluginkatalogen.",
+  "settings.sub.cleanupPluginDisabled":
+    "Rensningspluginet är installerat men inaktiverat. Aktivera det under Plugin för att rensa nedladdade och uppladdade undertexter.",
+  "settings.sub.cleanupPluginBlocked":
+    "Rensningspluginet kan inte installeras: {{reason}}",
   "subtitle.tools.cleanup": "Rätta OCR-fel",
   "subtitle.tools.cleanupHelp":
     "Kör den här undertexten genom reglerna i ett installerat rensningsplugin för språket och visar en förhandsgranskning av resultatet. Knappen Verkställ behåller det.",

@@ -350,6 +350,30 @@ enum RuntimeSubtitleProviders {
     Unavailable(AppError),
 }
 
+impl AppUseCase {
+    /// Refuse a search no provider could answer: none is set up and turned on.
+    /// One paused for a while after errors counts as set up.
+    pub(crate) async fn ensure_subtitle_provider_set_up(&self) -> AppResult<()> {
+        let integrations = &self.services.integrations;
+        if let (Some(plugins), Some(configs)) = (
+            integrations.subtitle_plugin_provider.available(),
+            integrations.subtitle_provider_configs.available(),
+        ) && configs.list(None).await?.iter().any(|config| {
+            config.is_enabled && plugins.supports_catalog_search_for_provider(&config.provider_type)
+        }) {
+            return Ok(());
+        }
+        Err(no_enabled_subtitle_providers())
+    }
+}
+
+fn no_enabled_subtitle_providers() -> AppError {
+    AppError::validation_refused(
+        crate::SubtitleReason::NoEnabledSubtitleProvidersNotConfigured,
+        "no enabled subtitle providers are configured",
+    )
+}
+
 async fn resolve_runtime_subtitle_providers(
     app: &AppUseCase,
 ) -> AppResult<RuntimeSubtitleProviders> {
@@ -387,10 +411,7 @@ async fn resolve_runtime_subtitle_providers(
 
     if enabled_configs.is_empty() {
         return Ok(RuntimeSubtitleProviders::NoProviders(
-            AppError::validation_refused(
-                crate::SubtitleReason::NoEnabledSubtitleProvidersNotConfigured,
-                "no enabled subtitle providers are configured".to_string(),
-            ),
+            no_enabled_subtitle_providers(),
         ));
     }
 

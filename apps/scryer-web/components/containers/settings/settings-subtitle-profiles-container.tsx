@@ -7,7 +7,11 @@ import {
   type ProfileLibrary,
   type SubtitleProfileDraft,
 } from "@/components/views/settings/settings-subtitle-profiles-section";
-import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
+import {
+  userFacingGraphQlErrorMessage,
+  type ErrorTranslate,
+} from "@/lib/graphql/error-message";
+import { subtitleProfileDeleteErrorMessage } from "@/lib/utils/subtitle-profile";
 import {
   createSubtitleLanguageProfileMutation,
   deleteSubtitleLanguageProfileMutation,
@@ -121,6 +125,11 @@ export function SettingsSubtitleProfilesContainer({
       action: () => Promise<{ error?: unknown }>,
       success: string,
       failure: string,
+      messageOf: (
+        error: unknown,
+        fallback: string,
+        translate: ErrorTranslate,
+      ) => string = userFacingGraphQlErrorMessage,
     ): Promise<boolean> => {
       setBusy(true);
       try {
@@ -132,9 +141,7 @@ export function SettingsSubtitleProfilesContainer({
         await load();
         return true;
       } catch (error: unknown) {
-        setGlobalStatus(userFacingGraphQlErrorMessage(error, failure, t), {
-          level: "ERROR",
-        });
+        setGlobalStatus(messageOf(error, failure, t), { level: "ERROR" });
         return false;
       } finally {
         setBusy(false);
@@ -193,6 +200,7 @@ export function SettingsSubtitleProfilesContainer({
           .toPromise(),
       t("settings.sub.profileDeleted", { name: pendingDelete.name }),
       t("status.failedToDelete"),
+      subtitleProfileDeleteErrorMessage,
     );
     setPendingDelete(null);
   }, [client, pendingDelete, run, t]);
@@ -249,14 +257,14 @@ export function SettingsSubtitleProfilesContainer({
       />
       <ConfirmDialog
         open={pendingDelete !== null}
-        title={t("label.delete")}
-        description={
+        title={
           pendingDelete
             ? t("settings.sub.profileDeleteConfirm", {
                 name: pendingDelete.name,
               })
             : ""
         }
+        description={t("settings.sub.profileDeleteDescription")}
         confirmLabel={t("label.delete")}
         cancelLabel={t("label.cancel")}
         isBusy={busy}

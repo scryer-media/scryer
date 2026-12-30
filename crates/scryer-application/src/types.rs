@@ -1756,6 +1756,8 @@ pub struct MediaFileSubtitleFacts {
     pub id: String,
     pub title_id: String,
     pub episode_id: Option<String>,
+    /// The season and number of that episode, zero where it has none.
+    pub position: crate::subtitles::missing::SubtitleMissingPosition,
     pub file_path: String,
     pub size_bytes: i64,
     pub container_format: Option<String>,
@@ -1772,6 +1774,8 @@ impl From<TitleMediaFile> for MediaFileSubtitleFacts {
             id: file.id,
             title_id: file.title_id,
             episode_id: file.episode_id,
+            // A full read holds no episode numbers.
+            position: Default::default(),
             file_path: file.file_path,
             size_bytes: file.size_bytes,
             container_format: file.container_format,

@@ -9393,6 +9393,12 @@ const sr: LocaleDictionary = {
   "settings.sub.profileSaved": "Профил {{name}} је сачуван.",
   "settings.sub.profileDeleted": "Профил {{name}} је обрисан.",
   "settings.sub.profileDeleteConfirm": "Обрисати профил титлова {{name}}?",
+  "settings.sub.profileDeleteDescription":
+    "Профил који библиотека или наслов још користи не може да се обрише.",
+  "settings.sub.profileInUseByLibrary":
+    "Библиотека {{library}} користи овај профил титлова. Прво изаберите други профил за њу.",
+  "settings.sub.profileInUseByTitle":
+    "Наслов {{title}} користи овај профил титлова. Прво изаберите други профил за њега.",
   "settings.sub.libraryProfileSaved":
     "Профил титлова за {{library}} је ажуриран.",
   "settings.sub.removeLanguageRow": "Уклони овај ред",
@@ -10015,6 +10021,9 @@ const sr: LocaleDictionary = {
     "Укључите преузимање титлова у подешавањима титлова пре претраге.",
   "subtitle.blocklist": "Блокирај",
   "subtitle.blocklisted": "Титл је додат на листу блокираних",
+  "subtitle.deleteTitle": "Обрисати ову датотеку титла?",
+  "subtitle.deletePermanentHint":
+    "Датотека се трајно брише. Не иде у корпу за отпатке.",
   "subtitle.deleted": "Титл је обрисан",
   "subtitle.onDisk": "На диску",
   "subtitle.adjusted": "Подешено",
@@ -16247,7 +16256,7 @@ const sr: LocaleDictionary = {
   "transcoding.local.disableTitle":
     "Зауставити транскодирање на овом рачунару?",
   "transcoding.local.disableDescription":
-    "Искључивање транскодирања на овом рачунару уклониће инсталирани софтвер.",
+    "Искључивање транскодирања на овом рачунару уклониће инсталирани софтвер. Посао који се на њему извршава зауставља се и враћа у ред, где чека другог радника и почиње испочетка.",
   "transcoding.local.disableConfirm": "Искључи и уклони",
   "transcoding.local.autoUpdateOffTitle": "Искључити аутоматска ажурирања?",
   "transcoding.local.autoUpdateOffDescription":
@@ -17650,6 +17659,15 @@ const sr: LocaleDictionary = {
     "OCR додатак је инсталиран, али искључен. Укључите га у Додацима да бисте правили текстуалне титлове од сликовних титлова.",
   "settings.sub.ocrPluginBlocked":
     "OCR додатак не може да се инсталира: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Потребан је додатак за чишћење",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Инсталирајте {{plugin}} да бисте чистили преузете и отпремљене титлове.",
+  "settings.sub.cleanupPluginUnavailable":
+    "Додатак за чишћење није доступан у каталогу додатака.",
+  "settings.sub.cleanupPluginDisabled":
+    "Додатак за чишћење је инсталиран, али искључен. Укључите га у Додацима да бисте чистили преузете и отпремљене титлове.",
+  "settings.sub.cleanupPluginBlocked":
+    "Додатак за чишћење не може да се инсталира: {{reason}}",
   "subtitle.tools.cleanup": "Исправи OCR грешке",
   "subtitle.tools.cleanupHelp":
     "Пропушта овај титл кроз правила инсталираног додатка за чишћење за његов језик и приказује преглед резултата. Дугме Примени га задржава.",

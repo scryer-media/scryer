@@ -673,7 +673,7 @@ async fn add_missing_title(
 }
 
 /// The Wanted page pages monitored files in SQL, one library after another,
-/// by title and file; counts only them; keeps to the facets asked for; and
+/// by title, season and episode; counts only them; keeps to the facets asked for; and
 /// holds nothing for a viewer who manages no library's subtitles.
 #[tokio::test]
 async fn the_wanted_page_pages_monitored_files_by_library_and_title() {
@@ -825,6 +825,104 @@ async fn the_wanted_page_pages_monitored_files_by_library_and_title() {
             .await
             .unwrap(),
         0
+    );
+}
+
+/// A series' files are listed by season and episode number, whatever order
+/// they were added in, and the order holds from one page to the next.
+#[tokio::test]
+async fn the_wanted_page_lists_a_series_by_season_and_episode() {
+    let ctx = TestContext::new().await;
+    seed_missing_movie(&ctx).await;
+    let title = create_catalog_title(
+        &ctx,
+        "Series Fixture",
+        MediaFacet::Series,
+        vec![],
+        vec![],
+        true,
+    )
+    .await;
+    for (season, episode) in [(2, 1), (1, 10), (1, 2)] {
+        let file_id = ctx
+            .media_files
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: title.id.clone(),
+                file_path: format!("/synthetic/Series Fixture/S{season}E{episode}.mkv"),
+                size_bytes: 1_024,
+                quality_label: Some("1080p".into()),
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        let created = ctx
+            .shows
+            .create_episode(Episode {
+                layout: None,
+                id: Id::new().0,
+                title_id: title.id.clone(),
+                collection_id: None,
+                episode_type: EpisodeType::Standard,
+                episode_number: Some(episode.to_string()),
+                season_number: Some(season.to_string()),
+                episode_label: None,
+                title: None,
+                air_date: None,
+                duration_seconds: None,
+                has_multi_audio: false,
+                has_subtitle: false,
+                is_filler: false,
+                is_recap: false,
+                absolute_number: None,
+                contiguous_absolute_number: None,
+                overview: None,
+                tvdb_id: None,
+                tmdb_id: None,
+                image_url: None,
+                monitored: true,
+                created_at: Utc::now(),
+            })
+            .await
+            .unwrap();
+        ctx.media_files
+            .link_file_to_episode(&file_id, &created.id)
+            .await
+            .unwrap();
+    }
+    ctx.app
+        .recompute_subtitle_missing(std::slice::from_ref(&title.id))
+        .await
+        .unwrap();
+
+    let admin = User::new_admin("subtitle-order-admin");
+    let mut paths = Vec::new();
+    let mut cursor: Option<String> = None;
+    loop {
+        let page = ctx
+            .app
+            .list_subtitle_missing_page(
+                &admin,
+                &[MediaFacet::Series],
+                &[],
+                scryer_application::subtitles::missing::SubtitleMissingOcrFilter::Any,
+                cursor.as_deref(),
+                1,
+            )
+            .await
+            .unwrap();
+        paths.extend(page.rows.iter().map(|row| row.file_path.clone()));
+        match page.next_cursor {
+            Some(next) => cursor = Some(next),
+            None => break,
+        }
+    }
+    assert_eq!(
+        paths,
+        [
+            "/synthetic/Series Fixture/S1E2.mkv",
+            "/synthetic/Series Fixture/S1E10.mkv",
+            "/synthetic/Series Fixture/S2E1.mkv",
+        ]
     );
 }
 

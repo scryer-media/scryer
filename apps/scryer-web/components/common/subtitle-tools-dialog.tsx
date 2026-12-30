@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { SingleSelectField } from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { LoadingMark } from "@/components/common/loading-mark";
+import { SubtitleLanguagePicker } from "@/components/common/subtitle-language-picker";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
@@ -39,6 +40,16 @@ import type {
   SubtitleTextPreview,
   SubtitleToolsMediaFile,
 } from "@/lib/types/subtitles";
+import {
+  subtitleToolApplyFailed,
+  subtitleToolFailed,
+  subtitleToolFinished,
+  subtitleToolStarted,
+  type SubtitleResyncInput,
+  type SubtitleToolChange,
+  type SubtitleToolMode,
+  type SubtitleToolResults,
+} from "@/lib/utils/subtitle-tool-results";
 
 const EMBEDDED_TEXT_CODECS = new Set([
   "subrip",
@@ -78,28 +89,10 @@ function isEmbeddedTextReference(
   );
 }
 
-type ToolMode = "view" | "shift" | "resync" | "cleanup";
-
 /** Cleanup rules read SRT only. */
 function isSrt(subtitle: ExternalSubtitleRecord): boolean {
   return subtitle.filePath.toLowerCase().endsWith(".srt");
 }
-
-type ResyncInput = {
-  externalSubtitleId: string;
-  audioStream: number | null;
-  referenceSubtitleId: string | null;
-  embeddedSubtitleStream: number | null;
-};
-
-/**
- * The inputs of the preview on screen and the hash of what it would write:
- * Apply puts exactly that in place, or is refused.
- */
-type PreviewedChange =
-  | { kind: "shift"; offsetMs: number; contentHash: string }
-  | { kind: "resync"; input: ResyncInput; contentHash: string }
-  | { kind: "cleanup"; contentHash: string };
 
 export function SubtitleToolsDialog({
   subtitle,
@@ -118,23 +111,20 @@ export function SubtitleToolsDialog({
   const t = useTranslate();
   const client = useClient();
   const setGlobalStatus = useGlobalStatus();
-  const [previewed, setPreviewed] = React.useState<PreviewedChange | null>(
-    null,
-  );
+  const [results, setResults] = React.useState<SubtitleToolResults>({});
+  const lastRun = React.useRef(0);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [applying, setApplying] = React.useState(false);
-  const [mode, setMode] = React.useState<ToolMode>("view");
+  const [mode, setMode] = React.useState<SubtitleToolMode>("view");
   const [offsetMs, setOffsetMs] = React.useState("0");
   const [audioChoice, setAudioChoice] = React.useState(NO_CHOICE);
   const [referenceChoice, setReferenceChoice] = React.useState(NO_CHOICE);
-  const [loading, setLoading] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-  const [preview, setPreview] = React.useState<SubtitleTextPreview | null>(
-    null,
-  );
-  const [resync, setResync] = React.useState<SubtitleResyncPreview | null>(
-    null,
-  );
+  const shown = results[mode];
+  const loading = shown?.loading ?? false;
+  const error = shown?.error ?? null;
+  const preview = shown?.preview ?? null;
+  const resync = shown?.resync ?? null;
+  const previewed = shown?.previewed ?? null;
 
   const audioOptions = React.useMemo(
     () => [
@@ -185,16 +175,21 @@ export function SubtitleToolsDialog({
   }, [mediaFile, siblings, subtitle.id, t]);
 
   const run = React.useCallback(
-    async (nextMode: ToolMode) => {
-      setLoading(true);
-      setError(null);
-      setResync(null);
-      setPreview(null);
-      setPreviewed(null);
+    async (nextMode: SubtitleToolMode) => {
+      const runId = ++lastRun.current;
+      const finish = (outcome: {
+        preview: SubtitleTextPreview | null;
+        resync?: SubtitleResyncPreview | null;
+        previewed: SubtitleToolChange | null;
+      }) =>
+        setResults((current) =>
+          subtitleToolFinished(current, nextMode, runId, outcome),
+        );
+      setResults((current) => subtitleToolStarted(current, nextMode, runId));
       try {
         if (nextMode === "resync") {
           const [kind, value] = referenceChoice.split(":");
-          const input: ResyncInput = {
+          const input: SubtitleResyncInput = {
             externalSubtitleId: subtitle.id,
             audioStream: audioChoice === NO_CHOICE ? null : Number(audioChoice),
             referenceSubtitleId: kind === "file" ? value : null,
@@ -209,15 +204,18 @@ export function SubtitleToolsDialog({
             .toPromise();
           if (queryError) throw queryError;
           const result = data?.subtitleResyncPreview ?? null;
-          setResync(result);
-          setPreview(result?.preview ?? null);
-          if (result?.aligned && result.preview) {
-            setPreviewed({
-              kind: "resync",
-              input,
-              contentHash: result.preview.contentHash,
-            });
-          }
+          finish({
+            preview: result?.preview ?? null,
+            resync: result,
+            previewed:
+              result?.aligned && result.preview
+                ? {
+                    kind: "resync",
+                    input,
+                    contentHash: result.preview.contentHash,
+                  }
+                : null,
+          });
           return;
         }
         if (nextMode === "cleanup") {
@@ -230,10 +228,13 @@ export function SubtitleToolsDialog({
             .toPromise();
           if (queryError) throw queryError;
           const result = data?.subtitleCleanupPreview ?? null;
-          setPreview(result);
-          if (result && (result.cleanupChanges ?? 0) > 0) {
-            setPreviewed({ kind: "cleanup", contentHash: result.contentHash });
-          }
+          finish({
+            preview: result,
+            previewed:
+              result && (result.cleanupChanges ?? 0) > 0
+                ? { kind: "cleanup", contentHash: result.contentHash }
+                : null,
+          });
           return;
         }
         const shift = nextMode === "shift";
@@ -253,20 +254,26 @@ export function SubtitleToolsDialog({
         if (queryError) throw queryError;
         const result =
           (shift ? data?.subtitleShiftPreview : data?.subtitlePreview) ?? null;
-        setPreview(result);
-        if (result && shift && shiftMs !== 0 && (result.shiftedCues ?? 0) > 0) {
-          setPreviewed({
-            kind: "shift",
-            offsetMs: shiftMs,
-            contentHash: result.contentHash,
-          });
-        }
+        finish({
+          preview: result,
+          previewed:
+            result && shift && shiftMs !== 0 && (result.shiftedCues ?? 0) > 0
+              ? {
+                  kind: "shift",
+                  offsetMs: shiftMs,
+                  contentHash: result.contentHash,
+                }
+              : null,
+        });
       } catch (nextError) {
-        setError(
-          userFacingGraphQlErrorMessage(nextError, t("status.apiError"), t),
+        const message = userFacingGraphQlErrorMessage(
+          nextError,
+          t("status.apiError"),
+          t,
         );
-      } finally {
-        setLoading(false);
+        setResults((current) =>
+          subtitleToolFailed(current, nextMode, runId, message),
+        );
       }
     },
     [audioChoice, client, offsetMs, referenceChoice, subtitle.id, t],
@@ -282,7 +289,9 @@ export function SubtitleToolsDialog({
   const apply = React.useCallback(async () => {
     if (!previewed) return;
     setApplying(true);
-    setError(null);
+    setResults((current) =>
+      subtitleToolApplyFailed(current, previewed.kind, null),
+    );
     try {
       const { error: mutationError } =
         previewed.kind === "cleanup"
@@ -295,23 +304,23 @@ export function SubtitleToolsDialog({
               })
               .toPromise()
           : previewed.kind === "shift"
-          ? await client
-              .mutation(applySubtitleShiftMutation, {
-                input: {
-                  externalSubtitleId: subtitle.id,
-                  offsetMs: previewed.offsetMs,
-                  previewedContentHash: previewed.contentHash,
-                },
-              })
-              .toPromise()
-          : await client
-              .mutation(applySubtitleResyncMutation, {
-                input: {
-                  resync: previewed.input,
-                  previewedContentHash: previewed.contentHash,
-                },
-              })
-              .toPromise();
+            ? await client
+                .mutation(applySubtitleShiftMutation, {
+                  input: {
+                    externalSubtitleId: subtitle.id,
+                    offsetMs: previewed.offsetMs,
+                    previewedContentHash: previewed.contentHash,
+                  },
+                })
+                .toPromise()
+            : await client
+                .mutation(applySubtitleResyncMutation, {
+                  input: {
+                    resync: previewed.input,
+                    previewedContentHash: previewed.contentHash,
+                  },
+                })
+                .toPromise();
       if (mutationError) throw mutationError;
       setGlobalStatus(t("subtitle.tools.applied"), { level: "SUCCESS" });
       setConfirmOpen(false);
@@ -319,8 +328,13 @@ export function SubtitleToolsDialog({
       onClose();
     } catch (nextError) {
       setConfirmOpen(false);
-      setError(
-        userFacingGraphQlErrorMessage(nextError, t("status.apiError"), t),
+      const message = userFacingGraphQlErrorMessage(
+        nextError,
+        t("status.apiError"),
+        t,
+      );
+      setResults((current) =>
+        subtitleToolApplyFailed(current, previewed.kind, message),
       );
     } finally {
       setApplying(false);
@@ -438,7 +452,7 @@ export function SubtitleToolsDialog({
         <p className="text-xs text-muted-foreground">
           {t("subtitle.tools.previewOnly")}
         </p>
-        {previewed && previewed.kind === mode ? (
+        {previewed ? (
           <div>
             <Button
               id="subtitle-tools-apply"
@@ -521,7 +535,7 @@ export function SubtitleUploadDialog({
   const [error, setError] = React.useState<string | null>(null);
 
   const submit = React.useCallback(async () => {
-    if (!file || !language.trim()) return;
+    if (!file || !language) return;
     setSubmitting(true);
     setError(null);
     try {
@@ -530,7 +544,7 @@ export function SubtitleUploadDialog({
         {
           input: {
             mediaFileId,
-            language: language.trim(),
+            language,
             forced,
             hearingImpaired,
           },
@@ -585,17 +599,20 @@ export function SubtitleUploadDialog({
             onChange={(event) => setFile(event.target.files?.[0] ?? null)}
           />
         </label>
-        <label className="flex flex-col gap-1.5 text-sm font-medium text-[var(--scry-ink2)]">
-          {t("subtitle.tools.language")}
-          <Input
-            id="subtitle-upload-language"
-            value={language}
-            maxLength={3}
-            placeholder="en"
-            onChange={(event) => setLanguage(event.target.value)}
-            className="w-32"
+        <div className="flex flex-col gap-1.5 text-sm font-medium text-[var(--scry-ink2)]">
+          {t("label.language")}
+          <SubtitleLanguagePicker
+            value={language ? [language] : []}
+            onChange={(codes) => setLanguage(codes[0] ?? "")}
+            singleSelect
+            modal
+            disabled={submitting}
+            triggerId="subtitle-upload-language"
+            searchInputId="subtitle-upload-language-search"
+            optionIdPrefix="subtitle-upload-language-option"
+            ariaLabel={t("label.language")}
           />
-        </label>
+        </div>
         <CheckboxField
           id="subtitle-upload-forced"
           label={t("subtitle.forced")}
@@ -618,7 +635,7 @@ export function SubtitleUploadDialog({
           <Button
             id="subtitle-upload-submit"
             onClick={() => void submit()}
-            disabled={submitting || !file || !language.trim()}
+            disabled={submitting || !file || !language}
           >
             {submitting ? <LoadingMark className="mr-1 h-4 w-4" /> : null}
             {t("subtitle.tools.upload")}

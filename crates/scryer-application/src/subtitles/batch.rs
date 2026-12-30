@@ -355,6 +355,7 @@ impl AppUseCase {
                 "Subtitle handling is disabled",
             ));
         }
+        self.ensure_subtitle_provider_set_up().await?;
         let guard = self
             .runtime
             .jobs

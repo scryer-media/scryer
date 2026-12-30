@@ -209,7 +209,7 @@ export function TranscodeWindowsEditor({
                     <Input
                       id={selectorId(rowId, "start")}
                       type="time"
-                      className="h-8 pointer-coarse:h-10 w-32"
+                      className="h-8 w-32 max-sm:w-40 pointer-coarse:h-10 pointer-coarse:w-40"
                       aria-label={t("transcoding.settings.windowStartFor", {
                         number: index + 1,
                       })}
@@ -230,7 +230,7 @@ export function TranscodeWindowsEditor({
                     <Input
                       id={selectorId(rowId, "end")}
                       type="time"
-                      className="h-8 pointer-coarse:h-10 w-32"
+                      className="h-8 w-32 max-sm:w-40 pointer-coarse:h-10 pointer-coarse:w-40"
                       aria-label={t("transcoding.settings.windowEndFor", {
                         number: index + 1,
                       })}

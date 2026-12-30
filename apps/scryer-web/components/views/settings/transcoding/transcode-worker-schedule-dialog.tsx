@@ -26,6 +26,10 @@ import { cn } from "@/lib/utils";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { transcodeErrorMessage } from "@/lib/utils/transcode-error-message";
+import {
+  shownScheduleRefusal,
+  type ScheduleRefusal,
+} from "@/lib/utils/transcode-schedule-refusal";
 
 const MODES: ReadonlyArray<{ mode: TranscodeWorkerScheduleMode; key: string }> =
   [
@@ -85,7 +89,8 @@ export function TranscodeWorkerScheduleDialog({
   const [mode, setMode] = useState(schedule.mode);
   const [windows, setWindows] = useState<TranscodeWindow[]>(schedule.windows);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<ScheduleRefusal | null>(null);
+  const error = shownScheduleRefusal(refusal, { mode, windows });
   const idPrefix = selectorId(
     "settings-transcoding-schedule",
     schedule.workerId,
@@ -94,7 +99,7 @@ export function TranscodeWorkerScheduleDialog({
 
   const save = async () => {
     setBusy(true);
-    setError(null);
+    setRefusal(null);
     try {
       const { data, error: saveError } = await client
         .mutation<{ setTranscodeWorkerSchedule?: TranscodeWorkerSchedule }>(
@@ -121,7 +126,11 @@ export function TranscodeWorkerScheduleDialog({
       }
       onClose();
     } catch (failure) {
-      setError(transcodeErrorMessage(failure, t, t("status.failedToUpdate")));
+      setRefusal({
+        mode,
+        windows,
+        message: transcodeErrorMessage(failure, t, t("status.failedToUpdate")),
+      });
     } finally {
       setBusy(false);
     }

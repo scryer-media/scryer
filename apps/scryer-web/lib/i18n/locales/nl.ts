@@ -9345,6 +9345,12 @@ const nl: LocaleDictionary = {
   "settings.sub.profileDeleted": "Profiel {{name}} verwijderd.",
   "settings.sub.profileDeleteConfirm":
     "Ondertitelprofiel {{name}} verwijderen?",
+  "settings.sub.profileDeleteDescription":
+    "Een profiel dat nog door een bibliotheek of titel wordt gebruikt, kan niet worden verwijderd.",
+  "settings.sub.profileInUseByLibrary":
+    "De bibliotheek {{library}} gebruikt dit ondertitelprofiel. Kies er eerst een ander profiel voor.",
+  "settings.sub.profileInUseByTitle":
+    "De titel {{title}} gebruikt dit ondertitelprofiel. Kies er eerst een ander profiel voor.",
   "settings.sub.libraryProfileSaved":
     "Ondertitelprofiel voor {{library}} bijgewerkt.",
   "settings.sub.removeLanguageRow": "Deze rij verwijderen",
@@ -9969,6 +9975,9 @@ const nl: LocaleDictionary = {
     "Zet ondertiteldownloads aan in de ondertitelinstellingen voordat je naar ondertitels zoekt.",
   "subtitle.blocklist": "Blokkeerlijst",
   "subtitle.blocklisted": "Ondertitel toegevoegd aan blocklist",
+  "subtitle.deleteTitle": "Dit ondertitelbestand verwijderen?",
+  "subtitle.deletePermanentHint":
+    "Het bestand wordt definitief verwijderd. Het gaat niet naar de prullenbak.",
   "subtitle.deleted": "Ondertitel verwijderd",
   "subtitle.onDisk": "Op schijf",
   "subtitle.adjusted": "Aangepast",
@@ -16294,7 +16303,7 @@ const nl: LocaleDictionary = {
   "transcoding.local.enableConfirm": "Installeren en inschakelen",
   "transcoding.local.disableTitle": "Stoppen met transcoderen op deze machine?",
   "transcoding.local.disableDescription":
-    "Als u transcoderen op deze machine uitschakelt, wordt de geïnstalleerde software verwijderd.",
+    "Als u transcoderen op deze machine uitschakelt, wordt de geïnstalleerde software verwijderd. Een taak die erop draait, stopt en gaat terug naar de wachtrij, waar hij op een andere worker wacht en opnieuw begint.",
   "transcoding.local.disableConfirm": "Uitschakelen en verwijderen",
   "transcoding.local.autoUpdateOffTitle": "Automatische updates uitschakelen?",
   "transcoding.local.autoUpdateOffDescription":
@@ -17729,6 +17738,15 @@ const nl: LocaleDictionary = {
     "De OCR-plugin is geïnstalleerd maar uitgeschakeld. Schakel hem in bij Plugins om tekstondertitels te maken van beeldondertitels.",
   "settings.sub.ocrPluginBlocked":
     "De OCR-plugin kan niet worden geïnstalleerd: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Opschoonplugin vereist",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Installeer {{plugin}} om gedownloade en geüploade ondertitels op te schonen.",
+  "settings.sub.cleanupPluginUnavailable":
+    "De opschoonplugin is niet beschikbaar in de plugincatalogus.",
+  "settings.sub.cleanupPluginDisabled":
+    "De opschoonplugin is geïnstalleerd maar uitgeschakeld. Schakel hem in bij Plugins om gedownloade en geüploade ondertitels op te schonen.",
+  "settings.sub.cleanupPluginBlocked":
+    "De opschoonplugin kan niet worden geïnstalleerd: {{reason}}",
   "subtitle.tools.cleanup": "OCR-fouten herstellen",
   "subtitle.tools.cleanupHelp":
     "Haalt deze ondertitel door de regels van een geïnstalleerde opschoonplugin voor de taal en toont een voorbeeld van het resultaat. Met Toepassen bewaar je het.",

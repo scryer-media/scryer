@@ -1,6 +1,7 @@
 import type {
   TranscodeLocal,
   TranscodeLocalTool,
+  TranscodeLocalWorker,
 } from "../graphql/transcoding.ts";
 
 /** A switch change that waits for a yes. */
@@ -113,6 +114,23 @@ export function transcodeLocalFollowed(state: ToolsState): boolean {
       (tool) => !tool.installedVersion && !tool.lastFailure,
     )
   );
+}
+
+/**
+ * What to show of Scryer's own worker. Its record outlives the installed
+ * worker, so while none is installed nothing of the last one is shown and
+ * there is none to restart.
+ */
+export function transcodeLocalWorkerShown(
+  status: Pick<
+    TranscodeLocalWorker,
+    "worker" | "lastExitReason" | "restartingAt"
+  >,
+  installed: boolean,
+): Pick<TranscodeLocalWorker, "worker" | "lastExitReason" | "restartingAt"> {
+  return installed
+    ? status
+    : { worker: null, lastExitReason: null, restartingAt: null };
 }
 
 /**

@@ -9393,6 +9393,12 @@ const da: LocaleDictionary = {
   "settings.sub.profileSaved": "Profilen {{name}} er gemt.",
   "settings.sub.profileDeleted": "Profilen {{name}} er slettet.",
   "settings.sub.profileDeleteConfirm": "Slet undertekstprofilen {{name}}?",
+  "settings.sub.profileDeleteDescription":
+    "En profil, som et bibliotek eller en titel stadig bruger, kan ikke slettes.",
+  "settings.sub.profileInUseByLibrary":
+    "Biblioteket {{library}} bruger denne undertekstprofil. Vælg først en anden profil til det.",
+  "settings.sub.profileInUseByTitle":
+    "Titlen {{title}} bruger denne undertekstprofil. Vælg først en anden profil til den.",
   "settings.sub.libraryProfileSaved":
     "Undertekstprofilen for {{library}} er opdateret.",
   "settings.sub.removeLanguageRow": "Fjern denne række",
@@ -10020,6 +10026,9 @@ const da: LocaleDictionary = {
     "Slå hentning af undertekster til i undertekstindstillingerne, før du søger efter undertekster.",
   "subtitle.blocklist": "Blokeringsliste",
   "subtitle.blocklisted": "Undertekst føjet til blokeringslisten",
+  "subtitle.deleteTitle": "Slet denne undertekstfil?",
+  "subtitle.deletePermanentHint":
+    "Filen slettes permanent. Den flyttes ikke til papirkurven.",
   "subtitle.deleted": "Undertekst slettet",
   "subtitle.onDisk": "På disken",
   "subtitle.adjusted": "Justeret",
@@ -16215,7 +16224,7 @@ const da: LocaleDictionary = {
   "transcoding.local.enableConfirm": "Installer og slå til",
   "transcoding.local.disableTitle": "Stop transkodning på denne maskine?",
   "transcoding.local.disableDescription":
-    "Når transkodning på denne maskine slås fra, fjernes den installerede software.",
+    "Når transkodning på denne maskine slås fra, fjernes den installerede software. Et job, der kører på den, stopper og går tilbage i køen, hvor det venter på en anden worker og begynder forfra.",
   "transcoding.local.disableConfirm": "Slå fra og fjern",
   "transcoding.local.autoUpdateOffTitle": "Slå automatiske opdateringer fra?",
   "transcoding.local.autoUpdateOffDescription":
@@ -17630,6 +17639,15 @@ const da: LocaleDictionary = {
     "OCR-pluginnet er installeret, men deaktiveret. Aktivér det under Plugins for at lave tekstundertekster ud fra billedundertekster.",
   "settings.sub.ocrPluginBlocked":
     "OCR-pluginnet kan ikke installeres: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Rense-plugin påkrævet",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Installer {{plugin}} for at rense downloadede og uploadede undertekster.",
+  "settings.sub.cleanupPluginUnavailable":
+    "Rense-pluginnet er ikke tilgængeligt i plugin-kataloget.",
+  "settings.sub.cleanupPluginDisabled":
+    "Rense-pluginnet er installeret, men deaktiveret. Aktivér det under Plugins for at rense downloadede og uploadede undertekster.",
+  "settings.sub.cleanupPluginBlocked":
+    "Rense-pluginnet kan ikke installeres: {{reason}}",
   "subtitle.tools.cleanup": "Ret OCR-fejl",
   "subtitle.tools.cleanupHelp":
     "Kører denne undertekst gennem et installeret rense-plugins regler for sproget og viser en forhåndsvisning af resultatet. Knappen Anvend gemmer det.",

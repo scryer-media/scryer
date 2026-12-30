@@ -396,9 +396,13 @@ export function ExternalSubtitleSection({
         title={
           pendingAction?.kind === "blocklist"
             ? t("subtitle.blocklist")
-            : t("label.delete")
+            : t("subtitle.deleteTitle")
         }
-        description={pendingAction?.subtitle.filePath ?? ""}
+        description={
+          pendingAction?.kind === "delete"
+            ? t("subtitle.deletePermanentHint")
+            : (pendingAction?.subtitle.filePath ?? "")
+        }
         confirmLabel={
           pendingAction?.kind === "blocklist"
             ? t("subtitle.blocklist")
@@ -410,6 +414,11 @@ export function ExternalSubtitleSection({
         onConfirm={handleConfirm}
         onCancel={closeDialog}
       >
+        {pendingAction?.kind === "delete" ? (
+          <p className="mb-3 break-all text-sm text-muted-foreground">
+            {pendingAction.subtitle.filePath}
+          </p>
+        ) : null}
         <DeletePreviewSummary
           preview={deletePreview}
           loading={deletePreviewLoading}

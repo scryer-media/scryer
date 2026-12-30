@@ -9228,6 +9228,12 @@ const en: LocaleDictionary = {
   "settings.sub.profileSaved": "Saved profile {{name}}.",
   "settings.sub.profileDeleted": "Deleted profile {{name}}.",
   "settings.sub.profileDeleteConfirm": "Delete the subtitle profile {{name}}?",
+  "settings.sub.profileDeleteDescription":
+    "A profile that a library or title still uses cannot be deleted.",
+  "settings.sub.profileInUseByLibrary":
+    "The library {{library}} uses this subtitle profile. Choose another profile for it first.",
+  "settings.sub.profileInUseByTitle":
+    "The title {{title}} uses this subtitle profile. Choose another profile for it first.",
   "settings.sub.libraryProfileSaved":
     "Updated the subtitle profile for {{library}}.",
   "settings.sub.removeLanguageRow": "Remove this row",
@@ -9836,6 +9842,9 @@ const en: LocaleDictionary = {
     "Turn subtitle downloads on in the subtitle settings before searching for subtitles.",
   "subtitle.blocklist": "Blocklist",
   "subtitle.blocklisted": "Subtitle added to blocklist",
+  "subtitle.deleteTitle": "Delete this subtitle file?",
+  "subtitle.deletePermanentHint":
+    "The file is deleted permanently. It does not go to the recycle bin.",
   "subtitle.deleted": "Subtitle deleted",
   "subtitle.onDisk": "On Disk",
   "subtitle.adjusted": "Adjusted",
@@ -15910,7 +15919,7 @@ const en: LocaleDictionary = {
   "transcoding.local.enableConfirm": "Install and turn on",
   "transcoding.local.disableTitle": "Stop transcoding on this machine?",
   "transcoding.local.disableDescription":
-    "Disabling transcoding on this machine will remove the installed software.",
+    "Disabling transcoding on this machine will remove the installed software. A job running on it stops and goes back to the queue, where it waits for another worker and starts over from the beginning.",
   "transcoding.local.disableConfirm": "Turn off and remove",
   "transcoding.local.autoUpdateOffTitle": "Turn off automatic updates?",
   "transcoding.local.autoUpdateOffDescription":
@@ -17313,6 +17322,15 @@ const en: LocaleDictionary = {
     "The OCR plugin is installed but disabled. Enable it in Plugins to make text subtitles from image subtitles.",
   "settings.sub.ocrPluginBlocked":
     "The OCR plugin cannot be installed: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Cleanup plugin required",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Install {{plugin}} to clean downloaded and uploaded subtitles.",
+  "settings.sub.cleanupPluginUnavailable":
+    "The cleanup plugin is not available from the plugin catalog.",
+  "settings.sub.cleanupPluginDisabled":
+    "The cleanup plugin is installed but disabled. Enable it in Plugins to clean downloaded and uploaded subtitles.",
+  "settings.sub.cleanupPluginBlocked":
+    "The cleanup plugin cannot be installed: {{reason}}",
   "subtitle.tools.cleanup": "Fix OCR errors",
   "subtitle.tools.cleanupHelp":
     "Runs this subtitle through an installed cleanup plugin's rules for its language and previews the result. Apply keeps it.",

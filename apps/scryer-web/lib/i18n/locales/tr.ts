@@ -9245,6 +9245,12 @@ const tr: LocaleDictionary = {
   "settings.sub.profileSaved": "{{name}} profili kaydedildi.",
   "settings.sub.profileDeleted": "{{name}} profili silindi.",
   "settings.sub.profileDeleteConfirm": "{{name}} altyazı profili silinsin mi?",
+  "settings.sub.profileDeleteDescription":
+    "Bir kitaplığın veya başlığın hâlâ kullandığı profil silinemez.",
+  "settings.sub.profileInUseByLibrary":
+    "{{library}} kitaplığı bu altyazı profilini kullanıyor. Önce onun için başka bir profil seçin.",
+  "settings.sub.profileInUseByTitle":
+    "{{title}} başlığı bu altyazı profilini kullanıyor. Önce onun için başka bir profil seçin.",
   "settings.sub.libraryProfileSaved":
     "{{library}} için altyazı profili güncellendi.",
   "settings.sub.removeLanguageRow": "Bu satırı kaldır",
@@ -9862,6 +9868,9 @@ const tr: LocaleDictionary = {
     "Altyazı aramadan önce altyazı ayarlarından altyazı indirmelerini açın.",
   "subtitle.blocklist": "Engelle",
   "subtitle.blocklisted": "Altyazı engellenenler listesine eklendi",
+  "subtitle.deleteTitle": "Bu altyazı dosyası silinsin mi?",
+  "subtitle.deletePermanentHint":
+    "Dosya kalıcı olarak silinir. Geri dönüşüm kutusuna gitmez.",
   "subtitle.deleted": "Altyazı silindi",
   "subtitle.onDisk": "Diskte",
   "subtitle.adjusted": "Ayarlandı",
@@ -15973,7 +15982,7 @@ const tr: LocaleDictionary = {
   "transcoding.local.enableConfirm": "Kur ve aç",
   "transcoding.local.disableTitle": "Bu makinede dönüştürme durdurulsun mu?",
   "transcoding.local.disableDescription":
-    "Bu makinede dönüştürmeyi kapatmak, kurulu yazılımı kaldırır.",
+    "Bu makinede dönüştürmeyi kapatmak, kurulu yazılımı kaldırır. Üzerinde çalışan bir iş durur ve kuyruğa geri döner; orada başka bir çalışan bekler ve baştan başlar.",
   "transcoding.local.disableConfirm": "Kapat ve kaldır",
   "transcoding.local.autoUpdateOffTitle":
     "Otomatik güncellemeler kapatılsın mı?",
@@ -17375,6 +17384,15 @@ const tr: LocaleDictionary = {
   "settings.sub.ocrPluginDisabled":
     "OCR eklentisi yüklü ancak devre dışı. Görüntü altyazılarından metin altyazısı oluşturmak için Eklentiler'den etkinleştirin.",
   "settings.sub.ocrPluginBlocked": "OCR eklentisi yüklenemiyor: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Temizleme eklentisi gerekli",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "İndirilen ve yüklenen altyazıları temizlemek için {{plugin}} eklentisini yükleyin.",
+  "settings.sub.cleanupPluginUnavailable":
+    "Temizleme eklentisi eklenti kataloğunda yok.",
+  "settings.sub.cleanupPluginDisabled":
+    "Temizleme eklentisi yüklü ancak devre dışı. İndirilen ve yüklenen altyazıları temizlemek için Eklentiler'den etkinleştirin.",
+  "settings.sub.cleanupPluginBlocked":
+    "Temizleme eklentisi yüklenemiyor: {{reason}}",
   "subtitle.tools.cleanup": "OCR hatalarını düzelt",
   "subtitle.tools.cleanupHelp":
     "Bu altyazıyı dili için yüklü bir temizleme eklentisinin kurallarından geçirir ve sonucun önizlemesini gösterir. Uygula düğmesi sonucu korur.",

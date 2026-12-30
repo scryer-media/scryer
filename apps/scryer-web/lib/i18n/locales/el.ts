@@ -9598,6 +9598,12 @@ const el: LocaleDictionary = {
   "settings.sub.profileDeleted": "Το προφίλ {{name}} διαγράφηκε.",
   "settings.sub.profileDeleteConfirm":
     "Διαγραφή του προφίλ υποτίτλων {{name}};",
+  "settings.sub.profileDeleteDescription":
+    "Ένα προφίλ που χρησιμοποιείται ακόμη από βιβλιοθήκη ή τίτλο δεν μπορεί να διαγραφεί.",
+  "settings.sub.profileInUseByLibrary":
+    "Η βιβλιοθήκη {{library}} χρησιμοποιεί αυτό το προφίλ υποτίτλων. Επιλέξτε πρώτα άλλο προφίλ για αυτήν.",
+  "settings.sub.profileInUseByTitle":
+    "Ο τίτλος {{title}} χρησιμοποιεί αυτό το προφίλ υποτίτλων. Επιλέξτε πρώτα άλλο προφίλ για αυτόν.",
   "settings.sub.libraryProfileSaved":
     "Το προφίλ υποτίτλων για {{library}} ενημερώθηκε.",
   "settings.sub.removeLanguageRow": "Αφαίρεση αυτής της γραμμής",
@@ -10240,6 +10246,9 @@ const el: LocaleDictionary = {
     "Ενεργοποιήστε τις λήψεις υποτίτλων στις ρυθμίσεις υποτίτλων πριν από την αναζήτηση υποτίτλων.",
   "subtitle.blocklist": "Λίστα αποκλεισμού",
   "subtitle.blocklisted": "Ο υπότιτλος προστέθηκε στη λίστα αποκλεισμού",
+  "subtitle.deleteTitle": "Διαγραφή αυτού του αρχείου υποτίτλων;",
+  "subtitle.deletePermanentHint":
+    "Το αρχείο διαγράφεται οριστικά. Δεν μετακινείται στον κάδο ανακύκλωσης.",
   "subtitle.deleted": "Ο υπότιτλος διαγράφηκε",
   "subtitle.onDisk": "Στον δίσκο",
   "subtitle.adjusted": "Προσαρμοσμένο",
@@ -16592,7 +16601,7 @@ const el: LocaleDictionary = {
   "transcoding.local.disableTitle":
     "Διακοπή της διακωδικοποίησης σε αυτό το μηχάνημα;",
   "transcoding.local.disableDescription":
-    "Η απενεργοποίηση της διακωδικοποίησης σε αυτό το μηχάνημα θα αφαιρέσει το εγκατεστημένο λογισμικό.",
+    "Η απενεργοποίηση της διακωδικοποίησης σε αυτό το μηχάνημα θα αφαιρέσει το εγκατεστημένο λογισμικό. Μια εργασία που εκτελείται σε αυτό σταματά και επιστρέφει στην ουρά, όπου περιμένει άλλον εργάτη και ξεκινά πάλι από την αρχή.",
   "transcoding.local.disableConfirm": "Απενεργοποίηση και αφαίρεση",
   "transcoding.local.autoUpdateOffTitle":
     "Απενεργοποίηση αυτόματων ενημερώσεων;",
@@ -18050,6 +18059,15 @@ const el: LocaleDictionary = {
     "Το plugin OCR είναι εγκατεστημένο αλλά ανενεργό. Ενεργοποιήστε το στα Πρόσθετα για να δημιουργείτε υποτίτλους κειμένου από υποτίτλους εικόνας.",
   "settings.sub.ocrPluginBlocked":
     "Το plugin OCR δεν μπορεί να εγκατασταθεί: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Απαιτείται plugin καθαρισμού",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Εγκαταστήστε το {{plugin}} για να καθαρίζονται οι υπότιτλοι που λήφθηκαν ή μεταφορτώθηκαν.",
+  "settings.sub.cleanupPluginUnavailable":
+    "Το plugin καθαρισμού δεν είναι διαθέσιμο στον κατάλογο plugin.",
+  "settings.sub.cleanupPluginDisabled":
+    "Το plugin καθαρισμού είναι εγκατεστημένο αλλά ανενεργό. Ενεργοποιήστε το στα Πρόσθετα για να καθαρίζονται οι υπότιτλοι που λήφθηκαν ή μεταφορτώθηκαν.",
+  "settings.sub.cleanupPluginBlocked":
+    "Το plugin καθαρισμού δεν μπορεί να εγκατασταθεί: {{reason}}",
   "subtitle.tools.cleanup": "Διόρθωση σφαλμάτων OCR",
   "subtitle.tools.cleanupHelp":
     "Περνά αυτόν τον υπότιτλο από τους κανόνες ενός εγκατεστημένου plugin καθαρισμού για τη γλώσσα του και δείχνει προεπισκόπηση του αποτελέσματος. Το κουμπί Εφαρμογή το κρατά.",

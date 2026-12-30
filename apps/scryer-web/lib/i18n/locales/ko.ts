@@ -9167,6 +9167,12 @@ const ko: LocaleDictionary = {
   "settings.sub.profileSaved": "프로필 {{name}}을(를) 저장했습니다.",
   "settings.sub.profileDeleted": "프로필 {{name}}을(를) 삭제했습니다.",
   "settings.sub.profileDeleteConfirm": "자막 프로필 {{name}}을(를) 삭제할까요?",
+  "settings.sub.profileDeleteDescription":
+    "라이브러리나 타이틀이 아직 사용 중인 프로필은 삭제할 수 없습니다.",
+  "settings.sub.profileInUseByLibrary":
+    "{{library}} 라이브러리에서 이 자막 프로필을 사용하고 있습니다. 먼저 다른 프로필을 선택하세요.",
+  "settings.sub.profileInUseByTitle":
+    "{{title}} 타이틀에서 이 자막 프로필을 사용하고 있습니다. 먼저 다른 프로필을 선택하세요.",
   "settings.sub.libraryProfileSaved":
     "{{library}}의 자막 프로필을 업데이트했습니다.",
   "settings.sub.removeLanguageRow": "이 행 제거",
@@ -9738,6 +9744,9 @@ const ko: LocaleDictionary = {
     "자막을 검색하기 전에 자막 설정에서 자막 다운로드를 켜세요.",
   "subtitle.blocklist": "차단 목록",
   "subtitle.blocklisted": "자막이 차단 목록에 추가되었습니다.",
+  "subtitle.deleteTitle": "이 자막 파일을 삭제할까요?",
+  "subtitle.deletePermanentHint":
+    "파일이 영구 삭제됩니다. 휴지통으로 이동하지 않습니다.",
   "subtitle.deleted": "자막을 삭제했습니다",
   "subtitle.onDisk": "디스크에 있음",
   "subtitle.adjusted": "조정됨",
@@ -15818,7 +15827,7 @@ const ko: LocaleDictionary = {
   "transcoding.local.enableConfirm": "설치하고 켜기",
   "transcoding.local.disableTitle": "이 컴퓨터에서 트랜스코딩을 중지할까요?",
   "transcoding.local.disableDescription":
-    "이 컴퓨터에서의 트랜스코딩을 끄면 설치된 소프트웨어가 제거됩니다.",
+    "이 컴퓨터에서의 트랜스코딩을 끄면 설치된 소프트웨어가 제거됩니다. 이 컴퓨터에서 실행 중인 작업은 중지되고 대기열로 돌아가 다른 워커를 기다린 뒤 처음부터 다시 시작됩니다.",
   "transcoding.local.disableConfirm": "끄고 제거",
   "transcoding.local.autoUpdateOffTitle": "자동 업데이트를 끌까요?",
   "transcoding.local.autoUpdateOffDescription":
@@ -17218,6 +17227,15 @@ const ko: LocaleDictionary = {
     "OCR 플러그인이 설치되어 있지만 비활성화되어 있습니다. 이미지 자막으로 텍스트 자막을 만들려면 플러그인에서 활성화하세요.",
   "settings.sub.ocrPluginBlocked":
     "OCR 플러그인을 설치할 수 없습니다: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "정리 플러그인 필요",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "다운로드하거나 업로드한 자막을 정리하려면 {{plugin}}을(를) 설치하세요.",
+  "settings.sub.cleanupPluginUnavailable":
+    "정리 플러그인을 플러그인 카탈로그에서 사용할 수 없습니다.",
+  "settings.sub.cleanupPluginDisabled":
+    "정리 플러그인이 설치되어 있지만 비활성화되어 있습니다. 다운로드하거나 업로드한 자막을 정리하려면 플러그인에서 활성화하세요.",
+  "settings.sub.cleanupPluginBlocked":
+    "정리 플러그인을 설치할 수 없습니다: {{reason}}",
   "subtitle.tools.cleanup": "OCR 오류 수정",
   "subtitle.tools.cleanupHelp":
     "이 자막을 해당 언어용으로 설치된 정리 플러그인의 규칙으로 처리하고 결과를 미리 봅니다. 적용하면 유지됩니다.",

@@ -1901,6 +1901,7 @@ async fn subtitle_missing_batch_asks_for_the_episode_a_series_file_is_linked_to(
                 facet: title.facet.as_str().to_string(),
                 monitored: true,
                 sort_title: title.name.clone(),
+                position: Default::default(),
                 missing: vec![wanted("swe")],
                 due_at: crate::subtitles::missing::due_now(),
                 ocr_state: None,
@@ -1958,6 +1959,7 @@ async fn subtitle_missing_batch_leaves_out_a_row_with_an_unreadable_facet() {
                 facet: "synthetic-facet".to_string(),
                 monitored: true,
                 sort_title: title.name.clone(),
+                position: Default::default(),
                 missing: vec![wanted("swe")],
                 due_at: crate::subtitles::missing::due_now(),
                 ocr_state: None,
@@ -2393,6 +2395,7 @@ async fn subtitle_batch_item_results_stay_the_same_with_reads_shared_by_the_batc
                 facet: title.facet.as_str().to_string(),
                 monitored: true,
                 sort_title: title.name.clone(),
+                position: Default::default(),
                 missing: vec![wanted("swe")],
                 due_at: crate::subtitles::missing::due_now(),
                 ocr_state: None,
@@ -2685,6 +2688,56 @@ async fn subtitle_batch_periodic_unavailable_provider_stops_before_library_walk(
             .load(std::sync::atomic::Ordering::Relaxed),
         1
     );
+}
+
+/// A search of the Wanted list with no provider set up is refused with its
+/// own reason and queues nothing. A provider paused for a while is set up.
+#[tokio::test]
+async fn a_missing_subtitle_search_needs_a_provider() {
+    let fixture = seed_fixture(true, StubProviders::Ready).await;
+    let search = |app: AppUseCase, admin: User| async move {
+        app.start_subtitle_missing_search(
+            &admin,
+            vec![],
+            vec![],
+            vec![],
+            crate::subtitles::missing::SubtitleMissingOcrFilter::Any,
+        )
+        .await
+    };
+    let mut turned_off = stub_provider_config();
+    turned_off.is_enabled = false;
+    for configs in [vec![], vec![turned_off]] {
+        let configs = Arc::new(StubSubtitleProviderConfigRepo::with_configs(configs));
+        let app = fixture
+            .app
+            .with_test_overrides(|services| services.with_subtitle_provider_configs(configs));
+        let error = search(app.clone(), fixture.admin.clone())
+            .await
+            .expect_err("no provider could answer");
+        assert_eq!(
+            error
+                .validation_reason()
+                .and_then(crate::SubtitleReason::parse),
+            Some(crate::SubtitleReason::NoEnabledSubtitleProvidersNotConfigured)
+        );
+        assert!(
+            app.active_job_runs(&fixture.admin)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+    }
+
+    let mut paused = stub_provider_config();
+    paused.disabled_until = Some(Utc::now() + chrono::Duration::hours(1));
+    let configs = Arc::new(StubSubtitleProviderConfigRepo::with_configs(vec![paused]));
+    let app = fixture
+        .app
+        .with_test_overrides(|services| services.with_subtitle_provider_configs(configs));
+    search(app, fixture.admin.clone())
+        .await
+        .expect("a paused provider is set up");
 }
 
 /// The provider form always sends the facets it was shown.
@@ -3694,6 +3747,30 @@ async fn the_missing_list_follows_profile_changes_and_a_profile_in_use_is_kept()
         Some((true, vec!["swe".to_string()]))
     );
 
+    // Used by a title: refused, with the title's name.
+    let movie_title = app
+        .services
+        .catalog
+        .titles
+        .get_by_id(&movie_title_id)
+        .await
+        .unwrap()
+        .unwrap();
+    let error = app
+        .delete_subtitle_profile(&fixture.admin, &profile.id)
+        .await
+        .expect_err("a profile a title uses is kept");
+    assert_eq!(
+        error
+            .validation_reason()
+            .and_then(crate::SubtitleReason::parse),
+        Some(crate::SubtitleReason::ProfileInUse)
+    );
+    assert_eq!(
+        error.refusal_facts(),
+        [crate::RefusalFact::new("titleName", movie_title.name)]
+    );
+
     // A library profile reaches the titles that have none of their own.
     app.set_library_subtitle_profile(
         &fixture.admin,
@@ -3705,7 +3782,15 @@ async fn the_missing_list_follows_profile_changes_and_a_profile_in_use_is_kept()
     app.settle_subtitle_missing().await.unwrap();
     assert_eq!(missing_row(app, &series_title_id, series).await, None);
 
-    // In use: refused, with its reason.
+    // Used by a library: refused, with the library's name.
+    let library = app
+        .services
+        .catalog
+        .libraries
+        .get_by_id(&fixture.series_library_id)
+        .await
+        .unwrap()
+        .unwrap();
     let error = app
         .delete_subtitle_profile(&fixture.admin, &profile.id)
         .await
@@ -3715,6 +3800,10 @@ async fn the_missing_list_follows_profile_changes_and_a_profile_in_use_is_kept()
             .validation_reason()
             .and_then(crate::SubtitleReason::parse),
         Some(crate::SubtitleReason::ProfileInUse)
+    );
+    assert_eq!(
+        error.refusal_facts(),
+        [crate::RefusalFact::new("libraryName", library.name)]
     );
     let error = app
         .delete_subtitle_profile(
@@ -3787,6 +3876,7 @@ async fn the_repair_pass_removes_rows_of_a_title_that_is_gone() {
         facet: "movie".to_string(),
         monitored: true,
         sort_title: "gone".to_string(),
+        position: Default::default(),
         missing: vec![wanted("swe")],
         due_at: crate::subtitles::missing::due_now(),
         ocr_state: None,
@@ -4059,6 +4149,22 @@ async fn an_upload_needs_manage_subtitles_and_never_replaces_a_file() {
         Some(crate::SubtitleReason::UploadTooLarge)
     );
     assert!(!folder.join("Lumen Drift.fin.srt").exists());
+
+    let unknown_language = fixture
+        .app
+        .upload_subtitle(
+            &subtitle_manager_for(library),
+            upload_request(&fixture.movie_media_file_id, "zz9", SYNTHETIC_SRT),
+        )
+        .await
+        .expect_err("an unknown language is refused");
+    assert_eq!(
+        unknown_language
+            .validation_reason()
+            .and_then(crate::SubtitleReason::parse),
+        Some(crate::SubtitleReason::SubtitleLanguageCodeInvalid)
+    );
+    assert!(!folder.join("Lumen Drift.zz9.srt").exists());
 }
 
 #[tokio::test]

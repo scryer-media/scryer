@@ -3330,6 +3330,12 @@ const ru: LocaleDictionary = {
   "settings.sub.profileSaved": "Профиль {{name}} сохранён.",
   "settings.sub.profileDeleted": "Профиль {{name}} удалён.",
   "settings.sub.profileDeleteConfirm": "Удалить профиль субтитров {{name}}?",
+  "settings.sub.profileDeleteDescription":
+    "Профиль, который ещё использует библиотека или тайтл, нельзя удалить.",
+  "settings.sub.profileInUseByLibrary":
+    "Библиотека {{library}} использует этот профиль субтитров. Сначала выберите для неё другой профиль.",
+  "settings.sub.profileInUseByTitle":
+    "Тайтл {{title}} использует этот профиль субтитров. Сначала выберите для него другой профиль.",
   "settings.sub.libraryProfileSaved":
     "Профиль субтитров для {{library}} обновлён.",
   "settings.sub.removeLanguageRow": "Удалить эту строку",
@@ -3765,6 +3771,9 @@ const ru: LocaleDictionary = {
     "Сервис субтитров в данный момент недоступен для этого файла.",
   "subtitle.blocklist": "Список блокировок",
   "subtitle.blocklisted": "Субтитры добавлены в список блокировок",
+  "subtitle.deleteTitle": "Удалить этот файл субтитров?",
+  "subtitle.deletePermanentHint":
+    "Файл удаляется навсегда. Он не попадает в корзину.",
   "subtitle.deleted": "Субтитры удалены",
   "subtitle.onDisk": "На диске",
   "subtitle.adjusted": "Скорректировано",
@@ -16397,7 +16406,7 @@ const ru: LocaleDictionary = {
   "transcoding.local.disableTitle":
     "Прекратить перекодирование на этом компьютере?",
   "transcoding.local.disableDescription":
-    "При отключении перекодирования на этом компьютере установленное ПО будет удалено.",
+    "При отключении перекодирования на этом компьютере установленное ПО будет удалено. Задание, которое на нём выполняется, остановится и вернётся в очередь, где дождётся другого обработчика и начнётся заново.",
   "transcoding.local.disableConfirm": "Выключить и удалить",
   "transcoding.local.autoUpdateOffTitle":
     "Выключить автоматические обновления?",
@@ -17817,6 +17826,15 @@ const ru: LocaleDictionary = {
     "Плагин OCR установлен, но отключён. Включите его в разделе «Плагины», чтобы создавать текстовые субтитры из графических.",
   "settings.sub.ocrPluginBlocked":
     "Не удаётся установить плагин OCR: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Требуется плагин очистки",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Установите {{plugin}}, чтобы очищать загруженные и отправленные субтитры.",
+  "settings.sub.cleanupPluginUnavailable":
+    "Плагин очистки недоступен в каталоге плагинов.",
+  "settings.sub.cleanupPluginDisabled":
+    "Плагин очистки установлен, но отключён. Включите его в разделе «Плагины», чтобы очищать загруженные и отправленные субтитры.",
+  "settings.sub.cleanupPluginBlocked":
+    "Не удаётся установить плагин очистки: {{reason}}",
   "subtitle.tools.cleanup": "Исправить ошибки OCR",
   "subtitle.tools.cleanupHelp":
     "Пропускает эти субтитры через правила установленного плагина очистки для их языка и показывает предпросмотр результата. «Применить» сохраняет его.",

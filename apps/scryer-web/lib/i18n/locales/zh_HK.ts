@@ -5722,6 +5722,12 @@ const zh_HK: LocaleDictionary = {
   "settings.sub.profileSaved": "已儲存配置 {{name}}。",
   "settings.sub.profileDeleted": "已刪除配置 {{name}}。",
   "settings.sub.profileDeleteConfirm": "刪除字幕配置 {{name}}?",
+  "settings.sub.profileDeleteDescription":
+    "仍被媒體庫或作品使用的配置無法刪除。",
+  "settings.sub.profileInUseByLibrary":
+    "媒體庫 {{library}} 正在使用此字幕配置。請先為它選擇其他配置。",
+  "settings.sub.profileInUseByTitle":
+    "作品 {{title}} 正在使用此字幕配置。請先為它選擇其他配置。",
   "settings.sub.libraryProfileSaved": "已更新 {{library}} 的字幕配置。",
   "settings.sub.removeLanguageRow": "移除此行",
   "settings.sub.countImageSubtitles": "計入內嵌圖像字幕",
@@ -6289,6 +6295,8 @@ const zh_HK: LocaleDictionary = {
     "搜尋字幕前，請先在字幕設定中開啟字幕下載。",
   "subtitle.blocklist": "阻止列表",
   "subtitle.blocklisted": "字幕已添加到阻止列表",
+  "subtitle.deleteTitle": "刪除此字幕檔案?",
+  "subtitle.deletePermanentHint": "檔案會被永久刪除，不會移到垃圾桶。",
   "subtitle.deleted": "字幕已刪除",
   "subtitle.onDisk": "硬碟上",
   "subtitle.adjusted": "已調整",
@@ -14604,7 +14612,7 @@ const zh_HK: LocaleDictionary = {
   "transcoding.local.enableConfirm": "安裝並開啟",
   "transcoding.local.disableTitle": "停止在這部機器上轉碼？",
   "transcoding.local.disableDescription":
-    "關閉這部機器上的轉碼會移除已安裝的軟件。",
+    "關閉這部機器上的轉碼會移除已安裝的軟件。正在其上執行的工作會停止並返回佇列，等待其他工作節點後從頭開始。",
   "transcoding.local.disableConfirm": "關閉並移除",
   "transcoding.local.autoUpdateOffTitle": "關閉自動更新？",
   "transcoding.local.autoUpdateOffDescription":
@@ -15885,6 +15893,13 @@ const zh_HK: LocaleDictionary = {
   "settings.sub.ocrPluginDisabled":
     "OCR 插件已安裝但已停用。請在「插件」中啟用它，以從圖像字幕產生文字字幕。",
   "settings.sub.ocrPluginBlocked": "無法安裝 OCR 插件：{{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "需要清理插件",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "安裝 {{plugin}} 以清理下載和上載的字幕。",
+  "settings.sub.cleanupPluginUnavailable": "插件目錄中沒有清理插件。",
+  "settings.sub.cleanupPluginDisabled":
+    "清理插件已安裝但已停用。請在「插件」中啟用它，以清理下載和上載的字幕。",
+  "settings.sub.cleanupPluginBlocked": "無法安裝清理插件：{{reason}}",
   "subtitle.tools.cleanup": "修正 OCR 錯誤",
   "subtitle.tools.cleanupHelp":
     "用已安裝的清理插件針對該語言的規則處理此字幕，並預覽結果。按「套用」即可保留。",
