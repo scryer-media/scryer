@@ -235,7 +235,11 @@ export function badgeKindsFor(shape: OverlayCanvasShape): OverlayBadgeKind[] {
   return shape === "EPISODE" ? EPISODE_BADGE_KINDS : BADGE_KINDS;
 }
 
-/** Where a newly added badge of each kind lands. */
+/**
+ * Where a newly added badge of each kind lands. The title and video fact
+ * badges keep clear of the built-in template's badges and of each other; its
+ * edition band runs the full width from 1210 to 1300.
+ */
 const KIND_DEFAULT_BOX: Record<
   OverlayBadgeKind,
   Pick<OverlayElement, "x" | "y" | "width" | "height" | "fontSize">
@@ -246,11 +250,11 @@ const KIND_DEFAULT_BOX: Record<
   source: { x: 690, y: 170, width: 270, height: 90, fontSize: 44 },
   audio: { x: 460, y: 1350, width: 500, height: 110, fontSize: 50 },
   edition: { x: 40, y: 180, width: 420, height: 72, fontSize: 32 },
-  genre: { x: 40, y: 1240, width: 420, height: 90, fontSize: 40 },
-  contentRating: { x: 810, y: 1240, width: 150, height: 90, fontSize: 44 },
-  network: { x: 40, y: 1130, width: 380, height: 90, fontSize: 40 },
-  studio: { x: 580, y: 1130, width: 380, height: 90, fontSize: 40 },
-  streamingOriginal: { x: 40, y: 40, width: 380, height: 90, fontSize: 40 },
+  genre: { x: 40, y: 1000, width: 420, height: 90, fontSize: 40 },
+  contentRating: { x: 810, y: 1000, width: 150, height: 90, fontSize: 44 },
+  network: { x: 40, y: 1110, width: 380, height: 90, fontSize: 40 },
+  studio: { x: 580, y: 1110, width: 380, height: 90, fontSize: 40 },
+  streamingOriginal: { x: 580, y: 890, width: 380, height: 90, fontSize: 40 },
   aspectRatio: { x: 690, y: 280, width: 270, height: 90, fontSize: 44 },
   frameRate: { x: 690, y: 390, width: 270, height: 90, fontSize: 40 },
   bitDepth: { x: 690, y: 500, width: 270, height: 90, fontSize: 44 },

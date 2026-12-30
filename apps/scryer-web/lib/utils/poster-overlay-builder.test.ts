@@ -98,6 +98,53 @@ test("serialising and parsing again preserves every badge", () => {
   );
 });
 
+test("a new fact badge starts clear of the built-in badges and of every other kind", () => {
+  const overlaps = (left: OverlayElement, right: OverlayElement) => {
+    const a = elementBounds(left);
+    const b = elementBounds(right);
+    return (
+      a.x < b.x + b.width &&
+      b.x < a.x + a.width &&
+      a.y < b.y + b.height &&
+      b.y < a.y + a.height
+    );
+  };
+  const factKinds = [
+    "genre",
+    "contentRating",
+    "network",
+    "studio",
+    "streamingOriginal",
+    "aspectRatio",
+    "frameRate",
+    "bitDepth",
+  ] as const;
+  for (const shape of ["POSTER", "EPISODE"] as const) {
+    const offered = badgeKindsFor(shape);
+    const shipped =
+      parseOverlay(
+        shape === "POSTER" ? BUILTIN : SHIPPED_EPISODE,
+        keys(),
+        shape,
+      ) ?? [];
+    for (const kind of factKinds.filter((kind) => offered.includes(kind))) {
+      const added = newElement(kind, "added", shape);
+      const others = [
+        ...shipped,
+        ...offered
+          .filter((other) => other !== kind)
+          .map((other) => newElement(other, other, shape)),
+      ];
+      for (const other of others) {
+        assert.ok(
+          !overlaps(added, other),
+          `${shape} ${kind} covers ${badgeKind(other)}`,
+        );
+      }
+    }
+  }
+});
+
 test("text with XML special characters survives a round trip", () => {
   const element = { ...newElement("custom", "a"), text: `R&D <cut> "final"` };
   const parsed = parseOverlay(serializeOverlay([element]), keys());
