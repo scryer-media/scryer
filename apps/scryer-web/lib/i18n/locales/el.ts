@@ -7464,6 +7464,8 @@ const el: LocaleDictionary = {
   "libraryGraph.edgeKind.recommendation": "Προτείνεται",
   "libraryGraph.notBuilt":
     "Το γράφημα βιβλιοθήκης δεν έχει δημιουργηθεί ακόμα.",
+  "libraryGraph.builtByDiscoverySync":
+    "Το γράφημα δημιουργείται από την εργασία «Συγχρονισμός ανακάλυψης».",
   "discovery.refusal.neighborTargetKeyUnsupported":
     "Αυτός ο τίτλος δεν μπορεί να εξερευνηθεί περαιτέρω.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":

@@ -7277,6 +7277,8 @@ const da: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "Forbundet",
   "libraryGraph.edgeKind.recommendation": "Anbefalet",
   "libraryGraph.notBuilt": "Biblioteksgrafen er ikke bygget endnu.",
+  "libraryGraph.builtByDiscoverySync":
+    "Grafen bygges af jobbet “Opdag-synkronisering”.",
   "discovery.refusal.neighborTargetKeyUnsupported":
     "Denne titel kan ikke udforskes yderligere.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":

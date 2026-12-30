@@ -7160,6 +7160,8 @@ const de: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "Verbunden",
   "libraryGraph.edgeKind.recommendation": "Empfohlen",
   "libraryGraph.notBuilt": "Der Bibliotheksgraph wurde noch nicht erstellt.",
+  "libraryGraph.builtByDiscoverySync":
+    "Der Graph wird vom Job „Entdecken-Synchronisierung“ erstellt.",
   "discovery.refusal.neighborTargetKeyUnsupported":
     "Dieser Titel kann nicht weiter erkundet werden.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":

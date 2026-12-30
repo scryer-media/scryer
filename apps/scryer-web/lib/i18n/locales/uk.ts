@@ -7323,6 +7323,8 @@ const uk: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "Пов'язано",
   "libraryGraph.edgeKind.recommendation": "Рекомендовано",
   "libraryGraph.notBuilt": "Граф бібліотеки ще не побудовано.",
+  "libraryGraph.builtByDiscoverySync":
+    "Граф будує завдання «Синхронізація рекомендацій».",
   "discovery.refusal.neighborTargetKeyUnsupported":
     "Цей тайтл неможливо досліджувати далі.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":

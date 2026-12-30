@@ -4086,6 +4086,8 @@ const cs: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "Propojeno",
   "libraryGraph.edgeKind.recommendation": "Doporučeno",
   "libraryGraph.notBuilt": "Graf knihovny zatím nebyl vytvořen.",
+  "libraryGraph.builtByDiscoverySync":
+    "Graf vytváří úloha „Synchronizace objevování“.",
   "discovery.refusal.neighborTargetKeyUnsupported":
     "Tento titul nelze dále prozkoumat.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":

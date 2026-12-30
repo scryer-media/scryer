@@ -7297,6 +7297,8 @@ const sv: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "Länkad",
   "libraryGraph.edgeKind.recommendation": "Rekommenderad",
   "libraryGraph.notBuilt": "Biblioteksgrafen har inte byggts än.",
+  "libraryGraph.builtByDiscoverySync":
+    "Grafen byggs av jobbet ”Upptäck-synkronisering”.",
   "discovery.refusal.neighborTargetKeyUnsupported":
     "Den här titeln kan inte utforskas vidare.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":

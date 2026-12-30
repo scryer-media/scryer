@@ -7189,6 +7189,8 @@ const en: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "Linked",
   "libraryGraph.edgeKind.recommendation": "Recommended",
   "libraryGraph.notBuilt": "The library graph has not been built yet.",
+  "libraryGraph.builtByDiscoverySync":
+    "The Discovery Sync job builds the graph.",
   "discovery.refusal.neighborTargetKeyUnsupported":
     "This title can't be explored further.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":

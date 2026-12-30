@@ -7186,6 +7186,8 @@ const tr: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "Bağlantılı",
   "libraryGraph.edgeKind.recommendation": "Önerilen",
   "libraryGraph.notBuilt": "Kitaplık grafiği henüz oluşturulmadı.",
+  "libraryGraph.builtByDiscoverySync":
+    'Grafiği "Keşif eşitlemesi" işi oluşturur.',
   "discovery.refusal.neighborTargetKeyUnsupported":
     "Bu yapım daha fazla keşfedilemez.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":

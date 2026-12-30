@@ -7197,6 +7197,8 @@ const es: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "Vinculado",
   "libraryGraph.edgeKind.recommendation": "Recomendado",
   "libraryGraph.notBuilt": "El grafo de la biblioteca aún no se ha generado.",
+  "libraryGraph.builtByDiscoverySync":
+    "El trabajo «Sincronización de Descubrir» genera el grafo.",
   "discovery.refusal.neighborTargetKeyUnsupported":
     "Este título no se puede explorar más.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":

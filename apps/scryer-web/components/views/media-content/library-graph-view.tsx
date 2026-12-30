@@ -5,10 +5,7 @@ import Graph from "graphology";
 import Sigma, { DEFAULT_STYLES } from "sigma";
 import { sdfRectangle } from "sigma/rendering";
 import { useClient } from "urql";
-import {
-  ArrowUpRight,
-  ArrowLeft,
-} from "lucide-react";
+import { ArrowUpRight, ArrowLeft } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { LibraryGraphSelectionCard } from "./library-graph-selection-card";
@@ -815,6 +812,8 @@ export type LibraryGraphViewProps = {
   selectedTitleId: string | null;
   contextPanelId?: string;
   controlsRef?: React.Ref<{ fit: () => void }>;
+  /** Called with whether a graph is drawn, so its controls show only then. */
+  onDrawnChange?: (drawn: boolean) => void;
   onSelectTitle: (title: TitleRecord) => void;
   onOpenOverview: (title: TitleRecord) => void;
   /** Refreshes the catalog listing after a title is added or requested. */
@@ -842,6 +841,7 @@ export default function LibraryGraphView({
   selectedTitleId,
   contextPanelId,
   controlsRef,
+  onDrawnChange,
   onSelectTitle,
   onOpenOverview,
   onCatalogChanged,
@@ -855,9 +855,7 @@ export default function LibraryGraphView({
   // Genre zones are hidden while titles move and drawn once they settle.
   const zonesHiddenRef = React.useRef(false);
   const hullLabelRefs = React.useRef(new Map<number, HTMLButtonElement>());
-  const sigmaRef = React.useRef<Sigma<NodeAttributes> | null>(
-    null,
-  );
+  const sigmaRef = React.useRef<Sigma<NodeAttributes> | null>(null);
   const graphRef = React.useRef<LibraryGraphStore | null>(null);
   const linkStoreRef = React.useRef<LinkStore | null>(null);
   // The drawn graph indexed for the overlay; dropped whenever it changes.
@@ -1615,9 +1613,7 @@ export default function LibraryGraphView({
           count: node.memberCount ?? 1,
         });
       }
-      const item = node.ghost
-        ? ghostItems.get(node.subjectKey)
-        : undefined;
+      const item = node.ghost ? ghostItems.get(node.subjectKey) : undefined;
       if (item) {
         return discoveryItemDisplayTitle(item);
       }
@@ -2352,11 +2348,11 @@ export default function LibraryGraphView({
           continue;
         const { point } = place;
         if (
-          (focusCenter !== null ||
-            (point.x >= 0 &&
-              point.y >= 0 &&
-              point.x <= width &&
-              point.y <= height))
+          focusCenter !== null ||
+          (point.x >= 0 &&
+            point.y >= 0 &&
+            point.x <= width &&
+            point.y <= height)
         ) {
           order.push(key);
         }
@@ -2983,9 +2979,7 @@ export default function LibraryGraphView({
     // Only a library large enough to fold its neighbourhoods crossfades
     // between them and its titles; a smaller one always shows every title.
     const initialDetailOpacity =
-      collapsing && !focusing
-        ? graphDetailOpacity(zoomSpacing)
-        : 1;
+      collapsing && !focusing ? graphDetailOpacity(zoomSpacing) : 1;
     // Preserve the overview boundary on the very first materialized frame,
     // before the camera effect runs its next coalesced update.
     transitionBlobsRef.current =
@@ -3021,10 +3015,9 @@ export default function LibraryGraphView({
         const size = 24 * Math.sqrt(node.memberCount ?? 1);
         attributes = {
           ...position,
-          size:
-            !focusing
-              ? (size * (zoomSpacing / 34)) / sigma.scaleSize(1)
-              : size,
+          size: !focusing
+            ? (size * (zoomSpacing / 34)) / sigma.scaleSize(1)
+            : size,
           color,
           baseSize: size,
           baseColor: color,
@@ -3329,9 +3322,7 @@ export default function LibraryGraphView({
       });
       // Most frames change nothing, and must not reach React.
       const known = expandedClusterIdsRef.current;
-      if (
-        graphDetailClusters(known, regions, spacing, width, height) !== known
-      )
+      if (graphDetailClusters(known, regions, spacing, width, height) !== known)
         setExpandedClusterIds((previous) =>
           graphDetailClusters(previous, regions, spacing, width, height),
         );
@@ -3909,6 +3900,11 @@ export default function LibraryGraphView({
   // keep it on screen; only one that lasts gets the small corner indicator.
   const loadingShown = graphStatus === "loading" || previewing;
   const refreshing = loadingShown && paintedJoin !== null;
+  const graphDrawn = graphStatus === "ready" || refreshing;
+  React.useEffect(() => {
+    onDrawnChange?.(graphDrawn);
+    return () => onDrawnChange?.(false);
+  }, [graphDrawn, onDrawnChange]);
   const [refreshIndicatorDue, setRefreshIndicatorDue] = React.useState(false);
   React.useEffect(() => {
     if (!refreshing) return;
@@ -4229,6 +4225,9 @@ export default function LibraryGraphView({
               : graphStatus === "failed"
                 ? t("status.apiError")
                 : t("libraryGraph.empty")}
+            {graphStatus === "failed"
+              ? null
+              : ` ${t("libraryGraph.builtByDiscoverySync")}`}
           </div>
         ) : null}
         {selectionCardOpen &&

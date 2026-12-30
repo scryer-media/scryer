@@ -6686,6 +6686,7 @@ const zh_CN: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "已关联",
   "libraryGraph.edgeKind.recommendation": "推荐",
   "libraryGraph.notBuilt": "媒体库图谱尚未生成。",
+  "libraryGraph.builtByDiscoverySync": "图谱由“探索同步”任务生成。",
   "discovery.refusal.neighborTargetKeyUnsupported": "无法进一步探索此作品。",
   "discovery.refusal.neighborTargetKeyFacetMismatch":
     "此作品与该媒体库的媒体类型不符，无法在此探索。",

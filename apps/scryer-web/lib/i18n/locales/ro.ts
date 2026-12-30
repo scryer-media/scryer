@@ -7449,6 +7449,8 @@ const ro: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "Legat",
   "libraryGraph.edgeKind.recommendation": "Recomandat",
   "libraryGraph.notBuilt": "Graficul bibliotecii nu a fost încă construit.",
+  "libraryGraph.builtByDiscoverySync":
+    "Graficul este construit de sarcina „Sincronizarea Descoperirii”.",
   "discovery.refusal.neighborTargetKeyUnsupported":
     "Acest titlu nu poate fi explorat mai departe.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":

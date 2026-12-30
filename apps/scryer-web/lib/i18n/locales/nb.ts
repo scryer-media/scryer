@@ -7289,6 +7289,8 @@ const nb: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "Koblet",
   "libraryGraph.edgeKind.recommendation": "Anbefalt",
   "libraryGraph.notBuilt": "Bibliotekgrafen er ikke bygd ennå.",
+  "libraryGraph.builtByDiscoverySync":
+    "Grafen bygges av jobben «Oppdag-synkronisering».",
   "discovery.refusal.neighborTargetKeyUnsupported":
     "Denne tittelen kan ikke utforskes videre.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":

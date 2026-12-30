@@ -6938,6 +6938,8 @@ const nl: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "Gekoppeld",
   "libraryGraph.edgeKind.recommendation": "Aanbevolen",
   "libraryGraph.notBuilt": "De bibliotheekgraaf is nog niet opgebouwd.",
+  "libraryGraph.builtByDiscoverySync":
+    'De taak "Ontdekken-synchronisatie" bouwt de graaf op.',
   "discovery.refusal.neighborTargetKeyUnsupported":
     "Deze titel kan niet verder worden verkend.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":

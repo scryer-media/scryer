@@ -7160,6 +7160,8 @@ const it: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "Collegato",
   "libraryGraph.edgeKind.recommendation": "Consigliato",
   "libraryGraph.notBuilt": "Il grafo della libreria non è ancora stato creato.",
+  "libraryGraph.builtByDiscoverySync":
+    'Il grafo viene creato dal processo "Sincronizzazione Scopri".',
   "discovery.refusal.neighborTargetKeyUnsupported":
     "Questo titolo non può essere esplorato oltre.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":

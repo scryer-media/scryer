@@ -7332,6 +7332,8 @@ const hu: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "Kapcsolt",
   "libraryGraph.edgeKind.recommendation": "Ajánlott",
   "libraryGraph.notBuilt": "A könyvtárgráf még nem készült el.",
+  "libraryGraph.builtByDiscoverySync":
+    "A gráfot a „Felfedezés szinkronizálása” feladat készíti el.",
   "discovery.refusal.neighborTargetKeyUnsupported":
     "Ez a cím tovább nem fedezhető fel.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":

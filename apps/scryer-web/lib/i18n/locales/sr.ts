@@ -7313,6 +7313,8 @@ const sr: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "Повезано",
   "libraryGraph.edgeKind.recommendation": "Препоручено",
   "libraryGraph.notBuilt": "Граф библиотеке још није изграђен.",
+  "libraryGraph.builtByDiscoverySync":
+    "Граф гради посао „Синхронизација открића“.",
   "discovery.refusal.neighborTargetKeyUnsupported":
     "Овај наслов не може даље да се истражује.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":

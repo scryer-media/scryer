@@ -7378,6 +7378,8 @@ const pl: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "Połączone",
   "libraryGraph.edgeKind.recommendation": "Polecane",
   "libraryGraph.notBuilt": "Graf biblioteki nie został jeszcze zbudowany.",
+  "libraryGraph.builtByDiscoverySync":
+    "Graf buduje zadanie „Synchronizacja odkrywania”.",
   "discovery.refusal.neighborTargetKeyUnsupported":
     "Tego tytułu nie można dalej eksplorować.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":

@@ -2937,6 +2937,7 @@ export function MediaContentView({
     React.useState(false);
   const selectedTitleListDrawerRef = React.useRef<HTMLDivElement | null>(null);
   const graphControlsRef = React.useRef<{ fit: () => void } | null>(null);
+  const [graphDrawn, setGraphDrawn] = React.useState(false);
   const selectedTitleListPreviousFocusRef = React.useRef<HTMLElement | null>(
     null,
   );
@@ -3767,7 +3768,7 @@ export function MediaContentView({
           className="hidden h-[2.8125rem] shrink-0 sm:block sm:w-[2.8125rem]"
         />
       )}
-      {effectiveViewMode === "graph" ? (
+      {effectiveViewMode === "graph" && graphDrawn ? (
         <Button
           type="button"
           variant="outline"
@@ -4414,6 +4415,7 @@ export function MediaContentView({
                       <LibraryGraphView
                         key={`${view}-library-graph`}
                         controlsRef={graphControlsRef}
+                        onDrawnChange={setGraphDrawn}
                         facet={catalogFacet}
                         titles={monitoredTitles}
                         titlesComplete={graphTitlesAreComplete}

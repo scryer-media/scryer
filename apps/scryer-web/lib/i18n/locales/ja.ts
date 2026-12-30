@@ -7114,6 +7114,8 @@ const ja: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "つながり",
   "libraryGraph.edgeKind.recommendation": "おすすめ",
   "libraryGraph.notBuilt": "ライブラリグラフはまだ作成されていません。",
+  "libraryGraph.builtByDiscoverySync":
+    "グラフは「ディスカバリーの同期」ジョブが作成します。",
   "discovery.refusal.neighborTargetKeyUnsupported":
     "この作品はこれ以上探索できません。",
   "discovery.refusal.neighborTargetKeyFacetMismatch":

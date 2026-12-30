@@ -7285,6 +7285,8 @@ const fi: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "Yhdistetty",
   "libraryGraph.edgeKind.recommendation": "Suositeltu",
   "libraryGraph.notBuilt": "Kirjaston verkkoa ei ole vielä rakennettu.",
+  "libraryGraph.builtByDiscoverySync":
+    "Verkon rakentaa työ ”Löytöjen synkronointi”.",
   "discovery.refusal.neighborTargetKeyUnsupported":
     "Tätä nimikettä ei voi tutkia pidemmälle.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":
