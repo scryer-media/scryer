@@ -172,6 +172,7 @@ async fn graphql_indexer_query_budget_rejects_zero() {
 #[tokio::test]
 async fn adding_a_title_says_whether_an_indexer_is_enabled_for_its_search() {
     let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
     let created = gql(&ctx, CREATE_INDEXER, create_input(Value::Null)).await;
     assert_no_errors(&created);
     let add = async |tvdb_id: &str| {
