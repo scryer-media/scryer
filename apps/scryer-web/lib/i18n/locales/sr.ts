@@ -16219,7 +16219,7 @@ const sr: LocaleDictionary = {
   "transcoding.local.disableTitle":
     "Зауставити транскодирање на овом рачунару?",
   "transcoding.local.disableDescription":
-    "Искључивање транскодирања на овом рачунару уклониће инсталирани софтвер.",
+    "Искључивање транскодирања на овом рачунару уклониће инсталирани софтвер. Посао који се на њему извршава зауставља се и враћа у ред, где чека другог радника и почиње испочетка.",
   "transcoding.local.disableConfirm": "Искључи и уклони",
   "transcoding.local.autoUpdateOffTitle": "Искључити аутоматска ажурирања?",
   "transcoding.local.autoUpdateOffDescription":

@@ -16237,7 +16237,7 @@ const uk: LocaleDictionary = {
   "transcoding.local.enableConfirm": "Встановити й увімкнути",
   "transcoding.local.disableTitle": "Припинити перекодування на цій машині?",
   "transcoding.local.disableDescription":
-    "Вимкнення перекодування на цій машині видалить установлене програмне забезпечення.",
+    "Вимкнення перекодування на цій машині видалить установлене програмне забезпечення. Завдання, яке на ній виконується, зупиниться й повернеться до черги, де чекатиме на інший обробник і почнеться спочатку.",
   "transcoding.local.disableConfirm": "Вимкнути й видалити",
   "transcoding.local.autoUpdateOffTitle": "Вимкнути автоматичні оновлення?",
   "transcoding.local.autoUpdateOffDescription":

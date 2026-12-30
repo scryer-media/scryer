@@ -14587,7 +14587,7 @@ const zh_HK: LocaleDictionary = {
   "transcoding.local.enableConfirm": "安裝並開啟",
   "transcoding.local.disableTitle": "停止在這部機器上轉碼？",
   "transcoding.local.disableDescription":
-    "關閉這部機器上的轉碼會移除已安裝的軟件。",
+    "關閉這部機器上的轉碼會移除已安裝的軟件。正在其上執行的工作會停止並返回佇列，等待其他工作節點後從頭開始。",
   "transcoding.local.disableConfirm": "關閉並移除",
   "transcoding.local.autoUpdateOffTitle": "關閉自動更新？",
   "transcoding.local.autoUpdateOffDescription":

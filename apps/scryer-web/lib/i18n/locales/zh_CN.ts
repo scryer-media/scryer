@@ -14567,7 +14567,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.local.enableConfirm": "安装并开启",
   "transcoding.local.disableTitle": "停止在这台机器上转码？",
   "transcoding.local.disableDescription":
-    "关闭这台机器上的转码会移除已安装的软件。",
+    "关闭这台机器上的转码会移除已安装的软件。正在其上运行的任务会停止并返回队列，等待其他工作节点后从头开始。",
   "transcoding.local.disableConfirm": "关闭并移除",
   "transcoding.local.autoUpdateOffTitle": "关闭自动更新？",
   "transcoding.local.autoUpdateOffDescription":

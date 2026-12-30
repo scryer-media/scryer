@@ -15947,7 +15947,7 @@ const tr: LocaleDictionary = {
   "transcoding.local.enableConfirm": "Kur ve aç",
   "transcoding.local.disableTitle": "Bu makinede dönüştürme durdurulsun mu?",
   "transcoding.local.disableDescription":
-    "Bu makinede dönüştürmeyi kapatmak, kurulu yazılımı kaldırır.",
+    "Bu makinede dönüştürmeyi kapatmak, kurulu yazılımı kaldırır. Üzerinde çalışan bir iş durur ve kuyruğa geri döner; orada başka bir çalışan bekler ve baştan başlar.",
   "transcoding.local.disableConfirm": "Kapat ve kaldır",
   "transcoding.local.autoUpdateOffTitle":
     "Otomatik güncellemeler kapatılsın mı?",

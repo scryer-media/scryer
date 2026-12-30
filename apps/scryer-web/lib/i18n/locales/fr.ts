@@ -16545,7 +16545,7 @@ const fr: LocaleDictionary = {
   "transcoding.local.disableTitle":
     "Arrêter le transcodage sur cette machine ?",
   "transcoding.local.disableDescription":
-    "La désactivation du transcodage sur cette machine supprimera les logiciels installés.",
+    "La désactivation du transcodage sur cette machine supprimera les logiciels installés. Une tâche en cours sur celle-ci s'arrête et retourne dans la file d'attente, où elle attend un autre worker et recommence depuis le début.",
   "transcoding.local.disableConfirm": "Désactiver et supprimer",
   "transcoding.local.autoUpdateOffTitle":
     "Désactiver les mises à jour automatiques ?",

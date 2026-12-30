@@ -16155,7 +16155,7 @@ const fi: LocaleDictionary = {
   "transcoding.local.enableConfirm": "Asenna ja ota käyttöön",
   "transcoding.local.disableTitle": "Lopetetaanko transkoodaus tällä koneella?",
   "transcoding.local.disableDescription":
-    "Kun transkoodaus tällä koneella poistetaan käytöstä, asennettu ohjelmisto poistetaan.",
+    "Kun transkoodaus tällä koneella poistetaan käytöstä, asennettu ohjelmisto poistetaan. Sillä käynnissä oleva työ pysähtyy ja palaa jonoon, jossa se odottaa toista työntekijää ja alkaa uudelleen alusta.",
   "transcoding.local.disableConfirm": "Poista käytöstä ja poista ohjelmisto",
   "transcoding.local.autoUpdateOffTitle":
     "Poistetaanko automaattiset päivitykset käytöstä?",

@@ -16266,7 +16266,7 @@ const nl: LocaleDictionary = {
   "transcoding.local.enableConfirm": "Installeren en inschakelen",
   "transcoding.local.disableTitle": "Stoppen met transcoderen op deze machine?",
   "transcoding.local.disableDescription":
-    "Als u transcoderen op deze machine uitschakelt, wordt de geïnstalleerde software verwijderd.",
+    "Als u transcoderen op deze machine uitschakelt, wordt de geïnstalleerde software verwijderd. Een taak die erop draait, stopt en gaat terug naar de wachtrij, waar hij op een andere worker wacht en opnieuw begint.",
   "transcoding.local.disableConfirm": "Uitschakelen en verwijderen",
   "transcoding.local.autoUpdateOffTitle": "Automatische updates uitschakelen?",
   "transcoding.local.autoUpdateOffDescription":

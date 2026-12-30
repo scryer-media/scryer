@@ -16415,7 +16415,7 @@ const it: LocaleDictionary = {
   "transcoding.local.disableTitle":
     "Interrompere la transcodifica su questa macchina?",
   "transcoding.local.disableDescription":
-    "Disattivando la transcodifica su questa macchina, il software installato verrà rimosso.",
+    "Disattivando la transcodifica su questa macchina, il software installato verrà rimosso. Un lavoro in esecuzione su di essa si ferma e torna in coda, dove attende un altro worker e ricomincia dall'inizio.",
   "transcoding.local.disableConfirm": "Disattiva e rimuovi",
   "transcoding.local.autoUpdateOffTitle":
     "Disattivare gli aggiornamenti automatici?",

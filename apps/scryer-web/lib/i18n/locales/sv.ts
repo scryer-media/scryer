@@ -16250,7 +16250,7 @@ const sv: LocaleDictionary = {
   "transcoding.local.enableConfirm": "Installera och slå på",
   "transcoding.local.disableTitle": "Sluta koda om på den här datorn?",
   "transcoding.local.disableDescription":
-    "Om du stänger av omkodning på den här datorn tas den installerade programvaran bort.",
+    "Om du stänger av omkodning på den här datorn tas den installerade programvaran bort. Ett jobb som körs på den stoppas och går tillbaka till kön, där det väntar på en annan arbetare och börjar om från början.",
   "transcoding.local.disableConfirm": "Stäng av och ta bort",
   "transcoding.local.autoUpdateOffTitle":
     "Stänga av automatiska uppdateringar?",

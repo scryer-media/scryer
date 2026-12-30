@@ -16470,7 +16470,7 @@ const es: LocaleDictionary = {
   "transcoding.local.enableConfirm": "Instalar y activar",
   "transcoding.local.disableTitle": "¿Dejar de transcodificar en esta máquina?",
   "transcoding.local.disableDescription":
-    "Al desactivar la transcodificación en esta máquina se eliminará el software instalado.",
+    "Al desactivar la transcodificación en esta máquina se eliminará el software instalado. Un trabajo que se esté procesando en ella se detiene y vuelve a la cola, donde espera a otro worker y empieza de nuevo desde el principio.",
   "transcoding.local.disableConfirm": "Desactivar y eliminar",
   "transcoding.local.autoUpdateOffTitle":
     "¿Desactivar las actualizaciones automáticas?",

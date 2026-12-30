@@ -16223,7 +16223,7 @@ const nb: LocaleDictionary = {
   "transcoding.local.enableConfirm": "Installer og slå på",
   "transcoding.local.disableTitle": "Stoppe omkoding på denne maskinen?",
   "transcoding.local.disableDescription":
-    "Når omkoding på denne maskinen slås av, fjernes den installerte programvaren.",
+    "Når omkoding på denne maskinen slås av, fjernes den installerte programvaren. En jobb som kjører på den, stopper og går tilbake i køen, der den venter på en annen arbeider og begynner på nytt.",
   "transcoding.local.disableConfirm": "Slå av og fjern",
   "transcoding.local.autoUpdateOffTitle": "Slå av automatiske oppdateringer?",
   "transcoding.local.autoUpdateOffDescription":

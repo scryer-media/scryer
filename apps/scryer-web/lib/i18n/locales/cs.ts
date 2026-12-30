@@ -16005,7 +16005,7 @@ const cs: LocaleDictionary = {
   "transcoding.local.enableConfirm": "Nainstalovat a zapnout",
   "transcoding.local.disableTitle": "Ukončit překódování na tomto počítači?",
   "transcoding.local.disableDescription":
-    "Vypnutím překódování na tomto počítači se odebere nainstalovaný software.",
+    "Vypnutím překódování na tomto počítači se odebere nainstalovaný software. Úloha, která na něm běží, se zastaví a vrátí do fronty, kde počká na jiný worker a začne znovu od začátku.",
   "transcoding.local.disableConfirm": "Vypnout a odebrat",
   "transcoding.local.autoUpdateOffTitle": "Vypnout automatické aktualizace?",
   "transcoding.local.autoUpdateOffDescription":

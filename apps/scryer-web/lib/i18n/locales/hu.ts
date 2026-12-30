@@ -16226,7 +16226,7 @@ const hu: LocaleDictionary = {
   "transcoding.local.enableConfirm": "Telepítés és bekapcsolás",
   "transcoding.local.disableTitle": "Leállítja az átkódolást ezen a gépen?",
   "transcoding.local.disableDescription":
-    "Az átkódolás kikapcsolása ezen a gépen eltávolítja a telepített szoftvereket.",
+    "Az átkódolás kikapcsolása ezen a gépen eltávolítja a telepített szoftvereket. Az itt futó feladat leáll, és visszakerül a sorba, ahol másik feldolgozóra vár, és elölről kezdődik.",
   "transcoding.local.disableConfirm": "Kikapcsolás és eltávolítás",
   "transcoding.local.autoUpdateOffTitle":
     "Kikapcsolja az automatikus frissítéseket?",

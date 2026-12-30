@@ -16187,7 +16187,7 @@ const da: LocaleDictionary = {
   "transcoding.local.enableConfirm": "Installer og slå til",
   "transcoding.local.disableTitle": "Stop transkodning på denne maskine?",
   "transcoding.local.disableDescription":
-    "Når transkodning på denne maskine slås fra, fjernes den installerede software.",
+    "Når transkodning på denne maskine slås fra, fjernes den installerede software. Et job, der kører på den, stopper og går tilbage i køen, hvor det venter på en anden worker og begynder forfra.",
   "transcoding.local.disableConfirm": "Slå fra og fjern",
   "transcoding.local.autoUpdateOffTitle": "Slå automatiske opdateringer fra?",
   "transcoding.local.autoUpdateOffDescription":

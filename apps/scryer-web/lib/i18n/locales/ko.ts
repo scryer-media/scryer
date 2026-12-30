@@ -15794,7 +15794,7 @@ const ko: LocaleDictionary = {
   "transcoding.local.enableConfirm": "설치하고 켜기",
   "transcoding.local.disableTitle": "이 컴퓨터에서 트랜스코딩을 중지할까요?",
   "transcoding.local.disableDescription":
-    "이 컴퓨터에서의 트랜스코딩을 끄면 설치된 소프트웨어가 제거됩니다.",
+    "이 컴퓨터에서의 트랜스코딩을 끄면 설치된 소프트웨어가 제거됩니다. 이 컴퓨터에서 실행 중인 작업은 중지되고 대기열로 돌아가 다른 워커를 기다린 뒤 처음부터 다시 시작됩니다.",
   "transcoding.local.disableConfirm": "끄고 제거",
   "transcoding.local.autoUpdateOffTitle": "자동 업데이트를 끌까요?",
   "transcoding.local.autoUpdateOffDescription":

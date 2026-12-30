@@ -16200,7 +16200,7 @@ const ja: LocaleDictionary = {
   "transcoding.local.disableTitle":
     "このマシンでのトランスコードを停止しますか？",
   "transcoding.local.disableDescription":
-    "このマシンでのトランスコードをオフにすると、インストール済みのソフトウェアが削除されます。",
+    "このマシンでのトランスコードをオフにすると、インストール済みのソフトウェアが削除されます。このマシンで実行中のジョブは停止してキューに戻り、別のワーカーを待って最初からやり直されます。",
   "transcoding.local.disableConfirm": "オフにして削除",
   "transcoding.local.autoUpdateOffTitle": "自動アップデートをオフにしますか？",
   "transcoding.local.autoUpdateOffDescription":

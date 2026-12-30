@@ -16519,7 +16519,7 @@ const ro: LocaleDictionary = {
   "transcoding.local.enableConfirm": "Instalează și pornește",
   "transcoding.local.disableTitle": "Oprești transcodarea pe această mașină?",
   "transcoding.local.disableDescription":
-    "Dezactivarea transcodării pe această mașină va elimina software-ul instalat.",
+    "Dezactivarea transcodării pe această mașină va elimina software-ul instalat. O sarcină care rulează pe ea se oprește și revine în coadă, unde așteaptă alt lucrător și o ia de la început.",
   "transcoding.local.disableConfirm": "Oprește și elimină",
   "transcoding.local.autoUpdateOffTitle": "Oprești actualizările automate?",
   "transcoding.local.autoUpdateOffDescription":

@@ -16415,7 +16415,7 @@ const de: LocaleDictionary = {
   "transcoding.local.disableTitle":
     "Transkodierung auf diesem Rechner beenden?",
   "transcoding.local.disableDescription":
-    "Wenn Sie die Transkodierung auf diesem Rechner ausschalten, wird die installierte Software entfernt.",
+    "Wenn Sie die Transkodierung auf diesem Rechner ausschalten, wird die installierte Software entfernt. Ein dort laufender Auftrag wird angehalten und geht zurück in die Warteschlange, wo er auf einen anderen Worker wartet und von vorn beginnt.",
   "transcoding.local.disableConfirm": "Ausschalten und entfernen",
   "transcoding.local.autoUpdateOffTitle": "Automatische Updates ausschalten?",
   "transcoding.local.autoUpdateOffDescription":
