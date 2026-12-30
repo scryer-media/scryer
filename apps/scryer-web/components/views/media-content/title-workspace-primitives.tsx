@@ -99,9 +99,10 @@ export function TitleWorkspaceActionGrid({
   id?: string;
   /**
    * How many actions the grid holds: six sit in two rows of three on phones,
-   * eight in two rows of four.
+   * eight in two rows of four, nine in three rows of three until a tablet's
+   * width.
    */
-  columns?: 6 | 7 | 8;
+  columns?: 6 | 7 | 8 | 9;
   children: React.ReactNode;
 }) {
   return (
@@ -114,7 +115,9 @@ export function TitleWorkspaceActionGrid({
           ? "[&>*]:col-span-4 sm:grid-cols-6 sm:[&>*]:col-span-1"
           : columns === 8
             ? "[&>*]:col-span-3 sm:grid-cols-8 sm:[&>*]:col-span-1"
-            : "[&>*:nth-child(-n+4)]:col-span-3 [&>*:nth-child(n+5)]:col-span-4 sm:grid-cols-7 sm:[&>*:nth-child(-n+4)]:col-span-1 sm:[&>*:nth-child(n+5)]:col-span-1",
+            : columns === 9
+              ? "[&>*]:col-span-4 md:grid-cols-9 md:[&>*]:col-span-1"
+              : "[&>*:nth-child(-n+4)]:col-span-3 [&>*:nth-child(n+5)]:col-span-4 sm:grid-cols-7 sm:[&>*:nth-child(-n+4)]:col-span-1 sm:[&>*:nth-child(n+5)]:col-span-1",
       )}
     >
       {children}

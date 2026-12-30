@@ -106,8 +106,10 @@ export function TitleOverviewActions({
       <TitleWorkspaceActionGrid
         id={TITLE_OVERVIEW_CONTROL_PANEL_ID}
         columns={
-          ((interactiveSearch || onManageFiles ? 7 : 6) +
-            (discImport ? 1 : 0)) as 6 | 7 | 8
+          (6 +
+            (interactiveSearch ? 1 : 0) +
+            (onManageFiles ? 1 : 0) +
+            (discImport ? 1 : 0)) as 6 | 7 | 8 | 9
         }
       >
         <TitleWorkspaceActionButton

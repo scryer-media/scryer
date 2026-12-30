@@ -9,7 +9,7 @@ import {
   useScoreRefresh,
   useScoreRefreshUpdates,
 } from "@/components/common/refresh-scores-button";
-import { useLocation } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import {
   ArrowDown,
   ArrowUp,
@@ -39,6 +39,8 @@ import {
   SERIES_MONITOR_SPECIALS_KEY,
   AFTER_FILE_DELETE_KEY,
 } from "@/lib/constants/settings";
+import { facetById } from "@/lib/facets/registry";
+import { titleFilesPath } from "@/lib/utils/library-files-url";
 import { deriveInteractiveSearchPresentation } from "@/lib/utils/interactive-search-presentation";
 import {
   AnidbExternalLink,
@@ -1210,6 +1212,8 @@ function TitleContextPanel({
     title ? { id: title.id, libraryId: title.libraryId } : null,
   );
   const settingsFocus = useTitleSettingsFocusRequest(titleId ?? "");
+  const navigate = useNavigate();
+  const filesViewId = title ? facetById(title.facet)?.viewId : undefined;
   const hasDownloadClients = useDownloadClientsConfigured(
     titleId,
     title?.libraryId,
@@ -1727,6 +1731,11 @@ function TitleContextPanel({
             refreshLoading={refreshAndScan.loading}
             onRefresh={() => void refreshAndScan.refreshAndScan()}
             onHistory={() => setHistoryOpen(true)}
+            onManageFiles={
+              filesViewId
+                ? () => void navigate(titleFilesPath(filesViewId, title.id))
+                : undefined
+            }
             openSettingsRequest={settingsFocus.request?.nonce ?? null}
             settingsPanel={
               <TitleSettingsPanel
