@@ -5690,14 +5690,14 @@ const ja: LocaleDictionary = {
   "settings.libraryScanButton": "ライブラリをスキャン",
   "settings.libraryScanRunning": "ライブラリスキャン中…",
   "settings.libraryScanSummary":
-    "{{imported}}件インポート、{{skipped}}件スキップ、{{unmatched}}件未一致。",
+    "{{matched}}件一致、{{imported}}件インポート、{{skipped}}件スキップ、{{unmatched}}件未一致。",
   "settings.libraryScanFailed": "ライブラリスキャンに失敗しました。",
   "settings.libraryScanCancel": "キャンセル",
   "settings.libraryScanRunInBackground": "バックグラウンドで実行",
   "settings.libraryScanCancelFailed":
     "ライブラリスキャンのキャンセルに失敗しました。",
   "settings.libraryScanCanceledSummary":
-    "ライブラリのスキャンがキャンセルされました。{{imported}}件インポート、{{skipped}}件スキップ、{{unmatched}}件未一致。",
+    "ライブラリのスキャンがキャンセルされました。{{matched}}件一致、{{imported}}件インポート、{{skipped}}件スキップ、{{unmatched}}件未一致。",
   "settings.libraryScanToastTitle": "{{facet}} ライブラリスキャン",
   "settings.libraryScanDiscovering": "タイトルを検出中…",
   "settings.libraryScanProgressPending": "検出待機中…",

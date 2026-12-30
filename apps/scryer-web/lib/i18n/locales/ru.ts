@@ -884,14 +884,14 @@ const ru: LocaleDictionary = {
   "settings.libraryScanButton": "Сканировать библиотеку",
   "settings.libraryScanRunning": "Сканирование библиотеки…",
   "settings.libraryScanSummary":
-    "{{imported}} импортировано, {{skipped}} пропущено, {{unmatched}} не сопоставлено.",
+    "{{matched}} сопоставлено, {{imported}} импортировано, {{skipped}} пропущено, {{unmatched}} не сопоставлено.",
   "settings.libraryScanFailed": "Ошибка сканирования библиотеки.",
   "settings.libraryScanCancel": "Отмена",
   "settings.libraryScanRunInBackground": "Выполнить в фоновом режиме",
   "settings.libraryScanCancelFailed":
     "Не удалось отменить сканирование библиотеки.",
   "settings.libraryScanCanceledSummary":
-    "Сканирование библиотеки отменено. Импортировано: {{imported}}, пропущено: {{skipped}}, не сопоставлено: {{unmatched}}.",
+    "Сканирование библиотеки отменено. Сопоставлено: {{matched}}, импортировано: {{imported}}, пропущено: {{skipped}}, не сопоставлено: {{unmatched}}.",
   "settings.libraryScanToastTitle": "Сканирование библиотеки {{facet}}",
   "settings.libraryScanDiscovering": "Поиск материалов…",
   "settings.libraryScanProgressPending": "Ожидание обнаружения…",

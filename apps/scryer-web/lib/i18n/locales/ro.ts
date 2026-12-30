@@ -6062,14 +6062,14 @@ const ro: LocaleDictionary = {
   "settings.libraryScanButton": "Scanează biblioteca",
   "settings.libraryScanRunning": "Se scanează biblioteca…",
   "settings.libraryScanSummary":
-    "Importate: {{imported}}, omise: {{skipped}}, nepotrivite: {{unmatched}}.",
+    "Potrivite: {{matched}}, importate: {{imported}}, omise: {{skipped}}, nepotrivite: {{unmatched}}.",
   "settings.libraryScanFailed": "Scanarea bibliotecii a eșuat.",
   "settings.libraryScanCancel": "Anulează",
   "settings.libraryScanRunInBackground": "Rulează în fundal",
   "settings.libraryScanCancelFailed":
     "Scanarea bibliotecii nu a putut fi anulată.",
   "settings.libraryScanCanceledSummary":
-    "Scanarea bibliotecii a fost anulată. Importate: {{imported}}, omise: {{skipped}}, nepotrivite: {{unmatched}}.",
+    "Scanarea bibliotecii a fost anulată. Potrivite: {{matched}}, importate: {{imported}}, omise: {{skipped}}, nepotrivite: {{unmatched}}.",
   "settings.libraryScanToastTitle": "Scanarea bibliotecii {{facet}}",
   "settings.libraryScanDiscovering": "Se descoperă titlurile…",
   "settings.libraryScanProgressPending": "Se așteaptă descoperirea…",

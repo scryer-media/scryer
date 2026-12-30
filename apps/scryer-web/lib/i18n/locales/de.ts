@@ -5709,14 +5709,14 @@ const de: LocaleDictionary = {
   "settings.libraryScanButton": "Bibliothek scannen",
   "settings.libraryScanRunning": "Bibliothek wird gescannt…",
   "settings.libraryScanSummary":
-    "{{imported}} importiert, {{skipped}} übersprungen, {{unmatched}} nicht zugeordnet.",
+    "{{matched}} zugeordnet, {{imported}} importiert, {{skipped}} übersprungen, {{unmatched}} nicht zugeordnet.",
   "settings.libraryScanFailed": "Bibliotheksscan fehlgeschlagen.",
   "settings.libraryScanCancel": "Abbrechen",
   "settings.libraryScanRunInBackground": "Im Hintergrund ausführen",
   "settings.libraryScanCancelFailed":
     "Der Bibliotheksscan konnte nicht abgebrochen werden.",
   "settings.libraryScanCanceledSummary":
-    "Bibliotheksscan abgebrochen. {{imported}} importiert, {{skipped}} übersprungen, {{unmatched}} nicht übereinstimmend.",
+    "Bibliotheksscan abgebrochen. {{matched}} zugeordnet, {{imported}} importiert, {{skipped}} übersprungen, {{unmatched}} nicht übereinstimmend.",
   "settings.libraryScanToastTitle": "{{facet}}-Bibliotheksscan",
   "settings.libraryScanDiscovering": "Titel werden erkannt…",
   "settings.libraryScanProgressPending": "Warte auf Erkennung…",

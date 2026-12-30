@@ -6066,14 +6066,14 @@ const el: LocaleDictionary = {
   "settings.libraryScanButton": "Σάρωση βιβλιοθήκης",
   "settings.libraryScanRunning": "Σάρωση βιβλιοθήκης…",
   "settings.libraryScanSummary":
-    "Εισήχθησαν: {{imported}}, παραλείφθηκαν: {{skipped}}, χωρίς αντιστοίχιση: {{unmatched}}.",
+    "Αντιστοιχίστηκαν: {{matched}}, εισήχθησαν: {{imported}}, παραλείφθηκαν: {{skipped}}, χωρίς αντιστοίχιση: {{unmatched}}.",
   "settings.libraryScanFailed": "Η σάρωση βιβλιοθήκης απέτυχε.",
   "settings.libraryScanCancel": "Ακύρωση",
   "settings.libraryScanRunInBackground": "Εκτέλεση στο παρασκήνιο",
   "settings.libraryScanCancelFailed":
     "Η ακύρωση της σάρωσης βιβλιοθήκης απέτυχε.",
   "settings.libraryScanCanceledSummary":
-    "Η σάρωση βιβλιοθήκης ακυρώθηκε. Εισήχθησαν: {{imported}}, παραλείφθηκαν: {{skipped}}, χωρίς αντιστοίχιση: {{unmatched}}.",
+    "Η σάρωση βιβλιοθήκης ακυρώθηκε. Αντιστοιχίστηκαν: {{matched}}, εισήχθησαν: {{imported}}, παραλείφθηκαν: {{skipped}}, χωρίς αντιστοίχιση: {{unmatched}}.",
   "settings.libraryScanToastTitle": "Σάρωση βιβλιοθήκης: {{facet}}",
   "settings.libraryScanDiscovering": "Εντοπισμός τίτλων…",
   "settings.libraryScanProgressPending": "Αναμονή για εντοπισμό…",

@@ -2359,13 +2359,13 @@ const zh_HK: LocaleDictionary = {
   "settings.libraryScanButton": "掃描媒體庫",
   "settings.libraryScanRunning": "正在掃描媒體庫…",
   "settings.libraryScanSummary":
-    "已導入 {{imported}} 個，跳過 {{skipped}} 個，未匹配 {{unmatched}} 個。",
+    "已匹配 {{matched}} 個，已導入 {{imported}} 個，跳過 {{skipped}} 個，未匹配 {{unmatched}} 個。",
   "settings.libraryScanFailed": "媒體庫掃描失敗。",
   "settings.libraryScanCancel": "取消",
   "settings.libraryScanRunInBackground": "轉到後台運行",
   "settings.libraryScanCancelFailed": "無法取消庫掃描。",
   "settings.libraryScanCanceledSummary":
-    "圖書館掃描已取消。已導入 {{imported}} 個，跳過 {{skipped}} 個，未匹配 {{unmatched}} 個。",
+    "圖書館掃描已取消。已匹配 {{matched}} 個，已導入 {{imported}} 個，跳過 {{skipped}} 個，未匹配 {{unmatched}} 個。",
   "settings.libraryScanToastTitle": "{{facet}} 媒體庫掃描",
   "settings.libraryScanDiscovering": "正在發現標題…",
   "settings.libraryScanProgressPending": "等待發現中…",

@@ -1753,6 +1753,7 @@ export const MediaLibrarySettingsPanel = React.memo(
       scanLoading || actionBusy || mode === "new" || !activeLibrary;
     const libraryScanSummaryText = scanSummary
       ? t("settings.libraryScanSummary", {
+          matched: scanSummary.matched,
           imported: scanSummary.imported,
           skipped: scanSummary.skipped,
           unmatched: scanSummary.unmatched,

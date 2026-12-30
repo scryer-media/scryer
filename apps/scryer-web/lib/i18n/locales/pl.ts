@@ -6033,14 +6033,14 @@ const pl: LocaleDictionary = {
   "settings.libraryScanButton": "Skanuj bibliotekę",
   "settings.libraryScanRunning": "Skanowanie biblioteki…",
   "settings.libraryScanSummary":
-    "Zaimportowano: {{imported}}, pominięto: {{skipped}}, nie dopasowano: {{unmatched}}.",
+    "Dopasowano: {{matched}}, zaimportowano: {{imported}}, pominięto: {{skipped}}, nie dopasowano: {{unmatched}}.",
   "settings.libraryScanFailed": "Skanowanie biblioteki nie powiodło się.",
   "settings.libraryScanCancel": "Anuluj",
   "settings.libraryScanRunInBackground": "Uruchom w tle",
   "settings.libraryScanCancelFailed":
     "Nie udało się anulować skanowania biblioteki.",
   "settings.libraryScanCanceledSummary":
-    "Anulowano skanowanie biblioteki. Zaimportowano: {{imported}}, pominięto: {{skipped}}, nie dopasowano: {{unmatched}}.",
+    "Anulowano skanowanie biblioteki. Dopasowano: {{matched}}, zaimportowano: {{imported}}, pominięto: {{skipped}}, nie dopasowano: {{unmatched}}.",
   "settings.libraryScanToastTitle": "Skanowanie biblioteki: {{facet}}",
   "settings.libraryScanDiscovering": "Wykrywanie tytułów…",
   "settings.libraryScanProgressPending": "Oczekiwanie na wykrywanie…",

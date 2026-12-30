@@ -5959,14 +5959,14 @@ const fi: LocaleDictionary = {
   "settings.libraryScanButton": "Tarkista kirjasto",
   "settings.libraryScanRunning": "Tarkistetaan kirjastoa…",
   "settings.libraryScanSummary":
-    "Tuotu: {{imported}}, ohitettu: {{skipped}}, tunnistamatta: {{unmatched}}.",
+    "Tunnistettu: {{matched}}, tuotu: {{imported}}, ohitettu: {{skipped}}, tunnistamatta: {{unmatched}}.",
   "settings.libraryScanFailed": "Kirjaston tarkistus epäonnistui.",
   "settings.libraryScanCancel": "Peruuta",
   "settings.libraryScanRunInBackground": "Suorita taustalla",
   "settings.libraryScanCancelFailed":
     "Kirjaston tarkistuksen peruutus epäonnistui.",
   "settings.libraryScanCanceledSummary":
-    "Kirjaston tarkistus peruutettu. Tuotu: {{imported}}, ohitettu: {{skipped}}, tunnistamatta: {{unmatched}}.",
+    "Kirjaston tarkistus peruutettu. Tunnistettu: {{matched}}, tuotu: {{imported}}, ohitettu: {{skipped}}, tunnistamatta: {{unmatched}}.",
   "settings.libraryScanToastTitle": "Kirjaston tarkistus: {{facet}}",
   "settings.libraryScanDiscovering": "Etsitään nimikkeitä…",
   "settings.libraryScanProgressPending": "Odotetaan etsintää…",

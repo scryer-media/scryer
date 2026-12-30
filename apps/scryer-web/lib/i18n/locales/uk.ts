@@ -5978,14 +5978,14 @@ const uk: LocaleDictionary = {
   "settings.libraryScanButton": "Сканувати бібліотеку",
   "settings.libraryScanRunning": "Сканування бібліотеки…",
   "settings.libraryScanSummary":
-    "Імпортовано: {{imported}}, пропущено: {{skipped}}, без збігу: {{unmatched}}.",
+    "Зі збігом: {{matched}}, імпортовано: {{imported}}, пропущено: {{skipped}}, без збігу: {{unmatched}}.",
   "settings.libraryScanFailed": "Не вдалося просканувати бібліотеку.",
   "settings.libraryScanCancel": "Скасувати",
   "settings.libraryScanRunInBackground": "Виконувати у фоні",
   "settings.libraryScanCancelFailed":
     "Не вдалося скасувати сканування бібліотеки.",
   "settings.libraryScanCanceledSummary":
-    "Сканування бібліотеки скасовано. Імпортовано: {{imported}}, пропущено: {{skipped}}, без збігу: {{unmatched}}.",
+    "Сканування бібліотеки скасовано. Зі збігом: {{matched}}, імпортовано: {{imported}}, пропущено: {{skipped}}, без збігу: {{unmatched}}.",
   "settings.libraryScanToastTitle": "Сканування бібліотеки: {{facet}}",
   "settings.libraryScanDiscovering": "Пошук тайтлів…",
   "settings.libraryScanProgressPending": "Очікування пошуку…",

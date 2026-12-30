@@ -5975,14 +5975,14 @@ const sr: LocaleDictionary = {
   "settings.libraryScanButton": "Скенирај библиотеку",
   "settings.libraryScanRunning": "Скенирање библиотеке…",
   "settings.libraryScanSummary":
-    "Увезено: {{imported}}, прескочено: {{skipped}}, неупарено: {{unmatched}}.",
+    "Упарено: {{matched}}, увезено: {{imported}}, прескочено: {{skipped}}, неупарено: {{unmatched}}.",
   "settings.libraryScanFailed": "Скенирање библиотеке није успело.",
   "settings.libraryScanCancel": "Откажи",
   "settings.libraryScanRunInBackground": "Покрени у позадини",
   "settings.libraryScanCancelFailed":
     "Отказивање скенирања библиотеке није успело.",
   "settings.libraryScanCanceledSummary":
-    "Скенирање библиотеке је отказано. Увезено: {{imported}}, прескочено: {{skipped}}, неупарено: {{unmatched}}.",
+    "Скенирање библиотеке је отказано. Упарено: {{matched}}, увезено: {{imported}}, прескочено: {{skipped}}, неупарено: {{unmatched}}.",
   "settings.libraryScanToastTitle": "Скенирање библиотеке: {{facet}}",
   "settings.libraryScanDiscovering": "Откривање наслова…",
   "settings.libraryScanProgressPending": "Чекање на откривање…",

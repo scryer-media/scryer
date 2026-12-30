@@ -2772,14 +2772,14 @@ const cs: LocaleDictionary = {
   "settings.libraryScanButton": "Prohledat knihovnu",
   "settings.libraryScanRunning": "Prohledává se knihovna…",
   "settings.libraryScanSummary":
-    "Importováno: {{imported}}, přeskočeno: {{skipped}}, nepřiřazeno: {{unmatched}}.",
+    "Přiřazeno: {{matched}}, importováno: {{imported}}, přeskočeno: {{skipped}}, nepřiřazeno: {{unmatched}}.",
   "settings.libraryScanFailed": "Prohledání knihovny se nezdařilo.",
   "settings.libraryScanCancel": "Zrušit",
   "settings.libraryScanRunInBackground": "Spustit na pozadí",
   "settings.libraryScanCancelFailed":
     "Zrušení prohledání knihovny se nezdařilo.",
   "settings.libraryScanCanceledSummary":
-    "Prohledání knihovny zrušeno. Importováno: {{imported}}, přeskočeno: {{skipped}}, nepřiřazeno: {{unmatched}}.",
+    "Prohledání knihovny zrušeno. Přiřazeno: {{matched}}, importováno: {{imported}}, přeskočeno: {{skipped}}, nepřiřazeno: {{unmatched}}.",
   "settings.libraryScanToastTitle": "Prohledání knihovny {{facet}}",
   "settings.libraryScanDiscovering": "Zjišťování titulů…",
   "settings.libraryScanProgressPending": "Čeká se na zjištění…",

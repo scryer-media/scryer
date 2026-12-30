@@ -5720,14 +5720,14 @@ const fr: LocaleDictionary = {
   "settings.libraryScanButton": "Analyser la bibliothèque",
   "settings.libraryScanRunning": "Analyse de la bibliothèque en cours…",
   "settings.libraryScanSummary":
-    "{{imported}} importé(s), {{skipped}} ignoré(s), {{unmatched}} non apparié(s).",
+    "{{matched}} apparié(s), {{imported}} importé(s), {{skipped}} ignoré(s), {{unmatched}} non apparié(s).",
   "settings.libraryScanFailed": "L'analyse de la bibliothèque a échoué.",
   "settings.libraryScanCancel": "Annuler",
   "settings.libraryScanRunInBackground": "Exécuter en arrière-plan",
   "settings.libraryScanCancelFailed":
     "Échec de l'annulation de l'analyse de la bibliothèque.",
   "settings.libraryScanCanceledSummary":
-    "Analyse de la bibliothèque annulée. {{imported}} importé, {{skipped}} ignoré, {{unmatched}} sans correspondance.",
+    "Analyse de la bibliothèque annulée. {{matched}} apparié(s), {{imported}} importé, {{skipped}} ignoré, {{unmatched}} sans correspondance.",
   "settings.libraryScanToastTitle": "Analyse de la bibliothèque {{facet}}",
   "settings.libraryScanDiscovering": "Découverte des titres…",
   "settings.libraryScanProgressPending": "En attente de découverte…",

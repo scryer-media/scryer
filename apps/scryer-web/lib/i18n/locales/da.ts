@@ -5946,14 +5946,14 @@ const da: LocaleDictionary = {
   "settings.libraryScanButton": "Scan bibliotek",
   "settings.libraryScanRunning": "Scanner bibliotek…",
   "settings.libraryScanSummary":
-    "{{imported}} importeret, {{skipped}} sprunget over, {{unmatched}} uden match.",
+    "{{matched}} matchet, {{imported}} importeret, {{skipped}} sprunget over, {{unmatched}} uden match.",
   "settings.libraryScanFailed": "Biblioteksscanningen mislykkedes.",
   "settings.libraryScanCancel": "Annuller",
   "settings.libraryScanRunInBackground": "Kør i baggrunden",
   "settings.libraryScanCancelFailed":
     "Kunne ikke annullere biblioteksscanningen.",
   "settings.libraryScanCanceledSummary":
-    "Biblioteksscanningen er annulleret. {{imported}} importeret, {{skipped}} sprunget over, {{unmatched}} uden match.",
+    "Biblioteksscanningen er annulleret. {{matched}} matchet, {{imported}} importeret, {{skipped}} sprunget over, {{unmatched}} uden match.",
   "settings.libraryScanToastTitle": "Biblioteksscanning: {{facet}}",
   "settings.libraryScanDiscovering": "Finder titler…",
   "settings.libraryScanProgressPending": "Venter på søgning…",

@@ -5701,14 +5701,14 @@ const pt_BR: LocaleDictionary = {
   "settings.libraryScanButton": "Verificar biblioteca",
   "settings.libraryScanRunning": "Verificando biblioteca…",
   "settings.libraryScanSummary":
-    "{{imported}} importados, {{skipped}} ignorados, {{unmatched}} sem correspondência.",
+    "{{matched}} com correspondência, {{imported}} importados, {{skipped}} ignorados, {{unmatched}} sem correspondência.",
   "settings.libraryScanFailed": "A verificação da biblioteca falhou.",
   "settings.libraryScanCancel": "Cancelar",
   "settings.libraryScanRunInBackground": "Executar em segundo plano",
   "settings.libraryScanCancelFailed":
     "Falha ao cancelar a verificação da biblioteca.",
   "settings.libraryScanCanceledSummary":
-    "Verificação da biblioteca cancelada. {{imported}} importado, {{skipped}} ignorado, {{unmatched}} sem correspondência.",
+    "Verificação da biblioteca cancelada. {{matched}} com correspondência, {{imported}} importado, {{skipped}} ignorado, {{unmatched}} sem correspondência.",
   "settings.libraryScanToastTitle": "Verificação da biblioteca de {{facet}}",
   "settings.libraryScanDiscovering": "Descobrindo títulos…",
   "settings.libraryScanProgressPending": "Aguardando descoberta…",

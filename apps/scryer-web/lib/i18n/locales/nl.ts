@@ -5680,13 +5680,13 @@ const nl: LocaleDictionary = {
   "settings.libraryScanButton": "Bibliotheek scannen",
   "settings.libraryScanRunning": "Bibliotheek scannen…",
   "settings.libraryScanSummary":
-    "{{imported}} geïmporteerd, {{skipped}} overgeslagen, {{unmatched}} niet gematcht.",
+    "{{matched}} gematcht, {{imported}} geïmporteerd, {{skipped}} overgeslagen, {{unmatched}} niet gematcht.",
   "settings.libraryScanFailed": "Bibliotheekscan mislukt.",
   "settings.libraryScanCancel": "Annuleren",
   "settings.libraryScanRunInBackground": "Op de achtergrond uitvoeren",
   "settings.libraryScanCancelFailed": "Bibliotheekscan annuleren mislukt.",
   "settings.libraryScanCanceledSummary":
-    "Bibliotheekscan geannuleerd. {{imported}} geïmporteerd, {{skipped}} overgeslagen, {{unmatched}} niet gematcht.",
+    "Bibliotheekscan geannuleerd. {{matched}} gematcht, {{imported}} geïmporteerd, {{skipped}} overgeslagen, {{unmatched}} niet gematcht.",
   "settings.libraryScanToastTitle": "{{facet}}-bibliotheekscan",
   "settings.libraryScanDiscovering": "Titels ontdekken…",
   "settings.libraryScanProgressPending": "Wachten op ontdekking…",

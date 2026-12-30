@@ -5952,14 +5952,14 @@ const sv: LocaleDictionary = {
   "settings.libraryScanButton": "Sök igenom biblioteket",
   "settings.libraryScanRunning": "Söker igenom biblioteket…",
   "settings.libraryScanSummary":
-    "Importerade: {{imported}}, överhoppade: {{skipped}}, utan matchning: {{unmatched}}.",
+    "Matchade: {{matched}}, importerade: {{imported}}, överhoppade: {{skipped}}, utan matchning: {{unmatched}}.",
   "settings.libraryScanFailed": "Biblioteksgenomsökningen misslyckades.",
   "settings.libraryScanCancel": "Avbryt",
   "settings.libraryScanRunInBackground": "Kör i bakgrunden",
   "settings.libraryScanCancelFailed":
     "Det gick inte att avbryta biblioteksgenomsökningen.",
   "settings.libraryScanCanceledSummary":
-    "Biblioteksgenomsökningen avbröts. Importerade: {{imported}}, överhoppade: {{skipped}}, utan matchning: {{unmatched}}.",
+    "Biblioteksgenomsökningen avbröts. Matchade: {{matched}}, importerade: {{imported}}, överhoppade: {{skipped}}, utan matchning: {{unmatched}}.",
   "settings.libraryScanToastTitle": "Biblioteksgenomsökning: {{facet}}",
   "settings.libraryScanDiscovering": "Letar efter titlar…",
   "settings.libraryScanProgressPending": "Väntar på att titlar hittas…",

@@ -5892,13 +5892,13 @@ const en: LocaleDictionary = {
   "settings.libraryScanButton": "Scan library",
   "settings.libraryScanRunning": "Scanning library…",
   "settings.libraryScanSummary":
-    "{{imported}} imported, {{skipped}} skipped, {{unmatched}} unmatched.",
+    "{{matched}} matched, {{imported}} imported, {{skipped}} skipped, {{unmatched}} unmatched.",
   "settings.libraryScanFailed": "Library scan failed.",
   "settings.libraryScanCancel": "Cancel",
   "settings.libraryScanRunInBackground": "Run in background",
   "settings.libraryScanCancelFailed": "Failed to cancel library scan.",
   "settings.libraryScanCanceledSummary":
-    "Library scan canceled. {{imported}} imported, {{skipped}} skipped, {{unmatched}} unmatched.",
+    "Library scan canceled. {{matched}} matched, {{imported}} imported, {{skipped}} skipped, {{unmatched}} unmatched.",
   "settings.libraryScanToastTitle": "{{facet}} library scan",
   "settings.libraryScanDiscovering": "Discovering titles…",
   "settings.libraryScanProgressPending": "Waiting for discovery…",

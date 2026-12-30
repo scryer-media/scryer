@@ -5993,14 +5993,14 @@ const hu: LocaleDictionary = {
   "settings.libraryScanButton": "Könyvtár átvizsgálása",
   "settings.libraryScanRunning": "A könyvtár átvizsgálása…",
   "settings.libraryScanSummary":
-    "{{imported}} importálva, {{skipped}} kihagyva, {{unmatched}} egyeztetés nélkül.",
+    "{{matched}} egyeztetve, {{imported}} importálva, {{skipped}} kihagyva, {{unmatched}} egyeztetés nélkül.",
   "settings.libraryScanFailed": "A könyvtár átvizsgálása sikertelen.",
   "settings.libraryScanCancel": "Mégse",
   "settings.libraryScanRunInBackground": "Futtatás a háttérben",
   "settings.libraryScanCancelFailed":
     "Nem sikerült megszakítani a könyvtár átvizsgálását.",
   "settings.libraryScanCanceledSummary":
-    "A könyvtár átvizsgálása megszakítva. {{imported}} importálva, {{skipped}} kihagyva, {{unmatched}} egyeztetés nélkül.",
+    "A könyvtár átvizsgálása megszakítva. {{matched}} egyeztetve, {{imported}} importálva, {{skipped}} kihagyva, {{unmatched}} egyeztetés nélkül.",
   "settings.libraryScanToastTitle": "Könyvtár átvizsgálása: {{facet}}",
   "settings.libraryScanDiscovering": "Címek felderítése…",
   "settings.libraryScanProgressPending": "Várakozás a felderítésre…",

@@ -5693,14 +5693,14 @@ const it: LocaleDictionary = {
   "settings.libraryScanButton": "Scansiona libreria",
   "settings.libraryScanRunning": "Scansione libreria…",
   "settings.libraryScanSummary":
-    "{{imported}} importati, {{skipped}} saltati, {{unmatched}} senza corrispondenza.",
+    "{{matched}} con corrispondenza, {{imported}} importati, {{skipped}} saltati, {{unmatched}} senza corrispondenza.",
   "settings.libraryScanFailed": "Scansione della libreria non riuscita.",
   "settings.libraryScanCancel": "Annulla",
   "settings.libraryScanRunInBackground": "Esegui in background",
   "settings.libraryScanCancelFailed":
     "Impossibile annullare la scansione della libreria.",
   "settings.libraryScanCanceledSummary":
-    "Scansione della libreria annullata. {{imported}} importato, {{skipped}} saltato, {{unmatched}} senza corrispondenza.",
+    "Scansione della libreria annullata. {{matched}} con corrispondenza, {{imported}} importato, {{skipped}} saltato, {{unmatched}} senza corrispondenza.",
   "settings.libraryScanToastTitle": "Scansione libreria {{facet}}",
   "settings.libraryScanDiscovering": "Rilevamento titoli…",
   "settings.libraryScanProgressPending": "In attesa del rilevamento…",

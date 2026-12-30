@@ -5395,13 +5395,13 @@ const zh_CN: LocaleDictionary = {
   "settings.libraryScanButton": "扫描媒体库",
   "settings.libraryScanRunning": "正在扫描媒体库…",
   "settings.libraryScanSummary":
-    "已导入 {{imported}} 个，跳过 {{skipped}} 个，未匹配 {{unmatched}} 个。",
+    "已匹配 {{matched}} 个，已导入 {{imported}} 个，跳过 {{skipped}} 个，未匹配 {{unmatched}} 个。",
   "settings.libraryScanFailed": "媒体库扫描失败。",
   "settings.libraryScanCancel": "取消",
   "settings.libraryScanRunInBackground": "转到后台运行",
   "settings.libraryScanCancelFailed": "无法取消库扫描。",
   "settings.libraryScanCanceledSummary":
-    "图书馆扫描已取消。已导入 {{imported}} 个，跳过 {{skipped}} 个，未匹配 {{unmatched}} 个。",
+    "图书馆扫描已取消。已匹配 {{matched}} 个，已导入 {{imported}} 个，跳过 {{skipped}} 个，未匹配 {{unmatched}} 个。",
   "settings.libraryScanToastTitle": "{{facet}} 媒体库扫描",
   "settings.libraryScanDiscovering": "正在发现标题…",
   "settings.libraryScanProgressPending": "等待发现中…",

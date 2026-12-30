@@ -5960,14 +5960,14 @@ const nb: LocaleDictionary = {
   "settings.libraryScanButton": "Skann biblioteket",
   "settings.libraryScanRunning": "Skanner biblioteket…",
   "settings.libraryScanSummary":
-    "{{imported}} importert, {{skipped}} hoppet over, {{unmatched}} uten treff.",
+    "{{matched}} med treff, {{imported}} importert, {{skipped}} hoppet over, {{unmatched}} uten treff.",
   "settings.libraryScanFailed": "Biblioteksskanningen mislyktes.",
   "settings.libraryScanCancel": "Avbryt",
   "settings.libraryScanRunInBackground": "Kjør i bakgrunnen",
   "settings.libraryScanCancelFailed":
     "Kunne ikke avbryte biblioteksskanningen.",
   "settings.libraryScanCanceledSummary":
-    "Biblioteksskanningen ble avbrutt. {{imported}} importert, {{skipped}} hoppet over, {{unmatched}} uten treff.",
+    "Biblioteksskanningen ble avbrutt. {{matched}} med treff, {{imported}} importert, {{skipped}} hoppet over, {{unmatched}} uten treff.",
   "settings.libraryScanToastTitle": "Biblioteksskanning: {{facet}}",
   "settings.libraryScanDiscovering": "Finner titler…",
   "settings.libraryScanProgressPending": "Venter på søk etter titler…",

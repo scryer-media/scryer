@@ -5872,13 +5872,13 @@ const tr: LocaleDictionary = {
   "settings.libraryScanButton": "Kitaplığı tara",
   "settings.libraryScanRunning": "Kitaplık taranıyor…",
   "settings.libraryScanSummary":
-    "{{imported}} içe aktarıldı, {{skipped}} atlandı, {{unmatched}} eşleşmedi.",
+    "{{matched}} eşleşti, {{imported}} içe aktarıldı, {{skipped}} atlandı, {{unmatched}} eşleşmedi.",
   "settings.libraryScanFailed": "Kitaplık taraması başarısız oldu.",
   "settings.libraryScanCancel": "İptal",
   "settings.libraryScanRunInBackground": "Arka planda çalıştır",
   "settings.libraryScanCancelFailed": "Kitaplık taraması iptal edilemedi.",
   "settings.libraryScanCanceledSummary":
-    "Kitaplık taraması iptal edildi. {{imported}} içe aktarıldı, {{skipped}} atlandı, {{unmatched}} eşleşmedi.",
+    "Kitaplık taraması iptal edildi. {{matched}} eşleşti, {{imported}} içe aktarıldı, {{skipped}} atlandı, {{unmatched}} eşleşmedi.",
   "settings.libraryScanToastTitle": "Kitaplık taraması: {{facet}}",
   "settings.libraryScanDiscovering": "Yapımlar bulunuyor…",
   "settings.libraryScanProgressPending": "Keşif bekleniyor…",

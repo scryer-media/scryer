@@ -5718,14 +5718,14 @@ const es: LocaleDictionary = {
   "settings.libraryScanButton": "Escanear biblioteca",
   "settings.libraryScanRunning": "Escaneando biblioteca…",
   "settings.libraryScanSummary":
-    "{{imported}} importados, {{skipped}} omitidos, {{unmatched}} sin coincidencias.",
+    "{{matched}} con coincidencia, {{imported}} importados, {{skipped}} omitidos, {{unmatched}} sin coincidencias.",
   "settings.libraryScanFailed": "El escaneo de biblioteca falló.",
   "settings.libraryScanCancel": "Cancelar",
   "settings.libraryScanRunInBackground": "Ejecutar en segundo plano",
   "settings.libraryScanCancelFailed":
     "No se pudo cancelar el escaneo de la biblioteca.",
   "settings.libraryScanCanceledSummary":
-    "Escaneo de la biblioteca cancelado. {{imported}} importado, {{skipped}} omitido, {{unmatched}} no coincidente.",
+    "Escaneo de la biblioteca cancelado. {{matched}} con coincidencia, {{imported}} importado, {{skipped}} omitido, {{unmatched}} no coincidente.",
   "settings.libraryScanToastTitle": "Escaneo de biblioteca de {{facet}}",
   "settings.libraryScanDiscovering": "Descubriendo títulos…",
   "settings.libraryScanProgressPending": "Esperando el descubrimiento…",

@@ -5589,13 +5589,13 @@ const ko: LocaleDictionary = {
   "settings.libraryScanButton": "라이브러리 스캔",
   "settings.libraryScanRunning": "라이브러리 스캔 중…",
   "settings.libraryScanSummary":
-    "{{imported}}개 가져옴, {{skipped}}개 건너뜀, {{unmatched}}개 매칭 안됨.",
+    "{{matched}}개 매칭됨, {{imported}}개 가져옴, {{skipped}}개 건너뜀, {{unmatched}}개 매칭 안됨.",
   "settings.libraryScanFailed": "라이브러리 스캔 실패.",
   "settings.libraryScanCancel": "취소",
   "settings.libraryScanRunInBackground": "백그라운드에서 실행",
   "settings.libraryScanCancelFailed": "라이브러리 스캔을 취소하지 못했습니다.",
   "settings.libraryScanCanceledSummary":
-    "라이브러리 스캔이 취소되었습니다. {{imported}} 가져옴, {{skipped}} 건너뛰기, {{unmatched}} 일치하지 않음.",
+    "라이브러리 스캔이 취소되었습니다. {{matched}}개 매칭됨, {{imported}} 가져옴, {{skipped}} 건너뛰기, {{unmatched}} 일치하지 않음.",
   "settings.libraryScanToastTitle": "{{facet}} 라이브러리 스캔",
   "settings.libraryScanDiscovering": "타이틀 확인 중…",
   "settings.libraryScanProgressPending": "탐색 대기 중…",
