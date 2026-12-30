@@ -25,6 +25,7 @@ import type {
   ExternalAuthRuntimeSettings,
   LinkedAccount,
 } from "@/lib/types/settings";
+import { FORM_VALIDATION_STATUS } from "@/lib/utils/status-toast";
 
 const DEFAULT_EXTERNAL_AUTH_RUNTIME_SETTINGS: ExternalAuthRuntimeSettings = {
   loginProviders: [],
@@ -277,7 +278,10 @@ export function ExternalAccountInvitesContainer({
     const providerUserId = externalInviteDraft.providerUserId.trim();
 
     if (!userId || !connectionId || !providerUserId) {
-      setGlobalStatus(t("settings.externalAccountInviteRequired"));
+      setGlobalStatus(
+        t("settings.externalAccountInviteRequired"),
+        FORM_VALIDATION_STATUS,
+      );
       return;
     }
 

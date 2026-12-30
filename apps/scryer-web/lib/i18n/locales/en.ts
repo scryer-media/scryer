@@ -9123,7 +9123,7 @@ const en: LocaleDictionary = {
   "settings.overlays.conditionFieldUserTag": "Tag",
   "settings.overlays.conditionFieldList": "List",
   "settings.overlays.namesValuesHelp":
-    "Names as Scryer shows them, separated by commas, for example HBO, A24. Leave Show when empty to show for any value. Hide wins.",
+    "Names as Scryer shows them, separated by commas, for example Example TV, Example Studios. Leave Show when empty to show for any value. Hide wins.",
   "settings.overlays.codeValuesHelp":
     "Two- or three-letter codes, separated by commas, for example en, ja. Leave Show when empty to show for any value. Hide wins.",
   "settings.overlays.positionX": "X",
@@ -18478,6 +18478,10 @@ const en: LocaleDictionary = {
   "networkShares.removeTitle": "Remove {{name}}?",
   "networkShares.removeDescription":
     "Scryer disconnects from this share and forgets its account. The files on the share stay as they are.",
+  "settings.overlays.contentRatingValuesHelp":
+    "Ratings exactly as the country writes them, separated by commas, for example PG-13, TV-14. Leave Show when empty to show for any value. Hide wins.",
+  "settings.weaverLinkAfterSaving":
+    "You can leave the API key empty and connect to Weaver without one after saving.",
 };
 
 export default en;

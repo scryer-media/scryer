@@ -82,6 +82,7 @@ import {
   readWeaverLinkReturn,
   weaverLinkRefusalKey,
 } from "@/lib/utils/weaver-link";
+import { FORM_VALIDATION_STATUS } from "@/lib/utils/status-toast";
 
 type SettingsDownloadClientsSectionProps = ComponentProps<
   typeof SettingsDownloadClientsSection
@@ -627,7 +628,10 @@ export function SettingsDownloadClientsContainer({
       t("validation.fieldRequired", {
         field: translateProviderConfigText(shown.label, t),
       }),
-      { level: "ERROR", toastId: DOWNLOAD_CLIENT_TEST_FAILED_TOAST_ID },
+      {
+        ...FORM_VALIDATION_STATUS,
+        toastId: DOWNLOAD_CLIENT_TEST_FAILED_TOAST_ID,
+      },
     );
     return true;
   };
@@ -655,7 +659,7 @@ export function SettingsDownloadClientsContainer({
 
     if (!payload.name || (!payload.host && !selectedDownloadClientIsHostless)) {
       const message = t("settings.downloadClientValidation");
-      setGlobalStatus(message);
+      setGlobalStatus(message, FORM_VALIDATION_STATUS);
       return;
     }
 
@@ -789,7 +793,7 @@ export function SettingsDownloadClientsContainer({
       selectedDownloadClientIsHostless,
     );
     if (blocker) {
-      setGlobalStatus(t(blocker));
+      setGlobalStatus(t(blocker), FORM_VALIDATION_STATUS);
       return;
     }
     if (refuseMissingConfigField(draft)) {
@@ -1157,7 +1161,11 @@ export function SettingsDownloadClientsContainer({
               hasUnsavedChanges={isDraftDirty}
               onLinkedChange={handleWeaverLinkedChange}
             />
-          ) : null
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              {t("settings.weaverLinkAfterSaving")}
+            </p>
+          )
         }
         isWeaverLinked={
           editingDownloadClientId !== null &&

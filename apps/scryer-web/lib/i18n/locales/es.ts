@@ -15975,7 +15975,7 @@ const es: LocaleDictionary = {
   "settings.overlays.conditionFieldUserTag": "Etiqueta",
   "settings.overlays.conditionFieldList": "Lista",
   "settings.overlays.namesValuesHelp":
-    "Nombres tal como los muestra Scryer, separados por comas, por ejemplo HBO, A24. Deja Mostrar cuando vacío para mostrarla con cualquier valor. Ocultar tiene prioridad.",
+    "Nombres tal como los muestra Scryer, separados por comas, por ejemplo Example TV, Example Studios. Deja Mostrar cuando vacío para mostrarla con cualquier valor. Ocultar tiene prioridad.",
   "settings.overlays.codeValuesHelp":
     "Códigos de dos o tres letras, separados por comas, por ejemplo en, ja. Deja Mostrar cuando vacío para mostrarla con cualquier valor. Ocultar tiene prioridad.",
   "settings.overlays.positionX": "X",
@@ -19158,6 +19158,10 @@ const es: LocaleDictionary = {
   "networkShares.removeTitle": "¿Quitar {{name}}?",
   "networkShares.removeDescription":
     "Scryer se desconecta de este recurso compartido y olvida su cuenta. Los archivos del recurso compartido se quedan como están.",
+  "settings.overlays.contentRatingValuesHelp":
+    "Clasificaciones tal como las escribe el país, separadas por comas, por ejemplo PG-13, TV-14. Deja Mostrar cuando vacío para mostrarla con cualquier valor. Ocultar tiene prioridad.",
+  "settings.weaverLinkAfterSaving":
+    "Puedes dejar vacía la clave API y conectarte a Weaver sin ella después de guardar.",
 };
 
 export default es;

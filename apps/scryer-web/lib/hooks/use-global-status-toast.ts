@@ -78,14 +78,17 @@ export function useGlobalStatusToast(
       // frame or two and never gets read. Fresh sonner ids keep every toast
       // independent while the span id stays a stable DOM contract.
       const toastId = options?.toastId;
-      const toastOptions = toastId
-        ? {
-            onDismiss: (closed: { id: string | number }) =>
-              forgetToast(toastId, closed.id),
-            onAutoClose: (closed: { id: string | number }) =>
-              forgetToast(toastId, closed.id),
-          }
-        : {};
+      const toastOptions = {
+        ...(options?.history === false ? { history: false as const } : {}),
+        ...(toastId
+          ? {
+              onDismiss: (closed: { id: string | number }) =>
+                forgetToast(toastId, closed.id),
+              onAutoClose: (closed: { id: string | number }) =>
+                forgetToast(toastId, closed.id),
+            }
+          : {}),
+      };
 
       const shown =
         toastLevel === "SUCCESS"

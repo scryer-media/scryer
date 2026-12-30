@@ -1001,6 +1001,25 @@ export function parseOverlay(
   return elements;
 }
 
+/** The content rating field of each country the server keeps ratings for. */
+export const CONTENT_RATING_CONDITION_FIELDS = [
+  "content_rating_us",
+  "content_rating_gb",
+  "content_rating_ca",
+  "content_rating_au",
+  "content_rating_nz",
+  "content_rating_de",
+  "content_rating_fr",
+  "content_rating_nl",
+  "content_rating_es",
+  "content_rating_it",
+  "content_rating_br",
+  "content_rating_jp",
+  "content_rating_kr",
+] as const;
+export type ContentRatingConditionField =
+  (typeof CONTENT_RATING_CONDITION_FIELDS)[number];
+
 /** Fields a badge's Show when / Hide when can be set from the editor. */
 export const CONDITION_FIELDS = [
   "resolution",
@@ -1009,6 +1028,7 @@ export const CONDITION_FIELDS = [
   "audio_channels",
   "edition",
   "genre",
+  ...CONTENT_RATING_CONDITION_FIELDS,
   "network",
   "studio",
   "streaming_original",
@@ -1030,6 +1050,7 @@ export type ConditionField = (typeof CONDITION_FIELDS)[number];
 const TITLE_CONDITION_FIELDS: ReadonlySet<ConditionField> = new Set([
   "series_status",
   "genre",
+  ...CONTENT_RATING_CONDITION_FIELDS,
   "network",
   "studio",
   "streaming_original",
@@ -1070,6 +1091,34 @@ export function conditionFieldsFor(
 export function codeToken(code: string): string {
   const value = code.trim().toLowerCase();
   return /^[a-z]{2,3}$/.test(value) ? value : "";
+}
+
+export function isContentRatingField(
+  field: string,
+): field is ContentRatingConditionField {
+  return (CONTENT_RATING_CONDITION_FIELDS as readonly string[]).includes(field);
+}
+
+/** The ISO 3166-1 code of the country a content rating field belongs to. */
+export function contentRatingCountry(
+  field: ContentRatingConditionField,
+): string {
+  return field.slice(CONTENT_RATING_FIELD_PREFIX.length).toUpperCase();
+}
+
+/** The longest content rating the server keeps. */
+const MAX_CONTENT_RATING_CHARS = 16;
+
+/**
+ * The condition value for a content rating. The server compares ratings as the
+ * country writes them, so `PG-13` stays `PG-13`; one that holds a character
+ * with a meaning in a condition cannot be written there.
+ */
+export function contentRatingToken(rating: string): string {
+  const value = rating.trim();
+  return /[;|=]/.test(value) || [...value].length > MAX_CONTENT_RATING_CHARS
+    ? ""
+    : value;
 }
 
 /** Bit depths a condition offers. */
@@ -1153,6 +1202,22 @@ export function parseBadgeCondition(
     show: showClause?.values ?? "all",
     hide: hideClause?.values ?? [],
   };
+}
+
+/**
+ * The fields a Show when narrows to chosen values, one entry per clause, to
+ * name them on the badge. Clauses that only ask for a value, exclude one, or
+ * test a field the editor has no name for are left out.
+ */
+export function narrowedConditions(
+  showWhen: string,
+): { field: ConditionField; values: string[] }[] {
+  return showWhen.split(";").flatMap((raw) => {
+    const clause = parseClause(raw);
+    return clause?.values
+      ? [{ field: clause.field, values: clause.values }]
+      : [];
+  });
 }
 
 /** The `showWhen` / `hideWhen` strings for a condition chosen in the editor. */

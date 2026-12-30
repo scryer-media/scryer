@@ -505,7 +505,7 @@ export function SetupWizardContainer({
 
   // ── Complete setup ──────────────────────────────────────────────────
   const navigateAfterSetup = useCallback(() => {
-    navigate(isReentry ? "/settings" : "/movies", { replace: true });
+    navigate(isReentry ? "/settings" : "/", { replace: true });
   }, [isReentry, navigate]);
 
   const finishSetup = useCallback(async () => {

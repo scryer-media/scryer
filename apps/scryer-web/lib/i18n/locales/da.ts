@@ -9285,7 +9285,7 @@ const da: LocaleDictionary = {
   "settings.overlays.conditionFieldUserTag": "Tag",
   "settings.overlays.conditionFieldList": "Liste",
   "settings.overlays.namesValuesHelp":
-    "Navne som Scryer viser dem, adskilt af kommaer, for eksempel HBO, A24. Lad »Vis når« være tom for at vise for alle værdier. »Skjul« vinder.",
+    "Navne som Scryer viser dem, adskilt af kommaer, for eksempel Example TV, Example Studios. Lad »Vis når« være tom for at vise for alle værdier. »Skjul« vinder.",
   "settings.overlays.codeValuesHelp":
     "Koder på to eller tre bogstaver, adskilt af kommaer, for eksempel en, ja. Lad »Vis når« være tom for at vise for alle værdier. »Skjul« vinder.",
   "settings.overlays.positionX": "X",
@@ -18810,6 +18810,10 @@ const da: LocaleDictionary = {
   "networkShares.removeTitle": "Fjern {{name}}?",
   "networkShares.removeDescription":
     "Scryer afbryder forbindelsen til dette share og glemmer dets konto. Filerne på sharet forbliver, som de er.",
+  "settings.overlays.contentRatingValuesHelp":
+    "Aldersgrænser præcis som landet skriver dem, adskilt af kommaer, for eksempel PG-13, TV-14. Lad »Vis når« være tom for at vise for alle værdier. »Skjul« vinder.",
+  "settings.weaverLinkAfterSaving":
+    "Du kan lade API-nøglen være tom og oprette forbindelse til Weaver uden en, når du har gemt.",
 };
 
 export default da;

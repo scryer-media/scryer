@@ -94,6 +94,7 @@ import {
   parseIndexerQueryBudget,
   parseIndexerRateLimitSeconds,
 } from "@/lib/utils/indexer-payload";
+import { FORM_VALIDATION_STATUS } from "@/lib/utils/status-toast";
 
 type SettingsIndexersSectionProps = ComponentProps<
   typeof SettingsIndexersSection
@@ -1079,33 +1080,51 @@ export function SettingsIndexersContainer({
     );
 
     if (!payload.name || !payload.providerType) {
-      setGlobalStatus(t("form.indexerValidation"));
+      setGlobalStatus(t("form.indexerValidation"), FORM_VALIDATION_STATUS);
       return;
     }
 
     if (!parseIndexerRateLimitSeconds(indexerDraft.rateLimitSeconds).valid) {
-      setGlobalStatus(t("form.indexerRateLimitSecondsInvalid"));
+      setGlobalStatus(
+        t("form.indexerRateLimitSecondsInvalid"),
+        FORM_VALIDATION_STATUS,
+      );
       return;
     }
 
     if (!parseIndexerQueryBudget(indexerDraft.maxQueriesPerMinute).valid) {
-      setGlobalStatus(t("form.indexerMaxQueriesPerMinuteInvalid"));
+      setGlobalStatus(
+        t("form.indexerMaxQueriesPerMinuteInvalid"),
+        FORM_VALIDATION_STATUS,
+      );
       return;
     }
     if (!parseIndexerMonthlyLimit(indexerDraft.maxRequestsPerMonth).valid) {
-      setGlobalStatus(t("form.indexerMaxRequestsPerMonthInvalid"));
+      setGlobalStatus(
+        t("form.indexerMaxRequestsPerMonthInvalid"),
+        FORM_VALIDATION_STATUS,
+      );
       return;
     }
     if (!parseIndexerMonthlyLimit(indexerDraft.maxGrabsPerMonth).valid) {
-      setGlobalStatus(t("form.indexerMaxGrabsPerMonthInvalid"));
+      setGlobalStatus(
+        t("form.indexerMaxGrabsPerMonthInvalid"),
+        FORM_VALIDATION_STATUS,
+      );
       return;
     }
     if (!parseIndexerMonthlyLimit(indexerDraft.maxRequestsPerDay).valid) {
-      setGlobalStatus(t("form.indexerMaxRequestsPerDayInvalid"));
+      setGlobalStatus(
+        t("form.indexerMaxRequestsPerDayInvalid"),
+        FORM_VALIDATION_STATUS,
+      );
       return;
     }
     if (!parseIndexerMonthlyLimit(indexerDraft.maxGrabsPerDay).valid) {
-      setGlobalStatus(t("form.indexerMaxGrabsPerDayInvalid"));
+      setGlobalStatus(
+        t("form.indexerMaxGrabsPerDayInvalid"),
+        FORM_VALIDATION_STATUS,
+      );
       return;
     }
 
@@ -1125,7 +1144,7 @@ export function SettingsIndexersContainer({
             t,
           ),
         }),
-        { level: "ERROR" },
+        FORM_VALIDATION_STATUS,
       );
       return;
     }
@@ -1142,7 +1161,10 @@ export function SettingsIndexersContainer({
           mappingModel.invalidReason === "missing" ||
           mappingModel.invalidReason === "incompatible")
       ) {
-        setGlobalStatus(t("settings.indexerDownloadClientSelectionInvalid"));
+        setGlobalStatus(
+          t("settings.indexerDownloadClientSelectionInvalid"),
+          FORM_VALIDATION_STATUS,
+        );
         return;
       }
     }
@@ -1621,34 +1643,52 @@ export function SettingsIndexersContainer({
     ): Promise<boolean> => {
       const interval = parseIndexerRateLimitSeconds(draft.rateLimitSeconds);
       if (!interval.valid) {
-        setGlobalStatus(t("form.indexerRateLimitSecondsInvalid"));
+        setGlobalStatus(
+          t("form.indexerRateLimitSecondsInvalid"),
+          FORM_VALIDATION_STATUS,
+        );
         return false;
       }
       const budget = parseIndexerQueryBudget(draft.maxQueriesPerMinute);
       if (!budget.valid) {
-        setGlobalStatus(t("form.indexerMaxQueriesPerMinuteInvalid"));
+        setGlobalStatus(
+          t("form.indexerMaxQueriesPerMinuteInvalid"),
+          FORM_VALIDATION_STATUS,
+        );
         return false;
       }
       const requestLimit = parseIndexerMonthlyLimit(draft.maxRequestsPerMonth);
       if (!requestLimit.valid) {
-        setGlobalStatus(t("form.indexerMaxRequestsPerMonthInvalid"));
+        setGlobalStatus(
+          t("form.indexerMaxRequestsPerMonthInvalid"),
+          FORM_VALIDATION_STATUS,
+        );
         return false;
       }
       const grabLimit = parseIndexerMonthlyLimit(draft.maxGrabsPerMonth);
       if (!grabLimit.valid) {
-        setGlobalStatus(t("form.indexerMaxGrabsPerMonthInvalid"));
+        setGlobalStatus(
+          t("form.indexerMaxGrabsPerMonthInvalid"),
+          FORM_VALIDATION_STATUS,
+        );
         return false;
       }
       const dailyRequestLimit = parseIndexerMonthlyLimit(
         draft.maxRequestsPerDay,
       );
       if (!dailyRequestLimit.valid) {
-        setGlobalStatus(t("form.indexerMaxRequestsPerDayInvalid"));
+        setGlobalStatus(
+          t("form.indexerMaxRequestsPerDayInvalid"),
+          FORM_VALIDATION_STATUS,
+        );
         return false;
       }
       const dailyGrabLimit = parseIndexerMonthlyLimit(draft.maxGrabsPerDay);
       if (!dailyGrabLimit.valid) {
-        setGlobalStatus(t("form.indexerMaxGrabsPerDayInvalid"));
+        setGlobalStatus(
+          t("form.indexerMaxGrabsPerDayInvalid"),
+          FORM_VALIDATION_STATUS,
+        );
         return false;
       }
       setMutatingIndexerId(indexer.id);
@@ -1784,7 +1824,7 @@ export function SettingsIndexersContainer({
     };
 
     if (!payload.providerType) {
-      setGlobalStatus(t("form.indexerValidation"));
+      setGlobalStatus(t("form.indexerValidation"), FORM_VALIDATION_STATUS);
       return;
     }
     setMissingConfigField(
@@ -1803,7 +1843,7 @@ export function SettingsIndexersContainer({
             t,
           ),
         }),
-        { level: "ERROR" },
+        FORM_VALIDATION_STATUS,
       );
       return;
     }

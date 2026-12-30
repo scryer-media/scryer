@@ -22,15 +22,29 @@ export const COUNTRY_CODES: readonly string[] = (
   "VN VU WF WS YE YT ZA ZM ZW"
 ).split(" ");
 
+function regionNames(locale: string | undefined): Intl.DisplayNames | null {
+  try {
+    return new Intl.DisplayNames(locale ? [locale, "en"] : undefined, {
+      type: "region",
+    });
+  } catch {
+    return null;
+  }
+}
+
+/** One country's name in `locale`, or its code when the browser has none. */
+export function countryName(code: string, locale?: string): string {
+  return regionNames(locale)?.of(code) ?? code;
+}
+
 /**
  * Every country as a picker option, named in `locale` and sorted the way that
  * language sorts. A code the browser cannot name shows as itself.
  */
 export function countryOptions(locale: string): SubtitleLanguage[] {
-  let names: Intl.DisplayNames | null = null;
+  const names = regionNames(locale);
   let compare: (a: string, b: string) => number;
   try {
-    names = new Intl.DisplayNames([locale, "en"], { type: "region" });
     compare = new Intl.Collator([locale, "en"]).compare;
   } catch {
     compare = (a, b) => a.localeCompare(b);

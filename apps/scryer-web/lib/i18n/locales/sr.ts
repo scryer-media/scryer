@@ -9286,7 +9286,7 @@ const sr: LocaleDictionary = {
   "settings.overlays.conditionFieldUserTag": "Ознака",
   "settings.overlays.conditionFieldList": "Листа",
   "settings.overlays.namesValuesHelp":
-    "Називи онако како их Scryer приказује, одвојени зарезима, на пример HBO, A24. Оставите „Прикажи када“ празно да се приказује за сваку вредност. Сакривање има предност.",
+    "Називи онако како их Scryer приказује, одвојени зарезима, на пример Example TV, Example Studios. Оставите „Прикажи када“ празно да се приказује за сваку вредност. Сакривање има предност.",
   "settings.overlays.codeValuesHelp":
     "Кодови од два или три слова, одвојени зарезима, на пример en, ja. Оставите „Прикажи када“ празно да се приказује за сваку вредност. Сакривање има предност.",
   "settings.overlays.positionX": "X",
@@ -18812,6 +18812,10 @@ const sr: LocaleDictionary = {
   "networkShares.removeTitle": "Уклонити {{name}}?",
   "networkShares.removeDescription":
     "Scryer прекида везу са овим дељењем и заборавља његов налог. Датотеке на дељењу остају какве јесу.",
+  "settings.overlays.contentRatingValuesHelp":
+    "Ознаке тачно онако како их земља пише, одвојене зарезима, на пример PG-13, TV-14. Оставите „Прикажи када“ празно да се приказује за сваку вредност. Сакривање има предност.",
+  "settings.weaverLinkAfterSaving":
+    "Можете оставити API кључ празан и повезати се са Weaver-ом без њега након чувања.",
 };
 
 export default sr;

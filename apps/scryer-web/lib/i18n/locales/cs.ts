@@ -15515,7 +15515,7 @@ const cs: LocaleDictionary = {
   "settings.overlays.conditionFieldUserTag": "Štítek",
   "settings.overlays.conditionFieldList": "Seznam",
   "settings.overlays.namesValuesHelp":
-    "Názvy tak, jak je Scryer zobrazuje, oddělené čárkami, například HBO, A24. Ponechte Zobrazit, když prázdné, aby se odznak zobrazil pro každou hodnotu. Skrytí má přednost.",
+    "Názvy tak, jak je Scryer zobrazuje, oddělené čárkami, například Example TV, Example Studios. Ponechte Zobrazit, když prázdné, aby se odznak zobrazil pro každou hodnotu. Skrytí má přednost.",
   "settings.overlays.codeValuesHelp":
     "Dvou- nebo třípísmenné kódy oddělené čárkami, například en, ja. Ponechte Zobrazit, když prázdné, aby se odznak zobrazil pro každou hodnotu. Skrytí má přednost.",
   "settings.overlays.positionX": "X",
@@ -18605,6 +18605,10 @@ const cs: LocaleDictionary = {
   "networkShares.removeTitle": "Odebrat {{name}}?",
   "networkShares.removeDescription":
     "Scryer se od této sdílené složky odpojí a zapomene její účet. Soubory ve sdílené složce zůstanou beze změny.",
+  "settings.overlays.contentRatingValuesHelp":
+    "Hodnocení přesně tak, jak je daná země zapisuje, oddělené čárkami, například PG-13, TV-14. Ponechte Zobrazit, když prázdné, aby se odznak zobrazil pro každou hodnotu. Skrytí má přednost.",
+  "settings.weaverLinkAfterSaving":
+    "Klíč API můžete nechat prázdný a k Weaveru se po uložení připojit bez něj.",
 };
 
 export default cs;

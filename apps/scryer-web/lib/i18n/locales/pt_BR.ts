@@ -15874,7 +15874,7 @@ const pt_BR: LocaleDictionary = {
   "settings.overlays.conditionFieldUserTag": "Tag",
   "settings.overlays.conditionFieldList": "Lista",
   "settings.overlays.namesValuesHelp":
-    "Nomes como o Scryer os mostra, separados por vírgulas, por exemplo HBO, A24. Deixe Mostrar quando vazio para mostrar com qualquer valor. Ocultar tem prioridade.",
+    "Nomes como o Scryer os mostra, separados por vírgulas, por exemplo Example TV, Example Studios. Deixe Mostrar quando vazio para mostrar com qualquer valor. Ocultar tem prioridade.",
   "settings.overlays.codeValuesHelp":
     "Códigos de duas ou três letras, separados por vírgulas, por exemplo en, ja. Deixe Mostrar quando vazio para mostrar com qualquer valor. Ocultar tem prioridade.",
   "settings.overlays.positionX": "X",
@@ -19043,6 +19043,10 @@ const pt_BR: LocaleDictionary = {
   "networkShares.removeTitle": "Remover {{name}}?",
   "networkShares.removeDescription":
     "O Scryer se desconecta deste compartilhamento e esquece a conta dele. Os arquivos do compartilhamento ficam como estão.",
+  "settings.overlays.contentRatingValuesHelp":
+    "Classificações exatamente como o país as escreve, separadas por vírgulas, por exemplo PG-13, TV-14. Deixe Mostrar quando vazio para mostrar com qualquer valor. Ocultar tem prioridade.",
+  "settings.weaverLinkAfterSaving":
+    "Você pode deixar a chave de API vazia e se conectar ao Weaver sem ela depois de salvar.",
 };
 
 export default pt_BR;

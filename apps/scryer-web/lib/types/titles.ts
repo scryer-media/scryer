@@ -7,6 +7,7 @@ import type {
   RequestRuleDecisionRecord,
 } from "./request-rule-sets";
 import type { AfterFileDelete, ImportMode } from "./settings";
+import type { MetadataCatalogMonitorType } from "@/lib/hooks/use-global-search";
 
 export type { CanonicalMediaTag };
 
@@ -490,6 +491,7 @@ export type LibrarySettingsRecord = {
   useSeasonFoldersOverride: boolean | null;
   useSeasonFolders: boolean;
   defaultMonitorTypeOverride?: string | null;
+  defaultMonitorType?: MetadataCatalogMonitorType;
   defaultTitleTags?: string[] | null;
   qualityProfileIdOverride: string | null;
   qualityProfileId: string;

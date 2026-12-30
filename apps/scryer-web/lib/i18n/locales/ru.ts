@@ -15867,7 +15867,7 @@ const ru: LocaleDictionary = {
   "settings.overlays.conditionFieldUserTag": "Тег",
   "settings.overlays.conditionFieldList": "Список",
   "settings.overlays.namesValuesHelp":
-    "Названия так, как их показывает Scryer, через запятую, например HBO, A24. Оставьте «Показывать, когда» пустым, чтобы показывать для любого значения. Скрытие важнее.",
+    "Названия так, как их показывает Scryer, через запятую, например Example TV, Example Studios. Оставьте «Показывать, когда» пустым, чтобы показывать для любого значения. Скрытие важнее.",
   "settings.overlays.codeValuesHelp":
     "Коды из двух или трёх букв через запятую, например en, ja. Оставьте «Показывать, когда» пустым, чтобы показывать для любого значения. Скрытие важнее.",
   "settings.overlays.positionX": "X",
@@ -19003,6 +19003,10 @@ const ru: LocaleDictionary = {
   "networkShares.removeTitle": "Удалить {{name}}?",
   "networkShares.removeDescription":
     "Scryer отключится от этой сетевой папки и забудет её учётную запись. Файлы в папке останутся без изменений.",
+  "settings.overlays.contentRatingValuesHelp":
+    "Рейтинги точно так, как их пишет страна, через запятую, например PG-13, TV-14. Оставьте «Показывать, когда» пустым, чтобы показывать для любого значения. Скрытие важнее.",
+  "settings.weaverLinkAfterSaving":
+    "Можно оставить ключ API пустым и подключиться к Weaver без него после сохранения.",
 };
 
 export default ru;

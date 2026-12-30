@@ -9306,7 +9306,7 @@ const sv: LocaleDictionary = {
   "settings.overlays.conditionFieldUserTag": "Tagg",
   "settings.overlays.conditionFieldList": "Lista",
   "settings.overlays.namesValuesHelp":
-    "Namn som Scryer visar dem, åtskilda med kommatecken, till exempel HBO, A24. Lämna Visa när tomt för att visa för alla värden. Dölj vinner.",
+    "Namn som Scryer visar dem, åtskilda med kommatecken, till exempel Example TV, Example Studios. Lämna Visa när tomt för att visa för alla värden. Dölj vinner.",
   "settings.overlays.codeValuesHelp":
     "Koder med två eller tre bokstäver, åtskilda med kommatecken, till exempel en, ja. Lämna Visa när tomt för att visa för alla värden. Dölj vinner.",
   "settings.overlays.positionX": "X",
@@ -18873,6 +18873,10 @@ const sv: LocaleDictionary = {
   "networkShares.removeTitle": "Ta bort {{name}}?",
   "networkShares.removeDescription":
     "Scryer kopplar från den här delade resursen och glömmer dess konto. Filerna på resursen lämnas som de är.",
+  "settings.overlays.contentRatingValuesHelp":
+    "Åldersgränser precis som landet skriver dem, åtskilda med kommatecken, till exempel PG-13, TV-14. Lämna Visa när tomt för att visa för alla värden. Dölj vinner.",
+  "settings.weaverLinkAfterSaving":
+    "Du kan lämna API-nyckeln tom och ansluta till Weaver utan den när du har sparat.",
 };
 
 export default sv;

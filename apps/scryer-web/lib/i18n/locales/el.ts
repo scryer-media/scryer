@@ -9487,7 +9487,7 @@ const el: LocaleDictionary = {
   "settings.overlays.conditionFieldUserTag": "Ετικέτα",
   "settings.overlays.conditionFieldList": "Λίστα",
   "settings.overlays.namesValuesHelp":
-    "Ονόματα όπως τα εμφανίζει το Scryer, διαχωρισμένα με κόμματα, για παράδειγμα HBO, A24. Αφήστε κενό το Εμφάνιση όταν για εμφάνιση σε κάθε τιμή. Η απόκρυψη υπερισχύει.",
+    "Ονόματα όπως τα εμφανίζει το Scryer, διαχωρισμένα με κόμματα, για παράδειγμα Example TV, Example Studios. Αφήστε κενό το Εμφάνιση όταν για εμφάνιση σε κάθε τιμή. Η απόκρυψη υπερισχύει.",
   "settings.overlays.codeValuesHelp":
     "Κωδικοί δύο ή τριών γραμμάτων, διαχωρισμένοι με κόμματα, για παράδειγμα en, ja. Αφήστε κενό το Εμφάνιση όταν για εμφάνιση σε κάθε τιμή. Η απόκρυψη υπερισχύει.",
   "settings.overlays.positionX": "X",
@@ -19286,6 +19286,10 @@ const el: LocaleDictionary = {
   "networkShares.removeTitle": "Αφαίρεση {{name}};",
   "networkShares.removeDescription":
     "Το Scryer αποσυνδέεται από αυτόν τον κοινόχρηστο φάκελο και ξεχνά τον λογαριασμό του. Τα αρχεία στον κοινόχρηστο φάκελο μένουν όπως είναι.",
+  "settings.overlays.contentRatingValuesHelp":
+    "Κατατάξεις ακριβώς όπως τις γράφει η χώρα, διαχωρισμένες με κόμματα, για παράδειγμα PG-13, TV-14. Αφήστε κενό το Εμφάνιση όταν για εμφάνιση σε κάθε τιμή. Η απόκρυψη υπερισχύει.",
+  "settings.weaverLinkAfterSaving":
+    "Μπορείτε να αφήσετε κενό το κλειδί API και να συνδεθείτε στο Weaver χωρίς αυτό μετά την αποθήκευση.",
 };
 
 export default el;

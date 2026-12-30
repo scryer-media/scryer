@@ -9291,7 +9291,7 @@ const uk: LocaleDictionary = {
   "settings.overlays.conditionFieldUserTag": "Тег",
   "settings.overlays.conditionFieldList": "Список",
   "settings.overlays.namesValuesHelp":
-    "Назви так, як їх показує Scryer, через кому, наприклад HBO, A24. Залиште «Показувати, коли» порожнім, щоб показувати для будь-якого значення. «Ховати» має пріоритет.",
+    "Назви так, як їх показує Scryer, через кому, наприклад Example TV, Example Studios. Залиште «Показувати, коли» порожнім, щоб показувати для будь-якого значення. «Ховати» має пріоритет.",
   "settings.overlays.codeValuesHelp":
     "Коди з двох або трьох літер через кому, наприклад en, ja. Залиште «Показувати, коли» порожнім, щоб показувати для будь-якого значення. «Ховати» має пріоритет.",
   "settings.overlays.positionX": "X",
@@ -18858,6 +18858,10 @@ const uk: LocaleDictionary = {
   "networkShares.removeTitle": "Вилучити {{name}}?",
   "networkShares.removeDescription":
     "Scryer від'єднається від цієї мережевої папки й забуде її обліковий запис. Файли в папці залишаться без змін.",
+  "settings.overlays.contentRatingValuesHelp":
+    "Рейтинги точно так, як їх пише країна, через кому, наприклад PG-13, TV-14. Залиште «Показувати, коли» порожнім, щоб показувати для будь-якого значення. «Ховати» має пріоритет.",
+  "settings.weaverLinkAfterSaving":
+    "Можна залишити ключ API порожнім і під’єднатися до Weaver без нього після збереження.",
 };
 
 export default uk;

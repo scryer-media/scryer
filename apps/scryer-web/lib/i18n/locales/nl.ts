@@ -15764,7 +15764,7 @@ const nl: LocaleDictionary = {
   "settings.overlays.conditionFieldUserTag": "Tag",
   "settings.overlays.conditionFieldList": "Lijst",
   "settings.overlays.namesValuesHelp":
-    "Namen zoals Scryer ze toont, gescheiden door komma’s, bijvoorbeeld HBO, A24. Laat Tonen als leeg om voor elke waarde te tonen. Verbergen gaat voor.",
+    "Namen zoals Scryer ze toont, gescheiden door komma’s, bijvoorbeeld Example TV, Example Studios. Laat Tonen als leeg om voor elke waarde te tonen. Verbergen gaat voor.",
   "settings.overlays.codeValuesHelp":
     "Codes van twee of drie letters, gescheiden door komma’s, bijvoorbeeld en, ja. Laat Tonen als leeg om voor elke waarde te tonen. Verbergen gaat voor.",
   "settings.overlays.positionX": "X",
@@ -18931,6 +18931,10 @@ const nl: LocaleDictionary = {
   "networkShares.removeTitle": "{{name}} verwijderen?",
   "networkShares.removeDescription":
     "Scryer verbreekt de verbinding met deze share en vergeet het account. De bestanden op de share blijven zoals ze zijn.",
+  "settings.overlays.contentRatingValuesHelp":
+    "Classificaties precies zoals het land ze schrijft, gescheiden door komma’s, bijvoorbeeld PG-13, TV-14. Laat Tonen als leeg om voor elke waarde te tonen. Verbergen gaat voor.",
+  "settings.weaverLinkAfterSaving":
+    "Je kunt de API-sleutel leeg laten en na het opslaan zonder sleutel verbinding maken met Weaver.",
 };
 
 export default nl;

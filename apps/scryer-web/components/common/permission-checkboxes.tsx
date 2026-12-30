@@ -140,7 +140,8 @@ function changedPermissionValue(previous: string[], next: string[]) {
   );
 }
 
-function shadowTitle(
+/** Why a permission is on and locked: the one that already includes it. */
+function includedByText(
   source: LibraryPermission | null,
   t: Translate,
 ): string | undefined {
@@ -400,7 +401,7 @@ function FacetPermissionDropdown({
                             ? `${idPrefix}-${facet.toLowerCase()}-${library.id}-${permissionIdToken(permission.value)}`
                             : undefined,
                           disabled: shadowSource !== null,
-                          title: shadowTitle(shadowSource, t),
+                          description: includedByText(shadowSource, t),
                         };
                       }),
                     },
@@ -541,7 +542,7 @@ export function AllLibrariesPermissionDropdown({
                       ? `${idPrefix}-all-libraries-${permissionIdToken(permission.value)}`
                       : undefined,
                     disabled: shadowSource !== null,
-                    title: shadowTitle(shadowSource, t),
+                    description: includedByText(shadowSource, t),
                   };
                 }),
               },

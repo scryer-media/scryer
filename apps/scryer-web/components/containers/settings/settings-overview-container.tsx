@@ -34,6 +34,7 @@ import type {
   UiSettings,
   VerificationDepth,
 } from "@/lib/types/settings";
+import { FORM_VALIDATION_STATUS } from "@/lib/utils/status-toast";
 
 const DEFAULT_GENERAL_SETTINGS: GeneralSettings = {
   apiExplorerEnabled: false,
@@ -337,14 +338,20 @@ export function SettingsOverviewContainer({
         update.historyRetentionDays !== undefined &&
         update.historyRetentionDays < 1
       ) {
-        setGlobalStatus(t("settings.historyRetentionValidation"));
+        setGlobalStatus(
+          t("settings.historyRetentionValidation"),
+          FORM_VALIDATION_STATUS,
+        );
         return false;
       }
       if (
         update.imageCacheMaxSizeMb !== undefined &&
         update.imageCacheMaxSizeMb < 1
       ) {
-        setGlobalStatus(t("settings.imageCacheMaxSizeValidation"));
+        setGlobalStatus(
+          t("settings.imageCacheMaxSizeValidation"),
+          FORM_VALIDATION_STATUS,
+        );
         return false;
       }
 

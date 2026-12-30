@@ -15914,7 +15914,7 @@ const de: LocaleDictionary = {
   "settings.overlays.conditionFieldUserTag": "Tag",
   "settings.overlays.conditionFieldList": "Liste",
   "settings.overlays.namesValuesHelp":
-    "Namen, wie Scryer sie anzeigt, durch Kommas getrennt, zum Beispiel HBO, A24. Lass Anzeigen bei leer, um es für jeden Wert anzuzeigen. Ausblenden hat Vorrang.",
+    "Namen, wie Scryer sie anzeigt, durch Kommas getrennt, zum Beispiel Example TV, Example Studios. Lass Anzeigen bei leer, um es für jeden Wert anzuzeigen. Ausblenden hat Vorrang.",
   "settings.overlays.codeValuesHelp":
     "Codes aus zwei oder drei Buchstaben, durch Kommas getrennt, zum Beispiel en, ja. Lass Anzeigen bei leer, um es für jeden Wert anzuzeigen. Ausblenden hat Vorrang.",
   "settings.overlays.positionX": "X",
@@ -19119,6 +19119,10 @@ const de: LocaleDictionary = {
   "networkShares.removeTitle": "{{name}} entfernen?",
   "networkShares.removeDescription":
     "Scryer trennt die Verbindung zu dieser Freigabe und vergisst das Konto. Die Dateien auf der Freigabe bleiben unverändert.",
+  "settings.overlays.contentRatingValuesHelp":
+    "Freigaben genau so, wie das Land sie schreibt, durch Kommas getrennt, zum Beispiel PG-13, TV-14. Lass Anzeigen bei leer, um es für jeden Wert anzuzeigen. Ausblenden hat Vorrang.",
+  "settings.weaverLinkAfterSaving":
+    "Du kannst den API-Schlüssel leer lassen und dich nach dem Speichern ohne ihn mit Weaver verbinden.",
 };
 
 export default de;

@@ -24,6 +24,7 @@ import type {
   OverlayTemplateValidation,
 } from "@/lib/types/poster-overlays";
 import { formatBytes } from "@/lib/utils/activity-utils";
+import { FORM_VALIDATION_STATUS } from "@/lib/utils/status-toast";
 
 const SECONDS_PER_HOUR = 3600;
 
@@ -208,7 +209,10 @@ export function SettingsPosterOverlaysContainer({
       event.preventDefault();
       const hours = Number.parseFloat(settingsDraft.reconcileHours);
       if (!Number.isFinite(hours)) {
-        showStatus(t("settings.overlays.settingsInvalid"), { level: "ERROR" });
+        showStatus(
+          t("settings.overlays.settingsInvalid"),
+          FORM_VALIDATION_STATUS,
+        );
         return;
       }
       void overlays.saveSettings(Math.round(hours * SECONDS_PER_HOUR));
