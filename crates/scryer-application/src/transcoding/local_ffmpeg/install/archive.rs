@@ -980,8 +980,8 @@ mod tests {
     fn windows_worker_manifest(archive: &str, target: &str) -> Vec<u8> {
         serde_json::to_vec(&serde_json::json!({
             "schema": "scryer.transcode.worker.release.v1",
-            "version": "0.2.5",
-            "tag": "v0.2.5",
+            "version": "0.2.7",
+            "tag": "v0.2.7",
             "commit": "0123456789abcdef0123456789abcdef01234567",
             "artifacts": [{
                 "target": target,
@@ -1005,7 +1005,7 @@ mod tests {
     fn a_windows_worker_is_read_from_its_tar_gz_archive() {
         let version = super::super::super::release::Product::Worker.default_version();
         for target in ["x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc"] {
-            let archive = format!("scryer-transcode-worker-0.2.5-{target}.tar.gz");
+            let archive = format!("scryer-transcode-worker-0.2.7-{target}.tar.gz");
             assert_eq!(version.archive_name(target), archive, "{target}");
             let artifact = checked_artifact(
                 &windows_worker_manifest(&archive, target),
@@ -1018,7 +1018,7 @@ mod tests {
             assert_eq!(artifact.archive, archive, "{target}");
 
             // Any other archive, a zip among them, is not the release's.
-            let zip = format!("scryer-transcode-worker-0.2.5-{target}.zip");
+            let zip = format!("scryer-transcode-worker-0.2.7-{target}.zip");
             let refused = checked_artifact(
                 &windows_worker_manifest(&zip, target),
                 &version,

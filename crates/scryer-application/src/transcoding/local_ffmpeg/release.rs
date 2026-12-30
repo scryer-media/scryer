@@ -22,7 +22,7 @@ pub const OIDC_ISSUER: &str = "https://token.actions.githubusercontent.com";
 pub const FFMPEG_DEFAULT_VERSION: &str = "9.1-scryer.7";
 /// The worker release an install takes, and the oldest an update offers: the
 /// release whose link crates Scryer is built against.
-pub const WORKER_DEFAULT_VERSION: &str = "0.2.5";
+pub const WORKER_DEFAULT_VERSION: &str = "0.2.7";
 
 /// The longest version accepted.
 const MAX_VERSION_LEN: usize = 48;
@@ -542,19 +542,19 @@ mod tests {
     #[test]
     fn the_default_worker_release_derives_its_tag_urls_and_signer() {
         let version = Product::Worker.default_version();
-        assert_eq!(version.tag(), "v0.2.5");
+        assert_eq!(version.tag(), "v0.2.7");
         let source = ReleaseSource::github(Product::Worker);
         assert_eq!(
             source.manifest_url(&version),
-            "https://github.com/scryer-media/scryer-transcode/releases/download/v0.2.5/scryer-transcode-worker.json"
+            "https://github.com/scryer-media/scryer-transcode/releases/download/v0.2.7/scryer-transcode-worker.json"
         );
         assert_eq!(
             source.bundle_url(&version),
-            "https://github.com/scryer-media/scryer-transcode/releases/download/v0.2.5/scryer-transcode-worker.json.sigstore.json"
+            "https://github.com/scryer-media/scryer-transcode/releases/download/v0.2.7/scryer-transcode-worker.json.sigstore.json"
         );
         assert_eq!(
             source.archive_url(&version, "x86_64-unknown-linux-musl"),
-            "https://github.com/scryer-media/scryer-transcode/releases/download/v0.2.5/scryer-transcode-worker-0.2.5-x86_64-unknown-linux-musl.tar.gz"
+            "https://github.com/scryer-media/scryer-transcode/releases/download/v0.2.7/scryer-transcode-worker-0.2.7-x86_64-unknown-linux-musl.tar.gz"
         );
         assert_eq!(
             source.latest_url(),
@@ -568,7 +568,7 @@ mod tests {
                 signer.github_workflow.as_deref().unwrap(),
                 signer.github_ref.as_deref().unwrap()
             ),
-            "https://github.com/scryer-media/scryer-transcode/.github/workflows/release.yml@refs/tags/v0.2.5"
+            "https://github.com/scryer-media/scryer-transcode/.github/workflows/release.yml@refs/tags/v0.2.7"
         );
     }
 

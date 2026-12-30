@@ -114,7 +114,7 @@ tikv-jemalloc-ctl = { version = "0.8", features = ["use_std"] }
 
 [dev-dependencies]
 # Synthetic Matroska pieces a test worker uploads for the join.
-scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "f2389aae7d25c7c295bca28037b71d96bdedf69e", features = ["test-support"] }
+scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "25054af1663e988edfc8e45d8ed8321ea3aa3604", features = ["test-support"] }
 # The WebSocket client a test worker reaches the web server with.
 scryer-infrastructure-acquisition = { path = "../scryer-infrastructure-acquisition", features = ["test-support"] }
 scryer-infrastructure-workflow = { path = "../scryer-infrastructure-workflow", features = ["test-support"] }

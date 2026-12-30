@@ -45,9 +45,9 @@ scryer-codec = { path = "../scryer-codec" }
 bytes = "1"
 # The worker link's reader of ffmpeg's listings, shared with the SSH hosts'
 # capability probe.
-scryer-transcode-command = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "f2389aae7d25c7c295bca28037b71d96bdedf69e" }
-scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "f2389aae7d25c7c295bca28037b71d96bdedf69e" }
-scryer-transcode-run = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "f2389aae7d25c7c295bca28037b71d96bdedf69e" }
+scryer-transcode-command = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "25054af1663e988edfc8e45d8ed8321ea3aa3604" }
+scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "25054af1663e988edfc8e45d8ed8321ea3aa3604" }
+scryer-transcode-run = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "25054af1663e988edfc8e45d8ed8321ea3aa3604" }
 scryer-release-parser = { path = "../scryer-release-parser" }
 scryer-rules = { path = "../scryer-rules" }
 mediaprobe = { workspace = true, optional = true }
@@ -121,7 +121,7 @@ scryer-tunnel = { workspace = true, features = ["test-support"] }
 # silenced roots.
 scryer-disk = { path = "../scryer-disk", features = ["smb", "test-support"] }
 # Synthetic Matroska sources.
-scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "f2389aae7d25c7c295bca28037b71d96bdedf69e", features = ["test-support"] }
+scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "25054af1663e988edfc8e45d8ed8321ea3aa3604", features = ["test-support"] }
 # Local HTTP/3 CONNECT fixture, using the same approved transport and crypto.
 http = "1"
 quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-aws-lc-rs"] }
