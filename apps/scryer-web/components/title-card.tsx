@@ -401,6 +401,12 @@ function TitleCardImpl({
             <span
               className={cn(
                 "pointer-events-auto flex opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100 no-hover:opacity-100",
+                // A compact card is too narrow for the facet badge and the
+                // button side by side, so the button starts below the badge.
+                compact &&
+                  badgeLabel &&
+                  !(isAdult || cornerBadge || onDismiss) &&
+                  "mt-7",
                 selected && "opacity-100",
               )}
             >
