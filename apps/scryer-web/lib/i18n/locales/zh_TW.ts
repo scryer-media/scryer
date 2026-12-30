@@ -5715,6 +5715,7 @@ const zh_TW: LocaleDictionary = {
   "settings.sub.profileEdit": "編輯配置",
   "settings.sub.profileDefaultBadge": "預設",
   "settings.sub.profileNoLanguages": "沒有語言",
+  "settings.sub.profileNoLanguagesHelp": "沒有語言的配置不需要任何字幕。",
   "settings.sub.libraryProfiles": "媒體庫配置",
   "settings.sub.libraryProfileLabel": "{{library}} 的配置",
   "settings.sub.profileAudioCondition": "音訊條件",
@@ -14644,6 +14645,7 @@ const zh_TW: LocaleDictionary = {
   "transcoding.managedFfmpeg.installed": "已安裝：{{version}}",
   "transcoding.managedFfmpeg.updateAvailable": "版本 {{version}} 可供使用。",
   "transcoding.managedFfmpeg.upToDate": "已是最新版本。",
+  "transcoding.managedFfmpeg.notChecked": "尚未檢查更新。",
   "transcoding.managedFfmpeg.lastChecked": "上次檢查：{{time}}。",
   "transcoding.managedFfmpeg.check": "檢查更新",
   "transcoding.managedFfmpeg.outdated":
@@ -15280,6 +15282,7 @@ const zh_TW: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "未知",
   "transcoding.workers.status.REVOKED": "已撤銷",
   "transcoding.workers.status.AWAITING_ENROLMENT": "等待連線",
+  "transcoding.workers.approvedWaiting": "已核准，等待其連線",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "權杖已過期",
   "transcoding.workers.status.NEVER_CONNECTED": "已連線，尚未報到",
   "transcoding.workers.status.SEEN": "已報到",

@@ -40,6 +40,7 @@ import {
   transcodeLocalSwitchConfirm,
   transcodeLocalSwitchDisabled,
   transcodeLocalUnavailableKey,
+  transcodeLocalUpdateKey,
   type TranscodeLocalAction,
   type TranscodeLocalConfirm,
 } from "@/lib/utils/transcode-local";
@@ -413,11 +414,9 @@ function LocalTool({
               : "text-muted-foreground",
           )}
         >
-          {tool.updateVersion
-            ? t("transcoding.managedFfmpeg.updateAvailable", {
-                version: tool.updateVersion,
-              })
-            : t("transcoding.managedFfmpeg.upToDate")}
+          {t(transcodeLocalUpdateKey(tool), {
+            version: tool.updateVersion ?? "",
+          })}
           {tool.lastCheckedAt
             ? ` ${t("transcoding.managedFfmpeg.lastChecked", {
                 time: formatUiDateTime(tool.lastCheckedAt, dateTimeFormat),

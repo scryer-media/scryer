@@ -22,7 +22,9 @@ const LINK_SEED_LABEL: &str = "transcode link identity";
 const WORKER_COLUMNS: &str = "id, name, enrolment_state, enrolment_expires_at, public_key, \
      created_at, revoked_at, last_heartbeat_at, worker_version, protocol_version, \
      protocol_min_version, ffmpeg_release_major, ffmpeg_release_minor, ffmpeg_source, \
-     current_run_id, check_in_json, cpu_threads";
+     current_run_id, check_in_json, cpu_threads, \
+     (SELECT COUNT(*) FROM transcode_worker_enrolment_tokens t \
+       WHERE t.worker_id = transcode_workers.id AND t.burned_by_key IS NOT NULL) AS bound_tokens";
 
 const PARKED_COLUMNS: &str =
     "worker_id, job_id, run, reason, strikes, error, parked_at, received_at";
@@ -840,12 +842,15 @@ async fn ensure_unique_name(exec: SqlExec<'_, '_>, name: &str, id: &str) -> AppR
 
 fn row_to_worker(row: &SqlRow) -> AppResult<TranscodeWorker> {
     let enrolment = row.text("enrolment_state")?;
+    let enrolment = WorkerEnrolment::from_stored(&enrolment)
+        .ok_or_else(|| repo_err(format!("unknown stored worker enrolment {enrolment:?}")))?;
     Ok(TranscodeWorker {
         id: row.text("id")?,
         name: row.text("name")?,
-        enrolment: WorkerEnrolment::from_stored(&enrolment)
-            .ok_or_else(|| repo_err(format!("unknown stored worker enrolment {enrolment:?}")))?,
+        enrolment,
         enrolment_expires_at: row.opt_timestamp("enrolment_expires_at")?,
+        // Before enrolling, only an approval ties a token to a key.
+        approved: enrolment == WorkerEnrolment::Awaiting && row.i64("bound_tokens")? > 0,
         public_key: row.opt_text("public_key")?,
         created_at: row.timestamp("created_at")?,
         revoked_at: row.opt_timestamp("revoked_at")?,

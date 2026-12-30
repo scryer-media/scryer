@@ -9365,6 +9365,8 @@ const fi: LocaleDictionary = {
   "settings.sub.profileEdit": "Muokkaa profiilia",
   "settings.sub.profileDefaultBadge": "Oletus",
   "settings.sub.profileNoLanguages": "Ei kieliä",
+  "settings.sub.profileNoLanguagesHelp":
+    "Profiili, jossa ei ole kieliä, ei halua tekstityksiä.",
   "settings.sub.libraryProfiles": "Kirjastojen profiilit",
   "settings.sub.libraryProfileLabel": "Profiili kirjastolle {{library}}",
   "settings.sub.profileAudioCondition": "Ääniehto",
@@ -16210,6 +16212,8 @@ const fi: LocaleDictionary = {
   "transcoding.managedFfmpeg.updateAvailable":
     "Versio {{version}} on saatavilla.",
   "transcoding.managedFfmpeg.upToDate": "Ajan tasalla.",
+  "transcoding.managedFfmpeg.notChecked":
+    "Päivityksiä ei ole vielä tarkistettu.",
   "transcoding.managedFfmpeg.lastChecked": "Tarkistettu viimeksi {{time}}.",
   "transcoding.managedFfmpeg.check": "Tarkista päivitykset",
   "transcoding.managedFfmpeg.outdated":
@@ -16906,6 +16910,7 @@ const fi: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "Tuntematon",
   "transcoding.workers.status.REVOKED": "Peruutettu",
   "transcoding.workers.status.AWAITING_ENROLMENT": "Odottaa yhdistämistä",
+  "transcoding.workers.approvedWaiting": "Hyväksytty, odottaa yhdistämistä",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "Tunnus vanhentunut",
   "transcoding.workers.status.NEVER_CONNECTED":
     "Yhdistetty, ei vielä ilmoittautunut",

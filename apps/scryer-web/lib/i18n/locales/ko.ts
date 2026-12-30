@@ -9158,6 +9158,8 @@ const ko: LocaleDictionary = {
   "settings.sub.profileEdit": "프로필 편집",
   "settings.sub.profileDefaultBadge": "기본",
   "settings.sub.profileNoLanguages": "언어 없음",
+  "settings.sub.profileNoLanguagesHelp":
+    "언어가 없는 프로필은 자막을 원하지 않습니다.",
   "settings.sub.libraryProfiles": "라이브러리 프로필",
   "settings.sub.libraryProfileLabel": "{{library}} 프로필",
   "settings.sub.profileAudioCondition": "오디오 조건",
@@ -15844,6 +15846,8 @@ const ko: LocaleDictionary = {
   "transcoding.managedFfmpeg.updateAvailable":
     "버전 {{version}}을(를) 사용할 수 있습니다.",
   "transcoding.managedFfmpeg.upToDate": "최신 상태입니다.",
+  "transcoding.managedFfmpeg.notChecked":
+    "아직 업데이트를 확인하지 않았습니다.",
   "transcoding.managedFfmpeg.lastChecked": "마지막 확인: {{time}}.",
   "transcoding.managedFfmpeg.check": "업데이트 확인",
   "transcoding.managedFfmpeg.outdated":
@@ -16530,6 +16534,7 @@ const ko: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "알 수 없음",
   "transcoding.workers.status.REVOKED": "해지됨",
   "transcoding.workers.status.AWAITING_ENROLMENT": "연결 대기 중",
+  "transcoding.workers.approvedWaiting": "승인됨, 연결 대기 중",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "토큰 만료됨",
   "transcoding.workers.status.NEVER_CONNECTED": "연결됨, 아직 응답 없음",
   "transcoding.workers.status.SEEN": "응답함",

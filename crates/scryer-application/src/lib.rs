@@ -41,6 +41,7 @@ pub(crate) use discovery::{
 };
 mod download_client_config;
 mod download_client_path_mappings;
+mod download_handoff;
 mod download_identity;
 mod download_output_share;
 mod download_submit_refusal;

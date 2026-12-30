@@ -9589,6 +9589,8 @@ const el: LocaleDictionary = {
   "settings.sub.profileEdit": "Επεξεργασία προφίλ",
   "settings.sub.profileDefaultBadge": "Προεπιλογή",
   "settings.sub.profileNoLanguages": "Καμία γλώσσα",
+  "settings.sub.profileNoLanguagesHelp":
+    "Ένα προφίλ χωρίς γλώσσες δεν ζητά υπότιτλους.",
   "settings.sub.libraryProfiles": "Προφίλ βιβλιοθηκών",
   "settings.sub.libraryProfileLabel": "Προφίλ για {{library}}",
   "settings.sub.profileAudioCondition": "Συνθήκη ήχου",
@@ -16621,6 +16623,8 @@ const el: LocaleDictionary = {
   "transcoding.managedFfmpeg.updateAvailable":
     "Η έκδοση {{version}} είναι διαθέσιμη.",
   "transcoding.managedFfmpeg.upToDate": "Ενημερωμένο.",
+  "transcoding.managedFfmpeg.notChecked":
+    "Δεν έχει γίνει ακόμη έλεγχος για ενημερώσεις.",
   "transcoding.managedFfmpeg.lastChecked": "Τελευταίος έλεγχος: {{time}}.",
   "transcoding.managedFfmpeg.check": "Έλεγχος για ενημερώσεις",
   "transcoding.managedFfmpeg.outdated":
@@ -17332,6 +17336,7 @@ const el: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "Άγνωστο",
   "transcoding.workers.status.REVOKED": "Ανακλήθηκε",
   "transcoding.workers.status.AWAITING_ENROLMENT": "Αναμονή σύνδεσης",
+  "transcoding.workers.approvedWaiting": "Εγκρίθηκε, αναμονή σύνδεσης",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "Το διακριτικό έληξε",
   "transcoding.workers.status.NEVER_CONNECTED":
     "Συνδέθηκε, δεν έχει αναφερθεί ακόμα",

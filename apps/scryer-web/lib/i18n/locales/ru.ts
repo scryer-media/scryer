@@ -3321,6 +3321,8 @@ const ru: LocaleDictionary = {
   "settings.sub.profileEdit": "Изменить профиль",
   "settings.sub.profileDefaultBadge": "По умолчанию",
   "settings.sub.profileNoLanguages": "Нет языков",
+  "settings.sub.profileNoLanguagesHelp":
+    "Профиль без языков не требует субтитров.",
   "settings.sub.libraryProfiles": "Профили библиотек",
   "settings.sub.libraryProfileLabel": "Профиль для {{library}}",
   "settings.sub.profileAudioCondition": "Условие по звуку",
@@ -16423,6 +16425,7 @@ const ru: LocaleDictionary = {
   "transcoding.managedFfmpeg.installed": "Установлен: {{version}}",
   "transcoding.managedFfmpeg.updateAvailable": "Доступна версия {{version}}.",
   "transcoding.managedFfmpeg.upToDate": "Обновлений нет.",
+  "transcoding.managedFfmpeg.notChecked": "Обновления ещё не проверялись.",
   "transcoding.managedFfmpeg.lastChecked": "Последняя проверка: {{time}}.",
   "transcoding.managedFfmpeg.check": "Проверить обновления",
   "transcoding.managedFfmpeg.outdated":
@@ -17119,6 +17122,7 @@ const ru: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "Неизвестно",
   "transcoding.workers.status.REVOKED": "Отозван",
   "transcoding.workers.status.AWAITING_ENROLMENT": "Ожидает подключения",
+  "transcoding.workers.approvedWaiting": "Одобрен, ожидает подключения",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "Токен истёк",
   "transcoding.workers.status.NEVER_CONNECTED":
     "Подключён, ещё не выходил на связь",

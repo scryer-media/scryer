@@ -1251,6 +1251,11 @@ async fn process_tracked_download_snapshot(
 ) {
     let cycle_started_at = Instant::now();
 
+    let listed = items
+        .iter()
+        .map(download_queue_item_source_identity)
+        .collect::<Vec<_>>();
+    crate::download_handoff::link_handed_off_submissions(app, &listed).await;
     enrich_download_queue_items_from_submissions_with_original_identities(
         app, &mut items, None, enrichment,
     )

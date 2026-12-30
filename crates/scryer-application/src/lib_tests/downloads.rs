@@ -13,6 +13,8 @@ pub(crate) struct RecordingDownloadRegistry {
     terminal: Arc<Mutex<HashSet<scryer_domain::download_identity::DownloadId>>>,
     reconcile_candidates: Arc<Mutex<Vec<DownloadClientBindingRecord>>>,
     failing_bindings: Arc<Mutex<HashSet<ClientJobLocator>>>,
+    /// Submissions listed as never observed while their binding is active.
+    waiting_submissions: Mutex<Vec<ClientJobLocator>>,
     failing_ends: Arc<Mutex<HashSet<scryer_domain::download_identity::DownloadId>>>,
     strict_conflicts: bool,
     pub(crate) ended_binding_reads: std::sync::atomic::AtomicUsize,
@@ -298,6 +300,32 @@ impl DownloadRegistryRepository for RecordingDownloadRegistry {
             ended.insert(*id);
         }
         Ok(())
+    }
+
+    async fn list_never_observed_submission_bindings(
+        &self,
+        _created_before: chrono::DateTime<Utc>,
+    ) -> AppResult<Vec<DownloadClientBindingRecord>> {
+        let mut waiting = Vec::new();
+        for locator in self.waiting_submissions.lock().await.iter() {
+            waiting.extend(self.find_active_binding_by_locator(locator).await?);
+        }
+        Ok(waiting)
+    }
+
+    async fn move_submission_binding(
+        &self,
+        id: &scryer_domain::download_identity::DownloadId,
+        submitted: &ClientJobLocator,
+        listed: &ClientJobLocator,
+    ) -> AppResult<bool> {
+        let mut rows = self.rows.lock().await;
+        if rows.contains_key(listed) || rows.get(submitted) != Some(id) {
+            return Ok(false);
+        }
+        rows.remove(submitted);
+        rows.insert(listed.clone(), *id);
+        Ok(true)
     }
 
     async fn touch_observations(
@@ -24752,6 +24780,130 @@ async fn a_stored_import_blocked_download_is_released_after_a_restart() {
     assert_eq!(reads(), 2);
     list_client_without_the_job(&fixture, tracker, true).await;
     assert_eq!(reads(), 2, "and stops again once it found nothing");
+}
+
+/// A Usenet Blackhole grab is recorded under the NZB file it wrote and listed
+/// under its watch folder path.
+#[tokio::test]
+async fn a_usenet_blackhole_grab_is_found_by_its_finished_download() {
+    assert_blackhole_grabs_find_their_downloads("usenet-blackhole", "nzb", "nzb").await;
+}
+
+/// A Torrent Blackhole grab is recorded under the torrent file it wrote, or
+/// the magnet file.
+#[tokio::test]
+async fn a_torrent_blackhole_grab_is_found_by_its_finished_download() {
+    assert_blackhole_grabs_find_their_downloads("torrent-blackhole", "torrent", "magnet").await;
+}
+
+/// The finished folder, or single video, named after the written file is that
+/// grab's job; one with another name, one two grabs wait for, one on another
+/// client, and one written with an unknown extension are not.
+async fn assert_blackhole_grabs_find_their_downloads(
+    client_type: &str,
+    written: &str,
+    also_written: &str,
+) {
+    let (base_app, user) = bootstrap();
+    let registry = Arc::new(RecordingDownloadRegistry::default());
+    let app =
+        base_app.with_test_overrides(|services| services.with_download_registry(registry.clone()));
+    let on = |client: &str, item: &str| ClientJobLocator::new(Some(client), client_type, item);
+    let mut grabs = Vec::new();
+    for (client, path) in [
+        (
+            "blackhole-1",
+            format!("/drop/Paper.Lantern.2024.1080p.WEB-DL.{written}"),
+        ),
+        (
+            "blackhole-1",
+            format!("/drop/Glass.Harbor.2023.1080p.WEB-DL.{also_written}"),
+        ),
+        (
+            "blackhole-1",
+            format!("/drop/Quiet.Meadow.2022.1080p.WEB-DL.{written}"),
+        ),
+        (
+            "blackhole-1",
+            format!("/drop/Twin.Rivers.2021.1080p.WEB-DL.{written}"),
+        ),
+        (
+            "blackhole-1",
+            format!("/other/Twin.Rivers.2021.1080p.WEB-DL.{also_written}"),
+        ),
+        (
+            "blackhole-1",
+            "/drop/Amber.Field.2020.1080p.WEB-DL.link".to_string(),
+        ),
+    ] {
+        let id = scryer_domain::download_identity::DownloadId::new();
+        registry.bind(on(client, &path), id).await;
+        registry
+            .waiting_submissions
+            .lock()
+            .await
+            .push(on(client, &path));
+        grabs.push(id);
+    }
+    let listed = |client: &str, path: &str| {
+        let mut item = queue_history_fixture_item(path, DownloadQueueState::Downloading, 0);
+        item.client_id = client.to_string();
+        item.client_type = client_type.to_string();
+        item
+    };
+    let folder = "/watch/paper.lantern.2024.1080p.WEB-DL";
+    let video = "/watch/Glass.Harbor.2023.1080p.WEB-DL.mkv";
+    let longer = "/watch/Quiet.Meadow.2022.1080p.WEB-DL.Extras";
+    let twin = "/watch/Twin.Rivers.2021.1080p.WEB-DL";
+    let unknown = "/watch/Amber.Field.2020.1080p.WEB-DL";
+    let elsewhere = "/watch/Quiet.Meadow.2022.1080p.WEB-DL";
+
+    let tracker = crate::app_usecase_integration::run_full_listing_for_tests(
+        &app,
+        &user,
+        crate::tracked_downloads::TrackedDownloadService::new(),
+        vec![
+            listed("blackhole-1", folder),
+            listed("blackhole-1", video),
+            listed("blackhole-1", longer),
+            listed("blackhole-1", twin),
+            listed("blackhole-1", unknown),
+            listed("blackhole-2", elsewhere),
+        ],
+        &HashSet::new(),
+    )
+    .await;
+
+    for (path, grab) in [(folder, grabs[0]), (video, grabs[1])] {
+        assert_eq!(
+            registry.download_id_for(&on("blackhole-1", path)).await,
+            Some(grab),
+            "{path}"
+        );
+        let tracked = tracker
+            .get_by_download_id(grab)
+            .expect("the grab is tracked");
+        assert_eq!(tracked.client_item.download_client_item_id, path);
+    }
+    for grab in &grabs[2..] {
+        assert!(tracker.get_by_download_id(*grab).is_none());
+    }
+
+    // The history read resolves finished jobs before the listing is processed.
+    let resolution = crate::download_identity::resolve_observed_client_job(
+        &app,
+        ObservedClientJob {
+            locator: on("blackhole-1", "/watch/Quiet.Meadow.2022.1080p.WEB-DL"),
+            wire_token: None,
+            observed_name: None,
+            observed_at: Utc::now(),
+        },
+    )
+    .await;
+    assert_eq!(
+        resolution,
+        crate::download_identity::ObservedClientJobResolution::Resolved(grabs[2])
+    );
 }
 
 /// A job folder beside another, so its parent still lists an entry once the

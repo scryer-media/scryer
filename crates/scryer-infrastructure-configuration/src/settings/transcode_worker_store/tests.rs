@@ -58,6 +58,7 @@ fn worker(id: &str, name: &str) -> TranscodeWorker {
         name: name.to_string(),
         enrolment: WorkerEnrolment::Awaiting,
         enrolment_expires_at: Some(at + ENROLMENT_TOKEN_LIFETIME),
+        approved: false,
         public_key: None,
         created_at: at,
         revoked_at: None,
@@ -356,6 +357,24 @@ async fn a_token_bound_to_a_key_enrols_that_key_only() {
         )
         .await
         .expect("created");
+    store
+        .create(worker("w2", "Two"), "hash-2".to_string())
+        .await
+        .expect("created");
+    let approved = async || {
+        store
+            .list()
+            .await
+            .expect("listed")
+            .into_iter()
+            .map(|worker| (worker.id, worker.approved))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        approved().await,
+        [("w1".to_string(), true), ("w2".to_string(), false)],
+        "only the worker approved by its key waits as approved"
+    );
     let now = at(2, 6);
     assert_eq!(
         store
@@ -370,6 +389,11 @@ async fn a_token_bound_to_a_key_enrols_that_key_only() {
             .await
             .expect("enrolled"),
         WorkerEnrolOutcome::Enrolled("w1".to_string())
+    );
+    assert_eq!(
+        approved().await,
+        [("w1".to_string(), false), ("w2".to_string(), false)],
+        "an enrolled worker no longer waits"
     );
 }
 

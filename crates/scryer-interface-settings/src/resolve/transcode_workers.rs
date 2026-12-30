@@ -113,6 +113,7 @@ impl From<app_workers::TranscodeWorkerView> for TranscodeWorkerPayload {
             standing: value.standing.into(),
             created_at: worker.created_at,
             enrolment_expires_at: worker.enrolment_expires_at,
+            approved: worker.approved,
             revoked_at: worker.revoked_at,
             last_seen_at: worker.last_heartbeat_at,
             connected: value.connected,

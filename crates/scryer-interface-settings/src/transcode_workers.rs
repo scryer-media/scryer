@@ -198,6 +198,9 @@ pub struct TranscodeWorkerPayload {
     pub(crate) created_at: chrono::DateTime<chrono::Utc>,
     /// When its enrolment token stops working; null once enrolled.
     pub(crate) enrolment_expires_at: Option<chrono::DateTime<chrono::Utc>>,
+    /// Whether it was approved by the code it showed and has not connected
+    /// yet.
+    pub(crate) approved: bool,
     /// When it was revoked.
     pub(crate) revoked_at: Option<chrono::DateTime<chrono::Utc>>,
     /// When it last checked in or sent a heartbeat.

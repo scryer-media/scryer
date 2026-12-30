@@ -230,6 +230,7 @@ impl AppUseCase {
             name: executor_id.to_string(),
             enrolment: WorkerEnrolment::Awaiting,
             enrolment_expires_at: Some(expires),
+            approved: false,
             public_key: None,
             created_at: now,
             revoked_at: None,

@@ -9336,6 +9336,8 @@ const nl: LocaleDictionary = {
   "settings.sub.profileEdit": "Profiel bewerken",
   "settings.sub.profileDefaultBadge": "Standaard",
   "settings.sub.profileNoLanguages": "Geen talen",
+  "settings.sub.profileNoLanguagesHelp":
+    "Een profiel zonder talen wil geen ondertitels.",
   "settings.sub.libraryProfiles": "Bibliotheekprofielen",
   "settings.sub.libraryProfileLabel": "Profiel voor {{library}}",
   "settings.sub.profileAudioCondition": "Audiovoorwaarde",
@@ -16321,6 +16323,7 @@ const nl: LocaleDictionary = {
   "transcoding.managedFfmpeg.updateAvailable":
     "Versie {{version}} is beschikbaar.",
   "transcoding.managedFfmpeg.upToDate": "Up-to-date.",
+  "transcoding.managedFfmpeg.notChecked": "Nog niet op updates gecontroleerd.",
   "transcoding.managedFfmpeg.lastChecked": "Laatst gecontroleerd: {{time}}.",
   "transcoding.managedFfmpeg.check": "Controleren op updates",
   "transcoding.managedFfmpeg.outdated":
@@ -17019,6 +17022,7 @@ const nl: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "Onbekend",
   "transcoding.workers.status.REVOKED": "Ingetrokken",
   "transcoding.workers.status.AWAITING_ENROLMENT": "Wacht op verbinding",
+  "transcoding.workers.approvedWaiting": "Goedgekeurd, wacht op verbinding",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "Token verlopen",
   "transcoding.workers.status.NEVER_CONNECTED": "Verbonden, nog niet gemeld",
   "transcoding.workers.status.SEEN": "Gemeld",

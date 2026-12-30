@@ -9405,6 +9405,8 @@ const sv: LocaleDictionary = {
   "settings.sub.profileEdit": "Redigera profil",
   "settings.sub.profileDefaultBadge": "Standard",
   "settings.sub.profileNoLanguages": "Inga språk",
+  "settings.sub.profileNoLanguagesHelp":
+    "En profil utan språk vill inte ha några undertexter.",
   "settings.sub.libraryProfiles": "Biblioteksprofiler",
   "settings.sub.libraryProfileLabel": "Profil för {{library}}",
   "settings.sub.profileAudioCondition": "Ljudvillkor",
@@ -16307,6 +16309,7 @@ const sv: LocaleDictionary = {
   "transcoding.managedFfmpeg.updateAvailable":
     "Version {{version}} är tillgänglig.",
   "transcoding.managedFfmpeg.upToDate": "Aktuell.",
+  "transcoding.managedFfmpeg.notChecked": "Inga uppdateringar har sökts ännu.",
   "transcoding.managedFfmpeg.lastChecked": "Senast kontrollerad {{time}}.",
   "transcoding.managedFfmpeg.check": "Sök efter uppdateringar",
   "transcoding.managedFfmpeg.outdated":
@@ -16995,6 +16998,7 @@ const sv: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "Okänt",
   "transcoding.workers.status.REVOKED": "Återkallad",
   "transcoding.workers.status.AWAITING_ENROLMENT": "Väntar på anslutning",
+  "transcoding.workers.approvedWaiting": "Godkänd, väntar på att den ansluter",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "Token har gått ut",
   "transcoding.workers.status.NEVER_CONNECTED": "Ansluten, inte incheckad än",
   "transcoding.workers.status.SEEN": "Incheckad",

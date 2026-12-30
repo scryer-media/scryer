@@ -6147,6 +6147,8 @@ const cs: LocaleDictionary = {
   "settings.sub.profileEdit": "Upravit profil",
   "settings.sub.profileDefaultBadge": "Výchozí",
   "settings.sub.profileNoLanguages": "Žádné jazyky",
+  "settings.sub.profileNoLanguagesHelp":
+    "Profil bez jazyků nechce žádné titulky.",
   "settings.sub.libraryProfiles": "Profily knihoven",
   "settings.sub.libraryProfileLabel": "Profil pro {{library}}",
   "settings.sub.profileAudioCondition": "Podmínka zvuku",
@@ -16059,6 +16061,8 @@ const cs: LocaleDictionary = {
   "transcoding.managedFfmpeg.updateAvailable":
     "Je k dispozici verze {{version}}.",
   "transcoding.managedFfmpeg.upToDate": "Aktuální.",
+  "transcoding.managedFfmpeg.notChecked":
+    "Aktualizace zatím nebyly zkontrolovány.",
   "transcoding.managedFfmpeg.lastChecked": "Naposledy zkontrolováno: {{time}}.",
   "transcoding.managedFfmpeg.check": "Zkontrolovat aktualizace",
   "transcoding.managedFfmpeg.outdated":
@@ -16747,6 +16751,7 @@ const cs: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "Neznámé",
   "transcoding.workers.status.REVOKED": "Odvolán",
   "transcoding.workers.status.AWAITING_ENROLMENT": "Čeká na připojení",
+  "transcoding.workers.approvedWaiting": "Schváleno, čeká se na připojení",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "Token vypršel",
   "transcoding.workers.status.NEVER_CONNECTED": "Připojen, zatím se nehlásil",
   "transcoding.workers.status.SEEN": "Hlásí se",

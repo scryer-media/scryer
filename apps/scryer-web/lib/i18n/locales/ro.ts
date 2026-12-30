@@ -9564,6 +9564,8 @@ const ro: LocaleDictionary = {
   "settings.sub.profileEdit": "Editează profilul",
   "settings.sub.profileDefaultBadge": "Implicit",
   "settings.sub.profileNoLanguages": "Nicio limbă",
+  "settings.sub.profileNoLanguagesHelp":
+    "Un profil fără limbi nu cere subtitrări.",
   "settings.sub.libraryProfiles": "Profilurile bibliotecilor",
   "settings.sub.libraryProfileLabel": "Profil pentru {{library}}",
   "settings.sub.profileAudioCondition": "Condiție audio",
@@ -16576,6 +16578,8 @@ const ro: LocaleDictionary = {
   "transcoding.managedFfmpeg.updateAvailable":
     "Versiunea {{version}} este disponibilă.",
   "transcoding.managedFfmpeg.upToDate": "La zi.",
+  "transcoding.managedFfmpeg.notChecked":
+    "Actualizările nu au fost verificate încă.",
   "transcoding.managedFfmpeg.lastChecked": "Ultima verificare: {{time}}.",
   "transcoding.managedFfmpeg.check": "Caută actualizări",
   "transcoding.managedFfmpeg.outdated":
@@ -17275,6 +17279,7 @@ const ro: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "Necunoscut",
   "transcoding.workers.status.REVOKED": "Revocat",
   "transcoding.workers.status.AWAITING_ENROLMENT": "Așteaptă conectarea",
+  "transcoding.workers.approvedWaiting": "Aprobat, se așteaptă conectarea",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "Token expirat",
   "transcoding.workers.status.NEVER_CONNECTED": "Conectat, încă neraportat",
   "transcoding.workers.status.SEEN": "Raportat",

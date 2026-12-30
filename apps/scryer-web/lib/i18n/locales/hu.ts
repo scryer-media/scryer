@@ -9430,6 +9430,8 @@ const hu: LocaleDictionary = {
   "settings.sub.profileEdit": "Profil szerkesztése",
   "settings.sub.profileDefaultBadge": "Alapértelmezett",
   "settings.sub.profileNoLanguages": "Nincs nyelv",
+  "settings.sub.profileNoLanguagesHelp":
+    "A nyelv nélküli profil nem kér feliratot.",
   "settings.sub.libraryProfiles": "Könyvtárprofilok",
   "settings.sub.libraryProfileLabel": "Profil ehhez: {{library}}",
   "settings.sub.profileAudioCondition": "Hangfeltétel",
@@ -16282,6 +16284,8 @@ const hu: LocaleDictionary = {
   "transcoding.managedFfmpeg.updateAvailable":
     "Elérhető a(z) {{version}} verzió.",
   "transcoding.managedFfmpeg.upToDate": "Naprakész.",
+  "transcoding.managedFfmpeg.notChecked":
+    "A frissítések még nem voltak ellenőrizve.",
   "transcoding.managedFfmpeg.lastChecked": "Utoljára ellenőrizve: {{time}}.",
   "transcoding.managedFfmpeg.check": "Frissítések keresése",
   "transcoding.managedFfmpeg.outdated":
@@ -16980,6 +16984,7 @@ const hu: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "Ismeretlen",
   "transcoding.workers.status.REVOKED": "Visszavonva",
   "transcoding.workers.status.AWAITING_ENROLMENT": "Csatlakozásra vár",
+  "transcoding.workers.approvedWaiting": "Jóváhagyva, csatlakozásra vár",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "A token lejárt",
   "transcoding.workers.status.NEVER_CONNECTED":
     "Csatlakozva, még nem jelentkezett be",

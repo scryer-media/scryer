@@ -9399,6 +9399,8 @@ const nb: LocaleDictionary = {
   "settings.sub.profileEdit": "Rediger profil",
   "settings.sub.profileDefaultBadge": "Standard",
   "settings.sub.profileNoLanguages": "Ingen språk",
+  "settings.sub.profileNoLanguagesHelp":
+    "En profil uten språk ønsker ingen undertekster.",
   "settings.sub.libraryProfiles": "Bibliotekprofiler",
   "settings.sub.libraryProfileLabel": "Profil for {{library}}",
   "settings.sub.profileAudioCondition": "Lydbetingelse",
@@ -16277,6 +16279,8 @@ const nb: LocaleDictionary = {
   "transcoding.managedFfmpeg.updateAvailable":
     "Versjon {{version}} er tilgjengelig.",
   "transcoding.managedFfmpeg.upToDate": "Oppdatert.",
+  "transcoding.managedFfmpeg.notChecked":
+    "Det er ikke sett etter oppdateringer ennå.",
   "transcoding.managedFfmpeg.lastChecked": "Sist sjekket {{time}}.",
   "transcoding.managedFfmpeg.check": "Se etter oppdateringer",
   "transcoding.managedFfmpeg.outdated":
@@ -16965,6 +16969,8 @@ const nb: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "Ukjent",
   "transcoding.workers.status.REVOKED": "Tilbakekalt",
   "transcoding.workers.status.AWAITING_ENROLMENT": "Venter på tilkobling",
+  "transcoding.workers.approvedWaiting":
+    "Godkjent, venter på at den kobler til",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "Tokenet er utløpt",
   "transcoding.workers.status.NEVER_CONNECTED":
     "Tilkoblet, ikke meldt seg ennå",

@@ -50,7 +50,6 @@ import {
   moveSubtitleProfileItem,
   subtitleProfileItemKeys,
 } from "@/lib/utils/subtitle-profile-items";
-import { subtitleProfileCanSave } from "@/lib/utils/subtitle-profile";
 
 const ROW_CLASS =
   "flex flex-col gap-2 rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2 sm:flex-row sm:items-center sm:justify-between";
@@ -437,6 +436,14 @@ export function SubtitleProfileEditorDialog({
               modal
               triggerId="settings-subtitle-profile-languages"
             />
+            {draft.items.length === 0 ? (
+              <p
+                id="settings-subtitle-profile-no-languages"
+                className={cn("text-xs", MUTED_CLASS)}
+              >
+                {t("settings.sub.profileNoLanguagesHelp")}
+              </p>
+            ) : null}
             {draft.items.map((item, index) => (
               <div
                 key={itemKeys[index]}
@@ -457,7 +464,9 @@ export function SubtitleProfileEditorDialog({
                         label={`${t("label.moveUp")}: ${itemLabel(item, t("settings.sub.forcedRow"))}`}
                         disabled={index === 0}
                         onClick={() =>
-                          update(moveSubtitleProfileItem(draft, index, index - 1))
+                          update(
+                            moveSubtitleProfileItem(draft, index, index - 1),
+                          )
                         }
                       >
                         <ArrowUp className="h-3.5 w-3.5" />
@@ -471,7 +480,9 @@ export function SubtitleProfileEditorDialog({
                         label={`${t("label.moveDown")}: ${itemLabel(item, t("settings.sub.forcedRow"))}`}
                         disabled={index === draft.items.length - 1}
                         onClick={() =>
-                          update(moveSubtitleProfileItem(draft, index, index + 1))
+                          update(
+                            moveSubtitleProfileItem(draft, index, index + 1),
+                          )
                         }
                       >
                         <ArrowDown className="h-3.5 w-3.5" />
@@ -608,7 +619,7 @@ export function SubtitleProfileEditorDialog({
             id="settings-subtitle-profile-save"
             type="button"
             onClick={onSave}
-            disabled={saving || !subtitleProfileCanSave(draft)}
+            disabled={saving || draft.name.trim().length === 0}
           >
             {saving ? t("label.saving") : t("label.save")}
           </Button>

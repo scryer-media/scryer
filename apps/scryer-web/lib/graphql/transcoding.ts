@@ -261,6 +261,8 @@ export type TranscodeWorker = {
   status: TranscodeWorkerStatus;
   standing: TranscodeWorkerStanding;
   enrolmentExpiresAt: string | null;
+  /** Approved by the code it showed, and not connected yet. */
+  approved: boolean;
   lastSeenAt: string | null;
   workerVersion: string | null;
   /** The worker link version agreed with it when it last connected. */
@@ -459,6 +461,7 @@ export const TRANSCODE_WORKER_FIELDS = `
     status
     standing
     enrolmentExpiresAt
+    approved
     lastSeenAt
     workerVersion
     protocolVersion

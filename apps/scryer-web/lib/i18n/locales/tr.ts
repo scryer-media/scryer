@@ -9236,6 +9236,8 @@ const tr: LocaleDictionary = {
   "settings.sub.profileEdit": "Profili düzenle",
   "settings.sub.profileDefaultBadge": "Varsayılan",
   "settings.sub.profileNoLanguages": "Dil yok",
+  "settings.sub.profileNoLanguagesHelp":
+    "Dili olmayan bir profil altyazı istemez.",
   "settings.sub.libraryProfiles": "Kitaplık profilleri",
   "settings.sub.libraryProfileLabel": "{{library}} için profil",
   "settings.sub.profileAudioCondition": "Ses koşulu",
@@ -16000,6 +16002,7 @@ const tr: LocaleDictionary = {
   "transcoding.managedFfmpeg.updateAvailable":
     "{{version}} sürümü kullanılabilir.",
   "transcoding.managedFfmpeg.upToDate": "Güncel.",
+  "transcoding.managedFfmpeg.notChecked": "Güncellemeler henüz denetlenmedi.",
   "transcoding.managedFfmpeg.lastChecked": "Son denetim: {{time}}.",
   "transcoding.managedFfmpeg.check": "Güncellemeleri denetle",
   "transcoding.managedFfmpeg.outdated":
@@ -16685,6 +16688,7 @@ const tr: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "Bilinmiyor",
   "transcoding.workers.status.REVOKED": "İptal edildi",
   "transcoding.workers.status.AWAITING_ENROLMENT": "Bağlanmayı bekliyor",
+  "transcoding.workers.approvedWaiting": "Onaylandı, bağlanması bekleniyor",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "Belirtecin süresi doldu",
   "transcoding.workers.status.NEVER_CONNECTED":
     "Bağlandı, henüz bildirim yapmadı",

@@ -16,6 +16,7 @@ import {
   transcodeLocalSwitchConfirm,
   transcodeLocalSwitchDisabled,
   transcodeLocalUnavailableKey,
+  transcodeLocalUpdateKey,
   transcodeLocalWorkerShown,
 } from "./transcode-local.ts";
 
@@ -186,4 +187,20 @@ test("nothing of the last worker shows while none is installed", () => {
     restartingAt: null,
   });
   assert.deepEqual(transcodeLocalWorkerShown(status, true), status);
+});
+
+test("a tool is up to date only once a lookup has succeeded", () => {
+  assert.equal(
+    transcodeLocalUpdateKey(tool()),
+    "transcoding.managedFfmpeg.notChecked",
+  );
+  const lastCheckedAt = "2026-01-01T00:00:00Z";
+  assert.equal(
+    transcodeLocalUpdateKey(tool({ lastCheckedAt })),
+    "transcoding.managedFfmpeg.upToDate",
+  );
+  assert.equal(
+    transcodeLocalUpdateKey(tool({ lastCheckedAt, updateVersion: "1.1.0" })),
+    "transcoding.managedFfmpeg.updateAvailable",
+  );
 });

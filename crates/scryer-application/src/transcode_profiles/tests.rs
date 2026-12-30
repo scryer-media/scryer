@@ -556,6 +556,7 @@ fn machine(
         name: format!("{id} name"),
         enrolment: WorkerEnrolment::Enrolled,
         enrolment_expires_at: None,
+        approved: false,
         public_key: None,
         created_at: chrono::Utc::now(),
         revoked_at: None,

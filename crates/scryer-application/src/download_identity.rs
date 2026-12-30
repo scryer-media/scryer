@@ -677,6 +677,25 @@ pub(crate) async fn resolve_observed_client_job(
     let client_type = observation.locator.client_type.as_str();
     let native_item_id = observation.locator.item_id.as_str();
 
+    // Resolving an unknown job adopts it as a stranger's, so a grab waiting
+    // for this one is given it first.
+    if crate::download_handoff::is_handed_off(&observation.locator)
+        && matches!(
+            app.services
+                .workflow
+                .download_registry
+                .find_active_binding_by_locator(&observation.locator)
+                .await,
+            Ok(None)
+        )
+    {
+        crate::download_handoff::link_handed_off_submissions(
+            app,
+            std::slice::from_ref(&observation.locator),
+        )
+        .await;
+    }
+
     let mut resolution = app
         .services
         .workflow

@@ -9393,6 +9393,8 @@ const uk: LocaleDictionary = {
   "settings.sub.profileEdit": "Редагувати профіль",
   "settings.sub.profileDefaultBadge": "Типовий",
   "settings.sub.profileNoLanguages": "Немає мов",
+  "settings.sub.profileNoLanguagesHelp":
+    "Профіль без мов не потребує субтитрів.",
   "settings.sub.libraryProfiles": "Профілі бібліотек",
   "settings.sub.libraryProfileLabel": "Профіль для {{library}}",
   "settings.sub.profileAudioCondition": "Умова звуку",
@@ -16291,6 +16293,7 @@ const uk: LocaleDictionary = {
   "transcoding.managedFfmpeg.installed": "Установлено: {{version}}",
   "transcoding.managedFfmpeg.updateAvailable": "Доступна версія {{version}}.",
   "transcoding.managedFfmpeg.upToDate": "Актуальна версія.",
+  "transcoding.managedFfmpeg.notChecked": "Оновлення ще не перевірялися.",
   "transcoding.managedFfmpeg.lastChecked": "Востаннє перевірено {{time}}.",
   "transcoding.managedFfmpeg.check": "Перевірити оновлення",
   "transcoding.managedFfmpeg.outdated":
@@ -16983,6 +16986,7 @@ const uk: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "Невідомо",
   "transcoding.workers.status.REVOKED": "Відкликано",
   "transcoding.workers.status.AWAITING_ENROLMENT": "Очікує підключення",
+  "transcoding.workers.approvedWaiting": "Схвалено, очікує підключення",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "Токен сплив",
   "transcoding.workers.status.NEVER_CONNECTED": "Підключено, ще не відзвітував",
   "transcoding.workers.status.SEEN": "Відзвітував",

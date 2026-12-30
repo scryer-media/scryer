@@ -9490,6 +9490,8 @@ const es: LocaleDictionary = {
   "settings.sub.profileEdit": "Editar perfil",
   "settings.sub.profileDefaultBadge": "Predeterminado",
   "settings.sub.profileNoLanguages": "Sin idiomas",
+  "settings.sub.profileNoLanguagesHelp":
+    "Un perfil sin idiomas no pide subtítulos.",
   "settings.sub.libraryProfiles": "Perfiles de biblioteca",
   "settings.sub.libraryProfileLabel": "Perfil para {{library}}",
   "settings.sub.profileAudioCondition": "Condición de audio",
@@ -16529,6 +16531,8 @@ const es: LocaleDictionary = {
   "transcoding.managedFfmpeg.updateAvailable":
     "La versión {{version}} está disponible.",
   "transcoding.managedFfmpeg.upToDate": "Actualizado.",
+  "transcoding.managedFfmpeg.notChecked":
+    "Aún no se han buscado actualizaciones.",
   "transcoding.managedFfmpeg.lastChecked": "Última comprobación: {{time}}.",
   "transcoding.managedFfmpeg.check": "Buscar actualizaciones",
   "transcoding.managedFfmpeg.outdated":
@@ -17230,6 +17234,7 @@ const es: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "Desconocido",
   "transcoding.workers.status.REVOKED": "Revocado",
   "transcoding.workers.status.AWAITING_ENROLMENT": "Esperando conexión",
+  "transcoding.workers.approvedWaiting": "Aprobado, esperando a que se conecte",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "Token caducado",
   "transcoding.workers.status.NEVER_CONNECTED":
     "Conectado, aún no se ha reportado",

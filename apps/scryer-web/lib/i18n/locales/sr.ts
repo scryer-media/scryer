@@ -9386,6 +9386,7 @@ const sr: LocaleDictionary = {
   "settings.sub.profileEdit": "Уреди профил",
   "settings.sub.profileDefaultBadge": "Подразумевани",
   "settings.sub.profileNoLanguages": "Нема језика",
+  "settings.sub.profileNoLanguagesHelp": "Профил без језика не тражи титлове.",
   "settings.sub.libraryProfiles": "Профили библиотека",
   "settings.sub.libraryProfileLabel": "Профил за {{library}}",
   "settings.sub.profileAudioCondition": "Услов звука",
@@ -16275,6 +16276,7 @@ const sr: LocaleDictionary = {
   "transcoding.managedFfmpeg.updateAvailable":
     "Доступна је верзија {{version}}.",
   "transcoding.managedFfmpeg.upToDate": "Ажурно.",
+  "transcoding.managedFfmpeg.notChecked": "Ажурирања још нису проверена.",
   "transcoding.managedFfmpeg.lastChecked": "Последња провера: {{time}}.",
   "transcoding.managedFfmpeg.check": "Провери ажурирања",
   "transcoding.managedFfmpeg.outdated":
@@ -16961,6 +16963,7 @@ const sr: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "Непознато",
   "transcoding.workers.status.REVOKED": "Опозван",
   "transcoding.workers.status.AWAITING_ENROLMENT": "Чека повезивање",
+  "transcoding.workers.approvedWaiting": "Одобрен, чека повезивање",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "Токен је истекао",
   "transcoding.workers.status.NEVER_CONNECTED": "Повезан, још се није јавио",
   "transcoding.workers.status.SEEN": "Јавио се",

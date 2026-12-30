@@ -149,6 +149,15 @@ export function transcodeWorkerStatus(
         text: t("transcoding.workers.status.ENROLMENT_EXPIRED"),
         tone: "warn",
       };
+    case "AWAITING_ENROLMENT":
+      return {
+        text: t(
+          worker.approved
+            ? "transcoding.workers.approvedWaiting"
+            : "transcoding.workers.status.AWAITING_ENROLMENT",
+        ),
+        tone: "muted",
+      };
     default:
       return {
         text: t(`transcoding.workers.status.${worker.status}`),

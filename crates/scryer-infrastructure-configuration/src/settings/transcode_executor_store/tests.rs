@@ -84,6 +84,7 @@ fn worker(id: &str) -> scryer_application::transcoding::workers::TranscodeWorker
         name: "Worker".to_string(),
         enrolment: scryer_application::transcoding::workers::WorkerEnrolment::Awaiting,
         enrolment_expires_at: Some(worker_at),
+        approved: false,
         public_key: None,
         created_at: worker_at,
         revoked_at: None,

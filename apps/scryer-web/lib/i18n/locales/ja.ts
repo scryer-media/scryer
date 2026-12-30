@@ -9373,6 +9373,8 @@ const ja: LocaleDictionary = {
   "settings.sub.profileEdit": "プロファイルを編集",
   "settings.sub.profileDefaultBadge": "既定",
   "settings.sub.profileNoLanguages": "言語なし",
+  "settings.sub.profileNoLanguagesHelp":
+    "言語のないプロファイルでは字幕を取得しません。",
   "settings.sub.libraryProfiles": "ライブラリのプロファイル",
   "settings.sub.libraryProfileLabel": "{{library}} のプロファイル",
   "settings.sub.profileAudioCondition": "音声の条件",
@@ -16257,6 +16259,7 @@ const ja: LocaleDictionary = {
   "transcoding.managedFfmpeg.updateAvailable":
     "バージョン {{version}} が利用できます。",
   "transcoding.managedFfmpeg.upToDate": "最新です。",
+  "transcoding.managedFfmpeg.notChecked": "更新はまだ確認されていません。",
   "transcoding.managedFfmpeg.lastChecked": "最終確認: {{time}}。",
   "transcoding.managedFfmpeg.check": "アップデートを確認",
   "transcoding.managedFfmpeg.outdated":
@@ -16950,6 +16953,7 @@ const ja: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "不明",
   "transcoding.workers.status.REVOKED": "失効済み",
   "transcoding.workers.status.AWAITING_ENROLMENT": "接続待ち",
+  "transcoding.workers.approvedWaiting": "承認済み、接続待ち",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "トークン期限切れ",
   "transcoding.workers.status.NEVER_CONNECTED": "接続済み、まだ応答なし",
   "transcoding.workers.status.SEEN": "応答あり",
