@@ -110,6 +110,11 @@ import {
 } from "@/lib/utils/media-request-filters";
 import { mediaRequestRowActions } from "@/lib/utils/media-request-actions";
 import { discoveryTargetKeys } from "@/lib/utils/discovery-target-keys";
+import { RequestLeaseFields } from "@/components/common/request-lease-fields";
+import {
+  requestEditChanges,
+  type RequestEditChanges,
+} from "@/lib/utils/request-edit";
 import { useOpenDiscoveryTitle } from "@/lib/hooks/use-open-discovery-title";
 import type { LibraryRecord, MediaRequestRecord } from "@/lib/types";
 import type {
@@ -124,6 +129,9 @@ import {
   approvalDisabledQualityProfileKeys,
   type ApprovalProfileChoice,
   clampRequestLeaseDays,
+  FOREVER_REQUEST_LEASE,
+  requestLeaseDraftFromDays,
+  type RequestLeaseDraft,
   loadedApprovalProfileChoice,
   updatedApprovalProfileChoice,
   requestApprovalPrefill,
@@ -226,7 +234,7 @@ type UpdateRequestValues = {
   requestedQualityProfileId: string;
   requestedMonitorType?: RequestMonitorType;
   requestedMonitorSelection?: MonitorSelectionDraft;
-};
+} & RequestEditChanges;
 
 type ApproveRequestValues = {
   qualityProfileId: string;
@@ -983,6 +991,11 @@ export function RequestsView({
   const [editMonitorSelection, setEditMonitorSelection] =
     React.useState<MonitorSelectionDraft>(EMPTY_MONITOR_SELECTION);
   const [editSelectionLoading, setEditSelectionLoading] = React.useState(false);
+  const [editLease, setEditLease] = React.useState<RequestLeaseDraft>(
+    FOREVER_REQUEST_LEASE,
+  );
+  const [editAudioLanguages, setEditAudioLanguages] =
+    React.useState<CatalogAudioLanguageDraft>(INHERIT_CATALOG_AUDIO_LANGUAGES);
   const editProfileOptions = React.useMemo(
     () =>
       editRequest
@@ -1163,6 +1176,11 @@ export function RequestsView({
       null)
     : null;
 
+  const editLibrary = editRequest
+    ? (libraries.find((library) => library.id === editRequest.libraryId) ??
+      null)
+    : null;
+
   const openApprovalDialog = (request: MediaRequestRecord) => {
     onLoadQualityProfileOptions();
     setApprovalRequest(request);
@@ -1231,6 +1249,13 @@ export function RequestsView({
   const openEditDialog = (request: MediaRequestRecord) => {
     onLoadQualityProfileOptions();
     setEditRequest(request);
+    setEditLease(requestLeaseDraftFromDays(request.requestedLeaseDays));
+    setEditAudioLanguages(
+      catalogAudioLanguageDraftFrom(
+        request.requestedRequiredAudioLanguages,
+        request.requestedPreferredAudioLanguages,
+      ),
+    );
   };
 
   const closeEditDialog = () => {
@@ -1250,6 +1275,7 @@ export function RequestsView({
       requestedMonitorSelection: editAdvancedSelected
         ? monitorSelectionInput(editMonitorSelection)
         : undefined,
+      ...requestEditChanges(editRequest, editLease, editAudioLanguages),
     });
     closeEditDialog();
   };
@@ -2346,33 +2372,36 @@ export function RequestsView({
           <DialogHeader>
             <DialogTitle>{t("requests.modifyTitle")}</DialogTitle>
           </DialogHeader>
-          <label className="space-y-2">
-            <span className="block text-sm font-medium text-card-foreground">
-              {t("requests.requestedQualityProfile")}
-            </span>
-            <Select
-              value={editProfileId}
-              onValueChange={setEditProfileId}
-              disabled={
-                actionRequestId !== null || editProfileOptions.length === 0
-              }
-            >
-              <SelectTrigger id="edit-media-request-quality-profile">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {editProfileOptions.map((profile) => (
-                  <SelectItem
-                    id={mediaRequestProfileOptionId("edit", profile.id)}
-                    key={profile.id}
-                    value={profile.id}
-                  >
-                    {profile.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </label>
+          {/* A choice of one is not a question worth asking. */}
+          {editProfileOptions.length === 1 ? null : (
+            <label className="space-y-2">
+              <span className="block text-sm font-medium text-card-foreground">
+                {t("requests.requestedQualityProfile")}
+              </span>
+              <Select
+                value={editProfileId}
+                onValueChange={setEditProfileId}
+                disabled={
+                  actionRequestId !== null || editProfileOptions.length === 0
+                }
+              >
+                <SelectTrigger id="edit-media-request-quality-profile">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {editProfileOptions.map((profile) => (
+                    <SelectItem
+                      id={mediaRequestProfileOptionId("edit", profile.id)}
+                      key={profile.id}
+                      value={profile.id}
+                    >
+                      {profile.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </label>
+          )}
           {editRequest && editRequest.facet !== "MOVIE" ? (
             <label className="space-y-2">
               <span className="block text-sm font-medium text-card-foreground">
@@ -2418,6 +2447,24 @@ export function RequestsView({
               idPrefix="edit-media-request"
             />
           ) : null}
+          <RequestLeaseFields
+            idPrefix="edit-media-request"
+            value={editLease}
+            onChange={setEditLease}
+            disabled={actionRequestId !== null}
+          />
+          <CatalogAudioLanguageFields
+            idPrefix="edit-media-request"
+            value={editAudioLanguages}
+            onChange={setEditAudioLanguages}
+            inheritedRequired={
+              editLibrary?.inheritedRequiredAudioLanguages ?? null
+            }
+            inheritedPreferred={
+              editLibrary?.inheritedPreferredAudioLanguages ?? null
+            }
+            disabled={actionRequestId !== null}
+          />
           <DialogFooter>
             <Button
               id="edit-media-request-cancel"
