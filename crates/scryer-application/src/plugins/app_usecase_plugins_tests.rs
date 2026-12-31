@@ -2148,6 +2148,7 @@ async fn apply_runtime_plugin_replace_removes_previous_indexer_provider_when_key
     h.app
         .apply_runtime_plugin_replace(
             &previous,
+            true,
             &next,
             make_runtime_plugin_load("example-indexer", "usenet_indexer", "example_indexer_v2"),
         )
@@ -6306,7 +6307,6 @@ async fn a_reload_holds_back_the_plugin_that_does_not_own_its_name() {
         h.app
             .plugin_blocker_for_provider("synthetic-owner")
             .await
-            .unwrap()
             .is_none(),
         "the plugin that holds the name is not reported as blocked"
     );
