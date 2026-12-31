@@ -149,7 +149,7 @@ fn locate_sources(
         // The catalog keeps a file under its root as the root is stored.
         for root in &libraries {
             if let Ok(relative) = real.strip_prefix(&root.real) {
-                spellings.insert(path_to_stored_string(&root.stored.join(relative)));
+                spellings.insert(path_to_stored_string(root.stored.join(relative)));
             }
         }
         spellings.insert(path_to_stored_string(&real));
@@ -274,7 +274,7 @@ mod tests {
         let found = locate(&[held], &library, None);
         assert!(found.keep_in_place);
         assert!(found.catalog_spellings.contains(&path_to_stored_string(
-            &library.join("Fixture Movie/Fixture Movie.mkv")
+            library.join("Fixture Movie/Fixture Movie.mkv")
         )));
     }
 
