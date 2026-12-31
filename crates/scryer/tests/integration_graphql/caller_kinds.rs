@@ -10,6 +10,7 @@ const LOGIN_REQUIRED: CallerRequestFacts = CallerRequestFacts {
     host_allows_access_without_login: false,
     trusted_local_address: false,
     device_session: false,
+    from_plugin: false,
 };
 
 const LOGIN_OFF: CallerRequestFacts = CallerRequestFacts {
@@ -17,6 +18,7 @@ const LOGIN_OFF: CallerRequestFacts = CallerRequestFacts {
     host_allows_access_without_login: true,
     trusted_local_address: false,
     device_session: false,
+    from_plugin: false,
 };
 
 #[derive(Default)]
@@ -358,6 +360,54 @@ async fn no_credential_otherwise_identifies_nobody() {
         .is_none(),
         "a host that may not skip sign-in identifies nobody"
     );
+}
+
+#[tokio::test]
+async fn a_plugin_request_needs_a_credential_of_its_own() {
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+
+    for facts in [
+        LOGIN_OFF,
+        CallerRequestFacts {
+            trusted_local_address: true,
+            ..LOGIN_REQUIRED
+        },
+        CallerRequestFacts {
+            device_session: true,
+            ..LOGIN_REQUIRED
+        },
+    ] {
+        assert!(
+            identify(&ctx, CallerCredential::None, facts)
+                .await
+                .is_some(),
+            "{facts:?} lets a person in"
+        );
+        let from_plugin = CallerRequestFacts {
+            from_plugin: true,
+            ..facts
+        };
+        assert!(
+            identify(&ctx, CallerCredential::None, from_plugin)
+                .await
+                .is_none(),
+            "{from_plugin:?} lets nobody in"
+        );
+    }
+
+    let token = ctx.app.issue_access_token(&admin).await.unwrap();
+    let caller = identify(
+        &ctx,
+        CallerCredential::Bearer(&token),
+        CallerRequestFacts {
+            from_plugin: true,
+            ..LOGIN_REQUIRED
+        },
+    )
+    .await
+    .expect("a credential still works");
+    assert_eq!(caller.kind(), CallerKind::Person);
 }
 
 const ME_STORED: &str = r#"query {

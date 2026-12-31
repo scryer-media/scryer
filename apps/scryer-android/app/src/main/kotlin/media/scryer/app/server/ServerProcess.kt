@@ -4,6 +4,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
 import media.scryer.app.core.LineReader
+import media.scryer.app.core.ServerOutput
 
 /**
  * One running server process and the threads that read it.
@@ -24,6 +25,14 @@ class ServerProcess(
 
     val alive: Boolean get() = process.isAlive
 
+    /**
+     * Whether this process has said, on its own output, that it holds its
+     * address. Until then whatever answers there may be another program.
+     */
+    @Volatile
+    var bound = false
+        private set
+
     fun start() {
         // The server reads nothing from its input.
         try {
@@ -32,8 +41,8 @@ class ServerProcess(
             // Already closed.
         }
         val readers = listOf(
-            thread("scryer-stdout") { readOutput(process.inputStream) },
-            thread("scryer-stderr") { readOutput(process.errorStream) },
+            thread("scryer-stdout") { readOutput(process.inputStream, tellsBound = true) },
+            thread("scryer-stderr") { readOutput(process.errorStream, tellsBound = false) },
         )
         thread("scryer-wait") {
             val status = waitUninterruptibly()
@@ -59,12 +68,13 @@ class ServerProcess(
         if (!exited) process.destroyForcibly()
     }
 
-    private fun readOutput(stream: InputStream) {
+    private fun readOutput(stream: InputStream, tellsBound: Boolean) {
         try {
             val reader = LineReader(stream, MAX_LINE_BYTES)
             while (true) {
                 val line = reader.next() ?: break
-                if (!line.overlong) events.onLog(line.text)
+                if (line.overlong) continue
+                if (tellsBound && ServerOutput.isBound(line.text)) bound = true else events.onLog(line.text)
             }
         } catch (_: IOException) {
             // The stream closes when the process is destroyed.

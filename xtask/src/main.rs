@@ -25,7 +25,11 @@ const BACKEND_SHUTDOWN_GRACE_PERIOD: std::time::Duration = std::time::Duration::
 const DEFAULT_SERVE_BIND: &str = "127.0.0.1:18080";
 const DEFAULT_SERVE_FRONTEND_PORT: u16 = 3000;
 const DEFAULT_SERVE_BACKEND_RUST_MIN_STACK: &str = "16777216";
-const XTASK_SERVE_DEV_API_KEY_SEED: &str = "admin|xtask-serve|ska_AAAAAAAAAAAAAAAAAAAAAA.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|never";
+/// The administrator key local tools use against `xtask serve`. Everyone can
+/// read it here, so it is seeded only while nothing but this machine can reach
+/// the servers.
+const LOOPBACK_DEV_API_KEY: &str =
+    "ska_AAAAAAAAAAAAAAAAAAAAAA.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 
 #[cfg(unix)]
 struct SignalForwarder {
@@ -205,6 +209,11 @@ struct ServeArgs {
         help = "Run xtask serve against a managed PostgreSQL Docker container instead of the default SQLite datastore"
     )]
     postgres: bool,
+    #[arg(
+        long,
+        help = "Let other devices on the network open the Vite dev server, with an API key made for this run"
+    )]
+    lan: bool,
     #[arg(long, help = "Reset the selected datastore before starting Scryer")]
     clean: bool,
 }
@@ -828,7 +837,15 @@ fn resolve_frontend_port(preferred: u16) -> Result<u16> {
         let Some(candidate) = preferred.checked_add(offset) else {
             break;
         };
-        if std::net::TcpListener::bind((std::net::Ipv4Addr::UNSPECIFIED, candidate)).is_ok() {
+        // Some systems let one server take the port on every address while
+        // another holds it on loopback, so both have to be free.
+        if [
+            std::net::Ipv4Addr::UNSPECIFIED,
+            std::net::Ipv4Addr::LOCALHOST,
+        ]
+        .into_iter()
+        .all(|address| std::net::TcpListener::bind((address, candidate)).is_ok())
+        {
             return Ok(candidate);
         }
     }
@@ -1119,6 +1136,33 @@ fn serve_public_url(configured: Option<String>, frontend_url: &str) -> String {
         .unwrap_or_else(|| frontend_url.to_string())
 }
 
+/// The address Vite listens on.
+fn vite_host(lan: bool) -> &'static str {
+    if lan { "0.0.0.0" } else { "127.0.0.1" }
+}
+
+/// Whether another machine can reach this run, through Vite or directly.
+fn serve_is_exposed(lan: bool, bind: &str) -> bool {
+    let bound_to_loopback = bind
+        .parse::<std::net::SocketAddr>()
+        .is_ok_and(|address| address.ip().is_loopback());
+    lan || !bound_to_loopback
+}
+
+/// The administrator key seeded for this run: the fixed one, or one nobody has
+/// seen before when other machines can reach the servers.
+fn serve_dev_api_key(exposed: bool) -> String {
+    if !exposed {
+        return LOOPBACK_DEV_API_KEY.to_string();
+    }
+    let lookup_id = uuid::Uuid::new_v4().into_bytes();
+    let secret = [uuid::Uuid::new_v4(), uuid::Uuid::new_v4()]
+        .map(uuid::Uuid::into_bytes)
+        .concat();
+    let encode = |bytes: &[u8]| base64_simd::URL_SAFE_NO_PAD.encode_to_string(bytes);
+    format!("ska_{}.{}", encode(&lookup_id), encode(&secret))
+}
+
 fn ensure_frontend_dependencies(ctx: &TaskContext, web_dir: &Path) -> Result<()> {
     step("Syncing frontend dependencies for Vite dev server");
     let mut install = ctx.command_in("npm", web_dir);
@@ -1174,6 +1218,8 @@ fn serve_local_scryer(ctx: &TaskContext, args: ServeArgs, mode: ServeMode) -> Re
     let frontend_port = resolve_frontend_port(args.frontend_port)?;
     let backend_url = format!("http://127.0.0.1:{backend_port}");
     let frontend_url = format!("http://localhost:{frontend_port}");
+    let exposed = serve_is_exposed(args.lan, &args.bind);
+    let dev_api_key = serve_dev_api_key(exposed);
     let vite_use_polling =
         std::env::var("SCRYER_VITE_USE_POLLING").unwrap_or_else(|_| "true".to_string());
     let vite_poll_interval =
@@ -1229,7 +1275,14 @@ fn serve_local_scryer(ctx: &TaskContext, args: ServeArgs, mode: ServeMode) -> Re
     println!("   Vite dev server: {frontend_url}");
     println!("   Vite file watch: polling={vite_use_polling} interval_ms={vite_poll_interval}");
     println!("   Keychain: disabled for xtask serve");
-    println!("   Development API key: seeded for admin (label: xtask-serve)");
+    if args.lan {
+        println!("   Vite dev server is open to other devices on port {frontend_port}");
+    }
+    if exposed {
+        println!("   Development API key for admin, for this run only: {dev_api_key}");
+    } else {
+        println!("   Development API key: seeded for admin (label: xtask-serve)");
+    }
     println!("   Backend RUST_MIN_STACK: {backend_rust_min_stack}");
     println!("   Metrics: {metrics} (/metrics)");
     println!("   WebAuthn RP ID: {webauthn_rp_id}");
@@ -1262,7 +1315,10 @@ fn serve_local_scryer(ctx: &TaskContext, args: ServeArgs, mode: ServeMode) -> Re
     }
     serve
         .env("SCRYER_DISABLE_PLATFORM_KEYSTORE", "1")
-        .env("SCRYER_DEV_API_KEYS", XTASK_SERVE_DEV_API_KEY_SEED)
+        .env(
+            "SCRYER_DEV_API_KEYS",
+            format!("admin|xtask-serve|{dev_api_key}|never"),
+        )
         .env("SCRYER_DEV_LIBRARY_GRAPH_REBUILD", "1")
         .env("SCRYER_ENCRYPTION_KEY", &encryption_key)
         .env("SCRYER_METRICS", &metrics)
@@ -1326,7 +1382,7 @@ fn serve_local_scryer(ctx: &TaskContext, args: ServeArgs, mode: ServeMode) -> Re
             "dev",
             "--",
             "--host",
-            "0.0.0.0",
+            vite_host(args.lan),
             "--strictPort",
             "--clearScreen",
             "false",
@@ -1564,6 +1620,29 @@ mod tests {
             setup_code_record("INFO unrelated: Scryer one-time setup code: ABC-234\n"),
             None
         );
+    }
+
+    #[test]
+    fn the_dev_server_stays_on_this_machine_unless_asked() {
+        assert_eq!(vite_host(false), "127.0.0.1");
+        assert_eq!(vite_host(true), "0.0.0.0");
+        assert!(!serve_is_exposed(false, DEFAULT_SERVE_BIND));
+        assert!(serve_is_exposed(true, DEFAULT_SERVE_BIND));
+        assert!(serve_is_exposed(false, "0.0.0.0:18080"));
+    }
+
+    #[test]
+    fn only_a_run_nobody_else_can_reach_gets_the_fixed_key() {
+        assert_eq!(serve_dev_api_key(false), LOOPBACK_DEV_API_KEY);
+        let key = serve_dev_api_key(true);
+        assert_ne!(key, LOOPBACK_DEV_API_KEY);
+        assert_ne!(key, serve_dev_api_key(true));
+        // The server takes a key only in this shape.
+        let (lookup_id, secret) = key.strip_prefix("ska_").unwrap().split_once('.').unwrap();
+        for (part, bytes) in [(lookup_id, 16), (secret, 32)] {
+            let decoded = base64_simd::URL_SAFE_NO_PAD.decode_to_vec(part).unwrap();
+            assert_eq!(decoded.len(), bytes);
+        }
     }
 
     #[test]

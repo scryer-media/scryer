@@ -262,6 +262,7 @@ pub fn from_registry_plugin(p: RegistryPlugin) -> RegistryPluginPayload {
         source_url: p.source_url,
         source_kind: p.source_kind,
         blocked_reason: p.blocked_reason,
+        blocked_reason_code: p.blocked_reason_code,
         bytes: p.bytes.map(Long::from_u64_saturating),
         is_installed: p.is_installed,
         is_enabled: p.is_enabled,

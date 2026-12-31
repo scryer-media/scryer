@@ -6319,6 +6319,8 @@ const cs: LocaleDictionary = {
   "settings.pluginManualUploadConfirmCheckbox":
     "Rozumím, že tento plugin spustí vlastní kód s oprávněními uvedenými v jeho manifestu.",
   "settings.pluginManualUploadConfirmAction": "Nainstalovat lokální plugin",
+  "settings.pluginManualUploadReplaceTitle": "Nahradit nainstalovaný plugin?",
+  "settings.pluginManualUploadReplaceAction": "Nahradit plugin",
   "settings.pluginManualRepoTitle": "Instalace z GitHub repozitáře",
   "settings.pluginManualRepoHelp":
     "Nainstalujte neověřený plugin přímo z GitHub repozitáře pluginů, který publikuje formát katalogu pluginů Scryer.",
@@ -13916,6 +13918,10 @@ const cs: LocaleDictionary = {
     "Tento plugin je vestavěný do aplikace Scryer a aktualizuje se spolu s ní.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Toto je přibalený plugin; před nahráním místního sestavení odinstalujte případnou staženou náhradu.",
+  "error.reason.PLUGIN_PROVIDER_NAME_TAKEN":
+    "Název poskytovatele tohoto pluginu už používá jiný plugin nebo vestavěný klient. Chcete-li používat tento, nejprve odinstalujte ten druhý.",
+  "error.reason.PLUGIN_UPLOAD_REPLACES_OTHER_SOURCE":
+    "Plugin s tímto ID byl nainstalován z katalogu nebo z repozitáře. Nahraný soubor ho nahradí a převezme jeho uložená nastavení.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
     "Tento vestavěný plugin nelze vrátit, protože není k dispozici žádná přibalená definice.",
   "error.reason.PLUGIN_CANNOT_UNINSTALL_BUILT_PLUGINS":
@@ -15856,6 +15862,10 @@ const cs: LocaleDictionary = {
     "Číslo souboru ukazuje na jednu epizodu, ale jeho název obsahuje název jiné epizody tohoto seriálu. Přiřaďte správnou epizodu v ručním importu.",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "Cílová složka se během umísťování souboru změnila, proto soubor nebyl přidán do knihovny. Import se zopakuje.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IS_LIBRARY_FILE":
+    "Klient pro stahování nahlásil soubor, který už v knihovně patří jinému titulu. Nic se neimportovalo a soubor zůstal na místě.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IN_RECYCLE_FOLDER":
+    "Klient pro stahování nahlásil soubor ve složce koše. Nic se neimportovalo a soubor zůstal na místě.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Tento titul tento profil kvality nemá, nebo je pro tento titul vypnutý.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

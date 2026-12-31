@@ -391,5 +391,9 @@ crate::reason_codes! {
         DestinationOtherQualityProfile => "IMPORT_DESTINATION_OTHER_QUALITY_PROFILE",
         /// The import names a quality profile the title does not have, or no longer has, so it is held for manual import.
         QualityProfileNotOnTitle => "IMPORT_QUALITY_PROFILE_NOT_ON_TITLE",
+        /// The download client reported a file the library already has for another title, so nothing was imported and the file was left where it is.
+        ReportedSourceIsLibraryFile => "IMPORT_REPORTED_SOURCE_IS_LIBRARY_FILE",
+        /// The download client reported a file that lies in a recycle folder, so nothing was imported and the file was left where it is.
+        ReportedSourceInRecycleFolder => "IMPORT_REPORTED_SOURCE_IN_RECYCLE_FOLDER",
     }
 }

@@ -161,11 +161,13 @@ impl AppUseCase {
     fn apply_runtime_plugin_replace(
         &self,
         previous_installation: &PluginInstallation,
+        previous_holds_name: bool,
         next_installation: &PluginInstallation,
         runtime_plugin: RuntimePluginLoad,
     ) -> AppResult<()> {
-        if previous_installation.plugin_type != next_installation.plugin_type
-            || previous_installation.provider_type != next_installation.provider_type
+        if previous_holds_name
+            && (previous_installation.plugin_type != next_installation.plugin_type
+                || previous_installation.provider_type != next_installation.provider_type)
         {
             self.apply_runtime_plugin_removal_for_values(
                 previous_installation.plugin_type.as_str(),
@@ -201,12 +203,16 @@ impl AppUseCase {
         {
             return Err(AppError::validation_refused(crate::PluginReason::ChangedWhileRuntimeBeingPrepared, "plugin changed while its runtime was being prepared"));
         }
+        self.current_provider_ownership()
+            .await?
+            .drop_taken_aliases(&mut plugin.descriptor);
         plugin.installation_id = Some(current.id.clone());
         plugin.settings = self
             .runtime_plugin_settings(&current, &plugin.descriptor)
             .await?;
         if let Some(previous) = previous {
-            self.apply_runtime_plugin_replace(previous, &current, plugin)?;
+            let previous_holds_name = self.installation_holds_provider_name(previous).await?;
+            self.apply_runtime_plugin_replace(previous, previous_holds_name, &current, plugin)?;
         } else {
             self.apply_runtime_plugin_upsert(&current, plugin)?;
         }
@@ -285,8 +291,13 @@ impl AppUseCase {
         }
 
         // Delete all associated IndexerConfigs for this plugin's provider type,
-        // unless the host's own built-in goes on serving them.
-        if is_indexer_plugin_type(&installation.plugin_type) && !host_ships_provider {
+        // unless the host's own built-in goes on serving them, or they belong
+        // to the plugin that holds the provider name.
+        let holds_provider_name = self.installation_holds_provider_name(&installation).await?;
+        if is_indexer_plugin_type(&installation.plugin_type)
+            && !host_ships_provider
+            && holds_provider_name
+        {
             let configs = self
                 .services
                 .integrations
@@ -321,7 +332,9 @@ impl AppUseCase {
 
         self.services.config.settings.invalidate_cache();
 
-        self.apply_runtime_plugin_removal(&installation)?;
+        if holds_provider_name {
+            self.apply_runtime_plugin_removal(&installation)?;
+        }
         if host_ships_provider
             && let Some(builtin) = self
                 .services
@@ -407,6 +420,16 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| AppError::not_found_reason(crate::PluginReason::ResourceNotFound, format!("plugin '{plugin_id}' not installed")))?;
 
+        if enabled {
+            self.ensure_provider_name_available(
+                &installation.plugin_id,
+                &installation.plugin_type,
+                &installation.provider_type,
+                installation.source_kind,
+            )
+            .await?;
+        }
+
         let prepared_runtime_plugin = if enabled {
             if installation.is_builtin && installation.source_kind == PluginSourceKind::Bundled {
                 self.prepare_runtime_builtin(&installation).await?;
@@ -457,7 +480,9 @@ impl AppUseCase {
                     .await?;
             }
         } else {
-            self.apply_runtime_plugin_removal(&result)?;
+            if self.installation_holds_provider_name(&result).await? {
+                self.apply_runtime_plugin_removal(&result)?;
+            }
             drop(settings_guard);
         }
         // Finalizing may reload every provider, which takes the lock, so every

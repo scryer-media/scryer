@@ -766,6 +766,10 @@ async fn authless_web_client_proof_decision(
         return AuthlessAccessDecision::Reject(AuthlessAccessRejectReason::AuthorizationCredential);
     }
 
+    if request_comes_from_plugin(headers) {
+        return AuthlessAccessDecision::Reject(AuthlessAccessRejectReason::PluginRequest);
+    }
+
     if request_is_cross_site(headers) {
         return AuthlessAccessDecision::Reject(AuthlessAccessRejectReason::CrossSiteRequest);
     }
@@ -795,6 +799,12 @@ async fn authless_web_client_proof_decision(
         remote_addr,
     )
     .await
+}
+
+/// Whether a plugin of this instance sent the request. Such a request needs a
+/// credential of its own: access without login is never given to a plugin.
+pub(crate) fn request_comes_from_plugin(headers: &HeaderMap) -> bool {
+    scryer_outbound_http::carries_plugin_request_marker(headers)
 }
 
 fn request_is_cross_site(headers: &HeaderMap) -> bool {
@@ -3573,6 +3583,7 @@ pub(crate) async fn resolve_actor(
             remote_addr,
         ),
         device_session: device_session_active(&local_trust, headers, remote_addr),
+        from_plugin: request_comes_from_plugin(headers),
     };
     let credential = match authorization_token_from_headers(headers)? {
         Some(token) => CallerCredential::Bearer(token),
@@ -4022,6 +4033,8 @@ enum AuthlessAccessRejectReason {
     AuthRequired,
     AuthorizationCredential,
     CrossSiteRequest,
+    /// A plugin of this instance sent the request.
+    PluginRequest,
     MissingRemoteAddress,
     PublicPeer(IpAddr),
     PublicForwardedClient(IpAddr),
@@ -4045,6 +4058,7 @@ impl std::fmt::Display for AuthlessAccessRejectReason {
             Self::CrossSiteRequest => {
                 f.write_str("request fetch metadata identifies a cross-site request")
             }
+            Self::PluginRequest => f.write_str("a plugin of this instance sent the request"),
             Self::MissingRemoteAddress => f.write_str("missing remote address"),
             Self::PublicPeer(ip) => write!(f, "peer address {ip} is not private/local"),
             Self::PublicForwardedClient(ip) => {
@@ -7463,6 +7477,151 @@ mod tests {
                 "{headers:?} {remote_addr:?}"
             );
         }
+    }
+
+    /// `headers` as they arrive when a plugin of this instance sent them.
+    fn sent_by_a_plugin(mut headers: HeaderMap) -> HeaderMap {
+        headers.insert(
+            scryer_outbound_http::PLUGIN_REQUEST_MARKER_HEADER,
+            HeaderValue::from_static(
+                scryer_outbound_http::plugin_request_marker().expect("marker"),
+            ),
+        );
+        headers
+    }
+
+    #[tokio::test]
+    async fn a_plugin_request_gets_no_proof_for_access_without_login() {
+        let local_trust = LocalTrustContext::default().snapshot();
+        for snapshot in [auth_disabled_snapshot(), local_bypass_snapshot()] {
+            let decide = async |headers: HeaderMap| {
+                authless_web_client_proof_decision(
+                    &snapshot,
+                    protected_authless_policy(),
+                    &AuthlessAccessAllowlist::default(),
+                    &local_trust,
+                    &headers,
+                    peer([127, 0, 0, 1]),
+                )
+                .await
+            };
+            let local = host_headers(Some("127.0.0.1:8080"), None);
+            assert_eq!(decide(local.clone()).await, AuthlessAccessDecision::Allow);
+            assert_eq!(
+                decide(sent_by_a_plugin(local.clone())).await,
+                AuthlessAccessDecision::Reject(AuthlessAccessRejectReason::PluginRequest)
+            );
+            // Another process's value is no mark of this one's plugins.
+            let mut other = local;
+            other.insert(
+                scryer_outbound_http::PLUGIN_REQUEST_MARKER_HEADER,
+                HeaderValue::from_static("1"),
+            );
+            assert_eq!(decide(other).await, AuthlessAccessDecision::Allow);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_plugin_request_is_admitted_only_with_a_credential() {
+        let context = common::TestContext::new().await;
+        let admin = context
+            .app
+            .find_or_create_default_user()
+            .await
+            .expect("default administrator");
+        let created = context
+            .app
+            .create_api_key(
+                &admin,
+                scryer_application::CreateApiKey::with_everything_offered(
+                    "local integration",
+                    scryer_application::ApiKeyExpiryPreset::Never,
+                ),
+            )
+            .await
+            .expect("create API key");
+        let local = host_headers(Some("127.0.0.1:8080"), None);
+        let mut with_key = local.clone();
+        with_key.insert(
+            header::AUTHORIZATION,
+            HeaderValue::from_str(&format!("Bearer {}", created.raw_key))
+                .expect("API key authorization header"),
+        );
+        for snapshot in [auth_disabled_snapshot(), local_bypass_snapshot()] {
+            let state = AuthState {
+                app: context.app.clone(),
+                schema: context.schema.clone(),
+                auth_runtime: AuthRuntimeStateHandle::new(snapshot),
+                rate_limiter: ScryerRateLimiter::from_env(Default::default()),
+                ws_origin_policy: WebSocketOriginPolicy::default(),
+                list_account_origin_policy: Default::default(),
+                authless_web_client_proof: AuthlessWebClientProofState::new(),
+            };
+            let actor = resolve_actor(&state, &local, peer([127, 0, 0, 1]))
+                .await
+                .expect("a local request")
+                .expect("a local request needs no login");
+            assert_matches!(actor.source, ResolvedActorSource::AuthlessDefault);
+            assert!(
+                resolve_actor(
+                    &state,
+                    &sent_by_a_plugin(local.clone()),
+                    peer([127, 0, 0, 1])
+                )
+                .await
+                .expect("a plugin request")
+                .is_none()
+            );
+            let actor = resolve_actor(
+                &state,
+                &sent_by_a_plugin(with_key.clone()),
+                peer([127, 0, 0, 1]),
+            )
+            .await
+            .expect("a plugin request with a key")
+            .expect("the key's owner");
+            assert_matches!(actor.source, ResolvedActorSource::ApiKey);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_plugin_request_cannot_authorize_an_oauth_client_without_a_login() {
+        let context = common::TestContext::new().await;
+        let router = crate::oauth_routes::oauth_router(crate::oauth_routes::OAuthRouteState {
+            app: context.app.clone(),
+            base_path: BasePath::from_raw(None),
+            auth_runtime: AuthRuntimeStateHandle::new(auth_disabled_snapshot()),
+        });
+        let decide = |headers: HeaderMap| {
+            let mut request = Request::builder()
+                .method("POST")
+                .uri("/oauth/authorize/decision")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    serde_json::json!({
+                        "approved": true,
+                        "responseType": "code",
+                        "clientId": scryer_application::OAUTH_GENERIC_NATIVE_CLIENT_ID,
+                        "redirectUri": "http://127.0.0.1:49152/callback",
+                        "codeChallenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+                        "codeChallengeMethod": "S256",
+                        "scope": scryer_application::OAUTH_LIBRARY_SCOPE,
+                    })
+                    .to_string(),
+                ))
+                .expect("request");
+            request.headers_mut().extend(headers);
+            router.clone().oneshot(request)
+        };
+        let local = host_headers(Some("127.0.0.1:8080"), None);
+        let person = decide(local.clone()).await.expect("response");
+        assert_eq!(person.status(), StatusCode::OK);
+        let answer = axum::body::to_bytes(person.into_body(), 64 * 1024)
+            .await
+            .expect("body");
+        assert!(String::from_utf8_lossy(&answer).contains("code="));
+        let plugin = decide(sent_by_a_plugin(local)).await.expect("response");
+        assert_eq!(plugin.status(), StatusCode::FORBIDDEN);
     }
 
     const DEVICE_SECRET: &str = "0123456789abcdef0123456789abcdef0123456789abcdef";

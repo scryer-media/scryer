@@ -20625,6 +20625,10 @@ input ManualPluginUploadInput {
 	Must be true to acknowledge manual artifact risk.
 	"""
 	acknowledgeRisk: Boolean!
+	"""
+	Must be true to replace a plugin with the same ID that was installed from the catalog or a repository.
+	"""
+	replaceOtherSource: Boolean! = false
 }
 
 """
@@ -41116,6 +41120,10 @@ type RegistryPluginPayload {
 	Trust-block reason, or null when not blocked.
 	"""
 	blockedReason: String
+	"""
+	Stable code of the block reason, or null when not blocked or the reason has none.
+	"""
+	blockedReasonCode: String
 	"""
 	Artifact size in bytes, or null when unavailable.
 	"""

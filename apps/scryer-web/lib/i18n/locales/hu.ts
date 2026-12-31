@@ -3214,6 +3214,10 @@ const hu: LocaleDictionary = {
     "Ez a bővítmény be van építve a Scryerbe, és azzal együtt frissül.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Ez egy beépített bővítmény; helyi build feltöltése előtt távolítsa el a letöltött felülírást.",
+  "error.reason.PLUGIN_PROVIDER_NAME_TAKEN":
+    "Egy másik bővítmény vagy egy beépített kliens már használja ennek a bővítménynek a szolgáltatónevét. Ennek használatához előbb távolítsa el a másik bővítményt.",
+  "error.reason.PLUGIN_UPLOAD_REPLACES_OTHER_SOURCE":
+    "Ezzel az azonosítóval már telepítve van egy bővítmény a katalógusból vagy egy tárolóból. A feltöltött fájl lecseréli, és átveszi a mentett beállításait.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
     "Ez a beépített bővítmény nem állítható vissza, mert nem érhető el hozzá beépített definíció.",
   "error.reason.PLUGIN_CANNOT_UNINSTALL_BUILT_PLUGINS":
@@ -9603,6 +9607,9 @@ const hu: LocaleDictionary = {
   "settings.pluginManualUploadConfirmCheckbox":
     "Tudomásul veszem, hogy ez a bővítmény egyéni kódot futtat a jegyzékfájljában megadott jogosultságokkal.",
   "settings.pluginManualUploadConfirmAction": "Helyi bővítmény telepítése",
+  "settings.pluginManualUploadReplaceTitle":
+    "Lecseréli a telepített bővítményt?",
+  "settings.pluginManualUploadReplaceAction": "Bővítmény cseréje",
   "settings.pluginManualRepoTitle": "Telepítés GitHub-tárolóból",
   "settings.pluginManualRepoHelp":
     "Nem ellenőrzött bővítmény telepítése közvetlenül egy olyan GitHub-bővítménytárolóból, amely a Scryer bővítménykatalógus-formátumában publikál.",
@@ -16070,6 +16077,10 @@ const hu: LocaleDictionary = {
     "A fájl száma egy epizódra mutat, de a neve a sorozat egy másik epizódjának címét tartalmazza. Rendeld hozzá a helyes epizódot a kézi importálásban.",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "A célmappa megváltozott a fájl elhelyezése közben, ezért a fájl nem került be a könyvtárba. Az importálás újra lefut.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IS_LIBRARY_FILE":
+    "A letöltőkliens olyan fájlt jelentett, amely a könyvtárban már egy másik címhez tartozik. Semmi sem lett importálva, és a fájl a helyén maradt.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IN_RECYCLE_FOLDER":
+    "A letöltőkliens egy lomtármappában lévő fájlt jelentett. Semmi sem lett importálva, és a fájl a helyén maradt.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Ennek a címnek nincs ilyen minőségi profilja, vagy ki van kapcsolva ennél a címnél.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

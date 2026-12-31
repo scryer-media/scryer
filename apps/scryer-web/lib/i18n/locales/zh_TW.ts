@@ -5872,6 +5872,8 @@ const zh_TW: LocaleDictionary = {
   "settings.pluginManualUploadConfirmCheckbox":
     "我了解此外掛程式將以其清單所宣告的權限執行自訂程式碼。",
   "settings.pluginManualUploadConfirmAction": "安裝本機外掛程式",
+  "settings.pluginManualUploadReplaceTitle": "取代已安裝的外掛程式？",
+  "settings.pluginManualUploadReplaceAction": "取代外掛程式",
   "settings.pluginManualRepoTitle": "從 GitHub 存放庫安裝",
   "settings.pluginManualRepoHelp":
     "直接從發布 Scryer 外掛程式目錄格式的 GitHub 外掛程式存放庫安裝未驗證的外掛程式。",
@@ -12644,6 +12646,10 @@ const zh_TW: LocaleDictionary = {
     "此外掛內建於 Scryer，並隨 Scryer 一起更新。",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "這是內建的外掛；上傳本機建置前，請先解除安裝任何已下載的覆寫版本。",
+  "error.reason.PLUGIN_PROVIDER_NAME_TAKEN":
+    "另一個外掛程式或內建使用者端已在使用此外掛程式的提供者名稱。若要使用此外掛程式，請先解除安裝另一個。",
+  "error.reason.PLUGIN_UPLOAD_REPLACES_OTHER_SOURCE":
+    "具有此 ID 的外掛程式是從目錄或存放庫安裝的。上傳的檔案會取代它，並接管其已儲存的設定。",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
     "無法還原此內建外掛，因為沒有可用的內建定義。",
   "error.reason.PLUGIN_CANNOT_UNINSTALL_BUILT_PLUGINS":
@@ -14452,6 +14458,10 @@ const zh_TW: LocaleDictionary = {
     "檔案編號指向一集，但檔案名稱帶有本劇另一集的標題。請在手動匯入中指定正確的集數。",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "放置檔案時目標資料夾發生了變化，因此該檔案未加入媒體庫。匯入將會重試。",
+  "error.reason.IMPORT_REPORTED_SOURCE_IS_LIBRARY_FILE":
+    "下載用戶端回報的檔案已屬於媒體庫中的另一部作品。未匯入任何內容，檔案保留在原處。",
+  "error.reason.IMPORT_REPORTED_SOURCE_IN_RECYCLE_FOLDER":
+    "下載用戶端回報的檔案位於資源回收資料夾中。未匯入任何內容，檔案保留在原處。",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "此作品沒有該品質設定檔，或該品質設定檔已對此作品關閉。",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

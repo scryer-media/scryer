@@ -2136,7 +2136,10 @@ impl PrioritizedDownloadClientRouter {
         proxy_config: Option<&ProxyConfig>,
         weaver: &super::weaver::WeaverShared,
     ) -> AppResult<Arc<dyn DownloadClient>> {
-        if let Some(provider) = plugin_provider
+        // A client this host speaks to itself is never handed to a plugin: its
+        // address and credentials are for the native client only.
+        if !scryer_application::NATIVE_DOWNLOAD_CLIENT_TYPES.contains(&config.client_type.as_str())
+            && let Some(provider) = plugin_provider
             && let Some(client) = provider.client_for_config_with_proxy(config, proxy_config)
         {
             return Ok(Self::wrap_feedback_client(client, feedback_read_timeout));
@@ -5981,6 +5984,35 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_native_client_type_is_never_handed_to_a_plugin() {
+        let plugin_client = Arc::new(MockDownloadClient::default());
+        let plugin_provider: Arc<dyn DownloadClientPluginProvider> =
+            Arc::new(MockDownloadClientPluginProvider {
+                accepted_inputs: Vec::new(),
+                clients: vec![("client".to_string(), plugin_client.clone())],
+            });
+        let built = |client_type: &str| {
+            PrioritizedDownloadClientRouter::client_from_config(
+                &test_config("client", "Client", client_type, 0),
+                null_staged_nzb_store(),
+                test_pipeline_limit(),
+                Some(&plugin_provider),
+                Duration::from_secs(1),
+                None,
+                &super::super::weaver::WeaverShared::default(),
+            )
+        };
+
+        let holders = Arc::strong_count(&plugin_client);
+        for native in scryer_application::NATIVE_DOWNLOAD_CLIENT_TYPES {
+            let _native = built(native);
+            assert_eq!(Arc::strong_count(&plugin_client), holders, "{native}");
+        }
+        let _plugin = built("synthetic-client").unwrap();
+        assert_eq!(Arc::strong_count(&plugin_client), holders + 1);
+    }
+
     #[tokio::test]
     async fn mapped_indexer_selects_lower_priority_client_and_applies_scope_policy() {
         let primary = Arc::new(MockDownloadClient::default());
@@ -9092,8 +9124,8 @@ mod tests {
         let router = PrioritizedDownloadClientRouter::new(
             Arc::new(MockDownloadClientConfigRepository {
                 configs: vec![
-                    test_config("nzb", "NZBGet", "nzbget", 0),
-                    test_config("sab", "SABnzbd", "sabnzbd", 1),
+                    test_config("nzb", "NZBGet", "plugin-client-a", 0),
+                    test_config("sab", "SABnzbd", "plugin-client-b", 1),
                 ],
             }),
             Arc::new(MockSettingsRepository::default()),
@@ -9142,8 +9174,8 @@ mod tests {
         let router = PrioritizedDownloadClientRouter::new(
             Arc::new(MockDownloadClientConfigRepository {
                 configs: vec![
-                    test_config("nzb", "NZBGet", "nzbget", 0),
-                    test_config("sab", "SABnzbd", "sabnzbd", 1),
+                    test_config("nzb", "NZBGet", "plugin-client-a", 0),
+                    test_config("sab", "SABnzbd", "plugin-client-b", 1),
                 ],
             }),
             Arc::new(MockSettingsRepository::default()),
@@ -9621,7 +9653,7 @@ mod tests {
             Arc::new(MockDownloadClientConfigRepository {
                 configs: vec![
                     test_config("qbit-client", "qBittorrent", "qbittorrent", 0),
-                    test_config("nzbget-client", "NZBGet", "nzbget", 1),
+                    test_config("nzbget-client", "NZBGet", "plugin-client-a", 1),
                 ],
             }),
             Arc::new(MockSettingsRepository::default()),
@@ -9686,7 +9718,7 @@ mod tests {
             Arc::new(MockDownloadClientConfigRepository {
                 configs: vec![
                     test_config("qbit-client", "qBittorrent", "stale-type", 0),
-                    test_config("nzbget-client", "NZBGet", "nzbget", 1),
+                    test_config("nzbget-client", "NZBGet", "plugin-client-a", 1),
                 ],
             }),
             Arc::new(MockSettingsRepository::default()),
@@ -9722,7 +9754,7 @@ mod tests {
 
         let router = PrioritizedDownloadClientRouter::new(
             Arc::new(MockDownloadClientConfigRepository {
-                configs: vec![test_config("nzbget-client", "NZBGet", "nzbget", 0)],
+                configs: vec![test_config("nzbget-client", "NZBGet", "plugin-client-a", 0)],
             }),
             Arc::new(MockSettingsRepository::default()),
             null_staged_nzb_store(),

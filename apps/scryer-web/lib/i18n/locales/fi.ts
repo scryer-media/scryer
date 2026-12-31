@@ -3191,6 +3191,10 @@ const fi: LocaleDictionary = {
     "Tämä liitännäinen on sisäänrakennettu Scryeriin ja päivittyy sen mukana.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Tämä on mukana toimitettu liitännäinen; poista ladattu korvaava versio ennen paikallisen käännöksen lähettämistä.",
+  "error.reason.PLUGIN_PROVIDER_NAME_TAKEN":
+    "Toinen liitännäinen tai sisäänrakennettu asiakasohjelma käyttää jo tämän liitännäisen palveluntarjoajan nimeä. Poista ensin toisen liitännäisen asennus, jos haluat käyttää tätä.",
+  "error.reason.PLUGIN_UPLOAD_REPLACES_OTHER_SOURCE":
+    "Tällä tunnuksella varustettu liitännäinen on asennettu luettelosta tai repositoriosta. Lähetetty tiedosto korvaa sen ja ottaa sen tallennetut asetukset käyttöönsä.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
     "Tätä sisäänrakennettua liitännäistä ei voi palauttaa, koska mukana toimitettua määritelmää ei ole saatavilla.",
   "error.reason.PLUGIN_CANNOT_UNINSTALL_BUILT_PLUGINS":
@@ -9539,6 +9543,9 @@ const fi: LocaleDictionary = {
   "settings.pluginManualUploadConfirmCheckbox":
     "Ymmärrän, että tämä liitännäinen ajaa mukautettua koodia manifestissaan ilmoitetuin oikeuksin.",
   "settings.pluginManualUploadConfirmAction": "Asenna paikallinen liitännäinen",
+  "settings.pluginManualUploadReplaceTitle":
+    "Korvataanko asennettu liitännäinen?",
+  "settings.pluginManualUploadReplaceAction": "Korvaa liitännäinen",
   "settings.pluginManualRepoTitle": "Asennus GitHub-repositoriosta",
   "settings.pluginManualRepoHelp":
     "Asenna varmentamaton liitännäinen suoraan GitHub-liitännäisrepositoriosta, joka julkaisee Scryerin liitännäisluettelon muodossa.",
@@ -15998,6 +16005,10 @@ const fi: LocaleDictionary = {
     "Tiedoston numero viittaa yhteen jaksoon, mutta sen nimessä on tämän sarjan toisen jakson nimi. Määritä oikea jakso manuaalisessa tuonnissa.",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "Kohdekansio muuttui tiedoston sijoittamisen aikana, joten tiedostoa ei lisätty kirjastoon. Tuontia yritetään uudelleen.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IS_LIBRARY_FILE":
+    "Latauspalvelu ilmoitti tiedoston, joka kuuluu jo kirjaston toiselle nimikkeelle. Mitään ei tuotu, ja tiedosto jätettiin paikalleen.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IN_RECYCLE_FOLDER":
+    "Latauspalvelu ilmoitti tiedoston, joka on roskakorin kansiossa. Mitään ei tuotu, ja tiedosto jätettiin paikalleen.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Tällä nimikkeellä ei ole kyseistä laatuprofiilia, tai se on kytketty pois tältä nimikkeeltä.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

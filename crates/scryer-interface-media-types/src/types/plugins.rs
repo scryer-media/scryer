@@ -43,6 +43,8 @@ pub struct RegistryPluginPayload {
     pub source_kind: Option<String>,
     /// Trust-block reason, or null when not blocked.
     pub blocked_reason: Option<String>,
+    /// Stable code of the block reason, or null when not blocked or the reason has none.
+    pub blocked_reason_code: Option<String>,
     /// Artifact size in bytes, or null when unavailable.
     pub bytes: Option<Long>,
     /// Whether the plugin is installed.
@@ -351,6 +353,9 @@ pub struct ManualPluginUploadInput {
     pub wasm_base64: String,
     /// Must be true to acknowledge manual artifact risk.
     pub acknowledge_risk: bool,
+    /// Must be true to replace a plugin with the same ID that was installed from the catalog or a repository.
+    #[graphql(default)]
+    pub replace_other_source: bool,
 }
 
 #[derive(SimpleObject, Clone)]

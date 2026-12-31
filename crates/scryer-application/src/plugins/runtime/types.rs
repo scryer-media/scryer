@@ -181,6 +181,9 @@ pub struct RuntimePluginLoadReport {
     pub loaded: Vec<RuntimePluginLoad>,
     /// Plugin ids held back because their saved settings do not validate.
     pub settings_blocked: Vec<String>,
+    /// Enabled plugin ids held back because another installation, a built-in
+    /// or a native client holds their provider name.
+    pub name_held: Vec<String>,
     /// Enabled plugin ids held back by a compatibility blocker.
     pub compatibility_blocked: Vec<String>,
     /// Plugin ids skipped because their SDK contract does not match this host.
@@ -193,8 +196,8 @@ pub struct RuntimePluginLoadReport {
 }
 
 impl AppUseCase {
-    /// Blockers that survive a reload. Settings blockers are re-evaluated on
-    /// every load, so they are dropped here and recomputed.
+    /// Blockers that survive a reload. The others are worked out again on every
+    /// load, so they are dropped here.
     async fn retained_compatibility_blockers(
         &self,
     ) -> std::collections::HashMap<String, PluginBlocker> {
@@ -205,7 +208,7 @@ impl AppUseCase {
             .read()
             .await
             .clone();
-        blockers.retain(|_, blocker| !matches!(blocker, PluginBlocker::SettingsRequired));
+        blockers.retain(|_, blocker| !blocker.is_recomputed_by_reload());
         blockers
     }
 
@@ -235,6 +238,7 @@ impl AppUseCase {
         tracing::info!(
             loaded = report.loaded.len(),
             settings_blocked = report.settings_blocked.len(),
+            name_held = report.name_held.len(),
             compatibility_blocked = report.compatibility_blocked.len(),
             sdk_incompatible = report.sdk_incompatible.len(),
             failed = report.failed.len(),
@@ -341,12 +345,24 @@ impl AppUseCase {
         mut report: RuntimePluginLoadReport,
     ) -> AppResult<RuntimePluginLoadReport> {
         let compatibility_blockers = self.retained_compatibility_blockers().await;
+        // Every installation, not only the enabled ones: a disabled plugin
+        // still holds its provider name, and a disabled built-in stays off.
+        let all_installations = self
+            .services
+            .customization
+            .plugin_installations
+            .list_plugin_installations()
+            .await?;
+        let ownership = self.provider_ownership(&all_installations);
         let installations_by_id = enabled_installations
             .iter()
             .map(|installation| (installation.id.as_str(), installation))
             .collect::<std::collections::HashMap<_, _>>();
         let mut settings_blockers = std::collections::HashMap::new();
         let mut runtime_plugins = Vec::new();
+        let mut loaded_plugins = loaded_plugins;
+        // Loads finish in any order. Register them in a fixed one.
+        loaded_plugins.sort_by(|left, right| left.descriptor.id.cmp(&right.descriptor.id));
         for mut runtime_plugin in loaded_plugins {
             let Some(installation) = runtime_plugin
                 .installation_id
@@ -362,6 +378,15 @@ impl AppUseCase {
             if compatibility_blockers.contains_key(&installation.plugin_id) {
                 continue;
             }
+            if ownership.holds(&installation.plugin_id) {
+                warn!(
+                    plugin_id = installation.plugin_id.as_str(),
+                    "holding back plugin whose provider name another one holds"
+                );
+                report.name_held.push(installation.plugin_id.clone());
+                continue;
+            }
+            ownership.drop_taken_aliases(&mut runtime_plugin.descriptor);
             match self
                 .runtime_plugin_settings(installation, &runtime_plugin.descriptor)
                 .await
@@ -413,22 +438,21 @@ impl AppUseCase {
             .cloned()
             .collect::<Vec<_>>();
 
-        // Collect provider_types of builtins the user has disabled
-        // (must query all installations, not just enabled ones)
-        let all_installations = self
-            .services
-            .customization
-            .plugin_installations
-            .list_plugin_installations()
-            .await?;
+        // Collect provider_types of builtins the user has disabled. A plugin
+        // held off its provider name has no say in whether that name runs.
+        let name_holders = all_installations
+            .iter()
+            .filter(|installation| !ownership.holds(&installation.plugin_id))
+            .cloned()
+            .collect::<Vec<_>>();
         let mut disabled_builtins =
-            disabled_builtin_provider_types(&all_installations, |plugin_type, provider_type| {
+            disabled_builtin_provider_types(&name_holders, |plugin_type, provider_type| {
                 self.host_builtin_descriptor(plugin_type, provider_type)
                     .is_some()
             });
         disabled_builtins.retain(|provider| !is_reserved_first_party_provider(provider));
         disabled_builtins.extend(
-            all_installations
+            name_holders
                 .iter()
                 .filter(|inst| {
                     compatibility_blockers.contains_key(&inst.plugin_id)
@@ -470,8 +494,14 @@ impl AppUseCase {
         report.settings_blocked.sort();
         {
             let mut blockers = self.runtime.plugins.compatibility_blockers.write().await;
-            blockers.retain(|_, blocker| !matches!(blocker, PluginBlocker::SettingsRequired));
+            blockers.retain(|_, blocker| !blocker.is_recomputed_by_reload());
             blockers.extend(settings_blockers);
+            for plugin_id in &ownership.held {
+                // A plugin this host cannot run anyway keeps saying why.
+                blockers
+                    .entry(plugin_id.clone())
+                    .or_insert(PluginBlocker::ProviderNameTaken);
+            }
         }
         if let Some(provider) = self.services.integrations.plugin_provider.available() {
             provider

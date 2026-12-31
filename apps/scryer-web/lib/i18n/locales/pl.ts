@@ -3231,6 +3231,10 @@ const pl: LocaleDictionary = {
     "Ta wtyczka jest wbudowana w Scryer i jest aktualizowana razem z nim.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "To jest wtyczka dołączona; przed przesłaniem lokalnej kompilacji odinstaluj pobrane nadpisanie.",
+  "error.reason.PLUGIN_PROVIDER_NAME_TAKEN":
+    "Inna wtyczka lub wbudowany klient używa już nazwy dostawcy tej wtyczki. Aby używać tej, najpierw odinstaluj tamtą.",
+  "error.reason.PLUGIN_UPLOAD_REPLACES_OTHER_SOURCE":
+    "Wtyczka o tym identyfikatorze została zainstalowana z katalogu lub repozytorium. Przesłany plik zastąpi ją i przejmie jej zapisane ustawienia.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
     "Nie można przywrócić tej wbudowanej wtyczki, ponieważ brak dołączonej definicji.",
   "error.reason.PLUGIN_CANNOT_UNINSTALL_BUILT_PLUGINS":
@@ -9656,6 +9660,8 @@ const pl: LocaleDictionary = {
   "settings.pluginManualUploadConfirmCheckbox":
     "Rozumiem, że ta wtyczka uruchomi własny kod z uprawnieniami zadeklarowanymi w jej manifeście.",
   "settings.pluginManualUploadConfirmAction": "Zainstaluj lokalną wtyczkę",
+  "settings.pluginManualUploadReplaceTitle": "Zastąpić zainstalowaną wtyczkę?",
+  "settings.pluginManualUploadReplaceAction": "Zastąp wtyczkę",
   "settings.pluginManualRepoTitle": "Instalacja z repozytorium GitHub",
   "settings.pluginManualRepoHelp":
     "Zainstaluj niezweryfikowaną wtyczkę bezpośrednio z repozytorium wtyczek GitHub, które publikuje katalog wtyczek w formacie Scryera.",
@@ -16177,6 +16183,10 @@ const pl: LocaleDictionary = {
     "Numer pliku wskazuje jeden odcinek, ale jego nazwa zawiera tytuł innego odcinka tego serialu. Przypisz właściwy odcinek w imporcie ręcznym.",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "Folder docelowy zmienił się podczas umieszczania pliku, więc plik nie został dodany do biblioteki. Import zostanie ponowiony.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IS_LIBRARY_FILE":
+    "Klient pobierania zgłosił plik, który należy już do innego tytułu w bibliotece. Niczego nie zaimportowano, a plik pozostał na swoim miejscu.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IN_RECYCLE_FOLDER":
+    "Klient pobierania zgłosił plik znajdujący się w folderze kosza. Niczego nie zaimportowano, a plik pozostał na swoim miejscu.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Ten tytuł nie ma tego profilu jakości lub profil jest wyłączony dla tego tytułu.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

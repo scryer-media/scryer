@@ -82,6 +82,7 @@ export type RegistryPluginRecord = {
   builtin: boolean;
   sourceKind?: string | null;
   blockedReason?: string | null;
+  blockedReasonCode?: string | null;
   bytes?: number | null;
   isInstalled: boolean;
   isEnabled: boolean;
@@ -169,6 +170,16 @@ type Translate = (
   key: string,
   values?: Record<string, string | number | boolean | null | undefined>,
 ) => string;
+
+/**
+ * Why a blocked plugin is not running. The other blocks name the versions
+ * involved, which only the server's sentence carries.
+ */
+function pluginBlockedText(plugin: RegistryPluginRecord, t: Translate): string {
+  return plugin.blockedReasonCode === "PLUGIN_PROVIDER_NAME_TAKEN"
+    ? t("error.reason.PLUGIN_PROVIDER_NAME_TAKEN")
+    : (plugin.blockedReason ?? "");
+}
 
 function isDownloadedBuiltinOverride(plugin: RegistryPluginRecord): boolean {
   return plugin.builtin && plugin.sourceKind === "downloaded";
@@ -639,7 +650,7 @@ function PluginTable({
                         data-ui="settings-plugin-blocked-reason"
                         className="mt-1 whitespace-normal break-words text-xs text-destructive"
                       >
-                        {plugin.blockedReason}
+                        {pluginBlockedText(plugin, t)}
                       </div>
                     )}
                     {(sourceLink || showDocsLink) && (
@@ -771,7 +782,7 @@ function PluginTable({
                     // "working", which is the opposite of the truth.
                     <span
                       data-ui="settings-plugin-enabled-blocked"
-                      title={plugin.blockedReason}
+                      title={pluginBlockedText(plugin, t)}
                       aria-label={`${t("settings.pluginBlocked")}: ${plugin.name}`}
                       className="text-xs font-medium text-destructive"
                     >

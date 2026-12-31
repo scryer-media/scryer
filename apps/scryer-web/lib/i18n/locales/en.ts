@@ -3165,6 +3165,10 @@ const en: LocaleDictionary = {
     "This plugin is built into Scryer and is updated with it.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "This is a bundled plugin; uninstall any downloaded override before uploading a local build.",
+  "error.reason.PLUGIN_PROVIDER_NAME_TAKEN":
+    "Another plugin or a built-in client already uses this plugin's provider name. Uninstall the other plugin first to use this one.",
+  "error.reason.PLUGIN_UPLOAD_REPLACES_OTHER_SOURCE":
+    "A plugin with this ID was installed from the catalog or a repository. The uploaded file replaces it and takes over its saved settings.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
     "Cannot revert this built-in plugin because no bundled definition is available.",
   "error.reason.PLUGIN_CANNOT_UNINSTALL_BUILT_PLUGINS":
@@ -9388,6 +9392,8 @@ const en: LocaleDictionary = {
   "settings.pluginManualUploadConfirmCheckbox":
     "I understand this plugin will run custom code with the permissions declared by its manifest.",
   "settings.pluginManualUploadConfirmAction": "Install local plugin",
+  "settings.pluginManualUploadReplaceTitle": "Replace the installed plugin?",
+  "settings.pluginManualUploadReplaceAction": "Replace plugin",
   "settings.pluginManualRepoTitle": "GitHub repo install",
   "settings.pluginManualRepoHelp":
     "Install an unverified plugin directly from a GitHub plugin repository that publishes the Scryer plugin catalog format.",
@@ -15733,6 +15739,10 @@ const en: LocaleDictionary = {
     "The file's number points to one episode, but its name carries the title of another episode of this series. Assign the correct episode in Manual Import.",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "The destination folder changed while the file was being placed, so the file was not added to the library. The import is retried.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IS_LIBRARY_FILE":
+    "The download client reported a file that already belongs to another title in the library. Nothing was imported and the file was left in place.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IN_RECYCLE_FOLDER":
+    "The download client reported a file in a recycle folder. Nothing was imported and the file was left in place.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "This title does not have that quality profile, or it is switched off for this title.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

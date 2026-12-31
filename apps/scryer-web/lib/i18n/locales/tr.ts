@@ -3151,6 +3151,10 @@ const tr: LocaleDictionary = {
     "Bu eklenti Scryer'da yerleşiktir ve onunla birlikte güncellenir.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Bu, birlikte gelen bir eklenti; yerel bir derlemeyi yüklemeden önce indirilmiş geçersiz kılmaları kaldırın.",
+  "error.reason.PLUGIN_PROVIDER_NAME_TAKEN":
+    "Başka bir eklenti veya yerleşik bir istemci bu eklentinin sağlayıcı adını zaten kullanıyor. Bunu kullanmak için önce diğer eklentiyi kaldırın.",
+  "error.reason.PLUGIN_UPLOAD_REPLACES_OTHER_SOURCE":
+    "Bu kimliğe sahip bir eklenti katalogdan veya bir depodan yüklenmiş. Yüklediğiniz dosya onun yerine geçer ve kayıtlı ayarlarını devralır.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
     "Birlikte gelen bir tanım olmadığı için bu yerleşik eklenti geri döndürülemez.",
   "error.reason.PLUGIN_CANNOT_UNINSTALL_BUILT_PLUGINS":
@@ -9406,6 +9410,8 @@ const tr: LocaleDictionary = {
   "settings.pluginManualUploadConfirmCheckbox":
     "Bu eklentinin, bildiriminde belirtilen izinlerle özel kod çalıştıracağını anlıyorum.",
   "settings.pluginManualUploadConfirmAction": "Yerel eklentiyi yükle",
+  "settings.pluginManualUploadReplaceTitle": "Yüklü eklenti değiştirilsin mi?",
+  "settings.pluginManualUploadReplaceAction": "Eklentiyi değiştir",
   "settings.pluginManualRepoTitle": "GitHub deposundan yükleme",
   "settings.pluginManualRepoHelp":
     "Scryer eklenti kataloğu biçimini yayımlayan bir GitHub eklenti deposundan doğrudan doğrulanmamış bir eklenti yükleyin.",
@@ -15790,6 +15796,10 @@ const tr: LocaleDictionary = {
     "Dosyanın numarası bir bölümü gösteriyor, ancak adı bu dizinin başka bir bölümünün başlığını taşıyor. Doğru bölümü manuel içe aktarmada atayın.",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "Dosya yerleştirilirken hedef klasör değişti, bu yüzden dosya kitaplığa eklenmedi. İçe aktarma yeniden denenecek.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IS_LIBRARY_FILE":
+    "İndirme istemcisi, kitaplıkta zaten başka bir yapıma ait olan bir dosya bildirdi. Hiçbir şey içe aktarılmadı ve dosya yerinde bırakıldı.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IN_RECYCLE_FOLDER":
+    "İndirme istemcisi, geri dönüşüm klasöründeki bir dosyayı bildirdi. Hiçbir şey içe aktarılmadı ve dosya yerinde bırakıldı.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Bu yapımda o kalite profili yok veya bu yapım için kapalı.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

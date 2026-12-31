@@ -2475,6 +2475,7 @@ export const refreshPluginCatalogMutation = `mutation RefreshPluginCatalog {
     sourceUrl
     sourceKind
     blockedReason
+    blockedReasonCode
     bytes
     isInstalled
     isEnabled
@@ -2566,6 +2567,7 @@ export const inspectManualPluginRepoMutation = `mutation InspectManualPluginRepo
       sourceUrl
       sourceKind
       blockedReason
+      blockedReasonCode
       bytes
       isInstalled
       isEnabled

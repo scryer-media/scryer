@@ -2679,6 +2679,10 @@ const pt_BR: LocaleDictionary = {
     "Este plugin é integrado ao Scryer e é atualizado junto com ele.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Este é um plugin incluído; desinstale qualquer substituição baixada antes de enviar um build local.",
+  "error.reason.PLUGIN_PROVIDER_NAME_TAKEN":
+    "Outro plugin ou um cliente integrado já usa o nome de provedor deste plugin. Desinstale primeiro o outro plugin para usar este.",
+  "error.reason.PLUGIN_UPLOAD_REPLACES_OTHER_SOURCE":
+    "Um plugin com este ID foi instalado pelo catálogo ou por um repositório. O arquivo enviado o substitui e assume as configurações salvas dele.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
     "Não é possível reverter este plugin integrado porque nenhuma definição incluída está disponível.",
   "error.reason.PLUGIN_CANNOT_UNINSTALL_BUILT_PLUGINS":
@@ -5424,6 +5428,8 @@ const pt_BR: LocaleDictionary = {
   "settings.pluginManualUploadConfirmCheckbox":
     "Entendo que este plugin executará código personalizado com as permissões declaradas no manifesto dele.",
   "settings.pluginManualUploadConfirmAction": "Instalar plugin local",
+  "settings.pluginManualUploadReplaceTitle": "Substituir o plugin instalado?",
+  "settings.pluginManualUploadReplaceAction": "Substituir plugin",
   "settings.pluginManualRepoTitle": "Instalação por repositório do GitHub",
   "settings.pluginManualRepoHelp":
     "Instala um plugin não verificado diretamente de um repositório de plugins do GitHub que publica o formato de catálogo de plugins do Scryer.",
@@ -16222,6 +16228,10 @@ const pt_BR: LocaleDictionary = {
     "O número do arquivo aponta para um episódio, mas o nome traz o título de outro episódio desta série. Atribua o episódio correto na importação manual.",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "A pasta de destino mudou enquanto o arquivo era colocado, então ele não foi adicionado à biblioteca. A importação será tentada novamente.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IS_LIBRARY_FILE":
+    "O cliente de download informou um arquivo que já pertence a outro título da biblioteca. Nada foi importado e o arquivo ficou no lugar.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IN_RECYCLE_FOLDER":
+    "O cliente de download informou um arquivo que está em uma pasta de lixeira. Nada foi importado e o arquivo ficou no lugar.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Este título não tem esse perfil de qualidade, ou ele está desativado para este título.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

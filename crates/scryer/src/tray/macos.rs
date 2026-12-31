@@ -25,7 +25,8 @@ use block2::{DynBlock, RcBlock};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Bool, ProtocolObject, Sel};
 use objc2::{
-    AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel,
+    AnyThread, ClassType, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send,
+    sel,
 };
 use objc2_app_kit::{
     NSAccessibility, NSAlert, NSAlertFirstButtonReturn, NSAlertSecondButtonReturn, NSAppearance,
@@ -41,17 +42,19 @@ use objc2_app_kit::{
 use objc2_foundation::{
     NSArray, NSData, NSDistributedNotificationCenter, NSEdgeInsets, NSNotification,
     NSObjectProtocol, NSPoint, NSRect, NSRectEdge, NSSize, NSString, NSTimer, NSURL, NSURLRequest,
+    NSUUID,
 };
 use objc2_web_kit::{
     WKFrameInfo, WKNavigation, WKNavigationAction, WKNavigationActionPolicy, WKNavigationDelegate,
-    WKOpenPanelParameters, WKUIDelegate, WKWebView, WKWebViewConfiguration, WKWindowFeatures,
+    WKOpenPanelParameters, WKUIDelegate, WKWebView, WKWebViewConfiguration, WKWebsiteDataStore,
+    WKWindowFeatures,
 };
 
 use super::tray_control::LocalWorkerActivity;
 
 use super::shared::{
     self, DEFAULT_PORT, POPOVER_WIDTH, PopoverContent, SERVER_READY_TIMEOUT, SMOKE_SUCCESS_LINE,
-    SMOKE_TIMEOUT, ServerSupervisor, SupervisedServer,
+    SMOKE_TIMEOUT, ServedBy, ServerSupervisor, SupervisedServer,
 };
 
 /// The notification a second invocation posts so the running instance shows
@@ -84,6 +87,14 @@ const WINDOW_MIN_HEIGHT: f64 = 480.0;
 const PROBE_PENDING: u8 = 0;
 const PROBE_READY: u8 = 1;
 const PROBE_TIMED_OUT: u8 = 2;
+/// Nobody reads the probe any more, so its thread ends.
+const PROBE_ABANDONED: u8 = 3;
+
+/// Names the browser profile for a server this app did not start. Fixed, so a
+/// person who runs their own server stays signed in to it.
+const OTHER_SERVER_PROFILE: [u8; 16] = [
+    0x6d, 0x1f, 0x0c, 0x52, 0x9a, 0x37, 0x4e, 0x84, 0xb1, 0x5d, 0x2e, 0x70, 0xc8, 0x46, 0x93, 0xfb,
+];
 
 /// The menu-bar glyph: one drawing per menu-bar appearance, at both
 /// backing-store scales. The files are named for the appearance they serve —
@@ -257,11 +268,15 @@ struct DelegateState {
     supervisor: RefCell<ServerSupervisor>,
     window: RefCell<Option<Retained<NSWindow>>>,
     webview: RefCell<Option<Retained<WKWebView>>>,
+    /// Whose browser profile `webview` uses.
+    webview_profile: Cell<ServedBy>,
     status_item: RefCell<Option<Retained<NSStatusItem>>>,
     /// Shown while the server keeps a transcode worker of its own.
     restart_worker_item: RefCell<Option<Retained<NSMenuItem>>>,
     ready_timer: RefCell<Option<Retained<NSTimer>>>,
     ready_probe: RefCell<Option<Arc<AtomicU8>>>,
+    /// Whose server that probe waits for.
+    ready_served_by: Cell<ServedBy>,
     /// Watches the supervised server for the bundle-upgrade relaunch request.
     supervision_timer: RefCell<Option<Retained<NSTimer>>>,
     popover: RefCell<Option<Retained<NSPopover>>>,
@@ -306,13 +321,14 @@ define_class!(
         fn menu_open_in_browser(&self, _sender: Option<&AnyObject>) {
             let result = self
                 .ensure_server_ready()
-                .and_then(|()| open_external(&self.ivars().url));
+                .and_then(|_| open_external(&self.ivars().url));
             self.report(result);
         }
 
         #[unsafe(method(startScryer:))]
         fn menu_start_scryer(&self, _sender: Option<&AnyObject>) {
             let result = self.ivars().supervisor.borrow_mut().start();
+            self.renew_ready_polling();
             self.report(result);
         }
 
@@ -325,7 +341,8 @@ define_class!(
         #[unsafe(method(restartScryer:))]
         fn menu_restart_scryer(&self, _sender: Option<&AnyObject>) {
             let result = self.ivars().supervisor.borrow_mut().restart();
-            self.report(result);
+            self.renew_ready_polling();
+            self.report(result.map(|served_by| self.follow_server(served_by)));
         }
 
         #[unsafe(method(restartTranscodeWorker:))]
@@ -382,7 +399,7 @@ define_class!(
                 PROBE_PENDING => {}
                 PROBE_READY => {
                     self.stop_ready_polling();
-                    self.load_app();
+                    self.load_app(self.ivars().ready_served_by.get());
                 }
                 _ => {
                     self.stop_ready_polling();
@@ -653,10 +670,12 @@ impl ScryerDelegate {
             supervisor: RefCell::new(supervisor),
             window: RefCell::new(None),
             webview: RefCell::new(None),
+            webview_profile: Cell::new(ServedBy::Own),
             status_item: RefCell::new(None),
             restart_worker_item: RefCell::new(None),
             ready_timer: RefCell::new(None),
             ready_probe: RefCell::new(None),
+            ready_served_by: Cell::new(ServedBy::Other),
             supervision_timer: RefCell::new(None),
             popover: RefCell::new(None),
             popover_views: RefCell::new(None),
@@ -787,11 +806,14 @@ impl ScryerDelegate {
         self.ivars().supervisor.borrow_mut().start()?;
         self.show_window();
 
-        let port = self.ivars().supervisor.borrow().port();
+        let probe = self.ivars().supervisor.borrow_mut().ready_probe();
         // Re-checking here is what makes "Stop Scryer" followed by "Open
         // Scryer" work: the window is still showing the UI it loaded before
         // the server went away, and that page is now dead.
-        if self.ivars().showing_app.get() && shared::server_ready(port) {
+        if self.ivars().showing_app.get()
+            && self.ivars().webview_profile.get() == probe.served_by()
+            && probe.ready()
+        {
             return Ok(());
         }
         self.ivars().showing_app.set(false);
@@ -801,7 +823,7 @@ impl ScryerDelegate {
     }
 
     /// Used by the menu items that only need a server, not a window.
-    fn ensure_server_ready(&self) -> Result<(), String> {
+    fn ensure_server_ready(&self) -> Result<ServedBy, String> {
         let mut supervisor = self.ivars().supervisor.borrow_mut();
         supervisor.start()?;
         supervisor.wait_until_ready()
@@ -856,7 +878,15 @@ impl ScryerDelegate {
         window.setTitlebarAppearsTransparent(true);
         window.setBackgroundColor(Some(&theme_background_color(mtm)));
 
-        let webview = build_webview(mtm, frame);
+        self.attach_webview(&window, ServedBy::Own);
+        *self.ivars().window.borrow_mut() = Some(window.clone());
+        window
+    }
+
+    /// Give the window a browser with the profile kept for `served_by`. A
+    /// browser's profile is fixed when it is made, so another needs a new one.
+    fn attach_webview(&self, window: &NSWindow, served_by: ServedBy) {
+        let webview = build_webview(self.mtm(), window.frame(), served_by);
         // SAFETY: Both delegates are this object, which outlives the webview
         // it is attached to, and both are weak references WebKit only calls on
         // the main thread.
@@ -870,9 +900,25 @@ impl ScryerDelegate {
         );
         window.setContentView(Some(&webview));
 
-        *self.ivars().webview.borrow_mut() = Some(webview);
-        *self.ivars().window.borrow_mut() = Some(window.clone());
-        window
+        self.ivars().webview_profile.set(served_by);
+        let replaced = self.ivars().webview.borrow_mut().replace(webview);
+        if let Some(replaced) = replaced {
+            // SAFETY: The replaced webview is still retained here, and both
+            // calls are made on the main thread.
+            unsafe {
+                replaced.stopLoading();
+                replaced.setNavigationDelegate(None);
+                replaced.setUIDelegate(None);
+            }
+        }
+    }
+
+    /// Move a window that shows one server's page to `served_by`'s profile, if
+    /// a restart left another server on the port.
+    fn follow_server(&self, served_by: ServedBy) {
+        if self.ivars().showing_app.get() && self.ivars().webview_profile.get() != served_by {
+            self.load_app(served_by);
+        }
     }
 
     /// Start watching for the server, showing the splash until it answers.
@@ -881,14 +927,16 @@ impl ScryerDelegate {
     /// a response, and doing that on the main thread would freeze the window
     /// it is supposed to be filling.
     fn begin_ready_polling(&self) {
-        if self.ivars().ready_timer.borrow().is_some() {
-            return;
-        }
-        let port = self.ivars().supervisor.borrow().port();
+        // A probe follows one server process, so an earlier one may wait for a
+        // server that has been replaced since.
+        self.stop_ready_polling();
+        let ready = self.ivars().supervisor.borrow_mut().ready_probe();
+        self.ivars().ready_served_by.set(ready.served_by());
         let probe = Arc::new(AtomicU8::new(PROBE_PENDING));
         let worker = Arc::clone(&probe);
         std::thread::spawn(move || {
-            let outcome = if shared::wait_for_server(port, SERVER_READY_TIMEOUT) {
+            let wanted = || worker.load(Ordering::Relaxed) == PROBE_PENDING;
+            let outcome = if shared::wait_for_server(&ready, SERVER_READY_TIMEOUT, wanted) {
                 PROBE_READY
             } else {
                 PROBE_TIMED_OUT
@@ -915,7 +963,16 @@ impl ScryerDelegate {
         if let Some(timer) = self.ivars().ready_timer.borrow_mut().take() {
             timer.invalidate();
         }
-        *self.ivars().ready_probe.borrow_mut() = None;
+        if let Some(probe) = self.ivars().ready_probe.borrow_mut().take() {
+            probe.store(PROBE_ABANDONED, Ordering::Relaxed);
+        }
+    }
+
+    /// Watch the server that runs now, if the splash is waiting for one.
+    fn renew_ready_polling(&self) {
+        if self.ivars().ready_timer.borrow().is_some() {
+            self.begin_ready_polling();
+        }
     }
 
     // -- the hover popover ---------------------------------------------------
@@ -1219,7 +1276,14 @@ impl ScryerDelegate {
         });
     }
 
-    fn load_app(&self) {
+    /// Load the interface in the browser profile kept for whoever serves it.
+    fn load_app(&self, served_by: ServedBy) {
+        if self.ivars().webview_profile.get() != served_by {
+            let window = self.ivars().window.borrow().clone();
+            if let Some(window) = window {
+                self.attach_webview(&window, served_by);
+            }
+        }
         let Some(url) = NSURL::URLWithString(&NSString::from_str(&self.ivars().url)) else {
             self.load_html(&startup_failure_html());
             return;
@@ -1472,12 +1536,33 @@ fn appearance_is_dark(appearance: &NSAppearance) -> bool {
     }
 }
 
-fn build_webview(mtm: MainThreadMarker, frame: NSRect) -> Retained<WKWebView> {
+fn build_webview(mtm: MainThreadMarker, frame: NSRect, served_by: ServedBy) -> Retained<WKWebView> {
     // SAFETY: Both objects are created on the main thread and are used only
     // from it afterwards.
     unsafe {
         let configuration = WKWebViewConfiguration::new(mtm);
+        match served_by {
+            // WebKit's own default profile, which every build so far has used.
+            ServedBy::Own => {}
+            ServedBy::Other => configuration.setWebsiteDataStore(&other_server_profile(mtm)),
+        }
         WKWebView::initWithFrame_configuration(WKWebView::alloc(mtm), frame, &configuration)
+    }
+}
+
+/// The browser profile for a server this app did not start. macOS 13 cannot
+/// keep a second one on disk, so there it lasts as long as the app runs.
+fn other_server_profile(mtm: MainThreadMarker) -> Retained<WKWebsiteDataStore> {
+    let kept = WKWebsiteDataStore::class().class_method(sel!(dataStoreForIdentifier:));
+    // SAFETY: The class method was just found, the identifier is not zero, and
+    // this runs on the main thread.
+    unsafe {
+        if kept.is_some() {
+            let name = NSUUID::from_bytes(OTHER_SERVER_PROFILE);
+            WKWebsiteDataStore::dataStoreForIdentifier(&name, mtm)
+        } else {
+            WKWebsiteDataStore::nonPersistentDataStore(mtm)
+        }
     }
 }
 
@@ -1678,7 +1763,7 @@ impl SmokeDelegate {
         // SAFETY: The window is retained by this delegate for the run.
         unsafe { window.setReleasedWhenClosed(false) };
 
-        let webview = build_webview(mtm, frame);
+        let webview = build_webview(mtm, frame, ServedBy::Own);
         // SAFETY: The delegate is this object, which outlives the webview.
         unsafe { webview.setNavigationDelegate(Some(ProtocolObject::from_ref(self))) };
         window.setContentView(Some(&webview));

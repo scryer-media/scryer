@@ -794,6 +794,7 @@ pub(crate) const GLOBAL_LIBRARY_SCAN_ANALYSIS_CONCURRENCY: usize = 24;
 pub use acquisition::reasons::AcquisitionReason;
 pub use acquisition::recorded_decision::RecordedReleaseDecisionCode;
 pub use acquisition::release_search::{ReleaseAutoDecisionCode, release_strategy_kind_for_label};
+pub use helpers::NATIVE_DOWNLOAD_CLIENT_TYPES;
 pub use helpers::{
     HashDomain, IdentityEncodeError, MAX_USER_TAGS_PER_TITLE, MAX_USER_TITLE_TAG_LEN,
     RESERVED_TITLE_TAG_PREFIX, accepted_inputs_for_client, background_worker_priority,
@@ -804,10 +805,9 @@ pub use helpers::{
     title_tag_count_allowed,
 };
 pub(crate) use helpers::{
-    INHERIT_QUALITY_PROFILE_VALUE, NATIVE_DOWNLOAD_CLIENT_TYPES, await_cancellable,
-    await_cancellable_app_result, normalize_release_attempt_hint,
-    normalize_release_selection_signature, normalize_show_text_opt, normalize_tags,
-    parsed_episode_lookup_season, sanitize_ids, to_hex,
+    INHERIT_QUALITY_PROFILE_VALUE, await_cancellable, await_cancellable_app_result,
+    normalize_release_attempt_hint, normalize_release_selection_signature, normalize_show_text_opt,
+    normalize_tags, parsed_episode_lookup_season, sanitize_ids, to_hex,
 };
 pub use image_format::{ImageFormat, MAX_SOURCE_IMAGE_BYTES};
 pub use image_proxy::{

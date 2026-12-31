@@ -1532,6 +1532,22 @@ async fn dispatch_completed_import_target(
     {
         return Ok(held);
     }
+    let sources_stay = match judge_download_sources(app, target).await? {
+        reported_sources::ReportedSources::Download => false,
+        reported_sources::ReportedSources::KeepInPlace => true,
+        reported_sources::ReportedSources::Hold(code) => {
+            return hold_import_for_reported_source(
+                app,
+                &target.title,
+                import_id,
+                completed,
+                release_evidence,
+                started_at,
+                code,
+            )
+            .await;
+        }
+    };
     // Branch on facet: movies import the single largest file, series import all episode files.
     //
     // The automatic lane's operator-intent signal is the submission purpose; the
@@ -1543,7 +1559,7 @@ async fn dispatch_completed_import_target(
         crate::post_download_gate::RuntimeSampleValidationMode::EnforceAutomatic
     };
     // Every file of this import is gated on one observation of the client.
-    let result = crate::seeding_gate::with_import_seeding_observations(async {
+    let import = crate::seeding_gate::with_import_seeding_observations(async {
         if let Some(ref series_movie_link_id) = target.series_movie_link_id {
             Box::pin(import_series_movie_download(
                 app,
@@ -1590,8 +1606,12 @@ async fn dispatch_completed_import_target(
             ))
             .await
         }
-    })
-    .await;
+    });
+    let result = if sources_stay {
+        crate::seeding_gate::with_import_sources_kept(import).await
+    } else {
+        import.await
+    };
     if (target.series_movie_link_id.is_some() || !target.is_series)
         && let Ok(result) = &result
         && result.decision == ImportDecision::Imported
@@ -1659,6 +1679,63 @@ async fn hold_import_for_profile_slot_not_on_title(
     app.update_import_status_and_notify(import_id, status, scryer_codec::json::to_string(&result).ok())
         .await?;
     Ok(Some(result))
+}
+
+/// Judges the files the download client reported. Files Scryer made for this
+/// import, and those it extracted, are its own and are not judged.
+async fn judge_download_sources(
+    app: &AppUseCase,
+    target: &CompletedImportTarget,
+) -> AppResult<reported_sources::ReportedSources> {
+    let sources = target
+        .video_files
+        .iter()
+        .filter(|video| !video.working_file)
+        .map(ImportVideoFile::path)
+        .filter(|path| {
+            target
+                .extracted_dir
+                .as_deref()
+                .is_none_or(|extracted| !path.starts_with(extracted))
+        })
+        .map(Path::to_path_buf)
+        .collect();
+    reported_sources::judge_reported_sources(app, &target.title.id, sources).await
+}
+
+/// Holds a download whose reported files are ones the library or the recycle
+/// bin already has. Nothing is placed, and every file stays where it is.
+async fn hold_import_for_reported_source(
+    app: &AppUseCase,
+    title: &scryer_domain::Title,
+    import_id: &str,
+    completed: &CompletedDownload,
+    release_evidence: &ReleaseEvidence,
+    started_at: DateTime<Utc>,
+    code: crate::ImportReason,
+) -> AppResult<ImportResult> {
+    tracing::info!(
+        title_id = %title.id,
+        code = code.code(),
+        "holding import for manual resolution: the download client reported a file that is not the download's own"
+    );
+    let result = ImportResult {
+        decision: ImportDecision::Skipped,
+        skip_reason: Some(crate::post_download_gate::review_hold_skip_reason_for(
+            code,
+        )),
+        title_id: Some(title.id.clone()),
+        error_message: Some(
+            "The download client reported a file the library or the recycle bin already has, so nothing was imported and the file was left where it is."
+                .to_string(),
+        ),
+        reason_code: Some(code.to_string()),
+        ..base_completed_import_result(import_id, completed, release_evidence, started_at)
+    };
+    let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
+    app.update_import_status_and_notify(import_id, status, scryer_codec::json::to_string(&result).ok())
+        .await?;
+    Ok(result)
 }
 
 /// Did an operator choose this file, rather than the acquisition loop?

@@ -155,9 +155,12 @@ impl ResourceTransport for EgressTransport {
         )
         .await
         .map_err(|error| ResourceError::Destination(error.to_string()))?;
+        let marker = scryer_outbound_http::plugin_request_marker()
+            .map_err(|error| ResourceError::Transport(error.to_string()))?;
         let response = target
             .client()
             .get(target.url().clone())
+            .header(scryer_outbound_http::PLUGIN_REQUEST_MARKER_HEADER, marker)
             .send()
             .await
             .map_err(|error| ResourceError::Transport(error.to_string()))?;

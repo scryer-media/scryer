@@ -42,6 +42,7 @@ include!("http.rs");
 include!("progress.rs");
 include!("runtime_registry.rs");
 include!("builtins.rs");
+include!("provider_ownership.rs");
 include!("availability.rs");
 include!("catalog_status.rs");
 include!("catalog_fetch.rs");

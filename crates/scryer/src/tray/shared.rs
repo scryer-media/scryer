@@ -19,7 +19,7 @@ use std::process::{Child, Command, ExitStatus};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use crate::control::{ServerControl, WorkerRestartError};
+use crate::control::{ListeningWatch, ServerControl, WorkerRestartError};
 use crate::tray_control::LocalWorkerActivity;
 use scryer_application::disk::{
     Access, Disk, EntryKind, Open, Parents, PathReading, Removal, Remove,
@@ -283,11 +283,50 @@ fn http_origin(url: &str) -> Option<&str> {
     Some(&url[..scheme.len() + "://".len() + authority_len])
 }
 
-/// Poll until the server answers, or the timeout expires.
-pub(crate) fn wait_for_server(port: u16, timeout: Duration) -> bool {
+/// Whose server the app window opens. Each has a browser profile of its own,
+/// so a server the wrapper did not start never sees the session saved for the
+/// one it did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ServedBy {
+    /// The server this wrapper started.
+    Own,
+    /// A server that was already on the port, or that the wrapper cannot tell
+    /// from one.
+    Other,
+}
+
+/// Tells when the window may open the port, and whose server is there.
+#[derive(Clone)]
+pub(crate) struct ReadyProbe {
+    port: u16,
+    /// The running server this wrapper started, when there is one.
+    own: Option<ListeningWatch>,
+}
+
+impl ReadyProbe {
+    /// Whether the port serves the UI. While a server of the wrapper's own
+    /// runs, the page counts only once that server has said the port is its.
+    pub(crate) fn ready(&self) -> bool {
+        server_ready(self.port) && self.own.as_ref().is_none_or(ListeningWatch::is_listening)
+    }
+
+    pub(crate) fn served_by(&self) -> ServedBy {
+        match self.own {
+            Some(_) => ServedBy::Own,
+            None => ServedBy::Other,
+        }
+    }
+}
+
+/// Poll until the server answers, the timeout expires, or nobody waits.
+pub(crate) fn wait_for_server(
+    probe: &ReadyProbe,
+    timeout: Duration,
+    wanted: impl Fn() -> bool,
+) -> bool {
     let deadline = Instant::now() + timeout;
-    while Instant::now() < deadline {
-        if server_ready(port) {
+    while wanted() && Instant::now() < deadline {
+        if probe.ready() {
             return true;
         }
         thread::sleep(Duration::from_millis(250));
@@ -785,6 +824,26 @@ impl ServerSupervisor {
         self.server.is_some()
     }
 
+    /// What decides, now, when the port may be opened. Another server on the
+    /// port counts only while none of the wrapper's own runs. One whose
+    /// channel could not be made cannot vouch for itself, so it is treated as
+    /// another's.
+    pub(crate) fn ready_probe(&mut self) -> ReadyProbe {
+        // The exit status stays with the child for whoever acts on it.
+        let runs = self
+            .server
+            .as_mut()
+            .is_some_and(|child| matches!(child.try_wait(), Ok(None)));
+        ReadyProbe {
+            port: self.port,
+            own: self
+                .control
+                .as_ref()
+                .filter(|_| runs)
+                .map(ServerControl::listening),
+        }
+    }
+
     /// Create the profile the server is about to be pointed at. The server
     /// creates its own subdirectories, but it is started with an explicit log
     /// file path, and it cannot create the directory that path lives in.
@@ -934,7 +993,7 @@ impl ServerSupervisor {
     }
 
     /// Stop and start again, from a user action.
-    pub(crate) fn restart(&mut self) -> Result<(), String> {
+    pub(crate) fn restart(&mut self) -> Result<ServedBy, String> {
         self.stop()?;
         self.start()?;
         self.wait_until_ready()
@@ -961,13 +1020,18 @@ impl ServerSupervisor {
     /// Wait for the server to answer. An owned server that exits first is
     /// reported with the error it logged: a server that cannot start says why
     /// in its log, and waiting out the timeout would only hide it.
-    pub(crate) fn wait_until_ready(&mut self) -> Result<(), String> {
+    ///
+    /// When the owned server is gone and another Scryer server holds the port,
+    /// that one is opened, as another's.
+    pub(crate) fn wait_until_ready(&mut self) -> Result<ServedBy, String> {
         let deadline = Instant::now() + SERVER_READY_TIMEOUT;
         loop {
-            if server_ready(self.port) {
-                return Ok(());
+            let exited = self.exited_server()?;
+            let probe = self.ready_probe();
+            if probe.ready() {
+                return Ok(probe.served_by());
             }
-            if let Some(status) = self.exited_server()? {
+            if let Some(status) = exited {
                 return Err(self.start_failure(status));
             }
             if readiness_deadline_expired(
@@ -1568,6 +1632,75 @@ mod tests {
                 is_live
             ));
         }
+    }
+
+    /// Serves Scryer's entry page on a port of its own until the test ends.
+    fn entry_page_server() -> u16 {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { return };
+                let _ = stream.read(&mut [0; 1024]);
+                let _ = stream.write_all(
+                    b"HTTP/1.1 200 OK\r\nContent-Length: 21\r\nConnection: close\r\n\r\n<title>Scryer</title>",
+                );
+            }
+        });
+        port
+    }
+
+    #[test]
+    fn the_wrappers_own_server_is_ready_only_once_it_says_the_port_is_its() {
+        use crate::control::ListeningWatch;
+        let port = entry_page_server();
+        let probe = |own| super::ReadyProbe { port, own };
+        let waiting = probe(Some(ListeningWatch::fixture(false)));
+        assert!(!waiting.ready());
+        assert!(!super::wait_for_server(
+            &waiting,
+            super::SERVER_READY_TIMEOUT,
+            || false
+        ));
+        let own = probe(Some(ListeningWatch::fixture(true)));
+        assert!(own.ready());
+        assert_eq!(own.served_by(), super::ServedBy::Own);
+        // A server that was there already is opened as before, as another's.
+        let other = probe(None);
+        assert!(other.ready());
+        assert_eq!(other.served_by(), super::ServedBy::Other);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn another_server_on_the_port_is_not_taken_for_the_one_just_started() {
+        let started = |script: &str| {
+            let profile = tempfile::tempdir().unwrap();
+            let mut supervisor =
+                super::ServerSupervisor::new(profile.path().to_owned(), entry_page_server());
+            let mut command = std::process::Command::new("/bin/sh");
+            command
+                .args(["-c", script])
+                .stdout(std::process::Stdio::null());
+            let (control, ends) = super::ServerControl::attach(&mut command).unwrap();
+            supervisor.server = Some(command.spawn().unwrap());
+            supervisor.control = Some(control);
+            drop((command, ends));
+            (supervisor, profile)
+        };
+        // It runs, and never says it holds the port.
+        let (mut silent, _profile) = started("read line");
+        let probe = silent.ready_probe();
+        assert_eq!(probe.served_by(), super::ServedBy::Own);
+        assert!(!probe.ready());
+        silent.stop().unwrap();
+        // Once it is gone, what is on the port is another's.
+        assert_eq!(silent.wait_until_ready(), Ok(super::ServedBy::Other));
+
+        let (mut own, _profile) = started("echo '0 listening' >&0; read line");
+        assert_eq!(own.wait_until_ready(), Ok(super::ServedBy::Own));
+        own.stop().unwrap();
     }
 
     #[cfg(unix)]

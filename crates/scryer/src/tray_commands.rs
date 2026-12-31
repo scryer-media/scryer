@@ -11,13 +11,16 @@
 
 use std::future::Future;
 use std::io::{BufReader, Read, Write};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use scryer_application::transcoding::local_worker::LocalWorkerActivity;
 use scryer_application::{AppUseCase, identity};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
-use crate::tray_control::{Framed, Received, RestartRefusal, TrayCommand, TrayReply, receive};
+use crate::tray_control::{
+    Framed, Received, RestartRefusal, TrayCommand, TrayReply, UNASKED_ID, receive,
+};
 
 /// How many commands wait for an answer. The wrapper sends one at a time and
 /// waits for it, so more than a few means nothing takes them yet.
@@ -46,7 +49,65 @@ enum InputEnd {
 }
 
 type Input = Box<dyn Read + Send>;
-type Replies = Box<dyn Write + Send>;
+/// The wrapper's reply end. Answers and what the server says unasked share it,
+/// one whole line at a time.
+type Replies = Arc<Mutex<Box<dyn Write + Send>>>;
+
+/// How long the server waits for the wrapper to take an unasked line.
+const NOTICE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
+
+fn replies_to(writer: impl Write + Send + 'static) -> Replies {
+    Arc::new(Mutex::new(Box::new(writer)))
+}
+
+/// Write one line, off the async runtime: the wrapper may not be reading, and
+/// the write then waits.
+async fn say(replies: &Replies, line: Framed<TrayReply>) -> std::io::Result<()> {
+    let replies = Arc::clone(replies);
+    tokio::task::spawn_blocking(move || {
+        let mut replies = replies.lock().unwrap_or_else(PoisonError::into_inner);
+        replies.write_all(line.to_line().as_bytes())?;
+        replies.flush()
+    })
+    .await
+    .map_err(std::io::Error::other)?
+}
+
+/// Tells the wrapper whether this server holds its listening address, so the
+/// wrapper never takes another program on that address for it.
+#[derive(Clone)]
+pub(crate) struct ListenerNotice {
+    replies: Option<Replies>,
+}
+
+impl ListenerNotice {
+    /// Call once the address is bound.
+    pub(crate) async fn listening(&self) {
+        self.tell(TrayReply::Listening).await;
+    }
+
+    /// Call before the listener closes.
+    pub(crate) async fn closing(&self) {
+        self.tell(TrayReply::Closing).await;
+    }
+
+    async fn tell(&self, message: TrayReply) {
+        let Some(replies) = &self.replies else {
+            return;
+        };
+        let line = Framed {
+            id: UNASKED_ID,
+            message,
+        };
+        // Startup and shutdown never wait on a wrapper that stopped reading.
+        let told = tokio::time::timeout(NOTICE_TIMEOUT, say(replies, line))
+            .await
+            .unwrap_or_else(|elapsed| Err(elapsed.into()));
+        if let Err(error) = told {
+            tracing::warn!(%error, ?message, "could not tell the tray about the listener");
+        }
+    }
+}
 
 /// The channel as this process was started with it.
 pub(crate) struct TrayChannel {
@@ -69,6 +130,13 @@ impl TrayChannel {
         Self {
             input: None,
             replies: None,
+        }
+    }
+
+    /// What tells the wrapper about this server's listener.
+    pub(crate) fn listener_notice(&self) -> ListenerNotice {
+        ListenerNotice {
+            replies: self.replies.clone(),
         }
     }
 
@@ -208,7 +276,7 @@ impl TrayCommandRunner {
     /// else: a restart that was accepted is carried out by a task of its own,
     /// and the shutdown that stops this also stops the worker.
     pub(crate) async fn run(mut self, actions: impl TrayActions, stop: CancellationToken) {
-        let Some(mut replies) = self.replies.take() else {
+        let Some(replies) = self.replies.take() else {
             return;
         };
         let serve = async {
@@ -222,25 +290,9 @@ impl TrayCommandRunner {
                         Err(refusal) => TrayReply::Refused(refusal),
                     },
                 };
-                let line = Framed { id, message }.to_line();
-                // The wrapper may not be reading, and the write then waits.
-                let written = tokio::task::spawn_blocking(move || {
-                    let result = replies
-                        .write_all(line.as_bytes())
-                        .and_then(|()| replies.flush());
-                    (replies, result)
-                })
-                .await;
-                match written {
-                    Ok((kept, Ok(()))) => replies = kept,
-                    Ok((_, Err(error))) => {
-                        tracing::debug!(%error, "the tray no longer reads replies");
-                        return;
-                    }
-                    Err(error) => {
-                        tracing::warn!(%error, "could not reply to the tray");
-                        return;
-                    }
+                if let Err(error) = say(&replies, Framed { id, message }).await {
+                    tracing::debug!(%error, "the tray no longer reads replies");
+                    return;
                 }
             }
         };
@@ -281,7 +333,7 @@ mod platform {
         let replies = stream.try_clone().ok()?;
         Some(TrayChannel {
             input: Some((Box::new(stream), InputEnd::EndsCommands)),
-            replies: Some(Box::new(replies)),
+            replies: Some(super::replies_to(replies)),
         })
     }
 
@@ -303,7 +355,7 @@ mod platform {
     use windows_sys::Win32::Foundation::{HANDLE, HANDLE_FLAG_INHERIT, SetHandleInformation};
     use windows_sys::Win32::Storage::FileSystem::{FILE_TYPE_PIPE, GetFileType};
 
-    use super::{InputEnd, Replies, TrayChannel};
+    use super::{InputEnd, TrayChannel};
     use crate::tray_control::REPLY_HANDLE_ENV;
 
     pub(super) fn inherited(supervised: bool) -> TrayChannel {
@@ -321,7 +373,7 @@ mod platform {
         TrayChannel {
             // Whatever it is, its end is the request to shut down.
             input: Some((Box::new(stdin), InputEnd::ShutsDown)),
-            replies: replies.map(|file| Box::new(file) as Replies),
+            replies: replies.map(super::replies_to),
         }
     }
 
@@ -422,7 +474,7 @@ mod tests {
                 Box::new(Cursor::new(input.to_owned())),
                 InputEnd::EndsCommands,
             )),
-            replies: Some(Box::new(written.clone())),
+            replies: Some(replies_to(written.clone())),
         };
         let (input, runner) = channel.split();
         input.listen(CancellationToken::new());
@@ -448,6 +500,20 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn the_wrapper_hears_when_the_server_holds_its_address_and_when_it_lets_go() {
+        let written = Written::default();
+        let channel = TrayChannel {
+            input: None,
+            replies: Some(replies_to(written.clone())),
+        };
+        let notice = channel.listener_notice();
+        notice.listening().await;
+        assert_eq!(written.text(), "0 listening\n");
+        notice.closing().await;
+        assert_eq!(written.text(), "0 listening\n0 closing\n");
+    }
+
+    #[tokio::test]
     async fn a_refusal_is_relayed_as_its_code() {
         for refusal in RestartRefusal::ALL {
             let replies = served("9 restart-local-worker\n", Fake::answering(Err(refusal))).await;
@@ -460,7 +526,7 @@ mod tests {
         let (sender, commands) = mpsc::channel(1);
         let runner = TrayCommandRunner {
             commands,
-            replies: Some(Box::new(Written::default())),
+            replies: Some(replies_to(Written::default())),
         };
         let stop = CancellationToken::new();
         stop.cancel();
@@ -473,7 +539,7 @@ mod tests {
     async fn shut_down_by_end_of_input(end: InputEnd) -> bool {
         let channel = TrayChannel {
             input: Some((Box::new(Cursor::new("ignored input")), end)),
-            replies: Some(Box::new(Written::default())),
+            replies: Some(replies_to(Written::default())),
         };
         let (input, runner) = channel.split();
         let shutdown = CancellationToken::new();

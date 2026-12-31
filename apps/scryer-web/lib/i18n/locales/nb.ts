@@ -3191,6 +3191,10 @@ const nb: LocaleDictionary = {
     "Dette programtillegget er innebygd i Scryer og oppdateres sammen med det.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Dette er et medfølgende programtillegg; avinstaller en nedlastet overstyring før du laster opp en lokal versjon.",
+  "error.reason.PLUGIN_PROVIDER_NAME_TAKEN":
+    "Et annet programtillegg eller en innebygd klient bruker allerede leverandørnavnet til dette programtillegget. Avinstaller det andre programtillegget først for å bruke dette.",
+  "error.reason.PLUGIN_UPLOAD_REPLACES_OTHER_SOURCE":
+    "Et programtillegg med denne ID-en ble installert fra katalogen eller et repo. Den opplastede filen erstatter det og overtar de lagrede innstillingene.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
     "Kan ikke tilbakestille dette innebygde programtillegget fordi ingen medfølgende definisjon er tilgjengelig.",
   "error.reason.PLUGIN_CANNOT_UNINSTALL_BUILT_PLUGINS":
@@ -9573,6 +9577,9 @@ const nb: LocaleDictionary = {
   "settings.pluginManualUploadConfirmCheckbox":
     "Jeg forstår at dette programtillegget vil kjøre egendefinert kode med tillatelsene som er oppgitt i manifestet.",
   "settings.pluginManualUploadConfirmAction": "Installer lokalt programtillegg",
+  "settings.pluginManualUploadReplaceTitle":
+    "Erstatte det installerte programtillegget?",
+  "settings.pluginManualUploadReplaceAction": "Erstatt programtillegg",
   "settings.pluginManualRepoTitle": "Installasjon fra GitHub-repo",
   "settings.pluginManualRepoHelp":
     "Installer et ikke-verifisert programtillegg direkte fra et GitHub-repo for programtillegg som publiserer i katalogformatet for Scryer-programtillegg.",
@@ -16067,6 +16074,10 @@ const nb: LocaleDictionary = {
     "Filens nummer peker på én episode, men navnet inneholder tittelen på en annen episode i denne serien. Tildel riktig episode i manuell import.",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "Målmappen endret seg mens filen ble plassert, så filen ble ikke lagt til i biblioteket. Importen forsøkes på nytt.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IS_LIBRARY_FILE":
+    "Nedlastingsklienten meldte en fil som allerede hører til en annen tittel i biblioteket. Ingenting ble importert, og filen ble liggende der den er.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IN_RECYCLE_FOLDER":
+    "Nedlastingsklienten meldte en fil i en papirkurvmappe. Ingenting ble importert, og filen ble liggende der den er.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Denne tittelen har ikke den kvalitetsprofilen, eller den er slått av for denne tittelen.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

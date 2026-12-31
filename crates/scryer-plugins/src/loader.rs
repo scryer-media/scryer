@@ -448,29 +448,30 @@ impl LoadedPluginRecord {
     }
 }
 
+/// The plugin that answers to a provider name. A plugin's own name comes before
+/// an alias another one declares.
 pub(crate) fn resolve_loaded_plugin<'a>(
     plugins: &'a HashMap<String, LoadedPlugin>,
     aliases: &HashMap<String, String>,
     provider_type: &str,
 ) -> Option<&'a LoadedPlugin> {
     let key = provider_type.trim().to_ascii_lowercase();
-    let primary = aliases
+    plugins
         .get(&key)
-        .map(String::as_str)
-        .unwrap_or(key.as_str());
-    plugins.get(primary)
+        .or_else(|| aliases.get(&key).and_then(|primary| plugins.get(primary)))
 }
 
+/// Remove the plugin registered under its own provider name. An alias never
+/// removes the plugin behind it.
 pub(crate) fn remove_loaded_plugin(
     plugins: &mut HashMap<String, LoadedPlugin>,
     aliases: &mut HashMap<String, String>,
     provider_type: &str,
 ) -> Vec<String> {
-    let key = provider_type.trim().to_ascii_lowercase();
-    let primary = aliases.get(&key).cloned().unwrap_or(key);
-    let Some(_) = plugins.remove(&primary) else {
+    let primary = provider_type.trim().to_ascii_lowercase();
+    if plugins.remove(&primary).is_none() {
         return Vec::new();
-    };
+    }
 
     let removed_aliases = aliases
         .iter()
@@ -487,34 +488,68 @@ pub(crate) fn remove_loaded_plugin(
     affected
 }
 
+/// What to do when the record's own plugin is already registered.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ExistingPlugin {
+    Keep,
+    Replace,
+}
+
+/// The provider name is registered to a plugin with another id.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ProviderNameHeld {
+    provider_type: String,
+}
+
+impl std::fmt::Display for ProviderNameHeld {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            formatter,
+            "provider '{}' is registered to another plugin",
+            self.provider_type
+        )
+    }
+}
+
+impl std::error::Error for ProviderNameHeld {}
+
+/// Register a plugin under its provider name and aliases.
+///
+/// Installation decides who may hold a name. This only refuses to undo that
+/// decision: a plugin never replaces one with another id, and never takes an
+/// alias another one holds. Only the host's own built-in, put back in place of
+/// what overrode it, replaces whatever is there.
 pub(crate) fn insert_loaded_plugin(
     plugins: &mut HashMap<String, LoadedPlugin>,
     aliases: &mut HashMap<String, String>,
     record: LoadedPluginRecord,
-    replace_existing_primary: bool,
-    allow_alias_override: bool,
-) -> Vec<String> {
+    existing: ExistingPlugin,
+) -> Result<Vec<String>, ProviderNameHeld> {
     let mut affected = Vec::new();
-    if plugins.contains_key(&record.primary_key) {
-        if !replace_existing_primary {
-            return affected;
+    if let Some(current) = plugins.get(&record.primary_key) {
+        if existing == ExistingPlugin::Keep {
+            return Ok(affected);
+        }
+        if current.descriptor.id != record.loaded.descriptor.id
+            && !matches!(record.loaded.load_source, PluginLoadSource::Builtin)
+        {
+            return Err(ProviderNameHeld {
+                provider_type: record.primary_key,
+            });
         }
         affected.extend(remove_loaded_plugin(plugins, aliases, &record.primary_key));
     }
 
-    let primary_key = record.primary_key.clone();
-    let alias_keys = record.alias_keys.clone();
-    plugins.insert(primary_key.clone(), record.loaded);
+    let LoadedPluginRecord {
+        primary_key,
+        alias_keys,
+        loaded,
+    } = record;
+    plugins.insert(primary_key.clone(), loaded);
     affected.push(primary_key.clone());
 
     for alias in alias_keys {
-        if plugins.contains_key(&alias) && alias != primary_key {
-            continue;
-        }
-        if let Some(existing) = aliases.get(&alias)
-            && existing != &primary_key
-            && !allow_alias_override
-        {
+        if plugins.contains_key(&alias) || aliases.contains_key(&alias) {
             continue;
         }
         aliases.insert(alias.clone(), primary_key.clone());
@@ -523,7 +558,19 @@ pub(crate) fn insert_loaded_plugin(
 
     affected.sort();
     affected.dedup();
-    affected
+    Ok(affected)
+}
+
+/// Register a plugin while a provider set is being built, where nobody waits
+/// for an answer.
+pub(crate) fn register_loaded_plugin(
+    plugins: &mut HashMap<String, LoadedPlugin>,
+    aliases: &mut HashMap<String, String>,
+    record: LoadedPluginRecord,
+) {
+    if let Err(error) = insert_loaded_plugin(plugins, aliases, record, ExistingPlugin::Replace) {
+        warn!(error = %error, "plugin not registered");
+    }
 }
 
 pub(crate) fn parse_builtin_descriptor(
@@ -668,8 +715,7 @@ impl WasmIndexerPluginProvider {
                     provider_type = record.primary_key.as_str(),
                     "registered external plugin"
                 );
-                let _ =
-                    insert_loaded_plugin(&mut self.plugins, &mut self.aliases, record, true, true);
+                register_loaded_plugin(&mut self.plugins, &mut self.aliases, record);
             }
             Err(error) => {
                 warn!(error = %error, "failed to load external plugin");
@@ -681,8 +727,7 @@ impl WasmIndexerPluginProvider {
     fn with_runtime_plugin(mut self, plugin: RuntimePluginLoad) -> Self {
         match Self::prepare_runtime_plugin_record(plugin) {
             Ok(record) => {
-                let _ =
-                    insert_loaded_plugin(&mut self.plugins, &mut self.aliases, record, true, true);
+                register_loaded_plugin(&mut self.plugins, &mut self.aliases, record);
             }
             Err(error) => {
                 warn!(error = %error, "failed to load runtime indexer plugin");
@@ -699,13 +744,13 @@ impl WasmIndexerPluginProvider {
             format!("no built-in indexer plugin is available for provider '{provider_type}'")
         })?;
         let record = Self::prepare_builtin_asset_record(asset)?;
-        Ok(insert_loaded_plugin(
+        insert_loaded_plugin(
             &mut self.plugins,
             &mut self.aliases,
             record,
-            false,
-            false,
-        ))
+            ExistingPlugin::Keep,
+        )
+        .map_err(|error| error.to_string())
     }
 
     fn prepare_builtin_provider_type(&self, provider_type: &str) -> Result<(), String> {
@@ -728,13 +773,13 @@ impl WasmIndexerPluginProvider {
         plugin: RuntimePluginLoad,
     ) -> Result<Vec<String>, String> {
         let record = Self::prepare_runtime_plugin_record(plugin)?;
-        Ok(insert_loaded_plugin(
+        insert_loaded_plugin(
             &mut self.plugins,
             &mut self.aliases,
             record,
-            true,
-            true,
-        ))
+            ExistingPlugin::Replace,
+        )
+        .map_err(|error| error.to_string())
     }
 
     fn remove_provider_type(&mut self, provider_type: &str) -> Vec<String> {
@@ -759,8 +804,7 @@ impl WasmIndexerPluginProvider {
                     &mut self.plugins,
                     &mut self.aliases,
                     record,
-                    false,
-                    false,
+                    ExistingPlugin::Keep,
                 );
             }
             Err(error) => {
@@ -1199,8 +1243,13 @@ impl IndexerPluginProvider for DynamicPluginProvider {
             .write()
             .expect("DynamicPluginProvider lock poisoned");
         let guard = &mut *guard;
-        let affected =
-            insert_loaded_plugin(&mut guard.plugins, &mut guard.aliases, record, true, false);
+        let affected = insert_loaded_plugin(
+            &mut guard.plugins,
+            &mut guard.aliases,
+            record,
+            ExistingPlugin::Replace,
+        )
+        .map_err(|error| error.to_string())?;
         self.invalidate_provider_keys(&affected);
         Ok(())
     }
@@ -1570,8 +1619,7 @@ impl WasmDownloadClientPluginProvider {
                     provider_type = record.primary_key.as_str(),
                     "registered external download client plugin"
                 );
-                let _ =
-                    insert_loaded_plugin(&mut self.plugins, &mut self.aliases, record, true, true);
+                register_loaded_plugin(&mut self.plugins, &mut self.aliases, record);
             }
             Err(error) => {
                 warn!(error = %error, "failed to load external download client plugin");
@@ -1583,8 +1631,7 @@ impl WasmDownloadClientPluginProvider {
     fn with_runtime_plugin(mut self, plugin: RuntimePluginLoad) -> Self {
         match Self::prepare_runtime_plugin_record(plugin) {
             Ok(record) => {
-                let _ =
-                    insert_loaded_plugin(&mut self.plugins, &mut self.aliases, record, true, true);
+                register_loaded_plugin(&mut self.plugins, &mut self.aliases, record);
             }
             Err(error) => {
                 warn!(error = %error, "failed to load runtime download client plugin");
@@ -1603,13 +1650,13 @@ impl WasmDownloadClientPluginProvider {
         plugin: RuntimePluginLoad,
     ) -> Result<Vec<String>, String> {
         let record = Self::prepare_runtime_plugin_record(plugin)?;
-        Ok(insert_loaded_plugin(
+        insert_loaded_plugin(
             &mut self.plugins,
             &mut self.aliases,
             record,
-            true,
-            true,
-        ))
+            ExistingPlugin::Replace,
+        )
+        .map_err(|error| error.to_string())
     }
 
     fn remove_provider_type(&mut self, provider_type: &str) -> Vec<String> {
@@ -2496,8 +2543,7 @@ impl WasmSubtitlePluginProvider {
                     provider_type = record.primary_key.as_str(),
                     "registered external subtitle provider plugin"
                 );
-                let _ =
-                    insert_loaded_plugin(&mut self.plugins, &mut self.aliases, record, true, true);
+                register_loaded_plugin(&mut self.plugins, &mut self.aliases, record);
             }
             Err(error) => {
                 warn!(error = %error, "failed to load external subtitle provider plugin");
@@ -2509,8 +2555,7 @@ impl WasmSubtitlePluginProvider {
     fn with_runtime_plugin(mut self, plugin: RuntimePluginLoad) -> Self {
         match Self::prepare_runtime_plugin_record(plugin) {
             Ok(record) => {
-                let _ =
-                    insert_loaded_plugin(&mut self.plugins, &mut self.aliases, record, true, true);
+                register_loaded_plugin(&mut self.plugins, &mut self.aliases, record);
             }
             Err(error) => {
                 warn!(error = %error, "failed to load runtime subtitle provider plugin");
@@ -2542,13 +2587,13 @@ impl WasmSubtitlePluginProvider {
         plugin: RuntimePluginLoad,
     ) -> Result<Vec<String>, String> {
         let record = Self::prepare_runtime_plugin_record(plugin)?;
-        Ok(insert_loaded_plugin(
+        insert_loaded_plugin(
             &mut self.plugins,
             &mut self.aliases,
             record,
-            true,
-            true,
-        ))
+            ExistingPlugin::Replace,
+        )
+        .map_err(|error| error.to_string())
     }
 
     fn remove_provider_type(&mut self, provider_type: &str) -> Vec<String> {
@@ -3569,13 +3614,7 @@ pub fn load_indexer_plugins(plugins_dir: &Path) -> Result<WasmIndexerPluginProvi
 
                 let record =
                     LoadedPluginRecord::new(LoadedPlugin::from_owned(descriptor, wasm_bytes));
-                let _ = insert_loaded_plugin(
-                    &mut provider.plugins,
-                    &mut provider.aliases,
-                    record,
-                    true,
-                    true,
-                );
+                register_loaded_plugin(&mut provider.plugins, &mut provider.aliases, record);
             }
             Err(e) => {
                 warn!(
@@ -4114,8 +4153,7 @@ impl WasmNotificationPluginProvider {
                     provider_type = record.primary_key.as_str(),
                     "registered external notification plugin"
                 );
-                let _ =
-                    insert_loaded_plugin(&mut self.plugins, &mut self.aliases, record, true, true);
+                register_loaded_plugin(&mut self.plugins, &mut self.aliases, record);
             }
             Err(error) => {
                 warn!(error = %error, "failed to load external notification plugin");
@@ -4127,8 +4165,7 @@ impl WasmNotificationPluginProvider {
     fn with_runtime_plugin(mut self, plugin: RuntimePluginLoad) -> Self {
         match Self::prepare_runtime_plugin_record(plugin) {
             Ok(record) => {
-                let _ =
-                    insert_loaded_plugin(&mut self.plugins, &mut self.aliases, record, true, true);
+                register_loaded_plugin(&mut self.plugins, &mut self.aliases, record);
             }
             Err(error) => {
                 warn!(error = %error, "failed to load runtime notification plugin");
@@ -4147,13 +4184,13 @@ impl WasmNotificationPluginProvider {
         plugin: RuntimePluginLoad,
     ) -> Result<Vec<String>, String> {
         let record = Self::prepare_runtime_plugin_record(plugin)?;
-        Ok(insert_loaded_plugin(
+        insert_loaded_plugin(
             &mut self.plugins,
             &mut self.aliases,
             record,
-            true,
-            true,
-        ))
+            ExistingPlugin::Replace,
+        )
+        .map_err(|error| error.to_string())
     }
 
     fn remove_provider_type(&mut self, provider_type: &str) -> Vec<String> {
@@ -5210,6 +5247,84 @@ mod tests {
             loaded.descriptor.id,
             parse_builtin_descriptor(NEWZNAB).unwrap().id
         );
+    }
+
+    fn loaded_record(
+        id: &str,
+        plugin_type: &str,
+        provider_type: &str,
+        aliases: &[&str],
+    ) -> LoadedPluginRecord {
+        let mut plugin = runtime_plugin_load(plugin_type, provider_type, aliases);
+        plugin.descriptor.id = id.to_string();
+        LoadedPluginRecord::new(LoadedPlugin::from_owned(
+            plugin.descriptor,
+            plugin.wasm_bytes,
+        ))
+    }
+
+    #[test]
+    fn a_registered_name_and_alias_stay_with_their_plugin() {
+        for plugin_type in [
+            "indexer",
+            "download_client",
+            "subtitle_provider",
+            "notification",
+        ] {
+            let mut plugins = HashMap::new();
+            let mut aliases = HashMap::new();
+            insert_loaded_plugin(
+                &mut plugins,
+                &mut aliases,
+                loaded_record("owner", plugin_type, "synthetic-name", &["synthetic-alias"]),
+                ExistingPlugin::Replace,
+            )
+            .unwrap();
+
+            assert!(
+                insert_loaded_plugin(
+                    &mut plugins,
+                    &mut aliases,
+                    loaded_record("other", plugin_type, "synthetic-name", &[]),
+                    ExistingPlugin::Replace,
+                )
+                .is_err()
+            );
+            insert_loaded_plugin(
+                &mut plugins,
+                &mut aliases,
+                loaded_record(
+                    "other",
+                    plugin_type,
+                    "synthetic-second",
+                    &["synthetic-name", "synthetic-alias", "synthetic-own"],
+                ),
+                ExistingPlugin::Replace,
+            )
+            .unwrap();
+            let found = |name: &str| {
+                resolve_loaded_plugin(&plugins, &aliases, name)
+                    .map(|loaded| loaded.descriptor.id.as_str())
+            };
+            assert_eq!(found("synthetic-name"), Some("owner"));
+            assert_eq!(found("synthetic-alias"), Some("owner"));
+            assert_eq!(found("synthetic-own"), Some("other"));
+
+            // The same plugin still updates in place.
+            insert_loaded_plugin(
+                &mut plugins,
+                &mut aliases,
+                loaded_record("owner", plugin_type, "synthetic-name", &["synthetic-alias"]),
+                ExistingPlugin::Replace,
+            )
+            .unwrap();
+            assert!(remove_loaded_plugin(&mut plugins, &mut aliases, "synthetic-own").is_empty());
+            assert_eq!(
+                plugins.len(),
+                2,
+                "an alias never removes the plugin behind it"
+            );
+        }
     }
 
     #[test]

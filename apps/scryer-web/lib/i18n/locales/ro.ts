@@ -3240,6 +3240,10 @@ const ro: LocaleDictionary = {
     "Acest plugin este încorporat în Scryer și se actualizează odată cu acesta.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Acesta este un plugin inclus; dezinstalați orice înlocuire descărcată înainte de a încărca o versiune locală.",
+  "error.reason.PLUGIN_PROVIDER_NAME_TAKEN":
+    "Alt plugin sau un client integrat folosește deja numele de furnizor al acestui plugin. Dezinstalați mai întâi celălalt plugin pentru a-l folosi pe acesta.",
+  "error.reason.PLUGIN_UPLOAD_REPLACES_OTHER_SOURCE":
+    "Un plugin cu acest ID a fost instalat din catalog sau dintr-un depozit. Fișierul încărcat îl înlocuiește și îi preia setările salvate.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
     "Acest plugin încorporat nu poate fi readus la starea inițială, deoarece nu este disponibilă nicio definiție inclusă.",
   "error.reason.PLUGIN_CANNOT_UNINSTALL_BUILT_PLUGINS":
@@ -9740,6 +9744,8 @@ const ro: LocaleDictionary = {
   "settings.pluginManualUploadConfirmCheckbox":
     "Înțeleg că acest plugin va rula cod personalizat cu permisiunile declarate în manifestul său.",
   "settings.pluginManualUploadConfirmAction": "Instalează pluginul local",
+  "settings.pluginManualUploadReplaceTitle": "Înlocuiți pluginul instalat?",
+  "settings.pluginManualUploadReplaceAction": "Înlocuiește pluginul",
   "settings.pluginManualRepoTitle": "Instalare din depozit GitHub",
   "settings.pluginManualRepoHelp":
     "Instalați un plugin neverificat direct dintr-un depozit GitHub de pluginuri care publică formatul de catalog de pluginuri Scryer.",
@@ -16363,6 +16369,10 @@ const ro: LocaleDictionary = {
     "Numărul fișierului indică un episod, dar numele său conține titlul altui episod al acestui serial. Atribuie episodul corect în importul manual.",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "Folderul de destinație s-a schimbat în timp ce fișierul era plasat, așa că fișierul nu a fost adăugat în bibliotecă. Importul se reîncearcă.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IS_LIBRARY_FILE":
+    "Clientul de descărcare a raportat un fișier care aparține deja altui titlu din bibliotecă. Nu s-a importat nimic, iar fișierul a rămas la locul lui.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IN_RECYCLE_FOLDER":
+    "Clientul de descărcare a raportat un fișier aflat într-un folder de reciclare. Nu s-a importat nimic, iar fișierul a rămas la locul lui.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Acest titlu nu are acel profil de calitate sau acesta este dezactivat pentru acest titlu.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

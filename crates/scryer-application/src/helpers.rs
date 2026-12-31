@@ -2,7 +2,7 @@ use super::*;
 use std::future::Future;
 
 pub(crate) const INHERIT_QUALITY_PROFILE_VALUE: &str = "__inherit__";
-pub(crate) const NATIVE_DOWNLOAD_CLIENT_TYPES: [&str; 6] = [
+pub const NATIVE_DOWNLOAD_CLIENT_TYPES: [&str; 6] = [
     "nzbget",
     "sabnzbd",
     "weaver",

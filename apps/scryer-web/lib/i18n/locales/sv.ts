@@ -3191,6 +3191,10 @@ const sv: LocaleDictionary = {
     "Detta plugin är inbyggt i Scryer och uppdateras tillsammans med det.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Det här är ett medföljande plugin; avinstallera nedladdade ersättningar innan du laddar upp ett lokalt bygge.",
+  "error.reason.PLUGIN_PROVIDER_NAME_TAKEN":
+    "Ett annat plugin eller en inbyggd klient använder redan det här pluginets leverantörsnamn. Avinstallera det andra pluginet först för att använda det här.",
+  "error.reason.PLUGIN_UPLOAD_REPLACES_OTHER_SOURCE":
+    "Ett plugin med detta ID har installerats från katalogen eller ett repo. Den uppladdade filen ersätter det och tar över dess sparade inställningar.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
     "Det går inte att återställa det här inbyggda pluginet eftersom ingen medföljande definition finns.",
   "error.reason.PLUGIN_CANNOT_UNINSTALL_BUILT_PLUGINS":
@@ -9575,6 +9579,9 @@ const sv: LocaleDictionary = {
   "settings.pluginManualUploadConfirmCheckbox":
     "Jag förstår att det här pluginet kör anpassad kod med de behörigheter som dess manifest anger.",
   "settings.pluginManualUploadConfirmAction": "Installera lokalt plugin",
+  "settings.pluginManualUploadReplaceTitle":
+    "Ersätta det installerade pluginet?",
+  "settings.pluginManualUploadReplaceAction": "Ersätt plugin",
   "settings.pluginManualRepoTitle": "Installation från GitHub-repo",
   "settings.pluginManualRepoHelp":
     "Installera ett overifierat plugin direkt från ett GitHub-repo för plugin som publicerar formatet för Scryers pluginkatalog.",
@@ -16095,6 +16102,10 @@ const sv: LocaleDictionary = {
     "Filens nummer pekar på ett avsnitt, men namnet innehåller titeln på ett annat avsnitt i serien. Tilldela rätt avsnitt i manuell import.",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "Målmappen ändrades medan filen placerades, så filen lades inte till i biblioteket. Importen försöks igen.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IS_LIBRARY_FILE":
+    "Nedladdningsklienten angav en fil som redan hör till en annan titel i biblioteket. Inget importerades och filen lämnades på sin plats.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IN_RECYCLE_FOLDER":
+    "Nedladdningsklienten angav en fil i en papperskorgsmapp. Inget importerades och filen lämnades på sin plats.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Titeln har inte den kvalitetsprofilen, eller så är den avstängd för titeln.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

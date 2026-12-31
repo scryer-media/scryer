@@ -11,6 +11,7 @@ const LOGIN_REQUIRED: CallerRequestFacts = CallerRequestFacts {
     host_allows_access_without_login: false,
     trusted_local_address: false,
     device_session: false,
+    from_plugin: false,
 };
 
 async fn library(ctx: &TestContext, admin: &User, name: &str, path: &str) -> Library {

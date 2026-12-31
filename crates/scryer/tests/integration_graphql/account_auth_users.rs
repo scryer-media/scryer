@@ -6259,6 +6259,7 @@ async fn next_request(ctx: &TestContext, credential: &str) -> Option<User> {
                 host_allows_access_without_login: false,
                 trusted_local_address: false,
                 device_session: false,
+                from_plugin: false,
             },
         )
         .await

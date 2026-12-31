@@ -2359,6 +2359,10 @@ const zh_CN: LocaleDictionary = {
     "此插件内建于 Scryer，并随 Scryer 一起更新。",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "这是内建的插件；上传本地建置前，请先卸载任何已下载的覆写版本。",
+  "error.reason.PLUGIN_PROVIDER_NAME_TAKEN":
+    "另一个插件或内置客户端已在使用此插件的提供者名称。要使用此插件，请先卸载另一个插件。",
+  "error.reason.PLUGIN_UPLOAD_REPLACES_OTHER_SOURCE":
+    "具有此 ID 的插件是从目录或存放库安装的。上传的文件将取代它，并接管其已保存的设置。",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
     "无法还原此内建插件，因为没有可用的内建定义。",
   "error.reason.PLUGIN_CANNOT_UNINSTALL_BUILT_PLUGINS":
@@ -5141,6 +5145,8 @@ const zh_CN: LocaleDictionary = {
   "settings.pluginManualUploadConfirmCheckbox":
     "我了解此插件将以其列表所宣告的权限执行自订代码。",
   "settings.pluginManualUploadConfirmAction": "安装本地插件",
+  "settings.pluginManualUploadReplaceTitle": "取代已安装的插件？",
+  "settings.pluginManualUploadReplaceAction": "取代插件",
   "settings.pluginManualRepoTitle": "从 GitHub 存放库安装",
   "settings.pluginManualRepoHelp":
     "直接从发布 Scryer 插件目录格式的 GitHub 插件存放库安装未验证的插件。",
@@ -14417,6 +14423,10 @@ const zh_CN: LocaleDictionary = {
     "文件编号指向一集，但文件名中带有本剧另一集的标题。请在手动导入中指定正确的剧集。",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "放置文件时目标文件夹发生了变化，因此该文件未加入媒体库。导入将重试。",
+  "error.reason.IMPORT_REPORTED_SOURCE_IS_LIBRARY_FILE":
+    "下载客户端报告的文件已属于媒体库中的另一部作品。未导入任何内容，文件保留在原处。",
+  "error.reason.IMPORT_REPORTED_SOURCE_IN_RECYCLE_FOLDER":
+    "下载客户端报告的文件位于资源回收文件夹中。未导入任何内容，文件保留在原处。",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "此作品没有该质量配置文件，或该质量配置文件已对此作品关闭。",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
