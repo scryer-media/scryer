@@ -27,9 +27,27 @@ impl HydrationSource {
     fn refresh_recommendations_inline(&self) -> bool {
         matches!(self, Self::Maintenance)
     }
+
+    /// Whether someone is waiting for the result, which puts its
+    /// recommendations refresh ahead of the background ones.
+    fn is_interactive(&self) -> bool {
+        match self {
+            Self::Interactive => true,
+            Self::BackgroundDue
+            | Self::LibraryScanFull
+            | Self::LibraryScanAdditive
+            | Self::Maintenance => false,
+        }
+    }
 }
 
 const TITLE_RECOMMENDATION_REFRESH_WORKER_COUNT: usize = 2;
+
+/// The least time between two background recommendations requests, across all
+/// workers. The gateway takes one title per request and refills ten requests a
+/// second; two a second leave most of that for the matching and hydration an
+/// import waits for.
+const TITLE_RECOMMENDATION_BACKGROUND_REQUEST_INTERVAL: Duration = Duration::from_millis(500);
 
 fn title_more_like_this_refresh_due(
     now: chrono::DateTime<chrono::Utc>,
@@ -74,11 +92,57 @@ enum TitleRecommendationRefreshEnqueueOutcome {
     SkippedInFlight,
 }
 
+/// How soon a pending refresh runs. Declared in the order the lanes are served.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum TitleRecommendationRefreshLane {
+    /// Someone is waiting for the result.
+    Interactive,
+    /// The recommendations are already in hand, so no gateway request is made.
+    Seeded,
+    /// Background work that makes one gateway request, spaced by
+    /// [`TITLE_RECOMMENDATION_BACKGROUND_REQUEST_INTERVAL`].
+    Paced,
+}
+
+impl TitleRecommendationRefreshLane {
+    fn of(job: &TitleRecommendationRefreshJob) -> Self {
+        if job.source.is_interactive() {
+            Self::Interactive
+        } else if job.seeded_more_like_this.is_empty() {
+            Self::Paced
+        } else {
+            Self::Seeded
+        }
+    }
+}
+
+/// Place in the queue: the lane, then first come first served within it.
+type TitleRecommendationRefreshOrder = (TitleRecommendationRefreshLane, u64);
+
+struct PendingTitleRecommendationRefresh {
+    order: TitleRecommendationRefreshOrder,
+    job: TitleRecommendationRefreshJob,
+}
+
+/// What a worker does next.
+enum TitleRecommendationRefreshNext {
+    Run {
+        job: TitleRecommendationRefreshJob,
+        lane: TitleRecommendationRefreshLane,
+    },
+    /// Only paced jobs are ready, and the next one may not start before this.
+    WaitUntil(tokio::time::Instant),
+    Idle,
+}
+
 #[derive(Default)]
 pub(crate) struct TitleRecommendationRefreshQueue {
-    pending_order: VecDeque<String>,
-    pending: HashMap<String, TitleRecommendationRefreshJob>,
+    pending_order: BTreeMap<TitleRecommendationRefreshOrder, String>,
+    pending: HashMap<String, PendingTitleRecommendationRefresh>,
     in_flight: HashSet<String>,
+    next_sequence: u64,
+    /// When the next paced request may start; `None` before the first one.
+    next_paced_slot: Option<tokio::time::Instant>,
     workers_started: bool,
 }
 
@@ -92,17 +156,39 @@ impl TitleRecommendationRefreshQueue {
         }
     }
 
+    /// Queues the job, replacing one already pending for the same title. The
+    /// replacement keeps the place in the queue unless its lane changes. A
+    /// title someone is waiting for stays in the interactive lane.
     fn enqueue(
         &mut self,
         job: TitleRecommendationRefreshJob,
     ) -> TitleRecommendationRefreshEnqueueOutcome {
         let title_id = job.title.id.clone();
-        let was_pending = self.pending.insert(title_id.clone(), job).is_some();
-        if !was_pending {
-            self.pending_order.push_back(title_id.clone());
-        }
+        let previous = self.pending.get(&title_id).map(|pending| pending.order);
+        let lane = match previous {
+            Some((TitleRecommendationRefreshLane::Interactive, _)) => {
+                TitleRecommendationRefreshLane::Interactive
+            }
+            Some(_) | None => TitleRecommendationRefreshLane::of(&job),
+        };
+        let order = match previous {
+            Some(order) if order.0 == lane => order,
+            Some(_) | None => {
+                if let Some(order) = previous {
+                    self.pending_order.remove(&order);
+                }
+                let order = (lane, self.next_sequence);
+                self.next_sequence = self.next_sequence.wrapping_add(1);
+                self.pending_order.insert(order, title_id.clone());
+                order
+            }
+        };
+        self.pending.insert(
+            title_id.clone(),
+            PendingTitleRecommendationRefresh { order, job },
+        );
 
-        if was_pending {
+        if previous.is_some() {
             TitleRecommendationRefreshEnqueueOutcome::ReplacedPending
         } else if self.in_flight.contains(&title_id) {
             TitleRecommendationRefreshEnqueueOutcome::QueuedAfterInFlight
@@ -123,20 +209,45 @@ impl TitleRecommendationRefreshQueue {
         self.enqueue(job)
     }
 
-    fn take_next(&mut self) -> Option<TitleRecommendationRefreshJob> {
-        let queued = self.pending_order.len();
-        for _ in 0..queued {
-            let title_id = self.pending_order.pop_front()?;
-            if self.in_flight.contains(&title_id) {
-                self.pending_order.push_back(title_id);
-                continue;
+    /// Takes the next job that may start at `now`. A paced job reserves its
+    /// slot as it is taken; before the slot is due it stays in the queue.
+    fn take_next(&mut self, now: tokio::time::Instant) -> TitleRecommendationRefreshNext {
+        // Skips at most one entry per worker: the titles in flight.
+        let Some(order) = self
+            .pending_order
+            .iter()
+            .find(|(_, title_id)| !self.in_flight.contains(*title_id))
+            .map(|(order, _)| *order)
+        else {
+            return TitleRecommendationRefreshNext::Idle;
+        };
+        let lane = order.0;
+        if lane == TitleRecommendationRefreshLane::Paced {
+            if let Some(slot) = self.next_paced_slot.filter(|slot| *slot > now) {
+                return TitleRecommendationRefreshNext::WaitUntil(slot);
             }
-            if let Some(job) = self.pending.remove(&title_id) {
-                self.in_flight.insert(title_id);
-                return Some(job);
-            }
+            self.reserve_paced_slot(now);
         }
-        None
+        let Some((title_id, pending)) = self
+            .pending_order
+            .remove(&order)
+            .and_then(|title_id| self.pending.remove_entry(&title_id))
+        else {
+            return TitleRecommendationRefreshNext::Idle;
+        };
+        self.in_flight.insert(title_id);
+        TitleRecommendationRefreshNext::Run {
+            job: pending.job,
+            lane,
+        }
+    }
+
+    /// Reserves the next free slot for a paced request and returns it; it is
+    /// `now` when no earlier request is too close.
+    fn reserve_paced_slot(&mut self, now: tokio::time::Instant) -> tokio::time::Instant {
+        let slot = self.next_paced_slot.map_or(now, |slot| slot.max(now));
+        self.next_paced_slot = Some(slot + TITLE_RECOMMENDATION_BACKGROUND_REQUEST_INTERVAL);
+        slot
     }
 
     fn complete(&mut self, title_id: &str) {
@@ -145,6 +256,43 @@ impl TitleRecommendationRefreshQueue {
 
     fn has_pending(&self) -> bool {
         !self.pending.is_empty()
+    }
+}
+
+/// Waits for the next job a worker may run; `None` once workers shut down.
+///
+/// A paced job is not taken until its slot is due, so a worker waiting for one
+/// holds no job. The wait ends when the queue is woken, and an interactive or
+/// seeded job that arrives meanwhile is taken at once.
+async fn next_title_recommendation_refresh_job(
+    queue: &tokio::sync::Mutex<TitleRecommendationRefreshQueue>,
+    wake: &tokio::sync::Notify,
+    shutdown: &tokio_util::sync::CancellationToken,
+) -> Option<(
+    TitleRecommendationRefreshJob,
+    TitleRecommendationRefreshLane,
+)> {
+    loop {
+        if shutdown.is_cancelled() {
+            return None;
+        }
+        let next = queue.lock().await.take_next(tokio::time::Instant::now());
+        match next {
+            TitleRecommendationRefreshNext::Run { job, lane } => return Some((job, lane)),
+            TitleRecommendationRefreshNext::WaitUntil(slot) => {
+                tokio::select! {
+                    _ = shutdown.cancelled() => return None,
+                    _ = wake.notified() => {},
+                    _ = tokio::time::sleep_until(slot) => {},
+                }
+            }
+            TitleRecommendationRefreshNext::Idle => {
+                tokio::select! {
+                    _ = shutdown.cancelled() => return None,
+                    _ = wake.notified() => {},
+                }
+            }
+        }
     }
 }
 
@@ -401,6 +549,184 @@ mod title_recommendation_refresh_queue_tests {
         )
     }
 
+    fn interactive_job(id: &str, name: &str) -> TitleRecommendationRefreshJob {
+        TitleRecommendationRefreshJob {
+            source: HydrationSource::Interactive,
+            ..job(id, name)
+        }
+    }
+
+    fn seeded_job(id: &str, name: &str) -> TitleRecommendationRefreshJob {
+        TitleRecommendationRefreshJob {
+            seeded_more_like_this: vec![crate::DiscoveryTitle::default()],
+            ..job(id, name)
+        }
+    }
+
+    /// The next job once any wait for a slot is over.
+    fn take_any(
+        queue: &mut TitleRecommendationRefreshQueue,
+    ) -> Option<TitleRecommendationRefreshJob> {
+        let now = tokio::time::Instant::now();
+        let now = queue.next_paced_slot.map_or(now, |slot| slot.max(now));
+        match queue.take_next(now) {
+            TitleRecommendationRefreshNext::Run { job, .. } => Some(job),
+            TitleRecommendationRefreshNext::WaitUntil(_)
+            | TitleRecommendationRefreshNext::Idle => None,
+        }
+    }
+
+    fn take_names(queue: &mut TitleRecommendationRefreshQueue) -> Vec<String> {
+        std::iter::from_fn(|| take_any(queue).map(|job| job.title.name)).collect()
+    }
+
+    #[test]
+    fn interactive_jobs_are_taken_before_background_jobs() {
+        let mut queue = TitleRecommendationRefreshQueue::default();
+        queue.enqueue(job("title-1", "Background One"));
+        queue.enqueue(interactive_job("title-2", "Opened First"));
+        queue.enqueue(job("title-3", "Background Two"));
+        queue.enqueue(interactive_job("title-4", "Opened Second"));
+
+        assert_eq!(
+            take_names(&mut queue),
+            [
+                "Opened First",
+                "Opened Second",
+                "Background One",
+                "Background Two"
+            ]
+        );
+        assert!(queue.pending_order.is_empty());
+    }
+
+    #[test]
+    fn an_interactive_replacement_moves_a_pending_job_to_the_front() {
+        let mut queue = TitleRecommendationRefreshQueue::default();
+        queue.enqueue(job("title-1", "Emberfall"));
+        queue.enqueue(job("title-2", "Cinderwake"));
+        assert_eq!(
+            queue.enqueue(interactive_job("title-2", "Cinderwake Opened")),
+            TitleRecommendationRefreshEnqueueOutcome::ReplacedPending
+        );
+        // A background replacement takes the payload, not the place.
+        queue.enqueue(job("title-2", "Cinderwake Hydrated"));
+
+        assert_eq!(
+            take_names(&mut queue),
+            ["Cinderwake Hydrated", "Emberfall"]
+        );
+        assert!(queue.pending_order.is_empty());
+    }
+
+    /// Runs jobs the way a worker does and reports when each one started.
+    async fn started_after(
+        queue: &tokio::sync::Mutex<TitleRecommendationRefreshQueue>,
+        jobs: usize,
+    ) -> Vec<(String, Duration)> {
+        let wake = tokio::sync::Notify::new();
+        let shutdown = tokio_util::sync::CancellationToken::new();
+        let start = tokio::time::Instant::now();
+        let mut started = Vec::new();
+        for _ in 0..jobs {
+            let (job, _) = next_title_recommendation_refresh_job(queue, &wake, &shutdown)
+                .await
+                .expect("queued job");
+            started.push((job.title.name, start.elapsed()));
+            queue.lock().await.complete(&job.title.id);
+        }
+        started
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn only_background_requests_are_spaced() {
+        let queue = tokio::sync::Mutex::new(TitleRecommendationRefreshQueue::default());
+        {
+            let mut queue = queue.lock().await;
+            for name in ["Background One", "Background Two", "Background Three"] {
+                queue.enqueue(job(name, name));
+            }
+            for name in ["Seeded One", "Seeded Two"] {
+                queue.enqueue(seeded_job(name, name));
+            }
+            for name in ["Opened One", "Opened Two"] {
+                queue.enqueue(interactive_job(name, name));
+            }
+        }
+
+        let interval = TITLE_RECOMMENDATION_BACKGROUND_REQUEST_INTERVAL;
+        assert_eq!(
+            started_after(&queue, 7).await,
+            [
+                ("Opened One", Duration::ZERO),
+                ("Opened Two", Duration::ZERO),
+                ("Seeded One", Duration::ZERO),
+                ("Seeded Two", Duration::ZERO),
+                ("Background One", Duration::ZERO),
+                ("Background Two", interval),
+                ("Background Three", interval * 2),
+            ]
+            .map(|(name, after)| (name.to_string(), after))
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_waiting_for_a_slot_takes_an_interactive_job_at_once() {
+        let queue = tokio::sync::Mutex::new(TitleRecommendationRefreshQueue::default());
+        let wake = tokio::sync::Notify::new();
+        let shutdown = tokio_util::sync::CancellationToken::new();
+        {
+            let mut queue = queue.lock().await;
+            queue.enqueue(job("title-1", "Emberfall"));
+            queue.enqueue(job("title-2", "Cinderwake"));
+        }
+        let start = tokio::time::Instant::now();
+        next_title_recommendation_refresh_job(&queue, &wake, &shutdown)
+            .await
+            .expect("first background job");
+
+        // The join polls the worker first, so it waits for the second slot
+        // before the interactive job arrives.
+        let (next, ()) = tokio::join!(
+            biased;
+            next_title_recommendation_refresh_job(&queue, &wake, &shutdown),
+            async {
+                queue
+                    .lock()
+                    .await
+                    .enqueue(interactive_job("title-3", "Ashgrove"));
+                wake.notify_one();
+            }
+        );
+        let (next, _) = next.expect("interactive job");
+        assert_eq!(next.title.name, "Ashgrove");
+        assert_eq!(start.elapsed(), Duration::ZERO);
+
+        // Shutdown ends the wait for a slot, too.
+        let (next, ()) = tokio::join!(
+            biased;
+            next_title_recommendation_refresh_job(&queue, &wake, &shutdown),
+            async { shutdown.cancel() }
+        );
+        assert!(next.is_none());
+        assert_eq!(start.elapsed(), Duration::ZERO);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_retry_reserves_its_own_slot() {
+        let mut queue = TitleRecommendationRefreshQueue::default();
+        let now = tokio::time::Instant::now();
+        let interval = TITLE_RECOMMENDATION_BACKGROUND_REQUEST_INTERVAL;
+        assert_eq!(queue.reserve_paced_slot(now), now);
+        assert_eq!(queue.reserve_paced_slot(now), now + interval);
+
+        queue.enqueue(job("title-1", "Emberfall"));
+        assert!(matches!(
+            queue.take_next(now),
+            TitleRecommendationRefreshNext::WaitUntil(slot) if slot == now + interval * 2
+        ));
+    }
+
     #[test]
     fn queue_replaces_pending_refresh_with_newest_payload() {
         let mut queue = TitleRecommendationRefreshQueue::default();
@@ -414,16 +740,16 @@ mod title_recommendation_refresh_queue_tests {
             TitleRecommendationRefreshEnqueueOutcome::ReplacedPending
         );
 
-        let next = queue.take_next().expect("queued job");
+        let next = take_any(&mut queue).expect("queued job");
         assert_eq!(next.title.name, "New");
-        assert!(queue.take_next().is_none());
+        assert!(take_any(&mut queue).is_none());
     }
 
     #[test]
     fn queue_preserves_follow_up_refresh_for_in_flight_title() {
         let mut queue = TitleRecommendationRefreshQueue::default();
         queue.enqueue(job("title-1", "Initial"));
-        let first = queue.take_next().expect("initial job");
+        let first = take_any(&mut queue).expect("initial job");
         assert_eq!(first.title.name, "Initial");
 
         assert_eq!(
@@ -431,12 +757,12 @@ mod title_recommendation_refresh_queue_tests {
             TitleRecommendationRefreshEnqueueOutcome::QueuedAfterInFlight
         );
         assert!(
-            queue.take_next().is_none(),
+            take_any(&mut queue).is_none(),
             "same title must not run concurrently"
         );
 
         queue.complete("title-1");
-        let follow_up = queue.take_next().expect("follow-up job");
+        let follow_up = take_any(&mut queue).expect("follow-up job");
         assert_eq!(follow_up.title.name, "Follow Up");
     }
 
@@ -447,7 +773,7 @@ mod title_recommendation_refresh_queue_tests {
             queue.enqueue_unless_in_flight(job("title-1", "Emberfall")),
             TitleRecommendationRefreshEnqueueOutcome::Queued
         );
-        let running = queue.take_next().expect("initial job");
+        let running = take_any(&mut queue).expect("initial job");
         assert_eq!(running.title.name, "Emberfall");
 
         assert_eq!(
@@ -462,10 +788,10 @@ mod title_recommendation_refresh_queue_tests {
         );
         queue.complete("title-1");
         assert_eq!(
-            queue.take_next().expect("other title").title.name,
+            take_any(&mut queue).expect("other title").title.name,
             "Cinderwake"
         );
-        assert!(queue.take_next().is_none());
+        assert!(take_any(&mut queue).is_none());
 
         // Once the run completes, the title queues again.
         queue.complete("title-2");
@@ -479,7 +805,7 @@ mod title_recommendation_refresh_queue_tests {
     fn due_check_keeps_replacing_a_pending_follow_up() {
         let mut queue = TitleRecommendationRefreshQueue::default();
         queue.enqueue(job("title-1", "Ashgrove"));
-        queue.take_next().expect("initial job");
+        take_any(&mut queue).expect("initial job");
         // A follow-up queued by hydration while the title runs is kept, and a
         // due check replaces it as it always has.
         assert_eq!(
@@ -492,7 +818,7 @@ mod title_recommendation_refresh_queue_tests {
         );
         queue.complete("title-1");
         assert_eq!(
-            queue.take_next().expect("follow-up").title.name,
+            take_any(&mut queue).expect("follow-up").title.name,
             "Ashgrove Due"
         );
     }
@@ -2449,19 +2775,15 @@ impl AppUseCase {
     }
 
     async fn run_title_recommendation_refresh_worker(&self, worker_index: usize) {
-        loop {
-            if self.restore_coordinator().shutdown_workers.is_cancelled() {
-                return;
-            }
-            let Some(job) = self.take_next_title_recommendation_refresh_job().await else {
-                tokio::select! {
-                    _ = self.restore_coordinator().shutdown_workers.cancelled() => return,
-                    _ = self.runtime.catalog.title_recommendation_refresh_wake.notified() => {},
-                }
-                continue;
-            };
+        while let Some((job, lane)) = next_title_recommendation_refresh_job(
+            &self.runtime.catalog.title_recommendation_refresh_queue,
+            &self.runtime.catalog.title_recommendation_refresh_wake,
+            &self.restore_coordinator().shutdown_workers,
+        )
+        .await
+        {
             let title_id = job.title.id.clone();
-            self.run_queued_title_more_like_this_refresh(job, worker_index)
+            self.run_queued_title_more_like_this_refresh(job, lane, worker_index)
                 .await;
             let has_pending = {
                 let mut queue = self
@@ -2482,21 +2804,10 @@ impl AppUseCase {
         }
     }
 
-    async fn take_next_title_recommendation_refresh_job(
-        &self,
-    ) -> Option<TitleRecommendationRefreshJob> {
-        let mut queue = self
-            .runtime
-            .catalog
-            .title_recommendation_refresh_queue
-            .lock()
-            .await;
-        queue.take_next()
-    }
-
     async fn run_queued_title_more_like_this_refresh(
         &self,
         job: TitleRecommendationRefreshJob,
+        lane: TitleRecommendationRefreshLane,
         worker_index: usize,
     ) {
         let TitleRecommendationRefreshJob {
@@ -2547,6 +2858,21 @@ impl AppUseCase {
                     last_error = Some(error);
                     if attempt < 3 {
                         tokio::time::sleep(Duration::from_secs(1 << (attempt - 1))).await;
+                        // Another attempt is another gateway request, so a
+                        // paced job waits for a slot again.
+                        if lane == TitleRecommendationRefreshLane::Paced {
+                            let slot = self
+                                .runtime
+                                .catalog
+                                .title_recommendation_refresh_queue
+                                .lock()
+                                .await
+                                .reserve_paced_slot(tokio::time::Instant::now());
+                            tokio::select! {
+                                _ = self.restore_coordinator().shutdown_workers.cancelled() => return,
+                                _ = tokio::time::sleep_until(slot) => {},
+                            }
+                        }
                     }
                 }
             }

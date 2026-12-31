@@ -28,7 +28,7 @@ use scryer_domain::{
     EpisodeOrderEntry, EpisodeOrderSet, ExternalId,
 };
 use scryer_outbound_http::{
-    OutboundHttpClient, OutboundHttpError, OutboundRequestError, RequestPolicy,
+    HostRpsProfile, OutboundHttpClient, OutboundHttpError, OutboundRequestError, RequestPolicy,
     smg_outbound_http_client, smg_reqwest_client,
 };
 use serde::{Deserialize, Serialize};
@@ -300,7 +300,20 @@ const METADATA_GATEWAY_RATE_LIMIT_BASE_DELAY: Duration = Duration::from_secs(2);
 const METADATA_GATEWAY_RATE_LIMIT_MAX_DELAY: Duration = Duration::from_secs(30);
 const METADATA_GATEWAY_TRANSIENT_BASE_DELAY: Duration = Duration::from_secs(1);
 const METADATA_GATEWAY_TRANSIENT_MAX_DELAY: Duration = Duration::from_secs(5);
+/// The pace of requests to the gateway: it refills ten signed requests a second
+/// for an installation, and a refusal holds back every other gateway call.
+const METADATA_GATEWAY_HOST_RPS: f64 = 10.0;
+const METADATA_GATEWAY_HOST_RPS_BURST: u32 = 10;
+const METADATA_GATEWAY_HOST_RPS_LANE: &str = "metadata_gateway";
 const METADATA_GATEWAY_MAX_SEARCH_BATCH: usize = 50;
+/// How often one title search is asked again after the gateway could not finish
+/// it for a passing reason.
+const TITLE_BATCH_MAX_TEMPORARY_RETRIES: u32 = 2;
+/// Most requests made for one batch of title searches, the first included. The
+/// gateway creates up to 25 titles per request, so a full batch needs two, and
+/// temporary retries a few more; this stops a gateway that keeps getting
+/// through only a title or two at a time.
+const TITLE_BATCH_MAX_ROUNDS: usize = 8;
 const METADATA_GATEWAY_MAX_METADATA_BULK_BATCH: usize = 50;
 const METADATA_GATEWAY_MAX_BULK_METADATA_ALIAS_BATCH: usize = 100;
 /// `titles(ids:)` and `resolveTitles(refs:)` are rejected by the gateway above
@@ -552,6 +565,26 @@ pub struct MetadataGatewayClient {
     discovery_context_changes_hash: String,
     acknowledge_discovery_context_snapshot_hash: String,
     apq_cache: RwLock<ApqCache>,
+    /// The pace of requests to a public gateway host. `None` for a loopback or
+    /// local stand-in, which keeps the pace of its own kind of host.
+    host_rps: Option<HostRpsProfile>,
+    /// First wait before title searches the gateway could not finish are asked
+    /// again; it doubles from there.
+    title_batch_retry_base_delay: Duration,
+}
+
+/// The pace for a gateway endpoint, never faster than the default an operator
+/// set for public hosts.
+fn gateway_host_rps(endpoint: &str) -> Option<HostRpsProfile> {
+    let url = reqwest::Url::parse(endpoint).ok()?;
+    let host = scryer_outbound_http::host_key_from_url(&url)?;
+    let public_default = scryer_outbound_http::public_host_rps_default(&host)?;
+    Some(HostRpsProfile::limited(
+        public_default
+            .requests_per_second
+            .min(METADATA_GATEWAY_HOST_RPS),
+        METADATA_GATEWAY_HOST_RPS_BURST,
+    ))
 }
 
 impl MetadataGatewayClient {
@@ -614,6 +647,8 @@ impl MetadataGatewayClient {
         let http = smg_reqwest_client();
 
         Self {
+            host_rps: gateway_host_rps(&endpoint),
+            title_batch_retry_base_delay: METADATA_GATEWAY_TRANSIENT_BASE_DELAY,
             outbound_http: smg_outbound_http_client(),
             http,
             endpoint,
@@ -692,6 +727,8 @@ impl MetadataGatewayClient {
         let http = smg_reqwest_client();
 
         Self {
+            host_rps: gateway_host_rps(&endpoint),
+            title_batch_retry_base_delay: METADATA_GATEWAY_TRANSIENT_BASE_DELAY,
             outbound_http: smg_outbound_http_client(),
             http,
             endpoint,
@@ -1918,12 +1955,127 @@ impl MetadataGatewayClient {
     }
 
     fn request_policy(&self, request_label: &'static str) -> RequestPolicy {
-        RequestPolicy::safe_read("metadata_gateway", request_label)
+        let policy = RequestPolicy::safe_read("metadata_gateway", request_label)
             .with_max_retries(METADATA_GATEWAY_MAX_RETRIES)
             .with_backoff(
                 METADATA_GATEWAY_RATE_LIMIT_BASE_DELAY,
                 METADATA_GATEWAY_RATE_LIMIT_MAX_DELAY,
-            )
+            );
+        match self.host_rps {
+            Some(profile) => policy.with_host_rps_limit(METADATA_GATEWAY_HOST_RPS_LANE, profile),
+            None => policy,
+        }
+    }
+
+    /// Searches one batch of titles and adds an entry for every query.
+    ///
+    /// The gateway may refuse to create some of the titles while it answers the
+    /// others. Only the refused searches are asked again: over the creation
+    /// limit for as long as each request gets through at least one, and a
+    /// passing failure at most [`TITLE_BATCH_MAX_TEMPORARY_RETRIES`] times. A
+    /// search that stays refused with nothing found fails the call, since an
+    /// empty answer would say that the title does not exist.
+    async fn search_title_batch_chunk(
+        &self,
+        queries: &[MetadataSearchQuery],
+        scope: TitleBatchScope<'_>,
+        results: &mut HashMap<MetadataSearchQuery, Vec<MetadataSearchItem>>,
+    ) -> AppResult<()> {
+        let mut pending = queries
+            .iter()
+            .map(|query| PendingTitleSearch {
+                query,
+                temporary_failures: 0,
+                found: Vec::new(),
+            })
+            .collect::<Vec<_>>();
+
+        for round in 0..TITLE_BATCH_MAX_ROUNDS {
+            if let Some(retries) = pending
+                .iter()
+                .map(|search| search.temporary_failures)
+                .max()
+                .and_then(|failures| failures.checked_sub(1))
+            {
+                tokio::time::sleep(bounded_exponential_backoff(
+                    retries,
+                    self.title_batch_retry_base_delay,
+                    METADATA_GATEWAY_TRANSIENT_MAX_DELAY,
+                ))
+                .await;
+            }
+
+            let asked = std::mem::take(&mut pending);
+            let answers = self.request_title_batch(&asked, scope).await?;
+            // The first request asks nothing again, so it always counts.
+            let mut progressed = round == 0;
+            for (mut search, answer) in asked.into_iter().zip(answers) {
+                validate_search_titles_batch_echo(search.query, &answer)?;
+                progressed |= answer.failure != Some(TitleLookupFailure::CreateLimit);
+                search.found = answer
+                    .results
+                    .into_iter()
+                    .map(metadata_search_item_from_title_batch)
+                    .collect();
+                match answer.failure {
+                    None => {
+                        results.insert(search.query.clone(), search.found);
+                    }
+                    Some(TitleLookupFailure::CreateLimit) => pending.push(search),
+                    Some(TitleLookupFailure::TemporarilyUnavailable)
+                        if search.temporary_failures < TITLE_BATCH_MAX_TEMPORARY_RETRIES =>
+                    {
+                        search.temporary_failures += 1;
+                        pending.push(search);
+                    }
+                    Some(
+                        TitleLookupFailure::TemporarilyUnavailable | TitleLookupFailure::Unknown,
+                    ) => search.settle_refused(results)?,
+                }
+            }
+            if pending.is_empty() || !progressed {
+                break;
+            }
+        }
+
+        for search in pending {
+            search.settle_refused(results)?;
+        }
+        Ok(())
+    }
+
+    /// One `searchTitlesBatch` request, with one answer per search in order.
+    async fn request_title_batch(
+        &self,
+        searches: &[PendingTitleSearch<'_>],
+        scope: TitleBatchScope<'_>,
+    ) -> AppResult<Vec<SearchTitlesBatchItem>> {
+        let request_inputs = searches
+            .iter()
+            .map(|search| SearchTvdbBatchRequestInput::from_query(search.query))
+            .collect::<Vec<_>>();
+        let data: SearchTitlesBatchResponse = self
+            .execute_graphql(&GraphqlRequest {
+                operation_name: Some(OP_SEARCH_TITLES_BATCH),
+                query: graphql_docs::SEARCH_TITLES_BATCH_QUERY,
+                variables: &SearchTitlesBatchVariables {
+                    requests: &request_inputs,
+                    kind: scope.kind,
+                    language: scope.language,
+                    create_missing: scope.create_missing,
+                    include_adult: scope.adult_titles.included(),
+                },
+                extensions: None,
+            })
+            .await?;
+        if data.search_titles_batch.len() != searches.len() {
+            return Err(AppError::Repository(format!(
+                "metadata gateway title batch response length mismatch: requested {}, got {}",
+                searches.len(),
+                data.search_titles_batch.len()
+            )));
+        }
+        Ok(data.search_titles_batch)
     }
 
     async fn reconcile_pq_enrollment_generation(
@@ -7151,6 +7303,220 @@ mod tests {
         assert_eq!(server.received_requests().await.unwrap().len(), 10);
     }
 
+    fn batch_query(name: &str) -> MetadataSearchQuery {
+        MetadataSearchQuery {
+            query: name.to_string(),
+            type_hint: "movie".to_string(),
+            year: Some(2020),
+            imdb_id: None,
+            tmdb_id: None,
+            tvdb_id: None,
+            other_ids: Vec::new(),
+        }
+    }
+
+    /// A batch answer: the title id found, if any, and the failure beside it.
+    fn batch_answer(name: &str, title_id: Option<i64>, failure: Option<&str>) -> serde_json::Value {
+        let results = title_id
+            .map(|title_id| {
+                json!({
+                    "title_id": title_id, "is_adult": false, "primary_source": "tmdb",
+                    "tvdb_id": null, "name": name, "year": 2020
+                })
+            })
+            .into_iter()
+            .collect::<Vec<_>>();
+        json!({
+            "query": name, "type": "movie", "year": 2020,
+            "results": results, "failure": failure
+        })
+    }
+
+    /// Answers one request per entry, in order; the last entry answers every
+    /// request after it.
+    async fn mount_batch_answers(server: &MockServer, rounds: Vec<Vec<serde_json::Value>>) {
+        let last = rounds.len() - 1;
+        for (round, items) in rounds.into_iter().enumerate() {
+            let mock = Mock::given(method("POST"))
+                .and(path("/graphql"))
+                .respond_with(
+                    ResponseTemplate::new(200)
+                        .set_body_json(json!({ "data": { "searchTitlesBatch": items } })),
+                );
+            if round == last {
+                mock.mount(server).await;
+            } else {
+                mock.up_to_n_times(1).mount(server).await;
+            }
+        }
+    }
+
+    /// The names each request asked for.
+    async fn asked_names(server: &MockServer) -> Vec<Vec<String>> {
+        server
+            .received_requests()
+            .await
+            .unwrap()
+            .iter()
+            .map(|request| {
+                let body = serde_json::from_slice::<serde_json::Value>(&request.body).unwrap();
+                body["variables"]["requests"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|request| request["query"].as_str().unwrap().to_string())
+                    .collect()
+            })
+            .collect()
+    }
+
+    fn batch_test_client(server: &MockServer) -> MetadataGatewayClient {
+        let mut client = unsigned_gateway_client(format!("{}/graphql", server.uri()));
+        client.title_batch_retry_base_delay = Duration::ZERO;
+        client
+    }
+
+    #[tokio::test]
+    async fn title_batch_asks_again_only_for_titles_over_the_creation_limit() {
+        let server = MockServer::start().await;
+        mount_batch_answers(
+            &server,
+            vec![
+                vec![
+                    batch_answer("Emberfall", Some(1), None),
+                    batch_answer("Cinderwake", None, Some("CREATE_LIMIT")),
+                    batch_answer("Ashgrove", Some(3), None),
+                ],
+                vec![batch_answer("Cinderwake", Some(2), None)],
+            ],
+        )
+        .await;
+        let queries = ["Emberfall", "Cinderwake", "Ashgrove"].map(batch_query);
+
+        let results = batch_test_client(&server)
+            .search_titles_batch(&queries, "movie", "eng", true, AdultTitles::LeaveOut)
+            .await
+            .expect("every title answered");
+
+        assert_eq!(results.len(), 3);
+        for (query, title_id) in queries.iter().zip([1, 2, 3]) {
+            assert_eq!(results[query][0].smg_id, Some(title_id));
+        }
+        assert_eq!(
+            asked_names(&server).await,
+            [
+                vec!["Emberfall", "Cinderwake", "Ashgrove"],
+                vec!["Cinderwake"]
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn title_batch_refusals_that_never_clear_are_a_temporary_error() {
+        // The failure, and how many requests it takes to give up on it.
+        for (failure, requests) in [
+            ("TEMPORARILY_UNAVAILABLE", 3),
+            ("CREATE_LIMIT", 2),
+            ("A_LATER_REASON", 1),
+        ] {
+            let server = MockServer::start().await;
+            mount_batch_answers(
+                &server,
+                vec![vec![batch_answer("Emberfall", None, Some(failure))]],
+            )
+            .await;
+
+            let error = batch_test_client(&server)
+                .search_titles_batch(
+                    &[batch_query("Emberfall")],
+                    "movie",
+                    "eng",
+                    true,
+                    AdultTitles::LeaveOut,
+                )
+                .await
+                .expect_err("a refused title is not a missing one");
+
+            assert!(
+                matches!(error, AppError::TemporaryUnavailable { .. }),
+                "{failure}: {error:?}"
+            );
+            assert_eq!(asked_names(&server).await.len(), requests, "{failure}");
+        }
+    }
+
+    #[tokio::test]
+    async fn title_batch_keeps_candidates_found_beside_a_lasting_refusal() {
+        let server = MockServer::start().await;
+        mount_batch_answers(
+            &server,
+            vec![vec![batch_answer(
+                "Emberfall",
+                Some(1),
+                Some("TEMPORARILY_UNAVAILABLE"),
+            )]],
+        )
+        .await;
+        let query = batch_query("Emberfall");
+
+        let results = batch_test_client(&server)
+            .search_titles_batch(
+                std::slice::from_ref(&query),
+                "movie",
+                "eng",
+                true,
+                AdultTitles::LeaveOut,
+            )
+            .await
+            .expect("candidates are an answer");
+
+        assert_eq!(results[&query][0].smg_id, Some(1));
+        assert_eq!(asked_names(&server).await.len(), 3);
+    }
+
+    #[tokio::test]
+    async fn title_batch_answer_without_a_failure_stays_not_found() {
+        let server = MockServer::start().await;
+        mount_batch_answers(&server, vec![vec![batch_answer("Emberfall", None, None)]]).await;
+        let query = batch_query("Emberfall");
+
+        let results = batch_test_client(&server)
+            .search_titles_batch(
+                std::slice::from_ref(&query),
+                "movie",
+                "eng",
+                true,
+                AdultTitles::LeaveOut,
+            )
+            .await
+            .expect("a missing title is an answer");
+
+        assert!(results[&query].is_empty());
+        assert_eq!(asked_names(&server).await.len(), 1);
+    }
+
+    #[test]
+    fn only_a_public_gateway_host_gets_the_gateway_pace() {
+        let policy = |endpoint: &str| {
+            unsigned_gateway_client(endpoint.to_string()).request_policy("fixture")
+        };
+
+        let lane = policy("https://gateway.example.com/graphql")
+            .host_rps_override
+            .expect("a public gateway is paced");
+        assert_eq!(
+            lane.profile,
+            scryer_outbound_http::HostRpsProfile::limited(10.0, 10)
+        );
+        for endpoint in [
+            "http://127.0.0.1:8080/graphql",
+            "http://localhost:8080/graphql",
+            "http://mock-gateway:8080/graphql",
+        ] {
+            assert!(policy(endpoint).host_rps_override.is_none(), "{endpoint}");
+        }
+    }
+
     #[tokio::test]
     async fn every_title_search_sends_the_callers_adult_choice() {
         let server = MockServer::start().await;
@@ -7806,6 +8172,72 @@ struct SearchTitlesBatchItem {
     type_hint: Option<String>,
     year: Option<i32>,
     results: Vec<TitleSearchBatchResultItem>,
+    #[serde(default)]
+    failure: Option<TitleLookupFailure>,
+}
+
+/// Why the gateway did not create a title a batch search asked for.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+enum TitleLookupFailure {
+    /// The title could not be looked up or created now.
+    #[serde(rename = "TEMPORARILY_UNAVAILABLE")]
+    TemporarilyUnavailable,
+    /// The request already started as many creations as one request may.
+    #[serde(rename = "CREATE_LIMIT")]
+    CreateLimit,
+    /// A reason this release does not know.
+    #[serde(other)]
+    Unknown,
+}
+
+/// What every search of a title batch has in common.
+#[derive(Clone, Copy)]
+struct TitleBatchScope<'a> {
+    kind: &'a str,
+    language: &'a str,
+    create_missing: bool,
+    adult_titles: AdultTitles,
+}
+
+/// A title search the gateway has not answered for good yet.
+struct PendingTitleSearch<'a> {
+    query: &'a MetadataSearchQuery,
+    temporary_failures: u32,
+    /// What the last answer found beside its failure: names that are not
+    /// certain to be the title asked for.
+    found: Vec<MetadataSearchItem>,
+}
+
+impl PendingTitleSearch<'_> {
+    /// Ends a search the gateway keeps refusing. Candidates it did find are the
+    /// answer; with none, the call fails.
+    fn settle_refused(
+        self,
+        results: &mut HashMap<MetadataSearchQuery, Vec<MetadataSearchItem>>,
+    ) -> AppResult<()> {
+        if self.found.is_empty() {
+            return Err(AppError::temporary_unavailable(
+                "the metadata gateway could not finish looking up every title; try again later",
+                None,
+            ));
+        }
+        results.insert(self.query.clone(), self.found);
+        Ok(())
+    }
+}
+
+fn metadata_search_item_from_title_batch(entry: TitleSearchBatchResultItem) -> MetadataSearchItem {
+    MetadataSearchItem {
+        is_adult: entry.is_adult,
+        tvdb_id: entry.tvdb_id.map_or_default(|id| id.to_string()),
+        smg_id: Some(entry.title_id),
+        primary_source: Some(entry.primary_source),
+        external_ids: external_ids_from_gateway(entry.external_ids),
+        name: entry.name,
+        year: normalize_gateway_year(entry.year),
+        auto_match_safe: entry.auto_match_safe,
+        auto_match_signals: entry.auto_match_signals,
+    }
 }
 
 #[derive(Deserialize)]
@@ -9608,57 +10040,16 @@ impl MetadataGateway for MetadataGatewayClient {
             return Ok(HashMap::new());
         }
 
-        let mut results = HashMap::new();
+        let scope = TitleBatchScope {
+            kind,
+            language,
+            create_missing,
+            adult_titles,
+        };
+        let mut results = HashMap::with_capacity(deduped_queries.len());
         for chunk in deduped_queries.chunks(METADATA_GATEWAY_MAX_SEARCH_BATCH) {
-            let request_inputs = chunk
-                .iter()
-                .map(SearchTvdbBatchRequestInput::from_query)
-                .collect::<Vec<_>>();
-            let data: SearchTitlesBatchResponse = self
-                .execute_graphql(&GraphqlRequest {
-                    operation_name: Some(OP_SEARCH_TITLES_BATCH),
-                    query: graphql_docs::SEARCH_TITLES_BATCH_QUERY,
-                    variables: &SearchTitlesBatchVariables {
-                        requests: &request_inputs,
-                        kind,
-                        language,
-                        create_missing,
-                        include_adult: adult_titles.included(),
-                    },
-                    extensions: None,
-                })
+            self.search_title_batch_chunk(chunk, scope, &mut results)
                 .await?;
-            if data.search_titles_batch.len() != chunk.len() {
-                return Err(AppError::Repository(format!(
-                    "metadata gateway title batch response length mismatch: requested {}, got {}",
-                    chunk.len(),
-                    data.search_titles_batch.len()
-                )));
-            }
-
-            for (query_spec, item) in chunk.iter().cloned().zip(data.search_titles_batch) {
-                validate_search_titles_batch_echo(&query_spec, &item)?;
-                let items = item
-                    .results
-                    .into_iter()
-                    .map(|entry| MetadataSearchItem {
-                        is_adult: entry.is_adult,
-                        tvdb_id: entry.tvdb_id.map_or_default(|id| id.to_string()),
-                        smg_id: Some(entry.title_id),
-                        primary_source: Some(entry.primary_source),
-                        external_ids: external_ids_from_gateway(entry.external_ids),
-                        name: entry.name,
-                        year: normalize_gateway_year(entry.year),
-                        auto_match_safe: entry.auto_match_safe,
-                        auto_match_signals: entry.auto_match_signals,
-                    })
-                    .collect::<Vec<_>>();
-                results.insert(query_spec, items);
-            }
-        }
-
-        for query in deduped_queries {
-            results.entry(query).or_default();
         }
         Ok(results)
     }
