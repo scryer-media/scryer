@@ -1077,7 +1077,8 @@ jobs:
       deployment: false
     name: linux-${{ matrix.arch }}-${{ matrix.variant }}
     runs-on: ${{ github.event_name == 'pull_request' && matrix.runner || matrix.release_runner }}
-    timeout-minutes: 90
+    # A release build is allowed three hours.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 90 || 180 }}
     needs: [changes, web, trust-root-provenance, release-trust]
     if: always()
     strategy:
@@ -1246,6 +1247,20 @@ jobs:
           sccache --start-server || true
           sccache --zero-stats || true
 
+      # The final link-time compile holds the whole program in memory; swap
+      # keeps a peak above the runner's memory from shutting the runner down.
+      - name: Add swap for the release build
+        if: steps.scope.outputs.run == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo fallocate -l 16G /release-build-swapfile
+          sudo chmod 600 /release-build-swapfile
+          sudo mkswap /release-build-swapfile
+          sudo swapon /release-build-swapfile
+          free -h
+          swapon --show
+
       - name: Prepare clean local release target
         if: ${{ steps.scope.outputs.run == 'true' && (github.event_name != 'pull_request') }}
         shell: bash
@@ -1408,7 +1423,9 @@ jobs:
       deployment: false
     name: macos-${{ matrix.arch }}-${{ matrix.variant }}
     runs-on: ${{ github.event_name == 'pull_request' && matrix.runner || matrix.release_runner }}
-    timeout-minutes: ${{ matrix.timeout_minutes }}
+    # A release build is allowed three hours. macOS grows its own swap, so
+    # this job adds none.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && matrix.timeout_minutes || 180 }}
     needs: [changes, web, trust-root-provenance, release-trust]
     if: always()
     strategy:
@@ -1836,7 +1853,8 @@ jobs:
       deployment: false
     name: windows-${{ matrix.arch }}
     runs-on: ${{ github.event_name == 'pull_request' && matrix.runner || matrix.release_runner }}
-    timeout-minutes: 120
+    # A release build is allowed three hours.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 120 || 180 }}
     needs: [changes, web, trust-root-provenance, release-trust]
     if: always()
     strategy:
@@ -2064,6 +2082,87 @@ jobs:
           $ErrorActionPreference = "Stop"
           sccache --start-server
           sccache --zero-stats
+
+      # The final link-time compile holds the whole program in memory. A
+      # larger page file keeps a peak above the runner's memory from failing
+      # the build. It only helps: a runner that refuses it builds as before.
+      - name: Grow the page file for the release build
+        if: steps.scope.outputs.run == 'true'
+        shell: pwsh
+        run: |
+          function Show-PageFiles {
+            Get-CimInstance Win32_PageFileUsage |
+              Format-Table Name, AllocatedBaseSize, CurrentUsage, PeakUsage
+            $os = Get-CimInstance Win32_OperatingSystem
+            Write-Host ("commit limit: {0:N1} GiB" -f ($os.TotalVirtualMemorySize / 1MB))
+          }
+          try {
+            Show-PageFiles
+            Add-Type -TypeDefinition @'
+          using System;
+          using System.ComponentModel;
+          using System.Runtime.InteropServices;
+
+          public static class PageFile
+          {
+              [StructLayout(LayoutKind.Sequential)]
+              struct Luid { public uint Low; public int High; }
+
+              [StructLayout(LayoutKind.Sequential)]
+              struct TokenPrivileges { public uint Count; public Luid Luid; public uint Attributes; }
+
+              [StructLayout(LayoutKind.Sequential)]
+              struct UnicodeString { public ushort Length; public ushort MaximumLength; public IntPtr Buffer; }
+
+              [DllImport("kernel32.dll")]
+              static extern IntPtr GetCurrentProcess();
+
+              [DllImport("advapi32.dll", SetLastError = true)]
+              static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
+
+              [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+              static extern bool LookupPrivilegeValue(string system, string name, out Luid luid);
+
+              [DllImport("advapi32.dll", SetLastError = true)]
+              static extern bool AdjustTokenPrivileges(
+                  IntPtr token, bool disableAll, ref TokenPrivileges state, uint length, IntPtr previous, IntPtr returned);
+
+              [DllImport("ntdll.dll")]
+              static extern int NtCreatePagingFile(ref UnicodeString name, ref long minimum, ref long maximum, uint priority);
+
+              public static int Grow(string path, long minimum, long maximum)
+              {
+                  IntPtr token;
+                  if (!OpenProcessToken(GetCurrentProcess(), 0x0028, out token)) throw new Win32Exception();
+                  var state = new TokenPrivileges { Count = 1, Attributes = 0x2 };
+                  if (!LookupPrivilegeValue(null, "SeCreatePagefilePrivilege", out state.Luid)) throw new Win32Exception();
+                  if (!AdjustTokenPrivileges(token, false, ref state, 0, IntPtr.Zero, IntPtr.Zero)) throw new Win32Exception();
+                  int error = Marshal.GetLastWin32Error();
+                  if (error != 0) throw new Win32Exception(error);
+
+                  string native = @"\??\" + path;
+                  var name = new UnicodeString
+                  {
+                      Length = (ushort)(native.Length * 2),
+                      MaximumLength = (ushort)(native.Length * 2 + 2),
+                      Buffer = Marshal.StringToHGlobalUni(native),
+                  };
+                  try { return NtCreatePagingFile(ref name, ref minimum, ref maximum, 0); }
+                  finally { Marshal.FreeHGlobal(name.Buffer); }
+              }
+          }
+          '@
+            $current = Get-CimInstance Win32_PageFileUsage | Select-Object -First 1
+            $path = if ($null -ne $current) { $current.Name } else { "$env:SystemDrive\pagefile.sys" }
+            $status = [PageFile]::Grow($path, 8GB, 32GB)
+            if ($status -ne 0) {
+              Write-Warning ("The page file {0} was not grown: NTSTATUS 0x{1:X8}" -f $path, $status)
+            }
+            Show-PageFiles
+          } catch {
+            Write-Warning "Could not grow the page file: $($_.Exception.Message)"
+          }
+          exit 0
 
       - name: Prepare clean local release target
         if: ${{ steps.scope.outputs.run == 'true' && (github.event_name != 'pull_request') }}
