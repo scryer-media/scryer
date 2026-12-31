@@ -4110,11 +4110,12 @@ async fn upgrade_subtitle_download(
     };
     let settings = search.settings(app).await?;
     let profile = search.profile_for(app, title).await?;
-    let Some(pref) = profile
-        .languages()
-        .into_iter()
-        .find(|pref| pref.code == download.language && pref.forced == download.forced)
-    else {
+    let Some(pref) = watched_subtitle_preference(
+        profile.languages(),
+        &download.language,
+        download.forced,
+        download.hearing_impaired,
+    ) else {
         return Ok(SubtitleUpgradeStep::Drop);
     };
     if search.providers.is_none() {
@@ -4417,10 +4418,68 @@ async fn next_upgrade_row(
     })
 }
 
+/// The profile entry a watched subtitle was downloaded for: its language,
+/// its forced flag, and a hearing-impaired mode that takes the kind it is. A
+/// profile may hold one entry that excludes hearing-impaired subtitles and one
+/// that requires them for the same language.
+fn watched_subtitle_preference(
+    preferences: Vec<SubtitleLanguagePref>,
+    language: &str,
+    forced: bool,
+    hearing_impaired: bool,
+) -> Option<SubtitleLanguagePref> {
+    preferences.into_iter().find(|pref| {
+        pref.code == language
+            && pref.forced == forced
+            && pref.hearing_impaired.admits(hearing_impaired)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::subtitles::wanted::SubtitleHearingImpaired;
     use chrono::Utc;
+
+    #[test]
+    fn a_watched_subtitle_keeps_the_entry_that_takes_its_kind() {
+        let entry = |hearing_impaired| SubtitleLanguagePref {
+            code: "eng".to_string(),
+            hearing_impaired,
+            forced: false,
+        };
+        let both = || {
+            vec![
+                entry(SubtitleHearingImpaired::Exclude),
+                entry(SubtitleHearingImpaired::Require),
+            ]
+        };
+        let chosen = |preferences, hearing_impaired| {
+            watched_subtitle_preference(preferences, "eng", false, hearing_impaired)
+                .map(|pref| pref.hearing_impaired)
+        };
+
+        assert_eq!(chosen(both(), true), Some(SubtitleHearingImpaired::Require));
+        assert_eq!(
+            chosen(both(), false),
+            Some(SubtitleHearingImpaired::Exclude)
+        );
+        // One entry that takes either kind serves both.
+        let either = || vec![entry(SubtitleHearingImpaired::Accept)];
+        assert_eq!(
+            chosen(either(), true),
+            Some(SubtitleHearingImpaired::Accept)
+        );
+        assert_eq!(
+            chosen(either(), false),
+            Some(SubtitleHearingImpaired::Accept)
+        );
+        // No entry takes it any more: the watch is dropped.
+        assert_eq!(
+            chosen(vec![entry(SubtitleHearingImpaired::Exclude)], true),
+            None
+        );
+    }
     use scryer_domain::{ExternalId, MediaFacet, Title};
 
     #[test]

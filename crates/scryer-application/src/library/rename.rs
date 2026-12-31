@@ -4168,10 +4168,20 @@ impl AppUseCase {
                     for name in stem_listing.companion_names(links_accepted) {
                         if crate::subtitles::external::path_has_subtitle_extension(Path::new(name))
                         {
+                            // One named after the file takes its new name,
+                            // as it does beside the file; the others keep
+                            // theirs.
+                            let new_name = rename_companion_target_name(
+                                name,
+                                &source_stem,
+                                &target_stem,
+                                false,
+                            )
+                            .unwrap_or_else(|| name.clone());
                             moves.push((
                                 stem_dir.join(name),
-                                target_stem_dir.join(name),
-                                name.clone(),
+                                target_stem_dir.join(&new_name),
+                                new_name,
                             ));
                         }
                     }
