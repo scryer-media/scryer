@@ -75,6 +75,7 @@ export function ExternalSubtitleSection({
   onChanged,
   allowBlocklist = false,
   mediaFile = null,
+  addActions = true,
 }: {
   downloads: ExternalSubtitleRecord[];
   /** Library the media file belongs to; gates the destructive controls. */
@@ -83,6 +84,11 @@ export function ExternalSubtitleSection({
   allowBlocklist?: boolean;
   /** The media file the subtitles belong to; enables upload and the tools. */
   mediaFile?: SubtitleToolsMediaFile | null;
+  /**
+   * Whether the heading offers Upload and Make subtitles. Off where the
+   * file's own action row offers them.
+   */
+  addActions?: boolean;
 }) {
   const t = useTranslate();
   const { user } = useAuth();
@@ -197,7 +203,7 @@ export function ExternalSubtitleSection({
   const canManageSubtitles =
     subtitlesOffered && canManageLibrarySubtitles(user, libraryId);
 
-  const canUpload = canManageSubtitles && mediaFile !== null;
+  const canUpload = addActions && canManageSubtitles && mediaFile !== null;
   // One answer for every file on the page: the query is cached.
   const [{ data: generationData }] = useQuery<{
     subtitleGenerationAvailable: boolean;

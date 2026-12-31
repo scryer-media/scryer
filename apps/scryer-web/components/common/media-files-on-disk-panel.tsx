@@ -16,9 +16,11 @@ import {
   Layers,
   ListOrdered,
   Repeat2,
+  ScanText,
   Sparkles,
   Star,
   Trash2,
+  Upload,
   FileWarning,
 } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
@@ -29,7 +31,13 @@ import {
   type ItemMenuAsk,
   type ItemMenuEntry,
 } from "@/components/ui/item-menu";
+import { useQuery } from "urql";
+import { subtitleGenerationAvailableQuery } from "@/lib/graphql/queries";
 import { ExternalSubtitleSection } from "@/components/common/external-subtitle-section";
+import {
+  SubtitleGenerateDialog,
+  SubtitleUploadDialog,
+} from "@/components/common/subtitle-tools-dialog";
 import {
   DiscTitleButton,
   DiscTitleDialog,
@@ -293,6 +301,16 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
     showSubtitleSearch &&
     Boolean(onRefreshSubtitles) &&
     canManageLibrarySubtitles(user, libraryId);
+  // Upload and Make subtitles write a subtitle beside the file: the same
+  // permission, whether or not this panel offers the search.
+  const canAddSubtitles =
+    subtitlesOffered && canManageLibrarySubtitles(user, libraryId);
+  // One answer for every file on the page: the query is cached.
+  const [{ data: generationData }] = useQuery<{
+    subtitleGenerationAvailable: boolean;
+  }>({ query: subtitleGenerationAvailableQuery, pause: !canAddSubtitles });
+  const canGenerateSubtitles =
+    canAddSubtitles && generationData?.subtitleGenerationAvailable === true;
   const selectedTitlePresentation = presentation === "selected-title";
   const orderedMediaFiles = React.useMemo(
     () =>
@@ -344,7 +362,13 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
   const itemMenu = useItemMenu();
   // The dialogs a row's own buttons open for themselves, opened by its menu.
   const [menuDialog, setMenuDialog] = React.useState<{
-    kind: "info" | "transcode-info" | "disc" | "transcode";
+    kind:
+      | "info"
+      | "transcode-info"
+      | "disc"
+      | "transcode"
+      | "subtitle-upload"
+      | "subtitle-generate";
     fileId: string;
   } | null>(null);
   const filesById = React.useMemo(() => {
@@ -401,6 +425,26 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
             mediaFileId: file.id,
             filePath: file.filePath,
           }),
+      });
+    }
+    if (canAddSubtitles) {
+      entries.push({
+        kind: "action",
+        id: "upload-subtitle",
+        label: t("subtitle.tools.upload"),
+        icon: Upload,
+        onSelect: () =>
+          setMenuDialog({ kind: "subtitle-upload", fileId: file.id }),
+      });
+    }
+    if (canGenerateSubtitles) {
+      entries.push({
+        kind: "action",
+        id: "generate-subtitles",
+        label: t("subtitle.generate.title"),
+        icon: ScanText,
+        onSelect: () =>
+          setMenuDialog({ kind: "subtitle-generate", fileId: file.id }),
       });
     }
     if (canRefreshScores && scoreRefresh) {
@@ -804,6 +848,7 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
               libraryId={libraryId}
               onChanged={onRefreshSubtitles}
               mediaFile={file}
+              addActions={false}
             />
           </div>
           <div
@@ -831,6 +876,7 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
               </div>
             </div>
             {canSearchSubtitles ||
+            canAddSubtitles ||
             canRefreshScores ||
             onMakePrimaryFile ||
             onAssignFileToEpisode ||
@@ -853,6 +899,38 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
                     }
                   >
                     <Captions className="h-4 w-4" />
+                  </IconButton>
+                ) : null}
+                {canAddSubtitles ? (
+                  <IconButton
+                    id={selectorId(fileRowIdPrefix, "upload-subtitle", file.id)}
+                    label={t("subtitle.tools.upload")}
+                    onClick={() =>
+                      setMenuDialog({
+                        kind: "subtitle-upload",
+                        fileId: file.id,
+                      })
+                    }
+                  >
+                    <Upload className="h-4 w-4" />
+                  </IconButton>
+                ) : null}
+                {canGenerateSubtitles ? (
+                  <IconButton
+                    id={selectorId(
+                      fileRowIdPrefix,
+                      "generate-subtitles",
+                      file.id,
+                    )}
+                    label={t("subtitle.generate.title")}
+                    onClick={() =>
+                      setMenuDialog({
+                        kind: "subtitle-generate",
+                        fileId: file.id,
+                      })
+                    }
+                  >
+                    <ScanText className="h-4 w-4" />
                   </IconButton>
                 ) : null}
                 {canRefreshScores ? (
@@ -1009,6 +1087,19 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
         </div>
       )}
       {itemMenu.element}
+      {menuDialog?.kind === "subtitle-upload" && menuDialogFile ? (
+        <SubtitleUploadDialog
+          mediaFileId={menuDialogFile.id}
+          onClose={() => setMenuDialog(null)}
+          onUploaded={onRefreshSubtitles}
+        />
+      ) : null}
+      {menuDialog?.kind === "subtitle-generate" && menuDialogFile ? (
+        <SubtitleGenerateDialog
+          mediaFileId={menuDialogFile.id}
+          onClose={() => setMenuDialog(null)}
+        />
+      ) : null}
       {menuDialog?.kind === "info" && menuDialogFile ? (
         <MediaInfoDialog
           open
