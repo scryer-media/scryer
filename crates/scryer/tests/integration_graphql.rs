@@ -1493,6 +1493,15 @@ async fn seed_typed_settings_definitions(ctx: &TestContext) {
             SettingDefinitionSeed {
                 category: "media".into(),
                 scope: "system".into(),
+                key_name: scryer_application::EXTERNAL_IMPORT_MONITORING_APPLIED_AT_KEY.into(),
+                data_type: "json".into(),
+                default_value_json: "null".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+            SettingDefinitionSeed {
+                category: "media".into(),
+                scope: "system".into(),
                 key_name: "media.after_file_delete".into(),
                 data_type: "string".into(),
                 default_value_json: "\"stop_monitoring\"".into(),

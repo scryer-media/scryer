@@ -146,6 +146,8 @@ pub struct DetectedProwlarrIndexer {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ArrMovie {
     pub id: i64,
+    #[serde(default)]
+    pub title: Option<String>,
     pub root_folder_path: String,
     pub path: Option<String>,
     pub file_path: Option<String>,
@@ -179,6 +181,8 @@ pub struct ArrSeriesStatistics {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ArrSeries {
     pub id: i64,
+    #[serde(default)]
+    pub title: Option<String>,
     pub root_folder_path: String,
     pub path: Option<String>,
     pub tvdb_id: Option<String>,
@@ -1009,6 +1013,7 @@ impl ExternalArrClient {
                     let path = wire::trimmed_string(&item.path);
                     Some(ArrMovie {
                         id,
+                        title: wire::trimmed_string(&item.title),
                         root_folder_path,
                         file_path: arr_nested_file_path(item.movie_file.as_ref(), path.as_deref()),
                         file_evidence: files::embedded_file_parts(
@@ -1067,6 +1072,7 @@ impl ExternalArrClient {
 
                     Some(ArrSeries {
                         id,
+                        title: wire::trimmed_string(&item.title),
                         root_folder_path,
                         path: wire::trimmed_string(&item.path),
                         tvdb_id: wire::str_or_number(&item.tvdb_id),

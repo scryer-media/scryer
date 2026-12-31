@@ -89,7 +89,7 @@ fn anime_primary_series(smg_id: i64, anidb_id: i64, name: &str) -> SeriesMetadat
 }
 
 /// A TVDB-backed series, as either surface serves it.
-fn tvdb_series(tvdb_id: i64, smg_id: Option<i64>, name: &str) -> SeriesMetadata {
+pub(super) fn tvdb_series(tvdb_id: i64, smg_id: Option<i64>, name: &str) -> SeriesMetadata {
     SeriesMetadata {
         smg_id,
         primary_source: "tvdb".to_string(),
@@ -110,7 +110,7 @@ fn tvdb_series(tvdb_id: i64, smg_id: Option<i64>, name: &str) -> SeriesMetadata 
 }
 
 #[derive(Default)]
-struct SeriesTitleGateway {
+pub(super) struct SeriesTitleGateway {
     /// Answer `get_series_titles` with a gateway error.
     failing: bool,
     /// Series the title surface serves.
@@ -125,6 +125,22 @@ struct SeriesTitleGateway {
     /// When set, every served series carries this community bridge instead of
     /// its own, so a test can change what SMG numbers between hydrations.
     served_bridge: std::sync::Mutex<Option<scryer_domain::AnimeNumberingBridge>>,
+}
+
+impl SeriesTitleGateway {
+    pub(super) fn serving(titles: Vec<SeriesMetadata>) -> Self {
+        Self {
+            titles,
+            ..Default::default()
+        }
+    }
+
+    pub(super) fn failing() -> Self {
+        Self {
+            failing: true,
+            ..Default::default()
+        }
+    }
 }
 
 #[async_trait]

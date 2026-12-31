@@ -3,25 +3,6 @@
 Each section reads one snapshot file (jq projections, never whole), shows the
 operator a short plan, writes only after a yes.
 
-## Titles with no files
-
-Scan only finds titles on disk. Arr titles with no files (`withoutFiles` in
-`summary.json`) must be added.
-
-```sh
-jq -c '[.[] | select((.statistics.episodeFileCount // 0) == 0) | {title, tvdbId, monitored, seriesType}]' snap/sonarr/series.json > to-add.json
-jq -c '[.[] | select(.hasFile != true) | {title, tmdbId, imdbId, monitored}]' snap/radarr/movie.json > to-add.json
-```
-
-Drop ones Scryer already has (`TitlesByExternalIds.graphql`, `source` `tvdb`
-or `tmdb`, 100 values per call). Show count and first ten names. After a yes,
-`AddTitle.graphql` once per title: `facet` `SERIES` (`ANIME` when
-`seriesType` is `anime`) or `MOVIE`, `libraryId`, `monitored`, `tags: []`, and
-`tvdbId` (string) or `tmdbId` (integer). For `SERIES` and `ANIME` also send
-`options: {"monitorType": "ALL_EPISODES"}`, so the series monitors every
-episode the way arr did; without it the series takes the library's default
-monitoring. One line per result to a file; report counts. `reusedExistingTitle: true` is not an error.
-
 ## Quality profiles
 
 Arr → Scryer `criteria` field:

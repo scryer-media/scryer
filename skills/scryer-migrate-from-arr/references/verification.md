@@ -9,11 +9,11 @@ counts instead.
 | Check | Scryer side | Arr side (`summary.json`) |
 |---|---|---|
 | Libraries and roots | `Libraries.graphql`: every arr root has a Scryer root | `rootFolders` |
-| Titles | `TitleCounts.graphql` per facet | `titles.withFiles` right after import, `titles.total` once titles without files are added (Sonarr split by `anime`) |
+| Titles | `TitleCounts.graphql` per facet | `titles.total` once the scans finish (Sonarr split by `anime`) |
 | Titles with files matched | scan `summary.matched` + `summary.imported` | `titles.withFiles` |
 | Unmatched files | scan `summary.unmatched` | 0 expected; list a sample to operator. A title held for a numbering choice counts all its files here and shows one pending import with reason `library_layout_choice_required` |
 | Release metadata | scan `summary.arrFilesDirect`, `arrFilesFromHistory`, `arrFilesConflicted` | The first two counts cover files enriched directly and through linked history, including eligible existing files. The scan skips and counts conflicts, then applies monitored state. |
-| Monitored | `TitlesByExternalIds` on a sample of 50 ids, compare `monitored` | same ids in `series.json` / `movie.json` |
+| Monitored | `TitlesByExternalIds` on a sample of 50 ids, compare `monitored` | same ids in `series.json` / `movie.json`; after a second import only new titles have to match, the others keep Scryer's state |
 | Download clients | `DownloadClientConfigs.graphql`: count and `isEnabled` | `downloadClients` |
 | Indexers | `Indexers.graphql`: count and enabled | `indexers` |
 | Quality profiles | `QualityProfileSettings.graphql`: every library has a profile | `qualityProfiles.names` |
@@ -21,7 +21,7 @@ counts instead.
 | Delay profiles | `DelayProfiles.graphql` | `delayProfiles` |
 | Naming | `MediaSettings.graphql` per scope | `config_naming.json` |
 | Remote path mappings | `scryer-configure-acquisition`'s `ListDownloadClients.graphql`: each client's `remote_path_mappings` | `remotePathMappings` |
-| Missing titles | count of titles added without files | `titles.withoutFiles` |
+| Titles without files | `TitlesByExternalIds` on a sample of ids that have no files: every id is found | same ids in `series.json` / `movie.json`; `titles.withoutFiles` is how many there are |
 
 Monitored-state sample check:
 

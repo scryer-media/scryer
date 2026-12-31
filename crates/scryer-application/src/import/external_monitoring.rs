@@ -99,14 +99,27 @@ impl AppUseCase {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
             .await?;
 
-        self.services
-            .workflow
-            .external_import_monitor_snapshots
-            .delete_external_import_monitor_snapshot_chunks_for_session_prefix(
+        let snapshots = &self.services.workflow.external_import_monitor_snapshots;
+        snapshots
+            .delete_external_import_monitor_snapshot_chunks(
                 crate::EXTERNAL_IMPORT_MONITOR_APPLY_SESSION_ID,
-                facet,
+                facet.clone(),
             )
-            .await
+            .await?;
+        // What an earlier import kept for a series without episodes stays: the
+        // series is already that import's, and a new one does not redo it.
+        for prefix in [
+            crate::EXTERNAL_IMPORT_MONITOR_APPLY_SESSION_PREFIX,
+            crate::types::EXTERNAL_IMPORT_MONITOR_CONSUMED_SESSION_PREFIX,
+        ] {
+            snapshots
+                .delete_external_import_monitor_snapshot_chunks_for_session_prefix(
+                    prefix,
+                    facet.clone(),
+                )
+                .await?;
+        }
+        Ok(())
     }
 
     pub async fn clear_external_import_monitor_snapshot_chunks_for_session(
@@ -186,11 +199,15 @@ impl AppUseCase {
             return Ok(());
         }
 
-        self.services
-            .workflow
-            .external_import_monitor_snapshots
+        let snapshots = &self.services.workflow.external_import_monitor_snapshots;
+        snapshots
             .delete_external_import_monitor_snapshot_chunks_except_session_prefix(
                 crate::EXTERNAL_IMPORT_MONITOR_APPLY_SESSION_ID,
+            )
+            .await?;
+        snapshots
+            .delete_external_import_monitor_snapshot_chunks_without_title(
+                crate::types::EXTERNAL_IMPORT_MONITOR_TITLE_SESSION_PREFIX,
             )
             .await?;
         *cleanup_done = true;

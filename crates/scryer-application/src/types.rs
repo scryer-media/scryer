@@ -482,6 +482,9 @@ pub struct PendingTitleHydration {
 pub struct ExternalImportMonitorMovieEntry {
     pub tmdb_id: Option<String>,
     pub imdb_id: Option<String>,
+    /// The name Arr shows for the title, used when the import creates it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub path: Option<String>,
     pub monitored: bool,
@@ -504,6 +507,9 @@ pub struct ExternalImportMonitorEpisodeEntry {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ExternalImportMonitorSeriesEntry {
     pub tvdb_id: Option<String>,
+    /// The name Arr shows for the title, used when the import creates it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub path: Option<String>,
     pub monitored: bool,
@@ -549,12 +555,23 @@ pub struct ExternalImportMonitorSnapshotChunk {
 
 pub const EXTERNAL_IMPORT_MONITOR_APPLY_SESSION_ID: &str = "external-import-monitor-apply";
 pub const EXTERNAL_IMPORT_MONITOR_APPLY_SESSION_PREFIX: &str = "external-import-monitor-apply:";
+pub(crate) const EXTERNAL_IMPORT_MONITOR_CONSUMED_SESSION_PREFIX: &str =
+    "external-import-monitor-apply-consumed:";
+pub(crate) const EXTERNAL_IMPORT_MONITOR_TITLE_SESSION_PREFIX: &str =
+    "external-import-monitor-apply-title:";
 
 pub fn external_import_monitor_apply_session_id_for_library(library_id: &str) -> String {
     format!(
         "{EXTERNAL_IMPORT_MONITOR_APPLY_SESSION_PREFIX}{}",
         library_id.trim()
     )
+}
+
+/// The session holding one imported series entry until its title has episodes.
+/// It shares the apply sessions' stem, so the cleanup of abandoned sessions
+/// keeps it, but it is never itself an apply session.
+pub(crate) fn external_import_monitor_title_session_id(title_id: &str) -> String {
+    format!("{EXTERNAL_IMPORT_MONITOR_TITLE_SESSION_PREFIX}{title_id}")
 }
 
 pub fn is_external_import_monitor_apply_session_id(session_id: &str) -> bool {

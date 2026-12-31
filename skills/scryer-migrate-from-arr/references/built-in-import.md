@@ -222,6 +222,10 @@ file without a grabbed release name, indexer source or prior Arr evidence, the
 scan fills empty release fields and preserves its role and episode links.
 The scan skips and counts conflicts, continues with other titles, and applies
 monitored state. It ignores an unfinished snapshot and leaves it in place.
+The first import into a library sets arr's monitored state on every title it
+matches. Running the import again adds missing titles with arr's state and
+leaves titles that were already in the library as they are in Scryer
+(`what-migrates.md`).
 Scryer's scan uses measured media details. If it cannot determine resolution or
 video codec, it keeps the stored label for that field. The
 release name, group, source classification and revision remain available for upgrade

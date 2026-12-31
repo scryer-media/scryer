@@ -172,23 +172,6 @@ fn title_external_id_value(title: &Title, source: &str) -> Option<String> {
         .find(|external_id| external_id.source == source && !external_id.value.trim().is_empty())
         .map(|external_id| external_id.value.trim().to_string())
 }
-fn push_title_external_id_index(
-    map: &mut HashMap<String, Vec<Title>>,
-    key: Option<String>,
-    title: &Title,
-) {
-    let Some(key) = key else { return };
-    map.entry(key).or_default().push(title.clone());
-}
-fn unique_title_match(map: &HashMap<String, Vec<Title>>, key: Option<&str>) -> Option<Title> {
-    let key = key?.trim();
-    if key.is_empty() {
-        return None;
-    }
-
-    let matches = map.get(key)?;
-    (matches.len() == 1).then(|| matches[0].clone())
-}
 fn anime_mapping_external_ids(mapping: &AnimeMapping) -> Vec<(&'static str, String)> {
     let mut ids = Vec::new();
     push_optional_mapping_id(&mut ids, "mal", mapping.mal_id);

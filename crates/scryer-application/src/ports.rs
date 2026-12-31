@@ -12394,6 +12394,13 @@ pub trait ExternalImportMonitorSnapshotRepository: Send + Sync {
         &self,
         preserved_session_prefix: &str,
     ) -> AppResult<()>;
+
+    /// Removes the sessions named `title_session_prefix` plus a title's id
+    /// whose title is gone.
+    async fn delete_external_import_monitor_snapshot_chunks_without_title(
+        &self,
+        title_session_prefix: &str,
+    ) -> AppResult<()>;
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

@@ -212,6 +212,13 @@ impl ExternalImportMonitorSnapshotRepository for MockExternalImportMonitorSnapsh
         Ok(())
     }
 
+    async fn delete_external_import_monitor_snapshot_chunks_without_title(
+        &self,
+        _title_session_prefix: &str,
+    ) -> AppResult<()> {
+        Ok(())
+    }
+
     async fn delete_external_import_monitor_snapshot_chunks_except_session_prefix(
         &self,
         preserved_session_prefix: &str,

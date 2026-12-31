@@ -435,6 +435,7 @@ struct StartedLibraryScanRequest {
     library_id: String,
     library_paths: Vec<String>,
     session_id: String,
+    started_at: chrono::DateTime<chrono::Utc>,
     mode: LibraryScanMode,
     scan_hints: Option<LibraryScanHintSet>,
 }
@@ -1811,6 +1812,7 @@ impl AppUseCase {
                 library_id: library_id.clone(),
                 library_paths: library_paths.clone(),
                 session_id: session_id.clone(),
+                started_at: session.started_at,
                 mode: LibraryScanMode::Full,
                 scan_hints: None,
             };
@@ -1890,6 +1892,7 @@ impl AppUseCase {
                 library_id: library_id.clone(),
                 library_paths: library_paths.clone(),
                 session_id: session_id.clone(),
+                started_at: session.started_at,
                 mode: LibraryScanMode::Full,
                 scan_hints,
             };
@@ -2001,6 +2004,7 @@ impl AppUseCase {
             library_id: session_library_id,
             library_paths,
             session_id: session.session_id.clone(),
+            started_at: session.started_at,
             mode,
             scan_hints: None,
         };
@@ -2104,12 +2108,14 @@ impl AppUseCase {
             if should_apply_import_monitor_snapshot {
                 let warning_message = match self
                     .consume_external_import_monitor_snapshot_after_scan(
-                        &request.facet, &request.library_id, arr_run_id.as_deref(),
+                        &request.actor, &request.facet, &request.library_id,
+                        arr_run_id.as_deref(), request.started_at, cancel_token.as_ref(),
                     ).await {
                     Ok(report) if report.has_failures() => Some(format!(
-                        "Imported monitoring state had failures ({} entries failed, {} chunks unprocessed{}). Failed or interrupted items will not be retried.",
+                        "Imported monitoring state had failures ({} entries failed, {} chunks unprocessed{}{}). Failed or interrupted items will not be retried.",
                         report.failed_entries, report.unprocessed_chunks,
                         if report.cleanup_failed { "; snapshot cleanup failed" } else { "" },
+                        if report.record_failed { "; the import was not recorded and the next one will set monitoring again" } else { "" },
                     )),
                     Err(_) => Some("Imported monitoring state could not be consumed; no monitoring changes were attempted.".to_string()),
                     Ok(_) => None,
@@ -2121,6 +2127,12 @@ impl AppUseCase {
                         .library_scan_tracker
                         .set_warning_message(&request.session_id, warning_message)
                         .await;
+                }
+                // Adding imported titles can take a while, and stops on a cancel.
+                if library_scan_cancel_requested(cancel_token.as_ref()) {
+                    self.cancel_started_library_scan_session(&request.session_id, &summary)
+                        .await;
+                    return Ok(StartedLibraryScanOutcome::Canceled(summary));
                 }
             }
             self.finalize_started_library_scan_session(&request.session_id, &summary)

@@ -2,8 +2,8 @@ use super::*;
 
 use async_trait::async_trait;
 use scryer_application::{
-    AppResult, ExternalImportMonitorSnapshotChunk, ExternalImportMonitorSnapshotEntryKind,
-    ExternalImportMonitorSnapshotRepository,
+    AppError, AppResult, ExternalImportMonitorSnapshotChunk,
+    ExternalImportMonitorSnapshotEntryKind, ExternalImportMonitorSnapshotRepository,
 };
 use scryer_domain::MediaFacet;
 
@@ -194,6 +194,32 @@ impl ExternalImportMonitorSnapshotRepository for ExternalImportMonitorStore {
         Ok(())
     }
 
+    async fn delete_external_import_monitor_snapshot_chunks_without_title(
+        &self,
+        title_session_prefix: &str,
+    ) -> AppResult<()> {
+        let title_id_start = i32::try_from(title_session_prefix.len().saturating_add(1))
+            .map_err(|_| AppError::Repository("title session prefix is too long".into()))?;
+        execute_write(
+            &self.datastore,
+            "delete_external_import_monitor_snapshot_chunks_without_title",
+            "DELETE FROM external_import_monitor_snapshot_chunks
+              WHERE session_id LIKE {}
+                AND NOT EXISTS (
+                    SELECT 1 FROM titles
+                     WHERE titles.id = substr(
+                         external_import_monitor_snapshot_chunks.session_id, {}))"
+                .to_string(),
+            vec![
+                SqlArg::Text(format!("{title_session_prefix}%")),
+                SqlArg::I32(title_id_start),
+            ],
+        )
+        .await
+        .map_err(map_snapshot_chunk_error)?;
+        Ok(())
+    }
+
     async fn delete_external_import_monitor_snapshot_chunks_except_session_prefix(
         &self,
         preserved_session_prefix: &str,
@@ -338,7 +364,46 @@ mod tests {
                 .unwrap(),
             1
         );
+        for title in ["kept-title", "deleted-title"] {
+            store
+                .append_external_import_monitor_snapshot_chunk(&chunk(
+                    &format!("waiting:{title}"),
+                    MediaFacet::Series,
+                    0,
+                ))
+                .await
+                .unwrap();
+        }
+        store
+            .delete_external_import_monitor_snapshot_chunks_without_title("waiting:")
+            .await
+            .unwrap();
+        for (session, rows) in [
+            ("waiting:kept-title", 1),
+            ("waiting:deleted-title", 0),
+            ("fresh-attempt", 0),
+            ("pending-a", 1),
+        ] {
+            assert_eq!(
+                store
+                    .list_external_import_monitor_snapshot_chunk_batch(
+                        session,
+                        MediaFacet::Series,
+                        ExternalImportMonitorSnapshotEntryKind::Series,
+                        None,
+                        10
+                    )
+                    .await
+                    .unwrap()
+                    .len(),
+                rows,
+                "{session}"
+            );
+        }
     }
+
+    const TITLES: &str = "CREATE TEMP TABLE titles (id TEXT PRIMARY KEY);
+        INSERT INTO titles VALUES ('kept-title')";
 
     #[tokio::test]
     async fn sqlite_external_import_monitor_snapshot_claim_is_atomic_and_scoped() {
@@ -356,6 +421,7 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
+        sqlx::raw_sql(TITLES).execute(&pool).await.unwrap();
         assert_snapshot_claim_behavior(ExternalImportMonitorStore::new(StoreDatastore::Sqlite {
             pool,
             writer_gate: Arc::new(tokio::sync::Mutex::new(())),
@@ -380,6 +446,7 @@ mod tests {
             chunk_index INTEGER NOT NULL, payload_ndjson TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL,
             PRIMARY KEY (session_id, facet, entry_kind, chunk_index))")
             .execute(&pool).await.unwrap();
+        sqlx::raw_sql(TITLES).execute(&pool).await.unwrap();
         assert_snapshot_claim_behavior(ExternalImportMonitorStore::new(StoreDatastore::Postgres {
             pool: pool.clone(),
         }))
