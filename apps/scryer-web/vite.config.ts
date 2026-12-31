@@ -290,7 +290,9 @@ export default defineConfig(({ command, mode }) => ({
   },
   server: {
     port: 3000,
-    host: "0.0.0.0",
+    // Everything below is forwarded to a backend that trusts this machine, so
+    // other devices get in only through an explicit `--host`.
+    host: "127.0.0.1",
     watch: DEV_WATCH_USE_POLLING
       ? {
           usePolling: true,
