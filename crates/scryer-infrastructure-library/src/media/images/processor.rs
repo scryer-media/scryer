@@ -473,9 +473,7 @@ impl TitleImageProcessor for HttpTitleImageProcessor {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::media::images::encode_policy::{
-        BACKGROUND_AVIF_QUALITY, BACKGROUND_AVIF_SPEED, POSTER_AVIF_QUALITY, POSTER_AVIF_SPEED,
-    };
+    use crate::media::images::encode_policy::{POSTER_AVIF_QUALITY, POSTER_AVIF_SPEED};
     use crate::media::images::raster::Rgba8;
     use crate::media::images::raster::artwork::encode_avif;
     use crate::media::images::synthesize_local_title_image_url;
@@ -814,22 +812,15 @@ mod tests {
                 width: 128,
             }]
         };
+        // The settings of this host's tier, which are what the processor takes.
+        let encode = |kind| {
+            let (speed, quality) = encode_policy::title_artwork_avif(kind, host_tier());
+            encode_avif(rgba8(&source).view(), speed, quality, pool_threads())
+        };
         let (background, poster) = artwork_pool(2).expect("artwork pool").install(|| {
             (
-                encode_avif(
-                    rgba8(&source).view(),
-                    BACKGROUND_AVIF_SPEED,
-                    BACKGROUND_AVIF_QUALITY,
-                    pool_threads(),
-                )
-                .expect("background encode"),
-                encode_avif(
-                    rgba8(&source).view(),
-                    POSTER_AVIF_SPEED,
-                    POSTER_AVIF_QUALITY,
-                    pool_threads(),
-                )
-                .expect("poster encode"),
+                encode(TitleImageKind::Fanart).expect("background encode"),
+                encode(TitleImageKind::Poster).expect("poster encode"),
             )
         });
         assert_ne!(background, poster);

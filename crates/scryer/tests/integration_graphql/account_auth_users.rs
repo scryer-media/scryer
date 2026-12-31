@@ -6573,7 +6573,8 @@ async fn an_access_change_gives_nothing_the_caller_does_not_hold() {
         set_groups(&operators, &plain),
     ];
     let stored = async || {
-        let sets: Vec<(Option<String>, Option<String>, i64, i64, i64)> = sqlx::query_as(
+        type StoredSet = (Option<String>, Option<String>, i64, i64, i64);
+        let sets: Vec<StoredSet> = sqlx::query_as(
             "SELECT s.user_id, s.group_id, s.app_permission_mask, s.all_libraries_permission_mask,
                     COALESCE((SELECT SUM(l.permission_mask) FROM permission_set_libraries l
                                WHERE l.set_id = s.id), 0)

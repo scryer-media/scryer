@@ -5,7 +5,7 @@
 use std::borrow::Cow;
 
 use image::{DynamicImage, ExtendedColorType, ImageEncoder, RgbaImage};
-use scryer_application::host_tier::HostTier;
+use scryer_application::host_tier::{HostTier, host_tier};
 use scryer_application::{AppError, TitleImageKind, TitleImageVariantSpec};
 
 use super::pixels::{build_width_variants, load, load_width_variants_within, load_within};
@@ -348,8 +348,10 @@ fn resizes_keep_sizes_and_read_cropped_views_like_packed_copies() {
 /// `bytes` through the processor and through `load` and
 /// `build_width_variants` directly: the same source facts, variant keys and
 /// sizes. A full-width variant is the same bytes; a narrower one is the
-/// crate's one resize, encoded at the same speed and quality.
+/// crate's one resize, encoded at the same speed and quality: the poster's
+/// on this host, which is what the processor takes.
 fn check_variants(case: &str, bytes: &[u8], specs: &[TitleImageVariantSpec]) {
+    let (speed, quality) = encode_policy::poster_avif(host_tier());
     let old = HttpTitleImageProcessor::new_for_tests()
         .process_bytes_for_tests(
             TitleImageKind::Poster,
@@ -361,7 +363,7 @@ fn check_variants(case: &str, bytes: &[u8], specs: &[TitleImageVariantSpec]) {
     let (format, picture) = load_within(bytes, LIMIT).unwrap();
     let pool = artwork_pool(2);
     let new = pool
-        .install(|| build_width_variants(Cow::Borrowed(&picture), specs, 4, 85))
+        .install(|| build_width_variants(Cow::Borrowed(&picture), specs, speed, quality))
         .unwrap();
     assert_eq!(old.source_format, format.as_str(), "{case}");
     assert_eq!(
@@ -385,8 +387,8 @@ fn check_variants(case: &str, bytes: &[u8], specs: &[TitleImageVariantSpec]) {
                 .install(|| {
                     encode_avif(
                         resize(picture.view(), width, height).unwrap().view(),
-                        4,
-                        85,
+                        speed,
+                        quality,
                         pool_threads(),
                     )
                 })

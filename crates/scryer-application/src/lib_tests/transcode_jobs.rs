@@ -13581,7 +13581,6 @@ async fn set_eject_after_read(f: &mut Fixture, eject: bool) {
             crate::optical::settings::OpticalSettings {
                 enabled: true,
                 eject_after_read: eject,
-                ..Default::default()
             },
         )
         .await
