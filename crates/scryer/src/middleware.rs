@@ -3023,6 +3023,7 @@ pub(crate) async fn emby_avatar_handler(
     let mut response = Response::builder()
         .status(StatusCode::OK)
         .header(header::CONTENT_TYPE, avatar.content_type)
+        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
         .header(header::CACHE_CONTROL, "private, max-age=300");
     if let Some(etag) = avatar.etag {
         response = response.header(header::ETAG, etag);
@@ -4969,6 +4970,10 @@ mod tests {
             .expect("avatar response");
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(fetch_calls.load(Ordering::SeqCst), 1);
+        assert_eq!(
+            response.headers()[header::X_CONTENT_TYPE_OPTIONS],
+            "nosniff"
+        );
         let avatar_bytes = to_bytes(response.into_body(), usize::MAX)
             .await
             .expect("avatar bytes");

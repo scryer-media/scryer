@@ -1532,6 +1532,43 @@ pub(super) async fn list_users(
     Ok(users)
 }
 
+/// The image types an avatar may have: pictures only, no document a browser
+/// would run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum AvatarImageType {
+    Png,
+    Jpeg,
+    Webp,
+    Gif,
+}
+
+impl AvatarImageType {
+    /// The type a `Content-Type` header names, whatever its casing and
+    /// parameters.
+    fn parse(content_type: &str) -> Option<Self> {
+        let essence = content_type.split(';').next().unwrap_or_default().trim();
+        [
+            ("image/png", Self::Png),
+            ("image/jpeg", Self::Jpeg),
+            // Not a registered name, but servers send it.
+            ("image/jpg", Self::Jpeg),
+            ("image/webp", Self::Webp),
+            ("image/gif", Self::Gif),
+        ]
+        .into_iter()
+        .find_map(|(name, image_type)| essence.eq_ignore_ascii_case(name).then_some(image_type))
+    }
+
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Png => "image/png",
+            Self::Jpeg => "image/jpeg",
+            Self::Webp => "image/webp",
+            Self::Gif => "image/gif",
+        }
+    }
+}
+
 pub(super) async fn fetch_avatar(
     client: &Client,
     base_url: &str,
@@ -1585,9 +1622,10 @@ pub(super) async fn fetch_avatar(
         .headers()
         .get(reqwest::header::CONTENT_TYPE)
         .and_then(|value| value.to_str().ok())
-        .filter(|value| value.to_ascii_lowercase().starts_with("image/"))
-        .map(str::to_string)
-        .ok_or_else(|| AppError::Repository("Emby avatar response was not an image".into()))?;
+        .and_then(AvatarImageType::parse)
+        .ok_or_else(|| {
+            AppError::Repository("Emby avatar response was not an image of an accepted type".into())
+        })?;
     let etag = response
         .headers()
         .get(reqwest::header::ETAG)
@@ -1600,7 +1638,7 @@ pub(super) async fn fetch_avatar(
         .map(str::to_string);
     let bytes = limited_bytes(response, AVATAR_LIMIT, "avatar").await?;
     Ok(Some(EmbyAvatar {
-        content_type,
+        content_type: content_type.as_str().to_string(),
         bytes,
         etag,
         last_modified,
@@ -3623,6 +3661,46 @@ mod tests {
             .await
             .expect_err("non-image avatar must fail");
         assert!(error.to_string().contains("not an image"), "{error}");
+    }
+
+    #[test]
+    fn emby_avatar_accepts_only_picture_types() {
+        for (header, expected) in [
+            ("image/png", Some("image/png")),
+            ("IMAGE/PNG", Some("image/png")),
+            (" Image/Jpeg ; charset=binary", Some("image/jpeg")),
+            ("image/jpg", Some("image/jpeg")),
+            ("image/webp", Some("image/webp")),
+            ("image/gif;q=1", Some("image/gif")),
+            ("image/svg+xml", None),
+            ("Image/SVG+XML; charset=utf-8", None),
+            ("image/", None),
+            ("image/pngx", None),
+            ("text/html; image/png", None),
+            ("", None),
+        ] {
+            assert_eq!(
+                AvatarImageType::parse(header).map(AvatarImageType::as_str),
+                expected,
+                "{header:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn emby_avatar_refuses_svg_content() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .insert_header("Content-Type", "image/svg+xml")
+                    .set_body_string("<svg xmlns=\"http://www.w3.org/2000/svg\"/>"),
+            )
+            .mount(&server)
+            .await;
+        fetch_avatar(&test_client(), &server.uri(), "static-key", "user", "tag")
+            .await
+            .expect_err("an SVG avatar is refused");
     }
 
     #[tokio::test]

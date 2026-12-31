@@ -102,6 +102,33 @@ test("authenticated avatar fetch rejects a successful non-image response", async
   );
 });
 
+test("authenticated avatar fetch accepts picture types only", async () => {
+  const fetchTyped = (contentType: string) =>
+    fetchProtectedMediaServerAvatar(
+      "/api/media-server-avatars/connection/user/tag",
+      "https://scryer.example.test",
+      "secret-token",
+      new AbortController().signal,
+      async () =>
+        new Response(new Uint8Array([1, 2, 3]), {
+          headers: { "Content-Type": contentType },
+        }),
+    );
+
+  for (const contentType of [
+    "image/png",
+    "image/jpeg",
+    "image/webp",
+    "image/gif",
+    "Image/PNG; charset=binary",
+  ]) {
+    assert.equal((await fetchTyped(contentType)).size, 3, contentType);
+  }
+  for (const contentType of ["image/svg+xml", "Image/SVG+XML; charset=utf-8"]) {
+    await assert.rejects(() => fetchTyped(contentType), /not an image/);
+  }
+});
+
 test("avatar routes resolve under the deployment base path", () => {
   const origin = "https://scryer.example.test";
   const avatar = "/api/media-server-avatars/connection/user/tag";
