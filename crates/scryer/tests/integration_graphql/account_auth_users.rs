@@ -4913,10 +4913,8 @@ async fn graphql_jellyfin_login_requires_mfa_enrollment_when_enabled() {
     assert!(full_claims.mfa_verified_until.is_some());
 }
 
-#[tokio::test]
-async fn graphql_plex_login_omitted_and_explicit_session_persistence() {
-    let ctx =
-        TestContext::new_with_external_identity_verifier(Arc::new(PlexPersistenceVerifier)).await;
+/// The connection `PlexPersistenceVerifier` answers for.
+async fn seed_plex_persistence_connection(ctx: &TestContext) {
     let now = Utc::now();
     let media_servers =
         MediaServerConnectionStore::new(ctx.db.datastore(), ctx.db.encryption_key_state());
@@ -4947,6 +4945,13 @@ async fn graphql_plex_login_omitted_and_explicit_session_persistence() {
     )
     .await
     .expect("seed Plex media server connection");
+}
+
+#[tokio::test]
+async fn graphql_plex_login_omitted_and_explicit_session_persistence() {
+    let ctx =
+        TestContext::new_with_external_identity_verifier(Arc::new(PlexPersistenceVerifier)).await;
+    seed_plex_persistence_connection(&ctx).await;
 
     let body = gql(
         &ctx,
@@ -4981,6 +4986,245 @@ async fn graphql_plex_login_omitted_and_explicit_session_persistence() {
             .expect("authenticate login token");
         assert_eq!(claims.persist_session, expected, "{field} token claim");
     }
+}
+
+/// Enrolls TOTP as a signed-in user and leaves the next code usable.
+async fn enroll_test_totp(ctx: &TestContext, user: &User) -> String {
+    let enrollment = ctx
+        .app
+        .totp_enrollment_start(user)
+        .await
+        .expect("start TOTP enrollment");
+    ctx.app
+        .totp_enrollment_complete(
+            user,
+            &enrollment.challenge_id,
+            &test_totp_code(&enrollment.secret_base32),
+        )
+        .await
+        .expect("complete TOTP enrollment");
+    let totp_store = TotpStore::new(ctx.db.datastore(), ctx.db.encryption_key_state());
+    let mut credential = totp_store
+        .get_credential_for_user(&user.id)
+        .await
+        .expect("load TOTP credential")
+        .expect("TOTP credential");
+    credential.last_accepted_step = None;
+    totp_store
+        .upsert_credential(credential)
+        .await
+        .expect("reset accepted TOTP step");
+    enrollment.secret_base32
+}
+
+#[tokio::test]
+async fn graphql_plex_login_asks_an_enrolled_account_for_its_second_factor() {
+    const PLEX_LOGIN: &str = r#"mutation {
+      loginWithPlex(input: {
+        connectionId: "plex-persistence" plexAuthToken: "plex-token" persistSession: true
+      }) { token mfaEnrollmentRequired mfaVerifiedUntil }
+    }"#;
+    const VERIFY: &str = r#"mutation Verify($input: LoginVerificationTotpCompleteInput!) {
+      loginVerificationTotpComplete(input: $input) {
+        token mfaEnrollmentRequired mfaVerifiedUntil persistSession user { username }
+      }
+    }"#;
+    let ctx =
+        TestContext::new_with_external_identity_verifier(Arc::new(PlexPersistenceVerifier)).await;
+    seed_plex_persistence_connection(&ctx).await;
+
+    // Without a factor the sign-in finishes at once.
+    let direct = gql(&ctx, PLEX_LOGIN, json!({})).await;
+    assert_no_errors(&direct);
+    assert_eq!(
+        direct["data"]["loginWithPlex"]["mfaEnrollmentRequired"],
+        false
+    );
+    let token = direct["data"]["loginWithPlex"]["token"]
+        .as_str()
+        .expect("login token");
+    let (user, _claims) = ctx
+        .app
+        .authenticate_token_with_claims(token)
+        .await
+        .expect("authenticate login token");
+
+    // With a passkey it is asked for.
+    seed_test_passkey(&ctx, &user.id, "plex-user-passkey").await;
+    let challenged = gql(&ctx, PLEX_LOGIN, json!({})).await;
+    let extensions = &challenged["errors"][0]["extensions"];
+    assert_eq!(extensions["code"], "MFA_STEP_UP_REQUIRED", "{challenged}");
+    assert_eq!(extensions["hasPasskey"], true);
+    assert_eq!(extensions["hasTotp"], false);
+
+    // With an authenticator app its code finishes the sign-in, no other does.
+    let secret = enroll_test_totp(&ctx, &user).await;
+    let challenged = gql(&ctx, PLEX_LOGIN, json!({})).await;
+    let extensions = &challenged["errors"][0]["extensions"];
+    assert_eq!(extensions["code"], "MFA_STEP_UP_REQUIRED", "{challenged}");
+    assert_eq!(extensions["hasTotp"], true);
+    let challenge_id = extensions["loginChallengeId"]
+        .as_str()
+        .expect("login challenge id");
+    let refused = gql(
+        &ctx,
+        VERIFY,
+        json!({ "input": { "loginChallengeId": challenge_id, "code": "abc123" } }),
+    )
+    .await;
+    assert_eq!(
+        refused["errors"][0]["extensions"]["code"], "TOTP_INVALID_CODE",
+        "{refused}"
+    );
+    let verified = gql(
+        &ctx,
+        VERIFY,
+        json!({ "input": { "loginChallengeId": challenge_id, "code": test_totp_code(&secret) } }),
+    )
+    .await;
+    assert_no_errors(&verified);
+    let payload = &verified["data"]["loginVerificationTotpComplete"];
+    assert_eq!(payload["user"]["username"], user.username);
+    assert_eq!(payload["persistSession"], true);
+    assert_eq!(payload["mfaEnrollmentRequired"], false);
+    assert!(payload["mfaVerifiedUntil"].as_str().is_some());
+}
+
+/// A sign-in enrolls the first factor; whichever kind the account has, it adds
+/// no other. The profile page still does.
+#[tokio::test]
+async fn a_sign_in_enrolls_only_an_accounts_first_factor() {
+    use scryer_application::{FactorEnrollment, SecurityReason, WebauthnRepository};
+    const TOTP_EXISTS: Option<&str> = Some(SecurityReason::TotpAlreadyEnabled.code());
+    const FACTOR_EXISTS: Option<&str> =
+        Some(SecurityReason::AuthenticationSessionInvalidated.code());
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+    let create = async |username: &str| {
+        ctx.app
+            .create_user(
+                &admin,
+                username.to_string(),
+                "s3cr3t!!".to_string(),
+                AppPermissionMask::NONE,
+                Vec::new(),
+            )
+            .await
+            .expect("create user")
+    };
+    let passkey = |user: &User, credential_id: &str| WebauthnCredentialRecord {
+        id: Id::new().0,
+        user_id: user.id.clone(),
+        credential_id: credential_id.to_string(),
+        credential_json: "{}".to_string(),
+        friendly_name: None,
+        created_at: Utc::now().to_rfc3339(),
+        last_used_at: None,
+    };
+    let passkeys = WebauthnStore::new(ctx.db.datastore());
+    let session_version =
+        async |user: &User| ctx.users.auth_session_version(&user.id).await.unwrap();
+
+    // An authenticator app first: nothing follows it from a sign-in.
+    let user = create("totp-first").await;
+    let first = ctx
+        .app
+        .start_login_mfa_enrollment(&user)
+        .await
+        .expect("the first enrolment starts");
+    ctx.app
+        .complete_login_mfa_enrollment(
+            &user,
+            &first.challenge_id,
+            &test_totp_code(&first.secret_base32),
+        )
+        .await
+        .expect("the first enrolment completes");
+    let refused = ctx.app.start_login_mfa_enrollment(&user).await;
+    assert_eq!(refused.unwrap_err().reason(), TOTP_EXISTS);
+    let refused = ctx.app.webauthn_login_enrollment_start(&user, true).await;
+    assert_eq!(refused.unwrap_err().reason(), TOTP_EXISTS);
+    let refused = ctx
+        .app
+        .webauthn_login_enrollment_complete(&user, "challenge", "{}", None, true)
+        .await;
+    assert_eq!(refused.unwrap_err().reason(), TOTP_EXISTS);
+    // The write refuses it as well, and accepts one added from the profile.
+    let version = session_version(&user).await;
+    passkeys
+        .create_credential_for_current_session(
+            passkey(&user, "after-totp"),
+            version.as_deref(),
+            FactorEnrollment::FirstOnly,
+        )
+        .await
+        .expect_err("not the first factor");
+    passkeys
+        .create_credential_for_current_session(
+            passkey(&user, "after-totp"),
+            version.as_deref(),
+            FactorEnrollment::Additional,
+        )
+        .await
+        .expect("a passkey added from the profile");
+
+    // A passkey first, while an authenticator enrolment is under way.
+    let user = create("passkey-first").await;
+    let started = ctx
+        .app
+        .start_login_mfa_enrollment(&user)
+        .await
+        .expect("an enrolment starts");
+    let version = session_version(&user).await;
+    passkeys
+        .create_credential_for_current_session(
+            passkey(&user, "first"),
+            version.as_deref(),
+            FactorEnrollment::FirstOnly,
+        )
+        .await
+        .expect("the first factor");
+    passkeys
+        .create_credential_for_current_session(
+            passkey(&user, "second"),
+            version.as_deref(),
+            FactorEnrollment::FirstOnly,
+        )
+        .await
+        .expect_err("not the first factor");
+    let code = test_totp_code(&started.secret_base32);
+    let refused = ctx
+        .app
+        .complete_login_mfa_enrollment(&user, &started.challenge_id, &code)
+        .await;
+    assert_eq!(refused.unwrap_err().reason(), FACTOR_EXISTS);
+    let refused = ctx.app.start_login_mfa_enrollment(&user).await;
+    assert_eq!(refused.unwrap_err().reason(), FACTOR_EXISTS);
+    let refused = ctx.app.webauthn_login_enrollment_start(&user, true).await;
+    assert_eq!(refused.unwrap_err().reason(), FACTOR_EXISTS);
+    let record = scryer_application::TotpCredentialRecord {
+        id: Id::new().0,
+        user_id: user.id.clone(),
+        secret_base32: started.secret_base32.clone(),
+        algorithm: "SHA1".to_string(),
+        digits: 6,
+        period_seconds: 30,
+        last_accepted_step: None,
+        created_at: Utc::now().to_rfc3339(),
+        updated_at: Utc::now().to_rfc3339(),
+        last_used_at: None,
+    };
+    TotpStore::new(ctx.db.datastore(), ctx.db.encryption_key_state())
+        .complete_enrollment_for_current_session(
+            record,
+            &started.challenge_id,
+            Vec::new(),
+            version.as_deref(),
+            FactorEnrollment::FirstOnly,
+        )
+        .await
+        .expect_err("not the first factor");
+    enroll_test_totp(&ctx, &user).await;
 }
 
 #[tokio::test]
@@ -6636,4 +6880,102 @@ async fn an_access_change_gives_nothing_the_caller_does_not_hold() {
         let body = run(&admin, &query.replace("Too much", &Id::new().0)).await;
         assert!(body["errors"].is_null(), "{query}: {body}");
     }
+}
+
+/// The login server says who signs in as a linked account, so moving it takes
+/// a rank at or above everyone linked, an unclaimed invitation included.
+#[tokio::test]
+async fn moving_a_login_server_needs_the_rank_of_everyone_linked_to_it() {
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "ProductName": "Jellyfin Server"
+        })))
+        .mount(&ctx.smg_server)
+        .await;
+    let first = format!("{}/first", ctx.smg_server.uri());
+    let second = format!("{}/second", ctx.smg_server.uri());
+    for id in ["rank-jellyfin", "other-jellyfin"] {
+        insert_jellyfin_connection(&ctx, id).await;
+        sqlx::query("UPDATE media_server_connections SET base_url = ? WHERE id = ?")
+            .bind(&first)
+            .bind(id)
+            .execute(ctx.db.pool())
+            .await
+            .expect("point the fixture at the test server");
+    }
+    let full = scryer_domain::UserAuthorization::full_admin().app;
+    let above = stored_user(&ctx, &admin, "above", full).await;
+    let below = stored_user(&ctx, &admin, "below", AppPermissionMask::NONE).await;
+    let editor = stored_user(
+        &ctx,
+        &admin,
+        "editor",
+        AppPermissionMask::MANAGE_SYSTEM_SETTINGS,
+    )
+    .await;
+    let link = async |id: &str, user: &User, connection_id: &str, status: &str| {
+        let now = Utc::now().to_rfc3339();
+        sqlx::query(
+            "INSERT INTO user_external_accounts
+                (id, user_id, provider, connection_id, username, status, created_at, updated_at)
+             VALUES (?, ?, 'jellyfin', ?, ?, ?, ?, ?)",
+        )
+        .bind(id)
+        .bind(&user.id)
+        .bind(connection_id)
+        .bind(&user.username)
+        .bind(status)
+        .bind(&now)
+        .bind(&now)
+        .execute(ctx.db.pool())
+        .await
+        .expect("link fixture");
+    };
+    link("link-below", &below, "rank-jellyfin", "active").await;
+    // Someone above the editor on another connection does not count here.
+    link("link-elsewhere", &above, "other-jellyfin", "active").await;
+
+    let update = |fields: &str| {
+        format!(
+            r#"mutation {{ updateMediaServerConnection(input: {{
+                id: "rank-jellyfin" {fields}
+            }}) {{ id }} }}"#
+        )
+    };
+    let move_to = |base_url: &str| update(&format!(r#"baseUrl: "{base_url}""#));
+    assert_no_errors(&schema_exec(&ctx, &move_to(&second), Some(editor.clone())).await);
+    assert_no_errors(&schema_exec(&ctx, &move_to(&first), Some(editor.clone())).await);
+
+    for status in ["pending_claim", "active", "disabled"] {
+        link("link-above", &above, "rank-jellyfin", status).await;
+        let refused = schema_exec(&ctx, &move_to(&second), Some(editor.clone())).await;
+        assert_eq!(
+            refusal_reason(&refused),
+            Some(scryer_application::SecurityReason::TargetOutranksActor.code()),
+            "{status}: {refused}"
+        );
+        sqlx::query("DELETE FROM user_external_accounts WHERE id = 'link-above'")
+            .execute(ctx.db.pool())
+            .await
+            .expect("remove link fixture");
+    }
+    link("link-above", &above, "rank-jellyfin", "active").await;
+
+    // Edits that keep the server are not held back.
+    let kept = format!(
+        r#"displayName: "Renamed", baseUrl: "{first}",
+           pathMappings: [{{ sourcePath: "/media", destinationPath: "/data" }}]"#
+    );
+    assert_no_errors(&schema_exec(&ctx, &update(&kept), Some(editor)).await);
+    // Nor is an administrator, and nobody loses their link.
+    assert_no_errors(&schema_exec(&ctx, &move_to(&second), Some(admin)).await);
+    let links: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM user_external_accounts WHERE connection_id = 'rank-jellyfin'",
+    )
+    .fetch_one(ctx.db.pool())
+    .await
+    .expect("count links");
+    assert_eq!(links, 2);
 }

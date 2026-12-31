@@ -535,7 +535,7 @@ impl UserMutations {
         Ok(UnlinkExternalAccountPayload { linked_account_id })
     }
 
-    /// Authenticates through Plex and issues a session token.
+    /// Authenticates through Plex and issues a session token, asking an account with a second factor for it first.
     async fn login_with_plex(
         &self,
         ctx: &Context<'_>,
@@ -565,16 +565,51 @@ impl UserMutations {
                 .await);
             }
         };
-        login_payload_from_user(
-            &app,
-            user,
-            None,
-            None,
-            persist_session,
-            Some(&auth_session_version),
-            false,
-        )
-        .await
+        // No setting makes a Plex sign-in enroll a factor. An account that has
+        // one is asked for it.
+        match app
+            .login_verification_requirement(
+                &user,
+                LoginVerificationMethod::Plex,
+                false,
+                persist_session,
+                None,
+                Some(&auth_session_version),
+            )
+            .await
+            .map_err(to_gql_error)?
+        {
+            LoginVerificationRequirement::Satisfied(satisfied) => {
+                login_payload_from_user(
+                    &app,
+                    user,
+                    satisfied.mfa_verified_until,
+                    None,
+                    persist_session,
+                    Some(&auth_session_version),
+                    false,
+                )
+                .await
+            }
+            LoginVerificationRequirement::EnrollmentRequired { .. } => {
+                login_mfa_enrollment_payload_from_user(
+                    &app,
+                    user,
+                    persist_session,
+                    false,
+                    &auth_session_version,
+                )
+                .await
+            }
+            LoginVerificationRequirement::Challenge(challenge) => {
+                Err(login_verification_required_gql_error(
+                    &challenge.id,
+                    &challenge.expires_at,
+                    challenge.allow_passkey,
+                    challenge.allow_totp,
+                ))
+            }
+        }
     }
 
     /// Authenticates through Jellyfin, applies configured TOTP requirements, and issues a session or MFA-enrollment token.

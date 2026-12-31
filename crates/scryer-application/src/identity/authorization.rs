@@ -361,15 +361,35 @@ impl AppUseCase {
         if actor.id == target_user_id {
             return Ok(());
         }
+        self.require_may_manage_users(actor, &[target_user_id.to_string()])
+            .await
+    }
+
+    /// [`Self::require_may_manage_user`] for every one of these users, in one
+    /// read of their stored permissions.
+    pub(crate) async fn require_may_manage_users(
+        &self,
+        actor: &User,
+        target_user_ids: &[String],
+    ) -> AppResult<()> {
+        if target_user_ids.is_empty() {
+            return Ok(());
+        }
         let Some(limit) = self.grant_limit_for(actor).await? else {
             return Ok(());
         };
         // A user with no stored set is absent, and holds nothing.
-        limit.check_rank(
-            &self
-                .user_permission_sets(&[target_user_id.to_string()])
-                .await?,
-        )
+        limit.check_rank(&self.user_permission_sets(target_user_ids).await?)
+    }
+
+    /// Refuses unless the actor holds every permission an administrator
+    /// holds. Asked before a setting starts admitting callers as the default
+    /// administrator.
+    pub(crate) async fn require_may_grant_administrator(&self, actor: &User) -> AppResult<()> {
+        match self.grant_limit_for(actor).await? {
+            Some(_) => Err(super::guard::grant_exceeds_actor()),
+            None => Ok(()),
+        }
     }
 
     /// Refuses unless the actor holds everything `after` grants beyond

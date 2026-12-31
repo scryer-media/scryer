@@ -4614,8 +4614,8 @@ impl OAuthRepository for NullOAuthRepository {
         Ok(Vec::new())
     }
 
-    async fn delete_paired_device(&self, _: &str) -> AppResult<bool> {
-        Ok(false)
+    async fn delete_paired_device(&self, _: &str) -> AppResult<Option<String>> {
+        Ok(None)
     }
 
     async fn list_api_keys(&self, _: &str) -> AppResult<Vec<ApiKeyRecord>> {
@@ -4841,6 +4841,14 @@ impl UserExternalAccountRepository for NullUserExternalAccountRepository {
         _: &str,
     ) -> AppResult<Option<scryer_domain::UserExternalAccount>> {
         Ok(None)
+    }
+
+    async fn list_user_ids_by_connection(
+        &self,
+        _: scryer_domain::ExternalAccountProvider,
+        _: &str,
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
     }
 
     async fn list_verified_by_connection(

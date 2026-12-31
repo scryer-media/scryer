@@ -200,7 +200,7 @@ fn granted_by(set: &PermissionSet) -> UserPermissionSets {
 }
 
 /// The refusal for giving a permission the caller does not hold.
-fn grant_exceeds_actor() -> AppError {
+pub(super) fn grant_exceeds_actor() -> AppError {
     AppError::unauthorized_reason(
         crate::SecurityReason::GrantExceedsActor,
         "you cannot grant a permission you do not hold",

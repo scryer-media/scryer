@@ -618,6 +618,13 @@ impl AppUseCase {
         };
 
         let current = self.load_security_settings().await?;
+        // Either change starts admitting callers as the default administrator.
+        // Only the change is judged: the form sends every value each time.
+        if (current.form_login_enabled && !input.form_login_enabled)
+            || (!current.skip_login_for_local_ips && input.skip_login_for_local_ips)
+        {
+            self.require_may_grant_administrator(actor).await?;
+        }
         let local_trust = self.validated_local_trust_change(&current, &input)?;
         let session_duration_days = input
             .session_duration_days

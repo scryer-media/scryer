@@ -4865,6 +4865,18 @@ pub enum LoginVerificationMethod {
     Emby,
     /// The single sign-on provider.
     Oidc,
+    Plex,
+}
+
+/// Whether a finished enrolment may add to an account that has a second
+/// factor already.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FactorEnrollment {
+    /// Asked for by a sign-in that found no factor: the account gets its first
+    /// one or nothing.
+    FirstOnly,
+    /// Asked for by a signed-in user in their profile.
+    Additional,
 }
 
 impl LoginVerificationMethod {
@@ -4874,6 +4886,7 @@ impl LoginVerificationMethod {
             Self::Jellyfin => "jellyfin",
             Self::Emby => "emby",
             Self::Oidc => "oidc",
+            Self::Plex => "plex",
         }
     }
 
@@ -4883,6 +4896,7 @@ impl LoginVerificationMethod {
             "jellyfin" => Some(Self::Jellyfin),
             "emby" => Some(Self::Emby),
             "oidc" => Some(Self::Oidc),
+            "plex" => Some(Self::Plex),
             _ => None,
         }
     }
@@ -5092,9 +5106,23 @@ pub struct AuthenticatedTokenClaims {
     /// The paired device this session was given to; the session ends when
     /// the device is removed.
     pub paired_device_id: Option<String>,
+    /// The first Unix second at which the token is no longer accepted.
+    /// `None` when no token was sent.
+    pub refused_from: Option<i64>,
 }
 
 impl AuthenticatedTokenClaims {
+    /// When a connection opened with this token ends, in Unix seconds. An
+    /// OAuth client's token is short and renewed while its connection stays:
+    /// the grant is checked again on every operation instead.
+    pub fn connection_ends_at(&self) -> Option<i64> {
+        if self.is_oauth_access_token() {
+            None
+        } else {
+            self.refused_from
+        }
+    }
+
     pub fn is_oauth_access_token(&self) -> bool {
         self.oauth_client_id.is_some() && self.oauth_grant_id.is_some()
     }

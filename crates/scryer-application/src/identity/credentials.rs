@@ -15,6 +15,10 @@ use crate::types::{
 };
 use crate::{AppError, AppResult, AppUseCase};
 
+/// How long past its expiry a session token is still accepted, for clocks
+/// that disagree a little.
+const TOKEN_EXPIRY_LEEWAY_SECONDS: u32 = 60;
+
 impl AppUseCase {
     pub async fn authenticate_token(&self, token: &str) -> AppResult<User> {
         self.authenticate_token_with_claims(token)
@@ -41,6 +45,7 @@ impl AppUseCase {
         // Now verify the signature with the per-user key.
         let mut validation = jsonwebtoken::Validation::new(jsonwebtoken::Algorithm::HS256);
         validation.validate_exp = true;
+        validation.leeway = u64::from(TOKEN_EXPIRY_LEEWAY_SECONDS);
         validation.set_issuer(&[self.auth.issuer.as_str()]);
 
         let signing_key = self
@@ -144,6 +149,12 @@ impl AppUseCase {
             actor_capabilities,
             sign_in: claims.sign_in,
             paired_device_id: claims.paired_device_id,
+            refused_from: Some(
+                claims
+                    .exp
+                    .saturating_add(i64::from(TOKEN_EXPIRY_LEEWAY_SECONDS))
+                    .saturating_add(1),
+            ),
         };
         let user = self.account_for_request(&subject).await?.ok_or_else(|| {
             AppError::unauthorized_reason(

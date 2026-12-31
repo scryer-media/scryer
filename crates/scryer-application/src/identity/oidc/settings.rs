@@ -178,6 +178,18 @@ fn led_to_groups(provider: &OidcProviderRecord) -> BTreeSet<(Option<&str>, &str)
         .collect()
 }
 
+/// Whether saving `record` over `existing` lets in people the provider kept
+/// out before, or takes who they are from somewhere else: sign-in or adding
+/// new users turned on, the required group cleared or changed, another client
+/// or another groups claim.
+fn widens_admission(existing: &OidcProviderRecord, record: &OidcProviderRecord) -> bool {
+    (record.enabled && !existing.enabled)
+        || (record.add_new_users && !existing.add_new_users)
+        || (existing.required_group.is_some() && record.required_group != existing.required_group)
+        || record.client_id != existing.client_id
+        || record.groups_claim != existing.groups_claim
+}
+
 impl AppUseCase {
     /// The address this instance is reached at: the public URL's origin and
     /// the base path. Single sign-on needs it.
@@ -280,8 +292,8 @@ impl AppUseCase {
 
     /// Refuses settings that would start giving people a group carrying
     /// more than the actor holds. Groups the provider already led to stay
-    /// as they are; a new issuer is a different set of people, so with one
-    /// every group counts.
+    /// as they are, unless the settings start admitting other people: with a
+    /// new issuer or a wider admission every group counts.
     async fn require_may_lead_to_groups(
         &self,
         actor: &User,
@@ -290,7 +302,7 @@ impl AppUseCase {
         new_issuer: bool,
     ) -> AppResult<()> {
         let kept: BTreeSet<(Option<&str>, &str)> = existing
-            .filter(|_| !new_issuer)
+            .filter(|existing| !new_issuer && !widens_admission(existing, record))
             .map(led_to_groups)
             .unwrap_or_default();
         let added: BTreeSet<String> = led_to_groups(record)

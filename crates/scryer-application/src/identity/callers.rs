@@ -181,9 +181,7 @@ impl AppUseCase {
                 .map(Some);
         }
         let (user, token_claims) = self.authenticate_token_with_claims(token).await?;
-        if facts.login_required
-            && token_claims.oauth_authorization_source == OAuthAuthorizationSource::Authless
-        {
+        if facts.login_required && authorized_without_login(&token_claims) {
             return Ok(None);
         }
         self.admit_token_caller(user, token_claims).await.map(Some)
@@ -191,12 +189,21 @@ impl AppUseCase {
 
     /// Who is calling, given a token sent after a WebSocket opened. The
     /// request facts were applied to the upgrade request; API keys are
-    /// refused by the WebSocket before this is called.
+    /// refused by the WebSocket before this is called. A token authorized
+    /// while login was off admits nobody once `login_required`, as in
+    /// [`Self::identify_caller`].
     pub async fn identify_websocket_token_caller(
         &self,
         token: &str,
+        login_required: bool,
     ) -> AppResult<IdentifiedCaller> {
         let (user, token_claims) = self.authenticate_token_with_claims(token).await?;
+        if login_required && authorized_without_login(&token_claims) {
+            return Err(AppError::unauthorized_reason(
+                crate::SecurityReason::AuthenticationSessionInvalidated,
+                "the token was authorized while login was off",
+            ));
+        }
         self.admit_token_caller(user, token_claims).await
     }
 
@@ -453,6 +460,11 @@ pub(crate) fn keep_sign_in_place(from: &User, loaded: &mut User) {
     {
         single_sign_on_person(loaded);
     }
+}
+
+/// Whether an OAuth client's token was authorized while login was off.
+fn authorized_without_login(claims: &AuthenticatedTokenClaims) -> bool {
+    claims.oauth_authorization_source == OAuthAuthorizationSource::Authless
 }
 
 /// A trusted local address skips the second factor as well as sign-in.

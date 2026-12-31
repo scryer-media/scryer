@@ -212,6 +212,7 @@ impl AppUseCase {
         form_login_enabled: bool,
     ) -> AppResult<WebauthnChallengeStart> {
         let user = self.load_passkey_user(&actor.id).await?;
+        self.require_no_auth_factor(&user.id).await?;
         self.webauthn_register_start_for_user(
             user,
             WebauthnChallengePurpose::LoginEnrollment,
@@ -320,6 +321,7 @@ impl AppUseCase {
             response_json,
             friendly_name,
             WebauthnChallengePurpose::AccountRegistration,
+            FactorEnrollment::Additional,
         )
         .await
     }
@@ -334,14 +336,16 @@ impl AppUseCase {
         friendly_name: Option<String>,
         form_login_enabled: bool,
     ) -> AppResult<PasskeySummary> {
-        self.ensure_passkey_authentication_enabled(form_login_enabled)?;
         let user = self.load_passkey_user(&actor.id).await?;
+        self.require_no_auth_factor(&user.id).await?;
+        self.ensure_passkey_authentication_enabled(form_login_enabled)?;
         self.webauthn_register_complete_for_user(
             user,
             challenge_id,
             response_json,
             friendly_name,
             WebauthnChallengePurpose::LoginEnrollment,
+            FactorEnrollment::FirstOnly,
         )
         .await
     }
@@ -353,6 +357,7 @@ impl AppUseCase {
         response_json: &str,
         friendly_name: Option<String>,
         expected_purpose: WebauthnChallengePurpose,
+        enrollment: FactorEnrollment,
     ) -> AppResult<PasskeySummary> {
         let challenge = self
             .services
@@ -461,6 +466,7 @@ impl AppUseCase {
                     last_used_at: None,
                 },
                 challenge.auth_session_version.as_deref(),
+                enrollment,
             )
             .await?;
 

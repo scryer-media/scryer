@@ -346,20 +346,22 @@ impl AppUseCase {
             .await
     }
 
-    /// Removes a device; its session stops working at its next request.
+    /// Removes a device; its session stops working at its next request, and
+    /// its open connections close with its owner's others, which open again.
     /// `false` when no such device is paired.
     pub async fn remove_paired_device(&self, actor: &User, id: &str) -> AppResult<bool> {
         Self::require_own_screen(actor)?;
-        let removed = self
+        let owner_id = self
             .services
             .identity
             .oauth
             .delete_paired_device(id)
             .await?;
-        if removed {
+        if let Some(owner_id) = &owner_id {
+            self.close_user_connections(owner_id);
             tracing::info!(device_id = %id, "a paired device was removed");
         }
-        Ok(removed)
+        Ok(owner_id.is_some())
     }
 
     /// The check every request from a paired device passes.

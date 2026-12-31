@@ -271,7 +271,7 @@ async fn signed_in_user(
         .unwrap()
         .to_string();
     ctx.app
-        .identify_websocket_token_caller(&token)
+        .identify_websocket_token_caller(&token, true)
         .await
         .unwrap()
         .user
@@ -624,7 +624,7 @@ async fn single_sign_on_signs_in_syncs_groups_and_ends_sessions() {
     // The session knows it came from the provider; sign-out sends no hint.
     let session_user = ctx
         .app
-        .identify_websocket_token_caller(&token)
+        .identify_websocket_token_caller(&token, true)
         .await
         .unwrap()
         .user;
@@ -781,7 +781,7 @@ async fn local_session_user(
         .unwrap()
         .to_string();
     ctx.app
-        .identify_websocket_token_caller(&token)
+        .identify_websocket_token_caller(&token, true)
         .await
         .unwrap()
         .user
@@ -1039,7 +1039,7 @@ async fn single_sign_on_does_not_ask_to_replace_a_temporary_password() {
     assert_eq!(payload["passwordChangeRequired"], json!(false), "{login}");
     let caller = ctx
         .app
-        .identify_websocket_token_caller(payload["token"].as_str().unwrap())
+        .identify_websocket_token_caller(payload["token"].as_str().unwrap(), true)
         .await
         .unwrap();
     assert_eq!(caller.user.id, claimer.id);
@@ -1963,4 +1963,130 @@ async fn a_new_mapping_leads_only_to_groups_within_the_callers_permissions() {
     assert_eq!(stored_provider(&ctx).await, before);
     exec(&ctx, &admin, add).await;
     assert_ne!(stored_provider(&ctx).await, before);
+}
+
+/// Settings that start admitting other people count every group the provider
+/// leads to, the saved ones included; other edits leave those as they are.
+#[tokio::test]
+async fn widening_who_the_provider_admits_counts_every_group_it_leads_to() {
+    #[derive(Clone)]
+    struct Saved {
+        name: &'static str,
+        enabled: bool,
+        add_new_users: bool,
+        required_group: &'static str,
+        groups_claim: &'static str,
+        client_id: &'static str,
+    }
+    let ctx = TestContext::new().await;
+    let idp = Idp::start().await;
+    let (admin, _) = set_up(&ctx, &idp, false, "").await;
+    let admins = create_group(&ctx, &admin, "Admins", ADMIN_GROUP).await;
+    let full = scryer_domain::UserAuthorization::full_admin().app;
+    set_app_mask(&ctx, "group_id", &admins, full).await;
+    let save = |saved: &Saved| {
+        let Saved {
+            name,
+            enabled,
+            add_new_users,
+            required_group,
+            groups_claim,
+            client_id,
+        } = saved;
+        format!(
+            r#"mutation {{ saveOidcProvider(input: {{
+                displayName: "{name}", enabled: {enabled}, issuer: "{}",
+                clientId: "{client_id}", clientSecret: "client-secret-value",
+                addNewUsers: {add_new_users}, requireSecondFactor: false,
+                requiredGroup: "{required_group}", groupsClaim: "{groups_claim}",
+                startingGroupIds: ["{admins}"]
+            }}) {{ id }} }}"#,
+            idp.issuer
+        )
+    };
+    let narrow = Saved {
+        name: "Provider",
+        enabled: true,
+        add_new_users: false,
+        required_group: "staff",
+        groups_claim: "groups",
+        client_id: CLIENT_ID,
+    };
+    let off = Saved {
+        enabled: false,
+        ..narrow.clone()
+    };
+    let open = Saved {
+        add_new_users: true,
+        required_group: "",
+        ..narrow.clone()
+    };
+    let editor = provider_editor();
+    let exceeds = Some(scryer_application::SecurityReason::GrantExceedsActor.code());
+
+    for (change, from, to) in [
+        ("sign-in on", &off, &narrow),
+        (
+            "adding users on",
+            &narrow,
+            &Saved {
+                add_new_users: true,
+                ..narrow.clone()
+            },
+        ),
+        (
+            "required group cleared",
+            &narrow,
+            &Saved {
+                required_group: "",
+                ..narrow.clone()
+            },
+        ),
+        (
+            "required group changed",
+            &narrow,
+            &Saved {
+                required_group: "everyone",
+                ..narrow.clone()
+            },
+        ),
+        (
+            "groups claim changed",
+            &narrow,
+            &Saved {
+                groups_claim: "roles",
+                ..narrow.clone()
+            },
+        ),
+        (
+            "client changed",
+            &narrow,
+            &Saved {
+                client_id: "another-client",
+                ..narrow.clone()
+            },
+        ),
+    ] {
+        exec(&ctx, &admin, save(from)).await;
+        let refused = schema_exec(&ctx, &save(to), Some(editor.clone())).await;
+        assert_eq!(reason_of(&refused), exceeds, "{change}: {refused}");
+        exec(&ctx, &admin, save(to)).await;
+    }
+
+    for (change, from, to) in [
+        (
+            "renamed",
+            &narrow,
+            &Saved {
+                name: "Renamed",
+                ..narrow.clone()
+            },
+        ),
+        ("sign-in off", &narrow, &off),
+        ("adding users off, a group required", &open, &narrow),
+    ] {
+        exec(&ctx, &admin, save(from)).await;
+        let saved = schema_exec(&ctx, &save(to), Some(editor.clone())).await;
+        assert!(saved["errors"].is_null(), "{change}: {saved}");
+    }
 }

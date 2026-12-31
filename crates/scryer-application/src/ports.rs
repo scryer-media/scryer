@@ -6125,8 +6125,8 @@ pub trait OAuthRepository: Send + Sync {
         &self,
         limit: u64,
     ) -> AppResult<Vec<crate::identity::paired_devices::PairedDeviceRecord>>;
-    /// Removes a device; `false` when there was none.
-    async fn delete_paired_device(&self, id: &str) -> AppResult<bool>;
+    /// Removes a device and answers whose it was; `None` when there was none.
+    async fn delete_paired_device(&self, id: &str) -> AppResult<Option<String>>;
     async fn create_api_key(&self, record: ApiKeyRecord) -> AppResult<ApiKeyRecord>;
     async fn get_api_key_by_lookup_id(&self, lookup_id: &str) -> AppResult<Option<ApiKeyRecord>>;
     async fn list_api_keys(&self, user_id: &str) -> AppResult<Vec<ApiKeyRecord>>;
@@ -6320,6 +6320,13 @@ pub trait UserExternalAccountRepository: Send + Sync {
         provider: scryer_domain::ExternalAccountProvider,
         connection_id: &str,
     ) -> AppResult<Vec<scryer_domain::UserExternalAccount>>;
+    /// Every user linked to one connection, whatever the link's status: an
+    /// invitation nobody claimed yet counts, since signing in claims it.
+    async fn list_user_ids_by_connection(
+        &self,
+        provider: scryer_domain::ExternalAccountProvider,
+        connection_id: &str,
+    ) -> AppResult<Vec<String>>;
     async fn update(
         &self,
         account: scryer_domain::UserExternalAccount,
@@ -6932,11 +6939,14 @@ pub trait WebauthnRepository: Send + Sync {
         &self,
         credential: WebauthnCredentialRecord,
     ) -> AppResult<WebauthnCredentialRecord>;
-    /// Installs a passkey only while the observed authentication session remains current.
+    /// Installs a passkey only while the observed authentication session remains
+    /// current and, for [`FactorEnrollment::FirstOnly`], the account has no
+    /// factor of either kind.
     async fn create_credential_for_current_session(
         &self,
         _credential: WebauthnCredentialRecord,
         _expected_auth_session_version: Option<&str>,
+        _enrollment: FactorEnrollment,
     ) -> AppResult<WebauthnCredentialRecord> {
         Err(AppError::Repository(
             "atomic passkey creation for the current session is not configured".into(),
@@ -7046,13 +7056,16 @@ pub trait TotpRepository: Send + Sync {
         user_id: &str,
         auth_session_version: &str,
     ) -> AppResult<()>;
-    /// Atomically installs a newly verified TOTP factor while the observed session remains current.
+    /// Atomically installs a newly verified TOTP factor while the observed
+    /// session remains current and, for [`FactorEnrollment::FirstOnly`], the
+    /// account has no factor of either kind.
     async fn complete_enrollment_for_current_session(
         &self,
         _credential: TotpCredentialRecord,
         _challenge_id: &str,
         _recovery_codes: Vec<TotpRecoveryCodeRecord>,
         _expected_auth_session_version: Option<&str>,
+        _enrollment: FactorEnrollment,
     ) -> AppResult<()> {
         Err(AppError::Repository(
             "atomic TOTP enrollment completion for the current session is not configured".into(),

@@ -172,6 +172,29 @@ pub(super) fn media_server_patch_changes_external_auth_identity(
     }
 }
 
+/// Whether `updated` asks another server who people are than `existing` did.
+/// A server id learned for an address that stayed is the same server.
+pub(super) fn media_server_login_server_changed(
+    existing: &MediaServerConnection,
+    updated: &MediaServerConnection,
+) -> bool {
+    if existing.provider != updated.provider {
+        return true;
+    }
+    match updated.provider {
+        // Plex accounts are plex.tv's; the machine decides who may use it.
+        MediaServerProvider::Plex => existing.machine_id != updated.machine_id,
+        MediaServerProvider::Jellyfin => {
+            media_server_base_url_changed(&updated.provider, &updated.base_url, &existing.base_url)
+        }
+        MediaServerProvider::Emby => {
+            media_server_base_url_changed(&updated.provider, &updated.base_url, &existing.base_url)
+                || (existing.emby_server_id.is_some()
+                    && existing.emby_server_id != updated.emby_server_id)
+        }
+    }
+}
+
 pub(super) fn media_server_external_auth_surface_usable(
     provider: &MediaServerProvider,
     enabled: bool,
@@ -215,13 +238,15 @@ pub(super) fn media_server_default_library_grant_entries(
         .collect()
 }
 
+/// Whether `base_url`, once normalized, is another address than
+/// `normalized_base_url`.
 pub(super) fn media_server_base_url_changed(
     provider: &MediaServerProvider,
-    existing_base_url: &str,
+    normalized_base_url: &str,
     base_url: &str,
 ) -> bool {
     match normalize_media_server_base_url(provider, base_url.to_string()) {
-        Ok(normalized) => normalized != existing_base_url,
+        Ok(normalized) => normalized != normalized_base_url,
         Err(_) => true,
     }
 }

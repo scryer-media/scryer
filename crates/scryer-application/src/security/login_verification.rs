@@ -45,7 +45,8 @@ impl AppUseCase {
             LoginVerificationMethod::Oidc => self.apply_pending_oidc_group_sync(user_id).await,
             LoginVerificationMethod::LocalPassword
             | LoginVerificationMethod::Jellyfin
-            | LoginVerificationMethod::Emby => Ok(()),
+            | LoginVerificationMethod::Emby
+            | LoginVerificationMethod::Plex => Ok(()),
         }
     }
 

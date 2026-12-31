@@ -255,12 +255,21 @@ impl AppUseCase {
         if media_server_update_requires_manage_permissions(&existing, &patch, &provider) {
             self.require_app_permission(actor, AppPermission::ManagePermissions)
                 .await?;
+            // Turning sign-in on starts giving out the defaults, so then all
+            // of them count, not only the ones this edit adds.
+            let already_given =
+                if media_server_patch_activates_external_auth_surface(&existing, &patch, &provider)
+                {
+                    scryer_domain::PermissionSet::default()
+                } else {
+                    default_permission_set(
+                        existing.default_app_permissions,
+                        &existing.default_library_grants,
+                    )
+                };
             self.require_may_grant(
                 actor,
-                &default_permission_set(
-                    existing.default_app_permissions,
-                    &existing.default_library_grants,
-                ),
+                &already_given,
                 &default_permission_set(
                     patch
                         .default_app_permissions
@@ -426,7 +435,14 @@ impl AppUseCase {
                 Utc::now(),
             )
             .await;
-        let mut connection = match normalized {
+        let permitted = match normalized {
+            Ok(connection) => self
+                .require_may_change_login_server(actor, &existing, &connection)
+                .await
+                .map(|()| connection),
+            Err(error) => Err(error),
+        };
+        let mut connection = match permitted {
             Ok(connection) => connection,
             Err(error) => {
                 if let Some(cleanup) = emby_exchange_cleanup.take() {
@@ -506,6 +522,55 @@ impl AppUseCase {
         )
         .await;
         Ok(updated)
+    }
+
+    /// Refuses pointing a connection at another login server unless the actor
+    /// ranks at or above everyone who signs in through it: the new server
+    /// decides who they are. The defaults it gives new users then count as
+    /// given anew. Nothing is asked when the server stays the same.
+    async fn require_may_change_login_server(
+        &self,
+        actor: &User,
+        existing: &MediaServerConnection,
+        updated: &MediaServerConnection,
+    ) -> AppResult<()> {
+        if !media_server_login_server_changed(existing, updated) {
+            return Ok(());
+        }
+        let account_provider = match updated.provider {
+            // A Plex identity is plex.tv's, whichever server is selected.
+            MediaServerProvider::Plex => None,
+            MediaServerProvider::Jellyfin | MediaServerProvider::Emby => {
+                updated.provider.external_account_provider()
+            }
+        };
+        if let Some(account_provider) = account_provider {
+            let linked = self
+                .services
+                .identity
+                .external_accounts
+                .list_user_ids_by_connection(account_provider, &existing.id)
+                .await?;
+            self.require_may_manage_users(actor, &linked).await?;
+        }
+        if media_server_external_auth_surface_usable(
+            &updated.provider,
+            updated.enabled,
+            updated.login_enabled,
+            updated.linking_enabled,
+            updated.auto_add_enabled,
+        ) {
+            self.require_may_grant(
+                actor,
+                &scryer_domain::PermissionSet::default(),
+                &default_permission_set(
+                    updated.default_app_permissions,
+                    &updated.default_library_grants,
+                ),
+            )
+            .await?;
+        }
+        Ok(())
     }
 
     pub async fn delete_media_server_connection(&self, actor: &User, id: &str) -> AppResult<()> {

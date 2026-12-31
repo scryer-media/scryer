@@ -101,6 +101,7 @@ impl AppUseCase {
     }
 
     pub async fn start_login_mfa_enrollment(&self, actor: &User) -> AppResult<TotpEnrollmentStart> {
+        self.require_no_auth_factor(&actor.id).await?;
         self.totp_enrollment_start_inner(actor).await
     }
 
@@ -167,7 +168,7 @@ impl AppUseCase {
         self.require_actor_capability(actor, scryer_domain::ActorCapability::ManageOwnAccount)
             .await?;
         let complete = self
-            .totp_enrollment_complete_inner(actor, challenge_id, code)
+            .totp_enrollment_complete_inner(actor, challenge_id, code, FactorEnrollment::Additional)
             .await?;
         Ok(complete)
     }
@@ -178,8 +179,9 @@ impl AppUseCase {
         challenge_id: &str,
         code: &str,
     ) -> AppResult<TotpEnrollmentComplete> {
+        self.require_no_auth_factor(&actor.id).await?;
         let complete = self
-            .totp_enrollment_complete_inner(actor, challenge_id, code)
+            .totp_enrollment_complete_inner(actor, challenge_id, code, FactorEnrollment::FirstOnly)
             .await?;
         // The session that enrolls does not say how it signed in. Only a
         // sign-in at the provider leaves anything waiting for this user.
@@ -192,6 +194,7 @@ impl AppUseCase {
         actor: &User,
         challenge_id: &str,
         code: &str,
+        enrollment: FactorEnrollment,
     ) -> AppResult<TotpEnrollmentComplete> {
         self.cleanup_expired_totp_enrollment_challenges().await?;
 
@@ -248,6 +251,7 @@ impl AppUseCase {
                 challenge_id,
                 recovery_code_records,
                 challenge.auth_session_version.as_deref(),
+                enrollment,
             )
             .await?;
         let status = self

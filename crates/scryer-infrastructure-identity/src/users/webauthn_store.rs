@@ -2,11 +2,12 @@ use chrono::{DateTime, Utc};
 
 use async_trait::async_trait;
 use scryer_application::{
-    AppError, AppResult, LoginVerificationChallengeRecord, LoginVerificationMethod,
-    PasskeyEnrollmentCounts, WebauthnChallengePurpose, WebauthnChallengeRecord,
-    WebauthnChallengeType, WebauthnCredentialRecord, WebauthnRepository,
+    AppError, AppResult, FactorEnrollment, LoginVerificationChallengeRecord,
+    LoginVerificationMethod, PasskeyEnrollmentCounts, WebauthnChallengePurpose,
+    WebauthnChallengeRecord, WebauthnChallengeType, WebauthnCredentialRecord, WebauthnRepository,
 };
 
+use super::enrollment_admitted;
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore};
 
 #[derive(Clone)]
@@ -148,6 +149,7 @@ impl WebauthnRepository for WebauthnStore {
         &self,
         credential: WebauthnCredentialRecord,
         expected_auth_session_version: Option<&str>,
+        enrollment: FactorEnrollment,
     ) -> AppResult<WebauthnCredentialRecord> {
         let expected_auth_session_version = expected_auth_session_version.map(str::to_string);
         SqlRuntime::run_in_transaction(
@@ -170,6 +172,9 @@ impl WebauthnRepository for WebauthnStore {
                     .await?;
                     if session_rows == 0 {
                         return Err(AppError::unauthorized_reason(crate::error_reasons::PasskeyReason::EnrollmentSessionStale, "passkey enrollment session is no longer current"));
+                    }
+                    if !enrollment_admitted(tx, &credential.user_id, enrollment).await? {
+                        return Err(AppError::unauthorized_reason(crate::error_reasons::PasskeyReason::EnrollmentSessionStale, "the account has a second factor already"));
                     }
                     tx.execute(
                         "INSERT INTO webauthn_credentials

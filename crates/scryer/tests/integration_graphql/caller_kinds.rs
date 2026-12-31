@@ -19,6 +19,15 @@ const LOGIN_OFF: CallerRequestFacts = CallerRequestFacts {
     device_session: false,
 };
 
+#[derive(Default)]
+struct RecordingRevoker(std::sync::Mutex<Vec<String>>);
+
+impl scryer_application::ConnectionRevoker for RecordingRevoker {
+    fn revoke_user_connections(&self, user_id: &str) {
+        self.0.lock().unwrap().push(user_id.to_string());
+    }
+}
+
 async fn oauth_access_token(
     ctx: &TestContext,
     user: &scryer_domain::User,
@@ -94,6 +103,13 @@ async fn a_session_token_identifies_a_person() {
     );
     assert!(caller.user.authorization.app_permissions() != AppPermissionMask::NONE);
     assert_eq!(caller.api_key_id, None);
+    assert!(
+        caller
+            .token_claims
+            .connection_ends_at()
+            .is_some_and(|ends_at| ends_at > chrono::Utc::now().timestamp()),
+        "a connection opened with a session ends with it"
+    );
 }
 
 #[tokio::test]
@@ -162,6 +178,14 @@ async fn an_oauth_access_token_identifies_an_oauth_client_without_app_permission
         AppPermissionMask::NONE
     );
     assert_eq!(caller.user.username, admin.username);
+
+    let connected = ctx
+        .app
+        .identify_websocket_token_caller(&token, true)
+        .await
+        .expect("a connection while sign-in is required");
+    assert!(connected.token_claims.refused_from.is_some());
+    assert_eq!(connected.token_claims.connection_ends_at(), None);
 }
 
 #[tokio::test]
@@ -196,6 +220,21 @@ async fn an_oauth_client_authorized_without_login_acts_without_login() {
             .await
             .is_none(),
         "once sign-in is required the token identifies nobody"
+    );
+
+    // A WebSocket that is sent the token answers the same.
+    ctx.app
+        .identify_websocket_token_caller(&token, false)
+        .await
+        .expect("a connection while sign-in is off");
+    let refused = ctx
+        .app
+        .identify_websocket_token_caller(&token, true)
+        .await
+        .expect_err("once sign-in is required");
+    assert_eq!(
+        refused.reason(),
+        Some(scryer_application::SecurityReason::AuthenticationSessionInvalidated.code())
     );
 }
 
@@ -587,21 +626,47 @@ async fn a_device_pairs_with_the_code_on_the_screen_until_it_is_removed() {
         .expect_err("a paired device keeps its one session");
     assert_eq!(refused.reason(), Some(PairingRefusal::SessionFixed.code()));
 
-    // The screen lists it and removes it; its session stops at once.
+    // A second device pairs with a new code.
+    let PairingOffer::Code { code, .. } = ctx.app.show_device_pairing(&screen).unwrap() else {
+        panic!("a new code is on offer");
+    };
+    let kept = ctx
+        .app
+        .redeem_device_pairing_code(&code, Some(LAPTOP))
+        .await
+        .expect("a second device pairs");
+
+    // The screen lists them and removes the first; its session stops at once.
     let listed = ctx.app.list_paired_devices(&screen).await.unwrap();
-    assert_eq!(listed, vec![paired.device.clone()]);
+    assert_eq!(listed.len(), 2);
+    assert!(listed.contains(&paired.device));
+    let revoker = std::sync::Arc::new(RecordingRevoker::default());
+    ctx.app.set_connection_revoker(revoker.clone());
     assert!(
         ctx.app
             .remove_paired_device(&screen, &paired.device.id)
             .await
             .unwrap()
     );
+    assert_eq!(*revoker.0.lock().unwrap(), std::slice::from_ref(&admin.id));
+    // Removing what is not there closes nobody's connections.
     assert!(
         !ctx.app
             .remove_paired_device(&screen, &paired.device.id)
             .await
             .unwrap()
     );
+    assert_eq!(revoker.0.lock().unwrap().len(), 1);
+    ctx.app
+        .identify_websocket_token_caller(&kept.token, true)
+        .await
+        .expect("the other device connects again");
+    let refused = ctx
+        .app
+        .identify_websocket_token_caller(&paired.token, true)
+        .await
+        .expect_err("a removed device");
+    assert_eq!(refused.reason(), Some(PairingRefusal::Removed.code()));
     let refused = ctx
         .app
         .identify_caller(CallerCredential::Bearer(&paired.token), LOGIN_REQUIRED)

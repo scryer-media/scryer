@@ -1056,6 +1056,32 @@ async fn permission_changes_close_the_users_live_connections() {
     );
 }
 
+#[tokio::test]
+async fn an_own_password_change_closes_the_users_live_connections() {
+    let (app, actor) = bootstrap();
+    let user = create_user_with_permissions(
+        &app,
+        &actor,
+        "own-password-user",
+        "before-pass",
+        vec![TestPermissionPreset::CatalogView],
+    )
+    .await
+    .expect("create user");
+    let revoker = Arc::new(RecordingRevoker::default());
+    app.set_connection_revoker(revoker.clone());
+
+    app.change_own_password(&user, "after-pass".to_string(), "wrong-pass".to_string())
+        .await
+        .expect_err("the current password is wrong");
+    assert!(revoker.0.lock().unwrap().is_empty());
+
+    app.change_own_password(&user, "after-pass".to_string(), "before-pass".to_string())
+        .await
+        .expect("change own password");
+    assert_eq!(*revoker.0.lock().unwrap(), [user.id]);
+}
+
 /// Before any library is stored, the default library of every facet stands in.
 #[tokio::test]
 async fn an_administrator_sees_every_facet_in_order_before_any_library_is_stored() {
