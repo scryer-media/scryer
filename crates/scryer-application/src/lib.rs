@@ -858,8 +858,9 @@ pub use library_scan::{
     LibraryScanSummary, LibraryScanner, MetadataGateway, MetadataSearchItem, MetadataSearchQuery,
     MovieMetadata, MovieTitleBulkResult, MovieTitleRef, MultiMetadataSearchResult,
     RichMetadataSearchItem, SeasonMetadata, SeriesArtworkUrls, SeriesMetadata,
-    SeriesTitleBulkResult, SeriesTitleRef, TitleArtworkUrls, TitleExternalRef,
-    TitleRecommendationRelation, TitleRecommendationsInput, TitleResolution, TitleResolutionReason,
+    SeriesTitleBulkResult, SeriesTitleRef, TITLE_RECOMMENDATIONS_BATCH_SIZE, TitleArtworkUrls,
+    TitleExternalRef, TitleRecommendationRelation, TitleRecommendationsInput, TitleResolution,
+    TitleResolutionReason,
 };
 pub use library_scan_progress::{LibraryScanPhaseProgress, LibraryScanSession, LibraryScanTracker};
 pub use location::model::VerificationDepth;

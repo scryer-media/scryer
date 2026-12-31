@@ -507,6 +507,12 @@ pub enum TitleRecommendationRelation {
     Collection,
 }
 
+/// The most titles one recommendations request to the gateway carries. The
+/// gateway accepts ten discovery root fields in an operation, and each title is
+/// one. Its complexity limit of 10,000 is far off: a title selects about 86
+/// fields.
+pub const TITLE_RECOMMENDATIONS_BATCH_SIZE: usize = 10;
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct TitleRecommendationsInput {
     pub subject: DiscoverySubjectInput,
@@ -1419,6 +1425,20 @@ pub trait MetadataGateway: Send + Sync {
         Err(AppError::Repository(
             "metadata gateway titleRecommendations is not implemented".into(),
         ))
+    }
+
+    /// The recommendations of several titles, one answer per input in order.
+    /// The inputs differ only in their subject. One title the gateway cannot
+    /// answer fails the whole call.
+    async fn title_recommendations_batch(
+        &self,
+        inputs: &[TitleRecommendationsInput],
+    ) -> AppResult<Vec<DiscoveryRelatedResult>> {
+        let mut answers = Vec::with_capacity(inputs.len());
+        for input in inputs {
+            answers.push(self.title_recommendations(input).await?);
+        }
+        Ok(answers)
     }
 
     /// The trailers of one title by its gateway title id, in the gateway's

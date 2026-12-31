@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::fmt::Write as _;
 use std::future::Future;
 use std::sync::{Arc, RwLock};
@@ -18,10 +18,10 @@ use scryer_application::{
     MetadataGateway, MetadataSearchItem, MetadataSearchQuery, MovieMetadata, MovieTitleBulkResult,
     MovieTitleRef, MultiMetadataSearchResult, RateLimitCooldownAction, RichMetadataSearchItem,
     SeasonMetadata, SeriesArtworkUrls, SeriesMetadata, SeriesTitleBulkResult, SeriesTitleRef,
-    SettingsRepository, SmgScryerUpdateNotice, TitleArtworkUrls, TitleAward, TitleCredit,
-    TitleExternalRating, TitleExternalRef, TitleRatingSummary, TitleRecommendationRelation,
-    TitleRecommendationsInput, TitleResolution, TitleResolutionReason, TitleTrailer,
-    TitleTrailerKind, TitleTrailerSite, TitleWatchAccess, TitleWatchProvider,
+    SettingsRepository, SmgScryerUpdateNotice, TITLE_RECOMMENDATIONS_BATCH_SIZE, TitleArtworkUrls,
+    TitleAward, TitleCredit, TitleExternalRating, TitleExternalRef, TitleRatingSummary,
+    TitleRecommendationRelation, TitleRecommendationsInput, TitleResolution, TitleResolutionReason,
+    TitleTrailer, TitleTrailerKind, TitleTrailerSite, TitleWatchAccess, TitleWatchProvider,
 };
 use scryer_domain::{
     AnimeCommunitySeason, AnimeCommunitySeasonRange, AnimeNumberingBridge, CanonicalMediaTag,
@@ -143,6 +143,7 @@ const OP_SEARCH_TITLES: &str = "SearchTitles";
 const OP_SEARCH_TITLES_MULTI: &str = "SearchTitlesMulti";
 const OP_SEARCH_TITLES_BATCH: &str = "SearchTitlesBatch";
 const OP_TITLE_RECOMMENDATIONS: &str = "TitleRecommendations";
+const OP_TITLE_RECOMMENDATIONS_BATCH: &str = "TitleRecommendationsBatch";
 const OP_TITLE_TRAILERS: &str = "TitleTrailers";
 const OP_TITLE_WATCH_PROVIDERS: &str = "TitleWatchProviders";
 const OP_DISCOVER_PUBLIC_FEED: &str = "DiscoverPublicFeed";
@@ -2729,6 +2730,23 @@ struct InputVariables<'a, I> {
 #[serde(rename_all = "camelCase")]
 struct TitleRecommendationsVariables<'a> {
     subject: &'a scryer_application::DiscoverySubjectInput,
+    #[serde(flatten)]
+    shared: TitleRecommendationsSharedVariables<'a>,
+}
+
+/// One `subject{n}` variable per title, and the values every title shares.
+#[derive(Serialize)]
+struct TitleRecommendationsBatchVariables<'a> {
+    #[serde(flatten)]
+    subjects: BTreeMap<String, &'a scryer_application::DiscoverySubjectInput>,
+    #[serde(flatten)]
+    shared: TitleRecommendationsSharedVariables<'a>,
+}
+
+/// What a recommendations request asks besides whom it is about.
+#[derive(Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct TitleRecommendationsSharedVariables<'a> {
     query: &'a str,
     limit: i32,
     language: &'a str,
@@ -2736,6 +2754,21 @@ struct TitleRecommendationsVariables<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     relation_types: Option<[TitleRecommendationRelation; 1]>,
     include_groups: bool,
+}
+
+impl<'a> TitleRecommendationsSharedVariables<'a> {
+    fn of(input: &'a TitleRecommendationsInput) -> Self {
+        Self {
+            query: &input.query,
+            limit: input.limit,
+            language: &input.language,
+            include_unresolved: input.include_unresolved,
+            relation_types: input.relation.map(|relation| [relation]),
+            // Grouping costs the gateway work, and titles that share one
+            // relation are already one group.
+            include_groups: input.relation.is_none(),
+        }
+    }
 }
 
 /// `{"requestId": ...}`, with the page for a snapshot page read.
@@ -3125,6 +3158,73 @@ fn series_metadata_from_item(s: SeriesItem) -> SeriesMetadata {
         mdblist: mdblist_from_gateway(s.mdblist),
         awards: awards_from_gateway(s.awards),
     }
+}
+
+fn with_rating_provenance(mut related: DiscoveryRelatedResult) -> DiscoveryRelatedResult {
+    for result in &mut related.results {
+        result.apply_rating_provenance();
+    }
+    related
+}
+
+fn title_recommendations_batch_alias(index: usize) -> String {
+    format!("r{index}")
+}
+
+/// The variables, field arguments and selection of the single-title
+/// recommendations document; the selection keeps its closing brace.
+struct TitleRecommendationsDocumentParts {
+    variables: &'static str,
+    arguments: &'static str,
+    selection: &'static str,
+}
+
+/// Splits the single-title document, so the batched one is made of the same
+/// text and the two cannot drift apart. `None` if the document changes shape.
+fn title_recommendations_document_parts() -> Option<TitleRecommendationsDocumentParts> {
+    let (head, field) =
+        graphql_docs::TITLE_RECOMMENDATIONS_QUERY.split_once("titleRecommendations(")?;
+    let variables = head.split_once('(')?.1.rsplit_once(')')?.0;
+    let (arguments, field) = field.split_once(')')?;
+    let selection = field.split_once('{')?.1.trim_end().strip_suffix('}')?;
+    Some(TitleRecommendationsDocumentParts {
+        variables: variables
+            .trim()
+            .strip_prefix("$subject: DiscoverySubjectInput!")?
+            .trim_start(),
+        arguments: arguments
+            .trim()
+            .strip_prefix("subject: $subject")?
+            .trim_start(),
+        selection: selection.trim(),
+    })
+}
+
+/// One operation asking for the recommendations of `titles` titles: a field
+/// and a `$subject{n}` variable for each, sharing every other variable.
+fn build_title_recommendations_batch_query(titles: usize) -> AppResult<String> {
+    let parts = title_recommendations_document_parts().ok_or_else(|| {
+        AppError::Repository("title recommendations document has an unexpected shape".into())
+    })?;
+    let mut q = format!("query {OP_TITLE_RECOMMENDATIONS_BATCH}(\n");
+    for index in 0..titles {
+        let _ = writeln!(q, "  $subject{index}: DiscoverySubjectInput!");
+    }
+    let _ = writeln!(q, "  {}\n) {{", parts.variables);
+    for index in 0..titles {
+        let _ = writeln!(
+            q,
+            "  {}: titleRecommendations(\n    subject: $subject{index}\n    {}\n  ) {{\n    ...RecommendationsOfTitle\n  }}",
+            title_recommendations_batch_alias(index),
+            parts.arguments
+        );
+    }
+    let _ = writeln!(
+        q,
+        "}}\nfragment RecommendationsOfTitle on DiscoveryRelatedResult {{\n    {}",
+        parts.selection
+    );
+    Ok(q)
 }
 
 fn build_bulk_artwork_url_query(
@@ -5475,6 +5575,207 @@ mod tests {
         assert!(graphql_docs::TITLE_RECOMMENDATIONS_QUERY.contains("metadata_source"));
         assert!(graphql_docs::TITLE_RECOMMENDATIONS_QUERY.contains("external_ids"));
         assert!(!graphql_docs::TITLE_RECOMMENDATIONS_QUERY.contains("external_ratings"));
+    }
+
+    fn title_recommendations_input(key: &str) -> TitleRecommendationsInput {
+        TitleRecommendationsInput {
+            subject: DiscoverySubjectInput {
+                key: Some(key.to_string()),
+                ..Default::default()
+            },
+            limit: 24,
+            language: "eng".to_string(),
+            include_unresolved: true,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn title_recommendations_batch_selects_what_the_single_document_selects() {
+        let tokens = |text: &str| {
+            text.split_whitespace()
+                .map(str::to_string)
+                .collect::<Vec<_>>()
+        };
+        let single = graphql_docs::TITLE_RECOMMENDATIONS_QUERY;
+        let selection_start = single.find("subject_key").expect("single selection");
+        let batch = super::build_title_recommendations_batch_query(2).expect("batch document");
+        let (operation, fragment) = batch
+            .split_once("fragment RecommendationsOfTitle on DiscoveryRelatedResult {")
+            .expect("shared selection");
+
+        // The single document closes the operation after the field.
+        let mut selected = tokens(&single[selection_start..]);
+        assert_eq!(selected.pop().as_deref(), Some("}"));
+        assert_eq!(tokens(fragment), selected);
+        assert_eq!(
+            tokens(operation),
+            tokens(
+                "query TitleRecommendationsBatch(
+                  $subject0: DiscoverySubjectInput!
+                  $subject1: DiscoverySubjectInput!
+                  $query: String!
+                  $limit: Int!
+                  $language: String!
+                  $includeUnresolved: Boolean!
+                  $relationTypes: [String!]
+                  $includeGroups: Boolean!
+                ) {
+                  r0: titleRecommendations(
+                    subject: $subject0
+                    query: $query
+                    limit: $limit
+                    language: $language
+                    includeUnresolved: $includeUnresolved
+                    relationTypes: $relationTypes
+                  ) { ...RecommendationsOfTitle }
+                  r1: titleRecommendations(
+                    subject: $subject1
+                    query: $query
+                    limit: $limit
+                    language: $language
+                    includeUnresolved: $includeUnresolved
+                    relationTypes: $relationTypes
+                  ) { ...RecommendationsOfTitle }
+                }"
+            )
+        );
+    }
+
+    /// Answers a recommendations batch with one empty result per subject.
+    async fn mount_title_recommendations_batches(server: &MockServer) {
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .respond_with(|request: &Request| {
+                let payload: serde_json::Value = serde_json::from_slice(&request.body)
+                    .expect("recommendations batch should contain JSON");
+                let query = payload["query"].as_str().expect("query text");
+                let data = (0..query.matches(": titleRecommendations(").count())
+                    .map(|index| {
+                        assert!(query.contains(&format!("r{index}: titleRecommendations(")));
+                        (
+                            format!("r{index}"),
+                            json!({
+                                "subject_key":
+                                    payload["variables"][format!("subject{index}")]["key"],
+                                "query": "",
+                                "generated_at": "2026-01-02T00:00:00Z",
+                                "results": []
+                            }),
+                        )
+                    })
+                    .collect::<serde_json::Map<_, _>>();
+                ResponseTemplate::new(200).set_body_json(json!({ "data": data }))
+            })
+            .mount(server)
+            .await;
+    }
+
+    #[tokio::test]
+    async fn title_recommendations_batch_asks_for_every_title_in_one_request() {
+        let server = MockServer::start().await;
+        mount_title_recommendations_batches(&server).await;
+        let client = unsigned_gateway_client(format!("{}/graphql", server.uri()));
+        let keys = ["tmdb:movie:1", "tmdb:movie:2", "tmdb:movie:3"];
+
+        let answers = client
+            .title_recommendations_batch(&keys.map(title_recommendations_input))
+            .await
+            .expect("recommendations batch should succeed");
+
+        assert_eq!(
+            answers
+                .iter()
+                .map(|answer| answer.subject_key.as_str())
+                .collect::<Vec<_>>(),
+            keys
+        );
+        let requests = server.received_requests().await.expect("requests");
+        assert_eq!(requests.len(), 1);
+        let payload: serde_json::Value =
+            serde_json::from_slice(&requests[0].body).expect("request JSON");
+        assert_eq!(
+            payload["operationName"],
+            super::OP_TITLE_RECOMMENDATIONS_BATCH
+        );
+        assert!(payload.get("extensions").is_none());
+        assert_eq!(
+            payload["variables"],
+            json!({
+                "subject0": { "key": "tmdb:movie:1" },
+                "subject1": { "key": "tmdb:movie:2" },
+                "subject2": { "key": "tmdb:movie:3" },
+                "query": "",
+                "limit": 24,
+                "language": "eng",
+                "includeUnresolved": true,
+                "includeGroups": true
+            })
+        );
+    }
+
+    #[tokio::test]
+    async fn title_recommendations_batch_stays_within_the_gateways_root_fields() {
+        let server = MockServer::start().await;
+        mount_title_recommendations_batches(&server).await;
+        let client = unsigned_gateway_client(format!("{}/graphql", server.uri()));
+
+        // Nothing to ask, and titles that ask for different things.
+        assert!(
+            client
+                .title_recommendations_batch(&[])
+                .await
+                .expect("empty batch")
+                .is_empty()
+        );
+        let mixed = client
+            .title_recommendations_batch(&[
+                title_recommendations_input("tmdb:movie:1"),
+                TitleRecommendationsInput {
+                    limit: 25,
+                    ..title_recommendations_input("tmdb:movie:2")
+                },
+            ])
+            .await;
+        assert!(matches!(mixed, Err(AppError::Validation(_))));
+        assert!(
+            server
+                .received_requests()
+                .await
+                .expect("requests")
+                .is_empty()
+        );
+
+        let keys = (0..12)
+            .map(|index| format!("tmdb:movie:{index}"))
+            .collect::<Vec<_>>();
+        let inputs = keys
+            .iter()
+            .map(|key| title_recommendations_input(key))
+            .collect::<Vec<_>>();
+        let answers = client
+            .title_recommendations_batch(&inputs)
+            .await
+            .expect("recommendations batch should succeed");
+        assert_eq!(
+            answers
+                .into_iter()
+                .map(|answer| answer.subject_key)
+                .collect::<Vec<_>>(),
+            keys
+        );
+        let roots = server
+            .received_requests()
+            .await
+            .expect("requests")
+            .iter()
+            .map(|request| {
+                String::from_utf8_lossy(&request.body)
+                    .matches(": titleRecommendations(")
+                    .count()
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(roots, [10, 2]);
     }
 
     #[tokio::test]
@@ -10086,22 +10387,64 @@ impl MetadataGateway for MetadataGatewayClient {
                 &self.title_recommendations_hash,
                 &TitleRecommendationsVariables {
                     subject: &input.subject,
-                    query: &input.query,
-                    limit: input.limit,
-                    language: &input.language,
-                    include_unresolved: input.include_unresolved,
-                    relation_types: input.relation.map(|relation| [relation]),
-                    // Grouping costs the gateway work, and titles that share
-                    // one relation are already one group.
-                    include_groups: input.relation.is_none(),
+                    shared: TitleRecommendationsSharedVariables::of(input),
                 },
             )
             .await?;
-        let mut title_recommendations = data.title_recommendations;
-        for result in &mut title_recommendations.results {
-            result.apply_rating_provenance();
+        Ok(with_rating_provenance(data.title_recommendations))
+    }
+
+    async fn title_recommendations_batch(
+        &self,
+        inputs: &[TitleRecommendationsInput],
+    ) -> AppResult<Vec<DiscoveryRelatedResult>> {
+        let Some(first) = inputs.first() else {
+            return Ok(Vec::new());
+        };
+        let shared = TitleRecommendationsSharedVariables::of(first);
+        if inputs
+            .iter()
+            .any(|input| TitleRecommendationsSharedVariables::of(input) != shared)
+        {
+            return Err(AppError::Validation(
+                "metadata gateway title recommendations batch mixes different requests".into(),
+            ));
         }
-        Ok(title_recommendations)
+
+        let mut answers = Vec::with_capacity(inputs.len());
+        for chunk in inputs.chunks(TITLE_RECOMMENDATIONS_BATCH_SIZE) {
+            let query = build_title_recommendations_batch_query(chunk.len())?;
+            // A plain request: the document varies with the batch size, so a
+            // persisted hash per size would gain little.
+            let mut data: HashMap<String, DiscoveryRelatedResult> = self
+                .execute_graphql(&GraphqlRequest {
+                    operation_name: Some(OP_TITLE_RECOMMENDATIONS_BATCH),
+                    query: &query,
+                    variables: &TitleRecommendationsBatchVariables {
+                        subjects: chunk
+                            .iter()
+                            .enumerate()
+                            .map(|(index, input)| (format!("subject{index}"), &input.subject))
+                            .collect(),
+                        shared: TitleRecommendationsSharedVariables::of(first),
+                    },
+                    extensions: None,
+                })
+                .await?;
+            let answered = data.len();
+            for index in 0..chunk.len() {
+                let answer = data
+                    .remove(&title_recommendations_batch_alias(index))
+                    .ok_or_else(|| {
+                        AppError::Repository(format!(
+                            "metadata gateway title recommendations batch response length mismatch: requested {}, got {answered}",
+                            chunk.len()
+                        ))
+                    })?;
+                answers.push(with_rating_provenance(answer));
+            }
+        }
+        Ok(answers)
     }
 
     async fn title_trailers(
