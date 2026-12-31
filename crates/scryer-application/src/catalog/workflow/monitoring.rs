@@ -1368,24 +1368,6 @@ impl AppUseCase {
         Ok(!chunks.is_empty())
     }
 
-    #[cfg(test)]
-    pub(crate) async fn apply_pending_external_import_monitor_snapshot_for_library(
-        &self,
-        facet: &MediaFacet,
-        library_id: &str,
-    ) -> AppResult<MonitorSnapshotApplyReport> {
-        self.consume_external_import_monitor_snapshot_after_scan(
-            &User::new_admin("snapshot-import"),
-            facet,
-            library_id,
-            None,
-            // The staged time alone says when the import began.
-            DateTime::<Utc>::MAX_UTC,
-            None,
-        )
-        .await
-    }
-
     /// `actor` started the scan at `scan_started_at`; titles the snapshot adds
     /// are added as them. Monitoring is only set on titles the import brings
     /// in: those its scan created and those added here. A title that was in
@@ -3041,5 +3023,30 @@ impl AppUseCase {
             .titles
             .replace_title_monitor_selection(&title.id, selection)
             .await
+    }
+}
+
+/// The snapshot apply as tests call it, with an administrator of their own.
+#[cfg(test)]
+mod test_entry {
+    use super::*;
+
+    impl AppUseCase {
+        pub(crate) async fn apply_pending_external_import_monitor_snapshot_for_library(
+            &self,
+            facet: &MediaFacet,
+            library_id: &str,
+        ) -> AppResult<MonitorSnapshotApplyReport> {
+            self.consume_external_import_monitor_snapshot_after_scan(
+                &User::new_admin("snapshot-import"),
+                facet,
+                library_id,
+                None,
+                // The staged time alone says when the import began.
+                DateTime::<Utc>::MAX_UTC,
+                None,
+            )
+            .await
+        }
     }
 }

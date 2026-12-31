@@ -203,7 +203,8 @@ fn block_length(body: &str) -> usize {
     bytes.len()
 }
 
-/// The source with every `#[cfg(test)]` module removed.
+/// The source with every test module removed: one gated on `test` alone, or
+/// on `test` and a unit test group.
 fn without_test_modules(source: &str, test_module: &Regex) -> String {
     let mut kept = String::with_capacity(source.len());
     let mut position = 0;
@@ -225,7 +226,7 @@ fn violations() -> Vec<String> {
         .map(|(what, pattern)| (*what, *pattern, Regex::new(pattern).expect("rule pattern")))
         .collect();
     let test_module = Regex::new(
-        r"#\[cfg\(test\)\](?:\s*//[^\n]*|\s*#\[[^\]]*\])*\s*(?:pub(?:\(crate\))?\s+)?mod\s+\w+\s*\{",
+        r"#\[cfg\((?:test|all\(test,[^\]]*\))\)\](?:\s*//[^\n]*|\s*#\[[^\]]*\])*\s*(?:pub(?:\(crate\))?\s+)?mod\s+\w+\s*\{",
     )
     .expect("test module pattern");
     let crates = crates_dir();
@@ -287,7 +288,7 @@ fn only_the_identity_module_decides_who_is_calling_and_what_they_may_do() {
 #[test]
 fn the_check_sees_a_mask_read_and_skips_test_modules() {
     let test_module = Regex::new(
-        r"#\[cfg\(test\)\](?:\s*//[^\n]*|\s*#\[[^\]]*\])*\s*(?:pub(?:\(crate\))?\s+)?mod\s+\w+\s*\{",
+        r"#\[cfg\((?:test|all\(test,[^\]]*\))\)\](?:\s*//[^\n]*|\s*#\[[^\]]*\])*\s*(?:pub(?:\(crate\))?\s+)?mod\s+\w+\s*\{",
     )
     .expect("test module pattern");
     let source = "fn a(u: &User) -> bool { u.authorization.app.is_empty() }\n\
@@ -295,6 +296,9 @@ fn the_check_sees_a_mask_read_and_skips_test_modules() {
     let kept = without_test_modules(source, &test_module);
     assert!(kept.contains("authorization.app"));
     assert!(!kept.contains("new_admin"));
+    let grouped = "fn a() {}\n#[cfg(all(test, unit_test_group = \"4\"))]\n\
+                   mod tests { fn b() { User::new_admin(\"x\"); } }\n";
+    assert!(!without_test_modules(grouped, &test_module).contains("new_admin"));
     let mask = Regex::new(
         RULES
             .iter()
