@@ -4117,7 +4117,7 @@ fn codes_defined_in(source: &str, out: &mut BTreeSet<String>) {
     let mut written_by_hand = false;
     let mut depth = 0usize;
     let mut body = String::new();
-    // A `#[cfg(test)]` line was the last one read.
+    // A test-only `cfg` line was the last one read.
     let mut test_item_next = false;
     // How deep inside a test module's braces the reader is.
     let mut test_depth = 0usize;
@@ -4137,7 +4137,8 @@ fn codes_defined_in(source: &str, out: &mut BTreeSet<String>) {
             }
             continue;
         }
-        if line == "#[cfg(test)]" {
+        // Test modules are gated on `test` alone or on `test` and a group.
+        if line == "#[cfg(test)]" || line.starts_with("#[cfg(all(test,") {
             test_item_next = true;
             continue;
         }
