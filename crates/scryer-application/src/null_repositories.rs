@@ -4843,6 +4843,14 @@ impl UserExternalAccountRepository for NullUserExternalAccountRepository {
         Ok(None)
     }
 
+    async fn list_user_ids_by_connection(
+        &self,
+        _: scryer_domain::ExternalAccountProvider,
+        _: &str,
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+
     async fn list_verified_by_connection(
         &self,
         _: scryer_domain::ExternalAccountProvider,

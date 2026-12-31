@@ -867,6 +867,68 @@ async fn graphql_security_settings_form_login_enable_revokes_authless_oauth_gran
     );
 }
 
+/// Turning login off, and letting local callers skip it, both admit callers
+/// as the default administrator, so either takes every permission that
+/// account holds. The form sends both values every time: only a change counts.
+#[tokio::test]
+async fn admitting_callers_without_login_needs_every_administrator_permission() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+    let admin = ctx
+        .app
+        .set_initial_own_password(&admin, "admin-pass1".to_string())
+        .await
+        .expect("set initial default admin password");
+    let mut manager = manage_users_actor("manager");
+    manager
+        .authorization
+        .app
+        .insert(AppPermissionMask::MANAGE_SYSTEM_SETTINGS);
+    let save = async |actor: &User, form_login: bool, skip_local: bool, min_length: i32| {
+        schema_exec(
+            &ctx,
+            &format!(
+                "mutation {{ updateSecuritySettings(input: {{
+                    formLoginEnabled: {form_login}
+                    passwordMinLength: {min_length}
+                    skipLoginForLocalIps: {skip_local}
+                    mfaRequireConfigStepUp: false
+                    mfaRequirePasswordLogin: false
+                    totpRequireJellyfinLogin: false
+                    totpRequireEmbyLogin: false
+                }}) {{ formLoginEnabled skipLoginForLocalIps }} }}"
+            ),
+            Some(actor.clone()),
+        )
+        .await
+    };
+    let exceeds = scryer_application::SecurityReason::GrantExceedsActor.code();
+
+    assert_no_errors(&save(&admin, true, false, 8).await);
+    for (form_login, skip_local) in [(false, false), (true, true)] {
+        let refused = save(&manager, form_login, skip_local, 8).await;
+        assert_eq!(
+            refused["errors"][0]["extensions"]["reason"], exceeds,
+            "{refused}"
+        );
+        let unchanged = ctx.app.security_settings().await.unwrap();
+        assert!(unchanged.form_login_enabled);
+        assert!(!unchanged.skip_login_for_local_ips);
+    }
+    assert_no_errors(&save(&manager, true, false, 9).await);
+
+    // What an administrator turned on stays when the manager saves the rest,
+    // and the manager may turn it off again.
+    assert_no_errors(&save(&admin, true, true, 9).await);
+    assert_no_errors(&save(&manager, true, true, 10).await);
+    assert_no_errors(&save(&manager, true, false, 10).await);
+
+    assert_no_errors(&save(&admin, false, false, 10).await);
+    assert_no_errors(&save(&manager, false, false, 11).await);
+    assert_no_errors(&save(&manager, true, false, 11).await);
+}
+
 #[tokio::test]
 async fn graphql_security_session_duration_round_trip_and_validation() {
     let ctx = TestContext::new().await;

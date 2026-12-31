@@ -355,6 +355,16 @@ impl crate::ports::UserExternalAccountRepository for UnreadableExternalAccounts 
         ))
     }
 
+    async fn list_user_ids_by_connection(
+        &self,
+        _: scryer_domain::ExternalAccountProvider,
+        _: &str,
+    ) -> AppResult<Vec<String>> {
+        Err(AppError::Repository(
+            "synthetic external-account read failure".into(),
+        ))
+    }
+
     async fn list_verified_by_connection(
         &self,
         _: scryer_domain::ExternalAccountProvider,

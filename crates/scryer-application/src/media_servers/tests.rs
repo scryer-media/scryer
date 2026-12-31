@@ -726,6 +726,19 @@ fn permission_manager_user() -> User {
     )
 }
 
+/// An editor who also holds what [`grant_bearing_jellyfin_connection`] gives
+/// new users.
+fn default_grants_holder() -> User {
+    user_with_permissions(
+        "default-grants-holder",
+        AppPermissionMask::from_permissions([
+            AppPermission::ManageSystemSettings,
+            AppPermission::ManagePermissions,
+            AppPermission::ManageCatalogSettings,
+        ]),
+    )
+}
+
 fn grant_bearing_jellyfin_connection() -> MediaServerConnection {
     let now = Utc::now();
     MediaServerConnection {
@@ -1182,9 +1195,9 @@ async fn emby_credential_rotation_with_grants_allows_permission_manager() {
     connect_patch.emby_connect_password = Some("connect-password".into());
     connect_patch.emby_connect_server_id = Some("emby-server-id".into());
     let connect_rotated = app
-        .update_media_server_connection(&permission_manager_user(), connect_patch)
+        .update_media_server_connection(&default_grants_holder(), connect_patch)
         .await
-        .expect("permission manager should rotate Emby Connect credentials and server");
+        .expect("an editor holding the defaults should change the Emby Connect server address");
 
     assert_eq!(connect_rotated.api_key.as_deref(), Some("connect-key"));
     assert!(connect_rotated.emby_connect_enabled);
@@ -1504,19 +1517,83 @@ async fn media_server_defaults_give_nothing_the_editor_does_not_hold() {
 }
 
 #[tokio::test]
-async fn media_server_update_allows_permission_manager_to_activate_preserved_grants() {
+async fn activating_sign_in_needs_everything_the_preserved_defaults_grant() {
     let mut connection = grant_bearing_jellyfin_connection();
     connection.enabled = false;
     let app = app_with_connection(connection);
     let mut patch = empty_update_patch("jellyfin-main");
     patch.enabled = Some(true);
 
-    let updated = app
-        .update_media_server_connection(&permission_manager_user(), patch)
+    let refused = app
+        .update_media_server_connection(&permission_manager_user(), patch.clone())
         .await
-        .expect("permission manager should activate preserved grants");
+        .expect_err("the editor does not hold what the defaults grant");
+    assert_eq!(
+        refused.reason(),
+        Some(crate::SecurityReason::GrantExceedsActor.code())
+    );
 
+    let updated = app
+        .update_media_server_connection(&default_grants_holder(), patch)
+        .await
+        .expect("an editor holding the defaults activates them");
     assert!(updated.enabled);
+}
+
+/// Another login server decides who the new users are, so the defaults it
+/// hands out count as given anew.
+#[tokio::test]
+async fn moving_the_login_server_needs_everything_the_defaults_grant() {
+    for (connection, patch) in [
+        (grant_bearing_jellyfin_connection(), {
+            let mut patch = empty_update_patch("jellyfin-main");
+            patch.base_url = Some("https://other-jellyfin.example.test".to_string());
+            patch
+        }),
+        (grant_bearing_plex_connection(), {
+            let mut patch = empty_update_patch("plex-main");
+            patch.machine_id = Some("machine-2".to_string());
+            patch
+        }),
+    ] {
+        let app = app_with_connection(connection);
+        let refused = app
+            .update_media_server_connection(&permission_manager_user(), patch.clone())
+            .await
+            .expect_err("the editor does not hold what the defaults grant");
+        assert_eq!(
+            refused.reason(),
+            Some(crate::SecurityReason::GrantExceedsActor.code())
+        );
+        app.update_media_server_connection(&default_grants_holder(), patch)
+            .await
+            .expect("an editor holding the defaults moves the server");
+    }
+}
+
+#[test]
+fn a_login_server_changes_with_its_address_or_identity_only() {
+    let jellyfin = grant_bearing_jellyfin_connection();
+    let mut updated = jellyfin.clone();
+    updated.display_name = "Home".to_string();
+    updated.api_key = Some("another-key".to_string());
+    updated.external_url = Some("https://watch.example.test".to_string());
+    assert!(!media_server_login_server_changed(&jellyfin, &updated));
+    updated.base_url = "https://other-jellyfin.example.test".to_string();
+    assert!(media_server_login_server_changed(&jellyfin, &updated));
+
+    // An address stored before normalization is the same address.
+    let mut stored = jellyfin.clone();
+    stored.base_url.push('/');
+    assert!(!media_server_login_server_changed(&stored, &jellyfin));
+
+    let emby = emby_connection(true, Some("key"));
+    let mut updated = emby.clone();
+    updated.emby_server_id = Some("another-server".to_string());
+    assert!(media_server_login_server_changed(&emby, &updated));
+    let mut without_id = emby.clone();
+    without_id.emby_server_id = None;
+    assert!(!media_server_login_server_changed(&without_id, &emby));
 }
 
 #[tokio::test]
@@ -1648,6 +1725,8 @@ async fn media_server_create_preserves_plex_token_and_path_mappings() {
 async fn media_server_update_preserves_existing_plex_token_and_replaces_from_oauth() {
     let mut connection = grant_bearing_plex_connection();
     connection.api_key = Some("old-token".to_string());
+    // The server the new sign-in finds, so only the token changes.
+    connection.machine_id = Some("machine-2".to_string());
     let app = app_with_connection(connection);
     let updated = app
         .update_media_server_connection(&permission_manager_user(), {

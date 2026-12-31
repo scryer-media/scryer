@@ -1834,6 +1834,23 @@ mod tests {
                 .collect())
         }
 
+        async fn list_user_ids_by_connection(
+            &self,
+            provider: ExternalAccountProvider,
+            connection_id: &str,
+        ) -> AppResult<Vec<String>> {
+            Ok(self
+                .accounts
+                .lock()
+                .await
+                .iter()
+                .filter(|account| {
+                    account.provider == provider && account.connection_id == connection_id
+                })
+                .map(|account| account.user_id.clone())
+                .collect())
+        }
+
         async fn list_verified_by_connection(
             &self,
             provider: ExternalAccountProvider,

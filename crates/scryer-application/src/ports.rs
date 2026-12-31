@@ -6320,6 +6320,13 @@ pub trait UserExternalAccountRepository: Send + Sync {
         provider: scryer_domain::ExternalAccountProvider,
         connection_id: &str,
     ) -> AppResult<Vec<scryer_domain::UserExternalAccount>>;
+    /// Every user linked to one connection, whatever the link's status: an
+    /// invitation nobody claimed yet counts, since signing in claims it.
+    async fn list_user_ids_by_connection(
+        &self,
+        provider: scryer_domain::ExternalAccountProvider,
+        connection_id: &str,
+    ) -> AppResult<Vec<String>>;
     async fn update(
         &self,
         account: scryer_domain::UserExternalAccount,

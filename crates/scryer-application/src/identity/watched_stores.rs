@@ -380,6 +380,16 @@ impl UserExternalAccountRepository for Watched<dyn UserExternalAccountRepository
             .await
     }
 
+    async fn list_user_ids_by_connection(
+        &self,
+        provider: ExternalAccountProvider,
+        connection_id: &str,
+    ) -> AppResult<Vec<String>> {
+        self.store
+            .list_user_ids_by_connection(provider, connection_id)
+            .await
+    }
+
     async fn update(&self, account: UserExternalAccount) -> AppResult<UserExternalAccount> {
         self.accounts
             .through_write(self.store.update(account))

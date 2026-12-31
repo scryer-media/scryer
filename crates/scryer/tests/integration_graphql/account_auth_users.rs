@@ -6637,3 +6637,101 @@ async fn an_access_change_gives_nothing_the_caller_does_not_hold() {
         assert!(body["errors"].is_null(), "{query}: {body}");
     }
 }
+
+/// The login server says who signs in as a linked account, so moving it takes
+/// a rank at or above everyone linked, an unclaimed invitation included.
+#[tokio::test]
+async fn moving_a_login_server_needs_the_rank_of_everyone_linked_to_it() {
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "ProductName": "Jellyfin Server"
+        })))
+        .mount(&ctx.smg_server)
+        .await;
+    let first = format!("{}/first", ctx.smg_server.uri());
+    let second = format!("{}/second", ctx.smg_server.uri());
+    for id in ["rank-jellyfin", "other-jellyfin"] {
+        insert_jellyfin_connection(&ctx, id).await;
+        sqlx::query("UPDATE media_server_connections SET base_url = ? WHERE id = ?")
+            .bind(&first)
+            .bind(id)
+            .execute(ctx.db.pool())
+            .await
+            .expect("point the fixture at the test server");
+    }
+    let full = scryer_domain::UserAuthorization::full_admin().app;
+    let above = stored_user(&ctx, &admin, "above", full).await;
+    let below = stored_user(&ctx, &admin, "below", AppPermissionMask::NONE).await;
+    let editor = stored_user(
+        &ctx,
+        &admin,
+        "editor",
+        AppPermissionMask::MANAGE_SYSTEM_SETTINGS,
+    )
+    .await;
+    let link = async |id: &str, user: &User, connection_id: &str, status: &str| {
+        let now = Utc::now().to_rfc3339();
+        sqlx::query(
+            "INSERT INTO user_external_accounts
+                (id, user_id, provider, connection_id, username, status, created_at, updated_at)
+             VALUES (?, ?, 'jellyfin', ?, ?, ?, ?, ?)",
+        )
+        .bind(id)
+        .bind(&user.id)
+        .bind(connection_id)
+        .bind(&user.username)
+        .bind(status)
+        .bind(&now)
+        .bind(&now)
+        .execute(ctx.db.pool())
+        .await
+        .expect("link fixture");
+    };
+    link("link-below", &below, "rank-jellyfin", "active").await;
+    // Someone above the editor on another connection does not count here.
+    link("link-elsewhere", &above, "other-jellyfin", "active").await;
+
+    let update = |fields: &str| {
+        format!(
+            r#"mutation {{ updateMediaServerConnection(input: {{
+                id: "rank-jellyfin" {fields}
+            }}) {{ id }} }}"#
+        )
+    };
+    let move_to = |base_url: &str| update(&format!(r#"baseUrl: "{base_url}""#));
+    assert_no_errors(&schema_exec(&ctx, &move_to(&second), Some(editor.clone())).await);
+    assert_no_errors(&schema_exec(&ctx, &move_to(&first), Some(editor.clone())).await);
+
+    for status in ["pending_claim", "active", "disabled"] {
+        link("link-above", &above, "rank-jellyfin", status).await;
+        let refused = schema_exec(&ctx, &move_to(&second), Some(editor.clone())).await;
+        assert_eq!(
+            refusal_reason(&refused),
+            Some(scryer_application::SecurityReason::TargetOutranksActor.code()),
+            "{status}: {refused}"
+        );
+        sqlx::query("DELETE FROM user_external_accounts WHERE id = 'link-above'")
+            .execute(ctx.db.pool())
+            .await
+            .expect("remove link fixture");
+    }
+    link("link-above", &above, "rank-jellyfin", "active").await;
+
+    // Edits that keep the server are not held back.
+    let kept = format!(
+        r#"displayName: "Renamed", baseUrl: "{first}",
+           pathMappings: [{{ sourcePath: "/media", destinationPath: "/data" }}]"#
+    );
+    assert_no_errors(&schema_exec(&ctx, &update(&kept), Some(editor)).await);
+    // Nor is an administrator, and nobody loses their link.
+    assert_no_errors(&schema_exec(&ctx, &move_to(&second), Some(admin)).await);
+    let links: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM user_external_accounts WHERE connection_id = 'rank-jellyfin'",
+    )
+    .fetch_one(ctx.db.pool())
+    .await
+    .expect("count links");
+    assert_eq!(links, 2);
+}

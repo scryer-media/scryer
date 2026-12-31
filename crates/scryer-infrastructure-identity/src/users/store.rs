@@ -1470,6 +1470,29 @@ impl UserExternalAccountRepository for UserStore {
         row.as_ref().map(row_to_external_account).transpose()
     }
 
+    async fn list_user_ids_by_connection(
+        &self,
+        provider: ExternalAccountProvider,
+        connection_id: &str,
+    ) -> AppResult<Vec<String>> {
+        // At most one link per user and connection, so no user repeats.
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT user_id
+               FROM user_external_accounts
+              WHERE provider = {}
+                AND connection_id = {}",
+            &[
+                SqlArg::Text(provider.as_str().to_string()),
+                SqlArg::Text(connection_id.to_string()),
+            ],
+        )
+        .await?
+        .iter()
+        .map(|row| row.text("user_id"))
+        .collect()
+    }
+
     async fn list_verified_by_connection(
         &self,
         provider: ExternalAccountProvider,
