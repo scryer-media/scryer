@@ -4,6 +4,7 @@ query TitlesByExternalIds($source: String!, $values: [String!]!) {
     id
     facet
     monitored
+    createdAt
     qualityProfileId
     externalIds {
       source

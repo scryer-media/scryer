@@ -1581,6 +1581,16 @@ async fn snapshot_test_chunk(
     index: i32,
     payload: String,
 ) {
+    snapshot_test_chunk_staged(repo, facet, index, payload, SNAPSHOT_STAGED_AT).await;
+}
+
+async fn snapshot_test_chunk_staged(
+    repo: &MockExternalImportMonitorSnapshotRepo,
+    facet: &MediaFacet,
+    index: i32,
+    payload: String,
+    staged_at: &str,
+) {
     repo.append_external_import_monitor_snapshot_chunk(&ExternalImportMonitorSnapshotChunk {
         session_id: crate::external_import_monitor_apply_session_id_for_library(
             &scryer_domain::default_library_id_for_facet(facet),
@@ -1593,7 +1603,7 @@ async fn snapshot_test_chunk(
         },
         chunk_index: index,
         payload_ndjson: payload,
-        created_at: Utc::now().to_rfc3339(),
+        created_at: staged_at.into(),
     })
     .await
     .unwrap();
@@ -1732,7 +1742,16 @@ async fn external_import_monitor_snapshot_failures_continue_and_never_replay() {
                 .unwrap()
                 .monitored
         );
-        assert!(snapshots.chunks.lock().await.is_empty());
+        // The series have no metadata, so what applied also waits for theirs.
+        let mut waiting = titles_waiting_for_episodes(&snapshots).await;
+        waiting.sort();
+        let mut expected = if facet == MediaFacet::Movie {
+            vec![]
+        } else {
+            vec![first.id.clone(), failed.id.clone(), last.id.clone()]
+        };
+        expected.sort();
+        assert_eq!(waiting, expected);
         app.set_title_monitored(&user, &first.id, false)
             .await
             .unwrap();
@@ -1752,7 +1771,7 @@ async fn external_import_monitor_snapshot_failures_continue_and_never_replay() {
         );
         // A new import leaves the titles that were already there as they are.
         titles.fail_monitoring_for.lock().await.clear();
-        snapshot_test_chunk(
+        snapshot_test_chunk_staged(
             &snapshots,
             &facet,
             0,
@@ -1761,6 +1780,7 @@ async fn external_import_monitor_snapshot_failures_continue_and_never_replay() {
                 snapshot_test_line(&facet, "102"),
             ]
             .join("\n"),
+            &(Utc::now() + chrono::Duration::days(1)).to_rfc3339(),
         )
         .await;
         let report = app
@@ -1881,7 +1901,10 @@ async fn external_import_monitor_snapshot_partial_child_failure_emits_activity_a
         );
         // The only entry in that attempt failed after committing its collection.
         // A fresh snapshot also proves the child failure does not stop a later entry.
-        assert!(snapshots.chunks.lock().await.is_empty());
+        assert_eq!(
+            titles_waiting_for_episodes(&snapshots).await,
+            vec![failed.id.clone()]
+        );
         snapshot_test_chunk(
             &snapshots,
             &facet,
@@ -1911,7 +1934,9 @@ async fn external_import_monitor_snapshot_partial_child_failure_emits_activity_a
                 .unwrap()
                 .monitored
         );
-        assert!(snapshots.chunks.lock().await.is_empty());
+        let waiting = titles_waiting_for_episodes(&snapshots).await;
+        assert_eq!(waiting.len(), 2);
+        assert!(waiting.contains(&failed.id) && waiting.contains(&last.id));
     }
 }
 
@@ -5360,7 +5385,10 @@ fn snapshot_creation_app(
     Arc<MockExternalImportMonitorSnapshotRepo>,
 ) {
     let (app, user, titles) = bootstrap_with_metadata_gateway_and_titles(Arc::new(gateway));
-    let snapshots = Arc::new(MockExternalImportMonitorSnapshotRepo::default());
+    let snapshots = Arc::new(MockExternalImportMonitorSnapshotRepo {
+        titles: Some(titles.store.clone()),
+        ..Default::default()
+    });
     let app = app.with_test_overrides(|services| {
         services.with_external_import_monitor_snapshots(snapshots.clone())
     });
@@ -5596,7 +5624,8 @@ async fn ambiguous_arr_titles_fail_and_add_nothing() {
     }
 }
 
-/// A canceled import adds no more titles and reports what it left.
+/// An import canceled while it applies adds no more titles and reports what it
+/// left.
 #[tokio::test]
 async fn a_canceled_import_adds_no_titles() {
     let facet = MediaFacet::Movie;
@@ -5611,7 +5640,7 @@ async fn a_canceled_import_adds_no_titles() {
     )
     .await;
     let canceled = tokio_util::sync::CancellationToken::new();
-    canceled.cancel();
+    *snapshots.cancel_on_read.lock().await = Some(canceled.clone());
     let report = app
         .consume_external_import_monitor_snapshot_after_scan(
             &user,
@@ -5627,23 +5656,67 @@ async fn a_canceled_import_adds_no_titles() {
     assert!(library_titles(&app, &facet).await.is_empty());
 }
 
-/// Runs one import of `lines` into the facet's default library, after a scan
-/// that started at `scan_started_at`.
+/// An import canceled while another one holds the apply guard stops there, and
+/// its snapshot waits for the next scan.
+#[tokio::test]
+async fn a_canceled_import_waiting_its_turn_leaves_the_snapshot_pending() {
+    let facet = MediaFacet::Movie;
+    let library_id = scryer_domain::default_library_id_for_facet(&facet);
+    let (app, user, _titles, snapshots) =
+        snapshot_creation_app(super::series_title_hydration::SeriesTitleGateway::default());
+    let line = arr_movie_line("614002", "Quiet Ferry", None, true);
+    snapshot_test_chunk(&snapshots, &facet, 0, line).await;
+    let other_import = app.acquire_external_import_apply_guard().await;
+    let cancel = tokio_util::sync::CancellationToken::new();
+    let waiting = app.consume_external_import_monitor_snapshot_after_scan(
+        &user,
+        &facet,
+        &library_id,
+        None,
+        Utc::now(),
+        Some(&cancel),
+    );
+    // The import is polled first, so it waits for the guard when this fires.
+    let (report, ()) = tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        tokio::join!(waiting, async { cancel.cancel() })
+    })
+    .await
+    .expect("a canceled import does not wait for the other one");
+    let report = report.unwrap();
+    assert!(!report.claimed && !report.has_failures(), "{report:?}");
+    drop(other_import);
+    assert!(
+        app.has_pending_external_import_monitor_snapshot_for_library(&facet, &library_id)
+            .await
+            .unwrap()
+    );
+    assert!(library_titles(&app, &facet).await.is_empty());
+}
+
+/// Runs one import of `lines` into the facet's default library, staged at
+/// `began_at` and applied after a scan that started a minute later.
 async fn import_arr_lines(
     app: &AppUseCase,
     snapshots: &MockExternalImportMonitorSnapshotRepo,
     facet: &MediaFacet,
-    scan_started_at: chrono::DateTime<Utc>,
+    began_at: chrono::DateTime<Utc>,
     lines: &[String],
 ) {
-    snapshot_test_chunk(snapshots, facet, 0, lines.join("\n")).await;
+    snapshot_test_chunk_staged(
+        snapshots,
+        facet,
+        0,
+        lines.join("\n"),
+        &began_at.to_rfc3339(),
+    )
+    .await;
     let report = app
         .consume_external_import_monitor_snapshot_after_scan(
             &User::new_admin("snapshot-import"),
             facet,
             &scryer_domain::default_library_id_for_facet(facet),
             None,
-            scan_started_at,
+            began_at + chrono::Duration::minutes(1),
             None,
         )
         .await
@@ -5672,86 +5745,12 @@ async fn episode_ids(app: &AppUseCase, title_id: &str, number: &str) -> Vec<Stri
         .collect()
 }
 
-async fn import_record(settings: &StoredSettingsRepo, facet: &MediaFacet) -> Option<String> {
-    settings
-        .get_scoped_value(
-            SETTINGS_SCOPE_SYSTEM,
-            EXTERNAL_IMPORT_MONITORING_APPLIED_AT_KEY,
-            &scryer_domain::default_library_id_for_facet(facet),
-        )
-        .await
-}
-
-/// The first import sets the monitoring of every title it names. A later one
-/// brings in what is missing and leaves every title that was in the library
-/// before its scan as Scryer has it now.
-#[tokio::test]
-async fn a_second_arr_import_keeps_monitoring_changed_in_scryer() {
-    use super::series_title_hydration::{SeriesTitleGateway, tvdb_series};
-    let (mut app, user, titles, snapshots) =
-        snapshot_creation_app(SeriesTitleGateway::serving(vec![
-            tvdb_series(615_001, None, "Lantern Reach"),
-            tvdb_series(615_002, None, "Saltmarsh Signal"),
-        ]));
-    let settings = StoredSettingsRepo::default();
-    app.services.config.settings = Arc::new(settings.clone());
-    let movie = MediaFacet::Movie;
-    let series = MediaFacet::Series;
-    let monitored =
-        async |title_id: &str| titles.get_by_id(title_id).await.unwrap().unwrap().monitored;
-
-    // In the library before any import ran: the first one reaches it.
-    let adopted_film = snapshot_test_title(&app, &user, movie.clone(), "615104").await;
-    let first_scan = Utc::now() + chrono::Duration::days(1);
-    let first_movies = [
-        arr_movie_line("615101", "Glass Harbour", None, true),
-        arr_movie_line("615104", "Adopted Film", None, true),
-    ];
-    let first_series = [arr_series_line(615_001, "Lantern Reach", None)];
-    import_arr_lines(&app, &snapshots, &movie, first_scan, &first_movies).await;
-    import_arr_lines(&app, &snapshots, &series, first_scan, &first_series).await;
-    let film = title_named(&app, &movie, "Glass Harbour").await;
-    let show = title_named(&app, &series, "Lantern Reach").await;
-    assert!(film.monitored && show.monitored);
-    assert!(monitored(&adopted_film.id).await);
-    assert_eq!(
-        episode_monitoring(&app, &show.id).await,
-        arr_episode_monitoring()
-    );
-    assert!(import_record(&settings, &movie).await.is_some());
-    assert!(import_record(&settings, &series).await.is_some());
-
-    for title in [&film, &adopted_film] {
-        app.set_title_monitored(&user, &title.id, false)
-            .await
-            .unwrap();
-    }
-    let first_episode = episode_ids(&app, &show.id, "1").await;
-    let second_episode = episode_ids(&app, &show.id, "2").await;
-    app.set_episodes_monitored(&user, &first_episode, true)
-        .await
-        .unwrap();
-    app.set_episodes_monitored(&user, &second_episode, false)
-        .await
-        .unwrap();
-    let scryer_episodes = vec![("1".to_string(), true), ("2".to_string(), false)];
-    assert_eq!(episode_monitoring(&app, &show.id).await, scryer_episodes);
-
-    // Added in Scryer between the imports.
-    let added_in_scryer = snapshot_test_title(&app, &user, movie.clone(), "615105").await;
-    // Added by the second import's own scan.
-    let second_scan = Utc::now() + chrono::Duration::days(2);
-    let scanned_film = snapshot_test_title(&app, &user, movie.clone(), "615102").await;
-    let scanned_show = snapshot_test_title(&app, &user, series.clone(), "615003").await;
-    for title in titles.store.lock().await.iter_mut() {
-        if title.id == scanned_film.id || title.id == scanned_show.id {
-            title.created_at = second_scan;
-        }
-    }
+/// Gives a series a season with two episodes, both monitored.
+async fn add_two_episodes(app: &AppUseCase, user: &User, title_id: &str) {
     let season = app
         .create_collection(
-            &user,
-            scanned_show.id.clone(),
+            user,
+            title_id.to_string(),
             "season".into(),
             "1".into(),
             None,
@@ -5763,8 +5762,8 @@ async fn a_second_arr_import_keeps_monitoring_changed_in_scryer() {
         .unwrap();
     for number in ["1", "2"] {
         app.create_episode(
-            &user,
-            scanned_show.id.clone(),
+            user,
+            title_id.to_string(),
             Some(season.id.clone()),
             "standard".into(),
             Some(number.into()),
@@ -5779,24 +5778,119 @@ async fn a_second_arr_import_keeps_monitoring_changed_in_scryer() {
         .await
         .unwrap();
     }
+    let mut episodes = episode_ids(app, title_id, "1").await;
+    episodes.extend(episode_ids(app, title_id, "2").await);
+    app.services
+        .catalog
+        .shows
+        .set_episodes_monitored(&episodes, true)
+        .await
+        .unwrap();
+}
 
+fn both_episodes(monitored: bool) -> Vec<(String, bool)> {
+    vec![("1".to_string(), monitored), ("2".to_string(), monitored)]
+}
+
+/// Dates a title's creation, and marks a series as hydrated.
+async fn date_title(titles: &MockTitleRepo, title_id: &str, created_at: chrono::DateTime<Utc>) {
+    let mut store = titles.store.lock().await;
+    let title = store.iter_mut().find(|title| title.id == title_id).unwrap();
+    title.created_at = created_at;
+    title.metadata_fetched_at = Some(created_at);
+}
+
+/// An import sets monitoring on the titles its scan creates and the ones it
+/// adds. Every title that was in Scryer when it began keeps its own, whether
+/// it came from Scryer or from an earlier import.
+#[tokio::test]
+async fn an_arr_import_only_sets_monitoring_on_titles_it_brings_in() {
+    use super::series_title_hydration::{SeriesTitleGateway, tvdb_series};
+    let (app, user, titles, snapshots) = snapshot_creation_app(SeriesTitleGateway::serving(vec![
+        tvdb_series(615_001, None, "Lantern Reach"),
+        tvdb_series(615_002, None, "Saltmarsh Signal"),
+    ]));
+    let movie = MediaFacet::Movie;
+    let series = MediaFacet::Series;
+    let monitored =
+        async |title_id: &str| titles.get_by_id(title_id).await.unwrap().unwrap().monitored;
+    let began = |day| Utc::now() + chrono::Duration::days(day);
+
+    // In the library before any import ran.
+    let own_film = snapshot_test_title(&app, &user, movie.clone(), "615104").await;
+    let own_show = snapshot_test_title(&app, &user, series.clone(), "615004").await;
+    add_two_episodes(&app, &user, &own_show.id).await;
+    titles.update_monitored(&own_show.id, false).await.unwrap();
+    let own_show_events = title_updated_events(&app, &own_show.id).await.len();
+
+    let first_import = began(1);
+    // Created by the first import's scan.
+    let scanned_film = snapshot_test_title(&app, &user, movie.clone(), "615102").await;
+    let scanned_show = snapshot_test_title(&app, &user, series.clone(), "615003").await;
+    add_two_episodes(&app, &user, &scanned_show.id).await;
+    for title in [&scanned_film, &scanned_show] {
+        date_title(&titles, &title.id, first_import).await;
+    }
+    let mut movies = vec![
+        arr_movie_line("615101", "Glass Harbour", None, true),
+        arr_movie_line("615102", "Scanned Film", None, true),
+        arr_movie_line("615104", "Own Film", None, true),
+    ];
+    let mut shows = vec![
+        arr_series_line(615_001, "Lantern Reach", None),
+        arr_series_line(615_003, "Scanned Show", None),
+        arr_series_line(615_004, "Own Show", None),
+    ];
+    import_arr_lines(&app, &snapshots, &movie, first_import, &movies).await;
+    import_arr_lines(&app, &snapshots, &series, first_import, &shows).await;
+
+    let film = title_named(&app, &movie, "Glass Harbour").await;
+    let show = title_named(&app, &series, "Lantern Reach").await;
+    assert!(film.monitored && monitored(&scanned_film.id).await);
+    for title_id in [&show.id, &scanned_show.id] {
+        assert!(monitored(title_id).await);
+        assert_eq!(
+            episode_monitoring(&app, title_id).await,
+            arr_episode_monitoring()
+        );
+    }
+    assert!(!monitored(&own_film.id).await && !monitored(&own_show.id).await);
+    assert_eq!(
+        episode_monitoring(&app, &own_show.id).await,
+        both_episodes(true)
+    );
+    assert_eq!(
+        title_updated_events(&app, &own_show.id).await.len(),
+        own_show_events
+    );
+    // Not even an entry waiting for the untouched series' metadata is left.
+    assert!(snapshots.chunks.lock().await.is_empty());
+
+    // Changed in Scryer between the imports.
+    app.set_title_monitored(&user, &film.id, false)
+        .await
+        .unwrap();
+    let first_episode = episode_ids(&app, &show.id, "1").await;
+    app.set_episodes_monitored(&user, &first_episode, true)
+        .await
+        .unwrap();
     let film_events = title_updated_events(&app, &film.id).await.len();
     let show_events = title_updated_events(&app, &show.id).await.len();
-    let mut second_movies = first_movies.to_vec();
-    second_movies.push(arr_movie_line("615102", "Scanned Film", None, true));
-    second_movies.push(arr_movie_line("615103", "Paper Lighthouse", None, true));
-    second_movies.push(arr_movie_line("615105", "Added In Scryer", None, true));
-    let mut second_series = first_series.to_vec();
-    second_series.push(arr_series_line(615_003, "Scanned Show", None));
-    second_series.push(arr_series_line(615_002, "Saltmarsh Signal", None));
-    import_arr_lines(&app, &snapshots, &movie, second_scan, &second_movies).await;
-    import_arr_lines(&app, &snapshots, &series, second_scan, &second_series).await;
 
-    for title in [&film, &adopted_film, &added_in_scryer] {
-        assert!(!monitored(&title.id).await);
+    movies.push(arr_movie_line("615103", "Paper Lighthouse", None, true));
+    shows.push(arr_series_line(615_002, "Saltmarsh Signal", None));
+    import_arr_lines(&app, &snapshots, &movie, began(2), &movies).await;
+    import_arr_lines(&app, &snapshots, &series, began(2), &shows).await;
+
+    for title_id in [&film.id, &own_film.id, &own_show.id] {
+        assert!(!monitored(title_id).await);
     }
-    assert!(monitored(&show.id).await);
-    assert_eq!(episode_monitoring(&app, &show.id).await, scryer_episodes);
+    for title_id in [&show.id, &own_show.id] {
+        assert_eq!(
+            episode_monitoring(&app, title_id).await,
+            both_episodes(true)
+        );
+    }
     assert_eq!(
         title_updated_events(&app, &film.id).await.len(),
         film_events
@@ -5805,68 +5899,181 @@ async fn a_second_arr_import_keeps_monitoring_changed_in_scryer() {
         title_updated_events(&app, &show.id).await.len(),
         show_events
     );
-    assert!(monitored(&scanned_film.id).await);
     assert!(
         title_named(&app, &movie, "Paper Lighthouse")
             .await
             .monitored
     );
     let added_show = title_named(&app, &series, "Saltmarsh Signal").await;
-    for title_id in [&scanned_show.id, &added_show.id] {
-        assert!(monitored(title_id).await);
-        assert_eq!(
-            episode_monitoring(&app, title_id).await,
-            arr_episode_monitoring()
-        );
-    }
+    assert!(added_show.monitored);
+    assert_eq!(
+        episode_monitoring(&app, &added_show.id).await,
+        arr_episode_monitoring()
+    );
     assert!(snapshots.chunks.lock().await.is_empty());
-
-    // With nothing left to bring in, an import records nothing.
-    settings.reset_write_log();
-    let third_scan = Utc::now() + chrono::Duration::days(3);
-    import_arr_lines(&app, &snapshots, &movie, third_scan, &second_movies).await;
-    import_arr_lines(&app, &snapshots, &series, third_scan, &second_series).await;
-    assert!(settings.write_log().is_empty());
 }
 
-/// With an unreadable record an import cannot tell whose monitoring a library has, so
-/// it changes nothing and waits; an import it cannot record is reported.
+/// The scan that brought a title in can end before the import is applied. A
+/// later scan applies it, and the staged time still says what was brought in.
+/// Without a readable staged time only that later scan's start is known.
 #[tokio::test]
-async fn an_arr_import_needs_a_readable_library_record() {
+async fn an_interrupted_arr_import_still_counts_from_when_it_was_staged() {
     let facet = MediaFacet::Movie;
     let library_id = scryer_domain::default_library_id_for_facet(&facet);
-    let (mut app, _user, _titles, snapshots) =
-        snapshot_creation_app(super::series_title_hydration::SeriesTitleGateway::default());
-    let settings = StoredSettingsRepo::default();
-    app.services.config.settings = Arc::new(settings.clone());
-    let line = arr_movie_line("617001", "Slate Pier", None, true);
-    snapshot_test_chunk(&snapshots, &facet, 0, line).await;
-
-    let key = EXTERNAL_IMPORT_MONITORING_APPLIED_AT_KEY.to_string();
-    settings
-        .set_scoped_value(SETTINGS_SCOPE_SYSTEM, &key, &library_id, "unreadable")
-        .await;
-    assert!(
-        app.apply_pending_external_import_monitor_snapshot_for_library(&facet, &library_id)
+    let staged: chrono::DateTime<Utc> = "2026-02-01T00:00:00Z".parse().unwrap();
+    for (staged_at, brought_in) in [
+        (staged.to_rfc3339(), true),
+        ("not a time".to_string(), false),
+    ] {
+        let (app, user, titles, snapshots) = snapshot_test_app();
+        let older = snapshot_test_title(&app, &user, facet.clone(), "618001").await;
+        let scanned = snapshot_test_title(&app, &user, facet.clone(), "618002").await;
+        date_title(&titles, &older.id, staged - chrono::Duration::hours(1)).await;
+        date_title(&titles, &scanned.id, staged + chrono::Duration::minutes(5)).await;
+        let lines = ["618001", "618002"].map(|id| snapshot_test_line(&facet, id));
+        snapshot_test_chunk_staged(&snapshots, &facet, 0, lines.join("\n"), &staged_at).await;
+        let report = app
+            .consume_external_import_monitor_snapshot_after_scan(
+                &user,
+                &facet,
+                &library_id,
+                None,
+                staged + chrono::Duration::days(1),
+                None,
+            )
             .await
-            .is_err()
-    );
-    assert!(library_titles(&app, &facet).await.is_empty());
-    assert!(
-        app.has_pending_external_import_monitor_snapshot_for_library(&facet, &library_id)
-            .await
-            .unwrap()
+            .unwrap();
+        assert!(report.claimed && !report.has_failures(), "{report:?}");
+        let monitored = async |id: &str| titles.get_by_id(id).await.unwrap().unwrap().monitored;
+        assert!(!monitored(&older.id).await);
+        assert_eq!(monitored(&scanned.id).await, brought_in, "{staged_at}");
+    }
+}
+
+async fn hydrate_series(app: &AppUseCase, title: Title) {
+    app.hydrate_title_single_apq_with_language(
+        crate::catalog_workflow::HydrationTarget {
+            title,
+            requested_tvdb_id: None,
+            requested_movie_ref: None,
+            sync_wanted_after_completion: true,
+            source: crate::catalog_workflow::HydrationSource::BackgroundDue,
+        },
+        "eng",
+    )
+    .await
+    .expect("the gateway answers");
+}
+
+/// A series the scan created can still lack its metadata when the import is
+/// applied. Arr's season and episode choices wait for it. When applying them
+/// fails, nothing is searched for and the next hydration tries again.
+#[tokio::test]
+async fn a_scanned_series_gets_arr_monitoring_when_its_episodes_arrive() {
+    use super::series_title_hydration::{SeriesTitleGateway, tvdb_series};
+    use futures_util::FutureExt;
+    let facet = MediaFacet::Series;
+    let (app, user, titles, snapshots) =
+        snapshot_creation_app(SeriesTitleGateway::serving(vec![tvdb_series(
+            619_001,
+            None,
+            "Juniper Relay",
+        )]));
+    let title = snapshot_test_title(&app, &user, facet.clone(), "619001").await;
+    let line = [arr_series_line(619_001, "Juniper Relay", None)];
+    let staged = title.created_at;
+    import_arr_lines(&app, &snapshots, &facet, staged, &line).await;
+    let title = titles.get_by_id(&title.id).await.unwrap().unwrap();
+    assert!(title.monitored && title.metadata_fetched_at.is_none());
+    assert_eq!(
+        titles_waiting_for_episodes(&snapshots).await,
+        vec![title.id.clone()]
     );
 
-    settings.values.lock().await.clear();
-    *settings.write_error_key.lock().await = Some(key);
+    let searched = || {
+        app.runtime
+            .acquisition
+            .acquisition_wake
+            .notified()
+            .now_or_never()
+            .is_some()
+    };
+    searched();
+    snapshots
+        .fail_arr_index_read_once
+        .store(true, Ordering::SeqCst);
+    hydrate_series(&app, title.clone()).await;
+    assert!(!searched(), "episodes Arr has off are not searched for");
+    assert_ne!(
+        episode_monitoring(&app, &title.id).await,
+        arr_episode_monitoring()
+    );
+    assert_eq!(
+        titles_waiting_for_episodes(&snapshots).await,
+        vec![title.id.clone()]
+    );
+
+    let title = titles.get_by_id(&title.id).await.unwrap().unwrap();
+    assert!(title.metadata_fetched_at.is_some());
+    hydrate_series(&app, title.clone()).await;
+    assert!(searched());
+    assert_eq!(
+        episode_monitoring(&app, &title.id).await,
+        arr_episode_monitoring()
+    );
+    assert!(snapshots.chunks.lock().await.is_empty());
+
+    // With nothing kept, hydrating reads no snapshot and looks only once.
+    hydrate_series(&app, title.clone()).await;
+    let batches = snapshots.batch_reads.load(Ordering::SeqCst);
+    let lookups = snapshots.prefix_reads.load(Ordering::SeqCst);
+    hydrate_series(&app, title).await;
+    assert_eq!(snapshots.batch_reads.load(Ordering::SeqCst), batches);
+    assert_eq!(snapshots.prefix_reads.load(Ordering::SeqCst), lookups);
+}
+
+/// A series whose choices could not be kept must not be monitored: its
+/// episodes would all be searched for.
+#[tokio::test]
+async fn a_series_whose_arr_monitoring_cannot_be_kept_stays_unmonitored() {
+    let facet = MediaFacet::Series;
+    let (app, user, titles, snapshots) = snapshot_test_app();
+    let title = snapshot_test_title(&app, &user, facet.clone(), "620001").await;
+    snapshot_test_chunk(&snapshots, &facet, 0, snapshot_test_line(&facet, "620001")).await;
+    snapshots.fail_keep.store(true, Ordering::SeqCst);
     let report = app
-        .apply_pending_external_import_monitor_snapshot_for_library(&facet, &library_id)
+        .apply_pending_external_import_monitor_snapshot_for_library(
+            &facet,
+            &scryer_domain::default_library_id_for_facet(&facet),
+        )
         .await
         .unwrap();
-    assert!(report.record_failed && report.has_failures());
-    assert_eq!(report.failed_entries, 0);
-    assert!(title_named(&app, &facet, "Slate Pier").await.monitored);
+    assert_eq!(report.failed_entries, 1);
+    let title = titles.get_by_id(&title.id).await.unwrap().unwrap();
+    assert!(!title.monitored);
+    assert!(snapshots.chunks.lock().await.is_empty());
+}
+
+/// Deleting a series takes the choices kept for it along, and only those.
+#[tokio::test]
+async fn deleting_a_series_removes_the_arr_monitoring_kept_for_it() {
+    let facet = MediaFacet::Series;
+    let (mut app, user, titles, _) = snapshot_test_app();
+    let snapshots = Arc::new(MockExternalImportMonitorSnapshotRepo {
+        titles: Some(titles.store.clone()),
+        ..Default::default()
+    });
+    app.services.workflow.external_import_monitor_snapshots = snapshots.clone();
+    let deleted = snapshot_test_title(&app, &user, facet.clone(), "621001").await;
+    let kept = snapshot_test_title(&app, &user, facet.clone(), "621002").await;
+    let lines = ["621001", "621002"].map(|id| snapshot_test_line(&facet, id));
+    import_arr_lines(&app, &snapshots, &facet, deleted.created_at, &lines).await;
+    assert_eq!(titles_waiting_for_episodes(&snapshots).await.len(), 2);
+
+    app.delete_title(&user, &deleted.id, false, None)
+        .await
+        .unwrap();
+    assert_eq!(titles_waiting_for_episodes(&snapshots).await, vec![kept.id]);
 }
 
 /// A series can wait for its episodes across a second import. It keeps the flag
@@ -5882,7 +6089,7 @@ async fn a_second_arr_import_leaves_a_series_waiting_for_its_episodes() {
         &app,
         &snapshots,
         &facet,
-        chrono::DateTime::<Utc>::MAX_UTC,
+        Utc::now() + chrono::Duration::days(0),
         &line,
     )
     .await;
@@ -5902,7 +6109,7 @@ async fn a_second_arr_import_leaves_a_series_waiting_for_its_episodes() {
         &app,
         &snapshots,
         &facet,
-        chrono::DateTime::<Utc>::MAX_UTC,
+        Utc::now() + chrono::Duration::days(1),
         &line,
     )
     .await;
@@ -5945,7 +6152,7 @@ async fn a_second_arr_import_leaves_a_series_waiting_for_its_episodes() {
         &app,
         &snapshots,
         &facet,
-        chrono::DateTime::<Utc>::MAX_UTC,
+        Utc::now() + chrono::Duration::days(2),
         &line,
     )
     .await;

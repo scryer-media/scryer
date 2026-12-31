@@ -2706,6 +2706,10 @@ pub struct AppRuntimeImportState {
     pub(crate) source_import: Arc<crate::source_import::SourceImportRuntime>,
     pub(crate) rule_import: Arc<crate::rule_import::RuleImportRuntime>,
     pub external_import_source_chunk_cleanup_done: Arc<tokio::sync::Mutex<bool>>,
+    /// Whether an import still keeps monitoring for a series without episodes;
+    /// `None` until it is read, and after a kept entry was removed. It only
+    /// saves reads: `true` with nothing kept costs one per hydrated series.
+    pub(crate) kept_series_monitoring: Arc<tokio::sync::Mutex<Option<bool>>>,
     pub(crate) same_path_upgrade_guard_lock: Arc<tokio::sync::Mutex<()>>,
     pub(crate) archive_extractions_in_flight:
         crate::import::archive_extraction::ArchiveExtractionsInFlight,
@@ -3207,6 +3211,7 @@ impl AppRuntimeState {
                 source_import: Default::default(),
                 rule_import: Default::default(),
                 external_import_source_chunk_cleanup_done: Arc::new(tokio::sync::Mutex::new(false)),
+                kept_series_monitoring: Arc::default(),
                 same_path_upgrade_guard_lock: Arc::new(tokio::sync::Mutex::new(())),
                 archive_extractions_in_flight: Default::default(),
                 archive_workspace_upkeep: Default::default(),

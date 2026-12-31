@@ -182,12 +182,6 @@ pub const VERIFICATION_DEPTH_KEY: &str = "verification.depth";
 /// stopped after, and is cleared when a sweep reaches the end of the queue.
 pub const FULL_HASH_BACKFILL_CURSOR_KEY: &str = "verification.full_hash_backfill.cursor";
 
-/// When a Sonarr or Radarr import was last applied to a library in full, stored
-/// with the library id as its scope id. Internal bookkeeping, not an
-/// operator-facing preference: once it is there, a later import leaves the
-/// monitoring of the library's own titles as it is.
-pub const EXTERNAL_IMPORT_MONITORING_APPLIED_AT_KEY: &str = "external_import.monitoring_applied_at";
-
 pub(crate) fn default_indexer_routing_categories_for_scope(scope_id: &str) -> Vec<String> {
     crate::facet_definition_by_id(scope_id)
         .map_or(&[][..], |definition| definition.default_indexer_categories)

@@ -15562,7 +15562,8 @@ async fn scan_arr_movie_fixture(fixture: ArrMovieScanFixture) {
                 entry_kind: ExternalImportMonitorSnapshotEntryKind::Movie,
                 chunk_index,
                 payload_ndjson,
-                created_at: Utc::now().to_rfc3339(),
+                // Staged before the scan brought the title in.
+                created_at: title.created_at.to_rfc3339(),
             })
             .await
             .expect("store finalized snapshot");
@@ -15877,7 +15878,8 @@ async fn arr_snapshot_scan_skips_unhydratable_title_and_adopts_healthy_pack() {
                         entry_kind: ExternalImportMonitorSnapshotEntryKind::Series,
                         chunk_index: index,
                         payload_ndjson: payload,
-                        created_at: Utc::now().to_rfc3339(),
+                        // Staged before the scan brought the title in.
+                        created_at: title.created_at.to_rfc3339(),
                     },
                 )
                 .await

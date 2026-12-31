@@ -836,6 +836,25 @@ impl ExternalImportMonitorSnapshotRepository for PausedApplySnapshotStore {
             .await
     }
 
+    async fn earliest_external_import_monitor_snapshot_chunk_time(
+        &self,
+        session_id: &str,
+        facet: MediaFacet,
+    ) -> AppResult<Option<chrono::DateTime<Utc>>> {
+        self.inner
+            .earliest_external_import_monitor_snapshot_chunk_time(session_id, facet)
+            .await
+    }
+
+    async fn has_external_import_monitor_snapshot_session_prefix(
+        &self,
+        prefix: &str,
+    ) -> AppResult<bool> {
+        self.inner
+            .has_external_import_monitor_snapshot_session_prefix(prefix)
+            .await
+    }
+
     async fn delete_external_import_monitor_snapshot_chunks_without_title(
         &self,
         prefix: &str,

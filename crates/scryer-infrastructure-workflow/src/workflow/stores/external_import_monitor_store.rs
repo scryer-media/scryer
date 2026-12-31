@@ -194,6 +194,41 @@ impl ExternalImportMonitorSnapshotRepository for ExternalImportMonitorStore {
         Ok(())
     }
 
+    async fn earliest_external_import_monitor_snapshot_chunk_time(
+        &self,
+        session_id: &str,
+        facet: MediaFacet,
+    ) -> AppResult<Option<chrono::DateTime<chrono::Utc>>> {
+        SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT MIN(created_at) AS staged_at
+             FROM external_import_monitor_snapshot_chunks
+             WHERE session_id = {} AND facet = {}",
+            &[
+                SqlArg::Text(session_id.to_string()),
+                SqlArg::Text(facet.as_str().to_string()),
+            ],
+        )
+        .await
+        .map_err(map_snapshot_chunk_error)?
+        .map_or(Ok(None), |row| row.opt_timestamp_or_none("staged_at"))
+    }
+
+    async fn has_external_import_monitor_snapshot_session_prefix(
+        &self,
+        session_prefix: &str,
+    ) -> AppResult<bool> {
+        Ok(SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT session_id FROM external_import_monitor_snapshot_chunks
+             WHERE session_id LIKE {} LIMIT 1",
+            &[SqlArg::Text(format!("{session_prefix}%"))],
+        )
+        .await
+        .map_err(map_snapshot_chunk_error)?
+        .is_some())
+    }
+
     async fn delete_external_import_monitor_snapshot_chunks_without_title(
         &self,
         title_session_prefix: &str,
@@ -357,12 +392,34 @@ mod tests {
             .append_external_import_monitor_snapshot_chunk(&chunk("pending-a", movie.clone(), 0))
             .await
             .unwrap();
+        let staged_at = |session: &'static str| {
+            store.earliest_external_import_monitor_snapshot_chunk_time(session, movie.clone())
+        };
+        let mut later = chunk("staged", movie.clone(), 0);
+        later.created_at = "2026-09-25T12:00:00.25Z".into();
+        for item in [later, chunk("staged", movie.clone(), 1)] {
+            store
+                .append_external_import_monitor_snapshot_chunk(&item)
+                .await
+                .unwrap();
+        }
+        assert_eq!(
+            staged_at("staged").await.unwrap(),
+            Some("2026-09-25T12:00:00Z".parse().unwrap())
+        );
+        assert_eq!(staged_at("absent").await.unwrap(), None);
         assert_eq!(
             store
                 .claim_external_import_monitor_snapshot("pending-a", "fresh-attempt", movie)
                 .await
                 .unwrap(),
             1
+        );
+        assert!(
+            !store
+                .has_external_import_monitor_snapshot_session_prefix("waiting:")
+                .await
+                .unwrap()
         );
         for title in ["kept-title", "deleted-title"] {
             store
@@ -374,6 +431,12 @@ mod tests {
                 .await
                 .unwrap();
         }
+        assert!(
+            store
+                .has_external_import_monitor_snapshot_session_prefix("waiting:")
+                .await
+                .unwrap()
+        );
         store
             .delete_external_import_monitor_snapshot_chunks_without_title("waiting:")
             .await
