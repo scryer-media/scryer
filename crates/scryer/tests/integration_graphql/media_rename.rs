@@ -5314,6 +5314,12 @@ async fn apply_media_rename_moves_subtitles_in_the_subs_folder() {
     std::fs::write(subs.join(format!("{source_stem}.eng.srt")), b"named").expect("write");
     std::fs::write(subs.join("2_English.srt"), b"language").expect("write");
     std::fs::write(subs.join(source_stem).join("3_French.srt"), b"own folder").expect("write");
+    std::fs::write(
+        subs.join(source_stem)
+            .join(format!("{source_stem}.ger.srt")),
+        b"own folder, named",
+    )
+    .expect("write");
     std::fs::write(subs.join("readme.txt"), b"unrelated").expect("write");
     seed_movie_file(&ctx, &title, &source_path).await;
 
@@ -5333,7 +5339,7 @@ async fn apply_media_rename_moves_subtitles_in_the_subs_folder() {
             .iter()
             .filter(|item| item.companion_of.is_some())
             .count(),
-        3,
+        4,
         "{:?}",
         preview.items
     );
@@ -5343,7 +5349,7 @@ async fn apply_media_rename_moves_subtitles_in_the_subs_folder() {
         .await
         .expect("apply rename");
     assert_eq!(result.failed, 0);
-    assert_eq!(result.applied, 4);
+    assert_eq!(result.applied, 5);
 
     let new_subs = media_root.path().join("Copper Estuary (2024)").join("Subs");
     let new_stem = "Copper Estuary (2024) - 1080p";
@@ -5358,6 +5364,11 @@ async fn apply_media_rename_moves_subtitles_in_the_subs_folder() {
     assert_eq!(
         std::fs::read(new_subs.join(new_stem).join("3_French.srt")).unwrap(),
         b"own folder"
+    );
+    assert_eq!(
+        std::fs::read(new_subs.join(new_stem).join(format!("{new_stem}.ger.srt"))).unwrap(),
+        b"own folder, named",
+        "one named after the file follows its new name"
     );
     assert_eq!(
         std::fs::read(subs.join("readme.txt")).unwrap(),
