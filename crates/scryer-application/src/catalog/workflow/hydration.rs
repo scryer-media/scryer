@@ -1359,11 +1359,16 @@ impl AppUseCase {
             TitleHydrationClaim::Claimed { _guard, title } => (_guard, title),
             TitleHydrationClaim::AlreadyHydrated(title) => return Ok(title),
         };
+        let first_hydration = title.metadata_fetched_at.is_none();
         let series_smg_id = result.raw_series.as_ref().and_then(|series| series.smg_id);
         let redirected_from = redirected_smg_id(&title, series_smg_id, redirects);
         let hydrated = self
             .apply_hydration_result(title, result, target.source)
             .await?;
+        // The episodes exist from here on, and nothing has searched for them.
+        if first_hydration && hydrated.metadata_fetched_at.is_some() {
+            self.apply_kept_series_monitoring(&hydrated).await;
+        }
         if let (Some(series_smg_id), Some(redirected_from)) = (series_smg_id, redirected_from) {
             match self
                 .services

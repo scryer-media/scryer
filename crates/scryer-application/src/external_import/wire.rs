@@ -356,6 +356,7 @@ lenient_record!(FormatItem {
 #[derive(Debug, Default)]
 pub(super) struct Movie<'a> {
     pub(super) id: Field<'a>,
+    pub(super) title: Field<'a>,
     pub(super) root_folder_path: Field<'a>,
     pub(super) path: Field<'a>,
     /// The embedded file record. Present (`null` included) or absent.
@@ -372,6 +373,7 @@ pub(super) struct Movie<'a> {
 
 lenient_record!(Movie {
     "id" => id,
+    "title" => title,
     "rootFolderPath" => root_folder_path,
     "path" => path,
     "movieFile" => movie_file via present,
@@ -412,6 +414,7 @@ lenient_record!(SeriesStatistics {
 #[derive(Debug, Default)]
 pub(super) struct Series<'a> {
     pub(super) id: Field<'a>,
+    pub(super) title: Field<'a>,
     pub(super) root_folder_path: Field<'a>,
     pub(super) path: Field<'a>,
     pub(super) tvdb_id: Field<'a>,
@@ -428,6 +431,7 @@ pub(super) struct Series<'a> {
 
 lenient_record!(Series {
     "id" => id,
+    "title" => title,
     "rootFolderPath" => root_folder_path,
     "path" => path,
     "tvdbId" => tvdb_id,

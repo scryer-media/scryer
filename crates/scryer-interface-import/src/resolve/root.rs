@@ -2174,6 +2174,7 @@ pub(crate) fn movie_monitor_entry_from_arr(movie: &ArrMovie) -> ExternalImportMo
     ExternalImportMonitorMovieEntry {
         tmdb_id: movie.tmdb_id.clone(),
         imdb_id: movie.imdb_id.clone(),
+        title: movie.title.clone(),
         path: movie.path.clone(),
         monitored: movie.monitored,
     }
@@ -2192,6 +2193,7 @@ pub(crate) fn series_monitor_entry_from_arr(
 
     ExternalImportMonitorSeriesEntry {
         tvdb_id: series.tvdb_id,
+        title: series.title,
         path: series.path,
         monitored: title_monitored,
         seasons: series

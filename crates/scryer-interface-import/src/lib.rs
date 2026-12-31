@@ -1161,6 +1161,7 @@ mod tests {
         let path = "/Movies/The Lantern Supremacy (2004)";
         let file_path = "/Movies/The Lantern Supremacy (2004)/The Lantern Supremacy.mkv";
         let hint = movie_scan_hint_from_arr(&ArrMovie {
+            title: None,
             id: 1,
             root_folder_path: "/Movies".into(),
             path: Some(path.into()),
@@ -1201,6 +1202,7 @@ mod tests {
     #[test]
     fn radarr_warmup_omits_numeric_only_imdb_hint() {
         let hint = movie_scan_hint_from_arr(&ArrMovie {
+            title: None,
             id: 1,
             root_folder_path: "/Movies".into(),
             path: Some("/Movies/Children of Men (2006)".into()),
@@ -1232,6 +1234,7 @@ mod tests {
     #[test]
     fn radarr_warmup_omits_malformed_imdb_hint() {
         let hint = movie_scan_hint_from_arr(&ArrMovie {
+            title: None,
             id: 1,
             root_folder_path: "/Movies".into(),
             path: Some("/Movies/Children of Men (2006)".into()),
@@ -1287,6 +1290,7 @@ mod tests {
         let started = std::time::Instant::now();
         for index in 0..series_count {
             let series = ArrSeries {
+                title: None,
                 id: index as i64,
                 root_folder_path: "/arr-data/series".into(),
                 path: Some(format!("/arr-data/series/Synthetic Show {index:06}")),
@@ -1337,6 +1341,7 @@ mod tests {
 
         for index in 0..series_count {
             let movie = ArrMovie {
+                title: None,
                 id: index as i64,
                 root_folder_path: "/arr-data/films".into(),
                 path: Some(format!("/arr-data/films/Synthetic Film {index:06} (2021)")),
@@ -1377,6 +1382,7 @@ mod tests {
     fn sonarr_warmup_builds_series_hint_with_tvdb() {
         let path = "/Series/Fathomline (2021)";
         let series = ArrSeries {
+            title: None,
             id: 1,
             root_folder_path: "/Series".into(),
             path: Some(path.into()),
@@ -1452,6 +1458,7 @@ mod tests {
             facet: MediaFacet::Anime,
         };
         let series = ArrSeries {
+            title: None,
             id: 1,
             root_folder_path: mapping.arr_root_path.clone(),
             path: Some(r"r:\LIBRARY\Beacon Signal".into()),
@@ -1545,6 +1552,7 @@ mod tests {
         let series_path = "/srv/media/tv/Fathomline (2021)";
         let episode_path = "/srv/media/tv/Fathomline (2021)/Season 01/Fathomline.S01E01.mkv";
         let series = ArrSeries {
+            title: None,
             id: 1,
             root_folder_path: "/srv/media/tv".into(),
             path: Some(series_path.into()),
@@ -1664,6 +1672,7 @@ mod tests {
 
     fn test_arr_series(id: i64, root_path: &str, quality_profile_id: i64) -> ArrSeries {
         ArrSeries {
+            title: None,
             id,
             root_folder_path: root_path.into(),
             path: Some(format!("{root_path}/Show {id}")),
@@ -1749,6 +1758,7 @@ mod tests {
                 &mut accumulators,
                 mapping,
                 &ArrSeries {
+                    title: None,
                     id,
                     root_folder_path: "/srv/anime".into(),
                     path: Some(format!("/srv/anime/Show {id}")),
@@ -1893,6 +1903,7 @@ mod tests {
                 &mut accumulators,
                 mapping,
                 &ArrSeries {
+                    title: None,
                     id,
                     root_folder_path: "/srv/tv".into(),
                     path: Some(format!("/srv/tv/Show {id}")),

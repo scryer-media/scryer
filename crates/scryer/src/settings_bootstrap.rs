@@ -1165,6 +1165,15 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             default_value_json: "[]",
             is_sensitive: false,
         },
+        // Per library: when a Sonarr or Radarr import was last applied
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_MEDIA,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::EXTERNAL_IMPORT_MONITORING_APPLIED_AT_KEY,
+            data_type: "json",
+            default_value_json: "null",
+            is_sensitive: false,
+        },
         // Movie availability gate, set on the Movie facet and per library
         ServiceSettingSeed {
             category: SETTINGS_CATEGORY_MEDIA,
@@ -2628,6 +2637,22 @@ mod tests {
             assert_eq!(seed.default_value_json, "null");
             assert!(!seed.is_sensitive);
         }
+    }
+
+    #[test]
+    fn service_setting_seeds_register_the_arr_import_record() {
+        let seeds = service_setting_seeds();
+        let seed = seeds
+            .iter()
+            .find(|seed| {
+                seed.scope == SETTINGS_SCOPE_SYSTEM
+                    && seed.key_name
+                        == scryer_application::EXTERNAL_IMPORT_MONITORING_APPLIED_AT_KEY
+            })
+            .expect("an undeclared key could not be stored");
+        assert_eq!(seed.data_type, "json");
+        assert_eq!(seed.default_value_json, "null");
+        assert!(!seed.is_sensitive);
     }
 
     #[tokio::test]

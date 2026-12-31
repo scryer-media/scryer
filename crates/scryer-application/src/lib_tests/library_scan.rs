@@ -15539,6 +15539,7 @@ async fn scan_arr_movie_fixture(fixture: ArrMovieScanFixture) {
     let evidence =
         serde_json::to_string(&ArrSnapshotLine::ArrFile(&movie)).expect("snapshot file record");
     let monitor = serde_json::to_string(&crate::ExternalImportMonitorMovieEntry {
+        title: None,
         tmdb_id: Some("901".into()),
         imdb_id: None,
         path: Some(folder.to_str().expect("movie folder path").into()),
@@ -15854,6 +15855,7 @@ async fn arr_snapshot_scan_skips_unhydratable_title_and_adopts_healthy_pack() {
         data.push('\n');
         data.push_str(
             &serde_json::to_string(&crate::ExternalImportMonitorSeriesEntry {
+                title: None,
                 tvdb_id: Some("900001".into()),
                 path: Some(show_folder.to_str().expect("title path").into()),
                 monitored: false,

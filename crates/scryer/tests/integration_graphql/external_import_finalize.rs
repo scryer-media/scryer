@@ -95,6 +95,7 @@ async fn configure_movie_library(ctx: &TestContext) -> String {
 
 fn fixture_movie(id: i64, slug: &str, root_folder_path: &str) -> ArrMovie {
     ArrMovie {
+        title: None,
         id,
         root_folder_path: root_folder_path.to_string(),
         path: Some(format!("{root_folder_path}/{slug}")),
@@ -832,6 +833,15 @@ impl ExternalImportMonitorSnapshotRepository for PausedApplySnapshotStore {
     ) -> scryer_application::AppResult<()> {
         self.inner
             .delete_external_import_monitor_snapshot_chunks_for_session_prefix(prefix, facet)
+            .await
+    }
+
+    async fn delete_external_import_monitor_snapshot_chunks_without_title(
+        &self,
+        prefix: &str,
+    ) -> AppResult<()> {
+        self.inner
+            .delete_external_import_monitor_snapshot_chunks_without_title(prefix)
             .await
     }
 
