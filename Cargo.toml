@@ -72,8 +72,8 @@ tracing-subscriber = { version = "0.3", default-features = false, features = ["f
 # and do not add new uses beyond what a change needs.
 chrono = { version = "0.4", features = ["serde"] }
 uuid = { version = "1.29", features = ["v4", "serde"] }
-graphql-turbo = { version = "2.0.0", default-features = false, features = ["chrono"] }
-graphql-turbo-parser = "2.0.0"
+graphql-turbo = { version = "2.1.0", default-features = false, features = ["chrono"] }
+graphql-turbo-parser = "2.1.0"
 # OpenID Connect and OAuth 2 (the client's half), passkeys and one-time codes.
 scryer-media-auth = { git = "https://github.com/scryer-media/scryer-media-auth.git", tag = "v0.1.2", features = ["passkey", "otp"] }
 jsonwebtoken = { version = "12", default-features = false, features = ["aws_lc_rs"] }

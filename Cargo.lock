@@ -2346,9 +2346,9 @@ dependencies = [
 
 [[package]]
 name = "graphql-turbo"
-version = "2.0.0"
+version = "2.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b842a25af42a3ea4706c35453b36c6eeb6368abd346676e7f9595473a7a58e77"
+checksum = "a0e23af558b3b9e894d97e4272db7cd7f8f13d1ab5222ef13449ec0790f087a7"
 dependencies = [
  "base64-simd",
  "bytes",
@@ -2372,9 +2372,9 @@ dependencies = [
 
 [[package]]
 name = "graphql-turbo-axum"
-version = "2.0.0"
+version = "2.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ffebe4b68684f29d5da984cf50d0b101e3e6046d8c7eed848a493650bd927140"
+checksum = "a7a2d851fa8a4f20d54c7b75e805de53ee3affc800be0bc7c720cee38e89818e"
 dependencies = [
  "axum",
  "bytes",
@@ -2389,9 +2389,9 @@ dependencies = [
 
 [[package]]
 name = "graphql-turbo-codegen"
-version = "2.0.0"
+version = "2.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8230ebde94ae1ab8f5c626b6d60bfe2d379844c6d2554d6f2a5a221a7f5bf6ec"
+checksum = "1dca5a89a4f7324598eb62f5b271adfb8ffba8f45ab70a16a1b6551d52530dd1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2400,9 +2400,9 @@ dependencies = [
 
 [[package]]
 name = "graphql-turbo-derive"
-version = "2.0.0"
+version = "2.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "742a82147625f2686f7a55162509deb7cdbe1980c66fa24da23222832e67170f"
+checksum = "8eb8892db478b9a6240e6bd3f9a8ae804b8cbb4e48f68fc50ffce9c8eedefda7"
 dependencies = [
  "graphql-turbo-codegen",
  "proc-macro2",
@@ -2411,9 +2411,9 @@ dependencies = [
 
 [[package]]
 name = "graphql-turbo-parser"
-version = "2.0.0"
+version = "2.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9d1a06ff13ebd4feea1797c6eea5acea5de51b62bc28ad8b713dd6fdf70919d8"
+checksum = "60a20a39cf83b4c5830bfb7b574f03d7c08466ed7f32032e1f8bbb96c791cbd4"
 dependencies = [
  "graphql-turbo-value",
  "indexmap",
@@ -2422,9 +2422,9 @@ dependencies = [
 
 [[package]]
 name = "graphql-turbo-value"
-version = "2.0.0"
+version = "2.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2629b8f8454c012c31abf22734e2396b8c1fb4f5a54436934b68d7ef4413a292"
+checksum = "e61c5e0cf86471aff1ea1eb025cda1a21ebd41838ea0b5850620bd576a7f8a9e"
 dependencies = [
  "bytes",
  "foldhash 0.2.0",
