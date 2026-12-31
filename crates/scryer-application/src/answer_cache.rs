@@ -131,7 +131,7 @@ mod tests {
     async fn an_answer_still_asked_for_is_not_dropped() {
         let answers = AnswerCache::new(KEPT_FOR, 8);
         let (reply, asked) = tokio::sync::oneshot::channel::<u32>();
-        let slow = answers.get_or_ask("slow", || async { asked.await });
+        let slow = answers.get_or_ask("slow", || asked);
         tokio::pin!(slow);
         assert!(futures_util::poll!(slow.as_mut()).is_pending());
 

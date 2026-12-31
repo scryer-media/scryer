@@ -71,6 +71,26 @@ class WindowsCiTests(unittest.TestCase):
         })
         self.assertTrue(run.call_args.kwargs["check"])
 
+    def test_library_tests_build_before_the_binaries_with_the_same_selection(self):
+        with patch("sys.argv", ["windows_ci.py", "tests"]), patch("sys.platform", "win32"), patch(
+            "windows_ci.Path"
+        ), patch("windows_ci.json.loads", return_value=inventory()), patch(
+            "windows_ci.subprocess.run"
+        ) as run:
+            main()
+        libraries, listing, tests = [call.args[0] for call in run.call_args_list]
+        self.assertEqual(libraries[:2], ["cargo", "test"])
+        self.assertIn("--no-run", libraries)
+        self.assertNotIn("--bins", libraries)
+        shared = libraries[2:libraries.index("--lib")]
+        for command in (listing, tests):
+            self.assertEqual(command[3:3 + len(shared)], shared)
+            self.assertIn("--lib", command)
+            self.assertIn("--bins", command)
+            self.assertIn(filterset(), command)
+        for call in run.call_args_list:
+            self.assertTrue(call.kwargs["check"])
+
     def test_non_windows_host_is_rejected(self):
         with patch("sys.argv", ["windows_ci.py", "tests"]), patch("sys.platform", "darwin"):
             with self.assertRaisesRegex(SystemExit, "natively on Windows"):

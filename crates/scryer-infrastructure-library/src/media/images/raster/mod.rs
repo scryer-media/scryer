@@ -217,7 +217,7 @@ impl<'a> Rgba8View<'a> {
     }
 
     /// A packed copy.
-    pub fn to_owned(&self) -> Rgba8 {
+    pub fn to_owned(self) -> Rgba8 {
         let data = match self.as_packed() {
             Some(packed) => packed.to_vec(),
             None => self.rows().flatten().copied().collect(),

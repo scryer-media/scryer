@@ -348,7 +348,7 @@ fn bytes_held(map: &ChunkMap) -> u64 {
 
 /// Whether a file kept as one of `kept` bytes can be stated as one of
 /// `asked`: two known sizes are two files.
-fn same_file(kept: FileSize, asked: FileSize) -> bool {
+fn same_size(kept: FileSize, asked: FileSize) -> bool {
     match (kept, asked) {
         (FileSize::Known(kept), FileSize::Known(asked)) => kept == asked,
         (FileSize::Open, _) | (_, FileSize::Open) => true,
@@ -639,14 +639,14 @@ impl Locked {
             .noted
             .map
             .as_ref()
-            .is_some_and(|map| same_file(map.size(), size))
+            .is_some_and(|map| same_size(map.size(), size))
         {
             return Ok(());
         }
         let kept = self
             .held
             .kept(index)?
-            .filter(|state| same_file(state.map.size(), size));
+            .filter(|state| same_size(state.map.size(), size));
         let (map, done) = match kept {
             Some(state) => (state.map, state.done),
             None => {

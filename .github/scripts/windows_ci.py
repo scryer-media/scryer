@@ -135,7 +135,12 @@ def main():
                        check=True)
     else:
         packages = [value for package in WINDOWS_TESTS for value in ["-p", package]]
-        selection = [*target, *packages, "--lib", "--bins", "--all-features", "-E", filterset()]
+        build = [*target, *packages, "--all-features"]
+        # Build the library tests before the binaries' tests: compiling the
+        # scryer binary's tests beside them ran the 16 GB runner out of memory.
+        # The packages and features match, so the listing reuses this build.
+        subprocess.run(["cargo", "test", *build, "--lib", "--no-run", "--timings"], check=True)
+        selection = [*build, "--lib", "--bins", "-E", filterset()]
         with Path("windows-test-inventory.json").open("w") as handle:
             subprocess.run(["cargo", "nextest", "list", *selection, "--timings",
                             "--run-ignored", "all", "--message-format", "json"], stdout=handle, check=True)

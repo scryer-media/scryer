@@ -5645,7 +5645,8 @@ mod tests {
 
         // Who asks, and whether their upload is read.
         let bearer = |token: &str| Some(format!("Bearer {token}"));
-        let cases: [(&str, _, Option<String>, Option<SetupState>, bool, bool); 9] = [
+        type Case<'a, S> = (&'a str, S, Option<String>, Option<SetupState>, bool, bool);
+        let cases: [Case<'_, _>; 9] = [
             ("nobody", &login, None, None, false, false),
             (
                 "a bad token",

@@ -327,10 +327,8 @@ fn a_search_plan_request_keeps_its_bytes() {
 /// An indexer gets the bare request, every other family the command around it.
 #[test]
 fn an_action_request_keeps_its_bytes() {
-    keeps_its_bytes::<PluginActionRequest>(concat!(
-        r#"{"action":"validate","payload":{"key":"value"}}"#,
-    ));
-    keeps_its_bytes::<PluginActionRequest>(concat!(r#"{"action":"caps","payload":null}"#,));
+    keeps_its_bytes::<PluginActionRequest>(r#"{"action":"validate","payload":{"key":"value"}}"#);
+    keeps_its_bytes::<PluginActionRequest>(r#"{"action":"caps","payload":null}"#);
 }
 
 #[test]
