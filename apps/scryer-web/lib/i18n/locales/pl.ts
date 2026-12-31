@@ -18196,10 +18196,6 @@ const pl: LocaleDictionary = {
   "optical.imports.title": "Importy płyt",
   "optical.imports.empty": "Brak importów płyt.",
   "optical.importView.title": "Import płyty",
-  "optical.discImport.action": "Importuj z płyty",
-  "optical.discImport.chooseDrive": "Wybierz napęd, w którym jest płyta.",
-  "optical.discImport.noReadyDrive":
-    "W żadnym napędzie nie ma płyty gotowej do odczytu.",
   "optical.discImport.titleHeading": "Importuj płytę",
   "optical.discImport.chooseTitle":
     "Wybierz tytuł z biblioteki, do którego zostanie zaimportowana ta płyta.",

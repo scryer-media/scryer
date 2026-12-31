@@ -17626,10 +17626,6 @@ const ko: LocaleDictionary = {
   "optical.imports.title": "디스크 가져오기",
   "optical.imports.empty": "아직 디스크 가져오기가 없습니다.",
   "optical.importView.title": "디스크 가져오기",
-  "optical.discImport.action": "디스크에서 가져오기",
-  "optical.discImport.chooseDrive": "디스크가 들어 있는 드라이브를 선택하세요.",
-  "optical.discImport.noReadyDrive":
-    "읽을 준비가 된 디스크가 있는 드라이브가 없습니다.",
   "optical.discImport.titleHeading": "디스크 가져오기",
   "optical.discImport.chooseTitle":
     "이 디스크를 가져올 라이브러리 타이틀을 선택하세요.",

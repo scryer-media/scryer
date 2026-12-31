@@ -17843,10 +17843,6 @@ const cs: LocaleDictionary = {
   "optical.imports.title": "Importy disků",
   "optical.imports.empty": "Zatím žádné importy disků.",
   "optical.importView.title": "Import disku",
-  "optical.discImport.action": "Importovat z disku",
-  "optical.discImport.chooseDrive": "Vyberte mechaniku, ve které je disk.",
-  "optical.discImport.noReadyDrive":
-    "V žádné mechanice není disk připravený ke čtení.",
   "optical.discImport.titleHeading": "Importovat disk",
   "optical.discImport.chooseTitle":
     "Vyberte titul knihovny, do kterého se má tento disk importovat.",

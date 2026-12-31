@@ -18404,10 +18404,6 @@ const ro: LocaleDictionary = {
   "optical.imports.title": "Importuri de discuri",
   "optical.imports.empty": "Încă nu există importuri de discuri.",
   "optical.importView.title": "Import de disc",
-  "optical.discImport.action": "Importă de pe disc",
-  "optical.discImport.chooseDrive": "Alegeți unitatea în care se află discul.",
-  "optical.discImport.noReadyDrive":
-    "Nicio unitate nu conține un disc gata de citit.",
   "optical.discImport.titleHeading": "Importă un disc",
   "optical.discImport.chooseTitle":
     "Alegeți titlul din bibliotecă în care se importă acest disc.",

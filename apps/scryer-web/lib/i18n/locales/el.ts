@@ -18477,10 +18477,6 @@ const el: LocaleDictionary = {
   "optical.imports.title": "Εισαγωγές δίσκων",
   "optical.imports.empty": "Δεν υπάρχουν ακόμη εισαγωγές δίσκων.",
   "optical.importView.title": "Εισαγωγή δίσκου",
-  "optical.discImport.action": "Εισαγωγή από δίσκο",
-  "optical.discImport.chooseDrive": "Επιλέξτε τη μονάδα που έχει τον δίσκο.",
-  "optical.discImport.noReadyDrive":
-    "Καμία μονάδα δεν έχει δίσκο έτοιμο για ανάγνωση.",
   "optical.discImport.titleHeading": "Εισαγωγή δίσκου",
   "optical.discImport.chooseTitle":
     "Επιλέξτε τον τίτλο της βιβλιοθήκης στον οποίο θα εισαχθεί ο δίσκος.",

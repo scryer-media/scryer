@@ -17777,9 +17777,6 @@ const tr: LocaleDictionary = {
   "optical.imports.title": "Disk içe aktarmaları",
   "optical.imports.empty": "Henüz disk içe aktarması yok.",
   "optical.importView.title": "Disk içe aktarması",
-  "optical.discImport.action": "Diskten içe aktar",
-  "optical.discImport.chooseDrive": "Diskin bulunduğu sürücüyü seçin.",
-  "optical.discImport.noReadyDrive": "Hiçbir sürücüde okunmaya hazır disk yok.",
   "optical.discImport.titleHeading": "Disk içe aktar",
   "optical.discImport.chooseTitle":
     "Bu diskin içe aktarılacağı kütüphane başlığını seçin.",

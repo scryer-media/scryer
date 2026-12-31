@@ -18086,10 +18086,6 @@ const uk: LocaleDictionary = {
   "optical.imports.title": "Імпорт дисків",
   "optical.imports.empty": "Імпортів дисків поки немає.",
   "optical.importView.title": "Імпорт диска",
-  "optical.discImport.action": "Імпорт з диска",
-  "optical.discImport.chooseDrive": "Виберіть привід, у якому є диск.",
-  "optical.discImport.noReadyDrive":
-    "У жодному приводі немає диска, готового до читання.",
   "optical.discImport.titleHeading": "Імпорт диска",
   "optical.discImport.chooseTitle":
     "Виберіть заголовок бібліотеки, до якого імпортувати цей диск.",

@@ -18226,11 +18226,6 @@ const ru: LocaleDictionary = {
   "optical.imports.title": "Импорт дисков",
   "optical.imports.empty": "Импортов дисков пока нет.",
   "optical.importView.title": "Импорт диска",
-  "optical.discImport.action": "Импорт с диска",
-  "optical.discImport.chooseDrive":
-    "Выберите привод, в котором находится диск.",
-  "optical.discImport.noReadyDrive":
-    "Ни в одном приводе нет диска, готового к чтению.",
   "optical.discImport.titleHeading": "Импорт диска",
   "optical.discImport.chooseTitle":
     "Выберите тайтл библиотеки, в который импортировать этот диск.",

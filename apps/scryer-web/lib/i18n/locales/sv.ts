@@ -18097,9 +18097,6 @@ const sv: LocaleDictionary = {
   "optical.imports.title": "Skivimporter",
   "optical.imports.empty": "Inga skivimporter ännu.",
   "optical.importView.title": "Skivimport",
-  "optical.discImport.action": "Importera från skiva",
-  "optical.discImport.chooseDrive": "Välj enheten som har skivan.",
-  "optical.discImport.noReadyDrive": "Ingen enhet har en skiva redo att läsas.",
   "optical.discImport.titleHeading": "Importera en skiva",
   "optical.discImport.chooseTitle":
     "Välj titeln i biblioteket som skivan ska importeras till.",

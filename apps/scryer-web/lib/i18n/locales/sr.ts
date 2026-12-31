@@ -18058,10 +18058,6 @@ const sr: LocaleDictionary = {
   "optical.imports.title": "Увози дискова",
   "optical.imports.empty": "Још нема увоза дискова.",
   "optical.importView.title": "Увоз диска",
-  "optical.discImport.action": "Увези са диска",
-  "optical.discImport.chooseDrive": "Изаберите уређај у којем је диск.",
-  "optical.discImport.noReadyDrive":
-    "Ни у једном уређају нема диска спремног за читање.",
   "optical.discImport.titleHeading": "Увези диск",
   "optical.discImport.chooseTitle":
     "Изаберите наслов из библиотеке у који се увози овај диск.",

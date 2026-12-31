@@ -18369,10 +18369,6 @@ const es: LocaleDictionary = {
   "optical.imports.title": "Importaciones de discos",
   "optical.imports.empty": "Aún no hay importaciones de discos.",
   "optical.importView.title": "Importación de disco",
-  "optical.discImport.action": "Importar desde disco",
-  "optical.discImport.chooseDrive": "Elige la unidad que tiene el disco.",
-  "optical.discImport.noReadyDrive":
-    "Ninguna unidad tiene un disco listo para leer.",
   "optical.discImport.titleHeading": "Importar un disco",
   "optical.discImport.chooseTitle":
     "Elige el título de la biblioteca al que importar este disco.",

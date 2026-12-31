@@ -18073,11 +18073,6 @@ const ja: LocaleDictionary = {
   "optical.imports.title": "ディスクのインポート",
   "optical.imports.empty": "ディスクのインポートはまだありません。",
   "optical.importView.title": "ディスクのインポート",
-  "optical.discImport.action": "ディスクからインポート",
-  "optical.discImport.chooseDrive":
-    "ディスクが入っているドライブを選んでください。",
-  "optical.discImport.noReadyDrive":
-    "読み取り可能なディスクが入っているドライブはありません。",
   "optical.discImport.titleHeading": "ディスクをインポート",
   "optical.discImport.chooseTitle":
     "このディスクのインポート先となるライブラリのタイトルを選んでください。",

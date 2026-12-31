@@ -18143,10 +18143,6 @@ const nl: LocaleDictionary = {
   "optical.imports.title": "Schijfimports",
   "optical.imports.empty": "Nog geen schijfimports.",
   "optical.importView.title": "Schijfimport",
-  "optical.discImport.action": "Importeren van schijf",
-  "optical.discImport.chooseDrive": "Kies het station met de schijf.",
-  "optical.discImport.noReadyDrive":
-    "Geen station bevat een schijf die klaar is om te lezen.",
   "optical.discImport.titleHeading": "Een schijf importeren",
   "optical.discImport.chooseTitle":
     "Kies de bibliotheektitel waarin deze schijf wordt geïmporteerd.",

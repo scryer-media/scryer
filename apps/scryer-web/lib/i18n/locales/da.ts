@@ -18038,10 +18038,6 @@ const da: LocaleDictionary = {
   "optical.imports.title": "Diskimporter",
   "optical.imports.empty": "Ingen diskimporter endnu.",
   "optical.importView.title": "Diskimport",
-  "optical.discImport.action": "Importér fra disk",
-  "optical.discImport.chooseDrive": "Vælg drevet med disken.",
-  "optical.discImport.noReadyDrive":
-    "Intet drev har en disk klar til at blive læst.",
   "optical.discImport.titleHeading": "Importér en disk",
   "optical.discImport.chooseTitle":
     "Vælg den titel i biblioteket, disken skal importeres til.",

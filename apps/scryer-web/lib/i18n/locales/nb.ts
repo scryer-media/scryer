@@ -18075,10 +18075,6 @@ const nb: LocaleDictionary = {
   "optical.imports.title": "Plateimporter",
   "optical.imports.empty": "Ingen plateimporter ennå.",
   "optical.importView.title": "Plateimport",
-  "optical.discImport.action": "Importer fra plate",
-  "optical.discImport.chooseDrive": "Velg stasjonen som har platen.",
-  "optical.discImport.noReadyDrive":
-    "Ingen stasjon har en plate klar til lesing.",
   "optical.discImport.titleHeading": "Importer en plate",
   "optical.discImport.chooseTitle":
     "Velg tittelen i biblioteket som platen skal importeres til.",

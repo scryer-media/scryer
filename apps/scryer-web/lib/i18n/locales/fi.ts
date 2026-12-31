@@ -18018,10 +18018,6 @@ const fi: LocaleDictionary = {
   "optical.imports.title": "Levyjen tuonnit",
   "optical.imports.empty": "Ei vielä levyjen tuonteja.",
   "optical.importView.title": "Levyn tuonti",
-  "optical.discImport.action": "Tuo levyltä",
-  "optical.discImport.chooseDrive": "Valitse asema, jossa levy on.",
-  "optical.discImport.noReadyDrive":
-    "Missään asemassa ei ole luettavaksi valmista levyä.",
   "optical.discImport.titleHeading": "Tuo levy",
   "optical.discImport.chooseTitle":
     "Valitse kirjaston nimike, johon tämä levy tuodaan.",

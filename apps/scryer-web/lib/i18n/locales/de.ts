@@ -18315,11 +18315,6 @@ const de: LocaleDictionary = {
   "optical.imports.title": "Disc-Importe",
   "optical.imports.empty": "Noch keine Disc-Importe.",
   "optical.importView.title": "Disc-Import",
-  "optical.discImport.action": "Von Disc importieren",
-  "optical.discImport.chooseDrive":
-    "Wählen Sie das Laufwerk, in dem die Disc liegt.",
-  "optical.discImport.noReadyDrive":
-    "In keinem Laufwerk liegt eine lesebereite Disc.",
   "optical.discImport.titleHeading": "Disc importieren",
   "optical.discImport.chooseTitle":
     "Wählen Sie den Bibliothekstitel, in den diese Disc importiert wird.",

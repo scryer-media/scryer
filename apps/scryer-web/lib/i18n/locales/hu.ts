@@ -18099,11 +18099,6 @@ const hu: LocaleDictionary = {
   "optical.imports.title": "Lemezimportálások",
   "optical.imports.empty": "Még nincs lemezimportálás.",
   "optical.importView.title": "Lemezimportálás",
-  "optical.discImport.action": "Importálás lemezről",
-  "optical.discImport.chooseDrive":
-    "Válassza ki a meghajtót, amelyben a lemez van.",
-  "optical.discImport.noReadyDrive":
-    "Egyik meghajtóban sincs olvasásra kész lemez.",
   "optical.discImport.titleHeading": "Lemez importálása",
   "optical.discImport.chooseTitle":
     "Válassza ki a könyvtár címét, amelybe ez a lemez kerül.",
