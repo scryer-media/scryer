@@ -304,7 +304,9 @@ const METADATA_GATEWAY_TRANSIENT_MAX_DELAY: Duration = Duration::from_secs(5);
 /// The pace of requests to the gateway: it refills ten signed requests a second
 /// for an installation, and a refusal holds back every other gateway call.
 const METADATA_GATEWAY_HOST_RPS: f64 = 10.0;
-const METADATA_GATEWAY_HOST_RPS_BURST: u32 = 10;
+/// How many requests may go at once before that pace applies. The gateway
+/// allows an installation 600 at once; a sixth of it leaves the rest to spare.
+const METADATA_GATEWAY_HOST_RPS_BURST: u32 = 100;
 const METADATA_GATEWAY_HOST_RPS_LANE: &str = "metadata_gateway";
 const METADATA_GATEWAY_MAX_SEARCH_BATCH: usize = 50;
 /// How often one title search is asked again after the gateway could not finish
@@ -7807,7 +7809,7 @@ mod tests {
             .expect("a public gateway is paced");
         assert_eq!(
             lane.profile,
-            scryer_outbound_http::HostRpsProfile::limited(10.0, 10)
+            scryer_outbound_http::HostRpsProfile::limited(10.0, 100)
         );
         for endpoint in [
             "http://127.0.0.1:8080/graphql",
