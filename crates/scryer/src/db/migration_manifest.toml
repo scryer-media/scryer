@@ -6067,3 +6067,20 @@ kind = "sql"
 file = "postgres/migrations/0454_subtitle_missing_episode_order.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 455
+description = "plex login verification"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0455_plex_login_verification.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0455_plex_login_verification.sql"
+engine = "postgres"
+scope = "all"

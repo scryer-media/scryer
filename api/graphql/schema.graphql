@@ -25662,7 +25662,7 @@ type MutationRoot {
 		linkedAccountId: ID!
 	): UnlinkExternalAccountPayload!
 	"""
-	Authenticates through Plex and issues a session token.
+	Authenticates through Plex and issues a session token, asking an account with a second factor for it first.
 	"""
 	loginWithPlex(
 		"""

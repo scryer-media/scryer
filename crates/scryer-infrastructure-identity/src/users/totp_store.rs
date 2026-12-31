@@ -3,11 +3,12 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use scryer_application::{
-    AppError, AppResult, TotpCredentialRecord, TotpEnrollmentChallengeRecord,
+    AppError, AppResult, FactorEnrollment, TotpCredentialRecord, TotpEnrollmentChallengeRecord,
     TotpFailedAttemptRecord, TotpRecoveryCodeRecord, TotpRepository,
 };
 use std::sync::RwLock;
 
+use super::enrollment_admitted;
 use crate::EncryptionKey;
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore};
 use crate::settings::crypto::{current_encryption_key, decrypt_value, maybe_encrypt_value};
@@ -277,6 +278,7 @@ impl TotpRepository for TotpStore {
         challenge_id: &str,
         recovery_codes: Vec<TotpRecoveryCodeRecord>,
         expected_auth_session_version: Option<&str>,
+        enrollment: FactorEnrollment,
     ) -> AppResult<()> {
         let encryption_key = current_encryption_key(&self.encryption_key)?;
         let challenge_id = challenge_id.to_string();
@@ -304,6 +306,9 @@ impl TotpRepository for TotpStore {
                     .await?;
                     if session_rows == 0 {
                         return Err(AppError::unauthorized_reason(crate::error_reasons::VerificationReason::TotpEnrollmentSessionStale, "TOTP enrollment session is no longer current"));
+                    }
+                    if !enrollment_admitted(tx, &credential.user_id, enrollment).await? {
+                        return Err(AppError::unauthorized_reason(crate::error_reasons::VerificationReason::TotpEnrollmentSessionStale, "the account has a second factor already"));
                     }
                     let challenge_rows = tx
                         .execute(

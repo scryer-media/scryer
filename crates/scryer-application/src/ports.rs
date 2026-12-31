@@ -6939,11 +6939,14 @@ pub trait WebauthnRepository: Send + Sync {
         &self,
         credential: WebauthnCredentialRecord,
     ) -> AppResult<WebauthnCredentialRecord>;
-    /// Installs a passkey only while the observed authentication session remains current.
+    /// Installs a passkey only while the observed authentication session remains
+    /// current and, for [`FactorEnrollment::FirstOnly`], the account has no
+    /// factor of either kind.
     async fn create_credential_for_current_session(
         &self,
         _credential: WebauthnCredentialRecord,
         _expected_auth_session_version: Option<&str>,
+        _enrollment: FactorEnrollment,
     ) -> AppResult<WebauthnCredentialRecord> {
         Err(AppError::Repository(
             "atomic passkey creation for the current session is not configured".into(),
@@ -7053,13 +7056,16 @@ pub trait TotpRepository: Send + Sync {
         user_id: &str,
         auth_session_version: &str,
     ) -> AppResult<()>;
-    /// Atomically installs a newly verified TOTP factor while the observed session remains current.
+    /// Atomically installs a newly verified TOTP factor while the observed
+    /// session remains current and, for [`FactorEnrollment::FirstOnly`], the
+    /// account has no factor of either kind.
     async fn complete_enrollment_for_current_session(
         &self,
         _credential: TotpCredentialRecord,
         _challenge_id: &str,
         _recovery_codes: Vec<TotpRecoveryCodeRecord>,
         _expected_auth_session_version: Option<&str>,
+        _enrollment: FactorEnrollment,
     ) -> AppResult<()> {
         Err(AppError::Repository(
             "atomic TOTP enrollment completion for the current session is not configured".into(),

@@ -4865,6 +4865,18 @@ pub enum LoginVerificationMethod {
     Emby,
     /// The single sign-on provider.
     Oidc,
+    Plex,
+}
+
+/// Whether a finished enrolment may add to an account that has a second
+/// factor already.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FactorEnrollment {
+    /// Asked for by a sign-in that found no factor: the account gets its first
+    /// one or nothing.
+    FirstOnly,
+    /// Asked for by a signed-in user in their profile.
+    Additional,
 }
 
 impl LoginVerificationMethod {
@@ -4874,6 +4886,7 @@ impl LoginVerificationMethod {
             Self::Jellyfin => "jellyfin",
             Self::Emby => "emby",
             Self::Oidc => "oidc",
+            Self::Plex => "plex",
         }
     }
 
@@ -4883,6 +4896,7 @@ impl LoginVerificationMethod {
             "jellyfin" => Some(Self::Jellyfin),
             "emby" => Some(Self::Emby),
             "oidc" => Some(Self::Oidc),
+            "plex" => Some(Self::Plex),
             _ => None,
         }
     }

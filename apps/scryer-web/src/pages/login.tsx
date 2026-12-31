@@ -1063,12 +1063,15 @@ export default function LoginPage() {
       );
       navigate(redirectTarget, { replace: true });
     } catch (err) {
-      setError(primaryLoginFailureMessage(t, err));
+      if (!beginLoginVerification(err)) {
+        setError(primaryLoginFailureMessage(t, err));
+      }
     } finally {
       setPlexSubmitting(false);
     }
   }, [
     adoptSession,
+    beginLoginVerification,
     navigate,
     persistSession,
     plexConnectionId,

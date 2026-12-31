@@ -770,6 +770,25 @@ impl AppUseCase {
         })
     }
 
+    /// A sign-in enrolls an account's first factor only. An account that has
+    /// one is asked for it, and adds others from the profile.
+    pub(crate) async fn require_no_auth_factor(&self, user_id: &str) -> AppResult<()> {
+        let factors = self.user_auth_factor_status(user_id).await?;
+        if factors.has_mfa {
+            return Err(AppError::validation_refused(
+                crate::SecurityReason::TotpAlreadyEnabled,
+                "TOTP is already enabled",
+            ));
+        }
+        if factors.has_passkey {
+            return Err(AppError::unauthorized_reason(
+                crate::SecurityReason::AuthenticationSessionInvalidated,
+                "the account has a second factor already",
+            ));
+        }
+        Ok(())
+    }
+
     /// [`Self::user_auth_factor_status`] for several users, in one read per
     /// factor. Every listed user has an entry; one with no factors has neither.
     pub async fn users_auth_factor_status(
