@@ -4614,8 +4614,8 @@ impl OAuthRepository for NullOAuthRepository {
         Ok(Vec::new())
     }
 
-    async fn delete_paired_device(&self, _: &str) -> AppResult<bool> {
-        Ok(false)
+    async fn delete_paired_device(&self, _: &str) -> AppResult<Option<String>> {
+        Ok(None)
     }
 
     async fn list_api_keys(&self, _: &str) -> AppResult<Vec<ApiKeyRecord>> {

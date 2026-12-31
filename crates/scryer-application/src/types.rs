@@ -5092,9 +5092,23 @@ pub struct AuthenticatedTokenClaims {
     /// The paired device this session was given to; the session ends when
     /// the device is removed.
     pub paired_device_id: Option<String>,
+    /// The first Unix second at which the token is no longer accepted.
+    /// `None` when no token was sent.
+    pub refused_from: Option<i64>,
 }
 
 impl AuthenticatedTokenClaims {
+    /// When a connection opened with this token ends, in Unix seconds. An
+    /// OAuth client's token is short and renewed while its connection stays:
+    /// the grant is checked again on every operation instead.
+    pub fn connection_ends_at(&self) -> Option<i64> {
+        if self.is_oauth_access_token() {
+            None
+        } else {
+            self.refused_from
+        }
+    }
+
     pub fn is_oauth_access_token(&self) -> bool {
         self.oauth_client_id.is_some() && self.oauth_grant_id.is_some()
     }

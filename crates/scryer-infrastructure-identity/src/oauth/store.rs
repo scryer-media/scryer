@@ -91,15 +91,21 @@ impl OAuthRepository for OAuthStore {
             .collect()
     }
 
-    async fn delete_paired_device(&self, id: &str) -> AppResult<bool> {
-        let rows = SqlRuntime::execute_write(
-            &self.datastore,
-            "delete_paired_device",
-            "DELETE FROM paired_devices WHERE id = {}",
-            vec![SqlArg::Text(id.to_string())],
-        )
-        .await?;
-        Ok(rows > 0)
+    async fn delete_paired_device(&self, id: &str) -> AppResult<Option<String>> {
+        let id = id.to_string();
+        SqlRuntime::run_in_transaction(&self.datastore, "delete_paired_device", move |tx| {
+            let id = id.clone();
+            Box::pin(async move {
+                let row = SqlRuntime::fetch_optional(
+                    SqlExec::Tx(tx),
+                    "DELETE FROM paired_devices WHERE id = {} RETURNING user_id",
+                    &[SqlArg::Text(id)],
+                )
+                .await?;
+                row.map(|row| row.text("user_id")).transpose()
+            })
+        })
+        .await
     }
 
     async fn create_api_key(&self, record: ApiKeyRecord) -> AppResult<ApiKeyRecord> {

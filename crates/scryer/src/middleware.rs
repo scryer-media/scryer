@@ -1472,6 +1472,7 @@ pub(crate) async fn graphql_ws_handler(
     let rate_limit_user_id_for_init = rate_limit_user_id.clone();
     let (explorer_sender, explorer_session) = tokio::sync::watch::channel(None);
     let (user_revocation_sender, user_revocation) = tokio::sync::watch::channel(None);
+    let (session_end_sender, session_end) = tokio::sync::watch::channel(None);
     let auth_runtime_for_init = auth_runtime.clone();
 
     ws.max_message_size(GRAPHQL_MAX_MESSAGE_BYTES)
@@ -1525,6 +1526,7 @@ pub(crate) async fn graphql_ws_handler(
                     let headers_for_init = headers_for_init.clone();
                     let explorer_sender = explorer_sender.clone();
                     let user_revocation_sender = user_revocation_sender.clone();
+                    let session_end_sender = session_end_sender.clone();
                     let auth_runtime = auth_runtime_for_init.clone();
                     let sign_in_failed = sign_in_failed_for_init.clone();
                     async move {
@@ -1554,6 +1556,10 @@ pub(crate) async fn graphql_ws_handler(
                                 return Err(refuse_ws_sign_in(error, &sign_in_failed).await);
                             }
                         };
+                        // Read here: the API explorer below replaces the claims.
+                        let session_ends_at = actor
+                            .as_ref()
+                            .and_then(|actor| actor.token_claims.connection_ends_at());
                         if let Some(value) = value.get(api_explorer::HEADER) {
                             let mode =
                                 api_explorer::AccessMode::parse(value.as_str().unwrap_or(""))
@@ -1600,6 +1606,7 @@ pub(crate) async fn graphql_ws_handler(
                             auth_runtime.watch_user_revocation(&actor.user.id, user_revocation_mark)
                         });
                         user_revocation_sender.send_replace(revocation.clone());
+                        session_end_sender.send_replace(session_ends_at);
                         Ok(graphql_ws_connection_data(
                             connection_epoch,
                             actor,
@@ -1628,6 +1635,9 @@ pub(crate) async fn graphql_ws_handler(
                 // A permission change or deletion of this connection's user
                 // closes only that user's connections the same way.
                 _ = until_connection_user_revoked(user_revocation) => {}
+                // The session this connection was opened with has expired. A
+                // client that renewed its session connects again with it.
+                _ = until_session_ends(session_end, chrono::Utc::now) => {}
                 // Not a refusal: the socket ends without a close code and the
                 // client connects again.
                 _ = sign_in_failed.cancelled() => {}
@@ -1648,6 +1658,32 @@ async fn until_connection_user_revoked(
     match watch {
         Some(watch) => watch.until_revoked().await,
         None => std::future::pending::<()>().await,
+    }
+}
+
+/// How long a connection waits before it reads the clock again. Timers may
+/// stand still while the machine sleeps; the clock does not.
+const SESSION_END_RECHECK: Duration = Duration::from_mins(15);
+
+/// Resolves once `now` reaches the time, in Unix seconds, at which this
+/// connection's session ends. Never resolves before connection_init names a
+/// time, or for a connection without one.
+async fn until_session_ends(
+    mut ends_at: tokio::sync::watch::Receiver<Option<i64>>,
+    now: impl Fn() -> chrono::DateTime<chrono::Utc>,
+) {
+    let ends_at = match ends_at.wait_for(Option::is_some).await {
+        Ok(ends_at) => *ends_at,
+        Err(_) => None,
+    };
+    let Some(ends_at) = ends_at else {
+        return std::future::pending().await;
+    };
+    // The clock is read in whole seconds, rounded down, so this never ends early.
+    while let Ok(left) = u64::try_from(ends_at.saturating_sub(now().timestamp()))
+        && left > 0
+    {
+        tokio::time::sleep(Duration::from_secs(left).min(SESSION_END_RECHECK)).await;
     }
 }
 
@@ -3483,7 +3519,7 @@ async fn resolve_ws_connection_init_actor(
                 "API keys are not supported for WebSocket connections",
             )),
             Some(token) => app
-                .identify_websocket_token_caller(token)
+                .identify_websocket_token_caller(token, auth_enabled)
                 .await
                 .map(|caller| {
                     let actor = ResolvedActor::from(caller);
@@ -3794,6 +3830,67 @@ mod ws_origin_tests {
                 .is_some(),
             "operations on the connection can see the revocation"
         );
+    }
+
+    /// The wall clock of a test whose timers are paused: both move together.
+    fn paused_wall_clock() -> impl Fn() -> chrono::DateTime<chrono::Utc> {
+        let started = tokio::time::Instant::now();
+        move || {
+            chrono::DateTime::UNIX_EPOCH
+                + chrono::Duration::from_std(started.elapsed()).expect("a short test")
+        }
+    }
+
+    const SESSION_SECONDS: i64 = 8 * 60 * 60;
+
+    #[tokio::test(start_paused = true)]
+    async fn a_connection_closes_when_its_session_expires() {
+        use futures_util::FutureExt;
+        let (sender, receiver) = tokio::sync::watch::channel(None);
+        let clock = paused_wall_clock();
+        let mut until_ended = Box::pin(until_session_ends(receiver, paused_wall_clock()));
+        assert!((&mut until_ended).now_or_never().is_none());
+
+        sender.send_replace(Some(SESSION_SECONDS));
+        until_ended.await;
+        assert_eq!(clock().timestamp(), SESSION_SECONDS);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_expired_sessions_connection_closes_and_the_renewed_one_stays() {
+        use futures_util::FutureExt;
+        let session = |refused_from| {
+            scryer_application::AuthenticatedTokenClaims {
+                refused_from: Some(refused_from),
+                ..Default::default()
+            }
+            .connection_ends_at()
+        };
+        let (_old_sender, old) = tokio::sync::watch::channel(session(SESSION_SECONDS));
+        let (_new_sender, new) = tokio::sync::watch::channel(session(2 * SESSION_SECONDS));
+        let mut renewed = Box::pin(until_session_ends(new, paused_wall_clock()));
+
+        until_session_ends(old, paused_wall_clock()).await;
+        assert!((&mut renewed).now_or_never().is_none());
+    }
+
+    /// An OAuth client renews its short token without connecting again.
+    #[tokio::test(start_paused = true)]
+    async fn an_oauth_clients_connection_outlives_its_access_token() {
+        let claims = scryer_application::AuthenticatedTokenClaims {
+            oauth_client_id: Some("client".into()),
+            oauth_grant_id: Some("grant".into()),
+            refused_from: Some(SESSION_SECONDS),
+            ..Default::default()
+        };
+        let (_sender, receiver) = tokio::sync::watch::channel(claims.connection_ends_at());
+
+        tokio::time::timeout(
+            Duration::from_hours(24),
+            until_session_ends(receiver, paused_wall_clock()),
+        )
+        .await
+        .expect_err("the connection stays open");
     }
 
     #[tokio::test]

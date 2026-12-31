@@ -271,7 +271,7 @@ async fn signed_in_user(
         .unwrap()
         .to_string();
     ctx.app
-        .identify_websocket_token_caller(&token)
+        .identify_websocket_token_caller(&token, true)
         .await
         .unwrap()
         .user
@@ -624,7 +624,7 @@ async fn single_sign_on_signs_in_syncs_groups_and_ends_sessions() {
     // The session knows it came from the provider; sign-out sends no hint.
     let session_user = ctx
         .app
-        .identify_websocket_token_caller(&token)
+        .identify_websocket_token_caller(&token, true)
         .await
         .unwrap()
         .user;
@@ -781,7 +781,7 @@ async fn local_session_user(
         .unwrap()
         .to_string();
     ctx.app
-        .identify_websocket_token_caller(&token)
+        .identify_websocket_token_caller(&token, true)
         .await
         .unwrap()
         .user
@@ -1039,7 +1039,7 @@ async fn single_sign_on_does_not_ask_to_replace_a_temporary_password() {
     assert_eq!(payload["passwordChangeRequired"], json!(false), "{login}");
     let caller = ctx
         .app
-        .identify_websocket_token_caller(payload["token"].as_str().unwrap())
+        .identify_websocket_token_caller(payload["token"].as_str().unwrap(), true)
         .await
         .unwrap();
     assert_eq!(caller.user.id, claimer.id);

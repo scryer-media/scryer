@@ -6125,8 +6125,8 @@ pub trait OAuthRepository: Send + Sync {
         &self,
         limit: u64,
     ) -> AppResult<Vec<crate::identity::paired_devices::PairedDeviceRecord>>;
-    /// Removes a device; `false` when there was none.
-    async fn delete_paired_device(&self, id: &str) -> AppResult<bool>;
+    /// Removes a device and answers whose it was; `None` when there was none.
+    async fn delete_paired_device(&self, id: &str) -> AppResult<Option<String>>;
     async fn create_api_key(&self, record: ApiKeyRecord) -> AppResult<ApiKeyRecord>;
     async fn get_api_key_by_lookup_id(&self, lookup_id: &str) -> AppResult<Option<ApiKeyRecord>>;
     async fn list_api_keys(&self, user_id: &str) -> AppResult<Vec<ApiKeyRecord>>;

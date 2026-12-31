@@ -1190,6 +1190,8 @@ impl AppUseCase {
             )
             .await?;
         self.refresh_cached_jwt_signing_key(&user).await?;
+        // The old session has ended, so nothing opened with it stays open.
+        self.close_user_connections(&user.id);
         self.revoke_oauth_refresh_grants_for_user(&actor.id, "password_changed")
             .await?;
         self.emit_configuration_changed_event(

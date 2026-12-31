@@ -493,6 +493,15 @@ impl AppUseCase {
         self.runtime.security.connection_revocation.set(revoker);
     }
 
+    /// Close a user's live connections: a session they were opened with has
+    /// ended. A connection whose session still stands opens again.
+    pub(crate) fn close_user_connections(&self, user_id: &str) {
+        self.runtime
+            .security
+            .connection_revocation
+            .revoke(&[user_id.to_string()]);
+    }
+
     /// Apply one access change under the administrator guard, then close the
     /// live connections of every user it affected. Every change to who holds
     /// what goes through here. A change an actor makes gives nobody a

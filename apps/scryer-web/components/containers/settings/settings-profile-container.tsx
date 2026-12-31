@@ -70,7 +70,9 @@ import {
   useUiSettings,
   uiSettingsInputFromSettings,
 } from "@/lib/context/ui-settings-context";
-import { useAuth, type AuthUser } from "@/lib/hooks/use-auth";
+import { getAuthToken, useAuth, type AuthUser } from "@/lib/hooks/use-auth";
+import { redirectToLogin } from "@/lib/login-redirect";
+import { holdWsReconnects } from "@/lib/graphql/ws-client";
 import type {
   ExternalAccountProvider,
   ExternalAuthRuntimeConnection,
@@ -491,6 +493,10 @@ export function SettingsProfileContainer({ userId, username }: Props) {
     if (!userId || !newPassword || newPassword !== confirmPassword) return;
 
     setSaving(true);
+    // The change ends this page's session on the server; the socket waits for
+    // the one the sign-in below starts.
+    const releaseWsReconnects = holdWsReconnects();
+    const sessionEnded = getAuthToken() !== null;
     try {
       const result = await client
         .mutation(setUserPasswordMutation, {
@@ -514,7 +520,18 @@ export function SettingsProfileContainer({ userId, username }: Props) {
       setAccountKind(result.data?.setUserPassword?.accountKind ?? accountKind);
       const profileUsername = username ?? authUser?.username;
       if (profileUsername) {
-        const refreshed = await login(profileUsername, newPassword);
+        let refreshed: Awaited<ReturnType<typeof login>>;
+        try {
+          refreshed = await login(profileUsername, newPassword, {
+            sessionEnded,
+          });
+        } catch (error) {
+          if (!sessionEnded) throw error;
+          // The password is saved and the old session is over. What is left,
+          // such as a second factor, is asked for by the sign-in page.
+          redirectToLogin();
+          return;
+        }
         setHasPassword(refreshed.user?.hasPassword === true);
         setAccountKind(refreshed.user?.accountKind ?? accountKind);
       }
@@ -528,6 +545,7 @@ export function SettingsProfileContainer({ userId, username }: Props) {
         { level: "ERROR" },
       );
     } finally {
+      releaseWsReconnects();
       setSaving(false);
     }
   }, [

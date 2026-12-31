@@ -39,6 +39,7 @@ export const wsClient = createClient({
   // Resolved on each connection attempt, not at import: modules that import
   // the client must still load where `window` does not exist.
   url: async () => {
+    await signIn.ready();
     // The server matches the proof with the cookie of the handshake, and a new
     // proof comes with a new cookie: it has to be there before the socket
     // opens.
@@ -98,6 +99,15 @@ if (typeof window !== "undefined") {
  */
 export function onWsReconnected(listener: () => void): () => void {
   return liveness.onReconnected(listener);
+}
+
+/**
+ * Keeps the socket from connecting while the page replaces its own session.
+ * Call the returned function when the new session is stored, or when the old
+ * one stays.
+ */
+export function holdWsReconnects(): () => void {
+  return signIn.hold();
 }
 
 export function disposeWsClient() {

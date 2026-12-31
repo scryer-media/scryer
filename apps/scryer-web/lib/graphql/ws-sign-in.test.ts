@@ -57,3 +57,38 @@ test("a token another tab replaced does not end the new session", () => {
   assert.equal(state.signIns, 0);
   assert.equal(signIn.shouldRetry(event), true);
 });
+
+test("a held socket connects once the new session is stored", async () => {
+  const { state, signIn } = harness("old");
+  const releaseFirst = signIn.hold();
+  const releaseSecond = signIn.hold();
+  let connected: string | null = null;
+  const connecting = signIn.ready().then(() => {
+    connected = state.token;
+  });
+
+  releaseFirst();
+  releaseFirst();
+  await Promise.resolve();
+  assert.equal(connected, null);
+
+  state.token = "new";
+  releaseSecond();
+  await connecting;
+  assert.equal(connected, "new");
+  await signIn.ready();
+});
+
+test("a refusal while the session is replaced does not sign out", () => {
+  const { state, signIn } = harness("old");
+  signIn.sending("old");
+  const release = signIn.hold();
+  const event = { code: WS_SIGN_IN_REFUSED_CLOSE_CODE };
+  signIn.closed(event);
+  assert.equal(state.signIns, 0);
+  assert.equal(signIn.shouldRetry(event), true);
+
+  release();
+  signIn.closed({ code: WS_SIGN_IN_REFUSED_CLOSE_CODE });
+  assert.equal(state.signIns, 1);
+});

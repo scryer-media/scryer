@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { backendClient } from "@/lib/graphql/urql-client";
+import { backendClient, withoutSessionToken } from "@/lib/graphql/urql-client";
 import { decodeJwtPayload, isTokenExpired } from "@/lib/utils/jwt";
 import { authRuntimeStateQuery, meQuery } from "@/lib/graphql/queries";
 import { loginMutation } from "@/lib/graphql/mutations";
@@ -32,7 +32,12 @@ export type AuthUser = {
   appPermissions: AppPermission[];
   libraryPermissions: LibraryPermissionGrant[];
 };
-type AuthLoginOptions = { persistSession?: boolean; totpCode?: string | null };
+type AuthLoginOptions = {
+  persistSession?: boolean;
+  totpCode?: string | null;
+  /** The session this browser holds is over; signing in does not send it. */
+  sessionEnded?: boolean;
+};
 type AuthLoginResult = {
   token: string;
   user: AuthUser | null;
@@ -713,14 +718,18 @@ export function useAuth(): AuthState {
   const login = useCallback(
     async (username: string, password: string, options?: AuthLoginOptions) => {
       const { data, error } = await backendClient
-        .mutation(loginMutation, {
-          input: {
-            username,
-            password,
-            totpCode: options?.totpCode ?? null,
-            persistSession: options?.persistSession,
+        .mutation(
+          loginMutation,
+          {
+            input: {
+              username,
+              password,
+              totpCode: options?.totpCode ?? null,
+              persistSession: options?.persistSession,
+            },
           },
-        })
+          options?.sessionEnded ? withoutSessionToken() : undefined,
+        )
         .toPromise();
       if (error || !data?.login) {
         throw error ?? new Error("Login failed");
