@@ -34,6 +34,11 @@ use tracing::debug;
 
 mod oauth_transport;
 pub use oauth_transport::OAuthTransport;
+mod plugin_request_marker;
+pub use plugin_request_marker::{
+    PLUGIN_REQUEST_MARKER_HEADER, PluginRequestMarkerUnavailable, carries_plugin_request_marker,
+    is_plugin_request_marker_header, plugin_request_marker,
+};
 
 /// Publishes when a destination's cooldown window expires.
 ///

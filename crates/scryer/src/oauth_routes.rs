@@ -175,6 +175,13 @@ async fn oauth_authorize_decision_inner(
                 "this host name cannot authorize OAuth clients without a login",
             )));
         }
+        if crate::middleware::request_comes_from_plugin(&headers) {
+            return Err(Box::new(oauth_error(
+                StatusCode::FORBIDDEN,
+                "access_denied",
+                "a plugin cannot authorize OAuth clients without a login",
+            )));
+        }
         OAuthAuthorizerCredential::WithoutLogin
     } else {
         OAuthAuthorizerCredential::Session(bearer_token_from_headers(&headers).ok_or_else(

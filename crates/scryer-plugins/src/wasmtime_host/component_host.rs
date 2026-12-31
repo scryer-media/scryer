@@ -871,7 +871,15 @@ impl ComponentHost {
         let timeout = self.remaining_operation_timeout()?;
         let mut builder = client.request(method, url.clone()).timeout(timeout);
         let merged_cookie = component_merged_cookie(request, extra_headers);
+        // The host marks every plugin request, on every hop, and a plugin
+        // cannot set or remove the mark. A request that cannot be marked is
+        // not sent.
+        let marker = scryer_outbound_http::plugin_request_marker()
+            .map_err(|_| HostHttpErrorKind::Transport)?;
         for header in &request.headers {
+            if scryer_outbound_http::is_plugin_request_marker_header(&header.name) {
+                continue;
+            }
             if extra_headers
                 .iter()
                 .any(|(name, _)| name.eq_ignore_ascii_case(&header.name))
@@ -881,6 +889,9 @@ impl ComponentHost {
             builder = builder.header(&header.name, &header.value);
         }
         for (name, value) in extra_headers {
+            if scryer_outbound_http::is_plugin_request_marker_header(name) {
+                continue;
+            }
             if name.eq_ignore_ascii_case("cookie") {
                 if let Some(cookie) = merged_cookie.as_deref() {
                     builder = builder.header(name, cookie);
@@ -889,6 +900,7 @@ impl ComponentHost {
                 builder = builder.header(name, value);
             }
         }
+        builder = builder.header(scryer_outbound_http::PLUGIN_REQUEST_MARKER_HEADER, marker);
         match request.body.clone() {
             None => {}
             Some(HttpBody::Whole(bytes)) => builder = builder.body(bytes),
@@ -3548,6 +3560,58 @@ mod tests {
                 tunnel_mtu: None,
                 tunnel_keepalive_seconds: None,
             },
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn component_http_replaces_a_mark_the_plugin_set_with_its_own() {
+        use wiremock::matchers::method;
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let origin = MockServer::start().await;
+        Mock::given(method("GET"))
+            .respond_with(ResponseTemplate::new(200))
+            .mount(&origin)
+            .await;
+        let host = ComponentHost::for_indexer(
+            BTreeMap::new(),
+            vec!["127.0.0.1".to_string()],
+            None,
+            Duration::from_secs(30),
+            Some(1024 * 1024),
+        )
+        .expect("component host");
+
+        for headers in [
+            Vec::new(),
+            vec![Header {
+                name: "X-Plugin-Request".to_string(),
+                value: "set-by-plugin".to_string(),
+            }],
+        ] {
+            host.http(HttpRequest {
+                method: "GET".to_string(),
+                url: format!("{}/feed", origin.uri()),
+                headers,
+                body: Vec::new(),
+            })
+            .await
+            .expect("the request is sent");
+        }
+
+        let requests = origin.received_requests().await.expect("recorded requests");
+        assert_eq!(requests.len(), 2);
+        for request in &requests {
+            let marks = request
+                .headers
+                .get_all(scryer_outbound_http::PLUGIN_REQUEST_MARKER_HEADER)
+                .iter()
+                .map(|value| value.to_str().expect("text"))
+                .collect::<Vec<_>>();
+            assert_eq!(
+                marks,
+                [scryer_outbound_http::plugin_request_marker().expect("marker")]
+            );
         }
     }
 

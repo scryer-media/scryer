@@ -1792,8 +1792,15 @@ fn execute_single_request_with_extra_headers(
     let merged_cookie =
         solved_cookie.and_then(|solved| merge_cookie_headers(original_cookie, solved));
 
-    let mut headers = Vec::with_capacity(request.headers.len() + extra_headers.len());
+    // The host marks every plugin request, on every hop, and a plugin cannot
+    // set or remove the mark. A request that cannot be marked is not sent.
+    let marker = scryer_outbound_http::plugin_request_marker()
+        .map_err(|error| HostHttpError::new(HostHttpErrorKind::Transport, error.to_string()))?;
+    let mut headers = Vec::with_capacity(request.headers.len() + extra_headers.len() + 1);
     for (name, value) in &request.headers {
+        if scryer_outbound_http::is_plugin_request_marker_header(name) {
+            continue;
+        }
         // Solver-session headers replace matching plugin headers, except Cookie:
         // preserve unrelated indexer cookies and overlay solved cookie names.
         if extra_headers
@@ -1805,6 +1812,9 @@ fn execute_single_request_with_extra_headers(
         headers.push((name.as_str(), value.as_str()));
     }
     for (name, value) in extra_headers {
+        if scryer_outbound_http::is_plugin_request_marker_header(name) {
+            continue;
+        }
         if name.eq_ignore_ascii_case("cookie") {
             if let Some(value) = merged_cookie.as_deref() {
                 headers.push((name.as_str(), value));
@@ -1813,6 +1823,7 @@ fn execute_single_request_with_extra_headers(
             headers.push((name.as_str(), value.as_str()));
         }
     }
+    headers.push((scryer_outbound_http::PLUGIN_REQUEST_MARKER_HEADER, marker));
 
     // Only indexer adapters give their host a destination cooldown key, and it
     // is the key the upstream scheduler admits against, so their requests obey
@@ -2618,6 +2629,7 @@ mod tests {
                                     "X-MediaBrowser-Token".into(),
                                     "fixture-mediabrowser-token".into(),
                                 ),
+                                ("X-Plugin-Request".into(), "set-by-plugin".into()),
                                 ("Accept".into(), "application/rss+xml".into()),
                             ]),
                         },
@@ -2665,6 +2677,19 @@ mod tests {
             assert!(!feed_requests[0].headers.contains_key(header), "{header}");
         }
         assert_eq!(feed_requests[0].headers["accept"], "application/rss+xml");
+        for request in origin_requests.iter().chain(&feed_requests) {
+            let marks = request
+                .headers
+                .get_all(scryer_outbound_http::PLUGIN_REQUEST_MARKER_HEADER)
+                .iter()
+                .map(|value| value.to_str().unwrap())
+                .collect::<Vec<_>>();
+            assert_eq!(
+                marks,
+                [scryer_outbound_http::plugin_request_marker().unwrap()],
+                "every hop carries the host's mark and not the plugin's"
+            );
+        }
     }
 
     #[tokio::test]

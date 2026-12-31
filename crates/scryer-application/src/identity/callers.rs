@@ -36,6 +36,9 @@ pub struct CallerRequestFacts {
     /// The request came from the screen of the app that runs this instance
     /// and carried the secret that app shares with its server.
     pub device_session: bool,
+    /// A plugin of this instance sent the request. It is never let in
+    /// without a credential, whatever the other facts say.
+    pub from_plugin: bool,
 }
 
 /// A caller identified from a credential, with today's permissions.
@@ -264,6 +267,9 @@ impl AppUseCase {
         &self,
         facts: CallerRequestFacts,
     ) -> AppResult<Option<IdentifiedCaller>> {
+        if facts.from_plugin {
+            return Ok(None);
+        }
         let (user, token_claims, authentication) = if facts.device_session {
             // The owner of the device at its own screen: nothing to type, so
             // no sign-in and no second factor.

@@ -7,6 +7,7 @@ const LOGIN_REQUIRED: CallerRequestFacts = CallerRequestFacts {
     host_allows_access_without_login: false,
     trusted_local_address: false,
     device_session: false,
+    from_plugin: false,
 };
 
 /// How many times the account and its permissions were read from the stores.
