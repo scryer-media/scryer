@@ -285,7 +285,7 @@ mod seeding_gate;
 mod seeding_profiles;
 #[cfg(unit_test_group = "9")]
 mod series_metadata;
-#[cfg(unit_test_group = "6")]
+#[cfg(unit_test_group = "8")]
 mod series_title_hydration;
 #[cfg(unit_test_group = "7")]
 mod service_runs;
