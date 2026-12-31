@@ -2112,10 +2112,9 @@ impl AppUseCase {
                         arr_run_id.as_deref(), request.started_at, cancel_token.as_ref(),
                     ).await {
                     Ok(report) if report.has_failures() => Some(format!(
-                        "Imported monitoring state had failures ({} entries failed, {} chunks unprocessed{}{}). Failed or interrupted items will not be retried.",
+                        "Imported monitoring state had failures ({} entries failed, {} chunks unprocessed{}). Failed or interrupted items will not be retried.",
                         report.failed_entries, report.unprocessed_chunks,
                         if report.cleanup_failed { "; snapshot cleanup failed" } else { "" },
-                        if report.record_failed { "; the import was not recorded and the next one will set monitoring again" } else { "" },
                     )),
                     Err(_) => Some("Imported monitoring state could not be consumed; no monitoring changes were attempted.".to_string()),
                     Ok(_) => None,

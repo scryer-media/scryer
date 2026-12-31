@@ -7,17 +7,11 @@ pub(crate) struct MonitorSnapshotApplyReport {
     /// Chunks not enumerated; entry counts are unknowable when reading fails.
     pub(crate) unprocessed_chunks: u64,
     pub(crate) cleanup_failed: bool,
-    /// The import was applied but could not be recorded, so the next one will
-    /// not know that this library's monitoring is Scryer's now.
-    pub(crate) record_failed: bool,
 }
 
 impl MonitorSnapshotApplyReport {
     pub(crate) fn has_failures(&self) -> bool {
-        self.failed_entries > 0
-            || self.unprocessed_chunks > 0
-            || self.cleanup_failed
-            || self.record_failed
+        self.failed_entries > 0 || self.unprocessed_chunks > 0 || self.cleanup_failed
     }
 }
 /// Per-title `TitleUpdated` activity events one monitor apply may emit. Beyond
@@ -460,9 +454,20 @@ impl MonitorSnapshotEntry {
         .filter(|title| !title.is_empty())
     }
 
+    /// The ids that can name the entry's title, the deciding one first.
+    fn match_ids(&self) -> impl Iterator<Item = (ExternalIdProvider, &str)> {
+        let primary = match self {
+            Self::Movie(_) => ExternalIdProvider::Tmdb,
+            Self::Series(_) => ExternalIdProvider::Tvdb,
+        };
+        let primary = self.primary_id().map(|id| (primary, id));
+        let imdb = self.imdb_id().map(|id| (ExternalIdProvider::Imdb, id));
+        primary.into_iter().chain(imdb)
+    }
+
     /// The ids a title can be created with. Empty when the entry carries none a
     /// catalogue could answer, so such an entry never becomes a title.
-    fn creation_ids(&self) -> Vec<ExternalId> {
+    fn creation_ids(&self) -> Vec<ExternalIdHint> {
         let numbered = |value: Option<&str>| {
             value
                 .and_then(|value| value.trim().parse::<i64>().ok())
@@ -472,18 +477,27 @@ impl MonitorSnapshotEntry {
         let mut ids = Vec::new();
         match self {
             Self::Movie(entry) => {
-                if let Some(id) = numbered(entry.tmdb_id.as_deref()) {
-                    ids.push(ExternalId::new("tmdb", id));
+                if let Some(value) = numbered(entry.tmdb_id.as_deref()) {
+                    ids.push(ExternalIdHint {
+                        provider: ExternalIdProvider::Tmdb,
+                        value,
+                    });
                 }
                 if let Some(id) = entry.imdb_id.as_deref().map(str::trim)
                     && numbered(id.strip_prefix("tt")).is_some()
                 {
-                    ids.push(ExternalId::new("imdb", id));
+                    ids.push(ExternalIdHint {
+                        provider: ExternalIdProvider::Imdb,
+                        value: id.to_string(),
+                    });
                 }
             }
             Self::Series(entry) => {
-                if let Some(id) = numbered(entry.tvdb_id.as_deref()) {
-                    ids.push(ExternalId::new("tvdb", id));
+                if let Some(value) = numbered(entry.tvdb_id.as_deref()) {
+                    ids.push(ExternalIdHint {
+                        provider: ExternalIdProvider::Tvdb,
+                        value,
+                    });
                 }
             }
         }
@@ -491,7 +505,7 @@ impl MonitorSnapshotEntry {
     }
 
     /// The name a created title carries until its metadata arrives.
-    fn creation_name(&self, ids: &[ExternalId]) -> String {
+    fn creation_name(&self, ids: &[ExternalIdHint]) -> String {
         self.arr_title()
             .or_else(|| {
                 self.folder()?
@@ -500,7 +514,10 @@ impl MonitorSnapshotEntry {
                     .find(|component| !component.is_empty())
             })
             .map(str::to_string)
-            .or_else(|| ids.first().map(|id| format!("{} {}", id.source, id.value)))
+            .or_else(|| {
+                ids.first()
+                    .map(|id| format!("{} {}", id.provider.as_str(), id.value))
+            })
             .unwrap_or_default()
     }
 }
@@ -567,19 +584,22 @@ enum SnapshotTitleMatch {
 /// The library's titles by the ids Arr knows them by.
 #[derive(Default)]
 struct MonitorSnapshotTitleIndex {
-    primary: HashMap<String, SnapshotTitleMatch>,
-    imdb: HashMap<String, SnapshotTitleMatch>,
-    /// Titles whose monitoring is Scryer's, not the import's. Empty unless an
-    /// earlier import was applied to the library.
-    keep_monitoring: HashSet<String>,
+    by_provider: HashMap<ExternalIdProvider, HashMap<String, SnapshotTitleMatch>>,
+    /// Titles that were in Scryer before the import began. Their monitoring is
+    /// not the import's to change.
+    already_in_scryer: HashSet<String>,
 }
 
 impl MonitorSnapshotTitleIndex {
-    fn insert(map: &mut HashMap<String, SnapshotTitleMatch>, key: Option<&str>, title_id: &str) {
-        let Some(key) = key.map(str::trim).filter(|key| !key.is_empty()) else {
+    fn insert(&mut self, provider: ExternalIdProvider, id: &str, title_id: &str) {
+        let id = id.trim();
+        if id.is_empty() {
             return;
-        };
-        map.entry(key.to_string())
+        }
+        self.by_provider
+            .entry(provider)
+            .or_default()
+            .entry(id.to_string())
             .and_modify(|found| {
                 if *found != SnapshotTitleMatch::Unique(title_id.to_string()) {
                     *found = SnapshotTitleMatch::Ambiguous;
@@ -588,8 +608,12 @@ impl MonitorSnapshotTitleIndex {
             .or_insert_with(|| SnapshotTitleMatch::Unique(title_id.to_string()));
     }
 
-    fn lookup(map: &HashMap<String, SnapshotTitleMatch>, key: Option<&str>) -> SnapshotTitleMatch {
-        match key.and_then(|key| map.get(key.trim())) {
+    fn lookup(&self, provider: ExternalIdProvider, id: &str) -> SnapshotTitleMatch {
+        match self
+            .by_provider
+            .get(&provider)
+            .and_then(|titles| titles.get(id.trim()))
+        {
             Some(SnapshotTitleMatch::Unique(title_id)) => {
                 SnapshotTitleMatch::Unique(title_id.clone())
             }
@@ -598,29 +622,25 @@ impl MonitorSnapshotTitleIndex {
         }
     }
 
-    /// The primary id decides when it names one title; otherwise the IMDb id
-    /// may. An entry either id finds several titles for is never missing.
+    /// The first id that names one title decides. An entry any id finds several
+    /// titles for is never missing.
     fn find(&self, entry: &MonitorSnapshotEntry) -> SnapshotTitleMatch {
-        let primary = Self::lookup(&self.primary, entry.primary_id());
-        if let SnapshotTitleMatch::Unique(_) = primary {
-            return primary;
+        let mut found = SnapshotTitleMatch::Missing;
+        for (provider, id) in entry.match_ids() {
+            match self.lookup(provider, id) {
+                unique @ SnapshotTitleMatch::Unique(_) => return unique,
+                SnapshotTitleMatch::Ambiguous => found = SnapshotTitleMatch::Ambiguous,
+                SnapshotTitleMatch::Missing => {}
+            }
         }
-        match Self::lookup(&self.imdb, entry.imdb_id()) {
-            SnapshotTitleMatch::Missing => primary,
-            found @ (SnapshotTitleMatch::Unique(_) | SnapshotTitleMatch::Ambiguous) => found,
-        }
+        found
     }
 
     /// Adds a title the import created, so a later entry for it matches. Only
     /// the ids it was created with count: a placeholder id names no title.
     fn remember(&mut self, entry: &MonitorSnapshotEntry, title_id: &str) {
         for id in entry.creation_ids() {
-            let map = if entry.imdb_id().map(str::trim) == Some(id.value.as_str()) {
-                &mut self.imdb
-            } else {
-                &mut self.primary
-            };
-            Self::insert(map, Some(&id.value), title_id);
+            self.insert(id.provider, &id.value, title_id);
         }
     }
 }
@@ -629,7 +649,6 @@ impl MonitorSnapshotTitleIndex {
 struct MonitorSnapshotAddedTitle {
     line: MonitorSnapshotLine,
     title_id: String,
-    created: bool,
 }
 
 /// One library's apply. `pending` never holds more than one creation batch and
@@ -641,13 +660,8 @@ struct MonitorSnapshotApply<'a> {
     session_id: &'a str,
     cancel_token: Option<&'a tokio_util::sync::CancellationToken>,
     index: MonitorSnapshotTitleIndex,
-    /// When the scan this import belongs to started.
-    scan_started_at: DateTime<Utc>,
-    /// An earlier import was applied to the library. Titles older than the scan
-    /// then keep the monitoring they have in Scryer.
-    applied_before: bool,
-    /// Entries whose monitoring reached their title.
-    applied: usize,
+    /// When the import began. A title older than this was already in Scryer.
+    began_at: DateTime<Utc>,
     pending: Vec<MonitorSnapshotLine>,
     emitted: usize,
     unannounced: Vec<String>,
@@ -659,8 +673,8 @@ impl MonitorSnapshotApply<'_> {
         crate::library::library::library_scan_cancel_requested(self.cancel_token)
     }
 
-    fn keeps_monitoring(&self, title: &Title) -> bool {
-        self.applied_before && title.created_at < self.scan_started_at
+    fn already_in_scryer(&self, title: &Title) -> bool {
+        title.created_at < self.began_at
     }
 
     fn entry_failed(
@@ -695,23 +709,21 @@ impl AppUseCase {
                 crate::TitleListProjection::without_canonical_tags(),
             )
             .await?;
-        let definition = crate::facet_definition(apply.facet);
+        let providers: &[ExternalIdProvider] = match crate::facet_definition(apply.facet)
+            .metadata_entity
+        {
+            crate::MetadataEntity::Movie => &[ExternalIdProvider::Tmdb, ExternalIdProvider::Imdb],
+            crate::MetadataEntity::Series => &[ExternalIdProvider::Tvdb],
+        };
         let mut index = MonitorSnapshotTitleIndex::default();
         for title in &titles {
-            if apply.keeps_monitoring(title) {
-                index.keep_monitoring.insert(title.id.clone());
+            if apply.already_in_scryer(title) {
+                index.already_in_scryer.insert(title.id.clone());
             }
-            MonitorSnapshotTitleIndex::insert(
-                &mut index.primary,
-                title_external_id_value(title, definition.primary_id_source.as_str()).as_deref(),
-                &title.id,
-            );
-            if definition.metadata_entity == crate::MetadataEntity::Movie {
-                MonitorSnapshotTitleIndex::insert(
-                    &mut index.imdb,
-                    title_external_id_value(title, "imdb").as_deref(),
-                    &title.id,
-                );
+            for provider in providers {
+                if let Some(id) = title_external_id_value(title, provider.as_str()) {
+                    index.insert(*provider, &id, &title.id);
+                }
             }
         }
         Ok(index)
@@ -778,7 +790,8 @@ impl AppUseCase {
     }
 
     /// Applies one line to the title it matches, or queues it for creation when
-    /// the library has no such title.
+    /// the library has no such title. A title that was already in Scryer keeps
+    /// its monitoring.
     async fn apply_monitor_snapshot_line(
         &self,
         apply: &mut MonitorSnapshotApply<'_>,
@@ -796,7 +809,7 @@ impl AppUseCase {
         let creatable = !entry.creation_ids().is_empty();
         match apply.index.find(&entry) {
             SnapshotTitleMatch::Unique(title_id)
-                if apply.index.keep_monitoring.contains(&title_id) => {}
+                if apply.index.already_in_scryer.contains(&title_id) => {}
             SnapshotTitleMatch::Unique(title_id) => {
                 if let Err(failure) = self
                     .apply_monitor_snapshot_entry(apply, &title_id, &entry)
@@ -824,13 +837,30 @@ impl AppUseCase {
         }
     }
 
-    /// Applies one entry's monitoring to a title of the library.
+    /// Applies one entry's monitoring to a title the import brought in. A series
+    /// without metadata may have no seasons and episodes yet, so its entry is
+    /// first kept for the hydration that makes them.
+    ///
+    /// A series is read, kept and written under its hydration lock: a hydration
+    /// is either done, and the episodes are here, or starts later and finds the
+    /// kept entry. Nothing below takes that lock or hydrates. Dropped partway,
+    /// it leaves at most a kept entry for a title that is not monitored yet.
     async fn apply_monitor_snapshot_entry(
         &self,
         apply: &mut MonitorSnapshotApply<'_>,
         title_id: &str,
         entry: &MonitorSnapshotEntry,
-    ) -> Result<Title, MonitorSnapshotFailure> {
+    ) -> Result<(), MonitorSnapshotFailure> {
+        let hydration_lock = match entry {
+            MonitorSnapshotEntry::Movie(_) => None,
+            MonitorSnapshotEntry::Series(_) => Some(
+                self.runtime
+                    .catalog
+                    .title_hydration_locks
+                    .acquire(title_id)
+                    .await,
+            ),
+        };
         // Re-read monitoring so repeated entries see earlier successful writes.
         let mut title = self
             .services
@@ -850,6 +880,13 @@ impl AppUseCase {
         let mut persisted_change = false;
         let result = async {
             if let MonitorSnapshotEntry::Series(series) = entry {
+                if title.metadata_fetched_at.is_none() {
+                    self.keep_series_monitoring_for_hydration(&title, series)
+                        .await
+                        .map_err(MonitorSnapshotFailure::at(
+                            MonitorSnapshotStep::KeepForHydration,
+                        ))?;
+                }
                 self.apply_series_monitor_snapshot_entry(&title, series, &mut persisted_change)
                     .await
                     .map_err(MonitorSnapshotFailure::at(
@@ -861,6 +898,7 @@ impl AppUseCase {
                 .map_err(MonitorSnapshotFailure::at(MonitorSnapshotStep::ApplyTitle))
         }
         .await;
+        drop(hydration_lock);
         // Publish after all follow-ups, including successful writes in a
         // partially failed entry. Consumed snapshots cannot repair these later.
         if persisted_change {
@@ -873,10 +911,7 @@ impl AppUseCase {
             self.runtime.acquisition.target_cache.mark_title(&title.id);
             self.runtime.acquisition.acquisition_wake.notify_one();
         }
-        result.map(|()| {
-            apply.applied += 1;
-            title
-        })
+        result
     }
 
     /// Adds the queued entries' titles through the add-title use case, fetches
@@ -915,14 +950,13 @@ impl AppUseCase {
             {
                 Ok(outcome) => {
                     apply.index.remember(&line.entry, &outcome.title.id);
-                    if outcome.reused_existing_title && apply.keeps_monitoring(&outcome.title) {
-                        apply.index.keep_monitoring.insert(outcome.title.id);
+                    if outcome.reused_existing_title && apply.already_in_scryer(&outcome.title) {
+                        apply.index.already_in_scryer.insert(outcome.title.id);
                         continue;
                     }
                     added.push(MonitorSnapshotAddedTitle {
                         line,
                         title_id: outcome.title.id.clone(),
-                        created: !outcome.reused_existing_title,
                     });
                     if outcome.title.metadata_fetched_at.is_none() {
                         targets.insert(
@@ -979,26 +1013,15 @@ impl AppUseCase {
         added: &MonitorSnapshotAddedTitle,
         refused: Option<HydrationFailure>,
     ) -> Result<(), MonitorSnapshotFailure> {
-        let title = self
-            .apply_monitor_snapshot_entry(apply, &added.title_id, &added.line.entry)
+        self.apply_monitor_snapshot_entry(apply, &added.title_id, &added.line.entry)
             .await?;
-        if let Some(refused) = refused {
-            return Err(MonitorSnapshotFailure {
+        match refused {
+            Some(refused) => Err(MonitorSnapshotFailure {
                 step: MonitorSnapshotStep::HydrateTitle,
                 error: refused.into_app_error(),
-            });
+            }),
+            None => Ok(()),
         }
-        if added.created
-            && title.metadata_fetched_at.is_none()
-            && let MonitorSnapshotEntry::Series(entry) = &added.line.entry
-        {
-            self.keep_series_monitoring_for_hydration(&title, entry)
-                .await
-                .map_err(MonitorSnapshotFailure::at(
-                    MonitorSnapshotStep::KeepForHydration,
-                ))?;
-        }
-        Ok(())
     }
 
     /// Adds one entry's title to the library and records Arr's folder for it.
@@ -1009,7 +1032,7 @@ impl AppUseCase {
         library: Option<&Library>,
         entry: &MonitorSnapshotEntry,
     ) -> AppResult<AddTitleOutcome> {
-        let external_ids = entry.creation_ids();
+        let ids = entry.creation_ids();
         let folder = library.zip(entry.folder()).and_then(|(library, folder)| {
             library_root_id_containing_path(library, folder).map(|root_id| (root_id, folder))
         });
@@ -1017,10 +1040,13 @@ impl AppUseCase {
             .add_title_with_outcome_in_library(
                 apply.actor,
                 NewTitle {
-                    name: entry.creation_name(&external_ids),
+                    name: entry.creation_name(&ids),
                     facet: apply.facet.clone(),
                     monitored: false,
-                    external_ids,
+                    external_ids: ids
+                        .into_iter()
+                        .map(|id| ExternalId::new(id.provider.as_str(), id.value))
+                        .collect(),
                     root_folder_id: folder.as_ref().map(|(root_id, _)| root_id.clone()),
                     ..Default::default()
                 },
@@ -1048,8 +1074,8 @@ impl AppUseCase {
 }
 
 impl AppUseCase {
-    /// Keeps a created series' monitoring until its first hydration has made
-    /// its seasons and episodes.
+    /// Keeps a series' monitoring until a hydration has made its seasons and
+    /// episodes. The caller holds the title's hydration lock.
     async fn keep_series_monitoring_for_hydration(
         &self,
         title: &Title,
@@ -1058,6 +1084,9 @@ impl AppUseCase {
         let payload_ndjson = scryer_codec::json::to_string(entry).map_err(|error| {
             AppError::Repository(format!("series monitoring could not be stored: {error}"))
         })?;
+        let mut any_kept = self.runtime.imports.kept_series_monitoring.lock().await;
+        // Unknown until the write is through, also when this is dropped partway.
+        *any_kept = None;
         self.services
             .workflow
             .external_import_monitor_snapshots
@@ -1070,26 +1099,64 @@ impl AppUseCase {
                 created_at: self.runtime.environment.now().to_rfc3339(),
             })
             .await?;
-        // Background hydration may have finished between the read of `title`
-        // and the write above, and then nothing else would come for it.
-        if let Some(current) = self.services.catalog.titles.get_by_id(&title.id).await?
-            && current.metadata_fetched_at.is_some()
-        {
-            self.apply_kept_series_monitoring(&current).await;
-        }
+        *any_kept = Some(true);
         Ok(())
     }
 
-    /// Applies the monitoring an import kept for a series that has just got its
-    /// episodes. One indexed read for a series no import left anything for.
-    async fn apply_kept_series_monitoring(&self, title: &Title) {
-        if let Err(error) = self.try_apply_kept_series_monitoring(title).await {
-            warn!(title_id = %title.id, error = %error,
-                "failed to apply the season and episode monitoring kept by an import");
+    /// Whether an import still keeps monitoring for any series. Answered from
+    /// memory once known, so an instance without any reads nothing per series.
+    async fn any_kept_series_monitoring(&self) -> AppResult<bool> {
+        let mut any_kept = self.runtime.imports.kept_series_monitoring.lock().await;
+        if let Some(any_kept) = *any_kept {
+            return Ok(any_kept);
+        }
+        let found = self
+            .services
+            .workflow
+            .external_import_monitor_snapshots
+            .has_external_import_monitor_snapshot_session_prefix(
+                crate::types::EXTERNAL_IMPORT_MONITOR_TITLE_SESSION_PREFIX,
+            )
+            .await?;
+        *any_kept = Some(found);
+        Ok(found)
+    }
+
+    /// Removes the monitoring imports kept for titles that are gone.
+    pub(crate) async fn delete_kept_series_monitoring_without_title(&self) -> AppResult<()> {
+        if !self.any_kept_series_monitoring().await? {
+            return Ok(());
+        }
+        self.services
+            .workflow
+            .external_import_monitor_snapshots
+            .delete_external_import_monitor_snapshot_chunks_without_title(
+                crate::types::EXTERNAL_IMPORT_MONITOR_TITLE_SESSION_PREFIX,
+            )
+            .await?;
+        *self.runtime.imports.kept_series_monitoring.lock().await = None;
+        Ok(())
+    }
+
+    /// Applies the monitoring an import kept for a series whose metadata was
+    /// just stored, and answers whether nothing is left to retry. On a failure
+    /// the entry stays for the next hydration. The caller holds the title's
+    /// hydration lock.
+    async fn apply_kept_series_monitoring(&self, title: &Title) -> bool {
+        match self.try_apply_kept_series_monitoring(title).await {
+            Ok(()) => true,
+            Err(error) => {
+                warn!(title_id = %title.id, error = %error,
+                    "failed to apply the season and episode monitoring kept by an import; the next hydration tries again");
+                false
+            }
         }
     }
 
     async fn try_apply_kept_series_monitoring(&self, title: &Title) -> AppResult<()> {
+        if !self.any_kept_series_monitoring().await? {
+            return Ok(());
+        }
         let snapshots = &self.services.workflow.external_import_monitor_snapshots;
         let session_id = crate::types::external_import_monitor_title_session_id(&title.id);
         let Some(chunk) = snapshots
@@ -1108,23 +1175,37 @@ impl AppUseCase {
         let entry: ExternalImportMonitorSeriesEntry =
             parse_external_import_monitor_snapshot_line(&chunk.payload_ndjson)?;
         // A title rematched before its first hydration is another series now.
-        let same_series = title_external_id_value(title, "tvdb").as_deref()
+        let same_series = title_external_id_value(title, ExternalIdProvider::Tvdb.as_str())
+            .as_deref()
             == entry.tvdb_id.as_deref().map(str::trim);
-        let mut persisted_change = false;
-        let applied = if same_series {
-            self.apply_series_monitor_snapshot_entry(title, &entry, &mut persisted_change)
-                .await
-        } else {
-            Ok(())
-        };
-        if persisted_change {
-            self.runtime.acquisition.target_cache.mark_title(&title.id);
-            self.runtime.acquisition.acquisition_wake.notify_one();
+        if same_series {
+            // A hydration can store the metadata and fail to write the episodes.
+            if !entry.episodes.is_empty()
+                && self
+                    .services
+                    .catalog
+                    .shows
+                    .list_episodes_for_title(&title.id)
+                    .await?
+                    .is_empty()
+            {
+                return Ok(());
+            }
+            let mut persisted_change = false;
+            let applied = self
+                .apply_series_monitor_snapshot_entry(title, &entry, &mut persisted_change)
+                .await;
+            if persisted_change {
+                self.runtime.acquisition.target_cache.mark_title(&title.id);
+                self.runtime.acquisition.acquisition_wake.notify_one();
+            }
+            applied?;
         }
-        applied?;
         snapshots
             .delete_external_import_monitor_snapshot_chunks(&session_id, title.facet.clone())
-            .await
+            .await?;
+        *self.runtime.imports.kept_series_monitoring.lock().await = None;
+        Ok(())
     }
 }
 impl AppUseCase {
@@ -1298,60 +1379,18 @@ impl AppUseCase {
             facet,
             library_id,
             None,
-            // A scan that started after every title was added.
+            // The staged time alone says when the import began.
             DateTime::<Utc>::MAX_UTC,
             None,
         )
         .await
     }
 
-    /// When an Arr import was last applied to this library in full.
-    async fn external_import_monitoring_applied_at(
-        &self,
-        library_id: &str,
-    ) -> AppResult<Option<DateTime<Utc>>> {
-        let Some(stored) = self
-            .services
-            .config
-            .settings
-            .get_setting_json_explicit(
-                crate::settings::keys::SETTINGS_SCOPE_SYSTEM,
-                crate::settings::keys::EXTERNAL_IMPORT_MONITORING_APPLIED_AT_KEY,
-                Some(library_id.to_string()),
-            )
-            .await?
-        else {
-            return Ok(None);
-        };
-        scryer_codec::json::from_str(&stored).map_err(|error| {
-            AppError::Repository(format!(
-                "the library's import record is unreadable ({:?})",
-                error.kind()
-            ))
-        })
-    }
-
-    async fn record_external_import_monitoring_applied(&self, library_id: &str) -> AppResult<()> {
-        let value = scryer_codec::json::to_string(&self.runtime.environment.now())
-            .map_err(|error| AppError::Repository(error.to_string()))?;
-        self.services
-            .config
-            .settings
-            .upsert_setting_json(
-                crate::settings::keys::SETTINGS_SCOPE_SYSTEM,
-                crate::settings::keys::EXTERNAL_IMPORT_MONITORING_APPLIED_AT_KEY,
-                Some(library_id.to_string()),
-                value,
-                "system",
-                None,
-            )
-            .await
-    }
-
     /// `actor` started the scan at `scan_started_at`; titles the snapshot adds
-    /// are added as them. The first import sets the monitoring of every title
-    /// it names. Once one was applied, a later import only sets it for titles
-    /// added since the scan started.
+    /// are added as them. Monitoring is only set on titles the import brings
+    /// in: those its scan created and those added here. A title that was in
+    /// Scryer when the import began, which is when its snapshot was staged,
+    /// keeps the monitoring it has.
     pub(crate) async fn consume_external_import_monitor_snapshot_after_scan(
         &self,
         actor: &User,
@@ -1361,7 +1400,13 @@ impl AppUseCase {
         scan_started_at: DateTime<Utc>,
         cancel_token: Option<&tokio_util::sync::CancellationToken>,
     ) -> AppResult<MonitorSnapshotApplyReport> {
-        let _apply_guard = self.acquire_external_import_apply_guard().await;
+        // Canceled while waiting, the snapshot stays for the next scan.
+        let Some(_apply_guard) = self
+            .acquire_external_import_apply_guard_unless_canceled(cancel_token)
+            .await
+        else {
+            return Ok(MonitorSnapshotApplyReport::default());
+        };
         if self
             .pending_arr_file_snapshot_run(library_id, facet)
             .await?
@@ -1374,15 +1419,15 @@ impl AppUseCase {
         {
             return Ok(MonitorSnapshotApplyReport::default());
         }
-        // Read before the claim: without it nothing may be overwritten, and the
-        // snapshot stays for the next scan.
-        let applied_before = self
-            .external_import_monitoring_applied_at(library_id)
-            .await?
-            .is_some();
         let repo = &self.services.workflow.external_import_monitor_snapshots;
         let apply_session_id =
             crate::external_import_monitor_apply_session_id_for_library(library_id);
+        // Read before the claim, so a failure leaves the snapshot for the next
+        // scan. A staged time that cannot be read leaves the scan's start.
+        let began_at = repo
+            .earliest_external_import_monitor_snapshot_chunk_time(&apply_session_id, facet.clone())
+            .await?
+            .map_or(scan_started_at, |staged_at| staged_at.min(scan_started_at));
         // Hex encoding keeps library IDs literal in the repository's LIKE-prefix cleanup.
         let library_key: String = library_id
             .trim()
@@ -1434,32 +1479,17 @@ impl AppUseCase {
             session_id: &consumed_session_id,
             cancel_token,
             index: MonitorSnapshotTitleIndex::default(),
-            scan_started_at,
-            applied_before,
-            applied: 0,
+            began_at,
             pending: Vec::new(),
             emitted: 0,
             unannounced: Vec::new(),
             report: &mut report,
         };
         let outcome = self.apply_monitor_snapshot_chunks(&mut apply).await;
-        let applied = apply.applied;
         if let Err(error) = outcome {
             warn!(library_id, facet = facet.as_str(), attempt = %consumed_session_id,
                 operation = "enumerate", unprocessed_chunks = report.unprocessed_chunks,
                 error = %error, "could not finish reading consumed migration monitoring snapshot");
-        }
-        // An import that stopped partway is not recorded, so the next one still
-        // reaches the titles this one did not.
-        if applied > 0
-            && report.unprocessed_chunks == 0
-            && let Err(error) = self
-                .record_external_import_monitoring_applied(library_id)
-                .await
-        {
-            report.record_failed = true;
-            warn!(library_id, facet = facet.as_str(), attempt = %consumed_session_id,
-                operation = "record", error = %error, "failed to record an applied import");
         }
         // Once claimed, every error path comes here. Cancellation/crashes leave inert rows.
         if let Err(error) = repo

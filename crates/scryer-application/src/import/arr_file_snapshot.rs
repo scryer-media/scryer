@@ -423,14 +423,11 @@ impl AppUseCase {
         facet: &MediaFacet,
         cancel: Option<&CancellationToken>,
     ) -> AppResult<Option<Arc<ArrFileSnapshot>>> {
-        let _guard = if let Some(cancel) = cancel {
-            tokio::select! {
-                biased;
-                () = cancel.cancelled() => return Ok(None),
-                guard = self.acquire_external_import_apply_guard() => guard,
-            }
-        } else {
-            self.acquire_external_import_apply_guard().await
+        let Some(_guard) = self
+            .acquire_external_import_apply_guard_unless_canceled(cancel)
+            .await
+        else {
+            return Ok(None);
         };
         let session_id = external_import_monitor_apply_session_id_for_library(library_id);
         let repo = &self.services.workflow.external_import_monitor_snapshots;

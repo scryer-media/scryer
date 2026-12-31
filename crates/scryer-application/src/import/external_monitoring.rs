@@ -205,11 +205,7 @@ impl AppUseCase {
                 crate::EXTERNAL_IMPORT_MONITOR_APPLY_SESSION_ID,
             )
             .await?;
-        snapshots
-            .delete_external_import_monitor_snapshot_chunks_without_title(
-                crate::types::EXTERNAL_IMPORT_MONITOR_TITLE_SESSION_PREFIX,
-            )
-            .await?;
+        self.delete_kept_series_monitoring_without_title().await?;
         *cleanup_done = true;
         Ok(())
     }
@@ -506,6 +502,22 @@ impl AppUseCase {
             .clone()
             .lock_owned()
             .await
+    }
+
+    /// The apply guard, or `None` when `cancel` fires first. Waiting for the
+    /// lock holds nothing, so either branch can be dropped.
+    pub(crate) async fn acquire_external_import_apply_guard_unless_canceled(
+        &self,
+        cancel: Option<&tokio_util::sync::CancellationToken>,
+    ) -> Option<tokio::sync::OwnedMutexGuard<()>> {
+        let Some(cancel) = cancel else {
+            return Some(self.acquire_external_import_apply_guard().await);
+        };
+        tokio::select! {
+            biased;
+            () = cancel.cancelled() => None,
+            guard = self.acquire_external_import_apply_guard() => Some(guard),
+        }
     }
 }
 

@@ -163,7 +163,8 @@ from step 1.
 Show operator libraries, roots and counts, then run these four steps back to
 back. Setup is already complete (as on web re-entry), so scheduled library
 scans are not held back; one reaching a new root before the hinted scan
-matches titles without arr's monitored states.
+creates titles without arr's monitored states, and an import finalized after
+that leaves them as they are.
 
 **Libraries.** Read `Libraries.graphql`. Per facet, wizard uses the default
 library if one exists, else creates it; extra libraries are created.
@@ -180,6 +181,7 @@ library if one exists, else creates it; extra libraries are created.
 **Finalize** with run id from step 4 (`null` if step 4 skipped):
 
 ```sh
+date -u +%Y-%m-%dT%H:%M:%S > import-began.txt
 jq -n --arg run "$RUN_ID" --slurpfile p p.json --slurpfile m mappings.json \
   '{input: {sourceImportRunId: $run, sourceWarmupSessionIds: $p[0].input.sourceWarmupSessionIds, mappings: $m[0]}}' > fin.json
 gql "$O/FinalizeExternalImport.graphql" fin.json > fin-out.json
@@ -187,6 +189,9 @@ jq -n --arg s "$(jq -r '.data.finalizeExternalImport.finalizeSessionId' fin-out.
 poll "$O/ExternalImportWarmupStatus.graphql" fs.json \
   '.data.externalImportWarmupStatus.status | IN("COMPLETED","FAILED","CANCELED")' 10 > fdone.json
 ```
+
+`import-began.txt` lets the monitored check in `verification.md` leave out
+titles that were in Scryer before.
 
 `mappings.json`: array of `{sourceWarmupSessionId, sourceKey, kind,
 arrRootPath, scryerRootPath, libraryId, facet}`, one per preview root, first
@@ -216,16 +221,14 @@ jq -c '.data.libraryScanSession | {status, summary}' sdone.json
 ```
 
 `external-import-monitor-apply` is a fixed name, not the finalize session. It
-tells the scan to apply arr's monitored states and the scan hints finalize
-staged. Files qualify when their mapped path, size and title identity match. For an existing
+tells the scan to use the scan hints finalize staged and to set arr's monitored
+states on the titles the import brings in. Files qualify when their mapped path, size and title identity match. For an existing
 file without a grabbed release name, indexer source or prior Arr evidence, the
 scan fills empty release fields and preserves its role and episode links.
-The scan skips and counts conflicts, continues with other titles, and applies
-monitored state. It ignores an unfinished snapshot and leaves it in place.
-The first import into a library sets arr's monitored state on every title it
-matches. Running the import again adds missing titles with arr's state and
-leaves titles that were already in the library as they are in Scryer
-(`what-migrates.md`).
+The scan skips and counts conflicts and continues with other titles. It ignores an unfinished snapshot and leaves it in place.
+Titles that were in Scryer before the import was finalized keep the monitored
+state they have in Scryer, on the first import and on every later one; a later
+import adds the titles that are missing (`what-migrates.md`).
 Scryer's scan uses measured media details. If it cannot determine resolution or
 video codec, it keeps the stored label for that field. The
 release name, group, source classification and revision remain available for upgrade

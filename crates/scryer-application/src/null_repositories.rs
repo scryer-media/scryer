@@ -1290,6 +1290,21 @@ impl ExternalImportMonitorSnapshotRepository for NullExternalImportMonitorSnapsh
         Ok(())
     }
 
+    async fn earliest_external_import_monitor_snapshot_chunk_time(
+        &self,
+        _: &str,
+        _: MediaFacet,
+    ) -> AppResult<Option<chrono::DateTime<chrono::Utc>>> {
+        Ok(None)
+    }
+
+    async fn has_external_import_monitor_snapshot_session_prefix(
+        &self,
+        _: &str,
+    ) -> AppResult<bool> {
+        Ok(false)
+    }
+
     async fn delete_external_import_monitor_snapshot_chunks_without_title(
         &self,
         _title_session_prefix: &str,

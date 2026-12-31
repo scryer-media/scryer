@@ -12395,6 +12395,20 @@ pub trait ExternalImportMonitorSnapshotRepository: Send + Sync {
         preserved_session_prefix: &str,
     ) -> AppResult<()>;
 
+    /// When the first chunk of a session was staged. `None` when it has none,
+    /// or when the stored time cannot be read.
+    async fn earliest_external_import_monitor_snapshot_chunk_time(
+        &self,
+        session_id: &str,
+        facet: MediaFacet,
+    ) -> AppResult<Option<chrono::DateTime<chrono::Utc>>>;
+
+    /// Whether any session starting with `session_prefix` has a chunk.
+    async fn has_external_import_monitor_snapshot_session_prefix(
+        &self,
+        session_prefix: &str,
+    ) -> AppResult<bool>;
+
     /// Removes the sessions named `title_session_prefix` plus a title's id
     /// whose title is gone.
     async fn delete_external_import_monitor_snapshot_chunks_without_title(

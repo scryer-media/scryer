@@ -1631,10 +1631,17 @@ impl AppUseCase {
     /// of titles whose rows are already gone, in bind-safe chunks. Like the
     /// lifecycle-claim release, a failure is logged and left: the titles are
     /// deleted either way, and a leftover row names a title that no longer
-    /// exists.
+    /// exists. The monitoring an import kept for such a title goes with them.
     pub(crate) async fn prune_title_scoped_settings(&self, title_ids: &[String]) {
         if title_ids.is_empty() {
             return;
+        }
+        if let Err(error) = self.delete_kept_series_monitoring_without_title().await {
+            warn!(
+                error = %error,
+                titles = title_ids.len(),
+                "could not remove the imported monitoring kept for deleted titles"
+            );
         }
         match self
             .services
