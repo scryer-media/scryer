@@ -729,6 +729,19 @@ jobs:
           df -h | tee rust-nextest-disk-start.txt
           du -sh target "$CARGO_HOME" 2>/dev/null | tee -a rust-nextest-disk-start.txt || true
 
+      # Compiling the scryer-application unit tests peaks above 21 GB, more
+      # than the runner's memory; without swap the runner is shut down.
+      - name: Add swap for the test build
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo fallocate -l 24G /nextest-swapfile
+          sudo chmod 600 /nextest-swapfile
+          sudo mkswap /nextest-swapfile
+          sudo swapon /nextest-swapfile
+          free -h
+          swapon --show
+
       - name: Build and run selected test target
         shell: bash
         env:
