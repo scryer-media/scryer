@@ -522,7 +522,6 @@ pub(crate) mod tests {
     /// download clients and their routing, and external imports, each with
     /// the one skill that carries it.
     pub(crate) const SERVED_SETTINGS_AND_LIBRARY_MUTATIONS: &[(&str, &str)] = &[
-        ("AddTitle", "scryer-migrate-from-arr"),
         ("CreateDownloadClient", "scryer-configure-acquisition"),
         ("CreateLibrary", "scryer-migrate-from-arr"),
         ("RetryExternalImportSources", "scryer-migrate-from-arr"),
