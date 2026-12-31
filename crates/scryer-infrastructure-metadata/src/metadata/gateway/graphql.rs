@@ -4,7 +4,8 @@
 //! fields, 100 aggregate requested `series`/`movie`/`metadataBulk` items, and
 //! 10,000 default unweighted gqlgen complexity units. The discovery
 //! roots `discoverPublicFeed` and `titleRecommendations` share a combined
-//! limit of 10 root fields.
+//! limit of 10 root fields, which bounds how many titles one recommendations
+//! batch carries.
 //!
 //! Synchronous discovery subject lists are capped at 5,000, except the
 //! library graph, which carries up to 10,000 subjects. Snapshot and context

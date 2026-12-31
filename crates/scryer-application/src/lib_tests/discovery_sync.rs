@@ -3149,6 +3149,69 @@ async fn title_more_like_this_queues_empty_cache_refresh_off_the_read_path() {
     );
 }
 
+/// A failed batch costs no title its refresh, and every title is settled, so
+/// each can be refreshed again.
+#[tokio::test(start_paused = true)]
+async fn a_failed_recommendations_batch_retries_each_title_by_itself() {
+    let gateway = Arc::new(SnapshotMetadataGateway::default());
+    *gateway.fail_title_recommendation_batches.lock().await = true;
+    let (app, _admin, _titles) = bootstrap_with_metadata_gateway_and_titles(gateway.clone());
+    let discovery = Arc::new(RecordingDiscoveryRepository::default());
+    let app = app.with_test_overrides(|builder| builder.with_discovery_store(discovery.clone()));
+    let sources = [("title-1", "101"), ("title-2", "102"), ("title-3", "103")].map(|(id, tmdb)| {
+        test_title(
+            id,
+            "Synthetic Source Movie",
+            MediaFacet::Movie,
+            vec![("tmdb_movie", tmdb)],
+        )
+    });
+    let queue_all = || async {
+        for source in &sources {
+            // A title still in flight is not queued.
+            wait_until("the title to be settled", || async {
+                app.queue_title_more_like_this_refresh_if_due(
+                    source,
+                    crate::catalog_workflow::HydrationSource::BackgroundDue,
+                )
+                .await
+                .expect("due check")
+            })
+            .await;
+        }
+    };
+    let all_stored =
+        || async { discovery.title_more_like_this_items.lock().await.len() == sources.len() };
+
+    queue_all().await;
+    wait_until("every title to be refreshed by itself", all_stored).await;
+    let mut asked = gateway
+        .title_recommendation_inputs
+        .lock()
+        .await
+        .iter()
+        .filter_map(|input| input.subject.tmdb_id)
+        .collect::<Vec<_>>();
+    asked.sort_unstable();
+    assert_eq!(asked, [101, 102, 103]);
+    let batched = || async {
+        gateway
+            .title_recommendation_batch_sizes
+            .lock()
+            .await
+            .iter()
+            .sum::<usize>()
+    };
+    assert_eq!(batched().await, 3);
+
+    *gateway.fail_title_recommendation_batches.lock().await = false;
+    discovery.title_more_like_this_items.lock().await.clear();
+    queue_all().await;
+    wait_until("every title to be refreshed in a batch", all_stored).await;
+    assert_eq!(batched().await, 6);
+    assert_eq!(gateway.title_recommendation_inputs.lock().await.len(), 3);
+}
+
 #[tokio::test]
 async fn catalog_discovery_scopes_personalized_rows_to_selected_readable_library() {
     let gateway = Arc::new(SnapshotMetadataGateway::default());
@@ -6532,6 +6595,8 @@ struct SnapshotMetadataGateway {
     title_recommendation_results: Mutex<Vec<DiscoveryTitle>>,
     title_recommendation_groups: Mutex<Vec<crate::DiscoveryRelatedGroup>>,
     fail_title_recommendations: Mutex<bool>,
+    title_recommendation_batch_sizes: Mutex<Vec<usize>>,
+    fail_title_recommendation_batches: Mutex<bool>,
     title_recommendation_gate: Mutex<Option<Arc<Notify>>>,
     title_recommendation_started: Notify,
     status_requests: Mutex<Vec<String>>,
@@ -6599,6 +6664,22 @@ impl MetadataGateway for SnapshotMetadataGateway {
         _language: &str,
     ) -> AppResult<BulkMetadataResult> {
         Err(unused_gateway_call())
+    }
+
+    async fn title_recommendations_batch(
+        &self,
+        inputs: &[TitleRecommendationsInput],
+    ) -> AppResult<Vec<DiscoveryRelatedResult>> {
+        self.title_recommendation_batch_sizes
+            .lock()
+            .await
+            .push(inputs.len());
+        if *self.fail_title_recommendation_batches.lock().await {
+            return Err(AppError::Repository(
+                "synthetic title recommendations batch failure".to_string(),
+            ));
+        }
+        Ok(vec![DiscoveryRelatedResult::default(); inputs.len()])
     }
 
     async fn title_recommendations(

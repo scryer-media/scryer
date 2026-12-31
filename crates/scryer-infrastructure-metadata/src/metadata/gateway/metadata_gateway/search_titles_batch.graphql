@@ -3,6 +3,7 @@ query SearchTitlesBatch($requests: [TvdbSearchBatchRequestInput!]!, $kind: Strin
     query
     type
     year
+    failure
     results {
       title_id
       is_adult

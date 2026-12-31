@@ -4198,6 +4198,20 @@ fn classify_host_rps_profile(host: &str) -> HostRpsProfileAssignment {
     }
 }
 
+/// The default pace a public host gets, or `None` for a loopback, local or
+/// managed host. A client that paces its own public service lower asks here
+/// first, so a local stand-in for that service keeps its own classification.
+pub fn public_host_rps_default(host: &HostKey) -> Option<HostRpsProfile> {
+    let assignment = classify_host_rps_profile(host.as_str());
+    match assignment.source {
+        HostRpsProfileSource::UnknownPublicDefault => Some(assignment.profile),
+        HostRpsProfileSource::LocalOrManagedDefault
+        | HostRpsProfileSource::Loopback
+        | HostRpsProfileSource::ExplicitRegistration
+        | HostRpsProfileSource::RequestPolicyOverride => None,
+    }
+}
+
 fn host_is_local_or_managed(host: &str) -> bool {
     if let Ok(ip) = host.parse::<IpAddr>() {
         return match ip {
@@ -6248,6 +6262,18 @@ mod tests {
         let loopback = registry.profile_for_host(&HostKey::from("127.0.0.1"));
         assert_eq!(loopback.source, HostRpsProfileSource::Loopback);
         assert_eq!(loopback.profile, HostRpsProfile::unthrottled());
+
+        assert_eq!(
+            public_host_rps_default(&HostKey::from("gateway.example.com")),
+            Some(public.profile)
+        );
+        for host in ["192.168.1.20", "prowlarr", "indexer.home.arpa", "127.0.0.1"] {
+            assert_eq!(
+                public_host_rps_default(&HostKey::from(host)),
+                None,
+                "{host}"
+            );
+        }
     }
 
     #[test]
