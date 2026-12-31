@@ -2320,6 +2320,68 @@ async fn two_rules_writing_opposite_tag_patches_hold_both_candidates() {
     );
 }
 
+/// Two rules act on their own schedules, so one may hold its candidate's
+/// lease while the other looks for opposite patches. The leased candidate
+/// still means to patch.
+#[tokio::test]
+async fn a_tag_patch_another_rule_is_carrying_out_holds_the_opposite_one() {
+    let ctx = TestContext::new().await;
+    define_tag(&ctx, "needs review").await;
+    seed_tagged_title(
+        &ctx,
+        "title-contested",
+        "Contested Movie",
+        &["needs review"],
+    )
+    .await;
+
+    let adder = create_rule(&ctx, "Flag for review", &add_tag_source("needs review")).await;
+    let adder_id = adder["ruleSet"]["id"]
+        .as_str()
+        .expect("rule id")
+        .to_string();
+    let remover = create_rule(
+        &ctx,
+        "Clear review flag",
+        &remove_tag_source("needs review"),
+    )
+    .await;
+    let remover_id = remover["ruleSet"]["id"]
+        .as_str()
+        .expect("rule id")
+        .to_string();
+
+    run_tag_rule(&ctx, &adder_id).await;
+    run_tag_rule(&ctx, &remover_id).await;
+
+    // The adder's pass has taken its candidate and not yet settled it.
+    let leased =
+        sqlx::query("UPDATE lifecycle_candidates SET state = 'executing' WHERE rule_set_id = ?")
+            .bind(&adder_id)
+            .execute(ctx.db.pool())
+            .await
+            .expect("lease the adder's candidate");
+    assert_eq!(leased.rows_affected(), 1);
+
+    let handled = gql(
+        &ctx,
+        RUN_HANDLER_MUTATION,
+        json!({ "ruleSetId": remover_id }),
+    )
+    .await;
+    assert_no_errors(&handled);
+
+    let candidate = wait_for_candidate_state(&ctx, &remover_id, "BLOCKED").await;
+    assert_eq!(candidate["stateReason"], "tag_patch_conflict");
+    let title = ctx
+        .titles
+        .get_by_id("title-contested")
+        .await
+        .expect("read title")
+        .expect("title survives");
+    assert_eq!(title.tags, vec!["needs review".to_string()]);
+}
+
 #[tokio::test]
 async fn a_tag_action_naming_an_undefined_label_is_refused_at_authoring_time() {
     let ctx = TestContext::new().await;

@@ -1623,7 +1623,10 @@ impl AppUseCase {
             if declared.add_tags.is_empty() && declared.remove_tags.is_empty() {
                 continue;
             }
-            let stale_before = self.lifecycle_lease_stale_before(now);
+            // Rules act on their own schedules, so another rule's pass may
+            // hold a candidate's lease right now. It still means to patch:
+            // every leased row counts here, not only an abandoned one.
+            let leased_before = now + Duration::days(1);
             let mut cursor: Option<crate::LifecycleDueCursor> = None;
             loop {
                 let due = match self
@@ -1633,7 +1636,7 @@ impl AppUseCase {
                     .list_due_candidates(
                         &detail.rule_set.id,
                         now,
-                        stale_before,
+                        leased_before,
                         // Held rows included: a candidate held earlier and
                         // waiting for its rule's next evaluation still means
                         // to patch, so the other side must not act around it.
