@@ -150,10 +150,19 @@ impl ServerControl {
     pub(crate) fn local_worker_activity(&mut self, server: &mut Child) -> LocalWorkerActivity {
         match self.request(server, TrayCommand::LocalWorkerActivity, ACTIVITY_TIMEOUT) {
             Ok(TrayReply::Activity(activity)) => activity,
-            Ok(TrayReply::Restarted | TrayReply::Refused(_)) | Err(_) => {
-                LocalWorkerActivity::Absent
-            }
+            Ok(
+                TrayReply::Restarted
+                | TrayReply::Refused(_)
+                | TrayReply::Listening
+                | TrayReply::Closing,
+            )
+            | Err(_) => LocalWorkerActivity::Absent,
         }
+    }
+
+    /// Follows whether this server holds its address.
+    pub(crate) fn listening(&self) -> ListeningWatch {
+        ListeningWatch(Arc::clone(&self.requests.inbox))
     }
 
     pub(crate) fn restart_local_worker(
@@ -199,7 +208,28 @@ fn restart_outcome(reply: Result<TrayReply, WorkerRestartError>) -> Result<(), W
         TrayReply::Restarted => Ok(()),
         TrayReply::Refused(refusal) => Err(WorkerRestartError::Refused(refusal)),
         // No answer to this command.
-        TrayReply::Activity(_) => Err(WorkerRestartError::NoAnswer),
+        TrayReply::Activity(_) | TrayReply::Listening | TrayReply::Closing => {
+            Err(WorkerRestartError::NoAnswer)
+        }
+    }
+}
+
+/// Whether the server at the other end of one channel holds its address, as
+/// that server itself last said. False again once its channel closes.
+#[derive(Clone)]
+pub(crate) struct ListeningWatch(Arc<Inbox>);
+
+impl ListeningWatch {
+    pub(crate) fn is_listening(&self) -> bool {
+        self.0.lock().listening
+    }
+
+    /// A watch on a server that said `listening`, or that said nothing yet.
+    #[cfg(test)]
+    pub(crate) fn fixture(listening: bool) -> Self {
+        let inbox = Inbox::default();
+        inbox.lock().listening = listening;
+        Self(Arc::new(inbox))
     }
 }
 
@@ -220,7 +250,24 @@ struct InboxState {
     latest: Option<Framed<TrayReply>>,
     /// Commands sent since the last reply of any kind.
     unanswered: u32,
+    /// The server said it holds its address, and has not let it go since.
+    listening: bool,
     closed: bool,
+}
+
+impl InboxState {
+    fn take(&mut self, reply: Framed<TrayReply>) {
+        match reply.message {
+            TrayReply::Listening => self.listening = true,
+            TrayReply::Closing => self.listening = false,
+            // Only an answer replaces the last one, so what the server says
+            // unasked never hides it from the command waiting for it.
+            TrayReply::Activity(_) | TrayReply::Restarted | TrayReply::Refused(_) => {
+                self.latest = Some(reply);
+                self.unanswered = 0;
+            }
+        }
+    }
 }
 
 impl Inbox {
@@ -246,15 +293,15 @@ impl Requests {
                 let mut replies = BufReader::with_capacity(512, replies);
                 loop {
                     match receive(&mut replies) {
-                        Ok(Received::Message(reply)) => received.change(|state| {
-                            state.latest = Some(reply);
-                            state.unanswered = 0;
-                        }),
+                        Ok(Received::Message(reply)) => received.change(|state| state.take(reply)),
                         Ok(Received::Unknown) => {}
                         Ok(Received::Closed) | Err(_) => break,
                     }
                 }
-                received.change(|state| state.closed = true);
+                received.change(|state| {
+                    state.closed = true;
+                    state.listening = false;
+                });
             })?;
         Ok(Self { inbox, next_id: 0 })
     }
@@ -404,6 +451,47 @@ mod tests {
         assert_eq!(sent.lines().count(), MAX_UNANSWERED as usize);
         // Smaller than the smallest buffer of either platform's channel.
         assert!(sent.len() < 4096, "{}", sent.len());
+    }
+
+    #[test]
+    fn a_server_listens_from_when_it_says_so_until_it_says_otherwise_or_goes_away() {
+        let (replies, mut server) = std::io::pipe().unwrap();
+        let requests = Requests::reading(replies).unwrap();
+        let watch = ListeningWatch(Arc::clone(&requests.inbox));
+        let settles = |listening: bool| {
+            let (state, _) = requests
+                .inbox
+                .changed
+                .wait_timeout_while(requests.inbox.lock(), BOUND, |state| {
+                    state.listening != listening
+                })
+                .unwrap();
+            state.listening == listening
+        };
+        assert!(!watch.is_listening());
+        for (line, listening) in [
+            ("0 listening\n", true),
+            ("0 closing\n", false),
+            // A server that replaces itself says it again on the same channel.
+            ("0 listening\n", true),
+        ] {
+            server.write_all(line.as_bytes()).unwrap();
+            assert!(settles(listening), "{line}");
+            assert_eq!(watch.is_listening(), listening);
+        }
+        drop(server);
+        assert!(settles(false));
+        assert!(!watch.is_listening());
+    }
+
+    #[test]
+    fn what_a_server_says_unasked_does_not_hide_an_answer() {
+        let (mut requests, mut commands) =
+            answered_by(|id, _| format!("0 listening\n{id} busy\n0 closing\n"));
+        assert_eq!(
+            requests.send(&mut commands, TrayCommand::LocalWorkerActivity, BOUND),
+            Ok(TrayReply::Activity(LocalWorkerActivity::Busy))
+        );
     }
 
     /// The real thing on Unix: the started process answers over its standard

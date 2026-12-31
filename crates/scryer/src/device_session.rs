@@ -18,6 +18,18 @@ pub(crate) const ENVIRONMENT: &str = "SCRYER_DEVICE_SESSION_SECRET";
 /// The cookie the app sets in its own screen.
 pub(crate) const COOKIE: &str = "scryer_device_session";
 
+/// The line this server writes to its standard output once it holds its
+/// address. The app hands its screen the secret only after reading it from the
+/// process it started, because any app on the device can answer on that
+/// address. The app's `ServerOutput.BOUND` is the same text.
+const BOUND_LINE: &str = "SCRYER_DEVICE_SERVER_BOUND";
+
+/// Tell the app that started this server that its address is held.
+pub(crate) fn announce_bound(output: &mut impl std::io::Write) -> std::io::Result<()> {
+    output.write_all(format!("{BOUND_LINE}\n").as_bytes())?;
+    output.flush()
+}
+
 const MIN_SECRET_BYTES: usize = 32;
 const MAX_SECRET_BYTES: usize = 128;
 
@@ -135,6 +147,18 @@ mod tests {
             );
         }
         headers
+    }
+
+    #[test]
+    fn the_app_reads_the_line_this_server_writes() {
+        let mut output = Vec::new();
+        super::announce_bound(&mut output).unwrap();
+        let line = String::from_utf8(output).unwrap();
+        let line = line.strip_suffix('\n').expect("a whole line");
+        let app = include_str!(
+            "../../../apps/scryer-android/app/src/main/kotlin/media/scryer/app/core/ServerOutput.kt"
+        );
+        assert!(app.contains(&format!("const val BOUND = \"{line}\"")));
     }
 
     #[test]

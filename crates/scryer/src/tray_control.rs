@@ -33,6 +33,9 @@ pub(crate) const REPLY_HANDLE_ENV: &str = "SCRYER_TRAY_REPLY_HANDLE";
 /// several times over; the rest of a longer line is passed over unread.
 const MAX_LINE_BYTES: usize = 256;
 
+/// The id of a message the server sends on its own, which answers no command.
+pub(crate) const UNASKED_ID: u32 = 0;
+
 /// What the wrapper asks of the server.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum TrayCommand {
@@ -61,10 +64,15 @@ pub(crate) enum TrayReply {
     /// The restart was accepted and is being carried out.
     Restarted,
     Refused(RestartRefusal),
+    /// Sent unasked: this server holds the address the wrapper opens. The
+    /// address alone proves nothing, because any program can take it.
+    Listening,
+    /// Sent unasked: this server is about to let that address go.
+    Closing,
 }
 
 impl TrayReply {
-    pub(crate) const ALL: [Self; 10] = [
+    pub(crate) const ALL: [Self; 12] = [
         Self::Activity(LocalWorkerActivity::Absent),
         Self::Activity(LocalWorkerActivity::Idle),
         Self::Activity(LocalWorkerActivity::Busy),
@@ -75,6 +83,8 @@ impl TrayReply {
         Self::Refused(RestartRefusal::NoScratch),
         Self::Refused(RestartRefusal::SwitchedOff),
         Self::Refused(RestartRefusal::Failed),
+        Self::Listening,
+        Self::Closing,
     ];
 
     const fn word(self) -> &'static str {
@@ -84,6 +94,8 @@ impl TrayReply {
             Self::Activity(LocalWorkerActivity::Busy) => "busy",
             Self::Restarted => "restarted",
             Self::Refused(refusal) => refusal.code(),
+            Self::Listening => "listening",
+            Self::Closing => "closing",
         }
     }
 }

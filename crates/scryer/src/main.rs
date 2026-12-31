@@ -1169,6 +1169,25 @@ async fn run_application(tray: tray_commands::TrayChannel) {
     );
     let shutdown_token = CancellationToken::new();
 
+    let listener_notice = tray.listener_notice();
+    if answers_on_loopback(addr.ip()) {
+        // An app or desktop wrapper that started this server opens it on
+        // loopback, and trusts that address only once this server says it is
+        // its own.
+        listener_notice.listening().await;
+        if middleware::device_session_installed() {
+            let announced = tokio::task::spawn_blocking(|| {
+                device_session::announce_bound(&mut std::io::stdout().lock())
+            })
+            .await
+            .map_err(io::Error::other)
+            .flatten();
+            if let Err(error) = announced {
+                tracing::warn!(%error, "could not tell the app that the address is bound");
+            }
+        }
+    }
+
     // Drain raw histogram samples on a timer; without upkeep an instance with metrics enabled
     // and no scraper accumulates samples without bound. The task exits on the shutdown token.
     if let Some(ref handle) = metrics_handle {
@@ -1344,7 +1363,13 @@ async fn run_application(tray: tray_commands::TrayChannel) {
             let shutdown_handle = handle.clone();
             let shutdown_token_tls = shutdown_token.clone();
             tokio::spawn(async move {
-                shutdown_signal(shutdown_token_tls, shutdown_restore, tray_input).await;
+                shutdown_signal(
+                    shutdown_token_tls,
+                    shutdown_restore,
+                    tray_input,
+                    listener_notice,
+                )
+                .await;
                 shutdown_handle.graceful_shutdown(Some(std::time::Duration::from_secs(5)));
             });
             tracing::info!("scryer service listening on {addr} with TLS");
@@ -1385,6 +1410,7 @@ async fn run_application(tray: tray_commands::TrayChannel) {
                 shutdown_token.clone(),
                 shutdown_restore,
                 tray_input,
+                listener_notice,
             ))
             .await
             {
@@ -3560,6 +3586,7 @@ async fn shutdown_signal(
     token: CancellationToken,
     restore: Arc<scryer_application::RestoreCoordinator>,
     tray_input: tray_commands::TrayInput,
+    listener_notice: tray_commands::ListenerNotice,
 ) {
     tray_input.listen(token.clone());
     let ctrl_c = tokio::signal::ctrl_c();
@@ -3585,6 +3612,9 @@ async fn shutdown_signal(
         _ = token.cancelled() => {}
     }
     token.cancel();
+    // Before the listener closes, so whatever takes the address next is not
+    // taken for this server.
+    listener_notice.closing().await;
 
     // Restore cancellation may need longer than ordinary shutdown to finish
     // blocking I/O or rollback. Its worker, not a transport timer, owns that wait.
@@ -4198,6 +4228,14 @@ async fn resolve_startup_bind(
         );
     }
     resolution
+}
+
+/// Whether a listener on `ip` is the one a connection to `127.0.0.1` reaches.
+/// Windows gives an IPv6 listener IPv6 callers only.
+fn answers_on_loopback(ip: std::net::IpAddr) -> bool {
+    ip == std::net::Ipv4Addr::LOCALHOST
+        || ip == std::net::Ipv4Addr::UNSPECIFIED
+        || (cfg!(not(windows)) && ip.is_unspecified())
 }
 
 /// Bind the listener. A configured address this host cannot listen on must
@@ -4964,6 +5002,20 @@ mod tests {
             vec![(OsString::from("SCRYER_MODE"), OsString::from("restore"))]
         );
         assert_eq!(spec.current_dir, std::path::PathBuf::from("/opt/scryer"));
+    }
+
+    #[test]
+    fn only_a_listener_loopback_reaches_is_announced() {
+        for (address, reached) in [
+            ("127.0.0.1", true),
+            ("0.0.0.0", true),
+            ("::", cfg!(not(windows))),
+            ("::1", false),
+            ("192.0.2.10", false),
+        ] {
+            let ip = address.parse::<std::net::IpAddr>().unwrap();
+            assert_eq!(super::answers_on_loopback(ip), reached, "{address}");
+        }
     }
 
     #[test]

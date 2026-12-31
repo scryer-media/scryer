@@ -193,13 +193,16 @@ class ScryerService : Service() {
     }
 
     /**
-     * Asks the server's health route until it answers. The wait ends when the
-     * process does or when this run is over, so it needs no limit of its own.
+     * Waits for this run's own process to say it holds its address, then asks
+     * the health route until it answers. Another program on that address is
+     * never taken for the server, so it is never handed the device secret. The
+     * wait ends when the process does or when this run is over, so it needs no
+     * limit of its own.
      */
     private fun awaitReady(run: Int, supervised: ServerProcess) {
         prober.execute {
             while (supervised.alive && run == generation) {
-                if (Probe.healthy(PORT)) {
+                if (supervised.bound && Probe.healthy(PORT)) {
                     val network = Probe.networkOrigin(PORT)
                     main.post { if (run == generation && !stopping) ready(network) }
                     return@execute
