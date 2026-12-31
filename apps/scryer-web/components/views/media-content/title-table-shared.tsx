@@ -898,19 +898,29 @@ export function EpisodeProgressBar({
         aria-valuetext={progress.assistiveText}
         title={progress.assistiveText}
       />
-      {/* The count has its own ground, so the edge of the fill never crosses it. */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 flex items-center justify-center"
+        className={cn(
+          "pointer-events-none absolute inset-0 flex items-center justify-center tabular-nums font-semibold text-foreground dark:text-white dark:[text-shadow:0_1px_1px_rgba(0,0,0,0.55)]",
+          compact ? "text-[11px]" : "text-sm",
+        )}
+        style={{
+          clipPath: `inset(0 0 0 ${Math.min(100, Math.max(0, progress.percent))}%)`,
+        }}
       >
-        <span
-          className={cn(
-            "rounded-full bg-[var(--scry-bg)] px-1.5 leading-tight tabular-nums font-semibold whitespace-nowrap text-foreground",
-            compact ? "text-[11px]" : "text-sm",
-          )}
-        >
-          {progress.text}
-        </span>
+        {progress.text}
+      </span>
+      <span
+        aria-hidden="true"
+        className={cn(
+          "pointer-events-none absolute inset-0 flex items-center justify-center tabular-nums font-semibold text-white dark:[text-shadow:0_1px_1px_rgba(0,0,0,0.55)]",
+          compact ? "text-[11px]" : "text-sm",
+        )}
+        style={{
+          clipPath: `inset(0 ${100 - Math.min(100, Math.max(0, progress.percent))}% 0 0)`,
+        }}
+      >
+        {progress.text}
       </span>
     </div>
   );
