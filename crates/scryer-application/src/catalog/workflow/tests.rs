@@ -1,4 +1,4 @@
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod episode_image_url_tests {
     use super::normalize_episode_image_url;
 
@@ -31,7 +31,7 @@ mod episode_image_url_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod title_credits_tests {
     use super::select_title_credits;
     use crate::TitleCredit;

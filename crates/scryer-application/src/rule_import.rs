@@ -58,7 +58,7 @@ pub mod refusal {
             PlanFailed => "RULE_IMPORT_PLAN_FAILED",
         }
     }
-    #[cfg(test)]
+    #[cfg(all(test, unit_test_group = "7"))]
     mod tests {
         #[test]
         fn rule_import_reasons_are_stable_distinct_codes() {
@@ -1325,7 +1325,7 @@ fn settle_interrupted(progress: &mut RuleImportProgress) {
     progress.counts = RuleImportCounts::of(&progress.items);
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod tests {
     use super::*;
 

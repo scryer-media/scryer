@@ -1313,7 +1313,7 @@ pub(crate) mod tests {
 
     // A single-threaded runtime: a build compiled on the runtime thread and
     // one compiled on a blocking thread must install the same engine.
-    #[tokio::test(flavor = "current_thread")]
+    #[cfg_attr(unit_test_group = "9", tokio::test(flavor = "current_thread"))]
     async fn engine_rebuild_installs_the_engine_the_synchronous_build_produces() {
         let rules = vec![
             engine_rebuild_rule("rebuild_low", 150, None),
@@ -1339,7 +1339,7 @@ pub(crate) mod tests {
         assert_eq!(live.entries.len(), 2);
     }
 
-    #[tokio::test(flavor = "current_thread")]
+    #[cfg_attr(unit_test_group = "9", tokio::test(flavor = "current_thread"))]
     async fn engine_rebuild_refusal_survives_the_blocking_build_and_keeps_the_old_engine() {
         let app = build_test_app(vec![], vec![engine_rebuild_rule("kept", 100, None)]);
         app.rebuild_user_rules_engine()
@@ -1956,7 +1956,7 @@ pub(crate) mod tests {
         }
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "9", tokio::test)]
     async fn migration_creates_profile_scoped_multi_audio_rule() {
         let app = build_test_app(
             vec![test_profile(
@@ -1997,7 +1997,7 @@ pub(crate) mod tests {
         assert!(!migrated.is_managed);
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "9", tokio::test)]
     async fn migration_creates_profile_scoped_atmos_rule_for_non_audiophile_profiles() {
         let app = build_test_app(
             vec![test_profile(
@@ -2033,7 +2033,7 @@ pub(crate) mod tests {
         assert!(migrated.rego_source.contains(":= -20 if"));
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "9", tokio::test)]
     async fn migration_creates_cancel_rule_for_audiophile_profiles_that_disabled_atmos() {
         let app = build_test_app(
             vec![test_profile(
@@ -2069,7 +2069,7 @@ pub(crate) mod tests {
         assert!(migrated.rego_source.contains(":= 30 if"));
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "9", tokio::test)]
     async fn migration_converts_legacy_managed_multi_audio_rules_once() {
         let legacy = legacy_managed_rule(
             "legacy-rule",
@@ -2106,7 +2106,7 @@ pub(crate) mod tests {
         );
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "9", tokio::test)]
     async fn migration_keeps_a_rule_with_unreadable_facets_disabled() {
         let mut legacy = legacy_managed_rule(
             "legacy-rule",
@@ -2134,7 +2134,7 @@ pub(crate) mod tests {
         assert_eq!(rules[0].applied_facets, StoredFacets::read(["unknown"]));
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "9", test)]
     fn migrated_multi_audio_rule_scores_once_when_both_release_and_file_match() {
         let policy = scryer_rules::UserPolicy {
             id: "legacy_multi_audio".to_string(),
@@ -2174,7 +2174,7 @@ pub(crate) mod tests {
         }
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "9", tokio::test)]
     async fn managed_tag_filter_is_rejected_for_user_rule_sets() {
         let app = build_test_app(vec![], vec![]);
         let actor = config_admin();
@@ -2228,7 +2228,7 @@ pub(crate) mod tests {
         }
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "9", tokio::test)]
     async fn claimed_rule_set_batch_skips_names_taken_before_or_within_the_batch() {
         let existing = |id: &str, name: &str| {
             legacy_managed_rule(id, "", name, r#"score_entry["bonus"] := 1"#)
@@ -2288,7 +2288,7 @@ pub(crate) mod tests {
         );
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "9", tokio::test)]
     async fn a_failed_rule_set_batch_writes_each_row_with_its_history_or_not_at_all() {
         let (app, repo) = build_test_app_with_rule_repo(vec![], vec![]);
         repo.rejected_batch_names

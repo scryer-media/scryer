@@ -690,7 +690,7 @@ pub(crate) async fn run_import_checks_and_report(
 
 // ── Tests ────────────────────────────────────────────────────────────────────
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod tests {
     use super::*;
     use crate::release_parser::parse_release_metadata;
@@ -1218,7 +1218,7 @@ mod tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod space_key_golden_tests {
     use super::{manual_space_job_key, space_job_key, space_member_key, space_path_key};
     use std::path::Path;

@@ -814,7 +814,7 @@ fn protect_restore_record(path: &Path) -> std::io::Result<()> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod tests {
     use super::*;
 

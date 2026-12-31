@@ -111,6 +111,6 @@ pub(super) fn discovery_item_shares_collection(
         .any(|subtype| subtype.shared_tmdb_collection().is_some())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 #[path = "franchise_tests.rs"]
 mod tests;

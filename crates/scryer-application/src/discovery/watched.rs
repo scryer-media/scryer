@@ -410,6 +410,6 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 #[path = "watched_tests.rs"]
 mod tests;

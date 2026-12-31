@@ -475,7 +475,7 @@ pub(super) fn normalize_default_library_grants(
     normalized
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests {
     use super::*;
     use std::assert_matches;

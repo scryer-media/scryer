@@ -332,7 +332,7 @@ pub(crate) fn admin_guard<R: IntoReasonCode + Copy + Send + Sync + 'static>(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use super::*;
 

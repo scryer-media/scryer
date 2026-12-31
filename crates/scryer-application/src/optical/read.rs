@@ -1320,7 +1320,7 @@ fn short(reason: refusal::OpticalReason, required: u64, available: u64) -> AppEr
     )
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use super::*;
 

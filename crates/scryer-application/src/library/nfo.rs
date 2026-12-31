@@ -1414,7 +1414,7 @@ fn finish_xml(buf: Cursor<Vec<u8>>) -> String {
 // Tests
 // ---------------------------------------------------------------------------
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use super::*;
     use std::path::{Path, PathBuf};

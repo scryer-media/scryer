@@ -391,7 +391,7 @@ fn dropped_path(download_folder: Option<&str>, relative_path: &str) -> String {
     ))
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "1"))]
 mod tests {
     use super::*;
 

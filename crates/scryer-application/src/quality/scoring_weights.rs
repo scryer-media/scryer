@@ -36,7 +36,7 @@ pub struct ScoringOverrides {
     pub block_upscaled: Option<bool>,
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
 

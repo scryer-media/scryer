@@ -2219,7 +2219,7 @@ pub(crate) async fn preload_series_library_scan_candidates(
     Ok((results, stats))
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use super::*;
     use crate::library_discovery::extract_library_queries;

@@ -55,6 +55,24 @@ class MatrixTests(unittest.TestCase):
         self.assertEqual(sorted(flattened, key=lambda lane: lane["id"]), matrix(data)["include"])
         self.assertEqual(groups, runner_matrix(data)["include"])
 
+    def test_grouped_unit_tests_get_one_runner_per_group(self):
+        app = package("scryer-application")
+        app["targets"].append({"name": "compat", "kind": ["test"], "test": True})
+        with patch("nextest_matrix.unit_test_groups",
+                   side_effect=lambda p: [1, 2, 3] if p["name"] == "scryer-application" else []):
+            lanes = matrix(document(app))["include"]
+            groups = runner_matrix(document(app))["include"]
+        self.assertEqual(
+            [(lane["id"], lane.get("unit_test_group")) for lane in lanes],
+            [("scryer-application--lib--scryer_application--group-1", 1),
+             ("scryer-application--lib--scryer_application--group-2", 2),
+             ("scryer-application--lib--scryer_application--group-3", 3),
+             ("scryer-application--test--compat", None)])
+        self.assertEqual([group["id"] for group in groups], [
+            "application-integration", "application-unit-1", "application-unit-2",
+            "application-unit-3"])
+        self.assertTrue(all(len(group["targets"]) == 1 for group in groups))
+
     def test_group_continues_after_a_target_failure(self):
         data = document(package("a"), package("b"))
         with patch("nextest_matrix.metadata", return_value=data), patch(

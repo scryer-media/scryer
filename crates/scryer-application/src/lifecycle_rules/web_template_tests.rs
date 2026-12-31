@@ -102,7 +102,7 @@ pub(in crate::lifecycle_rules) fn web_template_source(id: &str) -> &'static str 
         .expect("web template is pinned")
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "7", test)]
 fn every_web_template_saves_without_errors_or_warnings() {
     assert_eq!(WEB_TEMPLATES.len(), 21);
     for (template, source) in WEB_TEMPLATES {

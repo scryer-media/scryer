@@ -550,7 +550,7 @@ fn rebase_to_local_root(local_root: &str, relative_suffix: &str) -> Option<Strin
     Some(rebased.to_string_lossy().into_owned())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "3"))]
 mod tests {
     use super::*;
 

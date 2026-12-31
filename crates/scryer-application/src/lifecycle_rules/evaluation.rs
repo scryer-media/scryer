@@ -4162,7 +4162,7 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod decision_change_tests {
     use super::decision_deletes_more;
     use scryer_rules::lifecycle_actions::LifecycleActions;

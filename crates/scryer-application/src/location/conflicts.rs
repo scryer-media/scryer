@@ -1405,7 +1405,7 @@ fn join_relative_name(folder: &str, name: &str) -> AppResult<String> {
     ))
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod native_name_tests {
     use super::*;
 
@@ -1462,7 +1462,7 @@ mod native_name_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod folder_name_rank_tests {
     use super::*;
     use scryer_domain::{ExternalId, MediaFacet};
@@ -3782,7 +3782,7 @@ impl AppUseCase {
     }
 }
 
-#[cfg(all(test, unix))]
+#[cfg(all(test, unix, unit_test_group = "6"))]
 mod hardlink_disposal_tests {
     use super::super::resolution::{FileResolution, ResolutionDisposition};
     use super::*;
@@ -4364,7 +4364,7 @@ mod hardlink_disposal_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod keep_one_rank_tests {
     use super::*;
     use crate::decision_pipeline::DecisionGate;
@@ -4550,7 +4550,7 @@ mod keep_one_rank_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod preview_fingerprint_golden_tests {
     use super::{ConflictLeftovers, ConflictPolicy, ConflictRequest, conflict_preview_fingerprint};
 

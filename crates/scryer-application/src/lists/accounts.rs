@@ -277,7 +277,7 @@ fn needs_refresh(account: &UserListAccount, now: DateTime<Utc>) -> bool {
         .expires_at
         .is_some_and(|expires| expires <= now + Duration::seconds(60))
 }
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "3"))]
 mod tests {
     use super::*;
     fn session(now: DateTime<Utc>) -> LinkSession {

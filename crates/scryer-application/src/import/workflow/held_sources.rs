@@ -984,7 +984,7 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod stored_hold_reason_tests {
     use super::*;
     #[test]

@@ -3241,7 +3241,7 @@ async fn reopen_series_movie_link_scope(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod tests {
     use super::*;
     use scryer_domain::Episode;
@@ -5444,7 +5444,7 @@ mod tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod source_review_reason_tests {
     use super::*;
 

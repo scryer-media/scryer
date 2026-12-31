@@ -126,7 +126,7 @@ fn this_computer_alone(url: &url::Url) -> bool {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests {
     use super::*;
     use crate::lib_tests::bootstrap;

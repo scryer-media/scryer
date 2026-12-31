@@ -340,7 +340,7 @@ fn drive_refusal(drive: &OpticalDrive, reason: refusal::OpticalReason) -> AppErr
     )
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use super::*;
     use scryer_transcode_link::checkin::{Drive, Optical};

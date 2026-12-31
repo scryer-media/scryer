@@ -1213,7 +1213,7 @@ pub(super) async fn background_refresh_movies(
     Ok(summary)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     #[cfg(unix)]
     use crate::library_discovery::list_child_directories;
@@ -1237,7 +1237,7 @@ mod tests {
     }
 }
 
-#[cfg(all(test, unix))]
+#[cfg(all(test, unix, unit_test_group = "4"))]
 mod dead_link_tests {
     use super::*;
 

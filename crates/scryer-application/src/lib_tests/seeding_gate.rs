@@ -7464,7 +7464,7 @@ async fn a_download_without_a_handoff_profile_still_parks() {
 async fn delete_title_settles_the_pending_cleanup_of_its_seeding_download() {
     let client = Arc::new(StubDownloadClient::default());
     let (base_app, user, repository) = bootstrap_with_torrent_clients(client.clone());
-    let registry = Arc::new(super::downloads::RecordingDownloadRegistry::default());
+    let registry = Arc::new(super::RecordingDownloadRegistry::default());
     let (tracked_tx, mut tracked_rx) = tokio::sync::mpsc::channel(4);
     let app = base_app.with_test_overrides(|services| {
         services

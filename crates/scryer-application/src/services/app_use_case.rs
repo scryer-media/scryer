@@ -2126,7 +2126,7 @@ fn import_rejected_event(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod wanted_projection_invalidation_classifier_tests {
     use super::should_invalidate_wanted_projection;
     use scryer_domain::{

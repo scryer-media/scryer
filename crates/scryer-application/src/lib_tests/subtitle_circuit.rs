@@ -524,7 +524,7 @@ pub(super) async fn circuit_fixture_with_stores(
     (app, calls, tempdir)
 }
 
-#[tokio::test(start_paused = true)]
+#[cfg_attr(unit_test_group = "5", tokio::test(start_paused = true))]
 async fn subtitle_cycle_stops_calling_a_provider_after_three_failures_in_a_row() {
     let (app, calls, _tempdir) = circuit_fixture(5, false).await;
 
@@ -544,7 +544,7 @@ async fn subtitle_cycle_stops_calling_a_provider_after_three_failures_in_a_row()
     );
 }
 
-#[tokio::test(start_paused = true)]
+#[cfg_attr(unit_test_group = "5", tokio::test(start_paused = true))]
 async fn the_next_subtitle_cycle_tries_a_tripped_provider_once() {
     let (app, calls, _tempdir) = circuit_fixture(5, false).await;
     app.run_subtitle_search_job_settled()
@@ -564,7 +564,7 @@ async fn the_next_subtitle_cycle_tries_a_tripped_provider_once() {
     assert_eq!(calls.healthy_searches.load(Ordering::SeqCst), 10);
 }
 
-#[tokio::test(start_paused = true)]
+#[cfg_attr(unit_test_group = "5", tokio::test(start_paused = true))]
 async fn a_tripped_provider_does_not_stop_downloads_from_a_healthy_one() {
     let (app, calls, _tempdir) = circuit_fixture(4, true).await;
 
@@ -581,7 +581,7 @@ async fn a_tripped_provider_does_not_stop_downloads_from_a_healthy_one() {
     );
 }
 
-#[tokio::test(start_paused = true)]
+#[cfg_attr(unit_test_group = "5", tokio::test(start_paused = true))]
 async fn searches_that_run_into_the_plugin_deadline_trip_the_circuit() {
     let (app, calls, _tempdir) =
         circuit_fixture_with(5, false, &[SLOW_SEARCH_PROVIDER, HEALTHY_PROVIDER]).await;
@@ -598,7 +598,7 @@ async fn searches_that_run_into_the_plugin_deadline_trip_the_circuit() {
     assert_eq!(calls.healthy_searches.load(Ordering::SeqCst), 5);
 }
 
-#[tokio::test(start_paused = true)]
+#[cfg_attr(unit_test_group = "5", tokio::test(start_paused = true))]
 async fn downloads_that_run_into_the_plugin_deadline_trip_the_circuit() {
     // The searches answer every time, so only the downloads can trip it.
     let (app, calls, _tempdir) = circuit_fixture_with(6, false, &[SLOW_DOWNLOAD_PROVIDER]).await;
@@ -619,7 +619,7 @@ async fn downloads_that_run_into_the_plugin_deadline_trip_the_circuit() {
     );
 }
 
-#[tokio::test(start_paused = true)]
+#[cfg_attr(unit_test_group = "5", tokio::test(start_paused = true))]
 async fn a_file_the_provider_says_is_gone_is_not_fetched_again_this_cycle() {
     let (app, calls, _tempdir) = circuit_fixture_with(4, false, &[DEAD_FILE_PROVIDER]).await;
 
@@ -673,7 +673,7 @@ async fn search_file(
     .expect("the file's search runs");
 }
 
-#[tokio::test(start_paused = true)]
+#[cfg_attr(unit_test_group = "5", tokio::test(start_paused = true))]
 async fn an_import_into_a_disabled_facet_searches_no_subtitles() {
     use crate::SubtitleFileSearchTrigger::{Import, LifecycleRule};
     let (app, calls, _tempdir) = circuit_fixture_with(1, false, &[HEALTHY_PROVIDER]).await;
@@ -689,7 +689,7 @@ async fn an_import_into_a_disabled_facet_searches_no_subtitles() {
     assert_eq!(calls.healthy_searches.load(Ordering::SeqCst), 1);
 }
 
-#[tokio::test(start_paused = true)]
+#[cfg_attr(unit_test_group = "5", tokio::test(start_paused = true))]
 async fn an_import_into_an_unmonitored_title_searches_no_subtitles() {
     use crate::SubtitleFileSearchTrigger::{Import, LifecycleRule};
     let (app, calls, _tempdir) = circuit_fixture_with(1, false, &[HEALTHY_PROVIDER]).await;
@@ -711,7 +711,7 @@ async fn an_import_into_an_unmonitored_title_searches_no_subtitles() {
 
 /// Two files of one monitored series: one carries only an unmonitored episode,
 /// the other that episode and a monitored one.
-#[tokio::test(start_paused = true)]
+#[cfg_attr(unit_test_group = "5", tokio::test(start_paused = true))]
 async fn files_with_only_unmonitored_episodes_are_not_searched() {
     let (app, calls, tempdir) = circuit_fixture_with(0, false, &[HEALTHY_PROVIDER]).await;
     let admin = test_admin_user();
@@ -843,7 +843,7 @@ async fn files_with_only_unmonitored_episodes_are_not_searched() {
     assert_eq!(searches(), 1, "one carried episode is monitored");
 }
 
-#[tokio::test(start_paused = true)]
+#[cfg_attr(unit_test_group = "5", tokio::test(start_paused = true))]
 async fn the_scheduled_cycle_skips_files_with_only_unmonitored_episodes() {
     let (app, calls, _tempdir) = circuit_fixture_with(1, false, &[HEALTHY_PROVIDER]).await;
     let (title, file) = only_file(&app).await;

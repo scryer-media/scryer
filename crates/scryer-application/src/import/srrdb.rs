@@ -362,6 +362,6 @@ impl SrrdbFilenameLookup for SrrdbHttpFilenameLookup {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 #[path = "srrdb_tests.rs"]
 mod srrdb_tests;

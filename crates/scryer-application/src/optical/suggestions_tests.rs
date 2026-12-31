@@ -196,7 +196,7 @@ fn nothing(status: Status, menu_text: OpticalMenuTextStatus) -> OpticalEpisodeSu
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn nothing_is_asked_while_the_lookup_is_off() {
     // No lookup in this assembly.
     let harness = Harness::new(OpticalReadPhase::Queued);
@@ -218,7 +218,7 @@ async fn harness_off() -> (Harness, Arc<Stub>) {
     harness(Answer::Miss, false).await
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn a_caller_without_import_permission_is_refused_and_nothing_is_asked() {
     let (harness, stub) = harness(Answer::Miss, true).await;
     for_series(&harness, MediaFacet::Series).await;
@@ -231,7 +231,7 @@ async fn a_caller_without_import_permission_is_refused_and_nothing_is_asked() {
     assert_eq!(stub.asks(), 0);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn another_users_import_is_not_found_and_nothing_is_asked() {
     let (harness, stub) = harness(Answer::Miss, true).await;
     for_series(&harness, MediaFacet::Series).await;
@@ -258,7 +258,7 @@ async fn another_users_import_is_not_found_and_nothing_is_asked() {
 mod reading {
     use super::*;
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn the_owner_is_answered() {
         let (harness, stub) = harness(Answer::Miss, true).await;
         for_series(&harness, MediaFacet::Series).await;
@@ -287,7 +287,7 @@ mod reading {
         assert_eq!(stub.asks(), 1);
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn a_film_or_an_import_without_a_title_asks_nothing() {
         let (harness, stub) = harness(Answer::Miss, true).await;
         store_listing(&harness, &["BDMV/STREAM/00001.m2ts"]);
@@ -303,7 +303,7 @@ mod reading {
         assert_eq!(stub.asks(), 0);
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn a_dvd_has_no_key_and_asks_nothing() {
         let (harness, stub) = harness(Answer::Miss, true).await;
         for_series(&harness, MediaFacet::Series).await;
@@ -318,7 +318,7 @@ mod reading {
         assert_eq!(stub.asks(), 0);
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn an_import_not_inspected_yet_is_refused() {
         let (harness, stub) = harness(Answer::Miss, true).await;
         for_series(&harness, MediaFacet::Series).await;
@@ -338,7 +338,7 @@ mod reading {
         assert_eq!(stub.asks(), 0);
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn an_outage_is_asked_again_and_an_answer_is_kept() {
         let (harness, stub) = harness(Answer::Outage, true).await;
         for_series(&harness, MediaFacet::Series).await;
@@ -416,7 +416,7 @@ mod reading {
         }
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn suggestions_come_in_disc_title_order_a_page_at_a_time_from_one_ask() {
         let (harness, stub) = harness(Answer::Record(series_record("515151", NAMED)), true).await;
         for_series(&harness, MediaFacet::Series).await;
@@ -449,7 +449,7 @@ mod reading {
         assert_eq!(stub.asks(), 1);
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn a_series_without_a_tmdb_or_imdb_id_asks_nothing() {
         let (harness, stub) = harness(Answer::Record(series_record("515151", NAMED)), true).await;
         // Only TVDB and a film's TMDB id, numbered apart from series ids.
@@ -470,7 +470,7 @@ mod reading {
         assert_eq!(stub.asks(), 0);
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn a_record_known_by_the_series_imdb_id_is_matched() {
         let mut record = series_record("999999", NAMED);
         record.tmdb_id = None;
@@ -493,7 +493,7 @@ mod reading {
         assert_eq!(stub.asks(), 1);
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn a_tvdb_backed_series_holding_both_ids_is_suggested_its_episodes() {
         for facet in [MediaFacet::Series, MediaFacet::Anime] {
             let (harness, stub) =
@@ -514,7 +514,7 @@ mod reading {
         }
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn a_dvd_order_disc_is_placed_through_the_order_stored_for_the_series() {
         // The record numbers the disc in DVD order, which swaps the first two.
         let names = [Some("Second Light"), Some("First Light")];
@@ -540,7 +540,7 @@ mod reading {
         );
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn another_titles_record_suggests_nothing() {
         let (harness, stub) = harness(Answer::Record(series_record("999999", NAMED)), true).await;
         for_series(&harness, MediaFacet::Series).await;
@@ -554,7 +554,7 @@ mod reading {
 
     /// The menu's text comes with its pages and suggests on its own, with the
     /// lookup off.
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn the_menus_text_suggests_episodes_with_the_lookup_off() {
         use crate::optical::menu::OpticalMenuTextRead;
         use crate::optical::menu_text::tests::keep_menu;
@@ -638,7 +638,7 @@ mod reading {
         ]
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn a_japanese_menu_is_matched_through_the_japanese_names_asked_for_once() {
         use crate::optical::episode_names::tests::served;
         let (harness, gateway) = japanese_menu(["第1話「春が来た朝」", "第2話 港の灯り"]).await;
@@ -651,7 +651,7 @@ mod reading {
         assert_eq!(*gateway.asked.lock().unwrap(), ["jpn"]);
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn without_names_in_the_menus_language_the_stored_titles_still_match() {
         use crate::optical::episode_names::tests::served;
         let (harness, gateway) = japanese_menu(["01. First Light", "第2話 港の灯り"]).await;
@@ -667,7 +667,7 @@ mod reading {
         assert_eq!(gateway.asked.lock().unwrap().len(), 3);
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn two_episodes_of_one_name_in_the_menus_language_are_not_suggested() {
         use crate::optical::episode_names::tests::served;
         let (harness, gateway) = japanese_menu(["第1話 帰り道", "第2話 帰り道"]).await;
@@ -676,7 +676,7 @@ mod reading {
         assert!(suggested(&harness).await.is_empty());
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn a_menu_in_the_language_of_the_stored_titles_asks_for_no_names() {
         let (mut harness, gateway) = japanese_menu(["第1話 春が来た朝", "第2話 港の灯り"]).await;
         harness.app.services.config.settings =
@@ -786,7 +786,7 @@ fn ids(placed: &[OpticalEpisodeSuggestion]) -> Vec<(&str, &str)> {
         .collect()
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_literal_reading_the_record_names_is_placed() {
     let title = series_title(MediaFacet::Series);
     let mut episodes = dvd_season();
@@ -804,7 +804,7 @@ fn a_literal_reading_the_record_names_is_placed() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_pair_landing_on_two_episodes_or_none_is_placed_nowhere() {
     let title = series_title(MediaFacet::Series);
     let mut episodes = dvd_season();
@@ -823,7 +823,7 @@ fn a_pair_landing_on_two_episodes_or_none_is_placed_nowhere() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_dvd_order_disc_lands_through_the_bridge_where_the_names_corroborate_it() {
     let title = series_title(MediaFacet::Series);
     let found = [
@@ -857,7 +857,7 @@ fn a_dvd_order_disc_lands_through_the_bridge_where_the_names_corroborate_it() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_bridge_the_titles_numbering_setting_refuses_is_not_read() {
     let mut title = series_title(MediaFacet::Series);
     title.options.release_numbering = Some(scryer_domain::ReleaseNumbering::Official);
@@ -866,7 +866,7 @@ fn a_bridge_the_titles_numbering_setting_refuses_is_not_read() {
     assert!(place_on_episodes(&found, &title, &dvd_season(), Some(&dvd_bridge())).is_empty());
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn an_anime_disc_lands_through_its_community_order() {
     let title = series_title(MediaFacet::Anime);
     let episodes: Vec<_> = (1..=24)
@@ -887,7 +887,7 @@ fn an_anime_disc_lands_through_its_community_order() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn two_readings_on_different_episodes_with_nothing_to_tell_them_apart_place_nothing() {
     let title = series_title(MediaFacet::Series);
     // The name carries both readings' titles, so it settles neither.
@@ -927,7 +927,7 @@ fn two_readings_on_different_episodes_with_nothing_to_tell_them_apart_place_noth
     ));
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_name_that_disagrees_says_only_a_number_or_is_missing_places_nothing() {
     let title = series_title(MediaFacet::Series);
     let mut episodes = dvd_season();
@@ -950,7 +950,7 @@ fn a_name_that_disagrees_says_only_a_number_or_is_missing_places_nothing() {
     }
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn an_episode_two_titles_land_on_goes_to_neither() {
     let title = series_title(MediaFacet::Series);
     // The DVD reading of 1 and the literal reading of 2 are both
@@ -971,7 +971,7 @@ fn an_episode_two_titles_land_on_goes_to_neither() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_one_season_record_whose_titles_land_in_two_seasons_places_nothing() {
     let title = series_title(MediaFacet::Anime);
     let mut episodes: Vec<_> = (1..=24)
@@ -997,7 +997,7 @@ fn a_one_season_record_whose_titles_land_in_two_seasons_places_nothing() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn only_clips_directly_under_the_stream_folder_count() {
     let listing = Listing {
         files: [
@@ -1053,7 +1053,7 @@ fn merged(
     .collect()
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn both_sources_make_one_list_in_disc_order_that_says_which_each_rests_on() {
     use OpticalEpisodeSuggestionSource::{MenuText, TheDiscDb};
     assert_eq!(
@@ -1066,7 +1066,7 @@ fn both_sources_make_one_list_in_disc_order_that_says_which_each_rests_on() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn sources_that_disagree_suggest_nothing() {
     // On which episode a title is.
     assert!(merged(&[("1", "a")], &[("1", "b")]).is_empty());

@@ -780,7 +780,7 @@ fn episode_import_summary_message(
     Some(summary)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod episode_import_summary_message_tests {
     use super::*;
 
@@ -899,7 +899,7 @@ fn aggregate_episode_import_outcome(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod aggregate_episode_import_outcome_tests {
     use super::*;
 
@@ -1982,7 +1982,7 @@ fn normalized_episode_title_matches_or_is_near_match(candidate: &str, expected: 
         .is_some()
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod alternate_scene_numbering_tests {
     use super::*;
 
@@ -2831,7 +2831,7 @@ fn episode_number_token_for_import(
         .unwrap_or_default()
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod episode_number_token_for_import_tests {
     use super::*;
 
@@ -3979,7 +3979,7 @@ fn file_episode_identity_for_title(
     file_episode_evidence_for_title(source_video, title).and_then(|evidence| evidence.episode)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod episode_title_conflict_tests {
     use super::*;
 

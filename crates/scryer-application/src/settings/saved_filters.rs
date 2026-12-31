@@ -159,7 +159,7 @@ fn validate_saved_filter_object(value: &serde_json::Value, max_bytes: usize) -> 
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests {
     use super::*;
 

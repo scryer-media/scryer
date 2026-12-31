@@ -10,10 +10,10 @@ use async_trait::async_trait;
 use chrono::Utc;
 use scryer_domain::{DomainEventPayload, TitleUpdatedEventData};
 
-#[cfg(all(test, unix))]
+#[cfg(all(test, unix, unit_test_group = "6"))]
 #[path = "share_tests.rs"]
 mod share_tests;
-#[cfg(all(test, unix))]
+#[cfg(all(test, unix, unit_test_group = "6"))]
 #[path = "execute_tests.rs"]
 mod tests;
 

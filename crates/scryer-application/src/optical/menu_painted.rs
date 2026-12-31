@@ -111,6 +111,6 @@ impl OpticalMenuPage {
     }
 }
 
-#[cfg(all(test, feature = "runtime-media-analysis"))]
+#[cfg(all(test, feature = "runtime-media-analysis", unit_test_group = "8"))]
 #[path = "menu_painted_tests.rs"]
 mod tests;

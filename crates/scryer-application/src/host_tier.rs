@@ -65,7 +65,7 @@ pub fn host_tier() -> HostTier {
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod tests {
     use super::*;
 

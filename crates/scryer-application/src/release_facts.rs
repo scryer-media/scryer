@@ -200,6 +200,6 @@ impl IndexerSearchResult {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 #[path = "release_facts_tests.rs"]
 mod tests;

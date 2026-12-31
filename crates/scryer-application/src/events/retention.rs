@@ -129,7 +129,7 @@ pub(crate) fn acquisition_telemetry_domain_event_types() -> Vec<DomainEventType>
     domain_event_types_for_class(DomainEventRetentionClass::AcquisitionTelemetry)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod tests {
     use super::*;
     use std::collections::HashSet;

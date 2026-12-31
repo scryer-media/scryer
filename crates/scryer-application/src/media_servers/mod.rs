@@ -121,5 +121,5 @@ pub use scanner::start_background_media_server_playback_reconciliation_loop;
 pub(crate) use policy::default_permission_set;
 use policy::*;
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests;

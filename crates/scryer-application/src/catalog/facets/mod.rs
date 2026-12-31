@@ -4,5 +4,5 @@ pub(crate) mod movie;
 pub(crate) mod registry;
 pub(crate) mod series;
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod census_tests;

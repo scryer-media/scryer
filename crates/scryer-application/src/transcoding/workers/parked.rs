@@ -447,7 +447,7 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests;
 
 /// The one title value a job's subject shows: its name.

@@ -433,7 +433,7 @@ pub(crate) async fn recover_import_retry(
     outcome
 }
 
-#[cfg(all(test, unix))]
+#[cfg(all(test, unix, unit_test_group = "2"))]
 mod already_imported_entry_tests {
     use std::path::Path;
 

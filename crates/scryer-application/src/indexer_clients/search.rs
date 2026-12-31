@@ -345,5 +345,5 @@ fn intersect_categories(requested: &[String], allowed: Option<&[String]>) -> Opt
     (!intersection.is_empty()).then_some(intersection)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests;

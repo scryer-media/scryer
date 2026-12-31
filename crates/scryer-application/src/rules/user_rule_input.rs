@@ -427,7 +427,7 @@ pub(crate) fn file_doc_from_analysis(analysis: &crate::MediaFileAnalysis) -> scr
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests {
     use super::*;
     use crate::{QualityProfileCriteria, ScoringSource};

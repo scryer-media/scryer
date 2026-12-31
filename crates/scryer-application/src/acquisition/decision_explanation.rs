@@ -617,6 +617,6 @@ impl RecordedExternalIdConflict {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 #[path = "decision_explanation_tests.rs"]
 mod tests;

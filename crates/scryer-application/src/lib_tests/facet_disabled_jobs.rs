@@ -21,7 +21,7 @@ pub(super) async fn set_disabled_facets(app: &AppUseCase, facets: &[MediaFacet])
 /// record no job run and start no scan, and a manual refresh or scan of it is
 /// refused with a reason the client can act on. Turning it back on lets the
 /// same scheduled tick record a run again.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_disabled_facet_runs_no_scheduled_refresh_and_refuses_manual_scans() {
     let (mut app, user) = bootstrap_with_scan_unmatched_tracking(
         Arc::new(StoredSettingsRepo::default()),

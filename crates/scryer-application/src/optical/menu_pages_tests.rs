@@ -198,7 +198,7 @@ fn lead(item: DrawnButton) -> Vec<ResolvedMenuTarget> {
 
 const UNRESOLVED: ResolvedMenuTarget = ResolvedMenuTarget::Unresolved;
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn one_play_is_its_title_and_several_are_a_run() {
     assert_eq!(lead(button(0, &[play(10)])), [titles(&["00010"], false)]);
     assert_eq!(
@@ -210,7 +210,7 @@ fn one_play_is_its_title_and_several_are_a_run() {
 
 /// A playlist the disc does not list is none of its titles, and a run it is
 /// in is refused whole: what is left of it is not what the item plays.
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn what_the_disc_does_not_list_assigns_nothing() {
     for plays in [
         vec![play(77)],
@@ -222,7 +222,7 @@ fn what_the_disc_does_not_list_assigns_nothing() {
 }
 
 /// Several plays from inside one title are parts of it, not the title.
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_run_of_parts_of_one_title_assigns_nothing() {
     let from = |mark| DrawnTarget {
         mark: Some(mark),
@@ -235,7 +235,7 @@ fn a_run_of_parts_of_one_title_assigns_nothing() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn what_the_disc_plays_by_itself_is_no_part_of_an_items_run() {
     for own in [at_startup(77), behind_menu(12)] {
         assert_eq!(
@@ -260,7 +260,7 @@ fn what_the_disc_plays_by_itself_is_no_part_of_an_items_run() {
 
 /// An item that lands on another page opens it, whatever plays on the way.
 /// One that lands on its own page is no way to it.
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn an_item_that_opens_a_page_assigns_nothing() {
     let opens = |page, plays: &[DrawnTarget]| DrawnButton {
         page: Some(page),
@@ -284,7 +284,7 @@ fn an_item_that_opens_a_page_assigns_nothing() {
 
 /// A page whose items play one playlist does not say which is its title, by
 /// the worker's word or by what is left of their plays.
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn items_of_one_playlist_assign_nothing() {
     let told = |row| DrawnButton {
         playlist_repeated: true,
@@ -316,7 +316,7 @@ fn items_of_one_playlist_assign_nothing() {
 
 /// One playlist with other streams or another angle selected is another
 /// choice, whatever the worker says of the playlist alone.
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn items_of_one_playlist_with_other_selections_are_choices_of_their_own() {
     let told = |row, play: DrawnTarget| DrawnButton {
         playlist_repeated: true,
@@ -372,7 +372,7 @@ fn items_of_one_playlist_with_other_selections_are_choices_of_their_own() {
 }
 
 /// Of plays in turn the last selection counts, and it is kept with the menu.
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_runs_selection_is_the_last_one_and_is_kept() {
     let first = DrawnTarget {
         audio: Some(1),
@@ -406,7 +406,7 @@ fn a_runs_selection_is_the_last_one_and_is_kept() {
     assert_eq!((read.audio, read.angle), (Some(3), None));
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn an_item_without_a_place_has_no_button() {
     let nowhere = DrawnButton {
         area: None,
@@ -421,7 +421,7 @@ fn an_item_without_a_place_has_no_button() {
 
 /// The ways over a page's edges are buttons at them, on the page and on no
 /// item, without a picture.
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn the_ways_over_an_edge_are_buttons_at_it() {
     let mut first = page(vec![button(0, &[play(10)]), button(1, &[play(11)])]);
     first.links = PageLinks {
@@ -492,7 +492,7 @@ fn words(text: &str) -> ReadingResult {
 /// What was read of a button's picture is its text, what was read around it
 /// in the page's frame is there with its place, and what the program wrote
 /// is neither.
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn what_was_read_reaches_the_button_it_is_of() {
     let read = DrawnButton {
         readings: vec![
@@ -547,7 +547,7 @@ fn what_was_read_reaches_the_button_it_is_of() {
     }
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn how_the_reading_went_is_told_by_the_buttons_that_needed_it() {
     let of = |result| DrawnButton {
         readings: vec![reading(ReadingPlace::Picture, None, result)],
@@ -591,7 +591,7 @@ fn titled(number: u32, title: u32) -> DrawnTarget {
 /// A title with a pop-up menu of its own is still a title: a button of the
 /// main menu that leads to it plays it, whether or not the pop-up's pages
 /// came.
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_button_to_a_title_with_a_pop_up_menu_leads_to_the_title() {
     // Index title 3 plays playlist 10.
     let top = DrawnPage {
@@ -623,7 +623,7 @@ fn a_button_to_a_title_with_a_pop_up_menu_leads_to_the_title() {
 
 /// A page is named by the disc's id for it, whatever its place among those
 /// that came.
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_page_is_found_by_its_id_and_not_by_its_number() {
     let first = DrawnPage {
         id: Some(5),
@@ -654,7 +654,7 @@ fn a_page_is_found_by_its_id_and_not_by_its_number() {
     assert_eq!(ids, [5, 9]);
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_menu_whose_page_has_no_id_is_refused_unless_a_program_drew_it() {
     let pages = vec![DrawnPage {
         id: None,
@@ -672,7 +672,7 @@ fn a_menu_whose_page_has_no_id_is_refused_unless_a_program_drew_it() {
     }
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_title_that_plays_menu_pages_leads_to_its_first_page_with_a_choice() {
     let title = |number| [to(DrawnTargetKind::Title, number)];
     let top = DrawnPage {
@@ -744,7 +744,7 @@ fn disc_with_a_play_all() -> DiscMetadata {
     }
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn episode_play_all_and_auto_page_buttons_lead_to_their_titles() {
     let run = |number, title, place| DrawnTarget {
         sequence: Some(place),
@@ -831,7 +831,7 @@ fn episode_play_all_and_auto_page_buttons_lead_to_their_titles() {
 
 /// The shape a page is shown in is kept as the worker names it, and one this
 /// build does not know is as none.
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_dvd_page_keeps_the_shape_it_is_shown_in() {
     let shaped = |aspect, wide_fit| DrawnPage {
         aspect,
@@ -878,7 +878,7 @@ fn a_dvd_page_keeps_the_shape_it_is_shown_in() {
 /// A target found by running a button's commands is a target like any other.
 /// A button whose outcome hangs on something says on what and leads nowhere,
 /// also when a target beside it is not marked as computed.
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_button_whose_outcome_is_not_settled_says_why_and_assigns_nothing() {
     let disc = DiscMetadata {
         disc_type: "dvd".into(),
@@ -927,7 +927,7 @@ fn a_button_whose_outcome_is_not_settled_says_why_and_assigns_nothing() {
 
 /// What a DVD's commands say of a target is kept with it, and its titles
 /// are named by their numbers.
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_dvds_buttons_lead_to_its_titles_chapters_and_menus() {
     let disc = DiscMetadata {
         disc_type: "dvd".into(),
@@ -1004,7 +1004,7 @@ fn weighable(
     menu
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn which_menu_stays_when_another_comes() {
     use OpticalMenuOrigin::{FullRead, LibraryFetch, PartialRead};
     use Weighed::{Confirm, Leave, Take};
@@ -1183,7 +1183,7 @@ fn names_of(pictures: &[Vec<u8>]) -> Vec<String> {
 }
 
 /// Each picture is one file named by its content, served as it came.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn the_pages_are_the_imports_menu() {
     let f = inspected();
     let menu = drawn(b"page", MenuPagesSource::FetchedAhead);
@@ -1251,7 +1251,7 @@ async fn the_pages_are_the_imports_menu() {
 
 /// The same menu from a later source changes where it is from and nothing
 /// else; another takes its place, with its pictures, and nothing beside them.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn a_menu_in_anothers_place_takes_the_pictures_it_does_not_list_with_it() {
     let f = inspected();
     let menu = drawn(b"page", MenuPagesSource::FetchedAhead);
@@ -1291,7 +1291,7 @@ async fn a_menu_in_anothers_place_takes_the_pictures_it_does_not_list_with_it() 
 /// What an operator assigned is by disc title: a menu that comes later, the
 /// same one or another in its place, leads to the same titles and changes
 /// nothing of the import.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn what_was_assigned_stands_when_the_menu_is_replaced() {
     let f = inspected();
     let assigned = OpticalSelectedTitle {
@@ -1342,7 +1342,7 @@ async fn what_was_assigned_stands_when_the_menu_is_replaced() {
 }
 
 /// Why no pages came is kept until some do, and never takes their place.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn a_failure_is_told_until_pages_come() {
     let f = fixture(
         &java_disc(),
@@ -1390,7 +1390,7 @@ async fn a_failure_is_told_until_pages_come() {
 
 /// A package whose worker's report says another thing than it does, that is
 /// missing, or that is no such package, is not kept.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn pages_that_do_not_agree_with_their_report_are_not_kept() {
     let good = drawn(b"page", MenuPagesSource::FinishedRead);
     let mut damaged = good.pages.clone().unwrap();
@@ -1438,7 +1438,7 @@ async fn pages_that_do_not_agree_with_their_report_are_not_kept() {
 }
 
 /// Every state is kept as its own code, one this build does not know too.
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn how_the_work_ended_is_kept_as_its_code() {
     for state in OpticalMenuPagesState::ALL
         .iter()
@@ -1459,7 +1459,7 @@ fn how_the_work_ended_is_kept_as_its_code() {
     }
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_still_is_the_whole_page_and_a_buttons_pictures_lie_at_its_zone() {
     let (pages, pictures) = pictured(b"page");
     let facts = facts(MenuPagesKind::Hdmv, MenuPagesSource::FinishedRead, pages);

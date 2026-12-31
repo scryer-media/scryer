@@ -53,7 +53,7 @@ pub const ALL_FACTS: &[&str] = &[
     RETURNED_AS_ADDITIONAL_FACT,
 ];
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
     use std::collections::BTreeSet;

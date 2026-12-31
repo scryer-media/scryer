@@ -2849,7 +2849,7 @@ async fn append_upgrade_recycle_event(
         });
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod share_guard_tests {
     use super::*;
     use crate::disk::test_support::{ConnectRefusal, TestShare};
@@ -2892,7 +2892,7 @@ mod share_guard_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod long_name_tests {
     use super::*;
 
@@ -2990,7 +2990,7 @@ mod long_name_tests {
     }
 }
 
-#[cfg(all(test, unix))]
+#[cfg(all(test, unix, unit_test_group = "2"))]
 mod old_link_tests {
     use super::*;
 
@@ -3247,7 +3247,7 @@ mod old_link_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod incumbent_identity_tests {
     use super::*;
     use crate::disk::Depth;

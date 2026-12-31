@@ -261,7 +261,7 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "3"))]
 mod episode_policy_tests {
     use super::*;
 

@@ -820,7 +820,7 @@ pub async fn start_storage_capacity_sampler(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod tests {
     #[test]
     fn only_a_current_sample_gives_available_bytes() {

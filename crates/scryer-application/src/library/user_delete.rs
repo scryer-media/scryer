@@ -4126,7 +4126,7 @@ async fn delete_single_path(entry: &DeleteManifestEntry) -> AppResult<()> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use super::*;
     use crate::disk::test_support::{CallRefusal, LostAnswer, ShareCall, TestShare};

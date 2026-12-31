@@ -1660,7 +1660,7 @@ fn normalize_release_attempt_value(value: Option<&str>) -> Option<String> {
 }
 
 /// Grab-time persistence of the indexer release title for the manual queue
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod auto_eligibility_reason_tests {
     use super::summarize_auto_eligibility_reasons;
     use crate::{IndexerSearchResult, QualityProfileDecision};
@@ -1773,7 +1773,7 @@ mod auto_eligibility_reason_tests {
 /// path (`queue_manual_release_for_title`), which every interactive/API grab
 /// funnels through. The best-release, RSS, pending-release, and auto-search
 /// paths already assert their persisted `source_title` in `lib_tests`.
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod grab_time_release_title_tests {
     use crate::{
         AppResult, ClientJobLocator, DownloadSubmission, DownloadSubmissionRepository,

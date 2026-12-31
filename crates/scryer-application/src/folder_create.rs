@@ -379,7 +379,7 @@ fn failure_error(failure: CreateFailure) -> AppError {
     AppError::validation_refused(code, message)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod tests {
     use super::*;
 

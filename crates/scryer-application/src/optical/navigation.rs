@@ -115,6 +115,6 @@ impl DiscFolder for NavigationFolder<'_> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 #[path = "navigation_tests.rs"]
 mod tests;

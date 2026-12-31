@@ -174,7 +174,7 @@ impl DiscoverySectionKind {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use super::DiscoverySectionKind;
 

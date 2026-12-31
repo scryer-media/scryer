@@ -403,7 +403,7 @@ fn index_title_playlists(disc: &MenuDisc<'_>, number: u32) -> Vec<String> {
     ids
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use super::*;
     use scryer_media_types::{DiscIndex, DiscIndexEntry, DiscMovieObject, DiscTitle};

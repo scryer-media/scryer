@@ -54,7 +54,7 @@ pub(crate) fn classify_validation(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "3"))]
 mod tests {
     use super::*;
     use std::assert_matches;

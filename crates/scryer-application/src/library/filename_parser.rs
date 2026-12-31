@@ -1970,7 +1970,7 @@ fn part_reduced_query(query: &str) -> Option<String> {
     (reduced.len() >= 2).then(|| reduced.join(" "))
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use super::*;
     use chrono::Utc;

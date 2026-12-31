@@ -360,7 +360,7 @@ pub mod execution_reason {
         }
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, unit_test_group = "7"))]
     mod tests {
         use super::ExecutionReason;
         use std::collections::BTreeSet;
@@ -3644,7 +3644,7 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod monitoring_conflict_lookup_tests {
     use super::*;
     use crate::lifecycle_rules::{LifecycleActionStep, LifecycleActionStepParameters};

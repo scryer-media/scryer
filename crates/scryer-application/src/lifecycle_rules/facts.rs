@@ -2697,7 +2697,7 @@ pub(crate) mod tests {
         }
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn video_height_is_unknown_while_any_file_has_no_completed_scan() {
         for status in ["pending", "failed", "scan_failed", "review_required", ""] {
             let files = [
@@ -2733,7 +2733,7 @@ pub(crate) mod tests {
         assert_eq!(observation["status"], "absent");
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_title_added_through_the_add_flow_reports_who_added_it() {
         let names = usernames(&[("user-1", "operator-one")]);
         let doc = document(&title(Some("user-1")), None, &names);
@@ -2744,7 +2744,7 @@ pub(crate) mod tests {
         assert_eq!(doc["observations"]["added_by_user_id"]["value"], "user-1");
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_scan_created_title_is_absent_with_the_system_reason_not_unknown() {
         let doc = document(&title(None), None, &usernames(&[]));
 
@@ -2762,7 +2762,7 @@ pub(crate) mod tests {
         }
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_blank_created_by_reads_as_system_added() {
         let doc = document(&title(Some("   ")), None, &usernames(&[]));
 
@@ -2774,7 +2774,7 @@ pub(crate) mod tests {
         );
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn an_adding_user_that_no_longer_exists_leaves_the_name_unknown() {
         let doc = document(&title(Some("user-gone")), None, &usernames(&[]));
 
@@ -2792,7 +2792,7 @@ pub(crate) mod tests {
         );
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_title_no_request_created_is_a_known_false_with_empty_lists() {
         let doc = document(&title(Some("user-1")), None, &usernames(&[]));
 
@@ -2807,7 +2807,7 @@ pub(crate) mod tests {
         assert_eq!(doc["observations"]["requested"]["status"], "known");
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_requested_title_carries_every_requester_in_the_order_it_was_given() {
         let names = usernames(&[("user-1", "operator-one"), ("user-2", "viewer-two")]);
         let ids = vec!["user-1".to_string(), "user-2".to_string()];
@@ -2824,7 +2824,7 @@ pub(crate) mod tests {
         );
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn an_empty_requester_list_still_reports_the_title_as_requested() {
         // Key presence is the answer, not list length: a linked request with no
         // resolvable requester rows is still a request.
@@ -2838,7 +2838,7 @@ pub(crate) mod tests {
         );
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn one_unresolvable_requester_makes_the_whole_username_list_unknown() {
         let names = usernames(&[("user-1", "operator-one")]);
         let ids = vec!["user-1".to_string(), "user-gone".to_string()];
@@ -2863,7 +2863,7 @@ pub(crate) mod tests {
 
     // ── Watch signals ───────────────────────────────────────────────────────
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_show_has_no_watch_answer_at_all() {
         // No show-level rollup exists, and a silent false here is exactly what
         // would delete a series somebody is halfway through.
@@ -2880,7 +2880,7 @@ pub(crate) mod tests {
         }
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn watch_facts_are_unknown_without_a_media_server_connection() {
         let doc = watch_document(
             &title(Some("user-1")),
@@ -2898,7 +2898,7 @@ pub(crate) mod tests {
         assert_watch_facts_unknown(&doc, "no_media_server_connection");
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn watch_facts_are_unknown_while_a_connection_has_never_swept_cleanly() {
         let doc = watch_document(
             &title(Some("user-1")),
@@ -2919,7 +2919,7 @@ pub(crate) mod tests {
     /// Stale signals are held even when rows exist: the rows may simply be old,
     /// and "watched two days ago, according to a sweep two days old" is not
     /// evidence a deletion may run on.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn stale_signals_hold_even_though_rows_exist() {
         let doc = watch_document(
             &title(Some("user-1")),
@@ -2937,7 +2937,7 @@ pub(crate) mod tests {
         assert_watch_facts_unknown(&doc, "signals_stale");
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_title_nobody_watched_reports_an_empty_watcher_list_and_no_watch_time() {
         // Known-empty, not unknown: the gate passed, so "nobody watched it" is
         // an answer a rule may act on.
@@ -2962,7 +2962,7 @@ pub(crate) mod tests {
         );
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn watchers_are_deduplicated_sorted_and_dated_by_the_latest_play() {
         let doc = watch_document(
             &title(Some("user-1")),
@@ -2990,7 +2990,7 @@ pub(crate) mod tests {
     /// must not keep answering for it: a play left behind by a server the
     /// operator turned off would otherwise hold a title a "delete if nobody
     /// watched it" rule has already stopped observing.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_row_from_a_connection_this_run_does_not_observe_is_not_a_watcher() {
         let doc = watch_document(
             &title(Some("user-1")),
@@ -3024,7 +3024,7 @@ pub(crate) mod tests {
         );
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn an_unplayed_row_is_not_a_watcher() {
         let doc = watch_document(
             &title(Some("user-1")),
@@ -3044,7 +3044,7 @@ pub(crate) mod tests {
     /// Participants are verified links, so this should not happen — but a
     /// watcher Scryer cannot name has to fail closed rather than disappear from
     /// the list and make it look shorter than it is.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn an_unattributable_play_makes_the_watcher_set_unknown() {
         let doc = watch_document(
             &title(Some("user-1")),
@@ -3075,7 +3075,7 @@ pub(crate) mod tests {
         assert_eq!(doc["facts"]["last_watched_at"], "2024-05-02T00:00:00+00:00");
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn an_unrequested_title_has_no_requester_rollup_to_report() {
         for requesters in [None, Some(&[] as &[String])] {
             let doc = watch_document(
@@ -3099,7 +3099,7 @@ pub(crate) mod tests {
         }
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn an_unlinked_requester_holds_both_rollups() {
         let doc = watch_document(
             &title(Some("user-1")),
@@ -3128,7 +3128,7 @@ pub(crate) mod tests {
     /// A requester whose link no sweep has read yet is linked, so
     /// `requester_not_linked` would misdescribe them; their plays are simply
     /// not read yet, and both rollups hold under their own reason.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_requester_whose_link_is_not_yet_swept_holds_both_rollups() {
         let mut context = fresh_context(&["user-1"]);
         context.unswept_user_ids.insert("user-2".to_string());
@@ -3153,7 +3153,7 @@ pub(crate) mod tests {
 
     /// Not being linked at all is the more fundamental gap, so it wins over a
     /// second requester who is merely waiting for a sweep.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn an_unlinked_requester_outranks_one_not_yet_swept() {
         let mut context = fresh_context(&["user-1"]);
         context.unswept_user_ids.insert("user-2".to_string());
@@ -3173,7 +3173,7 @@ pub(crate) mod tests {
 
     /// A played movie whose play carries no time was watched: the last-watched
     /// fact must hold, never read as "never watched".
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_played_movie_without_a_play_time_holds_last_watched_at() {
         let mut untimed = signal(Some("user-1"), true, "2024-05-01T00:00:00Z");
         untimed.last_played_at = None;
@@ -3206,7 +3206,7 @@ pub(crate) mod tests {
         }
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn unknown_reason_codes_are_distinct_lowercase_and_complete() {
         let mut seen = HashSet::new();
         for code in unknown_reason::UnknownReason::CODES {
@@ -3232,7 +3232,7 @@ pub(crate) mod tests {
         }
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn one_of_two_linked_requesters_watching_is_any_but_not_all() {
         let doc = watch_document(
             &title(Some("user-1")),
@@ -3246,7 +3246,7 @@ pub(crate) mod tests {
         assert_eq!(doc["facts"]["watched_by_all_requesters"], false);
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn every_linked_requester_watching_satisfies_both_rollups() {
         let doc = watch_document(
             &title(Some("user-1")),
@@ -3265,7 +3265,7 @@ pub(crate) mod tests {
 
     /// A watcher who is not a requester counts towards nothing on the rollups:
     /// the rollups are about the people who asked for the title.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_non_requester_watching_does_not_satisfy_the_requester_rollups() {
         let doc = watch_document(
             &title(Some("user-1")),
@@ -3312,7 +3312,7 @@ pub(crate) mod tests {
         "active_retention_claims",
     ];
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_title_with_no_claims_reports_no_lease() {
         let doc = claim_document(instant("2024-06-01T00:00:00Z"), &title(None), &[], true);
 
@@ -3331,7 +3331,7 @@ pub(crate) mod tests {
         );
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_dormant_lease_reports_dormant_and_counts_as_live() {
         let doc = claim_document(
             instant("2024-06-01T00:00:00Z"),
@@ -3345,7 +3345,7 @@ pub(crate) mod tests {
         assert!(doc["facts"].get("request_lease_expires_at").is_none());
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn an_active_lease_reports_active_and_its_expiry() {
         let doc = claim_document(
             instant("2024-06-01T00:00:00Z"),
@@ -3367,7 +3367,7 @@ pub(crate) mod tests {
     }
 
     /// The sweep runs every eight hours; the clock does not wait for it.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn an_active_lease_past_its_window_reads_expired_before_the_sweep() {
         let doc = claim_document(
             instant("2024-08-01T00:00:00Z"),
@@ -3385,7 +3385,7 @@ pub(crate) mod tests {
         assert!(doc["facts"].get("request_lease_expires_at").is_none());
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn two_live_leases_report_the_latest_expiry_and_both_counts() {
         let doc = claim_document(
             instant("2024-06-01T00:00:00Z"),
@@ -3415,7 +3415,7 @@ pub(crate) mod tests {
     }
 
     /// `active` is the stronger statement, so it wins the aggregate.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn an_active_lease_beats_a_dormant_one() {
         let doc = claim_document(
             instant("2024-06-01T00:00:00Z"),
@@ -3437,7 +3437,7 @@ pub(crate) mod tests {
 
     /// The whole point of the gate: "Scryer cannot see claims" must never read
     /// as "there are no claims".
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn an_unreadable_claim_store_makes_every_claim_fact_unknown() {
         let doc = claim_document(instant("2024-06-01T00:00:00Z"), &title(None), &[], false);
 
@@ -3457,7 +3457,7 @@ pub(crate) mod tests {
     /// must never be able to read a quality profile or a monitor type through a
     /// fact named "tags", and the structured entries must not push the user's
     /// own labels around either.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn structured_settings_entries_never_appear_in_the_tags_fact() {
         let mut subject = title(Some("user-1"));
         subject.assign_from_tag_bag(&[
@@ -3481,7 +3481,7 @@ pub(crate) mod tests {
     /// A title that inherits its quality profile reports no profile id. Rows
     /// written before the split stored the inherit choice as the literal
     /// `__inherit__`, which the fact used to report as if it were a profile.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn an_inherited_quality_profile_is_not_reported_as_a_profile_id() {
         let mut subject = title(Some("user-1"));
         subject.assign_from_tag_bag(&["scryer:quality-profile:__inherit__".to_string()]);
@@ -3498,7 +3498,7 @@ pub(crate) mod tests {
 
     /// A title carrying settings and no user labels reports an empty list, not
     /// a hold: "this title has no tags" is a confirmed answer.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_title_with_only_structured_entries_reports_an_empty_tags_fact() {
         let mut subject = title(Some("user-1"));
         subject.assign_from_tag_bag(&["scryer:monitor-specials:false".to_string()]);
@@ -3570,7 +3570,7 @@ pub(crate) mod tests {
 
     /// Which facts a movie answers and a show leaves to its episodes, and the
     /// other way round. A rule that deletes reads these.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn each_facet_answers_the_same_facts_it_always_did() {
         for (facet, movie) in [
             (MediaFacet::Movie, true),
@@ -3634,7 +3634,7 @@ pub(crate) mod tests {
     /// apply the same roster as the title pass: a play a since-disabled
     /// connection left behind for an episode is not this run's evidence, and
     /// with nothing else on record the episode is unwatched, not complete.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_retired_connections_episode_play_does_not_complete_a_season() {
         let subject = scoped_season(&[Some("2024-01-01")]);
         let context = fresh_context(&["alice"]);
@@ -3662,7 +3662,7 @@ pub(crate) mod tests {
     /// Sync reads every played item, so once the watch gate is fresh an aired
     /// episode with no row is unwatched: it breaks completion instead of
     /// holding the whole season as unknown.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn an_aired_episode_with_no_row_is_unwatched() {
         let subject = scoped_season(&[Some("2024-01-01"), Some("2024-01-02")]);
         let context = fresh_context(&["alice"]);
@@ -3724,7 +3724,7 @@ pub(crate) mod tests {
         );
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn whole_show_watch_completion_requires_one_person_for_every_aired_episode() {
         let mut subject =
             scoped_title(&[Some("2024-01-01"), Some("2024-01-02"), Some("2099-01-01")]);
@@ -3815,7 +3815,7 @@ pub(crate) mod tests {
         );
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn whole_show_watch_completion_holds_for_an_unresolved_aired_inventory() {
         let subject = scoped_title(&[Some("2024-01-01"), None]);
         let context = fresh_context(&["alice"]);
@@ -3838,7 +3838,7 @@ pub(crate) mod tests {
         );
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn lifecycle_scope_watch_completion_intersects_people_including_missing_files() {
         let subject = scoped_season(&[Some("2026-01-01"), Some("2026-01-02"), Some("2099-01-01")]);
         let context = fresh_context(&["alice", "bob"]);
@@ -3884,7 +3884,7 @@ pub(crate) mod tests {
         );
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn lifecycle_scope_watch_unknown_is_distinct_from_unplayed_and_empty_seasons() {
         let mut subject = scoped_season(&[Some("2026-01-01")]);
         let context = fresh_context(&["alice"]);
@@ -3947,7 +3947,7 @@ pub(crate) mod tests {
         );
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn lifecycle_scope_episode_watch_rejects_stale_and_unattributed_signals() {
         let mut subject = scoped_season(&[None]);
         subject.kind = scryer_domain::LifecycleRuleSubjectKind::Episode;
@@ -4045,7 +4045,7 @@ pub(crate) mod tests {
         serde_json::to_value(input).expect("input serializes")
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_play_by_an_unlinked_account_counts_for_anyone_but_names_nobody() {
         let context = fresh_context(&["alice"]);
         let linked = [signal(Some("alice"), true, "2024-05-01T00:00:00Z")];
@@ -4071,7 +4071,7 @@ pub(crate) mod tests {
         assert_eq!(doc["facts"]["last_watched_at"], "2024-05-01T00:00:00+00:00");
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn nobody_having_played_it_is_a_known_false_and_an_absent_time() {
         let doc = audience_document(&fresh_context(&["alice"]), None, None);
 
@@ -4087,7 +4087,7 @@ pub(crate) mod tests {
         );
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn an_unread_audience_makes_only_the_anonymous_pair_unknown() {
         let context = LifecycleWatchContext {
             audience: WatchSignalFreshness::Unavailable(
@@ -4114,7 +4114,7 @@ pub(crate) mod tests {
         );
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_closed_watch_gate_reports_its_own_reason_for_the_anonymous_pair() {
         let context = LifecycleWatchContext {
             freshness: WatchSignalFreshness::Unavailable(
@@ -4126,7 +4126,7 @@ pub(crate) mod tests {
         assert_watch_facts_unknown(&doc, unknown_reason::UnknownReason::SignalsStale.code());
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn an_untimed_audience_play_still_counts_but_hides_the_latest_time() {
         let audience = [audience_row(
             ENABLED_CONNECTION,
@@ -4144,7 +4144,7 @@ pub(crate) mod tests {
         );
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn an_audience_play_from_a_disabled_connection_is_not_evidence() {
         let audience = [audience_row(
             "connection-retired",
@@ -4158,7 +4158,7 @@ pub(crate) mod tests {
         assert_eq!(doc["facts"]["watched_by_anyone"], false);
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_season_was_watched_by_anyone_when_any_aired_episode_was_played() {
         let subject = scoped_season(&[Some("2024-01-01"), Some("2024-01-02"), Some("2099-01-01")]);
         let context = fresh_context(&["alice"]);
@@ -4214,7 +4214,7 @@ pub(crate) mod tests {
         );
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn stored_title_metadata_becomes_facts() {
         let mut movie = title(None);
         movie.runtime_minutes = Some(118);
@@ -4307,7 +4307,7 @@ pub(crate) mod tests {
         assert_eq!(doc["observations"]["release_date"]["status"], "absent");
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn play_count_total_sums_every_accounts_plays_behind_the_audience_gate() {
         let mut first = audience_row(ENABLED_CONNECTION, "account-one", None, None);
         first.play_count = 3;
@@ -4368,7 +4368,7 @@ pub(crate) mod tests {
         serde_json::to_value(input).expect("input serializes")
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn requested_at_is_the_first_request_time_and_absent_for_an_unrequested_title() {
         let requesters = vec!["user-1".to_string()];
         let requested =
@@ -4395,7 +4395,7 @@ pub(crate) mod tests {
         assert_eq!(gap["observations"]["requested_at"]["status"], "unknown");
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn people_from_the_batched_requester_load_carry_the_first_request_time() {
         let requesters = crate::types::TitleRequesters {
             user_ids: vec!["user-1".to_string(), "user-2".to_string()],
@@ -4413,7 +4413,7 @@ pub(crate) mod tests {
         assert!(none.requester_user_ids.is_none() && none.requested_at.is_none());
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn watchers_resolve_to_usernames_and_fold_their_plays_across_connections() {
         let mut context = fresh_context(&["viewer-a", "viewer-b"]);
         context
@@ -4468,7 +4468,7 @@ pub(crate) mod tests {
         );
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn one_unresolvable_watcher_makes_both_named_watch_facts_unknown() {
         let doc = watch_document(
             &title(Some("user-1")),
@@ -4497,7 +4497,7 @@ pub(crate) mod tests {
         );
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn nobody_watching_is_a_known_empty_list_of_names_and_users() {
         let doc = watch_document(
             &title(Some("user-1")),
@@ -4510,7 +4510,7 @@ pub(crate) mod tests {
         assert_eq!(doc["facts"]["watched_by_users"], serde_json::json!([]));
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_watcher_with_an_untimed_play_has_no_latest_play_time() {
         let mut untimed = signal(Some("viewer-a"), true, "2024-05-01T00:00:00Z");
         untimed.last_played_at = None;
@@ -4535,7 +4535,7 @@ pub(crate) mod tests {
         );
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn named_watch_facts_follow_the_watcher_gate() {
         let closed = LifecycleWatchContext {
             freshness: WatchSignalFreshness::Unavailable(
@@ -4579,7 +4579,7 @@ pub(crate) mod tests {
         }
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_season_names_only_the_people_who_watched_every_aired_episode() {
         let subject = scoped_season(&[Some("2024-01-01"), Some("2024-01-02"), Some("2099-01-01")]);
         let context = fresh_context(&["viewer-a", "viewer-b"]);
@@ -4643,7 +4643,7 @@ pub(crate) mod tests {
 
     /// A show's plays grouped once give every season and episode the facts a
     /// scan of all the show's plays gives it.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn plays_grouped_once_per_title_give_each_subject_the_facts_a_full_scan_does() {
         let title = faceted_title(None, MediaFacet::Series);
         let context = fresh_context(&["alice", "bob"]);
@@ -5038,7 +5038,7 @@ pub(crate) mod tests {
 
     /// A requester at episode 8 of 10 in season 1 monitors season 2; at
     /// episode 7 it does not, and a season already monitored is left alone.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_requester_at_eight_of_ten_monitors_the_next_season() {
         let engine = rolling_seasons_engine();
         let title = progress_title_subject(aired_seasons(&[10, 10, 10]));
@@ -5072,7 +5072,7 @@ pub(crate) mod tests {
     /// A season its requester has finished is never monitored again, so an
     /// unmonitored, fully watched season does not download once more; the
     /// season after it still follows.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn rolling_seasons_leaves_a_season_the_requester_finished() {
         let engine = rolling_seasons_engine();
         let title = progress_title_subject(aired_seasons(&[10, 10, 10]));
@@ -5092,7 +5092,7 @@ pub(crate) mod tests {
 
     /// A next season with nothing aired yet has a zero row, which is not a
     /// finished season: it is monitored once season 1 is at 8 of 10.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn rolling_seasons_monitors_a_season_with_nothing_aired_yet() {
         let engine = rolling_seasons_engine();
         let mut episodes = aired_seasons(&[10]);
@@ -5115,7 +5115,7 @@ pub(crate) mod tests {
 
     /// An undated placeholder in a later season leaves the earlier seasons'
     /// counts known, so the rule still monitors season 2.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn an_undated_later_episode_does_not_hold_the_rolling_rule() {
         let engine = rolling_seasons_engine();
         let mut episodes = aired_seasons(&[10, 10]);
@@ -5146,7 +5146,7 @@ pub(crate) mod tests {
     /// the requester finished it cannot be told. A season they already
     /// started is left alone, so a fully watched, unmonitored season 2 does
     /// not download again; one they have not started is still monitored.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn rolling_seasons_leaves_a_started_season_whose_aired_count_is_unknown() {
         let engine = rolling_seasons_engine();
         let mut episodes = aired_seasons(&[10, 10]);
@@ -5180,7 +5180,7 @@ pub(crate) mod tests {
 
     /// An undated episode in season 1 nulls season 1's aired count, so the
     /// rule cannot tell 80% and leaves season 2 alone.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn an_undated_episode_in_the_previous_season_holds_the_rolling_rule() {
         let engine = rolling_seasons_engine();
         let mut episodes = aired_seasons(&[10, 10]);
@@ -5250,7 +5250,7 @@ pub(crate) mod tests {
     /// rest of season 1 once anyone starts the pilot, and season 2 once a
     /// viewer is two episodes from the end of season 1. A fully monitored or
     /// finished season is left alone.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn pulsarr_pilot_rolling_follows_the_pilot_then_the_seasons() {
         let engine = web_template_engine("pulsarr-pilot-rolling");
         let pilot_only = partly_monitored_title(3, |season, episode| season == 1 && episode == 1);
@@ -5299,7 +5299,7 @@ pub(crate) mod tests {
     /// First Season Rolling: season 2 follows a viewer two episodes from the
     /// end of season 1, by episode counts rather than the season's flag, and
     /// a fully monitored or finished season is left alone.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn pulsarr_first_season_rolling_uses_episode_counts_not_the_flag() {
         let engine = web_template_engine("pulsarr-first-season-rolling");
         let season_one = partly_monitored_title(3, |season, _| season == 1);
@@ -5322,7 +5322,7 @@ pub(crate) mod tests {
 
     /// All Season Pilot Rolling: each season with only its first episode
     /// monitored gets the rest once anyone starts that episode.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn pulsarr_all_season_pilot_rolling_follows_each_seasons_first_episode() {
         let engine = web_template_engine("pulsarr-all-season-pilot-rolling");
         let pilots = partly_monitored_title(3, |_, episode| episode == 1);
@@ -5342,7 +5342,7 @@ pub(crate) mod tests {
 
     /// A viewer who starts at season 3 opens season 3 only: no template
     /// fetches the seasons they skipped.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn pulsarr_templates_leave_skipped_seasons_alone() {
         let signals = plays_through("bob", 3, 1);
         for (id, title) in [
@@ -5389,7 +5389,7 @@ pub(crate) mod tests {
     /// A season the policy leaves short of its filler counts the filler as
     /// skipped, not as missing: no Pulsarr template monitors it again, while
     /// the same season with nothing skipped is still monitored.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn pulsarr_templates_leave_a_season_short_only_of_its_skipped_filler() {
         let skip_filler = scryer_domain::EpisodeSkipPolicy {
             filler: true,
@@ -5413,7 +5413,7 @@ pub(crate) mod tests {
     /// The fact counts the season's unmonitored episodes the policy skips:
     /// a monitored filler, an unmonitored ordinary episode and another
     /// season's filler are not one.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn policy_skipped_episode_count_counts_unmonitored_skipped_episodes() {
         let skip_filler = scryer_domain::EpisodeSkipPolicy {
             filler: true,
@@ -5444,7 +5444,7 @@ pub(crate) mod tests {
     /// Each Pulsarr template holds while the watch picture is incomplete,
     /// and while a request's requester cannot be observed, since that blanks
     /// `season_progress`; it never acts on what it cannot see.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn pulsarr_templates_hold_on_an_incomplete_watch_picture() {
         let pilots = partly_monitored_title(3, |_, episode| episode == 1);
         let mut signals = plays_through("bob", 1, 8);
@@ -5483,7 +5483,7 @@ pub(crate) mod tests {
 
     /// A played episode needs no air date: one dated in the future and one
     /// with no date both move how far the requester reached.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_played_episode_moves_furthest_whatever_its_air_date() {
         let mut episodes = aired_seasons(&[10]);
         episodes.extend(progress_episodes(&[
@@ -5521,7 +5521,7 @@ pub(crate) mod tests {
 
     /// A rewatch is a later play of an earlier episode: it moves where the
     /// requester last watched, never how far they have reached.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_rewatch_moves_last_watched_but_not_furthest() {
         let title = progress_title_subject(aired_seasons(&[10]));
         let mut signals = plays_through("alice", 1, 8);
@@ -5559,7 +5559,7 @@ pub(crate) mod tests {
 
     /// Two requesters are judged one at a time: the best single requester's
     /// figures, never episodes pooled across them.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn two_requesters_give_the_best_single_requester_not_a_union() {
         let title = progress_title_subject(aired_seasons(&[10]));
         let mut signals = plays_through("alice", 1, 5);
@@ -5592,7 +5592,7 @@ pub(crate) mod tests {
 
     /// Someone who did not request the title shows in the per-user rows and
     /// the anyone count, and moves none of the requester figures.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_non_requesters_plays_do_not_move_the_requester_facts() {
         let title = progress_title_subject(aired_seasons(&[10]));
         let mut signals = plays_through("carol", 1, 9);
@@ -5619,7 +5619,7 @@ pub(crate) mod tests {
     /// Specials are neither counted nor reached, whoever played them. A
     /// played episode that has not aired moves how far the requester
     /// reached, and stays out of the aired counts.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn specials_are_ignored_and_unaired_plays_count_only_as_reach() {
         let mut episodes = aired_seasons(&[3]);
         episodes.extend(progress_episodes(&[
@@ -5657,7 +5657,7 @@ pub(crate) mod tests {
 
     /// A season with nothing aired yet still has a row, so a rule can tell
     /// "not aired" from "not known".
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_season_with_nothing_aired_has_a_row_of_zeros() {
         let mut episodes = aired_seasons(&[2]);
         episodes.extend(progress_episodes(&[(2, 1, Some("2099-01-01"))]));
@@ -5681,7 +5681,7 @@ pub(crate) mod tests {
 
     /// A season or episode reports progress over its own episodes, while the
     /// title's facts beside it cover the whole show.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_season_reports_progress_over_its_own_episodes() {
         let title = progress_title_subject(aired_seasons(&[4, 4]));
         let mut signals = plays_through("alice", 1, 4);
@@ -5712,7 +5712,7 @@ pub(crate) mod tests {
 
     /// Nothing played: the counts are known zeros, and where the requester
     /// reached is absent because they never watched.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn nothing_played_gives_zero_counts_and_never_watched() {
         let title = progress_title_subject(aired_seasons(&[10]));
         let doc = progress_doc(
@@ -5742,7 +5742,7 @@ pub(crate) mod tests {
 
     /// A title no request created has no requester: its requester figures
     /// are absent for that reason and the season rows leave them null.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn an_unrequested_title_has_no_requester_progress() {
         let title = progress_title_subject(aired_seasons(&[10]));
         let signals = plays_through("alice", 1, 8);
@@ -5764,7 +5764,7 @@ pub(crate) mod tests {
 
     /// Each reason the requester's progress cannot be read holds the
     /// requester facts, and the reasons nobody's can be read hold them all.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn each_gate_holds_the_progress_facts_for_its_reason() {
         let title = progress_title_subject(aired_seasons(&[10]));
         let requesters = alice_requested();
@@ -5883,7 +5883,7 @@ pub(crate) mod tests {
 
     /// A play a connection this run does not observe left behind is not
     /// evidence of progress.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn an_unobserved_connections_plays_are_ignored() {
         let title = progress_title_subject(aired_seasons(&[10]));
         let signals: Vec<UserMediaSignal> = plays_through("alice", 1, 8)
@@ -5911,7 +5911,7 @@ pub(crate) mod tests {
     }
 
     /// A film has no seasons to progress through.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_movie_has_no_watch_progress() {
         let context = fresh_context(&["alice"]);
         let requesters = alice_requested();
@@ -5945,7 +5945,7 @@ pub(crate) mod tests {
         );
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn an_untranscoded_file_is_its_own_source() {
         let file = TitleMediaFile {
             id: "file-plain".to_string(),
@@ -5976,7 +5976,7 @@ pub(crate) mod tests {
         );
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_transcoded_file_names_its_profile_and_the_file_it_came_from() {
         let original = TitleMediaFile {
             id: "file-original".to_string(),

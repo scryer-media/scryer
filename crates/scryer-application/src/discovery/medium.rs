@@ -286,6 +286,6 @@ pub(super) fn discovery_medium_from_genres<'a>(
     medium
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 #[path = "medium_tests.rs"]
 mod tests;

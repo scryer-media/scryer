@@ -61,7 +61,7 @@ pub async fn prime_sigstore_trust_roots() -> AppResult<()> {
         .map_err(map_trust_error)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests {
     use super::*;
     use std::assert_matches;

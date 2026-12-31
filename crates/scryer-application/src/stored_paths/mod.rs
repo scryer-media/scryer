@@ -16,7 +16,7 @@ pub(crate) use scryer_disk::stored_paths::{
     stored_path_is_native, stored_path_is_within_folder, suffix_path_stem,
 };
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests {
     use super::*;
     use std::ffi::OsString;

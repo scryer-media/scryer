@@ -316,7 +316,7 @@ impl TranscodeQueue {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests {
     use super::*;
 

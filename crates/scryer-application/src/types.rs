@@ -1595,7 +1595,7 @@ pub(crate) fn file_name_only(path: &str) -> &str {
     path.rsplit(['/', '\\']).next().unwrap_or("")
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod scan_status_tests {
     use super::MediaFileScanStatus;
 
@@ -1627,7 +1627,7 @@ mod scan_status_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod viewer_redaction_tests {
     use super::{TitleMediaFile, file_name_only};
 
@@ -2223,7 +2223,7 @@ impl TitleCatalogConditions {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod title_catalog_conditions_tests {
     use super::*;
 
@@ -3426,7 +3426,7 @@ impl PendingReleaseStatus {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod pending_release_status_tests {
     use super::PendingReleaseStatus;
 
@@ -3938,7 +3938,7 @@ impl IndexerSearchResult {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod canonical_download_source_tests {
     use super::{
         DownloadSourceKind, IndexerSearchResult, extract_magnet_info_hash, is_valid_magnet_uri,
@@ -5706,7 +5706,7 @@ pub(crate) fn stored_quality_label<'a>(
         .or_else(|| resolution.map(str::trim).filter(|label| !label.is_empty()))
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod primary_quality_label_tests {
     use super::derive_primary_quality_label;
 
@@ -5836,7 +5836,7 @@ impl RuntimePathStyle {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod runtime_path_style_tests {
     use super::RuntimePathStyle;
 
@@ -6444,7 +6444,7 @@ impl UiCatalogViewMode {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod ui_settings_catalog_view_mode_tests {
     use super::UiCatalogViewMode;
 
@@ -6930,7 +6930,7 @@ pub struct ManualImportSelection {
     pub candidates: Vec<ManualImportSelectionCandidate>,
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use super::{
         ExternalIdHint, ExternalIdProvider, LibraryScanHint, LibraryScanHintFacet,
@@ -7267,7 +7267,7 @@ mod tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod pending_import_reason_class_tests {
     use super::PendingImportReasonClass;
 
@@ -7359,7 +7359,7 @@ mod pending_import_reason_class_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod indexer_search_identity_tests {
     use super::indexer_search_identity;
     use chrono::Utc;

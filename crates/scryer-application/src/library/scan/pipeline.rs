@@ -3633,7 +3633,7 @@ async fn fail_candidates_for_chunk(
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "3"))]
 mod tests {
     use super::*;
     use crate::test_wait::TEST_WAIT_DEADLINE;

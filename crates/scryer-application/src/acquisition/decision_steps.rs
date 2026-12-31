@@ -468,7 +468,7 @@ impl PreferenceStep for OptionalLanguagesStep {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests {
     use super::*;
     use crate::ReleaseDecidingStep;

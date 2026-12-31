@@ -519,7 +519,7 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod location_lock_tests {
     use super::*;
 
@@ -557,7 +557,7 @@ mod location_lock_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod title_recommendation_refresh_queue_tests {
     use super::*;
     use chrono::Utc;
@@ -3443,7 +3443,7 @@ mod numbering_bridge_from_orders_tests {
         range.community_episode_start - range.tvdb_episode_start
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "5", test)]
     fn auto_prefers_the_alternate_order_over_the_dvd_one() {
         let bridge = numbering_bridge_from_orders(&orders(), ReleaseNumbering::Auto)
             .expect("an alternate order should build a bridge");
@@ -3451,7 +3451,7 @@ mod numbering_bridge_from_orders_tests {
         assert_eq!(first_offset(&bridge), 1);
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "5", test)]
     fn pinning_the_dvd_order_skips_the_alternate_one() {
         let bridge = numbering_bridge_from_orders(&orders(), ReleaseNumbering::Dvd)
             .expect("a dvd order should build a bridge");
@@ -3459,7 +3459,7 @@ mod numbering_bridge_from_orders_tests {
         assert_eq!(first_offset(&bridge), 2);
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "5", test)]
     fn pinning_the_alternate_order_never_falls_back_to_dvd() {
         let orders = vec![
             orders().swap_remove(0),
@@ -3471,7 +3471,7 @@ mod numbering_bridge_from_orders_tests {
         assert!(numbering_bridge_from_orders(&orders, ReleaseNumbering::Alternate).is_none());
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "5", test)]
     fn orders_without_an_official_set_build_nothing() {
         let orders = vec![orders().swap_remove(1)];
         assert!(numbering_bridge_from_orders(&orders, ReleaseNumbering::Auto).is_none());
@@ -3482,7 +3482,7 @@ mod numbering_bridge_from_orders_tests {
 /// replacement with none. These cover the three readings of "no orders": keep a
 /// TVDB-derived row, still honour an `Official` pin, and still clear an anime
 /// community row SMG has stopped supplying.
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod numbering_bridge_replacement_tests {
     use crate::lib_tests::bootstrap;
     use futures_util::FutureExt;

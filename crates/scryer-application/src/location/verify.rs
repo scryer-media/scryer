@@ -668,7 +668,7 @@ impl VerifiedCopier {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
     use std::assert_matches;
@@ -1619,7 +1619,7 @@ mod tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod long_name_tests {
     use super::*;
 

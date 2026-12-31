@@ -125,7 +125,7 @@ pub fn move_provider(
     slots
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
 

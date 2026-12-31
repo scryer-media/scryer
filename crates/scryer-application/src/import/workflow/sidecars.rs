@@ -1415,7 +1415,7 @@ fn reads_as(mut file: impl Read, expected: &[u8], control: &IoControl) -> AppRes
     }
 }
 
-#[cfg(all(test, feature = "runtime-archives"))]
+#[cfg(all(test, feature = "runtime-archives", unit_test_group = "2"))]
 mod tests {
     use super::*;
     use std::assert_matches;
@@ -1762,7 +1762,7 @@ mod tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod client_reported_tests {
     use super::*;
 

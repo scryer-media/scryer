@@ -499,7 +499,7 @@ fn validate_api_key_label(label: String) -> AppResult<String> {
     Ok(label)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "3"))]
 mod tests {
     use std::collections::HashSet;
 
@@ -570,7 +570,7 @@ mod tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "3"))]
 mod credential_salt_tests {
     use super::*;
 

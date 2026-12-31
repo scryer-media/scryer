@@ -466,7 +466,7 @@ fn profile_move_rename_refusal(rename: ReassignedFileRename, facts: Vec<RefusalF
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod master_request_tests {
     use super::*;
 

@@ -680,7 +680,7 @@ fn grab_precedes_import(grab: &Record, import: &Record) -> bool {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod conflict_tests {
     use super::super::super::ExternalArrApiBucket;
     use super::*;

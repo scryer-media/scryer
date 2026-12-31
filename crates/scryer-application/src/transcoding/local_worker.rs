@@ -971,7 +971,7 @@ fn stderr_level(line: &str) -> StderrLevel {
     }
 }
 
-#[cfg(all(test, unix))]
+#[cfg(all(test, unix, unit_test_group = "9"))]
 mod tests {
     use std::os::unix::process::ExitStatusExt;
 

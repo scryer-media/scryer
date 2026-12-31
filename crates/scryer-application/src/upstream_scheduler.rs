@@ -520,7 +520,7 @@ pub trait UpstreamScheduler: Send + Sync {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod tests {
     use super::SchedulerSnapshotFilter;
     use super::{

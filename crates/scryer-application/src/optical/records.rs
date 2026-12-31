@@ -412,7 +412,7 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use crate::optical::folder;
     use crate::optical::test_harness::{Harness, IMPORT_ID};

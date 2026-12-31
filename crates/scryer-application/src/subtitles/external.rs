@@ -603,7 +603,7 @@ fn parse_sidecar_suffix_tokens(suffix: &str) -> (Option<String>, bool, bool) {
     (language, forced, hearing_impaired)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     #[cfg(feature = "runtime-media-analysis")]
     use std::time::Duration;

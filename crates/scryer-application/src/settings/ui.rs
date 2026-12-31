@@ -466,7 +466,7 @@ fn without_unknown_table_columns(mut settings: UiSettings) -> UiSettings {
     settings
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod catalog_sort_key_tests {
     use super::validate_catalog_sort_key;
 
@@ -488,7 +488,7 @@ mod catalog_sort_key_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tour_id_tests {
     use super::{MAX_TOURS_PER_UPDATE, validate_tour_ids};
     use crate::{AppError, SettingsReason};
@@ -532,7 +532,7 @@ mod tour_id_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod hidden_facet_tests {
     use super::{UiSettingsFacet, normalize_hidden_facets, validate_ui_settings_update};
     use crate::{UiSettings, UiSettingsUpdate};
@@ -600,7 +600,7 @@ mod hidden_facet_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod dashboard_layout_tests {
     use super::{MAX_DASHBOARD_PANEL_SETTINGS_BYTES, validate_dashboard_layout};
     use crate::{

@@ -1159,6 +1159,6 @@ async fn finish_run(
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "3"))]
 #[path = "sync_tests.rs"]
 mod tests;

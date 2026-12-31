@@ -175,7 +175,7 @@ impl RenameFixture {
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "3", tokio::test)]
 async fn a_rename_whose_folder_record_is_refused_keeps_the_previous_folder() {
     let fixture = rename_fixture().await;
     // The file moves; the folder record is then lost to a concurrent change.
@@ -208,7 +208,7 @@ async fn a_rename_whose_folder_record_is_refused_keeps_the_previous_folder() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "3", tokio::test)]
 async fn a_rename_into_a_folder_the_title_cannot_own_moves_nothing() {
     let fixture = rename_fixture().await;
     fixture
@@ -395,7 +395,7 @@ async fn apply_three_file_rename(
 /// Recording a rename's new file paths in one grouped write leaves the same
 /// results and catalog as writing each path in turn, which is what a refused
 /// grouped write falls back to.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "3", tokio::test)]
 async fn a_grouped_path_write_records_the_same_rename_as_one_write_per_file() {
     let grouped = apply_three_file_rename(false).await;
     let replayed = apply_three_file_rename(true).await;

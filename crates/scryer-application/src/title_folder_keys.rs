@@ -453,7 +453,7 @@ fn conflict_refusal(folder: &str, relation: TitleFolderKeyRelation, owner: &str)
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use super::*;
 

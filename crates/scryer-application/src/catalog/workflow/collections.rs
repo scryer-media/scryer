@@ -2197,7 +2197,7 @@ fn calendar_movie_release_date_window(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod calendar_episode_visibility_tests {
     use super::{calendar_episode_is_visible, calendar_movie_release_date_window};
     use crate::{
@@ -2685,7 +2685,7 @@ pub(crate) fn movie_tmdb_id(title: &Title) -> Option<String> {
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod season_poster_tests {
     use super::season_poster_updates;
     use std::collections::HashMap;

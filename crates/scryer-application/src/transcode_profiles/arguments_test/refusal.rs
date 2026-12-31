@@ -61,7 +61,7 @@ pub const PROFILE_FACT: &str = "profile";
 /// The fact giving the source's length in whole seconds.
 pub const DURATION_FACT: &str = "durationSeconds";
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests {
     use super::*;
     use std::collections::BTreeSet;

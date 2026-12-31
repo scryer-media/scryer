@@ -2,7 +2,7 @@
 
 pub(super) use crate::child_process::ProcessGroup;
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "3"))]
 mod tests {
     use super::super::{
         InterpreterConfig, ScriptInvocation, ScriptOutcome, ScriptSource, run_script_cancellable,

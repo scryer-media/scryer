@@ -2568,7 +2568,7 @@ pub struct IndexerDownloadClientProviderCompatibility {
     pub compatible_client_ids: Vec<String>,
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use std::{
         collections::{HashMap, HashSet},

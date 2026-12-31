@@ -712,7 +712,7 @@ pub async fn run_custom_job_scheduler(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "3"))]
 mod tests {
     use super::*;
     use chrono::TimeZone;

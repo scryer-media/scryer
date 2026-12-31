@@ -172,7 +172,7 @@ pub(crate) fn detect_on_this_host(pins: &InterpreterConfig) -> ScriptInterpreter
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "3"))]
 mod tests {
     use super::*;
 

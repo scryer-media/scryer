@@ -93,7 +93,7 @@ async fn status(harness: &Harness) -> OpticalMenuTextStatus {
     harness.app.optical_menu_text(&row).await.0
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn the_kept_menu_says_how_its_text_was_read() {
     let harness = Harness::new(OpticalReadPhase::Reading);
     assert_eq!(status(&harness).await, OpticalMenuTextStatus::NotReady);
@@ -115,7 +115,7 @@ async fn the_kept_menu_says_how_its_text_was_read() {
     assert_eq!(status(&harness).await, OpticalMenuTextStatus::Failed);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn a_menu_without_pages_has_no_text_to_wait_for() {
     let harness = Harness::new(OpticalReadPhase::Reading);
     for (menu, expected) in [
@@ -131,7 +131,7 @@ async fn a_menu_without_pages_has_no_text_to_wait_for() {
     assert_eq!(status(&harness).await, OpticalMenuTextStatus::NoMenu);
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn the_text_read_has_the_language_of_the_pages_it_was_read_on() {
     let read = OpticalMenuTextRead::Read;
     let of = |menu: &OpticalDiscMenu| language_read(menu);

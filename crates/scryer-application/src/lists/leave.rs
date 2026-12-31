@@ -357,6 +357,6 @@ impl<'a> LeaveGuard<'a> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "3"))]
 #[path = "leave_tests.rs"]
 mod tests;

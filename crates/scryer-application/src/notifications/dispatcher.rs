@@ -1814,7 +1814,7 @@ fn notification_episode_media_file_association<'a>(
     selected
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod media_file_association_tests {
     use super::*;
 
@@ -2222,7 +2222,7 @@ fn matches_scope(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests {
     use super::*;
     use crate::domain_events::new_global_domain_event;
@@ -4196,7 +4196,7 @@ mod tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod file_delete_subscription_tests {
     use super::*;
     use crate::AppResult;

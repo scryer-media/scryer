@@ -28,7 +28,7 @@ pub const MAX_WINDOWS_FACT: &str = "maxWindows";
 /// Every refusal fact key this area publishes.
 pub const ALL_FACTS: &[&str] = &[WINDOW_INDEX_FACT, MAX_WINDOWS_FACT];
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests {
     use super::*;
     use std::collections::BTreeSet;

@@ -623,7 +623,7 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod pending_explanation_tests {
     use super::*;
 
@@ -694,7 +694,7 @@ mod pending_explanation_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod announcement_read_tests {
     use super::*;
 

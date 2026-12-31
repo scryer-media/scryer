@@ -1339,6 +1339,6 @@ fn apply_watchlist_facts(
     facts.watchlisted_by_user_ids = Observation::known(title.owner_user_ids.into_iter().collect());
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 #[path = "list_facts_tests.rs"]
 mod tests;

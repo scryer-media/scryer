@@ -1610,7 +1610,7 @@ pub struct ItemBadgeTemplate {
     pub fields: OverlayFields,
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::{poster_source_identity, poster_source_identity_is_of};
 

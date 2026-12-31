@@ -98,7 +98,7 @@ pub fn verify_same_file(source: &Path, dest: &Path) -> AppResult<()> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
 

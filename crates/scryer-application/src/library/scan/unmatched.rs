@@ -859,7 +859,7 @@ pub(crate) async fn reconcile_title_scan_unmatched_items(
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use super::*;
 

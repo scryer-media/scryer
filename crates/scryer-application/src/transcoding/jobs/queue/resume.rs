@@ -1041,7 +1041,7 @@ pub(crate) fn assembly_sides(job: &TranscodeJob) -> Vec<AssemblySide> {
     sides
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests {
     use super::*;
 

@@ -1549,7 +1549,7 @@ pub(crate) fn extract_tvdb_id(title: &scryer_domain::Title) -> Option<i64> {
         .and_then(|external_id| external_id.value.trim().parse::<i64>().ok())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod metadata_language_tests {
     use super::resolve_metadata_language_overrides;
 

@@ -1361,7 +1361,7 @@ fn contextual_candidate_bank_match<'a>(
     proven.next().is_none().then_some(matched)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod tests {
     use super::*;
     use chrono::Utc;

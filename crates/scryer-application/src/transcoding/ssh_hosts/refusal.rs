@@ -75,7 +75,7 @@ pub const MAX_PATH_CHARS_FACT: &str = "maxPathChars";
 /// Every refusal fact key this area publishes.
 pub const ALL_FACTS: &[&str] = &[MAX_SSH_HOSTS_FACT, MAX_NAME_CHARS_FACT, MAX_PATH_CHARS_FACT];
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests {
     use super::*;
     use std::collections::BTreeSet;

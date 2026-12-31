@@ -1372,7 +1372,7 @@ pub(crate) mod disc_read_override {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod ended_copy_tests {
     use super::*;
 
@@ -1512,7 +1512,7 @@ mod payload_disc_type {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod payload_tests {
     use super::*;
 

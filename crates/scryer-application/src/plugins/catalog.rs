@@ -1240,11 +1240,11 @@ fn require_release_asset_url(label: &str, url: &str, repo: &GitHubRepo) -> AppRe
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 #[path = "catalog_compatibility_tests.rs"]
 mod compatibility_tests;
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests {
     use super::*;
 

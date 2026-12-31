@@ -4854,7 +4854,7 @@ pub(crate) async fn mark_wanted_completed_for_series_movie_link_in_slot(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod series_movie_link_completion_tests {
     use super::*;
     use crate::{AcquisitionScopeKey, AcquisitionScopeState, AcquisitionScopeStatus};
@@ -4986,7 +4986,7 @@ mod series_movie_link_completion_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod archive_relocation_tests {
     #[cfg(all(
         feature = "runtime-archives",
@@ -5040,7 +5040,7 @@ mod archive_relocation_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod movie_episode_file_tests {
     use super::*;
 

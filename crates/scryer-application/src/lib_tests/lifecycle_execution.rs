@@ -244,7 +244,7 @@ impl ExecutionFixture {
 
 // ── Arming survives nothing it did not authorize (Fix 1) ────────────────────
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn replacing_the_source_disarms_the_rule() {
     let fixture = execution_app(None);
     let rule_id = fixture.observed_rule(delete_draft()).await;
@@ -316,7 +316,7 @@ async fn replacing_the_source_disarms_the_rule() {
     assert_eq!(rearmed.rules_eligible, 1, "{rearmed:?}");
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn renaming_a_rule_leaves_its_arming_alone() {
     let fixture = execution_app(None);
     let rule_id = fixture.observed_rule(delete_draft()).await;
@@ -365,7 +365,7 @@ async fn renaming_a_rule_leaves_its_arming_alone() {
 
 // ── Stranded leases are recoverable (Fix 3) ─────────────────────────────────
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_stranded_execution_lease_is_reclaimed_and_retried_at_the_next_attempt() {
     let fixture = execution_app(None);
     let rule_id = fixture
@@ -419,7 +419,7 @@ async fn a_stranded_execution_lease_is_reclaimed_and_retried_at_the_next_attempt
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_reclaimed_candidate_whose_title_is_gone_cancels_instead_of_acting() {
     let fixture = execution_app(None);
     let rule_id = fixture
@@ -460,7 +460,7 @@ async fn a_reclaimed_candidate_whose_title_is_gone_cancels_instead_of_acting() {
 
 // ── Concurrent writers cannot clobber each other (Fix 4) ────────────────────
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn the_evaluator_leaves_a_candidate_under_an_execution_lease_alone() {
     let fixture = execution_app(None);
     let rule_id = fixture
@@ -508,7 +508,7 @@ async fn the_evaluator_leaves_a_candidate_under_an_execution_lease_alone() {
     assert_eq!(after.updated_at, leased_at, "the lease was not touched");
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_terminal_write_after_the_lease_moved_reports_lease_lost() {
     let fixture = execution_app(None);
     let rule_id = fixture
@@ -571,7 +571,7 @@ async fn a_terminal_write_after_the_lease_moved_reports_lease_lost() {
 
 // ── A transient rule read holds; only a deleted rule cancels (Fix 5) ────────
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_rule_that_is_actually_gone_cancels_its_candidate() {
     let fixture = execution_app(None);
     let rule_id = fixture
@@ -600,7 +600,7 @@ async fn a_rule_that_is_actually_gone_cancels_its_candidate() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn an_unreadable_rule_store_holds_the_candidate_instead_of_cancelling_it() {
     let fixture = execution_app(None);
     let rule_id = fixture
@@ -634,7 +634,7 @@ async fn an_unreadable_rule_store_holds_the_candidate_instead_of_cancelling_it()
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn both_effect_gates_off_executes_nothing() {
     let fixture = execution_app(None);
     let rule_id = fixture
@@ -653,7 +653,7 @@ async fn both_effect_gates_off_executes_nothing() {
     assert!(fixture.evaluation.all_action_runs().await.is_empty());
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn reversible_unmonitor_executes_and_records_the_evidence() {
     let fixture = execution_app(None);
     let rule_id = fixture
@@ -697,7 +697,7 @@ async fn reversible_unmonitor_executes_and_records_the_evidence() {
     assert!(runs[0].finished_at.is_some());
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn action_result_write_failures_still_consume_the_rule_execution_budget() {
     let fixture = execution_app(None);
     let rule_id = fixture
@@ -752,7 +752,7 @@ async fn action_result_write_failures_still_consume_the_rule_execution_budget() 
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn an_already_met_postcondition_reports_already_satisfied() {
     let fixture = execution_app(None);
     let rule_id = fixture.observed_rule(unmonitor_draft(ALWAYS_SOURCE)).await;
@@ -785,7 +785,7 @@ async fn an_already_met_postcondition_reports_already_satisfied() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn destructive_result_write_failures_trip_the_high_risk_breaker() {
     let fixture = execution_app_with_operations(Arc::new(InMemoryLocationOperationStore::new()));
     let rule_id = fixture.observed_rule(delete_draft()).await;
@@ -818,7 +818,7 @@ async fn destructive_result_write_failures_trip_the_high_risk_breaker() {
 
 // ── A rule acts on at most the titles its operator chose per run ────────────
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_destructive_rule_without_a_maximum_is_refused_on_save() {
     let fixture = execution_app(None);
     let error = fixture
@@ -885,7 +885,7 @@ async fn a_destructive_rule_without_a_maximum_is_refused_on_save() {
         .expect("a reversible rule saves without a maximum");
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_source_save_adds_a_delete_head_and_its_maximum_together() {
     let fixture = execution_app(None);
     let created = fixture
@@ -945,7 +945,7 @@ async fn a_source_save_adds_a_delete_head_and_its_maximum_together() {
     assert_eq!(stored.max_titles_per_run, Some(7));
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_destructive_rule_cannot_lose_its_maximum_or_arm_without_one() {
     let fixture = execution_app(None);
     let rule_id = fixture.observed_rule(delete_draft()).await;
@@ -1012,7 +1012,7 @@ async fn a_destructive_rule_cannot_lose_its_maximum_or_arm_without_one() {
     assert!(fixture.evaluation.all_action_runs().await.is_empty());
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_subject_that_stopped_matching_cancels_instead_of_acting() {
     let fixture = execution_app(None);
     let rule_id = fixture
@@ -1051,7 +1051,7 @@ async fn a_subject_that_stopped_matching_cancels_instead_of_acting() {
 /// the handler re-reads it with everything else it re-reads. Without this check
 /// a rule narrowed after its candidates were opened still acts on the subjects
 /// its scope no longer covers, and the narrowing is invisible to the executor.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_candidate_outside_the_fresh_rule_scope_cancels_instead_of_acting() {
     let fixture = execution_app(None);
     let rule_id = fixture
@@ -1086,7 +1086,7 @@ async fn a_candidate_outside_the_fresh_rule_scope_cancels_instead_of_acting() {
 
 /// An empty scope means instance-wide, which covers every library, so the same
 /// check must not turn a rule with no scope into a rule that reaches nothing.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn an_empty_rule_scope_still_reaches_every_library() {
     let fixture = execution_app(None);
     let rule_id = fixture
@@ -1104,7 +1104,7 @@ async fn an_empty_rule_scope_still_reaches_every_library() {
     assert_eq!(report.canceled, 0, "{report:?}");
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_destructive_rule_needs_both_the_gate_and_destructive_arming() {
     let fixture = execution_app(None);
     let rule_id = fixture.observed_rule(delete_draft()).await;
@@ -1135,7 +1135,7 @@ async fn a_destructive_rule_needs_both_the_gate_and_destructive_arming() {
 
 /// A deletion confirmation is for one revision. An enabled row whose stored
 /// confirmation names an older revision of the source deletes nothing.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_confirmation_for_an_older_revision_never_deletes() {
     let fixture = execution_app(None);
     let rule_id = fixture.observed_rule(delete_draft()).await;
@@ -1181,7 +1181,7 @@ async fn a_confirmation_for_an_older_revision_never_deletes() {
 /// The pass selects an enabled, confirmed deleting rule, and the rule changes
 /// before its step acts. The re-read just before acting holds the candidate
 /// and deletes nothing.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_rule_that_changes_after_the_pass_selects_it_deletes_nothing() {
     for (changed_state, changed_confirmation) in [
         // Still enabled, but the confirmation is not for the revision in force.
@@ -1248,7 +1248,7 @@ async fn a_rule_that_changes_after_the_pass_selects_it_deletes_nothing() {
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn enabling_derives_arming_and_destructive_demands_the_current_count() {
     let fixture = execution_app(None);
     let unmonitor_rule = fixture.observed_rule(unmonitor_draft(ALWAYS_SOURCE)).await;
@@ -1318,7 +1318,7 @@ async fn enabling_derives_arming_and_destructive_demands_the_current_count() {
 /// Enabling a rule that deletes without the configuration confirmation is
 /// refused with its reason code, whatever count comes with it, and the
 /// stored row keeps no state or confirmation from the attempt.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn enabling_a_deleting_rule_without_a_confirmation_is_refused() {
     let fixture = execution_app(None);
     let rule_id = fixture.observed_rule(delete_draft()).await;
@@ -1362,7 +1362,7 @@ fn transcode_draft(head: &str, profile: &str, cap: Option<u32>) -> LifecycleRule
 /// A rule that replaces originals with their transcodes is capped and armed
 /// like a rule that deletes; one that keeps them is neither. A transcode
 /// profile name that matches no profile is refused when saving.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_rule_that_replaces_originals_is_capped_and_armed_like_a_delete() {
     let fixture = execution_app(None);
     fixture
@@ -1458,7 +1458,7 @@ async fn a_rule_that_replaces_originals_is_capped_and_armed_like_a_delete() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn destructive_arming_rejects_missing_or_stale_revision_even_with_the_same_count() {
     let fixture = execution_app(None);
     let rule_id = fixture.observed_rule(delete_draft()).await;
@@ -1517,7 +1517,7 @@ async fn destructive_arming_rejects_missing_or_stale_revision_even_with_the_same
         .unwrap();
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn destructive_arming_rejects_a_stale_scope_even_with_the_same_revision_and_count() {
     let fixture = execution_app(None);
     let rule_id = fixture.observed_rule(delete_draft()).await;
@@ -1552,7 +1552,7 @@ async fn destructive_arming_rejects_a_stale_scope_even_with_the_same_revision_an
         .await;
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn arming_any_rule_requires_system_settings_authority() {
     let fixture = execution_app(None);
     let unmonitor_rule = fixture.observed_rule(unmonitor_draft(ALWAYS_SOURCE)).await;
@@ -1627,7 +1627,7 @@ async fn arming_any_rule_requires_system_settings_authority() {
         .expect("destructive arming under system-settings authority");
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn playback_of_a_title_holds_its_due_action() {
     let fixture = execution_app(Some(PlaybackProbeStatus::Idle));
     let rule_id = fixture.observed_rule(monitor_draft()).await;
@@ -1673,7 +1673,7 @@ async fn playback_of_a_title_holds_its_due_action() {
 /// Playback holds only destructive or interruptive work. While a title with
 /// files plays, an unmonitor goes ahead, and a delete of the same title is
 /// held exactly as before.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn playback_holds_a_delete_and_lets_an_unmonitor_through() {
     let fixture = execution_app(Some(PlaybackProbeStatus::Idle));
     let unmonitor = fixture
@@ -1734,7 +1734,7 @@ fn unattributable_session() -> PlaybackProbeStatus {
     }])
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_session_on_one_title_leaves_another_titles_action_free() {
     let fixture = execution_app(Some(PlaybackProbeStatus::Idle));
     let rule_id = fixture.observed_rule(monitor_draft()).await;
@@ -1777,7 +1777,7 @@ async fn a_session_on_one_title_leaves_another_titles_action_free() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn an_unattributed_session_lets_reversible_work_proceed() {
     let fixture = execution_app(Some(unattributable_session()));
     let rule_id = fixture
@@ -1803,7 +1803,7 @@ async fn an_unattributed_session_lets_reversible_work_proceed() {
     assert!(!stored.monitored);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn an_unmatched_session_holds_no_destructive_work() {
     let fixture = execution_app(Some(unattributable_session()));
     let rule_id = fixture.observed_rule(delete_draft()).await;
@@ -1831,7 +1831,7 @@ async fn an_unmatched_session_holds_no_destructive_work() {
 /// A pass that finds a candidate still held by the same safety check writes
 /// nothing for it: no state change, no new history entry. A hold for another
 /// reason is still written.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_second_pass_under_the_same_safety_hold_writes_nothing() {
     let fixture = execution_app(Some(PlaybackProbeStatus::Idle));
     let rule_id = fixture.observed_rule(monitor_draft()).await;
@@ -1873,7 +1873,7 @@ async fn a_second_pass_under_the_same_safety_hold_writes_nothing() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn an_unreachable_media_server_holds_destructive_work() {
     let fixture = execution_app(Some(PlaybackProbeStatus::Unreachable(
         "status 401".to_string(),
@@ -1905,7 +1905,7 @@ async fn an_unreachable_media_server_holds_destructive_work() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn an_unreachable_media_server_lets_reversible_work_proceed() {
     let fixture = execution_app(Some(PlaybackProbeStatus::Unreachable(
         "status 401".to_string(),
@@ -1932,7 +1932,7 @@ async fn an_unreachable_media_server_lets_reversible_work_proceed() {
     assert!(!stored.monitored);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_dry_run_rule_never_acts() {
     let fixture = execution_app(None);
     let rule_id = fixture
@@ -1950,7 +1950,7 @@ async fn a_dry_run_rule_never_acts() {
     assert_eq!(rule.destructive_confirmed_revision, None);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_candidate_inside_its_grace_window_is_not_touched() {
     let fixture = execution_app(None);
     let mut draft = unmonitor_draft(MONITORED_SOURCE);
@@ -1969,7 +1969,7 @@ async fn a_candidate_inside_its_grace_window_is_not_touched() {
     assert_eq!(candidates[0].state, LifecycleCandidateState::Observing);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_subject_with_actions_reaches_them_only_through_its_grace() {
     let fixture = execution_app(None);
     let mut draft = unmonitor_draft(MONITORED_SOURCE);
@@ -2053,7 +2053,7 @@ async fn a_subject_with_actions_reaches_them_only_through_its_grace() {
     assert!(after.tags.iter().any(|tag| tag == "graced"));
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn an_undecidable_subject_blocks_at_execution() {
     let fixture = execution_app(None);
     let rule_id = fixture
@@ -2092,7 +2092,7 @@ async fn an_undecidable_subject_blocks_at_execution() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_held_candidate_waits_for_the_next_evaluation_then_is_examined_again() {
     let fixture = execution_app(Some(PlaybackProbeStatus::Idle));
     let rule_id = fixture.observed_rule(monitor_draft()).await;
@@ -2165,7 +2165,7 @@ fn execution_app_with_operations(
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_destructive_action_holds_while_a_location_operation_owns_the_title() {
     let operations = Arc::new(InMemoryLocationOperationStore::new());
     let fixture = execution_app_with_operations(operations.clone());
@@ -2222,7 +2222,7 @@ async fn a_destructive_action_holds_while_a_location_operation_owns_the_title() 
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_reversible_action_also_holds_while_a_location_operation_owns_the_title() {
     let operations = Arc::new(InMemoryLocationOperationStore::new());
     let fixture = execution_app_with_operations(operations.clone());
@@ -2289,7 +2289,7 @@ async fn a_reversible_action_also_holds_while_a_location_operation_owns_the_titl
     assert!(!stored.monitored, "the released title is unmonitored");
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn the_policy_delete_itself_refuses_a_title_a_location_operation_owns() {
     let operations = Arc::new(InMemoryLocationOperationStore::new());
     let fixture = execution_app_with_operations(operations.clone());

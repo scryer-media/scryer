@@ -1,7 +1,7 @@
 use super::*;
 use std::assert_matches;
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn session_duration_controls_new_tokens_for_both_persistence_modes() {
     let settings = Arc::new(StoredSettingsRepo::default());
     let (app, admin) = bootstrap_with_settings_repo_and_profiles(
@@ -51,7 +51,7 @@ async fn session_duration_controls_new_tokens_for_both_persistence_modes() {
     assert_eq!(app.mfa_enrollment_token_lifetime(), 10 * 60);
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "6", test)]
 fn hash_and_validate_password_round_trip() {
     let (app, _user) = bootstrap();
     let hashed = app
@@ -68,14 +68,14 @@ fn hash_and_validate_password_round_trip() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "6", test)]
 fn hash_version_is_explicit() {
     let (app, _user) = bootstrap();
 
     assert!(app.hash_password("abc").expect("hash").starts_with("v2$"));
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "6", test)]
 fn v1_password_hashes_are_rejected() {
     let (app, _user) = bootstrap();
     // The legacy `v1$<salt>$<sha256(salt+password)>` form is retired. Migration
@@ -87,7 +87,7 @@ fn v1_password_hashes_are_rejected() {
     assert!(app.validate_password("legacy-pass", &v1_hash).is_err());
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "6", test)]
 fn login_failure_delay_targets_stay_in_configured_ranges() {
     assert_eq!(
         AppUseCase::login_failure_delay_target_for_random(
@@ -113,7 +113,7 @@ fn login_failure_delay_targets_stay_in_configured_ranges() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "6", test)]
 fn login_failure_delay_ranges_match_and_do_not_go_negative() {
     assert_eq!(
         AppUseCase::login_failure_delay_target_for_random(
@@ -132,7 +132,7 @@ fn login_failure_delay_ranges_match_and_do_not_go_negative() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn empty_local_login_inputs_use_masked_failure_delay() {
     let (app, _) = bootstrap();
     let started = std::time::Instant::now();
@@ -146,7 +146,7 @@ async fn empty_local_login_inputs_use_masked_failure_delay() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn existing_short_password_remains_valid_after_minimum_is_raised() {
     let (app, admin) = bootstrap_with_settings_repo_and_profiles(
         Arc::new(StoredSettingsRepo::default()),
@@ -219,7 +219,7 @@ async fn existing_short_password_remains_valid_after_minimum_is_raised() {
     assert_eq!(authenticated.id, user.id);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn security_settings_read_legacy_totp_mfa_keys_when_new_keys_are_unset() {
     let settings = Arc::new(StoredSettingsRepo::default());
     let settings_handle = settings.clone();
@@ -272,7 +272,7 @@ async fn security_settings_read_legacy_totp_mfa_keys_when_new_keys_are_unset() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn emby_totp_requirement_round_trips_through_settings_values() {
     let settings = Arc::new(StoredSettingsRepo::default());
     let settings_handle = settings.clone();
@@ -321,7 +321,7 @@ async fn emby_totp_requirement_round_trips_through_settings_values() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn security_settings_do_not_overwrite_new_mfa_keys_with_legacy_values() {
     let settings = Arc::new(StoredSettingsRepo::default());
     let settings_handle = settings.clone();
@@ -388,7 +388,7 @@ async fn security_settings_do_not_overwrite_new_mfa_keys_with_legacy_values() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn local_password_login_requires_exact_spacing() {
     let (app, _) = bootstrap();
     let password = "  exact-pass  ";
@@ -419,7 +419,7 @@ async fn local_password_login_requires_exact_spacing() {
     assert!(trimmed.is_err(), "trimmed password must be rejected");
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn change_own_password_requires_exact_current_password_spacing() {
     let (app, _) = bootstrap();
     let old_password = "  old-pass  ";
@@ -466,13 +466,13 @@ async fn change_own_password_requires_exact_current_password_spacing() {
 
 // ── password edge cases ───────────────────────────────────────────────────
 
-#[test]
+#[cfg_attr(unit_test_group = "6", test)]
 fn hash_password_empty_returns_error() {
     let (app, _) = bootstrap();
     assert!(app.hash_password("").is_err());
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "6", test)]
 fn hash_password_preserves_password_spacing() {
     let (app, _) = bootstrap();
     let password = "  P@ssw0rd  ";
@@ -488,7 +488,7 @@ fn hash_password_preserves_password_spacing() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "6", test)]
 fn validate_password_v1_malformed_no_salt_separator() {
     let (app, _) = bootstrap();
     // Only "v1" prefix, no $ after it
@@ -501,7 +501,7 @@ fn validate_password_v1_malformed_no_salt_separator() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "6", test)]
 fn validate_password_v1_malformed_no_hash_component() {
     let (app, _) = bootstrap();
     // Has v1$salt but no third segment
@@ -514,7 +514,7 @@ fn validate_password_v1_malformed_no_hash_component() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "6", test)]
 fn validate_password_unknown_version_returns_error() {
     let (app, _) = bootstrap();
     assert!(app.validate_password_hash("v99$somehash").is_err());
@@ -524,7 +524,7 @@ fn validate_password_unknown_version_returns_error() {
 
 // ── JWT round-trip ────────────────────────────────────────────────────────
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn issue_and_authenticate_token_round_trips() {
     let (app, _) = bootstrap();
     let user = User {
@@ -550,7 +550,7 @@ async fn issue_and_authenticate_token_round_trips() {
     assert_eq!(decoded.username, user.username);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn token_signed_without_auth_session_version_authenticates() {
     let (app, _) = bootstrap();
     let user = User {
@@ -600,7 +600,7 @@ async fn token_signed_without_auth_session_version_authenticates() {
     assert_eq!(decoded.id, user.id);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn token_forged_with_the_credential_salt_is_rejected() {
     let (app, _) = bootstrap();
     assert_ne!(app.auth.jwt_signing_salt, app.auth.session_signing_salt);
@@ -663,7 +663,7 @@ async fn token_forged_with_the_credential_salt_is_rejected() {
     assert_eq!(decoded.id, user.id);
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "6", test)]
 fn session_signing_salt_follows_explicit_secret_or_master_key() {
     let master_key = base64_simd::STANDARD.encode_to_string([7u8; 32]);
     let other_master_key = base64_simd::STANDARD.encode_to_string([8u8; 32]);
@@ -695,7 +695,7 @@ fn session_signing_salt_follows_explicit_secret_or_master_key() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn issue_mfa_enrollment_token_sets_enrollment_scope() {
     let (app, _) = bootstrap();
     let user = User {
@@ -739,7 +739,7 @@ async fn issue_mfa_enrollment_token_sets_enrollment_scope() {
     assert!(persistent_claims.persist_session);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn login_mfa_claim_does_not_imply_step_up_claim() {
     let (app, _) = bootstrap();
     let user = User {
@@ -787,7 +787,7 @@ async fn login_mfa_claim_does_not_imply_step_up_claim() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn legacy_token_without_scope_claim_defaults_to_full_scope() {
     #[derive(serde::Serialize)]
     struct LegacyJwtClaims {
@@ -843,7 +843,7 @@ async fn legacy_token_without_scope_claim_defaults_to_full_scope() {
     assert_eq!(token_claims.session_scope, JwtSessionScope::Full);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn issued_tokens_carry_no_permission_claims() {
     let (app, admin) = bootstrap();
     let user = create_user_with_permissions(
@@ -878,7 +878,7 @@ async fn issued_tokens_carry_no_permission_claims() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn oauth_access_token_omits_app_permissions_and_actor_capabilities() {
     let (app, admin) = bootstrap();
     let user = create_user_with_permissions(
@@ -930,7 +930,7 @@ async fn oauth_access_token_omits_app_permissions_and_actor_capabilities() {
     assert!(token_claims.actor_capabilities.is_empty());
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn authless_oauth_access_token_carries_authless_source_without_app_permissions() {
     let (app, admin) = bootstrap();
     let user = create_user_with_permissions(
@@ -979,7 +979,7 @@ async fn authless_oauth_access_token_carries_authless_source_without_app_permiss
     assert!(token_claims.actor_capabilities.is_empty());
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn oauth_redirect_validation_and_code_exchange_reject_fragments() {
     let (app, _) = bootstrap();
     let redirect_uri = "http://127.0.0.1:49152/callback";
@@ -1024,7 +1024,7 @@ async fn oauth_redirect_validation_and_code_exchange_reject_fragments() {
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn oauth_token_with_app_permissions_is_rejected_during_authentication() {
     let (app, _) = bootstrap();
     let user = User {
@@ -1086,7 +1086,7 @@ async fn oauth_token_with_app_permissions_is_rejected_during_authentication() {
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn oauth_token_with_actor_capabilities_is_rejected_during_authentication() {
     let (app, _) = bootstrap();
     let user = User {
@@ -1148,7 +1148,7 @@ async fn oauth_token_with_actor_capabilities_is_rejected_during_authentication()
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn release_candidate_token_resolves_password_without_exposing_it() {
     let (app, admin) = bootstrap();
     let (_created, authenticated_user) = create_authenticated_user(
@@ -1219,7 +1219,7 @@ async fn release_candidate_token_resolves_password_without_exposing_it() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn release_candidate_token_rejects_missing_password_ticket() {
     let (app, admin) = bootstrap();
     let (_created, authenticated_user) = create_authenticated_user(
@@ -1277,7 +1277,7 @@ async fn release_candidate_token_rejects_missing_password_ticket() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn release_candidate_token_keeps_flag_like_passwords_behind_a_ticket() {
     let (app, admin) = bootstrap();
     let (_created, authenticated_user) = create_authenticated_user(
@@ -1330,7 +1330,7 @@ async fn release_candidate_token_keeps_flag_like_passwords_behind_a_ticket() {
     assert_eq!(decoded.source_password.as_deref(), Some("protected"));
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn release_candidate_token_round_trips_episode_set_scope() {
     let (app, admin) = bootstrap();
     let (_created, authenticated_user) = create_authenticated_user(
@@ -1375,7 +1375,7 @@ async fn release_candidate_token_round_trips_episode_set_scope() {
     assert_eq!(signed_scope, scope);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn release_candidate_token_carries_size_and_seeder_count_to_redemption() {
     let (app, admin) = bootstrap();
     let (_created, authenticated_user) = create_authenticated_user(
@@ -1429,7 +1429,7 @@ async fn release_candidate_token_carries_size_and_seeder_count_to_redemption() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_token_minted_before_this_feature_still_redeems() {
     // The legacy-token grace: claims without a `seeders` field deserialize as
     // unknown, and unknown is eligible. A candidate whose count was known to be
@@ -1478,7 +1478,7 @@ async fn a_token_minted_before_this_feature_still_redeems() {
     assert_eq!(decoded.info_hash_hint, None);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn release_candidate_token_rejects_tampering() {
     let (app, admin) = bootstrap();
     let (_created, authenticated_user) = create_authenticated_user(
@@ -1524,7 +1524,7 @@ async fn release_candidate_token_rejects_tampering() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn release_candidate_token_rejects_actor_title_and_scope_mismatch() {
     let (app, admin) = bootstrap();
     let (_created, authenticated_user) = create_authenticated_user(
@@ -1601,7 +1601,7 @@ async fn release_candidate_token_rejects_actor_title_and_scope_mismatch() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn release_candidate_token_is_invalidated_by_password_rotation() {
     let (app, admin) = bootstrap();
     let (created, authenticated_user) = create_authenticated_user(
@@ -1650,7 +1650,7 @@ async fn release_candidate_token_is_invalidated_by_password_rotation() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn release_candidate_token_survives_a_permission_change() {
     let (app, admin) = bootstrap();
     let (created, authenticated_user) = create_authenticated_user(
@@ -1705,7 +1705,7 @@ async fn release_candidate_token_survives_a_permission_change() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn backup_download_token_round_trips() {
     let (app, admin) = bootstrap();
     let (_created, authenticated_user) = create_authenticated_user(
@@ -1731,7 +1731,7 @@ async fn backup_download_token_round_trips() {
     .expect("backup download token should verify");
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn backup_download_token_rejects_tampering_and_filename_mismatch() {
     let (app, admin) = bootstrap();
     let (_created, authenticated_user) = create_authenticated_user(
@@ -1772,7 +1772,7 @@ async fn backup_download_token_rejects_tampering_and_filename_mismatch() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn backup_download_token_rejects_wrong_kind_and_expired_claims() {
     let (app, admin) = bootstrap();
     let (_created, authenticated_user) = create_authenticated_user(
@@ -1835,7 +1835,7 @@ async fn backup_download_token_rejects_wrong_kind_and_expired_claims() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn backup_download_token_survives_a_permission_change() {
     let (app, admin) = bootstrap();
     let (created, authenticated_user) = create_authenticated_user(
@@ -1878,7 +1878,7 @@ async fn backup_download_token_survives_a_permission_change() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn expired_token_returns_unauthorized() {
     let (app, _) = bootstrap();
     let user = User {
@@ -1925,7 +1925,7 @@ async fn expired_token_returns_unauthorized() {
     assert!(result.is_err(), "expired token should be rejected");
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn wrong_issuer_token_returns_unauthorized() {
     let (app, _) = bootstrap();
     let user = User {
@@ -1974,7 +1974,7 @@ async fn wrong_issuer_token_returns_unauthorized() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn authenticate_token_uses_cached_signing_key_and_loads_current_user() {
     let users = Arc::new(MockUserRepo::default());
     let (app, _) = bootstrap_with_user_repo(users.clone());
@@ -2007,7 +2007,7 @@ async fn authenticate_token_uses_cached_signing_key_and_loads_current_user() {
     assert_eq!(users.list_all_call_count(), 1);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn passkey_registration_allows_external_user() {
     let users = Arc::new(MockUserRepo::default());
     let mut user = test_user_with_app_permissions("jellyfin_user", AppPermissionMask::NONE);
@@ -2034,7 +2034,7 @@ async fn passkey_registration_allows_external_user() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn passkey_registration_requires_own_account_capability() {
     let users = Arc::new(MockUserRepo::default());
     let user = test_user_with_app_permissions("passkey_unauthorized", AppPermissionMask::NONE);
@@ -2053,7 +2053,7 @@ async fn passkey_registration_requires_own_account_capability() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn passkey_management_requires_enabled_form_login() {
     let users = Arc::new(MockUserRepo::default());
     let user = User {
@@ -2236,7 +2236,7 @@ fn is_rejected(error: &AppError, expected: &str) -> bool {
     matches!(error, AppError::PublicUrlRejected { code, .. } if code.as_str() == expected)
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_public_url_change_that_breaks_registered_passkeys_needs_acknowledgement() {
     use crate::public_url::{PasskeyImpact, PasskeyRelyingPartySource};
     let counts = crate::PasskeyEnrollmentCounts {
@@ -2304,7 +2304,7 @@ async fn a_public_url_change_that_breaks_registered_passkeys_needs_acknowledgeme
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn passkey_acknowledgement_follows_enrollment_and_relying_party_source() {
     use crate::public_url::{PasskeyImpact, PasskeyRelyingPartySource};
 
@@ -2378,7 +2378,7 @@ async fn passkey_acknowledgement_follows_enrollment_and_relying_party_source() {
     assert!(is_rejected(&error, "path_not_allowed"), "{error}");
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn discoverable_passkey_start_does_not_enumerate_disabled_or_unknown_users() {
     let users = Arc::new(MockUserRepo::default());
     let mut disabled_user = User::with_password_hash("disabled_passkey", TEST_PASSWORD_HASH);
@@ -2417,7 +2417,7 @@ async fn discoverable_passkey_start_does_not_enumerate_disabled_or_unknown_users
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn passkey_client_data_past_its_bounds_or_not_utf8_is_refused_with_the_registration_reason() {
     use base64_simd::URL_SAFE_NO_PAD;
 
@@ -2499,7 +2499,7 @@ async fn passkey_client_data_past_its_bounds_or_not_utf8_is_refused_with_the_reg
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn password_change_invalidates_existing_token_immediately() {
     let (app, admin) = bootstrap();
     let created = create_user_with_permissions(
@@ -2524,7 +2524,7 @@ async fn password_change_invalidates_existing_token_immediately() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn verified_old_password_cannot_continue_after_password_epoch_changes() {
     let (app, admin) = bootstrap();
     let created = create_user_with_permissions(
@@ -2568,7 +2568,7 @@ async fn verified_old_password_cannot_continue_after_password_epoch_changes() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn permission_change_keeps_the_session_and_applies_new_permissions() {
     let (app, admin) = bootstrap();
     let created = create_user_with_permissions(
@@ -2616,7 +2616,7 @@ async fn permission_change_keeps_the_session_and_applies_new_permissions() {
     assert!(!authorization.has_any_library_permission(scryer_domain::LibraryPermission::View));
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn deleting_user_invalidates_existing_token_immediately() {
     let (app, admin) = bootstrap();
     let created = create_user_with_permissions(
@@ -2638,7 +2638,7 @@ async fn deleting_user_invalidates_existing_token_immediately() {
     assert!(result.is_err(), "deleted user token should be rejected");
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn token_permission_claims_do_not_override_database_authorization() {
     let (app, _) = bootstrap();
     let user = User {
@@ -2739,7 +2739,7 @@ impl tracing::Subscriber for CapturedEvents {
     fn exit(&self, _span: &tracing::span::Id) {}
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn failed_local_login_logs_username_client_ip_and_reason_without_the_password() {
     let (app, _) = bootstrap();
     let stored_hash = app
@@ -2821,7 +2821,7 @@ fn bind_change(host: Option<&str>, reset: bool) -> UpdateServiceSettings {
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_saved_listening_host_asks_for_a_restart_until_it_matches_startup() {
     let (app, admin) = public_url_app(
         Some(crate::PasskeyEnrollmentCounts::default()),
@@ -2891,7 +2891,7 @@ async fn a_saved_listening_host_asks_for_a_restart_until_it_matches_startup() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_listening_address_pinned_by_the_environment_is_read_only() {
     let (app, admin) = public_url_app(
         Some(crate::PasskeyEnrollmentCounts::default()),
@@ -2966,7 +2966,7 @@ fn refusal_reason(error: &AppError) -> Option<crate::SettingsReason> {
         .and_then(crate::SettingsReason::parse)
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn local_trust_settings_default_off_and_a_save_without_them_keeps_them() {
     let settings = Arc::new(StoredSettingsRepo::default());
     let (app, admin) = bootstrap_with_settings_repo_and_profiles(
@@ -3006,7 +3006,7 @@ async fn local_trust_settings_default_off_and_a_save_without_them_keeps_them() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn allowed_hosts_save_normalizes_installs_and_survives_a_restart() {
     let settings = Arc::new(StoredSettingsRepo::default());
     let (app, admin) = bootstrap_with_settings_repo_and_profiles(
@@ -3060,7 +3060,7 @@ async fn allowed_hosts_save_normalizes_installs_and_survives_a_restart() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn allowed_hosts_save_refuses_invalid_names_and_a_list_that_locks_out_the_saver() {
     let (app, admin) = bootstrap_with_settings_repo_and_profiles(
         Arc::new(StoredSettingsRepo::default()),
@@ -3127,7 +3127,7 @@ async fn allowed_hosts_save_refuses_invalid_names_and_a_list_that_locks_out_the_
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn restricting_local_trust_to_listed_proxies_needs_a_proxy_list() {
     let (app, admin) = bootstrap_with_settings_repo_and_profiles(
         Arc::new(StoredSettingsRepo::default()),

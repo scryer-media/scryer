@@ -28,7 +28,7 @@ pub mod indexer_clients {
         crate::IndexerClientReason::ReferenceInvalid.code(),
     ];
 
-    #[cfg(test)]
+    #[cfg(all(test, unit_test_group = "7"))]
     #[test]
     fn reasons_are_distinct_and_area_prefixed() {
         let mut seen = std::collections::HashSet::new();
@@ -58,7 +58,7 @@ pub mod raw_search {
         crate::RawSearchReason::RecentPagingWithRssCatchUp.code(),
     ];
 
-    #[cfg(test)]
+    #[cfg(all(test, unit_test_group = "7"))]
     #[test]
     fn reasons_are_distinct_and_area_prefixed() {
         let mut seen = std::collections::HashSet::new();
@@ -222,7 +222,7 @@ pub mod library {
         PENDING_IMPORT_IGNORE_REQUESTED_IDS_FACT,
     ];
 
-    #[cfg(test)]
+    #[cfg(all(test, unit_test_group = "7"))]
     mod tests {
         use super::*;
         use std::collections::BTreeSet;
@@ -482,7 +482,7 @@ pub mod catalog {
         EPISODE_MONITOR_BATCH_UNKNOWN_IDS_FACT,
     ];
 
-    #[cfg(test)]
+    #[cfg(all(test, unit_test_group = "7"))]
     mod tests {
         use super::*;
         use std::collections::BTreeSet;
@@ -1091,7 +1091,7 @@ pub mod location {
     /// Every refusal fact key this area publishes.
     pub const ALL_FACTS: &[&str] = &[LEFT_BEHIND_PATH_FACT];
 
-    #[cfg(test)]
+    #[cfg(all(test, unit_test_group = "7"))]
     mod tests {
         use super::*;
         use std::collections::BTreeSet;
@@ -1478,7 +1478,7 @@ pub mod folder_create {
         crate::FolderCreateReason::Failed.code(),
     ];
 
-    #[cfg(test)]
+    #[cfg(all(test, unit_test_group = "7"))]
     mod tests {
         #[test]
         fn reasons_are_distinct_prefixed_and_screaming_snake_case() {
@@ -1780,7 +1780,7 @@ pub mod indexer_caps {
         crate::IndexerCapsReason::RefreshDeferred.code(),
     ];
 
-    #[cfg(test)]
+    #[cfg(all(test, unit_test_group = "7"))]
     mod tests {
         #[test]
         fn reasons_are_distinct_prefixed_and_screaming_snake_case() {
@@ -1806,7 +1806,7 @@ pub mod indexer_query_budget {
         crate::IndexerQueryBudgetReason::PartlySearched.code(),
     ];
 
-    #[cfg(test)]
+    #[cfg(all(test, unit_test_group = "7"))]
     mod tests {
         #[test]
         fn reasons_are_distinct_prefixed_and_screaming_snake_case() {
@@ -1833,7 +1833,7 @@ pub mod indexer_monthly_quota {
         crate::IndexerMonthlyQuotaReason::ConfigurationInvalid.code(),
     ];
 
-    #[cfg(test)]
+    #[cfg(all(test, unit_test_group = "7"))]
     mod tests {
         #[test]
         fn reasons_are_distinct_prefixed_and_screaming_snake_case() {
@@ -1862,7 +1862,7 @@ pub mod indexer_daily_quota {
         crate::IndexerDailyQuotaReason::ConfigurationInvalid.code(),
     ];
 
-    #[cfg(test)]
+    #[cfg(all(test, unit_test_group = "7"))]
     mod tests {
         #[test]
         fn reasons_are_distinct_prefixed_and_screaming_snake_case() {
@@ -1899,7 +1899,7 @@ pub mod release_search {
         crate::ReleaseSearchReason::IndexerGrabQuotaExhausted.code(),
     ];
 
-    #[cfg(test)]
+    #[cfg(all(test, unit_test_group = "7"))]
     mod tests {
         #[test]
         fn reasons_are_distinct_prefixed_and_screaming_snake_case() {
@@ -2107,7 +2107,7 @@ pub mod integration {
         DOWNLOAD_CLIENT_FOLDER_REAL_PATH_FACT,
     ];
 
-    #[cfg(test)]
+    #[cfg(all(test, unit_test_group = "7"))]
     mod tests {
         use super::*;
         use std::collections::BTreeSet;
@@ -2358,7 +2358,7 @@ pub mod archive_extraction {
         crate::ArchiveExtractionReason::Held.code(),
     ];
 
-    #[cfg(test)]
+    #[cfg(all(test, unit_test_group = "7"))]
     #[test]
     fn reasons_are_distinct_and_area_prefixed() {
         let mut seen = std::collections::HashSet::new();
@@ -2409,7 +2409,7 @@ pub mod archive_workspace_health {
         crate::HealthCheckReason::ArchiveUnmarkedEntries.as_str(),
     ];
 
-    #[cfg(test)]
+    #[cfg(all(test, unit_test_group = "7"))]
     #[test]
     fn reasons_are_distinct_and_area_prefixed() {
         let mut seen = std::collections::HashSet::new();
@@ -2426,7 +2426,7 @@ pub mod archive_workspace_health {
 }
 
 pub mod disc;
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod released_codes_tests;
 
 pub mod import {
@@ -2690,7 +2690,7 @@ pub mod import {
         DISC_DOLBY_VISION_CHECK_FACT,
     ];
 
-    #[cfg(test)]
+    #[cfg(all(test, unit_test_group = "7"))]
     mod tests {
         use super::*;
         use std::collections::BTreeSet;
@@ -2857,7 +2857,7 @@ pub mod arr_custom_formats {
     /// Every refusal fact key this area publishes.
     pub const ALL_FACTS: &[&str] = &[MAX_BYTES_FACT, MAX_FORMATS_FACT];
 
-    #[cfg(test)]
+    #[cfg(all(test, unit_test_group = "7"))]
     mod tests {
         use super::*;
         use std::collections::BTreeSet;
@@ -2937,7 +2937,7 @@ pub mod maintainerr_import {
     /// Every refusal fact key this area publishes.
     pub const ALL_FACTS: &[&str] = &[MAX_BYTES_FACT, MAX_GROUPS_FACT];
 
-    #[cfg(test)]
+    #[cfg(all(test, unit_test_group = "7"))]
     mod tests {
         use super::*;
         use std::collections::BTreeSet;
@@ -2962,7 +2962,7 @@ pub mod maintainerr_import {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod tests {
     use super::*;
 
@@ -3400,7 +3400,7 @@ pub mod profile_slots {
         crate::error_reasons::profile_slots::ProfileSlotsReason::ReplacementOtherProfile.code(),
     ];
 
-    #[cfg(test)]
+    #[cfg(all(test, unit_test_group = "7"))]
     mod tests {
         #[test]
         fn reasons_are_distinct_prefixed_and_screaming_snake_case() {
@@ -3428,7 +3428,7 @@ pub mod image_jobs {
         crate::ImageJobReason::CollectionSyncFailed.code(),
     ];
 
-    #[cfg(test)]
+    #[cfg(all(test, unit_test_group = "7"))]
     mod tests {
         #[test]
         fn reasons_are_distinct_prefixed_and_screaming_snake_case() {

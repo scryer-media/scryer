@@ -397,6 +397,6 @@ pub(super) fn per_folder_spelling(raw: &str) -> String {
     comparison_spelling(&resolved, case_insensitive)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 #[path = "rename_overlap_tests.rs"]
 mod tests;

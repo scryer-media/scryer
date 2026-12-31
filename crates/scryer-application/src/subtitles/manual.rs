@@ -1013,7 +1013,7 @@ fn text_preview(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use super::*;
 

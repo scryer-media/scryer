@@ -587,6 +587,6 @@ impl DiscDbLookup for CachedDiscDbLookup {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 #[path = "thediscdb_tests.rs"]
 mod tests;

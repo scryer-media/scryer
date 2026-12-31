@@ -246,7 +246,7 @@ fn retry_after_from_text(message: &str) -> Option<(Duration, RateLimitSignalSour
     None
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
 

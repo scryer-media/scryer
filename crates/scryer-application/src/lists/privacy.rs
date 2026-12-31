@@ -104,6 +104,6 @@ pub fn job_failure_label(subscription: &ListSubscription, failure: &ListFailure)
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "3"))]
 #[path = "privacy_tests.rs"]
 mod tests;

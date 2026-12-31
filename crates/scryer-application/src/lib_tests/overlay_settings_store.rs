@@ -1175,7 +1175,7 @@ fn style_svg(style: PosterCountdownStyle) -> &'static str {
     UnusedOverlayEngine.countdown_style_template(style)
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn each_poster_template_draws_its_own_countdown_and_the_default_for_none() {
     let store = std::sync::Arc::new(SettingsOnlyOverlayStore::default());
     let overlays = settings_only_overlays(store.clone());
@@ -1230,7 +1230,7 @@ async fn save_poster_template(
     .expect("template saved")
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_saved_poster_template_keeps_its_countdown_unless_another_is_chosen() {
     let (app, user) = super::bootstrap();
     let store = std::sync::Arc::new(SettingsOnlyOverlayStore::default());
@@ -1270,7 +1270,7 @@ async fn save_episode_template(
     .expect("template saved")
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn an_episode_template_keeps_its_countdown_unless_another_is_chosen() {
     let (app, user) = super::bootstrap();
     let store = std::sync::Arc::new(SettingsOnlyOverlayStore::default());
@@ -1297,7 +1297,7 @@ fn stored_templates(store: &SettingsOnlyOverlayStore) -> Vec<PosterOverlayTempla
     store.templates.lock().expect("templates").clone()
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn each_default_template_is_stored_once_as_it_ships() {
     let store = std::sync::Arc::new(SettingsOnlyOverlayStore::default());
     let overlays = settings_only_overlays_shipping_episodes(store.clone());
@@ -1356,7 +1356,7 @@ async fn each_default_template_is_stored_once_as_it_ships() {
     assert_eq!(stored[0].id, DEFAULT_POSTER_TEMPLATE_ID);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_default_template_is_edited_and_started_again_but_never_deleted() {
     let (app, user) = super::bootstrap();
     let store = std::sync::Arc::new(SettingsOnlyOverlayStore::default());
@@ -1410,7 +1410,7 @@ async fn a_default_template_is_edited_and_started_again_but_never_deleted() {
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn each_episode_template_draws_its_own_landscape_countdown_and_the_default_for_none() {
     let store = std::sync::Arc::new(SettingsOnlyOverlayStore::default());
     let episode = |id: &str, style| PosterOverlayTemplate {

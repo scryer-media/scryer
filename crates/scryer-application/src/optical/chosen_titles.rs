@@ -1382,6 +1382,6 @@ pub struct OpticalCopyChoices {
     pub titles: bool,
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 #[path = "chosen_titles_tests.rs"]
 mod tests;

@@ -8452,7 +8452,7 @@ fn classify_title(
     crate::transcoding::content::classify(signals.signals())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests {
     /// A scratch folder that is not there yet is made, then measured,
     /// instead of failing the read.

@@ -4105,7 +4105,7 @@ fn completed_import_status_for_result(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod move_import_source_cleanup_gate_tests {
     use super::move_import_source_cleanup_guard;
     use scryer_domain::{
@@ -4745,7 +4745,7 @@ mod move_import_source_cleanup_gate_tests {
 
 /// Payload cleanup on a share Scryer reaches itself, held to what the same
 /// cleanup does on a local disk.
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod share_payload_cleanup_tests {
     use super::*;
     use crate::disk::test_support::{

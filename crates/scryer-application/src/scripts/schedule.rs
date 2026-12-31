@@ -426,7 +426,7 @@ pub(crate) fn to_chrono_weekday(day: ScheduleWeekday) -> Weekday {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "3"))]
 mod tests {
     use chrono::{Duration, NaiveDate, Timelike};
 

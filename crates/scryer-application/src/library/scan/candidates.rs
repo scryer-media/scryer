@@ -2629,7 +2629,7 @@ pub(super) async fn process_resolved_movie_refresh_candidate(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use super::*;
     use crate::library_scan_titles::find_existing_title_index_for_metadata_match;

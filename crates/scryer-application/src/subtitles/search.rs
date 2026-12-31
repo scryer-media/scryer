@@ -33,7 +33,7 @@ impl SubtitleSearchOrchestrator {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use std::io::Write;
     use std::sync::Mutex;

@@ -3974,7 +3974,7 @@ fn tracked_download_matches_source_id(tracked: &TrackedDownload, requested_id: &
     .any(|id| id == requested_id)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use super::*;
     use crate::null_repositories::test_nulls::{

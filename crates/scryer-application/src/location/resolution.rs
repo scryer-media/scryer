@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -1334,7 +1334,7 @@ fn different_content(source: &Path, destination: &Path, depth: VerificationDepth
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod native_name_tests {
     use super::*;
 

@@ -928,7 +928,7 @@ crate::reason_union! {
 /// A job's reason as its row keeps it.
 pub type StoredTranscodeReason = crate::reason_codes::StoredReason<TranscodeReason>;
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests {
     use super::*;
     use std::collections::BTreeSet;

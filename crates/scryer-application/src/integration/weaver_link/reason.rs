@@ -188,7 +188,7 @@ impl From<WeaverLinkBreak> for WeaverLinkReason {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use super::*;
     use scryer_media_auth::Endpoint;

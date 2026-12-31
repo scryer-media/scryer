@@ -361,7 +361,7 @@ fn parse_title_date(value: &str) -> Option<NaiveDate> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use super::*;
 

@@ -1174,7 +1174,7 @@ pub(super) fn candidate_deletion_profile(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod hold_detail_tests {
     use super::{ScopedDeletionCheckpoint, record_hold_detail};
     use scryer_domain::{LifecycleActionRun, LifecycleActionRunStatus};
@@ -1296,7 +1296,7 @@ mod hold_detail_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod title_restore_tests {
     use super::{FileCheckpoint, ScopeFactSnapshot, ScopedDeletionCheckpoint};
     use scryer_domain::MediaFacet;

@@ -142,7 +142,7 @@ fn expire(entries: &mut ReachEntries, now: DateTime<Utc>) {
     entries.retain(|_, by_connection| !by_connection.is_empty());
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod tests {
     use super::*;
 

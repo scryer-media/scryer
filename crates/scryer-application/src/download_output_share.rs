@@ -257,7 +257,7 @@ pub(crate) async fn settle_cleanup_location(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
     use crate::apply_remote_path_mappings_to_completed_download;

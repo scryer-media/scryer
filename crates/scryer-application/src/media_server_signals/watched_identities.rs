@@ -219,6 +219,6 @@ pub fn changed_watched_identities(
         .collect()
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 #[path = "watched_identities_tests.rs"]
 mod tests;

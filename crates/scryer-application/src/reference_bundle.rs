@@ -546,6 +546,6 @@ pub async fn run_reference_bundle_refresh(app: &AppUseCase) {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 #[path = "reference_bundle_tests.rs"]
 mod tests;

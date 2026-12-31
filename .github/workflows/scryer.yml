@@ -637,7 +637,7 @@ jobs:
     if: ${{ always() && needs.changes.outputs.full == 'true' && needs.nextest-matrix.result == 'success' && needs.web.result == 'success' && needs.trust-root-provenance.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
     strategy:
       fail-fast: false
-      max-parallel: 15
+      max-parallel: 24
       matrix: ${{ fromJSON(needs.nextest-matrix.outputs.matrix) }}
     env:
       CARGO_HOME: /home/runner/.cargo

@@ -217,7 +217,7 @@ impl<R: Read> Read for RestoreReader<R> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod tests {
     use super::*;
     #[tokio::test(start_paused = true)]

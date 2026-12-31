@@ -917,7 +917,7 @@ fn title_hydration_retry_delay(attempt_count: i64) -> Duration {
     delay.min(TITLE_HYDRATION_RETRY_MAX)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests {
     use super::*;
 

@@ -830,7 +830,7 @@ pub(crate) async fn link_targets(linked: &[LinkedFolder]) -> Option<String> {
     targets.sort();
     Some(targets.join("\n"))
 }
-#[cfg(all(test, unix))]
+#[cfg(all(test, unix, unit_test_group = "4"))]
 mod tests {
     use super::*;
 

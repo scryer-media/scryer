@@ -119,7 +119,7 @@ fn kbps(bits_per_second: Option<u64>) -> Option<i32> {
     bits_per_second.map(|bps| (bps / 1000) as i32)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use scryer_media_types::{
         Codec, DiscMetadata, DolbyVision, HdrCapabilities, Rational, StreamDisposition,

@@ -449,7 +449,7 @@ pub(crate) fn classify_required_audio(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use super::{
         RequiredAudioVerdict, classify_required_audio, missing_required_audio_languages,

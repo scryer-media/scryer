@@ -1283,7 +1283,7 @@ fn group_by_hold(held: Vec<(DiscImportTitle, DiscHold)>) -> Vec<(DiscHold, Vec<D
     groups
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use super::*;
 

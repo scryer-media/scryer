@@ -1899,7 +1899,7 @@ fn flush_pending_job_run_events(
     ready.extend(pending);
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "1"))]
 mod tests {
     use super::*;
     use crate::{LibraryScanMode, LibraryScanPhaseProgress, MediaFacet};

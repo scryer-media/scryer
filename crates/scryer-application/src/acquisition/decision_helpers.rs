@@ -586,7 +586,7 @@ pub(crate) fn added_quality_profile_in_catalog(
     quality_profile_in_catalog(catalog, &added_quality_profile_id(slots, profile_slot)?)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests {
     use super::*;
     use chrono::Utc;

@@ -55,5 +55,5 @@ include!("auto_update.rs");
 include!("rule_pack_auto_update.rs");
 include!("tests.rs");
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tracked_pack_tests;

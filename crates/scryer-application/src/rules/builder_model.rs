@@ -152,7 +152,7 @@ pub fn stored_builder_model(text: Option<&str>) -> Option<serde_json::Value> {
     text.and_then(|text| scryer_codec::json::from_str(text).ok())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests {
     use super::*;
     use serde_json::json;

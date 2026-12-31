@@ -264,6 +264,6 @@ pub(crate) fn check_film_assignment(titles: &[OpticalSelectedTitle]) -> AppResul
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 #[path = "episodes_tests.rs"]
 mod tests;

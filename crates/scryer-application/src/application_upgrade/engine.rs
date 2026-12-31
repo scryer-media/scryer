@@ -1474,7 +1474,7 @@ fn remove_dir_if_exists(path: &Path) -> AppResult<()> {
     application_updater::journal::remove_dir_if_exists(path).map_err(map_updater_error)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod tests {
     use super::*;
     #[cfg(unix)]

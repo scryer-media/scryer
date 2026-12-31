@@ -57,7 +57,7 @@ pub(crate) use verification::{
     verify_retry_import_with_release_evidence, verify_skipped_import_with_release_evidence,
 };
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod tests;
 
 const PATH_WAITING_MESSAGE: &str =

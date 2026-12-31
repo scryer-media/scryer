@@ -69,7 +69,7 @@ async fn manual_grab_retains_scope_history_when_client_item_disappears() {
         Arc::new(TrackingPendingReleaseRepo::default()),
         scopes.clone(),
     );
-    let registry = Arc::new(super::downloads::RecordingDownloadRegistry::default());
+    let registry = Arc::new(super::RecordingDownloadRegistry::default());
     let app =
         base_app.with_test_overrides(|services| services.with_download_registry(registry.clone()));
     let title = app
@@ -7721,7 +7721,7 @@ async fn a_submission_the_client_no_longer_lists_does_not_block_a_new_grab() {
     let download_client = Arc::new(StubDownloadClient::default());
     let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
     let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
-    let registry = Arc::new(super::downloads::RecordingDownloadRegistry::default());
+    let registry = Arc::new(super::RecordingDownloadRegistry::default());
     let (base_app, user) = bootstrap_with_cleanup_tracking(
         download_client.clone(),
         download_submissions.clone(),

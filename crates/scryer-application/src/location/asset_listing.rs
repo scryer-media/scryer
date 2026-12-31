@@ -438,7 +438,7 @@ fn apply_file_resolution(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
 

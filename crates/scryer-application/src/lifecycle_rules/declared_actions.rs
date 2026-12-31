@@ -519,7 +519,7 @@ pub fn build_declared_action_sequence(
     Ok(sequence)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod tests {
     use super::*;
     use std::assert_matches;

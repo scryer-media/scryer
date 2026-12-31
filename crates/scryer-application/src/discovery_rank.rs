@@ -582,7 +582,7 @@ pub fn derive_discovery_top_reason(
     best.map(|best| best.reason)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use super::*;
     use DiscoveryRankComponentKind as Kind;

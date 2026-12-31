@@ -1801,7 +1801,7 @@ pub(crate) async fn detach_title_media_in_folder_except(
     Ok(deleted)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod tests {
     use super::*;
     use scryer_domain::MediaFacet;

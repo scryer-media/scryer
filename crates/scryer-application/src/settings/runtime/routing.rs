@@ -1048,7 +1048,7 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod remove_failed_default_tests {
     use super::*;
 

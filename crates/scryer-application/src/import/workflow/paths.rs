@@ -1097,7 +1097,7 @@ pub(crate) fn import_video_destination_extension(
         .unwrap_or("mkv")
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod media_registry_discovery_tests {
     use super::*;
 

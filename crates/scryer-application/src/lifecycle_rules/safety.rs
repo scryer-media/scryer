@@ -1033,7 +1033,7 @@ fn fold_acquisition_activity(
     LifecycleActivityCheck::Clear
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod tests {
     use super::*;
     use crate::ports::{ConnectionPlaybackActivity, ProviderPlayedItem};

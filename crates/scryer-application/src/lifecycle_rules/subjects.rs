@@ -1481,7 +1481,7 @@ fn subjects_from_episode_inventory(
     Ok(subjects)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod tests {
     use super::*;
 

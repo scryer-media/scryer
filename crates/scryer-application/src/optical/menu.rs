@@ -987,6 +987,6 @@ fn menu_refusal(reason: refusal::OpticalReason) -> AppError {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 #[path = "menu_tests.rs"]
 mod tests;

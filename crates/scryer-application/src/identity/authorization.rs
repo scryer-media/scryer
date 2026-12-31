@@ -805,7 +805,7 @@ impl LibraryPermissionContext {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod group_merge_tests {
     use super::*;
 

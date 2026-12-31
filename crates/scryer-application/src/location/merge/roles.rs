@@ -365,7 +365,7 @@ fn resolve_title_slot_roles(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
 

@@ -1727,7 +1727,7 @@ fn apply_signed_delta(target: &mut usize, delta: i64) {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use super::*;
     use scryer_domain::{

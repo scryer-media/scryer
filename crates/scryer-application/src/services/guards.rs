@@ -54,7 +54,7 @@ impl AcquisitionWalkPriority {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod walk_priority_tests {
     use super::*;
 
@@ -800,7 +800,7 @@ impl PluginOperationGuardTable {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod missing_claim_tests {
     use super::*;
 

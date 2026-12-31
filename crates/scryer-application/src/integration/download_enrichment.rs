@@ -523,7 +523,7 @@ impl DownloadEnrichmentPass {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod download_enrichment_tests {
     use super::*;
     fn key(n: usize) -> CacheKey {

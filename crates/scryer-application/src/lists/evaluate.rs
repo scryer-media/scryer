@@ -614,6 +614,6 @@ pub fn count_states(states: impl IntoIterator<Item = ListMembershipState>) -> Li
     counts
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "3"))]
 #[path = "evaluate_tests.rs"]
 mod tests;

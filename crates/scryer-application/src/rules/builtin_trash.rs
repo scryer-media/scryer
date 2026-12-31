@@ -217,11 +217,11 @@ pub(crate) fn baseline_engine() -> &'static scryer_rules::UserRulesEngine {
     &ENGINE
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 #[path = "pack_evaluation_matrix_tests.rs"]
 mod pack_evaluation_matrix_tests;
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests {
     use super::*;
 

@@ -3151,7 +3151,7 @@ mod tests {
         )
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn folder_ownership_lookup_matches_the_pairwise_comparisons() {
         let (policy, entries) = ownership_seeds();
         for windows in [false, true] {
@@ -3243,7 +3243,7 @@ mod tests {
     }
 
     #[cfg(windows)]
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn stored_folder_selection_uses_windows_path_identity() {
         let root = Path::new(r"C:\Media");
         assert!(TitleFolderBoundaryPolicy::contains_stored_folder(
@@ -3259,7 +3259,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn stored_folder_selection_preserves_case_sensitive_boundaries() {
         assert!(TitleFolderBoundaryPolicy::contains_stored_folder(
             Path::new("/media/"),
@@ -3277,7 +3277,7 @@ mod tests {
         }
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn episode_discovery_requires_mandatory_structure() {
         use crate::library::rename::episode_folder_discovery_pattern as pattern;
         for template in [
@@ -3344,7 +3344,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn discovery_evidence_reuses_inspection_and_checks_resolved_identity() {
         let root = tempfile::tempdir().unwrap();
         write_discovery_fixture(root.path(), "Fixture {tmdb-123}/Fixture {tmdb-123}.mkv");
@@ -3382,7 +3382,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn discovery_evidence_sidecar_changes_force_fresh_validation() {
         let root = tempfile::tempdir().unwrap();
         write_discovery_fixture(root.path(), "Fixture/Fixture.mkv");
@@ -3421,7 +3421,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn discovery_evidence_replaced_directory_cannot_claim_child_title() {
         let root = tempfile::tempdir().unwrap();
         write_discovery_fixture(root.path(), "Fixture/Fixture.mkv");
@@ -3445,7 +3445,7 @@ mod tests {
     }
 
     #[cfg(not(unix))]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn discovery_evidence_without_change_time_uses_fresh_sidecar_identity() {
         let root = tempfile::tempdir().unwrap();
         write_discovery_fixture(root.path(), "Fixture/Fixture.mkv");
@@ -3486,7 +3486,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn discovery_evidence_nested_layout_retains_full_verifier() {
         let root = tempfile::tempdir().unwrap();
         write_discovery_fixture(root.path(), "Fixture/Disc 1/part.mkv");
@@ -3501,7 +3501,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn discovery_evidence_of_linked_media_files_is_reusable() {
         let plain = tempfile::tempdir().unwrap();
         write_discovery_fixture(plain.path(), "Fixture/Fixture.mkv");
@@ -3532,7 +3532,7 @@ mod tests {
     /// A folder a conversion left behind: a real title folder of real season
     /// folders holding links to files kept elsewhere.
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn discovery_rescans_a_converted_folder_without_following_links() {
         let root = tempfile::tempdir().unwrap();
         let root = std::fs::canonicalize(root.path()).unwrap();
@@ -3578,7 +3578,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn discovery_refuses_a_linked_folder_into_its_own_library() {
         let root = tempfile::tempdir().unwrap();
         let root = std::fs::canonicalize(root.path()).unwrap();
@@ -3597,7 +3597,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn discovery_refuses_a_linked_folder_that_leads_back_up_its_walk() {
         let root = tempfile::tempdir().unwrap();
         let root = std::fs::canonicalize(root.path()).unwrap();
@@ -3617,7 +3617,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn discovery_refuses_an_unreadable_linked_folder_without_failing_the_walk() {
         use std::os::unix::fs::PermissionsExt;
         let root = tempfile::tempdir().unwrap();
@@ -3665,7 +3665,7 @@ mod tests {
     /// Conversion names seen through a link are never settled: what they
     /// belong to is outside the library.
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn discovery_settles_no_conversion_names_reached_through_a_link() {
         let root = tempfile::tempdir().unwrap();
         let root = std::fs::canonicalize(root.path()).unwrap();
@@ -3700,7 +3700,7 @@ mod tests {
 
     const FIXTURE_NFO: &[u8] = b"<tvshow><title>Fixture Show</title><tvdbid>123</tvdbid></tvshow>";
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn discovery_finds_title_folders_on_a_share_with_one_listing_each() {
         use crate::disk::test_support::{ShareCall, TestShare};
         let share = TestShare::mount();
@@ -3737,7 +3737,7 @@ mod tests {
         assert_eq!(share.calls(ShareCall::Stat), 2);
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn discovery_never_reads_an_unanswered_share_folder_as_empty() {
         use crate::disk::test_support::{CallRefusal, ShareCall, TestShare};
         let share = TestShare::mount();
@@ -3761,7 +3761,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn share_sidecars_are_read_absent_or_unanswered_and_never_mixed_up() {
         use crate::disk::test_support::{CallRefusal, ShareCall, TestShare};
         let share = TestShare::mount();
@@ -3815,7 +3815,7 @@ mod tests {
         }
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_nfo_only_discovery_ignores_empty_organizers() {
         let root = tempfile::tempdir().unwrap();
         assert!(read_discovery_nfo(root.path()).await.unwrap().is_none());
@@ -3888,7 +3888,7 @@ mod tests {
         }
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_conflicts_and_mixed_parent_preserve_safe_children() {
         let root = tempfile::tempdir().unwrap();
         for relative in [
@@ -3927,7 +3927,7 @@ mod tests {
         assert!(!entries.iter().any(|e| e.path == root.path().join("Empty")));
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_decorated_folders_preserve_local_identity_precedence() {
         for (folder, file) in [
             ("Anime Scan [SubsPlease]", "Anime.Scan.S01E01.1080p.WEB-DL"),
@@ -3953,7 +3953,7 @@ mod tests {
         }
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_sidecar_corroboration_cannot_override_identity_conflicts() {
         let root = tempfile::tempdir().unwrap();
         for (folder, file, nfo, plexmatch) in [
@@ -3994,7 +3994,7 @@ mod tests {
         assert!(!evidence.contradicts_folder(&path, true).await);
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_movie_sidecar_allows_generic_media_and_preserves_ids() {
         let root = tempfile::tempdir().unwrap();
         let relative = "Spirited Away (2001) Vault";
@@ -4017,7 +4017,7 @@ mod tests {
         assert!(conflict.contradicts_folder(&folder, false).await);
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_folder_name_differences_are_not_identity_conflicts() {
         // A decorated movie folder and a series folder whose files use another
         // spelling or a romanised name disagree on names only, never on ids.
@@ -4085,7 +4085,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_cour_containers_do_not_become_titles_or_swallow_siblings() {
         for reverse in [false, true] {
             let root = tempfile::tempdir().unwrap();
@@ -4116,7 +4116,7 @@ mod tests {
         }
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_sidecar_conflict_in_season_is_not_absorbed() {
         let root = tempfile::tempdir().unwrap();
         write_discovery_fixture(root.path(), "Show/Season 1/Show.S01E01.mkv");
@@ -4139,7 +4139,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_repeated_ids_reject_conflicts_in_files_and_folders() {
         let root = tempfile::tempdir().unwrap();
         let folders = [
@@ -4174,7 +4174,7 @@ mod tests {
         }));
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_depth_limit_preserves_deeper_owned_titles() {
         let root = tempfile::tempdir().unwrap();
         let prefix = "A/B/C/D/E/F/G";
@@ -4204,7 +4204,7 @@ mod tests {
         }));
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_cancelled_discovery_closes_without_results() {
         let root = tempfile::tempdir().unwrap();
         write_discovery_fixture(root.path(), "Show/Show.S01E01.mkv");
@@ -4224,7 +4224,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_at_depth_limit_includes_conventional_season() {
         let root = tempfile::tempdir().unwrap();
         let title = "A/B/C/D/E/F/G/Last Show";
@@ -4239,7 +4239,7 @@ mod tests {
         assert!(entries[0].rejection.is_none());
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_overlapping_ownership_is_not_accepted() {
         let root = tempfile::tempdir().unwrap();
         write_discovery_fixture(root.path(), "Parent/Child/Child.S01E01.mkv");
@@ -4257,7 +4257,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_missing_owned_descendant_does_not_allow_ancestor_claim() {
         let root = tempfile::tempdir().unwrap();
         write_discovery_fixture(root.path(), "Parent/Parent.S01E01.mkv");
@@ -4271,7 +4271,7 @@ mod tests {
         assert!(entries[0].rejection.is_some());
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_entry_metadata_error_preserves_healthy_children() {
         let root = tempfile::tempdir().unwrap();
         let media = [
@@ -4359,7 +4359,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_unreadable_branch_does_not_hide_healthy_sibling() {
         use std::os::unix::fs::PermissionsExt;
         let root = tempfile::tempdir().unwrap();
@@ -4463,7 +4463,7 @@ mod tests {
     /// Titles are parsed only where a decision reads them. Every boundary,
     /// rejection, evidence value and verification outcome stays what it was
     /// when every name was parsed.
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn on_demand_titles_leave_every_walk_outcome_unchanged() {
         let series = tempfile::tempdir().unwrap();
         for file in [
@@ -4518,7 +4518,7 @@ mod tests {
         }
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn season_and_part_file_names_are_not_parsed() {
         let root = tempfile::tempdir().unwrap();
         for file in [
@@ -4559,7 +4559,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn a_movie_bucket_of_different_works_is_rejected_not_claimed() {
         let root = tempfile::tempdir().unwrap();
         write_discovery_fixture(root.path(), "Bucket/Alpha.Fixture.2001.1080p.mkv");
@@ -4581,7 +4581,7 @@ mod tests {
         assert!(stacked.rejection.is_none(), "{entries:?}");
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_organizing_folders_never_become_episode_folders() {
         let root = tempfile::tempdir().unwrap();
         let titles = [
@@ -4609,7 +4609,7 @@ mod tests {
         assert_eq!(accepted, expected);
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_custom_seasons_use_corroborating_identity() {
         let root = tempfile::tempdir().unwrap();
         for relative in [
@@ -4657,7 +4657,7 @@ mod tests {
         accepted
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn title_part_folder_names_are_recognised() {
         for name in [
             "Disc 1",
@@ -4698,7 +4698,7 @@ mod tests {
         }
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_disc_and_bonus_folders_fold_into_parent_title() {
         let movies = tempfile::tempdir().unwrap();
         for relative in [
@@ -4740,7 +4740,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn existing_title_boundary_accepts_disc_and_bonus_folders() {
         let root = tempfile::tempdir().unwrap();
         for relative in [
@@ -4785,7 +4785,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn existing_title_boundary_accepts_conventional_season_with_other_template() {
         let root = tempfile::tempdir().unwrap();
         write_discovery_fixture(root.path(), "Show/Series 1/Show.S01E01.mkv");
@@ -4817,7 +4817,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_owned_layouts_survive_template_changes() {
         let root = tempfile::tempdir().unwrap();
         for relative in ["Series/S01/episode.mkv", "Movie/Disc 1/movie.mkv"] {
@@ -4848,7 +4848,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_linked_folder_is_walked_and_reported_as_linked() {
         let root = tempfile::tempdir().unwrap();
         let outside = tempfile::tempdir().unwrap();
@@ -4892,7 +4892,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_owned_linked_folder_is_emitted_without_rejection() {
         let root = tempfile::tempdir().unwrap();
         let outside = tempfile::tempdir().unwrap();
@@ -4939,7 +4939,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_boundaries_keep_siblings_separate_and_stored_depth_authoritative() {
         let root = tempfile::tempdir().unwrap();
         let paths = [
@@ -4992,7 +4992,7 @@ mod tests {
         }
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_boundaries_use_conventional_seasons_and_skip_other_roots() {
         let root = tempfile::tempdir().unwrap();
         for path in [
@@ -5032,7 +5032,7 @@ mod tests {
         );
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn library_title_walk_extracts_simple_title_year_and_ids() {
         let walk = library_title_walk(
             "Correct Movie (2024) [imdb:(tt6263850)] {tmdbid=12345} tvdb://67890 2160p",
@@ -5046,7 +5046,7 @@ mod tests {
         assert_eq!(walk.tvdb_id.as_deref(), Some("67890"));
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn library_title_walk_rejects_numeric_only_imdb_values() {
         let walk = library_title_walk("Mislabelled Movie (2024) [imdbid=438631]")
             .expect("title/year should still parse");
@@ -5056,7 +5056,7 @@ mod tests {
         assert_eq!(walk.imdb_id, None);
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn library_title_walk_preserves_max_inside_title() {
         let walk = library_title_walk("Sand Kettle Fury Road (2015) 2160p").expect("title walk");
 
@@ -5064,7 +5064,7 @@ mod tests {
         assert_eq!(walk.year, Some(2015));
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn library_title_walk_extracts_tvdb_uri_from_series_folder() {
         let walk = library_title_walk("Fathomline (2021) tvdb://366972").expect("title walk");
 
@@ -5073,7 +5073,7 @@ mod tests {
         assert_eq!(walk.tvdb_id.as_deref(), Some("366972"));
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn ignored_library_dir_name_skips_mangled_short_names() {
         for name in ["D061DC~9", "ABC123~1", "abcdef~12"] {
             assert!(
@@ -5090,7 +5090,7 @@ mod tests {
         }
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn list_child_directories_skips_library_junk_directories() {
         let dir = tempfile::tempdir().expect("tempdir");
         tokio::fs::create_dir_all(dir.path().join("Show A"))
@@ -5122,7 +5122,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn list_movie_top_level_entries_skips_junk_entries() {
         let dir = tempfile::tempdir().expect("tempdir");
         write_discovery_fixture(dir.path(), "Movie A/Movie.A.2024.mkv");
@@ -5166,7 +5166,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn stream_movie_top_level_entries_batched_skips_extra_suffix_files() {
         let dir = tempfile::tempdir().expect("tempdir");
         write_discovery_fixture(dir.path(), "Movie A/Movie.A.2024.mkv");
@@ -5204,7 +5204,7 @@ mod tests {
         );
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn should_skip_movie_library_subpath_allows_sample_leaf_files() {
         let root = Path::new("/library");
         let path = Path::new("/library/Movie Title/Sample.2024.BluRay.mkv");
@@ -5212,7 +5212,7 @@ mod tests {
         assert!(!should_skip_movie_library_subpath(root, path, false));
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn movie_feature_media_eligibility_preserves_samples_and_extras_as_leftovers() {
         let folder = Path::new("/library/Movie Title");
         for relative in ["movie.mkv", "Short.Film.2024.MP4", "alternate.2160p.iso"] {
@@ -5244,7 +5244,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn movie_feature_media_eligibility_keeps_non_utf8_movie_identity() {
         use std::ffi::OsStr;
         use std::os::unix::ffi::OsStrExt;
@@ -5259,7 +5259,7 @@ mod tests {
         ));
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn should_skip_movie_library_subpath_skips_extra_suffix_leaf_files() {
         let root = Path::new("/library");
 
@@ -5281,7 +5281,7 @@ mod tests {
         }
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn should_skip_movie_library_subpath_skips_sonarr_radarr_extra_subdirectories() {
         let root = Path::new("/library");
 
@@ -5318,7 +5318,7 @@ mod tests {
         }
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn should_skip_episodic_library_subpath_skips_sonarr_radarr_extra_subdirectories() {
         let root = Path::new("/library/Anime Show");
 
@@ -5339,7 +5339,7 @@ mod tests {
         }
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn should_skip_media_library_subpath_allows_root_named_extras() {
         let root = Path::new("/library/Extras");
 
@@ -5360,7 +5360,7 @@ mod tests {
         ));
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn should_skip_episodic_library_subpath_allows_sample_leaf_files() {
         let root = Path::new("/library/Anime Show");
         let path = Path::new("/library/Anime Show/Sample.2024.BluRay.mkv");
@@ -5368,7 +5368,7 @@ mod tests {
         assert!(!should_skip_episodic_library_subpath(root, path, false));
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn should_skip_episodic_library_subpath_skips_extra_suffix_leaf_files() {
         let root = Path::new("/library/Anime Show");
         let path = Path::new("/library/Anime Show/Episode.S01E01-trailer.mkv");
@@ -5376,7 +5376,7 @@ mod tests {
         assert!(should_skip_episodic_library_subpath(root, path, false));
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn should_skip_library_subpath_for_trickplay_directories() {
         let root = Path::new("/library");
         let path = Path::new("/library/Show Name/Show.Name.S01E01.trickplay");
@@ -5384,7 +5384,7 @@ mod tests {
         assert!(should_skip_library_subpath(root, path, true));
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn should_skip_arr_special_and_recycle_directories() {
         for path in [
             Path::new("/library/$RECYCLE.BIN"),
@@ -5422,7 +5422,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn should_not_skip_non_utf8_top_level_entries() {
         use std::ffi::OsStr;
         use std::os::unix::ffi::OsStrExt;
@@ -5431,7 +5431,7 @@ mod tests {
         assert!(!should_skip_library_top_level_entry(path, false));
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn derive_movie_probe_path_ignores_stale_folder_path_from_other_root() {
         let root = Path::new("/Volumes/Media/Movies");
         let title = Title {
@@ -5559,7 +5559,7 @@ mod tests {
 
     const SHOW_NFO_111: &str = "<tvshow><title>Show Beta</title><tvdbid>111</tvdbid></tvshow>";
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn boundary_walk_show_with_seasons_results_and_probes() {
         let root = tempfile::tempdir().unwrap();
         let root = std::fs::canonicalize(root.path()).unwrap();
@@ -5588,7 +5588,7 @@ mod tests {
         assert_eq!(verified, ([0, 0, 1, 0, 0], [0, 0, 1, 0, 0]));
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn boundary_walk_show_sidecars_results_and_probes() {
         let root = tempfile::tempdir().unwrap();
         let root = std::fs::canonicalize(root.path()).unwrap();
@@ -5653,7 +5653,7 @@ mod tests {
         crate::import::archive_extraction::noted_pass_workspace_folders_for_test(root)
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn a_boundary_walk_notes_a_folder_holding_a_pass_workspace_and_returns_the_same_rows() {
         let mut outcomes = Vec::new();
         let mut workspace_library = None;
@@ -5688,7 +5688,7 @@ mod tests {
         }
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn a_probe_signature_notes_a_folder_holding_a_pass_workspace_and_stays_the_same() {
         let (_dir, root, title) = movie_library_with_hidden(None);
         let without = compute_library_probe_signature_blocking(title.clone()).unwrap();
@@ -5711,7 +5711,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn boundary_walk_movie_nfo_results_and_probes() {
         let root = tempfile::tempdir().unwrap();
         let root = std::fs::canonicalize(root.path()).unwrap();
@@ -5768,7 +5768,7 @@ mod tests {
         assert_eq!(verified, ([4, 0, 0, 0, 0], [2, 0, 0, 0, 0]));
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn boundary_walk_nested_child_title_still_refuses() {
         let root = tempfile::tempdir().unwrap();
         let root = std::fs::canonicalize(root.path()).unwrap();
@@ -5805,7 +5805,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn boundary_evidence_sidecar_added_changed_removed_invalidates() {
         let root = tempfile::tempdir().unwrap();
         let root = std::fs::canonicalize(root.path()).unwrap();
@@ -5864,7 +5864,7 @@ mod tests {
     /// A title folder that is itself a link is refused by any check of it
     /// but the scan that converts it.
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn scan_verify_refuses_a_title_folder_that_is_itself_a_link() {
         let root = tempfile::tempdir().unwrap();
         let root = std::fs::canonicalize(root.path()).unwrap();
@@ -5899,7 +5899,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn boundary_walk_symlinks_results() {
         let root = tempfile::tempdir().unwrap();
         let root = std::fs::canonicalize(root.path()).unwrap();
@@ -6002,7 +6002,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn boundary_walk_linked_files_are_media_evidence_with_probes() {
         let root = tempfile::tempdir().unwrap();
         let root = std::fs::canonicalize(root.path()).unwrap();
@@ -6078,7 +6078,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn boundary_walk_finishes_a_linked_folder_conversion_cut_short() {
         let root = tempfile::tempdir().unwrap();
         let root = std::fs::canonicalize(root.path()).unwrap();
@@ -6138,7 +6138,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn boundary_walk_case_variant_sidecar_follows_the_filesystem() {
         let root = tempfile::tempdir().unwrap();
         let root = std::fs::canonicalize(root.path()).unwrap();

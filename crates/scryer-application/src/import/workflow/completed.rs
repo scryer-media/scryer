@@ -1637,7 +1637,7 @@ fn non_empty_string(value: Option<String>) -> Option<String> {
     value.filter(|value| !value.trim().is_empty())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod settlement_tests {
     use super::*;
 
@@ -1787,7 +1787,7 @@ mod settlement_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod cleanup_name_tests {
     use super::cleanup_names_match_for_client;
 

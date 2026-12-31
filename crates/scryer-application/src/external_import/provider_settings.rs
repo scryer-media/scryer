@@ -192,7 +192,7 @@ impl<const N: usize> From<[(String, ArrSettingValue); N]> for ProviderSettings {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod tests {
     use super::{ArrSettingValue, ProviderSettings};
 

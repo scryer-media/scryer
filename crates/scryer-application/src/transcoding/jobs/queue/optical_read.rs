@@ -2680,11 +2680,11 @@ fn promote_blocking(
     })
 }
 
-#[cfg(all(test, feature = "runtime-media-analysis"))]
+#[cfg(all(test, feature = "runtime-media-analysis", unit_test_group = "9"))]
 #[path = "optical_read/placement_tests.rs"]
 mod placement_tests;
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod progress_tests {
     use super::*;
     use scryer_domain::OpticalReaderPhase;

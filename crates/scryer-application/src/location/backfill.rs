@@ -1096,7 +1096,7 @@ fn hash_reader_priority() -> std::io::Result<()> {
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
     use chrono::{FixedOffset, TimeZone};

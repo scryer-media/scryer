@@ -180,7 +180,7 @@ pub fn compute_subtitle_file_hash(path: &std::path::Path) -> AppResult<String> {
     Ok(format!("{hash:016x}"))
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use super::*;
     use std::io::Write;

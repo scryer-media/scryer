@@ -544,7 +544,7 @@ pub(crate) mod tests {
         }
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "9", test)]
     fn every_planned_encoder_is_an_encoder_of_its_format_the_worker_knows() {
         for encoder in PlannedEncoder::ALL {
             let mapped = pass_encoder(encoder);
@@ -559,7 +559,7 @@ pub(crate) mod tests {
         }
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "9", test)]
     fn a_tone_mapped_x264_pass_becomes_a_spec_the_worker_accepts() {
         let mut pass = pass(PlannedEncoder::X264);
         let video = pass.video.as_mut().expect("an encoded video");
@@ -596,7 +596,7 @@ pub(crate) mod tests {
         assert!(fields_of(&spec).unwrap().contains(&Field::H264));
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "9", test)]
     fn a_planned_pass_becomes_a_spec_the_worker_accepts() {
         let spec = pass_spec(&pass(PlannedEncoder::SvtAv1));
         spec.validate().expect("the spec is valid");
@@ -641,7 +641,7 @@ pub(crate) mod tests {
 
     /// An x265 pass that keeps Dolby Vision carries its HRD to the worker,
     /// which turns Dolby Vision on over that VBV.
-    #[test]
+    #[cfg_attr(unit_test_group = "9", test)]
     fn an_x265_dolby_vision_pass_writes_its_vbv() {
         let mut pass = pass(PlannedEncoder::X265);
         let video = pass.video.as_mut().unwrap();
@@ -682,7 +682,7 @@ pub(crate) mod tests {
 
     /// The core decides which worker reads a pass from its own list of the
     /// fields the pass sets; it must be the list the worker's spec names.
-    #[test]
+    #[cfg_attr(unit_test_group = "9", test)]
     fn the_fields_a_pass_sets_are_the_ones_its_spec_names() {
         let mut passes = vec![pass(PlannedEncoder::SvtAv1)];
         let mut plain = pass(PlannedEncoder::SvtAv1);
@@ -773,7 +773,7 @@ pub(crate) mod tests {
         pass
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "9", test)]
     fn an_executor_thread_count_reaches_the_spec() {
         let spec = pass_spec(&full_pass());
         spec.validate().expect("the spec is valid");
@@ -781,7 +781,7 @@ pub(crate) mod tests {
         assert_eq!(pass_spec(&pass(PlannedEncoder::SvtAv1)).threads, None);
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "9", test)]
     fn a_full_pass_names_ids_probe_subtitle_and_an_untitled_added_track() {
         let spec = pass_spec(&full_pass());
         spec.validate().expect("the spec is valid");
@@ -847,7 +847,7 @@ pub(crate) mod tests {
         super::super::plan::remux_pass(&plan, &item)
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "9", test)]
     fn a_copy_pass_is_a_remux_the_command_accepts_and_names_its_field() {
         let pass = remux_pass(vec![
             RemuxTrack::Copy { stream_id: 0x1011 },
@@ -876,7 +876,7 @@ pub(crate) mod tests {
         assert!(planned.contains(&Field::Remux));
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "9", test)]
     fn a_truehd_copy_gives_two_streams_and_moves_later_tracks_up() {
         assert_eq!(
             remux_track_outputs(&[
@@ -890,7 +890,7 @@ pub(crate) mod tests {
         );
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "9", test)]
     fn an_lpcm_copy_is_refused_by_an_ffmpeg_without_its_decoder() {
         let spec = pass_spec(&remux_pass(vec![
             RemuxTrack::Copy { stream_id: 0x1011 },

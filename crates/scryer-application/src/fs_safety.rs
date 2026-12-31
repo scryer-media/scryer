@@ -413,7 +413,7 @@ pub(crate) async fn promote_recovery_staged_file(staged: &Path, dest: &Path) -> 
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod tests {
     use super::*;
     use crate::disk::test_support::{CallRefusal, ConnectRefusal, ShareCall, TestShare};

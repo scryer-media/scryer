@@ -233,7 +233,7 @@ pub(crate) fn compare_ranked_results(
     left_rank.key().cmp(&right_rank.key())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests {
     use super::{RankHead, SearchRank};
     use crate::AudioLanguageRank;

@@ -907,7 +907,7 @@ fn as_key(value: &Scalar<'_>) -> Option<String> {
     as_text(value).map(|key| key.trim().to_string())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod shape_tests {
     use super::*;
     use serde_json::{Value, json};

@@ -768,7 +768,7 @@ async fn flush_tunnel_host_key_ledger(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
     use crate::{AppError, AppResult};

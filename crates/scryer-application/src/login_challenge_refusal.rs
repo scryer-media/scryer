@@ -35,7 +35,7 @@ pub const IMAGE_CONTENT_TYPES: &[&str] = &[
     "image/bmp",
 ];
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "3"))]
 mod tests {
     use super::*;
     use std::collections::BTreeSet;

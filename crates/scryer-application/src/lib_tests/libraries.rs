@@ -1,7 +1,7 @@
 use super::*;
 use std::assert_matches;
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn issue_392_root_folders_only_expose_visible_libraries() {
     let (app, admin) = bootstrap();
     let visible = app
@@ -60,7 +60,7 @@ async fn issue_392_root_folders_only_expose_visible_libraries() {
     assert!(admin_roots.iter().any(|root| root.path == "/data/movies"));
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn title_slug_lookup_short_route_uses_default_library() {
     let (app, user) = bootstrap();
     let movie_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
@@ -126,7 +126,7 @@ async fn title_slug_lookup_short_route_uses_default_library() {
     assert_eq!(found.map(|title| title.id), Some(created.title.id));
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn create_library_rejects_root_used_by_other_facet_library() {
     let (app, user) = bootstrap();
     let series_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
@@ -181,7 +181,7 @@ async fn create_library_rejects_root_used_by_other_facet_library() {
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn update_library_rejects_root_used_by_other_facet_library() {
     let (app, user) = bootstrap();
     let series_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
@@ -260,7 +260,7 @@ async fn delete_library_through_job(
     Ok(())
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn delete_library_purges_library_state_for_non_default_library() {
     let settings = Arc::new(StoredSettingsRepo::default());
     let unmatched_items = Arc::new(TrackingLibraryScanUnmatchedItemRepo::default());
@@ -375,7 +375,7 @@ async fn delete_library_purges_library_state_for_non_default_library() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn delete_library_purges_history_before_deleting_title_rows() {
     let settings = Arc::new(StoredSettingsRepo::default());
     let unmatched_items = Arc::new(TrackingLibraryScanUnmatchedItemRepo::default());
@@ -561,7 +561,7 @@ async fn surviving_titles(app: &AppUseCase, title_ids: &[String]) -> Vec<String>
     surviving
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn library_delete_job_stopped_partway_leaves_the_library_listed_and_can_be_rerun() {
     let (app, user, library, title_ids, title_repo, job_runs) = library_delete_job_harness(
         5,
@@ -663,7 +663,7 @@ async fn library_delete_job_stopped_partway_leaves_the_library_listed_and_can_be
     assert_eq!(progress["total"], 3);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn library_delete_job_failure_keeps_the_library_and_records_the_reason() {
     let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
     pending_releases
@@ -728,7 +728,7 @@ async fn library_delete_job_failure_keeps_the_library_and_records_the_reason() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn library_delete_job_refuses_before_starting_a_job() {
     let (app, user, library, _title_ids, _titles, job_runs) = library_delete_job_harness(
         1,
@@ -795,7 +795,7 @@ async fn library_delete_job_refuses_before_starting_a_job() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn update_default_library_preserves_default_slug() {
     let (app, user) = bootstrap();
     let movie_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
@@ -818,7 +818,7 @@ async fn update_default_library_preserves_default_slug() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn update_non_default_library_rederives_slug_from_name() {
     let (app, user) = bootstrap();
     let created = app
@@ -851,7 +851,7 @@ async fn update_non_default_library_rederives_slug_from_name() {
     assert_eq!(updated.slug, "adult-movies");
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn import_paths_use_facet_scoped_rename_templates() {
     let (app, user) = bootstrap();
     let movie_template = "MOVIE-{title}-{quality}.{ext}";
@@ -903,7 +903,7 @@ async fn import_paths_use_facet_scoped_rename_templates() {
     assert_eq!(series_paths.rename_template, series_template);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn rename_template_resolution_preserves_legacy_facet_fallback() {
     let (app, _) = bootstrap();
     let legacy_movie_template = "LEGACY-{title}-{quality}.{ext}";
@@ -934,7 +934,7 @@ async fn rename_template_resolution_preserves_legacy_facet_fallback() {
     assert_ne!(series_template, legacy_movie_template);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn library_search_languages_preserve_order_and_omitted_updates() {
     let (app, user) = bootstrap();
     let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
@@ -966,7 +966,7 @@ async fn library_search_languages_preserve_order_and_omitted_updates() {
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn library_search_languages_reject_unknown_codes_and_oversized_lists_without_writing() {
     let (app, user) = bootstrap();
     let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
@@ -1019,7 +1019,7 @@ async fn library_search_languages_reject_unknown_codes_and_oversized_lists_witho
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn library_sidecar_settings_resolve_facet_defaults_and_library_overrides() {
     let (app, user) = bootstrap();
     let series_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
@@ -1067,7 +1067,7 @@ async fn library_sidecar_settings_resolve_facet_defaults_and_library_overrides()
     assert_eq!(overridden.plexmatch_write_on_import, Some(false));
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn library_import_permission_settings_resolve_facet_defaults_and_library_overrides() {
     let (app, user) = bootstrap();
     let series_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
@@ -1126,7 +1126,7 @@ async fn library_import_permission_settings_resolve_facet_defaults_and_library_o
     assert_eq!(overridden.chown_group.as_deref(), Some("staff"));
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn import_permission_settings_validate_chmod_and_normalize_empty_group() {
     let (app, user) = bootstrap();
 
@@ -1169,7 +1169,7 @@ async fn import_permission_settings_validate_chmod_and_normalize_empty_group() {
     assert_eq!(settings.folder_chmod.as_deref(), Some("755"));
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn external_import_auto_apply_respects_facet_permission_overrides() {
     let (app, user) = bootstrap();
     let series_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
@@ -1221,7 +1221,7 @@ async fn external_import_auto_apply_respects_facet_permission_overrides() {
     assert_eq!(settings.folder_chmod.as_deref(), Some("775"));
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn external_import_auto_apply_skips_request_profiles_when_quality_profile_is_explicit() {
     let settings = Arc::new(StoredSettingsRepo::default());
     let quality_profiles = Arc::new(StoredQualityProfileRepo::default());
@@ -1282,7 +1282,7 @@ async fn external_import_auto_apply_skips_request_profiles_when_quality_profile_
     assert_eq!(settings.request_quality_profile_ids, vec!["4k".to_string()]);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn external_import_auto_apply_skips_invalid_permission_values() {
     let (app, user) = bootstrap();
     let movie_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
@@ -1325,7 +1325,7 @@ async fn external_import_auto_apply_skips_invalid_permission_values() {
     assert_eq!(settings.folder_chmod.as_deref(), Some("755"));
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn import_mode_settings_resolve_default_facet_override_and_library_override() {
     let (app, user) = bootstrap();
     let movie_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
@@ -1390,7 +1390,7 @@ async fn import_mode_settings_resolve_default_facet_override_and_library_overrid
     assert_eq!(inherited_again.import_mode, ImportMode::Move);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn import_mode_settings_reject_invalid_stored_value() {
     let settings = Arc::new(StoredSettingsRepo::default());
     settings
@@ -1417,7 +1417,7 @@ async fn import_mode_settings_reject_invalid_stored_value() {
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn resolve_quality_profile_uses_facet_settings_when_library_scope_only_coalesces_defaults() {
     let settings = Arc::new(CoalescingSettingsRepo::default());
     settings
@@ -1495,7 +1495,7 @@ async fn resolve_quality_profile_uses_facet_settings_when_library_scope_only_coa
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn title_catalog_profile_names_resolve_override_then_library_then_facet_then_global() {
     let settings = Arc::new(StoredSettingsRepo::default());
     settings
@@ -1577,7 +1577,7 @@ async fn title_catalog_profile_names_resolve_override_then_library_then_facet_th
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn resolve_quality_profile_rejects_a_missing_configured_reference() {
     let settings = Arc::new(StoredSettingsRepo::default());
     settings
@@ -1613,7 +1613,7 @@ async fn resolve_quality_profile_rejects_a_missing_configured_reference() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn title_add_and_update_reject_unknown_quality_profile_tags() {
     let settings = Arc::new(StoredSettingsRepo::default());
     let quality_profiles = Arc::new(StoredQualityProfileRepo::default());
@@ -1673,7 +1673,7 @@ async fn title_add_and_update_reject_unknown_quality_profile_tags() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn title_add_and_update_canonicalize_legacy_case_quality_profile_tags() {
     let settings = Arc::new(StoredSettingsRepo::default());
     let quality_profiles = Arc::new(StoredQualityProfileRepo::default());
@@ -1742,7 +1742,7 @@ async fn title_add_and_update_canonicalize_legacy_case_quality_profile_tags() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn update_library_settings_rejects_an_unknown_quality_profile_before_writing() {
     let settings = Arc::new(StoredSettingsRepo::default());
     let quality_profiles = Arc::new(StoredQualityProfileRepo::default());
@@ -1780,7 +1780,7 @@ async fn update_library_settings_rejects_an_unknown_quality_profile_before_writi
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn saving_quality_profiles_rejects_ids_that_differ_only_by_ascii_case() {
     let settings = Arc::new(StoredSettingsRepo::default());
     let quality_profiles = Arc::new(StoredQualityProfileRepo::default());
@@ -1816,7 +1816,7 @@ async fn saving_quality_profiles_rejects_ids_that_differ_only_by_ascii_case() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn replacing_profiles_allows_a_simultaneous_global_reference_update() {
     let settings = Arc::new(StoredSettingsRepo::default());
     settings
@@ -1855,7 +1855,7 @@ async fn replacing_profiles_allows_a_simultaneous_global_reference_update() {
     assert_eq!(saved.profiles[0].id, "1080p");
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn replacing_profiles_reconciles_a_removed_global_reference() {
     let settings = Arc::new(StoredSettingsRepo::default());
     settings
@@ -1908,7 +1908,7 @@ async fn replacing_profiles_reconciles_a_removed_global_reference() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn replacing_the_catalog_with_wizard_profiles_reconciles_the_global() {
     let settings = Arc::new(StoredSettingsRepo::default());
     let quality_profiles = Arc::new(StoredQualityProfileRepo::default());
@@ -1970,7 +1970,7 @@ async fn replacing_the_catalog_with_wizard_profiles_reconciles_the_global() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_partial_quality_profile_save_preserves_the_global_reference() {
     let settings = Arc::new(StoredSettingsRepo::default());
     settings
@@ -2018,7 +2018,7 @@ async fn a_partial_quality_profile_save_preserves_the_global_reference() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_blank_global_profile_id_preserves_the_global_reference() {
     let settings = Arc::new(StoredSettingsRepo::default());
     settings
@@ -2058,7 +2058,7 @@ async fn a_blank_global_profile_id_preserves_the_global_reference() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn deleting_profile_rejects_a_title_reference() {
     let settings = Arc::new(StoredSettingsRepo::default());
     settings
@@ -2100,7 +2100,7 @@ async fn deleting_profile_rejects_a_title_reference() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn profile_deletion_waits_for_the_shared_reference_write_lock() {
     let settings = Arc::new(StoredSettingsRepo::default());
     // Pin the global elsewhere so '1080p' is genuinely unreferenced; with no
@@ -2142,7 +2142,7 @@ async fn profile_deletion_waits_for_the_shared_reference_write_lock() {
         .expect("unreferenced profile deletes after the lock is released");
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn title_add_winning_the_profile_lock_prevents_profile_deletion() {
     let settings = Arc::new(StoredSettingsRepo::default());
     // Pin the global elsewhere so the title tag is the only '1080p' reference.
@@ -2211,7 +2211,7 @@ async fn title_add_winning_the_profile_lock_prevents_profile_deletion() {
     assert_eq!(title.options.quality_profile_id.as_deref(), Some("1080p"));
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn profile_deletion_winning_the_lock_rejects_the_later_title_writer() {
     let settings = Arc::new(StoredSettingsRepo::default());
     // Pin the global elsewhere so '1080p' is deletable once the lock frees.
@@ -2273,7 +2273,7 @@ async fn profile_deletion_winning_the_lock_rejects_the_later_title_writer() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn resolve_quality_profile_uses_builtin_only_for_an_empty_unconfigured_catalog() {
     let (app, _) = bootstrap_with_settings_repo_and_profiles(
         Arc::new(MockSettingsRepo),
@@ -2329,7 +2329,7 @@ impl QualityProfileRepository for FailingQualityProfileRepository {
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn resolve_quality_profile_propagates_catalog_repository_failures() {
     let (app, _) = bootstrap_with_settings_repo_and_profiles(
         Arc::new(MockSettingsRepo),
@@ -2353,7 +2353,7 @@ async fn resolve_quality_profile_propagates_catalog_repository_failures() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn library_settings_inherit_facet_quality_and_persona_when_library_scope_only_coalesces_defaults()
  {
     let settings = Arc::new(CoalescingSettingsRepo::default());
@@ -2477,7 +2477,7 @@ async fn library_settings_inherit_facet_quality_and_persona_when_library_scope_o
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn library_settings_inherit_facet_routing_when_library_scope_only_coalesces_defaults() {
     let settings = Arc::new(CoalescingSettingsRepo::default());
     let series_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
@@ -2528,7 +2528,7 @@ async fn library_settings_inherit_facet_routing_when_library_scope_only_coalesce
     assert_eq!(library_settings.indexer_routing_override, None);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn movie_library_rejects_plexmatch_override() {
     let (app, user) = bootstrap();
     let movie_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
@@ -2561,7 +2561,7 @@ async fn movie_library_rejects_plexmatch_override() {
 /// per-library fallback. The catalog listing already lets catalog admins
 /// through on the app-level mask; the single-title reads must agree, or a
 /// title that appears in the catalog cannot be opened.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn catalog_admin_can_open_titles_in_library_created_after_grant_seeding() {
     let (app, mut user) = bootstrap();
     let admin = scryer_domain::UserAuthorization::full_admin();
@@ -2689,7 +2689,7 @@ async fn catalog_admin_can_open_titles_in_library_created_after_grant_seeding() 
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn library_access_surfaces_agree_for_catalog_settings_only_users() {
     let (app, mut user) = bootstrap();
 
@@ -2789,7 +2789,7 @@ async fn library_access_surfaces_agree_for_catalog_settings_only_users() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn delete_preview_checks_the_title_folder_against_its_own_library_roots() {
     let (app, user) = bootstrap();
     let app = app.with_test_overrides(|services| {
@@ -2937,7 +2937,7 @@ async fn folder_ownership_two_movie_libraries(roots: &[&str]) -> (AppUseCase, Ti
     (app, created.title)
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn folder_ownership_accepts_a_folder_in_any_root_of_the_titles_own_library() {
     let (app, title) = folder_ownership_two_movie_libraries(&[
         "/Volumes/Media/Movies",
@@ -2974,7 +2974,7 @@ async fn folder_ownership_accepts_a_folder_in_any_root_of_the_titles_own_library
 
 /// Two imports of one new title finishing together each claim its folder
 /// from a copy that records none; the second finds the claim already made.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_second_claim_of_the_same_folder_from_a_stale_copy_succeeds() {
     let (app, title) = folder_ownership_two_movie_libraries(&["/Volumes/Media/Movies"]).await;
     let folder = "/Volumes/Media/Movies/Synthetic Ownership Film (2024)";
@@ -3008,7 +3008,7 @@ async fn a_second_claim_of_the_same_folder_from_a_stale_copy_succeeds() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn folder_ownership_scan_snapshot_preserves_root_and_library_boundaries() {
     let (app, title) = folder_ownership_two_movie_libraries(&["/Volumes/Media/Movies"]).await;
     let snapshot = crate::folder_ownership::ScanFolderRoots::load(&app)
@@ -3058,7 +3058,7 @@ async fn folder_ownership_scan_snapshot_preserves_root_and_library_boundaries() 
         .await;
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn folder_ownership_refuses_a_folder_inside_another_librarys_root() {
     let (app, title) = folder_ownership_two_movie_libraries(&["/Volumes/Media/Movies"]).await;
     let foreign = "/Volumes/Media/Other Movies/Synthetic Ownership Film (2024)";
@@ -3131,7 +3131,7 @@ async fn folder_ownership_refuses_a_folder_inside_another_librarys_root() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn folder_ownership_holds_a_multi_root_library_to_all_of_its_roots() {
     let (app, title) =
         folder_ownership_two_movie_libraries(&["/Volumes/Media/Movies", "/Volumes/Archive/Movies"])
@@ -3166,7 +3166,7 @@ async fn folder_ownership_holds_a_multi_root_library_to_all_of_its_roots() {
 /// answer "maps to multiple titles" for that valid link. The default library
 /// wins; the unscoped lookup still widens when the default library lacks the
 /// slug.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn unscoped_slug_lookup_prefers_the_default_library_over_a_vault_copy() {
     let (app, user) = bootstrap();
     let movie_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
@@ -3257,7 +3257,7 @@ async fn unscoped_slug_lookup_prefers_the_default_library_over_a_vault_copy() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn library_default_monitor_type_round_trip_and_reset_are_isolated() {
     let repo = Arc::new(StoredSettingsRepo::default());
     let (app, user) = bootstrap_with_settings_repo_and_profiles(
@@ -3306,7 +3306,7 @@ async fn library_default_monitor_type_round_trip_and_reset_are_isolated() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn library_default_monitor_type_invalid_choice_writes_nothing() {
     let repo = Arc::new(StoredSettingsRepo::default());
     let (app, user) = bootstrap_with_settings_repo_and_profiles(
@@ -3450,7 +3450,7 @@ async fn series_libraries_with_defaults(app: &AppUseCase, user: &User) -> (Strin
     (future, all)
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn add_title_without_monitor_type_applies_the_library_default() {
     let (app, user) = bootstrap_with_settings_repo_and_profiles(
         Arc::new(StoredSettingsRepo::default()),
@@ -3474,7 +3474,7 @@ async fn add_title_without_monitor_type_applies_the_library_default() {
     assert!(episodes.iter().all(|episode| episode.monitored));
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn add_title_keeps_an_explicit_monitor_type_and_unmonitored_flag() {
     let (app, user) = bootstrap_with_settings_repo_and_profiles(
         Arc::new(StoredSettingsRepo::default()),
@@ -3512,7 +3512,7 @@ async fn add_title_keeps_an_explicit_monitor_type_and_unmonitored_flag() {
     assert!(episodes.iter().all(|episode| !episode.monitored));
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn add_title_unmonitored_in_an_all_episodes_library_monitors_nothing() {
     let (app, user) = bootstrap_with_settings_repo_and_profiles(
         Arc::new(StoredSettingsRepo::default()),
@@ -3526,7 +3526,7 @@ async fn add_title_unmonitored_in_an_all_episodes_library_monitors_nothing() {
     assert!(episodes.iter().all(|episode| !episode.monitored));
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn re_adding_a_title_keeps_its_monitoring_and_episode_selections() {
     let (app, user) = bootstrap_with_settings_repo_and_profiles(
         Arc::new(StoredSettingsRepo::default()),
@@ -3580,7 +3580,7 @@ async fn re_adding_a_title_keeps_its_monitoring_and_episode_selections() {
     assert_eq!(monitored_by_id.get(&episodes[1].id), Some(&true));
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn library_default_tags_are_given_to_new_titles_and_follow_the_registry() {
     let (app, user) = bootstrap_with_settings_repo_and_profiles(
         Arc::new(StoredSettingsRepo::default()),
@@ -3863,7 +3863,7 @@ impl RootRemovalFixture {
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn update_library_dropping_a_root_removes_its_titles_and_leaves_files_alone() {
     let fixture = RootRemovalFixture::new().await;
     assert!(
@@ -3926,7 +3926,7 @@ async fn update_library_dropping_a_root_removes_its_titles_and_leaves_files_alon
     assert_eq!(root_removal_disk_snapshot(fixture.temp.path()), before);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn update_library_refuses_a_stored_root_resubmitted_without_its_id() {
     let fixture = RootRemovalFixture::new().await;
     let before = root_removal_disk_snapshot(fixture.temp.path());
@@ -3996,7 +3996,7 @@ async fn update_library_refuses_a_stored_root_resubmitted_without_its_id() {
     assert_eq!(root_removal_disk_snapshot(fixture.temp.path()), before);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn update_library_dropping_a_root_refuses_while_a_title_under_it_is_claimed() {
     let fixture = RootRemovalFixture::new().await;
     let before = root_removal_disk_snapshot(fixture.temp.path());
@@ -4077,7 +4077,7 @@ impl RootRemovalFixture {
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn update_library_refuses_a_root_removal_it_does_not_acknowledge() {
     let fixture = RootRemovalFixture::new().await;
     let before = root_removal_disk_snapshot(fixture.temp.path());
@@ -4137,7 +4137,7 @@ async fn update_library_refuses_a_root_removal_it_does_not_acknowledge() {
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn update_library_refuses_an_acknowledgement_for_a_root_it_does_not_drop() {
     let fixture = RootRemovalFixture::new().await;
     let before = root_removal_disk_snapshot(fixture.temp.path());
@@ -4182,7 +4182,7 @@ async fn update_library_refuses_an_acknowledgement_for_a_root_it_does_not_drop()
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn update_library_ignores_removal_acknowledgements_without_a_root_list() {
     let fixture = RootRemovalFixture::new().await;
     let before = root_removal_disk_snapshot(fixture.temp.path());
@@ -4205,7 +4205,7 @@ async fn update_library_ignores_removal_acknowledgements_without_a_root_list() {
     fixture.assert_nothing_removed(&before).await;
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn update_library_refuses_a_duplicated_root_id_before_removing_anything() {
     let fixture = RootRemovalFixture::new().await;
     let before = root_removal_disk_snapshot(fixture.temp.path());
@@ -4242,7 +4242,7 @@ async fn update_library_refuses_a_duplicated_root_id_before_removing_anything() 
     fixture.assert_nothing_removed(&before).await;
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn update_library_refuses_a_taken_name_before_removing_titles() {
     let fixture = RootRemovalFixture::new().await;
     let other_root = fixture.temp.path().join("synthetic-disk-other");
@@ -4286,7 +4286,7 @@ async fn update_library_refuses_a_taken_name_before_removing_titles() {
     fixture.assert_nothing_removed(&before).await;
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn update_library_dropping_a_root_refuses_while_a_title_under_it_is_being_deleted() {
     let fixture = RootRemovalFixture::new().await;
     let before = root_removal_disk_snapshot(fixture.temp.path());
@@ -4322,7 +4322,7 @@ async fn update_library_dropping_a_root_refuses_while_a_title_under_it_is_being_
     fixture.assert_nothing_removed(&before).await;
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn update_library_cancels_the_library_scan_only_when_a_root_is_removed() {
     let fixture = RootRemovalFixture::new().await;
     let tracker = &fixture.app.runtime.library.library_scan_tracker;
@@ -4421,7 +4421,7 @@ async fn update_library_cancels_the_library_scan_only_when_a_root_is_removed() {
 /// The disk owner caches and bounds only configured roots, so creating a
 /// library and adding a root install them, and a path outside every root
 /// stays application data.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn library_root_writes_install_the_roots_on_the_disk_owner() {
     use crate::disk::{Disk, VolumeClass};
     let (app, admin) = bootstrap();
@@ -4481,7 +4481,7 @@ async fn library_root_writes_install_the_roots_on_the_disk_owner() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn viewable_facets_follow_the_member_s_library_grants() {
     let (app, admin) = bootstrap();
     let mut library_ids = Vec::new();
@@ -4540,7 +4540,7 @@ async fn viewable_facets_follow_the_member_s_library_grants() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn series_monitor_specials_resolve_from_the_facet_then_the_library() {
     let (app, user) = bootstrap();
     let series_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
@@ -4598,7 +4598,7 @@ async fn series_monitor_specials_resolve_from_the_facet_then_the_library() {
     assert!(!app.resolve_title_monitor_specials(&anime_title).await);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn movie_monitor_specials_are_refused_with_the_movie_reason() {
     let (app, user) = bootstrap();
     let movie_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
@@ -4642,7 +4642,7 @@ async fn movie_monitor_specials_are_refused_with_the_movie_reason() {
 
 /// Which facets a setting may be saved for, and the refusal the others get,
 /// for the facet's own settings and for a library's overrides.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn settings_that_belong_to_some_facets_are_refused_for_the_others() {
     let (app, user) = bootstrap();
     let facets = [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime];
@@ -4765,7 +4765,7 @@ async fn settings_that_belong_to_some_facets_are_refused_for_the_others() {
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn each_facet_reads_only_the_settings_it_has() {
     let (app, user) = bootstrap();
     for (facet, episodic, anime, movie) in [
@@ -4803,7 +4803,7 @@ async fn each_facet_reads_only_the_settings_it_has() {
 /// A title whose facet cannot be read is in no title read, so a root that
 /// holds one cannot be dropped, and the refusal comes before the readable
 /// titles beside it are taken out of the catalog.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_root_holding_an_unreadable_title_is_not_dropped_and_loses_no_title() {
     let mut fixture = RootRemovalFixture::new().await;
     let readable = fixture.app.clone();
@@ -4846,7 +4846,7 @@ async fn a_root_holding_an_unreadable_title_is_not_dropped_and_loses_no_title() 
     assert_eq!(root_removal_disk_snapshot(fixture.temp.path()), before);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_library_holding_an_unreadable_title_is_not_deleted() {
     // The empty id is a title that names no root of the library.
     for on_a_root in [true, false] {
@@ -4872,7 +4872,7 @@ async fn a_library_holding_an_unreadable_title_is_not_deleted() {
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn an_unreadable_librarys_default_tags_follow_the_registry() {
     let settings = Arc::new(StoredSettingsRepo::default());
     let libraries = MockLibraryRepo::default();

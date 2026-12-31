@@ -97,7 +97,7 @@ pub fn describe_rule_metrics() {
     );
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests {
     use super::*;
     use metrics::with_local_recorder;

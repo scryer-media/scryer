@@ -1730,7 +1730,7 @@ pub(crate) fn minimum_plausible_bitrate_mbps(release: &ParsedReleaseMetadata) ->
     Some(lower_h264_mbps * factor)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
 
@@ -2655,14 +2655,14 @@ fn resolve_archival_quality(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 #[path = "quality_profile_tests.rs"]
 mod quality_profile_tests;
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 #[path = "size_ranking_tests.rs"]
 mod size_ranking_tests;
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 #[path = "bitrate_sanity_tests.rs"]
 mod bitrate_sanity_tests;

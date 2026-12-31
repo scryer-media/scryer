@@ -460,7 +460,7 @@ pub(crate) fn wall_clock_at(deadline: tokio::time::Instant) -> Option<DateTime<U
         .map(|wait| Utc::now() + wait)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "1"))]
 mod tests {
     use super::*;
 

@@ -5923,7 +5923,7 @@ pub async fn execute_queued_manual_import(
     Ok((outcome.status, outcome.result_json))
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod manual_archive_workspace_tests {
     use super::*;
 
@@ -5991,7 +5991,7 @@ mod manual_archive_workspace_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod manual_preview_suggestion_tests {
     use super::*;
 
@@ -6156,7 +6156,7 @@ mod manual_preview_suggestion_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod manual_import_recovery_tests {
     use super::*;
 
@@ -6678,7 +6678,7 @@ mod manual_import_recovery_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod manual_movie_primary_selection_tests {
     use super::*;
 
@@ -6804,7 +6804,7 @@ mod manual_movie_primary_selection_tests {
     }
 }
 
-#[cfg(all(test, unix))]
+#[cfg(all(test, unix, unit_test_group = "2"))]
 mod manual_source_validation_tests {
     use super::*;
 
@@ -6939,7 +6939,7 @@ mod manual_source_validation_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod reason_code_tests {
     use super::*;
     #[test]

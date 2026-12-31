@@ -787,7 +787,7 @@ async fn persist_run_record(app: &AppUseCase, run: PostProcessingScriptRun) {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod tests {
     use super::*;
     use std::collections::BTreeSet;

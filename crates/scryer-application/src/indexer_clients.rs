@@ -65,7 +65,7 @@ pub use artifact::IndexerClientArtifactReference;
 pub mod usage;
 pub use usage::IndexerClientUseOutcome;
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod authentication_tests;
 
 pub struct IssuedIndexerClientKey {
@@ -146,7 +146,7 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests {
     use super::*;
     use scryer_domain::AppPermissionMask;

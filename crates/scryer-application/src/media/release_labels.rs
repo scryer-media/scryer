@@ -193,7 +193,7 @@ fn audio_channels_from_layout(layout: &str) -> Option<String> {
     (separator == '.').then(|| format!("{main}.{lfe}"))
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use super::*;
 

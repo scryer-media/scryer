@@ -551,7 +551,7 @@ fn with_unknown_keys_as_secrets(
     static_fields
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use super::*;
     use scryer_domain::{

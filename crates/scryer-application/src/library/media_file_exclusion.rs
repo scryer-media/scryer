@@ -136,7 +136,7 @@ pub(crate) fn or_excluded<T>(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use super::*;
 

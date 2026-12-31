@@ -580,7 +580,7 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod media_source_version_tests {
     use super::*;
 

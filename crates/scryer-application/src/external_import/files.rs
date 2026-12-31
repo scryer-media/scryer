@@ -12,7 +12,7 @@ use crate::{AppResult, ArrFileEvidence, ArrFileOrigin};
 
 mod facts;
 mod history;
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod tests;
 
 const FILE_IDS_PER_REQUEST: usize = 100;
