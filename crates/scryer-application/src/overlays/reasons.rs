@@ -110,7 +110,7 @@ pub mod facts {
     pub const ALL: &[&str] = &[LINE, COLUMN, ELEMENT, ATTRIBUTE, VALUE, FIELD];
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::OverlayReason;
 

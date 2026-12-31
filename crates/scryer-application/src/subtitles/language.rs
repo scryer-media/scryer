@@ -89,7 +89,7 @@ pub fn same_subtitle_language(a: &str, b: &str) -> bool {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use super::*;
 

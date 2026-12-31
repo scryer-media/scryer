@@ -35,7 +35,7 @@ pub(crate) use runtime::{
     normalize_download_client_category,
 };
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests {
     use super::*;
     use crate::null_repositories::test_nulls::{

@@ -928,6 +928,6 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 #[path = "library_graph_tests.rs"]
 mod tests;

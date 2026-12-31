@@ -67,7 +67,7 @@ fn torrent_id(raw: &str) -> Option<u32> {
     raw.parse().ok().filter(|id| *id != 0)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
 

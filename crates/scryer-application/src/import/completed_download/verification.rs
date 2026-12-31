@@ -1405,7 +1405,7 @@ fn normalized_source_file_name(file: &Path) -> String {
         .unwrap_or_else(|| file.to_string_lossy().to_ascii_lowercase())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod expected_episode_release_title_tests {
     use super::*;
     use scryer_domain::Id;

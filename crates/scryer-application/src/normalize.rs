@@ -59,7 +59,7 @@ pub(crate) fn external_id_kind_fits_facet(
         .is_none_or(|kind| kind == wanted)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests {
     use super::*;
     use scryer_domain::{ExternalId, MediaFacet};

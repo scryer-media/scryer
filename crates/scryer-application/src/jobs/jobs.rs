@@ -4911,7 +4911,7 @@ fn summary_text_from_library_scan(summary: &LibraryScanSummary) -> String {
     )
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "1"))]
 mod tests {
     use super::*;
     use crate::plugins::runtime::{

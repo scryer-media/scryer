@@ -1,4 +1,4 @@
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod tests {
     /// A cancelled import clears the staged name it writes and the one
     /// imports wrote before, and never the destination itself.
@@ -2063,7 +2063,7 @@ mod tests {
         );
     }
 }
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod pack_blocklist_ledger_tests {
     use super::{DownloadBlocklistLedger, ImportSkipReason};
     use std::path::Path;
@@ -2250,11 +2250,11 @@ mod pack_blocklist_ledger_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 #[path = "../app_usecase_import_tests.rs"]
 mod app_usecase_import_tests;
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod series_movie_naming_tests {
     use super::{
         match_series_movie_special_episode, series_movie_import_filename,
@@ -2481,7 +2481,7 @@ mod series_movie_naming_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod manual_import_layout_tests {
     use super::{manual_import_layout_index, manual_import_layout_match};
     use chrono::Utc;
@@ -2575,7 +2575,7 @@ mod manual_import_layout_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod facet_question_tests {
     use super::*;
 

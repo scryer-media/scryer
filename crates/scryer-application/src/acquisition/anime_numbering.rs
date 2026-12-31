@@ -2097,6 +2097,6 @@ pub(crate) fn apply_scene_season_name(
     true
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 #[path = "anime_numbering_tests.rs"]
 mod anime_numbering_tests;

@@ -458,6 +458,6 @@ pub async fn place_opus_tracks(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 #[path = "resume_tests.rs"]
 mod tests;

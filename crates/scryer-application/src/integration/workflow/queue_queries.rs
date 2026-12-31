@@ -2392,7 +2392,7 @@ fn is_history_download_state(state: &DownloadQueueState) -> bool {
     )
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod queue_query_unit_tests {
     use super::*;
     use crate::{DownloadSubmission, DownloadSubmissionPurpose, SubmissionScope};

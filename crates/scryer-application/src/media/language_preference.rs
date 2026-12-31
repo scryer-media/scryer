@@ -229,7 +229,7 @@ pub(crate) fn file_audio_languages(
     resolved
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use super::*;
 

@@ -52,6 +52,7 @@ impl AppUseCase {
     }
 }
 
+#[cfg(all(test, unit_test_group = "5"))]
 #[test]
 fn plugin_catalog_failure_keeps_refresh_available() {
     let blocked = plugin_catalog_blocked_actions();

@@ -183,7 +183,7 @@ pub fn is_bootstrap_default_library_root_set(library: &scryer_domain::Library) -
     )
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod bootstrap_default_root_tests {
     use super::*;
 

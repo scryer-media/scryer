@@ -1121,7 +1121,7 @@ fn folder_display_name(folder: &str) -> Option<String> {
         .map(str::to_string)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
 

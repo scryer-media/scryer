@@ -1667,6 +1667,6 @@ pub(crate) async fn lifecycle_delete_exclusions(
         .collect())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "3"))]
 #[path = "public_tests.rs"]
 mod tests;

@@ -8427,7 +8427,7 @@ fn discovery_sync_delay_until(next_run_at: DateTime<Utc>) -> std::time::Duration
         .unwrap_or_else(|| std::time::Duration::from_mins(1))
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod task_runner_tests {
     use super::*;
     use crate::acquisition::targets::AcquisitionTarget;

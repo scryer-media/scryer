@@ -574,7 +574,7 @@ pub(crate) fn title_evaluations(
     evaluations
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod tests {
     use super::*;
     use scryer_domain::ProfileSlotPlacement;

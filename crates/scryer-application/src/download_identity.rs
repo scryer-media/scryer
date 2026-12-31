@@ -1051,7 +1051,7 @@ fn source_kind_is_torrent(source_kind: Option<DownloadSourceKind>) -> bool {
     )
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use super::*;
 

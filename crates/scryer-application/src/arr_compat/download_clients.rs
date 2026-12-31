@@ -396,6 +396,6 @@ fn setting_port(settings: &Value) -> Option<i64> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "1"))]
 #[path = "download_clients_tests.rs"]
 mod tests;

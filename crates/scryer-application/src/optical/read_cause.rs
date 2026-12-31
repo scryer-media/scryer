@@ -226,7 +226,7 @@ fn upload_refusal(kind: ErrorKind) -> Option<OpticalUploadRefusal> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use super::*;
     use scryer_transcode_link::read_cause::UploadFault;

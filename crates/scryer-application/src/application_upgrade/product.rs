@@ -63,7 +63,7 @@ pub(crate) fn runs_from_container_image() -> bool {
         .is_some_and(|package| package == CONTAINER_IMAGE_PACKAGE)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod tests {
     use super::*;
 

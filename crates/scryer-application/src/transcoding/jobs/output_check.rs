@@ -364,7 +364,7 @@ pub fn missing_segment(segments: &[u32]) -> Option<(u32, usize)> {
         .map(|(_, expected)| (expected, sorted.len()))
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests {
     use super::*;
 

@@ -1054,6 +1054,6 @@ fn start_us(start_seconds: f64, duration_us: Option<u64>) -> AppResult<u64> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 #[path = "compare_tests.rs"]
 mod tests;

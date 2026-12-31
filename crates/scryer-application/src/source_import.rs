@@ -37,7 +37,7 @@ pub mod refusal {
             ItemFailed => "SOURCE_IMPORT_ITEM_FAILED",
         }
     }
-    #[cfg(test)]
+    #[cfg(all(test, unit_test_group = "9"))]
     mod tests {
         #[test]
         fn source_import_reasons_are_stable_distinct_codes() {
@@ -1219,7 +1219,7 @@ pub(crate) fn plugin_missing_from_catalog(error: &AppError) -> bool {
     crate::PluginReason::of(error) == Some(crate::PluginReason::NotAvailablePluginCatalogNotFound)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests {
     use super::*;
 

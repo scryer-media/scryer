@@ -48,7 +48,7 @@ pub const MAX_PARKED_JOBS_FACT: &str = "maxParkedJobs";
 /// Every refusal fact key this area publishes.
 pub const ALL_FACTS: &[&str] = &[MAX_WORKERS_FACT, PARKED_JOBS_FACT, MAX_PARKED_JOBS_FACT];
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests {
     use super::*;
     use std::collections::BTreeSet;

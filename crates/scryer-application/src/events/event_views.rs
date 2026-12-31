@@ -1772,7 +1772,7 @@ fn queue_state_sort_rank(state: &DownloadQueueState) -> u8 {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod tests {
     use super::*;
     use crate::LibraryScanStatus;

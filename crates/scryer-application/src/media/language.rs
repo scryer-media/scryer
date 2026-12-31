@@ -349,7 +349,7 @@ pub fn normalize_detected_subtitle_languages<'a>(
     normalized
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod two_letter_tests {
     use super::two_letter_language_code;
 
@@ -366,7 +366,7 @@ mod two_letter_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use super::{
         normalize_detected_audio_language_code, normalize_detected_audio_languages,

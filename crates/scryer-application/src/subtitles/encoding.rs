@@ -159,7 +159,7 @@ fn is_clean_text(text: &str) -> bool {
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use super::*;
 

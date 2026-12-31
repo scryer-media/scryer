@@ -89,7 +89,7 @@ crate::reason_codes! {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     #[test]
     fn title_delete_reasons_are_distinct_and_stable() {

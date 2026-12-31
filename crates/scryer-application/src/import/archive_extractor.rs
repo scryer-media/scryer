@@ -3697,7 +3697,7 @@ fn is_archive_staging_dir(dir: &Path) -> bool {
         })
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod tests {
     use super::*;
     use crate::import::workflow::{is_sample_file, is_sample_named_file};
@@ -7334,7 +7334,7 @@ mod tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod proof_golden_tests {
     use super::*;
 

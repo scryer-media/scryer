@@ -1,4 +1,4 @@
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn tracked_pack_install_tracks_all_with_explicit_enable_and_no_automatic_updates() {
     let (app, repo) = build_test_app_with_rule_repo(vec![], vec![]);
     let actor = crate::identity::scryer_caller();
@@ -24,7 +24,7 @@ async fn tracked_pack_install_tracks_all_with_explicit_enable_and_no_automatic_u
     assert_eq!(repo.list_rule_sets().await.unwrap().len(), 2);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn tracked_pack_listing_requires_catalog_permission_but_mutations_require_both_permissions() {
     let (app, _, installation) = tracked_app().await;
     let catalog_only = User {
@@ -182,7 +182,7 @@ fn tagged_score(app: &AppUseCase, tags: &[&str]) -> i32 {
     result.entries.iter().map(|entry| entry.delta).sum()
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn tracked_pack_tag_filter_narrows_a_rule_and_survives_pack_updates() {
     let (app, repo) = build_test_app_with_rule_repo(vec![], vec![]);
     let actor = crate::identity::scryer_caller();
@@ -309,7 +309,7 @@ fn facet_fixture(version: &str, facets: &[&str]) -> crate::plugins::plugins::Ver
     pack
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn tracked_pack_facet_scope_narrows_a_rule_and_survives_pack_updates() {
     use MediaFacet::{Anime, Movie, Series};
     let (app, repo) = build_test_app_with_rule_repo(vec![], vec![]);
@@ -396,7 +396,7 @@ async fn tracked_pack_facet_scope_narrows_a_rule_and_survives_pack_updates() {
     assert_eq!(facet_scores(&app), [0, 0, 200]);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn tracked_pack_facet_scope_refusals_carry_their_reason_and_change_nothing() {
     use crate::rules::refusal::RuleRefusal;
     let (app, repo) = build_test_app_with_rule_repo(vec![], vec![]);
@@ -453,7 +453,7 @@ fn tracked_score(app: &AppUseCase) -> i32 {
     result.entries.iter().map(|entry| entry.delta).sum()
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn tracked_pack_update_keeps_ids_preferences_and_disables_removed_and_reappearing_rules() {
     let (app, repo, initial) = tracked_app().await;
     let actor = crate::identity::scryer_caller();
@@ -541,7 +541,7 @@ async fn tracked_pack_update_keeps_ids_preferences_and_disables_removed_and_reap
     assert_eq!(tracked_score(&app), 0);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn tracked_pack_apply_normalizes_prefixed_catalog_and_installed_versions() {
     let (app, repo, mut installation) = tracked_app().await;
     installation.version = "v1.0.0".to_string();
@@ -565,7 +565,7 @@ async fn tracked_pack_apply_normalizes_prefixed_catalog_and_installed_versions()
     assert_eq!(tracked_score(&app), 400);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn tracked_pack_failed_validation_commit_and_stale_updates_preserve_the_active_engine() {
     let (app, repo, initial) = tracked_app().await;
     let actor = crate::identity::scryer_caller();
@@ -622,7 +622,7 @@ async fn tracked_pack_failed_validation_commit_and_stale_updates_preserve_the_ac
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn tracked_pack_copy_scores_once_and_survives_uninstall() {
     let (app, repo, initial) = tracked_app().await;
     let actor = crate::identity::scryer_caller();
@@ -688,7 +688,7 @@ async fn tracked_pack_copy_scores_once_and_survives_uninstall() {
     assert_eq!(tracked_score(&app), 300);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn locked_tracked_pack_copy_rejection_preserves_source_and_installation() {
     let (app, repo, initial) = tracked_app().await;
     let actor = crate::identity::scryer_caller();
@@ -727,7 +727,7 @@ async fn locked_tracked_pack_copy_rejection_preserves_source_and_installation() 
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn tracked_pack_automatic_apply_rechecks_opt_in_and_version_boundary() {
     let (app, repo, initial) = tracked_app().await;
     let actor = crate::identity::scryer_caller();
@@ -777,7 +777,7 @@ async fn tracked_pack_automatic_apply_rechecks_opt_in_and_version_boundary() {
     assert_eq!(tracked_score(&app), 400);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn builtin_trash_bootstrap_preserves_user_choices_and_rebuilds_after_restart() {
     let (app, repo) = build_test_app_with_rule_repo(vec![], vec![]);
     app.bootstrap_builtin_trash_rule_pack().await.unwrap();
@@ -846,7 +846,7 @@ async fn builtin_trash_bootstrap_preserves_user_choices_and_rebuilds_after_resta
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn builtin_trash_uninstall_survives_restart_until_installed_again() {
     let (app, repo) = build_test_app_with_rule_repo(vec![], vec![]);
     app.bootstrap_builtin_trash_rule_pack().await.unwrap();
@@ -896,7 +896,7 @@ async fn builtin_trash_uninstall_survives_restart_until_installed_again() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn builtin_size_correction_is_atomic_and_idempotent_on_restart() {
     let (app, repo) = build_test_app_with_rule_repo(vec![], vec![]);
     app.bootstrap_builtin_trash_rule_pack().await.unwrap();
@@ -975,7 +975,7 @@ async fn builtin_size_correction_is_atomic_and_idempotent_on_restart() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn builtin_size_band_correction_replaces_shipped_source_and_keeps_edits() {
     let (app, repo) = build_test_app_with_rule_repo(vec![], vec![]);
     app.bootstrap_builtin_trash_rule_pack().await.unwrap();
@@ -1031,7 +1031,7 @@ async fn builtin_size_band_correction_replaces_shipped_source_and_keeps_edits() 
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn builtin_source_video_correction_replaces_shipped_source_and_keeps_edits() {
     let (app, repo) = build_test_app_with_rule_repo(vec![], vec![]);
     app.bootstrap_builtin_trash_rule_pack().await.unwrap();
@@ -1087,7 +1087,7 @@ async fn builtin_source_video_correction_replaces_shipped_source_and_keeps_edits
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn builtin_trash_migration_disables_retired_sources_and_requires_repair_to_enable() {
     let mut affected = legacy_managed_rule("retired_custom", "unused", "Keep my rule", "");
     affected.is_managed = false;
@@ -1176,7 +1176,7 @@ async fn builtin_trash_migration_disables_retired_sources_and_requires_repair_to
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn builtin_trash_bootstrap_failure_preserves_saved_rules_and_live_engine() {
     let (app, repo, _) = tracked_app().await;
     let before = repo.rules_snapshot().await;
@@ -1192,7 +1192,7 @@ async fn builtin_trash_bootstrap_failure_preserves_saved_rules_and_live_engine()
     assert_eq!(tracked_score(&app), 200);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn builtin_trash_adopts_locale_scope_and_preserves_it_through_copy() {
     let mut legacy = legacy_managed_rule(
         "existing_german",
@@ -1281,7 +1281,7 @@ async fn builtin_trash_adopts_locale_scope_and_preserves_it_through_copy() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn tracked_pack_custom_baseline_keeps_phase_and_exclusive_group() {
     let (app, repo) = build_test_app_with_rule_repo(vec![], vec![]);
     let actor = crate::identity::scryer_caller();
@@ -1393,7 +1393,7 @@ fn lose_facets(rule: &mut RuleSet) {
     rule.settle();
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn a_rule_whose_facets_are_unreadable_applies_nowhere_until_facets_are_chosen() {
     let mut rule = unreadable_rule("lost_facets");
     // Even handed over as enabled it applies nowhere.
@@ -1447,7 +1447,7 @@ async fn a_rule_whose_facets_are_unreadable_applies_nowhere_until_facets_are_cho
     assert_eq!(facet_scores(&app), [7, 0, 0]);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn an_unknown_facet_beside_known_ones_survives_every_save_but_a_new_list() {
     let mut rule = engine_rebuild_rule("mixed", 7, None);
     rule.applied_facets = StoredFacets::read(["unknown", "movie"]);
@@ -1488,7 +1488,7 @@ async fn an_unknown_facet_beside_known_ones_survives_every_save_but_a_new_list()
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn a_pack_rule_whose_facets_are_unreadable_is_not_enabled_or_copied_to_every_facet() {
     let (app, repo, installed) = tracked_app().await;
     let actor = crate::identity::scryer_caller();
@@ -1540,7 +1540,7 @@ async fn a_pack_rule_whose_facets_are_unreadable_is_not_enabled_or_copied_to_eve
 
 /// A pack update restores what its template declares. The rule then follows
 /// its stored switch; it is never left off without a reason.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn a_pack_update_restores_an_unreadable_rule_to_its_stored_switch() {
     for stored_enabled in [true, false] {
         let (app, repo, installed) = tracked_app().await;
@@ -1573,7 +1573,7 @@ async fn a_pack_update_restores_an_unreadable_rule_to_its_stored_switch() {
 /// Tags are the operator's, not the template's, so an update carries a filter
 /// that cannot be read and the rule stays off with that reason. New tags
 /// replace it.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn an_unreadable_tag_filter_survives_pack_updates_until_tags_are_chosen() {
     let (app, repo, installed) = tracked_app().await;
     let actor = crate::identity::scryer_caller();
@@ -1637,7 +1637,7 @@ async fn an_unreadable_tag_filter_survives_pack_updates_until_tags_are_chosen() 
     assert_eq!(read.disabled_reason_code, None);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn a_rule_of_an_unknown_phase_is_off_and_cannot_be_turned_on() {
     let mut rule = engine_rebuild_rule("future", 7, None);
     rule.unreadable.evaluation_phase = Some("future_phase".into());
@@ -1659,7 +1659,7 @@ async fn a_rule_of_an_unknown_phase_is_off_and_cannot_be_turned_on() {
     assert_eq!(read.unreadable.evaluation_phase, Some("future_phase".into()));
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn start_up_leaves_an_unreadable_rule_as_it_was_stored() {
     let mut rule = unreadable_rule("lost_facets");
     rule.rego_source = scryer_rules::rewrite_package_declaration(

@@ -1565,7 +1565,7 @@ fn oauth_jellyfin_link_grant_matches(
         && current.revoked_at == approved.revoked_at
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod tests {
     use std::assert_matches;
     use std::collections::HashMap;

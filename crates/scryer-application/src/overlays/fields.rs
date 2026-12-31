@@ -1811,7 +1811,7 @@ pub fn change_key_countdown(change_key: &str) -> Option<&str> {
         .map(|(_, stamp)| stamp)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod output_digest_tests {
     use super::*;
 

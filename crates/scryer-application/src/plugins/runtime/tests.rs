@@ -1,4 +1,4 @@
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod indexer_config_reconciliation_tests {
     use super::*;
 
@@ -59,7 +59,7 @@ mod indexer_config_reconciliation_tests {
         assert!(!indexer_config_can_be_auto_created(&fields));
     }
 }
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod sdk_compatibility_tests {
     use super::*;
 
@@ -174,7 +174,7 @@ mod sdk_compatibility_tests {
         assert_eq!(selected.version, "0.2.0");
     }
 }
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod catalog_artifact_selection_tests {
     use super::*;
     use crate::services::RuntimePerformanceClass;
@@ -777,7 +777,7 @@ mod catalog_artifact_selection_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod signature_bundle_decode_tests {
     use super::*;
 
@@ -810,7 +810,7 @@ mod signature_bundle_decode_tests {
     }
 }
 
-#[cfg(all(test, feature = "runtime-plugin-trust"))]
+#[cfg(all(test, feature = "runtime-plugin-trust", unit_test_group = "5"))]
 mod bounded_decompression_tests {
     use super::*;
     use crate::AppError;
@@ -1071,7 +1071,7 @@ mod bounded_decompression_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod plugin_http_client_tests {
     use super::{
         MANUAL_PLUGIN_WASM_OUTPUT_LIMIT, PLUGIN_CATALOG_JSON_OUTPUT_LIMIT,
@@ -1220,11 +1220,11 @@ mod plugin_http_client_tests {
         assert_eq!(combined_plugin_catalog_probe_error(None, None), None);
     }
 }
-#[cfg(all(test, feature = "runtime-plugin-trust"))]
+#[cfg(all(test, feature = "runtime-plugin-trust", unit_test_group = "5"))]
 #[path = "../app_usecase_plugins_tests.rs"]
 mod app_usecase_plugins_tests;
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod compatibility_blocker_message_tests {
     use super::*;
 

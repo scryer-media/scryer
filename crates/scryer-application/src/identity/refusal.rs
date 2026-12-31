@@ -34,7 +34,7 @@ crate::reason_codes! {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     #[test]
     fn every_reason_is_a_distinct_group_name_in_screaming_snake() {

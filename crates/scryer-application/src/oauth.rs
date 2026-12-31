@@ -1332,7 +1332,7 @@ fn constrain_oauth_scope_for_authorization(scope: String, form_login_enabled: bo
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use super::*;
 

@@ -1023,7 +1023,7 @@ impl PathEvidence {
     }
 }
 
-#[cfg(all(test, unix))]
+#[cfg(all(test, unix, unit_test_group = "8"))]
 mod tests {
     use super::*;
     use crate::TitleRepository as _;

@@ -820,6 +820,6 @@ pub(super) fn piece_refused(reason: OpticalPieceReason, ids: Vec<String>) -> cra
     )
 }
 
-#[cfg(all(test, feature = "runtime-media-analysis"))]
+#[cfg(all(test, feature = "runtime-media-analysis", unit_test_group = "8"))]
 #[path = "title_pieces_tests.rs"]
 mod tests;

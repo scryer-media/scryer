@@ -3777,7 +3777,7 @@ async fn paths_no_longer_on_disk(paths: Vec<String>) -> Vec<String> {
     removed
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod title_delete_guard_tests {
     #[tokio::test]
     async fn title_delete_guard_does_not_block_imports_until_activated() {

@@ -1304,7 +1304,7 @@ pub(crate) async fn recover_reviewed_recycle(
     finish_conflict_recycle(config, receipt).await
 }
 
-#[cfg(all(test, unix))]
+#[cfg(all(test, unix, unit_test_group = "4"))]
 mod conflict_recycle_tests {
     use super::*;
 
@@ -4535,7 +4535,7 @@ async fn verify_entry_copy(
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use super::*;
     use std::assert_matches;

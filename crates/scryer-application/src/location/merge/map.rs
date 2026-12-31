@@ -726,7 +726,7 @@ fn parse_number(value: Option<&str>) -> Option<i64> {
     trimmed.parse::<i64>().ok()
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
 

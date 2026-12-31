@@ -556,7 +556,7 @@ async fn fetch_media_partitions(
     Ok(out)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "3"))]
 mod tests {
     use std::collections::BTreeMap;
 

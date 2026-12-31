@@ -1,5 +1,19 @@
 // disk-guard: test, example and build-script code may call the filesystem directly.
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
+// A test module names its unit-test group (see `build.rs`); a group number
+// no build selects would leave its tests unrun.
+#![deny(unexpected_cfgs)]
+// A build of one group leaves the other groups' helpers without a caller.
+#![cfg_attr(
+    unit_test_group_partial,
+    allow(
+        dead_code,
+        unused_imports,
+        unused_macros,
+        unused_attributes,
+        unused_variables
+    )
+)]
 
 mod acquisition;
 mod answer_cache;
@@ -1869,7 +1883,7 @@ impl AppError {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "1"))]
 mod json_encoding_tests;
 #[cfg(test)]
 pub(crate) mod lib_tests;

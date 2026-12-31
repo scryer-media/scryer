@@ -738,7 +738,7 @@ fn episode_runtime_minutes(episodes: &[Episode], episode_id: &str) -> Option<i32
         .map(|seconds| (seconds / 60) as i32)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests {
     use super::*;
     use chrono::Utc;

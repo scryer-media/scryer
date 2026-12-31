@@ -776,7 +776,7 @@ fn is_utf16_family(encoding_name: &str) -> bool {
     encoding_name.to_ascii_lowercase().contains("utf-16")
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use std::{fs, time::Duration};
 

@@ -482,7 +482,7 @@ fn trusted_local_address_claims() -> AuthenticatedTokenClaims {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use super::*;
 

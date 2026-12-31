@@ -495,7 +495,7 @@ impl LaterGroup {
 mod tests {
     use super::*;
 
-    #[test]
+    #[cfg_attr(unit_test_group = "6", test)]
     fn frame_rates_snap_to_common_rates() {
         assert_eq!(
             OverlayFrameRate::from_stored("23.976"),
@@ -514,7 +514,7 @@ mod tests {
         assert_eq!(OverlayFrameRate::from_stored(""), None);
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "6", test)]
     fn aspect_ratios_snap_to_the_nearest_common_ratio() {
         let ratio = |w, h| OverlayAspectRatio::from_dimensions(w, h).map(|r| r.token());
         assert_eq!(ratio(1920, 1080), Some("1.78"));
@@ -527,7 +527,7 @@ mod tests {
         assert_eq!(ratio(0, 1080), None);
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "6", test)]
     fn title_facts_keep_slugs_and_the_first_certification() {
         let mut facts = OverlayTitleFacts::default();
         facts.add_certification("us", "R");
@@ -552,7 +552,7 @@ mod tests {
         assert_eq!(OverlayName::from_name("  "), None);
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "6", test)]
     fn streaming_originals_come_from_the_first_service_maker() {
         let original = OverlayStreamingOriginal::from_company;
         assert_eq!(original("Netflix"), Some(OverlayStreamingOriginal::Netflix));

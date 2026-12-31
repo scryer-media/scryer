@@ -112,7 +112,7 @@ pub fn describe_freshness_and_health_metrics() {
     );
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "1"))]
 mod tests {
     use super::*;
 

@@ -262,7 +262,7 @@ fn assign_external_id(out: &mut DomainExternalIds, external_id: &ExternalId) {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod tests {
     use super::*;
 

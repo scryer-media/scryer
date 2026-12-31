@@ -177,7 +177,7 @@ fn xml_references_are_remote(text: &str, asx: bool) -> bool {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod tests {
     use super::*;
     #[test]

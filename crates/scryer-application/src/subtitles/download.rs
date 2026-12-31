@@ -360,7 +360,7 @@ fn save_subtitle_file(
     Ok((dest, file))
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use super::*;
 

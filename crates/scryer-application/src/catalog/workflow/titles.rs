@@ -73,7 +73,7 @@ fn record_configured_download_client_category(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod download_client_feedback_category_tests {
     use super::*;
 

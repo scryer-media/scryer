@@ -327,7 +327,7 @@ pub(crate) fn anime_movie_release_sort_key(movie: &AnimeMovie) -> (&str, &str) {
     )
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod routing_tests {
     use super::parse_download_client_routing_entry;
     use serde_json::json;
@@ -393,7 +393,7 @@ mod routing_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod anime_movie_mapping_tests {
     use super::{movie_entity_from_anime_movie, series_movie_link_from_anime_movie};
     use crate::AnimeMovie;

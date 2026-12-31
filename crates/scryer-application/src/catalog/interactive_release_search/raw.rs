@@ -49,7 +49,7 @@ pub const RAW_SEARCH_RESPONSE_DEADLINE: Duration = Duration::from_secs(75);
 pub const RAW_SEARCH_IDLE_TTL: Duration = Duration::from_mins(5);
 pub const RAW_SEARCH_PAGE_SIZE: usize = 100;
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 #[path = "raw_tests.rs"]
 mod tests;
 

@@ -505,7 +505,7 @@ fn subject_order(subject: &LifecycleDeletionSubject) -> (u8, &str) {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod tests {
     use super::*;
     use chrono_tz::America::New_York;

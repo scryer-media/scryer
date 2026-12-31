@@ -2471,7 +2471,7 @@ mod plan_test_support {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod change_path_tests {
     use super::plan_test_support::*;
     use super::*;
@@ -3027,7 +3027,7 @@ mod change_path_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod title_refusal_tests {
     use super::RootScopeTitleRefusal;
 
@@ -3043,7 +3043,7 @@ mod title_refusal_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod fold_tests {
     use super::plan_test_support::*;
     use super::*;
@@ -3730,7 +3730,7 @@ mod fold_tests {
 /// The one thing the two branches of **Change root** do not share: their last
 /// step. Everything above is one planner; these are the facts that select
 /// between "repoint this root" and "retire this root".
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod variant_tests {
     use super::plan_test_support::*;
     use super::*;
@@ -3886,7 +3886,7 @@ mod variant_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod classify_lookup_tests {
     use super::*;
 

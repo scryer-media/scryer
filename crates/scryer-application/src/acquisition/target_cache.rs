@@ -518,7 +518,7 @@ fn replace_title_targets(
     targets.splice(at..at, fresh);
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests {
     use super::*;
 

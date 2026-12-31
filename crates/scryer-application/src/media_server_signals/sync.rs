@@ -1167,7 +1167,7 @@ pub fn log_signal_sync_report(report: &MediaServerSignalSyncReport) {
     );
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod signal_episode_index_tests {
     use super::*;
 

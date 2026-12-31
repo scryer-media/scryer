@@ -49,7 +49,7 @@ pub const ALL_FACTS: &[&str] = &[
     RENAME_REASON_FACT,
 ];
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use super::*;
     use crate::{AppError, RefusalFact};

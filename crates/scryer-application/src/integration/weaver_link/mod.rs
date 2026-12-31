@@ -9,7 +9,7 @@ mod flow;
 mod reason;
 mod tokens;
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests;
 
 use chrono::{DateTime, Utc};

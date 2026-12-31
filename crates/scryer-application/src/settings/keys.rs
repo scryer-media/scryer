@@ -283,7 +283,7 @@ pub const DEFAULT_FILLER_POLICY: &str = "download_all";
 pub const DEFAULT_RECAP_POLICY: &str = "download_all";
 pub const DEFAULT_AUTO_BACKUP_DAILY_TIME_LOCAL: &str = "03:00";
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests {
     use super::{
         MINIMUM_SEEDERS_FLOOR_DEFAULT, MINIMUM_SEEDERS_FLOOR_DEFAULT_JSON,

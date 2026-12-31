@@ -38,7 +38,7 @@ fn disc() -> Vec<u8> {
 /// Two paths that differ only in how their characters are composed name one
 /// file on APFS and HFS+, so such a listing is refused as one that differs
 /// only in case is, and nothing is written.
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_listing_whose_paths_are_one_file_on_some_disks_is_refused() {
     let composed = "BDMV/META/caf\u{e9}.dat";
     for (first, second) in [
@@ -66,7 +66,7 @@ fn a_listing_whose_paths_are_one_file_on_some_disks_is_refused() {
     assert!(store_navigation_blocking(scratch.path(), &id, &one).is_ok());
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn navigation_files_and_their_listing_land_in_nav() {
     let scratch = tempfile::tempdir().unwrap();
     let id = Uuid::new_v4().to_string();
@@ -98,7 +98,7 @@ fn navigation_files_and_their_listing_land_in_nav() {
     assert_eq!(read_listing_blocking(scratch.path(), &id).unwrap(), listing);
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_second_store_for_the_same_import_is_refused() {
     let scratch = tempfile::tempdir().unwrap();
     let id = Uuid::new_v4().to_string();
@@ -109,7 +109,7 @@ fn a_second_store_for_the_same_import_is_refused() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn only_uuid_names_and_disc_paths_are_accepted() {
     let scratch = Path::new("/scratch");
     assert!(import_folder(scratch, "../other").is_none());
@@ -122,7 +122,7 @@ fn only_uuid_names_and_disc_paths_are_accepted() {
     assert!(!valid_disc_path("OTHER/x"));
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn removing_an_import_folder_leaves_its_neighbours() {
     let scratch = tempfile::tempdir().unwrap();
     let id = Uuid::new_v4().to_string();
@@ -170,7 +170,7 @@ fn removing_an_import_folder_leaves_its_neighbours() {
 }
 
 #[cfg(unix)]
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn removal_does_not_follow_a_link_out_of_the_folder() {
     let scratch = tempfile::tempdir().unwrap();
     let outside = tempfile::tempdir().unwrap();
@@ -187,7 +187,7 @@ fn removal_does_not_follow_a_link_out_of_the_folder() {
 }
 
 #[cfg(unix)]
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_redirected_optical_parent_is_refused() {
     let scratch = tempfile::tempdir().unwrap();
     let other = tempfile::tempdir().unwrap();
@@ -199,7 +199,7 @@ fn a_redirected_optical_parent_is_refused() {
     assert_eq!(std::fs::read_dir(other.path()).unwrap().count(), 0);
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_ready_tree_holds_every_stream_file_of_its_listing() {
     let scratch = tempfile::tempdir().unwrap();
     let id = Uuid::new_v4().to_string();
@@ -227,7 +227,7 @@ fn a_ready_tree_holds_every_stream_file_of_its_listing() {
     assert!(tree_holds_streams_blocking(scratch.path(), &id).unwrap());
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn parents_are_made_only_under_a_folder_that_still_exists() {
     let scratch = tempfile::tempdir().unwrap();
     let id = Uuid::new_v4().to_string();
@@ -249,7 +249,7 @@ fn parents_are_made_only_under_a_folder_that_still_exists() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn only_files_under_an_imports_reads_are_kept_reads() {
     let scratch = Path::new("/synthetic-scratch");
     let id = "4c9f0a52-7d3e-4b18-9a6c-1e2f3a4b5c6d";
@@ -270,7 +270,7 @@ fn only_files_under_an_imports_reads_are_kept_reads() {
 }
 
 /// A listing's streams and its other files together are the whole disc.
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_listings_streams_and_other_files_are_the_whole_disc() {
     let file = |path: &str, length, navigation| ListedFile {
         path: path.into(),

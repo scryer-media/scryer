@@ -1589,7 +1589,7 @@ mod source_json_limit_tests {
 
     /// A body the read accepts is never refused for its size by the decode:
     /// the decode's size bound is the read's cap, past the codec's default.
-    #[test]
+    #[cfg_attr(unit_test_group = "8", test)]
     fn the_decode_takes_any_body_the_read_accepts() {
         let default = scryer_codec::json::Limits::DEFAULT;
         assert!(ARR_MAX_RESPONSE_BYTES > default.max_bytes);
@@ -1604,7 +1604,7 @@ mod source_json_limit_tests {
 
     /// The size bound in use is the one applied: a body one byte past a small
     /// cap is refused as too large, one at the cap is read.
-    #[test]
+    #[cfg_attr(unit_test_group = "8", test)]
     fn the_decode_applies_the_read_cap() {
         let body = r#"{"a":1}"#;
         let at_cap: Result<serde_json::Value, _> =
@@ -1635,7 +1635,7 @@ mod source_json_limit_tests {
 
     /// A 100,000-movie library list decodes within the limits a source read
     /// applies: the default node and item bounds hold a list of that size.
-    #[test]
+    #[cfg_attr(unit_test_group = "8", test)]
     fn a_hundred_thousand_movie_list_fits_the_default_limits() {
         const MOVIES: u32 = 100_000;
         let mut body = String::from("[");
@@ -1666,7 +1666,7 @@ mod source_json_limit_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use std::net::TcpListener as StdTcpListener;
     use std::sync::Arc;
@@ -2214,7 +2214,7 @@ mod tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod source_client_tests {
     use super::{
         ArrSettingValue, ExternalArrClient, ExternalImportReason, ExternalMaintainerrClient,

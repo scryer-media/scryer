@@ -164,7 +164,7 @@ impl DiscoveryAffinityCache {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering};

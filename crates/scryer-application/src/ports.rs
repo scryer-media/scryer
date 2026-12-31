@@ -4043,7 +4043,7 @@ pub trait TitleRepository: Send + Sync {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod catalog_order_tests;
 
 fn sort_titles_for_catalog(titles: &mut [Title], sort: &TitleCatalogSort) {
@@ -12699,7 +12699,7 @@ impl ImportFileExecutionContext {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod import_file_execution_context_tests {
     use super::ImportFileExecutionContext;
 

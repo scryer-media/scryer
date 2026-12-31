@@ -40,7 +40,7 @@ fn default_rule_enabled() -> bool {
     false
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod manifest_metadata_tests {
     use super::*;
 

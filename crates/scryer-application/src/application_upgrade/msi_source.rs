@@ -55,7 +55,7 @@ pub fn retain_installer(
     Ok(destination)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod tests {
     use super::*;
     use application_updater::manifest::{

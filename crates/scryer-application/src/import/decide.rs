@@ -970,7 +970,7 @@ fn resolve_superseded_rows(rows: &IncumbentRows<'_>, ranked: &[String]) -> Super
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod tests {
     use super::*;
 

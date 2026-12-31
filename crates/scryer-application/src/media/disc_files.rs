@@ -267,6 +267,6 @@ pub(crate) fn sectors_read_past(disc: &DiscMetadata, title: &DiscTitle) -> u32 {
     past.min(READ_PAST_SECTORS)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 #[path = "disc_files_tests.rs"]
 mod tests;

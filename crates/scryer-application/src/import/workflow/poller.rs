@@ -846,7 +846,7 @@ fn title_folder_refusal_needs_operator(reason: &str) -> bool {
     .contains(&reason)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod poller_tests {
     use super::*;
 

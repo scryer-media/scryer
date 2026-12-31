@@ -332,7 +332,7 @@ pub(crate) async fn storage_capacity_figures(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod tests {
     use super::{
         LifecycleStorageRoot, LifecycleStorageRoots, roots_of_files, rule_reads_storage,

@@ -174,7 +174,7 @@ pub(crate) fn stream_folder_blocking(root: &Path) -> io::Result<Option<StreamFol
     Ok(Some(StreamFolder { dir, files }))
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use super::*;
     use mediaprobe::DiscFolder as _;

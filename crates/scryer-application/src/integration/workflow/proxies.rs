@@ -1881,7 +1881,7 @@ use crate::transport_proxy::{
     transport_proxy_credentials, transport_proxy_egress_url as effective_transport_proxy_url,
 };
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod proxy_tests {
     use super::*;
     use wiremock::matchers::{body_json, method, path};

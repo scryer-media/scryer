@@ -1869,7 +1869,7 @@ fn media_issue_request_covers_episode_scopes(
         .all(|season| selection.monitors_season(*season))
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use super::*;
     use scryer_domain::MonitorSelection;

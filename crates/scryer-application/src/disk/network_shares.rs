@@ -583,7 +583,7 @@ async fn check(share: NetworkShare) -> AppResult<NetworkShareSpace> {
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod tests {
     use std::collections::HashSet;
 

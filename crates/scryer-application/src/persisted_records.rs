@@ -103,7 +103,7 @@ fn is_hex_digest(value: &str) -> bool {
     !trimmed.is_empty() && trimmed.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::{
         PersistedTitleDecodeOptions, PersistedTitleReadMode,

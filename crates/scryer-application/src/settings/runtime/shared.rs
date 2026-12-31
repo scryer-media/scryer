@@ -210,7 +210,7 @@ fn parse_setting_json_value<T: DeserializeOwned>(
             ))
         })
 }
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod setting_json_value_tests {
     use super::parse_setting_json_value;
     use crate::AppError;

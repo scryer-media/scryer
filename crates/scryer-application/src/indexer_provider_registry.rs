@@ -436,6 +436,6 @@ impl IndexerPluginProvider for IndexerProviderRegistry {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "1"))]
 #[path = "indexer_provider_registry_tests.rs"]
 mod tests;

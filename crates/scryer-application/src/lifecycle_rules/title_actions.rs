@@ -535,7 +535,7 @@ pub(crate) fn refusal_cause_code(error: &AppError) -> Option<&'static str> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod tests {
     use super::comparable_root_path;
 

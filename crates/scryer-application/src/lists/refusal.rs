@@ -208,7 +208,7 @@ pub fn refused_with_facts(
     AppError::validation_refused_with_facts(reason, message, facts)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "3"))]
 mod tests {
     use super::*;
     use std::collections::BTreeSet;

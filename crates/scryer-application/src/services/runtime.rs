@@ -654,7 +654,7 @@ fn index_download_queue_items(
     (deduped, positions)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod download_queue_snapshot_cache_tests {
     use super::*;
     use metrics::with_local_recorder;
@@ -1395,7 +1395,7 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod download_client_category_admission_tests {
     use super::*;
 
@@ -1863,7 +1863,7 @@ impl ImportExecutionCoordinator {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod import_execution_coordinator_tests {
     use super::{
         ImportExecutionCoordinator, MAX_CONCURRENT_IMPORT_FINALIZATIONS,
@@ -2656,7 +2656,7 @@ impl ActiveImportStreamTracker {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod active_import_stream_tracker_tests {
     use super::{ActiveImportStreamPhase, ActiveImportStreamTracker};
     use scryer_domain::MediaFacet;
@@ -3303,7 +3303,7 @@ impl Default for AppRuntimeState {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod system_maintenance_coordinator_tests {
     use super::AppRuntimeState;
 

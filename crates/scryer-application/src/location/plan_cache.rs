@@ -87,7 +87,7 @@ fn live(stored_at: Instant, now: Instant) -> bool {
     now.saturating_duration_since(stored_at) < LOCATION_PLAN_CACHE_TTL
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
 

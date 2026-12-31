@@ -570,7 +570,7 @@ pub(crate) fn imdb_id_from_title(title: &Title) -> Option<String> {
         .or_else(|| imdb_id_from_external_ids(&title.external_ids))
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests {
     use super::*;
 

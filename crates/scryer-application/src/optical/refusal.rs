@@ -834,7 +834,7 @@ impl crate::reason_codes::ReasonCode for scryer_domain::OpticalEjectCode {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use super::*;
 

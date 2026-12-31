@@ -729,7 +729,7 @@ pub struct LocationOperation {
     pub completed_at: Option<DateTime<Utc>>,
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
 

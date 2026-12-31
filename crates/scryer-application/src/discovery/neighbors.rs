@@ -361,6 +361,6 @@ pub(super) fn discovery_neighbor_served_groups(
         .collect()
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 #[path = "neighbors_tests.rs"]
 mod tests;

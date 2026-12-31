@@ -1182,7 +1182,7 @@ fn normalize_value(value: &str) -> String {
         .to_ascii_lowercase()
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests {
     use super::*;
     use scryer_domain::MediaFacet;

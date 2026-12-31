@@ -1076,7 +1076,7 @@ pub fn estimate_free_space(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
 
@@ -1660,7 +1660,7 @@ mod tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod fingerprint_golden_tests {
     use super::*;
 

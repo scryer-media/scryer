@@ -3359,7 +3359,7 @@ fn title_matches_saved_tag_bag(title: &scryer_domain::Title, saved: &[&str]) -> 
     parsed.labels == title.tags && parsed.options == title.options
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod request_hash_golden_tests {
     use super::{SequenceSearchRequest, SequenceWantedKind, sequence_search_request_hash};
     use crate::WantedKind;

@@ -555,7 +555,7 @@ fn episode_image_url_update(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod title_image_cache_refresh_tests {
     use super::*;
 

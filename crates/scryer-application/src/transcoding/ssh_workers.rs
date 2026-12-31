@@ -746,7 +746,7 @@ async fn log_stderr(mut stderr: impl AsyncRead + Unpin, host_id: String) {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests {
     use super::*;
 

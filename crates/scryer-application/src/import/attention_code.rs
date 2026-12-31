@@ -134,7 +134,7 @@ pub(crate) fn is_import_attention_code(code: &str) -> bool {
         || ImportExpiryReason::parse(code).is_some()
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod tests {
     use super::*;
 

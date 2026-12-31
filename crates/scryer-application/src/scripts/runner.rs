@@ -737,7 +737,7 @@ pub(crate) fn last_bytes_utf8(buf: &[u8], max_bytes: usize) -> String {
     String::from_utf8_lossy(slice).trim().to_string()
 }
 
-#[cfg(all(test, unix))]
+#[cfg(all(test, unix, unit_test_group = "3"))]
 mod tests {
     use super::*;
     use std::assert_matches;

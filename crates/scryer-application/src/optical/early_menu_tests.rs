@@ -1,7 +1,7 @@
 use super::*;
 use crate::optical::refusal::DriveRequestError;
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn every_fault_a_worker_names_is_told_apart() {
     use std::collections::HashSet;
     let faults = MenuClipsFault::ALL;
@@ -18,7 +18,7 @@ fn every_fault_a_worker_names_is_told_apart() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_refused_drive_names_what_a_form_can_tell() {
     assert_eq!(
         refused_fetch(DriveRequestError::DriveBusy),
@@ -45,7 +45,7 @@ fn a_refused_drive_names_what_a_form_can_tell() {
 /// The menu's files say why there are no pages, unless the menu needs none
 /// of them. A drive that kept the disc back for its copy protection is not a
 /// disc that does not read.
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_fetch_without_pages_ends_with_what_stopped_it() {
     use scryer_domain::{
         OpticalIoFault, OpticalNavigationFault, OpticalNavigationFaultKind, OpticalReadCauseKind,
@@ -452,7 +452,7 @@ pub(in crate::optical) mod with_the_reader {
 
     /// Each still is there once it came, with its place, while the pass that
     /// brings them goes on. Its file is served to who may see the import.
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn early_previews_are_listed_before_their_pass_ends() {
         let f = fixture(&menu_disc(), true, Ok(ahead(0)));
         assert!(f.previews().await.previews.stills.is_empty());
@@ -506,7 +506,7 @@ pub(in crate::optical) mod with_the_reader {
 
     /// The menu is there once its pages came, though the pass still samples
     /// the titles.
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn a_menu_is_shown_while_the_titles_are_sampled() {
         let f = fixture(&menu_disc(), true, Ok(ahead(0)));
         let events = &f
@@ -534,7 +534,7 @@ pub(in crate::optical) mod with_the_reader {
 
     /// A disc whose copy protection keeps its titles until the read says so,
     /// and one whose worker cannot sample titles says that.
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn why_a_disc_has_no_early_preview_is_told() {
         let scrambled = OpticalEarlyPreviewsEnd {
             state: OpticalEarlyPreviewsState::Failed,
@@ -558,7 +558,7 @@ pub(in crate::optical) mod with_the_reader {
 
     /// Stills that come in a burst are told of once, and again when some
     /// time has passed.
-    #[tokio::test(start_paused = true)]
+    #[cfg_attr(unit_test_group = "8", tokio::test(start_paused = true))]
     async fn stills_are_announced_at_a_bounded_rate() {
         let fetches = Arc::new(MenuFetches::default());
         let running = Running::begin(&fetches, IMPORT_ID, "worker", "drive").unwrap();
@@ -578,7 +578,7 @@ pub(in crate::optical) mod with_the_reader {
         menu.pages[0].buttons[0].rect.y
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn a_menu_fetched_ahead_is_shown_before_any_read() {
         let f = fixture(&menu_disc(), true, Ok(ahead(0)));
         assert_eq!(f.menu().await.status, OpticalMenuStatus::NotReady);
@@ -607,7 +607,7 @@ pub(in crate::optical) mod with_the_reader {
 
     /// A DVD whose six episodes are one title: its menu, fetched before any
     /// read, splits the title where its buttons lead, for a series only.
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn a_dvds_menu_fetched_ahead_lists_its_episodes_before_any_read() {
         use crate::media::disc_pieces::tests::six_episodes;
         use crate::optical::suggestions::tests::for_series;
@@ -683,7 +683,7 @@ pub(in crate::optical) mod with_the_reader {
     }
 
     /// The read's own pages: the same ones only say so, others replace them.
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn what_a_read_brings_is_kept_over_what_was_fetched_ahead() {
         let f = fixture(&menu_disc(), true, Ok(ahead(0)));
         f.fetch().await;
@@ -705,7 +705,7 @@ pub(in crate::optical) mod with_the_reader {
         assert_eq!(button_y(&after), 25);
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn an_ended_import_keeps_nothing_a_read_brings() {
         let f = fixture(&menu_disc(), true, Ok(ahead(0)));
         if let Some(row) = f.harness.imports.row.lock().unwrap().as_mut() {
@@ -718,7 +718,7 @@ pub(in crate::optical) mod with_the_reader {
 
     /// Pages asked for in another language are asked for again once, where
     /// the disc is still in its drive, and stay until others come.
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn a_menu_in_another_language_is_asked_for_again_while_the_disc_is_there() {
         let f = fixture(&menu_disc(), true, Ok(ahead(1)));
         let now = f.harness.menu_language().await;
@@ -752,7 +752,7 @@ pub(in crate::optical) mod with_the_reader {
         assert_eq!(menu.asked_language.as_deref(), now);
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn how_a_fetch_ended_is_kept_and_no_menu_is_shown() {
         for outcome in [
             OpticalMenuFetch::NoRegistration,
@@ -772,7 +772,7 @@ pub(in crate::optical) mod with_the_reader {
 
     /// The room a worker's scratch lacks is told beside the end it goes with,
     /// and no longer once another fetch ended.
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn why_a_fetch_ended_is_told_until_another_ends() {
         let cause = OpticalReadCause {
             expected_bytes: Some(900),
@@ -812,7 +812,7 @@ pub(in crate::optical) mod with_the_reader {
     /// How far a protected menu's read has come is told while its fetch
     /// runs, and announced when it is news. What another worker says, or of
     /// another job, is not of it.
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn a_running_fetch_tells_how_far_a_protected_menu_is_read() {
         let f = fixture(&menu_disc(), true, Ok(ahead(0)));
         let Harness { app, .. } = &f.harness;
@@ -859,7 +859,7 @@ pub(in crate::optical) mod with_the_reader {
         assert_eq!((told.running, told.progress), (false, None));
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn a_worker_that_sends_no_pages_is_not_asked() {
         let f = fixture(&menu_disc(), false, Ok(ahead(0)));
         f.start();
@@ -873,7 +873,7 @@ pub(in crate::optical) mod with_the_reader {
 
     /// A worker whose ffmpeg does no disc and menu work is not asked, and
     /// the operator is told why rather than that it is an old worker.
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn a_worker_with_an_outside_ffmpeg_is_not_asked() {
         let f = fixture(&menu_disc(), true, Ok(ahead(0)));
         f.link.outside_ffmpeg.store(true, Ordering::SeqCst);
@@ -888,7 +888,7 @@ pub(in crate::optical) mod with_the_reader {
 
     /// A worker paused on its machine takes nothing new: it is not asked, and
     /// the fetch ends as one whose drive is in use.
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn a_paused_worker_is_not_asked() {
         let f = fixture(&menu_disc(), true, Ok(ahead(0)));
         f.link.paused.store(true, Ordering::SeqCst);
@@ -898,7 +898,7 @@ pub(in crate::optical) mod with_the_reader {
         assert_eq!(f.requests(), 0);
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn a_disc_of_no_known_kind_is_not_asked_for() {
         let f = fixture(&menu_disc(), true, Ok(ahead(0)));
         if let Some(row) = f.harness.imports.row.lock().unwrap().as_mut() {
@@ -912,7 +912,7 @@ pub(in crate::optical) mod with_the_reader {
 
     /// A Java menu's pages come as any menu's do, all of them or what there
     /// was when its run was cut short.
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn the_pages_of_a_java_menu_are_its_menu() {
         for state in [
             OpticalMenuPagesState::Complete,
@@ -939,7 +939,7 @@ pub(in crate::optical) mod with_the_reader {
         }
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn why_a_menu_has_no_pages_is_kept() {
         let unsupported = OpticalMenuPagesFault::CodeUnsupported;
         let cut_short = OpticalMenuPagesPartial::DrawingDeadline;
@@ -977,7 +977,7 @@ pub(in crate::optical) mod with_the_reader {
         }
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn pages_that_cannot_be_read_leave_the_menu_as_it_was() {
         let mut damaged = ahead(0);
         let pages = damaged.pages.as_mut().unwrap();
@@ -998,7 +998,7 @@ pub(in crate::optical) mod with_the_reader {
         }
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn a_fetch_gives_its_drive_to_whatever_needs_it() {
         let f = fixture(&menu_disc(), true, Ok(ahead(0)));
         let app = &f.harness.app;
@@ -1015,7 +1015,7 @@ pub(in crate::optical) mod with_the_reader {
         assert_eq!(f.told().await, (false, Some(OpticalMenuFetch::DriveNeeded)));
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn a_fetch_that_finds_a_read_begun_leaves_the_drive() {
         let f = fixture(&menu_disc(), true, Ok(ahead(0)));
         let row = f.harness.imports.row.lock().unwrap().clone().unwrap();
@@ -1026,7 +1026,7 @@ pub(in crate::optical) mod with_the_reader {
         assert_eq!(f.told().await, (false, Some(OpticalMenuFetch::DriveNeeded)));
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "8", tokio::test)]
     async fn a_cancelled_import_ends_its_fetch_and_keeps_nothing() {
         let f = fixture(&menu_disc(), true, Ok(ahead(0)));
         f.start();

@@ -14,7 +14,7 @@ mod rego;
 mod specifications;
 mod translate;
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests;
 
 use crate::error_reasons::arr_custom_formats as reasons;

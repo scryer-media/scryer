@@ -1844,7 +1844,7 @@ fn check_source(source: &str) -> Result<bool, Failure> {
         .any(|fact| referenced.contains(*fact)))
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod custom_value_tests {
     use super::{
         CUSTOM_BOOL, CUSTOM_DATE, CUSTOM_NUMBER, CUSTOM_TEXT, CUSTOM_TEXT_LIST, Custom,

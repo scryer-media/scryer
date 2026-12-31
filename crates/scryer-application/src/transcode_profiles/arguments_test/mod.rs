@@ -278,5 +278,5 @@ pub fn test_result(end: TrialEnd) -> AppResult<ArgumentsTest> {
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests;

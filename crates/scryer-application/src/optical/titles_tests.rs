@@ -153,7 +153,7 @@ fn stored(scratch: &Path, navigation: &[(&str, Vec<u8>)], read: &[(&str, Vec<u8>
     }
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn title_sizes_come_from_the_stored_navigation_and_the_read_folder_agrees() {
     let scratch = tempfile::tempdir().unwrap();
     let (files, half) = disc();
@@ -197,7 +197,7 @@ fn title_sizes_come_from_the_stored_navigation_and_the_read_folder_agrees() {
 
 /// What a play-all plays with its parts counts once, so its parts are half of
 /// the disc each and all of it together.
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_play_all_and_its_parts_count_what_they_share_once() {
     let scratch = tempfile::tempdir().unwrap();
     let mut files = disc_of_two_clips();
@@ -268,7 +268,7 @@ impl mediaprobe::DiscFolder for ExactFolder {
     }
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_disc_reads_the_same_whatever_the_case_of_its_names() {
     let (files, _) = disc();
     let read = |spell: fn(&str) -> String| {
@@ -307,7 +307,7 @@ fn a_disc_reads_the_same_whatever_the_case_of_its_names() {
     }
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_title_whose_play_items_changed_in_the_read_is_stale_alone() {
     let scratch = tempfile::tempdir().unwrap();
     let (files, _) = disc();
@@ -323,7 +323,7 @@ fn a_title_whose_play_items_changed_in_the_read_is_stale_alone() {
     assert!(stale_titles(&before, &after, &["00001".to_string()]).is_empty());
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_fact_unknown_before_the_read_is_no_difference() {
     let known = NavigationFacts {
         items: vec![("A".into(), Some(0), Some(10))],
@@ -389,7 +389,7 @@ fn assert_held_title_refused(error: crate::AppError) {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn the_held_title_is_one_the_reader_cannot_describe() {
     use crate::optical::test_harness::IMPORT_ID;
     let scratch = tempfile::tempdir().unwrap();
@@ -413,7 +413,7 @@ fn the_held_title_is_one_the_reader_cannot_describe() {
     assert_ne!(status("00001"), None);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn a_film_selection_naming_a_title_the_reader_cannot_describe_is_refused() {
     use crate::optical::test_harness::Harness;
     let harness = Harness::new(scryer_domain::OpticalReadPhase::Ready);
@@ -447,7 +447,7 @@ async fn a_film_selection_naming_a_title_the_reader_cannot_describe_is_refused()
         .unwrap();
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn a_series_selection_naming_a_title_the_reader_cannot_describe_is_refused() {
     use crate::optical::test_harness::Harness;
     let harness = Harness::new(scryer_domain::OpticalReadPhase::Ready);
@@ -510,7 +510,7 @@ async fn a_series_selection_naming_a_title_the_reader_cannot_describe_is_refused
         .unwrap();
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_title_is_named_with_the_unreadable_files_it_plays_and_no_others() {
     use scryer_media_types::DiscSegment;
     let title = |id: &str, clips: &[&str]| DiscTitle {
@@ -664,7 +664,7 @@ fn dvd_files() -> Vec<(&'static str, u64)> {
     .to_vec()
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_dvd_title_plays_the_files_its_sectors_are_in() {
     let title = dvd_title();
     let played = |files: Vec<(&'static str, u64)>, at: usize| {
@@ -691,7 +691,7 @@ fn a_dvd_title_plays_the_files_its_sectors_are_in() {
     assert_eq!(title_bytes(&title, &listing), 250 * 2048);
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_dvd_title_waits_for_the_damaged_files_it_plays_and_no_others() {
     let mut other = dvd_title();
     other.id = "2".into();
@@ -734,7 +734,7 @@ fn dvd_read(scratch: &Path, ids: &[&str]) -> (Listing, DiscMetadata, DiscMetadat
     (listing, before, after)
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_dvd_reads_as_the_titles_it_was_written_from() {
     use crate::media::disc_pieces::tests::six_episodes;
     let scratch = tempfile::tempdir().unwrap();
@@ -757,7 +757,7 @@ fn a_dvd_reads_as_the_titles_it_was_written_from() {
     assert!(stale_titles(&before, &after, &["1".to_string()]).is_empty());
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_dvd_title_counts_the_sectors_it_plays() {
     let scratch = tempfile::tempdir().unwrap();
     let (listing, before, _) = dvd_read(scratch.path(), &["1.6-10", "1.1-2"]);
@@ -767,7 +767,7 @@ fn a_dvd_title_counts_the_sectors_it_plays() {
     assert_eq!(bytes("1.1-2"), 2_000 * 2048);
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_damaged_video_file_is_named_for_each_dvd_title_that_plays_it() {
     let scratch = tempfile::tempdir().unwrap();
     let episodes = ["1.1-5", "1.6-10", "1.11-15", "1.16-20"];

@@ -181,7 +181,7 @@ pub(super) fn is_pushable(connection: &MediaServerConnection) -> bool {
                 .is_some_and(|host| host != PLEX_SERVICE_HOST && !host.ends_with(".plex.tv")))
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod pushable_tests {
     use super::*;
 

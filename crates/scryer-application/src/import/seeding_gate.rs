@@ -1411,7 +1411,7 @@ pub(crate) async fn source_after_download_import(
     fate
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod tests {
     use super::*;
     use std::assert_matches;

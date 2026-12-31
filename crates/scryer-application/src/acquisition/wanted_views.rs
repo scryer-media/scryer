@@ -183,7 +183,7 @@ fn wanted_projection_time_bucket(kind: WantedKind, now: chrono::DateTime<Utc>) -
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod wanted_projection_time_bucket_tests {
     use super::{Utc, WantedKind, wanted_projection_time_bucket};
     use chrono::TimeZone;
@@ -1398,7 +1398,7 @@ fn acquisition_search_state_for_status(status: JobRunStatus, cancelled: bool) ->
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod acquisition_search_state_tests {
     use super::*;
     #[test]
@@ -3264,7 +3264,7 @@ fn sort_wanted_views(rows: &mut [WantedScopeView]) {
     });
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod wanted_item_type_tests {
     use super::{WantedItemType, WantedViewFilter};
 

@@ -193,7 +193,7 @@ pub(crate) fn bluray(items: &[u32], chapters: &[f64]) -> DiscMetadata {
     }
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn six_ranges_of_one_title_are_six_titles_of_their_own_cells() {
     let disc = dvd(vec![six_episodes()]);
     for nth in 0..6 {
@@ -243,7 +243,7 @@ fn six_ranges_of_one_title_are_six_titles_of_their_own_cells() {
     }
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_chapter_that_starts_a_video_object_is_a_clean_cut() {
     let disc = dvd(vec![six_episodes()]);
     let starts = chapter_starts(&disc, &disc.titles[0]);
@@ -260,7 +260,7 @@ fn a_chapter_that_starts_a_video_object_is_a_clean_cut() {
     }
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_range_the_title_does_not_have_is_refused() {
     let disc = dvd(vec![six_episodes()]);
     for (parent, first, last) in [
@@ -287,7 +287,7 @@ fn a_range_the_title_does_not_have_is_refused() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_title_with_angles_or_an_unclear_chapter_start_is_refused() {
     let mut angles = six_episodes();
     angles.angle_count = 2;
@@ -320,7 +320,7 @@ fn a_title_with_angles_or_an_unclear_chapter_start_is_refused() {
     assert!(chapter_piece(&disc, "1", 13, 15).is_ok());
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_bluray_range_is_cut_only_where_play_items_meet() {
     // Two episodes of two play items each; the third chapter lies inside
     // the second item.
@@ -348,7 +348,7 @@ fn a_bluray_range_is_cut_only_where_play_items_meet() {
     }
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn named_pieces_are_added_once_and_the_rest_come_back_with_their_reason() {
     let mut disc = dvd(vec![six_episodes()]);
     let refused = add_named_pieces(

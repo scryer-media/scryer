@@ -202,7 +202,7 @@ fn extension_hint(path: &Path) -> String {
     )
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use scryer_disk::test_support::{CallRefusal, ShareCall, TestShare};
     use scryer_media_types::AnalysisDetails;

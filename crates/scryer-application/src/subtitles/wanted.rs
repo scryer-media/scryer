@@ -283,7 +283,7 @@ fn stream_name_is_hearing_impaired(name: Option<&str>) -> bool {
         .any(|token| matches!(token, "SDH" | "HI" | "CC"))
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use super::*;
 

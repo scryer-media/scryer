@@ -275,7 +275,7 @@ fn unavailable() -> AppError {
     AppError::temporary_unavailable("canonical tag vocabulary is unavailable; retry", None)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "3"))]
 #[path = "vocabulary_tests.rs"]
 mod tests;
 

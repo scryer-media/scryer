@@ -1,7 +1,7 @@
-use super::lifecycle_evaluation::LifecycleActionJobReceipts;
 use super::*;
 use std::sync::atomic::AtomicBool;
 
+type LifecycleActionJobReceipts = Arc<Mutex<Vec<scryer_domain::LifecycleActionJobReceipt>>>;
 pub(super) type DeleteOperationLog = Arc<Mutex<Vec<String>>>;
 pub(super) type OptionalDeleteOperationLog = Arc<Mutex<Option<DeleteOperationLog>>>;
 pub(super) type TrackedDownloadStateKey = (String, String, String);

@@ -473,6 +473,6 @@ pub(crate) fn stage_arr_scoring_rule(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 #[path = "rule_import_arr_tests.rs"]
 mod tests;

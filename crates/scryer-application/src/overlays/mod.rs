@@ -21,7 +21,7 @@ mod record_writes;
 mod runtime;
 mod service;
 mod silo;
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests;
 
 pub use collection_order::{

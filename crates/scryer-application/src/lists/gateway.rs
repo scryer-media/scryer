@@ -542,11 +542,11 @@ impl<L: ListLibraryLookup> ListItemResolver for GatewayListItemResolver<L> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "3"))]
 #[path = "gateway_tests.rs"]
 mod tests;
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "3"))]
 mod reason_code_tests {
     use super::*;
     #[test]

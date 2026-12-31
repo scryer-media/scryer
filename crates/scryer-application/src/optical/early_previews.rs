@@ -401,6 +401,6 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 #[path = "early_previews_tests.rs"]
 mod tests;

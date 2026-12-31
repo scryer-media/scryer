@@ -2278,7 +2278,7 @@ pub(crate) async fn owned_download_workspace(
     )
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod tests {
     use super::*;
 

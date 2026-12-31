@@ -159,6 +159,6 @@ fn is_film_of_a_past_year(item: &DiscoveryItemRecord, now: DateTime<Utc>) -> boo
         && item.year.is_some_and(|year| year < now.year())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 #[path = "public_rails_tests.rs"]
 mod tests;

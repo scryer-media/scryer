@@ -18,7 +18,7 @@ pub mod oidc;
 pub mod paired_devices;
 pub mod pairing;
 pub mod refusal;
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod source_check_tests;
 mod stored_work;
 mod watched_stores;

@@ -255,7 +255,7 @@ fn clear_earlier_run_parts_blocking(dir: &Path, run: u32) {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests {
     use super::{cleared_before, part_run};
 

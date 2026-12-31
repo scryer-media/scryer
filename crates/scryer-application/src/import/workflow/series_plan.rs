@@ -1794,7 +1794,7 @@ fn is_disc_layout_directory(name: &str) -> bool {
     )
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod series_plan_tests {
     use super::*;
     use chrono::Utc;

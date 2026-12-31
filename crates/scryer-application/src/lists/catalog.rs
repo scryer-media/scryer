@@ -481,6 +481,6 @@ pub fn chart_labels(charts: &[ListChartCatalogEntry]) -> HashMap<(String, String
         .collect()
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "3"))]
 #[path = "catalog_tests.rs"]
 mod tests;

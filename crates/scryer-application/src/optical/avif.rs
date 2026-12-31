@@ -188,7 +188,7 @@ pub(crate) mod fixture {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use super::fixture::{boxed, drawable, undrawable, with_properties};
     use super::*;

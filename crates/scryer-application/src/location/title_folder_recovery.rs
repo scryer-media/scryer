@@ -1,7 +1,7 @@
 //! Evidence-based repair of root ownership. Recovery never disposes of sources.
 
 mod execute;
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests;
 
 use super::model::*;

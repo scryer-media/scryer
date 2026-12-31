@@ -183,5 +183,5 @@ pub async fn run_local_network_announcement(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests;

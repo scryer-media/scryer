@@ -368,7 +368,7 @@ fn kept_burned_data(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod burned_source_tests {
     use super::*;
 

@@ -22,7 +22,7 @@ crate::reason_codes! {
 /// A run kind read from storage; one a newer build wrote is kept as written.
 pub type StoredDiscoveryItemRunKind = crate::reason_codes::StoredReason<DiscoveryItemRunKind>;
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use super::*;
 

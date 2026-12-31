@@ -36,7 +36,7 @@ crate::reason_codes! {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "1"))]
 mod tests {
     use std::collections::BTreeSet;
 

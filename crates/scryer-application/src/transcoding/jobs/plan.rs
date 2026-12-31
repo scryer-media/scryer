@@ -4432,7 +4432,7 @@ pub(crate) fn tests_snapshot() -> crate::transcoding::record::ProfileSnapshot {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests {
     use super::*;
     use crate::transcoding::workers::PassFields;

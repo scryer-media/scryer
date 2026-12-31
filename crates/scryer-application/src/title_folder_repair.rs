@@ -262,7 +262,7 @@ pub fn plan_title_folder_repair(
         .collect()
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use chrono::TimeZone;
 

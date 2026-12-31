@@ -263,6 +263,6 @@ impl ActivityEvent {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 #[path = "activity_tests.rs"]
 mod activity_tests;

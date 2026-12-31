@@ -205,7 +205,7 @@ fn moved_media_updates(
     updates
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
     use crate::location::root_move::RootMoveFileExecution;

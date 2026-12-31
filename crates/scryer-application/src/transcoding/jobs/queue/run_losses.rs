@@ -267,7 +267,7 @@ pub(super) fn count_scryer_death(
     (count, count > SCRYER_DEATHS_ALLOWED)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests {
     use super::*;
 

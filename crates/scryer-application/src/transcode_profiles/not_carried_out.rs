@@ -50,7 +50,7 @@ pub fn in_audio(audio: &TranscodeAudio) -> impl Iterator<Item = &'static str> + 
         .map(|(field, _)| *field)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests {
     use super::*;
 

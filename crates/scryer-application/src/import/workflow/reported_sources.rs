@@ -181,7 +181,7 @@ fn overlaps(path: &Path, folder: &Path) -> bool {
     payload_overlaps_root(&path.to_string_lossy(), &folder.to_string_lossy())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod tests {
     use super::*;
 

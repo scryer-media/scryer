@@ -125,7 +125,7 @@ pub(crate) fn more_pressing_fault(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod tests {
     use super::*;
     use std::collections::HashSet;

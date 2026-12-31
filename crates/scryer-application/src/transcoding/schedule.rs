@@ -231,5 +231,5 @@ fn padded(value: &str) -> String {
         .unwrap_or_else(|_| value.trim().to_string())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests;

@@ -5127,7 +5127,7 @@ pub(crate) fn first_tracked_download_id_by_source<'a>(
     by_source
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod bridged_exclusion_tests {
     use super::{
         DownloadQueueProjectionSource, TrackedDownloadRuntimeState,
@@ -5229,7 +5229,7 @@ mod bridged_exclusion_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod poll_interval_tests {
     use super::parse_poll_secs;
     use std::time::Duration;
@@ -5274,7 +5274,7 @@ mod poll_interval_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod ignored_submission_scope_release_tests {
     use super::scope_rows_released_by_ignored_submission;
     use crate::{
@@ -5468,7 +5468,7 @@ mod ignored_submission_scope_release_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod never_listed_submission_tests {
     use std::collections::HashSet;
 

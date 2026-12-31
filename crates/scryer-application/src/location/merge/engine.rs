@@ -369,7 +369,7 @@ pub async fn execute_merge(
     repository.execute_title_merge(plan).await
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
     use crate::location::merge::MergedMediaRole;

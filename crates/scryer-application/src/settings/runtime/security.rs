@@ -1003,7 +1003,7 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod mcp_enabled_env_tests {
     use super::parse_mcp_enabled_env;
 

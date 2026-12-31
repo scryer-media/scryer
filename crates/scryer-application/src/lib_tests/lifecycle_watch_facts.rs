@@ -337,7 +337,7 @@ impl WatchFixture {
 
 // ── The freshness gate ──────────────────────────────────────────────────────
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn watch_facts_hold_without_a_connected_media_server() {
     let fixture = watch_app(Vec::new(), Vec::new());
     let title = seed_title(&fixture.app, &fixture.user, "Unwatched Movie").await;
@@ -350,7 +350,7 @@ async fn watch_facts_hold_without_a_connected_media_server() {
     assert_eq!(reasons, vec!["no_media_server_connection".to_string()]);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn watch_facts_hold_until_a_connection_has_swept_cleanly() {
     let fixture = watch_app(vec![jellyfin_connection(true)], Vec::new());
     let title = seed_title(&fixture.app, &fixture.user, "Unwatched Movie").await;
@@ -363,7 +363,7 @@ async fn watch_facts_hold_until_a_connection_has_swept_cleanly() {
     assert_eq!(reasons, vec!["signal_sync_never_succeeded".to_string()]);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_connection_with_no_state_row_at_all_reads_as_never_swept() {
     let fixture = watch_app(vec![jellyfin_connection(true)], Vec::new());
     let title = seed_title(&fixture.app, &fixture.user, "Unwatched Movie").await;
@@ -374,7 +374,7 @@ async fn a_connection_with_no_state_row_at_all_reads_as_never_swept() {
     assert_eq!(reasons, vec!["signal_sync_never_succeeded".to_string()]);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn watch_facts_hold_when_the_newest_clean_sweep_is_stale() {
     let fixture = watch_app(vec![jellyfin_connection(true)], Vec::new());
     let title = seed_title(&fixture.app, &fixture.user, "Unwatched Movie").await;
@@ -391,7 +391,7 @@ async fn watch_facts_hold_when_the_newest_clean_sweep_is_stale() {
     assert_eq!(reasons, vec!["signals_stale".to_string()]);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_fresh_sweep_with_no_plays_is_a_decisive_nobody_watched_it() {
     // Somebody is linked, so Scryer is observing an audience and can say
     // truthfully that none of it played the movie.
@@ -412,7 +412,7 @@ async fn a_fresh_sweep_with_no_plays_is_a_decisive_nobody_watched_it() {
     assert!(reasons.is_empty(), "{reasons:?}");
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_recorded_play_stops_the_nobody_watched_rule_matching() {
     let fixture = watch_app(
         vec![jellyfin_connection(true)],
@@ -435,7 +435,7 @@ async fn a_recorded_play_stops_the_nobody_watched_rule_matching() {
 
 /// A server the operator turned off is a decision, not a gap: it must not
 /// silently hold every watch rule on the instance forever.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_disabled_connection_never_poisons_the_gate() {
     let fixture = watch_app(
         vec![
@@ -456,7 +456,7 @@ async fn a_disabled_connection_never_poisons_the_gate() {
 /// The gate is unanimous on purpose: signals from the fresh server are a
 /// partial watch picture while the other one is stale, and a partial picture
 /// reported as a complete one is what deletes something somebody watched.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn one_stale_connection_holds_every_subject() {
     let fixture = watch_app(
         vec![
@@ -483,7 +483,7 @@ async fn one_stale_connection_holds_every_subject() {
 /// A clean sweep over nobody is not a watch picture: with no verified link on
 /// any enabled connection, Scryer observes no audience at all, so an empty set
 /// of plays says nothing about whether anyone watched.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_fresh_sweep_with_nobody_linked_holds_every_watch_fact() {
     let fixture = watch_app(vec![jellyfin_connection(true)], Vec::new());
     let title = seed_title(&fixture.app, &fixture.user, "Unwatched Movie").await;
@@ -517,7 +517,7 @@ async fn a_fresh_sweep_with_nobody_linked_holds_every_watch_fact() {
 
 /// One verified link is the whole difference: there is now an audience to have
 /// watched or not watched the subject, so the same facts are answers again.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn one_linked_participant_opens_the_gate() {
     let fixture = watch_app(
         vec![jellyfin_connection(true)],
@@ -540,7 +540,7 @@ async fn one_linked_participant_opens_the_gate() {
 /// A link no sweep has read yet is a viewer whose plays are unknown, so no
 /// watch fact can be an answer until one does: a fresh link never lets a
 /// "nobody watched it" rule through.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_link_no_sweep_has_read_holds_every_watch_fact() {
     let viewer = link("user-viewer", CONNECTION_ID, VIEWER_EXTERNAL_ID);
     let fixture = watch_app_swept(vec![jellyfin_connection(true)], vec![viewer], &[]);
@@ -564,7 +564,7 @@ async fn a_link_no_sweep_has_read_holds_every_watch_fact() {
 
 /// One read link beside one unread link is still a partial picture: the
 /// unread viewer may be the one who watched it.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn an_unread_link_beside_a_read_one_holds_every_watch_fact() {
     let read = link("user-viewer", CONNECTION_ID, VIEWER_EXTERNAL_ID);
     let unread = link("user-other", CONNECTION_ID, OTHER_VIEWER_EXTERNAL_ID);
@@ -584,7 +584,7 @@ async fn an_unread_link_beside_a_read_one_holds_every_watch_fact() {
 
 // ── Requester rollups end to end ────────────────────────────────────────────
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_requested_movie_its_requester_watched_matches_the_shipped_template() {
     let fixture = watch_app(
         vec![jellyfin_connection(true)],
@@ -613,7 +613,7 @@ async fn a_requested_movie_its_requester_watched_matches_the_shipped_template() 
     assert_eq!(outcome, Some(LifecycleOutcome::Match));
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn an_unlinked_requester_holds_the_shipped_template() {
     // The connection is fresh, somebody else is linked so the instance-wide
     // gate is open, and the movie was played — but the requester never linked
@@ -646,7 +646,7 @@ async fn an_unlinked_requester_holds_the_shipped_template() {
     assert_eq!(reasons, vec!["requester_not_linked".to_string()]);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn an_unrequested_movie_never_matches_the_shipped_template() {
     let fixture = watch_app(
         vec![jellyfin_connection(true)],
@@ -681,7 +681,7 @@ fn settings_only_author() -> User {
     )
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn authoring_a_watch_rule_needs_permission_management() {
     let fixture = watch_app(Vec::new(), Vec::new());
 
@@ -710,7 +710,7 @@ async fn authoring_a_watch_rule_needs_permission_management() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn every_person_targeted_fact_trips_the_bar_and_is_named() {
     let fixture = watch_app(Vec::new(), Vec::new());
 
@@ -735,7 +735,7 @@ async fn every_person_targeted_fact_trips_the_bar_and_is_named() {
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_rule_about_media_rather_than_people_is_unaffected() {
     let fixture = watch_app(Vec::new(), Vec::new());
 
@@ -748,7 +748,7 @@ async fn a_rule_about_media_rather_than_people_is_unaffected() {
 
 /// The anonymous aggregates are deliberately outside the bar: they say
 /// something happened, never who did it.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn the_anonymous_watch_aggregate_is_not_gated() {
     let fixture = watch_app(Vec::new(), Vec::new());
     const LAST_WATCHED_SOURCE: &str = "package whatever\n\
@@ -765,7 +765,7 @@ async fn the_anonymous_watch_aggregate_is_not_gated() {
         .expect("requested and last_watched_at name nobody");
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_privileged_author_may_save_a_person_fact_rule() {
     let fixture = watch_app(Vec::new(), Vec::new());
 
@@ -776,7 +776,7 @@ async fn a_privileged_author_may_save_a_person_fact_rule() {
         .expect("an administrator may author a rule about people");
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn the_bar_applies_to_replacing_a_source_too() {
     let fixture = watch_app(Vec::new(), Vec::new());
     let created = fixture
@@ -816,7 +816,7 @@ async fn the_bar_applies_to_replacing_a_source_too() {
 /// Preview answers the same question authoring does, one real subject at a
 /// time: an ungated preview is a person-fact oracle — ask "did this user watch
 /// it" title by title and read the answers off the outcomes.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn previewing_a_person_fact_draft_needs_permission_management() {
     let fixture = watch_app(
         vec![jellyfin_connection(true)],
@@ -845,7 +845,7 @@ async fn previewing_a_person_fact_draft_needs_permission_management() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_privileged_actor_may_preview_a_person_fact_rule() {
     let fixture = watch_app(
         vec![jellyfin_connection(true)],
@@ -866,7 +866,7 @@ async fn a_privileged_actor_may_preview_a_person_fact_rule() {
     assert_eq!(preview.titles.len(), 1);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn previewing_a_rule_about_media_is_unaffected() {
     let fixture = watch_app(Vec::new(), Vec::new());
     let title = seed_title(&fixture.app, &fixture.user, "Scanned Movie").await;
@@ -885,7 +885,7 @@ async fn previewing_a_rule_about_media_is_unaffected() {
 
 /// Storing the rule first changes nothing: the preview still reads the same
 /// person facts about the same real subjects on the caller's behalf.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn previewing_a_stored_person_fact_rule_is_gated_too() {
     let fixture = watch_app(Vec::new(), Vec::new());
     let title = seed_title(&fixture.app, &fixture.user, "Requested Movie").await;
@@ -920,7 +920,7 @@ async fn previewing_a_stored_person_fact_rule_is_gated_too() {
 /// The bar is on authoring, never on running: revoking the author's permission
 /// must not silently stop a rule an operator armed, and the scheduler has no
 /// actor to ask in any case.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_stored_person_fact_rule_still_evaluates_under_the_system_principal() {
     let fixture = watch_app(
         vec![jellyfin_connection(true)],
@@ -981,7 +981,7 @@ async fn a_stored_person_fact_rule_still_evaluates_under_the_system_principal() 
 /// The per-subject fact document names who watched and who requested a
 /// subject, so preview shows it only to a caller who may author rules about
 /// people, even when the rule itself reads nothing about them.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn preview_shows_the_fact_document_only_to_a_permissions_manager() {
     let fixture = watch_app(Vec::new(), Vec::new());
     let title = seed_title(&fixture.app, &fixture.user, "Example Feature").await;

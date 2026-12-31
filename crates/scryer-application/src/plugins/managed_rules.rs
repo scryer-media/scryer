@@ -184,7 +184,7 @@ pub fn managed_rule_display_name(managed_key: &str) -> String {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests {
     use super::*;
 

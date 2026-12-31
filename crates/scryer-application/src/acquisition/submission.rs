@@ -1450,7 +1450,7 @@ pub fn describe_acquisition_metrics() {
     );
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod grab_metrics_tests {
     use std::collections::BTreeMap;
 

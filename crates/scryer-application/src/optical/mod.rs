@@ -266,7 +266,7 @@ pub fn is_navigation_job(job_id: &str) -> bool {
 #[cfg(feature = "runtime-media-analysis")]
 pub use navigation::{NavigationProbe, probe_navigation_blocking};
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     #[tokio::test]
     async fn an_import_s_lock_holds_off_only_that_import() {

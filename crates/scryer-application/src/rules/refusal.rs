@@ -146,7 +146,7 @@ pub fn parse_submitted_facets(values: &[String]) -> AppResult<Vec<MediaFacet>> {
         .collect()
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests {
     use super::*;
     use std::collections::BTreeSet;

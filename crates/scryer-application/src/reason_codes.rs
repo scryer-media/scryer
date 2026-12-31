@@ -309,7 +309,7 @@ impl<'de, R: ReasonCode> Deserialize<'de> for StoredReason<R> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests {
     use super::*;
 

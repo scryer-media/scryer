@@ -104,7 +104,7 @@ pub fn file_source_signature_from_modified(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use super::*;
     use std::time::{Duration, UNIX_EPOCH};

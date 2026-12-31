@@ -4,18 +4,35 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import time
 
 
 EXCLUDED = {"xtask", "xtask-release", "xtask-migrations", "xtask-support", "xtask-trust-root"}
 KINDS = {"lib", "bin", "test", "example", "bench", "proc-macro"}
+# Packages whose unit tests are too large to compile in one piece on a hosted
+# runner. Their build script numbers the groups and each group gets a runner.
+GROUPED_UNIT_TESTS = {"scryer-application"}
+UNIT_TEST_GROUP_VARIABLE = "SCRYER_UNIT_TEST_GROUP"
+MAX_RUNNERS = 24
 
 
 def metadata():
     return json.loads(subprocess.check_output([
         "cargo", "metadata", "--locked", "--no-deps", "--format-version", "1",
     ]))
+
+
+def unit_test_groups(package):
+    """Unit-test group numbers a package's build script defines, if any."""
+    if package["name"] not in GROUPED_UNIT_TESTS or "manifest_path" not in package:
+        return []
+    script = Path(package["manifest_path"]).with_name("build.rs").read_text()
+    found = re.search(r"^const UNIT_TEST_GROUPS: u32 = (\d+);$", script, re.MULTILINE)
+    if not found or int(found.group(1)) < 1:
+        raise ValueError(f'{package["name"]} build script names no unit-test groups')
+    return list(range(1, int(found.group(1)) + 1))
 
 
 def matrix(document):
@@ -33,10 +50,17 @@ def matrix(document):
             kind = kinds.pop()
             if kind == "proc-macro":
                 kind = "lib"
-            lanes.append({
+            lane = {
                 "id": f'{package["name"]}--{kind}--{target["name"]}',
                 "package": package["name"], "kind": kind, "target": target["name"],
-            })
+            }
+            groups = unit_test_groups(package) if kind == "lib" else []
+            lanes.extend(
+                {**lane, "id": f'{lane["id"]}--group-{group}', "unit_test_group": group}
+                for group in groups
+            )
+            if not groups:
+                lanes.append(lane)
     lanes.sort(key=lambda lane: lane["id"])
     if not lanes or len(lanes) > 256:
         raise ValueError(f"Expected 1..256 target lanes, got {len(lanes)}")
@@ -258,7 +282,12 @@ def runner_matrix(document):
                 group = f"scryer-integration-{integration_index % 3 + 1}"
                 integration_index += 1
         elif package == "scryer-application":
-            group = "application-unit" if lane["kind"] == "lib" else "application-integration"
+            if lane["kind"] != "lib":
+                group = "application-integration"
+            elif "unit_test_group" in lane:
+                group = f'application-unit-{lane["unit_test_group"]}'
+            else:
+                group = "application-unit"
         elif package == "scryer-plugins":
             group = "plugins"
         elif package == "scryer-infrastructure-runtime":
@@ -277,7 +306,7 @@ def runner_matrix(document):
         else:
             group = "support-media"
         groups.setdefault(group, []).append(lane)
-    if len(groups) > 15:
+    if len(groups) > MAX_RUNNERS:
         raise ValueError("Nextest runner budget exceeded")
     return {"include": [{"id": key, "targets": targets} for key, targets in sorted(groups.items())]}
 
@@ -288,17 +317,21 @@ def run_lane(document, lane):
     output.mkdir(parents=True, exist_ok=True)
     receipt = {"lane": lane, "args": args, "success": False,
                "run_attempt": int(os.environ.get("GITHUB_RUN_ATTEMPT", "1"))}
+    env = dict(os.environ)
+    if "unit_test_group" in lane:
+        env[UNIT_TEST_GROUP_VARIABLE] = str(lane["unit_test_group"])
     start = time.monotonic()
     try:
-        subprocess.run(["cargo", "nextest", "run", *args, "--no-run", "--timings"], check=True)
+        subprocess.run(["cargo", "nextest", "run", *args, "--no-run", "--timings"],
+                       check=True, env=env)
         receipt["build_seconds"] = round(time.monotonic() - start, 3)
         with (output / "inventory.json").open("w") as handle:
             subprocess.run(["cargo", "nextest", "list", *args, "--message-format", "json"],
-                           stdout=handle, check=True)
+                           stdout=handle, check=True, env=env)
         test_start = time.monotonic()
         # Empty platform-gated targets remain represented and successfully built.
         subprocess.run(["cargo", "nextest", "run", *args, "--no-fail-fast", "--no-tests", "warn"],
-                       check=True)
+                       check=True, env=env)
         receipt["test_seconds"] = round(time.monotonic() - test_start, 3)
         receipt["success"] = True
     finally:
@@ -367,6 +400,8 @@ def summarize(expected, directory):
             for test in suite["testcases"]:
                 identity = (suite_id, test)
                 if identity in tests:
+                    # In a package with grouped unit tests this is a test
+                    # module that names no group: every group builds it.
                     raise ValueError(f"Duplicate test across lanes: {identity}")
                 tests.add(identity)
     lines = [f"Validated {len(receipts)} target lanes; {len(tests)} listed tests.", "",

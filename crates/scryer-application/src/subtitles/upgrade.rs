@@ -314,7 +314,7 @@ async fn unedited_version(path: &Path, recorded_hash: &str) -> Option<(String, u
         .then_some((before, bytes.len() as u64))
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use super::*;
     use std::path::PathBuf;

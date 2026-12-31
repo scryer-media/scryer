@@ -1665,7 +1665,7 @@ pub(crate) fn recent_missing_grab_record(
     Ok((now < record.grabbed_at + chrono::Duration::hours(12)).then_some(record))
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod grabbed_release_claim_tests {
     use super::*;
     use crate::{AcquisitionScopeState, AcquisitionScopeStatus, SubmissionScope};
@@ -1850,7 +1850,7 @@ mod grabbed_release_claim_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod reused_rule_batch_tests {
     use super::*;
     use std::sync::Arc;

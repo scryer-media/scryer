@@ -524,6 +524,6 @@ pub(crate) async fn read_disc(root: &Path) -> Option<DiscMetadata> {
         .flatten()
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 #[path = "disc_folder_pick_tests.rs"]
 mod tests;

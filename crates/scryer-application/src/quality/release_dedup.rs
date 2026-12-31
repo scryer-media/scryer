@@ -131,7 +131,7 @@ fn season_pack_key(ep: &crate::ParsedEpisodeMetadata) -> String {
     key
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod season_pack_key_tests {
     use super::*;
     use scryer_release_parser::{ContextFacetHint, ContextTitle, ReleaseParseContext};
@@ -192,7 +192,7 @@ mod season_pack_key_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod stereo_tests {
     use super::*;
     use crate::{

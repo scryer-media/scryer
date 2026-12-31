@@ -3,7 +3,7 @@ use crate::types::TitleExternalRating;
 use chrono::{TimeZone, Utc};
 use scryer_domain::{ExternalId, MediaFacet};
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn catalog_public_top_section_prefers_anime_this_week() {
     let mut sections = vec![
         CatalogDiscoverySectionCandidatesRecord {
@@ -33,7 +33,7 @@ fn catalog_public_top_section_prefers_anime_this_week() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn catalog_anime_public_policy_never_falls_back_to_generic_trending() {
     let mut sections = vec![
         CatalogDiscoverySectionCandidatesRecord {
@@ -68,7 +68,7 @@ fn catalog_anime_public_policy_never_falls_back_to_generic_trending() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn catalog_public_top_section_keeps_first_section_for_non_anime() {
     let mut sections = vec![
         CatalogDiscoverySectionCandidatesRecord {
@@ -87,7 +87,7 @@ fn catalog_public_top_section_keeps_first_section_for_non_anime() {
     assert_eq!(top.section_id, "trending_now");
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn catalog_public_top_group_keeps_source_label_and_refills_after_deduplication() {
     let duplicate = test_discovery_item("already-shown", "movie", Some("movie"));
     let first_unique = test_discovery_item("first-unique", "movie", Some("movie"));
@@ -123,7 +123,7 @@ fn catalog_public_top_group_keeps_source_label_and_refills_after_deduplication()
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn pending_context_change_coalescing_drops_add_then_delete() {
     let existing = test_pending_change("change-1", "added", 1, 10);
     let incoming = test_pending_change("change-1", "removed", 2, 10);
@@ -134,7 +134,7 @@ fn pending_context_change_coalescing_drops_add_then_delete() {
     assert!(merged.is_none());
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn pending_context_change_coalescing_preserves_added_and_first_seen() {
     let existing = test_pending_change("change-1", "added", 1, 10);
     let incoming = test_pending_change("change-1", "updated", 4, 11);
@@ -149,7 +149,7 @@ fn pending_context_change_coalescing_preserves_added_and_first_seen() {
     assert_eq!(merged.previous_subject_key, None);
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn pending_context_change_coalescing_update_then_delete_becomes_removed() {
     let existing = test_pending_change("change-1", "updated", 1, 10);
     let incoming = test_pending_change("change-1", "removed", 4, 10);
@@ -167,7 +167,7 @@ fn pending_context_change_coalescing_update_then_delete_becomes_removed() {
     assert_eq!(merged.last_seen_sequence, Some(4));
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn pending_context_change_coalescing_rematch_preserves_previous_subject() {
     let existing = test_pending_change("change-1", "updated", 1, 10);
     let mut incoming = test_pending_change("change-1", "rematched", 4, 11);
@@ -188,7 +188,7 @@ fn pending_context_change_coalescing_rematch_preserves_previous_subject() {
     assert_eq!(merged.last_seen_sequence, Some(4));
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn discovery_context_fingerprint_is_stable_across_title_and_external_id_order() {
     let left = build_discovery_library_context(
         &[
@@ -229,7 +229,7 @@ fn discovery_context_fingerprint_is_stable_across_title_and_external_id_order() 
     assert_eq!(left.subjects, right.subjects);
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn discovery_projected_context_preserves_identity_provenance_and_medium_mix() {
     let mut animation = test_title(
         "animation",
@@ -280,7 +280,7 @@ fn discovery_projected_context_preserves_identity_provenance_and_medium_mix() {
 /// The setup wizard and the discovery setting both say watch data is not sent
 /// to the gateway. A library title is sent as ids, a kind and a facet, so a new
 /// field here means that text has to be checked before it ships.
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn a_discovery_subject_sends_ids_kind_and_facet_and_no_watch_data() {
     let mut title = test_title(
         "watched-title",
@@ -347,7 +347,7 @@ fn a_discovery_subject_sends_ids_kind_and_facet_and_no_watch_data() {
     }
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn discovery_context_only_builds_subjects_with_smg_supported_ids() {
     let mut imdb_only = test_title(
         "imdb-only",
@@ -389,7 +389,7 @@ fn discovery_context_only_builds_subjects_with_smg_supported_ids() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn discovery_context_uses_unique_typed_ids_and_keeps_external_ids() {
     let context = build_discovery_library_context(
         &[test_title(
@@ -426,7 +426,7 @@ fn discovery_context_uses_unique_typed_ids_and_keeps_external_ids() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn discovery_context_uses_series_resolver_kind_for_anime_subjects() {
     let context = build_discovery_library_context(
         &[test_title(
@@ -446,7 +446,7 @@ fn discovery_context_uses_series_resolver_kind_for_anime_subjects() {
     assert_eq!(subject.mal_id, Some(200));
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn discovery_home_public_sections_filter_owned_catalog_titles() {
     let owned_visibility = CatalogOwnedVisibility::from_titles(&[test_title(
         "house-of-ravens",
@@ -495,7 +495,7 @@ fn discovery_home_public_sections_filter_owned_catalog_titles() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn discovery_home_top_rated_prefers_external_rating_provenance_and_dedupes() {
     let mut scalar_only = test_discovery_item("scalar", "movie", Some("movie"));
     scalar_only.source_run_kind = DiscoveryItemRunKind::PublicFeed.into();
@@ -541,7 +541,7 @@ fn discovery_home_top_rated_prefers_external_rating_provenance_and_dedupes() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn discovery_home_top_rated_keeps_short_sections() {
     let mut only_item = test_discovery_item("only", "series", Some("series"));
     only_item.source_run_kind = DiscoveryItemRunKind::PublicFeed.into();
@@ -556,7 +556,7 @@ fn discovery_home_top_rated_keeps_short_sections() {
     assert_eq!(section.items[0].target_key, "tmdb:series:only");
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn discovery_home_hero_prefers_visible_personalized_item() {
     let mut public_item = test_discovery_item("public", "movie", Some("movie"));
     public_item.target_key = "tmdb:movie:public".to_string();
@@ -584,7 +584,7 @@ fn discovery_home_hero_prefers_visible_personalized_item() {
     assert_eq!(hero.target_key, "tmdb:movie:personalized");
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn discovery_home_hero_ignores_public_items_inside_mixed_personalized_sections() {
     let mut public_item = test_discovery_item("public", "movie", Some("movie"));
     public_item.source_run_kind = DiscoveryItemRunKind::PublicFeed.into();
@@ -613,7 +613,7 @@ fn discovery_home_hero_ignores_public_items_inside_mixed_personalized_sections()
     assert_eq!(hero.target_key, "tmdb:movie:personalized");
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn discovery_home_hero_skips_owned_personalized_items() {
     let mut owned_item = test_discovery_item("owned", "series", Some("series"));
     owned_item.target_key = "tmdb:series:owned".to_string();
@@ -638,7 +638,7 @@ fn discovery_home_hero_skips_owned_personalized_items() {
     assert_eq!(hero.target_key, "tmdb:series:visible");
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn discovery_home_hero_falls_back_to_highest_ranked_public_item() {
     // The public hero now mirrors the personalized philosophy: rank_score
     // leads and a bare rating only breaks ties. A strongly ranked item wins
@@ -668,7 +668,7 @@ fn discovery_home_hero_falls_back_to_highest_ranked_public_item() {
     assert_eq!(hero.target_key, "tmdb:movie:higher-rank");
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn discovery_home_hero_breaks_public_rank_ties_by_rating() {
     // With equal rank_score the credible-rating tiebreak decides, so a
     // healthy rating still wins when the ranking signal is level.
@@ -695,7 +695,7 @@ fn discovery_home_hero_breaks_public_rank_ties_by_rating() {
     assert_eq!(hero.target_key, "tmdb:movie:higher");
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn discovery_home_hero_treats_blank_backdrop_as_missing() {
     let mut blank_backdrop = test_discovery_item("blank", "movie", Some("movie"));
     blank_backdrop.target_key = "tmdb:movie:blank".to_string();
@@ -721,7 +721,7 @@ fn discovery_home_hero_treats_blank_backdrop_as_missing() {
     assert_eq!(hero.target_key, "tmdb:movie:real");
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn discovery_home_hero_requires_a_backdrop() {
     let item = test_discovery_item("poster-only", "movie", Some("movie"));
 
@@ -730,7 +730,7 @@ fn discovery_home_hero_requires_a_backdrop() {
     assert!(hero.is_none());
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn discovery_home_hero_tie_breaks_by_target_key_without_raw_labels() {
     let mut later_key = test_discovery_item("later", "anime", Some("anime"));
     later_key.target_key = "tmdb:anime:z".to_string();
@@ -758,7 +758,7 @@ fn discovery_home_hero_tie_breaks_by_target_key_without_raw_labels() {
     assert_eq!(hero.target_key, "tmdb:anime:a");
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn discovery_context_deduplicates_identical_subjects() {
     let context = build_discovery_library_context(
         &[
@@ -782,7 +782,7 @@ fn discovery_context_deduplicates_identical_subjects() {
     assert_eq!(context.subjects[0].title_id, "library-a");
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn discovery_context_fallback_key_uses_external_id_priority_after_ambiguous_typed_ids() {
     let context = build_discovery_library_context(
         &[test_title(
@@ -805,7 +805,7 @@ fn discovery_context_fallback_key_uses_external_id_priority_after_ambiguous_type
     assert_eq!(context.subjects[0].subject_key, "anidb:anime:10");
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn title_recommendations_subject_prefers_tvdb_then_tmdb_then_imdb() {
     let title = test_title(
         "movie",
@@ -833,7 +833,7 @@ fn title_recommendations_subject_prefers_tvdb_then_tmdb_then_imdb() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn title_recommendations_subject_uses_anime_ids_after_tvdb_tmdb() {
     let tvdb_title = test_title(
         "anime-tvdb",
@@ -856,7 +856,7 @@ fn title_recommendations_subject_uses_anime_ids_after_tvdb_tmdb() {
     assert_eq!(subject.key.as_deref(), Some("mal:anime:200"));
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn discovery_item_records_do_not_persist_smg_resolved_title_id_as_local_fk() {
     let now = Utc.timestamp_opt(0, 0).unwrap();
     let item = DiscoveryTitle {
@@ -874,7 +874,7 @@ fn discovery_item_records_do_not_persist_smg_resolved_title_id_as_local_fk() {
     assert_eq!(records[0].resolved_title_id, None);
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn discovery_item_records_derive_local_sort_title_from_human_title() {
     let now = Utc.timestamp_opt(0, 0).unwrap();
     let item = DiscoveryTitle {
@@ -894,7 +894,7 @@ fn discovery_item_records_derive_local_sort_title_from_human_title() {
     assert_eq!(records[0].sort_title.as_deref(), Some("Matrix"));
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn discovery_item_records_wire_canonical_tags_and_theme_terms() {
     let now = Utc.timestamp_opt(0, 0).unwrap();
     let item = DiscoveryTitle {
@@ -1021,7 +1021,7 @@ const SMG_TYPED_DISCOVERY_TITLE: &str = r#"{
     "tmdb_collection_id": null
 }"#;
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn typed_discovery_title_decodes_every_signal_field_in_any_key_order() {
     let item: DiscoveryTitle =
         serde_json::from_str(SMG_TYPED_DISCOVERY_TITLE).expect("typed discovery title decodes");
@@ -1096,7 +1096,7 @@ fn typed_discovery_title_decodes_every_signal_field_in_any_key_order() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn typed_discovery_title_rejects_a_signal_missing_a_field_smg_declares_non_null() {
     let payload = SMG_TYPED_DISCOVERY_TITLE.replace(
         r#"{"kind": "ASSERTION", "source": "TRAKT", "value": 3}"#,
@@ -1105,7 +1105,7 @@ fn typed_discovery_title_rejects_a_signal_missing_a_field_smg_declares_non_null(
     assert!(serde_json::from_str::<DiscoveryTitle>(&payload).is_err());
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn discovery_item_record_builds_signal_records_from_typed_fields() {
     let now = Utc.timestamp_opt(0, 0).unwrap();
     let item: DiscoveryTitle =
@@ -1166,7 +1166,7 @@ fn discovery_item_record_builds_signal_records_from_typed_fields() {
     assert_eq!(record.facet_terms, ["canonical:genre:crime"]);
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn canonical_tag_terms_come_from_typed_fields_with_a_slug_fallback() {
     let tag = |key: &str, category: &str, name: &str, source_tag_keys: &[&str]| CanonicalMediaTag {
         key: key.to_string(),
@@ -1210,7 +1210,7 @@ fn canonical_tag_terms_come_from_typed_fields_with_a_slug_fallback() {
     assert!(canonical_discovery_terms_from_canonical_tag(&tag(" ", "genre", " ", &[])).is_empty());
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn cached_item_payloads_carry_the_top_reason_and_never_the_components() {
     let now = Utc.timestamp_opt(0, 0).unwrap();
     let item: DiscoveryTitle =
@@ -1240,7 +1240,7 @@ fn cached_item_payloads_carry_the_top_reason_and_never_the_components() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn snapshot_records_convert_pages_one_at_a_time_with_snapshot_wide_ids() {
     let title = |target_key: &str, display_title: &str| DiscoveryTitle {
         target_key: target_key.to_string(),
@@ -1339,7 +1339,7 @@ fn snapshot_records_convert_pages_one_at_a_time_with_snapshot_wide_ids() {
     assert_eq!(items, pages_at_once);
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn discovery_item_genre_query_uses_canonical_facet_terms() {
     fn matches_genre(item: &DiscoveryItemRecord, genre: &str) -> bool {
         item_matches_discovery_items_query(
@@ -1360,7 +1360,7 @@ fn discovery_item_genre_query_uses_canonical_facet_terms() {
     assert!(!matches_genre(&item, "Drama"));
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn discovery_item_media_kind_uses_v1_content_type_contract() {
     fn matches_target_kind(item: &DiscoveryItemRecord, target_kind: &str) -> bool {
         item_matches_discovery_items_query(
@@ -1394,7 +1394,7 @@ fn discovery_item_media_kind_uses_v1_content_type_contract() {
     assert!(!matches_target_kind(&unknown, "anime"));
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn personalized_sections_dedupe_derived_items_and_require_subject_match() {
     fn discovery_item(
         id: &str,
@@ -1632,7 +1632,7 @@ fn affinity_section_lead(section: &DiscoverySectionResult, count: usize) -> Vec<
         .collect()
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn personalized_sections_retire_medium_and_library_rails() {
     // Medium is owned by the dashboard's facet chips, so the per-medium
     // "For You" rails and BECAUSE_YOU_HAVE are gone. Eight items per medium
@@ -1660,7 +1660,7 @@ fn personalized_sections_retire_medium_and_library_rails() {
     assert_eq!(section_types, vec!["FOR_YOU"]);
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn personalized_sections_prefer_specific_tag_rail_over_broad_genre_rail() {
     // Composition order is dedupe priority. A title that earns the narrow
     // "Because you like isekai" theme rail must not be eaten first by the
@@ -1721,7 +1721,7 @@ fn personalized_sections_prefer_specific_tag_rail_over_broad_genre_rail() {
     assert!(tag_index < genre_index);
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn affinity_label_rails_never_name_a_medium() {
     // Medium is owned by the facet chips and the medium gate, so no rail is
     // ever named after one. Even a profile that somehow carries "Animation"
@@ -1768,7 +1768,7 @@ fn affinity_label_rails_never_name_a_medium() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn affinity_theme_labels_come_from_canonical_tags_not_from_the_user_tag_bag() {
     // The affinity profile used to read `title.tags` for its theme rails, which
     // put an operator's private tag vocabulary into discovery. User tags are
@@ -1831,7 +1831,7 @@ fn affinity_theme_labels_come_from_canonical_tags_not_from_the_user_tag_bag() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn library_profile_skips_unsayable_labels_for_the_next_allowlisted_pair() {
     // An anime library's most-carried theme is `school` and its most-carried
     // genre is `anime`. Neither is something a person says out loud, so
@@ -2006,7 +2006,7 @@ fn corroborated_genre_fillers(
     })
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn anime_without_content_type_does_not_leak_into_an_animation_library_rail() {
     // `discovery_item_media_kind` falls back to target_kind, so a
     // content_type-less anime reports as a plain "series". Only the canonical
@@ -2116,7 +2116,7 @@ fn composed_mediums(sections: &[DiscoverySectionResult]) -> Vec<DiscoveryMedium>
         .collect()
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn a_library_with_no_anime_is_never_shown_anime() {
     // Absence is evidence. No genre, theme or edge signal outranks a library
     // that has declined an entire medium.
@@ -2130,7 +2130,7 @@ fn a_library_with_no_anime_is_never_shown_anime() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn a_library_with_one_anime_is_shown_at_most_the_slot_floor() {
     // Above zero the medium is admitted, but only in proportion. One anime out
     // of a hundred buys the two-slot floor, not a rail full of anime.
@@ -2147,7 +2147,7 @@ fn a_library_with_one_anime_is_shown_at_most_the_slot_floor() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn an_anime_library_is_not_shown_western_animation() {
     // The mirror of the zero rule: sharing the `animation` genre facet does not
     // make Pixar an acceptable substitute for anime.
@@ -2161,7 +2161,7 @@ fn an_anime_library_is_not_shown_western_animation() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn a_pixar_library_is_not_shown_anime() {
     let profile = affinity_profile(&[], &[], library_mix(0, 50, 0));
     let sections = compose_affinity_sections(&all_medium_items(12), &profile, 20);
@@ -2173,7 +2173,7 @@ fn a_pixar_library_is_not_shown_anime() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn a_zero_anime_crime_library_gets_crime_rails_with_no_anime() {
     // The plan's worked example: a library of live-action crime drama. The
     // Crime rail is exactly what this user should get, and anime is exactly
@@ -2222,7 +2222,7 @@ fn a_zero_anime_crime_library_gets_crime_rails_with_no_anime() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn the_medium_gate_can_be_rolled_back_with_a_setting() {
     // The levers exist because a gate this strong should be reversible without a
     // downgrade, not because the gate is in doubt.
@@ -2304,7 +2304,7 @@ fn tag_inflation_fixture() -> Vec<DiscoveryItemRecord> {
     items
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn relevance_order_leads_with_edge_backed_titles_not_tag_inflated_ones() {
     let profile = affinity_profile(&[], &[], library_mix(60, 10, 10));
     let sections = compose_affinity_sections(&tag_inflation_fixture(), &profile, 12);
@@ -2328,7 +2328,7 @@ fn relevance_order_leads_with_edge_backed_titles_not_tag_inflated_ones() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn no_rail_falls_into_alphabetical_order_when_scores_differ() {
     // A rail sorted by title is a rail that has given up. Whenever the items
     // carry distinguishable scores, something other than the title must have
@@ -2365,7 +2365,7 @@ fn no_rail_falls_into_alphabetical_order_when_scores_differ() {
 
 // ── Corroboration ────────────────────────────────────────────────────────────
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn a_genre_rail_rejects_a_tag_only_genre_and_accepts_a_provider_one() {
     let mut tag_only = affinity_test_item("tag-only", "series", &["canonical:genre:crime"]);
     tag_only.canonical_tags = vec![community_tag_genre_tag("Crime")];
@@ -2396,7 +2396,7 @@ fn a_genre_rail_rejects_a_tag_only_genre_and_accepts_a_provider_one() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn a_low_confidence_genre_is_never_corroborated() {
     let guess = CanonicalMediaTag {
         confidence: Some(0.85),
@@ -2408,7 +2408,7 @@ fn a_low_confidence_genre_is_never_corroborated() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn an_anilist_tag_only_genre_never_becomes_a_rail_label() {
     let mut titles = Vec::new();
     for index in 0..20 {
@@ -2440,7 +2440,7 @@ fn an_anilist_tag_only_genre_never_becomes_a_rail_label() {
 
 // ── Evidence floors ──────────────────────────────────────────────────────────
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn a_label_below_the_support_floor_is_skipped_for_the_next_one() {
     // Three crime titles in a thirty-title library is not a crime library.
     let mut titles = Vec::new();
@@ -2473,7 +2473,7 @@ fn a_label_below_the_support_floor_is_skipped_for_the_next_one() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn the_support_floor_scales_with_the_library() {
     assert_eq!(discovery_rail_label_support_floor(0), 3);
     assert_eq!(discovery_rail_label_support_floor(10), 3);
@@ -2481,7 +2481,7 @@ fn the_support_floor_scales_with_the_library() {
     assert_eq!(discovery_rail_label_support_floor(300), 30);
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn a_rail_is_emitted_short_rather_than_padded_and_dropped_below_the_minimum() {
     let profile = affinity_profile(&[], &[], library_mix(60, 0, 0));
 
@@ -2520,7 +2520,7 @@ fn a_rail_is_emitted_short_rather_than_padded_and_dropped_below_the_minimum() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn an_obscure_item_is_excluded_and_a_credible_one_is_kept() {
     let mut obscure = medium_item("obscure", DiscoveryMedium::LiveAction);
     obscure.rank_score = Some(1.0);
@@ -2561,7 +2561,7 @@ fn an_obscure_item_is_excluded_and_a_credible_one_is_kept() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn popularity_at_or_above_the_pool_median_clears_the_floor() {
     let mut items = Vec::new();
     for (index, base_rank) in [10.0, 20.0, 30.0, 40.0, 50.0].iter().enumerate() {
@@ -2587,7 +2587,7 @@ fn popularity_at_or_above_the_pool_median_clears_the_floor() {
     ));
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn a_library_below_the_budget_gets_for_you_and_nothing_else() {
     let mut titles = Vec::new();
     for index in 0..10 {
@@ -2624,7 +2624,7 @@ fn a_library_below_the_budget_gets_for_you_and_nothing_else() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn the_rail_budget_widens_only_as_the_library_earns_it() {
     assert_eq!(discovery_rail_label_budget(0), 0);
     assert_eq!(discovery_rail_label_budget(9), 0);
@@ -2636,7 +2636,7 @@ fn the_rail_budget_widens_only_as_the_library_earns_it() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn library_growth_earns_a_fresh_snapshot_only_when_it_changes_the_library() {
     // A fresh install: one subject at the first snapshot, six by the time the
     // scheduler next wakes. That is a different library.
@@ -2658,7 +2658,7 @@ fn library_growth_earns_a_fresh_snapshot_only_when_it_changes_the_library() {
 
 // ── Context fingerprint ──────────────────────────────────────────────────────
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn the_context_fingerprint_changes_when_the_medium_mix_changes() {
     let live_action = test_title(
         "t1",
@@ -2682,7 +2682,7 @@ fn the_context_fingerprint_changes_when_the_medium_mix_changes() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn the_medium_mix_is_sent_on_every_submission() {
     let mut anime = test_title("t2", "Anime", MediaFacet::Anime, vec![("tmdb_movie", "2")]);
     anime.canonical_tags = vec![provider_genre_tag("Anime")];
@@ -2716,7 +2716,7 @@ fn the_medium_mix_is_sent_on_every_submission() {
     assert_eq!(changes.medium_mix, submit.medium_mix);
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn a_matched_title_carries_the_closeness_at_its_position() {
     let closeness_of = |closeness: Option<Vec<f64>>| {
         let record = discovery_item_record(
@@ -2774,7 +2774,7 @@ fn a_matched_title_carries_the_closeness_at_its_position() {
     }
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn a_gateway_title_without_relevance_fields_still_deserializes() {
     // `DiscoveryTitle` is shared by every gateway document. Only the context
     // snapshot and context changes fragments request `recommendation_score`,
@@ -2903,7 +2903,7 @@ fn test_title(id: &str, name: &str, facet: MediaFacet, external_ids: Vec<(&str, 
     }
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn discovery_home_public_hero_prefers_multi_source_rating_over_single_source_fossil() {
     // Both carry a hero backdrop and an equal, healthy rank_score, so ordering
     // falls through to the credible-rating tiebreak. The single-source 10.0
@@ -2933,7 +2933,7 @@ fn discovery_home_public_hero_prefers_multi_source_rating_over_single_source_fos
     assert_eq!(hero.target_key, "tmdb:movie:credible");
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn discovery_home_top_rated_demotes_single_source_fossil_below_multi_source() {
     let mut fossil = test_discovery_item("fossil", "movie", Some("movie"));
     fossil.source_run_kind = DiscoveryItemRunKind::PublicFeed.into();
@@ -2986,7 +2986,7 @@ fn discovery_home_top_rated_demotes_single_source_fossil_below_multi_source() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn discovery_home_top_rated_keeps_vote_backed_single_source_above_multi_source() {
     // A MAL-only anime score built from hundreds of thousands of votes is
     // credible evidence: it must not be demoted below a lower multi-source
@@ -3042,7 +3042,7 @@ fn discovery_home_top_rated_keeps_vote_backed_single_source_above_multi_source()
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn discovery_home_top_rated_prefers_vote_backed_score_over_scoreless_source_names() {
     // During the per-source rating rollout an item can carry source names and
     // a summary rating but no external rating rows. Its bare source-name
@@ -3080,7 +3080,7 @@ fn discovery_home_top_rated_prefers_vote_backed_score_over_scoreless_source_name
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn discovery_rating_source_aliases_collapse_to_one_provider() {
     // Alias spellings of a single provider must not fake corroboration.
     let mut aliased = test_discovery_item("aliased", "series", Some("anime"));
@@ -3095,7 +3095,7 @@ fn discovery_rating_source_aliases_collapse_to_one_provider() {
     assert!(!discovery_item_has_credible_rating_evidence(&aliased));
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn discovery_comparators_tolerate_nan_scores() {
     // A NaN score must collapse to the missing-value ordering instead of
     // producing a non-total comparator (which can panic sort_by).
@@ -3202,7 +3202,7 @@ fn test_discovery_section(
     }
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn discovery_theme_admission_follows_smg_rail_eligibility() {
     let mut item = affinity_test_item("theme-evidence", "series", &["canonical:theme:friendship"]);
     assert!(discovery_item_matches_affinity_label(
@@ -3255,7 +3255,7 @@ fn discovery_theme_admission_follows_smg_rail_eligibility() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn discovery_owned_themes_require_the_same_evidence_as_candidates() {
     let mut title = test_title("owned-theme", "Owned Theme", MediaFacet::Movie, vec![]);
     title.canonical_tags = vec![CanonicalMediaTag {
@@ -3307,7 +3307,7 @@ fn smg_lgbtq_pool_item(item: DiscoveryItemRecord) -> DiscoveryItemRecord {
     item
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn owned_lgbtq_titles_reach_the_profile_through_the_gateway_signal_key() {
     let mut title = test_title("owned-lgbtq", "Owned Example", MediaFacet::Movie, vec![]);
     title.canonical_tags = vec![CanonicalMediaTag {
@@ -3336,7 +3336,7 @@ fn owned_lgbtq_titles_reach_the_profile_through_the_gateway_signal_key() {
     assert!(profile(&title).theme_labels.is_empty());
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn lgbtq_rail_composes_from_gateway_shaped_pool_items() {
     let profile = affinity_profile(&[], &["LGBTQ"], balanced_library_mix());
     let lead = smg_lgbtq_pool_item(affinity_test_item(
@@ -3362,7 +3362,7 @@ fn lgbtq_rail_composes_from_gateway_shaped_pool_items() {
     assert_eq!(affinity_section_lead(rail, 1), vec!["Title lgbtq-lead"]);
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn a_label_that_cannot_name_a_rail_never_spends_the_label_budget() {
     let candidates = HashMap::new();
     let viewer = DiscoveryViewerTaste::default();
@@ -3406,7 +3406,7 @@ fn a_label_that_cannot_name_a_rail_never_spends_the_label_budget() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn catalog_affinity_groups_carry_the_rail_label_and_skip_unsayable_labels() {
     let profile = affinity_profile(
         &["Anime", "Science Fiction"],
@@ -3617,7 +3617,7 @@ fn claimed(keys: &[&str]) -> HashSet<String> {
     keys.iter().map(|key| key.to_string()).collect()
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn watchlist_member_target_keys_follow_the_member_kind() {
     let movie = watchlist_member(
         MediaFacet::Movie,
@@ -3637,7 +3637,7 @@ fn watchlist_member_target_keys_follow_the_member_kind() {
     assert!(discovery_watchlist_member_target_keys(&unusable).is_empty());
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn watchlist_members_sort_by_provider_rank_then_newest_first_seen() {
     let ranked = |id: &str, rank: Option<i64>, first_seen_at: i64| DiscoveryWatchlistMember {
         rank,
@@ -3660,7 +3660,7 @@ fn watchlist_members_sort_by_provider_rank_then_newest_first_seen() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn watchlist_sources_match_each_providers_watch_later_list_only() {
     let source = |provider: &str, source_type: &str, params: &[(&str, &str)]| {
         let mut subscription = crate::lists::test_support::subscription("watchlist-source");
@@ -3689,7 +3689,7 @@ fn watchlist_sources_match_each_providers_watch_later_list_only() {
     assert!(!source("custom", "watchlist", &[]));
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn watchlist_composition_offers_stored_cards_then_row_cards_in_watchlist_order() {
     let members = vec![
         watchlist_member(MediaFacet::Movie, &[("tmdb", "1")], 50),
@@ -3720,7 +3720,7 @@ fn watchlist_composition_offers_stored_cards_then_row_cards_in_watchlist_order()
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn watchlist_composition_caps_cards_but_counts_and_claims_every_member() {
     let members = (1..=6)
         .map(|index| {
@@ -3760,7 +3760,7 @@ fn watchlist_composition_caps_cards_but_counts_and_claims_every_member() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn watchlist_composition_leaves_out_owned_requested_and_declined_members() {
     let mut declined = watchlist_member(MediaFacet::Movie, &[("tmdb", "4")], 40);
     declined.declined = true;
@@ -3834,7 +3834,7 @@ fn watchlist_composition_leaves_out_owned_requested_and_declined_members() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn watchlist_requests_match_through_the_resolved_items_own_ids() {
     // The member and the request name the title by ids that never meet
     // directly; the stored item carries both.
@@ -3860,7 +3860,7 @@ fn watchlist_requests_match_through_the_resolved_items_own_ids() {
     assert_eq!(composition.claimed_item_keys, claimed(&["tmdb:movie:9301"]));
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn watchlist_title_on_two_lists_is_offered_unless_every_row_declined_it() {
     let mut declined = watchlist_member(MediaFacet::Movie, &[("tmdb", "1")], 90);
     declined.declined = true;
@@ -3876,7 +3876,7 @@ fn watchlist_title_on_two_lists_is_offered_unless_every_row_declined_it() {
     assert_eq!(composition.claimed_item_keys, claimed(&["tmdb:movie:1"]));
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn watchlist_title_on_two_lists_is_adult_when_either_row_says_so() {
     for (answers, left_out) in [
         ([Some(false), None], false),
@@ -3894,7 +3894,7 @@ fn watchlist_title_on_two_lists_is_adult_when_either_row_says_so() {
     }
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn watchlist_composition_with_nothing_to_offer_has_no_section() {
     let members = vec![watchlist_member(MediaFacet::Movie, &[("tmdb", "1")], 0)];
 
@@ -3914,7 +3914,7 @@ fn watchlist_composition_with_nothing_to_offer_has_no_section() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn watchlist_composition_honours_the_filter_bar() {
     let mut old_row = watchlist_member(MediaFacet::Movie, &[("tmdb", "71")], 20);
     old_row.year = Some(1990);
@@ -3955,7 +3955,7 @@ fn watchlist_composition_honours_the_filter_bar() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn watchlist_row_cards_follow_the_media_kind_chips() {
     let members = vec![
         watchlist_member(MediaFacet::Movie, &[("tmdb", "71")], 20),
@@ -3969,7 +3969,7 @@ fn watchlist_row_cards_follow_the_media_kind_chips() {
     assert_eq!(watchlist_section_titles(&composition), vec!["Row 9401"]);
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn watchlist_row_cards_need_an_id_a_request_can_add() {
     let members = vec![
         watchlist_member(MediaFacet::Anime, &[("anilist", "9411")], 30),
@@ -3996,7 +3996,7 @@ fn watchlist_row_cards_need_an_id_a_request_can_add() {
     assert_eq!(watchlist_section_titles(&resolved), vec!["Stored 9411"]);
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn watchlist_rows_naming_one_title_merge_into_one_row_card() {
     // Two lists know one untracked series by different ids; a shared tvdb id
     // joins them.
@@ -4062,7 +4062,7 @@ fn watchlist_rows_naming_one_title_merge_into_one_row_card() {
     assert!(all_declined.section.is_none());
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn watchlist_unresolved_cards_follow_include_unresolved() {
     let members = vec![
         watchlist_member(MediaFacet::Movie, &[("tmdb", "1")], 30),
@@ -4087,7 +4087,7 @@ fn watchlist_unresolved_cards_follow_include_unresolved() {
     assert_eq!(watchlist_section_titles(&hidden), vec!["Title 1"]);
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn watchlist_row_card_is_an_unresolved_item_with_the_members_ids() {
     let mut member = watchlist_member(
         MediaFacet::Series,
@@ -4119,7 +4119,7 @@ fn watchlist_row_card_is_an_unresolved_item_with_the_members_ids() {
     assert!(composition.claimed_item_keys.is_empty());
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn watchlist_lookup_ignores_target_key_case() {
     let members = vec![watchlist_member(
         MediaFacet::Movie,
@@ -4138,7 +4138,7 @@ fn watchlist_lookup_ignores_target_key_case() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn personalized_sections_never_offer_watchlist_claimed_titles() {
     let profile = affinity_profile(&["Fantasy"], &[], library_mix(60, 20, 20));
     let items = extend_with_fillers(
@@ -4232,7 +4232,7 @@ fn timing_pool(size: usize) -> Vec<DiscoveryItemRecord> {
 /// with
 /// `cargo nextest run --locked -p scryer-application --run-ignored only
 /// discovery_home_composition_timing --no-capture`.
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 #[ignore = "timing measurement, run on demand"]
 fn discovery_home_composition_timing() {
     let pool = timing_pool(2_500);
@@ -4286,7 +4286,7 @@ fn discovery_home_composition_timing() {
     }
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn section_reading_order_matches_the_web_contract() {
     #[derive(serde::Deserialize)]
     #[serde(rename_all = "camelCase")]
@@ -4416,7 +4416,7 @@ fn rendered_keys(section: &DiscoverySectionResult) -> Vec<&str> {
         .collect()
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn rendered_window_drops_what_earlier_rails_showed_in_the_dashboard_order() {
     let home = rendered_test_home(
         vec![
@@ -4468,7 +4468,7 @@ fn rendered_window_drops_what_earlier_rails_showed_in_the_dashboard_order() {
     assert_eq!(rendered_keys(&continued), ["p", "x", "y", "q"]);
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn rendered_window_counts_the_hero_as_shown_before_every_rail() {
     let mut home = rendered_test_home(
         Vec::new(),
@@ -4517,7 +4517,7 @@ fn rendered_window_counts_the_hero_as_shown_before_every_rail() {
     assert!(next.preceding_keys.contains("MOVIE:elsewhere"));
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn folded_public_section_lists_the_target_then_its_source() {
     let mut trending = rendered_test_section("trending", "TRENDING_NOW", "public", &[]);
     trending.items = vec![
@@ -4556,7 +4556,7 @@ fn filled_rails(sections: &[DiscoverySectionResult]) -> Vec<(&str, Vec<&str>)> {
         .collect()
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn public_rail_refills_past_the_titles_an_earlier_rail_claimed() {
     let filled = fill_discovery_public_rails(
         vec![
@@ -4591,7 +4591,7 @@ fn public_rail_refills_past_the_titles_an_earlier_rail_claimed() {
     assert_eq!(filled[1].total_count, 4);
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn public_rails_claim_titles_in_the_reading_order() {
     let keys = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"];
     let personalized = [rendered_test_section(
@@ -4630,7 +4630,7 @@ fn public_rails_claim_titles_in_the_reading_order() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn generic_rail_the_dashboard_hides_claims_nothing() {
     let personalized = [
         rendered_test_section(
@@ -4656,7 +4656,7 @@ fn generic_rail_the_dashboard_hides_claims_nothing() {
     assert_eq!(filled_rails(&filled), [("movies", vec!["b", "c", "d"])]);
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn folded_public_rail_is_one_rail_of_the_limit() {
     let filled = fill_discovery_public_rails(
         vec![
@@ -4697,7 +4697,7 @@ fn folded_public_rail_is_one_rail_of_the_limit() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn public_rail_is_narrowed_before_it_fills() {
     let mixed = || {
         vec![
@@ -4723,7 +4723,7 @@ fn public_rail_is_narrowed_before_it_fills() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn thin_public_rail_is_left_out_and_releases_its_titles() {
     let filled = fill_discovery_public_rails(
         vec![
@@ -4738,7 +4738,7 @@ fn thin_public_rail_is_left_out_and_releases_its_titles() {
     assert_eq!(filled_rails(&filled), [("movies", vec!["a", "b", "c"])]);
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn hero_is_in_no_public_rail_and_is_replaced_by_the_next_title() {
     let hero = rendered_test_item("h", "movie");
     let filled = fill_discovery_public_rails(
@@ -4765,7 +4765,7 @@ fn hero_is_in_no_public_rail_and_is_replaced_by_the_next_title() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn public_hero_comes_from_the_titles_a_rail_leads_with() {
     let mut section = rendered_test_section("popular", "POPULAR_RIGHT_NOW", "public", &["a", "b"]);
     for (item, score) in section.items.iter_mut().zip([1.0, 9.0]) {
@@ -4787,7 +4787,7 @@ fn public_hero_comes_from_the_titles_a_rail_leads_with() {
     assert_eq!(hero_within(2).as_deref(), Some("b"));
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn requested_titles_match_by_media_kind_as_well_as_external_id() {
     let now = Utc.timestamp_opt(3_000, 0).unwrap();
     let request = scryer_domain::MediaRequest {
@@ -4908,7 +4908,7 @@ fn rating_only_item(
     item
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn the_language_profile_counts_owned_titles_per_bucket() {
     let profile = language_profile_of(vec![
         owned_language_titles("eng", MediaFacet::Movie, Some("en"), None, &["crime"], 30),
@@ -4952,7 +4952,7 @@ fn the_language_profile_counts_owned_titles_per_bucket() {
     assert_eq!(profile.holds(DiscoveryLanguageBucket::Anime, "jpn"), None);
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn a_language_is_held_by_share_and_by_count() {
     let held_at_share = language_profile_of(vec![
         owned_language_titles("eng", MediaFacet::Movie, Some("eng"), None, &[], 95),
@@ -4983,7 +4983,7 @@ fn a_language_is_held_by_share_and_by_count() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn a_rating_alone_does_not_carry_an_out_of_profile_item_past_the_floor() {
     let language_profile = language_profile_of(vec![owned_language_titles(
         "eng",
@@ -5033,7 +5033,7 @@ fn a_rating_alone_does_not_carry_an_out_of_profile_item_past_the_floor() {
     ));
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn a_personalized_rail_keeps_edges_and_held_languages_and_drops_rating_only_strangers() {
     let mut profile = affinity_profile(&[], &[], library_mix(60, 0, 0));
     profile.language_profile = language_profile_of(vec![owned_language_titles(
@@ -5082,7 +5082,7 @@ fn a_personalized_rail_keeps_edges_and_held_languages_and_drops_rating_only_stra
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn a_public_rail_moves_out_of_profile_items_to_the_end_without_removing_them() {
     let language_profile = language_profile_of(vec![owned_language_titles(
         "eng",
@@ -5122,7 +5122,7 @@ fn a_public_rail_moves_out_of_profile_items_to_the_end_without_removing_them() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn japanese_anime_and_japanese_live_action_do_not_vouch_for_each_other() {
     let anime_library = language_profile_of(vec![
         owned_language_titles("eng", MediaFacet::Movie, Some("eng"), None, &["crime"], 30),
@@ -5163,7 +5163,7 @@ fn japanese_anime_and_japanese_live_action_do_not_vouch_for_each_other() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn an_item_of_unknown_language_is_never_out_of_profile() {
     let language_profile = language_profile_of(vec![owned_language_titles(
         "eng",
@@ -5188,7 +5188,7 @@ fn an_item_of_unknown_language_is_never_out_of_profile() {
     assert!(!language_profile.item_is_out_of_profile(&unmapped));
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn an_empty_or_tiny_library_demotes_nothing() {
     let korean = rating_only_item("kor", DiscoveryMedium::LiveAction, Some("kor"));
     for language_profile in [
@@ -5218,7 +5218,7 @@ fn an_empty_or_tiny_library_demotes_nothing() {
     }
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn the_library_profile_carries_the_language_profile() {
     let titles = owned_language_titles("eng", MediaFacet::Movie, Some("eng"), None, &["crime"], 25);
     let profile = discovery_library_affinity_profile_from_projection(&titles, true);
@@ -5250,7 +5250,7 @@ mod identity_golden_tests {
         ]
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn subject_key_fallback_is_pinned() {
         let ids = external_ids();
         assert_eq!(
@@ -5283,7 +5283,7 @@ mod identity_golden_tests {
         );
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn context_fingerprint_is_pinned() {
         let defaults = DiscoveryContextDefaults {
             region: "US".into(),
@@ -5324,7 +5324,7 @@ mod identity_golden_tests {
     }
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn each_facet_keeps_its_discovery_words() {
     for (facet, kind, entity) in [
         (MediaFacet::Movie, "movie", "movie"),
@@ -5353,7 +5353,7 @@ fn each_facet_keeps_its_discovery_words() {
     }
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "4", test)]
 fn an_owned_anime_title_is_also_known_by_its_series_id() {
     for (facet, expected) in [
         (MediaFacet::Movie, vec!["tvdb:41", "tvdb:movie:41"]),

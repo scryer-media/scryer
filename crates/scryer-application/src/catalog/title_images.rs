@@ -591,7 +591,7 @@ pub async fn start_background_title_image_loop(app: AppUseCase, token: Cancellat
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests {
     use super::*;
     use chrono::FixedOffset;

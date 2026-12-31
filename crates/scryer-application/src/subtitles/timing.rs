@@ -226,7 +226,7 @@ fn shift_ass_line(line: &[u8], offset_ms: i64) -> Option<Vec<u8>> {
     Some(out)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use super::*;
 

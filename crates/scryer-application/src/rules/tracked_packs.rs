@@ -1129,7 +1129,7 @@ fn stale_pack_revision() -> AppError {
     )
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod builtin_trash_tests {
     use super::*;
 

@@ -3042,7 +3042,7 @@ fn validate_extracted_bundle(root: &Path, manifest: &BackupBundleManifest) -> Ap
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod tests {
     use super::*;
     use std::assert_matches;
@@ -4279,7 +4279,7 @@ mod tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod restore_gate_tests {
     use super::*;
 

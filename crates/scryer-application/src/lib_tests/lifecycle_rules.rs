@@ -631,7 +631,7 @@ pub(super) async fn open_lifecycle_gates(app: &AppUseCase, reversible: bool, des
 
 // ── Authoring ───────────────────────────────────────────────────────────────
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn create_persists_a_dormant_rule_set_and_its_first_revision() {
     let LifecycleFixture {
         app, user, rules, ..
@@ -684,7 +684,7 @@ async fn create_persists_a_dormant_rule_set_and_its_first_revision() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn builder_model_rides_each_revision_and_carries_forward_when_kept() {
     use crate::BuilderModelChange;
 
@@ -810,7 +810,7 @@ async fn builder_model_rides_each_revision_and_carries_forward_when_kept() {
     assert_eq!(first.builder_model_json.as_deref(), Some(stored.as_str()));
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn update_source_appends_a_revision_and_leaves_the_previous_one_untouched() {
     let LifecycleFixture {
         app, user, rules, ..
@@ -865,7 +865,7 @@ async fn update_source_appends_a_revision_and_leaves_the_previous_one_untouched(
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn metadata_edits_do_not_create_a_revision() {
     let LifecycleFixture {
         app, user, rules, ..
@@ -901,7 +901,7 @@ async fn metadata_edits_do_not_create_a_revision() {
 
 /// Scope is blast radius, so re-scoping invalidates the acknowledgement that
 /// armed the rule, exactly as appending a revision does.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn changing_the_library_scope_disarms_the_rule() {
     let LifecycleFixture {
         app, user, rules, ..
@@ -951,7 +951,7 @@ async fn changing_the_library_scope_disarms_the_rule() {
 /// A rename does not move the matcher, the action, or the scope, so the
 /// acknowledgement still describes the same blast radius. Neither does
 /// re-saving the same libraries in a different order.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn renaming_or_reordering_the_same_scope_leaves_arming_alone() {
     let LifecycleFixture {
         app, user, rules, ..
@@ -1004,7 +1004,7 @@ async fn renaming_or_reordering_the_same_scope_leaves_arming_alone() {
 
 /// The action runs are the only record that the rule ever deleted anything, and
 /// the rule set's tables cascade, so deleting it would erase them.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn deleting_a_rule_that_has_executed_is_refused() {
     let LifecycleFixture {
         app,
@@ -1047,7 +1047,7 @@ async fn deleting_a_rule_that_has_executed_is_refused() {
 
 /// Disabling a rule stops it without touching its history, so a disabled rule
 /// that once executed is refused for exactly the same reason.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn a_disabled_rule_with_a_history_is_still_refused() {
     let LifecycleFixture {
         app,
@@ -1088,7 +1088,7 @@ async fn a_disabled_rule_with_a_history_is_still_refused() {
 /// A rule with no action history never acted on anything: its candidates
 /// only record what it matched, so they go with it. A Disabled rule, which
 /// never evaluates again, is deletable too.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn a_rule_that_never_acted_is_deleted_with_its_live_candidates() {
     let LifecycleFixture {
         app,
@@ -1121,7 +1121,7 @@ async fn a_rule_that_never_acted_is_deleted_with_its_live_candidates() {
     assert!(rules.list_rule_sets().await.unwrap().is_empty());
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn delete_removes_the_rule_set_and_its_revisions() {
     let LifecycleFixture {
         app, user, rules, ..
@@ -1147,7 +1147,7 @@ async fn delete_removes_the_rule_set_and_its_revisions() {
 
 // ── Rejections ──────────────────────────────────────────────────────────────
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn a_source_that_does_not_compile_is_rejected() {
     let LifecycleFixture {
         app, user, rules, ..
@@ -1168,7 +1168,7 @@ async fn a_source_that_does_not_compile_is_rejected() {
     assert!(rules.list_rule_sets().await.unwrap().is_empty());
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn a_source_reading_an_undocumented_fact_is_rejected() {
     let LifecycleFixture {
         app, user, rules, ..
@@ -1194,7 +1194,7 @@ async fn a_source_reading_an_undocumented_fact_is_rejected() {
 
 /// A source with no action head could never do anything, so it is refused
 /// at save with its own code; `match` is an ordinary helper now.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn a_source_without_an_action_head_is_refused() {
     let LifecycleFixture { app, user, .. } = lifecycle_app();
 
@@ -1224,7 +1224,7 @@ async fn rules_are_empty(app: &AppUseCase, user: &User) -> bool {
         .is_empty()
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn a_negative_grace_period_is_rejected() {
     let LifecycleFixture { app, user, .. } = lifecycle_app();
 
@@ -1252,7 +1252,7 @@ async fn a_negative_grace_period_is_rejected() {
 /// The grace period is materialized into `due_at` as a date addition, and
 /// `chrono` panics rather than saturating once that leaves its range, so the
 /// bound is a real one and not a style preference.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn the_grace_period_is_bounded_at_ten_years() {
     let LifecycleFixture { app, user, .. } = lifecycle_app();
 
@@ -1317,7 +1317,7 @@ async fn the_grace_period_is_bounded_at_ten_years() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn a_non_privileged_actor_cannot_author_or_preview() {
     let LifecycleFixture { app, .. } = lifecycle_app();
     let mut outsider = User::new_admin("outsider");
@@ -1371,7 +1371,7 @@ async fn a_non_privileged_actor_cannot_author_or_preview() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn catalog_settings_alone_cannot_read_edit_or_fire_a_lifecycle_rule() {
     let LifecycleFixture { app, user, .. } = lifecycle_app();
     let created = app
@@ -1445,7 +1445,7 @@ async fn catalog_settings_alone_cannot_read_edit_or_fire_a_lifecycle_rule() {
 
 // ── Preview ─────────────────────────────────────────────────────────────────
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn preview_separates_match_from_no_match() {
     let LifecycleFixture { app, user, .. } = lifecycle_app();
     let monitored = seed_title(&app, &user, "Monitored Movie", true).await;
@@ -1502,7 +1502,7 @@ async fn preview_separates_match_from_no_match() {
 
 /// A subject the rule fails on reports the failure by code beside its
 /// sentence, and is never shown as a decision.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn preview_reports_a_failed_subject_by_code() {
     let LifecycleFixture { app, user, .. } = lifecycle_app();
     let unmonitored = seed_title(&app, &user, "Unmonitored Movie", false).await;
@@ -1548,7 +1548,7 @@ async fn preview_reports_a_failed_subject_by_code() {
 /// does not collect holds instead of matching — and it holds without the author
 /// having written a single guard, which is the whole point of the host deriving
 /// unknownness from the facts a rule references.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn a_rule_needing_an_uncollected_fact_reports_unknown() {
     let LifecycleFixture { app, user, .. } = lifecycle_app();
     let title = seed_title(&app, &user, "Any Movie", true).await;
@@ -1584,7 +1584,7 @@ async fn a_rule_needing_an_uncollected_fact_reports_unknown() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn an_inline_preview_persists_nothing() {
     let LifecycleFixture {
         app, user, rules, ..
@@ -1611,7 +1611,7 @@ async fn an_inline_preview_persists_nothing() {
     assert!(rules.list_rule_sets().await.unwrap().is_empty());
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn preview_refuses_a_selection_above_the_cap() {
     let LifecycleFixture { app, user, .. } = lifecycle_app();
     let title_ids: Vec<String> = (0..=crate::lifecycle_rules::LIFECYCLE_PREVIEW_MAX_TITLES)
@@ -1647,7 +1647,7 @@ async fn preview_refuses_a_selection_above_the_cap() {
 
 // ── Stateless validation ────────────────────────────────────────────────────
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn validate_reports_errors_without_storing_anything() {
     let LifecycleFixture {
         app, user, rules, ..
@@ -1687,7 +1687,7 @@ async fn validate_reports_errors_without_storing_anything() {
 
 /// Validation makes the save's live checks, so a draft that validates also
 /// saves: an undefined tag is reported at its literal, a defined one is not.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn validate_reports_undefined_tags_the_save_would_refuse() {
     let LifecycleFixture {
         app, user, rules, ..
@@ -1742,7 +1742,7 @@ async fn validate_reports_undefined_tags_the_save_would_refuse() {
 
 /// File facts come from one batched load, and an empty file set is a confirmed
 /// answer rather than an unknown.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn file_facts_distinguish_having_files_from_having_none() {
     let LifecycleFixture {
         app,
@@ -1801,7 +1801,7 @@ async fn file_facts_distinguish_having_files_from_having_none() {
 
 /// Movies have no episodes; that is confirmed absence, not a gap Scryer failed
 /// to fill, so a rule testing for it decides rather than holding.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn episode_counts_are_absent_for_movies() {
     let LifecycleFixture { app, user, .. } = lifecycle_app();
     let movie = seed_title(&app, &user, "A Movie", true).await;
@@ -1833,7 +1833,7 @@ async fn episode_counts_are_absent_for_movies() {
 /// not carry the key at all. Both halves matter: the first is what a rule reads,
 /// and the second is what stops `not input.facts.series_movies` from holding
 /// every movie in the library.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn series_movie_facts_are_present_for_shows_and_absent_for_movies() {
     let LifecycleFixture { app, user, .. } = lifecycle_app();
     let movie = seed_title(&app, &user, "A Movie", true).await;
@@ -1926,7 +1926,7 @@ async fn series_movie_facts_are_present_for_shows_and_absent_for_movies() {
 /// name that is not exactly one library, a library of another kind than the
 /// rule's libraries, and a path that is not a configured root, each pointing
 /// at the value.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn a_move_target_that_does_not_exist_is_refused_with_its_position() {
     let LifecycleFixture { app, user, .. } = lifecycle_app();
     let libraries = app.services.catalog.libraries.list(None).await.unwrap();
@@ -2068,7 +2068,7 @@ async fn a_move_target_that_does_not_exist_is_refused_with_its_position() {
     .expect("a scope of the target's kind is accepted");
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "9", tokio::test)]
 async fn a_transcode_profile_is_used_by_the_rules_whose_revision_in_force_names_it() {
     let LifecycleFixture {
         app, user, rules, ..

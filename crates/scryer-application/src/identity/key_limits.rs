@@ -199,7 +199,7 @@ fn owner_holds(held: &UserAuthorization, set: &PermissionSet) -> bool {
             .all(|(library_id, mask)| holds_on(held.library_permissions(library_id), *mask))
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use super::*;
 

@@ -41,7 +41,7 @@ pub fn scryer_release_required_signer(release_tag: &str) -> RequiredSigner {
     SCRYER_PRODUCT.release_required_signer(release_tag)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod tests {
     use super::*;
 

@@ -765,7 +765,7 @@ fn read_pts(b: &[u8]) -> u64 {
         | (u64::from(b[4]) >> 1)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use super::*;
 

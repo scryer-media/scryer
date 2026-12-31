@@ -8308,7 +8308,7 @@ fn collapse_separators(raw: &str) -> String {
 #[path = "rename_overlap.rs"]
 mod rename_overlap;
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 #[path = "library_rename_tests.rs"]
 mod library_rename_tests;
 

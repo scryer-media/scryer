@@ -4343,7 +4343,7 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod structured_dispatch_query_tests {
     use super::*;
 
@@ -4557,11 +4557,11 @@ mod structured_dispatch_query_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 #[path = "app_usecase_discovery_tests.rs"]
 mod app_usecase_discovery_tests;
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod season_multi_episode_filter_tests {
     use super::release_is_multi_episode_for_season;
     use scryer_release_parser::{ContextFacetHint, ContextTitle, ReleaseParseContext};
@@ -4683,7 +4683,7 @@ fn merge_localized_round_coverage(
     unsupported.retain(|id| round_unsupported.contains(id));
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod localized_query_tests {
     use super::*;
 

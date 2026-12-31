@@ -680,6 +680,6 @@ pub(crate) fn scene_season_names(show: &SceneNumberingShow) -> Vec<(String, u32)
         .collect()
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 #[path = "match_facts_tests.rs"]
 mod match_facts_tests;

@@ -545,7 +545,7 @@ impl LibraryRepository for Watched<dyn LibraryRepository> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 

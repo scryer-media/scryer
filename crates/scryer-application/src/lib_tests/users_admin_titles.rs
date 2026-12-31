@@ -1486,7 +1486,7 @@ async fn delete_title_keeps_live_downloads_unmatched_and_retires_completed_ones(
     let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
     let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
     let download_queue_commands = Arc::new(TrackingDownloadQueueCommandRepo::default());
-    let registry = Arc::new(super::downloads::RecordingDownloadRegistry::default());
+    let registry = Arc::new(super::RecordingDownloadRegistry::default());
     let (tracked_tx, mut tracked_rx) = tokio::sync::mpsc::channel(4);
     let (base_app, user) = bootstrap_with_cleanup_tracking_and_queue_commands(
         download_client,
@@ -1594,7 +1594,7 @@ async fn delete_title_then_regrab_of_the_same_torrent_tracks_a_fresh_downloading
     let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
     let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
     let download_queue_commands = Arc::new(TrackingDownloadQueueCommandRepo::default());
-    let registry = Arc::new(super::downloads::RecordingDownloadRegistry::default());
+    let registry = Arc::new(super::RecordingDownloadRegistry::default());
     let tracker = Arc::new(tokio::sync::Mutex::new(
         crate::tracked_downloads::TrackedDownloadService::new(),
     ));
@@ -1755,7 +1755,7 @@ async fn delete_title_keeps_bound_and_unbound_active_grabs_available_for_import(
         .store(true, Ordering::SeqCst);
     let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
     let download_queue_commands = Arc::new(TrackingDownloadQueueCommandRepo::default());
-    let registry = Arc::new(super::downloads::RecordingDownloadRegistry::default());
+    let registry = Arc::new(super::RecordingDownloadRegistry::default());
     let (tracked_tx, mut tracked_rx) = tokio::sync::mpsc::channel(4);
     let (base_app, user) = bootstrap_with_cleanup_tracking_and_queue_commands(
         download_client,
@@ -1899,7 +1899,7 @@ fn answer_merge_tracked_commands(
 /// cleanup row.
 async fn record_held_download(
     download_submissions: &TrackingDownloadSubmissionRepo,
-    registry: &super::downloads::RecordingDownloadRegistry,
+    registry: &super::RecordingDownloadRegistry,
     title_id: &str,
     item_id: &str,
     scope: SubmissionScope,
@@ -1955,7 +1955,7 @@ async fn merge_hands_the_source_titles_downloads_to_the_destination() {
     let download_client = Arc::new(StubDownloadClient::default());
     let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
     let download_queue_commands = Arc::new(TrackingDownloadQueueCommandRepo::default());
-    let registry = Arc::new(super::downloads::RecordingDownloadRegistry::default());
+    let registry = Arc::new(super::RecordingDownloadRegistry::default());
     let (tracked_tx, tracked_rx) = tokio::sync::mpsc::channel(4);
     let (base_app, user) = bootstrap_with_cleanup_tracking_and_queue_commands(
         download_client.clone(),
@@ -2142,7 +2142,7 @@ async fn merge_retires_a_source_download_it_cannot_move_and_still_succeeds() {
     let download_client = Arc::new(StubDownloadClient::default());
     let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
     let download_queue_commands = Arc::new(TrackingDownloadQueueCommandRepo::default());
-    let registry = Arc::new(super::downloads::RecordingDownloadRegistry::default());
+    let registry = Arc::new(super::RecordingDownloadRegistry::default());
     let (tracked_tx, tracked_rx) = tokio::sync::mpsc::channel(4);
     let (base_app, user) = bootstrap_with_cleanup_tracking_and_queue_commands(
         download_client.clone(),
@@ -2331,7 +2331,7 @@ async fn title_delete_takes_its_pending_imports_and_password_retry_with_it() {
         Arc::new(MockMediaFileRepo::default()),
     );
     let submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
-    let registry = Arc::new(super::downloads::RecordingDownloadRegistry::default());
+    let registry = Arc::new(super::RecordingDownloadRegistry::default());
     let imports = Arc::new(TrackingImportRepo::default());
     let app = base_app.with_test_overrides(|services| {
         services
@@ -2542,7 +2542,7 @@ async fn title_delete_takes_its_pending_imports_and_password_retry_with_it() {
 async fn policy_title_cleanup_retires_password_retry_binding() {
     let (base_app, user) = bootstrap();
     let submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
-    let registry = Arc::new(super::downloads::RecordingDownloadRegistry::default());
+    let registry = Arc::new(super::RecordingDownloadRegistry::default());
     let app = base_app.with_test_overrides(|services| {
         services
             .with_download_submissions(submissions.clone())
@@ -2585,7 +2585,7 @@ async fn library_title_cleanup_leaves_an_active_torrent_in_its_client_and_cancel
     let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
     let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
     let download_queue_commands = Arc::new(TrackingDownloadQueueCommandRepo::default());
-    let registry = Arc::new(super::downloads::RecordingDownloadRegistry::default());
+    let registry = Arc::new(super::RecordingDownloadRegistry::default());
     let (base_app, user) = bootstrap_with_cleanup_tracking_and_queue_commands(
         download_client.clone(),
         download_submissions.clone(),
@@ -2748,7 +2748,7 @@ async fn explicit_queue_removal_recovers_password_retry_fenced_download() {
                 Arc::new(TrackingPendingReleaseRepo::default()),
                 commands.clone(),
             );
-            let registry = Arc::new(super::downloads::RecordingDownloadRegistry::default());
+            let registry = Arc::new(super::RecordingDownloadRegistry::default());
             *submissions.linked_registry.lock().await = Some(registry.clone());
             let app = base_app
                 .with_test_overrides(|services| services.with_download_registry(registry.clone()));
@@ -2865,7 +2865,7 @@ async fn recovery_row_removal_requires_permission_in_the_titles_library() {
                 Arc::new(TrackingPendingReleaseRepo::default()),
                 commands.clone(),
             );
-            let registry = Arc::new(super::downloads::RecordingDownloadRegistry::default());
+            let registry = Arc::new(super::RecordingDownloadRegistry::default());
             *submissions.linked_registry.lock().await = Some(registry.clone());
             let app = base_app
                 .with_test_overrides(|services| services.with_download_registry(registry.clone()));

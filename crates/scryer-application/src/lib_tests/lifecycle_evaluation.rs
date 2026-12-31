@@ -1813,7 +1813,7 @@ impl EvaluationFixture {
 
 // ── Gates ───────────────────────────────────────────────────────────────────
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn the_switches_default_off_and_write_their_gates_in_pairs() {
     let fixture = evaluation_app();
 
@@ -1877,7 +1877,7 @@ async fn the_switches_default_off_and_write_their_gates_in_pairs() {
     assert_eq!(paused, LifecycleGates::default());
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "5", test)]
 fn actions_read_as_paused_only_when_no_effect_can_run() {
     let reversible_only = LifecycleGates {
         reversible_effects_enabled: true,
@@ -1891,7 +1891,7 @@ fn actions_read_as_paused_only_when_no_effect_can_run() {
     assert!(!display_only.enabled());
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn gates_require_system_settings_management() {
     let fixture = evaluation_app();
     let mut outsider = User::new_admin("outsider");
@@ -1928,7 +1928,7 @@ async fn gates_require_system_settings_management() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn the_evaluation_gate_makes_a_run_a_no_op() {
     let fixture = evaluation_app();
     seed_title(&fixture.app, &fixture.user, "Monitored", true).await;
@@ -1950,7 +1950,7 @@ async fn the_evaluation_gate_makes_a_run_a_no_op() {
 
 // ── Rule state ──────────────────────────────────────────────────────────────
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn each_state_is_stored_as_written_and_creation_still_ships_dark() {
     let fixture = evaluation_app();
     let created = fixture
@@ -2007,7 +2007,7 @@ async fn each_state_is_stored_as_written_and_creation_still_ships_dark() {
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn an_edit_drops_an_enabled_rule_to_dry_run_until_it_is_enabled_again() {
     let fixture = evaluation_app();
     let created = fixture
@@ -2134,7 +2134,7 @@ async fn an_edit_drops_an_enabled_rule_to_dry_run_until_it_is_enabled_again() {
 
 // ── The state machine ───────────────────────────────────────────────────────
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn a_first_match_opens_a_candidate_and_starts_the_clock() {
     let fixture = evaluation_app();
     let title = seed_title(&fixture.app, &fixture.user, "Monitored", true).await;
@@ -2170,7 +2170,7 @@ async fn a_first_match_opens_a_candidate_and_starts_the_clock() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn a_zero_day_grace_is_due_the_moment_it_matches() {
     let fixture = evaluation_app();
     seed_title(&fixture.app, &fixture.user, "Monitored", true).await;
@@ -2183,7 +2183,7 @@ async fn a_zero_day_grace_is_due_the_moment_it_matches() {
     assert_eq!(candidate.due_at, candidate.first_matched_at);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn a_repeat_match_advances_only_the_last_match_and_never_the_clock() {
     let fixture = evaluation_app();
     seed_title(&fixture.app, &fixture.user, "Monitored", true).await;
@@ -2215,7 +2215,7 @@ async fn a_repeat_match_advances_only_the_last_match_and_never_the_clock() {
 /// A pass reads its subjects' live candidates a chunk at a time, not once
 /// per subject, and decides each exactly as a pass that reads them one by one:
 /// a failed chunk read falls back to that, with the same outcome.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn a_pass_reads_live_candidates_by_chunk_and_falls_back_per_subject() {
     let fixture = evaluation_app();
     for name in ["Chunk one", "Chunk two", "Chunk three"] {
@@ -2282,7 +2282,7 @@ async fn a_pass_reads_live_candidates_by_chunk_and_falls_back_per_subject() {
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn an_unknown_decision_holds_the_candidate_instead_of_cancelling_it() {
     let fixture = evaluation_app();
     seed_title(&fixture.app, &fixture.user, "Monitored", true).await;
@@ -2316,7 +2316,7 @@ async fn an_unknown_decision_holds_the_candidate_instead_of_cancelling_it() {
 
 /// An unknown decision on a subject with no candidate is simply nothing: it
 /// must not open one on evidence the rule admits it does not have.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn an_unknown_decision_never_opens_a_candidate() {
     let fixture = evaluation_app();
     seed_title(&fixture.app, &fixture.user, "Monitored", true).await;
@@ -2332,7 +2332,7 @@ async fn an_unknown_decision_never_opens_a_candidate() {
     assert_eq!(runs[0].matched_count, 0);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn a_no_match_cancels_the_candidate() {
     let fixture = evaluation_app();
     seed_title(&fixture.app, &fixture.user, "Monitored", true).await;
@@ -2358,7 +2358,7 @@ async fn a_no_match_cancels_the_candidate() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn a_rematch_after_a_cancel_opens_a_new_generation_with_a_fresh_clock() {
     let fixture = evaluation_app();
     seed_title(&fixture.app, &fixture.user, "Monitored", true).await;
@@ -2387,7 +2387,7 @@ async fn a_rematch_after_a_cancel_opens_a_new_generation_with_a_fresh_clock() {
     assert_ne!(fresh.id, first.id);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn a_source_edit_supersedes_the_candidate_and_restarts_the_clock() {
     let fixture = evaluation_app();
     seed_title(&fixture.app, &fixture.user, "Monitored", true).await;
@@ -2451,7 +2451,7 @@ async fn a_source_edit_supersedes_the_candidate_and_restarts_the_clock() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn an_exclusion_blocks_creation_and_closes_an_existing_candidate() {
     let fixture = evaluation_app();
     let excluded = seed_title(&fixture.app, &fixture.user, "Hands Off", true).await;
@@ -2515,7 +2515,7 @@ async fn an_exclusion_blocks_creation_and_closes_an_existing_candidate() {
 /// without a sweep a candidate the scope moved away from is never looked at
 /// again: it stays live forever and keeps counting toward the number
 /// destructive arming makes an operator acknowledge.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn a_candidate_the_scope_no_longer_covers_is_canceled_by_the_next_pass() {
     let fixture = evaluation_app();
     let title = seed_title(&fixture.app, &fixture.user, "Monitored", true).await;
@@ -2560,7 +2560,7 @@ async fn a_candidate_the_scope_no_longer_covers_is_canceled_by_the_next_pass() {
 /// The sweep writes through the same compare-and-set every other evaluator
 /// write uses, so a candidate the action handler holds a lease on is left
 /// entirely alone and picked up on a later pass.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn an_out_of_scope_candidate_under_an_execution_lease_is_left_alone() {
     let fixture = evaluation_app();
     seed_title(&fixture.app, &fixture.user, "Monitored", true).await;
@@ -2599,7 +2599,7 @@ async fn an_out_of_scope_candidate_under_an_execution_lease_is_left_alone() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn a_disabled_rule_is_skipped_and_its_candidates_are_left_alone() {
     let fixture = evaluation_app();
     seed_title(&fixture.app, &fixture.user, "Monitored", true).await;
@@ -2628,7 +2628,7 @@ async fn a_disabled_rule_is_skipped_and_its_candidates_are_left_alone() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn a_pass_records_a_run_with_the_counts_it_produced() {
     let fixture = evaluation_app();
     seed_title(&fixture.app, &fixture.user, "Monitored", true).await;
@@ -2654,7 +2654,7 @@ async fn a_pass_records_a_run_with_the_counts_it_produced() {
     assert_eq!(run.error, None);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn candidates_are_only_visible_while_lifecycle_is_enabled() {
     let fixture = evaluation_app();
     seed_title(&fixture.app, &fixture.user, "Monitored", true).await;
@@ -2799,7 +2799,7 @@ fn approved_request(title_id: &str, submitter: &str, seconder: &str) -> MediaReq
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn a_rule_can_match_on_who_requested_a_title() {
     let (fixture, media_requests) = provenance_app().await;
     let requested = seed_title(&fixture.app, &fixture.user, "Requested Movie", true).await;
@@ -2947,7 +2947,7 @@ fn candidate_levels(candidates: &[LifecycleCandidate]) -> Vec<String> {
 /// A rule whose heads all act on the title decides only the title: its
 /// seasons and episodes are never decided, so none of them opens a
 /// candidate even though the title's facts match.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn a_title_only_rule_decides_no_season_or_episode() {
     let fixture = evaluation_app();
     let title = seed_series_with_season(&fixture).await;
@@ -2971,7 +2971,7 @@ async fn a_title_only_rule_decides_no_season_or_episode() {
 /// A rule with a title head and a season head decides the title through
 /// the title head and the season through the season head, in one pass; no
 /// episode is decided because no head acts on one.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn a_mixed_level_rule_opens_a_candidate_at_each_level_it_acts_on() {
     let fixture = evaluation_app();
     let title = seed_series_with_season(&fixture).await;
@@ -3094,7 +3094,7 @@ fn conflict_writes(fixture: &EvaluationFixture) -> usize {
 /// A title the rule monitors while it deletes one of its seasons' files:
 /// both candidates carry a marker that names the other side, and the
 /// season the rule does not decide carries none.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn a_title_head_and_a_season_head_that_conflict_mark_both_candidates() {
     let fixture = evaluation_app();
     let show = seed_series_with_two_seasons(&fixture).await;
@@ -3147,7 +3147,7 @@ async fn a_title_head_and_a_season_head_that_conflict_mark_both_candidates() {
 /// A season pairs with its own episodes only: `monitor_season` on season 1
 /// conflicts with `delete_episode_files` on an episode of season 1, and not
 /// with the same head on an episode of season 2.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn a_season_head_conflicts_only_with_its_own_episodes() {
     for same_season in [true, false] {
         let fixture = evaluation_app();
@@ -3203,7 +3203,7 @@ async fn a_season_head_conflicts_only_with_its_own_episodes() {
 
 /// The marker goes once the rule stops deciding one side of the pair: the
 /// title no longer matches, and the season's marker is cleared on that pass.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn a_cleared_conflict_clears_the_marker_on_the_next_evaluation() {
     let fixture = evaluation_app();
     let show = seed_series_with_two_seasons(&fixture).await;
@@ -3252,7 +3252,7 @@ async fn a_cleared_conflict_clears_the_marker_on_the_next_evaluation() {
 /// Mixes that do not contradict each other are never marked: deleting a
 /// title's files and a season's, or unmonitoring a title while deleting an
 /// episode's files.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn allowed_mixes_across_levels_are_not_marked() {
     for source in [
         "package rules\nimport rego.v1\n\n\
@@ -3281,7 +3281,7 @@ async fn allowed_mixes_across_levels_are_not_marked() {
 
 /// A rule whose declared heads cannot pair across levels keeps no decisions
 /// and writes no marker, even with a candidate at every level it acts on.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn a_rule_that_cannot_conflict_across_levels_writes_no_marker() {
     let fixture = evaluation_app();
     seed_series_with_two_seasons(&fixture).await;
@@ -3422,7 +3422,7 @@ impl EvaluationFixture {
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn a_pass_that_moves_a_poster_date_announces_its_titles_once() {
     let mut fixture = evaluation_app();
     fixture.show_poster_dates();
@@ -3451,7 +3451,7 @@ async fn a_pass_that_moves_a_poster_date_announces_its_titles_once() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn a_deleting_rule_announces_nothing_while_posters_show_no_dates() {
     let mut fixture = evaluation_app();
     let store = fixture.show_poster_dates();
@@ -3466,7 +3466,7 @@ async fn a_deleting_rule_announces_nothing_while_posters_show_no_dates() {
     assert!(deletion_date_announcements(&fixture).await.is_empty());
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn a_rule_that_does_not_delete_announces_nothing() {
     let mut fixture = evaluation_app();
     fixture.show_poster_dates();
@@ -3486,7 +3486,7 @@ async fn a_rule_that_does_not_delete_announces_nothing() {
     assert_eq!(deletion_date_announcements(&fixture).await.len(), before);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn a_dry_run_rule_announces_nothing() {
     let mut fixture = evaluation_app();
     fixture.show_poster_dates();
@@ -3501,7 +3501,7 @@ async fn a_dry_run_rule_announces_nothing() {
     assert_eq!(deletion_date_announcements(&fixture).await.len(), before);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn the_poster_date_setting_announces_only_a_change() {
     let mut fixture = evaluation_app();
     let store = fixture.show_poster_dates();
@@ -3543,7 +3543,7 @@ async fn the_poster_date_setting_announces_only_a_change() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn a_countdown_style_change_announces_while_posters_show_dates() {
     use crate::overlays::PosterCountdownStyle;
 
@@ -3599,7 +3599,7 @@ async fn a_countdown_style_change_announces_while_posters_show_dates() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn a_global_exclusion_announces_only_while_posters_show_dates() {
     let mut fixture = evaluation_app();
     let store = fixture.show_poster_dates();
@@ -3767,7 +3767,7 @@ async fn open_lifecycle(app: &AppUseCase) {
     .await;
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn badge_targets_put_each_date_on_its_own_subjects_items_only() {
     use crate::lifecycle_rules::poster_badges::LifecyclePosterBadgeTarget;
     use crate::lifecycle_rules::poster_dates::LifecycleDeletionSubject;
@@ -3925,7 +3925,7 @@ async fn badge_targets_put_each_date_on_its_own_subjects_items_only() {
     assert_eq!(on_b.unmapped_seasons, 2);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn badge_targets_are_empty_while_lifecycle_is_off() {
     let mut fixture = evaluation_app();
     fixture.show_poster_dates();
@@ -3948,7 +3948,7 @@ async fn badge_targets_are_empty_while_lifecycle_is_off() {
     assert_eq!(badges, Default::default());
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn the_rollover_announces_only_libraries_with_dates() {
     let mut fixture = evaluation_app();
     let store = fixture.show_poster_dates_pushing(true);
@@ -4004,7 +4004,7 @@ async fn the_rollover_announces_only_libraries_with_dates() {
     assert_eq!(deletion_date_announcements(&fixture).await.len(), before);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn the_rollover_does_no_work_while_nothing_is_dated() {
     use std::sync::atomic::Ordering;
 
@@ -4028,7 +4028,7 @@ async fn the_rollover_does_no_work_while_nothing_is_dated() {
     assert_eq!(deletion_date_announcements(&fixture).await.len(), before);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn the_rollover_is_announced_without_a_push_target() {
     use std::sync::atomic::Ordering;
 
@@ -4056,7 +4056,7 @@ async fn the_rollover_is_announced_without_a_push_target() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn overlay_passes_read_title_dates_only_while_posters_show_them() {
     use std::sync::atomic::Ordering;
 
@@ -4139,7 +4139,7 @@ async fn overlay_passes_read_title_dates_only_while_posters_show_them() {
     assert_eq!(reads(), 1);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn an_overlay_page_reads_its_dates_once_for_titles_and_item_badges() {
     use std::sync::atomic::Ordering;
 
@@ -4223,7 +4223,7 @@ async fn an_overlay_page_reads_its_dates_once_for_titles_and_item_badges() {
     assert_eq!(plan_shared.dated.len(), 2, "{plan_shared:?}");
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "5", tokio::test)]
 async fn stored_episode_dates_match_the_pushed_badges() {
     use crate::lifecycle_rules::poster_badges::{item_badges_in, item_dates_in};
     use crate::lifecycle_rules::poster_dates::LifecycleDeletionSubject;

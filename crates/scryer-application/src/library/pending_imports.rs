@@ -1886,7 +1886,7 @@ async fn refuse_library_root_as_title_folder(
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod anime_identity_tests {
     use super::*;
 

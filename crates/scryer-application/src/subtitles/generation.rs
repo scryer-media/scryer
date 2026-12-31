@@ -1027,7 +1027,7 @@ async fn sup_names_beside(video: &Path) -> Vec<String> {
     names
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use super::*;
 

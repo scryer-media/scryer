@@ -1975,7 +1975,7 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests {
     use super::*;
 
@@ -2371,7 +2371,7 @@ impl AddedProfileKeysCache {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod added_profile_keys_cache_tests {
     use super::AddedProfileKeysCache;
     use scryer_domain::ProfileSlot;

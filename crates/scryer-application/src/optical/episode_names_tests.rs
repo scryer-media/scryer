@@ -139,7 +139,7 @@ pub(in crate::optical) fn name(
     .unwrap()
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn every_menu_language_is_one_the_metadata_picker_offers() {
     for code in crate::media::language::METADATA_LANGUAGE_CODES {
         let two = crate::media::language::two_letter_language_code(code).unwrap();
@@ -151,7 +151,7 @@ fn every_menu_language_is_one_the_metadata_picker_offers() {
     assert_eq!(metadata_language_of(MenuLanguage::from_code("xx")), None);
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "8", test)]
 fn a_name_goes_to_the_episode_that_holds_its_id_and_else_by_its_numbers() {
     let mut unknown = catalog_episode(1, 3, None);
     unknown.tvdb_id = None;

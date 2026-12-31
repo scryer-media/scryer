@@ -38,7 +38,7 @@ impl IndexerClientProtocol {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod protocol_bits_tests {
     use super::IndexerClientProtocol::{self, Newznab, Torznab};
 

@@ -2956,7 +2956,7 @@ fn validate_interactive_search_subject_shape(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod subject_shape_tests {
     use super::*;
     use std::assert_matches;
@@ -3001,7 +3001,7 @@ mod subject_shape_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod prefix_app_error_tests {
     use super::*;
 

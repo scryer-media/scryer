@@ -40,7 +40,7 @@ mod bind;
 mod decode;
 mod rego;
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod tests;
 
 use crate::error_reasons::maintainerr_import as reasons;

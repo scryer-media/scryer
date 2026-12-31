@@ -67,7 +67,7 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod legacy_subscription_gauge_tests {
     use super::LegacySubscriptionGauge;
     use metrics::with_local_recorder;

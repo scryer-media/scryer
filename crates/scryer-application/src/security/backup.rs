@@ -999,7 +999,7 @@ pub async fn start_background_auto_backup_scheduler(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod tests {
     use super::*;
     use tempfile::tempdir;

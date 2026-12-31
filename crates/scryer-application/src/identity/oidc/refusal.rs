@@ -70,7 +70,7 @@ crate::reason_codes! {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     #[test]
     fn every_reason_is_a_distinct_oidc_name_in_screaming_snake() {

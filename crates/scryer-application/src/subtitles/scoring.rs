@@ -333,7 +333,7 @@ pub(crate) fn compute_verified_score_bits(
     compute_score_bits(weights, expanded)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use super::*;
 

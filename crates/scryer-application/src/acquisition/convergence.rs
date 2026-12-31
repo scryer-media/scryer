@@ -1798,7 +1798,7 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests {
     use super::{
         SchedulerAvailability, canonical_json_string, compute_search_fingerprint,
@@ -2379,7 +2379,7 @@ mod tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod fingerprint_golden_tests {
     use super::{
         canonical_json_string, compute_search_fingerprint, indexer_coverage_fingerprint,

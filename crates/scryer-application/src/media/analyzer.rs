@@ -404,7 +404,7 @@ impl MediaAnalyzer for NativeMediaAnalyzer {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use super::*;
     use std::assert_matches;

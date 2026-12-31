@@ -663,6 +663,6 @@ pub(super) fn episodes_by_title(
         .collect()
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 #[path = "menu_match_tests.rs"]
 mod tests;

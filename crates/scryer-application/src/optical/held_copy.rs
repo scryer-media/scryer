@@ -49,7 +49,7 @@ pub(crate) fn read_blocking(
         .ok_or(refusal::OpticalReason::ReadIncomplete)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use super::*;
 

@@ -1568,7 +1568,7 @@ pub fn source_paths(plan: &RootMoveExecutionPlan) -> Vec<PathBuf> {
     paths.into_iter().collect()
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
 

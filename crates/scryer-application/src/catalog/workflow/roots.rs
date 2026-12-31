@@ -695,7 +695,7 @@ pub(crate) fn storage_root_managed_bytes(
         .collect()
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod storage_root_managed_bytes_tests {
     use super::*;
 
@@ -793,7 +793,7 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests {
     use super::library_path_is_under_root;
 
