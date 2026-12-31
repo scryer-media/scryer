@@ -15796,6 +15796,10 @@ const tr: LocaleDictionary = {
     "Dosyanın numarası bir bölümü gösteriyor, ancak adı bu dizinin başka bir bölümünün başlığını taşıyor. Doğru bölümü manuel içe aktarmada atayın.",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "Dosya yerleştirilirken hedef klasör değişti, bu yüzden dosya kitaplığa eklenmedi. İçe aktarma yeniden denenecek.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IS_LIBRARY_FILE":
+    "İndirme istemcisi, kitaplıkta zaten başka bir yapıma ait olan bir dosya bildirdi. Hiçbir şey içe aktarılmadı ve dosya yerinde bırakıldı.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IN_RECYCLE_FOLDER":
+    "İndirme istemcisi, geri dönüşüm klasöründeki bir dosyayı bildirdi. Hiçbir şey içe aktarılmadı ve dosya yerinde bırakıldı.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Bu yapımda o kalite profili yok veya bu yapım için kapalı.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

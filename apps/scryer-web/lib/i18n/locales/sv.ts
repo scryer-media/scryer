@@ -16102,6 +16102,10 @@ const sv: LocaleDictionary = {
     "Filens nummer pekar på ett avsnitt, men namnet innehåller titeln på ett annat avsnitt i serien. Tilldela rätt avsnitt i manuell import.",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "Målmappen ändrades medan filen placerades, så filen lades inte till i biblioteket. Importen försöks igen.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IS_LIBRARY_FILE":
+    "Nedladdningsklienten angav en fil som redan hör till en annan titel i biblioteket. Inget importerades och filen lämnades på sin plats.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IN_RECYCLE_FOLDER":
+    "Nedladdningsklienten angav en fil i en papperskorgsmapp. Inget importerades och filen lämnades på sin plats.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Titeln har inte den kvalitetsprofilen, eller så är den avstängd för titeln.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

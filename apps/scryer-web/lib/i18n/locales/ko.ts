@@ -15648,6 +15648,10 @@ const ko: LocaleDictionary = {
     "파일 번호는 한 에피소드를 가리키지만, 이름에는 이 시리즈의 다른 에피소드 제목이 들어 있습니다. 수동 가져오기에서 올바른 에피소드를 지정하세요.",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "파일을 배치하는 동안 대상 폴더가 바뀌어 파일이 라이브러리에 추가되지 않았습니다. 가져오기를 다시 시도합니다.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IS_LIBRARY_FILE":
+    "다운로드 클라이언트가 보고한 파일은 이미 라이브러리의 다른 타이틀에 속해 있습니다. 아무것도 가져오지 않았으며 파일은 그대로 두었습니다.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IN_RECYCLE_FOLDER":
+    "다운로드 클라이언트가 보고한 파일이 휴지통 폴더에 있습니다. 아무것도 가져오지 않았으며 파일은 그대로 두었습니다.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "이 타이틀에는 해당 품질 프로필이 없거나, 이 타이틀에서 꺼져 있습니다.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

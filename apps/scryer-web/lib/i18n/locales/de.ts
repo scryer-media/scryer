@@ -16271,6 +16271,10 @@ const de: LocaleDictionary = {
     "Die Nummer der Datei verweist auf eine Episode, ihr Name enthält aber den Titel einer anderen Episode dieser Serie. Weise im manuellen Import die richtige Episode zu.",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "Der Zielordner hat sich geändert, während die Datei abgelegt wurde, daher wurde sie nicht zur Bibliothek hinzugefügt. Der Import wird wiederholt.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IS_LIBRARY_FILE":
+    "Der Download-Client hat eine Datei gemeldet, die in der Bibliothek bereits zu einem anderen Titel gehört. Es wurde nichts importiert, und die Datei blieb an ihrem Ort.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IN_RECYCLE_FOLDER":
+    "Der Download-Client hat eine Datei in einem Papierkorb-Ordner gemeldet. Es wurde nichts importiert, und die Datei blieb an ihrem Ort.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Dieser Titel hat dieses Qualitätsprofil nicht, oder es ist für diesen Titel ausgeschaltet.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

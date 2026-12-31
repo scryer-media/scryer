@@ -14443,6 +14443,10 @@ const zh_HK: LocaleDictionary = {
     "檔案編號指向一集，但檔案名稱帶有本劇另一集的標題。請在手動匯入中指定正確的劇集。",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "放置檔案時目標資料夾發生了變化，因此該檔案未加入媒體庫。匯入將會重試。",
+  "error.reason.IMPORT_REPORTED_SOURCE_IS_LIBRARY_FILE":
+    "下載客戶端回報的檔案已屬於媒體庫中的另一部作品。沒有匯入任何內容，檔案保留在原處。",
+  "error.reason.IMPORT_REPORTED_SOURCE_IN_RECYCLE_FOLDER":
+    "下載客戶端回報的檔案位於資源回收資料夾中。沒有匯入任何內容，檔案保留在原處。",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "此作品沒有該質素設定檔，或該質素設定檔已對此作品關閉。",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

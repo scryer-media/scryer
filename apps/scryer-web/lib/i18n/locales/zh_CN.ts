@@ -14423,6 +14423,10 @@ const zh_CN: LocaleDictionary = {
     "文件编号指向一集，但文件名中带有本剧另一集的标题。请在手动导入中指定正确的剧集。",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "放置文件时目标文件夹发生了变化，因此该文件未加入媒体库。导入将重试。",
+  "error.reason.IMPORT_REPORTED_SOURCE_IS_LIBRARY_FILE":
+    "下载客户端报告的文件已属于媒体库中的另一部作品。未导入任何内容，文件保留在原处。",
+  "error.reason.IMPORT_REPORTED_SOURCE_IN_RECYCLE_FOLDER":
+    "下载客户端报告的文件位于资源回收文件夹中。未导入任何内容，文件保留在原处。",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "此作品没有该质量配置文件，或该质量配置文件已对此作品关闭。",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

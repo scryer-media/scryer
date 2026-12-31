@@ -16005,6 +16005,10 @@ const fi: LocaleDictionary = {
     "Tiedoston numero viittaa yhteen jaksoon, mutta sen nimessä on tämän sarjan toisen jakson nimi. Määritä oikea jakso manuaalisessa tuonnissa.",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "Kohdekansio muuttui tiedoston sijoittamisen aikana, joten tiedostoa ei lisätty kirjastoon. Tuontia yritetään uudelleen.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IS_LIBRARY_FILE":
+    "Latauspalvelu ilmoitti tiedoston, joka kuuluu jo kirjaston toiselle nimikkeelle. Mitään ei tuotu, ja tiedosto jätettiin paikalleen.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IN_RECYCLE_FOLDER":
+    "Latauspalvelu ilmoitti tiedoston, joka on roskakorin kansiossa. Mitään ei tuotu, ja tiedosto jätettiin paikalleen.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Tällä nimikkeellä ei ole kyseistä laatuprofiilia, tai se on kytketty pois tältä nimikkeeltä.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

@@ -141,6 +141,14 @@ IMPORTED_SEEDING, IMPORT_BLOCKED, FAILED_PENDING, FAILED, IGNORED.
 - `IMPORT_QUALITY_PROFILE_NOT_ON_TITLE`: the download was grabbed for a
   quality profile the title no longer has, or has switched off, so it is held
   for manual import. Operator picks the quality profile in the manual import.
+- `IMPORT_REPORTED_SOURCE_IS_LIBRARY_FILE`: the path the download client
+  reported holds a file the library already has for another title. Nothing was
+  imported and the file was left where it is. Operator checks the client's
+  completed path and its remote path mapping, then retries the import.
+- `IMPORT_REPORTED_SOURCE_IN_RECYCLE_FOLDER`: the path the download client
+  reported lies in a recycle folder. Nothing was imported and the file was
+  left where it is. Operator checks the client's completed path and the
+  recycle folder setting, then retries the import.
 - `IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE`: the download holds archives and
   lies on a network share added in Scryer, where they cannot be extracted.
   Nothing was changed. Operator has the download client extract them or

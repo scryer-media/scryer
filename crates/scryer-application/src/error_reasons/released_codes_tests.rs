@@ -1815,6 +1815,8 @@ const RELEASED: &[(&str, &str)] = &[
     (crate::ImportReason::IncumbentOtherQualityProfile.code(), "IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE"),
     (crate::ImportReason::DestinationOtherQualityProfile.code(), "IMPORT_DESTINATION_OTHER_QUALITY_PROFILE"),
     (crate::ImportReason::QualityProfileNotOnTitle.code(), "IMPORT_QUALITY_PROFILE_NOT_ON_TITLE"),
+    (crate::ImportReason::ReportedSourceIsLibraryFile.code(), "IMPORT_REPORTED_SOURCE_IS_LIBRARY_FILE"),
+    (crate::ImportReason::ReportedSourceInRecycleFolder.code(), "IMPORT_REPORTED_SOURCE_IN_RECYCLE_FOLDER"),
     (error_reasons::import::KEPT_PATH_FACT, "keptPath"),
     (error_reasons::import::PROFILE_SLOT_FACT, "profileSlot"),
     (error_reasons::import::DISC_CANDIDATE_COUNT_FACT, "discCandidateCount"),

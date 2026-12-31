@@ -16038,6 +16038,10 @@ const da: LocaleDictionary = {
     "Filens nummer peger på ét afsnit, men navnet indeholder titlen på et andet afsnit af denne serie. Tildel det rigtige afsnit i manuel import.",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "Destinationsmappen ændrede sig, mens filen blev placeret, så filen blev ikke føjet til biblioteket. Importen forsøges igen.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IS_LIBRARY_FILE":
+    "Downloadklienten meldte en fil, der allerede hører til en anden titel i biblioteket. Intet blev importeret, og filen blev, hvor den er.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IN_RECYCLE_FOLDER":
+    "Downloadklienten meldte en fil i en papirkurvsmappe. Intet blev importeret, og filen blev, hvor den er.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Denne titel har ikke den kvalitetsprofil, eller den er slået fra for denne titel.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

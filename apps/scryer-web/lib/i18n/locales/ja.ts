@@ -16053,6 +16053,10 @@ const ja: LocaleDictionary = {
     "ファイルの番号はあるエピソードを示していますが、ファイル名にはこのシリーズの別のエピソードのタイトルが含まれています。手動インポートで正しいエピソードを割り当ててください。",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "ファイルの配置中に保存先フォルダーが変わったため、ファイルはライブラリに追加されませんでした。インポートは再試行されます。",
+  "error.reason.IMPORT_REPORTED_SOURCE_IS_LIBRARY_FILE":
+    "ダウンロードクライアントが報告したファイルは、すでにライブラリの別のタイトルのものです。何もインポートせず、ファイルは元の場所に残しました。",
+  "error.reason.IMPORT_REPORTED_SOURCE_IN_RECYCLE_FOLDER":
+    "ダウンロードクライアントが報告したファイルは、ごみ箱のフォルダー内にあります。何もインポートせず、ファイルは元の場所に残しました。",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "このタイトルにはその品質プロファイルがないか、このタイトルではオフになっています。",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

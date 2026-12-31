@@ -16077,6 +16077,10 @@ const hu: LocaleDictionary = {
     "A fájl száma egy epizódra mutat, de a neve a sorozat egy másik epizódjának címét tartalmazza. Rendeld hozzá a helyes epizódot a kézi importálásban.",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "A célmappa megváltozott a fájl elhelyezése közben, ezért a fájl nem került be a könyvtárba. Az importálás újra lefut.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IS_LIBRARY_FILE":
+    "A letöltőkliens olyan fájlt jelentett, amely a könyvtárban már egy másik címhez tartozik. Semmi sem lett importálva, és a fájl a helyén maradt.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IN_RECYCLE_FOLDER":
+    "A letöltőkliens egy lomtármappában lévő fájlt jelentett. Semmi sem lett importálva, és a fájl a helyén maradt.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Ennek a címnek nincs ilyen minőségi profilja, vagy ki van kapcsolva ennél a címnél.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

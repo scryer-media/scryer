@@ -2455,6 +2455,8 @@ pub mod import {
         crate::ImportReason::IncumbentOtherQualityProfile.code(),
         crate::ImportReason::DestinationOtherQualityProfile.code(),
         crate::ImportReason::QualityProfileNotOnTitle.code(),
+        crate::ImportReason::ReportedSourceIsLibraryFile.code(),
+        crate::ImportReason::ReportedSourceInRecycleFolder.code(),
         crate::ImportReason::ManualImportVerdictRequestTooLarge.code(),
         crate::ImportReason::IncumbentIdentityUndecided.code(),
         crate::ImportReason::RetryLimitReached.code(),

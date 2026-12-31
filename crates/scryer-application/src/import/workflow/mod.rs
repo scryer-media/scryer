@@ -1,6 +1,7 @@
 pub(crate) mod disc_import;
 pub(crate) mod film_link;
 pub(crate) mod job_run;
+mod reported_sources;
 mod sidecars;
 
 pub(crate) use sidecars::language_suffix as subtitle_language_suffix;

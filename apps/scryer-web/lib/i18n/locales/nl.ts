@@ -16120,6 +16120,10 @@ const nl: LocaleDictionary = {
     "Het nummer van het bestand wijst naar één aflevering, maar de naam bevat de titel van een andere aflevering van deze serie. Wijs de juiste aflevering toe in handmatig importeren.",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "De doelmap veranderde terwijl het bestand werd geplaatst, dus het bestand is niet aan de bibliotheek toegevoegd. De import wordt opnieuw geprobeerd.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IS_LIBRARY_FILE":
+    "De downloadclient meldde een bestand dat in de bibliotheek al bij een andere titel hoort. Er is niets geïmporteerd en het bestand is op zijn plaats gebleven.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IN_RECYCLE_FOLDER":
+    "De downloadclient meldde een bestand in een prullenbakmap. Er is niets geïmporteerd en het bestand is op zijn plaats gebleven.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Deze titel heeft dat kwaliteitsprofiel niet, of het staat uit voor deze titel.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

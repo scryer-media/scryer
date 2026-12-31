@@ -147,7 +147,8 @@ impl SceneSubtitlePlan {
             if from_archive {
                 Self::discover_with_control(&videos, &roots, &control)
             } else {
-                Self::discover_client_reported(&videos, &client_sidecars, &control)
+                let download = roots.first().map(PathBuf::as_path);
+                Self::discover_client_reported(&videos, download, &client_sidecars, &control)
             }
         })
         .await;
@@ -236,12 +237,24 @@ impl SceneSubtitlePlan {
     /// A plan for the sidecars the download client reported writing beside
     /// the media. Only those files are read; the rest of the download is not
     /// walked, so a loose subtitle the client did not write is never imported.
+    /// A reported file outside `download`, the path the client reported for
+    /// the download itself, is not the download's and is left out.
     fn discover_client_reported(
         videos: &[(PathBuf, PathBuf)],
+        download: Option<&Path>,
         sidecars: &[PathBuf],
         control: &IoControl,
     ) -> AppResult<Self> {
-        let paths = sidecars.iter().cloned().collect::<BTreeSet<_>>();
+        let mut paths = sidecars.iter().cloned().collect::<BTreeSet<_>>();
+        let folder = download.and_then(|download| {
+            // A download of a single file is reported as that file.
+            if videos.iter().any(|(physical, _)| physical == download) {
+                download.parent()
+            } else {
+                Some(download)
+            }
+        });
+        keep_sidecars_under(folder, &mut paths);
         if paths.is_empty() {
             return Ok(Self::default());
         }
@@ -537,6 +550,55 @@ fn share_subtitle_size(path: &Path) -> AppResult<u64> {
         return Err(subtitle_not_regular_file());
     }
     Ok(read.size)
+}
+
+/// Drops the reported sidecars that do not lie under the download's `folder`.
+/// Reads: one resolve of the folder and of each distinct sidecar folder on
+/// this machine; none on a share, where a path leads only to itself.
+fn keep_sidecars_under(folder: Option<&Path>, sidecars: &mut BTreeSet<PathBuf>) {
+    if sidecars.is_empty() {
+        return;
+    }
+    let on_share = folder.is_some_and(super::is_where_shares_appear);
+    let real = |path: &Path| Disk::process().canonicalize_blocking(path).ok();
+    let real_folder = if on_share {
+        None
+    } else {
+        folder.and_then(real)
+    };
+    let mut checked: Option<(PathBuf, bool)> = None;
+    let reported = sidecars.len();
+    sidecars.retain(|path| {
+        let Some(parent) = path.parent() else {
+            return false;
+        };
+        if on_share {
+            return folder.is_some_and(|folder| {
+                !path
+                    .components()
+                    .any(|component| component == std::path::Component::ParentDir)
+                    && (super::path_is_under_root(parent, folder)
+                        || super::share_spelling_is_under_root(parent, folder))
+            });
+        }
+        // Sorted, so the sidecars of one folder come together.
+        if let Some((_, inside)) = checked.as_ref().filter(|(folder, _)| folder == parent) {
+            return *inside;
+        }
+        let inside = !super::is_where_shares_appear(parent)
+            && real_folder
+                .as_deref()
+                .zip(real(parent))
+                .is_some_and(|(folder, parent)| parent.starts_with(folder));
+        checked = Some((parent.to_path_buf(), inside));
+        inside
+    });
+    if sidecars.len() < reported {
+        tracing::debug!(
+            left_out = reported - sidecars.len(),
+            "client-reported sidecars outside the download were left out"
+        );
+    }
 }
 
 /// The listing of the share folder reported sidecars lie in. The sidecars
@@ -1728,6 +1790,7 @@ mod client_reported_tests {
         let destination = write(fixture.path(), "library/Show - S01E01.mkv", b"video");
         let plan = SceneSubtitlePlan::discover_client_reported(
             &[(media.clone(), media.clone())],
+            media.parent(),
             std::slice::from_ref(&subtitle),
             &IoControl::default(),
         )
@@ -1750,6 +1813,57 @@ mod client_reported_tests {
     }
 
     #[test]
+    fn a_reported_sidecar_outside_the_download_is_left_out() {
+        let fixture = tempfile::tempdir().unwrap();
+        let media = write(fixture.path(), "job/Show.S01E01.mkv", b"video");
+        let inside = write(fixture.path(), "job/Subs/Show.S01E01.eng.srt", b"inside");
+        let outside = write(fixture.path(), "elsewhere/Show.S01E01.fre.srt", b"outside");
+        let climbing = fixture.path().join("job/../elsewhere/Show.S01E01.fre.srt");
+        let destination = write(fixture.path(), "library/Episode.mkv", b"video");
+        // The download reported as its folder, and as its one file.
+        for download in [media.parent().unwrap(), media.as_path()] {
+            let plan = SceneSubtitlePlan::discover_client_reported(
+                &[(media.clone(), media.clone())],
+                Some(download),
+                &[inside.clone(), outside.clone(), climbing.clone()],
+                &IoControl::default(),
+            )
+            .unwrap();
+            let planned = plan.files.values().flatten().map(|(path, _)| path);
+            assert_eq!(planned.collect::<Vec<_>>(), [&inside]);
+            assert_eq!(plan.unmapped_files, 0);
+            assert!(
+                plan.copy_to_with_control(&media, &destination, &IoControl::default())
+                    .unwrap()
+            );
+        }
+        assert_eq!(
+            names(&fixture.path().join("library")),
+            ["Episode.eng.srt", "Episode.mkv"]
+        );
+        assert_eq!(std::fs::read(outside).unwrap(), b"outside");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_linked_folder_does_not_bring_a_sidecar_into_the_download() {
+        let fixture = tempfile::tempdir().unwrap();
+        let media = write(fixture.path(), "job/Show.S01E01.mkv", b"video");
+        let outside = write(fixture.path(), "elsewhere/Show.S01E01.eng.srt", b"outside");
+        std::os::unix::fs::symlink(outside.parent().unwrap(), fixture.path().join("job/Subs"))
+            .unwrap();
+        let plan = SceneSubtitlePlan::discover_client_reported(
+            &[(media.clone(), media.clone())],
+            media.parent(),
+            &[fixture.path().join("job/Subs/Show.S01E01.eng.srt")],
+            &IoControl::default(),
+        )
+        .unwrap();
+        assert!(plan.files.is_empty());
+        assert_eq!(std::fs::read(outside).unwrap(), b"outside");
+    }
+
+    #[test]
     fn only_reported_sidecars_are_read_from_the_download() {
         let fixture = tempfile::tempdir().unwrap();
         let media = write(fixture.path(), "job/Show.S01E01.mkv", b"video");
@@ -1757,6 +1871,7 @@ mod client_reported_tests {
         let destination = write(fixture.path(), "library/Episode.mkv", b"video");
         let plan = SceneSubtitlePlan::discover_client_reported(
             &[(media.clone(), media.clone())],
+            media.parent(),
             &[],
             &IoControl::default(),
         )
@@ -1780,6 +1895,7 @@ mod client_reported_tests {
         let existing = write(fixture.path(), "library/Episode.eng.srt", b"operator");
         let plan = SceneSubtitlePlan::discover_client_reported(
             &[(media.clone(), media.clone())],
+            media.parent(),
             std::slice::from_ref(&subtitle),
             &IoControl::default(),
         )
@@ -1806,7 +1922,8 @@ mod client_reported_tests {
         std::os::unix::fs::symlink(&target, &link).unwrap();
         assert!(
             SceneSubtitlePlan::discover_client_reported(
-                &[(media.clone(), media)],
+                &[(media.clone(), media.clone())],
+                media.parent(),
                 &[link],
                 &IoControl::default(),
             )
@@ -1839,6 +1956,7 @@ mod client_reported_tests {
         let control = IoControl::default();
         SceneSubtitlePlan::discover_client_reported(
             &[(media.clone(), media.clone())],
+            media.parent(),
             &sidecars,
             &control,
         )?
@@ -1914,6 +2032,7 @@ mod client_reported_tests {
         let control = IoControl::default();
         let plan = SceneSubtitlePlan::discover_client_reported(
             &[(media.clone(), media.clone())],
+            media.parent(),
             std::slice::from_ref(&subtitle),
             &control,
         )

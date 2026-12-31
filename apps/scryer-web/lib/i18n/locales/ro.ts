@@ -16369,6 +16369,10 @@ const ro: LocaleDictionary = {
     "Numărul fișierului indică un episod, dar numele său conține titlul altui episod al acestui serial. Atribuie episodul corect în importul manual.",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "Folderul de destinație s-a schimbat în timp ce fișierul era plasat, așa că fișierul nu a fost adăugat în bibliotecă. Importul se reîncearcă.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IS_LIBRARY_FILE":
+    "Clientul de descărcare a raportat un fișier care aparține deja altui titlu din bibliotecă. Nu s-a importat nimic, iar fișierul a rămas la locul lui.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IN_RECYCLE_FOLDER":
+    "Clientul de descărcare a raportat un fișier aflat într-un folder de reciclare. Nu s-a importat nimic, iar fișierul a rămas la locul lui.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Acest titlu nu are acel profil de calitate sau acesta este dezactivat pentru acest titlu.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

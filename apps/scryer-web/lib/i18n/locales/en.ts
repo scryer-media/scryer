@@ -15739,6 +15739,10 @@ const en: LocaleDictionary = {
     "The file's number points to one episode, but its name carries the title of another episode of this series. Assign the correct episode in Manual Import.",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "The destination folder changed while the file was being placed, so the file was not added to the library. The import is retried.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IS_LIBRARY_FILE":
+    "The download client reported a file that already belongs to another title in the library. Nothing was imported and the file was left in place.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IN_RECYCLE_FOLDER":
+    "The download client reported a file in a recycle folder. Nothing was imported and the file was left in place.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "This title does not have that quality profile, or it is switched off for this title.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

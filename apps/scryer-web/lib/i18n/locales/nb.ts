@@ -16074,6 +16074,10 @@ const nb: LocaleDictionary = {
     "Filens nummer peker på én episode, men navnet inneholder tittelen på en annen episode i denne serien. Tildel riktig episode i manuell import.",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "Målmappen endret seg mens filen ble plassert, så filen ble ikke lagt til i biblioteket. Importen forsøkes på nytt.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IS_LIBRARY_FILE":
+    "Nedlastingsklienten meldte en fil som allerede hører til en annen tittel i biblioteket. Ingenting ble importert, og filen ble liggende der den er.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IN_RECYCLE_FOLDER":
+    "Nedlastingsklienten meldte en fil i en papirkurvmappe. Ingenting ble importert, og filen ble liggende der den er.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Denne tittelen har ikke den kvalitetsprofilen, eller den er slått av for denne tittelen.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

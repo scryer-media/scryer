@@ -15862,6 +15862,10 @@ const cs: LocaleDictionary = {
     "Číslo souboru ukazuje na jednu epizodu, ale jeho název obsahuje název jiné epizody tohoto seriálu. Přiřaďte správnou epizodu v ručním importu.",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "Cílová složka se během umísťování souboru změnila, proto soubor nebyl přidán do knihovny. Import se zopakuje.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IS_LIBRARY_FILE":
+    "Klient pro stahování nahlásil soubor, který už v knihovně patří jinému titulu. Nic se neimportovalo a soubor zůstal na místě.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IN_RECYCLE_FOLDER":
+    "Klient pro stahování nahlásil soubor ve složce koše. Nic se neimportovalo a soubor zůstal na místě.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Tento titul tento profil kvality nemá, nebo je pro tento titul vypnutý.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

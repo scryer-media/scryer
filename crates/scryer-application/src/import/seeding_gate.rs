@@ -1014,6 +1014,22 @@ tokio::task_local! {
     /// files, so the files of one import are answered once and alike.
     static IMPORT_SOURCES_AFTER_IMPORT:
         std::cell::RefCell<Vec<(ImportSourceFateKey, ImportSourceAfterImport)>>;
+
+    /// Whether the import running on this task leaves its sources in place
+    /// whatever the import mode, because one of them lies in a library.
+    static IMPORT_SOURCES_STAY: bool;
+}
+
+/// Runs one import whose sources stay where they are: they are linked or
+/// copied, never moved and never placed themselves.
+pub(crate) async fn with_import_sources_kept<T>(
+    operation: impl std::future::Future<Output = T>,
+) -> T {
+    IMPORT_SOURCES_STAY.scope(true, operation).await
+}
+
+fn import_sources_stay() -> bool {
+    IMPORT_SOURCES_STAY.try_with(|stay| *stay).unwrap_or(false)
 }
 
 /// What the fate of a download's files is read from.
@@ -1292,7 +1308,8 @@ pub(crate) fn seed_goal_lookup_key_for_completed(
 }
 
 /// The import mode to use for a completed download, downgrading a configured
-/// `Move` to hardlink-or-copy while the torrent is still seeding.
+/// `Move` to hardlink-or-copy while the torrent is still seeding, and for an
+/// import run in [`with_import_sources_kept`].
 ///
 /// A torrent Scryer merely observes (`completed` is `None` — a manual import
 /// with no client provenance) keeps the configured mode: there is no torrent
@@ -1306,6 +1323,9 @@ pub(crate) async fn resolve_seeding_safe_import_mode(
     let configured = app.resolve_import_mode(library_id, facet).await?;
     if configured != ImportMode::Move {
         return Ok(configured);
+    }
+    if import_sources_stay() {
+        return Ok(ImportMode::HardlinkOrCopy);
     }
     let Some(completed) = completed else {
         return Ok(configured);
@@ -1344,6 +1364,9 @@ pub(crate) async fn source_after_download_import(
     facet: &MediaFacet,
     completed: Option<&CompletedDownload>,
 ) -> ImportSourceAfterImport {
+    if import_sources_stay() {
+        return ImportSourceAfterImport::Kept;
+    }
     let Some(completed) = completed else {
         return ImportSourceAfterImport::Kept;
     };
