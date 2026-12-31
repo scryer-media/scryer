@@ -3191,6 +3191,10 @@ const fi: LocaleDictionary = {
     "Tämä liitännäinen on sisäänrakennettu Scryeriin ja päivittyy sen mukana.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Tämä on mukana toimitettu liitännäinen; poista ladattu korvaava versio ennen paikallisen käännöksen lähettämistä.",
+  "error.reason.PLUGIN_PROVIDER_NAME_TAKEN":
+    "Toinen liitännäinen tai sisäänrakennettu asiakasohjelma käyttää jo tämän liitännäisen palveluntarjoajan nimeä. Poista ensin toisen liitännäisen asennus, jos haluat käyttää tätä.",
+  "error.reason.PLUGIN_UPLOAD_REPLACES_OTHER_SOURCE":
+    "Tällä tunnuksella varustettu liitännäinen on asennettu luettelosta tai repositoriosta. Lähetetty tiedosto korvaa sen ja ottaa sen tallennetut asetukset käyttöönsä.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
     "Tätä sisäänrakennettua liitännäistä ei voi palauttaa, koska mukana toimitettua määritelmää ei ole saatavilla.",
   "error.reason.PLUGIN_CANNOT_UNINSTALL_BUILT_PLUGINS":
@@ -9539,6 +9543,9 @@ const fi: LocaleDictionary = {
   "settings.pluginManualUploadConfirmCheckbox":
     "Ymmärrän, että tämä liitännäinen ajaa mukautettua koodia manifestissaan ilmoitetuin oikeuksin.",
   "settings.pluginManualUploadConfirmAction": "Asenna paikallinen liitännäinen",
+  "settings.pluginManualUploadReplaceTitle":
+    "Korvataanko asennettu liitännäinen?",
+  "settings.pluginManualUploadReplaceAction": "Korvaa liitännäinen",
   "settings.pluginManualRepoTitle": "Asennus GitHub-repositoriosta",
   "settings.pluginManualRepoHelp":
     "Asenna varmentamaton liitännäinen suoraan GitHub-liitännäisrepositoriosta, joka julkaisee Scryerin liitännäisluettelon muodossa.",

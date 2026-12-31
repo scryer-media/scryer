@@ -149,14 +149,22 @@ impl AppUseCase {
             .compatibility_blockers
             .read()
             .await
-            .keys()
-            .cloned()
+            .iter()
+            .map(|(plugin_id, blocker)| (plugin_id.clone(), blocker.clone()))
             .collect::<Vec<_>>();
+        let ownership = if blocked
+            .iter()
+            .any(|(_, blocker)| matches!(blocker, PluginBlocker::ProviderNameTaken))
+        {
+            Some(self.current_provider_ownership().await?)
+        } else {
+            None
+        };
         // Plugin types of installations whose blocker cleared. A blocked
         // plugin was left out of its provider, so clearing the blocker alone
         // would leave it unloaded until the next full reload.
         let mut recovered_plugin_types = Vec::new();
-        for id in blocked {
+        for (id, blocker) in blocked {
             let installation = self
                 .services
                 .customization
@@ -165,6 +173,12 @@ impl AppUseCase {
                 .await?;
             let recovered = match installation {
                 None => true,
+                Some(_) if matches!(blocker, PluginBlocker::ProviderNameTaken) => {
+                    // The reload below looks at everything else about it.
+                    ownership
+                        .as_ref()
+                        .is_some_and(|ownership| !ownership.holds(&id))
+                }
                 Some(ref installation)
                     if installation_is_host_blocked(installation)
                         || !installation_sdk_contract_is_host_compatible(installation) =>
@@ -347,6 +361,7 @@ impl AppUseCase {
                         .map(|installation| source_kind_label(installation.source_kind))
                         .or_else(|| Some(source_kind_label(PluginSourceKind::Downloaded))),
                     blocked_reason: None,
+                blocked_reason_code: None,
                     wasm_url: selected.map(|value| value.artifact.url.clone()),
                     wasm_sha256: None,
                     min_scryer_version: selected_release
@@ -416,6 +431,7 @@ impl AppUseCase {
                     .map(|installation| source_kind_label(installation.source_kind))
                     .or_else(|| Some(source_kind_label(resolved.source_kind))),
                 blocked_reason: None,
+                blocked_reason_code: None,
                 wasm_url: Some(resolved.artifact.url.clone()),
                 wasm_sha256: None,
                 min_scryer_version: resolved.release.min_scryer_version.clone(),
@@ -459,6 +475,7 @@ impl AppUseCase {
                     source_url: inst.source_url.clone(),
                     source_kind: Some(source_kind_label(inst.source_kind)),
                     blocked_reason: None,
+                blocked_reason_code: None,
                     wasm_url: None,
                     wasm_sha256: None,
                     min_scryer_version: None,
@@ -476,7 +493,11 @@ impl AppUseCase {
 
         let blockers = self.runtime.plugins.compatibility_blockers.read().await;
         for plugin in &mut result {
-            plugin.blocked_reason = blockers.get(&plugin.id).map(PluginBlocker::sentence);
+            let blocker = blockers.get(&plugin.id);
+            plugin.blocked_reason = blocker.map(PluginBlocker::sentence);
+            plugin.blocked_reason_code = blocker
+                .and_then(PluginBlocker::reason_code)
+                .map(str::to_string);
         }
         Ok(result)
     }

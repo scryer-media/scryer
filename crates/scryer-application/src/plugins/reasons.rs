@@ -49,6 +49,10 @@ crate::reason_codes! {
         ProviderTypeReservedFirstPartyCode => "PLUGIN_PROVIDER_TYPE_RESERVED_FIRST_PARTY_CODE",
         /// This is a bundled plugin; uninstall any downloaded override before uploading a local build.
         BundledPlugin => "PLUGIN_BUNDLED_PLUGIN",
+        /// Another installation, a built-in or a native client holds this plugin's provider name.
+        ProviderNameTaken => "PLUGIN_PROVIDER_NAME_TAKEN",
+        /// The uploaded file has the id of a plugin installed from the catalog or a repository.
+        UploadReplacesOtherSource => "PLUGIN_UPLOAD_REPLACES_OTHER_SOURCE",
         /// Rule pack catalog changed during download.
         RulePackCatalogChangedDuringDownload => "PLUGIN_RULE_PACK_CATALOG_CHANGED_DURING_DOWNLOAD",
         /// This plugin type is not supported for built-in preparation.

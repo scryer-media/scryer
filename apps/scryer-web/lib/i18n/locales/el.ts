@@ -3251,6 +3251,10 @@ const el: LocaleDictionary = {
     "Αυτό το πρόσθετο είναι ενσωματωμένο στο Scryer και ενημερώνεται μαζί του.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Αυτό είναι ενσωματωμένο πρόσθετο· απεγκαταστήστε κάθε ληφθείσα παράκαμψη πριν ανεβάσετε τοπική έκδοση.",
+  "error.reason.PLUGIN_PROVIDER_NAME_TAKEN":
+    "Ένα άλλο πρόσθετο ή ένας ενσωματωμένος πελάτης χρησιμοποιεί ήδη το όνομα παρόχου αυτού του προσθέτου. Απεγκαταστήστε πρώτα το άλλο πρόσθετο για να χρησιμοποιήσετε αυτό.",
+  "error.reason.PLUGIN_UPLOAD_REPLACES_OTHER_SOURCE":
+    "Ένα πρόσθετο με αυτό το ID εγκαταστάθηκε από τον κατάλογο ή από αποθετήριο. Το αρχείο που ανεβάσατε το αντικαθιστά και αναλαμβάνει τις αποθηκευμένες ρυθμίσεις του.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
     "Δεν είναι δυνατή η επαναφορά αυτού του ενσωματωμένου πρόσθετου, επειδή δεν υπάρχει διαθέσιμος ενσωματωμένος ορισμός.",
   "error.reason.PLUGIN_CANNOT_UNINSTALL_BUILT_PLUGINS":
@@ -9764,6 +9768,9 @@ const el: LocaleDictionary = {
   "settings.pluginManualUploadConfirmCheckbox":
     "Κατανοώ ότι αυτό το πρόσθετο θα εκτελεί προσαρμοσμένο κώδικα με τα δικαιώματα που δηλώνει το manifest του.",
   "settings.pluginManualUploadConfirmAction": "Εγκατάσταση τοπικού πρόσθετου",
+  "settings.pluginManualUploadReplaceTitle":
+    "Αντικατάσταση του εγκατεστημένου πρόσθετου;",
+  "settings.pluginManualUploadReplaceAction": "Αντικατάσταση πρόσθετου",
   "settings.pluginManualRepoTitle": "Εγκατάσταση από αποθετήριο GitHub",
   "settings.pluginManualRepoHelp":
     "Εγκαταστήστε ένα μη επαληθευμένο πρόσθετο απευθείας από αποθετήριο πρόσθετων GitHub που δημοσιεύει τη μορφή καταλόγου πρόσθετων του Scryer.",

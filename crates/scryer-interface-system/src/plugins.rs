@@ -168,6 +168,7 @@ impl PluginMutations {
                 &input.file_name,
                 &input.wasm_base64,
                 input.acknowledge_risk,
+                input.replace_other_source,
             )
             .await
             .map_err(to_gql_error)?;

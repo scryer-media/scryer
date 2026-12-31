@@ -3151,6 +3151,10 @@ const tr: LocaleDictionary = {
     "Bu eklenti Scryer'da yerleşiktir ve onunla birlikte güncellenir.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Bu, birlikte gelen bir eklenti; yerel bir derlemeyi yüklemeden önce indirilmiş geçersiz kılmaları kaldırın.",
+  "error.reason.PLUGIN_PROVIDER_NAME_TAKEN":
+    "Başka bir eklenti veya yerleşik bir istemci bu eklentinin sağlayıcı adını zaten kullanıyor. Bunu kullanmak için önce diğer eklentiyi kaldırın.",
+  "error.reason.PLUGIN_UPLOAD_REPLACES_OTHER_SOURCE":
+    "Bu kimliğe sahip bir eklenti katalogdan veya bir depodan yüklenmiş. Yüklediğiniz dosya onun yerine geçer ve kayıtlı ayarlarını devralır.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
     "Birlikte gelen bir tanım olmadığı için bu yerleşik eklenti geri döndürülemez.",
   "error.reason.PLUGIN_CANNOT_UNINSTALL_BUILT_PLUGINS":
@@ -9406,6 +9410,8 @@ const tr: LocaleDictionary = {
   "settings.pluginManualUploadConfirmCheckbox":
     "Bu eklentinin, bildiriminde belirtilen izinlerle özel kod çalıştıracağını anlıyorum.",
   "settings.pluginManualUploadConfirmAction": "Yerel eklentiyi yükle",
+  "settings.pluginManualUploadReplaceTitle": "Yüklü eklenti değiştirilsin mi?",
+  "settings.pluginManualUploadReplaceAction": "Eklentiyi değiştir",
   "settings.pluginManualRepoTitle": "GitHub deposundan yükleme",
   "settings.pluginManualRepoHelp":
     "Scryer eklenti kataloğu biçimini yayımlayan bir GitHub eklenti deposundan doğrudan doğrulanmamış bir eklenti yükleyin.",

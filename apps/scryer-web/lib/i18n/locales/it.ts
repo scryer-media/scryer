@@ -2670,6 +2670,10 @@ const it: LocaleDictionary = {
     "Questo plugin è integrato in Scryer e viene aggiornato insieme ad esso.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Questo è un plugin incluso; disinstalla eventuali versioni scaricate che lo sostituiscono prima di caricare una build locale.",
+  "error.reason.PLUGIN_PROVIDER_NAME_TAKEN":
+    "Un altro plugin o un client integrato usa già il nome del provider di questo plugin. Per usare questo, disinstalla prima l'altro plugin.",
+  "error.reason.PLUGIN_UPLOAD_REPLACES_OTHER_SOURCE":
+    "Un plugin con questo ID è stato installato dal catalogo o da un repository. Il file caricato lo sostituisce e ne eredita le impostazioni salvate.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
     "Impossibile ripristinare questo plugin integrato perché non è disponibile alcuna definizione inclusa.",
   "error.reason.PLUGIN_CANNOT_UNINSTALL_BUILT_PLUGINS":
@@ -5414,6 +5418,8 @@ const it: LocaleDictionary = {
   "settings.pluginManualUploadConfirmCheckbox":
     "Sono consapevole che questo plugin eseguirà codice personalizzato con i permessi dichiarati nel suo manifest.",
   "settings.pluginManualUploadConfirmAction": "Installa plugin locale",
+  "settings.pluginManualUploadReplaceTitle": "Sostituire il plugin installato?",
+  "settings.pluginManualUploadReplaceAction": "Sostituisci plugin",
   "settings.pluginManualRepoTitle": "Installazione da repository GitHub",
   "settings.pluginManualRepoHelp":
     "Installa un plugin non verificato direttamente da un repository GitHub di plugin che pubblica il formato del catalogo plugin di Scryer.",

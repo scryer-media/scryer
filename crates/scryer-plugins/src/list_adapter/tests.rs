@@ -98,6 +98,25 @@ fn a_runtime_plugin_is_found_by_type_and_alias() {
 }
 
 #[test]
+fn an_update_reports_a_name_another_list_plugin_holds() {
+    let provider = DynamicListPluginProvider::new(WasmListPluginProvider::empty());
+    provider
+        .upsert_runtime_plugin(runtime_plugin(feed_descriptor()))
+        .unwrap();
+    let mut other = feed_descriptor();
+    other.id = "fixture-other".to_string();
+    provider
+        .upsert_runtime_plugin(runtime_plugin(other))
+        .unwrap_err();
+    let held = provider
+        .descriptors()
+        .into_iter()
+        .map(|descriptor| descriptor.id)
+        .collect::<Vec<_>>();
+    assert_eq!(held, ["fixture-lists"]);
+}
+
+#[test]
 fn host_oauth_client_id_reaches_plugins_without_editable_config_fields() {
     let provider = WasmListPluginProvider::empty().with_runtime_plugin(runtime_plugin(descriptor(
         serde_json::json!({

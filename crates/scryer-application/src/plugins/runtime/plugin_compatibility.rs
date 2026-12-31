@@ -6,6 +6,9 @@ pub enum PluginBlocker {
     /// The compatibility check refused the installation. The typed cause keeps
     /// its own reason code.
     Incompatible(Arc<AppError>),
+    /// Another installation, a built-in or a native client holds the plugin's
+    /// provider name.
+    ProviderNameTaken,
 }
 
 impl PluginBlocker {
@@ -14,6 +17,37 @@ impl PluginBlocker {
         match self {
             Self::SettingsRequired => "plugin settings require configuration".to_string(),
             Self::Incompatible(error) => error.to_string(),
+            Self::ProviderNameTaken => {
+                "the provider name of this plugin belongs to another installed plugin or to a client built into Scryer".to_string()
+            }
+        }
+    }
+
+    /// The stable code of the condition, where it has one.
+    pub fn reason_code(&self) -> Option<&'static str> {
+        match self {
+            Self::SettingsRequired => None,
+            Self::Incompatible(error) => error.validation_reason(),
+            Self::ProviderNameTaken => Some(crate::PluginReason::ProviderNameTaken.code()),
+        }
+    }
+
+    /// Whether every reload works this blocker out again from what is
+    /// installed, so that the last answer is dropped first.
+    fn is_recomputed_by_reload(&self) -> bool {
+        match self {
+            Self::SettingsRequired | Self::ProviderNameTaken => true,
+            Self::Incompatible(_) => false,
+        }
+    }
+
+    /// Whether this blocker says anything about the provider the plugin
+    /// names. A plugin kept off a name another one holds says nothing about
+    /// that one.
+    fn concerns_provider(&self) -> bool {
+        match self {
+            Self::SettingsRequired | Self::Incompatible(_) => true,
+            Self::ProviderNameTaken => false,
         }
     }
 }
@@ -350,7 +384,10 @@ impl AppUseCase {
             .compatibility_blockers
             .read()
             .await
-            .clone();
+            .iter()
+            .filter(|(_, blocker)| blocker.concerns_provider())
+            .map(|(plugin_id, blocker)| (plugin_id.clone(), blocker.clone()))
+            .collect::<HashMap<_, _>>();
         if blockers.is_empty() {
             return None;
         }
@@ -365,8 +402,8 @@ impl AppUseCase {
             .await
             .ok()?
             .iter()
-            .find(|installation| normalize_provider_key(&installation.provider_type) == key)
-            .and_then(|installation| blockers.get(&installation.plugin_id).cloned())
+            .filter(|installation| normalize_provider_key(&installation.provider_type) == key)
+            .find_map(|installation| blockers.get(&installation.plugin_id).cloned())
     }
 
     /// [`Self::plugin_blocker_for_provider`] for each provider in
@@ -381,7 +418,10 @@ impl AppUseCase {
             .compatibility_blockers
             .read()
             .await
-            .clone();
+            .iter()
+            .filter(|(_, blocker)| blocker.concerns_provider())
+            .map(|(plugin_id, blocker)| (plugin_id.clone(), blocker.clone()))
+            .collect::<HashMap<_, _>>();
         if blockers.is_empty() {
             return vec![None; provider_types.len()];
         }
@@ -408,11 +448,15 @@ impl AppUseCase {
                     .as_ref()
                     .and_then(Option::as_ref)
                     .and_then(|installations| {
-                        installations.iter().find(|installation| {
-                            normalize_provider_key(&installation.provider_type) == key
-                        })
-                    })
-                    .and_then(|installation| blockers.get(&installation.plugin_id).cloned()),
+                        installations
+                            .iter()
+                            .filter(|installation| {
+                                normalize_provider_key(&installation.provider_type) == key
+                            })
+                            .find_map(|installation| {
+                                blockers.get(&installation.plugin_id).cloned()
+                            })
+                    }),
             );
         }
         found

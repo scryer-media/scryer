@@ -1153,6 +1153,8 @@ pub mod plugins {
         crate::PluginReason::ManualPluginUploadPayloadInvalid.code(),
         crate::PluginReason::ProviderTypeReservedFirstPartyCode.code(),
         crate::PluginReason::BundledPlugin.code(),
+        crate::PluginReason::ProviderNameTaken.code(),
+        crate::PluginReason::UploadReplacesOtherSource.code(),
         crate::PluginReason::RulePackCatalogChangedDuringDownload.code(),
         crate::PluginReason::TypeBuiltPreparationUnsupported.code(),
         crate::PluginReason::TypeBuiltRestoreUnsupported.code(),

@@ -3231,6 +3231,10 @@ const pl: LocaleDictionary = {
     "Ta wtyczka jest wbudowana w Scryer i jest aktualizowana razem z nim.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "To jest wtyczka dołączona; przed przesłaniem lokalnej kompilacji odinstaluj pobrane nadpisanie.",
+  "error.reason.PLUGIN_PROVIDER_NAME_TAKEN":
+    "Inna wtyczka lub wbudowany klient używa już nazwy dostawcy tej wtyczki. Aby używać tej, najpierw odinstaluj tamtą.",
+  "error.reason.PLUGIN_UPLOAD_REPLACES_OTHER_SOURCE":
+    "Wtyczka o tym identyfikatorze została zainstalowana z katalogu lub repozytorium. Przesłany plik zastąpi ją i przejmie jej zapisane ustawienia.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
     "Nie można przywrócić tej wbudowanej wtyczki, ponieważ brak dołączonej definicji.",
   "error.reason.PLUGIN_CANNOT_UNINSTALL_BUILT_PLUGINS":
@@ -9656,6 +9660,8 @@ const pl: LocaleDictionary = {
   "settings.pluginManualUploadConfirmCheckbox":
     "Rozumiem, że ta wtyczka uruchomi własny kod z uprawnieniami zadeklarowanymi w jej manifeście.",
   "settings.pluginManualUploadConfirmAction": "Zainstaluj lokalną wtyczkę",
+  "settings.pluginManualUploadReplaceTitle": "Zastąpić zainstalowaną wtyczkę?",
+  "settings.pluginManualUploadReplaceAction": "Zastąp wtyczkę",
   "settings.pluginManualRepoTitle": "Instalacja z repozytorium GitHub",
   "settings.pluginManualRepoHelp":
     "Zainstaluj niezweryfikowaną wtyczkę bezpośrednio z repozytorium wtyczek GitHub, które publikuje katalog wtyczek w formacie Scryera.",

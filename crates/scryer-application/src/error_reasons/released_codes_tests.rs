@@ -804,6 +804,8 @@ const RELEASED: &[(&str, &str)] = &[
     (crate::PluginReason::ManualPluginUploadPayloadInvalid.code(), "PLUGIN_MANUAL_PLUGIN_UPLOAD_PAYLOAD_INVALID"),
     (crate::PluginReason::ProviderTypeReservedFirstPartyCode.code(), "PLUGIN_PROVIDER_TYPE_RESERVED_FIRST_PARTY_CODE"),
     (crate::PluginReason::BundledPlugin.code(), "PLUGIN_BUNDLED_PLUGIN"),
+    (crate::PluginReason::ProviderNameTaken.code(), "PLUGIN_PROVIDER_NAME_TAKEN"),
+    (crate::PluginReason::UploadReplacesOtherSource.code(), "PLUGIN_UPLOAD_REPLACES_OTHER_SOURCE"),
     (crate::PluginReason::RulePackCatalogChangedDuringDownload.code(), "PLUGIN_RULE_PACK_CATALOG_CHANGED_DURING_DOWNLOAD"),
     (crate::PluginReason::TypeBuiltPreparationUnsupported.code(), "PLUGIN_TYPE_BUILT_PREPARATION_UNSUPPORTED"),
     (crate::PluginReason::TypeBuiltRestoreUnsupported.code(), "PLUGIN_TYPE_BUILT_RESTORE_UNSUPPORTED"),

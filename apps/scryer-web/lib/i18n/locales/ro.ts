@@ -3240,6 +3240,10 @@ const ro: LocaleDictionary = {
     "Acest plugin este încorporat în Scryer și se actualizează odată cu acesta.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Acesta este un plugin inclus; dezinstalați orice înlocuire descărcată înainte de a încărca o versiune locală.",
+  "error.reason.PLUGIN_PROVIDER_NAME_TAKEN":
+    "Alt plugin sau un client integrat folosește deja numele de furnizor al acestui plugin. Dezinstalați mai întâi celălalt plugin pentru a-l folosi pe acesta.",
+  "error.reason.PLUGIN_UPLOAD_REPLACES_OTHER_SOURCE":
+    "Un plugin cu acest ID a fost instalat din catalog sau dintr-un depozit. Fișierul încărcat îl înlocuiește și îi preia setările salvate.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
     "Acest plugin încorporat nu poate fi readus la starea inițială, deoarece nu este disponibilă nicio definiție inclusă.",
   "error.reason.PLUGIN_CANNOT_UNINSTALL_BUILT_PLUGINS":
@@ -9740,6 +9744,8 @@ const ro: LocaleDictionary = {
   "settings.pluginManualUploadConfirmCheckbox":
     "Înțeleg că acest plugin va rula cod personalizat cu permisiunile declarate în manifestul său.",
   "settings.pluginManualUploadConfirmAction": "Instalează pluginul local",
+  "settings.pluginManualUploadReplaceTitle": "Înlocuiți pluginul instalat?",
+  "settings.pluginManualUploadReplaceAction": "Înlocuiește pluginul",
   "settings.pluginManualRepoTitle": "Instalare din depozit GitHub",
   "settings.pluginManualRepoHelp":
     "Instalați un plugin neverificat direct dintr-un depozit GitHub de pluginuri care publică formatul de catalog de pluginuri Scryer.",

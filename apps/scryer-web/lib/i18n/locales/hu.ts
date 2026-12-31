@@ -3214,6 +3214,10 @@ const hu: LocaleDictionary = {
     "Ez a bővítmény be van építve a Scryerbe, és azzal együtt frissül.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Ez egy beépített bővítmény; helyi build feltöltése előtt távolítsa el a letöltött felülírást.",
+  "error.reason.PLUGIN_PROVIDER_NAME_TAKEN":
+    "Egy másik bővítmény vagy egy beépített kliens már használja ennek a bővítménynek a szolgáltatónevét. Ennek használatához előbb távolítsa el a másik bővítményt.",
+  "error.reason.PLUGIN_UPLOAD_REPLACES_OTHER_SOURCE":
+    "Ezzel az azonosítóval már telepítve van egy bővítmény a katalógusból vagy egy tárolóból. A feltöltött fájl lecseréli, és átveszi a mentett beállításait.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
     "Ez a beépített bővítmény nem állítható vissza, mert nem érhető el hozzá beépített definíció.",
   "error.reason.PLUGIN_CANNOT_UNINSTALL_BUILT_PLUGINS":
@@ -9603,6 +9607,9 @@ const hu: LocaleDictionary = {
   "settings.pluginManualUploadConfirmCheckbox":
     "Tudomásul veszem, hogy ez a bővítmény egyéni kódot futtat a jegyzékfájljában megadott jogosultságokkal.",
   "settings.pluginManualUploadConfirmAction": "Helyi bővítmény telepítése",
+  "settings.pluginManualUploadReplaceTitle":
+    "Lecseréli a telepített bővítményt?",
+  "settings.pluginManualUploadReplaceAction": "Bővítmény cseréje",
   "settings.pluginManualRepoTitle": "Telepítés GitHub-tárolóból",
   "settings.pluginManualRepoHelp":
     "Nem ellenőrzött bővítmény telepítése közvetlenül egy olyan GitHub-bővítménytárolóból, amely a Scryer bővítménykatalógus-formátumában publikál.",

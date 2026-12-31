@@ -3188,6 +3188,10 @@ const sr: LocaleDictionary = {
     "Овај додатак је уграђен у Scryer и ажурира се заједно са њим.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Ово је уграђени додатак; деинсталирајте преузету замену пре отпремања локалне верзије.",
+  "error.reason.PLUGIN_PROVIDER_NAME_TAKEN":
+    "Други додатак или уграђени клијент већ користи назив добављача овог додатка. Да бисте користили овај, прво деинсталирајте други додатак.",
+  "error.reason.PLUGIN_UPLOAD_REPLACES_OTHER_SOURCE":
+    "Додатак са овим ID-јем инсталиран је из каталога или репозиторијума. Отпремљена датотека га замењује и преузима његова сачувана подешавања.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
     "Овај уграђени додатак не може да се врати јер уграђена дефиниција није доступна.",
   "error.reason.PLUGIN_CANNOT_UNINSTALL_BUILT_PLUGINS":
@@ -9557,6 +9561,8 @@ const sr: LocaleDictionary = {
   "settings.pluginManualUploadConfirmCheckbox":
     "Разумем да ће овај додатак покретати прилагођени код са дозволама наведеним у његовом манифесту.",
   "settings.pluginManualUploadConfirmAction": "Инсталирај локални додатак",
+  "settings.pluginManualUploadReplaceTitle": "Заменити инсталирани додатак?",
+  "settings.pluginManualUploadReplaceAction": "Замени додатак",
   "settings.pluginManualRepoTitle": "Инсталирање из GitHub репозиторијума",
   "settings.pluginManualRepoHelp":
     "Инсталирајте непроверени додатак директно из GitHub репозиторијума додатака који објављује каталог у Scryer формату.",

@@ -2679,6 +2679,10 @@ const ja: LocaleDictionary = {
     "このプラグインは Scryer に組み込まれており、Scryer と一緒に更新されます。",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "これは同梱プラグインです。ローカルビルドをアップロードする前に、ダウンロードした上書き版をアンインストールしてください。",
+  "error.reason.PLUGIN_PROVIDER_NAME_TAKEN":
+    "このプラグインのプロバイダー名は、別のプラグインまたは組み込みクライアントがすでに使用しています。このプラグインを使うには、先にもう一方をアンインストールしてください。",
+  "error.reason.PLUGIN_UPLOAD_REPLACES_OTHER_SOURCE":
+    "この ID のプラグインは、カタログまたはリポジトリからインストールされています。アップロードしたファイルがそれを置き換え、保存済みの設定を引き継ぎます。",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
     "同梱の定義がないため、この組み込みプラグインを元に戻せません。",
   "error.reason.PLUGIN_CANNOT_UNINSTALL_BUILT_PLUGINS":
@@ -5417,6 +5421,9 @@ const ja: LocaleDictionary = {
     "このプラグインが、マニフェストで宣言された権限でカスタムコードを実行することを理解しました。",
   "settings.pluginManualUploadConfirmAction":
     "ローカルプラグインをインストール",
+  "settings.pluginManualUploadReplaceTitle":
+    "インストール済みのプラグインを置き換えますか？",
+  "settings.pluginManualUploadReplaceAction": "プラグインを置き換える",
   "settings.pluginManualRepoTitle": "GitHub リポジトリからインストール",
   "settings.pluginManualRepoHelp":
     "Scryer のプラグインカタログ形式を公開している GitHub のプラグインリポジトリから、未検証のプラグインを直接インストールします。",

@@ -29,9 +29,10 @@ use tracing::{info, warn};
 
 use crate::held_payload_contract::check_held_payload_contract;
 use crate::loader::{
-    LoadedPlugin, LoadedPluginRecord, PluginLoadSource, allowed_hosts_for_descriptor,
-    insert_loaded_plugin, load_from_bytes, operator_egress_policy_for_descriptor,
-    remove_loaded_plugin, resolve_loaded_plugin, validate_descriptor_for_type,
+    ExistingPlugin, LoadedPlugin, LoadedPluginRecord, PluginLoadSource,
+    allowed_hosts_for_descriptor, insert_loaded_plugin, load_from_bytes,
+    operator_egress_policy_for_descriptor, register_loaded_plugin, remove_loaded_plugin,
+    resolve_loaded_plugin, validate_descriptor_for_type,
 };
 use crate::runtime_backing::{PluginInstanceSpec, PluginRuntimeBacking};
 use crate::wasmtime_host::held_payload::HeldPayloads;
@@ -394,8 +395,7 @@ impl WasmListPluginProvider {
                     version = record.loaded().descriptor.version.as_str(),
                     "registered external list provider plugin"
                 );
-                let _ =
-                    insert_loaded_plugin(&mut self.plugins, &mut self.aliases, record, true, true);
+                register_loaded_plugin(&mut self.plugins, &mut self.aliases, record);
             }
             Err(error) => warn!(error = %error, "failed to load external list provider plugin"),
         }
@@ -405,8 +405,7 @@ impl WasmListPluginProvider {
     pub fn with_runtime_plugin(mut self, plugin: RuntimePluginLoad) -> Self {
         match Self::prepare_runtime_plugin_record(plugin) {
             Ok(record) => {
-                let _ =
-                    insert_loaded_plugin(&mut self.plugins, &mut self.aliases, record, true, true);
+                register_loaded_plugin(&mut self.plugins, &mut self.aliases, record);
             }
             Err(error) => warn!(error = %error, "failed to load runtime list provider plugin"),
         }
@@ -603,8 +602,20 @@ impl ListPluginProvider for DynamicListPluginProvider {
     }
 
     fn upsert_runtime_plugin(&self, plugin: RuntimePluginLoad) -> Result<(), String> {
-        self.replace_with(|current| current.with_runtime_plugin(plugin));
-        Ok(())
+        let record = WasmListPluginProvider::prepare_runtime_plugin_record(plugin)?;
+        let mut guard = self
+            .inner
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let provider = &mut *guard;
+        insert_loaded_plugin(
+            &mut provider.plugins,
+            &mut provider.aliases,
+            record,
+            ExistingPlugin::Replace,
+        )
+        .map(|_| ())
+        .map_err(|error| error.to_string())
     }
 
     fn remove_runtime_plugin(&self, provider_type: &str) -> Result<(), String> {

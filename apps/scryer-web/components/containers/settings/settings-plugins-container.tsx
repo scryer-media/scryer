@@ -1,4 +1,7 @@
-import { userFacingGraphQlErrorMessage } from "../../../lib/graphql/error-message.ts";
+import {
+  hasGraphQlErrorReason,
+  userFacingGraphQlErrorMessage,
+} from "../../../lib/graphql/error-message.ts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -156,6 +159,7 @@ export function SettingsPluginsContainer() {
   const [manualBusy, setManualBusy] = useState(false);
   const [manualPluginFile, setManualPluginFile] = useState<File | null>(null);
   const [pendingManualUpload, setPendingManualUpload] = useState(false);
+  const [pendingUploadReplace, setPendingUploadReplace] = useState(false);
   const [manualUploadRiskAccepted, setManualUploadRiskAccepted] =
     useState(false);
   const [showManualInstall, setShowManualInstall] = useState(false);
@@ -734,52 +738,72 @@ export function SettingsPluginsContainer() {
     });
   }, [manualPluginFile]);
 
-  const installUploadedPlugin = useCallback(async () => {
-    if (!manualPluginFile) {
-      return;
-    }
-    setManualBusy(true);
-    try {
-      const wasmBase64 = await readFileAsBase64(manualPluginFile);
-      const { data, error } = await client
-        .mutation(installUploadedPluginMutation, {
-          input: {
-            fileName: manualPluginFile.name,
-            wasmBase64,
-            acknowledgeRisk: true,
-          },
-        })
-        .toPromise();
-      if (error) throw error;
-      const installation = data?.installUploadedPlugin;
-      if (!installation) {
-        throw new Error("manual plugin upload did not return an installation");
+  const installUploadedPlugin = useCallback(
+    async (replaceOtherSource: boolean) => {
+      if (!manualPluginFile) {
+        return;
       }
+      setManualBusy(true);
+      try {
+        const wasmBase64 = await readFileAsBase64(manualPluginFile);
+        const { data, error } = await client
+          .mutation(installUploadedPluginMutation, {
+            input: {
+              fileName: manualPluginFile.name,
+              wasmBase64,
+              acknowledgeRisk: true,
+              replaceOtherSource,
+            },
+          })
+          .toPromise();
+        if (error) throw error;
+        const installation = data?.installUploadedPlugin;
+        if (!installation) {
+          throw new Error(
+            "manual plugin upload did not return an installation",
+          );
+        }
 
-      setGlobalStatus(t("status.pluginInstalled", { name: installation.name }));
-      setManualPluginFile(null);
-      setManualPreview(null);
-      setManualRepoUrl("");
-      setPendingManualUpload(false);
-      setManualUploadRiskAccepted(false);
-      setShowManualInstall(false);
-      setPluginErrors((current) => {
-        const next = { ...current };
-        delete next.__manualUpload;
-        return next;
-      });
-      await refreshPlugins();
-      dispatchNavigationBadgesRefresh();
-    } catch (error) {
-      const message =
-        extractPluginMutationErrorMessage(error, t) ??
-        t("status.failedToUpdate");
-      setPluginErrors((current) => ({ ...current, __manualUpload: message }));
-      setGlobalStatus(message, { level: "ERROR" });
-    } finally {
-      setManualBusy(false);
-    }
-  }, [client, manualPluginFile, refreshPlugins, setGlobalStatus, t]);
+        setGlobalStatus(
+          t("status.pluginInstalled", { name: installation.name }),
+        );
+        setManualPluginFile(null);
+        setManualPreview(null);
+        setManualRepoUrl("");
+        setPendingManualUpload(false);
+        setPendingUploadReplace(false);
+        setManualUploadRiskAccepted(false);
+        setShowManualInstall(false);
+        setPluginErrors((current) => {
+          const next = { ...current };
+          delete next.__manualUpload;
+          return next;
+        });
+        await refreshPlugins();
+        dispatchNavigationBadgesRefresh();
+      } catch (error) {
+        if (
+          hasGraphQlErrorReason(
+            error,
+            "PLUGIN_UPLOAD_REPLACES_OTHER_SOURCE",
+            "VALIDATION_ERROR",
+          )
+        ) {
+          setPendingManualUpload(false);
+          setPendingUploadReplace(true);
+          return;
+        }
+        const message =
+          extractPluginMutationErrorMessage(error, t) ??
+          t("status.failedToUpdate");
+        setPluginErrors((current) => ({ ...current, __manualUpload: message }));
+        setGlobalStatus(message, { level: "ERROR" });
+      } finally {
+        setManualBusy(false);
+      }
+    },
+    [client, manualPluginFile, refreshPlugins, setGlobalStatus, t],
+  );
 
   const installManualPlugin = async () => {
     const preview = manualPreview;
@@ -997,7 +1021,7 @@ export function SettingsPluginsContainer() {
         cancelButtonId="settings-plugins-manual-upload-confirm-cancel"
         isBusy={manualBusy}
         confirmDisabled={!manualUploadRiskAccepted}
-        onConfirm={installUploadedPlugin}
+        onConfirm={() => installUploadedPlugin(false)}
         onCancel={() => {
           setPendingManualUpload(false);
           setManualUploadRiskAccepted(false);
@@ -1017,6 +1041,19 @@ export function SettingsPluginsContainer() {
           <span>{t("settings.pluginManualUploadConfirmCheckbox")}</span>
         </label>
       </ConfirmDialog>
+      <ConfirmDialog
+        open={pendingUploadReplace}
+        title={t("settings.pluginManualUploadReplaceTitle")}
+        description={t("error.reason.PLUGIN_UPLOAD_REPLACES_OTHER_SOURCE")}
+        confirmLabel={t("settings.pluginManualUploadReplaceAction")}
+        cancelLabel={t("label.cancel")}
+        contentId="settings-plugins-manual-upload-replace"
+        confirmButtonId="settings-plugins-manual-upload-replace-action"
+        cancelButtonId="settings-plugins-manual-upload-replace-cancel"
+        isBusy={manualBusy}
+        onConfirm={() => installUploadedPlugin(true)}
+        onCancel={() => setPendingUploadReplace(false)}
+      />
     </>
   );
 }

@@ -19,6 +19,8 @@ pub struct RegistryPlugin {
     pub source_url: Option<String>,
     pub source_kind: Option<String>,
     pub blocked_reason: Option<String>,
+    /// Stable code of `blocked_reason`, where the condition has one.
+    pub blocked_reason_code: Option<String>,
     pub wasm_url: Option<String>,
     pub wasm_sha256: Option<String>,
     pub min_scryer_version: Option<String>,

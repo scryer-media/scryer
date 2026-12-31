@@ -80,6 +80,17 @@ async fn decode_uploaded_plugin_wasm(
     .await
 }
 
+/// Whether an installation came from a file the operator uploaded. A
+/// repository install is manual too, and records its repository.
+fn installation_is_local_upload(installation: &PluginInstallation) -> bool {
+    match installation.source_kind {
+        PluginSourceKind::Manual => installation.source_repo.is_none(),
+        PluginSourceKind::Bundled
+        | PluginSourceKind::Downloaded
+        | PluginSourceKind::Community => false,
+    }
+}
+
 impl AppUseCase {
     async fn upsert_manual_plugin_catalog_source(
         &self,
@@ -201,6 +212,7 @@ impl AppUseCase {
                 source_url: Some(resolved.artifact.url.clone()),
                 source_kind: Some(source_kind_label(PluginSourceKind::Manual)),
                 blocked_reason: None,
+                blocked_reason_code: None,
                 wasm_url: Some(resolved.artifact.url.clone()),
                 wasm_sha256: None,
                 min_scryer_version: None,
@@ -225,12 +237,18 @@ impl AppUseCase {
     }
 }
 impl AppUseCase {
+    /// Install a plugin file the operator uploads.
+    ///
+    /// A file with the id of a plugin that came from the catalog or a
+    /// repository replaces it and keeps its settings, so that needs
+    /// `replace_other_source`.
     pub async fn install_uploaded_plugin(
         &self,
         actor: &User,
         file_name: &str,
         wasm_base64: &str,
         acknowledge_risk: bool,
+        replace_other_source: bool,
     ) -> AppResult<PluginInstallation> {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageSystemSettings)
             .await?;
@@ -298,6 +316,25 @@ impl AppUseCase {
                 "plugin '{}' is a bundled plugin; uninstall any downloaded override before uploading a local build",
                 plugin_id
             )));
+        }
+        self.ensure_provider_name_available(
+            &plugin_id,
+            descriptor.plugin_type(),
+            descriptor.provider_type(),
+            PluginSourceKind::Manual,
+        )
+        .await?;
+        if !replace_other_source
+            && existing
+                .as_ref()
+                .is_some_and(|installation| !installation_is_local_upload(installation))
+        {
+            return Err(AppError::validation_refused(
+                crate::PluginReason::UploadReplacesOtherSource,
+                format!(
+                    "plugin '{plugin_id}' was installed from the catalog or a repository; confirm to replace it with the uploaded file"
+                ),
+            ));
         }
 
         let compressed_wasm_bytes =

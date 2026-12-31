@@ -2658,6 +2658,10 @@ const nl: LocaleDictionary = {
     "Deze plugin is ingebouwd in Scryer en wordt samen met Scryer bijgewerkt.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Dit is een meegeleverde plugin; verwijder een eventuele gedownloade vervanging voordat je een lokale build uploadt.",
+  "error.reason.PLUGIN_PROVIDER_NAME_TAKEN":
+    "Een andere plugin of een ingebouwde client gebruikt de providernaam van deze plugin al. Verwijder eerst de andere plugin om deze te gebruiken.",
+  "error.reason.PLUGIN_UPLOAD_REPLACES_OTHER_SOURCE":
+    "Er is een plugin met deze ID geïnstalleerd vanuit de catalogus of een repository. Het geüploade bestand vervangt die en neemt de opgeslagen instellingen over.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
     "Kan deze ingebouwde plugin niet terugzetten, omdat er geen meegeleverde definitie beschikbaar is.",
   "error.reason.PLUGIN_CANNOT_UNINSTALL_BUILT_PLUGINS":
@@ -9507,6 +9511,8 @@ const nl: LocaleDictionary = {
   "settings.pluginManualUploadConfirmCheckbox":
     "Ik begrijp dat deze plugin custom code uitvoert met de permissies die in het manifest staan.",
   "settings.pluginManualUploadConfirmAction": "Lokale plugin installeren",
+  "settings.pluginManualUploadReplaceTitle": "Geïnstalleerde plugin vervangen?",
+  "settings.pluginManualUploadReplaceAction": "Plugin vervangen",
   "settings.pluginManualRepoTitle": "GitHub repo installatie",
   "settings.pluginManualRepoHelp":
     "Installeer een niet-geverifieerde plugin direct vanuit een GitHub plugin repository die het Scryer plugincatalogusformaat publiceert.",

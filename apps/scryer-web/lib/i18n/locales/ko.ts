@@ -2633,6 +2633,10 @@ const ko: LocaleDictionary = {
     "이 플러그인은 Scryer에 내장되어 있으며 Scryer와 함께 업데이트됩니다.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "기본 포함 플러그인입니다. 로컬 빌드를 업로드하기 전에 다운로드한 대체 버전을 제거하세요.",
+  "error.reason.PLUGIN_PROVIDER_NAME_TAKEN":
+    "다른 플러그인이나 내장 클라이언트가 이 플러그인의 제공자 이름을 이미 사용하고 있습니다. 이 플러그인을 사용하려면 먼저 다른 플러그인을 제거하세요.",
+  "error.reason.PLUGIN_UPLOAD_REPLACES_OTHER_SOURCE":
+    "이 ID의 플러그인이 카탈로그나 저장소에서 설치되어 있습니다. 업로드한 파일이 이를 대체하고 저장된 설정을 이어받습니다.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
     "기본 포함 정의가 없어 이 내장 플러그인을 되돌릴 수 없습니다.",
   "error.reason.PLUGIN_CANNOT_UNINSTALL_BUILT_PLUGINS":
@@ -5323,6 +5327,8 @@ const ko: LocaleDictionary = {
   "settings.pluginManualUploadConfirmCheckbox":
     "이 플러그인이 매니페스트에 선언된 권한으로 사용자 지정 코드를 실행한다는 것을 이해합니다.",
   "settings.pluginManualUploadConfirmAction": "로컬 플러그인 설치",
+  "settings.pluginManualUploadReplaceTitle": "설치된 플러그인을 교체할까요?",
+  "settings.pluginManualUploadReplaceAction": "플러그인 교체",
   "settings.pluginManualRepoTitle": "GitHub 저장소에서 설치",
   "settings.pluginManualRepoHelp":
     "Scryer 플러그인 카탈로그 형식을 게시하는 GitHub 플러그인 저장소에서 검증되지 않은 플러그인을 직접 설치합니다.",

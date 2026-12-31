@@ -3191,6 +3191,10 @@ const uk: LocaleDictionary = {
     "Цей плагін вбудовано в Scryer, і він оновлюється разом із ним.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Це вбудований плагін; видаліть будь-яке завантажене перевизначення, перш ніж надсилати локальну збірку.",
+  "error.reason.PLUGIN_PROVIDER_NAME_TAKEN":
+    "Назву постачальника цього плагіна вже використовує інший плагін або вбудований клієнт. Щоб користуватися цим плагіном, спершу видаліть інший.",
+  "error.reason.PLUGIN_UPLOAD_REPLACES_OTHER_SOURCE":
+    "Плагін із цим ID було встановлено з каталогу або репозиторію. Завантажений файл замінить його й перебере його збережені налаштування.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
     "Неможливо повернути цей вбудований плагін, бо вбудоване визначення недоступне.",
   "error.reason.PLUGIN_CANNOT_UNINSTALL_BUILT_PLUGINS":
@@ -9567,6 +9571,8 @@ const uk: LocaleDictionary = {
   "settings.pluginManualUploadConfirmCheckbox":
     "Я розумію, що цей плагін виконуватиме власний код із дозволами, оголошеними в його маніфесті.",
   "settings.pluginManualUploadConfirmAction": "Встановити локальний плагін",
+  "settings.pluginManualUploadReplaceTitle": "Замінити встановлений плагін?",
+  "settings.pluginManualUploadReplaceAction": "Замінити плагін",
   "settings.pluginManualRepoTitle": "Встановлення з репозиторію GitHub",
   "settings.pluginManualRepoHelp":
     "Встановіть неперевірений плагін безпосередньо з репозиторію плагінів GitHub, що публікує каталог у форматі плагінів Scryer.",

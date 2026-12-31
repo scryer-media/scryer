@@ -398,11 +398,27 @@ impl AppUseCase {
     }
 }
 impl AppUseCase {
+    /// The catalog entry answers for the plugin: a download whose descriptor
+    /// names another provider is refused.
+    async fn ensure_catalog_provider_name_available(
+        &self,
+        resolved: &CatalogPluginResolution,
+    ) -> AppResult<()> {
+        self.ensure_provider_name_available(
+            &resolved.catalog_entry.id,
+            &resolved.catalog_entry.plugin_type,
+            &resolved.catalog_entry.provider_type,
+            resolved.source_kind,
+        )
+        .await
+    }
+
     async fn install_catalog_plugin(
         &self,
         resolved: CatalogPluginResolution,
         reporter: &PluginInstallProgressReporter,
     ) -> AppResult<PluginInstallation> {
+        self.ensure_catalog_provider_name_available(&resolved).await?;
         let prepared = self
             .prepare_catalog_plugin_install(&resolved, reporter)
             .await?;
@@ -472,6 +488,7 @@ impl AppUseCase {
             )));
         }
 
+        self.ensure_catalog_provider_name_available(&resolved).await?;
         let prepared = self
             .prepare_catalog_plugin_install(&resolved, reporter)
             .await?;
@@ -620,6 +637,7 @@ impl AppUseCase {
                 resolved.catalog_entry.id
             )));
         }
+        self.ensure_catalog_provider_name_available(&resolved).await?;
         let catalog_url = resolved.github_repo.catalog_v3_url();
         self.upsert_manual_plugin_catalog_source(
             &resolved.github_repo,

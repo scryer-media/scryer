@@ -3486,6 +3486,8 @@ const ru: LocaleDictionary = {
   "settings.pluginManualUploadConfirmCheckbox":
     "Я понимаю, что этот плагин будет выполнять пользовательский код с разрешениями, указанными в его манифесте.",
   "settings.pluginManualUploadConfirmAction": "Установить локальный плагин",
+  "settings.pluginManualUploadReplaceTitle": "Заменить установленный плагин?",
+  "settings.pluginManualUploadReplaceAction": "Заменить плагин",
   "settings.pluginManualRepoTitle": "Установка из репозитория GitHub",
   "settings.pluginManualRepoHelp":
     "Установите непроверенный плагин напрямую из репозитория GitHub, публикующего каталог плагинов в формате Scryer.",
@@ -10610,6 +10612,10 @@ const ru: LocaleDictionary = {
     "Этот плагин встроен в Scryer и обновляется вместе с ним.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Это встроенный плагин; удалите загруженную замену, прежде чем загружать локальную сборку.",
+  "error.reason.PLUGIN_PROVIDER_NAME_TAKEN":
+    "Имя провайдера этого плагина уже использует другой плагин или встроенный клиент. Чтобы использовать этот плагин, сначала удалите другой.",
+  "error.reason.PLUGIN_UPLOAD_REPLACES_OTHER_SOURCE":
+    "Плагин с этим ID был установлен из каталога или репозитория. Загруженный файл заменит его и получит его сохранённые настройки.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
     "Невозможно вернуть этот встроенный плагин: встроенное определение недоступно.",
   "error.reason.PLUGIN_CANNOT_UNINSTALL_BUILT_PLUGINS":

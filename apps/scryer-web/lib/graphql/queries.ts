@@ -4963,6 +4963,7 @@ export const pluginsQuery = `query Plugins {
     builtin
     sourceKind
     blockedReason
+    blockedReasonCode
     bytes
     isInstalled
     isEnabled
