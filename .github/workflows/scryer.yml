@@ -494,9 +494,11 @@ jobs:
     if: always()
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 5
       matrix:
-        mode: [clippy, tests]
+        # The scryer-application unit tests build one group per runner; the
+        # groups listed are the ones that hold Windows tests.
+        mode: [clippy, tests, tests-application-2, tests-application-4, tests-application-6]
     env:
       CARGO_INCREMENTAL: "0"
       CARGO_PROFILE_DEV_DEBUG: "0"
@@ -584,7 +586,7 @@ jobs:
           run-id: ${{ github.run_id }}
           digest-mismatch: error
       - uses: taiki-e/install-action@cb33e69fad06166ca28a42b2575e4dadabf62ee8 # v2
-        if: ${{ steps.scope.outputs.run == 'true' && (matrix.mode == 'tests') }}
+        if: ${{ steps.scope.outputs.run == 'true' && startsWith(matrix.mode, 'tests') }}
         with:
           tool: nextest
       - name: Run native Windows validation
