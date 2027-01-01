@@ -302,7 +302,6 @@ pub use import::archive_extraction::{
     sweep_archive_workspaces_at_startup,
 };
 pub(crate) use import::archive_extractor;
-#[cfg(feature = "runtime-archives")]
 pub use import::archive_extractor::initialize_archive_workspace_ownership;
 pub(crate) use import::checks as import_checks;
 pub(crate) use import::decide as import_decide;

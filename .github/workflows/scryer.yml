@@ -459,6 +459,12 @@ jobs:
             --keep-going \
             -- -D warnings 2>&1 | tee rust-clippy.log
 
+      # A release tag builds this tool for the WinGet submission, with warnings denied
+      # and scryer-application's runtime features off. Nothing above compiles that shape.
+      - name: Check the release tool as a tag builds it
+        if: steps.scope.outputs.run == 'true'
+        run: cargo check --locked -p xtask-release
+
       - name: Show ending disk usage
         if: ${{ steps.scope.outputs.run == 'true' && (always()) }}
         shell: bash

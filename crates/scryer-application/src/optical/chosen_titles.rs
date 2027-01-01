@@ -14,7 +14,9 @@ use std::path::{Path, PathBuf};
 
 use scryer_domain::{OpticalCopyMode, OpticalHeldCopy, OpticalTitleReason};
 use scryer_media_types::{DvdNavigationWarning, UnsupportedTitleCause};
-use scryer_transcode_link::titles::{TitleScan, TitleUnmapped};
+#[cfg(feature = "runtime-media-analysis")]
+use scryer_transcode_link::titles::TitleScan;
+use scryer_transcode_link::titles::TitleUnmapped;
 use serde::{Deserialize, Serialize};
 
 use super::{folder, refusal};
@@ -162,6 +164,7 @@ pub fn title_path(scratch: &Path, id: &str, disc_title_id: &str) -> Option<PathB
     Some(titles_folder(scratch, id)?.join(title_file(disc_title_id)))
 }
 
+#[cfg(feature = "runtime-media-analysis")]
 /// Keep a scan in the import's folder, in place of an earlier one. A folder
 /// that is gone is not made again.
 pub(super) fn store_scan_blocking(
@@ -175,6 +178,7 @@ pub(super) fn store_scan_blocking(
     write_blocking(&folder.join(SCAN_FILE), scan)
 }
 
+#[cfg(feature = "runtime-media-analysis")]
 /// The import's scan, read back.
 pub(super) fn read_scan_blocking(
     scratch: &Path,

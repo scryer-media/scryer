@@ -9,10 +9,11 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use scryer_disk::{Access, Disk, Remove, Replace};
+#[cfg(feature = "runtime-media-analysis")]
+use scryer_domain::OpticalMenuFetch;
 use scryer_domain::{
     DiscTitleId, OpticalDiscType, OpticalEarlyMiss, OpticalEarlyPreviewFault, OpticalEarlyPreviews,
     OpticalEarlyPreviewsEnd, OpticalEarlyPreviewsState, OpticalEarlyStill, OpticalEarlyStillId,
-    OpticalMenuFetch,
 };
 use scryer_transcode_link::early_previews::{
     EarlyPreview, EarlyPreviewFault, EarlyPreviewsReport, EarlyPreviewsState, MAX_PREVIEWS,
@@ -95,6 +96,7 @@ pub(super) fn failed(cause: OpticalEarlyPreviewFault) -> OpticalEarlyPreviewsEnd
     }
 }
 
+#[cfg(feature = "runtime-media-analysis")]
 /// Why no more stills came of a pass that told nothing of them, from how its
 /// work on the menu ended.
 pub(super) fn untold(menu: OpticalMenuFetch) -> OpticalEarlyPreviewsEnd {
@@ -126,6 +128,7 @@ pub(super) fn untold(menu: OpticalMenuFetch) -> OpticalEarlyPreviewsEnd {
     })
 }
 
+#[cfg(feature = "runtime-media-analysis")]
 /// What `end` says once it is known whether any still is `here`: Scryer may
 /// have kept fewer than the worker sent, or hold some of an earlier pass.
 fn as_kept(mut end: OpticalEarlyPreviewsEnd, here: bool) -> OpticalEarlyPreviewsEnd {

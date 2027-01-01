@@ -21,6 +21,7 @@ pub fn title_files(scratch: &std::path::Path, job_id: &str) -> [std::path::PathB
     [dir.join(TITLE_FILE), dir.join(TITLE_RECORD_FILE)]
 }
 
+#[cfg(feature = "runtime-media-analysis")]
 /// A stretch of a disc's clip in a file of its own.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct HeldRange {
@@ -29,6 +30,7 @@ pub(crate) struct HeldRange {
     pub(crate) file: String,
 }
 
+#[cfg(feature = "runtime-media-analysis")]
 /// Stretches of clips, found by what they hold.
 pub(crate) struct HeldRanges<'a> {
     /// By clip, its path in upper case: the stretches by where they start,
@@ -36,6 +38,7 @@ pub(crate) struct HeldRanges<'a> {
     by_clip: std::collections::HashMap<String, Vec<(usize, &'a HeldRange)>>,
 }
 
+#[cfg(feature = "runtime-media-analysis")]
 impl<'a> HeldRanges<'a> {
     pub(crate) fn new(ranges: &'a [HeldRange]) -> Self {
         let mut by_clip = std::collections::HashMap::<String, Vec<_>>::new();
@@ -376,6 +379,7 @@ impl DiscRemux {
         self.total_bytes().saturating_add(self.largest_item_bytes())
     }
 
+    #[cfg(feature = "runtime-media-analysis")]
     /// Take the files the title plays from `copy`, which a worker holds, as
     /// what its copy passes read. Gives back the first clip the copy lacks,
     /// or holds shorter than the title plays it.
@@ -420,6 +424,7 @@ impl DiscRemux {
         Ok(())
     }
 
+    #[cfg(feature = "runtime-media-analysis")]
     /// Take what the title plays from `ranges`, files of their own that each
     /// hold one stretch of a clip: every play item then names its file and
     /// where in it it starts. Gives back the first clip a play item reads

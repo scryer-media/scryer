@@ -250,6 +250,7 @@ impl AppUseCase {
             .await
     }
 
+    #[cfg(feature = "runtime-media-analysis")]
     /// The open import of the disc now in `drive`, if it has one.
     pub(super) async fn open_import_of_disc_in(
         &self,
