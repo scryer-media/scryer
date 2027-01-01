@@ -230,6 +230,12 @@ const MIGRATIONS: &[MigrationSpec] = &[
         phase: MigrationPhase::Early,
         legacy_state_key: None,
     },
+    MigrationSpec {
+        id: super::_0030_host_provider_catalog_builds::ID,
+        description: super::_0030_host_provider_catalog_builds::DESCRIPTION,
+        phase: MigrationPhase::Compatibility,
+        legacy_state_key: None,
+    },
 ];
 
 #[derive(Clone)]
@@ -452,6 +458,26 @@ impl ApplicationMigrator {
         Ok(())
     }
 
+    /// Catalog builds of built-in indexers go back to Scryer (0030), once.
+    /// A failure is tried again at the next start and does not hold this one
+    /// up: until it succeeds the catalog build simply keeps running.
+    async fn run_host_provider_catalog_builds(&mut self, app: &AppUseCase) {
+        let spec = *MIGRATIONS
+            .iter()
+            .find(|spec| spec.id == super::_0030_host_provider_catalog_builds::ID)
+            .unwrap();
+        if self.applied.contains(spec.id) {
+            return;
+        }
+        self.progress.begin_step(spec.description);
+        self.run_retryable(
+            spec,
+            super::_0030_host_provider_catalog_builds::migrate(app),
+        )
+        .await;
+        self.progress.complete_step();
+    }
+
     /// The plugin component compatibility pass (0014): journal, repair and
     /// blockers, with no provider reload. Boot loads the runtime plugins once,
     /// right after this, so they pick up its repairs and blockers.
@@ -464,6 +490,7 @@ impl ApplicationMigrator {
         &mut self,
         app: &AppUseCase,
     ) -> Result<(), String> {
+        self.run_host_provider_catalog_builds(app).await;
         let datastore = self.ledger.datastore.clone();
         let store = DatastoreCustomizationStore::new(datastore.clone());
         let spec = *MIGRATIONS
@@ -934,7 +961,7 @@ mod tests {
             .copied()
             .filter(|spec| spec.phase.blocks_startup())
             .collect::<Vec<_>>();
-        assert_eq!((blocking.len(), MIGRATIONS.len()), (15, 28));
+        assert_eq!((blocking.len(), MIGRATIONS.len()), (16, 29));
 
         for spec in &blocking[1..] {
             migrator.ledger.record(*spec, 0).await.expect("record");

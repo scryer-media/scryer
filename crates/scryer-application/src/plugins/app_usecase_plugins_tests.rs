@@ -4046,6 +4046,64 @@ async fn a_downloaded_override_of_a_native_plugin_still_accepts_an_upgrade() {
         .unwrap();
 }
 
+/// The start-up hand-over: a catalog build installed over a native provider
+/// becomes the host's own again, and keeps what identifies it to the operator.
+#[tokio::test]
+async fn a_catalog_build_of_a_native_provider_goes_back_to_the_host() {
+    let h = bootstrap_native_newznab_with_newer_catalog().await;
+    let mut catalog_build = official_catalog_installation("newznab", "1.2.3");
+    catalog_build.is_enabled = false;
+    h.plugin_repo.installations.lock().await[0] = catalog_build.clone();
+    let other_before = stored_installation(&h, "prowlarr").await;
+
+    let returned = h
+        .app
+        .return_catalog_builds_of_host_providers()
+        .await
+        .unwrap();
+
+    assert_eq!(returned, 1);
+    let after = stored_installation(&h, "newznab").await;
+    assert_eq!(after.source_kind, PluginSourceKind::Bundled);
+    assert!(after.is_builtin);
+    assert_eq!(after.id, catalog_build.id);
+    assert!(!after.is_enabled);
+    assert_eq!(after.wasm_digest, None);
+    assert_eq!(after.source_url, None);
+    // A catalog plugin the host does not run itself is not part of this.
+    let other_after = stored_installation(&h, "prowlarr").await;
+    assert_eq!(other_after.source_kind, other_before.source_kind);
+    assert_eq!(other_after.version, other_before.version);
+    assert_eq!(other_after.wasm_digest, other_before.wasm_digest);
+
+    let again = h
+        .app
+        .return_catalog_builds_of_host_providers()
+        .await
+        .unwrap();
+    assert_eq!(again, 0);
+}
+
+/// A build the operator uploaded over a native provider is their own choice.
+#[tokio::test]
+async fn an_uploaded_build_of_a_native_provider_is_left_in_place() {
+    let h = bootstrap_native_newznab_with_newer_catalog().await;
+    let mut uploaded = official_catalog_installation("newznab", "1.2.3");
+    uploaded.source_kind = PluginSourceKind::Manual;
+    h.plugin_repo.installations.lock().await[0] = uploaded.clone();
+
+    let returned = h
+        .app
+        .return_catalog_builds_of_host_providers()
+        .await
+        .unwrap();
+
+    assert_eq!(returned, 0);
+    let after = stored_installation(&h, "newznab").await;
+    assert_eq!(after.source_kind, PluginSourceKind::Manual);
+    assert_eq!(after.wasm_digest, uploaded.wasm_digest);
+}
+
 #[tokio::test]
 async fn upgrade_catalog_not_loaded() {
     let h = bootstrap_plugins(Some(MockPluginProvider::new()));

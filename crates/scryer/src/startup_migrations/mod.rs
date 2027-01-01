@@ -26,6 +26,7 @@ pub(crate) mod _0026_hidden_subsystems_existing_installs;
 pub(crate) mod _0027_media_file_audio_languages;
 pub(crate) mod _0028_media_analysis_attempt_move;
 pub(crate) mod _0029_plugin_code_cache_clear;
+pub(crate) mod _0030_host_provider_catalog_builds;
 pub(crate) mod compatibility_journal;
 pub(crate) mod runner;
 pub(crate) mod versioning;

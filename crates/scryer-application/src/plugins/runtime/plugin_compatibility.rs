@@ -136,6 +136,48 @@ impl AppUseCase {
     /// Repair one startup compatibility target, independently of routine
     /// auto-update policy. The caller journals the original row and digest.
     /// Validation completes before the store atomically replaces row + bytes.
+    /// Hand every catalog build of a provider the host runs itself back to
+    /// the host, and say how many there were.
+    ///
+    /// Such a build was installed when the provider was still a plugin and
+    /// went on running in its place. The installation keeps its id, its
+    /// enabled switch and everything saved under its provider name; only what
+    /// runs the provider changes. A build the operator uploaded or installed
+    /// from a repository is their own choice and stays.
+    ///
+    /// Nothing is reloaded here: this runs before the boot load of runtime
+    /// plugins.
+    pub async fn return_catalog_builds_of_host_providers(&self) -> AppResult<usize> {
+        let installations = self
+            .services
+            .customization
+            .plugin_installations
+            .list_plugin_installations()
+            .await?;
+        let mut returned = 0usize;
+        for installation in installations {
+            if !installation_is_catalog_official(&installation) {
+                continue;
+            }
+            let Some(reverted) = self.reverted_to_bundled(&installation)? else {
+                continue;
+            };
+            if !self
+                .bundled_plugin_descriptor(&reverted)
+                .is_some_and(|descriptor| same_plugin_identity(&installation, &descriptor))
+            {
+                continue;
+            }
+            self.services
+                .customization
+                .plugin_installations
+                .update_plugin_installation(&reverted, None)
+                .await?;
+            returned += 1;
+        }
+        Ok(returned)
+    }
+
     pub async fn repair_plugin_installation_compatibility(
         &self,
         installation: PluginInstallation,
