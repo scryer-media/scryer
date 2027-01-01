@@ -1991,9 +1991,11 @@ async fn removing_a_running_job_removes_its_progress_file_once_its_worker_stops(
     let dir = tempfile::tempdir().unwrap();
     let config = config(dir.path(), serde_json::json!({}));
     let client = client(&config);
+    // The worker writes no checkpoint of its own, so the progress file this
+    // test writes below has one writer: two would share the staging file.
     client
         .engine()
-        .set_checkpoint_cadence(1, Duration::from_hours(1));
+        .set_checkpoint_cadence(u64::MAX, Duration::from_hours(1));
     let grab = client
         .submit_download(&request(source(vec![muxed(
             &format!("{base}/media/clip.mp4"),
