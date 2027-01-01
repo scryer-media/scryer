@@ -128,7 +128,7 @@ pub(super) fn untold(menu: OpticalMenuFetch) -> OpticalEarlyPreviewsEnd {
     })
 }
 
-#[cfg(feature = "runtime-media-analysis")]
+#[cfg(any(test, feature = "runtime-media-analysis"))]
 /// What `end` says once it is known whether any still is `here`: Scryer may
 /// have kept fewer than the worker sent, or hold some of an earlier pass.
 fn as_kept(mut end: OpticalEarlyPreviewsEnd, here: bool) -> OpticalEarlyPreviewsEnd {
