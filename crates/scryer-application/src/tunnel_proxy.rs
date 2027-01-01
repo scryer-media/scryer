@@ -32,7 +32,9 @@ use std::sync::{Arc, LazyLock, Mutex};
 
 use chrono::{DateTime, Utc};
 use scryer_domain::{ProxyConfig, ProxyProviderType};
-use scryer_tunnel::{TunnelObserver, TunnelRegistry, TunnelSpec, WireGuardSpec};
+use scryer_tunnel::{
+    ConfigFault, HostFault, TunnelObserver, TunnelRegistry, TunnelSpec, WireGuardSpec,
+};
 
 pub use scryer_tunnel::{
     ED25519_ONLY_PRIVATE_KEY_MESSAGE, TunnelError, TunnelHandshake, WIREGUARD_KEY_MESSAGE,
@@ -540,7 +542,7 @@ impl TunnelHostKeyLedger {
         proxy_config_id: &str,
         updated_at: DateTime<Utc>,
         fingerprint: &str,
-    ) -> Result<(), String> {
+    ) -> Result<(), TunnelHostKeyRefusal> {
         let mut entries = self
             .entries
             .lock()
@@ -548,14 +550,13 @@ impl TunnelHostKeyLedger {
         let entry = entries
             .get_mut(proxy_config_id)
             .filter(|entry| entry.updated_at == updated_at && !entry.revoked)
-            .ok_or_else(|| {
-                "SSH tunnel configuration is stale or its trust was revoked".to_string()
-            })?;
+            .ok_or(TunnelHostKeyRefusal::StaleOrRevoked)?;
         if let Some(expected) = &entry.fingerprint {
             if expected != fingerprint {
-                return Err(format!(
-                    "SSH host key changed: pinned {expected}, server offered {fingerprint}; verify the server and reset the pinned host key if expected"
-                ));
+                return Err(TunnelHostKeyRefusal::Changed {
+                    pinned: expected.clone(),
+                    offered: fingerprint.to_string(),
+                });
             }
         } else {
             entry.fingerprint = Some(fingerprint.to_string());
@@ -720,6 +721,19 @@ fn stop_tunnel_revision(proxy_config_id: &str, updated_at: DateTime<Utc>) {
     }
 }
 
+/// Why the host key ledger refused the key a server offered.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum TunnelHostKeyRefusal {
+    /// The configuration was edited or its trust revoked since this tunnel started.
+    #[error("SSH tunnel configuration is stale or its trust was revoked")]
+    StaleOrRevoked,
+    /// The server offered a key other than the pinned one.
+    #[error(
+        "SSH host key changed: pinned {pinned}, server offered {offered}; verify the server and reset the pinned host key if expected"
+    )]
+    Changed { pinned: String, offered: String },
+}
+
 struct LedgerObserver {
     proxy_name: String,
     updated_at: DateTime<Utc>,
@@ -738,13 +752,13 @@ impl LedgerObserver {
 }
 
 impl TunnelObserver for LedgerObserver {
-    fn tunnel_dial_failed(&self, proxy_config_id: &str, message: &str) {
+    fn tunnel_dial_failed(&self, proxy_config_id: &str, error: &TunnelError) {
         // Same wording as every other proxy-hop failure, so "my proxy is down"
         // still reads differently from "this indexer is down".
         crate::challenge_solver::SolverHealthLedger::shared().record_failure(
             proxy_config_id,
             &format!(
-                "proxy {} {} {message}",
+                "proxy {} {} {error}",
                 self.proxy_name,
                 crate::transport_proxy::TRANSPORT_PROXY_EGRESS_UNREACHABLE_MARKER
             ),
@@ -762,7 +776,9 @@ impl TunnelObserver for LedgerObserver {
     ) -> Result<(), TunnelError> {
         TunnelHostKeyLedger::shared()
             .record(proxy_config_id, self.updated_at, fingerprint)
-            .map_err(TunnelError::Configuration)
+            .map_err(|refusal| {
+                TunnelError::Configuration(ConfigFault::Host(HostFault::new(refusal)))
+            })
     }
 
     fn host_key_pinned(&self, _proxy_config_id: &str, _fingerprint: &str) {
@@ -1390,7 +1406,7 @@ pub(crate) mod tests {
     #[cfg_attr(unit_test_group = "7", tokio::test)]
     async fn a_stored_mldsa_key_signs_in_to_an_ssh_tunnel() {
         use scryer_tunnel::test_support::{
-            CLIENT_MLDSA_PEM, SshServerDouble, SshServerOptions, TunnelledOrigin,
+            AuthMethod, CLIENT_MLDSA_PEM, SshServerDouble, SshServerOptions, TunnelledOrigin,
         };
         use scryer_tunnel::{SshTunnelProvider, TunnelProvider};
         let server = SshServerDouble::start(SshServerOptions {
@@ -1419,7 +1435,10 @@ pub(crate) mod tests {
                 .await
                 .expect("a tunnel signs in with an ML-DSA key"),
         );
-        assert_eq!(server.accepted_auth(), vec!["publickey", "publickey"]);
+        assert_eq!(
+            server.accepted_auth(),
+            vec![AuthMethod::PublicKey, AuthMethod::PublicKey]
+        );
         assert_eq!(
             server.forwarded_targets(),
             vec![("127.0.0.1".to_string(), origin.addr().port())]

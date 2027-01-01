@@ -59,8 +59,9 @@ const fn crc_width(algorithm: CrcAlgorithm) -> Option<u32> {
         Crc64Ecma182 | Crc64GoIso | Crc64Ms | Crc64Nvme | Crc64Redis | Crc64We | Crc64Xz => {
             Some(64)
         }
-        // Custom variants carry no catalog parameters; crc-turbo panics on them.
-        CrcCustom | Crc32Custom | Crc64Custom => None,
+        // Custom parameters are not in the catalog; crc-turbo panics on them. A
+        // variant a later crc-turbo adds is refused until it is listed above.
+        _ => None,
     }
 }
 
