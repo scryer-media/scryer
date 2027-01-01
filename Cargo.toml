@@ -112,8 +112,11 @@ blake3 = "1.8"
 # definitions are written by hand, so the derive macros are not needed.
 rmcp = { version = "3.16", default-features = false, features = ["server", "transport-streamable-http-server"] }
 
+# Every release build links with ThinLTO. Fat LTO held the whole program in
+# one module: the final compile peaked at 14 GiB on x86 and ran out of memory
+# at 30 GiB on AArch64.
 [profile.release]
-lto = "fat"
+lto = "thin"
 codegen-units = 1
 strip = true
 panic = "abort"
@@ -238,6 +241,7 @@ inherits = "release"
 opt-level = "z"
 lto = "thin"
 
+# The release profile under its older name, for commands that still ask for it.
 [profile.release-thin]
 inherits = "release"
 lto = "thin"

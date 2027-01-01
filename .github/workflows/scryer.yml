@@ -1117,8 +1117,8 @@ jobs:
             # LLVM schedules its machine outliner on every AArch64 build. It
             # only outlines minsize functions, which this profile never makes,
             # but it keeps every compiled function in memory until the end of
-            # the fat-LTO module: the final compile ran out of memory at
-            # 30 GiB here where x86 peaks at 14 GiB.
+            # its module. Under fat LTO the final compile ran out of memory at
+            # 30 GiB here where x86 peaked at 14 GiB; it stays off under ThinLTO.
             extra_rustflags: "-C llvm-args=-enable-machine-outliner=never"
     env:
       CARGO_HOME: /home/runner/.cargo
