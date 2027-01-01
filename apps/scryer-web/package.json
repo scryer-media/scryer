@@ -89,7 +89,7 @@
   "overrides": {
     "@hono/node-server": "2.2.0",
     "immutable": "5.2.1",
-    "minimatch": "11.0.22",
+    "minimatch": "11.0.33",
     "dompurify": "3.5.2"
   }
 }
