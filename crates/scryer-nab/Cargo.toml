@@ -1,6 +1,6 @@
 [package]
 name = "scryer-nab"
-version = "0.24.1"
+version = "0.24.2"
 edition.workspace = true
 description = "Newznab and Torznab protocol engine for Scryer's native indexers"
 license = "GPL-3.0-only"
