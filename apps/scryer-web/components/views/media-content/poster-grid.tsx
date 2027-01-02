@@ -1,7 +1,10 @@
 import * as React from "react";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { OverviewTitleTarget, ViewId } from "@/components/root/types";
-import { useOverviewElementScrollRestoration } from "@/lib/hooks/use-overview-window-scroll-restoration";
+import {
+  persistOverviewElementRow,
+  useOverviewElementScrollRestoration,
+} from "@/lib/hooks/use-overview-window-scroll-restoration";
 import type { TitleRecord } from "@/lib/types";
 import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
 import { TitleCard } from "@/components/title-card";
@@ -28,6 +31,11 @@ import { titleMenuContents, type TitleMenuSelection } from "./title-item-menu";
 
 /** The menu is a card's; the gaps between cards keep the browser's. */
 const GRID_MENU_ITEMS = { items: "[data-catalog-title-id]" };
+
+const TITLE_ID_ATTRIBUTE = "data-catalog-title-id";
+/** The grid's own position, and the one it has beside an open title. */
+const GRID_POSITION = "poster-grid";
+const BESIDE_TITLE_POSITION = "poster-grid-beside-title";
 
 const NO_MENU_SELECTION: TitleMenuSelection = {
   selecting: false,
@@ -66,7 +74,8 @@ type PosterGridProps = {
   scanLibraryLoading?: boolean;
   scanLibraryDisabled?: boolean;
   scanLibraryNotice?: string | null;
-  scrollContainer?: boolean;
+  /** The grid shares the page with an open title, in a narrower column. */
+  besideTitle?: boolean;
   /** Titles with live, pending download work — shown as a pulsing card badge. */
   activeDownloadTitleIds?: ReadonlySet<string>;
   /** Bulk selection shared with the table views; omitted = no selection. */
@@ -106,7 +115,7 @@ export const PosterGrid = React.memo(function PosterGrid({
   scanLibraryLoading = false,
   scanLibraryDisabled = false,
   scanLibraryNotice,
-  scrollContainer = false,
+  besideTitle = false,
   activeDownloadTitleIds,
   selectedTitleIds,
   onToggleSelected,
@@ -119,16 +128,25 @@ export const PosterGrid = React.memo(function PosterGrid({
   const endSentinelRef = React.useRef<HTMLDivElement | null>(null);
   const gridRef = React.useRef<HTMLDivElement | null>(null);
   // On Glass the grid fades its tiles out at an edge with more past it.
-  useScrollOverflow(gridRef, {
-    enabled: scrollContainer === true,
-    attributesOnly: true,
-  });
+  useScrollOverflow(gridRef, { attributesOnly: true });
+  const gridShown = catalogInitialLoadComplete && titles.length > 0;
   useOverviewElementScrollRestoration({
-    enabled: scrollContainer && catalogInitialLoadComplete && titles.length > 0,
+    enabled: !besideTitle && gridShown,
     ready: catalogInitialLoadComplete,
-    storageKeySuffix: "poster-grid",
+    storageKeySuffix: GRID_POSITION,
     scrollRef: gridRef,
-    anchorAttribute: "data-catalog-title-id",
+    anchorAttribute: TITLE_ID_ATTRIBUTE,
+  });
+  // The column beside a title holds fewer cards to a row, so every card moves
+  // when a title opens. The grid then scrolls to the card that opened it. The
+  // path names the open title, so this position is filed under the view.
+  useOverviewElementScrollRestoration({
+    enabled: besideTitle && gridShown,
+    ready: catalogInitialLoadComplete,
+    storageKeySuffix: BESIDE_TITLE_POSITION,
+    positionKey: overviewTargetView,
+    scrollRef: gridRef,
+    anchorAttribute: TITLE_ID_ATTRIBUTE,
   });
 
   React.useEffect(() => {
@@ -168,6 +186,13 @@ export const PosterGrid = React.memo(function PosterGrid({
   const openTitle = React.useCallback(
     (title: TitleRecord) => {
       saveCatalogPageScroll();
+      persistOverviewElementRow(
+        overviewTargetView,
+        BESIDE_TITLE_POSITION,
+        gridRef.current,
+        TITLE_ID_ATTRIBUTE,
+        title.id,
+      );
       if (onSelectTitle) {
         onSelectTitle(title);
         return;
@@ -255,12 +280,13 @@ export const PosterGrid = React.memo(function PosterGrid({
       {...menuGesture}
       ref={gridRef}
       data-catalog-poster-grid="true"
-      data-catalog-scroll-root={scrollContainer ? "true" : undefined}
-      className={
-        scrollContainer
-          ? "poster-grid-container min-h-0 sm:h-full sm:overflow-y-auto"
-          : "poster-grid-container"
-      }
+      data-catalog-scroll-root="true"
+      className={cn(
+        "poster-grid-container min-h-0",
+        besideTitle
+          ? "h-full overflow-y-auto pr-1"
+          : "sm:h-full sm:overflow-y-auto",
+      )}
     >
       <div className="poster-grid-responsive grid justify-start gap-3.5">
         {titles.map((title) => (

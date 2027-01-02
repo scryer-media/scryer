@@ -153,7 +153,6 @@ import { PosterGrid } from "./media-content/poster-grid";
 import {
   CatalogFiltersPanel,
   ScrollEdgeFades,
-  useScrollOverflow,
 } from "./media-content/catalog-filters-panel";
 import type { CatalogSavedFiltersBinding } from "./media-content/catalog-saved-filters-bar";
 import type { TitleMenuSelection } from "./media-content/title-item-menu";
@@ -3049,14 +3048,6 @@ export function MediaContentView({
   const selectedTitleFullTableInlineActive =
     selectedTitleTableInlineActive && effectiveViewMode === "poster-table";
   const collectionViewMode: ContentViewMode = effectiveViewMode;
-  const selectedTitlePosterLayoutActive =
-    selectedTitleLayoutActive && collectionViewMode === "poster";
-  // Beside an open title the poster list scrolls in its own column, which
-  // fades its tiles out at an edge with more past it, as the grid does.
-  useScrollOverflow(selectedTitleListDrawerRef, {
-    enabled: selectedTitlePosterLayoutActive,
-    attributesOnly: true,
-  });
   // The design never sheds table columns — the table always keeps the chosen
   // columns and scrolls horizontally when the overview pane squeezes it. The
   // narrow "compact drawer" (title/mon/size) is a separate width-gated layout,
@@ -3134,19 +3125,6 @@ export function MediaContentView({
     }
 
     const maybeLoadNextPage = () => {
-      if (selectedTitlePosterLayoutActive) {
-        const element = selectedTitleListDrawerRef.current;
-        if (!element || element.clientHeight <= 0) {
-          return;
-        }
-        const remaining =
-          element.scrollHeight - (element.scrollTop + element.clientHeight);
-        if (remaining <= 1200) {
-          void loadMoreCatalogTitles();
-        }
-        return;
-      }
-
       const scrollElement = document.documentElement;
       const remaining =
         scrollElement.scrollHeight - (window.scrollY + window.innerHeight);
@@ -3155,15 +3133,10 @@ export function MediaContentView({
       }
     };
 
-    const scrollElement = selectedTitlePosterLayoutActive
-      ? selectedTitleListDrawerRef.current
-      : window;
-    scrollElement?.addEventListener("scroll", maybeLoadNextPage, {
-      passive: true,
-    });
+    window.addEventListener("scroll", maybeLoadNextPage, { passive: true });
     window.addEventListener("resize", maybeLoadNextPage);
     return () => {
-      scrollElement?.removeEventListener("scroll", maybeLoadNextPage);
+      window.removeEventListener("scroll", maybeLoadNextPage);
       window.removeEventListener("resize", maybeLoadNextPage);
     };
   }, [
@@ -3173,7 +3146,6 @@ export function MediaContentView({
     monitoredTitles.length,
     isTitleCatalogView,
     loadMoreCatalogTitles,
-    selectedTitlePosterLayoutActive,
   ]);
 
   const selectedTitleListDrawerId =
@@ -4394,7 +4366,7 @@ export function MediaContentView({
                       scanLibraryLoading={libraryScanLoading}
                       scanLibraryDisabled={libraryScanDisabled}
                       scanLibraryNotice={libraryScanNotice}
-                      scrollContainer={!selectedTitleLayoutActive}
+                      besideTitle={selectedTitleLayoutActive}
                       activeDownloadTitleIds={activeDownloadTitleIds}
                       selectedTitleIds={selectedTitleIds}
                       onToggleSelected={toggleTitleSelection}
@@ -4854,11 +4826,9 @@ export function MediaContentView({
                       className={cn(
                         "min-w-0",
                         collectionViewMode === "poster"
-                          ? selectedTitlePosterLayoutActive
-                            ? "h-full min-h-0 overflow-y-auto pr-1"
-                            : selectedTitleLayoutActive
-                              ? ""
-                              : "flex min-h-0 flex-col sm:h-full"
+                          ? selectedTitleLayoutActive
+                            ? "flex h-full min-h-0 flex-col"
+                            : "flex min-h-0 flex-col sm:h-full"
                           : "flex min-h-0 flex-col",
                         selectedTitleCompactLayoutActive &&
                           (selectedTitleListInlineActive
@@ -4872,18 +4842,7 @@ export function MediaContentView({
                         ? catalogHeader
                         : null}
                       {titleCatalogControlBar}
-                      <div
-                        className={cn(
-                          "min-w-0",
-                          collectionViewMode === "poster"
-                            ? selectedTitlePosterLayoutActive
-                              ? ""
-                              : selectedTitleLayoutActive
-                                ? ""
-                                : "min-h-0 flex-1"
-                            : "min-h-0 flex-1",
-                        )}
-                      >
+                      <div className="min-h-0 min-w-0 flex-1">
                         {titleCollectionView}
                       </div>
                       {catalogPageError ? (

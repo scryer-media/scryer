@@ -256,6 +256,39 @@ export function persistOverviewElementScroll(
   persistOverviewScrollValue(pathname, storageKeySuffix, element.scrollTop);
 }
 
+/**
+ * Saves `element`'s position tied to one row, for a list about to be laid out
+ * anew: a list restored from it shows that row at the height it had.
+ */
+export function persistOverviewElementRow(
+  positionKey: string,
+  storageKeySuffix: string,
+  element: HTMLElement | null,
+  anchorAttribute: string,
+  rowKey: string,
+) {
+  const row = element?.querySelector<HTMLElement>(
+    `[${anchorAttribute}="${CSS.escape(rowKey)}"]`,
+  );
+  if (!element || !row) {
+    return;
+  }
+  const anchors: ScrollAnchor[] = [
+    {
+      key: rowKey,
+      offset:
+        row.getBoundingClientRect().top - element.getBoundingClientRect().top,
+    },
+  ];
+  const storageKey = storageKeyForPath(positionKey, storageKeySuffix);
+  overviewScrollAnchorMemory.set(storageKey, anchors);
+  window.sessionStorage.setItem(
+    anchorStorageKey(storageKey),
+    JSON.stringify(anchors),
+  );
+  persistOverviewElementScroll(positionKey, storageKeySuffix, element);
+}
+
 function readScrollTop(target: ScrollTarget, kind: ScrollTargetKind) {
   if (kind === "window") {
     return (target as Window).scrollY;
@@ -311,6 +344,7 @@ function useOverviewScrollRestoration({
   enabled,
   ready,
   storageKeySuffix,
+  positionKey,
   kind,
   getTarget,
   getMaxScrollTop,
@@ -321,6 +355,8 @@ function useOverviewScrollRestoration({
   enabled: boolean;
   ready: boolean;
   storageKeySuffix: string;
+  /** Files the position under this instead of the page's path. */
+  positionKey?: string;
   kind: ScrollTargetKind;
   getTarget: () => ScrollTarget | null;
   getMaxScrollTop?: (target: ScrollTarget) => number;
@@ -331,12 +367,13 @@ function useOverviewScrollRestoration({
   getAnchorRoot?: () => ParentNode | null;
 }) {
   const location = useLocation();
+  const savedUnder = positionKey ?? location.pathname;
   const pendingScrollTopRef = React.useRef<number | null>(null);
   const pendingAnchorsRef = React.useRef<ScrollAnchor[] | null>(null);
   const restoreAttemptsRef = React.useRef(0);
   const storageKey = React.useMemo(
-    () => storageKeyForPath(location.pathname, storageKeySuffix),
-    [location.pathname, storageKeySuffix],
+    () => storageKeyForPath(savedUnder, storageKeySuffix),
+    [savedUnder, storageKeySuffix],
   );
 
   React.useLayoutEffect(() => {
@@ -347,7 +384,7 @@ function useOverviewScrollRestoration({
       return;
     }
 
-    const parsed = readOverviewSavedScroll(location.pathname, storageKeySuffix);
+    const parsed = readOverviewSavedScroll(savedUnder, storageKeySuffix);
     if (parsed == null) {
       pendingScrollTopRef.current = null;
       restoreAttemptsRef.current = 0;
@@ -359,13 +396,7 @@ function useOverviewScrollRestoration({
       ? readSavedScrollAnchors(storageKey)
       : null;
     restoreAttemptsRef.current = 0;
-  }, [
-    anchorAttribute,
-    enabled,
-    location.pathname,
-    storageKey,
-    storageKeySuffix,
-  ]);
+  }, [anchorAttribute, enabled, savedUnder, storageKey, storageKeySuffix]);
 
   // A layout effect, so the listener is gone before any layout effect of the
   // commit that disables it moves the target. A passive cleanup could still
@@ -676,6 +707,7 @@ export function useOverviewElementScrollRestoration({
   enabled,
   ready,
   storageKeySuffix,
+  positionKey,
   scrollRef,
   getMaxScrollTop,
   restoreScrollTop,
@@ -684,6 +716,8 @@ export function useOverviewElementScrollRestoration({
   enabled: boolean;
   ready: boolean;
   storageKeySuffix: string;
+  /** Files the position under this instead of the page's path. */
+  positionKey?: string;
   scrollRef: React.RefObject<HTMLElement | null>;
   getMaxScrollTop?: (target: HTMLElement) => number;
   restoreScrollTop?: (nextTop: number) => void;
@@ -706,6 +740,7 @@ export function useOverviewElementScrollRestoration({
     enabled,
     ready,
     storageKeySuffix,
+    positionKey,
     kind: "element",
     getTarget,
     getMaxScrollTop: resolveMaxScrollTop,

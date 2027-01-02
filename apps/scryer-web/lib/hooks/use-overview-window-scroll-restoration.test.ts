@@ -9,6 +9,8 @@ import {
   pickScrollAnchors,
   resolveAnchoredScrollTop,
   type ScrollTarget,
+  type persistOverviewElementRow,
+  type useOverviewElementScrollRestoration,
   type useOverviewWindowScrollRestoration,
 } from "./use-overview-window-scroll-restoration.ts";
 
@@ -306,6 +308,8 @@ function pageHarness(t: test.TestContext) {
   ).outputText;
   const module = {
     exports: {} as {
+      persistOverviewElementRow: typeof persistOverviewElementRow;
+      useOverviewElementScrollRestoration: typeof useOverviewElementScrollRestoration;
       useOverviewWindowScrollRestoration: typeof useOverviewWindowScrollRestoration;
     },
   };
@@ -334,6 +338,34 @@ function pageHarness(t: test.TestContext) {
       commit("layout");
       commit("passive");
       return saveScroll;
+    },
+    /** The poster grid, which scrolls itself and has one position beside an
+     *  open title and another without one. */
+    renderGrid(path: string, grid: HTMLElement, besideTitle: boolean) {
+      pathname = path;
+      cursor = 0;
+      const scrollRef = react.useRef(grid) as { current: HTMLElement };
+      for (const beside of [false, true]) {
+        module.exports.useOverviewElementScrollRestoration({
+          enabled: besideTitle === beside,
+          ready: true,
+          storageKeySuffix: beside ? "grid-beside-title" : "grid",
+          positionKey: beside ? "movies" : undefined,
+          scrollRef,
+          anchorAttribute: ANCHOR_ATTRIBUTE,
+        });
+      }
+      commit("layout");
+      commit("passive");
+    },
+    openFromGrid(grid: HTMLElement, titleId: string) {
+      module.exports.persistOverviewElementRow(
+        "movies",
+        "grid-beside-title",
+        grid,
+        ANCHOR_ATTRIBUTE,
+        titleId,
+      );
     },
     layOutGrid(top: number | null) {
       gridTop = top;
@@ -434,4 +466,69 @@ test("going back returns to the same row after the rows above it grew", (t) => {
   layOutGrid(2420);
   render("/movies", null, false);
   assert.equal(page.scrollY, 2570);
+});
+
+/** A scrolling grid of 60 cards, `columns` to a row, below a 120px header. */
+function scrollingGrid(columns: number) {
+  const listeners = new Set<() => void>();
+  let scrollTop = 0;
+  const grid = {
+    columns,
+    clientHeight: 400,
+    get scrollHeight() {
+      return Math.ceil(60 / grid.columns) * ROW_HEIGHT;
+    },
+    get scrollTop() {
+      return scrollTop;
+    },
+    set scrollTop(next: number) {
+      scrollTop = next;
+      for (const listener of [...listeners]) listener();
+    },
+    addEventListener(type: string, listener: () => void) {
+      if (type === "scroll") listeners.add(listener);
+    },
+    removeEventListener(type: string, listener: () => void) {
+      if (type === "scroll") listeners.delete(listener);
+    },
+    getBoundingClientRect: () => ({ top: 120 }),
+    cardTop(id: string) {
+      const index = Number(id.slice("title-".length));
+      return (
+        120 + Math.floor(index / grid.columns) * ROW_HEIGHT - grid.scrollTop
+      );
+    },
+    querySelector(selector: string) {
+      const id = /="(.*)"]$/.exec(selector)?.[1];
+      return id
+        ? { getBoundingClientRect: () => ({ top: grid.cardTop(id) }) }
+        : null;
+    },
+  };
+  return grid;
+}
+
+test("the card that opens a title keeps its height in the narrower grid beside it", (t) => {
+  const { renderGrid, openFromGrid } = pageHarness(t);
+  const grid = scrollingGrid(6);
+  const element = grid as unknown as HTMLElement;
+  renderGrid("/movies", element, false);
+  grid.scrollTop = 450;
+  const top = grid.cardTop("title-32");
+
+  openFromGrid(element, "title-32");
+  grid.columns = 3;
+  renderGrid("/movies/films/sample-title", element, true);
+  assert.equal(grid.cardTop("title-32"), top);
+
+  // Picking another title from the list beside it moves nothing.
+  grid.scrollTop = 1200;
+  openFromGrid(element, "title-38");
+  renderGrid("/movies/films/other-title", element, true);
+  assert.equal(grid.scrollTop, 1200);
+
+  // Closing the title goes back to where the full grid was.
+  grid.columns = 6;
+  renderGrid("/movies", element, false);
+  assert.equal(grid.scrollTop, 450);
 });
