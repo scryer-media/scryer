@@ -35,7 +35,7 @@ uuid = { workspace = true }
 zstd = { version = "0.14", default-features = false }
 blake3 = "1"
 # Native wasmtime hosts for the plugin component worlds.
-wasmparser = "0.263"
+wasmparser = "0.264"
 wasmtime = { workspace = true }
 wasmtime-wasi = { workspace = true }
 

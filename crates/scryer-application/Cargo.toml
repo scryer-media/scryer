@@ -30,10 +30,10 @@ runtime-plugin-trust = [
 ]
 
 [dependencies]
-application-updater = { git = "https://github.com/scryer-media/application-updater.git", tag = "v0.1.6" }
+application-updater = { git = "https://github.com/scryer-media/application-updater.git", tag = "v0.2.0" }
 # `application-updater` always builds the Sigstore verifier; `runtime-plugin-trust`
 # adds the plugin paths that use it.
-artifact-trust = { git = "https://github.com/scryer-media/artifact-trust.git", tag = "v0.1.4", default-features = false }
+artifact-trust = { git = "https://github.com/scryer-media/artifact-trust.git", tag = "v0.2.0", default-features = false }
 scryer-media-types = { path = "../scryer-media-types" }
 scryer-domain = { path = "../scryer-domain" }
 scryer-disk = { path = "../scryer-disk", features = ["smb"] }
@@ -45,9 +45,9 @@ scryer-codec = { path = "../scryer-codec" }
 bytes = "1"
 # The worker link's reader of ffmpeg's listings, shared with the SSH hosts'
 # capability probe.
-scryer-transcode-command = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "25054af1663e988edfc8e45d8ed8321ea3aa3604" }
-scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "25054af1663e988edfc8e45d8ed8321ea3aa3604" }
-scryer-transcode-run = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "25054af1663e988edfc8e45d8ed8321ea3aa3604" }
+scryer-transcode-command = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "5841b38247c66da6cfde4cb58dad5f37e207aa40" }
+scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "5841b38247c66da6cfde4cb58dad5f37e207aa40" }
+scryer-transcode-run = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "5841b38247c66da6cfde4cb58dad5f37e207aa40" }
 scryer-release-parser = { path = "../scryer-release-parser" }
 scryer-rules = { path = "../scryer-rules" }
 mediaprobe = { workspace = true, optional = true }
@@ -99,10 +99,10 @@ url = "2"
 libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61.2", features = ["Win32_Storage_FileSystem", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp"] }
+windows-sys = { version = "0.101.0", features = ["Win32_Storage_FileSystem", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp"] }
 
 [dev-dependencies]
-application-updater = { git = "https://github.com/scryer-media/application-updater.git", tag = "v0.1.6", features = ["test-seams"] }
+application-updater = { git = "https://github.com/scryer-media/application-updater.git", tag = "v0.2.0", features = ["test-seams"] }
 tokio = { workspace = true, features = ["test-util"] }
 tempfile = "3"
 wiremock = { workspace = true }
@@ -121,7 +121,7 @@ scryer-tunnel = { workspace = true, features = ["test-support"] }
 # silenced roots.
 scryer-disk = { path = "../scryer-disk", features = ["smb", "test-support"] }
 # Synthetic Matroska sources.
-scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "25054af1663e988edfc8e45d8ed8321ea3aa3604", features = ["test-support"] }
+scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "5841b38247c66da6cfde4cb58dad5f37e207aa40", features = ["test-support"] }
 # Local HTTP/3 CONNECT fixture, using the same approved transport and crypto.
 http = "1"
 quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-aws-lc-rs"] }

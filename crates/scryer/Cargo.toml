@@ -20,7 +20,7 @@ jemalloc-prof = ["dep:tikv-jemalloc-ctl"]
 [dependencies]
 async-trait = { workspace = true }
 scryer-codec = { path = "../scryer-codec" }
-application-updater = { git = "https://github.com/scryer-media/application-updater.git", tag = "v0.1.6" }
+application-updater = { git = "https://github.com/scryer-media/application-updater.git", tag = "v0.2.0" }
 scryer-application = { path = "../scryer-application", features = ["runtime"] }
 scryer-domain = { path = "../scryer-domain" }
 scryer-interface = { path = "../scryer-interface" }
@@ -48,7 +48,7 @@ futures-util = { version = "0.3", features = ["sink"] }
 axum-server = { version = "0.9", features = ["tls-rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "logging", "std", "tls12"] }
 tower = "0.5"
-tower-http = { version = "0.6", features = ["compression-br", "compression-gzip", "compression-zstd"] }
+tower-http = { version = "0.7", features = ["compression-br", "compression-gzip", "compression-zstd"] }
 http = "1.6"
 dotenvy = { workspace = true }
 chrono = { workspace = true }
@@ -107,14 +107,14 @@ tikv-jemalloc-ctl = { version = "0.8", features = ["use_std"], optional = true }
 # Announces Scryer on the local network. Android gives an app no multicast
 # without a permission Scryer does not hold.
 [target.'cfg(not(target_os = "android"))'.dependencies]
-mdns-sd = { version = "0.21.0", default-features = false }
+mdns-sd = { version = "0.23.0", default-features = false }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 tikv-jemalloc-ctl = { version = "0.8", features = ["use_std"] }
 
 [dev-dependencies]
 # Synthetic Matroska pieces a test worker uploads for the join.
-scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "25054af1663e988edfc8e45d8ed8321ea3aa3604", features = ["test-support"] }
+scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "5841b38247c66da6cfde4cb58dad5f37e207aa40", features = ["test-support"] }
 # The WebSocket client a test worker reaches the web server with.
 scryer-infrastructure-acquisition = { path = "../scryer-infrastructure-acquisition", features = ["test-support"] }
 scryer-infrastructure-workflow = { path = "../scryer-infrastructure-workflow", features = ["test-support"] }
@@ -149,7 +149,7 @@ libc = "0.2"
 # unused pages can be returned to the OS instead of retained through MEM_RESET.
 mimalloc = "0.1"
 libmimalloc-sys = { version = "0.1", features = ["extended"] }
-windows-sys = { version = "0.61.2", features = [
+windows-sys = { version = "0.101.0", features = [
   "Win32_Foundation",
   "Win32_System_Registry",
   # `SetConsoleCtrlHandler`, to clear an inherited ignore-Ctrl+C flag.
@@ -186,7 +186,7 @@ windows-sys = { version = "0.61.2", features = [
 # WebView2LoaderStatic.lib and links it statically, so scryer-tray.exe gains no
 # DLL dependency and the packaged file list is unchanged.
 webview2-com = "0.39"
-windows = { version = "0.62", default-features = false, features = [
+windows = { version = "0.101", default-features = false, features = [
   "Win32_Foundation",
   "Win32_System_Com",
 ] }
