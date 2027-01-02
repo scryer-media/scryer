@@ -3123,6 +3123,22 @@ impl JobAndDownloadQueries {
         Ok(item.map(|item| from_discovery_item(&app, item)))
     }
 
+    /// Cast, trailers, where to watch and the other facts of one discovery title, read from the metadata gateway. Returns null when `discoveryItemDetail` would return null for the same input.
+    async fn discovery_title_media(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Discovery item identity and scope used for the lookup.")]
+        input: DiscoveryItemDetailInput,
+    ) -> GqlResult<Option<DiscoveryTitleMediaPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let media = app
+            .discovery_title_media(&actor, discovery_item_detail_query_from_input(input))
+            .await
+            .map_err(to_gql_error)?;
+        Ok(media.map(|media| mappers::from_discovery_title_media(&app, media)))
+    }
+
     /// The ranking components of one discovery item, read only for that item, in the order the metadata gateway gave them. Returns null when `discoveryItemDetail` would return null for the same input, and an empty list when the item has none stored.
     async fn discovery_item_rank_components(
         &self,

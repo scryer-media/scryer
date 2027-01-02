@@ -144,6 +144,7 @@ const OP_SEARCH_TITLES_MULTI: &str = "SearchTitlesMulti";
 const OP_SEARCH_TITLES_BATCH: &str = "SearchTitlesBatch";
 const OP_TITLE_RECOMMENDATIONS: &str = "TitleRecommendations";
 const OP_TITLE_RECOMMENDATIONS_BATCH: &str = "TitleRecommendationsBatch";
+const OP_TITLE_PANEL: &str = "TitlePanel";
 const OP_TITLE_TRAILERS: &str = "TitleTrailers";
 const OP_TITLE_WATCH_PROVIDERS: &str = "TitleWatchProviders";
 const OP_DISCOVER_PUBLIC_FEED: &str = "DiscoverPublicFeed";
@@ -559,6 +560,7 @@ pub struct MetadataGatewayClient {
     search_titles_multi_hash: String,
     discover_public_feed_hash: String,
     title_recommendations_hash: String,
+    title_panel_hash: String,
     title_trailers_hash: String,
     title_watch_providers_hash: String,
     submit_discovery_context_snapshot_hash: String,
@@ -606,6 +608,7 @@ impl MetadataGatewayClient {
         let search_titles_multi_hash = apq_hash(graphql_docs::SEARCH_TITLES_MULTI_QUERY);
         let discover_public_feed_hash = apq_hash(graphql_docs::DISCOVER_PUBLIC_FEED_QUERY);
         let title_recommendations_hash = apq_hash(graphql_docs::TITLE_RECOMMENDATIONS_QUERY);
+        let title_panel_hash = apq_hash(graphql_docs::TITLE_PANEL_QUERY);
         let title_trailers_hash = apq_hash(graphql_docs::TITLE_TRAILERS_QUERY);
         let title_watch_providers_hash = apq_hash(graphql_docs::TITLE_WATCH_PROVIDERS_QUERY);
         let submit_discovery_context_snapshot_hash =
@@ -674,6 +677,7 @@ impl MetadataGatewayClient {
             search_titles_multi_hash,
             discover_public_feed_hash,
             title_recommendations_hash,
+            title_panel_hash,
             title_trailers_hash,
             title_watch_providers_hash,
             submit_discovery_context_snapshot_hash,
@@ -706,6 +710,7 @@ impl MetadataGatewayClient {
         let search_titles_multi_hash = apq_hash(graphql_docs::SEARCH_TITLES_MULTI_QUERY);
         let discover_public_feed_hash = apq_hash(graphql_docs::DISCOVER_PUBLIC_FEED_QUERY);
         let title_recommendations_hash = apq_hash(graphql_docs::TITLE_RECOMMENDATIONS_QUERY);
+        let title_panel_hash = apq_hash(graphql_docs::TITLE_PANEL_QUERY);
         let title_trailers_hash = apq_hash(graphql_docs::TITLE_TRAILERS_QUERY);
         let title_watch_providers_hash = apq_hash(graphql_docs::TITLE_WATCH_PROVIDERS_QUERY);
         let submit_discovery_context_snapshot_hash =
@@ -754,6 +759,7 @@ impl MetadataGatewayClient {
             search_titles_multi_hash,
             discover_public_feed_hash,
             title_recommendations_hash,
+            title_panel_hash,
             title_trailers_hash,
             title_watch_providers_hash,
             submit_discovery_context_snapshot_hash,
@@ -3428,6 +3434,9 @@ mod tests {
             "metadata_bulk" => {
                 json!({ "movieTvdbIds": [], "seriesTvdbIds": (1..=50).collect::<Vec<_>>(), "language": "eng", "includeEpisodes": true })
             }
+            "title_panel" => {
+                json!({ "ids": [1], "language": "eng", "watchRegion": "US", "includeCard": true })
+            }
             "titles" => json!({ "ids": (1..=50).collect::<Vec<_>>(), "language": "eng" }),
             "resolve_titles" => {
                 json!({ "refs": (1..=50).map(|id| json!({ "id": id })).collect::<Vec<_>>(), "kind": "movie", "createMissing": false })
@@ -3526,6 +3535,11 @@ mod tests {
                 graphql_docs::TITLE_RECOMMENDATIONS_QUERY,
             ),
             (
+                "title_panel",
+                super::OP_TITLE_PANEL,
+                graphql_docs::TITLE_PANEL_QUERY,
+            ),
+            (
                 "title_trailers",
                 super::OP_TITLE_TRAILERS,
                 graphql_docs::TITLE_TRAILERS_QUERY,
@@ -3584,7 +3598,7 @@ mod tests {
             let encoded = serde_json::to_vec_pretty(&corpus).expect("serialize fixture corpus");
             std::fs::write(path, encoded).expect("write fixture corpus");
         }
-        assert_eq!(corpus.len(), 24);
+        assert_eq!(corpus.len(), 25);
         assert_eq!(
             corpus[5]["variables"]["movieTvdbIds"]
                 .as_array()
@@ -3598,7 +3612,7 @@ mod tests {
             Some(50)
         );
         assert_eq!(
-            corpus[21]["query"]
+            corpus[22]["query"]
                 .as_str()
                 .expect("movie query")
                 .matches(": movie(")
@@ -3606,7 +3620,7 @@ mod tests {
             100
         );
         assert_eq!(
-            corpus[22]["query"]
+            corpus[23]["query"]
                 .as_str()
                 .expect("series query")
                 .matches(": series(")
@@ -3614,12 +3628,12 @@ mod tests {
             100
         );
         assert_eq!(
-            corpus[23]["query"]
+            corpus[24]["query"]
                 .as_str()
                 .expect("combined query")
                 .matches(": movie(")
                 .count()
-                + corpus[23]["query"]
+                + corpus[24]["query"]
                     .as_str()
                     .expect("combined query")
                     .matches(": series(")
@@ -4895,12 +4909,166 @@ mod tests {
         );
     }
 
+    async fn title_panel_answer(
+        titles: serde_json::Value,
+        include_card: bool,
+    ) -> Option<scryer_application::TitlePanel> {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/graphql"))
+            .and(query_param("operationName", super::OP_TITLE_PANEL))
+            .and(wiremock::matchers::query_param_contains(
+                "variables",
+                "\"watchRegion\":\"DE\"",
+            ))
+            .and(wiremock::matchers::query_param_contains(
+                "variables",
+                format!("\"includeCard\":{include_card}"),
+            ))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(json!({ "data": { "titles": titles } })),
+            )
+            .expect(1)
+            .mount(&server)
+            .await;
+        unsigned_gateway_client(format!("{}/graphql", server.uri()))
+            .title_panel(&scryer_application::TitlePanelRequest {
+                smg_title_id: 42,
+                entity: scryer_application::MetadataEntity::Series,
+                language: "eng",
+                watch_region: "DE",
+                include_card,
+            })
+            .await
+            .expect("title panel request should succeed")
+    }
+
+    #[tokio::test]
+    async fn title_panel_reads_a_title_s_media_in_one_answer() {
+        let panel = title_panel_answer(
+            json!({
+                "movies": [],
+                "series": [{
+                    "id": 42, "slug": "fixture-harbor", "status": "Continuing",
+                    "runtime_minutes": 50, "studio": "Fixture Network",
+                    "seasons": [{ "number": 0 }, { "number": 1 }, { "number": 2 }],
+                    "credits": [{ "kind": "actor", "person_id": "p1", "person_name": "Ada Example" }],
+                    "trailers": [{
+                        "site": "YouTube", "key": "abc", "url": "https://example.test/abc",
+                        "language": null, "name": null, "type": null, "official": null
+                    }],
+                    "watch_providers": [
+                        { "provider_id": 8, "name": "Fixture Stream", "access_type": "flatrate" }
+                    ]
+                }],
+                "redirects": []
+            }),
+            false,
+        )
+        .await
+        .expect("the gateway knows the title");
+
+        assert_eq!(panel.card, None);
+        let media = panel.media;
+        assert_eq!(media.smg_title_id, Some(42));
+        assert_eq!(media.slug.as_deref(), Some("fixture-harbor"));
+        assert_eq!(media.status.as_deref(), Some("Continuing"));
+        assert_eq!(media.runtime_minutes, Some(50));
+        assert_eq!(media.studio.as_deref(), Some("Fixture Network"));
+        assert_eq!(media.season_count, Some(2), "specials are not a season");
+        assert_eq!(media.credits.len(), 1);
+        assert_eq!(
+            media.trailers,
+            vec![TitleTrailer {
+                site: TitleTrailerSite::Youtube,
+                key: "abc".into(),
+                url: "https://example.test/abc".into(),
+                language: None,
+                name: None,
+                kind: None,
+                official: None,
+            }],
+            "a trailer whose kind the source does not state is kept"
+        );
+        assert_eq!(
+            media.watch_providers,
+            vec![TitleWatchProvider {
+                provider_id: 8,
+                name: "Fixture Stream".into(),
+                access: TitleWatchAccess::Stream,
+            }]
+        );
+    }
+
+    #[tokio::test]
+    async fn title_panel_follows_a_merged_title_and_reads_its_card() {
+        let panel = title_panel_answer(
+            json!({
+                "movies": [{
+                    "id": 43, "slug": "", "status": "Released", "runtime_minutes": 0,
+                    "studio": " ", "credits": [], "trailers": [], "watch_providers": [],
+                    "tvdb_id": null, "tmdb_id": 9001, "imdb_id": "", "name": "Fixture Harbor",
+                    "sort_title": "fixture harbor", "original_language": "en", "year": 0,
+                    "overview": "A harbor.", "poster_url": "https://example.test//poster.jpg",
+                    "is_adult": true,
+                    "external_ids": [{ "source": "tmdb", "kind": "movie", "id": "9001" }],
+                    "content_ratings": [{
+                        "country": "DE",
+                        "certifications": [{ "value": "16", "source": "tmdb", "release_type": null }],
+                        "age_rating": 16, "age_rating_source": "tmdb"
+                    }],
+                    "canonical_tags": [], "rating": 7.5, "rating_sources": ["tmdb"],
+                    "external_ratings": [],
+                    "artworks": [{
+                        "kind": "background", "url": "https://example.test/backdrop.jpg", "rank": 0
+                    }]
+                }],
+                "series": [],
+                "redirects": [{ "from_id": 42, "to_id": 43 }]
+            }),
+            true,
+        )
+        .await
+        .expect("the title it was merged into");
+
+        assert_eq!(panel.media.smg_title_id, Some(43));
+        assert_eq!(panel.media.slug, None);
+        assert_eq!(panel.media.runtime_minutes, None);
+        assert_eq!(panel.media.studio, None);
+        assert_eq!(panel.media.season_count, None);
+        let card = panel.card.expect("the card was asked for");
+        assert_eq!(card.smg_id, Some(43));
+        assert_eq!(card.tmdb_id, Some(9001));
+        assert_eq!(card.imdb_id, None);
+        assert_eq!(card.name, "Fixture Harbor");
+        assert_eq!(card.year, None);
+        assert_eq!(card.poster_url, "https://example.test/poster.jpg");
+        assert_eq!(
+            card.background_url.as_deref(),
+            Some("https://example.test/backdrop.jpg")
+        );
+        assert!(card.is_adult);
+        assert_eq!(card.ratings.rating, Some(7.5));
+        assert_eq!(card.content_ratings.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn title_panel_of_an_unknown_title_is_none() {
+        let panel = title_panel_answer(
+            json!({ "movies": [], "series": [], "missing_ids": [42], "redirects": [] }),
+            false,
+        )
+        .await;
+        assert_eq!(panel, None);
+    }
+
     #[test]
     fn metadata_documents_request_the_full_credit_selection() {
         let queries = [
             graphql_docs::METADATA_BULK_QUERY,
             graphql_docs::GET_MOVIE_QUERY,
             graphql_docs::TITLES_QUERY,
+            graphql_docs::TITLE_PANEL_QUERY,
         ];
 
         for query in queries {
@@ -5975,6 +6143,7 @@ mod tests {
             graphql_docs::GET_MOVIE_QUERY,
             graphql_docs::METADATA_BULK_QUERY,
             graphql_docs::TITLES_QUERY,
+            graphql_docs::TITLE_PANEL_QUERY,
         ];
 
         for query in queries {
@@ -6610,6 +6779,7 @@ mod tests {
     fn every_title_surface_document_declares_the_primary_series_capabilities() {
         for (field, document) in [
             ("titles(", graphql_docs::TITLES_QUERY),
+            ("titles(", graphql_docs::TITLE_PANEL_QUERY),
             ("titles(", graphql_docs::TITLE_TRAILERS_QUERY),
             ("titles(", graphql_docs::TITLE_WATCH_PROVIDERS_QUERY),
             ("resolveTitles(", graphql_docs::RESOLVE_TITLES_QUERY),
@@ -8095,6 +8265,161 @@ struct DiscoverPublicFeedResponse {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct TitlePanelVariables<'a> {
+    ids: [i64; 1],
+    language: &'a str,
+    watch_region: &'a str,
+    include_card: bool,
+}
+
+#[derive(Deserialize)]
+struct TitlePanelResponse {
+    titles: TitlePanelTitles,
+}
+
+#[derive(Deserialize)]
+struct TitlePanelTitles {
+    #[serde(default)]
+    movies: Vec<TitlePanelItem>,
+    #[serde(default)]
+    series: Vec<TitlePanelItem>,
+    #[serde(default)]
+    redirects: Vec<TitleRedirectItem>,
+}
+
+/// A movie or a series as the title panel document spells both.
+#[derive(Deserialize)]
+struct TitlePanelItem {
+    id: i64,
+    #[serde(default)]
+    slug: String,
+    #[serde(default)]
+    status: String,
+    #[serde(default)]
+    runtime_minutes: i32,
+    /// A series' network is selected under this name.
+    #[serde(default)]
+    studio: String,
+    /// Selected for a series only.
+    #[serde(default)]
+    seasons: Option<Vec<TitlePanelSeasonItem>>,
+    #[serde(default)]
+    credits: Vec<CreditItem>,
+    #[serde(default)]
+    trailers: Vec<TitleTrailerItem>,
+    #[serde(default)]
+    watch_providers: Vec<TitleWatchProviderItem>,
+    // The card, selected only when it was asked for.
+    #[serde(default)]
+    tvdb_id: Option<i64>,
+    #[serde(default)]
+    tmdb_id: Option<i64>,
+    /// Selected for a movie only.
+    #[serde(default)]
+    imdb_id: Option<String>,
+    #[serde(default)]
+    name: String,
+    /// A series' `sort_name` is selected under this name.
+    #[serde(default)]
+    sort_title: String,
+    #[serde(default)]
+    original_language: Option<String>,
+    #[serde(default)]
+    year: Option<i32>,
+    #[serde(default)]
+    overview: String,
+    #[serde(default)]
+    poster_url: String,
+    /// The gateway's own answer for the title.
+    #[serde(default)]
+    is_adult: bool,
+    #[serde(default)]
+    external_ids: Vec<MetadataExternalIdItem>,
+    #[serde(default)]
+    content_ratings: Vec<ContentRatingItem>,
+    #[serde(default)]
+    canonical_tags: Vec<CanonicalTagItem>,
+    #[serde(default)]
+    rating: Option<f64>,
+    #[serde(default)]
+    rating_sources: Vec<String>,
+    #[serde(default)]
+    external_ratings: Vec<ExternalRatingItem>,
+    #[serde(default)]
+    artworks: Vec<ArtworkItem>,
+}
+
+#[derive(Deserialize)]
+struct TitlePanelSeasonItem {
+    number: i32,
+}
+
+/// The asked title's panel, or that of the title it was merged into. `None`
+/// when the gateway answered with neither.
+fn title_panel_from_gateway(
+    titles: TitlePanelTitles,
+    request: &scryer_application::TitlePanelRequest<'_>,
+) -> Option<scryer_application::TitlePanel> {
+    let served_id = titles
+        .redirects
+        .iter()
+        .find(|redirect| redirect.from_id == request.smg_title_id)
+        .map_or(request.smg_title_id, |redirect| redirect.to_id);
+    let item = titles
+        .movies
+        .into_iter()
+        .chain(titles.series)
+        .find(|title| title.id == served_id || title.id == request.smg_title_id)?;
+    let media = scryer_application::DiscoveryTitleMedia {
+        entity: request.entity,
+        smg_title_id: Some(item.id),
+        slug: some_text(item.slug),
+        status: some_text(item.status),
+        runtime_minutes: Some(item.runtime_minutes).filter(|minutes| *minutes > 0),
+        studio: some_text(item.studio),
+        season_count: item.seasons.map(|seasons| {
+            let numbered = seasons.iter().filter(|season| season.number > 0).count();
+            i32::try_from(numbered).unwrap_or(i32::MAX)
+        }),
+        certification_label: None,
+        credits: credits_from_gateway(item.credits),
+        trailers: trailers_from_items(item.trailers),
+        watch_providers: watch_providers_from_items(item.watch_providers),
+    };
+    let card = request
+        .include_card
+        .then(|| scryer_application::TitlePanelCard {
+            smg_id: Some(item.id),
+            tvdb_id: item.tvdb_id,
+            tmdb_id: item.tmdb_id,
+            imdb_id: item.imdb_id.and_then(some_text),
+            external_ids: external_ids_from_gateway(item.external_ids),
+            name: item.name,
+            sort_title: item.sort_title,
+            original_language: item.original_language,
+            year: normalize_gateway_year(item.year),
+            overview: item.overview,
+            poster_url: normalize_artwork_url(&item.poster_url),
+            background_url: pick_artwork_url(&item.artworks, "background"),
+            is_adult: item.is_adult,
+            canonical_tags: canonical_tags_from_gateway(item.canonical_tags),
+            ratings: rating_summary_from_gateway(
+                item.rating,
+                item.rating_sources,
+                item.external_ratings,
+            ),
+            content_ratings: content_ratings_from_gateway(item.content_ratings),
+        });
+    Some(scryer_application::TitlePanel { card, media })
+}
+
+fn some_text(value: String) -> Option<String> {
+    let value = trimmed(value);
+    (!value.is_empty()).then_some(value)
+}
+
+#[derive(Serialize)]
 struct TitleTrailersVariables<'a> {
     ids: [i64; 1],
     language: &'a str,
@@ -8185,8 +8510,12 @@ fn title_watch_providers_from_gateway(
         .into_iter()
         .chain(titles.series)
         .find(|title| title.id == smg_title_id)
-        .map(|title| title.watch_providers)
+        .map(|title| watch_providers_from_items(title.watch_providers))
         .unwrap_or_default()
+}
+
+fn watch_providers_from_items(items: Vec<TitleWatchProviderItem>) -> Vec<TitleWatchProvider> {
+    items
         .into_iter()
         .filter_map(|item| {
             let access = TitleWatchAccess::from_gateway(&item.access_type)?;
@@ -8211,8 +8540,12 @@ fn title_trailers_from_gateway(
         .into_iter()
         .chain(titles.series)
         .find(|title| title.id == smg_title_id)
-        .map(|title| title.trailers)
+        .map(|title| trailers_from_items(title.trailers))
         .unwrap_or_default()
+}
+
+fn trailers_from_items(items: Vec<TitleTrailerItem>) -> Vec<TitleTrailer> {
+    items
         .into_iter()
         .filter(|item| !item.url.trim().is_empty())
         .map(|item| TitleTrailer {
@@ -10447,6 +10780,26 @@ impl MetadataGateway for MetadataGatewayClient {
             }
         }
         Ok(answers)
+    }
+
+    async fn title_panel(
+        &self,
+        request: &scryer_application::TitlePanelRequest<'_>,
+    ) -> AppResult<Option<scryer_application::TitlePanel>> {
+        let data: TitlePanelResponse = self
+            .execute_graphql_apq(
+                OP_TITLE_PANEL,
+                graphql_docs::TITLE_PANEL_QUERY,
+                &self.title_panel_hash,
+                &TitlePanelVariables {
+                    ids: [request.smg_title_id],
+                    language: request.language,
+                    watch_region: request.watch_region,
+                    include_card: request.include_card,
+                },
+            )
+            .await?;
+        Ok(title_panel_from_gateway(data.titles, request))
     }
 
     async fn title_trailers(

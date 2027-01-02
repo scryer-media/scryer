@@ -45,8 +45,9 @@ pub use discovery::{
     DISCOVERY_NEIGHBORS_DEFAULT_LIMIT, DiscoveryCollectionMembersQuery, DiscoveryDismissalOutcome,
     DiscoveryDismissalPage, DiscoveryDismissalRecord, DiscoveryDismissalRefusal,
     DiscoveryDismissalRepository, DiscoveryItemRunKind, DiscoveryNeighborsQuery,
-    DiscoveryNeighborsView, DiscoverySectionKind, LibraryGraphCluster, LibraryGraphEdge,
-    LibraryGraphNode, LibraryGraphQuery, LibraryGraphView, StoredDiscoveryItemRunKind,
+    DiscoveryNeighborsView, DiscoverySectionKind, DiscoveryTitleMedia, LibraryGraphCluster,
+    LibraryGraphEdge, LibraryGraphNode, LibraryGraphQuery, LibraryGraphView,
+    StoredDiscoveryItemRunKind, TitlePanel, TitlePanelCard, TitlePanelRequest,
     catalog_owned_probe_for_targets, catalog_ownership_decisions,
 };
 #[cfg(test)]

@@ -1006,6 +1006,30 @@ fn from_discovery_rank_component_source(
     }
 }
 
+/// Map what a title shows beyond its discovery item. Portraits are registered
+/// against the metadata owner the gateway's title is.
+pub fn from_discovery_title_media(
+    app: &AppUseCase,
+    media: scryer_application::DiscoveryTitleMedia,
+) -> DiscoveryTitleMediaPayload {
+    let owner_type = match media.entity {
+        scryer_application::MetadataEntity::Movie => ImageProxyOwnerType::MetadataMovie,
+        scryer_application::MetadataEntity::Series => ImageProxyOwnerType::MetadataSeries,
+    };
+    let owner_id = media.smg_title_id.map(|id| id.to_string());
+    DiscoveryTitleMediaPayload {
+        slug: media.slug,
+        status: media.status,
+        runtime_minutes: media.runtime_minutes,
+        studio: media.studio,
+        season_count: media.season_count,
+        certification_label: media.certification_label,
+        credits: from_metadata_credits(app, owner_type, owner_id.as_deref(), media.credits),
+        trailers: from_title_trailers(media.trailers),
+        watch_providers: from_title_watch_providers(media.watch_providers),
+    }
+}
+
 /// The wire form of one item's rank components.
 pub fn from_discovery_rank_components(
     components: Vec<scryer_application::DiscoveryRankComponent>,

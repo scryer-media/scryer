@@ -1025,8 +1025,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The stills a worker brings ahead of a disc's read add
     // `opticalEarlyPreviews`: 301->302.
     assert!(query_field_names.contains(&"opticalEarlyPreviews"));
+    // What a discovery title shows beyond its item adds `discoveryTitleMedia`:
+    // 302->303.
+    assert!(query_field_names.contains(&"discoveryTitleMedia"));
     assert_eq!(
-        query_field_count, 302,
+        query_field_count, 303,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -2467,9 +2470,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // 1610->1611.
     // What each delete choice removes adds MediaFilesDeletePreviewPayload:
     // 1611->1612.
+    // What a discovery title shows beyond its item adds
+    // DiscoveryTitleMediaPayload: 1612->1613.
     assert_eq!(
         public_types.len(),
-        1612,
+        1613,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2726,7 +2731,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // LibrarySubtitleLanguageProfilePayload: 820->822.
     // MediaFilesDeletePreviewPayload: 822->823.
     assert!(public_type_names.contains(&"MediaFilesDeletePreviewPayload"));
-    assert_eq!(kind_count("OBJECT"), 823);
+    // DiscoveryTitleMediaPayload: 823->824.
+    assert!(public_type_names.contains(&"DiscoveryTitleMediaPayload"));
+    assert_eq!(kind_count("OBJECT"), 824);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).

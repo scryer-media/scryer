@@ -303,6 +303,50 @@ pub fn from_metadata_credits(
         .collect()
 }
 
+/// Map where a title can be watched, in the gateway's order.
+pub fn from_title_watch_providers(
+    providers: Vec<scryer_domain::TitleWatchProvider>,
+) -> Vec<TitleWatchProviderPayload> {
+    use scryer_domain::TitleWatchAccess;
+    providers
+        .into_iter()
+        .map(|provider| TitleWatchProviderPayload {
+            provider_id: provider.provider_id,
+            name: provider.name,
+            access: match provider.access {
+                TitleWatchAccess::Stream => TitleWatchAccessValue::Stream,
+                TitleWatchAccess::Rent => TitleWatchAccessValue::Rent,
+                TitleWatchAccess::Buy => TitleWatchAccessValue::Buy,
+            },
+        })
+        .collect()
+}
+
+/// Map a title's trailers, in the gateway's order.
+pub fn from_title_trailers(trailers: Vec<scryer_domain::TitleTrailer>) -> Vec<TitleTrailerPayload> {
+    use scryer_domain::{TitleTrailerKind, TitleTrailerSite};
+    trailers
+        .into_iter()
+        .map(|trailer| TitleTrailerPayload {
+            site: match trailer.site {
+                TitleTrailerSite::Youtube => TitleTrailerSiteValue::Youtube,
+                TitleTrailerSite::Vimeo => TitleTrailerSiteValue::Vimeo,
+                TitleTrailerSite::Dailymotion => TitleTrailerSiteValue::Dailymotion,
+                TitleTrailerSite::Other => TitleTrailerSiteValue::Other,
+            },
+            key: trailer.key,
+            url: trailer.url,
+            language: trailer.language,
+            name: trailer.name,
+            kind: trailer.kind.map(|kind| match kind {
+                TitleTrailerKind::Trailer => TitleTrailerKindValue::Trailer,
+                TitleTrailerKind::Teaser => TitleTrailerKindValue::Teaser,
+            }),
+            official: trailer.official,
+        })
+        .collect()
+}
+
 fn from_credit(
     app: &AppUseCase,
     owner_type: ImageProxyOwnerType,

@@ -1,0 +1,101 @@
+query TitlePanel($ids: [Int!]!, $language: String!, $watchRegion: String!, $includeCard: Boolean!) {
+  titles(ids: $ids, language: $language, clientCapabilities: [TMDB_PRIMARY_SERIES, ANIME_PRIMARY_SERIES], watchRegion: $watchRegion) {
+    movies {
+      id
+      slug
+      status
+      runtime_minutes
+      studio
+      credits { kind person_id person_name person_original_name person_image_url person_source person_external_id character_name language billing_order episode_count }
+      trailers { site key url language name type official }
+      watch_providers { provider_id name access_type }
+      ... on MovieTitle @include(if: $includeCard) {
+        tvdb_id
+        tmdb_id
+        imdb_id
+        name
+        sort_title
+        original_language
+        year
+        overview
+        poster_url
+        is_adult
+        external_ids { source kind id }
+        content_ratings { country certifications { value source release_type } age_rating age_rating_source }
+        canonical_tags {
+          affinity_signals {
+            affinity_key
+            category
+            tier
+            signal_class
+            confidence
+            sources
+            source_tag_keys
+            rail_eligible
+          }
+          key
+          category
+          name
+          confidence
+          sources
+          source_tag_keys
+          is_adult
+          is_spoiler
+        }
+        rating
+        rating_sources
+        external_ratings { source value score normalized votes url }
+        artworks { kind url rank }
+      }
+    }
+    series {
+      id
+      slug
+      status
+      runtime_minutes
+      studio: network
+      seasons { number }
+      credits { kind person_id person_name person_original_name person_image_url person_source person_external_id character_name language billing_order episode_count }
+      trailers { site key url language name type official }
+      watch_providers { provider_id name access_type }
+      ... on SeriesTitle @include(if: $includeCard) {
+        tvdb_id
+        tmdb_id
+        name
+        sort_title: sort_name
+        original_language
+        year
+        overview
+        poster_url
+        is_adult
+        external_ids { source kind id }
+        content_ratings { country certifications { value source release_type } age_rating age_rating_source }
+        canonical_tags {
+          affinity_signals {
+            affinity_key
+            category
+            tier
+            signal_class
+            confidence
+            sources
+            source_tag_keys
+            rail_eligible
+          }
+          key
+          category
+          name
+          confidence
+          sources
+          source_tag_keys
+          is_adult
+          is_spoiler
+        }
+        rating
+        rating_sources
+        external_ratings { source value score normalized votes url }
+        artworks { kind url rank }
+      }
+    }
+    redirects { from_id to_id }
+  }
+}

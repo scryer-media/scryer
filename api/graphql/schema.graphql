@@ -6444,6 +6444,48 @@ enum DiscoveryTextFieldValue {
 }
 
 """
+What a title shows beyond its discovery item. Every field the metadata gateway gives is null or empty for a title it does not know.
+"""
+type DiscoveryTitleMediaPayload {
+	"""
+	The title's name in TVDB addresses, or null when unavailable.
+	"""
+	slug: String
+	"""
+	Release or airing status as the metadata provider spells it, or null when unavailable.
+	"""
+	status: String
+	"""
+	Runtime in minutes, or null when unavailable.
+	"""
+	runtimeMinutes: Int
+	"""
+	A movie's studio or a series' network, or null when unavailable.
+	"""
+	studio: String
+	"""
+	Numbered seasons of a series, specials left out; null for a movie.
+	"""
+	seasonCount: Int
+	"""
+	US certification from the item's content ratings, or null when it has none.
+	"""
+	certificationLabel: String
+	"""
+	Cast and crew in the metadata gateway's order.
+	"""
+	credits: [TitleCreditPayload!]!
+	"""
+	Trailers and teasers in the metadata gateway's order.
+	"""
+	trailers: [TitleTrailerPayload!]!
+	"""
+	Services offering the title in the instance's discovery country.
+	"""
+	watchProviders: [TitleWatchProviderPayload!]!
+}
+
+"""
 Why a discovery item is recommended: the strongest reason its ranking gives.
 """
 enum DiscoveryTopReasonValue {
@@ -38306,6 +38348,15 @@ type QueryRoot {
 		"""
 		input: DiscoveryItemDetailInput!
 	): DiscoveryItemPayload
+	"""
+	Cast, trailers, where to watch and the other facts of one discovery title, read from the metadata gateway. Returns null when `discoveryItemDetail` would return null for the same input.
+	"""
+	discoveryTitleMedia(
+		"""
+		Discovery item identity and scope used for the lookup.
+		"""
+		input: DiscoveryItemDetailInput!
+	): DiscoveryTitleMediaPayload
 	"""
 	The ranking components of one discovery item, read only for that item, in the order the metadata gateway gave them. Returns null when `discoveryItemDetail` would return null for the same input, and an empty list when the item has none stored.
 	"""
