@@ -1588,6 +1588,114 @@ async fn delete_title_keeps_live_downloads_unmatched_and_retires_completed_ones(
     assert_eq!(forgotten_ids, expected_ids);
 }
 
+/// A running download has no recorded state: only a change of state is written.
+#[tokio::test]
+async fn delete_title_keeps_a_running_download_with_no_recorded_state_bound() {
+    let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
+    let download_queue_commands = Arc::new(TrackingDownloadQueueCommandRepo::default());
+    let registry = Arc::new(super::downloads::RecordingDownloadRegistry::default());
+    let (base_app, user) = bootstrap_with_cleanup_tracking_and_queue_commands(
+        Arc::new(StubDownloadClient::default()),
+        download_submissions.clone(),
+        Arc::new(TrackingPendingReleaseRepo::default()),
+        download_queue_commands.clone(),
+    );
+    let app =
+        base_app.with_test_overrides(|services| services.with_download_registry(registry.clone()));
+    let title = app
+        .add_title(&user, synthetic_movie("Synthetic Running Movie"))
+        .await
+        .expect("create title");
+
+    let running_id = scryer_domain::download_identity::DownloadId::new();
+    let imported_id = scryer_domain::download_identity::DownloadId::new();
+    let running = deleted_title_submission(&title.id, running_id, "transmission", "hash-running");
+    let imported =
+        deleted_title_submission(&title.id, imported_id, "transmission", "hash-imported");
+    for submission in [&running, &imported] {
+        download_submissions
+            .record_submission(submission.clone())
+            .await
+            .expect("record submission");
+        registry
+            .bind(
+                ClientJobLocator::from_submission(submission),
+                submission.download_id,
+            )
+            .await;
+    }
+    // Finished, but only the canonical download says so.
+    download_submissions
+        .record_identity_tracked_state_for_download(
+            Some(&imported_id),
+            &canonical_identity(imported_id),
+            Some(&ClientJobLocator::from_submission(&imported)),
+            "imported",
+            None,
+            None,
+        )
+        .await
+        .expect("record imported state");
+
+    app.services
+        .catalog
+        .libraries
+        .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+        .await
+        .expect("persist fixture administrator permissions");
+    app.delete_title(&user, &title.id, false, None)
+        .await
+        .expect("delete title");
+
+    assert!(
+        !registry.is_ended(&running_id).await,
+        "the running torrent stays bound so the poller can adopt it as unmatched"
+    );
+    assert!(registry.is_ended(&imported_id).await);
+    assert!(download_queue_commands.queued.lock().await.is_empty());
+}
+
+#[tokio::test]
+async fn library_title_cleanup_never_cancels_a_download_with_no_recorded_state() {
+    let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
+    let download_queue_commands = Arc::new(TrackingDownloadQueueCommandRepo::default());
+    let registry = Arc::new(super::downloads::RecordingDownloadRegistry::default());
+    let (base_app, user) = bootstrap_with_cleanup_tracking_and_queue_commands(
+        Arc::new(StubDownloadClient::default()),
+        download_submissions.clone(),
+        Arc::new(TrackingPendingReleaseRepo::default()),
+        download_queue_commands.clone(),
+    );
+    let app =
+        base_app.with_test_overrides(|services| services.with_download_registry(registry.clone()));
+    let title = app
+        .add_title(&user, synthetic_movie("Synthetic Unrecorded Movie"))
+        .await
+        .expect("create title");
+    let torrent_id = scryer_domain::download_identity::DownloadId::new();
+    let usenet_id = scryer_domain::download_identity::DownloadId::new();
+    for submission in [
+        deleted_title_submission(&title.id, torrent_id, "transmission", "hash-running"),
+        deleted_title_submission(&title.id, usenet_id, "sabnzbd", "job-running"),
+    ] {
+        let locator = ClientJobLocator::from_submission(&submission);
+        let download_id = submission.download_id;
+        download_submissions
+            .record_submission(submission)
+            .await
+            .expect("record submission");
+        registry.bind(locator, download_id).await;
+    }
+
+    app.purge_title_dependent_records(&title.id, (&user).into())
+        .await
+        .expect("purge title records");
+
+    assert!(!registry.is_ended(&torrent_id).await);
+    assert!(registry.is_ended(&usenet_id).await);
+    assert!(download_queue_commands.queued.lock().await.is_empty());
+}
+
 #[tokio::test]
 async fn delete_title_then_regrab_of_the_same_torrent_tracks_a_fresh_downloading_row() {
     let download_client = Arc::new(StubDownloadClient::default());

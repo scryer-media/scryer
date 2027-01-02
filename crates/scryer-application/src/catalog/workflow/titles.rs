@@ -2147,6 +2147,57 @@ impl AppUseCase {
         ))
     }
 
+    /// The state recorded for a download: its submission's, or the canonical
+    /// download's when the submission has none. `None` when neither has one or
+    /// it cannot be read.
+    async fn recorded_download_state(
+        &self,
+        download_id: &scryer_domain::download_identity::DownloadId,
+        locator: &ClientJobLocator,
+    ) -> Option<String> {
+        let submissions = &self.services.workflow.download_submissions;
+        let recorded = submissions
+            .get_tracked_state(locator)
+            .await
+            .ok()
+            .flatten()
+            .filter(|state| !state.trim().is_empty());
+        if recorded.is_some() {
+            return recorded;
+        }
+        submissions
+            .get_identity_tracked_state_for_download(
+                Some(download_id),
+                &crate::DownloadSubmissionIdentity::default(),
+                Some(locator),
+            )
+            .await
+            .ok()
+            .flatten()
+            .filter(|state| !state.trim().is_empty())
+    }
+
+    /// Whether a download with no recorded state is still its client's to
+    /// finish: no import was started for it and no password retry holds it.
+    async fn download_is_still_running(
+        &self,
+        download_id: &scryer_domain::download_identity::DownloadId,
+    ) -> AppResult<bool> {
+        let workflow = &self.services.workflow;
+        if workflow
+            .download_registry
+            .bindings_have_password_retry(std::slice::from_ref(download_id))
+            .await?
+        {
+            return Ok(false);
+        }
+        Ok(workflow
+            .imports
+            .list_imports_for_canonical_download(download_id)
+            .await?
+            .is_empty())
+    }
+
     async fn purge_title_dependent_records_with_retirement(
         &self,
         title_id: &str,
@@ -2172,13 +2223,38 @@ impl AppUseCase {
             }
 
             let tracked_state = self
-                .services
-                .workflow
-                .download_submissions
-                .get_tracked_state(&identity)
-                .await
-                .ok()
-                .flatten();
+                .recorded_download_state(&submission.download_id, &identity)
+                .await;
+            // Only a change of state is recorded, so a download still running
+            // in its client normally has none. It stays bound, to be adopted as
+            // unmatched, but is never cancelled on the strength of a missing
+            // record. One that already reached import retires with the title,
+            // as its imports do.
+            if tracked_state.is_none()
+                && (explicit
+                    || crate::seeding_gate::client_type_is_torrent(self, &identity.client_type))
+            {
+                let still_running = self
+                    .download_is_still_running(&submission.download_id)
+                    .await;
+                // Library cleanup carries on past a failed read and retires the
+                // download.
+                let still_running = if explicit {
+                    still_running?
+                } else {
+                    still_running.unwrap_or(false)
+                };
+                if still_running {
+                    live_download_ids.insert(submission.download_id);
+                    debug!(
+                        title_id = %title_id,
+                        client_type = %identity.client_type,
+                        download_item_id = %identity.item_id,
+                        "leaving download with no recorded state available for unmatched import after title deletion"
+                    );
+                }
+                continue;
+            }
             if !tracked_download_state_is_active(tracked_state.as_deref()) {
                 debug!(
                     title_id = %title_id,
