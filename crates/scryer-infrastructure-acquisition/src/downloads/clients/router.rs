@@ -4287,7 +4287,11 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
     ) -> AppResult<scryer_domain::DownloadContent> {
         let client_id = completed.client_id.trim();
         let Some(client) = self.resolve_client_for_id(client_id).await? else {
-            return Ok(completed.content.clone());
+            // Nobody is left who could still name the files.
+            return Ok(match &completed.content {
+                scryer_domain::DownloadContent::Unsettled => scryer_domain::DownloadContent::Shared,
+                known => known.clone(),
+            });
         };
         let content = client
             .completed_download_content(completed, folders)
@@ -10532,6 +10536,27 @@ mod tests {
             content(category).await,
             scryer_domain::DownloadContent::Shared
         );
+    }
+
+    #[tokio::test]
+    async fn files_a_deleted_client_never_named_are_not_waited_for() {
+        use scryer_domain::DownloadContent;
+        let (_client, router) = router_with_an_output_folder("weaver");
+        for (reported, expected) in [
+            (DownloadContent::Unsettled, DownloadContent::Shared),
+            (DownloadContent::Own, DownloadContent::Own),
+        ] {
+            let mut completed = finished_in("weaver", "/downloads/complete/series/job");
+            completed.client_id = "a-deleted-client".to_string();
+            completed.content = reported;
+            assert_eq!(
+                router
+                    .completed_download_content(&completed, &Default::default())
+                    .await
+                    .expect("an answer"),
+                expected
+            );
+        }
     }
 
     #[tokio::test]
