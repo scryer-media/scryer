@@ -5278,7 +5278,6 @@ const pt_BR: LocaleDictionary = {
   "profile.apiKeyMfaTitle": "Verifique para criar uma chave de API",
   "profile.apiKeyMfaDescription":
     "Informe um código do autenticador ou de recuperação para continuar criando sua chave de API.",
-  "profile.apiKeyMfaCode": "Código do autenticador ou de recuperação",
   "settings.mfaStepUpDescription":
     "Informe um código do autenticador antes de ver ou alterar as configurações.",
   "settings.mfaStepUpSubmit": "Continuar",
@@ -14912,7 +14911,6 @@ const pt_BR: LocaleDictionary = {
     "Excluir este aplicativo revoga imediatamente suas concessões e tokens OAuth existentes. Isso não pode ser desfeito.",
   "uiAttr.Copy_OAuth_client_ID": "Copiar ID do cliente OAuth",
   "uiAttr.Current_password": "Senha atual",
-  "uiAttr.TOTP_or_recovery_code": "TOTP ou código de recuperação",
   "uiAttr.Restrict_API_keys_to_system_settings_users":
     "Restringir chaves de API a usuários com configurações do sistema",
   "uiAttr.Require_MFA_for_Emby_login": "Exigir MFA para login do Emby",
@@ -14926,8 +14924,6 @@ const pt_BR: LocaleDictionary = {
   "uiAttr.Select_a_server": "Selecione um servidor",
   "uiAttr.Preparing_authorization": "Preparando autorização",
   "uiAttr.Granted_scopes": "Escopos concedidos",
-  "uiAttr.Authenticator_or_recovery_code":
-    "Autenticador ou código de recuperação",
   "uiAttr.Enter_a_code_from_your_authenticator_app_or_a_recovery_code":
     "Digite um código do seu app autenticador ou um código de recuperação.",
   "catalog.summary.movie": "{{formattedCount}} título",

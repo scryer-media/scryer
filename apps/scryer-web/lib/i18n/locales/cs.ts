@@ -2378,7 +2378,6 @@ const cs: LocaleDictionary = {
   "profile.apiKeyMfaTitle": "Ověřte se pro vytvoření klíče API",
   "profile.apiKeyMfaDescription":
     "Pro pokračování ve vytváření klíče API zadejte kód z autentikátoru nebo záložní kód.",
-  "profile.apiKeyMfaCode": "Kód z autentikátoru nebo záložní kód",
   "settings.mfaStepUpDescription":
     "Před zobrazením nebo změnou nastavení konfigurace zadejte kód z autentikátoru.",
   "settings.mfaStepUpSubmit": "Pokračovat",
@@ -14934,7 +14933,6 @@ const cs: LocaleDictionary = {
     "Smazání této aplikace okamžitě odvolá její existující oprávnění a tokeny OAuth. Tuto akci nelze vrátit.",
   "uiAttr.Copy_OAuth_client_ID": "Kopírovat ID klienta OAuth",
   "uiAttr.Current_password": "Aktuální heslo",
-  "uiAttr.TOTP_or_recovery_code": "TOTP nebo kód pro obnovení",
   "uiAttr.Restrict_API_keys_to_system_settings_users":
     "Omezit klíče API na uživatele se systémovým nastavením",
   "uiAttr.Require_MFA_for_Emby_login": "Vyžadovat MFA pro přihlášení přes Emby",
@@ -14948,8 +14946,6 @@ const cs: LocaleDictionary = {
   "uiAttr.Select_a_server": "Vyberte server",
   "uiAttr.Preparing_authorization": "Příprava autorizace",
   "uiAttr.Granted_scopes": "Udělené rozsahy",
-  "uiAttr.Authenticator_or_recovery_code":
-    "Ověřovací kód nebo kód pro obnovení",
   "uiAttr.Enter_a_code_from_your_authenticator_app_or_a_recovery_code":
     "Zadejte kód z ověřovací aplikace nebo kód pro obnovení.",
   "catalog.summary.movie": "Titulů: {{formattedCount}}",

@@ -1,3 +1,4 @@
+import * as React from "react";
 import {
   Input,
   integerInputProps,
@@ -51,6 +52,7 @@ export function TotpCodeForm({
   onSubmit,
   onCancel,
 }: TotpCodeFormProps) {
+  const descriptionId = React.useId();
   const submitDisabled =
     disabled || busy || (allowRecoveryCode ? !code.trim() : code.length !== 6);
 
@@ -63,20 +65,26 @@ export function TotpCodeForm({
           void onSubmit();
         }
       }}
-      className={cn("space-y-4", className)}
+      className={cn("flex flex-col gap-4", className)}
     >
-      <div className="space-y-1 text-center">
+      <div className="-order-2 space-y-1 text-center">
         <h2 className="text-base font-semibold text-[var(--scry-ink)]">
           {title}
         </h2>
-        <p className="text-sm leading-6 text-[var(--scry-muted)]">
-          {description}
-        </p>
+        {allowRecoveryCode ? null : (
+          <p
+            id={descriptionId}
+            className="text-sm leading-6 text-[var(--scry-muted)]"
+          >
+            {description}
+          </p>
+        )}
       </div>
       <Input
         {...(allowRecoveryCode ? {} : integerInputProps)}
         id={inputId}
         autoComplete="one-time-code"
+        aria-describedby={descriptionId}
         autoFocus={autoFocus}
         maxLength={allowRecoveryCode ? 128 : 6}
         value={code}
@@ -99,6 +107,17 @@ export function TotpCodeForm({
         {busy ? <LoadingMark className="h-4 w-4" /> : null}
         {busy && busyLabel ? busyLabel : submitLabel}
       </button>
+      {/* Bitwarden fills the username when "recovery" appears in the placeholder
+          or the text before the field, so that wording follows the button in the
+          markup and is only shown above the field. */}
+      {allowRecoveryCode ? (
+        <p
+          id={descriptionId}
+          className="-order-1 -mt-3 text-center text-sm leading-6 text-[var(--scry-muted)]"
+        >
+          {description}
+        </p>
+      ) : null}
       {onCancel && cancelLabel ? (
         <button
           id={cancelId}

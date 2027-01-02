@@ -5653,7 +5653,6 @@ const ro: LocaleDictionary = {
   "profile.apiKeyMfaTitle": "Verifică-te pentru a crea o cheie API",
   "profile.apiKeyMfaDescription":
     "Introduceți un cod din aplicația de autentificare sau un cod de recuperare pentru a continua crearea cheii API.",
-  "profile.apiKeyMfaCode": "Cod de autentificare sau de recuperare",
   "settings.mfaStepUpDescription":
     "Introduceți un cod din aplicația de autentificare înainte de a vedea sau modifica setările de configurare.",
   "settings.mfaStepUpSubmit": "Continuă",
@@ -15436,7 +15435,6 @@ const ro: LocaleDictionary = {
     "Ștergerea acestei aplicații îi revocă imediat autorizările și tokenurile OAuth existente. Acțiunea nu poate fi anulată.",
   "uiAttr.Copy_OAuth_client_ID": "Copiază ID-ul clientului OAuth",
   "uiAttr.Current_password": "Parola actuală",
-  "uiAttr.TOTP_or_recovery_code": "TOTP sau cod de recuperare",
   "uiAttr.Restrict_API_keys_to_system_settings_users":
     "Restricționează cheile API la utilizatorii cu acces la setările de sistem",
   "uiAttr.Require_MFA_for_Emby_login":
@@ -15451,8 +15449,6 @@ const ro: LocaleDictionary = {
   "uiAttr.Select_a_server": "Selectează un server",
   "uiAttr.Preparing_authorization": "Se pregătește autorizarea",
   "uiAttr.Granted_scopes": "Domenii de acces acordate",
-  "uiAttr.Authenticator_or_recovery_code":
-    "Autentificator sau cod de recuperare",
   "uiAttr.Enter_a_code_from_your_authenticator_app_or_a_recovery_code":
     "Introduceți un cod din aplicația de autentificare sau un cod de recuperare.",
   "catalog.summary.movie": "{{formattedCount}} titlu",

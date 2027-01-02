@@ -1243,7 +1243,7 @@ export function SettingsIndexerClientsContainer() {
             id="indexer-client-mfa-form"
             inputId="indexer-client-mfa-code"
             code={mfaCode}
-            title={t("profile.apiKeyMfaCode")}
+            title={t("auth.totpCode")}
             description={t("indexerClients.mfaDescription")}
             submitLabel={t("settings.mfaStepUpSubmit")}
             busyLabel={t("settings.mfaStepUpVerifying")}

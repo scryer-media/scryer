@@ -5634,7 +5634,6 @@ const pl: LocaleDictionary = {
   "profile.apiKeyMfaTitle": "Zweryfikuj, aby utworzyć klucz API",
   "profile.apiKeyMfaDescription":
     "Wpisz kod z aplikacji uwierzytelniającej lub kod odzyskiwania, aby kontynuować tworzenie klucza API.",
-  "profile.apiKeyMfaCode": "Kod z aplikacji lub kod odzyskiwania",
   "settings.mfaStepUpDescription":
     "Wpisz kod z aplikacji uwierzytelniającej przed wyświetleniem lub zmianą ustawień konfiguracji.",
   "settings.mfaStepUpSubmit": "Kontynuuj",
@@ -15264,7 +15263,6 @@ const pl: LocaleDictionary = {
     "Usunięcie tej aplikacji natychmiast unieważnia jej istniejące uprawnienia i tokeny OAuth. Tego nie można cofnąć.",
   "uiAttr.Copy_OAuth_client_ID": "Kopiuj identyfikator klienta OAuth",
   "uiAttr.Current_password": "Bieżące hasło",
-  "uiAttr.TOTP_or_recovery_code": "TOTP lub kod odzyskiwania",
   "uiAttr.Restrict_API_keys_to_system_settings_users":
     "Ogranicz klucze API do użytkowników z dostępem do ustawień systemu",
   "uiAttr.Require_MFA_for_Emby_login": "Wymagaj MFA przy logowaniu przez Emby",
@@ -15278,8 +15276,6 @@ const pl: LocaleDictionary = {
   "uiAttr.Select_a_server": "Wybierz serwer",
   "uiAttr.Preparing_authorization": "Przygotowywanie autoryzacji",
   "uiAttr.Granted_scopes": "Przyznane zakresy",
-  "uiAttr.Authenticator_or_recovery_code":
-    "Kod z aplikacji uwierzytelniającej lub kod odzyskiwania",
   "uiAttr.Enter_a_code_from_your_authenticator_app_or_a_recovery_code":
     "Wpisz kod z aplikacji uwierzytelniającej lub kod odzyskiwania.",
   "catalog.summary.movie": "{{formattedCount}} tytuł",

@@ -5288,7 +5288,6 @@ const de: LocaleDictionary = {
   "profile.apiKeyMfaTitle": "Bestätigen, um einen API-Schlüssel zu erstellen",
   "profile.apiKeyMfaDescription":
     "Gib einen Authenticator- oder Wiederherstellungscode ein, um mit dem Erstellen deines API-Schlüssels fortzufahren.",
-  "profile.apiKeyMfaCode": "Authenticator- oder Wiederherstellungscode",
   "settings.mfaStepUpDescription":
     "Gib einen Authenticator-Code ein, bevor du Konfigurationseinstellungen ansiehst oder änderst.",
   "settings.mfaStepUpSubmit": "Weiter",
@@ -14951,7 +14950,6 @@ const de: LocaleDictionary = {
     "Das Löschen dieser Anwendung widerruft sofort ihre bestehenden OAuth-Berechtigungen und Tokens. Dies kann nicht rückgängig gemacht werden.",
   "uiAttr.Copy_OAuth_client_ID": "OAuth-Client-ID kopieren",
   "uiAttr.Current_password": "Aktuelles Passwort",
-  "uiAttr.TOTP_or_recovery_code": "TOTP oder Wiederherstellungscode",
   "uiAttr.Restrict_API_keys_to_system_settings_users":
     "API-Schlüssel auf Benutzer mit Systemeinstellungen beschränken",
   "uiAttr.Require_MFA_for_Emby_login": "MFA für die Emby-Anmeldung verlangen",
@@ -14965,8 +14963,6 @@ const de: LocaleDictionary = {
   "uiAttr.Select_a_server": "Server auswählen",
   "uiAttr.Preparing_authorization": "Autorisierung wird vorbereitet",
   "uiAttr.Granted_scopes": "Gewährte Bereiche",
-  "uiAttr.Authenticator_or_recovery_code":
-    "Authenticator- oder Wiederherstellungscode",
   "uiAttr.Enter_a_code_from_your_authenticator_app_or_a_recovery_code":
     "Gib einen Code aus deiner Authenticator-App oder einen Wiederherstellungscode ein.",
   "catalog.summary.movie": "{{formattedCount}} Titel",

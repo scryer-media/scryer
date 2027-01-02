@@ -5016,7 +5016,6 @@ const zh_CN: LocaleDictionary = {
   "settings.securityAccessControl": "访问控制",
   "profile.apiKeyMfaTitle": "验证以创建 API 密钥",
   "profile.apiKeyMfaDescription": "输入验证器或恢复码以继续创建您的 API 密钥。",
-  "profile.apiKeyMfaCode": "验证器或恢复码",
   "settings.mfaStepUpDescription":
     "在检视或变更组态设置之前，请先输入验证器代码。",
   "settings.mfaStepUpSubmit": "继续",
@@ -13230,7 +13229,6 @@ const zh_CN: LocaleDictionary = {
     "删除此应用程序会立即撤销其现有的 OAuth 授权与令牌。此动作无法恢复。",
   "uiAttr.Copy_OAuth_client_ID": "复制 OAuth 客户端 ID",
   "uiAttr.Current_password": "当前的密码",
-  "uiAttr.TOTP_or_recovery_code": "TOTP 或恢复代码",
   "uiAttr.Restrict_API_keys_to_system_settings_users":
     "仅限具系统设置权限的用户使用 API 密钥",
   "uiAttr.Require_MFA_for_Emby_login": "Emby 登录需要 MFA",
@@ -13244,7 +13242,6 @@ const zh_CN: LocaleDictionary = {
   "uiAttr.Select_a_server": "选择服务器",
   "uiAttr.Preparing_authorization": "正在准备授权",
   "uiAttr.Granted_scopes": "已授予的范围",
-  "uiAttr.Authenticator_or_recovery_code": "验证器或恢复代码",
   "uiAttr.Enter_a_code_from_your_authenticator_app_or_a_recovery_code":
     "请输入验证器应用程序中的代码或恢复代码。",
   "catalog.summary.movie": "{{formattedCount}} 个作品",

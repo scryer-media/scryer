@@ -2001,7 +2001,6 @@ const zh_TW: LocaleDictionary = {
   "settings.securityAccessControl": "存取控制",
   "profile.apiKeyMfaTitle": "驗證以建立 API 金鑰",
   "profile.apiKeyMfaDescription": "輸入驗證器或復原碼以繼續建立您的 API 金鑰。",
-  "profile.apiKeyMfaCode": "驗證器或復原碼",
   "settings.mfaStepUpDescription":
     "在檢視或變更組態設定之前，請先輸入驗證器代碼。",
   "settings.mfaStepUpSubmit": "繼續",
@@ -13595,7 +13594,6 @@ const zh_TW: LocaleDictionary = {
     "刪除此應用程式會立即撤銷其現有的 OAuth 授權與權杖。此動作無法復原。",
   "uiAttr.Copy_OAuth_client_ID": "複製 OAuth 用戶端 ID",
   "uiAttr.Current_password": "目前的密碼",
-  "uiAttr.TOTP_or_recovery_code": "TOTP 或復原代碼",
   "uiAttr.Restrict_API_keys_to_system_settings_users":
     "僅限具系統設定權限的使用者使用 API 金鑰",
   "uiAttr.Require_MFA_for_Emby_login": "Emby 登入需要 MFA",
@@ -13609,7 +13607,6 @@ const zh_TW: LocaleDictionary = {
   "uiAttr.Select_a_server": "選取伺服器",
   "uiAttr.Preparing_authorization": "正在準備授權",
   "uiAttr.Granted_scopes": "已授予的範圍",
-  "uiAttr.Authenticator_or_recovery_code": "驗證器或復原代碼",
   "uiAttr.Enter_a_code_from_your_authenticator_app_or_a_recovery_code":
     "請輸入驗證器應用程式中的代碼或復原代碼。",
   "catalog.summary.movie": "{{formattedCount}} 個作品",

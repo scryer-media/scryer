@@ -524,7 +524,7 @@ export function ApiKeysPanel({
             id="api-key-mfa-form"
             inputId="api-key-mfa-code"
             code={mfaCode}
-            title={t("profile.apiKeyMfaCode")}
+            title={t("auth.totpCode")}
             description={t("profile.apiKeyMfaDescription")}
             submitLabel={t("settings.mfaStepUpSubmit")}
             busyLabel={t("settings.mfaStepUpVerifying")}

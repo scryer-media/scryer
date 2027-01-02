@@ -5273,7 +5273,6 @@ const ja: LocaleDictionary = {
   "profile.apiKeyMfaTitle": "確認して API キーを作成",
   "profile.apiKeyMfaDescription":
     "API キーの作成を続けるには、認証アプリのコードまたはリカバリーコードを入力してください。",
-  "profile.apiKeyMfaCode": "認証アプリのコードまたはリカバリーコード",
   "settings.mfaStepUpDescription":
     "設定を表示または変更する前に、認証アプリのコードを入力してください。",
   "settings.mfaStepUpSubmit": "続行",
@@ -14756,7 +14755,6 @@ const ja: LocaleDictionary = {
     "このアプリケーションを削除すると、既存の OAuth の許可とトークンが直ちに取り消されます。この操作は元に戻せません。",
   "uiAttr.Copy_OAuth_client_ID": "OAuth クライアント ID をコピー",
   "uiAttr.Current_password": "現在のパスワード",
-  "uiAttr.TOTP_or_recovery_code": "TOTP またはリカバリーコード",
   "uiAttr.Restrict_API_keys_to_system_settings_users":
     "API キーをシステム設定のユーザーに制限",
   "uiAttr.Require_MFA_for_Emby_login": "Emby ログインに MFA を必須にする",
@@ -14770,7 +14768,6 @@ const ja: LocaleDictionary = {
   "uiAttr.Select_a_server": "サーバーを選択",
   "uiAttr.Preparing_authorization": "承認を準備中",
   "uiAttr.Granted_scopes": "許可されたスコープ",
-  "uiAttr.Authenticator_or_recovery_code": "認証アプリまたはリカバリーコード",
   "uiAttr.Enter_a_code_from_your_authenticator_app_or_a_recovery_code":
     "認証アプリのコードまたはリカバリーコードを入力してください。",
   "catalog.summary.movie": "{{formattedCount}} タイトル",

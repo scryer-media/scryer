@@ -5571,8 +5571,6 @@ const nb: LocaleDictionary = {
   "profile.apiKeyMfaTitle": "Bekreft for å opprette en API-nøkkel",
   "profile.apiKeyMfaDescription":
     "Skriv inn en kode fra autentiseringsappen eller en gjenopprettingskode for å fortsette å opprette API-nøkkelen.",
-  "profile.apiKeyMfaCode":
-    "Kode fra autentiseringsapp eller gjenopprettingskode",
   "settings.mfaStepUpDescription":
     "Skriv inn en kode fra autentiseringsappen før du ser eller endrer konfigurasjonsinnstillinger.",
   "settings.mfaStepUpSubmit": "Fortsett",
@@ -15155,7 +15153,6 @@ const nb: LocaleDictionary = {
     "Sletting av denne appen tilbakekaller umiddelbart de eksisterende OAuth-tilgangene og -tokenene. Dette kan ikke angres.",
   "uiAttr.Copy_OAuth_client_ID": "Kopier OAuth-klient-ID",
   "uiAttr.Current_password": "Nåværende passord",
-  "uiAttr.TOTP_or_recovery_code": "TOTP eller gjenopprettingskode",
   "uiAttr.Restrict_API_keys_to_system_settings_users":
     "Begrens API-nøkler til brukere med systeminnstillinger",
   "uiAttr.Require_MFA_for_Emby_login": "Krev MFA for Emby-pålogging",
@@ -15169,8 +15166,6 @@ const nb: LocaleDictionary = {
   "uiAttr.Select_a_server": "Velg en server",
   "uiAttr.Preparing_authorization": "Forbereder autorisasjon",
   "uiAttr.Granted_scopes": "Gitte omfang",
-  "uiAttr.Authenticator_or_recovery_code":
-    "Autentiserings- eller gjenopprettingskode",
   "uiAttr.Enter_a_code_from_your_authenticator_app_or_a_recovery_code":
     "Skriv inn en kode fra autentiseringsappen din eller en gjenopprettingskode.",
   "catalog.summary.movie": "{{formattedCount}} tittel",

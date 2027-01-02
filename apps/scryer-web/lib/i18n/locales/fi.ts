@@ -5568,7 +5568,6 @@ const fi: LocaleDictionary = {
   "profile.apiKeyMfaTitle": "Vahvista luodaksesi API-avaimen",
   "profile.apiKeyMfaDescription":
     "Anna todennussovelluksen koodi tai palautuskoodi jatkaaksesi API-avaimen luomista.",
-  "profile.apiKeyMfaCode": "Todennussovelluksen koodi tai palautuskoodi",
   "settings.mfaStepUpDescription":
     "Anna todennussovelluksen koodi ennen määritysasetusten tarkastelua tai muuttamista.",
   "settings.mfaStepUpSubmit": "Jatka",
@@ -15089,7 +15088,6 @@ const fi: LocaleDictionary = {
     "Tämän sovelluksen poistaminen peruuttaa heti sen olemassa olevat OAuth-myönnöt ja -tunnukset. Tätä ei voi kumota.",
   "uiAttr.Copy_OAuth_client_ID": "Kopioi OAuth-asiakastunnus",
   "uiAttr.Current_password": "Nykyinen salasana",
-  "uiAttr.TOTP_or_recovery_code": "TOTP- tai palautuskoodi",
   "uiAttr.Restrict_API_keys_to_system_settings_users":
     "Rajoita API-avaimet järjestelmäasetusten käyttäjille",
   "uiAttr.Require_MFA_for_Emby_login": "Vaadi MFA Emby-kirjautumiseen",
@@ -15103,7 +15101,6 @@ const fi: LocaleDictionary = {
   "uiAttr.Select_a_server": "Valitse palvelin",
   "uiAttr.Preparing_authorization": "Valmistellaan valtuutusta",
   "uiAttr.Granted_scopes": "Myönnetyt käyttöoikeusalueet",
-  "uiAttr.Authenticator_or_recovery_code": "Todennus- tai palautuskoodi",
   "uiAttr.Enter_a_code_from_your_authenticator_app_or_a_recovery_code":
     "Anna koodi todennussovelluksestasi tai palautuskoodi.",
   "catalog.summary.movie": "{{formattedCount}} nimike",

@@ -5286,7 +5286,6 @@ const nl: LocaleDictionary = {
   "profile.apiKeyMfaTitle": "Verifiëren om een API-sleutel te maken",
   "profile.apiKeyMfaDescription":
     "Voer een authenticator- of herstelcode in om door te gaan met het maken van je API-sleutel.",
-  "profile.apiKeyMfaCode": "Authenticator- of herstelcode",
   "settings.mfaStepUpDescription":
     "Voer een authenticatorcode in voordat je configuratieinstellingen bekijkt of wijzigt.",
   "settings.mfaStepUpSubmit": "Doorgaan",
@@ -14771,7 +14770,6 @@ const nl: LocaleDictionary = {
     "Het verwijderen van deze applicatie trekt direct de bestaande OAuth-machtigingen en tokens in. Dit kan niet ongedaan worden gemaakt.",
   "uiAttr.Copy_OAuth_client_ID": "OAuth-client-id kopiëren",
   "uiAttr.Current_password": "Huidig wachtwoord",
-  "uiAttr.TOTP_or_recovery_code": "TOTP of herstelcode",
   "uiAttr.Restrict_API_keys_to_system_settings_users":
     "API-sleutels beperken tot gebruikers met systeeminstellingen",
   "uiAttr.Require_MFA_for_Emby_login": "MFA vereisen voor Emby-aanmelding",
@@ -14785,7 +14783,6 @@ const nl: LocaleDictionary = {
   "uiAttr.Select_a_server": "Selecteer een server",
   "uiAttr.Preparing_authorization": "Autorisatie voorbereiden",
   "uiAttr.Granted_scopes": "Toegekende scopes",
-  "uiAttr.Authenticator_or_recovery_code": "Authenticator- of herstelcode",
   "uiAttr.Enter_a_code_from_your_authenticator_app_or_a_recovery_code":
     "Voer een code uit je authenticator-app of een herstelcode in.",
   "catalog.summary.movie": "{{formattedCount}} titel",

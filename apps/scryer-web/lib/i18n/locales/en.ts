@@ -5511,7 +5511,6 @@ const en: LocaleDictionary = {
   "profile.apiKeyMfaTitle": "Verify to create an API key",
   "profile.apiKeyMfaDescription":
     "Enter an authenticator or recovery code to continue creating your API key.",
-  "profile.apiKeyMfaCode": "Authenticator or recovery code",
   "settings.mfaStepUpDescription":
     "Enter an authenticator code before viewing or changing configuration settings.",
   "settings.mfaStepUpSubmit": "Continue",
@@ -14828,7 +14827,6 @@ const en: LocaleDictionary = {
     "Deleting this application immediately revokes its existing OAuth grants and tokens. This cannot be undone.",
   "uiAttr.Copy_OAuth_client_ID": "Copy OAuth client ID",
   "uiAttr.Current_password": "Current password",
-  "uiAttr.TOTP_or_recovery_code": "TOTP or recovery code",
   "uiAttr.Restrict_API_keys_to_system_settings_users":
     "Restrict API keys to system-settings users",
   "uiAttr.Require_MFA_for_Emby_login": "Require MFA for Emby login",
@@ -14842,7 +14840,6 @@ const en: LocaleDictionary = {
   "uiAttr.Select_a_server": "Select a server",
   "uiAttr.Preparing_authorization": "Preparing authorization",
   "uiAttr.Granted_scopes": "Granted scopes",
-  "uiAttr.Authenticator_or_recovery_code": "Authenticator or recovery code",
   "uiAttr.Enter_a_code_from_your_authenticator_app_or_a_recovery_code":
     "Enter a code from your authenticator app or a recovery code.",
   "catalog.summary.movie": "{{formattedCount}} title",

@@ -5480,7 +5480,6 @@ const tr: LocaleDictionary = {
   "profile.apiKeyMfaTitle": "API anahtarı oluşturmak için doğrulayın",
   "profile.apiKeyMfaDescription":
     "API anahtarınızı oluşturmaya devam etmek için bir kimlik doğrulayıcı veya kurtarma kodu girin.",
-  "profile.apiKeyMfaCode": "Kimlik doğrulayıcı veya kurtarma kodu",
   "settings.mfaStepUpDescription":
     "Yapılandırma ayarlarını görüntülemeden veya değiştirmeden önce bir kimlik doğrulayıcı kodu girin.",
   "settings.mfaStepUpSubmit": "Devam et",
@@ -14886,7 +14885,6 @@ const tr: LocaleDictionary = {
     "Bu uygulamayı silmek mevcut OAuth izinlerini ve belirteçlerini hemen iptal eder. Bu geri alınamaz.",
   "uiAttr.Copy_OAuth_client_ID": "OAuth istemci kimliğini kopyala",
   "uiAttr.Current_password": "Geçerli parola",
-  "uiAttr.TOTP_or_recovery_code": "TOTP veya kurtarma kodu",
   "uiAttr.Restrict_API_keys_to_system_settings_users":
     "API anahtarlarını sistem ayarları kullanıcılarıyla sınırla",
   "uiAttr.Require_MFA_for_Emby_login": "Emby girişi için MFA iste",
@@ -14900,7 +14898,6 @@ const tr: LocaleDictionary = {
   "uiAttr.Select_a_server": "Bir sunucu seçin",
   "uiAttr.Preparing_authorization": "Yetkilendirme hazırlanıyor",
   "uiAttr.Granted_scopes": "Verilen kapsamlar",
-  "uiAttr.Authenticator_or_recovery_code": "Doğrulayıcı veya kurtarma kodu",
   "uiAttr.Enter_a_code_from_your_authenticator_app_or_a_recovery_code":
     "Doğrulayıcı uygulamanızdan bir kod veya bir kurtarma kodu girin.",
   "catalog.summary.movie": "{{formattedCount}} yapım",

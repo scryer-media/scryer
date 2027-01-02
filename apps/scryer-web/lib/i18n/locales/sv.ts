@@ -5561,7 +5561,6 @@ const sv: LocaleDictionary = {
   "profile.apiKeyMfaTitle": "Verifiera för att skapa en API-nyckel",
   "profile.apiKeyMfaDescription":
     "Ange en kod från autentiseringsappen eller en återställningskod för att fortsätta skapa din API-nyckel.",
-  "profile.apiKeyMfaCode": "Kod från autentiseringsapp eller återställningskod",
   "settings.mfaStepUpDescription":
     "Ange en kod från autentiseringsappen innan du visar eller ändrar konfigurationsinställningar.",
   "settings.mfaStepUpSubmit": "Fortsätt",
@@ -15190,7 +15189,6 @@ const sv: LocaleDictionary = {
     "Om du tar bort programmet återkallas dess befintliga OAuth-beviljanden och token omedelbart. Det går inte att ångra.",
   "uiAttr.Copy_OAuth_client_ID": "Kopiera OAuth-klient-ID",
   "uiAttr.Current_password": "Nuvarande lösenord",
-  "uiAttr.TOTP_or_recovery_code": "TOTP eller återställningskod",
   "uiAttr.Restrict_API_keys_to_system_settings_users":
     "Begränsa API-nycklar till användare med systeminställningar",
   "uiAttr.Require_MFA_for_Emby_login": "Kräv MFA för Emby-inloggning",
@@ -15204,8 +15202,6 @@ const sv: LocaleDictionary = {
   "uiAttr.Select_a_server": "Välj en server",
   "uiAttr.Preparing_authorization": "Förbereder auktorisering",
   "uiAttr.Granted_scopes": "Beviljade omfång",
-  "uiAttr.Authenticator_or_recovery_code":
-    "Autentiseringsapp eller återställningskod",
   "uiAttr.Enter_a_code_from_your_authenticator_app_or_a_recovery_code":
     "Ange en kod från din autentiseringsapp eller en återställningskod.",
   "catalog.summary.movie": "{{formattedCount}} titel",
