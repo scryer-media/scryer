@@ -10510,10 +10510,13 @@ mod tests {
 
     #[tokio::test]
     async fn a_client_that_cannot_give_its_output_folders_is_taken_at_its_word() {
-        let (client, router) = router_with_an_output_folder("sabnzbd");
+        let (client, router) = router_with_an_output_folder("qbittorrent");
         let content = async |dest_dir: &str| {
             router
-                .completed_download_content(&finished_in("sabnzbd", dest_dir), &Default::default())
+                .completed_download_content(
+                    &finished_in("qbittorrent", dest_dir),
+                    &Default::default(),
+                )
                 .await
                 .expect("an answer")
         };
@@ -10535,6 +10538,43 @@ mod tests {
         assert_eq!(
             content(category).await,
             scryer_domain::DownloadContent::Shared
+        );
+    }
+
+    #[tokio::test]
+    async fn a_sabnzbd_server_without_get_config_is_taken_at_its_word() {
+        let server = wiremock::MockServer::start().await;
+        wiremock::Mock::given(wiremock::matchers::query_param("mode", "get_config"))
+            .respond_with(
+                wiremock::ResponseTemplate::new(200).set_body_json(
+                    serde_json::json!({"status": false, "error": "not implemented"}),
+                ),
+            )
+            .expect(1..)
+            .mount(&server)
+            .await;
+        let mut config = test_config("client-a", "Client A", "sabnzbd", 0);
+        config.config_json =
+            serde_json::json!({"host": server.address().ip().to_string(), "port": server.address().port().to_string(), "api_key": "synthetic"}).to_string();
+        let router = PrioritizedDownloadClientRouter::new(
+            Arc::new(MockDownloadClientConfigRepository {
+                configs: vec![config],
+            }),
+            Arc::new(MockSettingsRepository::default()),
+            null_staged_nzb_store(),
+            test_pipeline_limit(),
+            None,
+        );
+        let completed = finished_in(
+            "sabnzbd",
+            "/downloads/complete/series/renamed-by-the-client",
+        );
+        assert_eq!(
+            router
+                .completed_download_content(&completed, &Default::default())
+                .await
+                .expect("an answer"),
+            scryer_domain::DownloadContent::OwnUnconfirmed
         );
     }
 
