@@ -752,6 +752,8 @@ pub enum DomainEventTypeValue {
     MediaFileRenamed,
     /// An operator assigned a media file to different episodes of its title.
     MediaFileReassigned,
+    /// A download's release was recorded on library files that already held its bytes.
+    MediaFileReleaseRecorded,
     /// A series movie and a movie title of the same film began sharing one file.
     FilmFileLinked,
     /// A series movie and a movie title stopped sharing one file.

@@ -118,9 +118,8 @@ async fn import_series_download(
     let mut attributed_episode_ids: Vec<String> = Vec::new();
     // Library files that already held a member's bytes and had its release
     // recorded on them by this import.
-    let mut recorded_updates: Vec<scryer_domain::MediaPathUpdate> = Vec::new();
+    let mut recorded_paths: Vec<String> = Vec::new();
     let mut recorded_episode_ids: Vec<String> = Vec::new();
-    let mut recorded_size_bytes: i64 = 0;
     let mut imported_link_type: Option<scryer_domain::ImportStrategy> = None;
     let expected_episode_ids =
         expected_episode_ids_for_completed_download(app, title, release_evidence).await;
@@ -260,9 +259,8 @@ async fn import_series_download(
                         source_video.path().to_path_buf(),
                         stored_path_to_path_buf(&present.path),
                     ));
-                    if let Some(size_bytes) = present.newly_recorded_size_bytes {
-                        recorded_size_bytes = recorded_size_bytes.saturating_add(size_bytes);
-                        recorded_updates.push(created_media_update(present.path));
+                    if present.newly_recorded {
+                        recorded_paths.push(present.path);
                         append_unique_episode_ids(&mut recorded_episode_ids, &episode_ids);
                     }
                 }
@@ -449,25 +447,20 @@ async fn import_series_download(
     }
     // Nothing was placed for these, so they are reported on their own, whatever
     // the other members did.
-    if !recorded_updates.is_empty() {
+    if !recorded_paths.is_empty() {
         app.append_domain_event(new_title_domain_event(
             actor,
             title,
-            DomainEventPayload::ImportCompleted(ImportCompletedEventData {
+            DomainEventPayload::MediaFileReleaseRecorded(MediaFileReleaseRecordedEventData {
                 title: title_context_snapshot(title),
-                imported_count: i32::try_from(recorded_updates.len()).unwrap_or(i32::MAX),
-                media_updates: recorded_updates,
+                file_paths: recorded_paths,
                 import_id: Some(import_id.to_string()),
                 source_system: Some(completed.client_type.clone()),
                 source_ref: Some(completed.download_client_item_id.clone()),
                 source_title: release_evidence.release_title(None),
                 source_path: Some(completed.dest_dir.clone()),
-                dest_path: None,
                 quality: None,
                 episode_ids: recorded_episode_ids,
-                size_bytes: Some(recorded_size_bytes),
-                upgrade: false,
-                file_placements: Vec::new(),
                 profile_slot: release_evidence.profile_slot().clone(),
             }),
         ))

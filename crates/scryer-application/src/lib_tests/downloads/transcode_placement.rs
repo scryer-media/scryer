@@ -1847,6 +1847,47 @@ async fn an_import_queues_the_quality_profiles_replace_for_each_file_it_placed()
     assert_eq!(open_jobs(&placement).await.len(), pack.len());
 }
 
+/// Recording a release on a file the library already had queues nothing under
+/// a profile that replaces originals, while an import of the same file does.
+#[cfg(unix)]
+#[tokio::test]
+async fn recording_a_release_on_a_present_file_queues_no_replace() {
+    let placement = scenario("Synthetic Recorded", Some(TranscodeOriginal::Delete)).await;
+    analyse(&placement, &placement.original_id).await;
+    let app = &placement.fixture.app;
+    let title = &placement.fixture.title;
+    let recorded = scryer_domain::MediaFileReleaseRecordedEventData {
+        title: crate::domain_events::title_context_snapshot(title),
+        file_paths: vec![placement.original.to_string_lossy().into_owned()],
+        import_id: None,
+        source_system: Some("nzbget".to_string()),
+        source_ref: None,
+        source_title: Some("Synthetic.Recorded.2026.1080p.WEB-DL-GRP".to_string()),
+        source_path: None,
+        quality: None,
+        episode_ids: Vec::new(),
+        profile_slot: scryer_domain::ProfileSlot::main(),
+    };
+    app.append_domain_event(crate::domain_events::new_title_domain_event(
+        &placement.fixture.user,
+        title,
+        DomainEventPayload::MediaFileReleaseRecorded(recorded),
+    ))
+    .await
+    .expect("append the recorded release");
+    assert!(open_jobs(&placement).await.is_empty());
+    assert_original_kept(&placement).await;
+
+    app.append_domain_event(crate::domain_events::new_title_domain_event(
+        &placement.fixture.user,
+        title,
+        DomainEventPayload::ImportCompleted(imported(&placement, &[placement.original.as_path()])),
+    ))
+    .await
+    .expect("append the import");
+    assert_eq!(open_jobs(&placement).await.len(), 1);
+}
+
 /// A file Scryer made by transcoding is never queued again by its quality
 /// profile when its placement is announced.
 #[cfg(unix)]

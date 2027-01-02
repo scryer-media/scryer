@@ -2,9 +2,9 @@
 struct PresentEpisodeFile {
     path: String,
     media_file_id: String,
-    /// The file's size when this import gave it its release details; `None`
-    /// when it already had them.
-    newly_recorded_size_bytes: Option<i64>,
+    /// Whether this import gave the file its release details; false when it
+    /// already had them.
+    newly_recorded: bool,
 }
 
 impl PresentEpisodeFile {
@@ -12,7 +12,7 @@ impl PresentEpisodeFile {
         Self {
             path: file.file_path.clone(),
             media_file_id: file.id.clone(),
-            newly_recorded_size_bytes: None,
+            newly_recorded: false,
         }
     }
 }
@@ -184,13 +184,13 @@ async fn present_episode_file(
 ) -> AppResult<PresentEpisodeFile> {
     let recorded = record_release_of_present_file(app, title, file, release).await?;
     Ok(PresentEpisodeFile {
-        newly_recorded_size_bytes: recorded.then_some(file.size_bytes),
+        newly_recorded: recorded,
         ..PresentEpisodeFile::already_recorded(file)
     })
 }
 
 /// Report a film whose release was just recorded on a library file that was
-/// already in place. The file did not move, so there is no placement.
+/// already in place. No file was placed, so it is not reported as an import.
 #[expect(
     clippy::too_many_arguments,
     reason = "the event carries the import's identity, source and destination"
@@ -208,27 +208,22 @@ async fn append_present_movie_recorded_event(
     episode_ids: &[String],
     profile_slot: &scryer_domain::ProfileSlot,
 ) -> AppResult<()> {
-    if present.newly_recorded_size_bytes.is_none() {
+    if !present.newly_recorded {
         return Ok(());
     }
     app.append_domain_event(new_title_domain_event(
         actor,
         title,
-        DomainEventPayload::ImportCompleted(ImportCompletedEventData {
+        DomainEventPayload::MediaFileReleaseRecorded(MediaFileReleaseRecordedEventData {
             title: title_context_snapshot(title),
-            media_updates: vec![created_media_update(present.path.clone())],
-            imported_count: 1,
+            file_paths: vec![present.path.clone()],
             import_id: Some(import_id.to_string()),
             source_system: Some(completed.client_type.clone()),
             source_ref: Some(completed.download_client_item_id.clone()),
             source_title: source_title.map(str::to_string),
             source_path: Some(path_to_stored_string(source_video)),
-            dest_path: Some(present.path.clone()),
             quality,
             episode_ids: episode_ids.to_vec(),
-            size_bytes: present.newly_recorded_size_bytes,
-            upgrade: false,
-            file_placements: Vec::new(),
             profile_slot: profile_slot.clone(),
         }),
     ))

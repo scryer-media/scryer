@@ -6838,6 +6838,10 @@ enum DomainEventTypeValue {
 	"""
 	MEDIA_FILE_REASSIGNED
 	"""
+	A download's release was recorded on library files that already held its bytes.
+	"""
+	MEDIA_FILE_RELEASE_RECORDED
+	"""
 	A series movie and a movie title of the same film began sharing one file.
 	"""
 	FILM_FILE_LINKED

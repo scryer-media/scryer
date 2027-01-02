@@ -7318,6 +7318,35 @@ async fn import_completed_events_for_title(
         .collect()
 }
 
+/// The events of a title saying a release was recorded on a file the library
+/// already had.
+async fn release_recorded_events_for_title(
+    app: &AppUseCase,
+    title_id: &str,
+) -> Vec<scryer_domain::MediaFileReleaseRecordedEventData> {
+    app.services
+        .events
+        .domain_events
+        .list(&DomainEventFilter {
+            event_types: Some(vec![DomainEventType::MediaFileReleaseRecorded]),
+            title_id: Some(title_id.to_string()),
+            facet: None,
+            stream_id: None,
+            media_request_ids: None,
+            after_sequence: Some(0),
+            before_sequence: None,
+            limit: 100,
+        })
+        .await
+        .expect("list release recorded events")
+        .into_iter()
+        .map(|event| match event.payload {
+            DomainEventPayload::MediaFileReleaseRecorded(data) => data,
+            other => panic!("expected a release recorded event, got {other:?}"),
+        })
+        .collect()
+}
+
 /// An automatic episode upgrade reports itself on `import_completed`: the
 /// event says it was an upgrade and names the file it replaced, so webhook
 /// receivers do not have to infer it from a separate `upgrade` event.
@@ -7944,7 +7973,7 @@ async fn forget_release_details(
 
 /// A file the library scan catalogued before its import could record it gets
 /// the grabbed release when that import finds its bytes already in place, and
-/// the import is reported once. The repeat arrives under the name that lands on
+/// that is reported once, not as an import. The repeat arrives under the name that lands on
 /// the same file, and under one that would have replaced it.
 #[tokio::test]
 async fn a_scanned_library_file_gets_the_release_its_bytes_came_from() {
@@ -8044,13 +8073,13 @@ async fn a_scanned_library_file_gets_the_release_its_bytes_came_from() {
                 files[0].acquisition_score
             );
 
+            // Nothing was placed, so no second import is reported.
             let events = import_completed_events_for_title(&app, &title.id).await;
-            assert_eq!(events.len(), 2, "reported once: {events:?}");
-            assert_eq!(events[1].episode_ids, vec![episode.id.clone()]);
-            assert_eq!(events[1].media_updates.len(), 1);
-            assert_eq!(events[1].media_updates[0].path, library_path);
-            assert!(events[1].file_placements.is_empty());
-            assert!(!events[1].upgrade);
+            assert_eq!(events.len(), 1, "{events:?}");
+            let recorded = release_recorded_events_for_title(&app, &title.id).await;
+            assert_eq!(recorded.len(), 1, "reported once: {recorded:?}");
+            assert_eq!(recorded[0].episode_ids, vec![episode.id.clone()]);
+            assert_eq!(recorded[0].file_paths, vec![library_path.clone()]);
         }
         assert_eq!(std::fs::read(&library_path).unwrap(), library_bytes);
         assert!(repeat_file.exists(), "the download stays where it is");
@@ -8131,8 +8160,10 @@ async fn a_scanned_film_file_gets_the_release_its_bytes_came_from() {
             Some(scryer_domain::ImportSkipReason::AlreadyImported),
             "{result:?}"
         );
-        assert_eq!(events.len(), 2, "reported once: {events:?}");
-        assert_eq!(events[1].dest_path, library_path);
+        assert_eq!(events.len(), 1, "no second import is reported: {events:?}");
+        let recorded = release_recorded_events_for_title(&app, &title.id).await;
+        assert_eq!(recorded.len(), 1, "reported once: {recorded:?}");
+        assert_eq!(Some(&recorded[0].file_paths[0]), library_path.as_ref());
         let files = app
             .services
             .library
@@ -10682,6 +10713,11 @@ async fn manual_import_of_a_file_already_in_place_is_satisfied_not_failed() {
     .expect("first manual import");
     assert!(first.iter().all(|result| result.success), "{first:?}");
 
+    let imported = import_completed_events_for_title(&app, &title.id).await;
+    assert_eq!(imported.len(), 1, "{imported:?}");
+    let library_path = imported[0].media_updates[0].path.clone();
+    forget_release_details(&app, &title.id, &library_path, Some(&episode.id)).await;
+
     // The copying importer leaves the source in place; importing the same
     // mapping again finds the identical file already at the destination.
     let second = crate::import_workflow::execute_manual_import(
@@ -10723,6 +10759,15 @@ async fn manual_import_of_a_file_already_in_place_is_satisfied_not_failed() {
         1,
         "the re-run must not duplicate the catalog row: {media_files:?}"
     );
+
+    // No file was placed the second time: the release it recorded is
+    // reported as that, and no import is.
+    let imported = import_completed_events_for_title(&app, &title.id).await;
+    assert_eq!(imported.len(), 1, "{imported:?}");
+    let recorded = release_recorded_events_for_title(&app, &title.id).await;
+    assert_eq!(recorded.len(), 1, "{recorded:?}");
+    assert_eq!(recorded[0].file_paths, vec![library_path]);
+    assert_eq!(recorded[0].episode_ids, vec![episode.id.clone()]);
 }
 /// Add another episode to the season the fixture already created, so a
 /// multi-episode file has real siblings to resolve against.

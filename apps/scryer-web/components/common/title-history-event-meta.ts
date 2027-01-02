@@ -281,7 +281,7 @@ const DOMAIN_EVENT_TYPES_BY_HISTORY_EVENT: Record<string, readonly string[]> = {
   download_ignored: ["DOWNLOAD_IGNORED"],
   download_missing: ["DOWNLOAD_MISSING"],
   scanned: ["MEDIA_FILE_ANALYZED"],
-  imported: ["IMPORT_COMPLETED"],
+  imported: ["IMPORT_COMPLETED", "MEDIA_FILE_RELEASE_RECORDED"],
   import_failed: ["IMPORT_REJECTED"],
   import_skipped: ["IMPORT_REJECTED"],
   import_rejected_by_rule: ["IMPORT_REJECTED"],

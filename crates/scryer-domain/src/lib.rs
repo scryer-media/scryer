@@ -6241,6 +6241,7 @@ pub enum DomainEventType {
     MediaFileAnalyzed,
     MediaFileRenamed,
     MediaFileReassigned,
+    MediaFileReleaseRecorded,
     FilmFileLinked,
     FilmFileLinkBroken,
     FilmFileLinkCleared,
@@ -6319,6 +6320,7 @@ impl DomainEventType {
             Self::MediaFileAnalyzed => "media_file_analyzed",
             Self::MediaFileRenamed => "media_file_renamed",
             Self::MediaFileReassigned => "media_file_reassigned",
+            Self::MediaFileReleaseRecorded => "media_file_release_recorded",
             Self::FilmFileLinked => "film_file_linked",
             Self::FilmFileLinkBroken => "film_file_link_broken",
             Self::FilmFileLinkCleared => "film_file_link_cleared",
@@ -6397,6 +6399,7 @@ impl DomainEventType {
             "media_file_analyzed" => Some(Self::MediaFileAnalyzed),
             "media_file_renamed" => Some(Self::MediaFileRenamed),
             "media_file_reassigned" => Some(Self::MediaFileReassigned),
+            "media_file_release_recorded" => Some(Self::MediaFileReleaseRecorded),
             "film_file_linked" => Some(Self::FilmFileLinked),
             "film_file_link_broken" => Some(Self::FilmFileLinkBroken),
             "film_file_link_cleared" => Some(Self::FilmFileLinkCleared),
@@ -7002,6 +7005,33 @@ pub struct MediaFileReassignedEventData {
     /// additional files of it.
     #[serde(default)]
     pub demoted_file_ids: Vec<String>,
+}
+
+/// A download held the bytes of files the library already had, and its release
+/// was recorded on them. No file was placed, changed or moved, so this is not
+/// an import: nothing that follows a new library file follows this.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct MediaFileReleaseRecordedEventData {
+    pub title: TitleContextSnapshot,
+    /// The library files the release was recorded on.
+    pub file_paths: Vec<String>,
+    #[serde(default)]
+    pub import_id: Option<String>,
+    #[serde(default)]
+    pub source_system: Option<String>,
+    #[serde(default)]
+    pub source_ref: Option<String>,
+    #[serde(default)]
+    pub source_title: Option<String>,
+    #[serde(default)]
+    pub source_path: Option<String>,
+    #[serde(default)]
+    pub quality: Option<String>,
+    #[serde(default)]
+    pub episode_ids: Vec<String>,
+    /// The quality profile the files are kept for.
+    #[serde(default, skip_serializing_if = "ProfileSlot::is_main")]
+    pub profile_slot: ProfileSlot,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -7635,6 +7665,7 @@ pub enum DomainEventPayload {
     MediaFileAnalyzed(MediaFileAnalyzedEventData),
     MediaFileRenamed(MediaFileRenamedEventData),
     MediaFileReassigned(MediaFileReassignedEventData),
+    MediaFileReleaseRecorded(MediaFileReleaseRecordedEventData),
     FilmFileLinked(FilmFileLinkEventData),
     FilmFileLinkBroken(FilmFileLinkEventData),
     FilmFileLinkCleared(FilmFileLinkEventData),
@@ -7715,6 +7746,7 @@ impl DomainEventPayload {
             Self::MediaFileAnalyzed(_) => DomainEventType::MediaFileAnalyzed,
             Self::MediaFileRenamed(_) => DomainEventType::MediaFileRenamed,
             Self::MediaFileReassigned(_) => DomainEventType::MediaFileReassigned,
+            Self::MediaFileReleaseRecorded(_) => DomainEventType::MediaFileReleaseRecorded,
             Self::FilmFileLinked(_) => DomainEventType::FilmFileLinked,
             Self::FilmFileLinkBroken(_) => DomainEventType::FilmFileLinkBroken,
             Self::FilmFileLinkCleared(_) => DomainEventType::FilmFileLinkCleared,
