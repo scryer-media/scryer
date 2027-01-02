@@ -4,10 +4,19 @@
 //! that aired as one, or a finale merged from parts. Translating numbers
 //! cannot show those, so the rows themselves follow the pinned order.
 //!
+//! An order is honoured for what it knows. An official episode it does not
+//! mention keeps its number, unless the order gives that number to another
+//! episode; see [`replaced_episodes`] for when it is then left out.
+//!
 //! Rows are matched across orders by TVDB episode id, so an episode both
 //! orders hold keeps its row, and with it its files, monitoring and history.
-//! A row the new order has no place for stays, without numbers, while a file
-//! is linked to it, and is removed otherwise. No file is touched.
+//! A row the order replaces stays, without numbers, while a file is linked to
+//! it, and is removed otherwise. A row that only lost its number always
+//! stays. No file is touched.
+//!
+//! A change of order alone never asks for content: an episode it brings in
+//! is created unmonitored where the library may already hold that content
+//! under the other numbering.
 //!
 //! Library numbering = Community lays episodes out from their official
 //! numbers, so its rows stay official and the pin only governs how release
@@ -76,9 +85,10 @@ pub(super) fn row_numbering(
 
 /// The episode list of an order. An episode the official order also holds
 /// keeps the official metadata, which is localized, under this order's
-/// number; one it lacks is described by the entry itself. An official season
-/// the order does not cover at all, commonly the specials, keeps its official
-/// episodes. Empty when the order places no episode.
+/// number; one it lacks is described by the entry itself. An official episode
+/// the order does not mention keeps its official number while no entry has
+/// that number: the order may not list a new episode yet, or hold one special
+/// of many. Empty when the order places no episode.
 fn episodes_in_order(
     entries: &[EpisodeOrderEntry],
     official: &[EpisodeMetadata],
@@ -136,23 +146,51 @@ fn episodes_in_order(
     if placed.is_empty() {
         return placed;
     }
-    let mut covered_seasons = placed
-        .iter()
-        .map(|episode| episode.season_number)
-        .collect::<HashSet<_>>();
-    covered_seasons.extend(
-        official
-            .iter()
-            .filter(|episode| placed_ids.contains(&episode.tvdb_id))
-            .map(|episode| episode.season_number),
-    );
     placed.extend(
         official
             .iter()
-            .filter(|episode| !covered_seasons.contains(&episode.season_number))
+            .filter(|episode| {
+                !placed_ids.contains(&episode.tvdb_id)
+                    && !placed_numbers.contains(&(episode.season_number, episode.episode_number))
+            })
             .cloned(),
     );
     placed
+}
+
+/// The official episodes whose content `target` holds under other episodes,
+/// by TVDB id.
+///
+/// One is replaced when `target` lacks it and gives its number to an episode
+/// the official order lacks: a part of a split episode, or the merged one.
+/// When an official episode took the number, the order may only have moved on
+/// without listing this one yet, so nothing is taken to stand in for it.
+/// Specials have no running order to read this from, so a special is never
+/// taken as replaced.
+fn replaced_episodes(target: &[EpisodeMetadata], official: &[EpisodeMetadata]) -> HashSet<i64> {
+    let official_ids = official
+        .iter()
+        .map(|episode| episode.tvdb_id)
+        .collect::<HashSet<_>>();
+    let own_numbers = target
+        .iter()
+        .filter(|episode| !official_ids.contains(&episode.tvdb_id))
+        .map(|episode| (episode.season_number, episode.episode_number))
+        .collect::<HashSet<_>>();
+    let target_ids = target
+        .iter()
+        .map(|episode| episode.tvdb_id)
+        .collect::<HashSet<_>>();
+    official
+        .iter()
+        .filter(|episode| {
+            episode.tvdb_id > 0
+                && episode.season_number != 0
+                && !target_ids.contains(&episode.tvdb_id)
+                && own_numbers.contains(&(episode.season_number, episode.episode_number))
+        })
+        .map(|episode| episode.tvdb_id)
+        .collect()
 }
 
 fn seasons_for(episodes: &[EpisodeMetadata], official: &[SeasonMetadata]) -> Vec<SeasonMetadata> {
@@ -204,97 +242,197 @@ fn stored_numbers(episode: &Episode) -> Option<(i32, i32)> {
     ))
 }
 
-/// Move `rows` to the numbers `target` gives their episodes.
-///
-/// A row whose stored id upstream no longer lists is identified by its
-/// official number, but only while the rows follow the official order. A row
-/// of a type this version does not know is left alone and keeps its number.
-/// So does a row with no id, unless the new order gives its number away.
-fn plan_switch(
-    rows: &[Episode],
-    followed: Option<NumberingBridgeSource>,
-    follows: Option<NumberingBridgeSource>,
-    target: &[EpisodeMetadata],
-    official: &[EpisodeMetadata],
-    season_collections: &HashMap<i32, String>,
-) -> EpisodeOrderSwitch {
-    let held = rows
+fn has_numbers(episode: &Episode) -> bool {
+    episode.season_number.is_some() || episode.episode_number.is_some()
+}
+
+fn by_number(episodes: &[EpisodeMetadata]) -> HashMap<(i32, i32), i64> {
+    episodes
         .iter()
-        .filter(|row| !row.episode_type.is_known())
-        .filter_map(stored_numbers)
-        .collect::<HashSet<_>>();
-    let mut target_numbers = HashSet::new();
-    let mut target_by_id = HashMap::new();
-    for episode in target {
-        let numbers = (episode.season_number, episode.episode_number);
-        target_numbers.insert(numbers);
-        if episode.tvdb_id > 0 && !held.contains(&numbers) {
-            target_by_id.entry(episode.tvdb_id).or_insert(numbers);
-        }
-    }
-    let official_ids = official
-        .iter()
-        .map(|episode| episode.tvdb_id)
-        .collect::<HashSet<_>>();
-    let official_by_number = official
-        .iter()
+        .filter(|episode| episode.tvdb_id > 0)
         .map(|episode| {
             (
                 (episode.season_number, episode.episode_number),
                 episode.tvdb_id,
             )
         })
-        .collect::<HashMap<_, _>>();
+        .collect()
+}
 
-    let mut claimed = HashSet::new();
-    let mut placements = HashMap::new();
-    let known_rows = || rows.iter().filter(|row| row.episode_type.is_known());
-    // A row with numbers claims its episode before one without, which only
-    // comes back when nothing else stands for it.
-    for numbered in [true, false] {
-        for row in known_rows().filter(|row| stored_numbers(row).is_some() == numbered) {
-            if let Some(id) = stored_tvdb_id(row)
-                && let Some(numbers) = target_by_id.get(&id)
-                && claimed.insert(id)
-            {
-                placements.insert(row.id.as_str(), *numbers);
+/// A title's stored rows and the order they are to follow.
+struct OrderChange<'a> {
+    rows: &'a [Episode],
+    followed: Option<NumberingBridgeSource>,
+    follows: Option<NumberingBridgeSource>,
+    target: &'a [EpisodeMetadata],
+    official: &'a [EpisodeMetadata],
+    /// Every episode upstream lists in the order the rows follow now.
+    followed_ids: &'a HashSet<i64>,
+    /// The rows a file is linked to.
+    linked: &'a HashSet<String>,
+    season_collections: &'a HashMap<i32, String>,
+}
+
+struct OrderPlan {
+    switch: EpisodeOrderSwitch,
+    /// The episodes of the target, by TVDB id, that are created unmonitored
+    /// should they have no row yet.
+    created_unmonitored: HashSet<i64>,
+}
+
+impl OrderChange<'_> {
+    /// Which row stands for which episode, by TVDB id.
+    ///
+    /// A row whose stored id upstream no longer lists is identified by its
+    /// number, which is only sound against the order the rows follow now.
+    fn identify(&self, target_by_id: &HashMap<i64, (i32, i32)>) -> HashMap<&str, i64> {
+        let official_ids = self
+            .official
+            .iter()
+            .map(|episode| episode.tvdb_id)
+            .collect::<HashSet<_>>();
+        let listed = |id: &i64| {
+            target_by_id.contains_key(id)
+                || official_ids.contains(id)
+                || self.followed_ids.contains(id)
+        };
+        let mut claimed = HashSet::new();
+        let mut identities = HashMap::new();
+        // A row with numbers claims its episode before one without, which
+        // only comes back when nothing else stands for it.
+        for numbered in [true, false] {
+            for row in self.known_rows().filter(|row| has_numbers(row) == numbered) {
+                if let Some(id) = stored_tvdb_id(row).filter(listed)
+                    && claimed.insert(id)
+                {
+                    identities.insert(row.id.as_str(), id);
+                }
             }
         }
-    }
-    if followed.is_none() {
-        for row in known_rows() {
-            if placements.contains_key(row.id.as_str())
-                || stored_tvdb_id(row).is_some_and(|id| official_ids.contains(&id))
-            {
-                continue;
-            }
-            if let Some(id) =
-                stored_numbers(row).and_then(|numbers| official_by_number.get(&numbers))
-                && let Some(numbers) = target_by_id.get(id)
+        let current_numbers = if self.followed.is_none() {
+            by_number(self.official)
+        } else if self.followed == self.follows {
+            by_number(self.target)
+        } else {
+            return identities;
+        };
+        for row in self.known_rows() {
+            if stored_tvdb_id(row).is_none_or(|id| !listed(&id))
+                && let Some(id) =
+                    stored_numbers(row).and_then(|numbers| current_numbers.get(&numbers))
                 && claimed.insert(*id)
             {
-                placements.insert(row.id.as_str(), *numbers);
+                identities.insert(row.id.as_str(), *id);
             }
+        }
+        identities
+    }
+
+    /// The rows of a type this version knows. Any other is left alone and
+    /// keeps its number.
+    fn known_rows(&self) -> impl Iterator<Item = &Episode> {
+        self.rows.iter().filter(|row| row.episode_type.is_known())
+    }
+
+    fn plan(&self) -> OrderPlan {
+        let held = self
+            .rows
+            .iter()
+            .filter(|row| !row.episode_type.is_known())
+            .filter_map(stored_numbers)
+            .collect::<HashSet<_>>();
+        let mut target_numbers = HashSet::new();
+        let mut target_by_id = HashMap::new();
+        for episode in self.target {
+            let numbers = (episode.season_number, episode.episode_number);
+            target_numbers.insert(numbers);
+            if episode.tvdb_id > 0 && !held.contains(&numbers) {
+                target_by_id.entry(episode.tvdb_id).or_insert(numbers);
+            }
+        }
+        let official_ids = self
+            .official
+            .iter()
+            .map(|episode| episode.tvdb_id)
+            .collect::<HashSet<_>>();
+        let replaced = replaced_episodes(self.target, self.official);
+        let identities = self.identify(&target_by_id);
+        let season_of_collection = self
+            .season_collections
+            .iter()
+            .map(|(season, id)| (id.as_str(), *season))
+            .collect::<HashMap<_, _>>();
+
+        let mut switch = EpisodeOrderSwitch {
+            follows: self.follows,
+            ..Default::default()
+        };
+        // Seasons whose content the library may hold, or was told not to
+        // want, under an episode that has no number here.
+        let mut settled_seasons = HashSet::new();
+        for row in self.known_rows() {
+            let current = stored_numbers(row);
+            let identity = identities.get(row.id.as_str());
+            if let Some((season, episode)) = identity.and_then(|id| target_by_id.get(id)).copied() {
+                if current != Some((season, episode)) {
+                    switch
+                        .renumbered
+                        .push(self.renumber(row, current, season, episode));
+                }
+                continue;
+            }
+            let linked = self.linked.contains(&row.id);
+            let retired = identity.is_some_and(|id| {
+                replaced.contains(id)
+                    || (self.followed != self.follows
+                        && self.followed_ids.contains(id)
+                        && !official_ids.contains(id))
+            });
+            if retired {
+                if !linked || has_numbers(row) {
+                    switch.retired_episode_ids.push(row.id.clone());
+                }
+            } else if current.is_some_and(|numbers| target_numbers.contains(&numbers)) {
+                switch.displaced_episode_ids.push(row.id.clone());
+            } else if has_numbers(row) {
+                // Nothing takes its number, so the row stays as it is.
+                continue;
+            }
+            if (linked || (retired && !row.monitored))
+                && let Some(season) = current.map(|(season, _)| season).or_else(|| {
+                    season_of_collection
+                        .get(row.collection_id.as_deref()?)
+                        .copied()
+                })
+            {
+                settled_seasons.insert(season);
+            }
+        }
+        // While the order stays the same, an episode both orders hold is a
+        // new one, and follows the series' own rule.
+        let created_unmonitored = self
+            .target
+            .iter()
+            .filter(|episode| {
+                episode.tvdb_id > 0
+                    && settled_seasons.contains(&episode.season_number)
+                    && (self.followed != self.follows || !official_ids.contains(&episode.tvdb_id))
+            })
+            .map(|episode| episode.tvdb_id)
+            .collect();
+        OrderPlan {
+            switch,
+            created_unmonitored,
         }
     }
 
-    let mut switch = EpisodeOrderSwitch {
-        follows,
-        ..Default::default()
-    };
-    for row in known_rows() {
-        let current = stored_numbers(row);
-        let Some((season, episode)) = placements.get(row.id.as_str()).copied() else {
-            let keeps_its_place = stored_tvdb_id(row).is_none()
-                && current.is_none_or(|numbers| !target_numbers.contains(&numbers));
-            if !keeps_its_place {
-                switch.unplaced_episode_ids.push(row.id.clone());
-            }
-            continue;
-        };
-        if current == Some((season, episode)) {
-            continue;
-        }
+    fn renumber(
+        &self,
+        row: &Episode,
+        current: Option<(i32, i32)>,
+        season: i32,
+        episode: i32,
+    ) -> EpisodeRenumber {
         let current_season = current.map(|(season, _)| season);
         let was_special = current_season.map_or(
             !matches!(
@@ -305,29 +443,28 @@ fn plan_switch(
             ),
             |season| season == 0,
         );
-        switch.renumbered.push(EpisodeRenumber {
+        EpisodeRenumber {
             episode_id: row.id.clone(),
             season_number: season.to_string(),
             episode_number: episode.to_string(),
             collection_id: if current_season == Some(season) {
                 row.collection_id.clone()
             } else {
-                season_collections.get(&season).cloned()
+                self.season_collections.get(&season).cloned()
             },
             episode_type: (was_special != (season == 0)).then_some(if season == 0 {
                 scryer_domain::EpisodeType::Special
             } else {
                 scryer_domain::EpisodeType::Standard
             }),
-        });
+        }
     }
-    switch
 }
 
 impl AppUseCase {
-    /// Renumber the title's rows to `target` when they follow another order,
-    /// or when a row waits without numbers and its episode may have a place
-    /// again. Any other hydration writes nothing here.
+    /// Bring the title's rows in line with `target`, and answer which of its
+    /// episodes are to be created unmonitored. Writes nothing when the rows
+    /// already are.
     pub(super) async fn switch_episode_order(
         &self,
         title: &Title,
@@ -335,17 +472,23 @@ impl AppUseCase {
         follows: Option<NumberingBridgeSource>,
         target: &[EpisodeMetadata],
         official: &[EpisodeMetadata],
-    ) -> AppResult<()> {
+        orders: &[EpisodeOrderSet],
+    ) -> AppResult<HashSet<i64>> {
         // A title on the official order that never followed another has no
         // row without numbers, and is not read for one.
         if followed.is_none() && follows.is_none() {
-            return Ok(());
+            return Ok(HashSet::new());
         }
         let shows = &self.services.catalog.shows;
         let rows = shows.list_episodes_for_title(&title.id).await?;
-        if followed == follows && !rows.iter().any(Episode::is_outside_episode_order) {
-            return Ok(());
-        }
+        let linked = self
+            .services
+            .library
+            .media_files
+            .list_linked_episode_ids_for_title(&title.id)
+            .await?
+            .into_iter()
+            .collect::<HashSet<_>>();
         let season_collections = shows
             .list_collections_for_title(&title.id)
             .await?
@@ -361,14 +504,41 @@ impl AppUseCase {
                 Some((number, collection.id))
             })
             .collect::<HashMap<_, _>>();
-        let switch = plan_switch(
-            &rows,
+        let followed_ids = orders
+            .iter()
+            .filter(|set| {
+                followed.and_then(NumberingBridgeSource::tvdb_season_type)
+                    == Some(set.season_type.as_str())
+            })
+            .flat_map(|set| &set.entries)
+            .map(|entry| entry.tvdb_id)
+            .collect::<HashSet<_>>();
+        let OrderPlan {
+            mut switch,
+            created_unmonitored,
+        } = OrderChange {
+            rows: &rows,
             followed,
             follows,
             target,
             official,
-            &season_collections,
-        );
+            followed_ids: &followed_ids,
+            linked: &linked,
+            season_collections: &season_collections,
+        }
+        .plan();
+        let rows_change = !switch.renumbered.is_empty()
+            || !switch.retired_episode_ids.is_empty()
+            || !switch.displaced_episode_ids.is_empty();
+        // The record of a left order outlives its numbers until the official
+        // episodes are written. Should that stop half way, the next hydration
+        // still knows which of them a change of order brings in.
+        if follows.is_none() {
+            switch.follows = followed;
+        }
+        if !rows_change && switch.follows == followed {
+            return Ok(created_unmonitored);
+        }
         shows.apply_episode_order_switch(&title.id, &switch).await?;
         // The bridge's names leave with it, and targets carry the numbers.
         self.invalidate_monitored_title_matcher().await;
@@ -377,10 +547,11 @@ impl AppUseCase {
             title_id = %title.id,
             order = follows.map_or("official", NumberingBridgeSource::as_str),
             renumbered = switch.renumbered.len(),
-            unplaced = switch.unplaced_episode_ids.len(),
+            retired = switch.retired_episode_ids.len(),
+            displaced = switch.displaced_episode_ids.len(),
             "moved the series to another episode order"
         );
-        Ok(())
+        Ok(created_unmonitored)
     }
 }
 

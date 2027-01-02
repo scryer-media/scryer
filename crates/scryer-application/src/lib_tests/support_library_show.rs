@@ -466,7 +466,7 @@ impl ShowRepository for MockShowRepo {
         Ok(())
     }
 
-    /// This store holds no file links, so it keeps every unplaced row; the
+    /// This store holds no file links, so it keeps every retired row; the
     /// SQL store's tests cover which ones go.
     async fn apply_episode_order_switch(
         &self,
@@ -474,7 +474,9 @@ impl ShowRepository for MockShowRepo {
         switch: &crate::EpisodeOrderSwitch,
     ) -> AppResult<()> {
         for episode in self.episodes.lock().await.iter_mut() {
-            if switch.unplaced_episode_ids.contains(&episode.id) {
+            if switch.retired_episode_ids.contains(&episode.id)
+                || switch.displaced_episode_ids.contains(&episode.id)
+            {
                 episode.season_number = None;
                 episode.episode_number = None;
                 episode.absolute_number = None;

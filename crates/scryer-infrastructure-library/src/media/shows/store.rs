@@ -4,9 +4,9 @@ use scryer_application::{
     AppError, AppResult, CalendarEntryKind, CalendarFilter, CatalogOwnedProbe,
     CatalogOwnedSeriesMovieRecord, CollectionPosterUrl, CollectionPosterUrlUpdate,
     CollectionUpdate, EpisodeImageUrlUpdate, EpisodeOrderSwitch, EpisodeRenumber, EpisodeUpdate,
-    EpisodeWrite, FilmFileLink, FilmFileLinkState, PrimaryCollectionSummary, ScopedExternalId,
-    SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch, ShowRepository, TitleCatalogFilter,
-    TitleExternalIdLookup,
+    EpisodeWrite, FilmFileLink, FilmFileLinkState, PrimaryCollectionSummary,
+    RecordedReleaseDecisionCode, ScopedExternalId, SeriesMovieExternalIdLookupMatch,
+    SeriesMovieTmdbMatch, ShowRepository, TitleCatalogFilter, TitleExternalIdLookup,
 };
 use scryer_domain::{
     AbsoluteScale, AnimeCommunitySeason, AnimeNumberingBridge, CalendarEpisode, Collection,
@@ -20,6 +20,7 @@ use crate::media::canonical_tags::{
     load_movie_entity_metadata_ratings, replace_movie_entity_metadata_ratings_tx,
 };
 use crate::media::id_list_statements::{id_list_statements, max_binds_for_target};
+use crate::media::libraries::state_store::PENDING_RELEASE_ACTIVE_STATUSES_SQL;
 use crate::media::title_credits::{load_movie_entity_credits, replace_movie_entity_credits_tx};
 // Series-movie labels follow the same rules as a title's, so the patch, the
 // per-owner cap and the membership write are the title store's functions
@@ -681,8 +682,8 @@ impl ShowRepository for ShowStore {
                 let switch = Arc::clone(&switch);
                 Box::pin(async move {
                     renumber_episodes_tx(tx, &title_id, &switch.renumbered).await?;
-                    retire_unplaced_episodes_tx(tx, &title_id, &switch.unplaced_episode_ids)
-                        .await?;
+                    retire_episodes_tx(tx, &title_id, &switch.retired_episode_ids).await?;
+                    displace_episodes_tx(tx, &title_id, &switch.displaced_episode_ids).await?;
                     replace_followed_episode_order_tx(tx, &title_id, switch.follows).await
                 })
             },
@@ -2776,16 +2777,14 @@ async fn renumber_episodes_tx(
 
 /// Removes the rows no file is linked to, and takes the numbers off the rest,
 /// which keep their files. No file is touched.
-async fn retire_unplaced_episodes_tx(
+async fn retire_episodes_tx(
     tx: &mut SqlTx<'_>,
     title_id: &str,
     episode_ids: &[String],
 ) -> AppResult<()> {
     for chunk in episode_ids.chunks(EPISODE_LAYOUT_CHUNK) {
-        let placeholders = vec!["{}"; chunk.len()].join(", ");
-        let mut args = Vec::with_capacity(chunk.len() + 1);
-        args.push(SqlArg::Text(title_id.to_string()));
-        args.extend(chunk.iter().cloned().map(SqlArg::Text));
+        let (placeholders, args) = title_episode_args(title_id, chunk);
+        expire_held_releases_tx(tx, &placeholders, &args).await?;
         tx.execute(
             &format!(
                 "DELETE FROM episodes WHERE title_id = {{}} AND id IN ({placeholders}) \
@@ -2794,16 +2793,73 @@ async fn retire_unplaced_episodes_tx(
             &args,
         )
         .await?;
-        tx.execute(
-            &format!(
-                "UPDATE episodes SET season_number = NULL, episode_number = NULL, \
-                 absolute_number = NULL, contiguous_absolute_number = NULL \
-                 WHERE title_id = {{}} AND id IN ({placeholders})"
-            ),
-            &args,
-        )
-        .await?;
+        clear_episode_numbers_tx(tx, &placeholders, &args).await?;
     }
+    Ok(())
+}
+
+/// Takes the numbers off the rows and keeps every one of them.
+async fn displace_episodes_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    episode_ids: &[String],
+) -> AppResult<()> {
+    for chunk in episode_ids.chunks(EPISODE_LAYOUT_CHUNK) {
+        let (placeholders, args) = title_episode_args(title_id, chunk);
+        expire_held_releases_tx(tx, &placeholders, &args).await?;
+        clear_episode_numbers_tx(tx, &placeholders, &args).await?;
+    }
+    Ok(())
+}
+
+fn title_episode_args(title_id: &str, episode_ids: &[String]) -> (String, Vec<SqlArg>) {
+    let mut args = Vec::with_capacity(episode_ids.len() + 1);
+    args.push(SqlArg::Text(title_id.to_string()));
+    args.extend(episode_ids.iter().cloned().map(SqlArg::Text));
+    (vec!["{}"; episode_ids.len()].join(", "), args)
+}
+
+async fn clear_episode_numbers_tx(
+    tx: &mut SqlTx<'_>,
+    placeholders: &str,
+    args: &[SqlArg],
+) -> AppResult<()> {
+    tx.execute(
+        &format!(
+            "UPDATE episodes SET season_number = NULL, episode_number = NULL, \
+             absolute_number = NULL, contiguous_absolute_number = NULL \
+             WHERE title_id = {{}} AND id IN ({placeholders})"
+        ),
+        args,
+    )
+    .await?;
+    Ok(())
+}
+
+/// Expires the releases held for episodes that stop being searched for. The
+/// link from a held release to its wanted item is not a foreign key, so
+/// removing the episode would leave them waiting for nothing.
+async fn expire_held_releases_tx(
+    tx: &mut SqlTx<'_>,
+    placeholders: &str,
+    episode_args: &[SqlArg],
+) -> AppResult<()> {
+    let mut args = Vec::with_capacity(episode_args.len() + 1);
+    args.push(SqlArg::Text(
+        RecordedReleaseDecisionCode::WantedItemMissing
+            .as_str()
+            .to_string(),
+    ));
+    args.extend(episode_args.iter().cloned());
+    tx.execute(
+        &format!(
+            "UPDATE pending_releases SET status = 'expired', last_decision_code = {{}} \
+             WHERE status IN {PENDING_RELEASE_ACTIVE_STATUSES_SQL} AND wanted_item_id IN \
+             (SELECT id FROM wanted_items WHERE title_id = {{}} AND episode_id IN ({placeholders}))"
+        ),
+        &args,
+    )
+    .await?;
     Ok(())
 }
 

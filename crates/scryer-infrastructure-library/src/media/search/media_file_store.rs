@@ -2797,6 +2797,19 @@ impl MediaFileRepository for MediaFileStore {
         rows.iter().map(|row| row.text("episode_id")).collect()
     }
 
+    async fn list_linked_episode_ids_for_title(&self, title_id: &str) -> AppResult<Vec<String>> {
+        let rows = SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT DISTINCT fem.episode_id
+             FROM media_files mf
+             INNER JOIN file_episode_map fem ON fem.file_id = mf.id
+             WHERE mf.title_id = {}",
+            &[SqlArg::Text(title_id.to_string())],
+        )
+        .await?;
+        rows.iter().map(|row| row.text("episode_id")).collect()
+    }
+
     async fn list_series_movie_link_ids_with_files_for_titles(
         &self,
         title_ids: &[String],

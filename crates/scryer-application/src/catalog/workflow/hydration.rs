@@ -2777,20 +2777,23 @@ impl AppUseCase {
                 seasons,
                 episodes,
             } => {
-                self.switch_episode_order(
-                    &title,
-                    followed_order,
-                    Some(*order),
-                    episodes,
-                    &result.episodes,
-                )
-                .await?;
+                let created_unmonitored = self
+                    .switch_episode_order(
+                        &title,
+                        followed_order,
+                        Some(*order),
+                        episodes,
+                        &result.episodes,
+                        &result.episode_orders,
+                    )
+                    .await?;
                 self.create_series_catalog(
                     &title,
                     SeriesCatalogMetadata {
                         seasons,
                         episodes,
                         official_episodes: Some(&result.episodes),
+                        created_unmonitored: &created_unmonitored,
                         anime_mappings: &result.anime_mappings,
                         anime_movies: &result.anime_movies,
                         movie_metadata: &result.movie_metadata,
@@ -2799,16 +2802,19 @@ impl AppUseCase {
                 .await;
             }
             episode_order::RowNumbering::Official => {
-                if !result.episodes.is_empty() {
+                let created_unmonitored = if result.episodes.is_empty() {
+                    HashSet::new()
+                } else {
                     self.switch_episode_order(
                         &title,
                         followed_order,
                         None,
                         &result.episodes,
                         &result.episodes,
+                        &result.episode_orders,
                     )
-                    .await?;
-                }
+                    .await?
+                };
                 // Rows still in another order are not rewritten by official
                 // number.
                 let rows_are_official = followed_order.is_none() || !result.episodes.is_empty();
@@ -2820,6 +2826,7 @@ impl AppUseCase {
                             seasons: &result.seasons,
                             episodes: &result.episodes,
                             official_episodes: None,
+                            created_unmonitored: &created_unmonitored,
                             anime_mappings: &result.anime_mappings,
                             anime_movies: &result.anime_movies,
                             movie_metadata: &result.movie_metadata,
