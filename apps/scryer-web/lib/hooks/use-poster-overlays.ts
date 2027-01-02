@@ -879,6 +879,7 @@ export function useOverlayTemplateThumbnails(
         audio: sample.audio,
         audioChannels: sample.audioChannels,
         edition: sample.edition,
+        genre: sample.genre,
         seriesStatus: sample.seriesStatus,
         videoCodec: sample.videoCodec,
         source: sample.source,

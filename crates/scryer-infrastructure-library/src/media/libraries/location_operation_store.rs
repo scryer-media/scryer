@@ -231,7 +231,7 @@ impl LocationOperationStore {
                 PLAN_MAX_BYTES,
             )
             .and_then(|json| {
-                serde_json::from_str::<
+                scryer_codec::json::from_str::<
                     scryer_application::location::title_folder_recovery::RecoveryPlan,
                 >(&json)
                 .map_err(|e| AppError::Validation(e.to_string()))
@@ -276,7 +276,7 @@ impl LocationOperationRepository for LocationOperationStore {
             &[SqlArg::Text(operation_id.into())]).await?;
         if rows.len() > 100000 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::MEDIA_RECOVERY_STAGING_EVIDENCE_LIMIT_EXCEEDED,
+                crate::error_reasons::RecoveryReason::StagingEvidenceLimitExceeded,
                 "Recovery staging evidence limit exceeded",
             ));
         }
@@ -286,11 +286,11 @@ impl LocationOperationRepository for LocationOperationStore {
     }
     async fn replace_recovery_plan(&self, operation_id: &str, plan_json: &str) -> AppResult<()> {
         use scryer_application::location::title_folder_recovery::RecoveryPlan;
-        let plan: RecoveryPlan =
-            serde_json::from_str(plan_json).map_err(|e| AppError::Validation(e.to_string()))?;
+        let plan: RecoveryPlan = scryer_codec::json::from_str(plan_json)
+            .map_err(|e| AppError::Validation(e.to_string()))?;
         if plan.operation_id() != operation_id {
             return Err(AppError::validation_refused(
-                crate::error_reasons::MEDIA_RECOVERY_IDENTITY_CHANGED,
+                crate::error_reasons::RecoveryReason::IdentityChanged,
                 "Recovery identity changed",
             ));
         }
@@ -308,7 +308,7 @@ impl LocationOperationRepository for LocationOperationStore {
                 SqlArg::Text(plan.title.root_folder_id), SqlArg::OptText(plan.destination_root.map(|root| root.id)),
                 SqlArg::I64(work.files_total()), SqlArg::I64(work.bytes_total()), SqlArg::Timestamp(Utc::now()), SqlArg::Text(operation_id.clone())]).await?;
         if changed != 1 {
-            return Err(AppError::validation_refused(crate::error_reasons::MEDIA_RECOVERY_NOT_REPLANNABLE, "Recovery cannot be replanned in its current state"));
+            return Err(AppError::validation_refused(crate::error_reasons::RecoveryReason::NotReplannable, "Recovery cannot be replanned in its current state"));
         }
         SqlRuntime::execute(SqlExec::Tx(tx), PLAN_UPSERT,
             &[SqlArg::Text(operation_id.clone()), SqlArg::OptBytes(Some(stored_plan))]).await?;
@@ -375,12 +375,12 @@ impl LocationOperationRepository for LocationOperationStore {
                 let row = SqlRuntime::fetch_optional(SqlExec::Tx(tx),
                     "SELECT recovery_committed_at, operation_type, execution_mode, cancel_requested, verification_depth FROM location_operations WHERE id = {}",
                     &[SqlArg::Text(operation_id.clone())]).await?
-                    .ok_or_else(|| AppError::validation_refused(crate::error_reasons::MEDIA_RECOVERY_OPERATION_NOT_FOUND, "Recovery operation no longer exists"))?;
+                    .ok_or_else(|| AppError::validation_refused(crate::error_reasons::RecoveryReason::OperationNotFound, "Recovery operation no longer exists"))?;
                 if row.text("operation_type")? != "title_folder_recovery" || row.text("execution_mode")? != "copy_preserve_sources" {
-                    return Err(AppError::validation_refused(crate::error_reasons::MEDIA_RECOVERY_OPERATION_INVALID, "Invalid recovery operation"));
+                    return Err(AppError::validation_refused(crate::error_reasons::RecoveryReason::OperationInvalid, "Invalid recovery operation"));
                 }
                 if row.opt_timestamp("recovery_committed_at")?.is_some() { return Ok(RecoveryCommitStep::Settled(None)); }
-                if row.bool("cancel_requested")? { return Err(AppError::validation_refused(crate::error_reasons::MEDIA_RECOVERY_CANCELED_BEFORE_COMMIT, "Recovery canceled before catalog commit; original mappings preserved")); }
+                if row.bool("cancel_requested")? { return Err(AppError::validation_refused(crate::error_reasons::RecoveryReason::CanceledBeforeCommit, "Recovery canceled before catalog commit; original mappings preserved")); }
                 // A receipt is applied at the operation's depth or deeper: a
                 // full receipt always counts, a quick one only for a quick
                 // operation. A full receipt carries its full hash.
@@ -398,7 +398,7 @@ impl LocationOperationRepository for LocationOperationStore {
                     _ => return Ok(RecoveryCommitStep::StoredPlanChanged),
                 };
                 if !evidence.matches.clone()? || plan.unresolved.is_some() {
-                    return Err(AppError::validation_refused(crate::error_reasons::MEDIA_RECOVERY_PLAN_UNRESOLVED, "Recovery plan changed or remains unresolved"));
+                    return Err(AppError::validation_refused(crate::error_reasons::RecoveryReason::PlanUnresolved, "Recovery plan changed or remains unresolved"));
                 }
                 if matches!(tx, crate::queries::sql_runtime::SqlTx::Postgres(_)) {
                     // The folder write lock comes before the table locks, in the
@@ -408,18 +408,18 @@ impl LocationOperationRepository for LocationOperationStore {
                 }
                 let catalog = recovery_catalog_tx(tx).await?;
                 scryer_application::location::title_folder_recovery::validate_catalog(&plan, &catalog)?;
-                let root = plan.destination_root.as_ref().ok_or_else(|| AppError::validation_refused(crate::error_reasons::MEDIA_RECOVERY_ROOT_MISSING, "Missing recovery root"))?;
+                let root = plan.destination_root.as_ref().ok_or_else(|| AppError::validation_refused(crate::error_reasons::RecoveryReason::RootMissing, "Missing recovery root"))?;
                 let title = SqlRuntime::fetch_optional(SqlExec::Tx(tx),
                     "SELECT root_folder_id FROM titles WHERE id = {}", &[SqlArg::Text(plan.title.id.clone())]).await?
-                    .ok_or_else(|| AppError::validation_refused(crate::error_reasons::MEDIA_RECOVERY_TITLE_NOT_FOUND, "Title no longer exists"))?;
+                    .ok_or_else(|| AppError::validation_refused(crate::error_reasons::RecoveryReason::TitleNotFound, "Title no longer exists"))?;
                 if title.text("root_folder_id")? != plan.title.root_folder_id {
-                    return Err(AppError::validation_refused(crate::error_reasons::MEDIA_SELECTED_ROOT_CHANGED, "Selected root changed"));
+                    return Err(AppError::validation_refused(crate::error_reasons::RecoveryReason::SelectedRootChanged, "Selected root changed"));
                 }
                 for file in &plan.files {
                     let receipt = SqlRuntime::fetch_optional(SqlExec::Tx(tx),
                         "SELECT media_file_id, source_path, size_bytes, applied_depth, fell_back, outcome, full_blake3 FROM location_operation_verifications WHERE operation_id = {} AND title_id = {} AND destination_path = {}",
                         &[SqlArg::Text(operation_id.clone()), SqlArg::Text(plan.title.id.clone()), SqlArg::Text(file.destination.clone())]).await?
-                        .ok_or_else(|| AppError::validation_refused(crate::error_reasons::MEDIA_RECOVERY_VERIFICATION_RECEIPT_REQUIRED, "Recovery file has no durable verification receipt"))?;
+                        .ok_or_else(|| AppError::validation_refused(crate::error_reasons::RecoveryReason::VerificationReceiptRequired, "Recovery file has no durable verification receipt"))?;
                     if receipt.opt_text("media_file_id")?.as_deref() != Some(file.media.id.as_str())
                         || receipt.text("source_path")? != file.media.file_path
                         || !receipt_depth_holds(
@@ -430,13 +430,13 @@ impl LocationOperationRepository for LocationOperationStore {
                         )
                         || receipt.bool("fell_back")?
                         || receipt.text("outcome")? != "verified" {
-                        return Err(AppError::validation_refused(crate::error_reasons::MEDIA_RECOVERY_VERIFICATION_MISMATCH, "Recovery requires matching full verification receipts"));
+                        return Err(AppError::validation_refused(crate::error_reasons::RecoveryReason::VerificationMismatch, "Recovery requires matching full verification receipts"));
                     }
                     let changed = SqlRuntime::execute(SqlExec::Tx(tx),
                         "UPDATE media_files SET file_path = {} WHERE id = {} AND title_id = {} AND file_path = {} AND size_bytes = {}",
                         &[SqlArg::Text(file.destination.clone()), SqlArg::Text(file.media.id.clone()),
                           SqlArg::Text(plan.title.id.clone()), SqlArg::Text(file.media.file_path.clone()), SqlArg::I64(file.media.size_bytes)]).await?;
-                    if changed != 1 { return Err(AppError::validation_refused(crate::error_reasons::MEDIA_RECOVERY_MEDIA_CHANGED, "Media changed during recovery")); }
+                    if changed != 1 { return Err(AppError::validation_refused(crate::error_reasons::RecoveryReason::MediaChanged, "Media changed during recovery")); }
                 }
                 let folder_write = match plan.destination.clone() {
                     Some(destination) => scryer_application::TitleFolderWrite::assign(&plan.title.id, destination),
@@ -463,7 +463,7 @@ impl LocationOperationRepository for LocationOperationStore {
                 Ok(RecoveryCommitStep::StoredPlanChanged) if evidence_reads_left > 0 => {}
                 Ok(RecoveryCommitStep::StoredPlanChanged) => {
                     break Err(AppError::validation_refused(
-                        crate::error_reasons::MEDIA_RECOVERY_PLAN_UNRESOLVED,
+                        crate::error_reasons::RecoveryReason::PlanUnresolved,
                         "Recovery plan changed or remains unresolved",
                     ));
                 }
@@ -478,7 +478,7 @@ impl LocationOperationRepository for LocationOperationStore {
         &self,
         record: &scryer_application::location::resolution::FileResolution,
     ) -> AppResult<()> {
-        let json = serde_json::to_string(record)
+        let json = scryer_codec::json::to_string(record)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         SqlRuntime::execute_write(&self.datastore, "save_file_resolution",
             "INSERT INTO location_file_resolutions (operation_id, title_id, source_path, resolution_json) VALUES ({}, {}, {}, {}) ON CONFLICT (operation_id, title_id, source_path) DO UPDATE SET resolution_json = excluded.resolution_json",
@@ -502,7 +502,7 @@ impl LocationOperationRepository for LocationOperationStore {
         args.extend(sources.iter().cloned().map(SqlArg::Text));
         let placeholders = vec!["{}"; sources.len()].join(", ");
         SqlRuntime::fetch_all(self.datastore.read_exec(), &format!("SELECT resolution_json FROM location_file_resolutions WHERE operation_id = {{}} AND title_id = {{}} AND source_path IN ({placeholders})"), &args).await?
-            .into_iter().map(|row| serde_json::from_str(&row.text("resolution_json")?).map_err(|error| AppError::Repository(error.to_string()))).collect()
+            .into_iter().map(|row| scryer_codec::json::from_str(&row.text("resolution_json")?).map_err(|error| AppError::Repository(error.to_string()))).collect()
     }
 
     async fn file_resolutions(
@@ -513,7 +513,7 @@ impl LocationOperationRepository for LocationOperationStore {
         SqlRuntime::fetch_all(self.datastore.read_exec(),
             "SELECT resolution_json FROM location_file_resolutions WHERE operation_id = {} AND title_id = {}",
             &[SqlArg::Text(operation_id.into()), SqlArg::Text(title_id.into())]).await?
-            .into_iter().map(|row| serde_json::from_str(&row.text("resolution_json")?).map_err(|error| AppError::Repository(error.to_string()))).collect()
+            .into_iter().map(|row| scryer_codec::json::from_str(&row.text("resolution_json")?).map_err(|error| AppError::Repository(error.to_string()))).collect()
     }
     async fn allocate_transfer_generation(&self) -> AppResult<i64> {
         SqlRuntime::execute_write(
@@ -587,7 +587,7 @@ impl LocationOperationRepository for LocationOperationStore {
         for chunk in titles.chunks(100) {
             let mut args = Vec::with_capacity(chunk.len() * 5);
             for title in chunk {
-                let json = serde_json::to_string(title)
+                let json = scryer_codec::json::to_string(title)
                     .map_err(|error| AppError::Repository(error.to_string()))?;
                 args.extend([
                     SqlArg::Text(operation_id.to_owned()),
@@ -618,7 +618,7 @@ impl LocationOperationRepository for LocationOperationStore {
         operation_id: &str,
         title: &scryer_application::location::live::TransferTitle,
     ) -> AppResult<()> {
-        let json = serde_json::to_string(title)
+        let json = scryer_codec::json::to_string(title)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         SqlRuntime::execute_write(&self.datastore, "upsert_transfer_title",
             "INSERT INTO location_transfer_titles (operation_id, title_id, sequence, hot_rank, summary_json)
@@ -638,7 +638,7 @@ impl LocationOperationRepository for LocationOperationStore {
         for chunk in titles.chunks(100) {
             let mut args = Vec::with_capacity(chunk.len() * 5);
             for title in chunk {
-                let json = serde_json::to_string(title)
+                let json = scryer_codec::json::to_string(title)
                     .map_err(|error| AppError::Repository(error.to_string()))?;
                 args.extend([
                     SqlArg::Text(operation_id.to_owned()),
@@ -685,7 +685,7 @@ impl LocationOperationRepository for LocationOperationStore {
         .await?
         .iter()
         .map(|row| {
-            serde_json::from_str(&row.text("summary_json")?)
+            scryer_codec::json::from_str(&row.text("summary_json")?)
                 .map_err(|error| AppError::Repository(error.to_string()))
         })
         .collect()
@@ -710,7 +710,7 @@ impl LocationOperationRepository for LocationOperationStore {
         SqlRuntime::fetch_optional(self.datastore.read_exec(),
             "SELECT summary_json FROM location_transfer_titles WHERE operation_id = {} AND title_id = {}",
             &[SqlArg::Text(operation_id.to_owned()), SqlArg::Text(title_id.to_owned())]).await?
-            .map(|row| serde_json::from_str(&row.text("summary_json")?).map_err(|error| AppError::Repository(error.to_string()))).transpose()
+            .map(|row| scryer_codec::json::from_str(&row.text("summary_json")?).map_err(|error| AppError::Repository(error.to_string()))).transpose()
     }
 
     async fn create_location_operation(
@@ -906,7 +906,7 @@ impl LocationOperationRepository for LocationOperationStore {
 
         if updated == 0 {
             return Err(AppError::not_found_reason(
-                crate::error_reasons::MEDIA_LOCATION_OPERATION_NOT_FOUND,
+                crate::error_reasons::LibraryStoreReason::LocationOperationNotFound,
                 format!("location operation {}", progress.operation_id),
             ));
         }
@@ -934,7 +934,7 @@ impl LocationOperationRepository for LocationOperationStore {
 
         if updated == 0 {
             return Err(AppError::not_found_reason(
-                crate::error_reasons::MEDIA_LOCATION_OPERATION_NOT_FOUND,
+                crate::error_reasons::LibraryStoreReason::LocationOperationNotFound,
                 format!("location operation {operation_id}"),
             ));
         }
@@ -1725,7 +1725,7 @@ async fn recovery_catalog_tx(
         .any(|n| n > MAX_CATALOG_ROWS)
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::MEDIA_RECOVERY_CATALOG_EVIDENCE_LIMIT_EXCEEDED,
+            crate::error_reasons::RecoveryReason::CatalogEvidenceLimitExceeded,
             "Recovery catalog evidence limit exceeded; no changes made",
         ));
     }
@@ -2090,7 +2090,7 @@ mod tests {
             .expect_err("a plan other than the stored one must be refused");
         assert_eq!(
             refused.validation_reason(),
-            Some(crate::error_reasons::MEDIA_RECOVERY_PLAN_UNRESOLVED)
+            Some(crate::error_reasons::RecoveryReason::PlanUnresolved.code())
         );
         assert!(!store.recovery_committed(RECOVERY_OPERATION).await.unwrap());
         assert_eq!(recovery_media_path(&store).await, RECOVERY_SOURCE);
@@ -2110,7 +2110,7 @@ mod tests {
             .expect_err("the replaced plan must be refused");
         assert_eq!(
             refused.validation_reason(),
-            Some(crate::error_reasons::MEDIA_RECOVERY_PLAN_UNRESOLVED)
+            Some(crate::error_reasons::RecoveryReason::PlanUnresolved.code())
         );
         assert_eq!(recovery_media_path(&store).await, RECOVERY_SOURCE);
 
@@ -2170,7 +2170,7 @@ mod tests {
                 let refused = result.expect_err(&case);
                 assert_eq!(
                     refused.validation_reason(),
-                    Some(crate::error_reasons::MEDIA_RECOVERY_VERIFICATION_MISMATCH),
+                    Some(crate::error_reasons::RecoveryReason::VerificationMismatch.code()),
                     "{case}"
                 );
                 assert!(!store.recovery_committed(RECOVERY_OPERATION).await.unwrap());
@@ -2215,7 +2215,7 @@ mod tests {
             .expect_err("an unresolved plan must be refused");
         assert_eq!(
             refused.validation_reason(),
-            Some(crate::error_reasons::MEDIA_RECOVERY_PLAN_UNRESOLVED)
+            Some(crate::error_reasons::RecoveryReason::PlanUnresolved.code())
         );
         assert_eq!(recovery_media_path(&store).await, RECOVERY_SOURCE);
     }

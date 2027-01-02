@@ -16,7 +16,7 @@ fn parse_subscribable_notification_event_type(
 ) -> AppResult<NotificationEventType> {
     let parsed = NotificationEventType::parse(event_type).ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::notifications::EVENT_TYPE_UNKNOWN,
+            crate::NotificationReason::EventTypeUnknown,
             format!("unknown notification event type: {event_type}"),
         )
     })?;
@@ -28,7 +28,7 @@ fn parse_subscribable_notification_event_type(
         Ok(parsed)
     } else {
         Err(AppError::validation_refused(
-            crate::error_reasons::notifications::EVENT_TYPE_NOT_SUBSCRIBABLE,
+            crate::NotificationReason::EventTypeNotSubscribable,
             format!("notification event type is not subscribable: {event_type}"),
         ))
     }
@@ -216,27 +216,30 @@ impl AppUseCase {
 
         if name.trim().is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::notifications::CHANNEL_NAME_REQUIRED,
+                crate::NotificationReason::ChannelNameRequired,
                 "channel name must not be empty",
             ));
         }
         let channel_type =
             scryer_domain::ChannelType::parse(channel_type.trim()).ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::notifications::CHANNEL_TYPE_INVALID,
+                    crate::NotificationReason::ChannelTypeInvalid,
                     format!("invalid channel type: {channel_type}"),
                 )
             })?;
         if reject_media_provider && is_media_server_notification_provider(channel_type.as_str()) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::notifications::MEDIA_SERVER_NOTIFICATION_TARGETS_INVALID,
+                crate::NotificationReason::MediaServerNotificationTargetsInvalid,
                 "media server notification targets must be managed in Media Servers",
             ));
         }
         if normalize_notification_media_server_connection_id(media_server_connection_id.clone())
             .is_some()
         {
-            return Err(AppError::validation_refused(crate::error_reasons::notifications::CHANNELS_CANNOT_REFERENCE_MEDIA_SERVER_CONNECTIONS, "notification channels cannot reference media server connections"));
+            return Err(AppError::validation_refused(
+                crate::NotificationReason::ChannelsCannotReferenceMediaServerConnections,
+                "notification channels cannot reference media server connections",
+            ));
         }
 
         let now = Utc::now();
@@ -327,7 +330,7 @@ impl AppUseCase {
 
         let mut channel = repo.get_channel(&id).await?.ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::notifications::CHANNEL_NOT_FOUND,
+                crate::NotificationReason::ChannelNotFound,
                 format!("notification channel {id}"),
             )
         })?;
@@ -335,7 +338,7 @@ impl AppUseCase {
         if let Some(n) = name {
             if n.trim().is_empty() {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::notifications::CHANNEL_NAME_REQUIRED,
+                    crate::NotificationReason::ChannelNameRequired,
                     "channel name must not be empty",
                 ));
             }
@@ -348,7 +351,10 @@ impl AppUseCase {
             if normalize_notification_media_server_connection_id(media_server_connection_id)
                 .is_some()
             {
-                return Err(AppError::validation_refused(crate::error_reasons::notifications::CHANNELS_CANNOT_REFERENCE_MEDIA_SERVER_CONNECTIONS, "notification channels cannot reference media server connections"));
+                return Err(AppError::validation_refused(
+                    crate::NotificationReason::ChannelsCannotReferenceMediaServerConnections,
+                    "notification channels cannot reference media server connections",
+                ));
             }
             channel.media_server_connection_id = None;
         }
@@ -356,7 +362,7 @@ impl AppUseCase {
             && is_media_server_notification_provider(channel.channel_type.as_str())
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::notifications::MEDIA_SERVER_NOTIFICATION_TARGETS_INVALID,
+                crate::NotificationReason::MediaServerNotificationTargetsInvalid,
                 "media server notification targets must be managed in Media Servers",
             ));
         }
@@ -394,7 +400,7 @@ impl AppUseCase {
         let repo = self.notification_channels()?;
         let channel = repo.get_channel(id).await?.ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::notifications::CHANNEL_NOT_FOUND,
+                crate::NotificationReason::ChannelNotFound,
                 format!("notification channel {id}"),
             )
         })?;
@@ -414,7 +420,7 @@ impl AppUseCase {
 
         if !provider.supports_test_for_provider(channel.channel_type.as_str()) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::notifications::PROVIDER_DOES_NOT_SUPPORT_TEST_NOTIFICATIONS,
+                crate::NotificationReason::ProviderDoesNotSupportTestNotifications,
                 format!(
                     "notification provider '{}' does not support test notifications",
                     channel.channel_type.as_str()
@@ -427,7 +433,7 @@ impl AppUseCase {
             .await?;
         let client = provider.client_for_channel(&channel).ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::notifications::PLUGIN_CHANNEL_TYPE_NOT_FOUND,
+                crate::NotificationReason::PluginChannelTypeNotFound,
                 format!(
                     "no notification plugin for channel type '{}'",
                     channel.channel_type.as_str()
@@ -593,7 +599,7 @@ impl AppUseCase {
         let all = repo.list_subscriptions().await?;
         let mut sub = all.into_iter().find(|s| s.id == id).ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::notifications::SUBSCRIPTION_NOT_FOUND,
+                crate::NotificationReason::SubscriptionNotFound,
                 format!("notification subscription {id}"),
             )
         })?;
@@ -698,18 +704,21 @@ impl AppUseCase {
                     .await?
                     .ok_or_else(|| {
                         AppError::not_found_reason(
-                            crate::error_reasons::notifications::CHANNEL_NOT_FOUND,
+                            crate::NotificationReason::ChannelNotFound,
                             format!("notification channel {target_id}"),
                         )
                     })?;
                 if !channel.is_enabled {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::notifications::CHANNEL_DISABLED,
+                        crate::NotificationReason::ChannelDisabled,
                         "notification channel is disabled",
                     ));
                 }
                 if is_media_server_notification_provider(channel.channel_type.as_str()) {
-                    return Err(AppError::validation_refused(crate::error_reasons::notifications::MEDIA_SERVER_NOTIFICATION_PROVIDERS_INVALID, "media server notification providers must be targeted through media server connections"));
+                    return Err(AppError::validation_refused(
+                        crate::NotificationReason::MediaServerNotificationProvidersInvalid,
+                        "media server notification providers must be targeted through media server connections",
+                    ));
                 }
                 self.validate_notification_provider_required_config(
                     channel.channel_type.as_str(),
@@ -726,13 +735,13 @@ impl AppUseCase {
                     .await?
                     .ok_or_else(|| {
                         AppError::not_found_reason(
-                            crate::error_reasons::notifications::MEDIA_SERVER_CONNECTION_NOT_FOUND,
+                            crate::NotificationReason::MediaServerConnectionNotFound,
                             format!("media server connection {target_id}"),
                         )
                     })?;
                 if !connection.enabled {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::notifications::MEDIA_SERVER_CONNECTION_DISABLED,
+                        crate::NotificationReason::MediaServerConnectionDisabled,
                         "media server connection is disabled",
                     ));
                 }
@@ -757,14 +766,14 @@ impl AppUseCase {
                 .any(|candidate| candidate.eq_ignore_ascii_case(&provider_type))
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::notifications::PROVIDER_UNAVAILABLE,
+                crate::NotificationReason::ProviderUnavailable,
                 format!("notification provider '{provider_type}' is not available"),
             ));
         }
         let supported_events = provider.supported_events_for_provider(&provider_type);
         if !supported_events.is_empty() && !supported_events.contains(&event_type) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::notifications::PROVIDER_DOES_NOT_SUPPORT_EVENT,
+                crate::NotificationReason::ProviderDoesNotSupportEvent,
                 format!(
                     "notification provider '{provider_type}' does not support event '{}'",
                     event_type.as_str()
@@ -790,7 +799,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::notifications::MEDIA_SERVER_CONNECTION_NOT_FOUND,
+                    crate::NotificationReason::MediaServerConnectionNotFound,
                     format!("media server connection {connection_id}"),
                 )
             })?;
@@ -805,7 +814,7 @@ impl AppUseCase {
         let channel_type = scryer_domain::ChannelType::parse(connection.provider.as_str())
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::notifications::MEDIA_SERVER_PROVIDER_INVALID,
+                    crate::NotificationReason::MediaServerProviderInvalid,
                     format!(
                         "invalid media server provider '{}'",
                         connection.provider.as_str()
@@ -849,12 +858,12 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::notifications::MEDIA_SERVER_CONNECTION_NOT_FOUND,
+                    crate::NotificationReason::MediaServerConnectionNotFound,
                     format!("media server connection {connection_id}"),
                 )
             })?;
         if connection.provider.as_str() != channel.channel_type.as_str() {
-            return Err(AppError::validation_refused(crate::error_reasons::notifications::CHANNEL_MEDIA_SERVER_CONNECTION_PROVIDER_DOES_NOT_MATCH_CHANNEL_TYPE, "notification channel media server connection provider does not match channel type"
+            return Err(AppError::validation_refused(crate::NotificationReason::ChannelMediaServerConnectionProviderDoesNotMatchChannelType, "notification channel media server connection provider does not match channel type"
                     ));
         }
         channel.config_json =
@@ -872,7 +881,9 @@ impl AppUseCase {
         existing_config_json: Option<&str>,
     ) -> AppResult<String> {
         let existing_config = existing_config_json
-            .and_then(|config_json| serde_json::from_str::<serde_json::Value>(config_json).ok())
+            .and_then(|config_json| {
+                scryer_codec::json::from_str::<serde_json::Value>(config_json).ok()
+            })
             .and_then(|value| value.as_object().cloned())
             .unwrap_or_default();
         let mut config = serde_json::Map::new();
@@ -886,7 +897,7 @@ impl AppUseCase {
         if connection.provider == MediaServerProvider::Plex {
             let parsed = Url::parse(&connection.base_url).map_err(|err| {
                 AppError::validation_refused(
-                    crate::error_reasons::notifications::PLEX_MEDIA_SERVER_BASE_URL_INVALID,
+                    crate::NotificationReason::PlexMediaServerBaseUrlInvalid,
                     format!(
                         "invalid Plex media server base URL '{}': {err}",
                         connection.base_url
@@ -960,15 +971,16 @@ impl AppUseCase {
         provider_type: &str,
         config_json: &str,
     ) -> AppResult<()> {
-        let config = serde_json::from_str::<serde_json::Value>(config_json).map_err(|error| {
-            AppError::validation_refused(
-                crate::error_reasons::notifications::CONFIGURATION_INVALID,
-                format!("notification configuration is not valid JSON: {error}"),
-            )
-        })?;
+        let config =
+            scryer_codec::json::from_str::<serde_json::Value>(config_json).map_err(|error| {
+                AppError::validation_refused(
+                    crate::NotificationReason::ConfigurationInvalid,
+                    format!("notification configuration is not valid JSON: {error}"),
+                )
+            })?;
         let config = config.as_object().ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::notifications::CONFIGURATION_INVALID,
+                crate::NotificationReason::ConfigurationInvalid,
                 "notification configuration must be a JSON object",
             )
         })?;
@@ -982,7 +994,7 @@ impl AppUseCase {
                 .is_some_and(|value| !value.trim().is_empty());
             if !present {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::notifications::PROVIDER_REQUIRES,
+                    crate::NotificationReason::ProviderRequires,
                     format!(
                         "notification provider '{provider_type}' requires '{}'",
                         field.label
@@ -1048,7 +1060,7 @@ fn normalize_notification_target(
         .map(|value| {
             NotificationTargetKind::parse(value).ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::notifications::TARGET_KIND_INVALID,
+                    crate::NotificationReason::TargetKindInvalid,
                     format!("invalid notification target kind: {value}"),
                 )
             })
@@ -1069,18 +1081,18 @@ fn normalize_notification_target(
             Ok((NotificationTargetKind::PluginChannel, id))
         }
         (Some(kind), None, _) => Err(AppError::validation_refused(
-            crate::error_reasons::notifications::TARGET_ID_REQUIRED_TARGET_KIND,
+            crate::NotificationReason::TargetIdRequiredTargetKind,
             format!(
                 "notification target id is required for target kind '{}'",
                 kind.as_str()
             ),
         )),
         (None, Some(_), _) => Err(AppError::validation_refused(
-            crate::error_reasons::notifications::TARGET_KIND_REQUIRED_WHEN_TARGET_ID_PROVIDED,
+            crate::NotificationReason::TargetKindRequiredWhenTargetIdProvided,
             "notification target kind is required when target id is provided",
         )),
         (None, None, None) => Err(AppError::validation_refused(
-            crate::error_reasons::notifications::SUBSCRIPTION_TARGET_REQUIRED,
+            crate::NotificationReason::SubscriptionTargetRequired,
             "notification subscription target is required",
         )),
     }

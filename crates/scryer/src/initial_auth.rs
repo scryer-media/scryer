@@ -55,6 +55,7 @@ fn operator_stderr() -> std::io::Result<std::fs::File> {
             std::path::Path::new("/dev/null"),
             scryer_application::disk::Open::read(),
         )
+        && let Ok(null) = null.into_local()
         && let Ok(null) = null.metadata()
         && metadata.rdev() == null.rdev()
     {
@@ -140,12 +141,15 @@ pub(crate) struct PendingSetup;
 #[derive(Clone)]
 pub(crate) struct SetupAdmission(pub Option<SetupState>);
 
-pub(crate) fn refused(reason: &str) -> Response {
+pub(crate) fn refused(reason: refusal::InitialAuthRefusal) -> Response {
     (
         StatusCode::FORBIDDEN,
         Json(serde_json::json!({"errors": [{
             "message": "Complete initial authentication setup before continuing.",
-            "extensions": {"code": "VALIDATION_ERROR", "reason": reason}
+            "extensions": {
+                "code": scryer_interface::GraphqlErrorCode::ValidationError.code(),
+                "reason": reason.code(),
+            }
         }]})),
     )
         .into_response()
@@ -185,15 +189,15 @@ pub(crate) async fn admit_http(
             _ => false,
         };
         if !allowed {
-            return refused(refusal::REQUIRED);
+            return refused(refusal::InitialAuthRefusal::Required);
         }
         request.extensions_mut().insert(PendingSetup);
     }
     next.run(request).await
 }
 
-pub(crate) fn allows_graphql(request: &async_graphql::Request, stage: &SetupState) -> bool {
-    use async_graphql::parser::{
+pub(crate) fn allows_graphql(request: &graphql_turbo::Request, stage: &SetupState) -> bool {
+    use graphql_turbo::parser::{
         parse_query,
         types::{ExecutableDocument, OperationType, Selection, SelectionSet},
     };
@@ -438,13 +442,13 @@ mod tests {
     fn initial_auth_graphql_admission_checks_actual_fields_and_stage() {
         let choice = SetupState::Choice;
         assert!(allows_graphql(
-            &async_graphql::Request::new(
+            &graphql_turbo::Request::new(
                 "query { alias: authRuntimeState { initialAuthenticationStage } }"
             ),
             &choice
         ));
         assert!(allows_graphql(
-            &async_graphql::Request::new(
+            &graphql_turbo::Request::new(
                 "query { ...F } fragment F on Query { authRuntimeState { passwordMinLength } }"
             ),
             &choice
@@ -459,7 +463,7 @@ mod tests {
             "mutation { login(input: {username: \"admin\", password: \"test\"}) { token } }",
         ] {
             assert!(
-                !allows_graphql(&async_graphql::Request::new(query), &choice),
+                !allows_graphql(&graphql_turbo::Request::new(query), &choice),
                 "{query}"
             );
         }
@@ -467,13 +471,13 @@ mod tests {
             user_id: "admin".into(),
         };
         assert!(allows_graphql(
-            &async_graphql::Request::new(
+            &graphql_turbo::Request::new(
                 "mutation { completeRequiredPasswordChange(input: {password: \"replacement\"}) { token } }"
             ),
             &replacement
         ));
         assert!(!allows_graphql(
-            &async_graphql::Request::new(
+            &graphql_turbo::Request::new(
                 "mutation { completeInitialAuthentication(input: {}) { completed } }"
             ),
             &replacement
@@ -818,7 +822,8 @@ mod tests {
                 context.auth_runtime.clone(),
                 None,
                 None,
-            );
+            )
+            .expect("the schema is valid");
             let code = context
                 .auth_runtime
                 .initial_authentication
@@ -859,7 +864,7 @@ mod tests {
                 .await;
                 assert_eq!(
                     body["errors"][0]["extensions"]["reason"],
-                    refusal::CODE_INVALID,
+                    refusal::InitialAuthRefusal::CodeInvalid.code(),
                     "{body}"
                 );
             }
@@ -871,7 +876,7 @@ mod tests {
             let limited = request(router.clone(), attacker, forwarded, mutation.clone()).await;
             assert_eq!(
                 limited["errors"][0]["extensions"]["reason"],
-                refusal::CODE_RATE_LIMITED,
+                refusal::InitialAuthRefusal::CodeRateLimited.code(),
                 "{limited}"
             );
             let restored = request(
@@ -958,7 +963,8 @@ mod tests {
                     panic!("no restore was staged")
                 }),
             }),
-        );
+        )
+        .expect("the schema is valid");
         let router = http_router(&context);
         for query in [
             "query($code: String) { result: restoreStatus(setupCode: $code) { id } }",
@@ -972,7 +978,7 @@ mod tests {
             .await;
             assert_eq!(
                 body["errors"][0]["extensions"]["reason"],
-                refusal::CODE_INVALID,
+                refusal::InitialAuthRefusal::CodeInvalid.code(),
                 "{body}"
             );
         }
@@ -993,17 +999,19 @@ mod tests {
         let direct = context
             .schema
             .execute(
-                async_graphql::Request::new(
+                graphql_turbo::Request::new(
                     "query($code: String) { restoreStatus(setupCode: $code) { id } }",
                 )
-                .variables(async_graphql::Variables::from_json(
+                .variables(graphql_turbo::Variables::from_json(
                     serde_json::json!({"code": code}),
                 )),
             )
             .await;
         assert_eq!(
-            direct.errors[0].extensions.as_ref().unwrap().get("reason"),
-            Some(&async_graphql::Value::from(refusal::REQUIRED))
+            direct.errors[0].extensions().get("reason"),
+            Some(&graphql_turbo::Value::from(
+                refusal::InitialAuthRefusal::Required.code()
+            ))
         );
         // Exercise the browser's multipart upload boundary as well as JSON controls.
         for (supplied_code, filename) in [
@@ -1025,6 +1033,7 @@ mod tests {
                     "content-type",
                     "multipart/form-data; boundary=fixture-boundary",
                 )
+                .header("x-graphql-turbo-preflight", "1")
                 .body(Body::from(body))
                 .unwrap();
             request.extensions_mut().insert(axum::extract::ConnectInfo(
@@ -1044,14 +1053,14 @@ mod tests {
             if supplied_code == "wrong" {
                 assert_eq!(
                     body["errors"][0]["extensions"]["reason"],
-                    refusal::CODE_INVALID,
+                    refusal::InitialAuthRefusal::CodeInvalid.code(),
                     "{body}"
                 );
                 assert!(context.app.restore_coordinator().snapshot().is_none());
             } else if filename.ends_with(".tar.zst") {
                 assert_eq!(
                     body["errors"][0]["extensions"]["reason"],
-                    scryer_application::error_reasons::security::BACKUP_BUNDLE_INVALID,
+                    scryer_application::SecurityReason::BackupBundleInvalid.code(),
                     "{body}"
                 );
                 assert!(context.app.restore_coordinator().snapshot().is_none());
@@ -1213,7 +1222,7 @@ mod tests {
                 .await;
                 assert_eq!(
                     failed["errors"][0]["extensions"]["reason"],
-                    refusal::CODE_INVALID,
+                    refusal::InitialAuthRefusal::CodeInvalid.code(),
                     "{failed}"
                 );
                 assert_eq!(
@@ -1250,7 +1259,7 @@ mod tests {
             if password_mode {
                 assert_eq!(
                     stale["errors"][0]["extensions"]["reason"],
-                    refusal::ALREADY_COMPLETED,
+                    refusal::InitialAuthRefusal::AlreadyCompleted.code(),
                     "{stale}"
                 );
             } else {
@@ -1530,7 +1539,7 @@ mod tests {
         let (_, refused) = graphql_with_token(router.clone(), "/graphql", serde_json::json!({"query":"mutation { completeRequiredPasswordChange(input: {password: \"permanent-password\"}) { token } }"}), Some(token)).await;
         assert_eq!(
             refused["errors"][0]["extensions"]["reason"],
-            refusal::MODE_CONFLICT,
+            refusal::InitialAuthRefusal::ModeConflict.code(),
             "{refused}"
         );
         assert_matches!(

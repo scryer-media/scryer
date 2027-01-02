@@ -16,7 +16,6 @@ use axum::{
 use request::{Format, Operation};
 use scryer_application::{
     AppError, AppResult, AppUseCase, ResolvedDownloadArtifact,
-    error_reasons::indexer_clients as reasons,
     indexer_clients::{
         IndexerClientArtifactReference, IndexerClientProtocol, IndexerClientUseOutcome,
     },
@@ -76,16 +75,22 @@ async fn torznab(
 }
 
 fn invalid_key() -> AppError {
-    AppError::unauthorized_reason(reasons::KEY_INVALID, "Invalid indexer client key")
+    AppError::unauthorized_reason(
+        scryer_application::IndexerClientReason::KeyInvalid,
+        "Invalid indexer client key",
+    )
 }
 
 fn invalid_reference() -> AppError {
-    AppError::unauthorized_reason(reasons::REFERENCE_INVALID, "Invalid artifact reference")
+    AppError::unauthorized_reason(
+        scryer_application::IndexerClientReason::ReferenceInvalid,
+        "Invalid artifact reference",
+    )
 }
 
 fn unavailable() -> AppError {
     AppError::temporary_unavailable_reason(
-        reasons::UNAVAILABLE,
+        scryer_application::IndexerClientReason::Unavailable,
         "Compatibility response unavailable",
         None,
     )
@@ -113,9 +118,9 @@ async fn handle(
         if let Operation::Get(reference) = request.operation {
             let plaintext = state.cipher.open(&reference)?;
             let reference: IndexerClientArtifactReference =
-                serde_json::from_slice(&plaintext).map_err(|_| invalid_reference())?;
+                scryer_codec::json::from_slice(&plaintext).map_err(|_| invalid_reference())?;
             if let Some(key) = request.key {
-                let authenticated = state.app.authenticate_indexer_client(&key).await?;
+                let authenticated = state.app.identify_indexer_client(&key).await?;
                 reference.require_authenticated_client(&authenticated, protocol)?;
             }
             return artifact_response(
@@ -129,7 +134,7 @@ async fn handle(
         let authenticated = Arc::new(
             state
                 .app
-                .authenticate_indexer_client(request.key.as_deref().ok_or_else(invalid_key)?)
+                .identify_indexer_client(request.key.as_deref().ok_or_else(invalid_key)?)
                 .await?,
         );
         usage = Some(authenticated.clone());
@@ -140,7 +145,7 @@ async fn handle(
                     .indexer_client_caps(&authenticated, protocol)
                     .await?;
                 let mut count = ByteCount(0);
-                serde_json::to_writer(&mut count, &caps).map_err(|_| unavailable())?;
+                scryer_codec::json::to_writer(&mut count, &caps).map_err(|_| unavailable())?;
                 let scratch = count.0.saturating_mul(32).saturating_add(16 * 1024);
                 state.app.revalidate_indexer_client(&authenticated).await?;
                 let body =

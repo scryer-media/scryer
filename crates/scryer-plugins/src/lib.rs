@@ -6,22 +6,34 @@ pub mod builtins;
 mod download_client_adapter;
 mod embedded_descriptor;
 mod guest_path;
+#[cfg(test)]
+mod held_guest_tests;
+mod held_payload_contract;
+mod http_body;
+mod indexer_actions;
 mod indexer_adapter;
 mod list_adapter;
 mod loader;
 mod login_session_carry;
+mod native_indexer;
 pub mod newznab_profiles;
 mod notification_adapter;
 mod plugin_http_host;
 mod process_host;
+pub mod resource_cache;
 mod runtime_backing;
 mod runtime_features;
+mod search_rows;
 mod seeding_trust;
 mod socket_host;
 mod subtitle_adapter;
 mod subtitle_sync_adapter;
+#[cfg(test)]
+mod test_alloc;
 mod types;
 mod wasmtime_host;
+#[cfg(test)]
+mod wire_pin_tests;
 
 pub use list_adapter::{
     DynamicListPluginProvider, WasmListPluginProvider, build_list_plugin_provider,
@@ -54,11 +66,8 @@ pub use plugin_http_host::PluginHttpRuntime;
 pub use plugin_http_host::shared_plugin_http_runtime;
 pub use runtime_features::PLUGIN_REQUIRED_FEATURE_RELAXED_SIMD;
 pub use runtime_features::PLUGIN_REQUIRED_FEATURE_SIMD128;
-pub use runtime_features::PLUGIN_RUNTIME_TARGET_WASIP1;
-pub use runtime_features::PLUGIN_RUNTIME_TARGET_WASIP2;
 pub use runtime_features::detect_plugin_runtime_capabilities;
 pub use runtime_features::detect_supported_plugin_required_features;
-pub use runtime_features::supported_plugin_runtime_targets;
 pub use scryer_plugin_sdk::SDK_VERSION;
 pub use scryer_plugin_sdk::host_version_matches_constraint;
 pub use scryer_plugin_sdk::sdk_constraint_or_legacy;

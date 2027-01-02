@@ -5,7 +5,8 @@
  * filters where it already does.
  */
 import * as React from "react";
-import { Ban, Check, ChevronDown, Plus, X } from "lucide-react";
+import { flushSync } from "react-dom";
+import { Check, ChevronDown, Plus, CircleMinus, FilterX } from "lucide-react";
 
 import { SubtitleLanguagePicker } from "@/components/common/subtitle-language-picker";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -20,6 +21,7 @@ import {
 import type { SubtitleLanguage } from "@/lib/constants/subtitle-languages";
 import { useTranslate } from "@/lib/context/translate-context";
 import { cn } from "@/lib/utils";
+import { excludeListState } from "@/lib/utils/exclude-list";
 
 export type FilterOption = {
   value: string;
@@ -177,7 +179,15 @@ export function IncludeExcludeField({
     if (open) onOpen?.();
   };
   const [excludeAsked, setExcludeAsked] = React.useState(false);
-  const showExclude = excludeAsked || exclude.length > 0;
+  const excludeLinkRef = React.useRef<HTMLButtonElement>(null);
+  const excludeState = excludeListState(excludeAsked, exclude.length);
+  const showExclude = excludeState !== "closed";
+  // The close button goes away with the list, so focus moves to the link that
+  // takes its place.
+  const closeExclude = () => {
+    flushSync(() => setExcludeAsked(false));
+    excludeLinkRef.current?.focus();
+  };
   // A value picked on one side leaves the other.
   const setInclude = (values: string[]) =>
     onChange(
@@ -200,12 +210,13 @@ export function IncludeExcludeField({
         </span>
         {showExclude ? null : (
           <button
+            ref={excludeLinkRef}
             type="button"
             disabled={disabled}
             onClick={() => setExcludeAsked(true)}
-            className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--scry-accent-ring)] disabled:opacity-40"
+            className="touch-target inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--scry-accent-ring)] disabled:opacity-40"
           >
-            <Ban className="h-3 w-3" aria-hidden="true" />
+            <FilterX className="h-3 w-3" aria-hidden="true" />
             {t("filterBuilder.exclude")}
           </button>
         )}
@@ -225,7 +236,7 @@ export function IncludeExcludeField({
       {showExclude ? (
         <div className="mt-1.5 flex items-start gap-2">
           <span className="mt-2.5 inline-flex shrink-0 items-center gap-1 text-[11.5px] font-semibold text-[var(--scry-danger-text)]">
-            <Ban className="h-3 w-3" aria-hidden="true" />
+            <FilterX className="h-3 w-3" aria-hidden="true" />
             {t("filterBuilder.not")}
           </span>
           <SubtitleLanguagePicker
@@ -241,6 +252,18 @@ export function IncludeExcludeField({
             ariaLabel={t("filterBuilder.excludeAria", { label })}
             placeholder={t("filterBuilder.nothingExcluded")}
           />
+          {excludeState === "empty" ? (
+            <button
+              type="button"
+              disabled={disabled}
+              aria-label={t("filterBuilder.removeCondition")}
+              title={t("filterBuilder.removeCondition")}
+              onClick={closeExclude}
+              className="touch-target mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-[8px] text-[var(--scry-muted2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] disabled:opacity-40"
+            >
+              <CircleMinus className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -299,7 +322,7 @@ export function TriStateChips({
               }
               onClick={() => cycle(option.value)}
               className={cn(
-                "inline-flex max-w-full items-center gap-1 rounded-[8px] border px-2 py-1 text-xs font-semibold transition",
+                "touch-target inline-flex max-w-full items-center gap-1 rounded-[8px] border px-2 py-1 text-xs font-semibold transition",
                 state === "include" &&
                   "border-[rgba(var(--scry-accent-rgb),0.48)] bg-[rgba(var(--scry-accent-rgb),0.22)] text-[var(--scry-accent-text)]",
                 state === "exclude" &&
@@ -312,7 +335,7 @@ export function TriStateChips({
                 <Check className="h-3 w-3" aria-hidden="true" />
               ) : null}
               {state === "exclude" ? (
-                <Ban className="h-3 w-3" aria-hidden="true" />
+                <FilterX className="h-3 w-3" aria-hidden="true" />
               ) : null}
               <span
                 className={cn(
@@ -361,7 +384,7 @@ export function ChoiceChips({
                 )
               }
               className={cn(
-                "inline-flex max-w-full items-center gap-1 rounded-[8px] border px-2 py-1 text-xs font-semibold transition",
+                "touch-target inline-flex max-w-full items-center gap-1 rounded-[8px] border px-2 py-1 text-xs font-semibold transition",
                 on
                   ? "border-[rgba(var(--scry-accent-rgb),0.48)] bg-[rgba(var(--scry-accent-rgb),0.22)] text-[var(--scry-accent-text)]"
                   : "border-[var(--scry-border2)] bg-well text-[var(--scry-text2)] hover:border-[rgba(var(--scry-accent-rgb),0.34)]",
@@ -387,7 +410,7 @@ export function TriStateLegend() {
         {t("filterBuilder.legendInclude")}
       </span>
       <span className="inline-flex items-center gap-1 text-[var(--scry-danger-text)]">
-        <Ban className="h-3 w-3" aria-hidden="true" />
+        <FilterX className="h-3 w-3" aria-hidden="true" />
         {t("filterBuilder.legendExclude")}
       </span>
       <span>{t("filterBuilder.legendCycle")}</span>
@@ -459,9 +482,9 @@ export function ConditionRowCard({
           aria-label={t("filterBuilder.removeCondition")}
           title={t("filterBuilder.removeCondition")}
           onClick={onRemove}
-          className="flex size-8 shrink-0 items-center justify-center rounded-[8px] text-[var(--scry-muted2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)]"
+          className="touch-target flex size-8 shrink-0 items-center justify-center rounded-[8px] text-[var(--scry-muted2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)]"
         >
-          <X className="h-3.5 w-3.5" aria-hidden="true" />
+          <CircleMinus className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       </div>
       <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1.5 text-[11.5px] text-[var(--scry-faint)]">

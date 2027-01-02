@@ -46,7 +46,9 @@ pub(crate) fn embedded_descriptor_from_wasm(
             PLUGIN_DESCRIPTOR_CUSTOM_SECTION_MAX_BYTES
         ));
     }
-    let descriptor = serde_json::from_slice(payload)
+    // Plugin-produced JSON keeps the tolerance plugins were built against;
+    // the size was bounded above.
+    let descriptor = scryer_codec::json::legacy::from_slice(payload)
         .map_err(|error| format!("embedded plugin descriptor is invalid JSON: {error}"))?;
     Ok(Some(EmbeddedDescriptorModule { descriptor }))
 }
@@ -80,24 +82,20 @@ mod tests {
         wasm
     }
 
-    fn indexer_module() -> Vec<u8> {
-        wat::parse_str(
-            r#"(module
-                (memory (export "memory") 1)
-                (func (export "scryer_describe"))
-                (func (export "scryer_indexer_search")))"#,
-        )
-        .unwrap()
+    fn component() -> Vec<u8> {
+        wat::parse_str("(component)").unwrap()
     }
 
     fn descriptor_json() -> &'static [u8] {
-        include_bytes!("../builtins/newznab_indexer.descriptor.json")
+        scryer_nab::providers::NabProvider::Newznab
+            .builtin_descriptor_json()
+            .as_bytes()
     }
 
     #[test]
     fn extracts_descriptor() {
         let wasm = append_custom_section(
-            indexer_module(),
+            component(),
             PLUGIN_DESCRIPTOR_CUSTOM_SECTION_V1,
             descriptor_json(),
         );
@@ -108,33 +106,19 @@ mod tests {
     }
 
     #[test]
-    fn sectionless_module_uses_legacy_fallback() {
+    fn a_component_without_the_section_has_no_embedded_descriptor() {
         assert!(
-            embedded_descriptor_from_wasm(&indexer_module())
+            embedded_descriptor_from_wasm(&component())
                 .unwrap()
                 .is_none()
         );
     }
 
     #[test]
-    fn sectionless_module_does_not_apply_embedded_metadata_import_policy() {
-        let wasm = wat::parse_str(
-            r#"(module
-                (import "legacy:host" "call" (func))
-                (memory (export "memory") 1)
-                (func (export "scryer_describe"))
-                (func (export "scryer_indexer_search")))"#,
-        )
-        .unwrap();
-
-        assert!(embedded_descriptor_from_wasm(&wasm).unwrap().is_none());
-    }
-
-    #[test]
     fn duplicate_descriptor_section_is_rejected() {
         let wasm = append_custom_section(
             append_custom_section(
-                indexer_module(),
+                component(),
                 PLUGIN_DESCRIPTOR_CUSTOM_SECTION_V1,
                 descriptor_json(),
             ),
@@ -148,7 +132,7 @@ mod tests {
     #[test]
     fn unsupported_descriptor_section_version_is_rejected() {
         let wasm = append_custom_section(
-            indexer_module(),
+            component(),
             "scryer.plugin-descriptor.v2",
             descriptor_json(),
         );

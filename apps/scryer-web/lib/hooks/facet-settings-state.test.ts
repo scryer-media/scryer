@@ -282,6 +282,48 @@ test(
 );
 
 test(
+  "the after-delete setting saves to its own facet, and a failed save restores it",
+  { timeout: 10_000 },
+  async () => {
+    const inputs: object[] = [];
+    const replies: object[] = [
+      {
+        data: { updateMediaSettings: { afterFileDelete: "KEEP_MONITORING" } },
+      },
+      { error: new Error("save rejected") },
+    ];
+    const h = harness({
+      mutation: (_document: string, variables: { input: object }) => {
+        inputs.push(variables.input);
+        const reply = replies.shift();
+        return { toPromise: () => Promise.resolve(reply) };
+      },
+    });
+    const render = () =>
+      h.render<UseMediaSettingsResult>(
+        "use-media-settings.ts",
+        "useMediaSettings",
+      );
+    const save = (value: string) =>
+      render().saveSetting("system", "MOVIE", "media.after_file_delete", value);
+    await save("KEEP_MONITORING");
+    const saved = {
+      MOVIE: "KEEP_MONITORING",
+      SERIES: "STOP_MONITORING",
+      ANIME: "STOP_MONITORING",
+    };
+    assert.deepEqual(render().afterFileDelete, saved);
+    await save("STOP_MONITORING");
+    assert.deepEqual(render().afterFileDelete, saved);
+    assert.deepEqual(inputs, [
+      { scope: "MOVIE", afterFileDelete: "KEEP_MONITORING" },
+      { scope: "MOVIE", afterFileDelete: "STOP_MONITORING" },
+    ]);
+    assert.deepEqual(h.messages, ["save rejected"]);
+  },
+);
+
+test(
   "indexer edits do not overlap and stale reads cannot replace saved routing",
   { timeout: 10_000 },
   async () => {

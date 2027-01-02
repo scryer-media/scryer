@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Panel } from "@/components/common/panel";
 import { Tooltip as TooltipPrimitive } from "radix-ui";
-import { Copy, Edit, Plus, RefreshCw, Trash2, Undo2 } from "lucide-react";
+import { Edit, Plus, RefreshCw, Trash2, Undo2, CopyPlus } from "lucide-react";
 
 import { AddNewButton } from "@/components/common/add-new-button";
 import { FacetTags } from "@/components/common/facet-select";
@@ -37,6 +37,14 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useItemMenu, type ItemMenuRequest } from "@/components/ui/item-menu";
+import { joinMenuGroups } from "@/components/views/series-overview/series-item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
+import { cn } from "@/lib/utils";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useFacets } from "@/lib/facets/use-facets";
 import { usePosterOverlayEpisodeMasters } from "@/lib/hooks/use-poster-overlays";
@@ -156,6 +164,7 @@ export function SettingsPosterOverlaysSection({
 }: SettingsPosterOverlaysSectionProps) {
   const t = useTranslate();
   const { isVisible } = useFacets();
+  const itemMenu = useItemMenu();
 
   // Collection posters load their own data, so they don't wait on the overview.
   if (pane === "collections") {
@@ -375,7 +384,7 @@ export function SettingsPosterOverlaysSection({
             title={t("settings.overlays.librariesTitle")}
             flush
           >
-            <Table>
+            <Table stacked>
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("settings.overlays.library")}</TableHead>
@@ -413,7 +422,7 @@ export function SettingsPosterOverlaysSection({
                         <FacetTags values={[library.facet]} emptyLabel={null} />
                       </div>
                     </TableCell>
-                    <TableCell>
+                    <TableCell data-label={t("settings.overlays.template")}>
                       <Select
                         value={library.templateId ?? defaultPosterTemplateId}
                         disabled={disabled}
@@ -451,7 +460,10 @@ export function SettingsPosterOverlaysSection({
                         </SelectContent>
                       </Select>
                     </TableCell>
-                    <TableCell className="text-center">
+                    <TableCell
+                      data-label={t("settings.overlays.enabled")}
+                      className="text-center"
+                    >
                       <Checkbox
                         id={selectorId(
                           "settings-poster-overlays-enabled",
@@ -475,7 +487,10 @@ export function SettingsPosterOverlaysSection({
                       />
                     </TableCell>
                     {episodesOffered ? (
-                      <TableCell className="text-center">
+                      <TableCell
+                        data-label={t("settings.overlays.episodes")}
+                        className="text-center"
+                      >
                         {showsEpisodeSwitch(library) ? (
                           <Checkbox
                             id={selectorId(
@@ -503,7 +518,9 @@ export function SettingsPosterOverlaysSection({
                       </TableCell>
                     ) : null}
                     {episodesOffered && episodeTemplatesOffered ? (
-                      <TableCell>
+                      <TableCell
+                        data-label={t("settings.overlays.episodeTemplate")}
+                      >
                         {showsEpisodeSwitch(library) ? (
                           <Select
                             value={
@@ -571,6 +588,7 @@ export function SettingsPosterOverlaysSection({
             disabled={disabled}
             drafting={templateDraft !== null}
             editor={draftShape === "POSTER" ? editor : null}
+            onOpenItemMenu={itemMenu.open}
             onStart={() => onStartTemplate("POSTER")}
             onEdit={onEditTemplate}
             onDuplicate={onDuplicateTemplate}
@@ -585,6 +603,7 @@ export function SettingsPosterOverlaysSection({
               disabled={disabled}
               drafting={templateDraft !== null}
               editor={draftShape === "EPISODE" ? editor : null}
+              onOpenItemMenu={itemMenu.open}
               onStart={() => onStartTemplate("EPISODE")}
               onEdit={onEditTemplate}
               onDuplicate={onDuplicateTemplate}
@@ -593,9 +612,12 @@ export function SettingsPosterOverlaysSection({
           ) : null}
         </>
       )}
+      {itemMenu.element}
     </div>
   );
 }
+
+const templateId = (template: OverlayTemplate) => template.id;
 
 type TemplateListPanelProps = {
   shape: OverlayTemplateShape;
@@ -611,6 +633,7 @@ type TemplateListPanelProps = {
   onEdit: (templateId: string) => void;
   onDuplicate: (templateId: string) => void;
   onRequestDelete: (templateId: string) => void;
+  onOpenItemMenu: (request: ItemMenuRequest) => void;
 };
 
 /** The custom templates of one shape, with the editor when one is open. */
@@ -626,8 +649,50 @@ function TemplateListPanel({
   onEdit,
   onDuplicate,
   onRequestDelete,
+  onOpenItemMenu,
 }: TemplateListPanelProps) {
   const t = useTranslate();
+  const menuGesture = useRecordMenuGesture({
+    menu: { open: onOpenItemMenu },
+    records: templates,
+    recordId: templateId,
+    contents: (template) => ({
+      name: template.name,
+      entries: joinMenuGroups([
+        [
+          {
+            kind: "action",
+            id: "edit",
+            label: t("label.edit"),
+            icon: Edit,
+            disabled: disabled,
+            onSelect: () => onEdit(template.id),
+          },
+          {
+            kind: "action",
+            id: "duplicate",
+            label: t("settings.overlays.duplicateTemplate"),
+            icon: CopyPlus,
+            disabled: disabled || drafting,
+            onSelect: () => onDuplicate(template.id),
+          },
+        ],
+        template.isDefault
+          ? []
+          : [
+              {
+                kind: "action",
+                id: "delete",
+                label: t("label.delete"),
+                icon: Trash2,
+                tone: "danger",
+                disabled: disabled,
+                onSelect: () => onRequestDelete(template.id),
+              },
+            ],
+      ]),
+    }),
+  });
   const episode = shape === "EPISODE";
   const prefix = episode
     ? "settings-poster-overlays-episode-template"
@@ -658,7 +723,7 @@ function TemplateListPanel({
       flush
     >
       {templates.length > 0 ? (
-        <Table>
+        <Table stacked {...menuGesture}>
           <TableHeader>
             <TableRow>
               <TableHead>{t("settings.overlays.templateName")}</TableHead>
@@ -671,7 +736,8 @@ function TemplateListPanel({
                 data-ui="settings-table-row"
                 key={template.id}
                 id={selectorId(`${prefix}-row`, template.id)}
-                className={disabled ? undefined : "cursor-pointer"}
+                {...recordMenuItem(template.id)}
+                className={cn(!disabled && "cursor-pointer", RECORD_MENU_CLASS)}
                 onClick={(event) => {
                   if (
                     disabled ||
@@ -721,7 +787,7 @@ function TemplateListPanel({
                       disabled={disabled || drafting}
                       onClick={() => onDuplicate(template.id)}
                     >
-                      <Copy className="h-4 w-4" />
+                      <CopyPlus className="h-4 w-4" />
                     </IconButton>
                     {/* A default template is edited, never deleted. */}
                     {template.isDefault ? null : (

@@ -2,6 +2,7 @@ import { PUBLIC_ERROR_REASON_CODES } from "./public-error-reason-codes.ts";
 import { PUBLIC_ERROR_REASON_KEYS } from "./public-error-reason-keys.ts";
 import type { CombinedError } from "urql";
 import { DEFAULT_LANGUAGE, t } from "../i18n/index.ts";
+import { formatByteCount } from "../utils/byte-size.ts";
 
 const GRAPHQL_PREFIX_PATTERNS: RegExp[] = [
   /^\[GraphQL\]\s*/i,
@@ -44,6 +45,8 @@ export const ERROR_REASON_KEYS: Readonly<Record<string, string>> = {
     "error.reason.LOCATION_CONFLICT_PATH_PERMISSION_DENIED",
   LOCATION_CONFLICT_PATH_IO_FAILED:
     "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED",
+  LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED:
+    "error.reason.LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED",
   LOCATION_CONFLICT_PLAN_FAILED: "error.reason.LOCATION_CONFLICT_PLAN_FAILED",
   LOCATION_CONFLICT_FOLDER_UNSAFE:
     "error.reason.LOCATION_CONFLICT_FOLDER_UNSAFE",
@@ -555,6 +558,15 @@ export function normalizeGraphQlErrorMessage(message: string): string {
   return normalized;
 }
 
+/** A byte count a refusal carries as a fact, or null when it is not one. */
+function byteCountFact(value: unknown): number | null {
+  const bytes =
+    typeof value === "string" && /^[0-9]+$/.test(value) ? Number(value) : value;
+  return typeof bytes === "number" && Number.isSafeInteger(bytes) && bytes >= 0
+    ? bytes
+    : null;
+}
+
 /**
  * The copy for a coded reason, filled with the facts that reason is known to
  * carry. Facts arrive as a flat object keyed by fact name, the shape both a
@@ -612,6 +624,42 @@ export function refusalReasonMessage(
       });
       return translate("error.lifecycleMaxTitlesPerRunRequiredNamed", {
         actions: labels.join(", "),
+      });
+    }
+    return translate(key);
+  }
+  if (reason === "INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK") {
+    const { realPath } = facts;
+    if (typeof realPath === "string" && realPath !== "") {
+      return translate("error.downloadClientFolderBehindLinkNamed", {
+        realPath,
+      });
+    }
+    return translate(key);
+  }
+  if (reason === "INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE") {
+    const { folder } = facts;
+    if (typeof folder === "string" && folder !== "") {
+      return translate("error.downloadClientFolderUnreachableNamed", {
+        folder,
+      });
+    }
+    return translate(key);
+  }
+  if (reason === "DOWNLOAD_SUBMIT_PAYLOAD_TOO_LARGE_FOR_CLIENT") {
+    const { clientName } = facts;
+    const requestBytes = byteCountFact(facts.requestBytes);
+    const limitBytes = byteCountFact(facts.limitBytes);
+    if (
+      typeof clientName === "string" &&
+      clientName !== "" &&
+      requestBytes !== null &&
+      limitBytes !== null
+    ) {
+      return translate("error.downloadSubmitPayloadTooLargeForClientNamed", {
+        clientName,
+        requestBytes: formatByteCount(requestBytes),
+        limitBytes: formatByteCount(limitBytes),
       });
     }
     return translate(key);

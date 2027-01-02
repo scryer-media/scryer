@@ -619,7 +619,7 @@ async fn confirming_a_move_relocates_the_files_and_then_the_catalog() {
         .services
         .identity
         .users
-        .create(fixture.user.clone())
+        .create(fixture.user.clone(), Default::default())
         .await
         .unwrap();
     let title = fixture
@@ -2200,7 +2200,10 @@ async fn a_bulk_move_spanning_two_source_roots_owns_every_root_it_reads_from() {
     else {
         panic!("retiring a held root must be refused: {repointed:?}");
     };
-    assert_eq!(reason, crate::error_reasons::location::OWNERSHIP_BUSY);
+    assert_eq!(
+        crate::LocationReason::parse(reason),
+        Some(crate::LocationReason::OwnershipBusy)
+    );
     assert!(
         message.contains(operation_id),
         "the refusal names the operation holding the ground: {message}"
@@ -2658,7 +2661,7 @@ async fn a_move_the_system_actor_starts_stores_no_user_id() {
             &[("System.Subject.2018.mkv", 1024)],
         )
         .await;
-    let actor = User::system_execution_actor();
+    let actor = crate::identity::scryer_caller();
     let request = RootMovePreviewRequest {
         title_ids: vec![title.id.clone()],
         destination: DestinationRequest::to_root(fixture.root_b_id.clone()),
@@ -3223,7 +3226,10 @@ async fn a_vanished_source_folder_moves_the_title_into_the_needs_resolution_grou
         .expect("the blocked title is classified");
     assert_eq!(
         blocked.reason_code.as_deref(),
-        Some(crate::location::classify::reason_codes::SOURCE_FOLDER_UNREADABLE)
+        Some(
+            crate::location::classify::reason_codes::TitleLocationReason::SourceFolderUnreadable
+                .code()
+        )
     );
     let reason = blocked.reason.as_deref().unwrap_or_default();
     assert!(
@@ -3324,7 +3330,7 @@ async fn a_recorded_folder_that_is_not_a_title_folder_is_refused_by_a_move() {
             .expect("refused title is classified");
         assert_eq!(
             blocked.reason_code.as_deref(),
-            Some(crate::location::classify::reason_codes::SOURCE_FOLDER_NOT_A_TITLE_FOLDER)
+            Some(crate::location::classify::reason_codes::TitleLocationReason::SourceFolderNotATitleFolder.code())
         );
         assert!(
             blocked
@@ -3567,7 +3573,7 @@ async fn confirming_a_preview_reuses_its_plan_instead_of_walking_the_folders_aga
         .services
         .identity
         .users
-        .create(fixture.user.clone())
+        .create(fixture.user.clone(), Default::default())
         .await
         .unwrap();
     let title = fixture
@@ -3629,7 +3635,7 @@ async fn a_catalog_change_after_the_preview_refuses_the_confirmation_as_stale() 
         .services
         .identity
         .users
-        .create(fixture.user.clone())
+        .create(fixture.user.clone(), Default::default())
         .await
         .unwrap();
     let title = fixture
@@ -3972,7 +3978,7 @@ mod lifecycle_moves {
             .unwrap();
         assert_eq!(
             outcome,
-            LifecycleMoveOutcome::Held(execution_reason::MOVE_ROOT_NOT_IN_LIBRARY)
+            LifecycleMoveOutcome::Held(execution_reason::ExecutionReason::MoveRootNotInLibrary)
         );
         let outcome = fixture
             .app
@@ -3981,7 +3987,7 @@ mod lifecycle_moves {
             .unwrap();
         assert_eq!(
             outcome,
-            LifecycleMoveOutcome::Held(execution_reason::MOVE_LIBRARY_UNRESOLVED)
+            LifecycleMoveOutcome::Held(execution_reason::ExecutionReason::MoveLibraryUnresolved)
         );
         assert!(fixture.operations.operation_count() == 0);
         assert!(
@@ -4023,4 +4029,35 @@ mod lifecycle_moves {
         }
         assert!(fixture.operations.operation_count() == 0);
     }
+}
+
+/// A move inside one library answers for the root it goes to, and only that.
+#[tokio::test]
+async fn a_move_onto_a_root_holding_an_unreadable_title_is_refused() {
+    let mut fixture = RootMoveFixture::new().await;
+    let title = fixture
+        .create_title("Emberfall", 2016, &fixture.root_a_id)
+        .await;
+    let readable = fixture.app.clone();
+    let library_id = fixture.library_id();
+
+    fixture.app = with_unreadable_title(&readable, &library_id, &fixture.root_b_id).await;
+    let error = fixture
+        .app
+        .preview_root_move(
+            &fixture.user,
+            RootMovePreviewRequest {
+                title_ids: vec![title.id.clone()],
+                destination: DestinationRequest::to_root(fixture.root_b_id.clone()),
+            },
+        )
+        .await
+        .expect_err("the preview is refused");
+    assert_eq!(
+        error.validation_reason(),
+        Some("LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES")
+    );
+
+    fixture.app = with_unreadable_title(&readable, &library_id, &fixture.root_a_id).await;
+    fixture.preview(&[&title.id]).await;
 }

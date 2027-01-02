@@ -40,12 +40,32 @@ mod bind;
 mod decode;
 mod rego;
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod tests;
 
 use crate::error_reasons::maintainerr_import as reasons;
 use crate::{AppError, RefusalFact};
-use std::collections::{HashMap, HashSet};
+use scryer_codec::json::JsonError;
+use std::collections::{BTreeSet, HashMap, HashSet};
+
+crate::reason_codes! {
+    /// Every reason the refusal of a Maintainerr export that cannot be read at all can name.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum MaintainerrImportReason {
+        /// A Maintainerr export is larger than the import accepts.
+        JsonTooLarge => "MAINTAINERR_IMPORT_JSON_TOO_LARGE",
+        /// The Maintainerr rule groups are not valid JSON in the expected shape.
+        GroupsJsonInvalid => "MAINTAINERR_IMPORT_GROUPS_JSON_INVALID",
+        /// The Maintainerr rule constants are not valid JSON in the expected shape.
+        ConstantsJsonInvalid => "MAINTAINERR_IMPORT_CONSTANTS_JSON_INVALID",
+        /// The export holds more rule groups than one import accepts.
+        GroupsTooMany => "MAINTAINERR_IMPORT_GROUPS_TOO_MANY",
+        /// A Sonarr or Radarr quality profile list is not valid JSON in the
+        /// expected shape.
+        ProfilesJsonInvalid => "MAINTAINERR_IMPORT_PROFILES_JSON_INVALID",
+    }
+}
 
 /// The largest export document accepted, in UTF-8 bytes, for each input.
 pub const MAX_MAINTAINERR_JSON_BYTES: usize = 16 * 1024 * 1024;
@@ -120,107 +140,77 @@ reasons contains \"unmonitored_with_files\" if unmonitored_with_files
 
 /// Stable diagnostic codes. Clients branch on these, never on the message.
 pub mod codes {
-    /// The group's rules, as Maintainerr folds them, can never match.
-    pub const GROUP_INVALID: &str = "maintainerr.group.invalid";
-    /// The group does not use rules (`useRules` is false).
-    pub const GROUP_RULES_DISABLED: &str = "maintainerr.group.rules_disabled";
-    /// The group holds no rules.
-    pub const GROUP_RULES_EMPTY: &str = "maintainerr.group.rules_empty";
-    /// The group holds more rules than one translated rule may.
-    pub const GROUP_RULES_TOO_MANY: &str = "maintainerr.group.rules_too_many";
-    /// The group's media type is missing or not one Scryer can act on.
-    pub const GROUP_MEDIA_TYPE_UNSUPPORTED: &str = "maintainerr.group.media_type_unsupported";
-    /// A rule is malformed.
-    pub const RULE_INVALID: &str = "maintainerr.rule.invalid";
-    /// A rule compares against another property that is missing.
-    pub const RULE_SECOND_VALUE_MISSING: &str = "maintainerr.rule.second_value_missing";
-    /// A per-user property has no username.
-    pub const RULE_USERNAME_MISSING: &str = "maintainerr.rule.username_missing";
-    /// A rule names an application the instance's catalogue does not list,
-    /// usually one that is not configured on that Maintainerr instance.
-    pub const APPLICATION_UNKNOWN: &str = "maintainerr.application.unknown";
-    /// A rule names a property the instance's catalogue does not list.
-    pub const PROPERTY_UNKNOWN: &str = "maintainerr.property.unknown";
-    /// A property has no faithful Scryer fact.
-    pub const PROPERTY_UNMAPPED: &str = "maintainerr.property.unmapped";
-    /// A property reads media-server collections, playlists or labels.
-    pub const PROPERTY_COLLECTION_UNSUPPORTED: &str = "maintainerr.property.collection_unsupported";
-    /// A property has a Scryer fact, but not for this group's media type.
-    pub const PROPERTY_LEVEL_UNSUPPORTED: &str = "maintainerr.property.level_unsupported";
-    /// A comparison cannot be expressed faithfully for the property.
-    pub const COMPARATOR_UNSUPPORTED: &str = "maintainerr.comparator.unsupported";
-    /// Date equality depends on Maintainerr's local time zone.
-    pub const COMPARATOR_DATE_EQUALITY_UNSUPPORTED: &str =
-        "maintainerr.comparator.date_equality_unsupported";
-    /// A comparison on a list Scryer holds only part of, such as linked users
-    /// or Scryer's own tags, could match titles Maintainerr would not.
-    pub const COMPARATOR_PARTIAL_LIST_WIDENS: &str = "maintainerr.comparator.partial_list_widens";
-    /// A comparison that a missing value satisfies, on a fact Scryer may lack
-    /// where Maintainerr has a value, could match titles Maintainerr would not.
-    pub const COMPARATOR_ABSENCE_WIDENS: &str = "maintainerr.comparator.absence_widens";
-    /// A date comparison could match titles Maintainerr would not, because
-    /// Scryer's date can differ from Maintainerr's in that direction.
-    pub const COMPARATOR_DATE_DRIFT_WIDENS: &str = "maintainerr.comparator.date_drift_widens";
-    /// A per-user comparison names a user no Scryer user is called, and a
-    /// user with no plays satisfies it.
-    pub const USERNAME_UNKNOWN_WIDENS: &str = "maintainerr.username.unknown_widens";
-    /// A rule's custom value cannot be read as Maintainerr reads it.
-    pub const CUSTOM_VALUE_INVALID: &str = "maintainerr.custom_value.invalid";
-    /// The group has no action.
-    pub const ACTION_MISSING: &str = "maintainerr.action.missing";
-    /// The group's action has no Scryer equivalent for its media type.
-    pub const ACTION_UNSUPPORTED: &str = "maintainerr.action.unsupported";
-    /// The group's quality profile is not one the Sonarr or Radarr instance lists.
-    pub const QUALITY_PROFILE_UNRESOLVED: &str = "maintainerr.quality_profile.unresolved";
-    /// No Scryer quality profile has the group's quality profile name.
-    pub const QUALITY_PROFILE_NOT_IN_SCRYER: &str = "maintainerr.quality_profile.not_in_scryer";
-    /// The generated source exceeds the lifecycle rule size limits.
-    pub const SOURCE_TOO_LARGE: &str = "maintainerr.source.too_large";
-    /// The generated source did not pass lifecycle rule validation.
-    pub const SOURCE_INVALID: &str = "maintainerr.source.invalid";
-    /// A rule names a user no Scryer user is called. It still translates.
-    pub const USERNAME_UNKNOWN: &str = "maintainerr.username.unknown";
-    /// A property maps to a Scryer fact that differs from it in a stated way.
-    pub const FACT_APPROXIMATE: &str = "maintainerr.fact.approximate";
-    /// The action maps to Scryer heads that differ from it in a stated way.
-    pub const ACTION_APPROXIMATE: &str = "maintainerr.action.approximate";
-    /// The group is tied to one media-server library; the imported rule
-    /// applies to every Scryer library.
-    pub const SCOPE_ALL_LIBRARIES: &str = "maintainerr.scope.all_libraries";
-
-    /// Every diagnostic code the translator emits.
-    pub const ALL: &[&str] = &[
-        GROUP_INVALID,
-        GROUP_RULES_DISABLED,
-        GROUP_RULES_EMPTY,
-        GROUP_RULES_TOO_MANY,
-        GROUP_MEDIA_TYPE_UNSUPPORTED,
-        RULE_INVALID,
-        RULE_SECOND_VALUE_MISSING,
-        RULE_USERNAME_MISSING,
-        APPLICATION_UNKNOWN,
-        PROPERTY_UNKNOWN,
-        PROPERTY_UNMAPPED,
-        PROPERTY_COLLECTION_UNSUPPORTED,
-        PROPERTY_LEVEL_UNSUPPORTED,
-        COMPARATOR_UNSUPPORTED,
-        COMPARATOR_DATE_EQUALITY_UNSUPPORTED,
-        COMPARATOR_PARTIAL_LIST_WIDENS,
-        COMPARATOR_ABSENCE_WIDENS,
-        COMPARATOR_DATE_DRIFT_WIDENS,
-        USERNAME_UNKNOWN_WIDENS,
-        CUSTOM_VALUE_INVALID,
-        ACTION_MISSING,
-        ACTION_UNSUPPORTED,
-        QUALITY_PROFILE_UNRESOLVED,
-        QUALITY_PROFILE_NOT_IN_SCRYER,
-        SOURCE_TOO_LARGE,
-        SOURCE_INVALID,
-        USERNAME_UNKNOWN,
-        FACT_APPROXIMATE,
-        ACTION_APPROXIMATE,
-        SCOPE_ALL_LIBRARIES,
-    ];
+    crate::reason_codes! {
+        /// One finding about a rule group.
+        pub enum MaintainerrDiagnosticCode {
+            /// The group's rules, as Maintainerr folds them, can never match.
+            GroupInvalid => "maintainerr.group.invalid",
+            /// The group does not use rules (`useRules` is false).
+            GroupRulesDisabled => "maintainerr.group.rules_disabled",
+            /// The group holds no rules.
+            GroupRulesEmpty => "maintainerr.group.rules_empty",
+            /// The group holds more rules than one translated rule may.
+            GroupRulesTooMany => "maintainerr.group.rules_too_many",
+            /// The group's media type is missing or not one Scryer can act on.
+            GroupMediaTypeUnsupported => "maintainerr.group.media_type_unsupported",
+            /// A rule is malformed.
+            RuleInvalid => "maintainerr.rule.invalid",
+            /// A rule compares against another property that is missing.
+            RuleSecondValueMissing => "maintainerr.rule.second_value_missing",
+            /// A per-user property has no username.
+            RuleUsernameMissing => "maintainerr.rule.username_missing",
+            /// A rule names an application the instance's catalogue does not list,
+            /// usually one that is not configured on that Maintainerr instance.
+            ApplicationUnknown => "maintainerr.application.unknown",
+            /// A rule names a property the instance's catalogue does not list.
+            PropertyUnknown => "maintainerr.property.unknown",
+            /// A property has no faithful Scryer fact.
+            PropertyUnmapped => "maintainerr.property.unmapped",
+            /// A property reads media-server collections, playlists or labels.
+            PropertyCollectionUnsupported => "maintainerr.property.collection_unsupported",
+            /// A property has a Scryer fact, but not for this group's media type.
+            PropertyLevelUnsupported => "maintainerr.property.level_unsupported",
+            /// A comparison cannot be expressed faithfully for the property.
+            ComparatorUnsupported => "maintainerr.comparator.unsupported",
+            /// Date equality depends on Maintainerr's local time zone.
+            ComparatorDateEqualityUnsupported => "maintainerr.comparator.date_equality_unsupported",
+            /// A comparison on a list Scryer holds only part of, such as linked users
+            /// or Scryer's own tags, could match titles Maintainerr would not.
+            ComparatorPartialListWidens => "maintainerr.comparator.partial_list_widens",
+            /// A comparison that a missing value satisfies, on a fact Scryer may lack
+            /// where Maintainerr has a value, could match titles Maintainerr would not.
+            ComparatorAbsenceWidens => "maintainerr.comparator.absence_widens",
+            /// A date comparison could match titles Maintainerr would not, because
+            /// Scryer's date can differ from Maintainerr's in that direction.
+            ComparatorDateDriftWidens => "maintainerr.comparator.date_drift_widens",
+            /// A per-user comparison names a user no Scryer user is called, and a
+            /// user with no plays satisfies it.
+            UsernameUnknownWidens => "maintainerr.username.unknown_widens",
+            /// A rule's custom value cannot be read as Maintainerr reads it.
+            CustomValueInvalid => "maintainerr.custom_value.invalid",
+            /// The group has no action.
+            ActionMissing => "maintainerr.action.missing",
+            /// The group's action has no Scryer equivalent for its media type.
+            ActionUnsupported => "maintainerr.action.unsupported",
+            /// The group's quality profile is not one the Sonarr or Radarr instance lists.
+            QualityProfileUnresolved => "maintainerr.quality_profile.unresolved",
+            /// No Scryer quality profile has the group's quality profile name.
+            QualityProfileNotInScryer => "maintainerr.quality_profile.not_in_scryer",
+            /// The generated source exceeds the lifecycle rule size limits.
+            SourceTooLarge => "maintainerr.source.too_large",
+            /// The generated source did not pass lifecycle rule validation.
+            SourceInvalid => "maintainerr.source.invalid",
+            /// A rule names a user no Scryer user is called. It still translates.
+            UsernameUnknown => "maintainerr.username.unknown",
+            /// A property maps to a Scryer fact that differs from it in a stated way.
+            FactApproximate => "maintainerr.fact.approximate",
+            /// The action maps to Scryer heads that differ from it in a stated way.
+            ActionApproximate => "maintainerr.action.approximate",
+            /// The group is tied to one media-server library; the imported rule
+            /// applies to every Scryer library.
+            ScopeAllLibraries => "maintainerr.scope.all_libraries",
+        }
+    }
 }
 
 /// Which *arr application a quality profile id belongs to.
@@ -255,34 +245,89 @@ impl MaintainerrTranslateContext {
         if profiles_json.len() > MAX_MAINTAINERR_JSON_BYTES {
             return Err(MaintainerrImportRefusal::JsonTooLarge);
         }
-        let profiles: serde_json::Value = serde_json::from_str(profiles_json)
+        let profiles = MaintainerrArrProfiles::from_body(profiles_json)
             .map_err(|_| MaintainerrImportRefusal::ProfilesJsonInvalid)?;
-        self.add_arr_profile_values(kind, settings_id, &profiles)
+        self.add_decoded_arr_profiles(kind, settings_id, &profiles)
     }
 
-    /// [`Self::add_arr_profiles`] for a body already parsed.
-    pub fn add_arr_profile_values(
+    /// [`Self::add_arr_profiles`] for a body already read.
+    pub fn add_decoded_arr_profiles(
         &mut self,
         kind: ArrKind,
         settings_id: i64,
-        profiles: &serde_json::Value,
+        profiles: &MaintainerrArrProfiles,
     ) -> Result<(), MaintainerrImportRefusal> {
-        let invalid = MaintainerrImportRefusal::ProfilesJsonInvalid;
-        let profiles = profiles.as_array().ok_or(invalid)?;
-        let mut found = Vec::with_capacity(profiles.len());
-        for profile in profiles {
-            let id = profile
-                .get("id")
-                .and_then(serde_json::Value::as_i64)
-                .ok_or(invalid)?;
-            let name = profile
-                .get("name")
-                .and_then(serde_json::Value::as_str)
-                .ok_or(invalid)?;
-            found.push(((kind, settings_id, id), name.to_string()));
-        }
-        self.arr_profile_names.extend(found);
+        let profiles = profiles.0.as_ref().map_err(|refusal| *refusal)?;
+        self.arr_profile_names.extend(
+            profiles
+                .iter()
+                .map(|(id, name)| ((kind, settings_id, *id), name.clone())),
+        );
         Ok(())
+    }
+}
+
+/// Maintainerr's `GET /api/rules` body, read once: the rule groups, or why
+/// they cannot be translated, and the Sonarr and Radarr servers they name.
+#[derive(Debug, Clone)]
+pub struct MaintainerrRuleGroups(decode::GroupsRead);
+
+impl MaintainerrRuleGroups {
+    /// Reads a body. `Ok(None)` when it is not a list; the error is only
+    /// ever invalid JSON. A list of the wrong shape reads, and is refused
+    /// when translated.
+    pub fn from_body(body: &str) -> Result<Option<Self>, JsonError> {
+        decode::decode_groups_body(body).map(|read| read.map(Self))
+    }
+
+    /// How many entries the list holds, objects or not.
+    pub fn len(&self) -> usize {
+        self.0.count
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.count == 0
+    }
+
+    /// The Radarr settings ids, integers as sent, the groups name on
+    /// themselves or their collections.
+    pub fn radarr_settings_ids(&self) -> &BTreeSet<i64> {
+        &self.0.radarr_settings_ids
+    }
+
+    /// The Sonarr settings ids, integers as sent, the groups name on
+    /// themselves or their collections.
+    pub fn sonarr_settings_ids(&self) -> &BTreeSet<i64> {
+        &self.0.sonarr_settings_ids
+    }
+}
+
+/// Maintainerr's `GET /api/rules/constants` body, read once: the property
+/// catalogue, or why it cannot be used.
+#[derive(Debug, Clone)]
+pub struct MaintainerrCatalogue(Result<decode::Catalogue, MaintainerrImportRefusal>);
+
+impl MaintainerrCatalogue {
+    /// Reads a body; the error is only ever invalid JSON.
+    pub fn from_body(body: &str) -> Result<Self, JsonError> {
+        decode::decode_catalogue_body(body).map(Self)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn is_usable(&self) -> bool {
+        self.0.is_ok()
+    }
+}
+
+/// One Sonarr or Radarr quality-profile list Maintainerr relays, read once:
+/// `(id, name)` per profile, or why it cannot be used.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MaintainerrArrProfiles(Result<Vec<(i64, String)>, MaintainerrImportRefusal>);
+
+impl MaintainerrArrProfiles {
+    /// Reads a body; the error is only ever invalid JSON.
+    pub fn from_body(body: &str) -> Result<Self, JsonError> {
+        decode::decode_profiles_body(body).map(Self)
     }
 }
 
@@ -298,10 +343,10 @@ pub enum MaintainerrDiagnosticSeverity {
     Warning,
 }
 
-/// One finding about a rule group. `code` is one of [`codes::ALL`].
+/// One finding about a rule group. `code` is what clients branch on.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MaintainerrDiagnostic {
-    pub code: &'static str,
+    pub code: codes::MaintainerrDiagnosticCode,
     pub severity: MaintainerrDiagnosticSeverity,
     pub message: String,
     /// The zero-based position of the rule in the group, when one is at fault.
@@ -342,13 +387,13 @@ pub enum MaintainerrImportRefusal {
 }
 
 impl MaintainerrImportRefusal {
-    pub fn reason(self) -> &'static str {
+    pub fn reason(self) -> MaintainerrImportReason {
         match self {
-            Self::JsonTooLarge => reasons::JSON_TOO_LARGE,
-            Self::GroupsJsonInvalid => reasons::GROUPS_JSON_INVALID,
-            Self::ConstantsJsonInvalid => reasons::CONSTANTS_JSON_INVALID,
-            Self::GroupsTooMany => reasons::GROUPS_TOO_MANY,
-            Self::ProfilesJsonInvalid => reasons::PROFILES_JSON_INVALID,
+            Self::JsonTooLarge => MaintainerrImportReason::JsonTooLarge,
+            Self::GroupsJsonInvalid => MaintainerrImportReason::GroupsJsonInvalid,
+            Self::ConstantsJsonInvalid => MaintainerrImportReason::ConstantsJsonInvalid,
+            Self::GroupsTooMany => MaintainerrImportReason::GroupsTooMany,
+            Self::ProfilesJsonInvalid => MaintainerrImportReason::ProfilesJsonInvalid,
         }
     }
 
@@ -412,17 +457,15 @@ pub fn translate_maintainerr_rule_groups(
     Ok(translate_decoded(&groups, &catalogue, ctx))
 }
 
-/// [`translate_maintainerr_rule_groups`] for bodies already parsed: `groups`
-/// is the array `GET /api/rules` returns and `constants` the body of
-/// `GET /api/rules/constants`.
-pub fn translate_maintainerr_rule_group_values(
-    groups: &[serde_json::Value],
-    constants: &serde_json::Value,
+/// [`translate_maintainerr_rule_groups`] for bodies already read.
+pub fn translate_decoded_maintainerr_rule_groups(
+    groups: &MaintainerrRuleGroups,
+    constants: &MaintainerrCatalogue,
     ctx: &MaintainerrTranslateContext,
 ) -> Result<Vec<MaintainerrTranslatedRule>, MaintainerrImportRefusal> {
-    let catalogue = decode::decode_catalogue_value(constants)?;
-    let groups = decode::decode_group_values(groups)?;
-    Ok(translate_decoded(&groups, &catalogue, ctx))
+    let catalogue = constants.0.as_ref().map_err(|refusal| *refusal)?;
+    let groups = groups.0.groups.as_ref().map_err(|refusal| *refusal)?;
+    Ok(translate_decoded(groups, catalogue, ctx))
 }
 
 fn translate_decoded(

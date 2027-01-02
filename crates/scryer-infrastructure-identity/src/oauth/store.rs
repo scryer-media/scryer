@@ -1,13 +1,17 @@
 use async_trait::async_trait;
+use scryer_application::identity::paired_devices::{
+    PairedBrowser, PairedDeviceRecord, PairedPlatform,
+};
 use scryer_application::{
-    ApiKeyProvisioningSource, ApiKeyRecord, AppError, AppResult, OAuthAuthorizationCodeRecord,
-    OAuthAuthorizationSource, OAuthClientKind, OAuthClientRegistrationRecord,
-    OAuthConnectedAppRecord, OAuthRefreshGrantRecord, OAuthRefreshRotation,
-    OAuthRefreshRotationOutcome, OAuthRefreshTokenRecord, OAuthRepository,
+    ApiKeyAccess, ApiKeyProvisioningSource, ApiKeyRecord, AppError, AppResult,
+    OAuthAuthorizationCodeRecord, OAuthAuthorizationSource, OAuthClientKind,
+    OAuthClientRegistrationRecord, OAuthConnectedAppRecord, OAuthRefreshGrantRecord,
+    OAuthRefreshRotation, OAuthRefreshRotationOutcome, OAuthRefreshTokenRecord, OAuthRepository,
 };
 use sqlx::query;
 
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore};
+use crate::users::access_store::{SetOwner, read_api_key_sets, read_set_tx, write_set_tx};
 
 #[derive(Clone)]
 pub struct OAuthStore {
@@ -22,69 +26,215 @@ impl OAuthStore {
 
 #[async_trait]
 impl OAuthRepository for OAuthStore {
-    async fn create_api_key(&self, record: ApiKeyRecord) -> AppResult<ApiKeyRecord> {
+    async fn create_paired_device(
+        &self,
+        record: PairedDeviceRecord,
+    ) -> AppResult<PairedDeviceRecord> {
         SqlRuntime::execute_write(
             &self.datastore,
-            "create_api_key",
-            "INSERT INTO api_keys
-                (id, user_id, lookup_id, secret_hash, label, expires_at, revoked_at,
-                 last_used_at, created_at, provisioning_source)
-             VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {})",
+            "create_paired_device",
+            "INSERT INTO paired_devices (id, user_id, browser, platform, created_at)
+             VALUES ({}, {}, {}, {}, {})",
             vec![
                 SqlArg::Text(record.id.clone()),
                 SqlArg::Text(record.user_id.clone()),
-                SqlArg::Text(record.lookup_id.clone()),
-                SqlArg::Text(record.secret_hash.clone()),
-                SqlArg::Text(record.label.clone()),
-                SqlArg::OptTimestamp(record.expires_at),
-                SqlArg::OptTimestamp(record.revoked_at),
-                SqlArg::OptTimestamp(record.last_used_at),
+                SqlArg::Text(record.browser.code().to_string()),
+                SqlArg::Text(record.platform.code().to_string()),
                 SqlArg::Timestamp(record.created_at),
-                SqlArg::Text(record.provisioning_source.as_str().to_string()),
             ],
         )
         .await?;
         Ok(record)
     }
 
+    async fn paired_device_exists(&self, id: &str) -> AppResult<bool> {
+        let row = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT 1 AS present FROM paired_devices WHERE id = {}",
+            &[SqlArg::Text(id.to_string())],
+        )
+        .await?;
+        Ok(row.is_some())
+    }
+
+    async fn count_paired_devices(&self) -> AppResult<u64> {
+        let row = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT COUNT(*) AS paired FROM paired_devices",
+            &[],
+        )
+        .await?;
+        let paired = row.map(|row| row.i64("paired")).transpose()?.unwrap_or(0);
+        Ok(u64::try_from(paired).unwrap_or(0))
+    }
+
+    async fn list_paired_devices(&self, limit: u64) -> AppResult<Vec<PairedDeviceRecord>> {
+        let rows = SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT id, user_id, browser, platform, created_at
+               FROM paired_devices
+              ORDER BY created_at DESC, id
+              LIMIT {}",
+            &[SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX))],
+        )
+        .await?;
+        rows.iter()
+            .map(|row| {
+                Ok(PairedDeviceRecord {
+                    id: row.text("id")?,
+                    user_id: row.text("user_id")?,
+                    browser: PairedBrowser::from_code(&row.text("browser")?),
+                    platform: PairedPlatform::from_code(&row.text("platform")?),
+                    created_at: row.timestamp("created_at")?,
+                })
+            })
+            .collect()
+    }
+
+    async fn delete_paired_device(&self, id: &str) -> AppResult<Option<String>> {
+        let id = id.to_string();
+        SqlRuntime::run_in_transaction(&self.datastore, "delete_paired_device", move |tx| {
+            let id = id.clone();
+            Box::pin(async move {
+                let row = SqlRuntime::fetch_optional(
+                    SqlExec::Tx(tx),
+                    "DELETE FROM paired_devices WHERE id = {} RETURNING user_id",
+                    &[SqlArg::Text(id)],
+                )
+                .await?;
+                row.map(|row| row.text("user_id")).transpose()
+            })
+        })
+        .await
+    }
+
+    async fn create_api_key(&self, record: ApiKeyRecord) -> AppResult<ApiKeyRecord> {
+        SqlRuntime::run_in_transaction(&self.datastore, "create_api_key", move |tx| {
+            let record = record.clone();
+            Box::pin(async move {
+                tx.execute(
+                    "INSERT INTO api_keys
+                        (id, user_id, lookup_id, secret_hash, label, expires_at, revoked_at,
+                         last_used_at, created_at, provisioning_source, access_kind, mcp_access)
+                     VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})",
+                    &[
+                        SqlArg::Text(record.id.clone()),
+                        SqlArg::Text(record.user_id.clone()),
+                        SqlArg::Text(record.lookup_id.clone()),
+                        SqlArg::Text(record.secret_hash.clone()),
+                        SqlArg::Text(record.label.clone()),
+                        SqlArg::OptTimestamp(record.expires_at),
+                        SqlArg::OptTimestamp(record.revoked_at),
+                        SqlArg::OptTimestamp(record.last_used_at),
+                        SqlArg::Timestamp(record.created_at),
+                        SqlArg::Text(record.provisioning_source.as_str().to_string()),
+                        SqlArg::Text(record.access.kind_str().to_string()),
+                        SqlArg::Bool(record.mcp_access),
+                    ],
+                )
+                .await?;
+                if let Some(limit) = record.access.limit() {
+                    write_set_tx(tx, SetOwner::ApiKey(&record.id), limit).await?;
+                }
+                Ok(record)
+            })
+        })
+        .await
+    }
+
     async fn get_api_key_by_lookup_id(&self, lookup_id: &str) -> AppResult<Option<ApiKeyRecord>> {
         let row = SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
-            "SELECT id, user_id, lookup_id, secret_hash, label, expires_at, revoked_at,
-                    last_used_at, created_at, provisioning_source
-               FROM api_keys
-              WHERE lookup_id = {}",
+            &format!("SELECT {API_KEY_COLUMNS} FROM api_keys WHERE lookup_id = {{}}"),
             &[SqlArg::Text(lookup_id.to_string())],
         )
         .await?;
-        row.as_ref().map(row_to_api_key).transpose()
+        let keys = match row {
+            Some(row) => vec![row_to_api_key(&row)?],
+            None => return Ok(None),
+        };
+        Ok(self.attach_api_key_sets(keys).await?.pop())
     }
 
     async fn list_api_keys(&self, user_id: &str) -> AppResult<Vec<ApiKeyRecord>> {
         let rows = SqlRuntime::fetch_all(
             self.datastore.read_exec(),
-            "SELECT id, user_id, lookup_id, secret_hash, label, expires_at, revoked_at,
-                    last_used_at, created_at, provisioning_source
-               FROM api_keys
-              WHERE user_id = {}
-              ORDER BY created_at DESC",
+            &format!(
+                "SELECT {API_KEY_COLUMNS} FROM api_keys
+                  WHERE user_id = {{}}
+                  ORDER BY created_at DESC"
+            ),
             &[SqlArg::Text(user_id.to_string())],
         )
         .await?;
-        rows.iter().map(row_to_api_key).collect()
+        let keys = rows.iter().map(row_to_api_key).collect::<AppResult<_>>()?;
+        self.attach_api_key_sets(keys).await
     }
 
     async fn list_environment_api_keys(&self) -> AppResult<Vec<ApiKeyRecord>> {
         let rows = SqlRuntime::fetch_all(
             self.datastore.read_exec(),
-            "SELECT id, user_id, lookup_id, secret_hash, label, expires_at, revoked_at,
-                    last_used_at, created_at, provisioning_source
-               FROM api_keys
-              WHERE provisioning_source = 'environment'",
+            &format!(
+                "SELECT {API_KEY_COLUMNS} FROM api_keys
+                  WHERE provisioning_source = 'environment'"
+            ),
             &[],
         )
         .await?;
-        rows.iter().map(row_to_api_key).collect()
+        let keys = rows.iter().map(row_to_api_key).collect::<AppResult<_>>()?;
+        self.attach_api_key_sets(keys).await
+    }
+
+    async fn set_api_key_access(
+        &self,
+        id: &str,
+        user_id: &str,
+        access: ApiKeyAccess,
+        mcp_access: bool,
+    ) -> AppResult<Option<ApiKeyRecord>> {
+        let id = id.to_string();
+        let user_id = user_id.to_string();
+        SqlRuntime::run_in_transaction(&self.datastore, "set_api_key_access", move |tx| {
+            let id = id.clone();
+            let user_id = user_id.clone();
+            let access = access.clone();
+            Box::pin(async move {
+                let Some(row) = SqlRuntime::fetch_optional(
+                    SqlExec::Tx(tx),
+                    &format!(
+                        "SELECT {API_KEY_COLUMNS} FROM api_keys
+                          WHERE id = {{}} AND user_id = {{}}
+                            AND revoked_at IS NULL
+                            AND provisioning_source = 'user'"
+                    ),
+                    &[SqlArg::Text(id.clone()), SqlArg::Text(user_id.clone())],
+                )
+                .await?
+                else {
+                    return Ok(None);
+                };
+                let mut record = row_to_api_key(&row)?;
+                tx.execute(
+                    "UPDATE api_keys SET access_kind = {}, mcp_access = {} WHERE id = {}",
+                    &[
+                        SqlArg::Text(access.kind_str().to_string()),
+                        SqlArg::Bool(mcp_access),
+                        SqlArg::Text(id.clone()),
+                    ],
+                )
+                .await?;
+                if let Some(limit) = access.limit() {
+                    write_set_tx(tx, SetOwner::ApiKey(&id), limit).await?;
+                    record.access =
+                        ApiKeyAccess::Limited(read_set_tx(tx, SetOwner::ApiKey(&id)).await?);
+                } else {
+                    record.access = ApiKeyAccess::Full;
+                }
+                record.mcp_access = mcp_access;
+                Ok(Some(record))
+            })
+        })
+        .await
     }
 
     async fn upsert_environment_api_key(&self, record: ApiKeyRecord) -> AppResult<ApiKeyRecord> {
@@ -93,15 +243,17 @@ impl OAuthRepository for OAuthStore {
             "upsert_environment_api_key",
             "INSERT INTO api_keys
                 (id, user_id, lookup_id, secret_hash, label, expires_at, revoked_at,
-                 last_used_at, created_at, provisioning_source)
-             VALUES ({}, {}, {}, {}, {}, {}, NULL, NULL, {}, 'environment')
+                 last_used_at, created_at, provisioning_source, access_kind, mcp_access)
+             VALUES ({}, {}, {}, {}, {}, {}, NULL, NULL, {}, 'environment', 'full', {})
              ON CONFLICT(lookup_id) DO UPDATE SET
                 user_id = excluded.user_id,
                 secret_hash = excluded.secret_hash,
                 label = excluded.label,
                 expires_at = excluded.expires_at,
                 revoked_at = NULL,
-                provisioning_source = 'environment'
+                provisioning_source = 'environment',
+                access_kind = 'full',
+                mcp_access = excluded.mcp_access
               WHERE api_keys.provisioning_source = 'environment'",
             vec![
                 SqlArg::Text(record.id.clone()),
@@ -111,12 +263,13 @@ impl OAuthRepository for OAuthStore {
                 SqlArg::Text(record.label.clone()),
                 SqlArg::OptTimestamp(record.expires_at),
                 SqlArg::Timestamp(record.created_at),
+                SqlArg::Bool(true),
             ],
         )
         .await?;
         if rows == 0 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::IDENTITY_API_KEY_NOT_ENVIRONMENT_MANAGED,
+                crate::error_reasons::AccountReason::ApiKeyNotEnvironmentManaged,
                 "an API key with this lookup ID is not environment-managed",
             ));
         }
@@ -482,7 +635,7 @@ impl OAuthRepository for OAuthStore {
                             .await?;
                         if rows == 0 {
                             return Err(AppError::unauthorized_reason(
-                                crate::error_reasons::IDENTITY_OAUTH_CLIENT_DISABLED_UNAVAILABLE,
+                                crate::error_reasons::OauthReason::ClientDisabledUnavailable,
                                 "OAuth client is disabled or unavailable",
                             ));
                         }
@@ -517,7 +670,7 @@ impl OAuthRepository for OAuthStore {
                         .await?;
                     if rows == 0 {
                         return Err(AppError::unauthorized_reason(
-                            crate::error_reasons::IDENTITY_OAUTH_CLIENT_DISABLED_UNAVAILABLE,
+                            crate::error_reasons::OauthReason::ClientDisabledUnavailable,
                             "OAuth client is disabled or unavailable",
                         ));
                     }
@@ -611,7 +764,7 @@ impl OAuthRepository for OAuthStore {
                     .await?
                     .ok_or_else(|| {
                         AppError::not_found_reason(
-                            crate::error_reasons::IDENTITY_OAUTH_GRANT_NOT_FOUND,
+                            crate::error_reasons::OauthReason::GrantNotFound,
                             format!("OAuth grant {}", grant.id),
                         )
                     })?;
@@ -836,6 +989,35 @@ impl OAuthRepository for OAuthStore {
     }
 }
 
+const API_KEY_COLUMNS: &str = "id, user_id, lookup_id, secret_hash, label, expires_at, \
+     revoked_at, last_used_at, created_at, provisioning_source, access_kind, mcp_access";
+
+impl OAuthStore {
+    /// Fill in the sets of the limited keys among `keys`, in one batched read.
+    async fn attach_api_key_sets(
+        &self,
+        mut keys: Vec<ApiKeyRecord>,
+    ) -> AppResult<Vec<ApiKeyRecord>> {
+        let limited: Vec<String> = keys
+            .iter()
+            .filter(|key| matches!(key.access, ApiKeyAccess::Limited(_)))
+            .map(|key| key.id.clone())
+            .collect();
+        if limited.is_empty() {
+            return Ok(keys);
+        }
+        let mut sets = read_api_key_sets(&self.datastore, &limited).await?;
+        for key in &mut keys {
+            if let ApiKeyAccess::Limited(set) = &mut key.access {
+                *set = sets.remove(&key.id).unwrap_or_default();
+            }
+        }
+        Ok(keys)
+    }
+}
+
+/// A key's access as read from its row. A limited key's set is filled in
+/// by [`OAuthStore::attach_api_key_sets`].
 fn row_to_api_key(row: &SqlRow) -> AppResult<ApiKeyRecord> {
     let provisioning_source = row.text("provisioning_source")?;
     let provisioning_source = ApiKeyProvisioningSource::parse(&provisioning_source)
@@ -851,6 +1033,16 @@ fn row_to_api_key(row: &SqlRow) -> AppResult<ApiKeyRecord> {
         last_used_at: row.opt_timestamp("last_used_at")?,
         created_at: row.timestamp("created_at")?,
         provisioning_source,
+        access: match row.text("access_kind")?.as_str() {
+            "full" => ApiKeyAccess::Full,
+            "limited" => ApiKeyAccess::Limited(Default::default()),
+            other => {
+                return Err(AppError::Repository(format!(
+                    "invalid API key access kind {other}"
+                )));
+            }
+        },
+        mcp_access: row.bool("mcp_access")?,
     })
 }
 

@@ -105,6 +105,7 @@ async fn a_walk_that_walks_a_title_without_searching_records_nothing() {
         .await
         .expect("record the in-flight submission");
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         title_id: Some(title.id.clone()),
         title_name: title.name.clone(),
         progress_percent: 0,
@@ -362,7 +363,7 @@ async fn an_overlay_pass_run_follows_the_pass_counts_and_records_a_sync_failure(
     assert_eq!(shown.unit, Some(crate::JobProgressUnit::Titles));
     assert_eq!(
         shown.phase.as_deref(),
-        Some(crate::jobs::image_runs::PHASE_RENDERING)
+        Some(crate::jobs::image_runs::ImageJobPhase::Rendering.code())
     );
 
     pass.send_replace(crate::overlays::PosterOverlayPassProgress {
@@ -393,7 +394,7 @@ async fn an_overlay_pass_run_follows_the_pass_counts_and_records_a_sync_failure(
     assert_eq!(record.status, JobRunStatus::Warning);
     assert_eq!(
         record.activity.outcome_reason.as_deref(),
-        Some(crate::error_reasons::image_jobs::COLLECTION_SYNC_FAILED)
+        Some(crate::ImageJobReason::CollectionSyncFailed.code())
     );
     assert_eq!(record.activity.progress.done, Some(5));
     assert_eq!(record.activity.progress.total, Some(5));
@@ -428,7 +429,7 @@ async fn a_failed_overlay_pass_run_records_the_failure_reason() {
     assert_eq!(record.status, JobRunStatus::Failed);
     assert_eq!(
         record.activity.outcome_reason.as_deref(),
-        Some(crate::error_reasons::jobs::TASK_FAILED)
+        Some(crate::JobsReason::TaskFailed.code())
     );
 }
 
@@ -458,6 +459,34 @@ async fn the_overlay_safety_net_check_is_listed_as_a_job() {
         .expect("the safety-net check is listed");
     assert!(job.manual_trigger_allowed);
     assert_eq!(job.schedule.kind, crate::JobScheduleKind::Interval);
+    assert!(
+        job.schedule.host_clock.is_none(),
+        "worded without the clock"
+    );
+
+    // The artwork job's typed fields say what its two sentences say.
+    let artwork = jobs
+        .iter()
+        .find(|job| job.key == JobKey::ArtworkEncoding)
+        .expect("artwork encoding is listed");
+    assert_eq!(
+        artwork.wait_reason,
+        Some(crate::JobWaitReason::NightlyWindow)
+    );
+    assert!(
+        artwork
+            .description
+            .ends_with("Waiting for the nightly window.")
+    );
+    let clock = artwork.schedule.host_clock.expect("the host clock");
+    assert_eq!(
+        artwork.schedule.description,
+        format!(
+            "Daily 03:00–09:00 host local time; host now {} (UTC{})",
+            clock.format("%Y-%m-%d %H:%M"),
+            clock.format("%:z")
+        )
+    );
 }
 
 #[tokio::test]
@@ -477,7 +506,7 @@ async fn the_overlay_worker_shows_its_next_check_and_takes_a_run_started_by_hand
         .expect_err("a second start is refused while the first is open");
     assert_eq!(
         again.reason(),
-        Some(crate::error_reasons::jobs::ALREADY_RUNNING)
+        Some(crate::JobsReason::AlreadyRunning.code())
     );
 
     let token = tokio_util::sync::CancellationToken::new();

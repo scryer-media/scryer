@@ -2,18 +2,24 @@
 //! refresh and the poster overlay pass) report to Activity: the step each
 //! is on, and the reason a run records when it ends short of a clean finish.
 
+use crate::reason_codes::CarriedReason;
 use crate::*;
 
-/// The step an artwork run shows while it waits for library scans to end.
-pub(crate) const PHASE_WAITING_FOR_SCANS: &str = "IMAGE_JOB_WAITING_FOR_SCANS";
-/// The step an artwork run shows while it encodes images.
-pub(crate) const PHASE_ENCODING: &str = "IMAGE_JOB_ENCODING";
-/// The step a cache refresh shows while it asks for fresh artwork URLs.
-pub(crate) const PHASE_REFRESHING_URLS: &str = "IMAGE_JOB_REFRESHING_URLS";
-/// The step a cache refresh shows while it empties the image caches.
-pub(crate) const PHASE_CLEARING_CACHE: &str = "IMAGE_JOB_CLEARING_CACHE";
-/// The step the poster overlay pass shows while it renders posters.
-pub(crate) const PHASE_RENDERING: &str = "IMAGE_JOB_RENDERING";
+crate::reason_codes! {
+    /// The step an image processing run shows.
+    pub(crate) enum ImageJobPhase {
+        /// The step an artwork run shows while it waits for library scans to end.
+        WaitingForScans => "IMAGE_JOB_WAITING_FOR_SCANS",
+        /// The step an artwork run shows while it encodes images.
+        Encoding => "IMAGE_JOB_ENCODING",
+        /// The step a cache refresh shows while it asks for fresh artwork URLs.
+        RefreshingUrls => "IMAGE_JOB_REFRESHING_URLS",
+        /// The step a cache refresh shows while it empties the image caches.
+        ClearingCache => "IMAGE_JOB_CLEARING_CACHE",
+        /// The step the poster overlay pass shows while it renders posters.
+        Rendering => "IMAGE_JOB_RENDERING",
+    }
+}
 
 /// Jobs whose whole purpose is processing images.
 pub(crate) fn is_image_job(job_key: JobKey) -> bool {
@@ -25,10 +31,8 @@ pub(crate) fn is_image_job(job_key: JobKey) -> bool {
 
 /// The reason a failed image run records: the error's own code, or the
 /// generic task failure when the error names none.
-pub(crate) fn failure_reason(error: &AppError) -> &'static str {
-    error
-        .reason()
-        .unwrap_or(crate::error_reasons::jobs::TASK_FAILED)
+pub(crate) fn failure_reason(error: &AppError) -> CarriedReason {
+    CarriedReason::of(error).unwrap_or(crate::JobsReason::TaskFailed.into())
 }
 
 /// Progress in `unit`, on the step `phase`.
@@ -36,13 +40,13 @@ pub(crate) fn progress(
     done: u64,
     total: Option<u64>,
     unit: JobProgressUnit,
-    phase: &'static str,
+    phase: ImageJobPhase,
 ) -> JobRunProgress {
     JobRunProgress {
         done: Some(i64::try_from(done).unwrap_or(i64::MAX)),
         total: total.map(|total| i64::try_from(total).unwrap_or(i64::MAX)),
         unit: Some(unit),
-        phase: Some(phase.to_string()),
+        phase: Some(phase.code().to_string()),
         ..Default::default()
     }
 }
@@ -67,9 +71,9 @@ pub(crate) async fn hold_tracked_progress(app: &AppUseCase, handle: &mut JobRunH
 
 /// Record why the run ended, here and in the tracker; the run's end stores
 /// it.
-pub(crate) async fn record_outcome_reason(handle: &mut JobRunHandle, reason: &'static str) {
+pub(crate) async fn record_outcome_reason(handle: &mut JobRunHandle, reason: CarriedReason) {
     handle
-        .update_activity(|activity| activity.outcome_reason = Some(reason.to_string()))
+        .update_activity(|activity| activity.outcome_reason = Some(reason.code().to_string()))
         .await;
 }
 

@@ -12,6 +12,8 @@ import { useClient } from "urql";
 import {
   areIndexerRoutingMapsEqual,
   buildIndexerRoutingOrder,
+  buildIndexerRoutingState,
+  serializeIndexerRoutingEntries,
 } from "@/lib/utils/indexer-routing";
 import {
   areRoutingOrdersEqual,
@@ -93,17 +95,6 @@ export function useIndexerRouting({
 
   const hydrateIndexerRouting = React.useCallback(
     (indexerList: IndexerRecord[], routingEntries: IndexerRoutingEntry[]) => {
-      const parsedRouting = Object.fromEntries(
-        routingEntries.map((entry) => [
-          entry.indexerId,
-          {
-            categories: entry.categories,
-            enabled: entry.enabled,
-            priority: entry.priority,
-          },
-        ]),
-      ) as IndexerRoutingSettingsByIndexer;
-
       // Preserve picker state when an invalidation returns identical records.
       setIndexers((previous) =>
         JSON.stringify(previous) === JSON.stringify(indexerList)
@@ -111,14 +102,12 @@ export function useIndexerRouting({
           : indexerList,
       );
 
-      const scopeDefaults = getDefaultIndexerRouting(activeQualityScopeId);
-      const scopeRouting: IndexerRoutingSettingsByIndexer = {};
-      for (const indexer of indexerList) {
-        const routing = parsedRouting[indexer.id];
-        scopeRouting[indexer.id] = routing
-          ? { ...scopeDefaults, ...routing }
-          : { ...scopeDefaults };
-      }
+      const { routing: scopeRouting, order: nextOrder } =
+        buildIndexerRoutingState(
+          indexerList.map((indexer) => indexer.id),
+          routingEntries,
+          activeQualityScopeId,
+        );
 
       setIndexerRoutingByScope((previous) => {
         const currentScopeRouting = previous[activeQualityScopeId] ?? {};
@@ -131,10 +120,6 @@ export function useIndexerRouting({
         };
       });
 
-      const nextOrder = buildIndexerRoutingOrder(
-        indexerList.map((indexer) => indexer.id),
-        scopeRouting,
-      );
       setIndexerRoutingOrderByScope((previous) => {
         const currentOrder = previous[activeQualityScopeId] ?? [];
         if (areRoutingOrdersEqual(currentOrder, nextOrder)) {
@@ -149,39 +134,6 @@ export function useIndexerRouting({
     [activeQualityScopeId],
   );
 
-  const buildIndexerRoutingPayload = React.useCallback(
-    (
-      scopeId: ViewCategoryId,
-      scopeRouting: IndexerRoutingSettingsByIndexer,
-      scopeOrder: string[],
-    ): Record<string, IndexerCategoryRoutingSettings> => {
-      const payload: Record<string, IndexerCategoryRoutingSettings> = {};
-      const scopeDefaults = getDefaultIndexerRouting(scopeId);
-      let nextPriority = 1;
-
-      for (const indexerId of scopeOrder) {
-        const routing = scopeRouting[indexerId];
-        if (!routing) {
-          continue;
-        }
-        payload[indexerId] = { ...routing, priority: nextPriority };
-        nextPriority += 1;
-      }
-
-      for (const indexer of indexers) {
-        if (payload[indexer.id]) {
-          continue;
-        }
-        const routing = scopeRouting[indexer.id] ?? scopeDefaults;
-        payload[indexer.id] = { ...routing, priority: nextPriority };
-        nextPriority += 1;
-      }
-
-      return payload;
-    },
-    [indexers],
-  );
-
   const saveIndexerRoutingForScope = React.useCallback(
     async (
       scopeId: ViewCategoryId,
@@ -193,21 +145,16 @@ export function useIndexerRouting({
         [scopeId]: true,
       }));
       try {
-        const payload = buildIndexerRoutingPayload(
-          scopeId,
-          scopeRouting,
-          scopeOrder,
-        );
         const { data: saveData, error: saveError } = await client
           .mutation(updateIndexerRoutingMutation, {
             input: {
               scope: scopeId,
-              entries: Object.entries(payload).map(([indexerId, routing]) => ({
-                indexerId,
-                enabled: routing.enabled,
-                categories: routing.categories,
-                priority: routing.priority,
-              })),
+              entries: serializeIndexerRoutingEntries(
+                indexers.map((indexer) => indexer.id),
+                scopeRouting,
+                scopeOrder,
+                scopeId,
+              ),
             },
           })
           .toPromise();
@@ -291,7 +238,6 @@ export function useIndexerRouting({
       }
     },
     [
-      buildIndexerRoutingPayload,
       saveGuards,
       indexerRoutingByScope,
       indexerRoutingOrderByScope,

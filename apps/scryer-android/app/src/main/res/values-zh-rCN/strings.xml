@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_server">服务器</string>
+    <string name="notice_starting">正在启动</string>
+    <string name="notice_running">正在运行</string>
+    <string name="notice_stopping">正在停止</string>
+    <string name="notice_restarting">正在重新启动</string>
+    <string name="welcome_title">设置 Scryer</string>
+    <string name="welcome_body">Scryer 在此设备上运行，并在后台持续运行。启动后，设置将在 Scryer 中继续。</string>
+    <string name="action_start">开始</string>
+    <string name="status_starting">Scryer 正在启动</string>
+    <string name="status_running">Scryer 正在运行</string>
+    <string name="status_stopping">Scryer 正在停止</string>
+    <string name="status_restarting">Scryer 正在重新启动</string>
+    <string name="status_stopped">Scryer 已停止</string>
+    <string name="status_failed">Scryer 无法启动</string>
+    <string name="fault_missing_binary">此版本不包含 Scryer 服务器。</string>
+    <string name="fault_certificates">无法读取此设备信任的证书。</string>
+    <string name="fault_start_failed">无法启动服务器。</string>
+    <string name="fault_exited">服务器已停止，代码为 %1$d。</string>
+    <string name="fault_gave_up">服务器持续以代码 %1$d 停止，因此 Scryer 已不再尝试。</string>
+    <string name="row_this_device">在此设备上</string>
+    <string name="row_network">在你的网络上</string>
+    <string name="row_network_off">仅此设备</string>
+    <string name="row_version">版本</string>
+    <string name="row_start_on_boot">设备启动时启动</string>
+    <string name="value_on">开</string>
+    <string name="value_off">关</string>
+    <string name="action_open">打开 Scryer</string>
+    <string name="action_start_server">启动服务器</string>
+    <string name="action_stop_server">停止服务器</string>
+    <string name="heading_recent_log">服务器的最后几行输出</string>
+    <string name="link_no_app">此设备上没有可打开该链接的应用。</string>
+    <string name="weaver_link_not_recognised">Weaver 不接受来自此 Scryer 的请求。</string>
+    <string name="weaver_link_not_started">请先启动 Weaver，然后重试。</string>
+    <string name="qr_caption">扫码在其他设备上打开 Scryer</string>
+
+    <string name="storage_title">允许 Scryer 管理您的文件</string>
+    <string name="storage_body">要将媒体库放在此设备或接入的驱动器上，Scryer 需要访问所有文件。位于网络共享上的媒体库不需要此权限。</string>
+    <string name="storage_without">没有此权限，Scryer 只能使用自己的文件夹，而卸载 Scryer 时 Android 会删除该文件夹。</string>
+    <string name="storage_no_setting">此设备没有用于此权限的设置。</string>
+    <string name="storage_on_title">Scryer 可以管理您的文件</string>
+    <string name="storage_on_body">媒体库可以放在此设备或接入的驱动器上的任意文件夹中。</string>
+    <string name="action_allow_storage">允许访问</string>
+    <string name="action_skip_storage">暂不</string>
+    <string name="action_continue">继续</string>
+    <string name="row_storage">文件访问</string>
+    <string name="value_storage_all">所有文件</string>
+    <string name="value_storage_own">仅 Scryer 的文件夹</string>
+</resources>

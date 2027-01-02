@@ -119,10 +119,10 @@ reference, which builds one rule set from the snapshot.
 ## g. The rest
 
 `references/manual-areas.md`: one section per area with arr → Scryer field
-maps and exact operations: titles with no files, quality profiles, delay
-profiles, naming, remote path mappings, tags, notifications, Sonarr release
-profiles. Import lists, list exclusions, auto-tagging and history are manual or
-unsupported; that file says what to tell the operator.
+maps and exact operations: quality profiles, delay profiles, naming, remote
+path mappings, tags, notifications, Sonarr release profiles. Import lists, list
+exclusions, auto-tagging and history are manual or unsupported; that file says
+what to tell the operator.
 
 ## h. Verify
 

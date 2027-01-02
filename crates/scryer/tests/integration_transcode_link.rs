@@ -1,6 +1,6 @@
 #![recursion_limit = "256"]
 //! A worker's side of the link, driven with the link crate's own handshake
-//! and h2 client against Scryer's listener: enrolment with the string the
+//! and h2 client against Scryer's: enrolment with the string the
 //! register mutation gives, check-in, heartbeat, log, the control stream,
 //! reconnecting by key, and revocation ending the connection.
 
@@ -14,11 +14,20 @@ mod common;
 #[path = "transcode_link/disc_e2e.rs"]
 mod disc_e2e;
 
-use std::net::SocketAddr;
+/// A whole-disc read that ends early and goes on, over the real link and the
+/// real queue.
+#[path = "transcode_link/resumed_disc_read.rs"]
+mod resumed_disc_read;
+
+#[path = "transcode_link/synthetic_worker.rs"]
+mod synthetic_worker;
+
+use synthetic_worker::*;
+
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use common::{TestContext, wait_until};
+use scryer_application::public_url::{RequestAddress, WebScheme};
 use scryer_application::transcode_profiles::{
     TranscodeAudio, TranscodeAudioAction, TranscodeAudioChannels, TranscodeAudioFormat,
     TranscodeAudioLanguages, TranscodeBitDepth, TranscodeEffort, TranscodeHardware, TranscodeHdr,
@@ -27,8 +36,6 @@ use scryer_application::transcode_profiles::{
 };
 use scryer_application::transcoding::executors::ExecutorRef;
 use scryer_application::transcoding::jobs::{TranscodeJob, TranscodeJobState, TranscodeSourceMode};
-#[cfg(unix)]
-use scryer_application::transcoding::ssh_workers::refusal as ssh_worker_refusal;
 use scryer_application::transcoding::started_workers::{
     StartedKeyPolicy, StartedWorkerSeat, refusal as started_refusal,
 };
@@ -42,114 +49,43 @@ use scryer_domain::{MediaFacet, Title};
 use scryer_interface_transcode_link::bytes::Bytes;
 use scryer_interface_transcode_link::h2;
 use scryer_interface_transcode_link::link as scryer_transcode_link;
-use scryer_transcode_link::accept::{ServeLimits, h2_client_builder};
 use scryer_transcode_link::api::{
     CRC_HEADER, KEEP_FROM_HEADER, REASON_HEADER, RECEIVED_HEADER, Route, Target, UNIT,
     crc_header_value, parse_crc_header,
 };
 use scryer_transcode_link::body::send_all;
 use scryer_transcode_link::checkin::{
-    CheckIn, CodecEntry, Ffmpeg, FfmpegBuild, FfmpegCapabilities, FfmpegRelease, FfmpegSource,
-    GpuDevice, GpuVendor, Hardware, Heartbeat, HwProbe, JobState, LibVersion, LibraryVersion,
-    Licence, Listing, MediaKind, ProbeFailure, ProbeKind, Problem, ProblemCode, Runtime,
-    RuntimeEvidence, RuntimeKind, ScratchConfig, ScratchStatus, Status, System, WriteTest,
+    CheckIn, Ffmpeg, Heartbeat, JobState, Problem, ProblemCode, StatusSeq,
 };
-use scryer_transcode_link::enrol::Enrolment;
+use scryer_transcode_link::enrol::{CoreAddress, Enrolment, WebAddress};
 use scryer_transcode_link::handshake::{ClientHello, CorePin, client_handshake};
 use scryer_transcode_link::log::{Batch, Level, Record, Source};
 use scryer_transcode_link::mapped::codes as link_mapped_codes;
 use scryer_transcode_link::messages::{
-    CacheFacts, HwFamily, PassEnd, PassReport, Push, PushReader, SourceMode, SourceUse,
-    UploadFinish,
+    CacheFacts, PassEnd, PassReport, Push, PushReader, SourceMode, SourceUse, UploadFinish,
 };
-use scryer_transcode_link::version::{Distribution, HelloFacts, Platform, ProtocolRange, Semver};
+use scryer_transcode_link::version::{Distribution, Semver};
 use scryer_transcode_link::{ErrorKind, Identity, crc64, worker_id};
-use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
-/// A bound on every wait; a correct run never comes near it.
-const BOUND: Duration = Duration::from_secs(30);
-
-fn facts() -> HelloFacts {
-    HelloFacts {
-        worker_version: Semver::this_build(),
-        platform: Platform::this_build(),
-        distribution: Distribution::Standalone,
-    }
+async fn connect(
+    ctx: &TestContext,
+    me: &Identity,
+    pin: &CorePin,
+    token: Option<&str>,
+) -> Result<Connected, ErrorKind> {
+    let (ours, theirs) = tokio::io::duplex(64 * 1024);
+    let link = ctx.transcode_link.clone();
+    tokio::spawn(async move { link.serve_stream(theirs, "synthetic".to_string()).await });
+    connect_over(ours, me, pin, token).await
 }
 
-fn status(rev: u64, health: Vec<Problem>) -> Status {
-    Status {
-        checkin_rev: rev,
-        uptime_s: 1,
-        memory_available_bytes: Some(1 << 32),
-        scratch: ScratchStatus {
-            total_bytes: Some(1 << 40),
-            free_bytes: Some(1 << 39),
-            below_floor: false,
-            spill_bytes: 0,
-            write_test: Some(WriteTest {
-                age_s: 1,
-                failure: None,
-            }),
-        },
-        probes_age_s: Some(1),
-        job: Default::default(),
-        health,
-        parked_jobs: Vec::new(),
-        parked_total: 0,
-    }
-}
-
-fn capabilities() -> FfmpegCapabilities {
-    FfmpegCapabilities {
-        decoders: vec![CodecEntry {
-            name: "hevc".into(),
-            kind: MediaKind::Video,
-            frame_threads: true,
-            codec: Some("hevc".into()),
-            description: "HEVC (High Efficiency Video Coding)".into(),
-            ..CodecEntry::default()
-        }],
-        encoders: vec![CodecEntry {
-            name: "hevc_vaapi".into(),
-            kind: MediaKind::Video,
-            hardware: true,
-            family: Some(HwFamily::Vaapi),
-            ..CodecEntry::default()
-        }],
-        video_encoders: vec![
-            serde_json::from_value(serde_json::json!({
-                "name": "libsvtav1",
-                "encoder": "svt_av1",
-                "pixel_formats": ["yuv420p", "yuv420p10le"],
-                "bit_depths": [8, 10],
-            }))
-            .expect("a video encoder detail"),
-        ],
-        demuxers: vec!["matroska,webm".into()],
-        muxers: vec!["matroska".into()],
-        filters: vec!["scale_vaapi".into()],
-        bitstream_filters: vec!["hevc_mp4toannexb".into()],
-        input_protocols: vec!["file".into()],
-        output_protocols: vec!["file".into()],
-        build: FfmpegBuild {
-            configuration: vec!["--enable-gpl".into(), "--enable-version3".into()],
-            libraries: vec![LibraryVersion {
-                name: "libavcodec".into(),
-                built: Some(LibVersion {
-                    major: 62,
-                    minor: 28,
-                    micro: 101,
-                }),
-                linked: None,
-            }],
-            licence: Licence::Gpl3OrLater,
-            compiler: Some("gcc 14.2.0".into()),
-        },
-        unavailable: vec![Listing::EncoderHelp],
-    }
+async fn open_link(ctx: &TestContext) {
+    ctx.transcode_link
+        .open(ctx.app.clone())
+        .await
+        .expect("the link opens");
 }
 
 /// The worker's capabilities through the API, and whether the request
@@ -196,156 +132,6 @@ async fn capabilities_row(ctx: &TestContext) -> Option<(String, String)> {
         .expect("read")
 }
 
-fn check_in() -> CheckIn {
-    let facts = facts();
-    CheckIn {
-        rev: 1,
-        worker_name: None,
-        worker_version: facts.worker_version,
-        protocol: ProtocolRange::OURS,
-        distribution: facts.distribution,
-        runtime: Runtime {
-            kind: RuntimeKind::Native,
-            evidence: RuntimeEvidence::None,
-        },
-        system: System {
-            os: facts.platform.os,
-            os_name: Some("Synthetic OS".into()),
-            os_version: Some("1".into()),
-            kernel: None,
-            arch: facts.platform.arch,
-            cpu_model: Some("Synthetic CPU".into()),
-            cpu_threads: 8,
-            memory_total_bytes: Some(1 << 34),
-            memory_limit_bytes: None,
-        },
-        ffmpeg: Ffmpeg {
-            found: true,
-            version: Some("ffmpeg version n8.1".into()),
-            release: Some(FfmpegRelease { major: 8, minor: 1 }),
-            source: FfmpegSource::Operator,
-            encoders: vec!["libsvtav1".into(), "libopus".into()],
-            capabilities: capabilities(),
-            fork: None,
-        },
-        hardware: Hardware {
-            devices: vec![GpuDevice {
-                families: vec![HwFamily::Vaapi],
-                vendor: GpuVendor::Intel,
-                vendor_id: Some(0x8086),
-                device_id: Some(0x56a0),
-                driver: Some("i915".into()),
-                encoders: vec!["hevc_vaapi".into()],
-                decoders: Vec::new(),
-                ..GpuDevice::new("gpu0")
-            }],
-            probes: vec![
-                HwProbe {
-                    kind: ProbeKind::Encode,
-                    name: "hevc_vaapi".into(),
-                    family: HwFamily::Vaapi,
-                    device: Some("gpu0".into()),
-                    failure: None,
-                },
-                HwProbe {
-                    kind: ProbeKind::Encode,
-                    name: "av1_nvenc".into(),
-                    family: HwFamily::Nvenc,
-                    device: None,
-                    failure: Some(ProbeFailure::ExitedNonZero),
-                },
-            ],
-            hwaccels: vec!["vaapi".into(), "cuda".into()],
-            encoder_depths: Vec::new(),
-        },
-        hardware_only: false,
-        cache_ram_cap_bytes: 1 << 30,
-        scratch: ScratchConfig {
-            label: None,
-            floor_bytes: 1 << 30,
-        },
-        status: status(1, Vec::new()),
-        pass_fields: every_pass_field(),
-        trials: false,
-    }
-}
-
-/// Every pass field this build knows, as a current worker names them.
-fn every_pass_field() -> Vec<String> {
-    scryer_interface_transcode_link::command::fields::ALL
-        .iter()
-        .map(|field| field.to_string())
-        .collect()
-}
-
-/// One connected worker: its h2 handle and the task driving the connection,
-/// which ends when Scryer closes it.
-struct Connected {
-    send: h2::client::SendRequest<Bytes>,
-    driver: JoinHandle<()>,
-    core_public: Vec<u8>,
-}
-
-async fn connect(
-    address: SocketAddr,
-    me: &Identity,
-    pin: &CorePin,
-    token: Option<&str>,
-) -> Result<Connected, ErrorKind> {
-    let tcp = TcpStream::connect(address).await.expect("dial");
-    let facts = facts();
-    let hello = ClientHello {
-        token,
-        name: "synthetic-worker",
-        facts: &facts,
-    };
-    let link = client_handshake(tcp, me, pin, hello, BOUND)
-        .await
-        .map_err(|error| error.kind())?;
-    let (send, connection) = h2_client_builder()
-        .handshake::<_, Bytes>(link.stream)
-        .await
-        .expect("h2 preface");
-    let driver = tokio::spawn(async move {
-        let _ = connection.await;
-    });
-    Ok(Connected {
-        send,
-        driver,
-        core_public: link.core_public,
-    })
-}
-
-/// Make one request; the answer's status and reason code.
-async fn call(
-    send: &h2::client::SendRequest<Bytes>,
-    route: &Route,
-    body: Vec<u8>,
-) -> (u16, Option<String>) {
-    let request = http::Request::builder()
-        .method(route.method())
-        .uri(format!("https://core{}", route.path()))
-        .body(())
-        .expect("request");
-    let mut send = send.clone().ready().await.expect("ready");
-    let (response, mut stream) = send.send_request(request, body.is_empty()).expect("send");
-    if !body.is_empty() {
-        send_all(&mut stream, Bytes::from(body), true)
-            .await
-            .expect("body");
-    }
-    let response = tokio::time::timeout(BOUND, response)
-        .await
-        .expect("answered in time")
-        .expect("answer");
-    let reason = response
-        .headers()
-        .get(REASON_HEADER)
-        .and_then(|value| value.to_str().ok())
-        .map(str::to_string);
-    (response.status().as_u16(), reason)
-}
-
 async fn listed(ctx: &TestContext, admin: &scryer_domain::User, id: &str) -> TranscodeWorkerView {
     ctx.app
         .list_transcode_workers(admin)
@@ -362,23 +148,15 @@ async fn a_worker_enrols_reports_reconnects_and_is_cut_off_when_revoked() {
     let ctx = TestContext::new().await;
     let admin = ctx.app.find_or_create_default_user().await.expect("admin");
 
-    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
-    let address = listener.local_addr().expect("address");
-    let serving = ctx
-        .transcode_link
-        .start_on(
-            ctx.app.clone(),
-            listener,
-            address.to_string(),
-            ServeLimits::default(),
-        )
-        .await
-        .expect("the link listens");
-    tokio::spawn(serving);
+    open_link(&ctx).await;
 
+    let reached = RequestAddress {
+        scheme: WebScheme::Http,
+        authority: "scryer.example:8080".to_string(),
+    };
     let registered = ctx
         .app
-        .register_transcode_worker(&admin, "Synthetic worker")
+        .register_transcode_worker(&admin, "Synthetic worker", Some(&reached))
         .await
         .expect("registered");
     let worker = registered.worker.worker.id.clone();
@@ -386,28 +164,29 @@ async fn a_worker_enrols_reports_reconnects_and_is_cut_off_when_revoked() {
         registered
             .enrolment_string
             .as_deref()
-            .expect("an enrolment string while the link listens"),
+            .expect("an enrolment string while the link is open"),
     )
     .expect("the enrolment string parses");
-    assert_eq!(enrolment.address, address.to_string());
+    let address: WebAddress = "http://scryer.example:8080".parse().expect("an address");
+    assert_eq!(enrolment.address, CoreAddress::Web(address));
     assert_eq!(enrolment.token, registered.enrolment_token);
     assert_eq!(
         Some(enrolment.fingerprint.as_str()),
-        ctx.transcode_link.fingerprint()
+        ctx.transcode_link.fingerprint().as_deref()
     );
 
     // A token that was never issued is refused for good.
     let me = Identity::generate();
     let pin = CorePin::Fingerprint(enrolment.fingerprint.clone());
     assert_eq!(
-        connect(address, &me, &pin, Some("sctw_never_issued"))
+        connect(&ctx, &me, &pin, Some("sctw_never_issued"))
             .await
             .err(),
         Some(ErrorKind::TokenUnknown)
     );
 
     // Enrolment: the worker pins Scryer's key by the fingerprint it was given.
-    let first = connect(address, &me, &pin, Some(&enrolment.token))
+    let first = connect(&ctx, &me, &pin, Some(&enrolment.token))
         .await
         .expect("enrolled");
     let found = ctx
@@ -421,7 +200,7 @@ async fn a_worker_enrols_reports_reconnects_and_is_cut_off_when_revoked() {
     // Another key cannot reuse the token.
     let other = Identity::generate();
     assert_eq!(
-        connect(address, &other, &pin, Some(&enrolment.token))
+        connect(&ctx, &other, &pin, Some(&enrolment.token))
             .await
             .err(),
         Some(ErrorKind::TokenUsed)
@@ -513,7 +292,34 @@ async fn a_worker_enrols_reports_reconnects_and_is_cut_off_when_revoked() {
     let view = listed(&ctx, &admin, &worker).await;
     assert_eq!(
         view.worker.check_in.expect("checked in").health_problems,
-        vec![ProblemCode::ScratchBelowFloor.code().to_string()]
+        vec![ProblemCode::ScratchBelowFloor]
+    );
+
+    // A numbered status that arrives after a later one is answered and
+    // changes nothing.
+    for (seq, problem) in [
+        (6, ProblemCode::ScratchBelowFloor),
+        (5, ProblemCode::ClockSkew),
+    ] {
+        let mut numbered = status(1, vec![Problem::new(problem)]);
+        numbered.seq = StatusSeq(seq);
+        let heartbeat = Heartbeat {
+            seq,
+            status: numbered,
+        };
+        assert_eq!(
+            call(&first.send, &Route::Heartbeat, heartbeat.encode().unwrap()).await,
+            (204, None)
+        );
+    }
+    assert_eq!(
+        listed(&ctx, &admin, &worker)
+            .await
+            .worker
+            .check_in
+            .expect("checked in")
+            .health_problems,
+        vec![ProblemCode::ScratchBelowFloor]
     );
 
     let batch = Batch {
@@ -577,7 +383,7 @@ async fn a_worker_enrols_reports_reconnects_and_is_cut_off_when_revoked() {
 
     // Later connections present the key alone, pinned by Scryer's full key.
     let pinned = CorePin::Key(first.core_public.clone());
-    let second = connect(address, &me, &pinned, None)
+    let second = connect(&ctx, &me, &pinned, None)
         .await
         .expect("reconnected by key");
     assert_eq!(
@@ -615,7 +421,7 @@ async fn a_worker_enrols_reports_reconnects_and_is_cut_off_when_revoked() {
             .expect("driver");
     }
     assert_eq!(
-        connect(address, &me, &pinned, None).await.err(),
+        connect(&ctx, &me, &pinned, None).await.err(),
         Some(ErrorKind::WorkerRevoked)
     );
     assert!(!listed(&ctx, &admin, &worker).await.connected);
@@ -625,40 +431,22 @@ async fn a_worker_enrols_reports_reconnects_and_is_cut_off_when_revoked() {
 async fn an_unknown_key_is_refused_and_a_bad_body_carries_its_code() {
     let ctx = TestContext::new().await;
     let admin = ctx.app.find_or_create_default_user().await.expect("admin");
-    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
-    let address = listener.local_addr().expect("address");
-    tokio::spawn(
-        ctx.transcode_link
-            .start_on(
-                ctx.app.clone(),
-                listener,
-                address.to_string(),
-                ServeLimits::default(),
-            )
-            .await
-            .expect("the link listens"),
-    );
-    let fingerprint = ctx
-        .transcode_link
-        .fingerprint()
-        .expect("listening")
-        .to_string();
+    open_link(&ctx).await;
+    let fingerprint = ctx.transcode_link.fingerprint().expect("open").to_string();
     let pin = CorePin::Fingerprint(fingerprint);
 
     assert_eq!(
-        connect(address, &Identity::generate(), &pin, None)
-            .await
-            .err(),
+        connect(&ctx, &Identity::generate(), &pin, None).await.err(),
         Some(ErrorKind::WorkerUnknown)
     );
 
     let registered = ctx
         .app
-        .register_transcode_worker(&admin, "Synthetic worker")
+        .register_transcode_worker(&admin, "Synthetic worker", None)
         .await
         .expect("registered");
     let me = Identity::generate();
-    let connected = connect(address, &me, &pin, Some(&registered.enrolment_token))
+    let connected = connect(&ctx, &me, &pin, Some(&registered.enrolment_token))
         .await
         .expect("enrolled");
     assert_eq!(
@@ -684,25 +472,8 @@ async fn an_unknown_key_is_refused_and_a_bad_body_carries_its_code() {
 async fn a_worker_scryer_starts_is_served_only_on_its_own_stream_and_its_name_is_reserved() {
     let ctx = TestContext::new().await;
     let admin = ctx.app.find_or_create_default_user().await.expect("admin");
-    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
-    let address = listener.local_addr().expect("address");
-    tokio::spawn(
-        ctx.transcode_link
-            .start_on(
-                ctx.app.clone(),
-                listener,
-                address.to_string(),
-                ServeLimits::default(),
-            )
-            .await
-            .expect("the link listens"),
-    );
-    let pin = CorePin::Fingerprint(
-        ctx.transcode_link
-            .fingerprint()
-            .expect("listening")
-            .to_string(),
-    );
+    open_link(&ctx).await;
+    let pin = CorePin::Fingerprint(ctx.transcode_link.fingerprint().expect("open").to_string());
 
     // A started worker takes its key on the stream Scryer started it on.
     let seat = StartedWorkerSeat::new("ssh:synthetic-host".to_string(), Default::default());
@@ -736,11 +507,11 @@ async fn a_worker_scryer_starts_is_served_only_on_its_own_stream_and_its_name_is
     // The same key dialled in is not served: the record is a started
     // worker's.
     assert_eq!(
-        connect(address, &me, &pin, None).await.err(),
+        connect(&ctx, &me, &pin, None).await.err(),
         Some(ErrorKind::WorkerUnknown)
     );
     assert_eq!(
-        connect(address, &me, &pin, Some("offered")).await.err(),
+        connect(&ctx, &me, &pin, Some("offered")).await.err(),
         Some(ErrorKind::TokenUnknown)
     );
 
@@ -749,7 +520,10 @@ async fn a_worker_scryer_starts_is_served_only_on_its_own_stream_and_its_name_is
     let other = Identity::generate();
     let (linked, served) = start_with(&ctx, &pin, &seat, &other).await;
     assert_eq!(linked, Err(ErrorKind::WorkerUnknown));
-    assert_eq!(served.as_deref(), Some(started_refusal::KEY_MISMATCH));
+    assert_eq!(
+        served.as_deref(),
+        Some(started_refusal::StartedWorkerReason::KeyMismatch.code())
+    );
     assert_eq!(
         start_with(&ctx, &pin, &seat, &me).await.0,
         Ok(()),
@@ -770,12 +544,12 @@ async fn a_worker_scryer_starts_is_served_only_on_its_own_stream_and_its_name_is
     for name in ["ssh:synthetic-host", "Local", "box: attic"] {
         let error = ctx
             .app
-            .register_transcode_worker(&admin, name)
+            .register_transcode_worker(&admin, name, None)
             .await
             .expect_err(name);
         assert_eq!(
             error.validation_reason(),
-            Some(worker_refusal::NAME_RESERVED),
+            Some(worker_refusal::WorkerReason::NameReserved.code()),
             "{name}"
         );
     }
@@ -942,7 +716,7 @@ async fn beat(send: &h2::client::SendRequest<Bytes>, seq: u64, job: JobState) {
 /// A synthetic source of `size` bytes.
 /// One encoded video segment as a worker writes it: 40 frames.
 fn synthetic_video_segment() -> Vec<u8> {
-    use scryer_matroska_join::synth::{SynthFile, SynthPacket, SynthTrack, packet_bytes};
+    use scryer_transcode_link::join::synth::{SynthFile, SynthPacket, SynthTrack, packet_bytes};
     let file = SynthFile {
         scale: 1_000_000,
         tracks: vec![SynthTrack::video(1, 0xA1)],
@@ -956,7 +730,7 @@ fn synthetic_video_segment() -> Vec<u8> {
 
 /// The run's side stream: the one Opus track the plan names.
 fn synthetic_side_stream() -> Vec<u8> {
-    use scryer_matroska_join::synth::{SynthFile, SynthPacket, SynthTrack, packet_bytes};
+    use scryer_transcode_link::join::synth::{SynthFile, SynthPacket, SynthTrack, packet_bytes};
     let file = SynthFile {
         scale: 1_000_000,
         tracks: vec![SynthTrack::opus(1, 0xB1)],
@@ -1004,6 +778,8 @@ async fn seed_source_with(
     let title_id = format!("title-{name}");
     ctx.titles
         .create(Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: title_id.clone(),
             name: format!("Synthetic Film {name}"),
             facet: MediaFacet::Movie,
@@ -1056,10 +832,12 @@ async fn seed_source_with(
         })
         .await
         .expect("media file stored");
-    let analysis: MediaFileAnalysis = serde_json::from_value(serde_json::json!({
+    let mut analysis: MediaFileAnalysis = serde_json::from_value(serde_json::json!({
         "details": details,
     }))
     .expect("an analysis");
+    // No later revision outdates it, so the synthetic source is not read.
+    analysis.details.revision = i32::MAX.unsigned_abs();
     ctx.media_files
         .update_media_file_analysis(&file_id, analysis)
         .await
@@ -1152,6 +930,7 @@ async fn upload(
         at = end;
     }
     let finish = UploadFinish {
+        blake3: None,
         size: bytes.len() as u64,
         crc: crc64(bytes),
     };
@@ -1179,7 +958,16 @@ fn report_from(end: PassEnd, source: Option<SourceUse>) -> Vec<u8> {
 /// A pass report that also says how many attachments the side piece holds.
 fn report_with(end: PassEnd, source: Option<SourceUse>, attachments: Option<u32>) -> Vec<u8> {
     PassReport {
+        last_status: Default::default(),
+        phases: Vec::new(),
+        title: None,
+        menu_clips: None,
+        menu_pages: None,
+        reader: None,
+        tried: Vec::new(),
+        unreadable: Vec::new(),
         end,
+        evidence: None,
         detail: "synthetic pass".to_string(),
         exit_code: Some(0),
         wall_ms: 1,
@@ -1193,6 +981,18 @@ fn report_with(end: PassEnd, source: Option<SourceUse>, attachments: Option<u32>
         attachments,
         ran: None,
         fault: None,
+        hashes_unverified: false,
+        carried: None,
+        fields: None,
+        title_scan: None,
+        early_previews: None,
+        ranges: vec![],
+        menu_text: None,
+        titles: Vec::new(),
+        read_cause: None,
+        navigation_fault: None,
+        kept: None,
+        accepted: Vec::new(),
     }
     .encode()
     .expect("report")
@@ -1286,19 +1086,7 @@ fn scratch(ctx: &TestContext) -> PathBuf {
 async fn a_worker_runs_a_job_over_the_wire_resumes_it_and_is_cancelled() {
     let ctx = TestContext::new().await;
     let admin = ctx.app.find_or_create_default_user().await.expect("admin");
-    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
-    let address = listener.local_addr().expect("address");
-    tokio::spawn(
-        ctx.transcode_link
-            .start_on(
-                ctx.app.clone(),
-                listener,
-                address.to_string(),
-                ServeLimits::default(),
-            )
-            .await
-            .expect("the link listens"),
-    );
+    open_link(&ctx).await;
     let stop = CancellationToken::new();
     let dispatcher = {
         let app = ctx.app.clone();
@@ -1312,17 +1100,12 @@ async fn a_worker_runs_a_job_over_the_wire_resumes_it_and_is_cancelled() {
     // stream before any job is queued.
     let registered = ctx
         .app
-        .register_transcode_worker(&admin, "Synthetic worker")
+        .register_transcode_worker(&admin, "Synthetic worker", None)
         .await
         .expect("registered");
-    let pin = CorePin::Fingerprint(
-        ctx.transcode_link
-            .fingerprint()
-            .expect("listening")
-            .to_string(),
-    );
+    let pin = CorePin::Fingerprint(ctx.transcode_link.fingerprint().expect("open").to_string());
     let me = Identity::generate();
-    let first = connect(address, &me, &pin, Some(&registered.enrolment_token))
+    let first = connect(&ctx, &me, &pin, Some(&registered.enrolment_token))
         .await
         .expect("enrolled");
     assert_eq!(
@@ -1401,7 +1184,7 @@ async fn a_worker_runs_a_job_over_the_wire_resumes_it_and_is_cancelled() {
     drop(control);
     first.driver.abort();
     drop(first.send);
-    let second = connect(address, &me, &CorePin::Key(first.core_public), None)
+    let second = connect(&ctx, &me, &CorePin::Key(first.core_public), None)
         .await
         .expect("reconnected by key");
     assert_eq!(
@@ -1483,7 +1266,8 @@ async fn a_worker_runs_a_job_over_the_wire_resumes_it_and_is_cancelled() {
     let digest = assembled.output_blake3.as_deref().expect("output hash");
     assert_eq!(digest.len(), 64);
     assert!(digest.bytes().all(|byte| byte.is_ascii_hexdigit()));
-    let packets = scryer_matroska_join::synth::read_packets(&joined).expect("joined matroska");
+    let packets =
+        scryer_transcode_link::join::synth::read_packets(&joined).expect("joined matroska");
     assert_eq!(
         packets.iter().filter(|packet| packet.track == 1).count(),
         40
@@ -1699,39 +1483,22 @@ async fn a_worker_runs_a_job_over_the_wire_resumes_it_and_is_cancelled() {
         .expect("dispatcher");
 }
 
-/// The link listening and the dispatcher running for one test.
+/// The link open and the dispatcher running for one test.
 struct Wire {
-    address: SocketAddr,
     stop: CancellationToken,
     dispatcher: JoinHandle<()>,
 }
 
 impl Wire {
     async fn start(ctx: &TestContext) -> Self {
-        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
-        let address = listener.local_addr().expect("address");
-        tokio::spawn(
-            ctx.transcode_link
-                .start_on(
-                    ctx.app.clone(),
-                    listener,
-                    address.to_string(),
-                    ServeLimits::default(),
-                )
-                .await
-                .expect("the link listens"),
-        );
+        open_link(ctx).await;
         let stop = CancellationToken::new();
         let dispatcher = {
             let app = ctx.app.clone();
             let stop = stop.clone();
             tokio::spawn(async move { app.run_transcode_dispatcher(stop).await })
         };
-        Self {
-            address,
-            stop,
-            dispatcher,
-        }
+        Self { stop, dispatcher }
     }
 
     /// Enrol a worker, check it in with `check_in` and open its control
@@ -1745,17 +1512,12 @@ impl Wire {
     ) -> (Connected, Control, String) {
         let registered = ctx
             .app
-            .register_transcode_worker(admin, name)
+            .register_transcode_worker(admin, name, None)
             .await
             .expect("registered");
-        let pin = CorePin::Fingerprint(
-            ctx.transcode_link
-                .fingerprint()
-                .expect("listening")
-                .to_string(),
-        );
+        let pin = CorePin::Fingerprint(ctx.transcode_link.fingerprint().expect("open").to_string());
         let me = Identity::generate();
-        let connected = connect(self.address, &me, &pin, Some(&registered.enrolment_token))
+        let connected = connect(ctx, &me, &pin, Some(&registered.enrolment_token))
             .await
             .expect("enrolled");
         assert_eq!(
@@ -1852,9 +1614,9 @@ async fn an_eight_bit_source_raised_to_ten_goes_only_to_a_worker_that_reads_the_
                 .and_then(|waiting| waiting.waiting_for);
             held.state == TranscodeJobState::Queued
                 && held.job_run_id.is_none()
-                && waiting.as_deref()
+                && waiting
                     == Some(
-                        scryer_application::transcoding::jobs::refusal::WAITING_FOR_NEWER_WORKER,
+                        scryer_application::transcoding::jobs::refusal::JobReason::WaitingForNewerWorker.into(),
                     )
         }
     })
@@ -1926,9 +1688,11 @@ async fn a_source_with_an_attachment_is_joined_with_it() {
 
     // The worker writes the video and a side piece that holds the font.
     let video = synthetic_video_segment();
-    let font = scryer_matroska_join::synth::packet_bytes(9, 0, 512);
+    let font = scryer_transcode_link::join::synth::packet_bytes(9, 0, 512);
     let side = {
-        use scryer_matroska_join::synth::{SynthFile, SynthPacket, SynthTrack, packet_bytes};
+        use scryer_transcode_link::join::synth::{
+            SynthFile, SynthPacket, SynthTrack, packet_bytes,
+        };
         let file = SynthFile {
             scale: 1_000_000,
             tracks: vec![SynthTrack::opus(1, 0xB1)],
@@ -1986,1255 +1750,4 @@ async fn a_source_with_an_attachment_is_joined_with_it() {
     assert_eq!(details.attachments[0].size_bytes, font.len() as u64);
 
     wire.stop().await;
-}
-
-// A worker Scryer starts over an SSH host's session: the real worker,
-// started through the in-process SSH server, with its link on the command's
-// standard input and output.
-
-/// Set by an SSH host's worker script: the worker's own arguments.
-#[cfg(unix)]
-const SSH_WORKER_ARGS_ENV: &str = "SCRYER_TEST_SSH_WORKER_ARGS";
-
-/// Not a test of its own. When this binary is started as an SSH host's
-/// worker (by the script [`ssh_host_files`] writes), it runs the worker's
-/// own command line, `scryer_transcode_worker::cli::run`, with the
-/// arguments Scryer gave, and ends the process with its exit code;
-/// otherwise it does nothing. The script moved the command's standard
-/// output to descriptor 3, as the test harness writes to standard output
-/// first; it is put back before the worker starts.
-#[cfg(unix)]
-#[test]
-fn ssh_worker_entry() {
-    let Ok(args) = std::env::var(SSH_WORKER_ARGS_ENV) else {
-        return;
-    };
-    // SAFETY: descriptors 3 and 1 are this process's own; nothing else
-    // writes to standard output from here on.
-    let moved = unsafe { libc::dup2(3, 1) };
-    assert_eq!(moved, 1, "standard output put back");
-    let code = scryer_transcode_worker::cli::run(args.split(' ').map(std::ffi::OsString::from));
-    // `ExitCode` gives no number on stable Rust: find the one it equals.
-    let status = (0..=u8::MAX)
-        .find(|n| std::process::ExitCode::from(*n) == code)
-        .map_or(1, i32::from);
-    std::process::exit(status)
-}
-
-/// A stand-in ffmpeg for the real worker: it answers the worker's probes
-/// as an ffmpeg 8.1 with libsvtav1 and libopus, and a pass (the one call
-/// naming a segment list) writes one synthetic video segment, its list and
-/// a synthetic audio side stream on standard output. While the file `hold`
-/// exists, a pass waits before writing anything.
-#[cfg(unix)]
-fn ssh_host_ffmpeg(segment: &Path, side: &Path, hold: &Path) -> String {
-    format!(
-        r#"#!/bin/sh
-case "$*" in
-*-segment_list*)
-  while [ -e '{hold}' ]; do sleep 0.05; done
-  cat '{segment}' > v0000.mkv
-  printf 'v0000.mkv,0.0,1.6\n' >> v.csv
-  cat '{side}'
-  exit 0 ;;
-"-hide_banner -version") cat <<'END'
-ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers
-built with gcc 14.2.0
-configuration: --enable-gpl --enable-libsvtav1 --enable-libopus
-libavutil      60. 26.101 / 60. 26.101
-libavcodec     62. 28.101 / 62. 28.101
-END
-;;
-"-hide_banner -encoders") cat <<'END'
-Encoders:
- ------
- V....D libsvtav1            SVT-AV1(Scalable Video Technology for AV1) encoder (codec av1)
- A....D libopus              libopus Opus (codec opus)
-END
-;;
-"-hide_banner -decoders") cat <<'END'
-Decoders:
- ------
- VFS..D hevc                 HEVC (High Efficiency Video Coding)
- A....D aac                  AAC (Advanced Audio Coding)
-END
-;;
-"-hide_banner -hwaccels") printf 'Hardware acceleration methods:\n\n' ;;
-"-hide_banner -demuxers") printf 'Formats:\n ---\n D  matroska,webm   Matroska / WebM\n' ;;
-"-hide_banner -muxers") printf 'Formats:\n ---\n  E  matroska        Matroska\n' ;;
-"-hide_banner -filters") printf 'Filters:\n  ------\n'
-  for f in aformat aresample crop format fps pad scale setparams setsar zscale; do
-  printf ' .. %-16s V->V       A filter.\n' "$f"
-done ;;
-"-hide_banner -bsfs") printf 'Bitstream filters:\nhevc_mp4toannexb\n' ;;
-"-hide_banner -protocols") printf 'Supported file protocols:\nInput:\n  file\n  pipe\nOutput:\n  file\n  pipe\n' ;;
-"-hide_banner -buildconf") printf '\n  configuration:\n    --enable-gpl\n    --enable-libsvtav1\n    --enable-libopus\n' ;;
-"-hide_banner -h encoder=libsvtav1") cat <<'END'
-Encoder libsvtav1 [SVT-AV1(Scalable Video Technology for AV1) encoder]:
-    General capabilities: delay threads
-    Threading capabilities: other
-    Supported pixel formats: yuv420p yuv420p10le
-END
-;;
-*) exit 1 ;;
-esac
-"#,
-        segment = segment.display(),
-        side = side.display(),
-        hold = hold.display(),
-    )
-}
-
-/// The host's side of an SSH host, in `dir`: its scratch folder, the
-/// stand-in ffmpeg, and the worker script that starts this test binary as
-/// the worker. Returns (scratch, ffmpeg, worker script, hold file).
-#[cfg(unix)]
-fn ssh_host_files(dir: &Path) -> (PathBuf, PathBuf, PathBuf, PathBuf) {
-    use std::os::unix::fs::PermissionsExt;
-    let executable = |path: &Path, body: &str| {
-        std::fs::write(path, body).expect("script written");
-        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).expect("chmod");
-    };
-    let scratch = dir.join("scratch");
-    std::fs::create_dir_all(&scratch).expect("scratch");
-    let segment = dir.join("segment.mkv");
-    std::fs::write(&segment, synthetic_video_segment()).expect("segment");
-    let side = dir.join("side.mka");
-    std::fs::write(&side, synthetic_side_stream()).expect("side stream");
-    let hold = dir.join("hold");
-    let ffmpeg = dir.join("ffmpeg");
-    executable(&ffmpeg, &ssh_host_ffmpeg(&segment, &side, &hold));
-    let me = std::env::current_exe().expect("this test binary");
-    let worker = dir.join("scryer-transcode-worker");
-    executable(
-        &worker,
-        &format!(
-            "#!/bin/sh\nexec 3>&1 1>&2\n{SSH_WORKER_ARGS_ENV}=\"$* --scratch-floor-gib 0 --no-nice\" exec '{}' --exact ssh_worker_entry --nocapture --test-threads 1\n",
-            me.display()
-        ),
-    );
-    (scratch, ffmpeg, worker, hold)
-}
-
-/// The worker an SSH host runs, as its host shows it.
-#[cfg(unix)]
-async fn host_worker(
-    ctx: &TestContext,
-    admin: &scryer_domain::User,
-    host_id: &str,
-) -> Option<TranscodeWorkerView> {
-    ctx.app
-        .transcode_ssh_host_workers(admin)
-        .await
-        .expect("the hosts' workers")
-        .remove(host_id)
-}
-
-/// The worker's scratch lock file.
-#[cfg(unix)]
-fn scratch_lock(scratch: &Path) -> PathBuf {
-    scratch.join("scryer-transcode").join(".lock")
-}
-
-/// Whether the worker's scratch folder is free: no worker process holds
-/// its lock. The lock file must exist: a worker that never made it proves
-/// nothing either way.
-#[cfg(unix)]
-fn scratch_free(scratch: &Path) -> bool {
-    std::fs::OpenOptions::new()
-        .write(true)
-        .open(scratch_lock(scratch))
-        .is_ok_and(|lock| lock.try_lock().is_ok())
-}
-
-/// An SSH host served by the in-process SSH server, with Scryer's link and
-/// dispatcher running.
-#[cfg(unix)]
-struct SshRig {
-    ctx: TestContext,
-    admin: scryer_domain::User,
-    server: scryer_tunnel::test_support::SshServerDouble,
-    proxy_id: String,
-    stop: CancellationToken,
-    dispatcher: JoinHandle<()>,
-    host_dir: tempfile::TempDir,
-    scratch: PathBuf,
-    ffmpeg: PathBuf,
-    worker_script: PathBuf,
-    hold: PathBuf,
-}
-
-#[cfg(unix)]
-impl SshRig {
-    async fn start() -> Self {
-        use scryer_application::NewProxyConfig;
-        use scryer_tunnel::test_support::{CLIENT_ED25519_PEM, SshServerDouble, SshServerOptions};
-
-        let ctx = TestContext::new().await;
-        let admin = ctx.app.find_or_create_default_user().await.expect("admin");
-        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
-        let address = listener.local_addr().expect("address");
-        tokio::spawn(
-            ctx.transcode_link
-                .start_on(
-                    ctx.app.clone(),
-                    listener,
-                    address.to_string(),
-                    ServeLimits::default(),
-                )
-                .await
-                .expect("the link listens"),
-        );
-        let stop = CancellationToken::new();
-        let dispatcher = {
-            let app = ctx.app.clone();
-            let stop = stop.clone();
-            tokio::spawn(async move {
-                app.run_transcode_dispatcher(stop).await;
-            })
-        };
-        let host_dir = tempfile::tempdir().expect("host folder");
-        let (scratch, ffmpeg, worker_script, hold) = ssh_host_files(host_dir.path());
-        let server = SshServerDouble::start(SshServerOptions {
-            allow_exec: true,
-            ..SshServerOptions::default()
-        })
-        .await;
-        let proxy = ctx
-            .app
-            .create_proxy_config(
-                &admin,
-                NewProxyConfig {
-                    name: "Synthetic SSH host".to_string(),
-                    provider_type: scryer_domain::ProxyProviderType::SshTunnel,
-                    protocol: None,
-                    base_url: format!("ssh://{}", server.addr()),
-                    request_timeout_seconds: None,
-                    is_enabled: true,
-                    username: Some("operator".to_string()),
-                    password: None,
-                    remote_dns: None,
-                    private_key: Some(CLIENT_ED25519_PEM.to_string()),
-                    private_key_passphrase: None,
-                    peer_public_key: None,
-                    preshared_key: None,
-                    tunnel_addresses: None,
-                    tunnel_dns_servers: None,
-                    tunnel_mtu: None,
-                    tunnel_keepalive_seconds: None,
-                    reach_through_proxy_config_id: None,
-                },
-            )
-            .await
-            .expect("proxy config");
-        Self {
-            ctx,
-            admin,
-            server,
-            proxy_id: proxy.id,
-            stop,
-            dispatcher,
-            host_dir,
-            scratch,
-            ffmpeg,
-            worker_script,
-            hold,
-        }
-    }
-
-    /// Save an enabled host whose worker is at `worker_path`.
-    async fn host(&self, worker_path: &Path) -> String {
-        use scryer_application::transcoding::ssh_hosts::TranscodeSshHostInput;
-        self.ctx
-            .app
-            .create_transcode_ssh_host(
-                &self.admin,
-                TranscodeSshHostInput {
-                    name: "Synthetic SSH host".to_string(),
-                    proxy_config_id: self.proxy_id.clone(),
-                    ffmpeg_path: Some(self.ffmpeg.to_string_lossy().into_owned()),
-                    worker_path: worker_path.to_string_lossy().into_owned(),
-                    scratch_dir: self.scratch.to_string_lossy().into_owned(),
-                    is_enabled: true,
-                },
-            )
-            .await
-            .expect("ssh host")
-            .host
-            .id
-    }
-
-    /// Save an enabled host running the real worker, and wait for it to
-    /// check in.
-    async fn running_host(&self) -> String {
-        let host = self.host(&self.worker_script.clone()).await;
-        wait_until("the started worker to check in", || async {
-            host_worker(&self.ctx, &self.admin, &host)
-                .await
-                .is_some_and(|view| view.connected && view.status == WorkerStatus::Seen)
-        })
-        .await;
-        host
-    }
-
-    /// How many times a worker was started on the host.
-    fn starts(&self) -> usize {
-        self.server
-            .remote_records()
-            .exec_commands
-            .iter()
-            .filter(|command| command.contains("--link-stdio"))
-            .count()
-    }
-
-    /// Wait until `count` worker runs have ended on the host.
-    async fn ended(&self, count: usize) {
-        self.server
-            .wait_for_remote(|records| {
-                (records
-                    .finished
-                    .iter()
-                    .filter(|finished| finished.command.contains("--link-stdio"))
-                    .count()
-                    >= count)
-                    .then_some(())
-            })
-            .await;
-    }
-
-    /// A job queued for a synthetic source, running on the host's worker
-    /// and held in its pass until the hold file goes.
-    async fn held_job(&self, host: &str) -> String {
-        std::fs::write(&self.hold, b"").expect("hold");
-        let library = self.host_dir.path().join("library");
-        std::fs::create_dir_all(&library).expect("library");
-        let profile = seed_profile(&self.ctx, &self.admin).await;
-        let source = source_bytes(2 * UNIT as usize + 1000, 7);
-        let file = seed_source(&self.ctx, &library, "SSH held", &source).await;
-        let job_id = self
-            .ctx
-            .app
-            .queue_transcode_job(&self.admin, &file, &profile)
-            .await
-            .expect("queued")
-            .id;
-        let worker = scryer_application::transcoding::ssh_workers::executor_id(host);
-        wait_until("the job to run on the host's worker", || async {
-            let job = job(&self.ctx, &self.admin, &job_id).await;
-            job.state == TranscodeJobState::Running && job.worker_id.as_deref() == Some(&worker)
-        })
-        .await;
-        job_id
-    }
-
-    /// Wait until the job is back in the queue or running again, off the
-    /// worker it was on, and return it.
-    async fn given_back(&self, job_id: &str, worker: &str) -> TranscodeJob {
-        wait_until("the job to be given back", || async {
-            let job = job(&self.ctx, &self.admin, job_id).await;
-            job.worker_id.as_deref() != Some(worker) || job.state != TranscodeJobState::Running
-        })
-        .await;
-        job(&self.ctx, &self.admin, job_id).await
-    }
-
-    async fn finish(self) {
-        let _ = std::fs::remove_file(&self.hold);
-        self.stop.cancel();
-        self.dispatcher.await.expect("the dispatcher stops");
-    }
-}
-
-#[cfg(unix)]
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn an_ssh_host_runs_the_worker_scryer_starts_and_starts_it_again_when_the_session_ends() {
-    let rig = SshRig::start().await;
-    let (ctx, admin) = (&rig.ctx, &rig.admin);
-    // Saving an enabled host starts its worker, which checks in as the
-    // host's own worker record.
-    let host = rig.running_host().await;
-    assert!(
-        scratch_lock(&rig.scratch).exists(),
-        "the running worker made its scratch lock"
-    );
-    assert!(
-        !scratch_free(&rig.scratch),
-        "the running worker holds its scratch"
-    );
-
-    // A job runs on it to the end: read over the link, pieces uploaded,
-    // joined and placed.
-    let library = tempfile::tempdir().expect("library folder");
-    let profile = seed_profile(ctx, admin).await;
-    let source = source_bytes(2 * UNIT as usize + 1000, 7);
-    let file = seed_source(ctx, library.path(), "SSH", &source).await;
-    let job_id = ctx
-        .app
-        .queue_transcode_job(admin, &file, &profile)
-        .await
-        .expect("queued")
-        .id;
-    let ended = joined_and_ended(ctx, admin, &job_id, "the SSH host's job to end").await;
-    let (copy, _) = ctx.transcode_joined_copy(&ended.id);
-    let joined = std::fs::read(&copy).expect("joined file");
-    assert_eq!(ended.output_size, Some(joined.len() as u64));
-    // The host's worker is shown with the host, not among enrolled workers.
-    let workers: Vec<String> = ctx
-        .app
-        .list_transcode_workers(admin)
-        .await
-        .expect("listed")
-        .workers
-        .into_iter()
-        .map(|view| view.worker.id)
-        .collect();
-    assert!(workers.is_empty(), "{workers:?}");
-
-    // A session that ends is opened again, and the host's worker started
-    // again presents the same key.
-    let first_key = host_worker(ctx, admin, &host)
-        .await
-        .expect("the host's worker")
-        .worker
-        .public_key;
-    assert!(first_key.is_some());
-    rig.server.drop_connections();
-    wait_until("the worker to be started again", || async {
-        rig.starts() == 2
-            && host_worker(ctx, admin, &host)
-                .await
-                .is_some_and(|view| view.connected)
-    })
-    .await;
-    assert_eq!(
-        host_worker(ctx, admin, &host)
-            .await
-            .expect("the host's worker")
-            .worker
-            .public_key,
-        first_key
-    );
-
-    // Turning the host off stops its worker: its input closes, which ends
-    // the worker and frees its scratch folder.
-    ctx.app
-        .set_transcode_ssh_host_enabled(admin, &host, false)
-        .await
-        .expect("host turned off");
-    rig.ended(2).await;
-    wait_until("the scratch folder to be free", || async {
-        scratch_free(&rig.scratch)
-    })
-    .await;
-    wait_until("the worker to be disconnected", || async {
-        !host_worker(ctx, admin, &host)
-            .await
-            .expect("the host's worker")
-            .connected
-    })
-    .await;
-    rig.finish().await;
-}
-
-/// Turning a host off, or removing it, while its worker runs a job gives
-/// the job back at once, with no loss counted.
-#[cfg(unix)]
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_job_on_a_host_turned_off_or_removed_goes_back_without_a_loss() {
-    let rig = SshRig::start().await;
-    let (ctx, admin) = (&rig.ctx, &rig.admin);
-    let host = rig.running_host().await;
-    let worker = scryer_application::transcoding::ssh_workers::executor_id(&host);
-    let job_id = rig.held_job(&host).await;
-
-    ctx.app
-        .set_transcode_ssh_host_enabled(admin, &host, false)
-        .await
-        .expect("host turned off");
-    let back = rig.given_back(&job_id, &worker).await;
-    assert_eq!(back.state, TranscodeJobState::Queued);
-    assert!(back.ledger.lost.is_none(), "{:?}", back.ledger.lost);
-
-    // On again, the job runs there again; removing the host gives it back
-    // the same way and removes the host's worker record.
-    ctx.app
-        .set_transcode_ssh_host_enabled(admin, &host, true)
-        .await
-        .expect("host turned on");
-    wait_until("the job to run on the host again", || async {
-        let job = job(ctx, admin, &job_id).await;
-        job.state == TranscodeJobState::Running && job.worker_id.as_deref() == Some(&worker)
-    })
-    .await;
-    ctx.app
-        .remove_transcode_ssh_host(admin, &host)
-        .await
-        .expect("host removed");
-    let back = rig.given_back(&job_id, &worker).await;
-    assert_eq!(back.state, TranscodeJobState::Queued);
-    assert!(back.ledger.lost.is_none(), "{:?}", back.ledger.lost);
-    wait_until("the host's worker record to go", || async {
-        host_worker(ctx, admin, &host).await.is_none()
-    })
-    .await;
-    rig.finish().await;
-}
-
-/// A session that drops in the middle of a pass loses that run: the worker
-/// is started again and the job runs again to a joined output.
-#[cfg(unix)]
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_session_dropped_mid_pass_loses_the_run_and_the_job_runs_again() {
-    let rig = SshRig::start().await;
-    let (ctx, admin) = (&rig.ctx, &rig.admin);
-    let host = rig.running_host().await;
-    let job_id = rig.held_job(&host).await;
-    let first_run = job(ctx, admin, &job_id).await.run;
-
-    rig.server.drop_connections();
-    std::fs::remove_file(&rig.hold).expect("hold released");
-    wait_until("the job to be joined after running again", || async {
-        job(ctx, admin, &job_id).await.output_blake3.is_some()
-    })
-    .await;
-    let ended = job(ctx, admin, &job_id).await;
-    assert!(ended.run > first_run, "it ran again");
-    assert!(rig.starts() >= 2, "the worker was started again");
-    rig.finish().await;
-}
-
-/// A worker that presents another key (its state folder was lost) is not
-/// started again until its key is reset; then it links with the new key.
-#[cfg(unix)]
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_worker_with_a_new_key_waits_for_a_reset_and_then_links() {
-    let rig = SshRig::start().await;
-    let (ctx, admin) = (&rig.ctx, &rig.admin);
-    let host = rig.running_host().await;
-    let first_key = host_worker(ctx, admin, &host)
-        .await
-        .expect("the host's worker")
-        .worker
-        .public_key;
-
-    // The worker's state folder goes; its next start presents a new key.
-    std::fs::remove_dir_all(rig.scratch.join("scryer-transcode-state")).expect("state removed");
-    rig.server.drop_connections();
-    wait_until("the new key to be refused", || async {
-        ctx.app
-            .transcode_ssh_host_worker_state(&host)
-            .last_exit_reason
-            .as_deref()
-            == Some(started_refusal::KEY_MISMATCH)
-    })
-    .await;
-    let starts = rig.starts();
-    assert_eq!(starts, 2);
-    assert_eq!(
-        ctx.app
-            .transcode_ssh_host_worker_state(&host)
-            .starting_again_at,
-        None,
-        "it is not started again by itself"
-    );
-
-    ctx.app
-        .reset_transcode_ssh_host_worker_key(admin, &host)
-        .await
-        .expect("key reset");
-    wait_until("the worker to link with its new key", || async {
-        host_worker(ctx, admin, &host)
-            .await
-            .is_some_and(|view| view.connected && view.worker.public_key.is_some())
-    })
-    .await;
-    assert_eq!(rig.starts(), 3);
-    assert_ne!(
-        host_worker(ctx, admin, &host)
-            .await
-            .expect("the host's worker")
-            .worker
-            .public_key,
-        first_key
-    );
-    rig.finish().await;
-}
-
-/// A change to how a host is reached starts its worker again. (A rename
-/// does not: see the proxy workflow's tests.)
-#[cfg(unix)]
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_change_to_how_the_host_is_reached_starts_its_worker_again() {
-    use scryer_application::ProxyConfigUpdate;
-    let rig = SshRig::start().await;
-    let (ctx, admin) = (&rig.ctx, &rig.admin);
-    let host = rig.running_host().await;
-
-    ctx.app
-        .update_proxy_config(
-            admin,
-            ProxyConfigUpdate {
-                id: rig.proxy_id.clone(),
-                request_timeout_seconds: Some(45),
-                ..ProxyConfigUpdate::default()
-            },
-        )
-        .await
-        .expect("timeout changed");
-    wait_until("the worker to be started again", || async {
-        rig.starts() == 2
-            && host_worker(ctx, admin, &host)
-                .await
-                .is_some_and(|view| view.connected)
-    })
-    .await;
-    rig.finish().await;
-}
-
-/// A worker path the host cannot run ends with the code for why.
-#[cfg(unix)]
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_worker_the_host_cannot_run_ends_with_why() {
-    let rig = SshRig::start().await;
-    let (ctx, admin) = (&rig.ctx, &rig.admin);
-    let missing = rig.host_dir.path().join("no-such-worker");
-    // Shells differ on `exec` of a missing file: dash and bash end with
-    // 127, macOS's /bin/sh with 126. The code follows the host's status.
-    let shell_status = std::process::Command::new("/bin/sh")
-        .arg("-c")
-        .arg(format!("exec '{}' 2>/dev/null", missing.display()))
-        .status()
-        .expect("the shell runs")
-        .code();
-    let expected = match shell_status {
-        Some(127) => ssh_worker_refusal::NOT_FOUND,
-        Some(126) => ssh_worker_refusal::NOT_EXECUTABLE,
-        other => panic!("unexpected shell status {other:?}"),
-    };
-    let host = rig.host(&missing).await;
-    wait_until("the missing worker to be reported", || async {
-        ctx.app
-            .transcode_ssh_host_worker_state(&host)
-            .last_exit_reason
-            .as_deref()
-            == Some(expected)
-    })
-    .await;
-    ctx.app
-        .remove_transcode_ssh_host(admin, &host)
-        .await
-        .expect("host removed");
-
-    let not_executable = rig.host_dir.path().join("not-executable");
-    std::fs::write(&not_executable, b"#!/bin/sh\n").expect("written");
-    let host = rig.host(&not_executable).await;
-    wait_until("the unrunnable worker to be reported", || async {
-        ctx.app
-            .transcode_ssh_host_worker_state(&host)
-            .last_exit_reason
-            .as_deref()
-            == Some(ssh_worker_refusal::NOT_EXECUTABLE)
-    })
-    .await;
-    rig.finish().await;
-}
-
-// "Transcode on this machine": Scryer starts its own executable as a
-// transcode worker, with the link on the child's standard streams.
-
-/// Scryer's own worker as listed, once it has a record.
-#[cfg(unix)]
-async fn local_worker(
-    ctx: &TestContext,
-    admin: &scryer_domain::User,
-) -> Option<TranscodeWorkerView> {
-    ctx.app
-        .transcode_local_worker(admin)
-        .await
-        .expect("the local worker reads")
-        .worker
-}
-
-#[cfg(unix)]
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn scryer_runs_its_own_worker_while_transcoding_on_this_machine_is_on() {
-    use scryer_application::transcoding::local_ffmpeg::LOCAL_EXECUTOR_ID;
-    use scryer_application::transcoding::local_ffmpeg::ManagedFfmpeg;
-    use scryer_application::transcoding::local_worker::local_worker_scratch;
-    use scryer_interface_transcode_link::command::{TrialEnd, TrialSpec};
-
-    let ctx = TestContext::new().await;
-    ctx.settings_store
-        .batch_ensure_setting_definitions(vec![
-            scryer_infrastructure_sql::types::SettingDefinitionSeed {
-                category: "transcoding".into(),
-                scope: "system".into(),
-                key_name: scryer_application::transcoding::local_ffmpeg::LOCAL_FFMPEG_ENABLED_KEY
-                    .into(),
-                data_type: "boolean".into(),
-                default_value_json: "false".into(),
-                is_sensitive: false,
-                validation_json: None,
-            },
-        ])
-        .await
-        .expect("the switch is defined");
-    let admin = ctx.app.find_or_create_default_user().await.expect("admin");
-    // No listening address is configured: Scryer's own worker reaches the
-    // link over its streams and needs none.
-    ctx.transcode_link
-        .start_for_started_workers(ctx.app.clone())
-        .await
-        .expect("the link is ready");
-    let stop = CancellationToken::new();
-    let dispatcher = {
-        let app = ctx.app.clone();
-        let stop = stop.clone();
-        tokio::spawn(async move { app.run_transcode_dispatcher(stop).await })
-    };
-    let tools = tempfile::tempdir().expect("tools folder");
-    let (_, ffmpeg, _, _) = ssh_host_files(tools.path());
-    // The stand-in also passes a trial: its input is generated by lavfi.
-    let body = std::fs::read_to_string(&ffmpeg)
-        .expect("stand-in")
-        .replace("*) exit 1 ;;", "*lavfi*) exit 0 ;;\n*) exit 1 ;;");
-    std::fs::write(&ffmpeg, body).expect("stand-in written");
-    let worker_scratch = local_worker_scratch(&scratch(&ctx));
-
-    // Installed, then switched on: the worker starts and checks in under
-    // the local id.
-    ctx.managed_ffmpeg.set_active_ffmpeg(Some(ffmpeg.clone()));
-    let mut changed = ctx.app.subscribe_local_transcode_worker();
-    changed.borrow_and_update();
-    ctx.app
-        .set_transcode_local_ffmpeg_enabled(&admin, true)
-        .await
-        .expect("switched on");
-    wait_until("Scryer's own worker to check in", || async {
-        local_worker(&ctx, &admin).await.is_some_and(|view| {
-            view.connected && view.status == WorkerStatus::Seen && view.takes_jobs
-        })
-    })
-    .await;
-    assert!(
-        !scratch_free(&worker_scratch),
-        "the running worker holds its scratch"
-    );
-    assert!(
-        changed.has_changed().expect("the signal is open"),
-        "its start and check-in are signalled"
-    );
-    let status = ctx
-        .app
-        .transcode_local_worker(&admin)
-        .await
-        .expect("the local worker reads");
-    assert_eq!(status.last_exit_reason, None, "no process ended yet");
-    assert_eq!(status.restarting_at, None, "it is not waiting to start");
-    let listed: Vec<String> = ctx
-        .app
-        .list_transcode_workers(&admin)
-        .await
-        .expect("listed")
-        .workers
-        .into_iter()
-        .map(|view| view.worker.id)
-        .collect();
-    assert!(
-        listed.is_empty(),
-        "it is not listed among workers: {listed:?}"
-    );
-
-    // A job runs on it to the end: read over the link, pieces uploaded,
-    // joined and placed.
-    let library = tempfile::tempdir().expect("library folder");
-    let profile = seed_profile(&ctx, &admin).await;
-    let source = source_bytes(2 * UNIT as usize + 1000, 11);
-    let file = seed_source(&ctx, library.path(), "Local", &source).await;
-    let job_id = ctx
-        .app
-        .queue_transcode_job(&admin, &file, &profile)
-        .await
-        .expect("queued")
-        .id;
-    let ended = joined_and_ended(&ctx, &admin, &job_id, "the local worker's job to end").await;
-    let (copy, _) = ctx.transcode_joined_copy(&ended.id);
-    let joined = std::fs::read(&copy).expect("joined file");
-    assert_eq!(ended.output_size, Some(joined.len() as u64));
-
-    // A trial runs on it.
-    let trial = ctx
-        .app
-        .run_trial_on_worker(
-            LOCAL_EXECUTOR_ID,
-            TrialSpec {
-                video_arguments: vec![
-                    "-c:v".into(),
-                    "libsvtav1".into(),
-                    "-crf".into(),
-                    "30".into(),
-                ],
-                audio_arguments: Vec::new(),
-            },
-            Duration::from_secs(150),
-        )
-        .await
-        .expect("the worker store reads")
-        .expect("the trial runs");
-    assert!(matches!(trial, TrialEnd::Passed { .. }), "{trial:?}");
-
-    // A test that is still running is stopped by its user. The stand-in
-    // now notes that it runs a trial, and holds it until the gate file
-    // exists, which it never does.
-    let gate = tools.path().join("trial-gate");
-    let encoding = tools.path().join("trial-encoding");
-    let held = std::fs::read_to_string(&ffmpeg).expect("stand-in").replace(
-        "*lavfi*) exit 0 ;;",
-        &format!(
-            "*lavfi*)\n  : > '{}'\n  while [ ! -e '{}' ]; do sleep 0.05; done\n  exit 0 ;;",
-            encoding.display(),
-            gate.display()
-        ),
-    );
-    std::fs::write(&ffmpeg, held).expect("stand-in rewritten");
-    assert!(
-        !ctx.app
-            .cancel_transcode_arguments_test(&admin)
-            .await
-            .expect("cancel"),
-        "no test runs yet"
-    );
-    let expert = scryer_application::transcode_profiles::TranscodeExpert {
-        video_arguments: Some("-c:v libsvtav1 -crf 30".to_string()),
-        audio_arguments: None,
-    };
-    let cancelled =
-        Some(scryer_application::transcode_profiles::arguments_test::refusal::CANCELLED);
-
-    // One cancel sent right behind the test stops it. The two run together,
-    // the test first, as two requests do.
-    let (stopped, asked_to_stop) = tokio::join!(
-        biased;
-        ctx.app.test_transcode_arguments(
-            &admin,
-            &expert,
-            scryer_application::transcode_profiles::arguments_test::TestMachine::ScryerFfmpeg,
-        ),
-        ctx.app.cancel_transcode_arguments_test(&admin),
-    );
-    assert!(
-        asked_to_stop.expect("cancel"),
-        "a test that has just begun takes a cancel"
-    );
-    let stopped = stopped.expect("a stopped test is a result");
-    assert!(!stopped.passed);
-    assert_eq!(stopped.reason.as_deref(), cancelled);
-    // Should the test have reached its worker first, its note goes, so the
-    // next one is read from its own run.
-    let _ = std::fs::remove_file(&encoding);
-
-    // One cancel stops a test its worker is encoding.
-    let running = {
-        let app = ctx.app.clone();
-        let admin = admin.clone();
-        let expert = expert.clone();
-        tokio::spawn(async move {
-            app.test_transcode_arguments(
-                &admin,
-                &expert,
-                scryer_application::transcode_profiles::arguments_test::TestMachine::ScryerFfmpeg,
-            )
-            .await
-        })
-    };
-    wait_until("the worker to encode the test", || async {
-        encoding.exists()
-    })
-    .await;
-    assert!(
-        ctx.app
-            .cancel_transcode_arguments_test(&admin)
-            .await
-            .expect("cancel"),
-        "a running test takes a cancel"
-    );
-    let stopped = running
-        .await
-        .expect("the test's task ends")
-        .expect("a stopped test is a result");
-    assert!(!stopped.passed);
-    assert_eq!(stopped.reason.as_deref(), cancelled);
-    assert!(
-        !ctx.app
-            .cancel_transcode_arguments_test(&admin)
-            .await
-            .expect("cancel"),
-        "an ended test is not there to stop"
-    );
-    // Its worker is free again: the next trial is taken, and passes once
-    // the gate opens.
-    std::fs::write(&gate, b"").expect("gate opened");
-    let again = ctx
-        .app
-        .run_trial_on_worker(
-            LOCAL_EXECUTOR_ID,
-            TrialSpec {
-                video_arguments: vec!["-c:v".into(), "libsvtav1".into()],
-                audio_arguments: Vec::new(),
-            },
-            Duration::from_secs(150),
-        )
-        .await
-        .expect("the worker store reads")
-        .expect("the trial runs");
-    assert!(matches!(again, TrialEnd::Passed { .. }), "{again:?}");
-
-    // Switched off, the worker ends and its scratch is free.
-    ctx.app
-        .set_transcode_local_ffmpeg_enabled(&admin, false)
-        .await
-        .expect("switched off");
-    wait_until("the local worker to end", || async {
-        scratch_free(&worker_scratch)
-            && local_worker(&ctx, &admin)
-                .await
-                .is_some_and(|view| !view.connected)
-    })
-    .await;
-    // A stop is not a wait to start again.
-    let status = ctx
-        .app
-        .transcode_local_worker(&admin)
-        .await
-        .expect("the local worker reads");
-    assert_eq!(status.restarting_at, None);
-
-    // Its state folder, and with it its key, is lost while it is off: on
-    // again, its record takes the new key it presents.
-    let key_before = local_worker(&ctx, &admin)
-        .await
-        .expect("its record stays")
-        .worker
-        .public_key;
-    assert!(key_before.is_some(), "its first start kept its key");
-    std::fs::remove_dir_all(worker_scratch.join("scryer-transcode-state"))
-        .expect("its state folder goes");
-    ctx.app
-        .set_transcode_local_ffmpeg_enabled(&admin, true)
-        .await
-        .expect("switched on");
-    wait_for_local_ffmpeg(&ctx, &admin, "8.1.1").await;
-    let key_after = local_worker(&ctx, &admin)
-        .await
-        .expect("its record")
-        .worker
-        .public_key;
-    assert!(key_after.is_some());
-    assert_ne!(key_after, key_before, "the record took the presented key");
-
-    // Moved to another ffmpeg while it runs: the new worker starts only
-    // once the one before has ended, so it never finds its scratch held.
-    // The moved ffmpeg reports another version, so its worker is told apart.
-    let moved = tools.path().join("ffmpeg-moved");
-    std::fs::copy(&ffmpeg, &moved).expect("stand-in copied");
-    let body = std::fs::read_to_string(&moved)
-        .expect("stand-in")
-        .replace("ffmpeg version 8.1.1", "ffmpeg version 8.1.2");
-    std::fs::write(&moved, body).expect("stand-in written");
-    ctx.managed_ffmpeg.set_active_ffmpeg(Some(moved));
-    ctx.app
-        .set_transcode_local_ffmpeg_enabled(&admin, true)
-        .await
-        .expect("the queue is rung");
-    wait_for_local_ffmpeg(&ctx, &admin, "8.1.2").await;
-    let status = ctx
-        .app
-        .transcode_local_worker(&admin)
-        .await
-        .expect("the local worker reads");
-    assert_eq!(status.last_exit_reason, None, "no worker ended on its own");
-    assert_eq!(status.restarting_at, None);
-
-    // Scryer's shutdown stops it and waits for it to end.
-    ctx.app.stop_transcoding_for_shutdown().await;
-    assert!(
-        scratch_free(&worker_scratch),
-        "the worker ended before shutdown went on"
-    );
-
-    stop.cancel();
-    dispatcher.await.expect("the dispatcher stops");
-}
-
-/// A comparison runs on Scryer's own worker: the worker copies the stretch
-/// and encodes the copy, both reach Scryer's scratch under the names Scryer
-/// builds, and the user's next comparison replaces it and its files.
-#[cfg(unix)]
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_comparison_runs_on_scryers_own_worker_and_the_next_one_replaces_it() {
-    use scryer_application::transcode_profiles::arguments_test::{TestMachine, refusal};
-    use scryer_application::transcoding::compare::{
-        CompareHalf, ComparisonRequest, ComparisonState,
-    };
-    use scryer_application::transcoding::local_ffmpeg::ManagedFfmpeg;
-
-    let ctx = TestContext::new().await;
-    ctx.settings_store
-        .batch_ensure_setting_definitions(vec![
-            scryer_infrastructure_sql::types::SettingDefinitionSeed {
-                category: "transcoding".into(),
-                scope: "system".into(),
-                key_name: scryer_application::transcoding::local_ffmpeg::LOCAL_FFMPEG_ENABLED_KEY
-                    .into(),
-                data_type: "boolean".into(),
-                default_value_json: "false".into(),
-                is_sensitive: false,
-                validation_json: None,
-            },
-        ])
-        .await
-        .expect("the switch is defined");
-    let admin = ctx.app.find_or_create_default_user().await.expect("admin");
-    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
-    let address = listener.local_addr().expect("address");
-    tokio::spawn(
-        ctx.transcode_link
-            .start_on(
-                ctx.app.clone(),
-                listener,
-                address.to_string(),
-                ServeLimits::default(),
-            )
-            .await
-            .expect("the link listens"),
-    );
-    let stop = CancellationToken::new();
-    let dispatcher = {
-        let app = ctx.app.clone();
-        let stop = stop.clone();
-        tokio::spawn(async move { app.run_transcode_dispatcher(stop).await })
-    };
-    // The stand-in lists the mp4 muxer, and writes a comparison's commands
-    // (each writes MP4) into the file each names last.
-    let tools = tempfile::tempdir().expect("tools folder");
-    let (_, ffmpeg, _, _) = ssh_host_files(tools.path());
-    let body = std::fs::read_to_string(&ffmpeg)
-        .expect("stand-in")
-        .replace(
-            "case \"$*\" in\n",
-            "case \"$*\" in\n*\"-f mp4 \"*)\n  for last; do :; done\n  printf '%s\\n' \"$@\" > \"$last\"\n  exit 0 ;;\n",
-        )
-        .replace(
-            "  E  matroska        Matroska\\n",
-            "  E  matroska        Matroska\\n  E  mp4             MP4\\n",
-        );
-    std::fs::write(&ffmpeg, body).expect("stand-in written");
-    ctx.managed_ffmpeg.set_active_ffmpeg(Some(ffmpeg.clone()));
-    ctx.app
-        .set_transcode_local_ffmpeg_enabled(&admin, true)
-        .await
-        .expect("switched on");
-    wait_for_local_ffmpeg(&ctx, &admin, "8.1.1").await;
-
-    let library = tempfile::tempdir().expect("library folder");
-    let source = source_bytes(2 * UNIT as usize + 1000, 23);
-    let file = seed_source(&ctx, library.path(), "Compare", &source).await;
-    // The form as it stands: never saved, and not named yet.
-    let request = ComparisonRequest {
-        media_file_id: file.clone(),
-        profile: profile_draft(""),
-        start_seconds: 12.5,
-        machine: TestMachine::ScryerFfmpeg,
-    };
-
-    let first = ctx
-        .app
-        .start_transcode_comparison(&admin, request.clone())
-        .await
-        .expect("the comparison starts");
-    assert_eq!(first.state, ComparisonState::Running);
-    assert!(
-        ctx.app
-            .list_transcode_profiles(&admin)
-            .await
-            .expect("profiles list")
-            .is_empty(),
-        "a comparison stores no profile"
-    );
-    let ended = |id: String| {
-        let ctx = &ctx;
-        let admin = &admin;
-        async move {
-            wait_until("the comparison to end", || async {
-                ctx.app
-                    .transcode_comparison(admin)
-                    .await
-                    .expect("read")
-                    .is_some_and(|c| c.id == id && c.state != ComparisonState::Running)
-            })
-            .await;
-            ctx.app
-                .transcode_comparison(admin)
-                .await
-                .expect("read")
-                .expect("kept")
-        }
-    };
-    let done = ended(first.id.clone()).await;
-    assert_eq!(done.state, ComparisonState::Ready, "{done:?}");
-    assert_eq!(done.length_seconds, 30.0);
-    let mut halves = Vec::new();
-    for half in [CompareHalf::Source, CompareHalf::Encode] {
-        let (path, size) = ctx
-            .app
-            .transcode_comparison_file(&admin, &first.id, half)
-            .await
-            .expect("read")
-            .expect("served once ready");
-        assert_eq!(path, scratch(&ctx).join(&first.id).join(half.file_name()));
-        let written = std::fs::read_to_string(&path).expect("the half arrived");
-        assert_eq!(written.len() as u64, size);
-        halves.push(written);
-    }
-    // The copy starts at the asked second and copies the video as it is.
-    let copy: Vec<&str> = halves[0].lines().collect();
-    assert!(copy.windows(2).any(|w| w == ["-ss", "12.50"]), "{copy:?}");
-    assert!(copy.windows(2).any(|w| w == ["-c:v", "copy"]), "{copy:?}");
-    // The encode is the profile's.
-    assert!(
-        halves[1].lines().any(|line| line == "libsvtav1"),
-        "{}",
-        halves[1]
-    );
-
-    // The next comparison replaces it, and its files go.
-    let second = ctx
-        .app
-        .start_transcode_comparison(&admin, request.clone())
-        .await
-        .expect("the next comparison starts");
-    assert!(
-        !scratch(&ctx).join(&first.id).exists(),
-        "the last one's files go"
-    );
-    assert!(
-        ctx.app
-            .transcode_comparison_file(&admin, &first.id, CompareHalf::Source)
-            .await
-            .expect("read")
-            .is_none()
-    );
-    assert_eq!(ended(second.id.clone()).await.state, ComparisonState::Ready);
-
-    // A start past the source's end is refused before any machine is asked.
-    let refused = ctx
-        .app
-        .start_transcode_comparison(
-            &admin,
-            ComparisonRequest {
-                start_seconds: -1.0,
-                ..request.clone()
-            },
-        )
-        .await
-        .expect_err("refused");
-    assert_eq!(
-        refused.validation_reason(),
-        Some(refusal::START_OUT_OF_RANGE)
-    );
-    assert_eq!(
-        ctx.app
-            .transcode_comparison(&admin)
-            .await
-            .expect("read")
-            .map(|c| c.id),
-        Some(second.id),
-        "a refused comparison replaces nothing"
-    );
-
-    // From here the stand-in holds each of a comparison's commands until the
-    // gate file exists, so a comparison stays running for as long as the
-    // test needs it to.
-    let gate = tools.path().join("gate");
-    let held = std::fs::read_to_string(&ffmpeg).expect("stand-in").replace(
-        "*\"-f mp4 \"*)\n",
-        &format!(
-            "*\"-f mp4 \"*)\n  while [ ! -e '{}' ]; do sleep 0.05; done\n",
-            gate.display()
-        ),
-    );
-    std::fs::write(&ffmpeg, held).expect("stand-in rewritten");
-    let start = |request: ComparisonRequest| {
-        let ctx = &ctx;
-        let admin = &admin;
-        async move { ctx.app.start_transcode_comparison(admin, request).await }
-    };
-    let third = start(request.clone()).await.expect("a held one starts");
-    assert_eq!(third.state, ComparisonState::Running);
-
-    // The actor's next comparison stops the one still running and takes its
-    // machine: it is not refused as a machine that is already testing.
-    let fourth = start(request.clone())
-        .await
-        .expect("a running comparison is replaced");
-    assert_ne!(fourth.id, third.id);
-    assert!(
-        !ctx.app
-            .cancel_transcode_comparison(&admin, &third.id)
-            .await
-            .expect("cancel"),
-        "the replaced one is no longer there to stop"
-    );
-
-    // A running comparison is stopped, and nothing of it is kept.
-    assert!(
-        ctx.app
-            .cancel_transcode_comparison(&admin, &fourth.id)
-            .await
-            .expect("cancel")
-    );
-    assert!(
-        ctx.app
-            .transcode_comparison(&admin)
-            .await
-            .expect("read")
-            .is_none()
-    );
-    assert!(
-        !ctx.app
-            .cancel_transcode_comparison(&admin, &fourth.id)
-            .await
-            .expect("cancel"),
-        "it is stopped once"
-    );
-
-    // The machine is free at once: the next comparison starts, and ends
-    // when the gate opens.
-    let fifth = start(request).await.expect("the machine is free again");
-    std::fs::write(&gate, b"").expect("gate opened");
-    assert_eq!(ended(fifth.id.clone()).await.state, ComparisonState::Ready);
-
-    ctx.app.stop_transcoding_for_shutdown().await;
-    stop.cancel();
-    dispatcher.await.expect("the dispatcher stops");
-}
-
-/// Wait until Scryer's own worker is connected and takes jobs with an
-/// ffmpeg whose version names `version`.
-#[cfg(unix)]
-async fn wait_for_local_ffmpeg(ctx: &TestContext, admin: &scryer_domain::User, version: &str) {
-    wait_until("Scryer's own worker to connect on that ffmpeg", || async {
-        local_worker(ctx, admin).await.is_some_and(|view| {
-            view.connected
-                && view.takes_jobs
-                && view.worker.check_in.as_ref().is_some_and(|check_in| {
-                    check_in
-                        .ffmpeg
-                        .version
-                        .as_deref()
-                        .is_some_and(|found| found.contains(version))
-                })
-        })
-    })
-    .await;
 }

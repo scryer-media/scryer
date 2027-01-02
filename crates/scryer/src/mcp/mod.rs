@@ -19,6 +19,7 @@
 mod catalog;
 mod confirm;
 mod schema_index;
+mod search;
 mod server;
 mod tools;
 
@@ -40,11 +41,7 @@ use rmcp::transport::streamable_http_server::session::never::NeverSessionManager
 use rmcp::transport::{StreamableHttpServerConfig, StreamableHttpService};
 
 use crate::diagnostics_routes::DiagnosticsHost;
-use crate::error_reasons::{
-    HTTP_AUTHORIZATION_HEADER_INVALID, HTTP_MCP_API_KEY_INVALID, HTTP_MCP_API_KEY_REQUIRED,
-    HTTP_MCP_DISABLED, HTTP_MCP_ORIGIN_NOT_ALLOWED, HTTP_MCP_REQUEST_BODY_UNREADABLE,
-    HTTP_MCP_REQUEST_TOO_LARGE,
-};
+use crate::error_reasons::{HttpMcpReason, HttpReason};
 use crate::middleware::{
     ApiKeyCallerRefusal, AuthState, admit_api_key_caller, restore_maintenance_response,
 };
@@ -76,6 +73,7 @@ impl McpState {
     pub(crate) fn new(auth: AuthState, diagnostics: Arc<DiagnosticsHost>) -> Self {
         // The catalog is parsed once, here at startup, not on a request.
         std::sync::LazyLock::force(&catalog::CATALOG);
+        std::sync::LazyLock::force(&catalog::SEARCH);
         let factory_auth = auth.clone();
         let confirmations = Arc::new(confirm::Confirmations::default());
         // Stateless mode answers every request, `initialize` included, on its
@@ -120,7 +118,7 @@ pub(crate) async fn mcp_handler(
             return refusal(
                 StatusCode::FORBIDDEN,
                 "FORBIDDEN",
-                HTTP_MCP_DISABLED,
+                HttpMcpReason::Disabled.code(),
                 "The Scryer MCP endpoint is turned off in Settings > Security & Access.",
             );
         }
@@ -148,7 +146,7 @@ pub(crate) async fn mcp_handler(
         return refusal(
             StatusCode::FORBIDDEN,
             "FORBIDDEN",
-            HTTP_MCP_ORIGIN_NOT_ALLOWED,
+            HttpMcpReason::OriginNotAllowed.code(),
             "This Origin may not call the Scryer MCP endpoint.",
         );
     }
@@ -160,7 +158,7 @@ pub(crate) async fn mcp_handler(
     match setup {
         Ok(setup) if setup.as_ref().is_some_and(|setup| setup.is_pending()) => {
             return crate::initial_auth::refused(
-                scryer_application::initial_auth::refusal::REQUIRED,
+                scryer_application::initial_auth::refusal::InitialAuthRefusal::Required,
             );
         }
         Ok(_) => {}
@@ -175,7 +173,7 @@ pub(crate) async fn mcp_handler(
             return refusal(
                 StatusCode::PAYLOAD_TOO_LARGE,
                 "PAYLOAD_TOO_LARGE",
-                HTTP_MCP_REQUEST_TOO_LARGE,
+                HttpMcpReason::RequestTooLarge.code(),
                 "The MCP request body is too large.",
             );
         }
@@ -183,7 +181,7 @@ pub(crate) async fn mcp_handler(
             return refusal(
                 StatusCode::BAD_REQUEST,
                 "BAD_REQUEST",
-                HTTP_MCP_REQUEST_BODY_UNREADABLE,
+                HttpMcpReason::RequestBodyUnreadable.code(),
                 "The MCP request body could not be read.",
             );
         }
@@ -199,6 +197,14 @@ pub(crate) async fn mcp_handler(
         Ok(caller) => caller,
         Err(refusal_kind) => return api_key_refusal(refusal_kind),
     };
+    if !caller.mcp_access() {
+        return refusal(
+            StatusCode::FORBIDDEN,
+            "FORBIDDEN",
+            HttpMcpReason::ApiKeyNotAllowed.code(),
+            "This API key is not allowed to use the Scryer MCP endpoint.",
+        );
+    }
     request.extensions_mut().insert(caller);
     request.extensions_mut().insert(lease);
 
@@ -238,22 +244,22 @@ fn api_key_refusal(kind: ApiKeyCallerRefusal) -> Response {
     // code when the offered ones are malformed or not accepted.
     let (reason, message, challenge) = match kind {
         ApiKeyCallerRefusal::HeaderInvalid => (
-            HTTP_AUTHORIZATION_HEADER_INVALID,
+            HttpReason::AuthorizationHeaderInvalid.code(),
             "The Authorization header must be a single bearer token.",
             "Bearer error=\"invalid_request\"",
         ),
         ApiKeyCallerRefusal::Required => (
-            HTTP_MCP_API_KEY_REQUIRED,
+            HttpMcpReason::ApiKeyRequired.code(),
             "The Scryer MCP endpoint accepts only an API key as a bearer token.",
             "Bearer",
         ),
         ApiKeyCallerRefusal::NotApiKey => (
-            HTTP_MCP_API_KEY_REQUIRED,
+            HttpMcpReason::ApiKeyRequired.code(),
             "The Scryer MCP endpoint accepts only an API key as a bearer token.",
             "Bearer error=\"invalid_token\"",
         ),
         ApiKeyCallerRefusal::Invalid => (
-            HTTP_MCP_API_KEY_INVALID,
+            HttpMcpReason::ApiKeyInvalid.code(),
             "The API key is invalid or no longer authorized.",
             "Bearer error=\"invalid_token\"",
         ),

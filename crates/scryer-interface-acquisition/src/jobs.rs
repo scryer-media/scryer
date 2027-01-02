@@ -1,8 +1,6 @@
-use async_graphql::{Context, ID, Object, Result as GqlResult};
-use scryer_application::AppError;
+use crate::resolve::*;
+use graphql_turbo::{Context, ID, Object, Result as GqlResult};
 
-use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
-use scryer_interface_media::mappers::from_job_run;
 use scryer_interface_media::types::{IntoApplication, JobKeyValue, JobRunPayload};
 
 #[derive(Default)]
@@ -28,11 +26,11 @@ impl JobMutations {
                 app.trigger_custom_job(&actor, custom_job_id.as_str()).await
             }
             (JobKeyValue::CustomJob, None) => Err(AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_CUSTOM_JOB_ID_REQUIRED,
+                scryer_interface_core::refusal::InterfaceReason::CustomJobIdRequired,
                 "customJobId is required for CUSTOM_JOB",
             )),
             (_, Some(_)) => Err(AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_CUSTOM_JOB_ID_UNEXPECTED,
+                scryer_interface_core::refusal::InterfaceReason::CustomJobIdUnexpected,
                 "customJobId is only accepted with CUSTOM_JOB",
             )),
             (job_key, None) => app.trigger_job(&actor, job_key.into_application()).await,

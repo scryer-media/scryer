@@ -121,12 +121,14 @@ impl LifecyclePlaybackHold {
     }
 
     /// The stable code the executor stores for this hold.
-    pub fn reason_code(&self) -> Option<&'static str> {
-        use super::action_execution::execution_reason;
+    pub fn reason_code(
+        &self,
+    ) -> Option<super::action_execution::execution_reason::ExecutionReason> {
+        use super::action_execution::execution_reason::ExecutionReason;
         match self {
             Self::Clear => None,
-            Self::Hold { .. } => Some(execution_reason::PLAYBACK_HOLD),
-            Self::Unknown { .. } => Some(execution_reason::PLAYBACK_UNKNOWN),
+            Self::Hold { .. } => Some(ExecutionReason::PlaybackHold),
+            Self::Unknown { .. } => Some(ExecutionReason::PlaybackUnknown),
         }
     }
 
@@ -660,7 +662,7 @@ impl LifecyclePlaybackCache {
 /// title is resolved from release evidence at execution time. The caller must
 /// treat that as unknown, never as "not this title".
 pub(crate) fn queued_import_title_id(record: &ImportRecord) -> Option<String> {
-    let payload = serde_json::from_str::<serde_json::Value>(&record.payload_json).ok()?;
+    let payload = scryer_codec::json::from_str::<serde_json::Value>(&record.payload_json).ok()?;
 
     let direct = ["title_id", "target_title_id", "manual_title_id"]
         .into_iter()
@@ -894,15 +896,7 @@ impl AppUseCase {
                 Err(_) => evidence.incomplete = true,
             }
         }
-        evidence.library_roots = match self.services.catalog.libraries.list(None).await {
-            Ok(libraries) => Some(
-                libraries
-                    .into_iter()
-                    .flat_map(|library| library.roots.into_iter().map(|root| root.path))
-                    .collect(),
-            ),
-            Err(_) => None,
-        };
+        evidence.library_roots = self.all_library_root_paths().await.ok();
         evidence
     }
 
@@ -1039,7 +1033,7 @@ fn fold_acquisition_activity(
     LifecycleActivityCheck::Clear
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod tests {
     use super::*;
     use crate::ports::{ConnectionPlaybackActivity, ProviderPlayedItem};
@@ -1183,7 +1177,7 @@ mod tests {
         }
         assert_eq!(
             folded.hold_for_title("title-a", true).reason_code(),
-            Some(super::super::action_execution::execution_reason::PLAYBACK_HOLD)
+            Some(super::super::action_execution::execution_reason::ExecutionReason::PlaybackHold)
         );
         assert!(
             folded

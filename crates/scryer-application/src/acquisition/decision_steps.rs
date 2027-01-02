@@ -33,7 +33,8 @@ use crate::decision_pipeline::{CutoffEscape, DecisionGate, Facts, RankFacts, Sid
 /// 4. **API.** Add one entry to the `decision_step_values!` list in
 ///    `scryer-interface-media-types/src/types/schema_values.rs` (the GraphQL
 ///    enum values and their conversions all come from it), then regenerate
-///    `api/graphql/schema.graphql` with the `export-graphql-schema` bin.
+///    `api/graphql/schema.graphql` from what `cargo run -p scryer-interface
+///    --bin export-graphql-schema --no-default-features` prints.
 /// 5. **Inputs**, only when the step reads a property no step reads yet: one
 ///    field on [`SideFacts`], filled in by its builders
 ///    ([`CandidateFacts::facts`], [`Incumbent::facts`],
@@ -467,7 +468,7 @@ impl PreferenceStep for OptionalLanguagesStep {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests {
     use super::*;
     use crate::ReleaseDecidingStep;

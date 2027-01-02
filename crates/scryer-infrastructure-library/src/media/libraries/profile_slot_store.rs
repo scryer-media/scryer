@@ -9,7 +9,6 @@ use scryer_application::{
     TitleProfileSlotRows, effective_profile_slots,
 };
 
-use scryer_application::error_reasons::profile_slots as reasons;
 use scryer_domain::LifecycleEvaluationKey;
 
 use crate::media::id_list_statements::{id_list_statements, max_binds};
@@ -37,7 +36,7 @@ impl QualityProfileSlotStore {
 fn require_added(profile_slot: &ProfileSlot) -> AppResult<()> {
     if profile_slot.is_main() {
         return Err(AppError::validation_refused(
-            reasons::MAIN_KEY_NOT_ADDED,
+            scryer_application::error_reasons::profile_slots::ProfileSlotsReason::MainKeyNotAdded,
             "The main quality profile is not stored as an added one.",
         ));
     }
@@ -58,7 +57,7 @@ fn classify_library_slot_write(error: AppError) -> AppError {
         Some(scryer_application::RepositoryErrorKind::UniqueViolation)
     ) {
         return AppError::validation_refused(
-            reasons::DUPLICATE_PROFILE,
+            scryer_application::error_reasons::profile_slots::ProfileSlotsReason::DuplicateProfile,
             "The library already adds that quality profile.",
         );
     }

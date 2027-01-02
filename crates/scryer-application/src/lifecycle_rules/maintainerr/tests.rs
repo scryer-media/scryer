@@ -242,7 +242,11 @@ fn translate_with(
     .expect("the export is readable");
     for rule in &rules {
         for diagnostic in &rule.diagnostics {
-            assert!(codes::ALL.contains(&diagnostic.code), "{}", diagnostic.code);
+            assert!(
+                codes::MaintainerrDiagnosticCode::CODES.contains(&diagnostic.code.code()),
+                "{}",
+                diagnostic.code
+            );
         }
         assert_saves(rule);
     }
@@ -267,7 +271,7 @@ fn translated(data_type: &str, arr_action: i64, rules: &[Rule]) -> MaintainerrTr
     rule
 }
 
-fn errors(rule: &MaintainerrTranslatedRule) -> Vec<&'static str> {
+fn errors(rule: &MaintainerrTranslatedRule) -> Vec<codes::MaintainerrDiagnosticCode> {
     rule.diagnostics
         .iter()
         .filter(|d| d.severity == MaintainerrDiagnosticSeverity::Error)
@@ -275,7 +279,7 @@ fn errors(rule: &MaintainerrTranslatedRule) -> Vec<&'static str> {
         .collect()
 }
 
-fn warnings(rule: &MaintainerrTranslatedRule) -> Vec<&'static str> {
+fn warnings(rule: &MaintainerrTranslatedRule) -> Vec<codes::MaintainerrDiagnosticCode> {
     rule.diagnostics
         .iter()
         .filter(|d| d.severity == MaintainerrDiagnosticSeverity::Warning)
@@ -283,7 +287,11 @@ fn warnings(rule: &MaintainerrTranslatedRule) -> Vec<&'static str> {
         .collect()
 }
 
-fn failed_with(data_type: &str, arr_action: i64, rules: &[Rule]) -> Vec<&'static str> {
+fn failed_with(
+    data_type: &str,
+    arr_action: i64,
+    rules: &[Rule],
+) -> Vec<codes::MaintainerrDiagnosticCode> {
     let rule = translate_one(data_type, arr_action, rules);
     assert_eq!(
         rule.status,
@@ -386,9 +394,13 @@ fn episode() -> LifecycleInput {
 
 #[test]
 fn diagnostic_codes_are_distinct_and_namespaced() {
-    let distinct: BTreeSet<_> = codes::ALL.iter().collect();
-    assert_eq!(distinct.len(), codes::ALL.len(), "a code is listed twice");
-    for code in codes::ALL {
+    let distinct: BTreeSet<_> = codes::MaintainerrDiagnosticCode::CODES.iter().collect();
+    assert_eq!(
+        distinct.len(),
+        codes::MaintainerrDiagnosticCode::CODES.len(),
+        "a code is listed twice"
+    );
+    for code in codes::MaintainerrDiagnosticCode::CODES {
         assert!(code.starts_with("maintainerr."), "{code}");
         assert!(
             code.chars()
@@ -486,10 +498,10 @@ fn refusals_carry_their_reason() {
         MaintainerrImportRefusal::GroupsTooMany,
         MaintainerrImportRefusal::ProfilesJsonInvalid,
     ] {
-        assert!(crate::error_reasons::maintainerr_import::ALL.contains(&refusal.reason()));
+        assert!(crate::error_reasons::maintainerr_import::ALL.contains(&refusal.reason().code()));
         assert_eq!(
             refusal.into_app_error().validation_reason(),
-            Some(refusal.reason())
+            Some(refusal.reason().code())
         );
     }
 }
@@ -503,7 +515,11 @@ fn the_live_shape_translates_group_by_group() {
     for rule in &rules {
         assert_saves(rule);
     }
-    let summary: Vec<(i64, MaintainerrRuleStatus, Vec<&str>)> = rules
+    let summary: Vec<(
+        i64,
+        MaintainerrRuleStatus,
+        Vec<codes::MaintainerrDiagnosticCode>,
+    )> = rules
         .iter()
         .map(|rule| (rule.source_group_id, rule.status, errors(rule)))
         .collect();
@@ -515,13 +531,17 @@ fn the_live_shape_translates_group_by_group() {
             (2, Translated, vec![]),
             (3, Translated, vec![]),
             (4, Translated, vec![]),
-            (5, Failed, vec![codes::PROPERTY_UNMAPPED]),
+            (
+                5,
+                Failed,
+                vec![codes::MaintainerrDiagnosticCode::PropertyUnmapped]
+            ),
             (
                 6,
                 Failed,
                 vec![
-                    codes::PROPERTY_COLLECTION_UNSUPPORTED,
-                    codes::PROPERTY_COLLECTION_UNSUPPORTED
+                    codes::MaintainerrDiagnosticCode::PropertyCollectionUnsupported,
+                    codes::MaintainerrDiagnosticCode::PropertyCollectionUnsupported
                 ]
             ),
             // Radarr's file date before its release date: Scryer's release
@@ -532,8 +552,8 @@ fn the_live_shape_translates_group_by_group() {
                 7,
                 Failed,
                 vec![
-                    codes::COMPARATOR_DATE_DRIFT_WIDENS,
-                    codes::COMPARATOR_DATE_DRIFT_WIDENS
+                    codes::MaintainerrDiagnosticCode::ComparatorDateDriftWidens,
+                    codes::MaintainerrDiagnosticCode::ComparatorDateDriftWidens
                 ]
             ),
             // No watchers, where Scryer knows only some of them.
@@ -541,22 +561,32 @@ fn the_live_shape_translates_group_by_group() {
                 8,
                 Failed,
                 vec![
-                    codes::COMPARATOR_PARTIAL_LIST_WIDENS,
-                    codes::PROPERTY_UNMAPPED,
+                    codes::MaintainerrDiagnosticCode::ComparatorPartialListWidens,
+                    codes::MaintainerrDiagnosticCode::PropertyUnmapped,
                 ],
             ),
             (
                 9,
                 Failed,
-                vec![codes::PROPERTY_UNMAPPED, codes::PROPERTY_UNMAPPED]
+                vec![
+                    codes::MaintainerrDiagnosticCode::PropertyUnmapped,
+                    codes::MaintainerrDiagnosticCode::PropertyUnmapped
+                ]
             ),
-            (10, Failed, vec![codes::ACTION_UNSUPPORTED]),
+            (
+                10,
+                Failed,
+                vec![codes::MaintainerrDiagnosticCode::ActionUnsupported]
+            ),
         ]
     );
     assert_eq!(rules[0].name, "(Maintainerr) Sample Rule Alpha");
     assert_eq!(rules[0].grace_days, 30);
     assert_eq!(rules[0].max_titles_per_run, Some(10));
-    assert_eq!(warnings(&rules[0]), vec![codes::FACT_APPROXIMATE]);
+    assert_eq!(
+        warnings(&rules[0]),
+        vec![codes::MaintainerrDiagnosticCode::FactApproximate]
+    );
     assert!(!rules[0].source_is_active);
     assert_eq!(
         rules[0].source_library_id.as_deref(),
@@ -565,7 +595,10 @@ fn the_live_shape_translates_group_by_group() {
     assert_eq!(rules[2].max_titles_per_run, None);
     assert_eq!(
         warnings(&rules[3]),
-        vec![codes::ACTION_APPROXIMATE, codes::FACT_APPROXIMATE]
+        vec![
+            codes::MaintainerrDiagnosticCode::ActionApproximate,
+            codes::MaintainerrDiagnosticCode::FactApproximate
+        ]
     );
     assert_eq!(rules[3].display_name, "Sample Rule Delta is \"quoted\"");
     assert_eq!(rules[4].display_name, "Sample Rule Echo");
@@ -737,7 +770,7 @@ fn every_action_maps_to_existing_heads_at_every_level() {
             );
             assert_eq!(
                 errors(&result),
-                vec![codes::ACTION_UNSUPPORTED],
+                vec![codes::MaintainerrDiagnosticCode::ActionUnsupported],
                 "{level} {action}"
             );
             continue;
@@ -796,11 +829,17 @@ fn quality_profiles_resolve_by_name_or_fail() {
     );
     sonarr["collection"]["sonarrQualityProfileId"] = json!(2);
     let results = translate_with(&[unknown_id, no_id, not_in_scryer, sonarr], &context());
-    assert_eq!(errors(&results[0]), vec![codes::QUALITY_PROFILE_UNRESOLVED]);
-    assert_eq!(errors(&results[1]), vec![codes::QUALITY_PROFILE_UNRESOLVED]);
+    assert_eq!(
+        errors(&results[0]),
+        vec![codes::MaintainerrDiagnosticCode::QualityProfileUnresolved]
+    );
+    assert_eq!(
+        errors(&results[1]),
+        vec![codes::MaintainerrDiagnosticCode::QualityProfileUnresolved]
+    );
     assert_eq!(
         errors(&results[2]),
-        vec![codes::QUALITY_PROFILE_NOT_IN_SCRYER]
+        vec![codes::MaintainerrDiagnosticCode::QualityProfileNotInScryer]
     );
     assert_eq!(results[3].status, MaintainerrRuleStatus::Translated);
     assert!(
@@ -1038,7 +1077,7 @@ fn boolean_comparators_match_maintainerr() {
             3,
             &[rule(None, RADARR_MONITORED, EQUALS, boolean("2"))]
         ),
-        vec![codes::COMPARATOR_UNSUPPORTED]
+        vec![codes::MaintainerrDiagnosticCode::ComparatorUnsupported]
     );
 }
 
@@ -1142,7 +1181,7 @@ fn date_comparators_match_maintainerr() {
             3,
             &[rule(None, RADARR_ADD_DATE, EQUALS, date("2023-01-01"))]
         ),
-        vec![codes::COMPARATOR_DATE_EQUALITY_UNSUPPORTED]
+        vec![codes::MaintainerrDiagnosticCode::ComparatorDateEqualityUnsupported]
     );
     assert_eq!(
         failed_with(
@@ -1155,7 +1194,7 @@ fn date_comparators_match_maintainerr() {
                 date("2023-01-01T00:00:00")
             )]
         ),
-        vec![codes::CUSTOM_VALUE_INVALID]
+        vec![codes::MaintainerrDiagnosticCode::CustomValueInvalid]
     );
     assert_eq!(
         failed_with(
@@ -1163,7 +1202,7 @@ fn date_comparators_match_maintainerr() {
             3,
             &[rule(None, RADARR_ADD_DATE, CONTAINS, number("5"))]
         ),
-        vec![codes::COMPARATOR_UNSUPPORTED]
+        vec![codes::MaintainerrDiagnosticCode::ComparatorUnsupported]
     );
 }
 
@@ -1208,13 +1247,13 @@ fn a_date_scryer_records_later_translates_only_where_it_narrows() {
         ] {
             assert_eq!(
                 failed_with("movie", 3, &[rule(None, first, action, with)]),
-                vec![codes::COMPARATOR_DATE_DRIFT_WIDENS],
+                vec![codes::MaintainerrDiagnosticCode::ComparatorDateDriftWidens],
                 "{first:?} action {action}"
             );
         }
         assert_eq!(
             failed_with("movie", 3, &[rule(None, first, NOT_EXISTS, With::Nothing)]),
-            vec![codes::COMPARATOR_ABSENCE_WIDENS],
+            vec![codes::MaintainerrDiagnosticCode::ComparatorAbsenceWidens],
             "{first:?}"
         );
     }
@@ -1228,12 +1267,12 @@ fn a_date_scryer_records_later_translates_only_where_it_narrows() {
     );
     assert_eq!(
         failed_with("movie", 3, &[exact_before_later]),
-        vec![codes::COMPARATOR_DATE_DRIFT_WIDENS]
+        vec![codes::MaintainerrDiagnosticCode::ComparatorDateDriftWidens]
     );
     let later_after_exact = rule(None, RADARR_ADD_DATE, AFTER, With::Last(RADARR_IN_CINEMAS));
     assert_eq!(
         failed_with("movie", 3, &[later_after_exact]),
-        vec![codes::COMPARATOR_DATE_DRIFT_WIDENS]
+        vec![codes::MaintainerrDiagnosticCode::ComparatorDateDriftWidens]
     );
     translated(
         "movie",
@@ -1258,13 +1297,13 @@ fn a_date_that_can_differ_either_way_translates_only_its_presence() {
         ] {
             assert_eq!(
                 failed_with("movie", 3, &[rule(None, first, action, with)]),
-                vec![codes::COMPARATOR_DATE_DRIFT_WIDENS],
+                vec![codes::MaintainerrDiagnosticCode::ComparatorDateDriftWidens],
                 "{first:?} action {action}"
             );
         }
         assert_eq!(
             failed_with("movie", 3, &[rule(None, first, NOT_EXISTS, With::Nothing)]),
-            vec![codes::COMPARATOR_ABSENCE_WIDENS],
+            vec![codes::MaintainerrDiagnosticCode::ComparatorAbsenceWidens],
             "{first:?}"
         );
     }
@@ -1326,7 +1365,7 @@ fn is_requested_translates_only_when_it_asks_for_a_request() {
     ] {
         assert_eq!(
             failed_with("movie", 3, &[rule(None, SEERR_IS_REQUESTED, action, with)]),
-            vec![codes::COMPARATOR_ABSENCE_WIDENS],
+            vec![codes::MaintainerrDiagnosticCode::ComparatorAbsenceWidens],
             "action {action}"
         );
     }
@@ -1341,7 +1380,7 @@ fn is_requested_translates_only_when_it_asks_for_a_request() {
                 With::Last(SEERR_IS_REQUESTED)
             )]
         ),
-        vec![codes::COMPARATOR_ABSENCE_WIDENS]
+        vec![codes::MaintainerrDiagnosticCode::ComparatorAbsenceWidens]
     );
 }
 
@@ -1405,13 +1444,13 @@ fn lists_scryer_holds_only_part_of_translate_only_where_they_narrow() {
         ] {
             assert_eq!(
                 failed_with("movie", 3, &[rule(None, first, action, with)]),
-                vec![codes::COMPARATOR_PARTIAL_LIST_WIDENS],
+                vec![codes::MaintainerrDiagnosticCode::ComparatorPartialListWidens],
                 "{first:?} action {action}"
             );
         }
         assert_eq!(
             failed_with("movie", 3, &[rule(None, first, NOT_EXISTS, With::Nothing)]),
-            vec![codes::COMPARATOR_ABSENCE_WIDENS],
+            vec![codes::MaintainerrDiagnosticCode::ComparatorAbsenceWidens],
             "{first:?}"
         );
     }
@@ -1437,7 +1476,7 @@ fn lists_scryer_holds_only_part_of_translate_only_where_they_narrow() {
                 With::Last(RADARR_TAGS)
             )]
         ),
-        vec![codes::COMPARATOR_PARTIAL_LIST_WIDENS]
+        vec![codes::MaintainerrDiagnosticCode::ComparatorPartialListWidens]
     );
 }
 
@@ -1497,7 +1536,7 @@ fn list_comparators_match_maintainerr() {
     ] {
         assert_eq!(
             failed_with("movie", 3, &[rule(None, RADARR_TAGS, action, with)]),
-            vec![codes::COMPARATOR_UNSUPPORTED],
+            vec![codes::MaintainerrDiagnosticCode::ComparatorUnsupported],
             "action {action}"
         );
     }
@@ -1507,7 +1546,7 @@ fn list_comparators_match_maintainerr() {
             3,
             &[rule(None, RADARR_TAGS, CONTAINS, text("[1, 2]"))]
         ),
-        vec![codes::CUSTOM_VALUE_INVALID]
+        vec![codes::MaintainerrDiagnosticCode::CustomValueInvalid]
     );
 }
 
@@ -1536,7 +1575,7 @@ fn a_second_property_compares_like_a_custom_value() {
     // "after" it could match movies Maintainerr would not.
     assert_eq!(
         failed_with("movie", 3, &[later]),
-        vec![codes::COMPARATOR_DATE_DRIFT_WIDENS]
+        vec![codes::MaintainerrDiagnosticCode::ComparatorDateDriftWidens]
     );
 
     let mut input = movie();
@@ -1564,7 +1603,7 @@ fn a_second_property_compares_like_a_custom_value() {
                 With::Last(RADARR_FILE_SIZE)
             )]
         ),
-        vec![codes::COMPARATOR_UNSUPPORTED]
+        vec![codes::MaintainerrDiagnosticCode::ComparatorUnsupported]
     );
     assert_eq!(
         failed_with(
@@ -1572,7 +1611,7 @@ fn a_second_property_compares_like_a_custom_value() {
             3,
             &[rule(None, RADARR_TAGS, CONTAINS, With::Nothing)]
         ),
-        vec![codes::RULE_SECOND_VALUE_MISSING]
+        vec![codes::MaintainerrDiagnosticCode::RuleSecondValueMissing]
     );
 }
 
@@ -1594,7 +1633,10 @@ fn usernames_bind_and_unknown_ones_only_warn() {
         3,
         &[rule(None, JELLYFIN_SEEN_BY, CONTAINS, text("Sample-User"))],
     );
-    assert_eq!(warnings(&known), vec![codes::FACT_APPROXIMATE]);
+    assert_eq!(
+        warnings(&known),
+        vec![codes::MaintainerrDiagnosticCode::FactApproximate]
+    );
     assert!(known.reads_person_targeted_fact);
     let mut input = movie();
     input.facts.watched_by_usernames = Observation::known(vec!["sample-user".to_string()]);
@@ -1614,7 +1656,10 @@ fn usernames_bind_and_unknown_ones_only_warn() {
     );
     assert_eq!(
         warnings(&unknown),
-        vec![codes::FACT_APPROXIMATE, codes::USERNAME_UNKNOWN]
+        vec![
+            codes::MaintainerrDiagnosticCode::FactApproximate,
+            codes::MaintainerrDiagnosticCode::UsernameUnknown
+        ]
     );
 
     // Maintainerr reads a request's users as a list, so "contains" is
@@ -1672,7 +1717,10 @@ fn per_user_watch_properties_read_that_users_history() {
     let stranger = rule(None, TAUTULLI_VIEWS_BY_USER, BIGGER, number("2")).user("sample-stranger");
     assert_eq!(
         warnings(&translated("movie", 3, &[stranger])),
-        vec![codes::FACT_APPROXIMATE, codes::USERNAME_UNKNOWN]
+        vec![
+            codes::MaintainerrDiagnosticCode::FactApproximate,
+            codes::MaintainerrDiagnosticCode::UsernameUnknown
+        ]
     );
 
     // Scryer reads no plays for a user it does not know, so any comparison
@@ -1687,7 +1735,7 @@ fn per_user_watch_properties_read_that_users_history() {
             [rule(None, TAUTULLI_VIEWS_BY_USER, action, number(value)).user("sample-stranger")];
         assert_eq!(
             failed_with("movie", 3, &rules),
-            vec![codes::USERNAME_UNKNOWN_WIDENS],
+            vec![codes::MaintainerrDiagnosticCode::UsernameUnknownWidens],
             "action {action} {value}"
         );
     }
@@ -1704,7 +1752,10 @@ fn per_user_watch_properties_read_that_users_history() {
     .user("sample-stranger");
     assert_eq!(
         warnings(&translated("movie", 3, &[stale])),
-        vec![codes::FACT_APPROXIMATE, codes::USERNAME_UNKNOWN]
+        vec![
+            codes::MaintainerrDiagnosticCode::FactApproximate,
+            codes::MaintainerrDiagnosticCode::UsernameUnknown
+        ]
     );
     let against = rule(
         None,
@@ -1715,7 +1766,7 @@ fn per_user_watch_properties_read_that_users_history() {
     .user("sample-stranger");
     assert_eq!(
         failed_with("movie", 3, &[against]),
-        vec![codes::USERNAME_UNKNOWN_WIDENS]
+        vec![codes::MaintainerrDiagnosticCode::UsernameUnknownWidens]
     );
     assert_eq!(
         failed_with(
@@ -1723,7 +1774,7 @@ fn per_user_watch_properties_read_that_users_history() {
             3,
             &[rule(None, TAUTULLI_VIEWS_BY_USER, BIGGER, number("2"))]
         ),
-        vec![codes::RULE_USERNAME_MISSING]
+        vec![codes::MaintainerrDiagnosticCode::RuleUsernameMissing]
     );
     assert_eq!(
         failed_with(
@@ -1731,7 +1782,7 @@ fn per_user_watch_properties_read_that_users_history() {
             3,
             &[rule(None, TAUTULLI_VIEWS_BY_USER, EXISTS, With::Nothing).user("sample-user")]
         ),
-        vec![codes::COMPARATOR_UNSUPPORTED]
+        vec![codes::MaintainerrDiagnosticCode::ComparatorUnsupported]
     );
 }
 
@@ -1745,7 +1796,10 @@ fn anything_without_a_faithful_equivalent_fails_the_group() {
         &[a(None), rule(OR, RADARR_PROFILE, EQUALS, text("sd"))],
     );
     assert_eq!(unmapped.status, MaintainerrRuleStatus::Failed);
-    assert_eq!(errors(&unmapped), vec![codes::PROPERTY_UNMAPPED]);
+    assert_eq!(
+        errors(&unmapped),
+        vec![codes::MaintainerrDiagnosticCode::PropertyUnmapped]
+    );
     assert_eq!(unmapped.diagnostics[0].rule_index, Some(1));
     assert_eq!(unmapped.name, "(Maintainerr) FAILED - Sample Rule 1");
     assert_eq!(
@@ -1753,47 +1807,47 @@ fn anything_without_a_faithful_equivalent_fails_the_group() {
         "Could not translate from Maintainerr: Radarr \"profile\".\n\nSample description"
     );
 
-    let cases: Vec<(&str, Vec<Rule>, &str)> = vec![
+    let cases: Vec<(&str, Vec<Rule>, codes::MaintainerrDiagnosticCode)> = vec![
         (
             "movie",
             vec![rule(None, JELLYFIN_COLLECTIONS, BIGGER, number("0"))],
-            codes::PROPERTY_COLLECTION_UNSUPPORTED,
+            codes::MaintainerrDiagnosticCode::PropertyCollectionUnsupported,
         ),
         (
             "movie",
             vec![rule(None, (99, 0), BIGGER, number("0"))],
-            codes::APPLICATION_UNKNOWN,
+            codes::MaintainerrDiagnosticCode::ApplicationUnknown,
         ),
         (
             "movie",
             vec![rule(None, (RADARR, 99), BIGGER, number("0"))],
-            codes::PROPERTY_UNKNOWN,
+            codes::MaintainerrDiagnosticCode::PropertyUnknown,
         ),
         (
             "show",
             vec![rule(None, RADARR_TAGS, CONTAINS, text("x"))],
-            codes::PROPERTY_LEVEL_UNSUPPORTED,
+            codes::MaintainerrDiagnosticCode::PropertyLevelUnsupported,
         ),
         (
             "show",
             vec![rule(None, JELLYFIN_VIEW_COUNT, BIGGER, number("0"))],
-            codes::PROPERTY_LEVEL_UNSUPPORTED,
+            codes::MaintainerrDiagnosticCode::PropertyLevelUnsupported,
         ),
         (
             "movie",
             vec![rule(None, SONARR_SEASON_NUMBER, BIGGER, number("0"))],
-            codes::PROPERTY_LEVEL_UNSUPPORTED,
+            codes::MaintainerrDiagnosticCode::PropertyLevelUnsupported,
         ),
         // Sonarr's deprecated numeric "monitored" is not its boolean one.
         (
             "show",
             vec![rule(None, SONARR_MONITORED_NUMBER, EQUALS, number("1"))],
-            codes::PROPERTY_UNMAPPED,
+            codes::MaintainerrDiagnosticCode::PropertyUnmapped,
         ),
         (
             "movie",
             vec![rule(None, RADARR_FILE_SIZE, BIGGER, number("abc"))],
-            codes::CUSTOM_VALUE_INVALID,
+            codes::MaintainerrDiagnosticCode::CustomValueInvalid,
         ),
     ];
     for (level, rules, code) in cases {
@@ -1820,16 +1874,16 @@ fn anything_without_a_faithful_equivalent_fails_the_group() {
         &[disabled, empty, no_type, no_action, malformed, too_many],
         &context(),
     );
-    let found: Vec<Vec<&str>> = results.iter().map(errors).collect();
+    let found: Vec<Vec<codes::MaintainerrDiagnosticCode>> = results.iter().map(errors).collect();
     assert_eq!(
         found,
         vec![
-            vec![codes::GROUP_RULES_DISABLED],
-            vec![codes::GROUP_RULES_EMPTY],
-            vec![codes::GROUP_MEDIA_TYPE_UNSUPPORTED],
-            vec![codes::ACTION_MISSING],
-            vec![codes::RULE_INVALID],
-            vec![codes::GROUP_RULES_TOO_MANY],
+            vec![codes::MaintainerrDiagnosticCode::GroupRulesDisabled],
+            vec![codes::MaintainerrDiagnosticCode::GroupRulesEmpty],
+            vec![codes::MaintainerrDiagnosticCode::GroupMediaTypeUnsupported],
+            vec![codes::MaintainerrDiagnosticCode::ActionMissing],
+            vec![codes::MaintainerrDiagnosticCode::RuleInvalid],
+            vec![codes::MaintainerrDiagnosticCode::GroupRulesTooMany],
         ]
     );
     for result in &results {
@@ -1973,7 +2027,7 @@ fn check_at(
 ) {
     let result = translated(data_type, 3, &[rule(None, first, action, with)]);
     assert!(
-        warnings(&result).contains(&codes::FACT_APPROXIMATE),
+        warnings(&result).contains(&codes::MaintainerrDiagnosticCode::FactApproximate),
         "{:?}",
         result.diagnostics
     );
@@ -2071,7 +2125,7 @@ fn imdb_and_tmdb_ratings_read_the_stored_rating_of_that_source() {
             3,
             &[rule(None, RADARR_IMDB_RATING, NOT_EXISTS, With::Nothing)]
         ),
-        vec![codes::COMPARATOR_ABSENCE_WIDENS]
+        vec![codes::MaintainerrDiagnosticCode::ComparatorAbsenceWidens]
     );
     check_at(
         "movie",
@@ -2099,7 +2153,7 @@ fn imdb_and_tmdb_ratings_read_the_stored_rating_of_that_source() {
             3,
             &[rule(None, JELLYFIN_RATING_IMDB, BIGGER, number("7"))]
         ),
-        vec![codes::PROPERTY_UNMAPPED]
+        vec![codes::MaintainerrDiagnosticCode::PropertyUnmapped]
     );
     assert_eq!(
         failed_with(
@@ -2107,7 +2161,7 @@ fn imdb_and_tmdb_ratings_read_the_stored_rating_of_that_source() {
             3,
             &[rule(None, PLEX_RATING_IMDB, BIGGER, number("7"))]
         ),
-        vec![codes::PROPERTY_LEVEL_UNSUPPORTED]
+        vec![codes::MaintainerrDiagnosticCode::PropertyLevelUnsupported]
     );
 }
 
@@ -2142,9 +2196,9 @@ fn radarr_release_date_reads_the_one_release_date() {
         (NOT_EXISTS, With::Nothing),
     ] {
         let code = if action == NOT_EXISTS {
-            codes::COMPARATOR_ABSENCE_WIDENS
+            codes::MaintainerrDiagnosticCode::ComparatorAbsenceWidens
         } else {
-            codes::COMPARATOR_DATE_DRIFT_WIDENS
+            codes::MaintainerrDiagnosticCode::ComparatorDateDriftWidens
         };
         assert_eq!(
             failed_with(
@@ -2173,7 +2227,7 @@ fn radarr_in_cinemas_reads_the_earliest_release_date() {
             3,
             &[rule(None, RADARR_IN_CINEMAS, BEFORE, date("2023-04-01"))]
         ),
-        vec![codes::COMPARATOR_DATE_DRIFT_WIDENS]
+        vec![codes::MaintainerrDiagnosticCode::ComparatorDateDriftWidens]
     );
 }
 
@@ -2223,14 +2277,18 @@ fn radarr_file_date_is_when_the_newest_file_was_recorded() {
         (
             IN_LAST,
             number("2592000"),
-            codes::COMPARATOR_DATE_DRIFT_WIDENS,
+            codes::MaintainerrDiagnosticCode::ComparatorDateDriftWidens,
         ),
         (
             AFTER,
             number("2592000"),
-            codes::COMPARATOR_DATE_DRIFT_WIDENS,
+            codes::MaintainerrDiagnosticCode::ComparatorDateDriftWidens,
         ),
-        (NOT_EXISTS, With::Nothing, codes::COMPARATOR_ABSENCE_WIDENS),
+        (
+            NOT_EXISTS,
+            With::Nothing,
+            codes::MaintainerrDiagnosticCode::ComparatorAbsenceWidens,
+        ),
     ] {
         assert_eq!(
             failed_with("movie", 3, &[rule(None, RADARR_FILE_DATE, action, value)]),
@@ -2272,6 +2330,6 @@ fn sonarr_status_and_ended_read_the_shows_status() {
             3,
             &[rule(None, SONARR_ENDED, EQUALS, boolean("1"))]
         ),
-        vec![codes::PROPERTY_LEVEL_UNSUPPORTED]
+        vec![codes::MaintainerrDiagnosticCode::PropertyLevelUnsupported]
     );
 }

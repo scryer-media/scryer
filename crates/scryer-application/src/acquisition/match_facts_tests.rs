@@ -8,6 +8,8 @@ use crate::reference_bundle::{SceneName, SceneNumberingShow, SceneRange, SeasonN
 
 fn title(name: &str, facet: MediaFacet, aliases: &[&str], tvdb: Option<&str>) -> Title {
     Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: Id::new().0,
         name: name.to_string(),
         library_id: scryer_domain::default_library_id_for_facet(&facet),
@@ -130,16 +132,29 @@ fn written_forms_spell_apostrophes_and_ampersands_and_free_asides() {
             "Copper Vale (drama)",
             "Iron Gate (Remake)",
         ],
+        &[],
         |head| head == "iron gate",
     );
     assert_eq!(forms, vec!["Wrens Cove", "Salt  and  Ash", "Copper Vale",]);
     // A head another title holds is still written when the aside names the
     // title's own kind.
-    let forms = written_forms_for_title(&MediaFacet::Movie, &["Iron Gate (film)"], |_| true);
+    let forms = written_forms_for_title(&MediaFacet::Movie, &["Iron Gate (film)"], &[], |_| true);
     assert_eq!(forms, vec!["Iron Gate"]);
+    // A name's `&` is written as its own language's conjunction, then `and`.
+    let forms = written_forms_for_title(
+        &MediaFacet::Series,
+        &["Salt & Ash", "Reed & Fen"],
+        &[Some("de")],
+        |_| false,
+    );
+    assert_eq!(
+        forms,
+        vec!["Salt  und  Ash", "Salt  and  Ash", "Reed  and  Fen"]
+    );
     // A numeric aside is a year or a number, never dropped.
     assert!(
-        written_forms_for_title(&MediaFacet::Series, &["Iron Gate (2004)"], |_| false).is_empty()
+        written_forms_for_title(&MediaFacet::Series, &["Iron Gate (2004)"], &[], |_| false)
+            .is_empty()
     );
 }
 

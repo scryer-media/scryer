@@ -62,20 +62,22 @@ use windows_sys::Win32::UI::Shell::{
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CREATESTRUCTW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu,
     DestroyWindow, DispatchMessageW, FindWindowW, GWLP_USERDATA, GetClientRect, GetCursorPos,
-    GetMessageW, GetSystemMetrics, GetWindowLongPtrW, HMENU, HWND_TOPMOST, IDC_ARROW,
-    IsWindowVisible, KillTimer, LoadCursorW, LoadIconW, MB_ICONERROR, MB_OK, MF_CHECKED,
-    MF_SEPARATOR, MF_STRING, MF_UNCHECKED, MSG, MessageBoxW, NONCLIENTMETRICSW, PostMessageW,
-    PostQuitMessage, RegisterClassW, SM_CXSCREEN, SM_CYSCREEN, SPI_GETNONCLIENTMETRICS, SW_HIDE,
-    SW_SHOW, SW_SHOWNOACTIVATE, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOZORDER, SetForegroundWindow,
-    SetTimer, SetWindowLongPtrW, SetWindowPos, ShowWindow, TPM_RETURNCMD, TPM_RIGHTBUTTON,
-    TrackPopupMenu, TranslateMessage, WM_CLOSE, WM_CONTEXTMENU, WM_CREATE, WM_DESTROY,
-    WM_DPICHANGED, WM_ENDSESSION, WM_ERASEBKGND, WM_KEYDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_PAINT,
+    GetMessageW, GetSystemMetrics, GetWindowLongPtrW, HMENU, HWND_TOPMOST, IDC_ARROW, IDOK,
+    IsWindowVisible, KillTimer, LoadCursorW, LoadIconW, MB_DEFBUTTON2, MB_ICONERROR,
+    MB_ICONWARNING, MB_OK, MB_OKCANCEL, MB_SETFOREGROUND, MF_CHECKED, MF_SEPARATOR, MF_STRING,
+    MF_UNCHECKED, MSG, MessageBoxW, NONCLIENTMETRICSW, PostMessageW, PostQuitMessage,
+    RegisterClassW, SM_CXSCREEN, SM_CYSCREEN, SPI_GETNONCLIENTMETRICS, SW_HIDE, SW_SHOW,
+    SW_SHOWNOACTIVATE, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOZORDER, SetForegroundWindow, SetTimer,
+    SetWindowLongPtrW, SetWindowPos, ShowWindow, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu,
+    TranslateMessage, WM_CLOSE, WM_CONTEXTMENU, WM_CREATE, WM_DESTROY, WM_DPICHANGED,
+    WM_ENDSESSION, WM_ERASEBKGND, WM_KEYDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_PAINT,
     WM_QUERYENDSESSION, WM_RBUTTONUP, WM_SIZE, WM_TIMER, WNDCLASSW, WS_EX_NOACTIVATE,
     WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_OVERLAPPEDWINDOW, WS_POPUP,
 };
 
 // The window class and message ids are shared with scryer.exe, which posts
 // the restart message to this window.
+use super::tray_control::LocalWorkerActivity;
 use super::tray_ipc::{
     CLASS_NAME, OPEN_WINDOW_MESSAGE, RESTART_MESSAGE, SHUTDOWN_MESSAGE, TRAY_CALLBACK_MESSAGE,
     WEBVIEW_FAILED_MESSAGE,
@@ -83,7 +85,7 @@ use super::tray_ipc::{
 
 use super::shared::{
     self, DEFAULT_PORT, INSTALLED_EXECUTABLES, PopoverContent, PopoverRow, SMOKE_SUCCESS_LINE,
-    SMOKE_TIMEOUT, ServerSupervisor,
+    SMOKE_TIMEOUT, ServedBy, ServerSupervisor,
 };
 use application_updater::windows_process::{StopPolicy, stop_product_processes};
 use scryer_application::disk::{Disk, Parents};
@@ -150,6 +152,18 @@ const CAPTION_LIGHT_TEXT: u32 = 0x0050_382D; // #2d3850
 /// creation would fail for every user.
 const WEBVIEW_USER_DATA_DIR: &str = "WebView2";
 
+/// The WebView2 profile for a server this tray did not start, beside the other
+/// one. Nothing saved for the tray's own server is ever sent to it.
+const OTHER_SERVER_USER_DATA_DIR: &str = "WebView2-OtherServer";
+
+/// The folder of the browser profile kept for `served_by`.
+const fn webview_user_data_dir(served_by: ServedBy) -> &'static str {
+    match served_by {
+        ServedBy::Own => WEBVIEW_USER_DATA_DIR,
+        ServedBy::Other => OTHER_SERVER_USER_DATA_DIR,
+    }
+}
+
 /// The hover flyout's geometry, in logical (96-DPI) pixels. Every value is the
 /// macOS popover's: the same 300-point width, its 14-point inset, the 10 points
 /// between its blocks and the 3 points inside a row. `flyout_metrics` scales
@@ -207,6 +221,7 @@ const MENU_OPEN_LOGS: u32 = 5;
 const MENU_TOGGLE_STARTUP: u32 = 6;
 const MENU_EXIT: u32 = 7;
 const MENU_OPEN_BROWSER: u32 = 8;
+const MENU_RESTART_WORKER: u32 = 9;
 
 enum LaunchMode {
     Interactive,
@@ -602,6 +617,8 @@ struct TrayState {
     /// shows an empty frame, which is what every WebView2 host does and is
     /// still better than the alternative of ignoring the user's click.
     app_window: Option<HWND>,
+    /// Whose browser profile the app window was made with.
+    app_window_profile: ServedBy,
     /// Set once the app window class has been registered with the system,
     /// which may only happen once per process.
     app_class_registered: bool,
@@ -641,6 +658,7 @@ impl TrayState {
             login_start,
             icon_added: false,
             app_window: None,
+            app_window_profile: ServedBy::Own,
             app_class_registered: false,
             flyout: None,
             flyout_class_registered: false,
@@ -761,14 +779,14 @@ impl TrayState {
         // same pointer opened, so the flyout goes first — and without its
         // grace period, because the pointer is not coming back.
         self.hide_flyout(tray_window);
-        self.wait_for_ready_server()?;
+        let served_by = self.wait_for_ready_server()?;
 
         if let Some(window) = self.app_window {
             show_and_focus(window);
             return Ok(());
         }
 
-        match self.create_app_window(tray_window) {
+        match self.create_app_window(tray_window, served_by) {
             Ok(()) => Ok(()),
             Err(error) => {
                 // A machine without the WebView2 runtime is a supported
@@ -787,9 +805,25 @@ impl TrayState {
         open_target(&shared::app_url(self.supervisor.port()))
     }
 
-    fn wait_for_ready_server(&mut self) -> Result<(), String> {
+    fn wait_for_ready_server(&mut self) -> Result<ServedBy, String> {
         self.supervisor.start()?;
-        self.supervisor.wait_until_ready()
+        let served_by = self.supervisor.wait_until_ready()?;
+        self.close_window_of_another_profile(served_by);
+        Ok(served_by)
+    }
+
+    /// Close an app window made for the other kind of server than the one on
+    /// the port now. A window's profile is fixed when it is made, so opening
+    /// Scryer again makes a new one.
+    fn close_window_of_another_profile(&mut self, served_by: ServedBy) {
+        if self.app_window_profile == served_by {
+            return;
+        }
+        if let Some(window) = self.app_window.take() {
+            // SAFETY: The window belongs to this process and nothing else
+            // holds it once it is taken out of the state.
+            unsafe { DestroyWindow(window) };
+        }
     }
 
     /// Create the app window and start WebView2 in it.
@@ -797,9 +831,12 @@ impl TrayState {
     /// Everything after the window itself is asynchronous: WebView2 delivers
     /// its environment and controller through the message loop, so the tray
     /// state is never borrowed across a nested message pump.
-    fn create_app_window(&mut self, tray_window: HWND) -> Result<(), String> {
+    fn create_app_window(&mut self, tray_window: HWND, served_by: ServedBy) -> Result<(), String> {
         self.register_app_window_class()?;
-        let user_data_folder = self.supervisor.profile_dir().join(WEBVIEW_USER_DATA_DIR);
+        let user_data_folder = self
+            .supervisor
+            .profile_dir()
+            .join(webview_user_data_dir(served_by));
         Disk::process()
             .create_dir_blocking(&user_data_folder, Parents::Create)
             .map_err(|error| {
@@ -819,6 +856,7 @@ impl TrayState {
             return Err(error);
         }
         self.app_window = Some(window);
+        self.app_window_profile = served_by;
         Ok(())
     }
 
@@ -878,8 +916,7 @@ impl TrayState {
     /// server at all.
     fn restart_requested_by_server(&mut self) -> Result<(), String> {
         self.supervisor.wait_for_exit(SERVER_EXIT_TIMEOUT);
-        self.supervisor.start()?;
-        self.supervisor.wait_until_ready()
+        self.wait_for_ready_server().map(drop)
     }
 
     // -- the hover flyout ----------------------------------------------------
@@ -1109,6 +1146,14 @@ impl TrayState {
             append_menu(menu, MENU_START, "Start Scryer", MF_STRING)?;
             append_menu(menu, MENU_STOP, "Stop Scryer", MF_STRING)?;
             append_menu(menu, MENU_RESTART, "Restart Scryer", MF_STRING)?;
+            if self.supervisor.local_worker_activity() != LocalWorkerActivity::Absent {
+                append_menu(
+                    menu,
+                    MENU_RESTART_WORKER,
+                    shared::RESTART_WORKER_LABEL,
+                    MF_STRING,
+                )?;
+            }
             // SAFETY: A separator does not use its string argument.
             unsafe { AppendMenuW(menu, MF_SEPARATOR, 0, ptr::null()) };
             append_menu(menu, MENU_OPEN_LOGS, "Open Logs", MF_STRING)?;
@@ -1159,7 +1204,12 @@ impl TrayState {
             MENU_OPEN_BROWSER => self.open_in_browser(),
             MENU_START => self.supervisor.start(),
             MENU_STOP => self.supervisor.stop(),
-            MENU_RESTART => self.supervisor.restart(),
+            MENU_RESTART => {
+                let served_by = self.supervisor.restart()?;
+                self.close_window_of_another_profile(served_by);
+                Ok(())
+            }
+            MENU_RESTART_WORKER => self.restart_local_worker(),
             MENU_OPEN_LOGS => open_target(&self.supervisor.logs_dir().to_string_lossy()),
             MENU_TOGGLE_STARTUP => {
                 if startup_enabled()? {
@@ -1176,6 +1226,23 @@ impl TrayState {
             }
             _ => Ok(()),
         }
+    }
+
+    /// Restart the server's own transcode worker, asking first when that sends
+    /// a running transcode back to the queue.
+    fn restart_local_worker(&mut self) -> Result<(), String> {
+        // Asked again: a job may have started since the menu opened.
+        if self.supervisor.local_worker_activity() == LocalWorkerActivity::Busy
+            && !confirm(
+                shared::RESTART_WORKER_QUESTION,
+                shared::RESTART_WORKER_WARNING,
+            )
+        {
+            return Ok(());
+        }
+        self.supervisor
+            .restart_local_worker()
+            .map_err(|error| error.sentence().to_string())
     }
 
     fn enable_startup(&self) -> Result<(), String> {
@@ -2776,6 +2843,22 @@ pub(super) fn show_error(title: &str, message: &str) {
     }
 }
 
+/// Ask the user to go ahead. Cancel is what a stray Enter picks.
+fn confirm(title: &str, message: &str) -> bool {
+    let title = wide(title);
+    let message = wide(message);
+    // SAFETY: The message buffers are nul-terminated and remain live through the dialog call.
+    let answer = unsafe {
+        MessageBoxW(
+            ptr::null_mut(),
+            message.as_ptr(),
+            title.as_ptr(),
+            MB_ICONWARNING | MB_OKCANCEL | MB_DEFBUTTON2 | MB_SETFOREGROUND,
+        )
+    };
+    answer == IDOK
+}
+
 fn wide(value: &str) -> Vec<u16> {
     std::ffi::OsStr::new(value)
         .encode_wide()
@@ -2798,8 +2881,8 @@ mod tests {
     use super::{
         APP_WINDOW_CLASS, FLYOUT_CLOSE_TIMER, FLYOUT_POLL_TIMER, FLYOUT_WINDOW_CLASS,
         HIDE_WINDOW_VIRTUAL_KEY, MENU_EXIT, MENU_OPEN, MENU_OPEN_BROWSER, MENU_OPEN_LOGS,
-        MENU_RESTART, MENU_START, MENU_STOP, MENU_TOGGLE_STARTUP, NIN_KEYSELECT, POINT,
-        callback_anchor, tray_mutex_name_for_user,
+        MENU_RESTART, MENU_RESTART_WORKER, MENU_START, MENU_STOP, MENU_TOGGLE_STARTUP,
+        NIN_KEYSELECT, POINT, callback_anchor, tray_mutex_name_for_user,
     };
 
     #[test]
@@ -2818,6 +2901,7 @@ mod tests {
             MENU_START,
             MENU_STOP,
             MENU_RESTART,
+            MENU_RESTART_WORKER,
             MENU_OPEN_LOGS,
             MENU_TOGGLE_STARTUP,
             MENU_EXIT,

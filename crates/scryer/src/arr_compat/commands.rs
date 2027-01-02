@@ -6,8 +6,8 @@ use std::sync::{Arc, Mutex};
 
 use axum::{
     Json,
-    extract::{State, rejection::JsonRejection},
-    http::{HeaderMap, StatusCode, header},
+    extract::{OriginalUri, State, rejection::JsonRejection},
+    http::{HeaderMap, HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
 };
 use chrono::SecondsFormat;
@@ -60,14 +60,23 @@ async fn retain_active(state: &CompatState) {
 
 fn unsupported(name: &str) -> Response {
     arr_error(AppError::validation_refused(
-        refusal::COMMAND_UNSUPPORTED,
+        refusal::ArrCompatRefusal::CommandUnsupported,
         format!("Unsupported command: {name}"),
     ))
+}
+
+/// Where a started command is read back: under the path the command was
+/// posted to, as the client addressed it, so a base path, the flavor's
+/// mount and a library scope are all kept.
+fn command_location(posted: &axum::http::Uri, arr_id: i64) -> Option<HeaderValue> {
+    let path = posted.path().trim_end_matches('/');
+    HeaderValue::try_from(format!("{path}/{arr_id}")).ok()
 }
 
 /// `POST /api/v3/command`.
 pub(super) async fn start(
     State(state): State<CompatState>,
+    OriginalUri(posted): OriginalUri,
     path: LibraryPath,
     headers: HeaderMap,
     body: Result<Json<Value>, JsonRejection>,
@@ -126,7 +135,7 @@ pub(super) async fn start(
             }
             let mut response =
                 (StatusCode::CREATED, Json(command_json(&started.view))).into_response();
-            if let Ok(location) = format!("/api/v3/command/{}", started.view.arr_id).parse() {
+            if let Some(location) = command_location(&posted, started.view.arr_id) {
                 response.headers_mut().insert(header::LOCATION, location);
             }
             response
@@ -143,14 +152,14 @@ pub(super) async fn get_one(
     headers: HeaderMap,
 ) -> Response {
     let id = path_id(&path);
-    let (actor, _, _) = match read_scope(&state, &headers, path).await {
+    let (actor, _, scope) = match read_scope(&state, &headers, path).await {
         Ok(scope) => scope,
         Err(response) => return response,
     };
     let Some(id) = id else {
         return not_found();
     };
-    match state.auth.app.arr_compat_command(&actor, id).await {
+    match state.auth.app.arr_compat_command(&actor, id, &scope).await {
         Ok(Some(view)) => Json(command_json(&view)).into_response(),
         Ok(None) => not_found(),
         Err(error) => arr_error(error),
@@ -163,7 +172,7 @@ pub(super) async fn list(
     path: LibraryPath,
     headers: HeaderMap,
 ) -> Response {
-    let (actor, _, _) = match read_scope(&state, &headers, path).await {
+    let (actor, _, scope) = match read_scope(&state, &headers, path).await {
         Ok(scope) => scope,
         Err(response) => return response,
     };
@@ -179,7 +188,7 @@ pub(super) async fn list(
     match state
         .auth
         .app
-        .arr_compat_active_commands(&actor, &index)
+        .arr_compat_active_commands(&actor, &index, &scope)
         .await
     {
         Ok(views) => Json(views.iter().map(command_json).collect::<Vec<_>>()).into_response(),

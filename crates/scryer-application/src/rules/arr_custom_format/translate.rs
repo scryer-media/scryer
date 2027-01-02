@@ -17,6 +17,7 @@ use super::rego::{
 use super::specifications::{Compiled, compile_leaf};
 use super::{
     ArrDiagnostic, ArrDiagnosticSeverity, ArrFormatScoring, ArrFormatStatus, ArrSourceApplication,
+    arr_source_facets,
 };
 use regex::Regex;
 use std::collections::HashMap;
@@ -46,7 +47,7 @@ pub(super) struct Translation {
 }
 
 fn diagnostic(
-    code: &'static str,
+    code: codes::ArrDiagnosticCode,
     message: impl Into<String>,
     format_id: &str,
     specification_index: Option<usize>,
@@ -95,7 +96,7 @@ fn format_name(format_index: usize) -> String {
 }
 
 fn regex_failure(
-    code: &'static str,
+    code: codes::ArrDiagnosticCode,
     message: impl Into<String>,
     format_id: &str,
     spec: &Specification,
@@ -116,7 +117,7 @@ pub(super) fn compile_regex(
         Some(serde_json::Value::String(value)) if !value.is_empty() => value.as_str(),
         _ => {
             return regex_failure(
-                codes::REGEX_VALUE_INVALID,
+                codes::ArrDiagnosticCode::RegexValueInvalid,
                 "Regex specifications need a non-empty string value.",
                 format_id,
                 spec,
@@ -125,7 +126,7 @@ pub(super) fn compile_regex(
     };
     if value.chars().any(|c| (c as u32) < 32 || c as u32 == 127) {
         return regex_failure(
-            codes::REGEX_CONTROL_CHARACTER,
+            codes::ArrDiagnosticCode::RegexControlCharacter,
             "Regex control characters cannot be safely emitted by the Rego deparser.",
             format_id,
             spec,
@@ -133,7 +134,7 @@ pub(super) fn compile_regex(
     }
     if utf16_len(value) > MAX_REGEX_LENGTH {
         return regex_failure(
-            codes::REGEX_TOO_LARGE,
+            codes::ArrDiagnosticCode::RegexTooLarge,
             format!("Regex exceeds the {MAX_REGEX_LENGTH}-character import limit."),
             format_id,
             spec,
@@ -142,7 +143,7 @@ pub(super) fn compile_regex(
     // Backreferences require capture state, which position relations do not model.
     if BACKREFERENCE.is_match(value) {
         return regex_failure(
-            codes::REGEX_BACKREFERENCE_UNSUPPORTED,
+            codes::ArrDiagnosticCode::RegexBackreferenceUnsupported,
             "Backreferences cannot be represented by Rego's regex engine.",
             format_id,
             spec,
@@ -150,7 +151,7 @@ pub(super) fn compile_regex(
     }
     if RE2_INCOMPATIBLE.is_match(value) {
         return regex_failure(
-            codes::REGEX_RE2_INCOMPATIBLE,
+            codes::ArrDiagnosticCode::RegexRe2Incompatible,
             "This .NET regex construct has no equivalent in Rego's regex engine.",
             format_id,
             spec,
@@ -166,7 +167,7 @@ pub(super) fn compile_regex(
         Ok(regex) => regex,
         Err(detail) => {
             return regex_failure(
-                codes::REGEX_PARSE_FAILED,
+                codes::ArrDiagnosticCode::RegexParseFailed,
                 format!("Regex could not be parsed: {detail}"),
                 format_id,
                 spec,
@@ -176,7 +177,7 @@ pub(super) fn compile_regex(
     if regex.body.iter().any(contains_lookaround) {
         if regex.body.iter().any(has_quantified_assertion) {
             return regex_failure(
-                codes::REGEX_QUANTIFIED_LOOKAROUND_UNSUPPORTED,
+                codes::ArrDiagnosticCode::RegexQuantifiedLookaroundUnsupported,
                 "A quantified positional assertion cannot be lowered without unbounded expansion.",
                 format_id,
                 spec,
@@ -586,7 +587,7 @@ fn compile_specification(
     let input = |field: &str| reference(&["input", "release", field]);
     let unsupported_fields = |label: &str| {
         Compiled::failed(diagnostic(
-            codes::FIELDS_UNSUPPORTED,
+            codes::ArrDiagnosticCode::FieldsUnsupported,
             format!("{label} regex fields are not supported."),
             &format.id,
             Some(spec.index),
@@ -632,7 +633,7 @@ fn compile_specification(
             }
             if format.source != ArrSourceApplication::Radarr {
                 return Compiled::failed(diagnostic(
-                    codes::EDITION_UNMAPPED,
+                    codes::ArrDiagnosticCode::EditionUnmapped,
                     "Edition specifications are Radarr-specific.",
                     &format.id,
                     Some(spec.index),
@@ -648,7 +649,7 @@ fn compile_specification(
         }
         _ => compile_leaf(spec, format).unwrap_or_else(|| {
             Compiled::failed(diagnostic(
-                codes::IMPLEMENTATION_UNSUPPORTED,
+                codes::ArrDiagnosticCode::ImplementationUnsupported,
                 format!("Unsupported Arr implementation {}.", spec.implementation),
                 &format.id,
                 Some(spec.index),
@@ -749,7 +750,7 @@ fn compile_format(
     let mut local = format.inspection_diagnostics.clone();
     if format.specifications.len() > MAX_SPECIFICATIONS {
         local.push(diagnostic(
-            codes::FORMAT_TOO_LARGE,
+            codes::ArrDiagnosticCode::FormatTooLarge,
             format!("Format exceeds the {MAX_SPECIFICATIONS}-specification import limit."),
             &format.id,
             None,
@@ -757,7 +758,7 @@ fn compile_format(
     }
     if format.specifications.is_empty() {
         local.push(diagnostic(
-            codes::SPECIFICATIONS_EMPTY,
+            codes::ArrDiagnosticCode::SpecificationsEmpty,
             "A format needs at least one valid condition.",
             &format.id,
             None,
@@ -781,7 +782,7 @@ fn compile_format(
     }
     if score.is_none() {
         local.push(diagnostic(
-            codes::SCORE_INVALID,
+            codes::ArrDiagnosticCode::ScoreInvalid,
             "Choose a signed 32-bit integer score before translating this format.",
             &format.id,
             None,
@@ -994,11 +995,13 @@ pub(super) fn translate_formats(
     }
 
     let rego = print_module(&rules);
-    let applied_facets: &[&str] = match (has_radarr, has_sonarr) {
-        (true, true) => &["movie", "series", "anime"],
-        (true, false) => &["movie"],
-        _ => &["series", "anime"],
-    };
+    let mut applied_facets = Vec::new();
+    if has_radarr {
+        applied_facets.extend(arr_source_facets(ArrSourceApplication::Radarr));
+    }
+    if has_sonarr || !has_radarr {
+        applied_facets.extend(arr_source_facets(ArrSourceApplication::Sonarr));
+    }
     Translation {
         rego_source: format!("{rego}\n\n{}\n", comments(&annotations)),
         name: if formats.len() == 1 {
@@ -1007,10 +1010,7 @@ pub(super) fn translate_formats(
             "Imported Arr custom formats".to_string()
         },
         description: "Generated from pasted Arr custom-format JSON.".to_string(),
-        applied_facets: applied_facets
-            .iter()
-            .map(|facet| facet.to_string())
-            .collect(),
+        applied_facets,
         formats: outcomes,
         diagnostics,
     }

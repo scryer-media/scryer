@@ -193,6 +193,8 @@ impl WatcherFixture {
         name: &str,
         tvdb: &str,
     ) -> Show {
+        // The bag's settings entries become the title's typed settings.
+        let settings = scryer_domain::TitleSettings::from_tag_bag(&tags);
         let title = self
             .app
             .add_title(
@@ -201,7 +203,8 @@ impl WatcherFixture {
                     name: name.to_string(),
                     facet,
                     monitored: true,
-                    tags,
+                    tags: settings.labels,
+                    options: settings.options,
                     external_ids: vec![ExternalId::new("tvdb".to_string(), tvdb.to_string())],
                     ..Default::default()
                 },
@@ -437,7 +440,7 @@ async fn a_non_requester_moves_their_own_row_and_no_requester_fact() {
         .services
         .identity
         .users
-        .create(friend)
+        .create(friend, Default::default())
         .await
         .expect("create the friend");
     fixture
@@ -957,7 +960,10 @@ async fn monitoring_the_season_of_an_unmonitored_playing_episode_is_held() {
     .await;
     assert_eq!(held, 1);
     assert!(!monitored);
-    assert_eq!(reason.as_deref(), Some(execution_reason::PLAYBACK_HOLD));
+    assert_eq!(
+        reason.as_deref(),
+        Some(execution_reason::ExecutionReason::PlaybackHold.code())
+    );
 }
 
 /// An episode of another season playing does not hold the monitor, though
@@ -988,7 +994,10 @@ async fn an_unplaced_session_holds_a_monitor_of_a_season_with_files() {
         season_two_under_playback(SEASON_TWO_ONLY, false, false, unplaced).await;
     assert_eq!(held, 1);
     assert!(!monitored);
-    assert_eq!(reason.as_deref(), Some(execution_reason::PLAYBACK_HOLD));
+    assert_eq!(
+        reason.as_deref(),
+        Some(execution_reason::ExecutionReason::PlaybackHold.code())
+    );
 }
 
 /// Monitors the show itself when it is not monitored.
@@ -1058,7 +1067,10 @@ async fn a_delete_is_held_while_a_different_episode_plays() {
     )
     .await;
     assert_eq!(held, 1, "{reason:?}");
-    assert_eq!(reason.as_deref(), Some(execution_reason::PLAYBACK_HOLD));
+    assert_eq!(
+        reason.as_deref(),
+        Some(execution_reason::ExecutionReason::PlaybackHold.code())
+    );
 }
 
 /// A title of a facet turned off for the instance is not evaluated, however

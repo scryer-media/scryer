@@ -24,23 +24,25 @@ use crate::types::{
     PluginNotificationMediaRequest, PluginNotificationMediaUpdate, PluginNotificationRequest,
     PluginNotificationResponse, PluginNotificationTitle, PluginNotificationTitleMove,
 };
+use crate::wasmtime_host::held_payload::HeldPayloads;
+use crate::wasmtime_host::held_payload_host::open_payloads;
 use crate::wasmtime_host::{NotificationComponentInvocation, process_notification_component};
 
 pub(crate) const NOTIFICATION_PLUGIN_TIMEOUT: std::time::Duration =
     std::time::Duration::from_secs(30);
 
-/// A `scryer:notification/notification@1.0.0` component channel.
+/// A channel of the `scryer:notification/notification` world, 1.0 or 1.1.
 ///
 /// One runtime, one construction: the config, the allowed hosts, the timeout
 /// and — the part that matters for this family — the `SocketHost` and
 /// `ProcessHost` are all decided in `create_notification_client` in the loader
-/// and reach the guest through the spec's `CommandHost`.
+/// and reach the guest through the spec's `HostServices`.
 pub struct WasmNotificationClient {
     spec: PluginInstanceSpec,
     /// One invocation at a time.
     ///
     /// The component is instance-per-request, but the channel's socket handle
-    /// table is not: it lives in the `CommandHost` and is torn down by
+    /// table is not: it lives in the `HostServices` and is torn down by
     /// `SocketHost::cleanup` after every send. Two concurrent sends would
     /// therefore close each other's sockets.
     invocation_lock: tokio::sync::Mutex<()>,
@@ -73,12 +75,14 @@ impl WasmNotificationClient {
     async fn invoke_component(
         &self,
         command: PluginNotificationCommand,
+        payloads: HeldPayloads,
         operation: &'static str,
     ) -> AppResult<PluginNotificationCommandResult> {
         let _guard = self.invocation_lock.lock().await;
         let response = process_notification_component(
             &self.spec,
-            &PluginCommandRequest::new(PluginCommand::Notification(command)),
+            PluginCommandRequest::new(PluginCommand::Notification(command)),
+            payloads,
             NotificationComponentInvocation {
                 plugin_id: &self.descriptor.id,
                 plugin_version: &self.descriptor.version,
@@ -110,6 +114,7 @@ impl WasmNotificationClient {
                     action: action.to_string(),
                     payload: serde_json::json!({ "query": query }),
                 }),
+                HeldPayloads::default(),
                 "notification_action",
             )
             .await?;
@@ -140,6 +145,9 @@ impl NotificationClient for WasmNotificationClient {
         let result = self
             .invoke_component(
                 PluginNotificationCommand::Send(request),
+                // The reply names no payload: whatever is left in the store
+                // goes with it.
+                open_payloads(&self.descriptor, &self.spec.host_services, 0)?,
                 "notification_send",
             )
             .await?;
@@ -532,22 +540,24 @@ mod plugin_failure_tests {
 #[cfg(test)]
 mod component_routing_tests {
     use super::*;
+    use crate::held_guest_tests::{FAULT, GuestReply, GuestWorld, HeldPart, HeldStep, guest};
     use crate::process_host::ProcessHost;
-    use crate::wasmtime_host::command_host::CommandHost;
+    use crate::wasmtime_host::host_services::HostServices;
     use crate::wasmtime_host::notification_component_host::tests::{
         echo_listener, loopback_permission, notification_descriptor, socket_fixture_component,
     };
     use scryer_application::{NotificationAppPayload, NotificationPayload};
+    use scryer_plugin_sdk::command::PluginCommandResponse;
 
     /// The channel a component notifier is built from, wired exactly as the
-    /// loader wires it: one `SocketHost` reaching the `CommandHost` service
+    /// loader wires it: one `SocketHost` reaching the `HostServices` service
     /// arms.
     fn component_channel(
         descriptor: &PluginDescriptor,
         port: u16,
     ) -> (WasmNotificationClient, SocketHost) {
         let socket_host = SocketHost::from_descriptor(descriptor, None);
-        let command_host = CommandHost::for_notification(
+        let host_services = HostServices::for_notification(
             descriptor.id.clone(),
             std::collections::BTreeMap::new(),
             Vec::new(),
@@ -563,7 +573,7 @@ mod component_routing_tests {
             preopens: Vec::new(),
             timeout: NOTIFICATION_PLUGIN_TIMEOUT,
             memory_max_bytes: None,
-            command_host,
+            host_services,
         };
         (
             WasmNotificationClient::new_component(
@@ -644,6 +654,147 @@ mod component_routing_tests {
             0,
             "a completed send must leave no socket open on the channel",
         );
+    }
+
+    /// A channel over a guest that runs `steps` in every operation, and answers
+    /// `failed` when the host refuses one.
+    fn held_channel(
+        world: GuestWorld,
+        steps: &[HeldStep<'_>],
+        failed: PluginNotificationCommandResult,
+    ) -> WasmNotificationClient {
+        let mut descriptor = notification_descriptor(Vec::new());
+        let crate::types::ProviderDescriptor::Notification(channel) = &mut descriptor.provider
+        else {
+            panic!("the fixture is a notification channel");
+        };
+        channel.capabilities.host_held_payload = !steps.is_empty();
+        let encode = |result| {
+            serde_json::to_string(&PluginCommandResponse::new(
+                PluginCommandResult::Notification(result),
+            ))
+            .expect("the reply serializes")
+        };
+        let sent = encode(PluginNotificationCommandResult::Send(PluginResult::Ok(
+            serde_json::from_value(serde_json::json!({ "success": true })).expect("a reply"),
+        )));
+        let wasm = guest(
+            world,
+            &descriptor,
+            steps,
+            GuestReply::whole(&sent),
+            &encode(failed),
+        );
+        let host_services = HostServices::for_notification(
+            descriptor.id.clone(),
+            std::collections::BTreeMap::new(),
+            vec!["127.0.0.1".to_string()],
+            scryer_outbound_http::PluginEgressPolicy::default(),
+            NOTIFICATION_PLUGIN_TIMEOUT,
+            None,
+            None,
+            SocketHost::from_descriptor(&descriptor, None),
+            ProcessHost::disabled(),
+        );
+        WasmNotificationClient::new_component(
+            PluginInstanceSpec {
+                wasm: std::sync::Arc::new(wasm),
+                preopens: Vec::new(),
+                timeout: NOTIFICATION_PLUGIN_TIMEOUT,
+                memory_max_bytes: None,
+                host_services,
+            },
+            descriptor,
+            "Fixture Channel".to_string(),
+            None,
+        )
+    }
+
+    fn refused() -> PluginError {
+        PluginError {
+            code: scryer_plugin_sdk::PluginErrorCode::Permanent,
+            public_message: format!("refused {FAULT}"),
+            debug_message: None,
+            retry_after_seconds: None,
+            details: None,
+        }
+    }
+
+    /// The picture is payload 0: it goes from one server to the other without
+    /// entering the guest.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_channel_can_send_a_picture_on_from_the_host() {
+        let server = wiremock::MockServer::start().await;
+        wiremock::Mock::given(wiremock::matchers::method("GET"))
+            .respond_with(
+                wiremock::ResponseTemplate::new(200).set_body_bytes(b"picture".as_slice()),
+            )
+            .expect(1)
+            .mount(&server)
+            .await;
+        wiremock::Mock::given(wiremock::matchers::method("POST"))
+            .and(wiremock::matchers::body_bytes(b"<picture>".as_slice()))
+            .respond_with(wiremock::ResponseTemplate::new(200))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let url = format!("{}/poster.jpg", server.uri());
+        let client = held_channel(
+            GuestWorld::Notification,
+            &[
+                HeldStep::Http {
+                    url: &url,
+                    body: &[],
+                    max_response_bytes: None,
+                },
+                HeldStep::Http {
+                    url: &url,
+                    body: &[
+                        HeldPart::Bytes(b"<"),
+                        HeldPart::Payload(0),
+                        HeldPart::Bytes(b">"),
+                    ],
+                    max_response_bytes: None,
+                },
+            ],
+            PluginNotificationCommandResult::Send(PluginResult::Err(refused())),
+        );
+
+        client
+            .send_notification(&test_payload())
+            .await
+            .expect("the channel sends");
+        server.verify().await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_channel_action_holds_no_payload() {
+        let client = held_channel(
+            GuestWorld::Notification,
+            &[HeldStep::Create],
+            PluginNotificationCommandResult::Action(PluginResult::Err(refused())),
+        );
+        let error = client
+            .notification_action("list-rooms", BTreeMap::new())
+            .await
+            .expect_err("the interface must not be available");
+        assert!(error.to_string().contains("refused aa"), "{error}");
+    }
+
+    /// Both revisions of the world without the import: 1.0, and an artifact of
+    /// 1.1 that has no use for it.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_channel_without_held_payloads_sends_as_before() {
+        for world in [GuestWorld::NotificationV1_0, GuestWorld::Notification] {
+            held_channel(
+                world,
+                &[],
+                PluginNotificationCommandResult::Send(PluginResult::Err(refused())),
+            )
+            .send_notification(&test_payload())
+            .await
+            .expect("the channel sends");
+        }
     }
 }
 

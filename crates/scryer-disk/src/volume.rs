@@ -275,6 +275,25 @@ pub fn path_is_under_configured_root(path: &Path, root: &Path) -> bool {
     )
 }
 
+/// The root folder of each drive this Windows machine has, in letter order.
+/// Reads no drive, so an empty or disconnected one costs nothing.
+#[cfg(windows)]
+pub fn drive_roots() -> Vec<PathBuf> {
+    // SAFETY: the call takes no arguments and only returns a bit mask.
+    let mask = unsafe { windows_sys::Win32::Storage::FileSystem::GetLogicalDrives() };
+    drives_in_mask(mask)
+}
+
+/// The drive roots of a mask whose lowest bit is drive A.
+#[cfg(any(windows, test))]
+fn drives_in_mask(mask: u32) -> Vec<PathBuf> {
+    ('A'..='Z')
+        .enumerate()
+        .filter(|(bit, _)| mask & (1 << bit) != 0)
+        .map(|(_, letter)| PathBuf::from(format!("{letter}:\\")))
+        .collect()
+}
+
 /// The roots to install for these library roots and this custom recycle bin,
 /// each by its role.
 pub fn configured_volumes(
@@ -294,6 +313,15 @@ pub fn configured_volumes(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_set_bit_is_one_drive_in_letter_order() {
+        assert_eq!(
+            drives_in_mask((1 << 0) | (1 << 2) | (1 << 25)),
+            ["A:\\", "C:\\", "Z:\\"].map(PathBuf::from)
+        );
+        assert!(drives_in_mask(0).is_empty());
+    }
 
     #[test]
     fn library_roots_and_a_custom_bin_are_installed_by_role() {

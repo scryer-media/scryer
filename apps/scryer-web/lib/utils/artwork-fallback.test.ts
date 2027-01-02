@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { artworkFallbackStyle } from "./artwork-fallback.ts";
+import {
+  artworkFallbackStyle,
+  type ArtworkFallbackTone,
+} from "./artwork-fallback.ts";
 
 test("artwork fallback gradients are deterministic for a seed and tone", () => {
   const first = artworkFallbackStyle("Ember Anvil", "ANIME");
@@ -19,4 +22,11 @@ test("artwork fallback gradients vary by seed and tone", () => {
 
   assert.notDeepEqual(anime, otherTitle);
   assert.notDeepEqual(anime, series);
+});
+
+test("a tone this build does not know falls back to neutral", () => {
+  assert.deepEqual(
+    artworkFallbackStyle("Ember Anvil", "BOOK" as ArtworkFallbackTone),
+    artworkFallbackStyle("Ember Anvil", "neutral"),
+  );
 });

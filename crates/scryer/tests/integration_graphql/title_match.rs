@@ -189,7 +189,7 @@ fn graphql_fix_title_match_series_rebuilds_and_relinks_library() {
                 ],
                 vec![
                     "scryer:season-folder:enabled".to_string(),
-                    "scryer:anime-status:finished".to_string(),
+                    "scryer:anime-status:Finished Airing".to_string(),
                 ],
                 true,
             )
@@ -322,7 +322,12 @@ fn graphql_fix_title_match_series_rebuilds_and_relinks_library() {
                     .filter_map(|tag| tag.as_str())
                     .any(|tag| tag.starts_with("scryer:root-folder:"))
             );
-            assert!(!tags.contains(&json!("scryer:anime-status:finished")));
+            assert!(
+                !tags
+                    .iter()
+                    .filter_map(|tag| tag.as_str())
+                    .any(|tag| tag.starts_with("scryer:anime-status:"))
+            );
 
             let external_ids = payload["title"]["externalIds"]
                 .as_array()

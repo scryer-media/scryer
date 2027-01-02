@@ -18,22 +18,32 @@ Operator creates the key in the Scryer web UI:
 2. **Settings → Profile → API keys** → **Create API key**.
 3. Label (e.g. `agent-migration`) and expiry. Default 90 days; 30, 365 days
    and never also offered.
-4. Key shown once. Starts with `ska`.
+4. Permissions: the key gets only what is chosen here, from what the
+   account holds (**Select everything** takes it all). Tick **Allow MCP**
+   if the agent connects over MCP.
+5. Key shown once. Starts with `ska`.
 
 An API key cannot create, list or revoke keys; that needs interactive
 sign-in, so key management stays in the web UI. If the account has MFA,
-Scryer asks for a code before creating the key.
+Scryer asks for a code before creating the key. **Edit access** on a key
+changes its permissions later without replacing it.
 
 ## 2. Permissions that matter
 
-Key acts for the account that created it, with that account's app
-permissions. Full table: `references/permissions.md`. Briefly:
+Key acts for the account that created it, and can do only what it was given
+that the account still holds. No key can hold `MANAGE_USERS` or
+`MANAGE_PERMISSIONS`. Keys made before key permissions existed show
+**Full access** and carry everything the account holds. A call outside the
+key's permissions fails with `UNAUTHORIZED` and `reason`
+`API_KEY_OUTSIDE_KEY_PERMISSIONS`: the operator adds that permission to the
+key under **Edit access**. Full table: `references/permissions.md`. Briefly:
 
 - `MANAGE_CATALOG_SETTINGS`: libraries, quality profiles, rules, delay
   profiles, routing, arr import preview and finalize steps.
 - `MANAGE_SYSTEM_SETTINGS`: download clients, indexers, notifications,
   creating indexers and clients during arr import.
-- `MANAGE_USERS`, `MANAGE_PERMISSIONS`, `MANAGE_LISTS`: only those areas.
+- `MANAGE_LISTS`: only that area. `MANAGE_USERS` and `MANAGE_PERMISSIONS`
+  only on a Full access key.
 
 First admin account has all of them.
 
@@ -98,18 +108,28 @@ On by default; **Settings → Security & Access → Allow the MCP server** turns
 it off, and every request then gets HTTP 403 with `reason`
 `HTTP_MCP_DISABLED`. `SCRYER_MCP_ENABLED=true|false` overrides that setting
 while set (the switch then shows the forced value, locked). Only the operator
-turns it back on; use `gql.sh` meanwhile.
+turns it back on; use `gql.sh` meanwhile. A key without **Allow MCP** gets
+HTTP 403 with `reason` `HTTP_MCP_API_KEY_NOT_ALLOWED`; the operator ticks it
+under **Edit access**, or the agent uses `gql.sh`.
 
 - `whoami` replaces the section 4 check.
-- `list_operations` (optionally one `skill`) names operations;
-  `describe_operation` gives one operation's variables and types.
+- `list_operations` (optionally one `skill`) names operations; with `query`
+  (a few words) it returns the best 10 as `[name, kind, purpose, skill]`.
+  Add `uncatalogued: true` to also get matching API root fields that no
+  operation covers, under `uncatalogued` with `run_at: "/graphql"`: these
+  run only through `gql.sh`, never through `run_query` or `run_mutation`.
+- `describe_operation` gives one operation's variables and types; with
+  `field` instead of `name`, one root field's arguments, result type and
+  types. An operation on one id shows `one_id` and `at_scale`: for many ids,
+  script the same document (`document: true`) with `gql.sh`.
 - `run_query` / `run_mutation` take `name`, `variables`, and `skill` when two
   skills ship different text under one name. Only operations under a skill's
   `operations/` directory run.
 - Mutations with lasting effects (`describe_operation` shows `confirm: true`)
   run in two calls. The first runs nothing and returns
   `status: "confirmation_required"`, a `summary` (secrets shown as
-  `<redacted>`) and a `confirm_token` good for 5 minutes. Show the summary to
+  `<redacted>`, lists over 20 items as their count under `list_counts`) and
+  a `confirm_token` good for 5 minutes. Show the summary to
   the operator; only after their yes, repeat the same call with
   `confirm_token`. One use, this key only, same `name` and `variables`. A
   changed call gets `HTTP_MCP_CONFIRMATION_MISMATCH` and needs a new yes; an
@@ -120,8 +140,9 @@ turns it back on; use `gql.sh` meanwhile.
 
 A step `gql.sh operations/X.graphql vars.json` = `run_query` or
 `run_mutation` with `name: "X"` and the same variables. Result over 32 KiB is
-refused with `reason` `HTTP_MCP_RESULT_TOO_LARGE`: narrow with paging or
-filter variables. Every section 8 rule applies unchanged.
+refused with `reason` `HTTP_MCP_RESULT_TOO_LARGE`; its `paging` field names
+the limit and offset variables to lower. Narrow with those or filter
+variables. Every section 8 rule applies unchanged.
 
 ## 6. Reading errors
 

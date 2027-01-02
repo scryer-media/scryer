@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -11,11 +12,21 @@ import sys
 # or run everywhere and take a Windows-only path there (hard-link staging, file
 # numbers from a handle, folder opens, NTFS times, path spellings and prefixes).
 # Keep the interactive Credential Manager round trip ignored as declared in Rust.
-WINDOWS_TESTS = {
-    "scryer-application": [
+APPLICATION = "scryer-application"
+
+# The scryer-application unit tests compile one group at a time (see that
+# crate's build.rs): all of them in one piece, beside the plain library the
+# other packages need, ran the 16 GB runner out of memory. Each test is listed
+# under the group its module belongs to, and each group has its own runner.
+APPLICATION_TESTS_BY_GROUP = {
+    2: [
         "windows_disk_space_query_smoke_test",
+    ],
+    4: [
         "source_root_containment_accepts_windows_case_and_separator_variants",
         "current_is_windows_on_windows",
+    ],
+    6: [
         "a_real_second_link_is_a_second_link",
         "an_alias_of_the_only_entry_is_never_a_second_link",
         "a_linked_file_reached_by_an_unlisted_spelling_is_one_entry",
@@ -35,6 +46,10 @@ WINDOWS_TESTS = {
         "reconcile_writes_the_same_rows_from_one_listing_as_from_per_file_reads",
         "folders_are_one_only_as_the_reads_or_the_spelling_say",
     ],
+}
+
+WINDOWS_TESTS = {
+    APPLICATION: [name for names in APPLICATION_TESTS_BY_GROUP.values() for name in names],
     "scryer-disk": [
         "non_utf8_windows_paths_round_trip",
         "unix_paths_decode_lossily_on_windows",
@@ -93,15 +108,31 @@ WINDOWS_TESTS = {
 }
 
 
-def filterset():
+APPLICATION_MODE = "tests-application-"
+
+
+def modes():
+    """Every lane: the workflow's matrix lists exactly these."""
+    return ["clippy", "tests", *(f"{APPLICATION_MODE}{group}" for group in APPLICATION_TESTS_BY_GROUP)]
+
+
+def lane_tests(mode):
+    """The tests one test lane runs, by package."""
+    if mode == "tests":
+        return {package: names for package, names in WINDOWS_TESTS.items() if package != APPLICATION}
+    return {APPLICATION: APPLICATION_TESTS_BY_GROUP[int(mode.removeprefix(APPLICATION_MODE))]}
+
+
+def filterset(tests=None):
     return " | ".join(
         f"(package(={package}) & test(/::({ '|'.join(names) })$/))"
-        for package, names in WINDOWS_TESTS.items()
+        for package, names in (WINDOWS_TESTS if tests is None else tests).items()
     )
 
 
-def validate_inventory(inventory):
-    expected = {(package, name) for package, names in WINDOWS_TESTS.items() for name in names}
+def validate_inventory(inventory, tests=None):
+    tests = WINDOWS_TESTS if tests is None else tests
+    expected = {(package, name) for package, names in tests.items() for name in names}
     selected = set()
     for suite in inventory["rust-suites"].values():
         for name, test in suite["testcases"].items():
@@ -120,7 +151,7 @@ def validate_inventory(inventory):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["clippy", "tests"])
+    parser.add_argument("mode", choices=modes())
     args = parser.parse_args()
     if sys.platform != "win32":
         raise SystemExit("Windows validation must run natively on Windows")
@@ -128,21 +159,33 @@ def main():
     if args.mode == "clippy":
         # The Unix launcher is built and tested by the Linux launcher lanes.
         excluded = [value for package in ["xtask", "xtask-release", "xtask-migrations", "xtask-support",
-                                          "scryer-launcher"]
+                                          "xtask-trust-root", "scryer-launcher"]
                     for value in ["--exclude", package]]
         subprocess.run(["cargo", "clippy", *target, "--workspace", *excluded,
                         "--all-targets", "--all-features", "--keep-going", "--", "-D", "warnings"],
                        check=True)
     else:
-        packages = [value for package in WINDOWS_TESTS for value in ["-p", package]]
-        selection = [*target, *packages, "--lib", "--bins", "--all-features", "-E", filterset()]
+        tests = lane_tests(args.mode)
+        environment = dict(os.environ)
+        targets = ["--lib", "--bins"]
+        if APPLICATION in tests:
+            environment["SCRYER_UNIT_TEST_GROUP"] = args.mode.removeprefix(APPLICATION_MODE)
+            targets = ["--lib"]
+        packages = [value for package in tests for value in ["-p", package]]
+        build = [*target, *packages, "--all-features"]
+        # Build the library tests before the binaries' tests: compiling the
+        # scryer binary's tests beside them ran the 16 GB runner out of memory.
+        # The packages and features match, so the listing reuses this build.
+        subprocess.run(["cargo", "test", *build, "--lib", "--no-run", "--timings"],
+                       env=environment, check=True)
+        selection = [*build, *targets, "-E", filterset(tests)]
         with Path("windows-test-inventory.json").open("w") as handle:
             subprocess.run(["cargo", "nextest", "list", *selection, "--timings",
-                            "--run-ignored", "all", "--message-format", "json"], stdout=handle, check=True)
-        validate_inventory(json.loads(Path("windows-test-inventory.json").read_text()))
+                            "--run-ignored", "all", "--message-format", "json"],
+                           stdout=handle, env=environment, check=True)
+        validate_inventory(json.loads(Path("windows-test-inventory.json").read_text()), tests)
         subprocess.run(["cargo", "nextest", "run", *selection,
-                        "--no-fail-fast", "--no-tests", "fail"], check=True)
-
+                        "--no-fail-fast", "--no-tests", "fail"], env=environment, check=True)
 
 if __name__ == "__main__":
     main()

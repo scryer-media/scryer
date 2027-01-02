@@ -24,7 +24,7 @@ pub const MAX_VALUE_CHARS: usize = 512;
 /// A refusal for a list past its ceiling.
 pub fn too_many(what: &str, limit: usize) -> AppError {
     AppError::validation_refused(
-        refusal::INTERFACE_FILTER_CONDITIONS_TOO_MANY,
+        refusal::InterfaceReason::FilterConditionsTooMany,
         format!("filter {what} may hold at most {limit} entries"),
     )
 }
@@ -42,7 +42,7 @@ pub fn check_count<T>(what: &str, items: &[T], limit: usize) -> Result<(), AppEr
 pub fn bounded_values(
     what: &str,
     values: Vec<String>,
-    blank: &'static str,
+    blank: refusal::InterfaceReason,
 ) -> Result<Vec<String>, AppError> {
     check_count(what, &values, MAX_VALUES_PER_LIST)?;
     let mut normalized: Vec<String> = Vec::with_capacity(values.len());
@@ -67,7 +67,7 @@ pub fn bounded_values(
 /// A refusal for a value past [`MAX_VALUE_CHARS`].
 pub fn value_too_long(what: &str) -> AppError {
     AppError::validation_refused(
-        refusal::INTERFACE_FILTER_CONDITION_VALUE_TOO_LONG,
+        refusal::InterfaceReason::FilterConditionValueTooLong,
         format!("filter {what} values may be at most {MAX_VALUE_CHARS} characters"),
     )
 }
@@ -75,7 +75,7 @@ pub fn value_too_long(what: &str) -> AppError {
 /// A refusal for bounds that are not finite, negative, or out of order.
 pub fn range_invalid(what: &str) -> AppError {
     AppError::validation_refused(
-        refusal::INTERFACE_FILTER_CONDITION_RANGE_INVALID,
+        refusal::InterfaceReason::FilterConditionRangeInvalid,
         format!("filter {what} needs finite, non-negative bounds in order"),
     )
 }
@@ -118,7 +118,7 @@ pub fn rating_condition(
         .replace([' ', '_', '-'], "");
     let Some((source, scale)) = scryer_application::lists::evaluate::rating_source(&spelled) else {
         return Err(AppError::validation_refused(
-            refusal::INTERFACE_FILTER_RATING_SOURCE_UNKNOWN,
+            refusal::InterfaceReason::FilterRatingSourceUnknown,
             "filter rating condition names an unknown source".to_owned(),
         ));
     };
@@ -151,7 +151,7 @@ pub fn rating_condition(
 
 /// A text condition's value, trimmed and bounded. A blank value is refused
 /// with `blank`, the reason code of the page's filter.
-pub fn text_value(value: &str, blank: &'static str) -> Result<String, AppError> {
+pub fn text_value(value: &str, blank: refusal::InterfaceReason) -> Result<String, AppError> {
     let value = value.trim();
     if value.is_empty() {
         return Err(AppError::validation_refused(

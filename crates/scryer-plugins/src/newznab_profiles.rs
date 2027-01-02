@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
 
 use chrono::NaiveDate;
@@ -7,12 +7,12 @@ use scryer_plugin_sdk::{
     PluginNewznabAttributeValueKind, PluginNewznabCanonicalAttribute, PluginNewznabProfile,
     PluginProviderProfile,
 };
-use serde_json::{Map, Value};
 use url::Url;
+
+use scryer_codec::json::lenient::{Fields, IntegerRule, Scalar};
 
 const SUPPORTED_PROFILE_SCHEMA_VERSION: u32 = 1;
 const CUSTOM_PROFILE_ID: &str = "custom";
-const GENERIC_REQUEST_INTERVAL_MS: u64 = 2_000;
 const GENERIC_RETRY_DEFAULT_MS: u64 = 1_000;
 const GENERIC_RETRY_MAX_MS: u64 = 300_000;
 const GENERIC_PAGE_SIZE: u32 = 100;
@@ -54,11 +54,10 @@ impl<'a> NewznabProfileCatalog<'a> {
     fn resolve(
         &self,
         provider_type: &str,
-        config_json: Option<&str>,
+        config: &Fields<'_>,
     ) -> Result<PluginNewznabProfile, NewznabProfileError> {
-        let config = parse_config_json(config_json)?;
-        let configured_base_url = config_string(&config, "base_url");
-        let configured_api_path = config_string(&config, "api_path");
+        let configured_base_url = config_string(config, "base_url");
+        let configured_api_path = config_string(config, "api_path");
         let endpoint_candidates = configured_endpoint_candidates(
             configured_base_url.as_deref(),
             configured_api_path.as_deref(),
@@ -85,7 +84,7 @@ impl<'a> NewznabProfileCatalog<'a> {
             });
         }
 
-        let selected = if let Some(profile_id) = config_string(&config, "profile_id") {
+        let selected = if let Some(profile_id) = config_string(config, "profile_id") {
             let key = normalize_provider_key(&profile_id);
             if key == CUSTOM_PROFILE_ID {
                 None
@@ -115,13 +114,13 @@ impl<'a> NewznabProfileCatalog<'a> {
             matches.pop_first()
         };
 
-        self.resolve_effective(selected, &config, configured_base_url, configured_api_path)
+        self.resolve_effective(selected, config, configured_base_url, configured_api_path)
     }
 
     fn resolve_effective(
         &self,
         selected: Option<usize>,
-        config: &Map<String, Value>,
+        config: &Fields<'_>,
         configured_base_url: Option<String>,
         configured_api_path: Option<String>,
     ) -> Result<PluginNewznabProfile, NewznabProfileError> {
@@ -335,7 +334,23 @@ pub fn resolve_newznab_profile(
     provider_type: &str,
     config_json: Option<&str>,
 ) -> Result<PluginNewznabProfile, NewznabProfileError> {
-    NewznabProfileCatalog::from_descriptor(descriptor)?.resolve(provider_type, config_json)
+    let catalog = NewznabProfileCatalog::from_descriptor(descriptor)?;
+    catalog.resolve(provider_type, &parse_config_json(config_json)?)
+}
+
+/// [`resolve_newznab_profile`] for settings the host already holds as text.
+pub(crate) fn resolve_newznab_profile_from_entries(
+    descriptor: &IndexerDescriptor,
+    provider_type: &str,
+    entries: &HashMap<String, String>,
+) -> Result<PluginNewznabProfile, NewznabProfileError> {
+    let config = Fields::Object(
+        entries
+            .iter()
+            .map(|(key, value)| (key.as_str().into(), Scalar::Str(value.as_str().into())))
+            .collect(),
+    );
+    NewznabProfileCatalog::from_descriptor(descriptor)?.resolve(provider_type, &config)
 }
 
 pub fn resolve_newznab_profile_bytes(
@@ -344,20 +359,20 @@ pub fn resolve_newznab_profile_bytes(
     config_json: Option<&str>,
 ) -> Result<Vec<u8>, NewznabProfileError> {
     let profile = resolve_newznab_profile(descriptor, provider_type, config_json)?;
-    serde_json::to_vec(&PluginProviderProfile::Newznab(profile)).map_err(|error| {
+    scryer_codec::json::to_vec(&PluginProviderProfile::Newznab(profile)).map_err(|error| {
         NewznabProfileError::InvalidDescriptor(format!(
             "failed to serialize resolved Newznab profile: {error}"
         ))
     })
 }
 
-fn generic_profile() -> PluginNewznabProfile {
+pub(crate) fn generic_profile() -> PluginNewznabProfile {
     PluginNewznabProfile {
         profile_id: CUSTOM_PROFILE_ID.to_string(),
         canonical_base_url: String::new(),
         api_path: "/api".to_string(),
         api_key_parameter: "apikey".to_string(),
-        request_interval_ms: GENERIC_REQUEST_INTERVAL_MS,
+        request_interval_ms: scryer_nab::DEFAULT_REQUEST_INTERVAL_MS,
         hourly_limit: None,
         daily_limit: None,
         retry_default_ms: GENERIC_RETRY_DEFAULT_MS,
@@ -696,59 +711,54 @@ fn reject_credential_marker(value: &str, label: &str, profile_id: &str) -> Resul
     Ok(())
 }
 
-fn parse_config_json(raw: Option<&str>) -> Result<Map<String, Value>, NewznabProfileError> {
+fn parse_config_json(raw: Option<&str>) -> Result<Fields<'_>, NewznabProfileError> {
     let Some(raw) = raw.map(str::trim).filter(|raw| !raw.is_empty()) else {
-        return Ok(Map::new());
+        return Ok(Fields::Object(Default::default()));
     };
-    serde_json::from_str::<Value>(raw)
-        .map_err(|error| {
-            NewznabProfileError::InvalidConfig(format!("invalid Newznab config JSON: {error}"))
-        })?
-        .as_object()
-        .cloned()
-        .ok_or_else(|| {
-            NewznabProfileError::InvalidConfig("Newznab config JSON must be an object".to_string())
-        })
+    match Fields::parse(raw).map_err(|error| {
+        NewznabProfileError::InvalidConfig(format!("invalid Newznab config JSON: {error}"))
+    })? {
+        Fields::NotObject => Err(NewznabProfileError::InvalidConfig(
+            "Newznab config JSON must be an object".to_string(),
+        )),
+        config @ Fields::Object(_) => Ok(config),
+    }
 }
 
-fn config_string(config: &Map<String, Value>, key: &str) -> Option<String> {
+fn config_string(config: &Fields<'_>, key: &str) -> Option<String> {
     config
-        .get(key)
-        .and_then(Value::as_str)
+        .str(key)
         .map(str::trim)
         .filter(|value| !value.is_empty())
         .map(ToOwned::to_owned)
 }
 
 fn config_u64(
-    config: &Map<String, Value>,
+    config: &Fields<'_>,
     key: &str,
     positive: bool,
 ) -> Result<Option<u64>, NewznabProfileError> {
     let Some(value) = config.get(key) else {
         return Ok(None);
     };
-    let parsed = match value {
-        Value::Number(value) => value.as_u64(),
-        Value::String(value) => value.trim().parse::<u64>().ok(),
-        _ => None,
-    }
-    .filter(|value| !positive || *value > 0)
-    .ok_or_else(|| {
-        let requirement = if positive {
-            "a positive integer"
-        } else {
-            "a non-negative integer"
-        };
-        NewznabProfileError::InvalidConfig(format!(
-            "Newznab config field '{key}' must be {requirement}"
-        ))
-    })?;
+    let parsed = value
+        .unsigned(IntegerRule::NUMBER_OR_TEXT)
+        .filter(|value| !positive || *value > 0)
+        .ok_or_else(|| {
+            let requirement = if positive {
+                "a positive integer"
+            } else {
+                "a non-negative integer"
+            };
+            NewznabProfileError::InvalidConfig(format!(
+                "Newznab config field '{key}' must be {requirement}"
+            ))
+        })?;
     Ok(Some(parsed))
 }
 
 fn config_u32(
-    config: &Map<String, Value>,
+    config: &Fields<'_>,
     key: &str,
     positive: bool,
 ) -> Result<Option<u32>, NewznabProfileError> {
@@ -853,18 +863,14 @@ mod tests {
     use std::assert_matches;
     use std::sync::OnceLock;
 
-    use scryer_application::PluginDescriptorLoader;
     use scryer_plugin_sdk::{PluginDescriptor, ProviderDescriptor};
 
     fn descriptor() -> PluginDescriptor {
         static DESCRIPTOR: OnceLock<PluginDescriptor> = OnceLock::new();
         DESCRIPTOR
             .get_or_init(|| {
-                let wasm = crate::builtins::decode_builtin_wasm(crate::builtins::NEWZNAB)
-                    .expect("materialized Newznab component");
-                let descriptor = crate::WasmPluginDescriptorLoader
-                    .load_descriptor_from_wasm_bytes(&wasm)
-                    .expect("Newznab component descriptor");
+                let descriptor = crate::loader::parse_builtin_descriptor(crate::builtins::NEWZNAB)
+                    .expect("built-in Newznab descriptor");
                 assert_eq!(descriptor.id, "newznab");
                 descriptor
             })
@@ -946,6 +952,10 @@ mod tests {
         )
         .expect("custom profile");
         assert_eq!(custom.profile_id, CUSTOM_PROFILE_ID);
+        // No interval configured and no known provider: the shared default. A
+        // known provider keeps the interval its own profile names.
+        assert_eq!(custom.request_interval_ms, 500);
+        assert_eq!(endpoint.request_interval_ms, first.request_interval_ms);
     }
 
     #[test]
@@ -966,6 +976,26 @@ mod tests {
         let resolved = resolve_newznab_profile(indexer, &indexer.provider_type, Some(&config))
             .expect("profile");
         assert_eq!(resolved.canonical_base_url, "https://proxy.example");
+        // The same settings, held as text, say the same.
+        let entries = [
+            ("profile_id", profile.profile_id.as_str()),
+            ("base_url", "https://proxy.example"),
+            ("api_path", "/nabapi"),
+            ("request_interval_ms", "750"),
+            ("page_size", "50"),
+            ("max_pages", "4"),
+            ("additional_params", "extended=0&attrs=poster"),
+        ]
+        .map(|(key, value)| (key.to_string(), value.to_string()))
+        .into();
+        assert_eq!(
+            serde_json::to_value(
+                resolve_newznab_profile_from_entries(indexer, &indexer.provider_type, &entries)
+                    .expect("profile")
+            )
+            .expect("a profile encodes"),
+            serde_json::to_value(&resolved).expect("a profile encodes")
+        );
         assert_eq!(resolved.api_path, "/nabapi");
         assert_eq!(resolved.request_interval_ms, 750);
         assert_eq!(resolved.page_size, 50);

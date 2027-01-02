@@ -1,4 +1,4 @@
-//! Provider adapters for media-server watch signals (RFC 137 section 7.3).
+//! Provider adapters for media-server watch signals.
 //!
 //! One [`MediaServerSignalSource`] implementation that dispatches on the
 //! connection's provider: Jellyfin, Emby, and Plex. [`MediaServerSignalSource::open`]
@@ -111,8 +111,10 @@
 //!
 //! An item without an id, or a played-set item with a type that is neither a
 //! movie nor an episode, makes the read incomplete, as
-//! `WATCH_SYNC_ITEMS_UNREADABLE`; so does a history row with no account, no
-//! item or no type, and an item whose metadata cannot be read.
+//! `WATCH_SYNC_ITEMS_UNREADABLE`; so does a history row with no account or
+//! no type, and an item whose metadata cannot be read. A movie or episode
+//! history row with no item is a play of something since deleted, and is
+//! dropped like any other play whose item has left the library.
 //! `WATCH_SYNC_FILTER_NOT_HONOURED` is kept for a listing whose filter was
 //! visibly ignored: an unplayed row in a watched-set listing, or a filtered
 //! history row naming another account or item. Publishing a partial history
@@ -126,8 +128,6 @@ use std::time::Duration;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use futures_util::{StreamExt, TryStreamExt};
-use quick_xml::Reader;
-use quick_xml::XmlVersion;
 use quick_xml::events::Event;
 use reqwest::StatusCode;
 use scryer_application::media_server_signals::reasons;
@@ -136,9 +136,16 @@ use scryer_application::{
     ProviderAudiencePlay, ProviderItemPlay, ProviderItemRecheck, ProviderPlayedItem,
     SignalReadFailure,
 };
+use scryer_codec::json::lenient::{
+    Array, Entries, Flag, Id, IntegerOrString, Keyed, List, Object, OptionalObject, StringOrNumber,
+    Text, UnsignedOrString,
+};
+use scryer_codec::lenient_object;
+use scryer_codec::xml;
 use scryer_domain::{MediaServerConnection, MediaServerProvider, MediaServerSignalKind};
-use scryer_outbound_http::{generic_reqwest_client, read_body_bounded};
-use serde_json::Value;
+use scryer_outbound_http::{generic_reqwest_client, read_json, read_text};
+use serde::Deserialize;
+use serde::de::{self, DeserializeOwned, Deserializer, MapAccess, SeqAccess, Visitor};
 use tokio::sync::OnceCell;
 use tracing::warn;
 use url::Url;
@@ -166,7 +173,7 @@ const LOOKUP_BATCH: usize = 100;
 /// total is reached, or, when it reports none, a page comes back short. A
 /// server that reports no total and keeps answering full pages would never
 /// end, so a listing that reaches this many pages without the server
-/// signalling its end fails as [`reasons::PAGING_NOT_HONOURED`]. At
+/// signalling its end fails as [`reasons::WatchSyncReason::PagingNotHonoured`]. At
 /// [`SIGNAL_PAGE_SIZE`] rows a page this is two million rows, far past any
 /// real watch history, so only a server that is not paging as asked meets it.
 const SIGNAL_PAGE_CEILING: usize = 4_000;
@@ -250,6 +257,223 @@ impl SignalAuth<'_> {
     }
 }
 
+lenient_object! {
+    /// One Jellyfin or Emby item, as a played, favourite, re-check or series
+    /// lookup listing returns it. Both servers send PascalCase keys today; a
+    /// key that differs only in case is still read, so a server or proxy that
+    /// camel-cases its output does not turn every item unreadable.
+    #[derive(Debug)]
+    pub(crate) struct JellyfinItem (folded) {
+        pub(crate) id: StringOrNumber = "Id",
+        pub(crate) kind: StringOrNumber = "Type",
+        pub(crate) media_type: StringOrNumber = "MediaType",
+        pub(crate) name: StringOrNumber = "Name",
+        pub(crate) path: StringOrNumber = "Path",
+        series_id: StringOrNumber = "SeriesId",
+        season_id: StringOrNumber = "SeasonId",
+        season_number: IntegerOrString = "ParentIndexNumber",
+        index_number: IntegerOrString = "IndexNumber",
+        provider_ids: Entries<StringOrNumber> = "ProviderIds",
+        user_data: OptionalObject<JellyfinUserData> = "UserData",
+    }
+}
+
+lenient_object! {
+    /// An item's user data for the user the listing was read as.
+    #[derive(Debug)]
+    pub(crate) struct JellyfinUserData (folded) {
+        played: Flag = "Played",
+        play_count: IntegerOrString = "PlayCount",
+        last_played_date: StringOrNumber = "LastPlayedDate",
+        is_favorite: Flag = "IsFavorite",
+    }
+}
+
+lenient_object! {
+    /// A page of `/Users/{userId}/Items`.
+    struct JellyfinItemsPage (folded) {
+        start_index: IntegerOrString = "StartIndex",
+        items: Array<Object<JellyfinItem>> = "Items",
+        total_record_count: IntegerOrString = "TotalRecordCount",
+    }
+}
+
+impl JellyfinItemsPage {
+    /// The page's items, or `None` when it sent none as an array.
+    fn into_items(self) -> Option<Vec<Object<JellyfinItem>>> {
+        self.items.into_value().and_then(Array::into_items)
+    }
+}
+
+/// `GET /Users`: an array of users, or an object wrapping them in `Items`.
+/// `None` for any other answer.
+#[derive(Default)]
+struct JellyfinUserList(Option<Vec<Object<JellyfinItem>>>);
+
+impl<'de> Deserialize<'de> for JellyfinUserList {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct UserListVisitor;
+        impl<'de> Visitor<'de> for UserListVisitor {
+            type Value = JellyfinUserList;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("any JSON value")
+            }
+
+            fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
+                List::<Object<JellyfinItem>>::deserialize(de::value::SeqAccessDeserializer::new(
+                    seq,
+                ))
+                .map(|users| JellyfinUserList(Some(users.into_inner())))
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
+                JellyfinItemsPage::deserialize(de::value::MapAccessDeserializer::new(map))
+                    .map(|page| JellyfinUserList(page.into_items()))
+            }
+
+            fn visit_bool<E: de::Error>(self, _: bool) -> Result<Self::Value, E> {
+                Ok(JellyfinUserList(None))
+            }
+
+            fn visit_i64<E: de::Error>(self, _: i64) -> Result<Self::Value, E> {
+                Ok(JellyfinUserList(None))
+            }
+
+            fn visit_u64<E: de::Error>(self, _: u64) -> Result<Self::Value, E> {
+                Ok(JellyfinUserList(None))
+            }
+
+            fn visit_f64<E: de::Error>(self, _: f64) -> Result<Self::Value, E> {
+                Ok(JellyfinUserList(None))
+            }
+
+            fn visit_str<E: de::Error>(self, _: &str) -> Result<Self::Value, E> {
+                Ok(JellyfinUserList(None))
+            }
+
+            fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
+                Ok(JellyfinUserList(None))
+            }
+
+            fn visit_none<E: de::Error>(self) -> Result<Self::Value, E> {
+                Ok(JellyfinUserList(None))
+            }
+
+            fn visit_some<D: Deserializer<'de>>(
+                self,
+                deserializer: D,
+            ) -> Result<Self::Value, D::Error> {
+                deserializer.deserialize_any(self)
+            }
+        }
+        deserializer.deserialize_any(UserListVisitor)
+    }
+}
+
+lenient_object! {
+    /// One Plex item, as a library listing, metadata read, history page or
+    /// session list returns it.
+    #[derive(Debug)]
+    pub(crate) struct PlexItem (exact) {
+        rating_key: Id = "ratingKey",
+        pub(crate) kind: Text = "type",
+        pub(crate) title: StringOrNumber = "title",
+        view_count: IntegerOrString = "viewCount",
+        last_viewed_at: IntegerOrString = "lastViewedAt",
+        grandparent_rating_key: Id = "grandparentRatingKey",
+        parent_index: IntegerOrString = "parentIndex",
+        index: IntegerOrString = "index",
+        guids: List<Object<PlexGuid>> = "Guid",
+        guid: Text = "guid",
+        media: List<Object<PlexMedia>> = "Media",
+        account_id: Id = "accountID",
+        viewed_at: StringOrNumber = "viewedAt",
+        pub(crate) user: Object<PlexUser> = "User",
+    }
+}
+
+lenient_object! {
+    #[derive(Debug)]
+    struct PlexGuid (exact) {
+        id: Text = "id",
+    }
+}
+
+lenient_object! {
+    #[derive(Debug)]
+    struct PlexMedia (exact) {
+        parts: List<Object<PlexPart>> = "Part",
+    }
+}
+
+lenient_object! {
+    #[derive(Debug)]
+    struct PlexPart (exact) {
+        file: Text = "file",
+    }
+}
+
+lenient_object! {
+    /// The account a Plex session or history row names.
+    #[derive(Debug)]
+    pub(crate) struct PlexUser (exact) {
+        pub(crate) id: Id = "id",
+    }
+}
+
+lenient_object! {
+    /// A library section, as `/library/sections` lists it.
+    struct PlexDirectory (exact) {
+        kind: Text = "type",
+        key: Id = "key",
+    }
+}
+
+lenient_object! {
+    /// The `MediaContainer` every Plex answer is wrapped in.
+    pub(crate) struct PlexContainer (exact) {
+        total_size: IntegerOrString = "totalSize",
+        offset: IntegerOrString = "offset",
+        pub(crate) size: UnsignedOrString = "size",
+        pub(crate) metadata: Array<Object<PlexItem>> = "Metadata",
+        directories: List<Object<PlexDirectory>> = "Directory",
+    }
+}
+
+lenient_object! {
+    /// A Plex answer: its `MediaContainer`, when it is an object.
+    pub(crate) struct PlexAnswer (exact) {
+        pub(crate) container: OptionalObject<PlexContainer> = "MediaContainer",
+    }
+}
+
+lenient_object! {
+    /// plex.tv's `users/account.json`.
+    pub(crate) struct PlexAccountAnswer (exact) {
+        pub(crate) user: OptionalObject<PlexAccount> = "user",
+    }
+}
+
+lenient_object! {
+    pub(crate) struct PlexAccount (exact) {
+        pub(crate) id: Id = "id",
+        pub(crate) uuid: Id = "uuid",
+    }
+}
+
+impl PlexItem {
+    /// The item's rating key, trimmed and non-empty.
+    pub(crate) fn rating_key_text(&self) -> Option<String> {
+        plex_id(&self.rating_key)
+    }
+}
+
+/// Rows of a decoded listing, unwrapped from their lenient object.
+fn unwrap_rows<T>(rows: Vec<Object<T>>) -> Vec<T> {
+    rows.into_iter().map(Object::into_inner).collect()
+}
+
 /// One Plex page request: where to start and how many to take, sent as the
 /// container headers rather than query parameters.
 #[derive(Clone, Copy)]
@@ -294,7 +518,7 @@ impl PlexPager {
         &mut self,
         source: &HttpMediaServerSignalSource,
         auth: SignalAuth<'_>,
-    ) -> ReadResult<Option<Vec<Value>>> {
+    ) -> ReadResult<Option<Vec<PlexItem>>> {
         if self.done {
             return Ok(None);
         }
@@ -302,20 +526,22 @@ impl PlexPager {
             start: self.start,
             size: SIGNAL_PAGE_SIZE,
         };
-        let body = source
+        let body: Object<PlexAnswer> = source
             .fetch_json(self.url.clone(), auth, Some(page))
             .await?;
-        let container = plex_container(&body)?;
-        let total = container.get("totalSize").and_then(integer_field);
-        let entries = match container.get("Metadata") {
-            None => Vec::new(),
-            Some(value) => value.as_array().cloned().ok_or_else(unreadable_listing)?,
+        let container = plex_container(body.into_inner())?;
+        let total = container.total_size.get();
+        let entries = match container.metadata {
+            Array::Absent => Vec::new(),
+            Array::Items(entries) => unwrap_rows(entries),
+            // Sent, but not as an array, is not an empty page.
+            Array::Other => return Err(unreadable_listing()),
         };
         let page_len = entries.len();
         // A server that answers a later page from the top again would
         // otherwise loop or duplicate; neither is a complete read. Without an
         // offset there is no telling, unless this page is the whole listing.
-        match container.get("offset").and_then(integer_field) {
+        match container.offset.get() {
             Some(offset) if offset != self.start as i64 => return Err(paging_not_honoured()),
             None if self.offset_required && total.is_some_and(|total| total > page_len as i64) => {
                 return Err(paging_not_honoured());
@@ -347,7 +573,7 @@ fn another_page_remains(read: usize, page_len: usize, total: Option<i64>) -> Rea
         Some(total) if (read as i64) < total => {
             if page_len == 0 {
                 Err(SignalReadFailure::new(
-                    reasons::PAGING_NOT_HONOURED,
+                    reasons::WatchSyncReason::PagingNotHonoured,
                     "incomplete played history: the server stopped before its reported total",
                 ))
             } else {
@@ -378,11 +604,11 @@ fn past_reported_total(read: usize, first_total: Option<i64>) -> bool {
 /// already seen was answered from elsewhere, and fails too. Hashed, so a long
 /// history's placement costs eight bytes a row; a collision can only skip a
 /// row, which the distinct count then fails as paging, never invent a play.
-fn plex_play_fingerprint(entry: &Value) -> u64 {
+fn plex_play_fingerprint(entry: &PlexItem) -> u64 {
     let mut hasher = DefaultHasher::new();
-    for key in ["ratingKey", "viewedAt", "accountID"] {
-        entry.get(key).and_then(scalar_string).hash(&mut hasher);
-    }
+    plex_id(&entry.rating_key).hash(&mut hasher);
+    scalar_string(&entry.viewed_at).hash(&mut hasher);
+    plex_id(&entry.account_id).hash(&mut hasher);
     hasher.finish()
 }
 
@@ -398,27 +624,30 @@ fn history_read_short_of_total(distinct: usize, last_total: Option<i64>) -> bool
 /// signalling its end.
 fn page_ceiling_reached() -> SignalReadFailure {
     SignalReadFailure::new(
-        reasons::PAGING_NOT_HONOURED,
+        reasons::WatchSyncReason::PagingNotHonoured,
         "incomplete played history: the server never signalled the end of the listing",
     )
 }
 
 fn unreadable_items() -> SignalReadFailure {
     SignalReadFailure::new(
-        reasons::ITEMS_UNREADABLE,
+        reasons::WatchSyncReason::ItemsUnreadable,
         "incomplete played history: unreadable items",
     )
 }
 
 fn paging_not_honoured() -> SignalReadFailure {
     SignalReadFailure::new(
-        reasons::PAGING_NOT_HONOURED,
+        reasons::WatchSyncReason::PagingNotHonoured,
         "incomplete played history: paging was not honoured",
     )
 }
 
 fn unreadable_listing() -> SignalReadFailure {
-    SignalReadFailure::new(reasons::RESPONSE_UNREADABLE, "unreadable played history")
+    SignalReadFailure::new(
+        reasons::WatchSyncReason::ResponseUnreadable,
+        "unreadable played history",
+    )
 }
 
 #[derive(Clone)]
@@ -469,13 +698,14 @@ impl HttpMediaServerSignalSource {
         self
     }
 
-    /// One authenticated read, with the provider's own credential header.
-    async fn fetch_json(
+    /// One authenticated read, with the provider's own credential header,
+    /// decoded straight into `T`.
+    async fn fetch_json<T: DeserializeOwned + Send + 'static>(
         &self,
         url: Url,
         auth: SignalAuth<'_>,
         page: Option<PlexPage>,
-    ) -> ReadResult<Value> {
+    ) -> ReadResult<T> {
         self.request_json(url, auth, page)
             .await
             .map_err(FetchFailure::into_failure)
@@ -483,12 +713,12 @@ impl HttpMediaServerSignalSource {
 
     /// [`Self::fetch_json`] with the failure still typed, for the one caller
     /// that treats "not found" differently from every other refusal.
-    async fn request_json(
+    async fn request_json<T: DeserializeOwned + Send + 'static>(
         &self,
         url: Url,
         auth: SignalAuth<'_>,
         page: Option<PlexPage>,
-    ) -> Result<Value, FetchFailure> {
+    ) -> Result<T, FetchFailure> {
         let mut request = auth
             .apply(self.client.get(url))
             .header("Accept", "application/json")
@@ -506,10 +736,9 @@ impl HttpMediaServerSignalSource {
         if !status.is_success() {
             return Err(FetchFailure::Status(status));
         }
-        let body = read_body_bounded(response, self.response_byte_limit)
+        read_json::<T>(response, self.response_byte_limit)
             .await
-            .map_err(|_| FetchFailure::Unreadable)?;
-        serde_json::from_slice::<Value>(&body).map_err(|_| FetchFailure::Unreadable)
+            .map_err(|_| FetchFailure::Unreadable)
     }
 
     // ── Jellyfin and Emby ───────────────────────────────────────────────────
@@ -535,20 +764,16 @@ impl HttpMediaServerSignalSource {
 
         loop {
             let url = user_items_url(base, external_user_id, start_index, fields, listing)?;
-            let body = self.fetch_json(url, auth, None).await?;
+            let body: Object<JellyfinItemsPage> = self.fetch_json(url, auth, None).await?;
+            let body = body.into_inner();
             // Jellyfin echoes the page's start; a server that answers from
             // elsewhere is not paging as asked. Emby does not echo it.
-            if field(&body, "StartIndex")
-                .and_then(integer_field)
-                .is_some_and(|echoed| echoed != start_index as i64)
-            {
+            if keyed_integer(&body.start_index).is_some_and(|echoed| echoed != start_index as i64) {
                 return Err(paging_not_honoured());
             }
-            let page = field(&body, "Items")
-                .and_then(Value::as_array)
-                .cloned()
-                .ok_or_else(unreadable_listing)?;
-            let total = field(&body, "TotalRecordCount").and_then(integer_field);
+            let total = keyed_integer(&body.total_record_count);
+            let page = body.into_items().ok_or_else(unreadable_listing)?;
+            let page_len = page.len();
 
             let (mut normalized, page_skipped) = match listing {
                 UserItemListing::Played => normalize_jellyfin_items(&page),
@@ -566,12 +791,12 @@ impl HttpMediaServerSignalSource {
             }
             items.append(&mut normalized);
 
-            start_index += page.len();
+            start_index += page_len;
             first_total = first_total.or(total);
             if past_reported_total(start_index, first_total) {
                 return Err(paging_not_honoured());
             }
-            if !another_page_remains(start_index, page.len(), total)? {
+            if !another_page_remains(start_index, page_len, total)? {
                 break;
             }
             pages += 1;
@@ -600,7 +825,7 @@ impl HttpMediaServerSignalSource {
         // favourites stay as they were.
         if !resolved && listing == UserItemListing::Favorites {
             return Err(SignalReadFailure::new(
-                reasons::RESPONSE_UNREADABLE,
+                reasons::WatchSyncReason::ResponseUnreadable,
                 "the series of favourite seasons or episodes could not be looked up",
             ));
         }
@@ -635,15 +860,15 @@ impl HttpMediaServerSignalSource {
                     return false;
                 }
             };
-            match self.fetch_json(url, auth, None).await {
+            match self
+                .fetch_json::<Object<JellyfinItemsPage>>(url, auth, None)
+                .await
+            {
                 Ok(body) => {
                     let mut matched = 0_usize;
-                    for entry in field(&body, "Items")
-                        .and_then(Value::as_array)
-                        .cloned()
-                        .unwrap_or_default()
-                    {
-                        let Some(id) = string_field(&entry, "Id") else {
+                    for entry in body.into_inner().into_items().unwrap_or_default() {
+                        let entry = entry.into_inner();
+                        let Some(id) = keyed_string(&entry.id) else {
                             continue;
                         };
                         if chunk.contains(&id) {
@@ -696,7 +921,10 @@ impl HttpMediaServerSignalSource {
             .map(str::trim)
             .filter(|id| !id.is_empty())
             .ok_or_else(|| {
-                SignalReadFailure::new(reasons::PLEX_SERVER_NOT_SELECTED, "no Plex server selected")
+                SignalReadFailure::new(
+                    reasons::WatchSyncReason::PlexServerNotSelected,
+                    "no Plex server selected",
+                )
             })?;
         discover_plex_server_base_url(
             &self.client,
@@ -708,17 +936,18 @@ impl HttpMediaServerSignalSource {
         .await
         .map_err(|failure| match failure {
             PlexServerDiscoveryFailure::Transport(error) => SignalReadFailure::new(
-                reasons::REQUEST_FAILED,
+                reasons::WatchSyncReason::RequestFailed,
                 format!("Plex server lookup: {}", transport_reason(&error)),
             ),
             PlexServerDiscoveryFailure::Status(status) => {
                 FetchFailure::Status(status).into_failure()
             }
-            PlexServerDiscoveryFailure::Unreadable(_) => {
-                SignalReadFailure::new(reasons::RESPONSE_UNREADABLE, "unreadable Plex server list")
-            }
+            PlexServerDiscoveryFailure::Unreadable(_) => SignalReadFailure::new(
+                reasons::WatchSyncReason::ResponseUnreadable,
+                "unreadable Plex server list",
+            ),
             PlexServerDiscoveryFailure::NoServerUri => SignalReadFailure::new(
-                reasons::PLEX_SERVER_UNREACHABLE,
+                reasons::WatchSyncReason::PlexServerUnreachable,
                 "the selected Plex server has no reachable address",
             ),
         })
@@ -731,16 +960,17 @@ impl HttpMediaServerSignalSource {
             .plex_service_url
             .join("users/account.json")
             .map_err(|_| unreadable_listing())?;
-        let body = self.fetch_json(url, SignalAuth::Plex(token), None).await?;
-        let ids = body.get("user").map_or_default(|user| {
-            ["id", "uuid"]
+        let body: Object<PlexAccountAnswer> =
+            self.fetch_json(url, SignalAuth::Plex(token), None).await?;
+        let ids = body.into_inner().user.into_inner().map_or_default(|user| {
+            [&user.id, &user.uuid]
                 .into_iter()
-                .filter_map(|key| user.get(key).and_then(scalar_string))
+                .filter_map(plex_id)
                 .collect::<Vec<_>>()
         });
         if ids.is_empty() {
             return Err(SignalReadFailure::new(
-                reasons::RESPONSE_UNREADABLE,
+                reasons::WatchSyncReason::ResponseUnreadable,
                 "unreadable Plex account",
             ));
         }
@@ -771,10 +1001,10 @@ impl HttpMediaServerSignalSource {
         if !response.status().is_success() {
             return Err(FetchFailure::Status(response.status()));
         }
-        let body = read_body_bounded(response, self.response_byte_limit)
+        let body = read_text(response, self.response_byte_limit)
             .await
             .map_err(|_| FetchFailure::Unreadable)?;
-        shared_server_tokens(&String::from_utf8_lossy(&body)).ok_or(FetchFailure::Unreadable)
+        shared_server_tokens(&body).ok_or(FetchFailure::Unreadable)
     }
 
     /// One account's played set, straight from the movie and show libraries,
@@ -785,14 +1015,12 @@ impl HttpMediaServerSignalSource {
         base: &Url,
         auth: SignalAuth<'_>,
     ) -> ReadResult<Vec<ProviderPlayedItem>> {
-        let sections = self
+        let sections: Object<PlexAnswer> = self
             .fetch_json(plex_url(base, "library/sections")?, auth, None)
             .await?;
-        let directories = plex_container(&sections)?
-            .get("Directory")
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default();
+        let directories = plex_container(sections.into_inner())?
+            .directories
+            .into_inner();
 
         let mut items = Vec::new();
         let mut seen: BTreeSet<String> = BTreeSet::new();
@@ -800,16 +1028,17 @@ impl HttpMediaServerSignalSource {
         let mut skipped = 0_usize;
         let mut unplayed = 0_usize;
         for directory in directories {
-            let plex_type = match directory.get("type").and_then(Value::as_str) {
+            let directory = directory.into_inner();
+            let plex_type = match directory.kind.as_deref() {
                 Some("movie") => PLEX_TYPE_MOVIE,
                 Some("show") => PLEX_TYPE_EPISODE,
                 _ => continue,
             };
-            let Some(key) = directory.get("key").and_then(scalar_string) else {
+            let Some(key) = plex_id(&directory.key) else {
                 // A movie or show library Scryer cannot address is a library
                 // whose plays would silently go missing.
                 return Err(SignalReadFailure::new(
-                    reasons::RESPONSE_UNREADABLE,
+                    reasons::WatchSyncReason::ResponseUnreadable,
                     "incomplete played history: unreadable library",
                 ));
             };
@@ -845,7 +1074,7 @@ impl HttpMediaServerSignalSource {
                 unplayed, "the Plex watched-set listing returned unwatched items"
             );
             return Err(SignalReadFailure::new(
-                reasons::FILTER_NOT_HONOURED,
+                reasons::WatchSyncReason::FilterNotHonoured,
                 "incomplete played history: the watched filter was not applied",
             ));
         }
@@ -890,9 +1119,11 @@ impl HttpMediaServerSignalSource {
     /// [`plex_play_fingerprint`] for how a repeated row is placed.
     ///
     /// Items are looked up page by page as they first appear, so only the
-    /// distinct items are held, never the rows. A row that names no item or
-    /// no type, or no account on an unfiltered read, cannot be credited and
-    /// fails the read as `WATCH_SYNC_ITEMS_UNREADABLE`. On a read filtered to
+    /// distinct items are held, never the rows. A row that names no type, or
+    /// no account on an unfiltered read, cannot be credited and fails the
+    /// read as `WATCH_SYNC_ITEMS_UNREADABLE`. A movie or episode row that
+    /// names no item is a play of an item since deleted, and is dropped with
+    /// the plays whose item lookup finds nothing. On a read filtered to
     /// one account, a row naming no account or another one shows the filter
     /// did not hold, and fails as `WATCH_SYNC_FILTER_NOT_HONOURED`.
     async fn fetch_plex_history_plays(
@@ -919,6 +1150,9 @@ impl HttpMediaServerSignalSource {
         // never reads `offset`, so a repeated play, not an `offset` echo,
         // places a history page.
         let mut seen_plays: HashSet<u64> = HashSet::new();
+        // Plays of items no longer in the library, whether history already
+        // names no item for them or the item lookup finds none.
+        let mut gone = 0_usize;
         let mut pager = PlexPager::new(url, false);
         while let Some(entries) = pager.next_page(self, auth).await? {
             // The owner's token can read every account's history, so a server
@@ -928,19 +1162,16 @@ impl HttpMediaServerSignalSource {
             // account cannot show the filter held, so it fails the same way.
             if let Some(account_id) = account
                 && entries.iter().any(|entry| {
-                    entry
-                        .get("accountID")
-                        .and_then(scalar_string)
-                        .is_none_or(|row_account| row_account != account_id)
+                    plex_id(&entry.account_id).is_none_or(|row_account| row_account != account_id)
                 })
             {
                 return Err(SignalReadFailure::new(
-                    reasons::FILTER_NOT_HONOURED,
+                    reasons::WatchSyncReason::FilterNotHonoured,
                     "incomplete played history: the account filter was not applied",
                 ));
             }
             let page_len = entries.len();
-            let entries: Vec<Value> = entries
+            let entries: Vec<PlexItem> = entries
                 .into_iter()
                 .filter(|entry| seen_plays.insert(plex_play_fingerprint(entry)))
                 .collect();
@@ -949,24 +1180,21 @@ impl HttpMediaServerSignalSource {
                 // elsewhere, not shifted by a play that came or went.
                 return Err(paging_not_honoured());
             }
-            let skipped = fold_plex_history_into(&entries, &mut plays, owner_id);
-            if skipped > 0 {
+            let fold = fold_plex_history_into(&entries, &mut plays, owner_id);
+            if fold.unreadable > 0 {
                 warn!(
                     connection_id = connection.id.as_str(),
-                    skipped, "skipped unreadable Plex history entries"
+                    skipped = fold.unreadable,
+                    "skipped unreadable Plex history entries"
                 );
                 return Err(unreadable_items());
             }
+            gone += fold.gone;
 
             let new_keys = entries
                 .iter()
-                .filter(|entry| {
-                    matches!(
-                        entry.get("type").and_then(Value::as_str),
-                        Some("movie" | "episode")
-                    )
-                })
-                .filter_map(|entry| entry.get("ratingKey").and_then(scalar_string))
+                .filter(|entry| matches!(entry.kind.as_deref(), Some("movie" | "episode")))
+                .filter_map(|entry| plex_id(&entry.rating_key))
                 .filter(|key| looked_up.insert(key.clone()))
                 .collect::<Vec<_>>();
             for chunk in new_keys.chunks(LOOKUP_BATCH) {
@@ -994,7 +1222,6 @@ impl HttpMediaServerSignalSource {
         }
 
         let mut items = Vec::with_capacity(plays.len());
-        let mut gone = 0_usize;
         for ((account_id, rating_key), play) in plays {
             let Some(item) = described.get(&rating_key) else {
                 gone += 1;
@@ -1027,7 +1254,7 @@ impl HttpMediaServerSignalSource {
         url: Url,
         auth: SignalAuth<'_>,
         offset_required: bool,
-        mut consume: impl FnMut(Vec<Value>) -> ReadResult<()>,
+        mut consume: impl FnMut(Vec<PlexItem>) -> ReadResult<()>,
     ) -> ReadResult<Option<i64>> {
         let mut pager = PlexPager::new(url, offset_required);
         while let Some(entries) = pager.next_page(self, auth).await? {
@@ -1045,7 +1272,7 @@ impl HttpMediaServerSignalSource {
         base: &Url,
         auth: SignalAuth<'_>,
         keys: &[String],
-    ) -> ReadResult<Vec<Value>> {
+    ) -> ReadResult<Vec<PlexItem>> {
         match self.plex_metadata_typed(base, auth, keys).await {
             Ok(entries) => Ok(entries),
             Err(MetadataFailure::Read(failure)) => Err(failure),
@@ -1061,21 +1288,24 @@ impl HttpMediaServerSignalSource {
         base: &Url,
         auth: SignalAuth<'_>,
         keys: &[String],
-    ) -> Result<Vec<Value>, MetadataFailure> {
+    ) -> Result<Vec<PlexItem>, MetadataFailure> {
         if keys.is_empty() {
             return Ok(Vec::new());
         }
         match self
-            .request_json(plex_metadata_url(base, keys)?, auth, None)
+            .request_json::<Object<PlexAnswer>>(plex_metadata_url(base, keys)?, auth, None)
             .await
         {
-            Ok(body) => Ok(plex_metadata_entries(&body)?),
+            Ok(body) => Ok(plex_metadata_entries(body)?),
             Err(FetchFailure::Status(StatusCode::NOT_FOUND)) if keys.len() > 1 => {
                 let mut entries = Vec::new();
                 for key in keys {
                     let url = plex_metadata_url(base, std::slice::from_ref(key))?;
-                    match self.request_json(url, auth, None).await {
-                        Ok(body) => entries.extend(plex_metadata_entries(&body)?),
+                    match self
+                        .request_json::<Object<PlexAnswer>>(url, auth, None)
+                        .await
+                    {
+                        Ok(body) => entries.extend(plex_metadata_entries(body)?),
                         Err(FetchFailure::Status(StatusCode::NOT_FOUND)) => {}
                         Err(failure) => return Err(MetadataFailure::Fetch(failure)),
                     }
@@ -1112,7 +1342,7 @@ impl HttpMediaServerSignalSource {
                 let item = normalize_plex_item(entry).ok_or_else(unreadable_items)?;
                 if !chunk.contains(&item.provider_item_id) {
                     return Err(SignalReadFailure::new(
-                        reasons::FILTER_NOT_HONOURED,
+                        reasons::WatchSyncReason::FilterNotHonoured,
                         "item re-check: the server answered for an item not asked about",
                     ));
                 }
@@ -1149,7 +1379,7 @@ impl HttpMediaServerSignalSource {
         let last_total = self
             .for_each_plex_page(url, auth, false, |entries| {
                 let page_len = entries.len();
-                let entries: Vec<Value> = entries
+                let entries: Vec<PlexItem> = entries
                     .into_iter()
                     .filter(|entry| seen_plays.insert(plex_play_fingerprint(entry)))
                     .collect();
@@ -1157,18 +1387,14 @@ impl HttpMediaServerSignalSource {
                     return Err(paging_not_honoured());
                 }
                 for entry in &entries {
-                    if entry
-                        .get("ratingKey")
-                        .and_then(scalar_string)
-                        .is_some_and(|row_key| row_key != rating_key)
-                    {
+                    if plex_id(&entry.rating_key).is_some_and(|row_key| row_key != rating_key) {
                         return Err(SignalReadFailure::new(
-                            reasons::FILTER_NOT_HONOURED,
+                            reasons::WatchSyncReason::FilterNotHonoured,
                             "item history: the item filter was not applied",
                         ));
                     }
-                    let account = entry.get("accountID").and_then(scalar_string);
-                    let viewed_at = entry.get("viewedAt").and_then(epoch_timestamp);
+                    let account = plex_id(&entry.account_id);
+                    let viewed_at = epoch_timestamp(scalar_integer(&entry.viewed_at));
                     let (Some(account), Some(viewed_at)) = (account, viewed_at) else {
                         return Err(unreadable_items());
                     };
@@ -1205,7 +1431,7 @@ impl HttpMediaServerSignalSource {
             match self.plex_metadata(base, auth, chunk).await {
                 Ok(entries) => {
                     for entry in entries {
-                        let Some(id) = entry.get("ratingKey").and_then(scalar_string) else {
+                        let Some(id) = plex_id(&entry.rating_key) else {
                             continue;
                         };
                         resolved.insert(id, plex_external_ids(&entry));
@@ -1233,7 +1459,10 @@ impl MediaServerSignalSource for HttpMediaServerSignalSource {
             .map(str::trim)
             .filter(|key| !key.is_empty())
             .ok_or_else(|| {
-                SignalReadFailure::new(reasons::CREDENTIAL_MISSING, "no credential stored")
+                SignalReadFailure::new(
+                    reasons::WatchSyncReason::CredentialMissing,
+                    "no credential stored",
+                )
             })?
             .to_string();
         let base = server_base(&connection.base_url)?;
@@ -1268,7 +1497,7 @@ fn participant_id(external_user_id: &str) -> ReadResult<&str> {
     let id = external_user_id.trim();
     if id.is_empty() {
         return Err(SignalReadFailure::new(
-            reasons::PARTICIPANT_ID_MISSING,
+            reasons::WatchSyncReason::ParticipantIdMissing,
             "a media-server signal read needs a provider user id",
         ));
     }
@@ -1290,12 +1519,11 @@ impl UserItemsReader {
     async fn list_user_ids(&self) -> ReadResult<Vec<String>> {
         let (auth, _) = self.auth_and_fields();
         let url = self.base.join("Users").map_err(|_| invalid_base_url())?;
-        let body = self.source.fetch_json(url, auth, None).await?;
-        body.as_array()
-            .or_else(|| field(&body, "Items").and_then(Value::as_array))
+        let body: JellyfinUserList = self.source.fetch_json(url, auth, None).await?;
+        body.0
             .ok_or_else(unreadable_listing)?
             .iter()
-            .map(|user| string_field(user, "Id").ok_or_else(unreadable_listing))
+            .map(|user| keyed_string(&user.0.id).ok_or_else(unreadable_listing))
             .collect()
     }
 
@@ -1454,10 +1682,13 @@ impl MediaServerSignalReader for UserItemsReader {
             .collect();
         let reads = jobs.into_iter().map(|(user, chunk)| async move {
             let url = items_by_id_url(base, &user, &chunk, fields)?;
-            let entries = match source.request_json(url, auth, None).await {
-                Ok(body) => field(&body, "Items")
-                    .and_then(Value::as_array)
-                    .cloned()
+            let entries = match source
+                .request_json::<Object<JellyfinItemsPage>>(url, auth, None)
+                .await
+            {
+                Ok(body) => body
+                    .into_inner()
+                    .into_items()
                     .ok_or_else(unreadable_listing)?,
                 Err(FetchFailure::Status(StatusCode::NOT_FOUND | StatusCode::FORBIDDEN)) => {
                     return Ok::<_, SignalReadFailure>((user, None));
@@ -1466,10 +1697,11 @@ impl MediaServerSignalReader for UserItemsReader {
             };
             let mut states = Vec::with_capacity(entries.len());
             for entry in &entries {
-                let id = string_field(entry, "Id").ok_or_else(unreadable_items)?;
+                let entry = &entry.0;
+                let id = keyed_string(&entry.id).ok_or_else(unreadable_items)?;
                 if !chunk.contains(&id) {
                     return Err(SignalReadFailure::new(
-                        reasons::FILTER_NOT_HONOURED,
+                        reasons::WatchSyncReason::FilterNotHonoured,
                         "item re-check: the server answered for an item not asked about",
                     ));
                 }
@@ -1485,7 +1717,7 @@ impl MediaServerSignalReader for UserItemsReader {
             .await?;
         if !answers.is_empty() && answers.iter().all(|(_, states)| states.is_none()) {
             return Err(SignalReadFailure::new(
-                reasons::ACCESS_DENIED,
+                reasons::WatchSyncReason::AccessDenied,
                 "item re-check: every user read was refused",
             ));
         }
@@ -1507,7 +1739,7 @@ impl MediaServerSignalReader for UserItemsReader {
         for id in ids {
             if !states.keys().any(|(_, seen)| *seen == id) {
                 return Err(SignalReadFailure::new(
-                    reasons::RESPONSE_UNREADABLE,
+                    reasons::WatchSyncReason::ResponseUnreadable,
                     "the item is not on the server any more",
                 ));
             }
@@ -1569,10 +1801,13 @@ impl MediaServerSignalReader for UserItemsReader {
             .collect();
         let reads = jobs.into_iter().map(|(user, chunk)| async move {
             let url = items_by_id_url(base, &user, &chunk, fields)?;
-            let entries = match source.request_json(url, auth, None).await {
-                Ok(body) => field(&body, "Items")
-                    .and_then(Value::as_array)
-                    .cloned()
+            let entries = match source
+                .request_json::<Object<JellyfinItemsPage>>(url, auth, None)
+                .await
+            {
+                Ok(body) => body
+                    .into_inner()
+                    .into_items()
                     .ok_or_else(unreadable_listing)?,
                 // The item read this one follows already proved the
                 // credential; a participant refused here has no favourites.
@@ -1583,10 +1818,11 @@ impl MediaServerSignalReader for UserItemsReader {
             };
             let mut favourites = Vec::new();
             for entry in &entries {
-                let id = string_field(entry, "Id").ok_or_else(unreadable_items)?;
+                let entry = &entry.0;
+                let id = keyed_string(&entry.id).ok_or_else(unreadable_items)?;
                 if !chunk.contains(&id) {
                     return Err(SignalReadFailure::new(
-                        reasons::FILTER_NOT_HONOURED,
+                        reasons::WatchSyncReason::FilterNotHonoured,
                         "favourite re-check: the server answered for an item not asked about",
                     ));
                 }
@@ -1616,10 +1852,10 @@ impl MediaServerSignalReader for UserItemsReader {
 
 /// The series and season an episode answer names, in that order. A movie,
 /// or an answer that names neither, has none.
-fn item_parent_ids(entry: &Value) -> Vec<String> {
+fn item_parent_ids(entry: &JellyfinItem) -> Vec<String> {
     let mut parents = Vec::new();
-    for key in ["SeriesId", "SeasonId"] {
-        if let Some(id) = string_field(entry, key).filter(|id| !id.trim().is_empty())
+    for field in [&entry.series_id, &entry.season_id] {
+        if let Some(id) = keyed_string(field)
             && !parents.contains(&id)
         {
             parents.push(id);
@@ -1631,33 +1867,26 @@ fn item_parent_ids(entry: &Value) -> Vec<String> {
 /// One user's state from a single-item answer. The answer must be the item
 /// asked for and carry its user-data block: without it there is nothing to
 /// show the item unplayed.
-fn user_item_state(body: &Value, external_user_id: &str) -> ReadResult<ProviderItemPlay> {
-    let user_data = field(body, "UserData").filter(|data| data.is_object());
-    let Some(user_data) = user_data else {
+fn user_item_state(body: &JellyfinItem, external_user_id: &str) -> ReadResult<ProviderItemPlay> {
+    let Some(user_data) = body.user_data.get().and_then(|data| data.0.as_ref()) else {
         return Err(SignalReadFailure::new(
-            reasons::RESPONSE_UNREADABLE,
+            reasons::WatchSyncReason::ResponseUnreadable,
             "the item answer carried no user data",
         ));
     };
-    let played = field(user_data, "Played")
-        .and_then(Value::as_bool)
-        .ok_or_else(|| {
-            SignalReadFailure::new(
-                reasons::RESPONSE_UNREADABLE,
-                "the item answer did not say whether it was played",
-            )
-        })?;
+    let played = keyed_flag(&user_data.played).ok_or_else(|| {
+        SignalReadFailure::new(
+            reasons::WatchSyncReason::ResponseUnreadable,
+            "the item answer did not say whether it was played",
+        )
+    })?;
     // Read as the sweep reads it: an answer that leaves the flag out is not
     // a favourite.
-    let is_favorite = field(user_data, "IsFavorite")
-        .and_then(Value::as_bool)
-        .unwrap_or(false);
+    let is_favorite = keyed_flag(&user_data.is_favorite).unwrap_or(false);
     Ok(ProviderItemPlay {
         external_user_id: external_user_id.to_string(),
         played,
-        last_played_at: field(user_data, "LastPlayedDate")
-            .and_then(Value::as_str)
-            .and_then(parse_timestamp),
+        last_played_at: last_played_at(user_data),
         is_favorite,
     })
 }
@@ -1697,7 +1926,7 @@ impl PlexReader {
                     .filter(|id| !id.is_empty())
                     .ok_or_else(|| {
                         SignalReadFailure::new(
-                            reasons::PLEX_SERVER_NOT_SELECTED,
+                            reasons::WatchSyncReason::PlexServerNotSelected,
                             "no Plex server selected",
                         )
                     })?;
@@ -1708,7 +1937,7 @@ impl PlexReader {
                         let failure = failure.into_failure();
                         warn!(
                             connection_id = self.connection.id.as_str(),
-                            reason = failure.reason,
+                            reason = failure.reason.code(),
                             error = %failure,
                             "could not list Plex shared-server tokens; users other than the owner are not read"
                         );
@@ -1720,7 +1949,7 @@ impl PlexReader {
             Ok(tokens) => match tokens.get(account_id) {
                 Some(Some(token)) => Ok(Some(token.clone())),
                 Some(None) => Err(SignalReadFailure::new(
-                    reasons::RESPONSE_UNREADABLE,
+                    reasons::WatchSyncReason::ResponseUnreadable,
                     "plex.tv lists this user as shared with no usable server token",
                 )),
                 None => Ok(None),
@@ -1755,7 +1984,7 @@ impl MediaServerSignalReader for PlexReader {
         // history.
         if !external_user_id.bytes().all(|byte| byte.is_ascii_digit()) {
             return Err(SignalReadFailure::new(
-                reasons::PLEX_ACCOUNT_ID_INVALID,
+                reasons::WatchSyncReason::PlexAccountIdInvalid,
                 "Plex account id is not a server account id",
             ));
         }
@@ -1798,7 +2027,10 @@ impl MediaServerSignalReader for PlexReader {
         let owner_auth = SignalAuth::Plex(&self.owner_token);
         let source = &self.source;
         let owner_id = self.owner_ids.first().cloned().ok_or_else(|| {
-            SignalReadFailure::new(reasons::RESPONSE_UNREADABLE, "unreadable Plex account")
+            SignalReadFailure::new(
+                reasons::WatchSyncReason::ResponseUnreadable,
+                "unreadable Plex account",
+            )
         })?;
 
         let mut merged: BTreeMap<(String, String), ProviderPlayedItem> = BTreeMap::new();
@@ -1868,7 +2100,10 @@ impl MediaServerSignalReader for PlexReader {
         let base = &self.base;
         let owner_auth = SignalAuth::Plex(&self.owner_token);
         let owner_id = self.owner_ids.first().cloned().ok_or_else(|| {
-            SignalReadFailure::new(reasons::RESPONSE_UNREADABLE, "unreadable Plex account")
+            SignalReadFailure::new(
+                reasons::WatchSyncReason::ResponseUnreadable,
+                "unreadable Plex account",
+            )
         })?;
 
         let owner_states = source
@@ -1876,7 +2111,7 @@ impl MediaServerSignalReader for PlexReader {
             .await?;
         if keys.iter().any(|key| !owner_states.contains_key(key)) {
             return Err(SignalReadFailure::new(
-                reasons::RESPONSE_UNREADABLE,
+                reasons::WatchSyncReason::ResponseUnreadable,
                 "the item is not on the server any more",
             ));
         }
@@ -1930,7 +2165,7 @@ impl MediaServerSignalReader for PlexReader {
             }
             if !external_user_id.bytes().all(|byte| byte.is_ascii_digit()) {
                 return Err(SignalReadFailure::new(
-                    reasons::PLEX_ACCOUNT_ID_INVALID,
+                    reasons::WatchSyncReason::PlexAccountIdInvalid,
                     "Plex account id is not a server account id",
                 ));
             }
@@ -1976,8 +2211,14 @@ impl MediaServerSignalReader for PlexReader {
 /// `None` for the whole list when the body cannot be trusted as that list:
 /// unreadable XML, or a root other than `MediaContainer` (a well-formed error
 /// or login page is not "no shared users").
-fn shared_server_tokens(xml: &str) -> Option<BTreeMap<String, Option<String>>> {
-    let mut reader = Reader::from_str(xml);
+fn shared_server_tokens(body: &str) -> Option<BTreeMap<String, Option<String>>> {
+    // The read already held the body to the response limit; the reader's
+    // own limit is that same limit, so it adds only the depth bound.
+    let limits = xml::Limits {
+        max_bytes: body.len(),
+        ..xml::Limits::DEFAULT
+    };
+    let mut reader = xml::reader_bounded(body.as_bytes(), limits).ok()?;
     let mut tokens = BTreeMap::new();
     let mut saw_root = false;
     loop {
@@ -1992,13 +2233,12 @@ fn shared_server_tokens(xml: &str) -> Option<BTreeMap<String, Option<String>>> {
                 let mut user_id = None;
                 let mut access_token = None;
                 for attribute in element.attributes().flatten() {
-                    let Ok(value) = attribute.normalized_value(XmlVersion::Implicit1_0) else {
+                    let Ok(value) = xml::attr_value(&attribute) else {
                         continue;
                     };
-                    let value = value.trim().to_string();
                     match attribute.key.as_ref() {
-                        "userID" => user_id = Some(value),
-                        "accessToken" => access_token = Some(value),
+                        "userID" => user_id = Some(value.trim().to_string()),
+                        "accessToken" => access_token = Some(value.trim().to_string()),
                         _ => {}
                     }
                 }
@@ -2026,11 +2266,13 @@ fn shared_server_tokens(xml: &str) -> Option<BTreeMap<String, Option<String>>> {
 ///
 /// Returns `(items, skipped)`. Pure, so the whole contract is testable against
 /// canned payloads without an HTTP server.
-pub fn normalize_jellyfin_items(page: &[Value]) -> (Vec<ProviderPlayedItem>, usize) {
+pub(crate) fn normalize_jellyfin_items(
+    page: &[Object<JellyfinItem>],
+) -> (Vec<ProviderPlayedItem>, usize) {
     let mut items = Vec::with_capacity(page.len());
     let mut skipped = 0;
     for entry in page {
-        match normalize_jellyfin_item(entry) {
+        match normalize_jellyfin_item(&entry.0) {
             Some(item) => items.push(item),
             None => skipped += 1,
         }
@@ -2038,50 +2280,49 @@ pub fn normalize_jellyfin_items(page: &[Value]) -> (Vec<ProviderPlayedItem>, usi
     (items, skipped)
 }
 
+/// The kind a Jellyfin or Emby `Type` names, case aside.
+fn jellyfin_kind(entry: &JellyfinItem) -> Option<String> {
+    keyed_string(&entry.kind).map(|kind| kind.to_ascii_lowercase())
+}
+
 /// One Jellyfin or Emby item, or `None` when it cannot be read as a played
 /// movie or episode.
-pub fn normalize_jellyfin_item(entry: &Value) -> Option<ProviderPlayedItem> {
-    let provider_item_id = string_field(entry, "Id")?;
-    let kind = match string_field(entry, "Type")?.to_ascii_lowercase().as_str() {
+pub(crate) fn normalize_jellyfin_item(entry: &JellyfinItem) -> Option<ProviderPlayedItem> {
+    let provider_item_id = keyed_string(&entry.id)?;
+    let kind = match jellyfin_kind(entry)?.as_str() {
         "movie" => MediaServerSignalKind::Movie,
         "episode" => MediaServerSignalKind::Episode,
         _ => return None,
     };
 
-    let user_data = field(entry, "UserData");
+    let user_data = entry.user_data.get().and_then(|data| data.0.as_ref());
     // `Filters=IsPlayed` already narrowed the query, but the row records what
     // the server said rather than what the filter implied.
     let played = user_data
-        .and_then(|data| field(data, "Played"))
-        .and_then(Value::as_bool)
+        .and_then(|data| keyed_flag(&data.played))
         .unwrap_or(true);
     let play_count = user_data
-        .and_then(|data| field(data, "PlayCount"))
-        .and_then(integer_field)
+        .and_then(|data| keyed_integer(&data.play_count))
         .unwrap_or(0)
         .max(0);
-    let last_played_at = user_data
-        .and_then(|data| field(data, "LastPlayedDate"))
-        .and_then(Value::as_str)
-        .and_then(parse_timestamp);
+    let last_played_at = user_data.and_then(last_played_at);
     let is_favorite = user_data
-        .and_then(|data| field(data, "IsFavorite"))
-        .and_then(Value::as_bool)
+        .and_then(|data| keyed_flag(&data.is_favorite))
         .unwrap_or(false);
 
     Some(ProviderPlayedItem {
-        file_paths: string_field(entry, "Path").into_iter().collect(),
+        file_paths: keyed_string(&entry.path).into_iter().collect(),
         provider_item_id,
         kind,
-        name: string_field(entry, "Name"),
+        name: keyed_string(&entry.name),
         external_ids: external_ids(entry),
         // Filled in by the batched series lookup; an episode whose series never
         // resolves keeps an empty map and stays unmapped.
         series_external_ids: BTreeMap::new(),
-        series_provider_item_id: string_field(entry, "SeriesId"),
+        series_provider_item_id: keyed_string(&entry.series_id),
         // Both servers name the season "ParentIndexNumber" on an episode.
-        season_number: field(entry, "ParentIndexNumber").and_then(integer_field),
-        episode_number: field(entry, "IndexNumber").and_then(integer_field),
+        season_number: keyed_integer(&entry.season_number),
+        episode_number: keyed_integer(&entry.index_number),
         played,
         play_count,
         last_played_at,
@@ -2094,18 +2335,21 @@ pub fn normalize_jellyfin_item(entry: &Value) -> Option<ProviderPlayedItem> {
 /// Returns `(items, skipped)` like [`normalize_jellyfin_items`]. A row whose
 /// user data says it is not a favourite means the filter was ignored, and the
 /// whole read fails as `WATCH_SYNC_FILTER_NOT_HONOURED`.
-pub fn normalize_jellyfin_favorites(
-    page: &[Value],
+pub(crate) fn normalize_jellyfin_favorites(
+    page: &[Object<JellyfinItem>],
 ) -> ReadResult<(Vec<ProviderPlayedItem>, usize)> {
     let mut items = Vec::with_capacity(page.len());
     let mut skipped = 0;
     for entry in page {
-        let flagged = field(entry, "UserData")
-            .and_then(|data| field(data, "IsFavorite"))
-            .and_then(Value::as_bool);
+        let entry = &entry.0;
+        let flagged = entry
+            .user_data
+            .get()
+            .and_then(|data| data.0.as_ref())
+            .and_then(|data| keyed_flag(&data.is_favorite));
         if flagged == Some(false) {
             return Err(SignalReadFailure::new(
-                reasons::FILTER_NOT_HONOURED,
+                reasons::WatchSyncReason::FilterNotHonoured,
                 "the favourites listing returned an item that is not a favourite",
             ));
         }
@@ -2123,8 +2367,8 @@ pub fn normalize_jellyfin_favorites(
 /// A series carries its own provider ids. A season is placed by its series
 /// (`SeriesId`, resolved by the batched series lookup) and its number
 /// (`IndexNumber`). Play state comes from the played read, not from here.
-pub fn normalize_jellyfin_favorite(entry: &Value) -> Option<ProviderPlayedItem> {
-    let kind = match string_field(entry, "Type")?.to_ascii_lowercase().as_str() {
+pub(crate) fn normalize_jellyfin_favorite(entry: &JellyfinItem) -> Option<ProviderPlayedItem> {
+    let kind = match jellyfin_kind(entry)?.as_str() {
         "series" => MediaServerSignalKind::Series,
         "season" => MediaServerSignalKind::Season,
         _ => {
@@ -2134,20 +2378,20 @@ pub fn normalize_jellyfin_favorite(entry: &Value) -> Option<ProviderPlayedItem> 
             return Some(item);
         }
     };
-    let provider_item_id = string_field(entry, "Id")?;
+    let provider_item_id = keyed_string(&entry.id)?;
     let (external_ids, series_provider_item_id, season_number) = match kind {
         MediaServerSignalKind::Series => (external_ids(entry), None, None),
         _ => (
             BTreeMap::new(),
-            Some(string_field(entry, "SeriesId")?),
-            Some(field(entry, "IndexNumber").and_then(integer_field)?),
+            Some(keyed_string(&entry.series_id)?),
+            Some(keyed_integer(&entry.index_number)?),
         ),
     };
     Some(ProviderPlayedItem {
         file_paths: Vec::new(),
         provider_item_id,
         kind,
-        name: string_field(entry, "Name"),
+        name: keyed_string(&entry.name),
         external_ids,
         series_external_ids: BTreeMap::new(),
         series_provider_item_id,
@@ -2164,41 +2408,37 @@ pub fn normalize_jellyfin_favorite(entry: &Value) -> Option<ProviderPlayedItem> 
 ///
 /// Used for the owner's watched set as read, and for history items before
 /// their per-account play facts replace the owner's.
-pub fn normalize_plex_item(entry: &Value) -> Option<ProviderPlayedItem> {
-    let provider_item_id = entry.get("ratingKey").and_then(scalar_string)?;
-    let kind = match entry.get("type").and_then(Value::as_str)? {
+pub(crate) fn normalize_plex_item(entry: &PlexItem) -> Option<ProviderPlayedItem> {
+    let provider_item_id = plex_id(&entry.rating_key)?;
+    let kind = match entry.kind.as_deref()? {
         "movie" => MediaServerSignalKind::Movie,
         "episode" => MediaServerSignalKind::Episode,
         _ => return None,
     };
-    let view_count = entry.get("viewCount").and_then(integer_field);
+    let view_count = entry.view_count.get();
     let is_episode = kind == MediaServerSignalKind::Episode;
 
     Some(ProviderPlayedItem {
         provider_item_id,
         kind,
         name: entry
-            .get("title")
-            .and_then(Value::as_str)
+            .title
+            .as_str()
             .map(str::trim)
             .filter(|value| !value.is_empty())
             .map(str::to_string),
         external_ids: plex_external_ids(entry),
         series_external_ids: BTreeMap::new(),
         series_provider_item_id: is_episode
-            .then(|| entry.get("grandparentRatingKey").and_then(scalar_string))
+            .then(|| plex_id(&entry.grandparent_rating_key))
             .flatten(),
-        season_number: is_episode
-            .then(|| entry.get("parentIndex").and_then(integer_field))
-            .flatten(),
-        episode_number: is_episode
-            .then(|| entry.get("index").and_then(integer_field))
-            .flatten(),
+        season_number: is_episode.then(|| entry.parent_index.get()).flatten(),
+        episode_number: is_episode.then(|| entry.index.get()).flatten(),
         // The watched-set query asked for `viewCount > 0`; the row still
         // records what the server said, and a row with no views is unplayed.
         played: view_count.unwrap_or(0) > 0,
         play_count: view_count.unwrap_or(0).max(0),
-        last_played_at: entry.get("lastViewedAt").and_then(epoch_timestamp),
+        last_played_at: epoch_timestamp(entry.last_viewed_at.get()),
         // Plex has no favourite.
         is_favorite: false,
         file_paths: plex_file_paths(entry),
@@ -2206,15 +2446,13 @@ pub fn normalize_plex_item(entry: &Value) -> Option<ProviderPlayedItem> {
 }
 
 /// Every `Media[].Part[].file` of a Plex item: one per file of each version.
-pub(crate) fn plex_file_paths(entry: &Value) -> Vec<String> {
+pub(crate) fn plex_file_paths(entry: &PlexItem) -> Vec<String> {
     entry
-        .get("Media")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|media| media.get("Part").and_then(Value::as_array))
-        .flatten()
-        .filter_map(|part| part.get("file").and_then(Value::as_str))
+        .media
+        .0
+        .iter()
+        .flat_map(|media| media.0.parts.0.iter())
+        .filter_map(|part| part.0.file.as_deref())
         .map(str::trim)
         .filter(|file| !file.is_empty())
         .map(str::to_string)
@@ -2228,20 +2466,27 @@ struct PlexPlays {
     last_viewed_at: Option<DateTime<Utc>>,
 }
 
-/// Fold history entries into plays per (account, rating key). Returns
-/// `(plays, skipped)`.
-///
-/// An entry with no account, no rating key or no type is unreadable. An entry
-/// of a type this adapter does not record (music, photos) is not a movie or
-/// episode play at all, so it is passed over rather than counted.
+/// What folding one page of history set aside.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+struct PlexHistoryFold {
+    /// Rows that cannot be credited: no account, or no type.
+    unreadable: usize,
+    /// Movie or episode plays of an item that has left the library. Plex
+    /// names the item by `ratingKey` only while it is in the library, so a
+    /// play of a deleted item has none.
+    gone: usize,
+}
+
+/// Fold history entries into plays per (account, rating key). Returns the
+/// plays and what was set aside; see [`fold_plex_history_into`].
 #[cfg(test)]
 fn fold_plex_history(
-    entries: &[Value],
+    entries: &[PlexItem],
     owner_id: Option<&str>,
-) -> (BTreeMap<(String, String), PlexPlays>, usize) {
+) -> (BTreeMap<(String, String), PlexPlays>, PlexHistoryFold) {
     let mut plays = BTreeMap::new();
-    let skipped = fold_plex_history_into(entries, &mut plays, owner_id);
-    (plays, skipped)
+    let fold = fold_plex_history_into(entries, &mut plays, owner_id);
+    (plays, fold)
 }
 
 /// The account a history row's play belongs to. History names the server's
@@ -2256,31 +2501,38 @@ fn plex_history_account(account: String, owner_id: Option<&str>) -> String {
 }
 
 /// Fold one page of history entries into `plays`, the owner's local account
-/// read as `owner_id` (see [`plex_history_account`]). Returns how many were
-/// unreadable.
+/// read as `owner_id` (see [`plex_history_account`]).
+///
+/// An entry with no account or no type is unreadable. An entry of a type this
+/// adapter does not record (music, photos) is not a movie or episode play at
+/// all, so it is passed over rather than counted. A movie or episode play
+/// with no rating key is of an item no longer in the library: there is
+/// nothing left for it to be about, so it is counted as gone, as a play
+/// whose item lookup finds nothing is.
 fn fold_plex_history_into(
-    entries: &[Value],
+    entries: &[PlexItem],
     plays: &mut BTreeMap<(String, String), PlexPlays>,
     owner_id: Option<&str>,
-) -> usize {
-    let mut skipped = 0_usize;
+) -> PlexHistoryFold {
+    let mut fold = PlexHistoryFold::default();
     for entry in entries {
-        let (Some(account_id), Some(rating_key)) = (
-            entry.get("accountID").and_then(scalar_string),
-            entry.get("ratingKey").and_then(scalar_string),
-        ) else {
-            skipped += 1;
+        let Some(account_id) = plex_id(&entry.account_id) else {
+            fold.unreadable += 1;
             continue;
         };
-        match entry.get("type").and_then(Value::as_str) {
+        match entry.kind.as_deref() {
             Some("movie" | "episode") => {}
             Some(_) => continue,
             None => {
-                skipped += 1;
+                fold.unreadable += 1;
                 continue;
             }
         }
-        let viewed_at = entry.get("viewedAt").and_then(epoch_timestamp);
+        let Some(rating_key) = plex_id(&entry.rating_key) else {
+            fold.gone += 1;
+            continue;
+        };
+        let viewed_at = epoch_timestamp(scalar_integer(&entry.viewed_at));
         let account_id = plex_history_account(account_id, owner_id);
         let play = plays.entry((account_id, rating_key)).or_default();
         play.count += 1;
@@ -2288,17 +2540,18 @@ fn fold_plex_history_into(
             play.last_viewed_at = viewed_at;
         }
     }
-    skipped
+    fold
 }
 
 /// TMDB/TVDB/IMDb ids from a Jellyfin or Emby `ProviderIds` object, lowercased
-/// to the source names Scryer stores in `title_external_ids`.
-fn external_ids(entry: &Value) -> BTreeMap<String, String> {
+/// to the source names Scryer stores in `title_external_ids`. A source sent
+/// twice keeps the later value.
+fn external_ids(entry: &JellyfinItem) -> BTreeMap<String, String> {
     let mut ids = BTreeMap::new();
-    let Some(object) = field(entry, "ProviderIds").and_then(Value::as_object) else {
+    let Some(entries) = entry.provider_ids.get() else {
         return ids;
     };
-    for (raw_key, raw_value) in object {
+    for (raw_key, raw_value) in &entries.0 {
         let key = raw_key.trim().to_ascii_lowercase();
         let Some((_, source)) = PROVIDER_ID_KEYS
             .iter()
@@ -2306,13 +2559,11 @@ fn external_ids(entry: &Value) -> BTreeMap<String, String> {
         else {
             continue;
         };
-        let value = match raw_value {
-            Value::String(text) => text.trim().to_string(),
-            Value::Number(number) => number.to_string(),
-            _ => continue,
+        let Some(value) = raw_value.as_text().map(str::trim) else {
+            continue;
         };
         if !value.is_empty() {
-            ids.insert((*source).to_string(), value);
+            ids.insert((*source).to_string(), value.to_string());
         }
     }
     ids
@@ -2320,14 +2571,13 @@ fn external_ids(entry: &Value) -> BTreeMap<String, String> {
 
 /// TMDB/TVDB/IMDb ids from a Plex item's `Guid` list (`tmdb://…`), with the
 /// legacy agent `guid` attribute as a second source.
-fn plex_external_ids(entry: &Value) -> BTreeMap<String, String> {
+fn plex_external_ids(entry: &PlexItem) -> BTreeMap<String, String> {
     entry
-        .get("Guid")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|guid| guid.get("id").and_then(Value::as_str))
-        .chain(entry.get("guid").and_then(Value::as_str))
+        .guids
+        .0
+        .iter()
+        .filter_map(|guid| guid.0.id.as_deref())
+        .chain(entry.guid.as_deref())
         .filter_map(crate::external_identity::plex_external_id)
         .fold(BTreeMap::new(), |mut ids, id| {
             // The `Guid` list comes first and wins over the legacy attribute.
@@ -2360,42 +2610,56 @@ fn apply_series_ids(
     }
 }
 
-/// A key read exactly, then case-insensitively. Jellyfin and Emby both
-/// serialize PascalCase today, but a server or proxy that camel-cases its
-/// output must not turn every played item into an unreadable one.
-fn field<'a>(entry: &'a Value, name: &str) -> Option<&'a Value> {
-    let object = entry.as_object()?;
-    object.get(name).or_else(|| {
-        object
-            .iter()
-            .find(|(key, _)| key.eq_ignore_ascii_case(name))
-            .map(|(_, value)| value)
-    })
-}
-
-/// A JSON field that may be a number or a numeric string, as these servers'
-/// serializers have produced both.
-fn integer_field(value: &Value) -> Option<i64> {
-    value
-        .as_i64()
-        .or_else(|| value.as_f64().map(|number| number as i64))
-        .or_else(|| value.as_str()?.trim().parse::<i64>().ok())
-}
-
-fn string_field(entry: &Value, name: &str) -> Option<String> {
-    let value = field(entry, name)?.as_str()?.trim();
+/// A trimmed, non-empty string field of a Jellyfin or Emby item. A number
+/// is not read as one.
+fn keyed_string(field: &Keyed<StringOrNumber>) -> Option<String> {
+    let value = field.get()?.as_str()?.trim();
     (!value.is_empty()).then(|| value.to_string())
 }
 
-/// A non-empty string or a number, as text. Plex sends rating keys as strings
-/// and account ids as numbers, and has done each the other way round.
-fn scalar_string(value: &Value) -> Option<String> {
-    let text = match value {
-        Value::String(text) => text.trim().to_string(),
-        Value::Number(number) => number.to_string(),
-        _ => return None,
-    };
-    (!text.is_empty()).then_some(text)
+/// An integer field of a Jellyfin or Emby item, which may be a number or a
+/// numeric string, as these servers' serializers have produced both.
+fn keyed_integer(field: &Keyed<IntegerOrString>) -> Option<i64> {
+    field.get().and_then(|value| value.get())
+}
+
+fn keyed_flag(field: &Keyed<Flag>) -> Option<bool> {
+    field.get().and_then(|value| value.get())
+}
+
+/// When a Jellyfin or Emby user last played an item.
+fn last_played_at(user_data: &JellyfinUserData) -> Option<DateTime<Utc>> {
+    user_data
+        .last_played_date
+        .get()
+        .and_then(StringOrNumber::as_str)
+        .and_then(parse_timestamp)
+}
+
+/// A non-empty Plex id, string or number, as text. Plex sends rating keys as
+/// strings and account ids as numbers, and has done each the other way round.
+fn plex_id(value: &Id) -> Option<String> {
+    let text = value.as_deref()?.trim();
+    (!text.is_empty()).then(|| text.to_string())
+}
+
+/// [`plex_id`] for a field kept as a [`StringOrNumber`].
+fn scalar_string(value: &StringOrNumber) -> Option<String> {
+    let text = value.as_text()?.trim();
+    (!text.is_empty()).then(|| text.to_string())
+}
+
+/// An integer sent as a number or a numeric string: a float truncated, a
+/// number past `i64` saturated, as [`IntegerOrString`] reads one.
+fn scalar_integer(value: &StringOrNumber) -> Option<i64> {
+    match value {
+        StringOrNumber::String(text) => text.trim().parse().ok(),
+        StringOrNumber::Number(text) => text
+            .parse::<i64>()
+            .ok()
+            .or_else(|| text.parse::<f64>().ok().map(|number| number as i64)),
+        StringOrNumber::Absent | StringOrNumber::Other => None,
+    }
 }
 
 /// Jellyfin and Emby timestamps are ISO-8601, sometimes without a zone marker.
@@ -2415,8 +2679,8 @@ fn parse_timestamp(raw: &str) -> Option<DateTime<Utc>> {
 }
 
 /// Plex timestamps are Unix seconds. Zero or negative is "never", not 1970.
-fn epoch_timestamp(value: &Value) -> Option<DateTime<Utc>> {
-    let seconds = integer_field(value).filter(|seconds| *seconds > 0)?;
+fn epoch_timestamp(seconds: Option<i64>) -> Option<DateTime<Utc>> {
+    let seconds = seconds.filter(|seconds| *seconds > 0)?;
     DateTime::from_timestamp(seconds, 0)
 }
 
@@ -2434,7 +2698,7 @@ fn server_base(base_url: &str) -> ReadResult<Url> {
 
 fn invalid_base_url() -> SignalReadFailure {
     SignalReadFailure::new(
-        reasons::BASE_URL_INVALID,
+        reasons::WatchSyncReason::BaseUrlInvalid,
         "media server base URL is invalid",
     )
 }
@@ -2498,7 +2762,7 @@ fn recheck_item_ids(provider_item_ids: &[String]) -> ReadResult<Vec<String>> {
         let id = id.trim();
         if id.is_empty() {
             return Err(SignalReadFailure::new(
-                reasons::RESPONSE_UNREADABLE,
+                reasons::WatchSyncReason::ResponseUnreadable,
                 "the stored item has no id",
             ));
         }
@@ -2564,17 +2828,16 @@ fn plex_metadata_url(base: &Url, keys: &[String]) -> ReadResult<Url> {
 
 /// The `MediaContainer` every Plex answer is wrapped in. Without one the body
 /// is not a Plex answer at all, and reading it as "nothing" would be a guess.
-fn plex_container(body: &Value) -> ReadResult<&Value> {
-    body.get("MediaContainer")
-        .filter(|container| container.is_object())
-        .ok_or_else(unreadable_listing)
+fn plex_container(body: PlexAnswer) -> ReadResult<PlexContainer> {
+    body.container.into_inner().ok_or_else(unreadable_listing)
 }
 
-fn plex_metadata_entries(body: &Value) -> ReadResult<Vec<Value>> {
-    Ok(plex_container(body)?
-        .get("Metadata")
-        .and_then(Value::as_array)
-        .cloned()
+/// A metadata read's items; a `Metadata` of another shape reads as none.
+fn plex_metadata_entries(body: Object<PlexAnswer>) -> ReadResult<Vec<PlexItem>> {
+    Ok(plex_container(body.into_inner())?
+        .metadata
+        .into_items()
+        .map(unwrap_rows)
         .unwrap_or_default())
 }
 
@@ -2600,18 +2863,21 @@ impl FetchFailure {
         match self {
             Self::Status(status @ (StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN)) => {
                 SignalReadFailure::new(
-                    reasons::ACCESS_DENIED,
+                    reasons::WatchSyncReason::AccessDenied,
                     format!("status {}", status.as_u16()),
                 )
             }
             Self::Status(status) => SignalReadFailure::new(
-                reasons::REQUEST_REJECTED,
+                reasons::WatchSyncReason::RequestRejected,
                 format!("status {}", status.as_u16()),
             ),
-            Self::Transport(reason) => SignalReadFailure::new(reasons::REQUEST_FAILED, reason),
-            Self::Unreadable => {
-                SignalReadFailure::new(reasons::RESPONSE_UNREADABLE, "unreadable response")
+            Self::Transport(reason) => {
+                SignalReadFailure::new(reasons::WatchSyncReason::RequestFailed, reason)
             }
+            Self::Unreadable => SignalReadFailure::new(
+                reasons::WatchSyncReason::ResponseUnreadable,
+                "unreadable response",
+            ),
         }
     }
 }
@@ -2647,9 +2913,165 @@ fn transport_reason(error: &reqwest::Error) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
+    use serde_json::{Value, json};
     use std::assert_matches;
     use wiremock::{Request, ResponseTemplate};
+
+    fn decode<T: DeserializeOwned>(body: &serde_json::Value) -> T {
+        let bytes = serde_json::to_vec(body).expect("encode a fixture");
+        scryer_codec::json::from_slice(&bytes).expect("an item always decodes")
+    }
+
+    fn jellyfin_rows(page: &[serde_json::Value]) -> Vec<Object<JellyfinItem>> {
+        page.iter().map(decode).collect()
+    }
+
+    fn plex_rows(page: &[serde_json::Value]) -> Vec<PlexItem> {
+        page.iter()
+            .map(|entry| decode::<Object<PlexItem>>(entry).into_inner())
+            .collect()
+    }
+
+    // The normalizers over fixtures, each row decoded as a read decodes it.
+
+    fn normalize_jellyfin_item(entry: &serde_json::Value) -> Option<ProviderPlayedItem> {
+        super::normalize_jellyfin_item(&decode::<Object<JellyfinItem>>(entry).into_inner())
+    }
+
+    fn normalize_jellyfin_items(page: &[serde_json::Value]) -> (Vec<ProviderPlayedItem>, usize) {
+        super::normalize_jellyfin_items(&jellyfin_rows(page))
+    }
+
+    fn normalize_jellyfin_favorites(
+        page: &[serde_json::Value],
+    ) -> ReadResult<(Vec<ProviderPlayedItem>, usize)> {
+        super::normalize_jellyfin_favorites(&jellyfin_rows(page))
+    }
+
+    fn normalize_plex_item(entry: &serde_json::Value) -> Option<ProviderPlayedItem> {
+        super::normalize_plex_item(&decode::<Object<PlexItem>>(entry).into_inner())
+    }
+
+    fn fold_plex_history(
+        entries: &[serde_json::Value],
+        owner_id: Option<&str>,
+    ) -> (
+        BTreeMap<(String, String), PlexPlays>,
+        super::PlexHistoryFold,
+    ) {
+        super::fold_plex_history(&plex_rows(entries), owner_id)
+    }
+
+    #[test]
+    fn a_jellyfin_item_keeps_todays_loose_shapes() {
+        // Keys that differ only in case are read; the exact key wins.
+        let item = normalize_jellyfin_item(&json!({
+            "id": " m-1 ",
+            "TYPE": "Movie",
+            "type": "Series",
+            "Name": 5,
+            "providerIds": {"tmdb": 42, "Imdb": " tt1 ", "Tvdb": "", "TMDB": "43"},
+            "userdata": {"played": false, "PlayCount": "3", "LastPlayedDate": "2025-01-02T03:04:05"},
+            "ParentIndexNumber": 1.9
+        }))
+        .expect("a camel-cased movie reads");
+        assert_eq!(item.provider_item_id, "m-1");
+        assert_eq!(item.kind, MediaServerSignalKind::Movie);
+        assert_eq!(item.name, None);
+        assert_eq!(
+            item.external_ids.get("tmdb").map(String::as_str),
+            Some("43")
+        );
+        assert_eq!(
+            item.external_ids.get("imdb").map(String::as_str),
+            Some("tt1")
+        );
+        assert!(!item.external_ids.contains_key("tvdb"));
+        assert!(!item.played);
+        assert_eq!(item.play_count, 3);
+        assert!(item.last_played_at.is_some());
+        assert_eq!(item.season_number, Some(1));
+
+        // User data of another shape reads as none: played, as the filter said.
+        let item = normalize_jellyfin_item(&json!({
+            "Id": "m-2", "Type": "movie", "UserData": [], "ProviderIds": "x"
+        }))
+        .expect("reads");
+        assert!(item.played && !item.is_favorite && item.external_ids.is_empty());
+
+        // An id sent as a number is not an id; a row of another shape is none.
+        assert!(normalize_jellyfin_item(&json!({"Id": 7, "Type": "Movie"})).is_none());
+        assert!(normalize_jellyfin_item(&json!("row")).is_none());
+    }
+
+    #[test]
+    fn a_plex_item_keeps_todays_loose_shapes() {
+        let item = normalize_plex_item(&json!({
+            "ratingKey": 101,
+            "type": "episode",
+            "title": 7,
+            "viewCount": "2",
+            "lastViewedAt": 1_700_000_000.5,
+            "grandparentRatingKey": " 100 ",
+            "parentIndex": "3",
+            "index": 4,
+            "Guid": [{"id": "tvdb://777"}, "x", {"id": 5}],
+            "guid": "com.plexapp.agents.themoviedb://13595?lang=en",
+            "Media": [{"Part": [{"file": " /a.mkv "}, {"file": 1}]}, "m", {"Part": {}}]
+        }))
+        .expect("an episode reads");
+        assert_eq!(item.provider_item_id, "101");
+        assert_eq!(item.name, None);
+        assert_eq!(item.play_count, 2);
+        assert!(item.played);
+        assert_eq!(
+            item.last_played_at.map(|at| at.timestamp()),
+            Some(1_700_000_000)
+        );
+        assert_eq!(item.series_provider_item_id.as_deref(), Some("100"));
+        assert_eq!(
+            (item.season_number, item.episode_number),
+            (Some(3), Some(4))
+        );
+        assert_eq!(item.file_paths, vec!["/a.mkv".to_string()]);
+        assert_eq!(
+            item.external_ids.get("tvdb").map(String::as_str),
+            Some("777")
+        );
+
+        // A play's time sent as text or a number places it the same way.
+        let rows = plex_rows(&[
+            json!({"ratingKey": "1", "viewedAt": "5", "accountID": 2}),
+            json!({"ratingKey": 1, "viewedAt": 5, "accountID": "2"}),
+        ]);
+        assert_eq!(
+            plex_play_fingerprint(&rows[0]),
+            plex_play_fingerprint(&rows[1])
+        );
+    }
+
+    #[test]
+    fn listings_of_another_shape_are_told_apart() {
+        let page: Object<JellyfinItemsPage> = decode(&json!({"items": [{"Id": "a"}]}));
+        assert_eq!(
+            page.into_inner().into_items().map(|items| items.len()),
+            Some(1)
+        );
+        let page: Object<JellyfinItemsPage> = decode(&json!({"Items": {}}));
+        assert!(page.into_inner().into_items().is_none());
+
+        let users: JellyfinUserList = decode(&json!([{"Id": "u1"}]));
+        assert_eq!(users.0.map(|users| users.len()), Some(1));
+        let users: JellyfinUserList = decode(&json!({"Items": [{"Id": "u1"}, {"Id": "u2"}]}));
+        assert_eq!(users.0.map(|users| users.len()), Some(2));
+        let users: JellyfinUserList = decode(&json!("users"));
+        assert!(users.0.is_none());
+
+        let answer: Object<PlexAnswer> = decode(&json!({"MediaContainer": []}));
+        assert!(plex_container(answer.into_inner()).is_err());
+        let answer: Object<PlexAnswer> = decode(&json!({"MediaContainer": {"Metadata": 5}}));
+        assert_eq!(plex_metadata_entries(answer).expect("a container").len(), 0);
+    }
 
     /// Open the connection and read one participant, as a sweep does.
     #[async_trait]
@@ -2948,7 +3370,7 @@ mod tests {
             .read_played(&connection, "user-123")
             .await
             .expect_err("no credential");
-        assert_eq!(error.reason, reasons::CREDENTIAL_MISSING);
+        assert_eq!(error.reason, reasons::WatchSyncReason::CredentialMissing);
     }
 
     /// Two pages plus the batched series lookup, end to end over HTTP.
@@ -3174,7 +3596,7 @@ mod tests {
             "UserData": { "IsFavorite": false }
         })])
         .expect_err("filter not honoured");
-        assert_eq!(failure.reason, reasons::FILTER_NOT_HONOURED);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::FilterNotHonoured);
     }
 
     /// The favourites read pages its own listing and resolves the series of
@@ -3243,7 +3665,7 @@ mod tests {
             .fetch_favorite_items("user-123")
             .await
             .expect_err("an unresolved series fails the favourites read");
-        assert_eq!(failure.reason, reasons::RESPONSE_UNREADABLE);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::ResponseUnreadable);
     }
 
     /// A page the server refuses fails the participant rather than reporting a
@@ -3267,7 +3689,7 @@ mod tests {
             .read_played(&connection, "user-123")
             .await
             .expect_err("401 fails the read");
-        assert_eq!(error.reason, reasons::ACCESS_DENIED);
+        assert_eq!(error.reason, reasons::WatchSyncReason::AccessDenied);
         let message = format!("{error}");
         assert!(!message.contains("api-key"), "{message}");
         assert!(!message.contains("user-123"), "{message}");
@@ -3304,7 +3726,7 @@ mod tests {
             .read_played(&connection, "user-123")
             .await
             .expect_err("an answer past the limit fails the read");
-        assert_eq!(error.reason, reasons::RESPONSE_UNREADABLE);
+        assert_eq!(error.reason, reasons::WatchSyncReason::ResponseUnreadable);
     }
 
     /// The plex.tv share list is read within the same limit.
@@ -3524,7 +3946,7 @@ mod tests {
             .read_played(&emby_connection(server.uri()), "emby-user-1")
             .await
             .expect_err("an unreadable item makes the read incomplete");
-        assert_eq!(error.reason, reasons::ITEMS_UNREADABLE);
+        assert_eq!(error.reason, reasons::WatchSyncReason::ItemsUnreadable);
 
         // A server whose total keeps climbing ahead of every page it serves.
         let server = MockServer::start().await;
@@ -3543,7 +3965,7 @@ mod tests {
             .read_played(&emby_connection(server.uri()), "emby-user-1")
             .await
             .expect_err("a total that is never reached is not paging as asked");
-        assert_eq!(error.reason, reasons::PAGING_NOT_HONOURED);
+        assert_eq!(error.reason, reasons::WatchSyncReason::PagingNotHonoured);
 
         // A full first page, then a refused second one.
         let server = MockServer::start().await;
@@ -3568,7 +3990,7 @@ mod tests {
             .read_played(&emby_connection(server.uri()), "emby-user-1")
             .await
             .expect_err("a refused page fails the read");
-        assert_eq!(error.reason, reasons::REQUEST_REJECTED);
+        assert_eq!(error.reason, reasons::WatchSyncReason::RequestRejected);
     }
 
     // ── Plex ────────────────────────────────────────────────────────────────
@@ -3709,7 +4131,7 @@ mod tests {
 
     #[test]
     fn folds_plex_history_into_plays_per_account_and_item() {
-        let (plays, skipped) = fold_plex_history(
+        let (plays, fold) = fold_plex_history(
             &[
                 json!({ "ratingKey": "101", "type": "movie", "accountID": 2002, "viewedAt": 1_700_000_000 }),
                 json!({ "ratingKey": "101", "type": "movie", "accountID": 2002, "viewedAt": 1_700_500_000 }),
@@ -3718,15 +4140,25 @@ mod tests {
                 json!({ "ratingKey": 201, "type": "episode", "accountID": 2002, "viewedAt": "1700100000" }),
                 // Music is not a movie or episode play: passed over, not unreadable.
                 json!({ "ratingKey": "301", "type": "track", "accountID": 2002, "viewedAt": 1_700_000_000 }),
-                // No rating key, no type, and no account: all unreadable.
+                // A movie and an episode since deleted: Plex names no item.
                 json!({ "type": "movie", "accountID": 2002, "viewedAt": 1_700_000_000 }),
+                json!({ "type": "episode", "accountID": 3003, "viewedAt": 1_700_000_000 }),
+                // No type and no account: unreadable.
                 json!({ "ratingKey": "102", "accountID": 2002, "viewedAt": 1_700_000_000 }),
                 json!({ "ratingKey": "103", "type": "movie", "viewedAt": 1_700_000_000 }),
+                // No account and no item: unreadable, not gone.
+                json!({ "type": "movie", "viewedAt": 1_700_000_000 }),
             ],
             None,
         );
         let key = |account: &str, item: &str| (account.to_string(), item.to_string());
-        assert_eq!(skipped, 3);
+        assert_eq!(
+            fold,
+            PlexHistoryFold {
+                unreadable: 3,
+                gone: 2
+            }
+        );
         assert_eq!(plays.len(), 3);
         assert_eq!(
             plays.get(&key("2002", "101")),
@@ -4004,14 +4436,14 @@ mod tests {
                 .expect_err("a partial history is not a complete one")
         }
 
-        // An entry with no rating key.
+        // An entry with no type.
         let error = history_error(ResponseTemplate::new(200).set_body_json(json!({
             "MediaContainer": { "size": 1, "Metadata": [
-                { "type": "movie", "accountID": 2002, "viewedAt": 1_700_000_000 }
+                { "ratingKey": "101", "accountID": 2002, "viewedAt": 1_700_000_000 }
             ] }
         })))
         .await;
-        assert_eq!(error.reason, reasons::ITEMS_UNREADABLE);
+        assert_eq!(error.reason, reasons::WatchSyncReason::ItemsUnreadable);
 
         // A server whose total keeps climbing ahead of every page it serves.
         let error = history_error(GeneratedPages {
@@ -4023,14 +4455,14 @@ mod tests {
             growing_total: true,
         })
         .await;
-        assert_eq!(error.reason, reasons::PAGING_NOT_HONOURED);
+        assert_eq!(error.reason, reasons::WatchSyncReason::PagingNotHonoured);
 
         // A server that stops short of the total it reported.
         let error = history_error(ResponseTemplate::new(200).set_body_json(json!({
             "MediaContainer": { "size": 0, "offset": 0, "totalSize": 3, "Metadata": [] }
         })))
         .await;
-        assert_eq!(error.reason, reasons::PAGING_NOT_HONOURED);
+        assert_eq!(error.reason, reasons::WatchSyncReason::PagingNotHonoured);
 
         let full_page = Vec::from_fn(
             SIGNAL_PAGE_SIZE,
@@ -4042,17 +4474,17 @@ mod tests {
             "MediaContainer": { "size": SIGNAL_PAGE_SIZE, "offset": 0, "Metadata": full_page }
         })))
         .await;
-        assert_eq!(error.reason, reasons::PAGING_NOT_HONOURED);
+        assert_eq!(error.reason, reasons::WatchSyncReason::PagingNotHonoured);
 
         // A body that is not a Plex answer.
         let error =
             history_error(ResponseTemplate::new(200).set_body_json(json!({ "Unexpected": [] })))
                 .await;
-        assert_eq!(error.reason, reasons::RESPONSE_UNREADABLE);
+        assert_eq!(error.reason, reasons::WatchSyncReason::ResponseUnreadable);
 
         // A refused request.
         let error = history_error(ResponseTemplate::new(401)).await;
-        assert_eq!(error.reason, reasons::ACCESS_DENIED);
+        assert_eq!(error.reason, reasons::WatchSyncReason::AccessDenied);
         assert!(!format!("{error}").contains(PLEX_TOKEN), "{error}");
 
         // An unreadable item in the owner's watched set.
@@ -4079,7 +4511,7 @@ mod tests {
             .read_played(&plex_connection(server.uri()), PLEX_OWNER_ID)
             .await
             .expect_err("an unreadable library item makes the read incomplete");
-        assert_eq!(error.reason, reasons::ITEMS_UNREADABLE);
+        assert_eq!(error.reason, reasons::WatchSyncReason::ItemsUnreadable);
     }
 
     /// A shared user whose linked id is not a server account id would match
@@ -4095,7 +4527,7 @@ mod tests {
             .read_played(&plex_connection(server.uri()), "plex-other-uuid")
             .await
             .expect_err("a non-numeric account id cannot filter history");
-        assert_eq!(error.reason, reasons::PLEX_ACCOUNT_ID_INVALID);
+        assert_eq!(error.reason, reasons::WatchSyncReason::PlexAccountIdInvalid);
 
         let mut through_service = plex_connection("https://plex.tv".into());
         through_service.machine_id = None;
@@ -4103,7 +4535,10 @@ mod tests {
             .read_played(&through_service, PLEX_SHARED_ID)
             .await
             .expect_err("plex.tv names no server without a machine id");
-        assert_eq!(error.reason, reasons::PLEX_SERVER_NOT_SELECTED);
+        assert_eq!(
+            error.reason,
+            reasons::WatchSyncReason::PlexServerNotSelected
+        );
     }
 
     // ── Paging and bounds ───────────────────────────────────────────────────
@@ -4159,7 +4594,7 @@ mod tests {
             .read_played(&connection, "user-123")
             .await
             .expect_err("an empty page short of the total is not the end");
-        assert_eq!(error.reason, reasons::PAGING_NOT_HONOURED);
+        assert_eq!(error.reason, reasons::WatchSyncReason::PagingNotHonoured);
     }
 
     /// There is no ceiling on one person's history: a participant with more
@@ -4344,14 +4779,13 @@ mod tests {
         );
     }
 
-    /// A history row that names no account, or no item (as rows for removed
-    /// media can), cannot be credited, so the audience is not read rather
-    /// than read short.
+    /// A history row that names no account, or no type, cannot be credited,
+    /// so the audience is not read rather than read short.
     #[tokio::test]
     async fn plex_audience_with_an_uncreditable_history_row_is_unreadable() {
         for row in [
             json!({ "ratingKey": "101", "type": "movie", "viewedAt": 1_756_000_100 }),
-            json!({ "type": "movie", "accountID": 3003, "viewedAt": 1_756_000_100 }),
+            json!({ "ratingKey": "101", "accountID": 3003, "viewedAt": 1_756_000_100 }),
         ] {
             let server = wiremock::MockServer::start().await;
             mount_plex_audience(
@@ -4362,8 +4796,54 @@ mod tests {
             let error = read_audience(&plex_source(&server), &plex_connection(server.uri()))
                 .await
                 .expect_err("an uncreditable row fails the read");
-            assert_eq!(error.reason, reasons::ITEMS_UNREADABLE);
+            assert_eq!(error.reason, reasons::WatchSyncReason::ItemsUnreadable);
         }
+    }
+
+    /// Plays of movies and episodes since deleted carry no rating key. They
+    /// are dropped, and every other play is still read: the oldest page of a
+    /// long-lived server is full of them.
+    #[tokio::test]
+    async fn plex_audience_drops_plays_of_deleted_items_and_reads_the_rest() {
+        let server = wiremock::MockServer::start().await;
+        mount_plex_audience(
+            &server,
+            json!({ "MediaContainer": { "size": 5, "offset": 0, "totalSize": 5, "Metadata": [
+                { "type": "movie", "accountID": 1, "viewedAt": 1_756_000_000 },
+                { "ratingKey": "101", "type": "movie", "accountID": 3003, "viewedAt": 1_756_000_100 },
+                { "ratingKey": "201", "type": "episode", "accountID": 2002, "viewedAt": 1_756_000_200 },
+                { "type": "episode", "accountID": 3003, "viewedAt": 1_756_000_250 },
+                { "ratingKey": "101", "type": "movie", "accountID": 3003, "viewedAt": 1_756_000_400 }
+            ] } }),
+        )
+        .await;
+
+        let mut plays = read_audience(&plex_source(&server), &plex_connection(server.uri()))
+            .await
+            .expect("plays of deleted items do not fail the read");
+        plays.sort_by(|a, b| {
+            (&a.external_account_id, &a.item.provider_item_id)
+                .cmp(&(&b.external_account_id, &b.item.provider_item_id))
+        });
+        let summary = plays
+            .iter()
+            .map(|play| {
+                (
+                    play.external_account_id.as_str(),
+                    play.item.provider_item_id.as_str(),
+                    play.item.play_count,
+                )
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            summary,
+            vec![
+                // The owner's count is the library listing's own.
+                (PLEX_OWNER_ID, "101", 2),
+                (PLEX_SHARED_ID, "201", 1),
+                ("3003", "101", 2),
+            ]
+        );
     }
 
     /// Jellyfin's audience is every user the admin key lists, each read as a
@@ -4517,7 +4997,7 @@ mod tests {
         )
         .await
         .expect_err("a user the list cannot name fails the read");
-        assert_eq!(error.reason, reasons::RESPONSE_UNREADABLE);
+        assert_eq!(error.reason, reasons::WatchSyncReason::ResponseUnreadable);
     }
 
     /// A watched-set row with no views means `viewCount>>=0` was not applied;
@@ -4560,7 +5040,7 @@ mod tests {
             .read_played(&plex_connection(server.uri()), PLEX_OWNER_ID)
             .await
             .expect_err("an unfiltered listing is not a played set");
-        assert_eq!(error.reason, reasons::FILTER_NOT_HONOURED);
+        assert_eq!(error.reason, reasons::WatchSyncReason::FilterNotHonoured);
     }
 
     // ── Plex server selection and shared users ──────────────────────────────
@@ -4638,7 +5118,10 @@ mod tests {
             .read_played(&connection, PLEX_OWNER_ID)
             .await
             .expect_err("an unlisted server cannot be reached");
-        assert_eq!(error.reason, reasons::PLEX_SERVER_UNREACHABLE);
+        assert_eq!(
+            error.reason,
+            reasons::WatchSyncReason::PlexServerUnreachable
+        );
     }
 
     /// One opening serves every participant: the owner's account and the
@@ -4761,7 +5244,7 @@ mod tests {
                 .fetch_played_items(account)
                 .await
                 .expect_err("no token list, no read");
-            assert_eq!(failure.reason, reasons::REQUEST_REJECTED);
+            assert_eq!(failure.reason, reasons::WatchSyncReason::RequestRejected);
         }
     }
 
@@ -4796,7 +5279,10 @@ mod tests {
             .fetch_played_items(PLEX_SHARED_ID)
             .await
             .expect_err("no server, no token list");
-        assert_eq!(failure.reason, reasons::PLEX_SERVER_NOT_SELECTED);
+        assert_eq!(
+            failure.reason,
+            reasons::WatchSyncReason::PlexServerNotSelected
+        );
     }
 
     /// plex.tv names a shared user but gives no token for them: reading them
@@ -4843,7 +5329,7 @@ mod tests {
             .fetch_played_items(PLEX_SHARED_ID)
             .await
             .expect_err("a listed user without a token is not readable");
-        assert_eq!(failure.reason, reasons::RESPONSE_UNREADABLE);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::ResponseUnreadable);
         let items = reader
             .fetch_played_items("3003")
             .await
@@ -4879,7 +5365,7 @@ mod tests {
                 .fetch_played_items(account)
                 .await
                 .expect_err("an unreadable list reads no one but the owner");
-            assert_eq!(failure.reason, reasons::RESPONSE_UNREADABLE);
+            assert_eq!(failure.reason, reasons::WatchSyncReason::ResponseUnreadable);
         }
     }
 
@@ -4923,7 +5409,7 @@ mod tests {
             .read_played(&plex_connection(server.uri()), PLEX_SHARED_ID)
             .await
             .expect_err("another account's play is not this account's");
-        assert_eq!(failure.reason, reasons::FILTER_NOT_HONOURED);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::FilterNotHonoured);
     }
 
     // ── Paging that is not honoured ─────────────────────────────────────────
@@ -4956,7 +5442,7 @@ mod tests {
             .read_played(&emby_connection(repeating.uri()), "emby-user-1")
             .await
             .expect_err("a repeated page is not the rest of the listing");
-        assert_eq!(error.reason, reasons::PAGING_NOT_HONOURED);
+        assert_eq!(error.reason, reasons::WatchSyncReason::PagingNotHonoured);
     }
 
     /// Jellyfin echoes the start it served; a page that says it started
@@ -5007,7 +5493,7 @@ mod tests {
             )
             .await
             .expect_err("a page from the wrong start is not the next page");
-        assert_eq!(error.reason, reasons::PAGING_NOT_HONOURED);
+        assert_eq!(error.reason, reasons::WatchSyncReason::PagingNotHonoured);
     }
 
     /// A Plex watched set whose second page repeats the first one's items,
@@ -5062,7 +5548,7 @@ mod tests {
             .read_played(&plex_connection(server.uri()), PLEX_OWNER_ID)
             .await
             .expect_err("repeated items are not the next page");
-        assert_eq!(error.reason, reasons::PAGING_NOT_HONOURED);
+        assert_eq!(error.reason, reasons::WatchSyncReason::PagingNotHonoured);
     }
 
     fn history_rows(first_play: usize, count: usize) -> Vec<Value> {
@@ -5104,7 +5590,7 @@ mod tests {
             .read_played(&plex_connection(server.uri()), PLEX_SHARED_ID)
             .await
             .expect_err("a repeated page is not proof of completeness");
-        assert_eq!(error.reason, reasons::PAGING_NOT_HONOURED);
+        assert_eq!(error.reason, reasons::WatchSyncReason::PagingNotHonoured);
     }
 
     /// History pages that carry no `offset` but do advance are a complete
@@ -5181,7 +5667,7 @@ mod tests {
             .read_played(&plex_connection(server.uri()), PLEX_SHARED_ID)
             .await
             .expect_err("an unattributed row is not this account's");
-        assert_eq!(failure.reason, reasons::FILTER_NOT_HONOURED);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::FilterNotHonoured);
     }
 
     // ── File paths ──────────────────────────────────────────────────────────
@@ -5459,7 +5945,7 @@ mod tests {
         let failure = plex_recheck(&server, &["101"], &[PLEX_OWNER_ID])
             .await
             .expect_err("rows for another item are not this item's history");
-        assert_eq!(failure.reason, reasons::FILTER_NOT_HONOURED);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::FilterNotHonoured);
     }
 
     #[tokio::test]
@@ -5476,7 +5962,7 @@ mod tests {
         let failure = plex_recheck(&server, &["101"], &[PLEX_OWNER_ID])
             .await
             .expect_err("a play no one can be credited with cannot be cleared");
-        assert_eq!(failure.reason, reasons::ITEMS_UNREADABLE);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::ItemsUnreadable);
     }
 
     #[tokio::test]
@@ -5495,7 +5981,7 @@ mod tests {
         let failure = plex_recheck(&server, &["101"], &[PLEX_OWNER_ID])
             .await
             .expect_err("an item the server no longer lists cannot read as unplayed");
-        assert_eq!(failure.reason, reasons::RESPONSE_UNREADABLE);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::ResponseUnreadable);
     }
 
     /// A shared user the server now refuses for the item, whether as gone
@@ -5557,7 +6043,7 @@ mod tests {
         let failure = plex_recheck(&server, &["101"], &[PLEX_SHARED_ID])
             .await
             .expect_err("a server error is not an answer");
-        assert_eq!(failure.reason, reasons::REQUEST_REJECTED);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::RequestRejected);
     }
 
     /// A whole series is re-checked in a bounded number of requests: item
@@ -5888,7 +6374,7 @@ mod tests {
             .recheck_items(&["emby-item-7".to_string()], &["emby-user-1".to_string()])
             .await
             .expect_err("no user data is no evidence the item is unplayed");
-        assert_eq!(failure.reason, reasons::RESPONSE_UNREADABLE);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::ResponseUnreadable);
     }
 
     #[tokio::test]
@@ -5900,7 +6386,7 @@ mod tests {
         let failure = jellyfin_recheck(&server, &["jf-item-9"], &["jf-user-1"])
             .await
             .expect_err("an item the server no longer has cannot be shown unplayed");
-        assert_eq!(failure.reason, reasons::RESPONSE_UNREADABLE);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::ResponseUnreadable);
     }
 
     /// A user the server refuses for the items (removed: 404; a library they
@@ -5935,7 +6421,7 @@ mod tests {
         let failure = jellyfin_recheck(&server, &["jf-item-9"], &["jf-user-1"])
             .await
             .expect_err("every read refused is the credential's refusal");
-        assert_eq!(failure.reason, reasons::ACCESS_DENIED);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::AccessDenied);
     }
 
     /// Any user's read failing for another reason fails the re-check, even a
@@ -5951,7 +6437,7 @@ mod tests {
         let failure = jellyfin_recheck(&server, &["jf-item-9"], &["jf-user-1"])
             .await
             .expect_err("a server error is not an answer");
-        assert_eq!(failure.reason, reasons::REQUEST_REJECTED);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::RequestRejected);
     }
 
     #[tokio::test]
@@ -6003,7 +6489,7 @@ mod tests {
             .read_played(&connection, "user-123")
             .await
             .expect_err("a listing with no end is not a complete read");
-        assert_eq!(failure.reason, reasons::PAGING_NOT_HONOURED);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::PagingNotHonoured);
     }
 
     #[tokio::test]
@@ -6038,7 +6524,7 @@ mod tests {
             .read_played(&plex_connection(server.uri()), PLEX_SHARED_ID)
             .await
             .expect_err("a history with no end is not a complete read");
-        assert_eq!(failure.reason, reasons::PAGING_NOT_HONOURED);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::PagingNotHonoured);
     }
 
     #[test]
@@ -6197,7 +6683,7 @@ mod tests {
         )
         .await
         .expect_err("a play the read passed over is not a complete history");
-        assert_eq!(failure.reason, reasons::PAGING_NOT_HONOURED);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::PagingNotHonoured);
     }
 
     /// History rows in `viewedAt` order, except that the two rows either side
@@ -6266,7 +6752,7 @@ mod tests {
         )
         .await
         .expect_err("a play passed over at the boundary is not a complete history");
-        assert_eq!(failure.reason, reasons::PAGING_NOT_HONOURED);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::PagingNotHonoured);
     }
 
     /// The same swap in one item's history fails the pre-action re-check.
@@ -6297,6 +6783,6 @@ mod tests {
         let failure = plex_recheck(&server, &["101"], &[PLEX_OWNER_ID])
             .await
             .expect_err("a play passed over at the boundary cannot clear the item");
-        assert_eq!(failure.reason, reasons::PAGING_NOT_HONOURED);
+        assert_eq!(failure.reason, reasons::WatchSyncReason::PagingNotHonoured);
     }
 }

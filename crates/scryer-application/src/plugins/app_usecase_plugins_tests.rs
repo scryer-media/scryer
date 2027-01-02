@@ -1132,6 +1132,13 @@ fn make_runtime_plugin_load(
                 capabilities: scryer_plugin_sdk::ArchiveExtractorCapabilities::default(),
             },
         ),
+        "list_provider" => scryer_plugin_sdk::ProviderDescriptor::ListProvider(
+            serde_json::from_value(serde_json::json!({
+                "provider_type": provider_type,
+                "provider_aliases": [format!("{provider_type}-alias")],
+            }))
+            .expect("list provider descriptor"),
+        ),
         other => panic!("unsupported plugin type for runtime load helper: {other}"),
     };
 
@@ -1466,6 +1473,8 @@ fn make_indexer_config(provider_type: &str) -> IndexerConfig {
         max_queries_per_minute: None,
         max_requests_per_month: None,
         max_grabs_per_month: None,
+        max_requests_per_day: None,
+        max_grabs_per_day: None,
         disabled_until: None,
         proxy_config_id: None,
         download_client_id: None,
@@ -1534,7 +1543,7 @@ fn bootstrap_plugins_inner(
     .with_plugin_installations(plugin_repo.clone())
     .with_plugin_descriptor_loader(plugin_descriptor_loader.clone())
     // The runtime environment carries one capability-token set: the WASI
-    // targets this host can instantiate plus the wasm features it detected.
+    // targets this host advertises plus the wasm features it detected.
     // Production assembles it via `scryer_plugins::detect_plugin_runtime_capabilities`;
     // tests name the feature half and inherit the same target the fleet builds for.
     .with_supported_plugin_required_features(
@@ -1543,7 +1552,7 @@ fn bootstrap_plugins_inner(
             .copied()
             .map(str::to_string)
             .chain(std::iter::once(
-                crate::plugins::catalog::CATALOG_V3_RUNTIME_WASIP2.to_string(),
+                crate::WasiTarget::Wasip2.as_str().to_string(),
             )),
     );
     let plugin_provider = provider.map(Arc::new);
@@ -2139,6 +2148,7 @@ async fn apply_runtime_plugin_replace_removes_previous_indexer_provider_when_key
     h.app
         .apply_runtime_plugin_replace(
             &previous,
+            true,
             &next,
             make_runtime_plugin_load("example-indexer", "usenet_indexer", "example_indexer_v2"),
         )
@@ -3232,7 +3242,7 @@ async fn plugin_blocked_count_is_kept_apart_from_the_update_count() {
         .push(make_installation("alpha", "0.1.0", false, true));
     h.plugin_repo.installations.lock().await.push(beta.clone());
     h.app
-        .set_plugin_component_blocker(&beta, Some("incompatible contract".into()))
+        .set_plugin_blocker(&beta, Some(incompatible("incompatible contract")))
         .await
         .unwrap();
 
@@ -3648,6 +3658,18 @@ async fn install_catalog_not_loaded() {
     assert_not_available_from_catalog(err, "alpha");
 }
 
+/// A source import refreshes the catalog and tries again on exactly the
+/// error an install returns for a plugin the cached catalog does not list.
+#[tokio::test]
+async fn a_plugin_missing_from_the_catalog_is_what_a_source_import_retries_on() {
+    let h = bootstrap_plugins(Some(MockPluginProvider::new()));
+    let missing = h.app.install_plugin(&admin(), "alpha").await.unwrap_err();
+    assert!(crate::source_import::plugin_missing_from_catalog(&missing));
+
+    let refused = h.app.install_plugin(&viewer(), "alpha").await.unwrap_err();
+    assert!(!crate::source_import::plugin_missing_from_catalog(&refused));
+}
+
 #[tokio::test]
 async fn catalog_descriptor_load_is_deferred_until_install_validation() {
     let h = bootstrap_plugins(Some(MockPluginProvider::new()));
@@ -3894,6 +3916,192 @@ async fn upgrade_builtin_rejected() {
 
     let err = h.app.upgrade_plugin(&admin(), "nzbgeek").await.unwrap_err();
     assert_not_available_from_catalog(err, "nzbgeek");
+}
+
+/// `newznab` as the host's own engine, with a newer catalog build of it and
+/// of an ordinary installed plugin.
+async fn bootstrap_native_newznab_with_newer_catalog() -> TestHarness {
+    let mut provider =
+        MockPluginProvider::new().with_builtin_provider("newznab", "Newznab", None);
+    provider.builtin_descriptors.insert(
+        "newznab".to_string(),
+        make_runtime_plugin_load("newznab", "indexer", "newznab").descriptor,
+    );
+    let h = bootstrap_plugins(Some(provider));
+    h.plugin_repo
+        .store_catalog_fixture_json(&make_catalog_fixture_json(&[
+            auto_update_catalog_entry("newznab", "1.2.4", true),
+            auto_update_catalog_entry("prowlarr", "1.2.4", true),
+        ]))
+        .await
+        .unwrap();
+    h.plugin_repo
+        .installations
+        .lock()
+        .await
+        .push(make_installation("newznab", "1.2.3", true, true));
+    seed_auto_update_installation(&h, official_catalog_installation("prowlarr", "1.2.3")).await;
+    h
+}
+
+#[tokio::test]
+async fn upgrade_of_a_host_native_plugin_is_refused_and_keeps_the_native_engine() {
+    let h = bootstrap_native_newznab_with_newer_catalog().await;
+    let before = stored_installation(&h, "newznab").await;
+
+    let begin = h
+        .app
+        .begin_upgrade_plugin(&admin(), "newznab")
+        .await
+        .map(|_| ())
+        .unwrap_err();
+    let direct = h.app.upgrade_plugin(&admin(), "newznab").await.unwrap_err();
+
+    for err in [&begin, &direct] {
+        assert_eq!(
+            crate::PluginUpdateRefusalReason::of(err),
+            Some(crate::PluginUpdateRefusalReason::BuiltIntoHost),
+            "{err:?}"
+        );
+    }
+    let after = stored_installation(&h, "newznab").await;
+    assert_eq!(after.version, before.version);
+    assert_eq!(after.source_kind, PluginSourceKind::Bundled);
+    let provider = h.plugin_provider.as_ref().unwrap();
+    assert_eq!(provider.builtin_provider_types(), ["newznab"]);
+    assert_eq!(provider.upsert_count.load(Ordering::Relaxed), 0);
+    assert_eq!(provider.remove_count.load(Ordering::Relaxed), 0);
+}
+
+/// The upgrade itself asks the same rule, so an installation that went back
+/// to the native engine after the request was accepted is still kept.
+#[tokio::test]
+async fn catalog_upgrade_of_a_host_native_plugin_is_refused_after_it_was_accepted() {
+    let h = bootstrap_native_newznab_with_newer_catalog().await;
+    let actor = admin();
+    let reporter = PluginInstallProgressReporter::new(&h.app, &actor.id, "newznab");
+
+    let err = h
+        .app
+        .perform_catalog_upgrade("newznab", &reporter)
+        .await
+        .unwrap_err();
+
+    assert_eq!(
+        crate::PluginUpdateRefusalReason::of(&err),
+        Some(crate::PluginUpdateRefusalReason::BuiltIntoHost),
+        "{err:?}"
+    );
+}
+
+#[tokio::test]
+async fn an_upgrade_is_accepted_exactly_when_the_catalog_offers_it() {
+    let h = bootstrap_native_newznab_with_newer_catalog().await;
+
+    let listed = h.app.list_available_plugins(&admin()).await.unwrap();
+    for (plugin_id, offered) in [("newznab", false), ("prowlarr", true)] {
+        // The listing leaves out a reserved first-party provider type, so
+        // only the native plugin has a row to read here.
+        match listed.iter().find(|plugin| plugin.id == plugin_id) {
+            Some(plugin) => {
+                assert_eq!(plugin.version, "1.2.4", "{plugin_id}");
+                assert_eq!(plugin.update_available, offered, "{plugin_id}");
+            }
+            None => assert_eq!(plugin_id, "prowlarr"),
+        }
+        assert_eq!(
+            h.app
+                .validate_catalog_upgrade_request(plugin_id)
+                .await
+                .is_ok(),
+            offered,
+            "{plugin_id}"
+        );
+    }
+
+    // An ordinary upgrade runs on to the artifact step, where this reserved
+    // provider type stops it before anything is fetched.
+    let err = h
+        .app
+        .upgrade_plugin(&admin(), "prowlarr")
+        .await
+        .unwrap_err();
+    assert_eq!(
+        crate::PluginReason::of(&err),
+        Some(crate::PluginReason::ProviderTypeReservedFirstPartyCode)
+    );
+}
+
+/// A downloaded build of a native provider is the operator's own override and
+/// keeps its updates.
+#[tokio::test]
+async fn a_downloaded_override_of_a_native_plugin_still_accepts_an_upgrade() {
+    let h = bootstrap_native_newznab_with_newer_catalog().await;
+    h.plugin_repo.installations.lock().await[0] =
+        official_catalog_installation("newznab", "1.2.3");
+
+    h.app
+        .validate_catalog_upgrade_request("newznab")
+        .await
+        .unwrap();
+}
+
+/// The start-up hand-over: a catalog build installed over a native provider
+/// becomes the host's own again, and keeps what identifies it to the operator.
+#[tokio::test]
+async fn a_catalog_build_of_a_native_provider_goes_back_to_the_host() {
+    let h = bootstrap_native_newznab_with_newer_catalog().await;
+    let mut catalog_build = official_catalog_installation("newznab", "1.2.3");
+    catalog_build.is_enabled = false;
+    h.plugin_repo.installations.lock().await[0] = catalog_build.clone();
+    let other_before = stored_installation(&h, "prowlarr").await;
+
+    let returned = h
+        .app
+        .return_catalog_builds_of_host_providers()
+        .await
+        .unwrap();
+
+    assert_eq!(returned, 1);
+    let after = stored_installation(&h, "newznab").await;
+    assert_eq!(after.source_kind, PluginSourceKind::Bundled);
+    assert!(after.is_builtin);
+    assert_eq!(after.id, catalog_build.id);
+    assert!(!after.is_enabled);
+    assert_eq!(after.wasm_digest, None);
+    assert_eq!(after.source_url, None);
+    // A catalog plugin the host does not run itself is not part of this.
+    let other_after = stored_installation(&h, "prowlarr").await;
+    assert_eq!(other_after.source_kind, other_before.source_kind);
+    assert_eq!(other_after.version, other_before.version);
+    assert_eq!(other_after.wasm_digest, other_before.wasm_digest);
+
+    let again = h
+        .app
+        .return_catalog_builds_of_host_providers()
+        .await
+        .unwrap();
+    assert_eq!(again, 0);
+}
+
+/// A build the operator uploaded over a native provider is their own choice.
+#[tokio::test]
+async fn an_uploaded_build_of_a_native_provider_is_left_in_place() {
+    let h = bootstrap_native_newznab_with_newer_catalog().await;
+    let mut uploaded = official_catalog_installation("newznab", "1.2.3");
+    uploaded.source_kind = PluginSourceKind::Manual;
+    h.plugin_repo.installations.lock().await[0] = uploaded.clone();
+
+    let returned = h
+        .app
+        .return_catalog_builds_of_host_providers()
+        .await
+        .unwrap();
+
+    assert_eq!(returned, 0);
+    let after = stored_installation(&h, "newznab").await;
+    assert_eq!(after.source_kind, PluginSourceKind::Manual);
+    assert_eq!(after.wasm_digest, uploaded.wasm_digest);
 }
 
 #[tokio::test]
@@ -4269,8 +4477,9 @@ async fn install_uploaded_plugin_accepts_raw_wasm_payload() {
         .install_uploaded_plugin(
             &config_admin(),
             "manual-local-plugin.wasm",
-            &base64::engine::general_purpose::STANDARD.encode(&wasm_bytes),
+            &base64_simd::STANDARD.encode_to_string(&wasm_bytes),
             true,
+            false,
         )
         .await
         .unwrap();
@@ -4327,8 +4536,9 @@ async fn install_uploaded_plugin_loads_descriptor_on_blocking_pool() {
         .install_uploaded_plugin(
             &config_admin(),
             "manual-local-plugin.wasm",
-            &base64::engine::general_purpose::STANDARD.encode(&wasm_bytes),
+            &base64_simd::STANDARD.encode_to_string(&wasm_bytes),
             true,
+            false,
         )
         .await
         .unwrap();
@@ -4367,7 +4577,8 @@ async fn install_uploaded_plugin_accepts_wasm_zstd_and_replaces_existing_install
         .install_uploaded_plugin(
             &config_admin(),
             "manual-local-plugin.wasm.zst",
-            &base64::engine::general_purpose::STANDARD.encode(compressed),
+            &base64_simd::STANDARD.encode_to_string(compressed),
+            true,
             true,
         )
         .await
@@ -4410,7 +4621,8 @@ async fn install_uploaded_plugin_requires_risk_acknowledgement() {
         .install_uploaded_plugin(
             &config_admin(),
             "manual-local-plugin.wasm",
-            &base64::engine::general_purpose::STANDARD.encode(wasm_bytes),
+            &base64_simd::STANDARD.encode_to_string(wasm_bytes),
+            false,
             false,
         )
         .await
@@ -4443,8 +4655,9 @@ async fn install_uploaded_plugin_rejects_host_process_capability() {
         .install_uploaded_plugin(
             &config_admin(),
             "host-proc-plugin.wasm",
-            &base64::engine::general_purpose::STANDARD.encode(&wasm_bytes),
+            &base64_simd::STANDARD.encode_to_string(&wasm_bytes),
             true,
+            false,
         )
         .await
         .unwrap_err();
@@ -4600,9 +4813,9 @@ async fn builtin_settings_failure_isolates_only_the_misconfigured_plugin() {
         provider.builtin_settings.lock().unwrap()["synthetic-valid"]["required_value"],
         "fixture-value"
     );
-    assert_eq!(
+    assert_matches!(
         h.app.runtime.plugins.compatibility_blockers.read().await["synthetic-invalid"],
-        "plugin settings require configuration"
+        PluginBlocker::SettingsRequired
     );
     assert_eq!(
         h.plugin_repo
@@ -4722,7 +4935,15 @@ async fn load_outcome(h: &TestHarness) -> LoadOutcome {
     let mut builtins = provider.builtin_provider_types();
     builtins.sort();
     (
-        h.app.runtime.plugins.compatibility_blockers.read().await.clone(),
+        h.app
+            .runtime
+            .plugins
+            .compatibility_blockers
+            .read()
+            .await
+            .iter()
+            .map(|(plugin_id, blocker)| (plugin_id.clone(), blocker.sentence()))
+            .collect(),
         runtime_plugins,
         builtins,
     )
@@ -4836,22 +5057,21 @@ async fn boot_load_reports_plugins_with_incompatible_sdk_contracts() {
 }
 
 #[tokio::test]
-async fn clearing_a_component_blocker_loads_the_recovered_plugin() {
+async fn clearing_a_plugin_blocker_loads_the_recovered_plugin() {
     let h = bootstrap_plugins(Some(MockPluginProvider::new()));
     let provider = h.plugin_provider.clone().unwrap();
     let original = official_catalog_installation("synthetic-recovering", "0.1.0");
     seed_auto_update_installation(&h, original.clone()).await;
-    let replacement = make_runtime_plugin_load(
-        "synthetic-recovering",
-        "indexer",
-        "synthetic-recovering",
+    h.plugin_descriptor_loader.register(
+        AUTO_UPDATE_WASM_BYTES,
+        serde_json::from_str(original.descriptor_json.as_deref().unwrap()).unwrap(),
     );
-    h.plugin_descriptor_loader
-        .register(&replacement.wasm_bytes, replacement.descriptor.clone());
-    h.app
-        .repair_plugin_component_installation(original, Some(replacement))
-        .await
-        .unwrap();
+    assert!(
+        !h.app
+            .repair_plugin_installation_compatibility(original)
+            .await
+            .unwrap()
+    );
     let mut installation = stored_installation(&h, "synthetic-recovering").await;
     installation.scryer_constraint = Some(">=999.0.0".into());
     h.plugin_repo
@@ -4859,7 +5079,7 @@ async fn clearing_a_component_blocker_loads_the_recovered_plugin() {
         .await
         .unwrap();
     h.app
-        .set_plugin_component_blocker(&installation, Some("incompatible contract".into()))
+        .set_plugin_blocker(&installation, Some(incompatible("incompatible contract")))
         .await
         .unwrap();
     let reloads_before = provider.reload_count.load(Ordering::Relaxed);
@@ -5453,7 +5673,12 @@ fn bootstrap_plugins_with_settings(
 
 const AUTO_UPDATE_WASM_BYTES: &[u8] = b"persisted plugin artifact";
 
-mod component_upgrade_tests;
+mod plugin_compatibility_tests;
+
+/// A compatibility blocker whose cause carries `message`.
+fn incompatible(message: &str) -> PluginBlocker {
+    PluginBlocker::Incompatible(Arc::new(AppError::Validation(message.into())))
+}
 
 fn official_catalog_installation(plugin_id: &str, version: &str) -> PluginInstallation {
     let mut installation = make_installation(plugin_id, version, false, true);
@@ -5841,4 +6066,335 @@ async fn plugin_auto_update_rollback_leaves_a_disabled_plugin_out_of_the_runtime
     let indexer = h.plugin_provider.as_ref().expect("indexer provider");
     assert_eq!(indexer.upsert_count.load(Ordering::Relaxed), 0);
     assert_eq!(indexer.remove_count.load(Ordering::Relaxed), 0);
+}
+
+// ── Provider names ───────────────────────────────────────────────────────────
+
+const NAMED_PLUGIN_TYPES: [&str; 5] = [
+    "indexer",
+    "download_client",
+    "subtitle_provider",
+    "notification",
+    "list_provider",
+];
+
+fn uploaded_installation(
+    plugin_id: &str,
+    plugin_type: &str,
+    provider_type: &str,
+    enabled: bool,
+) -> PluginInstallation {
+    let mut installation =
+        make_installation_with_type(plugin_id, "1.0.0", plugin_type, provider_type, false, enabled);
+    installation.source_kind = PluginSourceKind::Manual;
+    installation.support_tier = PluginSupportTier::Unverified;
+    installation
+}
+
+fn set_descriptor_aliases(installation: &mut PluginInstallation, aliases: &[&str]) {
+    let mut descriptor = parse_persisted_plugin_descriptor(installation).unwrap();
+    *provider_aliases_mut(&mut descriptor) = aliases.iter().map(ToString::to_string).collect();
+    installation.descriptor_json = Some(serde_json::to_string(&descriptor).unwrap());
+}
+
+async fn upload_descriptor(
+    h: &TestHarness,
+    descriptor: scryer_plugin_sdk::PluginDescriptor,
+    replace_other_source: bool,
+) -> AppResult<PluginInstallation> {
+    let wasm_bytes = descriptor.id.as_bytes().to_vec();
+    h.plugin_descriptor_loader.register(&wasm_bytes, descriptor);
+    h.app
+        .install_uploaded_plugin(
+            &config_admin(),
+            "synthetic.wasm",
+            &base64_simd::STANDARD.encode_to_string(&wasm_bytes),
+            true,
+            replace_other_source,
+        )
+        .await
+}
+
+fn assert_reason<T: std::fmt::Debug>(result: AppResult<T>, expected: crate::PluginReason) {
+    let error = result.expect_err("the plugin is refused");
+    assert_eq!(crate::PluginReason::of(&error), Some(expected), "{error}");
+}
+
+#[tokio::test]
+async fn an_upload_cannot_claim_a_name_another_installation_holds() {
+    for plugin_type in NAMED_PLUGIN_TYPES {
+        for owner_enabled in [true, false] {
+            let h = bootstrap_plugins(Some(MockPluginProvider::new()));
+            h.plugin_repo
+                .installations
+                .lock()
+                .await
+                .push(make_installation_with_type(
+                    "synthetic-owner",
+                    "1.0.0",
+                    plugin_type,
+                    "synthetic-name",
+                    false,
+                    owner_enabled,
+                ));
+
+            for claimed in ["synthetic-name", "Synthetic-Name", "synthetic-name-alias"] {
+                let descriptor =
+                    make_runtime_plugin_load("synthetic-other", plugin_type, claimed).descriptor;
+                assert_reason(
+                    upload_descriptor(&h, descriptor, true).await,
+                    crate::PluginReason::ProviderNameTaken,
+                );
+            }
+            assert_eq!(h.plugin_repo.installations.lock().await.len(), 1);
+        }
+    }
+}
+
+#[tokio::test]
+async fn an_upload_may_share_a_name_with_a_plugin_of_another_family() {
+    let h = bootstrap_plugins(Some(MockPluginProvider::new()));
+    h.plugin_repo
+        .installations
+        .lock()
+        .await
+        .push(make_installation_with_type(
+            "synthetic-notifier",
+            "1.0.0",
+            "notification",
+            "synthetic-name",
+            false,
+            true,
+        ));
+    let descriptor =
+        make_runtime_plugin_load("synthetic-indexer", "indexer", "synthetic-name").descriptor;
+    upload_descriptor(&h, descriptor, false).await.unwrap();
+}
+
+#[tokio::test]
+async fn an_upload_cannot_claim_a_native_client_or_a_built_in() {
+    let h = bootstrap_plugins(Some(
+        MockPluginProvider::new().with_builtin_provider("newznab", "Newznab", None),
+    ));
+    for native in crate::NATIVE_DOWNLOAD_CLIENT_TYPES {
+        let descriptor =
+            make_runtime_plugin_load("synthetic-client", "download_client", native).descriptor;
+        assert_reason(
+            upload_descriptor(&h, descriptor, false).await,
+            crate::PluginReason::ProviderNameTaken,
+        );
+    }
+    let descriptor =
+        make_runtime_plugin_load("synthetic-indexer", "indexer", "newznab").descriptor;
+    assert_reason(
+        upload_descriptor(&h, descriptor, false).await,
+        crate::PluginReason::ProviderNameTaken,
+    );
+}
+
+#[tokio::test]
+async fn an_upload_replaces_a_plugin_from_another_source_only_when_confirmed() {
+    let h = bootstrap_plugins(Some(MockPluginProvider::new()));
+    let catalog = make_installation("synthetic-plugin", "1.0.0", false, true);
+    let mut repository = uploaded_installation("synthetic-repo", "indexer", "synthetic-repo", true);
+    repository.source_repo = Some("https://github.com/example/synthetic".to_string());
+    h.plugin_repo
+        .installations
+        .lock()
+        .await
+        .extend([catalog, repository]);
+
+    for plugin_id in ["synthetic-plugin", "synthetic-repo"] {
+        let descriptor = || make_runtime_plugin_load(plugin_id, "indexer", plugin_id).descriptor;
+        assert_reason(
+            upload_descriptor(&h, descriptor(), false).await,
+            crate::PluginReason::UploadReplacesOtherSource,
+        );
+        upload_descriptor(&h, descriptor(), true).await.unwrap();
+        // It is a local upload now, and updates like one.
+        upload_descriptor(&h, descriptor(), false).await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn enabling_a_plugin_whose_name_another_holds_is_refused() {
+    let h = bootstrap_plugins(Some(MockPluginProvider::new()));
+    h.plugin_repo.installations.lock().await.extend([
+        make_installation_with_type(
+            "synthetic-owner",
+            "1.0.0",
+            "indexer",
+            "synthetic-name",
+            false,
+            false,
+        ),
+        uploaded_installation("synthetic-other", "indexer", "synthetic-name", false),
+    ]);
+    assert_reason(
+        h.app
+            .toggle_plugin(&config_admin(), "synthetic-other", true)
+            .await,
+        crate::PluginReason::ProviderNameTaken,
+    );
+}
+
+#[test]
+fn a_name_goes_to_the_built_in_then_the_catalog_then_the_earliest_installed() {
+    let claim = |plugin_id: &str, rank, seconds| ProviderClaim {
+        plugin_id: plugin_id.to_string(),
+        family: ProviderNameFamily::Notification,
+        name: "synthetic-name".to_string(),
+        aliases: Vec::new(),
+        rank,
+        installed_at: chrono::DateTime::from_timestamp(seconds, 0),
+    };
+    let held = |claims: Vec<ProviderClaim>| {
+        let mut held = ProviderOwnership::resolve(claims)
+            .held
+            .into_iter()
+            .collect::<Vec<_>>();
+        held.sort();
+        held
+    };
+    use ProviderClaimRank::{Builtin, Catalog, Manual};
+    assert_eq!(
+        held(vec![
+            claim("early-manual", Manual, 1),
+            claim("late-catalog", Catalog, 9),
+            claim("built-in", Builtin, 10),
+        ]),
+        ["early-manual", "late-catalog"]
+    );
+    assert_eq!(
+        held(vec![
+            claim("early-manual", Manual, 1),
+            claim("late-catalog", Catalog, 9),
+        ]),
+        ["early-manual"]
+    );
+    assert_eq!(
+        held(vec![
+            claim("late-manual", Manual, 2),
+            claim("early-manual", Manual, 1),
+        ]),
+        ["late-manual"]
+    );
+}
+
+#[test]
+fn an_alias_stays_with_the_plugin_that_claimed_it_first_in_every_family() {
+    for plugin_type in NAMED_PLUGIN_TYPES {
+        let owner = make_installation_with_type(
+            "synthetic-owner",
+            "1.0.0",
+            plugin_type,
+            "synthetic-name",
+            false,
+            false,
+        );
+        let mut other =
+            uploaded_installation("synthetic-other", plugin_type, "synthetic-second", true);
+        set_descriptor_aliases(
+            &mut other,
+            &["synthetic-name", "Synthetic-Name-Alias", "synthetic-own"],
+        );
+        let ownership = ProviderOwnership::resolve(
+            [&other, &owner]
+                .into_iter()
+                .filter_map(ProviderClaim::of_installation)
+                .collect(),
+        );
+        assert!(ownership.held.is_empty());
+        let mut descriptor = parse_persisted_plugin_descriptor(&other).unwrap();
+        ownership.drop_taken_aliases(&mut descriptor);
+        assert_eq!(descriptor.provider_aliases(), ["synthetic-own"]);
+    }
+}
+
+#[test]
+fn a_catalog_plugin_may_take_its_own_name_from_another_ones_alias() {
+    let mut general = make_installation("synthetic-general", "1.0.0", false, true);
+    set_descriptor_aliases(&mut general, &["synthetic-special"]);
+    let special = make_installation("synthetic-special", "1.0.0", false, true);
+    let ownership = ProviderOwnership::resolve(
+        [&general, &special]
+            .into_iter()
+            .filter_map(ProviderClaim::of_installation)
+            .collect(),
+    );
+    assert!(ownership.held.is_empty());
+    let mut descriptor = parse_persisted_plugin_descriptor(&general).unwrap();
+    ownership.drop_taken_aliases(&mut descriptor);
+    assert!(descriptor.provider_aliases().is_empty());
+}
+
+#[tokio::test]
+async fn a_reload_holds_back_the_plugin_that_does_not_own_its_name() {
+    let h = bootstrap_plugins_with_settings(
+        Some(MockPluginProvider::new()),
+        MockSettingsStore::with_plugin_auto_update(false),
+    );
+    // Whichever row comes first, the catalog plugin runs.
+    let mut other = official_catalog_installation("synthetic-other", "1.0.0");
+    let owner = official_catalog_installation("synthetic-owner", "1.0.0");
+    other.source_kind = PluginSourceKind::Manual;
+    other.provider_type = owner.provider_type.clone();
+    let mut descriptor = parse_persisted_plugin_descriptor(&owner).unwrap();
+    descriptor.id = other.plugin_id.clone();
+    other.descriptor_json = Some(serde_json::to_string(&descriptor).unwrap());
+    seed_auto_update_installation(&h, other).await;
+    seed_auto_update_installation(&h, owner).await;
+
+    let report = h.app.load_runtime_plugins_at_boot().await.unwrap();
+
+    assert_eq!(report.name_held, ["synthetic-other"]);
+    let loaded = report
+        .loaded
+        .iter()
+        .map(|plugin| plugin.descriptor.id.as_str())
+        .collect::<Vec<_>>();
+    assert_eq!(loaded, ["synthetic-owner"]);
+    let blockers = h.app.runtime.plugins.compatibility_blockers.read().await;
+    assert_eq!(
+        blockers["synthetic-other"].reason_code(),
+        Some("PLUGIN_PROVIDER_NAME_TAKEN")
+    );
+    assert!(!blockers.contains_key("synthetic-owner"));
+    drop(blockers);
+    assert!(
+        h.app
+            .plugin_blocker_for_provider("synthetic-owner")
+            .await
+            .is_none(),
+        "the plugin that holds the name is not reported as blocked"
+    );
+}
+
+#[tokio::test]
+async fn removing_a_held_plugin_leaves_the_owner_and_its_settings_alone() {
+    let h = bootstrap_plugins(Some(MockPluginProvider::new()));
+    h.plugin_repo.installations.lock().await.extend([
+        make_installation("synthetic-name", "1.0.0", false, true),
+        uploaded_installation("synthetic-other", "indexer", "synthetic-name", true),
+    ]);
+    h.indexer_config_repo
+        .store
+        .lock()
+        .await
+        .push(make_indexer_config("synthetic-name"));
+
+    h.app
+        .uninstall_plugin(&admin(), "synthetic-other")
+        .await
+        .unwrap();
+
+    assert_eq!(h.indexer_config_repo.store.lock().await.len(), 1);
+    assert_eq!(
+        h.plugin_provider
+            .as_ref()
+            .unwrap()
+            .remove_count
+            .load(Ordering::Relaxed),
+        0
+    );
 }

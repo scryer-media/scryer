@@ -1,5 +1,21 @@
 use super::*;
 
+/// What a connection gives the users it adds, as their own set.
+pub(crate) fn default_permission_set(
+    app: AppPermissionMask,
+    grants: &[MediaServerDefaultLibraryGrant],
+) -> scryer_domain::PermissionSet {
+    scryer_domain::PermissionSet {
+        app,
+        all_libraries: scryer_domain::LibraryPermissionMask::NONE,
+        libraries: grants
+            .iter()
+            .map(|grant| (grant.library_id.clone(), grant.permissions))
+            .collect(),
+    }
+    .normalized_for_storage()
+}
+
 pub(super) fn media_server_update_requires_manage_permissions(
     existing: &MediaServerConnection,
     patch: &MediaServerConnectionPatch,
@@ -156,6 +172,29 @@ pub(super) fn media_server_patch_changes_external_auth_identity(
     }
 }
 
+/// Whether `updated` asks another server who people are than `existing` did.
+/// A server id learned for an address that stayed is the same server.
+pub(super) fn media_server_login_server_changed(
+    existing: &MediaServerConnection,
+    updated: &MediaServerConnection,
+) -> bool {
+    if existing.provider != updated.provider {
+        return true;
+    }
+    match updated.provider {
+        // Plex accounts are plex.tv's; the machine decides who may use it.
+        MediaServerProvider::Plex => existing.machine_id != updated.machine_id,
+        MediaServerProvider::Jellyfin => {
+            media_server_base_url_changed(&updated.provider, &updated.base_url, &existing.base_url)
+        }
+        MediaServerProvider::Emby => {
+            media_server_base_url_changed(&updated.provider, &updated.base_url, &existing.base_url)
+                || (existing.emby_server_id.is_some()
+                    && existing.emby_server_id != updated.emby_server_id)
+        }
+    }
+}
+
 pub(super) fn media_server_external_auth_surface_usable(
     provider: &MediaServerProvider,
     enabled: bool,
@@ -199,13 +238,15 @@ pub(super) fn media_server_default_library_grant_entries(
         .collect()
 }
 
+/// Whether `base_url`, once normalized, is another address than
+/// `normalized_base_url`.
 pub(super) fn media_server_base_url_changed(
     provider: &MediaServerProvider,
-    existing_base_url: &str,
+    normalized_base_url: &str,
     base_url: &str,
 ) -> bool {
     match normalize_media_server_base_url(provider, base_url.to_string()) {
-        Ok(normalized) => normalized != existing_base_url,
+        Ok(normalized) => normalized != normalized_base_url,
         Err(_) => true,
     }
 }
@@ -290,25 +331,25 @@ pub(super) fn normalize_media_server_base_url(
     };
     if value.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::media_servers::BASE_URL_REQUIRED,
+            crate::MediaServerReason::BaseUrlRequired,
             "media server base URL is required",
         ));
     }
     let parsed = url::Url::parse(value).map_err(|_| {
         AppError::validation_refused(
-            crate::error_reasons::media_servers::BASE_URL_INVALID,
+            crate::MediaServerReason::BaseUrlInvalid,
             "media server base URL is invalid",
         )
     })?;
     if !matches!(parsed.scheme(), "http" | "https") || parsed.host_str().is_none() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::media_servers::BASE_URL_INVALID,
+            crate::MediaServerReason::BaseUrlInvalid,
             "media server base URL must be an HTTP or HTTPS URL",
         ));
     }
     if parsed.query().is_some() || parsed.fragment().is_some() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::media_servers::BASE_URL_QUERY_OR_FRAGMENT,
+            crate::MediaServerReason::BaseUrlQueryOrFragment,
             "media server base URL must not include a query or fragment",
         ));
     }
@@ -323,25 +364,25 @@ pub(super) fn normalize_media_server_external_url(
     };
     let parsed = url::Url::parse(&value).map_err(|_| {
         AppError::validation_refused(
-            crate::error_reasons::media_servers::EXTERNAL_URL_INVALID,
+            crate::MediaServerReason::ExternalUrlInvalid,
             "media server external URL is invalid",
         )
     })?;
     if !matches!(parsed.scheme(), "http" | "https") || parsed.host_str().is_none() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::media_servers::EXTERNAL_URL_INVALID,
+            crate::MediaServerReason::ExternalUrlInvalid,
             "media server external URL must be an HTTP or HTTPS URL",
         ));
     }
     if !parsed.username().is_empty() || parsed.password().is_some() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::media_servers::EXTERNAL_URL_CREDENTIALS_FORBIDDEN,
+            crate::MediaServerReason::ExternalUrlCredentialsForbidden,
             "media server external URL must not include credentials",
         ));
     }
     if parsed.query().is_some() || parsed.fragment().is_some() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::media_servers::EXTERNAL_URL_QUERY_OR_FRAGMENT,
+            crate::MediaServerReason::ExternalUrlQueryOrFragment,
             "media server external URL must not include a query or fragment",
         ));
     }
@@ -356,7 +397,7 @@ pub(super) fn normalize_silo_api_url(value: Option<String>) -> AppResult<Option<
     };
     let invalid = || {
         AppError::validation_refused(
-            crate::error_reasons::media_servers::SILO_API_URL_INVALID,
+            crate::MediaServerReason::SiloApiUrlInvalid,
             "the Silo API address must be an HTTP or HTTPS URL without credentials, query or fragment",
         )
     };
@@ -394,7 +435,7 @@ pub(super) fn normalize_path_mappings(
             .any(|existing: &MediaServerPathMapping| existing.source_path == source_path)
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media_servers::PATH_MAPPINGS_INVALID,
+                crate::MediaServerReason::PathMappingsInvalid,
                 "media server path mappings must have unique source paths",
             ));
         }
@@ -434,7 +475,7 @@ pub(super) fn normalize_default_library_grants(
     normalized
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests {
     use super::*;
     use std::assert_matches;

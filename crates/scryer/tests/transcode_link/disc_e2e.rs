@@ -1,14 +1,16 @@
 //! A real Blu-ray folder imported end to end, by hand: the completed
 //! download's import reads the disc and queues its disc job, the dispatcher
-//! gives the job to Scryer's own worker (this package's binary, started as
-//! "transcode on this machine" starts it, with Scryer's own ffmpeg), each
-//! play item's copy is joined into the title's file with the shipped join,
+//! gives the job to Scryer's own worker (a built worker program, started as
+//! "transcode on this machine" starts the managed worker, with Scryer's own
+//! ffmpeg), each play item's copy is joined into the title's file with the shipped join,
 //! and the import places it. Ignored, and skipped unless these are set:
 //!
 //! - `SCRYER_DISC_E2E_ROOT`: the completed download's folder, which holds the
 //!   disc folder (the directory with `BDMV`). Only read; the test makes no
 //!   file under it and refuses any import from it.
 //! - `SCRYER_DISC_E2E_FFMPEG`: the ffmpeg Scryer manages.
+//! - `SCRYER_DISC_E2E_WORKER`: the `scryer-transcode-worker` program Scryer
+//!   starts as its own worker, built from the revision Scryer pins.
 //! - `SCRYER_DISC_E2E_OUT`: an empty folder for the library, Scryer's
 //!   scratch and the report. It must not be under `/Volumes/Media`.
 //!
@@ -44,9 +46,10 @@ use scryer_application::transcoding::jobs::resume::{
 };
 use scryer_application::transcoding::jobs::{
     AssembledFile, AssemblyFailure, AssemblyRequest, DiscAppendFailure, DiscAppendRequest,
-    DiscAppended, TranscodeAssembler, TranscodeJob, TranscodeJobQuery, TranscodeJobState,
+    DiscAppended, JoinProgress, TranscodeAssembler, TranscodeJob, TranscodeJobQuery,
+    TranscodeJobState,
 };
-use scryer_application::transcoding::local_ffmpeg::{LOCAL_FFMPEG_ENABLED_KEY, ManagedFfmpeg};
+use scryer_application::transcoding::local_ffmpeg::{LOCAL_FFMPEG_ENABLED_KEY, ManagedBinary};
 use scryer_application::{
     AcquisitionScopeState, AcquisitionScopeStateRepository, AcquisitionScopeStatus, AppError,
     AppResult, ClientJobLocator, DownloadClient, DownloadClientAddRequest, DownloadGrabResult,
@@ -63,9 +66,7 @@ use scryer_infrastructure_workflow::workflow::stores::{
     DownloadRegistryStore, DownloadSubmissionStore, ImportStore,
 };
 use scryer_interface_transcode_link::MatroskaJoinAssembler;
-use scryer_interface_transcode_link::link::accept::ServeLimits;
 use serde_json::Value;
-use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
 
 use crate::common::TestContext;
@@ -85,6 +86,7 @@ enum Mode {
 struct Env {
     root: PathBuf,
     ffmpeg: PathBuf,
+    worker: PathBuf,
     out: PathBuf,
     mode: Mode,
     runtime_minutes: i32,
@@ -106,6 +108,7 @@ fn env() -> Option<Env> {
     Some(Env {
         root: var("SCRYER_DISC_E2E_ROOT")?,
         ffmpeg: var("SCRYER_DISC_E2E_FFMPEG")?,
+        worker: var("SCRYER_DISC_E2E_WORKER")?,
         out: var("SCRYER_DISC_E2E_OUT")?,
         mode: match std::env::var("SCRYER_DISC_E2E_PROFILE").as_deref() {
             Ok("av1") => Mode::Av1,
@@ -326,10 +329,14 @@ impl TranscodeAssembler for TimedJoin {
         MatroskaJoinAssembler.available()
     }
 
-    async fn assemble(&self, request: AssemblyRequest) -> Result<AssembledFile, AssemblyFailure> {
+    async fn assemble(
+        &self,
+        request: AssemblyRequest,
+        progress: JoinProgress,
+    ) -> Result<AssembledFile, AssemblyFailure> {
         let what = format!("assemble {}", request.job_id);
         let started = Instant::now();
-        let result = MatroskaJoinAssembler.assemble(request).await;
+        let result = MatroskaJoinAssembler.assemble(request, progress).await;
         self.record(what, started, &result);
         result
     }
@@ -362,10 +369,11 @@ impl TranscodeAssembler for TimedJoin {
     async fn append_disc(
         &self,
         request: DiscAppendRequest,
+        progress: JoinProgress,
     ) -> Result<DiscAppended, DiscAppendFailure> {
         let what = format!("append item {}", request.item);
         let started = Instant::now();
-        let result = MatroskaJoinAssembler.append_disc(request).await;
+        let result = MatroskaJoinAssembler.append_disc(request, progress).await;
         self.record(what, started, &result);
         result
     }
@@ -672,6 +680,8 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
         .await
         .expect("the submission");
     let completed = CompletedDownload {
+        output_share: None,
+        dest_dir_origin: scryer_domain::DestDirOrigin::Client,
         client_job_protocol: None,
         subtitle_paths: Vec::new(),
         client_type: "nzbget".to_string(),
@@ -731,18 +741,7 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
                 ),
             ))
     });
-    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
-    let address = listener.local_addr().expect("address");
-    tokio::spawn(
-        link.start_on(
-            app.clone(),
-            listener,
-            address.to_string(),
-            ServeLimits::default(),
-        )
-        .await
-        .expect("the link listens"),
-    );
+    link.open(app.clone()).await.expect("the link opens");
 
     // The quality profile hands discs to a transcode profile that copies the
     // title, or encodes its video to AV1 and keeps Dolby Vision.
@@ -763,8 +762,8 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
     )
     .await
     .expect("the policy");
-    ctx.managed_ffmpeg
-        .set_active_ffmpeg(Some(env.ffmpeg.clone()));
+    ctx.managed_worker.set_active(Some(env.worker.clone()));
+    ctx.managed_ffmpeg.set_active(Some(env.ffmpeg.clone()));
     app.set_transcode_local_ffmpeg_enabled(&user, true)
         .await
         .expect("Scryer's own worker turned on");
@@ -788,7 +787,8 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
         result.error_message
     );
     write_json(&env.out.join("import-result.json"), &result);
-    let disc_remux_queued = scryer_application::error_reasons::import::DISC_REMUX_QUEUED;
+    let disc_remux_queued =
+        scryer_application::error_reasons::disc::DiscImportReason::RemuxQueued.code();
     let mut checks = Vec::new();
     if let Some(pick) = env.pick.as_deref() {
         let open = open_jobs(&app, &user).await;
@@ -833,7 +833,7 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
             &serde_json::json!({
                 "files": preview.files.len(),
                 "disc_clip": disc_file.map(|file| file.file_name.clone()),
-                "hold_reason": folder.and_then(|folder| folder.hold_reason),
+                "hold_reason": folder.and_then(|folder| folder.hold_reason).map(|reason| reason.code()),
                 "automatic_title_id": folder.and_then(|folder| folder.automatic_title_id.clone()),
                 "title_count": folder.map(|folder| folder.title_count),
                 "titles": folder.map(|folder| folder.titles.iter().map(|title| serde_json::json!({
@@ -854,7 +854,9 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
             picked.is_some(),
             format!(
                 "hold {:?}, {pick}: {:?}",
-                folder.and_then(|folder| folder.hold_reason),
+                folder
+                    .and_then(|folder| folder.hold_reason)
+                    .map(|reason| reason.code()),
                 picked.map(|title| (title.duration_seconds, title.clip_count, title.dolby_vision))
             ),
         );
@@ -1577,6 +1579,7 @@ async fn a_placed_disc_title_is_inspected() {
     let env = Env {
         root: PathBuf::new(),
         ffmpeg: PathBuf::new(),
+        worker: PathBuf::new(),
         out,
         mode: match std::env::var("SCRYER_DISC_E2E_PROFILE").as_deref() {
             Ok("av1") => Mode::Av1,

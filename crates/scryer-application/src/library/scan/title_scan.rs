@@ -9,13 +9,12 @@ use crate::disk::{Disk, EntryKind, MissingPath, MissingPathPass, VolumeToken};
 use crate::domain_events::DomainEventActor;
 use crate::library::movie_scan_scope::MovieScanScope;
 use crate::library_filename_parser::{
-    LibraryFilenameExistingRecord, LibraryFilenameFallbackPolicy, LibraryFilenameParseInput,
-    LibraryFilenameParseMode, LibraryFilenameParseStrategy, LibraryFilenameTitleIndex,
-    parse_library_filename_with_index,
+    LibraryEntryKind, LibraryFilenameExistingRecord, LibraryFilenameFallbackPolicy,
+    LibraryFilenameParseInput, LibraryFilenameParseMode, LibraryFilenameParseStrategy,
+    LibraryFilenameTitleIndex, parse_library_filename_with_index,
 };
 use crate::library_scan_unmatched::{
-    ClearedLibraryScanUnmatchedItems, IgnoredLibraryScanItemArgs,
-    LIBRARY_SCAN_LIBRARY_LAYOUT_CHOICE_REQUIRED, LIBRARY_SCAN_SKIPPED_FILE_METADATA_UNREADABLE,
+    ClearedLibraryScanUnmatchedItems, IgnoredLibraryScanItemArgs, LibraryScanReason,
     build_title_bound_unmatched_scan_item, persist_ignored_library_scan_item,
 };
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
@@ -25,7 +24,9 @@ fn hydration_source_for_scan_mode(
 ) -> crate::catalog_workflow::HydrationSource {
     match mode {
         LibraryScanMode::Full => crate::catalog_workflow::HydrationSource::LibraryScanFull,
-        LibraryScanMode::Additive => crate::catalog_workflow::HydrationSource::LibraryScanAdditive,
+        LibraryScanMode::Additive | LibraryScanMode::Unknown => {
+            crate::catalog_workflow::HydrationSource::LibraryScanAdditive
+        }
     }
 }
 
@@ -78,9 +79,9 @@ pub(super) async fn adopt_title_folder_links(
     folder: &Path,
     linked: Vec<PathBuf>,
     links: TitleFolderLinks<'_>,
-) -> AppResult<()> {
+) -> AppResult<bool> {
     if linked.is_empty() {
-        return Ok(());
+        return Ok(false);
     }
     let recorded = title
         .folder_path
@@ -90,7 +91,7 @@ pub(super) async fn adopt_title_folder_links(
     if !recorded.is_some_and(|recorded| {
         crate::stored_paths::folder_paths_match(recorded, &path_to_stored_string(folder))
     }) {
-        return Ok(());
+        return Ok(false);
     }
     let linked = linked
         .into_iter()
@@ -101,7 +102,7 @@ pub(super) async fn adopt_title_folder_links(
         })
         .collect::<Vec<_>>();
     if linked.is_empty() {
-        return Ok(());
+        return Ok(false);
     }
     if !links.asked {
         let boundary =
@@ -115,7 +116,7 @@ pub(super) async fn adopt_title_folder_links(
         .await
         .is_empty()
         {
-            return Ok(());
+            return Ok(false);
         }
     }
     let adopted = super::scan_refresh::adopt_owned(
@@ -153,12 +154,11 @@ enum TitleDirectory {
 /// replaced, and two for a linked one.
 async fn read_episodic_title_directory(title_dir: &Path) -> AppResult<TitleDirectory> {
     use crate::library::discovery::{BoundaryProbe, note_boundary_probe};
-    let disk = Disk::process();
     note_boundary_probe(title_dir, BoundaryProbe::Lstat);
-    let own = disk.uncached(title_dir).await;
+    let own = crate::fs_safety::settled_reading(title_dir).await?;
     let (reading, linked) = if own.is(EntryKind::Symlink) {
         note_boundary_probe(title_dir, BoundaryProbe::Follow);
-        (disk.follow(title_dir).await, true)
+        (crate::fs_safety::settled_target(title_dir).await?, true)
     } else {
         (own, false)
     };
@@ -169,7 +169,7 @@ async fn read_episodic_title_directory(title_dir: &Path) -> AppResult<TitleDirec
             TitleDirectory::Folder
         }),
         Some(true) => Err(AppError::validation_refused(
-            crate::error_reasons::library::TITLE_DIRECTORY_NOT_DIRECTORY,
+            crate::LibraryReason::TitleDirectoryNotDirectory,
             format!(
                 "title directory is not a directory: {}",
                 title_dir.display()
@@ -204,11 +204,9 @@ pub(super) async fn title_requires_scan_hydration(
     title: &Title,
     metadata_language: &str,
 ) -> AppResult<bool> {
-    let hydratable = match title.facet {
-        MediaFacet::Movie => crate::catalog_workflow::movie_title_ref(title).is_some(),
-        MediaFacet::Series | MediaFacet::Anime => {
-            crate::catalog_workflow::series_title_ref(title).is_some()
-        }
+    let hydratable = match crate::facet_definition(&title.facet).metadata_entity {
+        crate::MetadataEntity::Movie => crate::catalog_workflow::movie_title_ref(title).is_some(),
+        crate::MetadataEntity::Series => crate::catalog_workflow::series_title_ref(title).is_some(),
     };
     if !hydratable {
         return Ok(false);
@@ -293,7 +291,7 @@ pub(crate) enum LibraryRootState {
 
 pub(crate) async fn library_root_state(root: &Path) -> AppResult<LibraryRootState> {
     let disk = Disk::process();
-    let reading = disk.follow(root).await;
+    let reading = crate::fs_safety::settled_target(root).await?;
     match reading.exists() {
         Some(true) if reading.is(EntryKind::Directory) => {}
         Some(_) => return Ok(LibraryRootState::Missing),
@@ -304,10 +302,12 @@ pub(crate) async fn library_root_state(root: &Path) -> AppResult<LibraryRootStat
             )));
         }
     }
-    let has_entry = disk
-        .has_entries(root)
-        .await
-        .map_err(|error| AppError::Repository(format!("failed to read library root: {error}")))?;
+    let has_entry = disk.has_entries(root).await.map_err(|error| {
+        match crate::fs_safety::share_failure(root, error) {
+            Ok(unread) => unread.into(),
+            Err(error) => AppError::Repository(format!("failed to read library root: {error}")),
+        }
+    })?;
     Ok(if has_entry {
         LibraryRootState::Populated
     } else {
@@ -352,7 +352,7 @@ async fn discover_movie_title_files(
             continue;
         }
 
-        let reading = Disk::process().follow(&ordered_path_buf).await;
+        let reading = crate::fs_safety::settled_target(&ordered_path_buf).await?;
         match reading.kind() {
             Some(EntryKind::File) => {}
             Some(EntryKind::Directory) => {
@@ -444,13 +444,13 @@ async fn discover_movie_title_files(
             &candidate_path,
             crate::library::discovery::BoundaryProbe::Lstat,
         );
-        let own = Disk::process().uncached(&candidate_path).await;
+        let own = crate::fs_safety::settled_reading(&candidate_path).await?;
         let reading = if own.is(EntryKind::Symlink) {
             crate::library::discovery::note_boundary_probe(
                 &candidate_path,
                 crate::library::discovery::BoundaryProbe::Follow,
             );
-            let reading = Disk::process().follow(&candidate_path).await;
+            let reading = crate::fs_safety::settled_target(&candidate_path).await?;
             // The folder the title records is converted before anything is
             // read through it.
             if reading.is(EntryKind::Directory) {
@@ -589,7 +589,8 @@ impl StaleFiles {
             self.alive.insert(id.to_owned());
             return;
         }
-        if read.is_some() {
+        // A share follows no links, so nothing on one is judged by a volume.
+        if read.is_some() || Disk::process().is_on_network_share(path) {
             self.seen(id, read);
             return;
         }
@@ -923,7 +924,7 @@ pub(crate) async fn movie_role_scoring_context(
 ) -> crate::quality::canonical_context::ResolvedScoringContext {
     let category = crate::post_download_gate::facet_to_category_hint(&title.facet);
     let profile_lookup = crate::catalog::release_search::QualityProfileLookup {
-        title_tags: &title.tags,
+        title_quality_profile_id: title.options.quality_profile_id.as_deref(),
         library_id: Some(title.library_id.as_str()),
         imdb_id: title_external_id(title, "imdb"),
         tvdb_id: title_external_id(title, "tvdb"),
@@ -1309,8 +1310,9 @@ async fn cleanup_missing_movie_title_records(
     title: &Title,
     cleanup: &LibraryScanMovieCleanupContext,
     movie_scope: &MovieScanScope,
-    read_volumes: &HashMap<String, VolumeToken>,
+    reads: &MovieScanReads,
 ) -> bool {
+    let read_volumes = &reads.volumes;
     let mut title_updated = false;
     // The quality profiles that lost a file; each reopens only its own movie.
     let mut lost_profile_slots = std::collections::BTreeSet::new();
@@ -1366,6 +1368,10 @@ async fn cleanup_missing_movie_title_records(
         // gave.
         if let Some(volume) = read_volumes.get(&media_file.file_path) {
             stale.seen(&media_file.id, Some(volume.clone()));
+            continue;
+        }
+        if reads.seen_on_share.contains(&media_file.file_path) {
+            stale.seen(&media_file.id, None);
             continue;
         }
         let file_path = stored_path_to_path_buf(&media_file.file_path);
@@ -1437,6 +1443,7 @@ async fn cleanup_missing_movie_title_records(
             .is_some_and(|path| movie_scope.file_is_outside_canonical_folder(path));
         let missing_by_path = if let Some(path) = collection.ordered_path.as_deref()
             && !read_volumes.contains_key(path)
+            && !reads.seen_on_share.contains(path)
         {
             stale
                 .movie_path_confirmed_missing(None, Path::new(path))
@@ -1495,13 +1502,13 @@ pub(super) struct LibraryScanMediaAnalysisProfile {
 
 impl LibraryScanMediaAnalysisProfile {
     fn for_facet(facet: &MediaFacet) -> Self {
-        match facet {
-            MediaFacet::Movie => Self {
+        match crate::facet_definition(facet).title_files {
+            crate::TitleFiles::OnePrimary => Self {
                 title_group_concurrency: crate::LIBRARY_SCAN_MOVIE_TITLE_ANALYSIS_GROUP_CONCURRENCY,
                 file_analysis_concurrency_per_title:
                     crate::LIBRARY_SCAN_MOVIE_FILE_ANALYSIS_CONCURRENCY_PER_WALK,
             },
-            MediaFacet::Series | MediaFacet::Anime => Self {
+            crate::TitleFiles::OnePerEpisode => Self {
                 title_group_concurrency:
                     crate::LIBRARY_SCAN_EPISODIC_TITLE_ANALYSIS_GROUP_CONCURRENCY,
                 file_analysis_concurrency_per_title:
@@ -2585,7 +2592,7 @@ async fn finalize_failed_title_scan_analysis(
         Ok(outcome.file_id)
     } else {
         files
-            .get_media_file_by_path(&file_path)
+            .get_media_file_summary_by_path(&file_path)
             .await
             .map(|file| file.map(|file| file.id))
     };
@@ -2627,11 +2634,11 @@ async fn finalize_failed_title_scan_analysis(
 }
 
 fn title_scan_facet_plan(title: &Title) -> LibraryScanTitleFacetPlan {
-    match title.facet {
-        MediaFacet::Movie => {
+    match crate::facet_definition(&title.facet).title_files {
+        crate::TitleFiles::OnePrimary => {
             LibraryScanTitleFacetPlan::Movie(LibraryScanMovieCleanupContext::default())
         }
-        MediaFacet::Series | MediaFacet::Anime => LibraryScanTitleFacetPlan::Episodic,
+        crate::TitleFiles::OnePerEpisode => LibraryScanTitleFacetPlan::Episodic,
     }
 }
 
@@ -2793,7 +2800,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -2805,7 +2812,7 @@ impl AppUseCase {
             .filter(|folder| !folder.trim().is_empty())
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::library::TITLE_NO_OWNED_FOLDER,
+                    crate::LibraryReason::TitleNoOwnedFolder,
                     "title has no owned folder",
                 )
             })?;
@@ -2815,7 +2822,7 @@ impl AppUseCase {
         crate::folder_ownership::ensure_title_folder_is_not_a_library_root(self, &title).await?;
         if !episodic_title_directory_present(&stored_path_to_path_buf(folder)).await? {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::OWNED_FOLDER_UNAVAILABLE,
+                crate::LibraryReason::OwnedFolderUnavailable,
                 "owned folder is unavailable",
             ));
         }
@@ -2873,7 +2880,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", title_id),
                 )
             })?;
@@ -2919,7 +2926,7 @@ impl AppUseCase {
             .services
             .library
             .media_files
-            .list_media_files_for_title(&title.id)
+            .list_media_file_summaries_for_title(&title.id)
             .await?
             .into_iter()
             .map(|file| file.file_path)
@@ -3230,6 +3237,11 @@ impl AppUseCase {
             if summary.imported > imported_before {
                 newly_imported_paths.insert(file.path.clone());
             }
+            // A session's discovery counts the movies it finds; a walk of one
+            // title has only this to count its files.
+            if mode == LibraryScanTitleWalkMode::OneOff && !reads.gone.contains(&file.path) {
+                summary.scanned += 1;
+            }
             if let Some(coordinator) = session_coordinator.as_ref() {
                 coordinator.mark_file_completed(1).await;
             }
@@ -3250,14 +3262,9 @@ impl AppUseCase {
                 &discovered_files,
             );
             let (_, arr_updated) = arr_adoptions.apply(self, &title, &mut summary).await;
-            let cleanup_updated = cleanup_missing_movie_title_records(
-                self,
-                &title,
-                &cleanup,
-                &movie_scope,
-                &reads.volumes,
-            )
-            .await;
+            let cleanup_updated =
+                cleanup_missing_movie_title_records(self, &title, &cleanup, &movie_scope, &reads)
+                    .await;
             let roles_updated = normalize_movie_file_roles_after_scan(
                 self,
                 &title,
@@ -3315,13 +3322,13 @@ impl AppUseCase {
 
         let handler = self.facet_registry.get(&title.facet).ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::library::SCAN_UNSUPPORTED,
+                crate::LibraryReason::ScanUnsupported,
                 "library scan is not supported for this facet",
             )
         })?;
         if !handler.has_episodes() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::TITLE_LIBRARY_SCAN_ONLY_SUPPORTED_EPISODIC_TITLES,
+                crate::LibraryReason::TitleLibraryScanOnlySupportedEpisodicTitles,
                 "title library scan is only supported for episodic titles",
             ));
         }
@@ -3762,7 +3769,7 @@ impl AppUseCase {
                             &anchor.display_name,
                             &title.name,
                             title.year.map(|value| value as u32),
-                            LIBRARY_SCAN_LIBRARY_LAYOUT_CHOICE_REQUIRED,
+                            LibraryScanReason::LibraryLayoutChoiceRequired,
                             anchor.size_bytes,
                         );
                         cleared_unmatched
@@ -3818,7 +3825,7 @@ impl AppUseCase {
                         // Nothing at the name: a link that leads nowhere, which
                         // a listing that hides links shows as a file. It is
                         // judged with the tracked files the walk did not find.
-                        Err(failed) if failed.kind == std::io::ErrorKind::NotFound => {
+                        Err(failed) if failed.cause == crate::disk::PathFaultCause::Missing => {
                             stat_elapsed = stat_elapsed.saturating_add(stat_started.elapsed());
                             if tracked {
                                 remaining_existing_paths.insert(file.path.clone());
@@ -3868,7 +3875,8 @@ impl AppUseCase {
                                     display_name: &display_name,
                                     query: &display_name,
                                     year_hint: title.year.and_then(|year| u32::try_from(year).ok()),
-                                    reason_code: LIBRARY_SCAN_SKIPPED_FILE_METADATA_UNREADABLE,
+                                    reason_code: LibraryScanReason::SkippedFileMetadataUnreadable
+                                        .into(),
                                     error_message: Some(error.to_string()),
                                     size_bytes: file.size_bytes,
                                 },
@@ -3901,6 +3909,7 @@ impl AppUseCase {
                 let matching_started = Instant::now();
                 let parse_input = LibraryFilenameParseInput {
                     path: &source_path,
+                    kind: LibraryEntryKind::File,
                     display_name: Some(file.display_name.as_str()),
                     library_root: None,
                     title: Some(&title),
@@ -4018,9 +4027,9 @@ impl AppUseCase {
                 if !is_disc_image && target_episodes.is_empty() && series_movie_link_id.is_none() {
                     let reason = filename_parse.unmatched_reason().unwrap_or_else(|| {
                         if filename_parse.episode_identity.is_some() {
-                            "episode_lookup_failed"
+                            LibraryScanReason::EpisodeLookupFailed
                         } else {
-                            "episode_identity_missing"
+                            LibraryScanReason::EpisodeIdentityMissing
                         }
                     });
                     // A file on disk that the scan cannot place is a gap in the
@@ -4037,7 +4046,7 @@ impl AppUseCase {
                         parsed_episode = ?filename_parse.episode_identity,
                         strategy = ?filename_parse.strategy,
                         release_fallback_used = filename_parse.release_fallback_used,
-                        reason,
+                        %reason,
                         "title scan: episode target missing"
                     );
                     let unmatched_item = build_title_bound_unmatched_scan_item(
@@ -4084,7 +4093,7 @@ impl AppUseCase {
                 // folder, so that is the folder the scan expects it in.
                 let layout_targets = target_episodes.iter().collect::<Vec<_>>();
                 let configured_folder_name = match scryer_domain::layout_placement(
-                    scryer_domain::LibraryNumbering::from_title_tags(&title.tags),
+                    title.options.effective_library_numbering(),
                     &layout_targets,
                 ) {
                     Some(placement) => Some(crate::render_episode_folder_name(
@@ -4128,7 +4137,7 @@ impl AppUseCase {
                         should_refresh_source_signature: existing.size_bytes != snapshot.size_bytes
                             || existing.source_signature_scheme != desired_scheme
                             || existing.source_signature_value != desired_value
-                            || existing.scan_status != "scanned",
+                            || existing.scan_status != crate::MediaFileScanStatus::Scanned,
                         should_invalidate_full_hashes: title_media_file_quick_proof_changed(
                             existing, &snapshot,
                         ),
@@ -4432,9 +4441,9 @@ impl AppUseCase {
                 }
 
                 if mode != LibraryScanTitleWalkMode::FolderReconciliation
-                    && matches!(title.facet, MediaFacet::Series | MediaFacet::Anime)
+                    && crate::facet_definition(&title.facet).has_episodes
                     && let Some(use_season_folders) = layout_summary.inferred_use_season_folders()
-                    && crate::import_workflow::season_folder_tag_override(&title).is_none()
+                    && crate::import_workflow::season_folder_override(&title).is_none()
                     // A scan must not turn a layout observed under a previous
                     // policy into a title override that defeats an explicit
                     // library setting.
@@ -4443,10 +4452,24 @@ impl AppUseCase {
                         .await?
                         .is_none()
                     && self.resolve_use_season_folders(&title).await? != use_season_folders
+                    // The walk may have been long; a choice made on the title
+                    // since it was read stands.
+                    && self
+                        .services
+                        .catalog
+                        .titles
+                        .get_by_id(&title.id)
+                        .await?
+                        .is_some_and(|current| {
+                            crate::import_workflow::season_folder_override(&current).is_none()
+                        })
                 {
-                    let tags = merge_title_scan_option_tags(title.tags.clone(), use_season_folders);
+                    let settings = scryer_domain::TitleSettingsPatch {
+                        use_season_folders: Some(Some(use_season_folders)),
+                        ..Default::default()
+                    };
                     let db_started = Instant::now();
-                    self.apply_title_metadata_update(actor, &title.id, None, None, Some(tags))
+                    self.apply_title_metadata_update(actor, &title.id, None, None, Some(settings))
                         .await?;
                     db_elapsed = db_elapsed.saturating_add(db_started.elapsed());
                     title_updated_after_scan = true;
@@ -4576,7 +4599,7 @@ fn fresh_numbering_is_trustworthy(
     has_anime_numbering_bridge: bool,
     fresh_parse: &crate::library_filename_parser::LibraryFilenameParse,
 ) -> bool {
-    if *facet != MediaFacet::Anime || has_anime_numbering_bridge {
+    if !crate::facet_definition(facet).has_community_numbering || has_anime_numbering_bridge {
         return true;
     }
     let Some(identity) = fresh_parse.episode_identity.as_ref() else {
@@ -4652,7 +4675,7 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use super::*;
     use crate::decision_pipeline::DecisionGate;
@@ -4662,8 +4685,57 @@ mod tests {
     use scryer_domain::{Episode, ExternalId, MediaFacet, Title};
     use std::path::Path;
 
+    #[test]
+    fn only_a_movie_scan_plans_the_movie_cleanup() {
+        assert_eq!(
+            [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime].map(|facet| {
+                let title = Title {
+                    facet,
+                    ..numeric_series_title()
+                };
+                matches!(
+                    title_scan_facet_plan(&title),
+                    LibraryScanTitleFacetPlan::Movie(_)
+                )
+            }),
+            [true, false, false]
+        );
+    }
+
+    #[test]
+    fn only_an_anime_season_needs_a_numbering_bridge_to_be_trusted() {
+        let parse = parse_library_filename(&LibraryFilenameParseInput {
+            path: Path::new("/library/Lantern Harbor/Lantern Harbor - S02E01.mkv"),
+            kind: LibraryEntryKind::File,
+            display_name: None,
+            library_root: Some(Path::new("/library")),
+            title: None,
+            facet: None,
+            collections: &[],
+            series_movie_links: &[],
+            episodes: &[],
+            existing_record: None,
+            anime_numbering_bridge: None,
+            mode: LibraryFilenameParseMode::TitleScan,
+            fallback_policy: LibraryFilenameFallbackPolicy::NeedReleaseMetadata,
+        });
+        let facets = [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime];
+        assert_eq!(
+            facets
+                .clone()
+                .map(|facet| fresh_numbering_is_trustworthy(&facet, false, &parse)),
+            [true, true, false]
+        );
+        assert_eq!(
+            facets.map(|facet| fresh_numbering_is_trustworthy(&facet, true, &parse)),
+            [true, true, true]
+        );
+    }
+
     fn numeric_series_title() -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-13".into(),
             name: "13".into(),
             facet: MediaFacet::Series,
@@ -4897,6 +4969,7 @@ mod tests {
 
         let parsed = parse_library_filename(&LibraryFilenameParseInput {
             path,
+            kind: LibraryEntryKind::File,
             display_name: Some("13 (2024) - S02E01"),
             library_root: Some(Path::new("/library")),
             title: Some(&title),

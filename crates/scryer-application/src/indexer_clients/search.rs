@@ -41,7 +41,7 @@ impl AppUseCase {
             .contains(&request.protocol)
         {
             return Err(AppError::unauthorized_reason(
-                reasons::PROTOCOL_FORBIDDEN,
+                crate::IndexerClientReason::ProtocolForbidden,
                 "This protocol is not enabled for the indexer client",
             ));
         }
@@ -53,7 +53,7 @@ impl AppUseCase {
             )
         }) {
             return Err(AppError::validation_refused(
-                reasons::SEARCH_UNSUPPORTED,
+                crate::IndexerClientReason::SearchUnsupported,
                 "Transport and authentication parameters cannot be search constraints",
             ));
         }
@@ -80,7 +80,7 @@ impl AppUseCase {
             != identity
         {
             return Err(AppError::validation_refused(
-                reasons::SOURCE_CHANGED,
+                crate::IndexerClientReason::SourceChanged,
                 "Indexer configuration changed; retry the search",
             ));
         }
@@ -99,7 +99,7 @@ impl AppUseCase {
             .available()
             .ok_or_else(|| {
                 AppError::temporary_unavailable_reason(
-                    reasons::UNAVAILABLE,
+                    crate::IndexerClientReason::Unavailable,
                     "Indexer providers are unavailable",
                     None,
                 )
@@ -179,7 +179,7 @@ impl AppUseCase {
         }
         if !compatible && !authenticated.client.configuration.grants.is_empty() {
             return Err(AppError::validation_refused(
-                reasons::SEARCH_UNSUPPORTED,
+                crate::IndexerClientReason::SearchUnsupported,
                 "No granted indexer supports this search operation and parameter combination",
             ));
         }
@@ -292,7 +292,7 @@ fn normalize_categories(categories: &[String]) -> AppResult<Vec<String>> {
         .map(|value| {
             if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) {
                 return Err(AppError::validation_refused(
-                    reasons::CATEGORY_INVALID,
+                    crate::IndexerClientReason::CategoryInvalid,
                     "Compatibility category identifiers must be numeric",
                 ));
             }
@@ -301,7 +301,7 @@ fn normalize_categories(categories: &[String]) -> AppResult<Vec<String>> {
                 .map(|value| value.to_string())
                 .map_err(|_| {
                     AppError::validation_refused(
-                        reasons::CATEGORY_INVALID,
+                        crate::IndexerClientReason::CategoryInvalid,
                         "Compatibility category identifier is out of range",
                     )
                 })
@@ -345,5 +345,5 @@ fn intersect_categories(requested: &[String], allowed: Option<&[String]>) -> Opt
     (!intersection.is_empty()).then_some(intersection)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests;

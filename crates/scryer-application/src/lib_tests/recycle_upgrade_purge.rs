@@ -97,6 +97,7 @@ impl UpgradeFixture {
                 episode_ids: None,
                 media_row: None,
                 link_target: None,
+                swap: None,
             },
         )
         .await
@@ -124,6 +125,7 @@ impl UpgradeFixture {
                 episode_ids: None,
                 media_row: None,
                 link_target: None,
+                swap: None,
             },
         )
         .await
@@ -218,6 +220,19 @@ async fn an_entry_of_an_upgrade_chain_purges_while_the_last_file_is_live() {
     assert!(fixture.purge(&b_entry).await);
     assert!(!a_entry.exists() && !b_entry.exists());
     assert!(c_path.exists(), "the live file is untouched");
+    let title = fixture
+        .app
+        .services
+        .catalog
+        .titles
+        .get_by_id(&title_id)
+        .await
+        .expect("read the title")
+        .expect("the title stays");
+    assert_eq!(
+        title.monitored, fixture.title.monitored,
+        "a purge never changes monitoring"
+    );
 }
 
 #[tokio::test]
@@ -352,11 +367,20 @@ async fn an_entry_whose_original_path_belongs_to_another_title_is_quarantined() 
 /// series does not stand in for it.
 #[tokio::test]
 async fn a_series_entry_whose_replacement_row_is_gone_is_quarantined() {
+    an_episodic_entry_whose_replacement_row_is_gone_is_quarantined(MediaFacet::Series).await;
+}
+
+#[tokio::test]
+async fn an_anime_entry_whose_replacement_row_is_gone_is_quarantined() {
+    an_episodic_entry_whose_replacement_row_is_gone_is_quarantined(MediaFacet::Anime).await;
+}
+
+async fn an_episodic_entry_whose_replacement_row_is_gone_is_quarantined(facet: MediaFacet) {
     let fixture = UpgradeFixture::new().await;
     let series = Title {
         id: "synthetic-series".to_string(),
         name: "Lanternfall Series".to_string(),
-        facet: MediaFacet::Series,
+        facet,
         folder_path: Some(
             fixture
                 .root()
@@ -394,6 +418,7 @@ async fn a_series_entry_whose_replacement_row_is_gone_is_quarantined() {
                 episode_ids: None,
                 media_row: None,
                 link_target: None,
+                swap: None,
             },
         )
         .await;
@@ -532,6 +557,7 @@ impl UpgradeFixture {
                     .map(|ids| ids.iter().map(|id| (*id).to_string()).collect()),
                 media_row: None,
                 link_target: None,
+                swap: None,
             },
         )
         .await
@@ -1669,8 +1695,10 @@ async fn free_space_clearing_settings_round_trip_and_refuse_values_out_of_range(
             .await
             .expect_err("a value out of range is refused");
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::settings::RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE)
+            error
+                .validation_reason()
+                .and_then(crate::SettingsReason::parse),
+            Some(crate::SettingsReason::RecycleBinFreeSpaceThresholdOutOfRange)
         );
     }
     assert_eq!(fixture.app.recycle_bin_free_space_clearing().await, chosen);
@@ -1689,4 +1717,271 @@ fn free_space_shortfall_follows_the_unit() {
     };
     assert_eq!(gigabytes.shortfall_bytes(u64::MAX, 1 << 30), 1 << 30);
     assert_eq!(gigabytes.shortfall_bytes(u64::MAX, 3 << 30), 0);
+}
+
+// ── Items already in a bin that is switched off ─────────────────────────────
+
+impl UpgradeFixture {
+    async fn media_setting(&self, key: &str, value: serde_json::Value) {
+        self.app
+            .services
+            .config
+            .settings
+            .upsert_setting_json(
+                crate::SETTINGS_SCOPE_MEDIA,
+                key,
+                None,
+                value.to_string(),
+                crate::SETTINGS_SOURCE_TYPED_GRAPHQL,
+                None,
+            )
+            .await
+            .expect("store the setting");
+    }
+
+    async fn turn_bin_off(&self) {
+        self.media_setting(crate::RECYCLE_BIN_ENABLED_KEY, false.into())
+            .await;
+    }
+
+    async fn listed_ids(&self) -> Vec<String> {
+        let mut ids = self
+            .app
+            .list_recycled_items(&self.user, None)
+            .await
+            .expect("list the bin")
+            .into_iter()
+            .map(|item| item.id)
+            .collect::<Vec<_>>();
+        ids.sort();
+        ids
+    }
+
+    /// Files beside the bin's entries that no remove or empty may touch: a
+    /// library file, a folder in the bin Scryer did not name, and a loose file.
+    async fn bin_neighbours(&self) -> [PathBuf; 3] {
+        let library_file = self
+            .live_file(
+                "synthetic-file-live",
+                &self.title.id,
+                "Lanternfall.live.mkv",
+            )
+            .await;
+        let bin = self.root().join(".scryer-recycle");
+        let own_folder = bin.join("my own folder");
+        std::fs::create_dir_all(&own_folder).expect("create folder");
+        let own_file = own_folder.join("keep.mkv");
+        std::fs::write(&own_file, b"mine").expect("write file");
+        let loose = bin.join("notes.txt");
+        std::fs::write(&loose, b"mine too").expect("write file");
+        [library_file, own_file, loose]
+    }
+}
+
+fn entry_id(recycled: &Path) -> String {
+    recycled
+        .parent()
+        .and_then(Path::file_name)
+        .expect("entry folder")
+        .to_string_lossy()
+        .to_string()
+}
+
+#[tokio::test]
+async fn a_switched_off_bin_still_lists_and_removes_the_chosen_entry_only() {
+    let fixture = UpgradeFixture::new().await;
+    let entries = fixture.four_aged_entries().await;
+    let neighbours = fixture.bin_neighbours().await;
+    fixture.turn_bin_off().await;
+
+    let mut expected = entries.iter().map(|e| entry_id(e)).collect::<Vec<_>>();
+    expected.sort();
+    assert_eq!(fixture.listed_ids().await, expected);
+    assert!(
+        fixture
+            .app
+            .list_recycled_items_deleting_within(&fixture.user, None, 72)
+            .await
+            .expect("list what is due")
+            .is_empty(),
+        "nothing is scheduled while the bin is off"
+    );
+    let chosen = entry_id(&entries[1]);
+    fixture
+        .app
+        .recycled_item_history(&fixture.user, &chosen)
+        .await
+        .expect("look the entry up");
+    assert_eq!(
+        fixture
+            .app
+            .recycle_purge_selection(&fixture.user, std::slice::from_ref(&chosen))
+            .await
+            .expect("select the entry")
+            .len(),
+        1
+    );
+
+    assert!(
+        fixture
+            .app
+            .delete_recycled_item(&fixture.user, &chosen)
+            .await
+            .expect("remove the entry")
+    );
+
+    assert!(!entries[1].exists());
+    for kept in [&entries[0], &entries[2], &entries[3]] {
+        assert!(kept.exists(), "an entry that was not chosen is kept");
+    }
+    for neighbour in &neighbours {
+        assert!(neighbour.exists(), "{} is kept", neighbour.display());
+    }
+}
+
+#[tokio::test]
+async fn emptying_a_switched_off_bin_removes_its_entries_and_nothing_else() {
+    let fixture = UpgradeFixture::new().await;
+    let entries = fixture.four_aged_entries().await;
+    let neighbours = fixture.bin_neighbours().await;
+    fixture.turn_bin_off().await;
+
+    assert_eq!(
+        fixture
+            .app
+            .empty_recycle_bin(&fixture.user, None)
+            .await
+            .expect("empty the bin"),
+        4
+    );
+
+    assert!(entries.iter().all(|entry| !entry.exists()));
+    for neighbour in &neighbours {
+        assert!(neighbour.exists(), "{} is kept", neighbour.display());
+    }
+}
+
+#[tokio::test]
+async fn timed_purge_and_free_space_clearing_leave_a_switched_off_bin_alone() {
+    let fixture = UpgradeFixture::new().await;
+    let entries = fixture.four_aged_entries().await;
+    for entry in &entries {
+        aged(entry, 400, 100);
+    }
+    fixture.turn_bin_off().await;
+
+    assert_eq!(
+        fixture
+            .app
+            .purge_recycle_bins_with_record_retention(None)
+            .await,
+        0
+    );
+    let outcome = fixture
+        .app
+        .clear_recycle_bins_below(
+            keep_thirty_percent(),
+            &ScriptedDisk::new(1_000, 10, &[]),
+            &mut FreeSpaceClearState::default(),
+        )
+        .await;
+
+    assert_eq!(outcome, FreeSpaceClearOutcome::default());
+    assert!(entries.iter().all(|entry| entry.exists()));
+}
+
+/// The switch is all that is set aside: a refused path and a bin without its
+/// marker still list and remove nothing.
+#[tokio::test]
+async fn a_switched_off_bin_keeps_its_path_and_marker_checks() {
+    let fixture = UpgradeFixture::new().await;
+    let entries = fixture.four_aged_entries().await;
+    let bin = fixture.root().join(".scryer-recycle");
+    let chosen = entry_id(&entries[0]);
+    fixture.turn_bin_off().await;
+
+    // A custom bin inside a library root is refused.
+    fixture
+        .media_setting(
+            crate::RECYCLE_BIN_PATH_KEY,
+            bin.to_string_lossy().to_string().into(),
+        )
+        .await;
+    let nothing_removed = || async {
+        assert!(fixture.listed_ids().await.is_empty());
+        assert!(
+            fixture
+                .app
+                .delete_recycled_item(&fixture.user, &chosen)
+                .await
+                .is_err()
+        );
+        assert_eq!(
+            fixture
+                .app
+                .empty_recycle_bin(&fixture.user, None)
+                .await
+                .expect("empty the bin"),
+            0
+        );
+        assert!(entries.iter().all(|entry| entry.exists()));
+    };
+    nothing_removed().await;
+
+    fixture
+        .media_setting(crate::RECYCLE_BIN_PATH_KEY, "".into())
+        .await;
+    assert_eq!(fixture.listed_ids().await.len(), 4);
+    std::fs::remove_file(bin.join(".scryer-recycle-root")).expect("remove the marker");
+    nothing_removed().await;
+}
+
+#[tokio::test]
+async fn restoring_from_a_switched_off_bin_never_puts_a_file_into_it() {
+    let fixture = UpgradeFixture::new().await;
+    let [occupied, free, other, _] = fixture.four_aged_entries().await;
+    let destination = fixture.library_path("Lanternfall.cut-0.mkv");
+    std::fs::write(&destination, b"current file").expect("write the current file");
+    fixture.turn_bin_off().await;
+    let before = fixture.listed_ids().await;
+
+    let ids = vec![entry_id(&occupied)];
+    let preview = fixture
+        .app
+        .preview_restore_recycled_items(&fixture.user, ids.clone())
+        .await
+        .expect("preview the restore");
+    assert!(preview.items[0].destination_occupied);
+    let refused = fixture
+        .app
+        .start_restore_recycled_items_job(
+            &fixture.user,
+            ids,
+            crate::RecycleRestoreConflictPolicy::ReplaceExisting,
+            &preview.fingerprint,
+            false,
+        )
+        .await
+        .expect_err("replacing needs a bin that is on");
+    assert_eq!(
+        refused.reason(),
+        Some(crate::JobsReason::ReplaceRecycleBinUnavailable.code())
+    );
+    assert_eq!(
+        std::fs::read(&destination).expect("read the current file"),
+        b"current file"
+    );
+    assert_eq!(fixture.listed_ids().await, before);
+
+    assert!(
+        fixture
+            .app
+            .restore_recycled_item(&fixture.user, &entry_id(&free))
+            .await
+            .expect("restore a file whose place is free")
+    );
+    assert!(fixture.library_path("Lanternfall.cut-1.mkv").exists());
+    assert!(!free.exists());
+    assert!(other.exists());
+    assert_eq!(fixture.listed_ids().await.len(), before.len() - 1);
 }

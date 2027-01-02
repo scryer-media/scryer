@@ -13,8 +13,10 @@ import {
   getAuthToken,
   getMfaEnrollmentToken,
   getPasswordChangeRequiredToken,
+  refreshSessionUser,
 } from "@/lib/hooks/use-auth";
 import { getRuntimeBasePath, getRuntimeGraphqlUrl } from "@/lib/runtime-config";
+import { redirectToLogin } from "@/lib/login-redirect";
 import { isLongOperation } from "@/lib/graphql/long-operations";
 import { slowLane } from "@/lib/graphql/slow-lane";
 import { wsClient } from "@/lib/graphql/ws-client";
@@ -70,50 +72,6 @@ function dispatchMfaStepUpRequired() {
   }
 
   window.dispatchEvent(new CustomEvent(MFA_STEP_UP_REQUIRED_EVENT));
-}
-
-function getLoginRedirectTarget() {
-  if (typeof window === "undefined") {
-    return null;
-  }
-
-  const basePath = getRuntimeBasePath();
-  const pathname = window.location.pathname;
-
-  if (basePath !== "/" && pathname.startsWith(basePath)) {
-    return `${pathname.slice(basePath.length) || "/"}${window.location.search}${window.location.hash}`;
-  }
-
-  return `${pathname}${window.location.search}${window.location.hash}`;
-}
-
-function redirectToLogin() {
-  if (typeof window === "undefined") {
-    return;
-  }
-
-  const basePath = getRuntimeBasePath();
-  const redirectTarget = getLoginRedirectTarget();
-  const currentAppPath = redirectTarget ?? "/";
-  clearClientAuthSession();
-
-  if (currentAppPath === "/login" || currentAppPath.startsWith("/login?")) {
-    return;
-  }
-
-  const loginPath = basePath === "/" ? "/login" : `${basePath}/login`;
-  const params = new URLSearchParams();
-  if (
-    redirectTarget &&
-    redirectTarget.startsWith("/") &&
-    !redirectTarget.startsWith("//")
-  ) {
-    params.set("redirect", redirectTarget);
-  }
-
-  const destination =
-    params.size > 0 ? `${loginPath}?${params.toString()}` : loginPath;
-  window.location.replace(destination);
 }
 
 function getHealthUrl() {
@@ -295,6 +253,30 @@ const slowLaneExchange: Exchange = mapExchange({
   },
 });
 
+// Refusals that mean the signed-in user's permissions changed under the page.
+const PERMISSION_REFUSAL_REASONS = new Set([
+  "AUTHORIZATION_ACTION_PERMISSION_DENIED",
+  "AUTHORIZATION_LIBRARY_ACCESS_DENIED",
+]);
+
+// The page shows what the user's permissions allow. When the server refuses
+// an action for lack of permission, those permissions may have changed, so
+// they are read again (at most every few seconds).
+const permissionRefusalExchange: Exchange = mapExchange({
+  onResult(result) {
+    const refused = result.error?.graphQLErrors.some((error) => {
+      const reason = error.extensions?.reason;
+      return (
+        typeof reason === "string" && PERMISSION_REFUSAL_REASONS.has(reason)
+      );
+    });
+    if (refused) {
+      void refreshSessionUser();
+    }
+    return result;
+  },
+});
+
 // ---------------------------------------------------------------------------
 // Backend client — connects to the Rust GraphQL server at /graphql
 // ---------------------------------------------------------------------------
@@ -319,6 +301,7 @@ export const backendClient = new Client({
       },
     }),
     slowLaneExchange,
+    permissionRefusalExchange,
     fetchExchange,
   ],
   fetchOptions: () => {
@@ -332,6 +315,20 @@ export const backendClient = new Client({
     return { headers };
   },
 });
+
+/**
+ * Request options that send no session token. A single sign-on code starts
+ * a session of its own, and the session this browser holds may already have
+ * been ended by the provider; sending it would be answered with a 401
+ * before the code is read.
+ */
+export function withoutSessionToken(): {
+  fetchOptions: { headers: Record<string, string> };
+} {
+  return {
+    fetchOptions: { headers: { "x-scryer-language": currentLanguage } },
+  };
+}
 
 export const mfaEnrollmentClient = new Client({
   url: getRuntimeGraphqlUrl(),

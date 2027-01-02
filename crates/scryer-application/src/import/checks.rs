@@ -4,7 +4,7 @@
 //! `run_import_checks` executes them in order and short-circuits on the first
 //! `Reject`.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::disk::{Disk, PathReading};
 use crate::release_parser::ParsedReleaseMetadata;
@@ -274,13 +274,55 @@ pub fn check_not_already_imported(
     }
 }
 
+/// Which volume an import's destination is on. Blocked imports waiting for
+/// room on the same volume are one incident, so two destinations compare equal
+/// here only when they draw on the same free space.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum DestinationVolume {
+    /// A local disk, by its raw device number.
+    #[cfg_attr(not(unix), allow(dead_code))]
+    Device(u64),
+    /// A network share Scryer reaches itself, by where it is mounted.
+    Share(PathBuf),
+    /// The platform gave no volume identity; the title's root stands in.
+    Unknown,
+}
+
+impl DestinationVolume {
+    // disk-guard: the volume key is the raw device number, which owner readings
+    // keep opaque and drop entirely on filesystems that report a zero inode.
+    #[allow(clippy::disallowed_methods)]
+    fn of(path: &Path) -> Self {
+        // The mount table answers for a share, with no call to its server.
+        if let Some(root) = Disk::process().network_share_root_of(path) {
+            return Self::Share(root);
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            std::fs::metadata(path).map_or(Self::Unknown, |metadata| Self::Device(metadata.dev()))
+        }
+        #[cfg(not(unix))]
+        Self::Unknown
+    }
+
+    /// The incident's stored key. None when the title's root has to stand in.
+    fn incident_key(&self) -> Option<String> {
+        match self {
+            Self::Device(device) => Some(format!("device:{device}")),
+            Self::Share(root) => Some(format!("share:{}", root.to_string_lossy())),
+            Self::Unknown => None,
+        }
+    }
+}
+
+/// Free bytes at the destination, and the volume they were measured on.
+type SpaceReading = (u64, DestinationVolume);
+
 /// Reject if available disk space is insufficient.
 ///
 /// Requires at least `source_size + 500 MB` free on the destination volume.
-// disk-guard: the volume key is the raw device number, which owner readings
-// keep opaque and drop entirely on filesystems that report a zero inode.
-#[allow(clippy::disallowed_methods)]
-fn measured_disk_space(ctx: &ImportCheckContext<'_>) -> (ImportVerdict, Option<(u64, String)>) {
+fn measured_disk_space(ctx: &ImportCheckContext<'_>) -> (ImportVerdict, Option<SpaceReading>) {
     let target_dir = destination_directory(ctx.dest_path);
     let disk = Disk::process();
     let stat_path = disk
@@ -297,18 +339,7 @@ fn measured_disk_space(ctx: &ImportCheckContext<'_>) -> (ImportVerdict, Option<(
             None
         }
     };
-    let identity = available.map(|available| {
-        #[cfg(unix)]
-        let volume = {
-            use std::os::unix::fs::MetadataExt;
-            std::fs::metadata(stat_path)
-                .ok()
-                .map_or_default(|metadata| format!("device:{}", metadata.dev()))
-        };
-        #[cfg(not(unix))]
-        let volume = String::new();
-        (available, volume)
-    });
+    let identity = available.map(|available| (available, DestinationVolume::of(stat_path)));
     (
         disk_space_verdict_for_measurement(available, ctx.source_size),
         identity,
@@ -326,7 +357,7 @@ pub fn run_import_checks(ctx: &ImportCheckContext<'_>) -> ImportVerdict {
 fn run_observed_checks(
     ctx: &ImportCheckContext<'_>,
     depth: crate::disk::Depth,
-) -> (ImportVerdict, Option<(u64, String)>) {
+) -> (ImportVerdict, Option<SpaceReading>) {
     run_checks_with_measurement(ctx, depth, measured_disk_space)
 }
 
@@ -335,7 +366,7 @@ fn run_observed_checks(
 async fn run_observed_checks_off_runtime(
     ctx: &ImportCheckContext<'_>,
     depth: crate::disk::Depth,
-) -> (ImportVerdict, Option<(u64, String)>) {
+) -> (ImportVerdict, Option<SpaceReading>) {
     let source_path = ctx.source_path.to_path_buf();
     let dest_path = ctx.dest_path.to_path_buf();
     let source_size = ctx.source_size;
@@ -372,8 +403,8 @@ async fn run_observed_checks_off_runtime(
 fn run_checks_with_measurement(
     ctx: &ImportCheckContext<'_>,
     depth: crate::disk::Depth,
-    measure: impl FnOnce(&ImportCheckContext<'_>) -> (ImportVerdict, Option<(u64, String)>),
-) -> (ImportVerdict, Option<(u64, String)>) {
+    measure: impl FnOnce(&ImportCheckContext<'_>) -> (ImportVerdict, Option<SpaceReading>),
+) -> (ImportVerdict, Option<SpaceReading>) {
     let checks: &[fn(&ImportCheckContext<'_>) -> ImportVerdict] = &[
         // Active-download suffixes change the apparent extension, so this
         // transient check must run before extension validation.
@@ -399,22 +430,65 @@ fn run_checks_with_measurement(
 /// Observation and retirement read `client_type` from different records, so
 /// fold its casing and padding here; otherwise a retire keyed `"NZBGet"` would
 /// miss an incident observed as `"nzbget"`.
-pub(crate) fn space_job_key(client_type: &str, client_id: &str, item_id: &str) -> String {
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a stored key, matched against keys written earlier; pinned by a golden test"
+)]
+pub(crate) fn space_job_key(
+    client_type: &str,
+    client_id: &str,
+    item_id: &str,
+) -> Result<String, crate::helpers::IdentityEncodeError> {
     let client_type = client_type.trim().to_ascii_lowercase();
-    serde_json::to_string(&(client_type, client_id, item_id)).expect("string tuple serializes")
+    // serde_json on purpose: a stored key, matched against keys written
+    // earlier; pinned by a golden test.
+    Ok(serde_json::to_string(&(client_type, client_id, item_id))?)
 }
 
-fn space_path_key(path: &std::path::Path) -> String {
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a stored key, matched against keys written earlier; pinned by a golden test"
+)]
+fn space_path_key(path: &std::path::Path) -> Result<String, crate::helpers::IdentityEncodeError> {
     #[cfg(windows)]
     {
         use std::os::windows::ffi::OsStrExt;
-        serde_json::to_string(&path.as_os_str().encode_wide().collect::<Vec<_>>())
-            .expect("path units serialize")
+        // serde_json on purpose: a stored key, matched against keys written
+        // earlier; pinned by a golden test.
+        Ok(serde_json::to_string(
+            &path.as_os_str().encode_wide().collect::<Vec<_>>(),
+        )?)
     }
     #[cfg(not(windows))]
     {
-        serde_json::to_string(path.as_os_str().as_encoded_bytes()).expect("path bytes serialize")
+        // serde_json on purpose: a stored key, matched against keys written
+        // earlier; pinned by a golden test.
+        Ok(serde_json::to_string(path.as_os_str().as_encoded_bytes())?)
     }
+}
+
+/// The key of one source file's membership in a disk-space incident.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a stored key, matched against keys written earlier; pinned by a golden test"
+)]
+fn space_member_key(
+    job_key: &str,
+    source_path: &std::path::Path,
+) -> Result<String, crate::helpers::IdentityEncodeError> {
+    // serde_json on purpose: a stored key, matched against keys written
+    // earlier; pinned by a golden test.
+    Ok(serde_json::to_string(&(
+        job_key,
+        space_path_key(source_path)?,
+    ))?)
+}
+
+/// The job key of a disk-space incident for an import with no download job.
+fn manual_space_job_key(
+    source_path: &std::path::Path,
+) -> Result<String, crate::helpers::IdentityEncodeError> {
+    Ok(format!("manual:{}", space_path_key(source_path)?))
 }
 
 fn normalized_space_root(root: &std::path::Path) -> String {
@@ -454,8 +528,15 @@ pub(crate) async fn retire_space_blocks(
     let Some(client_id) = source.client_id.as_deref() else {
         return;
     };
+    let job_key = match space_job_key(&source.client_type, client_id, &source.item_id) {
+        Ok(job_key) => job_key,
+        Err(error) => {
+            tracing::warn!(%error, "unable to key import disk-space incident retirement");
+            return;
+        }
+    };
     let update = scryer_domain::import_space::SpaceIncidentUpdate::Retired {
-        job_key: space_job_key(&source.client_type, client_id, &source.item_id),
+        job_key,
         download_id: download_id.map(ToString::to_string),
     };
     if let Err(error) = app
@@ -537,7 +618,9 @@ pub(crate) async fn run_import_checks_and_report(
         let destination = destination_directory(ctx.dest_path)
             .to_string_lossy()
             .into_owned();
-        let destination_key = if volume.is_empty() {
+        let destination_key = if let Some(key) = volume.incident_key() {
+            key
+        } else {
             let root = match app.title_root_folder_path_override(title).await {
                 Ok(root) => root,
                 Err(error) => {
@@ -546,20 +629,29 @@ pub(crate) async fn run_import_checks_and_report(
                 }
             };
             normalized_space_root(std::path::Path::new(&root))
-        } else {
-            volume
         };
-        let job_key = completed
-            .map(|job| {
-                space_job_key(
-                    &job.client_type,
-                    &job.client_id,
-                    &job.download_client_item_id,
-                )
-            })
-            .unwrap_or_else(|| format!("manual:{}", space_path_key(ctx.source_path)));
-        let member_key = serde_json::to_string(&(&job_key, space_path_key(ctx.source_path)))
-            .expect("string tuple serializes");
+        let keys = completed
+            .map_or_else(
+                || manual_space_job_key(ctx.source_path),
+                |job| {
+                    space_job_key(
+                        &job.client_type,
+                        &job.client_id,
+                        &job.download_client_item_id,
+                    )
+                },
+            )
+            .and_then(|job_key| {
+                let member_key = space_member_key(&job_key, ctx.source_path)?;
+                Ok((job_key, member_key))
+            });
+        let (job_key, member_key) = match keys {
+            Ok(keys) => keys,
+            Err(error) => {
+                tracing::warn!(%error, "unable to key import disk-space observation");
+                return verdict;
+            }
+        };
         let update = SpaceIncidentUpdate::Observed {
             member_key,
             job_key,
@@ -598,7 +690,7 @@ pub(crate) async fn run_import_checks_and_report(
 
 // ── Tests ────────────────────────────────────────────────────────────────────
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod tests {
     use super::*;
     use crate::release_parser::parse_release_metadata;
@@ -607,10 +699,19 @@ mod tests {
 
     #[test]
     fn space_job_key_folds_client_type_case_and_padding() {
-        let observed = space_job_key("nzbget", "client-1", "item-7");
-        assert_eq!(space_job_key(" NZBGet ", "client-1", "item-7"), observed);
-        assert_ne!(space_job_key("nzbget", "client-1", "ITEM-7"), observed);
-        assert_ne!(space_job_key("nzbget", "Client-1", "item-7"), observed);
+        let observed = space_job_key("nzbget", "client-1", "item-7").unwrap();
+        assert_eq!(
+            space_job_key(" NZBGet ", "client-1", "item-7").unwrap(),
+            observed
+        );
+        assert_ne!(
+            space_job_key("nzbget", "client-1", "ITEM-7").unwrap(),
+            observed
+        );
+        assert_ne!(
+            space_job_key("nzbget", "Client-1", "item-7").unwrap(),
+            observed
+        );
     }
 
     fn dummy_ctx<'a>(
@@ -902,7 +1003,10 @@ mod tests {
         let first = std::path::Path::new(std::ffi::OsStr::from_bytes(b"episode-\xff.mkv"));
         let second = std::path::Path::new(std::ffi::OsStr::from_bytes(b"episode-\xfe.mkv"));
         assert_eq!(first.to_string_lossy(), second.to_string_lossy());
-        assert_ne!(space_path_key(first), space_path_key(second));
+        assert_ne!(
+            space_path_key(first).unwrap(),
+            space_path_key(second).unwrap()
+        );
     }
 
     #[test]
@@ -946,7 +1050,10 @@ mod tests {
         let ctx = dummy_ctx(&src, &dest, 5, &parsed, &rows);
         let (verdict, measurement) =
             run_checks_with_measurement(&ctx, crate::disk::Depth::Quick, |_| {
-                (ImportVerdict::Accept, Some((123, "device:fixture".into())))
+                (
+                    ImportVerdict::Accept,
+                    Some((123, DestinationVolume::Device(7))),
+                )
             });
         assert_matches!(
             verdict,
@@ -955,8 +1062,64 @@ mod tests {
                 ..
             }
         );
-        assert_eq!(measurement, Some((123, "device:fixture".into())));
+        assert_eq!(measurement, Some((123, DestinationVolume::Device(7))));
         assert_eq!(std::fs::read(&dest).unwrap(), b"video");
+    }
+
+    fn measured_volume(dest: &Path) -> DestinationVolume {
+        let parsed = parse_release_metadata("Fixture.Movie.2000");
+        let source = Path::new("/fixture/Fixture.Movie.2000.mkv");
+        let ctx = dummy_ctx(source, dest, 5, &parsed, &[]);
+        let (_, measured) = measured_disk_space(&ctx);
+        measured.expect("free space is measured").1
+    }
+
+    #[test]
+    fn a_share_destination_is_one_volume_and_no_other() {
+        let first = crate::disk::test_support::TestShare::mount();
+        let second = crate::disk::test_support::TestShare::mount();
+        let local = tempfile::tempdir().unwrap();
+        first.put_folder("movies/Fixture Movie (2000)");
+        second.put_folder("movies/Fixture Movie (2000)");
+
+        // The folder is there for one destination and not yet for the other.
+        let there = measured_volume(&first.path("movies/Fixture Movie (2000)/Fixture Movie.mkv"));
+        let not_yet = measured_volume(&first.path("movies/Fixture Movie (2001)/Fixture Movie.mkv"));
+        assert_eq!(there, DestinationVolume::Share(first.root().to_path_buf()));
+        assert_eq!(there, not_yet);
+        assert_eq!(there.incident_key(), not_yet.incident_key());
+
+        let other = measured_volume(&second.path("movies/Fixture Movie (2000)/Fixture Movie.mkv"));
+        assert_ne!(there, other);
+        assert_ne!(there.incident_key(), other.incident_key());
+
+        let on_disk = measured_volume(&local.path().join("Fixture Movie.mkv"));
+        assert_ne!(there, on_disk);
+        assert_ne!(there.incident_key(), on_disk.incident_key());
+    }
+
+    #[test]
+    fn naming_a_share_destinations_volume_asks_its_server_nothing() {
+        let share = crate::disk::test_support::TestShare::mount();
+        share.put_folder("movies");
+        share.reset_calls();
+        assert_eq!(
+            DestinationVolume::of(&share.path("movies")),
+            DestinationVolume::Share(share.root().to_path_buf())
+        );
+        assert_eq!(share.total_calls(), 0);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_local_destinations_volume_is_its_device_number() {
+        use std::os::unix::fs::MetadataExt;
+        let temp = tempfile::tempdir().unwrap();
+        let device = std::fs::metadata(temp.path()).unwrap().dev();
+        let volume = measured_volume(&temp.path().join("absent").join("Fixture Movie.mkv"));
+        assert_eq!(volume, DestinationVolume::Device(device));
+        assert_eq!(volume.incident_key(), Some(format!("device:{device}")));
+        assert_eq!(DestinationVolume::Unknown.incident_key(), None);
     }
 
     #[test]
@@ -1041,7 +1204,7 @@ mod tests {
         ] {
             let ctx = dummy_ctx(src, dest, 15, &parsed, &rows);
             // Free space moves between calls; compare the verdict and volume.
-            let observed = |(verdict, measured): (ImportVerdict, Option<(u64, String)>)| {
+            let observed = |(verdict, measured): (ImportVerdict, Option<SpaceReading>)| {
                 (verdict, measured.map(|(_, volume)| volume))
             };
             assert_eq!(
@@ -1052,5 +1215,57 @@ mod tests {
                 dest.display()
             );
         }
+    }
+}
+
+#[cfg(all(test, unit_test_group = "2"))]
+mod space_key_golden_tests {
+    use super::{manual_space_job_key, space_job_key, space_member_key, space_path_key};
+    use std::path::Path;
+
+    /// Incident rows written earlier are matched by these keys; their
+    /// encoding must not drift.
+    #[test]
+    fn space_job_key_is_pinned() {
+        assert_eq!(
+            space_job_key(" NZBGet ", "client-1", "item \"7\"").unwrap(),
+            r#"["nzbget","client-1","item \"7\""]"#
+        );
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn space_path_and_member_keys_are_pinned() {
+        let path = Path::new("/dl/é");
+        assert_eq!(space_path_key(path).unwrap(), "[47,100,108,47,195,169]");
+        assert_eq!(
+            manual_space_job_key(path).unwrap(),
+            "manual:[47,100,108,47,195,169]"
+        );
+        assert_eq!(
+            space_member_key(r#"["sab","c","i"]"#, path).unwrap(),
+            r#"["[\"sab\",\"c\",\"i\"]","[47,100,108,47,195,169]"]"#
+        );
+        #[cfg(unix)]
+        {
+            use std::os::unix::ffi::OsStrExt;
+            let raw = std::ffi::OsStr::from_bytes(b"/x\xff");
+            assert_eq!(space_path_key(Path::new(raw)).unwrap(), "[47,120,255]");
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn space_path_and_member_keys_are_pinned() {
+        let path = Path::new(r"C:\dl\é");
+        assert_eq!(space_path_key(path).unwrap(), "[67,58,92,100,108,92,233]");
+        assert_eq!(
+            manual_space_job_key(path).unwrap(),
+            "manual:[67,58,92,100,108,92,233]"
+        );
+        assert_eq!(
+            space_member_key(r#"["sab","c","i"]"#, path).unwrap(),
+            r#"["[\"sab\",\"c\",\"i\"]","[67,58,92,100,108,92,233]"]"#
+        );
     }
 }

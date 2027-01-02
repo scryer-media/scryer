@@ -19,7 +19,7 @@ mod logs;
 mod query;
 pub mod sanitize;
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests;
 
 use std::path::PathBuf;

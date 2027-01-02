@@ -8,7 +8,8 @@ use std::collections::HashSet;
 use scryer_domain::{DomainEvent, DomainEventPayload, ImportCompletedEventData, MediaUpdateType};
 use tracing::{debug, info, warn};
 
-use super::TranscodeJobOrigin;
+use super::super::refusal::TranscodeReason;
+use super::{TranscodeJobOrigin, known_validation_reason};
 use crate::domain_events::DomainEventActor;
 use crate::{
     AppResult, AppUseCase, JobKey, JobRunActivity, JobRunOutcome, JobRunRegistration, JobRunStatus,
@@ -21,7 +22,7 @@ pub(crate) struct ImportedTranscodes {
     /// Files a job was queued for.
     pub(crate) queued: Vec<String>,
     /// Files the profile could not be queued for, with the refusal code.
-    pub(crate) refused: Vec<(String, &'static str)>,
+    pub(crate) refused: Vec<(String, TranscodeReason)>,
 }
 
 impl AppUseCase {
@@ -120,7 +121,7 @@ impl AppUseCase {
         else {
             return Ok(outcome);
         };
-        // A Remux profile copies Blu-ray discs only: an imported media file
+        // A Remux profile copies Blu-ray and DVD discs only: an imported media file
         // gets no job under it.
         if profile.is_remux() {
             return Ok(outcome);
@@ -151,7 +152,7 @@ impl AppUseCase {
                 outcome.queued = queued.queued;
                 outcome.refused = queued.refused;
             }
-            Err(error) => match error.validation_reason() {
+            Err(error) => match known_validation_reason(&error) {
                 // Refused as a whole, as when the queue is full.
                 Some(reason) => {
                     outcome.refused = files.iter().map(|file| (file.id.clone(), reason)).collect();
@@ -186,10 +187,12 @@ impl AppUseCase {
             return Ok(false);
         };
         Ok(
-            serde_json::from_str::<serde_json::Value>(&record.payload_json).is_ok_and(|payload| {
-                payload[crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY] == true
-                    || payload[crate::DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY] == true
-            }),
+            scryer_codec::json::from_str::<serde_json::Value>(&record.payload_json).is_ok_and(
+                |payload| {
+                    payload[crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY] == true
+                        || payload[crate::DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY] == true
+                },
+            ),
         )
     }
 
@@ -200,7 +203,7 @@ impl AppUseCase {
         &self,
         title_id: &str,
         quality_profile_id: &str,
-        refused: &[(String, &'static str)],
+        refused: &[(String, TranscodeReason)],
     ) {
         let Some((first_file, first_reason)) = refused.first() else {
             return;
@@ -210,7 +213,7 @@ impl AppUseCase {
                 .iter()
                 .map(|(media_file_id, reason)| serde_json::json!({
                     "mediaFileId": media_file_id,
-                    "reason": reason,
+                    "reason": reason.code(),
                 }))
                 .collect::<Vec<_>>(),
         })
@@ -228,7 +231,7 @@ impl AppUseCase {
                 media_file_id: Some(first_file.clone()),
                 ..JobRunSubject::default()
             },
-            outcome_reason: Some((*first_reason).to_string()),
+            outcome_reason: Some(first_reason.code().to_string()),
             ..JobRunActivity::default()
         });
         let shown = async {
@@ -247,7 +250,7 @@ impl AppUseCase {
         }
         .await;
         if let Err(error) = shown {
-            warn!(title_id, reason = first_reason, error = %error, "could not show why an imported file's transcode was not queued");
+            warn!(title_id, reason = first_reason.code(), error = %error, "could not show why an imported file's transcode was not queued");
         }
     }
 }

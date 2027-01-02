@@ -21,7 +21,10 @@ export function parseIndexerQueryBudget(
   return { valid: true, value };
 }
 
-/** Monthly local caps use the same positive-integer-or-unlimited contract. */
+/**
+ * Monthly and daily local caps use the same positive-integer-or-unlimited
+ * contract.
+ */
 export function parseIndexerMonthlyLimit(
   raw: string,
 ): { valid: true; value: number | null } | { valid: false } {
@@ -75,6 +78,20 @@ export function indexerMonthlyGrabLimitDraftValue(
     : String(indexer.maxGrabsPerMonth);
 }
 
+export function indexerDailyRequestLimitDraftValue(
+  indexer: Pick<IndexerRecord, "maxRequestsPerDay">,
+): string {
+  return indexer.maxRequestsPerDay == null
+    ? ""
+    : String(indexer.maxRequestsPerDay);
+}
+
+export function indexerDailyGrabLimitDraftValue(
+  indexer: Pick<IndexerRecord, "maxGrabsPerDay">,
+): string {
+  return indexer.maxGrabsPerDay == null ? "" : String(indexer.maxGrabsPerDay);
+}
+
 /** The editor's text for a saved indexer's request interval; 0 shows blank. */
 export function indexerRateLimitSecondsDraftValue(
   indexer: Pick<IndexerRecord, "rateLimitSeconds">,
@@ -98,6 +115,8 @@ export function buildIndexerSavePayload<TConfig>(
   const budget = parseIndexerQueryBudget(draft.maxQueriesPerMinute);
   const monthlyRequests = parseIndexerMonthlyLimit(draft.maxRequestsPerMonth);
   const monthlyGrabs = parseIndexerMonthlyLimit(draft.maxGrabsPerMonth);
+  const dailyRequests = parseIndexerMonthlyLimit(draft.maxRequestsPerDay);
+  const dailyGrabs = parseIndexerMonthlyLimit(draft.maxGrabsPerDay);
   const interval = parseIndexerRateLimitSeconds(draft.rateLimitSeconds);
   return {
     name: draft.name.trim(),
@@ -109,6 +128,8 @@ export function buildIndexerSavePayload<TConfig>(
     maxQueriesPerMinute: budget.valid ? budget.value : null,
     maxRequestsPerMonth: monthlyRequests.valid ? monthlyRequests.value : null,
     maxGrabsPerMonth: monthlyGrabs.valid ? monthlyGrabs.value : null,
+    maxRequestsPerDay: dailyRequests.valid ? dailyRequests.value : null,
+    maxGrabsPerDay: dailyGrabs.valid ? dailyGrabs.value : null,
     isEnabled: draft.isEnabled,
     enableInteractiveSearch: draft.enableInteractiveSearch,
     enableAutoSearch: draft.enableAutoSearch,

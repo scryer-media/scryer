@@ -174,7 +174,7 @@ export default function SetupImportSourcesView({
           <span className="flex items-center gap-2 text-destructive">
             <AlertCircle className="h-4 w-4" />
             {prowlarrWarmupProgress?.errorMessage ||
-              "Prowlarr indexer discovery failed."}
+              t("setup.prowlarrDiscoveryFailed")}
           </span>
           <Button
             type="button"
@@ -247,7 +247,7 @@ export default function SetupImportSourcesView({
                         </Badge>
                       ) : null}
                     </div>
-                    <p className="truncate text-xs text-muted-foreground">
+                    <p className="truncate text-xs text-muted-foreground max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere]">
                       {downloadClientSubtitle(dc)}
                     </p>
                     {merged ? (
@@ -357,7 +357,7 @@ export default function SetupImportSourcesView({
                         </Badge>
                       ) : null}
                     </div>
-                    <p className="truncate text-xs text-muted-foreground">
+                    <p className="truncate text-xs text-muted-foreground max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere]">
                       {indexerSubtitle(idx)}
                     </p>
                     {merged ? (

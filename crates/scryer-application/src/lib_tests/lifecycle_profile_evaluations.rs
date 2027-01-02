@@ -587,7 +587,7 @@ async fn adding_a_profile_moves_a_whole_title_rule_to_a_fresh_whole_title_candid
     let main = before[0].clone();
     assert_eq!(
         main.state_reason,
-        crate::lifecycle_rules::candidate_reason::FIRST_MATCH
+        crate::lifecycle_rules::candidate_reason::CandidateReason::FirstMatch.code()
     );
 
     let added_at = Utc::now();
@@ -615,7 +615,7 @@ async fn adding_a_profile_moves_a_whole_title_rule_to_a_fresh_whole_title_candid
     );
     assert_eq!(
         canceled.state_reason,
-        crate::lifecycle_rules::candidate_reason::QUALITY_PROFILE_GONE
+        crate::lifecycle_rules::candidate_reason::CandidateReason::QualityProfileGone.code()
     );
     let whole = after
         .iter()
@@ -624,7 +624,7 @@ async fn adding_a_profile_moves_a_whole_title_rule_to_a_fresh_whole_title_candid
     assert_ne!(whole.id, main.id);
     assert_eq!(
         whole.state_reason,
-        crate::lifecycle_rules::candidate_reason::FIRST_MATCH
+        crate::lifecycle_rules::candidate_reason::CandidateReason::FirstMatch.code()
     );
     assert!(
         whole.first_matched_at >= added_at,
@@ -798,7 +798,7 @@ async fn an_added_profiles_episode_delete_is_refused_with_a_code() {
         .expect("the first step ran");
     assert_eq!(
         refused.cause_code.as_deref(),
-        Some(crate::error_reasons::lifecycle::QUALITY_PROFILE_PARTIAL_DELETE_UNSUPPORTED),
+        Some(crate::LifecycleReason::QualityProfilePartialDeleteUnsupported.code()),
         "{refused:?}"
     );
     assert!(
@@ -870,7 +870,7 @@ async fn assert_cancels_when_the_profile_is_gone(switch_off: bool) {
     );
     assert_eq!(
         candidate.state_reason,
-        crate::lifecycle_rules::execution_reason::QUALITY_PROFILE_GONE
+        crate::lifecycle_rules::execution_reason::ExecutionReason::QualityProfileGone.code()
     );
     assert!(added_path.exists(), "nothing is deleted");
     assert!(fixture.file_row_exists(&added_file).await);
@@ -1067,7 +1067,7 @@ async fn an_added_profiles_change_to_the_main_profile_is_refused() {
         .expect("the change ran");
     assert_eq!(
         change.cause_code.as_deref(),
-        Some(crate::error_reasons::profile_slots::SAME_AS_MAIN_PROFILE),
+        Some(crate::error_reasons::profile_slots::ProfileSlotsReason::SameAsMainProfile.code()),
         "{change:?}"
     );
     assert!(fixture.own_choice().await.is_none(), "nothing is stored");
@@ -1196,11 +1196,7 @@ async fn an_inherited_main_profile_is_described_by_the_one_it_resolves_to() {
         "acquisition takes the library's default"
     );
     assert!(
-        !fixture
-            .title
-            .tags
-            .iter()
-            .any(|tag| tag.starts_with(crate::lifecycle_rules::facts::QUALITY_PROFILE_TAG_PREFIX)),
+        fixture.title.options.quality_profile_id.is_none(),
         "the title names no quality profile of its own"
     );
     let (main_path, main_file) = fixture
@@ -1266,17 +1262,11 @@ async fn main_resolves_as_acquisition_resolves_it_at_every_level() {
     let fixture = profiles_fixture("Synthetic Resolve Harbor", MediaFacet::Movie, None).await;
     let library = fixture.title.library_id.clone();
     let facet = MediaFacet::Movie.as_str();
+    // The title's own value is set as given, `__inherit__` included, so both
+    // resolvers are held to treating that value as no profile of its own.
     let with_tag = |value: Option<&str>| {
         let mut title = fixture.title.clone();
-        title.tags.retain(|tag| {
-            !tag.starts_with(crate::lifecycle_rules::facts::QUALITY_PROFILE_TAG_PREFIX)
-        });
-        if let Some(value) = value {
-            title.tags.push(format!(
-                "{}{value}",
-                crate::lifecycle_rules::facts::QUALITY_PROFILE_TAG_PREFIX
-            ));
-        }
+        title.options.quality_profile_id = value.map(str::to_owned);
         title
     };
     // (case, the title's own tag, library, facet, global, what main is)
@@ -1436,7 +1426,7 @@ impl ProfilesFixture {
             );
             assert_eq!(
                 held.state_reason,
-                crate::lifecycle_rules::execution_reason::ACTIONS_CONFLICT,
+                crate::lifecycle_rules::execution_reason::ExecutionReason::ActionsConflict.code(),
                 "{case}: {held:?}"
             );
             assert_eq!(
@@ -1833,7 +1823,7 @@ async fn a_switched_off_profiles_candidate_closes_once_the_rule_is_edited() {
     );
     assert_eq!(
         closed.state_reason,
-        crate::lifecycle_rules::execution_reason::QUALITY_PROFILE_GONE
+        crate::lifecycle_rules::execution_reason::ExecutionReason::QualityProfileGone.code()
     );
 }
 
@@ -1950,7 +1940,7 @@ async fn main_delete_holds_while_the_whole_title_decides_a_conflict() {
         assert_eq!(held.state, LifecycleCandidateState::Blocked, "{held:?}");
         assert_eq!(
             held.state_reason,
-            crate::lifecycle_rules::execution_reason::ACTIONS_CONFLICT,
+            crate::lifecycle_rules::execution_reason::ExecutionReason::ActionsConflict.code(),
             "{held:?}"
         );
         assert_eq!(
@@ -1994,7 +1984,7 @@ async fn main_delete_holds_when_the_whole_title_conflicts_at_execution() {
     assert_eq!(held.state, LifecycleCandidateState::Blocked, "{held:?}");
     assert_eq!(
         held.state_reason,
-        crate::lifecycle_rules::execution_reason::ACTIONS_CONFLICT
+        crate::lifecycle_rules::execution_reason::ExecutionReason::ActionsConflict.code()
     );
     assert!(fixture.steps_of(&held).await.is_empty(), "{held:?}");
     assert!(main_path.exists(), "main's file stays on disk");
@@ -2111,7 +2101,7 @@ async fn main_delete_holds_when_the_whole_title_is_unknown_at_execution() {
     assert_eq!(held.state, LifecycleCandidateState::Blocked, "{held:?}");
     assert_eq!(
         held.state_reason,
-        crate::lifecycle_rules::execution_reason::UNKNOWN_AT_EXECUTION
+        crate::lifecycle_rules::execution_reason::ExecutionReason::UnknownAtExecution.code()
     );
     assert!(main_path.exists(), "main's file stays on disk");
     assert!(fixture.file_row_exists(&main_file).await);

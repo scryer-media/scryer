@@ -1,4 +1,4 @@
-import { CircleCheck, CircleX, Play, X } from "lucide-react";
+import { CircleCheck, CircleX, XCircle, FlaskConical } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useClient } from "urql";
 import { LoadingMark } from "@/components/common/loading-mark";
@@ -25,9 +25,10 @@ import { cn } from "@/lib/utils";
 import { graphQlErrorExtension } from "@/lib/graphql/error-message";
 import { selectorId } from "@/lib/utils/dom-ids";
 import {
-  TRANSCODE_REFUSAL_KEYS,
+  TRANSCODE_TEST_CANCELLED,
   transcodeErrorMessage,
   transcodeExpertRefusalMessage,
+  transcodeRefusalReasonMessage,
 } from "@/lib/utils/transcode-error-message";
 import { STATUS_TONE_CLASS } from "./transcode-section-card";
 import {
@@ -46,7 +47,7 @@ export type TestMachine = {
 };
 
 type MachinesResult = {
-  transcodeManagedFfmpeg?: { enabled: boolean } | null;
+  transcodeLocal?: { enabled: boolean } | null;
   transcodeSshHosts?: { id: string; name: string; isEnabled: boolean }[] | null;
   transcodeWorkers?: {
     workers: { id: string; name: string; connected: boolean }[];
@@ -71,8 +72,9 @@ type TestOutcome = { sentWith: TranscodeExpert; machine: string } & (
 );
 
 /**
- * The machines a test or a comparison can run on: Scryer's own ffmpeg when
- * it is on, enabled SSH hosts and connected workers. Read once on mount.
+ * The machines a test or a comparison can run on: this machine when
+ * transcoding on it is on, enabled SSH hosts and connected workers. Read once
+ * on mount.
  */
 export function useTranscodeTestMachines(): {
   machines: TestMachine[] | null;
@@ -98,12 +100,12 @@ export function useTranscodeTestMachines(): {
           return;
         }
         const found: TestMachine[] = [];
-        if (data.transcodeManagedFfmpeg?.enabled) {
+        if (data.transcodeLocal?.enabled) {
           found.push({
             value: "SCRYER_FFMPEG",
             kind: "SCRYER_FFMPEG",
             id: null,
-            name: t("transcoding.expert.scryerFfmpeg"),
+            name: t("transcoding.localWorker.machineName"),
           });
         }
         for (const host of data.transcodeSshHosts ?? []) {
@@ -248,7 +250,7 @@ export function TranscodeExpertCommand({
       if (error) throw error;
       const result = data?.testTranscodeArguments;
       if (!result) throw new Error("no result");
-      if (result.reason === "TRANSCODE_TEST_CANCELLED") {
+      if (result.reason === TRANSCODE_TEST_CANCELLED) {
         // Stopped on request: there is no verdict to show.
         setTest(null);
         return;
@@ -397,7 +399,7 @@ export function TranscodeExpertCommand({
               {test?.state === "running" ? (
                 <LoadingMark className="h-4 w-4" />
               ) : (
-                <Play className="h-4 w-4" />
+                <FlaskConical className="h-4 w-4" />
               )}
               {t("transcoding.expert.test")}
             </Button>
@@ -408,7 +410,7 @@ export function TranscodeExpertCommand({
                 variant="outline"
                 onClick={cancelTest}
               >
-                <X className="h-4 w-4" />
+                <XCircle className="h-4 w-4" />
                 {t("label.cancel")}
               </Button>
             ) : null}
@@ -482,9 +484,8 @@ function TestResult({ test }: { test: TestOutcome }) {
     test.state === "failed"
       ? test.message
       : (expertRefusal ??
-        (reason && Object.hasOwn(TRANSCODE_REFUSAL_KEYS, reason)
-          ? t(TRANSCODE_REFUSAL_KEYS[reason])
-          : t("transcoding.expert.testFailed", { machine: test.machine })));
+        transcodeRefusalReasonMessage(reason, t) ??
+        t("transcoding.expert.testFailed", { machine: test.machine }));
   const output = test.state === "done" ? test.result.errorOutput : null;
   return (
     <div className="space-y-2">

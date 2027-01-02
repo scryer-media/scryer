@@ -4,7 +4,7 @@ import test from "node:test";
 import {
   cronstrueLocaleFor,
   describeCronExpression,
-  describeScriptSchedule,
+  describeSchedule,
   loadCronDescriptionLocale,
 } from "./cron-description.ts";
 
@@ -44,30 +44,50 @@ test("an unreadable or empty expression has no description", () => {
   assert.equal(describeCronExpression("0 3 * *", "eng"), null);
 });
 
-test("a cron schedule is described locally and other kinds keep the server text", () => {
+test("a schedule is worded from its own fields", () => {
+  const translate = (
+    key: string,
+    values?: Record<string, string | number | undefined>,
+  ) =>
+    [key, values?.count, values?.time, values?.days]
+      .filter((part) => part !== undefined)
+      .join("|");
+  const schedule = {
+    everySeconds: null,
+    timeLocal: null,
+    days: null,
+    expression: null,
+  };
   assert.equal(
-    describeScriptSchedule(
-      { kind: "CRON", expression: "*/15 * * * *" },
-      "*/15 * * * *",
+    describeSchedule(
+      { ...schedule, kind: "INTERVAL", everySeconds: 900 },
+      translate,
+      "eng",
+    ),
+    "script.schedule.describe.everyMinutes|15",
+  );
+  assert.equal(
+    describeSchedule(
+      { ...schedule, kind: "DAILY", timeLocal: "03:30" },
+      translate,
+      "eng",
+    ),
+    "script.schedule.describe.daily|03:30",
+  );
+  assert.equal(
+    describeSchedule(
+      { ...schedule, kind: "CRON", expression: "*/15 * * * *" },
+      translate,
       "eng",
     ),
     "Every 15 minutes",
   );
   assert.equal(
-    describeScriptSchedule(
-      { kind: "CRON", expression: "0 0 3 * * *" },
-      "0 0 3 * * *",
+    describeSchedule(
+      { ...schedule, kind: "CRON", expression: "0 0 3 * * *" },
+      translate,
       "eng",
     ),
     "0 0 3 * * *",
   );
-  assert.equal(
-    describeScriptSchedule(
-      { kind: "DAILY", expression: null },
-      "Every day at 03:00",
-      "eng",
-    ),
-    "Every day at 03:00",
-  );
-  assert.equal(describeScriptSchedule(null, null, "eng"), null);
 });

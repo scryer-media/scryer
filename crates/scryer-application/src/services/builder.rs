@@ -9,6 +9,17 @@ macro_rules! app_services_builder_setter {
     };
 }
 
+/// Sets a store whose writes decide who may do what, wrapped so that each
+/// write forgets the accounts and permissions requests have loaded.
+macro_rules! app_services_builder_watched_setter {
+    ($name:ident, $($field:ident).+, $watch:ident, $ty:ty) => {
+        pub fn $name(mut self, value: $ty) -> Self {
+            self.services.$($field).+ = self.services.identity.loaded_accounts.$watch(value);
+            self
+        }
+    };
+}
+
 macro_rules! app_services_builder_required_setter {
     ($name:ident, $($field:ident).+, $config_field:ident, $ty:ty) => {
         pub fn $name(mut self, value: $ty) -> Self {
@@ -220,10 +231,16 @@ impl AppServicesBuilder {
 
 impl AppServicesBuilder {
     app_services_builder_setter!(with_shows, catalog.shows, Arc<dyn ShowRepository>);
-    app_services_builder_setter!(
+    app_services_builder_watched_setter!(
         with_libraries,
         catalog.libraries,
+        watch_libraries,
         Arc<dyn LibraryRepository>
+    );
+    app_services_builder_setter!(
+        with_network_shares,
+        catalog.network_shares,
+        Arc<dyn crate::disk::network_shares::NetworkShareRepository>
     );
     app_services_builder_setter!(
         with_media_requests,
@@ -241,12 +258,24 @@ impl AppServicesBuilder {
         identity.ui_settings,
         Arc<dyn UserUiSettingsRepository>
     );
-    app_services_builder_setter!(
+    app_services_builder_watched_setter!(
         with_external_account_store,
         identity.external_accounts,
+        watch_external_accounts,
         Arc<dyn UserExternalAccountRepository>
     );
     app_services_builder_setter!(with_oauth_store, identity.oauth, Arc<dyn OAuthRepository>);
+    app_services_builder_watched_setter!(
+        with_access_store,
+        identity.access,
+        watch_access,
+        Arc<dyn crate::identity::AccessRepository>
+    );
+    app_services_builder_setter!(
+        with_oidc_store,
+        identity.oidc,
+        Arc<dyn crate::identity::oidc::OidcRepository>
+    );
     pub fn with_customization_store<T>(mut self, store: Arc<T>) -> Self
     where
         T: PluginInstallationRepository
@@ -424,6 +453,11 @@ impl AppServicesBuilder {
         library.discovery,
         Arc<dyn DiscoveryRepository>
     );
+    app_services_builder_setter!(
+        with_discovery_dismissal_store,
+        library.discovery_dismissals,
+        Arc<dyn crate::DiscoveryDismissalRepository>
+    );
     app_services_builder_required_setter!(
         with_library_scanner,
         library.library_scanner,
@@ -516,6 +550,11 @@ impl AppServicesBuilder {
         integrations.download_client_status,
         Arc<dyn crate::ports::DownloadClientStatusRepository>
     );
+    app_services_builder_setter!(
+        with_weaver_links,
+        integrations.weaver_links,
+        crate::weaver_link::WeaverLinks
+    );
     app_services_builder_required_setter!(
         with_acquisition_state,
         workflow.acquisition_state,
@@ -572,6 +611,7 @@ impl AppServicesBuilder {
     );
     app_services_builder_setter!(with_backup_dir, config.backup_dir, PathBuf);
     app_services_builder_setter!(with_scripts_dir, config.scripts_dir, PathBuf);
+    app_services_builder_setter!(with_optical_keys_dir, config.optical_keys_dir, PathBuf);
     app_services_builder_setter!(
         with_smg_registration_secret,
         config.smg_registration_secret,
@@ -628,6 +668,11 @@ impl AppServicesBuilder {
         workflow.subtitle_downloads,
         subtitle_downloads,
         Arc<dyn SubtitleDownloadRepository>
+    );
+    app_services_builder_setter!(
+        with_subtitle_wanted,
+        workflow.subtitle_wanted,
+        Arc<dyn crate::SubtitleWantedRepository>
     );
     app_services_builder_setter!(
         with_staged_nzb_store,
@@ -730,14 +775,14 @@ impl AppServicesBuilder {
         u64
     );
     app_services_builder_setter!(
-        with_transcode_worker_executable,
-        config.transcode_worker_executable,
-        Option<PathBuf>
-    );
-    app_services_builder_setter!(
         with_managed_ffmpeg,
         config.managed_ffmpeg,
-        Arc<dyn crate::transcoding::local_ffmpeg::ManagedFfmpeg>
+        Arc<dyn crate::transcoding::local_ffmpeg::ManagedBinary>
+    );
+    app_services_builder_setter!(
+        with_managed_worker,
+        config.managed_worker,
+        Arc<dyn crate::transcoding::local_ffmpeg::ManagedBinary>
     );
     app_services_builder_setter!(
         with_host_tier,
@@ -783,7 +828,7 @@ impl AppServicesBuilder {
         integrations.media_server_playback_probe,
         Arc<dyn crate::ports::MediaServerPlaybackProbe>
     );
-    // ── Media-server watch signals (RFC 137 §7.3, WP-M) ─────────────────────
+    // ── Media-server watch signals ──────────────────────────────────────────
     app_services_builder_setter!(
         with_media_server_signal_source,
         integrations.media_server_signal_source,

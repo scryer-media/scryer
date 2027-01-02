@@ -210,6 +210,25 @@ export function compactRatingNumber(value: number): string {
   return value.toFixed(1).replace(/\.0$/, "");
 }
 
+/**
+ * A source that has not rated a title still lists it, with a zero or a
+ * negative score. A zero that people voted for is a score.
+ */
+function isRated(rating: TitleExternalRating): boolean {
+  if (rating.normalized > 0) return true;
+  const score = rating.score ?? rating.value ?? rating.normalized;
+  return score === 0 && (rating.votes ?? 0) > 0;
+}
+
+/** A title's combined rating out of ten, or null when it has none. */
+export function combinedRatingLabel(
+  rating: number | null | undefined,
+): string | null {
+  return typeof rating === "number" && Number.isFinite(rating) && rating > 0
+    ? compactRatingNumber(rating)
+    : null;
+}
+
 export function visibleTitleExternalRatings(
   ratings: TitleExternalRating[],
 ): TitleExternalRating[] {
@@ -225,7 +244,10 @@ export function visibleTitleExternalRatings(
         source: ratingSourceInfo(rating.source),
       };
     })
-    .filter(({ normalized }) => !HIDDEN_RATING_SOURCE_IDS.has(normalized))
+    .filter(
+      ({ normalized, rating }) =>
+        !HIDDEN_RATING_SOURCE_IDS.has(normalized) && isRated(rating),
+    )
     .sort((a, b) => {
       const orderDelta =
         (RATING_SOURCE_ORDER.get(a.normalized) ?? 1_000) -
@@ -289,8 +311,9 @@ export function ratingValueLabel(
   if (source.format === "hundred") {
     return compactRatingNumber(scoreOutOfHundred(rating));
   }
-  const value = rating.value ?? rating.normalized;
-  return compactRatingNumber(value);
+  // A source's own value can be out of ten or out of a hundred, depending on
+  // who supplied it; the normalized one is always out of ten.
+  return compactRatingNumber(rating.normalized);
 }
 
 export function externalRatingLabelForAliases(

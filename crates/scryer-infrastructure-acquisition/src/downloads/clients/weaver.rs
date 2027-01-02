@@ -1,17 +1,21 @@
 use async_trait::async_trait;
-use base64::Engine as _;
 use chrono::TimeZone;
 use chrono::{DateTime, Utc};
 use reqwest::multipart;
 use scryer_application::disk::{Disk, Open, PathReading};
+use scryer_application::weaver_link::{
+    WeaverLinkAccess, WeaverLinkReason, WeaverLinkToken, WeaverLinks, WeaverTokenFailure,
+    weaver_link_transport,
+};
 use scryer_application::{
     AppError, AppResult, DownloadClient, DownloadClientAddRequest, DownloadGrabResult,
     NullStagedNzbStore, PluginFailureReason, RateLimitCooldownAction, ResolvedDownloadArtifact,
     StagedNzbStore, plugin_codes,
 };
+use scryer_codec::json::{JsonError, JsonErrorKind};
 use scryer_domain::{
-    ClientJobProtocol, CompletedDownload, DownloadClientConfig, DownloadQueueItem,
-    DownloadQueueState, PostedFileName,
+    ClientJobProtocol, CompletedDownload, DestDirOrigin, DownloadClientConfig, DownloadOutputShare,
+    DownloadQueueItem, DownloadQueueState, PostedFileName,
 };
 use scryer_outbound_http::{
     OutboundHttpClient, OutboundHttpError, OutboundRequestError, RateLimitRegistry, RequestPolicy,
@@ -32,6 +36,7 @@ use super::{
     parse_download_client_config_json, read_config_string, resolve_download_client_base_url,
     resolve_staged_nzb_for_request,
 };
+use crate::error_reasons::{WeaverReplyReason, WeaverUnsupportedReason};
 use crate::graphql::weaver as graphql_docs;
 
 /// Newest history rows an unbounded Weaver history read takes.
@@ -40,10 +45,44 @@ use crate::graphql::weaver as graphql_docs;
 /// everything (compat fallback 200) only ever had their newest page consumed.
 const WEAVER_HISTORY_PAGE_SIZE: usize = 100;
 
+/// How long Weaver's authorization server has for each answer.
+const WEAVER_LINK_EXCHANGE_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// What every Weaver client built for one router shares.
+#[derive(Clone, Default)]
+pub struct WeaverShared {
+    /// The versions Weavers reported, so each one's is not read with every
+    /// request.
+    pub versions: Arc<WeaverVersionCache>,
+    /// The OAuth links. `None` leaves every client to its API key.
+    pub links: Option<WeaverLinks>,
+}
+
+/// What a request to Weaver carries.
+#[derive(Clone)]
+pub(super) enum WeaverCredential {
+    None,
+    ApiKey(String),
+    OAuthLink(WeaverLinkToken),
+}
+
+impl WeaverCredential {
+    pub(super) fn bearer(&self) -> Option<&str> {
+        match self {
+            Self::None => None,
+            Self::ApiKey(api_key) => Some(api_key),
+            Self::OAuthLink(token) => Some(token.expose()),
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct WeaverDownloadClient {
     graphql_url: String,
     api_key: Option<String>,
+    /// The way to this client's OAuth link. A link goes before the API key,
+    /// also when it has stopped working.
+    link: Option<WeaverLinkAccess>,
     outbound_http: OutboundHttpClient,
     staged_nzb_store: Arc<dyn StagedNzbStore>,
     staged_nzb_pipeline_limit: Arc<Semaphore>,
@@ -70,35 +109,59 @@ struct GraphqlErrorExtensions {
 }
 
 /// Machine-readable reason Weaver attaches to a refused operation as
-/// `extensions.code` (`weaver-server` `scheduler_graphql_error`). Schema
-/// validation errors carry no code and land on `Other`.
+/// `extensions.code` (`weaver-server` `scheduler_graphql_error`). A document
+/// or a variable its schema refuses carries no code, or its GraphQL library's
+/// code for one: `RefusedBySchema`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum WeaverErrorCode {
+pub(super) enum WeaverErrorCode {
     NotFound,
     Conflict,
+    /// The credential's scope does not cover the operation.
+    Forbidden,
+    /// The position given to an event stream is older than Weaver still holds.
+    CursorExpired,
+    /// Weaver's schema refused the document or a variable, before any
+    /// resolver ran. The message says which field or type it does not have.
+    RefusedBySchema,
     Other,
 }
 
 impl WeaverErrorCode {
-    fn from_extension(code: Option<&str>) -> Self {
+    pub(super) fn from_extension(code: Option<&str>) -> Self {
         match code {
             Some("NOT_FOUND") => Self::NotFound,
             Some("CONFLICT") => Self::Conflict,
-            _ => Self::Other,
+            Some("FORBIDDEN") => Self::Forbidden,
+            Some("CURSOR_EXPIRED") => Self::CursorExpired,
+            None | Some("GRAPHQL_VALIDATION_FAILED" | "BAD_USER_INPUT") => Self::RefusedBySchema,
+            Some(_) => Self::Other,
         }
     }
 }
 
-/// Codes Weaver sends in the JSON body of an HTTP refusal, `{"code", "error"}`,
-/// when it turns a request away before GraphQL runs. They are distinct from
-/// the GraphQL `extensions.code` above and from the schema features below.
-mod weaver_http_refusal {
-    /// 401: an API key was sent and refused.
-    pub const INVALID_API_KEY: &str = "INVALID_API_KEY";
-    /// 401: no API key was sent.
-    pub const AUTHENTICATION_REQUIRED: &str = "AUTHENTICATION_REQUIRED";
-    /// 403: a browser session failed its origin or CSRF binding.
-    pub const BROWSER_VERIFICATION_REQUIRED: &str = "BROWSER_VERIFICATION_REQUIRED";
+scryer_application::reason_codes! {
+    /// Codes Weaver sends in the JSON body of an HTTP refusal,
+    /// `{"code", "error"}`, when it turns a request away before GraphQL runs.
+    /// They are distinct from the GraphQL `extensions.code` above and from the
+    /// schema features below.
+    enum WeaverHttpRefusalCode {
+        /// 401: an API key was sent and refused.
+        InvalidApiKey => "INVALID_API_KEY",
+        /// 401: no API key was sent.
+        AuthenticationRequired => "AUTHENTICATION_REQUIRED",
+        /// 403: a browser session failed its origin or CSRF binding.
+        BrowserVerificationRequired => "BROWSER_VERIFICATION_REQUIRED",
+    }
+}
+
+impl WeaverReplyReason {
+    /// The failure as the rest of Scryer sees it.
+    fn error(self, message: impl Into<String>) -> AppError {
+        AppError::RepositoryFailed {
+            message: message.into(),
+            reason: self.code(),
+        }
+    }
 }
 
 /// The body Weaver sends with an HTTP refusal. Older Weavers send no body;
@@ -168,95 +231,44 @@ impl WeaverSchemaFeature {
 }
 
 impl WeaverSchemaFeature {
-    fn reason(self) -> &'static str {
+    fn reason(self) -> WeaverUnsupportedReason {
         match self {
-            Self::SystemMetrics => {
-                crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_SYSTEM_METRICS_UNSUPPORTED
-            }
-            Self::QueueItems => {
-                crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_QUEUE_ITEMS_UNSUPPORTED
-            }
-            Self::AttributeEquals => {
-                crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_ATTRIBUTE_EQUALS_UNSUPPORTED
-            }
-            Self::HistoryItem => {
-                crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_HISTORY_ITEM_UNSUPPORTED
-            }
-            Self::HistoryItems => {
-                crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_HISTORY_ITEMS_UNSUPPORTED
-            }
-            Self::PostedFileNames => {
-                crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_POSTED_FILE_NAMES_UNSUPPORTED
-            }
-            Self::PasswordCandidates => {
-                crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_PASSWORD_CANDIDATES_UNSUPPORTED
-            }
-            Self::SubmitNzbInput => {
-                crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_SUBMIT_NZB_INPUT_UNSUPPORTED
-            }
-            Self::SubmitInputArgument => {
-                crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_SUBMIT_INPUT_ARGUMENT_UNSUPPORTED
-            }
-            Self::SubmissionAccepted => {
-                crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_SUBMISSION_ACCEPTED_UNSUPPORTED
-            }
-            Self::SubmissionStatus => {
-                crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_SUBMISSION_STATUS_UNSUPPORTED
-            }
-            Self::SubmissionMessage => {
-                crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_SUBMISSION_MESSAGE_UNSUPPORTED
-            }
-            Self::SubmissionJobId => {
-                crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_SUBMISSION_JOB_ID_UNSUPPORTED
-            }
-            Self::SubmissionErrorCode => {
-                crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_SUBMISSION_ERROR_CODE_UNSUPPORTED
-            }
-            Self::PauseQueueItem => {
-                crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_PAUSE_QUEUE_ITEM_UNSUPPORTED
-            }
-            Self::ResumeQueueItem => {
-                crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_RESUME_QUEUE_ITEM_UNSUPPORTED
-            }
-            Self::PasswordArgument => {
-                crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_PASSWORD_ARGUMENT_UNSUPPORTED
-            }
-            Self::ReprocessJob => {
-                crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_REPROCESS_JOB_UNSUPPORTED
-            }
-            Self::DeleteFiles => {
-                crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_DELETE_FILES_UNSUPPORTED
-            }
-            Self::DeleteFilesVariable => {
-                crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_DELETE_FILES_VARIABLE_UNSUPPORTED
-            }
-            Self::RemoveHistoryItems => {
-                crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_REMOVE_HISTORY_ITEMS_UNSUPPORTED
-            }
-            Self::CancelQueueItem => {
-                crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_CANCEL_QUEUE_ITEM_UNSUPPORTED
-            }
-            Self::Protocol => crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_PROTOCOL_UNSUPPORTED,
-            Self::Torrent => crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_TORRENT_UNSUPPORTED,
-            Self::SubmitTorrent => {
-                crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_SUBMIT_TORRENT_UNSUPPORTED
-            }
-            Self::RemoveTorrent => {
-                crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_REMOVE_TORRENT_UNSUPPORTED
-            }
-            Self::TorrentRowUpdates => {
-                crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_TORRENT_ROW_UPDATES_UNSUPPORTED
-            }
-            Self::QueueItemIds => {
-                crate::error_reasons::ACQUISITION_WEAVER_SCHEMA_QUEUE_ITEM_IDS_UNSUPPORTED
-            }
-            Self::Version => crate::error_reasons::ACQUISITION_WEAVER_VERSION_UNSUPPORTED,
+            Self::SystemMetrics => WeaverUnsupportedReason::SystemMetrics,
+            Self::QueueItems => WeaverUnsupportedReason::QueueItems,
+            Self::AttributeEquals => WeaverUnsupportedReason::AttributeEquals,
+            Self::HistoryItem => WeaverUnsupportedReason::HistoryItem,
+            Self::HistoryItems => WeaverUnsupportedReason::HistoryItems,
+            Self::PostedFileNames => WeaverUnsupportedReason::PostedFileNames,
+            Self::PasswordCandidates => WeaverUnsupportedReason::PasswordCandidates,
+            Self::SubmitNzbInput => WeaverUnsupportedReason::SubmitNzbInput,
+            Self::SubmitInputArgument => WeaverUnsupportedReason::SubmitInputArgument,
+            Self::SubmissionAccepted => WeaverUnsupportedReason::SubmissionAccepted,
+            Self::SubmissionStatus => WeaverUnsupportedReason::SubmissionStatus,
+            Self::SubmissionMessage => WeaverUnsupportedReason::SubmissionMessage,
+            Self::SubmissionJobId => WeaverUnsupportedReason::SubmissionJobId,
+            Self::SubmissionErrorCode => WeaverUnsupportedReason::SubmissionErrorCode,
+            Self::PauseQueueItem => WeaverUnsupportedReason::PauseQueueItem,
+            Self::ResumeQueueItem => WeaverUnsupportedReason::ResumeQueueItem,
+            Self::PasswordArgument => WeaverUnsupportedReason::PasswordArgument,
+            Self::ReprocessJob => WeaverUnsupportedReason::ReprocessJob,
+            Self::DeleteFiles => WeaverUnsupportedReason::DeleteFiles,
+            Self::DeleteFilesVariable => WeaverUnsupportedReason::DeleteFilesVariable,
+            Self::RemoveHistoryItems => WeaverUnsupportedReason::RemoveHistoryItems,
+            Self::CancelQueueItem => WeaverUnsupportedReason::CancelQueueItem,
+            Self::Protocol => WeaverUnsupportedReason::Protocol,
+            Self::Torrent => WeaverUnsupportedReason::Torrent,
+            Self::SubmitTorrent => WeaverUnsupportedReason::SubmitTorrent,
+            Self::RemoveTorrent => WeaverUnsupportedReason::RemoveTorrent,
+            Self::TorrentRowUpdates => WeaverUnsupportedReason::TorrentRowUpdates,
+            Self::QueueItemIds => WeaverUnsupportedReason::QueueItemIds,
+            Self::Version => WeaverUnsupportedReason::Version,
         }
     }
 }
 
-/// The sole owner of opaque third-party GraphQL validator diagnostics.
-/// Runtime errors with an extensions.code never enter this compatibility path.
+/// The sole owner of opaque third-party GraphQL validator diagnostics. Only a
+/// refusal by the schema enters this compatibility path, never a runtime
+/// error with a code of Weaver's own.
 fn classify_weaver_schema_error(message: &str) -> Option<WeaverSchemaFeature> {
     let normalized = message.to_ascii_lowercase();
     let field = ["unknown field ", "cannot query field "]
@@ -346,6 +358,8 @@ struct WeaverRefusal {
 #[derive(Debug)]
 enum WeaverRequestError {
     Refused(WeaverRefusal),
+    /// The answer is not JSON, or not of the shape asked for.
+    Unreadable(JsonError),
     Failed(AppError),
 }
 
@@ -363,6 +377,9 @@ impl std::fmt::Display for WeaverRequestError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Refused(refusal) => write!(f, "weaver GraphQL error: {}", refusal.message),
+            Self::Unreadable(error) => {
+                write!(f, "weaver returned non-json response: {error}")
+            }
             Self::Failed(error) => write!(f, "{error}"),
         }
     }
@@ -382,7 +399,7 @@ impl From<WeaverRequestError> for AppError {
                 match (refusal.schema_feature, refusal.code) {
                     (Some(feature), _) => AppError::RepositoryFailed {
                         message,
-                        reason: feature.reason(),
+                        reason: feature.reason().code(),
                     },
                     // Weaver named the condition, so it travels typed. A
                     // refusal without a code Scryer knows stays unclassified.
@@ -395,8 +412,19 @@ impl From<WeaverRequestError> for AppError {
                     (None, WeaverErrorCode::Conflict) => {
                         AppError::native_client_failed(PluginFailureReason::Permanent, message)
                     }
-                    (None, WeaverErrorCode::Other) => AppError::Repository(message),
+                    // Only the event subscription sends a position, and it
+                    // reads the code itself; an HTTP request has none to drop.
+                    (None, WeaverErrorCode::CursorExpired) => AppError::Repository(message),
+                    // A refusal by the schema that names no feature Scryer
+                    // has a fallback for.
+                    (None, WeaverErrorCode::RefusedBySchema) => AppError::Repository(message),
+                    (None, WeaverErrorCode::Forbidden | WeaverErrorCode::Other) => {
+                        AppError::Repository(message)
+                    }
                 }
+            }
+            unreadable @ WeaverRequestError::Unreadable(_) => {
+                WeaverReplyReason::Unreadable.error(unreadable.to_string())
             }
             WeaverRequestError::Failed(error) => error,
         }
@@ -509,6 +537,10 @@ pub struct WeaverQueueItem {
     pub attributes: Vec<WeaverAttribute>,
     pub client_request_id: Option<String>,
     pub output_dir: Option<String>,
+    /// Where on a network share the finished job is. Selected only from a
+    /// Weaver that reports it ([`MIN_WEAVER_OUTPUT_SHARE_VERSION`]).
+    #[serde(default)]
+    pub output_share: Option<WeaverOutputShare>,
     pub created_at: DateTime<Utc>,
     pub completed_at: Option<DateTime<Utc>>,
     pub attention: Option<WeaverAttention>,
@@ -527,6 +559,29 @@ impl WeaverQueueItem {
     /// The job is a torrent: Weaver says so, or it carries a torrent row.
     pub fn is_torrent(&self) -> bool {
         self.protocol == Some(WeaverProtocol::Torrent) || self.torrent.is_some()
+    }
+}
+
+/// A finished job's folder on a network share, as Weaver names it.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct WeaverOutputShare {
+    /// Weaver's own id for the share.
+    pub share_id: i64,
+    pub host: String,
+    pub share: String,
+    /// The job's folder inside the share, separated by `/`.
+    pub path: String,
+}
+
+impl From<&WeaverOutputShare> for DownloadOutputShare {
+    fn from(location: &WeaverOutputShare) -> Self {
+        Self {
+            share_id: location.share_id,
+            host: location.host.clone(),
+            share: location.share.clone(),
+            path: location.path.clone(),
+        }
     }
 }
 
@@ -583,6 +638,36 @@ struct VersionPayload {
 /// `Torrent.infohashV1`, which Weaver serves from 0.17.6. An older Weaver
 /// keeps taking NZBs, read with the documents that select no torrent fields.
 const MIN_WEAVER_TORRENT_VERSION: (u64, u64, u64) = (0, 17, 6);
+
+/// The oldest Weaver that reports the network share a finished job was sent
+/// to (`outputShare`). An older one refuses the field, so it is never asked.
+const MIN_WEAVER_OUTPUT_SHARE_VERSION: (u64, u64, u64) = (0, 18, 2);
+
+/// The queue, history and subscription documents a Weaver is read with,
+/// chosen by the version it reports.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum WeaverDocuments {
+    /// Older than [`MIN_WEAVER_TORRENT_VERSION`], or its version cannot be
+    /// read: no torrent field is selected and every row is an NZB.
+    NzbOnly,
+    /// Takes torrents, but does not report a job's network share.
+    #[default]
+    Torrents,
+    /// Takes torrents and reports a job's network share.
+    TorrentsAndOutputShare,
+}
+
+impl WeaverDocuments {
+    fn for_version(reported: Option<&str>) -> Self {
+        if weaver_version_is_at_least(reported, MIN_WEAVER_OUTPUT_SHARE_VERSION) {
+            Self::TorrentsAndOutputShare
+        } else if weaver_version_takes_torrents(reported) {
+            Self::Torrents
+        } else {
+            Self::NzbOnly
+        }
+    }
+}
 
 /// How long a Weaver's reported version is reused before it is read again.
 const WEAVER_VERSION_TTL: Duration = Duration::from_secs(300);
@@ -649,9 +734,14 @@ fn parse_weaver_version(reported: &str) -> Option<(u64, u64, u64)> {
     parts.next().is_none().then_some(version)
 }
 
-/// Whether a Weaver reporting this version takes torrents. A version that is
-/// missing or cannot be read as a release number counts as older.
+/// Whether a Weaver reporting this version takes torrents.
 fn weaver_version_takes_torrents(reported: Option<&str>) -> bool {
+    weaver_version_is_at_least(reported, MIN_WEAVER_TORRENT_VERSION)
+}
+
+/// Whether a reported version is `minimum` or newer. A version that is
+/// missing or cannot be read as a release number counts as older.
+fn weaver_version_is_at_least(reported: Option<&str>, minimum: (u64, u64, u64)) -> bool {
     let Some(reported) = reported else {
         return false;
     };
@@ -664,9 +754,9 @@ fn weaver_version_takes_torrents(reported: Option<&str>) -> bool {
         .next()
         .is_some_and(|core| core.contains('-'));
     if pre_release {
-        version > MIN_WEAVER_TORRENT_VERSION
+        version > minimum
     } else {
-        version >= MIN_WEAVER_TORRENT_VERSION
+        version >= minimum
     }
 }
 
@@ -698,7 +788,7 @@ fn weaver_torrent_refusal(reported: Option<&str>) -> Option<AppError> {
         ));
     }
     Some(AppError::validation_refused_with_facts(
-        crate::error_reasons::ACQUISITION_WEAVER_VERSION_UNSUPPORTED,
+        crate::error_reasons::WeaverUnsupportedReason::Version,
         message,
         facts,
     ))
@@ -720,6 +810,46 @@ struct QueueItemsPayload {
 #[serde(rename_all = "camelCase")]
 struct HistoryItemsPayload {
     history_items: Vec<WeaverQueueItem>,
+}
+
+/// One `historyItem(id:)` lookup.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct HistoryItemPayload {
+    #[serde(default)]
+    history_item: HistoryItemSlot,
+}
+
+/// The `historyItem` field of a lookup, told apart by presence: a missing
+/// field is a malformed answer, `null` means Weaver holds no such job.
+#[derive(Debug, Default)]
+enum HistoryItemSlot {
+    #[default]
+    Missing,
+    Absent,
+    Item(Box<WeaverQueueItem>),
+}
+
+impl<'de> Deserialize<'de> for HistoryItemSlot {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(
+            match Option::<WeaverQueueItem>::deserialize(deserializer)? {
+                None => Self::Absent,
+                Some(item) => Self::Item(Box::new(item)),
+            },
+        )
+    }
+}
+
+/// Names the `historyItem` answer in the error for one of the wrong shape.
+fn history_item_error(error: WeaverRequestError) -> AppError {
+    match error {
+        WeaverRequestError::Unreadable(error) if error.kind() == JsonErrorKind::Data => {
+            WeaverReplyReason::Unreadable
+                .error(format!("invalid weaver historyItem response: {error}"))
+        }
+        other => other.into(),
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -881,41 +1011,72 @@ struct SubmissionResultPayload {
     item: Option<SubmissionQueueItemPayload>,
 }
 
-/// Weaver returns `accepted: false` for EXACTLY ONE status — `IDEMPOTENT_REPLAY`
-/// — and that status means the submission already succeeded earlier: the job
-/// exists, and Weaver hands back its live `item`/`jobId`. Scryer sends a
-/// `clientRequestId` on every submit, so any resubmission of the same release
-/// (retry after a blip, RSS re-grab, interactive re-grab) lands here.
-///
-/// Treating it as a failure loses a grab that actually worked — Scryer never
-/// tracks or imports the download while Weaver happily runs it — and the
-/// resulting failover can push the same release into a second client as a
-/// duplicate.
-const WEAVER_STATUS_IDEMPOTENT_REPLAY: &str = "IDEMPOTENT_REPLAY";
+scryer_application::reason_codes! {
+    /// The statuses in Weaver's `SubmissionStatus` that Scryer acts on. Any
+    /// other status is decided by `accepted` alone.
+    enum WeaverSubmissionStatus {
+        /// Weaver returns `accepted: false` for EXACTLY ONE status —
+        /// `IDEMPOTENT_REPLAY` — and that status means the submission already
+        /// succeeded earlier: the job exists, and Weaver hands back its live
+        /// `item`/`jobId`. Scryer sends a `clientRequestId` on every submit, so
+        /// any resubmission of the same release (retry after a blip, RSS
+        /// re-grab, interactive re-grab) lands here.
+        ///
+        /// Treating it as a failure loses a grab that actually worked — Scryer
+        /// never tracks or imports the download while Weaver happily runs it —
+        /// and the resulting failover can push the same release into a second
+        /// client as a duplicate.
+        IdempotentReplay => "IDEMPOTENT_REPLAY",
+        /// A semantic-duplicate candidate held pending resolution. Weaver
+        /// reports `accepted: true` but deliberately returns no `item`, so
+        /// keying off `item` alone turned this into a hard error too; `jobId`
+        /// is always populated.
+        Parked => "PARKED",
+        /// Duplicate detection refused the submission outright: an equivalent
+        /// job (same article layout) already exists on the Weaver side.
+        /// Terminal for this release — retrying or failing over to another
+        /// client only duplicates the download.
+        Blocked => "BLOCKED",
+    }
+}
 
-/// A semantic-duplicate candidate held pending resolution. Weaver reports
-/// `accepted: true` but deliberately returns no `item`, so keying off `item`
-/// alone turned this into a hard error too; `jobId` is always populated.
-const WEAVER_STATUS_PARKED: &str = "PARKED";
+scryer_application::reason_codes! {
+    /// The error codes on a Weaver submission that Scryer acts on.
+    enum WeaverSubmissionErrorCode {
+        /// The submission was refused as a duplicate of a job Weaver holds.
+        DuplicateBlocked => "DUPLICATE_BLOCKED",
+    }
+}
 
-/// Duplicate detection refused the submission outright: an equivalent job
-/// (same article layout) already exists on the Weaver side. Terminal for this
-/// release — retrying or failing over to another client only duplicates the
-/// download.
-const WEAVER_STATUS_BLOCKED: &str = "BLOCKED";
-const WEAVER_ERROR_DUPLICATE_BLOCKED: &str = "DUPLICATE_BLOCKED";
+impl WeaverSubmissionStatus {
+    /// The status Weaver sent, whatever its case; `None` for one Scryer does
+    /// not act on.
+    fn read(status: &str) -> Option<Self> {
+        Self::parse(&status.trim().to_ascii_uppercase())
+    }
+}
+
+impl WeaverSubmissionErrorCode {
+    /// The error code Weaver sent, whatever its case; `None` for one Scryer
+    /// does not act on.
+    fn read(code: &str) -> Option<Self> {
+        Self::parse(&code.trim().to_ascii_uppercase())
+    }
+}
 
 impl SubmissionResultPayload {
-    fn status_is(&self, expected: &str) -> bool {
+    fn status_is(&self, expected: WeaverSubmissionStatus) -> bool {
         self.status
             .as_deref()
-            .is_some_and(|status| status.trim().eq_ignore_ascii_case(expected))
+            .and_then(WeaverSubmissionStatus::read)
+            == Some(expected)
     }
 
-    fn error_code_is(&self, expected: &str) -> bool {
+    fn error_code_is(&self, expected: WeaverSubmissionErrorCode) -> bool {
         self.error_code
             .as_deref()
-            .is_some_and(|code| code.trim().eq_ignore_ascii_case(expected))
+            .and_then(WeaverSubmissionErrorCode::read)
+            == Some(expected)
     }
 
     /// The queue item id, falling back to `jobId` for statuses that carry a job
@@ -1052,6 +1213,7 @@ impl WeaverDownloadClient {
         Self {
             graphql_url,
             api_key,
+            link: None,
             outbound_http: OutboundHttpClient::new(http_client.clone(), RateLimitRegistry::new()),
             staged_nzb_store,
             staged_nzb_pipeline_limit,
@@ -1084,6 +1246,28 @@ impl WeaverDownloadClient {
         self
     }
 
+    /// Use the link the download client `client_id` has among `links`, if any.
+    /// Tokens are exchanged over the client's own route.
+    pub fn linked_through(
+        self,
+        links: &WeaverLinks,
+        client_id: &str,
+        proxy: Option<&scryer_domain::ProxyConfig>,
+    ) -> AppResult<Self> {
+        let http = weaver_link_transport(proxy, WEAVER_LINK_EXCHANGE_TIMEOUT)?;
+        let base_url = self
+            .graphql_url
+            .strip_suffix("/graphql")
+            .unwrap_or(&self.graphql_url);
+        let access = links.access(client_id, base_url, http);
+        Ok(self.with_link(access))
+    }
+
+    pub fn with_link(mut self, link: WeaverLinkAccess) -> Self {
+        self.link = Some(link);
+        self
+    }
+
     pub fn from_config(config: &DownloadClientConfig) -> AppResult<Self> {
         Self::from_config_with_staged_nzb_store(
             config,
@@ -1100,7 +1284,7 @@ impl WeaverDownloadClient {
         let parsed_config = parse_download_client_config_json(&config.config_json)?;
         let base_url = resolve_download_client_base_url(&parsed_config).ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_BASE_URL_INVALID,
+                crate::error_reasons::DownloadClientReason::BaseUrlInvalid,
                 format!("download client {} has no valid base URL", config.id),
             )
         })?;
@@ -1130,9 +1314,60 @@ impl WeaverDownloadClient {
         format!("{url}/ws")
     }
 
-    fn with_auth_headers(&self, request: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
-        match self.api_key.as_deref() {
-            Some(api_key) => request.header("Authorization", format!("Bearer {api_key}")),
+    /// The credential to send now. A link that cannot give a token is an
+    /// error: its client never falls back to the saved API key by itself.
+    pub(super) async fn credential(&self) -> AppResult<WeaverCredential> {
+        if let Some(link) = &self.link
+            && let Some(token) = link
+                .token()
+                .await
+                .map_err(WeaverTokenFailure::into_app_error)?
+        {
+            return Ok(WeaverCredential::OAuthLink(token));
+        }
+        Ok(match &self.api_key {
+            Some(api_key) => WeaverCredential::ApiKey(api_key.clone()),
+            None => WeaverCredential::None,
+        })
+    }
+
+    /// The credential to repeat a request with after Weaver answered `status`
+    /// to `used`: a refreshed access token when a link's was refused. `None`
+    /// when the answer stands.
+    async fn credential_after(
+        &self,
+        status: reqwest::StatusCode,
+        used: &WeaverCredential,
+    ) -> AppResult<Option<WeaverCredential>> {
+        match (&self.link, used) {
+            (Some(link), WeaverCredential::OAuthLink(token))
+                if status == reqwest::StatusCode::UNAUTHORIZED =>
+            {
+                Ok(link
+                    .token_after(token)
+                    .await
+                    .map_err(WeaverTokenFailure::into_app_error)?
+                    .map(WeaverCredential::OAuthLink))
+            }
+            _ => Ok(None),
+        }
+    }
+
+    /// Whether `credential` is an access token at the end of its life, which
+    /// is when Weaver closes the socket opened with it.
+    pub(super) fn is_spent(&self, credential: &WeaverCredential) -> bool {
+        match (&self.link, credential) {
+            (Some(link), WeaverCredential::OAuthLink(token)) => link.is_spent(token),
+            _ => false,
+        }
+    }
+
+    fn with_auth_headers(
+        request: reqwest::RequestBuilder,
+        credential: &WeaverCredential,
+    ) -> reqwest::RequestBuilder {
+        match credential.bearer() {
+            Some(bearer) => request.header("Authorization", format!("Bearer {bearer}")),
             None => request,
         }
     }
@@ -1147,6 +1382,22 @@ impl WeaverDownloadClient {
             variables,
         )
         .await
+    }
+
+    /// A read whose answer grows with what Weaver holds: a queue or history
+    /// page, a job list, a job's posted files.
+    async fn graphql_listing<T>(&self, query: &str, variables: Value) -> AppResult<T>
+    where
+        T: DeserializeOwned,
+    {
+        self.graphql_request_bounded(
+            self.read_policy("weaver_graphql_request"),
+            query,
+            variables,
+            WeaverAnswer::Listing,
+        )
+        .await
+        .map_err(AppError::from)
     }
 
     async fn graphql_request_with_policy<T>(
@@ -1174,37 +1425,73 @@ impl WeaverDownloadClient {
     where
         T: DeserializeOwned,
     {
+        self.graphql_request_bounded(policy, query, variables, WeaverAnswer::Single)
+            .await
+    }
+
+    async fn graphql_request_bounded<T>(
+        &self,
+        policy: RequestPolicy,
+        query: &str,
+        variables: Value,
+        answer: WeaverAnswer,
+    ) -> Result<T, WeaverRequestError>
+    where
+        T: DeserializeOwned,
+    {
         let payload = json!({ "query": query, "variables": variables });
 
-        let response = self
-            .outbound_http
+        let mut credential = self.credential().await?;
+        let mut response = self
+            .send_graphql(policy.clone(), &payload, &credential)
+            .await?;
+        if let Some(fresh) = self
+            .credential_after(response.status(), &credential)
+            .await?
+        {
+            response = self.send_graphql(policy, &payload, &fresh).await?;
+            refuse_unaccepted_token(response.status())?;
+            credential = fresh;
+        }
+
+        let status = response.status();
+        let body = read_weaver_reply(response, answer, "weaver response read").await?;
+
+        self.observe_refusal(
+            Self::parse_graphql_response_typed(status, &body),
+            &credential,
+        )
+    }
+
+    async fn send_graphql(
+        &self,
+        policy: RequestPolicy,
+        payload: &Value,
+        credential: &WeaverCredential,
+    ) -> AppResult<reqwest::Response> {
+        self.outbound_http
             .send(policy, || {
-                self.with_auth_headers(
+                Self::with_auth_headers(
                     self.outbound_http
                         .client()
                         .post(&self.graphql_url)
                         .header("Content-Type", "application/json")
-                        .json(&payload),
+                        .json(payload),
+                    credential,
                 )
             })
             .await
-            .map_err(|error| map_weaver_outbound_error("weaver request", error))?;
-
-        let status = response.status();
-        let body = response
-            .text()
-            .await
-            .map_err(|err| weaver_transport_failure("weaver response read", &err))?;
-
-        self.observe_schema_refusal(Self::parse_graphql_response_typed(status, &body))
+            .map_err(|error| map_weaver_outbound_error("weaver request", error))
     }
 
     /// A Weaver that refuses a torrent document no longer takes torrents
     /// (it was downgraded in place), so its remembered version is dropped
-    /// and read again before the next choice of documents.
-    fn observe_schema_refusal<T>(
+    /// and read again before the next choice of documents. A linked app that
+    /// Weaver does not allow an operation gets the link's own reason.
+    fn observe_refusal<T>(
         &self,
         result: Result<T, WeaverRequestError>,
+        credential: &WeaverCredential,
     ) -> Result<T, WeaverRequestError> {
         if let Err(WeaverRequestError::Refused(WeaverRefusal {
             schema_feature: Some(feature),
@@ -1214,8 +1501,19 @@ impl WeaverDownloadClient {
         {
             self.versions.forget(&self.graphql_url);
         }
-        result
+        match (result, credential) {
+            (Err(error), WeaverCredential::OAuthLink(_))
+                if error.refused_with(WeaverErrorCode::Forbidden) =>
+            {
+                let reason = WeaverLinkReason::AccessInsufficient;
+                Err(AppError::validation_refused(reason, reason.sentence()).into())
+            }
+            (result, _) => result,
+        }
     }
+
+    // The header a GraphQL server may require on a multipart request.
+    const UPLOAD_PREFLIGHT_HEADER: &str = "x-graphql-turbo-preflight";
 
     async fn graphql_multipart_request<T>(
         &self,
@@ -1224,6 +1522,51 @@ impl WeaverDownloadClient {
     where
         T: DeserializeOwned,
     {
+        let request_label = request.request_label;
+        let mut credential = self.credential().await?;
+        let mut response = self.send_multipart(&request, &credential).await?;
+        // Weaver refuses a token before it reads the upload, so nothing was
+        // submitted yet.
+        if let Some(fresh) = self
+            .credential_after(response.status(), &credential)
+            .await?
+        {
+            response = self.send_multipart(&request, &fresh).await?;
+            refuse_unaccepted_token(response.status())?;
+            credential = fresh;
+        }
+
+        let status = response.status();
+        debug!(
+            request_label,
+            status = status.as_u16(),
+            stage = "response_headers_received",
+            "weaver submit stage"
+        );
+        let body = read_weaver_reply(
+            response,
+            WeaverAnswer::Single,
+            "weaver multipart response read",
+        )
+        .await?;
+        debug!(
+            request_label,
+            stage = "response_body_read",
+            "weaver submit stage"
+        );
+
+        self.observe_refusal(
+            Self::parse_graphql_response_typed(status, &body),
+            &credential,
+        )
+        .map_err(AppError::from)
+    }
+
+    async fn send_multipart(
+        &self,
+        request: &GraphqlMultipartUploadRequest<'_>,
+        credential: &WeaverCredential,
+    ) -> AppResult<reqwest::Response> {
         let GraphqlMultipartUploadRequest {
             request_label,
             query,
@@ -1233,9 +1576,8 @@ impl WeaverDownloadClient {
             upload,
             content_type,
         } = request;
-        let response = self
-            .outbound_http
-            .send_async(self.mutation_policy(request_label), || {
+        self.outbound_http
+            .send_async(self.mutation_policy(*request_label), || {
                 let filename = filename.clone();
                 let content_type = content_type.to_string();
                 let variables = variables.clone();
@@ -1253,7 +1595,7 @@ impl WeaverDownloadClient {
                             )?;
                             multipart::Part::stream_with_length(
                                 reqwest::Body::wrap_stream(ReaderStream::new(file)),
-                                len,
+                                *len,
                             )
                         }
                         MultipartUploadBody::Bytes(bytes) => multipart::Part::bytes(bytes.to_vec()),
@@ -1273,14 +1615,17 @@ impl WeaverDownloadClient {
                         .text("map", json!({ "0": [upload_variable_path] }).to_string())
                         .part("0", part);
 
-                    Ok::<reqwest::RequestBuilder, AppError>(
-                        self.with_auth_headers(
-                            self.outbound_http
-                                .client()
-                                .post(&self.graphql_url)
-                                .multipart(form),
-                        ),
-                    )
+                    Ok::<reqwest::RequestBuilder, AppError>(Self::with_auth_headers(
+                        self.outbound_http
+                            .client()
+                            .post(&self.graphql_url)
+                            // A Weaver that asks for a preflight header on
+                            // uploads refuses one without it; an older Weaver
+                            // ignores it.
+                            .header(Self::UPLOAD_PREFLIGHT_HEADER, "1")
+                            .multipart(form),
+                        credential,
+                    ))
                 }
             })
             .await
@@ -1289,27 +1634,7 @@ impl WeaverDownloadClient {
                 OutboundRequestError::Http(error) => {
                     map_weaver_outbound_error("weaver multipart request", error)
                 }
-            })?;
-
-        let status = response.status();
-        debug!(
-            request_label,
-            status = status.as_u16(),
-            stage = "response_headers_received",
-            "weaver submit stage"
-        );
-        let body = response
-            .text()
-            .await
-            .map_err(|err| weaver_transport_failure("weaver multipart response read", &err))?;
-        debug!(
-            request_label,
-            stage = "response_body_read",
-            "weaver submit stage"
-        );
-
-        self.observe_schema_refusal(Self::parse_graphql_response_typed(status, &body))
-            .map_err(AppError::from)
+            })
     }
 
     #[cfg(test)]
@@ -1331,27 +1656,26 @@ impl WeaverDownloadClient {
             return Err(weaver_http_failure(status, body).into());
         }
 
-        let json: GraphqlResponse<T> = serde_json::from_str(body).map_err(|err| {
-            AppError::Repository(format!("weaver returned non-json response: {err}"))
-        })?;
+        let json: GraphqlResponse<T> =
+            scryer_codec::json::from_str(body).map_err(WeaverRequestError::Unreadable)?;
 
         if let Some(errors) = json.errors
             && let Some(first) = errors.into_iter().next()
         {
-            let raw_code = first
-                .extensions
-                .as_ref()
-                .and_then(|extensions| extensions.code.as_deref());
-            let schema_feature = raw_code
-                .is_none()
-                .then(|| classify_weaver_schema_error(&first.message))
-                .flatten();
             let code = WeaverErrorCode::from_extension(
                 first
                     .extensions
                     .as_ref()
                     .and_then(|extensions| extensions.code.as_deref()),
             );
+            let schema_feature = match code {
+                WeaverErrorCode::RefusedBySchema => classify_weaver_schema_error(&first.message),
+                WeaverErrorCode::NotFound
+                | WeaverErrorCode::Conflict
+                | WeaverErrorCode::Forbidden
+                | WeaverErrorCode::CursorExpired
+                | WeaverErrorCode::Other => None,
+            };
             return Err(WeaverRequestError::Refused(WeaverRefusal {
                 code,
                 schema_feature,
@@ -1360,7 +1684,9 @@ impl WeaverDownloadClient {
         }
 
         json.data
-            .ok_or_else(|| AppError::Repository("weaver response missing data field".into()))
+            .ok_or_else(|| {
+                WeaverReplyReason::DataMissing.error("weaver response missing data field")
+            })
             .map_err(WeaverRequestError::from)
     }
 
@@ -1453,21 +1779,25 @@ impl WeaverDownloadClient {
         }
     }
 
-    /// Whether this Weaver takes torrents, from its remembered version. The
-    /// queue, history and subscription documents are chosen by this, so a
-    /// Weaver that would refuse a torrent selection is never sent one.
+    /// Whether this Weaver takes torrents, from its remembered version.
     async fn takes_torrents(&self) -> bool {
         weaver_version_takes_torrents(self.reported_version(false).await.as_deref())
     }
 
-    /// Whether this Weaver takes torrents, read again now. The subscription
-    /// bridge asks on every (re)connect; a read that fails is returned so the
-    /// bridge treats it as a failed connect rather than a Weaver without
-    /// torrents.
-    pub(crate) async fn refresh_takes_torrents(&self) -> AppResult<bool> {
+    /// The documents this Weaver is read with, from its remembered version,
+    /// so a Weaver that would refuse a selection is never sent it.
+    async fn documents(&self) -> WeaverDocuments {
+        WeaverDocuments::for_version(self.reported_version(false).await.as_deref())
+    }
+
+    /// The documents this Weaver is read with, its version read again now.
+    /// The subscription bridge asks on every (re)connect; a read that fails is
+    /// returned so the bridge treats it as a failed connect rather than a
+    /// Weaver without torrents.
+    pub(crate) async fn refresh_documents(&self) -> AppResult<WeaverDocuments> {
         self.read_reported_version()
             .await
-            .map(|reported| weaver_version_takes_torrents(reported.as_deref()))
+            .map(|reported| WeaverDocuments::for_version(reported.as_deref()))
             .map_err(AppError::from)
     }
 
@@ -1489,7 +1819,7 @@ impl WeaverDownloadClient {
         title_id: Option<&str>,
         use_title_filter: bool,
     ) -> AppResult<Vec<WeaverQueueItem>> {
-        self.graphql_request::<QueueItemsPayload>(
+        self.graphql_listing::<QueueItemsPayload>(
             document,
             json!({
                 "filter": if use_title_filter {
@@ -1511,18 +1841,20 @@ impl WeaverDownloadClient {
         title_id: Option<&str>,
         use_title_filter: bool,
     ) -> AppResult<Vec<WeaverQueueItem>> {
-        if !self.takes_torrents().await {
-            return self
-                .query_queue_items_without_torrents(title_id, use_title_filter)
-                .await
-                .map(marked_nzb_only);
-        }
-        self.query_queue_items_once(
-            graphql_docs::QUEUE_ITEMS_WITH_TORRENTS_QUERY,
-            title_id,
-            use_title_filter,
-        )
-        .await
+        let document = match self.documents().await {
+            WeaverDocuments::NzbOnly => {
+                return self
+                    .query_queue_items_without_torrents(title_id, use_title_filter)
+                    .await
+                    .map(marked_nzb_only);
+            }
+            WeaverDocuments::Torrents => graphql_docs::QUEUE_ITEMS_WITH_TORRENTS_QUERY,
+            WeaverDocuments::TorrentsAndOutputShare => {
+                graphql_docs::QUEUE_ITEMS_WITH_OUTPUT_SHARE_QUERY
+            }
+        };
+        self.query_queue_items_once(document, title_id, use_title_filter)
+            .await
     }
 
     async fn query_queue_items_without_torrents(
@@ -1721,10 +2053,9 @@ impl WeaverDownloadClient {
         title_id: Option<&str>,
         use_title_filter: bool,
     ) -> AppResult<Vec<WeaverQueueItem>> {
-        let after = offset.map(|value| {
-            base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(format!("off:{value}"))
-        });
-        self.graphql_request::<HistoryItemsPayload>(
+        let after = offset
+            .map(|value| base64_simd::URL_SAFE_NO_PAD.encode_to_string(format!("off:{value}")));
+        self.graphql_listing::<HistoryItemsPayload>(
             document,
             json!({
                 "filter": if use_title_filter && title_id.is_some() {
@@ -1750,19 +2081,19 @@ impl WeaverDownloadClient {
         title_id: Option<&str>,
         use_title_filter: bool,
     ) -> AppResult<Vec<WeaverQueueItem>> {
-        if !self.takes_torrents().await {
-            return self
-                .query_history_items_without_protocol(limit, offset, title_id, use_title_filter)
-                .await;
-        }
-        self.query_history_items_once(
-            graphql_docs::HISTORY_ITEMS_WITH_PROTOCOL_QUERY,
-            limit,
-            offset,
-            title_id,
-            use_title_filter,
-        )
-        .await
+        let document = match self.documents().await {
+            WeaverDocuments::NzbOnly => {
+                return self
+                    .query_history_items_without_protocol(limit, offset, title_id, use_title_filter)
+                    .await;
+            }
+            WeaverDocuments::Torrents => graphql_docs::HISTORY_ITEMS_WITH_PROTOCOL_QUERY,
+            WeaverDocuments::TorrentsAndOutputShare => {
+                graphql_docs::HISTORY_ITEMS_WITH_OUTPUT_SHARE_QUERY
+            }
+        };
+        self.query_history_items_once(document, limit, offset, title_id, use_title_filter)
+            .await
     }
 
     async fn query_history_items_without_protocol(
@@ -1804,14 +2135,19 @@ impl WeaverDownloadClient {
 
     /// One history job, with its protocol from a Weaver that takes torrents.
     async fn query_history_item(&self, id: i32) -> AppResult<Option<WeaverQueueItem>> {
-        if !self.takes_torrents().await {
-            return Ok(self
-                .query_history_item_once(graphql_docs::HISTORY_ITEM_QUERY, id)
-                .await?
-                .map(nzb_only));
-        }
-        self.query_history_item_once(graphql_docs::HISTORY_ITEM_WITH_PROTOCOL_QUERY, id)
-            .await
+        let document = match self.documents().await {
+            WeaverDocuments::NzbOnly => {
+                return Ok(self
+                    .query_history_item_once(graphql_docs::HISTORY_ITEM_QUERY, id)
+                    .await?
+                    .map(nzb_only));
+            }
+            WeaverDocuments::Torrents => graphql_docs::HISTORY_ITEM_WITH_PROTOCOL_QUERY,
+            WeaverDocuments::TorrentsAndOutputShare => {
+                graphql_docs::HISTORY_ITEM_WITH_OUTPUT_SHARE_QUERY
+            }
+        };
+        self.query_history_item_once(document, id).await
     }
 
     async fn query_history_item_once(
@@ -1820,19 +2156,19 @@ impl WeaverDownloadClient {
         id: i32,
     ) -> AppResult<Option<WeaverQueueItem>> {
         let data = self
-            .graphql_request::<serde_json::Value>(document, json!({ "id": id }))
-            .await?;
-        let item = data.get("historyItem").ok_or_else(|| {
-            AppError::Repository("weaver historyItem response is missing its result".into())
-        })?;
-        if item.is_null() {
-            return Ok(None);
+            .graphql_request_typed::<HistoryItemPayload>(
+                self.read_policy("weaver_graphql_request"),
+                document,
+                json!({ "id": id }),
+            )
+            .await
+            .map_err(history_item_error)?;
+        match data.history_item {
+            HistoryItemSlot::Item(item) => Ok(Some(*item)),
+            HistoryItemSlot::Absent => Ok(None),
+            HistoryItemSlot::Missing => Err(WeaverReplyReason::ResultMissing
+                .error("weaver historyItem response is missing its result")),
         }
-        serde_json::from_value(item.clone())
-            .map(Some)
-            .map_err(|error| {
-                AppError::Repository(format!("invalid weaver historyItem response: {error}"))
-            })
     }
 
     async fn query_completed_download_recent_fallback(
@@ -1931,7 +2267,7 @@ impl WeaverDownloadClient {
             return Ok(Vec::new());
         };
         let data = match self
-            .graphql_request::<PostedFileNamesPayload>(
+            .graphql_listing::<PostedFileNamesPayload>(
                 graphql_docs::HISTORY_ITEM_POSTED_FILE_NAMES_QUERY,
                 json!({ "id": job_id }),
             )
@@ -1988,7 +2324,7 @@ impl WeaverDownloadClient {
         offset: Option<usize>,
     ) -> AppResult<Vec<WeaverQueueItem>> {
         let data: PublishedJobsPayload = self
-            .graphql_request(
+            .graphql_listing(
                 graphql_docs::JOBS_COMPAT_QUERY,
                 json!({
                     "status": statuses.map(|values| values.to_vec()),
@@ -2206,6 +2542,7 @@ pub fn weaver_item_to_queue_item(job: &WeaverQueueItem) -> DownloadQueueItem {
     // Calculate remaining seconds from progress and download speed.
     // We don't have per-job speed, so leave it as None.
     DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         attention_reason_code,
@@ -2235,6 +2572,7 @@ pub fn weaver_item_to_queue_item(job: &WeaverQueueItem) -> DownloadQueueItem {
         import_transfer_started_at: None,
         import_transfer_updated_at: None,
         size_bytes: Some(job.total_bytes as i64),
+        downloaded_bytes: None,
         remaining_seconds: None,
         queued_at: Some(job.created_at.to_rfc3339()),
         last_updated_at: None,
@@ -2259,6 +2597,7 @@ pub fn weaver_item_to_queue_item(job: &WeaverQueueItem) -> DownloadQueueItem {
         seeding: weaver_seeding_snapshot(job),
         client_job_protocol: weaver_client_job_protocol(job),
         attention_declared_extent: None,
+        attention_source_fault: None,
     }
 }
 
@@ -2344,6 +2683,8 @@ fn completed_download_at(
     );
 
     CompletedDownload {
+        output_share: job.output_share.as_ref().map(DownloadOutputShare::from),
+        dest_dir_origin: DestDirOrigin::Client,
         subtitle_paths: Vec::new(),
         client_job_protocol: weaver_client_job_protocol(job),
         client_type: "weaver".to_string(),
@@ -2371,7 +2712,8 @@ fn completed_download_at(
 /// The Scryer attributes every Weaver submit carries, NZB and torrent alike.
 fn weaver_submission_attributes(request: &DownloadClientAddRequest) -> Vec<Value> {
     let title = &request.title;
-    let facet_str = serde_json::to_string(&title.facet).unwrap_or_else(|_| "\"other\"".to_string());
+    let facet_str =
+        scryer_codec::json::to_string(&title.facet).unwrap_or_else(|_| "\"other\"".to_string());
     let facet_str = facet_str.trim_matches('"');
 
     let mut attributes = vec![
@@ -2488,6 +2830,7 @@ fn compat_job_to_queue_item(job: PublishedWeaverJob) -> WeaverQueueItem {
         attributes: job.metadata,
         client_request_id: None,
         output_dir: job.output_dir,
+        output_share: None,
         created_at: compat_timestamp_to_utc(job.created_at),
         completed_at: None,
         attention: None,
@@ -2540,7 +2883,7 @@ fn is_posted_file_names_schema_error(error: &AppError) -> bool {
 }
 
 fn is_weaver_schema_error(error: &AppError, feature: WeaverSchemaFeature) -> bool {
-    error.reason() == Some(feature.reason())
+    WeaverUnsupportedReason::of(error) == Some(feature.reason())
 }
 
 fn derive_nzb_filename(source_title: Option<&str>, source_hint: &str, title_name: &str) -> String {
@@ -2589,6 +2932,43 @@ fn map_weaver_outbound_error(operation: &str, error: OutboundHttpError) -> AppEr
     }
 }
 
+/// How large a Weaver GraphQL answer may be before it is refused unread.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum WeaverAnswer {
+    /// Grows with what Weaver holds: bounded by the JSON decoder's own cap,
+    /// so nothing the decoder would accept is refused at the socket.
+    Listing,
+    /// One job, one mutation result, the version or a metric snapshot.
+    Single,
+}
+
+impl WeaverAnswer {
+    fn max_bytes(self) -> usize {
+        match self {
+            Self::Listing => scryer_codec::json::Limits::DEFAULT.max_bytes,
+            Self::Single => 16 * 1024 * 1024,
+        }
+    }
+}
+
+/// A Weaver reply body as text, refused once it passes the answer's cap.
+async fn read_weaver_reply(
+    response: reqwest::Response,
+    answer: WeaverAnswer,
+    operation: &str,
+) -> AppResult<String> {
+    match scryer_outbound_http::read_body_bounded(response, answer.max_bytes()).await {
+        Ok(bytes) => Ok(super::reply_text(bytes)),
+        Err(scryer_outbound_http::BoundedBodyError::TooLarge { limit }) => {
+            Err(WeaverReplyReason::TooLarge
+                .error(format!("{operation} failed: reply exceeded {limit} bytes")))
+        }
+        Err(scryer_outbound_http::BoundedBodyError::Read(error)) => {
+            Err(weaver_transport_failure(operation, &error))
+        }
+    }
+}
+
 /// A request that never produced a usable answer from Weaver: it could not
 /// connect, timed out, or lost the connection mid-response.
 fn weaver_transport_failure(operation: &str, error: &reqwest::Error) -> AppError {
@@ -2598,26 +2978,41 @@ fn weaver_transport_failure(operation: &str, error: &reqwest::Error) -> AppError
     )
 }
 
+/// Weaver refused an access token it had only just issued.
+fn refuse_unaccepted_token(status: reqwest::StatusCode) -> AppResult<()> {
+    if status != reqwest::StatusCode::UNAUTHORIZED {
+        return Ok(());
+    }
+    Err(AppError::native_client_failed(
+        PluginFailureReason::AuthFailed,
+        "weaver refused the link's access token",
+    ))
+}
+
 /// The one place a non-success HTTP answer from Weaver is classified. A coded
 /// body decides first; the status decides when Weaver sent no code, which an
 /// older Weaver does for a bad bearer key (a bare 401 and no body), so the
 /// sentences here are Scryer's own.
 fn weaver_http_failure(status: reqwest::StatusCode, body: &str) -> AppError {
-    let refusal: Option<WeaverHttpRefusal> = serde_json::from_str(body.trim()).ok();
-    let coded = match refusal.as_ref().and_then(|refusal| refusal.code.as_deref()) {
-        Some(weaver_http_refusal::INVALID_API_KEY) => Some((
+    let refusal: Option<WeaverHttpRefusal> = scryer_codec::json::from_str(body.trim()).ok();
+    let code = refusal
+        .as_ref()
+        .and_then(|refusal| refusal.code.as_deref())
+        .and_then(WeaverHttpRefusalCode::parse);
+    let coded = match code {
+        Some(WeaverHttpRefusalCode::InvalidApiKey) => Some((
             PluginFailureReason::AuthFailed,
             "weaver rejected the API key",
         )),
-        Some(weaver_http_refusal::AUTHENTICATION_REQUIRED) => Some((
+        Some(WeaverHttpRefusalCode::AuthenticationRequired) => Some((
             PluginFailureReason::AuthFailed,
             "weaver requires an API key and none was sent",
         )),
-        Some(weaver_http_refusal::BROWSER_VERIFICATION_REQUIRED) => Some((
+        Some(WeaverHttpRefusalCode::BrowserVerificationRequired) => Some((
             PluginFailureReason::AuthFailed,
             "weaver refused the request as an unverified browser session",
         )),
-        _ => None,
+        None => None,
     };
     if let Some((reason, message)) = coded {
         return AppError::native_client_failed(reason, message.to_string());
@@ -2675,7 +3070,7 @@ impl DownloadClient for WeaverDownloadClient {
         }
         let id = locator.item_id.parse::<i32>().map_err(|_| {
             AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_WEAVER_JOB_IDENTITY_INVALID,
+                crate::error_reasons::WeaverJobReason::IdentityInvalid,
                 "invalid Weaver job identity",
             )
         })?;
@@ -2841,7 +3236,7 @@ impl DownloadClient for WeaverDownloadClient {
                     // Branch on STATUS, not on `accepted`. `accepted: false` is
                     // Weaver's idempotent-replay signal, not a rejection — the
                     // job already exists and is returned to us.
-                    let replayed = submission.status_is(WEAVER_STATUS_IDEMPOTENT_REPLAY);
+                    let replayed = submission.status_is(WeaverSubmissionStatus::IdempotentReplay);
                     if !submission.accepted && !replayed {
                         // A duplicate block is a VERDICT about this release —
                         // Weaver already holds an equivalent job — not a client
@@ -2853,8 +3248,8 @@ impl DownloadClient for WeaverDownloadClient {
                         // (7 DUPLICATE_BLOCKED rejections from 3 grabs in one
                         // e2e run). DownloadSubmitRejected stops failover and
                         // records the attempt as a rejection instead.
-                        if submission.status_is(WEAVER_STATUS_BLOCKED)
-                            || submission.error_code_is(WEAVER_ERROR_DUPLICATE_BLOCKED)
+                        if submission.status_is(WeaverSubmissionStatus::Blocked)
+                            || submission.error_code_is(WeaverSubmissionErrorCode::DuplicateBlocked)
                         {
                             return Err(AppError::DownloadSubmitRejected(format!(
                                 "weaver submitNzb blocked the submission as a duplicate ({})",
@@ -2881,7 +3276,7 @@ impl DownloadClient for WeaverDownloadClient {
                             title = title.name.as_str(),
                             "weaver submitNzb replayed an existing submission; adopting the existing job"
                         );
-                    } else if submission.status_is(WEAVER_STATUS_PARKED) {
+                    } else if submission.status_is(WeaverSubmissionStatus::Parked) {
                         debug!(
                             endpoint = self.graphql_url.as_str(),
                             job_id,
@@ -2944,7 +3339,7 @@ impl DownloadClient for WeaverDownloadClient {
                             graphql_docs::SUBMIT_NZB_COMPAT_MUTATION,
                             json!({
                                 "source": {
-                                    "nzbBase64": base64::engine::general_purpose::STANDARD.encode(nzb_bytes),
+                                    "nzbBase64": base64_simd::STANDARD.encode_to_string(nzb_bytes),
                                 },
                                 "filename": nzb_filename,
                                 "password": password,
@@ -3127,7 +3522,7 @@ impl DownloadClient for WeaverDownloadClient {
     async fn pause_queue_item(&self, id: &str) -> AppResult<()> {
         let job_id: u64 = id.parse().map_err(|_| {
             AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_WEAVER_JOB_ID_INVALID,
+                crate::error_reasons::WeaverJobReason::IdInvalid,
                 format!("invalid weaver job id: {id}"),
             )
         })?;
@@ -3168,7 +3563,7 @@ impl DownloadClient for WeaverDownloadClient {
     async fn resume_queue_item(&self, id: &str) -> AppResult<()> {
         let job_id: u64 = id.parse().map_err(|_| {
             AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_WEAVER_JOB_ID_INVALID,
+                crate::error_reasons::WeaverJobReason::IdInvalid,
                 format!("invalid weaver job id: {id}"),
             )
         })?;
@@ -3214,13 +3609,13 @@ impl DownloadClient for WeaverDownloadClient {
         use scryer_application::DownloadClientRetryOutcome as Outcome;
         let job_id: u64 = id.parse().map_err(|_| {
             AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_WEAVER_JOB_ID_INVALID,
+                crate::error_reasons::WeaverJobReason::IdInvalid,
                 "invalid weaver job ID",
             )
         })?;
         if password.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_REPLACEMENT_PASSWORD_REQUIRED,
+                crate::error_reasons::DownloadClientReason::ReplacementPasswordRequired,
                 "replacement password is required",
             ));
         }
@@ -3280,7 +3675,7 @@ impl DownloadClient for WeaverDownloadClient {
     ) -> AppResult<()> {
         let job_id: u64 = id.parse().map_err(|_| {
             AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_WEAVER_JOB_ID_INVALID,
+                crate::error_reasons::WeaverJobReason::IdInvalid,
                 format!("invalid weaver job id: {id}"),
             )
         })?;
@@ -3377,7 +3772,7 @@ impl WeaverDownloadClient {
                     "weaver: an earlier history operation still holds this job; rechecking later"
                 );
                 AppError::temporary_unavailable_reason(
-                    scryer_application::error_reasons::acquisition::DOWNLOAD_CLIENT_DELETE_IN_PROGRESS,
+                    scryer_application::AcquisitionReason::DownloadClientDeleteInProgress,
                     format!(
                         "weaver is still finishing an earlier history operation on job {job_id}"
                     ),
@@ -3515,16 +3910,18 @@ mod tests {
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
     use super::{
-        QueueItemsPayload, SubmissionPayload, WeaverDownloadClient, WeaverQueueItem,
-        WeaverQueueState, map_weaver_outbound_error, map_weaver_status, nzb_only,
-        weaver_http_failure, weaver_item_to_completed_download, weaver_item_to_queue_item,
+        QueueItemsPayload, SubmissionPayload, WeaverDocuments, WeaverDownloadClient,
+        WeaverQueueItem, WeaverQueueState, graphql_docs, map_weaver_outbound_error,
+        map_weaver_status, nzb_only, weaver_http_failure, weaver_item_to_completed_download,
+        weaver_item_to_queue_item,
     };
     use scryer_application::{
         AppError, DownloadClient, DownloadClientAddRequest, DownloadSubmissionPurpose,
         ResolvedDownloadArtifact,
     };
     use scryer_domain::{
-        ClientJobProtocol, DownloadClientConfig, DownloadQueueState, MediaFacet, Title,
+        ClientJobProtocol, DestDirOrigin, DownloadClientConfig, DownloadOutputShare,
+        DownloadQueueState, MediaFacet, Title,
     };
     use scryer_outbound_http::OutboundHttpError;
     use std::sync::Arc;
@@ -3532,6 +3929,43 @@ mod tests {
     use tokio::sync::Semaphore;
 
     use crate::downloads::staged_nzb_store::FileSystemStagedNzbStore;
+
+    #[test]
+    fn weavers_codes_are_unchanged_and_an_unknown_one_is_none_of_them() {
+        assert_eq!(
+            super::WeaverHttpRefusalCode::CODES,
+            [
+                "INVALID_API_KEY",
+                "AUTHENTICATION_REQUIRED",
+                "BROWSER_VERIFICATION_REQUIRED",
+            ]
+        );
+        assert_eq!(
+            super::WeaverSubmissionStatus::CODES,
+            ["IDEMPOTENT_REPLAY", "PARKED", "BLOCKED"]
+        );
+        assert_eq!(
+            super::WeaverSubmissionErrorCode::CODES,
+            ["DUPLICATE_BLOCKED"]
+        );
+        assert_eq!(super::WeaverHttpRefusalCode::parse("NEWER_CODE"), None);
+        // Submission replies are read whatever their case.
+        assert_eq!(
+            super::WeaverSubmissionStatus::read(" parked "),
+            Some(super::WeaverSubmissionStatus::Parked)
+        );
+        assert_eq!(super::WeaverSubmissionStatus::read("NEWER_STATUS"), None);
+        assert_eq!(
+            super::WeaverSubmissionErrorCode::read("duplicate_blocked"),
+            Some(super::WeaverSubmissionErrorCode::DuplicateBlocked)
+        );
+    }
+
+    #[test]
+    fn listing_answers_get_the_decoder_cap_and_single_answers_less() {
+        assert_eq!(super::WeaverAnswer::Listing.max_bytes(), 256 * 1024 * 1024);
+        assert_eq!(super::WeaverAnswer::Single.max_bytes(), 16 * 1024 * 1024);
+    }
 
     fn test_config(config_json: &str) -> DownloadClientConfig {
         DownloadClientConfig {
@@ -3556,6 +3990,8 @@ mod tests {
         DownloadClientAddRequest {
             http: None,
             title: Title {
+                options: Default::default(),
+                anime_facts: Default::default(),
                 id: "title-1".to_string(),
                 name: "Test Title".to_string(),
                 library_id: scryer_domain::default_library_id_for_facet(&facet),
@@ -3604,7 +4040,7 @@ mod tests {
             staged_nzb: None,
             resolved_download_artifact: Some(ResolvedDownloadArtifact::Nzb {
                 password_candidates: Default::default(),
-                bytes: b"<nzb></nzb>".to_vec(),
+                bytes: b"<nzb></nzb>".to_vec().into(),
                 file_name: Some("Test Release.nzb".to_string()),
                 content_type: Some("application/x-nzb".to_string()),
             }),
@@ -3670,6 +4106,7 @@ mod tests {
             .mount(&server)
             .await;
         Mock::given(method("POST")).and(path("/graphql"))
+            .and(header("x-graphql-turbo-preflight", "1"))
             .and(|request: &wiremock::Request| {
                 let body = String::from_utf8_lossy(&request.body);
                 body.contains("mutation SubmitNzb") && !body.contains("passwordCandidates")
@@ -3851,9 +4288,51 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn an_upload_refused_for_its_token_is_sent_again_whole() {
+        use super::super::weaver_link_tests::{CLIENT, LinkedWeaver};
+
+        let weaver = LinkedWeaver::start().await;
+        let directory = tempfile::tempdir().unwrap();
+        let store = Arc::new(
+            FileSystemStagedNzbStore::new(directory.path())
+                .await
+                .unwrap(),
+        );
+        let mut request = test_add_request("scryer-download:00000000-0000-4000-8000-000000000024");
+        request.staged_nzb = Some(store.stage_nzb_bytes_for_test(b"<nzb/>").await.unwrap());
+        request.resolved_download_artifact = None;
+        let client = WeaverDownloadClient::with_staged_nzb_store(
+            weaver.server.uri(),
+            None,
+            store,
+            Arc::new(Semaphore::new(1)),
+        )
+        .with_reported_version(Some("0.17.5"))
+        .linked_through(&weaver.links, CLIENT, None)
+        .unwrap();
+        weaver.refuse("access-1");
+
+        client.submit_download(&request).await.unwrap();
+
+        let uploads: Vec<_> = weaver
+            .server
+            .received_requests()
+            .await
+            .unwrap()
+            .into_iter()
+            .filter(|request| String::from_utf8_lossy(&request.body).contains("mutation SubmitNzb"))
+            .collect();
+        let bearers: Vec<_> = uploads
+            .iter()
+            .map(|upload| upload.headers["authorization"].to_str().unwrap())
+            .collect();
+        assert_eq!(bearers, ["Bearer access-1", "Bearer access-2"]);
+        assert_eq!(uploads[0].body.len(), uploads[1].body.len());
+    }
+
+    #[tokio::test]
     async fn staged_header_passwords_reach_each_client_without_changing_nzb_body() {
         use super::super::{nzbget::NzbgetDownloadClient, sabnzbd::SabnzbdDownloadClient};
-        use base64::Engine;
         use serde_json::Value;
         let body = b"<?xml version=\"1.0\"?>\r\n<nzb><head><meta type=\"password\">synthetic-body-only</meta></head></nzb>\r\n";
         for client_type in ["weaver", "sabnzbd", "nzbget"] {
@@ -3952,8 +4431,8 @@ mod tests {
                 "nzbget" => {
                     let json: Value = serde_json::from_slice(&upload.body).unwrap();
                     assert_eq!(
-                        base64::engine::general_purpose::STANDARD
-                            .decode(json["params"][1].as_str().unwrap())
+                        base64_simd::STANDARD
+                            .decode_to_vec(json["params"][1].as_str().unwrap())
                             .unwrap(),
                         body
                     );
@@ -4033,7 +4512,6 @@ mod tests {
 
     #[tokio::test]
     async fn exact_observation_advances_capped_pages_and_finishes_history() {
-        use base64::Engine;
         use scryer_application::{ClientJobLocator, DownloadClientObservation};
         let server = MockServer::start().await;
         Mock::given(method("POST"))
@@ -4052,8 +4530,7 @@ mod tests {
             .mount(&server)
             .await;
         for offset in 0..=2 {
-            let cursor =
-                base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(format!("off:{offset}"));
+            let cursor = base64_simd::URL_SAFE_NO_PAD.encode_to_string(format!("off:{offset}"));
             let items = if offset == 2 {
                 json!([])
             } else {
@@ -4398,10 +4875,8 @@ mod tests {
                     ..
                 } => {
                     assert_eq!(
-                        *reason,
-                        Some(
-                            scryer_application::error_reasons::acquisition::DOWNLOAD_CLIENT_DELETE_IN_PROGRESS
-                        )
+                        reason.and_then(scryer_application::AcquisitionReason::parse),
+                        Some(scryer_application::AcquisitionReason::DownloadClientDeleteInProgress)
                     );
                     let wait = retry_after.expect("an in-progress delete names its recheck");
                     assert!(
@@ -4622,6 +5097,52 @@ mod tests {
         }
     }
 
+    /// An unreadable reply and one with no data carry their reasons, and the
+    /// sentence an operator reads is the one it always was.
+    #[test]
+    fn unreadable_replies_carry_their_reason_and_keep_their_sentence() {
+        let error = WeaverDownloadClient::parse_graphql_response::<SubmissionPayload>(
+            reqwest::StatusCode::OK,
+            "<html>not json</html>",
+        )
+        .expect_err("not JSON");
+        assert_eq!(
+            error.reason(),
+            Some(crate::error_reasons::WeaverReplyReason::Unreadable.code())
+        );
+        assert!(
+            error
+                .to_string()
+                .starts_with("repository: weaver returned non-json response: "),
+            "{error}"
+        );
+
+        let error = WeaverDownloadClient::parse_graphql_response::<SubmissionPayload>(
+            reqwest::StatusCode::OK,
+            r#"{"data":null}"#,
+        )
+        .expect_err("no data");
+        assert_eq!(
+            error.reason(),
+            Some(crate::error_reasons::WeaverReplyReason::DataMissing.code())
+        );
+        assert_eq!(
+            error.to_string(),
+            "repository: weaver response missing data field"
+        );
+
+        for reason in super::WeaverReplyReason::ALL {
+            assert_eq!(
+                super::WeaverReplyReason::of(&reason.error("unreadable")),
+                Some(*reason)
+            );
+        }
+        assert_eq!(
+            super::WeaverReplyReason::parse("ACQUISITION_WEAVER_VERSION_UNSUPPORTED"),
+            None
+        );
+    }
+
     #[test]
     fn rejected_submission_allows_null_queue_item() {
         let payload: SubmissionPayload = WeaverDownloadClient::parse_graphql_response(
@@ -4648,7 +5169,7 @@ mod tests {
 
         let submission = payload.submit_nzb;
         assert!(!submission.accepted);
-        assert!(submission.status_is(super::WEAVER_STATUS_IDEMPOTENT_REPLAY));
+        assert!(submission.status_is(super::WeaverSubmissionStatus::IdempotentReplay));
         assert_eq!(submission.resolved_job_id(), Some(4242));
     }
 
@@ -4665,7 +5186,7 @@ mod tests {
 
         let submission = payload.submit_nzb;
         assert!(submission.item.is_none());
-        assert!(submission.status_is(super::WEAVER_STATUS_PARKED));
+        assert!(submission.status_is(super::WeaverSubmissionStatus::Parked));
         assert_eq!(submission.resolved_job_id(), Some(77));
         let detail = submission.rejection_detail();
         assert!(detail.contains("PARKED"));
@@ -4686,8 +5207,8 @@ mod tests {
 
         let submission = payload.submit_nzb;
         assert!(!submission.accepted);
-        assert!(submission.status_is(super::WEAVER_STATUS_BLOCKED));
-        assert!(submission.error_code_is(super::WEAVER_ERROR_DUPLICATE_BLOCKED));
+        assert!(submission.status_is(super::WeaverSubmissionStatus::Blocked));
+        assert!(submission.error_code_is(super::WeaverSubmissionErrorCode::DuplicateBlocked));
         let detail = submission.rejection_detail();
         assert!(detail.contains("BLOCKED"));
         assert!(detail.contains("duplicate submission blocked"));
@@ -4706,7 +5227,7 @@ mod tests {
         let submission = payload.submit_nzb;
         assert!(submission.status.is_none());
         assert_eq!(submission.resolved_job_id(), Some(9));
-        assert!(!submission.status_is(super::WEAVER_STATUS_IDEMPOTENT_REPLAY));
+        assert!(!submission.status_is(super::WeaverSubmissionStatus::IdempotentReplay));
     }
 
     #[test]
@@ -4794,6 +5315,31 @@ mod tests {
             &error,
             super::WeaverSchemaFeature::HistoryItem
         ));
+        // A Weaver whose GraphQL library codes what its schema refuses: an
+        // unknown field in the document, and one inside a variable.
+        for (code, message, expected) in [
+            (
+                "GRAPHQL_VALIDATION_FAILED",
+                "Unknown field \"historyItem\" on type \"Query\".",
+                super::WeaverSchemaFeature::HistoryItem,
+            ),
+            (
+                "BAD_USER_INPUT",
+                "Invalid value for argument \"input\", unknown field \"passwordCandidates\" of type \"SubmitNzbInput\"",
+                super::WeaverSchemaFeature::PasswordCandidates,
+            ),
+        ] {
+            let body = json!({
+                "errors": [{"message": message, "extensions": {"code": code}}]
+            })
+            .to_string();
+            let error = super::WeaverDownloadClient::parse_graphql_response::<serde_json::Value>(
+                reqwest::StatusCode::OK,
+                &body,
+            )
+            .unwrap_err();
+            assert!(super::is_weaver_schema_error(&error, expected), "{code}");
+        }
         for code in ["NOT_FOUND", "CONFLICT", "FUTURE_RUNTIME_CODE"] {
             let body = json!({
                 "errors": [{
@@ -4812,6 +5358,34 @@ mod tests {
                 "{code}"
             );
         }
+    }
+
+    #[test]
+    fn an_unreadable_history_item_names_the_field_and_the_lookup() {
+        let refused = |body: &str| {
+            let error = super::WeaverDownloadClient::parse_graphql_response_typed::<
+                super::HistoryItemPayload,
+            >(reqwest::StatusCode::OK, body)
+            .unwrap_err();
+            super::history_item_error(error).to_string()
+        };
+        let text = refused(r#"{"data":{"historyItem":{"id":"synthetic-secret"}}}"#);
+        assert!(
+            text.contains(
+                "invalid weaver historyItem response: JSON does not match the expected shape"
+            ),
+            "{text}"
+        );
+        assert!(
+            text.ends_with(": found a string, expected an integer"),
+            "{text}"
+        );
+        assert!(!text.contains("synthetic-secret"), "{text}");
+        let text = refused("<html>");
+        assert!(
+            text.contains("weaver returned non-json response: "),
+            "{text}"
+        );
     }
 
     #[test]
@@ -5271,6 +5845,47 @@ mod tests {
 
         assert_eq!(download.download_client_item_id, "10002");
         assert_eq!(download.name, "8f1d2c3b4a59687766554433221100ff");
+    }
+
+    #[tokio::test]
+    async fn history_item_lookup_tells_a_job_null_missing_and_malformed_apart() {
+        let job = json!({
+            "id": 10003,
+            "name": "Sample.Job.Name",
+            "state": "COMPLETE",
+            "progressPercent": 100.0,
+            "totalBytes": 1024,
+            "category": "tv",
+            "attributes": [],
+            "createdAt": "2024-01-01T00:00:00Z"
+        });
+        let malformed = json!({ "id": "not-a-number", "name": 7 });
+        let cases = [
+            (json!({ "historyItem": job }), Some(Some(10003_u64))),
+            (json!({ "historyItem": null }), Some(None)),
+            (json!({}), None),
+            (json!({ "historyItem": malformed }), None),
+        ];
+        for (data, expected) in cases {
+            let server = MockServer::start().await;
+            Mock::given(method("POST"))
+                .and(body_string_contains("historyItem(id"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "data": data })))
+                .mount(&server)
+                .await;
+            let client = WeaverDownloadClient::new(server.uri(), None);
+            let result = client
+                .query_history_item_once(super::graphql_docs::HISTORY_ITEM_QUERY, 10003)
+                .await;
+            match expected {
+                Some(id) => assert_eq!(
+                    result.expect("lookup decodes").map(|item| item.id),
+                    id,
+                    "{data}"
+                ),
+                None => assert!(result.is_err(), "{data}"),
+            }
+        }
     }
 
     #[tokio::test]
@@ -5908,7 +6523,7 @@ mod tests {
     fn torrent_file_request() -> DownloadClientAddRequest {
         let mut request = test_add_request(TORRENT_DOWNLOAD_ID);
         request.resolved_download_artifact = Some(ResolvedDownloadArtifact::TorrentFile {
-            bytes: b"d4:infod4:name9:syntheticee".to_vec(),
+            bytes: b"d4:infod4:name9:syntheticee".to_vec().into(),
             file_name: Some("Synthetic Release.torrent".to_string()),
             content_type: Some("application/x-bittorrent".to_string()),
             info_hash_hint: Some(SYNTHETIC_INFOHASH.to_string()),
@@ -6457,7 +7072,7 @@ mod tests {
     fn assert_version_refusal(error: &AppError, reported: Option<&str>) {
         assert_eq!(
             error.validation_reason(),
-            Some(crate::error_reasons::ACQUISITION_WEAVER_VERSION_UNSUPPORTED),
+            Some(crate::error_reasons::WeaverUnsupportedReason::Version.code()),
             "expected the version refusal, got {error:?}"
         );
         let facts = error.refusal_facts();
@@ -6504,6 +7119,140 @@ mod tests {
                 takes_torrents,
                 "{reported:?}"
             );
+        }
+    }
+
+    #[test]
+    fn the_documents_follow_the_reported_version() {
+        use WeaverDocuments::{NzbOnly, Torrents, TorrentsAndOutputShare};
+        for (reported, documents) in [
+            (Some("0.18.2"), TorrentsAndOutputShare),
+            (Some("0.18.2+build.7"), TorrentsAndOutputShare),
+            (Some("0.18.3-rc.1"), TorrentsAndOutputShare),
+            (Some("1.0.0"), TorrentsAndOutputShare),
+            (Some("0.18.2-rc.1"), Torrents),
+            (Some("0.18.1"), Torrents),
+            (Some("0.17.6"), Torrents),
+            (Some("0.17.6-rc.1"), NzbOnly),
+            (Some("0.17.5"), NzbOnly),
+            (Some("dev"), NzbOnly),
+            (None, NzbOnly),
+        ] {
+            assert_eq!(
+                WeaverDocuments::for_version(reported),
+                documents,
+                "{reported:?}"
+            );
+        }
+    }
+
+    /// The document each read sent, in order, without the version reads.
+    async fn documents_sent(server: &MockServer) -> Vec<String> {
+        request_bodies(server)
+            .await
+            .iter()
+            .map(|body| serde_json::from_str::<serde_json::Value>(body).expect("a JSON body"))
+            .filter_map(|body| body["query"].as_str().map(str::to_owned))
+            .filter(|document| !document.contains("query VersionCompat"))
+            .collect()
+    }
+
+    // The queue, the history page and one history row are each read with
+    // exactly the document of the reported version; only 0.18.2 and newer is
+    // asked for the network share.
+    #[tokio::test]
+    async fn each_read_sends_the_document_of_the_reported_version() {
+        for (version, expected) in [
+            (
+                "0.17.5",
+                [
+                    graphql_docs::QUEUE_ITEMS_QUERY,
+                    graphql_docs::HISTORY_ITEMS_QUERY,
+                    graphql_docs::HISTORY_ITEM_QUERY,
+                ],
+            ),
+            (
+                "0.18.1",
+                [
+                    graphql_docs::QUEUE_ITEMS_WITH_TORRENTS_QUERY,
+                    graphql_docs::HISTORY_ITEMS_WITH_PROTOCOL_QUERY,
+                    graphql_docs::HISTORY_ITEM_WITH_PROTOCOL_QUERY,
+                ],
+            ),
+            (
+                "0.18.2",
+                [
+                    graphql_docs::QUEUE_ITEMS_WITH_OUTPUT_SHARE_QUERY,
+                    graphql_docs::HISTORY_ITEMS_WITH_OUTPUT_SHARE_QUERY,
+                    graphql_docs::HISTORY_ITEM_WITH_OUTPUT_SHARE_QUERY,
+                ],
+            ),
+        ] {
+            let server = MockServer::start().await;
+            mount_version(&server, version).await;
+            Mock::given(method("POST"))
+                .and(path("/graphql"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                    "data": { "queueItems": [], "historyItems": [], "historyItem": null }
+                })))
+                .mount(&server)
+                .await;
+            let client = WeaverDownloadClient::new(server.uri(), None);
+
+            client.query_queue_items(None, false).await.expect("queue");
+            client
+                .query_history_items(Some(1), None, None, false)
+                .await
+                .expect("history");
+            client.query_history_item(7).await.expect("history row");
+
+            assert_eq!(documents_sent(&server).await, expected, "{version}");
+            for document in expected {
+                assert_eq!(
+                    document.contains("outputShare"),
+                    version == "0.18.2",
+                    "{version}"
+                );
+            }
+        }
+    }
+
+    // A finished job carries the share Weaver names, unresolved, beside the
+    // folder Weaver reports; a job on no share, and a Weaver that does not
+    // say, carry none.
+    #[test]
+    fn a_finished_job_carries_the_share_weaver_names() {
+        let named = DownloadOutputShare {
+            share_id: 3,
+            host: "nas.test".to_string(),
+            share: "media".to_string(),
+            path: "complete/Synthetic.Nzb.Row".to_string(),
+        };
+        for (reported, expected) in [
+            (
+                Some(json!({
+                    "shareId": 3,
+                    "host": "nas.test",
+                    "share": "media",
+                    "path": "complete/Synthetic.Nzb.Row"
+                })),
+                Some(named),
+            ),
+            (Some(serde_json::Value::Null), None),
+            (None, None),
+        ] {
+            let mut row = nzb_queue_row();
+            row["state"] = json!("COMPLETED");
+            row["outputDir"] = json!("/weaver/complete/Synthetic.Nzb.Row");
+            if let Some(reported) = reported {
+                row["outputShare"] = reported;
+            }
+            let item: WeaverQueueItem = serde_json::from_value(row).expect("a row");
+
+            let completed = weaver_item_to_completed_download(&item).expect("finished");
+            assert_eq!(completed.output_share, expected);
+            assert_eq!(completed.dest_dir_origin, DestDirOrigin::Client);
+            assert_eq!(completed.dest_dir, "/weaver/complete/Synthetic.Nzb.Row");
         }
     }
 

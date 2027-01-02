@@ -1,0 +1,55 @@
+# The bridge's queue snapshot subscription for a Weaver that reports the
+# network share a finished job was sent to: `queue_snapshots_torrents.graphql`
+# plus `outputShare`.
+subscription QueueSnapshotsWithTorrentsAndOutputShare {
+  queueSnapshots {
+    items {
+      id
+      name
+      originalTitle
+      state
+      error
+      progressPercent
+      totalBytes
+      downloadedBytes
+      failedBytes
+      health
+      category
+      outputDir
+      outputShare {
+        shareId
+        host
+        share
+        path
+      }
+      createdAt
+      clientRequestId
+      attributes {
+        key
+        value
+      }
+      attention {
+        code
+        message
+      }
+      protocol
+      torrent {
+        ...WeaverTorrentRow
+      }
+    }
+    latestCursor
+  }
+}
+
+fragment WeaverTorrentRow on Torrent {
+  id
+  infohashV1
+  private
+  ratio
+  uploadedBytes
+  seedingSeconds
+  completedAt
+  storageDir
+  seedingGoalMet
+  contentReady
+}

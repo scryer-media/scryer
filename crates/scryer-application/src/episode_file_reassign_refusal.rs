@@ -9,38 +9,32 @@
 //! The values a client needs to act on a refusal travel as their own
 //! extensions, named by the `*_FACT` keys below.
 
-/// No target episode was given.
-pub const NO_EPISODES: &str = "EPISODE_FILE_REASSIGN_NO_EPISODES";
-/// A target episode does not belong to the file's title.
-pub const EPISODE_OUTSIDE_TITLE: &str = "EPISODE_FILE_REASSIGN_EPISODE_OUTSIDE_TITLE";
-/// A target episode already has a primary file and replacing it was not asked
-/// for. Carries [`CONFLICTING_FILE_ID_FACT`] and [`EPISODE_ID_FACT`].
-pub const PRIMARY_CONFLICT: &str = "EPISODE_FILE_REASSIGN_PRIMARY_CONFLICT";
-/// The file's title is not a series or anime, so it has no episodes.
-pub const NOT_EPISODIC_TITLE: &str = "EPISODE_FILE_REASSIGN_NOT_EPISODIC_TITLE";
-/// The file is not a single episode file that can move between episodes: it
-/// serves a series movie, or it is a disc image.
-pub const UNSUPPORTED_FILE: &str = "EPISODE_FILE_REASSIGN_UNSUPPORTED_FILE";
-/// The name the new episodes render is already taken by another file on disk.
-pub const DESTINATION_OCCUPIED: &str = "EPISODE_FILE_REASSIGN_DESTINATION_OCCUPIED";
-/// The renamer could not plan a name for the new episodes (the file is outside
-/// its library roots, the naming template does not render, and the like).
-/// Carries [`RENAME_REASON_FACT`].
-pub const RENAME_REFUSED: &str = "EPISODE_FILE_REASSIGN_RENAME_REFUSED";
-/// Moving the file to its new name failed. The file and its episodes were left
-/// as they were.
-pub const RENAME_FAILED: &str = "EPISODE_FILE_REASSIGN_RENAME_FAILED";
-
-pub const ALL: &[&str] = &[
-    NO_EPISODES,
-    EPISODE_OUTSIDE_TITLE,
-    PRIMARY_CONFLICT,
-    NOT_EPISODIC_TITLE,
-    UNSUPPORTED_FILE,
-    DESTINATION_OCCUPIED,
-    RENAME_REFUSED,
-    RENAME_FAILED,
-];
+crate::reason_codes! {
+    /// Why an episode file cannot be reassigned.
+    pub enum EpisodeFileReassignRefusal {
+        /// No target episode was given.
+        NoEpisodes => "EPISODE_FILE_REASSIGN_NO_EPISODES",
+        /// A target episode does not belong to the file's title.
+        EpisodeOutsideTitle => "EPISODE_FILE_REASSIGN_EPISODE_OUTSIDE_TITLE",
+        /// A target episode already has a primary file and replacing it was not asked
+        /// for. Carries [`CONFLICTING_FILE_ID_FACT`] and [`EPISODE_ID_FACT`].
+        PrimaryConflict => "EPISODE_FILE_REASSIGN_PRIMARY_CONFLICT",
+        /// The file's title is not a series or anime, so it has no episodes.
+        NotEpisodicTitle => "EPISODE_FILE_REASSIGN_NOT_EPISODIC_TITLE",
+        /// The file is not a single episode file that can move between episodes: it
+        /// serves a series movie, or it is a disc image.
+        UnsupportedFile => "EPISODE_FILE_REASSIGN_UNSUPPORTED_FILE",
+        /// The name the new episodes render is already taken by another file on disk.
+        DestinationOccupied => "EPISODE_FILE_REASSIGN_DESTINATION_OCCUPIED",
+        /// The renamer could not plan a name for the new episodes (the file is outside
+        /// its library roots, the naming template does not render, and the like).
+        /// Carries [`RENAME_REASON_FACT`].
+        RenameRefused => "EPISODE_FILE_REASSIGN_RENAME_REFUSED",
+        /// Moving the file to its new name failed. The file and its episodes were left
+        /// as they were.
+        RenameFailed => "EPISODE_FILE_REASSIGN_RENAME_FAILED",
+    }
+}
 
 /// The id of the file that is primary for a contested target episode.
 pub const CONFLICTING_FILE_ID_FACT: &str = "conflictingFileId";
@@ -55,7 +49,7 @@ pub const ALL_FACTS: &[&str] = &[
     RENAME_REASON_FACT,
 ];
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use super::*;
     use crate::{AppError, RefusalFact};
@@ -63,9 +57,15 @@ mod tests {
 
     #[test]
     fn every_reason_is_a_distinct_episode_file_reassign_name_in_screaming_snake() {
-        let distinct = ALL.iter().collect::<BTreeSet<_>>();
-        assert_eq!(distinct.len(), ALL.len(), "a reason is listed twice");
-        for reason in ALL {
+        let distinct = EpisodeFileReassignRefusal::CODES
+            .iter()
+            .collect::<BTreeSet<_>>();
+        assert_eq!(
+            distinct.len(),
+            EpisodeFileReassignRefusal::CODES.len(),
+            "a reason is listed twice"
+        );
+        for reason in EpisodeFileReassignRefusal::CODES {
             assert!(reason.starts_with("EPISODE_FILE_REASSIGN_"), "{reason}");
             assert!(
                 reason
@@ -98,14 +98,17 @@ mod tests {
     #[test]
     fn a_conflict_refusal_carries_its_facts_beside_the_reason() {
         let error = AppError::validation_refused_with_facts(
-            PRIMARY_CONFLICT,
+            EpisodeFileReassignRefusal::PrimaryConflict,
             "episode already has a primary file",
             vec![
                 RefusalFact::new(CONFLICTING_FILE_ID_FACT, "file-b"),
                 RefusalFact::new(EPISODE_ID_FACT, "episode-2"),
             ],
         );
-        assert_eq!(error.validation_reason(), Some(PRIMARY_CONFLICT));
+        assert_eq!(
+            error.validation_reason(),
+            Some(EpisodeFileReassignRefusal::PrimaryConflict.code())
+        );
         assert_eq!(
             error.to_string(),
             "validation: episode already has a primary file"
@@ -118,7 +121,7 @@ mod tests {
             ]
         );
         assert!(
-            AppError::validation_refused(NO_EPISODES, "x")
+            AppError::validation_refused(EpisodeFileReassignRefusal::NoEpisodes, "x")
                 .refusal_facts()
                 .is_empty()
         );

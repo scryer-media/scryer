@@ -1,14 +1,6 @@
-use async_graphql::{Context, Object, Result as GqlResult};
-use scryer_application::{
-    AppError,
-    application_upgrade::{ApplicationUpgradeJobRequest, InstallationKind},
-};
-use scryer_domain::AppPermission;
-use scryer_interface_core::{
-    app_from_ctx, application_upgrade_assessment_from_ctx, require_config_app_permission,
-    to_gql_error,
-};
-use scryer_interface_media::mappers::from_job_run;
+use crate::resolve::*;
+use graphql_turbo::{Context, Object, Result as GqlResult};
+
 use scryer_interface_media::types::{ApplicationUpgradeStartPayload, StartApplicationUpgradeInput};
 
 #[derive(Default)]
@@ -32,7 +24,7 @@ impl ApplicationUpgradeMutations {
             )
         {
             return Err(to_gql_error(AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_UPGRADE_INELIGIBLE,
+                scryer_interface_core::refusal::InterfaceReason::UpgradeIneligible,
                 format!(
                     "application upgrade is not eligible: {}",
                     assessment.reason.as_str()

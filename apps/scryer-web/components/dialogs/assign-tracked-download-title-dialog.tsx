@@ -151,6 +151,10 @@ export function AssignTrackedDownloadTitleDialog({
       <div id="activity-assign-title-dialog">
         <CommandInput
           id="activity-assign-title-search"
+          enterKeyHint="search"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           value={query}
           onValueChange={setQuery}
           placeholder={t("queue.assignTitlePlaceholder")}

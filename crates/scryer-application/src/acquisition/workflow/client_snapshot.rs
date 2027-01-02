@@ -119,14 +119,14 @@ pub(crate) struct DownloadFailureContext {
     pub blocklist_reason: Option<String>,
     /// The typed kind of failure, from [`crate::error_reasons::download_failure`],
     /// when Scryer classified it. `None` is a failure the client reported.
-    pub failure_code: Option<&'static str>,
+    pub failure_code: Option<crate::DownloadFailureReason>,
 }
 impl DownloadFailureContext {
     /// A release whose payload is itself bad is bad on every indexer that
     /// carries it, so its block names no indexer. Every other failure stays
     /// with the indexer that served it.
     fn blocks_every_indexer(&self) -> bool {
-        self.failure_code == Some(crate::error_reasons::download_failure::UNWANTED_EXECUTABLES)
+        self.failure_code == Some(crate::DownloadFailureReason::UnwantedExecutables)
     }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -221,7 +221,7 @@ pub(crate) async fn record_password_retry_failure(
         .download_submissions
         .find_by_canonical_download_id(&td.download_id)
         .await?
-        .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::acquisition::DOWNLOAD_SUBMISSION_NOT_FOUND, "download submission not found"))?;
+        .ok_or_else(|| AppError::not_found_reason(crate::AcquisitionReason::DownloadSubmissionNotFound, "download submission not found"))?;
     let attribution = resolve_failed_release_attribution(
         app,
         Some(&submission.title_id),
@@ -285,6 +285,7 @@ async fn record_failed_release_outcome(
     failure_reason: Option<String>,
     blocklist_reason: Option<String>,
     source_password: Option<String>,
+    failure_code: Option<crate::DownloadFailureReason>,
 ) {
     let title_id = title_id.map(str::trim).filter(|id| !id.is_empty());
     let normalized_source_title = normalize_release_name(source_title.as_deref());
@@ -356,7 +357,7 @@ async fn record_failed_release_outcome(
         client_name: normalized_client_name.clone(),
         client_type: normalized_client_type.clone(),
         quality: quality.clone(),
-        reason_code: None,
+        reason_code: failure_code.map(|reason| reason.code().to_string()),
         reason: failure_reason,
         episode_ids: attribution.episode_ids.clone(),
         collection_id: attribution.collection_id.clone(),
@@ -970,7 +971,7 @@ async fn check_grabbed_for_failures(app: &AppUseCase, dl_snapshot: &DownloadClie
         let release_title = item
             .grabbed_release
             .as_deref()
-            .and_then(|json| serde_json::from_str::<serde_json::Value>(json).ok())
+            .and_then(|json| scryer_codec::json::from_str::<serde_json::Value>(json).ok())
             .and_then(|v| v.get("title").and_then(|t| t.as_str().map(String::from)))
             .unwrap_or_default();
 
@@ -1526,6 +1527,7 @@ async fn handle_download_failure_for_download(
             Some(failure_reason),
             Some(blocklist_reason),
             None,
+            context.failure_code,
         )
         .await;
     }
@@ -1988,6 +1990,7 @@ async fn release_unconfirmed_grab_intent(
         release_quality_hint(submission.source_title.as_deref()),
         Some(failure_reason),
         // Never confirmed as failed, so the release stays eligible.
+        None,
         None,
         None,
     )
@@ -2811,7 +2814,7 @@ fn log_saved_result_queue_covered(
         standby_release = standby.release_title.as_str(),
         queued_release,
         reason = ?reason,
-        reason_code = reason.reason_code(),
+        reason_code = reason.reason_code().map(crate::GrabAdmissionReason::code),
         detail = message,
         "saved search result not grabbed: a queued release already covers this scope"
     );
@@ -2868,18 +2871,18 @@ fn standby_row(
         .quality_profile_decision
         .as_ref()
         .and_then(|decision| {
-            serde_json::to_string(
-                &decision
+            scryer_codec::json::to_string(&crate::ReleaseDecisionExplanation::ScoringLog(
+                decision
                     .scoring_log
                     .iter()
-                    .map(|entry| serde_json::json!({"code": entry.code, "delta": entry.delta, "kind": entry.kind}))
-                    .collect::<Vec<_>>(),
-            )
+                    .map(crate::acquisition::decision_explanation::RecordedScoringEntry::of)
+                    .collect(),
+            ))
             .ok()
         });
 
     PendingRelease {
-        http_release: candidate.http.clone(),
+        http_release: candidate.http.as_deref().cloned(),
         id: Id::new().0,
         wanted_item_id: wanted_item_id.to_string(),
         title_id: title_id.to_string(),
@@ -3021,7 +3024,7 @@ where
     complete
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod client_snapshot_tests {
     use super::*;
 
@@ -3107,7 +3110,7 @@ mod client_snapshot_tests {
             ..Default::default()
         };
         let candidate = IndexerSearchResult {
-            http: Some(release.clone()),
+            http: Some(Box::new(release.clone())),
             indexer_id: Some("indexer-http".into()),
             source: "synthetic".into(),
             title: "Synthetic.Show.S01E01.720p.WEB".into(),

@@ -460,7 +460,7 @@ async fn graphql_apply_title_folder_change_takeover_surfaces_the_displaced_title
         .iter()
         .find(|item| item.title_id.as_deref() == Some(displaced.id.as_str()))
         .expect("displaced title surfaces in unmatched discovery");
-    assert_eq!(item.reason_code, "folder_ownership_changed_by_user");
+    assert_eq!(item.reason_code.code(), "folder_ownership_changed_by_user");
     assert_eq!(item.item_path, owned_folder.to_string_lossy());
 
     assert_eq!(snapshot_tree(media_root.path()), before);
@@ -516,6 +516,7 @@ fn folder_match_outsider() -> User {
             actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
             login_status: Default::default(),
             loaded: true,
+            caller: Default::default(),
         },
     }
 }

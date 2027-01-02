@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_server">Server</string>
+    <string name="notice_starting">Wordt gestart</string>
+    <string name="notice_running">Actief</string>
+    <string name="notice_stopping">Wordt gestopt</string>
+    <string name="notice_restarting">Wordt opnieuw gestart</string>
+    <string name="welcome_title">Scryer instellen</string>
+    <string name="welcome_body">Scryer draait op dit apparaat en blijft op de achtergrond actief. Het instellen gaat verder in Scryer zodra het is gestart.</string>
+    <string name="action_start">Starten</string>
+    <string name="status_starting">Scryer wordt gestart</string>
+    <string name="status_running">Scryer is actief</string>
+    <string name="status_stopping">Scryer wordt gestopt</string>
+    <string name="status_restarting">Scryer wordt opnieuw gestart</string>
+    <string name="status_stopped">Scryer is gestopt</string>
+    <string name="status_failed">Scryer kon niet starten</string>
+    <string name="fault_missing_binary">Deze build bevat de Scryer-server niet.</string>
+    <string name="fault_certificates">De certificaten die dit apparaat vertrouwt, konden niet worden gelezen.</string>
+    <string name="fault_start_failed">De server kon niet worden gestart.</string>
+    <string name="fault_exited">De server is gestopt met code %1$d.</string>
+    <string name="fault_gave_up">De server bleef stoppen met code %1$d, dus Scryer probeert het niet meer.</string>
+    <string name="row_this_device">Op dit apparaat</string>
+    <string name="row_network">Op je netwerk</string>
+    <string name="row_network_off">Alleen dit apparaat</string>
+    <string name="row_version">Versie</string>
+    <string name="row_start_on_boot">Starten wanneer het apparaat opstart</string>
+    <string name="value_on">Aan</string>
+    <string name="value_off">Uit</string>
+    <string name="action_open">Scryer openen</string>
+    <string name="action_start_server">Server starten</string>
+    <string name="action_stop_server">Server stoppen</string>
+    <string name="heading_recent_log">Laatste regels van de server</string>
+    <string name="link_no_app">Geen app op dit apparaat opent die link.</string>
+    <string name="weaver_link_not_recognised">Weaver accepteert geen verzoeken van deze kopie van Scryer.</string>
+    <string name="weaver_link_not_started">Start eerst Weaver en probeer het dan opnieuw.</string>
+    <string name="qr_caption">Scan om Scryer op een ander apparaat te openen</string>
+
+    <string name="storage_title">Laat Scryer je bestanden beheren</string>
+    <string name="storage_body">Voor een bibliotheek op dit apparaat of op een aangesloten schijf heeft Scryer toegang tot alle bestanden nodig. Een bibliotheek op een netwerkshare heeft die niet nodig.</string>
+    <string name="storage_without">Zonder die toegang kan Scryer alleen zijn eigen map gebruiken, en Android verwijdert die map wanneer Scryer wordt verwijderd.</string>
+    <string name="storage_no_setting">Dit apparaat heeft geen instelling voor deze toegang.</string>
+    <string name="storage_on_title">Scryer kan je bestanden beheren</string>
+    <string name="storage_on_body">Je bibliotheek kan in elke map op dit apparaat of op een aangesloten schijf staan.</string>
+    <string name="action_allow_storage">Toegang toestaan</string>
+    <string name="action_skip_storage">Niet nu</string>
+    <string name="action_continue">Doorgaan</string>
+    <string name="row_storage">Bestandstoegang</string>
+    <string name="value_storage_all">Alle bestanden</string>
+    <string name="value_storage_own">Alleen de map van Scryer</string>
+</resources>

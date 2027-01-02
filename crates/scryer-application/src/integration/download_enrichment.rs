@@ -427,7 +427,7 @@ impl DownloadEnrichmentPass {
                     Err(error) => {
                         tracing::warn!(
                             %error,
-                            reason_code = crate::error_reasons::download_origin::LOOKUP_FAILED,
+                            reason_code = crate::DownloadOriginReason::LookupFailed.code(),
                             rows = missing.len(),
                             "failed to batch-load download submissions for queue enrichment; keeping each download's last known origin"
                         );
@@ -523,7 +523,7 @@ impl DownloadEnrichmentPass {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod download_enrichment_tests {
     use super::*;
     fn key(n: usize) -> CacheKey {

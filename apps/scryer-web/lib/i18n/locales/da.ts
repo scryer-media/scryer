@@ -38,6 +38,8 @@ const da: LocaleDictionary = {
     "Scryer har ikke tilladelse til at læse en konfliktfil eller -mappe.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "En konfliktfil eller -mappe kunne ikke læses. Kontrollér adgangen til lageret, og opdater forhåndsvisningen.",
+  "error.reason.LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED":
+    "Mapper på et netværksshare kan ikke samles.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
     "Forhåndsvisningen af konflikten kunne ikke forberedes. Opdater forhåndsvisningen, og se serverens logfiler, hvis det stadig mislykkes.",
   "pendingImports.conflict.actionableCount":
@@ -107,7 +109,7 @@ const da: LocaleDictionary = {
   "move.operationType.FOLDER_KEEP_ONE": "Behold én mappe",
   "settings.copyVerificationTitle": "Verificering af kopier",
   "settings.copyVerificationScope":
-    "Gælder import fra downloadklienter og flytning af biblioteker og rodmapper. »Hurtig« er standard. Vælg »Fuld«, når du flytter fra en disk, du vil slette.",
+    "Gælder import fra downloadklienter og flytning af biblioteker og rodmapper. »Hurtig« er standard.",
   "error.reason.MEDIA_UNVERIFIED_REPLACEMENT":
     "Mediet kunne ikke verificeres, så det kan ikke erstatte en eksisterende biblioteksfil.",
   "error.reason.MEDIA_REFERENCES_REQUIRE_REVIEW":
@@ -233,6 +235,8 @@ const da: LocaleDictionary = {
     "Scryer bruger allerede denne netværksindstilling, så der kræves ingen genstart.",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
     "Scryer kan ikke genstarte sig selv her. Genstart den på samme måde, som du startede den.",
+  "error.reason.SETTINGS_DISCOVERY_COUNTRY_INVALID":
+    "Vælg et land ud fra dets kode på to bogstaver.",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
     "Kataloget over forsinkelsesprofiler er ugyldigt.",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
@@ -241,6 +245,8 @@ const da: LocaleDictionary = {
     "Seedingprofilen er ugyldig.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
     "Denne downloadklient kan ikke slette en downloads filer.",
+  "error.reason.DOWNLOAD_SUBMIT_PAYLOAD_TOO_LARGE_FOR_CLIENT":
+    "Denne downloadklient kan ikke modtage denne udgivelse: den nødvendige anmodning er større, end Scryer sender til denne klient.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
     "En import bruger stadig denne downloads filer. Fjern den uden dem, eller prøv igen senere.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
@@ -299,6 +305,26 @@ const da: LocaleDictionary = {
     "Arkivudpakning er blokeret, indtil du prøver igen",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "Titelmappen kræver opmærksomhed",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "Den færdige download findes ikke på sin placering.",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "Adgang til den færdige download blev nægtet.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "Netværkssharet med den færdige download er ikke forbundet.",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "Serveren med den færdige download kan ikke nås.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "Serveren med den færdige download afviste forbindelsen.",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "Læsning af den færdige download fik timeout.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "Forbindelsen til serveren blev afbrudt under læsning af den færdige download.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "Serveren afviste login til netværkssharet.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "Serveren har ikke noget netværksshare med det navn.",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "Den færdige download kunne ikke læses.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "Listeudbyderen bad om færre forespørgsler.",
   "error.reason.LIST_SOURCE_UNAVAILABLE": "Listeudbyderen kunne ikke nås.",
@@ -334,6 +360,8 @@ const da: LocaleDictionary = {
   "error.fallback.failedToSave": "Kunne ikke gemme",
   "error.fallback.failedToUpdateFacetVisibility":
     "Kunne ikke opdatere, hvilke medietyper der vises.",
+  "error.fallback.failedToUpdateDiscoveryShowAdult":
+    "Kunne ikke opdatere, om voksentitler vises.",
   "error.fallback.failedToUpdateSponsorPreference":
     "Kunne ikke opdatere sponsorindstillingen.",
   "error.fallback.importFailed": "Importen mislykkedes",
@@ -656,6 +684,35 @@ const da: LocaleDictionary = {
   "error.reason.API_KEY_OWNER_NO_LONGER_EXISTS":
     "API-nøglens ejer findes ikke længere.",
   "error.reason.API_KEY_VALUE_INVALID": "Ugyldig API-nøgle.",
+  "error.reason.API_KEY_PERMISSION_NOT_HELD":
+    "En API-nøgle kan kun få tilladelser, du selv har.",
+  "error.reason.API_KEY_PERMISSION_NOT_OFFERED":
+    "En API-nøgle kan ikke administrere brugere eller tilladelser.",
+  "error.reason.API_KEY_LIBRARY_NOT_FOUND":
+    "Et bibliotek valgt til denne API-nøgle findes ikke.",
+  "error.reason.API_KEY_NOT_FOUND":
+    "Du har ingen aktiv API-nøgle med dette ID.",
+  "error.reason.API_KEY_OUTSIDE_KEY_PERMISSIONS":
+    "Denne API-nøgle har ikke fået tilladelse til dette.",
+  "apiKeys.permissions.selectEverything": "Vælg alt",
+  "apiKeys.permissions.description":
+    "En nøgle kan kun det, den får her, og det, du selv kan. En nøgle kan aldrig administrere brugere eller tilladelser.",
+  "apiKeys.permissions.mcpAccess": "Tillad MCP",
+  "apiKeys.permissions.mcpAccessDescription":
+    "Lad AI-assistenter bruge denne nøgle via Scryers MCP-endpoint.",
+  "apiKeys.permissions.chooseSome":
+    "Vælg mindst én tilladelse til denne API-nøgle.",
+  "apiKeys.permissions.unableToSave":
+    "Kunne ikke gemme denne API-nøgles adgang.",
+  "apiKeys.permissions.fullAccess": "Fuld adgang",
+  "apiKeys.permissions.limited": "Begrænset",
+  "apiKeys.permissions.mcp": "MCP",
+  "apiKeys.permissions.editAccess": "Rediger adgang",
+  "apiKeys.permissions.editTitle": "API-nøglens adgang",
+  "apiKeys.permissions.editDescription": "Vælg, hvad “{{label}}” må.",
+  "apiKeys.permissions.limitKey": "Begræns denne nøgle til valgte tilladelser",
+  "apiKeys.permissions.limitKeyDescription":
+    "En begrænset nøgle kan ikke få fuld adgang igen.",
   "error.reason.APPLICATION_UPGRADE_APPLICATION_UPDATE_NOTICE_UNAVAILABLE":
     "Opdateringsmeddelelsen for applikationen er ikke tilgængelig.",
   "error.reason.APPLICATION_UPGRADE_BACKUP_ALREADY_EXISTS":
@@ -706,6 +763,16 @@ const da: LocaleDictionary = {
     "Sætning af ekstra filer i kø understøtter kun titelomfang og omfang med ét afsnit.",
   "error.reason.CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES":
     "Sætning af ekstra filer i kø for titler understøtter kun filmtitler.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_ID_UNKNOWN":
+    "AniDB kender ikke dette AniDB-id.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB har ingen brugbar post for denne serie.",
+  "error.reason.CATALOG_ANIME_SERIES_CREATE_DISABLED":
+    "Metadatatjenesten tilføjer i øjeblikket ikke serier ud fra AniDB- eller MyAnimeList-id'er.",
+  "error.reason.CATALOG_ANIME_SERIES_MAL_ID_UNKNOWN":
+    "Der blev ikke fundet nogen serie for dette MyAnimeList-id.",
+  "error.reason.CATALOG_ANIME_SERIES_PENDING":
+    "Metadata for denne anime er stadig ved at blive indsamlet. Prøv igen senere.",
   "error.reason.CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED":
     "Søgning efter bedste udgivelse understøttes ikke for samlingsomfang.",
   "error.reason.CATALOG_BLOCKLIST_ENTRY_NOT_FOUND":
@@ -758,6 +825,8 @@ const da: LocaleDictionary = {
   "error.reason.CATALOG_MEDIA_FILE_DELETION_ALREADY_RUNNING":
     "En sletning kører allerede for denne mediefil.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND": "Mediefilen blev ikke fundet.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Denne fil indeholder ikke det afsnit.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "Metadatasproget skal være et af eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces eller rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
@@ -865,7 +934,7 @@ const da: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "Et handlingstrin i livscyklussen, der prøves igen, skal øge sit forsøg.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "Denne livscyklusregel har aktive kandidater eller handlingshistorik; deaktiver den i stedet.",
+    "Denne livscyklusregel har handlingshistorik; deaktiver den i stedet.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "Handlingstrinnet i livscyklussen passer ikke til sekvensens gemte identitet.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -1137,8 +1206,14 @@ const da: LocaleDictionary = {
     "Drevet eller diskenheden for titelmappen mangler.",
   "error.missingDriveNamed":
     "Titelmappen {{titleFolder}} kan ikke nås: drevet eller diskenheden {{missingDrive}} mangler.",
+  "error.downloadClientFolderBehindLinkNamed":
+    "En mappe i downloadklientens indstillinger er et link eller nås gennem et link. Angiv denne sti i stedet: {{realPath}}",
+  "error.downloadClientFolderUnreachableNamed":
+    "Mappen {{folder}} i downloadklientens indstillinger kan ikke bruges. Kontrollér, at det er den fulde sti til en eksisterende mappe, som Scryer har adgang til.",
   "error.weaverVersionUnsupportedNamed":
     "Torrents kræver Weaver {{requiredVersion}} eller nyere; denne Weaver oplyser version {{reportedVersion}}.",
+  "error.downloadSubmitPayloadTooLargeForClientNamed":
+    "Downloadklienten {{clientName}} kan ikke modtage denne udgivelse: den kræver en anmodning på {{requestBytes}}, og grænsen for denne klient er {{limitBytes}}.",
   "error.unprovenLinkLeftBehindNamed":
     "Et link oprettet på destinationen kunne ikke bevises at være kilden og kunne ikke fjernes, så det ligger stadig på {{leftBehindPath}}. Kilden blev bevaret; kontrollér den sti, før du prøver igen.",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -1153,6 +1228,16 @@ const da: LocaleDictionary = {
     "En konfigureret medierodmappe er ikke tilgængelig.",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "En konfigureret medierodmappe kan ikke læses.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "Netværkssharet giver ikke adgang til denne sti.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "Denne fil ligger på et netværksshare, som ikke oplyser, om filen har andre hårde links, så den blev beholdt.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "Netværkssharet er ikke forbundet.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "Netværkssharet svarede ikke.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "Denne sti på netværkssharet kunne ikke læses.",
   "error.reason.HTTP_API_EXPLORER_DISABLED": "API-stifinderen er deaktiveret.",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
     "Dublet af adgangstilstand for API-stifinderen.",
@@ -1372,6 +1457,8 @@ const da: LocaleDictionary = {
     "Metadata for arkivets kilde skal angive en almindelig fil.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
     "Arkivets kilde er ikke en almindelig mappe.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE":
+    "Arkiver på et netværksshare kan ikke udpakkes. Downloaden skal ligge i en lokal mappe.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
     "Arkivets kilde må ikke være et symbolsk link.",
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":
@@ -1585,6 +1672,8 @@ const da: LocaleDictionary = {
     "Nægter at opgradere, fordi den gamle fil ligger uden for de nuværende medierodmapper; behold den gamle rodmappe konfigureret, indtil eksisterende filer er flyttet, erstattet eller slettet.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "Ejerskabet af indholdsmappen er ikke verificeret; nægter at slette en delt mappe.",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "Mappen på netværkssharet, som denne download blev importeret fra, fører ikke længere til den gemte placering; filerne blev beholdt.",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "Indholdet overlapper en papirkurvsrodmappe.",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":
@@ -1606,6 +1695,8 @@ const da: LocaleDictionary = {
     "Dette nye importforsøg kører allerede eller venter på afstemning.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Importposten til det nye forsøg blev ikke fundet.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Denne import blev aldrig fuldført, og Scryer sporer ikke længere dens download.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatiske nye importforsøg er stoppet: gentagne forsøg kom ikke videre. Prøv importen igen, når årsagen er rettet.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -1738,6 +1829,14 @@ const da: LocaleDictionary = {
     "Forbindelsestesten af indekseren mislykkedes.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "Forbindelsestesten af downloadklienten mislykkedes.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
+    "En mappe i downloadklientens indstillinger kan ikke bruges. Kontrollér, at det er den fulde sti til en eksisterende mappe, som Scryer har adgang til.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
+    "En skrivebeskyttet mappe i downloadklientens indstillinger ligger inde i en mappe, som klienten må ændre. Vælg mapper, der ikke overlapper.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_WRITABLE_FOLDER_INSIDE_WRITABLE":
+    "En skrivbar mappe i downloadklientens indstillinger ligger inde i en anden mappe, som klienten må ændre. Vælg mapper, der ikke overlapper.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK":
+    "En mappe i downloadklientens indstillinger er et link eller nås gennem et link. Angiv den rigtige sti, som linket fører til.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "Indekseren kunne ikke nås.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":
@@ -1815,6 +1914,14 @@ const da: LocaleDictionary = {
     "Det månedlige forbrug af indekseren kunne ikke kontrolleres pålideligt; forespørgslen blev afvist.",
   "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
     "Månedlige grænser for forespørgsler og hentninger skal være positive hele tal eller tomme for ingen grænse.",
+  "error.reason.INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED":
+    "Den lokalt konfigurerede daglige grænse for anmodninger til denne indekser er nået.",
+  "error.reason.INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED":
+    "Den lokalt konfigurerede daglige grænse for hentninger fra denne indekser er nået.",
+  "error.reason.INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE":
+    "Indekserens daglige forbrug kunne ikke kontrolleres pålideligt; anmodningen blev afvist.",
+  "error.reason.INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID":
+    "Daglige grænser for anmodninger og hentninger skal være positive hele tal eller tomme for ingen grænse.",
   "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
     "Minimumsantallet af seedere kan ikke være negativt.",
   "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":
@@ -2201,6 +2308,8 @@ const da: LocaleDictionary = {
     "Den mappe er allerede en rodmappe i dette bibliotek. Behold den eksisterende rodmappe i stedet for at tilføje den igen.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Biblioteker kræver mindst én rodmappe.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "En titel i dette bibliotek eller denne rodmappe har en medietype, som denne version af Scryer ikke kan læse, så det kan ikke fjernes.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "En titel under en rodmappe, der fjernes, er optaget af en flytning eller sletning. Prøv igen, når den er færdig.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -2281,6 +2390,8 @@ const da: LocaleDictionary = {
     "Destinationen blev ændret under sammenligningen. Kilden blev bevaret; prøv igen, når filerne ikke længere ændres.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Kopien på destinationen har ikke længere det indhold, som denne flytning beviste var identisk med kilden. Kilden blev bevaret; prøv igen for at sammenligne filerne på ny.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "En titel på destinationen har en medietype, som denne version af Scryer ikke kan læse, så titler kan ikke flyttes dertil.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Destinationen har ikke nok ledig plads til denne fil. Kilden blev bevaret; frigør plads der, og prøv igen.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -2520,7 +2631,7 @@ const da: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Sletning af underordnede kræver et afsnit eller en sæson.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Denne regel sporer i øjeblikket titler, og hvis den slettes, forsvinder de sporløst. Sæt den til »Deaktiveret« i stedet, eller ryd kandidaterne først.",
+    "Denne regel udfører lige nu en handling på en titel. Sæt den til Deaktiveret, og slet den, når handlingen er færdig.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles har en uforenelig Unmonitor-forudsætning.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
@@ -3064,6 +3175,12 @@ const da: LocaleDictionary = {
     "Arkivpluginnets sti er ikke en sikker relativ sti.",
   "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
     "Plugin-artefaktet skal indeholde mindst én digest.",
+  "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
+    "Pluginfilen er ikke en WebAssembly-komponent.",
+  "error.reason.PLUGIN_WASI_FILES_UNSUPPORTED":
+    "Pluginnet er bygget til en WASI-version, hvis filer ikke kan bruges med dets pluginkontrakt.",
+  "error.reason.PLUGIN_WASI_VERSION_UNSUPPORTED":
+    "Pluginnet er bygget til en WASI-version, som denne version af Scryer ikke understøtter.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "Omdirigeringer er ikke tilladt for dette plugin-artefakt.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":
@@ -3080,8 +3197,14 @@ const da: LocaleDictionary = {
     "Dette plugin er blokeret på denne version af Scryer, så det kan ikke testes.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Brotli-dekomprimering af plugins er ikke kompileret ind i dette mål.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "Dette plugin er indbygget i Scryer og opdateres sammen med det.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Dette er et medfølgende plugin; afinstaller eventuelle downloadede tilsidesættelser, før du uploader et lokalt build.",
+  "error.reason.PLUGIN_PROVIDER_NAME_TAKEN":
+    "Et andet plugin eller en indbygget klient bruger allerede dette plugins udbydernavn. Afinstaller først det andet plugin for at bruge dette.",
+  "error.reason.PLUGIN_UPLOAD_REPLACES_OTHER_SOURCE":
+    "Et plugin med dette ID blev installeret fra kataloget eller et repo. Den uploadede fil erstatter det og overtager dets gemte indstillinger.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
     "Kan ikke vende tilbage til dette indbyggede plugin, fordi der ikke er nogen medfølgende definition tilgængelig.",
   "error.reason.PLUGIN_CANNOT_UNINSTALL_BUILT_PLUGINS":
@@ -3137,6 +3260,10 @@ const da: LocaleDictionary = {
     "Udskiftning af komponenten ændrede pluginnets identitet.",
   "error.reason.PLUGIN_COMPONENT_UPGRADE_BLOCKED":
     "Opgraderingen af pluginnet er blokeret af installerede komponenter.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_IMPORTED":
+    "Pluginnet erklærer data, som Scryer opbevarer, men dets komponent importerer ikke den grænseflade, der giver adgang til dem.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_DECLARED":
+    "Pluginnets komponent importerer grænsefladen til data, som Scryer opbevarer, men dets beskrivelse erklærer dem ikke.",
   "error.reason.PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
     "Det dekomprimerede indhold overskrider sin maksimale størrelse.",
   "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":
@@ -3447,6 +3574,14 @@ const da: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Afsnittet blev ikke fundet.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Et afsnit er påkrævet, når en serie- eller animeregel testes.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "De medietyper, som reglen er begrænset til, kan ikke læses. Vælg reglens medietyper, før du aktiverer den.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "De mærker, som reglen er begrænset til, kan ikke læses. Vælg reglens mærker, før du aktiverer den.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Denne version af Scryer ved ikke, hvornår reglen evalueres, så den kan ikke aktiveres.",
+  "error.reason.RULE_FACET_INVALID":
+    "Vælg kun medietyper, som Scryer kender, til denne regel.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Kunne ikke bygge regelmotoren.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3467,6 +3602,10 @@ const da: LocaleDictionary = {
   "error.reason.RULE_PACK_ALREADY_INSTALLED":
     "Denne regelpakke er allerede installeret.",
   "error.reason.RULE_PACK_FACET_INVALID": "Regelpakkens facet er ugyldig.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "En regel kan kun begrænses til medietyper, som dens pakke dækker.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Medietyperne for én regel blev angivet to gange i samme ændring.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "Installationen af regelpakken kom i konflikt med en anden ændring.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -3527,6 +3666,14 @@ const da: LocaleDictionary = {
   "error.reason.RULE_VERSION_INVALID":
     "Versionen er ikke en gyldig semantisk version.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "Stemmer kan ikke være negative.",
+  "error.reason.RULE_TEST_DETAILS_URL_UNSUPPORTED":
+    "Detaljelinket skal være en torrents side på AnimeBytes eller Nyaa.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "Infohash skal være 40 hexcifre eller 32 base32-tegn.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Vælg kun medietyper, som Scryer kender, til dette script.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "De medietyper, som scriptet er begrænset til, kan ikke læses. Vælg scriptets medietyper, før du aktiverer det.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Scriptets tidsplan er ugyldig.",
   "error.reason.STANDBY_NOT_FOUND": "Denne gemte kandidat findes ikke længere.",
   "error.reason.STANDBY_NOT_AVAILABLE":
@@ -3644,6 +3791,10 @@ const da: LocaleDictionary = {
     "Du kan ikke fjerne din egen adgang til at administrere brugere eller tilladelser.",
   "error.reason.SECURITY_CANNOT_RESET_OWN_AUTHENTICATION_FACTORS":
     "Du kan ikke nulstille dine egne godkendelsesfaktorer.",
+  "error.reason.SECURITY_GRANT_EXCEEDS_ACTOR":
+    "Du kan kun give tilladelser, du selv har.",
+  "error.reason.SECURITY_TARGET_OUTRANKS_ACTOR":
+    "Denne bruger har tilladelser, du ikke har, så du kan ikke administrere brugerens konto.",
   "error.reason.SECURITY_CANNOT_RESOLVE_BACKUP_DOWNLOAD_SIGNING_KEY_ACTOR":
     "Kan ikke finde signeringsnøglen til download af sikkerhedskopier for denne bruger.",
   "error.reason.SECURITY_CANNOT_RESOLVE_RELEASE_CANDIDATE_SIGNING_KEY_ACTOR":
@@ -3942,6 +4093,8 @@ const da: LocaleDictionary = {
     "Anskaffelsens forespørgselsinterval skal være mindst 1 sekund.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Anskaffelsens tærskler kan ikke være negative.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Tidsgrænsen for fastlåste torrents skal være fra 1 til 720 timer.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Anskaffelsens gennemløbsinterval skal være mindst 1 sekund.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -3992,6 +4145,10 @@ const da: LocaleDictionary = {
     "Standardtilgængelighed for film skal være en af announced, in_cinemas eller released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Id for forsinkelsesprofil er påkrævet.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "De medietyper, som forsinkelsesprofilen er begrænset til, kan ikke læses. Vælg profilens medietyper, før du aktiverer den.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Vælg kun medietyper, som Scryer kender, til denne forsinkelsesprofil.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "En forsinkelsesprofil angiver et ukendt bibliotek.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -4029,6 +4186,8 @@ const da: LocaleDictionary = {
     "Metadatasproget skal være et af eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces eller rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "»Overvåg specialafsnit og OVA'er« er kun tilgængelig for animebiblioteker.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES":
+    "Overvågning af specialafsnit er ikke tilgængelig for film.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Indstillingerne for filmtabellen kan ikke indeholde kolonnen for afsnit.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -4109,6 +4268,8 @@ const da: LocaleDictionary = {
     "Mindst én medietype skal forblive synlig.",
   "error.reason.SETTINGS_ALL_FACETS_DISABLED":
     "Mindst én medietype skal forblive slået til.",
+  "error.reason.SETTINGS_ADULT_CONTENT_NOT_ALLOWED":
+    "Voksenindhold er ikke tilladt på denne instans.",
   "error.reason.SETTINGS_FACET_DISABLED":
     "Denne medietype er slået fra for denne instans.",
   "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
@@ -4125,11 +4286,25 @@ const da: LocaleDictionary = {
     "Arkivpluginnets output gik uden for outputrodmappen.",
   "error.reason.SUBTITLES_ARCHIVE_SUBTITLE_NOT_FOUND":
     "Undertekstarkivet indeholdt ingen understøttet undertekstfil.",
+  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED":
+    "Der ligger allerede en undertekst, som Scryer ikke har hentet, på den sti. Den blev ladt urørt.",
   "error.reason.SUBTITLES_FILE_TOO_SMALL_SUBTITLE_FILE_HASH":
     "Filen er for lille til undertekstfilens hash.",
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND": "Mediefilen blev ikke fundet.",
   "error.reason.SUBTITLES_NO_ENABLED_SUBTITLE_PROVIDERS_NOT_CONFIGURED":
     "Der er ikke konfigureret nogen aktiverede undertekstudbydere.",
+  "error.reason.SUBTITLES_PROFILE_CUTOFF_NOT_IN_PROFILE":
+    "Grænsen skal være et af profilens sprog.",
+  "error.reason.SUBTITLES_PROFILE_DEFAULT_NOT_DELETABLE":
+    "Standardprofilen for undertekster kan ikke slettes.",
+  "error.reason.SUBTITLES_PROFILE_IN_USE":
+    "Denne undertekstprofil er stadig tildelt et bibliotek eller en titel.",
+  "error.reason.SUBTITLES_PROFILE_NAME_REQUIRED":
+    "En undertekstprofil skal have et navn.",
+  "error.reason.SUBTITLES_PROFILE_NAME_TAKEN":
+    "En anden undertekstprofil har allerede dette navn.",
+  "error.reason.SUBTITLES_PROFILE_NOT_FOUND":
+    "Undertekstprofilen blev ikke fundet.",
   "error.reason.SUBTITLES_SIDECAR_SYMLINK_FORBIDDEN":
     "Undertekstens ledsagefil må ikke være et symbolsk link.",
   "error.reason.SUBTITLES_SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES":
@@ -4622,6 +4797,8 @@ const da: LocaleDictionary = {
     "Filstien ligger uden for alle konfigurerede biblioteksrodmapper. Ret biblioteksrodmapperne eller titelmappen, og forhåndsvis igen.",
   "queue.attention.downloadPasswordRetry":
     "Et nyt forsøg med downloadadgangskode afventer afstemning. Fjern denne download, hvis klienten ikke længere har jobbet.",
+  "queue.attention.importWaitsForOther":
+    "En anden import af samme klientjob er ikke færdig. Denne import starter af sig selv bagefter.",
   "titleDelete.refusal.recycle":
     "Titlen blev slettet, men nogle poster i papirkurven kunne ikke tømmes.",
   "titleDelete.refusal.retry":
@@ -4696,6 +4873,10 @@ const da: LocaleDictionary = {
   "error.reason.TORBOX_REMOTE_FAILED":
     "TorBox rapporterer, at denne download mislykkedes.",
   "error.reason.TORBOX_ITEM_MISSING": "TorBox har ikke længere denne download.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Denne torrent er gået i stå: der var ingen fremskridt i downloadet i den indstillede tid.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Denne torrent holdt op med at downloade og blev aldrig færdig. Den bliver i downloadklienten med sine ufuldstændige data, fordi dens seedingprofil aldrig fjerner, eller klienten melder den som privat. Fjern den selv der, hvis du ikke længere vil have den.",
   "error.reason.TORBOX_STALLED": "Denne download er gået i stå på TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Filnavnene i denne TorBox-download kan ikke gemmes på dette system.",
@@ -4877,6 +5058,26 @@ const da: LocaleDictionary = {
     "Kan ikke gemme indstillinger for betroede proxyer.",
   "mediaInfo.discIntactImport":
     "Diskbilledet importeres som én fil. Knyt hver forfattet titel eksplicit til afsnit.",
+  "mediaInfo.dvdNavigation.DYNAMIC_NAVIGATION":
+    "Diskens egne kommandoer bestemmer, hvad denne titel afspiller, så dens indhold er ukendt.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAINS_NOT_LINKED":
+    "Titlens dele er ikke kædet sammen i den rækkefølge, disken angiver, så afspilningsrækkefølgen er ukendt.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_REVISITED":
+    "Titlen vender tilbage til en del, den allerede har forladt, så afspilningsrækkefølgen er ukendt.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP":
+    "Titlens sidste del henviser tilbage til selve titlen, så den har ingen tydelig slutning.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_ANGLES":
+    "Titlen har flere dele og flere kameravinkler, så afspilningsrækkefølgen er ukendt.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_STREAMS_DIFFER":
+    "Titlens dele har forskellige spor eller undertekstfarver, så de kan ikke læses som én titel.",
+  "mediaInfo.dvdNavigation.INTERACTIVE_PROGRAM_CHAIN":
+    "Titlen stopper på et stillbillede eller afspilles ikke i rækkefølge.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_COMMANDS":
+    "Diskens egne kommandoer kan ændre, hvad denne titel afspiller.",
+  "mediaInfo.dvdNavigation.INTERLEAVED_ANGLES":
+    "Titlens kameravinkler er flettet sammen, så de ikke kan skelnes fra hinanden.",
+  "mediaInfo.dvdNavigation.CELL_NAVIGATION":
+    "En del af titlen stopper på et stillbillede eller kører en af diskens kommandoer.",
   "mediaInfo.discReviewRequired": "Diskanalysen skal gennemgås",
   "mediaInfo.discImportMovie": "Importér film",
   "mediaInfo.discSkip": "Spring over (ikke tildelt)",
@@ -4888,8 +5089,10 @@ const da: LocaleDictionary = {
   "mediaInfo.discFolderHeld":
     "Automatisk import holder denne disk tilbage: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Automatisk valg",
-  "mediaInfo.discFolderMoreTitles":
-    "{{shown}} af diskens {{count}} titler er lange nok til at være filmen; resten vises ikke.",
+  "mediaInfo.discFolderListedTitles":
+    "{{count}} af diskens {{total}} titler er lange nok til at være filmen; resten vises ikke.",
+  "mediaInfo.discFolderListedTitles.one":
+    "{{count}} af diskens {{total}} titler er lang nok til at være filmen; resten vises ikke.",
   "mediaInfo.discFolderTitleFacts":
     "Kapitler {{chapters}} · Klip {{clips}} · Vinkler {{angles}}",
   "mediaInfo.discFolderAudio": "Lyd: {{tracks}}",
@@ -4977,6 +5180,7 @@ const da: LocaleDictionary = {
   "label.createEnabled": "Opret aktiveret",
   "label.createDisabled": "Opret deaktiveret",
   "unit.seconds": "sekunder",
+  "unit.hours": "timer",
   "unit.days": "dage",
   "label.enable": "Aktivér",
   "label.disable": "Deaktiver",
@@ -5025,6 +5229,8 @@ const da: LocaleDictionary = {
   "nav.group.overview": "Overblik",
   "nav.group.catalogs": "Kataloger",
   "nav.group.discover": "Opdag",
+  "discovery.requesterEmpty":
+    "Der er ikke noget at gennemse her endnu. Søg efter noget at se, og anmod om det.",
   "nav.group.requests": "Anmodninger",
   "nav.group.automation": "Automatisering",
   "nav.group.integrations": "Integrationer",
@@ -5130,6 +5336,19 @@ const da: LocaleDictionary = {
   "dashboard.recycleBinWindow": "De næste 72 timer",
   "dashboard.recycleBinDueNow": "Forfalden nu",
   "dashboard.recycleBinDueIn": "Om {{hours}} t",
+  "dashboard.panel.transcodingDescription":
+    "Filer, der transkodes, hvor mange der venter eller mislykkedes, og hvor mange arbejdere der er online.",
+  "dashboard.transcodingEmpty": "Intet transkodes eller venter.",
+  "dashboard.transcodingOff": "Transkodning er slået fra.",
+  "dashboard.transcodingWorkers": "Arbejdere online: {{online}} af {{total}}",
+  "dashboard.moreRows": "Og {{count}} mere",
+  "dashboard.discReading": "Disklæsning",
+  "dashboard.panel.discReadingDescription":
+    "Diske, der læses og importeres, dem, der har brug for dig, og diske, der venter på at blive undersøgt.",
+  "dashboard.discReadingEmpty": "Ingen disk læses eller importeres.",
+  "dashboard.discReadingMore": "Flere importer vises under Optiske diske.",
+  "dashboard.discReadingStart": "Start import",
+  "dashboard.discReadingInsert": "Læg disken i igen",
   "dashboard.lifecycleUpcoming": "Kommende livscyklushandlinger",
   "dashboard.panel.lifecycleUpcomingDescription":
     "Handlinger, som aktiverede livscyklusregler snart udfører, de nærmeste først. Tilføj panelet mere end én gang for at følge forskellige handlinger.",
@@ -5212,12 +5431,14 @@ const da: LocaleDictionary = {
   "discovery.studio": "Studie",
   "discovery.section.newOnStreaming": "Nyt på streaming",
   "discovery.section.newOnPhysical": "Nyt på Blu-ray",
-  "discovery.section.allTimeFavorites": "Favoritter gennem tiden",
+  "discovery.section.streamingFavorites": "Favoritter på streaming",
   "discovery.section.rightNow": "Lige nu",
   "discovery.section.fromYourTaste": "Ud fra din smag",
+  "discovery.section.becauseYouWatched": "Fordi du har set {{title}}",
   "discovery.section.fromYourWatchlist": "Fra din ønskeliste",
   "discovery.section.almostComplete": "Næsten komplet",
   "discovery.section.nextAnimeSeason": "Næste animesæson",
+  "discovery.section.mostAnticipatedAnime": "Mest ventede anime",
   "discovery.section.popularInAnime": "Populært inden for anime",
   "discovery.section.thisSeasonInAnime": "Denne sæson inden for anime",
   "discovery.section.comingSoonMovies": "Kommer snart: film",
@@ -5226,8 +5447,38 @@ const da: LocaleDictionary = {
   "discovery.section.topRated": "Bedst bedømt",
   "discovery.section.recommended": "Anbefalet",
   "discovery.notInterested": "Ikke interesseret",
+  "discovery.topReason.directRelation": "Relateret til biblioteket",
+  "discovery.topReason.audienceOverlap": "Fans ser også",
+  "discovery.topReason.sameCollection": "Samme samling",
+  "discovery.topReason.sharedCollectionOrCreators":
+    "Samme skabere eller samling",
+  "discovery.topReason.similarTaste": "Passer til smagen",
+  "discovery.topReason.sharedGenresAndTags": "Lignende genrer og tags",
+  "discovery.topReason.similarStory": "Lignende historie",
+  "discovery.topReason.popular": "Populær",
+  "discovery.topReason.charting": "På hitlisterne",
+  "discovery.topReason.newRelease": "Ny udgivelse",
+  "discovery.topReason.curated": "Kurateret liste",
   "discovery.hiddenTitles": "Skjulte titler",
   "discovery.showHidden": "Vis skjulte",
+  "discovery.dismissedToast": "“{{name}}” bliver ikke foreslået dig igen.",
+  "discovery.undo": "Fortryd",
+  "discovery.dismissFailed": "Titlen kunne ikke skjules.",
+  "discovery.restore": "Gendan",
+  "discovery.restoreTitle": "Gendan {{name}}",
+  "discovery.restoreAll": "Gendan alle",
+  "discovery.restoreFailed": "Titlen kunne ikke hentes frem igen.",
+  "discovery.hiddenTitlesDescription":
+    "Titler, du ikke er interesseret i. Gendan en, så kan den blive foreslået igen.",
+  "discovery.hiddenTitlesEmpty": "Du har ikke skjult nogen titler.",
+  "discovery.hiddenTitlesFailed": "Dine skjulte titler kunne ikke indlæses.",
+  "discovery.hideWatched": "Skjul det, jeg har set",
+  "discovery.hideWatchedHelp":
+    "Film, du har set færdig på en tilknyttet medieserver, udelades af dine personlige forslag.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Denne titel findes ikke længere i Opdagelse.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "For mange titler på én gang. Prøv med færre.",
   "discovery.updatePending": "Opdatering venter",
   "discovery.updatePendingHint":
     "Nye ændringer i biblioteket vises efter næste synkronisering.",
@@ -5574,6 +5825,7 @@ const da: LocaleDictionary = {
   "settings.downloadClients": "Downloadklienter",
   "settings.mediaServers": "Medieservere",
   "settings.downloadClientRouting": "Ruter for downloadklienter",
+  "settings.indexerRouting": "Ruter for indeksere",
   "settings.moviesSettings": "Filmindstillinger",
   "settings.seriesSettings": "Serieindstillinger",
   "settings.animeSettings": "Animeindstillinger",
@@ -5698,14 +5950,14 @@ const da: LocaleDictionary = {
   "settings.libraryScanButton": "Scan bibliotek",
   "settings.libraryScanRunning": "Scanner bibliotek…",
   "settings.libraryScanSummary":
-    "{{imported}} importeret, {{skipped}} sprunget over, {{unmatched}} uden match.",
+    "{{matched}} matchet, {{imported}} importeret, {{skipped}} sprunget over, {{unmatched}} uden match.",
   "settings.libraryScanFailed": "Biblioteksscanningen mislykkedes.",
   "settings.libraryScanCancel": "Annuller",
   "settings.libraryScanRunInBackground": "Kør i baggrunden",
   "settings.libraryScanCancelFailed":
     "Kunne ikke annullere biblioteksscanningen.",
   "settings.libraryScanCanceledSummary":
-    "Biblioteksscanningen er annulleret. {{imported}} importeret, {{skipped}} sprunget over, {{unmatched}} uden match.",
+    "Biblioteksscanningen er annulleret. {{matched}} matchet, {{imported}} importeret, {{skipped}} sprunget over, {{unmatched}} uden match.",
   "settings.libraryScanToastTitle": "Biblioteksscanning: {{facet}}",
   "settings.libraryScanDiscovering": "Finder titler…",
   "settings.libraryScanProgressPending": "Venter på søgning…",
@@ -5786,6 +6038,14 @@ const da: LocaleDictionary = {
     "Downloads, der ikke kunne udpakkes i noget forsøg: {{blocked}}; prøv deres import igen for at forsøge igen",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Elementer i .scry-ex-mapperne i biblioteksrodmapper, som ikke er lavet af Scryer og bliver liggende: {{unmarked}}",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Weaver-downloadklienter, hvis forbindelse Weaver har afsluttet: {{clients}}.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver-downloadklienter, hvis Weaver ikke længere kender Scryer: {{clients}}.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Weaver-downloadklienter, der nu peger på en anden Weaver end den, de blev forbundet til: {{clients}}.",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Titler: {{titles}}, biblioteker: {{libraries}} med en medietype, som denne version af Scryer ikke kan læse. Der gøres intet for dem, og deres filer bliver liggende.",
   "jobs.triggerSource.manual": "Manuel",
   "jobs.triggerSource.scheduledStartup": "Planlagt ved opstart",
   "jobs.triggerSource.scheduledInterval": "Planlagt interval",
@@ -5826,6 +6086,9 @@ const da: LocaleDictionary = {
   "deletePreview.other": "Andet",
   "deletePreview.folders": "Mapper",
   "deletePreview.samplePaths": "Eksempelstier",
+  "deletePreview.movedToRecycleBin": "Flyttes til papirkurven: {{count}}",
+  "deletePreview.missingOnDisk":
+    "I kataloget, men mangler på disken: {{count}}",
   "deletePreview.confirmPrompt": "Skriv DELETE for at bekræfte denne sletning.",
   "settings.movieSettingsSaved": "Filmindstillinger gemt.",
   "settings.seriesSettingsSaved": "Serieindstillinger gemt.",
@@ -5905,6 +6168,12 @@ const da: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Elementer pr. søgning",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Det højeste antal efterspurgte elementer, én bibliotekssøgning ser på. Indeksernes hastighedsgrænser afgør, hvor mange søgninger der faktisk sendes.",
+  "settings.stalledTorrentRecovery": "Gendannelse af fastlåste torrents",
+  "settings.stalledTorrentRecoveryHelp":
+    "Når en torrent, som Scryer har hentet, ikke downloader noget i tiden nedenfor, markerer Scryer den som mislykket, blokerer udgivelsen og leder efter en anden. Når downloadklientens indstilling “Fjern mislykkede” er slået til, fjernes torrenten og dens ufuldstændige data, medmindre dens seedingprofil aldrig fjerner, eller klienten melder torrenten som privat.",
+  "settings.stalledTorrentTimeout": "Markér en torrent som mislykket efter",
+  "settings.stalledTorrentTimeoutHelp":
+    "Tid helt uden fremskridt i downloadet, fra 1 til 720 timer.",
   "settings.acquisitionReconvergeDays": "Søg igen efter",
   "settings.acquisitionReconvergeDaysHelp":
     "Når et element er søgt hos alle indeksere, holder RSS-feeds øje med nye udgivelser. Angiv et antal dage for at søge igen alligevel, hvis et feed skulle overse noget. 0 slår dette fra.",
@@ -6233,6 +6502,7 @@ const da: LocaleDictionary = {
   "settings.downloadClientConfirmDiscardDescription":
     "Dine aktuelle ændringer i downloadklienten går tabt.",
   "settings.downloadClientUseSsl": "Brug SSL",
+  "settings.downloadClientOptionalField": "{{label}} (valgfri)",
   "settings.downloadClientUrlBase": "URL-base",
   "settings.downloadClientUrlPreview": "Beregnet basis-URL",
   "settings.downloadClientCategory": "Kategori",
@@ -6298,7 +6568,7 @@ const da: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "Globalt aktiveret",
   "settings.downloadClientRoutingEnabled": "Aktiveret",
   "settings.noDownloadClientsFound": "Ingen downloadklienter fundet.",
-  "settings.indexerRoutingScope": "Indekserens metadata for {{scope}}",
+  "settings.indexerRoutingScope": "Ruter for indeksere til {{scope}}",
   "settings.indexerRoutingCategories": "Kategorier",
   "settings.indexerRoutingGloballyEnabled": "Globalt aktiveret",
   "settings.indexerRoutingEnabled": "Aktiveret",
@@ -6489,9 +6759,26 @@ const da: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "Aktivér eksperimentelle funktioner",
   "settings.experimentalFeaturesHelp":
     "Eksperimentelle funktioner kan ændres når som helst uden varsel. Vi gør vores bedste for at bevare kompatibiliteten med tidligere ændringer, men kan ikke garantere den.",
+  "settings.discoveryCountryLabel": "Land for opdagelse",
+  "settings.discoveryCountryHelp":
+    "Landet, der bruges til opdagelseslister og til, hvor en titel kan ses. Når det ændres, opdateres opdagelse.",
+  "settings.discoveryCountrySearch": "Søg efter lande...",
+  "settings.discoveryCountryNoMatch": "Ingen lande fundet",
+  "settings.discoveryCountryLoadFailed":
+    "Landet for opdagelse kunne ikke indlæses. Genindlæs siden for at prøve igen.",
+  "settings.discoveryCountrySaveFailed": "Landet for opdagelse blev ikke gemt.",
   "settings.personalizedDiscoveryLabel": "Personlig opdagelse",
   "settings.personalizedDiscoveryHelp":
-    "Sender et resumé af dit bibliotek til metadatagatewayen, så Opdagelse kan anbefale titler ud fra det, du har. Slå fra for kun at bruge offentlige feeds i Opdagelse.",
+    "Sender et resumé af dit bibliotek til metadatagatewayen, så Opdagelse kan anbefale titler ud fra det, du har. Visningsdata sendes IKKE til gatewayen: Det, du og dine brugere ser, bliver på din server. Slå fra for kun at bruge offentlige feeds i Opdagelse.",
+  "settings.hiddenSubsystemsLabel": "Funktioner",
+  "settings.hiddenSubsystemsHelp":
+    "Slå en funktion fra, som ingen her bruger, for at fjerne den fra menuerne og søgningen for alle. Det ændrer kun, hvad der vises: alt, der allerede er sat op, kører videre, og intet slettes. Transkodning er undtagelsen: mens den er slået fra, kan nye workers ikke bede om at oprette forbindelse, og Scryer annoncerer sig ikke på det lokale netværk. Når transkodning slås til, åbnes den port, som workers opretter forbindelse til, og når den slås fra, lukkes porten først, når Scryer genstartes.",
+  "settings.localNetworkAnnounceLabel": "Annoncer Scryer på det lokale netværk",
+  "settings.localNetworkAnnounceHelp":
+    "Transkodningsappen på en anden computer kan så finde denne Scryer og foreslå dens URL. Det gælder kun, mens transkodning er slået til. En Scryer i Docker kan normalt ikke findes på denne måde: angiv dens URL i appen i stedet.",
+  "settings.adultContentAllowedLabel": "Tillad voksenindhold",
+  "settings.adultContentAllowedHelp":
+    "Lader hver person vælge at se voksentitler i opdagelse og søgning. Ingen får dem vist, før de også slår det til i deres egen profil. Titler, du allerede har, påvirkes ikke.",
   "settings.disabledFacetsLabel": "Medietyper",
   "settings.disabledFacetsHelp":
     "Slå en medietype fra for alle. Den forsvinder fra navigation, opdagelse, søgning og vælgere, og dens søgninger, scanninger og opdateringer stopper. Titler, du allerede har, kan stadig nås.",
@@ -6577,6 +6864,21 @@ const da: LocaleDictionary = {
   "discovery.section.hideRequested": "Skjul anmodede",
   "discovery.section.empty": "Ingen titler passer til disse filtre.",
   "discovery.section.loadMore": "Indlæs flere",
+  "discovery.panel.inLibrary": "I dit bibliotek",
+  "discovery.panel.watchTrailer": "Se trailer",
+  "discovery.panel.becauseOf": "Foreslået på grund af {{titles}}",
+  "discovery.panel.partOfCollection": "En del af {{collection}}",
+  "discovery.panel.detailFailed": "Kunne ikke indlæse mere om denne titel.",
+  "discovery.panel.seasonCount": "{{count}} sæsoner",
+  "discovery.panel.titleUnavailable":
+    "Opdagelse har endnu ingen oplysninger om denne titel.",
+  "discovery.panel.collectionFilms": "Mere fra {{collection}}",
+  "discovery.panel.collectionFilmsFailed": "De andre film kunne ikke indlæses.",
+  "discovery.panel.whereToWatch": "Hvor kan den ses",
+  "discovery.panel.watchStream": "Streaming",
+  "discovery.panel.watchRent": "Leje",
+  "discovery.panel.watchBuy": "Køb",
+  "discovery.panel.watchAttribution": "Tilgængelighedsdata fra JustWatch.",
   "discovery.section.preferenceSaveFailed":
     "Gitterpræferencen kunne ikke gemmes.",
   "discovery.rail.becauseYouLike.action": "Fordi du kan lide action",
@@ -6817,6 +7119,11 @@ const da: LocaleDictionary = {
   "monitorSelection.summaryMovies": "Film: {{movies}}",
   "search.adding": "Tilføjer…",
   "search.request": "Anmod",
+  "search.requesterPrompt": "Søg efter noget at se…",
+  "search.requesterHint":
+    "Skriv mindst 2 tegn af en titel, og anmod derefter om det, du vil se.",
+  "search.requesterNoMatches":
+    "Kan du ikke finde den? Tjek stavningen, eller prøv en anden titel.",
   "search.requesting": "Anmoder…",
   "search.facetMovie": "Film",
   "search.facetSeries": "Serie",
@@ -6835,6 +7142,9 @@ const da: LocaleDictionary = {
   "label.copied": "Kopieret",
   "pwa.offline":
     "Du er offline. Nogle funktioner er muligvis ikke tilgængelige.",
+  "pwa.updateAvailable":
+    "En ny version af Scryer er klar. Genindlæs for at bruge den.",
+  "pwa.reload": "Genindlæs",
   "pwa.installApp": "Installer Scryer",
   "pwa.iosInstallHint":
     "Tryk på knappen Del, og vælg »Føj til hjemmeskærm« for at installere.",
@@ -6971,6 +7281,8 @@ const da: LocaleDictionary = {
   "libraryGraph.edgeKind.other": "Forbundet",
   "libraryGraph.edgeKind.recommendation": "Anbefalet",
   "libraryGraph.notBuilt": "Biblioteksgrafen er ikke bygget endnu.",
+  "libraryGraph.builtByDiscoverySync":
+    "Grafen bygges af jobbet “Opdag-synkronisering”.",
   "discovery.refusal.neighborTargetKeyUnsupported":
     "Denne titel kan ikke udforskes yderligere.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":
@@ -7003,6 +7315,10 @@ const da: LocaleDictionary = {
   "title.bulkRenameDescription.one":
     "Forhåndsvis og udfør omdøbninger for {{count}} valgt titel.",
   "title.selectTitle": "Vælg {{name}}",
+  "title.menuOpen": "Åbn",
+  "title.menuSelect": "Vælg",
+  "title.menuDeselect": "Fravælg",
+  "title.menuActionsFor": "Handlinger for {{name}}",
   "title.selectAllTitles": "Vælg alle synlige titler",
   "title.seasonMonitored": "Sæson overvåget",
   "title.episodeMonitored": "Afsnit overvåget",
@@ -7239,10 +7555,24 @@ const da: LocaleDictionary = {
     "Titelmappen skal genoprettes",
   "pendingImports.invalidOwnershipHelp":
     "Denne titel gør fejlagtigt krav på en biblioteksrod eller dens overmappe. Se genopretning af titelmapper under Aktivitet. De originale filer bevares; flyt ikke filer ind i den registrerede rod.",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Intet metadataresultat matchede tæt nok",
   "pendingImports.reason.title_already_owns_another_folder":
     "Titlen ejer allerede en anden mappe",
   "pendingImports.reason.metadata_id_lookup_unresolved":
     "Metadataopslag kunne ikke afklare mappens eksterne id; næste scanning prøver igen",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_PENDING":
+    "Metadata for denne anime indsamles stadig; næste scanning tjekker mappen igen",
+  "pendingImports.reason.LIBRARY_SCAN_GATEWAY_UNAVAILABLE":
+    "Metadatatjenesten kunne ikke slå mappens id op lige nu; næste scanning prøver igen",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB har ingen brugbar post for mappens AniDB-id",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_ID_UNKNOWN":
+    "AniDB kender ikke mappens AniDB-id",
+  "pendingImports.reason.LIBRARY_SCAN_MAL_ID_UNKNOWN":
+    "Der blev ikke fundet nogen serie for mappens MyAnimeList-id",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_CREATE_DISABLED":
+    "Metadatatjenesten tilføjer i øjeblikket ikke serier ud fra AniDB- eller MyAnimeList-id'er",
   "pendingImports.reason.folder_ownership_changed_by_user":
     "Mappeejerskab ændret af bruger",
   "pendingImports.folderOwnershipChangedHelp":
@@ -7476,12 +7806,14 @@ const da: LocaleDictionary = {
     "Venter på ledig plads i Scryers midlertidige mappe til transkodning.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Kodningen blev ved med at mislykkes: ffmpeg stoppede ikke, da den blev bedt om det. Arbejderen tager ingen anden kodning, før den er afsluttet.",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "Kodningen blev ved med at mislykkes: prøverne af kildens billeder, der skal vise, om de er interlacede, blev ikke færdige i tide.",
   "transcoding.job.reason.sourceInterlaced":
-    "Kildevideoen er interlaced, og en transkodning deinterlacer endnu ikke, så jobbet blev ikke startet.",
+    "Kildevideoen er interlaced. En kodning med en Ekspert-profil, eller af en kilde med ukendt længde, deinterlaces ikke, så jobbet blev ikke startet.",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "Kildevideoen er interlaced ({{order}}), og en transkodning deinterlacer endnu ikke, så jobbet blev ikke startet.",
+    "Kildevideoen er interlaced ({{order}}). En kodning med en Ekspert-profil, eller af en kilde med ukendt længde, deinterlaces ikke, så jobbet blev ikke startet.",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "Kildevideoen er interlaced: {{interlaced}} af de {{pictures}} læste billeder er interlaced. En transkodning deinterlacer endnu ikke, så jobbet blev ikke startet.",
+    "Kildevideoen er interlaced: {{interlaced}} af de {{pictures}} læste billeder er interlaced. En kodning med en Ekspert-profil, eller af en kilde med ukendt længde, deinterlaces ikke, så jobbet blev ikke startet.",
   "transcoding.job.reason.sourceScanUnknown":
     "Analysen læste ikke kildevideoens billeder, så den kan ikke afgøre, om de er interlaced. Analysér filen igen for at afgøre det.",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -7502,10 +7834,32 @@ const da: LocaleDictionary = {
     "Transkodningskøen er fuld: den rummer højst {{max}} job, der ikke er færdige.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Filen er ikke analyseret endnu, så dens spor kendes ikke. Analysér den først.",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "Filens analyse er fra en ældre udgave, og en ny analyse mislykkedes: Filen er beskadiget, slutter for tidligt eller har ingen video.",
+  "transcoding.job.reason.waitingForSource":
+    "Venter på at læse kildefilen. Jobbet starter, når filen kan læses.",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer kunne ikke forberede dette job. Det bliver i køen.",
+  "transcoding.job.sourceFolderAway":
+    "Indholdet af dens biblioteksmappe kan ikke vises. Dens netværksshare er måske ikke monteret.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Hvis filen stadig ikke kan læses senest {{time}}, slutter jobbet.",
+  "transcoding.job.reason.queueFromTitle":
+    "Sæt filen i kø igen fra dens titel.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Andre filer læses stadig, så denne blev ikke forsøgt.",
+  "transcoding.job.sourceCause.missing": "Filen findes ikke på sin sti.",
+  "transcoding.job.sourceCause.unreachable":
+    "Disken eller netværkssharet svarer ikke.",
+  "transcoding.job.sourceCause.timedOut": "Det tog for lang tid at læse filen.",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Scryer har ikke tilladelse til at læse filen.",
+  "transcoding.job.sourceCause.io":
+    "Disken eller netværkssharet svigtede, mens filen blev læst.",
   "transcoding.job.reason.sourceFormatUnsupported":
     "En transkodning kan ikke læse denne fils container.",
   "transcoding.job.reason.nothingToChange":
-    "Dette er en Remux-profil, som kun kopierer Blu-ray-diske. Den lader en mediefil være, som den er.",
+    "Dette er en Remux-profil, som kun kopierer Blu-ray- og dvd-diske. Den lader en mediefil være, som den er.",
   "transcoding.job.reason.expertEncoderUnknown":
     "Ekspert-videoargumenterne angiver ingen encoder, som en transkodning kører. Angiv en AV1- eller HEVC-encoder med -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
@@ -7584,6 +7938,14 @@ const da: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Venter på tidligere job.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Venter på, at dens arbejder genopretter forbindelsen.",
+  "transcoding.job.reason.waitingForDisc":
+    "Venter på, at dens disk bliver sat tilbage i drevet.",
+  "transcoding.job.reason.waitingForDiscCopyWorker":
+    "Venter på den arbejder, der har kopien af dens disk.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "Venter på ledig plads på den arbejder, der har kopien af dens disk.",
+  "transcoding.job.reason.waitingToReadAgain":
+    "Venter på at læse sin disk igen efter et mislykket forsøg.",
   "transcoding.job.reason.notWorthEncoding":
     "Transkodningen er ikke mindre end originalen, så den blev ikke føjet til biblioteket.",
   "transcoding.job.reason.outputRejected":
@@ -7642,10 +8004,20 @@ const da: LocaleDictionary = {
     "En del af diskens film har ikke de samme spor som resten, så der blev ikke lavet nogen filmfil. Disken blev efterladt, som den var.",
   "transcoding.job.reason.discSourceChanged":
     "Diskens videofiler ændrede sig, efter at jobbet blev sat i kø, så der blev ikke lavet nogen filmfil. Importen holdes tilbage til gennemgang.",
+  "transcoding.job.reason.discCopyGone":
+    "Arbejderen har ikke længere sin kopi af disken, så der blev ikke lavet nogen fil. Læs disken igen.",
+  "transcoding.job.reason.discTitleChanged":
+    "Titlens fil på arbejderen ændrede sig under kodningen, så der blev ikke lavet nogen fil. Prøv importen igen.",
+  "transcoding.job.reason.discCopyDamaged":
+    "Arbejderens kopi af disken er beskadiget, så der blev ikke lavet nogen fil. Læs disken igen.",
   "transcoding.job.reason.discAppendFailed":
     "Det mislykkedes at føje en del af diskens film til filmfilen. Disken blev efterladt, som den var.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Diskens film har Dolby Vision, som ikke kunne overføres til filmfilen: dens lag kunne ikke samles, eller transkodningsprofilen konverterer kun lyden. Der blev ikke lavet nogen filmfil. Disken blev efterladt, som den var.",
+  "transcoding.job.reason.discVideoNotCarried":
+    "En del af dvd'ens titel indeholder ingen video, så der blev ikke lavet nogen fil. Disken blev ladt som den var.",
+  "transcoding.job.reason.discAudioNotCarried":
+    "Ingen af dvd-titlens lydspor findes i dens videofiler, så der blev ikke lavet nogen fil. Disken blev ladt som den var.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
     "Denne fils Dolby Vision kan ikke overføres til denne kodning. Dolby Vision-profil 7 og 8 i HEVC kan overføres til AV1 eller HEVC, og profil 5 kun til HEVC. Vælg en transkodningsprofil, der bevarer HDR og dropper Dolby Vision.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
@@ -7658,6 +8030,10 @@ const da: LocaleDictionary = {
     "Kilden er HDR, men analysen siger ikke, om den er PQ eller HLG, så den kan ikke konverteres til SDR.",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "x265 skriver kun denne fils Dolby Vision med en HDR10-masteringskærm, og kilden har ingen. Originalen blev beholdt. Vælg en transkodningsprofil, der bevarer HDR og dropper Dolby Vision for denne titel, eller en, der koder AV1.",
+  "transcoding.job.reason.inputSeekFailed":
+    "ffmpeg kunne ikke springe til startpunktet i kilden, så outputtet ville være startet på det forkerte tidspunkt.",
+  "transcoding.job.reason.inputSeekLandedLate":
+    "ffmpegs spring i kilden landede to gange efter det ønskede tidspunkt, så billederne ville ikke være dem, der blev bedt om.",
   "transcoding.job.reason.guardDolbyVision":
     "Koderen kan ikke skrive Dolby Vision: kun SVT-AV1, libaom og x265 skriver det, med 10 bit.",
   "transcoding.job.phase.encoding": "Koder",
@@ -7710,6 +8086,17 @@ const da: LocaleDictionary = {
   "activity.selectImportItem": "Vælg importelement",
   "activity.selectedImportCount": "{{count}} valgt",
   "activity.importEmpty": "Ingen importelementer.",
+  "activity.activeImport.cancelling": "Annullerer",
+  "activity.activeImport.phase.queued": "I kø til import",
+  "activity.activeImport.phase.extracting": "Udpakker",
+  "activity.activeImport.phase.placing": "Placerer",
+  "activity.activeImport.phase.copying": "Kopierer",
+  "activity.activeImport.phase.verifying": "Verificerer",
+  "activity.activeImport.phase.finalizing": "Afslutter",
+  "activity.activeImport.showFewer": "Vis færre aktive importer",
+  "activity.activeImport.showMore": "Vis flere aktive importer ({{count}})",
+  "activity.seeding.showFewer": "Vis færre downloads, der seeder",
+  "activity.seeding.showMore": "Vis flere downloads, der seeder ({{count}})",
   "activity.activityEmpty": "Ingen aktive downloads.",
   "activity.queueStale":
     "Kødata er forældede; viser den seneste vellykkede opdatering.",
@@ -7774,8 +8161,20 @@ const da: LocaleDictionary = {
   "queue.manualImportSelectMatching": "Vælg matchende",
   "queue.manualImportSelectMatchingLabel": "Filnavnet indeholder…",
   "queue.manualImportSelectedCount": "{{count}} valgt",
+  "queue.manualImportQueueFiles": "Sæt {{count}} filer i kø",
+  "queue.manualImportQueueFiles.one": "Sæt {{count}} fil i kø",
+  "queue.manualImportQueueSelectedFiles": "Sæt {{count}} valgte filer i kø",
+  "queue.manualImportQueueSelectedFiles.one": "Sæt {{count}} valgt fil i kø",
+  "queue.manualImportSelectedOnlyHint": "Kun valgte rækker sættes i kø",
   "queue.manualImportSkipSelected": "Spring valgte over",
   "queue.manualImportAssignSelected": "Tildel mål til valgte…",
+  "queue.manualImportTargetFilterLabel": "Filtrer importmål",
+  "queue.manualImportTargetListLabel": "Importmål",
+  "queue.manualImportTargetNoMatches": "Ingen matchende mål.",
+  "queue.manualImportTargetSelectPlaceholder": "Vælg mål…",
+  "queue.manualImportScanningFiles": "Scanner filer…",
+  "queue.manualImportExtractingArchives":
+    "Udpakker arkiver. Det kan tage et stykke tid…",
   "queue.removeFailed": "Fjern mislykkede",
   "queue.manualImportTooltip":
     "Manuel import er tilgængelig for køelementer, der kræver opmærksomhed.",
@@ -7822,6 +8221,7 @@ const da: LocaleDictionary = {
     "Advarslen er afvist. Downloadklientens post, seeding og filer blev ikke ændret. Find den under Afviste advarsler for at genoptage sporingen.",
   "queue.importTrackingResumed":
     "Importsporing genoptaget. Normale importkontroller gælder stadig.",
+  "queue.importCancelRequested": "Annullering af importen er anmodet.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
     "Kun en blokeret import kan afvises, og kun en afvist import kan genoptages. Opdater køen, og prøv igen.",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
@@ -7955,6 +8355,12 @@ const da: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Forbereder diagnosticering…",
   "system.diagnosticsBundle.helper":
     "Logfiler, målinger og et resumé af indstillinger i én fil til vedligeholderen. Pakken renses efter bedste evne og er sikker at dele i en Discord-sag, men det frarådes at dele den i GitHub-issues eller offentlige Discord-kanaler.",
+  "system.logLevel.all": "Alle niveauer",
+  "system.logLevel.warn": "Advarsel",
+  "system.logLevel.info": "Info",
+  "system.logLevel.debug": "Fejlsøgning",
+  "system.logLevel.trace": "Sporing",
+  "system.copyEventJson": "Kopiér hændelsens JSON",
   "system.diagnosticsBundle.failed": "Kunne ikke hente diagnosticeringspakken.",
   "system.diagnosticsBundle.refusal.authenticationRequired":
     "Log ind igen for at hente diagnosticering.",
@@ -7975,7 +8381,7 @@ const da: LocaleDictionary = {
   "system.dbPathLabel": "DB-sti",
   "system.totalTitlesLabel": "Titler i alt",
   "system.usersLabel": "Brugere",
-  "system.facetLabel": "Facetter",
+  "system.facetLabel": "Medietyper",
   "system.recentEventSample": "Udsnit af seneste hændelser",
   "system.sourcesTitle": "Datakilder",
   "system.sourcesSupport":
@@ -8111,6 +8517,10 @@ const da: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Kassér de aktuelle ændringer i reglen?",
   "settings.ruleConfirmDiscardDescription":
     "Dine aktuelle ændringer i reglen går tabt.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "bruger det udfasede felt input.release.guide_facts; opdater reglens kildekode, før du aktiverer den",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer slog reglen fra af en årsag, som denne version ikke kender.",
   "settings.ruleDescription": "Beskrivelse",
   "settings.ruleRegoSource": "Rego-kilde",
   "settings.ruleAppliedFacets": "Anvendte facetter",
@@ -8133,6 +8543,12 @@ const da: LocaleDictionary = {
   "settings.rulePackInstalling": "Installerer…",
   "settings.rulePackTagFilter": "Mærkefilter",
   "settings.rulePackTagFilterAll": "Alle titler",
+  "settings.rulePackFacetScopeAll": "Anvend hele pakken på",
+  "settings.rulePackFacetScopeLast":
+    "En regel skal beholde mindst én medietype. Slå reglen fra for at stoppe den helt.",
+  "settings.rulePackFacetScopeNowhere":
+    "Denne regel gælder ikke for noget: pakken dækker ikke længere de medietyper, den er begrænset til. Vælg en for at bruge den igen.",
+  "settings.rulePackFacetScopeRule": "Medietyper for {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Ingen regelpakker fra fællesskabet tilgængelige. Opdater pluginregistret for at se efter nye pakker.",
   "settings.arrImportAction": "Importer fra Arr",
@@ -8401,6 +8817,12 @@ const da: LocaleDictionary = {
     "Indekserens tommel op-stemmer. Et faktum fra indekserens opslag, fastfrosset da udgivelsen blev hentet; null, når indekseren ikke rapporterede stemmer, og null for filer, der blev scannet ind, overtaget eller importeret, før øjebliksbilleder af opslag blev gemt",
   "settings.refReleaseThumbsDown":
     "Indekserens tommel ned-stemmer. Et faktum fra indekserens opslag, fastfrosset da udgivelsen blev hentet; null, når indekseren ikke rapporterede stemmer, og null for filer, der blev scannet ind, overtaget eller importeret, før øjebliksbilleder af opslag blev gemt",
+  "settings.refReleaseInfoHash":
+    "BitTorrent v1-infohash for den viste torrent som 40 små hexcifre. Null for Usenet, for torrents kun med v2, og når indekseren ikke oplyste nogen",
+  "settings.refReleaseTracker":
+    "Tracker, hvis torrentside opslaget linker til: animebytes eller nyaa. Null for alle andre opslag",
+  "settings.refReleaseTrackerTorrentId":
+    "Torrentens nummer på den pågældende tracker som tekst. Null, når tracker er null",
   "settings.refReleaseExtra":
     "Indekserspecifikke opslagsattributter (enkeltværdier og lister af værdier), der kan læses som input.release.extra.<key>. Fakta fra indekserens opslag, fastfrosset da udgivelsen blev hentet; et tomt objekt for filer, der blev scannet ind, overtaget eller importeret, før øjebliksbilleder af opslag blev gemt, så hvert opslag i input.release.extra.<key> er undefined (ikke null), og en sammenligning som == null matcher ikke",
   "settings.refReleaseProtocol":
@@ -8427,6 +8849,9 @@ const da: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z eller Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Tommel op",
   "settings.ruleTestListingThumbsDown": "Tommel ned",
+  "settings.ruleTestListingInfoHash": "Infohash",
+  "settings.ruleTestListingDetailsUrl": "Detaljelink (AnimeBytes eller Nyaa)",
+  "settings.ruleTestListingTrackerTorrent": "Torrent på tracker",
   "settings.ruleTestListingPasswordProtected": "Adgangskodebeskyttet",
   "settings.ruleTestListingUnknown": "Ukendt",
   "settings.ruleTestListingYes": "Ja",
@@ -8438,6 +8863,8 @@ const da: LocaleDictionary = {
     "»Udgivet« skal være en dato (2024-01-31), et RFC 3339-tidspunkt med sekunder og zone (2024-01-31T12:00:00Z) eller en RFC 2822-dato (Wed, 31 Jan 2024 12:00:00 +0000).",
   "settings.ruleTestListingVotesInvalid":
     "Stemmer skal være hele tal på nul eller derover.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "Infohash skal være 40 hexcifre eller 32 base32-tegn.",
   "settings.ruleTestListingExtraInvalid":
     "Ekstra attributter skal være et JSON-objekt.",
   "settings.ruleTestResultRelease": "Vurderet udgivelse",
@@ -8776,6 +9203,7 @@ const da: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "Lyd",
   "settings.overlays.badgeKindEdition": "Udgave",
+  "settings.overlays.badgeKindGenre": "Genre",
   "settings.overlays.badgeKindStatus": "Seriestatus",
   "settings.overlays.badgeKindRatings": "Vurderinger",
   "settings.overlays.ratingSources": "Kilder",
@@ -8851,6 +9279,24 @@ const da: LocaleDictionary = {
   "settings.overlays.conditionNever": "Aldrig",
   "settings.overlays.editionValuesHelp":
     "Udgavenavne adskilt af kommaer, for eksempel Director's Cut, Extended. Lad »Vis når« være tom for at vise for alle udgaver. »Skjul« vinder.",
+  "settings.overlays.genreValuesHelp":
+    "Genrenavne som Scryer viser dem, adskilt af kommaer, for eksempel Science Fiction, Comedy. Lad »Vis når« være tom for at vise for alle genrer. »Skjul« vinder.",
+  "settings.overlays.badgeKindContentRating": "Aldersgrænse",
+  "settings.overlays.badgeKindNetwork": "Netværk",
+  "settings.overlays.badgeKindStudio": "Studie",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Streamingtjenestens egenproduktion",
+  "settings.overlays.badgeKindAspectRatio": "Billedformat",
+  "settings.overlays.badgeKindFrameRate": "Billedhastighed",
+  "settings.overlays.badgeKindBitDepth": "Bitdybde",
+  "settings.overlays.conditionFieldOriginalLanguage": "Originalsprog",
+  "settings.overlays.conditionFieldCountry": "Land",
+  "settings.overlays.conditionFieldUserTag": "Tag",
+  "settings.overlays.conditionFieldList": "Liste",
+  "settings.overlays.namesValuesHelp":
+    "Navne som Scryer viser dem, adskilt af kommaer, for eksempel Example TV, Example Studios. Lad »Vis når« være tom for at vise for alle værdier. »Skjul« vinder.",
+  "settings.overlays.codeValuesHelp":
+    "Koder på to eller tre bogstaver, adskilt af kommaer, for eksempel en, ja. Lad »Vis når« være tom for at vise for alle værdier. »Skjul« vinder.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Bredde",
@@ -8930,6 +9376,46 @@ const da: LocaleDictionary = {
   "settings.sub.autoDownload": "Hent automatisk ved import",
   "settings.sub.excludeAi": "Udelad AI-oversatte undertekster",
   "settings.sub.excludeMachine": "Udelad maskinoversatte undertekster",
+  "settings.sub.hiExclude": "Udelad hørehæmmede",
+  "settings.sub.hiAccept": "Accepter hørehæmmede",
+  "settings.sub.hiRequire": "Kræv hørehæmmede",
+  "settings.sub.forcedRow": "Tvungne",
+  "settings.sub.addForcedRow": "Ønsk også tvungne",
+  "settings.sub.addFullRow": "Ønsk også fulde",
+  "settings.sub.profilesTitle": "Sprogprofiler",
+  "settings.sub.profilesDescription":
+    "Hvilke undertekstsprog hvert bibliotek ønsker. Biblioteker uden en profil bruger standardprofilen.",
+  "settings.sub.profileNew": "Ny profil",
+  "settings.sub.profileEdit": "Rediger profil",
+  "settings.sub.profileDefaultBadge": "Standard",
+  "settings.sub.profileNoLanguages": "Ingen sprog",
+  "settings.sub.profileNoLanguagesHelp":
+    "En profil uden sprog ønsker ingen undertekster.",
+  "settings.sub.libraryProfiles": "Biblioteksprofiler",
+  "settings.sub.libraryProfileLabel": "Profil for {{library}}",
+  "settings.sub.profileAudioCondition": "Lydbetingelse",
+  "settings.sub.profileAudioAny": "Altid",
+  "settings.sub.profileAudioSkip": "Spring over, når lyden er på dette sprog",
+  "settings.sub.profileAudioOnly": "Kun når lyden er på dette sprog",
+  "settings.sub.profileCutoff": "Grænse",
+  "settings.sub.profileCutoffHelp": "Stop søgningen, når dette er fundet.",
+  "settings.sub.profileCutoffNone": "Ønsk alle sprog",
+  "settings.sub.profileCutoffAny": "Et hvilket som helst sprog",
+  "settings.sub.profileSaved": "Profilen {{name}} er gemt.",
+  "settings.sub.profileDeleted": "Profilen {{name}} er slettet.",
+  "settings.sub.profileDeleteConfirm": "Slet undertekstprofilen {{name}}?",
+  "settings.sub.profileDeleteDescription":
+    "En profil, som et bibliotek eller en titel stadig bruger, kan ikke slettes.",
+  "settings.sub.profileInUseByLibrary":
+    "Biblioteket {{library}} bruger denne undertekstprofil. Vælg først en anden profil til det.",
+  "settings.sub.profileInUseByTitle":
+    "Titlen {{title}} bruger denne undertekstprofil. Vælg først en anden profil til den.",
+  "settings.sub.libraryProfileSaved":
+    "Undertekstprofilen for {{library}} er opdateret.",
+  "settings.sub.removeLanguageRow": "Fjern denne række",
+  "settings.sub.countImageSubtitles": "Tæl indlejrede billedundertekster",
+  "settings.sub.countImageSubtitlesHelp":
+    "PGS- og VobSub-spor i videoen tæller som det sprog. Slå dette fra for at hente en tekstundertekst alligevel. Kommentarspor tæller aldrig.",
   "settings.sub.syncEnabled": "Ret automatisk underteksttiming",
   "settings.sub.syncEnabledHelp":
     "Bruger lydanalyse til at rette tidsforskydning i hentede undertekster.",
@@ -9074,6 +9560,8 @@ const da: LocaleDictionary = {
   "settings.pluginManualUploadConfirmCheckbox":
     "Jeg forstår, at dette plugin kører brugerdefineret kode med de tilladelser, dets manifest angiver.",
   "settings.pluginManualUploadConfirmAction": "Installer lokalt plugin",
+  "settings.pluginManualUploadReplaceTitle": "Erstat det installerede plugin?",
+  "settings.pluginManualUploadReplaceAction": "Erstat plugin",
   "settings.pluginManualRepoTitle": "Installation fra GitHub-repo",
   "settings.pluginManualRepoHelp":
     "Installer et ikke-verificeret plugin direkte fra et GitHub-pluginrepo, der udgiver Scryers pluginkatalogformat.",
@@ -9121,6 +9609,14 @@ const da: LocaleDictionary = {
     "Maks. anmodninger pr. måned skal være et helt tal på mindst 1 eller tomt for ingen grænse.",
   "form.indexerMaxGrabsPerMonthInvalid":
     "Maks. hentninger pr. måned skal være et helt tal på mindst 1 eller tomt for ingen grænse.",
+  "form.indexerMaxRequestsPerDay": "Maks. anmodninger pr. dag",
+  "form.indexerMaxGrabsPerDay": "Maks. hentninger pr. dag",
+  "form.indexerDailyLimitHelp":
+    "Daglige grænser tæller UTC-kalenderdøgnet og nulstilles kl. 00:00 UTC hver dag.",
+  "form.indexerMaxRequestsPerDayInvalid":
+    "Maks. anmodninger pr. dag skal være et helt tal på mindst 1 eller tomt for ingen grænse.",
+  "form.indexerMaxGrabsPerDayInvalid":
+    "Maks. hentninger pr. dag skal være et helt tal på mindst 1 eller tomt for ingen grænse.",
   "form.providerTypePlaceholder": "Udbydertype",
   "form.subtitleProviderValidation": "Navn og udbydertype er påkrævet.",
   "form.subtitleProviderFacetsRequired":
@@ -9155,7 +9651,7 @@ const da: LocaleDictionary = {
     "Alle kendte kvalitetsniveauer er valgt.",
   "qualityProfile.archivalQuality": "Arkivkvalitet",
   "qualityProfile.archivalQualityInfo":
-    "Det kvalitetsniveau, der skal beholdes til langtidsopbevaring. Scryer kan hente en højere kvalitet først, hvis der endnu ikke findes en i arkivkvalitet, og erstatte den senere, når en udgivelse i arkivkvalitet findes.",
+    "Det kvalitetsniveau, der skal beholdes til langtidsopbevaring.",
   "qualityProfile.qualityTiers": "Kvalitetsniveauer",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR tilladt",
@@ -9248,6 +9744,8 @@ const da: LocaleDictionary = {
   "episode.numberLabel": "Afsnit",
   "episode.quality": "Kvalitet",
   "episode.missing": "Mangler",
+  "episode.airingToday": "Sendes i dag",
+  "episode.notAired": "Ikke sendt",
   "episode.noBlockedReleases":
     "Der er ikke registreret nogen blokerede udgivelser for dette afsnit.",
   "episode.untitledRelease": "Unavngivet udgivelse",
@@ -9541,8 +10039,12 @@ const da: LocaleDictionary = {
     "Slå hentning af undertekster til i undertekstindstillingerne, før du søger efter undertekster.",
   "subtitle.blocklist": "Blokeringsliste",
   "subtitle.blocklisted": "Undertekst føjet til blokeringslisten",
+  "subtitle.deleteTitle": "Slet denne undertekstfil?",
+  "subtitle.deletePermanentHint":
+    "Filen slettes permanent. Den flyttes ikke til papirkurven.",
   "subtitle.deleted": "Undertekst slettet",
   "subtitle.onDisk": "På disken",
+  "subtitle.adjusted": "Justeret",
   "subtitle.releaseInfo": "Udgivelse",
   "subtitle.provider": "Udbyder",
   "subtitle.flags": "Flag",
@@ -9571,12 +10073,18 @@ const da: LocaleDictionary = {
   "settings.monitorSpecialsLabel": "Overvåg specialafsnit og OVA'er",
   "settings.monitorSpecialsDescription":
     "Overvåg automatisk specialafsnit og OVA'er, når der tilføjes anime",
+  "settings.monitorSpecialsSeriesLabel": "Overvåg specialafsnit",
+  "settings.monitorSpecialsSeriesDescription":
+    "Overvåg automatisk specialafsnit, når serier tilføjes",
   "settings.interSeasonMoviesLabel": "Film mellem sæsoner",
   "settings.interSeasonMoviesDescription":
     "Opret handlingsposter for kanoniske film mellem sæsoner",
   "settings.monitorFillerMoviesLabel": "Overvåg fyldfilm",
   "settings.monitorFillerMoviesDescription":
     "Medtag film, der er klassificeret som fyld, i downloadkøen",
+  "settings.afterFileDelete": "Efter sletning af en fil",
+  "settings.afterFileDeleteStopMonitoring": "Stop overvågning",
+  "settings.afterFileDeleteKeepMonitoring": "Fortsæt overvågning",
   "settings.importModeLabel": "Importtilstand",
   "settings.importModeDescription":
     "Vælg, om Scryer bevarer filen på downloadsiden eller fjerner den efter en verificeret import til biblioteket.",
@@ -9635,6 +10143,7 @@ const da: LocaleDictionary = {
   "status.requestSubmitted": "Anmodning indsendt for {{name}}.",
   "status.queueSuccess": "{{name}} sat i kø",
   "status.primaryMovieFileUpdated": "Primær filmfil opdateret",
+  "status.primaryEpisodeFileUpdated": "Primær afsnitsfil opdateret",
   "status.blocklistEntryCleared": "Blokeret udgivelse fjernet",
   "status.episodeFilesDeleteQueued":
     "Sletning af {{count}} afsnitsfiler sat i kø",
@@ -9644,6 +10153,43 @@ const da: LocaleDictionary = {
   "status.episodeFilesDeleted.one": "{{count}} afsnitsfil slettet",
   "status.mediaFileDeleteQueued": "Sletning af mediefilen sat i kø",
   "status.mediaFileDeleted": "Mediefilen er slettet",
+  "libraryFiles.manage": "Administrer filer",
+  "libraryFiles.openTitle": "Åbn titel",
+  "libraryFiles.allSeasons": "Alle sæsoner",
+  "libraryFiles.unassignedOnly": "Kun ikke tildelte",
+  "libraryFiles.noMatches": "Ingen filer matcher disse filtre.",
+  "libraryFiles.clearFilters": "Ryd filtre",
+  "libraryFiles.selectPage": "Vælg alle filer på denne side",
+  "libraryFiles.deleteFiles": "Slet filer",
+  "libraryFiles.deleteRecycleHint":
+    "Slet flytter filerne til papirkurven, hvor de kan gendannes. Deres .nfo- og undertekstfiler bliver, hvor de er.",
+  "libraryFiles.excludedCount": "Slettes ikke: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Denne fil deles med en tilknyttet film under en anden titel.",
+  "libraryFiles.excluded.preview":
+    "Sletningen af denne fil kunne ikke kontrolleres.",
+  "libraryFiles.excluded.folderUnknown": "Titlens mappe er ikke kendt.",
+  "libraryFiles.excluded.outsideFolder":
+    "Filen eller en af dens undertekster ligger uden for titelmappen.",
+  "libraryFiles.excluded.outsideRoots":
+    "Filen eller dens titelmappe ligger ikke inde i en biblioteksrodmappe.",
+  "libraryFiles.excluded.rootUnavailable":
+    "Den biblioteksrodmappe, der indeholder filen, er ikke tilgængelig.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "Papirkurven er slået fra for filens biblioteksrodmappe.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Vælg en titel, før du vælger en sæson.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "Der er valgt for mange værdier i et filter.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Vælg mindst én fil.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Der er valgt for mange filer til én sletning.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "De valgte filer skal alle være af samme medietype.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Ingen af de valgte filer kan slettes.",
+  "status.mediaFilesDeleteQueued": "Sletning af {{count}} filer sat i kø",
+  "status.mediaFilesDeleted": "{{count}} filer slettet",
   "status.queuedLatest": "Nyeste udgivelse for {{name}} sat i kø",
   "status.nothingFound": "Ingen resultater fundet.",
   "status.searchingTvdb": "Søger i TVDB-metadata efter »{{query}}«.",
@@ -9770,7 +10316,7 @@ const da: LocaleDictionary = {
   "plugins.failure.downloadRejected":
     "Downloadklienten afviste denne download.",
   "plugins.failure.pathNotWritable":
-    "Pluginnet kunne ikke skrive til den konfigurerede mappe. Kontrollér, at den findes og er skrivbar.",
+    "Pluginnet kunne ikke skrive til den konfigurerede mappe.",
   "plugins.failure.unknown": "Pluginnet rapporterede et problem: {{code}}.",
   "status.testingIndexerConnection": "Tester forbindelse…",
   "status.indexerConnectionTestPassed": "Test af indekserforbindelse lykkedes.",
@@ -9844,6 +10390,12 @@ const da: LocaleDictionary = {
   "profile.facetVisibilityDisabledByAdmin":
     "En administrator har slået denne medietype fra for alle.",
   "profile.facetVisibilitySaved": "Præference for medietyper gemt.",
+  "profile.discoveryShowAdult": "Vis voksentitler i opdagelse og søgning",
+  "profile.discoveryShowAdultDescription":
+    "Voksentitler udelades af opdagelse, forslag og titelsøgning, indtil du slår dette til. Titler, du allerede har, påvirkes ikke.",
+  "profile.discoveryShowAdultNotAllowed":
+    "En administrator har ikke tilladt voksenindhold på denne instans.",
+  "profile.discoveryShowAdultSaved": "Præference for voksentitler gemt.",
   "profile.appearanceDescription":
     "Tilpas, hvordan Scryer ser ud for din konto.",
   "profile.highlightColor": "Fremhævningsfarve",
@@ -9971,6 +10523,9 @@ const da: LocaleDictionary = {
   "nav.requests": "Anmodninger",
   "requests.empty": "Ingen ventende anmodninger for dette filter.",
   "requests.emptyMine": "Ingen anmodninger for dette filter.",
+  "requests.requesterPreflightDeny": "Denne anmodning ville blive afvist.",
+  "requests.requesterEmpty":
+    "Du har ikke anmodet om noget endnu. Find noget, du vil se, og anmod om det.",
   "requests.mode.admin": "Kø",
   "requests.mode.mine": "Mine",
   "requests.approve": "Godkend",
@@ -9986,6 +10541,9 @@ const da: LocaleDictionary = {
   "requests.modifyTitle": "Rediger anmodning",
   "requests.saveChanges": "Gem ændringer",
   "requests.cancelRequest": "Annuller anmodning",
+  "requests.cancelRequestConfirm":
+    "Din anmodning om {{name}} trækkes tilbage. Du kan anmode om det igen senere.",
+  "requests.keepRequest": "Behold anmodning",
   "requests.requesters": "Anmodere",
   "requests.requestedQualityProfile": "Ønsket kvalitetsprofil",
   "requests.requestedAudioLanguages": "Ønskede lydsprog",
@@ -10069,6 +10627,28 @@ const da: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Opgradering afvist",
   "wanted.decision.pendingDelay": "Afventer forsinkelse",
   "wanted.decision.alreadyActive": "Allerede aktiv",
+  "wanted.decision.parseAmbiguous": "Tvetydigt udgivelsesnavn",
+  "wanted.decision.parseUnparseable": "Udgivelsesnavnet blev ikke genkendt",
+  "wanted.decision.numberingPackUnresolved":
+    "Uklart hvilke afsnit pakken indeholder",
+  "wanted.decision.episodeNotMonitored": "Afsnittet overvåges ikke",
+  "wanted.decision.acquisitionPaused": "Anskaffelse sat på pause",
+  "wanted.decision.acquisitionStateUnavailable":
+    "Anskaffelsens status kunne ikke kontrolleres",
+  "wanted.decision.negativeScore": "Negativ score",
+  "wanted.decision.cutoffReached": "Kvalitetsgrænse nået",
+  "wanted.decision.properForOldFile":
+    "Den eksisterende fil er for gammel til en PROPER",
+  "wanted.decision.queuedBetterOrEqual":
+    "En lige så god eller bedre udgivelse downloades",
+  "wanted.decision.protocolDisabled":
+    "Protokollen er slået fra af forsinkelsesprofilen",
+  "wanted.decision.downloadSourceGone": "Findes ikke længere hos indekseren",
+  "wanted.decision.repackGroupMismatch": "REPACK fra en anden gruppe",
+  "wanted.decision.movieAvailabilityBlocked":
+    "Venter på filmens tilgængelighed",
+  "wanted.decision.subtitlesOnly": "Kun undertekster, ingen video",
+  "wanted.decision.animeNumberingAmbiguous": "Tvetydig afsnitsnummerering",
   "wanted.decision.queuedItemBlocksUpgrade": "Venter på den aktuelle download",
   "wanted.decision.acceptInitial": "Accepter første",
   "wanted.decision.acceptUpgrade": "Accepter opgradering",
@@ -10130,7 +10710,6 @@ const da: LocaleDictionary = {
   "wanted.tabWaiting": "Venter",
   "waiting.title": "Venter på tilgængelighed",
   "waiting.noItems": "Ingen overvågede film venter på at blive tilgængelige.",
-  "cutoff.title": "Opgraderinger",
   "cutoff.searchAll": "Søg i alle",
   "cutoff.searchProgress": "Søger {{current}} af {{total}}…",
   "cutoff.colTitleEpisode": "Titel/afsnit",
@@ -10238,6 +10817,12 @@ const da: LocaleDictionary = {
   "pending.colDelayUntil": "Tilgængelig",
   "pending.colReason": "Årsag",
   "pending.colRole": "Rolle",
+  "pending.reason.pendingDelay": "Tilbageholdt af en forsinkelsesprofil",
+  "pending.reason.minimumAge": "Under minimumsalderen for Usenet",
+  "pending.reason.releaseAgeUnknown": "Udgivelsens alder er ukendt",
+  "pending.reason.downloadClientUnavailable":
+    "Ingen downloadklient tilgængelig",
+  "pending.reason.ambiguousIdentity": "Uklart match, kræver gennemgang",
   "pending.role.primary": "Primær",
   "pending.role.fallback": "Reserve",
   "pending.status.needsReview": "Kræver gennemgang",
@@ -10264,6 +10849,22 @@ const da: LocaleDictionary = {
   "setup.appearanceTitle": "Vælg dit udseende",
   "setup.appearanceDescription":
     "Vælg en stil og farver til din konto. Du kan altid ændre dem i din profil.",
+  "setup.stepVisibility": "Det du ser",
+  "setup.visibilityTitle": "Vælg, hvad du ser",
+  "setup.visibilityNote":
+    "Alt, du slår fra her, kan slås til senere i Indstillinger.",
+  "setup.visibilitySubtitles":
+    "Finder og henter undertekster på de sprog, du vælger.",
+  "setup.visibilityOverlays":
+    "Tilføjer mærker som opløsning og lyd til plakaterne i din medieserver.",
+  "setup.visibilityTranscoding":
+    "Konverterer filer til formater og størrelser, dine enheder kan afspille.",
+  "setup.visibilityPostProcessing":
+    "Kører dine egne scripts, når en download er importeret.",
+  "setup.visibilityLists":
+    "Følger offentlige lister og hitlister og tilføjer deres titler automatisk.",
+  "setup.visibilityProxies":
+    "Sender indexer- og downloadtrafik gennem proxyer, du sætter op.",
   "setup.stepPrivacy": "Privatliv",
   "setup.privacyTitle": "Dit privatliv",
   "setup.privacyDescription":
@@ -10272,7 +10873,7 @@ const da: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Sender kun metadata-id'er (TMDB, TVDB, AniDB og lignende) for titlerne i dine biblioteker til Scryers metadatagateway, så Opdagelse kan anbefale titler, der minder om dem, du har.",
   "setup.privacyDiscoveryIsNot":
-    "Dataene behandles anonymt og gemmes ikke. Gatewayen beholder dem kun, mens den laver dine anbefalinger, og sletter dem derefter. De indeholder aldrig personhenførbare oplysninger.",
+    "Visningsdata sendes IKKE til gatewayen: Det, du og dine brugere ser, bliver på din server. Biblioteksdataene behandles anonymt og gemmes ikke. Gatewayen beholder dem kun, mens den laver dine anbefalinger, og sletter dem derefter. De indeholder aldrig personhenførbare oplysninger.",
   "setup.privacySrrdbIs":
     "Når en download fra SABnzbd eller NZBGet har slørede filnavne, sender Scryer hver videofils kontrolsum og størrelse til srrdb.com for at finde dens rigtige navn.",
   "setup.privacySrrdbIsNot":
@@ -10281,7 +10882,6 @@ const da: LocaleDictionary = {
     "Når en automatisk import er en Blu-ray-diskmappe, sender Scryer et fingeraftryk, lavet ud fra størrelserne på diskens videofiler, til TheDiscDB for at finde ud af, hvilken titel på disken der er filmen.",
   "setup.privacyDiscdbIsNot":
     "Der sendes ingen filnavne, stier eller andet om dit bibliotek eller disken.",
-  "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Mediestier",
   "setup.stepPlugins": "Plugins",
   "setup.stepDownloadClient": "Downloadklient",
@@ -10379,7 +10979,7 @@ const da: LocaleDictionary = {
   "setup.otherPluginsHeading": "Flere plugins",
   "setup.mediaPathsTitle": "Hvor er dine medier gemt?",
   "setup.mediaPathsDescription":
-    "Angiv de rodmapper, hvor Scryer skal organisere dine film og serier.",
+    "Angiv de rodmapper, hvor Scryer skal organisere dine medier.",
   "setup.moviesPath": "Sti til film",
   "setup.seriesPath": "Sti til serier",
   "setup.animePath": "Sti til anime",
@@ -10388,7 +10988,7 @@ const da: LocaleDictionary = {
   "setup.addMediaFolder": "Tilføj mappe",
   "setup.removeMediaFolder": "Fjern mappe",
   "setup.mediaPathsNoneChosen":
-    "Ingen mapper valgt, så dette bibliotek beholder de mapper, det har.",
+    "Ingen mappe valgt, så dette bibliotek forbliver, som det er.",
   "setup.mediaPathNotReachable": "Kan ikke nås endnu",
   "setup.mediaPathsNotReachableWarning":
     "Nogle mediestier kan ikke nås endnu. De er gemt og kan ændres senere under Indstillinger.",
@@ -10412,6 +11012,7 @@ const da: LocaleDictionary = {
   "setup.summaryMediaPaths": "Mediestier",
   "setup.summaryDownloadClient": "Downloadklient",
   "setup.summaryIndexer": "Indekser",
+  "setup.summarySkipped": "Sprunget over",
   "setup.next": "Næste",
   "setup.back": "Tilbage",
   "setup.finish": "Afslut opsætning",
@@ -10473,6 +11074,8 @@ const da: LocaleDictionary = {
   "setup.instanceName": "Instansnavn",
   "setup.unnamedInstance": "Unavngivet instans",
   "setup.removeInstance": "Fjern instans",
+  "setup.prowlarrDiscoveryFailed": "Prowlarr-indeksere kunne ikke findes.",
+  "setup.importInstanceUrl": "URL",
   "setup.testing": "Tester…",
   "setup.couldntConnect": "Kunne ikke oprette forbindelse",
   "setup.enterUrlAndKey": "Angiv URL og API-nøgle for at verificere",
@@ -10666,6 +11269,36 @@ const da: LocaleDictionary = {
   "history.rematched": "Matchet igen",
   "history.seedingStarted": "Seeder",
   "history.seedingCompleted": "Seeding færdig",
+  "history.seedingOutcome.removed": "Fjernet fra downloadklienten",
+  "history.seedingOutcome.paused": "Sat på pause i downloadklienten",
+  "history.seedingOutcome.kept": "Beholdt i downloadklienten",
+  "history.seedingOutcome.vanished": "Allerede væk fra downloadklienten",
+  "history.seedingOutcome.handedOff":
+    "Efterladt i downloadklienten og følges ikke længere",
+  "history.seedingReason.notTorrent": "Ikke en torrent",
+  "history.seedingReason.notInClient":
+    "Downloadklienten har ikke længere torrenten",
+  "history.seedingReason.blackhole": "Fjernelse ville slette dens filer",
+  "history.seedingReason.privateWithoutGoal": "Privat torrent uden seedingmål",
+  "history.seedingReason.goalUnmet": "Seedingmål endnu ikke nået",
+  "history.seedingReason.clientLimitMet":
+    "Downloadklienten melder, at seedinggrænsen er nået",
+  "history.seedingReason.clientLimitUnmet":
+    "Downloadklienten melder, at seedinggrænsen ikke er nået",
+  "history.seedingReason.noVerdict":
+    "Intet seedingmål, og downloadklienten oplyser ikke, om den er færdig",
+  "history.seedingReason.handedOff": "Overdraget efter import",
+  "history.seedingReason.unfinishedPrivate": "Ufærdig privat torrent",
+  "history.seedingReason.unfinishedNoGoal":
+    "Ufærdig torrent uden noget at seede",
+  "history.seedingReason.stateUnavailable":
+    "Seedingtilstanden kunne ikke læses",
+  "history.seedingReason.protocolUnavailable":
+    "Downloadklientens protokol kunne ikke læses",
+  "history.seedingReason.goalsUnavailable":
+    "De gemte seedingmål kunne ikke læses",
+  "history.seedingReason.removalOff":
+    "Fjernelse af fuldførte downloads er slået fra",
   "history.subtitleDownloaded": "Undertekst hentet",
   "history.subtitleFailed": "Undertekst mislykkedes",
   "history.subtitleDeleted": "Undertekst slettet",
@@ -10685,6 +11318,7 @@ const da: LocaleDictionary = {
   "history.placement": "Placering",
   "history.placementHardLink": "Hårdt linket",
   "history.placementCopy": "Kopieret",
+  "history.placementServerCopy": "Kopieret af serveren",
   "history.placementSymlink": "Symbolsk linket",
   "history.placementRenamed": "Flyttet på plads",
   "history.placementAlreadyPresent": "Allerede i biblioteket",
@@ -12284,7 +12918,7 @@ const da: LocaleDictionary = {
     "Indsendelse af denne eksempelrapport ville afvise den.",
   "settings.requestPreviewReportMarkBad":
     "Indsendelse af denne eksempelrapport ville markere filen som dårlig. En anmodet sletning og søgning ville stadig vente på en operatør.",
-  "requests.preflightReason": "Årsag: {{reason}}.",
+  "requests.preflightReason": "Årsag: {{reason}}",
   "requests.preflightMetadataPartial":
     "Scryer kunne ikke læse alt om denne titel, så en person afgør det.",
   "requests.leaseForever": "Beholdes for altid",
@@ -12305,6 +12939,13 @@ const da: LocaleDictionary = {
   "requests.decisionOutcomeManualReview": "Sendt til gennemgang",
   "requests.decisionOutcomeDeny": "Afvist af regel",
   "requests.denyReason": "Afvist, fordi: {{reasons}}",
+  "requests.heldReason.titleDetails": "titlens detaljer er ikke tilgængelige",
+  "requests.heldReason.notCollected": "endnu ikke hentet for denne titel",
+  "requests.heldReason.libraryRecords":
+    "bibliotekets poster er ikke tilgængelige",
+  "requests.heldReason.watchlist": "ønskelisten er ikke opdateret",
+  "requests.heldReason.lists": "listerne er ikke tilgængelige",
+  "requests.heldReason.storage": "ledig plads er ukendt",
   "requests.policyTagsLabel": "Ville få mærkerne",
   "requests.voteApprove": "godkend",
   "requests.voteDeny": "afvis",
@@ -13055,6 +13696,8 @@ const da: LocaleDictionary = {
     "Den sti er allerede konfigureret som rod i et andet bibliotek.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Den sti overlapper den brugerdefinerede papirkurv: den må hverken indeholde papirkurven eller ligge inden i den.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "En titel i en af disse rødder har en medietype, som denne version af Scryer ikke kan læse, så roden kan ikke ændres.",
   "rootChange.refusal.root_change_mode_not_supported":
     "En ændring af rod flytter altid filerne; »filerne er der allerede« tilbydes ikke her.",
   "rootChange.refusal.root_consolidation_path_not_absolute":
@@ -13434,7 +14077,9 @@ const da: LocaleDictionary = {
   "lists.followed.heading": "Fulgte lister",
   "lists.followed.empty": "Der følges endnu ingen offentlige lister.",
   "lists.followed.emptyManager":
-    "Ingen offentlige lister endnu. Indsæt en liste-URL ovenfor, eller vælg en fra kataloget nedenfor.",
+    "Ingen offentlige lister endnu. Vælg en under “Gennemse lister” nedenfor, eller vælg “Brugerdefineret” der for at indsætte en liste-URL.",
+  "lists.followed.emptyPersonal":
+    "Ingen personlige lister endnu. Følg en fra dine konti nedenfor.",
   "lists.table.list": "Liste",
   "lists.table.coverage": "Dækning",
   "lists.table.mode": "Tilstand",
@@ -14034,6 +14679,7 @@ const da: LocaleDictionary = {
   "episodeAssign.loadingEpisodes": "Indlæser afsnit…",
   "episodeAssign.loadFailed": "Afsnittene kunne ikke indlæses.",
   "episodeAssign.unchanged": "Filen er allerede tildelt dette afsnit.",
+  "episodeAssign.suggested": "Foreslået",
   "episodeAssign.apply": "Tildel og omdøb",
   "episodeAssign.originalReleaseName": "Oprindeligt udgivelsesnavn",
   "episodeAssign.applying": "Tildeler…",
@@ -14242,6 +14888,20 @@ const da: LocaleDictionary = {
   "uiText.openWeaverSecuritySettings": "åbn Weavers sikkerhedsindstillinger",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "gør Weaver-URL'en ovenfor færdig for at generere linket.",
+  "settings.weaverLinkTitle": "Forbindelse til Weaver",
+  "settings.weaverLinkConnect": "Forbind til Weaver",
+  "settings.weaverLinkConnectAgain": "Forbind igen",
+  "settings.weaverLinkDisconnect": "Afbryd forbindelsen",
+  "settings.weaverLinkLinkedAt": "Forbundet {{date}}",
+  "settings.weaverLinkScopeRead": "Kun læsning",
+  "settings.weaverLinkScopeControl": "Administrer downloads",
+  "settings.weaverLinkScopeAdmin": "Fuld adgang",
+  "settings.weaverLinkSaveFirst": "Gem klienten, før du forbinder.",
+  "settings.weaverLinkConnected": "Forbundet til Weaver.",
+  "settings.weaverLinkDisconnected": "Forbindelsen til Weaver er afbrudt.",
+  "settings.downloadClientWeaverBrowserUrl": "Weavers adresse i din browser",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Angiv den, når din browser når Weaver på en anden adresse end Scryer gør. Lad feltet være tomt for at bruge adressen ovenfor.",
   "uiText.discoveringProwlarrIndexers": "Finder Prowlarr-indeksere…",
   "uiText.sponsor": "Sponsor",
   "uiText.social": "Sociale medier",
@@ -14405,6 +15065,8 @@ const da: LocaleDictionary = {
   "uiText.line": "Linje",
   "uiText.streamLive": "Live",
   "uiText.streamDisconnected": "Afbrudt",
+  "uiText.liveTailNotice":
+    "Livetilstand viser de seneste {{shown}} linjer ud af {{buffered}} poster i bufferen. Sæt på pause eller filtrer for at se mere af historikken.",
   "uiText.shown": "vist ·",
   "uiText.matching": "matchende",
   "uiText.noLogsAvailableYet": "Ingen logfiler endnu.",
@@ -14509,11 +15171,13 @@ const da: LocaleDictionary = {
   "calendar.type.anime": "Anime",
   "calendar.type.movie": "Film",
   "calendar.type.series": "Serier",
+  "calendar.notReleased": "Ikke udgivet",
   "calendar.seasonEpisode": "Sæson {{season}}, afsnit {{episode}}",
   "calendar.episode": "Afsnit {{episode}}",
   "calendar.library": "Bibliotek: {{library}}",
   "calendar.typeLabel": "Type: {{type}}",
   "calendar.notMonitored": "(Ikke overvåget)",
+  "calendar.watchOptionsFor": "Muligheder for at se {{title}}",
   "calendar.dateAtTime": "{{date}} kl. {{time}}",
   "oauth.ui.OAuth_application_updated": "OAuth-applikation opdateret.",
   "oauth.ui.OAuth_application_created": "OAuth-applikation oprettet.",
@@ -14737,27 +15401,20 @@ const da: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Kør et brugerdefineret script efter sin egen tidsplan.",
   "jobs.builtinText.Manual_only": "Kun manuelt",
-  "jobs.builtinText.Every_2_hours": "Hver 2. time",
-  "jobs.builtinText.Every_6_hours": "Hver 6. time",
-  "jobs.builtinText.Every_8_hours": "Hver 8. time",
-  "jobs.builtinText.Every_12_hours": "Hver 12. time",
-  "jobs.builtinText.Every_24_hours": "Hver 24. time",
-  "jobs.builtinText.Every_15_minutes": "Hvert 15. minut",
-  "jobs.builtinText.Every_hour": "Hver time",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Dagligt på det konfigurerede lokale tidspunkt",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Dynamisk evaluering af opdagelse med daglig sikring",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "Hvert 30. minut, 02:00–06:00 i værtens lokale tid",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, {{start}}–{{end}} i værtens lokale tid",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Genevalueres under RSS-synkronisering",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Tempo styret af planlæggeren pr. indekser (mål: 15 minutter)",
+  "jobs.scheduleText.indexerPaced":
+    "Tempo styret af planlæggeren pr. indekser (mål: {{minutes}} minutter)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Baseret på intervallet i indstillingerne for undertekster",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "Baseret på synkroniseringsindstillingerne for overlays, 03:00–09:00 i værtens lokale tid",
+  "jobs.scheduleText.overlaySettings":
+    "Baseret på synkroniseringsindstillingerne for overlays, {{start}}–{{end}} i værtens lokale tid",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Kod ventende billeder. Kør nu tilsidesætter natvinduet. Venter på ventende billeder.",
   "providerConfig.Known_provider": "Kendt udbyder",
@@ -14826,6 +15483,7 @@ const da: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Administrer undertekster",
   "permissions.selectAll": "Vælg alle",
   "permissions.unselectAll": "Fravælg alle",
+  "permissions.includedBy": "Medtaget i {{permission}}",
   "permissions.facet.MOVIE": "Film",
   "permissions.facet.SERIES": "Serier",
   "permissions.facet.ANIME": "Anime",
@@ -14849,6 +15507,10 @@ const da: LocaleDictionary = {
     "Kod ventende billeder. Kør nu tilsidesætter natvinduet. Venter på natvinduet.",
   "jobs.artworkWait.scan":
     "Kod ventende billeder. Kør nu tilsidesætter natvinduet. Venter på biblioteksscanninger.",
+  "jobs.artworkWait.retry":
+    "Kod ventende billeder. Kør nu tilsidesætter natvinduet. Venter et minut på at prøve igen efter en jobfejl.",
+  "jobs.artworkWait.repeatedErrors":
+    "Kod ventende billeder. Kør nu tilsidesætter natvinduet. Venter på næste vindue eller nye billeder efter gentagne jobfejl.",
   "auth.mfaVerify": "Bekræft",
   "auth.mfaVerifying": "Bekræfter",
   "oauth.authorizeClient": "Godkend {{name}}",
@@ -14996,15 +15658,21 @@ const da: LocaleDictionary = {
   "tours.onboarding.welcome.title": "Velkommen til Scryer",
   "tours.onboarding.welcome.body":
     "Scryer finder, downloader og organiserer dine film, serier og anime. Her er en hurtig rundvisning; du kan springe den over når som helst.",
+  "tours.onboarding.welcome.requesterBody":
+    "Find noget at se, og anmod om det. Her er en hurtig rundvisning; du kan springe den over når som helst.",
   "tours.onboarding.search.title": "Søg i alt",
   "tours.onboarding.search.body":
     "Find en titel, en indstilling eller en handling hvor som helst fra. Tryk på ⌘K eller Ctrl+K for at åbne søgningen fra tastaturet.",
+  "tours.onboarding.search.requesterBody":
+    "Find en titel hvor som helst fra, og anmod om den. Tryk på ⌘K eller Ctrl+K for at åbne søgning fra tastaturet.",
   "tours.onboarding.libraries.title": "Dine biblioteker",
   "tours.onboarding.libraries.body":
     "Film, serier og anime har hver deres bibliotek: hvad du har, hvad der mangler, og hvad der er på vej.",
   "tours.onboarding.discover.title": "Opdag og anmod",
   "tours.onboarding.discover.body":
     "Gennemse forslag baseret på dine biblioteker, anmod om en titel, og følg hver anmodning under Anmodninger.",
+  "tours.onboarding.discover.requesterBody":
+    "Gennemse forslag, anmod om en titel, og følg hver anmodning under Mine anmodninger.",
   "tours.onboarding.lists.title": "Lister",
   "tours.onboarding.lists.body":
     "Følg lister fra udbydere som Trakt eller din Plex-ønskeliste. Scryer holder dem synkroniseret og tilføjer eller anmoder om deres titler for dig.",
@@ -15263,6 +15931,8 @@ const da: LocaleDictionary = {
   "savedFilters.restoreFailed": "Indstillingen kunne ikke gemmes.",
   "savedFilters.conditionCount": "Betingelser: {{count}}",
   "savedFilters.noConditions": "Ingen betingelser",
+  "savedFilters.needsCondition":
+    "Angiv mindst ét filter først, og gem det derefter.",
   "savedFilters.keepsView": "Beholder visning og sortering",
   "savedFilters.rename": "Omdøb",
   "savedFilters.renameAria": "Navn på gemt filter",
@@ -15349,7 +16019,7 @@ const da: LocaleDictionary = {
   "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
     "De eneste lange titler på denne disk stopper på et stillbillede eller venter på input.",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
-    "Denne disk er ikke en Blu-ray. Kun Blu-ray-diske kan laves om til en filmfil.",
+    "Denne disk er hverken en Blu-ray eller en DVD. Kun Blu-ray- og DVD-diske kan laves om til en filmfil.",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "Disken bliver lavet om til en filmfil. Importen fortsætter, når det er færdigt.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
@@ -15364,6 +16034,14 @@ const da: LocaleDictionary = {
     "Denne disks film har Dolby Vision, men Scryer kan ikke se, hvilken stream der bærer det, så disken blev ikke kopieret. Gennemgå den i Manuel import.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "Filmen på denne disk har Dolby Vision, og titlens transkodningsprofil ville miste det: den konverterer kun lyden, eller den koder videoen med indstillinger, der ikke kan bære Dolby Vision. Vælg en transkodningsprofil, der koder 10-bit AV1 med SVT-AV1 eller libaom eller 10-bit HEVC med x265, eller en, der kun kopierer, eller gennemgå den i Manuel import.",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "Filens nummer peger på ét afsnit, men navnet indeholder titlen på et andet afsnit af denne serie. Tildel det rigtige afsnit i manuel import.",
+  "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
+    "Destinationsmappen ændrede sig, mens filen blev placeret, så filen blev ikke føjet til biblioteket. Importen forsøges igen.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IS_LIBRARY_FILE":
+    "Downloadklienten meldte en fil, der allerede hører til en anden titel i biblioteket. Intet blev importeret, og filen blev, hvor den er.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IN_RECYCLE_FOLDER":
+    "Downloadklienten meldte en fil i en papirkurvsmappe. Intet blev importeret, og filen blev, hvor den er.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Denne titel har ikke den kvalitetsprofil, eller den er slået fra for denne titel.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
@@ -15498,6 +16176,8 @@ const da: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Kunne ikke gemme valget af kvalitetsprofil.",
   "qualityProfiles.title.useLibrary": "Brug bibliotekets indstilling",
+  "rename.blocked.episodeTypeUnknown":
+    "Denne fil indeholder et afsnit af en type, som denne version af Scryer ikke kender, så den beholder sit nuværende navn.",
   "rename.blocked.qualityProfileNamesUnavailable":
     "Navnene på denne titels kvalitetsprofiler kunne ikke læses, så dens filer beholder deres nuværende navne.",
   "settings.renameFunctionQualityProfileTitle": "Kvalitetsprofil",
@@ -15525,6 +16205,11 @@ const da: LocaleDictionary = {
   "transcoding.localWorker.heading": "Denne maskines worker",
   "transcoding.localWorker.notStarted": "Ikke startet endnu",
   "transcoding.localWorker.restartingAt": "Starter igen kl. {{time}}.",
+  "transcoding.localWorker.restart": "Genstart worker",
+  "transcoding.localWorker.restartStarted": "Workeren genstarter.",
+  "transcoding.localWorker.restartConfirmTitle": "Genstart workeren?",
+  "transcoding.localWorker.restartConfirm":
+    "Den arbejder på et job. Jobbet går tilbage i køen og begynder forfra.",
   "transcoding.localWorker.exit.ended": "Den stoppede.",
   "transcoding.localWorker.exit.usage":
     "Den stoppede: den afviste de argumenter, Scryer startede den med.",
@@ -15534,15 +16219,37 @@ const da: LocaleDictionary = {
     "Den stoppede: dens arbejdsmappe kunne ikke bruges.",
   "transcoding.localWorker.exit.scratchLocked":
     "Den stoppede: en anden worker-proces bruger dens arbejdsmappe.",
+  "transcoding.localWorker.exit.notEnrolled":
+    "Den stoppede: den er ikke tilmeldt Scryer.",
+  "transcoding.localWorker.exit.refused": "Den stoppede: Scryer afviste den.",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "Den stoppede: den Scryer, der svarede, er ikke den, den blev tilmeldt.",
   "transcoding.localWorker.exit.failed":
     "Den stoppede efter en fejl. Scryers log har detaljerne.",
   "transcoding.localWorker.exit.killed":
     "Den blev stoppet brat. Scryers log har detaljerne.",
+  "transcoding.localWorker.exit.linkTimeout":
+    "Scryer stoppede den: den svarede ikke på sin forbindelse i tide.",
   "transcoding.localWorker.exit.startFailed":
     "Den kunne ikke startes. Scryers log har detaljerne.",
-  "transcoding.managedFfmpeg.title": "Scryers ffmpeg",
-  "transcoding.managedFfmpeg.help":
-    "Scryer kan downloade sin egen ffmpeg-build til at køre transkodninger på denne maskine. Kun Scryers signerede ffmpeg-udgivelser installeres, og hver enkelt verificeres, før den bruges.",
+  "transcoding.local.enabledHelp":
+    "Kører transkodningsjobs på denne maskine. Når det slås til, installeres Scryers transkodningsworker og ffmpeg, og hver udgivelse verificeres, før den bruges. Når det slås fra, fjernes de.",
+  "transcoding.local.enableTitle": "Transkod på denne maskine?",
+  "transcoding.local.enableDescription":
+    "Scryer skal installere yderligere software for at transkode på denne maskine: sin transkodningsworker og ffmpeg.",
+  "transcoding.local.enableConfirm": "Installer og slå til",
+  "transcoding.local.disableTitle": "Stop transkodning på denne maskine?",
+  "transcoding.local.disableDescription":
+    "Når transkodning på denne maskine slås fra, fjernes den installerede software. Et job, der kører på den, stopper og går tilbage i køen, hvor det venter på en anden worker og begynder forfra.",
+  "transcoding.local.disableConfirm": "Slå fra og fjern",
+  "transcoding.local.autoUpdateOffTitle": "Slå automatiske opdateringer fra?",
+  "transcoding.local.autoUpdateOffDescription":
+    "Når opdateringer er slået fra, kan Scryer ikke opdatere denne software for at lukke sårbarheder.",
+  "transcoding.local.autoUpdateOffConfirm": "Slå opdateringer fra",
+  "transcoding.local.autoUpdateHelp":
+    "Installer nyere udgivelser af transkodningsworkeren og ffmpeg, når de udgives. De installerede udgivelser forbliver i brug, indtil de nye er verificeret.",
+  "transcoding.local.removing": "Fjerner den installerede software…",
+  "transcoding.local.installNow": "Installer nu",
   "transcoding.managedFfmpeg.unavailable":
     "Der laves ingen build af Scryers ffmpeg til denne platform.",
   "transcoding.managedFfmpeg.notInstalled": "Ikke installeret.",
@@ -15550,14 +16257,12 @@ const da: LocaleDictionary = {
   "transcoding.managedFfmpeg.updateAvailable":
     "Version {{version}} er tilgængelig.",
   "transcoding.managedFfmpeg.upToDate": "Opdateret.",
+  "transcoding.managedFfmpeg.notChecked":
+    "Der er ikke søgt efter opdateringer endnu.",
   "transcoding.managedFfmpeg.lastChecked": "Sidst kontrolleret {{time}}.",
   "transcoding.managedFfmpeg.check": "Søg efter opdateringer",
-  "transcoding.managedFfmpeg.install": "Installer ffmpeg {{version}}",
-  "transcoding.managedFfmpeg.update": "Opgrader til {{version}}",
-  "transcoding.managedFfmpeg.installStarted":
-    "Installerer Scryers ffmpeg i baggrunden.",
-  "transcoding.managedFfmpeg.updateStarted":
-    "Opdaterer Scryers ffmpeg i baggrunden.",
+  "transcoding.managedFfmpeg.outdated":
+    "Scryers ffmpeg {{installed}} er for gammel til at læse diske, vise deres menuer eller lave forhåndsvisninger. Den kører stadig andre transkodninger. Opgrader til {{required}} for at arbejde med diske.",
   "transcoding.managedFfmpeg.phase.verifying":
     "Verificerer udgivelse {{version}}…",
   "transcoding.managedFfmpeg.phase.downloading":
@@ -15566,13 +16271,7 @@ const da: LocaleDictionary = {
   "transcoding.managedFfmpeg.lastFailure":
     "Det seneste forsøg mislykkedes ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Opdater automatisk",
-  "transcoding.managedFfmpeg.autoUpdateHelp":
-    "Installer nyere udgivelser af Scryers ffmpeg, når de udgives. Den installerede build forbliver i brug, indtil den nye er verificeret.",
   "transcoding.managedFfmpeg.enabled": "Transkod på denne maskine",
-  "transcoding.managedFfmpeg.enabledHelp":
-    "Lad Scryers ffmpeg tage transkodningsjobs her. Slået fra som standard.",
-  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
-    "Lad Scryers ffmpeg tage transkodningsjobs her, når den er installeret. Installationen slår ikke dette til.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Denne maskine er en lille vært, så den transkoder kun på eksterne workers og SSH-værter.",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -15603,7 +16302,6 @@ const da: LocaleDictionary = {
     "Denne build af Scryer kan ikke verificere ffmpeg-udgivelser, så den installerer ingen.",
   "transcoding.managedFfmpeg.binaryMissing":
     "Den eksekverbare fil til denne udgivelse mangler. Geninstaller den for at bruge Scryers ffmpeg igen.",
-  "transcoding.managedFfmpeg.reinstall": "Geninstaller {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Denne build af Scryers ffmpeg kræver glibc {{required}} eller nyere, og denne maskine har glibc {{host}}, så intet blev installeret.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
@@ -15616,6 +16314,57 @@ const da: LocaleDictionary = {
     "Scryers ffmpeg {{version}} blev hentet, men angiver en ældre version, end Scryer kræver, så den blev ikke brugt. {{kept}} bruges fortsat.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryers ffmpeg kunne ikke installeres. Serverloggen indeholder detaljerne.",
+  "transcoding.refusal.managedFfmpegRemoveFailed":
+    "Scryers ffmpeg kunne ikke fjernes. Scryer prøver snart igen.",
+  "transcoding.managedWorker.heading": "Transkodningsworker",
+  "transcoding.managedWorker.binaryMissing":
+    "Workeren til denne version mangler. Geninstallér den for at transkode på denne maskine igen.",
+  "transcoding.managedWorker.unavailable":
+    "Der bygges ingen version af transkodningsworkeren til denne platform.",
+  "transcoding.managedWorker.outdated":
+    "Worker {{installed}} er ældre end {{required}}, den udgivelse denne version af Scryer kræver, så den startes ikke. Installer {{required}} for at transkode på denne maskine.",
+  "transcoding.refusal.managedWorkerNotInstalled":
+    "Transkodningsworkeren er ikke installeret.",
+  "transcoding.refusal.localWorkerSwitchedOff":
+    "Transkodning på denne maskine er slået fra, så der er ingen worker at genstarte.",
+  "transcoding.refusal.localWorkerNoScratch":
+    "Scryer har ingen arbejdsmappe til transkodning, så denne maskines worker kan ikke køre.",
+  "transcoding.refusal.managedWorkerInstallInProgress":
+    "En installation eller opdatering af transkodningsworkeren kører allerede.",
+  "transcoding.refusal.managedWorkerAlreadyInstalled":
+    "Transkodningsworkeren er allerede installeret. Brug en opdatering for at ændre den.",
+  "transcoding.refusal.managedWorkerNoUpdate":
+    "Der kendes ingen nyere version af transkodningsworkeren.",
+  "transcoding.refusal.managedWorkerReleaseUnreachable":
+    "Transkodningsworkerens version kunne ikke hentes. Prøv igen senere.",
+  "transcoding.refusal.managedWorkerSignatureInvalid":
+    "Signaturen på transkodningsworkerens version kunne ikke verificeres, så intet blev installeret.",
+  "transcoding.refusal.managedWorkerManifestInvalid":
+    "Scryer kan ikke læse manifestet for transkodningsworkerens version, så intet blev installeret.",
+  "transcoding.refusal.managedWorkerArchiveMismatch":
+    "Det hentede arkiv for transkodningsworkeren passer ikke til sin version, så intet blev installeret.",
+  "transcoding.refusal.managedWorkerArchiveUnsafe":
+    "Arkivet for transkodningsworkeren indeholder en usikker post, så intet blev installeret.",
+  "transcoding.refusal.managedWorkerBinaryMismatch":
+    "Et program i transkodningsworkerens arkiv passer ikke til sin version, så intet blev installeret.",
+  "transcoding.refusal.managedWorkerWriteFailed":
+    "Transkodningsworkeren kunne ikke gemmes på denne maskine.",
+  "transcoding.refusal.managedWorkerVerificationNotCompiled":
+    "Denne version af Scryer kan ikke verificere versioner af transkodningsworkeren og installerer derfor ingen.",
+  "transcoding.refusal.managedWorkerGlibcTooOld":
+    "Denne version af transkodningsworkeren kræver glibc {{required}} eller nyere, og denne maskine har glibc {{host}}, så intet blev installeret.",
+  "transcoding.refusal.managedWorkerInstallFailed":
+    "Transkodningsworkeren kunne ikke installeres. Serverloggen har detaljerne.",
+  "transcoding.refusal.managedWorkerRemoveFailed":
+    "Transkodningsworkeren kunne ikke fjernes. Scryer prøver snart igen.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
+    "Transkodningsworker {{version}} blev hentet, men startede ikke, så den blev ikke installeret.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
+    "Transkodningsworker {{version}} blev hentet, men startede ikke, så den bruges ikke. {{kept}} bruges stadig.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersion":
+    "Transkodningsworker {{version}} blev hentet, men angiver en anden version, så den blev ikke installeret.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersionKept":
+    "Transkodningsworker {{version}} blev hentet, men angiver en anden version, så den bruges ikke. {{kept}} bruges stadig.",
   "transcoding.settings.addWindow": "Tilføj tidsrum",
   "transcoding.settings.allowedAlways": "Transkodning må køre nu.",
   "transcoding.settings.allowedUntil":
@@ -15634,7 +16383,7 @@ const da: LocaleDictionary = {
   "transcoding.settings.saved": "Indstillinger for transkodning gemt.",
   "transcoding.settings.schedule": "Tidsplan",
   "transcoding.settings.scheduleHelp":
-    "Transkodning kører kun inden for disse tidsrum, i denne instans' lokale tid.",
+    "Transkodning kører kun inden for disse tidsrum, i denne instans' lokale tid. En worker kan få sin egen tidsplan.",
   "transcoding.settings.windowEnd": "Slut",
   "transcoding.settings.windowHelp":
     "Et tidsrum, hvis slutning ikke ligger efter starten, løber hen over midnat; samme start og slut varer hele 24 timer fra starten.",
@@ -15643,7 +16392,7 @@ const da: LocaleDictionary = {
   "transcoding.settings.windowEndFor": "Slut på tidsrum {{number}}",
   "transcoding.detailsFor": "Detaljer for {{name}}",
   "transcoding.profile.audio": "Lyd",
-  "transcoding.profile.audioCopied": "Lyden kopieres uændret.",
+  "transcoding.profile.audioCopied": "Lydsporene kopieres nøjagtigt.",
   "transcoding.profile.deleteHelp":
     "Transkodningsprofilen slettes. Dette kan ikke fortrydes.",
   "transcoding.profile.deleteTitle": "Slet {{name}}?",
@@ -15654,7 +16403,7 @@ const da: LocaleDictionary = {
   "transcoding.profile.new": "Ny profil",
   "transcoding.profile.saved": "Transkodningsprofil gemt.",
   "transcoding.profile.video": "Video",
-  "transcoding.profile.videoCopied": "Videoen kopieres uændret.",
+  "transcoding.profile.videoCopied": "Videoen kopieres nøjagtigt.",
   "transcoding.profile.title": "Transkodningsprofiler",
   "transcoding.profile.editTitle": "Rediger transkodningsprofil",
   "transcoding.profile.usedBy": "Bruges af",
@@ -15670,12 +16419,12 @@ const da: LocaleDictionary = {
   "transcoding.profile.kindHelp.ENCODE":
     "Kod videoen, lyden eller begge dele om.",
   "transcoding.profile.kindHelp.REMUX":
-    "Kopiér en Blu-ray-disk til én MKV-fil. Intet kodes om, og andre filer røres ikke.",
+    "Kopiér en Blu-ray- eller dvd-disk til én MKV-fil. Intet kodes om, og andre filer røres ikke.",
   "transcoding.profile.videoOffHelp": "Slået fra kopieres videoen uændret.",
   "transcoding.profile.audioOffHelp":
     "Slået fra kopieres hvert lydspor uændret.",
   "transcoding.profile.appliesTo": "Gælder for",
-  "transcoding.profile.blurayDiscs": "Blu-ray-diske",
+  "transcoding.profile.blurayDiscs": "Blu-ray- og dvd-diske",
   "transcoding.profile.remuxDiscs": "Kopieret til én MKV",
   "transcoding.profile.otherFiles": "Alle andre filer",
   "transcoding.profile.otherFilesLeft": "Forbliver som de er",
@@ -15696,9 +16445,8 @@ const da: LocaleDictionary = {
   "transcoding.expert.commandLine": "Kommandolinje",
   "transcoding.expert.test": "Test",
   "transcoding.expert.testMachine": "Test på",
-  "transcoding.expert.scryerFfmpeg": "Scryers ffmpeg",
   "transcoding.expert.noTestMachine":
-    "Ingen maskine at teste på. Slå Scryers ffmpeg til, tilføj en SSH-vært eller forbind en worker.",
+    "Ingen maskine at teste på. Slå transkodning på denne maskine til, tilføj en SSH-vært eller forbind en worker.",
   "transcoding.expert.testPassed":
     "Bestået på {{machine}}: {{frames}} billeder på {{seconds}} sekunder",
   "transcoding.expert.testFailed": "Fejlede på {{machine}}",
@@ -15759,8 +16507,8 @@ const da: LocaleDictionary = {
     "Filen ændrede sig, mens maskinen læste den.",
   "transcoding.qualityProfile.help":
     "Konvertér de filer, denne kvalitetsprofil henter ind, med en transkodningsprofil.",
-  "transcoding.qualityProfile.noProfiles":
-    "Ingen transkodningsprofiler endnu. Opret en under Automatisering, Transkodning.",
+  "transcoding.qualityProfile.noProfiles": "Ingen transkodningsprofiler endnu.",
+  "transcoding.qualityProfile.createProfile": "Opret en transkodningsprofil",
   "transcoding.qualityProfile.noTranscode": "Transkod ikke",
   "transcoding.qualityProfile.original": "Originalfil",
   "transcoding.original.placeholder": "Vælg behold eller slet",
@@ -15819,6 +16567,37 @@ const da: LocaleDictionary = {
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR bevaret, uden mastering-metadata",
   "transcoding.record.hdr.TONE_MAPPED": "HDR konverteret til SDR",
+  "transcoding.record.fields": "Interlacing",
+  "transcoding.record.fields.PROGRESSIVE": "Progressiv, uændret",
+  "transcoding.record.fields.SOFT_TELECINE": "Film med pulldown-flag, uændret",
+  "transcoding.record.fields.HARD_TELECINE":
+    "Telecine-film, omvendt telecine til filmhastighed",
+  "transcoding.record.fields.INTERLACED":
+    "Interlaced, deinterlacet med felthastighed",
+  "transcoding.record.fields.MIXED":
+    "Blandet eller uklart, deinterlacet med felthastighed",
+  "transcoding.record.fields.UNKNOWN": "Ukendt for denne version",
+  "transcoding.record.filmRate.APPLIED":
+    "Film med pulldown-flag, sat til filmhastighed",
+  "transcoding.record.filmRate.UNKNOWN":
+    "Film med pulldown-flag, resultatet er ukendt for denne version",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "Film med pulldown-flag, kildens timing er bevaret: det første billede har intet tidsstempel",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "Film med pulldown-flag, kildens timing er bevaret: et billede har intet tidsstempel",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "Film med pulldown-flag, kildens timing er bevaret: et billede vises ikke i 2 eller 3 felter",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "Film med pulldown-flag, kildens timing er bevaret: et billede passer ikke til filmhastigheden",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "Film med pulldown-flag, kildens timing er bevaret: billedernes tidsstempler kunne ikke læses",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "Film med pulldown-flag, kildens timing er bevaret: det tog for lang tid at læse alle billeder",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "Film med pulldown-flag, kildens timing er bevaret: sammenligninger bevarer kildens timing",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "Film med pulldown-flag, kildens timing er bevaret: årsagen er ukendt for denne version",
+  "transcoding.record.filmRate.atFrame": "{{reason}} (billede {{frame}})",
   "transcoding.record.bitDepth.SOURCE": "Samme som kilden",
   "transcoding.record.sourceBitDepth": "Kildens bitdybde",
   "transcoding.record.bits": "{{count}} bit",
@@ -16070,6 +16849,8 @@ const da: LocaleDictionary = {
     "Tidsrum {{window}} har et start- eller sluttidspunkt, der ikke er gyldigt.",
   "transcoding.refusal.windowWithoutDays":
     "Tidsrum {{window}} har ingen valgte dage.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Kun en workers egne tidsrum kan angives her.",
   "transcoding.refusal.workerAlreadyRevoked":
     "Denne worker er allerede tilbagekaldt.",
   "transcoding.refusal.workerLimitReached":
@@ -16080,6 +16861,12 @@ const da: LocaleDictionary = {
     "Scryer starter selv denne worker. Ændr den via dens SSH-vært eller indstillingen for den lokale worker.",
   "transcoding.refusal.workerNameTaken":
     "Der findes allerede en worker med dette navn.",
+  "transcoding.refusal.pairingNotFound":
+    "Denne worker venter ikke længere. Opret forbindelse igen fra dens app.",
+  "transcoding.refusal.pairingAlreadyRegistered":
+    "Denne computer er allerede registreret som worker. Fjern den fra listen for at tilslutte den igen.",
+  "transcoding.refusal.pairingDisabled":
+    "Workers kan ikke oprette forbindelse på denne måde, mens transkodning er slået fra, eller Scryer ikke tager imod workers.",
   "transcoding.refusal.workerNotFound": "Denne worker findes ikke længere.",
   "transcoding.health.scratchNotWritable":
     "Arbejdsmappen bestod ikke sin skrivetest.",
@@ -16092,12 +16879,31 @@ const da: LocaleDictionary = {
     "Workeren er sat til kun at bruge hardware, men ingen hardware-encoder bestod sin test.",
   "transcoding.health.clockSkew":
     "Workerens ur afviger fra Scryers med mere, end forbindelsen tillader.",
+  "transcoding.health.scratchGroupWritable":
+    "Andre i arbejdsmappens gruppe kan ændre filerne i den. Fjern gruppens skriverettighed til mappen.",
   "transcoding.health.sourceGuardUnavailable":
     "Workeren kunne ikke sikre, hvordan ffmpeg læser kildefiler, så den tager ingen jobs.",
+  "transcoding.health.probing":
+    "Workeren starter og tester stadig sin arbejdsmappe og ffmpeg. Den får jobs, når testene er færdige.",
+  "transcoding.health.paused":
+    "Workeren er sat på pause på sin maskine. Den får ingen nye jobs, før den genoptages der.",
   "transcoding.health.ffmpegTooOld":
     "Workerens ffmpeg {{release}} er ældre end {{minimum}}, den ældste udgivelse Scryer bruger, så den får ingen jobs.",
   "transcoding.health.ffmpegReleaseUnknown":
     "Workerens ffmpeg oplyser intet udgivelsesnummer. Scryer kræver ffmpeg {{minimum}} eller nyere, så den får ingen jobs.",
+  "transcoding.pairing.title": "Venter på at oprette forbindelse",
+  "transcoding.pairing.help":
+    "Åbn transkodningsappen på en anden computer, og angiv URL'en til denne Scryer. Den viser en kode og venter her i fem minutter. Godkend den kun, når koderne stemmer overens.",
+  "transcoding.pairing.empty": "Ingen worker venter.",
+  "transcoding.pairing.loadFailed": "De ventende workers kunne ikke indlæses.",
+  "transcoding.pairing.code": "Kode",
+  "transcoding.pairing.address": "Adresse",
+  "transcoding.pairing.timeLeft": "Tid tilbage",
+  "transcoding.pairing.approveTitle": "Godkend denne worker?",
+  "transcoding.pairing.approveHelp":
+    "Godkend kun, hvis appen viser den samme kode. Workeren kan derefter oprette forbindelse og køre kodninger for Scryer.",
+  "transcoding.pairing.approved":
+    "{{name}} er godkendt og kan oprette forbindelse.",
   "transcoding.workers.title": "Workers",
   "transcoding.workers.help":
     "En worker er en maskine, der kører ffmpeg-kodninger for Scryer. Registrer en her, og giv den derefter dens token.",
@@ -16109,15 +16915,23 @@ const da: LocaleDictionary = {
   "transcoding.workers.tokenHelp":
     "Giv dette token til workeren for at tilslutte den. Det vises kun nu, virker én gang og udløber, hvis det ikke bruges.",
   "transcoding.workers.enrolmentHelp":
-    "Giv denne tilmeldingsstreng til workeren for at tilslutte den. Den indeholder Scryers forbindelsesadresse, fingeraftrykket af dens nøgle og et token. Den vises kun nu, virker én gang og udløber, hvis den ikke bruges.",
-  "transcoding.workers.linkNotListening":
-    "Worker-forbindelsen lytter ikke, så kun tokenet vises. Angiv SCRYER_TRANSCODE_LINK_BIND og SCRYER_TRANSCODE_LINK_ADDRESS, og genstart Scryer for at udstede tilmeldingsstrenge.",
+    "Giv denne tilmeldingsstreng til workeren for at tilslutte den. Den indeholder Scryers webadresse, fingeraftrykket af dens nøgle og et token. Den vises kun nu, virker én gang og udløber, hvis den ikke bruges.",
+  "transcoding.workers.noAddress":
+    "Scryer har ingen adresse at give denne worker, så kun tokenet vises. Angiv den offentlige URL i indstillingerne, fjern derefter denne worker, og registrer den igen for at få en tilmeldingsstreng.",
+  "transcoding.link.failed":
+    "Workers kan ikke oprette forbindelse: Scryer kunne ikke indlæse sin nøgle til dem. Årsagen står i Scryers log.",
   "transcoding.workers.disconnected": "Ikke tilsluttet",
   "transcoding.workers.holdsJob": "Holder et job",
   "transcoding.workers.tokenExpires": "Tokenet udløber {{time}}",
   "transcoding.workers.lastSeen": "Sidst set {{time}}",
+  "transcoding.workers.lastSeenLabel": "Sidst set",
+  "transcoding.workers.linkProtocol": "Forbindelsesprotokol",
+  "transcoding.workers.health": "Tilstand",
+  "transcoding.workers.healthOk": "Ingen problemer rapporteret",
+  "transcoding.workers.lastExit": "Seneste stop",
   "transcoding.workers.busy": "Koder",
   "transcoding.workers.idle": "Ledig",
+  "transcoding.workers.startingUp": "Starter",
   "transcoding.workers.takesNoJobs": "Får ingen jobs",
   "transcoding.workers.rename": "Omdøb",
   "transcoding.workers.revoke": "Tilbagekald",
@@ -16133,6 +16947,8 @@ const da: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "Ukendt",
   "transcoding.workers.status.REVOKED": "Tilbagekaldt",
   "transcoding.workers.status.AWAITING_ENROLMENT": "Venter på tilslutning",
+  "transcoding.workers.approvedWaiting":
+    "Godkendt, venter på at den tilslutter sig",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "Tokenet er udløbet",
   "transcoding.workers.status.NEVER_CONNECTED":
     "Tilsluttet, ikke meldt ind endnu",
@@ -16143,6 +16959,7 @@ const da: LocaleDictionary = {
   "transcoding.workers.memory": "Hukommelse",
   "transcoding.workers.scratch": "Arbejdsplads",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} ledig af {{total}}",
+  "transcoding.workers.scratchKept": "{{kept}} beholdt fra disklæsninger",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "Ikke fundet",
   "transcoding.workers.ffmpegNoRelease": "Intet udgivelsesnummer",
@@ -16152,6 +16969,11 @@ const da: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.PATH": "Fundet på systemstien",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Jellyfin-build",
   "transcoding.workers.ffmpegSource.UNKNOWN": "Ukendt kilde",
+  "transcoding.workers.ffmpegBuild.CURRENT": "Scryers build",
+  "transcoding.workers.ffmpegBuild.OUTDATED":
+    "Scryers build, for gammel til diske og menuer",
+  "transcoding.workers.ffmpegBuild.OUTSIDE":
+    "Fremmed build, ingen diske eller menuer",
   "transcoding.workers.encoders": "Encodere",
   "transcoding.workers.hardwareEncoders": "Hardware-encodere",
   "transcoding.workers.standing.behind": "Opdatering tilgængelig: {{version}}",
@@ -16316,7 +17138,7 @@ const da: LocaleDictionary = {
   "transcoding.refusal.sshHostProxyDisabled":
     "Slå proxyen til, før du slår denne vært til.",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
-    "Angiv et programnavn, f.eks. ffmpeg, eller en fuld sti på højst {{max}} tegn.",
+    "Angiv en fuld sti på højst {{max}} tegn, eller lad feltet være tomt for at bruge den ffmpeg, der følger med workeren.",
   "transcoding.refusal.sshHostScratchDirRequired":
     "Angiv en mappe på værten til kodningsoutput.",
   "transcoding.refusal.sshHostScratchDirInvalid":
@@ -16331,6 +17153,8 @@ const da: LocaleDictionary = {
     "Workeren bruger en forbindelsesversion, som denne Scryer ikke understøtter. Installer en matchende scryer-transcode-worker.",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "Workerens forbindelseshåndtryk mislykkedes.",
+  "transcoding.refusal.startedWorkerLinkTimeout":
+    "Workeren svarede ikke på sin forbindelse i tide.",
   "transcoding.refusal.startedWorkerNotFound":
     "Scryer kører ikke denne worker.",
   "transcoding.refusal.sshWorkerStreamsMissing":
@@ -16347,6 +17171,11 @@ const da: LocaleDictionary = {
     "Workeren kunne ikke bruge arbejdsmappen.",
   "transcoding.refusal.sshWorkerScratchLocked":
     "En anden worker bruger arbejdsmappen.",
+  "transcoding.refusal.sshWorkerNotEnrolled":
+    "Workeren er ikke tilmeldt Scryer.",
+  "transcoding.refusal.sshWorkerRefused": "Scryer afviste workeren.",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "Den Scryer, der svarede, er ikke den, workeren blev tilmeldt.",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "Noget på værten skrev tekst ud, før workeren startede, som regel en opstartsfil til shellen. Sørg for, at den ikke skriver noget, når der ikke er en terminal.",
   "transcoding.refusal.sshWorkerFailed": "Workeren stoppede med en fejl.",
@@ -16383,6 +17212,17 @@ const da: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Sti i Scryer",
   "transcoding.mappings.hostPath": "Sti på denne maskine",
   "transcoding.mappings.path": "Sti",
+  "transcoding.workerSchedule.title": "Tidsplan for {{name}}",
+  "transcoding.workerSchedule.help":
+    "Hvornår denne worker må køre kodninger. Når transkodning sættes på pause, stopper alle workere stadig, og disklæsninger kører når som helst.",
+  "transcoding.workerSchedule.followInstance": "Følg instansens tidsplan",
+  "transcoding.workerSchedule.ownWindows": "Egne tidsrum",
+  "transcoding.workerSchedule.always": "Altid tilladt",
+  "transcoding.workerSchedule.noWindows":
+    "Ingen tidsrum endnu: tilføj mindst ét.",
+  "transcoding.workerSchedule.outside": "Uden for sin tidsplan nu",
+  "transcoding.workerSchedule.outsideUntil":
+    "Uden for sin tidsplan indtil {{time}}",
   "transcoding.threads.open": "CPU-tråde",
   "transcoding.threads.openCount": "CPU-tråde: {{count}}",
   "transcoding.threads.title": "CPU-tråde for {{name}}",
@@ -16425,10 +17265,10 @@ const da: LocaleDictionary = {
   "transcoding.sshHosts.proxyHelp": "Kun SSH-tunnelproxyer vises.",
   "transcoding.sshHosts.ffmpegPath": "ffmpeg-sti",
   "transcoding.sshHosts.ffmpegPathHelp":
-    "Et programnavn på værtens PATH eller en fuld sti. Lad være tom for ffmpeg.",
+    "Lad være tom for at bruge den ffmpeg, der følger med workeren. Enhver anden ffmpeg kræver en fuld sti, understøttes ikke og klarer hverken diske eller menuer.",
   "transcoding.sshHosts.workerPath": "Worker-sti",
   "transcoding.sshHosts.workerPathHelp":
-    "Den fulde sti til programmet scryer-transcode-worker på værten, f.eks. /usr/local/bin/scryer-transcode-worker.",
+    "Den fulde sti til programmet scryer-transcode-worker på værten, f.eks. /opt/scryer-transcode/scryer-transcode-worker. Behold resten af udgivelsens arkiv ved siden af det, også mappen ffmpeg.",
   "transcoding.sshHosts.scratchDir": "Arbejdsmappe",
   "transcoding.sshHosts.scratchDirHelp":
     "En mappe på værten, hvor kodninger skriver deres output.",
@@ -16471,6 +17311,1525 @@ const da: LocaleDictionary = {
     "Billedværten leverer ikke længere det billede. Vælg et andet.",
   "titleArtwork.refusal.fetchFailed":
     "Billedet kunne ikke hentes lige nu. Intet blev ændret; prøv igen om lidt.",
+  "wanted.tabSubtitles": "Undertekster",
+  "subtitleMissing.noItems":
+    "Ingen overvågede filer mangler en ønsket undertekst.",
+  "subtitleMissing.loadFailed":
+    "Filerne uden undertekster kunne ikke indlæses.",
+  "subtitleMissing.totalCount": "Filer uden undertekster: {{count}}",
+  "subtitleMissing.searchSelected": "Søg i valgte ({{count}})",
+  "subtitleMissing.searchAll": "Søg i alle",
+  "subtitleMissing.searchAllHint":
+    "Søger i baggrunden efter de første 1000 filer på denne liste.",
+  "subtitleMissing.selectPage": "Vælg alle filer på denne side",
+  "subtitleMissing.selectFile": "Vælg {{name}}",
+  "subtitleMissing.columnFile": "Fil",
+  "subtitleMissing.columnMissing": "Manglende sprog",
+  "subtitleMissing.stateSearchDue": "Søgning forfalden",
+  "subtitleMissing.stateNothingFound":
+    "Intet fundet endnu; søger igen {{time}}",
+  "subtitleMissing.selectionInvalid":
+    "Vælg mellem én og 1000 filer fra denne liste.",
+  "subtitleMissing.alreadyRunning":
+    "En søgning efter undertekster kører allerede.",
+  "subtitle.titleProfileHeading": "Undertekstprofil",
+  "subtitle.titleProfileHelp":
+    "De undertekstsprog, der søges efter for denne titel.",
+  "subtitle.titleProfileFromLibrary": "Bibliotekets profil",
+  "subtitle.titleProfileFromLibraryNamed": "Bibliotekets profil ({{name}})",
+  "subtitle.titleProfileSaveFailed": "Undertekstprofilen kunne ikke ændres.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID":
+    "Denne liste er forældet. Indlæs den igen.",
+  "settings.sub.upgradeEnabled": "Opgrader undertekster uden fuldt match",
+  "settings.sub.upgradeEnabledHelp":
+    "Hver 12. time søger Scryer igen efter en bedre undertekst end en, den valgte uden fuldt match, og erstatter den kun med en tydeligt bedre. Den gamle fil flyttes til papirkurven; er papirkurven slået fra, erstattes intet. Undertekster, du selv har valgt, importeret eller redigeret, røres aldrig.",
+  "settings.sub.upgradeWindowDays": "Søg efter opgraderinger i (dage)",
+  "settings.recycleBinReasonSubtitleUpgrade": "Opgradering af undertekst",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE":
+    "Perioden for opgradering af undertekster skal være mellem 1 og 30 dage.",
+  "subtitle.tools.upload": "Upload undertekst",
+  "subtitle.tools.uploadHint":
+    "Underteksten gemmes ved siden af videoen under Scryers undertekstnavn. En eksisterende undertekst erstattes aldrig.",
+  "subtitle.tools.file": "Undertekstfil",
+  "subtitle.tools.language": "Sprogkode",
+  "subtitle.tools.uploaded": "Underteksten er uploadet.",
+  "subtitle.tools.open": "Undertekstværktøjer",
+  "subtitle.tools.view": "Vis",
+  "subtitle.tools.shift": "Forskyd",
+  "subtitle.tools.resync": "Synkroniser igen",
+  "subtitle.tools.offsetMs": "Forskydning i millisekunder",
+  "subtitle.tools.previewOnly":
+    "Kun forhåndsvisning. Filen på disken ændres ikke.",
+  "subtitle.tools.runPreview": "Forhåndsvis",
+  "subtitle.tools.truncated": "Kun starten af underteksten vises.",
+  "subtitle.tools.shiftedCues": "Forskudte replikker: {{count}}",
+  "subtitle.tools.audioTrack": "Lydspor",
+  "subtitle.tools.defaultAudio": "Standardlydspor",
+  "subtitle.tools.reference": "Referenceundertekst",
+  "subtitle.tools.noReference": "Ingen",
+  "subtitle.tools.embeddedTrack": "Indlejret spor {{number}}",
+  "subtitle.tools.aligned": "Justeret med en forskydning på {{offset}} ms.",
+  "subtitle.tools.skip.alreadyInSync":
+    "Underteksten er allerede synkroniseret.",
+  "subtitle.tools.skip.offsetTooLarge":
+    "Den fundne forskydning er større end det tilladte maksimum.",
+  "subtitle.tools.skip.audioUnreadable": "Lydsporet kunne ikke læses.",
+  "subtitle.tools.skip.formatUnsupported":
+    "Synkroniseringen kan ikke læse dette undertekstformat.",
+  "subtitle.tools.skip.pluginMissing":
+    "Pluginnet til undertekstsynkronisering er ikke installeret eller er for gammelt.",
+  "subtitle.tools.skip.noMatch": "Der blev ikke fundet en pålidelig justering.",
+  "error.reason.SUBTITLES_SUBTITLE_NOT_FOUND": "Underteksten blev ikke fundet.",
+  "error.reason.SUBTITLES_UPLOAD_EMPTY": "Den uploadede fil er tom.",
+  "error.reason.SUBTITLES_UPLOAD_UNREADABLE":
+    "Den uploadede fil kunne ikke læses.",
+  "error.reason.SUBTITLES_UPLOAD_TOO_LARGE":
+    "Underteksten er større end 8 MiB.",
+  "error.reason.SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED":
+    "Upload en undertekst i SRT, ASS, SSA eller WebVTT.",
+  "error.reason.SUBTITLES_UPLOAD_DESTINATION_TAKEN":
+    "Der findes allerede en undertekst med dette sprog og disse markeringer til filen.",
+  "error.reason.SUBTITLES_TIMING_FORMAT_UNSUPPORTED":
+    "Kun undertekster i SRT, WebVTT, ASS og SSA kan forskydes.",
+  "error.reason.SUBTITLES_SHIFT_OUT_OF_RANGE":
+    "Forskydningen må højst være ti timer i begge retninger.",
+  "error.reason.SUBTITLES_RESYNC_REFERENCE_INVALID":
+    "Den reference kan ikke bruges til denne undertekst.",
+  "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
+    "Vælg et lydspor, der har et sprog.",
+  "settings.sub.cleanDownloaded": "Rens downloadede og uploadede undertekster",
+  "settings.sub.cleanDownloadedHelp":
+    "Kører en downloadet eller uploadet SRT-undertekst gennem et installeret rense-plugins regler for sproget, før den gemmes. Undertekster, der allerede ligger på disken, ændres ikke.",
+  "subtitle.generated": "Genereret",
+  "subtitle.generate.title": "Lav undertekster ud fra billedundertekster",
+  "subtitle.generate.hint":
+    "Læser en PGS- eller VobSub-undertekst og gemmer den genkendte tekst ved siden af videoen. En eksisterende fil erstattes aldrig.",
+  "subtitle.generate.none": "Denne fil har ingen billedundertekster.",
+  "subtitle.generate.source": "Billedundertekst",
+  "subtitle.generate.start": "Start",
+  "subtitle.generate.started": "Generering af undertekster er startet.",
+  "subtitle.generate.noPlugin": "intet plugin",
+  "subtitle.generate.kindEmbedded": "Spor",
+  "subtitle.generate.kindSup": "SUP-fil",
+  "subtitle.generate.kindIdxSub": "IDX/SUB-fil",
+  "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID":
+    "Den billedundertekst er ikke tilgængelig for denne fil.",
+  "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED":
+    "Dette billedundertekstspor er gemt på en måde, der ikke kan læses.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE":
+    "Billedunderteksten kunne ikke læses.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY":
+    "Billedunderteksten indeholder ingen tekst at genkende.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE":
+    "Billedunderteksten er for stor til at blive behandlet.",
+  "error.reason.SUBTITLES_GENERATE_READ_LIMIT":
+    "Læsning af dette spor kræver mere af videoen, end der er tilladt.",
+  "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE":
+    "Intet installeret plugin kan lave undertekster på dette sprog ud fra denne billedundertekst.",
+  "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING":
+    "Der laves allerede undertekster til denne fil.",
+  "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN":
+    "Der findes allerede en undertekst med dette sprog og disse markeringer til filen.",
+  "error.reason.SUBTITLES_GENERATE_NOT_RECORDED":
+    "Den genererede undertekst kunne ikke registreres.",
+  "error.reason.SUBTITLES_GENERATE_LANGUAGE_REQUIRED":
+    "Vælg undertekstens sprog.",
+  "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE":
+    "Pluginets genkendelsesdata kunne ikke downloades.",
+  "error.reason.PLUGIN_DESCRIPTOR_RESOURCES_INVALID":
+    "Plugin-beskrivelsen angiver ugyldige ressourcer.",
+  "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE":
+    "Installer pluginnet til undertekstsynkronisering for at synkronisere undertekster igen.",
+  "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT":
+    "Det indlejrede spor fortsætter ud over den del af videoen, som en ny synkronisering læser. Vælg i stedet et lydspor eller en ekstern undertekst.",
+  "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED":
+    "Underteksten kunne ikke gemmes. Prøv igen.",
+  "subtitle.tools.apply": "Anvend",
+  "subtitle.tools.applyConfirm":
+    "Den nuværende undertekstfil flyttes til papirkurven, og denne version træder i stedet under samme navn.",
+  "subtitle.tools.applied":
+    "Undertekst ændret. Den gamle fil ligger i papirkurven.",
+  "settings.recycleBinReasonSubtitleAdjusted":
+    "Forskudt eller gensynkroniseret undertekst",
+  "error.reason.SUBTITLES_APPLY_BUSY":
+    "En anden undertekstopgave arbejder på denne fil. Prøv igen om lidt.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE":
+    "Papirkurven er slået fra eller kan ikke modtage filer, så den gamle undertekst kan ikke beholdes. Intet blev ændret.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED":
+    "Undertekstfilen ændrede sig, mens ændringen blev anvendt. Intet blev erstattet; lav forhåndsvisningen igen.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED":
+    "Underteksten ville forblive præcis som den er.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED":
+    "Synkroniseringen fandt ingen ny timing, så der er intet at anvende.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED":
+    "Resultatet er ikke længere det, der blev vist. Vis forhåndsvisningen igen, før du anvender.",
+  "settings.groups.title": "Grupper",
+  "settings.groups.description":
+    "En gruppe giver sine medlemmer tilladelser ud over dem på deres egen konto. En gruppe tilføjer kun adgang.",
+  "settings.groups.create": "Opret gruppe",
+  "settings.groups.edit": "Rediger gruppe",
+  "settings.groups.delete": "Slet gruppe",
+  "settings.groups.empty": "Ingen grupper endnu.",
+  "settings.groups.descriptionLabel": "Beskrivelse",
+  "settings.groups.allLibraries": "Alle biblioteker, også nye",
+  "settings.groups.members": "Medlemmer",
+  "settings.groups.membersTitle": "Medlemmer af {{name}}",
+  "settings.groups.noMembers": "Ingen medlemmer.",
+  "settings.groups.membersMore": "Viser {{shown}} af {{total}} medlemmer.",
+  "settings.groups.groupsMore": "Viser {{shown}} af {{total}} grupper.",
+  "settings.groups.addMembers": "Tilføj medlemmer",
+  "settings.groups.removeMember": "Fjern fra gruppe",
+  "settings.groups.ssoBadge": "Single sign-on",
+  "settings.groups.ssoManaged":
+    "Angivet af single sign-on. Ændr det hos login-udbyderen.",
+  "settings.groups.userGroups": "Grupper",
+  "settings.groups.summaryApp": "App: {{permissions}}",
+  "settings.groups.summaryAllLibraries": "Alle biblioteker: {{permissions}}",
+  "settings.groups.summaryLibraries":
+    "Tilføjer tilladelser i valgte biblioteker ({{count}})",
+  "settings.groups.summaryNone": "Ingen tilladelser",
+  "settings.groups.deleteConfirm":
+    "Slet {{name}}? Medlemmerne ({{count}}) mister de tilladelser, gruppen giver dem. Tilladelser på deres egne konti bevares.",
+  "settings.groups.created": "Gruppen {{name}} er oprettet.",
+  "settings.groups.updated": "Gruppen {{name}} er gemt.",
+  "settings.groups.deleted": "Gruppen {{name}} er slettet.",
+  "settings.groups.membersUpdated": "Medlemmer af {{name}} er opdateret.",
+  "settings.groups.userGroupsUpdated": "Grupper for {{name}} er opdateret.",
+  "settings.groups.sourcesTitle": "Hvor adgangen kommer fra",
+  "settings.groups.sourceOwn": "Egen konto",
+  "settings.groups.sourcesEmpty": "Ingen tilladelser.",
+  "error.reason.GROUP_NAME_TAKEN": "En anden gruppe har allerede det navn.",
+  "error.reason.GROUP_NAME_INVALID": "Giv gruppen et navn på højst 100 tegn.",
+  "error.reason.GROUP_DESCRIPTION_INVALID":
+    "Beskrivelsen må højst være på 500 tegn.",
+  "error.reason.GROUP_LAST_ADMINISTRATOR":
+    "Denne ændring ville ikke efterlade nogen administrator, der kan logge ind og har alle app-tilladelser. Intet blev ændret.",
+  "error.reason.GROUP_OWN_ACCESS_REQUIRED":
+    "Denne ændring ville fjerne din egen tilladelse til at administrere brugere eller tilladelser. Intet blev ændret.",
+  "error.reason.GROUP_MEMBERSHIP_OWNED_BY_SSO":
+    "Single sign-on styrer dette medlemskab. Ændr det hos login-udbyderen.",
+  "error.reason.GROUP_TOO_MANY_ITEMS":
+    "For mange brugere eller grupper i én ændring. Foretag ændringen i mindre trin.",
+  "error.reason.GROUP_NOT_FOUND": "Den gruppe findes ikke længere.",
+  "error.reason.GROUP_MEMBER_NOT_FOUND":
+    "En af de brugere findes ikke længere.",
+  "error.reason.GROUP_LIBRARY_NOT_FOUND":
+    "Et af de biblioteker findes ikke længere.",
+  "sso.title": "Single sign-on",
+  "sso.description": "Lad folk logge ind med en OpenID Connect-udbyder.",
+  "sso.enabled": "Vis single sign-on på login-siden",
+  "sso.displayName": "Udbyderens navn",
+  "sso.issuer": "Udsteder-URL",
+  "sso.clientId": "Klient-ID",
+  "sso.clientSecret": "Klienthemmelighed",
+  "sso.clientSecretKept": "Gemt. Lad feltet stå tomt for at beholde den.",
+  "sso.requiredGroup": "Påkrævet udbydergruppe",
+  "sso.requiredGroupHint":
+    "Når feltet er tomt, kan alle hos udbyderen logge ind.",
+  "sso.callbackUrl": "Omdirigerings-URL til udbyderen",
+  "sso.callbackUrlMissing":
+    "Angiv først den offentlige URL under Indstillinger → Sikkerhed og adgang.",
+  "sso.addNewUsers": "Opret en konto ved en persons første login",
+  "sso.startingGroups": "Grupper til nye konti",
+  "sso.requireSecondFactor": "Kræv også Scryers anden faktor",
+  "sso.caCertificate": "Udbyderens CA-certifikat (PEM, valgfrit)",
+  "sso.backChannelNote":
+    "Sæt udbyderens back-channel-logout-URL til /auth/oidc/backchannel-logout, så et logout dér også afslutter Scryer-sessioner. API-nøgler påvirkes ikke.",
+  "sso.test": "Test",
+  "sso.testPassed": "Udbyderens discovery-dokument og nøgler blev indlæst.",
+  "sso.testFailed": "Udbyderen kunne ikke kontrolleres.",
+  "sso.saved": "Single sign-on gemt.",
+  "sso.delete": "Fjern udbyder",
+  "sso.deleteConfirm":
+    "Fjern single sign-on-udbyderen? Dem, der kun logger ind via den, skal bruge en anden måde at logge ind på.",
+  "error.reason.OIDC_STEP_UP_NOT_ALLOWED":
+    "Bekræft i stedet med din godkendelsesapp eller adgangsnøgle.",
+  "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
+    "Afslut login i den browser, hvor du startede.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Denne Weaver understøtter ikke forbindelse.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Weaver kunne ikke nås.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Kun en Weaver-downloadklient kan forbindes på denne måde.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "Downloadklientens adresse er ikke gyldig.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "Weaver-adressen til din browser er ikke gyldig.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Åbn Scryer på dens offentlige URL for at forbinde, eller ret den offentlige URL i indstillingerne.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "Forbindelsen udløb eller blev startet i en anden browser.",
+  "error.reason.WEAVER_LINK_BUSY": "For mange forbindelser venter på svar.",
+  "error.reason.WEAVER_LINK_DENIED": "Adgangen blev afvist i Weaver.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver afviste anmodningen om at forbinde.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Du må ikke længere ændre downloadklienter.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver ville ikke registrere Scryer.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver sendte et svar, som Scryer ikke kan bruge.",
+  "error.reason.WEAVER_LINK_ENDED": "Weaver afsluttede denne forbindelse.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver kender ikke længere Scryer.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Adressen peger nu på en anden Weaver end den, der blev forbundet.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver tillader ikke en forbundet app at gøre dette.",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer kunne ikke fuldføre forbindelsen.",
+  "sso.issuerChangeTitle": "Skift udsteder?",
+  "sso.issuerChangeConfirm":
+    "En ny udsteder er en anden gruppe personer. Alle single sign-on-koblinger og alle gruppemedlemskaber, som udbyderen har givet, fjernes.",
+  "sso.linkedAccountCount": "Personer, der mister single sign-on: {{count}}",
+  "sso.mappings": "Gruppetilknytninger",
+  "sso.mappingsHint":
+    "Hver udbydergruppe giver en Scryer-gruppe. Nye tilknytninger gælder fra hver persons næste login. At fjerne en tilknytning fjerner kun den adgang, den gav; adgang givet manuelt ændres aldrig.",
+  "sso.mappingProviderGroup": "Udbydergruppe",
+  "sso.mappingGroup": "Scryer-gruppe",
+  "sso.signInWith": "Log ind med {{name}}",
+  "sso.signInFailed": "Single sign-on blev ikke fuldført. Prøv igen.",
+  "sso.claimTitle": "Forbind din konto",
+  "sso.claimDescription":
+    "Log ind med {{name}} for at forbinde den til din eksisterende Scryer-konto. Linket virker én gang.",
+  "sso.confirmWith": "Bekræft med {{name}}",
+  "sso.linkWith": "Tilknyt {{name}}",
+  "sso.linkFailed": "Tilknytningen kunne ikke startes.",
+  "sso.linked": "Single sign-on-konto tilknyttet.",
+  "sso.claimLinkCreate": "Opret single sign-on-link",
+  "sso.claimLinkFailed": "Linket kunne ikke oprettes.",
+  "sso.claimLinkCopied": "Link kopieret.",
+  "sso.claimLinkHint":
+    "Send dette engangslink til personen. Personens næste single sign-on forbindes med denne konto.",
+  "error.reason.OIDC_PROVIDER_NOT_CONFIGURED": "Single sign-on er ikke sat op.",
+  "error.reason.OIDC_PUBLIC_URL_REQUIRED":
+    "Single sign-on kræver den offentlige URL. Angiv den under Indstillinger → Sikkerhed og adgang.",
+  "error.reason.OIDC_DISPLAY_NAME_INVALID":
+    "Angiv et udbydernavn på højst 100 tegn.",
+  "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Angiv klienthemmeligheden.",
+  "error.reason.OIDC_REQUIRED_GROUP_INVALID":
+    "Navnet på den påkrævede gruppe er ugyldigt.",
+  "error.reason.OIDC_GROUP_MAPPING_INVALID":
+    "Den gruppetilknytning er ugyldig.",
+  "error.reason.OIDC_SIGN_IN_EXPIRED":
+    "Login tog for lang tid eller blev startet i en anden browser. Prøv igen.",
+  "error.reason.OIDC_SIGN_IN_BUSY":
+    "For mange logins er i gang. Prøv igen om lidt.",
+  "error.reason.OIDC_RETURN_PATH_INVALID":
+    "Siden, der skal vendes tilbage til, er ugyldig.",
+  "error.reason.OIDC_ACCOUNT_NOT_LINKED":
+    "Der er ingen Scryer-konto tilknyttet dette login. Bed en administrator om et link.",
+  "error.reason.OIDC_ACCOUNT_DISABLED":
+    "Denne Scryer-konto kan ikke logge ind.",
+  "error.reason.OIDC_REQUIRED_GROUP_MISSING":
+    "Din udbyderkonto er ikke i den gruppe, der må logge ind i Scryer.",
+  "error.reason.OIDC_GROUPS_CLAIM_TOO_MANY":
+    "Din udbyderkonto er i for mange grupper til, at Scryer kan læse dem.",
+  "error.reason.OIDC_CLAIM_LINK_INVALID":
+    "Dette link er udløbet eller allerede brugt. Bed om et nyt.",
+  "error.reason.OIDC_IDENTITY_ALREADY_LINKED":
+    "Den udbyderkonto er allerede tilknyttet en anden Scryer-konto.",
+  "error.reason.OIDC_USER_ALREADY_LINKED":
+    "Denne Scryer-konto er allerede tilknyttet en udbyderkonto.",
+  "error.reason.OIDC_STEP_UP_SUBJECT_MISMATCH":
+    "Bekræft med den udbyderkonto, der er tilknyttet denne Scryer-konto.",
+  "error.reason.OIDC_AUTH_TIME_REQUIRED":
+    "Udbyderen oplyste ikke, hvornår du loggede ind, så den kan ikke bekræfte dig.",
+  "error.reason.OIDC_CODE_INVALID": "Dette login er udløbet. Log ind igen.",
+  "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
+    "Tilknyt en udbyderkonto i din profil, før du bekræfter med den.",
+  "settings.sub.ocrTitle": "OCR af billedundertekster",
+  "settings.sub.ocrEnabled": "Lav tekstundertekster ud fra billedundertekster",
+  "settings.sub.ocrEnabledHelp":
+    "Når en fil har en PGS- eller VobSub-undertekst på et ønsket sprog, læser et installeret OCR-plugin den og gemmer teksten ved siden af videoen i stedet for at søge hos udbyderne. Nye og opgraderede filer læses med det samme; filer, der allerede er i biblioteket, venter på den natlige kørsel.",
+  "settings.sub.ocrLanguages": "Sprog, det kan læse: {{languages}}",
+  "settings.sub.ocrLanguagesAny":
+    "Det installerede plugin læser alle sprog, det har en model til.",
+  "settings.sub.ocrBacklogTime": "Starttidspunkt om natten",
+  "settings.sub.ocrBacklogHours": "Kørselslængde i timer",
+  "settings.sub.ocrBacklogHelp":
+    "Filer, der allerede er i biblioteket, læses én ad gangen fra starttidspunktet, indtil kørselslængden er gået. Resten venter til næste nat.",
+  "settings.sub.ocrModelNote":
+    "Den første fil på et sprog downloader modellen til det sprog, hvilket kan tage et par minutter.",
+  "settings.sub.ocrPluginRequiredTitle": "OCR-plugin påkrævet",
+  "settings.sub.ocrPluginRequiredDescription":
+    "Installer {{plugin}} for at lave tekstundertekster ud fra billedundertekster.",
+  "settings.sub.ocrPluginUnavailable":
+    "OCR-pluginnet er ikke tilgængeligt i plugin-kataloget.",
+  "settings.sub.ocrPluginDisabled":
+    "OCR-pluginnet er installeret, men deaktiveret. Aktivér det under Plugins for at lave tekstundertekster ud fra billedundertekster.",
+  "settings.sub.ocrPluginBlocked":
+    "OCR-pluginnet kan ikke installeres: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Rense-plugin påkrævet",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Installer {{plugin}} for at rense downloadede og uploadede undertekster.",
+  "settings.sub.cleanupPluginUnavailable":
+    "Rense-pluginnet er ikke tilgængeligt i plugin-kataloget.",
+  "settings.sub.cleanupPluginDisabled":
+    "Rense-pluginnet er installeret, men deaktiveret. Aktivér det under Plugins for at rense downloadede og uploadede undertekster.",
+  "settings.sub.cleanupPluginBlocked":
+    "Rense-pluginnet kan ikke installeres: {{reason}}",
+  "subtitle.tools.cleanup": "Ret OCR-fejl",
+  "subtitle.tools.cleanupHelp":
+    "Kører denne undertekst gennem et installeret rense-plugins regler for sproget og viser en forhåndsvisning af resultatet. Knappen Anvend gemmer det.",
+  "subtitle.tools.cleanupChanges": "Ændrede linjer: {{count}}",
+  "subtitleMissing.ocrImmediate": "Venter på OCR",
+  "subtitleMissing.ocrBacklog": "Natlig OCR",
+  "subtitleMissing.ocrFailed": "OCR mislykkedes",
+  "subtitleMissing.ocrFilter": "OCR-status",
+  "subtitleMissing.ocrAll": "Alle OCR-statusser",
+  "subtitleMissing.ocrNone": "Ingen OCR",
+  "jobs.builtin.SubtitleOcrBacklog.name": "OCR af billedundertekster",
+  "jobs.builtin.SubtitleOcrBacklog.description":
+    "Laver tekstundertekster ud fra billedunderteksterne i filer, der venter på OCR, én ad gangen, indtil kørselslængden er gået.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length":
+    "Dagligt på OCR-starttidspunktet, i OCR-kørselslængden",
+  "activity.jobs.services.subtitleOcrSchedule": "OCR af billedundertekster",
+  "activity.jobs.subtitleOcrOutcome.windowEnded":
+    "Stoppede, da kørselslængden var gået; resten venter på næste kørsel",
+  "activity.jobs.subtitleOcrOutcome.filesFailed":
+    "Nogle filer mislykkedes; der søges i stedet hos udbyderne efter dem",
+  "error.reason.SUBTITLES_GENERATE_DISABLED":
+    "OCR af billedundertekster er slået fra i undertekstindstillingerne.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT":
+    "Der blev ikke genkendt nogen tekst i denne billedundertekst.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE":
+    "Den genkendte undertekst er større end den tilladte størrelse.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT":
+    "Læsningen af denne billedundertekst tog for lang tid og blev stoppet.",
+  "error.reason.SUBTITLES_GENERATE_FAILED":
+    "OCR-pluginnet kunne ikke lave undertekster ud fra denne billedundertekst.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED":
+    "Intet installeret rense-plugin har regler for denne underteksts sprog.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED":
+    "Kun SRT-undertekster kan renses.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED":
+    "Rense-pluginnet kunne ikke rense denne undertekst.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID":
+    "OCR-starttidspunktet skal være et klokkeslæt i formatet HH:MM.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
+    "OCR-kørselslængden skal være fra 1 til 24 timer.",
+  "pairing.title": "Andre enheder",
+  "pairing.addDevice": "Tilføj en enhed",
+  "pairing.instructions":
+    "Scan koden, eller åbn denne adresse og indtast koden nedenfor.",
+  "pairing.newCodeIn": "Ny kode om {{time}}",
+  "pairing.paused":
+    "Parring er sat på pause efter for mange forkerte koder. En ny kode vises om {{time}}.",
+  "pairing.networkOff": "Scryer lytter kun til denne enhed.",
+  "pairing.noDevices": "Ingen andre enheder er parret.",
+  "pairing.deviceLabel": "{{browser}} på {{platform}}",
+  "pairing.unknownDevice": "Ukendt enhed",
+  "pairing.added": "Tilføjet {{date}}",
+  "pairing.qrLabel": "QR-kode til parring",
+  "pairing.failed": "Noget gik galt.",
+  "pairing.enterTitle": "Par denne enhed",
+  "pairing.enterDescription":
+    "Indtast koden, der vises på den enhed, der kører Scryer, under Indstillinger, Sikkerhed.",
+  "pairing.codeLabel": "Parringskode",
+  "pairing.pair": "Par",
+  "pairing.pairing": "Parrer…",
+  "error.reason.DEVICE_PAIRING_NOT_OFFERED": "Der tilbydes ingen parringskode.",
+  "error.reason.DEVICE_PAIRING_CODE_WRONG": "Det er ikke koden på skærmen.",
+  "error.reason.DEVICE_PAIRING_PAUSED": "For mange forkerte koder.",
+  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "For mange enheder er parret.",
+  "error.reason.DEVICE_PAIRING_REMOVED": "Denne enhed blev fjernet.",
+  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY":
+    "Kun den enhed, der kører Scryer, kan tilføje eller fjerne enheder.",
+  "error.reason.DEVICE_PAIRING_SESSION_FIXED":
+    "En parret enhed kan ikke starte en ny session.",
+  "tvSetup.keyOk": "OK",
+  "tvSetup.keyBack": "TILBAGE",
+  "tvSetup.hintChoose": "Vælg",
+  "tvSetup.hintMove": "Flyt",
+  "tvSetup.hintBack": "Forrige trin",
+  "tvSetup.hintToggle": "Slå til eller fra",
+  "tvSetup.hintItsFolders": "Dens mapper",
+  "tvSetup.hintOpenFolder": "Åbn mappe",
+  "tvSetup.progressCollect": "Bibliotek",
+  "tvSetup.progressStorage": "Lager",
+  "tvSetup.progressQuality": "Kvalitet",
+  "tvSetup.progressDownloader": "Downloader",
+  "tvSetup.progressIndexer": "Indekser",
+  "tvSetup.welcomeTitle": "Sæt Scryer op",
+  "tvSetup.fromPhoneShort": "Fra en telefon",
+  "tvSetup.skip": "Spring over for nu",
+  "tvSetup.recommended": "Anbefalet",
+  "tvSetup.phoneWaiting": "Venter på en telefon eller bærbar",
+  "tvSetup.phoneTitle": "Gør færdig på en telefon eller bærbar",
+  "tvSetup.phoneStep1": "Gå på samme netværk som dette tv",
+  "tvSetup.phoneStep2": "Scan koden",
+  "tvSetup.phoneStep2Note": "Eller åbn adressen i en browser, og skriv koden.",
+  "tvSetup.phoneStep3": "Fortsæt der",
+  "tvSetup.phoneStep3Note":
+    "Telefonen forbliver logget ind. Fjern den når som helst i Indstillinger.",
+  "tvSetup.phoneHere": "Sæt op her i stedet",
+  "tvSetup.pairOrOpen": "eller åbn denne adresse, og skriv koden",
+  "tvSetup.pairNetworkOff":
+    "Scryer svarer kun dette tv indtil videre. En telefon eller bærbar kan være med, når Scryer også svarer på dit hjemmenetværk.",
+  "tvSetup.pairAllow": "Tillad andre enheder",
+  "tvSetup.pairAllowNote":
+    "Scryer genstarter, hvilket tager et par sekunder. En enhed skal stadig bruge koden på denne skærm for at komme ind.",
+  "tvSetup.collectTitle": "Hvad samler du på?",
+  "tvSetup.storageTitle": "Hvor skal dit bibliotek ligge?",
+  "tvSetup.storageOwn": "Scryers egen mappe",
+  "tvSetup.storageInternal": "Intern lagerplads",
+  "tvSetup.storageRoom": "{{available}} ledig af {{total}}",
+  "tvSetup.storageRoomUnknown": "Ledig plads ukendt",
+  "tvSetup.storageSmall": "For lille til et bibliotek",
+  "tvSetup.storageNone": "Ingen lagerplads fundet.",
+  "tvSetup.storagePlanTitle": "Et nyt bibliotek på {{name}}",
+  "tvSetup.storageFits": "Film, der er plads til i 1080p: cirka {{count}}",
+  "tvSetup.storageShared":
+    "En medieserver på dette tv kan læse nye filer med det samme.",
+  "tvSetup.storageOwnPrivate": "Andre apps kan ikke læse denne mappe.",
+  "tvSetup.storageUse": "Brug dette drev",
+  "tvSetup.chooseFolders": "Vælg mapper",
+  "tvSetup.foldersTitle": "Vælg mapperne",
+  "tvSetup.foldersBody":
+    "Til et bibliotek, du allerede har. Scryer læser det, der er, og arkiverer nyt ved siden af.",
+  "tvSetup.foldersChoose": "Vælg en mappe",
+  "tvSetup.foldersChoosing": "Vælger",
+  "tvSetup.foldersChosen": "Valgt",
+  "tvSetup.foldersLeft": "Vælg en mappe til hver for at fortsætte.",
+  "tvSetup.foldersFor": "En mappe til {{name}}",
+  "tvSetup.foldersUp": "En mappe op",
+  "tvSetup.foldersUse": "Brug {{name}}",
+  "tvSetup.foldersNew": "Ny mappe: {{name}}",
+  "tvSetup.foldersTooMany": "Viser de første {{count}} mapper.",
+  "tvSetup.foldersAllChosen": "Alle mapper er valgt.",
+  "tvSetup.qualityTitle": "Hvor godt skal det se ud?",
+  "tvSetup.qualityBody":
+    "Det billede, Scryer går efter. Den tager den bedste udgivelse op til dette niveau og opgraderer, når en bedre dukker op.",
+  "tvSetup.qualityFilmSize": "En film fylder cirka",
+  "tvSetup.qualityFits": "Film, der er plads til, cirka",
+  "tvSetup.qualityCounted":
+    "Regnet ud fra de {{available}}, der er ledige på {{name}}. Film, Serier og Anime kan være forskellige senere, i Indstillinger.",
+  "tvSetup.qualityLater":
+    "Film, Serier og Anime kan være forskellige senere, i Indstillinger.",
+  "tvSetup.scryerDoes": "Finder og arkiverer",
+  "tvSetup.weaverDoes": "Henter",
+  "tvSetup.weaverLooking": "Leder efter Weaver på dette tv…",
+  "tvSetup.weaverHere": "Weaver er på dette tv",
+  "tvSetup.weaverHereBody":
+    "Scryer beder Weaver om adgang. Du siger ja én gang, på Weavers egen skærm, og der er intet at skrive.",
+  "tvSetup.weaverConnect": "Forbind Weaver",
+  "tvSetup.weaverConnected": "Weaver er forbundet",
+  "tvSetup.weaverMay": "Scryer må",
+  "tvSetup.weaverRuns": "Weaver kører",
+  "tvSetup.weaverOnThisTv": "På dette tv",
+  "tvSetup.otherDownloader": "Brug en anden downloader",
+  "tvSetup.otherDownloaderNote":
+    "SABnzbd, NZBGet, qBittorrent og andre på dit netværk",
+  "tvSetup.downloaderTitle": "Hvad skal hente for Scryer?",
+  "tvSetup.weaverNotInstalled": "Weaver er ikke på dette tv endnu.",
+  "tvSetup.weaverNotStarted": "Weaver er på dette tv, men kører ikke.",
+  "tvSetup.weaverNotAnswering": "Weaver svarer ikke.",
+  "tvSetup.weaverNotRecognised":
+    "Weaver på dette tv accepterer ikke anmodninger fra denne kopi af Scryer.",
+  "tvSetup.weaverNoAddress": "Weaver oplyste ikke, hvor den kører.",
+  "tvSetup.lookAgain": "Se igen",
+  "tvSetup.lookAgainNote": "Weaver er installeret og kører nu",
+  "tvSetup.skipDownloaderNote": "Scryer kan søge, men intet hentes endnu",
+  "tvSetup.weaverWhat": "Usenet og torrents, på dette tv",
+  "tvSetup.indexerTitle": "Ét trin kræver et tastatur",
+  "tvSetup.indexerBody":
+    "En indekser er der, hvor Scryer søger. At tilføje en kræver en adresse og en lang nøgle, så gør det fra en telefon eller bærbar.",
+  "tvSetup.indexerWaiting": "Venter på en indekser",
+  "tvSetup.indexerSaved": "En indekser er gemt",
+  "tvSetup.indexerPaired": "En telefon eller bærbar er parret",
+  "tvSetup.indexerPairedNote": "Tilføj indekseren der, under Indstillinger",
+  "tvSetup.readyTitle": "Scryer er klar",
+  "tvSetup.readyCollecting": "Samler",
+  "tvSetup.readyWeaverHere": "Weaver, på dette tv",
+  "tvSetup.readyAdded": "Tilføjet",
+  "tvSetup.readyDownloaderNone": "Ingen endnu, så intet hentes",
+  "tvSetup.readyIndexerNone": "Ingen endnu, så intet findes",
+  "tvSetup.readyOpen": "Åbn Scryer",
+  "tvSetup.readyAddIndexer": "Tilføj en indekser",
+  "tvApp.rail": "Hovedmenu",
+  "tvApp.newest": "Nyeste i dit bibliotek",
+  "tvApp.recentlyAdded": "Senest tilføjet",
+  "tvApp.seeAll": "Se alle",
+  "tvApp.downloading": "Downloader nu",
+  "tvApp.watchIn": "Se i {{server}}",
+  "tvApp.searchBetter": "Find en bedre udgivelse",
+  "tvApp.searchTitle": "Søg efter den",
+  "tvApp.searchEpisodes": "Søg efter manglende afsnit",
+  "tvApp.searchStarted": "Søger efter {{title}}",
+  "tvApp.searchSeasonStarted": "Søger efter sæson {{number}} af {{title}}",
+  "tvApp.searchFailed": "Søgningen kunne ikke starte",
+  "tvApp.saveFailed": "Det kunne ikke gemmes",
+  "tvApp.loadFailed": "Dette kunne ikke indlæses",
+  "tvApp.emptyHome": "Dit bibliotek er tomt",
+  "tvApp.emptyLibrary": "Intet her endnu",
+  "tvApp.titleGone": "Denne titel er ikke længere i biblioteket",
+  "tvApp.titlesCount": "Titler: {{count}}",
+  "tvApp.onDisk": "På disken: {{size}}",
+  "tvApp.noFile": "Ingen fil endnu",
+  "tvApp.noFileWatching": "Scryer holder øje med en udgivelse.",
+  "tvApp.noFileNotWatching":
+    "Denne titel er ikke overvåget, så Scryer leder ikke efter den.",
+  "tvApp.factHdr": "HDR",
+  "tvApp.specials": "Specialafsnit",
+  "tvApp.episodesHave": "Afsnit: {{have}} af {{expected}}",
+  "tvApp.activityEmpty": "Intet downloades",
+  "tvApp.timeLeft": "{{time}} tilbage",
+  "tvApp.searchPrompt": "Find en titel i dit bibliotek, eller en ny at tilføje",
+  "tvApp.searchNew": "Endnu ikke i dit bibliotek",
+  "tvApp.addOptions": "Muligheder",
+  "tvApp.addTo": "Føj til {{library}}",
+  "tvApp.alreadyInLibrary": "{{name}} er allerede i dit bibliotek",
+  "tvApp.addFailed": "Det kunne ikke tilføjes",
+  "tvApp.tomorrow": "I morgen",
+  "tvApp.calendarEmpty": "Intet i de næste to uger",
+  "tvApp.storageEmpty": "Ingen biblioteksmapper endnu.",
+  "tvApp.seasonEmpty": "Ingen afsnit i denne sæson endnu",
+  "tvApp.searchNewFailed": "Der kunne ikke søges efter nye titler",
+  "tvApp.emptyHomeSearchNote":
+    "Søg efter en film eller en serie for at tilføje den.",
+  "label.scrollDownIn": "{{label}}: rul ned",
+  "title.metadataInactive": "Metadata inaktive",
+  "title.table.ratingScryer": "Scryer-vurdering",
+  "label.notApplicable": "Ikke relevant",
+  "rulePacks.changesAdded": "Tilføjet ({{count}})",
+  "rulePacks.changesChanged": "Ændret ({{count}})",
+  "rulePacks.changesRemoved": "Fjernet ({{count}})",
+  "rulePacks.reviewChanges":
+    "Gennemgå ændringerne i {{name}}, før du anvender dem.",
+  "rulePacks.removeConfirm":
+    "Fjern {{name}} og dens sporede regler? Tilpassede kopier bevares.",
+  "manualImport.archivePluginRequired":
+    "Importen er blokeret, fordi downloadet indeholder arkivfiler. Installer, opdater eller aktivér pluginnet til arkivudpakning, og importér igen.",
+  "pending.status.waiting": "Venter",
+  "pending.status.standby": "I reserve",
+  "pending.status.processing": "Behandles",
+  "pending.status.superseded": "Erstattet",
+  "pending.status.expired": "Udløbet",
+  "pending.status.dismissed": "Afvist",
+  "pending.phase.closed": "Lukket",
+  "pending.phase.scheduled": "Planlagt",
+  "label.scrollRight": "Rul til højre",
+  "label.scrollLeft": "Rul til venstre",
+  "transcoding.tab.optical": "Optiske diske",
+  "activity.optical": "Optiske diske",
+  "optical.settings.title": "Optiske diske",
+  "optical.settings.help":
+    "Importér film og afsnit fra Blu-ray- og dvd-diske i drevet på en transkodnings-worker.",
+  "optical.settings.needsPermission":
+    "Kun administratorer, der administrerer systemindstillinger, kan ændre indstillingerne for optiske diske.",
+  "optical.settings.enabled": "Importér fra optiske diske",
+  "optical.settings.enabledHelp":
+    "Så længe det er slået fra, vises intet drev, og ingen disk kan læses.",
+  "optical.settings.ejectAfterRead": "Skub ud efter læsning",
+  "optical.settings.ejectAfterReadHelp":
+    "Åbn skuffen, når en disk er læst uden fejl.",
+  "optical.workerDrives": "Optiske drev",
+  "optical.driveNumber": "Drev {{number}}",
+  "optical.inspecting": "Undersøger…",
+  "optical.noDrives": "Der er ingen optiske drev tilsluttet.",
+  "optical.noDrivesHelp":
+    "Drev vises her, når import fra optiske diske er slået til, og en worker med et drev melder sig.",
+  "optical.driveState.EMPTY": "Ingen disk",
+  "optical.driveState.LOADING": "Indlæser disk",
+  "optical.driveState.READY": "Disk klar",
+  "optical.driveState.READING": "Læser",
+  "optical.driveState.PERMISSION_DENIED": "Ingen adgang til drevet",
+  "optical.driveState.UNAVAILABLE": "Svarer ikke",
+  "optical.driveState.FAULTED": "Drevfejl",
+  "optical.driveState.UNKNOWN": "Ukendt",
+  "optical.discFormat.UNKNOWN": "Andet format",
+  "optical.refusal.disabled": "Import fra optiske diske er slået fra.",
+  "optical.refusal.driveNotFound": "Det drev er ikke længere tilsluttet.",
+  "optical.refusal.driveBusy": "Drevet er optaget af at læse en disk.",
+  "optical.refusal.drivePermissionDenied":
+    "Workeren har ikke adgang til det optiske drev.",
+  "optical.refusal.discChanged":
+    "Disken i drevet er skiftet. Undersøg den igen.",
+  "optical.refusal.discRemoved": "Drevet er tomt.",
+  "optical.refusal.anotherDisc":
+    "Der er en anden disk i drevet. Sæt den disk tilbage, som denne import læste.",
+  "optical.refusal.discUnreadable": "Disken kan ikke læses.",
+  "optical.refusal.discCopyProtected":
+    "Drevet nægtede at læse denne disks informationsfiler på grund af dens kopibeskyttelse.",
+  "optical.refusal.discFormatUnsupported":
+    "Dette diskformat understøttes ikke.",
+  "optical.refusal.navigationTooLarge":
+    "Diskens navigationsfiler er for store til at blive læst.",
+  "optical.refusal.readerUnavailable":
+    "Læseren til denne læsning er ikke klar på workeren eller kan ikke læse denne disk.",
+  "optical.refusal.readerKeysMissing":
+    "FreeMKV har ingen nøgle til denne disk. Læs den med en registreret MakeMKV, eller tilføj en nøglefil med dens nøgle, hvis det er en Blu-ray.",
+  "optical.refusal.readerRegistrationRequired":
+    "MakeMKV skal bruge en registreringsnøgle for at læse denne disk.",
+  "optical.refusal.readerCannotOpen": "Læseren kunne ikke åbne disken.",
+  "optical.refusal.readerFailed": "Læseren stoppede med en fejl.",
+  "optical.refusal.workerScratchInsufficient":
+    "Workeren har ikke nok ledig plads til at læse disken.",
+  "optical.refusal.scratchInsufficient":
+    "Scryer har ikke nok ledig plads til at modtage disken.",
+  "optical.refusal.workerDisconnected": "Workeren afbrød forbindelsen.",
+  "optical.refusal.workerBusy":
+    "Workeren afviste dette, fordi den var optaget af et andet job. Prøv igen.",
+  "optical.refusal.readIncomplete":
+    "Læsningen stoppede, før hele disken var læst.",
+  "optical.refusal.uploadFailed":
+    "Kopieringen fra workeren til Scryer mislykkedes. Prøv igen.",
+  "optical.refusal.readerStalled":
+    "Disklæseren kom ikke længere videre. Rengør disken om nødvendigt, og prøv igen.",
+  "optical.refusal.workerFailed":
+    "Drevets worker fik en intern fejl. Prøv igen.",
+  "optical.refusal.workerRefused":
+    "Drevets worker afviste på grund af et problem hos sig selv. Tjek workeren, og prøv igen.",
+  "optical.refusal.uploadVerificationFailed":
+    "Kopien modtaget fra workeren bestod ikke kontrollen.",
+  "optical.refusal.selectionStale":
+    "Diskens titler er ændret. Gennemgå valget igen.",
+  "optical.refusal.selectionTooLarge": "Der er valgt for mange titler.",
+  "optical.refusal.copyExpired": "Kopien af denne disk er udløbet.",
+  "optical.refusal.previewUnavailable":
+    "Ingen tilsluttet worker kan lave forhåndsvisninger. Tilslut en, der kører Scryers ffmpeg.",
+  "optical.refusal.previewLimit":
+    "Der kører for mange forhåndsvisninger. Prøv igen om lidt.",
+  "optical.refusal.settingInvalid":
+    "En sti er for lang eller indeholder kontroltegn.",
+  "optical.discFormat.BLU_RAY": "Blu-ray",
+  "optical.discFormat.UHD": "UHD Blu-ray",
+  "optical.discFormat.DVD": "DVD",
+  "optical.refusal.navigationTimedOut":
+    "Workeren nåede ikke at læse diskens navigationsfiler i tide.",
+  "optical.refusal.importNotFound": "Denne diskimport findes ikke længere.",
+  "optical.refusal.importNotReady":
+    "Disken er ikke undersøgt endnu, eller læsningen er allerede startet.",
+  "optical.refusal.importEnded": "Denne diskimport er allerede afsluttet.",
+  "optical.refusal.cursorInvalid": "Listen er ændret. Indlæs den igen.",
+  "optical.refusal.ejectFailed": "Drevets skuffe kunne ikke åbnes.",
+  "optical.refusal.workerDisabled":
+    "Disklæsning er slået fra for denne worker.",
+  "optical.refusal.workerFfmpegUnsupported":
+    "Denne worker kan ikke læse diske, vise menuer eller lave forhåndsvisninger, fordi den ikke kører en ny nok version af Scryers ffmpeg. Opdater workeren og dens ffmpeg, og angiv ingen anden ffmpeg til den.",
+  "optical.refusal.workerPaused":
+    "Dette drevs worker er sat på pause på sin maskine. Genoptag den der, og prøv igen.",
+  "optical.refusal.keyFileNameInvalid":
+    "Giv nøglefilen et almindeligt filnavn.",
+  "optical.refusal.makemkvKeyInvalid":
+    "Det er ikke en MakeMKV-registreringsnøgle. Kontrollér, at hele nøglen er kopieret.",
+  "optical.refusal.keyFileEmpty": "Nøglefilen er tom.",
+  "optical.refusal.keyFileTooLarge": "En nøglefil må højst fylde 256 MiB.",
+  "optical.refusal.keyFileLimit":
+    "Scryer gemmer højst 16 nøglefiler. Fjern en først.",
+  "optical.refusal.keyFileNotFound": "Den nøglefil gemmes ikke længere.",
+  "optical.refusal.keyFileUploadBusy":
+    "En anden nøglefil er ved at blive uploadet. Prøv igen, når den er færdig.",
+  "optical.refusal.menuPictureNotFound": "Diskmenuen har ikke det billede.",
+  "optical.refusal.previewNotFound": "Importen har ikke den forhåndsvisning.",
+  "optical.refusal.previewCannotBeRemade":
+    "Denne forhåndsvisning kan ikke laves igen: diskens kopi er ikke længere gemt.",
+  "optical.refusal.previewTimedOut":
+    "Forhåndsvisningen blev ikke lavet i tide.",
+  "optical.refusal.previewTicketInvalid":
+    "Dette klip kan ikke længere åbnes. Åbn det igen.",
+  "optical.refusal.previewTicketExpired":
+    "Adgangen til dette klip er udløbet. Åbn det igen.",
+  "optical.drive.import": "Importér",
+  "optical.drive.continueImport": "Fortsæt import",
+  "optical.drive.eject": "Skub ud",
+  "optical.ejected": "Drevets skuffe blev åbnet.",
+  "optical.importCancelled": "Diskimporten blev annulleret.",
+  "optical.imports.title": "Diskimporter",
+  "optical.imports.empty": "Ingen diskimporter endnu.",
+  "optical.importView.title": "Diskimport",
+  "optical.discImport.titleHeading": "Importér en disk",
+  "optical.discImport.chooseTitle":
+    "Vælg den titel i biblioteket, disken skal importeres til.",
+  "optical.discImport.titlePlaceholder": "Søg i dit bibliotek",
+  "optical.menu.pending": "Diskens menu vises, når disken er kopieret.",
+  "optical.menu.fetchingAhead":
+    "Henter og tegner diskens menu… Det kan tage mange minutter; titler kan vælges imens.",
+  "optical.import.runInBackground": "Kør i baggrunden",
+  "optical.menu.fetchingProtected":
+    "Læser den beskyttede menu fra disken: {{read}} af {{total}}",
+  "optical.menu.aheadNoRegistration":
+    "Menuen vises efter kopieringen. Den kan komme før kopieringen, når workerens MakeMKV er registreret.",
+  "optical.menu.aheadLibraryMissing":
+    "Menuen vises efter kopieringen: MakeMKV's bibliotek er ikke installeret på workeren.",
+  "optical.menu.aheadLibraryNotLoaded":
+    "Menuen vises efter kopieringen: MakeMKV's bibliotek findes på workeren, men dens system indlæste det ikke.",
+  "optical.menu.aheadNoRoom":
+    "Menuen vises efter kopieringen: workeren har ikke nok ledig plads til menuens filer.",
+  "optical.menu.aheadCopyProtected":
+    "Menuen vises efter kopieringen: diskens kopibeskyttelse forhindrede workeren i at læse den før.",
+  "optical.menu.aheadStalled":
+    "Menuen vises efter kopieringen: disken holdt op med at levere data, mens workeren læste menuen.",
+  "optical.menu.language": "Menusprog: {{language}}",
+  "optical.menu.java":
+    "Denne disks menu er en Java-menu, og det vides ikke, hvad dens punkter afspiller. Afspilningsrækkefølge, kapitelbilleder og klip er stadig tilgængelige.",
+  "optical.menu.partial":
+    "Denne disks menu kunne ikke vises helt, så sider, punkter eller billeder kan mangle.",
+  "optical.menu.nothing": "Denne disks menu har ingen side med noget at vælge.",
+  "optical.menu.cutShort":
+    "Tegningen af denne disks menu blev afbrudt, før nogen af dens sider var færdig.",
+  "optical.menu.damaged":
+    "Denne disks menu kunne ikke vises: en fil, den har brug for, mangler eller er beskadiget.",
+  "optical.menu.scrambled":
+    "Denne disks menu kunne ikke vises: dens filer er stadig krypterede.",
+  "optical.menu.limit":
+    "Denne disks menu kunne ikke vises: den kræver mere hukommelse eller tid, end den får.",
+  "optical.menu.none": "Denne disk har ingen menu.",
+  "optical.menu.unreadable":
+    "Diskens menu kunne ikke læses. Afspilningsrækkefølge, kapitelbilleder og klip er stadig tilgængelige.",
+  "optical.menu.page": "Side {{number}} af {{count}}",
+  "optical.menu.buttonLabel": "Knap {{number}}: {{action}}",
+  "optical.menu.opensPage": "Åbner menuside {{number}}",
+  "optical.menu.heading": "Diskmenu",
+  "optical.menu.enlarge": "Større",
+  "optical.menu.selectsTitle": "Vælger {{title}}",
+  "optical.menu.selectsTitleChapter":
+    "Vælger {{title}} fra kapitel {{chapter}}",
+  "optical.menu.audioTrack": "lydspor {{number}}",
+  "optical.menu.subtitleTrack": "undertekstspor {{number}}",
+  "optical.menu.angle": "vinkel {{number}}",
+  "optical.menu.playAll":
+    "Afspiller {{count}} titler efter hinanden og vælger intet",
+  "optical.menu.playAllAs": "Afspiller alt som {{title}} og vælger intet",
+  "optical.menu.titleNotOffered":
+    "Afspiller en titel, der ikke tilbydes til import",
+  "optical.menu.selectsNothing": "Vælger intet på denne disk",
+  "optical.menu.dependsOn.resume":
+    "Fortsætter titlen, der blev afspillet, da menuen blev åbnet",
+  "optical.menu.dependsOn.before":
+    "Hvad den afspiller, afhænger af, hvad der blev valgt eller afspillet før",
+  "optical.menu.dependsOn.random": "Afspiller noget tilfældigt",
+  "optical.menu.dependsOn.timer": "Hvad den afspiller, afhænger af en timer",
+  "optical.menu.dependsOn.selection":
+    "Hvad den afspiller, afhænger af, hvilken knap der var valgt på en anden side",
+  "optical.menu.dependsOn.position":
+    "Hvad den afspiller, afhænger af, hvor langt en titel blev afspillet",
+  "optical.menu.dependsOn.unread":
+    "Hvad den afspiller, vides ikke: en del af menuen kunne ikke læses",
+  "optical.menu.dependsOn.nowhere": "Fører ingen steder hen på denne disk",
+  "optical.menu.dependsOn.limit":
+    "Hvad den afspiller, vides ikke: dens kommandoer er for lange at følge",
+  "optical.menu.dependsOn.unknown":
+    "Hvad den afspiller, afgøres først, mens disken afspilles",
+  "activity.opticalWaiting": "Diske, der venter på import: {{count}}",
+  "optical.discKind.audioCd": "Lyd-cd",
+  "optical.drive.notVideo": "Ikke en videodisk",
+  "optical.drive.imported": "Importeret",
+  "optical.status.starting": "Henter titler",
+  "optical.start.planTranscodeWith": "transkodes med {{profile}}",
+  "optical.refusal.startFailed": "Importen kunne ikke startes. Start den igen.",
+  "optical.refusal.titleNotDecrypted":
+    "En del af denne titel forblev krypteret. Læs den igen.",
+  "optical.refusal.titleSyncLost":
+    "MakeMKV returnerede data for denne titel, som ikke er video. Læs den igen.",
+  "optical.refusal.titleLibraryEnded":
+    "MakeMKV stoppede under læsningen af denne titel. Læs den igen.",
+  "optical.refusal.titleLibraryMissing":
+    "MakeMKV's bibliotek er ikke installeret på workeren.",
+  "optical.refusal.titleLibraryNotLoaded":
+    "MakeMKV's bibliotek findes på workeren, men dens system indlæste det ikke.",
+  "optical.refusal.titleDiscNotOpened": "MakeMKV kunne ikke åbne disken.",
+  "optical.refusal.titleNoRegistration":
+    "MakeMKV på workeren er ikke registreret.",
+  "optical.refusal.titleNotOnDisc":
+    "Disken indeholder ikke hele denne titels video.",
+  "optical.refusal.titleReadStopped": "Læsningen af denne titel blev stoppet.",
+  "optical.refusal.titleReadTimedOut":
+    "Læsningen af denne titel tog for lang tid.",
+  "optical.refusal.titleNoRoom":
+    "Workeren har ikke nok ledig plads til denne titel.",
+  "optical.refusal.titleNotWritten": "Workeren kunne ikke gemme denne titel.",
+  "optical.refusal.titleHelperFailed":
+    "Workerens læsning af denne titel mislykkedes.",
+  "optical.cause.rangesNotRead":
+    "Ikke al video fra de valgte titler blev læst.",
+  "optical.preview.none": "Ingen forhåndsvisninger endnu.",
+  "optical.earlyPreview.scrambled":
+    "Forhåndsvisninger af denne disk kommer, mens den læses.",
+  "optical.earlyPreview.stopped":
+    "Oprettelsen af forhåndsvisninger blev stoppet.",
+  "optical.earlyPreview.notSupported":
+    "Denne worker kan ikke lave forhåndsvisninger før læsningen.",
+  "optical.earlyPreview.noTitles": "Disken har ingen titler at forhåndsvise.",
+  "optical.earlyPreview.titleLimit":
+    "Disken har for mange titler til at forhåndsvise dem alle.",
+  "optical.earlyPreview.noPicture":
+    "Der kunne ikke tages et billede fra denne titel.",
+  "optical.earlyPreview.clipUnreadable":
+    "Denne titels video kunne ikke læses til en forhåndsvisning.",
+  "optical.earlyPreview.decryptFailed":
+    "Diskens video kunne ikke dekrypteres til forhåndsvisninger.",
+  "optical.earlyPreview.noRoom":
+    "Workeren har ikke nok ledig plads til forhåndsvisninger.",
+  "optical.earlyPreview.timedOut":
+    "Oprettelsen af forhåndsvisninger tog for lang tid.",
+  "optical.earlyPreview.uploadFailed":
+    "Forhåndsvisningerne nåede ikke frem til Scryer.",
+  "optical.preview.showFrames": "Vis kapitelbilleder",
+  "optical.preview.show": "Forhåndsvisning",
+  "optical.preview.hide": "Skjul forhåndsvisning",
+  "optical.preview.titleNotCopiedYet":
+    "Forhåndsvisning er tilgængelig, når denne titel er kopieret fra disken.",
+  "optical.preview.readFailed":
+    "Disken kunne ikke læses, så der er ingen kopi at lave forhåndsvisninger af.",
+  "optical.preview.selectedTitlesOnly":
+    "Forhåndsvisninger kræver en kopi af hele disken. Denne import kopierer kun de titler, du vælger.",
+  "optical.preview.discOnWorker":
+    "Forhåndsvisninger kræver en kopi af disken på Scryer. Denne disk bliver på den arbejder, der læste den.",
+  "optical.preview.waiting":
+    "Venter på en worker, der laver forhåndsvisninger…",
+  "optical.preview.running": "Laver forhåndsvisningen…",
+  "optical.preview.failed": "Forhåndsvisningen kunne ikke laves.",
+  "optical.preview.remake": "Lav den igen",
+  "optical.preview.gone": "Denne forhåndsvisning gemmes ikke længere.",
+  "optical.preview.readIncomplete":
+    "Denne forhåndsvisning kunne ikke laves: diskens kopi mangler filer, den skal bruge.",
+  "optical.preview.sheet": "Billeder, ark {{number}}",
+  "optical.status.inspecting": "Undersøges",
+  "optical.status.inspectionFailed": "Undersøgelse mislykkedes",
+  "optical.status.inspected": "Undersøgt",
+  "optical.status.queued": "I kø",
+  "optical.status.reading": "Læses",
+  "optical.status.heldForDisc": "Venter på disken",
+  "optical.status.waitingForWorker": "Venter på workeren",
+  "optical.status.readFailed": "Læsning mislykkedes",
+  "optical.status.readPaused": "Sat på pause",
+  "optical.status.awaitingSelection": "Vælg titler",
+  "optical.status.importing": "Importeres",
+  "optical.status.titleFailed": "En titel mislykkedes",
+  "optical.status.completed": "Fuldført",
+  "optical.status.cancelled": "Annulleret",
+  "optical.status.expired": "Udløbet",
+  "optical.status.failed": "Mislykkedes",
+  "optical.status.attentionUnknown": "Denne import kræver opmærksomhed.",
+  "optical.progress.needsYou": "Venter på dig",
+  "optical.progress.starting": "Starter læsning af disken på arbejderen",
+  "optical.progress.workerReadOf":
+    "Læser disken på arbejderen: {{read}} af {{total}}",
+  "optical.progress.checkingOf":
+    "Kontrollerer det læste på arbejderen: {{checked}} af {{total}}",
+  "optical.progress.copyOf": "Kopierer til Scryer: {{received}} af {{total}}",
+  "optical.progress.copySoFar": "Kopierer til Scryer: {{received}} indtil nu",
+  "optical.progress.resuming":
+    "Fortsætter den tidligere læsning: {{received}} af {{total}} er allerede modtaget",
+  "optical.action.view": "Vis",
+  "optical.action.review": "Gennemse",
+  "optical.reader.freemkv": "FreeMKV",
+  "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss (indbygget, DVD'er)",
+  "optical.reader.makemkvNetwork":
+    "MakeMKV kontakter sin udgiver over netværket, når det kører, og Scryer kan ikke slå det fra.",
+  "optical.place.worker":
+    "Det, der læses fra disken, bliver på den arbejder, der læser den. Den laver titlerne og sender kun dem til Scryer.",
+  "optical.place.profileEncodes":
+    "Det, der læses fra disken, sendes til Scryer, fordi arbejderen, der læser den, hverken kan kode titlerne med kvalitetsprofilen eller lave dem, så en anden arbejder kan kode dem.",
+  "optical.place.discFormat":
+    "Hele disken sendes til Scryer, fordi det er en DVD.",
+  "optical.place.titlesNotChosen":
+    "Hele disken sendes til Scryer, fordi ingen titel blev valgt før læsningen.",
+  "optical.place.workerTooOld":
+    "Det, der læses fra disken, sendes til Scryer, fordi arbejderens version ikke kan lave titler fra sin egen kopi.",
+  "optical.place.workerCannotCopy":
+    "Det, der læses fra disken, sendes til Scryer, fordi arbejderen ikke kan kopiere titlerne.",
+  "optical.place.workerGetsNoJobs":
+    "Det, der læses fra disken, sendes til Scryer, fordi arbejderen, der læser den, ikke får transkodningsjob i øjeblikket.",
+  "optical.place.workerLacksRoom":
+    "Det, der læses fra disken, sendes til Scryer, fordi arbejderen har for lidt ledig plads til at lave titlerne.",
+  "optical.place.alreadyStarted":
+    "Det, der læses fra disken, sendes til Scryer, fordi en tidligere læsning allerede har sendt en del af det.",
+  "optical.reader.ready": "{{reader}} klar",
+  "optical.reader.missingExecutable": "{{reader}}: ikke installeret",
+  "optical.reader.missingKeys": "{{reader}}: nøglefil mangler",
+  "optical.reader.missingRegistration": "{{reader}}: registrering mangler",
+  "optical.import.disc": "Disk",
+  "optical.import.unlabelled": "Disk uden navn",
+  "optical.import.noTitle": "Ingen titel valgt endnu",
+  "optical.import.copyKeptUntil": "Kopi gemmes til {{date}}",
+  "optical.film.target": "Importerer til",
+  "optical.film.targetHidden":
+    "Du har ikke adgang til at se den titel, der er valgt til denne disk.",
+  "optical.film.qualityProfile": "Kvalitetsprofil: {{profile}}",
+  "optical.film.chooseTitle":
+    "Vælg, hvilken titel på denne disk der er filmen. Kun den titel importeres.",
+  "optical.mapping.discTitle": "Disktitel",
+  "optical.mapping.episodes": "Afsnit",
+  "optical.mapping.overlap": "Afsnittet er også på en anden titel",
+  "optical.split.chaptersOf": "{{title}}, kapitel {{chapters}}",
+  "optical.split.chapterOf": "{{title}}, kapitel {{chapters}}",
+  "optical.split.open": "Opdel efter kapitler",
+  "optical.split.heading": "Opdel {{title}} efter kapitler",
+  "optical.split.intro":
+    "Markér hvert kapitel, hvor et afsnit begynder. Hvert afsnit bliver sin egen fil.",
+  "optical.split.chapterAt": "Kapitel {{chapter}} · {{time}}",
+  "optical.split.cutClean": "Ren start",
+  "optical.split.cutInside":
+    "Et afsnit kan begynde her, men klippet er mindre rent.",
+  "optical.split.cutNotPossible":
+    "Et afsnit kan ikke begynde her: disken har intet sikkert klippested ved dette kapitel.",
+  "optical.split.lastChapter": "Sidste kapitel, der bruges",
+  "optical.split.useWhole": "Brug hele titlen",
+  "optical.split.followMenu": "Opdel som diskens menu",
+  "optical.split.unused": "Kapitler, der ikke bruges: {{chapters}}",
+  "optical.split.parentNotOffered":
+    "Opdelt efter kapitler. Giv afsnittene til delene herunder.",
+  "optical.split.cleared":
+    "Ikke længere tilknyttet, da deres titel er opdelt anderledes eller ikke længere er på listen: {{episodes}}",
+  "optical.split.noMenu":
+    "Ikke opdelt: disken har ingen menu, der viser, hvor afsnit begynder.",
+  "optical.split.menuNotRead": "Endnu ikke opdelt: diskens menu er ikke læst.",
+  "optical.split.noChapterButtons":
+    "Ikke opdelt: ingen knap i diskens menu fører til et kapitel i denne titel.",
+  "optical.split.startsUnclear":
+    "Ikke opdelt: diskens menu viser ikke tydeligt, hvor hvert afsnit begynder.",
+  "optical.split.separateTitles":
+    "Ikke opdelt: disken har afsnittene som selvstændige titler.",
+  "optical.split.notSplittable": "Denne titel kan ikke opdeles efter kapitler.",
+  "optical.mapping.partOf": "Element {{number}} af {{title}}",
+  "optical.mapping.playsParts":
+    "Afspiller sine {{count}} elementer efter hinanden",
+  "optical.mapping.playAllNotOffered":
+    "Afspil alle: den afspiller diskens andre titler efter hinanden og importeres ikke.",
+  "optical.mapping.possiblePlayAll":
+    "Afspiller to af de viste titler efter hinanden. Tilknyt enten denne titel eller de to.",
+  "optical.mapping.menuButton": "Menuknap til {{title}}",
+  "optical.mapping.chooseEpisodes": "Afsnit for {{title}}",
+  "optical.mapping.chooseEpisodesPlaceholder": "Vælg afsnit",
+  "optical.mapping.playClip": "Afspil klip",
+  "optical.makemkvKey.title": "MakeMKV-registreringsnøgle",
+  "optical.makemkvKey.help":
+    "Valgfrit. Sendes til hver worker, der læser diske med MakeMKV og ikke har sin egen registrering. Workerens egen registrering kommer først.",
+  "optical.makemkvKey.label": "Registreringsnøgle",
+  "optical.makemkvKey.note": "Gemmes krypteret. Scryer viser den aldrig igen.",
+  "optical.makemkvKey.set": "En registreringsnøgle er gemt.",
+  "optical.makemkvKey.replace": "Erstat",
+  "optical.makemkvKey.savedStatus": "MakeMKV-registreringsnøglen er gemt.",
+  "optical.makemkvKey.removedStatus": "MakeMKV-registreringsnøglen er fjernet.",
+  "optical.registration.worker": "MakeMKV-registrering: workerens egen",
+  "optical.registration.scryer": "MakeMKV-registrering: nøglen fra Scryer",
+  "optical.registration.unregistered": "MakeMKV-registrering: ingen",
+  "optical.registration.unsupported":
+    "MakeMKV-registrering: kun på selve workeren, som ikke tager imod en nøgle fra Scryer",
+  "optical.registration.unknown": "MakeMKV-registrering: ukendt kilde",
+  "optical.registration.keyUnused":
+    "MakeMKV bruger den registrering, der allerede findes på workerens vært. Nøglen, som workeren har, bruges ikke.",
+  "optical.registration.enter": "Angiv en nøgle",
+  "optical.keyFiles.title": "Dine nøglefiler",
+  "optical.keyFiles.help":
+    "Valgfrit. Nøglefiler, du tilføjer, sendes til hver worker, der læser diske, ud over dem workeren allerede har.",
+  "optical.keyFiles.never":
+    "Scryer downloader aldrig nøgler. Kun filer, du tilføjer her, sendes.",
+  "optical.keyFiles.add": "Tilføj nøglefil",
+  "optical.keyFiles.empty":
+    "Ingen nøglefiler tilføjet. Workerne bruger de nøgler, de allerede har.",
+  "optical.keyFiles.added": "Tilføjet {{date}}",
+  "optical.keyFiles.heldBy": "Holdes af workers: {{count}}",
+  "optical.keyFiles.unrecorded": "Nøglefil uden registrering",
+  "optical.keyFiles.unrecordedHelp":
+    "Den ligger i Scryers nøglemappe, men ikke i databasen, for eksempel efter gendannelse af en ældre sikkerhedskopi. Den sendes ikke til workers. Scryer beholder den, indtil du fjerner den.",
+  "optical.keyFiles.addedStatus": "Nøglefilen er tilføjet.",
+  "optical.keyFiles.removedStatus": "Nøglefilen er fjernet.",
+  "optical.keyFiles.uploading": "Uploader nøglefil… {{percent}} %",
+  "optical.workers.startedWithout":
+    "Denne worker blev startet uden disklæsning, så den kan ikke slås til her.",
+  "optical.workers.readDiscs": "Læs diske",
+  "optical.refusal.selectionLocked":
+    "En valgt titel kopieres allerede eller er i biblioteket, så valget kan ikke længere ændres.",
+  "optical.refusal.selectionInvalid":
+    "Disse titler kan ikke importeres sammen. Vælg titler, som disken har, hver én gang.",
+  "optical.refusal.episodesRequired":
+    "Giv hver valgt titel dens afsnit, eller udelad den.",
+  "optical.refusal.episodeChosenTwice":
+    "Denne titel har et afsnit, som en anden titel også har. Giv hvert afsnit til én titel.",
+  "optical.refusal.episodeNotInTitle":
+    "Et afsnit på denne titel hører ikke til seriens afsnit. Vælg dens afsnit igen.",
+  "optical.refusal.episodeSeasonsMixed":
+    "Denne titels afsnit er fra forskellige sæsoner. En titel rummer afsnit fra én sæson.",
+  "optical.refusal.titlePlayAll":
+    "Denne titel afspiller de andre valgte titler efter hinanden. Udelad den.",
+  "optical.refusal.titleDuplicate":
+    "Denne titel afspiller det samme som en anden valgt titel. Vælg én af dem.",
+  "optical.refusal.titleUnsupported":
+    "Scryer kan ikke kopiere denne titel: diskens læser kunne ikke beskrive dens indhold. Udelad den.",
+  "optical.unsupportedCause.HOLDS_ON_STILL":
+    "En del af den stopper på et stillbillede.",
+  "optical.unsupportedCause.CLIP_TRACKS_DIFFER":
+    "Dens klip har ikke alle de samme video-, lyd- og undertekstspor.",
+  "optical.unsupportedCause.CLIP_DESCRIPTION_UNUSABLE":
+    "Diskens beskrivelse af et af dens klip kunne ikke bruges.",
+  "optical.unsupportedCause.CLIP_FORMATS_DIFFER":
+    "Dens klip har ikke alle samme video- eller lydformat.",
+  "optical.unsupportedCause.CLIP_UNSUPPORTED":
+    "Et af dens klip er i et format, som Scryer ikke kan læse.",
+  "optical.refusal.titleNavigationUnsupported":
+    "Scryer kunne ikke følge, hvordan disken afspiller denne titel, så dens indhold kendes ikke.",
+  "optical.refusal.titleStill": "Denne titel er et stillbillede.",
+  "optical.refusal.titleRepeatsClip":
+    "Denne titel afspiller den samme del af disken flere gange, som en sløjfe bag en menu gør.",
+  "optical.refusal.titleDeleted":
+    "Titlen i biblioteket blev slettet, før denne titel blev placeret.",
+  "optical.refusal.importCancelled":
+    "Importen blev annulleret, før denne titel blev placeret.",
+  "optical.refusal.titleNotRetryable":
+    "Ingen titel sluttede uden sin fil, så der er intet at prøve igen.",
+  "optical.refusal.readNotAcceptable":
+    "Ingen valgt titel venter på en fil, som læsningen ikke kunne læse helt, så der er ingen læsning at godkende.",
+  "optical.refusal.profileNotFound":
+    "Kvalitetsprofilen, eller den transkodningsprofil den bruger, findes ikke længere. Vælg en anden kvalitetsprofil.",
+  "optical.workers.title": "Disklæsning",
+  "optical.workers.help":
+    "Om Scryer læser diske på hver worker, og hvilke læsere hver worker har.",
+  "optical.workers.empty": "Ingen tilsluttet worker læser diske.",
+  "optical.workers.unnamed": "Unavngiven worker",
+  "optical.workers.builtIn": "Indbygget",
+  "optical.title.running": "Kopierer",
+  "optical.title.placed": "I biblioteket",
+  "optical.title.held": "Tilbageholdt",
+  "optical.title.failed": "Mislykkedes",
+  "optical.title.cancelled": "Annulleret",
+  "optical.import.chosenTitles": "Valgte titler",
+  "optical.import.titlesPlaced": "{{placed}} af {{total}} i biblioteket",
+  "optical.import.confirm": "Bekræft valg",
+  "optical.import.retry": "Prøv igen",
+  "optical.import.retryAll": "Prøv alle igen",
+  "optical.import.unreadableHeld":
+    "En del af denne titel er muligvis ikke blevet læst: {{files}}. Brug denne læsning, som den er, eller rens disken og læs den igen.",
+  "optical.import.readsDisagreeHeld":
+    "To læsninger af disken gav forskellige data for: {{files}}. Brug den første kopi, som den er, eller rens disken og læs den igen.",
+  "optical.import.acceptRead": "Brug denne læsning",
+  "optical.import.acceptReadAll": "Brug læsningen for alle",
+  "optical.import.unlistedTitle": "En titel, som disken ikke længere viser",
+  "optical.refusal.driveReadError":
+    "En del af disken kunne ikke læses. Årsagen kan være disken (en ridse, en plet eller støv) eller selve drevet. Rens disken forsigtigt fra midten og udad, og læs den igen. Stopper den igen, så prøv et andet drev.",
+  "optical.refusal.readHashMismatch":
+    "En del af det læste passede ikke med diskens egne kontrolsummer. Det hjælper som regel at læse disken igen.",
+  "optical.refusal.readsDisagree":
+    "To læsninger af disken gav forskellige data for den samme fil.",
+  "optical.refusal.readerAuthRefused":
+    "Drevet ville ikke lade læseren låse disken op. Læs den igen, eller vælg en anden læser nedenfor.",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV kunne ikke afgøre, hvilket drev der indeholder denne disk, så intet blev læst. Læs den igen, eller vælg en anden læser nedenfor.",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV tilbyder ikke denne titel for sig.",
+  "optical.refusal.titleTooLarge":
+    "Denne titel blev større end den plads, der var afsat til den, så den blev ikke sendt. Læs den igen.",
+  "optical.refusal.titlesModeUnavailable":
+    "Workerens MakeMKV kan ikke læse enkelte titler. Scryer læser hele disken i stedet.",
+  "optical.refusal.titleScanRequired":
+    "Få først MakeMKV til at vise diskens titler.",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV var for længe om at vise diskens titler. Scryer læser hele disken i stedet.",
+  "optical.refusal.titleNotOffered":
+    "En valgt titel kan ikke læses for sig. Vælg andre.",
+  "optical.refusal.titleNotListed": "MakeMKV viser ikke denne titel.",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV tilbyder kun dette som en del af en længere titel.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV viser mere end én titel, der kan være denne.",
+  "optical.refusal.titleClipsDiffer":
+    "MakeMKV's udgave af denne titel afspiller andre videofiler.",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV oplyser for lidt om denne titel til at læse den for sig.",
+  "optical.refusal.pieceRangeInvalid":
+    "Disse kapitler findes ikke i denne titel.",
+  "optical.refusal.piecesOverlap":
+    "To valgte dele af titlen har et kapitel til fælles. Hvert kapitel kan kun være i én del.",
+  "optical.refusal.pieceMultiAngle":
+    "Denne titel har flere kameravinkler og kan ikke opdeles.",
+  "optical.refusal.pieceCutInsideClip":
+    "Disken har intet sikkert klippested ved et af disse kapitler. Lad afsnittet begynde ved et andet kapitel.",
+  "optical.refusal.pieceStartUnclear":
+    "Scryer kan ikke afgøre, hvor et af disse kapitler begynder på disken. Vælg et andet kapitel.",
+  "optical.refusal.titlePartOfClip":
+    "Denne titel afspiller kun en del af en videofil, som MakeMKV ikke kan læse for sig.",
+  "optical.refusal.titleReadError":
+    "Disken kunne ikke læses for denne titel. Rengør disken, og læs den igen.",
+  "optical.refusal.titleHashMismatch":
+    "Denne titel nåede ikke frem, som workeren læste den. Læs den igen.",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV kunne ikke lave en fil af denne titel. Læs den igen.",
+  "optical.refusal.titleNotRead":
+    "Denne titel blev ikke læst. Sæt disken i igen, og læs den på ny.",
+  "optical.refusal.workerCopyGone":
+    "Arbejderen har ikke længere sin kopi af denne disk. Sæt disken i igen, og læs den på ny.",
+  "optical.refusal.workerCopyDamaged":
+    "Arbejderens kopi af denne disk er beskadiget. Sæt disken i igen, og læs den på ny.",
+  "optical.read.stoppedTitle": "Læsningen stoppede før slutningen",
+  "optical.read.stoppedUnknown":
+    "Læsningen stoppede af en grund, Scryer ikke kunne angive.",
+  "optical.read.nothingLost":
+    "Intet er tabt: disken og dine valg forbliver som de er, og læsningen kan starte igen.",
+  "optical.read.earlierKept":
+    "Den forrige læsning er bevaret med alle sine filer. Du kan stadig bruge den til titlerne nedenfor eller læse disken igen.",
+  "optical.read.triedHeading": "Afprøvede læsere",
+  "optical.read.triedFinished": "Færdig",
+  "optical.read.triedSame": "Stoppede af grunden ovenfor",
+  "optical.read.workerSaid": "Det sagde workeren",
+  "optical.cause.driveCheck":
+    "Drevet kunne ikke kontrolleres, før læsningen startede.",
+  "optical.cause.navigation": "Diskens navigationsfiler kunne ikke læses.",
+  "optical.cause.menuClips":
+    "Workeren kunne ikke hente de filer, diskens menu tegnes ud fra.",
+  "optical.cause.scratchRoom":
+    "Workeren havde ikke nok ledig plads til at kopiere disken.",
+  "optical.cause.rereadRoom":
+    "Workeren havde ikke nok ledig plads til at kopiere disken igen ved siden af de filer, den beholdt.",
+  "optical.cause.scratchFolder":
+    "Workeren kunne ikke klargøre sin arbejdsmappe.",
+  "optical.cause.notStarted":
+    "Denne læser kan ikke bruges til denne disk, så den blev ikke startet.",
+  "optical.cause.output": "Workeren kunne ikke forstå det, læseren meldte.",
+  "optical.cause.message": "Læseren stoppede med sin egen meddelelse.",
+  "optical.cause.error": "Læseren meldte en fejl.",
+  "optical.cause.exited": "Læseren lukkede med en fejl.",
+  "optical.cause.killed": "Workerens system afsluttede læseren.",
+  "optical.cause.noEnd": "Læseren stoppede uden at sige, hvordan det endte.",
+  "optical.cause.noTree":
+    "Læseren blev færdig, men efterlod ingen brugbar kopi af disken.",
+  "optical.cause.imageNotUnpacked":
+    "Workeren kunne ikke udpakke læserens kopi af disken.",
+  "optical.cause.dvdNotOpened": "libdvdcss kunne ikke åbne denne disk.",
+  "optical.cause.dvdKeyNotFound":
+    "libdvdcss kunne ikke finde nøglen til videoen på denne disk.",
+  "optical.cause.dvdStillScrambled":
+    "En del af den video, libdvdcss læste, var stadig krypteret.",
+  "optical.cause.dvdKeyWrong":
+    "Nøglen, som libdvdcss fandt, passer ikke til videoen på denne disk.",
+  "optical.cause.dvdNotPlaced":
+    "Disken angiver ikke, hvor al dens video ligger, så libdvdcss kunne ikke læse den.",
+  "optical.cause.dvdSectorNotRead":
+    "libdvdcss kunne ikke læse en del af videoen på denne disk.",
+  "optical.cause.dvdChecksFailed":
+    "libdvdcss læste disken, men videoen bestod ikke kontrollen, og intet blev sendt.",
+  "optical.cause.scanTimedOut": "Det tog for lang tid at finde diskens titler.",
+  "optical.cause.scanTooLarge":
+    "MakeMKV's liste over diskens titler var for stor eller ufuldstændig.",
+  "optical.cause.fileNotReported":
+    "Læseren meldte aldrig en af diskens filer som kopieret.",
+  "optical.cause.fileIncomplete": "Læseren kopierede kun en del af en fil.",
+  "optical.cause.fileMissing": "Der mangler en fil i læserens kopi.",
+  "optical.cause.fileAmbiguous":
+    "Workeren kunne ikke afgøre, hvilken kopieret fil der er den rigtige.",
+  "optical.cause.fileLength": "En kopieret fil har den forkerte størrelse.",
+  "optical.cause.fileUnopened": "Workeren kunne ikke åbne en kopieret fil.",
+  "optical.cause.folder":
+    "Workeren kunne ikke lede efter en fil i læserens kopi.",
+  "optical.cause.upload": "En fil kunne ikke sendes fra workeren til Scryer.",
+  "optical.cause.fileKept":
+    "Workeren kunne ikke fjerne sin kopi af en fil, den allerede havde sendt.",
+  "optical.cause.keptInUse":
+    "Workeren brugte stadig de filer, den havde beholdt fra et tidligere forsøg på denne læsning.",
+  "optical.cause.damaged":
+    "Nogle filer indeholder dele, som læseren ikke kunne læse.",
+  "optical.cause.unvouched":
+    "Alle filer blev kopieret, men læseren kan ikke bekræfte, at de er rigtige.",
+  "optical.cause.readsDisagree":
+    "To læsninger af disken gav forskellige data for nogle filer.",
+  "optical.cause.notHeld": "Disken, der blev læst, var ikke længere i drevet.",
+  "optical.cause.titleNotSent": "Nogle af de valgte titler blev ikke kopieret.",
+  "optical.cause.titleNotMapped":
+    "MakeMKV tilbyder ikke én enkelt titel, der svarer til denne.",
+  "optical.cause.titleTooLarge":
+    "Titlen er større end den plads, der er afsat til den.",
+  "optical.cause.titleNoFile": "MakeMKV lavede ingen fil til denne titel.",
+  "optical.upload.refused": "Scryer afviste filen.",
+  "optical.upload.busy": "Scryer havde for travlt til at tage imod filen.",
+  "optical.upload.timedOut": "Scryer svarede ikke i tide.",
+  "optical.upload.connection": "Forbindelsen til Scryer mislykkedes.",
+  "optical.upload.sourceUnreadable":
+    "Workeren kunne ikke læse den fil, den var ved at sende.",
+  "optical.upload.sourceDamaged":
+    "Den fil, workeren havde beholdt til afsendelse, var ændret, siden den blev læst fra disken.",
+  "optical.upload.storeFull":
+    "Scryers midlertidige mappe til transkodning er fuld.",
+  "optical.upload.storeFailed":
+    "Scryer kunne ikke skrive til sin midlertidige mappe til transkodning.",
+  "optical.upload.chunkMismatch":
+    "En del af filen nåede ikke frem, som den blev sendt.",
+  "optical.upload.incomplete": "Dele af filen nåede ikke frem.",
+  "optical.upload.stopped": "Workeren holdt op med at sende.",
+  "optical.upload.workerFailed": "Workeren fik en intern fejl.",
+  "optical.fact.file": "Fil: {{file}}",
+  "optical.fact.affected": "Berørt: {{count}} af {{total}}",
+  "optical.fact.files": "Berørte filer: {{count}}",
+  "optical.fact.read": "Læst fra disken: {{read}} af {{total}}",
+  "optical.fact.expected": "Forventet: {{size}}",
+  "optical.fact.found": "Fundet: {{size}}",
+  "optical.fact.needed": "Nødvendigt: {{size}}",
+  "optical.fact.free": "Ledigt: {{size}}",
+  "optical.fact.code": "Kode: {{code}}",
+  "optical.read.gotAsFar":
+    "{{received}} af {{total}} var nået frem til Scryer, da læsningen stoppede.",
+  "optical.read.readerLabel": "Læser til næste læsning",
+  "optical.read.readerAutomatic": "Automatisk",
+  "optical.read.readerAutomaticHelp":
+    "For en dvd først libdvdcss. Derefter MakeMKV, når det er registreret, og så FreeMKV.",
+  "optical.read.readerAlone": "Kun denne læser bruges, uden reserve.",
+  "optical.read.again": "Læs igen",
+  "optical.attempt.of": "Forsøg {{attempt}} af {{most}}",
+  "optical.attempt.filesKept":
+    "Færdige filer, der er beholdt: {{finished}} af {{total}}",
+  "optical.attempt.nextAt": "Næste forsøg: {{time}}",
+  "optical.attempt.paused":
+    "Alle forsøg mislykkedes. De færdige filer beholdes: prøv igen for at fortsætte fra dem, eller annuller importen.",
+  "optical.attempt.lastFailure": "Seneste fejl: {{reason}}",
+  "optical.read.hashesUnverified":
+    "Diskens kontrolsummer kunne ikke kontrolleres ved denne læsning, så filerne blev læst uden den kontrol.",
+  "optical.disc.removable": "Disken kan tages ud.",
+  "optical.disc.ejected": "Disken blev skubbet ud og kan tages ud.",
+  "optical.disc.ejectFailed":
+    "Disken blev ikke skubbet ud: {{reason}} Den kan tages ud manuelt.",
+  "optical.import.cancelDescription":
+    "Importen og alt, der er læst fra disken til den, kasseres. Titler, der allerede ligger i biblioteket, bliver, hvor de er.",
+  "optical.import.keepImport": "Behold importen",
+  "optical.refusal.readUnvouched":
+    "Læseren blev færdig uden at melde om problemer, men kan ikke bekræfte, at den læste hele denne titel.",
+  "optical.refusal.existingFilesUnanswered":
+    "Et valgt afsnit eller en valgt film har allerede en fil. Angiv, om den skal erstattes.",
+  "optical.refusal.existingFileKept":
+    "Biblioteket har allerede en fil til denne titel, og svaret var at beholde den.",
+  "optical.refusal.dolbyVisionLost":
+    "Med denne kvalitetsprofil ville en valgt titel miste Dolby Vision. Vælg en kvalitetsprofil, der kopierer videoen uændret, eller udelad titlen.",
+  "optical.refusal.profileNotEncodable":
+    "Ingen tilsluttet arbejder kan kode med denne kvalitetsprofil. Tilslut en, der kan, eller vælg en anden profil.",
+  "optical.refusal.titleFailed":
+    "Denne titel mislykkedes, og Scryer registrerede ingen årsag. Prøv igen.",
+  "optical.status.titleHeld": "En titel kræver opmærksomhed",
+  "optical.refusal.readNotDescrambled":
+    "En del af det, der blev læst fra denne disk, er stadig krypteret og kan ikke afspilles. Rengør disken, og læs den igen.",
+  "optical.refusal.readIncompleteTitle":
+    "Det, der blev læst fra denne disk, slutter før denne titel. Rengør disken, og læs den igen.",
+  "optical.import.notDescrambledHeld":
+    "En del af denne titel er stadig krypteret og kan ikke afspilles: {{files}}. Rengør disken, og læs den igen, eller brug denne læsning, som den er.",
+  "optical.import.incompleteHeld":
+    "Denne læsning slutter før denne titel: {{files}}. Rengør disken, og læs den igen, eller brug denne læsning, som den er.",
+  "optical.evidence.vouched": "Kontrolleret: Hele denne titel blev læst.",
+  "optical.evidence.damaged":
+    "Kontrolleret: En del af denne titel er beskadiget.",
+  "optical.evidence.notDescrambled":
+    "Kontrolleret: En del af denne titel er stadig krypteret.",
+  "optical.evidence.incomplete":
+    "Kontrolleret: Slutningen af denne titel mangler.",
+  "optical.evidence.inconclusive":
+    "Kontrolleret, men det er ikke sikkert, at hele denne titel blev læst.",
+  "optical.evidence.badAt":
+    "{{size}} er beskadiget, først i {{file}} ved sektor {{sector}}.",
+  "optical.import.unvouchedHeld":
+    "Læseren meldte ikke om problemer, men kan ikke bekræfte, at den læste hele denne titel: {{files}}. Brug denne læsning, som den er, eller læs disken igen.",
+  "optical.start.series": "Læs disk og importer titler ({{count}})",
+  "optical.start.film": "Læs disk og importer film",
+  "optical.start.planTitles": "Læser kun de valgte titler ({{count}})",
+  "optical.start.planDisc": "Læser hele disken",
+  "optical.start.planSize": "ca. {{size}}",
+  "optical.start.planRemux": "beholdes som remux",
+  "optical.start.planRemuxSize": "beholdes som remux på ca. {{size}}",
+  "optical.start.planTranscode": "transkodes",
+  "optical.start.cannot": "Denne import kan ikke starte endnu. {{reason}}",
+  "optical.start.profileNotEncodable":
+    'Transkodningsprofilen "{{profile}}" koder til {{format}}, og det kan ingen tilsluttet arbejder. Tilslut en, der kan, eller vælg en anden kvalitetsprofil.',
+  "optical.start.paused":
+    "Transkodning er sat på pause. Disken kan læses, men titlerne venter, indtil transkodningen genoptages.",
+  "optical.start.scheduleOpens":
+    "Denne workers transkodningsplan åbner {{time}}. Disken kan læses nu; titlerne kodes fra det tidspunkt.",
+  "optical.start.scheduleNever":
+    "Denne workers transkodningsplan tillader aldrig kodning. Disken kan læses, men titlerne venter, indtil planen ændres.",
+  "optical.answers.heading": "Spørgsmål til denne import",
+  "optical.answers.profileOfTitle": "Titlens egen profil",
+  "optical.answers.dolbyVision":
+    "Med denne kvalitetsprofil ville disse titler miste Dolby Vision: {{titles}}. Vælg en, der kopierer videoen uændret, eller udelad titlerne.",
+  "optical.answers.unvouched":
+    "Brug læsningen, hvis læseren ikke melder om problemer",
+  "optical.answers.unvouchedHelp":
+    "Nogle læsere kan ikke bekræfte, at de læste hver fil helt. Titler med meldte skader venter stadig på dig.",
+  "optical.answers.existing": "Biblioteket har allerede en fil til: {{titles}}",
+  "optical.answers.replace": "Erstat den eksisterende fil",
+  "optical.answers.replaceHelp":
+    "Den gamle fil fjernes først, når den nye er på plads, som ved enhver opgradering.",
+  "optical.answers.keep": "Behold den eksisterende fil",
+  "optical.answers.keepHelp":
+    "Diskens titel importeres ikke, medmindre du ændrer dette svar.",
+  "optical.answers.given": "Dine svar",
+  "optical.answers.unvouchedHeld":
+    "En titel, som læseren ikke kan bekræfte at have læst helt, venter på dig.",
+  "optical.answers.unvouchedUsed":
+    "Hvis læseren ikke melder om problemer, bruges læsningen.",
+  "optical.answers.unvouchedUsedBy":
+    "Hvis læseren ikke melder om problemer, bruges læsningen. Accepteret af {{name}}, {{time}}.",
+  "optical.answers.existingReplaced": "Eksisterende filer erstattes.",
+  "optical.answers.existingKept": "Eksisterende filer beholdes.",
+  "optical.answers.nothingAsked": "Denne import krævede ingen svar.",
+  "optical.answers.save": "Gem svar",
+  "optical.mapping.change": "Skift",
+  "optical.mapping.details": "Detaljer om {{title}}",
+  "optical.mapping.remove": "Fjern {{title}}",
+  "optical.mapping.removed": "Fjernet",
+  "optical.mapping.restore": "Tilføj {{title}} igen",
+  "optical.mapping.notImported": "Importeres ikke",
+  "optical.assign.playAll":
+    "Denne knap afspiller alle afsnit efter hinanden og kan derfor ikke knyttes til ét afsnit. Klik på afsnittets egen knap.",
+  "optical.assign.listing": "Føjer {{title}} til listen…",
+  "optical.assign.notImportable":
+    "{{title}} kan ikke importeres, så intet blev knyttet.",
+  "optical.assign.buttonHolds": "{{action}}; indeholder {{episodes}}",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB kender disken, men ikke som denne serie, så intet foreslås.",
+  "optical.suggestions.filled": "Udfyldt af Scryer",
+  "networkShares.title": "Netværksshares",
+  "networkShares.help":
+    "Scryer opretter selv forbindelse til et share på en NAS eller en anden computer.",
+  "networkShares.empty": "Ingen netværksshares endnu.",
+  "networkShares.share": "Share",
+  "networkShares.passwordKeep":
+    "Lad feltet stå tomt for at beholde den nuværende adgangskode",
+  "networkShares.domain": "Domæne (valgfrit)",
+  "networkShares.requireEncryption": "Kræv krypteret forbindelse",
+  "networkShares.add": "Tilføj share",
+  "networkShares.changeAccount": "Skift konto",
+  "networkShares.checking": "Kontrollerer…",
+  "networkShares.space": "{{available}} ledig af {{total}}",
+  "networkShares.protectionEncrypted": "Krypteret forbindelse",
+  "networkShares.protectionSigned": "Signeret forbindelse, ikke krypteret",
+  "networkShares.protectionUnprotected": "Ubeskyttet forbindelse",
+  "networkShares.failed": "Anmodningen om netværksshare mislykkedes.",
+  "networkShares.noSharesFound":
+    "Serveren tilbyder ingen shares til denne konto.",
+  "error.reason.NETWORK_SHARE_HOST_INVALID":
+    "Serveren skal være et værtsnavn eller en IP-adresse.",
+  "error.reason.NETWORK_SHARE_NAME_INVALID":
+    "Angiv ét sharenavn uden skråstreger.",
+  "error.reason.NETWORK_SHARE_PORT_INVALID":
+    "Porten skal være fra 1 til 65535.",
+  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID":
+    "Brugernavnet, adgangskoden eller domænet er for langt.",
+  "error.reason.NETWORK_SHARE_ALREADY_ADDED":
+    "Dette share er allerede tilføjet.",
+  "error.reason.NETWORK_SHARE_LIMIT":
+    "Der kan ikke tilføjes flere netværksshares.",
+  "error.reason.NETWORK_SHARE_NOT_FOUND":
+    "Dette netværksshare findes ikke længere.",
+  "error.reason.NETWORK_SHARE_IN_USE":
+    "En biblioteksmappe eller papirkurven ligger på dette share.",
+  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND":
+    "Serverens navn blev ikke fundet.",
+  "error.reason.NETWORK_SHARE_UNREACHABLE": "Serveren kan ikke nås.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED":
+    "Serveren afviste forbindelsen.",
+  "error.reason.NETWORK_SHARE_TIMED_OUT": "Serveren svarede ikke i tide.",
+  "error.reason.NETWORK_SHARE_CONNECTION_LOST":
+    "Forbindelsen til serveren blev afbrudt.",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED":
+    "Serveren afviste brugernavnet eller adgangskoden.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY":
+    "Serveren loggede denne konto ind som gæst.",
+  "error.reason.NETWORK_SHARE_SESSION_REFUSED":
+    "Serveren afviste at åbne en session for denne konto.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE":
+    "Serveren kan ikke kryptere forbindelsen.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED":
+    "Serveren kræver kryptering, og det kræver et brugernavn og en adgangskode.",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND":
+    "Serveren har ikke noget share med det navn.",
+  "error.reason.NETWORK_SHARE_ACCESS_DENIED":
+    "Denne konto må ikke åbne sharet.",
+  "error.reason.NETWORK_SHARE_BAD_ANSWER":
+    "Serverens svar kunne ikke læses eller stoles på.",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN":
+    "Denne udgave af Scryer kan ikke oprette forbindelse til netværksshares.",
+  "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
+    "Diskbilleder og mediediagnostik kan ikke læses fra et netværksshare.",
+  "error.reason.NETWORK_SHARE_FAILED": "Sharet kunne ikke bruges.",
+  "networkShares.stepServer": "Server",
+  "networkShares.stepAccount": "Konto",
+  "networkShares.chooseServer": "Vælg en server",
+  "networkShares.searchAgain": "Søg igen",
+  "networkShares.searching": "Søger efter filservere på dit netværk…",
+  "networkShares.searchFailed": "Netværket kunne ikke gennemsøges.",
+  "networkShares.noServersFound": "Ingen filservere svarede.",
+  "networkShares.unnamedServer": "Server uden navn",
+  "networkShares.foundNote":
+    "Disse servere svarede på dit netværk. Scryer opretter kun forbindelse til den, du vælger.",
+  "networkShares.typeAddress": "Skriv et servernavn eller en adresse",
+  "networkShares.connect": "Opret forbindelse",
+  "networkShares.connecting": "Opretter forbindelse…",
+  "networkShares.addressUnreadable": "Det angiver ikke en server.",
+  "networkShares.signInTo": "Log ind på {{server}}",
+  "networkShares.guest": "Gæst",
+  "networkShares.chooseShare": "Vælg et share på {{server}}",
+  "networkShares.connectedAsGuest": "Forbundet som gæst.",
+  "networkShares.connectedAs": "Forbundet som {{username}}.",
+  "networkShares.useAccount": "Brug en konto",
+  "networkShares.typeShare": "Skriv sharets navn",
+  "tvApp.comingUp": "Kommer snart",
+  "tvApp.recentlyFinished": "Afsluttet for nylig",
+  "tvApp.recentSearches": "Seneste søgninger",
+  "tvApp.removeRecentSearch": "Fjern “{{text}}” fra seneste søgninger",
+  "tvApp.downloadNoTitle":
+    "“{{name}}” er ikke knyttet til en titel i dit bibliotek",
+  "tvApp.moreOptions": "Flere muligheder",
+  "tvApp.phoneSetup": "Sæt op på din telefon eller computer",
+  "tvApp.phoneSetupNote": "Alt i Scryer, med et tastatur",
+  "tvApp.phoneShareNote": "Skriv adressen og adgangskoden der i stedet",
+  "tvApp.serverNote": "Adresse, version, filadgang og stop af serveren",
+  "tvApp.openFullAppHere": "Åbn den fulde app her",
+  "tvApp.openFullAppNote":
+    "Lavet til mus eller berøring, ikke en fjernbetjening",
+  "tvApp.shareAdded": "{{share}} er tilføjet",
+  "tvApp.shareRemoved": "{{share}} er fjernet",
+  "tvApp.shareRemoveNote":
+    "Fjernes det, holder Scryer op med at bruge sharet og glemmer dets konto. Ingen filer slettes.",
+  "tvApp.more": "Mere",
+  "tvApp.refreshTitle": "Opdater denne titel",
+  "tvApp.refreshStarted": "Opdaterer {{title}}",
+  "tvApp.searchEpisode": "Søg efter dette afsnit",
+  "tvApp.emptyHomeNote": "Tilføj titler fra en telefon eller en computer.",
+  "tvSetup.lookTitle": "Vælg et udseende",
+  "tvSetup.lookBody":
+    "OK slår et udseende til, så du kan se det. Skift det når som helst i Indstillinger.",
+  "tvSetup.privacySrrdbShort": "Gendannelse af filnavne",
+  "tvSetup.privacyDiscdbShort": "Opslag af Blu-ray-titel",
+  "tvApp.shareRemoveAsk": "Fjern {{share}}?",
+  "validation.wholeNumberRange": "Indtast et heltal fra {{min}} til {{max}}.",
+  "validation.fieldRequired": "{{field}} skal udfyldes.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Angiv udstederen som en fuld https://-adresse uden brugernavn, forespørgsel eller fragment.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID":
+    "Klient-id'et er tomt eller for langt.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID":
+    "Klienthemmeligheden er ikke gyldig.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "Udbyderen angiver en adresse, som Scryer ikke kan bruge. Dens adresser skal begynde med https://.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "Udbyderens CA-certifikat kunne ikke læses.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "Udbyderen kunne ikke nås. Kontrollér adressen, og at den kører.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "Udbyderen svarede ikke i tide.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "Udbyderens certifikat blev afvist. Hvis den bruger en privat CA, skal du tilføje det certifikat.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "Udbyderen er på en privat adresse, hvilket ikke er tilladt her.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "Den seneste forespørgsel til udbyderen mislykkedes lige. Vent et øjeblik, og prøv igen.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "Udbyderen svarede med en fejl. Kontrollér adressen.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE":
+    "Udbyderens svar er for stort til at blive accepteret.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "Udbyderens svar kunne ikke læses. Kontrollér adressen.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "Udbyderens discovery-dokument er ufuldstændigt eller ugyldigt.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "Udbyderen angiver en anden udsteder-URL. Angiv udstederen præcis, som udbyderen gør.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "Udbyderen tilbyder ikke noget, som Scryer skal bruge for at logge folk ind.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "Udbyderen har ingen signeringsnøgle, som Scryer kan bruge.",
+  "sso.issuerChangeAction": "Skift udsteder",
+  "networkShares.removeTitle": "Fjern {{name}}?",
+  "networkShares.removeDescription":
+    "Scryer afbryder forbindelsen til dette share og glemmer dets konto. Filerne på sharet forbliver, som de er.",
+  "settings.overlays.contentRatingValuesHelp":
+    "Aldersgrænser præcis som landet skriver dem, adskilt af kommaer, for eksempel PG-13, TV-14. Lad »Vis når« være tom for at vise for alle værdier. »Skjul« vinder.",
+  "settings.weaverLinkAfterSaving":
+    "Du kan lade API-nøglen være tom og oprette forbindelse til Weaver uden en, når du har gemt.",
 };
 
 export default da;

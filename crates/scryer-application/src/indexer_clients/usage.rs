@@ -1,54 +1,26 @@
 use super::{AppError, AppUseCase, AuthenticatedIndexerClient};
 
-/// A caps response was prepared for an authenticated client.
-pub const CAPS_READY: &str = "INDEXER_CLIENTS_CAPS_READY";
-/// A search page was prepared without an unavailable or pending source.
-pub const SEARCH_READY: &str = "INDEXER_CLIENTS_SEARCH_READY";
-/// A search page was prepared with pending or unavailable sources.
-pub const SEARCH_PARTIAL: &str = "INDEXER_CLIENTS_SEARCH_PARTIAL";
-/// An authorized artifact was fetched and revalidated for delivery.
-pub const ARTIFACT_READY: &str = "INDEXER_CLIENTS_ARTIFACT_READY";
-/// An authenticated request was refused by its current authorization or input.
-pub const REFUSED: &str = "INDEXER_CLIENTS_REQUEST_REFUSED";
-/// An authenticated request could not currently be served.
-pub const UNAVAILABLE: &str = "INDEXER_CLIENTS_REQUEST_UNAVAILABLE";
-/// An authenticated request failed before preparing a response.
-pub const FAILED: &str = "INDEXER_CLIENTS_REQUEST_FAILED";
-
-pub const ALL: &[&str] = &[
-    CAPS_READY,
-    SEARCH_READY,
-    SEARCH_PARTIAL,
-    ARTIFACT_READY,
-    REFUSED,
-    UNAVAILABLE,
-    FAILED,
-];
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum IndexerClientUseOutcome {
-    CapsReady,
-    SearchReady,
-    SearchPartial,
-    ArtifactReady,
-    Refused,
-    Unavailable,
-    Failed,
+crate::reason_codes! {
+    /// How an authenticated indexer client request ended.
+    pub enum IndexerClientUseOutcome {
+        /// A caps response was prepared for an authenticated client.
+        CapsReady => "INDEXER_CLIENTS_CAPS_READY",
+        /// A search page was prepared without an unavailable or pending source.
+        SearchReady => "INDEXER_CLIENTS_SEARCH_READY",
+        /// A search page was prepared with pending or unavailable sources.
+        SearchPartial => "INDEXER_CLIENTS_SEARCH_PARTIAL",
+        /// An authorized artifact was fetched and revalidated for delivery.
+        ArtifactReady => "INDEXER_CLIENTS_ARTIFACT_READY",
+        /// An authenticated request was refused by its current authorization or input.
+        Refused => "INDEXER_CLIENTS_REQUEST_REFUSED",
+        /// An authenticated request could not currently be served.
+        Unavailable => "INDEXER_CLIENTS_REQUEST_UNAVAILABLE",
+        /// An authenticated request failed before preparing a response.
+        Failed => "INDEXER_CLIENTS_REQUEST_FAILED",
+    }
 }
 
 impl IndexerClientUseOutcome {
-    pub fn code(self) -> &'static str {
-        match self {
-            Self::CapsReady => CAPS_READY,
-            Self::SearchReady => SEARCH_READY,
-            Self::SearchPartial => SEARCH_PARTIAL,
-            Self::ArtifactReady => ARTIFACT_READY,
-            Self::Refused => REFUSED,
-            Self::Unavailable => UNAVAILABLE,
-            Self::Failed => FAILED,
-        }
-    }
-
     pub fn from_error(error: &AppError) -> Self {
         match error {
             AppError::Unauthorized(_)
@@ -89,15 +61,19 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
     use std::collections::HashSet;
 
     #[test]
     fn usage_codes_are_distinct_and_area_prefixed() {
-        assert_eq!(ALL.iter().copied().collect::<HashSet<_>>().len(), ALL.len());
-        assert!(ALL.iter().all(|code| {
+        let codes = IndexerClientUseOutcome::CODES;
+        assert_eq!(
+            codes.iter().copied().collect::<HashSet<_>>().len(),
+            codes.len()
+        );
+        assert!(codes.iter().all(|code| {
             code.starts_with("INDEXER_CLIENTS_")
                 && code
                     .bytes()
@@ -108,7 +84,9 @@ mod tests {
     #[test]
     fn outcome_classification_uses_typed_errors_only() {
         assert_eq!(
-            IndexerClientUseOutcome::from_error(&AppError::Repository(REFUSED.into())),
+            IndexerClientUseOutcome::from_error(&AppError::Repository(
+                IndexerClientUseOutcome::Refused.code().into()
+            )),
             IndexerClientUseOutcome::Failed,
         );
         assert_eq!(
@@ -120,7 +98,7 @@ mod tests {
         );
         assert_eq!(
             IndexerClientUseOutcome::from_error(&AppError::unauthorized_reason(
-                super::super::reasons::PROTOCOL_FORBIDDEN,
+                crate::IndexerClientReason::ProtocolForbidden,
                 "any wording"
             )),
             IndexerClientUseOutcome::Refused,

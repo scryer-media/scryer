@@ -10,7 +10,7 @@
 use std::sync::Arc;
 
 use super::*;
-use async_graphql::Variables;
+use graphql_turbo::Variables;
 
 use scryer_application::external_import::{ArrMovie, ArrRootFolder, ArrSourceFile};
 use scryer_application::{
@@ -54,7 +54,7 @@ query WarmupStatus($sessionId: ID!) {
 "#;
 
 async fn schema_exec(ctx: &TestContext, query: &str, variables: Value, user: &User) -> Value {
-    let request = async_graphql::Request::new(query)
+    let request = graphql_turbo::Request::new(query)
         .variables(Variables::from_json(variables))
         .data(user.clone());
     let response = ctx.schema.execute(request).await;
@@ -63,7 +63,7 @@ async fn schema_exec(ctx: &TestContext, query: &str, variables: Value, user: &Us
 
 async fn create_admin(ctx: &TestContext, username: &str) -> User {
     ctx.users
-        .create(User::new_admin(username))
+        .create(User::new_admin(username), Default::default())
         .await
         .expect("test admin should create")
 }
@@ -95,6 +95,7 @@ async fn configure_movie_library(ctx: &TestContext) -> String {
 
 fn fixture_movie(id: i64, slug: &str, root_folder_path: &str) -> ArrMovie {
     ArrMovie {
+        title: None,
         id,
         root_folder_path: root_folder_path.to_string(),
         path: Some(format!("{root_folder_path}/{slug}")),
@@ -276,7 +277,7 @@ async fn migrate_renamed_sonarr_pack() {
     let name = "Beacon Crossing";
     let (title, season) = create_series_scan_title(&ctx, root.path(), name, vec![]).await;
     ctx.titles
-        .replace_match_state(&title.id, vec![ExternalId::new("tvdb", "842")], vec![])
+        .replace_match_state(&title.id, vec![ExternalId::new("tvdb", "842")])
         .await
         .unwrap();
     ctx.titles
@@ -832,6 +833,34 @@ impl ExternalImportMonitorSnapshotRepository for PausedApplySnapshotStore {
     ) -> scryer_application::AppResult<()> {
         self.inner
             .delete_external_import_monitor_snapshot_chunks_for_session_prefix(prefix, facet)
+            .await
+    }
+
+    async fn earliest_external_import_monitor_snapshot_chunk_time(
+        &self,
+        session_id: &str,
+        facet: MediaFacet,
+    ) -> AppResult<Option<chrono::DateTime<Utc>>> {
+        self.inner
+            .earliest_external_import_monitor_snapshot_chunk_time(session_id, facet)
+            .await
+    }
+
+    async fn has_external_import_monitor_snapshot_session_prefix(
+        &self,
+        prefix: &str,
+    ) -> AppResult<bool> {
+        self.inner
+            .has_external_import_monitor_snapshot_session_prefix(prefix)
+            .await
+    }
+
+    async fn delete_external_import_monitor_snapshot_chunks_without_title(
+        &self,
+        prefix: &str,
+    ) -> AppResult<()> {
+        self.inner
+            .delete_external_import_monitor_snapshot_chunks_without_title(prefix)
             .await
     }
 

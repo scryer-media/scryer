@@ -6,9 +6,32 @@
 //! binds, so a saved change applies on the next start.
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
-use crate::error_reasons::network as reasons;
 use crate::public_url::ConfigValueSource;
 use crate::{AppError, AppResult};
+
+crate::reason_codes! {
+    /// Every reason a listening address refusal or fallback can name.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum NetworkReason {
+        /// The listening address is not an IPv4 or IPv6 address.
+        BindHostInvalid => "NETWORK_BIND_HOST_INVALID",
+        /// `SCRYER_BIND` sets the listening address, so the saved one cannot change it.
+        BindEnvPinned => "NETWORK_BIND_ENV_PINNED",
+        /// A request asked to save and to clear the listening address together.
+        BindSaveAndReset => "NETWORK_BIND_SAVE_AND_RESET",
+        /// The configured address could not be listened on, so loopback is used.
+        BindFallbackUnbindable => "NETWORK_BIND_FALLBACK_UNBINDABLE",
+        /// The saved listening address is not a valid address, so the default is used.
+        BindStoredHostInvalid => "NETWORK_BIND_STORED_HOST_INVALID",
+        /// The saved listening address could not be read at startup, so the default is used.
+        BindStoredHostUnreadable => "NETWORK_BIND_STORED_HOST_UNREADABLE",
+        /// Nothing about the listening address waits for a restart.
+        RestartNotRequired => "NETWORK_RESTART_NOT_REQUIRED",
+        /// This process cannot restart itself.
+        RestartUnavailable => "NETWORK_RESTART_UNAVAILABLE",
+    }
+}
 
 pub const BIND_HOST_KEY: &str = "network.bind_host";
 pub const BIND_ENV: &str = "SCRYER_BIND";
@@ -30,8 +53,7 @@ pub enum BindPin {
 /// Why the process is not listening where its configuration said.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BindFallback {
-    /// A `network` area reason.
-    pub code: &'static str,
+    pub code: NetworkReason,
     /// The address that was configured, when there was one.
     pub attempted: Option<SocketAddr>,
     /// Operating-system or parse detail, for display only.
@@ -92,7 +114,7 @@ pub fn resolve_bind(
             Err(_) => (
                 None,
                 Some(BindFallback {
-                    code: reasons::BIND_STORED_HOST_INVALID,
+                    code: NetworkReason::BindStoredHostInvalid,
                     attempted: None,
                     detail: format!("the saved listening address {raw:?} is not an IP address"),
                 }),
@@ -101,7 +123,7 @@ pub fn resolve_bind(
         Err(detail) => (
             None,
             Some(BindFallback {
-                code: reasons::BIND_STORED_HOST_UNREADABLE,
+                code: NetworkReason::BindStoredHostUnreadable,
                 attempted: None,
                 detail: detail.to_string(),
             }),
@@ -140,7 +162,7 @@ pub fn parse_bind_host(raw: &str) -> AppResult<IpAddr> {
     let unbracketed = trimmed.strip_circumfix('[', ']').unwrap_or(trimmed);
     unbracketed.parse::<IpAddr>().map_err(|_| {
         AppError::validation_refused(
-            reasons::BIND_HOST_INVALID,
+            NetworkReason::BindHostInvalid,
             "enter an IPv4 or IPv6 address without a port, such as 127.0.0.1 or 0.0.0.0",
         )
     })
@@ -230,7 +252,7 @@ impl BindState {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod tests {
     use super::*;
 
@@ -271,14 +293,14 @@ mod tests {
         assert_eq!(invalid.source, ConfigValueSource::Default);
         assert_eq!(
             invalid.fallback.unwrap().code,
-            reasons::BIND_STORED_HOST_INVALID
+            NetworkReason::BindStoredHostInvalid
         );
 
         let unreadable = resolve_bind(None, Err("database offline"), None).unwrap();
         assert_eq!(unreadable.address, addr("127.0.0.1:8080"));
         assert_eq!(
             unreadable.fallback.unwrap().code,
-            reasons::BIND_STORED_HOST_UNREADABLE
+            NetworkReason::BindStoredHostUnreadable
         );
     }
 
@@ -298,8 +320,11 @@ mod tests {
         }
         for raw in ["", "localhost", "0.0.0.0:8080", "[::]:8080", "300.0.0.1"] {
             assert_eq!(
-                parse_bind_host(raw).unwrap_err().validation_reason(),
-                Some(reasons::BIND_HOST_INVALID),
+                parse_bind_host(raw)
+                    .unwrap_err()
+                    .validation_reason()
+                    .and_then(NetworkReason::parse),
+                Some(NetworkReason::BindHostInvalid),
                 "{raw}"
             );
         }
@@ -363,7 +388,7 @@ mod tests {
             addr("127.0.0.1:7000"),
             None,
             Some(BindFallback {
-                code: reasons::BIND_FALLBACK_UNBINDABLE,
+                code: NetworkReason::BindFallbackUnbindable,
                 attempted: Some(resolution.address),
                 detail: "address not available".into(),
             }),
@@ -372,7 +397,7 @@ mod tests {
         assert!(!state.restart_required());
         assert_eq!(
             state.fallback.unwrap().code,
-            reasons::BIND_FALLBACK_UNBINDABLE
+            NetworkReason::BindFallbackUnbindable
         );
     }
 

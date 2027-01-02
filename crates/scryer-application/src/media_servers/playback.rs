@@ -8,6 +8,8 @@ use scryer_domain::{
 use super::*;
 
 const PLEX_WEB_APP_URL: &str = "https://app.plex.tv/desktop";
+/// The address Silo's apps register for opening one item.
+const SILO_APP_ITEM_URL: &str = "silo://item";
 
 /// An authorized, provider-native link to a catalog item on a linked media server.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -16,6 +18,25 @@ pub struct MediaServerPlaybackLink {
     pub display_name: String,
     pub provider: MediaServerProvider,
     pub href: String,
+    /// Address that opens the item in the provider's own app on the device,
+    /// for a provider whose app takes one.
+    pub app_href: Option<String>,
+}
+
+/// Where one provider item opens: in a browser, and in the provider's app.
+#[derive(Debug, PartialEq, Eq)]
+struct PlaybackHrefs {
+    href: String,
+    app_href: Option<String>,
+}
+
+impl PlaybackHrefs {
+    fn browser(href: String) -> Self {
+        Self {
+            href,
+            app_href: None,
+        }
+    }
 }
 
 impl AppUseCase {
@@ -34,7 +55,7 @@ impl AppUseCase {
             MediaServerPlaybackEntityKind::Title => {
                 self.get_title(actor, entity_id).await?.ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                        crate::CatalogReason::TitleNotFound,
                         format!("title {entity_id}"),
                     )
                 })?;
@@ -42,7 +63,7 @@ impl AppUseCase {
             MediaServerPlaybackEntityKind::Episode => {
                 self.get_episode(actor, entity_id).await?.ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::media_servers::EPISODE_NOT_FOUND,
+                        crate::MediaServerReason::EpisodeNotFound,
                         format!("episode {entity_id}"),
                     )
                 })?;
@@ -57,6 +78,35 @@ impl AppUseCase {
             .media_server_playback_links_for_authorized_entities(actor, std::slice::from_ref(&key))
             .await?;
         Ok(links_by_entity.remove(&key).unwrap_or_default())
+    }
+
+    /// Playback links for many episodes, read together.
+    ///
+    /// Every episode the actor can view has an entry, empty when no linked
+    /// server holds it. An episode that is gone, or whose library the actor
+    /// cannot view, has none: ask [`Self::media_server_playback_links`] for
+    /// that one to learn which.
+    pub async fn media_server_playback_links_for_episodes(
+        &self,
+        actor: &User,
+        episode_ids: &[String],
+    ) -> AppResult<HashMap<String, Vec<MediaServerPlaybackLink>>> {
+        let visible = self
+            .get_episodes_by_ids(actor, episode_ids)
+            .await?
+            .into_iter()
+            .map(|episode| (MediaServerPlaybackEntityKind::Episode, episode.id))
+            .collect::<Vec<_>>();
+        let mut links = self
+            .media_server_playback_links_for_authorized_entities(actor, &visible)
+            .await?;
+        Ok(visible
+            .into_iter()
+            .map(|key| {
+                let episode_links = links.remove(&key).unwrap_or_default();
+                (key.1, episode_links)
+            })
+            .collect())
     }
 
     /// Resolve links for entities that were already authorized by the calling use case.
@@ -121,12 +171,14 @@ impl AppUseCase {
                 if !is_eligible_playback_connection(connection, &active_account_connections) {
                     return None;
                 }
-                let href = playback_href(connection, &mapping.provider_item_id)?;
+                let PlaybackHrefs { href, app_href } =
+                    playback_hrefs(connection, &mapping.provider_item_id)?;
                 Some(MediaServerPlaybackLink {
                     connection_id: connection.id.clone(),
                     display_name: connection.display_name.clone(),
                     provider: connection.provider.clone(),
                     href,
+                    app_href,
                 })
             })() else {
                 continue;
@@ -158,25 +210,39 @@ fn is_eligible_playback_connection(
             .is_some_and(|provider| active_accounts.contains(&(connection.id.clone(), provider)))
 }
 
-fn playback_href(connection: &MediaServerConnection, provider_item_id: &str) -> Option<String> {
+fn playback_hrefs(
+    connection: &MediaServerConnection,
+    provider_item_id: &str,
+) -> Option<PlaybackHrefs> {
     let item_id = provider_item_id.trim();
     if item_id.is_empty() {
         return None;
     }
     match &connection.provider {
+        // Silo has no Jellyfin web client. Its own pages and its apps open an
+        // item by the content id packed into the item id, which is made of
+        // lowercase letters, digits and hyphens only.
+        MediaServerProvider::Jellyfin if connection.is_silo() => {
+            let base_url = connection.silo_api_url.as_deref()?.trim_end_matches('/');
+            let content_id = crate::overlays::silo_content_id_from_item_id(item_id)?;
+            Some(PlaybackHrefs {
+                href: format!("{base_url}/item/{content_id}"),
+                app_href: Some(format!("{SILO_APP_ITEM_URL}/{content_id}")),
+            })
+        }
         MediaServerProvider::Jellyfin => {
             let base_url = connection.external_url.as_deref()?.trim_end_matches('/');
-            Some(format!(
+            Some(PlaybackHrefs::browser(format!(
                 "{base_url}/web/index.html#!/details?id={}&context=home",
                 percent_encode(item_id)
-            ))
+            )))
         }
         MediaServerProvider::Emby => {
             let base_url = connection.external_url.as_deref()?.trim_end_matches('/');
-            Some(format!(
+            Some(PlaybackHrefs::browser(format!(
                 "{base_url}/web/index.html#!/item?id={}&context=home",
                 percent_encode(item_id)
-            ))
+            )))
         }
         MediaServerProvider::Plex => {
             let machine_id = connection.machine_id.as_deref()?.trim();
@@ -184,11 +250,11 @@ fn playback_href(connection: &MediaServerConnection, provider_item_id: &str) -> 
                 return None;
             }
             let key = format!("/library/metadata/{item_id}");
-            Some(format!(
+            Some(PlaybackHrefs::browser(format!(
                 "{PLEX_WEB_APP_URL}/#!/server/{}/details?key={}",
                 percent_encode(machine_id),
                 percent_encode(&key)
-            ))
+            )))
         }
     }
 }
@@ -197,7 +263,7 @@ fn percent_encode(value: &str) -> String {
     url::form_urlencoded::byte_serialize(value.as_bytes()).collect()
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests {
     use chrono::Utc;
     use scryer_domain::{
@@ -232,25 +298,47 @@ mod tests {
         }
     }
 
+    fn browser(href: &str) -> Option<PlaybackHrefs> {
+        Some(PlaybackHrefs::browser(href.into()))
+    }
+
     #[test]
     fn builds_jellyfin_and_emby_item_urls_from_external_url() {
         assert_eq!(
-            playback_href(&connection(MediaServerProvider::Jellyfin), "item-1"),
-            Some(
-                "https://watch.example.test/web/index.html#!/details?id=item-1&context=home".into()
-            )
+            playback_hrefs(&connection(MediaServerProvider::Jellyfin), "item-1"),
+            browser("https://watch.example.test/web/index.html#!/details?id=item-1&context=home")
         );
         assert_eq!(
-            playback_href(&connection(MediaServerProvider::Emby), "item-1"),
-            Some("https://watch.example.test/web/index.html#!/item?id=item-1&context=home".into())
+            playback_hrefs(&connection(MediaServerProvider::Emby), "item-1"),
+            browser("https://watch.example.test/web/index.html#!/item?id=item-1&context=home")
         );
+    }
+
+    #[test]
+    fn a_silo_item_opens_on_silos_own_page_and_in_its_app() {
+        let mut connection = connection(MediaServerProvider::Jellyfin);
+        connection.silo_api_url = Some("https://silo.example.test/".into());
+        connection.silo_server_id = Some("silo-1".into());
+
+        assert_eq!(
+            playback_hrefs(&connection, "02c30306-e8b7-1902-0800-000000000000"),
+            Some(PlaybackHrefs {
+                href: "https://silo.example.test/item/episode-tvdb-416744-2-8".into(),
+                app_href: Some("silo://item/episode-tvdb-416744-2-8".into()),
+            })
+        );
+        // Silo serves no Jellyfin web client, so an item id that names no
+        // content id gets no link at all.
+        assert_eq!(playback_hrefs(&connection, "item-1"), None);
     }
 
     #[test]
     fn builds_plex_web_app_url_with_opaque_rating_key() {
         assert_eq!(
-            playback_href(&connection(MediaServerProvider::Plex), "123"),
-            Some("https://app.plex.tv/desktop/#!/server/machine-1/details?key=%2Flibrary%2Fmetadata%2F123".into())
+            playback_hrefs(&connection(MediaServerProvider::Plex), "123"),
+            browser(
+                "https://app.plex.tv/desktop/#!/server/machine-1/details?key=%2Flibrary%2Fmetadata%2F123"
+            )
         );
     }
 
@@ -258,7 +346,7 @@ mod tests {
     fn jellyfin_and_emby_require_external_url() {
         let mut connection = connection(MediaServerProvider::Jellyfin);
         connection.external_url = None;
-        assert_eq!(playback_href(&connection, "item-1"), None);
+        assert_eq!(playback_hrefs(&connection, "item-1"), None);
     }
 
     #[test]
@@ -291,8 +379,8 @@ mod tests {
         let mut connection = connection(MediaServerProvider::Jellyfin);
         connection.api_key = Some("super-secret-token".into());
 
-        let href = playback_href(&connection, "item-1").expect("playback URL");
+        let hrefs = playback_hrefs(&connection, "item-1").expect("playback URL");
 
-        assert!(!href.contains("super-secret-token"));
+        assert!(!hrefs.href.contains("super-secret-token"));
     }
 }

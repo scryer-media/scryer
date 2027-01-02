@@ -294,7 +294,7 @@ export function ChangeRootDialog({
             heading={t("rootChange.startedHeading")}
           />
         ) : (
-          <div className="max-h-[65vh] space-y-4 overflow-y-auto pr-1">
+          <div className="max-h-[65dvh] space-y-4 overflow-y-auto pr-1">
             <div className="space-y-2">
               <p className="text-xs font-medium text-muted-foreground">
                 {t("rootChange.destinationHeading")}

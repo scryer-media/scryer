@@ -29,6 +29,7 @@ import {
   canCompleteInitialAuthentication,
 } from "@/lib/utils/initial-authentication";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { SetupIntroLoading, useSetupIntroTarget } from "./setup-intro";
 import { SetupRestoreView } from "./setup-restore-view";
@@ -139,7 +140,7 @@ function SetupFrame({
 }) {
   const logoRef = useSetupIntroTarget<HTMLImageElement>();
   return (
-    <main className="min-h-screen bg-cover bg-fixed bg-center bg-no-repeat px-6 py-16 text-foreground [background-image:var(--scry-shell-bg)]">
+    <main className="min-h-screen bg-cover bg-fixed bg-center bg-no-repeat px-6 py-16 max-sm:px-3 max-sm:py-8 text-foreground [background-image:var(--scry-shell-bg)]">
       <img
         ref={logoRef}
         src={publicAssetUrl("scryer-logo.svg")}
@@ -152,7 +153,7 @@ function SetupFrame({
       <div
         className={
           panel
-            ? "mx-auto flex max-w-lg flex-col gap-6 rounded-xl border bg-card p-8"
+            ? "mx-auto flex max-w-lg flex-col gap-6 rounded-xl border bg-card p-8 max-sm:p-5"
             : "mx-auto w-full max-w-2xl"
         }
       >
@@ -545,12 +546,12 @@ function AuthenticationChoice({
           </div>
         )}
         {mode === "NO_AUTHENTICATION" && (
-          <label className="flex gap-3">
-            <input
-              type="checkbox"
+          <label className="flex items-start gap-3 pointer-coarse:py-2">
+            <Checkbox
               id="initial-authentication-acknowledge"
+              className="mt-0.5"
               checked={acknowledged}
-              onChange={(e) => setAcknowledged(e.target.checked)}
+              onCheckedChange={(checked) => setAcknowledged(checked === true)}
             />
             <span>{t("initialAuth.acknowledge")}</span>
           </label>
@@ -636,7 +637,7 @@ function AuthenticationChoice({
           id="initial-authentication-submit"
           type="submit"
           disabled={!canSubmit || fetching}
-          className="w-full"
+          className="h-auto min-h-9 w-full whitespace-normal"
         >
           {t(
             fetching

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_server">サーバー</string>
+    <string name="notice_starting">起動中</string>
+    <string name="notice_running">実行中</string>
+    <string name="notice_stopping">停止中</string>
+    <string name="notice_restarting">再起動中</string>
+    <string name="welcome_title">Scryer のセットアップ</string>
+    <string name="welcome_body">Scryer はこのデバイス上で動作し、バックグラウンドで動き続けます。起動後、セットアップは Scryer 内で続きます。</string>
+    <string name="action_start">開始</string>
+    <string name="status_starting">Scryer を起動しています</string>
+    <string name="status_running">Scryer は実行中です</string>
+    <string name="status_stopping">Scryer を停止しています</string>
+    <string name="status_restarting">Scryer を再起動しています</string>
+    <string name="status_stopped">Scryer は停止しています</string>
+    <string name="status_failed">Scryer を起動できませんでした</string>
+    <string name="fault_missing_binary">このビルドには Scryer サーバーが含まれていません。</string>
+    <string name="fault_certificates">このデバイスが信頼する証明書を読み取れませんでした。</string>
+    <string name="fault_start_failed">サーバーを起動できませんでした。</string>
+    <string name="fault_exited">サーバーがコード %1$d で停止しました。</string>
+    <string name="fault_gave_up">サーバーがコード %1$d で停止し続けたため、Scryer は再試行をやめました。</string>
+    <string name="row_this_device">このデバイス</string>
+    <string name="row_network">ネットワーク上</string>
+    <string name="row_network_off">このデバイスのみ</string>
+    <string name="row_version">バージョン</string>
+    <string name="row_start_on_boot">デバイスの起動時に開始</string>
+    <string name="value_on">オン</string>
+    <string name="value_off">オフ</string>
+    <string name="action_open">Scryer を開く</string>
+    <string name="action_start_server">サーバーを起動</string>
+    <string name="action_stop_server">サーバーを停止</string>
+    <string name="heading_recent_log">サーバーの最後の出力</string>
+    <string name="link_no_app">このデバイスにはそのリンクを開けるアプリがありません。</string>
+    <string name="weaver_link_not_recognised">Weaver はこの Scryer からのリクエストを受け付けません。</string>
+    <string name="weaver_link_not_started">先に Weaver を起動してから、もう一度お試しください。</string>
+    <string name="qr_caption">スキャンして別のデバイスで Scryer を開く</string>
+
+    <string name="storage_title">Scryer にファイルの管理を許可</string>
+    <string name="storage_body">このデバイスまたは接続したドライブにライブラリを置くには、Scryer にすべてのファイルへのアクセスが必要です。ネットワーク共有上のライブラリには必要ありません。</string>
+    <string name="storage_without">許可しない場合、Scryer は専用フォルダしか使えません。このフォルダは Scryer をアンインストールすると Android によって削除されます。</string>
+    <string name="storage_no_setting">このデバイスには、このアクセスの設定がありません。</string>
+    <string name="storage_on_title">Scryer がファイルを管理できます</string>
+    <string name="storage_on_body">ライブラリは、このデバイスまたは接続したドライブの任意のフォルダに置けます。</string>
+    <string name="action_allow_storage">アクセスを許可</string>
+    <string name="action_skip_storage">今はしない</string>
+    <string name="action_continue">続ける</string>
+    <string name="row_storage">ファイルへのアクセス</string>
+    <string name="value_storage_all">すべてのファイル</string>
+    <string name="value_storage_own">Scryer のフォルダのみ</string>
+</resources>

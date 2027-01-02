@@ -187,7 +187,7 @@ async fn a_cancelled_outcome_ends_the_run_cancelled_with_its_reason() {
     assert_eq!(run.status, JobRunStatus::Cancelled);
     assert_eq!(
         run.activity.outcome_reason.as_deref(),
-        Some(crate::error_reasons::jobs::RUN_CANCELLED)
+        Some(crate::JobsReason::RunCancelled.code())
     );
     assert!(
         app.runtime
@@ -221,7 +221,7 @@ async fn a_dropped_handle_ends_its_run_as_abandoned() {
             .activity
             .outcome_reason
             .as_deref(),
-        Some(crate::error_reasons::jobs::RUN_ABANDONED)
+        Some(crate::JobsReason::RunAbandoned.code())
     );
 }
 

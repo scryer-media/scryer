@@ -4,9 +4,9 @@ import {
   Edit,
   KeyRound,
   Plus,
-  RefreshCw,
   Trash2,
   Upload,
+  FlaskConical,
 } from "lucide-react";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { InfoHelp } from "@/components/common/info-help";
@@ -40,6 +40,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useItemMenu } from "@/components/ui/item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import { formatUiDateTime } from "@/lib/utils/date-format";
@@ -133,6 +139,8 @@ function redactWireguardPrivateKey(value: string): string {
   }
   return `${value.slice(0, 6)}••••••••${value.slice(-4)}`;
 }
+
+const proxyRecordId = (proxy: ProxyRecord) => proxy.id;
 
 export function SettingsProxiesSection({
   proxyConfigs,
@@ -264,6 +272,44 @@ export function SettingsProxiesSection({
     [editingProxyId, proxyConfigs],
   );
 
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: proxyConfigs,
+    recordId: proxyRecordId,
+    contents: (proxy) => ({
+      name: proxy.name,
+      entries: [
+        {
+          kind: "action",
+          id: "test",
+          label: t("settings.proxyTest"),
+          icon: FlaskConical,
+          disabled: testingProxyId !== null || mutatingProxyId === proxy.id,
+          onSelect: () => void testProxy(proxy),
+        },
+        {
+          kind: "action",
+          id: "edit",
+          label: t("label.edit"),
+          icon: Edit,
+          disabled: mutatingProxyId !== null,
+          onSelect: () => editProxy(proxy),
+        },
+        { kind: "separator" },
+        {
+          kind: "action",
+          id: "delete",
+          label: t("label.delete"),
+          icon: Trash2,
+          tone: "danger",
+          disabled: mutatingProxyId === proxy.id,
+          onSelect: () => void deleteProxy(proxy),
+        },
+      ],
+    }),
+  });
+
   return (
     <div id="settings-proxies-section" className="flex flex-col gap-4 text-sm">
       <div id="settings-indexer-proxies-panel" className="space-y-4">
@@ -296,7 +342,7 @@ export function SettingsProxiesSection({
           flush
         >
           <div className="overflow-x-auto">
-            <Table id="settings-indexer-proxies-table">
+            <Table stacked id="settings-indexer-proxies-table" {...menuGesture}>
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("label.name")}</TableHead>
@@ -339,14 +385,19 @@ export function SettingsProxiesSection({
                           proxy.name,
                         )}
                         data-ui="settings-table-row"
+                        {...recordMenuItem(proxy.id)}
+                        className={RECORD_MENU_CLASS}
                       >
                         <TableCell className="font-medium">
                           {proxy.name}
                         </TableCell>
-                        <TableCell>
+                        <TableCell data-label={t("settings.provider")}>
                           {formatProxyProvider(proxy.providerType)}
                         </TableCell>
-                        <TableCell className="max-w-[280px] truncate">
+                        <TableCell
+                          data-label={t("settings.baseUrl")}
+                          className="max-w-[280px] truncate"
+                        >
                           {proxy.baseUrl}
                           {proxy.hasCredentials ? (
                             <span className="ml-2 text-xs text-muted-foreground">
@@ -359,16 +410,19 @@ export function SettingsProxiesSection({
                             </span>
                           ) : null}
                         </TableCell>
-                        <TableCell className="text-center">
+                        <TableCell
+                          data-label={t("label.enabled")}
+                          className="text-center"
+                        >
                           <RenderBooleanIcon
                             value={proxy.isEnabled}
                             label={`${t("label.enabled")}: ${proxy.name}`}
                           />
                         </TableCell>
-                        <TableCell>
+                        <TableCell data-label={t("settings.proxyHealth")}>
                           {formatProxyHealth(proxy.lastHealthStatus)}
                         </TableCell>
-                        <TableCell>
+                        <TableCell data-label={t("settings.proxyLastError")}>
                           {/* The operator's own date format rather than an
                               English relative phrase, so the column reads the
                               same in every locale. */}
@@ -408,7 +462,7 @@ export function SettingsProxiesSection({
                               {testingProxyId === proxy.id ? (
                                 <LoadingMark className="h-4 w-4" />
                               ) : (
-                                <RefreshCw className="h-4 w-4" />
+                                <FlaskConical className="h-4 w-4" />
                               )}
                             </ProxyActionButton>
                             <ProxyActionButton
@@ -492,7 +546,7 @@ export function SettingsProxiesSection({
               className="flex flex-col gap-3"
               onSubmit={submitProxy}
             >
-              <div className="grid gap-3 md:grid-cols-[12rem_minmax(0,1fr)_minmax(0,1.4fr)_10rem_auto]">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-[12rem_minmax(0,1fr)_minmax(0,1.4fr)_10rem_auto]">
                 <label>
                   <Label
                     className="mb-2 h-5"
@@ -740,7 +794,7 @@ export function SettingsProxiesSection({
               {acceptsCredentials || acceptsRemoteDns ? (
                 <div
                   id="settings-indexer-proxy-transport-fields"
-                  className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+                  className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
                 >
                   {acceptsCredentials ? (
                     <>
@@ -943,7 +997,7 @@ export function SettingsProxiesSection({
                   </label>
                   {/* Every tunnel requires a key. Paste a replacement to rotate it. */}
                   {showPassphrase ? (
-                    <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
                       <label>
                         <Label
                           className="mb-2 block"
@@ -978,7 +1032,7 @@ export function SettingsProxiesSection({
                   ) : null}
                   {acceptsWireguardFields ? (
                     <>
-                      <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
                         <label>
                           <Label
                             className="mb-2 block"
@@ -1069,7 +1123,7 @@ export function SettingsProxiesSection({
                           ) : null}
                         </div>
                       </div>
-                      <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
                         <label>
                           <Label
                             className="mb-2 block"
@@ -1128,7 +1182,7 @@ export function SettingsProxiesSection({
                           />
                         </label>
                       </div>
-                      <div className="grid gap-3 md:grid-cols-[10rem_10rem_minmax(0,1fr)]">
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-[10rem_10rem_minmax(0,1fr)]">
                         <label>
                           <Label
                             className="mb-2 block"
@@ -1322,6 +1376,7 @@ export function SettingsProxiesSection({
           </Panel>
         ) : null}
       </div>
+      {itemMenu.element}
     </div>
   );
 }

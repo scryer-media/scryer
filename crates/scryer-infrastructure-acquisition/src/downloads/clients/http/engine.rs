@@ -443,7 +443,7 @@ impl HttpEngine {
                 existing.download_id.is_some() && existing.download_id == job.download_id
             }) {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_HTTP_DOWNLOAD_ALREADY_SUBMITTED,
+                    crate::error_reasons::HttpDownloadReason::AlreadySubmitted,
                     "this download was already submitted to the HTTP downloader",
                 ));
             }
@@ -500,7 +500,7 @@ impl HttpEngine {
     ) -> AppResult<String> {
         if self.link_source.is_none() {
             return Err(AppError::validation_refused(
-                scryer_application::http_release_refusal::LINK_SOURCE_UNAVAILABLE,
+                scryer_application::http_release_refusal::HttpReleaseRefusal::LinkSourceUnavailable,
                 "this downloader cannot resolve download links",
             ));
         }
@@ -563,7 +563,7 @@ impl HttpEngine {
                 HttpJobState::Paused => return Ok(()),
                 state => {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_DOWNLOAD_NOT_PAUSABLE,
+                        crate::error_reasons::HttpDownloadReason::NotPausable,
                         format!("a {} download cannot be paused", state_label(state)),
                     ));
                 }
@@ -588,7 +588,7 @@ impl HttpEngine {
                 HttpJobState::Queued | HttpJobState::Downloading => return Ok(()),
                 state => {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_DOWNLOAD_NOT_RESUMABLE,
+                        crate::error_reasons::HttpDownloadReason::NotResumable,
                         format!("a {} download cannot be resumed", state_label(state)),
                     ));
                 }
@@ -617,7 +617,7 @@ impl HttpEngine {
         };
         if !removed {
             return Err(AppError::not_found_reason(
-                crate::error_reasons::ACQUISITION_HTTP_DOWNLOAD_NOT_FOUND,
+                crate::error_reasons::HttpDownloadReason::DownloadNotFound,
                 format!("the HTTP downloader has no download {id}"),
             ));
         }
@@ -777,7 +777,8 @@ impl HttpEngine {
                             );
                             job.state = HttpJobState::Failed;
                             job.error = Some(message);
-                            job.error_reason = error.reason().map(str::to_owned);
+                            job.error_reason =
+                                error.reason().map(|reason| reason.code().to_owned());
                         }
                     }
                     if job.state.is_terminal() {
@@ -943,7 +944,8 @@ impl HttpEngine {
     ) -> Result<(), TransferError> {
         let Some(source) = self.link_source.clone() else {
             return Err(TransferError::Refused(
-                scryer_application::http_release_refusal::LINK_SOURCE_UNAVAILABLE,
+                scryer_application::http_release_refusal::HttpReleaseRefusal::LinkSourceUnavailable
+                    .into(),
                 "this downloader cannot resolve the file's download link".into(),
             ));
         };
@@ -963,7 +965,7 @@ impl HttpEngine {
                     refreshes += 1;
                     if refreshes > MAX_LINK_REFRESHES {
                         return Err(TransferError::Refused(
-                            scryer_application::http_release_refusal::LINK_REFUSED,
+                            scryer_application::http_release_refusal::HttpReleaseRefusal::LinkRefused.into(),
                             format!(
                                 "the server refused {} links in a row for this file; the last one: {}",
                                 refreshes,
@@ -1014,7 +1016,7 @@ impl HttpEngine {
                     waits += 1;
                     if waits > MAX_LINK_WAITS {
                         return Err(TransferError::Refused(
-                            scryer_application::http_release_refusal::LINK_UNAVAILABLE,
+                            scryer_application::http_release_refusal::HttpReleaseRefusal::LinkUnavailable.into(),
                             format!("no download link after {MAX_LINK_WAITS} waits: {message}"),
                         ));
                     }
@@ -1073,7 +1075,7 @@ impl HttpEngine {
                 .find(|job| job.id == id)
                 .ok_or(TransferError::Cancelled)?;
             job.files[index].skipped_error = Some(error.message());
-            job.files[index].skipped_reason = error.reason().map(str::to_owned);
+            job.files[index].skipped_reason = error.reason().map(|reason| reason.code().to_owned());
             job.progress_revision = job.progress_revision.saturating_add(1);
             job.updated_at = Utc::now();
         }
@@ -1281,7 +1283,7 @@ fn find_job_mut<'a>(document: &'a mut HttpQueueDocument, id: &str) -> AppResult<
         .find(|job| job.id == id)
         .ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::ACQUISITION_HTTP_DOWNLOAD_NOT_FOUND,
+                crate::error_reasons::HttpDownloadReason::DownloadNotFound,
                 format!("the HTTP downloader has no download {id}"),
             )
         })

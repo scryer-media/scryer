@@ -142,7 +142,7 @@ impl DownloadClientConfigRepository for DownloadClientConfigStore {
 
         if assignments.len() == 1 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_UPDATE_EMPTY,
+                crate::error_reasons::DownloadClientReason::UpdateEmpty,
                 "at least one download client config field must be provided",
             ));
         }
@@ -165,7 +165,7 @@ impl DownloadClientConfigRepository for DownloadClientConfigStore {
                     let rows = SqlRuntime::execute(SqlExec::Tx(tx), &sql, &args).await?;
                     if rows == 0 {
                         return Err(AppError::not_found_reason(
-                            crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_CONFIG_NOT_FOUND,
+                            crate::error_reasons::DownloadClientReason::ConfigNotFound,
                             format!("download client config {id}"),
                         ));
                     }
@@ -180,7 +180,7 @@ impl DownloadClientConfigRepository for DownloadClientConfigStore {
                     .await?
                     .ok_or_else(|| {
                         AppError::not_found_reason(
-                            crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_CONFIG_NOT_FOUND,
+                            crate::error_reasons::DownloadClientReason::ConfigNotFound,
                             format!("download client config {id}"),
                         )
                     })
@@ -276,7 +276,7 @@ impl DownloadClientConfigRepository for DownloadClientConfigStore {
                     .await?;
                     if rows == 0 {
                         return Err(AppError::not_found_reason(
-                            crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_CONFIG_NOT_FOUND,
+                            crate::error_reasons::DownloadClientReason::ConfigNotFound,
                             format!("download client config {id}"),
                         ));
                     }

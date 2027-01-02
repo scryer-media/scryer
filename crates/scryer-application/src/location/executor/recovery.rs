@@ -114,7 +114,7 @@ impl StorageWatch {
                         _ => return None,
                     }
                 }
-                anchors.push((parent.to_path_buf(), volume_identity(parent).ok()?));
+                anchors.push((parent.to_path_buf(), storage_identity(parent).ok()?));
             }
             Some(Self {
                 anchors,
@@ -141,7 +141,7 @@ impl StorageWatch {
             }
             let _done = Done(probing);
             anchors.iter().all(|(path, expected)| {
-                volume_identity(path).is_ok_and(|actual| &actual == expected)
+                storage_identity(path).is_ok_and(|actual| &actual == expected)
                     && Disk::process().has_entries_blocking(path).is_ok()
             })
         });
@@ -152,7 +152,17 @@ impl StorageWatch {
     }
 }
 
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+/// What holds `path`: the network share the disk service has it on, or the
+/// operating system's mount. A share's identity is its root and asks the
+/// server nothing; whether it answers is for the listing that follows.
+fn storage_identity(path: &Path) -> io::Result<String> {
+    match Disk::process().network_share_root_of(path) {
+        Some(root) => Ok(format!("network share {}", root.display())),
+        None => volume_identity(path),
+    }
+}
+
+#[cfg(any(target_os = "macos", target_os = "linux", target_os = "android"))]
 // disk-guard: the identity is the mount's filesystem id and source, which the
 // owner does not report.
 #[allow(clippy::disallowed_methods)]
@@ -175,12 +185,13 @@ fn volume_identity(path: &Path) -> io::Result<String> {
             info.f_fstypename, info.f_mntfromname, info.f_mntonname
         ))
     }
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     {
-        // libc keeps fsid_t's two integer fields private on some Linux targets.
-        // SAFETY: Linux fsid_t consists of two initialized 32-bit integers.
+        // libc keeps the id's two integer fields private on some Linux
+        // targets, and names its type differently on Android.
+        // SAFETY: the filesystem id consists of two initialized 32-bit integers.
         let fsid = unsafe {
-            (&info.f_fsid as *const libc::fsid_t)
+            std::ptr::from_ref(&info.f_fsid)
                 .cast::<[i32; 2]>()
                 .read_unaligned()
         };
@@ -196,7 +207,12 @@ fn volume_identity(path: &Path) -> io::Result<String> {
         .ok_or_else(|| io::Error::new(io::ErrorKind::Unsupported, "volume identity unavailable"))
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
+#[cfg(not(any(
+    target_os = "macos",
+    target_os = "linux",
+    target_os = "android",
+    windows
+)))]
 fn volume_identity(_path: &Path) -> io::Result<String> {
     Err(io::Error::new(
         io::ErrorKind::Unsupported,
@@ -204,7 +220,7 @@ fn volume_identity(_path: &Path) -> io::Result<String> {
     ))
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
 
@@ -330,5 +346,30 @@ mod tests {
         let mut wrong_volume = watch.clone();
         wrong_volume.anchors[1].1 = "another volume".into();
         assert!(!wrong_volume.available().await);
+    }
+
+    /// A share the disk service has connected is watched like a mounted one:
+    /// it is unavailable while it is away, and available once it is back.
+    #[tokio::test]
+    async fn storage_watch_waits_for_a_network_share_to_return() {
+        use scryer_disk::test_support::{ConnectRefusal, TestShare};
+
+        let share = TestShare::mount();
+        share.put_folder("Movies");
+        share.put_folder("Series");
+        let available = async |watch: &StorageWatch| {
+            crate::test_wait::within_deadline("the storage probe", watch.available()).await
+        };
+        let watch = StorageWatch::capture(
+            &share.path("Movies/synthetic.mkv"),
+            &share.path("Series/synthetic.mkv"),
+        )
+        .await
+        .expect("a share is watched");
+        assert!(available(&watch).await);
+        share.refuse_connections(Some(ConnectRefusal::HostUnreachable));
+        assert!(!available(&watch).await);
+        share.refuse_connections(None);
+        assert!(available(&watch).await);
     }
 }

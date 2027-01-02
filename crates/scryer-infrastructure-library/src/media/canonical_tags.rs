@@ -144,7 +144,7 @@ async fn replace_metadata_tags_tx(
                 SqlArg::Bool(tag.is_adult),
                 SqlArg::Bool(tag.is_spoiler),
                 SqlArg::I32(sort_index as i32),
-                SqlArg::Text(serde_json::to_string(&tag.affinity_signals).map_err(|error| scryer_application::AppError::Repository(error.to_string()))?),
+                SqlArg::Text(scryer_codec::json::to_string(&tag.affinity_signals).map_err(|error| scryer_application::AppError::Repository(error.to_string()))?),
             ],
         )
         .await?;
@@ -520,7 +520,7 @@ async fn load_metadata_tags_chunk(
             .index_by_key
             .insert(tag_key.clone(), owner_tags.tags.len());
         owner_tags.tags.push(CanonicalMediaTag {
-            affinity_signals: serde_json::from_str(&row.text("affinity_signals_json")?)
+            affinity_signals: scryer_codec::json::from_str(&row.text("affinity_signals_json")?)
                 .map_err(|error| scryer_application::AppError::Repository(error.to_string()))?,
             key: tag_key,
             category: row.text("category")?,
@@ -908,10 +908,10 @@ pub(crate) fn rows_to_tags_by_owner<'a>(
             owner_tags.tags.insert(
                 tag_key.clone(),
                 CanonicalMediaTag {
-                    affinity_signals: serde_json::from_str(&row.text("affinity_signals_json")?)
-                        .map_err(|error| {
-                            scryer_application::AppError::Repository(error.to_string())
-                        })?,
+                    affinity_signals: scryer_codec::json::from_str(
+                        &row.text("affinity_signals_json")?,
+                    )
+                    .map_err(|error| scryer_application::AppError::Repository(error.to_string()))?,
                     key: tag_key.clone(),
                     category: row.text("category")?,
                     name: row.text("name")?,

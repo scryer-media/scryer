@@ -1,4 +1,4 @@
-import { EPISODE_TARGET_PREFIX, episodeTargetIds } from "./episode-target.ts";
+import type { ManualImportTarget } from "./manual-import-target.ts";
 
 /** The server's estimated comparison of a file with what its episodes hold. */
 export type ManualImportVerdict =
@@ -49,10 +49,9 @@ export function manualImportVerdictKey(
 
 /** The episodes an episode target maps a file to; empty for any other target. */
 export function manualImportTargetEpisodeIds(
-  target: string | undefined,
+  target: ManualImportTarget | undefined,
 ): string[] {
-  if (!target || !target.startsWith(EPISODE_TARGET_PREFIX)) return [];
-  return episodeTargetIds(target);
+  return target?.kind === "episodes" ? target.episodeIds : [];
 }
 
 /**
@@ -63,7 +62,7 @@ export function manualImportTargetEpisodeIds(
  * file without one keeps the download's own.
  */
 export function pendingManualImportVerdictRequests(
-  mappings: Readonly<Record<string, string>>,
+  mappings: Readonly<Record<string, ManualImportTarget>>,
   requested: Readonly<Record<string, string>>,
   qualityProfileKeys: Readonly<Record<string, string>> = {},
 ): ManualImportVerdictRequest[] {
@@ -112,7 +111,7 @@ export function chunkManualImportVerdictRequests(
  */
 export function currentManualImportVerdict(
   estimate: ManualImportVerdictEstimate | undefined,
-  target: string | undefined,
+  target: ManualImportTarget | undefined,
   qualityProfileKey?: string,
 ): ManualImportVerdictEstimate | null {
   const episodeIds = manualImportTargetEpisodeIds(target);

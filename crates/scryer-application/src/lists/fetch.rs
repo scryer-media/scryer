@@ -21,6 +21,7 @@ use scryer_plugin_sdk::{
 
 use super::gateway::{ListChartItem, chart_items_to_plugin_items};
 use super::plugin::ListPluginProvider;
+use super::refusal::ListReason;
 use crate::{AppError, plugin_codes};
 
 /// A provider paging past this many pages is treated as a runaway cursor.
@@ -142,15 +143,13 @@ impl ListFailure {
     /// Preserve the typed failure while presenting it through an interactive refusal.
     pub(crate) fn into_app_error(self) -> AppError {
         let reason = match self.class {
-            ListFailureClass::Unauthorized => super::refusal::ACCOUNT_RECONNECT_REQUIRED,
-            ListFailureClass::RateLimited { .. } => {
-                crate::error_reasons::lists::SOURCE_RATE_LIMITED
-            }
-            ListFailureClass::NotFound => super::refusal::SOURCE_NOT_OFFERED,
-            ListFailureClass::Unavailable => crate::error_reasons::lists::SOURCE_UNAVAILABLE,
-            ListFailureClass::NotInstalled => super::refusal::PROVIDER_NOT_INSTALLED,
-            ListFailureClass::AccountRequired => super::refusal::ACCOUNT_REQUIRED,
-            ListFailureClass::Failed => crate::error_reasons::lists::SOURCE_FAILED,
+            ListFailureClass::Unauthorized => ListReason::AccountReconnectRequired,
+            ListFailureClass::RateLimited { .. } => ListReason::SourceRateLimited,
+            ListFailureClass::NotFound => ListReason::SourceNotOffered,
+            ListFailureClass::Unavailable => ListReason::SourceUnavailable,
+            ListFailureClass::NotInstalled => ListReason::ProviderNotInstalled,
+            ListFailureClass::AccountRequired => ListReason::AccountRequired,
+            ListFailureClass::Failed => ListReason::SourceFailed,
         };
         AppError::validation_refused(reason, self.message)
     }
@@ -450,7 +449,7 @@ async fn fetch_media_partitions(
         .fetch_fingerprint
         .as_deref()
         .and_then(|value| value.strip_prefix(&prefix))
-        .and_then(|value| serde_json::from_str(value).ok())
+        .and_then(|value| scryer_codec::json::from_str(value).ok())
         .unwrap_or_default();
     let same_selection = previous
         .keys()
@@ -549,13 +548,15 @@ async fn fetch_media_partitions(
     }
     out.fingerprint = Some(format!(
         "{prefix}{}",
-        serde_json::to_string(&fingerprints).map_err(|_| failure())?
+        // Decoded when read back; the fingerprints are compared decoded,
+        // never as this text.
+        scryer_codec::json::to_string(&fingerprints).map_err(|_| failure())?
     ));
     out.dedupe();
     Ok(out)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "3"))]
 mod tests {
     use std::collections::BTreeMap;
 

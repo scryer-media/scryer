@@ -465,9 +465,9 @@ async fn housekeeping_respects_configured_history_retention() {
 
     sqlx::query(
         "INSERT INTO history_events
-         (id, event_type, actor_user_id, title_id, message, occurred_at, source, created_at, metadata_json)
-         VALUES (?, 'test', NULL, NULL, 'stale-history', ?, NULL, ?, NULL),
-                (?, 'test', NULL, NULL, 'fresh-history', ?, NULL, ?, NULL)",
+         (id, event_type, actor_user_id, title_id, message, occurred_at, source, created_at)
+         VALUES (?, 'test', NULL, NULL, 'stale-history', ?, NULL, ?),
+                (?, 'test', NULL, NULL, 'fresh-history', ?, NULL, ?)",
     )
     .bind(Id::new().0)
     .bind(&stale_at)
@@ -551,9 +551,9 @@ async fn housekeeping_respects_configured_history_retention() {
     .expect("download import artifacts should insert");
 
     sqlx::query(
-        "INSERT INTO rule_set_history (id, rule_set_id, action, rego_source, actor_id, created_at)
-         VALUES (?, 'rule-1', 'updated', NULL, NULL, ?),
-                (?, 'rule-1', 'updated', NULL, NULL, ?)",
+        "INSERT INTO rule_set_history (id, rule_set_id, action, actor_id, created_at)
+         VALUES (?, 'rule-1', 'updated', NULL, ?),
+                (?, 'rule-1', 'updated', NULL, ?)",
     )
     .bind(Id::new().0)
     .bind(&stale_at)
@@ -687,8 +687,8 @@ async fn housekeeping_skips_history_retention_when_keep_forever_is_enabled() {
 
     sqlx::query(
         "INSERT INTO history_events
-         (id, event_type, actor_user_id, title_id, message, occurred_at, source, created_at, metadata_json)
-         VALUES (?, 'test', NULL, NULL, 'stale-history', ?, NULL, ?, NULL)",
+         (id, event_type, actor_user_id, title_id, message, occurred_at, source, created_at)
+         VALUES (?, 'test', NULL, NULL, 'stale-history', ?, NULL, ?)",
     )
     .bind(Id::new().0)
     .bind(&stale_at)
@@ -1126,11 +1126,11 @@ async fn graphql_smg_scryer_update_notice_reads_persisted_notice() {
     );
     assert_eq!(
         body["data"]["smgScryerUpdateNotice"]["publishedAt"],
-        "2026-06-14T12:00:00+00:00"
+        "2026-06-14T12:00:00Z"
     );
     assert_eq!(
         body["data"]["smgScryerUpdateNotice"]["checkedAt"],
-        "2026-06-15T12:00:00+00:00"
+        "2026-06-15T12:00:00Z"
     );
 }
 

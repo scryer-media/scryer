@@ -349,13 +349,7 @@ export function mediaRequestMonitorOptionId(
 // carry no entity are constants; anything keyed by a rule, request, user,
 // template or claim is a function.
 
-export const REQUEST_MEDIA_LEASE_ID = "request-media-lease";
-export const REQUEST_MEDIA_LEASE_DAYS_ID = "request-media-lease-days";
 export const REQUEST_PREFLIGHT_BANNER_ID = "request-preflight-banner";
-
-export function requestMediaLeaseOptionId(value: string): string {
-  return selectorId("request-media-lease-option", value);
-}
 
 export function mediaRequestLeaseId(requestId: string): string {
   return selectorId("media-request-lease", requestId);

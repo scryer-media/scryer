@@ -368,7 +368,7 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
                 json_text_array_values_sql(&self.datastore)
             ));
             args.push(SqlArg::Text(
-                serde_json::to_string(rule_set_ids)
+                scryer_codec::json::to_string(rule_set_ids)
                     .map_err(|error| AppError::Repository(error.to_string()))?,
             ));
         }
@@ -491,7 +491,7 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
                     .await?
                     .is_some()
                 {
-                    return Err(AppError::validation_refused(crate::error_reasons::CONFIGURATION_LIFECYCLE_CANDIDATE_ALREADY_ACTIVE, format!(
+                    return Err(AppError::validation_refused(crate::error_reasons::LifecycleStoreReason::CandidateAlreadyActive, format!(
                         "lifecycle rule {rule_set_id} already has an active candidate for title {title_id}"
                     )));
                 }
@@ -514,7 +514,7 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
                     .await?
                     .is_some()
                 {
-                    return Err(AppError::validation_refused(crate::error_reasons::CONFIGURATION_LIFECYCLE_MEMBERSHIP_TERMINAL, "lifecycle sequence membership is terminal until a confirmed no-match".to_string()));
+                    return Err(AppError::validation_refused(crate::error_reasons::LifecycleStoreReason::MembershipTerminal, "lifecycle sequence membership is terminal until a confirmed no-match".to_string()));
                 }
                 let insert_sql = format!("{INSERT_CANDIDATE_SQL} ON CONFLICT DO NOTHING");
                 if SqlRuntime::execute(
@@ -525,7 +525,7 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
                 .await?
                     != 1
                 {
-                    return Err(AppError::validation_refused(crate::error_reasons::CONFIGURATION_LIFECYCLE_CANDIDATE_ALREADY_ACTIVE, format!(
+                    return Err(AppError::validation_refused(crate::error_reasons::LifecycleStoreReason::CandidateAlreadyActive, format!(
                         "lifecycle rule {rule_set_id} already has an active candidate for title {title_id}"
                     )));
                 }
@@ -635,7 +635,7 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
         // than silently widened.
         if expected_states.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::CONFIGURATION_CANDIDATE_EXPECTED_STATES_REQUIRED,
+                crate::error_reasons::LifecycleStoreReason::CandidateExpectedStatesRequired,
                 "a candidate transition must name the states it expects".to_string(),
             ));
         }
@@ -684,7 +684,7 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
     ) -> AppResult<usize> {
         if expected_states.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::CONFIGURATION_CANDIDATE_EXPECTED_STATES_REQUIRED,
+                crate::error_reasons::LifecycleStoreReason::CandidateExpectedStatesRequired,
                 "a candidate transition must name the states it expects".to_string(),
             ));
         }
@@ -1481,13 +1481,13 @@ impl LifecycleActionStepRepository for LifecycleEvaluationStore {
     ) -> AppResult<LifecycleActionStepClaim> {
         if step.state != LifecycleActionStepState::Running || step.attempt < 0 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID,
+                crate::error_reasons::LifecycleStoreReason::StepAttemptInvalid,
                 "a lifecycle action step claim must start a non-negative running attempt",
             ));
         }
         if !action_step_target_identity_is_consistent(step) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::CONFIGURATION_LIFECYCLE_STEP_TARGET_INVALID,
+                crate::error_reasons::LifecycleStoreReason::StepTargetInvalid,
                 "a lifecycle action step claim has an invalid target identity",
             ));
         }
@@ -1561,7 +1561,7 @@ impl LifecycleActionStepRepository for LifecycleEvaluationStore {
                     || existing.step_kind != claimed.step_kind
                     || !action_step_target_identity_is_consistent(&existing)
                 {
-                    return Err(AppError::validation_refused(crate::error_reasons::CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH, "lifecycle action step does not match its persisted sequence identity"));
+                    return Err(AppError::validation_refused(crate::error_reasons::LifecycleStoreReason::SequenceIdentityMismatch, "lifecycle action step does not match its persisted sequence identity"));
                 }
                 if existing.state.is_completion_success() {
                     return Ok(LifecycleActionStepClaim::Completed(existing));
@@ -1639,7 +1639,7 @@ impl LifecycleActionStepRepository for LifecycleEvaluationStore {
                     return Ok(LifecycleActionStepClaim::Claimed(resumed));
                 }
                 if claimed.attempt <= existing.attempt {
-                    return Err(AppError::validation_refused(crate::error_reasons::CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED, "a retried lifecycle action step must advance its attempt"));
+                    return Err(AppError::validation_refused(crate::error_reasons::LifecycleStoreReason::RetryAttemptNotAdvanced, "a retried lifecycle action step must advance its attempt"));
                 }
                 let mut retried = existing.clone();
                 retried.state = LifecycleActionStepState::Running;
@@ -1688,7 +1688,7 @@ impl LifecycleActionStepRepository for LifecycleEvaluationStore {
     ) -> AppResult<bool> {
         if !step.state.is_attempt_finished() || step.state == LifecycleActionStepState::Running {
             return Err(AppError::validation_refused(
-                crate::error_reasons::CONFIGURATION_LIFECYCLE_ATTEMPT_RESULT_REQUIRED,
+                crate::error_reasons::LifecycleStoreReason::AttemptResultRequired,
                 "a lifecycle action step finish must carry an attempt result",
             ));
         }
@@ -1729,7 +1729,7 @@ impl LifecycleActionStepRepository for LifecycleEvaluationStore {
         }
         if candidates.len() > 100 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::CONFIGURATION_LIFECYCLE_CANDIDATE_PAGE_TOO_LARGE,
+                crate::error_reasons::LifecycleStoreReason::CandidatePageTooLarge,
                 "lifecycle sequence progress accepts at most 100 candidates per page",
             ));
         }
@@ -1839,7 +1839,7 @@ impl LifecycleActionStepRepository for LifecycleEvaluationStore {
         }
         if steps.len() > 700 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::CONFIGURATION_LIFECYCLE_RECEIPT_PAGE_TOO_LARGE,
+                crate::error_reasons::LifecycleStoreReason::ReceiptPageTooLarge,
                 "lifecycle sequence receipt projection accepts at most 700 steps",
             ));
         }
@@ -1877,7 +1877,7 @@ impl LifecycleActionStepRepository for LifecycleEvaluationStore {
             .map_err(|error| AppError::Validation(error.to_string()))?;
         if receipt.state != LifecycleActionJobReceiptState::Dispatching {
             return Err(AppError::validation_refused(
-                crate::error_reasons::CONFIGURATION_LIFECYCLE_DISPATCH_STATE_INVALID,
+                crate::error_reasons::LifecycleStoreReason::DispatchStateInvalid,
                 "a generic lifecycle job dispatch must begin in dispatching state",
             ));
         }
@@ -2520,7 +2520,7 @@ fn actions_conflict_text(
 /// A stored conflict this build cannot read still holds the candidate: it
 /// reads back as a conflict naming nothing rather than as none.
 fn actions_conflict_from_text(text: &str) -> scryer_domain::LifecycleActionsConflict {
-    serde_json::from_str(text).unwrap_or_else(|_| scryer_domain::LifecycleActionsConflict {
+    scryer_codec::json::from_str(text).unwrap_or_else(|_| scryer_domain::LifecycleActionsConflict {
         head: String::new(),
         other_subject_kind: String::new(),
         other_subject_id: String::new(),
@@ -2617,33 +2617,52 @@ fn action_step_retry_args(
     args
 }
 
+/// The fields of a stored step target identity the consistency check reads.
+/// A field that is missing or of another type fails the decode, which reads
+/// as inconsistent, exactly as a mismatched value does.
+#[derive(serde::Deserialize)]
+struct StoredStepTargetIdentity<'a> {
+    schema_version: Option<u64>,
+    #[serde(borrow)]
+    rule_set_id: Option<std::borrow::Cow<'a, str>>,
+    #[serde(borrow)]
+    candidate_id: Option<std::borrow::Cow<'a, str>>,
+    match_generation: Option<i64>,
+    revision_number: Option<i64>,
+    #[serde(borrow)]
+    title_id: Option<std::borrow::Cow<'a, str>>,
+    #[serde(borrow)]
+    subject_kind: Option<std::borrow::Cow<'a, str>>,
+    #[serde(borrow)]
+    subject_id: Option<std::borrow::Cow<'a, str>>,
+    #[serde(borrow)]
+    step_id: Option<std::borrow::Cow<'a, str>>,
+    #[serde(borrow)]
+    step_kind: Option<std::borrow::Cow<'a, str>>,
+    #[serde(borrow)]
+    sequence_content_hash: Option<std::borrow::Cow<'a, str>>,
+}
+
 fn action_step_target_identity_is_consistent(step: &LifecycleActionStepRun) -> bool {
-    let Ok(target) = serde_json::from_str::<serde_json::Value>(&step.target_identity_json) else {
+    let Ok(target) =
+        scryer_codec::json::from_str::<StoredStepTargetIdentity<'_>>(&step.target_identity_json)
+    else {
         return false;
     };
-    let text = |name: &str, expected: &str| {
-        target.get(name).and_then(serde_json::Value::as_str) == Some(expected)
+    let text = |value: &Option<std::borrow::Cow<'_, str>>, expected: &str| {
+        value.as_deref() == Some(expected)
     };
-    target
-        .get("schema_version")
-        .and_then(serde_json::Value::as_u64)
-        == Some(1)
-        && text("rule_set_id", &step.rule_set_id)
-        && text("candidate_id", &step.key.candidate_id)
-        && target
-            .get("match_generation")
-            .and_then(serde_json::Value::as_i64)
-            == Some(step.key.match_generation)
-        && target
-            .get("revision_number")
-            .and_then(serde_json::Value::as_i64)
-            == Some(step.key.revision_number)
-        && text("title_id", &step.title_id)
-        && text("subject_kind", &step.subject_kind)
-        && text("subject_id", &step.subject_id)
-        && text("step_id", &step.key.step_id)
-        && text("step_kind", &step.step_kind)
-        && text("sequence_content_hash", &step.sequence_content_hash)
+    target.schema_version == Some(1)
+        && text(&target.rule_set_id, &step.rule_set_id)
+        && text(&target.candidate_id, &step.key.candidate_id)
+        && target.match_generation == Some(step.key.match_generation)
+        && target.revision_number == Some(step.key.revision_number)
+        && text(&target.title_id, &step.title_id)
+        && text(&target.subject_kind, &step.subject_kind)
+        && text(&target.subject_id, &step.subject_id)
+        && text(&target.step_id, &step.key.step_id)
+        && text(&target.step_kind, &step.step_kind)
+        && text(&target.sequence_content_hash, &step.sequence_content_hash)
 }
 
 async fn insert_action_step_attempt(
@@ -2852,7 +2871,7 @@ async fn transition_action_job_receipt(
 ) -> AppResult<bool> {
     if transition.expected_states.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::CONFIGURATION_LIFECYCLE_RECEIPT_EXPECTED_STATES_REQUIRED,
+            crate::error_reasons::LifecycleStoreReason::ReceiptExpectedStatesRequired,
             "a lifecycle job receipt transition must name expected states",
         ));
     }
@@ -2865,7 +2884,7 @@ async fn transition_action_job_receipt(
         .is_none_or(|job_run_id| job_run_id.trim().is_empty())
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::CONFIGURATION_LIFECYCLE_JOB_RUN_ID_REQUIRED,
+            crate::error_reasons::LifecycleStoreReason::JobRunIdRequired,
             "accepted lifecycle job receipts require a real job run id",
         ));
     }
@@ -2915,7 +2934,7 @@ fn validate_terminal_membership(
     };
     if terminal_candidate_state != expected_state {
         return Err(AppError::validation_refused(
-            crate::error_reasons::CONFIGURATION_LIFECYCLE_TERMINAL_STATE_MISMATCH,
+            crate::error_reasons::LifecycleStoreReason::TerminalStateMismatch,
             "lifecycle sequence terminal marker and candidate terminal state disagree",
         ));
     }
@@ -2929,7 +2948,7 @@ fn validate_terminal_membership(
             != membership.expected_step_ids.len()
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::CONFIGURATION_LIFECYCLE_TERMINAL_STEP_IDS_INVALID,
+            crate::error_reasons::LifecycleStoreReason::TerminalStepIdsInvalid,
             "lifecycle sequence terminal marker has invalid expected step ids",
         ));
     }
@@ -2971,7 +2990,7 @@ async fn verify_terminal_step_evidence(
                 || membership.completed_step_ids != membership.expected_step_ids
             {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::CONFIGURATION_LIFECYCLE_SUCCESS_EVIDENCE_INCOMPLETE,
+                    crate::error_reasons::LifecycleStoreReason::SuccessEvidenceIncomplete,
                     "successful lifecycle sequence marker lacks complete step evidence",
                 ));
             }
@@ -2980,14 +2999,14 @@ async fn verify_terminal_step_evidence(
         LifecycleSequenceTerminalOutcome::Failed => {
             let Some(index) = terminal_index else {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::CONFIGURATION_LIFECYCLE_FAILED_STEP_ID_REQUIRED,
+                    crate::error_reasons::LifecycleStoreReason::FailedStepIdRequired,
                     "failed lifecycle sequence marker lacks its failed step id",
                 ));
             };
             let expected = &membership.expected_step_ids[..=index];
             if membership.completed_step_ids != expected {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::CONFIGURATION_LIFECYCLE_STEP_PREFIX_MISMATCH,
+                    crate::error_reasons::LifecycleStoreReason::StepPrefixMismatch,
                     "failed lifecycle sequence marker does not preserve its step prefix",
                 ));
             }
@@ -3020,7 +3039,7 @@ async fn verify_terminal_step_evidence(
             || (!is_failed_terminal && !state.is_completion_success())
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::CONFIGURATION_LIFECYCLE_TERMINAL_EVIDENCE_MISMATCH,
+                crate::error_reasons::LifecycleStoreReason::TerminalEvidenceMismatch,
                 "lifecycle terminal marker does not match persisted step evidence",
             ));
         }
@@ -3140,10 +3159,10 @@ fn row_to_sequence_terminal_membership(
                 ))
             },
         )?,
-        expected_step_ids: serde_json::from_str(&expected_raw).map_err(|error| {
+        expected_step_ids: scryer_codec::json::from_str(&expected_raw).map_err(|error| {
             AppError::Repository(format!("invalid lifecycle expected step ids: {error}"))
         })?,
-        completed_step_ids: serde_json::from_str(&completed_raw).map_err(|error| {
+        completed_step_ids: scryer_codec::json::from_str(&completed_raw).map_err(|error| {
             AppError::Repository(format!("invalid lifecycle completed step ids: {error}"))
         })?,
         terminal_step_id: row.opt_text("terminal_step_id")?,
@@ -3219,7 +3238,7 @@ fn row_to_candidate(row: &SqlRow) -> AppResult<LifecycleCandidate> {
 /// than failing the whole listing.
 fn reason_codes(row: &SqlRow) -> AppResult<Vec<String>> {
     let raw = json_text_or(row, "reason_codes", "[]")?;
-    Ok(serde_json::from_str(&raw).unwrap_or_default())
+    Ok(scryer_codec::json::from_str(&raw).unwrap_or_default())
 }
 
 fn row_to_exclusion(row: &SqlRow) -> AppResult<LifecycleRuleExclusion> {

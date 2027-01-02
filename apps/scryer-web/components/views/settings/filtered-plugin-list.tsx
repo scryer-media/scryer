@@ -2,12 +2,12 @@ import * as React from "react";
 import { useClient } from "urql";
 import {
   ArrowUpCircle,
-  Download,
   Power,
   PowerOff,
   RefreshCw,
-  Trash2,
   X,
+  PackagePlus,
+  PackageMinus,
 } from "lucide-react";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { GutterPanelContext } from "@/lib/context/gutter-panel-context";
@@ -22,6 +22,13 @@ import {
 import { useTranslate } from "@/lib/context/translate-context";
 import { Badge } from "@/components/ui/badge";
 import { IconButton } from "@/components/ui/icon-button";
+import { useItemMenu, type ItemMenuEntry } from "@/components/ui/item-menu";
+import { joinMenuGroups } from "@/components/views/series-overview/series-item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import { cn } from "@/lib/utils";
 import { LoadingMark } from "@/components/common/loading-mark";
 import {
@@ -47,6 +54,8 @@ const FILTERED_PLUGIN_MUTED_CLASS = "text-[var(--scry-muted3)]";
 
 /** Plugin `pluginType` values that belong to each provider-catalog family. */
 const EMPTY_PLUGIN_TYPES: readonly string[] = [];
+
+const pluginId = (plugin: RegistryPluginRecord) => plugin.id;
 
 type FilteredPluginFamily = ProviderCatalogFamily | "LIST";
 
@@ -167,6 +176,69 @@ export function FilteredPluginList({
     await uninstallPlugin(pendingUninstall);
     setPendingUninstall(null);
   }, [pendingUninstall, uninstallPlugin]);
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: familyPlugins,
+    recordId: pluginId,
+    contents: (plugin) => {
+      const disabled = mutatingPluginIds.includes(plugin.id);
+      if (!plugin.isInstalled) {
+        return {
+          name: plugin.name,
+          entries: [
+            {
+              kind: "action",
+              id: "install",
+              label: t("settings.pluginInstall"),
+              icon: PackagePlus,
+              disabled,
+              onSelect: () => void installPlugin(plugin),
+            },
+          ],
+        };
+      }
+      const actions: ItemMenuEntry[] = [
+        {
+          kind: "action",
+          id: plugin.isEnabled ? "disable" : "enable",
+          label: t(plugin.isEnabled ? "label.disable" : "label.enable"),
+          icon: plugin.isEnabled ? PowerOff : Power,
+          disabled,
+          onSelect: () => void togglePlugin(plugin),
+        },
+      ];
+      if (plugin.updateAvailable) {
+        actions.push({
+          kind: "action",
+          id: "upgrade",
+          label: t("settings.pluginUpgrade", {
+            version: plugin.latestVersion ?? plugin.version,
+          }),
+          icon: ArrowUpCircle,
+          disabled,
+          onSelect: () => void upgradePlugin(plugin),
+        });
+      }
+      const uninstall: ItemMenuEntry[] = plugin.builtin
+        ? []
+        : [
+            {
+              kind: "action",
+              id: "uninstall",
+              label: t("settings.pluginUninstall"),
+              icon: PackageMinus,
+              tone: "danger",
+              disabled,
+              onSelect: () => setPendingUninstall(plugin),
+            },
+          ];
+      return {
+        name: plugin.name,
+        entries: joinMenuGroups([actions, uninstall]),
+      };
+    },
+  });
 
   return (
     <>
@@ -192,7 +264,7 @@ export function FilteredPluginList({
           >
             {title ?? t("settings.plugins")}
           </h2>
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1 pointer-coarse:gap-4">
             {visibleUpgradeCount > 0 ? (
               <IconButton
                 label={updateAllLabel}
@@ -245,6 +317,7 @@ export function FilteredPluginList({
               ? FILTERED_PLUGIN_BODY_FLUSH_CLASS
               : FILTERED_PLUGIN_BODY_CLASS
           }
+          {...menuGesture}
         >
           {pluginsError ? (
             <p className="col-span-full text-xs text-[var(--scry-danger-text-soft)]">
@@ -284,7 +357,13 @@ export function FilteredPluginList({
                 <div
                   key={plugin.id}
                   data-slot="plugin-card"
-                  className={`${PANEL_INSET_CLASS} min-w-0 p-3`}
+                  // A running change hides the plugin's actions.
+                  {...(running ? undefined : recordMenuItem(plugin.id))}
+                  className={cn(
+                    PANEL_INSET_CLASS,
+                    "min-w-0 p-3",
+                    !running && RECORD_MENU_CLASS,
+                  )}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-start gap-2">
@@ -397,7 +476,7 @@ export function FilteredPluginList({
                                 onClick={() => setPendingUninstall(plugin)}
                                 disabled={mutating}
                               >
-                                <Trash2 className="h-3.5 w-3.5" />
+                                <PackageMinus className="h-3.5 w-3.5" />
                               </IconButton>
                             ) : null}
                           </>
@@ -412,7 +491,7 @@ export function FilteredPluginList({
                             {mutating ? (
                               <LoadingMark className="h-3.5 w-3.5" />
                             ) : (
-                              <Download className="h-3.5 w-3.5" />
+                              <PackagePlus className="h-3.5 w-3.5" />
                             )}
                           </IconButton>
                         )}
@@ -449,6 +528,7 @@ export function FilteredPluginList({
         onConfirm={confirmUninstall}
         onCancel={() => setPendingUninstall(null)}
       />
+      {itemMenu.element}
     </>
   );
 }

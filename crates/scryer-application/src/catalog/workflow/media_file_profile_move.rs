@@ -10,7 +10,7 @@
 //! and the profile it leaves keeps whatever else it holds.
 
 use super::*;
-use crate::library_rename::{RENAME_NOT_PLANNED, ReassignedFileRename};
+use crate::library_rename::{ReassignedFileRename, RenameReason};
 use crate::media_file_profile_move_refusal as refusal;
 use crate::{
     MediaFileProfileMove, MediaFileProfileMoveOutcome, MediaFileProfileMoveRequest,
@@ -35,7 +35,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::MEDIA_FILE_NOT_FOUND,
+                    crate::CatalogReason::MediaFileNotFound,
                     format!("media file {file_id}"),
                 )
             })?;
@@ -47,7 +47,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", media_file.title_id),
                 )
             })?;
@@ -67,7 +67,7 @@ impl AppUseCase {
         };
         if media_file.profile_slot == profile_slot {
             return Err(AppError::validation_refused_with_facts(
-                refusal::SAME_PROFILE,
+                refusal::MediaFileProfileMoveRefusal::SameProfile,
                 "the file is already kept for this quality profile",
                 file_facts(),
             ));
@@ -87,7 +87,7 @@ impl AppUseCase {
                 .any(|slot| slot.profile_slot() == profile_slot)
         {
             return Err(AppError::validation_refused_with_facts(
-                refusal::PROFILE_NOT_ON_TITLE,
+                refusal::MediaFileProfileMoveRefusal::ProfileNotOnTitle,
                 "the title does not keep files for this quality profile",
                 file_facts(),
             ));
@@ -105,7 +105,7 @@ impl AppUseCase {
             )
         }) {
             return Err(AppError::validation_refused_with_facts(
-                refusal::SECOND_ROOT_UNSUPPORTED,
+                refusal::MediaFileProfileMoveRefusal::SecondRootUnsupported,
                 "files cannot move to or from a quality profile kept under another root folder yet",
                 file_facts(),
             ));
@@ -115,7 +115,7 @@ impl AppUseCase {
             .is_some()
         {
             return Err(AppError::validation_refused_with_facts(
-                refusal::SHARED_FILM_FILE,
+                refusal::MediaFileProfileMoveRefusal::SharedFilmFile,
                 "the file is shared with the same film on another title; it stays with its main quality profile",
                 file_facts(),
             ));
@@ -173,7 +173,7 @@ impl AppUseCase {
             MediaFileProfileMoveOutcome::Moved(moved) => moved,
             MediaFileProfileMoveOutcome::Stale => {
                 return Err(AppError::validation_refused_with_facts(
-                    refusal::FILE_CHANGED,
+                    refusal::MediaFileProfileMoveRefusal::FileChanged,
                     "the file changed while it was being moved; nothing was moved",
                     file_facts(),
                 ));
@@ -189,7 +189,7 @@ impl AppUseCase {
                 .await
             {
                 Ok(ReassignedFileRename::Refused { reason_code, .. })
-                    if reason_code == RENAME_NOT_PLANNED =>
+                    if reason_code.is(RenameReason::NotPlanned) =>
                 {
                     ReassignedFileRename::Placed {
                         previous_path: media_file.file_path.clone(),
@@ -198,7 +198,7 @@ impl AppUseCase {
                 }
                 Ok(rename) => rename,
                 Err(error) => ReassignedFileRename::Failed {
-                    reason_code: "rename_plan_failed".into(),
+                    reason_code: RenameReason::PlanFailed.into(),
                     message: error.to_string(),
                 },
             }
@@ -234,7 +234,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::MEDIA_FILE_NOT_FOUND,
+                    crate::CatalogReason::MediaFileNotFound,
                     format!("media file {file_id}"),
                 )
             })?;
@@ -429,7 +429,7 @@ fn profile_move_rename_refusal(rename: ReassignedFileRename, facts: Vec<RefusalF
         }
         ReassignedFileRename::Refused { occupied: true, .. } => {
             AppError::validation_refused_with_facts(
-                refusal::DESTINATION_OCCUPIED,
+                refusal::MediaFileProfileMoveRefusal::DestinationOccupied,
                 "another file already has the name this quality profile renders; the file was left as it was",
                 facts,
             )
@@ -438,10 +438,10 @@ fn profile_move_rename_refusal(rename: ReassignedFileRename, facts: Vec<RefusalF
             let mut facts = facts;
             facts.push(RefusalFact::new(
                 refusal::RENAME_REASON_FACT,
-                reason_code.clone(),
+                reason_code.code(),
             ));
             AppError::validation_refused_with_facts(
-                refusal::RENAME_REFUSED,
+                refusal::MediaFileProfileMoveRefusal::RenameRefused,
                 format!(
                     "the file could not be renamed for its new quality profile ({reason_code}); it was left as it was"
                 ),
@@ -453,9 +453,12 @@ fn profile_move_rename_refusal(rename: ReassignedFileRename, facts: Vec<RefusalF
             message,
         } => {
             let mut facts = facts;
-            facts.push(RefusalFact::new(refusal::RENAME_REASON_FACT, reason_code));
+            facts.push(RefusalFact::new(
+                refusal::RENAME_REASON_FACT,
+                reason_code.code(),
+            ));
             AppError::validation_refused_with_facts(
-                refusal::RENAME_FAILED,
+                refusal::MediaFileProfileMoveRefusal::RenameFailed,
                 format!("moving the file to its new name failed: {message}; it was left as it was"),
                 facts,
             )
@@ -463,7 +466,7 @@ fn profile_move_rename_refusal(rename: ReassignedFileRename, facts: Vec<RefusalF
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod master_request_tests {
     use super::*;
 

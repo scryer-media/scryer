@@ -1,6 +1,6 @@
 import { userFacingGraphQlErrorMessage } from "../../lib/graphql/error-message.ts";
 import * as React from "react";
-import { Search, X } from "lucide-react";
+import { Search, Eraser } from "lucide-react";
 import { useClient } from "urql";
 
 import { TitlePosterSlot } from "@/components/title-poster-slot";
@@ -26,6 +26,13 @@ import { LoadingMark } from "@/components/common/loading-mark";
 const MIN_SEARCH_LENGTH = 2;
 const SEARCH_DEBOUNCE_MS = 250;
 const MAX_RESULTS = 10;
+/**
+ * Pages of matches read, at most, to fill the menu when `keepResult` drops
+ * some: a choice limited to some libraries still shows its matches.
+ */
+const MAX_SEARCH_PAGES = 5;
+
+type TitlesPage = { titles?: { items?: TitleRecord[]; hasMore?: boolean } };
 
 type TitleAutocompletePickerProps = {
   /** The input's id; each option's id is built from it and the title's id. */
@@ -37,6 +44,8 @@ type TitleAutocompletePickerProps = {
   ariaLabel?: string;
   className?: string;
   disabled?: boolean;
+  /** Keeps only the found titles this choice may take. */
+  keepResult?: (title: TitleRecord) => boolean;
 };
 
 function formatTitleSecondaryLine(
@@ -71,6 +80,7 @@ export function TitleAutocompletePicker({
   ariaLabel,
   className,
   disabled = false,
+  keepResult,
 }: TitleAutocompletePickerProps) {
   const client = useClient();
   const t = useTranslate();
@@ -78,6 +88,10 @@ export function TitleAutocompletePicker({
   const searchRequestId = React.useRef(0);
   const hydrateRequestId = React.useRef(0);
   const listboxId = React.useId();
+  const keepResultRef = React.useRef(keepResult);
+  React.useEffect(() => {
+    keepResultRef.current = keepResult;
+  });
 
   const [query, setQuery] = React.useState("");
   const [open, setOpen] = React.useState(false);
@@ -200,26 +214,38 @@ export function TitleAutocompletePicker({
       setSearchError(null);
       setSearchPerformed(true);
 
-      void client
-        .query<{ titles?: { items?: TitleRecord[] } }>(titlesQuery, {
-          facet: null,
-          query: trimmed,
-          limit: MAX_RESULTS,
-        })
-        .toPromise()
-        .then(({ data, error }) => {
-          if (requestId !== searchRequestId.current) {
+      // Matches are read a page at a time until the kept ones fill the
+      // menu or there are no more, so a filter cannot leave it empty while
+      // later pages hold titles it keeps.
+      const search = async (): Promise<TitleRecord[] | null> => {
+        const kept: TitleRecord[] = [];
+        for (let page = 0; page < MAX_SEARCH_PAGES; page += 1) {
+          const { data, error } = await client
+            .query<TitlesPage>(titlesQuery, {
+              facet: null,
+              query: trimmed,
+              limit: MAX_RESULTS,
+              offset: page * MAX_RESULTS,
+            })
+            .toPromise();
+          if (requestId !== searchRequestId.current) return null;
+          if (error) throw error;
+          const found = data?.titles?.items ?? [];
+          const keep = keepResultRef.current;
+          kept.push(...(keep ? found.filter(keep) : found));
+          if (!keep || kept.length >= MAX_RESULTS || !data?.titles?.hasMore) {
+            break;
+          }
+        }
+        return kept.slice(0, MAX_RESULTS);
+      };
+
+      void search()
+        .then((found) => {
+          if (found === null || requestId !== searchRequestId.current) {
             return;
           }
-          if (error) {
-            throw error;
-          }
-          setResults(
-            ((data?.titles?.items ?? []) as TitleRecord[]).slice(
-              0,
-              MAX_RESULTS,
-            ),
-          );
+          setResults(found);
           setOpen(true);
           refreshMenuWidth();
         })
@@ -297,10 +323,10 @@ export function TitleAutocompletePicker({
                 type="button"
                 onClick={clearSelection}
                 disabled={disabled}
-                className="inline-flex h-7 w-8 items-center justify-center border-l border-accent-foreground/15 text-accent-foreground/80 transition-colors hover:bg-accent-foreground/10 hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                className="touch-target inline-flex h-7 w-8 items-center justify-center border-l border-accent-foreground/15 text-accent-foreground/80 transition-colors hover:bg-accent-foreground/10 hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-50"
                 aria-label={t("label.clear")}
               >
-                <X className="h-4 w-4" />
+                <Eraser className="h-4 w-4" />
               </button>
             </ActionTooltip>
           </div>
@@ -361,6 +387,10 @@ export function TitleAutocompletePicker({
                 }}
                 placeholder={placeholder ?? t("queue.assignTitlePlaceholder")}
                 aria-label={ariaLabel}
+                enterKeyHint="search"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 role="combobox"
                 aria-autocomplete="list"
                 aria-expanded={open}

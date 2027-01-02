@@ -122,7 +122,7 @@ export function PlexCollectionOrderDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         id="plex-collection-order"
-        className="max-h-[90vh] overflow-y-auto sm:max-w-xl"
+        className="sm:max-h-[90dvh] sm:max-w-xl"
       >
         <DialogHeader>
           <DialogTitle>{t("lists.plexCollection.orderTitle")}</DialogTitle>

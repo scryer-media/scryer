@@ -6,6 +6,7 @@ use scryer_domain::{Collection, ExternalId, MediaFacet, NewTitle, Title};
 use crate::library_discovery::derive_movie_probe_path;
 use crate::library_scan::MetadataSearchItem;
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
+use crate::{ExternalIdHint, ExternalIdProvider};
 
 fn normalize_title_key(name: &str) -> String {
     crate::title_matching::canonical_lookup_key(name)
@@ -17,6 +18,54 @@ fn normalize_title_key(name: &str) -> String {
 /// title but the last inserted (#148: a remake's folder could only ever be
 /// compared with the original's title, or the other way round).
 pub(crate) type TitleNameIndex = HashMap<String, Vec<usize>>;
+
+/// Existing series by the ids an anime series can be known by without a TVDB,
+/// TMDB or IMDb id: the gateway's own title id, AniDB, MyAnimeList and AniList.
+///
+/// `None` marks an id that more than one title carries (one AniDB entry can
+/// belong to a split series). It names no single title, so it binds none.
+pub(crate) type SeriesProviderIdIndex = HashMap<ExternalIdHint, Option<usize>>;
+
+/// The ids of `external_ids` that [`SeriesProviderIdIndex`] is keyed by. An id
+/// kinded as a movie is one of the series' films, not the series.
+fn series_provider_ids(external_ids: &[ExternalId]) -> impl Iterator<Item = ExternalIdHint> + '_ {
+    external_ids.iter().filter_map(|external_id| {
+        if external_id
+            .normalized_kind()
+            .is_some_and(|kind| kind == crate::MetadataEntity::Movie.as_str())
+        {
+            return None;
+        }
+        let provider = ExternalIdProvider::parse(&external_id.source)?;
+        match provider {
+            ExternalIdProvider::Smg
+            | ExternalIdProvider::AniDb
+            | ExternalIdProvider::Mal
+            | ExternalIdProvider::AniList => {
+                ExternalIdHint::normalized(provider, &external_id.value)
+            }
+            ExternalIdProvider::Imdb
+            | ExternalIdProvider::Tmdb
+            | ExternalIdProvider::Tvdb
+            | ExternalIdProvider::Trakt
+            | ExternalIdProvider::Simkl
+            | ExternalIdProvider::Kitsu
+            | ExternalIdProvider::TvMaze
+            | ExternalIdProvider::TvRage
+            | ExternalIdProvider::Douban => None,
+        }
+    })
+}
+
+/// The one existing series that `ids` name, by the first of them any title
+/// carries alone.
+pub(crate) fn series_title_index_by_provider_ids<'a>(
+    ids: impl IntoIterator<Item = &'a ExternalIdHint>,
+    existing_titles_by_provider_id: &SeriesProviderIdIndex,
+) -> Option<usize> {
+    ids.into_iter()
+        .find_map(|id| existing_titles_by_provider_id.get(id).copied().flatten())
+}
 
 fn index_title_name(existing_titles_by_name: &mut TitleNameIndex, name: &str, index: usize) {
     let indexes = existing_titles_by_name
@@ -72,8 +121,19 @@ fn index_series_title(
     existing_titles_by_tvdb_id: &mut HashMap<String, usize>,
     existing_titles_by_imdb_id: &mut HashMap<String, usize>,
     existing_titles_by_tmdb_id: &mut HashMap<String, usize>,
+    existing_titles_by_provider_id: &mut SeriesProviderIdIndex,
 ) {
     index_title_name(existing_titles_by_name, &title.name, index);
+    for id in series_provider_ids(&title.external_ids) {
+        existing_titles_by_provider_id
+            .entry(id)
+            .and_modify(|owner| {
+                if *owner != Some(index) {
+                    *owner = None;
+                }
+            })
+            .or_insert(Some(index));
+    }
     for external_id in &title.external_ids {
         if external_id.source.eq_ignore_ascii_case("tvdb") {
             existing_titles_by_tvdb_id.insert(external_id.value.clone(), index);
@@ -116,6 +176,7 @@ pub(crate) fn append_series_title(
     existing_titles_by_tvdb_id: &mut HashMap<String, usize>,
     existing_titles_by_imdb_id: &mut HashMap<String, usize>,
     existing_titles_by_tmdb_id: &mut HashMap<String, usize>,
+    existing_titles_by_provider_id: &mut SeriesProviderIdIndex,
     title: Title,
 ) -> usize {
     let index = existing_titles.len();
@@ -127,6 +188,7 @@ pub(crate) fn append_series_title(
         existing_titles_by_tvdb_id,
         existing_titles_by_imdb_id,
         existing_titles_by_tmdb_id,
+        existing_titles_by_provider_id,
     );
     index
 }
@@ -203,6 +265,7 @@ pub(crate) type SeriesTitleIndexes = (
     HashMap<String, usize>,
     HashMap<String, usize>,
     HashMap<String, usize>,
+    SeriesProviderIdIndex,
 );
 
 pub(crate) fn build_series_title_indexes(existing_titles: &[Title]) -> SeriesTitleIndexes {
@@ -210,6 +273,7 @@ pub(crate) fn build_series_title_indexes(existing_titles: &[Title]) -> SeriesTit
     let mut existing_titles_by_tvdb_id = HashMap::new();
     let mut existing_titles_by_imdb_id = HashMap::new();
     let mut existing_titles_by_tmdb_id = HashMap::new();
+    let mut existing_titles_by_provider_id = SeriesProviderIdIndex::new();
 
     for (index, title) in existing_titles.iter().enumerate() {
         index_series_title(
@@ -219,6 +283,7 @@ pub(crate) fn build_series_title_indexes(existing_titles: &[Title]) -> SeriesTit
             &mut existing_titles_by_tvdb_id,
             &mut existing_titles_by_imdb_id,
             &mut existing_titles_by_tmdb_id,
+            &mut existing_titles_by_provider_id,
         );
     }
 
@@ -227,6 +292,7 @@ pub(crate) fn build_series_title_indexes(existing_titles: &[Title]) -> SeriesTit
         existing_titles_by_tvdb_id,
         existing_titles_by_imdb_id,
         existing_titles_by_tmdb_id,
+        existing_titles_by_provider_id,
     )
 }
 
@@ -328,55 +394,72 @@ pub(crate) fn find_existing_title_index_for_metadata_match(
 
 /// The existing catalog series a metadata match refers to.
 ///
-/// A TVDB-backed match binds by its TVDB id exactly as before. A match with no
-/// TVDB id (a TMDB-primary series) binds on SMG's title id, then its TMDB id,
-/// before falling back to the name and year. Those titles are rare, so they are
-/// found by walking the catalog rather than by another index.
+/// A TVDB-backed match binds by its TVDB id. Otherwise the match binds on the
+/// ids it does carry: the gateway's title id, its series TMDB id, then its
+/// AniDB, MyAnimeList and AniList ids, and only then on the name and year. A
+/// TVDB-backed match that no title carries yet still names a title the library
+/// holds from before the gateway knew the TVDB id, so those ids are tried for
+/// it too, against titles that have no TVDB id of their own.
 pub(crate) fn find_existing_series_title_index_for_metadata_match(
     selected: &MetadataSearchItem,
     existing_titles: &[Title],
     existing_titles_by_name: &TitleNameIndex,
     existing_titles_by_tvdb_id: &HashMap<String, usize>,
+    existing_titles_by_provider_id: &SeriesProviderIdIndex,
     name_fallback: MetadataMatchNameFallback,
 ) -> Option<usize> {
+    let smg_id = selected
+        .smg_id
+        .and_then(|value| ExternalIdHint::normalized(ExternalIdProvider::Smg, &value.to_string()));
+    let provider_ids = series_provider_ids(&selected.external_ids).collect::<Vec<_>>();
     if selected.tvdb_id.trim().is_empty() {
-        let smg_id = selected.smg_id.map(|value| value.to_string());
-        let tmdb_id = selected
-            .external_ids
-            .iter()
-            .find(|external_id| {
-                external_id.source.eq_ignore_ascii_case("tmdb")
-                    && crate::normalize::external_id_kind_fits_facet(
-                        external_id,
-                        &MediaFacet::Series,
-                    )
-            })
-            .map(|external_id| external_id.value.trim().to_string())
-            .filter(|value| !value.is_empty());
+        if let Some(index) =
+            series_title_index_by_provider_ids(&smg_id, existing_titles_by_provider_id)
+        {
+            return Some(index);
+        }
         // TMDB reuses one number for a movie and a series, and an anime title
         // also carries its mapped movies' TMDB ids (`tmdb:movie:N`), so a
         // stored TMDB id binds only when it is kinded as a series or unkinded.
-        let has_id = |title: &Title, source: &str, value: &str| {
-            title.external_ids.iter().any(|external_id| {
-                external_id.source.eq_ignore_ascii_case(source)
-                    && external_id.value.trim() == value
-                    && crate::normalize::external_id_kind_fits_facet(
-                        external_id,
-                        &MediaFacet::Series,
-                    )
-            })
-        };
-        for (source, value) in [("smg", smg_id), ("tmdb", tmdb_id)] {
-            let Some(value) = value else {
-                continue;
-            };
-            if let Some(index) = existing_titles
+        let series_tmdb_id = |external_ids: &[ExternalId], wanted: Option<&str>| {
+            external_ids
                 .iter()
-                .position(|title| has_id(title, source, &value))
-            {
-                return Some(index);
-            }
+                .filter(|external_id| {
+                    external_id.source.eq_ignore_ascii_case("tmdb")
+                        && crate::normalize::external_id_kind_fits_facet(
+                            external_id,
+                            &MediaFacet::Series,
+                        )
+                })
+                .map(|external_id| external_id.value.trim().to_string())
+                .find(|value| wanted.is_none_or(|wanted| wanted == value))
+                .filter(|value| !value.is_empty())
+        };
+        if let Some(tmdb_id) = series_tmdb_id(&selected.external_ids, None)
+            && let Some(index) = existing_titles
+                .iter()
+                .position(|title| series_tmdb_id(&title.external_ids, Some(&tmdb_id)).is_some())
+        {
+            return Some(index);
         }
+        if let Some(index) =
+            series_title_index_by_provider_ids(&provider_ids, existing_titles_by_provider_id)
+        {
+            return Some(index);
+        }
+    } else if !existing_titles_by_tvdb_id.contains_key(&selected.tvdb_id)
+        && let Some(index) = series_title_index_by_provider_ids(
+            smg_id.iter().chain(&provider_ids),
+            existing_titles_by_provider_id,
+        )
+        && existing_titles.get(index).is_some_and(|title| {
+            !title
+                .external_ids
+                .iter()
+                .any(|external_id| external_id.source.eq_ignore_ascii_case("tvdb"))
+        })
+    {
+        return Some(index);
     }
     find_existing_title_index_for_metadata_match(
         selected,
@@ -476,6 +559,20 @@ pub(crate) fn build_new_title_from_metadata_match(
         };
         if let Some(source) = source {
             push_metadata_match_external_id(&mut external_ids, source, &external_id.value);
+        }
+    }
+    // A series with neither a TVDB nor a TMDB id is known by its anime ids, so
+    // the new title carries them from the start. A TVDB series can span several
+    // AniDB entries; hydration records those.
+    if matches!(
+        crate::facet_definition(facet).metadata_entity,
+        crate::MetadataEntity::Series
+    ) && !external_ids.iter().any(|external_id| {
+        external_id.source == ExternalIdProvider::Tvdb.as_str()
+            || external_id.source == ExternalIdProvider::Tmdb.as_str()
+    }) {
+        for id in series_provider_ids(&selected.external_ids) {
+            push_metadata_match_external_id(&mut external_ids, id.provider.as_str(), &id.value);
         }
     }
 

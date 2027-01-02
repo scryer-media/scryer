@@ -136,7 +136,10 @@ pub(crate) fn ui_asset_mode() -> &'static UiAssetMode {
 
 pub(crate) fn resolve_ui_asset_mode() -> UiAssetMode {
     // Debug builds are API-only; the UI is served by Vite via the dev proxy.
-    if cfg!(debug_assertions) {
+    // A phone or TV has no Vite: a debug build there serves the interface
+    // built into it, when it has one.
+    let debug_with_own_ui = cfg!(target_os = "android") && embedded_ui_assets::HAS_EMBEDDED_WEB_UI;
+    if cfg!(debug_assertions) && !debug_with_own_ui {
         return UiAssetMode::Fallback;
     }
 

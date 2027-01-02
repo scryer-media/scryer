@@ -183,7 +183,7 @@ impl super::Disk {
             Check::Changed => {
                 Holding::Unsettled(format!("{} changed while it was checked", name.display()))
             }
-            Check::Unread(said) => Holding::Unsettled(said),
+            Check::Unread(said) => Holding::Unsettled(said.to_string()),
         }
     }
 
@@ -254,7 +254,7 @@ impl super::Disk {
                 left.display(),
                 right.display()
             )),
-            Check::Unread(said) => Pair::Unsettled(said),
+            Check::Unread(said) => Pair::Unsettled(said.to_string()),
         }
     }
 
@@ -451,6 +451,15 @@ impl Mark {
         }
     }
 
+    /// The mark of what an open handle said about its own file. No probe of
+    /// a name, so it never proves a link.
+    pub(crate) fn of_handle(stat: &RawStat) -> Self {
+        Self {
+            fresh: false,
+            ..Self::of_stat(stat)
+        }
+    }
+
     /// The mark of metadata a caller already holds from an open handle. No
     /// probe. The disk service did not read it, so it never proves a link.
     pub fn of(metadata: &std::fs::Metadata) -> Self {
@@ -596,6 +605,17 @@ impl Mark {
     /// files; only their content can. No probe.
     pub fn numbers_say_one_file(&self, other: &Self) -> bool {
         self.kind() == Some(EntryKind::File) && self.numbered_unwritten(other)
+    }
+
+    /// Whether this mark, read through the handle that wrote a file, should
+    /// give way to `named`, a read of the file's name made right after: this
+    /// mark's own numbers tell it apart from no other file, or it carries no
+    /// modification time, as a share's write handle reads none, while its
+    /// numbers say `named` is that file. The kind and length of `named` are
+    /// the caller's to check, and where this mark has no numbers nothing here
+    /// says `named` is the file. No probe.
+    pub fn yields_to_name_read(&self, named: &Self) -> bool {
+        !self.still_marks(self) || (self.modified().is_none() && self.still_marks(named))
     }
 
     /// The modification time read; `None` where the platform gave none or

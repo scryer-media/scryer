@@ -12,12 +12,17 @@ type HookModule = {
 function hooks(features: {
   experimentalFeaturesEnabled: boolean;
   transcodingDisabledByEnvironment: boolean;
+  hiddenSubsystems?: string[];
 }): HookModule {
   const modules: Record<string, unknown> = {
     "@/lib/context/instance-features-context": {
       useExperimentalFeaturesEnabled: () =>
         features.experimentalFeaturesEnabled,
       useInstanceFeatures: () => features,
+    },
+    "@/lib/subsystems/use-subsystems": {
+      useSubsystemOffered: (subsystem: string) =>
+        !(features.hiddenSubsystems ?? []).includes(subsystem),
     },
   };
   const code = ts.transpileModule(
@@ -63,4 +68,21 @@ test("transcoding is offered unless the host turned it off, whatever the experim
     );
     assert.equal(module.useTranscodingDisabledByEnvironment(), disabled);
   }
+});
+
+test("transcoding is not offered while an administrator hid it, and the host's switch still reads on its own", () => {
+  const hidden = hooks({
+    experimentalFeaturesEnabled: false,
+    transcodingDisabledByEnvironment: false,
+    hiddenSubsystems: ["TRANSCODING"],
+  });
+  assert.equal(hidden.useTranscodingAvailable(), false);
+  assert.equal(hidden.useTranscodingDisabledByEnvironment(), false);
+
+  const otherHidden = hooks({
+    experimentalFeaturesEnabled: false,
+    transcodingDisabledByEnvironment: false,
+    hiddenSubsystems: ["LISTS"],
+  });
+  assert.equal(otherHidden.useTranscodingAvailable(), true);
 });

@@ -66,7 +66,7 @@ impl UserListAccountRepository for ListStore {
         .await?;
         if changed == 0 {
             return Err(AppError::not_found_reason(
-                crate::error_reasons::MEDIA_LIST_ACCOUNT_NOT_FOUND,
+                crate::error_reasons::ListStoreReason::AccountNotFound,
                 format!("list account {}", account.id),
             ));
         }
@@ -110,7 +110,7 @@ impl UserListAccountRepository for ListStore {
             let user_id = user_id.clone();
             Box::pin(async move {
                 let owned = SqlRuntime::fetch_optional(crate::queries::sql_runtime::SqlExec::Tx(tx), "SELECT id FROM user_list_accounts WHERE id = {} AND user_id = {}", &[SqlArg::Text(id.clone()), SqlArg::Text(user_id.clone())]).await?;
-                if owned.is_none() { return Err(AppError::not_found_reason(crate::error_reasons::MEDIA_LIST_ACCOUNT_NOT_FOUND, "list account not found")); }
+                if owned.is_none() { return Err(AppError::not_found_reason(crate::error_reasons::ListStoreReason::AccountNotFound, "list account not found")); }
                 SqlRuntime::execute(crate::queries::sql_runtime::SqlExec::Tx(tx), "DELETE FROM list_subscriptions WHERE credential_id = {} AND owner_user_id = {} AND scope = 'personal'", &[SqlArg::Text(id.clone()), SqlArg::Text(user_id.clone())]).await?;
                 SqlRuntime::execute(crate::queries::sql_runtime::SqlExec::Tx(tx), "DELETE FROM user_list_accounts WHERE id = {} AND user_id = {}", &[SqlArg::Text(id), SqlArg::Text(user_id)]).await?;
                 Ok(())
@@ -128,7 +128,7 @@ impl UserListAccountRepository for ListStore {
         .await?;
         if changed == 0 {
             return Err(AppError::not_found_reason(
-                crate::error_reasons::MEDIA_LIST_ACCOUNT_NOT_FOUND,
+                crate::error_reasons::ListStoreReason::AccountNotFound,
                 format!("list account {id}"),
             ));
         }
@@ -188,7 +188,7 @@ fn encrypt_credential(
     credential: &ListAccountCredential,
     key: Option<&EncryptionKey>,
 ) -> AppResult<String> {
-    let plain = serde_json::to_string(credential).map_err(|error| {
+    let plain = scryer_codec::json::to_string(credential).map_err(|error| {
         AppError::Repository(format!("failed to encode {CREDENTIAL_LABEL}: {error}"))
     })?;
     maybe_encrypt_value(key, &plain)
@@ -199,7 +199,7 @@ fn decrypt_credential(
     key: Option<&EncryptionKey>,
 ) -> AppResult<ListAccountCredential> {
     let plain = decrypt_value(key, stored, CREDENTIAL_LABEL, true)?;
-    serde_json::from_str(&plain)
+    scryer_codec::json::from_str(&plain)
         .map_err(|error| AppError::Repository(format!("invalid {CREDENTIAL_LABEL}: {error}")))
 }
 

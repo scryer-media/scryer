@@ -57,7 +57,7 @@ pub struct MediaFileSourceFacts {
     pub file_path: String,
     pub size_bytes: i64,
     pub announced_size_bytes: Option<i64>,
-    pub scan_status: String,
+    pub scan_status: crate::MediaFileScanStatus,
     /// The source's local analysis; `None` when it had none published.
     pub analysis: Option<MediaFileAnalysis>,
     pub quality_label: Option<String>,
@@ -381,7 +381,7 @@ impl TitleMediaFile {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests {
     use super::*;
 
@@ -398,7 +398,7 @@ mod tests {
             id: "file-1".into(),
             file_path: "/synthetic/Sample.Film.2001.mkv".into(),
             size_bytes: size,
-            scan_status: "scanned".into(),
+            scan_status: crate::MediaFileScanStatus::Scanned,
             video_codec: Some(codec),
             duration_seconds: Some(duration),
             ..TitleMediaFile::default()
@@ -457,7 +457,7 @@ mod tests {
             &analysis(Some(VideoCodec::Av1), None)
         ));
         let unanalysed = TitleMediaFile {
-            scan_status: "pending".into(),
+            scan_status: crate::MediaFileScanStatus::Pending,
             ..before
         };
         assert!(!is_external_encode(

@@ -5,20 +5,9 @@ export type DirectMovieManualImportCandidate = {
   sizeBytes?: number | null;
 };
 
-export function compareManualImportSeasonLabels(
-  left: string,
-  right: string,
-): number {
-  const leftNumber = Number.parseInt(left.match(/\d+/)?.[0] ?? "", 10);
-  const rightNumber = Number.parseInt(right.match(/\d+/)?.[0] ?? "", 10);
-  const leftSortValue = Number.isFinite(leftNumber)
-    ? leftNumber
-    : Number.MAX_SAFE_INTEGER;
-  const rightSortValue = Number.isFinite(rightNumber)
-    ? rightNumber
-    : Number.MAX_SAFE_INTEGER;
-
-  return leftSortValue - rightSortValue || left.localeCompare(right);
+/** Whether a file name is a disc image's. */
+export function isDiscImageFileName(fileName: string): boolean {
+  return fileName.toLowerCase().endsWith(".iso");
 }
 
 /**
@@ -95,7 +84,6 @@ export function manualImportSelectionNeedsDialog(
   files: ReadonlyArray<{ fileName: string; discFolder?: unknown }>,
 ): boolean {
   return files.some(
-    (file) =>
-      file.fileName.toLowerCase().endsWith(".iso") || file.discFolder != null,
+    (file) => isDiscImageFileName(file.fileName) || file.discFolder != null,
   );
 }

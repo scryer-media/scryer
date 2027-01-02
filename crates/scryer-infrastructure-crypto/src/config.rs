@@ -1,7 +1,9 @@
 use std::sync::{Arc, RwLock};
 
 use scryer_application::{AppError, AppResult};
-use serde_json::Value as JsonValue;
+use std::fmt;
+
+use serde::de::{self, Deserialize, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
 
 use crate::{
     EncryptionKey, decrypt_value as decrypt_at_rest_value, encrypt_value as encrypt_at_rest_value,
@@ -91,15 +93,129 @@ pub fn decrypt_value(
         .map_err(|error| AppError::Repository(format!("failed to decrypt {label}: {error}")))
 }
 
-pub fn enabled_facets_from_json(value: JsonValue) -> AppResult<Vec<String>> {
-    let JsonValue::Array(values) = value else {
-        return Err(AppError::Repository(
-            "enabled_facets must be a JSON array".to_string(),
-        ));
-    };
+/// A stored `enabled_facets` column: a JSON array whose string entries are
+/// kept in order and whose other entries are skipped. Anything but an array
+/// is refused.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct StoredEnabledFacets(pub Vec<String>);
 
-    Ok(values
-        .into_iter()
-        .filter_map(|value| value.as_str().map(str::to_string))
-        .collect())
+impl<'de> Deserialize<'de> for StoredEnabledFacets {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct ListVisitor;
+
+        impl<'de> Visitor<'de> for ListVisitor {
+            type Value = StoredEnabledFacets;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("enabled_facets as a JSON array")
+            }
+
+            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+                let mut facets = Vec::new();
+                while let Some(entry) = seq.next_element::<FacetEntry>()? {
+                    if let FacetEntry(Some(facet)) = entry {
+                        facets.push(facet);
+                    }
+                }
+                Ok(StoredEnabledFacets(facets))
+            }
+        }
+
+        deserializer.deserialize_seq(ListVisitor)
+    }
+}
+
+/// One array entry: its text when it is a string, nothing otherwise.
+struct FacetEntry(Option<String>);
+
+impl<'de> Deserialize<'de> for FacetEntry {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct EntryVisitor;
+
+        impl<'de> Visitor<'de> for EntryVisitor {
+            type Value = FacetEntry;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("any JSON value")
+            }
+
+            fn visit_str<E: de::Error>(self, value: &str) -> Result<Self::Value, E> {
+                Ok(FacetEntry(Some(value.to_owned())))
+            }
+
+            fn visit_string<E: de::Error>(self, value: String) -> Result<Self::Value, E> {
+                Ok(FacetEntry(Some(value)))
+            }
+
+            fn visit_bool<E: de::Error>(self, _: bool) -> Result<Self::Value, E> {
+                Ok(FacetEntry(None))
+            }
+
+            fn visit_i64<E: de::Error>(self, _: i64) -> Result<Self::Value, E> {
+                Ok(FacetEntry(None))
+            }
+
+            fn visit_u64<E: de::Error>(self, _: u64) -> Result<Self::Value, E> {
+                Ok(FacetEntry(None))
+            }
+
+            fn visit_f64<E: de::Error>(self, _: f64) -> Result<Self::Value, E> {
+                Ok(FacetEntry(None))
+            }
+
+            fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
+                Ok(FacetEntry(None))
+            }
+
+            fn visit_none<E: de::Error>(self) -> Result<Self::Value, E> {
+                Ok(FacetEntry(None))
+            }
+
+            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+                while seq.next_element::<IgnoredAny>()?.is_some() {}
+                Ok(FacetEntry(None))
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+                while map.next_entry::<IgnoredAny, IgnoredAny>()?.is_some() {}
+                Ok(FacetEntry(None))
+            }
+        }
+
+        deserializer.deserialize_any(EntryVisitor)
+    }
+}
+
+#[cfg(test)]
+mod enabled_facets_tests {
+    use super::StoredEnabledFacets;
+
+    fn decode(text: &str) -> Option<Vec<String>> {
+        scryer_codec::json::from_str::<StoredEnabledFacets>(text)
+            .ok()
+            .map(|facets| facets.0)
+    }
+
+    #[test]
+    fn stored_enabled_facets_keep_strings_in_order_and_skip_other_entries() {
+        assert_eq!(
+            decode(r#"["series", 1, null, true, 2.5, ["movie"], {"a": "anime"}, "anime"]"#),
+            Some(vec!["series".to_string(), "anime".to_string()])
+        );
+        assert_eq!(decode("[]"), Some(Vec::new()));
+    }
+
+    #[test]
+    fn stored_enabled_facets_refuse_anything_but_an_array() {
+        for text in [
+            r#""series""#,
+            r#"{"facets": ["series"]}"#,
+            "null",
+            "1",
+            "[",
+            "not json",
+        ] {
+            assert_eq!(decode(text), None, "{text}");
+        }
+    }
 }

@@ -6,7 +6,7 @@
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use scryer_application::lists::refusal::{self, refused};
+use scryer_application::lists::refusal::{ListReason, refused};
 use scryer_application::lists::{ListSubscriptionQuery, ListSubscriptionRepository};
 use scryer_application::{AppError, AppResult};
 use scryer_domain::{
@@ -109,7 +109,7 @@ impl ListSubscriptionRepository for ListStore {
                     && public_source_followed_tx(tx, &source).await?
                 {
                     return Err(refused(
-                        refusal::ALREADY_FOLLOWED,
+                        ListReason::AlreadyFollowed,
                         "this list is already followed",
                     ));
                 }
@@ -166,7 +166,7 @@ impl ListSubscriptionRepository for ListStore {
                 .await?;
                 if changed == 0 {
                     return Err(AppError::not_found_reason(
-                        crate::error_reasons::MEDIA_LIST_SUBSCRIPTION_NOT_FOUND,
+                        crate::error_reasons::ListStoreReason::SubscriptionNotFound,
                         format!("list subscription {}", subscription.id),
                     ));
                 }
@@ -175,7 +175,7 @@ impl ListSubscriptionRepository for ListStore {
                     .await?
                     .ok_or_else(|| {
                         AppError::not_found_reason(
-                            crate::error_reasons::MEDIA_LIST_SUBSCRIPTION_NOT_FOUND,
+                            crate::error_reasons::ListStoreReason::SubscriptionNotFound,
                             format!("list subscription {}", subscription.id),
                         )
                     })
@@ -305,7 +305,7 @@ impl ListSubscriptionRepository for ListStore {
                 .await?;
         if changed == 0 {
             return Err(AppError::not_found_reason(
-                crate::error_reasons::MEDIA_LIST_SUBSCRIPTION_NOT_FOUND,
+                crate::error_reasons::ListStoreReason::SubscriptionNotFound,
                 format!("list subscription {id}"),
             ));
         }
@@ -342,7 +342,7 @@ impl ListSubscriptionRepository for ListStore {
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::MEDIA_LIST_SUBSCRIPTION_NOT_FOUND,
+                        crate::error_reasons::ListStoreReason::SubscriptionNotFound,
                         format!("list subscription {id}"),
                     )
                 })?;
@@ -371,7 +371,7 @@ impl ListSubscriptionRepository for ListStore {
         .await?;
         if changed == 0 {
             return Err(AppError::not_found_reason(
-                crate::error_reasons::MEDIA_LIST_SUBSCRIPTION_NOT_FOUND,
+                crate::error_reasons::ListStoreReason::SubscriptionNotFound,
                 format!("list subscription {id}"),
             ));
         }

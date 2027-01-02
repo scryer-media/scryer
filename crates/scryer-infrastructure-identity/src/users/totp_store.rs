@@ -3,11 +3,12 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use scryer_application::{
-    AppError, AppResult, TotpCredentialRecord, TotpEnrollmentChallengeRecord,
+    AppError, AppResult, FactorEnrollment, TotpCredentialRecord, TotpEnrollmentChallengeRecord,
     TotpFailedAttemptRecord, TotpRecoveryCodeRecord, TotpRepository,
 };
 use std::sync::RwLock;
 
+use super::enrollment_admitted;
 use crate::EncryptionKey;
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore};
 use crate::settings::crypto::{current_encryption_key, decrypt_value, maybe_encrypt_value};
@@ -95,7 +96,7 @@ impl TotpRepository for TotpStore {
                     encryption_key.as_ref(),
                 )
                 .await?
-                .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::IDENTITY_TOTP_CREDENTIAL_NOT_FOUND, format!("TOTP credential {}", credential.id)))
+                .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::VerificationReason::TotpCredentialNotFound, format!("TOTP credential {}", credential.id)))
             })
         })
         .await
@@ -143,7 +144,7 @@ impl TotpRepository for TotpStore {
                         encryption_key.as_ref(),
                     )
                     .await?
-                    .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::IDENTITY_TOTP_CHALLENGE_NOT_FOUND, format!("TOTP challenge {}", challenge.id)))
+                    .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::VerificationReason::TotpChallengeNotFound, format!("TOTP challenge {}", challenge.id)))
                 })
             },
         )
@@ -224,7 +225,7 @@ impl TotpRepository for TotpStore {
                         .await?;
                     if rows == 0 {
                         return Err(AppError::not_found_reason(
-                            crate::error_reasons::IDENTITY_USER_NOT_FOUND,
+                            crate::error_reasons::AccountReason::UserNotFound,
                             format!("user {user_id}"),
                         ));
                     }
@@ -277,6 +278,7 @@ impl TotpRepository for TotpStore {
         challenge_id: &str,
         recovery_codes: Vec<TotpRecoveryCodeRecord>,
         expected_auth_session_version: Option<&str>,
+        enrollment: FactorEnrollment,
     ) -> AppResult<()> {
         let encryption_key = current_encryption_key(&self.encryption_key)?;
         let challenge_id = challenge_id.to_string();
@@ -303,7 +305,10 @@ impl TotpRepository for TotpStore {
                     )
                     .await?;
                     if session_rows == 0 {
-                        return Err(AppError::unauthorized_reason(crate::error_reasons::IDENTITY_TOTP_ENROLLMENT_SESSION_STALE, "TOTP enrollment session is no longer current"));
+                        return Err(AppError::unauthorized_reason(crate::error_reasons::VerificationReason::TotpEnrollmentSessionStale, "TOTP enrollment session is no longer current"));
+                    }
+                    if !enrollment_admitted(tx, &credential.user_id, enrollment).await? {
+                        return Err(AppError::unauthorized_reason(crate::error_reasons::VerificationReason::TotpEnrollmentSessionStale, "the account has a second factor already"));
                     }
                     let challenge_rows = tx
                         .execute(
@@ -315,7 +320,7 @@ impl TotpRepository for TotpStore {
                         )
                         .await?;
                     if challenge_rows == 0 {
-                        return Err(AppError::not_found_reason(crate::error_reasons::IDENTITY_TOTP_CHALLENGE_NOT_FOUND, format!(
+                        return Err(AppError::not_found_reason(crate::error_reasons::VerificationReason::TotpChallengeNotFound, format!(
                             "TOTP challenge {}",
                             challenge_id
                         )));
@@ -386,7 +391,7 @@ impl TotpRepository for TotpStore {
                         .await?;
                     if session_rows == 0 {
                         return Err(AppError::unauthorized_reason(
-                            crate::error_reasons::IDENTITY_TOTP_DISABLEMENT_SESSION_STALE,
+                            crate::error_reasons::VerificationReason::TotpDisablementSessionStale,
                             "TOTP disablement session is no longer current",
                         ));
                     }
@@ -448,7 +453,7 @@ impl TotpRepository for TotpStore {
                         .await?;
                     if session_rows == 0 {
                         return Err(AppError::unauthorized_reason(
-                            crate::error_reasons::IDENTITY_RECOVERY_CODE_SESSION_STALE,
+                            crate::error_reasons::VerificationReason::RecoveryCodeSessionStale,
                             "recovery-code replacement session is no longer current",
                         ));
                     }

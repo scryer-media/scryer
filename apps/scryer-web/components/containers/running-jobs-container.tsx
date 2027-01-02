@@ -8,7 +8,7 @@ import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import { formatUiDateTime } from "@/lib/utils/date-format";
-import { useTranscodingAvailable } from "@/lib/hooks/use-transcoding-available";
+import { useTranscodingDisabledByEnvironment } from "@/lib/hooks/use-transcoding-available";
 import { useFacets } from "@/lib/facets/use-facets";
 import {
   activityCancelTranscodeJobMutation,
@@ -135,7 +135,9 @@ export function RunningJobsContainer({
 }) {
   const client = useClient();
   const t = useTranslate();
-  const transcodingAvailable = useTranscodingAvailable();
+  // Resume and retry act on runs that already exist, so only the host's
+  // switch takes them away; hiding transcoding in the web app does not.
+  const transcodingAvailable = !useTranscodingDisabledByEnvironment();
   const setGlobalStatus = useGlobalStatus();
   const [visible, setVisible] = useState(pageVisible);
   const [runs, setRuns] = useState<RunningJobsState>(EMPTY_RUNNING_JOBS);

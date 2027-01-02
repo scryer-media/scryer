@@ -19,8 +19,8 @@
 
 mod common;
 
-use async_graphql::Variables;
 use common::TestContext;
+use graphql_turbo::Variables;
 use scryer_application::UserRepository;
 use scryer_domain::{
     AppPermission, AppPermissionMask, Id, LibraryPermission, LibraryPermissionMask, MediaFacet,
@@ -49,7 +49,7 @@ async fn gql(ctx: &TestContext, query: &str, variables: Value) -> Value {
 
 /// Execute against the schema directly so the test can choose the actor.
 async fn gql_as(ctx: &TestContext, query: &str, variables: Value, actor: &User) -> Value {
-    let request = async_graphql::Request::new(query)
+    let request = graphql_turbo::Request::new(query)
         .variables(Variables::from_json(variables))
         .data(actor.clone());
     let response = ctx.schema.execute(request).await;
@@ -288,17 +288,21 @@ async fn user_with(
         actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
         login_status: Default::default(),
         loaded: true,
+        caller: Default::default(),
     };
     let stored = ctx
         .users
-        .create(User {
-            id: Id::new().0,
-            username: username.to_string(),
-            password_hash: None,
-            password_change_required: false,
-            account_kind: Default::default(),
-            authorization: authorization.clone(),
-        })
+        .create(
+            User {
+                id: Id::new().0,
+                username: username.to_string(),
+                password_hash: None,
+                password_change_required: false,
+                account_kind: Default::default(),
+                authorization: authorization.clone(),
+            },
+            Default::default(),
+        )
         .await
         .expect("user should create");
     User {

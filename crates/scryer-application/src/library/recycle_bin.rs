@@ -1,8 +1,12 @@
-use crate::disk::reason::{DISK_DESTINATION_EXISTS, DISK_PATH_MISSING};
+use crate::disk::reason::{
+    DISK_DESTINATION_EXISTS, DISK_PATH_MISSING, DISK_PATH_UNREACHABLE, DISK_PERMISSION_DENIED,
+    DISK_TIMED_OUT,
+};
 use crate::disk::{
     Access, Check, Disk, DiskError, Done, EntryKind, FreeNameMove, Link, LinkOutcome, Open,
-    Parents, PathReading, Placed, Refused, Removal, Remove, Replace, Visited, placement,
+    Parents, PathReading, Placed, Refused, Removal, Remove, Replace, SmallFile, Visited, placement,
 };
+use crate::fs_safety::{settled_reading, share_not_connected};
 use crate::location::model::VerificationDepth;
 use crate::location::verify::{
     CopyProgress, DestinationClaim, copy_and_verify, copy_and_verify_reporting,
@@ -57,6 +61,24 @@ pub struct RecycleBinConfig {
     pub source_roots: Vec<PathBuf>,
 }
 
+impl RecycleBinConfig {
+    /// This bin as an operator sees it when they list, restore, remove or
+    /// empty what it already holds. A bin that is switched off still holds
+    /// its entries, so the switch does not hide them here.
+    ///
+    /// Only the switch is set aside. A bin whose path was refused stays
+    /// refused, and every check of the bin's folder, marker and entries
+    /// applies as before. Never recycle a file with the returned bin, and
+    /// never give it to a timed purge or a free-space pass: those follow the
+    /// operator's switch.
+    pub(crate) fn for_existing_entries(&self) -> Self {
+        Self {
+            enabled: true,
+            ..self.clone()
+        }
+    }
+}
+
 /// Metadata written alongside each recycled file.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecycleManifest {
@@ -101,6 +123,38 @@ pub struct RecycleManifest {
     /// written before links were recycled, have none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub link_target: Option<String>,
+    /// Set while the recycled file is being swapped for another one: what is
+    /// needed to finish or undo the swap when the process stops part way.
+    /// Written before the file moves and cleared when the entry is committed.
+    /// An entry that has one is never committed by its age alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub swap: Option<RecycleSwapIntent>,
+}
+
+/// A swap of one file for another that has not been settled yet.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecycleSwapIntent {
+    /// Where the replacement goes, in stored-path form.
+    pub replacement_path: String,
+    /// The BLAKE3 hash of the replacement's bytes, in hex.
+    pub replacement_hash: String,
+    /// The process run that started the swap. Start-up settles only the swaps
+    /// of earlier runs: one of this run may still be under way.
+    pub run_id: String,
+}
+
+/// Names this run of the process in the swaps it starts.
+static SWAP_RUN_ID: std::sync::LazyLock<String> =
+    std::sync::LazyLock::new(|| scryer_domain::Id::new().0);
+
+impl RecycleSwapIntent {
+    pub(crate) fn new(replacement_path: &Path, replacement_hash: String) -> Self {
+        Self {
+            replacement_path: crate::stored_paths::path_to_stored_string(replacement_path),
+            replacement_hash,
+            run_id: SWAP_RUN_ID.clone(),
+        }
+    }
 }
 
 /// The parts of a `media_files` row that were decided at acquisition time and
@@ -264,7 +318,7 @@ pub fn validate_recycle_entry_id(entry_id: &str) -> AppResult<()> {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::RECYCLE_ENTRY_ID_NOT_VALID_OPAQUE_ID,
+            crate::LibraryReason::RecycleEntryIdNotValidOpaqueId,
             "recycle entry id is not a valid opaque id",
         ));
     }
@@ -296,6 +350,7 @@ impl RecycleManifest {
             episode_ids: None,
             media_row: None,
             link_target: None,
+            swap: None,
         }
     }
 
@@ -369,12 +424,18 @@ fn prepared_payload_location(entry: &Path, original: &Path, payload: &Path) -> b
         })
 }
 
+/// Whether `payload` names its entry's own manifest. A local disk is asked.
+/// A share has no second name to ask for, so there every name a server could
+/// take for the manifest counts as it, which only ever keeps an entry.
 async fn payload_is_manifest(entry: &Path, payload: &Path) -> AppResult<bool> {
     let metadata = manifest_path(entry);
     if payload == metadata {
         return Ok(true);
     }
     let disk = Disk::process();
+    if disk.is_on_network_share(entry) {
+        return Ok(payload.parent() == Some(entry) && may_name_the_manifest(payload));
+    }
     match disk.canonicalize(payload).await {
         Ok(payload) => Ok(payload == disk.canonicalize(metadata).await.map_err(repository)?),
         Err(error) if error.reason() == DISK_PATH_MISSING => Ok(false),
@@ -382,18 +443,81 @@ async fn payload_is_manifest(entry: &Path, payload: &Path) -> AppResult<bool> {
     }
 }
 
-async fn inspect_payload_location(entry: &Path, payload: &Path) -> AppResult<()> {
-    let invalid = || {
-        AppError::validation_refused(
-            crate::error_reasons::library::REGULAR_FILE_REQUIRED,
-            "The recycle payload path changed; its files were preserved",
-        )
+/// Whether a server could open an entry's manifest under `payload`'s name: in
+/// other letters or with dots or spaces after it, or by the short name
+/// Windows gives it.
+fn may_name_the_manifest(payload: &Path) -> bool {
+    let Some(name) = payload.file_name().and_then(|name| name.to_str()) else {
+        return false;
     };
-    let disk = Disk::process();
-    if !known_kind(entry, disk.uncached(entry).await)?.eq(&EntryKind::Directory) {
-        return Err(invalid());
+    let upper = name.trim_end_matches(['.', ' ']).to_uppercase();
+    upper == "MANIFEST.JSON" || upper.starts_with("MANIFE~")
+}
+
+/// The refusal of a recycle payload that is not where its entry put it.
+fn payload_path_changed() -> AppError {
+    AppError::validation_refused(
+        crate::LibraryReason::RegularFileRequired,
+        "The recycle payload path changed; its files were preserved",
+    )
+}
+
+/// Inspect the payload of an entry on a network share: the entry is a folder
+/// and no component from it to the payload is a link. `false` when nothing is
+/// at the payload's name. Links above the entry are not looked for, as on a
+/// local disk. Round trips: one for the entry, one per component below it.
+async fn share_payload_exists(entry: &Path, payload: &Path) -> AppResult<bool> {
+    if !settled_reading(entry).await?.is(EntryKind::Directory) {
+        return Err(payload_path_changed());
     }
-    let relative = payload.strip_prefix(entry).map_err(|_| invalid())?;
+    share_name_exists_below(entry, payload).await
+}
+
+async fn share_name_exists_below(entry: &Path, payload: &Path) -> AppResult<bool> {
+    if !payload.starts_with(entry) {
+        return Err(payload_path_changed());
+    }
+    let found =
+        crate::location::title_folder_recovery::inspect_share_path_below(entry, payload).await?;
+    Ok(found.is_some())
+}
+
+/// [`recycled_payload_path`] of a file recycled on a network share.
+async fn share_payload_path(entry: &Path, original: &Path) -> AppResult<PathBuf> {
+    let name = original
+        .file_name()
+        .unwrap_or_else(|| std::ffi::OsStr::new("unknown"));
+    let mapped = entry.join(payload_relative_path(original));
+    let mapped_exists = share_payload_exists(entry, &mapped).await?;
+    if mapped_exists && !payload_is_manifest(entry, &mapped).await? {
+        return Ok(mapped);
+    }
+    // The name the entry's first layout used; it may name nothing.
+    let direct = entry.join(name);
+    if !payload_is_manifest(entry, &direct).await? {
+        if direct != mapped {
+            share_name_exists_below(entry, &direct).await?;
+        }
+        return Ok(direct);
+    }
+    let separated = entry.join(".scryer-payload").join(name);
+    if separated != mapped && share_name_exists_below(entry, &separated).await? {
+        return Ok(separated);
+    }
+    Err(payload_unavailable())
+}
+
+async fn inspect_payload_location(entry: &Path, payload: &Path) -> AppResult<()> {
+    let disk = Disk::process();
+    if disk.is_on_network_share(entry) {
+        return share_payload_exists(entry, payload).await.map(|_| ());
+    }
+    if !known_kind(entry, settled_reading(entry).await?)?.eq(&EntryKind::Directory) {
+        return Err(payload_path_changed());
+    }
+    let relative = payload
+        .strip_prefix(entry)
+        .map_err(|_| payload_path_changed())?;
     let canonical_entry = disk.canonicalize(entry).await.map_err(repository)?;
     crate::location::title_folder_recovery::inspect_path(&canonical_entry.join(relative), true)
         .await
@@ -409,6 +533,9 @@ pub(crate) async fn recycled_payload_path(
     let mapped = entry.join(payload_relative_path(&original));
     if manifest.link_target.is_some() {
         return recycled_link_payload_path(entry, mapped).await;
+    }
+    if Disk::process().is_on_network_share(entry) {
+        return share_payload_path(entry, &original).await;
     }
     inspect_payload_location(entry, &mapped).await?;
     let reading = Disk::process().uncached(&mapped).await;
@@ -442,7 +569,7 @@ pub(crate) async fn recycled_payload_path(
 
 fn payload_unavailable() -> AppError {
     AppError::validation_refused(
-        crate::error_reasons::library::REGULAR_FILE_REQUIRED,
+        crate::LibraryReason::RegularFileRequired,
         "The recycled payload is unavailable; entry metadata was preserved",
     )
 }
@@ -452,7 +579,7 @@ fn payload_unavailable() -> AppError {
 /// file it names is never looked at.
 async fn recycled_link_payload_path(entry: &Path, payload: PathBuf) -> AppResult<PathBuf> {
     inspect_payload_location(entry, payload.parent().unwrap_or(entry)).await?;
-    let reading = Disk::process().uncached(&payload).await;
+    let reading = settled_reading(&payload).await?;
     match reading.exists() {
         Some(true) if reading.is(EntryKind::Symlink) => Ok(payload),
         Some(_) => Err(payload_unavailable()),
@@ -651,23 +778,40 @@ async fn read_manifest(entry_dir: &Path) -> AppResult<Option<RecycleManifest>> {
     let disk = Disk::process();
     let manifest_bytes = match disk.read(&path).await {
         Ok(bytes) => bytes,
-        Err(error) if error.reason() == DISK_PATH_MISSING => return Ok(None),
+        // A share that is not connected, or gives no answer, says nothing of
+        // its manifests.
+        Err(error) if error.reason() == DISK_PATH_MISSING => {
+            return match share_not_connected(&path).await {
+                Some(unread) => Err(unread.into()),
+                None => Ok(None),
+            };
+        }
+        Err(error) if disk.is_on_network_share(&path) => {
+            return match settled_reading(&path).await?.exists() {
+                Some(false) => Ok(None),
+                Some(true) | None => Err(repository(error)),
+            };
+        }
         Err(_) if disk.follow(&path).await.exists() != Some(true) => return Ok(None),
         Err(error) => return Err(repository(error)),
     };
-    let manifest: RecycleManifest = serde_json::from_slice(&manifest_bytes).map_err(|e| {
+    parse_manifest(&path, &manifest_bytes).map(Some)
+}
+
+fn parse_manifest(path: &Path, bytes: &[u8]) -> AppResult<RecycleManifest> {
+    scryer_codec::json::from_slice(bytes).map_err(|e| {
         AppError::Repository(format!(
             "failed to parse recycle manifest {}: {}",
             path.display(),
             e
         ))
-    })?;
-    Ok(Some(manifest))
+    })
 }
 
 async fn write_manifest(entry_dir: &Path, manifest: &RecycleManifest) -> AppResult<()> {
     let path = manifest_path(entry_dir);
-    let manifest_json = serde_json::to_string_pretty(manifest).map_err(|e| {
+    // Written indented for people reading the operator's recycle folder.
+    let manifest_json = scryer_codec::json::to_string_pretty(manifest).map_err(|e| {
         AppError::Repository(format!("failed to serialize recycle manifest: {}", e))
     })?;
     let bytes = manifest_json.into_bytes();
@@ -757,7 +901,7 @@ pub(crate) async fn finish_conflict_recycle(
 ) -> AppResult<()> {
     let invalid = || {
         AppError::validation_refused(
-            crate::error_reasons::library::RECYCLE_BIN_PATH_UNSAFE,
+            crate::LibraryReason::RecycleBinPathUnsafe,
             "The reserved recycle entry changed; remaining files were preserved",
         )
     };
@@ -811,14 +955,14 @@ pub(crate) async fn prepare_conflict_recycle(
 ) -> AppResult<PreparedRecycleFile> {
     if !config.enabled {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::RECYCLE_BIN_PATH_UNSAFE,
+            crate::LibraryReason::RecycleBinPathUnsafe,
             "A recycle entry cannot be reserved while the bin is disabled",
         ));
     }
     let original_path = manifest.original_path.clone();
     let source_operation_id = manifest.source_operation_id.clone().ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::library::RECYCLE_BIN_PATH_UNSAFE,
+            crate::LibraryReason::RecycleBinPathUnsafe,
             "A reserved recycle entry requires its operation identity",
         )
     })?;
@@ -833,7 +977,7 @@ pub(crate) async fn prepare_conflict_recycle(
     .await?
     .ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::library::REGULAR_FILE_REQUIRED,
+            crate::LibraryReason::RegularFileRequired,
             "The file disappeared before its recycle entry was reserved",
         )
     })?;
@@ -854,7 +998,7 @@ async fn pending_conflict_recycle(
     let payload = crate::stored_paths::stored_path_to_path_buf(&prepared.recycled_path);
     let invalid = || {
         AppError::validation_refused(
-            crate::error_reasons::library::RECYCLE_BIN_PATH_UNSAFE,
+            crate::LibraryReason::RecycleBinPathUnsafe,
             "The reserved recycle entry changed; the source was preserved",
         )
     };
@@ -932,7 +1076,7 @@ pub(crate) async fn execute_conflict_recycle(
     let (_, payload, _) = pending_conflict_recycle(config, source, prepared).await?;
     let invalid = || {
         AppError::validation_refused(
-            crate::error_reasons::library::RECYCLE_BIN_PATH_UNSAFE,
+            crate::LibraryReason::RecycleBinPathUnsafe,
             "The reserved recycle entry changed; the source was preserved",
         )
     };
@@ -995,7 +1139,7 @@ pub(crate) async fn execute_new_conflict_recycle(
     let (version, _) = crate::location::resolution::regular_file_snapshot(source).await?;
     if version != expected_source_version {
         return Err(AppError::validation_refused(
-            crate::delete_refusal::PREVIEW_STALE,
+            crate::delete_refusal::DeleteRefusal::PreviewStale,
             "the reviewed source changed",
         ));
     }
@@ -1003,7 +1147,7 @@ pub(crate) async fn execute_new_conflict_recycle(
         .await
         .map_err(|error| {
             AppError::validation_refused(
-                crate::error_reasons::media::RECYCLE_FAILED,
+                crate::MediaReason::RecycleFailed,
                 format!("could not verify the reviewed source before recycling: {error}"),
             )
         })?;
@@ -1015,13 +1159,13 @@ pub(crate) async fn execute_new_conflict_recycle(
         Ok(FreeNameMove::Moved) => {}
         Err(error) if error.reason() == crate::disk::reason::DISK_MOVE_NEEDS_COPY => {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media::RECYCLE_FAILED,
+                crate::MediaReason::RecycleFailed,
                 "cross-device recycling is unavailable; the reviewed source was preserved",
             ));
         }
         Err(error) => {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media::RECYCLE_FAILED,
+                crate::MediaReason::RecycleFailed,
                 format!(
                     "the reviewed file could not be moved without overwriting: {}",
                     error.words()
@@ -1030,7 +1174,7 @@ pub(crate) async fn execute_new_conflict_recycle(
         }
         Ok(FreeNameMove::NotOffered) => {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media::RECYCLE_FAILED,
+                crate::MediaReason::RecycleFailed,
                 "this filesystem does not support exclusive recycling",
             ));
         }
@@ -1061,7 +1205,7 @@ pub(crate) async fn execute_new_conflict_recycle(
                 }
             };
             return Err(AppError::validation_refused(
-                crate::delete_refusal::PREVIEW_STALE,
+                crate::delete_refusal::DeleteRefusal::PreviewStale,
                 format!("{detail}; {rollback_message}"),
             ));
         }
@@ -1138,14 +1282,14 @@ pub(crate) async fn recover_reviewed_recycle(
         || Path::new(&receipt.entry_id).components().count() != 1
     {
         return Err(AppError::validation_refused(
-            crate::delete_refusal::PREVIEW_STALE,
+            crate::delete_refusal::DeleteRefusal::PreviewStale,
             "the recycle receipt no longer matches the reviewed file",
         ));
     }
     crate::location::title_folder_recovery::inspect_path(&payload, false).await?;
     if !reviewed_recycle_identity_matches(&payload, &issue.file_version, linked_copy).await? {
         return Err(AppError::validation_refused(
-            crate::delete_refusal::PREVIEW_STALE,
+            crate::delete_refusal::DeleteRefusal::PreviewStale,
             "the recycle payload no longer matches the reviewed file",
         ));
     }
@@ -1153,14 +1297,14 @@ pub(crate) async fn recover_reviewed_recycle(
         != crate::media_issues::ReportedContent::Held
     {
         return Err(AppError::validation_refused(
-            crate::delete_refusal::PREVIEW_STALE,
+            crate::delete_refusal::DeleteRefusal::PreviewStale,
             "the recycle payload no longer matches the reviewed content",
         ));
     }
     finish_conflict_recycle(config, receipt).await
 }
 
-#[cfg(all(test, unix))]
+#[cfg(all(test, unix, unit_test_group = "4"))]
 mod conflict_recycle_tests {
     use super::*;
 
@@ -1380,7 +1524,7 @@ async fn recycle_file_inner(
     step: RecycleStep,
 ) -> AppResult<Option<RecycleResult>> {
     let prepare_only = step == RecycleStep::Prepare;
-    let source_reading = Disk::process().uncached(source_path).await;
+    let source_reading = settled_reading(source_path).await?;
     match source_reading.exists() {
         Some(true) => {}
         Some(false) => return Ok(None),
@@ -1402,7 +1546,7 @@ async fn recycle_file_inner(
     let source_is_link = source_reading.is(EntryKind::Symlink);
     if source_is_link && (!config.enabled || prepare_only) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::SYMLINK_REFUSED,
+            crate::LibraryReason::SymlinkRefused,
             format!(
                 "refusing to delete {} because it is a symlink",
                 source_path.display()
@@ -1411,7 +1555,7 @@ async fn recycle_file_inner(
     }
     if !source_is_link && !source_reading.is(EntryKind::File) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::REGULAR_FILE_REQUIRED,
+            crate::LibraryReason::RegularFileRequired,
             format!(
                 "refusing to delete {} because it is not a regular file",
                 source_path.display()
@@ -1426,7 +1570,7 @@ async fn recycle_file_inner(
 
     if !config.cleanup_enabled {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::RECYCLE_BIN_PATH_UNSAFE,
+            crate::LibraryReason::RecycleBinPathUnsafe,
             format!(
                 "refusing to recycle {} because the recycle bin path is unsafe: {}",
                 source_path.display(),
@@ -1467,6 +1611,10 @@ async fn recycle_file_inner(
     let dir_name = format!("{}_{}", now.format("%Y%m%d_%H%M%S%3f"), short_id);
     let recycle_dir = config.base_path.join(&dir_name);
 
+    // Without its share the bin would be made as a folder on the local disk.
+    if let Some(unread) = share_not_connected(&config.base_path).await {
+        return Err(unread.into());
+    }
     ensure_recycle_root(config).await?;
     let disk = Disk::process();
     disk.create_dir(&recycle_dir, Parents::MustExist)
@@ -1529,16 +1677,30 @@ async fn recycle_file_inner(
     };
 
     let moved = match &link_target {
-        Some(target) => recycle_link_to_destination(source_path, &recycled_path, target).await,
+        Some(target) => recycle_link_to_destination(source_path, &recycled_path, target)
+            .await
+            .map_err(FailedMove::from),
         None => {
             recycle_source_to_destination(source_path.to_path_buf(), recycled_path.clone(), depth)
                 .await
         }
     };
-    if let Err(error) = moved {
-        // Tree removal unlinks a link it meets; it never follows one.
-        let _ = crate::fs_safety::remove_dir_all_safely_if_exists(&recycle_dir).await;
-        return Err(error);
+    if let Err(failed) = moved {
+        match failed.entry {
+            EntryAfterFailedMove::Disposable => {
+                // Tree removal unlinks a link it meets; it never follows one.
+                let _ = crate::fs_safety::remove_dir_all_safely_if_exists(&recycle_dir).await;
+            }
+            EntryAfterFailedMove::Unfilled => {
+                discard_unfilled_entry(&recycle_dir, &recycled_path).await;
+            }
+            EntryAfterFailedMove::MayHoldTheFile => warn!(
+                source = %source_path.display(),
+                entry_dir = %recycle_dir.display(),
+                "a failed recycle may have moved the file; its pending entry is kept"
+            ),
+        }
+        return Err(failed.error);
     }
 
     if commit_after_move {
@@ -1619,11 +1781,87 @@ async fn recycle_link_to_destination(
     })
 }
 
+/// What the entry a failed move was meant for holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum EntryAfterFailedMove {
+    /// At most this operation's own copy; the source is where it was.
+    Disposable,
+    /// Nothing: a share answered that the file was not moved. Only the
+    /// manifest and the empty folders go, by name, so that a file is never
+    /// removed whatever else happened.
+    Unfilled,
+    /// Perhaps the file itself. The entry stays with its manifest, pending,
+    /// until stale-entry reconciliation makes it visible in the bin.
+    MayHoldTheFile,
+}
+
+/// A file that was not recycled, and what became of its entry.
+#[derive(Debug)]
+struct FailedMove {
+    error: AppError,
+    entry: EntryAfterFailedMove,
+}
+
+impl std::fmt::Display for FailedMove {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.error.fmt(f)
+    }
+}
+
+impl From<AppError> for FailedMove {
+    fn from(error: AppError) -> Self {
+        Self {
+            error,
+            entry: EntryAfterFailedMove::Disposable,
+        }
+    }
+}
+
+impl From<FailedMove> for AppError {
+    fn from(failed: FailedMove) -> Self {
+        failed.error
+    }
+}
+
+/// What a refused rename on a share left in the entry. A share may have
+/// carried out a rename whose answer never came.
+fn entry_after_refused_share_rename(refused: Refused) -> EntryAfterFailedMove {
+    match refused {
+        Refused::DestinationExists
+        | Refused::CannotLink(_)
+        | Refused::NeedsCopy
+        | Refused::NotVerified
+        | Refused::StagingOccupied
+        | Refused::Cancelled
+        | Refused::NoSpace
+        | Refused::Denied(_)
+        | Refused::SourceMissing
+        | Refused::DestinationMissing
+        | Refused::LinkNotFollowed => EntryAfterFailedMove::Unfilled,
+        Refused::Unreachable(_) | Refused::TimedOut(_) | Refused::Failed => {
+            EntryAfterFailedMove::MayHoldTheFile
+        }
+    }
+}
+
+/// Remove an entry nothing was moved into: its folders while empty, and its
+/// manifest. Whatever does not go stays, and nothing else is touched.
+async fn discard_unfilled_entry(entry: &Path, payload: &Path) {
+    let disk = Disk::process();
+    if let Some(folder) = payload.parent().filter(|parent| *parent != entry)
+        && disk.remove(folder, Remove::EmptyDir).await.is_err()
+    {
+        return;
+    }
+    let _ = crate::fs_safety::remove_file_safely_if_exists(&manifest_path(entry)).await;
+    let _ = disk.remove(entry, Remove::EmptyDir).await;
+}
+
 async fn recycle_source_to_destination(
     source_path: PathBuf,
     recycled_path: PathBuf,
     depth: VerificationDepth,
-) -> AppResult<()> {
+) -> Result<(), FailedMove> {
     let policy = placement::rename_onto_held_name();
     match (Disk::process().place(&source_path, &recycled_path, policy)).await {
         Ok(_) => return Ok(()),
@@ -1636,13 +1874,19 @@ async fn recycle_source_to_destination(
             );
         }
         Err(error) => {
-            return Err(AppError::Repository(format!(
+            let entry = if Disk::process().is_on_network_share(&source_path) {
+                entry_after_refused_share_rename(error.refused)
+            } else {
+                EntryAfterFailedMove::Disposable
+            };
+            let error = AppError::Repository(format!(
                 "failed to move {} to recycle bin {}: could not move {}: {}",
                 source_path.display(),
                 recycled_path.display(),
                 source_path.display(),
                 error
-            )));
+            ));
+            return Err(FailedMove { error, entry });
         }
     }
 
@@ -1656,7 +1900,7 @@ async fn recycle_by_verified_copy(
     recycled_path: &Path,
     progress: CopyProgress,
     depth: VerificationDepth,
-) -> AppResult<()> {
+) -> Result<(), FailedMove> {
     proven_copy(
         source_path,
         recycled_path,
@@ -1666,29 +1910,47 @@ async fn recycle_by_verified_copy(
     )
     .await?;
 
-    match crate::fs_safety::remove_file_safely_if_exists(source_path).await {
-        Ok(()) => Ok(()),
+    let removal = Disk::process()
+        .remove(source_path, Remove::FileEvenReadOnly)
+        .await;
+    match removal {
+        Ok(_) => Ok(()),
         Err(error) => {
             // The proven copy is the file's only sure home unless the source
             // still reads as present: a source that is gone, or whose name
-            // does not answer, keeps its recycled copy.
-            let source_present = Disk::process().uncached(source_path).await.exists();
-            let kept = if source_present == Some(true) {
+            // does not answer, keeps its recycled copy. A share may still
+            // carry out a removal it gave no answer to, so there the copy
+            // goes only when the server said no.
+            let settled = !Disk::process().is_on_network_share(source_path)
+                || error.reason() == DISK_PERMISSION_DENIED;
+            let source_present = settled_reading(source_path)
+                .await
+                .is_ok_and(|reading| reading.exists() == Some(true));
+            let mut entry = EntryAfterFailedMove::Disposable;
+            let kept = if source_present && settled {
                 let _ = crate::fs_safety::remove_file_safely_if_exists(recycled_path).await;
                 ""
             } else {
+                entry = EntryAfterFailedMove::MayHoldTheFile;
                 tracing::warn!(
                     source = %source_path.display(),
                     recycled = %recycled_path.display(),
-                    "the source could not be removed after its proven copy and does not read as present; the recycled copy is kept"
+                    "the source could not be removed after its proven copy and may be gone; the recycled copy is kept"
                 );
                 "; the recycled copy is kept"
             };
-            Err(AppError::Repository(format!(
+            // The removal's own words, as `remove_file_safely` gives them.
+            let error = AppError::Repository(format!(
+                "failed to remove file {}: {}",
+                source_path.display(),
+                std::io::Error::from(error)
+            ));
+            let error = AppError::Repository(format!(
                 "failed to remove source file {} after copy to recycle bin: {}{kept}",
                 source_path.display(),
                 error
-            )))
+            ));
+            Err(FailedMove { error, entry })
         }
     }
 }
@@ -1776,7 +2038,7 @@ pub(crate) fn restore_destination_is_under_configured_roots(
 fn ensure_restore_destination_within_roots(destination: &Path, roots: &[PathBuf]) -> AppResult<()> {
     if roots.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::MEDIA_ROOT_REQUIRED,
+            crate::LibraryReason::MediaRootRequired,
             format!(
                 "refusing to restore {} because no configured media roots are available",
                 destination.display()
@@ -1787,7 +2049,7 @@ fn ensure_restore_destination_within_roots(destination: &Path, roots: &[PathBuf]
         return Ok(());
     }
     Err(AppError::validation_refused(
-        crate::error_reasons::library::PATH_OUTSIDE_LIBRARY_ROOT,
+        crate::LibraryReason::PathOutsideLibraryRoot,
         format!(
             "refusing to restore {} because it is outside the configured media roots",
             destination.display()
@@ -1813,7 +2075,7 @@ pub(crate) fn ensure_source_within_roots(
 ) -> AppResult<()> {
     if config.source_roots.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::MEDIA_ROOT_REQUIRED,
+            crate::LibraryReason::MediaRootRequired,
             format!(
                 "refusing to delete {} because no configured media roots are available",
                 source_path.display()
@@ -1828,7 +2090,7 @@ pub(crate) fn ensure_source_within_roots(
         return Ok(());
     }
     Err(AppError::validation_refused(
-        crate::error_reasons::library::PATH_OUTSIDE_LIBRARY_ROOT,
+        crate::LibraryReason::PathOutsideLibraryRoot,
         format!(
             "refusing to delete {} because it is outside the configured media roots",
             source_path.display()
@@ -2048,7 +2310,7 @@ pub(crate) async fn link_recycled_file_to_exact_destination(
     let source = recycled_restore_source(recycled_path).await?;
     let occupied = || {
         AppError::validation_refused(
-            crate::error_reasons::library::DESTINATION_OCCUPIED,
+            crate::LibraryReason::DestinationOccupied,
             format!(
                 "refusing to restore recycled file {} because destination is occupied: {}",
                 recycled_path.display(),
@@ -2227,6 +2489,11 @@ async fn restore_from_recycle_inner(
         ensure_restore_destination_within_roots(original_path, roots)?;
     }
 
+    // Without its share the folder would be made on the local disk.
+    if let Some(unread) = share_not_connected(original_path).await {
+        return Err(unread.into());
+    }
+
     // Ensure parent directory exists
     if let Some(parent) = original_path.parent() {
         Disk::process()
@@ -2324,7 +2591,11 @@ impl RecordedLink {
     /// the folder it came from, keeps its text. A relative target restored
     /// into another folder is rebased onto that folder, worked out from the
     /// paths alone; it stays relative when both folders share a root and
-    /// becomes the absolute path it named otherwise.
+    /// becomes the absolute path it named otherwise. A target that steps back
+    /// up after naming a folder (`jump/../file`) names what that folder leads
+    /// to, which the paths alone cannot tell when the folder is a link: it is
+    /// joined to the folder it came from with every step kept, the text the
+    /// bin's link holds.
     fn text_at(&self, destination: &Path) -> PathBuf {
         let (Some(original_parent), Some(new_parent)) =
             (self.original_parent.as_deref(), destination.parent())
@@ -2334,9 +2605,28 @@ impl RecordedLink {
         if self.target.is_absolute() || original_parent == new_parent {
             return self.target.clone();
         }
-        let named = normalize_path(&original_parent.join(&self.target));
+        let joined = original_parent.join(&self.target);
+        if steps_up_after_a_folder(&self.target) {
+            return joined;
+        }
+        let named = normalize_path(&joined);
         relative_path_between(&normalize_path(new_parent), &named).unwrap_or(named)
     }
+}
+
+/// Whether the relative `target` has a `..` after a named component, which
+/// only the filesystem can resolve. Leading `..` steps leave the link's own
+/// folder and are read from its path.
+fn steps_up_after_a_folder(target: &Path) -> bool {
+    target
+        .components()
+        .skip_while(|component| {
+            matches!(
+                component,
+                std::path::Component::ParentDir | std::path::Component::CurDir
+            )
+        })
+        .any(|component| component == std::path::Component::ParentDir)
 }
 
 /// The relative path from the folder `from` to `to`, both normalized and
@@ -2392,7 +2682,7 @@ async fn recorded_link(payload: &Path) -> Option<RecordedLink> {
 }
 
 async fn recycled_restore_source(recycled_path: &Path) -> AppResult<RecycledSource> {
-    let reading = Disk::process().uncached(recycled_path).await;
+    let reading = settled_reading(recycled_path).await?;
     match reading.exists() {
         Some(true) => {}
         Some(false) => {
@@ -2408,7 +2698,7 @@ async fn recycled_restore_source(recycled_path: &Path) -> AppResult<RecycledSour
             return Ok(RecycledSource::Link(link));
         }
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::SYMLINK_REFUSED,
+            crate::LibraryReason::SymlinkRefused,
             format!(
                 "refusing to restore recycled file {} because it is a symlink",
                 recycled_path.display()
@@ -2417,7 +2707,7 @@ async fn recycled_restore_source(recycled_path: &Path) -> AppResult<RecycledSour
     }
     if !reading.is(EntryKind::File) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::REGULAR_FILE_REQUIRED,
+            crate::LibraryReason::RegularFileRequired,
             format!(
                 "refusing to restore recycled file {} because it is not a regular file",
                 recycled_path.display()
@@ -2520,6 +2810,7 @@ pub async fn commit_recycle_entry(
     manifest.status = Some(RECYCLE_STATUS_COMMITTED.to_string());
     manifest.replacement_file_id = Some(replacement_file_id.to_string());
     manifest.replacement_path = Some(crate::stored_paths::path_to_stored_string(replacement_path));
+    manifest.swap = None;
     write_manifest(&result.entry_dir, &manifest).await
 }
 
@@ -2535,6 +2826,7 @@ pub(crate) async fn commit_recycle_entry_without_replacement(
             ))
         })?;
     manifest.status = Some(RECYCLE_STATUS_COMMITTED.to_string());
+    manifest.swap = None;
     write_manifest(&recycle_result.entry_dir, &manifest).await
 }
 
@@ -2989,7 +3281,10 @@ const STALE_PENDING_RECYCLE_ENTRY_GRACE_HOURS: i64 = 24;
 /// with no operator-visible surface. Committing it makes the file visible in
 /// the recycle bin (restorable again) and subject to normal retention expiry.
 ///
-/// Returns the number of entries committed.
+/// An entry of an unfinished swap is settled instead, see
+/// [`settle_pending_swap`]: its file may be the only copy there is.
+///
+/// Returns the number of entries committed or settled.
 pub(crate) async fn reconcile_stale_pending_entries(config: &RecycleBinConfig) -> AppResult<u32> {
     if !cleanup_ready(config) {
         return Ok(0);
@@ -3027,6 +3322,10 @@ pub(crate) async fn reconcile_stale_pending_entries(config: &RecycleBinConfig) -
         if recycled_at >= cutoff {
             continue;
         }
+        if manifest.swap.is_some() {
+            reconciled += u32::from(settle_or_keep_pending(config, &entry_dir, manifest).await);
+            continue;
+        }
 
         manifest.status = Some(RECYCLE_STATUS_COMMITTED.to_string());
         if let Err(error) = write_manifest(&entry_dir, &manifest).await {
@@ -3046,6 +3345,163 @@ pub(crate) async fn reconcile_stale_pending_entries(config: &RecycleBinConfig) -
     }
 
     Ok(reconciled)
+}
+
+/// Settles the swaps an earlier run of the process left unfinished in this
+/// bin. Called once at start-up, so a replaced file whose replacement never
+/// arrived is back in its place without waiting for housekeeping.
+///
+/// Reads one manifest per entry, once per start. Returns the number settled.
+pub(crate) async fn settle_interrupted_swaps(config: &RecycleBinConfig) -> AppResult<u32> {
+    if !cleanup_ready(config) {
+        return Ok(0);
+    }
+    let directories = |entry: &Visited| entry.kind().is_ok_and(|kind| kind == EntryKind::Directory);
+    let mut settled = 0u32;
+    for entry_dir in recycle_root_entries(config, directories).await? {
+        let manifest = match read_manifest(&entry_dir).await {
+            Ok(Some(manifest)) => manifest,
+            Ok(None) => continue,
+            Err(error) => {
+                warn!(
+                    path = %entry_dir.display(),
+                    error = %error,
+                    "failed to inspect recycle entry for an interrupted swap, skipping"
+                );
+                continue;
+            }
+        };
+        let from_an_earlier_run = manifest
+            .swap
+            .as_ref()
+            .is_some_and(|swap| swap.run_id != *SWAP_RUN_ID);
+        if from_an_earlier_run && manifest.status.as_deref() == Some(RECYCLE_STATUS_PENDING) {
+            settled += u32::from(settle_or_keep_pending(config, &entry_dir, manifest).await);
+        }
+    }
+    Ok(settled)
+}
+
+/// How an unfinished swap ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SettledSwap {
+    /// The replacement is in place; the entry is an ordinary recycled file.
+    Replaced,
+    /// The replacement never arrived; the old file is back in its place.
+    Restored,
+    /// Another file holds the old name. It was left alone, and the old file
+    /// stays in the bin for a full retention period from now.
+    Superseded,
+    /// The old file never left its place; the empty entry is gone.
+    NeverMoved,
+}
+
+/// [`settle_pending_swap`], reporting the outcome. Whatever cannot be decided
+/// stays pending, which no retention sweep touches, and is tried again.
+async fn settle_or_keep_pending(
+    config: &RecycleBinConfig,
+    entry_dir: &Path,
+    manifest: RecycleManifest,
+) -> bool {
+    match settle_pending_swap(config, entry_dir, manifest).await {
+        Ok(outcome) => {
+            info!(
+                path = %entry_dir.display(),
+                ?outcome,
+                "settled a file swap that was interrupted"
+            );
+            true
+        }
+        Err(error) => {
+            warn!(
+                path = %entry_dir.display(),
+                error = %error,
+                "an interrupted file swap could not be settled; its recycled file is kept"
+            );
+            false
+        }
+    }
+}
+
+/// Finishes or undoes the unfinished swap recorded in `manifest`.
+///
+/// Nothing is overwritten and no file is removed but the bin's own copy after
+/// it is back in place. An error means it could not be decided and nothing
+/// was changed that the next attempt does not find.
+async fn settle_pending_swap(
+    config: &RecycleBinConfig,
+    entry_dir: &Path,
+    mut manifest: RecycleManifest,
+) -> AppResult<SettledSwap> {
+    let undecided = |why: &str| AppError::Repository(format!("{}: {why}", entry_dir.display()));
+    let Some(swap) = manifest.swap.take() else {
+        return Err(undecided("the entry records no swap"));
+    };
+    trusted_entry_layout(config, entry_dir, &manifest).map_err(|reason| undecided(&reason))?;
+    let old_path = manifest.original_path_buf();
+    let new_path = crate::stored_paths::stored_path_to_path_buf(&swap.replacement_path);
+    ensure_source_within_roots(config, &old_path)?;
+    ensure_source_within_roots(config, &new_path)?;
+    // A missing folder may be a disk that is not mounted: nothing is put
+    // there, and it says nothing of the files that belong in it.
+    let folder = old_path
+        .parent()
+        .ok_or_else(|| undecided("the recycled file had no folder"))?;
+    if !is_there(folder).await? {
+        return Err(undecided("the folder of the recycled file is not there"));
+    }
+
+    let payload = recycled_payload_path(entry_dir, &manifest).await?;
+    let old_name_taken = is_there(&old_path).await?;
+    if !is_there(&payload).await? {
+        if !old_name_taken {
+            return Err(undecided(
+                "neither the recycled file nor its original is there",
+            ));
+        }
+        discard_unfilled_entry(entry_dir, &payload).await;
+        return Ok(SettledSwap::NeverMoved);
+    }
+
+    // Under a new name the replacement leaves the old name free; under the
+    // same name it takes it.
+    let name_as_after_the_swap = old_name_taken == (old_path == new_path);
+    if name_as_after_the_swap && holds_bytes(&new_path, &swap.replacement_hash).await? {
+        manifest.status = Some(RECYCLE_STATUS_COMMITTED.to_string());
+        manifest.replacement_path = Some(swap.replacement_path);
+        write_manifest(entry_dir, &manifest).await?;
+        return Ok(SettledSwap::Replaced);
+    }
+    if old_name_taken {
+        manifest.status = Some(RECYCLE_STATUS_COMMITTED.to_string());
+        manifest.recycled_at = Utc::now().to_rfc3339();
+        write_manifest(entry_dir, &manifest).await?;
+        return Ok(SettledSwap::Superseded);
+    }
+    // Swapped files are small, so a restore that has to copy checks it all.
+    restore_recycled_file_exact(&payload, &old_path, VerificationDepth::Full).await?;
+    discard_unfilled_entry(entry_dir, &payload).await;
+    Ok(SettledSwap::Restored)
+}
+
+/// Whether anything holds the name `path`; an error when that is unknown.
+async fn is_there(path: &Path) -> AppResult<bool> {
+    let reading = settled_reading(path).await?;
+    reading.exists().ok_or_else(|| unreadable(path, reading))
+}
+
+/// Whether `path` is a regular file whose bytes have the BLAKE3 hash `hash`.
+/// A link, another kind of entry or a file too large to be a swapped one is
+/// not; a file that cannot be read is an error.
+async fn holds_bytes(path: &Path, hash: &str) -> AppResult<bool> {
+    if !is_there(path).await? {
+        return Ok(false);
+    }
+    match crate::subtitles::manual::read_subtitle(path).await {
+        Ok(bytes) => Ok(crate::subtitles::upgrade::subtitle_content_hash(&bytes) == hash),
+        Err(AppError::ValidationRefused { .. }) => Ok(false),
+        Err(error) => Err(error),
+    }
 }
 
 pub(crate) async fn purge_committed_entry(
@@ -3280,11 +3736,61 @@ pub fn config_from_file_path(file_path: &Path) -> RecycleBinConfig {
 // entry is removed only after the new copy has been proven complete, and any
 // failure leaves the entry exactly where it was.
 
-/// One entry a location change could not move. It stays at `from_path`.
+/// Why a location change did not finish with an entry, or with a folder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RecycleRelocationCause {
+    /// The previous recycle folder gave no answer, so what it holds is unknown.
+    PreviousFolderUnread,
+    /// The entry gave no answer, so whether it is ours to move is unknown.
+    EntryUnread,
+    /// The entry was never committed.
+    NotCommitted,
+    /// No new recycle folder matches the library the entry came from.
+    NoMatchingFolder,
+    /// The new recycle folder could not be prepared.
+    TargetNotPrepared,
+    /// Another entry already holds the name at the new location.
+    DestinationOccupied,
+    /// Whether the name is free at the new location is unknown.
+    DestinationUnread,
+    /// The move was refused, or no answer to it came back.
+    NotMoved,
+    /// The entry could not be copied, or its copy was not proven.
+    CopyFailed,
+    /// The entry is at the new location; part of the previous copy remains.
+    LeftoversKept,
+    /// Not tried, because a call before it on a network share failed.
+    NotAttempted,
+}
+
+impl RecycleRelocationCause {
+    /// Whether a plan that touches a network share stops here: a call to the
+    /// share was refused or not answered, so nothing more is moved or removed
+    /// until the operator asks again.
+    fn stops_a_share(self) -> bool {
+        match self {
+            Self::PreviousFolderUnread
+            | Self::EntryUnread
+            | Self::DestinationUnread
+            | Self::NotMoved
+            | Self::CopyFailed
+            | Self::LeftoversKept => true,
+            Self::NotCommitted
+            | Self::NoMatchingFolder
+            | Self::TargetNotPrepared
+            | Self::DestinationOccupied
+            | Self::NotAttempted => false,
+        }
+    }
+}
+
+/// One entry a location change could not finish with; `cause` says whether it
+/// is still at `from_path`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecycleEntryRelocationFailure {
     pub entry_id: String,
     pub from_path: String,
+    pub cause: RecycleRelocationCause,
     pub reason: String,
 }
 
@@ -3368,28 +3874,39 @@ pub(crate) async fn relocate_recycle_entries(
     report
 }
 
+fn previous_folder_unread(from: &Path, reason: String) -> RecycleEntryRelocationFailure {
+    RecycleEntryRelocationFailure {
+        entry_id: String::new(),
+        from_path: from.to_string_lossy().into_owned(),
+        cause: RecycleRelocationCause::PreviousFolderUnread,
+        reason,
+    }
+}
+
+/// What a previous recycle folder on a local disk holds; empty when there is
+/// no such folder or the bin never managed it. An error is its text.
 // disk-guard: entries listed before a failed listing step are still relocated, and owner
 // listings fail whole.
 #[allow(clippy::disallowed_methods)]
-async fn relocate_plan(
-    plan: &RecycleRelocationPlan,
-    ops: RelocationOps,
-) -> RecycleBinRelocationReport {
-    let mut report = RecycleBinRelocationReport::default();
-    let from = &plan.from;
-    let from_display = from.to_string_lossy().into_owned();
-
+async fn local_entry_dirs(
+    from: &Path,
+    report: &mut RecycleBinRelocationReport,
+) -> Result<Vec<PathBuf>, String> {
     match tokio::fs::metadata(from).await {
         Ok(metadata) if metadata.is_dir() => {}
-        Ok(_) => return report,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return report,
+        Ok(_) => return Ok(Vec::new()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return match share_not_connected(from).await {
+                Some(fault) => Err(format!(
+                    "the previous recycle folder could not be read: {fault}"
+                )),
+                None => Ok(Vec::new()),
+            };
+        }
         Err(error) => {
-            report.failures.push(RecycleEntryRelocationFailure {
-                entry_id: String::new(),
-                from_path: from_display,
-                reason: format!("the previous recycle folder could not be read: {error}"),
-            });
-            return report;
+            return Err(format!(
+                "the previous recycle folder could not be read: {error}"
+            ));
         }
     }
     // Without the root sentinel the bin never managed this folder, so it holds
@@ -3398,55 +3915,120 @@ async fn relocate_plan(
         tokio::fs::symlink_metadata(from.join(RECYCLE_ROOT_SENTINEL)).await,
         Ok(metadata) if metadata.is_file()
     ) {
-        return report;
+        return Ok(Vec::new());
     }
 
+    let unlisted = |error| format!("the previous recycle folder could not be listed: {error}");
+    let mut entries = tokio::fs::read_dir(from).await.map_err(unlisted)?;
     let mut entry_dirs = Vec::new();
-    match tokio::fs::read_dir(from).await {
-        Ok(mut entries) => loop {
-            match entries.next_entry().await {
-                Ok(Some(entry)) => entry_dirs.push(entry.path()),
-                Ok(None) => break,
-                Err(error) => {
-                    report.failures.push(RecycleEntryRelocationFailure {
-                        entry_id: String::new(),
-                        from_path: from_display.clone(),
-                        reason: format!("the previous recycle folder could not be listed: {error}"),
-                    });
-                    break;
-                }
+    loop {
+        match entries.next_entry().await {
+            Ok(Some(entry)) => entry_dirs.push(entry.path()),
+            Ok(None) => return Ok(entry_dirs),
+            Err(error) => {
+                report
+                    .failures
+                    .push(previous_folder_unread(from, unlisted(error)));
+                return Ok(entry_dirs);
             }
-        },
-        Err(error) => {
-            report.failures.push(RecycleEntryRelocationFailure {
-                entry_id: String::new(),
-                from_path: from_display,
-                reason: format!("the previous recycle folder could not be listed: {error}"),
-            });
-            return report;
         }
     }
+}
+
+/// [`local_entry_dirs`] for a folder on a network share, from one listing,
+/// which also shows the root sentinel and which names are folders. A listing
+/// that did not finish names nothing to move.
+async fn share_entry_dirs(from: &Path) -> Result<Vec<PathBuf>, String> {
+    let listed = match Disk::process().list(from).await {
+        Ok(listed) => listed,
+        Err(error) if error.reason() == DISK_PATH_MISSING => return Ok(Vec::new()),
+        Err(error) => {
+            return Err(format!(
+                "the previous recycle folder could not be listed: {}",
+                error.words()
+            ));
+        }
+    };
+    let sentinel = from.join(RECYCLE_ROOT_SENTINEL);
+    if !listed
+        .iter()
+        .any(|entry| entry.path == sentinel && entry.reading.is(EntryKind::File))
+    {
+        return Ok(Vec::new());
+    }
+    Ok(listed
+        .into_iter()
+        .filter(|entry| entry.reading.is(EntryKind::Directory))
+        .map(|entry| entry.path)
+        .collect())
+}
+
+async fn relocate_plan(
+    plan: &RecycleRelocationPlan,
+    ops: RelocationOps,
+) -> RecycleBinRelocationReport {
+    let mut report = RecycleBinRelocationReport::default();
+    let from = &plan.from;
+    let listed = if Disk::process().is_on_network_share(from) {
+        share_entry_dirs(from).await
+    } else {
+        local_entry_dirs(from, &mut report).await
+    };
+    let mut entry_dirs = match listed {
+        Ok(entry_dirs) => entry_dirs,
+        Err(reason) => {
+            report.failures.push(previous_folder_unread(from, reason));
+            return report;
+        }
+    };
     entry_dirs.sort();
 
     let mut prepared_targets: Vec<(PathBuf, Result<(), String>)> = Vec::new();
-    for entry_dir in entry_dirs {
-        let Some((entry_id, manifest)) = recognized_entry(&entry_dir).await else {
-            continue;
+    let from_share = Disk::process().is_on_network_share(from);
+    let mut entry_dirs = entry_dirs.into_iter();
+    while let Some(entry_dir) = entry_dirs.next() {
+        let recognized = if from_share {
+            recognized_share_entry(&entry_dir).await
+        } else {
+            Ok(recognized_entry(&entry_dir).await)
         };
-        let fail = |reason: String| RecycleEntryRelocationFailure {
+        let (entry_id, manifest) = match recognized {
+            Ok(Some(recognized)) => recognized,
+            Ok(None) => continue,
+            Err(error) => {
+                report.failures.push(RecycleEntryRelocationFailure {
+                    entry_id: entry_dir
+                        .file_name()
+                        .map_or_default(|name| name.to_string_lossy().into_owned()),
+                    from_path: entry_dir.to_string_lossy().into_owned(),
+                    cause: RecycleRelocationCause::EntryUnread,
+                    reason: format!(
+                        "the entry could not be read, so it was left in place: {error}"
+                    ),
+                });
+                report
+                    .failures
+                    .extend(left_after_a_share_failed(from, entry_dirs.len()));
+                break;
+            }
+        };
+        let fail = |cause: RecycleRelocationCause, reason: String| RecycleEntryRelocationFailure {
             entry_id: entry_id.clone(),
             from_path: entry_dir.to_string_lossy().into_owned(),
+            cause,
             reason,
         };
         if !manifest.is_committed() {
             let status = manifest.status.as_deref().unwrap_or("unknown");
-            report.failures.push(fail(format!(
-                "the entry is not committed (status {status}), so it was left in place"
-            )));
+            report.failures.push(fail(
+                RecycleRelocationCause::NotCommitted,
+                format!("the entry is not committed (status {status}), so it was left in place"),
+            ));
             continue;
         }
         let Some(target) = relocation_target_for(plan, &manifest) else {
             report.failures.push(fail(
+                RecycleRelocationCause::NoMatchingFolder,
                 "no new recycle folder matches the library this entry came from".to_string(),
             ));
             continue;
@@ -3468,17 +4050,32 @@ async fn relocate_plan(
             }
         };
         if let Err(reason) = prepared {
-            report.failures.push(fail(reason));
+            report
+                .failures
+                .push(fail(RecycleRelocationCause::TargetNotPrepared, reason));
             continue;
         }
 
-        match relocate_entry(&entry_dir, &target.join(&entry_id), &manifest, &ops).await {
-            Ok(RelocatedEntry::Moved) => report.moved_count += 1,
-            Ok(RelocatedEntry::MovedWithLeftovers(reason)) => {
-                report.moved_count += 1;
-                report.failures.push(fail(reason));
-            }
-            Err(reason) => report.failures.push(fail(reason)),
+        let failure =
+            match relocate_entry(&entry_dir, &target.join(&entry_id), &manifest, &ops).await {
+                Ok(RelocatedEntry::Moved) => {
+                    report.moved_count += 1;
+                    continue;
+                }
+                Ok(RelocatedEntry::MovedWithLeftovers(reason)) => {
+                    report.moved_count += 1;
+                    fail(RecycleRelocationCause::LeftoversKept, reason)
+                }
+                Err(NotRelocated { cause, reason }) => fail(cause, reason),
+            };
+        let stop = failure.cause.stops_a_share()
+            && (from_share || Disk::process().is_on_network_share(target));
+        report.failures.push(failure);
+        if stop {
+            report
+                .failures
+                .extend(left_after_a_share_failed(from, entry_dirs.len()));
+            break;
         }
     }
 
@@ -3491,6 +4088,49 @@ async fn relocate_plan(
         );
     }
     report
+}
+
+/// The folders a plan did not look at after a call on a network share failed.
+fn left_after_a_share_failed(
+    from: &Path,
+    remaining: usize,
+) -> Option<RecycleEntryRelocationFailure> {
+    (remaining > 0).then(|| RecycleEntryRelocationFailure {
+        entry_id: String::new(),
+        from_path: from.to_string_lossy().into_owned(),
+        cause: RecycleRelocationCause::NotAttempted,
+        reason: format!(
+            "{remaining} more folders were not looked at and were left in place, because the network share did not complete the step before"
+        ),
+    })
+}
+
+/// [`recognized_entry`] for a folder a share's listing showed. An entry that
+/// gives no answer is an error, never "not ours".
+async fn recognized_share_entry(
+    entry_dir: &Path,
+) -> std::io::Result<Option<(String, RecycleManifest)>> {
+    /// Far above any manifest the bin writes.
+    const MAX_MANIFEST_BYTES: u64 = 16 * 1024 * 1024;
+    let Some(entry_id) = entry_dir.file_name().and_then(|name| name.to_str()) else {
+        return Ok(None);
+    };
+    if validate_recycle_entry_id(entry_id).is_err() || !generated_entry_id(entry_id) {
+        return Ok(None);
+    }
+    let path = manifest_path(entry_dir);
+    let bytes = match crate::disk::read_small_file(&path, MAX_MANIFEST_BYTES).await {
+        Ok(SmallFile::Bytes(bytes)) => bytes,
+        Ok(SmallFile::TooLarge | SmallFile::NotAFile) => return Ok(None),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    Ok(parse_manifest(&path, &bytes)
+        .ok()
+        .filter(|manifest| {
+            manifest.is_schema_current() && manifest.entry_id.as_deref() == Some(entry_id)
+        })
+        .map(|manifest| (entry_id.to_string(), manifest)))
 }
 
 /// The entry id and manifest of a directory the bin created, or `None` for
@@ -3550,6 +4190,12 @@ fn relocation_target_for<'a>(
 }
 
 async fn prepare_relocation_target(base_path: &Path) -> Result<(), String> {
+    // Without its share the path would be made as a folder on the local disk.
+    if let Some(fault) = share_not_connected(base_path).await {
+        return Err(format!(
+            "the new recycle folder could not be prepared: {fault}"
+        ));
+    }
     let config = RecycleBinConfig {
         enabled: true,
         base_path: base_path.to_path_buf(),
@@ -3570,21 +4216,30 @@ enum RelocatedEntry {
     MovedWithLeftovers(String),
 }
 
+/// An entry that was not moved. Nothing of its previous copy was removed.
+struct NotRelocated {
+    cause: RecycleRelocationCause,
+    reason: String,
+}
+
 async fn relocate_entry(
     entry_dir: &Path,
     dest: &Path,
     manifest: &RecycleManifest,
     ops: &RelocationOps,
-) -> Result<RelocatedEntry, String> {
+) -> Result<RelocatedEntry, NotRelocated> {
     let reading = Disk::process().uncached(dest).await;
     match reading.exists() {
         Some(true) => return Err(relocation_collision(dest)),
         Some(false) => {}
         None => {
-            return Err(format!(
-                "could not check the destination {}",
-                unreadable(dest, reading)
-            ));
+            return Err(NotRelocated {
+                cause: RecycleRelocationCause::DestinationUnread,
+                reason: format!(
+                    "could not check the destination {}",
+                    unreadable(dest, reading)
+                ),
+            });
         }
     }
 
@@ -3602,12 +4257,25 @@ async fn relocate_entry(
                     return Err(relocation_collision(dest));
                 }
                 crate::disk::reason::DISK_MOVE_NEEDS_COPY => {}
+                DISK_TIMED_OUT | DISK_PATH_UNREACHABLE => {
+                    return Err(NotRelocated {
+                        cause: RecycleRelocationCause::NotMoved,
+                        reason: format!(
+                            "the move to {} was not confirmed, so the entry is whole at one of the two places; nothing was removed: {}",
+                            dest.display(),
+                            error.words()
+                        ),
+                    });
+                }
                 _ => {
-                    return Err(format!(
-                        "could not move the entry to {}: {}",
-                        dest.display(),
-                        error.words()
-                    ));
+                    return Err(NotRelocated {
+                        cause: RecycleRelocationCause::NotMoved,
+                        reason: format!(
+                            "could not move the entry to {}: {}",
+                            dest.display(),
+                            error.words()
+                        ),
+                    });
                 }
             },
         }
@@ -3625,39 +4293,64 @@ async fn relocate_entry(
     }
 }
 
-fn relocation_collision(dest: &Path) -> String {
-    format!(
-        "an entry with the same id already exists at {}; nothing was overwritten",
-        dest.display()
-    )
+fn relocation_collision(dest: &Path) -> NotRelocated {
+    NotRelocated {
+        cause: RecycleRelocationCause::DestinationOccupied,
+        reason: format!(
+            "an entry with the same id already exists at {}; nothing was overwritten",
+            dest.display()
+        ),
+    }
+}
+
+/// Claims the new entry's folder by making it. On a share a lost answer is a
+/// failure: the folder may be there, and it is not this call's to remove.
+async fn claim_entry_copy(dest: &Path) -> std::io::Result<()> {
+    Ok(Disk::process().create_dir(dest, Parents::MustExist).await?)
+}
+
+/// Removes the partial copy at `dest`, a folder this relocation claimed.
+// disk-guard: a failed copy is removed with std's tree removal, which reads no extra
+// metadata per entry.
+#[allow(clippy::disallowed_methods)]
+async fn drop_partial_copy(dest: &Path) -> std::io::Result<()> {
+    if Disk::process().is_on_network_share(dest) {
+        return match Disk::process().remove(dest, Remove::Tree).await? {
+            Removal::Removed | Removal::AlreadyAbsent => Ok(()),
+        };
+    }
+    tokio::fs::remove_dir_all(dest).await
 }
 
 /// Copy `entry_dir` to a new `dest` and prove every file arrived intact. On
 /// failure the partial copy this call created is removed; the source is never
 /// touched.
-// disk-guard: a failed copy is removed with std's tree removal, which reads no extra
-// metadata per entry.
-#[allow(clippy::disallowed_methods)]
 async fn copy_and_verify_entry(
     entry_dir: &Path,
     dest: &Path,
     manifest: &RecycleManifest,
     ops: &RelocationOps,
-) -> Result<(), String> {
-    let (dirs, files) = collect_entry_tree_off_runtime(entry_dir).await?;
+) -> Result<(), NotRelocated> {
+    let copy_failed = |reason| NotRelocated {
+        cause: RecycleRelocationCause::CopyFailed,
+        reason,
+    };
+    let (dirs, files) = collect_entry_tree_off_runtime(entry_dir)
+        .await
+        .map_err(copy_failed)?;
 
     // Creating the directory itself is the claim: it fails when anything
     // already holds the name, so the copy never lands in someone else's entry.
-    match tokio::fs::create_dir(dest).await {
+    match claim_entry_copy(dest).await {
         Ok(()) => {}
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
             return Err(relocation_collision(dest));
         }
         Err(error) => {
-            return Err(format!(
+            return Err(copy_failed(format!(
                 "could not create {} for the copy: {error}",
                 dest.display()
-            ));
+            )));
         }
     }
 
@@ -3666,13 +4359,13 @@ async fn copy_and_verify_entry(
         Err(reason) => Err(reason),
     };
     if let Err(reason) = outcome {
-        return Err(match tokio::fs::remove_dir_all(dest).await {
+        return Err(copy_failed(match drop_partial_copy(dest).await {
             Ok(()) => reason,
             Err(error) => format!(
                 "{reason}; the partial copy at {} could not be removed: {error}",
                 dest.display()
             ),
-        });
+        }));
     }
     Ok(())
 }
@@ -3831,7 +4524,7 @@ async fn verify_entry_copy(
 
     let manifest_bytes = (Disk::process().read(manifest_path(dest)).await)
         .map_err(|error| format!("could not read the copied manifest: {error}"))?;
-    let copied_manifest: RecycleManifest = serde_json::from_slice(&manifest_bytes)
+    let copied_manifest: RecycleManifest = scryer_codec::json::from_slice(&manifest_bytes)
         .map_err(|error| format!("the copied manifest could not be parsed: {error}"))?;
     if !copied_manifest.is_schema_current()
         || copied_manifest.entry_id != manifest.entry_id
@@ -3842,7 +4535,7 @@ async fn verify_entry_copy(
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use super::*;
     use std::assert_matches;
@@ -3877,8 +4570,67 @@ mod tests {
         )));
         assert_eq!(sibling, expected);
     }
+    use crate::disk::test_support::{CallRefusal, LostAnswer, ShareCall, TestShare};
     use crate::location::verify::{ReadBackHandle, open_cache_bypassed};
     use tempfile::TempDir;
+
+    /// The manifest a recycle writes, byte for byte the indented file every
+    /// earlier release wrote: equal to a copy checked in from another JSON
+    /// printer and to `serde_json`'s, and read back to the same manifest.
+    #[tokio::test]
+    async fn the_written_manifest_matches_the_checked_in_copy() {
+        let manifest = RecycleManifest {
+            schema: Some("scryer-recycle-v2".into()),
+            entry_id: Some("entry-0001".into()),
+            source_operation_id: Some("operation-0001".into()),
+            recycled_at: "2026-05-02T00:00:00Z".into(),
+            original_path:
+                "/library/Synthétic Film \"Cut\" (2020)/Synthetic\tFilm\\Part\u{1} 🎞.mkv".into(),
+            original_file_id: Some("file-0001".into()),
+            size_bytes: u64::MAX,
+            title_id: Some("title-0001".into()),
+            media_root: Some("/library".into()),
+            reason: "upgrade\nreplaced".into(),
+            status: Some("recycled".into()),
+            replacement_file_id: Some("file-0002".into()),
+            replacement_path: Some("/library/Synthetic Film (2020)/Synthetic Film.mkv".into()),
+            episode_ids: Some(vec!["episode-0001".into(), "episode-0002".into()]),
+            media_row: Some(RecycledMediaRowSnapshot {
+                acquisition_score: Some(-42),
+                scoring_log: Some(r#"["rule",{"score":-42}]"#.into()),
+                announced_size_bytes: Some(i64::MIN),
+                scene_name: Some("Synthetic.Film.2020.1080p".into()),
+                release_group: Some("GRP".into()),
+                indexer_source: Some("sample-indexer".into()),
+                grabbed_release_title: Some("Synthetic Film 2020 1080p".into()),
+                grabbed_at: Some("2026-05-01T00:00:00Z".into()),
+                edition: Some("Director's Cut".into()),
+                release_hash: Some("abc123".into()),
+                release_listing_json: Some(r#"{"title":"Synthetic\u0001","size":1}"#.into()),
+                profile_slot: scryer_domain::ProfileSlot::default(),
+            }),
+            link_target: Some("../elsewhere/Synthetic Film.mkv".into()),
+            swap: None,
+        };
+        let tmp = TempDir::new().unwrap();
+        write_manifest(tmp.path(), &manifest).await.unwrap();
+        let written = tokio::fs::read_to_string(manifest_path(tmp.path()))
+            .await
+            .unwrap();
+        assert_eq!(
+            written,
+            include_str!("testdata/recycle_manifest_pretty.json")
+        );
+        assert_eq!(written, serde_json::to_string_pretty(&manifest).unwrap());
+        let read = read_manifest(tmp.path())
+            .await
+            .unwrap()
+            .expect("a manifest");
+        assert_eq!(
+            serde_json::to_string(&read).unwrap(),
+            serde_json::to_string(&manifest).unwrap()
+        );
+    }
 
     fn test_config(dir: &Path) -> RecycleBinConfig {
         let source_root = dir.parent().unwrap_or(dir).to_path_buf();
@@ -3910,6 +4662,7 @@ mod tests {
             episode_ids: None,
             media_row: None,
             link_target: None,
+            swap: None,
         }
     }
 
@@ -3937,6 +4690,7 @@ mod tests {
             episode_ids: None,
             media_row: None,
             link_target: None,
+            swap: None,
         }
     }
 
@@ -3984,7 +4738,7 @@ mod tests {
         let bytes = tokio::fs::read(entry_dir.join("manifest.json"))
             .await
             .unwrap();
-        serde_json::from_slice(&bytes).unwrap()
+        scryer_codec::json::from_slice(&bytes).unwrap()
     }
 
     #[cfg(unix)]
@@ -4238,7 +4992,7 @@ mod tests {
             "a quality profile alone restores no column"
         );
         let decoded: RecycledMediaRowSnapshot =
-            serde_json::from_str(&serde_json::to_string(&added).unwrap()).unwrap();
+            scryer_codec::json::from_str(&serde_json::to_string(&added).unwrap()).unwrap();
         assert_eq!(decoded, added);
     }
 
@@ -4251,7 +5005,7 @@ mod tests {
             ..Default::default()
         });
         let encoded = serde_json::to_string(&manifest).unwrap();
-        let decoded: RecycleManifest = serde_json::from_str(&encoded).unwrap();
+        let decoded: RecycleManifest = scryer_codec::json::from_str(&encoded).unwrap();
         assert_eq!(
             decoded
                 .media_row
@@ -4581,7 +5335,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             refusal.validation_reason(),
-            Some(crate::delete_refusal::PREVIEW_STALE)
+            Some(crate::delete_refusal::DeleteRefusal::PreviewStale.code())
         );
         assert_eq!(std::fs::read(source).unwrap(), b"first file");
         assert_eq!(std::fs::read(original).unwrap(), b"first file");
@@ -4704,7 +5458,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             refusal.validation_reason(),
-            Some(crate::delete_refusal::PREVIEW_STALE)
+            Some(crate::delete_refusal::DeleteRefusal::PreviewStale.code())
         );
         assert_eq!(std::fs::read(&payload).unwrap(), b"reviewed bytes");
     }
@@ -4720,11 +5474,11 @@ mod tests {
             source_operation_id: "synthetic-media-issue".to_string(),
         };
         let saved = serde_json::to_string(&file).unwrap();
-        let read: MediaIssueRecycleReceipt = serde_json::from_str(&saved).unwrap();
+        let read: MediaIssueRecycleReceipt = scryer_codec::json::from_str(&saved).unwrap();
         assert_eq!(read.file, file);
         assert_eq!(read.linked_copy, None);
         assert_eq!(serde_json::to_string(&read).unwrap(), saved);
-        let removal: MediaIssueRemovalReceipt = serde_json::from_str(&saved).unwrap();
+        let removal: MediaIssueRemovalReceipt = scryer_codec::json::from_str(&saved).unwrap();
         assert_eq!(removal, MediaIssueRemovalReceipt::Recycle(read));
         assert_eq!(serde_json::to_string(&removal).unwrap(), saved);
     }
@@ -4738,7 +5492,7 @@ mod tests {
         });
         let saved = serde_json::to_string(&receipt).unwrap();
         assert_eq!(
-            serde_json::from_str::<MediaIssueRemovalReceipt>(&saved).unwrap(),
+            scryer_codec::json::from_str::<MediaIssueRemovalReceipt>(&saved).unwrap(),
             receipt
         );
     }
@@ -4810,7 +5564,7 @@ mod tests {
 
         // Verify manifest is valid JSON
         let bytes = tokio::fs::read(&r.manifest_path).await.unwrap();
-        let m: RecycleManifest = serde_json::from_slice(&bytes).unwrap();
+        let m: RecycleManifest = scryer_codec::json::from_slice(&bytes).unwrap();
         assert_eq!(m.schema.as_deref(), Some(RECYCLE_MANIFEST_SCHEMA));
         assert_eq!(m.status.as_deref(), Some(RECYCLE_STATUS_COMMITTED));
         assert_eq!(m.reason, "title_deleted");
@@ -4884,8 +5638,10 @@ mod tests {
         .expect_err("a disabled bin never deletes a link itself");
 
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::library::SYMLINK_REFUSED)
+            error
+                .validation_reason()
+                .and_then(crate::LibraryReason::parse),
+            Some(crate::LibraryReason::SymlinkRefused)
         );
         assert_eq!(std::fs::read_link(&link).unwrap(), target);
         assert_target_untouched(&target, b"video data");
@@ -5098,6 +5854,56 @@ mod tests {
 
     #[cfg(unix)]
     #[tokio::test]
+    async fn a_relative_link_stepping_back_through_a_linked_folder_restores_naming_its_file() {
+        // `jump` leads to `mount/season`, so `jump/..` is `mount`, not the
+        // link's own folder.
+        let relative = PathBuf::from("jump/../synthetic.feature.mkv");
+        let fixture = LinkedLibrary::new(|_: &Path| relative.clone(), "library");
+        let folder = fixture.link.parent().unwrap().to_path_buf();
+        let season = fixture.target.parent().unwrap().join("season");
+        std::fs::create_dir_all(&season).unwrap();
+        std::os::unix::fs::symlink(&season, folder.join("jump")).unwrap();
+        assert_eq!(
+            std::fs::read(&fixture.link).unwrap(),
+            LinkedLibrary::BYTES,
+            "the library link names the file through the linked folder"
+        );
+        let result = fixture.recycle().await;
+        let elsewhere = folder.join("Extras").join("Synthetic Feature (2001).mkv");
+
+        let restored_to = restore_from_recycle(
+            &result.recycled_path,
+            &elsewhere,
+            false,
+            VerificationDepth::Full,
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(restored_to, elsewhere);
+        assert_eq!(
+            std::fs::read_link(&elsewhere).unwrap(),
+            folder.join(&relative),
+            "every step of the text is kept"
+        );
+        assert_eq!(
+            std::fs::read(&elsewhere).unwrap(),
+            LinkedLibrary::BYTES,
+            "the restored link names the file the recycled link named"
+        );
+        assert_target_untouched(&fixture.target, LinkedLibrary::BYTES);
+    }
+
+    #[test]
+    fn only_a_step_up_after_a_named_folder_needs_the_filesystem() {
+        assert!(!steps_up_after_a_folder(Path::new("../../mount/file.mkv")));
+        assert!(!steps_up_after_a_folder(Path::new("./Season 01/file.mkv")));
+        assert!(steps_up_after_a_folder(Path::new("jump/../file.mkv")));
+        assert!(steps_up_after_a_folder(Path::new("../jump/../file.mkv")));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
     async fn an_exact_restore_of_a_relative_link_into_another_folder_names_its_file() {
         let relative = PathBuf::from("../../mount/synthetic.feature.mkv");
         let fixture = LinkedLibrary::new(|_: &Path| relative.clone(), "library");
@@ -5252,7 +6058,7 @@ mod tests {
             "status": "committed"
         }"#;
 
-        let manifest: RecycleManifest = serde_json::from_str(older).unwrap();
+        let manifest: RecycleManifest = scryer_codec::json::from_str(older).unwrap();
 
         assert_eq!(manifest.link_target, None);
         assert_eq!(manifest.link_target_path(), None);
@@ -7209,6 +8015,761 @@ mod tests {
         }
     }
 
+    /// A bin on a share: its sentinel, one committed entry per id, and
+    /// neighbours the bin never made.
+    fn seed_share_bin(share: &TestShare, bin: &str, entry_ids: &[&str]) {
+        share.put_file(
+            &format!("{bin}/{RECYCLE_ROOT_SENTINEL}"),
+            RECYCLE_MANIFEST_SCHEMA.as_bytes(),
+        );
+        share.put_file(&format!("{bin}/notes.txt"), b"operator notes");
+        share.put_file(&format!("{bin}/keep-me/file.bin"), b"keep");
+        share.put_file(
+            &format!("{bin}/20310102_030405000_nom999/media.mkv"),
+            b"no manifest",
+        );
+        for entry_id in entry_ids {
+            let manifest = committed_manifest(
+                entry_id,
+                RELOCATION_RECYCLED_AT.to_string(),
+                "/data/movies/Fixture Movie (2000)/Fixture Movie.mkv",
+                None,
+                "file_deleted",
+            );
+            share.put_file(
+                &format!("{bin}/{entry_id}/manifest.json"),
+                serde_json::to_string(&manifest).unwrap().as_bytes(),
+            );
+            share.put_file(&format!("{bin}/{entry_id}/media.mkv"), b"media");
+        }
+    }
+
+    fn assert_share_neighbours_survive(share: &TestShare, bin: &str) {
+        for (below, bytes) in [
+            (RECYCLE_ROOT_SENTINEL, RECYCLE_MANIFEST_SCHEMA.as_bytes()),
+            ("notes.txt", b"operator notes".as_slice()),
+            ("keep-me/file.bin", b"keep"),
+            ("20310102_030405000_nom999/media.mkv", b"no manifest"),
+        ] {
+            assert_eq!(
+                share.file_bytes(&format!("{bin}/{below}")).as_deref(),
+                Some(bytes),
+                "{below}"
+            );
+        }
+    }
+
+    fn assert_share_entry(share: &TestShare, bin: &str, entry_id: &str) {
+        assert_eq!(
+            share
+                .file_bytes(&format!("{bin}/{entry_id}/media.mkv"))
+                .as_deref(),
+            Some(b"media".as_slice()),
+            "{entry_id}"
+        );
+        assert!(
+            share
+                .file_bytes(&format!("{bin}/{entry_id}/manifest.json"))
+                .is_some()
+        );
+    }
+
+    fn causes(report: &RecycleBinRelocationReport) -> Vec<RecycleRelocationCause> {
+        report
+            .failures
+            .iter()
+            .map(|failure| failure.cause)
+            .collect()
+    }
+
+    /// Nothing on the share was asked to go away or take a new name.
+    fn assert_nothing_moved_or_removed(share: &TestShare) {
+        for call in [
+            ShareCall::RemoveFile,
+            ShareCall::RemoveFolder,
+            ShareCall::RenameOntoFreeName,
+            ShareCall::RenameReplacing,
+        ] {
+            assert_eq!(share.calls(call), 0, "{call:?}");
+        }
+    }
+
+    /// A bin and a library on `share`, the library's file to recycle, and
+    /// files no recycle may touch.
+    fn share_recycle_fixture(share: &TestShare) -> (RecycleBinConfig, PathBuf) {
+        share.put_file("library/Fixture Movie/media.mkv", b"library bytes");
+        share.put_file("library/Fixture Movie/other.mkv", b"unrelated");
+        share.put_file(
+            &format!("bin/{RECYCLE_ROOT_SENTINEL}"),
+            RECYCLE_MANIFEST_SCHEMA.as_bytes(),
+        );
+        share.put_file("bin/notes.txt", b"operator notes");
+        let mut config = test_config(&share.path("bin"));
+        config.source_roots = vec![share.path("library")];
+        (config, share.path("library/Fixture Movie/media.mkv"))
+    }
+
+    /// Where the fixture's file is: at its own place, in entries of the bin
+    /// that have a manifest, or in entries that have none.
+    fn share_recycle_places(share: &TestShare) -> (bool, usize, usize) {
+        let whole = |below: &str| match share.file_bytes(below) {
+            Some(bytes) => {
+                assert_eq!(bytes, b"library bytes", "{below}");
+                true
+            }
+            None => false,
+        };
+        let (mut recorded, mut unrecorded) = (0, 0);
+        for name in share.names("bin").unwrap_or_default() {
+            if whole(&format!("bin/{name}/media.mkv")) {
+                match share.file_bytes(&format!("bin/{name}/manifest.json")) {
+                    Some(_) => recorded += 1,
+                    None => unrecorded += 1,
+                }
+            }
+        }
+        (
+            whole("library/Fixture Movie/media.mkv"),
+            recorded,
+            unrecorded,
+        )
+    }
+
+    fn assert_share_recycle_neighbours(share: &TestShare) {
+        for (below, bytes) in [
+            ("library/Fixture Movie/other.mkv", b"unrelated".as_slice()),
+            ("bin/notes.txt", b"operator notes"),
+        ] {
+            assert_eq!(share.file_bytes(below).as_deref(), Some(bytes), "{below}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_file_on_a_share_is_recycled_listed_and_restored() {
+        let share = TestShare::mount();
+        let (config, source) = share_recycle_fixture(&share);
+        share.reset_calls();
+
+        let recycled = recycle_file(&config, &source, test_manifest(), VerificationDepth::Full)
+            .await
+            .unwrap()
+            .expect("the file is there");
+
+        assert_eq!(share_recycle_places(&share), (false, 1, 0));
+        assert_share_recycle_neighbours(&share);
+        // The file is renamed once: never read, never removed. The manifest is
+        // written before the move and again after it.
+        assert_eq!(share.calls(ShareCall::RenameReplacing), 1);
+        assert_eq!(share.calls(ShareCall::WriteWhole), 2);
+        assert_eq!(share.calls(ShareCall::RemoveFile), 0);
+        assert_eq!(share.calls(ShareCall::RemoveFolder), 0);
+        assert_eq!(share.calls(ShareCall::OpenToRead), 0);
+        assert_eq!(share.calls(ShareCall::List), 0);
+
+        let entries = list_committed_entries(&config).await.unwrap();
+        assert_eq!(entries.len(), 1);
+        restore_from_recycle(
+            &recycled.recycled_path,
+            &source,
+            false,
+            VerificationDepth::Full,
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            share
+                .file_bytes("library/Fixture Movie/media.mkv")
+                .as_deref(),
+            Some(b"library bytes".as_slice())
+        );
+        assert_share_recycle_neighbours(&share);
+    }
+
+    #[tokio::test]
+    async fn an_entry_on_a_share_is_purged_and_nothing_beside_it() {
+        let share = TestShare::mount();
+        seed_share_bin(&share, "bin", &[SHARE_ENTRY_A, SHARE_ENTRY_B]);
+        let config = test_config(&share.path("bin"));
+        let entries = list_committed_entries(&config).await.unwrap();
+        assert_eq!(entries.len(), 2);
+        let chosen = entries
+            .iter()
+            .find(|entry| entry.manifest.entry_id.as_deref() == Some(SHARE_ENTRY_A))
+            .unwrap();
+        assert!(purge_committed_entry(&config, chosen).await.unwrap());
+        assert!(
+            !share
+                .names("bin")
+                .unwrap()
+                .contains(&SHARE_ENTRY_A.to_string())
+        );
+        assert_share_entry(&share, "bin", SHARE_ENTRY_B);
+        assert_share_neighbours_survive(&share, "bin");
+    }
+
+    #[tokio::test]
+    async fn a_share_without_an_answer_recycles_nothing() {
+        for (refusal, code) in [
+            (
+                CallRefusal::AccessDenied,
+                crate::FsSafetyReason::NetworkShareAccessDenied.code(),
+            ),
+            (
+                CallRefusal::TimedOut,
+                crate::FsSafetyReason::NetworkShareUnreachable.code(),
+            ),
+        ] {
+            let share = TestShare::mount();
+            let (config, source) = share_recycle_fixture(&share);
+            share.refuse(ShareCall::Stat, Some(refusal));
+            let error = recycle_file(&config, &source, test_manifest(), VerificationDepth::Full)
+                .await
+                .unwrap_err();
+            share.refuse(ShareCall::Stat, None);
+            assert_eq!(error.reason(), Some(code));
+            assert_eq!(share_recycle_places(&share), (true, 0, 0));
+            assert_share_recycle_neighbours(&share);
+        }
+
+        // Neither a source nor a bin whose share is not connected is made up.
+        let tmp = TempDir::new().unwrap();
+        let absent = Path::new("/smb/fixture-absent.invalid/media");
+        let mut config = test_config(&tmp.path().join("bin"));
+        config.source_roots = vec![absent.to_path_buf(), tmp.path().to_path_buf()];
+        let error = recycle_file(
+            &config,
+            &absent.join("media.mkv"),
+            test_manifest(),
+            VerificationDepth::Full,
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(
+            error.reason(),
+            Some(crate::FsSafetyReason::NetworkShareNotConnected.code())
+        );
+        assert!(!tmp.path().join("bin").exists());
+
+        let local = tmp.path().join("media.mkv");
+        std::fs::write(&local, b"library bytes").unwrap();
+        config.base_path = absent.join("bin");
+        let error = recycle_file(&config, &local, test_manifest(), VerificationDepth::Full)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            error.reason(),
+            Some(crate::FsSafetyReason::NetworkShareNotConnected.code())
+        );
+        assert_eq!(std::fs::read(&local).unwrap(), b"library bytes");
+        assert!(!Path::new("/smb/fixture-absent.invalid").exists());
+    }
+
+    #[tokio::test]
+    async fn a_file_already_gone_from_a_share_makes_no_entry() {
+        let share = TestShare::mount();
+        let (config, _) = share_recycle_fixture(&share);
+        share.reset_calls();
+        let gone = share.path("library/Fixture Movie/gone.mkv");
+        let recycled = recycle_file(&config, &gone, test_manifest(), VerificationDepth::Full)
+            .await
+            .unwrap();
+        assert!(recycled.is_none());
+        assert_eq!(share.total_calls(), 1);
+        assert_share_recycle_neighbours(&share);
+    }
+
+    /// A share that refuses the move leaves the file and no entry behind.
+    #[tokio::test]
+    async fn a_move_a_share_refuses_leaves_the_file_and_no_entry() {
+        let share = TestShare::mount();
+        let (_, source) = share_recycle_fixture(&share);
+        let entry = share.path("bin").join(SHARE_ENTRY_A);
+        share.put_file(&format!("bin/{SHARE_ENTRY_A}/manifest.json"), b"{}");
+        let payload = entry.join("media.mkv");
+        share.refuse(ShareCall::RenameReplacing, Some(CallRefusal::AccessDenied));
+        let failed =
+            recycle_source_to_destination(source.clone(), payload.clone(), VerificationDepth::Full)
+                .await
+                .unwrap_err();
+        share.refuse(ShareCall::RenameReplacing, None);
+        assert_eq!(failed.entry, EntryAfterFailedMove::Unfilled);
+        discard_unfilled_entry(&entry, &payload).await;
+        assert_eq!(share_recycle_places(&share), (true, 0, 0));
+        assert!(
+            !share
+                .names("bin")
+                .unwrap()
+                .contains(&SHARE_ENTRY_A.to_string())
+        );
+        assert_share_recycle_neighbours(&share);
+    }
+
+    /// Discarding an entry thought empty never takes a file found in it.
+    #[tokio::test]
+    async fn discarding_an_entry_keeps_a_file_that_is_in_it() {
+        let share = TestShare::mount();
+        share.put_file(&format!("bin/{SHARE_ENTRY_A}/media.mkv"), b"library bytes");
+        let entry = share.path("bin").join(SHARE_ENTRY_A);
+        discard_unfilled_entry(&entry, &entry.join("media.mkv")).await;
+        assert_eq!(
+            share
+                .file_bytes(&format!("bin/{SHARE_ENTRY_A}/media.mkv"))
+                .as_deref(),
+            Some(b"library bytes".as_slice())
+        );
+    }
+
+    /// Whichever call loses the connection, the file is whole at its place
+    /// or in an entry with a manifest, and an answer of success is true.
+    #[tokio::test]
+    async fn recycling_loses_no_file_whichever_answer_a_share_loses() {
+        let share = TestShare::mount();
+        let (config, source) = share_recycle_fixture(&share);
+        share.reset_calls();
+        recycle_file(&config, &source, test_manifest(), VerificationDepth::Full)
+            .await
+            .unwrap();
+        let calls = u32::try_from(share.total_calls()).unwrap();
+        assert!(calls > 0);
+
+        for nth in 1..=calls {
+            for when in [LostAnswer::BeforeItRan, LostAnswer::AfterItRan] {
+                let share = TestShare::mount();
+                let (config, source) = share_recycle_fixture(&share);
+                share.lose_connection_at(nth, when);
+                let recycled =
+                    recycle_file(&config, &source, test_manifest(), VerificationDepth::Full).await;
+                let (at_source, recorded, unrecorded) = share_recycle_places(&share);
+                assert_eq!(unrecorded, 0, "{when:?} {nth}");
+                assert_eq!(
+                    usize::from(at_source) + recorded,
+                    1,
+                    "{when:?} {nth}: {recycled:?}"
+                );
+                if recycled.is_ok() {
+                    assert_eq!(recorded, 1, "{when:?} {nth}");
+                }
+                assert_share_recycle_neighbours(&share);
+            }
+        }
+    }
+
+    /// The same, for a file copied off a share into a bin on another volume.
+    #[tokio::test]
+    async fn recycling_off_a_share_by_copy_loses_no_file() {
+        let run = async |share: &TestShare, lose: Option<(u32, LostAnswer)>| {
+            let tmp = TempDir::new().unwrap();
+            let (_, source) = share_recycle_fixture(share);
+            let mut config = test_config(&tmp.path().join("bin"));
+            config.source_roots = vec![share.path("library")];
+            share.reset_calls();
+            if let Some((nth, when)) = lose {
+                share.lose_connection_at(nth, when);
+            }
+            let recycled =
+                recycle_file(&config, &source, test_manifest(), VerificationDepth::Full).await;
+            let at_source = share
+                .file_bytes("library/Fixture Movie/media.mkv")
+                .is_some();
+            let in_bin = std::fs::read_dir(tmp.path().join("bin"))
+                .map(|entries| {
+                    entries
+                        .filter_map(Result::ok)
+                        .filter(|entry| {
+                            std::fs::read(entry.path().join("media.mkv"))
+                                .is_ok_and(|bytes| bytes == b"library bytes")
+                                && entry.path().join("manifest.json").is_file()
+                        })
+                        .count()
+                })
+                .unwrap_or(0);
+            assert_share_recycle_neighbours(share);
+            assert!(at_source || in_bin == 1, "{lose:?}: {recycled:?}");
+            if recycled.is_ok() {
+                assert_eq!((at_source, in_bin), (false, 1), "{lose:?}");
+            }
+            recycled.is_ok()
+        };
+        let share = TestShare::mount();
+        assert!(run(&share, None).await);
+        let calls = u32::try_from(share.total_calls()).unwrap();
+        for nth in 1..=calls {
+            for when in [LostAnswer::BeforeItRan, LostAnswer::AfterItRan] {
+                run(&TestShare::mount(), Some((nth, when))).await;
+            }
+        }
+    }
+
+    /// An entry a lost answer left pending becomes visible once it is stale.
+    #[tokio::test]
+    async fn a_stale_pending_entry_on_a_share_is_committed_with_its_file() {
+        let share = TestShare::mount();
+        let mut manifest = committed_manifest(
+            SHARE_ENTRY_A,
+            (Utc::now() - chrono::Duration::hours(48)).to_rfc3339(),
+            "/data/movies/Fixture Movie (2000)/Fixture Movie.mkv",
+            None,
+            "file_deleted",
+        );
+        manifest.status = Some(RECYCLE_STATUS_PENDING.to_string());
+        share.put_file(
+            &format!("bin/{RECYCLE_ROOT_SENTINEL}"),
+            RECYCLE_MANIFEST_SCHEMA.as_bytes(),
+        );
+        share.put_file(
+            &format!("bin/{SHARE_ENTRY_A}/manifest.json"),
+            serde_json::to_string(&manifest).unwrap().as_bytes(),
+        );
+        share.put_file(&format!("bin/{SHARE_ENTRY_A}/media.mkv"), b"media");
+        let config = test_config(&share.path("bin"));
+        assert_eq!(reconcile_stale_pending_entries(&config).await.unwrap(), 1);
+        assert_share_entry(&share, "bin", SHARE_ENTRY_A);
+    }
+
+    #[test]
+    fn every_name_a_server_takes_for_the_manifest_counts_as_it() {
+        for name in [
+            "manifest.json",
+            "MANIFEST.JSON",
+            "Manifest.json. ",
+            "MANIFE~1.JSO",
+        ] {
+            assert!(may_name_the_manifest(Path::new(name)), "{name}");
+        }
+        for name in ["media.mkv", "manifest.mkv", "manifest.json.mkv"] {
+            assert!(!may_name_the_manifest(Path::new(name)), "{name}");
+        }
+    }
+
+    const SHARE_ENTRY_A: &str = "20310102_030405000_aaa111";
+    const SHARE_ENTRY_B: &str = "20310102_030405000_bbb111";
+
+    #[tokio::test]
+    async fn relocation_renames_entries_within_a_share() {
+        let share = TestShare::mount();
+        seed_share_bin(&share, "old-bin", &[SHARE_ENTRY_A, SHARE_ENTRY_B]);
+        share.reset_calls();
+
+        let plan = single_target_plan(&share.path("old-bin"), &share.path("new-bin"));
+        let report = relocate_plan(&plan, RelocationOps::default()).await;
+
+        assert_eq!(report.moved_count, 2, "{:?}", report.failures);
+        assert!(report.failures.is_empty(), "{:?}", report.failures);
+        for entry_id in [SHARE_ENTRY_A, SHARE_ENTRY_B] {
+            assert_share_entry(&share, "new-bin", entry_id);
+            assert!(
+                !share
+                    .names("old-bin")
+                    .unwrap()
+                    .contains(&entry_id.to_string())
+            );
+        }
+        assert_share_neighbours_survive(&share, "old-bin");
+        // One listing answers for the folder, its sentinel and every name.
+        assert_eq!(share.calls(ShareCall::List), 1);
+        assert_eq!(share.calls(ShareCall::RenameOntoFreeName), 2);
+        // Only the two entries' manifests are opened.
+        assert_eq!(share.calls(ShareCall::OpenToRead), 2);
+        assert_eq!(share.calls(ShareCall::RemoveFile), 0);
+        assert_eq!(share.calls(ShareCall::RemoveFolder), 0);
+    }
+
+    #[tokio::test]
+    async fn relocation_copies_an_entry_between_a_share_and_a_local_disk() {
+        let share = TestShare::mount();
+        let tmp = TempDir::new().unwrap();
+        let local_bin = tmp.path().join("bin");
+        seed_share_bin(&share, "old-bin", &[SHARE_ENTRY_A]);
+
+        let off = single_target_plan(&share.path("old-bin"), &local_bin);
+        let report = relocate_plan(&off, RelocationOps::default()).await;
+        assert_eq!(report.moved_count, 1, "{:?}", report.failures);
+        assert!(report.failures.is_empty(), "{:?}", report.failures);
+        assert_moved_entry(&local_bin, SHARE_ENTRY_A).await;
+        assert!(
+            !share
+                .names("old-bin")
+                .unwrap()
+                .contains(&SHARE_ENTRY_A.to_string())
+        );
+        assert_share_neighbours_survive(&share, "old-bin");
+
+        let onto = single_target_plan(&local_bin, &share.path("new-bin"));
+        let report = relocate_plan(&onto, RelocationOps::default()).await;
+        assert_eq!(report.moved_count, 1, "{:?}", report.failures);
+        assert!(report.failures.is_empty(), "{:?}", report.failures);
+        assert_share_entry(&share, "new-bin", SHARE_ENTRY_A);
+        assert!(!local_bin.join(SHARE_ENTRY_A).exists());
+        assert!(local_bin.join(RECYCLE_ROOT_SENTINEL).is_file());
+    }
+
+    #[tokio::test]
+    async fn relocation_reports_a_share_folder_it_could_not_list() {
+        let tmp = TempDir::new().unwrap();
+        for refusal in [CallRefusal::TimedOut, CallRefusal::AccessDenied] {
+            let share = TestShare::mount();
+            seed_share_bin(&share, "old-bin", &[SHARE_ENTRY_A]);
+            share.reset_calls();
+            share.refuse(ShareCall::List, Some(refusal));
+            let plan = single_target_plan(&share.path("old-bin"), &tmp.path().join("bin"));
+            let report = relocate_plan(&plan, RelocationOps::default()).await;
+            share.refuse(ShareCall::List, None);
+
+            assert_eq!(report.moved_count, 0);
+            assert_eq!(
+                causes(&report),
+                [RecycleRelocationCause::PreviousFolderUnread]
+            );
+            assert_nothing_moved_or_removed(&share);
+            assert_share_entry(&share, "old-bin", SHARE_ENTRY_A);
+        }
+    }
+
+    #[tokio::test]
+    async fn relocation_reports_a_share_that_is_not_connected() {
+        let tmp = TempDir::new().unwrap();
+        let gone = Path::new("/smb/fixture-absent.invalid/media/bin");
+        let report = relocate_plan(
+            &single_target_plan(gone, &tmp.path().join("bin")),
+            RelocationOps::default(),
+        )
+        .await;
+        assert_eq!(
+            causes(&report),
+            [RecycleRelocationCause::PreviousFolderUnread]
+        );
+
+        // As the new location it takes nothing, and is not made locally.
+        let old_bin = tmp.path().join("old-bin");
+        seed_relocation_bin(&old_bin, SHARE_ENTRY_A).await;
+        let before = tree_snapshot(&old_bin);
+        let report = relocate_plan(
+            &single_target_plan(&old_bin, gone),
+            RelocationOps::default(),
+        )
+        .await;
+        assert_eq!(report.moved_count, 0);
+        assert_eq!(causes(&report), [RecycleRelocationCause::TargetNotPrepared]);
+        assert_eq!(tree_snapshot(&old_bin), before);
+        assert!(!Path::new("/smb/fixture-absent.invalid").exists());
+    }
+
+    #[tokio::test]
+    async fn relocation_finds_nothing_in_a_share_folder_that_is_absent_or_not_ours() {
+        let share = TestShare::mount();
+        let tmp = TempDir::new().unwrap();
+        share.put_file("plain/20310102_030405000_aaa111/media.mkv", b"media");
+        for from in ["absent", "plain"] {
+            let plan = single_target_plan(&share.path(from), &tmp.path().join("bin"));
+            let report = relocate_plan(&plan, RelocationOps::default()).await;
+            assert!(report.is_empty(), "{from}: {:?}", report.failures);
+        }
+        assert_nothing_moved_or_removed(&share);
+    }
+
+    #[tokio::test]
+    async fn relocation_stops_at_a_share_entry_it_could_not_read() {
+        let share = TestShare::mount();
+        let tmp = TempDir::new().unwrap();
+        seed_share_bin(&share, "old-bin", &[SHARE_ENTRY_A, SHARE_ENTRY_B]);
+        share.reset_calls();
+        share.refuse(ShareCall::OpenToRead, Some(CallRefusal::TimedOut));
+        let plan = single_target_plan(&share.path("old-bin"), &tmp.path().join("bin"));
+        let report = relocate_plan(&plan, RelocationOps::default()).await;
+        share.refuse(ShareCall::OpenToRead, None);
+
+        assert_eq!(report.moved_count, 0);
+        assert_eq!(
+            causes(&report),
+            [
+                RecycleRelocationCause::EntryUnread,
+                RecycleRelocationCause::NotAttempted
+            ]
+        );
+        assert_eq!(report.failures[0].entry_id, SHARE_ENTRY_A);
+        assert_nothing_moved_or_removed(&share);
+        for entry_id in [SHARE_ENTRY_A, SHARE_ENTRY_B] {
+            assert_share_entry(&share, "old-bin", entry_id);
+        }
+        assert_share_neighbours_survive(&share, "old-bin");
+    }
+
+    #[tokio::test]
+    async fn relocation_stops_when_a_share_refuses_a_move() {
+        for refusal in [CallRefusal::AccessDenied, CallRefusal::TimedOut] {
+            let share = TestShare::mount();
+            seed_share_bin(&share, "old-bin", &[SHARE_ENTRY_A, SHARE_ENTRY_B]);
+            share.reset_calls();
+            share.refuse(ShareCall::RenameOntoFreeName, Some(refusal));
+            let plan = single_target_plan(&share.path("old-bin"), &share.path("new-bin"));
+            let report = relocate_plan(&plan, RelocationOps::default()).await;
+            share.refuse(ShareCall::RenameOntoFreeName, None);
+
+            assert_eq!(report.moved_count, 0);
+            assert_eq!(
+                causes(&report),
+                [
+                    RecycleRelocationCause::NotMoved,
+                    RecycleRelocationCause::NotAttempted
+                ]
+            );
+            assert_eq!(share.calls(ShareCall::RenameOntoFreeName), 1);
+            assert_eq!(share.calls(ShareCall::RemoveFile), 0);
+            assert_eq!(share.calls(ShareCall::RemoveFolder), 0);
+            for entry_id in [SHARE_ENTRY_A, SHARE_ENTRY_B] {
+                assert_share_entry(&share, "old-bin", entry_id);
+            }
+        }
+    }
+
+    /// Wherever the connection is lost, the entry is whole at one place, is
+    /// counted only when it is at the new one, and nothing is removed.
+    #[tokio::test]
+    async fn relocation_loses_no_entry_whichever_answer_a_share_loses() {
+        let share = TestShare::mount();
+        // The new bin is there already, so every removal counted is of an entry.
+        let seed = |old_bin: &str, new_bin: &str| {
+            seed_share_bin(&share, old_bin, &[SHARE_ENTRY_A]);
+            share.put_file(
+                &format!("{new_bin}/{RECYCLE_ROOT_SENTINEL}"),
+                RECYCLE_MANIFEST_SCHEMA.as_bytes(),
+            );
+        };
+        seed("old-clean", "new-clean");
+        share.reset_calls();
+        let plan = single_target_plan(&share.path("old-clean"), &share.path("new-clean"));
+        let report = relocate_plan(&plan, RelocationOps::default()).await;
+        assert_eq!(report.moved_count, 1, "{:?}", report.failures);
+        let calls = u32::try_from(share.total_calls()).unwrap();
+        assert!(calls > 0);
+
+        for nth in 1..=calls {
+            for (name, when) in [
+                ("before", LostAnswer::BeforeItRan),
+                ("after", LostAnswer::AfterItRan),
+            ] {
+                let (old_bin, new_bin) = (format!("old-{name}-{nth}"), format!("new-{name}-{nth}"));
+                seed(&old_bin, &new_bin);
+                share.reset_calls();
+                share.lose_connection_at(nth, when);
+                let plan = single_target_plan(&share.path(&old_bin), &share.path(&new_bin));
+                let report = relocate_plan(&plan, RelocationOps::default()).await;
+
+                let holds = |bin: &str| {
+                    share
+                        .file_bytes(&format!("{bin}/{SHARE_ENTRY_A}/manifest.json"))
+                        .is_some()
+                };
+                let at_new = holds(&new_bin);
+                assert_ne!(holds(&old_bin), at_new, "{name} {nth}");
+                assert_share_entry(
+                    &share,
+                    if at_new { &new_bin } else { &old_bin },
+                    SHARE_ENTRY_A,
+                );
+                if report.moved_count == 1 {
+                    assert!(at_new, "{name} {nth}");
+                } else {
+                    assert!(!report.failures.is_empty(), "{name} {nth}");
+                }
+                assert_eq!(share.calls(ShareCall::RemoveFile), 0, "{name} {nth}");
+                assert_eq!(share.calls(ShareCall::RemoveFolder), 0, "{name} {nth}");
+                assert_share_neighbours_survive(&share, &old_bin);
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn relocation_keeps_the_previous_copy_when_a_share_does_not_take_the_new_one() {
+        let tmp = TempDir::new().unwrap();
+        let old_bin = tmp.path().join("old-bin");
+        seed_relocation_bin(&old_bin, SHARE_ENTRY_A).await;
+        seed_relocation_bin(&old_bin, SHARE_ENTRY_B).await;
+        let before = tree_snapshot(&old_bin);
+
+        for call in [ShareCall::StartFile, ShareCall::WriteBytes] {
+            let share = TestShare::mount();
+            share.put_file("new-bin/neighbour/file.bin", b"keep");
+            // The new bin is there already, so what is refused is the entry's copy.
+            share.put_file(
+                &format!("new-bin/{RECYCLE_ROOT_SENTINEL}"),
+                RECYCLE_MANIFEST_SCHEMA.as_bytes(),
+            );
+            share.refuse(call, Some(CallRefusal::NoRoom));
+            let plan = single_target_plan(&old_bin, &share.path("new-bin"));
+            let report = relocate_plan(&plan, RelocationOps::default()).await;
+            share.refuse(call, None);
+
+            assert_eq!(report.moved_count, 0, "{call:?}");
+            assert_eq!(
+                causes(&report),
+                [
+                    RecycleRelocationCause::CopyFailed,
+                    RecycleRelocationCause::NotAttempted
+                ],
+                "{call:?}: {:?}",
+                report.failures
+            );
+            assert_eq!(tree_snapshot(&old_bin), before, "{call:?}");
+            assert!(
+                !share
+                    .names("new-bin")
+                    .unwrap()
+                    .contains(&SHARE_ENTRY_A.to_string())
+            );
+            assert_eq!(
+                share.file_bytes("new-bin/neighbour/file.bin").as_deref(),
+                Some(b"keep".as_slice())
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn relocation_reports_a_previous_copy_a_share_would_not_remove() {
+        let share = TestShare::mount();
+        let tmp = TempDir::new().unwrap();
+        let new_bin = tmp.path().join("bin");
+        seed_share_bin(&share, "old-bin", &[SHARE_ENTRY_A, SHARE_ENTRY_B]);
+        share.refuse(ShareCall::RemoveFile, Some(CallRefusal::AccessDenied));
+        let plan = single_target_plan(&share.path("old-bin"), &new_bin);
+        let report = relocate_plan(&plan, RelocationOps::default()).await;
+        share.refuse(ShareCall::RemoveFile, None);
+
+        assert_eq!(report.moved_count, 1);
+        assert_eq!(
+            causes(&report),
+            [
+                RecycleRelocationCause::LeftoversKept,
+                RecycleRelocationCause::NotAttempted
+            ]
+        );
+        assert_moved_entry(&new_bin, SHARE_ENTRY_A).await;
+        assert_share_entry(&share, "old-bin", SHARE_ENTRY_B);
+        assert_share_neighbours_survive(&share, "old-bin");
+    }
+
+    #[tokio::test]
+    async fn relocation_never_overwrites_an_entry_on_a_share() {
+        for ops in [RelocationOps::default(), copy_only_ops()] {
+            let share = TestShare::mount();
+            seed_share_bin(&share, "old-bin", &[SHARE_ENTRY_A]);
+            share.put_file(&format!("new-bin/{SHARE_ENTRY_A}/occupant.bin"), b"here");
+            let plan = single_target_plan(&share.path("old-bin"), &share.path("new-bin"));
+            let report = relocate_plan(&plan, ops).await;
+
+            assert_eq!(report.moved_count, 0);
+            assert_eq!(
+                causes(&report),
+                [RecycleRelocationCause::DestinationOccupied]
+            );
+            assert_share_entry(&share, "old-bin", SHARE_ENTRY_A);
+            assert_eq!(
+                share.names(&format!("new-bin/{SHARE_ENTRY_A}")),
+                Some(vec!["occupant.bin".to_string()])
+            );
+        }
+    }
+
     #[tokio::test]
     async fn relocation_reports_and_keeps_uncommitted_entries() {
         let tmp = TempDir::new().unwrap();
@@ -7483,7 +9044,7 @@ mod tests {
             let bytes = tokio::fs::read(&path)
                 .await
                 .map_err(|e| AppError::Repository(e.to_string()))?;
-            serde_json::from_slice(&bytes)
+            scryer_codec::json::from_slice(&bytes)
                 .map(Some)
                 .map_err(|e| AppError::Repository(e.to_string()))
         }

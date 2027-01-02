@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Lock } from "lucide-react";
 import { Checkbox as CheckboxPrimitive } from "radix-ui";
 
 import { useTranslate } from "@/lib/context/translate-context";
@@ -7,6 +8,7 @@ import { useFacets } from "@/lib/facets/use-facets";
 import { facetStyle } from "@/lib/facets/style";
 import {
   facetSelectOptions,
+  hasUnknownFacet,
   isFacetSelected,
   toggleFacetValue,
 } from "@/lib/facets/selection";
@@ -14,7 +16,7 @@ import { selectorId } from "@/lib/utils/dom-ids";
 import { cn } from "@/lib/utils";
 
 const CHIP_CLASS =
-  "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium leading-none transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)] disabled:cursor-not-allowed disabled:opacity-50";
+  "touch-target inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium leading-none transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)] disabled:cursor-not-allowed disabled:opacity-50";
 
 const UNCHECKED_CHIP_CLASS =
   "border-[var(--scry-border3)] bg-[var(--scry-inset)] text-[var(--scry-muted2)] hover:border-[var(--scry-border2)] hover:text-[var(--scry-ink2)]";
@@ -33,6 +35,12 @@ type FacetSelectProps<T extends string> = {
   onChange: (next: T[]) => void;
   /** Prefix for each chip's selector id, e.g. "settings-rule-facet". */
   idPrefix: string;
+  /**
+   * Values that cannot be switched now, and why. A press is still reported
+   * through `onChange`, so the caller can say the reason where a pointer shows
+   * no tooltip.
+   */
+  locked?: { values: readonly T[]; reason: string };
   disabled?: boolean;
   className?: string;
 };
@@ -42,6 +50,7 @@ export function FacetSelect<T extends string>({
   selected,
   onChange,
   idPrefix,
+  locked,
   disabled,
   className,
 }: FacetSelectProps<T>) {
@@ -61,17 +70,21 @@ export function FacetSelect<T extends string>({
         const Icon = facet.icon;
         const checked = isFacetSelected(selected, value);
         const style = facetStyle(facet.id);
+        const isLocked = locked?.values.includes(value) ?? false;
         return (
           <CheckboxPrimitive.Root
             key={value}
             id={selectorId(idPrefix, value)}
             checked={checked}
             disabled={disabled}
+            aria-disabled={isLocked || undefined}
+            title={isLocked ? locked?.reason : undefined}
             onCheckedChange={(next) =>
               onChange(toggleFacetValue(selected, value, next === true))
             }
             className={cn(
               CHIP_CLASS,
+              isLocked && "cursor-not-allowed",
               checked
                 ? "shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
                 : UNCHECKED_CHIP_CLASS,
@@ -92,6 +105,9 @@ export function FacetSelect<T extends string>({
               aria-hidden
             />
             {t(facet.navLabelKey)}
+            {isLocked ? (
+              <Lock className="size-3 shrink-0 opacity-80" aria-hidden />
+            ) : null}
           </CheckboxPrimitive.Root>
         );
       })}
@@ -196,8 +212,12 @@ type FacetTagsProps = {
 export function FacetTags({ values, emptyLabel, className }: FacetTagsProps) {
   const t = useTranslate();
   const options = React.useMemo(() => facetSelectOptions(values), [values]);
+  // A row limited to a facet this build does not know is still limited, so it
+  // must not read as applying to everything.
+  const hasUnknown = hasUnknownFacet(values);
+  const unknownStyle = facetStyle(null);
 
-  if (options.length === 0) {
+  if (options.length === 0 && !hasUnknown) {
     return (
       <span
         className={cn(
@@ -234,6 +254,18 @@ export function FacetTags({ values, emptyLabel, className }: FacetTagsProps) {
           </span>
         );
       })}
+      {hasUnknown ? (
+        <span
+          className="inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium leading-5"
+          style={{
+            background: unknownStyle.bg,
+            borderColor: unknownStyle.border,
+            color: unknownStyle.text,
+          }}
+        >
+          {t("label.unknown")}
+        </span>
+      ) : null}
     </div>
   );
 }

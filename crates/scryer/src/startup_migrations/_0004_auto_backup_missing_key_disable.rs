@@ -15,10 +15,10 @@ fn parse_bootstrap_bool_token(raw: &str) -> Option<bool> {
 }
 
 fn parse_bootstrap_bool(value_json: &str) -> Option<bool> {
-    serde_json::from_str::<bool>(value_json)
+    scryer_codec::json::from_str::<bool>(value_json)
         .ok()
         .or_else(|| {
-            serde_json::from_str::<String>(value_json)
+            scryer_codec::json::from_str::<String>(value_json)
                 .ok()
                 .as_deref()
                 .and_then(parse_bootstrap_bool_token)
@@ -27,10 +27,10 @@ fn parse_bootstrap_bool(value_json: &str) -> Option<bool> {
 }
 
 fn parse_bootstrap_string(value_json: &str) -> Option<String> {
-    serde_json::from_str::<Option<String>>(value_json)
+    scryer_codec::json::from_str::<Option<String>>(value_json)
         .ok()
         .flatten()
-        .or_else(|| serde_json::from_str::<String>(value_json).ok())
+        .or_else(|| scryer_codec::json::from_str::<String>(value_json).ok())
 }
 
 async fn read_bootstrap_system_bool(

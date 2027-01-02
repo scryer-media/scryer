@@ -16,6 +16,9 @@ mod extended_media_tests;
 #[path = "import/multi_profile_tests.rs"]
 mod multi_profile_tests;
 
+#[path = "import/reported_source_tests.rs"]
+mod reported_source_tests;
+
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
@@ -122,6 +125,8 @@ fn scryer_completed(
     facet_id: &str,
 ) -> CompletedDownload {
     CompletedDownload {
+        output_share: None,
+        dest_dir_origin: scryer_domain::DestDirOrigin::Client,
         client_job_protocol: None,
         subtitle_paths: Vec::new(),
         client_type: "nzbget".to_string(),
@@ -288,6 +293,8 @@ async fn configure_default_library_root(
 async fn add_movie_title(ctx: &TestContext, id: &str, name: &str, media_root: &str) -> Title {
     let root_folder_id = configure_default_library_root(ctx, MediaFacet::Movie, media_root).await;
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: id.to_string(),
         name: name.to_string(),
         facet: MediaFacet::Movie,
@@ -354,6 +361,8 @@ async fn add_series_title_with_runtime(
 ) -> Title {
     let root_folder_id = configure_default_library_root(ctx, MediaFacet::Series, media_root).await;
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: id.to_string(),
         name: name.to_string(),
         facet: MediaFacet::Series,
@@ -438,6 +447,7 @@ async fn set_folder_template(ctx: &TestContext, facet: MediaFacet, template: &st
                 nfo_write_on_import: None,
                 plexmatch_write_on_import: None,
                 import_mode: None,
+                after_file_delete: None,
                 set_permissions_linux: None,
                 file_chmod: None,
                 folder_chmod: None,
@@ -913,6 +923,8 @@ async fn import_returns_unmatched_when_title_not_found() {
     .expect("write");
 
     let completed = CompletedDownload {
+        output_share: None,
+        dest_dir_origin: scryer_domain::DestDirOrigin::Client,
         client_job_protocol: None,
         subtitle_paths: Vec::new(),
         client_type: "nzbget".to_string(),
@@ -1029,7 +1041,10 @@ async fn import_movie_ogm_from_direct_file_persists_native_analysis() {
         .await
         .expect("list imported OGM movie");
     assert_eq!(media_files.len(), 1);
-    assert_eq!(media_files[0].scan_status, "scanned");
+    assert_eq!(
+        media_files[0].scan_status,
+        scryer_application::MediaFileScanStatus::Scanned
+    );
     assert_eq!(media_files[0].container_format.as_deref(), Some("ogm"));
     assert_eq!(
         media_files[0].video_codec,
@@ -1090,7 +1105,10 @@ async fn import_series_ogm_from_directory_links_episode_with_native_analysis() {
         media_files[0].episode_id.as_deref(),
         Some(episode.id.as_str())
     );
-    assert_eq!(media_files[0].scan_status, "scanned");
+    assert_eq!(
+        media_files[0].scan_status,
+        scryer_application::MediaFileScanStatus::Scanned
+    );
     assert_eq!(media_files[0].container_format.as_deref(), Some("ogm"));
     assert_eq!(
         media_files[0].video_codec,
@@ -1232,7 +1250,10 @@ async fn import_movie_strm_file_is_treated_as_video_artifact() {
         .await
         .expect("list media files");
     assert_eq!(media_files.len(), 1);
-    assert_eq!(media_files[0].scan_status, "scanned");
+    assert_eq!(
+        media_files[0].scan_status,
+        scryer_application::MediaFileScanStatus::Scanned
+    );
     assert_eq!(media_files[0].container_format.as_deref(), Some("strm"));
     assert_eq!(media_files[0].video_height, Some(1080));
     assert_eq!(media_files[0].video_width, Some(1920));
@@ -1381,6 +1402,8 @@ async fn import_movie_decypharr_symlink_release_folder_succeeds() {
     .await;
 
     let completed = CompletedDownload {
+        output_share: None,
+        dest_dir_origin: scryer_domain::DestDirOrigin::Client,
         client_job_protocol: None,
         subtitle_paths: Vec::new(),
         client_type: "qbittorrent".to_string(),
@@ -1474,6 +1497,8 @@ async fn import_movie_decypharr_symlink_release_folder_uses_remote_path_mapping(
     .await;
 
     let completed = CompletedDownload {
+        output_share: None,
+        dest_dir_origin: scryer_domain::DestDirOrigin::Client,
         client_job_protocol: None,
         subtitle_paths: Vec::new(),
         client_type: "qbittorrent".to_string(),
@@ -2481,7 +2506,10 @@ async fn manual_import_series_persists_media_analysis_and_acquisition_score() {
     assert_eq!(media_files.len(), 1);
     let imported = &media_files[0];
     assert_eq!(imported.episode_id.as_deref(), Some(episode.id.as_str()));
-    assert_eq!(imported.scan_status, "scanned");
+    assert_eq!(
+        imported.scan_status,
+        scryer_application::MediaFileScanStatus::Scanned
+    );
     assert!(imported.acquisition_score.is_some());
     assert!(imported.duration_seconds.is_some());
     assert!(imported.video_codec.is_some());
@@ -3065,6 +3093,7 @@ fn tracked_movie_download(
         client_id: completed.client_id.clone(),
         client_type: completed.client_type.clone(),
         client_item: scryer_domain::DownloadQueueItem {
+            post_processing_stage: None,
             supports_pause: true,
             supports_resume: true,
             client_job_protocol: None,
@@ -3086,6 +3115,7 @@ fn tracked_movie_download(
             import_transfer_started_at: None,
             import_transfer_updated_at: None,
             size_bytes: None,
+            downloaded_bytes: None,
             remaining_seconds: None,
             queued_at: None,
             last_updated_at: None,
@@ -3109,13 +3139,14 @@ fn tracked_movie_download(
             tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
+            attention_source_fault: None,
         },
         completed_source: Some(completed.clone()),
         state: scryer_domain::TrackedDownloadState::ImportBlocked,
         status: scryer_domain::TrackedDownloadStatus::Ok,
         status_messages: vec![],
         title_id: Some(title_id.to_string()),
-        facet: Some("movie".to_string()),
+        facet: scryer_application::RecordedFacet::Known(scryer_domain::MediaFacet::Movie),
         source_title: None,
         indexer: None,
         job_protocol: scryer_application::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -3988,6 +4019,8 @@ async fn a_titleless_obfuscated_download_matches_and_imports_on_its_recovered_na
     .await;
     let episode = seed_short_form_series_episode(&ctx, &title).await;
     let completed = CompletedDownload {
+        output_share: None,
+        dest_dir_origin: scryer_domain::DestDirOrigin::Client,
         client_job_protocol: None,
         subtitle_paths: Vec::new(),
         client_type: "sabnzbd".to_string(),

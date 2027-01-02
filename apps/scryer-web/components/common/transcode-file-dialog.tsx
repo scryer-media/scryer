@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Link } from "react-router";
 import { useClient } from "urql";
 import { Repeat2 } from "lucide-react";
 import { LoadingMark } from "@/components/common/loading-mark";
@@ -24,6 +25,7 @@ import {
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
+import { buildTranscodingPath } from "@/lib/utils/routing";
 import {
   queueTranscodeJobMutation,
   transcodeFileProfilesQuery,
@@ -99,7 +101,7 @@ export function OriginalReplacedBadge({
 }
 
 /** Picks the profile and queues the job; the profiles are read when it opens. */
-function TranscodeFileDialog({
+export function TranscodeFileDialog({
   id,
   mediaFileId,
   onOpenChange,
@@ -136,7 +138,7 @@ function TranscodeFileDialog({
           { level: "ERROR" },
         );
       }
-      // Remux applies to Blu-ray discs only, never to a library file.
+      // Remux applies to discs only, never to a library file.
       const loaded = (data?.transcodeProfiles ?? []).filter(
         (profile) => profile.kind !== "REMUX",
       );
@@ -194,7 +196,14 @@ function TranscodeFileDialog({
             id={selectorId(id, "no-profiles")}
             className="text-sm text-muted-foreground"
           >
-            {t("transcoding.qualityProfile.noProfiles")}
+            {t("transcoding.qualityProfile.noProfiles")}{" "}
+            <Link
+              id={selectorId(id, "create-profile")}
+              to={buildTranscodingPath("profiles")}
+              className="touch-target font-medium text-[var(--scry-accent-text,inherit)] underline-offset-4 hover:underline"
+            >
+              {t("transcoding.qualityProfile.createProfile")}
+            </Link>
           </p>
         ) : (
           <div className="space-y-1.5">

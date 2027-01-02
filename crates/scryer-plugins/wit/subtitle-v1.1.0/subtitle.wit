@@ -50,8 +50,7 @@ package scryer:subtitle@1.1.0;
 /// (`wasmtime_wasi::p2::add_to_linker_async`), so a guest sees clocks, random,
 /// and its captured stdio through `wasi:*` without those imports appearing in
 /// this world. Subtitle providers receive no filesystem preopens for catalog
-/// operations; a generator invocation is preopened its read-only input root
-/// exactly as the legacy runtime preopened it.
+/// operations; a generator invocation is preopened its read-only input root.
 world subtitle-provider {
   import scryer:host/services@1.0.0;
   import scryer:runtime/host@1.0.0;

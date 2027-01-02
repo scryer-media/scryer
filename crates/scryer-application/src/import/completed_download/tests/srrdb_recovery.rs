@@ -331,7 +331,7 @@ async fn run_recovery_import_with_submissions(
     td.client_item.client_type = client_type.to_string();
     td.id = format!("{client_type}:obfuscated download");
     td.state = TrackedDownloadState::ImportPending;
-    td.facet = None;
+    td.facet = crate::RecordedFacet::Missing;
     td.client_item.facet = None;
     // A titleless download: nothing bound this to a title, so import has to
     // work out the target from the files themselves.

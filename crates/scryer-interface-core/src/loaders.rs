@@ -18,22 +18,21 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::Duration;
 
-use async_graphql::dataloader::{DataLoader, Loader};
-use async_graphql::runtime::{TokioSpawner, TokioTimer};
+use graphql_turbo::dataloader::{DataLoader, Loader, in_order};
+use graphql_turbo::runtime::{TokioSpawner, TokioTimer};
 use scryer_application::{
     AcquisitionScopeState, AppUseCase, CollectionEpisodeProgressSummary,
     CollectionMediaSizeSummary, EpisodeMediaAvailability, EpisodeMediaSizeSummary,
-    LibraryAudioLanguageDefaults, PrimaryCollectionSummary, RequestQualityProfileSettings,
-    TitleEpisodeProgressSummary, TitleMediaFile, TitleMediaSizeSummary, TitleMovieMediaSummary,
-    TitleQualitySummary, TitleRatingSummary,
+    LibraryAudioLanguageDefaults, MediaServerPlaybackLink, PrimaryCollectionSummary,
+    RequestQualityProfileSettings, TitleEpisodeProgressSummary, TitleMediaFile,
+    TitleMediaSizeSummary, TitleMovieMediaSummary, TitleQualitySummary, TitleRatingSummary,
 };
 use scryer_domain::{Collection, Episode, Library, SeriesMovieLink, Title, User};
 
 use crate::to_gql_error;
 
-type GqlError = async_graphql::Error;
+type GqlError = graphql_turbo::Error;
 
 /// Shared per-request context captured by every loader.
 struct LoaderCtx {
@@ -70,9 +69,6 @@ fn per_library_outcomes<T>(
         .collect()
 }
 
-/// Coalescing window for batching key lookups within one request.
-const LOAD_DELAY: Duration = Duration::from_millis(1);
-
 macro_rules! loader {
     ($name:ident, $key:ty, $value:ty, |$ctx:ident, $keys:ident| $body:expr) => {
         pub struct $name(Arc<LoaderCtx>);
@@ -81,12 +77,10 @@ macro_rules! loader {
             type Value = $value;
             type Error = GqlError;
 
-            async fn load(
-                &self,
-                $keys: &[$key],
-            ) -> Result<HashMap<$key, Self::Value>, Self::Error> {
+            async fn load(&self, $keys: &[$key]) -> Result<Vec<Option<Self::Value>>, Self::Error> {
                 let $ctx = &*self.0;
-                $body
+                let values: Result<HashMap<$key, Self::Value>, Self::Error> = async { $body }.await;
+                Ok(in_order($keys, values?))
             }
         }
     };
@@ -221,6 +215,20 @@ loader!(EpisodeLoader, String, Episode, |ctx, keys| {
         .map_err(to_gql_error)?;
     Ok(by_id(episodes, |e| e.id.clone()))
 });
+
+// An episode the actor can view always has an entry, empty when no linked
+// server holds it. A missing key is an episode that is gone or not visible.
+loader!(
+    EpisodePlaybackLinksLoader,
+    String,
+    Vec<MediaServerPlaybackLink>,
+    |ctx, keys| {
+        ctx.app
+            .media_server_playback_links_for_episodes(&ctx.actor, keys)
+            .await
+            .map_err(to_gql_error)
+    }
+);
 
 loader!(
     MediaFilesForTitleLoader,
@@ -389,6 +397,26 @@ loader!(
         });
         summaries.retain(|key, _| keys.contains(key));
         Ok(summaries)
+    }
+);
+
+loader!(
+    CollectionPosterUrlLoader,
+    (String, String),
+    String,
+    |ctx, keys| {
+        let title_ids = dedup_first(keys);
+        let posters = ctx
+            .app
+            .list_collection_poster_urls(&ctx.actor, &title_ids)
+            .await
+            .map_err(to_gql_error)?;
+        let wanted: std::collections::HashSet<&(String, String)> = keys.iter().collect();
+        Ok(posters
+            .into_iter()
+            .map(|poster| ((poster.title_id, poster.collection_id), poster.poster_url))
+            .filter(|(key, _)| wanted.contains(key))
+            .collect::<HashMap<_, _>>())
     }
 );
 
@@ -664,6 +692,55 @@ loader!(
     }
 );
 
+// One read of the permissions stored on every user a query lists. The field
+// that listed the users already decided the actor may see them.
+loader!(
+    UserOwnAuthorizationLoader,
+    String,
+    scryer_domain::PermissionSet,
+    |ctx, keys| {
+        Ok(ctx
+            .app
+            .user_permission_sets(keys)
+            .await
+            .map_err(to_gql_error)?
+            .into_iter()
+            .map(|(user_id, sets)| (user_id, sets.own))
+            .collect())
+    }
+);
+
+// One membership read for every user a query lists. The field that listed
+// the users already decided the actor may see them.
+loader!(
+    UserGroupMembershipsLoader,
+    String,
+    Vec<scryer_application::UserGroupMembership>,
+    |ctx, keys| {
+        ctx.app
+            .permission_group_memberships_for_users(keys)
+            .await
+            .map_err(to_gql_error)
+    }
+);
+
+// One read of every group the listed users' memberships name. The field
+// that listed the users already decided the actor may see them.
+loader!(
+    PermissionGroupLoader,
+    String,
+    scryer_domain::PermissionGroup,
+    |ctx, keys| {
+        Ok(by_id(
+            ctx.app
+                .permission_groups_by_ids(keys)
+                .await
+                .map_err(to_gql_error)?,
+            |group| group.id.clone(),
+        ))
+    }
+);
+
 // Keyed by queue item: one import listing covers every row of the queue.
 loader!(
     HeldSourcesOfferLoader,
@@ -696,6 +773,23 @@ loader!(
     }
 );
 
+loader!(
+    TranscodeWorkerScheduleLoader,
+    String,
+    scryer_application::transcoding::worker_schedule::WorkerScheduleState,
+    |ctx, keys| {
+        let schedules = ctx
+            .app
+            .transcode_worker_schedules()
+            .await
+            .map_err(to_gql_error)?;
+        Ok(keys
+            .iter()
+            .map(|worker_id| (worker_id.clone(), schedules.of(worker_id)))
+            .collect())
+    }
+);
+
 /// Everything a request needs to resolve relationships with batched reads.
 ///
 /// Build once per HTTP request; never store beyond it.
@@ -710,6 +804,7 @@ pub struct RequestLoaders {
     pub library_full_hash_backfill: DataLoader<LibraryFullHashBackfillLoader>,
     pub collection: DataLoader<CollectionLoader>,
     pub episode: DataLoader<EpisodeLoader>,
+    pub episode_playback_links: DataLoader<EpisodePlaybackLinksLoader>,
     pub media_files_for_title: DataLoader<MediaFilesForTitleLoader>,
     pub collections_for_title: DataLoader<CollectionsForTitleLoader>,
     pub episodes_for_collection: DataLoader<EpisodesForCollectionLoader>,
@@ -723,6 +818,7 @@ pub struct RequestLoaders {
     pub primary_collection_summary: DataLoader<PrimaryCollectionSummaryLoader>,
     pub media_size_summary: DataLoader<MediaSizeSummaryLoader>,
     pub collection_media_size_summary: DataLoader<CollectionMediaSizeSummaryLoader>,
+    pub collection_poster_url: DataLoader<CollectionPosterUrlLoader>,
     pub episode_media_size_summary: DataLoader<EpisodeMediaSizeSummaryLoader>,
     pub quality_summary: DataLoader<QualitySummaryLoader>,
     pub effective_quality_summary: DataLoader<EffectiveQualitySummaryLoader>,
@@ -740,7 +836,11 @@ pub struct RequestLoaders {
     pub episode_media_files: DataLoader<EpisodeMediaFilesLoader>,
     pub held_sources_offer: DataLoader<HeldSourcesOfferLoader>,
     pub linked_media_servers: DataLoader<LinkedMediaServersLoader>,
+    pub user_own_authorization: DataLoader<UserOwnAuthorizationLoader>,
+    pub user_group_memberships: DataLoader<UserGroupMembershipsLoader>,
+    pub permission_groups: DataLoader<PermissionGroupLoader>,
     pub title_quality_profiles: DataLoader<TitleQualityProfilesLoader>,
+    pub transcode_worker_schedule: DataLoader<TranscodeWorkerScheduleLoader>,
 }
 
 impl RequestLoaders {
@@ -757,7 +857,6 @@ impl RequestLoaders {
                     TokioSpawner::current(),
                     TokioTimer::default(),
                 )
-                .delay(LOAD_DELAY)
             };
         }
         Arc::new(Self {
@@ -771,6 +870,7 @@ impl RequestLoaders {
             library_full_hash_backfill: dl!(LibraryFullHashBackfillLoader),
             collection: dl!(CollectionLoader),
             episode: dl!(EpisodeLoader),
+            episode_playback_links: dl!(EpisodePlaybackLinksLoader),
             media_files_for_title: dl!(MediaFilesForTitleLoader),
             collections_for_title: dl!(CollectionsForTitleLoader),
             episodes_for_collection: dl!(EpisodesForCollectionLoader),
@@ -784,6 +884,7 @@ impl RequestLoaders {
             primary_collection_summary: dl!(PrimaryCollectionSummaryLoader),
             media_size_summary: dl!(MediaSizeSummaryLoader),
             collection_media_size_summary: dl!(CollectionMediaSizeSummaryLoader),
+            collection_poster_url: dl!(CollectionPosterUrlLoader),
             episode_media_size_summary: dl!(EpisodeMediaSizeSummaryLoader),
             quality_summary: dl!(QualitySummaryLoader),
             effective_quality_summary: dl!(EffectiveQualitySummaryLoader),
@@ -801,7 +902,11 @@ impl RequestLoaders {
             episode_media_files: dl!(EpisodeMediaFilesLoader),
             held_sources_offer: dl!(HeldSourcesOfferLoader),
             linked_media_servers: dl!(LinkedMediaServersLoader),
+            user_own_authorization: dl!(UserOwnAuthorizationLoader),
+            user_group_memberships: dl!(UserGroupMembershipsLoader),
+            permission_groups: dl!(PermissionGroupLoader),
             title_quality_profiles: dl!(TitleQualityProfilesLoader),
+            transcode_worker_schedule: dl!(TranscodeWorkerScheduleLoader),
         })
     }
 }
@@ -811,7 +916,7 @@ impl RequestLoaders {
 /// `None` on the WebSocket/subscription path (and any other path that does
 /// not inject loaders) — callers must fall back to direct application calls.
 pub fn loaders_from_ctx<'a>(
-    ctx: &'a async_graphql::Context<'_>,
+    ctx: &'a graphql_turbo::Context<'_>,
 ) -> Option<&'a Arc<RequestLoaders>> {
     ctx.data_opt::<Arc<RequestLoaders>>()
 }

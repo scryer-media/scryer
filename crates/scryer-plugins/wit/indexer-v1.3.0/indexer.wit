@@ -1,0 +1,320 @@
+package scryer:indexer@1.3.0;
+
+/// Where the rows of a search go.
+///
+/// Up to 1.2 the rows are the `results` list of a `PluginSearchResponse`, inside
+/// the JSON of a reply or a strategy event. Here they cross one at a time as
+/// typed records, so neither side ever holds them as one document.
+///
+/// The rule: wherever a 1.2 plugin put rows in the `results` of a
+/// `PluginSearchResponse`, a 1.3 plugin leaves that list empty in the JSON and
+/// writes the same rows, in the same order, to a stream it handed to
+/// `accept-rows`. There are three such places:
+///
+/// - the reply of `search`;
+/// - each strategy event of `search-plan`, passed to `emit-strategy-event`;
+/// - the partial results in the details of an error, in either of the two.
+///
+/// Everything else in the JSON is unchanged: the cursor, the API counters, the
+/// error and the plan summary.
+///
+/// In order, for one reply or event:
+///
+/// 1. The plugin calls `accept-rows` once, with the read end of a new stream. A
+///    reply or event without rows makes no call.
+/// 2. It writes the rows. The host reads at its own pace, and a write completes
+///    when the host has taken the row.
+/// 3. It closes the stream.
+/// 4. It returns the reply, or emits the event.
+///
+/// One stream is open at a time. The rows belong to the reply or event that
+/// follows them; until that arrives they are provisional, and if the invocation
+/// ends without it the host discards them. Rows ahead of an error whose
+/// details are not partial results have no place in it, and the host discards
+/// them too.
+///
+/// The host may drop the read end at any point, which means it stopped
+/// listening. A plugin whose write finds it gone stops producing, does not send
+/// the reply or event those rows belong to, and ends the invocation with
+/// `cancelled`.
+///
+/// A second call for the same reply or event, a call while a stream is open, a
+/// reply or event sent before its stream is closed, rows left in the JSON, and
+/// a `strategy` that does not fit the export break the contract. The host ends
+/// the invocation.
+interface results {
+  /// How the provider delivers a release.
+  enum source-kind {
+    generic,
+    usenet,
+    torrent,
+    http,
+  }
+
+  enum protocol {
+    usenet,
+    torrent,
+    http,
+    mixed,
+    unknown,
+  }
+
+  /// Where in the feed item an attribute was written.
+  enum attribute-origin {
+    /// A Newznab or Torznab `attr`.
+    attribute,
+    /// An element of the item.
+    element,
+  }
+
+  /// Feed metadata as the provider wrote it.
+  record release-attribute {
+    origin: attribute-origin,
+    namespace: option<string>,
+    /// The resolved XML namespace.
+    namespace-uri: option<string>,
+    name: string,
+    value: string,
+  }
+
+  /// An id of the release's subject in another database.
+  record external-id {
+    /// The name of the id, such as `imdb_id`.
+    key: string,
+    value: string,
+  }
+
+  /// A value only this provider has.
+  record extra-value {
+    key: string,
+    /// The provider's own free-form value, as one JSON document.
+    json: string,
+  }
+
+  enum http-availability {
+    available,
+    expired,
+    geo-restricted,
+    auth-required,
+    drm,
+    removed,
+    live,
+    upcoming,
+    unknown,
+  }
+
+  enum http-transport {
+    /// The download client resolves the provider's page itself.
+    provider-page,
+    direct-file,
+    hls,
+    dash,
+  }
+
+  enum http-resource-role {
+    video,
+    audio,
+    muxed,
+    subtitle,
+    thumbnail,
+  }
+
+  enum http-range-support {
+    known-yes,
+    known-no,
+    unknown,
+  }
+
+  enum http-audio-role {
+    original,
+    dubbed,
+    audio-description,
+    commentary,
+  }
+
+  enum http-subtitle-role {
+    normal,
+    sdh,
+    forced,
+  }
+
+  record http-channel {
+    id: option<string>,
+    name: string,
+  }
+
+  /// RFC 3339 times.
+  record http-rights-window {
+    starts-at: option<string>,
+    ends-at: option<string>,
+  }
+
+  record http-playlist-position {
+    id: string,
+    index: option<u32>,
+    count: option<u32>,
+  }
+
+  record http-header {
+    name: string,
+    value: string,
+  }
+
+  record http-validators {
+    etag: option<string>,
+    last-modified: option<string>,
+    checksum: option<string>,
+  }
+
+  record http-video-track {
+    codec: option<string>,
+    width: option<u32>,
+    height: option<u32>,
+    fps: option<f32>,
+    bitrate: option<u64>,
+  }
+
+  record http-audio-track {
+    codec: option<string>,
+    language: option<string>,
+    role: option<http-audio-role>,
+    channels: option<u32>,
+    bitrate: option<u64>,
+  }
+
+  record http-subtitle-track {
+    language: option<string>,
+    role: option<http-subtitle-role>,
+    format: option<string>,
+  }
+
+  record http-resource {
+    transport: http-transport,
+    role: http-resource-role,
+    url: string,
+    /// RFC 3339; set for signed URLs.
+    expires-at: option<string>,
+    /// For this resource's origin only.
+    headers: list<http-header>,
+    /// The name of a configured secret, never the secret.
+    auth-ref: option<string>,
+    /// The exact size.
+    size-bytes: option<s64>,
+    /// An estimate, never treated as exact.
+    size-estimate: option<s64>,
+    validators: http-validators,
+    container: option<string>,
+    video: option<http-video-track>,
+    audio: option<http-audio-track>,
+    subtitle: option<http-subtitle-track>,
+    /// Audio and video are separate resources that need muxing.
+    separate-tracks: bool,
+    range-support: http-range-support,
+  }
+
+  record http-resolve {
+    /// The action of this plugin that returns the release anew.
+    action: string,
+    ttl-seconds: option<u64>,
+  }
+
+  /// A release fetched over HTTP. `provider` and `item-id` identify it; the
+  /// addresses in `resources` may expire.
+  record http-release {
+    provider: string,
+    item-id: string,
+    page-url: string,
+    duration-seconds: option<u64>,
+    channel: option<http-channel>,
+    availability: http-availability,
+    rights-window: option<http-rights-window>,
+    playlist: option<http-playlist-position>,
+    resources: list<http-resource>,
+    resolve: option<http-resolve>,
+  }
+
+  /// One release: every field of the SDK's `PluginSearchResult`, under its name
+  /// and in its order. An absent value is `none`; an empty list or map there is
+  /// an empty list here. A number that is not finite has no JSON form, so it is
+  /// `none` as well.
+  record search-row {
+    title: string,
+    /// In the order of the feed, repeated ones included.
+    attributes: list<release-attribute>,
+    link: option<string>,
+    download-url: option<string>,
+    size-bytes: option<s64>,
+    /// As the provider wrote it.
+    published-at: option<string>,
+    grabs: option<s64>,
+    languages: list<string>,
+    thumbs-up: option<s32>,
+    thumbs-down: option<s32>,
+    subtitles: list<string>,
+    password-hint: option<string>,
+    protected: option<bool>,
+    /// Keys are unique. The order means nothing.
+    provider-extra: list<extra-value>,
+    guid: option<string>,
+    info-url: option<string>,
+    source-kind: option<source-kind>,
+    protocol: option<protocol>,
+    /// Keys are unique. The order means nothing.
+    external-ids: list<external-id>,
+    categories: list<string>,
+    provider-categories: list<string>,
+    magnet-url: option<string>,
+    info-hash-v1: option<string>,
+    info-hash-v2: option<string>,
+    seeders: option<s64>,
+    peers: option<s64>,
+    leechers: option<s64>,
+    download-volume-factor: option<f64>,
+    upload-volume-factor: option<f64>,
+    origin: option<string>,
+    source: option<string>,
+    container: option<string>,
+    codec: option<string>,
+    resolution: option<string>,
+    indexer-flags: list<string>,
+    comment-url: option<string>,
+    minimum-seed-ratio: option<f64>,
+    minimum-seed-time-minutes: option<s64>,
+    season-pack-seed-ratio: option<f64>,
+    season-pack-seed-time-minutes: option<s64>,
+    /// Set only when `protocol` is `http`.
+    http: option<http-release>,
+  }
+
+  /// Hand over the read end of the stream that carries the rows of the next
+  /// reply or event. Call it before the first write.
+  ///
+  /// `strategy` is `none` for the rows of a `search` reply, and the strategy's
+  /// id for the rows of its event in `search-plan`.
+  accept-rows: func(strategy: option<string>, rows: stream<search-row>);
+}
+
+/// The indexer contract, revision 1.3.
+///
+/// The exports, their JSON, `scryer:indexer/host` and `scryer:payload/held` are
+/// those of 1.2. The one addition is `results`, which carries the rows of a
+/// search in place of the `results` list in the JSON.
+///
+/// The host reads what an artifact speaks from its imports, and keeps serving
+/// 1.0, 1.1 and 1.2 artifacts as before.
+world indexer-plugin {
+  import scryer:indexer/host@1.1.0;
+  import scryer:payload/held@1.0.0;
+  import results;
+
+  enum invocation-error {
+    failed,
+    cancelled,
+    invalid-response,
+  }
+
+  export describe: func() -> list<u8>;
+  export search: async func(request: list<u8>) -> result<list<u8>, invocation-error>;
+  export search-plan: async func(request: list<u8>) -> result<list<u8>, invocation-error>;
+  export action: async func(request: list<u8>) -> result<list<u8>, invocation-error>;
+}

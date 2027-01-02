@@ -28,7 +28,7 @@ use crate::disk::{
     Disk, DiskError, EntryKind, LinkFolderPlan, LinkRead, LinkResolution, LinkSwap, LinkSwapNames,
     LinkSwapSettle, Offloaded, offload,
 };
-use crate::error_reasons::library as reasons;
+use crate::error_reasons::folder_ownership::FolderOwnershipReason;
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
 use crate::{AppError, AppResult, AppUseCase};
 
@@ -38,29 +38,48 @@ const STAGING_PREFIX: &str = ".scryer-linked-staging-";
 const ASIDE_PREFIX: &str = ".scryer-linked-aside-";
 /// The longest file name the common filesystems hold, in bytes.
 const MAX_NAME_BYTES: usize = 255;
-/// Every reason a linked folder conversion is refused with.
-pub(crate) const REFUSALS: [&str; 5] = [
-    reasons::LINKED_FOLDER_TARGET_IN_LIBRARY,
-    reasons::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER,
-    reasons::LINKED_FOLDER_TARGET_UNAVAILABLE,
-    reasons::LINKED_FOLDER_LINKS_NOT_SUPPORTED,
-    reasons::LINKED_FOLDER_CONVERSION_FAILED,
-];
 
-/// The refusals that stay true until the link is pointed somewhere else: a
-/// background refresh does not try these again while the link reads as it
-/// did. Any other refusal may pass on the next try.
-pub(crate) const LASTING_REFUSALS: [&str; 3] = [
-    reasons::LINKED_FOLDER_TARGET_IN_LIBRARY,
-    reasons::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER,
-    reasons::LINKED_FOLDER_LINKS_NOT_SUPPORTED,
-];
+crate::reason_codes! {
+    /// Why a linked folder is not converted.
+    pub enum LinkedFolderReason {
+        /// It points at a library root, at a folder that holds one, or at a
+        /// folder inside one.
+        TargetInLibrary => "LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY",
+        /// It points at a title's recorded folder, at a folder inside one, or
+        /// at a folder that holds one.
+        TargetInTitleFolder => "LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER",
+        /// The folder it points at cannot be read.
+        TargetUnavailable => "LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE",
+        /// The library's filesystem cannot hold the links it is converted
+        /// into.
+        LinksNotSupported => "LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED",
+        /// The conversion failed and was undone.
+        ConversionFailed => "LIBRARY_LINKED_FOLDER_CONVERSION_FAILED",
+    }
+}
+
+impl LinkedFolderReason {
+    /// Whether the refusal stays true until the link is pointed somewhere
+    /// else: a background refresh does not try these again while the link
+    /// reads as it did. Any other refusal may pass on the next try.
+    pub(crate) const fn is_lasting(self) -> bool {
+        match self {
+            Self::TargetInLibrary | Self::TargetInTitleFolder | Self::LinksNotSupported => true,
+            Self::TargetUnavailable | Self::ConversionFailed => false,
+        }
+    }
+}
+
+/// The linked folder refusal `error` is, if it is one.
+pub(crate) fn refusal_reason(error: &AppError) -> Option<LinkedFolderReason> {
+    error
+        .validation_reason()
+        .and_then(LinkedFolderReason::parse)
+}
 
 /// Whether `error` is a linked folder refusal.
 pub(crate) fn is_refusal(error: &AppError) -> bool {
-    error
-        .validation_reason()
-        .is_some_and(|reason| REFUSALS.contains(&reason))
+    refusal_reason(error).is_some()
 }
 
 /// How deep below the linked folder subfolders are reproduced.
@@ -93,10 +112,10 @@ impl ResolvedRoots {
         self.0
             .get_or_try_init(|| async {
                 let stored = app
-                    .all_library_root_folders()
+                    .all_library_root_paths()
                     .await?
-                    .into_iter()
-                    .map(|root| stored_path_to_path_buf(&root.path))
+                    .iter()
+                    .map(|root| stored_path_to_path_buf(root))
                     .collect();
                 Ok::<_, AppError>(resolve_roots(stored).await)
             })
@@ -359,14 +378,14 @@ fn names_of(folder: &Path) -> Option<LinkSwapNames> {
 fn conversion_names(folder: &Path) -> AppResult<LinkSwapNames> {
     if folder.file_name().and_then(OsStr::to_str).is_none() {
         return Err(refused(
-            reasons::LINKED_FOLDER_CONVERSION_FAILED,
+            LinkedFolderReason::ConversionFailed,
             folder,
             "its name is not valid Unicode; rename it to convert it",
         ));
     }
     names_of(folder).ok_or_else(|| {
         refused(
-            reasons::LINKED_FOLDER_CONVERSION_FAILED,
+            LinkedFolderReason::ConversionFailed,
             folder,
             format_args!(
                 "its name is too long to convert; shorten it to at most {} bytes",
@@ -401,13 +420,13 @@ fn overlaps(left: &Path, right: &Path) -> bool {
     left.starts_with(right) || right.starts_with(left)
 }
 
-fn refused(code: &'static str, folder: &Path, why: impl std::fmt::Display) -> AppError {
-    AppError::validation_refused(code, format!("linked folder {}: {why}", folder.display()))
+fn refused(reason: LinkedFolderReason, folder: &Path, why: impl std::fmt::Display) -> AppError {
+    AppError::validation_refused(reason, format!("linked folder {}: {why}", folder.display()))
 }
 
 fn unavailable(folder: &Path, error: impl std::fmt::Display) -> AppError {
     refused(
-        reasons::LINKED_FOLDER_TARGET_UNAVAILABLE,
+        LinkedFolderReason::TargetUnavailable,
         folder,
         format_args!("the folder it points at cannot be read: {error}"),
     )
@@ -420,7 +439,7 @@ async fn offloaded<T: Send + 'static>(
     match offload(None, job).await {
         Offloaded::Done(result) => result,
         Offloaded::TimedOut | Offloaded::Failed(_) => Err(refused(
-            reasons::LINKED_FOLDER_CONVERSION_FAILED,
+            LinkedFolderReason::ConversionFailed,
             folder,
             "the conversion did not finish",
         )),
@@ -455,10 +474,12 @@ async fn overlaps_a_title_folder(app: &AppUseCase, folders: &[&Path]) -> AppResu
         Ok(()) => Ok(false),
         Err(error)
             if matches!(
-                error.validation_reason(),
+                error
+                    .validation_reason()
+                    .and_then(FolderOwnershipReason::parse),
                 Some(
-                    crate::error_reasons::folder_ownership::FOLDER_ALREADY_OWNED_TITLE
-                        | crate::error_reasons::folder_ownership::FOLDER_OVERLAPS_FOLDER_OWNED_TITLE
+                    FolderOwnershipReason::FolderAlreadyOwnedTitle
+                        | FolderOwnershipReason::FolderOverlapsFolderOwnedTitle
                 )
             ) =>
         {
@@ -506,21 +527,21 @@ async fn prepare_linked_folder(
         .is_some_and(|resolved| *resolved != link.resolved)
     {
         return Err(refused(
-            reasons::LINKED_FOLDER_CONVERSION_FAILED,
+            LinkedFolderReason::ConversionFailed,
             folder,
             "the link changed while the scan read it",
         ));
     }
     if overlaps_a_root(&link.spelled, roots) || overlaps_a_root(&link.resolved, roots) {
         return Err(refused(
-            reasons::LINKED_FOLDER_TARGET_IN_LIBRARY,
+            LinkedFolderReason::TargetInLibrary,
             folder,
             "it points at a library root or a folder inside one",
         ));
     }
     let in_title_folder = || {
         refused(
-            reasons::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER,
+            LinkedFolderReason::TargetInTitleFolder,
             folder,
             "it points at a title's folder or a folder that holds one",
         )
@@ -550,7 +571,7 @@ async fn prepare_linked_folder(
         .any(|resolved| overlaps_a_root(resolved, roots))
     {
         return Err(refused(
-            reasons::LINKED_FOLDER_TARGET_IN_LIBRARY,
+            LinkedFolderReason::TargetInLibrary,
             folder,
             "a linked folder inside it points at a library root or a folder inside one",
         ));
@@ -560,7 +581,7 @@ async fn prepare_linked_folder(
     let nested = nested.iter().map(PathBuf::as_path).collect::<Vec<_>>();
     if overlaps_a_title_folder(app, &nested).await? {
         return Err(refused(
-            reasons::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER,
+            LinkedFolderReason::TargetInTitleFolder,
             folder,
             "a linked folder inside it points at a title's folder or a folder that holds one",
         ));
@@ -593,7 +614,7 @@ async fn convert(ready: Prepared) -> AppResult<bool> {
         }
         let failed = |why: &dyn std::fmt::Display| {
             refused(
-                reasons::LINKED_FOLDER_CONVERSION_FAILED,
+                LinkedFolderReason::ConversionFailed,
                 &ready.folder,
                 format_args!("the conversion failed and was undone: {why}"),
             )
@@ -606,7 +627,7 @@ async fn convert(ready: Prepared) -> AppResult<bool> {
         ) {
             LinkSwap::Replaced => Ok(true),
             LinkSwap::LinkChanged => Err(refused(
-                reasons::LINKED_FOLDER_CONVERSION_FAILED,
+                LinkedFolderReason::ConversionFailed,
                 &ready.folder,
                 "the folder changed while it was converted",
             )),
@@ -649,12 +670,12 @@ impl MirrorStop {
     fn into_error(self, folder: &Path) -> AppError {
         match self {
             Self::NotPossible => refused(
-                reasons::LINKED_FOLDER_LINKS_NOT_SUPPORTED,
+                LinkedFolderReason::LinksNotSupported,
                 folder,
                 "the library's filesystem cannot hold links",
             ),
             Self::Dead(entry) => refused(
-                reasons::LINKED_FOLDER_TARGET_UNAVAILABLE,
+                LinkedFolderReason::TargetUnavailable,
                 folder,
                 format_args!("{} inside it leads nowhere", entry.display()),
             ),
@@ -663,7 +684,7 @@ impl MirrorStop {
                 format_args!("what {} inside it leads to cannot be read", entry.display()),
             ),
             Self::TooDeep(entry) => refused(
-                reasons::LINKED_FOLDER_CONVERSION_FAILED,
+                LinkedFolderReason::ConversionFailed,
                 folder,
                 format_args!(
                     "{} lies more than {MAX_DEPTH} folders deep inside it",
@@ -674,7 +695,7 @@ impl MirrorStop {
                 unavailable(folder, error.words())
             }
             Self::Failed(error) => refused(
-                reasons::LINKED_FOLDER_CONVERSION_FAILED,
+                LinkedFolderReason::ConversionFailed,
                 folder,
                 format_args!("the folder it points at could not be read: {error}"),
             ),
@@ -809,7 +830,7 @@ pub(crate) async fn link_targets(linked: &[LinkedFolder]) -> Option<String> {
     targets.sort();
     Some(targets.join("\n"))
 }
-#[cfg(all(test, unix))]
+#[cfg(all(test, unix, unit_test_group = "4"))]
 mod tests {
     use super::*;
 
@@ -853,7 +874,7 @@ mod tests {
             conversion_names(&Path::new("/lib").join(&too_long))
                 .unwrap_err()
                 .validation_reason(),
-            Some(reasons::LINKED_FOLDER_CONVERSION_FAILED)
+            Some(LinkedFolderReason::ConversionFailed.code())
         );
     }
 
@@ -1039,7 +1060,7 @@ mod tests {
         let error = convert_with(&link, &raw, &missing, &missing).unwrap_err();
         assert_eq!(
             error.validation_reason(),
-            Some(reasons::LINKED_FOLDER_TARGET_UNAVAILABLE)
+            Some(LinkedFolderReason::TargetUnavailable.code())
         );
         assert_eq!(std::fs::read_link(&link).unwrap(), raw);
         assert_eq!(
@@ -1148,7 +1169,7 @@ mod tests {
 
         assert_eq!(
             error.validation_reason(),
-            Some(reasons::LINKED_FOLDER_CONVERSION_FAILED)
+            Some(LinkedFolderReason::ConversionFailed.code())
         );
         assert_eq!(
             tree(&library),
@@ -1279,13 +1300,17 @@ mod tests {
             std::fs::read_to_string(staging.join("Season 01/notes.txt")).unwrap(),
             "operator notes"
         );
-        assert!(std::fs::symlink_metadata(staging.join("tvshow.nfo")).is_err());
+        // Not the shape a fill leaves: the links in it are kept too.
+        assert_eq!(
+            std::fs::read_link(staging.join("tvshow.nfo")).unwrap(),
+            show.join("tvshow.nfo")
+        );
         assert_eq!(std::fs::read_link(&link).unwrap(), show);
         // A staging folder already there is left for the next scan, and the
         // conversion does not start over it.
         assert_eq!(
             convert(&link).unwrap_err().validation_reason(),
-            Some(reasons::LINKED_FOLDER_CONVERSION_FAILED)
+            Some(LinkedFolderReason::ConversionFailed.code())
         );
         assert_eq!(std::fs::read_link(&link).unwrap(), show);
         assert_eq!(
@@ -1310,7 +1335,7 @@ mod tests {
 
         assert_eq!(
             error.validation_reason(),
-            Some(reasons::LINKED_FOLDER_TARGET_UNAVAILABLE)
+            Some(LinkedFolderReason::TargetUnavailable.code())
         );
         assert_eq!(
             tree(library.path()),
@@ -1341,7 +1366,7 @@ mod tests {
 
         assert_eq!(
             error.validation_reason(),
-            Some(reasons::LINKED_FOLDER_CONVERSION_FAILED)
+            Some(LinkedFolderReason::ConversionFailed.code())
         );
         assert!(
             std::fs::symlink_metadata(&link)
@@ -1363,7 +1388,7 @@ mod tests {
         let folder = Path::new("/lib").join(OsStr::from_bytes(b"Fixture \xff Show"));
         assert_eq!(
             conversion_names(&folder).unwrap_err().validation_reason(),
-            Some(reasons::LINKED_FOLDER_CONVERSION_FAILED)
+            Some(LinkedFolderReason::ConversionFailed.code())
         );
     }
 

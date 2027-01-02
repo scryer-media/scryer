@@ -17,6 +17,7 @@ use super::{
     MaintainerrTranslateContext, MaintainerrTranslatedRule,
 };
 use crate::lifecycle_rules::LIFECYCLE_MAX_GRACE_DAYS;
+use scryer_codec::json::lenient::{Array, Scalar};
 use scryer_rules::lifecycle::{PERSON_TARGETED_LIFECYCLE_FACTS, rewrite_package_declaration};
 use scryer_rules::lifecycle_actions::LifecycleActionHead;
 use scryer_rules::runtime::RuntimeLimits;
@@ -121,7 +122,7 @@ fn action_label(action: i64) -> &'static str {
 
 /// Something that keeps a group from translating.
 struct Failure {
-    code: &'static str,
+    code: codes::MaintainerrDiagnosticCode,
     /// A short phrase for the rule's description.
     subject: String,
     message: String,
@@ -129,7 +130,11 @@ struct Failure {
 }
 
 impl Failure {
-    fn group(code: &'static str, subject: impl Into<String>, message: impl Into<String>) -> Self {
+    fn group(
+        code: codes::MaintainerrDiagnosticCode,
+        subject: impl Into<String>,
+        message: impl Into<String>,
+    ) -> Self {
         Self {
             code,
             subject: subject.into(),
@@ -139,7 +144,7 @@ impl Failure {
     }
 
     fn rule(
-        code: &'static str,
+        code: codes::MaintainerrDiagnosticCode,
         index: usize,
         subject: impl Into<String>,
         message: impl Into<String>,
@@ -154,7 +159,7 @@ impl Failure {
 }
 
 fn warning(
-    code: &'static str,
+    code: codes::MaintainerrDiagnosticCode,
     message: String,
     rule_index: Option<usize>,
 ) -> MaintainerrDiagnostic {
@@ -181,7 +186,7 @@ pub(super) fn translate_group(
 
     if !group.use_rules {
         failures.push(Failure::group(
-            codes::GROUP_RULES_DISABLED,
+            codes::MaintainerrDiagnosticCode::GroupRulesDisabled,
             "the group does not use rules",
             "The group does not use rules, so it has no conditions to translate.",
         ));
@@ -190,7 +195,7 @@ pub(super) fn translate_group(
         Ok(rules) => rules.as_slice(),
         Err((index, why)) => {
             failures.push(Failure::rule(
-                codes::RULE_INVALID,
+                codes::MaintainerrDiagnosticCode::RuleInvalid,
                 *index,
                 format!("rule {} could not be read", index + 1),
                 why.clone(),
@@ -200,7 +205,7 @@ pub(super) fn translate_group(
     };
     if group.rules.is_ok() && rules.is_empty() {
         failures.push(Failure::group(
-            codes::GROUP_RULES_EMPTY,
+            codes::MaintainerrDiagnosticCode::GroupRulesEmpty,
             "the group has no rules",
             "The group has no rules.",
         ));
@@ -208,7 +213,7 @@ pub(super) fn translate_group(
     let rules_fit = rules.len() <= MAX_MAINTAINERR_RULES_PER_GROUP;
     if !rules_fit {
         failures.push(Failure::group(
-            codes::GROUP_RULES_TOO_MANY,
+            codes::MaintainerrDiagnosticCode::GroupRulesTooMany,
             format!("more than {MAX_MAINTAINERR_RULES_PER_GROUP} rules"),
             format!(
                 "The group has {} rules; at most {MAX_MAINTAINERR_RULES_PER_GROUP} translate.",
@@ -221,7 +226,7 @@ pub(super) fn translate_group(
     let mut plan = None;
     match group.level {
         None => failures.push(Failure::group(
-            codes::GROUP_MEDIA_TYPE_UNSUPPORTED,
+            codes::MaintainerrDiagnosticCode::GroupMediaTypeUnsupported,
             "the group's media type",
             "The group's media type is missing or is not movies, shows, seasons or episodes.",
         )),
@@ -229,7 +234,11 @@ pub(super) fn translate_group(
             match plan_action(group, level, ctx) {
                 Ok((found, note)) => {
                     if let Some(note) = note {
-                        warnings.push(warning(codes::ACTION_APPROXIMATE, note, None));
+                        warnings.push(warning(
+                            codes::MaintainerrDiagnosticCode::ActionApproximate,
+                            note,
+                            None,
+                        ));
                     }
                     plan = Some(found);
                 }
@@ -432,7 +441,7 @@ fn comment(text: &str) -> String {
 
 /// A Rego string literal. JSON string escapes are Rego string escapes.
 fn literal(text: &str) -> String {
-    serde_json::to_string(text).expect("a string always serializes")
+    scryer_codec::json::to_string(text).expect("a string always serializes")
 }
 
 fn number_literal(value: f64) -> String {
@@ -469,7 +478,7 @@ fn plan_action(
     use LifecycleActionHead as H;
     let Some(action) = group.collection.arr_action else {
         return Err(Failure::group(
-            codes::ACTION_MISSING,
+            codes::MaintainerrDiagnosticCode::ActionMissing,
             "the group has no action",
             "The group's collection has no action.",
         ));
@@ -477,7 +486,7 @@ fn plan_action(
     let label = action_label(action);
     let unsupported = || {
         Failure::group(
-            codes::ACTION_UNSUPPORTED,
+            codes::MaintainerrDiagnosticCode::ActionUnsupported,
             format!("the action \"{label}\" for {}", level.label()),
             format!(
                 "Scryer has no equivalent of the action \"{label}\" for {}.",
@@ -557,7 +566,7 @@ fn resolve_profile(
     };
     let unresolved = || {
         Failure::group(
-            codes::QUALITY_PROFILE_UNRESOLVED,
+            codes::MaintainerrDiagnosticCode::QualityProfileUnresolved,
             "the quality profile to change to",
             format!("The quality profile the group changes to is not one {kind:?} lists."),
         )
@@ -571,7 +580,7 @@ fn resolve_profile(
         .ok_or_else(unresolved)?;
     if !ctx.scryer_quality_profile_names.contains(name) {
         return Err(Failure::group(
-            codes::QUALITY_PROFILE_NOT_IN_SCRYER,
+            codes::MaintainerrDiagnosticCode::QualityProfileNotInScryer,
             format!("the quality profile \"{}\"", single_line(name)),
             format!(
                 "No Scryer quality profile is named \"{}\".",
@@ -656,7 +665,7 @@ fn compile_rule(
     let first_name = property_name(first);
     if let Some(caveat) = first_binding.caveat {
         warnings.push(warning(
-            codes::FACT_APPROXIMATE,
+            codes::MaintainerrDiagnosticCode::FactApproximate,
             format!("Rule {}: {first_name}: {caveat}.", index + 1),
             Some(index),
         ));
@@ -664,7 +673,7 @@ fn compile_rule(
     let username = if first_binding.source.is_per_user() {
         let Some(username) = rule.username.as_deref() else {
             return Err(Failure::rule(
-                codes::RULE_USERNAME_MISSING,
+                codes::MaintainerrDiagnosticCode::RuleUsernameMissing,
                 index,
                 format!("{first_name} without a username"),
                 format!("{first_name} needs a username."),
@@ -677,7 +686,7 @@ fn compile_rule(
     };
     let unsupported = || {
         Failure::rule(
-            codes::COMPARATOR_UNSUPPORTED,
+            codes::MaintainerrDiagnosticCode::ComparatorUnsupported,
             index,
             format!("\"{}\" on {first_name}", comparator_label(rule.action)),
             format!(
@@ -688,7 +697,7 @@ fn compile_rule(
     };
     let first_operand = operand(&first_binding, level, "value", username.as_deref());
     let label = comparator_label(rule.action);
-    let widens = |code: &'static str, property: &str, why: &str| {
+    let widens = |code: codes::MaintainerrDiagnosticCode, property: &str, why: &str| {
         Failure::rule(
             code,
             index,
@@ -705,7 +714,7 @@ fn compile_rule(
             && (first_binding.fidelity != Fidelity::Exact || first_binding.caveat.is_some())
         {
             return Err(widens(
-                codes::COMPARATOR_ABSENCE_WIDENS,
+                codes::MaintainerrDiagnosticCode::ComparatorAbsenceWidens,
                 &first_name,
                 "Scryer can have no value where Maintainerr has one",
             ));
@@ -735,7 +744,7 @@ fn compile_rule(
             other_found = Some((property_name(other), other_binding));
             if let Some(caveat) = other_binding.caveat {
                 warnings.push(warning(
-                    codes::FACT_APPROXIMATE,
+                    codes::MaintainerrDiagnosticCode::FactApproximate,
                     format!("Rule {}: {}: {caveat}.", index + 1, property_name(other)),
                     Some(index),
                 ));
@@ -743,7 +752,7 @@ fn compile_rule(
             if other_binding.source.is_per_user() && username.is_none() {
                 let Some(name) = rule.username.as_deref() else {
                     return Err(Failure::rule(
-                        codes::RULE_USERNAME_MISSING,
+                        codes::MaintainerrDiagnosticCode::RuleUsernameMissing,
                         index,
                         format!("{} without a username", property_name(other)),
                         format!("{} needs a username.", property_name(other)),
@@ -761,10 +770,13 @@ fn compile_rule(
         } else if let Some(custom) = &rule.custom {
             let decoded = decode_custom(custom, first.type_key == "1").map_err(|why| {
                 Failure::rule(
-                    codes::CUSTOM_VALUE_INVALID,
+                    codes::MaintainerrDiagnosticCode::CustomValueInvalid,
                     index,
                     format!("the value compared with {first_name}"),
-                    format!("the value compared with {first_name} {why}."),
+                    format!(
+                        "the value compared with {first_name} {}.",
+                        why.explanation()
+                    ),
                 )
             })?;
             // Only a membership test names users; the other forms either fail
@@ -785,7 +797,7 @@ fn compile_rule(
             Second::Custom(decoded)
         } else {
             return Err(Failure::rule(
-                codes::RULE_SECOND_VALUE_MISSING,
+                codes::MaintainerrDiagnosticCode::RuleSecondValueMissing,
                 index,
                 format!("rule {} has nothing to compare with", index + 1),
                 format!("{first_name} has no value to compare with."),
@@ -793,7 +805,7 @@ fn compile_rule(
         };
         if first.type_key == "1" && matches!(rule.action, EQUALS | NOT_EQUALS) {
             return Err(Failure::rule(
-                codes::COMPARATOR_DATE_EQUALITY_UNSUPPORTED,
+                codes::MaintainerrDiagnosticCode::ComparatorDateEqualityUnsupported,
                 index,
                 format!("date equality on {first_name}"),
                 format!(
@@ -842,7 +854,7 @@ fn check_username(
         return;
     }
     warnings.push(warning(
-        codes::USERNAME_UNKNOWN,
+        codes::MaintainerrDiagnosticCode::UsernameUnknown,
         format!(
             "Rule {}: no Scryer user is named \"{}\", so this rule matches nothing for that user until one is.",
             index + 1,
@@ -861,7 +873,7 @@ fn widening(
     other: Option<&(String, Binding)>,
     second: &Second,
     known_usernames: &HashSet<String>,
-    widens: &dyn Fn(&'static str, &str, &str) -> Failure,
+    widens: &dyn Fn(codes::MaintainerrDiagnosticCode, &str, &str) -> Failure,
 ) -> Option<Failure> {
     let action = rule.action;
     let username = rule.username.as_deref().unwrap_or_default();
@@ -877,7 +889,7 @@ fn widening(
     };
     if first.source == Source::UserPlayCount && user_unknown && zero_plays_satisfy(action, second) {
         return Some(widens(
-            codes::USERNAME_UNKNOWN_WIDENS,
+            codes::MaintainerrDiagnosticCode::UsernameUnknownWidens,
             first_name,
             &no_plays(),
         ));
@@ -887,7 +899,7 @@ fn widening(
         && user_unknown
     {
         return Some(widens(
-            codes::USERNAME_UNKNOWN_WIDENS,
+            codes::MaintainerrDiagnosticCode::UsernameUnknownWidens,
             other_name,
             &no_plays(),
         ));
@@ -901,7 +913,7 @@ fn widening(
             ) =>
         {
             return Some(widens(
-                codes::COMPARATOR_PARTIAL_LIST_WIDENS,
+                codes::MaintainerrDiagnosticCode::ComparatorPartialListWidens,
                 first_name,
                 "Scryer's list holds only some of the values Maintainerr's holds",
             ));
@@ -916,7 +928,7 @@ fn widening(
             );
             if !only_when_set {
                 return Some(widens(
-                    codes::COMPARATOR_ABSENCE_WIDENS,
+                    codes::MaintainerrDiagnosticCode::ComparatorAbsenceWidens,
                     first_name,
                     "Scryer sets it for only some of the titles Maintainerr does",
                 ));
@@ -928,14 +940,14 @@ fn widening(
         match other.fidelity {
             Fidelity::PartialList if action != CONTAINS => {
                 return Some(widens(
-                    codes::COMPARATOR_PARTIAL_LIST_WIDENS,
+                    codes::MaintainerrDiagnosticCode::ComparatorPartialListWidens,
                     other_name,
                     "Scryer's list holds only some of the values Maintainerr's holds",
                 ));
             }
             Fidelity::PartialFlag => {
                 return Some(widens(
-                    codes::COMPARATOR_ABSENCE_WIDENS,
+                    codes::MaintainerrDiagnosticCode::ComparatorAbsenceWidens,
                     other_name,
                     "Scryer sets it for only some of the titles Maintainerr does",
                 ));
@@ -952,7 +964,7 @@ fn widening(
                 other.map_or(first_name, |(name, _)| name.as_str())
             };
             return Some(widens(
-                codes::COMPARATOR_DATE_DRIFT_WIDENS,
+                codes::MaintainerrDiagnosticCode::ComparatorDateDriftWidens,
                 name,
                 "Scryer's date can differ from Maintainerr's in that direction",
             ));
@@ -1006,7 +1018,7 @@ fn lookup(
 ) -> Result<&CatalogueProperty, Failure> {
     if !catalogue.applications.contains(&app) {
         return Err(Failure::rule(
-            codes::APPLICATION_UNKNOWN,
+            codes::MaintainerrDiagnosticCode::ApplicationUnknown,
             index,
             format!("an application Maintainerr does not list (application {app})"),
             format!(
@@ -1016,7 +1028,7 @@ fn lookup(
     }
     catalogue.properties.get(&(app, prop)).ok_or_else(|| {
         Failure::rule(
-            codes::PROPERTY_UNKNOWN,
+            codes::MaintainerrDiagnosticCode::PropertyUnknown,
             index,
             format!("an unknown property (application {app}, property {prop})"),
             format!("application {app} property {prop} is not in Maintainerr's property list."),
@@ -1033,13 +1045,13 @@ fn bind_property(
     bind::bind(&property.app_name, &property.name, &property.type_key, level).map_err(
         |refusal| match refusal {
             BindRefusal::Unmapped => Failure::rule(
-                codes::PROPERTY_UNMAPPED,
+                codes::MaintainerrDiagnosticCode::PropertyUnmapped,
                 index,
                 name.clone(),
                 format!("{name} has no matching Scryer fact."),
             ),
             BindRefusal::Collection => Failure::rule(
-                codes::PROPERTY_COLLECTION_UNSUPPORTED,
+                codes::MaintainerrDiagnosticCode::PropertyCollectionUnsupported,
                 index,
                 format!("{name} (media-server collections, playlists and labels)"),
                 format!(
@@ -1047,7 +1059,7 @@ fn bind_property(
                 ),
             ),
             BindRefusal::Level => Failure::rule(
-                codes::PROPERTY_LEVEL_UNSUPPORTED,
+                codes::MaintainerrDiagnosticCode::PropertyLevelUnsupported,
                 index,
                 format!("{name} for {}", level.label()),
                 format!("{name} has no matching Scryer fact for {}.", level.label()),
@@ -1438,46 +1450,81 @@ fn seconds_to_nanos(seconds: f64) -> Option<i128> {
     Some((seconds * 1000.0).trunc() as i128 * NANOS_PER_MILLI)
 }
 
+/// Why a rule's custom value cannot be read. Each is refused as
+/// `CUSTOM_VALUE_INVALID`; the variant only words the explanation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CustomValueRefusal {
+    /// A date in a form Scryer does not read the way Maintainerr does.
+    UnreadableDate,
+    /// A date value that is neither a date nor a number.
+    NotATimestamp,
+    /// A timestamp beyond the instants Scryer represents.
+    OutOfRange,
+    /// A text list with no entries.
+    EmptyList,
+    /// A text list with an entry that is not text.
+    NonTextListEntry,
+    /// A number or switch value that is not a number.
+    NotANumber,
+    /// A custom value type Maintainerr does not define.
+    UnknownType,
+}
+
+impl CustomValueRefusal {
+    /// How the explanation ends, after "the value compared with ...".
+    fn explanation(self) -> &'static str {
+        match self {
+            Self::UnreadableDate => "is not a date Scryer can read the same way",
+            Self::NotATimestamp => "is not a timestamp",
+            Self::OutOfRange => "is out of range",
+            Self::EmptyList => "is an empty list",
+            Self::NonTextListEntry => "is a list of something other than text",
+            Self::NotANumber => "is not a number",
+            Self::UnknownType => "has an unknown type",
+        }
+    }
+}
+
 /// Reads a custom value the way Maintainerr's comparator reads it.
 /// `first_is_date` is whether the compared property is a date property.
-fn decode_custom(custom: &CustomValue, first_is_date: bool) -> Result<Custom, &'static str> {
+fn decode_custom(custom: &CustomValue, first_is_date: bool) -> Result<Custom, CustomValueRefusal> {
     let value = custom.value.as_str();
     match custom.rule_type_id {
         CUSTOM_DATE => {
             let ns = if value.contains('-') {
-                parse_date(value).ok_or("is not a date Scryer can read the same way")?
+                parse_date(value).ok_or(CustomValueRefusal::UnreadableDate)?
             } else {
-                seconds_to_nanos(js_number(value).ok_or("is not a timestamp")?)
-                    .ok_or("is out of range")?
+                seconds_to_nanos(js_number(value).ok_or(CustomValueRefusal::NotATimestamp)?)
+                    .ok_or(CustomValueRefusal::OutOfRange)?
             };
             Ok(Custom::Instant(ns))
         }
         CUSTOM_TEXT | CUSTOM_TEXT_LIST => {
-            if let Ok(serde_json::Value::Array(items)) =
-                serde_json::from_str::<serde_json::Value>(value)
+            if let Ok(Array::Items(items)) =
+                scryer_codec::json::from_str::<Array<Scalar<'_>>>(value)
             {
                 if items.is_empty() {
-                    return Err("is an empty list");
+                    return Err(CustomValueRefusal::EmptyList);
                 }
                 let texts = items
                     .iter()
                     .map(|item| item.as_str().map(str::to_lowercase))
                     .collect::<Option<Vec<_>>>()
-                    .ok_or("is a list of something other than text")?;
+                    .ok_or(CustomValueRefusal::NonTextListEntry)?;
                 Ok(Custom::Texts(texts))
             } else {
                 Ok(Custom::Text(value.to_lowercase()))
             }
         }
         CUSTOM_NUMBER | CUSTOM_BOOL => {
-            let number = js_number(value).ok_or("is not a number")?;
+            let number = js_number(value).ok_or(CustomValueRefusal::NotANumber)?;
             if first_is_date && custom.rule_type_id == CUSTOM_NUMBER {
                 Ok(Custom::Offset(number))
             } else {
                 Ok(Custom::Number(number))
             }
         }
-        _ => Err("has an unknown type"),
+        _ => Err(CustomValueRefusal::UnknownType),
     }
 }
 
@@ -1698,7 +1745,7 @@ fn render(
     };
     if matches.is_empty() {
         return Err(Failure::group(
-            codes::GROUP_INVALID,
+            codes::MaintainerrDiagnosticCode::GroupInvalid,
             "the rules can never match",
             "The group's rules can never match anything.",
         ));
@@ -1759,7 +1806,7 @@ fn exceeds_limits(source: &str) -> Option<Failure> {
             .any(|line| line.len() > limits.max_policy_col.get() as usize);
     too_large.then(|| {
         Failure::group(
-            codes::SOURCE_TOO_LARGE,
+            codes::MaintainerrDiagnosticCode::SourceTooLarge,
             "the translated rule is too large",
             "The translated rule exceeds the size limits of a lifecycle rule.",
         )
@@ -1772,7 +1819,7 @@ fn check_source(source: &str) -> Result<bool, Failure> {
     let rewritten = rewrite_package_declaration(source, VALIDATION_RULE_ID);
     let invalid = |detail: String| {
         Failure::group(
-            codes::SOURCE_INVALID,
+            codes::MaintainerrDiagnosticCode::SourceInvalid,
             "the translated rule did not validate",
             format!("The translated rule did not validate: {detail}"),
         )
@@ -1795,4 +1842,48 @@ fn check_source(source: &str) -> Result<bool, Failure> {
     Ok(PERSON_TARGETED_LIFECYCLE_FACTS
         .iter()
         .any(|fact| referenced.contains(*fact)))
+}
+
+#[cfg(all(test, unit_test_group = "7"))]
+mod custom_value_tests {
+    use super::{
+        CUSTOM_BOOL, CUSTOM_DATE, CUSTOM_NUMBER, CUSTOM_TEXT, CUSTOM_TEXT_LIST, Custom,
+        CustomValueRefusal, decode_custom,
+    };
+    use crate::lifecycle_rules::maintainerr::decode::CustomValue;
+
+    fn refusal(rule_type_id: i64, value: &str) -> Option<CustomValueRefusal> {
+        decode_custom(
+            &CustomValue {
+                rule_type_id,
+                value: value.to_string(),
+            },
+            false,
+        )
+        .err()
+    }
+
+    #[test]
+    fn each_unreadable_custom_value_names_its_cause() {
+        use CustomValueRefusal::*;
+        assert_eq!(refusal(CUSTOM_DATE, "2024-13-45"), Some(UnreadableDate));
+        assert_eq!(refusal(CUSTOM_DATE, "soon"), Some(NotATimestamp));
+        assert_eq!(refusal(CUSTOM_DATE, "1e300"), Some(OutOfRange));
+        assert_eq!(refusal(CUSTOM_TEXT_LIST, "[]"), Some(EmptyList));
+        assert_eq!(refusal(CUSTOM_TEXT, r#"["a", 1]"#), Some(NonTextListEntry));
+        assert_eq!(refusal(CUSTOM_NUMBER, "many"), Some(NotANumber));
+        assert_eq!(refusal(CUSTOM_BOOL, "yes"), Some(NotANumber));
+        assert_eq!(refusal(99, "1"), Some(UnknownType));
+        assert_eq!(refusal(CUSTOM_TEXT, "[1, 2"), None);
+        assert!(matches!(
+            decode_custom(
+                &CustomValue {
+                    rule_type_id: CUSTOM_TEXT,
+                    value: r#"["A", "b"]"#.to_string(),
+                },
+                false,
+            ),
+            Ok(Custom::Texts(texts)) if texts == ["a", "b"]
+        ));
+    }
 }

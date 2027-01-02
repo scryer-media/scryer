@@ -6,8 +6,10 @@ use serde_json::{Value, json};
 
 #[test]
 fn diagnostic_codes_are_distinct() {
-    let distinct = codes::ALL.iter().collect::<std::collections::BTreeSet<_>>();
-    assert_eq!(distinct.len(), codes::ALL.len());
+    let distinct = codes::ArrDiagnosticCode::CODES
+        .iter()
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(distinct.len(), codes::ArrDiagnosticCode::CODES.len());
 }
 
 fn translate(source: ArrSourceApplication, json: &Value) -> ArrCustomFormatTranslation {
@@ -96,7 +98,7 @@ fn inspection_refuses_unreadable_pastes_and_reports_invalid_formats() {
     assert!(result.formats.is_empty());
     assert_eq!(
         result.inspection_diagnostics[0].code,
-        codes::FORMAT_SPECIFICATIONS_MISSING
+        codes::ArrDiagnosticCode::FormatSpecificationsMissing
     );
     assert_eq!(
         result.inspection_diagnostics[0].severity,
@@ -175,7 +177,7 @@ fn conflicting_scores_warn_without_disabling_the_format() {
     );
     let format = &result.formats[0];
     let conflict = &result.inspection_diagnostics[0];
-    assert_eq!(conflict.code, codes::SCORE_CONFLICT);
+    assert_eq!(conflict.code, codes::ArrDiagnosticCode::ScoreConflict);
     assert_eq!(conflict.severity, ArrDiagnosticSeverity::Warning);
     assert_eq!(conflict.format_id.as_deref(), Some(format.id.as_str()));
     let mut scores: Vec<f64> = format
@@ -219,7 +221,12 @@ fn inspection_bounds_pasted_utf8_bytes_and_batch_size() {
 fn refusals_carry_their_reason_and_limit() {
     use crate::error_reasons::arr_custom_formats as reasons;
     let error = ArrImportRefusal::FormatsTooMany.into_app_error();
-    assert_eq!(error.validation_reason(), Some(reasons::FORMATS_TOO_MANY));
+    assert_eq!(
+        error
+            .validation_reason()
+            .and_then(crate::ArrCustomFormatReason::parse),
+        Some(crate::ArrCustomFormatReason::FormatsTooMany)
+    );
     let AppError::ValidationRefused { facts, .. } = ArrImportRefusal::JsonTooLarge.into_app_error()
     else {
         panic!("refusal is a coded validation error");
@@ -234,7 +241,7 @@ fn refusals_carry_their_reason_and_limit() {
         ArrImportRefusal::JsonInvalid,
         ArrImportRefusal::FormatsEmpty,
     ] {
-        assert!(reasons::ALL.contains(&refusal.reason()));
+        assert!(reasons::ALL.contains(&refusal.reason().code()));
     }
 }
 
@@ -310,7 +317,7 @@ fn one_incompatible_optional_condition_disables_the_whole_format() {
     assert_eq!(format.status, ArrFormatStatus::Disabled);
     assert_eq!(
         format.diagnostics[0].code,
-        codes::REGEX_BACKREFERENCE_UNSUPPORTED
+        codes::ArrDiagnosticCode::RegexBackreferenceUnsupported
     );
     assert_eq!(result.diagnostics, format.diagnostics);
     assert!(
@@ -573,7 +580,10 @@ fn size_converts_gib_with_exclusive_lower_and_inclusive_upper_bounds() {
 #[test]
 fn year_is_disabled_because_release_year_cannot_reproduce_the_metadata_fallback() {
     let leaf = radarr("YearSpecification", json!({ "min": 2000, "max": 2020 }));
-    assert_eq!(leaf.diagnostics[0].code, codes::YEAR_UNMAPPED);
+    assert_eq!(
+        leaf.diagnostics[0].code,
+        codes::ArrDiagnosticCode::YearUnmapped
+    );
     assert_eq!(first_severity(&leaf), ERROR);
 }
 
@@ -583,9 +593,15 @@ fn unrecognized_fields_and_conditions_cannot_silently_weaken_formats() {
         "SourceSpecification",
         json!({ "value": 7, "futureOption": true }),
     );
-    assert_eq!(leaf.diagnostics[0].code, codes::FIELDS_UNSUPPORTED);
+    assert_eq!(
+        leaf.diagnostics[0].code,
+        codes::ArrDiagnosticCode::FieldsUnsupported
+    );
     let leaf = radarr("FutureSpecification", json!({ "value": 1 }));
-    assert_eq!(leaf.diagnostics[0].code, codes::IMPLEMENTATION_UNSUPPORTED);
+    assert_eq!(
+        leaf.diagnostics[0].code,
+        codes::ArrDiagnosticCode::ImplementationUnsupported
+    );
 }
 
 // ── Regex semantics through Regorus ─────────────────────────────────────────
@@ -672,6 +688,8 @@ fn synthetic_input() -> scryer_rules::UserRuleInput {
             is_password_protected: None,
             extra: None,
             indexer_languages: None,
+            info_hash: None,
+            tracker_torrent: None,
         },
         RuleContextInfo {
             title_id: None,
@@ -897,7 +915,10 @@ fn regex_nesting_is_bounded_before_any_pass_recurses_through_it() {
         let refused = translate_scored(json!([title_spec("deep", &pattern, true, false)]), 1);
         let format = &refused.formats[0];
         assert_eq!(format.status, ArrFormatStatus::Disabled);
-        assert_eq!(format.diagnostics[0].code, codes::REGEX_PARSE_FAILED);
+        assert_eq!(
+            format.diagnostics[0].code,
+            codes::ArrDiagnosticCode::RegexParseFailed
+        );
         assert!(
             format.diagnostics[0].message.contains("nests deeper"),
             "{}",
@@ -936,10 +957,19 @@ fn sample_table() -> Vec<(String, i32)> {
     ]
 }
 
+/// One format as a fetched list would hold it.
+fn fetched_format(raw: &Value) -> ArrCustomFormat {
+    ArrCustomFormat::list_from_body(&Value::Array(vec![raw.clone()]).to_string())
+        .expect("valid JSON")
+        .expect("a list")
+        .pop()
+        .expect("one format")
+}
+
 fn translate_one(raw: &Value, scoring: &ArrFormatScoring) -> ArrSingleFormatTranslation {
     translate_arr_custom_format(
         ArrSourceApplication::Radarr,
-        raw,
+        &fetched_format(raw),
         scoring,
         &["Imported from Radarr 6.0.4. Saved disabled; enable it once reviewed.".to_string()],
         &["REVIEW: check it.".to_string()],
@@ -1068,7 +1098,7 @@ fn hostile_names_stay_inert_in_strings_and_comments() {
     ] {
         let result = translate_arr_custom_format(
             ArrSourceApplication::Radarr,
-            &raw,
+            &fetched_format(&raw),
             &scoring,
             &notes,
             &notes,
@@ -1102,7 +1132,10 @@ fn unreadable_and_disabled_formats_produce_no_module() {
     let unreadable = translate_one(&json!("not an object"), &ArrFormatScoring::Literal(1));
     assert_eq!(unreadable.status, None);
     assert_eq!(unreadable.rego_source, None);
-    assert_eq!(unreadable.diagnostics[0].code, codes::FORMAT_INVALID);
+    assert_eq!(
+        unreadable.diagnostics[0].code,
+        codes::ArrDiagnosticCode::FormatInvalid
+    );
 
     let disabled = translate_one(
         &json!({
@@ -1121,4 +1154,62 @@ fn unreadable_and_disabled_formats_produce_no_module() {
     assert_eq!(disabled.status, Some(ArrFormatStatus::Disabled));
     assert_eq!(disabled.rego_source, None);
     assert!(!disabled.diagnostics.is_empty());
+}
+
+#[test]
+fn a_pasted_format_reads_like_a_parsed_object() {
+    // A `null` id falls through to the next candidate, a repeated key keeps
+    // its last value at the position of its first, and a field list entry
+    // keeps a `null` value as sent.
+    let paste = r#"{
+        "trash_id": null, "id": 12, "name": "First", "name": " Synthetic Format ",
+        "trash_scores": null, "scores": {"b": 1, "a": 2, "b": 3, "1": 4},
+        "specifications": [
+            {"implementation": "ReleaseTitleSpecification", "negate": false,
+             "fields": {"value": "first", "other": 1, "value": "last"}},
+            {"implementation": "ReleaseTitleSpecification", "required": true,
+             "fields": [{"key": "value", "value": null}]}
+        ]
+    }"#;
+    let inspected = inspection::inspect(paste, ArrSourceApplication::Radarr).unwrap();
+    let format = &inspected.formats[0];
+    assert_eq!(format.id, "$:12");
+    assert_eq!(format.name, "Synthetic Format");
+    assert_eq!(
+        format.suggested_scores,
+        [
+            ("1".to_string(), 4.0),
+            ("b".to_string(), 3.0),
+            ("a".to_string(), 2.0)
+        ]
+    );
+    assert_eq!(
+        format.specifications[0].fields,
+        [
+            ("value".to_string(), json!("last")),
+            ("other".to_string(), json!(1))
+        ]
+    );
+    assert!(format.specifications[1].required);
+    assert_eq!(
+        format.specifications[1].fields,
+        [("value".to_string(), Value::Null)]
+    );
+
+    for flag in ["null", "1", "\"true\""] {
+        let paste = format!(
+            r#"{{"name": "Synthetic", "specifications": [
+                {{"implementation": "ReleaseTitleSpecification", "negate": {flag},
+                  "fields": {{"value": "x"}}}}]}}"#
+        );
+        let inspected = inspection::inspect(&paste, ArrSourceApplication::Radarr).unwrap();
+        assert!(
+            inspected
+                .diagnostics
+                .iter()
+                .any(|diagnostic| diagnostic.code == codes::ArrDiagnosticCode::SpecificationInvalid),
+            "{flag}: {:?}",
+            inspected.diagnostics
+        );
+    }
 }

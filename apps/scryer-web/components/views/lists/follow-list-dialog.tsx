@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Eye, ListPlus } from "lucide-react";
+import { ListPlus, ScanEye } from "lucide-react";
 
 import { LabeledFieldset } from "@/components/common/labeled-fieldset";
 import { LoadingMark } from "@/components/common/loading-mark";
@@ -20,7 +20,6 @@ import {
 } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { SingleSelectField } from "@/components/ui/select";
-import { ActionTooltip } from "@/components/ui/tooltip";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useSessionUser, type AuthUser } from "@/lib/hooks/use-auth";
 import {
@@ -357,9 +356,9 @@ function FollowListDialogBody({
   return (
     <DialogContent
       id={`${ID}-dialog`}
-      className="max-h-[90vh] gap-0 overflow-y-auto p-0 sm:max-w-3xl"
+      className="gap-0 p-0 sm:max-h-[90dvh] sm:max-w-3xl"
     >
-      <DialogHeader className="border-b border-[var(--scry-border3)] p-5 sm:p-6">
+      <DialogHeader className="border-b border-[var(--scry-border3)] p-4 sm:p-6">
         <div className="flex items-center gap-3">
           <ProviderTile provider={manifest} />
           <div className="min-w-0">
@@ -375,10 +374,10 @@ function FollowListDialogBody({
         </div>
       </DialogHeader>
 
-      <div className="space-y-6 p-5 sm:p-6">
+      <div className="space-y-6 p-4 sm:p-6">
         {source && !source.fixedParams && paramDefinitions.length > 0 ? (
           <LabeledFieldset label={t("lists.follow.sourceHeading")}>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {paramDefinitions.map((definition) => {
                 const value =
                   source.params.find((param) => param.key === definition.key)
@@ -483,11 +482,11 @@ function FollowListDialogBody({
             onValueChange={(mode) =>
               setDraft((current) => ({ ...current, mode: mode as ListMode }))
             }
-            className="grid gap-2 sm:grid-cols-2"
+            className="grid grid-cols-1 gap-2 sm:grid-cols-2"
           >
             {modes.map((mode) => {
               const selectable = isListModeSelectable(mode);
-              const option = (
+              return (
                 <label
                   key={mode}
                   htmlFor={`${ID}-mode-${mode.toLowerCase()}`}
@@ -504,18 +503,15 @@ function FollowListDialogBody({
                       {t(listModeLabelKey(mode))}
                     </span>
                   </span>
+                  {selectable ? null : (
+                    <span
+                      id={`${ID}-mode-${mode.toLowerCase()}-reason`}
+                      className="text-xs text-[var(--scry-muted)]"
+                    >
+                      {t("lists.mode.discoverUnavailable")}
+                    </span>
+                  )}
                 </label>
-              );
-              return selectable ? (
-                option
-              ) : (
-                <ActionTooltip
-                  key={mode}
-                  content={t("lists.mode.discoverUnavailable")}
-                  wrapperClassName="flex"
-                >
-                  {option}
-                </ActionTooltip>
               );
             })}
           </RadioGroup>
@@ -642,7 +638,7 @@ function FollowListDialogBody({
         </LabeledFieldset>
 
         <LabeledFieldset label={t("lists.follow.syncHeading")}>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="space-y-1.5" htmlFor={`${ID}-max-per-sync`}>
               <span className="block text-sm font-medium text-[var(--scry-ink2)]">
                 {t("lists.follow.maxPerSync")}
@@ -704,7 +700,7 @@ function FollowListDialogBody({
                 {previewing ? (
                   <LoadingMark className="h-4 w-4" />
                 ) : (
-                  <Eye className="h-4 w-4" />
+                  <ScanEye className="h-4 w-4" />
                 )}
                 {t("lists.preview.run")}
               </Button>
@@ -738,7 +734,7 @@ function FollowListDialogBody({
         ) : null}
       </div>
 
-      <DialogFooter className="border-t border-[var(--scry-border3)] p-5 sm:p-6">
+      <DialogFooter className="border-t border-[var(--scry-border3)] p-4 sm:p-6">
         <Button
           id={`${ID}-cancel`}
           type="button"

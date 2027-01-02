@@ -25,8 +25,10 @@ const DOWNLOAD_DELETE_RETENTION_DAYS: i64 = 7;
 const DISCOVERY_SUCCESSFUL_GENERATIONS_TO_RETAIN: usize = 1;
 const DISCOVERY_DIAGNOSTIC_RETENTION_DAYS: i64 = 30;
 const TITLE_IMAGE_BLOB_GC_BATCH_SIZE: u32 = 100;
-const TITLE_IMAGE_BLOB_GC_MAX_BATCHES: usize = 10;
 const RECYCLE_BIN_BATCH_MAX_ITEMS: usize = 250;
+/// Warnings about single entries one purge pass logs for one bin. Any more are
+/// reported as one count.
+const RECYCLE_PURGE_WARNING_LIMIT: u32 = 10;
 /// Pre-flight traces left by older builds, removed per transaction.
 const PREFLIGHT_TRACE_PURGE_BATCH_SIZE: usize = 500;
 /// Batches per housekeeping pass, so one pass holds the writer for a bounded
@@ -54,13 +56,13 @@ pub(crate) fn recycle_purge_record_retention_days(
 fn normalize_recycle_batch_ids(entry_ids: Vec<String>) -> AppResult<Vec<String>> {
     if entry_ids.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::jobs::RECYCLE_BIN_ITEM_REQUIRED,
+            crate::JobsReason::RecycleBinItemRequired,
             "select at least one recycle-bin item".to_string(),
         ));
     }
     if entry_ids.len() > RECYCLE_BIN_BATCH_MAX_ITEMS {
         return Err(AppError::validation_refused(
-            crate::error_reasons::jobs::RECYCLE_BIN_BATCHES_LIMITED_ITEMS,
+            crate::JobsReason::RecycleBinBatchesLimitedItems,
             format!("recycle-bin batches are limited to {RECYCLE_BIN_BATCH_MAX_ITEMS} items"),
         ));
     }
@@ -71,7 +73,7 @@ fn normalize_recycle_batch_ids(entry_ids: Vec<String>) -> AppResult<Vec<String>>
     normalized.dedup();
     if normalized.len() != requested_count {
         return Err(AppError::validation_refused(
-            crate::error_reasons::jobs::RECYCLE_BIN_BATCHES_CANNOT_INCLUDE_SAME_ITEM_MORE_ONCE,
+            crate::JobsReason::RecycleBinBatchesCannotIncludeSameItemMoreOnce,
             "recycle-bin batches cannot include the same item more than once".to_string(),
         ));
     }
@@ -112,7 +114,7 @@ fn validate_replace_existing_restore_target(
 
     if kind != EntryKind::File && kind != EntryKind::Symlink {
         return Err(AppError::validation_refused(
-            crate::error_reasons::jobs::REGULAR_FILE_REQUIRED,
+            crate::JobsReason::RegularFileRequired,
             format!(
                 "refusing to replace restore destination {} because it is not a regular file",
                 path.display()
@@ -121,7 +123,7 @@ fn validate_replace_existing_restore_target(
     }
     if !recycle_config.enabled || !recycle_config.cleanup_enabled {
         return Err(AppError::validation_refused(
-            crate::error_reasons::jobs::REPLACE_RECYCLE_BIN_UNAVAILABLE,
+            crate::JobsReason::ReplaceRecycleBinUnavailable,
             format!(
                 "refusing to replace {} because the recycle bin is unavailable",
                 path.display()
@@ -180,6 +182,7 @@ struct RestoreRecycledItemContext {
     payload_size: Option<u64>,
     library_id: String,
     library_roots: Vec<PathBuf>,
+    /// The bin as configured, for the file a restore replaces.
     recycle_config: crate::recycle_bin::RecycleBinConfig,
 }
 
@@ -265,6 +268,20 @@ fn recycled_item_from_entry(
 }
 
 impl AppUseCase {
+    /// Finishes or undoes the file swaps an earlier run left part way, in
+    /// every recycle bin. Runs once at start-up.
+    pub(crate) async fn settle_interrupted_file_swaps(&self) {
+        for (media_root, config) in self.resolve_all_recycle_configs().await {
+            if let Err(error) = crate::recycle_bin::settle_interrupted_swaps(&config).await {
+                warn!(
+                    error = %error,
+                    media_root = %media_root,
+                    "could not look for interrupted file swaps in the recycle bin"
+                );
+            }
+        }
+    }
+
     /// Resolve media root paths and their recycle configs.
     async fn resolve_all_recycle_configs(
         &self,
@@ -365,9 +382,11 @@ impl AppUseCase {
                 .services
                 .catalog
                 .titles
-                .get_by_id(title_id)
+                .list_library_ids_for_titles(&[title_id.to_string()])
                 .await?
-                .map(|title| title.library_id),
+                .into_iter()
+                .next()
+                .map(|(_, library_id)| library_id),
             None => None,
         };
 
@@ -458,7 +477,7 @@ impl AppUseCase {
         }
 
         Err(AppError::unauthorized_reason(
-            crate::error_reasons::jobs::VIEW_RECYCLE_BIN_PERMISSION_DENIED,
+            crate::JobsReason::ViewRecycleBinPermissionDenied,
             "You do not have permission to view the recycle bin".to_string(),
         ))
     }
@@ -496,6 +515,8 @@ impl AppUseCase {
 
     /// Purge the expired entries of one bin, and every entry of a recorded
     /// deleted title whose library the bin serves. The bin is listed once.
+    /// An entry that cannot be removed stays for a later pass and does not
+    /// hold up the others.
     async fn purge_expired_recycle_entries(
         &self,
         media_root: &str,
@@ -520,6 +541,7 @@ impl AppUseCase {
             }
         }
         let mut purged = 0u32;
+        let mut warnings = RecyclePurgeWarnings::default();
         for entry in entries {
             if let Some(title_id) = entry
                 .manifest
@@ -534,6 +556,7 @@ impl AppUseCase {
                     entry,
                     DomainEventActor::system(),
                     &mut outcome,
+                    &mut warnings,
                 )
                 .await;
                 purged += outcome.purged as u32;
@@ -546,10 +569,12 @@ impl AppUseCase {
                 continue;
             }
             let Some(entry_id) = entry.manifest.entry_id.as_deref() else {
-                warn!(
-                    path = %entry.entry_dir.display(),
-                    "skipping recycle entry with no identifier during expiry sweep"
-                );
+                if warnings.admit() {
+                    warn!(
+                        path = %entry.entry_dir.display(),
+                        "skipping recycle entry with no identifier during expiry sweep"
+                    );
+                }
                 continue;
             };
             let guard_key = format!("recycle-entry:{entry_id}");
@@ -566,17 +591,29 @@ impl AppUseCase {
                 );
                 continue;
             };
-            if self
+            match self
                 .purge_recycle_entry_after_validation(
                     media_root,
                     config,
                     &entry,
                     DomainEventActor::system(),
                     &mut upgrades,
+                    &mut warnings,
                 )
-                .await?
+                .await
             {
-                purged += 1;
+                Ok(true) => purged += 1,
+                Ok(false) => {}
+                Err(error) => {
+                    if warnings.admit() {
+                        warn!(
+                            media_root = %media_root,
+                            path = %entry.entry_dir.display(),
+                            error = %error,
+                            "failed to purge an expired recycle entry"
+                        );
+                    }
+                }
             }
         }
         // An entry quarantined because nothing in the library covered what
@@ -593,14 +630,19 @@ impl AppUseCase {
             {
                 Ok(true) => purged += 1,
                 Ok(false) => {}
-                Err(error) => warn!(
-                    media_root = %media_root,
-                    path = %entry.entry_dir.display(),
-                    error = %error,
-                    "failed to purge a quarantined recycle entry the library now covers"
-                ),
+                Err(error) => {
+                    if warnings.admit() {
+                        warn!(
+                            media_root = %media_root,
+                            path = %entry.entry_dir.display(),
+                            error = %error,
+                            "failed to purge a quarantined recycle entry the library now covers"
+                        );
+                    }
+                }
             }
         }
+        warnings.finish(media_root);
         Ok(purged)
     }
 
@@ -678,7 +720,7 @@ impl AppUseCase {
                 Ok(n) => recycled_purged += n,
                 Err(e) => {
                     recorded.keep_libraries(&bin_libraries);
-                    info!(error = %e, media_root = %media_root, "recycle bin purge failed")
+                    warn!(error = %e, media_root = %media_root, "recycle bin purge failed")
                 }
             }
         }
@@ -695,21 +737,25 @@ impl AppUseCase {
         entry: &crate::recycle_bin::CommittedRecycleEntry,
         actor: impl Into<DomainEventActor>,
         upgrades: &mut UpgradePurgeContext,
+        warnings: &mut RecyclePurgeWarnings,
     ) -> AppResult<bool> {
         let actor = actor.into();
         if let Err(reason) = self
             .validate_recycle_entry_before_permanent_delete(&entry.manifest, upgrades)
             .await
         {
-            warn!(
-                media_root = %media_root,
-                path = %entry.entry_dir.display(),
-                reason = %reason,
-                "quarantining recycle entry that failed purge validation"
-            );
+            if warnings.admit() {
+                warn!(
+                    media_root = %media_root,
+                    path = %entry.entry_dir.display(),
+                    reason = %reason,
+                    "quarantining recycle entry that failed purge validation"
+                );
+            }
             if let Err(error) =
                 crate::recycle_bin::quarantine_entry(&entry.entry_dir, &entry.manifest, &reason)
                     .await
+                && warnings.admit()
             {
                 warn!(
                     media_root = %media_root,
@@ -999,7 +1045,7 @@ impl AppUseCase {
         let facet = facet.ok_or_else(|| {
             "replacement media file row is missing and the title is gone".to_string()
         })?;
-        if facet == scryer_domain::MediaFacet::Movie {
+        if crate::facet_definition(&facet).title_files == crate::TitleFiles::OnePrimary {
             return self
                 .newest_live_movie_file(upgrades, title_id, original_file_id, media_root_path)
                 .await;
@@ -1194,10 +1240,12 @@ impl AppUseCase {
             stale_indexer_errors: 0,
             stale_history_events: 0,
             stale_history_records: 0,
+            expired_pending_imports: 0,
             staged_nzb_artifacts_pruned: 0,
             recycled_purged: 0,
             recycled_pending_reconciled: 0,
             discovery_pruned_runs: 0,
+            title_image_blobs_pruned: 0,
             ran_at: String::new(),
         };
         let orphaned_media_files = {
@@ -1356,6 +1404,7 @@ impl AppUseCase {
         }
         let preflight_traces_purged = self.purge_preflight_request_rule_traces().await;
         self.purge_expired_transcode_worker_enrolments().await;
+        self.expire_optical_imports().await;
         self.purge_ended_transcode_jobs(
             general_settings.keep_history_forever,
             history_retention_days,
@@ -1364,6 +1413,14 @@ impl AppUseCase {
         let superseded_traces_purged = self.purge_superseded_request_rule_traces().await;
         let staged_request_metadata_purged =
             self.purge_stale_staged_request_metadata(Utc::now()).await;
+
+        // Before the import history goes, so an import expired now is kept
+        // as history for a full retention period.
+        if !general_settings.keep_history_forever {
+            report.expired_pending_imports = self
+                .expire_untracked_pending_imports(history_retention_days)
+                .await?;
+        }
 
         let (
             stale_history_events,
@@ -1486,7 +1543,7 @@ impl AppUseCase {
             .await;
 
         // 5. Commit stale pending recycle entries orphaned by interrupted move
-        // transactions (per media root). This deliberately runs after the
+        // transactions, and settle unfinished file swaps (per media root). This deliberately runs after the
         // expiry purge: an entry committed here stays restorable for at least
         // one housekeeping interval before any sweep can expire it.
         let mut recycled_pending_reconciled = 0u32;
@@ -1572,24 +1629,34 @@ impl AppUseCase {
             );
         }
 
-        {
-            let _title_image_maintenance_guard = self
-                .runtime
-                .catalog
-                .title_image_maintenance_lock
-                .write()
-                .await;
-            for _ in 0..TITLE_IMAGE_BLOB_GC_MAX_BATCHES {
-                let pruned = self
-                    .services
+        // 9. Image blobs no title image variant uses any more. A blob and the
+        // variant that uses it are stored in one transaction, so a blob seen
+        // without one is unused, however new it is. Artwork writes wait for
+        // one batch at a time.
+        let mut after: Option<String> = None;
+        loop {
+            let batch = {
+                let _title_image_maintenance_guard = self
+                    .runtime
+                    .catalog
+                    .title_image_maintenance_lock
+                    .write()
+                    .await;
+                self.services
                     .workflow
                     .housekeeping
-                    .prune_unreferenced_title_image_blobs(TITLE_IMAGE_BLOB_GC_BATCH_SIZE)
-                    .await?;
-                if pruned < TITLE_IMAGE_BLOB_GC_BATCH_SIZE {
-                    break;
-                }
+                    .prune_unreferenced_title_image_blobs(
+                        after.as_deref(),
+                        TITLE_IMAGE_BLOB_GC_BATCH_SIZE,
+                    )
+                    .await?
+            };
+            report.title_image_blobs_pruned =
+                report.title_image_blobs_pruned.saturating_add(batch.pruned);
+            if batch.next_after.is_none() || stopped() {
+                break;
             }
+            after = batch.next_after;
         }
 
         if stopped() {
@@ -1621,10 +1688,12 @@ impl AppUseCase {
             superseded_traces_purged,
             staged_request_metadata_purged,
             stale_history_records,
+            expired_pending_imports = report.expired_pending_imports,
             staged_nzb_artifacts_pruned,
             recycled_purged,
             recycled_pending_reconciled,
             discovery_pruned_runs,
+            title_image_blobs_pruned = report.title_image_blobs_pruned,
             "housekeeping completed"
         );
 
@@ -1638,9 +1707,11 @@ impl AppUseCase {
         info!(
             orphaned_media_files = report.orphaned_media_files,
             stale_history_records = report.stale_history_records,
+            expired_pending_imports = report.expired_pending_imports,
             staged_nzb_artifacts_pruned = report.staged_nzb_artifacts_pruned,
             recycled_purged = report.recycled_purged,
             discovery_pruned_runs = report.discovery_pruned_runs,
+            title_image_blobs_pruned = report.title_image_blobs_pruned,
             "housekeeping stopped by a cancel"
         );
         report
@@ -1754,7 +1825,9 @@ impl AppUseCase {
         for (media_root, config) in self.resolve_all_recycle_configs().await {
             list_tasks.spawn(async move {
                 let retention_days = config.retention_days;
-                let entries = crate::recycle_bin::list_entries(&config, &media_root).await;
+                let entries =
+                    crate::recycle_bin::list_entries(&config.for_existing_entries(), &media_root)
+                        .await;
                 (media_root, retention_days, entries)
             });
         }
@@ -1779,7 +1852,21 @@ impl AppUseCase {
             .collect::<Vec<_>>();
         title_ids.sort();
         title_ids.dedup();
-        let titles_by_id = self.recycle_entry_titles_by_id(title_ids).await?;
+        let titles_by_id = self.recycle_entry_titles_by_id(title_ids.clone()).await?;
+        // A title whose facet cannot be read is missing above but still has a
+        // library, which decides who may see and purge its entries.
+        title_ids.retain(|title_id| !titles_by_id.contains_key(title_id));
+        let unread_title_libraries = if title_ids.is_empty() {
+            HashMap::new()
+        } else {
+            self.services
+                .catalog
+                .titles
+                .list_library_ids_for_titles(&title_ids)
+                .await?
+                .into_iter()
+                .collect::<HashMap<_, _>>()
+        };
 
         let mut items = Vec::new();
         for (entry, retention_days) in all_entries {
@@ -1791,7 +1878,10 @@ impl AppUseCase {
             let Some(library) = resolve_recycle_entry_library_with_title(
                 &entry,
                 &roots,
-                title.map(|(library_id, _, _)| library_id.as_str()),
+                title
+                    .map(|(library_id, _, _)| library_id)
+                    .or_else(|| unread_title_libraries.get(entry.manifest.title_id.as_deref()?))
+                    .map(String::as_str),
             ) else {
                 continue;
             };
@@ -1857,7 +1947,8 @@ impl AppUseCase {
         crate::recycle_bin::validate_recycle_entry_id(entry_id)?;
         let roots = self.recycle_root_libraries().await?;
         for (media_root, config) in self.resolve_all_recycle_configs().await {
-            let Some((_, manifest)) = crate::recycle_bin::find_entry(&config, entry_id).await?
+            let Some((_, manifest)) =
+                crate::recycle_bin::find_entry(&config.for_existing_entries(), entry_id).await?
             else {
                 continue;
             };
@@ -1871,7 +1962,7 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::unauthorized_reason(
-                        crate::error_reasons::jobs::LIBRARY_ACCESS_DENIED,
+                        crate::JobsReason::LibraryAccessDenied,
                         "You do not have access to this library",
                     )
                 })?;
@@ -1895,7 +1986,7 @@ impl AppUseCase {
             });
         }
         Err(AppError::not_found_reason(
-            crate::error_reasons::jobs::RECYCLE_ENTRY_NOT_FOUND,
+            crate::JobsReason::RecycleEntryNotFound,
             format!("recycle entry {entry_id}"),
         ))
     }
@@ -1958,7 +2049,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::jobs::RECYCLE_RESTORE_ALREADY_RUNNING,
+                    crate::JobsReason::RecycleRestoreAlreadyRunning,
                     format!("a recycle restore is already running for {entry_id}"),
                 )
             })?;
@@ -2104,8 +2195,11 @@ impl AppUseCase {
                 "recycle-destination:{}",
                 crate::stored_paths::path_to_stored_string(&original_path)
             )) {
-                return Err(AppError::validation_refused(crate::error_reasons::jobs::SELECTED_RECYCLE_ENTRIES_CANNOT_SHARE_SAME_RESTORE_DESTINATION, "selected recycle entries cannot share the same restore destination"
-                        .to_string()));
+                return Err(AppError::validation_refused(
+                    crate::JobsReason::SelectedRecycleEntriesCannotShareSameRestoreDestination,
+                    "selected recycle entries cannot share the same restore destination"
+                        .to_string(),
+                ));
             }
             expected_target_states.insert(entry_id.clone(), target_state);
             library_ids.insert(context.library_id);
@@ -2113,7 +2207,7 @@ impl AppUseCase {
         let fingerprint = fingerprint_parts.join("\n");
         if preview_fingerprint != fingerprint {
             return Err(AppError::validation_refused(
-                crate::error_reasons::jobs::RECYCLE_RESTORE_PREVIEW_STALE,
+                crate::JobsReason::RecycleRestorePreviewStale,
                 "recycle restore preview is stale; review the conflict choice again".to_string(),
             ));
         }
@@ -2128,8 +2222,11 @@ impl AppUseCase {
                 .try_acquire(&guard_key)
                 .await
                 .ok_or_else(|| {
-                    AppError::validation_refused(crate::error_reasons::jobs::RECYCLE_RESTORE_ALREADY_RUNNING_ONE_SELECTED_DESTINATIONS, "a recycle restore is already running for one of the selected destinations"
-                            .to_string())
+                    AppError::validation_refused(
+                        crate::JobsReason::RecycleRestoreAlreadyRunningOneSelectedDestinations,
+                        "a recycle restore is already running for one of the selected destinations"
+                            .to_string(),
+                    )
                 })?;
             guards.push(guard);
         }
@@ -2140,7 +2237,7 @@ impl AppUseCase {
             let current_state = restore_target_fingerprint(current);
             if expected_target_states.get(entry_id) != Some(&current_state) {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::jobs::RECYCLE_RESTORE_PREVIEW_STALE,
+                    crate::JobsReason::RecycleRestorePreviewStale,
                     "recycle restore preview is stale; review the conflict choice again"
                         .to_string(),
                 ));
@@ -2230,7 +2327,7 @@ impl AppUseCase {
     ) -> AppResult<Vec<String>> {
         let not_found = |entry_id: &str| {
             AppError::not_found_reason(
-                crate::error_reasons::jobs::RECYCLE_ENTRY_NOT_FOUND,
+                crate::JobsReason::RecycleEntryNotFound,
                 format!("recycle entry {entry_id}"),
             )
         };
@@ -2244,11 +2341,12 @@ impl AppUseCase {
 
         let mut found = Vec::new();
         for (media_root, config) in self.resolve_all_recycle_configs().await {
-            // A disabled bin lists nothing; the readiness of an enabled one
-            // is checked again by the lookup of each selected entry.
-            if !(config.enabled && config.cleanup_enabled) {
+            // A bin whose path was refused lists nothing; the readiness of
+            // any other is checked again by the lookup of each selected entry.
+            if !config.cleanup_enabled {
                 continue;
             }
+            let config = config.for_existing_entries();
             let names = match selected_names_in_recycle_bin(&config.base_path, &wanted).await {
                 Ok(names) => names,
                 Err(error) => {
@@ -2334,7 +2432,7 @@ impl AppUseCase {
         for entry_id in entry_ids {
             let library_id = available_by_id.get(entry_id).ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::jobs::RECYCLE_ENTRY_NOT_FOUND,
+                    crate::JobsReason::RecycleEntryNotFound,
                     format!("recycle entry {entry_id}"),
                 )
             })?;
@@ -2360,7 +2458,7 @@ impl AppUseCase {
                 .await
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::jobs::RECYCLE_OPERATION_ALREADY_RUNNING,
+                        crate::JobsReason::RecycleOperationAlreadyRunning,
                         format!("a recycle operation is already running for {entry_id}"),
                     )
                 })?;
@@ -2502,7 +2600,7 @@ impl AppUseCase {
         };
         if !clear_bad_file {
             return Err(AppError::validation_refused_with_facts(
-                crate::error_reasons::media::RESTORE_MATCHES_BAD_FILE,
+                crate::MediaReason::RestoreMatchesBadFile,
                 "this recycled file was marked bad for its title; confirm to restore it and clear the mark",
                 vec![crate::RefusalFact::new(
                     crate::media_issues::BAD_FILE_ENTRY_ID_FACT,
@@ -2556,7 +2654,7 @@ impl AppUseCase {
         let Ok(Some(title)) = self.services.catalog.titles.get_by_id(title_id).await else {
             return unchanged(original_path);
         };
-        let numbering = scryer_domain::LibraryNumbering::from_title_tags(&title.tags);
+        let numbering = title.options.effective_library_numbering();
         if numbering != scryer_domain::LibraryNumbering::Community {
             return unchanged(original_path);
         }
@@ -2714,7 +2812,7 @@ impl AppUseCase {
 
         for (media_root, config) in self.resolve_all_recycle_configs().await {
             if let Some((entry_dir, manifest)) =
-                crate::recycle_bin::find_entry(&config, entry_id).await?
+                crate::recycle_bin::find_entry(&config.for_existing_entries(), entry_id).await?
             {
                 let entry = crate::recycle_bin::RecycleEntry {
                     entry_id: entry_id.to_string(),
@@ -2726,7 +2824,7 @@ impl AppUseCase {
                     .await?
                     .ok_or_else(|| {
                         AppError::unauthorized_reason(
-                            crate::error_reasons::jobs::LIBRARY_ACCESS_DENIED,
+                            crate::JobsReason::LibraryAccessDenied,
                             "You do not have access to this library".to_string(),
                         )
                     })?;
@@ -2744,7 +2842,7 @@ impl AppUseCase {
                     &library_roots,
                 ) {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::jobs::PATH_OUTSIDE_LIBRARY_ROOT,
+                        crate::JobsReason::PathOutsideLibraryRoot,
                         format!(
                             "refusing to restore recycle entry {} because original path is outside the resolved library roots: {}",
                             entry_id, manifest.original_path
@@ -2771,13 +2869,15 @@ impl AppUseCase {
                     payload_size,
                     library_id: library.id,
                     library_roots,
+                    // As configured: a file the restore replaces only goes
+                    // into a bin that is switched on.
                     recycle_config: config,
                 });
             }
         }
 
         Err(AppError::not_found_reason(
-            crate::error_reasons::jobs::RECYCLE_ENTRY_NOT_FOUND,
+            crate::JobsReason::RecycleEntryNotFound,
             format!("recycle entry {}", entry_id),
         ))
     }
@@ -3265,7 +3365,7 @@ impl AppUseCase {
 
         if !context.recycle_config.enabled || !context.recycle_config.cleanup_enabled {
             return Err(AppError::validation_refused(
-                crate::error_reasons::jobs::REPLACE_RECYCLE_BIN_UNAVAILABLE,
+                crate::JobsReason::ReplaceRecycleBinUnavailable,
                 format!(
                     "refusing to replace {} because the recycle bin is unavailable",
                     original_path.display()
@@ -3302,6 +3402,7 @@ impl AppUseCase {
                 .as_ref()
                 .map(crate::recycle_bin::RecycledMediaRowSnapshot::from_media_file),
             link_target: None,
+            swap: None,
         };
         let displaced = crate::recycle_bin::recycle_file_pending(
             &context.recycle_config,
@@ -3419,7 +3520,7 @@ impl AppUseCase {
                 let current = restore_target(&context.restore_destination).await?;
                 let current_state = restore_target_fingerprint(current);
                 if expected_target_states.get(entry_id) != Some(&current_state) {
-                    return Err(AppError::validation_refused(crate::error_reasons::jobs::RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION, "restore destination changed after confirmation; preview and retry this item"
+                    return Err(AppError::validation_refused(crate::JobsReason::RestoreDestinationChangedAfterConfirmation, "restore destination changed after confirmation; preview and retry this item"
                             .to_string()));
                 }
                 self.restore_recycled_item_from_context(
@@ -3743,6 +3844,7 @@ impl AppUseCase {
         let roots = self.recycle_root_libraries().await?;
 
         for (media_root, config) in self.resolve_all_recycle_configs().await {
+            let config = config.for_existing_entries();
             if let Some(committed_entry) =
                 crate::recycle_bin::find_committed_entry(&config, entry_id).await?
             {
@@ -3756,7 +3858,7 @@ impl AppUseCase {
                     .await?
                     .ok_or_else(|| {
                         AppError::unauthorized_reason(
-                            crate::error_reasons::jobs::LIBRARY_ACCESS_DENIED,
+                            crate::JobsReason::LibraryAccessDenied,
                             "You do not have access to this library".to_string(),
                         )
                     })?;
@@ -3776,13 +3878,14 @@ impl AppUseCase {
                         upgrades
                             .entry(config.base_path.clone())
                             .or_insert_with(|| UpgradePurgeContext::unlisted(&config)),
+                        &mut RecyclePurgeWarnings::default(),
                     )
                     .await;
             }
         }
 
         Err(AppError::not_found_reason(
-            crate::error_reasons::jobs::RECYCLE_ENTRY_NOT_FOUND,
+            crate::JobsReason::RecycleEntryNotFound,
             format!("recycle entry {}", entry_id),
         ))
     }
@@ -3809,7 +3912,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::jobs::EMPTYING_RECYCLE_BIN_ALREADY_RUNNING,
+                    crate::JobsReason::EmptyingRecycleBinAlreadyRunning,
                     "emptying the recycle bin is already running",
                 )
             })?;
@@ -3870,9 +3973,11 @@ impl AppUseCase {
 
         let mut total = 0u32;
         for (media_root, config) in self.resolve_all_recycle_configs().await {
+            let config = config.for_existing_entries();
             match crate::recycle_bin::list_committed_entries_with_upgrade_links(&config).await {
                 Ok(listing) => {
                     let mut upgrades = UpgradePurgeContext::listed(listing.upgrade_links);
+                    let mut warnings = RecyclePurgeWarnings::default();
                     for entry in listing.committed {
                         let entry_id = entry
                             .entry_dir
@@ -3900,18 +4005,24 @@ impl AppUseCase {
                                 &entry,
                                 actor,
                                 &mut upgrades,
+                                &mut warnings,
                             )
                             .await
                         {
                             Ok(true) => total += 1,
                             Ok(false) => {}
-                            Err(error) => warn!(
-                                path = %entry.entry_dir.display(),
-                                error = %error,
-                                "failed to empty recycle entry"
-                            ),
+                            Err(error) => {
+                                if warnings.admit() {
+                                    warn!(
+                                        path = %entry.entry_dir.display(),
+                                        error = %error,
+                                        "failed to empty recycle entry"
+                                    );
+                                }
+                            }
                         }
                     }
+                    warnings.finish(&media_root);
                 }
                 Err(e) => {
                     info!(error = %e, media_root = %media_root, "failed to empty recycle bin")
@@ -3919,6 +4030,33 @@ impl AppUseCase {
             }
         }
         Ok(total)
+    }
+}
+
+/// Bounds the warnings one purge pass logs about the entries of one bin.
+/// Logging only: nothing about an entry is decided from it.
+#[derive(Debug, Default)]
+pub(crate) struct RecyclePurgeWarnings {
+    raised: u32,
+}
+
+impl RecyclePurgeWarnings {
+    /// Counts a warning, and says whether it is still one to log.
+    pub(crate) fn admit(&mut self) -> bool {
+        self.raised = self.raised.saturating_add(1);
+        self.raised <= RECYCLE_PURGE_WARNING_LIMIT
+    }
+
+    /// Reports how many warnings were counted but not logged, if any were.
+    pub(crate) fn finish(self, media_root: &str) {
+        let unlogged = self.raised.saturating_sub(RECYCLE_PURGE_WARNING_LIMIT);
+        if unlogged > 0 {
+            warn!(
+                media_root = %media_root,
+                unlogged,
+                "more recycle purge warnings were raised than were logged"
+            );
+        }
     }
 }
 
@@ -4153,7 +4291,7 @@ fn next_orphan_media_file(
     None
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "1"))]
 mod tests {
     use super::*;
 
@@ -4359,21 +4497,24 @@ mod tests {
             .map(|row| probe_label(&probe_orphan_media_file(row, &mut root_checks)))
             .collect::<Vec<_>>();
         assert_eq!(actual, expected);
-        let empty_reason = crate::error_reasons::fs_safety::CONFIGURED_MEDIA_ROOT_EMPTY;
+        let empty_reason = crate::FsSafetyReason::ConfiguredMediaRootEmpty;
         let mut required = vec![
             "present".to_string(),
             "orphan".to_string(),
             format!("refused:{empty_reason}"),
             format!(
                 "refused:{}",
-                crate::error_reasons::fs_safety::CONFIGURED_MEDIA_ROOT_UNAVAILABLE
+                crate::FsSafetyReason::ConfiguredMediaRootUnavailable
             ),
-            format!("refused:{}", crate::delete_refusal::PATH_OUTSIDE_ROOTS),
+            format!(
+                "refused:{}",
+                crate::delete_refusal::DeleteRefusal::PathOutsideRoots
+            ),
         ];
         if cfg!(unix) {
             required.push(format!(
                 "refused:{}",
-                crate::error_reasons::fs_safety::CONFIGURED_MEDIA_ROOT_SYMLINK
+                crate::FsSafetyReason::ConfiguredMediaRootSymlink
             ));
         }
         for label in &required {
@@ -4425,7 +4566,7 @@ mod tests {
         );
         let refused_empty = format!(
             "refused:{}",
-            crate::error_reasons::fs_safety::CONFIGURED_MEDIA_ROOT_EMPTY
+            crate::FsSafetyReason::ConfiguredMediaRootEmpty
         );
         assert!(
             labels[first_refused..]

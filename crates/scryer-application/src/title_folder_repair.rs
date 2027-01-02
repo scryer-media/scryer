@@ -26,21 +26,19 @@ use crate::title_folder_keys::{
 
 /// Why a title's recorded folder was cleared, stored beside the title.
 pub mod reasons {
-    /// Another title recorded the same folder and kept it.
-    pub const SHARED_FOLDER: &str = "TITLE_FOLDER_CONFLICT_SHARED_FOLDER";
-    /// The folder lay inside another title's folder, which was kept.
-    pub const INSIDE_KEPT_FOLDER: &str = "TITLE_FOLDER_CONFLICT_INSIDE_KEPT_FOLDER";
-    /// The folder held another title's folder, which was kept.
-    pub const HOLDS_KEPT_FOLDER: &str = "TITLE_FOLDER_CONFLICT_HOLDS_KEPT_FOLDER";
-    /// The folder was a library root, or held one.
-    pub const LIBRARY_ROOT: &str = "TITLE_FOLDER_CONFLICT_LIBRARY_ROOT";
-    /// Every reason a title folder can be cleared for.
-    pub const ALL: &[&str] = &[
-        SHARED_FOLDER,
-        INSIDE_KEPT_FOLDER,
-        HOLDS_KEPT_FOLDER,
-        LIBRARY_ROOT,
-    ];
+    crate::reason_codes! {
+        /// Every reason a title folder can be cleared for.
+        pub enum TitleFolderConflictReason {
+            /// Another title recorded the same folder and kept it.
+            SharedFolder => "TITLE_FOLDER_CONFLICT_SHARED_FOLDER",
+            /// The folder lay inside another title's folder, which was kept.
+            InsideKeptFolder => "TITLE_FOLDER_CONFLICT_INSIDE_KEPT_FOLDER",
+            /// The folder held another title's folder, which was kept.
+            HoldsKeptFolder => "TITLE_FOLDER_CONFLICT_HOLDS_KEPT_FOLDER",
+            /// The folder was a library root, or held one.
+            LibraryRoot => "TITLE_FOLDER_CONFLICT_LIBRARY_ROOT",
+        }
+    }
 }
 
 /// One title taking part in the repair.
@@ -59,7 +57,7 @@ pub struct TitleFolderRepairCandidate {
 pub struct ClearedTitleFolder {
     pub title_id: String,
     pub lost_folder: String,
-    pub reason: &'static str,
+    pub reason: reasons::TitleFolderConflictReason,
     /// The title it lost to; for a library root conflict, the root's key.
     pub kept_by: String,
 }
@@ -163,11 +161,13 @@ fn kept_overlap(
         .map(|(_, &index)| (index, TitleFolderKeyRelation::Contains))
 }
 
-fn reason_for_loser(relation_of_loser: TitleFolderKeyRelation) -> &'static str {
+fn reason_for_loser(
+    relation_of_loser: TitleFolderKeyRelation,
+) -> reasons::TitleFolderConflictReason {
     match relation_of_loser {
-        TitleFolderKeyRelation::Same => reasons::SHARED_FOLDER,
-        TitleFolderKeyRelation::Inside => reasons::INSIDE_KEPT_FOLDER,
-        TitleFolderKeyRelation::Contains => reasons::HOLDS_KEPT_FOLDER,
+        TitleFolderKeyRelation::Same => reasons::TitleFolderConflictReason::SharedFolder,
+        TitleFolderKeyRelation::Inside => reasons::TitleFolderConflictReason::InsideKeptFolder,
+        TitleFolderKeyRelation::Contains => reasons::TitleFolderConflictReason::HoldsKeptFolder,
     }
 }
 
@@ -238,7 +238,7 @@ pub fn title_folder_library_root_conflicts(
             Some(ClearedTitleFolder {
                 title_id: title.title_id.clone(),
                 lost_folder: title.folder_path.clone(),
-                reason: reasons::LIBRARY_ROOT,
+                reason: reasons::TitleFolderConflictReason::LibraryRoot,
                 kept_by: root.clone(),
             })
         })
@@ -262,7 +262,7 @@ pub fn plan_title_folder_repair(
         .collect()
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use chrono::TimeZone;
 
@@ -278,7 +278,9 @@ mod tests {
         }
     }
 
-    fn cleared(plan: &[TitleFolderRepairComponent]) -> Vec<(String, &'static str, String)> {
+    fn cleared(
+        plan: &[TitleFolderRepairComponent],
+    ) -> Vec<(String, reasons::TitleFolderConflictReason, String)> {
         plan.iter()
             .flat_map(|component| component.cleared.iter())
             .map(|cleared| {
@@ -294,7 +296,7 @@ mod tests {
     #[test]
     fn reasons_are_distinct_prefixed_and_screaming_snake_case() {
         let mut seen = std::collections::BTreeSet::new();
-        for reason in reasons::ALL {
+        for reason in reasons::TitleFolderConflictReason::CODES {
             assert!(seen.insert(*reason), "duplicate {reason}");
             assert!(reason.starts_with("TITLE_FOLDER_CONFLICT_"), "{reason}");
             assert!(
@@ -316,7 +318,7 @@ mod tests {
             cleared(&plan),
             [(
                 "emberfall-a".into(),
-                reasons::SHARED_FOLDER,
+                reasons::TitleFolderConflictReason::SharedFolder,
                 "emberfall-b".into()
             )]
         );
@@ -332,7 +334,7 @@ mod tests {
             cleared(&plan),
             [(
                 "emberfall-late".into(),
-                reasons::SHARED_FOLDER,
+                reasons::TitleFolderConflictReason::SharedFolder,
                 "emberfall-early".into()
             )]
         );
@@ -346,7 +348,11 @@ mod tests {
         ]);
         assert_eq!(
             cleared(&plan),
-            [("inner".into(), reasons::INSIDE_KEPT_FOLDER, "outer".into())]
+            [(
+                "inner".into(),
+                reasons::TitleFolderConflictReason::InsideKeptFolder,
+                "outer".into()
+            )]
         );
     }
 
@@ -358,7 +364,11 @@ mod tests {
         ]);
         assert_eq!(
             cleared(&plan),
-            [("outer".into(), reasons::HOLDS_KEPT_FOLDER, "inner".into())]
+            [(
+                "outer".into(),
+                reasons::TitleFolderConflictReason::HoldsKeptFolder,
+                "inner".into()
+            )]
         );
     }
 
@@ -376,8 +386,16 @@ mod tests {
         assert_eq!(
             cleared(&plan),
             [
-                ("bottom".into(), reasons::INSIDE_KEPT_FOLDER, "top".into()),
-                ("middle".into(), reasons::INSIDE_KEPT_FOLDER, "top".into()),
+                (
+                    "bottom".into(),
+                    reasons::TitleFolderConflictReason::InsideKeptFolder,
+                    "top".into()
+                ),
+                (
+                    "middle".into(),
+                    reasons::TitleFolderConflictReason::InsideKeptFolder,
+                    "top".into()
+                ),
             ]
         );
     }
@@ -393,7 +411,7 @@ mod tests {
             cleared(&plan),
             [(
                 "outer".into(),
-                reasons::HOLDS_KEPT_FOLDER,
+                reasons::TitleFolderConflictReason::HoldsKeptFolder,
                 "inner-one".into()
             )]
         );
@@ -450,13 +468,13 @@ mod tests {
             [
                 (
                     "emberfall-root".to_string(),
-                    reasons::LIBRARY_ROOT,
+                    reasons::TitleFolderConflictReason::LibraryRoot,
                     "/srv/media/".to_string(),
                     "/srv/media".to_string()
                 ),
                 (
                     "cinderwake-parent".to_string(),
-                    reasons::LIBRARY_ROOT,
+                    reasons::TitleFolderConflictReason::LibraryRoot,
                     "/srv".to_string(),
                     "/srv/media".to_string()
                 ),
@@ -496,7 +514,7 @@ mod tests {
             cleared(&plan),
             [(
                 "ashgrove-outer".into(),
-                reasons::HOLDS_KEPT_FOLDER,
+                reasons::TitleFolderConflictReason::HoldsKeptFolder,
                 "ashgrove-season".into()
             )]
         );
@@ -518,7 +536,8 @@ mod tests {
         assert_eq!(plan[0].members.len(), 20_001);
         assert_eq!(plan[0].cleared.len(), 20_000);
         assert!(plan[0].cleared.iter().all(|cleared| {
-            cleared.reason == reasons::INSIDE_KEPT_FOLDER && cleared.kept_by == "ashgrove-outer"
+            cleared.reason == reasons::TitleFolderConflictReason::InsideKeptFolder
+                && cleared.kept_by == "ashgrove-outer"
         }));
     }
 
@@ -531,7 +550,8 @@ mod tests {
         assert_eq!(plan.len(), 1);
         assert_eq!(plan[0].cleared.len(), 19_999);
         assert!(plan[0].cleared.iter().all(|cleared| {
-            cleared.reason == reasons::SHARED_FOLDER && cleared.kept_by == "cinderwake-00000"
+            cleared.reason == reasons::TitleFolderConflictReason::SharedFolder
+                && cleared.kept_by == "cinderwake-00000"
         }));
     }
 

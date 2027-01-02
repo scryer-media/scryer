@@ -14,6 +14,25 @@ type UseGlobalStatusToastOptions = {
 
 const DEFAULT_DEDUPE_MS = 1200;
 
+/** The toasts on screen for each stable id, so a caller can take them down. */
+const openToasts = new Map<string, Set<string | number>>();
+
+function forgetToast(toastId: string, id: string | number) {
+  const open = openToasts.get(toastId);
+  open?.delete(id);
+  if (open?.size === 0) {
+    openToasts.delete(toastId);
+  }
+}
+
+/** Takes down every toast shown with this `toastId`, once it no longer applies. */
+export function dismissGlobalStatusToast(toastId: string) {
+  for (const id of openToasts.get(toastId) ?? []) {
+    toast.dismiss(id);
+  }
+  openToasts.delete(toastId);
+}
+
 export function useGlobalStatusToast(
   setGlobalStatus: SetGlobalStatus,
   { dedupeMs = DEFAULT_DEDUPE_MS }: UseGlobalStatusToastOptions = {},
@@ -58,14 +77,28 @@ export function useGlobalStatusToast(
       // frame) then lands on the freshly created one, which vanishes within a
       // frame or two and never gets read. Fresh sonner ids keep every toast
       // independent while the span id stays a stable DOM contract.
-      const toastOptions = {};
+      const toastId = options?.toastId;
+      const toastOptions = {
+        ...(options?.history === false ? { history: false as const } : {}),
+        ...(toastId
+          ? {
+              onDismiss: (closed: { id: string | number }) =>
+                forgetToast(toastId, closed.id),
+              onAutoClose: (closed: { id: string | number }) =>
+                forgetToast(toastId, closed.id),
+            }
+          : {}),
+      };
 
-      if (toastLevel === "SUCCESS") {
-        toast.success(content, toastOptions);
-      } else if (toastLevel === "ERROR") {
-        toast.error(content, toastOptions);
-      } else {
-        toast.warning(content, toastOptions);
+      const shown =
+        toastLevel === "SUCCESS"
+          ? toast.success(content, toastOptions)
+          : toastLevel === "ERROR"
+            ? toast.error(content, toastOptions)
+            : toast.warning(content, toastOptions);
+      if (toastId) {
+        const open = openToasts.get(toastId) ?? new Set<string | number>();
+        openToasts.set(toastId, open.add(shown));
       }
 
       lastToastRef.current = { key, at: now };

@@ -3,7 +3,6 @@ import test from "node:test";
 
 import {
   addSetupRoot,
-  bootstrapSetupMediaRoots,
   plannedSetupRootSaves,
   removeSetupRoot,
   replaceSetupRoot,
@@ -13,9 +12,14 @@ import {
   setupMediaRootsFromLibraries,
   setupRootsNeedStoredRoots,
   type SetupMediaLibraries,
+  type SetupMediaRoots,
 } from "./setup-media-paths.ts";
 
-const defaultRoots = bootstrapSetupMediaRoots();
+const containerRoots: SetupMediaRoots = {
+  movies: [{ path: "/data/movies", isDefault: true }],
+  series: [{ path: "/data/series", isDefault: true }],
+  anime: [{ path: "/data/anime", isDefault: true }],
+};
 
 function library(id: string, facet: string, paths: string[], isDefault = true) {
   return {
@@ -36,7 +40,7 @@ test("confirmed missing setup paths warn but still save and advance", async () =
   let savedValidationState: unknown = null;
 
   await runAdvisorySetupMediaPathSave({
-    roots: defaultRoots,
+    roots: containerRoots,
     validatePath: async () => ({
       graphQLErrors: [{ extensions: { code: "VALIDATION_ERROR" } }],
     }),
@@ -64,7 +68,7 @@ test("unavailable setup validation remains advisory", async () => {
   let validationState: unknown = null;
 
   await runAdvisorySetupMediaPathSave({
-    roots: defaultRoots,
+    roots: containerRoots,
     validatePath: async () => ({
       graphQLErrors: [{ extensions: { code: "SERVICE_UNAVAILABLE" } }],
     }),
@@ -86,7 +90,7 @@ test("a setup path save failure prevents advancement", async () => {
 
   await assert.rejects(
     runAdvisorySetupMediaPathSave({
-      roots: defaultRoots,
+      roots: containerRoots,
       validatePath: async () => null,
       onValidation: () => {},
       save: async () => {
@@ -117,8 +121,30 @@ test("a configured instance shows every root of each default library", () => {
   assert.deepEqual(roots.series, [
     { id: "series-0", path: "/media/tv", isDefault: true },
   ]);
-  // No default anime library was read, so the bootstrap folder stands in.
-  assert.deepEqual(roots.anime, defaultRoots.anime);
+  // No default anime library was read: nothing is filled in for it.
+  assert.deepEqual(roots.anime, []);
+});
+
+test("a library with no folder yet shows none and saves the chosen one", () => {
+  const libraries = setupMediaLibraries([library("movies", "MOVIE", [])]);
+  const roots = setupMediaRootsFromLibraries(libraries);
+  assert.deepEqual(roots.movies, []);
+  assert.deepEqual(plannedSetupRootSaves(roots, libraries), []);
+
+  assert.deepEqual(
+    plannedSetupRootSaves(
+      { ...roots, movies: addSetupRoot(roots.movies, "D:\\Films") },
+      libraries,
+    ),
+    [
+      {
+        field: "movies",
+        libraryId: "movies",
+        roots: [{ path: "D:\\Films", isDefault: true }],
+        removedRootIds: [],
+      },
+    ],
+  );
 });
 
 test("editing roots keeps one default and no duplicates", () => {

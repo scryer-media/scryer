@@ -245,6 +245,7 @@ pub(super) fn result_heap(result: &IndexerSearchResult) -> usize {
         + optional(&attrs.credential_parameter)
         + optional(&attrs.tmdb_id)
         + optional(&attrs.imdb_id)
+        + optional(&attrs.anidb_id)
         + strings(&attrs.categories)
         + attrs.original.capacity() * size_of::<scryer_plugin_sdk::PluginReleaseAttribute>();
     bytes += attrs
@@ -364,7 +365,7 @@ pub(super) fn result_heap(result: &IndexerSearchResult) -> usize {
     bytes
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests {
     use super::*;
 

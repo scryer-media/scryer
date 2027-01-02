@@ -5,7 +5,11 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::disk::{Access, Disk, EntryKind, Parents, Replace, reason};
+use crate::archive_extractor::archive_workspace_is_readable;
+use crate::disk::{
+    Access, Depth, Disk, DiskError, EntryKind, LinkAfter, LinkProof, Open, Parents, PathFault,
+    Refused, Replace, Unproven, reason,
+};
 use crate::{AppError, AppResult, AppUseCase, stored_paths::path_to_stored_string};
 
 const MAX_ENTRIES: usize = 100_000;
@@ -103,12 +107,19 @@ impl SceneSubtitlePlan {
         roots: &[PathBuf],
         client_sidecars: &[PathBuf],
     ) -> AppResult<Self> {
-        let archive_root = roots
-            .iter()
-            .find(|root| crate::archive_extractor::is_owned_archive_workspace(root))
-            .map(PathBuf::as_path);
-        let Some(root) =
-            archive_root.or_else(|| client_sidecars.iter().find_map(|path| path.parent()))
+        let archive_root = {
+            let roots = roots.to_vec();
+            tokio::task::spawn_blocking(move || archive_workspaces(&roots))
+                .await
+                .map_err(|error| {
+                    AppError::Repository(format!("scene subtitle worker failed: {error}"))
+                })??
+                .into_iter()
+                .next()
+        };
+        let Some(root) = archive_root
+            .as_deref()
+            .or_else(|| client_sidecars.iter().find_map(|path| path.parent()))
         else {
             return Ok(Self::default());
         };
@@ -136,7 +147,8 @@ impl SceneSubtitlePlan {
             if from_archive {
                 Self::discover_with_control(&videos, &roots, &control)
             } else {
-                Self::discover_client_reported(&videos, &client_sidecars, &control)
+                let download = roots.first().map(PathBuf::as_path);
+                Self::discover_client_reported(&videos, download, &client_sidecars, &control)
             }
         })
         .await;
@@ -162,20 +174,16 @@ impl SceneSubtitlePlan {
         roots: &[PathBuf],
         control: &IoControl,
     ) -> AppResult<Self> {
-        let Some(staging_root) = roots
-            .iter()
-            .find(|root| crate::archive_extractor::is_owned_archive_workspace(root))
-        else {
+        let workspaces = archive_workspaces(roots)?;
+        let Some(staging_root) = workspaces.first() else {
             return Ok(Self::default());
         };
-        let mut paths = BTreeSet::new();
+        let disk = Disk::process();
+        let mut paths = BTreeMap::new();
         let mut count = 0;
         let mut replaced = BTreeSet::new();
-        for root in roots {
+        for root in &workspaces {
             control.check()?;
-            if !crate::archive_extractor::is_owned_archive_workspace(root) {
-                continue;
-            }
             replaced.extend(crate::archive_extractor::replaced_archive_sources(root)?);
             collect_subtitles(root, 0, &mut count, &mut paths, control)?;
         }
@@ -185,29 +193,40 @@ impl SceneSubtitlePlan {
         };
         if paths.len() > MAX_SUBTITLE_FILES {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::SCENE_SUBTITLE_FILE_COUNT_LIMIT_EXCEEDED,
+                crate::ImportReason::SceneSubtitleFileCountLimitExceeded,
                 "scene subtitle file count limit exceeded; workspace preserved",
             ));
         }
-        for path in paths {
+        for (path, listed) in paths {
             control.check()?;
-            let size = open_owned_subtitle(&path, staging_root)?
-                .metadata()
-                .map_err(|error| AppError::Repository(error.to_string()))?
-                .len();
+            let on_share = disk.is_on_network_share(&path);
+            let size = match listed {
+                // The listing read the name itself, and nothing on a share is
+                // reached through a link.
+                Some(size) if on_share => size,
+                None if on_share => share_subtitle_size(&path)?,
+                _ => open_owned_subtitle(&path, staging_root)?
+                    .metadata()
+                    .map_err(|error| AppError::Repository(error.to_string()))?
+                    .len(),
+            };
             if size > MAX_SUBTITLE_BYTES
                 || plan.total_bytes.saturating_add(size) > MAX_TOTAL_SUBTITLE_BYTES
             {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::import::SCENE_SUBTITLE_AGGREGATE_SIZE_LIMIT_EXCEEDED,
+                    crate::ImportReason::SceneSubtitleAggregateSizeLimitExceeded,
                     "scene subtitle aggregate size limit exceeded; workspace preserved",
                 ));
             }
             plan.total_bytes += size;
-            if Disk::process()
-                .canonicalize_blocking(&path)
-                .is_ok_and(|canonical| replaced.contains(&canonical))
-            {
+            // A path on a share is its own canonical path.
+            let was_replaced = if on_share {
+                replaced.contains(&path)
+            } else {
+                disk.canonicalize_blocking(&path)
+                    .is_ok_and(|canonical| replaced.contains(&canonical))
+            };
+            if was_replaced {
                 continue;
             }
             plan.assign(path, videos);
@@ -218,18 +237,30 @@ impl SceneSubtitlePlan {
     /// A plan for the sidecars the download client reported writing beside
     /// the media. Only those files are read; the rest of the download is not
     /// walked, so a loose subtitle the client did not write is never imported.
+    /// A reported file outside `download`, the path the client reported for
+    /// the download itself, is not the download's and is left out.
     fn discover_client_reported(
         videos: &[(PathBuf, PathBuf)],
+        download: Option<&Path>,
         sidecars: &[PathBuf],
         control: &IoControl,
     ) -> AppResult<Self> {
-        let paths = sidecars.iter().cloned().collect::<BTreeSet<_>>();
+        let mut paths = sidecars.iter().cloned().collect::<BTreeSet<_>>();
+        let folder = download.and_then(|download| {
+            // A download of a single file is reported as that file.
+            if videos.iter().any(|(physical, _)| physical == download) {
+                download.parent()
+            } else {
+                Some(download)
+            }
+        });
+        keep_sidecars_under(folder, &mut paths);
         if paths.is_empty() {
             return Ok(Self::default());
         }
         if paths.len() > MAX_SUBTITLE_FILES {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::SCENE_SUBTITLE_FILE_COUNT_LIMIT_EXCEEDED,
+                crate::ImportReason::SceneSubtitleFileCountLimitExceeded,
                 "scene subtitle file count limit exceeded; sources preserved",
             ));
         }
@@ -237,6 +268,7 @@ impl SceneSubtitlePlan {
             origin: Some(SubtitleOrigin::ClientReported),
             ..Default::default()
         };
+        let mut share_folder = ReportedFolder::default();
         for path in paths {
             control.check()?;
             if !scryer_domain::is_subtitle_file(&path) {
@@ -244,15 +276,19 @@ impl SceneSubtitlePlan {
                 tracing::warn!("client-reported sidecar skipped because it is not a subtitle");
                 continue;
             }
-            let size = open_client_subtitle(&path)?
-                .metadata()
-                .map_err(|error| AppError::Repository(error.to_string()))?
-                .len();
+            let size = if Disk::process().is_on_network_share(&path) {
+                share_folder.subtitle_size(&path)?
+            } else {
+                open_client_subtitle(&path)?
+                    .metadata()
+                    .map_err(|error| AppError::Repository(error.to_string()))?
+                    .len()
+            };
             if size > MAX_SUBTITLE_BYTES
                 || plan.total_bytes.saturating_add(size) > MAX_TOTAL_SUBTITLE_BYTES
             {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::import::SCENE_SUBTITLE_AGGREGATE_SIZE_LIMIT_EXCEEDED,
+                    crate::ImportReason::SceneSubtitleAggregateSizeLimitExceeded,
                     "scene subtitle aggregate size limit exceeded; sources preserved",
                 ));
             }
@@ -304,7 +340,7 @@ impl SceneSubtitlePlan {
         }
         let context = self.context.as_ref().ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::import::SCENE_SUBTITLE_DELIVERY_CONTEXT_UNAVAILABLE,
+                crate::ImportReason::SceneSubtitleDeliveryContextUnavailable,
                 "scene subtitle delivery context is unavailable",
             )
         })?;
@@ -339,7 +375,7 @@ impl SceneSubtitlePlan {
             .services
             .library
             .media_files
-            .get_media_file_by_path(&path_to_stored_string(destination))
+            .get_media_file_summary_by_path(&path_to_stored_string(destination))
             .await?
         {
             crate::subtitles::reconcile_external_subtitles_for_media_file(
@@ -371,13 +407,13 @@ impl SceneSubtitlePlan {
         };
         let stem = destination.file_stem().ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::import::IMPORTED_VIDEO_NO_FILENAME_STEM,
+                crate::ImportReason::ImportedVideoNoFilenameStem,
                 "imported video has no filename stem",
             )
         })?;
         let parent = destination.parent().ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::import::IMPORTED_VIDEO_NO_PARENT_DIRECTORY,
+                crate::ImportReason::ImportedVideoNoParentDirectory,
                 "imported video has no parent directory",
             )
         })?;
@@ -388,13 +424,20 @@ impl SceneSubtitlePlan {
                 .available_bytes,
             self.total_bytes,
         )?;
+        // Asked once here for a workspace on a share, not for every subtitle.
+        if let Some(SubtitleOrigin::ArchiveWorkspace(workspace)) = &self.origin
+            && Disk::process().is_on_network_share(workspace)
+            && !archive_workspace_is_readable(workspace)?
+        {
+            return Err(staging_requires_workspace());
+        }
         let mut targets = BTreeSet::new();
         for (_, suffix) in files {
             let mut name = stem.to_os_string();
             name.push(suffix);
             if !targets.insert(parent.join(name)) {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::import::MULTIPLE_SCENE_SUBTITLES_MAP_SAME_DESTINATION,
+                    crate::ImportReason::MultipleSceneSubtitlesMapSameDestination,
                     "multiple scene subtitles map to the same destination; sources preserved",
                 ));
             }
@@ -408,7 +451,7 @@ impl SceneSubtitlePlan {
                 &parent.join(name),
                 self.origin.as_ref().ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::import::SCENE_SUBTITLE_STAGING_WORKSPACE_UNAVAILABLE,
+                        crate::ImportReason::SceneSubtitleStagingWorkspaceUnavailable,
                         "scene subtitle staging workspace is unavailable",
                     )
                 })?,
@@ -450,6 +493,150 @@ impl SceneSubtitlePlan {
     }
 }
 
+fn staging_requires_workspace() -> AppError {
+    AppError::validation_refused(
+        crate::ImportReason::SceneSubtitleStagingRequiresOwnedArchiveWorkspace,
+        "scene subtitle staging requires an owned archive workspace",
+    )
+}
+
+/// The archive workspaces among `roots`, in their order.
+fn archive_workspaces(roots: &[PathBuf]) -> AppResult<Vec<PathBuf>> {
+    let mut workspaces = Vec::new();
+    for root in roots {
+        if archive_workspace_is_readable(root)? {
+            workspaces.push(root.clone());
+        }
+    }
+    Ok(workspaces)
+}
+
+/// A subtitle's name on a share that could not be read. A share that gave no
+/// answer is a failure like any other, never a subtitle that is not there.
+fn share_name_failure(fault: &PathFault) -> AppError {
+    let reason = crate::import_read_reason_of(fault.cause()).code();
+    AppError::RepositoryFailed {
+        message: format!("a subtitle on a network share could not be read: {fault}"),
+        reason,
+    }
+}
+
+/// [`share_name_failure`] for an open or a listing.
+fn share_disk_failure(error: &DiskError) -> AppError {
+    let reason = match error.reason() {
+        reason::DISK_PATH_MISSING => crate::ImportReason::FileNotFound.code(),
+        reason::DISK_PERMISSION_DENIED => crate::ImportReason::PermissionDenied.code(),
+        _ => crate::ImportReason::IoFailed.code(),
+    };
+    AppError::RepositoryFailed {
+        message: format!("subtitles on a network share could not be read: {error}"),
+        reason,
+    }
+}
+
+fn subtitle_not_regular_file() -> AppError {
+    AppError::validation_refused(
+        crate::ImportReason::SceneSubtitleNotRegularFile,
+        "scene subtitle is not a regular file",
+    )
+}
+
+/// The size of a subtitle on a share by one read of its name.
+fn share_subtitle_size(path: &Path) -> AppResult<u64> {
+    let read = Disk::process()
+        .read_name_blocking(path)
+        .map_err(|fault| share_name_failure(&fault))?;
+    if read.kind != EntryKind::File {
+        return Err(subtitle_not_regular_file());
+    }
+    Ok(read.size)
+}
+
+/// Drops the reported sidecars that do not lie under the download's `folder`.
+/// Reads: one resolve of the folder and of each distinct sidecar folder on
+/// this machine; none on a share, where a path leads only to itself.
+fn keep_sidecars_under(folder: Option<&Path>, sidecars: &mut BTreeSet<PathBuf>) {
+    if sidecars.is_empty() {
+        return;
+    }
+    let on_share = folder.is_some_and(super::is_where_shares_appear);
+    let real = |path: &Path| Disk::process().canonicalize_blocking(path).ok();
+    let real_folder = if on_share {
+        None
+    } else {
+        folder.and_then(real)
+    };
+    let mut checked: Option<(PathBuf, bool)> = None;
+    let reported = sidecars.len();
+    sidecars.retain(|path| {
+        let Some(parent) = path.parent() else {
+            return false;
+        };
+        if on_share {
+            return folder.is_some_and(|folder| {
+                !path
+                    .components()
+                    .any(|component| component == std::path::Component::ParentDir)
+                    && (super::path_is_under_root(parent, folder)
+                        || super::share_spelling_is_under_root(parent, folder))
+            });
+        }
+        // Sorted, so the sidecars of one folder come together.
+        if let Some((_, inside)) = checked.as_ref().filter(|(folder, _)| folder == parent) {
+            return *inside;
+        }
+        let inside = !super::is_where_shares_appear(parent)
+            && real_folder
+                .as_deref()
+                .zip(real(parent))
+                .is_some_and(|(folder, parent)| parent.starts_with(folder));
+        checked = Some((parent.to_path_buf(), inside));
+        inside
+    });
+    if sidecars.len() < reported {
+        tracing::debug!(
+            left_out = reported - sidecars.len(),
+            "client-reported sidecars outside the download were left out"
+        );
+    }
+}
+
+/// The listing of the share folder reported sidecars lie in. The sidecars
+/// come sorted, so one folder at a time is enough and each is listed once.
+#[derive(Default)]
+struct ReportedFolder {
+    folder: Option<PathBuf>,
+    entries: std::collections::HashMap<PathBuf, (Option<EntryKind>, Option<u64>)>,
+}
+
+impl ReportedFolder {
+    fn subtitle_size(&mut self, path: &Path) -> AppResult<u64> {
+        if let Some(folder) = path.parent()
+            && self.folder.as_deref() != Some(folder)
+        {
+            self.entries = Disk::process()
+                .list_blocking(folder)
+                .map_err(|error| share_disk_failure(&error))?
+                .into_iter()
+                .filter(|entry| scryer_domain::is_subtitle_file(&entry.path))
+                .map(|entry| (entry.path, (entry.reading.kind(), entry.reading.size())))
+                .collect();
+            self.folder = Some(folder.to_path_buf());
+        }
+        match self.entries.get(path) {
+            Some((Some(EntryKind::File), Some(size))) => Ok(*size),
+            Some((Some(EntryKind::File) | None, _)) => share_subtitle_size(path),
+            Some((Some(_), _)) => Err(AppError::validation_refused(
+                crate::ImportReason::ClientReportedSubtitleNotRegularFile,
+                "client-reported subtitle is not a regular file",
+            )),
+            // Named another way than the listing does, or not there: the
+            // share says which.
+            None => share_subtitle_size(path),
+        }
+    }
+}
+
 async fn bounded_blocking<T: Send + 'static>(
     app: &AppUseCase,
     control: IoControl,
@@ -482,7 +669,7 @@ async fn bounded_blocking<T: Send + 'static>(
 fn validate_disk_allowance(available: u64, required: u64) -> AppResult<()> {
     if available < required.saturating_add(SUBTITLE_DISK_RESERVE_BYTES) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::INSUFFICIENT_DISK_ALLOWANCE_SCENE_SUBTITLES,
+            crate::ImportReason::InsufficientDiskAllowanceSceneSubtitles,
             "insufficient disk allowance for scene subtitles; workspace preserved",
         ));
     }
@@ -500,7 +687,7 @@ fn open_owned_subtitle(source: &Path, workspace: &Path) -> AppResult<std::fs::Fi
     };
     let relative = source.strip_prefix(workspace).map_err(|_| {
         AppError::validation_refused(
-            crate::error_reasons::import::SCENE_SUBTITLE_LIES_OUTSIDE_OWNED_WORKSPACE,
+            crate::ImportReason::SceneSubtitleLiesOutsideOwnedWorkspace,
             "scene subtitle lies outside its owned workspace",
         )
     })?;
@@ -511,7 +698,7 @@ fn open_owned_subtitle(source: &Path, workspace: &Path) -> AppResult<std::fs::Fi
         .map_err(|error| AppError::Repository(error.to_string()))?;
     if !crate::archive_extractor::is_owned_archive_workspace_handle(workspace, &directory) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::SCENE_SUBTITLE_WORKSPACE_IDENTITY_CHANGED,
+            crate::ImportReason::SceneSubtitleWorkspaceIdentityChanged,
             "scene subtitle workspace identity changed",
         ));
     }
@@ -519,13 +706,13 @@ fn open_owned_subtitle(source: &Path, workspace: &Path) -> AppResult<std::fs::Fi
     for (index, component) in components.iter().enumerate() {
         let std::path::Component::Normal(name) = component else {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::SCENE_SUBTITLE_PATH_COMPONENT_INVALID,
+                crate::ImportReason::SceneSubtitlePathComponentInvalid,
                 "invalid scene subtitle path component",
             ));
         };
         let name = std::ffi::CString::new(name.as_bytes()).map_err(|_| {
             AppError::validation_refused(
-                crate::error_reasons::import::SCENE_SUBTITLE_PATH_INVALID,
+                crate::ImportReason::SceneSubtitlePathInvalid,
                 "invalid scene subtitle path",
             )
         })?;
@@ -555,7 +742,7 @@ fn open_owned_subtitle(source: &Path, workspace: &Path) -> AppResult<std::fs::Fi
                 .is_file()
             {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::import::SCENE_SUBTITLE_NOT_REGULAR_FILE,
+                    crate::ImportReason::SceneSubtitleNotRegularFile,
                     "scene subtitle is not a regular file",
                 ));
             }
@@ -564,7 +751,7 @@ fn open_owned_subtitle(source: &Path, workspace: &Path) -> AppResult<std::fs::Fi
         directory = file;
     }
     Err(AppError::validation_refused(
-        crate::error_reasons::import::SCENE_SUBTITLE_PATH_NO_FILENAME,
+        crate::ImportReason::SceneSubtitlePathNoFilename,
         "scene subtitle path has no filename",
     ))
 }
@@ -585,7 +772,7 @@ fn open_owned_subtitle(source: &Path, workspace: &Path) -> AppResult<std::fs::Fi
         .map_err(|error| AppError::Repository(error.to_string()))?;
     if !crate::archive_extractor::is_owned_archive_workspace_handle(workspace, &directory) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::SCENE_SUBTITLE_WORKSPACE_IDENTITY_CHANGED,
+            crate::ImportReason::SceneSubtitleWorkspaceIdentityChanged,
             "scene subtitle workspace identity changed",
         ));
     }
@@ -608,7 +795,10 @@ fn open_owned_subtitle(source: &Path, workspace: &Path) -> AppResult<std::fs::Fi
         || metadata.file_attributes() & 0x400 != 0
         || !final_path.starts_with(&format!("{root_path}\\"))
     {
-        return Err(AppError::validation_refused(crate::error_reasons::import::SCENE_SUBTITLE_HANDLE_LIES_OUTSIDE_OWNED_WORKSPACE_REPARSE_POINT, "scene subtitle handle lies outside its owned workspace or is a reparse point"));
+        return Err(AppError::validation_refused(
+            crate::ImportReason::SceneSubtitleHandleLiesOutsideOwnedWorkspaceReparsePoint,
+            "scene subtitle handle lies outside its owned workspace or is a reparse point",
+        ));
     }
     Ok(file)
 }
@@ -636,7 +826,7 @@ fn final_windows_handle_path(file: &std::fs::File) -> AppResult<String> {
     }
     String::from_utf16(&buffer[..count as usize]).map_err(|_| {
         AppError::validation_refused(
-            crate::error_reasons::import::SCENE_SUBTITLE_HANDLE_PATH_INVALID_UTF_16,
+            crate::ImportReason::SceneSubtitleHandlePathInvalidUtf16,
             "scene subtitle handle path is invalid UTF-16",
         )
     })
@@ -649,13 +839,13 @@ fn final_windows_handle_path(file: &std::fs::File) -> AppResult<String> {
 fn open_owned_subtitle(source: &Path, workspace: &Path) -> AppResult<std::fs::File> {
     let relative = source.strip_prefix(workspace).map_err(|_| {
         AppError::validation_refused(
-            crate::error_reasons::import::SCENE_SUBTITLE_LIES_OUTSIDE_OWNED_WORKSPACE,
+            crate::ImportReason::SceneSubtitleLiesOutsideOwnedWorkspace,
             "scene subtitle lies outside its owned workspace",
         )
     })?;
     if !crate::archive_extractor::is_owned_archive_workspace(workspace) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::SCENE_SUBTITLE_WORKSPACE_IDENTITY_CHANGED,
+            crate::ImportReason::SceneSubtitleWorkspaceIdentityChanged,
             "scene subtitle workspace identity changed",
         ));
     }
@@ -663,7 +853,7 @@ fn open_owned_subtitle(source: &Path, workspace: &Path) -> AppResult<std::fs::Fi
     for component in relative.components() {
         let std::path::Component::Normal(name) = component else {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::SCENE_SUBTITLE_PATH_COMPONENT_INVALID,
+                crate::ImportReason::SceneSubtitlePathComponentInvalid,
                 "invalid scene subtitle path component",
             ));
         };
@@ -674,7 +864,7 @@ fn open_owned_subtitle(source: &Path, workspace: &Path) -> AppResult<std::fs::Fi
             .is_symlink()
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::SCENE_SUBTITLE_PATH_CONTAINS_SYMLINK,
+                crate::ImportReason::SceneSubtitlePathContainsSymlink,
                 "scene subtitle path contains a symlink",
             ));
         }
@@ -695,7 +885,7 @@ fn open_owned_subtitle(source: &Path, workspace: &Path) -> AppResult<std::fs::Fi
         .is_file()
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::SCENE_SUBTITLE_NOT_REGULAR_FILE,
+            crate::ImportReason::SceneSubtitleNotRegularFile,
             "scene subtitle is not a regular file",
         ));
     }
@@ -731,14 +921,14 @@ fn open_client_subtitle(source: &Path) -> AppResult<std::fs::File> {
         use std::os::windows::fs::MetadataExt;
         if metadata.file_attributes() & 0x400 != 0 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::CLIENT_REPORTED_SUBTITLE_REPARSE_POINT,
+                crate::ImportReason::ClientReportedSubtitleReparsePoint,
                 "client-reported subtitle is a reparse point",
             ));
         }
     }
     if !metadata.is_file() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::CLIENT_REPORTED_SUBTITLE_NOT_REGULAR_FILE,
+            crate::ImportReason::ClientReportedSubtitleNotRegularFile,
             "client-reported subtitle is not a regular file",
         ));
     }
@@ -749,25 +939,30 @@ fn collect_subtitles(
     root: &Path,
     depth: usize,
     count: &mut usize,
-    paths: &mut BTreeSet<PathBuf>,
+    paths: &mut BTreeMap<PathBuf, Option<u64>>,
     control: &IoControl,
 ) -> AppResult<()> {
     control.check()?;
     if depth > MAX_DEPTH {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::SCENE_SUBTITLE_DIRECTORY_NESTING_LIMIT_EXCEEDED,
+            crate::ImportReason::SceneSubtitleDirectoryNestingLimitExceeded,
             "scene subtitle directory nesting limit exceeded",
         ));
     }
-    let entries = Disk::process()
-        .list_blocking(root)
-        .map_err(|error| AppError::Repository(error.to_string()))?;
+    let disk = Disk::process();
+    let entries = disk.list_blocking(root).map_err(|error| {
+        if disk.is_on_network_share(root) {
+            share_disk_failure(&error)
+        } else {
+            AppError::Repository(error.to_string())
+        }
+    })?;
     for entry in entries {
         control.check()?;
         *count += 1;
         if *count > MAX_ENTRIES {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::SCENE_SUBTITLE_DIRECTORY_ENTRY_LIMIT_EXCEEDED,
+                crate::ImportReason::SceneSubtitleDirectoryEntryLimitExceeded,
                 "scene subtitle directory entry limit exceeded",
             ));
         }
@@ -779,7 +974,8 @@ fn collect_subtitles(
         if kind == EntryKind::Directory {
             collect_subtitles(&entry.path, depth + 1, count, paths, control)?;
         } else if kind == EntryKind::File && scryer_domain::is_subtitle_file(&entry.path) {
-            paths.insert(entry.path);
+            let size = entry.reading.size();
+            paths.insert(entry.path, size);
         }
     }
     Ok(())
@@ -822,7 +1018,9 @@ fn subtitle_suffix(
         .map(|suffix| format!(".{suffix}.{extension}"))
 }
 
-fn language_suffix(stem: &str) -> Option<String> {
+/// The language and flag tokens of a subtitle named without its video's
+/// name, such as `2_English.srt` or `eng.forced.srt`: `eng.forced`.
+pub(crate) fn language_suffix(stem: &str) -> Option<String> {
     let stem = stem.trim_start_matches(|character: char| {
         character.is_ascii_digit() || matches!(character, '_' | '-' | ' ')
     });
@@ -877,6 +1075,11 @@ fn copy_subtitle_with_control(
                     .map_err(|error| std::io::Error::other(error.to_string()))?;
                 file.write_all(chunk)?;
             }
+            // A share never confirms that data reached its disk, which is no
+            // failure of the write; the commit finishes the file there.
+            if Disk::process().is_on_network_share(destination) {
+                return Ok(());
+            }
             file.sync_all()
         },
         control,
@@ -887,65 +1090,30 @@ fn copy_subtitle_with_writer(
     source: &Path,
     destination: &Path,
     origin: &SubtitleOrigin,
-    writer: impl FnOnce(&mut std::fs::File, &[u8]) -> std::io::Result<()>,
+    writer: impl FnOnce(&mut crate::disk::DiskFile, &[u8]) -> std::io::Result<()>,
     control: &IoControl,
 ) -> AppResult<()> {
     control.check()?;
-    let mut source_file = match origin {
-        SubtitleOrigin::ArchiveWorkspace(staging_root) => {
-            if !crate::archive_extractor::is_owned_archive_workspace(staging_root) {
-                return Err(AppError::validation_refused(crate::error_reasons::import::SCENE_SUBTITLE_STAGING_REQUIRES_OWNED_ARCHIVE_WORKSPACE, "scene subtitle staging requires an owned archive workspace"));
-            }
-            open_owned_subtitle(source, staging_root)?
-        }
-        SubtitleOrigin::ClientReported => {
-            let file = open_client_subtitle(source)?;
-            if destination.parent().is_none() {
-                return Err(AppError::validation_refused(
-                    crate::error_reasons::import::IMPORTED_VIDEO_NO_PARENT_DIRECTORY,
-                    "imported video has no parent directory",
-                ));
-            }
-            file
-        }
-    };
-    let metadata = source_file
-        .metadata()
-        .map_err(|error| AppError::Repository(error.to_string()))?;
-    if !metadata.is_file() || metadata.len() > MAX_SUBTITLE_BYTES {
-        return Err(AppError::validation_refused(
-            crate::error_reasons::import::SCENE_SUBTITLE_NOT_BOUNDED_REGULAR_FILE,
-            "scene subtitle is not a bounded regular file",
-        ));
+    let disk = Disk::process();
+    if disk.on_same_network_share(source, destination)
+        && link_subtitle_on_share(source, destination, origin, control)?
+    {
+        return Ok(());
     }
-    let mut bytes = Vec::new();
-    let mut buffer = [0u8; 16 * 1024];
-    loop {
-        control.check()?;
-        let count = source_file
-            .read(&mut buffer)
-            .map_err(|error| AppError::Repository(error.to_string()))?;
-        if count == 0 {
-            break;
-        }
-        bytes.extend_from_slice(&buffer[..count]);
-        if bytes.len() as u64 > MAX_SUBTITLE_BYTES {
-            break;
-        }
-    }
-    if bytes.len() as u64 > MAX_SUBTITLE_BYTES {
-        return Err(AppError::validation_refused(
-            crate::error_reasons::import::SCENE_SUBTITLE_SIZE_LIMIT_EXCEEDED,
-            "scene subtitle size limit exceeded",
-        ));
-    }
-    let mut staging = Disk::process()
+    let mut opened = OpenSubtitle::open(source, destination, origin)?;
+    let bytes = opened.read_bounded(control)?;
+    let mut staging = disk
         .stage_blocking(destination, Parents::MustExist, Access::Default)
         .map_err(|error| AppError::Repository(error.to_string()))?;
-    staging
-        .file()
-        .set_permissions(metadata.permissions())
-        .map_err(|error| AppError::Repository(error.to_string()))?;
+    // Files on a share have no permission bits, on either side.
+    if let Some(permissions) = opened.permissions
+        && !disk.is_on_network_share(destination)
+    {
+        staging
+            .file()
+            .set_permissions(permissions)
+            .map_err(|error| AppError::Repository(error.to_string()))?;
+    }
     writer(staging.file(), &bytes).map_err(|error| {
         AppError::Repository(format!(
             "scene subtitle staging failed; source preserved: {error}"
@@ -958,7 +1126,7 @@ fn copy_subtitle_with_writer(
             if existing_subtitle_matches(destination, &bytes, control)? {
                 Ok(())
             } else {
-                Err(AppError::validation_refused(crate::error_reasons::import::SCENE_SUBTITLE_DESTINATION_ALREADY_EXISTS_DIFFERENT_CONTENTS, "scene subtitle destination already exists with different contents; source preserved"))
+                Err(destination_differs())
             }
         }
         Err(error) => Err(AppError::Repository(format!(
@@ -967,10 +1135,229 @@ fn copy_subtitle_with_writer(
     }
 }
 
+fn destination_differs() -> AppError {
+    AppError::validation_refused(
+        crate::ImportReason::SceneSubtitleDestinationAlreadyExistsDifferentContents,
+        "scene subtitle destination already exists with different contents; source preserved",
+    )
+}
+
+/// A subtitle open for one bounded read.
+struct OpenSubtitle {
+    reader: Box<dyn Read>,
+    /// Absent on a share, which keeps none.
+    permissions: Option<std::fs::Permissions>,
+}
+
+impl OpenSubtitle {
+    fn open(source: &Path, destination: &Path, origin: &SubtitleOrigin) -> AppResult<Self> {
+        let disk = Disk::process();
+        if disk.is_on_network_share(source) {
+            check_share_origin(source, origin)?;
+            let file = disk
+                .open_blocking(source, Open::read().without_following_links())
+                .map_err(|error| share_disk_failure(&error))?;
+            let len = file
+                .len()
+                .map_err(|error| AppError::Repository(error.to_string()))?;
+            return Self::bounded(Box::new(file), len, None);
+        }
+        let file = match origin {
+            SubtitleOrigin::ArchiveWorkspace(staging_root) => {
+                if !crate::archive_extractor::is_owned_archive_workspace(staging_root) {
+                    return Err(staging_requires_workspace());
+                }
+                open_owned_subtitle(source, staging_root)?
+            }
+            SubtitleOrigin::ClientReported => {
+                let file = open_client_subtitle(source)?;
+                if destination.parent().is_none() {
+                    return Err(AppError::validation_refused(
+                        crate::ImportReason::ImportedVideoNoParentDirectory,
+                        "imported video has no parent directory",
+                    ));
+                }
+                file
+            }
+        };
+        let metadata = file
+            .metadata()
+            .map_err(|error| AppError::Repository(error.to_string()))?;
+        if !metadata.is_file() {
+            return Err(not_bounded_regular_file());
+        }
+        Self::bounded(Box::new(file), metadata.len(), Some(metadata.permissions()))
+    }
+
+    fn bounded(
+        reader: Box<dyn Read>,
+        len: u64,
+        permissions: Option<std::fs::Permissions>,
+    ) -> AppResult<Self> {
+        if len > MAX_SUBTITLE_BYTES {
+            return Err(not_bounded_regular_file());
+        }
+        Ok(Self {
+            reader,
+            permissions,
+        })
+    }
+
+    fn read_bounded(&mut self, control: &IoControl) -> AppResult<Vec<u8>> {
+        let mut bytes = Vec::new();
+        let mut buffer = [0u8; 16 * 1024];
+        loop {
+            control.check()?;
+            let count = self
+                .reader
+                .read(&mut buffer)
+                .map_err(|error| AppError::Repository(error.to_string()))?;
+            if count == 0 {
+                return Ok(bytes);
+            }
+            bytes.extend_from_slice(&buffer[..count]);
+            if bytes.len() as u64 > MAX_SUBTITLE_BYTES {
+                return Err(AppError::validation_refused(
+                    crate::ImportReason::SceneSubtitleSizeLimitExceeded,
+                    "scene subtitle size limit exceeded",
+                ));
+            }
+        }
+    }
+}
+
+fn not_bounded_regular_file() -> AppError {
+    AppError::validation_refused(
+        crate::ImportReason::SceneSubtitleNotBoundedRegularFile,
+        "scene subtitle is not a bounded regular file",
+    )
+}
+
+/// Holds a workspace's subtitle on a share to its workspace, by its path
+/// alone: nothing on a share is reached through a link. That the folder is a
+/// workspace was asked once for the whole delivery.
+fn check_share_origin(source: &Path, origin: &SubtitleOrigin) -> AppResult<()> {
+    let SubtitleOrigin::ArchiveWorkspace(workspace) = origin else {
+        return Ok(());
+    };
+    let relative = source.strip_prefix(workspace).map_err(|_| {
+        AppError::validation_refused(
+            crate::ImportReason::SceneSubtitleLiesOutsideOwnedWorkspace,
+            "scene subtitle lies outside its owned workspace",
+        )
+    })?;
+    if relative
+        .components()
+        .any(|component| !matches!(component, std::path::Component::Normal(_)))
+    {
+        return Err(AppError::validation_refused(
+            crate::ImportReason::SceneSubtitlePathComponentInvalid,
+            "invalid scene subtitle path component",
+        ));
+    }
+    Ok(())
+}
+
+/// Gives a subtitle its library name by a hard link on the share both lie
+/// on, so no byte crosses the network and the source stays. `false` when the
+/// server makes no such link, and the subtitle is copied instead.
+fn link_subtitle_on_share(
+    source: &Path,
+    destination: &Path,
+    origin: &SubtitleOrigin,
+    control: &IoControl,
+) -> AppResult<bool> {
+    check_share_origin(source, origin)?;
+    let disk = Disk::process();
+    let seen = disk
+        .read_name_blocking(source)
+        .map_err(|fault| share_name_failure(&fault))?;
+    if seen.kind != EntryKind::File || seen.size > MAX_SUBTITLE_BYTES {
+        return Err(not_bounded_regular_file());
+    }
+    let refusal = match disk.place_proven_blocking(
+        source,
+        destination,
+        crate::disk::placement::proven_link(),
+        &seen.mark,
+        LinkProof::Name,
+        Depth::Quick,
+    ) {
+        Ok(_) => return Ok(true),
+        Err(refusal) => refusal,
+    };
+    if let Some(Unproven {
+        after: LinkAfter::NotRemoved,
+        ..
+    }) = refusal.unproven
+    {
+        return Err(AppError::validation_refused_with_facts(
+            crate::LocationReason::UnprovenLinkNotRemoved,
+            "a subtitle link on the network share could not be proven and could not be removed",
+            vec![crate::RefusalFact::new(
+                crate::error_reasons::location::LEFT_BEHIND_PATH_FACT,
+                path_to_stored_string(destination),
+            )],
+        ));
+    }
+    match refusal.refused {
+        // The server refuses links in its own way; a copy that is refused too
+        // says so itself.
+        Refused::CannotLink(_) | Refused::Denied(_) => Ok(false),
+        Refused::DestinationExists => {
+            let held = disk
+                .read_name_blocking(destination)
+                .map_err(|fault| share_name_failure(&fault))?;
+            // Linked by an earlier delivery: the same file already.
+            if seen.identity.is_some() && held.identity == seen.identity {
+                return Ok(true);
+            }
+            if held.kind != EntryKind::File || held.size != seen.size {
+                return Err(destination_differs());
+            }
+            let mut opened = OpenSubtitle::open(source, destination, origin)?;
+            let bytes = opened.read_bounded(control)?;
+            let existing = disk
+                .open_blocking(destination, Open::read().without_following_links())
+                .map_err(|error| share_disk_failure(&error))?;
+            if reads_as(existing, &bytes, control)? {
+                Ok(true)
+            } else {
+                Err(destination_differs())
+            }
+        }
+        _ => Err(AppError::Repository(format!(
+            "scene subtitle delivery failed; source preserved: {refusal}"
+        ))),
+    }
+}
+
+/// Whether what holds the destination name is this subtitle already.
+fn existing_subtitle_matches(
+    destination: &Path,
+    expected: &[u8],
+    control: &IoControl,
+) -> AppResult<bool> {
+    let disk = Disk::process();
+    if !disk.is_on_network_share(destination) {
+        return existing_local_subtitle_matches(destination, expected, control);
+    }
+    let held = disk
+        .read_name_blocking(destination)
+        .map_err(|fault| share_name_failure(&fault))?;
+    if held.kind != EntryKind::File || held.size != expected.len() as u64 {
+        return Ok(false);
+    }
+    let file = disk
+        .open_blocking(destination, Open::read().without_following_links())
+        .map_err(|error| share_disk_failure(&error))?;
+    reads_as(file, expected, control)
+}
+
 // disk-guard: the open must not block on a FIFO at the destination and, on
 // Windows, shares the file for reading only; the owner opens neither way.
 #[allow(clippy::disallowed_methods)]
-fn existing_subtitle_matches(
+fn existing_local_subtitle_matches(
     destination: &Path,
     expected: &[u8],
     control: &IoControl,
@@ -987,7 +1374,7 @@ fn existing_subtitle_matches(
         use std::os::windows::fs::OpenOptionsExt;
         options.share_mode(1).custom_flags(0x0020_0000);
     }
-    let mut file = options
+    let file = options
         .open(destination)
         .map_err(|error| AppError::Repository(error.to_string()))?;
     let metadata = file
@@ -1003,6 +1390,12 @@ fn existing_subtitle_matches(
             return Ok(false);
         }
     }
+    reads_as(file, expected, control)
+}
+
+/// Whether `file` holds exactly `expected`, read a piece at a time and no
+/// further than the first difference.
+fn reads_as(mut file: impl Read, expected: &[u8], control: &IoControl) -> AppResult<bool> {
     let mut offset = 0;
     let mut buffer = [0u8; 16 * 1024];
     loop {
@@ -1022,7 +1415,7 @@ fn existing_subtitle_matches(
     }
 }
 
-#[cfg(all(test, feature = "runtime-archives"))]
+#[cfg(all(test, feature = "runtime-archives", unit_test_group = "2"))]
 mod tests {
     use super::*;
     use std::assert_matches;
@@ -1220,7 +1613,7 @@ mod tests {
         write(
             &workspace,
             ".source-replacements-out.json",
-            &serde_json::to_vec(&vec![damaged.canonicalize().unwrap()]).unwrap(),
+            &scryer_codec::json::to_vec(&vec![damaged.canonicalize().unwrap()]).unwrap(),
         );
         let destination = write(fixture.path(), "library/renamed.mkv", b"repaired video");
         let plan = SceneSubtitlePlan::discover(
@@ -1332,9 +1725,44 @@ mod tests {
         assert!(plan.is_empty());
         assert_eq!(std::fs::read(outside).unwrap(), b"loose subtitle");
     }
+
+    #[test]
+    fn a_workspace_on_a_share_delivers_its_subtitles_with_and_without_file_numbers() {
+        use crate::disk::test_support::{ShareCall, TestShare};
+        for numbers in [true, false] {
+            let share = TestShare::mount();
+            share.set_file_numbers(numbers);
+            share.put_file("library/Fixture Movie (2000).mkv", b"video");
+            let workspace = workspace(&share.path("library"));
+            let inside = workspace.strip_prefix(share.root()).unwrap();
+            let inside = inside.to_str().unwrap();
+            share.put_file(
+                &format!("{inside}/out/Fixture.Movie.2000.1080p-GRP.mkv"),
+                b"video",
+            );
+            let subtitle = format!("{inside}/out/Fixture.Movie.2000.1080p-GRP.eng.srt");
+            share.put_file(&subtitle, b"subtitle");
+            let source = workspace.join("out/Fixture.Movie.2000.1080p-GRP.mkv");
+
+            let plan = SceneSubtitlePlan::discover(&[video(&source)], &[workspace]).unwrap();
+            share.reset_calls();
+            assert!(
+                plan.copy_to(&source, &share.path("library/Fixture Movie (2000).mkv"))
+                    .unwrap()
+            );
+            assert_eq!(
+                share
+                    .file_bytes("library/Fixture Movie (2000).eng.srt")
+                    .unwrap(),
+                b"subtitle"
+            );
+            assert_eq!(share.file_bytes(&subtitle).unwrap(), b"subtitle");
+            assert_eq!(share.calls(ShareCall::WriteBytes), 0, "numbers: {numbers}");
+        }
+    }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod client_reported_tests {
     use super::*;
 
@@ -1362,6 +1790,7 @@ mod client_reported_tests {
         let destination = write(fixture.path(), "library/Show - S01E01.mkv", b"video");
         let plan = SceneSubtitlePlan::discover_client_reported(
             &[(media.clone(), media.clone())],
+            media.parent(),
             std::slice::from_ref(&subtitle),
             &IoControl::default(),
         )
@@ -1384,6 +1813,57 @@ mod client_reported_tests {
     }
 
     #[test]
+    fn a_reported_sidecar_outside_the_download_is_left_out() {
+        let fixture = tempfile::tempdir().unwrap();
+        let media = write(fixture.path(), "job/Show.S01E01.mkv", b"video");
+        let inside = write(fixture.path(), "job/Subs/Show.S01E01.eng.srt", b"inside");
+        let outside = write(fixture.path(), "elsewhere/Show.S01E01.fre.srt", b"outside");
+        let climbing = fixture.path().join("job/../elsewhere/Show.S01E01.fre.srt");
+        let destination = write(fixture.path(), "library/Episode.mkv", b"video");
+        // The download reported as its folder, and as its one file.
+        for download in [media.parent().unwrap(), media.as_path()] {
+            let plan = SceneSubtitlePlan::discover_client_reported(
+                &[(media.clone(), media.clone())],
+                Some(download),
+                &[inside.clone(), outside.clone(), climbing.clone()],
+                &IoControl::default(),
+            )
+            .unwrap();
+            let planned = plan.files.values().flatten().map(|(path, _)| path);
+            assert_eq!(planned.collect::<Vec<_>>(), [&inside]);
+            assert_eq!(plan.unmapped_files, 0);
+            assert!(
+                plan.copy_to_with_control(&media, &destination, &IoControl::default())
+                    .unwrap()
+            );
+        }
+        assert_eq!(
+            names(&fixture.path().join("library")),
+            ["Episode.eng.srt", "Episode.mkv"]
+        );
+        assert_eq!(std::fs::read(outside).unwrap(), b"outside");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_linked_folder_does_not_bring_a_sidecar_into_the_download() {
+        let fixture = tempfile::tempdir().unwrap();
+        let media = write(fixture.path(), "job/Show.S01E01.mkv", b"video");
+        let outside = write(fixture.path(), "elsewhere/Show.S01E01.eng.srt", b"outside");
+        std::os::unix::fs::symlink(outside.parent().unwrap(), fixture.path().join("job/Subs"))
+            .unwrap();
+        let plan = SceneSubtitlePlan::discover_client_reported(
+            &[(media.clone(), media.clone())],
+            media.parent(),
+            &[fixture.path().join("job/Subs/Show.S01E01.eng.srt")],
+            &IoControl::default(),
+        )
+        .unwrap();
+        assert!(plan.files.is_empty());
+        assert_eq!(std::fs::read(outside).unwrap(), b"outside");
+    }
+
+    #[test]
     fn only_reported_sidecars_are_read_from_the_download() {
         let fixture = tempfile::tempdir().unwrap();
         let media = write(fixture.path(), "job/Show.S01E01.mkv", b"video");
@@ -1391,6 +1871,7 @@ mod client_reported_tests {
         let destination = write(fixture.path(), "library/Episode.mkv", b"video");
         let plan = SceneSubtitlePlan::discover_client_reported(
             &[(media.clone(), media.clone())],
+            media.parent(),
             &[],
             &IoControl::default(),
         )
@@ -1414,6 +1895,7 @@ mod client_reported_tests {
         let existing = write(fixture.path(), "library/Episode.eng.srt", b"operator");
         let plan = SceneSubtitlePlan::discover_client_reported(
             &[(media.clone(), media.clone())],
+            media.parent(),
             std::slice::from_ref(&subtitle),
             &IoControl::default(),
         )
@@ -1440,12 +1922,193 @@ mod client_reported_tests {
         std::os::unix::fs::symlink(&target, &link).unwrap();
         assert!(
             SceneSubtitlePlan::discover_client_reported(
-                &[(media.clone(), media)],
+                &[(media.clone(), media.clone())],
+                media.parent(),
                 &[link],
                 &IoControl::default(),
             )
             .is_err()
         );
         assert_eq!(std::fs::read(target).unwrap(), b"secret");
+    }
+
+    use crate::disk::test_support::{ConnectRefusal, ShareCall, TestShare};
+
+    const JOB: &str = "job/Fixture.Movie.2000.1080p-GRP";
+    const LIBRARY: &str = "library/Fixture Movie (2000)";
+
+    fn share_with_movie() -> TestShare {
+        let share = TestShare::mount();
+        share.put_file(&format!("{JOB}.mkv"), b"video");
+        share.put_file(&format!("{JOB}.eng.srt"), b"english");
+        share.put_file(&format!("{JOB}.spa.srt"), b"spanish");
+        share.put_file(&format!("{LIBRARY}.mkv"), b"video");
+        share.put_file("library/keep.srt", b"keep");
+        share
+    }
+
+    fn deliver(share: &TestShare, languages: &[&str]) -> AppResult<bool> {
+        let media = share.path(&format!("{JOB}.mkv"));
+        let sidecars: Vec<_> = languages
+            .iter()
+            .map(|language| share.path(&format!("{JOB}.{language}.srt")))
+            .collect();
+        let control = IoControl::default();
+        SceneSubtitlePlan::discover_client_reported(
+            &[(media.clone(), media.clone())],
+            media.parent(),
+            &sidecars,
+            &control,
+        )?
+        .copy_to_with_control(&media, &share.path(&format!("{LIBRARY}.mkv")), &control)
+    }
+
+    #[test]
+    fn sidecars_on_a_share_are_linked_beside_the_library_file() {
+        let share = share_with_movie();
+        share.reset_calls();
+        assert!(deliver(&share, &["eng", "spa"]).unwrap());
+        let calls = share.total_calls();
+
+        for call in [
+            ShareCall::OpenToRead,
+            ShareCall::ReadBytes,
+            ShareCall::WriteWhole,
+            ShareCall::StartFile,
+            ShareCall::WriteBytes,
+        ] {
+            assert_eq!(share.calls(call), 0, "{call:?}");
+        }
+        assert_eq!(share.calls(ShareCall::HardLink), 2);
+        assert_eq!(share.calls(ShareCall::List), 1);
+        assert_eq!(share.calls(ShareCall::FreeSpace), 1);
+        for (language, bytes) in [("eng", b"english"), ("spa", b"spanish")] {
+            assert_eq!(
+                share
+                    .file_bytes(&format!("{LIBRARY}.{language}.srt"))
+                    .unwrap(),
+                bytes
+            );
+            assert_eq!(share.link_count(&format!("{JOB}.{language}.srt")), Some(2));
+        }
+        assert_eq!(share.file_bytes("library/keep.srt").unwrap(), b"keep");
+        assert_eq!(calls, 10, "round trips for two sidecars");
+    }
+
+    #[test]
+    fn sidecars_are_copied_where_the_share_makes_no_links() {
+        let share = share_with_movie();
+        share.set_hard_links(false);
+        assert!(deliver(&share, &["eng"]).unwrap());
+        assert_eq!(
+            share.file_bytes(&format!("{LIBRARY}.eng.srt")).unwrap(),
+            b"english"
+        );
+        assert_eq!(share.link_count(&format!("{JOB}.eng.srt")), Some(1));
+        // A second delivery finds the copy and leaves it.
+        assert!(deliver(&share, &["eng"]).unwrap());
+        let mut names = share.names("library").unwrap();
+        names.sort();
+        assert_eq!(
+            names,
+            [
+                "Fixture Movie (2000).eng.srt",
+                "Fixture Movie (2000).mkv",
+                "keep.srt"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_reported_sidecar_on_this_machine_is_copied_to_a_share() {
+        let share = share_with_movie();
+        let fixture = tempfile::tempdir().unwrap();
+        let media = write(fixture.path(), "Fixture.Movie.2000.1080p-GRP.mkv", b"video");
+        let subtitle = write(
+            fixture.path(),
+            "Fixture.Movie.2000.1080p-GRP.eng.srt",
+            b"subtitle",
+        );
+        let control = IoControl::default();
+        let plan = SceneSubtitlePlan::discover_client_reported(
+            &[(media.clone(), media.clone())],
+            media.parent(),
+            std::slice::from_ref(&subtitle),
+            &control,
+        )
+        .unwrap();
+        assert!(
+            plan.copy_to_with_control(&media, &share.path(&format!("{LIBRARY}.mkv")), &control)
+                .unwrap()
+        );
+        assert_eq!(
+            share.file_bytes(&format!("{LIBRARY}.eng.srt")).unwrap(),
+            b"subtitle"
+        );
+        assert!(subtitle.is_file());
+    }
+
+    #[test]
+    fn an_existing_subtitle_on_a_share_is_recognised_or_kept() {
+        let share = share_with_movie();
+        let held = format!("{LIBRARY}.eng.srt");
+        share.put_file(&held, b"english");
+        assert!(deliver(&share, &["eng"]).unwrap());
+        assert_eq!(share.link_count(&held), Some(1), "the held file is kept");
+
+        // The same length, so that only the bytes tell them apart.
+        share.put_file(&format!("{LIBRARY}.spa.srt"), b"changed");
+        let error = deliver(&share, &["spa"]).unwrap_err();
+        assert!(matches!(
+            error,
+            AppError::ValidationRefused { reason, .. }
+                if reason == crate::ImportReason::SceneSubtitleDestinationAlreadyExistsDifferentContents.code()
+        ));
+        assert_eq!(
+            share.file_bytes(&format!("{LIBRARY}.spa.srt")).unwrap(),
+            b"changed"
+        );
+        assert_eq!(
+            share.file_bytes(&format!("{JOB}.spa.srt")).unwrap(),
+            b"spanish"
+        );
+    }
+
+    #[test]
+    fn an_oversized_sidecar_on_a_share_is_refused_before_it_is_read() {
+        let share = share_with_movie();
+        share.put_file(
+            &format!("{JOB}.ger.srt"),
+            &vec![0u8; MAX_SUBTITLE_BYTES as usize + 1],
+        );
+        share.reset_calls();
+        let error = deliver(&share, &["ger"]).unwrap_err();
+        assert!(matches!(
+            error,
+            AppError::ValidationRefused { reason, .. }
+                if reason == crate::ImportReason::SceneSubtitleAggregateSizeLimitExceeded.code()
+        ));
+        assert_eq!(share.calls(ShareCall::OpenToRead), 0);
+        assert_eq!(share.calls(ShareCall::ReadBytes), 0);
+    }
+
+    #[test]
+    fn a_share_that_gives_no_answer_is_not_a_missing_sidecar() {
+        let share = share_with_movie();
+        let reason_of = |result: AppResult<bool>| match result.unwrap_err() {
+            AppError::RepositoryFailed { reason, .. } => reason,
+            other => panic!("untyped failure: {other:?}"),
+        };
+        assert_eq!(
+            reason_of(deliver(&share, &["fre"])),
+            crate::ImportReason::FileNotFound.code()
+        );
+        share.refuse_connections(Some(ConnectRefusal::HostUnreachable));
+        assert_eq!(
+            reason_of(deliver(&share, &["eng"])),
+            crate::ImportReason::IoFailed.code()
+        );
+        assert!(share.file_bytes(&format!("{JOB}.eng.srt")).is_some());
+        assert!(share.file_bytes(&format!("{LIBRARY}.eng.srt")).is_none());
     }
 }

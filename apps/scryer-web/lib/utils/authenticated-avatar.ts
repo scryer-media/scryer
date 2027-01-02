@@ -1,5 +1,18 @@
 const MEDIA_SERVER_AVATAR_PREFIX = "/api/media-server-avatars/";
 
+/** The types the server passes on: pictures only, never a document. */
+const AVATAR_IMAGE_TYPES: ReadonlySet<string> = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+]);
+
+function isAvatarImageType(contentType: string): boolean {
+  const [essence = ""] = contentType.split(";");
+  return AVATAR_IMAGE_TYPES.has(essence.trim().toLowerCase());
+}
+
 /**
  * The same-origin URL to fetch a protected media-server avatar from, or null
  * when `value` is not one. The server stores these avatar paths from the root,
@@ -61,7 +74,7 @@ export async function fetchProtectedMediaServerAvatar(
     throw new TypeError("Failed to load authenticated avatar");
   }
   const blob = await response.blob();
-  if (!blob.type.toLowerCase().startsWith("image/")) {
+  if (!isAvatarImageType(blob.type)) {
     throw new TypeError("Authenticated avatar response was not an image");
   }
   return blob;

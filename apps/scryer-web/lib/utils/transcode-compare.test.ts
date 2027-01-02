@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   clampFraction,
+  comparisonAfterPoll,
   fetchTranscodeComparisonFile,
   fileNameOf,
   parseStartSeconds,
@@ -104,4 +105,15 @@ test("a comparison's file is fetched without a header when there is no token", a
   );
   assert.equal(blob.size, 2);
   assert.deepEqual(calls[0]?.headers, {});
+});
+
+test("a poll keeps the dialog's comparison, and drops a running one that is gone", () => {
+  const running = { id: "compare-a", state: "RUNNING" };
+  const done = { id: "compare-a", state: "SUCCEEDED" };
+  const other = { id: "compare-b", state: "RUNNING" };
+  assert.deepEqual(comparisonAfterPoll(running, done), done);
+  assert.equal(comparisonAfterPoll(running, null), null);
+  assert.equal(comparisonAfterPoll(running, other), null);
+  assert.equal(comparisonAfterPoll(done, null), done);
+  assert.equal(comparisonAfterPoll(null, other), null);
 });

@@ -56,7 +56,7 @@ fn held_row(subscription_id: &str, request_id: &str) -> scryer_domain::ListMembe
     row
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "3", tokio::test)]
 async fn rejecting_a_series_movie_excludes_only_the_movie_not_its_parent() {
     let store = MemoryListStore::with_subscriptions(vec![subscription("public-a")]);
     let mut request = rejected_request(
@@ -84,7 +84,7 @@ async fn rejecting_a_series_movie_excludes_only_the_movie_not_its_parent() {
     assert_eq!(exclusions[0].display_title, "Selected film");
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "3", tokio::test)]
 async fn rejecting_a_public_list_request_excludes_it_from_that_list() {
     let store = MemoryListStore::with_subscriptions(vec![subscription("public-a")]);
     store.insert_rows(vec![held_row("public-a", "request-1")]);
@@ -126,7 +126,7 @@ async fn rejecting_a_public_list_request_excludes_it_from_that_list() {
     assert_eq!(store.exclusions.lock().unwrap().len(), 1);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "3", tokio::test)]
 async fn rejecting_a_personal_list_request_marks_the_row_rejected_without_an_exclusion() {
     let mut personal = subscription("personal-a");
     personal.scope = ListScope::Personal;
@@ -152,7 +152,7 @@ async fn rejecting_a_personal_list_request_marks_the_row_rejected_without_an_exc
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "3", tokio::test)]
 async fn rejecting_a_manual_request_touches_no_list() {
     let store = MemoryListStore::with_subscriptions(vec![subscription("public-a")]);
     let request = rejected_request("request-3", MediaRequestOrigin::Manual);
@@ -165,7 +165,7 @@ async fn rejecting_a_manual_request_touches_no_list() {
     assert!(store.exclusions.lock().unwrap().is_empty());
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "3", tokio::test)]
 async fn a_departed_row_keeps_its_history() {
     let store = MemoryListStore::with_subscriptions(vec![subscription("public-a")]);
     let mut departed = held_row("public-a", "request-4");

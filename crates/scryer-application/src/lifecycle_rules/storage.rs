@@ -15,6 +15,7 @@ use scryer_domain::LibraryRoot;
 use scryer_rules::lifecycle::{LifecycleFactsDoc, LifecycleStorageRootDoc, Observation};
 
 use crate::catalog_workflow::library_path_is_under_root;
+use crate::disk::capacity::reason::CapacityReason;
 use crate::{AppResult, AppUseCase};
 
 const ROOT_STAT_TIMEOUT: Duration = Duration::from_secs(2);
@@ -71,9 +72,13 @@ pub(crate) async fn install_lifecycle_storage_capacity_probe_for_test(
     LifecycleStorageCapacityProbeGuard { _permit: permit }
 }
 
-pub(crate) const STORAGE_ROOT_UNAVAILABLE: &str = "storage_root_unavailable";
-pub(crate) const STORAGE_CAPACITY_UNAVAILABLE: &str =
-    crate::disk::capacity::reason::STORAGE_CAPACITY_UNAVAILABLE;
+crate::reason_codes! {
+    /// Why the storage facts are unknown before any root's capacity is read.
+    pub(crate) enum StorageFactReason {
+        /// A file of the subject is under no configured root.
+        RootUnavailable => "storage_root_unavailable",
+    }
+}
 
 /// The fact a rule reads storage through, at any level.
 const STORAGE_ROOTS_FACT: &str = "storage_roots";
@@ -152,7 +157,7 @@ pub(crate) type LifecycleStorageRootsOnce = tokio::sync::OnceCell<LifecycleStora
 /// than flickering between subjects.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct LifecycleStorageCapacityMemo {
-    figures: HashMap<String, Result<(i64, i64), &'static str>>,
+    figures: HashMap<String, Result<(i64, i64), CapacityReason>>,
 }
 
 /// The configured roots `files` are on, in configuration order, each once.
@@ -208,7 +213,7 @@ impl AppUseCase {
         read: LifecycleStorageRead,
     ) {
         let Some(on) = roots_of_files(roots, files) else {
-            facts.storage_roots = Observation::unknown(STORAGE_ROOT_UNAVAILABLE);
+            facts.storage_roots = Observation::unknown(StorageFactReason::RootUnavailable.code());
             return;
         };
         let mut docs = Vec::with_capacity(on.len());
@@ -232,7 +237,7 @@ impl AppUseCase {
                     available_percent: (available as f64 * 100.0) / total as f64,
                 }),
                 Err(reason) => {
-                    facts.storage_roots = Observation::unknown(reason);
+                    facts.storage_roots = Observation::unknown(reason.code());
                     return;
                 }
             }
@@ -268,7 +273,7 @@ impl AppUseCase {
         &self,
         path: String,
         read: LifecycleStorageRead,
-    ) -> Result<(i64, i64), &'static str> {
+    ) -> Result<(i64, i64), CapacityReason> {
         // A scripted figure stands in for the capacity owner in either mode,
         // as the sampler's last reading or as a fresh one.
         #[cfg(test)]
@@ -286,7 +291,7 @@ impl AppUseCase {
             .ok()
             .and_then(Result::ok)
             .flatten();
-            return storage_capacity_values(space).ok_or(STORAGE_CAPACITY_UNAVAILABLE);
+            return storage_capacity_values(space).ok_or(CapacityReason::CapacityUnavailable);
         }
         storage_capacity_figures(&self.runtime.health.storage_capacity, path, read).await
     }
@@ -298,21 +303,21 @@ pub(crate) async fn storage_capacity_figures(
     capacity: &crate::disk::capacity::StorageCapacity,
     path: String,
     read: LifecycleStorageRead,
-) -> Result<(i64, i64), &'static str> {
+) -> Result<(i64, i64), CapacityReason> {
     match read {
         LifecycleStorageRead::Refresh => {
             let space = capacity
                 .refresh(std::path::PathBuf::from(path), ROOT_STAT_TIMEOUT)
                 .await
                 .ok();
-            storage_capacity_values(space).ok_or(STORAGE_CAPACITY_UNAVAILABLE)
+            storage_capacity_values(space).ok_or(CapacityReason::CapacityUnavailable)
         }
         LifecycleStorageRead::RefreshUncached => {
             let space = capacity
                 .refresh_uncached(std::path::PathBuf::from(path), ROOT_STAT_TIMEOUT)
                 .await
                 .ok();
-            storage_capacity_values(space).ok_or(STORAGE_CAPACITY_UNAVAILABLE)
+            storage_capacity_values(space).ok_or(CapacityReason::CapacityUnavailable)
         }
         LifecycleStorageRead::Sampled(now) => match capacity.reading(&path, now) {
             crate::disk::capacity::StorageCapacityReading::Known {
@@ -322,12 +327,12 @@ pub(crate) async fn storage_capacity_figures(
             } => Ok((available_bytes, total_bytes)),
             other => Err(other
                 .unknown_reason()
-                .unwrap_or(STORAGE_CAPACITY_UNAVAILABLE)),
+                .unwrap_or(CapacityReason::CapacityUnavailable)),
         },
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod tests {
     use super::{
         LifecycleStorageRoot, LifecycleStorageRoots, roots_of_files, rule_reads_storage,

@@ -1,4 +1,7 @@
-import { userFacingGraphQlErrorMessage } from "../../../lib/graphql/error-message.ts";
+import {
+  hasGraphQlErrorReason,
+  userFacingGraphQlErrorMessage,
+} from "../../../lib/graphql/error-message.ts";
 import type * as React from "react";
 import { useCallback, useEffect, useState } from "react";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -7,6 +10,11 @@ import {
   notifyExternalAccountInviteSourcesChanged,
 } from "@/components/containers/settings/external-account-invites-container";
 import { MemberListPoliciesContainer } from "@/components/containers/settings/member-list-policies-container";
+import {
+  PermissionGroupsContainer,
+  usePermissionGroups,
+} from "@/components/containers/settings/permission-groups-container";
+import { OidcClaimLinkControl } from "@/components/containers/settings/oidc-claim-link-control";
 import { SettingsUsersSection } from "@/components/views/settings/settings-users-section";
 import {
   createUserMutation,
@@ -16,25 +24,42 @@ import {
   setUserLibraryPermissionsMutation,
   setUserLoginEnabledMutation,
   setUserPasswordMutation,
+  setUserPermissionGroupsMutation,
 } from "@/lib/graphql/mutations";
 import {
   librariesQuery,
   securitySettingsQuery,
-  usersQuery,
+  settingsUsersQuery,
+  singleSignOnSignInQuery,
 } from "@/lib/graphql/queries";
 import { useAuth } from "@/lib/hooks/use-auth";
+import { useSubsystemOffered } from "@/lib/subsystems/use-subsystems";
 import { useClient } from "urql";
 import type { LibraryRecord, UserRecord } from "@/lib/types";
 import { useTranslate } from "@/lib/context/translate-context";
-import { useGlobalStatus } from "@/lib/context/global-status-context";
+import {
+  type GlobalStatusOptions,
+  useGlobalStatus,
+} from "@/lib/context/global-status-context";
 import {
   APP_PERMISSIONS,
   LIBRARY_PERMISSIONS,
   hasAppPermission,
   normalizeLibraryPermissionsForStorage,
 } from "@/lib/utils/permissions";
+import { FORM_VALIDATION_STATUS } from "@/lib/utils/status-toast";
 
 type LibraryGrantDrafts = Record<string, string[]>;
+
+/** The account as the editor sees it: the permissions stored on it, not
+ *  what its groups add. */
+type SettingsUserRow = Omit<
+  UserRecord,
+  "appPermissions" | "libraryPermissions"
+> & {
+  ownAppPermissions: string[];
+  ownLibraryPermissions: UserRecord["libraryPermissions"];
+};
 
 function normalizePermissions(values: string[] | null | undefined): string[] {
   return Array.from(
@@ -55,10 +80,45 @@ function grantsToDrafts(
   );
 }
 
+/** The server's refusal of a password shorter than the configured minimum. */
+const PASSWORD_OUT_OF_RANGE_REASON = "SECURITY_PASSWORD_OUT_OF_RANGE";
+
+/** A password the server finds too short is a form mistake like any other. */
+function passwordRefusalStatus(error: unknown): GlobalStatusOptions {
+  return hasGraphQlErrorReason(
+    error,
+    PASSWORD_OUT_OF_RANGE_REASON,
+    "VALIDATION_ERROR",
+  )
+    ? FORM_VALIDATION_STATUS
+    : { level: "ERROR" };
+}
+
 export function SettingsUsersContainer() {
+  const listsOffered = useSubsystemOffered("LISTS");
   const setGlobalStatus = useGlobalStatus();
   const t = useTranslate();
   const client = useClient();
+  const [singleSignOnConfigured, setSingleSignOnConfigured] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    void client
+      .query<{ singleSignOnSignIn?: { displayName: string } | null }>(
+        singleSignOnSignInQuery,
+        {},
+      )
+      .toPromise()
+      .then(({ data }) => {
+        if (!cancelled)
+          setSingleSignOnConfigured(Boolean(data?.singleSignOnSignIn));
+      })
+      .catch(() => {
+        // Claim links stay hidden when this cannot load.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [client]);
   const { user: currentUser } = useAuth();
   const canManageLists = hasAppPermission(
     currentUser,
@@ -137,19 +197,29 @@ export function SettingsUsersContainer() {
   const refreshUsers = useCallback(async () => {
     try {
       const { data, error } = await client
-        .query(usersQuery, { includeLinkedMediaServers: true })
+        .query(
+          settingsUsersQuery,
+          { includeLinkedMediaServers: true },
+          { requestPolicy: "network-only" },
+        )
         .toPromise();
       if (error) throw error;
-      const users = (data.users || []).map((user: UserRecord) => ({
-        ...user,
-        appPermissions: normalizePermissions(user.appPermissions),
-        libraryPermissions: (user.libraryPermissions ?? []).map((grant) => ({
-          libraryId: grant.libraryId,
-          permissions: normalizeLibraryPermissionsForStorage(
-            normalizePermissions(grant.permissions),
-          ),
-        })),
-      }));
+      const users = (data.users || []).map(
+        ({
+          ownAppPermissions,
+          ownLibraryPermissions,
+          ...user
+        }: SettingsUserRow): UserRecord => ({
+          ...user,
+          appPermissions: normalizePermissions(ownAppPermissions),
+          libraryPermissions: (ownLibraryPermissions ?? []).map((grant) => ({
+            libraryId: grant.libraryId,
+            permissions: normalizeLibraryPermissionsForStorage(
+              normalizePermissions(grant.permissions),
+            ),
+          })),
+        }),
+      );
       setSettingsUsers(users);
       setUserAppPermissionDrafts(
         Object.fromEntries(
@@ -187,10 +257,50 @@ export function SettingsUsersContainer() {
     }
   }, [client, setGlobalStatus, t]);
 
+  const {
+    groups: permissionGroups,
+    total: permissionGroupTotal,
+    refreshGroups,
+    loadMoreGroups,
+  } = usePermissionGroups();
+
   useEffect(() => {
     void refreshUsers();
     void refreshLibraries();
-  }, [refreshLibraries, refreshUsers]);
+    void refreshGroups();
+  }, [refreshGroups, refreshLibraries, refreshUsers]);
+
+  const refreshGroupsAndUsers = useCallback(async () => {
+    await Promise.all([refreshGroups(), refreshUsers()]);
+  }, [refreshGroups, refreshUsers]);
+
+  const setUserGroups = async (user: UserRecord, groupIds: string[]) => {
+    if (!canManagePermissions) {
+      setGlobalStatus(t("status.managePermissionsRequired"));
+      return;
+    }
+    setMutatingUserId(user.id);
+    try {
+      const { error } = await client
+        .mutation(setUserPermissionGroupsMutation, {
+          input: { userId: user.id, groupIds },
+        })
+        .toPromise();
+      if (error) throw error;
+      setGlobalStatus(
+        t("settings.groups.userGroupsUpdated", { name: user.username }),
+        { level: "SUCCESS" },
+      );
+      await refreshGroupsAndUsers();
+    } catch (error) {
+      setGlobalStatus(
+        userFacingGraphQlErrorMessage(error, t("status.failedToUpdate"), t),
+        { level: "ERROR" },
+      );
+    } finally {
+      setMutatingUserId(null);
+    }
+  };
 
   const loadPasswordMinLength = useCallback(async () => {
     try {
@@ -211,7 +321,7 @@ export function SettingsUsersContainer() {
     event.preventDefault();
     const createdUsername = newUsername.trim();
     if (!createdUsername || !newPassword.trim()) {
-      setGlobalStatus(t("status.userRequired"));
+      setGlobalStatus(t("status.userRequired"), FORM_VALIDATION_STATUS);
       return;
     }
     try {
@@ -246,7 +356,7 @@ export function SettingsUsersContainer() {
     } catch (error) {
       setGlobalStatus(
         userFacingGraphQlErrorMessage(error, t("status.failedToCreate"), t),
-        { level: "ERROR" },
+        passwordRefusalStatus(error),
       );
     }
   };
@@ -257,12 +367,13 @@ export function SettingsUsersContainer() {
   ) => {
     const password = userPasswordDrafts[userId]?.trim();
     if (!password) {
-      setGlobalStatus(t("status.passwordRequired"));
+      setGlobalStatus(t("status.passwordRequired"), FORM_VALIDATION_STATUS);
       return false;
     }
     if (passwordMinLength !== null && password.length < passwordMinLength) {
       setGlobalStatus(
         t("settings.passwordMinLengthError", { min: passwordMinLength }),
+        FORM_VALIDATION_STATUS,
       );
       return false;
     }
@@ -292,7 +403,7 @@ export function SettingsUsersContainer() {
     } catch (error) {
       setGlobalStatus(
         userFacingGraphQlErrorMessage(error, t("status.failedToUpdate"), t),
-        { level: "ERROR" },
+        passwordRefusalStatus(error),
       );
       return false;
     } finally {
@@ -514,14 +625,42 @@ export function SettingsUsersContainer() {
   return (
     <>
       <SettingsUsersSection
+        renderOidcClaimLink={
+          singleSignOnConfigured
+            ? (user) =>
+                user.isDefaultAdmin ? null : (
+                  <OidcClaimLinkControl
+                    userId={user.id}
+                    username={user.username}
+                  />
+                )
+            : undefined
+        }
         settingsUsers={settingsUsers}
         libraries={libraries}
         externalAccountInvitesPanel={
           <ExternalAccountInvitesContainer showMediaServersLink />
         }
         memberListPoliciesPanel={
-          canManageLists ? <MemberListPoliciesContainer /> : null
+          listsOffered && canManageLists ? (
+            <MemberListPoliciesContainer />
+          ) : null
         }
+        permissionGroupsPanel={
+          <PermissionGroupsContainer
+            groups={permissionGroups}
+            total={permissionGroupTotal}
+            onLoadMoreGroups={() => void loadMoreGroups()}
+            libraries={libraries}
+            users={settingsUsers}
+            canEdit={canManagePermissions}
+            onChanged={refreshGroupsAndUsers}
+          />
+        }
+        permissionGroups={permissionGroups}
+        permissionGroupTotal={permissionGroupTotal}
+        loadMoreGroups={() => void loadMoreGroups()}
+        setUserGroups={setUserGroups}
         newUsername={newUsername}
         setNewUsername={setNewUsername}
         newPassword={newPassword}

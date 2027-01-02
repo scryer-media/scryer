@@ -3,9 +3,50 @@
 use crate::api_keys::{
     generate_api_key_material, hash_key_material, parse_key_material, verify_key_material,
 };
-use crate::error_reasons::indexer_clients as reasons;
 use crate::{AppError, AppResult, AppUseCase};
-use scryer_domain::{AppPermissionMask, User};
+use scryer_domain::User;
+
+crate::reason_codes! {
+    /// Every reason a request from an indexer client, or about one, can name.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum IndexerClientReason {
+        /// Client management requires an authenticated interactive session.
+        InteractiveSessionRequired => "INDEXER_CLIENTS_INTERACTIVE_SESSION_REQUIRED",
+        /// The acting user does not hold every application permission.
+        AllPermissionsRequired => "INDEXER_CLIENTS_ALL_PERMISSIONS_REQUIRED",
+        /// A client whose key was revoked cannot be enabled until a key is rotated in.
+        EnableRequiresKey => "INDEXER_CLIENTS_ENABLE_REQUIRES_KEY",
+        /// The submitted client key is malformed or does not verify.
+        KeyInvalid => "INDEXER_CLIENTS_KEY_INVALID",
+        /// The client repository is unavailable in this runtime.
+        Unavailable => "INDEXER_CLIENTS_UNAVAILABLE",
+        /// A management target no longer exists.
+        NotFound => "INDEXER_CLIENTS_NOT_FOUND",
+        /// A concurrent management mutation changed the expected revision.
+        ConfigurationChanged => "INDEXER_CLIENTS_CONFIGURATION_CHANGED",
+        /// A label is empty, too long, or contains a control character.
+        NameInvalid => "INDEXER_CLIENTS_NAME_INVALID",
+        /// A grant is duplicated, missing, targets a manager, or has an invalid category.
+        GrantInvalid => "INDEXER_CLIENTS_GRANT_INVALID",
+        /// The persistent revision counter cannot advance further.
+        RevisionExhausted => "INDEXER_CLIENTS_REVISION_EXHAUSTED",
+        /// This client is not granted the requested compatibility protocol.
+        ProtocolForbidden => "INDEXER_CLIENTS_PROTOCOL_FORBIDDEN",
+        /// No granted source can honor the complete operation and parameter set.
+        SearchUnsupported => "INDEXER_CLIENTS_SEARCH_UNSUPPORTED",
+        /// A compatibility request contains a non-numeric category identifier.
+        CategoryInvalid => "INDEXER_CLIENTS_CATEGORY_INVALID",
+        /// Source configuration changed while a page was being produced.
+        SourceChanged => "INDEXER_CLIENTS_SOURCE_CHANGED",
+        /// Compatibility parameters cannot be parsed without changing their meaning.
+        RequestInvalid => "INDEXER_CLIENTS_REQUEST_INVALID",
+        /// More than one credential transport supplied different key values.
+        CredentialsAmbiguous => "INDEXER_CLIENTS_CREDENTIALS_AMBIGUOUS",
+        /// The retrieval reference is malformed, unauthenticated or no longer authorized.
+        ReferenceInvalid => "INDEXER_CLIENTS_REFERENCE_INVALID",
+    }
+}
 
 pub const INDEXER_CLIENT_KEY_PREFIX: &str = "sck";
 const KEY_DOMAIN: &str = "indexer-client-key";
@@ -13,6 +54,7 @@ const KEY_DOMAIN: &str = "indexer-client-key";
 mod model;
 pub use model::*;
 mod management;
+pub(crate) use management::invalid_key as invalid_indexer_client_key;
 pub use management::{AuthenticatedIndexerClient, CreatedIndexerClient};
 mod search;
 pub use scryer_plugin_sdk::PluginNabOperation as IndexerClientSearchOperation;
@@ -23,7 +65,7 @@ pub use artifact::IndexerClientArtifactReference;
 pub mod usage;
 pub use usage::IndexerClientUseOutcome;
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod authentication_tests;
 
 pub struct IssuedIndexerClientKey {
@@ -88,18 +130,15 @@ impl AppUseCase {
     ) -> AppResult<()> {
         if !management_session {
             return Err(AppError::unauthorized_reason(
-                reasons::INTERACTIVE_SESSION_REQUIRED,
+                IndexerClientReason::InteractiveSessionRequired,
                 "Sign in to manage indexer clients; the local network login bypass and API keys cannot manage them",
             ));
         }
-        if !self
-            .authorization_for_actor(actor)
-            .await?
-            .app
-            .contains(AppPermissionMask::ALL)
-        {
+        if !crate::authorization::holds_every_app_permission(
+            &self.authorization_for_actor(actor).await?,
+        ) {
             return Err(AppError::unauthorized_reason(
-                reasons::ALL_PERMISSIONS_REQUIRED,
+                IndexerClientReason::AllPermissionsRequired,
                 "Every application permission is required for indexer client management",
             ));
         }
@@ -107,9 +146,10 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests {
     use super::*;
+    use scryer_domain::AppPermissionMask;
 
     #[tokio::test]
     async fn client_management_rejects_bypass_and_any_missing_permission() {
@@ -120,7 +160,10 @@ mod tests {
             .require_indexer_client_key_management(&actor, false, Some(i64::MAX))
             .await
             .unwrap_err();
-        assert_eq!(bypass.reason(), Some(reasons::INTERACTIVE_SESSION_REQUIRED));
+        assert_eq!(
+            IndexerClientReason::of(&bypass),
+            Some(IndexerClientReason::InteractiveSessionRequired)
+        );
         for permission in scryer_domain::AppPermission::ALL {
             actor.authorization.app = AppPermissionMask::from_bits_retain(
                 AppPermissionMask::ALL.bits()
@@ -130,7 +173,10 @@ mod tests {
                 .require_indexer_client_key_management(&actor, true, Some(i64::MAX))
                 .await
                 .unwrap_err();
-            assert_eq!(denied.reason(), Some(reasons::ALL_PERMISSIONS_REQUIRED));
+            assert_eq!(
+                IndexerClientReason::of(&denied),
+                Some(IndexerClientReason::AllPermissionsRequired)
+            );
         }
         actor.authorization.app = AppPermissionMask::ALL;
         assert!(

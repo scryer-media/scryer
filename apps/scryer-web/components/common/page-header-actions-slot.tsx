@@ -13,7 +13,7 @@ export function PageHeaderActionsSlot({ className }: { className?: string }) {
     <div
       id={PAGE_HEADER_ACTIONS_SLOT_ID}
       className={cn(
-        "flex shrink-0 flex-wrap items-center justify-end gap-2 empty:hidden",
+        "flex max-w-full flex-wrap sm:shrink-0 items-center justify-end gap-2 empty:hidden",
         className,
       )}
     />

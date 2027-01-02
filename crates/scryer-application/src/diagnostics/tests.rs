@@ -473,6 +473,8 @@ fn indexer(
         max_queries_per_minute: None,
         max_requests_per_month: None,
         max_grabs_per_month: None,
+        max_requests_per_day: None,
+        max_grabs_per_day: None,
         disabled_until: None,
         is_enabled: true,
         enable_interactive_search: true,
@@ -668,7 +670,10 @@ async fn bundle_contains_no_canary_and_keeps_types_counts_and_correlation() {
     app.services
         .identity
         .users
-        .create(scryer_domain::User::new_admin("canary-user-delta"))
+        .create(
+            scryer_domain::User::new_admin("canary-user-delta"),
+            scryer_domain::PermissionSet::default(),
+        )
         .await
         .expect("user");
     for (key, value) in [
@@ -964,7 +969,7 @@ async fn transcode_workers_section_carries_standing_parked_jobs_and_metrics_unde
     };
     let (app, admin) = crate::lib_tests::bootstrap();
     let registered = app
-        .register_transcode_worker(&admin, "CanaryWorkerIota")
+        .register_transcode_worker(&admin, "CanaryWorkerIota", None)
         .await
         .expect("worker");
     let worker_id = registered.worker.worker.id.clone();

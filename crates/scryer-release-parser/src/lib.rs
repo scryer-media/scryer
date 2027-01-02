@@ -3,6 +3,9 @@
 //! The crate exposes a lossless tokenization layer, a lightweight CST, token
 //! annotations with capped structural ambiguity, and a lattice decoder that
 //! requires target context from the caller.
+// disk-guard: test code may call the filesystem directly; the codec guard
+// exempts test code too.
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
 
 mod context;
 mod convention;

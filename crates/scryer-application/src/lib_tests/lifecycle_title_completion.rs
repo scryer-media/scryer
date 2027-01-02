@@ -248,7 +248,7 @@ async fn create_destructive_rule(
     created.rule_set.id
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn title_file_only_deletion_retains_show_records_and_linked_or_sibling_files() {
     let fixture = title_fixture("Emberfall", MediaFacet::Series).await;
     let (season, aired) = season_and_episode(&fixture, 1, 1, "2020-01-01").await;
@@ -444,7 +444,7 @@ async fn title_file_only_deletion_retains_show_records_and_linked_or_sibling_fil
     assert_eq!(detail["files"].as_array().map(Vec::len), Some(1));
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn movie_title_file_only_deletion_retains_title_and_metadata_records() {
     let fixture = title_fixture("Last Picture", MediaFacet::Movie).await;
     let movie_path = fixture.root.join("Last Picture/last-picture.mkv");
@@ -602,7 +602,7 @@ async fn movie_title_file_only_deletion_retains_title_and_metadata_records() {
     assert_eq!(action_runs[0].status, LifecycleActionRunStatus::Succeeded);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn episode_retention_preview_grace_and_execution_keep_only_the_newest_downloaded_episode() {
     let fixture = title_fixture("Retention Clock", MediaFacet::Series).await;
     let (_, oldest) = season_and_episode(&fixture, 1, 1, "2020-01-01").await;
@@ -787,7 +787,7 @@ async fn preview_whole_show_completion(
     .expect("preview whole-show completion")
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn whole_show_watch_preview_requires_one_verified_person_for_all_aired_episodes() {
     let execution = execution_app(None);
     let user = execution.user;
@@ -935,7 +935,7 @@ async fn whole_show_watch_preview_requires_one_verified_person_for_all_aired_epi
 /// An episode head reads the episode's own watchers from `input.episode`;
 /// `input.facts` beside it stays the show's, which names only who watched
 /// every aired episode.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn an_episode_head_sees_the_linked_viewer_of_that_episode() {
     let execution = execution_app(None);
     let user = execution.user;

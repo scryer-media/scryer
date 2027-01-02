@@ -1,0 +1,84 @@
+{
+  "name": "Library \"Main\"",
+  "enabled": true,
+  "retries": 3,
+  "ratio": 0.75,
+  "missing": null,
+  "tags": [
+    "4k",
+    "hdr"
+  ],
+  "empty_list": [],
+  "empty_map": {},
+  "nested": [
+    {
+      "id": -9223372036854775808,
+      "children": [
+        [],
+        [
+          1,
+          2
+        ]
+      ],
+      "meta": {
+        "a": [],
+        "b": [
+          3
+        ]
+      }
+    }
+  ],
+  "by_id": {
+    "7": {
+      "id": 7,
+      "children": [
+        [],
+        [
+          1,
+          2
+        ]
+      ],
+      "meta": {
+        "a": [],
+        "b": [
+          3
+        ]
+      }
+    },
+    "10": {
+      "id": 9223372036854775807,
+      "children": [
+        [],
+        [
+          1,
+          2
+        ]
+      ],
+      "meta": {
+        "a": [],
+        "b": [
+          3
+        ]
+      }
+    }
+  },
+  "choices": [
+    "Unit",
+    {
+      "Newtype": 1
+    },
+    {
+      "Tuple": [
+        2,
+        "t"
+      ]
+    },
+    {
+      "Struct": {
+        "x": 3,
+        "y": []
+      }
+    }
+  ],
+  "unit": null
+}

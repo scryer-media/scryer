@@ -18,9 +18,6 @@ const MAX_SEASON_ORDINAL: i32 = 50;
 const ENGLISH_ORDINAL_WORDS: [&str; 10] = [
     "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth",
 ];
-const ENGLISH_CARDINAL_WORDS: [&str; 10] = [
-    "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
-];
 
 /// The season ordinal one name states, or `None` when it states none or
 /// states two different ones.
@@ -85,7 +82,10 @@ pub fn season_ordinal_from_title(title: &str) -> Option<i32> {
         ordinals.push(captures[1].parse::<i32>().ok());
     }
     for captures in SEASON_WORD.captures_iter(&folded) {
-        ordinals.push(word_position(&ENGLISH_CARDINAL_WORDS, &captures[1]));
+        ordinals.push(
+            crate::number_words::cardinal_word(&captures[1])
+                .and_then(|number| i32::try_from(number).ok()),
+        );
     }
     for captures in SEASON_ROMAN.captures_iter(&folded) {
         ordinals.push(roman_value(&captures[1]));

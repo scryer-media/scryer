@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import type { Translate } from "@/components/root/types";
+
 import {
   UNASSIGNED_TARGET,
   buildEpisodeTargetRows,
@@ -10,7 +12,7 @@ import {
   episodeTargetValue,
   groupEpisodesBySeason,
   sameEpisodeSelection,
-  seasonGroupNumber,
+  seriesMovieTargetLabel,
 } from "./episode-target.ts";
 
 const t = (key: string) => (key === "episode.titleTba" ? "TBA" : key);
@@ -29,7 +31,7 @@ const episode = (
 const labels = {
   unassigned: "Skip",
   seriesMovies: "Movies",
-  seasonGroup: (key: string) => `Season ${seasonGroupNumber(key)}`,
+  seasonGroup: (season: number) => `Season ${season}`,
 };
 
 test("an episode target value round-trips several episodes", () => {
@@ -45,13 +47,17 @@ test("an episode target value round-trips several episodes", () => {
 
 test("episodes group by season in numeric order", () => {
   const groups = groupEpisodesBySeason([
+    episode("s1e1", "1", "1"),
     episode("s10e1", "10", "1"),
     episode("s2e2", "2", "2"),
-    episode("s2e1", "2", "1"),
+    episode("s20e1", "20", "1"),
+    // The same season, written with padding.
+    episode("s2e1", "02", "1"),
+    { ...episode("special", "", "1"), seasonNumber: null },
   ]);
-  assert.deepEqual(Array.from(groups.keys()), ["Season 02", "Season 10"]);
+  assert.deepEqual(Array.from(groups.keys()), [0, 1, 2, 10, 20]);
   assert.deepEqual(
-    groups.get("Season 02")?.map((ep) => ep.id),
+    groups.get(2)?.map((ep) => ep.id),
     ["s2e1", "s2e2"],
   );
 });
@@ -83,6 +89,36 @@ test("rows filter by label and offer the unassigned option only when labelled", 
   );
   // An untitled episode does not match the translated placeholder.
   assert.deepEqual(buildEpisodeTargetRows(groups, [], "tba", t, labels), []);
+});
+
+test("a series movie shows its runtime through the translated minutes unit", () => {
+  const translate: Translate = (key, values) =>
+    key === "wanted.timeMinutes" ? `${values?.minutes} Min.` : key;
+  const movie = {
+    seriesMovieLinkId: "link-1",
+    movieTitle: "Harbor Lights",
+    year: 2020,
+    runtimeMinutes: 95,
+  };
+  assert.equal(
+    seriesMovieTargetLabel(movie, translate),
+    "Harbor Lights (2020) • 95 Min.",
+  );
+  assert.equal(
+    seriesMovieTargetLabel({ ...movie, runtimeMinutes: null }, translate),
+    "Harbor Lights (2020)",
+  );
+  const rows = buildEpisodeTargetRows(
+    new Map(),
+    [movie],
+    "95 min.",
+    translate,
+    labels,
+  );
+  assert.deepEqual(
+    rows.map((row) => row.label),
+    ["Movies", "Harbor Lights (2020) • 95 Min."],
+  );
 });
 
 test("labels carry the absolute number when there is one", () => {

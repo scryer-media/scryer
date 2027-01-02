@@ -1,10 +1,6 @@
-use async_graphql::{Context, ID, MaybeUndefined, Object, Result as GqlResult};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD as BASE64;
-use scryer_application::AppError;
-use scryer_application::overlays::{MAX_COLLECTION_LOGO_BYTES, reasons};
+use crate::resolve::*;
+use graphql_turbo::{Context, ID, MaybeUndefined, Object, Result as GqlResult};
 
-use crate::context::{actor_from_ctx, app_from_ctx, to_gql_error};
 use crate::types::{
     OverlaySettingsPayload, OverlayTemplatePayload, PlexCollectionPosterInput,
     SaveOverlayTemplateInput, SetOverlayLibraryInput, UpdateOverlaySettingsInput,
@@ -228,16 +224,16 @@ impl OverlayMutations {
         // Base64 of the largest logo plus slack for padding and whitespace.
         if image_base64.len() > MAX_COLLECTION_LOGO_BYTES / 2 * 3 {
             return Err(to_gql_error(AppError::validation_refused(
-                reasons::COLLECTION_LOGO_TOO_LARGE,
+                reasons::OverlayReason::CollectionLogoTooLarge,
                 format!(
                     "the image may be at most {} MB",
                     MAX_COLLECTION_LOGO_BYTES / (1024 * 1024)
                 ),
             )));
         }
-        let bytes = BASE64.decode(image_base64.trim()).map_err(|_| {
+        let bytes = BASE64.decode_to_vec(image_base64.trim()).map_err(|_| {
             to_gql_error(AppError::validation_refused(
-                reasons::COLLECTION_LOGO_UNSUPPORTED,
+                reasons::OverlayReason::CollectionLogoUnsupported,
                 "the image is not base64",
             ))
         })?;

@@ -120,6 +120,7 @@ async fn apply_result_marks_verified_already_present_skip_imported() {
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     };
 
     assert!(apply_import_result(&app, &mut td, result, 0).await);
@@ -191,6 +192,7 @@ async fn unavailable_artifact_evidence_keeps_already_present_import_retryable() 
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     };
 
     assert!(!apply_import_result(&app, &mut td, result, 0).await);
@@ -242,6 +244,7 @@ async fn apply_result_backs_off_unverified_import_until_progress() {
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     };
 
     // First pass imported one file: pending, behind the first backoff step.
@@ -344,6 +347,7 @@ fn pass_result(
         upgrade: false,
         upgrade_previous_path: None,
         declared_extent: None,
+        source_fault: None,
     }
 }
 
@@ -384,6 +388,7 @@ async fn repeat_success_row_for_the_same_source_does_not_reset_backoff() {
     td.import_execution_retry = Some(crate::tracked_downloads::ImportExecutionRetryState {
         attempts: 1,
         next_retry_at: Utc::now(),
+        cause: crate::tracked_downloads::RetryCause::Failure,
     });
 
     let scheduled_from = Utc::now();
@@ -425,6 +430,7 @@ async fn success_for_a_new_source_resets_backoff() {
     td.import_execution_retry = Some(crate::tracked_downloads::ImportExecutionRetryState {
         attempts: 3,
         next_retry_at: Utc::now(),
+        cause: crate::tracked_downloads::RetryCause::Failure,
     });
 
     let (progress, verified) = apply_pass_recording(
@@ -483,11 +489,15 @@ async fn a_pack_with_a_member_to_reconcile_is_blocked_and_keeps_what_it_placed()
     td.import_execution_retry = Some(crate::tracked_downloads::ImportExecutionRetryState {
         attempts: 2,
         next_retry_at: Utc::now(),
+        cause: crate::tracked_downloads::RetryCause::Failure,
     });
     let mut result = pass_result(ImportDecision::Imported, None, release, &["ep-2"]);
     result.needs_reconciliation = true;
-    result.reason_code =
-        Some(crate::error_reasons::import::DESTINATION_CONTENT_DIFFERS.to_string());
+    result.reason_code = Some(
+        crate::ImportReason::DestinationContentDiffers
+            .code()
+            .to_string(),
+    );
     result.error_message = Some("an extra file's destination holds other content".to_string());
     let (progress, verified) = apply_pass_recording(
         &app,
@@ -503,7 +513,7 @@ async fn a_pack_with_a_member_to_reconcile_is_blocked_and_keeps_what_it_placed()
     assert_eq!(td.status, TrackedDownloadStatus::Error);
     assert_eq!(
         td.client_item.attention_reason_code.as_deref(),
-        Some(crate::error_reasons::import::DESTINATION_CONTENT_DIFFERS)
+        Some(crate::ImportReason::DestinationContentDiffers.code())
     );
     assert_eq!(
         td.client_item.attention_reason.as_deref(),
@@ -574,7 +584,7 @@ fn assert_blocked_at_retry_limit(td: &TrackedDownload) {
     );
     assert_eq!(
         td.client_item.attention_reason_code.as_deref(),
-        Some(crate::error_reasons::import::RETRY_LIMIT_REACHED)
+        Some(crate::ImportReason::RetryLimitReached.code())
     );
     assert_eq!(
         crate::tracked_downloads::ImportBlockedReason::after_import(td),
@@ -649,6 +659,53 @@ async fn transient_failed_execution_never_counts_toward_the_retry_limit() {
             "pass {attempt}"
         );
         assert_eq!(td.stalled_import_passes, 0, "pass {attempt}");
+    }
+}
+
+/// A source that refused the read for a cause only the operator can change
+/// blocks the download on the first pass; every other fault keeps the
+/// backoff and never counts toward the limit.
+#[tokio::test]
+async fn a_source_fault_decides_whether_a_failed_import_is_retried() {
+    for fault in scryer_domain::ImportSourceFault::ALL {
+        let app = build_app(
+            vec![build_title("title-1", "Lantern Cove", MediaFacet::Series)],
+            vec![build_collection("season-1", "title-1", "1")],
+            vec![build_episode("ep-1", "title-1", "season-1", "1", "1", None)],
+            Vec::new(),
+        );
+        let mut td =
+            build_tracked_download("title-1", "series", "Lantern.Cove.S01E01.1080p.WEB-DL");
+        let mut result = failed_execution_result("the source could not be read");
+        result.skip_reason = Some(ImportSkipReason::SourceUnavailable);
+        result.source_fault = Some(fault);
+
+        assert!(!apply_import_result(&app, &mut td, result.clone(), 0).await);
+        assert_eq!(td.stalled_import_passes, 0, "{fault:?}");
+        let reason = crate::tracked_downloads::ImportBlockedReason::after_import(&td);
+        if fault.needs_operator() {
+            assert_eq!(td.state, TrackedDownloadState::ImportBlocked, "{fault:?}");
+            assert_eq!(td.import_retry_at(), None, "{fault:?}");
+            assert_eq!(td.source_fault(), Some(fault));
+            assert_eq!(
+                reason,
+                crate::tracked_downloads::ImportBlockedReason::SourceUnreadable(fault)
+            );
+            continue;
+        }
+        for attempt in 2..=8u32 {
+            assert_eq!(td.state, TrackedDownloadState::ImportPending, "{fault:?}");
+            assert_eq!(
+                td.import_execution_retry
+                    .as_ref()
+                    .map(|retry| retry.attempts),
+                Some(attempt - 1),
+                "{fault:?}"
+            );
+            assert!(!apply_import_result(&app, &mut td, result.clone(), 0).await);
+        }
+        assert_eq!(td.state, TrackedDownloadState::ImportPending, "{fault:?}");
+        assert_eq!(td.stalled_import_passes, 0, "{fault:?}");
     }
 }
 
@@ -805,6 +862,7 @@ async fn verified_import_mark_retries_without_rolling_back_import() {
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     };
 
     assert!(apply_import_result(&app, &mut td, result, 0).await);
@@ -857,6 +915,7 @@ async fn verified_import_mark_stops_after_bounded_permanent_failures() {
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     };
 
     schedule_non_destructive_import_mark(&app, &td, &result, None);
@@ -933,6 +992,7 @@ async fn verified_import_mark_uses_completed_client_identity() {
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     };
 
     assert!(
@@ -1080,6 +1140,7 @@ async fn apply_result_keeps_rejected_already_imported_result_blocked() {
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     };
 
     assert!(!apply_import_result(&app, &mut td, result, 0).await);
@@ -1219,6 +1280,94 @@ async fn burned_usenet_rejection_deletes_the_mapped_job_directory() {
     );
     assert_eq!(td.state, TrackedDownloadState::Failed);
     assert!(!job_dir.exists());
+}
+
+/// A burned download that was found on a held share is removed there, not at
+/// the folder of the same name the client reported.
+#[tokio::test]
+async fn a_burned_download_found_on_a_share_is_removed_from_the_share() {
+    const JOB: &str = "complete/Synthetic.Job-GRP";
+    const NEIGHBOUR: &str = "complete/Other.Job-GRP/other.mkv";
+    let app = build_app_with_download_client_configs_submissions_and_settings(
+        vec![build_title("title-1", "Show", MediaFacet::Movie)],
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        TestAppRepositories {
+            download_client: Arc::new(NullDownloadClient),
+            download_client_configs: Arc::new(NullDownloadClientConfigRepository),
+            download_submissions: Arc::new(
+                crate::null_repositories::NullDownloadSubmissionRepository,
+            ),
+            settings: Arc::new(super::route_gate::RoutingSettingsRepo::default()),
+        },
+    );
+    let share = scryer_disk::test_support::TestShare::mount();
+    let source = format!("{JOB}/release/episode.mkv");
+    share.put_file(&source, b"synthetic video");
+    share.put_file(NEIGHBOUR, b"someone else's");
+    let local = tempfile::tempdir().expect("temp dir");
+    let reported = local.path().join("Synthetic.Job-GRP");
+    std::fs::create_dir(&reported).expect("a local folder");
+    std::fs::write(reported.join("episode.mkv"), b"not this job's").expect("a local file");
+    let host = share
+        .root()
+        .parent()
+        .and_then(|server| server.file_name())
+        .and_then(|name| name.to_str())
+        .expect("the share's server");
+    let mut completed = build_completed_download(
+        "Synthetic.Job-GRP",
+        reported.to_string_lossy().as_ref(),
+        None,
+    );
+    completed.output_share = Some(scryer_domain::DownloadOutputShare {
+        share_id: 1,
+        host: host.to_owned(),
+        share: "media".to_owned(),
+        path: JOB.to_owned(),
+    });
+    let outcome = crate::download_output_share::apply_held_share_to_completed_download(
+        &mut completed,
+        crate::RemotePathMappingOutcome::NoneApplied,
+        &[crate::disk::network_shares::NetworkShareRecord {
+            id: "held".to_owned(),
+            host: host.to_owned(),
+            port: 445,
+            share: "media".to_owned(),
+            username: String::new(),
+            password: String::new(),
+            domain: String::new(),
+            require_encryption: false,
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
+        }],
+    );
+    assert!(matches!(
+        outcome,
+        crate::download_output_share::HeldShareOutcome::Applied(_)
+    ));
+
+    let removed = crate::import_workflow::delete_burned_download_data(
+        &app,
+        &completed,
+        &[share.path(&source)],
+    )
+    .await;
+
+    assert!(
+        matches!(
+            removed,
+            crate::import_workflow::BurnedDataCleanupOutcome::DeletedDirectory(_)
+        ),
+        "{removed:?}"
+    );
+    assert_eq!(
+        share.names("complete"),
+        Some(vec!["Other.Job-GRP".to_owned()])
+    );
+    assert!(share.file_bytes(NEIGHBOUR).is_some());
+    assert!(reported.join("episode.mkv").exists());
 }
 
 #[tokio::test]
@@ -1436,6 +1585,7 @@ async fn apply_result_does_not_verify_unresolved_identity_rejection_as_imported(
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     };
 
     assert!(!apply_import_result(&app, &mut td, result, 0).await);
@@ -1473,6 +1623,7 @@ async fn apply_result_blocks_cancelled_import_for_manual_review() {
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     };
 
     assert!(!apply_import_result(&app, &mut td, result, 0).await);
@@ -1528,6 +1679,7 @@ async fn apply_result_blocks_post_download_rule_error_hold_for_operator_review()
             disc_copy_end: None,
             source_cleanup_failed: false,
             declared_extent: None,
+            source_fault: None,
         };
 
         assert!(
@@ -1578,6 +1730,7 @@ async fn apply_result_keeps_ambiguous_obfuscated_episode_blocked_with_actionable
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     };
 
     assert!(!apply_import_result(&app, &mut td, result, 0).await);
@@ -1620,6 +1773,7 @@ async fn apply_result_keeps_retrying_no_video_import_after_unchanged_checks() {
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     };
 
     assert!(!apply_import_result(&app, &mut td, result.clone(), 0).await);
@@ -1685,6 +1839,7 @@ async fn apply_result_blocks_no_video_import_once_slow_retries_reach_the_ceiling
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     };
 
     // The first check records the unchanged source signature; then jump the
@@ -1742,6 +1897,7 @@ async fn apply_result_resets_no_video_retry_when_source_signature_changes() {
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     };
 
     assert!(!apply_import_result(&app, &mut td, result.clone(), 0).await);
@@ -1780,6 +1936,7 @@ fn failed_execution_result(error_message: &str) -> ImportResult {
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     }
 }
 
@@ -2489,7 +2646,7 @@ fn lost_to_library_result(source: &std::path::Path) -> ImportResult {
 fn extraction_blocked_result(source: &std::path::Path) -> ImportResult {
     let mut result = failed_execution_result("every allowed extraction attempt failed");
     result.skip_reason = Some(ImportSkipReason::ArchiveExtractionBlocked);
-    result.reason_code = Some(crate::error_reasons::archive_extraction::BLOCKED.to_string());
+    result.reason_code = Some(crate::ArchiveExtractionReason::Blocked.code().to_string());
     result.source_path = source.to_string_lossy().into_owned();
     result
 }
@@ -2545,8 +2702,10 @@ async fn a_held_torrent_refusal_stays_import_blocked() {
 // was recorded, waits import-blocked for the operator as before.
 #[tokio::test]
 async fn an_extraction_held_for_another_reason_stays_import_blocked() {
-    use crate::error_reasons::archive_extraction as extraction;
-    for reason in [extraction::WORKSPACE_OCCUPIED, extraction::HELD] {
+    for reason in [
+        crate::ArchiveExtractionReason::WorkspaceOccupied,
+        crate::ArchiveExtractionReason::Held,
+    ] {
         let (app, mut td, _dir, source) = refused_torrent_fixture();
         let mut result = extraction_blocked_result(&source);
         result.reason_code = Some(reason.to_string());

@@ -3,15 +3,26 @@
 //! host runs.
 
 use scryer_transcode_command as command;
+use scryer_transcode_command::fields::Field;
 
 use super::TranscodePass;
-use super::disc::RemuxTrack;
+use super::disc::{DvdVideoCodec, RemuxTrack};
 use super::plan::{
-    PassPreset, PassRate, PlannedBitDepth, PlannedEncoder, PlannedMatrix, PlannedPrimaries,
-    PlannedRange, PlannedSourceFormat, PlannedSubtitleAction, PlannedTonemapSource, PlannedTrack,
-    PlannedTransfer, X265Preset,
+    FieldTreatment, PassPreset, PassRate, PlannedBitDepth, PlannedEncoder, PlannedFields,
+    PlannedMatrix, PlannedPrimaries, PlannedRange, PlannedSourceFormat, PlannedSubtitleAction,
+    PlannedTonemapSource, PlannedTrack, PlannedTransfer, RemuxSide, X265Preset,
 };
 use crate::transcoding::tuning::{SvtAv1TuneValue, TunedSetting, X265TuneValue};
+
+/// The copy of one of a disc title's play items, as the title's worker runs
+/// it when it makes the title itself.
+pub fn item_copy_spec(item: &super::disc::DiscItem) -> command::PassSpec {
+    let side = RemuxSide {
+        tracks: item.tracks.clone(),
+        ..RemuxSide::default()
+    };
+    remux_spec(PlannedSourceFormat::Mpegts, &side, None)
+}
 
 /// How often the encoded video is cut into a new segment, and so how much
 /// of it a stopped run can lose. The odd microsecond keeps the cuts off the
@@ -22,19 +33,51 @@ pub const CUT_EVERY_US: u64 = 150_000_337;
 const MPEGTS_PROBE_US: u64 = 600_000_000;
 const MPEGTS_PROBE_BYTES: u64 = 256 << 20;
 
+/// The field treatment a pass names: the one a pass before it found, else
+/// a sampling of the pictures; `None` for pictures left as they are, and
+/// for whole frames this run's worker is not asked about.
+pub(crate) fn field_treatment(fields: PlannedFields) -> Option<command::Fields> {
+    match fields.known() {
+        None | Some(FieldTreatment::Unknown) => {
+            fields.treats().then_some(command::Fields::Measure {
+                duration_us: fields.duration_us,
+                film_rate: fields.film_rate,
+            })
+        }
+        Some(FieldTreatment::None) => None,
+        Some(FieldTreatment::Deinterlace) => Some(command::Fields::Deinterlace),
+        Some(FieldTreatment::InverseTelecine { first_frame_us }) => {
+            Some(command::Fields::InverseTelecine { first_frame_us })
+        }
+        Some(FieldTreatment::FilmRate { first_frame_us }) => {
+            Some(command::Fields::FilmRate { first_frame_us })
+        }
+    }
+}
+
+/// The pass fields `spec` sets that a worker must read, which the command
+/// crate gives by name; `None` when it sets one this build has no name for,
+/// so no worker is known to read it.
+pub(crate) fn fields_of(spec: &command::PassSpec) -> Option<Vec<Field>> {
+    spec.fields_used().into_iter().map(Field::named).collect()
+}
+
 /// A pass as the worker runs it: always Matroska out, the video encoded
 /// with an AV1 or HEVC encoder into segments cut every [`CUT_EVERY_US`] or
 /// copied as a side track, decoded in software, read from the start of the
 /// source or from where the run resumes. A disc job's copy pass is
 /// a remux of one play item's streams.
 pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
+    if pass.builds_title() {
+        return command::PassSpec::title_build();
+    }
     if let Some(side) = &pass.remux {
-        return remux_spec(&side.tracks, pass.threads);
+        return remux_spec(pass.source_format, side, pass.threads);
     }
     command::PassSpec {
         kind: command::PassKind::Transcode,
         threads: pass.threads,
-        source: command::Source {
+        source: Some(command::Source {
             format: source_format(pass.source_format),
             seek_cs: pass.resume.map_or(0, |resume| resume.seek_cs),
             // An MPEG-TS source can bury a stream's first packet deep in
@@ -44,7 +87,8 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
                 duration_us: MPEGTS_PROBE_US,
                 bytes: MPEGTS_PROBE_BYTES,
             }),
-        },
+            video_codec: None,
+        }),
         video: pass.video.as_ref().map(|video| match &video.expert {
             Some(arguments) => expert_video(pass, video.encoder, video.stream, arguments),
             None => command::VideoEncode {
@@ -138,6 +182,7 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
                 first_segment: pass.resume.map_or(0, |resume| resume.first_segment),
                 cut_every_us: Some(CUT_EVERY_US),
                 expert: None,
+                fields: video.fields.and_then(field_treatment),
             },
         }),
         tracks: pass
@@ -209,6 +254,12 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
         covers: pass.covers,
         audio_arguments: pass.audio_arguments.clone(),
         length_us: pass.length_us,
+        disc_read: None,
+        title_read: None,
+        range_read: None,
+        stills: None,
+        preview_clip: None,
+        menu_text: None,
         compare: None,
     }
 }
@@ -248,28 +299,45 @@ fn expert_video(
         first_segment: pass.resume.map_or(0, |resume| resume.first_segment),
         cut_every_us: Some(CUT_EVERY_US),
         expert: Some(arguments.to_vec()),
+        fields: None,
     }
 }
 
-/// A copy pass of `tracks`, read from an MPEG-TS byte range.
-fn remux_spec(tracks: &[RemuxTrack], threads: Option<u16>) -> command::PassSpec {
+/// A copy pass of `side`'s tracks, read from an MPEG-TS byte range or a
+/// DVD's program stream, whose video is read as the IFO names it.
+fn remux_spec(
+    format: PlannedSourceFormat,
+    side: &RemuxSide,
+    threads: Option<u16>,
+) -> command::PassSpec {
     command::PassSpec {
         kind: command::PassKind::Remux,
         threads,
-        source: command::Source {
-            format: command::SourceFormat::Mpegts,
+        source: Some(command::Source {
+            format: source_format(format),
             seek_cs: 0,
             probe: Some(command::Probe {
                 duration_us: MPEGTS_PROBE_US,
                 bytes: MPEGTS_PROBE_BYTES,
             }),
-        },
+            video_codec: side.dvd_video.map(dvd_video_codec),
+        }),
         video: None,
-        tracks: tracks.iter().map(|track| remux_track(*track)).collect(),
+        tracks: side
+            .tracks
+            .iter()
+            .map(|track| remux_track(*track))
+            .collect(),
         attachments: false,
         covers: false,
         audio_arguments: Vec::new(),
         length_us: None,
+        disc_read: None,
+        title_read: None,
+        range_read: None,
+        stills: None,
+        preview_clip: None,
+        menu_text: None,
         compare: None,
     }
 }
@@ -279,7 +347,19 @@ fn remux_spec(tracks: &[RemuxTrack], threads: Option<u16>) -> command::PassSpec 
 /// track gives two, the TrueHD and then the AC-3 core its packet id also
 /// carries; every other track gives one.
 pub fn remux_track_outputs(tracks: &[RemuxTrack]) -> Vec<std::ops::Range<u32>> {
-    remux_spec(tracks, None).track_outputs()
+    let side = RemuxSide {
+        tracks: tracks.to_vec(),
+        ..RemuxSide::default()
+    };
+    remux_spec(PlannedSourceFormat::Mpegts, &side, None).track_outputs()
+}
+
+/// The codec ffmpeg reads a DVD title's video as.
+pub fn dvd_video_codec(video: DvdVideoCodec) -> command::InputVideoCodec {
+    match video {
+        DvdVideoCodec::Mpeg1 => command::InputVideoCodec::Mpeg1video,
+        DvdVideoCodec::Mpeg2 => command::InputVideoCodec::Mpeg2video,
+    }
 }
 
 /// A copy pass's stream, named by its packet id.
@@ -415,6 +495,7 @@ pub(crate) mod tests {
             resume: None,
             opus: Default::default(),
             remux: None,
+            title: None,
             source_format: PlannedSourceFormat::Mov,
             video: Some(PassVideo {
                 encoder,
@@ -438,6 +519,7 @@ pub(crate) mod tests {
                 crop_even: false,
                 scale: None,
                 tonemap: None,
+                fields: None,
                 dolby_vision: false,
                 dolby_vision_dual_layer: false,
                 tuning: Vec::new(),
@@ -462,7 +544,7 @@ pub(crate) mod tests {
         }
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "9", test)]
     fn every_planned_encoder_is_an_encoder_of_its_format_the_worker_knows() {
         for encoder in PlannedEncoder::ALL {
             let mapped = pass_encoder(encoder);
@@ -477,7 +559,7 @@ pub(crate) mod tests {
         }
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "9", test)]
     fn a_tone_mapped_x264_pass_becomes_a_spec_the_worker_accepts() {
         let mut pass = pass(PlannedEncoder::X264);
         let video = pass.video.as_mut().expect("an encoded video");
@@ -510,15 +592,15 @@ pub(crate) mod tests {
                 peak_nits: Some(4000),
             })
         );
-        assert!(spec.fields_used().contains(&command::fields::TONEMAP));
-        assert!(spec.fields_used().contains(&command::fields::H264));
+        assert!(fields_of(&spec).unwrap().contains(&Field::Tonemap));
+        assert!(fields_of(&spec).unwrap().contains(&Field::H264));
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "9", test)]
     fn a_planned_pass_becomes_a_spec_the_worker_accepts() {
         let spec = pass_spec(&pass(PlannedEncoder::SvtAv1));
         spec.validate().expect("the spec is valid");
-        assert_eq!(spec.source.format, command::SourceFormat::Mov);
+        assert_eq!(spec.source.unwrap().format, command::SourceFormat::Mov);
         let video = spec.video.as_ref().expect("an encoded video");
         assert_eq!(video.encoder, command::VideoEncoder::SvtAv1);
         assert_eq!(video.decode, command::Decode::Software);
@@ -559,7 +641,7 @@ pub(crate) mod tests {
 
     /// An x265 pass that keeps Dolby Vision carries its HRD to the worker,
     /// which turns Dolby Vision on over that VBV.
-    #[test]
+    #[cfg_attr(unit_test_group = "9", test)]
     fn an_x265_dolby_vision_pass_writes_its_vbv() {
         let mut pass = pass(PlannedEncoder::X265);
         let video = pass.video.as_mut().unwrap();
@@ -600,7 +682,7 @@ pub(crate) mod tests {
 
     /// The core decides which worker reads a pass from its own list of the
     /// fields the pass sets; it must be the list the worker's spec names.
-    #[test]
+    #[cfg_attr(unit_test_group = "9", test)]
     fn the_fields_a_pass_sets_are_the_ones_its_spec_names() {
         let mut passes = vec![pass(PlannedEncoder::SvtAv1)];
         let mut plain = pass(PlannedEncoder::SvtAv1);
@@ -650,7 +732,7 @@ pub(crate) mod tests {
         passes.push(tone_mapped);
         for pass in passes {
             let mut planned = pass.fields_used();
-            let mut named = pass_spec(&pass).fields_used();
+            let mut named = fields_of(&pass_spec(&pass)).unwrap();
             planned.sort_unstable();
             named.sort_unstable();
             assert_eq!(planned, named, "{pass:?}");
@@ -691,7 +773,7 @@ pub(crate) mod tests {
         pass
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "9", test)]
     fn an_executor_thread_count_reaches_the_spec() {
         let spec = pass_spec(&full_pass());
         spec.validate().expect("the spec is valid");
@@ -699,11 +781,11 @@ pub(crate) mod tests {
         assert_eq!(pass_spec(&pass(PlannedEncoder::SvtAv1)).threads, None);
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "9", test)]
     fn a_full_pass_names_ids_probe_subtitle_and_an_untitled_added_track() {
         let spec = pass_spec(&full_pass());
         spec.validate().expect("the spec is valid");
-        assert!(spec.source.probe.is_some());
+        assert!(spec.source.unwrap().probe.is_some());
         assert_eq!(
             spec.video.as_ref().and_then(|video| video.stream_id),
             Some(256)
@@ -755,15 +837,17 @@ pub(crate) mod tests {
             clip_path: "BDMV/STREAM/00001.m2ts".into(),
             offset: 0,
             length: 192 * 100,
+            continued: Vec::new(),
             in_45k: 0,
             out_45k: 45_000,
             connection: 1,
             tracks,
+            carried: None,
         };
         super::super::plan::remux_pass(&plan, &item)
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "9", test)]
     fn a_copy_pass_is_a_remux_the_command_accepts_and_names_its_field() {
         let pass = remux_pass(vec![
             RemuxTrack::Copy { stream_id: 0x1011 },
@@ -774,7 +858,7 @@ pub(crate) mod tests {
         let spec = pass_spec(&pass);
         spec.validate().expect("the remux spec is valid");
         assert_eq!(spec.kind, command::PassKind::Remux);
-        assert_eq!(spec.source.format, command::SourceFormat::Mpegts);
+        assert_eq!(spec.source.unwrap().format, command::SourceFormat::Mpegts);
         assert!(spec.video.is_none());
         assert_eq!(
             spec.tracks[1],
@@ -785,14 +869,14 @@ pub(crate) mod tests {
             }
         );
         let mut planned = pass.fields_used();
-        let mut named = spec.fields_used();
+        let mut named = fields_of(&spec).unwrap();
         planned.sort_unstable();
         named.sort_unstable();
         assert_eq!(planned, named);
-        assert!(planned.contains(&command::fields::REMUX));
+        assert!(planned.contains(&Field::Remux));
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "9", test)]
     fn a_truehd_copy_gives_two_streams_and_moves_later_tracks_up() {
         assert_eq!(
             remux_track_outputs(&[
@@ -806,7 +890,7 @@ pub(crate) mod tests {
         );
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "9", test)]
     fn an_lpcm_copy_is_refused_by_an_ffmpeg_without_its_decoder() {
         let spec = pass_spec(&remux_pass(vec![
             RemuxTrack::Copy { stream_id: 0x1011 },

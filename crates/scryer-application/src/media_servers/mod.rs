@@ -109,6 +109,7 @@ mod playback;
 mod plex;
 mod policy;
 mod refresh;
+pub(crate) mod refusal;
 
 pub(crate) use refresh::map_media_server_path;
 pub(crate) mod scanner;
@@ -117,7 +118,8 @@ mod users;
 pub use playback::MediaServerPlaybackLink;
 pub use scanner::start_background_media_server_playback_reconciliation_loop;
 
+pub(crate) use policy::default_permission_set;
 use policy::*;
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests;

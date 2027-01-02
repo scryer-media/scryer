@@ -94,14 +94,18 @@ struct RecordingResolveGateway {
     relationship_calls: Mutex<Vec<Vec<i64>>>,
     relationship_failure: bool,
     metadata_calls: Mutex<Vec<(bool, usize)>>,
-    /// SMG ids whose metadata carries a canonical tag flagged adult.
+    /// SMG ids of the titles the gateway calls adult. Every other title carries
+    /// a canonical tag flagged adult, which does not make it one.
     adult_ids: Vec<i64>,
     calls: Mutex<Vec<(String, Vec<TitleExternalRef>)>>,
 }
 
 impl RecordingResolveGateway {
+    fn is_adult(&self, smg_id: Option<i64>) -> bool {
+        smg_id.is_some_and(|id| self.adult_ids.contains(&id))
+    }
+
     fn canonical_tags(&self, smg_id: Option<i64>) -> Vec<scryer_domain::CanonicalMediaTag> {
-        let adult = smg_id.is_some_and(|id| self.adult_ids.contains(&id));
         vec![scryer_domain::CanonicalMediaTag {
             affinity_signals: Vec::new(),
             key: "canonical:genre:fixture".to_string(),
@@ -110,7 +114,7 @@ impl RecordingResolveGateway {
             confidence: Some(0.9),
             sources: vec!["fixture".to_string()],
             source_tag_keys: vec![],
-            is_adult: adult,
+            is_adult: !self.is_adult(smg_id),
             is_spoiler: false,
         }]
     }
@@ -149,6 +153,7 @@ impl MetadataGateway for RecordingResolveGateway {
                             original_language: Some("en".into()),
                             poster_url: "https://images.example.test/movie.jpg".into(),
                             year: Some(2020),
+                            is_adult: self.is_adult(reference.smg_id),
                             canonical_tags: self.canonical_tags(reference.smg_id),
                             ..Default::default()
                         },
@@ -182,6 +187,7 @@ impl MetadataGateway for RecordingResolveGateway {
                             original_language: Some("ja".into()),
                             poster_url: "https://images.example.test/series.jpg".into(),
                             year: Some(2021),
+                            is_adult: self.is_adult(reference.smg_id),
                             canonical_tags: self.canonical_tags(reference.smg_id),
                             ..Default::default()
                         },
@@ -271,7 +277,7 @@ impl MetadataGateway for RecordingResolveGateway {
                     created: false,
                     external_ids: alias
                         .map_or_default(|alias| vec![id("tmdb", &format!("{}{}", alias.value, 5))]),
-                    reason: String::new(),
+                    reason: crate::TitleResolutionReason::ExternalId,
                 })
             })
             .collect())
@@ -279,7 +285,7 @@ impl MetadataGateway for RecordingResolveGateway {
 }
 
 #[tokio::test]
-async fn enrichment_reads_the_adult_mark_from_the_gateway_titles() {
+async fn enrichment_reads_the_gateways_adult_answer_and_not_the_tags() {
     let gateway = Arc::new(RecordingResolveGateway {
         adult_ids: vec![7],
         ..Default::default()
@@ -542,4 +548,11 @@ async fn a_gateway_series_on_a_list_that_follows_series_stays_a_series() {
 
     assert_eq!(gateway.calls.lock().unwrap()[0].0, "series");
     assert_eq!(resolved[0].kind, Some(MediaFacet::Series));
+}
+
+#[test]
+fn only_movies_are_filed_under_the_gateways_movie_ids() {
+    assert!(is_movie_entity(&MediaFacet::Movie));
+    assert!(!is_movie_entity(&MediaFacet::Series));
+    assert!(!is_movie_entity(&MediaFacet::Anime));
 }

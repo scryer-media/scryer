@@ -1,0 +1,17 @@
+/* ── Going on from a phone or computer ────────────────────── */
+.tva-phone {
+  display: flex;
+  gap: 64px;
+  height: 860px;
+  margin-top: 60px;
+}
+
+.tva-phone-text {
+  flex-grow: 1;
+  min-width: 0;
+}
+
+.tva-phone-text > .tvs-p {
+  margin-top: 20px;
+  max-width: 900px;
+}

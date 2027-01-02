@@ -3,6 +3,17 @@ use crate::host_tier::HostTier;
 use std::assert_matches;
 use tokio_util::sync::CancellationToken;
 
+#[cfg(test)]
+mod fixture_reasons {
+    crate::reason_codes! {
+        /// A reason another crate defines, or one only these tests know.
+        pub(super) enum FixtureReason {
+            /// The one refusal the fixture answers with.
+            ImageTruncated => "MEDIA_IMAGE_TRUNCATED",
+        }
+    }
+}
+
 struct GatedJpegCache {
     pending: Mutex<Vec<ImageProxyCacheEntryRecord>>,
     started: AtomicUsize,
@@ -82,7 +93,7 @@ impl ImageProxyCacheControl for GatedJpegCache {
 /// What a processor that cannot encode cached JPEGs answers.
 fn cached_jpeg_encoding_unavailable() -> AppError {
     AppError::validation_refused(
-        crate::error_reasons::ports::CACHED_JPEG_ENCODING_UNAVAILABLE,
+        crate::PortReason::CachedJpegEncodingUnavailable,
         "cached JPEG encoding is unavailable",
     )
 }
@@ -1153,7 +1164,7 @@ impl TitleImageProcessor for CutShortOnceProcessor {
     ) -> AppResult<TitleImageSourceResult> {
         if self.attempts.fetch_add(1, Ordering::SeqCst) == 0 {
             return Err(AppError::validation_refused(
-                "MEDIA_IMAGE_TRUNCATED",
+                fixture_reasons::FixtureReason::ImageTruncated,
                 "JPEG data ends before the last pixel",
             ));
         }
@@ -1289,20 +1300,20 @@ async fn an_artwork_run_records_its_counts_step_and_why_it_fell_short() {
             assert_eq!(record.status, JobRunStatus::Failed);
             assert_eq!(
                 record.activity.outcome_reason.as_deref(),
-                Some(crate::error_reasons::jobs::TASK_FAILED)
+                Some(crate::JobsReason::TaskFailed.code())
             );
         } else {
             assert_eq!(record.status, JobRunStatus::Warning);
             assert_eq!(
                 record.activity.outcome_reason.as_deref(),
-                Some(crate::error_reasons::image_jobs::IMAGES_FAILED)
+                Some(crate::ImageJobReason::ImagesFailed.code())
             );
             let progress = &record.activity.progress;
             assert_eq!(progress.done, Some(8));
             assert_eq!(progress.unit, Some(JobProgressUnit::Items));
             assert_eq!(
                 progress.phase.as_deref(),
-                Some(crate::jobs::image_runs::PHASE_ENCODING)
+                Some(crate::jobs::image_runs::ImageJobPhase::Encoding.code())
             );
         }
     }
@@ -1334,7 +1345,8 @@ async fn cancelling_an_artwork_run_stops_that_run_at_its_next_group() {
             .await
             .map(|active| active.activity.progress)
             .filter(|progress| {
-                progress.phase.as_deref() == Some(crate::jobs::image_runs::PHASE_ENCODING)
+                progress.phase.as_deref()
+                    == Some(crate::jobs::image_runs::ImageJobPhase::Encoding.code())
             })
     })
     .await;
@@ -1352,7 +1364,7 @@ async fn cancelling_an_artwork_run_stops_that_run_at_its_next_group() {
     assert_eq!(record.status, JobRunStatus::Cancelled);
     assert_eq!(
         record.activity.outcome_reason.as_deref(),
-        Some(crate::error_reasons::jobs::RUN_CANCELLED)
+        Some(crate::JobsReason::RunCancelled.code())
     );
     assert!(
         record
@@ -1391,7 +1403,7 @@ async fn a_title_image_cache_refresh_run_records_its_step_and_why_it_was_refused
     assert_eq!(progress.unit, Some(JobProgressUnit::Titles));
     assert_eq!(
         progress.phase.as_deref(),
-        Some(crate::jobs::image_runs::PHASE_CLEARING_CACHE)
+        Some(crate::jobs::image_runs::ImageJobPhase::ClearingCache.code())
     );
 
     // A refresh that is already running refuses another; the run records
@@ -1408,6 +1420,6 @@ async fn a_title_image_cache_refresh_run_records_its_step_and_why_it_was_refused
     assert_eq!(record.status, JobRunStatus::Failed);
     assert_eq!(
         record.activity.outcome_reason.as_deref(),
-        Some(crate::error_reasons::settings::TITLE_IMAGE_CACHE_REFRESH_ALREADY_RUNNING)
+        Some(crate::SettingsReason::TitleImageCacheRefreshAlreadyRunning.code())
     );
 }

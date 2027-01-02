@@ -22,6 +22,7 @@ pub struct MediaSettings {
     pub nfo_write_on_import: bool,
     pub plexmatch_write_on_import: Option<bool>,
     pub import_mode: ImportMode,
+    pub after_file_delete: AfterFileDelete,
     pub set_permissions_linux: bool,
     pub file_chmod: Option<String>,
     pub folder_chmod: Option<String>,
@@ -80,7 +81,7 @@ pub(crate) fn validated_preference_languages(
             && normalize_required_audio_requirements([value.to_string()]).is_empty()
     }) {
         return Err(AppError::validation_refused_with_facts(
-            crate::error_reasons::settings::AUDIO_LANGUAGE_UNKNOWN,
+            crate::SettingsReason::AudioLanguageUnknown,
             format!("unknown {label} \"{}\"", unknown.trim()),
             vec![crate::RefusalFact::new(
                 crate::error_reasons::settings::AUDIO_LANGUAGE_FACT,
@@ -152,7 +153,7 @@ pub fn validated_title_audio_patch(
 
 /// A stored title preferred-audio override; `null` and `[]` inherit.
 fn parse_title_preferred_audio_override(raw_value: &str) -> AppResult<Option<Vec<String>>> {
-    let parsed = serde_json::from_str::<Option<Vec<String>>>(raw_value).map_err(|error| {
+    let parsed = scryer_codec::json::from_str::<Option<Vec<String>>>(raw_value).map_err(|error| {
         AppError::Repository(format!(
             "failed to parse setting '{}' JSON value: {error}",
             crate::TITLE_PREFERRED_AUDIO_OVERRIDE_KEY
@@ -249,6 +250,7 @@ pub struct UpdateMediaSettings {
     pub nfo_write_on_import: Option<bool>,
     pub plexmatch_write_on_import: Option<bool>,
     pub import_mode: Option<ImportMode>,
+    pub after_file_delete: Option<AfterFileDelete>,
     pub set_permissions_linux: Option<bool>,
     pub file_chmod: Option<String>,
     pub folder_chmod: Option<String>,
@@ -257,52 +259,10 @@ pub struct UpdateMediaSettings {
     /// fields are left as they are. Valid only for the Movie facet.
     pub movie_availability: MovieAvailabilityOverrides,
 }
-fn rename_template_global_key(facet: &MediaFacet) -> &'static str {
-    match facet {
-        MediaFacet::Movie => RENAME_TEMPLATE_MOVIE_GLOBAL_KEY,
-        MediaFacet::Series => RENAME_TEMPLATE_SERIES_GLOBAL_KEY,
-        MediaFacet::Anime => RENAME_TEMPLATE_ANIME_GLOBAL_KEY,
-    }
-}
-fn default_rename_template(facet: &MediaFacet) -> &'static str {
-    match facet {
-        MediaFacet::Movie => DEFAULT_RENAME_TEMPLATE_MOVIE,
-        MediaFacet::Series => DEFAULT_RENAME_TEMPLATE_SERIES,
-        MediaFacet::Anime => DEFAULT_RENAME_TEMPLATE_ANIME,
-    }
-}
-fn default_folder_template(facet: &MediaFacet) -> &'static str {
-    match facet {
-        MediaFacet::Movie => DEFAULT_FOLDER_TEMPLATE_MOVIE,
-        MediaFacet::Series => DEFAULT_FOLDER_TEMPLATE_SERIES,
-        MediaFacet::Anime => DEFAULT_FOLDER_TEMPLATE_ANIME,
-    }
-}
-fn legacy_collision_policy_global_key(facet: &MediaFacet) -> &'static str {
-    match facet {
-        MediaFacet::Movie => RENAME_COLLISION_POLICY_MOVIE_GLOBAL_KEY,
-        MediaFacet::Series => RENAME_COLLISION_POLICY_SERIES_GLOBAL_KEY,
-        MediaFacet::Anime => RENAME_COLLISION_POLICY_ANIME_GLOBAL_KEY,
-    }
-}
-fn legacy_missing_metadata_policy_global_key(facet: &MediaFacet) -> &'static str {
-    match facet {
-        MediaFacet::Movie => RENAME_MISSING_METADATA_POLICY_MOVIE_GLOBAL_KEY,
-        MediaFacet::Series => RENAME_MISSING_METADATA_POLICY_SERIES_GLOBAL_KEY,
-        MediaFacet::Anime => RENAME_MISSING_METADATA_POLICY_ANIME_GLOBAL_KEY,
-    }
-}
-fn nfo_write_on_import_key(facet: &MediaFacet) -> &'static str {
-    match facet {
-        MediaFacet::Movie => NFO_WRITE_ON_IMPORT_MOVIE_KEY,
-        MediaFacet::Series => NFO_WRITE_ON_IMPORT_SERIES_KEY,
-        MediaFacet::Anime => NFO_WRITE_ON_IMPORT_ANIME_KEY,
-    }
-}
 fn parse_import_mode_setting(raw: Option<String>) -> AppResult<Option<ImportMode>> {
     raw.map(|value| {
         ImportMode::from_setting(&value).map_err(|message| {
-            AppError::validation_refused(crate::error_reasons::settings::SETTING_VALUE_INVALID, format!(
+            AppError::validation_refused(crate::SettingsReason::SettingValueInvalid, format!(
                 "invalid {IMPORT_MODE_KEY} setting value '{}': {message}",
                 value.trim()
             ))
@@ -322,7 +282,7 @@ fn normalize_chmod_setting(raw: Option<String>, key_name: &str) -> AppResult<Opt
 fn validate_chmod_setting(value: &str, key_name: &str) -> AppResult<()> {
     let len = value.len();
     if !(len == 3 || len == 4) || !value.bytes().all(|byte| (b'0'..=b'7').contains(&byte)) {
-        return Err(AppError::validation_refused(crate::error_reasons::settings::SETTING_VALUE_INVALID, format!(
+        return Err(AppError::validation_refused(crate::SettingsReason::SettingValueInvalid, format!(
             "invalid {key_name} setting value '{value}': expected a 3 or 4 digit octal mask"
         )));
     }
@@ -334,11 +294,11 @@ fn normalize_chown_group_setting(raw: Option<String>) -> AppResult<Option<String
         return Ok(None);
     };
     if value.contains('\0') {
-        return Err(AppError::validation_refused(crate::error_reasons::settings::PERMISSIONS_CHOWN_GROUP_SETTING_VALUE_INVALID, "invalid permissions.chown_group setting value: group cannot contain NUL".to_string()));
+        return Err(AppError::validation_refused(crate::SettingsReason::PermissionsChownGroupSettingValueInvalid, "invalid permissions.chown_group setting value: group cannot contain NUL".to_string()));
     }
     if value.chars().all(|ch| ch.is_ascii_digit()) {
         value.parse::<u32>().map_err(|_| {
-            AppError::validation_refused(crate::error_reasons::settings::PERMISSIONS_CHOWN_GROUP_SETTING_VALUE_INVALID, format!(
+            AppError::validation_refused(crate::SettingsReason::PermissionsChownGroupSettingValueInvalid, format!(
                 "invalid permissions.chown_group setting value '{value}': numeric gid is outside range"
             ))
         })?;
@@ -397,7 +357,7 @@ impl AppUseCase {
             return Ok(None);
         };
 
-        serde_json::from_str::<Option<Vec<String>>>(&raw_value)
+        scryer_codec::json::from_str::<Option<Vec<String>>>(&raw_value)
             .map(|value| value.map(normalize_required_audio_requirements))
             .map_err(|error| {
                 AppError::Repository(format!(
@@ -432,7 +392,7 @@ impl AppUseCase {
         let mut overrides = HashMap::with_capacity(raw_values.len());
         for (title_id, raw_value) in raw_values {
             let parsed =
-                serde_json::from_str::<Option<Vec<String>>>(&raw_value).map_err(|error| {
+                scryer_codec::json::from_str::<Option<Vec<String>>>(&raw_value).map_err(|error| {
                     AppError::Repository(format!(
                         "failed to parse setting '{TITLE_REQUIRED_AUDIO_OVERRIDE_KEY}' JSON value: {error}"
                     ))
@@ -557,7 +517,7 @@ impl AppUseCase {
             .await?;
         let mut overrides = HashMap::with_capacity(raw_values.len());
         for (scope_id, raw_value) in raw_values {
-            let language = serde_json::from_str::<serde_json::Value>(&raw_value)
+            let language = scryer_codec::json::from_str::<serde_json::Value>(&raw_value)
                 .ok()
                 .and_then(|value| value.as_str().map(ToOwned::to_owned))
                 .unwrap_or(raw_value);
@@ -588,7 +548,7 @@ impl AppUseCase {
             .await?;
         let mut overrides = HashMap::with_capacity(raw_values.len());
         for (scope_id, raw_value) in raw_values {
-            let value = serde_json::from_str::<serde_json::Value>(&raw_value)
+            let value = scryer_codec::json::from_str::<serde_json::Value>(&raw_value)
                 .ok()
                 .and_then(|value| value.as_str().map(ToOwned::to_owned))
                 .unwrap_or(raw_value);
@@ -871,15 +831,16 @@ impl AppUseCase {
     }
 
     pub(crate) async fn resolve_rename_template(&self, facet: &MediaFacet) -> AppResult<String> {
+        let definition = crate::facet_definition(facet);
         let scoped = self
             .read_setting_string_value(RENAME_TEMPLATE_KEY, Some(facet.as_str()))
             .await?;
         let legacy = self
-            .read_setting_string_value(rename_template_global_key(facet), None)
+            .read_setting_string_value(definition.settings.rename_template_key, None)
             .await?;
         Ok(scoped
             .or(legacy)
-            .unwrap_or_else(|| default_rename_template(facet).to_string()))
+            .unwrap_or_else(|| definition.settings.default_rename_template.to_string()))
     }
 
     pub(crate) async fn resolve_import_mode(
@@ -991,7 +952,7 @@ impl AppUseCase {
         library_id: Option<&str>,
         facet: &MediaFacet,
     ) -> AppResult<bool> {
-        let key_name = nfo_write_on_import_key(facet);
+        let key_name = crate::facet_definition(facet).settings.nfo_write_on_import_key;
         if let Some(library_id) = library_id
             && let Some(value) = self
                 .read_setting_bool_value_explicit(key_name, Some(library_id))
@@ -1019,7 +980,7 @@ impl AppUseCase {
             .titles
             .get_by_id(title_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {title_id}")))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::TitleNotFound, format!("title {title_id}")))?;
         self.require_library_permission(
             actor,
             &title.library_id,
@@ -1035,7 +996,7 @@ impl AppUseCase {
                 SETTINGS_SCOPE_SYSTEM,
                 TITLE_REQUIRED_AUDIO_OVERRIDE_KEY,
                 Some(title_id.trim().to_string()),
-                serde_json::to_string(&payload)
+                scryer_codec::json::to_string(&payload)
                     .map_err(|error| AppError::Repository(error.to_string()))?,
                 SETTINGS_SOURCE_TYPED_GRAPHQL,
                 Some(actor.id.clone()),
@@ -1065,7 +1026,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -1098,7 +1059,7 @@ impl AppUseCase {
                     SETTINGS_SCOPE_SYSTEM,
                     TITLE_REQUIRED_AUDIO_OVERRIDE_KEY,
                     Some(title_id.clone()),
-                    serde_json::to_string(required)
+                    scryer_codec::json::to_string(required)
                         .map_err(|error| AppError::Repository(error.to_string()))?,
                     SETTINGS_SOURCE_TYPED_GRAPHQL,
                     updated_by_user_id.clone(),
@@ -1115,7 +1076,7 @@ impl AppUseCase {
                         SETTINGS_SCOPE_SYSTEM,
                         crate::TITLE_PREFERRED_AUDIO_OVERRIDE_KEY,
                         Some(title_id),
-                        serde_json::to_string(languages)
+                        scryer_codec::json::to_string(languages)
                             .map_err(|error| AppError::Repository(error.to_string()))?,
                         SETTINGS_SOURCE_TYPED_GRAPHQL,
                         updated_by_user_id,
@@ -1213,7 +1174,7 @@ impl AppUseCase {
                     .await
                 }
                 _ => Err(AppError::unauthorized_reason(
-                    crate::error_reasons::settings::LIBRARY_ACCESS_DENIED,
+                    crate::SettingsReason::LibraryAccessDenied,
                     "You do not have access to this library".to_string(),
                 )),
             };
@@ -1270,7 +1231,7 @@ impl AppUseCase {
                 SETTINGS_SCOPE_SYSTEM,
                 REQUIRED_AUDIO_LANGUAGES_KEY,
                 Some(scope_id.trim().to_string()),
-                serde_json::to_string(&normalized)
+                scryer_codec::json::to_string(&normalized)
                     .map_err(|error| AppError::Repository(error.to_string()))?,
                 SETTINGS_SOURCE_TYPED_GRAPHQL,
                 Some(actor.id.clone()),
@@ -1284,20 +1245,21 @@ impl AppUseCase {
         actor: &User,
         facet: MediaFacet,
     ) -> AppResult<MediaSettings> {
+        let definition = crate::facet_definition(&facet);
         self.require_library_settings_read_permission(actor).await?;
 
         let root_folders = self.root_folders_for_facet(&facet).await?;
-        let library_path = default_path_from_root_folders(&facet, &root_folders);
+        let library_path = default_path_from_root_folders(&root_folders);
         let rename_enabled = self.resolve_rename_enabled(&facet).await?;
         let rename_template = self.resolve_rename_template(&facet).await?;
         let folder_template = crate::normalize_title_folder_template_or_default(
             self.read_setting_string_value(FOLDER_TEMPLATE_KEY, Some(facet.as_str()))
                 .await?,
-            default_folder_template(&facet),
+            definition.settings.default_folder_template,
             facet.as_str(),
         );
         let (season_folder_template, specials_folder_template) =
-            if matches!(facet, MediaFacet::Series | MediaFacet::Anime) {
+            if definition.has_episodes {
                 (
                     Some(crate::normalize_season_folder_template_or_default(
                         self.read_setting_string_value(
@@ -1317,7 +1279,7 @@ impl AppUseCase {
             } else {
                 (None, None)
             };
-        let use_season_folders = if matches!(facet, MediaFacet::Series | MediaFacet::Anime) {
+        let use_season_folders = if definition.has_episodes {
             self.read_setting_bool_value(USE_SEASON_FOLDERS_KEY, Some(facet.as_str()))
                 .await?
                 .unwrap_or(true)
@@ -1331,7 +1293,7 @@ impl AppUseCase {
             .read_setting_string_value(RENAME_COLLISION_POLICY_GLOBAL_KEY, None)
             .await?;
         let legacy_collision_policy = self
-            .read_setting_string_value(legacy_collision_policy_global_key(&facet), None)
+            .read_setting_string_value(definition.settings.rename_collision_policy_key, None)
             .await?;
         let rename_collision_policy = scoped_collision_policy
             .or(global_collision_policy)
@@ -1344,7 +1306,7 @@ impl AppUseCase {
             .read_setting_string_value(RENAME_MISSING_METADATA_POLICY_GLOBAL_KEY, None)
             .await?;
         let legacy_missing_metadata_policy = self
-            .read_setting_string_value(legacy_missing_metadata_policy_global_key(&facet), None)
+            .read_setting_string_value(definition.settings.rename_missing_metadata_policy_key, None)
             .await?;
         let rename_missing_metadata_policy = scoped_missing_metadata_policy
             .or(global_missing_metadata_policy)
@@ -1369,7 +1331,7 @@ impl AppUseCase {
             rename_template,
             rename_collision_policy,
             rename_missing_metadata_policy,
-            filler_policy: if facet == MediaFacet::Anime {
+            filler_policy: if definition.has_filler_policies {
                 Some(
                     self.read_setting_string_value(ANIME_FILLER_POLICY_KEY, Some(facet.as_str()))
                         .await?
@@ -1378,7 +1340,7 @@ impl AppUseCase {
             } else {
                 None
             },
-            recap_policy: if facet == MediaFacet::Anime {
+            recap_policy: if definition.has_filler_policies {
                 Some(
                     self.read_setting_string_value(ANIME_RECAP_POLICY_KEY, Some(facet.as_str()))
                         .await?
@@ -1387,16 +1349,15 @@ impl AppUseCase {
             } else {
                 None
             },
-            monitor_specials: if facet == MediaFacet::Anime {
-                Some(
-                    self.read_setting_bool_value(ANIME_MONITOR_SPECIALS_KEY, Some(facet.as_str()))
+            monitor_specials: match crate::settings::keys::monitor_specials_key(&facet) {
+                Some(key_name) => Some(
+                    self.read_setting_bool_value(key_name, Some(facet.as_str()))
                         .await?
                         .unwrap_or(false),
-                )
-            } else {
-                None
+                ),
+                None => None,
             },
-            inter_season_movies: if facet == MediaFacet::Anime {
+            inter_season_movies: if definition.has_filler_policies {
                 Some(
                     self.read_setting_bool_value(
                         ANIME_INTER_SEASON_MOVIES_KEY,
@@ -1408,7 +1369,7 @@ impl AppUseCase {
             } else {
                 None
             },
-            monitor_filler_movies: if facet == MediaFacet::Anime {
+            monitor_filler_movies: if definition.has_filler_policies {
                 Some(
                     self.read_setting_bool_value(
                         ANIME_MONITOR_FILLER_MOVIES_KEY,
@@ -1421,10 +1382,10 @@ impl AppUseCase {
                 None
             },
             nfo_write_on_import: self
-                .read_setting_bool_value(nfo_write_on_import_key(&facet), None)
+                .read_setting_bool_value(definition.settings.nfo_write_on_import_key, None)
                 .await?
                 .unwrap_or(false),
-            plexmatch_write_on_import: match plexmatch_write_on_import_key(&facet) {
+            plexmatch_write_on_import: match definition.settings.plexmatch_write_on_import_key {
                 Some(key) => Some(
                     self.read_setting_bool_value(key, None)
                         .await?
@@ -1433,11 +1394,12 @@ impl AppUseCase {
                 None => None,
             },
             import_mode: self.resolve_import_mode(None, &facet).await?,
+            after_file_delete: self.facet_after_file_delete(&facet).await?,
             set_permissions_linux: import_permissions.set_permissions_linux,
             file_chmod: import_permissions.file_chmod,
             folder_chmod: import_permissions.folder_chmod,
             chown_group: import_permissions.chown_group,
-            movie_availability: if facet == MediaFacet::Movie {
+            movie_availability: if definition.has_release_windows {
                 Some(self.movie_availability_facet_settings().await?)
             } else {
                 None
@@ -1501,18 +1463,25 @@ impl AppUseCase {
         facet: MediaFacet,
         input: UpdateMediaSettings,
     ) -> AppResult<MediaSettings> {
+        let definition = crate::facet_definition(&facet);
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
             .await?;
-        if facet == MediaFacet::Movie
+        if !definition.has_episodes
             && (input.season_folder_template.is_some()
                 || input.specials_folder_template.is_some()
                 || input.use_season_folders.is_some())
         {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::SEASON_FOLDER_TEMPLATES_ONLY_SUPPORTED_SERIES_ANIME, "season folder templates are only supported for series and anime".to_string()));
+            return Err(AppError::validation_refused(crate::SettingsReason::SeasonFolderTemplatesOnlySupportedSeriesAnime, "season folder templates are only supported for series and anime".to_string()));
+        }
+        if definition.settings.monitor_specials_key.is_none() && input.monitor_specials.is_some() {
+            return Err(AppError::validation_refused(
+                crate::SettingsReason::MonitorSpecialsNotValidForMovies,
+                "monitor_specials is not valid for movies".to_string(),
+            ));
         }
         let movie_availability = input.movie_availability.clone().normalized()?;
-        if facet != MediaFacet::Movie && !movie_availability.is_empty() {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::MOVIE_AVAILABILITY_SETTINGS_REQUIRE_SCOPE_MOVIE, "movie availability settings require scope movie".to_string()));
+        if !definition.has_release_windows && !movie_availability.is_empty() {
+            return Err(AppError::validation_refused(crate::SettingsReason::MovieAvailabilitySettingsRequireScopeMovie, "movie availability settings require scope movie".to_string()));
         }
         if let Some(template) = input.season_folder_template.as_deref() {
             crate::validate_season_folder_template(template)?;
@@ -1746,19 +1715,19 @@ impl AppUseCase {
                 .settings
                 .upsert_setting_json(
                     SETTINGS_SCOPE_SYSTEM,
-                    nfo_write_on_import_key(&facet),
+                    definition.settings.nfo_write_on_import_key,
                     None,
                     encode_setting_json(&value)?,
                     SETTINGS_SOURCE_TYPED_GRAPHQL,
                     Some(actor.id.clone()),
                 )
                 .await?;
-            changed_keys.push(nfo_write_on_import_key(&facet).to_string());
+            changed_keys.push(definition.settings.nfo_write_on_import_key.to_string());
         }
 
         if let Some(value) = input.plexmatch_write_on_import {
-            let Some(key) = plexmatch_write_on_import_key(&facet) else {
-                return Err(AppError::validation_refused(crate::error_reasons::settings::PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME, "plexmatch_write_on_import is only valid for series and anime".to_string()));
+            let Some(key) = definition.settings.plexmatch_write_on_import_key else {
+                return Err(AppError::validation_refused(crate::SettingsReason::PlexmatchWriteImportOnlyValidSeriesAnime, "plexmatch_write_on_import is only valid for series and anime".to_string()));
             };
             self.services
                 .config
@@ -1789,6 +1758,22 @@ impl AppUseCase {
                 )
                 .await?;
             changed_keys.push(IMPORT_MODE_KEY.to_string());
+        }
+
+        if let Some(value) = input.after_file_delete {
+            self.services
+                .config
+                .settings
+                .upsert_setting_json(
+                    SETTINGS_SCOPE_SYSTEM,
+                    AFTER_FILE_DELETE_KEY,
+                    Some(facet.as_str().to_string()),
+                    encode_setting_json(&value.as_stored())?,
+                    SETTINGS_SOURCE_TYPED_GRAPHQL,
+                    Some(actor.id.clone()),
+                )
+                .await?;
+            changed_keys.push(AFTER_FILE_DELETE_KEY.to_string());
         }
 
         if let Some(value) = input.set_permissions_linux {
@@ -1900,7 +1885,25 @@ impl AppUseCase {
             changed_keys.push(CHOWN_GROUP_KEY.to_string());
         }
 
-        if facet == MediaFacet::Anime {
+        if let Some(value) = input.monitor_specials
+            && let Some(key_name) = crate::settings::keys::monitor_specials_key(&facet)
+        {
+            self.services
+                .config
+                .settings
+                .upsert_setting_json(
+                    SETTINGS_SCOPE_SYSTEM,
+                    key_name,
+                    Some(facet.as_str().to_string()),
+                    encode_setting_json(&value)?,
+                    SETTINGS_SOURCE_TYPED_GRAPHQL,
+                    Some(actor.id.clone()),
+                )
+                .await?;
+            changed_keys.push(key_name.to_string());
+        }
+
+        if definition.has_filler_policies {
             if let Some(value) = normalize_optional_string(input.filler_policy) {
                 self.services
                     .config
@@ -1930,21 +1933,6 @@ impl AppUseCase {
                     )
                     .await?;
                 changed_keys.push(ANIME_RECAP_POLICY_KEY.to_string());
-            }
-            if let Some(value) = input.monitor_specials {
-                self.services
-                    .config
-                    .settings
-                    .upsert_setting_json(
-                        SETTINGS_SCOPE_SYSTEM,
-                        ANIME_MONITOR_SPECIALS_KEY,
-                        Some(facet.as_str().to_string()),
-                        encode_setting_json(&value)?,
-                        SETTINGS_SOURCE_TYPED_GRAPHQL,
-                        Some(actor.id.clone()),
-                    )
-                    .await?;
-                changed_keys.push(ANIME_MONITOR_SPECIALS_KEY.to_string());
             }
             if let Some(value) = input.inter_season_movies {
                 self.services
@@ -1978,11 +1966,10 @@ impl AppUseCase {
             }
         } else if input.filler_policy.is_some()
             || input.recap_policy.is_some()
-            || input.monitor_specials.is_some()
             || input.inter_season_movies.is_some()
             || input.monitor_filler_movies.is_some()
         {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::ANIME_SPECIFIC_SETTINGS_REQUIRE_SCOPE_ANIME, "anime-specific settings require scope anime".to_string()));
+            return Err(AppError::validation_refused(crate::SettingsReason::AnimeSpecificSettingsRequireScopeAnime, "anime-specific settings require scope anime".to_string()));
         }
 
         if !movie_availability.is_empty() {
@@ -2002,7 +1989,7 @@ impl AppUseCase {
         }
 
         if changed_keys.is_empty() {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::MEDIA_SETTING_CHANGE_REQUIRED, "at least one media setting change is required".to_string()));
+            return Err(AppError::validation_refused(crate::SettingsReason::MediaSettingChangeRequired, "at least one media setting change is required".to_string()));
         }
 
         self.emit_settings_saved(

@@ -6,6 +6,8 @@ use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::{AppError, AppResult, SettingsRepository, SystemInfoProvider};
 use scryer_domain::Id;
+// Setting values are open JSON: each setting key holds its own shape, and the
+// settings records the application reads carry `serde_json::Value`.
 use serde_json::Value as JsonValue;
 use sqlx::{Row, types::Json};
 
@@ -631,7 +633,7 @@ impl SettingsRepository for SettingsStore {
         let key_name = key_name.trim();
         if scope.is_empty() || key_name.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::CONFIGURATION_SETTING_READ_IDENTITY_REQUIRED,
+                crate::error_reasons::SettingReason::ReadIdentityRequired,
                 "scope and key_name are required to read a setting".to_string(),
             ));
         }
@@ -1042,7 +1044,7 @@ async fn get_setting_with_defaults_exec(
     let key_name = key_name.trim().to_string();
     if scope.is_empty() || key_name.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::CONFIGURATION_SETTING_READ_IDENTITY_REQUIRED,
+            crate::error_reasons::SettingReason::ReadIdentityRequired,
             "scope and key_name are required to read a setting".to_string(),
         ));
     }
@@ -1076,7 +1078,7 @@ async fn get_setting_explicit_exec(
     let key_name = key_name.trim().to_string();
     if scope.is_empty() || key_name.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::CONFIGURATION_SETTING_READ_IDENTITY_REQUIRED,
+            crate::error_reasons::SettingReason::ReadIdentityRequired,
             "scope and key_name are required to read a setting".to_string(),
         ));
     }
@@ -1181,7 +1183,7 @@ async fn upsert_setting_definition_tx(
 ) -> AppResult<()> {
     if definition.key_name.trim() == scryer_application::initial_auth::SETTING_KEY {
         return Err(AppError::validation_refused(
-            scryer_application::initial_auth::refusal::MODE_CONFLICT,
+            scryer_application::initial_auth::refusal::InitialAuthRefusal::ModeConflict,
             "initial authentication state is managed by setup",
         ));
     }
@@ -1245,13 +1247,13 @@ async fn upsert_setting_value_tx(
     let key_name = key_name.trim().to_string();
     if key_name == scryer_application::initial_auth::SETTING_KEY {
         return Err(AppError::validation_refused(
-            scryer_application::initial_auth::refusal::MODE_CONFLICT,
+            scryer_application::initial_auth::refusal::InitialAuthRefusal::ModeConflict,
             "initial authentication state is managed by setup",
         ));
     }
     if scope.is_empty() || key_name.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::CONFIGURATION_SETTING_UPDATE_IDENTITY_REQUIRED,
+            crate::error_reasons::SettingReason::UpdateIdentityRequired,
             "scope and key_name are required to update a setting".to_string(),
         ));
     }
@@ -1260,7 +1262,7 @@ async fn upsert_setting_value_tx(
         .await?
         .ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::CONFIGURATION_UNKNOWN_SETTING_KEY,
+                crate::error_reasons::SettingReason::UnknownSettingKey,
                 format!("unknown setting key: {}.{}", scope, key_name),
             )
         })?;
@@ -1268,8 +1270,17 @@ async fn upsert_setting_value_tx(
     let value_json = value_json.trim();
     if value_json.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::CONFIGURATION_SETTING_VALUE_EMPTY,
+            crate::error_reasons::SettingReason::ValueEmpty,
             "setting value cannot be empty".to_string(),
+        ));
+    }
+
+    // Never kept in the clear, whatever the definition or the instance say.
+    if key_name == scryer_application::optical::makemkv_key::SETTING
+        && (!is_sensitive || encryption_key.is_none())
+    {
+        return Err(AppError::Repository(
+            "the MakeMKV registration key requires an encryption key".into(),
         ));
     }
 
@@ -1282,7 +1293,7 @@ async fn upsert_setting_value_tx(
         }
         let installation_id = scope_id.as_ref().ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::CONFIGURATION_PLUGIN_SETTINGS_PLUGIN_REQUIRED,
+                crate::error_reasons::PluginSettingsReason::SettingsPluginRequired,
                 "plugin settings require an installed plugin",
             )
         })?;
@@ -1297,7 +1308,7 @@ async fn upsert_setting_value_tx(
             == 0
         {
             return Err(AppError::not_found_reason(
-                crate::error_reasons::CONFIGURATION_PLUGIN_NOT_INSTALLED,
+                crate::error_reasons::PluginSettingsReason::NotInstalled,
                 "plugin is no longer installed",
             ));
         }
@@ -1383,13 +1394,13 @@ async fn delete_setting_value_tx(
     let key_name = key_name.trim().to_string();
     if key_name == scryer_application::initial_auth::SETTING_KEY {
         return Err(AppError::validation_refused(
-            scryer_application::initial_auth::refusal::MODE_CONFLICT,
+            scryer_application::initial_auth::refusal::InitialAuthRefusal::ModeConflict,
             "initial authentication state is managed by setup",
         ));
     }
     if scope.is_empty() || key_name.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::CONFIGURATION_SETTING_DELETE_IDENTITY_REQUIRED,
+            crate::error_reasons::SettingReason::DeleteIdentityRequired,
             "scope and key_name are required to delete a setting override".to_string(),
         ));
     }
@@ -1398,7 +1409,7 @@ async fn delete_setting_value_tx(
         .await?
         .ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::CONFIGURATION_UNKNOWN_SETTING_KEY,
+            crate::error_reasons::SettingReason::UnknownSettingKey,
             format!("unknown setting key: {}.{}", scope, key_name),
         )
     })?;
@@ -1449,7 +1460,7 @@ async fn setting_definition_meta_tx(
         categories.sort();
         categories.dedup();
         return Err(AppError::validation_refused(
-            crate::error_reasons::CONFIGURATION_SETTING_KEY_AMBIGUOUS,
+            crate::error_reasons::SettingReason::KeyAmbiguous,
             format!(
                 "ambiguous setting key {}.{} found in categories: {}",
                 scope,
@@ -1520,7 +1531,7 @@ fn parse_sqlite_json_storage(raw: &str) -> AppResult<JsonValue> {
         return Ok(JsonValue::Null);
     }
 
-    match serde_json::from_str(trimmed) {
+    match scryer_codec::json::from_str(trimmed) {
         Ok(value) => Ok(value),
         Err(_) => Ok(JsonValue::String(trimmed.to_string())),
     }
@@ -1536,7 +1547,7 @@ fn parse_setting_json_or_string(raw: &str, empty_as_null: bool) -> AppResult<Jso
         };
     }
 
-    match serde_json::from_str(trimmed) {
+    match scryer_codec::json::from_str(trimmed) {
         Ok(value) => Ok(value),
         Err(_) => Ok(JsonValue::String(trimmed.to_string())),
     }
@@ -1556,7 +1567,7 @@ fn stored_setting_value(
         return Ok(logical_value);
     };
 
-    let logical_json = serde_json::to_string(&logical_value)
+    let logical_json = scryer_codec::json::to_string(&logical_value)
         .map_err(|error| AppError::Repository(error.to_string()))?;
     encrypt_value(key, &logical_json)
         .map(JsonValue::String)
@@ -1577,9 +1588,8 @@ fn json_to_logical_string(
                 Ok(stored)
             }
         }
-        value => {
-            serde_json::to_string(&value).map_err(|error| AppError::Repository(error.to_string()))
-        }
+        value => scryer_codec::json::to_string(&value)
+            .map_err(|error| AppError::Repository(error.to_string())),
     }
 }
 

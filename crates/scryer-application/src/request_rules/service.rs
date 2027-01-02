@@ -285,7 +285,7 @@ impl AppUseCase {
             .request_rule_sets
             .get_builder_model(&detail.rule_set.id)
             .await?
-            .and_then(|json| serde_json::from_str(&json).ok());
+            .and_then(|json| scryer_codec::json::from_str(&json).ok());
         Ok(Some(detail))
     }
 
@@ -461,7 +461,7 @@ impl AppUseCase {
             let scan = scan_request_action_heads(&detail.revision.rego_source, &rule_set.id)
                 .map_err(|error| {
                     AppError::validation_refused(
-                        crate::error_reasons::request_rules::RULE_VALIDATION_FAILED,
+                        crate::RequestRuleReason::RuleValidationFailed,
                         format!("rule validation failed: {error}"),
                     )
                 })?;
@@ -545,7 +545,7 @@ impl AppUseCase {
         let rewritten = rewrite_package_declaration(rego_source, &scratch_id);
         let mut result = validate_request_rule(&rewritten, &scratch_id).map_err(|error| {
             AppError::validation_refused(
-                crate::error_reasons::request_rules::RULE_VALIDATION_FAILED,
+                crate::RequestRuleReason::RuleValidationFailed,
                 format!("rule validation failed: {error}"),
             )
         })?;
@@ -598,7 +598,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::request_rules::SAMPLE_REQUESTER_NOT_FOUND,
+                    crate::RequestRuleReason::SampleRequesterNotFound,
                     "sample requester not found",
                 )
             })?;
@@ -611,7 +611,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::request_rules::SAMPLE_LIBRARY_NOT_FOUND,
+                    crate::RequestRuleReason::SampleLibraryNotFound,
                     "sample library not found",
                 )
             })?;
@@ -706,20 +706,21 @@ impl AppUseCase {
             )
             .await?;
         let input = build_request_input(context);
-        let input_json = serde_json::to_string_pretty(&input).unwrap_or_else(|_| "{}".to_string());
+        let input_json =
+            scryer_codec::json::to_string_pretty(&input).unwrap_or_else(|_| "{}".to_string());
 
         let source_content_hash = content_hash(&policy.rego_source);
         let rule_set_id = policy.id.clone();
         let engine = RequestRulesEngine::build(std::slice::from_ref(&policy)).map_err(|error| {
             AppError::validation_refused(
-                crate::error_reasons::request_rules::COMPILE_FAILED,
+                crate::RequestRuleReason::CompileFailed,
                 format!("rule failed to compile: {error}"),
             )
         })?;
         let mut evaluator = engine.evaluator();
         let outcome = evaluator.evaluate(&input).map_err(|error| {
             AppError::validation_refused(
-                crate::error_reasons::request_rules::RULE_EVALUATION_FAILED,
+                crate::RequestRuleReason::RuleEvaluationFailed,
                 format!("rule evaluation failed: {error}"),
             )
         })?;
@@ -735,6 +736,10 @@ impl AppUseCase {
                         .iter()
                         .map(|code| RequestDecisionReason {
                             code: code.clone(),
+                            origin: crate::request_rules::evaluation::RequestReasonOrigin::of(
+                                code,
+                                record.decision.held,
+                            ),
                             rule_name: record.rule_set_name.clone(),
                         })
                         .collect(),
@@ -814,7 +819,7 @@ impl AppUseCase {
                 reporter_requested_media: match sample.reporter_requested_media {
                     Some(value) => scryer_rules::request::Observation::known(value),
                     None => scryer_rules::request::Observation::unknown(
-                        crate::request_rules::facts::fact_reason::NOT_YET_COLLECTED,
+                        crate::request_rules::facts::RequestHoldReason::NotYetCollected.as_str(),
                     ),
                 },
             },
@@ -825,19 +830,20 @@ impl AppUseCase {
             library,
             report,
         );
-        let input_json = serde_json::to_string_pretty(&input).unwrap_or_else(|_| "{}".to_string());
+        let input_json =
+            scryer_codec::json::to_string_pretty(&input).unwrap_or_else(|_| "{}".to_string());
 
         let source_content_hash = content_hash(&policy.rego_source);
         let engine = RequestRulesEngine::build(std::slice::from_ref(policy)).map_err(|error| {
             AppError::validation_refused(
-                crate::error_reasons::request_rules::COMPILE_FAILED,
+                crate::RequestRuleReason::CompileFailed,
                 format!("rule failed to compile: {error}"),
             )
         })?;
         let mut evaluator = engine.evaluator();
         let outcome = evaluator.evaluate(&input).map_err(|error| {
             AppError::validation_refused(
-                crate::error_reasons::request_rules::RULE_EVALUATION_FAILED,
+                crate::RequestRuleReason::RuleEvaluationFailed,
                 format!("rule evaluation failed: {error}"),
             )
         })?;
@@ -888,6 +894,10 @@ impl AppUseCase {
                     .iter()
                     .map(|code| RequestDecisionReason {
                         code: code.clone(),
+                        origin: crate::request_rules::evaluation::RequestReasonOrigin::of(
+                            code,
+                            record.decision.held,
+                        ),
                         rule_name: record.rule_set_name.clone(),
                     })
                     .collect()
@@ -932,7 +942,7 @@ impl AppUseCase {
     ) -> AppResult<()> {
         let paths = request_person_targeted_paths(rego_source, rule_set_id).map_err(|error| {
             AppError::validation_refused(
-                crate::error_reasons::request_rules::RULE_VALIDATION_FAILED,
+                crate::RequestRuleReason::RuleValidationFailed,
                 format!("rule validation failed: {error}"),
             )
         })?;
@@ -948,7 +958,7 @@ impl AppUseCase {
         }
 
         Err(AppError::unauthorized_reason(
-            crate::error_reasons::request_rules::PERSON_TARGETING_PERMISSION_REQUIRED,
+            crate::RequestRuleReason::PersonTargetingPermissionRequired,
             format!(
                 "This rule reads facts about specific people ({}), so saving it needs permission to manage permissions. Ask an administrator to save it, or rewrite the rule without those facts.",
                 paths.join(", ")
@@ -971,7 +981,7 @@ impl AppUseCase {
             return Ok(());
         }
         Err(AppError::validation_refused_with_diagnostics(
-            crate::error_reasons::request_rules::RULE_VALIDATION_FAILED,
+            crate::RequestRuleReason::RuleValidationFailed,
             format!(
                 "Request rule validation failed:\n- {}",
                 diagnostics
@@ -1029,7 +1039,7 @@ impl AppUseCase {
         if let Some(first) = seasons.first()
             && !facets
                 .iter()
-                .any(|facet| !matches!(facet, MediaFacet::Movie))
+                .any(|facet| crate::facet_definition(facet).has_episodes)
         {
             diagnostics.push(ValidationDiagnostic {
                 code: RULE_MONITOR_SEASONS_UNSUPPORTED,
@@ -1158,7 +1168,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::request_rules::SET_NOT_FOUND,
+                    crate::RequestRuleReason::SetNotFound,
                     format!("request rule set {id} not found"),
                 )
             })
@@ -1277,20 +1287,18 @@ fn prepare_source(rule_id: &str, rego_source: &str) -> AppResult<PreparedSource>
     let rewritten = rewrite_package_declaration(rego_source, rule_id);
     let validation = validate_request_rule(&rewritten, rule_id).map_err(|error| {
         AppError::validation_refused(
-            crate::error_reasons::request_rules::RULE_VALIDATION_FAILED,
+            crate::RequestRuleReason::RuleValidationFailed,
             format!("rule validation failed: {error}"),
         )
     })?;
     if !validation.valid {
         return Err(AppError::validation_refused_with_diagnostics(
-            if validation
-                .diagnostics
-                .iter()
-                .any(|diagnostic| diagnostic.code == crate::error_reasons::rules::TARGETS_PERSON)
-            {
-                crate::error_reasons::rules::TARGETS_PERSON
+            if validation.diagnostics.iter().any(|diagnostic| {
+                crate::RuleReason::parse(diagnostic.code) == Some(crate::RuleReason::TargetsPerson)
+            }) {
+                crate::reason_codes::CarriedReason::from(crate::RuleReason::TargetsPerson)
             } else {
-                crate::error_reasons::request_rules::RULE_VALIDATION_FAILED
+                crate::RequestRuleReason::RuleValidationFailed.into()
             },
             format!(
                 "Request rule validation failed:\n- {}",
@@ -1301,7 +1309,7 @@ fn prepare_source(rule_id: &str, rego_source: &str) -> AppResult<PreparedSource>
     }
     let scan = scan_request_action_heads(&rewritten, rule_id).map_err(|error| {
         AppError::validation_refused(
-            crate::error_reasons::request_rules::RULE_VALIDATION_FAILED,
+            crate::RequestRuleReason::RuleValidationFailed,
             format!("rule validation failed: {error}"),
         )
     })?;
@@ -1334,7 +1342,7 @@ fn require_non_empty(value: &str, field: &str) -> AppResult<String> {
     let trimmed = value.trim();
     if trimmed.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::request_rules::FIELD_REQUIRED,
+            crate::RequestRuleReason::FieldRequired,
             format!("{field} must not be empty"),
         ));
     }
@@ -1345,11 +1353,7 @@ fn require_non_empty(value: &str, field: &str) -> AppResult<String> {
 /// sample's facts from its external identifiers, not its name, so the name only
 /// has to be something a rule reading `input.request.title` sees as a title.
 fn preview_sample_title(facet: &MediaFacet) -> String {
-    match facet {
-        MediaFacet::Movie => "Sample movie".to_string(),
-        MediaFacet::Series => "Sample series".to_string(),
-        MediaFacet::Anime => "Sample anime".to_string(),
-    }
+    format!("Sample {}", crate::facet_definition(facet).title_noun)
 }
 
 /// Validate a tag list a *human* supplied — an approver's override of the
@@ -1363,7 +1367,7 @@ fn preview_sample_title(facet: &MediaFacet) -> String {
 pub fn validate_tag_list(tags: Vec<String>) -> AppResult<Vec<String>> {
     if tags.len() > MAX_TAGS {
         return Err(AppError::validation_refused(
-            crate::error_reasons::request_rules::TAG_LIMIT_EXCEEDED,
+            crate::RequestRuleReason::TagLimitExceeded,
             format!(
                 "a request may carry at most {MAX_TAGS} tags, {} were supplied",
                 tags.len()
@@ -1374,12 +1378,13 @@ pub fn validate_tag_list(tags: Vec<String>) -> AppResult<Vec<String>> {
     for tag in tags {
         let tag = tag.trim().to_string();
         if let Some(problem) = tag_problem(&tag) {
-            use crate::error_reasons::request_rules as reasons;
             let reason = match problem {
-                TagProblem::Empty => reasons::TAG_REQUIRED,
-                TagProblem::TooLong => reasons::TAG_TOO_LONG,
-                TagProblem::ReservedPrefix => reasons::TAG_USES_RESERVED_PREFIX,
-                TagProblem::UnsupportedCharacter(_) => reasons::TAG_CONTAINS_UNSUPPORTED_CHARACTER,
+                TagProblem::Empty => crate::RequestRuleReason::TagRequired,
+                TagProblem::TooLong => crate::RequestRuleReason::TagTooLong,
+                TagProblem::ReservedPrefix => crate::RequestRuleReason::TagUsesReservedPrefix,
+                TagProblem::UnsupportedCharacter(_) => {
+                    crate::RequestRuleReason::TagContainsUnsupportedCharacter
+                }
             };
             return Err(AppError::validation_refused(reason, problem.message(&tag)));
         }
@@ -1395,11 +1400,11 @@ pub fn validate_lease_days(lease_days: Option<i64>) -> AppResult<Option<i64>> {
     match lease_days {
         None => Ok(None),
         Some(days) if days < 1 => Err(AppError::validation_refused(
-            crate::error_reasons::request_rules::LEASE_OUT_OF_RANGE,
+            crate::RequestRuleReason::LeaseOutOfRange,
             "a lease must be at least one day, or forever".to_string(),
         )),
         Some(days) if days > REQUEST_MAX_LEASE_DAYS => Err(AppError::validation_refused(
-            crate::error_reasons::request_rules::LEASE_OUT_OF_RANGE,
+            crate::RequestRuleReason::LeaseOutOfRange,
             format!(
                 "a lease must be at most {REQUEST_MAX_LEASE_DAYS} days (ten years), or forever"
             ),

@@ -4,11 +4,14 @@
 //! the replacement is imported and validated before the old file is recycled
 //! or deleted.
 
-use crate::disk::{Access, Disk, EntryKind, Parents, Remove, Replace, reason};
+use crate::disk::{
+    Access, Disk, EntryKind, Parents, PathFault, PathFaultCause, Remove, Replace, reason,
+};
 use crate::domain_events::{
     DomainEventActor, created_media_update, deleted_media_update, modified_media_update,
     new_title_domain_event, title_context_snapshot,
 };
+use crate::import_workflow::PlacedFileUndo;
 use crate::location::model::VerificationDepth;
 use crate::recycle_bin::{self, RecycleBinConfig};
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
@@ -86,7 +89,7 @@ pub(crate) async fn resolve_old_file_recycle_context(
 
     if media_roots.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::MEDIA_ROOT_REQUIRED,
+            crate::ImportReason::MediaRootRequired,
             format!(
                 "refusing to upgrade {} because library {} has no configured media roots for old-file cleanup",
                 title.name, title.library_id
@@ -101,7 +104,7 @@ pub(crate) async fn resolve_old_file_recycle_context(
     let old_file_media_root =
         crate::fs_safety::most_specific_containing_root(&old_path, &source_roots).ok_or_else(
             || {
-                AppError::validation_refused(crate::error_reasons::import::PATH_OUTSIDE_LIBRARY_ROOT, format!(
+                AppError::validation_refused(crate::ImportReason::PathOutsideLibraryRoot, format!(
                     "refusing to upgrade {} because old file {} is outside the current media roots for library {}; keep the old root configured until existing files are moved, replaced, or deleted",
                     title.name,
                     old_path.display(),
@@ -128,7 +131,7 @@ pub(crate) async fn resolve_old_file_recycle_context(
             }
         })
         .ok_or_else(|| {
-            AppError::validation_refused(crate::error_reasons::import::RECYCLE_BIN_CONFIG_REQUIRED, format!(
+            AppError::validation_refused(crate::ImportReason::RecycleBinConfigRequired, format!(
                 "refusing to upgrade {} because no recycle bin config could be resolved for old file root {}",
                 title.name,
                 old_file_media_root.display()
@@ -275,7 +278,7 @@ pub(crate) fn incumbent_identity_undecided_error(
     source_path: &Path,
 ) -> AppError {
     AppError::temporary_unavailable_reason(
-        crate::error_reasons::import::INCUMBENT_IDENTITY_UNDECIDED,
+        crate::ImportReason::IncumbentIdentityUndecided,
         format!(
             "could not compare {} with the library file {} it would replace; the library file was left in place and the import will be retried",
             source_path.display(),
@@ -296,10 +299,11 @@ pub(crate) fn incumbent_other_profile_rejection(
             "the library file {} is kept for another quality profile of this title and is not replaced by this import",
             existing_file.file_path
         ),
-        recycle_reason: crate::error_reasons::import::INCUMBENT_OTHER_QUALITY_PROFILE,
+        recycle_reason: crate::ImportReason::IncumbentOtherQualityProfile.into(),
         skip_reason: Some(scryer_domain::ImportSkipReason::PolicyMismatch),
         blocking_rule_codes: Vec::new(),
         declared_extent: None,
+        source_fault: None,
     }
 }
 
@@ -447,6 +451,17 @@ pub(crate) async fn execute_upgrade(
     let previous_path = (existing_file.file_path != replacement.final_path_string)
         .then(|| existing_file.file_path.clone());
 
+    // Every upgrade import ends here, so this is where the new file gets the
+    // search a first import starts. A transcode that replaced its original is
+    // the same release, not an import, and starts none.
+    if prepared.produced_from.is_none() {
+        crate::import_workflow::maybe_trigger_subtitle_search(
+            app,
+            &title.id,
+            &replacement.new_file_id,
+        );
+    }
+
     Ok(UpgradeResult::Upgraded(UpgradeOutcome {
         old_score,
         new_score: final_score,
@@ -514,7 +529,7 @@ pub(crate) async fn replace_paired_film_file(
         .await
         .map_err(|error| {
             AppError::validation_refused_with_facts(
-                crate::error_reasons::film_link::RECORD_FAILED,
+                crate::FilmLinkReason::RecordFailed,
                 format!(
                     "the link at {} was made but could not be recorded: {error}",
                     import_path.display()
@@ -533,6 +548,8 @@ pub(crate) async fn replace_paired_film_file(
             crate::MediaFileCatalogDisposition::Reused
         ),
         destination_created: true,
+        // The other title still holds the file this one is linked to.
+        undo: PlacedFileUndo::Remove,
         new_size_bytes: new_file.size_bytes,
         import_path,
         placement: scryer_domain::ImportFilePlacement {
@@ -649,6 +666,8 @@ struct PreparedUpgradeReplacement {
     new_file_id: String,
     reused_existing: bool,
     destination_created: bool,
+    /// What a failed upgrade does with the replacement file.
+    undo: PlacedFileUndo,
     /// Size of the replacement file, captured from the import result so the
     /// upgrade event can report it without a second stat or media-file read.
     new_size_bytes: i64,
@@ -727,6 +746,29 @@ pub fn is_upgrade_replacement_name(name: &str) -> bool {
         || name.starts_with(LEGACY_UPGRADE_REPLACEMENT_PREFIX)
 }
 
+/// Where the replacement file of a same-path upgrade came from, as its guard
+/// records it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum UpgradeReplacementOrigin {
+    /// The import placed a link or a copy, so removing the replacement loses
+    /// nothing.
+    #[default]
+    SourceKept,
+    /// The import placed the source itself, so the replacement is the only
+    /// copy.
+    SourceItself,
+}
+
+impl From<&PlacedFileUndo> for UpgradeReplacementOrigin {
+    fn from(undo: &PlacedFileUndo) -> Self {
+        match undo {
+            PlacedFileUndo::Remove => Self::SourceKept,
+            PlacedFileUndo::PutBack(_) | PlacedFileUndo::Leave => Self::SourceItself,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct SamePathUpgradeGuardManifest {
     schema: String,
@@ -739,6 +781,10 @@ struct SamePathUpgradeGuardManifest {
     backup_path: String,
     staged_replacement_path: String,
     replacement_path: String,
+    /// Whether the replacement is a copy or the download's own file. Absent
+    /// from guards of releases that never placed the download's own file.
+    #[serde(default)]
+    replacement_origin: UpgradeReplacementOrigin,
     media_root: String,
     created_at: String,
     updated_at: String,
@@ -765,6 +811,7 @@ impl SamePathUpgradeGuardManifest {
             backup_path: path_to_stored_string(backup_path),
             staged_replacement_path: path_to_stored_string(&replacement.import_path),
             replacement_path: replacement.final_path_string.clone(),
+            replacement_origin: UpgradeReplacementOrigin::from(&replacement.undo),
             media_root: path_to_stored_string(media_root),
             created_at: now.clone(),
             updated_at: now,
@@ -803,7 +850,7 @@ async fn write_same_path_upgrade_guard(
                 ))
             })?;
     }
-    let bytes = serde_json::to_vec_pretty(manifest).map_err(|error| {
+    let bytes = scryer_codec::json::to_vec_pretty(manifest).map_err(|error| {
         AppError::Repository(format!(
             "failed to encode same-path upgrade guard {}: {}",
             guard_path.display(),
@@ -855,7 +902,7 @@ async fn read_same_path_upgrade_guard(
             error
         ))
     })?;
-    serde_json::from_slice(&bytes).map_err(|error| {
+    scryer_codec::json::from_slice(&bytes).map_err(|error| {
         AppError::Repository(format!(
             "failed to decode same-path upgrade guard {}: {}",
             guard_path.display(),
@@ -891,8 +938,8 @@ pub(crate) async fn same_path_upgrade_guard_media_file_ids_locked(
     app: &AppUseCase,
 ) -> AppResult<HashSet<String>> {
     let mut protected = HashSet::new();
-    for root in app.all_library_root_folders().await? {
-        let root_path = stored_path_to_path_buf(&root.path);
+    for root in app.all_library_root_paths().await? {
+        let root_path = stored_path_to_path_buf(&root);
         let guard_dir = same_path_upgrade_guard_dir(&root_path);
         let entries = match Disk::process().list(&guard_dir).await {
             Ok(entries) => entries,
@@ -1065,21 +1112,16 @@ fn same_path_upgrade_guard_is_recent(updated_at: DateTime<Utc>) -> bool {
         < Duration::seconds(SAME_PATH_UPGRADE_GUARD_STALE_AFTER_SECONDS)
 }
 
-/// What is at `path` now, without following a link; `None` when nothing is.
-// disk-guard: these readings decide whether a file is moved aside, restored
-// over a path or later removed, so each must see a link or file another
-// process put there a moment ago; an owner reading may be reused.
-#[allow(clippy::disallowed_methods)]
-async fn current_upgrade_entry_kind(path: &Path) -> std::io::Result<Option<EntryKind>> {
-    match tokio::fs::symlink_metadata(path).await {
-        Ok(metadata) => Ok(Some(match metadata.file_type() {
-            kind if kind.is_symlink() => EntryKind::Symlink,
-            kind if kind.is_file() => EntryKind::File,
-            kind if kind.is_dir() => EntryKind::Directory,
-            _ => EntryKind::Other,
-        })),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(error),
+/// What is at `path` now, without following a link; `None` only when the disk,
+/// or the share the path is on, answered that nothing is. A share that is not
+/// connected or does not answer is an error. Never a reused reading: each one
+/// decides whether a file is moved aside, restored over a path or later
+/// removed, so it must see what another process put there a moment ago.
+async fn current_upgrade_entry_kind(path: &Path) -> Result<Option<EntryKind>, PathFault> {
+    match Disk::process().read_name(path).await {
+        Ok(read) => Ok(Some(read.kind)),
+        Err(fault) if fault.cause() == PathFaultCause::Missing => Ok(None),
+        Err(fault) => Err(fault),
     }
 }
 
@@ -1100,7 +1142,7 @@ async fn same_path_guard_entry_exists(path: &Path, role: &str) -> AppResult<bool
     };
     if kind != EntryKind::File && kind != EntryKind::Symlink {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::REGULAR_FILE_REQUIRED,
+            crate::ImportReason::RegularFileRequired,
             format!(
                 "refusing same-path upgrade recovery because {role} is not a regular file: {}",
                 path.display()
@@ -1236,6 +1278,28 @@ async fn reconcile_same_path_upgrade_guard(
     }
 }
 
+/// What recovery does with the replacement a guard names. The path a download's
+/// own file came from is read from the replacement's catalog row, never from
+/// the guard, which lies in the library folder. Without it the file stays.
+async fn guarded_replacement_undo(
+    app: &AppUseCase,
+    manifest: &SamePathUpgradeGuardManifest,
+) -> AppResult<PlacedFileUndo> {
+    match manifest.replacement_origin {
+        UpgradeReplacementOrigin::SourceKept => Ok(PlacedFileUndo::Remove),
+        UpgradeReplacementOrigin::SourceItself => Ok(app
+            .services
+            .library
+            .media_files
+            .get_media_file_by_id(&manifest.replacement_file_id)
+            .await?
+            .and_then(|file| file.original_file_path)
+            .map_or(PlacedFileUndo::Leave, |source| {
+                PlacedFileUndo::PutBack(stored_path_to_path_buf(&source))
+            })),
+    }
+}
+
 async fn restore_same_path_guard_before_db_swap(
     app: &AppUseCase,
     manifest: &SamePathUpgradeGuardManifest,
@@ -1252,10 +1316,11 @@ async fn restore_same_path_guard_before_db_swap(
         return Ok(false);
     }
 
-    restore_same_path_backup(final_path, backup_path).await?;
+    let undo = guarded_replacement_undo(app, manifest).await?;
+    restore_same_path_backup(final_path, backup_path, &undo).await?;
 
     let staged_replacement_path = stored_path_to_path_buf(&manifest.staged_replacement_path);
-    remove_imported_replacement(&staged_replacement_path).await;
+    undo.undo(&staged_replacement_path).await;
 
     if let Err(error) = app
         .delete_media_file_record_with_dependents(&manifest.replacement_file_id)
@@ -1376,12 +1441,12 @@ fn ensure_old_file_disposition_ready(
     old_path: &Path,
 ) -> AppResult<()> {
     if recycle_config.source_roots.is_empty() {
-        return Err(AppError::validation_refused(crate::error_reasons::import::MEDIA_ROOT_REQUIRED, "refusing to upgrade because no configured media roots are available for old-file cleanup"
+        return Err(AppError::validation_refused(crate::ImportReason::MediaRootRequired, "refusing to upgrade because no configured media roots are available for old-file cleanup"
                 .to_string()));
     }
     if recycle_config.enabled && !recycle_config.cleanup_enabled {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::UPGRADE_RECYCLE_BIN_PATH_UNSAFE,
+            crate::ImportReason::UpgradeRecycleBinPathUnsafe,
             format!(
                 "refusing to upgrade because the recycle bin path is unsafe: {}",
                 recycle_config
@@ -1402,9 +1467,9 @@ fn upgrade_scoring_log(
     rescore_changes: &[String],
 ) -> String {
     if let Some(log) = post_download_scoring_log {
-        let post_download = serde_json::from_str::<serde_json::Value>(&log)
+        let post_download = scryer_codec::json::from_str::<serde_json::Value>(&log)
             .unwrap_or_else(|_| serde_json::Value::String(log));
-        return serde_json::to_string(&serde_json::json!({
+        return scryer_codec::json::to_string(&serde_json::json!({
             "kind": "post_download_upgrade_score",
             "old_score": old_score,
             "new_score": final_score,
@@ -1487,11 +1552,16 @@ async fn prepare_replacement_before_old_removal(
         let message = format!("upgrade import failed before old file removal: {err}");
         // A title folder still a link keeps its reason, so the import waits
         // for a scan to convert it instead of retrying.
-        match err.reason() {
-            Some(reason @ crate::disk::reason::DISK_LINK_NOT_FOLLOWED) => {
-                AppError::RepositoryFailed { message, reason }
-            }
-            _ => AppError::Repository(message),
+        // A destination folder that moved under the import keeps its reason,
+        // so the hold names it.
+        let kept = err.reason().filter(|reason| {
+            *reason == crate::disk::reason::DISK_LINK_NOT_FOLLOWED
+                || crate::ImportReason::parse(reason)
+                    == Some(crate::ImportReason::DestinationParentChanged)
+        });
+        match kept {
+            Some(reason) => AppError::RepositoryFailed { message, reason },
+            None => AppError::Repository(message),
         }
     })?;
 
@@ -1542,7 +1612,7 @@ async fn prepare_replacement_before_old_removal(
                 file_result.destination_disposition,
                 scryer_domain::ImportDestinationDisposition::Created
             ) {
-                remove_imported_replacement(import_path).await;
+                file_result.undo().undo(import_path).await;
             }
             return Err(AppError::Repository(format!(
                 "failed to insert replacement media file before old file removal: {err}"
@@ -1574,6 +1644,7 @@ async fn prepare_replacement_before_old_removal(
             import_path,
             reused_existing,
             destination_created,
+            file_result.undo(),
         )
         .await;
         return Err(AppError::Repository(format!(
@@ -1585,6 +1656,7 @@ async fn prepare_replacement_before_old_removal(
         new_file_id,
         reused_existing,
         destination_created,
+        undo: file_result.undo().clone(),
         new_size_bytes: file_result.size_bytes as i64,
         import_path: import_path.to_path_buf(),
         placement: file_result.file_placement(final_path_string.clone()),
@@ -1660,7 +1732,7 @@ pub(crate) async fn place_beside_original(
     // after an import. The file is placed either way.
     let dest_string = path_to_stored_string(dest_path);
     let event = new_title_domain_event(
-        DomainEventActor::from(&scryer_domain::User::system_execution_actor()),
+        DomainEventActor::from(&crate::identity::scryer_caller()),
         title,
         DomainEventPayload::ImportCompleted(scryer_domain::ImportCompletedEventData {
             title: title_context_snapshot(title),
@@ -1765,6 +1837,7 @@ async fn finalize_distinct_path_upgrade(
                 &replacement.import_path,
                 replacement.reused_existing,
                 replacement.destination_created,
+                &replacement.undo,
             )
             .await;
             return Err(error);
@@ -1791,6 +1864,7 @@ async fn finalize_distinct_path_upgrade(
             &replacement.import_path,
             replacement.reused_existing,
             replacement.destination_created,
+            &replacement.undo,
         )
         .await;
         return match rollback_result {
@@ -1904,7 +1978,7 @@ async fn prepare_old_file_disposition_for_upgrade(
     }
     if kind != EntryKind::File {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::REGULAR_FILE_REQUIRED,
+            crate::ImportReason::RegularFileRequired,
             format!(
                 "refusing to dispose old upgrade file {} because it is not a regular file",
                 old_file_source_path.display()
@@ -2000,7 +2074,7 @@ async fn remove_set_aside_link(aside: &Path) -> AppResult<()> {
         Ok(None) => return Ok(()),
         Ok(Some(_)) => {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::REGULAR_FILE_REQUIRED,
+                crate::ImportReason::RegularFileRequired,
                 format!(
                     "refusing to remove set-aside library link {} because it is no longer a symlink",
                     aside.display()
@@ -2024,7 +2098,7 @@ async fn restore_link_to_absent_path(final_path: &Path, aside: &Path) -> AppResu
         Ok(None) => {}
         Ok(Some(_)) => {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::DESTINATION_OCCUPIED,
+                crate::ImportReason::DestinationOccupied,
                 format!(
                     "refusing to restore old library link {} because destination is occupied: {}",
                     aside.display(),
@@ -2103,7 +2177,7 @@ fn resolve_same_path_upgrade_guard_root(
             return Ok(root);
         }
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::PATH_OUTSIDE_LIBRARY_ROOT,
+            crate::ImportReason::PathOutsideLibraryRoot,
             format!(
                 "refusing same-path upgrade guard because old file {} is outside media root {}",
                 old_path.display(),
@@ -2119,7 +2193,7 @@ fn resolve_same_path_upgrade_guard_root(
         .cloned()
         .ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::import::MEDIA_ROOT_REQUIRED,
+                crate::ImportReason::MediaRootRequired,
                 format!(
                     "refusing same-path upgrade guard because no configured media root contains {}",
                     old_path.display()
@@ -2170,6 +2244,7 @@ async fn finalize_same_path_upgrade(
             &replacement.import_path,
             replacement.reused_existing,
             replacement.destination_created,
+            &replacement.undo,
         )
         .await;
         return Err(AppError::Repository(format!(
@@ -2185,7 +2260,9 @@ async fn finalize_same_path_upgrade(
         .move_replacing(&replacement.import_path, old_path)
         .await
     {
-        if let Err(restore_error) = restore_same_path_backup(old_path, &backup_path).await {
+        if let Err(restore_error) =
+            restore_same_path_backup(old_path, &backup_path, &replacement.undo).await
+        {
             tracing::error!(
                 error = %restore_error,
                 backup = %backup_path.display(),
@@ -2198,6 +2275,7 @@ async fn finalize_same_path_upgrade(
                 &replacement.import_path,
                 replacement.reused_existing,
                 replacement.destination_created,
+                &replacement.undo,
             )
             .await;
             return Err(AppError::Repository(format!(
@@ -2216,6 +2294,7 @@ async fn finalize_same_path_upgrade(
             &replacement.import_path,
             replacement.reused_existing,
             replacement.destination_created,
+            &replacement.undo,
         )
         .await;
         return Err(AppError::Repository(format!(
@@ -2240,7 +2319,9 @@ async fn finalize_same_path_upgrade(
         )
         .await
     {
-        if let Err(restore_error) = restore_same_path_backup(old_path, &backup_path).await {
+        if let Err(restore_error) =
+            restore_same_path_backup(old_path, &backup_path, &replacement.undo).await
+        {
             tracing::error!(
                 error = %restore_error,
                 backup = %backup_path.display(),
@@ -2253,6 +2334,7 @@ async fn finalize_same_path_upgrade(
                 &replacement.import_path,
                 replacement.reused_existing,
                 replacement.destination_created,
+                &replacement.undo,
             )
             .await;
             return Err(AppError::Repository(format!(
@@ -2268,6 +2350,7 @@ async fn finalize_same_path_upgrade(
             &replacement.import_path,
             replacement.reused_existing,
             replacement.destination_created,
+            &replacement.undo,
         )
         .await;
         return Err(AppError::Repository(format!(
@@ -2390,40 +2473,70 @@ async fn dispose_old_file_after_verified_upgrade(
     Ok(true)
 }
 
-async fn validate_replacement_media_file(
+/// Why an upgrade's replacement, or the original it replaces, failed the
+/// checks made before the original is disposed of. Each cause is its own
+/// variant; the sentence is derived from it where the error is reported.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum UpgradeValidationFailure {
+    /// The catalog could not be read.
+    #[error("{0}")]
+    Lookup(AppError),
+    /// The replacement's catalog row is gone.
+    #[error("replacement media file row is missing")]
+    ReplacementRowMissing,
+    /// The replacement's row names another path than the one placed.
+    #[error("replacement media file path mismatch: expected={expected} db={stored}")]
+    ReplacementPathMismatch { expected: String, stored: String },
+    /// Nothing is known to be at the replacement's path.
+    #[error("replacement media file does not exist on disk: {path}")]
+    ReplacementNotOnDisk { path: String },
+    /// The replacement's row belongs to another title.
+    #[error("replacement title mismatch: expected={expected} db={stored}")]
+    ReplacementTitleMismatch { expected: String, stored: String },
+    /// The replacement lies outside the media root.
+    #[error("replacement path is outside media root: replacement={path} root={root}")]
+    ReplacementOutsideRoot { path: String, root: String },
+    /// The original's catalog row still exists.
+    #[error("original media file row is still active")]
+    OriginalRowStillActive,
+    /// Another row than the replacement holds the original's path.
+    #[error("original path is active for a different media file: {holder_id}")]
+    OriginalPathHeldByOther { holder_id: String },
+}
+
+pub(crate) async fn validate_replacement_media_file(
     app: &AppUseCase,
     replacement_file_id: &str,
     replacement_path: &str,
     title_id: &str,
     media_root: Option<&str>,
-) -> Result<TitleMediaFile, String> {
+) -> Result<TitleMediaFile, UpgradeValidationFailure> {
     let replacement = app
         .services
         .library
         .media_files
         .get_media_file_by_id(replacement_file_id)
         .await
-        .map_err(|error| error.to_string())?
-        .ok_or_else(|| "replacement media file row is missing".to_string())?;
+        .map_err(UpgradeValidationFailure::Lookup)?
+        .ok_or(UpgradeValidationFailure::ReplacementRowMissing)?;
 
     if replacement.file_path != replacement_path {
-        return Err(format!(
-            "replacement media file path mismatch: expected={} db={}",
-            replacement_path, replacement.file_path
-        ));
+        return Err(UpgradeValidationFailure::ReplacementPathMismatch {
+            expected: replacement_path.to_string(),
+            stored: replacement.file_path,
+        });
     }
     let replacement_path_buf = stored_path_to_path_buf(&replacement.file_path);
     if Disk::process().follow(&replacement_path_buf).await.exists() != Some(true) {
-        return Err(format!(
-            "replacement media file does not exist on disk: {}",
-            replacement.file_path
-        ));
+        return Err(UpgradeValidationFailure::ReplacementNotOnDisk {
+            path: replacement.file_path,
+        });
     }
     if replacement.title_id != title_id {
-        return Err(format!(
-            "replacement title mismatch: expected={} db={}",
-            title_id, replacement.title_id
-        ));
+        return Err(UpgradeValidationFailure::ReplacementTitleMismatch {
+            expected: title_id.to_string(),
+            stored: replacement.title_id,
+        });
     }
     if let Some(media_root) = media_root.map(str::trim).filter(|root| !root.is_empty())
         && !recycle_bin::path_is_under_configured_root(
@@ -2431,31 +2544,31 @@ async fn validate_replacement_media_file(
             &stored_path_to_path_buf(media_root),
         )
     {
-        return Err(format!(
-            "replacement path is outside media root: replacement={} root={}",
-            replacement.file_path, media_root
-        ));
+        return Err(UpgradeValidationFailure::ReplacementOutsideRoot {
+            path: replacement.file_path,
+            root: media_root.to_string(),
+        });
     }
 
     Ok(replacement)
 }
 
-async fn validate_original_inactive_for_delete(
+pub(crate) async fn validate_original_inactive_for_delete(
     app: &AppUseCase,
     original_file_id: &str,
     original_path: &str,
     replacement_file_id: &str,
-) -> Result<(), String> {
+) -> Result<(), UpgradeValidationFailure> {
     if app
         .services
         .library
         .media_files
         .get_media_file_by_id(original_file_id)
         .await
-        .map_err(|error| error.to_string())?
+        .map_err(UpgradeValidationFailure::Lookup)?
         .is_some()
     {
-        return Err("original media file row is still active".to_string());
+        return Err(UpgradeValidationFailure::OriginalRowStillActive);
     }
 
     if let Some(active_at_original_path) = app
@@ -2464,13 +2577,12 @@ async fn validate_original_inactive_for_delete(
         .media_files
         .get_media_file_by_path(original_path)
         .await
-        .map_err(|error| error.to_string())?
+        .map_err(UpgradeValidationFailure::Lookup)?
         && active_at_original_path.id != replacement_file_id
     {
-        return Err(format!(
-            "original path is active for a different media file: {}",
-            active_at_original_path.id
-        ));
+        return Err(UpgradeValidationFailure::OriginalPathHeldByOther {
+            holder_id: active_at_original_path.id,
+        });
     }
 
     Ok(())
@@ -2482,6 +2594,7 @@ async fn rollback_new_replacement(
     path: &Path,
     reused_existing: bool,
     destination_created: bool,
+    undo: &PlacedFileUndo,
 ) {
     if !reused_existing {
         let _ = app
@@ -2489,7 +2602,7 @@ async fn rollback_new_replacement(
             .await;
     }
     if !reused_existing && destination_created {
-        remove_imported_replacement(path).await;
+        undo.undo(path).await;
     }
 }
 
@@ -2510,7 +2623,14 @@ fn sibling_guard_path(path: &Path, kind: &str) -> PathBuf {
     parent.join(format!("{prefix}{file_name}"))
 }
 
-async fn restore_same_path_backup(final_path: &Path, backup_path: &Path) -> AppResult<()> {
+/// Puts the old file set aside at `backup_path` back at `final_path`. A
+/// replacement already moved there is taken off the name first and undone as
+/// `undo` says.
+async fn restore_same_path_backup(
+    final_path: &Path,
+    backup_path: &Path,
+    undo: &PlacedFileUndo,
+) -> AppResult<()> {
     let disk = Disk::process();
     if !same_path_guard_entry_exists(backup_path, "backup").await? {
         return Err(AppError::Repository(format!(
@@ -2569,14 +2689,8 @@ async fn restore_same_path_backup(final_path: &Path, backup_path: &Path) -> AppR
         )));
     }
 
-    if let Some(moved_aside) = moved_occupant
-        && let Err(error) = crate::fs_safety::remove_file_safely_if_exists(&moved_aside).await
-    {
-        tracing::warn!(
-            error = %error,
-            path = %moved_aside.display(),
-            "old file restored but moved-aside same-path replacement could not be removed"
-        );
+    if let Some(moved_aside) = moved_occupant {
+        undo.undo(&moved_aside).await;
     }
 
     Ok(())
@@ -2586,7 +2700,7 @@ async fn restore_backup_to_absent_path(final_path: &Path, backup_path: &Path) ->
     match current_upgrade_entry_kind(final_path).await {
         Ok(Some(_)) => {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::DESTINATION_OCCUPIED,
+                crate::ImportReason::DestinationOccupied,
                 format!(
                     "refusing to restore old upgrade backup {} because destination is occupied: {}",
                     backup_path.display(),
@@ -2735,17 +2849,50 @@ async fn append_upgrade_recycle_event(
         });
 }
 
-async fn remove_imported_replacement(dest_path: &std::path::Path) {
-    if let Err(remove_err) = crate::fs_safety::remove_file_safely_if_exists(dest_path).await {
-        tracing::error!(
-            error = %remove_err,
-            path = %dest_path.display(),
-            "failed to remove imported replacement after upgrade database failure"
+#[cfg(all(test, unit_test_group = "2"))]
+mod share_guard_tests {
+    use super::*;
+    use crate::disk::test_support::{ConnectRefusal, TestShare};
+
+    #[tokio::test]
+    async fn a_guard_entry_on_a_share_is_present_absent_or_not_known() {
+        let share = TestShare::mount();
+        share.put_file("library/Fixture Movie/backup.mkv", b"synthetic video");
+        let present = share.path("library/Fixture Movie/backup.mkv");
+        let absent = share.path("library/Fixture Movie/absent.mkv");
+
+        assert!(
+            same_path_guard_entry_exists(&present, "backup")
+                .await
+                .unwrap()
+        );
+        assert!(
+            !same_path_guard_entry_exists(&absent, "backup")
+                .await
+                .unwrap()
+        );
+
+        share.refuse_connections(Some(ConnectRefusal::HostUnreachable));
+        for path in [&present, &absent] {
+            assert_eq!(
+                current_upgrade_entry_kind(path).await.unwrap_err().cause(),
+                PathFaultCause::HostUnreachable
+            );
+            assert!(same_path_guard_entry_exists(path, "backup").await.is_err());
+        }
+
+        drop(share);
+        assert_eq!(
+            current_upgrade_entry_kind(&present)
+                .await
+                .unwrap_err()
+                .cause(),
+            PathFaultCause::ShareNotConnected
         );
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod long_name_tests {
     use super::*;
 
@@ -2843,7 +2990,7 @@ mod long_name_tests {
     }
 }
 
-#[cfg(all(test, unix))]
+#[cfg(all(test, unix, unit_test_group = "2"))]
 mod old_link_tests {
     use super::*;
 
@@ -2909,8 +3056,10 @@ mod old_link_tests {
             .expect_err("only a link is removed");
 
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::import::REGULAR_FILE_REQUIRED)
+            error
+                .validation_reason()
+                .and_then(crate::ImportReason::parse),
+            Some(crate::ImportReason::RegularFileRequired)
         );
         assert_eq!(std::fs::read(&aside).expect("kept"), b"someone else's file");
     }
@@ -2926,8 +3075,10 @@ mod old_link_tests {
             .expect_err("an occupied path is not replaced");
 
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::import::DESTINATION_OCCUPIED)
+            error
+                .validation_reason()
+                .and_then(crate::ImportReason::parse),
+            Some(crate::ImportReason::DestinationOccupied)
         );
         assert_eq!(std::fs::read(&link).expect("occupant"), b"new occupant");
         assert!(is_link(&aside));
@@ -2963,7 +3114,7 @@ mod old_link_tests {
             .expect("set the old link aside");
         std::os::unix::fs::symlink(&new_payload, &link).expect("the replacement link lands");
 
-        restore_same_path_backup(&link, &backup)
+        restore_same_path_backup(&link, &backup, &PlacedFileUndo::Remove)
             .await
             .expect("the old link is restored");
 
@@ -3018,8 +3169,10 @@ mod old_link_tests {
             .await
             .expect_err("a folder is refused");
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::import::REGULAR_FILE_REQUIRED)
+            error
+                .validation_reason()
+                .and_then(crate::ImportReason::parse),
+            Some(crate::ImportReason::RegularFileRequired)
         );
         assert!(folder.is_dir());
     }
@@ -3094,7 +3247,7 @@ mod old_link_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod incumbent_identity_tests {
     use super::*;
     use crate::disk::Depth;
@@ -3309,8 +3462,8 @@ mod incumbent_identity_tests {
         }
         let error = incumbent_identity_undecided_error(&unreadable_row, &source);
         assert_eq!(
-            error.reason(),
-            Some(crate::error_reasons::import::INCUMBENT_IDENTITY_UNDECIDED)
+            crate::ImportReason::of(&error),
+            Some(crate::ImportReason::IncumbentIdentityUndecided)
         );
     }
 

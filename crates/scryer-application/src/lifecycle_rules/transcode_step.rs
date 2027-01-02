@@ -20,12 +20,13 @@ use std::sync::Arc;
 
 use scryer_domain::{LifecycleCandidate, LifecycleRuleSubjectKind as Scope, Title};
 
-use super::action_execution::execution_reason;
+use super::action_execution::execution_reason::ExecutionReason;
 use super::scoped_deletion::candidate_deletion_profile;
 use crate::transcode_profiles::{
     QualityProfileTranscoding, TranscodeOriginal, TranscodeProfile, TranscodeProfileRepository,
 };
 use crate::transcoding::jobs::TranscodeJobOrigin;
+use crate::transcoding::jobs::refusal::TranscodeReason;
 use crate::{AppResult, AppUseCase, JobTriggerSource, TitleMediaFile};
 
 /// The transcode profiles and the quality profiles' transcode choices, as a
@@ -76,20 +77,23 @@ pub(super) enum LifecycleTranscodeOutcome {
     /// only what has no job yet.
     Refused {
         provenance: serde_json::Value,
-        cause: &'static str,
+        cause: TranscodeReason,
     },
-    Held(&'static str),
+    Held(ExecutionReason),
 }
 
 /// The outcome of queuing: held while any file was refused, since a refused
 /// file is neither produced nor queued, otherwise queued or satisfied.
 pub(super) fn queued_outcome(
     queued_any: bool,
-    refused: &[(String, &'static str)],
+    refused: &[(String, TranscodeReason)],
     provenance: serde_json::Value,
 ) -> LifecycleTranscodeOutcome {
     if let Some((_, cause)) = refused.first() {
-        LifecycleTranscodeOutcome::Refused { provenance, cause }
+        LifecycleTranscodeOutcome::Refused {
+            provenance,
+            cause: *cause,
+        }
     } else if queued_any {
         LifecycleTranscodeOutcome::Queued(provenance)
     } else {
@@ -137,40 +141,87 @@ fn made_by_scryer(file: &TitleMediaFile) -> bool {
     })
 }
 
-/// The originals `profile` already made a kept encode of, among `siblings`:
-/// the paths of the originals still where their encode's record says, and
-/// the sizes of those Scryer renamed since. A record names a file only by
-/// its size: a file upgraded in place keeps the path, not the size. When a
-/// file of the recorded size is still at the recorded path, the encode
-/// stands for that file alone; only when none is does the size name it. A
-/// record whose original was replaced stands for no file.
-fn kept_encode_originals<'a>(
-    siblings: &'a [TitleMediaFile],
-    profile: &TranscodeProfile,
-) -> (HashSet<&'a str>, HashSet<i64>) {
-    let size_at: HashMap<&str, i64> = siblings
-        .iter()
-        .map(|file| (file.file_path.as_str(), file.size_bytes))
-        .collect();
-    let mut paths = HashSet::new();
-    let mut sizes = HashSet::new();
-    for source in siblings.iter().filter_map(|file| file.source.as_deref()) {
-        if source.kind != crate::MediaFileSourceKind::KeptTranscode
-            || source.original_replaced
-            || source.transcode_profile_id.as_deref() != Some(profile.id.as_str())
-        {
-            continue;
+/// What a kept encode records of the original it was made from, when that
+/// original is no longer at the recorded path: its size, and the slot and
+/// episode the encode was placed for, which it took from its original.
+type RenamedOriginalKey<'a> = (i64, &'a scryer_domain::ProfileSlot, Option<&'a str>);
+
+/// The originals `profile` already made a kept encode of, among `siblings`.
+///
+/// A record names its original by the recorded path and size together: a
+/// file upgraded in place keeps the path, not the size. When no file of the
+/// recorded size is at the recorded path, the original was renamed since,
+/// and the record stands only for a file with the recorded size in the
+/// encode's own slot and episode, whose release identity does not
+/// contradict the record's. A record whose original was replaced stands for
+/// no file.
+struct KeptEncodeOriginals<'a> {
+    paths: HashSet<&'a str>,
+    renamed: HashMap<RenamedOriginalKey<'a>, Vec<&'a crate::MediaFileSourceFacts>>,
+}
+
+impl<'a> KeptEncodeOriginals<'a> {
+    fn of(siblings: &'a [TitleMediaFile], profile: &TranscodeProfile) -> Self {
+        let size_at: HashMap<&str, i64> = siblings
+            .iter()
+            .map(|file| (file.file_path.as_str(), file.size_bytes))
+            .collect();
+        let mut paths = HashSet::new();
+        let mut renamed: HashMap<RenamedOriginalKey<'a>, Vec<&'a crate::MediaFileSourceFacts>> =
+            HashMap::new();
+        for kept in siblings {
+            let Some(source) = kept.source.as_deref() else {
+                continue;
+            };
+            if source.kind != crate::MediaFileSourceKind::KeptTranscode
+                || source.original_replaced
+                || source.transcode_profile_id.as_deref() != Some(profile.id.as_str())
+            {
+                continue;
+            }
+            match size_at.get_key_value(source.file_path.as_str()) {
+                Some((path, size)) if *size == source.size_bytes => {
+                    paths.insert(*path);
+                }
+                _ => renamed
+                    .entry((
+                        source.size_bytes,
+                        &kept.profile_slot,
+                        kept.episode_id.as_deref(),
+                    ))
+                    .or_default()
+                    .push(source),
+            }
         }
-        match size_at.get_key_value(source.file_path.as_str()) {
-            Some((path, size)) if *size == source.size_bytes => {
-                paths.insert(*path);
-            }
-            _ => {
-                sizes.insert(source.size_bytes);
-            }
+        Self { paths, renamed }
+    }
+
+    /// Whether a kept encode stands for `file`.
+    fn stand_for(&self, file: &TitleMediaFile) -> bool {
+        if self.paths.contains(file.file_path.as_str()) {
+            return true;
+        }
+        self.renamed
+            .get(&(
+                file.size_bytes,
+                &file.profile_slot,
+                file.episode_id.as_deref(),
+            ))
+            .is_some_and(|records| records.iter().any(|source| same_release(source, file)))
+    }
+}
+
+/// Whether nothing the record holds of its original's release contradicts
+/// `file`: a release hash or scene name both sides hold must agree.
+fn same_release(source: &crate::MediaFileSourceFacts, file: &TitleMediaFile) -> bool {
+    fn agree(recorded: Option<&str>, now: Option<&str>) -> bool {
+        match (recorded, now) {
+            (Some(recorded), Some(now)) => recorded == now,
+            _ => true,
         }
     }
-    (paths, sizes)
+    agree(source.release_hash.as_deref(), file.release_hash.as_deref())
+        && agree(source.scene_name.as_deref(), file.scene_name.as_deref())
 }
 
 /// The files to queue, or `Err(())` when an open job of the same transcode
@@ -186,13 +237,10 @@ pub(super) fn files_to_transcode<'a>(
 ) -> Result<TranscodeSelection<'a>, ()> {
     let open_by_file: HashMap<&str, &OpenTranscode<'_>> =
         open.iter().map(|job| (job.media_file_id, job)).collect();
-    let (kept_paths, kept_sizes) = kept_encode_originals(siblings, profile);
+    let kept = KeptEncodeOriginals::of(siblings, profile);
     let mut selection = TranscodeSelection::default();
     for file in files {
-        if made_by_scryer(file)
-            || kept_paths.contains(file.file_path.as_str())
-            || kept_sizes.contains(&file.size_bytes)
-        {
+        if made_by_scryer(file) || kept.stand_for(file) {
             selection.already_produced.push(file.id.as_str());
             continue;
         }
@@ -238,7 +286,7 @@ impl AppUseCase {
                     "transcode_profile_name": profile_name,
                     "original": original_for(replace).as_str(),
                 }),
-                cause: crate::transcoding::availability::refusal::DISABLED_BY_ENVIRONMENT,
+                cause: crate::transcoding::availability::refusal::AvailabilityReason::DisabledByEnvironment.into(),
             });
         }
         let original = original_for(replace);
@@ -251,7 +299,7 @@ impl AppUseCase {
             .find(|profile| profile.name == profile_name)
         else {
             return Ok(LifecycleTranscodeOutcome::Held(
-                execution_reason::TRANSCODE_PROFILE_UNRESOLVED,
+                ExecutionReason::TranscodeProfileUnresolved,
             ));
         };
         if quality_profile_disagrees(
@@ -261,7 +309,7 @@ impl AppUseCase {
             original,
         ) {
             return Ok(LifecycleTranscodeOutcome::Held(
-                execution_reason::ACTIONS_CONFLICT,
+                ExecutionReason::ActionsConflict,
             ));
         }
         let profile_slot = candidate_deletion_profile(candidate)?;
@@ -282,7 +330,7 @@ impl AppUseCase {
                     .await?;
                 if subject.ambiguous_files {
                     return Ok(LifecycleTranscodeOutcome::Held(
-                        execution_reason::AMBIGUOUS_EPISODE_FILE_COVERAGE,
+                        ExecutionReason::AmbiguousEpisodeFileCoverage,
                     ));
                 }
                 subject.files
@@ -309,7 +357,7 @@ impl AppUseCase {
             .collect();
         let Ok(selection) = files_to_transcode(&files, &siblings, profile, original, &open) else {
             return Ok(LifecycleTranscodeOutcome::Held(
-                execution_reason::ACTIONS_CONFLICT,
+                ExecutionReason::ActionsConflict,
             ));
         };
         let to_queue: Vec<TitleMediaFile> =
@@ -342,7 +390,7 @@ impl AppUseCase {
             "refused": queued
                 .refused
                 .iter()
-                .map(|(file_id, code)| serde_json::json!({"media_file_id": file_id, "code": code}))
+                .map(|(file_id, code)| serde_json::json!({"media_file_id": file_id, "code": code.code()}))
                 .collect::<Vec<_>>(),
         });
         Ok(queued_outcome(
@@ -353,7 +401,7 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod tests {
     use super::*;
     use chrono::TimeZone;
@@ -533,6 +581,53 @@ mod tests {
         assert_eq!(selection.already_produced, ["f-unchanged", "f-renamed"]);
     }
 
+    /// A kept encode whose original was renamed stands only for a file of
+    /// its slot and episode whose release does not contradict its record,
+    /// never for any file of the recorded size.
+    #[test]
+    fn a_renamed_original_is_matched_by_more_than_its_size() {
+        let episode = |mut file: TitleMediaFile, id: &str| {
+            file.episode_id = Some(id.to_string());
+            file
+        };
+        let mut renamed_before = episode(
+            sized("f-renamed", "/synthetic/renamed-before.mkv", 9_000),
+            "ep-1",
+        );
+        renamed_before.release_hash = Some("hash-one".to_string());
+        let mut renamed = renamed_before.clone();
+        renamed.file_path = "/synthetic/renamed.mkv".to_string();
+        let mut kept = kept_of("e-renamed", &renamed_before, "p-arch");
+        kept.episode_id = Some("ep-1".to_string());
+        // Same size: another episode, another slot of the same episode, and
+        // another release of the same episode in the same slot.
+        let other_episode = episode(sized("f-ep-2", "/synthetic/ep-2.mkv", 9_000), "ep-2");
+        let mut other_slot = episode(sized("f-slot", "/synthetic/slot.mkv", 9_000), "ep-1");
+        other_slot.profile_slot =
+            scryer_domain::ProfileSlot::from_stored("synthetic-slot".to_string());
+        let mut other_release =
+            episode(sized("f-release", "/synthetic/release.mkv", 9_000), "ep-1");
+        other_release.release_hash = Some("hash-two".to_string());
+        let originals = [renamed, other_episode, other_slot, other_release];
+        let mut siblings = originals.to_vec();
+        siblings.push(kept);
+        let selection = files_to_transcode(
+            &originals,
+            &siblings,
+            &profile("p-arch", 1),
+            TranscodeOriginal::Keep,
+            &[],
+        )
+        .unwrap();
+        let queued: Vec<&str> = selection
+            .queue
+            .iter()
+            .map(|file| file.id.as_str())
+            .collect();
+        assert_eq!(queued, ["f-ep-2", "f-slot", "f-release"]);
+        assert_eq!(selection.already_produced, ["f-renamed"]);
+    }
+
     #[test]
     fn an_agreeing_open_job_is_the_one_job_and_a_disagreeing_one_holds() {
         let files = [file("f-a"), file("f-b")];
@@ -612,10 +707,11 @@ mod tests {
 
     #[test]
     fn a_refused_file_holds_the_step_and_nothing_else_does() {
+        use crate::transcoding::jobs::refusal::JobReason;
         let provenance = serde_json::json!({"synthetic": true});
         let refused = [
-            ("f-a".to_string(), "TRANSCODE_JOB_QUEUE_FULL"),
-            ("f-b".to_string(), "TRANSCODE_SOURCE_NOT_ANALYZED"),
+            ("f-a".to_string(), JobReason::QueueFull.into()),
+            ("f-b".to_string(), JobReason::SourceNotAnalyzed.into()),
         ];
         // Every file refused, or some queued and one refused: held, with
         // the first refusal's code.
@@ -624,7 +720,7 @@ mod tests {
                 queued_outcome(queued_any, &refused, provenance.clone()),
                 LifecycleTranscodeOutcome::Refused {
                     provenance: provenance.clone(),
-                    cause: "TRANSCODE_JOB_QUEUE_FULL",
+                    cause: JobReason::QueueFull.into(),
                 }
             );
         }
@@ -813,7 +909,7 @@ mod tests {
         match outcome {
             LifecycleTranscodeOutcome::Refused { cause, .. } => assert_eq!(
                 cause,
-                crate::transcoding::availability::refusal::DISABLED_BY_ENVIRONMENT
+                crate::transcoding::availability::refusal::AvailabilityReason::DisabledByEnvironment.into()
             ),
             other => panic!("expected a refusal, got {other:?}"),
         }

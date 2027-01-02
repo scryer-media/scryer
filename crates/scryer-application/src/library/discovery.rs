@@ -5,7 +5,7 @@ use std::time::{Instant, UNIX_EPOCH};
 
 use super::*;
 use crate::disk::{Disk, DiskError, EntryKind, Listed, PathReading, Visited};
-use crate::library::linked_adoption::{self, LinkedFolder};
+use crate::library::linked_adoption::{self, LinkedFolder, LinkedFolderReason};
 #[cfg(test)]
 use crate::library_filename_parser::library_title_walk;
 #[cfg(test)]
@@ -103,7 +103,7 @@ pub(crate) struct TitleFolderBoundary {
     pub(crate) rejection: Option<String>,
     /// The reason code of a rejection a client tells apart; `None` for the
     /// plain boundary rejections.
-    pub(crate) rejection_code: Option<&'static str>,
+    pub(crate) rejection_code: Option<LinkedFolderReason>,
     pub(crate) evidence: Option<DiscoveredBoundaryEvidence>,
     /// Linked folders of this boundary, its own path first when it is one:
     /// converted into real folders of links once a title is matched to it.
@@ -310,7 +310,7 @@ type SidecarStamp = Result<Option<BoundaryStamp>, ()>;
 fn listed_sidecar_stamp(stamp: ListedSidecarStamp) -> SidecarStamp {
     match stamp {
         ListedSidecarStamp::Missing => Ok(None),
-        ListedSidecarStamp::Linked => Err(()),
+        ListedSidecarStamp::Linked | ListedSidecarStamp::Unstamped => Err(()),
         #[cfg(unix)]
         ListedSidecarStamp::Metadata(meta) => boundary_stamp(&meta).map(Some).ok_or(()),
         #[cfg(not(unix))]
@@ -334,7 +334,25 @@ async fn listed_boundary_stamps(
 enum ListedSidecarStamp {
     Missing,
     Linked,
+    /// On a network share, which gives no change time to stamp.
+    Unstamped,
     Metadata(std::fs::Metadata),
+}
+
+/// The largest sidecar a boundary walk reads.
+const MAX_SIDECAR_BYTES: u64 = 10 * 1024 * 1024;
+
+/// A sidecar on a network share, a link not followed; `None` for one that is
+/// not a regular file or is over the limit. One stat, one open and the reads
+/// of its bytes. A missing one is the error `NotFound`.
+async fn read_share_sidecar(path: &Path) -> std::io::Result<Option<String>> {
+    use crate::disk::SmallFile;
+    match crate::disk::read_small_file(path, MAX_SIDECAR_BYTES).await? {
+        SmallFile::Bytes(bytes) => String::from_utf8(bytes)
+            .map(Some)
+            .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error)),
+        SmallFile::TooLarge | SmallFile::NotAFile => Ok(None),
+    }
 }
 
 /// Reads a sidecar the directory listing showed as a regular file with one
@@ -346,7 +364,16 @@ async fn read_listed_sidecar(
     path: &Path,
 ) -> std::io::Result<(Option<String>, ListedSidecarStamp)> {
     use tokio::io::AsyncReadExt;
-    const MAX_BYTES: u64 = 10 * 1024 * 1024;
+    const MAX_BYTES: u64 = MAX_SIDECAR_BYTES;
+    if Disk::process().is_on_network_share(path) {
+        return match read_share_sidecar(path).await {
+            Ok(content) => Ok((content, ListedSidecarStamp::Unstamped)),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                Ok((None, ListedSidecarStamp::Missing))
+            }
+            Err(error) => Err(error),
+        };
+    }
     note_boundary_probe(folder, BoundaryProbe::Open);
     let mut options = tokio::fs::OpenOptions::new();
     options.read(true);
@@ -386,7 +413,7 @@ impl DiscoveredBoundaryEvidence {
         ids: &[scryer_domain::ExternalId],
     ) -> AppResult<bool> {
         if self.path != path
-            || self.episodic != (*facet != MediaFacet::Movie)
+            || self.episodic != crate::facet_definition(facet).has_episodes
             || boundary_stamps(path, self.episodic).await.as_ref() != Some(&self.stamps)
         {
             return Ok(false);
@@ -405,7 +432,7 @@ impl DiscoveredBoundaryEvidence {
             })
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::MEDIA_IDENTITY_CONFLICTS_PROPOSED_TITLE_FOLDER,
+                crate::LibraryReason::MediaIdentityConflictsProposedTitleFolder,
                 "media identity conflicts with the proposed title folder",
             ));
         }
@@ -468,14 +495,10 @@ impl TitleFolderBoundaryPolicy {
             .filter(|path| Self::key_contains_folder(root_key, path))
             .collect();
         let mut other_roots: Vec<_> = app
-            .services
-            .catalog
-            .libraries
-            .list(None)
+            .all_library_root_paths()
             .await?
             .into_iter()
-            .flat_map(|library| library.roots)
-            .map(|root| stored_path_to_path_buf(&root.path))
+            .map(|root| stored_path_to_path_buf(&root))
             .filter(|path| Self::key_contains_folder(root_key, path))
             .collect();
         other_roots.extend(
@@ -604,7 +627,7 @@ pub(crate) async fn episode_folder_patterns(
     app: &AppUseCase,
     facet: &MediaFacet,
 ) -> AppResult<Vec<regex::Regex>> {
-    if *facet == MediaFacet::Movie {
+    if !crate::facet_definition(facet).has_episodes {
         return Ok(Vec::new());
     }
     let season = crate::library::rename::normalize_season_folder_template_or_default(
@@ -635,6 +658,9 @@ const MAX_UNOWNED_TITLE_DEPTH: usize = 8;
 struct BoundaryEvidence {
     has_media: bool,
     title: Option<String>,
+    /// IMDb, TMDB and TVDB, which give a title one id each. AniDB, AniList and
+    /// MyAnimeList give every cour its own, so different ones under one title
+    /// are no contradiction and are not compared here.
     ids: [Option<String>; 3],
     conflict: bool,
     names_differ: bool,
@@ -687,7 +713,8 @@ impl BoundaryEvidence {
     fn title_from_name(name: &str) -> Option<String> {
         #[cfg(test)]
         BOUNDARY_TITLE_PARSES.update(|count| count + 1);
-        crate::helpers::parse_usable_release_title(name)
+        let name = crate::library_filename_parser::strip_parser_unknown_id_tags(name);
+        crate::helpers::parse_usable_release_title(&name)
             .map(|parsed| crate::title_matching::canonical_lookup_key(&parsed.normalized_title))
             .filter(|title| !title.is_empty())
     }
@@ -821,6 +848,150 @@ struct BoundaryEntries {
 enum BoundaryChild {
     Typed(PathBuf, ChildKind),
     Untyped(tokio::fs::DirEntry),
+    /// An entry of a share's listing that carried no kind.
+    Unread(PathBuf),
+}
+
+/// Why a folder of the boundary walk could not be read: the words, and the
+/// reason code where a network share holds it and gave no usable answer.
+#[derive(Clone, Debug)]
+struct UnreadBoundary {
+    text: String,
+    share_reason: Option<crate::reason_codes::CarriedReason>,
+}
+
+impl std::fmt::Display for UnreadBoundary {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.text)
+    }
+}
+
+impl UnreadBoundary {
+    fn of(path: &Path, error: std::io::Error) -> Self {
+        let text = error.to_string();
+        let fault = Disk::process().fault_at(path, error);
+        let share_reason = crate::fs_safety::share_fault(path, fault)
+            .ok()
+            .and_then(|unread| {
+                crate::reason_codes::CarriedReason::of_validation(&AppError::from(unread))
+            });
+        Self { text, share_reason }
+    }
+
+    fn local(text: String) -> Self {
+        Self {
+            text,
+            share_reason: None,
+        }
+    }
+
+    /// The error of a walk that stopped at, or could not read, a folder.
+    fn into_error(self) -> AppError {
+        match self.share_reason {
+            Some(reason) => AppError::validation_refused(reason, self.text),
+            None => AppError::Repository(self.text),
+        }
+    }
+
+    /// [`Self::into_error`], naming the folder first.
+    fn error_at(&self, path: &Path) -> AppError {
+        Self {
+            text: format!("{}: {}", path.display(), self.text),
+            share_reason: self.share_reason,
+        }
+        .into_error()
+    }
+}
+
+/// `error` with the folder named first, its reason code kept.
+fn boundary_error_at(path: &Path, error: &AppError) -> AppError {
+    let text = format!("{}: {error}", path.display());
+    match crate::reason_codes::CarriedReason::of_validation(error) {
+        Some(reason) => AppError::validation_refused(reason, text),
+        None => AppError::Repository(text),
+    }
+}
+
+/// A disk failure at `path`: a share's typed refusal, or the error `local`
+/// makes of it.
+fn disk_error_or(
+    path: &Path,
+    error: DiskError,
+    local: impl FnOnce(DiskError) -> AppError,
+) -> AppError {
+    match crate::fs_safety::share_failure(path, error) {
+        Ok(unread) => unread.into(),
+        Err(error) => local(error),
+    }
+}
+
+/// One folder's listing as the walk reads it: a local one entry by entry, a
+/// network share's whole, its entries' kinds with it.
+enum BoundaryListing {
+    Local(Box<tokio::fs::ReadDir>),
+    Share(std::vec::IntoIter<Listed>),
+}
+
+enum BoundaryListed {
+    Local(tokio::fs::DirEntry),
+    Share(Listed),
+}
+
+impl BoundaryListing {
+    /// A share answers with one list call and one more per further batch; a
+    /// share or folder that gives no answer is an error, never empty.
+    // disk-guard: the boundary walk reads each entry's type only when it reaches it.
+    #[allow(clippy::disallowed_methods)]
+    async fn open(path: &Path, on_share: bool) -> std::io::Result<Self> {
+        if on_share {
+            let listed = Disk::process().list(path).await?;
+            return Ok(Self::Share(listed.into_iter()));
+        }
+        tokio::fs::read_dir(path)
+            .await
+            .map(|entries| Self::Local(Box::new(entries)))
+    }
+
+    async fn next_entry(&mut self) -> std::io::Result<Option<BoundaryListed>> {
+        match self {
+            Self::Local(entries) => Ok(entries.next_entry().await?.map(BoundaryListed::Local)),
+            Self::Share(entries) => Ok(entries.next().map(BoundaryListed::Share)),
+        }
+    }
+}
+
+impl BoundaryListed {
+    fn path(&self) -> PathBuf {
+        match self {
+            Self::Local(entry) => entry.path(),
+            Self::Share(entry) => entry.path.clone(),
+        }
+    }
+
+    fn file_name(&self) -> std::ffi::OsString {
+        match self {
+            Self::Local(entry) => entry.file_name(),
+            Self::Share(entry) => entry.path.file_name().unwrap_or_default().to_os_string(),
+        }
+    }
+
+    async fn kind(&self) -> std::io::Result<ChildKind> {
+        match self {
+            Self::Local(entry) => boundary_entry_file_type(entry).await.map(ChildKind::from),
+            Self::Share(entry) => {
+                entry.reading.kind().map(ChildKind::from).ok_or_else(|| {
+                    std::io::Error::other(entry.reading.describe_absence().to_string())
+                })
+            }
+        }
+    }
+
+    fn untyped(self) -> BoundaryChild {
+        match self {
+            Self::Local(entry) => BoundaryChild::Untyped(entry),
+            Self::Share(entry) => BoundaryChild::Unread(entry.path),
+        }
+    }
 }
 
 /// What a listed entry is, as the walk reads it.
@@ -885,6 +1056,12 @@ impl BoundaryEntries {
                 BoundaryChild::Untyped(entry) => {
                     (entry.path(), entry.file_type().await.map(ChildKind::from))
                 }
+                BoundaryChild::Unread(path) => (
+                    path.clone(),
+                    Err(std::io::Error::other(
+                        "the network share did not say what this entry is",
+                    )),
+                ),
             }));
         }
         if std::mem::take(&mut self.error_pending)
@@ -915,7 +1092,7 @@ struct BoundaryFrame {
     matches_parent: bool,
     child_titles: bool,
     blocked: bool,
-    inspection_error: Option<String>,
+    inspection_error: Option<UnreadBoundary>,
     rejection_emitted: bool,
     skip_extras: bool,
     deferred_extras: bool,
@@ -1006,7 +1183,10 @@ async fn boundary_entry_file_type(
 #[allow(clippy::disallowed_methods)]
 pub(crate) async fn read_discovery_nfo(path: &Path) -> std::io::Result<Option<String>> {
     use tokio::io::AsyncReadExt;
-    const MAX_BYTES: u64 = 10 * 1024 * 1024;
+    const MAX_BYTES: u64 = MAX_SIDECAR_BYTES;
+    if Disk::process().is_on_network_share(path) {
+        return read_share_sidecar(path).await;
+    }
     let folder = path.parent().unwrap_or(path);
     note_boundary_probe(folder, BoundaryProbe::Lstat);
     let metadata = tokio::fs::symlink_metadata(path).await?;
@@ -1108,8 +1288,6 @@ impl BoundaryFrame {
     /// costliest step of a walk, and a frame's ids come from the cheap id
     /// scan either way.
     #[allow(clippy::too_many_arguments)]
-    // disk-guard: the boundary walk reads each entry's type only when it reaches it.
-    #[allow(clippy::disallowed_methods)]
     async fn open(
         path: PathBuf,
         depth: usize,
@@ -1124,7 +1302,10 @@ impl BoundaryFrame {
         #[cfg(test)]
         let titles = titles || BOUNDARY_ALL_TITLES.with(std::cell::Cell::get);
         let folded = season || part;
-        let reusable = reusable && !folded;
+        let on_share = Disk::process().is_on_network_share(&path);
+        // A share gives no change time to stamp, so its evidence is never
+        // reused and a later claim inspects the folder again.
+        let reusable = reusable && !folded && !on_share;
         // The directory is stamped before it is listed, so any entry change
         // during or after the listing invalidates the evidence.
         #[cfg(unix)]
@@ -1144,9 +1325,9 @@ impl BoundaryFrame {
         };
         let mut leaf = !folded;
         note_boundary_probe(&path, BoundaryProbe::ReadDir);
-        let mut listing = tokio::fs::read_dir(&path)
+        let mut listing = BoundaryListing::open(&path, on_share)
             .await
-            .map_err(|e| AppError::Repository(e.to_string()))?;
+            .map_err(|error| UnreadBoundary::of(&path, error).into_error())?;
         let sidecar_names = boundary_sidecar_names(episodic);
         let mut listed = [ListedSidecar::Absent; 2];
         let listed = &mut listed[..sidecar_names.len()];
@@ -1190,17 +1371,18 @@ impl BoundaryFrame {
                 }
                 Err(error) => {
                     let error = error.to_string();
-                    inspection_error.get_or_insert_with(|| error.clone());
+                    inspection_error.get_or_insert_with(|| UnreadBoundary::local(error.clone()));
                     listing_error = Some(error);
                     break;
                 }
             };
-            let kind = match boundary_entry_file_type(&entry).await {
-                Ok(kind) => ChildKind::from(kind),
+            let kind = match entry.kind().await {
+                Ok(kind) => kind,
                 Err(error) => {
-                    inspection_error.get_or_insert_with(|| error.to_string());
+                    inspection_error
+                        .get_or_insert_with(|| UnreadBoundary::local(error.to_string()));
                     note_listed_sidecar(listed, sidecar_names, &entry.file_name(), None);
-                    children.push(BoundaryChild::Untyped(entry));
+                    children.push(entry.untyped());
                     continue;
                 }
             };
@@ -1208,7 +1390,9 @@ impl BoundaryFrame {
             // A listing that shows links as plain files is corrected for an
             // entry whose name does not say it is a file: one read without
             // following, where the folder's listings hide links.
-            let kind = if kind.is_file()
+            // A share's own listing names its links.
+            let kind = if !on_share
+                && kind.is_file()
                 && !link_name_is_a_file(&child)
                 && *links_hidden.get_or_insert(
                     crate::disk::Disk::process()
@@ -1357,7 +1541,7 @@ impl BoundaryFrame {
             {
                 Ok(identity) => identity,
                 Err(error) => {
-                    inspection_error.get_or_insert_with(|| error.to_string());
+                    inspection_error.get_or_insert_with(|| UnreadBoundary::of(&path, error));
                     None
                 }
             }
@@ -1467,15 +1651,16 @@ async fn discover_title_folder_boundaries(
 ) -> AppResult<()> {
     if batch_size == 0 {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::BATCH_SIZE_OUT_OF_RANGE,
+            crate::LibraryReason::BatchSizeOutOfRange,
             "batch size must be positive",
         ));
     }
-    let resolved_root = Disk::process()
-        .canonicalize(&root)
-        .await
-        .map_err(|error| AppError::Repository(error.words().to_string()))?;
-    let episodic = policy.facet != MediaFacet::Movie;
+    let resolved_root = Disk::process().canonicalize(&root).await.map_err(|error| {
+        disk_error_or(&root, error, |error| {
+            AppError::Repository(error.words().to_string())
+        })
+    })?;
+    let episodic = crate::facet_definition(&policy.facet).has_episodes;
     let ownership_index = FolderOwnershipIndex::new(&policy);
     let mut root_frame =
         BoundaryFrame::open(root, 0, false, false, episodic, false, false, true, cancel).await?;
@@ -1494,7 +1679,7 @@ async fn discover_title_folder_boundaries(
             return Ok(());
         }
         if let Some(error) = frame.inspection_error.take() {
-            first_io_error.get_or_insert_with(|| format!("{}: {error}", frame.path.display()));
+            first_io_error.get_or_insert_with(|| error.error_at(&frame.path));
             frame.rejection_emitted = true;
             batch.push(TitleFolderBoundary {
                 evidence: None,
@@ -1511,7 +1696,9 @@ async fn discover_title_folder_boundaries(
             Ok(entry) => entry,
             Err(error) => {
                 frame.blocked = true;
-                first_io_error.get_or_insert_with(|| format!("{}: {error}", frame.path.display()));
+                first_io_error.get_or_insert_with(|| {
+                    AppError::Repository(format!("{}: {error}", frame.path.display()))
+                });
                 if !frame.rejection_emitted {
                     frame.rejection_emitted = true;
                     batch.push(TitleFolderBoundary {
@@ -1531,7 +1718,9 @@ async fn discover_title_folder_boundaries(
                 Ok(kind) => kind,
                 Err(error) => {
                     frame.blocked = true;
-                    first_io_error.get_or_insert_with(|| format!("{}: {error}", path.display()));
+                    first_io_error.get_or_insert_with(|| {
+                        AppError::Repository(format!("{}: {error}", path.display()))
+                    });
                     batch.push(TitleFolderBoundary {
                         evidence: None,
                         path,
@@ -1630,10 +1819,17 @@ async fn discover_title_folder_boundaries(
                         }
                         Ok(_) => Some("folder resolves outside its library root".to_owned()),
                         Err(error) => {
-                            let error = error.words();
-                            first_io_error
-                                .get_or_insert_with(|| format!("{}: {error}", path.display()));
-                            Some(format!("cannot inspect title boundary: {error}"))
+                            let words = error.words().to_string();
+                            first_io_error.get_or_insert_with(|| {
+                                disk_error_or(&path, error, |error| {
+                                    AppError::Repository(format!(
+                                        "{}: {}",
+                                        path.display(),
+                                        error.words()
+                                    ))
+                                })
+                            });
+                            Some(format!("cannot inspect title boundary: {words}"))
                         }
                     }
                 };
@@ -1650,8 +1846,7 @@ async fn discover_title_folder_boundaries(
                 note_boundary_probe(&path, BoundaryProbe::Canonicalize);
                 match Disk::process().canonicalize(&path).await {
                     Err(error) => {
-                        rejection_code =
-                            Some(crate::error_reasons::library::LINKED_FOLDER_TARGET_UNAVAILABLE);
+                        rejection_code = Some(LinkedFolderReason::TargetUnavailable);
                         rejection = Some(format!(
                             "the folder this link points at cannot be read: {}",
                             error.words()
@@ -1669,9 +1864,7 @@ async fn discover_title_folder_boundaries(
                             }),
                         };
                         if linked_adoption::overlaps_a_root(&resolved, roots) {
-                            rejection_code = Some(
-                                crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_LIBRARY,
-                            );
+                            rejection_code = Some(LinkedFolderReason::TargetInLibrary);
                             rejection = Some(
                                 "linked folder points at a library root or a folder inside one"
                                     .to_owned(),
@@ -1682,9 +1875,7 @@ async fn discover_title_folder_boundaries(
                                 .as_ref()
                                 .is_some_and(|walked| walked.starts_with(&resolved))
                         }) {
-                            rejection_code = Some(
-                                crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER,
-                            );
+                            rejection_code = Some(LinkedFolderReason::TargetInTitleFolder);
                             rejection = Some(
                                 "linked folder points back at a folder that holds it".to_owned(),
                             );
@@ -1694,9 +1885,7 @@ async fn discover_title_folder_boundaries(
                                     .iter()
                                     .any(|frame| frame.resolved.as_ref() == Some(walked))
                         }) {
-                            rejection_code = Some(
-                                crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER,
-                            );
+                            rejection_code = Some(LinkedFolderReason::TargetInTitleFolder);
                             rejection = Some(
                                 "linked folder points at a folder another linked folder here already leads to"
                                     .to_owned(),
@@ -1788,16 +1977,13 @@ async fn discover_title_folder_boundaries(
                             rejection: Some(format!(
                                 "the folder this link points at cannot be read: {error}"
                             )),
-                            rejection_code: Some(
-                                crate::error_reasons::library::LINKED_FOLDER_TARGET_UNAVAILABLE,
-                            ),
+                            rejection_code: Some(LinkedFolderReason::TargetUnavailable),
                             linked: Vec::new(),
                         });
                     }
                     Err(error) => {
                         stack.last_mut().unwrap().blocked = true;
-                        first_io_error
-                            .get_or_insert_with(|| format!("{}: {error}", path.display()));
+                        first_io_error.get_or_insert_with(|| boundary_error_at(&path, &error));
                         batch.push(TitleFolderBoundary {
                             evidence: None,
                             path,
@@ -1882,7 +2068,7 @@ async fn discover_title_folder_boundaries(
         tokio::select! { _ = cancel.cancelled() => return Ok(()), result = sender.send(Ok(batch)) => if result.is_err() { return Ok(()); } }
     }
     match first_io_error {
-        Some(error) => Err(AppError::Repository(error)),
+        Some(error) => Err(error),
         None => Ok(()),
     }
 }
@@ -1949,10 +2135,9 @@ async fn directory_has_episode_layout(
             _ => ControlFlow::Break(()),
         }
     });
-    found
-        .await
-        .flatten()
-        .map_err(|error| AppError::Repository(error.to_string()))
+    found.await.flatten().map_err(|error| {
+        disk_error_or(path, error, |error| AppError::Repository(error.to_string()))
+    })
 }
 
 /// The entries of `dir` with their kinds, in listing order, up to the first
@@ -1972,7 +2157,7 @@ async fn listed_kinds(dir: &Path) -> AppResult<(Vec<(PathBuf, EntryKind)>, AppRe
     });
     visited
         .await
-        .map_err(|error| AppError::Repository(error.to_string()))
+        .map_err(|error| disk_error_or(dir, error, |error| AppError::Repository(error.to_string())))
 }
 
 const MAX_TITLE_PART_NESTING: usize = 4;
@@ -2072,7 +2257,7 @@ pub(crate) async fn ensure_title_boundary_holding_media_unless(
 
 pub(crate) fn existing_title_boundary_refusal() -> AppError {
     AppError::validation_refused(
-        crate::error_reasons::library::SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT,
+        crate::LibraryReason::SelectedFolderOrganizingFolderMixedTitleLayout,
         "selected folder is an organizing folder or mixed title layout; select the title folder containing its media",
     )
 }
@@ -2090,7 +2275,7 @@ pub(crate) async fn ensure_folder_holds_no_child_titles(
     .await?;
     if content.has_child_titles {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::FOLDER_NOT_TITLE_BOUNDARY,
+            crate::LibraryReason::FolderNotTitleBoundary,
             "destination folder already contains other title folders; it is an organizing folder, not a title folder",
         ));
     }
@@ -2183,11 +2368,11 @@ async fn verify_scan_boundary(
             .is(crate::disk::EntryKind::Symlink)
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING,
+            crate::LibraryReason::LinkedFolderRequiresExplicitOwnershipResolutionBeforeScanning,
             "linked folder requires explicit ownership resolution before scanning",
         ));
     }
-    let episodic = *facet != MediaFacet::Movie;
+    let episodic = crate::facet_definition(facet).has_episodes;
     let cancel = tokio_util::sync::CancellationToken::new();
     timing.frames_opened += 1;
     let mut stack = vec![
@@ -2206,7 +2391,7 @@ async fn verify_scan_boundary(
     ];
     while let Some(frame) = stack.last_mut() {
         if let Some(error) = frame.inspection_error.take() {
-            return Err(AppError::Repository(error));
+            return Err(error.into_error());
         }
         if frame.evidence.conflicts_with(&owner.identity)
             || frame.identity_conflicts()
@@ -2220,7 +2405,7 @@ async fn verify_scan_boundary(
                 .is_some_and(|identity| identity.conflicts_with(&owner.identity))
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::MEDIA_IDENTITY_CONFLICTS_PROPOSED_TITLE_FOLDER,
+                crate::LibraryReason::MediaIdentityConflictsProposedTitleFolder,
                 "media identity conflicts with the proposed title folder",
             ));
         }
@@ -2249,7 +2434,7 @@ async fn verify_scan_boundary(
             // refuses it.
             if kind.is_symlink() && !linked_adoption::linked_child_accepted(&child) {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING,
+                    crate::LibraryReason::LinkedFolderRequiresExplicitOwnershipResolutionBeforeScanning,
                     "linked folder requires explicit ownership resolution before scanning",
                 ));
             }
@@ -2259,7 +2444,7 @@ async fn verify_scan_boundary(
             let depth = frame.depth + 1;
             if depth > MAX_UNOWNED_TITLE_DEPTH {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::AUTOMATIC_TITLE_DISCOVERY_DEPTH_LIMIT_REACHED,
+                    crate::LibraryReason::AutomaticTitleDiscoveryDepthLimitReached,
                     "automatic title discovery depth limit reached",
                 ));
             }
@@ -2292,11 +2477,11 @@ async fn verify_scan_boundary(
                 continue;
             }
             if parent.part {
-                return Err(AppError::validation_refused(crate::error_reasons::library::DESTINATION_FOLDER_CONTAINS_INDEPENDENT_UNRESOLVED_TITLE_BOUNDARY, "destination folder contains an independent or unresolved title boundary"
+                return Err(AppError::validation_refused(crate::LibraryReason::DestinationFolderContainsIndependentUnresolvedTitleBoundary, "destination folder contains an independent or unresolved title boundary"
                         ));
             }
             if !episodic || !child.is_episode_container_of(parent, Some(&owner)) {
-                return Err(AppError::validation_refused(crate::error_reasons::library::DESTINATION_FOLDER_CONTAINS_INDEPENDENT_UNRESOLVED_TITLE_BOUNDARY, "destination folder contains an independent or unresolved title boundary"
+                return Err(AppError::validation_refused(crate::LibraryReason::DestinationFolderContainsIndependentUnresolvedTitleBoundary, "destination folder contains an independent or unresolved title boundary"
                         ));
             }
             parent.evidence.merge(child.evidence);
@@ -2339,9 +2524,9 @@ pub(crate) async fn list_child_directories(root: &Path) -> AppResult<Vec<PathBuf
 }
 
 pub(crate) async fn count_series_loose_root_files(root: &Path) -> AppResult<usize> {
-    loose_root_files(root)
-        .await
-        .map_err(|error| AppError::Repository(error.to_string()))
+    loose_root_files(root).await.map_err(|error| {
+        disk_error_or(root, error, |error| AppError::Repository(error.to_string()))
+    })
 }
 
 async fn loose_root_files(root: &Path) -> Result<usize, DiskError> {
@@ -2753,7 +2938,7 @@ where
 
 fn compute_library_probe_signature_blocking(path: PathBuf) -> AppResult<(String, String)> {
     let disk = Disk::process();
-    let reading = disk.follow_blocking(&path);
+    let reading = crate::fs_safety::settled_target_blocking(&path)?;
     if reading.exists() != Some(true) {
         return Err(AppError::Repository(format!(
             "failed to inspect {}: {}",
@@ -2764,8 +2949,14 @@ fn compute_library_probe_signature_blocking(path: PathBuf) -> AppResult<(String,
 
     if reading.is(EntryKind::Directory) {
         let mut markers = Vec::new();
-        let entries =
-            (disk.list_blocking(&path)).map_err(|error| AppError::Repository(error.to_string()))?;
+        // A share's listing carries each file's size and time, the facts a
+        // read of the file would give.
+        let on_share = disk.is_on_network_share(&path);
+        let entries = disk.list_blocking(&path).map_err(|error| {
+            disk_error_or(&path, error, |error| {
+                AppError::Repository(error.to_string())
+            })
+        })?;
         for Listed {
             path: child_path,
             reading: listed,
@@ -2773,6 +2964,11 @@ fn compute_library_probe_signature_blocking(path: PathBuf) -> AppResult<(String,
         {
             let followed = match listed.kind() {
                 Some(EntryKind::Other) => continue,
+                Some(EntryKind::File) if on_share && listed.size().is_some() => listed,
+                // A folder that gave no answer must not pass for a changed one.
+                Some(EntryKind::Directory) if on_share => {
+                    crate::fs_safety::settled_target_blocking(&child_path)?
+                }
                 Some(_) => disk.follow_blocking(&child_path),
                 None => {
                     return Err(AppError::Repository(format!(
@@ -2955,7 +3151,7 @@ mod tests {
         )
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn folder_ownership_lookup_matches_the_pairwise_comparisons() {
         let (policy, entries) = ownership_seeds();
         for windows in [false, true] {
@@ -3047,7 +3243,7 @@ mod tests {
     }
 
     #[cfg(windows)]
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn stored_folder_selection_uses_windows_path_identity() {
         let root = Path::new(r"C:\Media");
         assert!(TitleFolderBoundaryPolicy::contains_stored_folder(
@@ -3063,7 +3259,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn stored_folder_selection_preserves_case_sensitive_boundaries() {
         assert!(TitleFolderBoundaryPolicy::contains_stored_folder(
             Path::new("/media/"),
@@ -3081,7 +3277,7 @@ mod tests {
         }
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn episode_discovery_requires_mandatory_structure() {
         use crate::library::rename::episode_folder_discovery_pattern as pattern;
         for template in [
@@ -3148,7 +3344,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn discovery_evidence_reuses_inspection_and_checks_resolved_identity() {
         let root = tempfile::tempdir().unwrap();
         write_discovery_fixture(root.path(), "Fixture {tmdb-123}/Fixture {tmdb-123}.mkv");
@@ -3178,13 +3374,15 @@ mod tests {
             .await
             .unwrap_err();
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::library::MEDIA_IDENTITY_CONFLICTS_PROPOSED_TITLE_FOLDER)
+            error
+                .validation_reason()
+                .and_then(crate::LibraryReason::parse),
+            Some(crate::LibraryReason::MediaIdentityConflictsProposedTitleFolder)
         );
     }
 
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn discovery_evidence_sidecar_changes_force_fresh_validation() {
         let root = tempfile::tempdir().unwrap();
         write_discovery_fixture(root.path(), "Fixture/Fixture.mkv");
@@ -3216,13 +3414,14 @@ mod tests {
             verify_new_scan_title_boundary_with_evidence(&folder, &title, Some(&evidence))
                 .await
                 .unwrap_err()
-                .validation_reason(),
-            Some(crate::error_reasons::library::MEDIA_IDENTITY_CONFLICTS_PROPOSED_TITLE_FOLDER)
+                .validation_reason()
+                .and_then(crate::LibraryReason::parse),
+            Some(crate::LibraryReason::MediaIdentityConflictsProposedTitleFolder)
         );
     }
 
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn discovery_evidence_replaced_directory_cannot_claim_child_title() {
         let root = tempfile::tempdir().unwrap();
         write_discovery_fixture(root.path(), "Fixture/Fixture.mkv");
@@ -3246,7 +3445,7 @@ mod tests {
     }
 
     #[cfg(not(unix))]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn discovery_evidence_without_change_time_uses_fresh_sidecar_identity() {
         let root = tempfile::tempdir().unwrap();
         write_discovery_fixture(root.path(), "Fixture/Fixture.mkv");
@@ -3281,12 +3480,13 @@ mod tests {
             )
             .await
             .unwrap_err()
-            .validation_reason(),
-            Some(crate::error_reasons::library::MEDIA_IDENTITY_CONFLICTS_PROPOSED_TITLE_FOLDER)
+            .validation_reason()
+            .and_then(crate::LibraryReason::parse),
+            Some(crate::LibraryReason::MediaIdentityConflictsProposedTitleFolder)
         );
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn discovery_evidence_nested_layout_retains_full_verifier() {
         let root = tempfile::tempdir().unwrap();
         write_discovery_fixture(root.path(), "Fixture/Disc 1/part.mkv");
@@ -3301,7 +3501,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn discovery_evidence_of_linked_media_files_is_reusable() {
         let plain = tempfile::tempdir().unwrap();
         write_discovery_fixture(plain.path(), "Fixture/Fixture.mkv");
@@ -3332,7 +3532,7 @@ mod tests {
     /// A folder a conversion left behind: a real title folder of real season
     /// folders holding links to files kept elsewhere.
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn discovery_rescans_a_converted_folder_without_following_links() {
         let root = tempfile::tempdir().unwrap();
         let root = std::fs::canonicalize(root.path()).unwrap();
@@ -3367,7 +3567,10 @@ mod tests {
 
     /// The rejection a linked folder at `relative` under `root` gets.
     #[cfg(unix)]
-    fn linked_rejection(boundaries: &[TitleFolderBoundary], path: &Path) -> Option<&'static str> {
+    fn linked_rejection(
+        boundaries: &[TitleFolderBoundary],
+        path: &Path,
+    ) -> Option<LinkedFolderReason> {
         boundaries
             .iter()
             .find(|boundary| boundary.path == path)
@@ -3375,7 +3578,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn discovery_refuses_a_linked_folder_into_its_own_library() {
         let root = tempfile::tempdir().unwrap();
         let root = std::fs::canonicalize(root.path()).unwrap();
@@ -3389,12 +3592,12 @@ mod tests {
             collect_nested_boundaries(&root, discovery_policy(MediaFacet::Movie)).await;
         assert_eq!(
             linked_rejection(&boundaries, &root.join("Film Beta (2021)")),
-            Some(crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_LIBRARY)
+            Some(LinkedFolderReason::TargetInLibrary)
         );
     }
 
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn discovery_refuses_a_linked_folder_that_leads_back_up_its_walk() {
         let root = tempfile::tempdir().unwrap();
         let root = std::fs::canonicalize(root.path()).unwrap();
@@ -3408,13 +3611,13 @@ mod tests {
             collect_nested_boundaries(&root, discovery_policy(MediaFacet::Series)).await;
         assert_eq!(
             linked_rejection(&boundaries, &root.join("Show Theta/Again")),
-            Some(crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER),
+            Some(LinkedFolderReason::TargetInTitleFolder),
             "{boundaries:?}"
         );
     }
 
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn discovery_refuses_an_unreadable_linked_folder_without_failing_the_walk() {
         use std::os::unix::fs::PermissionsExt;
         let root = tempfile::tempdir().unwrap();
@@ -3449,7 +3652,7 @@ mod tests {
         std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).unwrap();
         assert!(failed.is_none(), "{failed:?}");
         let unavailable = linked_rejection(&entries, &root.join("Film Gamma (2022)"))
-            == Some(crate::error_reasons::library::LINKED_FOLDER_TARGET_UNAVAILABLE);
+            == Some(LinkedFolderReason::TargetUnavailable);
         assert_eq!(unavailable, unreadable, "{entries:?}");
         assert!(
             entries
@@ -3462,7 +3665,7 @@ mod tests {
     /// Conversion names seen through a link are never settled: what they
     /// belong to is outside the library.
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn discovery_settles_no_conversion_names_reached_through_a_link() {
         let root = tempfile::tempdir().unwrap();
         let root = std::fs::canonicalize(root.path()).unwrap();
@@ -3495,7 +3698,124 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    const FIXTURE_NFO: &[u8] = b"<tvshow><title>Fixture Show</title><tvdbid>123</tvdbid></tvshow>";
+
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
+    async fn discovery_finds_title_folders_on_a_share_with_one_listing_each() {
+        use crate::disk::test_support::{ShareCall, TestShare};
+        let share = TestShare::mount();
+        share.put_file("tv/Fixture Show/tvshow.nfo", FIXTURE_NFO);
+        share.put_file("tv/Fixture Show/Fixture.Show.S01E01.mkv", b"media");
+        share.put_file(
+            "tv/Network/Fixture Show B/Fixture.Show.B.S01E01.mkv",
+            b"media",
+        );
+        share.put_folder("tv/Empty");
+        share.reset_calls();
+
+        let entries =
+            collect_nested_boundaries(&share.path("tv"), discovery_policy(MediaFacet::Series))
+                .await;
+
+        let found = entries
+            .iter()
+            .map(|entry| (entry.path.clone(), entry.rejection.clone()))
+            .collect::<std::collections::BTreeMap<_, _>>();
+        assert_eq!(found.get(&share.path("tv/Fixture Show")), Some(&None));
+        assert_eq!(
+            found.get(&share.path("tv/Network/Fixture Show B")),
+            Some(&None)
+        );
+        assert!(!found.contains_key(&share.path("tv/Network")));
+        // No change time to stamp, so a later claim inspects again.
+        assert!(entries.iter().all(|entry| entry.evidence.is_none()));
+        // The root, the three folders in it and the nested one.
+        assert_eq!(share.calls(ShareCall::List), 5);
+        // One sidecar was listed and read; no entry is asked about by name.
+        assert_eq!(share.calls(ShareCall::OpenToRead), 1);
+        // The sidecar's open, and the one resolve of the library root.
+        assert_eq!(share.calls(ShareCall::Stat), 2);
+    }
+
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
+    async fn discovery_never_reads_an_unanswered_share_folder_as_empty() {
+        use crate::disk::test_support::{CallRefusal, ShareCall, TestShare};
+        let share = TestShare::mount();
+        share.put_file("tv/Fixture Show/Fixture.Show.S01E01.mkv", b"media");
+        let cancel = tokio_util::sync::CancellationToken::new();
+        let open = async |path: PathBuf| {
+            BoundaryFrame::open(path, 0, false, false, true, true, false, false, &cancel).await
+        };
+        let folder = share.path("tv/Fixture Show");
+        assert!(open(folder.clone()).await.unwrap().evidence.has_media);
+        assert!(open(share.path("tv/Absent Show")).await.is_err());
+        for refusal in [CallRefusal::TimedOut, CallRefusal::AccessDenied] {
+            share.refuse(ShareCall::List, Some(refusal));
+            assert!(open(folder.clone()).await.is_err());
+        }
+        share.refuse(ShareCall::List, None);
+        assert!(
+            open(PathBuf::from("/smb/fixture-absent.invalid/media/tv"))
+                .await
+                .is_err()
+        );
+    }
+
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
+    async fn share_sidecars_are_read_absent_or_unanswered_and_never_mixed_up() {
+        use crate::disk::test_support::{CallRefusal, ShareCall, TestShare};
+        let share = TestShare::mount();
+        share.put_file("tv/Fixture Show/tvshow.nfo", FIXTURE_NFO);
+        share.put_file(
+            "tv/Large Show/tvshow.nfo",
+            &vec![b' '; MAX_SIDECAR_BYTES as usize + 1],
+        );
+        let folder = share.path("tv/Fixture Show");
+        let sidecar = folder.join("tvshow.nfo");
+        let expected = String::from_utf8(FIXTURE_NFO.to_vec()).unwrap();
+
+        share.reset_calls();
+        assert_eq!(
+            read_discovery_nfo(&sidecar).await.unwrap(),
+            Some(expected.clone())
+        );
+        assert_eq!(share.calls(ShareCall::Stat), 1);
+        assert_eq!(share.calls(ShareCall::OpenToRead), 1);
+        share.reset_calls();
+        let (content, _) = read_listed_sidecar(&folder, &sidecar).await.unwrap();
+        assert_eq!(content, Some(expected));
+        assert_eq!(share.calls(ShareCall::Stat), 1);
+        assert_eq!(share.calls(ShareCall::OpenToRead), 1);
+
+        let absent = share.path("tv/Absent Show/tvshow.nfo");
+        assert_eq!(
+            read_discovery_nfo(&absent).await.unwrap_err().kind(),
+            std::io::ErrorKind::NotFound
+        );
+        let (content, _) = read_listed_sidecar(&share.path("tv/Absent Show"), &absent)
+            .await
+            .unwrap();
+        assert_eq!(content, None);
+        // A folder of that name, and a file past the limit, are no sidecar.
+        assert_eq!(read_discovery_nfo(&folder).await.unwrap(), None);
+        share.reset_calls();
+        let large = share.path("tv/Large Show/tvshow.nfo");
+        assert_eq!(read_discovery_nfo(&large).await.unwrap(), None);
+        assert_eq!(share.calls(ShareCall::ReadBytes), 0);
+
+        share.refuse(ShareCall::OpenToRead, Some(CallRefusal::TimedOut));
+        for error in [
+            read_discovery_nfo(&sidecar).await.unwrap_err(),
+            read_listed_sidecar(&folder, &sidecar)
+                .await
+                .err()
+                .expect("an unanswered read is an error"),
+        ] {
+            assert_ne!(error.kind(), std::io::ErrorKind::NotFound);
+        }
+    }
+
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_nfo_only_discovery_ignores_empty_organizers() {
         let root = tempfile::tempdir().unwrap();
         assert!(read_discovery_nfo(root.path()).await.unwrap().is_none());
@@ -3568,7 +3888,7 @@ mod tests {
         }
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_conflicts_and_mixed_parent_preserve_safe_children() {
         let root = tempfile::tempdir().unwrap();
         for relative in [
@@ -3607,7 +3927,7 @@ mod tests {
         assert!(!entries.iter().any(|e| e.path == root.path().join("Empty")));
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_decorated_folders_preserve_local_identity_precedence() {
         for (folder, file) in [
             ("Anime Scan [SubsPlease]", "Anime.Scan.S01E01.1080p.WEB-DL"),
@@ -3633,7 +3953,7 @@ mod tests {
         }
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_sidecar_corroboration_cannot_override_identity_conflicts() {
         let root = tempfile::tempdir().unwrap();
         for (folder, file, nfo, plexmatch) in [
@@ -3674,7 +3994,7 @@ mod tests {
         assert!(!evidence.contradicts_folder(&path, true).await);
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_movie_sidecar_allows_generic_media_and_preserves_ids() {
         let root = tempfile::tempdir().unwrap();
         let relative = "Spirited Away (2001) Vault";
@@ -3697,7 +4017,7 @@ mod tests {
         assert!(conflict.contradicts_folder(&folder, false).await);
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_folder_name_differences_are_not_identity_conflicts() {
         // A decorated movie folder and a series folder whose files use another
         // spelling or a romanised name disagree on names only, never on ids.
@@ -3765,7 +4085,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_cour_containers_do_not_become_titles_or_swallow_siblings() {
         for reverse in [false, true] {
             let root = tempfile::tempdir().unwrap();
@@ -3796,7 +4116,7 @@ mod tests {
         }
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_sidecar_conflict_in_season_is_not_absorbed() {
         let root = tempfile::tempdir().unwrap();
         write_discovery_fixture(root.path(), "Show/Season 1/Show.S01E01.mkv");
@@ -3819,7 +4139,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_repeated_ids_reject_conflicts_in_files_and_folders() {
         let root = tempfile::tempdir().unwrap();
         let folders = [
@@ -3854,7 +4174,7 @@ mod tests {
         }));
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_depth_limit_preserves_deeper_owned_titles() {
         let root = tempfile::tempdir().unwrap();
         let prefix = "A/B/C/D/E/F/G";
@@ -3884,7 +4204,7 @@ mod tests {
         }));
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_cancelled_discovery_closes_without_results() {
         let root = tempfile::tempdir().unwrap();
         write_discovery_fixture(root.path(), "Show/Show.S01E01.mkv");
@@ -3904,7 +4224,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_at_depth_limit_includes_conventional_season() {
         let root = tempfile::tempdir().unwrap();
         let title = "A/B/C/D/E/F/G/Last Show";
@@ -3919,7 +4239,7 @@ mod tests {
         assert!(entries[0].rejection.is_none());
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_overlapping_ownership_is_not_accepted() {
         let root = tempfile::tempdir().unwrap();
         write_discovery_fixture(root.path(), "Parent/Child/Child.S01E01.mkv");
@@ -3937,7 +4257,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_missing_owned_descendant_does_not_allow_ancestor_claim() {
         let root = tempfile::tempdir().unwrap();
         write_discovery_fixture(root.path(), "Parent/Parent.S01E01.mkv");
@@ -3951,7 +4271,7 @@ mod tests {
         assert!(entries[0].rejection.is_some());
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_entry_metadata_error_preserves_healthy_children() {
         let root = tempfile::tempdir().unwrap();
         let media = [
@@ -4039,7 +4359,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_unreadable_branch_does_not_hide_healthy_sibling() {
         use std::os::unix::fs::PermissionsExt;
         let root = tempfile::tempdir().unwrap();
@@ -4143,7 +4463,7 @@ mod tests {
     /// Titles are parsed only where a decision reads them. Every boundary,
     /// rejection, evidence value and verification outcome stays what it was
     /// when every name was parsed.
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn on_demand_titles_leave_every_walk_outcome_unchanged() {
         let series = tempfile::tempdir().unwrap();
         for file in [
@@ -4198,7 +4518,7 @@ mod tests {
         }
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn season_and_part_file_names_are_not_parsed() {
         let root = tempfile::tempdir().unwrap();
         for file in [
@@ -4239,7 +4559,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn a_movie_bucket_of_different_works_is_rejected_not_claimed() {
         let root = tempfile::tempdir().unwrap();
         write_discovery_fixture(root.path(), "Bucket/Alpha.Fixture.2001.1080p.mkv");
@@ -4261,7 +4581,7 @@ mod tests {
         assert!(stacked.rejection.is_none(), "{entries:?}");
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_organizing_folders_never_become_episode_folders() {
         let root = tempfile::tempdir().unwrap();
         let titles = [
@@ -4289,7 +4609,7 @@ mod tests {
         assert_eq!(accepted, expected);
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_custom_seasons_use_corroborating_identity() {
         let root = tempfile::tempdir().unwrap();
         for relative in [
@@ -4337,7 +4657,7 @@ mod tests {
         accepted
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn title_part_folder_names_are_recognised() {
         for name in [
             "Disc 1",
@@ -4378,7 +4698,7 @@ mod tests {
         }
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_disc_and_bonus_folders_fold_into_parent_title() {
         let movies = tempfile::tempdir().unwrap();
         for relative in [
@@ -4420,7 +4740,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn existing_title_boundary_accepts_disc_and_bonus_folders() {
         let root = tempfile::tempdir().unwrap();
         for relative in [
@@ -4465,7 +4785,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn existing_title_boundary_accepts_conventional_season_with_other_template() {
         let root = tempfile::tempdir().unwrap();
         write_discovery_fixture(root.path(), "Show/Series 1/Show.S01E01.mkv");
@@ -4497,7 +4817,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_owned_layouts_survive_template_changes() {
         let root = tempfile::tempdir().unwrap();
         for relative in ["Series/S01/episode.mkv", "Movie/Disc 1/movie.mkv"] {
@@ -4528,7 +4848,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_linked_folder_is_walked_and_reported_as_linked() {
         let root = tempfile::tempdir().unwrap();
         let outside = tempfile::tempdir().unwrap();
@@ -4572,7 +4892,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_owned_linked_folder_is_emitted_without_rejection() {
         let root = tempfile::tempdir().unwrap();
         let outside = tempfile::tempdir().unwrap();
@@ -4619,7 +4939,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_boundaries_keep_siblings_separate_and_stored_depth_authoritative() {
         let root = tempfile::tempdir().unwrap();
         let paths = [
@@ -4672,7 +4992,7 @@ mod tests {
         }
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn nested_title_boundaries_use_conventional_seasons_and_skip_other_roots() {
         let root = tempfile::tempdir().unwrap();
         for path in [
@@ -4712,7 +5032,7 @@ mod tests {
         );
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn library_title_walk_extracts_simple_title_year_and_ids() {
         let walk = library_title_walk(
             "Correct Movie (2024) [imdb:(tt6263850)] {tmdbid=12345} tvdb://67890 2160p",
@@ -4726,7 +5046,7 @@ mod tests {
         assert_eq!(walk.tvdb_id.as_deref(), Some("67890"));
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn library_title_walk_rejects_numeric_only_imdb_values() {
         let walk = library_title_walk("Mislabelled Movie (2024) [imdbid=438631]")
             .expect("title/year should still parse");
@@ -4736,7 +5056,7 @@ mod tests {
         assert_eq!(walk.imdb_id, None);
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn library_title_walk_preserves_max_inside_title() {
         let walk = library_title_walk("Sand Kettle Fury Road (2015) 2160p").expect("title walk");
 
@@ -4744,7 +5064,7 @@ mod tests {
         assert_eq!(walk.year, Some(2015));
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn library_title_walk_extracts_tvdb_uri_from_series_folder() {
         let walk = library_title_walk("Fathomline (2021) tvdb://366972").expect("title walk");
 
@@ -4753,7 +5073,7 @@ mod tests {
         assert_eq!(walk.tvdb_id.as_deref(), Some("366972"));
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn ignored_library_dir_name_skips_mangled_short_names() {
         for name in ["D061DC~9", "ABC123~1", "abcdef~12"] {
             assert!(
@@ -4770,7 +5090,7 @@ mod tests {
         }
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn list_child_directories_skips_library_junk_directories() {
         let dir = tempfile::tempdir().expect("tempdir");
         tokio::fs::create_dir_all(dir.path().join("Show A"))
@@ -4802,7 +5122,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn list_movie_top_level_entries_skips_junk_entries() {
         let dir = tempfile::tempdir().expect("tempdir");
         write_discovery_fixture(dir.path(), "Movie A/Movie.A.2024.mkv");
@@ -4846,7 +5166,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn stream_movie_top_level_entries_batched_skips_extra_suffix_files() {
         let dir = tempfile::tempdir().expect("tempdir");
         write_discovery_fixture(dir.path(), "Movie A/Movie.A.2024.mkv");
@@ -4884,7 +5204,7 @@ mod tests {
         );
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn should_skip_movie_library_subpath_allows_sample_leaf_files() {
         let root = Path::new("/library");
         let path = Path::new("/library/Movie Title/Sample.2024.BluRay.mkv");
@@ -4892,7 +5212,7 @@ mod tests {
         assert!(!should_skip_movie_library_subpath(root, path, false));
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn movie_feature_media_eligibility_preserves_samples_and_extras_as_leftovers() {
         let folder = Path::new("/library/Movie Title");
         for relative in ["movie.mkv", "Short.Film.2024.MP4", "alternate.2160p.iso"] {
@@ -4924,7 +5244,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn movie_feature_media_eligibility_keeps_non_utf8_movie_identity() {
         use std::ffi::OsStr;
         use std::os::unix::ffi::OsStrExt;
@@ -4939,7 +5259,7 @@ mod tests {
         ));
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn should_skip_movie_library_subpath_skips_extra_suffix_leaf_files() {
         let root = Path::new("/library");
 
@@ -4961,7 +5281,7 @@ mod tests {
         }
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn should_skip_movie_library_subpath_skips_sonarr_radarr_extra_subdirectories() {
         let root = Path::new("/library");
 
@@ -4998,7 +5318,7 @@ mod tests {
         }
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn should_skip_episodic_library_subpath_skips_sonarr_radarr_extra_subdirectories() {
         let root = Path::new("/library/Anime Show");
 
@@ -5019,7 +5339,7 @@ mod tests {
         }
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn should_skip_media_library_subpath_allows_root_named_extras() {
         let root = Path::new("/library/Extras");
 
@@ -5040,7 +5360,7 @@ mod tests {
         ));
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn should_skip_episodic_library_subpath_allows_sample_leaf_files() {
         let root = Path::new("/library/Anime Show");
         let path = Path::new("/library/Anime Show/Sample.2024.BluRay.mkv");
@@ -5048,7 +5368,7 @@ mod tests {
         assert!(!should_skip_episodic_library_subpath(root, path, false));
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn should_skip_episodic_library_subpath_skips_extra_suffix_leaf_files() {
         let root = Path::new("/library/Anime Show");
         let path = Path::new("/library/Anime Show/Episode.S01E01-trailer.mkv");
@@ -5056,7 +5376,7 @@ mod tests {
         assert!(should_skip_episodic_library_subpath(root, path, false));
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn should_skip_library_subpath_for_trickplay_directories() {
         let root = Path::new("/library");
         let path = Path::new("/library/Show Name/Show.Name.S01E01.trickplay");
@@ -5064,7 +5384,7 @@ mod tests {
         assert!(should_skip_library_subpath(root, path, true));
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn should_skip_arr_special_and_recycle_directories() {
         for path in [
             Path::new("/library/$RECYCLE.BIN"),
@@ -5102,7 +5422,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn should_not_skip_non_utf8_top_level_entries() {
         use std::ffi::OsStr;
         use std::os::unix::ffi::OsStrExt;
@@ -5111,10 +5431,12 @@ mod tests {
         assert!(!should_skip_library_top_level_entry(path, false));
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn derive_movie_probe_path_ignores_stale_folder_path_from_other_root() {
         let root = Path::new("/Volumes/Media/Movies");
         let title = Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".into(),
             name: "Existing Movie".into(),
             facet: MediaFacet::Movie,
@@ -5237,7 +5559,7 @@ mod tests {
 
     const SHOW_NFO_111: &str = "<tvshow><title>Show Beta</title><tvdbid>111</tvdbid></tvshow>";
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn boundary_walk_show_with_seasons_results_and_probes() {
         let root = tempfile::tempdir().unwrap();
         let root = std::fs::canonicalize(root.path()).unwrap();
@@ -5266,7 +5588,7 @@ mod tests {
         assert_eq!(verified, ([0, 0, 1, 0, 0], [0, 0, 1, 0, 0]));
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn boundary_walk_show_sidecars_results_and_probes() {
         let root = tempfile::tempdir().unwrap();
         let root = std::fs::canonicalize(root.path()).unwrap();
@@ -5287,7 +5609,9 @@ mod tests {
         let discovered = (probes_for(&beta), probes_for(&gamma));
         let before = (probes_for(&beta), probes_for(&gamma));
         let conflict = Err(
-            crate::error_reasons::library::MEDIA_IDENTITY_CONFLICTS_PROPOSED_TITLE_FOLDER.into(),
+            crate::LibraryReason::MediaIdentityConflictsProposedTitleFolder
+                .code()
+                .into(),
         );
         for (folder, name, id, expected) in [
             (&beta, "Show Beta", "111", Ok(())),
@@ -5329,7 +5653,7 @@ mod tests {
         crate::import::archive_extraction::noted_pass_workspace_folders_for_test(root)
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn a_boundary_walk_notes_a_folder_holding_a_pass_workspace_and_returns_the_same_rows() {
         let mut outcomes = Vec::new();
         let mut workspace_library = None;
@@ -5364,7 +5688,7 @@ mod tests {
         }
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "4", test)]
     fn a_probe_signature_notes_a_folder_holding_a_pass_workspace_and_stays_the_same() {
         let (_dir, root, title) = movie_library_with_hidden(None);
         let without = compute_library_probe_signature_blocking(title.clone()).unwrap();
@@ -5387,7 +5711,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn boundary_walk_movie_nfo_results_and_probes() {
         let root = tempfile::tempdir().unwrap();
         let root = std::fs::canonicalize(root.path()).unwrap();
@@ -5444,7 +5768,7 @@ mod tests {
         assert_eq!(verified, ([4, 0, 0, 0, 0], [2, 0, 0, 0, 0]));
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn boundary_walk_nested_child_title_still_refuses() {
         let root = tempfile::tempdir().unwrap();
         let root = std::fs::canonicalize(root.path()).unwrap();
@@ -5472,12 +5796,16 @@ mod tests {
                 &[]
             )
             .await,
-            Err(crate::error_reasons::library::DESTINATION_FOLDER_CONTAINS_INDEPENDENT_UNRESOLVED_TITLE_BOUNDARY.into())
+            Err(
+                crate::LibraryReason::DestinationFolderContainsIndependentUnresolvedTitleBoundary
+                    .code()
+                    .into()
+            )
         );
     }
 
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn boundary_evidence_sidecar_added_changed_removed_invalidates() {
         let root = tempfile::tempdir().unwrap();
         let root = std::fs::canonicalize(root.path()).unwrap();
@@ -5536,7 +5864,7 @@ mod tests {
     /// A title folder that is itself a link is refused by any check of it
     /// but the scan that converts it.
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn scan_verify_refuses_a_title_folder_that_is_itself_a_link() {
         let root = tempfile::tempdir().unwrap();
         let root = std::fs::canonicalize(root.path()).unwrap();
@@ -5548,7 +5876,11 @@ mod tests {
 
         assert_eq!(
             scan_verify_outcome(&link, "Film Kappa", MediaFacet::Movie, &[]).await,
-            Err(crate::error_reasons::library::LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING.into())
+            Err(
+                crate::LibraryReason::LinkedFolderRequiresExplicitOwnershipResolutionBeforeScanning
+                    .code()
+                    .into()
+            )
         );
         assert_eq!(
             linked_adoption::adopting(
@@ -5567,7 +5899,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn boundary_walk_symlinks_results() {
         let root = tempfile::tempdir().unwrap();
         let root = std::fs::canonicalize(root.path()).unwrap();
@@ -5627,7 +5959,11 @@ mod tests {
                 &[]
             )
             .await,
-            Err(crate::error_reasons::library::LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING.into())
+            Err(
+                crate::LibraryReason::LinkedFolderRequiresExplicitOwnershipResolutionBeforeScanning
+                    .code()
+                    .into()
+            )
         );
         assert_eq!(
             linked_adoption::adopting(
@@ -5666,7 +6002,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn boundary_walk_linked_files_are_media_evidence_with_probes() {
         let root = tempfile::tempdir().unwrap();
         let root = std::fs::canonicalize(root.path()).unwrap();
@@ -5742,7 +6078,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn boundary_walk_finishes_a_linked_folder_conversion_cut_short() {
         let root = tempfile::tempdir().unwrap();
         let root = std::fs::canonicalize(root.path()).unwrap();
@@ -5802,7 +6138,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "4", tokio::test)]
     async fn boundary_walk_case_variant_sidecar_follows_the_filesystem() {
         let root = tempfile::tempdir().unwrap();
         let root = std::fs::canonicalize(root.path()).unwrap();
@@ -5819,7 +6155,8 @@ mod tests {
             scan_verify_outcome(&kappa, "Show Kappa", MediaFacet::Series, &[("tvdb", "999")]).await,
             if resolves {
                 Err(
-                    crate::error_reasons::library::MEDIA_IDENTITY_CONFLICTS_PROPOSED_TITLE_FOLDER
+                    crate::LibraryReason::MediaIdentityConflictsProposedTitleFolder
+                        .code()
                         .into(),
                 )
             } else {

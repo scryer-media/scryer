@@ -1,0 +1,17 @@
+# A series' episodes, to assign to disc titles. Variables: {"id": "..."}
+query OpticalTitleEpisodes($id: ID!) {
+  title(id: $id) {
+    id
+    name
+    facet
+    collections {
+      episodes {
+        id
+        seasonNumber
+        episodeNumber
+        title
+        durationSeconds
+      }
+    }
+  }
+}

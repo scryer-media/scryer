@@ -128,6 +128,8 @@ impl AppUseCase {
                         "personalized_discovery_enabled": general.personalized_discovery_enabled,
                         "srrdb_filename_recovery_enabled": general.srrdb_filename_recovery_enabled,
                         "thediscdb_lookup_enabled": general.thediscdb_lookup_enabled,
+                        "adult_content_allowed": general.adult_content_allowed,
+                        "local_network_announce_enabled": general.local_network_announce_enabled,
                         "keep_history_forever": general.keep_history_forever,
                         "history_retention_days": general.history_retention_days,
                         "image_cache_max_size_mb": general.image_cache_max_size_mb,
@@ -153,6 +155,8 @@ impl AppUseCase {
                         "walk_intensity": format!("{:?}", acquisition.walk_intensity).to_ascii_lowercase(),
                         "long_tail_backfill_max_scopes_per_cycle": acquisition.long_tail_backfill_max_scopes_per_cycle,
                         "long_tail_reconverge_days": acquisition.long_tail_reconverge_days,
+                        "stalled_torrent_recovery_enabled": acquisition.stalled_torrent_recovery_enabled,
+                        "stalled_torrent_timeout_hours": acquisition.stalled_torrent_timeout_hours,
                     }),
                 );
             }
@@ -178,6 +182,13 @@ impl AppUseCase {
                         "sync_threshold_series": subtitles.sync_threshold_series,
                         "sync_threshold_movie": subtitles.sync_threshold_movie,
                         "sync_max_offset_seconds": subtitles.sync_max_offset_seconds,
+                        "count_embedded_image_subtitles": subtitles.count_embedded_image_subtitles,
+                        "upgrade_enabled": subtitles.upgrade_enabled,
+                        "upgrade_window_days": subtitles.upgrade_window_days,
+                        "clean_downloaded_subtitles": subtitles.clean_downloaded_subtitles,
+                        "ocr_enabled": subtitles.ocr_enabled,
+                        "ocr_backlog_time": subtitles.ocr_backlog_time,
+                        "ocr_backlog_hours": subtitles.ocr_backlog_hours,
                     }),
                 );
             }
@@ -358,7 +369,7 @@ fn filesystem_type(path: &std::path::Path) -> Option<String> {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 // disk-guard: the report names the filesystem type, which the owner does not
 // report.
 #[allow(clippy::disallowed_methods)]
@@ -376,7 +387,7 @@ fn filesystem_type(path: &std::path::Path) -> Option<String> {
     Some(linux_filesystem_name(magic))
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 fn linux_filesystem_name(magic: u64) -> String {
     match magic {
         0xEF53 => "ext4",
@@ -390,6 +401,7 @@ fn linux_filesystem_name(magic: u64) -> String {
         0xFE53_4D42 => "smb2",
         0x517B => "smb",
         0x6573_5546 => "fuse",
+        0x5DCA_2DF5 => "sdcardfs",
         0x4D44 => "vfat",
         0x5346_544E => "ntfs",
         0x2011_BAB0 => "exfat",
@@ -402,7 +414,7 @@ fn linux_filesystem_name(magic: u64) -> String {
     .to_string()
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+#[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "android")))]
 fn filesystem_type(_path: &std::path::Path) -> Option<String> {
     None
 }

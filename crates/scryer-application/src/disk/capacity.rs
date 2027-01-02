@@ -93,22 +93,19 @@ const OTHER_PATHS_MAX: usize = 256;
 
 /// Reasons a reading is not a figure. Stable API: rule inputs carry them.
 pub mod reason {
-    /// No sample of this root has been taken since startup.
-    pub const STORAGE_NOT_SAMPLED: &str = "storage_not_sampled";
-    /// The newest sample is older than [`super::storage_sample_max_age`].
-    pub const STORAGE_SAMPLE_STALE: &str = "storage_sample_stale";
-    /// The newest sample could not read the filesystem: it failed, timed
-    /// out, or reported figures that cannot be right (a zero total, or more
-    /// available than total). The same code lifecycle storage facts use.
-    pub const STORAGE_CAPACITY_UNAVAILABLE: &str = "storage_capacity_unavailable";
-
-    // Read by the distinctness test and by the lifecycle switch.
-    #[cfg_attr(not(test), allow(dead_code))]
-    pub const ALL: &[&str] = &[
-        STORAGE_NOT_SAMPLED,
-        STORAGE_SAMPLE_STALE,
-        STORAGE_CAPACITY_UNAVAILABLE,
-    ];
+    crate::reason_codes! {
+        /// Why a capacity reading is not a figure.
+        pub enum CapacityReason {
+            /// No sample of this root has been taken since startup.
+            NotSampled => "storage_not_sampled",
+            /// The newest sample is older than [`super::storage_sample_max_age`].
+            SampleStale => "storage_sample_stale",
+            /// The newest sample could not read the filesystem: it failed, timed
+            /// out, or reported figures that cannot be right (a zero total, or more
+            /// available than total). The same code lifecycle storage facts use.
+            CapacityUnavailable => "storage_capacity_unavailable",
+        }
+    }
 }
 
 /// The disk seam: the capacity call itself. Tests replace it.
@@ -124,8 +121,19 @@ impl CapacityDisk for SystemDisk {
     // free-space call; it bounds, shares and caches it.
     #[allow(clippy::disallowed_methods)]
     fn probe(&self, path: &Path) -> io::Result<CapacityProbeReading> {
-        scryer_disk::capacity::probe(path)
+        super::Disk::process().capacity_probe(path)
     }
+}
+
+/// Bytes available and in total on the volume `path` lies on, taken through
+/// the process's capacity owner, which bounds, shares and caches the call;
+/// `None` when the volume cannot be inspected. For a screen that shows the
+/// figures of a folder that is not a library root. Blocks on the disk call:
+/// call it only from a blocking thread.
+pub fn folder_space_blocking(path: &Path) -> Option<(i64, i64)> {
+    let space = StorageCapacity::process().refresh_blocking(path).ok()?;
+    let (available, total) = capacity_values(space)?;
+    Some((available, total))
 }
 
 /// Bytes free on `path`'s volume from the process sampler's newest current
@@ -154,11 +162,11 @@ pub enum StorageCapacityReading {
 
 impl StorageCapacityReading {
     /// The [`reason`] code for a reading that is not a figure.
-    pub fn unknown_reason(self) -> Option<&'static str> {
+    pub fn unknown_reason(self) -> Option<reason::CapacityReason> {
         match self {
-            Self::NotSampled => Some(reason::STORAGE_NOT_SAMPLED),
-            Self::Stale { .. } => Some(reason::STORAGE_SAMPLE_STALE),
-            Self::Unreachable { .. } => Some(reason::STORAGE_CAPACITY_UNAVAILABLE),
+            Self::NotSampled => Some(reason::CapacityReason::NotSampled),
+            Self::Stale { .. } => Some(reason::CapacityReason::SampleStale),
+            Self::Unreachable { .. } => Some(reason::CapacityReason::CapacityUnavailable),
             Self::Known { .. } => None,
         }
     }
@@ -812,7 +820,7 @@ pub async fn start_storage_capacity_sampler(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod tests {
     #[test]
     fn only_a_current_sample_gives_available_bytes() {
@@ -947,7 +955,7 @@ mod tests {
     #[test]
     fn reason_codes_are_distinct_and_listed() {
         let mut seen = std::collections::HashSet::new();
-        for code in reason::ALL {
+        for code in reason::CapacityReason::CODES {
             assert!(seen.insert(*code), "{code} repeated");
         }
         for reading in [
@@ -955,7 +963,7 @@ mod tests {
             StorageCapacityReading::Stale { sampled_at: at(0) },
             StorageCapacityReading::Unreachable { sampled_at: at(0) },
         ] {
-            assert!(reason::ALL.contains(&reading.unknown_reason().unwrap()));
+            assert!(reason::CapacityReason::ALL.contains(&reading.unknown_reason().unwrap()));
         }
     }
 
@@ -1065,7 +1073,7 @@ mod tests {
             );
             assert_eq!(
                 reading.unknown_reason(),
-                Some(reason::STORAGE_CAPACITY_UNAVAILABLE)
+                Some(reason::CapacityReason::CapacityUnavailable)
             );
         }
         let error = capacity

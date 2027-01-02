@@ -23,9 +23,7 @@ use scryer_rules::request::{RequestRuleDecision, RequestVote};
 use scryer_rules::request_actions::{RequestActionHead, RequestHeadValue};
 
 use crate::request_rules::arbitration::{
-    ALL_FALLBACKS, FALLBACK_ERROR, FALLBACK_HELD, FALLBACK_LIBRARY_PERMISSION,
-    FALLBACK_NO_RULE_MATCHED, FALLBACK_RULE_MANUAL, FALLBACK_SHAPING_CONFLICT,
-    FALLBACK_SHAPING_INVALID, LIBRARY_PERMISSION_DECIDER, ScopedError, ScopedVote, arbitrate,
+    LIBRARY_PERMISSION_DECIDER, RequestFallback, ScopedError, ScopedVote, arbitrate,
 };
 use crate::request_rules::{
     RequestRuleDraft, RequestRulePreviewRequest, RequestRulePreviewSource, RequestRuleSample,
@@ -142,7 +140,7 @@ fn arbitration_follows_deny_then_manual_then_approve() {
         errors: Vec<ScopedError>,
         permission: bool,
         outcome: RequestDecisionOutcome,
-        fallback: Option<&'static str>,
+        fallback: Option<RequestFallback>,
         deciders: Vec<&'static str>,
     }
 
@@ -180,7 +178,7 @@ fn arbitration_follows_deny_then_manual_then_approve() {
             errors: Vec::new(),
             permission: true,
             outcome: RequestDecisionOutcome::ManualReview,
-            fallback: Some(FALLBACK_RULE_MANUAL),
+            fallback: Some(RequestFallback::RuleManual),
             deciders: vec!["m"],
         },
         Case {
@@ -192,7 +190,7 @@ fn arbitration_follows_deny_then_manual_then_approve() {
             errors: Vec::new(),
             permission: true,
             outcome: RequestDecisionOutcome::ManualReview,
-            fallback: Some(FALLBACK_HELD),
+            fallback: Some(RequestFallback::Held),
             deciders: vec!["h"],
         },
         Case {
@@ -201,7 +199,7 @@ fn arbitration_follows_deny_then_manual_then_approve() {
             errors: vec![error("e")],
             permission: true,
             outcome: RequestDecisionOutcome::ManualReview,
-            fallback: Some(FALLBACK_ERROR),
+            fallback: Some(RequestFallback::Error),
             deciders: vec!["e"],
         },
         Case {
@@ -222,7 +220,7 @@ fn arbitration_follows_deny_then_manual_then_approve() {
             errors: Vec::new(),
             permission: true,
             outcome: RequestDecisionOutcome::AutoApprove,
-            fallback: Some(FALLBACK_LIBRARY_PERMISSION),
+            fallback: Some(RequestFallback::LibraryPermission),
             deciders: vec![LIBRARY_PERMISSION_DECIDER],
         },
         Case {
@@ -231,7 +229,7 @@ fn arbitration_follows_deny_then_manual_then_approve() {
             errors: Vec::new(),
             permission: false,
             outcome: RequestDecisionOutcome::ManualReview,
-            fallback: Some(FALLBACK_NO_RULE_MATCHED),
+            fallback: Some(RequestFallback::NoRuleMatched),
             deciders: Vec::new(),
         },
         Case {
@@ -249,7 +247,7 @@ fn arbitration_follows_deny_then_manual_then_approve() {
             errors: Vec::new(),
             permission: true,
             outcome: RequestDecisionOutcome::ManualReview,
-            fallback: Some(FALLBACK_RULE_MANUAL),
+            fallback: Some(RequestFallback::RuleManual),
             deciders: vec!["m"],
         },
         Case {
@@ -258,7 +256,7 @@ fn arbitration_follows_deny_then_manual_then_approve() {
             errors: vec![error("e")],
             permission: true,
             outcome: RequestDecisionOutcome::ManualReview,
-            fallback: Some(FALLBACK_ERROR),
+            fallback: Some(RequestFallback::Error),
             deciders: vec!["e"],
         },
     ];
@@ -304,8 +302,8 @@ fn tags_are_collected_from_every_rule_that_ran_in_first_appearance_order() {
 
 #[test]
 fn fallback_codes_are_distinct() {
-    let unique: std::collections::BTreeSet<&str> = ALL_FALLBACKS.into_iter().collect();
-    assert_eq!(unique.len(), ALL_FALLBACKS.len());
+    let unique: std::collections::BTreeSet<&str> = RequestFallback::CODES.iter().copied().collect();
+    assert_eq!(unique.len(), RequestFallback::CODES.len());
 }
 
 #[test]
@@ -367,7 +365,10 @@ fn rules_that_disagree_on_a_shaping_value_need_a_person() {
         arbitration.policy_outcome,
         RequestDecisionOutcome::ManualReview
     );
-    assert_eq!(arbitration.fallback_reason, Some(FALLBACK_SHAPING_CONFLICT));
+    assert_eq!(
+        arbitration.fallback_reason,
+        Some(RequestFallback::ShapingConflict)
+    );
     assert_eq!(arbitration.deciding_rule_set_ids, vec!["a", "b"]);
     assert_eq!(arbitration.shaping.conflicts.len(), 1);
     assert_eq!(
@@ -430,7 +431,7 @@ fn a_held_rule_contributes_no_shaping() {
         held,
     ];
     let arbitration = arbitrate(&votes, &[], false);
-    assert_eq!(arbitration.fallback_reason, Some(FALLBACK_HELD));
+    assert_eq!(arbitration.fallback_reason, Some(RequestFallback::Held));
     assert!(arbitration.shaping.conflicts.is_empty());
     assert_eq!(
         arbitration
@@ -463,7 +464,10 @@ fn an_invalid_shaping_value_turns_an_approval_into_manual_review() {
         arbitration.policy_outcome,
         RequestDecisionOutcome::ManualReview
     );
-    assert_eq!(arbitration.fallback_reason, Some(FALLBACK_SHAPING_INVALID));
+    assert_eq!(
+        arbitration.fallback_reason,
+        Some(RequestFallback::ShapingInvalid)
+    );
     assert_eq!(arbitration.deciding_rule_set_ids, vec!["a"]);
     assert_eq!(arbitration.shaping.invalid.len(), 1);
     assert!(
@@ -816,17 +820,13 @@ async fn deleting_a_rule_set_keeps_the_decisions_it_made() {
 #[tokio::test]
 async fn previewing_lists_every_app_permission_the_requester_holds() {
     let harness = bootstrap_media_request_app();
-    harness
-        .app
-        .services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(
-            &harness.user.id,
-            scryer_domain::AppPermissionMask::MANAGE_LISTS,
-        )
-        .await
-        .expect("grant the requester one app permission");
+    set_test_app_permissions(
+        &harness.app,
+        &harness.user.id,
+        scryer_domain::AppPermissionMask::MANAGE_LISTS,
+    )
+    .await
+    .expect("grant the requester one app permission");
     harness.users.store.lock().await.push(harness.user.clone());
     let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
 
@@ -1067,12 +1067,8 @@ async fn an_enforced_approval_creates_the_title_with_the_policy_tags_and_a_dorma
     let titles = harness.titles.store.lock().await;
     assert_eq!(titles.len(), 1, "the enforced approval created the title");
     let title = &titles[0];
-    assert!(
-        title.tags.iter().any(|tag| tag == "auto-approved"),
-        "policy tags land on the title as plain labels: {:?}",
-        title.tags
-    );
-    assert!(title.tags.iter().any(|tag| tag.starts_with("scryer:")));
+    assert_eq!(title.tags, vec!["auto-approved"]);
+    assert_eq!(title.options.quality_profile_id.as_deref(), Some("1080p"));
     let title_id = title.id.clone();
     drop(titles);
 
@@ -1211,7 +1207,10 @@ async fn a_held_rule_never_approves() {
         traces[0].policy_outcome,
         RequestDecisionOutcome::ManualReview
     );
-    assert_eq!(traces[0].fallback_reason.as_deref(), Some(FALLBACK_HELD));
+    assert_eq!(
+        traces[0].fallback_reason.as_deref(),
+        Some(RequestFallback::Held.code())
+    );
     let votes: serde_json::Value =
         serde_json::from_str(&traces[0].votes_json).expect("votes are JSON");
     assert_eq!(votes[0]["vote"], "manual");
@@ -1733,7 +1732,7 @@ async fn the_auto_approve_permission_approves_a_real_request_and_says_so() {
     assert_eq!(preflight.outcome, RequestDecisionOutcome::AutoApprove);
     assert_eq!(
         preflight.fallback_reason.as_deref(),
-        Some(FALLBACK_LIBRARY_PERMISSION)
+        Some(RequestFallback::LibraryPermission.code())
     );
 
     let request_id = submit_as(&harness, &requester, &library_id, 9960).await;
@@ -2651,7 +2650,7 @@ async fn preflight_and_submit_see_the_same_audio_facts() {
     );
     assert_eq!(
         inherit_preview.fallback_reason.as_deref(),
-        Some(FALLBACK_RULE_MANUAL)
+        Some(RequestFallback::RuleManual.code())
     );
 
     harness
@@ -3018,11 +3017,11 @@ async fn the_builder_model_round_trips_and_is_bounded() {
     for (bad, code) in [
         (
             serde_json::json!(["not", "an", "object"]),
-            crate::error_reasons::rules::BUILDER_MODEL_INVALID,
+            crate::RuleReason::BuilderModelInvalid,
         ),
         (
             serde_json::json!({ "family": "lifecycle", "version": 1 }),
-            crate::error_reasons::rules::BUILDER_MODEL_INVALID,
+            crate::RuleReason::BuilderModelInvalid,
         ),
         (
             serde_json::json!({
@@ -3030,7 +3029,7 @@ async fn the_builder_model_round_trips_and_is_bounded() {
                 "version": 1,
                 "blob": "x".repeat(crate::rules::builder_model::MAX_BUILDER_MODEL_BYTES),
             }),
-            crate::error_reasons::rules::BUILDER_MODEL_TOO_LARGE,
+            crate::RuleReason::BuilderModelTooLarge,
         ),
     ] {
         let refusal = harness
@@ -3038,7 +3037,12 @@ async fn the_builder_model_round_trips_and_is_bounded() {
             .update_request_rule_source(&harness.manager, &id, DENY_EVERYTHING, Some(Some(bad)))
             .await
             .expect_err("refused");
-        assert_eq!(refusal.validation_reason(), Some(code));
+        assert_eq!(
+            refusal
+                .validation_reason()
+                .and_then(crate::RuleReason::parse),
+            Some(code)
+        );
     }
 
     // Null clears it.
@@ -3145,7 +3149,7 @@ async fn an_episode_monitor_type_on_a_movie_request_goes_to_manual_review() {
     let decisions = harness.request_rule_decisions.recorded().await;
     assert_eq!(
         decisions[0].fallback_reason.as_deref(),
-        Some(FALLBACK_SHAPING_INVALID)
+        Some(RequestFallback::ShapingInvalid.code())
     );
     let shaping: crate::request_rules::ArbitratedShaping =
         serde_json::from_str(decisions[0].shaping_json.as_deref().expect("stored"))
@@ -3247,7 +3251,7 @@ async fn an_ambiguous_quality_profile_name_is_refused_at_save_and_held_at_run_ti
     let decisions = harness.request_rule_decisions.recorded().await;
     assert_eq!(
         decisions[0].fallback_reason.as_deref(),
-        Some(FALLBACK_SHAPING_INVALID)
+        Some(RequestFallback::ShapingInvalid.code())
     );
 }
 
@@ -3381,7 +3385,7 @@ async fn an_automatic_approval_applies_the_shaped_monitor_and_audio_languages() 
     assert!(!title.monitored);
     assert!(
         title
-            .tags
+            .legacy_tag_bag()
             .iter()
             .any(|tag| tag == "scryer:monitor-type:unmonitored"),
         "{:?}",
@@ -3435,14 +3439,11 @@ async fn an_automatic_approval_applies_the_shaped_monitor_and_audio_languages() 
 /// condition refuses with its own reason, and the sentence names the tag.
 #[test]
 fn an_approver_tag_list_is_checked_like_a_rule_tag() {
-    use crate::error_reasons::request_rules::{
-        TAG_CONTAINS_UNSUPPORTED_CHARACTER, TAG_LIMIT_EXCEEDED, TAG_REQUIRED, TAG_TOO_LONG,
-        TAG_USES_RESERVED_PREFIX,
-    };
+    use crate::RequestRuleReason;
     use crate::request_rules::validate_tag_list;
     use scryer_rules::policy::{MAX_TAG_LEN, MAX_TAGS, RESERVED_TAG_PREFIX};
 
-    fn refusal(tags: &[&str]) -> (&'static str, String) {
+    fn refusal(tags: &[&str]) -> (RequestRuleReason, String) {
         let error = validate_tag_list(tags.iter().map(|tag| tag.to_string()).collect())
             .expect_err("refused");
         match error {
@@ -3454,7 +3455,10 @@ fn an_approver_tag_list_is_checked_like_a_rule_tag() {
             } => {
                 assert!(facts.is_empty(), "{tags:?}");
                 assert!(diagnostics.is_empty(), "{tags:?}");
-                (reason, message)
+                (
+                    RequestRuleReason::parse(reason).expect("a request rule reason"),
+                    message,
+                )
             }
             other => panic!("{tags:?}: {other:?}"),
         }
@@ -3487,7 +3491,7 @@ fn an_approver_tag_list_is_checked_like_a_rule_tag() {
     assert_eq!(
         refusal(&too_many),
         (
-            TAG_LIMIT_EXCEEDED,
+            RequestRuleReason::TagLimitExceeded,
             format!(
                 "a request may carry at most {MAX_TAGS} tags, {} were supplied",
                 MAX_TAGS + 1
@@ -3497,14 +3501,17 @@ fn an_approver_tag_list_is_checked_like_a_rule_tag() {
     for empty in ["", "   ", "\t"] {
         assert_eq!(
             refusal(&["ok", empty]),
-            (TAG_REQUIRED, "tag must not be empty".to_string()),
+            (
+                RequestRuleReason::TagRequired,
+                "tag must not be empty".to_string()
+            ),
             "{empty:?}"
         );
     }
     assert_eq!(
         refusal(&[too_long.as_str()]),
         (
-            TAG_TOO_LONG,
+            RequestRuleReason::TagTooLong,
             format!(
                 "tag is {} characters, at most {MAX_TAG_LEN} are allowed",
                 MAX_TAG_LEN + 1
@@ -3514,7 +3521,7 @@ fn an_approver_tag_list_is_checked_like_a_rule_tag() {
     assert_eq!(
         refusal(&[wide.as_str()]),
         (
-            TAG_TOO_LONG,
+            RequestRuleReason::TagTooLong,
             format!(
                 "tag is {} characters, at most {MAX_TAG_LEN} are allowed",
                 wide.len()
@@ -3524,7 +3531,7 @@ fn an_approver_tag_list_is_checked_like_a_rule_tag() {
     assert_eq!(
         refusal(&[reserved.as_str()]),
         (
-            TAG_USES_RESERVED_PREFIX,
+            RequestRuleReason::TagUsesReservedPrefix,
             format!("tag '{reserved}' uses the reserved '{RESERVED_TAG_PREFIX}' prefix")
         )
     );
@@ -3537,7 +3544,7 @@ fn an_approver_tag_list_is_checked_like_a_rule_tag() {
         assert_eq!(
             refusal(&[tag]),
             (
-                TAG_CONTAINS_UNSUPPORTED_CHARACTER,
+                RequestRuleReason::TagContainsUnsupportedCharacter,
                 format!(
                     "tag '{tag}' contains unsupported character '{bad}'; use letters, digits, \
                      '.', '_', '-', or spaces"
@@ -3585,26 +3592,23 @@ approve if {
         ..Default::default()
     };
     harness.users.store.lock().await.push(owner.clone());
-    harness
-        .libraries
-        .set_app_permission_mask_for_user(&owner.id, AppPermissionMask::MANAGE_LISTS)
+    set_test_app_permissions(&harness.app, &owner.id, AppPermissionMask::MANAGE_LISTS)
         .await
         .unwrap();
-    harness
-        .libraries
-        .set_grants_for_user(
-            &owner.id,
-            vec![scryer_domain::LibraryGrant {
-                user_id: owner.id.clone(),
-                library_id: library_id.clone(),
-                permissions: scryer_domain::LibraryPermissionMask::from_permissions([
-                    scryer_domain::LibraryPermission::View,
-                    scryer_domain::LibraryPermission::Request,
-                ]),
-            }],
-        )
-        .await
-        .unwrap();
+    set_test_library_grants(
+        &harness.app,
+        &owner.id,
+        vec![scryer_domain::LibraryGrant {
+            user_id: owner.id.clone(),
+            library_id: library_id.clone(),
+            permissions: scryer_domain::LibraryPermissionMask::from_permissions([
+                scryer_domain::LibraryPermission::View,
+                scryer_domain::LibraryPermission::Request,
+            ]),
+        }],
+    )
+    .await
+    .unwrap();
 
     let mut list = crate::lists::test_support::subscription("public-list-one");
     list.owner_user_id = owner.id.clone();
@@ -3627,8 +3631,8 @@ approve if {
     drop(requests);
     assert_eq!(
         harness
-            .libraries
-            .app_permission_reads
+            .users
+            .permission_reads
             .lock()
             .unwrap()
             .get(&owner.id)
@@ -3658,7 +3662,10 @@ fn a_season_list_beside_a_monitor_type_needs_a_person() {
         arbitration.policy_outcome,
         RequestDecisionOutcome::ManualReview
     );
-    assert_eq!(arbitration.fallback_reason, Some(FALLBACK_SHAPING_CONFLICT));
+    assert_eq!(
+        arbitration.fallback_reason,
+        Some(RequestFallback::ShapingConflict)
+    );
     for head in [
         RequestActionHead::SetMonitor,
         RequestActionHead::SetMonitorSeasons,
@@ -3687,7 +3694,10 @@ fn one_rule_setting_both_monitor_heads_needs_a_person() {
         Some(RequestHeadValue::Numbers(vec![1])),
     );
     let arbitration = arbitrate(&[scoped], &[], true);
-    assert_eq!(arbitration.fallback_reason, Some(FALLBACK_SHAPING_CONFLICT));
+    assert_eq!(
+        arbitration.fallback_reason,
+        Some(RequestFallback::ShapingConflict)
+    );
     assert_eq!(arbitration.shaping.conflicts.len(), 2);
     assert!(arbitration.shaping.values.is_empty());
 }
@@ -3709,7 +3719,10 @@ fn two_different_season_lists_need_a_person() {
         ),
     ];
     let arbitration = arbitrate(&votes, &[], true);
-    assert_eq!(arbitration.fallback_reason, Some(FALLBACK_SHAPING_CONFLICT));
+    assert_eq!(
+        arbitration.fallback_reason,
+        Some(RequestFallback::ShapingConflict)
+    );
     assert_eq!(arbitration.shaping.conflicts.len(), 1);
     assert_eq!(
         arbitration.shaping.conflicts[0].head,
@@ -3796,7 +3809,7 @@ async fn an_automatic_approval_monitors_only_the_seasons_a_rule_picked() {
         .expect("title stored");
     assert!(
         title
-            .tags
+            .legacy_tag_bag()
             .iter()
             .any(|tag| tag == "scryer:monitor-type:advanced"),
         "{:?}",
@@ -3844,7 +3857,7 @@ async fn a_season_list_on_a_movie_request_goes_to_manual_review() {
     let decisions = harness.request_rule_decisions.recorded().await;
     assert_eq!(
         decisions[0].fallback_reason.as_deref(),
-        Some(FALLBACK_SHAPING_INVALID)
+        Some(RequestFallback::ShapingInvalid.code())
     );
     let shaping: crate::request_rules::ArbitratedShaping =
         serde_json::from_str(decisions[0].shaping_json.as_deref().expect("stored"))

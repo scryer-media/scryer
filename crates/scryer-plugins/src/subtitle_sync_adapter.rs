@@ -1,21 +1,15 @@
 //! Subtitle-*sync* alignment, on the subtitle component world.
 //!
-//! # Why this file came back
+//! # How alignment reaches the guest
 //!
-//! Alignment was never a `PluginSubtitleCommand`. It rode its own
-//! [`SubtitleSyncPluginProcessRequest`] over the Preview 1 stdin/stdout command
-//! transport, and when that transport was deleted the capability was orphaned:
-//! the loader logged a warning and handed the application `None`, so every
-//! align job degraded to "no sync plugin installed".
-//!
-//! It is restored here without a WIT revision. The
-//! `scryer:subtitle/subtitle-provider@1.0.0` world's `process` payload is
-//! opaque UTF-8 JSON carrying the SDK's command envelope, and the SDK — not the
-//! WIT — owns the operation set. Adding `PluginSubtitleCommand::Sync`, whose
-//! payload is the Preview 1 request type verbatim, was therefore enough: a sync
-//! plugin already ships a `ProviderDescriptor::Subtitle`, so it validates,
-//! classifies and instantiates as the subtitle world exactly like a catalog
-//! provider, and [`process_subtitle_component`] moves the bytes.
+//! The `scryer:subtitle/subtitle-provider` world's `process` payload is opaque
+//! UTF-8 JSON carrying the SDK's command envelope, and the SDK — not the WIT —
+//! owns the operation set. Alignment is one of those operations:
+//! `PluginSubtitleCommand::Sync`, whose payload is a
+//! [`SubtitleSyncPluginProcessRequest`]. A sync plugin ships a
+//! `ProviderDescriptor::Subtitle`, so it validates, classifies and instantiates
+//! as the subtitle world exactly like a catalog provider, and
+//! [`process_subtitle_component`] moves the bytes.
 //!
 //! # Why this is a separate client from `WasmSubtitleClient`
 //!
@@ -25,7 +19,7 @@
 //! and is instantiated once per *job*, because its preopens are derived from
 //! the media file being aligned. Folding them together would mean a spec that
 //! is rebuilt per call for one caller and cached for the other, so they stay
-//! apart — as they were before the teardown.
+//! apart.
 //!
 //! # The filesystem contract
 //!
@@ -49,25 +43,28 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use scryer_application::disk::{Access, Disk, EntryKind, PathReading, Replace, ScratchDir};
-use scryer_application::{AppError, AppResult, SubtitleSyncClient, SubtitleSyncJob};
+use scryer_application::{
+    AppError, AppResult, SubtitleSyncAlignment, SubtitleSyncClient, SubtitleSyncJob,
+    SubtitleSyncRewrite,
+};
 use scryer_plugin_sdk::command::{
     PluginCommand, PluginCommandRequest, PluginCommandResult, PluginSubtitleCommand,
     PluginSubtitleCommandResult,
 };
 use scryer_plugin_sdk::{
-    AudioStreamSelector, PluginResult, SubtitleSyncAlignResponse, SubtitleSyncCommandAlignRequest,
-    SubtitleSyncCommandAlignResponse, SubtitleSyncCommandInputFile,
-    SubtitleSyncCommandOutputSubtitle, SubtitleSyncCommandOutputTarget,
-    SubtitleSyncCommandSubtitleFile, SubtitleSyncPluginOperation, SubtitleSyncPluginProcessRequest,
-    SubtitleSyncPluginResponse, SubtitleSyncRewrittenSubtitle,
+    PluginResult, SubtitleSyncCommandAlignRequest, SubtitleSyncCommandAlignResponse,
+    SubtitleSyncCommandInputFile, SubtitleSyncCommandOutputSubtitle,
+    SubtitleSyncCommandOutputTarget, SubtitleSyncCommandSubtitleFile, SubtitleSyncPluginOperation,
+    SubtitleSyncPluginProcessRequest, SubtitleSyncPluginResponse,
 };
 
 use crate::guest_path::guest_child_path;
+use crate::loader::PluginLoadError;
 use crate::runtime_backing::{PluginInstanceSpec, PluginRuntimeBacking, PreopenSpec};
 use crate::types::PluginDescriptor;
-use crate::wasmtime_host::command_host::CommandHost;
+use crate::wasmtime_host::held_payload::HeldPayloads;
+use crate::wasmtime_host::host_services::HostServices;
 use crate::wasmtime_host::{SubtitleComponentInvocation, process_subtitle_component};
 
 const GUEST_INPUT_ROOT: &str = "/input";
@@ -76,9 +73,8 @@ const GUEST_REFERENCE_ROOT: &str = "/reference";
 const GUEST_OUTPUT_ROOT: &str = "/output";
 const GUEST_SCRATCH_ROOT: &str = "/scratch";
 
-/// Alignment decodes and correlates a whole audio track, so it keeps the
-/// hour-long budget the Preview 1 runner used rather than the 30s budget a
-/// catalog lookup runs under.
+/// Alignment decodes and correlates a whole audio track, so it gets an
+/// hour rather than the 30s budget a catalog lookup runs under.
 const SUBTITLE_SYNC_TIMEOUT: std::time::Duration = std::time::Duration::from_hours(1);
 const MAX_REWRITTEN_SUBTITLE_BYTES: u64 = 16 * 1024 * 1024;
 
@@ -98,17 +94,17 @@ impl WasmSubtitleSyncClient {
     /// Classify the artifact, then build the client.
     ///
     /// Classification happens here rather than at first align for the same
-    /// reason it does in [`crate::subtitle_adapter::WasmSubtitleClient`]: a
-    /// subtitle descriptor looks identical whether the artifact is a stale
-    /// pre-component build or a `scryer:subtitle/subtitle-provider@1.0.0`
-    /// component, so the operator-facing upgrade diagnostic belongs at provider
-    /// construction. An installed Preview 1 subtitle-sync plugin therefore
-    /// reports "rebuild against the component ABI", not a missing-import trap
-    /// an hour into an align job.
-    pub fn new(wasm_bytes: Vec<u8>, descriptor: &PluginDescriptor) -> Result<Self, String> {
+    /// reason it does in [`crate::subtitle_adapter::WasmSubtitleClient`]: a file
+    /// that is not a component is refused when the provider is built, not an
+    /// hour into an align job.
+    pub(crate) fn new(
+        wasm_bytes: impl Into<Arc<Vec<u8>>>,
+        descriptor: &PluginDescriptor,
+    ) -> Result<Self, PluginLoadError> {
+        let wasm_bytes = wasm_bytes.into();
         PluginRuntimeBacking::for_artifact(descriptor, &wasm_bytes)?;
         Ok(Self {
-            wasm_bytes: Arc::new(wasm_bytes),
+            wasm_bytes,
             plugin_id: descriptor.id.clone(),
             plugin_version: descriptor.version.clone(),
             settings: Default::default(),
@@ -126,20 +122,23 @@ impl WasmSubtitleSyncClient {
 
 #[async_trait]
 impl SubtitleSyncClient for WasmSubtitleSyncClient {
-    async fn align_subtitle(&self, job: SubtitleSyncJob) -> AppResult<SubtitleSyncAlignResponse> {
-        let prepared = off_runtime(move || PreparedSubtitleSyncCommand::new(job)).await?;
+    async fn align_subtitle(&self, job: SubtitleSyncJob) -> AppResult<SubtitleSyncAlignment> {
+        let (prepared, request) =
+            off_runtime(move || PreparedSubtitleSyncCommand::new(job)).await?;
         let mut spec = prepared.instance_spec(Arc::clone(&self.wasm_bytes));
         if !self.settings.is_empty() {
-            spec.command_host = spec
-                .command_host
+            spec.host_services = spec
+                .host_services
                 .with_read_only_config(self.settings.clone());
         }
 
         let response = process_subtitle_component(
             &spec,
-            &PluginCommandRequest::new(PluginCommand::Subtitle(PluginSubtitleCommand::Sync(
-                prepared.request.clone(),
+            PluginCommandRequest::new(PluginCommand::Subtitle(PluginSubtitleCommand::Sync(
+                request,
             ))),
+            // Sync exchanges its content through preopened directories.
+            HeldPayloads::default(),
             SubtitleComponentInvocation {
                 plugin_id: &self.plugin_id,
                 plugin_version: &self.plugin_version,
@@ -201,13 +200,13 @@ impl std::fmt::Debug for WasmSubtitleSyncClient {
     }
 }
 
-/// One align job's staged filesystem and the request that names it.
+/// One align job's staged filesystem, prepared together with the request that
+/// names it.
 ///
 /// The temp dirs are fields rather than locals because they must outlive the
 /// invocation: dropping a [`ScratchDir`] deletes the directory, and the
 /// guest reads `/subtitle` and writes `/output` while this is alive.
 struct PreparedSubtitleSyncCommand {
-    request: SubtitleSyncPluginProcessRequest,
     media_root: PathBuf,
     subtitle_dir: ScratchDir,
     reference_dir: Option<ScratchDir>,
@@ -218,7 +217,7 @@ struct PreparedSubtitleSyncCommand {
 }
 
 impl PreparedSubtitleSyncCommand {
-    fn new(job: SubtitleSyncJob) -> AppResult<Self> {
+    fn new(job: SubtitleSyncJob) -> AppResult<(Self, SubtitleSyncPluginProcessRequest)> {
         let input_path = job.input_path;
         let media_root = input_path
             .parent()
@@ -298,16 +297,16 @@ impl PreparedSubtitleSyncCommand {
             subtitle_spans: Vec::new(),
             max_offset_seconds: job.max_offset_seconds,
             sync_options: Some(job.sync_options),
-            selector: Some(AudioStreamSelector::Default),
+            selector: Some(job.audio_selector),
             expected_codec: job.expected_codec,
         };
 
-        Ok(Self {
-            request: SubtitleSyncPluginProcessRequest {
-                operation: SubtitleSyncPluginOperation::Align {
-                    request: Box::new(align),
-                },
+        let request = SubtitleSyncPluginProcessRequest {
+            operation: SubtitleSyncPluginOperation::Align {
+                request: Box::new(align),
             },
+        };
+        let prepared = Self {
             media_root,
             subtitle_dir,
             reference_dir,
@@ -315,12 +314,13 @@ impl PreparedSubtitleSyncCommand {
             scratch_dir,
             guest_output_path,
             host_output_path,
-        })
+        };
+        Ok((prepared, request))
     }
 
     /// The per-job instance spec.
     ///
-    /// `CommandHost::disabled()` is deliberate: a sync plugin has no
+    /// `HostServices::disabled()` is deliberate: a sync plugin has no
     /// configuration, makes no HTTP requests and opens no sockets — it decodes
     /// audio and correlates it against subtitle timings. The
     /// `scryer:host/services@1.0.0` import the component world declares is
@@ -345,7 +345,7 @@ impl PreparedSubtitleSyncCommand {
             preopens,
             timeout: SUBTITLE_SYNC_TIMEOUT,
             memory_max_bytes: None,
-            command_host: CommandHost::disabled(),
+            host_services: HostServices::disabled(),
         }
     }
 
@@ -355,24 +355,23 @@ impl PreparedSubtitleSyncCommand {
     fn align_response_to_port(
         &self,
         response: SubtitleSyncCommandAlignResponse,
-    ) -> AppResult<SubtitleSyncAlignResponse> {
+    ) -> AppResult<SubtitleSyncAlignment> {
         let rewritten_subtitle = if response.applied {
-            let rewritten = response.rewritten_subtitle.as_ref().ok_or_else(|| {
+            let rewritten = response.rewritten_subtitle.ok_or_else(|| {
                 AppError::Repository(
                     "subtitle sync plugin reported applied without rewritten_subtitle".to_string(),
                 )
             })?;
-            validate_rewritten_output_path(rewritten, &self.guest_output_path)?;
-            let bytes = read_guest_output_file(self.output_dir.path(), &self.host_output_path)?;
-            Some(SubtitleSyncRewrittenSubtitle {
-                content_base64: BASE64.encode(bytes),
-                format: rewritten.format.clone(),
+            validate_rewritten_output_path(&rewritten, &self.guest_output_path)?;
+            Some(SubtitleSyncRewrite {
+                content: read_guest_output_file(self.output_dir.path(), &self.host_output_path)?,
+                format: rewritten.format,
             })
         } else {
             None
         };
 
-        Ok(SubtitleSyncAlignResponse {
+        Ok(SubtitleSyncAlignment {
             applied: response.applied,
             offset_ms: response.offset_ms,
             rewritten_subtitle,
@@ -401,7 +400,7 @@ fn scratch_dir(disk: &Disk, role: &str) -> AppResult<ScratchDir> {
 fn guest_file_path(root: &str, host_path: &Path) -> AppResult<String> {
     let file_name = host_path.file_name().ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::PLUGIN_SUBTITLE_SYNC_FILENAME_REQUIRED,
+            crate::error_reasons::PluginHostReason::SubtitleSyncFilenameRequired,
             format!(
                 "subtitle sync path '{}' has no file name",
                 host_path.display()
@@ -443,7 +442,7 @@ fn validate_rewritten_output_path(
     // the guest never wrote.
     if rewritten.path.as_os_str() != std::ffi::OsStr::new(expected_path) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::PLUGIN_SUBTITLE_SYNC_OUTPUT_PATH_MISMATCH,
+            crate::error_reasons::PluginHostReason::SubtitleSyncOutputPathMismatch,
             format!(
                 "subtitle sync plugin returned unexpected rewritten subtitle path '{}'",
                 rewritten.path.display()
@@ -480,7 +479,7 @@ fn read_guest_output_file(output_root: &Path, path: &Path) -> AppResult<Vec<u8>>
     };
     if kind != EntryKind::File {
         return Err(AppError::validation_refused(
-            crate::error_reasons::PLUGIN_SUBTITLE_SYNC_OUTPUT_NOT_FILE,
+            crate::error_reasons::PluginHostReason::SubtitleSyncOutputNotFile,
             format!(
                 "subtitle sync plugin output is not a regular file: {}",
                 path.display()
@@ -489,7 +488,7 @@ fn read_guest_output_file(output_root: &Path, path: &Path) -> AppResult<Vec<u8>>
     }
     if len.unwrap_or_default() > MAX_REWRITTEN_SUBTITLE_BYTES {
         return Err(AppError::validation_refused(
-            crate::error_reasons::PLUGIN_SUBTITLE_SYNC_OUTPUT_TOO_LARGE,
+            crate::error_reasons::PluginHostReason::SubtitleSyncOutputTooLarge,
             format!("subtitle sync plugin output exceeds {MAX_REWRITTEN_SUBTITLE_BYTES} bytes"),
         ));
     }
@@ -505,7 +504,7 @@ fn read_guest_output_file(output_root: &Path, path: &Path) -> AppResult<Vec<u8>>
     let canonical = canonicalize(path)?;
     if !canonical.starts_with(&output_root) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::PLUGIN_SUBTITLE_SYNC_OUTPUT_OUTSIDE_DIRECTORY,
+            crate::error_reasons::PluginHostReason::SubtitleSyncOutputOutsideDirectory,
             format!(
                 "subtitle sync plugin output escapes the output directory: {}",
                 path.display()
@@ -519,6 +518,8 @@ fn read_guest_output_file(output_root: &Path, path: &Path) -> AppResult<Vec<u8>>
 
 #[cfg(test)]
 mod tests {
+    use scryer_plugin_sdk::AudioStreamSelector;
+
     use super::*;
     use scryer_plugin_sdk::SubtitleSyncOptions;
     use scryer_plugin_sdk::host::{PluginConfigGetRequest, PluginHostRequest, PluginHostResponse};
@@ -537,6 +538,7 @@ mod tests {
             sync_options: SubtitleSyncOptions::default(),
             expected_codec: None,
             media_metadata: None,
+            audio_selector: AudioStreamSelector::Default,
         }
     }
 
@@ -562,7 +564,8 @@ mod tests {
 
     #[test]
     fn reads_back_regular_output_file() {
-        let prepared = PreparedSubtitleSyncCommand::new(sample_job()).expect("prepare command");
+        let (prepared, _) =
+            PreparedSubtitleSyncCommand::new(sample_job()).expect("prepare command");
         std::fs::write(&prepared.host_output_path, b"rewritten-subtitle-bytes")
             .expect("stage guest output");
 
@@ -572,10 +575,8 @@ mod tests {
             .expect("port response");
 
         let rewritten = port.rewritten_subtitle.expect("rewritten subtitle present");
-        let decoded = BASE64
-            .decode(rewritten.content_base64)
-            .expect("decode base64");
-        assert_eq!(decoded, b"rewritten-subtitle-bytes");
+        assert_eq!(rewritten.content, b"rewritten-subtitle-bytes");
+        assert_eq!(rewritten.format, "srt");
     }
 
     // A malicious guest can write anything into its writable `/output` preopen,
@@ -584,7 +585,8 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn rejects_symlink_escaping_output_dir() {
-        let prepared = PreparedSubtitleSyncCommand::new(sample_job()).expect("prepare command");
+        let (prepared, _) =
+            PreparedSubtitleSyncCommand::new(sample_job()).expect("prepare command");
 
         // A sensitive host file that lives OUTSIDE the writable output preopen.
         let secret_dir = tempfile::tempdir().expect("secret dir");
@@ -617,7 +619,8 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn rejects_symlink_within_output_dir() {
-        let prepared = PreparedSubtitleSyncCommand::new(sample_job()).expect("prepare command");
+        let (prepared, _) =
+            PreparedSubtitleSyncCommand::new(sample_job()).expect("prepare command");
 
         let real_path = prepared.output_dir.path().join("real.srt");
         std::fs::write(&real_path, b"contained").expect("write contained file");
@@ -639,7 +642,8 @@ mod tests {
     /// detail: five roots, only `/output` and `/scratch` writable.
     #[test]
     fn stages_the_documented_preopen_set() {
-        let prepared = PreparedSubtitleSyncCommand::new(sample_job()).expect("prepare command");
+        let (prepared, _) =
+            PreparedSubtitleSyncCommand::new(sample_job()).expect("prepare command");
         let spec = prepared.instance_spec(Arc::new(Vec::new()));
 
         let mut roots = spec
@@ -659,11 +663,32 @@ mod tests {
         );
     }
 
-    fn align_request(prepared: &PreparedSubtitleSyncCommand) -> &SubtitleSyncCommandAlignRequest {
-        let SubtitleSyncPluginOperation::Align { request } = &prepared.request.operation else {
+    fn align_request(
+        request: &SubtitleSyncPluginProcessRequest,
+    ) -> &SubtitleSyncCommandAlignRequest {
+        let SubtitleSyncPluginOperation::Align { request } = &request.operation else {
             panic!("prepared command is an align request");
         };
         request
+    }
+
+    /// The job's audio track reaches the engine as it was chosen.
+    #[test]
+    fn the_chosen_audio_track_becomes_the_stream_selector() {
+        let (_prepared, request) =
+            PreparedSubtitleSyncCommand::new(sample_job()).expect("prepare command");
+        assert!(matches!(
+            align_request(&request).selector,
+            Some(AudioStreamSelector::Default)
+        ));
+
+        let mut job = sample_job();
+        job.audio_selector = AudioStreamSelector::StreamIndex { index: 3 };
+        let (_prepared, request) = PreparedSubtitleSyncCommand::new(job).expect("prepare command");
+        assert!(matches!(
+            align_request(&request).selector,
+            Some(AudioStreamSelector::StreamIndex { index: 3 })
+        ));
     }
 
     /// Every guest path in the align request is `/`-joined, even when the
@@ -675,8 +700,8 @@ mod tests {
             .join("Synthetic Library")
             .join("synthetic-feature.mkv");
         job.subtitle_file_name = Some("synthetic-track.srt".to_string());
-        let prepared = PreparedSubtitleSyncCommand::new(job).expect("prepare command");
-        let align = align_request(&prepared);
+        let (prepared, request) = PreparedSubtitleSyncCommand::new(job).expect("prepare command");
+        let align = align_request(&request);
 
         let guest_paths = [
             align.input.path.to_str().expect("utf-8 guest path"),
@@ -700,8 +725,8 @@ mod tests {
         let mut job = sample_job();
         job.input_path = PathBuf::from(r"C:\Synthetic Library\synthetic-feature.mkv");
         job.subtitle_file_name = Some(r"C:\Synthetic Library\synthetic-track.srt".to_string());
-        let prepared = PreparedSubtitleSyncCommand::new(job).expect("prepare command");
-        let align = align_request(&prepared);
+        let (_prepared, request) = PreparedSubtitleSyncCommand::new(job).expect("prepare command");
+        let align = align_request(&request);
         assert_eq!(
             align.input.path.to_str(),
             Some("/input/synthetic-feature.mkv")
@@ -716,7 +741,8 @@ mod tests {
     /// host-separated spelling of the same file is refused on every host.
     #[test]
     fn rewritten_path_with_a_host_separator_is_refused() {
-        let prepared = PreparedSubtitleSyncCommand::new(sample_job()).expect("prepare command");
+        let (prepared, _) =
+            PreparedSubtitleSyncCommand::new(sample_job()).expect("prepare command");
         std::fs::write(&prepared.host_output_path, b"rewritten-subtitle-bytes")
             .expect("stage guest output");
 
@@ -726,7 +752,7 @@ mod tests {
             .expect_err("host-separated path is refused");
         assert_eq!(
             error.validation_reason(),
-            Some(crate::error_reasons::PLUGIN_SUBTITLE_SYNC_OUTPUT_PATH_MISMATCH)
+            Some(crate::error_reasons::PluginHostReason::SubtitleSyncOutputPathMismatch.code())
         );
     }
 
@@ -734,7 +760,8 @@ mod tests {
     /// still served and refuses in-band.
     #[test]
     fn offers_no_host_services() {
-        let prepared = PreparedSubtitleSyncCommand::new(sample_job()).expect("prepare command");
+        let (prepared, _) =
+            PreparedSubtitleSyncCommand::new(sample_job()).expect("prepare command");
         let spec = prepared.instance_spec(Arc::new(Vec::new()));
         let request =
             postcard::to_allocvec(&PluginHostRequest::ConfigGet(PluginConfigGetRequest {
@@ -743,8 +770,8 @@ mod tests {
             .expect("encode host request");
 
         let encoded = spec
-            .command_host
-            .call_bytes(&request)
+            .host_services
+            .call_bytes(request)
             .expect("host call is served");
         let response: PluginHostResponse =
             postcard::from_bytes(&encoded).expect("decode host response");

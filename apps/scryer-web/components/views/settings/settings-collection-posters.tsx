@@ -9,6 +9,13 @@ import { ProviderTile } from "@/components/views/lists/provider-tile";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useItemMenu } from "@/components/ui/item-menu";
+import { openMenuEntries } from "@/components/views/series-overview/series-item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import { TableDisclosureButton } from "@/components/ui/table-disclosure-button";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -36,6 +43,7 @@ import {
   overlayErrorMessage,
   overlayPayloadError,
 } from "@/lib/utils/overlay-error-message";
+import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { buildListsPath } from "@/lib/utils/routing";
 
@@ -58,6 +66,9 @@ type PosterList = Pick<
   | "posterLogoSource"
   | "posterCustomLogo"
 >;
+
+const NO_LISTS: readonly PosterList[] = [];
+const posterListId = (list: PosterList) => list.subscriptionId;
 
 type PosterDraft = {
   enabled: boolean;
@@ -384,6 +395,19 @@ export function SettingsCollectionPosters() {
     void reload();
   }, [reload]);
 
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: lists ?? NO_LISTS,
+    recordId: posterListId,
+    contents: (list) => ({
+      name: list.name,
+      entries: openMenuEntries(t, openId === list.subscriptionId, () =>
+        setOpenId(list.subscriptionId),
+      ),
+    }),
+  });
+
   if (lists === null || limits === null) {
     return null;
   }
@@ -410,7 +434,7 @@ export function SettingsCollectionPosters() {
           {t("settings.collectionPosters.empty")}
         </p>
       ) : (
-        <Table id="settings-collection-posters-table">
+        <Table stacked id="settings-collection-posters-table" {...menuGesture}>
           <TableHeader>
             <TableRow>
               <TableHead>{t("settings.collectionPosters.list")}</TableHead>
@@ -436,7 +460,11 @@ export function SettingsCollectionPosters() {
                       "settings-collection-posters-row",
                       list.subscriptionId,
                     )}
-                    className="cursor-pointer"
+                    // An open list has nothing further to offer.
+                    {...(open
+                      ? undefined
+                      : recordMenuItem(list.subscriptionId))}
+                    className={cn("cursor-pointer", !open && RECORD_MENU_CLASS)}
                     onClick={() => setOpenId(open ? null : list.subscriptionId)}
                   >
                     <TableCell>
@@ -461,19 +489,24 @@ export function SettingsCollectionPosters() {
                           }}
                           size="sm"
                         />
-                        <span className="truncate text-[14px] font-semibold text-[var(--scry-ink)]">
+                        <span className="truncate max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere] text-[14px] font-semibold text-[var(--scry-ink)]">
                           {list.name}
                         </span>
                       </div>
                     </TableCell>
-                    <TableCell>
+                    <TableCell
+                      data-label={t("settings.collectionPosters.poster")}
+                    >
                       <Badge tone={list.posterEnabled ? "positive" : "neutral"}>
                         {list.posterEnabled
                           ? t("settings.collectionPosters.on")
                           : t("settings.collectionPosters.off")}
                       </Badge>
                     </TableCell>
-                    <TableCell className="hidden sm:table-cell">
+                    <TableCell
+                      data-label={t("settings.collectionPosters.background")}
+                      className="hidden sm:table-cell"
+                    >
                       <span className="flex items-center gap-2">
                         <span
                           aria-hidden="true"
@@ -485,7 +518,10 @@ export function SettingsCollectionPosters() {
                         </span>
                       </span>
                     </TableCell>
-                    <TableCell className="hidden truncate text-[13px] text-[var(--scry-ink2)] md:table-cell">
+                    <TableCell
+                      data-label={t("settings.collectionPosters.label")}
+                      className="hidden truncate text-[13px] text-[var(--scry-ink2)] md:table-cell"
+                    >
                       {list.posterText ?? list.name}
                     </TableCell>
                   </TableRow>
@@ -506,6 +542,7 @@ export function SettingsCollectionPosters() {
           </TableBody>
         </Table>
       )}
+      {itemMenu.element}
     </Panel>
   );
 }

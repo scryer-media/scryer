@@ -235,6 +235,10 @@ pub enum LocationReasonCode {
     /// A root the plan needs is not mounted; the operation is left interrupted.
     /// Resume once it is back, or abandon.
     RootUnavailable,
+    /// A root of the plan holds a title whose media type this version cannot
+    /// read; the operation is left interrupted. Resume with a version that
+    /// reads it, or abandon.
+    UnreadableTitles,
 }
 
 impl LocationReasonCode {
@@ -251,6 +255,9 @@ impl LocationReasonCode {
             Self::Canceled => "canceled",
             Self::Abandoned => "abandoned",
             Self::RootUnavailable => "root_unavailable",
+            Self::UnreadableTitles => {
+                crate::location::root_scope::RootScopeTitleRefusal::UnreadableTitles.as_str()
+            }
         }
     }
 
@@ -268,6 +275,7 @@ impl LocationReasonCode {
             "canceled" => Some(Self::Canceled),
             "abandoned" => Some(Self::Abandoned),
             "root_unavailable" => Some(Self::RootUnavailable),
+            "root_holds_unreadable_titles" => Some(Self::UnreadableTitles),
             _ => None,
         }
     }
@@ -293,7 +301,8 @@ impl LocationReasonCode {
             | Self::Stranded
             | Self::Canceled
             | Self::Abandoned
-            | Self::RootUnavailable => 1,
+            | Self::RootUnavailable
+            | Self::UnreadableTitles => 1,
         }
     }
 }
@@ -462,7 +471,8 @@ pub struct FileVerificationRecord {
     /// Stored-path string of the destination file.
     pub destination_path: String,
     /// Hashes computed during the copy; absent for same-filesystem renames,
-    /// which need no verification pass (FR-032).
+    /// which need no verification pass (FR-032), and for a copy the file
+    /// server made and the quick check proved.
     pub hashes: Option<StreamedContentHashes>,
     /// Requested vs applied depth and whether the quick floor was a fallback.
     pub depth: AppliedVerificationDepth,
@@ -470,9 +480,10 @@ pub struct FileVerificationRecord {
     pub outcome: FileVerificationOutcome,
     /// Human-readable explanation for a non-verified outcome or a fallback.
     pub detail: Option<String>,
-    /// The destination was already there and the quick check, which keeps no
-    /// hashes, proved it the source's copy. A record written before this was
-    /// kept reads as unset. See [`Self::is_link`].
+    /// The quick check, which keeps no hashes, proved the destination the
+    /// source's copy: it was already there, or the file server made it. A
+    /// record written before this was kept reads as unset. See
+    /// [`Self::is_link`].
     #[serde(default)]
     pub content_matched: bool,
     pub verified_at: DateTime<Utc>,
@@ -718,7 +729,7 @@ pub struct LocationOperation {
     pub completed_at: Option<DateTime<Utc>>,
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
 

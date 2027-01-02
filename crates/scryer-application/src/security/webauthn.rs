@@ -1,15 +1,50 @@
-use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use base64_simd::URL_SAFE_NO_PAD;
 use chrono::{Duration, Utc};
-use serde::{Deserialize, Serialize};
-use uuid::Uuid;
-use webauthn_rs::prelude::{
+use scryer_media_auth::passkey::prelude::{
     DiscoverableAuthentication, DiscoverableKey, Passkey, PasskeyAuthentication,
     PasskeyRegistration, PublicKeyCredential, RegisterPublicKeyCredential,
 };
+use scryer_media_auth::passkey::{StoredPasskeyError, StoredPasskeyFault, StoredPasskeyField};
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
 use super::*;
 
 const WEBAUTHN_CHALLENGE_TTL_MINUTES: i64 = 5;
+
+/// The error for a stored passkey that cannot be read, naming the record and
+/// the cause, never what is stored.
+fn unreadable_stored_passkey(record_id: &str, error: StoredPasskeyError) -> AppError {
+    let cause = match error {
+        StoredPasskeyError::OutOfBounds => "the record is past its size or nesting bound",
+        StoredPasskeyError::Malformed { line, column } => {
+            return AppError::Repository(format!(
+                "failed to decode stored passkey {record_id}: not JSON at line {line}, column {column}"
+            ));
+        }
+        StoredPasskeyError::Unreadable(fault) => match fault {
+            StoredPasskeyFault::MissingCredential => "missing legacy credential",
+            StoredPasskeyFault::MissingPublicKey => "missing legacy public key",
+            StoredPasskeyFault::MissingAlgorithm => "missing legacy algorithm",
+            StoredPasskeyFault::UnsupportedAlgorithm => "unsupported legacy algorithm",
+            StoredPasskeyFault::MissingKey => "missing legacy ES256 key",
+            StoredPasskeyFault::MissingCurve => "missing legacy key curve",
+            StoredPasskeyFault::UnsupportedCurve => "unsupported legacy ES256 curve",
+            StoredPasskeyFault::PublicKeyEncoding => "could not encode legacy public key",
+            StoredPasskeyFault::MissingField(field) | StoredPasskeyFault::InvalidField(field) => {
+                match field {
+                    StoredPasskeyField::CredentialId => "missing or invalid legacy credential id",
+                    StoredPasskeyField::X | StoredPasskeyField::Y => {
+                        "missing or invalid legacy key coordinate"
+                    }
+                }
+            }
+        },
+    };
+    AppError::Repository(format!(
+        "failed to decode stored passkey {record_id}: {cause}"
+    ))
+}
 
 #[derive(Debug, Serialize, Deserialize)]
 enum StoredAuthenticationState {
@@ -27,7 +62,7 @@ impl AppUseCase {
     fn ensure_passkey_management_enabled(&self) -> AppResult<()> {
         if self.webauthn.available().is_none() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::PASSKEY_AUTHENTICATION_NOT_CONFIGURED,
+                crate::SecurityReason::PasskeyAuthenticationNotConfigured,
                 "passkey authentication is not configured",
             ));
         }
@@ -37,16 +72,19 @@ impl AppUseCase {
 
     fn ensure_passkey_authentication_enabled(&self, form_login_enabled: bool) -> AppResult<()> {
         if !form_login_enabled {
-            return Err(AppError::validation_refused(crate::error_reasons::security::PASSKEY_AUTHENTICATION_UNAVAILABLE_WHILE_FORM_LOGIN_DISABLED, "passkey authentication is unavailable while form login is disabled"));
+            return Err(AppError::validation_refused(
+                crate::SecurityReason::PasskeyAuthenticationUnavailableWhileFormLoginDisabled,
+                "passkey authentication is unavailable while form login is disabled",
+            ));
         }
 
         self.ensure_passkey_management_enabled()
     }
 
-    fn webauthn_runtime(&self) -> AppResult<&webauthn_rs::Webauthn> {
+    fn webauthn_runtime(&self) -> AppResult<&scryer_media_auth::passkey::Webauthn> {
         self.webauthn.available().map(Arc::as_ref).ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::security::PASSKEY_AUTHENTICATION_NOT_CONFIGURED,
+                crate::SecurityReason::PasskeyAuthenticationNotConfigured,
                 "passkey authentication is not configured",
             )
         })
@@ -61,14 +99,14 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::security::USER_NOT_FOUND,
+                    crate::SecurityReason::UserNotFound,
                     format!("user {user_id}"),
                 )
             })?;
 
         if !user.login_status().is_enabled() {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::CREDENTIALS_UNAVAILABLE,
+                crate::SecurityReason::CredentialsUnavailable,
                 "credentials unavailable",
             ));
         }
@@ -95,7 +133,7 @@ impl AppUseCase {
         }
 
         Err(AppError::not_found_reason(
-            crate::error_reasons::security::USER_NOT_FOUND,
+            crate::SecurityReason::UserNotFound,
             format!("user {user_uuid}"),
         ))
     }
@@ -129,16 +167,12 @@ impl AppUseCase {
     }
 
     fn encode_credential_id(bytes: &[u8]) -> String {
-        URL_SAFE_NO_PAD.encode(bytes)
+        URL_SAFE_NO_PAD.encode_to_string(bytes)
     }
 
     fn deserialize_passkey(record: &WebauthnCredentialRecord) -> AppResult<Passkey> {
-        serde_json::from_str(&record.credential_json).map_err(|error| {
-            AppError::Repository(format!(
-                "failed to decode stored passkey {}: {error}",
-                record.id
-            ))
-        })
+        Passkey::from_stored_json(record.credential_json.as_bytes())
+            .map_err(|error| unreadable_stored_passkey(&record.id, error))
     }
 
     fn passkey_summary(record: WebauthnCredentialRecord) -> PasskeySummary {
@@ -178,6 +212,7 @@ impl AppUseCase {
         form_login_enabled: bool,
     ) -> AppResult<WebauthnChallengeStart> {
         let user = self.load_passkey_user(&actor.id).await?;
+        self.require_no_auth_factor(&user.id).await?;
         self.webauthn_register_start_for_user(
             user,
             WebauthnChallengePurpose::LoginEnrollment,
@@ -228,7 +263,7 @@ impl AppUseCase {
             )
             .map_err(|error| {
                 AppError::validation_refused(
-                    crate::error_reasons::security::FAILED_START_PASSKEY_REGISTRATION,
+                    crate::SecurityReason::FailedStartPasskeyRegistration,
                     format!("failed to start passkey registration: {error}"),
                 )
             })?;
@@ -240,13 +275,12 @@ impl AppUseCase {
             purpose,
             login_verification_challenge_id: None,
             auth_session_version,
-            state_json: serde_json::to_string(&StoredChallengeState::Registration(state)).map_err(
-                |error| {
-                    AppError::Repository(format!(
-                        "failed to persist passkey registration state: {error}"
-                    ))
-                },
-            )?,
+            state_json: scryer_codec::json::to_string(&StoredChallengeState::Registration(state))
+                .map_err(|error| {
+                AppError::Repository(format!(
+                    "failed to persist passkey registration state: {error}"
+                ))
+            })?,
             created_at: Utc::now().to_rfc3339(),
             expires_at: (Utc::now() + Duration::minutes(WEBAUTHN_CHALLENGE_TTL_MINUTES))
                 .to_rfc3339(),
@@ -260,7 +294,7 @@ impl AppUseCase {
 
         Ok(WebauthnChallengeStart {
             challenge_id: challenge.id,
-            options_json: serde_json::to_string(&options).map_err(|error| {
+            options_json: scryer_codec::json::to_string(&options).map_err(|error| {
                 AppError::Repository(format!(
                     "failed to encode passkey registration options: {error}"
                 ))
@@ -287,6 +321,7 @@ impl AppUseCase {
             response_json,
             friendly_name,
             WebauthnChallengePurpose::AccountRegistration,
+            FactorEnrollment::Additional,
         )
         .await
     }
@@ -301,14 +336,16 @@ impl AppUseCase {
         friendly_name: Option<String>,
         form_login_enabled: bool,
     ) -> AppResult<PasskeySummary> {
-        self.ensure_passkey_authentication_enabled(form_login_enabled)?;
         let user = self.load_passkey_user(&actor.id).await?;
+        self.require_no_auth_factor(&user.id).await?;
+        self.ensure_passkey_authentication_enabled(form_login_enabled)?;
         self.webauthn_register_complete_for_user(
             user,
             challenge_id,
             response_json,
             friendly_name,
             WebauthnChallengePurpose::LoginEnrollment,
+            FactorEnrollment::FirstOnly,
         )
         .await
     }
@@ -320,6 +357,7 @@ impl AppUseCase {
         response_json: &str,
         friendly_name: Option<String>,
         expected_purpose: WebauthnChallengePurpose,
+        enrollment: FactorEnrollment,
     ) -> AppResult<PasskeySummary> {
         let challenge = self
             .services
@@ -329,61 +367,67 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::security::PASSKEY_CHALLENGE_NOT_FOUND,
+                    crate::SecurityReason::PasskeyChallengeNotFound,
                     format!("passkey challenge {challenge_id}"),
                 )
             })?;
 
         if challenge.user_id.as_deref() != Some(user.id.as_str()) {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::PASSKEY_CHALLENGE_DOES_NOT_BELONG_CURRENT_USER,
+                crate::SecurityReason::PasskeyChallengeDoesNotBelongCurrentUser,
                 "passkey challenge does not belong to the current user",
             ));
         }
         if challenge.challenge_type != WebauthnChallengeType::Registration {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::PASSKEY_CHALLENGE_NOT_REGISTRATION_CEREMONY,
+                crate::SecurityReason::PasskeyChallengeNotRegistrationCeremony,
                 "passkey challenge is not a registration ceremony",
             ));
         }
         if challenge.purpose != expected_purpose {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::PASSKEY_CHALLENGE_UNEXPECTED_REGISTRATION_PURPOSE,
+                crate::SecurityReason::PasskeyChallengeUnexpectedRegistrationPurpose,
                 "passkey challenge has an unexpected registration purpose",
             ));
         }
         if Self::challenge_expired(&challenge) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::PASSKEY_CHALLENGE_EXPIRED,
+                crate::SecurityReason::PasskeyChallengeExpired,
                 "passkey challenge has expired",
             ));
         }
 
-        let registration = serde_json::from_str::<RegisterPublicKeyCredential>(response_json)
-            .map_err(|error| {
-                AppError::validation_refused(
-                    crate::error_reasons::security::PASSKEY_REGISTRATION_RESPONSE_PAYLOAD_INVALID,
-                    format!("invalid passkey registration response payload: {error}"),
-                )
-            })?;
-        let state = match serde_json::from_str::<StoredChallengeState>(&challenge.state_json)
-            .map_err(|error| {
-                AppError::Repository(format!(
-                    "failed to decode stored passkey registration state: {error}"
-                ))
-            })? {
-            StoredChallengeState::Registration(state) => state,
-            StoredChallengeState::Authentication(_) => {
-                return Err(AppError::validation_refused(crate::error_reasons::security::PASSKEY_CHALLENGE_STORED_AUTHENTICATION_CEREMONY, "passkey challenge stored an authentication ceremony"));
-            }
-        };
+        let registration = scryer_codec::json::from_str::<RegisterPublicKeyCredential>(
+            response_json,
+        )
+        .map_err(|error| {
+            AppError::validation_refused(
+                crate::SecurityReason::PasskeyRegistrationResponsePayloadInvalid,
+                format!("invalid passkey registration response payload: {error}"),
+            )
+        })?;
+        let state =
+            match scryer_codec::json::from_str::<StoredChallengeState>(&challenge.state_json)
+                .map_err(|error| {
+                    AppError::Repository(format!(
+                        "failed to decode stored passkey registration state: {error}"
+                    ))
+                })? {
+                StoredChallengeState::Registration(state) => state,
+                StoredChallengeState::Authentication(_) => {
+                    return Err(AppError::validation_refused(
+                        crate::SecurityReason::PasskeyChallengeStoredAuthenticationCeremony,
+                        "passkey challenge stored an authentication ceremony",
+                    ));
+                }
+            };
 
-        let passkey = self
-            .webauthn_runtime()?
+        let webauthn = self.webauthn_runtime()?;
+        let passkey = webauthn
             .finish_passkey_registration(&registration, &state)
             .map_err(|error| {
                 AppError::validation_refused(
-                    crate::error_reasons::security::FAILED_FINISH_PASSKEY_REGISTRATION,
+                    crate::SecurityReason::FailedFinishPasskeyRegistration,
                     format!("failed to finish passkey registration: {error}"),
                 )
             })?;
@@ -398,7 +442,7 @@ impl AppUseCase {
             .is_some()
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::PASSKEY_CREDENTIAL_ID_ALREADY_REGISTERED,
+                crate::SecurityReason::PasskeyCredentialIdAlreadyRegistered,
                 "a passkey with this credential id is already registered",
             ));
         }
@@ -412,7 +456,7 @@ impl AppUseCase {
                     id: Id::new().0,
                     user_id: user.id,
                     credential_id,
-                    credential_json: serde_json::to_string(&passkey).map_err(|error| {
+                    credential_json: scryer_codec::json::to_string(&passkey).map_err(|error| {
                         AppError::Repository(format!(
                             "failed to persist registered passkey credential: {error}"
                         ))
@@ -422,6 +466,7 @@ impl AppUseCase {
                     last_used_at: None,
                 },
                 challenge.auth_session_version.as_deref(),
+                enrollment,
             )
             .await?;
 
@@ -452,7 +497,7 @@ impl AppUseCase {
             .collect::<AppResult<Vec<_>>>()?;
         if passkeys.is_empty() {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::PASSKEY_REAUTHENTICATION_UNAVAILABLE_ACCOUNT,
+                crate::SecurityReason::PasskeyReauthenticationUnavailableAccount,
                 "passkey reauthentication is unavailable for this account",
             ));
         }
@@ -462,7 +507,7 @@ impl AppUseCase {
             .start_passkey_authentication(&passkeys)
             .map_err(|error| {
                 AppError::validation_refused(
-                    crate::error_reasons::security::FAILED_START_PASSKEY_AUTHENTICATION,
+                    crate::SecurityReason::FailedStartPasskeyAuthentication,
                     format!("failed to start passkey authentication: {error}"),
                 )
             })?;
@@ -480,7 +525,7 @@ impl AppUseCase {
             purpose: WebauthnChallengePurpose::AccountSecurityReauthentication,
             login_verification_challenge_id: None,
             auth_session_version,
-            state_json: serde_json::to_string(&StoredChallengeState::Authentication(
+            state_json: scryer_codec::json::to_string(&StoredChallengeState::Authentication(
                 StoredAuthenticationState::Passkey(state),
             ))
             .map_err(|error| {
@@ -499,7 +544,7 @@ impl AppUseCase {
 
         Ok(WebauthnChallengeStart {
             challenge_id: challenge.id,
-            options_json: serde_json::to_string(&options).map_err(|error| {
+            options_json: scryer_codec::json::to_string(&options).map_err(|error| {
                 AppError::Repository(format!(
                     "failed to encode passkey reauthentication options: {error}"
                 ))
@@ -522,9 +567,10 @@ impl AppUseCase {
             .webauthn_runtime()?
             .start_discoverable_authentication()
             .map_err(|error| {
-                AppError::validation_refused(crate::error_reasons::security::FAILED_START_DISCOVERABLE_PASSKEY_AUTHENTICATION, format!(
-                    "failed to start discoverable passkey authentication: {error}"
-                ))
+                AppError::validation_refused(
+                    crate::SecurityReason::FailedStartDiscoverablePasskeyAuthentication,
+                    format!("failed to start discoverable passkey authentication: {error}"),
+                )
             })?;
         let record = WebauthnChallengeRecord {
             id: Id::new().0,
@@ -533,7 +579,7 @@ impl AppUseCase {
             purpose: WebauthnChallengePurpose::StandaloneAuthentication,
             login_verification_challenge_id: None,
             auth_session_version: None,
-            state_json: serde_json::to_string(&StoredChallengeState::Authentication(
+            state_json: scryer_codec::json::to_string(&StoredChallengeState::Authentication(
                 StoredAuthenticationState::Discoverable(state),
             ))
             .map_err(|error| {
@@ -545,7 +591,7 @@ impl AppUseCase {
             expires_at: (Utc::now() + Duration::minutes(WEBAUTHN_CHALLENGE_TTL_MINUTES))
                 .to_rfc3339(),
         };
-        let options_json = serde_json::to_string(&options).map_err(|error| {
+        let options_json = scryer_codec::json::to_string(&options).map_err(|error| {
             AppError::Repository(format!(
                 "failed to encode discoverable passkey authentication options: {error}"
             ))
@@ -600,7 +646,10 @@ impl AppUseCase {
             )
             .await?;
         if user.id != actor.id {
-            return Err(AppError::unauthorized_reason(crate::error_reasons::security::PASSKEY_REAUTHENTICATION_CHALLENGE_BELONGS_ANOTHER_USER, "passkey reauthentication challenge belongs to another user"));
+            return Err(AppError::unauthorized_reason(
+                crate::SecurityReason::PasskeyReauthenticationChallengeBelongsAnotherUser,
+                "passkey reauthentication challenge belongs to another user",
+            ));
         }
         Ok(())
     }
@@ -623,31 +672,34 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::security::PASSKEY_CHALLENGE_NOT_FOUND,
+                    crate::SecurityReason::PasskeyChallengeNotFound,
                     format!("passkey challenge {challenge_id}"),
                 )
             })?;
 
         if challenge.challenge_type != WebauthnChallengeType::Authentication {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::PASSKEY_CHALLENGE_NOT_AUTHENTICATION_CEREMONY,
+                crate::SecurityReason::PasskeyChallengeNotAuthenticationCeremony,
                 "passkey challenge is not an authentication ceremony",
             ));
         }
         if challenge.purpose != expected_purpose {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::PASSKEY_CHALLENGE_UNEXPECTED_AUTHENTICATION_PURPOSE,
+                crate::SecurityReason::PasskeyChallengeUnexpectedAuthenticationPurpose,
                 "passkey challenge has an unexpected authentication purpose",
             ));
         }
         if challenge.login_verification_challenge_id.as_deref()
             != expected_login_verification_challenge_id
         {
-            return Err(AppError::unauthorized_reason(crate::error_reasons::security::PASSKEY_CHALLENGE_DOES_NOT_BELONG_LOGIN_VERIFICATION, "passkey challenge does not belong to this login verification"));
+            return Err(AppError::unauthorized_reason(
+                crate::SecurityReason::PasskeyChallengeDoesNotBelongLoginVerification,
+                "passkey challenge does not belong to this login verification",
+            ));
         }
         if Self::challenge_expired(&challenge) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::PASSKEY_CHALLENGE_EXPIRED,
+                crate::SecurityReason::PasskeyChallengeExpired,
                 "passkey challenge has expired",
             ));
         }
@@ -658,40 +710,41 @@ impl AppUseCase {
                 .users
                 .auth_session_version(challenge.user_id.as_deref().ok_or_else(|| {
                     AppError::unauthorized_reason(
-                        crate::error_reasons::security::PASSKEY_CHALLENGE_NOT_ACTOR_BOUND,
+                        crate::SecurityReason::PasskeyChallengeNotActorBound,
                         "passkey challenge is not actor-bound",
                     )
                 })?)
                 .await?;
             if current_auth_session_version.as_deref() != Some(expected_auth_session_version) {
                 return Err(AppError::unauthorized_reason(
-                    crate::error_reasons::security::PASSKEY_CHALLENGE_SESSION_INVALIDATED,
+                    crate::SecurityReason::PasskeyChallengeSessionInvalidated,
                     "passkey challenge session has been invalidated",
                 ));
             }
         }
 
-        let credential =
-            serde_json::from_str::<PublicKeyCredential>(response_json).map_err(|error| {
+        let credential = scryer_codec::json::from_str::<PublicKeyCredential>(response_json)
+            .map_err(|error| {
                 AppError::validation_refused(
-                    crate::error_reasons::security::PASSKEY_AUTHENTICATION_RESPONSE_PAYLOAD_INVALID,
+                    crate::SecurityReason::PasskeyAuthenticationResponsePayloadInvalid,
                     format!("invalid passkey authentication response payload: {error}"),
                 )
             })?;
-        let state = match serde_json::from_str::<StoredChallengeState>(&challenge.state_json)
-            .map_err(|error| {
-                AppError::Repository(format!(
-                    "failed to decode stored passkey authentication state: {error}"
-                ))
-            })? {
-            StoredChallengeState::Authentication(state) => state,
-            StoredChallengeState::Registration(_) => {
-                return Err(AppError::validation_refused(
-                    crate::error_reasons::security::PASSKEY_CHALLENGE_STORED_REGISTRATION_CEREMONY,
-                    "passkey challenge stored a registration ceremony",
-                ));
-            }
-        };
+        let state =
+            match scryer_codec::json::from_str::<StoredChallengeState>(&challenge.state_json)
+                .map_err(|error| {
+                    AppError::Repository(format!(
+                        "failed to decode stored passkey authentication state: {error}"
+                    ))
+                })? {
+                StoredChallengeState::Authentication(state) => state,
+                StoredChallengeState::Registration(_) => {
+                    return Err(AppError::validation_refused(
+                        crate::SecurityReason::PasskeyChallengeStoredRegistrationCeremony,
+                        "passkey challenge stored a registration ceremony",
+                    ));
+                }
+            };
 
         match state {
             StoredAuthenticationState::Passkey(state) => {
@@ -708,12 +761,15 @@ impl AppUseCase {
                     .await?
                     .ok_or_else(|| {
                         AppError::unauthorized_reason(
-                            crate::error_reasons::security::PASSKEY_CREDENTIAL_NOT_FOUND,
+                            crate::SecurityReason::PasskeyCredentialNotFound,
                             "passkey credential not found",
                         )
                     })?;
                 if record.user_id != user.id {
-                    return Err(AppError::unauthorized_reason(crate::error_reasons::security::PASSKEY_CREDENTIAL_DOES_NOT_BELONG_CHALLENGE_USER, "passkey credential does not belong to the challenge user"));
+                    return Err(AppError::unauthorized_reason(
+                        crate::SecurityReason::PasskeyCredentialDoesNotBelongChallengeUser,
+                        "passkey credential does not belong to the challenge user",
+                    ));
                 }
                 let auth_session_version = self
                     .services
@@ -723,21 +779,22 @@ impl AppUseCase {
                     .await?;
                 let original_credential_json = record.credential_json.clone();
                 let mut passkey = Self::deserialize_passkey(&record)?;
-                let auth_result = self
-                    .webauthn_runtime()?
+                let webauthn = self.webauthn_runtime()?;
+                let auth_result = webauthn
                     .finish_passkey_authentication(&credential, &state, &passkey)
                     .map_err(|error| {
                         AppError::unauthorized_reason(
-                            crate::error_reasons::security::FAILED_FINISH_PASSKEY_AUTHENTICATION,
+                            crate::SecurityReason::FailedFinishPasskeyAuthentication,
                             format!("failed to finish passkey authentication: {error}"),
                         )
                     })?;
                 passkey.update_credential(&auth_result);
-                record.credential_json = serde_json::to_string(&passkey).map_err(|error| {
-                    AppError::Repository(format!(
-                        "failed to persist updated passkey credential state: {error}"
-                    ))
-                })?;
+                record.credential_json =
+                    scryer_codec::json::to_string(&passkey).map_err(|error| {
+                        AppError::Repository(format!(
+                            "failed to persist updated passkey credential state: {error}"
+                        ))
+                    })?;
                 record.last_used_at = Some(Utc::now().to_rfc3339());
                 self.services
                     .identity
@@ -745,7 +802,10 @@ impl AppUseCase {
                     .update_credential_if_current(record, &original_credential_json)
                     .await?
                     .ok_or_else(|| {
-                        AppError::unauthorized_reason(crate::error_reasons::security::PASSKEY_CREDENTIAL_CHANGED_DURING_AUTHENTICATION, "passkey credential changed during authentication")
+                        AppError::unauthorized_reason(
+                            crate::SecurityReason::PasskeyCredentialChangedDuringAuthentication,
+                            "passkey credential changed during authentication",
+                        )
                     })?;
                 Ok((user, auth_session_version))
             }
@@ -754,9 +814,12 @@ impl AppUseCase {
                     .webauthn_runtime()?
                     .identify_discoverable_authentication(&credential)
                     .map_err(|error| {
-                        AppError::unauthorized_reason(crate::error_reasons::security::FAILED_IDENTIFY_DISCOVERABLE_PASSKEY_AUTHENTICATION, format!(
-                            "failed to identify discoverable passkey authentication: {error}"
-                        ))
+                        AppError::unauthorized_reason(
+                            crate::SecurityReason::FailedIdentifyDiscoverablePasskeyAuthentication,
+                            format!(
+                                "failed to identify discoverable passkey authentication: {error}"
+                            ),
+                        )
                     })?;
                 let credential_id = Self::encode_credential_id(credential_id);
                 let user = self.load_passkey_user_by_webauthn_uuid(user_uuid).await?;
@@ -767,10 +830,13 @@ impl AppUseCase {
                     .get_credential_by_credential_id(&credential_id)
                     .await?
                     .ok_or_else(|| {
-                        AppError::unauthorized_reason(crate::error_reasons::security::DISCOVERABLE_PASSKEY_CREDENTIAL_NOT_FOUND, "discoverable passkey credential was not found")
+                        AppError::unauthorized_reason(
+                            crate::SecurityReason::DiscoverablePasskeyCredentialNotFound,
+                            "discoverable passkey credential was not found",
+                        )
                     })?;
                 if record.user_id != user.id {
-                    return Err(AppError::unauthorized_reason(crate::error_reasons::security::DISCOVERABLE_PASSKEY_CREDENTIAL_DOES_NOT_BELONG_RESOLVED_USER, "discoverable passkey credential does not belong to the resolved user"
+                    return Err(AppError::unauthorized_reason(crate::SecurityReason::DiscoverablePasskeyCredentialDoesNotBelongResolvedUser, "discoverable passkey credential does not belong to the resolved user"
                             ));
                 }
                 let auth_session_version = self
@@ -782,20 +848,24 @@ impl AppUseCase {
                 let original_credential_json = record.credential_json.clone();
                 let mut passkey = Self::deserialize_passkey(&record)?;
                 let discoverable_key: DiscoverableKey = passkey.clone().into();
-                let auth_result = self
-                    .webauthn_runtime()?
+                let webauthn = self.webauthn_runtime()?;
+                let auth_result = webauthn
                     .finish_discoverable_authentication(&credential, state, &[discoverable_key])
                     .map_err(|error| {
-                        AppError::unauthorized_reason(crate::error_reasons::security::FAILED_FINISH_DISCOVERABLE_PASSKEY_AUTHENTICATION, format!(
-                            "failed to finish discoverable passkey authentication: {error}"
-                        ))
+                        AppError::unauthorized_reason(
+                            crate::SecurityReason::FailedFinishDiscoverablePasskeyAuthentication,
+                            format!(
+                                "failed to finish discoverable passkey authentication: {error}"
+                            ),
+                        )
                     })?;
                 passkey.update_credential(&auth_result);
-                record.credential_json = serde_json::to_string(&passkey).map_err(|error| {
-                    AppError::Repository(format!(
-                        "failed to persist updated discoverable passkey state: {error}"
-                    ))
-                })?;
+                record.credential_json =
+                    scryer_codec::json::to_string(&passkey).map_err(|error| {
+                        AppError::Repository(format!(
+                            "failed to persist updated discoverable passkey state: {error}"
+                        ))
+                    })?;
                 record.last_used_at = Some(Utc::now().to_rfc3339());
                 self.services
                     .identity
@@ -803,7 +873,7 @@ impl AppUseCase {
                     .update_credential_if_current(record, &original_credential_json)
                     .await?
                     .ok_or_else(|| {
-                        AppError::unauthorized_reason(crate::error_reasons::security::DISCOVERABLE_PASSKEY_CREDENTIAL_CHANGED_DURING_AUTHENTICATION, "discoverable passkey credential changed during authentication")
+                        AppError::unauthorized_reason(crate::SecurityReason::DiscoverablePasskeyCredentialChangedDuringAuthentication, "discoverable passkey credential changed during authentication")
                     })?;
                 Ok((user, auth_session_version))
             }
@@ -833,7 +903,7 @@ impl AppUseCase {
             .collect::<AppResult<Vec<_>>>()?;
         if passkeys.is_empty() {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::PASSKEY_FACTOR_UNAVAILABLE,
+                crate::SecurityReason::PasskeyFactorUnavailable,
                 "passkey factor is no longer available",
             ));
         }
@@ -842,7 +912,7 @@ impl AppUseCase {
             .start_passkey_authentication(&passkeys)
             .map_err(|error| {
                 AppError::validation_refused(
-                    crate::error_reasons::security::FAILED_START_PASSKEY_AUTHENTICATION,
+                    crate::SecurityReason::FailedStartPasskeyAuthentication,
                     format!("failed to start passkey authentication: {error}"),
                 )
             })?;
@@ -854,7 +924,7 @@ impl AppUseCase {
             purpose: WebauthnChallengePurpose::LoginVerification,
             login_verification_challenge_id: Some(verification.id),
             auth_session_version,
-            state_json: serde_json::to_string(&StoredChallengeState::Authentication(
+            state_json: scryer_codec::json::to_string(&StoredChallengeState::Authentication(
                 StoredAuthenticationState::Passkey(state),
             ))
             .map_err(|error| {
@@ -872,7 +942,7 @@ impl AppUseCase {
             .await?;
         Ok(WebauthnChallengeStart {
             challenge_id: challenge.id,
-            options_json: serde_json::to_string(&options).map_err(|error| {
+            options_json: scryer_codec::json::to_string(&options).map_err(|error| {
                 AppError::Repository(format!(
                     "failed to encode passkey verification options: {error}"
                 ))
@@ -901,7 +971,10 @@ impl AppUseCase {
             )
             .await?;
         if user.id != expected_user.id {
-            return Err(AppError::unauthorized_reason(crate::error_reasons::security::PASSKEY_CREDENTIAL_DOES_NOT_BELONG_LOGIN_VERIFICATION, "passkey credential does not belong to this login verification"));
+            return Err(AppError::unauthorized_reason(
+                crate::SecurityReason::PasskeyCredentialDoesNotBelongLoginVerification,
+                "passkey credential does not belong to this login verification",
+            ));
         }
         let verification = self
             .consume_login_verification_challenge(login_verification_challenge_id, &user.id)
@@ -909,6 +982,10 @@ impl AppUseCase {
         let password_change_required = verification.login_method
             == LoginVerificationMethod::LocalPassword
             && user.password_change_required;
+        self.sign_in_let_through(&user.id, verification.login_method)
+            .await?;
+        let mut user = user;
+        crate::identity::mark_signed_in_with(&mut user, verification.login_method);
         Ok((
             user,
             self.mfa_freshness_verified_until(),
@@ -957,9 +1034,54 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_unreadable_stored_passkey_names_the_record_and_cause_and_quotes_nothing() {
+        for (stored, cause) in [
+            (
+                r#"{"other":"synthetic-secret"}"#,
+                "missing legacy credential",
+            ),
+            (
+                r#"{"cred":{"cred":{"type_":"synthetic-secret"}}}"#,
+                "unsupported legacy algorithm",
+            ),
+            (
+                r#"{"cred":{"cred":{"type_":"ES256","key":{"EC_EC2":{"curve":"SECP256R1","x":7}}}}}"#,
+                "missing or invalid legacy key coordinate",
+            ),
+            (
+                r#"{"cred": synthetic-secret"#,
+                "not JSON at line 1, column 10",
+            ),
+            (
+                "[[[[[[[[[\"synthetic-secret\"]]]]]]]]]",
+                "the record is past its size or nesting bound",
+            ),
+        ] {
+            let record = WebauthnCredentialRecord {
+                id: "passkey-1".into(),
+                user_id: "user-1".into(),
+                credential_id: "credential-1".into(),
+                credential_json: stored.into(),
+                friendly_name: None,
+                created_at: "2026-01-01T00:00:00Z".into(),
+                last_used_at: None,
+            };
+            let refused = AppUseCase::deserialize_passkey(&record).map(|_| ());
+            assert!(
+                matches!(
+                    &refused,
+                    Err(AppError::Repository(message))
+                        if *message == format!("failed to decode stored passkey passkey-1: {cause}")
+                ),
+                "{stored}: {refused:?}"
+            );
+        }
+    }
 
     #[test]
     fn webauthn_uuid_lookup_candidates_include_legacy_compact_admin_id() {

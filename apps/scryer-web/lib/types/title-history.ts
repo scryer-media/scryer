@@ -1,5 +1,10 @@
 export type ImportPlacement =
-  "HARD_LINK" | "COPY" | "SYMLINK" | "RENAMED" | "ALREADY_PRESENT";
+  | "HARD_LINK"
+  | "COPY"
+  | "SERVER_COPY"
+  | "SYMLINK"
+  | "RENAMED"
+  | "ALREADY_PRESENT";
 
 export type ImportLinkFallbackCause =
   "FAILED" | "NOT_POSSIBLE" | "UNVERIFIABLE";
@@ -61,6 +66,8 @@ export type TitleHistoryEvent = {
   skipReason: string | null;
   retryRequiresPassword: boolean;
   failureReasonCode?: string | null;
+  /** Why a failed import could not read its source. */
+  importSourceFault?: import("./import-history").ImportSourceFault | null;
   failureReason: string | null;
   blocklistReason: string | null;
   sourcePath: string | null;

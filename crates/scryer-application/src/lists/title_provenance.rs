@@ -98,6 +98,6 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "3"))]
 #[path = "title_provenance_tests.rs"]
 mod tests;

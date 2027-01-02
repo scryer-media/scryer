@@ -9,6 +9,7 @@ mod bundles;
 mod external_import_warmup;
 mod guards;
 mod plugin_install;
+pub(crate) mod refusal;
 mod runtime;
 
 pub use app_use_case::*;
@@ -34,7 +35,7 @@ pub(crate) use runtime::{
     normalize_download_client_category,
 };
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests {
     use super::*;
     use crate::null_repositories::test_nulls::{

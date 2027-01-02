@@ -59,6 +59,8 @@ pub(super) fn pack_entries(
             is_password_protected: None,
             extra: None,
             indexer_languages: None,
+            info_hash: None,
+            tracker_torrent: None,
         },
         RuleContextInfo {
             title_id: None,
@@ -179,7 +181,7 @@ pub(super) fn score_size_with_pack_basis(
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "6", test)]
 fn bundled_group_reputation_preserves_context_precedence_and_one_winner() {
     use scryer_release_parser::ReleaseSource::{BluRay, WebDl};
 
@@ -378,7 +380,7 @@ fn bundled_group_reputation_preserves_context_precedence_and_one_winner() {
     }
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "6", test)]
 fn bundled_group_reputation_uses_selected_persona() {
     let release = crate::parse_release_metadata("Quiet.Meridian.2025.1080p.WEB-DL.H.264-FLUX");
     let contribution = |persona| {
@@ -394,7 +396,7 @@ fn bundled_group_reputation_uses_selected_persona() {
     assert!(contribution(ScoringPersona::Audiophile) > contribution(ScoringPersona::Balanced));
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "6", test)]
 fn bundled_upscale_override_preserves_unset_true_false_and_no_signal() {
     for persona in [
         ScoringPersona::Balanced,
@@ -436,7 +438,7 @@ fn bundled_upscale_override_preserves_unset_true_false_and_no_signal() {
     }
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "6", test)]
 fn bundled_dv_override_requires_signal_and_absence_of_every_fallback() {
     for override_value in [None, Some(false), Some(true)] {
         for dv in [false, true] {
@@ -474,7 +476,7 @@ fn bundled_dv_override_requires_signal_and_absence_of_every_fallback() {
     }
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "6", test)]
 fn bundled_language_bonus_requires_all_canonical_languages() {
     let mut release = crate::parse_release_metadata("Quiet.Meridian.2025.1080p.WEB-DL.H.264");
     release.languages_audio = vec!["eng".into()];

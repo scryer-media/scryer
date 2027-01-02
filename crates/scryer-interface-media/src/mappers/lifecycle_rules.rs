@@ -162,7 +162,7 @@ pub fn from_lifecycle_rule_set(
         current_revision_number: to_graphql_int(rule_set.current_revision_number),
         grace_days: to_graphql_int(detail.revision.grace_days),
         declared_actions: from_lifecycle_declared_actions(&detail.declared_actions),
-        load_refusal: detail.refusal().map(str::to_string),
+        load_refusal: detail.refusal().map(|reason| reason.code().to_string()),
         schedule: rule_set.schedule.clone().into(),
         max_titles_per_run: rule_set
             .max_titles_per_run
@@ -383,7 +383,7 @@ pub fn from_lifecycle_rule_set_detail(
     let rule_set = from_lifecycle_rule_set(&detail, next_run_at);
     let builder_model =
         scryer_application::stored_builder_model(detail.revision.builder_model_json.as_deref())
-            .map(async_graphql::Json);
+            .map(graphql_turbo::Json);
     LifecycleRuleSetDetail {
         declared_actions: rule_set.declared_actions.clone(),
         rule_set,
@@ -418,7 +418,7 @@ pub fn from_lifecycle_preview_result(result: AppPreviewResult) -> LifecyclePrevi
                 error: title.error,
                 error_code: title.error_code.map(str::to_string),
                 actions: title.actions.as_ref().map(from_lifecycle_decided_actions),
-                facts: title.facts.map(async_graphql::Json),
+                facts: title.facts.map(graphql_turbo::Json),
             })
             .collect(),
     }

@@ -203,10 +203,13 @@ impl AppUseCase {
 }
 
 fn invalid() -> AppError {
-    AppError::unauthorized_reason(reasons::REFERENCE_INVALID, "Invalid artifact reference")
+    AppError::unauthorized_reason(
+        crate::IndexerClientReason::ReferenceInvalid,
+        "Invalid artifact reference",
+    )
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
 
@@ -269,8 +272,9 @@ mod tests {
                 reference
                     .require_grant(&client, IndexerClientProtocol::Newznab)
                     .unwrap_err()
-                    .reason(),
-                Some(reasons::REFERENCE_INVALID)
+                    .reason()
+                    .and_then(crate::IndexerClientReason::parse),
+                Some(crate::IndexerClientReason::ReferenceInvalid)
             );
         }
         let mut changed = client;

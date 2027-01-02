@@ -1,392 +1,620 @@
-import type { LibraryGraphEdge } from "../types/library-graph.ts";
 import type { LayoutPoint } from "./library-graph-layout.ts";
-import { clampEdgeWeight, edgePairKey } from "./library-graph-merge.ts";
+import { clampEdgeWeight } from "./library-graph-merge.ts";
 
-type SlotTree = {
-  left: number;
-  right: number;
-  top: number;
-  bottom: number;
-  remaining: number;
-  parent?: SlotTree;
-  children?: [SlotTree, SlotTree];
-  slots?: number[];
+/** Links between nodes by index, as three parallel arrays. */
+export type LinkArrays = {
+  a: Uint32Array;
+  b: Uint32Array;
+  weight: Float64Array;
 };
 
-/** Occupied subtrees are pruned, including when a hub fills its nearby slots. */
-function availableSlots(points: readonly LayoutPoint[]) {
-  const used = new Uint8Array(points.length);
-  const leaves: SlotTree[] = [];
-  const build = (indices: number[], parent?: SlotTree): SlotTree => {
-    const tree: SlotTree = {
-      left: Infinity,
-      right: -Infinity,
-      top: Infinity,
-      bottom: -Infinity,
-      remaining: indices.length,
-      parent,
-    };
-    for (const index of indices) {
-      const point = points[index];
-      tree.left = Math.min(tree.left, point.x);
-      tree.right = Math.max(tree.right, point.x);
-      tree.top = Math.min(tree.top, point.y);
-      tree.bottom = Math.max(tree.bottom, point.y);
-    }
-    if (indices.length <= 16) {
-      tree.slots = indices;
-      for (const index of indices) leaves[index] = tree;
-    } else {
-      const axis = tree.right - tree.left >= tree.bottom - tree.top ? "x" : "y";
-      indices.sort((a, b) => points[a][axis] - points[b][axis] || a - b);
-      const middle = indices.length >> 1;
-      tree.children = [
-        build(indices.slice(0, middle), tree),
-        build(indices.slice(middle), tree),
-      ];
-    }
-    return tree;
+/** Points by index: the x and y of point `i` are `x[i]` and `y[i]`. */
+export type PointArrays = { x: Float64Array; y: Float64Array };
+
+/** Fixed points titles are drawn toward, such as the side of a neighbourhood
+ * that faces the titles they relate to elsewhere. A weight of 0 is no anchor. */
+export type AnchorArrays = PointArrays & { weight: Float64Array };
+
+/**
+ * The links in one canonical form: the lower index first, sorted, each pair
+ * once with its strongest weight. Links to oneself and links that weigh
+ * nothing drop out. Summing in this order makes floating-point scores, and so
+ * the layout, independent of the order links arrived in.
+ */
+export function canonicalLinks(count: number, links: LinkArrays): LinkArrays {
+  const size = links.weight.length;
+  const a = new Uint32Array(size);
+  const b = new Uint32Array(size);
+  const weight = new Float64Array(size);
+  let used = 0;
+  for (let at = 0; at < size; at++) {
+    const from = links.a[at];
+    const to = links.b[at];
+    const clamped = clampEdgeWeight(links.weight[at]);
+    if (clamped === 0 || from === to) continue;
+    a[used] = Math.min(from, to);
+    b[used] = Math.max(from, to);
+    weight[used++] = clamped;
+  }
+  const kept: LinkArrays = {
+    a: a.subarray(0, used),
+    b: b.subarray(0, used),
+    weight: weight.subarray(0, used),
   };
-  const root = build(
-    Array.from({ length: points.length }, (_, index) => index),
-  );
-  const boxDistance = (tree: SlotTree, point: LayoutPoint) => {
-    const dx = Math.max(tree.left - point.x, 0, point.x - tree.right);
-    const dy = Math.max(tree.top - point.y, 0, point.y - tree.bottom);
-    return dx * dx + dy * dy;
-  };
+  // Two stable counting sorts order by `a`, then `b`, without comparisons.
+  const sorted = sortLinksBy("a", sortLinksBy("b", kept, count), count);
+  let merged = 0;
+  for (let at = 0; at < used; at++) {
+    const last = merged - 1;
+    if (
+      merged > 0 &&
+      sorted.a[last] === sorted.a[at] &&
+      sorted.b[last] === sorted.b[at]
+    ) {
+      sorted.weight[last] = Math.max(sorted.weight[last], sorted.weight[at]);
+      continue;
+    }
+    sorted.a[merged] = sorted.a[at];
+    sorted.b[merged] = sorted.b[at];
+    sorted.weight[merged++] = sorted.weight[at];
+  }
   return {
-    used,
-    reset() {
-      used.fill(0);
-      const reset = (tree: SlotTree): number => {
-        tree.remaining =
-          tree.slots?.length ??
-          tree.children!.reduce((sum, child) => sum + reset(child), 0);
-        return tree.remaining;
-      };
-      reset(root);
-    },
-    near(point: LayoutPoint) {
-      let bucket = root;
-      while (bucket.children) {
-        const [a, b] = bucket.children;
-        bucket = boxDistance(a, point) <= boxDistance(b, point) ? a : b;
-      }
-      return bucket.slots!;
-    },
-    take(point: LayoutPoint) {
-      // Coarse nearest-bucket descent bounds each lookup to one tree path
-      // and at most 16 slots, even for a dense hub or a nearly full spiral.
-      let bucket = root;
-      while (bucket.children) {
-        const [a, b] = bucket.children;
-        bucket =
-          a.remaining &&
-          (!b.remaining || boxDistance(a, point) <= boxDistance(b, point))
-            ? a
-            : b;
-      }
-      let best = -1;
-      let distance = Infinity;
-      for (const index of bucket.slots!) {
-        if (used[index]) continue;
-        const dx = points[index].x - point.x;
-        const dy = points[index].y - point.y;
-        const candidate = dx * dx + dy * dy;
-        if (candidate < distance || (candidate === distance && index < best)) {
-          best = index;
-          distance = candidate;
-        }
-      }
-      used[best] = 1;
-      let tree: SlotTree | undefined = leaves[best];
-      while (tree) {
-        tree.remaining--;
-        tree = tree.parent;
-      }
-      return best;
-    },
+    a: sorted.a.subarray(0, merged),
+    b: sorted.b.subarray(0, merged),
+    weight: sorted.weight.subarray(0, merged),
   };
 }
 
-/** A fixed point a title is drawn toward, such as the side of its
- * neighbourhood that faces the titles it relates to elsewhere. */
-export type SpiralAnchor = { x: number; y: number; weight: number };
+function sortLinksBy(
+  end: "a" | "b",
+  links: LinkArrays,
+  count: number,
+): LinkArrays {
+  const keys = links[end];
+  const size = keys.length;
+  const next = new Uint32Array(count + 1);
+  for (let at = 0; at < size; at++) next[keys[at] + 1]++;
+  for (let index = 1; index <= count; index++) next[index] += next[index - 1];
+  const sorted: LinkArrays = {
+    a: new Uint32Array(size),
+    b: new Uint32Array(size),
+    weight: new Float64Array(size),
+  };
+  for (let at = 0; at < size; at++) {
+    const to = next[keys[at]]++;
+    sorted.a[to] = links.a[at];
+    sorted.b[to] = links.b[at];
+    sorted.weight[to] = links.weight[at];
+  }
+  return sorted;
+}
+
+/** The most slots a leaf of the slot tree holds. */
+const LEAF_SLOTS = 16;
 
 /**
- * Assign canonical title keys to a fixed spiral's slots. The strongest ties
- * grow first; each title takes a free slot near its neighbours' weighted
- * centre, and its anchor when it has one. Two bounded local-swap passes then
- * shorten incident relationships without changing any spiral points or
- * accepting a worse assignment.
+ * A balanced tree over the slots, for finding one near a point. A lookup
+ * follows one path to a leaf and scans at most `LEAF_SLOTS` slots, even for a
+ * dense hub or a nearly full spiral. Full subtrees are pruned.
  */
-export function relatedSpiralSlotPasses(
-  keys: readonly string[],
-  edges: readonly LibraryGraphEdge[],
-  slots: readonly LayoutPoint[],
-  anchors: readonly (SpiralAnchor | undefined)[] = [],
-): Int32Array[] {
-  const count = keys.length;
-  let assignment = Int32Array.from({ length: count }, (_, index) => index);
-  const anchorX = new Float64Array(count);
-  const anchorY = new Float64Array(count);
-  const anchorWeight = new Float64Array(count);
-  let anchored = false;
-  for (let index = 0; index < count; index++) {
-    const anchor = anchors[index];
-    const weight = anchor ? clampEdgeWeight(anchor.weight) : 0;
-    if (
-      !anchor ||
-      weight === 0 ||
-      !Number.isFinite(anchor.x) ||
-      !Number.isFinite(anchor.y)
-    )
-      continue;
-    anchorX[index] = anchor.x;
-    anchorY[index] = anchor.y;
-    anchorWeight[index] = weight;
-    anchored = true;
+class SlotTree {
+  readonly used: Uint8Array;
+  /** Every slot, ordered so each leaf's slots are one run. */
+  readonly order: Uint32Array;
+  /** Per tree node: where its run of `order` starts and how long it is. */
+  readonly start: Int32Array;
+  readonly length: Int32Array;
+  private readonly slots: PointArrays;
+  private readonly left: Float64Array;
+  private readonly right: Float64Array;
+  private readonly top: Float64Array;
+  private readonly bottom: Float64Array;
+  /** The first child and the second, or -1 for a leaf. */
+  private readonly first: Int32Array;
+  private readonly second: Int32Array;
+  private readonly parent: Int32Array;
+  /** Free slots under each tree node. */
+  private readonly remaining: Int32Array;
+  private size = 0;
+
+  constructor(slots: PointArrays) {
+    const count = slots.x.length;
+    this.slots = slots;
+    this.used = new Uint8Array(count);
+    this.order = Uint32Array.from({ length: count }, (_, slot) => slot);
+    // Halving stops at `LEAF_SLOTS`, so a split leaves at least half as many.
+    const most = Math.max(1, Math.ceil((4 * count) / LEAF_SLOTS));
+    this.start = new Int32Array(most);
+    this.length = new Int32Array(most);
+    this.left = new Float64Array(most);
+    this.right = new Float64Array(most);
+    this.top = new Float64Array(most);
+    this.bottom = new Float64Array(most);
+    this.first = new Int32Array(most).fill(-1);
+    this.second = new Int32Array(most).fill(-1);
+    this.parent = new Int32Array(most);
+    this.remaining = new Int32Array(most);
+    this.build(0, count, -1);
   }
-  if (count < 2 || (edges.length === 0 && !anchored))
-    return [assignment, assignment, assignment];
-  const indexByKey = new Map(keys.map((key, index) => [key, index]));
-  const byPair = new Map<string, { a: number; b: number; weight: number }>();
-  for (const edge of edges) {
-    const from = indexByKey.get(edge.from);
-    const to = indexByKey.get(edge.to);
-    const weight = clampEdgeWeight(edge.weight);
-    if (from === undefined || to === undefined || from === to || weight === 0)
-      continue;
-    const pair = edgePairKey(edge.from, edge.to);
-    if (weight > (byPair.get(pair)?.weight ?? 0))
-      byPair.set(pair, {
-        a: Math.min(from, to),
-        b: Math.max(from, to),
-        weight,
-      });
+
+  private build(start: number, end: number, parent: number): number {
+    const { x, y } = this.slots;
+    const node = this.size++;
+    let left = Infinity,
+      right = -Infinity,
+      top = Infinity,
+      bottom = -Infinity;
+    for (let at = start; at < end; at++) {
+      const slot = this.order[at];
+      left = Math.min(left, x[slot]);
+      right = Math.max(right, x[slot]);
+      top = Math.min(top, y[slot]);
+      bottom = Math.max(bottom, y[slot]);
+    }
+    this.left[node] = left;
+    this.right[node] = right;
+    this.top[node] = top;
+    this.bottom[node] = bottom;
+    this.start[node] = start;
+    this.length[node] = end - start;
+    this.remaining[node] = end - start;
+    this.parent[node] = parent;
+    if (end - start > LEAF_SLOTS) {
+      const axis = right - left >= bottom - top ? x : y;
+      this.order
+        .subarray(start, end)
+        .sort((a, b) => axis[a] - axis[b] || a - b);
+      const middle = start + ((end - start) >> 1);
+      this.first[node] = this.build(start, middle, node);
+      this.second[node] = this.build(middle, end, node);
+    }
+    return node;
   }
-  if (!byPair.size && !anchored) return [assignment, assignment, assignment];
-  // Canonical accumulation order makes both floating-point scores and ties
-  // independent of the order in which upstream nodes and edges arrived.
-  const links = [...byPair.values()].sort((a, b) => a.a - b.a || a.b - b.b);
+
+  private boxDistance(node: number, x: number, y: number): number {
+    const dx = Math.max(this.left[node] - x, 0, x - this.right[node]);
+    const dy = Math.max(this.top[node] - y, 0, y - this.bottom[node]);
+    return dx * dx + dy * dy;
+  }
+
+  /** The leaf nearest the point, whether or not its slots are taken. */
+  leafNear(x: number, y: number): number {
+    let node = 0;
+    while (this.first[node] >= 0) {
+      const a = this.first[node];
+      const b = this.second[node];
+      node = this.boxDistance(a, x, y) <= this.boxDistance(b, x, y) ? a : b;
+    }
+    return node;
+  }
+
+  /** Take a free slot near the point. */
+  take(x: number, y: number): number {
+    let node = 0;
+    while (this.first[node] >= 0) {
+      const a = this.first[node];
+      const b = this.second[node];
+      node =
+        this.remaining[a] &&
+        (!this.remaining[b] ||
+          this.boxDistance(a, x, y) <= this.boxDistance(b, x, y))
+          ? a
+          : b;
+    }
+    let best = -1;
+    let distance = Infinity;
+    const end = this.start[node] + this.length[node];
+    for (let at = this.start[node]; at < end; at++) {
+      const slot = this.order[at];
+      if (this.used[slot]) continue;
+      const dx = this.slots.x[slot] - x;
+      const dy = this.slots.y[slot] - y;
+      const candidate = dx * dx + dy * dy;
+      if (candidate < distance || (candidate === distance && slot < best)) {
+        best = slot;
+        distance = candidate;
+      }
+    }
+    this.used[best] = 1;
+    for (; node >= 0; node = this.parent[node]) this.remaining[node]--;
+    return best;
+  }
+}
+
+/** The links of each node as one run per node: node `i` has the entries from
+ * `offsets[i]` to `offsets[i + 1]`. */
+type Relations = {
+  offsets: Uint32Array;
+  neighbour: Uint32Array;
+  weight: Float64Array;
+  /** Where the same link sits among its other end's entries. */
+  reverse: Uint32Array;
+  /** The summed weight of each node's links. */
+  degree: Float64Array;
+};
+
+function relationsOf(count: number, links: LinkArrays): Relations {
+  const size = links.weight.length;
   const degree = new Float64Array(count);
   const offsets = new Uint32Array(count + 1);
-  for (const edge of links) {
-    degree[edge.a] += edge.weight;
-    degree[edge.b] += edge.weight;
-    offsets[edge.a + 1]++;
-    offsets[edge.b + 1]++;
+  for (let at = 0; at < size; at++) {
+    degree[links.a[at]] += links.weight[at];
+    degree[links.b[at]] += links.weight[at];
+    offsets[links.a[at] + 1]++;
+    offsets[links.b[at] + 1]++;
   }
   for (let index = 1; index <= count; index++)
     offsets[index] += offsets[index - 1];
-  const cursor = offsets.slice();
-  const neighbours = new Uint32Array(links.length * 2);
-  const weights = new Float64Array(links.length * 2);
-  for (const edge of links) {
-    for (const [from, to] of [
-      [edge.a, edge.b],
-      [edge.b, edge.a],
-    ]) {
-      const at = cursor[from]++;
-      neighbours[at] = to;
-      weights[at] = edge.weight;
-    }
+  const next = offsets.slice();
+  const neighbour = new Uint32Array(size * 2);
+  const weight = new Float64Array(size * 2);
+  const reverse = new Uint32Array(size * 2);
+  for (let at = 0; at < size; at++) {
+    const forward = next[links.a[at]]++;
+    const back = next[links.b[at]]++;
+    neighbour[forward] = links.b[at];
+    neighbour[back] = links.a[at];
+    weight[forward] = links.weight[at];
+    weight[back] = links.weight[at];
+    reverse[forward] = back;
+    reverse[back] = forward;
   }
+  return { offsets, neighbour, weight, reverse, degree };
+}
 
+/** Plain, not squared, length: squaring rewards parking a title between
+ * distant ties, which breaks up tight groups of related titles. */
+function distance(ax: number, ay: number, bx: number, by: number): number {
+  return Math.sqrt((ax - bx) * (ax - bx) + (ay - by) * (ay - by));
+}
+
+/** How many times every title may trade places after the growth. */
+const SWAP_PASSES = 2;
+
+/**
+ * Assign titles to a fixed spiral's slots; entry `i` of the answer is the slot
+ * title `i` takes. The strongest ties grow first; each title takes a free slot
+ * near its neighbours' weighted centre, and its anchor when it has one. The
+ * bounded swap passes then shorten incident relationships without changing any
+ * spiral point or accepting a worse assignment.
+ *
+ * `links` must be canonical (see `canonicalLinks`).
+ */
+export function assignSpiralSlots(
+  slots: PointArrays,
+  links: LinkArrays,
+  anchors: AnchorArrays,
+  swapPasses: number = SWAP_PASSES,
+): Int32Array {
+  const count = slots.x.length;
+  const identity = Int32Array.from({ length: count }, (_, index) => index);
+  const anchored = anchors.weight.some((weight) => weight > 0);
+  if (count < 2 || (links.weight.length === 0 && !anchored)) return identity;
+  const relations = relationsOf(count, links);
+  const { degree } = relations;
+  // The most tied titles first; also the order the swap passes visit them in.
+  const seeds = Uint32Array.from(identity).sort(
+    (a, b) =>
+      degree[b] - degree[a] || anchors.weight[b] - anchors.weight[a] || a - b,
+  );
+  const tree = new SlotTree(slots);
+  const grown = growAssignment(slots, relations, anchors, seeds, tree);
+  const cost = (assignment: Int32Array) =>
+    assignmentCost(assignment, slots, links, anchors);
+  const assignment = cost(identity) < cost(grown) ? identity : grown;
+  improveBySwapping(
+    assignment,
+    slots,
+    relations,
+    anchors,
+    seeds,
+    tree,
+    swapPasses,
+  );
+  return assignment;
+}
+
+/** The weighted length of every link and every pull toward an anchor. */
+function assignmentCost(
+  assignment: Int32Array,
+  { x, y }: PointArrays,
+  links: LinkArrays,
+  anchors: AnchorArrays,
+): number {
+  let sum = 0;
+  for (let at = 0; at < links.weight.length; at++) {
+    const a = assignment[links.a[at]];
+    const b = assignment[links.b[at]];
+    sum += links.weight[at] * distance(x[a], y[a], x[b], y[b]);
+  }
+  for (let node = 0; node < assignment.length; node++) {
+    const weight = anchors.weight[node];
+    if (!weight) continue;
+    const slot = assignment[node];
+    sum +=
+      weight * distance(x[slot], y[slot], anchors.x[node], anchors.y[node]);
+  }
+  return sum;
+}
+
+/**
+ * Place every title once. The title with the largest share of its ties already
+ * placed goes next, so a group of related titles fills in before the growth
+ * moves on; with none waiting, the next seed starts a new group.
+ */
+function growAssignment(
+  slots: PointArrays,
+  { offsets, neighbour, weight, degree }: Relations,
+  anchors: AnchorArrays,
+  seeds: Uint32Array,
+  tree: SlotTree,
+): Int32Array {
+  const count = slots.x.length;
+  const assignment = new Int32Array(count).fill(-1);
+  /** The weight of a title's ties already placed, and the strongest one. */
   const support = new Float64Array(count);
   const strongest = new Float64Array(count);
-  // Targets start at each title's anchor; placed neighbours add to them.
-  const pull = Float64Array.from(anchorWeight);
-  const centreX = anchorX.map((x, index) => x * anchorWeight[index]);
-  const centreY = anchorY.map((y, index) => y * anchorWeight[index]);
-  // The title with the largest share of its ties already placed grows next,
-  // so a group of related titles fills in before the growth moves on.
+  // Targets start at each title's anchor; placed neighbours add to them. A
+  // title's target is its weighted sum of points over `pull`.
+  const pull = Float64Array.from(anchors.weight);
+  const sumX = anchors.x.map((x, node) => x * anchors.weight[node]);
+  const sumY = anchors.y.map((y, node) => y * anchors.weight[node]);
+
   // An indexed heap holds at most one entry per title, rather than one entry
   // per score update in a dense neighbourhood.
-  const heap: number[] = [];
+  const heap = new Int32Array(count);
   const heapIndex = new Int32Array(count).fill(-1);
-  const preferred = (a: number, b: number) =>
-    support[a] * degree[b] > support[b] * degree[a] ||
-    (support[a] * degree[b] === support[b] * degree[a] &&
-      (strongest[a] > strongest[b] ||
-        (strongest[a] === strongest[b] &&
-          (degree[a] > degree[b] || (degree[a] === degree[b] && a < b)))));
-  const swap = (a: number, b: number) => {
-    [heap[a], heap[b]] = [heap[b], heap[a]];
-    heapIndex[heap[a]] = a;
-    heapIndex[heap[b]] = b;
+  let heapSize = 0;
+  const preferred = (a: number, b: number) => {
+    // The shares `support / degree` compared without dividing.
+    const shareA = support[a] * degree[b];
+    const shareB = support[b] * degree[a];
+    if (shareA !== shareB) return shareA > shareB;
+    if (strongest[a] !== strongest[b]) return strongest[a] > strongest[b];
+    if (degree[a] !== degree[b]) return degree[a] > degree[b];
+    return a < b;
+  };
+  const settle = (node: number, index: number) => {
+    heap[index] = node;
+    heapIndex[node] = index;
   };
   const raise = (node: number) => {
-    let index = heapIndex[node];
-    if (index < 0) {
-      index = heap.length;
-      heap.push(node);
-      heapIndex[node] = index;
-    }
+    let index = heapIndex[node] < 0 ? heapSize++ : heapIndex[node];
     while (index > 0) {
       const parent = (index - 1) >> 1;
-      if (!preferred(heap[index], heap[parent])) break;
-      swap(index, parent);
+      if (!preferred(node, heap[parent])) break;
+      settle(heap[parent], index);
       index = parent;
     }
+    settle(node, index);
   };
   const pop = () => {
     const node = heap[0];
-    const last = heap.pop()!;
     heapIndex[node] = -1;
-    if (heap.length) {
-      heap[0] = last;
-      heapIndex[last] = 0;
-      let index = 0;
-      while (index * 2 + 1 < heap.length) {
-        let child = index * 2 + 1;
-        if (child + 1 < heap.length && preferred(heap[child + 1], heap[child]))
-          child++;
-        if (!preferred(heap[child], heap[index])) break;
-        swap(child, index);
-        index = child;
-      }
+    const last = heap[--heapSize];
+    if (heapSize === 0) return node;
+    let index = 0;
+    for (;;) {
+      let child = index * 2 + 1;
+      if (child >= heapSize) break;
+      if (child + 1 < heapSize && preferred(heap[child + 1], heap[child]))
+        child++;
+      if (!preferred(heap[child], last)) break;
+      settle(heap[child], index);
+      index = child;
     }
+    settle(last, index);
     return node;
   };
 
-  const seeds = Array.from({ length: count }, (_, index) => index).sort(
-    (a, b) =>
-      degree[b] - degree[a] || anchorWeight[b] - anchorWeight[a] || a - b,
-  );
-  const available = availableSlots(slots);
-  // Plain, not squared, length: squaring rewards parking a title between
-  // distant ties, which breaks up tight groups of related titles.
-  const distance = (a: LayoutPoint, b: LayoutPoint) =>
-    Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
-  const score = (candidate: Int32Array) => {
-    let sum = 0;
-    for (const edge of links)
-      sum +=
-        edge.weight *
-        distance(slots[candidate[edge.a]], slots[candidate[edge.b]]);
-    for (let node = 0; node < count; node++) {
-      if (!anchorWeight[node]) continue;
-      sum +=
-        anchorWeight[node] *
-        distance(slots[candidate[node]], {
-          x: anchorX[node],
-          y: anchorY[node],
-        });
-    }
-    return sum;
-  };
-  const original = assignment;
-  assignment = new Int32Array(count).fill(-1);
   let seed = 0;
-  let firstFreeSlot = 0;
+  let firstFree = 0;
   for (let placed = 0; placed < count; placed++) {
     while (assignment[seeds[seed]] >= 0) seed++;
-    const node = heap.length ? pop() : seeds[seed];
-    while (available.used[firstFreeSlot]) firstFreeSlot++;
-    const target =
+    const node = heapSize > 0 ? pop() : seeds[seed];
+    while (tree.used[firstFree]) firstFree++;
+    const slot =
       pull[node] > 0
-        ? { x: centreX[node] / pull[node], y: centreY[node] / pull[node] }
-        : slots[firstFreeSlot];
-    const slot = available.take(target);
+        ? tree.take(sumX[node] / pull[node], sumY[node] / pull[node])
+        : tree.take(slots.x[firstFree], slots.y[firstFree]);
     assignment[node] = slot;
-    const point = slots[slot];
+    const x = slots.x[slot];
+    const y = slots.y[slot];
     for (let at = offsets[node]; at < offsets[node + 1]; at++) {
-      const neighbour = neighbours[at];
-      if (assignment[neighbour] >= 0) continue;
-      const weight = weights[at];
-      support[neighbour] += weight;
-      pull[neighbour] += weight;
-      strongest[neighbour] = Math.max(strongest[neighbour], weight);
-      centreX[neighbour] += point.x * weight;
-      centreY[neighbour] += point.y * weight;
-      raise(neighbour);
+      const other = neighbour[at];
+      if (assignment[other] >= 0) continue;
+      const tie = weight[at];
+      support[other] += tie;
+      pull[other] += tie;
+      strongest[other] = Math.max(strongest[other], tie);
+      sumX[other] += x * tie;
+      sumY[other] += y * tie;
+      raise(other);
     }
   }
-  if (score(original) < score(assignment)) assignment = original;
-  const passes = [assignment.slice()];
-  const occupant = new Int32Array(count);
-  for (let node = 0; node < count; node++) occupant[assignment[node]] = node;
-  const incidentDelta = (node: number, other: number, next: LayoutPoint) => {
-    const current = slots[assignment[node]];
-    let delta = 0;
-    if (anchorWeight[node]) {
-      const anchor = { x: anchorX[node], y: anchorY[node] };
-      delta +=
-        anchorWeight[node] *
-        (distance(next, anchor) - distance(current, anchor));
-    }
-    for (let at = offsets[node]; at < offsets[node + 1]; at++) {
-      const neighbour = neighbours[at];
-      // The edge between swapped endpoints keeps the same length.
-      if (neighbour === other) continue;
-      const point = slots[assignment[neighbour]];
-      delta += weights[at] * (distance(next, point) - distance(current, point));
-    }
-    return delta;
-  };
-  for (let pass = 0; pass < 2; pass++) {
-    for (const node of seeds) {
-      const edgeCount = offsets[node + 1] - offsets[node];
-      if (!edgeCount && !anchorWeight[node]) continue;
-      let x = anchorX[node] * anchorWeight[node],
-        y = anchorY[node] * anchorWeight[node],
-        strongestAt = offsets[node];
-      for (let at = offsets[node]; at < offsets[node + 1]; at++) {
-        const point = slots[assignment[neighbours[at]]];
-        x += point.x * weights[at];
-        y += point.y * weights[at];
-        if (weights[at] > weights[strongestAt]) strongestAt = at;
-      }
-      // At most two nearby buckets (32 slots), with a fixed incident-edge
-      // budget. Hubs cannot turn refinement into an all-pairs operation.
-      const reach = degree[node] + anchorWeight[node];
-      const candidates = new Set([
-        ...available.near({ x: x / reach, y: y / reach }),
-        ...(edgeCount
-          ? available.near(slots[assignment[neighbours[strongestAt]]])
-          : []),
-      ]);
-      let budget = 2048;
-      let bestDelta = -1e-6;
-      let bestSlot = -1;
-      const current = slots[assignment[node]];
-      for (const slot of candidates) {
-        const other = occupant[slot];
-        if (other === node) continue;
-        const work = edgeCount + offsets[other + 1] - offsets[other] + 2;
-        if (work > budget) continue;
-        budget -= work;
-        const delta =
-          incidentDelta(node, other, slots[slot]) +
-          incidentDelta(other, node, current);
-        if (delta < bestDelta) {
-          bestDelta = delta;
-          bestSlot = slot;
-        }
-      }
-      if (bestSlot >= 0) {
-        const oldSlot = assignment[node];
-        const other = occupant[bestSlot];
-        assignment[node] = bestSlot;
-        assignment[other] = oldSlot;
-        occupant[bestSlot] = node;
-        occupant[oldSlot] = other;
-      }
-    }
-    passes.push(assignment.slice());
-  }
-  return passes;
+  return assignment;
 }
 
-export function assignRelatedSpiralSlots(
-  keys: readonly string[],
-  edges: readonly LibraryGraphEdge[],
-  slots: readonly LayoutPoint[],
-  anchors: readonly (SpiralAnchor | undefined)[] = [],
-): Int32Array {
-  return relatedSpiralSlotPasses(keys, edges, slots, anchors)[2];
+/** The most relations examined for one title's swap, so a hub stays cheap. */
+const SWAP_BUDGET = 2048;
+/** A swap must shorten the relations by more than rounding could. */
+const SWAP_GAIN = 1e-6;
+
+/**
+ * Let each title trade places, in place, with the one whose slot shortens both
+ * their relations most. Candidates sit in the leaf nearest the title's target
+ * and in the leaf around its strongest neighbour.
+ */
+function improveBySwapping(
+  assignment: Int32Array,
+  slots: PointArrays,
+  { offsets, neighbour, weight, reverse, degree }: Relations,
+  anchors: AnchorArrays,
+  seeds: Uint32Array,
+  tree: SlotTree,
+  passes: number,
+): void {
+  const count = assignment.length;
+  const occupant = new Int32Array(count);
+  // Where each title is now, and how long each of its relations is, so that
+  // scoring a swap only measures the new lengths.
+  const nodeX = new Float64Array(count);
+  const nodeY = new Float64Array(count);
+  const lengths = new Float64Array(neighbour.length);
+  const move = (node: number, slot: number) => {
+    assignment[node] = slot;
+    occupant[slot] = node;
+    nodeX[node] = slots.x[slot];
+    nodeY[node] = slots.y[slot];
+  };
+  const measure = (node: number) => {
+    for (let at = offsets[node]; at < offsets[node + 1]; at++) {
+      const other = neighbour[at];
+      const length = distance(
+        nodeX[node],
+        nodeY[node],
+        nodeX[other],
+        nodeY[other],
+      );
+      lengths[at] = length;
+      lengths[reverse[at]] = length;
+    }
+  };
+  for (let node = 0; node < count; node++) move(node, assignment[node]);
+  for (let node = 0; node < count; node++) measure(node);
+
+  // The candidates for one title's swap: the slot, who holds it, the point,
+  // the change in the title's own lengths, and the relation the two share.
+  const most = LEAF_SLOTS * 2;
+  const slotAt = new Int32Array(most);
+  const holder = new Int32Array(most);
+  const shared = new Int32Array(most);
+  const candidateX = new Float64Array(most);
+  const candidateY = new Float64Array(most);
+  const delta = new Float64Array(most);
+  /** A holder's candidate number plus one, or 0 for any other title. */
+  const candidateOf = new Uint8Array(count);
+
+  for (let pass = 0; pass < passes; pass++) {
+    for (const node of seeds) {
+      const first = offsets[node];
+      const end = offsets[node + 1];
+      const pull = anchors.weight[node];
+      if (first === end && !pull) continue;
+      const anchorX = anchors.x[node];
+      const anchorY = anchors.y[node];
+
+      let sumX = anchorX * pull;
+      let sumY = anchorY * pull;
+      let strongestAt = first;
+      for (let at = first; at < end; at++) {
+        sumX += nodeX[neighbour[at]] * weight[at];
+        sumY += nodeY[neighbour[at]] * weight[at];
+        if (weight[at] > weight[strongestAt]) strongestAt = at;
+      }
+      const total = degree[node] + pull;
+      const targetLeaf = tree.leafNear(sumX / total, sumY / total);
+      const tieLeaf =
+        first === end
+          ? targetLeaf
+          : tree.leafNear(
+              nodeX[neighbour[strongestAt]],
+              nodeY[neighbour[strongestAt]],
+            );
+
+      let candidates = 0;
+      let budget = SWAP_BUDGET;
+      const gather = (leaf: number) => {
+        const stop = tree.start[leaf] + tree.length[leaf];
+        for (let at = tree.start[leaf]; at < stop; at++) {
+          const slot = tree.order[at];
+          const other = occupant[slot];
+          if (other === node) continue;
+          const work = end - first + offsets[other + 1] - offsets[other] + 2;
+          if (work > budget) continue;
+          budget -= work;
+          slotAt[candidates] = slot;
+          holder[candidates] = other;
+          shared[candidates] = -1;
+          candidateX[candidates] = slots.x[slot];
+          candidateY[candidates] = slots.y[slot];
+          delta[candidates] = 0;
+          candidateOf[other] = ++candidates;
+        }
+      };
+      gather(targetLeaf);
+      if (tieLeaf !== targetLeaf) gather(tieLeaf);
+
+      const x = nodeX[node];
+      const y = nodeY[node];
+      if (pull) {
+        const current = distance(x, y, anchorX, anchorY);
+        for (let index = 0; index < candidates; index++)
+          delta[index] +=
+            pull *
+            (distance(candidateX[index], candidateY[index], anchorX, anchorY) -
+              current);
+      }
+      // One pass over the title's relations scores every candidate at once.
+      for (let at = first; at < end; at++) {
+        const other = neighbour[at];
+        const otherX = nodeX[other];
+        const otherY = nodeY[other];
+        const tie = weight[at];
+        const current = lengths[at];
+        // The relation between the two titles trading places keeps its
+        // length, so it must not count toward that candidate.
+        const own = candidateOf[other] - 1;
+        const kept = own >= 0 ? delta[own] : 0;
+        for (let index = 0; index < candidates; index++) {
+          const dx = candidateX[index] - otherX;
+          const dy = candidateY[index] - otherY;
+          delta[index] += tie * (Math.sqrt(dx * dx + dy * dy) - current);
+        }
+        if (own >= 0) {
+          delta[own] = kept;
+          shared[own] = reverse[at];
+        }
+      }
+
+      let best = -1;
+      let bestDelta = -SWAP_GAIN;
+      for (let index = 0; index < candidates; index++) {
+        const other = holder[index];
+        candidateOf[other] = 0;
+        let otherDelta = 0;
+        const otherPull = anchors.weight[other];
+        if (otherPull) {
+          const toX = anchors.x[other];
+          const toY = anchors.y[other];
+          otherDelta +=
+            otherPull *
+            (distance(x, y, toX, toY) -
+              distance(nodeX[other], nodeY[other], toX, toY));
+        }
+        const skip = shared[index];
+        for (let at = offsets[other]; at < offsets[other + 1]; at++) {
+          if (at === skip) continue;
+          const dx = x - nodeX[neighbour[at]];
+          const dy = y - nodeY[neighbour[at]];
+          otherDelta +=
+            weight[at] * (Math.sqrt(dx * dx + dy * dy) - lengths[at]);
+        }
+        const change = delta[index] + otherDelta;
+        if (change < bestDelta) {
+          best = index;
+          bestDelta = change;
+        }
+      }
+      if (best < 0) continue;
+      const other = holder[best];
+      const from = assignment[node];
+      move(node, slotAt[best]);
+      move(other, from);
+      measure(node);
+      measure(other);
+    }
+  }
 }
 
 /**

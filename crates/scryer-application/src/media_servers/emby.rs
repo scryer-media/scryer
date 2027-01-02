@@ -33,25 +33,25 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::media_servers::CONNECTION_NOT_FOUND,
+                    crate::MediaServerReason::ConnectionNotFound,
                     format!("media server connection {connection_id}"),
                 )
             })?;
         if connection.provider != MediaServerProvider::Emby {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media_servers::EMBY_CONNECT_TEST_REQUIRES_EMBY_CONNECTION,
+                crate::MediaServerReason::EmbyConnectTestRequiresEmbyConnection,
                 "Emby Connect test requires an Emby connection",
             ));
         }
         if !connection.emby_connect_enabled {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media_servers::EMBY_CONNECT_SIGN_DISABLED_CONNECTION,
+                crate::MediaServerReason::EmbyConnectSignDisabledConnection,
                 "Emby Connect sign-in is disabled for this connection",
             ));
         }
         let server_id = connection.emby_server_id.as_deref().ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::media_servers::EMBY_CONNECTION_NO_VERIFIED_SERVER_IDENTITY,
+                crate::MediaServerReason::EmbyConnectionNoVerifiedServerIdentity,
                 "Emby connection has no verified server identity",
             )
         })?;
@@ -106,18 +106,21 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::media_servers::CONNECTION_NOT_FOUND,
+                    crate::MediaServerReason::ConnectionNotFound,
                     format!("media server connection {connection_id}"),
                 )
             })?;
         if connection.provider != MediaServerProvider::Emby {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media_servers::EMBY_USER_LISTING_REQUIRES_EMBY_CONNECTION,
+                crate::MediaServerReason::EmbyUserListingRequiresEmbyConnection,
                 "Emby user listing requires an Emby connection",
             ));
         }
         let api_key = connection.api_key.as_deref().ok_or_else(|| {
-            AppError::validation_refused(crate::error_reasons::media_servers::EMBY_USER_LISTING_REQUIRES_SAVED_INTEGRATION_API_KEY, "Emby user listing requires a saved integration API key")
+            AppError::validation_refused(
+                crate::MediaServerReason::EmbyUserListingRequiresSavedIntegrationApiKey,
+                "Emby user listing requires a saved integration API key",
+            )
         })?;
         self.services
             .integrations
@@ -143,19 +146,19 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::media_servers::CONNECTION_NOT_FOUND,
+                    crate::MediaServerReason::ConnectionNotFound,
                     format!("media server connection {connection_id}"),
                 )
             })?;
         if connection.provider != MediaServerProvider::Emby {
             return Err(AppError::not_found_reason(
-                crate::error_reasons::media_servers::EMBY_AVATAR_NOT_FOUND,
+                crate::MediaServerReason::EmbyAvatarNotFound,
                 "Emby avatar was not found",
             ));
         }
         let api_key = connection.api_key.as_deref().ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::media_servers::EMBY_AVATAR_NOT_FOUND,
+                crate::MediaServerReason::EmbyAvatarNotFound,
                 "Emby avatar was not found",
             )
         })?;
@@ -210,7 +213,10 @@ impl AppUseCase {
                     || connect_password.is_some()
                     || connect_server_id.is_some()
                 {
-                    return Err(AppError::validation_refused(crate::error_reasons::media_servers::LOCAL_EMBY_SETUP_DOES_NOT_ACCEPT_EMBY_CONNECT_CREDENTIALS, "local Emby setup does not accept Emby Connect credentials"));
+                    return Err(AppError::validation_refused(
+                        crate::MediaServerReason::LocalEmbySetupDoesNotAcceptEmbyConnectCredentials,
+                        "local Emby setup does not accept Emby Connect credentials",
+                    ));
                 }
                 let method = local_setup_method.unwrap_or_else(|| {
                     if api_key.is_some() {
@@ -222,12 +228,12 @@ impl AppUseCase {
                 match method {
                     EmbyLocalSetupMethod::ApiKey => {
                         if admin_username.is_some() || admin_password.is_some() {
-                            return Err(AppError::validation_refused(crate::error_reasons::media_servers::CHOOSE_EITHER_EMBY_API_KEY_LOCAL_ADMINISTRATOR_CREDENTIALS_NOT_BOTH, "choose either an Emby API key or local administrator credentials, not both"
+                            return Err(AppError::validation_refused(crate::MediaServerReason::ChooseEitherEmbyApiKeyLocalAdministratorCredentialsNotBoth, "choose either an Emby API key or local administrator credentials, not both"
                                     ));
                         }
                         let api_key = api_key.ok_or_else(|| {
                             AppError::validation_refused(
-                                crate::error_reasons::media_servers::EMBY_API_KEY_REQUIRED,
+                                crate::MediaServerReason::EmbyApiKeyRequired,
                                 "Emby API key is required",
                             )
                         })?;
@@ -246,12 +252,12 @@ impl AppUseCase {
                     }
                     EmbyLocalSetupMethod::AdminCredentials => {
                         if api_key.is_some() {
-                            return Err(AppError::validation_refused(crate::error_reasons::media_servers::CHOOSE_EITHER_EMBY_API_KEY_LOCAL_ADMINISTRATOR_CREDENTIALS_NOT_BOTH, "choose either an Emby API key or local administrator credentials, not both"
+                            return Err(AppError::validation_refused(crate::MediaServerReason::ChooseEitherEmbyApiKeyLocalAdministratorCredentialsNotBoth, "choose either an Emby API key or local administrator credentials, not both"
                                     ));
                         }
                         let (Some(username), Some(password)) = (admin_username, admin_password)
                         else {
-                            return Err(AppError::validation_refused(crate::error_reasons::media_servers::BOTH_EMBY_ADMINISTRATOR_USERNAME_PASSWORD_REQUIRED, "both Emby administrator username and password are required"));
+                            return Err(AppError::validation_refused(crate::MediaServerReason::BothEmbyAdministratorUsernamePasswordRequired, "both Emby administrator username and password are required"));
                         };
                         self.services
                             .integrations
@@ -268,24 +274,26 @@ impl AppUseCase {
             }
             EmbyConnectionMode::Connect => {
                 if api_key.is_some() || admin_username.is_some() || admin_password.is_some() {
-                    return Err(AppError::validation_refused(crate::error_reasons::media_servers::EMBY_CONNECT_LOCAL_CREDENTIALS_FORBIDDEN, "Emby Connect setup does not accept a pasted API key or local administrator credentials"
-                            ));
+                    return Err(AppError::validation_refused(
+                        crate::MediaServerReason::EmbyConnectLocalCredentialsForbidden,
+                        "Emby Connect setup does not accept a pasted API key or local administrator credentials",
+                    ));
                 }
                 let username = connect_username_or_email.ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::media_servers::EMBY_CONNECT_USERNAME_EMAIL_REQUIRED,
+                        crate::MediaServerReason::EmbyConnectUsernameEmailRequired,
                         "Emby Connect username or email is required",
                     )
                 })?;
                 let password = connect_password.ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::media_servers::EMBY_CONNECT_PASSWORD_REQUIRED,
+                        crate::MediaServerReason::EmbyConnectPasswordRequired,
                         "Emby Connect password is required",
                     )
                 })?;
                 let server_id = connect_server_id.ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::media_servers::SELECT_EMBY_CONNECT_SERVER,
+                        crate::MediaServerReason::SelectEmbyConnectServer,
                         "select an Emby Connect server",
                     )
                 })?;
@@ -312,7 +320,7 @@ impl AppUseCase {
                     .finish_emby_api_key_exchange(connection_id, cleanup, true)
                     .await;
             }
-            return Err(AppError::validation_refused(crate::error_reasons::media_servers::SELECTED_EMBY_CONNECT_SERVER_IDENTITY_DOES_NOT_MATCH_REACHABLE_SERVER, "selected Emby Connect server identity does not match the reachable server"));
+            return Err(AppError::validation_refused(crate::MediaServerReason::SelectedEmbyConnectServerIdentityDoesNotMatchReachableServer, "selected Emby Connect server identity does not match the reachable server"));
         }
         Ok(ResolvedEmbyCredentials {
             base_url: exchange.server_identity.api_base_url,

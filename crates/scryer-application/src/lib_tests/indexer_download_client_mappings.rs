@@ -172,6 +172,8 @@ async fn indexer_create_and_update_persist_mapping_atomically() {
                 max_queries_per_minute: None,
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 is_enabled: true,
                 enable_interactive_search: true,
                 enable_auto_search: true,
@@ -201,6 +203,8 @@ async fn indexer_create_and_update_persist_mapping_atomically() {
                 max_queries_per_minute: None,
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 is_enabled: true,
                 enable_interactive_search: true,
                 enable_auto_search: true,
@@ -560,6 +564,8 @@ async fn managed_child_rate_limits_are_operator_owned_and_survive_sync() {
                 max_queries_per_minute: Some(Some(4)),
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 ..Default::default()
             },
         )
@@ -576,6 +582,8 @@ async fn managed_child_rate_limits_are_operator_owned_and_survive_sync() {
                 max_queries_per_minute: Some(Some(0)),
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 ..Default::default()
             },
         )
@@ -597,6 +605,8 @@ async fn managed_child_rate_limits_are_operator_owned_and_survive_sync() {
                 max_queries_per_minute: Some(None),
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 ..Default::default()
             },
         )
@@ -713,6 +723,8 @@ async fn indexer_query_budget_is_refused_on_a_managed_children_parent() {
                 max_queries_per_minute: Some(30),
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 is_enabled: false,
                 enable_interactive_search: false,
                 enable_auto_search: false,
@@ -742,6 +754,8 @@ async fn indexer_query_budget_is_refused_on_a_managed_children_parent() {
                 max_queries_per_minute: Some(Some(30)),
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 ..Default::default()
             },
         )

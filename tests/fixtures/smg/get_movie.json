@@ -17,6 +17,7 @@
         "language": "eng",
         "runtime_minutes": 142,
         "sort_title": "Test Movie Title",
+        "is_adult": false,
         "imdb_id": "tt1234567",
         "genres": [
           "Action",

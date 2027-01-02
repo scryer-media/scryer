@@ -41,6 +41,7 @@ import {
   testProxyConfigMutation,
   updateProxyConfigMutation,
 } from "@/lib/graphql/mutations";
+import { FORM_VALIDATION_STATUS } from "@/lib/utils/status-toast";
 
 export function SettingsProxiesContainer() {
   const setGlobalStatus = useGlobalStatus();
@@ -277,7 +278,10 @@ export function SettingsProxiesContainer() {
     (text: string): boolean => {
       const parsed = parseWireguardConfig(text);
       if (!parsed) {
-        setGlobalStatus(t("status.proxyImportConfigUnreadable"));
+        setGlobalStatus(
+          t("status.proxyImportConfigUnreadable"),
+          FORM_VALIDATION_STATUS,
+        );
         return false;
       }
       setProxyDraft((prev) => {
@@ -342,12 +346,12 @@ export function SettingsProxiesContainer() {
       const name = draft.name.trim();
       const baseUrl = draft.baseUrl.trim();
       if (!name || !baseUrl) {
-        setGlobalStatus(t("settings.proxyValidation"));
+        setGlobalStatus(t("settings.proxyValidation"), FORM_VALIDATION_STATUS);
         return;
       }
       const tunnelProblem = tunnelValidationMessage(draft);
       if (tunnelProblem) {
-        setGlobalStatus(tunnelProblem);
+        setGlobalStatus(tunnelProblem, FORM_VALIDATION_STATUS);
         return;
       }
 

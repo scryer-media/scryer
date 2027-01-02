@@ -159,7 +159,7 @@ pub fn image_content_type(bytes: &[u8]) -> Option<&'static str> {
     Some(format.content_type())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
 

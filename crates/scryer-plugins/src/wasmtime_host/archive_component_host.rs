@@ -1,38 +1,47 @@
-//! WASI Preview 2 host for archive-extractor components.
+//! Host for archive-extractor components.
 //!
-//! Archive extractors are components, and only components: the core-module
-//! archive backing (wasip1 command + raw pointer crypto ABI) was removed in the
-//! hard cut to `scryer:archive/archive-extractor@1.0.0`. What survives from it
-//! is the shape of the sandbox — a read-only source preopen, a writable output
-//! preopen, a private `TMPDIR` scratch dir, a memory cap, and an epoch deadline
-//! — and the crypto/CRC cores, which now back the world's `crypto` import
-//! instead of a hand-registered linker namespace.
+//! The sandbox is a read-only source preopen, a writable output preopen, a
+//! private `TMPDIR` scratch dir, a memory cap, and an epoch deadline. The
+//! crypto/CRC cores back the world's `crypto` import.
 //!
-//! Two package versions are served. `@1.1.0` adds the catalog `crc` import;
-//! its world exports are identical to `@1.0.0`, so both versions' `crypto`
+//! Four package versions are served. `@1.1.0` adds the catalog `crc` import;
+//! its world exports are identical to `@1.0.0`, so both `crypto`
 //! interfaces are registered in one linker and a single `@1.1.0` export
 //! binding drives either kind of guest.
 //!
-//! Instance-per-request, exactly as the command protocol was: one `process`
-//! call per plugin invocation, then the whole `Store` is dropped.
+//! `@1.2.0` adds the `scryer:payload/held` import to 1.1. An extractor's
+//! content is in its preopened directories, so the interface has nothing to
+//! hold and every call answers `not-available`.
+//!
+//! `@1.3.0` imports what 1.2 does and makes `process` an `async func`. The type
+//! of that export tells it apart, and only its extractors may use Preview 3
+//! files: from the plain function of the earlier versions a guest cannot wait
+//! for such a read or write to end, so one built that way is refused.
 
-use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::borrow::Cow;
+use std::time::Duration;
 
 use scryer_application::{AppError, AppResult};
 use scryer_plugin_sdk::{ArchiveExtractionLimits, ArchivePluginProcessResponse, PluginDescriptor};
-use tracing::Instrument;
-use wasmtime::component::{Component, HasSelf, Linker, ResourceTable};
-use wasmtime::{Engine, Store, UpdateDeadline};
-use wasmtime_wasi::p2::pipe::MemoryOutputPipe;
-use wasmtime_wasi::{WasiCtx, WasiCtxView, WasiView};
+use wasmtime::Store;
+use wasmtime::component::{HasSelf, Linker};
 
+use super::archive_filesystem_limits::{FilesystemLimits, LimitsFilesystem};
+use super::component_facts::ComponentFacts;
+use super::deadline::DeadlinePolicy;
+use super::error::{
+    ComponentLoadError, HostInterface, HostLoadError, PluginHostKind, contract_invocation_errors,
+};
+use super::family_host::{
+    self, CommandFamily, ComponentFamily, ComponentInvocation, InstanceCtx, InstanceFamily,
+    LinkedComponent, ProcessResult, STDERR_TAIL_BYTES, family_events,
+};
+use super::held_payload::HeldPayloads;
+use super::host_services::HostServices;
+use super::module_cache::ModuleFlavor;
+use super::wasi::{self, WasiGenerations};
+use super::{crypto_host, held_payload_host};
 use crate::runtime_backing::PluginInstanceSpec;
-use crate::wasmtime_host::sandbox::{self, HostLimits, PreparedComponentSandbox};
-use crate::wasmtime_host::{crypto_host, engine, error, module_cache};
-
-#[path = "archive_filesystem_limits.rs"]
-mod filesystem_limits;
 
 mod contract_v1_0 {
     wasmtime::component::bindgen!({
@@ -51,47 +60,54 @@ mod contract_v1_1 {
     });
 }
 
+mod contract_v1_3 {
+    wasmtime::component::bindgen!({
+        world: "scryer:archive/archive-extractor@1.3.0",
+        // The imports are those of 1.1 and the held payload interface, whose
+        // hosts are registered for the earlier versions.
+        path: ["wit/payload-v1.0.0", "wit/archive-v1.1.0", "wit/archive-v1.3.0"],
+        exports: { default: async },
+    });
+}
+
+contract_invocation_errors!(contract_v1_1, contract_v1_3);
+
 use self::contract_v1_0::scryer::archive::crypto as crypto_v1_0;
-use self::contract_v1_1::InvocationError;
 use self::contract_v1_1::scryer::archive::crypto as crypto_v1_1;
 
-/// Describe runs reuse the 10s describe budget of every other backing.
-const DESCRIBE_TIMEOUT: Duration = Duration::from_secs(10);
-
-/// Amount of guest stderr forwarded to tracing / attached to error messages.
-const STDERR_TAIL_BYTES: usize = 8 * 1024;
-
 /// Identifying context for one archive component invocation.
-pub(crate) struct ArchiveInvocation<'a> {
-    pub(crate) plugin_id: &'a str,
-    pub(crate) plugin_version: &'a str,
-    pub(crate) operation: &'a str,
+pub(crate) type ArchiveInvocation<'a> = ComponentInvocation<'a>;
+
+/// The export bindings: one serves 1.0, 1.1 and 1.2, which export the same
+/// functions and differ in their imports only.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum ArchiveContractVersion {
+    V1_1,
+    V1_3,
 }
 
-/// Compile-and-link validation for an archive component artifact, mirroring
-/// `validate_indexer_component`.
-pub(crate) fn validate_archive_component(wasm: &[u8]) -> Result<(), String> {
-    ArchiveComponentRuntime::new(engine::shared_async_engine(), wasm).map(|_| ())
-}
+pub(crate) struct ArchiveFamily;
 
-/// Store data for one archive component invocation.
-pub(crate) struct ArchiveComponentCtx {
-    table: ResourceTable,
-    wasi: WasiCtx,
-    limits: HostLimits,
-    filesystem_limits: filesystem_limits::FilesystemLimits,
-}
+type Ctx = InstanceCtx<ArchiveFamily>;
 
-impl WasiView for ArchiveComponentCtx {
-    fn ctx(&mut self) -> WasiCtxView<'_> {
-        WasiCtxView {
-            ctx: &mut self.wasi,
-            table: &mut self.table,
-        }
+impl InstanceFamily for ArchiveFamily {
+    type State = FilesystemLimits;
+
+    family_events! {
+        noun: "archive",
+        target: "scryer_plugins::archive",
+        span: "archive_plugin_invoke",
+        stderr: debug(tail => %scryer_application::redact_archive_diagnostic(tail)),
     }
 }
 
-impl crypto_v1_0::Host for ArchiveComponentCtx {
+impl LimitsFilesystem for Ctx {
+    fn filesystem_limits(&mut self) -> &mut FilesystemLimits {
+        &mut self.state
+    }
+}
+
+impl crypto_v1_0::Host for Ctx {
     fn aes_cbc_decrypt(
         &mut self,
         key: Vec<u8>,
@@ -111,7 +127,7 @@ impl crypto_v1_0::Host for ArchiveComponentCtx {
     }
 }
 
-impl crypto_v1_1::Host for ArchiveComponentCtx {
+impl crypto_v1_1::Host for Ctx {
     fn aes_cbc_decrypt(
         &mut self,
         key: Vec<u8>,
@@ -209,193 +225,195 @@ const fn catalog_algorithm(algorithm: crypto_v1_1::CrcAlgorithm) -> crc_turbo::C
     }
 }
 
-/// A compiled archive component plus its pre-instantiated world binding.
-pub(crate) struct ArchiveComponentRuntime {
-    component: Arc<Component>,
-    instance_pre: contract_v1_1::ArchiveExtractorPre<ArchiveComponentCtx>,
+pub(crate) enum ArchiveBound {
+    V1_1(contract_v1_1::ArchiveExtractorPre<Ctx>),
+    V1_3(contract_v1_3::ArchiveExtractorPre<Ctx>),
 }
 
-impl ArchiveComponentRuntime {
-    /// The runtime for `wasm`, linked once per cached module and shared by
-    /// every invocation of the same bytes. Each invocation still builds its own
-    /// `Store`, so nothing a guest does outlives it.
-    pub(crate) fn new(engine: &Engine, wasm: &[u8]) -> Result<Arc<Self>, String> {
-        let (component, runtime) =
-            module_cache::binding_for(module_cache::ModuleFlavor::Archive, wasm, |component| {
-                Self::link(engine, Arc::clone(component))
-            })?;
-        if !Engine::same(component.engine(), engine) {
-            return Err(
-                "archive component cache returned an artifact for a different engine".into(),
-            );
+pub(crate) enum ArchivePlugin {
+    V1_1(contract_v1_1::ArchiveExtractor),
+    V1_3(contract_v1_3::ArchiveExtractor),
+}
+
+impl ComponentFamily for ArchiveFamily {
+    const FLAVOR: ModuleFlavor = ModuleFlavor::Archive;
+    const DEADLINE: DeadlinePolicy = DeadlinePolicy::YieldUntilSpent;
+
+    type Ctx = Ctx;
+    type Revision = ArchiveContractVersion;
+    type Bound = ArchiveBound;
+
+    fn revision(facts: &ComponentFacts) -> ArchiveContractVersion {
+        if facts.exports_async_process() {
+            ArchiveContractVersion::V1_3
+        } else {
+            ArchiveContractVersion::V1_1
         }
-        Ok(runtime)
     }
 
-    fn link(engine: &Engine, component: Arc<Component>) -> Result<Self, String> {
-        if !Engine::same(component.engine(), engine) {
-            return Err(
-                "archive component cache returned an artifact for a different engine".into(),
-            );
-        }
-        let mut linker = Linker::new(engine);
-        wasmtime_wasi::p2::add_to_linker_async(&mut linker)
-            .map_err(|error| format!("failed to register WASI Preview 2: {error:#}"))?;
-        filesystem_limits::add_to_linker(&mut linker)
-            .map_err(|error| format!("failed to register archive filesystem limits: {error:#}"))?;
-        contract_v1_0::ArchiveExtractor::add_to_linker::<
-            ArchiveComponentCtx,
-            HasSelf<ArchiveComponentCtx>,
-        >(&mut linker, |ctx| ctx)
-        .map_err(|error| format!("failed to register archive 1.0 component host: {error:#}"))?;
-        contract_v1_1::ArchiveExtractor::add_to_linker::<
-            ArchiveComponentCtx,
-            HasSelf<ArchiveComponentCtx>,
-        >(&mut linker, |ctx| ctx)
-        .map_err(|error| format!("failed to register archive 1.1 component host: {error:#}"))?;
-        let raw_instance_pre = linker
-            .instantiate_pre(&component)
-            .map_err(|error| format!("failed to preinstantiate archive component: {error:#}"))?;
-        // The 1.0 and 1.1 worlds export the same functions, so the 1.1 export
-        // binding serves both; only the imports differ, and both are linked.
-        let instance_pre = contract_v1_1::ArchiveExtractorPre::new(raw_instance_pre).map_err(
-            |error| {
-                format!(
-                    "archive component exports do not match scryer:archive/archive-extractor@1.1.0 (or @1.0.0): {error:#}"
+    fn link(
+        linker: &mut Linker<Ctx>,
+        generations: WasiGenerations,
+    ) -> Result<(), ComponentLoadError> {
+        let register = |interface| {
+            move |error| HostLoadError::Register {
+                family: Self::FLAVOR,
+                interface,
+                error,
+            }
+        };
+        wasi::add_filesystem_limits_to_linker(generations, linker)?;
+        contract_v1_0::ArchiveExtractor::add_to_linker::<Ctx, HasSelf<Ctx>>(linker, |ctx| ctx)
+            .map_err(register(HostInterface::ContractV1_0))?;
+        contract_v1_1::ArchiveExtractor::add_to_linker::<Ctx, HasSelf<Ctx>>(linker, |ctx| ctx)
+            .map_err(register(HostInterface::ContractV1_1))?;
+        held_payload_host::add_to_linker(linker).map_err(register(HostInterface::Payload))?;
+        Ok(())
+    }
+
+    fn bind(
+        revision: ArchiveContractVersion,
+        component: &LinkedComponent<'_, Ctx>,
+    ) -> Result<ArchiveBound, HostLoadError> {
+        match revision {
+            ArchiveContractVersion::V1_1 => component
+                .bind(
+                    "scryer:archive/archive-extractor@1.1.0 (or @1.0.0)",
+                    contract_v1_1::ArchiveExtractorPre::new,
                 )
-            },
-        )?;
-        Ok(Self {
-            component,
-            instance_pre,
-        })
+                .map(ArchiveBound::V1_1),
+            ArchiveContractVersion::V1_3 => component
+                .bind(
+                    "scryer:archive/archive-extractor@1.3.0",
+                    contract_v1_3::ArchiveExtractorPre::new,
+                )
+                .map(ArchiveBound::V1_3),
+        }
+    }
+}
+
+impl CommandFamily for ArchiveFamily {
+    const KIND: PluginHostKind = PluginHostKind::ArchiveExtractor;
+
+    type Plugin = ArchivePlugin;
+    type Content = ArchiveExtractionLimits;
+    type Reply = ArchivePluginProcessResponse;
+
+    /// The payload store stays closed: an extractor's content is in its
+    /// directories.
+    fn store_content(limits: ArchiveExtractionLimits) -> (HeldPayloads, FilesystemLimits) {
+        (HeldPayloads::default(), FilesystemLimits::new(limits))
+    }
+
+    /// None. The family has no host-call door and no HTTP of its own.
+    fn host_services(_spec: &PluginInstanceSpec) -> HostServices {
+        HostServices::disabled()
     }
 
     async fn instantiate(
-        &self,
-        wasi: WasiCtx,
-        memory_max_bytes: Option<usize>,
-        timeout: Duration,
-        filesystem_limits: ArchiveExtractionLimits,
-    ) -> Result<(Store<ArchiveComponentCtx>, contract_v1_1::ArchiveExtractor), wasmtime::Error>
-    {
-        let mut store = Store::new(
-            self.component.engine(),
-            ArchiveComponentCtx {
-                table: ResourceTable::new(),
-                wasi,
-                limits: HostLimits::new(memory_max_bytes),
-                filesystem_limits: filesystem_limits::FilesystemLimits::new(filesystem_limits),
-            },
-        );
-        store.limiter(|ctx: &mut ArchiveComponentCtx| &mut ctx.limits);
-        configure_epoch_deadline(&mut store, tokio::time::Instant::now() + timeout);
-        let plugin = self.instance_pre.instantiate_async(&mut store).await?;
-        Ok((store, plugin))
+        bound: &ArchiveBound,
+        store: &mut Store<Ctx>,
+    ) -> wasmtime::Result<ArchivePlugin> {
+        Ok(match bound {
+            ArchiveBound::V1_1(pre) => ArchivePlugin::V1_1(pre.instantiate_async(store).await?),
+            ArchiveBound::V1_3(pre) => ArchivePlugin::V1_3(pre.instantiate_async(store).await?),
+        })
     }
-}
 
-/// CPU-bound guests must return control often enough for the enclosing job's
-/// timeout or cancellation to drop the invocation future. Keep the trap
-/// deadline fixed across these yields rather than renewing the runtime budget.
-fn configure_epoch_deadline<T: Send + 'static>(
-    store: &mut Store<T>,
-    deadline: tokio::time::Instant,
-) {
-    store.set_epoch_deadline(1);
-    store.epoch_deadline_callback(move |_| {
-        if tokio::time::Instant::now() >= deadline {
-            Ok(UpdateDeadline::Interrupt)
-        } else {
-            Ok(UpdateDeadline::YieldCustom(
-                1,
-                Box::pin(tokio::task::yield_now()),
-            ))
+    async fn call_describe(
+        plugin: &ArchivePlugin,
+        store: &mut Store<Ctx>,
+    ) -> wasmtime::Result<Vec<u8>> {
+        match plugin {
+            ArchivePlugin::V1_1(plugin) => plugin.call_describe(store).await,
+            ArchivePlugin::V1_3(plugin) => plugin.call_describe(store).await,
         }
-    });
-}
+    }
 
-/// Extract a descriptor from an archive component through the world's
-/// `describe` export.
-///
-/// The loader's descriptor path is synchronous while component guests run on
-/// the async engine, so the call is driven on a private current-thread runtime
-/// on its own thread. That is safe from inside a Tokio worker (no nested
-/// `block_on`) and from a plain thread alike; describe happens on install and
-/// reload, never per invocation.
-pub(crate) fn archive_component_describe(wasm: &[u8]) -> Result<PluginDescriptor, String> {
-    std::thread::scope(|scope| {
-        scope
-            .spawn(|| {
-                let runtime = tokio::runtime::Builder::new_current_thread()
-                    .enable_all()
-                    .build()
-                    .map_err(|error| {
-                        format!("failed to start archive component describe runtime: {error}")
-                    })?;
-                runtime.block_on(describe_async(wasm))
-            })
-            .join()
-            .map_err(|_| "archive component describe thread panicked".to_string())?
-    })
-}
+    async fn call_process(
+        plugin: &ArchivePlugin,
+        store: &mut Store<Ctx>,
+        request: Cow<'_, [u8]>,
+    ) -> ProcessResult {
+        match plugin {
+            ArchivePlugin::V1_1(plugin) => plugin
+                .call_process(store, &request)
+                .await
+                .map(|reply| reply.map_err(Into::into)),
+            ArchivePlugin::V1_3(plugin) => {
+                let request = request.into_owned();
+                store
+                    .run_concurrent(async move |accessor| {
+                        plugin.call_process(accessor, request).await
+                    })
+                    .await
+                    .flatten()
+                    .map(|reply| reply.map_err(Into::into))
+            }
+        }
+    }
 
-async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, String> {
-    let runtime = ArchiveComponentRuntime::new(engine::shared_async_engine(), wasm)?;
-    let (wasi, stderr) = sandbox::build_component_describe_sandbox();
-    let (mut store, plugin) = runtime
-        .instantiate(
-            wasi,
-            None,
-            DESCRIBE_TIMEOUT,
-            ArchiveExtractionLimits::default(),
+    /// A guest may return while retaining a nonblocking file stream. Finish
+    /// admitted writes before output validation or publication observes it.
+    async fn after_call(
+        generations: WasiGenerations,
+        store: &mut Store<Ctx>,
+        remaining: Duration,
+    ) -> AppResult<()> {
+        tokio::time::timeout(
+            remaining,
+            wasi::settle_filesystem_writes(generations, store.data_mut()),
         )
         .await
-        .map_err(|error| {
-            format!("failed to instantiate archive component for describe: {error:#}")
-        })?;
-    let descriptor_json = plugin.call_describe(&mut store).await.map_err(|error| {
-        let denied = store.data().limits.memory_denied;
-        let failure = error::classify_error(&error, denied);
-        let stderr_tail = tail_of(&stderr);
-        format!(
-            "archive component describe failed ({:?}): {}{}",
-            failure.kind,
-            failure.detail,
-            stderr_suffix(&stderr_tail)
-        )
-    })?;
-    serde_json::from_slice::<PluginDescriptor>(&descriptor_json).map_err(|error| {
-        format!("archive component describe returned invalid PluginDescriptor JSON: {error}")
-    })
-}
+        .map_err(|_| {
+            AppError::archive_extraction_timed_out(
+                "archive output writes exceeded the extraction execution budget",
+            )
+        })?
+        .map_err(|_| AppError::Repository("archive output write failed".into()))?;
+        filesystem_limit_outcome(store.data().state.denied)
+    }
 
-/// Compile (or reuse) the component off the async worker, with the same
-/// preparation timeout the core-module path used.
-async fn prepare_archive_component(
-    wasm: Arc<Vec<u8>>,
-    timeout: Duration,
-) -> Result<Arc<ArchiveComponentRuntime>, String> {
-    let prepare = tokio::task::spawn_blocking(move || {
-        ArchiveComponentRuntime::new(engine::shared_async_engine(), &wasm)
-    });
-    match tokio::time::timeout(timeout, prepare).await {
-        Ok(Ok(result)) => result,
-        Ok(Err(error)) => Err(format!(
-            "archive component preparation task failed: {error}"
-        )),
-        Err(_) => Err(format!(
-            "timed out waiting for archive component rehydration after {} ms",
-            timeout.as_millis()
-        )),
+    fn stderr_tail(stderr: &[u8]) -> String {
+        diagnostic_tail(stderr)
+    }
+
+    /// Archive passwords can appear in what a guest or the runtime says.
+    fn finish_error(error: AppError) -> AppError {
+        match error {
+            AppError::Repository(message) => {
+                AppError::Repository(scryer_application::redact_archive_diagnostic(&message))
+            }
+            AppError::RepositoryFailure { message, kind } => AppError::repository_failure(
+                kind,
+                scryer_application::redact_archive_diagnostic(&message),
+            ),
+            AppError::RepositoryFailed { message, reason } => AppError::RepositoryFailed {
+                message: scryer_application::redact_archive_diagnostic(&message),
+                reason,
+            },
+            other => other,
+        }
     }
 }
 
-/// Instantiate the archive component and run one request→response exchange.
+/// Compile-and-link validation for an archive component artifact.
+pub(crate) fn validate_archive_component(wasm: &[u8]) -> Result<(), ComponentLoadError> {
+    family_host::validate::<ArchiveFamily>(wasm)
+}
+
+/// Extract a descriptor through the world's `describe` export.
+pub(crate) fn archive_component_describe(
+    wasm: &[u8],
+) -> Result<PluginDescriptor, ComponentLoadError> {
+    family_host::describe::<ArchiveFamily>(wasm)
+}
+
+/// [`process_archive_component_with_limits`] with the default limits.
 #[cfg(test)]
 pub(crate) async fn process_archive_component(
     spec: &PluginInstanceSpec,
-    request_json: &str,
+    request_json: &[u8],
     invocation: ArchiveInvocation<'_>,
 ) -> AppResult<ArchivePluginProcessResponse> {
     process_archive_component_with_limits(
@@ -407,231 +425,15 @@ pub(crate) async fn process_archive_component(
     .await
 }
 
+/// Instantiate the archive component and run one request→response exchange.
 pub(crate) async fn process_archive_component_with_limits(
     spec: &PluginInstanceSpec,
-    request_json: &str,
+    request_json: &[u8],
     invocation: ArchiveInvocation<'_>,
     filesystem_limits: ArchiveExtractionLimits,
 ) -> AppResult<ArchivePluginProcessResponse> {
-    let span = tracing::info_span!(
-        "archive_plugin_invoke",
-        plugin_id = invocation.plugin_id,
-        plugin_version = invocation.plugin_version,
-        operation = invocation.operation,
-    );
-    // The span instruments the future rather than an `enter()` guard held
-    // across the awaits below: a guard that straddles an await is left behind
-    // on whichever worker entered it once tokio moves the task, and that
-    // worker then panics on the next span it opens.
-    instrumented_archive_component(spec, request_json, invocation, filesystem_limits)
-        .instrument(span)
+    family_host::process_encoded::<ArchiveFamily>(spec, request_json, filesystem_limits, invocation)
         .await
-}
-
-async fn instrumented_archive_component(
-    spec: &PluginInstanceSpec,
-    request_json: &str,
-    invocation: ArchiveInvocation<'_>,
-    filesystem_limits: ArchiveExtractionLimits,
-) -> AppResult<ArchivePluginProcessResponse> {
-    let started = Instant::now();
-    let request_bytes = request_json.as_bytes().to_vec();
-    let request_len = request_bytes.len();
-
-    let runtime = prepare_archive_component(Arc::clone(&spec.wasm), spec.timeout)
-        .await
-        .map_err(|error| {
-            AppError::Repository(format!(
-                "archive extractor plugin {}@{} failed to prepare: {error}",
-                invocation.plugin_id, invocation.plugin_version
-            ))
-        })?;
-
-    let PreparedComponentSandbox {
-        wasi,
-        stdout: _stdout,
-        stderr,
-        _scratch,
-    } = sandbox::build_component_sandbox(&spec.preopens)?;
-
-    let (mut store, plugin) = match runtime
-        .instantiate(wasi, spec.memory_max_bytes, spec.timeout, filesystem_limits)
-        .await
-    {
-        Ok(instantiated) => instantiated,
-        Err(error) => {
-            let failure = error::classify_error(&error, false);
-            return Err(finish_error(
-                &invocation,
-                spec.timeout,
-                &tail_of(&stderr),
-                &failure,
-                started,
-                request_len,
-            ));
-        }
-    };
-
-    let call_result = plugin.call_process(&mut store, &request_bytes).await;
-    // A guest may return while retaining a nonblocking file stream. Finish
-    // admitted writes before output validation or publication observes it.
-    let remaining = spec.timeout.saturating_sub(started.elapsed());
-    tokio::time::timeout(remaining, filesystem_limits::settle_all(store.data_mut()))
-        .await
-        .map_err(|_| {
-            AppError::archive_extraction_timed_out(
-                "archive output writes exceeded the extraction execution budget",
-            )
-        })?
-        .map_err(|_| AppError::Repository("archive output write failed".into()))?;
-    filesystem_limit_outcome(store.data().filesystem_limits.denied)?;
-    let denied = store.data().limits.memory_denied;
-    let stderr_tail = tail_of(&stderr);
-
-    if !stderr_tail.is_empty() {
-        tracing::debug!(
-            target: "scryer_plugins::archive",
-            plugin_id = invocation.plugin_id,
-            stderr = %scryer_application::redact_archive_diagnostic(&stderr_tail),
-            "archive plugin stderr",
-        );
-    }
-
-    let response_bytes = match call_result {
-        Ok(Ok(response_bytes)) => response_bytes,
-        Ok(Err(invocation_error)) => {
-            let failure = error::protocol_failure(format!(
-                "archive component reported {}",
-                invocation_error_label(invocation_error)
-            ));
-            return Err(finish_error(
-                &invocation,
-                spec.timeout,
-                &stderr_tail,
-                &failure,
-                started,
-                request_len,
-            ));
-        }
-        Err(error) => {
-            let failure = error::classify_error(&error, denied);
-            return Err(finish_error(
-                &invocation,
-                spec.timeout,
-                &stderr_tail,
-                &failure,
-                started,
-                request_len,
-            ));
-        }
-    };
-
-    if denied {
-        let failure = error::classify_error(
-            &wasmtime::Error::msg("guest exceeded the configured memory cap"),
-            true,
-        );
-        return Err(finish_error(
-            &invocation,
-            spec.timeout,
-            &stderr_tail,
-            &failure,
-            started,
-            request_len,
-        ));
-    }
-
-    let response: ArchivePluginProcessResponse = match serde_json::from_slice(&response_bytes) {
-        Ok(response) => response,
-        Err(error) => {
-            let failure = error::protocol_failure(format!(
-                "archive component returned invalid ArchivePluginProcessResponse JSON: {error}"
-            ));
-            return Err(finish_error(
-                &invocation,
-                spec.timeout,
-                &stderr_tail,
-                &failure,
-                started,
-                request_len,
-            ));
-        }
-    };
-
-    tracing::debug!(
-        target: "scryer_plugins::archive",
-        plugin_id = invocation.plugin_id,
-        plugin_version = invocation.plugin_version,
-        operation = invocation.operation,
-        duration_ms = started.elapsed().as_millis() as u64,
-        request_bytes = request_len,
-        response_bytes = response_bytes.len(),
-        disposition = "ok",
-        "archive plugin invocation complete",
-    );
-
-    Ok(response)
-}
-
-const fn invocation_error_label(error: InvocationError) -> &'static str {
-    match error {
-        InvocationError::Failed => "failed",
-        InvocationError::Cancelled => "cancelled",
-        InvocationError::InvalidResponse => "invalid-response",
-    }
-}
-
-fn finish_error(
-    invocation: &ArchiveInvocation<'_>,
-    budget: Duration,
-    stderr_tail: &str,
-    failure: &error::RunFailure,
-    started: Instant,
-    request_len: usize,
-) -> AppError {
-    tracing::debug!(
-        target: "scryer_plugins::archive",
-        plugin_id = invocation.plugin_id,
-        plugin_version = invocation.plugin_version,
-        operation = invocation.operation,
-        duration_ms = started.elapsed().as_millis() as u64,
-        request_bytes = request_len,
-        disposition = ?failure.kind,
-        "archive plugin invocation failed",
-    );
-    let diagnostic = error::to_app_error(
-        failure,
-        &error::InvocationContext {
-            plugin_kind: error::PluginHostKind::ArchiveExtractor,
-            plugin_id: invocation.plugin_id,
-            plugin_version: invocation.plugin_version,
-            operation: invocation.operation,
-            budget,
-            stderr_tail,
-        },
-    );
-    match diagnostic {
-        AppError::Repository(message) => {
-            AppError::Repository(scryer_application::redact_archive_diagnostic(&message))
-        }
-        AppError::RepositoryFailure { message, kind } => AppError::repository_failure(
-            kind,
-            scryer_application::redact_archive_diagnostic(&message),
-        ),
-        AppError::RepositoryFailed { message, reason } => AppError::RepositoryFailed {
-            message: scryer_application::redact_archive_diagnostic(&message),
-            reason,
-        },
-        other => other,
-    }
-}
-
-fn stderr_suffix(stderr_tail: &str) -> String {
-    if stderr_tail.is_empty() {
-        String::new()
-    } else {
-        format!("; guest stderr: {stderr_tail}")
-    }
 }
 
 /// An archive whose output outgrows the extraction quota fails the same way
@@ -646,14 +448,11 @@ fn filesystem_limit_outcome(denied: bool) -> AppResult<()> {
     Ok(())
 }
 
-/// Size-capped, lossy tail of a captured output pipe.
-fn tail_of(pipe: &MemoryOutputPipe) -> String {
-    let bytes = pipe.contents();
-    diagnostic_tail(&bytes)
-}
-
+/// The tail of a guest's stderr. The whole text is redacted before the cut,
+/// which could otherwise split what marks a password.
 fn diagnostic_tail(bytes: &[u8]) -> String {
-    let safe = scryer_application::redact_archive_diagnostic(&String::from_utf8_lossy(bytes));
+    let safe =
+        scryer_application::redact_archive_diagnostic(&scryer_codec::text::utf8_lossy(bytes));
     let mut start = safe.len().saturating_sub(STDERR_TAIL_BYTES);
     while !safe.is_char_boundary(start) {
         start += 1;
@@ -664,10 +463,24 @@ fn diagnostic_tail(bytes: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::wasmtime_host::deadline::configure_epoch_deadline;
     use scryer_plugin_sdk::{
         ArchivePluginOperation, ArchivePluginProcessRequest, ArchivePluginStatus,
     };
     use std::assert_matches;
+    use std::sync::Arc;
+    use wasmtime::Engine;
+
+    /// The contract is published with the plugin development kit, which carries
+    /// its own copy. An edit here alone would make the two differ.
+    #[test]
+    fn the_1_3_contract_is_the_published_one() {
+        let contract = include_bytes!("../../wit/archive-v1.3.0/archive.wit");
+        assert_eq!(
+            blake3::hash(contract).to_hex().as_str(),
+            "c2af75faca9a72332ea89b8ea803a2f53b6ea8cae103da94ac7de8461fd40fec"
+        );
+    }
 
     #[test]
     fn a_filesystem_quota_denial_is_an_extraction_failure() {
@@ -1079,7 +892,7 @@ mod tests {
             preopens: Vec::new(),
             timeout: Duration::from_secs(30),
             memory_max_bytes: None,
-            command_host: crate::wasmtime_host::command_host::CommandHost::disabled(),
+            host_services: crate::wasmtime_host::host_services::HostServices::disabled(),
         }
     }
 
@@ -1095,17 +908,13 @@ mod tests {
 
     #[test]
     fn a_core_module_archive_artifact_fails_world_validation() {
-        let core_module = wat::parse_str(
-            r#"(module
-                (memory (export "memory") 1)
-                (func (export "_start")))"#,
-        )
-        .expect("core module WAT must parse");
+        let core_module = wat::parse_str(r#"(module (memory (export "memory") 1))"#)
+            .expect("core module WAT must parse");
 
         let error = validate_archive_component(&core_module)
             .expect_err("a core module must not validate as an archive component");
         assert!(
-            error.contains("component") || error.contains("compile"),
+            error.to_string().contains("component") || error.to_string().contains("compile"),
             "{error}"
         );
     }
@@ -1116,7 +925,10 @@ mod tests {
 
         let error = validate_archive_component(&wasm)
             .expect_err("an arbitrary component must not pass archive-world validation");
-        assert!(error.contains("exports do not match"), "{error}");
+        assert!(
+            error.to_string().contains("exports do not match"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -1200,7 +1012,7 @@ mod tests {
         let spec = test_spec(fixture_component());
         let response = process_archive_component(
             &spec,
-            &inspect_request_json(),
+            inspect_request_json().as_bytes(),
             ArchiveInvocation {
                 plugin_id: "fixture-archive",
                 plugin_version: "1.0.0",
@@ -1227,7 +1039,7 @@ mod tests {
         let spec = test_spec(fixture_component_for(Contract::V1_1));
         let response = process_archive_component(
             &spec,
-            &inspect_request_json(),
+            inspect_request_json().as_bytes(),
             ArchiveInvocation {
                 plugin_id: "fixture-archive",
                 plugin_version: "1.0.0",
@@ -1260,7 +1072,7 @@ mod tests {
 
         let error = process_archive_component(
             &spec,
-            &inspect_request_json(),
+            inspect_request_json().as_bytes(),
             ArchiveInvocation {
                 plugin_id: "fixture-archive",
                 plugin_version: "1.0.0",
@@ -1274,5 +1086,60 @@ mod tests {
             error.to_string().contains("ArchivePluginProcessResponse"),
             "{error}"
         );
+    }
+
+    /// 1.2 imports the held payload interface, which has nothing to hold here:
+    /// an extractor is told so, and works as before otherwise.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_1_2_component_runs_and_finds_no_payloads() {
+        use crate::held_guest_tests::{FAULT, GuestReply, GuestWorld, HeldStep, guest};
+
+        let mut descriptor: PluginDescriptor =
+            serde_json::from_str(&archive_descriptor_json()).expect("a descriptor");
+        let scryer_plugin_sdk::ProviderDescriptor::ArchiveExtractor(extractor) =
+            &mut descriptor.provider
+        else {
+            panic!("the fixture is an archive extractor");
+        };
+        extractor.capabilities.host_held_payload = true;
+        for (steps, status, message) in [
+            // Ignored for a number the store does not know, and so harmless.
+            (
+                HeldStep::Release { payload: 0 },
+                ArchivePluginStatus::Ok,
+                None,
+            ),
+            (
+                HeldStep::Create,
+                ArchivePluginStatus::Failed,
+                Some("refused aa"),
+            ),
+        ] {
+            let wasm = guest(
+                GuestWorld::Archive,
+                &descriptor,
+                &[steps],
+                GuestReply::whole(r#"{"status":"ok"}"#),
+                &format!(r#"{{"status":"failed","message":"refused {FAULT}"}}"#),
+            );
+            assert!(
+                archive_component_describe(&wasm)
+                    .expect("the component describes itself")
+                    .host_held_payload()
+            );
+            let response = process_archive_component(
+                &test_spec(wasm),
+                inspect_request_json().as_bytes(),
+                ArchiveInvocation {
+                    plugin_id: "fixture-archive",
+                    plugin_version: "1.0.0",
+                    operation: "Inspect",
+                },
+            )
+            .await
+            .expect("a reply");
+            assert_eq!(response.status, status);
+            assert_eq!(response.message.as_deref(), message);
+        }
     }
 }

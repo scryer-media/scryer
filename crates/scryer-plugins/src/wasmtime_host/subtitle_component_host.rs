@@ -1,78 +1,50 @@
-//! WASI Preview 2 host for subtitle-provider components.
+//! Host for subtitle-provider components.
 //!
-//! The archive host is this file's template; the difference is what the world
-//! imports. An archive extractor imports family-specific crypto because it is
-//! the one family that needs raw AES/CRC cores. Every other family — subtitles
-//! first, download clients and notifications next — needs *config, state, HTTP
-//! and host-owned archive extraction*, which are already implemented once in
-//! [`CommandHost`]. So this host binds the shared
-//! `scryer:host/services@1.0.0` import straight to that service layer instead
-//! of growing a second copy of it, and the WIT payload is the SDK's postcard
-//! `PluginHostRequest`/`PluginHostResponse` — the same bytes the core-module
-//! `scryer_host_call` ABI carries today.
+//! A subtitle provider needs *config, state, HTTP and host-owned archive
+//! extraction*, which [`HostServices`](super::host_services::HostServices)
+//! implements once. The `process` payload is the SDK's
+//! [`PluginCommandRequest`]/[`PluginCommandResponse`] JSON envelope.
 //!
-//! The `process` payload is likewise not new: it is the wasip1 command ABI's
-//! [`PluginCommandRequest`]/[`PluginCommandResponse`] JSON envelope, moved from
-//! stdin/stdout onto the world's `process` export. A command-ABI subtitle guest
-//! migrates by changing its transport, not its types.
+//! # Contracts
 //!
-//! Instance-per-request, exactly as the command protocol is: one `process` call
-//! per plugin invocation, then the whole `Store` is dropped.
-//!
-//! # Two contracts on one linker
-//!
-//! This host serves both `scryer:subtitle/subtitle-provider@1.0.0` and `@1.1.0`,
-//! the same way the indexer host serves its own 1.0 and 1.1. The revision
-//! changes two things: `process` is lifted into the canonical ABI's async form,
-//! and the world imports `scryer:runtime/host@1.0.0` alongside the encoded
-//! door. Both worlds are registered on one `Linker` and the artifact decides
-//! which it is — 1.1 is tried first, and 1.0 is the fallback — so an installed
-//! 1.0 provider keeps running untouched across the upgrade.
-//!
-//! The typed runtime import does **not** get a second implementation of
-//! anything. `http` builds the SDK's `PluginHostRequest::Http` and goes through
-//! [`family_component_host::dispatch_host_call`] into the very same
-//! [`CommandHost`] the encoded door uses, so allowed-host enforcement, the
-//! response cap, the proxy policy and the per-invocation deadline are enforced
-//! once, in one place; the typed binding only projects the service layer's
-//! `PluginError` onto the world's `transport-error` (see
-//! [`http_transport_error`] for that table). `config-get` and `state-get` read
-//! the same maps the `ConfigGet`/`StateGet` arms read, and `state-cas` is a
-//! `CommandHost` method that takes that same lock once rather than a
-//! get-then-set the guest could race against itself.
+//! `scryer:subtitle/subtitle-provider@1.0.0` imports the encoded door alone.
+//! `@1.1.0` lifts `process` into the canonical ABI's async form and imports the
+//! typed runtime, `scryer:runtime/host@1.0.0`, beside it. A later revision adds
+//! the payload imports, for content the host keeps, and leaves the exports as
+//! they are, so the 1.1 binding serves it too. An installed 1.0 provider runs
+//! as it did before.
 
-use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::borrow::Cow;
 
-use scryer_application::{AppError, AppResult};
+use scryer_application::AppResult;
 use scryer_plugin_sdk::PluginDescriptor;
 use scryer_plugin_sdk::command::{PluginCommandRequest, PluginCommandResponse};
-use scryer_plugin_sdk::host::PluginHttpRequest as SdkPluginHttpRequest;
-use tracing::Instrument;
-use wasmtime::component::{Component, HasSelf, Linker, ResourceTable};
-use wasmtime::{Engine, Store};
-use wasmtime_wasi::{WasiCtx, WasiCtxView, WasiView};
+use wasmtime::Store;
+use wasmtime::component::Linker;
 
-use crate::runtime_backing::PluginInstanceSpec;
-use crate::wasmtime_host::command_host::CommandHost;
-use crate::wasmtime_host::family_component_host::{
-    DESCRIBE_TIMEOUT, HostCallError, HostCallFailure, stderr_suffix, tail_of,
+use super::component_facts::{ComponentFacts, ContractImport};
+use super::deadline::DeadlinePolicy;
+use super::error::{
+    ComponentLoadError, HostInterface, HostLoadError, PluginHostKind, contract_invocation_errors,
 };
-use crate::wasmtime_host::sandbox::{self, HostLimits, PreparedComponentSandbox};
-use crate::wasmtime_host::{engine, error, family_component_host, module_cache};
+use super::family_host::{
+    self, CommandFamily, ComponentFamily, ComponentInvocation, InstanceCtx, InstanceFamily,
+    LinkedComponent, ProcessResult, family_events,
+};
+use super::held_payload::HeldPayloads;
+use super::module_cache::ModuleFlavor;
+use super::wasi::WasiGenerations;
+use super::{held_payload_host, services_host};
+use crate::runtime_backing::PluginInstanceSpec;
 
 mod contract_v1_0 {
     wasmtime::component::bindgen!({
         world: "scryer:subtitle/subtitle-provider@1.0.0",
         // Two packages, two paths. The shared host package is pushed first so
         // the family package's `import scryer:host/services@1.0.0` resolves
-        // against it. This is the layout every following family world uses —
-        // one canonical copy of `scryer:host`, no `deps/` duplicates and no
-        // symlinks to keep in sync.
+        // against it: one canonical copy of `scryer:host`, no `deps/`
+        // duplicates and no symlinks to keep in sync.
         path: ["wit/host-v1.0.0", "wit/subtitle-v1.0.0"],
-        // The WIT signature stays synchronous so a guest needs no async
-        // runtime to call it, while the host implementation may await: the
-        // service layer reaches HTTP and archive extraction.
         imports: { default: async },
         exports: { default: async },
     });
@@ -81,16 +53,7 @@ mod contract_v1_0 {
 mod contract_v1_1 {
     wasmtime::component::bindgen!({
         world: "scryer:subtitle/subtitle-provider@1.1.0",
-        // Three packages, three paths: the shared encoded door, the typed
-        // family-neutral runtime, and the family world itself. Same layout
-        // rule as 1.0 — one canonical copy of each package, no `deps/`
-        // duplicates and no symlinks to keep in sync.
         path: ["wit/host-v1.0.0", "wit/runtime-v1.0.0", "wit/subtitle-v1.1.0"],
-        // `host-call`, `config-get`, `state-cas` and the rest stay synchronous
-        // in WIT so a guest needs no async runtime to call them, while the host
-        // implementations may await — the service layer reaches HTTP and
-        // archive extraction. `http` and `sleep` are `async func` in WIT and
-        // are therefore bound through `HostWithStore` instead of this trait.
         imports: { default: async },
         // `describe` is a plain sync export and `process` is an `async func`;
         // this makes the former callable on the async store the shared engine
@@ -98,247 +61,12 @@ mod contract_v1_1 {
         exports: { default: async },
     });
 }
-
-use self::contract_v1_0::InvocationError;
-use self::contract_v1_0::scryer::host::services::{Host as ServicesHost, HostError};
+contract_invocation_errors!(contract_v1_0, contract_v1_1);
 
 /// Identifying context for one subtitle component invocation.
-pub(crate) struct SubtitleComponentInvocation<'a> {
-    pub(crate) plugin_id: &'a str,
-    pub(crate) plugin_version: &'a str,
-    pub(crate) operation: &'a str,
-}
+pub(crate) type SubtitleComponentInvocation<'a> = ComponentInvocation<'a>;
 
-/// Compile-and-link validation for a subtitle component artifact, mirroring
-/// `validate_archive_component`.
-pub(crate) fn validate_subtitle_component(wasm: &[u8]) -> Result<(), String> {
-    SubtitleComponentRuntime::new(engine::shared_async_engine(), wasm).map(|_| ())
-}
-
-/// Store data for one subtitle component invocation.
-pub(crate) struct SubtitleComponentCtx {
-    table: ResourceTable,
-    wasi: WasiCtx,
-    limits: HostLimits,
-    command_host: CommandHost,
-    /// The zero of the monotonic clock this instance reports to the guest.
-    ///
-    /// The guest only ever sees differences, so the origin can be per-instance;
-    /// what matters is that `monotonic-now-ms` and
-    /// `operation-deadline-monotonic-ms` share it, which is what lets a plugin
-    /// budget its own pacing against the host's deadline.
-    clock_origin: Instant,
-    /// When this invocation must be finished, on the same timebase.
-    deadline: Instant,
-}
-
-impl WasiView for SubtitleComponentCtx {
-    fn ctx(&mut self) -> WasiCtxView<'_> {
-        WasiCtxView {
-            ctx: &mut self.wasi,
-            table: &mut self.table,
-        }
-    }
-}
-
-impl ServicesHost for SubtitleComponentCtx {
-    /// The shared host import, backed by the plugin's own [`CommandHost`].
-    ///
-    /// The service layer is synchronous and can block — `ArchiveExtract` drives
-    /// a nested extractor invocation through a runtime handle — so it runs on
-    /// the blocking pool rather than on this async worker, exactly as the
-    /// core-module `scryer_host_call` shim does. A `CommandHost` is a cheap
-    /// `Arc` clone, so the move costs nothing.
-    async fn host_call(&mut self, request: Vec<u8>) -> Result<Vec<u8>, HostError> {
-        match family_component_host::dispatch_host_call(&self.command_host, request).await {
-            Ok(response) => Ok(response),
-            Err(HostCallError::Service { failure, error }) => {
-                tracing::debug!(
-                    target: "scryer_plugins::subtitle",
-                    error = error.as_str(),
-                    "subtitle component host-call failed",
-                );
-                Err(match failure {
-                    HostCallFailure::InvalidRequest => HostError::InvalidRequest,
-                    HostCallFailure::Failed => HostError::Failed,
-                })
-            }
-            Err(HostCallError::Task(error)) => {
-                tracing::debug!(
-                    target: "scryer_plugins::subtitle",
-                    error = %error,
-                    "subtitle component host-call task failed",
-                );
-                Err(HostError::Failed)
-            }
-        }
-    }
-}
-
-/// The typed, family-neutral runtime import of contract 1.1.
-///
-/// Everything here answers from the same [`CommandHost`] the encoded door
-/// answers from — the same config map, the same state map under the same lock
-/// — so a 1.1 guest and a 1.0 guest observe one host, not two. What the typed
-/// binding buys is shape: an `option<string>` instead of a postcard round trip
-/// for a `BTreeMap` lookup a pacing loop makes constantly, and a real
-/// compare-and-swap instead of a get-then-set.
-impl contract_v1_1::scryer::runtime::host::Host for SubtitleComponentCtx {
-    async fn monotonic_now_ms(&mut self) -> u64 {
-        self.clock_origin
-            .elapsed()
-            .as_millis()
-            .try_into()
-            .unwrap_or(u64::MAX)
-    }
-
-    async fn operation_deadline_monotonic_ms(&mut self) -> u64 {
-        self.deadline
-            .saturating_duration_since(self.clock_origin)
-            .as_millis()
-            .try_into()
-            .unwrap_or(u64::MAX)
-    }
-
-    async fn wall_now_ms(&mut self) -> u64 {
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_millis()
-            .try_into()
-            .unwrap_or(u64::MAX)
-    }
-
-    async fn config_get(&mut self, key: String) -> Option<String> {
-        self.command_host.config_get(&key)
-    }
-
-    /// Subtitle instances carry no provider profile.
-    ///
-    /// [`PluginInstanceSpec`] has no field for one — profiles are an indexer
-    /// concept, bound to a provider's protocol dialect — so this is `none` for
-    /// every subtitle provider rather than an empty document that a guest would
-    /// have to tell apart from a real one. Shared engine code must treat `none`
-    /// as "use your defaults", which is what `newznab-common` already does.
-    async fn provider_profile(&mut self) -> Option<Vec<u8>> {
-        None
-    }
-
-    async fn state_get(&mut self, key: String) -> Option<Vec<u8>> {
-        self.command_host.state_get(&key)
-    }
-
-    async fn state_cas(
-        &mut self,
-        key: String,
-        expected: Option<Vec<u8>>,
-        replacement: Option<Vec<u8>>,
-    ) -> bool {
-        self.command_host.state_cas(key, expected, replacement)
-    }
-
-    async fn log(
-        &mut self,
-        level: contract_v1_1::scryer::runtime::host::LogLevel,
-        message: String,
-    ) {
-        use contract_v1_1::scryer::runtime::host::LogLevel;
-
-        match level {
-            LogLevel::Trace => tracing::trace!(target: "scryer_plugins::subtitle", "{message}"),
-            LogLevel::Debug => tracing::debug!(target: "scryer_plugins::subtitle", "{message}"),
-            LogLevel::Info => tracing::info!(target: "scryer_plugins::subtitle", "{message}"),
-            LogLevel::Warn => tracing::warn!(target: "scryer_plugins::subtitle", "{message}"),
-            LogLevel::Error => tracing::error!(target: "scryer_plugins::subtitle", "{message}"),
-        }
-    }
-}
-
-/// The concurrent half of the runtime import: the two `async func`s.
-impl contract_v1_1::scryer::runtime::host::HostWithStore<SubtitleComponentCtx>
-    for HasSelf<SubtitleComponentCtx>
-{
-    /// One HTTP request, through the *same* service layer the encoded door
-    /// uses.
-    ///
-    /// This is the rule the whole revision hangs on: there is no second HTTP
-    /// implementation for subtitle providers. Both doors call the shared
-    /// [`CommandHost::http_request`] service, so allowed-host
-    /// enforcement, the response-size cap, the assigned proxy policy and the
-    /// remaining per-invocation budget are applied once, by [`CommandHost`],
-    /// exactly as they are for a 1.0 guest calling `host-call` directly. The
-    /// only thing that happens here is the projection back onto the world's
-    /// types.
-    async fn http(
-        accessor: &wasmtime::component::Accessor<SubtitleComponentCtx, Self>,
-        request: contract_v1_1::scryer::runtime::host::HttpRequest,
-    ) -> Result<
-        contract_v1_1::scryer::runtime::host::HttpResponse,
-        contract_v1_1::scryer::runtime::host::TransportError,
-    > {
-        use contract_v1_1::scryer::runtime::host::{Header, HttpResponse};
-
-        let command_host = accessor.with(|mut access| access.get().command_host.clone());
-        let response = family_component_host::dispatch_http_request(
-            &command_host,
-            SdkPluginHttpRequest {
-                url: request.url,
-                method: Some(request.method),
-                headers: request
-                    .headers
-                    .into_iter()
-                    .map(|header| (header.name, header.value))
-                    .collect(),
-                body: request.body,
-            },
-        )
-        .await
-        .map_err(http_transport_error)?;
-        Ok(HttpResponse {
-            status: response.status,
-            headers: response
-                .headers
-                .into_iter()
-                .map(|(name, value)| Header { name, value })
-                .collect(),
-            body: response.body,
-        })
-    }
-
-    /// A sleep that cannot outlive the invocation.
-    ///
-    /// Cancellation is structural rather than a token: the guest's `process`
-    /// future — and this future with it — is dropped when the host abandons the
-    /// invocation, and the epoch deadline still interrupts a guest that never
-    /// yields. The deadline cap is what stops a plugin from parking past its
-    /// own budget and turning a pacing decision into a timeout.
-    async fn sleep(
-        accessor: &wasmtime::component::Accessor<SubtitleComponentCtx, Self>,
-        duration_ms: u64,
-    ) {
-        let deadline = accessor.with(|mut access| access.get().deadline);
-        let remaining = deadline.saturating_duration_since(Instant::now());
-        tokio::time::sleep(Duration::from_millis(duration_ms).min(remaining)).await;
-    }
-}
-
-/// Map the host-owned HTTP failure fact into this world's generated enum.
-fn http_transport_error(
-    kind: crate::plugin_http_host::HostHttpErrorKind,
-) -> contract_v1_1::scryer::runtime::host::TransportError {
-    use crate::plugin_http_host::HostHttpErrorKind;
-    use contract_v1_1::scryer::runtime::host::TransportError;
-    match kind {
-        HostHttpErrorKind::ForbiddenOrigin => TransportError::ForbiddenOrigin,
-        HostHttpErrorKind::InvalidRequest => TransportError::InvalidRequest,
-        HostHttpErrorKind::Timeout => TransportError::Timeout,
-        HostHttpErrorKind::ResponseTooLarge => TransportError::ResponseTooLarge,
-        HostHttpErrorKind::QuotaRefused => TransportError::Cancelled,
-        HostHttpErrorKind::Transport => TransportError::Transport,
-    }
-}
-
-/// Which revision of the subtitle world an artifact implements.
+/// Which revision of the subtitle world an artifact is bound to.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum SubtitleContractVersion {
     V1_0,
@@ -346,7 +74,7 @@ pub(crate) enum SubtitleContractVersion {
 }
 
 impl SubtitleContractVersion {
-    pub(crate) const fn as_str(self) -> &'static str {
+    const fn as_str(self) -> &'static str {
         match self {
             Self::V1_0 => "scryer:subtitle/subtitle-provider@1.0.0",
             Self::V1_1 => "scryer:subtitle/subtitle-provider@1.1.0",
@@ -354,531 +82,202 @@ impl SubtitleContractVersion {
     }
 }
 
-enum SubtitleInstancePre {
-    V1_0(contract_v1_0::SubtitleProviderPre<SubtitleComponentCtx>),
-    V1_1(contract_v1_1::SubtitleProviderPre<SubtitleComponentCtx>),
+pub(crate) struct SubtitleFamily;
+
+type Ctx = InstanceCtx<SubtitleFamily>;
+
+impl InstanceFamily for SubtitleFamily {
+    type State = ();
+
+    family_events! {
+        noun: "subtitle",
+        target: "scryer_plugins::subtitle",
+        span: "subtitle_plugin_invoke",
+        stderr: debug(tail => tail),
+    }
 }
 
-enum SubtitlePlugin {
+pub(crate) enum SubtitleBound {
+    V1_0(contract_v1_0::SubtitleProviderPre<Ctx>),
+    V1_1(contract_v1_1::SubtitleProviderPre<Ctx>),
+}
+
+impl SubtitleBound {
+    const fn contract_version(&self) -> SubtitleContractVersion {
+        match self {
+            Self::V1_0(_) => SubtitleContractVersion::V1_0,
+            Self::V1_1(_) => SubtitleContractVersion::V1_1,
+        }
+    }
+}
+
+pub(crate) enum SubtitlePlugin {
     V1_0(contract_v1_0::SubtitleProvider),
     V1_1(contract_v1_1::SubtitleProvider),
 }
 
-/// The import that separates the two subtitle contracts.
-///
-/// `scryer:subtitle@1.0.0` imports `scryer:host/services@1.0.0` and nothing
-/// else; `@1.1.0` adds the typed async capability surface. A guest that names
-/// this interface is speaking 1.1 whatever its export signatures look like.
-const RUNTIME_HOST_IMPORT: &str = "scryer:runtime/host@1.0.0";
+impl ComponentFamily for SubtitleFamily {
+    const FLAVOR: ModuleFlavor = ModuleFlavor::Subtitle;
+    const DEADLINE: DeadlinePolicy = DeadlinePolicy::TrapWhenSpent;
 
-/// Whether `component` imports [`RUNTIME_HOST_IMPORT`].
-fn imports_runtime_host(engine: &Engine, component: &Component) -> bool {
-    component
-        .component_type()
-        .imports(engine)
-        .any(|(name, _)| name == RUNTIME_HOST_IMPORT)
-}
+    type Ctx = Ctx;
+    type Revision = SubtitleContractVersion;
+    type Bound = SubtitleBound;
 
-/// A compiled subtitle component plus its pre-instantiated world binding.
-pub(crate) struct SubtitleComponentRuntime {
-    component: Arc<Component>,
-    instance_pre: SubtitleInstancePre,
-}
-
-impl SubtitleComponentRuntime {
-    /// The runtime for `wasm`, linked once per cached module and shared by
-    /// every invocation of the same bytes. Each invocation still builds its own
-    /// `Store`, so nothing a guest does outlives it.
-    pub(crate) fn new(engine: &Engine, wasm: &[u8]) -> Result<Arc<Self>, String> {
-        let (component, runtime) =
-            module_cache::binding_for(module_cache::ModuleFlavor::Subtitle, wasm, |component| {
-                Self::link(engine, Arc::clone(component))
-            })?;
-        if !Engine::same(component.engine(), engine) {
-            return Err(
-                "subtitle component cache returned an artifact for a different engine".into(),
-            );
-        }
-        Ok(runtime)
-    }
-
-    fn link(engine: &Engine, component: Arc<Component>) -> Result<Self, String> {
-        if !Engine::same(component.engine(), engine) {
-            return Err(
-                "subtitle component cache returned an artifact for a different engine".into(),
-            );
-        }
-        let mut linker = Linker::new(engine);
-        wasmtime_wasi::p2::add_to_linker_async(&mut linker)
-            .map_err(|error| format!("failed to register WASI Preview 2: {error}"))?;
-        // `scryer:host/services@1.0.0` is the *same* interface in both
-        // contracts, so it is registered once — through the 1.0 world, which is
-        // the only import that world has. Registering the 1.1 world wholesale
-        // would try to define that interface a second time and fail. What 1.1
-        // adds is `scryer:runtime/host@1.0.0`, so only that interface is added
-        // on top; a 1.0 artifact simply never imports it.
-        contract_v1_0::SubtitleProvider::add_to_linker::<
-            SubtitleComponentCtx,
-            HasSelf<SubtitleComponentCtx>,
-        >(&mut linker, |ctx| ctx)
-        .map_err(|error| format!("failed to register subtitle component host: {error:#}"))?;
-        contract_v1_1::scryer::runtime::host::add_to_linker::<
-            SubtitleComponentCtx,
-            HasSelf<SubtitleComponentCtx>,
-        >(&mut linker, |ctx| ctx)
-        .map_err(|error| format!("failed to register subtitle runtime host: {error:#}"))?;
-        // Which contract an artifact speaks is decided by what it *imports*, not
-        // by the shape of its exports. wasmtime's export type-check is lenient
-        // in both directions here — a sync-lifted `process` satisfies the 1.1
-        // world and an async-lifted one satisfies the 1.0 world — so the export
-        // signature cannot tell the two revisions apart. The runtime import
-        // can: only a 1.1 guest names `scryer:runtime/host@1.0.0`.
-        let declared = if imports_runtime_host(engine, &component) {
+    /// Any one of the later imports is enough: a guest that never touches one
+    /// of them does not name it.
+    fn revision(facts: &ComponentFacts) -> SubtitleContractVersion {
+        if facts.imports(ContractImport::RuntimeHost)
+            || facts.imports(ContractImport::HeldPayload)
+            || facts.imports(ContractImport::HeldArchive)
+        {
             SubtitleContractVersion::V1_1
         } else {
             SubtitleContractVersion::V1_0
-        };
-        let instance_pre = Self::bind(&linker, &component, declared)?;
-        Ok(Self {
-            component,
-            instance_pre,
-        })
-    }
-
-    /// Bind `component` to `declared`, falling back to the other revision so a
-    /// mislabelled artifact still loads if it genuinely fits. Both errors are
-    /// carried into the message: a malformed artifact must not read as merely
-    /// "not 1.1".
-    fn bind(
-        linker: &Linker<SubtitleComponentCtx>,
-        component: &Component,
-        declared: SubtitleContractVersion,
-    ) -> Result<SubtitleInstancePre, String> {
-        let preinstantiate = || {
-            linker
-                .instantiate_pre(component)
-                .map_err(|error| format!("failed to preinstantiate subtitle component: {error:#}"))
-        };
-        let first = preinstantiate()?;
-        let first_error = match declared {
-            SubtitleContractVersion::V1_1 => match contract_v1_1::SubtitleProviderPre::new(first) {
-                Ok(bound) => return Ok(SubtitleInstancePre::V1_1(bound)),
-                Err(error) => error,
-            },
-            SubtitleContractVersion::V1_0 => match contract_v1_0::SubtitleProviderPre::new(first) {
-                Ok(bound) => return Ok(SubtitleInstancePre::V1_0(bound)),
-                Err(error) => error,
-            },
-        };
-        let second = preinstantiate()?;
-        let second_error = match declared {
-            SubtitleContractVersion::V1_1 => {
-                match contract_v1_0::SubtitleProviderPre::new(second) {
-                    Ok(bound) => return Ok(SubtitleInstancePre::V1_0(bound)),
-                    Err(error) => error,
-                }
-            }
-            SubtitleContractVersion::V1_0 => {
-                match contract_v1_1::SubtitleProviderPre::new(second) {
-                    Ok(bound) => return Ok(SubtitleInstancePre::V1_1(bound)),
-                    Err(error) => error,
-                }
-            }
-        };
-        let (v1_1_error, v1_0_error) = match declared {
-            SubtitleContractVersion::V1_1 => (first_error, second_error),
-            SubtitleContractVersion::V1_0 => (second_error, first_error),
-        };
-        Err(format!(
-            "subtitle component exports are incompatible with scryer:subtitle/subtitle-provider@1.1.0 ({v1_1_error:#}) and @1.0.0 ({v1_0_error:#})"
-        ))
-    }
-
-    /// Which revision of the world this artifact was bound to.
-    pub(crate) const fn contract_version(&self) -> SubtitleContractVersion {
-        match &self.instance_pre {
-            SubtitleInstancePre::V1_0(_) => SubtitleContractVersion::V1_0,
-            SubtitleInstancePre::V1_1(_) => SubtitleContractVersion::V1_1,
         }
+    }
+
+    fn link(
+        linker: &mut Linker<Ctx>,
+        _generations: WasiGenerations,
+    ) -> Result<(), ComponentLoadError> {
+        services_host::add_services_to_linker(linker)?;
+        services_host::add_runtime_to_linker(linker)?;
+        held_payload_host::add_to_linker(linker).map_err(|error| HostLoadError::Register {
+            family: Self::FLAVOR,
+            interface: HostInterface::Payload,
+            error,
+        })?;
+        held_payload_host::add_archive_to_linker(linker).map_err(|error| {
+            HostLoadError::Register {
+                family: Self::FLAVOR,
+                interface: HostInterface::Archive,
+                error,
+            }
+        })?;
+        Ok(())
+    }
+
+    /// The revision the imports name is tried first. When its exports do not
+    /// fit, the other one may still.
+    fn bind(
+        revision: SubtitleContractVersion,
+        component: &LinkedComponent<'_, Ctx>,
+    ) -> Result<SubtitleBound, HostLoadError> {
+        component.bind_either(
+            match revision {
+                SubtitleContractVersion::V1_0 => false,
+                SubtitleContractVersion::V1_1 => true,
+            },
+            (SubtitleContractVersion::V1_1.as_str(), |pre| {
+                contract_v1_1::SubtitleProviderPre::new(pre).map(SubtitleBound::V1_1)
+            }),
+            (SubtitleContractVersion::V1_0.as_str(), |pre| {
+                contract_v1_0::SubtitleProviderPre::new(pre).map(SubtitleBound::V1_0)
+            }),
+        )
+    }
+}
+
+impl CommandFamily for SubtitleFamily {
+    const KIND: PluginHostKind = PluginHostKind::Subtitle;
+
+    type Plugin = SubtitlePlugin;
+    type Content = HeldPayloads;
+    type Reply = PluginCommandResponse;
+
+    fn store_content(payloads: HeldPayloads) -> (HeldPayloads, ()) {
+        (payloads, ())
     }
 
     async fn instantiate(
-        &self,
-        wasi: WasiCtx,
-        command_host: CommandHost,
-        memory_max_bytes: Option<usize>,
-        timeout: Duration,
-    ) -> Result<(Store<SubtitleComponentCtx>, SubtitlePlugin), wasmtime::Error> {
-        let clock_origin = Instant::now();
-        let mut store = Store::new(
-            self.component.engine(),
-            SubtitleComponentCtx {
-                table: ResourceTable::new(),
-                wasi,
-                limits: HostLimits::new(memory_max_bytes),
-                command_host,
-                clock_origin,
-                deadline: clock_origin + timeout,
-            },
-        );
-        store.limiter(|ctx: &mut SubtitleComponentCtx| &mut ctx.limits);
-        store.set_epoch_deadline(engine::deadline_ticks(timeout));
-        let plugin = match &self.instance_pre {
-            SubtitleInstancePre::V1_0(instance_pre) => instance_pre
-                .instantiate_async(&mut store)
+        bound: &SubtitleBound,
+        store: &mut Store<Ctx>,
+    ) -> wasmtime::Result<SubtitlePlugin> {
+        Ok(match bound {
+            SubtitleBound::V1_0(pre) => SubtitlePlugin::V1_0(pre.instantiate_async(store).await?),
+            SubtitleBound::V1_1(pre) => SubtitlePlugin::V1_1(pre.instantiate_async(store).await?),
+        })
+    }
+
+    async fn call_describe(
+        plugin: &SubtitlePlugin,
+        store: &mut Store<Ctx>,
+    ) -> wasmtime::Result<Vec<u8>> {
+        match plugin {
+            SubtitlePlugin::V1_0(plugin) => plugin.call_describe(store).await,
+            SubtitlePlugin::V1_1(plugin) => plugin.call_describe(store).await,
+        }
+    }
+
+    async fn call_process(
+        plugin: &SubtitlePlugin,
+        store: &mut Store<Ctx>,
+        request: Cow<'_, [u8]>,
+    ) -> ProcessResult {
+        match plugin {
+            SubtitlePlugin::V1_0(plugin) => plugin
+                .call_process(store, &request)
                 .await
-                .map(SubtitlePlugin::V1_0)?,
-            SubtitleInstancePre::V1_1(instance_pre) => instance_pre
-                .instantiate_async(&mut store)
-                .await
-                .map(SubtitlePlugin::V1_1)?,
-        };
-        Ok((store, plugin))
+                .map(|reply| reply.map_err(Into::into)),
+            SubtitlePlugin::V1_1(plugin) => {
+                let request = request.into_owned();
+                store
+                    .run_concurrent(async move |accessor| {
+                        plugin.call_process(accessor, request).await
+                    })
+                    .await
+                    .flatten()
+                    .map(|reply| reply.map_err(Into::into))
+            }
+        }
+    }
+
+    fn contract(bound: &SubtitleBound) -> Option<&'static str> {
+        Some(bound.contract_version().as_str())
     }
 }
 
-/// Extract a descriptor from a subtitle component through the world's
-/// `describe` export.
-///
-/// The loader's descriptor path is synchronous while component guests run on
-/// the async engine, so the call is driven on a private current-thread runtime
-/// on its own thread — safe from inside a Tokio worker (no nested `block_on`)
-/// and from a plain thread alike. Describe happens on install and reload, never
-/// per invocation.
-pub(crate) fn subtitle_component_describe(wasm: &[u8]) -> Result<PluginDescriptor, String> {
-    std::thread::scope(|scope| {
-        scope
-            .spawn(|| {
-                let runtime = tokio::runtime::Builder::new_current_thread()
-                    .enable_all()
-                    .build()
-                    .map_err(|error| {
-                        format!("failed to start subtitle component describe runtime: {error}")
-                    })?;
-                runtime.block_on(describe_async(wasm))
-            })
-            .join()
-            .map_err(|_| "subtitle component describe thread panicked".to_string())?
-    })
+/// Compile-and-link validation for a subtitle component artifact.
+pub(crate) fn validate_subtitle_component(wasm: &[u8]) -> Result<(), ComponentLoadError> {
+    family_host::validate::<SubtitleFamily>(wasm)
 }
 
-async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, String> {
-    let runtime = SubtitleComponentRuntime::new(engine::shared_async_engine(), wasm)?;
-    let (wasi, stderr) = sandbox::build_component_describe_sandbox();
-    // Describe is a pure function of the artifact: no services, so a guest that
-    // reaches for the host during describe is told `Unsupported` in-band rather
-    // than being handed a configured provider.
-    let (mut store, plugin) = runtime
-        .instantiate(wasi, CommandHost::disabled(), None, DESCRIBE_TIMEOUT)
-        .await
-        .map_err(|error| {
-            format!("failed to instantiate subtitle component for describe: {error:#}")
-        })?;
-    let descriptor_json = call_describe(&mut store, &plugin).await.map_err(|error| {
-        let denied = store.data().limits.memory_denied;
-        let failure = error::classify_error(&error, denied);
-        let stderr_tail = tail_of(&stderr);
-        format!(
-            "subtitle component describe failed ({:?}): {}{}",
-            failure.kind,
-            failure.detail,
-            stderr_suffix(&stderr_tail)
-        )
-    })?;
-    serde_json::from_slice::<PluginDescriptor>(&descriptor_json).map_err(|error| {
-        format!("subtitle component describe returned invalid PluginDescriptor JSON: {error}")
-    })
-}
-
-/// Compile (or reuse) the component off the async worker, with the same
-/// preparation timeout the archive component path uses.
-async fn prepare_subtitle_component(
-    wasm: Arc<Vec<u8>>,
-    timeout: Duration,
-) -> Result<Arc<SubtitleComponentRuntime>, String> {
-    let prepare = tokio::task::spawn_blocking(move || {
-        SubtitleComponentRuntime::new(engine::shared_async_engine(), &wasm)
-    });
-    match tokio::time::timeout(timeout, prepare).await {
-        Ok(Ok(result)) => result,
-        Ok(Err(error)) => Err(format!(
-            "subtitle component preparation task failed: {error}"
-        )),
-        Err(_) => Err(format!(
-            "timed out waiting for subtitle component rehydration after {} ms",
-            timeout.as_millis()
-        )),
-    }
+/// Extract a descriptor through the world's `describe` export.
+pub(crate) fn subtitle_component_describe(
+    wasm: &[u8],
+) -> Result<PluginDescriptor, ComponentLoadError> {
+    family_host::describe::<SubtitleFamily>(wasm)
 }
 
 /// Instantiate the subtitle component and run one command request→response
-/// exchange.
+/// exchange. `payloads` is what the guest reaches through
+/// `scryer:payload/held` and `scryer:payload/archive`.
 pub(crate) async fn process_subtitle_component(
     spec: &PluginInstanceSpec,
-    request: &PluginCommandRequest,
+    request: PluginCommandRequest,
+    payloads: HeldPayloads,
     invocation: SubtitleComponentInvocation<'_>,
 ) -> AppResult<PluginCommandResponse> {
-    let span = tracing::info_span!(
-        "subtitle_plugin_invoke",
-        plugin_id = invocation.plugin_id,
-        plugin_version = invocation.plugin_version,
-        operation = invocation.operation,
-    );
-    // The span instruments the future rather than an `enter()` guard held
-    // across the awaits below: a guard that straddles an await is left behind
-    // on whichever worker entered it once tokio moves the task, and that
-    // worker then panics on the next span it opens.
-    instrumented_subtitle_component(spec, request, invocation)
-        .instrument(span)
-        .await
-}
-
-async fn instrumented_subtitle_component(
-    spec: &PluginInstanceSpec,
-    request: &PluginCommandRequest,
-    invocation: SubtitleComponentInvocation<'_>,
-) -> AppResult<PluginCommandResponse> {
-    let started = Instant::now();
-    let request_bytes = serde_json::to_vec(request).map_err(|error| {
-        AppError::Repository(format!(
-            "failed to serialize subtitle plugin command: {error}"
-        ))
-    })?;
-    let request_len = request_bytes.len();
-
-    let runtime = prepare_subtitle_component(Arc::clone(&spec.wasm), spec.timeout)
-        .await
-        .map_err(|error| {
-            AppError::Repository(format!(
-                "subtitle provider plugin {}@{} failed to prepare: {error}",
-                invocation.plugin_id, invocation.plugin_version
-            ))
-        })?;
-
-    let contract = runtime.contract_version();
-
-    let PreparedComponentSandbox {
-        wasi,
-        stdout: _stdout,
-        stderr,
-        _scratch,
-    } = sandbox::build_component_sandbox(&spec.preopens)?;
-
-    let (mut store, plugin) = match runtime
-        .instantiate(
-            wasi,
-            spec.command_host.for_invocation(spec.timeout),
-            spec.memory_max_bytes,
-            spec.timeout,
-        )
-        .await
-    {
-        Ok(instantiated) => instantiated,
-        Err(error) => {
-            let failure = error::classify_error(&error, false);
-            return Err(finish_error(
-                &invocation,
-                spec.timeout,
-                &tail_of(&stderr),
-                &failure,
-                started,
-                request_len,
-            ));
-        }
-    };
-
-    let call_result = call_process(&mut store, &plugin, request_bytes).await;
-    let denied = store.data().limits.memory_denied;
-    let stderr_tail = tail_of(&stderr);
-
-    if !stderr_tail.is_empty() {
-        tracing::debug!(
-            target: "scryer_plugins::subtitle",
-            plugin_id = invocation.plugin_id,
-            stderr = stderr_tail.as_str(),
-            "subtitle plugin stderr",
-        );
-    }
-
-    let response_bytes = match call_result {
-        Ok(Ok(response_bytes)) => response_bytes,
-        Ok(Err(label)) => {
-            let failure = error::protocol_failure(format!("subtitle component reported {label}"));
-            return Err(finish_error(
-                &invocation,
-                spec.timeout,
-                &stderr_tail,
-                &failure,
-                started,
-                request_len,
-            ));
-        }
-        Err(error) => {
-            let failure = error::classify_error(&error, denied);
-            return Err(finish_error(
-                &invocation,
-                spec.timeout,
-                &stderr_tail,
-                &failure,
-                started,
-                request_len,
-            ));
-        }
-    };
-
-    if denied {
-        let failure = error::classify_error(
-            &wasmtime::Error::msg("guest exceeded the configured memory cap"),
-            true,
-        );
-        return Err(finish_error(
-            &invocation,
-            spec.timeout,
-            &stderr_tail,
-            &failure,
-            started,
-            request_len,
-        ));
-    }
-
-    let response: PluginCommandResponse = match serde_json::from_slice(&response_bytes) {
-        Ok(response) => response,
-        Err(error) => {
-            let failure = error::protocol_failure(format!(
-                "subtitle component returned invalid PluginCommandResponse JSON: {error}"
-            ));
-            return Err(finish_error(
-                &invocation,
-                spec.timeout,
-                &stderr_tail,
-                &failure,
-                started,
-                request_len,
-            ));
-        }
-    };
-
-    if response.abi_version != scryer_plugin_sdk::command::COMMAND_ABI_VERSION {
-        let failure = error::protocol_failure(format!(
-            "subtitle component response used unsupported ABI version {}",
-            response.abi_version
-        ));
-        return Err(finish_error(
-            &invocation,
-            spec.timeout,
-            &stderr_tail,
-            &failure,
-            started,
-            request_len,
-        ));
-    }
-
-    tracing::debug!(
-        target: "scryer_plugins::subtitle",
-        plugin_id = invocation.plugin_id,
-        plugin_version = invocation.plugin_version,
-        operation = invocation.operation,
-        contract = contract.as_str(),
-        duration_ms = started.elapsed().as_millis() as u64,
-        request_bytes = request_len,
-        response_bytes = response_bytes.len(),
-        disposition = "ok",
-        "subtitle plugin invocation complete",
-    );
-
-    Ok(response)
-}
-
-/// Call `describe` on whichever contract the artifact was bound to.
-///
-/// `describe` is a plain synchronous export in both revisions, so neither
-/// version needs the concurrent store; only the generated type differs.
-async fn call_describe(
-    store: &mut Store<SubtitleComponentCtx>,
-    plugin: &SubtitlePlugin,
-) -> Result<Vec<u8>, wasmtime::Error> {
-    match plugin {
-        SubtitlePlugin::V1_0(plugin) => plugin.call_describe(&mut *store).await,
-        SubtitlePlugin::V1_1(plugin) => plugin.call_describe(&mut *store).await,
-    }
-}
-
-/// Call `process` on whichever contract the artifact was bound to.
-///
-/// The two revisions differ in exactly one way that reaches this function: 1.0
-/// exports a synchronous `process` that is driven directly on the store, while
-/// 1.1 exports an `async func` whose task must be driven by the store's
-/// concurrent scheduler, so the guest can await `http` and `sleep` without
-/// blocking the host worker. Both collapse to the same
-/// `Result<Result<bytes, label>, wasmtime::Error>` so the caller's failure
-/// handling stays single-path.
-async fn call_process(
-    store: &mut Store<SubtitleComponentCtx>,
-    plugin: &SubtitlePlugin,
-    request: Vec<u8>,
-) -> Result<Result<Vec<u8>, &'static str>, wasmtime::Error> {
-    match plugin {
-        SubtitlePlugin::V1_0(plugin) => plugin
-            .call_process(&mut *store, &request)
-            .await
-            .map(|result| result.map_err(invocation_error_label)),
-        SubtitlePlugin::V1_1(plugin) => store
-            .run_concurrent(async move |accessor| plugin.call_process(accessor, request).await)
-            .await?
-            .map(|result| result.map_err(invocation_error_label_v1_1)),
-    }
-}
-
-const fn invocation_error_label(error: InvocationError) -> &'static str {
-    match error {
-        InvocationError::Failed => "failed",
-        InvocationError::Cancelled => "cancelled",
-        InvocationError::InvalidResponse => "invalid-response",
-    }
-}
-
-const fn invocation_error_label_v1_1(error: contract_v1_1::InvocationError) -> &'static str {
-    match error {
-        contract_v1_1::InvocationError::Failed => "failed",
-        contract_v1_1::InvocationError::Cancelled => "cancelled",
-        contract_v1_1::InvocationError::InvalidResponse => "invalid-response",
-    }
-}
-
-fn finish_error(
-    invocation: &SubtitleComponentInvocation<'_>,
-    budget: Duration,
-    stderr_tail: &str,
-    failure: &error::RunFailure,
-    started: Instant,
-    request_len: usize,
-) -> AppError {
-    tracing::debug!(
-        target: "scryer_plugins::subtitle",
-        plugin_id = invocation.plugin_id,
-        plugin_version = invocation.plugin_version,
-        operation = invocation.operation,
-        duration_ms = started.elapsed().as_millis() as u64,
-        request_bytes = request_len,
-        disposition = ?failure.kind,
-        "subtitle plugin invocation failed",
-    );
-    error::to_app_error(
-        failure,
-        &error::InvocationContext {
-            plugin_kind: error::PluginHostKind::Subtitle,
-            plugin_id: invocation.plugin_id,
-            plugin_version: invocation.plugin_version,
-            operation: invocation.operation,
-            budget,
-            stderr_tail,
-        },
-    )
+    family_host::process_command::<SubtitleFamily>(spec, request, payloads, invocation).await
 }
 
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::wasmtime_host::engine;
+    use crate::wasmtime_host::family_host::FamilyRuntime;
+    use crate::wasmtime_host::host_services::HostServices;
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    type SubtitleComponentRuntime = FamilyRuntime<SubtitleFamily>;
+
+    impl FamilyRuntime<SubtitleFamily> {
+        fn contract_version(&self) -> SubtitleContractVersion {
+            self.bound.contract_version()
+        }
+    }
     use std::assert_matches;
     use std::collections::BTreeMap;
 
@@ -904,7 +303,7 @@ pub(crate) mod tests {
     const HOST_RETURN_PTR: usize = 25632;
 
     /// The config key/value the fixture round-trips through `host-call`. The
-    /// value only exists in the host's `CommandHost` config, so a guest can
+    /// value only exists in the host's `HostServices` config, so a guest can
     /// only produce the expected response bytes by actually reaching the
     /// service layer.
     const FIXTURE_CONFIG_KEY: &str = "api_key";
@@ -1489,13 +888,13 @@ pub(crate) mod tests {
         .expect("fixture subtitle component WAT must assemble")
     }
 
-    pub(crate) fn configured_command_host() -> CommandHost {
+    pub(crate) fn configured_host_services() -> HostServices {
         let mut config = BTreeMap::new();
         config.insert(
             FIXTURE_CONFIG_KEY.to_string(),
             FIXTURE_CONFIG_VALUE.to_string(),
         );
-        CommandHost::with_archive_provider(
+        HostServices::with_archive_provider(
             "fixture-subtitle".to_string(),
             config,
             Vec::new(),
@@ -1506,17 +905,17 @@ pub(crate) mod tests {
         )
     }
 
-    pub(crate) fn test_spec(wasm: Vec<u8>, command_host: CommandHost) -> PluginInstanceSpec {
+    pub(crate) fn test_spec(wasm: Vec<u8>, host_services: HostServices) -> PluginInstanceSpec {
         PluginInstanceSpec {
             wasm: Arc::new(wasm),
             preopens: Vec::new(),
             timeout: Duration::from_secs(30),
             memory_max_bytes: None,
-            command_host,
+            host_services,
         }
     }
 
-    fn search_command_request() -> PluginCommandRequest {
+    pub(crate) fn search_command_request() -> PluginCommandRequest {
         PluginCommandRequest::new(PluginCommand::Subtitle(PluginSubtitleCommand::Search(
             SubtitlePluginSearchRequest {
                 media_kind: SubtitleQueryMediaKind::Movie,
@@ -1567,17 +966,13 @@ pub(crate) mod tests {
 
     #[test]
     fn a_core_module_subtitle_artifact_fails_world_validation() {
-        let core_module = wat::parse_str(
-            r#"(module
-                (memory (export "memory") 1)
-                (func (export "_start")))"#,
-        )
-        .expect("core module WAT must parse");
+        let core_module = wat::parse_str(r#"(module (memory (export "memory") 1))"#)
+            .expect("core module WAT must parse");
 
         let error = validate_subtitle_component(&core_module)
             .expect_err("a core module must not validate as a subtitle component");
         assert!(
-            error.contains("component") || error.contains("compile"),
+            error.to_string().contains("component") || error.to_string().contains("compile"),
             "{error}"
         );
     }
@@ -1591,9 +986,11 @@ pub(crate) mod tests {
         // The dual-contract loader reports both attempts, so the message names
         // each world it tried and why the component did not fit it.
         assert!(
-            error.contains("scryer:subtitle/subtitle-provider@1.1.0")
-                && error.contains("@1.0.0")
-                && error.contains("describe"),
+            error
+                .to_string()
+                .contains("scryer:subtitle/subtitle-provider@1.1.0")
+                && error.to_string().contains("@1.0.0")
+                && error.to_string().contains("describe"),
             "{error}"
         );
     }
@@ -1617,6 +1014,19 @@ pub(crate) mod tests {
             SubtitleComponentRuntime::new(engine::shared_async_engine(), &fixture_component_v1_1())
                 .expect("the 1.1 fixture must bind");
         assert_eq!(v1_1.contract_version(), SubtitleContractVersion::V1_1);
+
+        // 1.2 adds an import to 1.1 and binds through the same exports.
+        let descriptor = serde_json::from_str(&subtitle_descriptor_json()).expect("a descriptor");
+        let v1_2 = crate::held_guest_tests::guest(
+            crate::held_guest_tests::GuestWorld::Subtitle,
+            &descriptor,
+            &[crate::held_guest_tests::HeldStep::Create],
+            crate::held_guest_tests::GuestReply::whole("{}"),
+            "{}",
+        );
+        let v1_2 = SubtitleComponentRuntime::new(engine::shared_async_engine(), &v1_2)
+            .expect("a guest of the held payloads must bind");
+        assert_eq!(v1_2.contract_version(), SubtitleContractVersion::V1_1);
     }
 
     #[test]
@@ -1633,11 +1043,16 @@ pub(crate) mod tests {
     /// that is genuinely atomic against the plugin's own state map.
     #[tokio::test(flavor = "multi_thread")]
     async fn process_drives_the_async_export_and_the_typed_runtime_imports() {
-        let spec = test_spec(fixture_component_v1_1(), configured_command_host());
+        let spec = test_spec(fixture_component_v1_1(), configured_host_services());
 
-        let response = process_subtitle_component(&spec, &search_command_request(), invocation())
-            .await
-            .expect("the 1.1 fixture component must complete one process exchange");
+        let response = process_subtitle_component(
+            &spec,
+            search_command_request(),
+            HeldPayloads::default(),
+            invocation(),
+        )
+        .await
+        .expect("the 1.1 fixture component must complete one process exchange");
 
         let PluginResult::Ok(search) = search_result(response) else {
             panic!(
@@ -1664,11 +1079,16 @@ pub(crate) mod tests {
             2,
         ))
         .expect("fixture subtitle 1.1 component WAT must assemble");
-        let spec = test_spec(wasm, configured_command_host());
+        let spec = test_spec(wasm, configured_host_services());
 
-        let response = process_subtitle_component(&spec, &search_command_request(), invocation())
-            .await
-            .expect("the 1.1 fixture component must still complete the exchange");
+        let response = process_subtitle_component(
+            &spec,
+            search_command_request(),
+            HeldPayloads::default(),
+            invocation(),
+        )
+        .await
+        .expect("the 1.1 fixture component must still complete the exchange");
 
         let PluginResult::Err(error) = search_result(response) else {
             panic!("a mismatched transport error must not produce a successful search");
@@ -1695,7 +1115,7 @@ pub(crate) mod tests {
     fn a_subtitle_component_does_not_validate_as_an_archive_component() {
         let error = crate::wasmtime_host::validate_archive_component(&fixture_component())
             .expect_err("a subtitle component must not satisfy the archive world");
-        assert!(!error.is_empty(), "{error}");
+        assert_matches!(error, ComponentLoadError::Host(_));
     }
 
     #[test]
@@ -1712,15 +1132,20 @@ pub(crate) mod tests {
 
     /// The end-to-end host path: the command envelope crosses as JSON, the
     /// shared `scryer:host/services@1.0.0` import is callable and reaches the
-    /// plugin's own `CommandHost` config, and the response deserializes into
+    /// plugin's own `HostServices` config, and the response deserializes into
     /// the SDK command types.
     #[tokio::test(flavor = "multi_thread")]
     async fn process_round_trips_the_command_envelope_through_the_shared_host_call() {
-        let spec = test_spec(fixture_component(), configured_command_host());
+        let spec = test_spec(fixture_component(), configured_host_services());
 
-        let response = process_subtitle_component(&spec, &search_command_request(), invocation())
-            .await
-            .expect("the fixture component must complete one process exchange");
+        let response = process_subtitle_component(
+            &spec,
+            search_command_request(),
+            HeldPayloads::default(),
+            invocation(),
+        )
+        .await
+        .expect("the fixture component must complete one process exchange");
 
         let PluginResult::Ok(search) = search_result(response) else {
             panic!("a plugin error means the shared host-call did not round-trip intact");
@@ -1738,11 +1163,16 @@ pub(crate) mod tests {
     /// a guest that ignores the host.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_mismatched_host_response_drives_the_guest_failure_branch() {
-        let spec = test_spec(mismatched_fixture_component(), configured_command_host());
+        let spec = test_spec(mismatched_fixture_component(), configured_host_services());
 
-        let response = process_subtitle_component(&spec, &search_command_request(), invocation())
-            .await
-            .expect("the fixture component must still complete the exchange");
+        let response = process_subtitle_component(
+            &spec,
+            search_command_request(),
+            HeldPayloads::default(),
+            invocation(),
+        )
+        .await
+        .expect("the fixture component must still complete the exchange");
 
         let PluginResult::Err(error) = search_result(response) else {
             panic!("a mismatched host response must not produce a successful search");
@@ -1760,11 +1190,16 @@ pub(crate) mod tests {
     /// documents.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_disabled_host_reports_unsupported_in_band() {
-        let spec = test_spec(fixture_component(), CommandHost::disabled());
+        let spec = test_spec(fixture_component(), HostServices::disabled());
 
-        let response = process_subtitle_component(&spec, &search_command_request(), invocation())
-            .await
-            .expect("a disabled host must not fail the invocation itself");
+        let response = process_subtitle_component(
+            &spec,
+            search_command_request(),
+            HeldPayloads::default(),
+            invocation(),
+        )
+        .await
+        .expect("a disabled host must not fail the invocation itself");
 
         assert_matches!(
             search_result(response),
@@ -1785,11 +1220,16 @@ pub(crate) mod tests {
             &expected_host_response_bytes(),
         ))
         .expect("fixture subtitle component WAT must assemble");
-        let spec = test_spec(wasm, configured_command_host());
+        let spec = test_spec(wasm, configured_host_services());
 
-        let error = process_subtitle_component(&spec, &search_command_request(), invocation())
-            .await
-            .expect_err("a malformed response document must fail the invocation");
+        let error = process_subtitle_component(
+            &spec,
+            search_command_request(),
+            HeldPayloads::default(),
+            invocation(),
+        )
+        .await
+        .expect_err("a malformed response document must fail the invocation");
 
         assert!(
             error.to_string().contains("PluginCommandResponse"),

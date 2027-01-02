@@ -88,7 +88,7 @@ enum InitMode {
     Native,
     #[cfg(target_os = "windows")]
     Native,
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     Linux,
 }
 
@@ -107,7 +107,7 @@ fn detect_init_mode(args: &[String]) -> InitMode {
     {
         InitMode::Native
     }
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     {
         InitMode::Linux
     }
@@ -118,7 +118,7 @@ pub fn run_init(args: Vec<String>) {
         InitMode::Docker => run_init_docker(args),
         #[cfg(any(target_os = "macos", target_os = "windows"))]
         InitMode::Native => run_init_native(),
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "android"))]
         InitMode::Linux => run_init_linux(),
     }
 }
@@ -236,7 +236,7 @@ fn run_init_native() {
 
 // ── Linux bare-metal init ───────────────────────────────────────────────────
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 fn run_init_linux() {
     let data_dir = directories::ProjectDirs::from("", "", "scryer")
         .map(|p| p.data_dir().to_path_buf())

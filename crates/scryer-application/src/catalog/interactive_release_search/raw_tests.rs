@@ -156,7 +156,7 @@ async fn output_reservations_share_the_raw_pool_and_survive_the_page() {
     let lease = page.reserve_output(16 * 1024).await.unwrap();
     assert!(budget.used() >= before + 16 * 1024);
     assert!(
-        matches!(page.reserve_output(32 * 1024).await, Err(error) if error.reason() == Some(reasons::RETAINED_STATE_FULL))
+        matches!(page.reserve_output(32 * 1024).await, Err(error) if crate::RawSearchReason::of(&error) == Some(crate::RawSearchReason::RetainedStateFull))
     );
     let retained_bytes = lease.clone();
     drop(lease);
@@ -339,8 +339,10 @@ async fn whole_oversized_page_is_refused_without_claiming_source_exhaustion() {
         .err()
         .unwrap();
     assert_eq!(
-        error.validation_reason(),
-        Some(reasons::RETAINED_STATE_FULL)
+        error
+            .validation_reason()
+            .and_then(crate::RawSearchReason::parse),
+        Some(crate::RawSearchReason::RetainedStateFull)
     );
     assert!(!generation.state.lock().await.sources[0].exhausted);
     assert!(budget.used() <= 32 * 1024);
@@ -378,7 +380,11 @@ async fn partial_page_ceiling_cursors_fill_the_same_page_and_deep_offsets() {
     assert_eq!(generation.state.lock().await.emitted.len(), 2);
     assert!(budget.used() <= 256 * 1024);
     let old = generation.page(0, 1).await.err().unwrap();
-    assert_eq!(old.validation_reason(), Some(reasons::HISTORY_EXPIRED));
+    assert_eq!(
+        old.validation_reason()
+            .and_then(crate::RawSearchReason::parse),
+        Some(crate::RawSearchReason::HistoryExpired)
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -445,8 +451,8 @@ async fn all_limited_is_coded_failure_with_earliest_retry() {
         .err()
         .unwrap();
     assert_matches!(error, AppError::TemporaryUnavailable {
-        reason: Some(reasons::ALL_SOURCES_LIMITED), retry_after: Some(retry), ..
-    } if retry == Duration::from_secs(20));
+        reason: Some(reason), retry_after: Some(retry), ..
+    } if reason == crate::RawSearchReason::AllSourcesLimited.code() && retry == Duration::from_secs(20));
 }
 
 #[tokio::test(start_paused = true)]
@@ -641,7 +647,7 @@ async fn repeated_source_cursor_stops_only_that_source_without_refetching() {
     assert!(page.terminal && !page.exhausted);
     assert_eq!(
         page.sources[0].refusal_reason,
-        Some(reasons::CURSOR_REPEATED)
+        Some(crate::RawSearchReason::CursorRepeated.code())
     );
     assert!(reads.try_recv().is_err());
 }
@@ -664,8 +670,13 @@ async fn all_silent_sources_return_nonterminal_page_and_explicit_cancel_ends_rea
     .await
     .unwrap();
     assert_eq!(
-        generation.page(0, 2).await.unwrap_err().validation_reason(),
-        Some(reasons::CANCELLED)
+        generation
+            .page(0, 2)
+            .await
+            .unwrap_err()
+            .validation_reason()
+            .and_then(crate::RawSearchReason::parse),
+        Some(crate::RawSearchReason::Cancelled)
     );
 }
 
@@ -825,7 +836,7 @@ async fn malformed_cursors_keep_rows_but_stop_without_claiming_exhaustion() {
         assert!(page.terminal && !page.exhausted);
         assert_eq!(
             page.sources[0].refusal_reason,
-            Some(reasons::CURSOR_INVALID)
+            Some(crate::RawSearchReason::CursorInvalid.code())
         );
         let metadata = page.sources[0].page.as_ref().unwrap();
         assert!(metadata.next_cursor.is_none());
@@ -955,8 +966,13 @@ async fn dropped_rebuild_reader_keeps_successor_until_completion_or_explicit_can
                 "cancellation must not drop admitted source cleanup"
             );
             assert_eq!(
-                successor.page(0, 2).await.unwrap_err().reason(),
-                Some(reasons::CANCELLED)
+                successor
+                    .page(0, 2)
+                    .await
+                    .unwrap_err()
+                    .reason()
+                    .and_then(crate::RawSearchReason::parse),
+                Some(crate::RawSearchReason::Cancelled)
             );
             answer.send(response([10, 11], None)).unwrap();
         } else {
@@ -1038,7 +1054,10 @@ async fn backed_off_source_is_limited_and_exposes_its_retry_delay() {
         .unwrap()
         .unwrap()
         .unwrap_err();
-    assert_eq!(error.reason(), Some(reasons::ALL_SOURCES_LIMITED));
+    assert_eq!(
+        crate::RawSearchReason::of(&error),
+        Some(crate::RawSearchReason::AllSourcesLimited)
+    );
     assert_matches!(
         error,
         AppError::TemporaryUnavailable {
@@ -1063,10 +1082,14 @@ async fn capacity_refusal_can_rebuild_the_same_offset_after_capacity_returns() {
     let limit = 64 * 1024;
     let budget = Arc::new(RawSearchBudget::new(limit));
     let (generation, mut reads) = generation(1, budget.clone()).await;
-    generation.state.lock().await.sources[0].refusal_reason = Some(reasons::RETAINED_STATE_FULL);
+    generation.state.lock().await.sources[0].refusal_reason =
+        Some(crate::RawSearchReason::RetainedStateFull.code());
     let held = budget.reserve(limit - budget.used()).unwrap();
     let error = generation.page_or_rebuild(1, 1).await.err().unwrap();
-    assert_eq!(error.reason(), Some(reasons::RETAINED_STATE_FULL));
+    assert_eq!(
+        crate::RawSearchReason::of(&error),
+        Some(crate::RawSearchReason::RetainedStateFull)
+    );
     drop(held);
     let reader = tokio::spawn(async move { generation.page_or_rebuild(1, 1).await });
     read(&mut reads)

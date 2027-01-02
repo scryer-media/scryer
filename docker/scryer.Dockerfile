@@ -25,7 +25,6 @@ ENV TZ=Etc/UTC
 ENV UMASK=022
 ENV SCRYER_BIND=0.0.0.0:8080
 ENV SCRYER_DB_PATH=/config/scryer.db
-ENV EXTISM_CACHE_CONFIG=
 ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
 
 # Graceful shutdown: let in-flight requests and background tasks finish

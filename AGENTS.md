@@ -103,6 +103,19 @@ Two switches, same UI rules. The facets hook and the instance setting's accessor
 - **Discovery items get their facet from the one helper.** Anime hidden: an anime film counts as a Movie (searchable, addable, requestable into a Movie library); anime series are filtered out. Never read an item's content type to choose a facet.
 - **A hidden facet's route redirects** to the first visible facet's overview. Direct links to an owned title still open.
 
+## Adult content
+
+Hard invariant. Every change, every review.
+
+- **Two switches, both off by default.** The administrator allows adult content for the instance in Settings → General. Each user then opts in for themself in Settings → Profile. Adult content is shown to a request only when both are on. A user's saved choice has no effect while the instance switch is off.
+- **Never in a standard feed.** With either switch off, no adult title appears anywhere that offers titles the user did not already have: discovery rails, hero, browse, sections, more-like-this, neighbours, collections, watchlist suggestions, search and add-title results, request search, list previews, unmatched-scan candidates, anything new.
+- **One function decides.** Server code asks the one function that combines the instance switch and the calling user's choice. No site reads the user's setting or the instance setting on its own. No user on the request (background work, an automation key without an opted-in user): leave adult out.
+- **The server decides.** The filter is in the query or on the server before the reply is built. The web only reflects it. Turning the user switch on while the instance switch is off is refused with a reason code.
+- **Adult is the gateway's answer.** A title is adult when the gateway's title-level `is_adult` says so. Never derived from tags in Scryer; the Nudity tag alone is not adult.
+- **Owned titles are facts.** A title in a library the viewer can see stays visible wherever it is listed. A request for a title by its explicit id is allowed. Neither switch gates these. A discovery card for an adult title the viewer does not own is not opened, even by key. A library scan searches with adult titles included so the operator's own folders match.
+- **Background work adds nothing adult** on its own: list sync, recommendations and automatic adds leave adult titles out unless the instance switch is on and the owning user has opted in.
+- **A new surface that lists titles** takes the rule from the one function and ships with a test proving an adult title is left out with either switch off.
+
 ## Translations
 
 25 locales: `en`, `cs`, `da`, `de`, `el`, `es`, `fi`, `fr`, `hu`, `it`, `ja`, `ko`, `nb`, `nl`, `pl`, `pt_BR`, `ro`, `ru`, `sr`, `sv`, `tr`, `uk`, `zh_CN`, `zh_HK`, `zh_TW`. English is the source; the rest stay at full parity. A coverage test enforces it in CI.
@@ -158,6 +171,25 @@ Fix a violation you touch when it is in scope. Otherwise report it.
 - **Schema changes are migrations:** forward-only, safe on a full-size database (100,000 titles, 250,000 files) without a long write lock, backfilled in batches, never loading a table into memory. SQLite and Postgres both.
 - **An online migration shows its status.** A migration that runs while the instance waits (start-up or blocking, not a background backfill) reports what it is doing and how far along it is where the user can see it. No silent wait.
 - **Secrets at rest are encrypted** with the instance key and never logged. Deleting an owner deletes its rows and files.
+
+## JSON and XML
+
+Every change + review. Bodies: tens of MB, thousands of items.
+
+- One codec. JSON = sonic-rs. XML = quick-xml. Codec module only. No `serde_json::from_*`, `quick_xml::Reader`, reqwest `.json()`/`.text()`/`.bytes()` elsewhere. Lint enforces. Exception: marked on line + why.
+- HTTP body: bounded read + decode in outbound HTTP layer. Nowhere else.
+- Typed direct. Body → struct. No `Value` stop, no `from_value`, no key-name guessing. `Value` only if library API demands.
+- One pass. Data, errors, limits, completeness from one traversal. No reparse for error or empty check.
+- No copies. No clone of body or decoded value. No lossy UTF-8 on valid input. Borrow when result dies with body.
+- Decode what is used. Ask source for page/fields. Never whole collection for few items. Truncate before map.
+- State peak. Growing data: peak vs body size + what bounds body. No decoded pages held across loop.
+- Bound before parse: size, depth, item count.
+- Key order = no meaning. Depends on it = defect, fix at source.
+- Serialize from type → bytes. No value built to serialize. `json!` small literals only.
+- Big strings (NZB, torrent, base64): written in pieces. No reservation at a multiple of the text.
+- Errors never carry input. No body, excerpt or value in error or log. Status, content type, length, line + column only.
+- Stored JSON: earns keep (Data storage), read via codec.
+- Legacy = finding. Report each: `file:line` + rule broken.
 
 ## Reliability
 

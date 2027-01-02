@@ -2,13 +2,14 @@
 
 use std::collections::BTreeMap;
 
-use async_graphql::MaybeUndefined;
+use graphql_turbo::MaybeUndefined;
+use graphql_turbo::resolver_utils::EnumType;
 use scryer_application::AppError;
 use scryer_application::lists::catalog::{
     ListProviderGroup, ListProviderManifest, ListProviderNote, ListProviderTile, ListSourceParam,
     ListUrlPattern, facet_of,
 };
-use scryer_application::lists::refusal::{self, refused};
+use scryer_application::lists::refusal::{ListReason, refused, refused_with_facts};
 use scryer_application::lists::{
     ListExclusionView, ListMembershipPage, ListPreview, ListPreviewItem, ListProviderSettingField,
     ListProviderSettings, ListSourceDraft, MemberListPolicy, NewListExclusionInput,
@@ -58,8 +59,12 @@ fn id_or_none(value: Option<ID>) -> Option<String> {
 }
 
 fn cap_from_input(value: i32) -> Result<u32, AppError> {
-    u32::try_from(value)
-        .map_err(|_| refused(refusal::SYNC_CAP_INVALID, "maxPerSync must not be negative"))
+    u32::try_from(value).map_err(|_| {
+        refused(
+            ListReason::SyncCapInvalid,
+            "maxPerSync must not be negative",
+        )
+    })
 }
 
 /// A media request's origin. A personal list is named by kind only, so every
@@ -266,7 +271,7 @@ fn route_from_input(input: ListRouteInput) -> Result<ListRoute, AppError> {
     let library_id = input.library_id.to_string().trim().to_string();
     if library_id.is_empty() {
         return Err(refused(
-            refusal::ROUTE_LIBRARY_REQUIRED,
+            ListReason::RouteLibraryRequired,
             "a list route needs a library",
         ));
     }
@@ -277,8 +282,8 @@ fn route_from_input(input: ListRouteInput) -> Result<ListRoute, AppError> {
         )
         .map_err(|error| {
             // The rejected code travels on as the settings refusal's fact.
-            refusal::refused_with_facts(
-                refusal::ROUTE_AUDIO_LANGUAGE_UNKNOWN,
+            refused_with_facts(
+                ListReason::RouteAudioLanguageUnknown,
                 "a list route names an audio language Scryer does not know",
                 error.refusal_facts().to_vec(),
             )
@@ -296,6 +301,20 @@ fn route_from_input(input: ListRouteInput) -> Result<ListRoute, AppError> {
         required_audio_languages,
         preferred_audio_languages,
     })
+}
+
+/// The one-value list naming an option, spelled as the schema spells the enum.
+fn option_name<T: EnumType>(option: T) -> Vec<String> {
+    vec![option.name().to_owned()]
+}
+
+/// The option a value names; `None` for a value the schema enum does not have.
+fn option_named<T: EnumType>(name: &str) -> Option<T> {
+    T::NAMES
+        .iter()
+        .zip(T::VALUES)
+        .find(|(option, _)| **option == name)
+        .map(|(_, value)| *value)
 }
 
 fn from_filter(filter: ListFilter) -> ListFilterPayload {
@@ -319,12 +338,20 @@ fn from_filter(filter: ListFilter) -> ListFilterPayload {
         },
         ListFilter::FillerPolicy { facet, skip } => ListFilterPayload {
             facet: Some(MediaFacetValue::from_domain(facet)),
-            values: vec![if skip { "SKIP_FILLER" } else { "DOWNLOAD_ALL" }.into()],
+            values: option_name(if skip {
+                FillerPolicyValue::SkipFiller
+            } else {
+                FillerPolicyValue::DownloadAll
+            }),
             ..empty(ListFilterKindValue::FillerPolicy)
         },
         ListFilter::RecapPolicy { facet, skip } => ListFilterPayload {
             facet: Some(MediaFacetValue::from_domain(facet)),
-            values: vec![if skip { "SKIP_RECAP" } else { "DOWNLOAD_ALL" }.into()],
+            values: option_name(if skip {
+                RecapPolicyValue::SkipRecap
+            } else {
+                RecapPolicyValue::DownloadAll
+            }),
             ..empty(ListFilterKindValue::RecapPolicy)
         },
         ListFilter::Ratings {
@@ -405,62 +432,65 @@ fn filter_from_input(input: ListFilterInput) -> Result<ListFilter, AppError> {
                 .facet
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        scryer_interface_core::refusal::INTERFACE_LIST_FACET_REQUIRED,
+                        scryer_interface_core::refusal::InterfaceReason::ListFacetRequired,
                         "episode policies need a facet",
                     )
                 })?
                 .into_domain();
             let selected = values();
-            if selected.len() != 1 || facet == MediaFacet::Movie {
+            let definition = scryer_application::facet_definition(&facet);
+            if selected.len() != 1 || !definition.has_episodes {
                 return Err(AppError::validation_refused(
-                    scryer_interface_core::refusal::INTERFACE_LIST_EPISODE_POLICY_INVALID,
+                    scryer_interface_core::refusal::InterfaceReason::ListEpisodePolicyInvalid,
                     "episode policies need one value and a series or anime facet",
                 ));
             }
-            match (input.kind, facet.clone(), selected[0].as_str()) {
-                (ListFilterKindValue::MonitorSpecials, _, "true" | "false") => {
-                    ListFilter::MonitorSpecials {
+            let choice = selected[0].as_str();
+            let policy = match input.kind {
+                ListFilterKindValue::MonitorSpecials => choice
+                    .parse()
+                    .ok()
+                    .map(|enabled| ListFilter::MonitorSpecials { facet, enabled }),
+                ListFilterKindValue::FillerPolicy if definition.has_filler_policies => {
+                    option_named(choice).map(|policy| ListFilter::FillerPolicy {
                         facet,
-                        enabled: selected[0] == "true",
-                    }
+                        skip: match policy {
+                            FillerPolicyValue::SkipFiller => true,
+                            FillerPolicyValue::DownloadAll => false,
+                        },
+                    })
                 }
-                (
-                    ListFilterKindValue::FillerPolicy,
-                    MediaFacet::Anime,
-                    "DOWNLOAD_ALL" | "SKIP_FILLER",
-                ) => ListFilter::FillerPolicy {
-                    facet,
-                    skip: selected[0] == "SKIP_FILLER",
-                },
-                (
-                    ListFilterKindValue::RecapPolicy,
-                    MediaFacet::Anime,
-                    "DOWNLOAD_ALL" | "SKIP_RECAP",
-                ) => ListFilter::RecapPolicy {
-                    facet,
-                    skip: selected[0] == "SKIP_RECAP",
-                },
-                _ => {
-                    return Err(AppError::validation_refused(
-                        scryer_interface_core::refusal::INTERFACE_LIST_EPISODE_POLICY_INVALID,
-                        "invalid episode policy for this facet",
-                    ));
+                ListFilterKindValue::RecapPolicy if definition.has_filler_policies => {
+                    option_named(choice).map(|policy| ListFilter::RecapPolicy {
+                        facet,
+                        skip: match policy {
+                            RecapPolicyValue::SkipRecap => true,
+                            RecapPolicyValue::DownloadAll => false,
+                        },
+                    })
                 }
-            }
+                _ => None,
+            };
+            policy.ok_or_else(|| {
+                AppError::validation_refused(
+                    scryer_interface_core::refusal::InterfaceReason::ListEpisodePolicyInvalid,
+                    "invalid episode policy for this facet",
+                )
+            })?
         }
         ListFilterKindValue::Ratings => {
             let facet = input
                 .facet
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        scryer_interface_core::refusal::INTERFACE_LIST_FACET_REQUIRED,
+                        scryer_interface_core::refusal::InterfaceReason::ListFacetRequired,
                         "ratings need a facet",
                     )
                 })?
                 .into_domain();
             if input.minimums.len() > 32 {
                 return Err(AppError::validation_refused(
-                    scryer_interface_core::refusal::INTERFACE_LIST_RATING_LIMIT_EXCEEDED,
+                    scryer_interface_core::refusal::InterfaceReason::ListRatingLimitExceeded,
                     "too many rating minimums",
                 ));
             }
@@ -471,10 +501,10 @@ fn filter_from_input(input: ListFilterInput) -> Result<ListFilter, AppError> {
                     let (source, scale) =
                         scryer_application::lists::evaluate::rating_source(&minimum.source)
                             .ok_or_else(|| {
-                                AppError::validation_refused(scryer_interface_core::refusal::INTERFACE_LIST_RATING_SOURCE_UNSUPPORTED,"unsupported rating source")
+                                AppError::validation_refused(scryer_interface_core::refusal::InterfaceReason::ListRatingSourceUnsupported,"unsupported rating source")
                             })?;
                     if !minimum.value.is_finite() || !(0.0..=scale).contains(&minimum.value) {
-                        return Err(AppError::validation_refused(scryer_interface_core::refusal::INTERFACE_LIST_RATING_OUT_OF_RANGE,
+                        return Err(AppError::validation_refused(scryer_interface_core::refusal::InterfaceReason::ListRatingOutOfRange,
                             "rating minimum is outside its source scale",
                         ));
                     }
@@ -505,7 +535,7 @@ fn filter_from_input(input: ListFilterInput) -> Result<ListFilter, AppError> {
                     .any(|label| label.len() > 256)
             {
                 return Err(AppError::validation_refused(
-                    scryer_interface_core::refusal::INTERFACE_LIST_EXCLUSIONS_INVALID,
+                    scryer_interface_core::refusal::InterfaceReason::ListExclusionsInvalid,
                     "invalid canonical exclusions",
                 ));
             }
@@ -514,7 +544,7 @@ fn filter_from_input(input: ListFilterInput) -> Result<ListFilter, AppError> {
                     .facet
                     .ok_or_else(|| {
                         AppError::validation_refused(
-                            scryer_interface_core::refusal::INTERFACE_LIST_FACET_REQUIRED,
+                            scryer_interface_core::refusal::InterfaceReason::ListFacetRequired,
                             "canonical exclusions need a facet",
                         )
                     })?
@@ -528,7 +558,7 @@ fn filter_from_input(input: ListFilterInput) -> Result<ListFilter, AppError> {
                 .facet
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        scryer_interface_core::refusal::INTERFACE_LIST_FACET_REQUIRED,
+                        scryer_interface_core::refusal::InterfaceReason::ListFacetRequired,
                         "the adult exclusion needs a facet",
                     )
                 })?
@@ -542,7 +572,7 @@ fn filter_from_input(input: ListFilterInput) -> Result<ListFilter, AppError> {
                 .filter(|scale| !scale.is_empty())
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        scryer_interface_core::refusal::INTERFACE_LIST_RATING_SCALE_REQUIRED,
+                        scryer_interface_core::refusal::InterfaceReason::ListRatingScaleRequired,
                         "a rating filter needs a scale",
                     )
                 })?;
@@ -551,7 +581,7 @@ fn filter_from_input(input: ListFilterInput) -> Result<ListFilter, AppError> {
                 .filter(|value| value.is_finite())
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        scryer_interface_core::refusal::INTERFACE_LIST_RATING_VALUE_REQUIRED,
+                        scryer_interface_core::refusal::InterfaceReason::ListRatingValueRequired,
                         "a rating filter needs a value",
                     )
                 })?;
@@ -572,7 +602,7 @@ fn filter_from_input(input: ListFilterInput) -> Result<ListFilter, AppError> {
                 .map(|language| {
                     scryer_application::normalize_search_language_code(&language).ok_or_else(|| {
                         AppError::validation_refused(
-                            scryer_interface_core::refusal::INTERFACE_LIST_LANGUAGE_UNSUPPORTED,
+                            scryer_interface_core::refusal::InterfaceReason::ListLanguageUnsupported,
                             "unsupported original language",
                         )
                     })
@@ -655,10 +685,52 @@ mod episode_policy_tests {
     }
 
     #[test]
+    fn episode_policy_values_keep_their_wire_names_and_refuse_unknown_ones() {
+        let policy = |kind, value: &str| {
+            filter_from_input(ListFilterInput {
+                facet: Some(MediaFacetValue::Anime),
+                kind,
+                values: vec![value.to_string()],
+                match_any: false,
+                minimums: vec![],
+                unresolved_labels: vec![],
+                scale: None,
+                value: None,
+                from: None,
+                to: None,
+            })
+        };
+        for (kind, value) in [
+            (ListFilterKindValue::FillerPolicy, "SKIP_FILLER"),
+            (ListFilterKindValue::FillerPolicy, "DOWNLOAD_ALL"),
+            (ListFilterKindValue::RecapPolicy, "SKIP_RECAP"),
+            (ListFilterKindValue::RecapPolicy, "DOWNLOAD_ALL"),
+        ] {
+            let filter = policy(kind, value).expect("a policy value");
+            assert_eq!(from_filter(filter).values, [value]);
+        }
+        for (kind, value) in [
+            (ListFilterKindValue::FillerPolicy, "SKIP_RECAP"),
+            (ListFilterKindValue::FillerPolicy, "skip_filler"),
+            (ListFilterKindValue::RecapPolicy, "SKIP_FILLER"),
+            (ListFilterKindValue::MonitorSpecials, "yes"),
+        ] {
+            assert_eq!(
+                policy(kind, value).unwrap_err().validation_reason(),
+                Some(
+                    scryer_interface_core::refusal::InterfaceReason::ListEpisodePolicyInvalid
+                        .code()
+                ),
+                "{value}"
+            );
+        }
+    }
+
+    #[test]
     fn a_route_with_an_unknown_audio_language_names_the_rejected_code() {
         let error = route_from_input(ListRouteInput {
             kind: MediaFacetValue::Movie,
-            library_id: async_graphql::ID::from("library-movie"),
+            library_id: graphql_turbo::ID::from("library-movie"),
             quality_profile_id: None,
             root_folder_id: None,
             monitor_type: String::new(),
@@ -672,7 +744,7 @@ mod episode_policy_tests {
         .expect_err("an unknown code is refused");
         assert_eq!(
             error.validation_reason(),
-            Some(refusal::ROUTE_AUDIO_LANGUAGE_UNKNOWN)
+            Some(ListReason::RouteAudioLanguageUnknown.code())
         );
         assert_eq!(
             error.refusal_facts(),
@@ -946,7 +1018,7 @@ pub fn public_list_input_from_input(
 ) -> Result<PublicListInput, AppError> {
     if input.scope != ListScopeValue::Public {
         return Err(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_LIST_NOT_PUBLIC,
+            scryer_interface_core::refusal::InterfaceReason::ListNotPublic,
             "only public lists can be followed here",
         ));
     }
@@ -1002,7 +1074,7 @@ pub fn list_exclusion_input_from_input(
         ListExclusionScopeValue::List => ListExclusionScope::List {
             subscription_id: id_or_none(input.subscription_id).ok_or_else(|| {
                 AppError::validation_refused(
-                    scryer_interface_core::refusal::INTERFACE_LIST_EXCLUSION_TARGET_REQUIRED,
+                    scryer_interface_core::refusal::InterfaceReason::ListExclusionTargetRequired,
                     "a list exclusion needs its list",
                 )
             })?,

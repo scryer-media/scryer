@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use aws_lc_rs::rand::{SecureRandom, SystemRandom};
-use scryer_domain::{ConfigurationChangeAction, User, UserAuthorization};
+use scryer_domain::{ConfigurationChangeAction, User};
 use serde::{Deserialize, Serialize};
 
 use crate::{AppError, AppResult, AppUseCase};
@@ -15,29 +15,25 @@ pub const SETTING_ID: &str = "initial-authentication-setup";
 pub const SEED_JSON: &str = "{\"stage\":\"choice\"}";
 
 pub mod refusal {
-    /// Authentication setup has not been completed.
-    pub const REQUIRED: &str = "INITIAL_AUTH_REQUIRED";
-    /// The initial authentication decision has already been made.
-    pub const ALREADY_COMPLETED: &str = "INITIAL_AUTH_ALREADY_COMPLETED";
-    /// The operator must replace the bootstrap password instead.
-    pub const PASSWORD_REPLACEMENT_REQUIRED: &str = "INITIAL_AUTH_PASSWORD_REPLACEMENT_REQUIRED";
-    /// The submitted setup code is absent or incorrect.
-    pub const CODE_INVALID: &str = "INITIAL_AUTH_CODE_INVALID";
-    /// Too many incorrect setup codes have been submitted.
-    pub const CODE_RATE_LIMITED: &str = "INITIAL_AUTH_CODE_RATE_LIMITED";
-    /// The selection conflicts with an environment override.
-    pub const MODE_CONFLICT: &str = "INITIAL_AUTH_MODE_CONFLICT";
-    /// The no-authentication choice requires acknowledgement.
-    pub const ACKNOWLEDGEMENT_REQUIRED: &str = "INITIAL_AUTH_ACKNOWLEDGEMENT_REQUIRED";
-    pub const ALL: &[&str] = &[
-        REQUIRED,
-        ALREADY_COMPLETED,
-        PASSWORD_REPLACEMENT_REQUIRED,
-        CODE_INVALID,
-        CODE_RATE_LIMITED,
-        MODE_CONFLICT,
-        ACKNOWLEDGEMENT_REQUIRED,
-    ];
+    crate::reason_codes! {
+        /// Why a step of the initial sign-in setup is refused.
+        pub enum InitialAuthRefusal {
+            /// Authentication setup has not been completed.
+            Required => "INITIAL_AUTH_REQUIRED",
+            /// The initial authentication decision has already been made.
+            AlreadyCompleted => "INITIAL_AUTH_ALREADY_COMPLETED",
+            /// The operator must replace the bootstrap password instead.
+            PasswordReplacementRequired => "INITIAL_AUTH_PASSWORD_REPLACEMENT_REQUIRED",
+            /// The submitted setup code is absent or incorrect.
+            CodeInvalid => "INITIAL_AUTH_CODE_INVALID",
+            /// Too many incorrect setup codes have been submitted.
+            CodeRateLimited => "INITIAL_AUTH_CODE_RATE_LIMITED",
+            /// The selection conflicts with an environment override.
+            ModeConflict => "INITIAL_AUTH_MODE_CONFLICT",
+            /// The no-authentication choice requires acknowledgement.
+            AcknowledgementRequired => "INITIAL_AUTH_ACKNOWLEDGEMENT_REQUIRED",
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -52,7 +48,7 @@ impl SetupState {
     pub fn validate_runtime_mode(&self, form_login_enabled: bool) -> AppResult<()> {
         if matches!(self, Self::PasswordReplacement { .. }) && !form_login_enabled {
             return Err(AppError::validation_refused(
-                refusal::MODE_CONFLICT,
+                refusal::InitialAuthRefusal::ModeConflict,
                 "temporary administrator password replacement requires form login; remove the disabled-authentication override",
             ));
         }
@@ -112,13 +108,13 @@ impl AppUseCase {
             Some(SetupState::Choice) => {}
             Some(SetupState::PasswordReplacement { .. }) => {
                 return Err(AppError::validation_refused(
-                    refusal::PASSWORD_REPLACEMENT_REQUIRED,
+                    refusal::InitialAuthRefusal::PasswordReplacementRequired,
                     "sign in and replace the temporary administrator password",
                 ));
             }
             _ => {
                 return Err(AppError::validation_refused(
-                    refusal::ALREADY_COMPLETED,
+                    refusal::InitialAuthRefusal::AlreadyCompleted,
                     "authentication setup is already complete",
                 ));
             }
@@ -129,20 +125,19 @@ impl AppUseCase {
         } else {
             if !acknowledge_no_auth {
                 return Err(AppError::validation_refused(
-                    refusal::ACKNOWLEDGEMENT_REQUIRED,
+                    refusal::InitialAuthRefusal::AcknowledgementRequired,
                     "explicitly acknowledge running without authentication",
                 ));
             }
             None
         };
-        let user = User {
-            id: "00000000000000000000000000000001".into(),
-            username: "admin".into(),
+        let user = crate::authorization::administrator_account(
+            "00000000000000000000000000000001".into(),
+            "admin".into(),
             password_hash,
-            password_change_required: false,
-            account_kind: Default::default(),
-            authorization: UserAuthorization::full_admin(),
-        };
+            false,
+            Default::default(),
+        );
         let bind_outcome = match network_access {
             Some(access) => self.apply_initial_network_access(access).await?,
             None => Default::default(),
@@ -246,7 +241,7 @@ impl SetupChallenge {
         let mut state = self.state.lock().expect("setup challenge lock poisoned");
         if !state.available {
             return Err(AppError::validation_refused(
-                refusal::ALREADY_COMPLETED,
+                refusal::InitialAuthRefusal::AlreadyCompleted,
                 "setup proof is not available",
             ));
         }
@@ -268,7 +263,7 @@ impl SetupChallenge {
             .is_some_and(|failures| failures.len() >= 5)
         {
             return Err(AppError::validation_refused_with_facts(
-                refusal::CODE_RATE_LIMITED,
+                refusal::InitialAuthRefusal::CodeRateLimited,
                 "too many incorrect setup codes; try again later",
                 vec![crate::RefusalFact::new("retryAfterSeconds", "60")],
             ));
@@ -295,7 +290,7 @@ impl SetupChallenge {
             }
             state.failures.entry(client_ip).or_default().push_back(now);
             return Err(AppError::validation_refused(
-                refusal::CODE_INVALID,
+                refusal::InitialAuthRefusal::CodeInvalid,
                 "enter the setup code from the server console",
             ));
         }
@@ -309,7 +304,7 @@ impl SetupChallenge {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests {
     use super::*;
     const CLIENT: IpAddr = IpAddr::V4(std::net::Ipv4Addr::LOCALHOST);
@@ -350,7 +345,7 @@ mod tests {
                 .verify(CLIENT, Some(&code))
                 .unwrap_err()
                 .validation_reason(),
-            Some(refusal::ALREADY_COMPLETED)
+            Some(refusal::InitialAuthRefusal::AlreadyCompleted.code())
         );
     }
 
@@ -365,7 +360,7 @@ mod tests {
                     .verify_at(CLIENT, None, now)
                     .unwrap_err()
                     .validation_reason(),
-                Some(refusal::CODE_INVALID)
+                Some(refusal::InitialAuthRefusal::CodeInvalid.code())
             );
         }
         assert_eq!(
@@ -373,7 +368,7 @@ mod tests {
                 .verify_at(CLIENT, Some(&code), now)
                 .unwrap_err()
                 .validation_reason(),
-            Some(refusal::CODE_RATE_LIMITED)
+            Some(refusal::InitialAuthRefusal::CodeRateLimited.code())
         );
         challenge
             .verify_at(CLIENT, Some(&code), now + Duration::from_mins(1))
@@ -394,7 +389,7 @@ mod tests {
                 .verify_at("::ffff:127.0.0.1".parse().unwrap(), Some(&code), now)
                 .unwrap_err()
                 .validation_reason(),
-            Some(refusal::CODE_RATE_LIMITED)
+            Some(refusal::InitialAuthRefusal::CodeRateLimited.code())
         );
         challenge
             .verify_at("192.0.2.2".parse().unwrap(), Some(&code), now)
@@ -415,7 +410,7 @@ mod tests {
                     .verify_at(ip, None, now)
                     .unwrap_err()
                     .validation_reason(),
-                Some(refusal::CODE_INVALID)
+                Some(refusal::InitialAuthRefusal::CodeInvalid.code())
             );
         }
         assert_eq!(
@@ -440,7 +435,7 @@ mod tests {
                 .verify(CLIENT, None)
                 .unwrap_err()
                 .validation_reason(),
-            Some(refusal::ALREADY_COMPLETED)
+            Some(refusal::InitialAuthRefusal::AlreadyCompleted.code())
         );
     }
 
@@ -455,7 +450,7 @@ mod tests {
                 .verify(CLIENT, None)
                 .unwrap_err()
                 .validation_reason(),
-            Some(refusal::CODE_INVALID)
+            Some(refusal::InitialAuthRefusal::CodeInvalid.code())
         );
         challenge.verify(CLIENT, Some(&code)).unwrap();
         challenge.consume();
@@ -472,7 +467,7 @@ mod tests {
                 .validate_runtime_mode(false)
                 .unwrap_err()
                 .validation_reason(),
-            Some(refusal::MODE_CONFLICT)
+            Some(refusal::InitialAuthRefusal::ModeConflict.code())
         );
         pending.validate_runtime_mode(true).unwrap();
         for state in [SetupState::Choice, SetupState::Complete] {
@@ -484,7 +479,7 @@ mod tests {
     #[test]
     fn initial_auth_refusal_codes_are_distinct_and_prefixed() {
         let mut seen = std::collections::HashSet::new();
-        for code in refusal::ALL {
+        for code in refusal::InitialAuthRefusal::CODES {
             assert!(code.starts_with("INITIAL_AUTH_"));
             assert!(code.bytes().all(|b| b.is_ascii_uppercase() || b == b'_'));
             assert!(seen.insert(code));

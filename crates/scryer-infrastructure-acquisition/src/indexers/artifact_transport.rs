@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use scryer_application::challenge_solver as solver;
 use scryer_application::transport_proxy;
 use scryer_application::{
-    AppError, AppResult, CONNECTION_TEST_INDEXER_ID, CapturedIndexerHttpResponse,
+    AppError, AppResult, ArtifactBytes, CONNECTION_TEST_INDEXER_ID, CapturedIndexerHttpResponse,
     IndexerConfigRepository, IndexerErrorOperation, IndexerPluginProvider, IndexerRequestResult,
     IndexerRequestTally, IndexerStatsTracker, NullIndexerStatsTracker, ProxyConfigRepository,
     RateLimitCooldownAction, ResolvedDownloadArtifact, extract_magnet_info_hash,
@@ -13,8 +13,8 @@ use scryer_application::{
 };
 use scryer_domain::{IndexerConfig, ProxyConfig};
 use scryer_outbound_http::{
-    DestinationKey, OutboundHttpClient, OutboundHttpError, PluginEgressPolicy, RateLimitRegistry,
-    RequestPolicy, generic_reqwest_client, prepare_plugin_http_target,
+    DestinationKey, OutboundHttpClient, OutboundHttpError, PluginEgressPolicy, ProwlarrRefusal,
+    RateLimitRegistry, RequestPolicy, generic_reqwest_client, prepare_plugin_http_target,
     prepare_plugin_http_target_from_url, proxy_reqwest_client,
 };
 use tokio::time::timeout;
@@ -88,6 +88,31 @@ impl ArtifactProxyRoute {
         match self {
             Self::Direct => None,
             Self::TransportProxy(proxy) | Self::ChallengeSolver(proxy) => Some(proxy),
+        }
+    }
+}
+
+/// The cooldown an artifact fetch records for its indexer, and whether that
+/// indexer is a Prowlarr child, whose refusals say why they were made.
+#[derive(Clone, Debug)]
+struct ArtifactCooldown {
+    key: DestinationKey,
+    prowlarr_child: bool,
+}
+
+impl ArtifactCooldown {
+    fn for_indexer(config: &IndexerConfig) -> Self {
+        Self {
+            key: DestinationKey::from(config.rate_limit_domain_key()),
+            prowlarr_child: config.is_prowlarr_nab_proxy(),
+        }
+    }
+
+    #[cfg(test)]
+    fn fixture() -> Self {
+        Self {
+            key: DestinationKey::from("fixture"),
+            prowlarr_child: false,
         }
     }
 }
@@ -350,14 +375,14 @@ impl IndexerArtifactTransport {
             }
         };
         let policy = PluginEgressPolicy::for_operator_configured_url(&config.base_url);
-        let destination_cooldown_key = DestinationKey::from(config.rate_limit_domain_key());
+        let destination_cooldown_key = ArtifactCooldown::for_indexer(&config);
         // Resolve the assigned proxy first: both the origin guard and the
         // indexer-owned grab below need it, and a misconfigured proxy must fail
         // the same way whichever path ends up resolving the artifact.
         let route = self.proxy_route(&config).await?;
         if route.proxy().is_some() && !artifact_domain_matches(&config.base_url, download_url) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_DOWNLOAD_ORIGIN_MISMATCH,
+                crate::error_reasons::ArtifactReason::OriginMismatch,
                 "Proxied download URL does not match the assigned indexer origin.",
             ));
         }
@@ -465,12 +490,12 @@ impl IndexerArtifactTransport {
             }
         };
         let policy = PluginEgressPolicy::for_operator_configured_url(&config.base_url);
-        let destination_cooldown_key = DestinationKey::from(config.rate_limit_domain_key());
+        let destination_cooldown_key = ArtifactCooldown::for_indexer(&config);
         let tally = self.tally(Some(&config));
         let route = self.proxy_route(&config).await?;
         if route.proxy().is_some() && !artifact_domain_matches(&config.base_url, download_url) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_DOWNLOAD_ORIGIN_MISMATCH,
+                crate::error_reasons::ArtifactReason::OriginMismatch,
                 "Proxied download URL does not match the assigned indexer origin.",
             ));
         }
@@ -536,7 +561,7 @@ impl IndexerArtifactTransport {
         hint: Option<String>,
         policy: &PluginEgressPolicy,
         indexer_base_url: &str,
-        destination_cooldown_key: DestinationKey,
+        destination_cooldown_key: ArtifactCooldown,
         tally: &IndexerRequestTally,
     ) -> AppResult<ResolvedDownloadArtifact> {
         let provider = proxy.provider_type;
@@ -736,7 +761,7 @@ impl IndexerArtifactTransport {
         request_timeout: Duration,
         policy: &PluginEgressPolicy,
         indexer_base_url: Option<&str>,
-        destination_cooldown_key: Option<DestinationKey>,
+        destination_cooldown_key: Option<ArtifactCooldown>,
         tally: &IndexerRequestTally,
         hint: Option<String>,
         egress: ArtifactEgress<'_>,
@@ -771,7 +796,7 @@ impl IndexerArtifactTransport {
         deadline: Instant,
         policy: &PluginEgressPolicy,
         indexer_base_url: Option<&str>,
-        destination_cooldown_key: Option<DestinationKey>,
+        destination_cooldown_key: Option<ArtifactCooldown>,
         tally: &IndexerRequestTally,
         egress: ArtifactEgress<'_>,
     ) -> AppResult<reqwest::Response> {
@@ -808,11 +833,18 @@ impl IndexerArtifactTransport {
             for (key, value) in session_headers {
                 builder = builder.header(key, value);
             }
-            let request_policy =
+            let refusal = Arc::new(ProwlarrRefusal::default());
+            let prowlarr_child = destination_cooldown_key
+                .as_ref()
+                .is_some_and(|cooldown| cooldown.prowlarr_child);
+            let mut request_policy =
                 RequestPolicy::no_retry("indexer_artifact", "indexer_artifact_fetch")
                     .without_redirects();
+            if prowlarr_child {
+                request_policy = request_policy.with_prowlarr_refusal(Arc::clone(&refusal));
+            }
             let request_policy = match destination_cooldown_key.clone() {
-                Some(destination) => request_policy.with_destination_cooldown_key(destination),
+                Some(cooldown) => request_policy.with_destination_cooldown_key(cooldown.key),
                 None => request_policy,
             };
             // The probe's dispatch, held until its outcome says whether a
@@ -828,7 +860,20 @@ impl IndexerArtifactTransport {
                                 .try_clone()
                                 .expect("artifact GET requests are cloneable")
                         },
-                        |_| async {},
+                        |response| {
+                            let refusal = &refusal;
+                            // A redirect target's words are not Prowlarr's.
+                            let from_indexer = indexer_base_url.is_none_or(|base| {
+                                url::Url::parse(base).is_ok_and(|base| {
+                                    artifact_session_origin_matches(&base, response.url())
+                                })
+                            });
+                            async move {
+                                if prowlarr_child && from_indexer {
+                                    refusal.read(response).await;
+                                }
+                            }
+                        },
                         |actual_url| {
                             let probe_dispatch = &probe_dispatch;
                             async move {
@@ -925,13 +970,13 @@ impl IndexerArtifactTransport {
         request_timeout: Duration,
         policy: &PluginEgressPolicy,
         indexer_base_url: Option<&str>,
-        destination_cooldown_key: Option<DestinationKey>,
+        destination_cooldown_key: Option<ArtifactCooldown>,
         tally: &IndexerRequestTally,
         egress: ArtifactEgress<'_>,
     ) -> AppResult<(Vec<u8>, Option<serde_json::Value>, Option<String>)> {
         let original = url::Url::parse(raw).map_err(|_| {
             AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_DOWNLOAD_ARTIFACT_URL_INVALID,
+                crate::error_reasons::ArtifactReason::UrlInvalid,
                 "Download artifact URL is invalid.",
             )
         })?;
@@ -944,7 +989,7 @@ impl IndexerArtifactTransport {
             }
             if !matches!(current.scheme(), "http" | "https") {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_ARTIFACT_REDIRECT_SCHEME_UNSUPPORTED,
+                    crate::error_reasons::ArtifactReason::RedirectSchemeUnsupported,
                     "Download artifact redirects must use HTTP(S) or magnet URLs.",
                 ));
             }
@@ -978,7 +1023,7 @@ impl IndexerArtifactTransport {
                         },
                     )
                     .collect(),
-                body: Vec::new(),
+                body: Default::default(),
             };
             if !response.status().is_success() {
                 tally.note_response(&captured);
@@ -986,7 +1031,7 @@ impl IndexerArtifactTransport {
             if response.status().is_redirection() {
                 if hops == 5 {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_ARTIFACT_REDIRECT_LIMIT_EXCEEDED,
+                        crate::error_reasons::ArtifactReason::RedirectLimitExceeded,
                         "The download artifact exceeded the redirect limit.",
                     ));
                 }
@@ -995,17 +1040,24 @@ impl IndexerArtifactTransport {
                     .get(reqwest::header::LOCATION)
                     .and_then(|v| v.to_str().ok())
                     .ok_or_else(|| {
-                        AppError::validation_refused(crate::error_reasons::ACQUISITION_DOWNLOAD_ARTIFACT_REDIRECT_MISSING_LOCATION, "Download artifact redirect was missing a location.")
+                        AppError::validation_refused(
+                            crate::error_reasons::ArtifactReason::RedirectMissingLocation,
+                            "Download artifact redirect was missing a location.",
+                        )
                     })?;
-                let next = response.url()
+                let next = response
+                    .url()
                     .join(loc)
                     .or_else(|_| url::Url::parse(loc))
                     .map_err(|_| {
-                        AppError::validation_refused(crate::error_reasons::ACQUISITION_DOWNLOAD_ARTIFACT_REDIRECT_LOCATION_INVALID, "Download artifact redirect location was invalid.")
+                        AppError::validation_refused(
+                            crate::error_reasons::ArtifactReason::RedirectLocationInvalid,
+                            "Download artifact redirect location was invalid.",
+                        )
                     })?;
                 if !visited.insert(next.clone()) {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_ARTIFACT_REDIRECT_LOOP,
+                        crate::error_reasons::ArtifactReason::RedirectLoop,
                         "The download artifact redirect looped.",
                     ));
                 }
@@ -1045,14 +1097,12 @@ impl IndexerArtifactTransport {
                     "Scryer could not read the download artifact.".into(),
                 )
             })?;
-            captured
-                .body
-                .extend_from_slice(&bytes[..bytes.len().min(64 * 1024)]);
+            captured.body = bytes[..bytes.len().min(64 * 1024)].to_vec().into();
             tally.note_response(&captured);
             return Ok((bytes, headers, final_url));
         }
         Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_ARTIFACT_REDIRECT_BUDGET_EXHAUSTED,
+            crate::error_reasons::ArtifactReason::RedirectBudgetExhausted,
             "The download artifact redirect loop was exhausted.",
         ))
     }
@@ -1068,13 +1118,13 @@ impl IndexerArtifactTransport {
         request_timeout: Duration,
         policy: &PluginEgressPolicy,
         indexer_base_url: Option<&str>,
-        destination_cooldown_key: Option<DestinationKey>,
+        destination_cooldown_key: Option<ArtifactCooldown>,
         tally: IndexerRequestTally,
         egress: ArtifactEgress<'_>,
     ) -> AppResult<ArtifactFetchResponse> {
         let mut current = url::Url::parse(raw).map_err(|_| {
             AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_DOWNLOAD_ARTIFACT_URL_INVALID,
+                crate::error_reasons::ArtifactReason::UrlInvalid,
                 "Download artifact URL is invalid.",
             )
         })?;
@@ -1083,7 +1133,7 @@ impl IndexerArtifactTransport {
         for hops in 0..=5 {
             if !matches!(current.scheme(), "http" | "https") {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_HTTP_ARTIFACT_REDIRECT_SCHEME_UNSUPPORTED,
+                    crate::error_reasons::ArtifactReason::HttpRedirectSchemeUnsupported,
                     "Download artifact redirects must use HTTP(S) URLs.",
                 ));
             }
@@ -1104,13 +1154,13 @@ impl IndexerArtifactTransport {
                 tally.note_response(&CapturedIndexerHttpResponse {
                     status: response.status().as_u16(),
                     headers: Vec::new(),
-                    body: Vec::new(),
+                    body: Default::default(),
                 });
             }
             if response.status().is_redirection() {
                 if hops == 5 {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_ARTIFACT_REDIRECT_LIMIT_EXCEEDED,
+                        crate::error_reasons::ArtifactReason::RedirectLimitExceeded,
                         "The download artifact exceeded the redirect limit.",
                     ));
                 }
@@ -1119,13 +1169,20 @@ impl IndexerArtifactTransport {
                     .get(reqwest::header::LOCATION)
                     .and_then(|value| value.to_str().ok())
                     .ok_or_else(|| {
-                        AppError::validation_refused(crate::error_reasons::ACQUISITION_DOWNLOAD_ARTIFACT_REDIRECT_MISSING_LOCATION, "Download artifact redirect was missing a location.")
+                        AppError::validation_refused(
+                            crate::error_reasons::ArtifactReason::RedirectMissingLocation,
+                            "Download artifact redirect was missing a location.",
+                        )
                     })?;
-                let next = response.url()
+                let next = response
+                    .url()
                     .join(location)
                     .or_else(|_| url::Url::parse(location))
                     .map_err(|_| {
-                        AppError::validation_refused(crate::error_reasons::ACQUISITION_DOWNLOAD_ARTIFACT_REDIRECT_LOCATION_INVALID, "Download artifact redirect location was invalid.")
+                        AppError::validation_refused(
+                            crate::error_reasons::ArtifactReason::RedirectLocationInvalid,
+                            "Download artifact redirect location was invalid.",
+                        )
                     })?;
                 if next.scheme() == "magnet" && is_valid_magnet_uri(next.as_str()) {
                     let uri = next.to_string();
@@ -1138,7 +1195,7 @@ impl IndexerArtifactTransport {
                 }
                 if !visited.insert(next.clone()) {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_ARTIFACT_REDIRECT_LOOP,
+                        crate::error_reasons::ArtifactReason::RedirectLoop,
                         "The download artifact redirect looped.",
                     ));
                 }
@@ -1167,7 +1224,7 @@ impl IndexerArtifactTransport {
             }));
         }
         Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_ARTIFACT_REDIRECT_BUDGET_EXHAUSTED,
+            crate::error_reasons::ArtifactReason::RedirectBudgetExhausted,
             "The download artifact redirect loop was exhausted.",
         ))
     }
@@ -1264,18 +1321,10 @@ fn selected_headers(response: &reqwest::Response) -> Option<serde_json::Value> {
     }
     (!map.is_empty()).then_some(serde_json::Value::Object(map))
 }
-async fn read_body(mut response: reqwest::Response, max: usize) -> Result<Vec<u8>, ()> {
-    if response.content_length().is_some_and(|n| n > max as u64) {
-        return Err(());
-    }
-    let mut out = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(|_| ())? {
-        if out.len().checked_add(chunk.len()).ok_or(())? > max {
-            return Err(());
-        }
-        out.extend_from_slice(&chunk);
-    }
-    Ok(out)
+async fn read_body(response: reqwest::Response, max: usize) -> Result<Vec<u8>, ()> {
+    scryer_outbound_http::read_body_bounded(response, max)
+        .await
+        .map_err(|_| ())
 }
 fn artifact_domain_matches(base: &str, raw: &str) -> bool {
     let Ok(url) = url::Url::parse(raw) else {
@@ -1367,9 +1416,10 @@ pub(crate) fn classify(
     name: &str,
     final_url: Option<&str>,
     headers: Option<&serde_json::Value>,
-    bytes: Vec<u8>,
+    bytes: impl Into<ArtifactBytes>,
     hint: Option<String>,
 ) -> AppResult<ResolvedDownloadArtifact> {
+    let bytes: ArtifactBytes = bytes.into();
     if final_url.is_some_and(is_valid_magnet_uri)
         || std::str::from_utf8(&bytes)
             .ok()
@@ -1387,7 +1437,7 @@ pub(crate) fn classify(
     let captured = CapturedIndexerHttpResponse {
         status: 200,
         headers: Vec::new(),
-        body: bytes[..bytes.len().min(64 * 1024)].to_vec(),
+        body: bytes.slice(..bytes.len().min(64 * 1024)),
     };
     if let Some(error) = scryer_application::classify_indexer_http_response(&captured) {
         match error.provider_error_code {
@@ -1421,7 +1471,7 @@ pub(crate) fn classify(
     {
         if !looks_nzb(&bytes) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_RESOLVED_NZB_INVALID,
+                crate::error_reasons::NzbReason::ResolvedInvalid,
                 format!("{name} resolved invalid NZB bytes."),
             ));
         }
@@ -1452,7 +1502,7 @@ pub(crate) fn classify(
         });
     }
     Err(AppError::validation_refused(
-        crate::error_reasons::ACQUISITION_DOWNLOAD_ARTIFACT_TYPE_UNSUPPORTED,
+        crate::error_reasons::ArtifactReason::TypeUnsupported,
         format!(
             "{name} resolved the download URL, but the result was not an NZB, magnet URI, or torrent file."
         ),
@@ -1660,6 +1710,7 @@ mod tests {
     use async_trait::async_trait;
     use chrono::Utc;
     use scryer_application::{IndexerConfigUpdate, IndexerQueryStats};
+    use scryer_outbound_http::DestinationCooldownReason;
     use std::assert_matches;
     use std::sync::atomic::{AtomicU32, Ordering};
     use wiremock::matchers::{header, method, path};
@@ -1822,7 +1873,11 @@ mod tests {
                         let connect = first.starts_with("CONNECT ");
                         recorded.lock().unwrap().push(first);
                         let status = if connect { 502 } else { status };
-                        let body = if status == 200 { "<nzb></nzb>" } else { "" };
+                        let body = match status {
+                            200 => "<nzb></nzb>",
+                            429 => r#"<error code="429" description="Indexer is disabled till later due to recent failures." />"#,
+                            _ => "",
+                        };
                         let response = format!(
                             "HTTP/1.1 {status} Fixture\r\nContent-Length: {}\r\nContent-Type: application/x-nzb\r\nConnection: close\r\n\r\n{body}",
                             body.len(),
@@ -1840,14 +1895,21 @@ mod tests {
         }
 
         fn transport(&self, stats: Arc<CountingStats>) -> IndexerArtifactTransport {
+            self.transport_for(
+                stats,
+                test_config("https://api.fixture.test/api", Some("solver")),
+            )
+        }
+
+        fn transport_for(
+            &self,
+            stats: Arc<CountingStats>,
+            config: IndexerConfig,
+        ) -> IndexerArtifactTransport {
             let mut proxy = test_proxy(&self.endpoint, true);
             proxy.provider_type = scryer_domain::ProxyProviderType::Http;
             proxy.protocol = None;
-            let mut transport = transport_with_config_and_proxy(
-                stats,
-                test_config("https://api.fixture.test/api", Some("solver")),
-                proxy,
-            );
+            let mut transport = transport_with_config_and_proxy(stats, config, proxy);
             transport.outbound_http = OutboundHttpClient::new(
                 generic_reqwest_client(),
                 RateLimitRegistry::isolated_indexers(),
@@ -1875,7 +1937,7 @@ mod tests {
                 else {
                     panic!("expected buffered NZB")
                 };
-                Ok(bytes)
+                Ok(bytes.to_vec())
             }
         })
         .await
@@ -1942,7 +2004,7 @@ mod tests {
             .unwrap_err();
             assert_eq!(
                 error.validation_reason(),
-                Some(crate::error_reasons::ACQUISITION_DOWNLOAD_ORIGIN_MISMATCH)
+                Some(crate::error_reasons::ArtifactReason::OriginMismatch.code())
             );
             assert!(proxy.requests.lock().unwrap().is_empty());
         }
@@ -1951,17 +2013,38 @@ mod tests {
     #[tokio::test]
     async fn both_artifact_paths_preserve_rate_limits_and_proxy_failures() {
         for streaming in [false, true] {
-            for status in [429, 502] {
+            // The last column is the host of the link: the indexer's own, or a sibling one.
+            for (status, prowlarr_child, host) in [
+                (429, true, "api"),
+                (429, true, "downloads"),
+                (429, false, "api"),
+                (502, false, "api"),
+            ] {
                 let proxy = ArtifactProxyFixture::start(status).await;
-                let error = artifact_bytes(
-                    &proxy.transport(Arc::new(CountingStats::default())),
-                    streaming,
-                    "http://downloads.fixture.test/grab",
-                )
-                .await
-                .unwrap_err();
+                let mut config = test_config("http://api.fixture.test/api", Some("solver"));
+                if prowlarr_child {
+                    config.managed_parent_config_id = Some("parent".into());
+                    config.managed_child_key = Some("7".into());
+                }
+                let key = config.rate_limit_domain_key();
+                let transport = proxy.transport_for(Arc::new(CountingStats::default()), config);
+                let link = format!("http://{host}.fixture.test/grab");
+                let error = artifact_bytes(&transport, streaming, &link)
+                    .await
+                    .unwrap_err();
                 if status == 429 {
                     assert_matches!(error, AppError::TemporaryUnavailable { .. });
+                    assert_eq!(
+                        transport
+                            .outbound_http
+                            .registry()
+                            .destination_cooldown_reason(&DestinationKey::from(key))
+                            .map(|(reason, _)| reason)
+                            .as_deref(),
+                        (prowlarr_child && host == "api")
+                            .then_some(DestinationCooldownReason::ProwlarrDisabled.code()),
+                        "a refused grab keeps why, for Prowlarr's own answer about a child only"
+                    );
                 } else {
                     assert_matches!(error, AppError::DownloadSubmitUnavailable(_));
                 }
@@ -2055,7 +2138,7 @@ mod tests {
         else {
             panic!("expected NZB")
         };
-        assert_eq!(bytes, body);
+        assert_eq!(bytes.as_ref(), body);
         assert_eq!(
             password_candidates
                 .iter()
@@ -2484,6 +2567,8 @@ mod tests {
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             disabled_until: None,
             is_enabled: true,
             enable_interactive_search: true,
@@ -2833,7 +2918,7 @@ mod tests {
             let ResolvedDownloadArtifact::Nzb { bytes, .. } = resolved else {
                 panic!("expected buffered NZB");
             };
-            assert_eq!(bytes, b"<nzb></nzb>");
+            assert_eq!(bytes.as_ref(), b"<nzb></nzb>");
         }
 
         let connect = "CONNECT api.routed-fixture.test:443 HTTP/1.1".to_string();
@@ -2912,7 +2997,7 @@ mod tests {
         };
         assert_eq!(
             error.validation_reason(),
-            Some(crate::error_reasons::ACQUISITION_DOWNLOAD_ORIGIN_MISMATCH)
+            Some(crate::error_reasons::ArtifactReason::OriginMismatch.code())
         );
         assert!(server.received_requests().await.unwrap().is_empty());
         assert_eq!(stats.sent.load(Ordering::SeqCst), 0);
@@ -3193,7 +3278,7 @@ mod tests {
                 None,
                 &policy,
                 &server.uri(),
-                DestinationKey::from("fixture"),
+                ArtifactCooldown::fixture(),
                 &tally,
             )
             .await;
@@ -3281,7 +3366,7 @@ mod tests {
                     None,
                     &policy,
                     &server.uri(),
-                    DestinationKey::from("fixture"),
+                    ArtifactCooldown::fixture(),
                     &tally,
                 )
                 .await;
@@ -3374,7 +3459,7 @@ mod tests {
                 None,
                 &policy,
                 &server.uri(),
-                DestinationKey::from("fixture"),
+                ArtifactCooldown::fixture(),
                 &tally,
             )
             .await
@@ -3454,7 +3539,7 @@ mod tests {
                 None,
                 &policy,
                 &server.uri(),
-                DestinationKey::from("fixture"),
+                ArtifactCooldown::fixture(),
                 &tally,
             )
             .await
@@ -3611,7 +3696,7 @@ mod tests {
                 .expect_err(label);
             assert_eq!(
                 error.validation_reason(),
-                Some(crate::error_reasons::ACQUISITION_DOWNLOAD_ARTIFACT_TYPE_UNSUPPORTED),
+                Some(crate::error_reasons::ArtifactReason::TypeUnsupported.code()),
                 "{label}: {error:?}"
             );
         }
@@ -3625,7 +3710,7 @@ mod tests {
         .expect_err("an html page served as an NZB is refused");
         assert_eq!(
             error.validation_reason(),
-            Some(crate::error_reasons::ACQUISITION_RESOLVED_NZB_INVALID)
+            Some(crate::error_reasons::NzbReason::ResolvedInvalid.code())
         );
     }
 
@@ -3799,7 +3884,7 @@ mod tests {
         let client = Arc::new(ResolvingIndexerClient {
             calls: std::sync::Mutex::new(Vec::new()),
             artifact: Some(ResolvedDownloadArtifact::TorrentFile {
-                bytes: b"torrent bytes".to_vec(),
+                bytes: b"torrent bytes".to_vec().into(),
                 file_name: Some("release.torrent".to_string()),
                 content_type: Some("application/x-bittorrent".to_string()),
                 info_hash_hint: Some("0123456789012345678901234567890123456789".to_string()),
@@ -3830,7 +3915,7 @@ mod tests {
             matches!(response, Some(ArtifactFetchResponse::Resolved(ResolvedDownloadArtifact::TorrentFile {
                 ref bytes,
                 ..
-            })) if bytes == b"torrent bytes")
+            })) if bytes.as_ref() == b"torrent bytes")
         );
     }
 

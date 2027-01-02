@@ -408,7 +408,7 @@ async fn advertise_next_pass(app: &AppUseCase, next_reconcile: tokio::time::Inst
 /// Why a library-wide pass failed: its error text and reason code.
 pub(crate) struct PassFailure {
     pub(crate) error_text: String,
-    pub(crate) reason: &'static str,
+    pub(crate) reason: crate::reason_codes::CarriedReason,
 }
 
 /// One library-wide pass, leaving out facets turned off for the instance,
@@ -461,7 +461,7 @@ fn pass_progress(pass: &super::PosterOverlayPassProgress) -> crate::JobRunProgre
         pass.processed as u64,
         Some(pass.total as u64),
         crate::JobProgressUnit::Titles,
-        crate::jobs::image_runs::PHASE_RENDERING,
+        crate::jobs::image_runs::ImageJobPhase::Rendering,
     )
 }
 
@@ -627,7 +627,7 @@ pub(crate) async fn end_pass_run(
         Err(failure) => Some(failure.reason),
         Ok(_) => collections_failure
             .is_some()
-            .then_some(crate::error_reasons::image_jobs::COLLECTION_SYNC_FAILED),
+            .then_some(crate::ImageJobReason::CollectionSyncFailed.into()),
     };
     if let (Some(handle), Some(reason)) = (run.as_mut(), outcome_reason) {
         crate::jobs::image_runs::record_outcome_reason(handle, reason).await;
@@ -740,7 +740,7 @@ pub async fn drain_overlay_events(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use scryer_domain::LifecycleDeletionDatesChangedEventData;
 

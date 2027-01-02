@@ -22,6 +22,16 @@ use scryer_domain::{ScheduleWeekday, ScriptSchedule};
 use super::cron::CronExpression;
 use crate::AppError;
 
+crate::reason_codes! {
+    /// Every reason a script schedule refusal can name.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum ScriptReason {
+        /// The script schedule is invalid.
+        ScheduleInvalid => "SCRIPTS_SCHEDULE_INVALID",
+    }
+}
+
 /// Shortest interval a scheduled script may repeat at.
 pub const MIN_INTERVAL_SECONDS: i64 = 60;
 
@@ -76,10 +86,7 @@ impl ScheduleError {
 
 impl ScheduleError {
     pub fn into_app_error(self) -> AppError {
-        AppError::validation_refused(
-            crate::error_reasons::scripts::SCHEDULE_INVALID,
-            self.message,
-        )
+        AppError::validation_refused(crate::ScriptReason::ScheduleInvalid, self.message)
     }
 }
 
@@ -419,7 +426,7 @@ pub(crate) fn to_chrono_weekday(day: ScheduleWeekday) -> Weekday {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "3"))]
 mod tests {
     use chrono::{Duration, NaiveDate, Timelike};
 

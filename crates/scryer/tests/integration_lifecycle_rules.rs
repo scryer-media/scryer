@@ -11,8 +11,8 @@
 
 mod common;
 
-use async_graphql::Variables;
 use common::TestContext;
+use graphql_turbo::Variables;
 use scryer_application::{TitleRepository, UserRepository};
 use scryer_domain::{Id, MediaFacet, Title, User, UserAuthorization};
 use serde_json::{Value, json};
@@ -35,7 +35,7 @@ async fn gql(ctx: &TestContext, query: &str, variables: Value) -> Value {
 
 /// Execute against the schema directly so the test can choose the actor.
 async fn gql_as(ctx: &TestContext, query: &str, variables: Value, actor: &User) -> Value {
-    let request = async_graphql::Request::new(query)
+    let request = graphql_turbo::Request::new(query)
         .variables(Variables::from_json(variables))
         .data(actor.clone());
     let response = ctx.schema.execute(request).await;
@@ -251,6 +251,8 @@ fn movie_library_id() -> String {
 
 async fn seed_title(ctx: &TestContext, id: &str, name: &str, monitored: bool) -> Title {
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: id.to_string(),
         name: name.to_string(),
         facet: MediaFacet::Movie,
@@ -297,14 +299,17 @@ async fn seed_title(ctx: &TestContext, id: &str, name: &str, monitored: bool) ->
 /// A stored user with no application permissions at all.
 async fn create_unprivileged_user(ctx: &TestContext, username: &str) -> User {
     ctx.users
-        .create(User {
-            id: Id::new().0,
-            username: username.to_string(),
-            password_hash: None,
-            password_change_required: false,
-            account_kind: Default::default(),
-            authorization: UserAuthorization::default(),
-        })
+        .create(
+            User {
+                id: Id::new().0,
+                username: username.to_string(),
+                password_hash: None,
+                password_change_required: false,
+                account_kind: Default::default(),
+                authorization: UserAuthorization::default(),
+            },
+            Default::default(),
+        )
         .await
         .expect("unprivileged user should create")
 }
@@ -2098,7 +2103,15 @@ async fn seed_tagged_title(ctx: &TestContext, id: &str, name: &str, tags: &[&str
         id,
         None,
         None,
-        Some(tags.iter().map(|tag| (*tag).to_string()).collect()),
+        Some(
+            scryer_domain::TitleSettings::from_tag_bag(
+                &tags
+                    .iter()
+                    .map(|tag| (*tag).to_string())
+                    .collect::<Vec<_>>(),
+            )
+            .into(),
+        ),
         None,
     )
     .await
@@ -2305,6 +2318,68 @@ async fn two_rules_writing_opposite_tag_patches_hold_both_candidates() {
         vec!["needs review".to_string()],
         "neither side wrote anything"
     );
+}
+
+/// Two rules act on their own schedules, so one may hold its candidate's
+/// lease while the other looks for opposite patches. The leased candidate
+/// still means to patch.
+#[tokio::test]
+async fn a_tag_patch_another_rule_is_carrying_out_holds_the_opposite_one() {
+    let ctx = TestContext::new().await;
+    define_tag(&ctx, "needs review").await;
+    seed_tagged_title(
+        &ctx,
+        "title-contested",
+        "Contested Movie",
+        &["needs review"],
+    )
+    .await;
+
+    let adder = create_rule(&ctx, "Flag for review", &add_tag_source("needs review")).await;
+    let adder_id = adder["ruleSet"]["id"]
+        .as_str()
+        .expect("rule id")
+        .to_string();
+    let remover = create_rule(
+        &ctx,
+        "Clear review flag",
+        &remove_tag_source("needs review"),
+    )
+    .await;
+    let remover_id = remover["ruleSet"]["id"]
+        .as_str()
+        .expect("rule id")
+        .to_string();
+
+    run_tag_rule(&ctx, &adder_id).await;
+    run_tag_rule(&ctx, &remover_id).await;
+
+    // The adder's pass has taken its candidate and not yet settled it.
+    let leased =
+        sqlx::query("UPDATE lifecycle_candidates SET state = 'executing' WHERE rule_set_id = ?")
+            .bind(&adder_id)
+            .execute(ctx.db.pool())
+            .await
+            .expect("lease the adder's candidate");
+    assert_eq!(leased.rows_affected(), 1);
+
+    let handled = gql(
+        &ctx,
+        RUN_HANDLER_MUTATION,
+        json!({ "ruleSetId": remover_id }),
+    )
+    .await;
+    assert_no_errors(&handled);
+
+    let candidate = wait_for_candidate_state(&ctx, &remover_id, "BLOCKED").await;
+    assert_eq!(candidate["stateReason"], "tag_patch_conflict");
+    let title = ctx
+        .titles
+        .get_by_id("title-contested")
+        .await
+        .expect("read title")
+        .expect("title survives");
+    assert_eq!(title.tags, vec!["needs review".to_string()]);
 }
 
 #[tokio::test]

@@ -22,7 +22,8 @@ type Conflict = {
   state: string | null;
 };
 
-export function StandbyDownloadButton({
+/** One standby release's download: its button and its menu entry share it. */
+export function useStandbyDownload({
   release,
   onQueued,
 }: {
@@ -96,6 +97,30 @@ export function StandbyDownloadButton({
     }
   }
 
+  const dismiss = () => {
+    setConflicts([]);
+    setErrorMessage(null);
+  };
+
+  return { busy, conflicts, errorMessage, queue, dismiss };
+}
+
+export type StandbyDownload = ReturnType<typeof useStandbyDownload>;
+
+export function StandbyDownloadButton({
+  release,
+  onQueued,
+  download: shared,
+}: {
+  release: PendingReleaseItem;
+  onQueued: () => Promise<void>;
+  /** Given when a menu offers the same download; otherwise the button has its own. */
+  download?: StandbyDownload;
+}) {
+  const t = useTranslate();
+  const own = useStandbyDownload({ release, onQueued });
+  const { busy, conflicts, errorMessage, queue, dismiss } = shared ?? own;
+
   return (
     <>
       <Button
@@ -118,10 +143,7 @@ export function StandbyDownloadButton({
       <Dialog
         open={conflicts.length > 0}
         onOpenChange={(open) => {
-          if (!open && !busy) {
-            setConflicts([]);
-            setErrorMessage(null);
-          }
+          if (!open && !busy) dismiss();
         }}
       >
         <DialogContent>
@@ -149,14 +171,7 @@ export function StandbyDownloadButton({
             </p>
           ) : null}
           <div className="flex flex-wrap justify-end gap-2">
-            <Button
-              variant="ghost"
-              disabled={busy}
-              onClick={() => {
-                setConflicts([]);
-                setErrorMessage(null);
-              }}
-            >
+            <Button variant="ghost" disabled={busy} onClick={dismiss}>
               {t("label.cancel")}
             </Button>
             <Button

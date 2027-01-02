@@ -55,7 +55,10 @@ pub fn validate_vocabulary(reply: &VocabularyReply) -> AppResult<()> {
     if reply.version.is_empty()
         || reply.version.len() > 128
         || reply.entries.len() > 10_000
-        || serde_json::to_vec(reply).map_err(|_| invalid())?.len() > 2 * 1024 * 1024
+        || scryer_codec::json::to_vec(reply)
+            .map_err(|_| invalid())?
+            .len()
+            > 2 * 1024 * 1024
     {
         return Err(invalid());
     }
@@ -272,7 +275,7 @@ fn unavailable() -> AppError {
     AppError::temporary_unavailable("canonical tag vocabulary is unavailable; retry", None)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "3"))]
 #[path = "vocabulary_tests.rs"]
 mod tests;
 

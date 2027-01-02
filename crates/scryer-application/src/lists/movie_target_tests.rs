@@ -45,7 +45,7 @@ fn movie(id_value: i64) -> ListPluginItem {
 fn parent() -> ListMovieParent {
     ListMovieParent {
         title_id: 42,
-        tvdb_id: 43,
+        tvdb_id: Some(43),
         name: "Fixture parent".into(),
     }
 }
@@ -95,6 +95,40 @@ async fn series_movie_keeps_movie_identity_and_enrichment_in_anime_route() {
     assert_eq!(items[0].smg_title_id, Some(3021408));
     assert_eq!(items[0].series_movie.as_ref().unwrap().parent_smg_id, 42);
     assert_eq!(*gateway.metadata_calls.lock().unwrap(), vec![(true, 1)]);
+    assert_eq!(
+        evaluate(&list, items, &[], &HashMap::new())[0].decision,
+        ItemDecision::Candidate
+    );
+}
+
+#[tokio::test]
+async fn a_parent_without_a_tvdb_id_is_resolved_by_its_gateway_id() {
+    let gateway = Arc::new(RecordingResolveGateway {
+        movie_parents: HashMap::from([
+            (
+                900011,
+                vec![ListMovieParent {
+                    tvdb_id: Some(0),
+                    ..parent()
+                }],
+            ),
+            (900012, vec![parent()]),
+        ]),
+        ..Default::default()
+    });
+    let resolver = GatewayListItemResolver::new(gateway, FixtureLibrary(HashMap::new()));
+    let mut list = subscription("fixture-list");
+    list.kinds = vec![MediaFacet::Anime];
+    list.routes = vec![route(MediaFacet::Anime, "anime-library")];
+    let items = resolve_items(&list, vec![movie(900011), movie(900012)], &resolver)
+        .await
+        .unwrap();
+    let target = items[0].series_movie.as_ref().unwrap();
+    assert_eq!((target.parent_smg_id, target.parent_tvdb_id), (42, None));
+    assert_eq!(
+        items[1].series_movie.as_ref().unwrap().parent_tvdb_id,
+        Some(43)
+    );
     assert_eq!(
         evaluate(&list, items, &[], &HashMap::new())[0].decision,
         ItemDecision::Candidate

@@ -96,32 +96,32 @@ fn parse_backup_download_authorization(
         .is_some_and(|query| query.split('&').any(|pair| pair.starts_with("ticket=")))
     {
         return Err(AppError::unauthorized_reason(
-            crate::error_reasons::HTTP_BACKUP_TICKET_QUERY_FORBIDDEN,
+            crate::error_reasons::HttpReason::BackupTicketQueryForbidden,
             "backup download ticket query is not accepted",
         ));
     }
 
     let Some(value) = headers.get(header::AUTHORIZATION) else {
         return Err(AppError::unauthorized_reason(
-            crate::error_reasons::HTTP_BACKUP_DOWNLOAD_AUTHORIZATION_REQUIRED,
+            crate::error_reasons::HttpReason::BackupDownloadAuthorizationRequired,
             "backup download authorization is required",
         ));
     };
     let value = value.to_str().map_err(|_| {
         AppError::unauthorized_reason(
-            crate::error_reasons::HTTP_BACKUP_DOWNLOAD_AUTHORIZATION_INVALID,
+            crate::error_reasons::HttpReason::BackupDownloadAuthorizationInvalid,
             "backup download authorization is invalid",
         )
     })?;
     let (scheme, token) = value.split_once(' ').ok_or_else(|| {
         AppError::unauthorized_reason(
-            crate::error_reasons::HTTP_BACKUP_DOWNLOAD_AUTHORIZATION_INVALID,
+            crate::error_reasons::HttpReason::BackupDownloadAuthorizationInvalid,
             "backup download authorization is invalid",
         )
     })?;
     if !scheme.eq_ignore_ascii_case("bearer") || token.trim().is_empty() || token.contains(' ') {
         return Err(AppError::unauthorized_reason(
-            crate::error_reasons::HTTP_BACKUP_DOWNLOAD_AUTHORIZATION_INVALID,
+            crate::error_reasons::HttpReason::BackupDownloadAuthorizationInvalid,
             "backup download authorization is invalid",
         ));
     }
@@ -290,11 +290,11 @@ async fn load_backup_metadata(backup_dir: &Path, filename: &str) -> Result<Backu
     let path = metadata_path_for_backup(backup_dir, filename);
     let bytes = Disk::process().read(&path).await.map_err(|error| {
         AppError::not_found_reason(
-            crate::error_reasons::HTTP_BACKUP_METADATA_NOT_FOUND,
+            crate::error_reasons::HttpReason::BackupMetadataNotFound,
             format!("backup metadata not found: {}", error.words()),
         )
     })?;
-    serde_json::from_slice::<BackupInfo>(&bytes)
+    scryer_codec::json::from_slice::<BackupInfo>(&bytes)
         .map_err(|error| AppError::Repository(format!("backup metadata is invalid: {error}")))
 }
 
@@ -323,7 +323,7 @@ pub(crate) async fn download_backup_handler(
     };
     if !is_supported_backup_filename(&filename) {
         return map_app_error(AppError::validation_refused(
-            crate::error_reasons::HTTP_BACKUP_FILENAME_INVALID,
+            crate::error_reasons::HttpReason::BackupFilenameInvalid,
             "invalid backup filename",
         ));
     }
@@ -356,13 +356,13 @@ pub(crate) async fn download_backup_handler(
         Ok(file) => file,
         Err(error) => {
             return map_app_error(AppError::not_found_reason(
-                crate::error_reasons::HTTP_BACKUP_BUNDLE_NOT_FOUND,
+                crate::error_reasons::HttpReason::BackupBundleNotFound,
                 format!("backup bundle not found: {}", error.words()),
             ));
         }
     };
-    let content_length = match file.metadata().await {
-        Ok(metadata) => metadata.len(),
+    let content_length = match file.len().await {
+        Ok(len) => len,
         Err(error) => {
             return map_app_error(AppError::Repository(format!(
                 "failed to stat backup bundle: {error}"
@@ -578,7 +578,7 @@ where
 
 fn restore_recovery_error(error: std::io::Error) -> std::io::Error {
     std::io::Error::other(AppError::validation_refused(
-        scryer_application::restore_refusal::RESTORE_RECOVERY_REQUIRED,
+        scryer_application::restore_refusal::RestoreRefusal::RecoveryRequired,
         format!("Restore promotion needs recovery: {error}"),
     ))
 }
@@ -625,7 +625,7 @@ mod tests {
                 .downcast_ref::<AppError>()
                 .unwrap()
                 .validation_reason(),
-            Some(scryer_application::restore_refusal::RESTORE_DEADLINE_EXCEEDED)
+            Some(scryer_application::restore_refusal::RestoreRefusal::DeadlineExceeded.code())
         );
         assert_eq!(
             std::fs::read(data.join("scryer.db")).unwrap(),

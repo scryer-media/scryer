@@ -1,6 +1,6 @@
 [package]
 name = "scryer"
-version = "0.24.0"
+version = "0.24.2"
 edition.workspace = true
 
 [features]
@@ -18,11 +18,10 @@ e2e-harness = []
 jemalloc-prof = ["dep:tikv-jemalloc-ctl"]
 
 [dependencies]
-application-updater = { git = "https://github.com/scryer-media/application-updater.git", tag = "v0.1.4" }
+async-trait = { workspace = true }
+scryer-codec = { path = "../scryer-codec" }
+application-updater = { git = "https://github.com/scryer-media/application-updater.git", tag = "v0.1.6" }
 scryer-application = { path = "../scryer-application", features = ["runtime"] }
-# The transcode worker Scryer runs as its own child for "Transcode on this
-# machine" (`__transcode-worker`); tests also start it over SSH.
-scryer-transcode-worker = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "c3fd34e97399c50139d7bfe1ffbf70d43eaaf7bb" }
 scryer-domain = { path = "../scryer-domain" }
 scryer-interface = { path = "../scryer-interface" }
 scryer-infrastructure-acquisition = { path = "../scryer-infrastructure-acquisition" }
@@ -42,10 +41,10 @@ scryer-outbound-http = { path = "../scryer-outbound-http" }
 scryer-plugins = { path = "../scryer-plugins" }
 scryer-rules = { path = "../scryer-rules" }
 scryer-runtime-info = { path = "../scryer-runtime-info" }
-async-graphql = { workspace = true }
-async-graphql-axum = "=8.0.0-rc.5"
+graphql-turbo = { workspace = true, features = ["resolvers", "tempfile"] }
+graphql-turbo-axum = { version = "2.1.0", features = ["ws"] }
 axum = { version = "0.8", features = ["macros", "http1", "http2", "json", "multipart", "ws"] }
-futures-util = "0.3"
+futures-util = { version = "0.3", features = ["sink"] }
 axum-server = { version = "0.9", features = ["tls-rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "logging", "std", "tls12"] }
 tower = "0.5"
@@ -72,7 +71,7 @@ metrics-util = { version = "0.21", default-features = false }
 directories = "6"
 open = "5"
 governor = { workspace = true }
-webauthn-rs = { workspace = true }
+scryer-media-auth = { workspace = true }
 url = "2"
 rmcp = { workspace = true }
 
@@ -88,25 +87,37 @@ rmcp = { workspace = true }
 # production instance can be profiled where it runs instead of being rebuilt
 # first. `unprefixed_malloc_on_supported_platforms` is what makes jemalloc read
 # `MALLOC_CONF` rather than `_RJEM_MALLOC_CONF`.
-[target.'cfg(not(windows))'.dependencies]
+[target.'cfg(not(any(windows, target_os = "android")))'.dependencies]
 tikv-jemallocator = { version = "0.8", features = [
     "profiling",
     "stats",
     "unprefixed_malloc_on_supported_platforms",
 ] }
+
+# Android's C library owns the unprefixed allocator names, so jemalloc keeps
+# its own prefix there and reads `_RJEM_MALLOC_CONF`.
+[target.'cfg(target_os = "android")'.dependencies]
+tikv-jemallocator = { version = "0.8", features = ["profiling", "stats"] }
+
+[target.'cfg(not(windows))'.dependencies]
 # Linux turns on jemalloc's background purge thread at startup; elsewhere the
 # control interface is only needed for `jemalloc-prof` dumps.
 tikv-jemalloc-ctl = { version = "0.8", features = ["use_std"], optional = true }
+
+# Announces Scryer on the local network. Android gives an app no multicast
+# without a permission Scryer does not hold.
+[target.'cfg(not(target_os = "android"))'.dependencies]
+mdns-sd = { version = "0.21.0", default-features = false }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 tikv-jemalloc-ctl = { version = "0.8", features = ["use_std"] }
 
 [dev-dependencies]
-async-trait = { workspace = true }
 # Synthetic Matroska pieces a test worker uploads for the join.
-scryer-matroska-join = { path = "../scryer-matroska-join", features = ["test-support"] }
-# The in-process SSH server the worker is started through.
-scryer-tunnel = { workspace = true, features = ["test-support"] }
+scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "25054af1663e988edfc8e45d8ed8321ea3aa3604", features = ["test-support"] }
+# The WebSocket client a test worker reaches the web server with.
+scryer-infrastructure-acquisition = { path = "../scryer-infrastructure-acquisition", features = ["test-support"] }
+scryer-infrastructure-workflow = { path = "../scryer-infrastructure-workflow", features = ["test-support"] }
 # `test-util` gives tests a paused clock: a test observes a timer by the
 # virtual time it advances rather than by wall-clock elapsed time.
 tokio = { workspace = true, features = ["test-util"] }
@@ -158,6 +169,8 @@ windows-sys = { version = "0.61.2", features = [
   # but this crate must not compile only by that accident of feature
   # unification.
   "Win32_Security",
+  # `GetFileType`, to tell the tray's pipes from a console or a file.
+  "Win32_Storage_FileSystem",
   # `WM_MOUSELEAVE`, which the tray flyout tracks the pointer with. The message
   # is defined beside the common controls that first raised it, not beside the
   # `TrackMouseEvent` that asks for it.
@@ -202,6 +215,7 @@ objc2-foundation = { version = "0.3", default-features = false, features = [
   "NSTimer",
   "NSURL",
   "NSURLRequest",
+  "NSUUID",
 ] }
 objc2-app-kit = { version = "0.3", default-features = false, features = [
   "std",
@@ -260,5 +274,6 @@ objc2-web-kit = { version = "0.3", default-features = false, features = [
   "WKUIDelegate",
   "WKWebView",
   "WKWebViewConfiguration",
+  "WKWebsiteDataStore",
   "WKWindowFeatures",
 ] }

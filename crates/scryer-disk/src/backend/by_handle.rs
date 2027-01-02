@@ -452,7 +452,7 @@ mod tests {
         std::fs::write(&path, b"plain").unwrap();
         let open = crate::Open::read().without_following_links();
         let file = SystemBackend.open(&path, open).unwrap();
-        assert_eq!(file.metadata().unwrap().len(), 5);
+        assert_eq!(file.len().unwrap(), 5);
         let refused = SystemBackend.open(folder.path(), open).unwrap_err();
         assert_eq!(Refused::of(&refused), Some(Refused::NotAFile));
     }

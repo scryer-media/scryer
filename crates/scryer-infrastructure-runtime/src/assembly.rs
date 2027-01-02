@@ -10,7 +10,7 @@ use scryer_application::{
     IndexerErrorRepository, IndexerSearchLearningRepository, LibraryRepository,
     LogicalBackupExporter, MediaRequestRepository, MediaServerConnectionRepository,
     OAuthRepository, PluginInstallationRepository, PostProcessingScriptRepository,
-    QualityProfileRepository, RuleSetHistoryChange, RuleSetRepository,
+    QualityProfileRepository, RuleSetHistoryAction, RuleSetHistoryChange, RuleSetRepository,
     ScopeIndexerCoverageRepository, SettingsRepository, ShowRepository,
     SubtitleProviderConfigRepository, TitleImageProcessor, TitleImageRepository, TitleRepository,
     TotpRepository, UpstreamScheduler, UserExternalAccountRepository, UserRepository,
@@ -40,12 +40,12 @@ use crate::{
     LibraryProbeStore, LibraryScanUnmatchedStore, LifecycleClaimStore, LifecycleEvaluationStore,
     LifecycleRuleSetStore, ListStore, LocationOperationStore, MediaFileStore, MediaRequestStore,
     MediaServerConnectionStore, MediaServerSignalStore, MetadataGatewayClient, MigrationMode,
-    NotificationStore, OAuthStore, PendingReleaseStore, PluginStore, PostProcessingScriptStore,
-    ProxyConfigStore, QualityProfileStore, ReferenceBundleStore, ReleaseStore,
-    RequestRuleDecisionStore, RequestRuleSetStore, RuleSetStore, SeedingProfileStore,
+    NotificationStore, OAuthStore, OidcStore, PendingReleaseStore, PluginStore,
+    PostProcessingScriptStore, ProxyConfigStore, QualityProfileStore, ReferenceBundleStore,
+    ReleaseStore, RequestRuleDecisionStore, RequestRuleSetStore, RuleSetStore, SeedingProfileStore,
     SettingsStore, ShowStore, SmgEnrollmentConfig, SqliteLogicalBackupExporter, SqliteServices,
-    SubtitleDownloadStore, SubtitleProviderConfigStore, TitleImageStore, TitleMergeStore,
-    TitleStore, TotpStore, WantedStore, WebauthnStore, WorkflowOperationStore,
+    SubtitleDownloadStore, SubtitleProviderConfigStore, SubtitleWantedStore, TitleImageStore,
+    TitleMergeStore, TitleStore, TotpStore, WantedStore, WebauthnStore, WorkflowOperationStore,
 };
 use crate::{LibraryStore, UserStore};
 
@@ -168,6 +168,12 @@ impl DatastoreConfig {
         std::path::absolute(&dir).unwrap_or(dir)
     }
 
+    /// The operator's own disc key files, under the data directory.
+    pub fn optical_keys_dir(&self) -> PathBuf {
+        let dir = self.data_dir.join("optical-keys");
+        std::path::absolute(&dir).unwrap_or(dir)
+    }
+
     pub fn safe_database_url(&self) -> &str {
         if self.redacted_database_url.is_empty() {
             &self.database_url
@@ -177,11 +183,26 @@ impl DatastoreConfig {
     }
 }
 
+/// The datastore the environment names. Connecting it reports into
+/// `migration_progress`. Startup resolves the datastore again once a pending
+/// restore is in place, so the handle the upgrade screen reads is passed in
+/// each time and never made here.
 pub fn resolve_datastore_config_from_env(
     data_dir: impl Into<PathBuf>,
     migration_mode: MigrationMode,
+    migration_progress: MigrationProgress,
 ) -> AppResult<DatastoreConfig> {
-    let data_dir = data_dir.into();
+    let config = datastore_config_from_env(data_dir.into(), migration_mode)?;
+    Ok(DatastoreConfig {
+        migration_progress,
+        ..config
+    })
+}
+
+fn datastore_config_from_env(
+    data_dir: PathBuf,
+    migration_mode: MigrationMode,
+) -> AppResult<DatastoreConfig> {
     if let Some(raw_url) = env_string("SCRYER_DB_URL") {
         return datastore_config_from_url(
             raw_url,
@@ -216,7 +237,7 @@ fn datastore_config_from_url(
 ) -> AppResult<DatastoreConfig> {
     let parsed = url::Url::parse(&raw_url).map_err(|error| {
         AppError::validation_refused(
-            crate::error_reasons::DATASTORE_URL_INVALID,
+            crate::error_reasons::DatastoreConnectionReason::UrlInvalid,
             format!("invalid SCRYER_DB_URL: {error}"),
         )
     })?;
@@ -238,7 +259,7 @@ fn datastore_config_from_url(
             ))
         }
         scheme => Err(AppError::validation_refused(
-            crate::error_reasons::DATASTORE_URL_SCHEME_UNSUPPORTED,
+            crate::error_reasons::DatastoreConnectionReason::UrlSchemeUnsupported,
             format!(
                 "unsupported datastore URL scheme '{scheme}'; expected sqlite, postgres, or postgresql"
             ),
@@ -249,7 +270,7 @@ fn datastore_config_from_url(
 fn resolve_postgres_url(mut url: url::Url) -> AppResult<(String, String)> {
     if url.host_str().is_none_or(|host| host.trim().is_empty()) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::DATASTORE_POSTGRES_HOST_REQUIRED,
+            crate::error_reasons::DatastoreConnectionReason::PostgresHostRequired,
             "PostgreSQL datastore URL must include a host".to_string(),
         ));
     }
@@ -257,7 +278,7 @@ fn resolve_postgres_url(mut url: url::Url) -> AppResult<(String, String)> {
     let database_name = url.path().trim_start_matches('/').trim();
     if database_name.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::DATASTORE_POSTGRES_DATABASE_REQUIRED,
+            crate::error_reasons::DatastoreConnectionReason::PostgresDatabaseRequired,
             "PostgreSQL datastore URL must include a database name".to_string(),
         ));
     }
@@ -268,7 +289,7 @@ fn resolve_postgres_url(mut url: url::Url) -> AppResult<(String, String)> {
         .map(|(_, value)| value.to_string());
     let Some(sslmode) = sslmode else {
         return Err(AppError::validation_refused(
-            crate::error_reasons::DATASTORE_POSTGRES_SSLMODE_REQUIRED,
+            crate::error_reasons::DatastoreConnectionReason::PostgresSslmodeRequired,
             "PostgreSQL datastore URL must include an explicit sslmode".to_string(),
         ));
     };
@@ -277,7 +298,7 @@ fn resolve_postgres_url(mut url: url::Url) -> AppResult<(String, String)> {
         "disable" | "prefer" | "require" | "verify-ca" | "verify-full"
     ) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::DATASTORE_POSTGRES_SSLMODE_UNSUPPORTED,
+            crate::error_reasons::DatastoreConnectionReason::PostgresSslmodeUnsupported,
             format!(
                 "unsupported PostgreSQL sslmode '{sslmode}'; expected disable, prefer, require, verify-ca, or verify-full"
             ),
@@ -295,7 +316,7 @@ fn resolve_postgres_url(mut url: url::Url) -> AppResult<(String, String)> {
         })
         .ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::DATASTORE_POSTGRES_USERNAME_REQUIRED,
+                crate::error_reasons::DatastoreConnectionReason::PostgresUsernameRequired,
                 "PostgreSQL datastore requires SCRYER_DB_USER or a URL username".to_string(),
             )
         })?;
@@ -304,13 +325,13 @@ fn resolve_postgres_url(mut url: url::Url) -> AppResult<(String, String)> {
 
     url.set_username(&username).map_err(|_| {
         AppError::validation_refused(
-            crate::error_reasons::DATASTORE_POSTGRES_USERNAME_INVALID,
+            crate::error_reasons::DatastoreConnectionReason::PostgresUsernameInvalid,
             "failed to set PostgreSQL username on datastore URL".to_string(),
         )
     })?;
     url.set_password(Some(&password)).map_err(|_| {
         AppError::validation_refused(
-            crate::error_reasons::DATASTORE_POSTGRES_PASSWORD_INVALID,
+            crate::error_reasons::DatastoreConnectionReason::PostgresPasswordInvalid,
             "failed to set PostgreSQL password on datastore URL".to_string(),
         )
     })?;
@@ -328,7 +349,7 @@ fn postgres_password(url: &url::Url) -> AppResult<String> {
             .read_to_string_blocking(std::path::Path::new(&password_file))
             .map_err(|error| {
                 AppError::validation_refused(
-                    crate::error_reasons::DATASTORE_PASSWORD_FILE_UNREADABLE,
+                    crate::error_reasons::DatastoreConnectionReason::PasswordFileUnreadable,
                     format!(
                         "failed to read SCRYER_DB_PASSWORD_FILE {password_file}: {}",
                         error.words()
@@ -338,7 +359,7 @@ fn postgres_password(url: &url::Url) -> AppResult<String> {
         let password = password.trim_end().to_string();
         if password.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::DATASTORE_PASSWORD_FILE_EMPTY,
+                crate::error_reasons::DatastoreConnectionReason::PasswordFileEmpty,
                 "SCRYER_DB_PASSWORD_FILE did not contain a password".to_string(),
             ));
         }
@@ -353,7 +374,7 @@ fn postgres_password(url: &url::Url) -> AppResult<String> {
         .map(str::to_string)
         .filter(|password| !password.trim().is_empty())
         .ok_or_else(|| {
-            AppError::validation_refused(crate::error_reasons::DATASTORE_POSTGRES_PASSWORD_REQUIRED, "PostgreSQL datastore requires SCRYER_DB_PASSWORD, SCRYER_DB_PASSWORD_FILE, or a URL password"
+            AppError::validation_refused(crate::error_reasons::DatastoreConnectionReason::PostgresPasswordRequired, "PostgreSQL datastore requires SCRYER_DB_PASSWORD, SCRYER_DB_PASSWORD_FILE, or a URL password"
                     .to_string())
         })
 }
@@ -460,7 +481,7 @@ impl RuleSetRepository for DatastoreCustomizationStore {
     async fn record_rule_set_history(
         &self,
         rule_set_id: &str,
-        action: &str,
+        action: RuleSetHistoryAction,
         rego_source: Option<&str>,
         actor_id: Option<&str>,
     ) -> AppResult<()> {
@@ -605,7 +626,7 @@ impl PostProcessingScriptRepository for DatastoreCustomizationStore {
 
     async fn list_enabled_for_facet(
         &self,
-        facet: &str,
+        facet: &scryer_domain::MediaFacet,
     ) -> AppResult<Vec<scryer_domain::PostProcessingScript>> {
         self.post_processing_scripts
             .list_enabled_for_facet(facet)
@@ -805,6 +826,7 @@ enum DatastoreStores {
         user_store: Arc<UserStore>,
         webauthn_store: Arc<WebauthnStore>,
         totp_store: Arc<TotpStore>,
+        oidc_store: Arc<OidcStore>,
         oauth_store: Arc<OAuthStore>,
         indexer_config_store: Arc<IndexerConfigStore>,
         indexer_error_store: Arc<IndexerErrorStore>,
@@ -852,6 +874,7 @@ enum DatastoreStores {
         user_store: Arc<UserStore>,
         webauthn_store: Arc<WebauthnStore>,
         totp_store: Arc<TotpStore>,
+        oidc_store: Arc<OidcStore>,
         oauth_store: Arc<OAuthStore>,
         indexer_config_store: Arc<IndexerConfigStore>,
         indexer_error_store: Arc<IndexerErrorStore>,
@@ -935,6 +958,7 @@ impl DatastoreAssembly {
         let user_store = Arc::new(UserStore::new(datastore.clone()));
         let webauthn_store = Arc::new(WebauthnStore::new(datastore.clone()));
         let totp_store = Arc::new(TotpStore::new(datastore.clone(), db.encryption_key_state()));
+        let oidc_store = Arc::new(OidcStore::new(datastore.clone(), db.encryption_key_state()));
         let oauth_store = Arc::new(OAuthStore::new(datastore.clone()));
         let indexer_config_store = Arc::new(IndexerConfigStore::new(
             datastore.clone(),
@@ -1021,6 +1045,7 @@ impl DatastoreAssembly {
             user_store,
             webauthn_store,
             totp_store,
+            oidc_store,
             oauth_store,
             indexer_config_store,
             indexer_error_store,
@@ -1098,6 +1123,7 @@ impl DatastoreAssembly {
         let user_store = Arc::new(UserStore::new(datastore.clone()));
         let webauthn_store = Arc::new(WebauthnStore::new(datastore.clone()));
         let totp_store = Arc::new(TotpStore::new(datastore.clone(), db.encryption_key_state()));
+        let oidc_store = Arc::new(OidcStore::new(datastore.clone(), db.encryption_key_state()));
         let oauth_store = Arc::new(OAuthStore::new(datastore.clone()));
         let indexer_config_store = Arc::new(IndexerConfigStore::new(
             datastore.clone(),
@@ -1182,6 +1208,7 @@ impl DatastoreAssembly {
             user_store,
             webauthn_store,
             totp_store,
+            oidc_store,
             oauth_store,
             indexer_config_store,
             indexer_error_store,
@@ -1239,6 +1266,10 @@ impl DatastoreAssembly {
         self.config.scripts_dir()
     }
 
+    pub fn optical_keys_dir(&self) -> PathBuf {
+        self.config.optical_keys_dir()
+    }
+
     pub fn staged_nzb_path(&self) -> PathBuf {
         match self.config.engine {
             DatastoreEngine::Sqlite => {
@@ -1287,7 +1318,7 @@ impl DatastoreAssembly {
         Arc::new(LifecycleClaimStore::new(self.datastore()))
     }
 
-    /// Media-server watch signals (RFC 137 §7.3, WP-M). Built on demand: the
+    /// Media-server watch signals. Built on demand: the
     /// store is written only by the signal sync job, which does nothing at all
     /// until a media-server connection with verified linked accounts exists.
     pub fn media_server_signal_store(&self) -> Arc<MediaServerSignalStore> {
@@ -1437,6 +1468,17 @@ impl DatastoreAssembly {
         }
     }
 
+    pub fn blocklist(&self) -> Arc<dyn scryer_application::BlocklistRepository> {
+        match &self.stores {
+            DatastoreStores::Sqlite {
+                blocklist_store, ..
+            } => blocklist_store.clone(),
+            DatastoreStores::Postgres {
+                blocklist_store, ..
+            } => blocklist_store.clone(),
+        }
+    }
+
     pub fn proxy_configs(&self) -> Arc<dyn scryer_application::ProxyConfigRepository> {
         match &self.stores {
             DatastoreStores::Sqlite {
@@ -1469,6 +1511,24 @@ impl DatastoreAssembly {
         &self,
     ) -> Arc<dyn scryer_application::DownloadClientStatusRepository> {
         Arc::new(DownloadClientStatusStore::new(self.datastore()))
+    }
+
+    /// Every Weaver link of this process (migration 0401). Call it once and
+    /// share the answer: a link's tokens may have only one owner.
+    pub fn weaver_links(&self) -> scryer_application::weaver_link::WeaverLinks {
+        let encryption_key = match &self.stores {
+            DatastoreStores::Sqlite { db, .. } => db.encryption_key_state(),
+            DatastoreStores::Postgres { db, .. } => db.encryption_key_state(),
+        };
+        scryer_application::weaver_link::WeaverLinks::new(
+            Arc::new(
+                scryer_infrastructure_acquisition::downloads::weaver_link_store::WeaverLinkStore::new(
+                    self.datastore(),
+                    encryption_key,
+                ),
+            ),
+            Arc::new(chrono::Utc::now),
+        )
     }
 
     /// One archive extraction per tracked download (migration 0357).
@@ -1525,6 +1585,23 @@ impl DatastoreAssembly {
         Arc::new(
             scryer_infrastructure_configuration::settings::transcode_job_store::TranscodeJobStore::new(
                 self.datastore(),
+            ),
+        )
+    }
+
+    /// The network shares the operator added. Built on demand; the account
+    /// is encrypted with the datastore key like every other at-rest secret.
+    pub fn network_shares(
+        &self,
+    ) -> Arc<dyn scryer_application::disk::network_shares::NetworkShareRepository> {
+        let encryption_key = match &self.stores {
+            DatastoreStores::Sqlite { db, .. } => db.encryption_key_state(),
+            DatastoreStores::Postgres { db, .. } => db.encryption_key_state(),
+        };
+        Arc::new(
+            scryer_infrastructure_configuration::settings::network_share_store::NetworkShareStore::new(
+                self.datastore(),
+                encryption_key,
             ),
         )
     }
@@ -1773,6 +1850,7 @@ impl DatastoreAssembly {
                 user_store,
                 webauthn_store,
                 totp_store,
+                oidc_store,
                 oauth_store,
                 release_store,
                 library_probe_store,
@@ -1828,12 +1906,14 @@ impl DatastoreAssembly {
                     self.backup_dir(),
                 )
                 .with_scripts_dir(self.scripts_dir())
+                .with_optical_keys_dir(self.optical_keys_dir())
                 .with_indexer_error_repository(self.indexer_errors())
                 .with_libraries(libraries)
                 .with_media_requests(media_requests)
                 .with_user_ui_settings_store(ui_settings)
                 .with_external_account_store(external_accounts)
                 .with_oauth_store(oauth)
+                .with_access_store(user_store.clone())
                 .with_proxy_config_store(self.proxy_configs())
                 .with_seeding_profiles(self.seeding_profiles())
                 .with_delay_profiles(self.delay_profiles())
@@ -1842,13 +1922,14 @@ impl DatastoreAssembly {
                 .with_transcode_jobs(self.transcode_jobs())
                 .with_transcode_scratch(Some(self.transcode_scratch_dir()))
                 .with_transcode_executors(self.transcode_executors())
+                .with_network_shares(self.network_shares())
                 .with_external_identity_verifier(Arc::new(HttpExternalIdentityVerifier::new()))
                 .with_media_server_connection_store(media_server_connection_store.clone())
                 // Lifecycle safety: live playback observation.
                 .with_media_server_playback_probe(Arc::new(HttpMediaServerPlaybackProbe::new(
                     media_server_connection_store.clone(),
                 )))
-                // Media-server watch signals (RFC 137 §7.3, WP-M).
+                // Media-server watch signals.
                 .with_media_server_signal_source(Arc::new(HttpMediaServerSignalSource::new()))
                 .with_media_server_signal_store(self.media_server_signal_store())
                 .with_list_store(self.list_store())
@@ -1857,6 +1938,7 @@ impl DatastoreAssembly {
                 )))
                 .with_webauthn_store(webauthn)
                 .with_totp_store(totp)
+                .with_oidc_store(oidc_store.clone())
                 .with_media_files(media_file_store.clone())
                 .with_acquisition_scope_states(wanted_store.clone())
                 .with_scope_indexer_coverage_store(self.scope_indexer_coverage_repository())
@@ -1880,6 +1962,7 @@ impl DatastoreAssembly {
                 .with_image_proxy(image_proxy_store.clone())
                 .with_housekeeping(housekeeping_store.clone())
                 .with_subtitle_downloads(subtitle_download_store.clone())
+                .with_subtitle_wanted(Arc::new(SubtitleWantedStore::new(self.datastore())))
                 .with_rule_set_store(rule_set_store.clone())
                 .with_lifecycle_rule_set_store(self.lifecycle_rule_set_store())
                 .with_lifecycle_evaluation_store(self.lifecycle_evaluation_store())
@@ -1903,6 +1986,7 @@ impl DatastoreAssembly {
                 .with_imports(import_store.clone())
                 .with_job_runs(workflow_operation_store.clone())
                 .with_discovery_store(discovery_store.clone())
+                .with_discovery_dismissal_store(discovery_store.clone())
                 .with_notification_store(notification_store.clone())
                 .with_system_info(settings_store.clone())
                 .with_logical_backup_exporter(self.logical_backup_exporter())
@@ -1918,6 +2002,7 @@ impl DatastoreAssembly {
                 user_store,
                 webauthn_store,
                 totp_store,
+                oidc_store,
                 oauth_store,
                 rule_set_store,
                 post_processing_script_store,
@@ -1973,12 +2058,14 @@ impl DatastoreAssembly {
                     self.backup_dir(),
                 )
                 .with_scripts_dir(self.scripts_dir())
+                .with_optical_keys_dir(self.optical_keys_dir())
                 .with_indexer_error_repository(self.indexer_errors())
                 .with_libraries(libraries)
                 .with_media_requests(media_requests)
                 .with_user_ui_settings_store(ui_settings)
                 .with_external_account_store(external_accounts)
                 .with_oauth_store(oauth)
+                .with_access_store(user_store.clone())
                 .with_proxy_config_store(self.proxy_configs())
                 .with_seeding_profiles(self.seeding_profiles())
                 .with_delay_profiles(self.delay_profiles())
@@ -1987,13 +2074,14 @@ impl DatastoreAssembly {
                 .with_transcode_jobs(self.transcode_jobs())
                 .with_transcode_scratch(Some(self.transcode_scratch_dir()))
                 .with_transcode_executors(self.transcode_executors())
+                .with_network_shares(self.network_shares())
                 .with_external_identity_verifier(Arc::new(HttpExternalIdentityVerifier::new()))
                 .with_media_server_connection_store(media_server_connection_store.clone())
                 // Lifecycle safety: live playback observation.
                 .with_media_server_playback_probe(Arc::new(HttpMediaServerPlaybackProbe::new(
                     media_server_connection_store.clone(),
                 )))
-                // Media-server watch signals (RFC 137 §7.3, WP-M).
+                // Media-server watch signals.
                 .with_media_server_signal_source(Arc::new(HttpMediaServerSignalSource::new()))
                 .with_media_server_signal_store(self.media_server_signal_store())
                 .with_list_store(self.list_store())
@@ -2002,6 +2090,7 @@ impl DatastoreAssembly {
                 )))
                 .with_webauthn_store(webauthn)
                 .with_totp_store(totp)
+                .with_oidc_store(oidc_store.clone())
                 .with_media_files(media_file_store.clone())
                 .with_acquisition_scope_states(wanted_store.clone())
                 .with_scope_indexer_coverage_store(self.scope_indexer_coverage_repository())
@@ -2025,6 +2114,7 @@ impl DatastoreAssembly {
                 .with_image_proxy(image_proxy_store.clone())
                 .with_housekeeping(housekeeping_store.clone())
                 .with_subtitle_downloads(subtitle_download_store.clone())
+                .with_subtitle_wanted(Arc::new(SubtitleWantedStore::new(self.datastore())))
                 .with_rule_set_store(rule_set_store.clone())
                 .with_lifecycle_rule_set_store(self.lifecycle_rule_set_store())
                 .with_lifecycle_evaluation_store(self.lifecycle_evaluation_store())
@@ -2048,6 +2138,7 @@ impl DatastoreAssembly {
                 .with_imports(import_store.clone())
                 .with_job_runs(workflow_operation_store.clone())
                 .with_discovery_store(discovery_store.clone())
+                .with_discovery_dismissal_store(discovery_store.clone())
                 .with_notification_store(notification_store.clone())
                 .with_system_info(settings_store.clone())
                 .with_logical_backup_exporter(self.logical_backup_exporter())
@@ -2105,7 +2196,7 @@ pub async fn restore_prepared_backup_directory_to_datastore(
 ) -> AppResult<scryer_application::BackupRestorePreparedBundle> {
     match config.engine {
         DatastoreEngine::Sqlite => Err(AppError::validation_refused(
-            crate::error_reasons::DATASTORE_DIRECTORY_RESTORE_ENGINE_UNSUPPORTED,
+            crate::error_reasons::RestoreReason::DirectoryEngineUnsupported,
             "prepared backup directory restore is only supported for PostgreSQL",
         )),
         DatastoreEngine::Postgres => {
@@ -2184,10 +2275,6 @@ mod tests {
         LogicalBackupExporter, ReleaseDecision, SettingsRepository, SystemInfoProvider,
         TitleImageKind, TitleImageRepository, TitleImageSourceResult, TitleImageVariantRecord,
         TitleRepository, UserRepository, inspect_backup_bundle,
-    };
-    #[cfg(feature = "runtime-backups")]
-    use scryer_application::{
-        BackupBundleStaging, backup_table_part_filename, prepare_backup_restore_payload,
     };
     use scryer_domain::{ExternalId, MediaFacet, Title, User};
     use sqlx::Row;
@@ -2289,19 +2376,59 @@ mod tests {
         }
     }
 
+    /// Startup resolves its datastore a second time after the upgrade screen
+    /// has taken its handle; the run must still report into that handle.
+    #[tokio::test]
+    async fn a_datastore_resolved_again_reports_into_the_handle_it_is_given() {
+        let directory = TempDir::new().expect("data dir");
+        let upgrade_screen = MigrationProgress::default();
+        let config = {
+            let _env = EnvSnapshot::new();
+            resolve_datastore_config_from_env(
+                directory.path(),
+                MigrationMode::Apply,
+                upgrade_screen.clone(),
+            )
+            .expect("first resolution");
+            resolve_datastore_config_from_env(
+                directory.path(),
+                MigrationMode::Apply,
+                upgrade_screen.clone(),
+            )
+            .expect("second resolution")
+        };
+        assert_eq!(upgrade_screen.snapshot(), None);
+        DatastoreAssembly::connect(config)
+            .await
+            .expect("sqlite datastore assembly");
+        let applied = upgrade_screen
+            .snapshot()
+            .expect("the run was counted for the upgrade screen");
+        assert!(applied.total > 0);
+        assert_eq!(applied.completed, applied.total);
+    }
+
     #[test]
     fn resolves_sqlite_default_and_db_path_fallback() {
         let _env = EnvSnapshot::new();
-        let config = resolve_datastore_config_from_env(data_dir(), MigrationMode::Apply)
-            .expect("default sqlite config");
+        let config = resolve_datastore_config_from_env(
+            data_dir(),
+            MigrationMode::Apply,
+            MigrationProgress::default(),
+        )
+        .expect("default sqlite config");
         assert_eq!(config.engine, DatastoreEngine::Sqlite);
         assert_eq!(config.source, DatastoreConfigSource::DefaultSqlite);
         assert!(config.database_url.ends_with("/scryer.db"));
         assert_eq!(config.database_url, config.safe_database_url());
 
         set_env("SCRYER_DB_PATH", "sqlite:///custom/scryer.db");
-        let config = resolve_datastore_config_from_env(data_dir(), MigrationMode::Apply)
-            .expect("db path config");
+        let config = resolve_datastore_config_from_env(
+            data_dir(),
+            MigrationMode::Apply,
+            MigrationProgress::default(),
+        )
+        .expect("db path config");
         assert_eq!(config.engine, DatastoreEngine::Sqlite);
         assert_eq!(config.source, DatastoreConfigSource::EnvDbPath);
         assert_eq!(config.database_url, "sqlite:///custom/scryer.db");
@@ -2318,8 +2445,12 @@ mod tests {
         set_env("SCRYER_DB_USER", "env_user");
         set_env("SCRYER_DB_PASSWORD", "env_pass");
 
-        let config = resolve_datastore_config_from_env(data_dir(), MigrationMode::Apply)
-            .expect("postgres config");
+        let config = resolve_datastore_config_from_env(
+            data_dir(),
+            MigrationMode::Apply,
+            MigrationProgress::default(),
+        )
+        .expect("postgres config");
         assert_eq!(config.engine, DatastoreEngine::Postgres);
         assert_eq!(config.source, DatastoreConfigSource::EnvDbUrl);
         assert!(
@@ -2350,8 +2481,12 @@ mod tests {
             password_path.to_str().expect("utf-8 password path"),
         );
 
-        let config = resolve_datastore_config_from_env(data_dir(), MigrationMode::Apply)
-            .expect("postgres config");
+        let config = resolve_datastore_config_from_env(
+            data_dir(),
+            MigrationMode::Apply,
+            MigrationProgress::default(),
+        )
+        .expect("postgres config");
         assert!(config.database_url.contains("file_pass"));
         assert!(!config.database_url.contains("env_pass"));
         assert!(!config.database_url.contains("url_pass"));
@@ -2368,8 +2503,12 @@ mod tests {
         );
         set_env("SCRYER_DB_PASSWORD", "  env pass  ");
 
-        let config = resolve_datastore_config_from_env(data_dir(), MigrationMode::Apply)
-            .expect("postgres config");
+        let config = resolve_datastore_config_from_env(
+            data_dir(),
+            MigrationMode::Apply,
+            MigrationProgress::default(),
+        )
+        .expect("postgres config");
         let parsed = url::Url::parse(&config.database_url).expect("valid postgres url");
         assert_eq!(parsed.password(), Some("%20%20env%20pass%20%20"));
     }
@@ -2385,7 +2524,8 @@ mod tests {
         assert!(
             validation_message(resolve_datastore_config_from_env(
                 data_dir(),
-                MigrationMode::Apply
+                MigrationMode::Apply,
+                MigrationProgress::default()
             ))
             .contains("host")
         );
@@ -2394,7 +2534,8 @@ mod tests {
         assert!(
             validation_message(resolve_datastore_config_from_env(
                 data_dir(),
-                MigrationMode::Apply
+                MigrationMode::Apply,
+                MigrationProgress::default()
             ))
             .contains("explicit sslmode")
         );
@@ -2406,7 +2547,8 @@ mod tests {
         assert!(
             validation_message(resolve_datastore_config_from_env(
                 data_dir(),
-                MigrationMode::Apply
+                MigrationMode::Apply,
+                MigrationProgress::default()
             ))
             .contains("database name")
         );
@@ -2415,7 +2557,8 @@ mod tests {
         assert!(
             validation_message(resolve_datastore_config_from_env(
                 data_dir(),
-                MigrationMode::Apply
+                MigrationMode::Apply,
+                MigrationProgress::default()
             ))
             .contains("SCRYER_DB_USER")
         );
@@ -2424,7 +2567,8 @@ mod tests {
         assert!(
             validation_message(resolve_datastore_config_from_env(
                 data_dir(),
-                MigrationMode::Apply
+                MigrationMode::Apply,
+                MigrationProgress::default()
             ))
             .contains("SCRYER_DB_PASSWORD")
         );
@@ -2438,7 +2582,8 @@ mod tests {
         assert!(
             validation_message(resolve_datastore_config_from_env(
                 data_dir(),
-                MigrationMode::Apply
+                MigrationMode::Apply,
+                MigrationProgress::default()
             ))
             .contains("unsupported datastore URL scheme")
         );
@@ -2450,7 +2595,8 @@ mod tests {
         assert!(
             validation_message(resolve_datastore_config_from_env(
                 data_dir(),
-                MigrationMode::Apply
+                MigrationMode::Apply,
+                MigrationProgress::default()
             ))
             .contains("unsupported PostgreSQL sslmode")
         );
@@ -2487,102 +2633,6 @@ mod tests {
     async fn sqlite_logical_backup_restore_round_trip_preserves_setup_data() -> AppResult<()> {
         run_backup_restore_round_trip_or_skip(TestBackupEngine::Sqlite, TestBackupEngine::Sqlite)
             .await
-    }
-
-    #[cfg(feature = "runtime-backups")]
-    #[tokio::test]
-    async fn sqlite_restore_accepts_a_pre_0225_bundle_without_rule_pack_tables() -> AppResult<()> {
-        let source = TestBackupSource::new(TestBackupEngine::Sqlite).await?;
-        let target = TestBackupTarget::new(TestBackupEngine::Sqlite).await?;
-        let bundle_dir =
-            tempfile::tempdir().map_err(|error| AppError::Repository(error.to_string()))?;
-        let bundle_path = bundle_dir.path().join("pre-0224.scryer-backup.enc");
-        let result: AppResult<()> = async {
-            source.seed().await?;
-            target.seed_stale_ephemeral_rows().await?;
-            let intermediate = bundle_dir.path().join("current.scryer-backup.enc");
-            source
-                .export_backup(&intermediate, "pre-0224-passphrase")
-                .await?;
-            let payload =
-                prepare_backup_restore_payload(&intermediate, Some("pre-0224-passphrase"))?;
-            let mut staging = BackupBundleStaging::new()?;
-            for (table, row_count) in &payload.manifest().row_counts {
-                if matches!(
-                    table.as_str(),
-                    "rule_pack_installations" | "rule_pack_members"
-                ) {
-                    continue;
-                }
-                let filename = backup_table_part_filename(table);
-                std::fs::copy(
-                    payload.tables_dir().join(&filename),
-                    staging.tables_dir().join(&filename),
-                )
-                .map_err(|error| AppError::Repository(error.to_string()))?;
-                let checksum = payload
-                    .manifest()
-                    .part_checksums
-                    .get(&format!("tables/{filename}"))
-                    .cloned()
-                    .ok_or_else(|| AppError::Validation(format!("missing checksum for {table}")))?;
-                staging.record_table_part(table, *row_count, checksum)?;
-            }
-            staging.finish(BackupBundleExportRequest {
-                output_path: bundle_path.clone(),
-                passphrase: "pre-0224-passphrase".into(),
-                source_migration_key: Some("0224_legacy_fixture".into()),
-                source_scryer_version: "0.20.0".into(),
-                source_engine: "sqlite".into(),
-                secrets: BackupExportSecrets {
-                    encryption_master_key: "test-master-key".into(),
-                    jwt_signing_secret: Some("test-jwt-secret".into()),
-                    smg_registration_secret: Some("test-smg-secret".into()),
-                    smg_gateway_url: Some("https://smg.example.invalid/graphql".into()),
-                },
-            })?;
-            let inspected = inspect_backup_bundle(&bundle_path, Some("pre-0224-passphrase"))?;
-            assert_eq!(
-                inspected.source_migration_key.as_deref(),
-                Some("0224_legacy_fixture")
-            );
-            assert!(!inspected.row_counts.contains_key("rule_pack_installations"));
-            assert!(!inspected.row_counts.contains_key("rule_pack_members"));
-            restore_backup_bundle_to_datastore(
-                target.config.clone(),
-                &bundle_path,
-                Some("pre-0224-passphrase"),
-            )
-            .await?;
-            target.verify_restored().await?;
-            let services = SqliteServices::new_with_mode(
-                target.config.database_url.clone(),
-                MigrationMode::Apply,
-            )
-            .await?;
-            let installations: i64 =
-                sqlx::query_scalar("SELECT COUNT(*) FROM rule_pack_installations")
-                    .fetch_one(services.pool())
-                    .await
-                    .map_err(|error| AppError::Repository(error.to_string()))?;
-            let members: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM rule_pack_members")
-                .fetch_one(services.pool())
-                .await
-                .map_err(|error| AppError::Repository(error.to_string()))?;
-            assert_eq!(
-                installations, 0,
-                "legacy restore should leave installations empty"
-            );
-            assert_eq!(members, 0, "legacy restore should leave members empty");
-            services.pool().close().await;
-            Ok(())
-        }
-        .await;
-        let source_cleanup = source.cleanup().await;
-        let target_cleanup = target.cleanup().await;
-        result?;
-        source_cleanup?;
-        target_cleanup
     }
 
     async fn run_backup_restore_round_trip_or_skip(
@@ -2788,6 +2838,7 @@ mod tests {
                 .await?;
             seed_backup_matrix_data(&settings, &titles, &users).await?;
             seed_backup_matrix_lists(services.pool()).await?;
+            seed_backup_matrix_subtitle_profile(services.pool()).await?;
             seed_backup_matrix_title_image(&images).await?;
             seed_backup_matrix_runtime_state(
                 &datastore,
@@ -2884,6 +2935,7 @@ mod tests {
                     "target-discovery-generation",
                 )
                 .await?;
+                seed_stale_missing_subtitle_state(services.pool()).await?;
                 services.pool().close().await;
             }
             Ok(())
@@ -2902,6 +2954,7 @@ mod tests {
             let users = UserStore::new(datastore.clone());
             verify_backup_matrix_data(&settings, &titles, &users).await?;
             verify_backup_matrix_lists(services.pool()).await?;
+            verify_backup_matrix_subtitles(services.pool()).await?;
             let presentation_rows: i64 =
                 sqlx::query_scalar("SELECT COUNT(*) FROM discovery_presentation_selection")
                     .fetch_one(services.pool())
@@ -2921,20 +2974,89 @@ mod tests {
         }
     }
 
+    /// A subtitle language profile the operator made, on the source.
+    async fn seed_backup_matrix_subtitle_profile(pool: &sqlx::SqlitePool) -> AppResult<()> {
+        sqlx::query(
+            "INSERT INTO subtitle_language_profiles
+             (id, name, items_json, cutoff_kind, cutoff_position, created_at, updated_at)
+             VALUES ('backup-subtitle-profile', 'Fixture profile', '[]', 'any', NULL,
+                     '2026-01-01', '2026-01-01')",
+        )
+        .execute(pool)
+        .await
+        .map(|_| ())
+        .map_err(|error| AppError::Repository(error.to_string()))
+    }
+
+    /// The target's own missing-subtitle state before the restore: a row and a
+    /// mark for its old catalog, a profile the backup does not hold, and no
+    /// rebuild left to run.
+    async fn seed_stale_missing_subtitle_state(pool: &sqlx::SqlitePool) -> AppResult<()> {
+        for statement in [
+            "DELETE FROM subtitle_missing_rebuilds",
+            "INSERT INTO subtitle_language_profiles
+             (id, name, items_json, cutoff_kind, cutoff_position, created_at, updated_at)
+             VALUES ('target-only-profile', 'Target profile', '[]', 'none', NULL,
+                     '2026-01-01', '2026-01-01')",
+            "INSERT INTO subtitle_missing
+             (media_file_id, title_id, library_id, facet, monitored, sort_title, missing_json,
+              due_at, updated_at)
+             VALUES ('target-file', 'target-title', 'target-library', 'movie', 1, 'target',
+                     '[]', '2026-01-01T00:00:00.000Z', '2026-01-01')",
+            "INSERT INTO subtitle_missing_marks (title_id, version) VALUES ('target-title', 7)",
+        ] {
+            sqlx::query(statement)
+                .execute(pool)
+                .await
+                .map_err(|error| AppError::Repository(error.to_string()))?;
+        }
+        Ok(())
+    }
+
+    /// Profiles come from the backup, the list and its marks are cleared, and
+    /// one full rebuild is waiting for the worker.
+    async fn verify_backup_matrix_subtitles(pool: &sqlx::SqlitePool) -> AppResult<()> {
+        let profiles: Vec<String> =
+            sqlx::query_scalar("SELECT id FROM subtitle_language_profiles ORDER BY id")
+                .fetch_all(pool)
+                .await
+                .map_err(|error| AppError::Repository(error.to_string()))?;
+        assert_eq!(profiles, ["backup-subtitle-profile", "default"]);
+        for table in ["subtitle_missing", "subtitle_missing_marks"] {
+            let rows: i64 =
+                sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}")))
+                    .fetch_one(pool)
+                    .await
+                    .map_err(|error| AppError::Repository(error.to_string()))?;
+            assert_eq!(rows, 0, "{table} must be cleared by a restore");
+        }
+        let rebuilds: Vec<(String, Option<String>, Option<String>)> = sqlx::query_as(
+            "SELECT scope, library_id, after_title_id FROM subtitle_missing_rebuilds",
+        )
+        .fetch_all(pool)
+        .await
+        .map_err(|error| AppError::Repository(error.to_string()))?;
+        assert_eq!(rebuilds, [("all".to_string(), None, None)]);
+        Ok(())
+    }
+
     async fn seed_backup_matrix_lists(pool: &sqlx::SqlitePool) -> AppResult<()> {
         for statement in [
             "INSERT INTO indexers
              (id, name, provider_type, base_url, is_enabled, enable_interactive_search,
-              enable_auto_search, max_requests_per_month, max_grabs_per_month, created_at, updated_at)
+              enable_auto_search, max_requests_per_month, max_grabs_per_month,
+              max_requests_per_day, max_grabs_per_day, created_at, updated_at)
              VALUES ('backup-indexer', 'Fixture indexer', 'newznab', 'https://example.invalid',
-                     1, 1, 1, 200, 20, '2026-01-01', '2026-01-01')",
+                     1, 1, 1, 200, 20, 30, 4, '2026-01-01', '2026-01-01')",
             "INSERT INTO indexer_monthly_usage
-             (indexer_id, month_start, request_count, grab_count, updated_at)
-             VALUES ('backup-indexer', '2026-01-01', 123, 7, '2026-01-02T03:04:05Z')",
+             (indexer_id, month_start, request_count, grab_count, day_start,
+              day_request_count, day_grab_count, updated_at)
+             VALUES ('backup-indexer', '2026-01-01', 123, 7, '2026-01-02', 11, 2,
+                     '2026-01-02T03:04:05Z')",
             "INSERT INTO indexer_api_clients
-             (id, name, enabled, protocols_json, lookup_id, secret_hash, key_generation,
+             (id, name, enabled, protocols_json, protocols, lookup_id, secret_hash, key_generation,
               revision, created_at, updated_at)
-             VALUES ('backup-client', 'Fixture client', 1, '[\"newznab\"]', 'fixture-lookup',
+             VALUES ('backup-client', 'Fixture client', 1, '[]', 1, 'fixture-lookup',
                      'fixture-hash', 1, 1, '2026-01-01', '2026-01-01')",
             "INSERT INTO indexer_api_client_grants (client_id, indexer_id, categories_json)
              VALUES ('backup-client', 'backup-indexer', '[2000]')",
@@ -2972,6 +3094,22 @@ mod tests {
                      'succeeded', '{\"added\":1}')",
             "INSERT INTO discovery_presentation_selection (scope_key, language, revision)
              VALUES ('fixture-scope', 'sv', 7)",
+            "INSERT INTO media_files (id, title_id, file_path, size_bytes, scan_status, created_at,
+                                      analysis_attempt_revision, analysis_attempted_at,
+                                      analysis_attempt_status)
+             SELECT 'backup-media-file', id, '/synthetic/backup/Fixture.mkv', 100, 'scanned',
+                    '2026-01-01', 4, '2026-01-02', 'malformed' FROM titles LIMIT 1",
+            "INSERT INTO media_file_analysis_attempts (media_file_id, analysis)
+             VALUES ('backup-media-file', x'28B52FFD00')",
+            "INSERT INTO movie_entities (id, title, created_at, updated_at)
+             VALUES ('backup-movie-entity', 'Fixture movie', '2026-01-01', '2026-01-01')",
+            "INSERT INTO series_movie_links
+             (id, series_title_id, movie_entity_id, created_at, updated_at)
+             SELECT 'backup-link', id, 'backup-movie-entity', '2026-01-01', '2026-01-01'
+             FROM titles LIMIT 1",
+            "INSERT INTO series_movie_link_tags (series_movie_link_id, tag_id, position)
+             SELECT 'backup-link', id, CASE label WHEN 'lattice' THEN 0 ELSE 1 END
+             FROM title_tag_definitions WHERE label IN ('backup', 'lattice')",
         ] {
             sqlx::query(sqlx::AssertSqlSafe(statement))
                 .execute(pool)
@@ -2983,11 +3121,14 @@ mod tests {
 
     async fn verify_backup_matrix_lists(pool: &sqlx::SqlitePool) -> AppResult<()> {
         for (query, expected) in [
-            ("SELECT max_requests_per_month || ':' || max_grabs_per_month
-              FROM indexers WHERE id = 'backup-indexer'", "200:20"),
-            ("SELECT month_start || ':' || request_count || ':' || grab_count || ':' || updated_at
+            ("SELECT max_requests_per_month || ':' || max_grabs_per_month || ':'
+                     || max_requests_per_day || ':' || max_grabs_per_day
+              FROM indexers WHERE id = 'backup-indexer'", "200:20:30:4"),
+            ("SELECT month_start || ':' || request_count || ':' || grab_count || ':'
+                     || day_start || ':' || day_request_count || ':' || day_grab_count || ':'
+                     || updated_at
               FROM indexer_monthly_usage WHERE indexer_id = 'backup-indexer'",
-             "2026-01-01:123:7:2026-01-02T03:04:05Z"),
+             "2026-01-01:123:7:2026-01-02:11:2:2026-01-02T03:04:05Z"),
             ("SELECT secret_hash FROM indexer_api_clients WHERE id = 'backup-client'",
              "fixture-hash"),
             ("SELECT categories_json FROM indexer_api_client_grants WHERE client_id = 'backup-client' AND indexer_id = 'backup-indexer'",
@@ -3007,6 +3148,10 @@ mod tests {
               WHERE exclusion_id = 'backup-exclusion'", "tmdb:12345"),
             ("SELECT policy FROM user_list_policies", "approval"),
             ("SELECT counts_json FROM list_sync_runs WHERE id = 'backup-sync'", "{\"added\":1}"),
+            ("SELECT hex(analysis) FROM media_file_analysis_attempts
+              WHERE media_file_id = 'backup-media-file'", "28B52FFD00"),
+            ("SELECT labels FROM series_movie_link_label_lists
+              WHERE series_movie_link_id = 'backup-link'", "[\"lattice\",\"backup\"]"),
         ] {
             let actual: String = sqlx::query_scalar(sqlx::AssertSqlSafe(query))
                 .fetch_one(pool)
@@ -3086,9 +3231,23 @@ mod tests {
             )
             .await?;
 
-        UserRepository::create(users, User::new_admin("backup-matrix-admin")).await?;
+        UserRepository::create(
+            users,
+            User::new_admin("backup-matrix-admin"),
+            Default::default(),
+        )
+        .await?;
         TitleRepository::create(titles, backup_matrix_title()).await?;
         Ok(())
+    }
+
+    /// The explanation the backup matrix seeds, carrying the source's
+    /// fingerprint as the candidate's guid.
+    fn backup_matrix_explanation(fingerprint: &str) -> String {
+        format!(
+            r#"{{"candidate":{{"guid":{}}},"quality_profile_decision":{{"scoring_log":[{{"code":"backup_matrix","delta":100}}]}}}}"#,
+            scryer_codec::json::to_string(fingerprint).unwrap_or_default()
+        )
     }
 
     async fn seed_backup_matrix_runtime_state(
@@ -3133,14 +3292,10 @@ mod tests {
                 candidate_score: 100,
                 current_score: None,
                 score_delta: None,
-                explanation_json: Some(scryer_application::ReleaseDecisionExplanation::from_value(
-                    &serde_json::json!({
-                        "quality_profile_decision": {
-                            "scoring_log": [{"code": "backup_matrix", "delta": 100}],
-                        },
-                        "fingerprint": coverage_fingerprint,
-                    }),
-                )),
+                explanation_json: Some(
+                    scryer_codec::json::from_str(&backup_matrix_explanation(coverage_fingerprint))
+                        .map_err(|error| AppError::Repository(error.to_string()))?,
+                ),
                 created_at: now.to_rfc3339(),
             })
             .await?;
@@ -3509,17 +3664,22 @@ mod tests {
         assert!(emby.bool("connect_enabled")?);
 
         let release_decisions = WantedStore::new(datastore.clone())
-            .list_release_decisions_for_title("backup-lattice-title", 10, 0)
+            .list_release_decisions_for_title(
+                "backup-lattice-title",
+                10,
+                0,
+                scryer_application::ExplanationRead::Read,
+            )
             .await?;
         assert_eq!(release_decisions.len(), 1);
         let explanation = release_decisions[0]
             .explanation_json
-            .as_deref()
+            .as_ref()
             .expect("restored release decision should retain its explanation");
         assert_eq!(
-            serde_json::from_str::<serde_json::Value>(explanation)
-                .map_err(|error| AppError::Repository(error.to_string()))?["fingerprint"],
-            "source-fingerprint",
+            scryer_codec::json::to_string(explanation)
+                .map_err(|error| AppError::Repository(error.to_string()))?,
+            backup_matrix_explanation("source-fingerprint"),
             "compressed release-decision explanations should survive logical backup restore"
         );
 
@@ -3826,6 +3986,8 @@ mod tests {
             Some("https://image.tmdb.org/t/p/original/poster.jpg"),
             "durable remote artwork URL should survive restore"
         );
+        assert_eq!(title.tags, vec!["backup", "lattice"]);
+        assert_eq!(title.options, backup_matrix_title().options);
         Ok(())
     }
 
@@ -3909,6 +4071,14 @@ mod tests {
 
     fn backup_matrix_title() -> Title {
         Title {
+            options: scryer_domain::TitleOptions {
+                quality_profile_id: Some("backup-profile".to_string()),
+                use_season_folders: Some(false),
+                search_languages: Some(vec!["swe".to_string(), "eng".to_string()]),
+                search_aliases: vec!["Second Lattice".to_string(), "First Lattice".to_string()],
+                ..Default::default()
+            },
+            anime_facts: Default::default(),
             id: "backup-lattice-title".to_string(),
             library_id: "movie_default_library".to_string(),
             name: "Backup Lattice Movie".to_string(),

@@ -98,7 +98,10 @@ export function FixTitleMatchDialog({
     }
 
     const trimmed = query.trim();
-    if (!trimmed) {
+    const variables = trimmed
+      ? buildFixTitleMatchSearchVariables(trimmed, title.facet)
+      : null;
+    if (!variables) {
       setResults([]);
       setSelectedResultKey(null);
       setSearching(false);
@@ -112,11 +115,7 @@ export function FixTitleMatchDialog({
       setSearching(true);
       setError(null);
       client
-        .query(
-          searchMetadataQuery,
-          buildFixTitleMatchSearchVariables(trimmed, title.facet),
-          { fetch: abortableFetch },
-        )
+        .query(searchMetadataQuery, variables, { fetch: abortableFetch })
         .toPromise()
         .then(({ data, error: queryError }) => {
           if (queryError) throw queryError;

@@ -27,7 +27,7 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use reqwest::{StatusCode, multipart};
 use scryer_application::{
-    AppError, AppResult, ClientJobLocator, DownloadClient, DownloadClientAddRequest,
+    AppError, AppResult, ArtifactBytes, ClientJobLocator, DownloadClient, DownloadClientAddRequest,
     DownloadClientObservation, DownloadClientRetryOutcome, DownloadClientStatus,
     DownloadGrabResult, DownloadSourceKind, PluginFailureReason, RateLimitCooldownAction,
     ResolvedDownloadArtifact,
@@ -119,7 +119,7 @@ impl InfinidyskDownloadClient {
         let parsed = parse_download_client_config_json(&config.config_json)?;
         let base_url = resolve_download_client_base_url(&parsed).ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_BASE_URL_INVALID,
+                crate::error_reasons::DownloadClientReason::BaseUrlInvalid,
                 format!("download client {} has no valid base URL", config.id),
             )
         })?;
@@ -292,7 +292,7 @@ impl InfinidyskDownloadClient {
     /// Queue an NZB by upload.
     async fn add_file(
         &self,
-        nzb: Vec<u8>,
+        nzb: ArtifactBytes,
         job: &AddJob<'_>,
     ) -> Result<(StatusCode, Vec<u8>), AppError> {
         let upload_name = format!("{}.nzb", job.nzb_name);
@@ -310,7 +310,7 @@ impl InfinidyskDownloadClient {
         let response = self
             .outbound_http
             .send(self.mutation_policy("infinidysk_addfile"), || {
-                let part = multipart::Part::bytes(nzb.clone())
+                let part = multipart::Part::stream_with_length(nzb.clone(), nzb.len() as u64)
                     .file_name(upload_name.clone())
                     .mime_str("application/x-nzb")
                     .expect("static mime type parses");
@@ -757,7 +757,7 @@ impl DownloadClient for InfinidyskDownloadClient {
         let Ok(body) = read_reply_bytes(response, MAX_REPLY_BYTES).await else {
             return Ok(DownloadClientRetryOutcome::Uncertain);
         };
-        let new_id = serde_json::from_slice::<Value>(&body)
+        let new_id = scryer_codec::json::from_slice::<Value>(&body)
             .ok()
             .and_then(|json| {
                 json.get("nzo_id")
@@ -818,7 +818,7 @@ struct AddJob<'a> {
 }
 
 enum NzbSource {
-    Bytes(Vec<u8>),
+    Bytes(ArtifactBytes),
     Url(String),
 }
 
@@ -829,7 +829,7 @@ async fn nzb_source(request: &DownloadClientAddRequest) -> AppResult<NzbSource> 
     if let Some(staged) = request.staged_nzb.as_ref() {
         let bytes = super::router::read_staged_nzb_bytes(staged).await?;
         check_nzb_size(&bytes)?;
-        return Ok(NzbSource::Bytes(bytes));
+        return Ok(NzbSource::Bytes(bytes.into()));
     }
     if let Some(ResolvedDownloadArtifact::Nzb { bytes, .. }) =
         request.resolved_download_artifact.as_ref()
@@ -858,7 +858,7 @@ async fn nzb_source(request: &DownloadClientAddRequest) -> AppResult<NzbSource> 
             Ok(NzbSource::Url(url.to_string()))
         }
         _ => Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_DOWNLOAD_SOURCE_REQUIRED,
+            crate::error_reasons::DownloadClientReason::SourceRequired,
             "InfiniDysk needs an NZB or an NZB URL to queue a download",
         )),
     }
@@ -867,13 +867,13 @@ async fn nzb_source(request: &DownloadClientAddRequest) -> AppResult<NzbSource> 
 fn check_nzb_size(bytes: &[u8]) -> AppResult<()> {
     if bytes.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_RESOLVED_NZB_INVALID,
+            crate::error_reasons::NzbReason::ResolvedInvalid,
             "the NZB is empty",
         ));
     }
     if bytes.len() as u64 > MAX_NZB_BYTES {
         return Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_NZB_ARTIFACT_TOO_LARGE,
+            crate::error_reasons::NzbReason::ArtifactTooLarge,
             format!("the NZB is larger than {MAX_NZB_BYTES} bytes"),
         ));
     }
@@ -950,17 +950,19 @@ fn evaluate_add_reply(status: StatusCode, body: &[u8]) -> AddOutcome {
             ))),
         };
     }
-    let job_id = serde_json::from_slice::<Value>(body).ok().and_then(|json| {
-        json.get("nzo_ids")
-            .and_then(Value::as_array)
-            .and_then(|ids| ids.first())
-            .and_then(Value::as_str)
-            .map(str::trim)
-            // An id that is not a job id would fail every later lookup and
-            // leave the download unobservable, so it counts as no answer.
-            .filter(|id| is_job_id(id))
-            .map(str::to_string)
-    });
+    let job_id = scryer_codec::json::from_slice::<Value>(body)
+        .ok()
+        .and_then(|json| {
+            json.get("nzo_ids")
+                .and_then(Value::as_array)
+                .and_then(|ids| ids.first())
+                .and_then(Value::as_str)
+                .map(str::trim)
+                // An id that is not a job id would fail every later lookup and
+                // leave the download unobservable, so it counts as no answer.
+                .filter(|id| is_job_id(id))
+                .map(str::to_string)
+        });
     match job_id {
         Some(job_id) => AddOutcome::Accepted(job_id),
         None => AddOutcome::Ambiguous(AppError::DownloadSubmitAmbiguous(
@@ -1017,7 +1019,7 @@ fn map_outbound_error(operation: &str, error: OutboundHttpError) -> AppError {
 
 async fn read_reply_bytes(response: reqwest::Response, limit: usize) -> Result<Vec<u8>, String> {
     match scryer_outbound_http::read_body_bounded(response, limit).await {
-        Ok(bytes) => Ok(bytes.to_vec()),
+        Ok(bytes) => Ok(bytes),
         Err(scryer_outbound_http::BoundedBodyError::TooLarge { limit }) => {
             Err(format!("reply exceeded {limit} bytes"))
         }
@@ -1042,7 +1044,7 @@ async fn read_api_reply(
     if !status.is_success() {
         return Err(response_error(operation, status, &body));
     }
-    let json: Value = serde_json::from_slice(&body).map_err(|error| {
+    let json: Value = scryer_codec::json::from_slice(&body).map_err(|error| {
         AppError::native_client_failed(
             PluginFailureReason::Permanent,
             format!("InfiniDysk {operation} did not answer with JSON: {error}"),
@@ -1070,7 +1072,7 @@ fn response_error(operation: &str, status: StatusCode, body: &[u8]) -> AppError 
 
 /// InfiniDysk's own words for a failure, for the sentence only.
 fn error_detail(body: &[u8]) -> String {
-    serde_json::from_slice::<Value>(body)
+    scryer_codec::json::from_slice::<Value>(body)
         .ok()
         .and_then(|json| {
             json.get("error")
@@ -1134,7 +1136,7 @@ fn checked_job_id(id: &str) -> AppResult<&str> {
         Ok(id)
     } else {
         Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_ITEM_NOT_FOUND,
+            crate::error_reasons::DownloadClientReason::ItemNotFound,
             format!("'{id}' is not an InfiniDysk job id"),
         ))
     }
@@ -1216,6 +1218,7 @@ fn queue_item_from_slot(slot: &Value, globally_paused: bool) -> Option<DownloadQ
         .and_then(Value::as_str)
         .and_then(time_left_seconds);
     Some(DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -1241,6 +1244,7 @@ fn queue_item_from_slot(slot: &Value, globally_paused: bool) -> Option<DownloadQ
         import_transfer_started_at: None,
         import_transfer_updated_at: None,
         size_bytes,
+        downloaded_bytes: None,
         remaining_seconds,
         queued_at: None,
         last_updated_at: None,
@@ -1263,6 +1267,7 @@ fn queue_item_from_slot(slot: &Value, globally_paused: bool) -> Option<DownloadQ
         tracked_match_type: None,
         tracked_import_retry_at: None,
         attention_declared_extent: None,
+        attention_source_fault: None,
         seeding: None,
     })
 }
@@ -1305,6 +1310,7 @@ fn history_item_from_slot(slot: &Value) -> Option<DownloadQueueItem> {
     // InfiniDysk's `completed` is the job's creation time.
     let created = extract_i64_value(slot.get("completed"));
     Some(DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: false,
         supports_resume: false,
         client_job_protocol: None,
@@ -1334,6 +1340,7 @@ fn history_item_from_slot(slot: &Value) -> Option<DownloadQueueItem> {
         import_transfer_started_at: None,
         import_transfer_updated_at: None,
         size_bytes: extract_i64_value(slot.get("bytes")),
+        downloaded_bytes: None,
         remaining_seconds: None,
         queued_at: created.map(|value| value.to_string()),
         last_updated_at: created.map(|value| value.to_string()),
@@ -1356,6 +1363,7 @@ fn history_item_from_slot(slot: &Value) -> Option<DownloadQueueItem> {
         tracked_match_type: None,
         tracked_import_retry_at: None,
         attention_declared_extent: None,
+        attention_source_fault: None,
         seeding: None,
     })
 }
@@ -1389,6 +1397,8 @@ fn completed_downloads_from_slots(slots: &[Value], cutoff: Option<i64>) -> Vec<C
                 .filter(|dir| !dir.is_empty())?
                 .to_string();
             Some(CompletedDownload {
+                output_share: None,
+                dest_dir_origin: scryer_domain::DestDirOrigin::Client,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: CLIENT_TYPE.to_string(),
@@ -1424,7 +1434,7 @@ fn api_url_for(base_url: &str) -> String {
 fn api_key_from_config(config: &Value) -> AppResult<String> {
     read_config_string(config, &["api_key", "apiKey", "apikey"]).ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_INFINIDYSK_API_KEY_REQUIRED,
+            crate::error_reasons::DownloadClientReason::InfinidyskApiKeyRequired,
             "InfiniDysk requires an API key",
         )
     })

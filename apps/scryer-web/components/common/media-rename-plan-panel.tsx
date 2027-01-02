@@ -1,7 +1,7 @@
 import { ArrowDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTranslate } from "@/lib/context/translate-context";
-import { ERROR_REASON_KEYS } from "@/lib/graphql/error-message";
+import { renamePlanItemReasonKey } from "@/lib/utils/rename-plan-reason";
 
 export type MediaRenamePlanItem = {
   collectionId?: string | null;
@@ -49,20 +49,6 @@ export function renamePlanHasWork(plan: {
   folderRepairs?: number;
 }): boolean {
   return plan.renamable > 0 || (plan.folderRepairs ?? 0) > 0;
-}
-
-/** Rename plan item reasons that are not GraphQL error reasons. */
-const RENAME_PLAN_REASON_KEYS: Readonly<Record<string, string>> = {
-  quality_profile_names_unavailable:
-    "rename.blocked.qualityProfileNamesUnavailable",
-};
-
-/** The copy for a blocked item's reason, or undefined for a code without one. */
-function renamePlanReasonKey(
-  reasonCode: string | null | undefined,
-): string | undefined {
-  if (!reasonCode) return undefined;
-  return RENAME_PLAN_REASON_KEYS[reasonCode] ?? ERROR_REASON_KEYS[reasonCode];
 }
 
 /** What a rename would change: the summary and each file's old and new path. */
@@ -146,13 +132,11 @@ export function MediaRenamePlanDetails({
                     {item.proposedPath ?? "—"}
                   </div>
                 </div>
-                {/* A blocked item names why, from its reason code; unknown
-                  codes stay silent rather than showing server text. */}
+                {/* An item the plan leaves alone names why, from its reason
+                  code; unknown codes stay silent rather than showing server
+                  text. */}
                 {(() => {
-                  const blockedReasonKey =
-                    item.writeAction === "error"
-                      ? renamePlanReasonKey(item.reasonCode)
-                      : undefined;
+                  const blockedReasonKey = renamePlanItemReasonKey(item);
                   return blockedReasonKey ? (
                     <p
                       data-ui="media-rename-plan-blocked-reason"

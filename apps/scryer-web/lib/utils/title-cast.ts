@@ -55,17 +55,28 @@ export function sortTitleCastByBilling(
 
 /**
  * Main-rail cast: on-screen performers plus the original Japanese voice cast,
- * top-billed first. TMDB actor rows carry no language; anime titles only have
- * voice_actor rows, so the `ja` filter is what keeps the main rail single-cast.
+ * top-billed first, each person once under their top-billed role. Credits can
+ * also name the crew, who bill from zero like the cast, so only cast kinds
+ * count. TMDB actor rows carry no language; anime titles only have voice_actor
+ * rows, so the `ja` filter is what keeps the main rail single-cast.
  */
 export function titleCastOriginalCredits(
   credits: TitleCreditRecord[] | null | undefined,
 ): TitleCreditRecord[] {
   const cast = titleCastCredits(credits).filter(
     (credit) =>
-      credit.kind !== "voice_actor" || (credit.language ?? "") === "ja",
+      credit.kind === "actor" ||
+      (credit.kind === "voice_actor" && (credit.language ?? "") === "ja"),
   );
-  return sortTitleCastByBilling(cast).slice(0, TITLE_CAST_RAIL_DISPLAY_LIMIT);
+  const seen = new Set<string>();
+  return sortTitleCastByBilling(cast)
+    .filter((credit) => {
+      const person = (credit.personName ?? "").trim().toLowerCase();
+      if (seen.has(person)) return false;
+      seen.add(person);
+      return true;
+    })
+    .slice(0, TITLE_CAST_RAIL_DISPLAY_LIMIT);
 }
 
 /**

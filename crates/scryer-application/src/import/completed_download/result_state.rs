@@ -109,7 +109,7 @@ async fn apply_no_video_import_backoff(
         .unwrap_or(1);
 
     if attempts >= NO_VIDEO_BLOCK_AFTER_UNCHANGED_ATTEMPTS {
-        let result_json = serde_json::to_string(result).ok();
+        let result_json = scryer_codec::json::to_string(result).ok();
         if let Err(err) = app
             .update_import_status_and_notify(&result.import_id, ImportStatus::Skipped, result_json)
             .await
@@ -134,7 +134,7 @@ async fn apply_no_video_import_backoff(
     };
     let next_retry_at = Utc::now() + delay;
 
-    let result_json = serde_json::to_string(result).ok();
+    let result_json = scryer_codec::json::to_string(result).ok();
     if let Err(err) = app
         .update_import_status_and_notify(&result.import_id, ImportStatus::Pending, result_json)
         .await
@@ -238,6 +238,15 @@ async fn schedule_partial_import_retry(
     result: &ImportResult,
     progress: ImportPassProgress,
 ) {
+    // A file left out because its source refused the read stays out until the
+    // operator settles that; the files already placed are kept.
+    if let Some(fault) = result.source_fault.filter(|fault| fault.needs_operator()) {
+        td.block_import_for_source_fault(
+            fault,
+            import_result_message(result, ImportStatus::Skipped),
+        );
+        return;
+    }
     if progress.new_units_this_pass > 0 {
         td.stalled_import_passes = 0;
     } else if td.record_stalled_import_pass() {
@@ -294,7 +303,7 @@ async fn block_import_at_retry_limit(
         crate::tracked_downloads::IMPORT_STALLED_PASS_LIMIT,
     );
     let mut blocked = result.clone();
-    blocked.reason_code = Some(crate::error_reasons::import::RETRY_LIMIT_REACHED.to_string());
+    blocked.reason_code = Some(crate::ImportReason::RetryLimitReached.code().to_string());
     blocked.error_message = Some(message.clone());
     let status = match result.decision {
         ImportDecision::Failed => ImportStatus::Failed,
@@ -305,7 +314,7 @@ async fn block_import_at_retry_limit(
         .update_import_status_and_notify(
             &result.import_id,
             status,
-            serde_json::to_string(&blocked).ok(),
+            scryer_codec::json::to_string(&blocked).ok(),
         )
         .await
     {
@@ -324,7 +333,7 @@ async fn block_import_at_retry_limit(
     );
     td.client_item.attention_reason = Some(message.clone());
     td.client_item.attention_reason_code =
-        Some(crate::error_reasons::import::RETRY_LIMIT_REACHED.to_string());
+        Some(crate::ImportReason::RetryLimitReached.code().to_string());
     td.block_import_after_retry_limit(message);
 }
 
@@ -369,29 +378,33 @@ pub(crate) async fn settle_released_import_hold(
 ) -> AppResult<ReleasedHoldVerdict> {
     let Some(completed) = td.completed_source.clone() else {
         return Err(crate::AppError::validation_refused(
-            crate::error_reasons::import::COMPLETED_DOWNLOAD_NOT_OBSERVED_YET,
+            crate::ImportReason::CompletedDownloadNotObservedYet,
             "the completed download has not been observed yet; release again once it has",
         ));
     };
-    let (completed, release_evidence) =
-        match resolve_completed_download_origin_for_import(app, &completed, Some(&td.client_item))
-            .await?
-        {
-            ResolvedCompletedDownloadOriginForImport::Ready {
-                completed,
-                release_evidence,
-            } => (*completed, Some(release_evidence)),
-            ResolvedCompletedDownloadOriginForImport::NoScryerOrigin => {
-                if td.client_item.is_scryer_origin {
-                    return Err(crate::AppError::validation_refused(
-                        crate::error_reasons::import::GRAB_DOWNLOAD_CAME_COULD_NOT_RESOLVED,
-                        "the grab this download came from could not be resolved; release again \
+    let (completed, release_evidence) = match resolve_completed_download_origin_for_import(
+        app,
+        &completed,
+        Some(&td.client_item),
+        td.canonical_download_id(),
+    )
+    .await?
+    {
+        ResolvedCompletedDownloadOriginForImport::Ready {
+            completed,
+            release_evidence,
+        } => (*completed, Some(release_evidence)),
+        ResolvedCompletedDownloadOriginForImport::NoScryerOrigin => {
+            if td.client_item.is_scryer_origin {
+                return Err(crate::AppError::validation_refused(
+                    crate::ImportReason::GrabDownloadCameCouldNotResolved,
+                    "the grab this download came from could not be resolved; release again \
                          once it can",
-                    ));
-                }
-                (completed, None)
+                ));
             }
-        };
+            (completed, None)
+        }
+    };
     let snapshot = td.clone();
     let verified = async {
         use super::verification::{VerificationOutcome, verify_released_hold_outcome};
@@ -537,9 +550,17 @@ fn import_refusal_settles_torrent(
     result: &ImportResult,
 ) -> bool {
     let archives_failed = result.skip_reason == Some(ImportSkipReason::ArchiveExtractionBlocked)
-        && result.reason_code.as_deref() == Some(crate::error_reasons::archive_extraction::BLOCKED);
+        && result
+            .reason_code
+            .as_deref()
+            .and_then(crate::ArchiveExtractionReason::parse)
+            == Some(crate::ArchiveExtractionReason::Blocked);
     result.decision != ImportDecision::Imported
         && !result.needs_reconciliation
+        // A file nobody could read was not refused by the library.
+        && !result
+            .source_fault
+            .is_some_and(scryer_domain::ImportSourceFault::needs_operator)
         && (result.release_refused || archives_failed)
         && td.client_item.is_scryer_origin
         && crate::seeding_gate::download_job_is_torrent(app, &td.client_type, td.job_protocol)
@@ -665,7 +686,7 @@ pub(super) async fn apply_import_pass_result(
                 )
                 .await;
             let facet = resolved_facet
-                .or_else(|| crate::import_workflow::facet_from_tracked_label(td.facet.as_deref()));
+                .or_else(|| crate::import_workflow::facet_from_tracked_label(td.facet.as_stored()));
             let routing_key = if td.client_id.trim().is_empty() {
                 td.client_type.as_str()
             } else {
@@ -719,6 +740,18 @@ pub(super) async fn apply_import_pass_result(
                                 job_dir = %completed.dest_dir,
                                 error = %error,
                                 "import: failed to clean up burned Usenet download data"
+                            );
+                        }
+                        crate::import_workflow::BurnedDataCleanupOutcome::NotReached {
+                            cause,
+                            deleted_files,
+                        } => {
+                            tracing::warn!(
+                                import_id = result.import_id.as_str(),
+                                job_dir = %completed.dest_dir,
+                                cause = %cause,
+                                deleted_files = ?deleted_files,
+                                "import: the share of the burned Usenet download did not answer; its data was kept"
                             );
                         }
                     }
@@ -841,7 +874,7 @@ pub(super) async fn apply_import_pass_result(
             block_import_at_retry_limit(app, td, &result, "the same failure repeated").await;
             return false;
         }
-        let result_json = serde_json::to_string(&result).ok();
+        let result_json = scryer_codec::json::to_string(&result).ok();
         if let Err(err) = app
             .update_import_status_and_notify(&result.import_id, ImportStatus::Pending, result_json)
             .await
@@ -911,7 +944,10 @@ pub(super) async fn apply_import_pass_result(
                     text,
                 )
                 } else {
-                    crate::tracked_downloads::TrackedStatusMessage::from(text)
+                    crate::tracked_downloads::TrackedStatusMessage::of_source_fault(
+                        result.source_fault,
+                        text,
+                    )
                 };
             td.status_messages = vec![message];
             false
@@ -919,9 +955,12 @@ pub(super) async fn apply_import_pass_result(
         _ => {
             td.state = TrackedDownloadState::ImportBlocked;
             td.status = TrackedDownloadStatus::Warning;
-            td.status_messages = vec![crate::tracked_downloads::TrackedStatusMessage::from(
-                import_result_message(&result, ImportStatus::Skipped),
-            )];
+            td.status_messages = vec![
+                crate::tracked_downloads::TrackedStatusMessage::of_source_fault(
+                    result.source_fault,
+                    import_result_message(&result, ImportStatus::Skipped),
+                ),
+            ];
             false
         }
     }

@@ -1,8 +1,7 @@
 use super::*;
 use crate::arr_file_snapshot::{ArrSnapshotFile, ArrSnapshotFileMatch};
 use crate::library_scan_unmatched::{
-    IgnoredLibraryScanItemArgs, LIBRARY_SCAN_SKIPPED_FILE_METADATA_UNREADABLE,
-    persist_ignored_library_scan_item,
+    IgnoredLibraryScanItemArgs, LibraryScanReason, persist_ignored_library_scan_item,
 };
 use crate::stored_paths::stored_path_to_path_buf;
 
@@ -20,6 +19,9 @@ struct ExistingScannedMediaFile<'a> {
 pub(super) struct MovieScanReads {
     /// The volume each file read was on.
     pub(super) volumes: HashMap<String, crate::disk::VolumeToken>,
+    /// Files on a network share the walk listed or read this pass, which has
+    /// no volume to record.
+    pub(super) seen_on_share: HashSet<String>,
     /// Files with nothing at their name.
     pub(super) gone: HashSet<String>,
 }
@@ -207,7 +209,7 @@ async fn series_movie_episode_is_covered(
         .services
         .library
         .media_files
-        .list_live_media_files_for_episode_ids(title_id, &[episode_id.to_string()])
+        .list_live_media_file_summaries_for_episode_ids(title_id, &[episode_id.to_string()])
         .await
     {
         Ok(files) => files
@@ -336,7 +338,7 @@ async fn persist_or_reuse_scanned_media_file(
     let guarded_insert = arr_file.is_some();
     if let Some(Ok(file)) = arr_file {
         media_file_input = media_file_input.with_arr_file_evidence(file.facts);
-        if title.facet == MediaFacet::Movie
+        if crate::facet_definition(&title.facet).title_files == crate::TitleFiles::OnePrimary
             && let Some(edition) = media_file_input.edition.as_deref()
         {
             media_file_input.role = scanned_movie_file_role(Some(edition));
@@ -499,9 +501,12 @@ async fn persist_scanned_media_analysis_outcome(
             .record_media_analysis_attempt(&current, &analysis)
             .await
             .unwrap_or(false),
-        failed @ (MediaAnalysisOutcome::NoVideo | MediaAnalysisOutcome::Invalid(_)) => {
+        failed @ (MediaAnalysisOutcome::NoVideo
+        | MediaAnalysisOutcome::Invalid(_)
+        | MediaAnalysisOutcome::Unreadable(_)) => {
             let error_message = match failed {
                 MediaAnalysisOutcome::Invalid(message) => message,
+                MediaAnalysisOutcome::Unreadable(unreadable) => unreadable.message,
                 _ => MediaAnalysisOutcome::NO_VIDEO_MESSAGE.to_string(),
             };
             let mark_result = app
@@ -531,7 +536,9 @@ async fn persist_scanned_media_analysis_outcome(
 fn scanned_media_analysis_status(outcome: &MediaAnalysisOutcome) -> &'static str {
     match outcome {
         MediaAnalysisOutcome::Valid(_) => "scanned",
-        MediaAnalysisOutcome::NoVideo | MediaAnalysisOutcome::Invalid(_) => "failed",
+        MediaAnalysisOutcome::NoVideo
+        | MediaAnalysisOutcome::Invalid(_)
+        | MediaAnalysisOutcome::Unreadable(_) => "failed",
         MediaAnalysisOutcome::Inconclusive(_) => "incomplete",
     }
 }
@@ -992,7 +999,7 @@ async fn persist_ignored_movie_scan_file_metadata_error(
             display_name: &display_name,
             query: &display_name,
             year_hint: title.year.and_then(|year| u32::try_from(year).ok()),
-            reason_code: LIBRARY_SCAN_SKIPPED_FILE_METADATA_UNREADABLE,
+            reason_code: LibraryScanReason::SkippedFileMetadataUnreadable.into(),
             error_message: Some(error_message),
             size_bytes: file.size_bytes,
         },
@@ -1046,7 +1053,7 @@ pub(super) async fn finalize_movie_scan_file(
             }
             // Nothing at the name: a link that leads nowhere, which a listing
             // that hides links shows as a file. The cleanup judges it.
-            Err(failed) if failed.kind == std::io::ErrorKind::NotFound => {
+            Err(failed) if failed.cause == crate::disk::PathFaultCause::Missing => {
                 reads.gone.insert(file.path.clone());
                 return Ok(());
             }
@@ -1071,6 +1078,10 @@ pub(super) async fn finalize_movie_scan_file(
             }
         }
     };
+
+    if crate::disk::Disk::process().is_on_network_share(&file_path) {
+        reads.seen_on_share.insert(file.path.clone());
+    }
 
     let existing_files = match app
         .services
@@ -1111,7 +1122,7 @@ pub(super) async fn finalize_movie_scan_file(
         should_refresh_source_signature: existing.size_bytes != snapshot.size_bytes
             || existing.source_signature_scheme != desired_source_signature_scheme.clone()
             || existing.source_signature_value != desired_source_signature_value.clone()
-            || existing.scan_status != "scanned",
+            || existing.scan_status != crate::MediaFileScanStatus::Scanned,
         should_invalidate_full_hashes: title_media_file_quick_proof_changed(existing, &snapshot),
     });
     let arr_file = arr_match.and_then(|arr_match| {

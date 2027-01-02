@@ -1,8 +1,10 @@
 import { useLocation } from "react-router";
 import { LoadingMark } from "@/components/common/loading-mark";
+import { OpticalDiscsPanel } from "@/components/containers/optical-discs-panel";
 import { RulePaneTabs } from "@/components/views/settings/rule-pane-tabs";
+import { OpticalSettingsPane } from "@/components/views/settings/transcoding/optical-settings-pane";
 import { TRANSCODING_TABS } from "@/components/views/settings/transcoding/transcoding-tabs";
-import { TranscodeManagedFfmpegPanel } from "@/components/views/settings/transcoding/transcode-managed-ffmpeg-panel";
+import { TranscodeLocalPanel } from "@/components/views/settings/transcoding/transcode-local-panel";
 import { TranscodeProfilesPane } from "@/components/views/settings/transcoding/transcode-profiles-pane";
 import { TranscodeSshHostsPane } from "@/components/views/settings/transcoding/transcode-ssh-hosts-pane";
 import { TranscodeWorkersPanel } from "@/components/views/settings/transcoding/transcode-workers-panel";
@@ -25,8 +27,8 @@ export function SettingsTranscodingContainer() {
     APP_PERMISSIONS.manageCatalogSettings,
   ]);
   // SSH hosts are reached through proxy configurations, which only system
-  // administrators can read; installing Scryer's ffmpeg and writing Expert
-  // ffmpeg arguments are theirs too.
+  // administrators can read; turning transcoding on this machine on or off and
+  // writing Expert ffmpeg arguments are theirs too.
   const canManageSystem = hasAnyAppPermission(user, [
     APP_PERMISSIONS.manageSystemSettings,
   ]);
@@ -67,11 +69,16 @@ export function SettingsTranscodingContainer() {
           canManage={canManage}
           canManageSystem={canManageSystem}
         />
+      ) : section === "optical" ? (
+        <>
+          <OpticalDiscsPanel id="settings-optical-discs" />
+          <OpticalSettingsPane canManageSystem={canManageSystem} />
+        </>
       ) : (
         <div className="space-y-4 text-sm">
           <TranscodingSettingsPane canManage={canManage} />
           <TranscodeWorkersPanel canManage={canManage} />
-          {canManageSystem ? <TranscodeManagedFfmpegPanel /> : null}
+          {canManageSystem ? <TranscodeLocalPanel /> : null}
           {canManageSystem ? (
             <TranscodeSshHostsPane canManageSystem={canManageSystem} />
           ) : null}

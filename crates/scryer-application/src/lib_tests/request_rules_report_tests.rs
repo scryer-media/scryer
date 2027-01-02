@@ -2,9 +2,7 @@
 //! both, and each kind runs only against its own subject.
 
 use super::*;
-use crate::request_rules::arbitration::{
-    FALLBACK_REPORT_CONFLICT, ReportVerdict, arbitrate_report,
-};
+use crate::request_rules::arbitration::{ReportVerdict, RequestFallback, arbitrate_report};
 use crate::request_rules::{MEDIA_ISSUE_DECISION_REQUEST_ID_PREFIX, MediaIssueReportSubject};
 use scryer_rules::request::RequestReportVote;
 
@@ -140,23 +138,32 @@ fn report_arbitration_follows_its_table() {
 
     let disagreement = arbitrate_report(&[mark.clone(), reject.clone()], &[]);
     assert_eq!(disagreement.verdict, ReportVerdict::Review);
-    assert_eq!(disagreement.fallback_reason, Some(FALLBACK_REPORT_CONFLICT));
+    assert_eq!(
+        disagreement.fallback_reason,
+        Some(RequestFallback::ReportConflict)
+    );
     assert_eq!(disagreement.deciding_rule_set_ids, vec!["m", "r"]);
 
     let one_rule_both = arbitrate_report(&[both], &[]);
     assert_eq!(one_rule_both.verdict, ReportVerdict::Review);
     assert_eq!(
         one_rule_both.fallback_reason,
-        Some(FALLBACK_REPORT_CONFLICT)
+        Some(RequestFallback::ReportConflict)
     );
 
     let nothing = arbitrate_report(&[silent], &[]);
     assert_eq!(nothing.verdict, ReportVerdict::Review);
-    assert_eq!(nothing.fallback_reason, Some(FALLBACK_NO_RULE_MATCHED));
+    assert_eq!(
+        nothing.fallback_reason,
+        Some(RequestFallback::NoRuleMatched)
+    );
 
     let held_out_votes_mark = arbitrate_report(&[mark.clone(), held], &[]);
     assert_eq!(held_out_votes_mark.verdict, ReportVerdict::Review);
-    assert_eq!(held_out_votes_mark.fallback_reason, Some(FALLBACK_HELD));
+    assert_eq!(
+        held_out_votes_mark.fallback_reason,
+        Some(RequestFallback::Held)
+    );
 
     let failed = ScopedError {
         rule_set_id: "e".to_string(),
@@ -167,7 +174,7 @@ fn report_arbitration_follows_its_table() {
     };
     let errored = arbitrate_report(&[mark], &[failed]);
     assert_eq!(errored.verdict, ReportVerdict::Review);
-    assert_eq!(errored.fallback_reason, Some(FALLBACK_ERROR));
+    assert_eq!(errored.fallback_reason, Some(RequestFallback::Error));
 }
 
 // ── The flow ────────────────────────────────────────────────────────────────
@@ -267,7 +274,7 @@ async fn report_rules_that_disagree_send_the_report_to_review() {
     );
     assert_eq!(
         disputed_trace.fallback_reason.as_deref(),
-        Some(FALLBACK_REPORT_CONFLICT)
+        Some(RequestFallback::ReportConflict.code())
     );
     assert_eq!(
         disputed_trace.effective_outcome,
@@ -291,5 +298,8 @@ mark_bad if {
     let evaluation = evaluate_report(&harness).await;
     assert_eq!(evaluation.outcome, ReportVerdict::Review);
     let traces = report_traces(&harness).await;
-    assert_eq!(traces[0].fallback_reason.as_deref(), Some(FALLBACK_HELD));
+    assert_eq!(
+        traces[0].fallback_reason.as_deref(),
+        Some(RequestFallback::Held.code())
+    );
 }

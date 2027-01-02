@@ -24,8 +24,15 @@ import type {
   OverlayTemplateValidation,
 } from "@/lib/types/poster-overlays";
 import { formatBytes } from "@/lib/utils/activity-utils";
+import { FORM_VALIDATION_STATUS } from "@/lib/utils/status-toast";
 
 const SECONDS_PER_HOUR = 3600;
+
+/**
+ * The preview's genres: names as metadata stores them, which is how a poster
+ * shows them, so conditions typed by name match the preview.
+ */
+const DEFAULT_SAMPLE_GENRE = "Science Fiction, Action";
 
 const EMPTY_SAMPLE: OverlaySample = {
   resolution: "",
@@ -33,6 +40,7 @@ const EMPTY_SAMPLE: OverlaySample = {
   audio: "",
   audioChannels: "",
   edition: "",
+  genre: "",
   seriesStatus: "",
   videoCodec: "",
   source: "",
@@ -125,6 +133,7 @@ export function SettingsPosterOverlaysContainer({
             audio: sampleOptions.audio[0]?.token ?? "",
             audioChannels: sampleOptions.audioChannels[0] ?? "",
             edition: defaultEdition,
+            genre: DEFAULT_SAMPLE_GENRE,
             seriesStatus: sampleOptions.seriesStatus[0]?.token ?? "",
             // The commonest values rather than the newest, so the first
             // preview looks like a typical library title.
@@ -200,7 +209,10 @@ export function SettingsPosterOverlaysContainer({
       event.preventDefault();
       const hours = Number.parseFloat(settingsDraft.reconcileHours);
       if (!Number.isFinite(hours)) {
-        showStatus(t("settings.overlays.settingsInvalid"), { level: "ERROR" });
+        showStatus(
+          t("settings.overlays.settingsInvalid"),
+          FORM_VALIDATION_STATUS,
+        );
         return;
       }
       void overlays.saveSettings(Math.round(hours * SECONDS_PER_HOUR));

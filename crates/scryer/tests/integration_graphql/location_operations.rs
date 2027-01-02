@@ -1317,6 +1317,7 @@ fn location_outsider() -> User {
             actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
             login_status: Default::default(),
             loaded: true,
+            caller: Default::default(),
         },
     }
 }
@@ -1338,6 +1339,7 @@ fn manage_one_library_actor(library_id: &str) -> User {
             actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
             login_status: Default::default(),
             loaded: true,
+            caller: Default::default(),
         },
     }
 }
@@ -2353,7 +2355,7 @@ async fn graphql_conflict_resolution_rejects_invalid_selection_with_a_reason() {
         assert_graphql_field_denied(&body, "previewPendingImportConflicts");
         assert_eq!(
             body["errors"][0]["extensions"]["reason"],
-            scryer_application::location::conflicts::refusal::SELECTION_INVALID,
+            scryer_application::location::conflicts::refusal::LocationConflictRefusal::SelectionInvalid.code(),
             "selection refusal must remain machine-readable: {body}"
         );
     }
@@ -2385,7 +2387,7 @@ async fn graphql_conflict_resolution_requires_both_import_and_title_permissions(
         display_name: "Guarded Conflict".to_string(),
         query: "Guarded Conflict".to_string(),
         year_hint: None,
-        reason_code: scryer_application::location::conflicts::PENDING_REASON.to_string(),
+        reason_code: scryer_application::location::conflicts::PENDING_REASON.into(),
         error_message: None,
         search_attempts: Vec::new(),
         size_bytes: None,
@@ -2429,7 +2431,7 @@ async fn graphql_conflict_resolution_requires_both_import_and_title_permissions(
             assert_graphql_field_denied(&denied, field);
             assert_eq!(
                 denied["errors"][0]["extensions"]["reason"],
-                scryer_application::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+                scryer_application::AuthorizationReason::LibraryAccessDenied.code(),
                 "authorization must precede folder inspection and confirmation: {denied}"
             );
         }

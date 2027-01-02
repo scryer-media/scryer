@@ -3,7 +3,7 @@ use super::{
     diagnostics_error, invalid_argument, local_read, omit_empty, tool,
 };
 use crate::diagnostics_routes::{buffered_log_lines, host_identifying};
-use crate::error_reasons::HTTP_MCP_LOG_PATTERN_INVALID;
+use crate::error_reasons::HttpMcpReason;
 use crate::mcp::server::json_result;
 use scryer_application::AppError;
 use scryer_application::diagnostics::{
@@ -90,7 +90,7 @@ fn run(context: ToolContext, arguments: Arguments) -> ToolFuture {
             Some(Err(refusal)) => {
                 return Ok(coded_error(
                     "BAD_USER_INPUT",
-                    HTTP_MCP_LOG_PATTERN_INVALID,
+                    HttpMcpReason::LogPatternInvalid.code(),
                     match refusal {
                         LogPatternRefusal::TooLong => "The pattern is too long.",
                         LogPatternRefusal::Invalid => {

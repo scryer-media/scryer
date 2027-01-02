@@ -1,4 +1,4 @@
-//! Plan 149 / WP4: re-key the two identity digests that are stored as lookup
+//! Re-key the two identity digests that are stored as lookup
 //! keys rather than compared values.
 //!
 //! Both are recomputed rather than dropped. A `DELETE` would be simpler but

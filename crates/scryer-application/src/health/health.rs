@@ -1,17 +1,11 @@
 use super::*;
+use crate::weaver_link::WeaverLinkReason;
 use std::collections::{HashMap, HashSet};
 use tracing::warn;
 
-fn health_root_label(facet: &MediaFacet) -> &'static str {
-    match facet {
-        MediaFacet::Movie => "Movies",
-        MediaFacet::Series => "Series",
-        MediaFacet::Anime => "Anime",
-    }
-}
-
 fn health_library_root_label(root: &crate::catalog_workflow::LibraryRootFolder) -> String {
-    format!("{} ({})", root.library_name, health_root_label(&root.facet))
+    let facet = crate::facet_definition(&root.facet).label;
+    format!("{} ({facet})", root.library_name)
 }
 
 fn path_overlaps(left: &str, right: &str) -> bool {
@@ -56,7 +50,7 @@ fn download_client_status_health_results(
         && (status.is_localhost == Some(false) || has_remote_path_mappings)
     {
         results.push(HealthCheckResult {
-            source: "DownloadClient".into(),
+            source: HealthCheckSource::DownloadClient,
             status: HealthCheckStatus::Warning,
             message: format!(
                 "Download client '{}' reports output paths that Scryer still cannot access after remote path mapping: {}. Check remote path mappings and container volume mounts.",
@@ -70,7 +64,7 @@ fn download_client_status_health_results(
 
     if !overlapping_roots.is_empty() {
         results.push(HealthCheckResult {
-            source: "DownloadClient".into(),
+            source: HealthCheckSource::DownloadClient,
             status: HealthCheckStatus::Warning,
             message: format!(
                 "Download client '{}' reports output roots that overlap library roots: {}. Separate download and library folders to avoid blocked completed-download imports.",
@@ -106,7 +100,7 @@ fn release_age_unknown_health_results(
     let mut results = by_indexer
         .into_iter()
         .map(|(indexer, (count, last_observed_at))| HealthCheckResult {
-            source: "ReleaseAgeUnknown".into(),
+            source: HealthCheckSource::ReleaseAgeUnknown,
             status: HealthCheckStatus::Warning,
             message: format!(
                 "Indexer '{indexer}' has {count} pending release(s) with an unknown publication time (last observed {last_observed_at}). They will remain pending until a later feed observation supplies a valid publication time or they require review."
@@ -126,30 +120,28 @@ fn archive_workspace_health_results(
     scratch: crate::ArchiveScratchSummary,
     last_sweep: Option<crate::import::archive_extraction::OrphanSweep>,
 ) -> Vec<HealthCheckResult> {
-    use crate::error_reasons::archive_workspace_health as reasons;
-    let source = || "ArchiveWorkspaces".to_string();
     let mut results = Vec::new();
     if scratch.workspaces > 0 {
         results.push(HealthCheckResult {
-            source: source(),
+            source: HealthCheckSource::ArchiveWorkspaces,
             status: HealthCheckStatus::Ok,
             message: format!(
                 "{} download workspace(s) hold {} byte(s) of extracted archives",
                 scratch.workspaces, scratch.bytes
             ),
-            reason: Some(reasons::SCRATCH_IN_USE),
+            reason: Some(HealthCheckReason::ArchiveScratchInUse),
             facts: vec![("workspaces", scratch.workspaces), ("bytes", scratch.bytes)],
         });
     }
     if scratch.blocked > 0 {
         results.push(HealthCheckResult {
-            source: source(),
+            source: HealthCheckSource::ArchiveWorkspaces,
             status: HealthCheckStatus::Warning,
             message: format!(
                 "{} download(s) failed to extract on every attempt; retry their import to try again",
                 scratch.blocked
             ),
-            reason: Some(reasons::EXTRACTIONS_BLOCKED),
+            reason: Some(HealthCheckReason::ArchiveExtractionsBlocked),
             facts: vec![("blocked", scratch.blocked)],
         });
     }
@@ -158,34 +150,153 @@ fn archive_workspace_health_results(
         .filter(|unmarked| *unmarked > 0)
     {
         results.push(HealthCheckResult {
-            source: source(),
+            source: HealthCheckSource::ArchiveWorkspaces,
             status: HealthCheckStatus::Warning,
             message: format!(
                 "{unmarked} entr(ies) in library roots' .scry-ex folders were not made by Scryer and are left in place"
             ),
-            reason: Some(reasons::UNMARKED_ENTRIES),
+            reason: Some(HealthCheckReason::ArchiveUnmarkedEntries),
             facts: vec![("unmarked", unmarked)],
         });
     }
     results
 }
 
-/// Every health-check source this module can emit a result for.
-///
-/// The list is explicit rather than derived from the results because a healthy
-/// source produces no result at all: without a fixed roster, "everything is
-/// fine" and "the check never ran" would look identical on the scrape. A source
-/// added to the checks above without being added here is simply not exported;
-/// the unit tests below pin the roster against the checks.
-const HEALTH_CHECK_SOURCES: [&str; 7] = [
-    "ArchiveWorkspaces",
-    "DiskSpace",
-    "DownloadClient",
-    "Indexer",
-    "RecycleBin",
-    "ReleaseAgeUnknown",
-    "RootFolder",
-];
+/// The health check a result comes from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HealthCheckSource {
+    /// Scratch held by archive extractions.
+    ArchiveWorkspaces,
+    /// Free space under the library roots.
+    DiskSpace,
+    /// Configured download clients and the paths they report.
+    DownloadClient,
+    /// Configured indexers.
+    Indexer,
+    /// The recycle bin's location.
+    RecycleBin,
+    /// Pending releases whose publication time is not known.
+    ReleaseAgeUnknown,
+    /// The library root folders.
+    RootFolder,
+    /// Stored titles and libraries whose facet cannot be read.
+    UnreadableFacets,
+}
+
+impl HealthCheckSource {
+    /// Every source. A healthy one produces no result at all, so the gauges
+    /// walk this list: without it, "everything is fine" and "the check never
+    /// ran" would look the same on the scrape.
+    pub const ALL: &'static [Self] = &[
+        Self::ArchiveWorkspaces,
+        Self::DiskSpace,
+        Self::DownloadClient,
+        Self::Indexer,
+        Self::RecycleBin,
+        Self::ReleaseAgeUnknown,
+        Self::RootFolder,
+        Self::UnreadableFacets,
+    ];
+
+    /// The stable name sent for this source.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::ArchiveWorkspaces => "ArchiveWorkspaces",
+            Self::DiskSpace => "DiskSpace",
+            Self::DownloadClient => "DownloadClient",
+            Self::Indexer => "Indexer",
+            Self::RecycleBin => "RecycleBin",
+            Self::ReleaseAgeUnknown => "ReleaseAgeUnknown",
+            Self::RootFolder => "RootFolder",
+            Self::UnreadableFacets => "UnreadableFacets",
+        }
+    }
+
+    /// The source a name stands for; `None` for a name this enum does not own.
+    pub fn parse(name: &str) -> Option<Self> {
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|source| source.as_str() == name)
+    }
+}
+
+/// The condition a health check reports, for the checks that name one. Each
+/// result carries its counts as facts beside the sentence.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HealthCheckReason {
+    /// Downloads' extraction workspaces hold scratch on disk; facts
+    /// `workspaces` and `bytes`.
+    ArchiveScratchInUse,
+    /// Downloads whose extraction failed on every attempt and waits for an
+    /// operator retry; fact `blocked`.
+    ArchiveExtractionsBlocked,
+    /// Entries in a library root's extraction folder that Scryer cannot
+    /// prove it made, found by the last sweep and left in place; fact
+    /// `unmarked`.
+    ArchiveUnmarkedEntries,
+    /// Stored titles or libraries whose facet this version cannot read, so
+    /// nothing is done for them; facts `titles` and `libraries`.
+    FacetUnreadable,
+    /// Weaver download clients whose link cannot be used, sent under the
+    /// link's own code; fact `clients`.
+    WeaverLink(WeaverLinkReason),
+    /// A library root on a network share that gave no usable answer, sent
+    /// under the share's own code.
+    NetworkShare(FsSafetyReason),
+}
+
+impl HealthCheckReason {
+    pub const ALL: &'static [Self] = &[
+        Self::ArchiveScratchInUse,
+        Self::ArchiveExtractionsBlocked,
+        Self::ArchiveUnmarkedEntries,
+        Self::FacetUnreadable,
+        // The reasons that stop a saved link.
+        Self::WeaverLink(WeaverLinkReason::Ended),
+        Self::WeaverLink(WeaverLinkReason::ClientRejected),
+        Self::WeaverLink(WeaverLinkReason::AddressChanged),
+        // The reasons a share's fault is given.
+        Self::NetworkShare(FsSafetyReason::NetworkShareNotConnected),
+        Self::NetworkShare(FsSafetyReason::NetworkShareAccessDenied),
+        Self::NetworkShare(FsSafetyReason::NetworkShareUnreachable),
+        Self::NetworkShare(FsSafetyReason::NetworkShareUnreadable),
+    ];
+
+    /// The stable code sent for this reason.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::ArchiveScratchInUse => "ARCHIVE_WORKSPACE_SCRATCH_IN_USE",
+            Self::ArchiveExtractionsBlocked => "ARCHIVE_WORKSPACE_EXTRACTIONS_BLOCKED",
+            Self::ArchiveUnmarkedEntries => "ARCHIVE_WORKSPACE_UNMARKED_ENTRIES",
+            Self::FacetUnreadable => "CATALOG_FACET_UNREADABLE",
+            Self::WeaverLink(reason) => reason.code(),
+            Self::NetworkShare(reason) => reason.code(),
+        }
+    }
+
+    /// The reason a code names; `None` for a code this enum does not own.
+    pub fn parse(code: &str) -> Option<Self> {
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|reason| reason.as_str() == code)
+    }
+}
+
+/// A warning when stored titles or libraries were left out of every workflow
+/// because their facet cannot be read.
+fn unreadable_facet_health_result(titles: u64, libraries: u64) -> Option<HealthCheckResult> {
+    (titles > 0 || libraries > 0).then(|| HealthCheckResult {
+        source: HealthCheckSource::UnreadableFacets,
+        status: HealthCheckStatus::Warning,
+        message: format!(
+            "{titles} title(s) and {libraries} librar(ies) have a media type this version of Scryer cannot read; nothing is done for them and their files are left in place"
+        ),
+        reason: Some(HealthCheckReason::FacetUnreadable),
+        facts: vec![("titles", titles), ("libraries", libraries)],
+    })
+}
 
 /// Statuses in increasing severity, so "worst wins" is a max over this order.
 const HEALTH_CHECK_STATUSES: [HealthCheckStatus; 3] = [
@@ -217,7 +328,7 @@ fn health_status_severity(status: &HealthCheckStatus) -> u8 {
 fn health_status_gauge_values(
     results: &[HealthCheckResult],
 ) -> Vec<(&'static str, &'static str, f64)> {
-    HEALTH_CHECK_SOURCES
+    HealthCheckSource::ALL
         .iter()
         .flat_map(|source| {
             // A source that reported nothing is healthy, so start at `Ok` and
@@ -232,7 +343,7 @@ fn health_status_gauge_values(
                 } else {
                     0.0
                 };
-                (*source, status.as_str(), value)
+                (source.as_str(), status.as_str(), value)
             })
         })
         .collect()
@@ -260,8 +371,26 @@ impl AppUseCase {
         results.extend(self.check_disk_space_health().await);
         results.extend(self.check_release_age_unknown_pending().await);
         results.extend(self.check_archive_workspaces().await);
+        results.extend(self.check_unreadable_facets().await);
         record_health_check_gauges(&results);
         results
+    }
+
+    /// One grouped count of the titles and a read of the few libraries.
+    async fn check_unreadable_facets(&self) -> Option<HealthCheckResult> {
+        let catalog = &self.services.catalog;
+        match tokio::try_join!(
+            catalog.titles.title_counts(),
+            catalog.libraries.list_unreadable()
+        ) {
+            Ok((titles, libraries)) => {
+                unreadable_facet_health_result(titles.unreadable as u64, libraries.len() as u64)
+            }
+            Err(error) => {
+                warn!(error = %error, "health check: failed to count unreadable media types");
+                None
+            }
+        }
     }
 
     async fn check_archive_workspaces(&self) -> Vec<HealthCheckResult> {
@@ -306,10 +435,50 @@ impl AppUseCase {
         &self,
     ) -> AppResult<Vec<crate::catalog_workflow::LibraryRootFolder>> {
         let mut roots = Vec::new();
-        for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
-            roots.extend(self.all_library_root_folders_for_facet(&facet).await?);
+        for definition in crate::facet_definitions() {
+            roots.extend(
+                self.all_library_root_folders_for_facet(&definition.facet)
+                    .await?,
+            );
         }
         Ok(roots)
+    }
+
+    /// One warning per reason that stops a client's Weaver link from being
+    /// used.
+    async fn check_weaver_links(
+        &self,
+        enabled: &[&scryer_domain::DownloadClientConfig],
+    ) -> Vec<HealthCheckResult> {
+        let mut stopped: Vec<(WeaverLinkReason, Vec<&str>)> = Vec::new();
+        for config in enabled {
+            let reason = match self.weaver_link_of(config).await {
+                Ok(view) => view.and_then(|view| view.problem),
+                Err(error) => {
+                    warn!(
+                        download_client_id = %config.id,
+                        error = %error,
+                        "health check: failed to read the client's Weaver link"
+                    );
+                    None
+                }
+            };
+            let Some(reason) = reason else { continue };
+            match stopped.iter_mut().find(|(known, _)| *known == reason) {
+                Some((_, names)) => names.push(&config.name),
+                None => stopped.push((reason, vec![&config.name])),
+            }
+        }
+        stopped
+            .into_iter()
+            .map(|(reason, names)| HealthCheckResult {
+                source: HealthCheckSource::DownloadClient,
+                status: HealthCheckStatus::Warning,
+                message: format!("{}: {}", names.join(", "), reason.sentence()),
+                reason: Some(HealthCheckReason::WeaverLink(reason)),
+                facts: vec![("clients", names.len() as u64)],
+            })
+            .collect()
     }
 
     async fn check_download_clients(&self) -> Vec<HealthCheckResult> {
@@ -324,7 +493,7 @@ impl AppUseCase {
             Err(e) => {
                 warn!(error = %e, "health check: failed to list download clients");
                 return vec![HealthCheckResult {
-                    source: "DownloadClient".into(),
+                    source: HealthCheckSource::DownloadClient,
                     status: HealthCheckStatus::Error,
                     message: format!("Failed to query download clients: {e}"),
                     reason: None,
@@ -335,7 +504,7 @@ impl AppUseCase {
 
         if configs.is_empty() {
             return vec![HealthCheckResult {
-                source: "DownloadClient".into(),
+                source: HealthCheckSource::DownloadClient,
                 status: HealthCheckStatus::Error,
                 message: "No download client is configured".into(),
                 reason: None,
@@ -346,13 +515,15 @@ impl AppUseCase {
         let enabled: Vec<_> = configs.iter().filter(|c| c.is_enabled).collect();
         if enabled.is_empty() {
             return vec![HealthCheckResult {
-                source: "DownloadClient".into(),
+                source: HealthCheckSource::DownloadClient,
                 status: HealthCheckStatus::Warning,
                 message: "All download clients are disabled".into(),
                 reason: None,
                 facts: Vec::new(),
             }];
         }
+
+        let mut results = self.check_weaver_links(&enabled).await;
 
         let errored: Vec<_> = enabled
             .iter()
@@ -363,16 +534,16 @@ impl AppUseCase {
             .collect();
         if !errored.is_empty() {
             let names: Vec<&str> = errored.iter().map(|c| c.name.as_str()).collect();
-            return vec![HealthCheckResult {
-                source: "DownloadClient".into(),
+            results.push(HealthCheckResult {
+                source: HealthCheckSource::DownloadClient,
                 status: HealthCheckStatus::Warning,
                 message: format!("Download client(s) reporting errors: {}", names.join(", ")),
                 reason: None,
                 facts: Vec::new(),
-            }];
+            });
+            return results;
         }
 
-        let mut results = Vec::new();
         let library_roots = match self.health_library_roots().await {
             Ok(roots) => roots.into_iter().map(|root| root.path).collect::<Vec<_>>(),
             Err(error) => {
@@ -381,7 +552,7 @@ impl AppUseCase {
                     "health check: failed to resolve library roots while checking download clients"
                 );
                 results.push(HealthCheckResult {
-                    source: "DownloadClient".into(),
+                    source: HealthCheckSource::DownloadClient,
                     status: HealthCheckStatus::Error,
                     message: format!("Failed to resolve library roots: {error}"),
                     reason: None,
@@ -396,7 +567,7 @@ impl AppUseCase {
                     Ok(value) => value,
                     Err(error) => {
                         results.push(HealthCheckResult {
-                            source: "DownloadClient".into(),
+                            source: HealthCheckSource::DownloadClient,
                             status: HealthCheckStatus::Warning,
                             message: format!(
                                 "Download client '{}' has invalid remote path mappings: {error}",
@@ -437,7 +608,7 @@ impl AppUseCase {
             Err(e) => {
                 warn!(error = %e, "health check: failed to list indexers");
                 return vec![HealthCheckResult {
-                    source: "Indexer".into(),
+                    source: HealthCheckSource::Indexer,
                     status: HealthCheckStatus::Error,
                     message: format!("Failed to query indexers: {e}"),
                     reason: None,
@@ -448,7 +619,7 @@ impl AppUseCase {
 
         if configs.is_empty() {
             return vec![HealthCheckResult {
-                source: "Indexer".into(),
+                source: HealthCheckSource::Indexer,
                 status: HealthCheckStatus::Warning,
                 message: "No indexer is configured".into(),
                 reason: None,
@@ -459,7 +630,7 @@ impl AppUseCase {
         let enabled: Vec<_> = configs.iter().filter(|c| c.is_enabled).collect();
         if enabled.is_empty() {
             return vec![HealthCheckResult {
-                source: "Indexer".into(),
+                source: HealthCheckSource::Indexer,
                 status: HealthCheckStatus::Warning,
                 message: "All indexers are disabled".into(),
                 reason: None,
@@ -474,7 +645,7 @@ impl AppUseCase {
                 .all(|s| s.failed_last_24h > 0 && s.successful_last_24h == 0);
         if all_failing {
             return vec![HealthCheckResult {
-                source: "Indexer".into(),
+                source: HealthCheckSource::Indexer,
                 status: HealthCheckStatus::Error,
                 message: "All indexers are failing".into(),
                 reason: None,
@@ -494,7 +665,7 @@ impl AppUseCase {
             Ok(root_folders) => root_folders,
             Err(error) => {
                 return vec![HealthCheckResult {
-                    source: "RootFolder".into(),
+                    source: HealthCheckSource::RootFolder,
                     status: HealthCheckStatus::Error,
                     message: format!("Failed to resolve library roots: {error}"),
                     reason: None,
@@ -509,9 +680,34 @@ impl AppUseCase {
                 continue;
             }
             let label = health_library_root_label(&root);
+            // Only the disk service reads a network share: one round trip. A
+            // share says nothing about whether the root is read-only.
+            let path = std::path::Path::new(&root.path);
+            if path.starts_with(scryer_disk::NETWORK_ROOT) {
+                let (message, reason) = match crate::fs_safety::settled_target(path).await {
+                    Ok(reading) if reading.exists() == Some(false) => (
+                        format!("{label} root folder does not exist: {}", root.path),
+                        None,
+                    ),
+                    Ok(_) => continue,
+                    Err(unread) => {
+                        let message = format!("{label} root folder: {unread}");
+                        let reason = crate::fs_safety::share_fault_reason(unread.cause());
+                        (message, Some(HealthCheckReason::NetworkShare(reason)))
+                    }
+                };
+                results.push(HealthCheckResult {
+                    source: HealthCheckSource::RootFolder,
+                    status: HealthCheckStatus::Error,
+                    message,
+                    reason,
+                    facts: Vec::new(),
+                });
+                continue;
+            }
             match tokio::fs::metadata(&root.path).await {
                 Err(_) => results.push(HealthCheckResult {
-                    source: "RootFolder".into(),
+                    source: HealthCheckSource::RootFolder,
                     status: HealthCheckStatus::Error,
                     message: format!("{label} root folder does not exist: {}", root.path),
                     reason: None,
@@ -519,7 +715,7 @@ impl AppUseCase {
                 }),
                 Ok(metadata) if metadata.permissions().readonly() => {
                     results.push(HealthCheckResult {
-                        source: "RootFolder".into(),
+                        source: HealthCheckSource::RootFolder,
                         status: HealthCheckStatus::Warning,
                         message: format!("{label} root folder is read-only: {}", root.path),
                         reason: None,
@@ -540,7 +736,7 @@ impl AppUseCase {
             Ok(root_folders) => root_folders,
             Err(error) => {
                 return vec![HealthCheckResult {
-                    source: "RecycleBin".into(),
+                    source: HealthCheckSource::RecycleBin,
                     status: HealthCheckStatus::Error,
                     message: format!(
                         "Failed to resolve library roots while validating recycle bin config: {error}"
@@ -562,7 +758,7 @@ impl AppUseCase {
                 .await;
             if config.enabled && !config.cleanup_enabled {
                 results.push(HealthCheckResult {
-                    source: "RecycleBin".into(),
+                    source: HealthCheckSource::RecycleBin,
                     status: HealthCheckStatus::Error,
                     message: format!(
                         "Recycle bin cleanup is disabled for {} root {}: {}",
@@ -587,7 +783,7 @@ impl AppUseCase {
             Ok(root_folders) => root_folders,
             Err(error) => {
                 return vec![HealthCheckResult {
-                    source: "DiskSpace".into(),
+                    source: HealthCheckSource::DiskSpace,
                     status: HealthCheckStatus::Error,
                     message: format!("Failed to resolve library roots: {error}"),
                     reason: None,
@@ -639,7 +835,7 @@ impl AppUseCase {
 
                     if free < mb_100 {
                         results.push(HealthCheckResult {
-                            source: "DiskSpace".into(),
+                            source: HealthCheckSource::DiskSpace,
                             status: HealthCheckStatus::Error,
                             message: format!(
                                 "{} disk space critically low: {} MB free at {}",
@@ -652,7 +848,7 @@ impl AppUseCase {
                         });
                     } else if free < mb_500 {
                         results.push(HealthCheckResult {
-                            source: "DiskSpace".into(),
+                            source: HealthCheckSource::DiskSpace,
                             status: HealthCheckStatus::Warning,
                             message: format!(
                                 "{} disk space low: {} MB free at {}",
@@ -672,7 +868,7 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "1"))]
 mod tests {
     use metrics::with_local_recorder;
     use metrics_util::debugging::{DebugValue, DebuggingRecorder};
@@ -774,7 +970,7 @@ mod tests {
 
         assert_eq!(results.len(), 2);
         assert!(results.iter().any(|result| {
-            result.source == "ReleaseAgeUnknown"
+            result.source == HealthCheckSource::ReleaseAgeUnknown
                 && result.message.contains("indexer-a")
                 && result.message.contains("2 pending release(s)")
                 && result.message.contains("2026-08-05T00:00:00Z")
@@ -841,7 +1037,7 @@ mod tests {
         let results = download_client_status_health_results("Decypharr SAB", &status, true, &[]);
 
         assert_eq!(results.len(), 1);
-        assert_eq!(results[0].source, "DownloadClient");
+        assert_eq!(results[0].source, HealthCheckSource::DownloadClient);
         assert_eq!(results[0].status, HealthCheckStatus::Warning);
         assert!(results[0].message.contains("Decypharr SAB"));
         assert!(
@@ -872,7 +1068,7 @@ mod tests {
         );
 
         assert_eq!(results.len(), 1);
-        assert_eq!(results[0].source, "DownloadClient");
+        assert_eq!(results[0].source, HealthCheckSource::DownloadClient);
         assert_eq!(results[0].status, HealthCheckStatus::Warning);
         assert!(results[0].message.contains("Decypharr qBittorrent"));
         assert!(results[0].message.contains("overlap library roots"));
@@ -883,9 +1079,9 @@ mod tests {
         );
     }
 
-    fn health_result(source: &str, status: HealthCheckStatus) -> HealthCheckResult {
+    fn health_result(source: HealthCheckSource, status: HealthCheckStatus) -> HealthCheckResult {
         HealthCheckResult {
-            source: source.to_string(),
+            source,
             status,
             message: String::new(),
             reason: None,
@@ -908,7 +1104,6 @@ mod tests {
 
     #[test]
     fn archive_workspace_health_reports_scratch_blocked_and_unmarked_with_their_counts() {
-        use crate::error_reasons::archive_workspace_health as reasons;
         assert!(
             archive_workspace_health_results(crate::ArchiveScratchSummary::default(), None)
                 .is_empty()
@@ -931,7 +1126,7 @@ mod tests {
                 (
                     result.source.as_str(),
                     result.status.as_str(),
-                    result.reason,
+                    result.reason.map(HealthCheckReason::as_str),
                     result.facts.clone(),
                 )
             })
@@ -942,19 +1137,19 @@ mod tests {
                 (
                     "ArchiveWorkspaces",
                     "ok",
-                    Some(reasons::SCRATCH_IN_USE),
+                    Some("ARCHIVE_WORKSPACE_SCRATCH_IN_USE"),
                     vec![("workspaces", 3), ("bytes", 4_096)]
                 ),
                 (
                     "ArchiveWorkspaces",
                     "warning",
-                    Some(reasons::EXTRACTIONS_BLOCKED),
+                    Some("ARCHIVE_WORKSPACE_EXTRACTIONS_BLOCKED"),
                     vec![("blocked", 1)]
                 ),
                 (
                     "ArchiveWorkspaces",
                     "warning",
-                    Some(reasons::UNMARKED_ENTRIES),
+                    Some("ARCHIVE_WORKSPACE_UNMARKED_ENTRIES"),
                     vec![("unmarked", 5)]
                 ),
             ]
@@ -969,14 +1164,72 @@ mod tests {
     }
 
     #[test]
+    fn unreadable_facets_warn_with_their_counts_and_a_stable_code() {
+        assert!(unreadable_facet_health_result(0, 0).is_none());
+        let result = unreadable_facet_health_result(2, 1).expect("a warning");
+        assert_eq!(result.status.as_str(), "warning");
+        assert_eq!(
+            result.reason.map(HealthCheckReason::as_str),
+            Some("CATALOG_FACET_UNREADABLE")
+        );
+        assert_eq!(result.source.as_str(), "UnreadableFacets");
+        assert_eq!(result.facts, vec![("titles", 2), ("libraries", 1)]);
+    }
+
+    #[test]
+    fn sources_and_reasons_keep_their_names_and_convert_back() {
+        let sources = HealthCheckSource::ALL
+            .iter()
+            .map(|source| source.as_str())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            sources,
+            [
+                "ArchiveWorkspaces",
+                "DiskSpace",
+                "DownloadClient",
+                "Indexer",
+                "RecycleBin",
+                "ReleaseAgeUnknown",
+                "RootFolder",
+                "UnreadableFacets",
+            ]
+        );
+        for source in HealthCheckSource::ALL {
+            assert_eq!(HealthCheckSource::parse(source.as_str()), Some(*source));
+        }
+        assert_eq!(HealthCheckSource::parse("SomethingNew"), None);
+
+        let mut seen = std::collections::HashSet::new();
+        for reason in HealthCheckReason::ALL {
+            let code = reason.as_str();
+            assert!(
+                [
+                    "ARCHIVE_WORKSPACE_",
+                    "CATALOG_",
+                    "WEAVER_LINK_",
+                    "FS_SAFETY_"
+                ]
+                .iter()
+                .any(|area| code.starts_with(area)),
+                "{code}"
+            );
+            assert!(!crate::error_reasons::catalog::ALL.contains(&code));
+            assert!(seen.insert(code), "{code}");
+            assert_eq!(HealthCheckReason::parse(code), Some(*reason));
+        }
+        assert_eq!(HealthCheckReason::parse("CATALOG_SOMETHING_NEW"), None);
+    }
+
+    #[test]
     fn health_gauges_report_every_source_and_status_with_exactly_one_hot() {
         let values = health_status_gauge_values(&[]);
 
         assert_eq!(
             values.len(),
-            HEALTH_CHECK_SOURCES.len() * HEALTH_CHECK_STATUSES.len()
+            HealthCheckSource::ALL.len() * HEALTH_CHECK_STATUSES.len()
         );
-        for source in HEALTH_CHECK_SOURCES {
+        for source in HealthCheckSource::ALL.iter().map(|source| source.as_str()) {
             let hot = HEALTH_CHECK_STATUSES
                 .iter()
                 .filter(|status| gauge_value(&values, source, status.as_str()) == Some(1.0))
@@ -993,10 +1246,10 @@ mod tests {
     #[test]
     fn health_gauges_take_the_worst_status_per_source() {
         let values = health_status_gauge_values(&[
-            health_result("Indexer", HealthCheckStatus::Warning),
-            health_result("Indexer", HealthCheckStatus::Error),
-            health_result("Indexer", HealthCheckStatus::Warning),
-            health_result("RootFolder", HealthCheckStatus::Warning),
+            health_result(HealthCheckSource::Indexer, HealthCheckStatus::Warning),
+            health_result(HealthCheckSource::Indexer, HealthCheckStatus::Error),
+            health_result(HealthCheckSource::Indexer, HealthCheckStatus::Warning),
+            health_result(HealthCheckSource::RootFolder, HealthCheckStatus::Warning),
         ]);
 
         assert_eq!(gauge_value(&values, "Indexer", "error"), Some(1.0));
@@ -1015,7 +1268,10 @@ mod tests {
         let recorder = DebuggingRecorder::new();
         let snapshotter = recorder.snapshotter();
         with_local_recorder(&recorder, || {
-            record_health_check_gauges(&[health_result("DiskSpace", HealthCheckStatus::Error)]);
+            record_health_check_gauges(&[health_result(
+                HealthCheckSource::DiskSpace,
+                HealthCheckStatus::Error,
+            )]);
         });
 
         let recorded = snapshotter
@@ -1037,7 +1293,7 @@ mod tests {
 
         assert_eq!(
             recorded.len(),
-            HEALTH_CHECK_SOURCES.len() * HEALTH_CHECK_STATUSES.len()
+            HealthCheckSource::ALL.len() * HEALTH_CHECK_STATUSES.len()
         );
         assert!(
             recorded

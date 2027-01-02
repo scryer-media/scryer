@@ -1,0 +1,33 @@
+package scryer:indexer@1.2.0;
+
+/// The indexer contract, revision 1.2.
+///
+/// The exports, their JSON and `scryer:indexer/host` are those of 1.1. The one
+/// addition is `scryer:payload/held`: a plugin that declares
+/// `host_held_payload` can fetch the torrent or NZB of a `grab`, or the image of
+/// a sign-in challenge, without taking it into its own memory, and names it in
+/// the reply:
+///
+/// - `grab`: `held_body` in place of `body`.
+/// - `checkCaptcha`: `heldImage` in place of `imageData`.
+///
+/// Payloads are available in those two actions. In `search`, `search-plan` and
+/// every other action the interface answers `not-available`.
+///
+/// The host reads what an artifact speaks from its imports, and keeps serving
+/// 1.0 and 1.1 artifacts as before.
+world indexer-plugin {
+  import scryer:indexer/host@1.1.0;
+  import scryer:payload/held@1.0.0;
+
+  enum invocation-error {
+    failed,
+    cancelled,
+    invalid-response,
+  }
+
+  export describe: func() -> list<u8>;
+  export search: async func(request: list<u8>) -> result<list<u8>, invocation-error>;
+  export search-plan: async func(request: list<u8>) -> result<list<u8>, invocation-error>;
+  export action: async func(request: list<u8>) -> result<list<u8>, invocation-error>;
+}

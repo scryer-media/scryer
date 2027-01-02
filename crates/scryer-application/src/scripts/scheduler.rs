@@ -130,7 +130,7 @@ pub struct CustomJobEntry {
     pub run_on_startup: bool,
     /// Reason code when the stored schedule cannot be evaluated, set when the
     /// schedule is loaded. Such an entry gets no schedule-driven fire.
-    pub schedule_error: Option<&'static str>,
+    pub schedule_error: Option<crate::ScriptReason>,
     /// Previous fire, or when the script was first scheduled.
     anchor: DateTime<Utc>,
     /// Next schedule-driven fire; `None` for a manual schedule.
@@ -283,10 +283,10 @@ fn schedule_trigger_source(schedule: &ScriptSchedule) -> JobTriggerSource {
 /// The reason code for a schedule that cannot be evaluated at all, judged
 /// once when the schedule is loaded. A schedule that is well formed but could
 /// not be resolved from this anchor has no reason.
-fn schedule_error(schedule: &ScriptSchedule, anchor: DateTime<Utc>) -> Option<&'static str> {
+fn schedule_error(schedule: &ScriptSchedule, anchor: DateTime<Utc>) -> Option<crate::ScriptReason> {
     match next_fire_after(schedule, anchor) {
         Err(error) if error.kind() == ScheduleErrorKind::Invalid => {
-            Some(crate::error_reasons::scripts::SCHEDULE_INVALID)
+            Some(crate::ScriptReason::ScheduleInvalid)
         }
         _ => None,
     }
@@ -416,7 +416,7 @@ impl CustomJobScheduler {
             let mut state = self.lock();
             let mut previous = std::mem::take(&mut state.entries);
             for script in scripts {
-                if !script.enabled || script.trigger != ScriptTrigger::Schedule {
+                if !script.is_effective() || script.trigger != ScriptTrigger::Schedule {
                     continue;
                 }
                 let Some(schedule) = script.schedule.clone() else {
@@ -712,7 +712,7 @@ pub async fn run_custom_job_scheduler(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "3"))]
 mod tests {
     use super::*;
     use chrono::TimeZone;
@@ -729,7 +729,7 @@ mod tests {
             description: String::new(),
             script_type: ScriptType::Inline,
             script_content: "echo fixture".to_string(),
-            applied_facets: vec![],
+            applied_facets: Default::default(),
             execution_mode: ExecutionMode::Blocking,
             timeout_secs: 60,
             priority: 0,
@@ -831,7 +831,7 @@ mod tests {
             .into_iter()
             .map(|entry| (entry.script_id, entry.schedule_error))
             .collect::<HashMap<_, _>>();
-        let invalid = Some(crate::error_reasons::scripts::SCHEDULE_INVALID);
+        let invalid = Some(crate::ScriptReason::ScheduleInvalid);
         assert_eq!(reasons["named-days"], invalid);
         assert_eq!(reasons["bare-l"], invalid);
         assert_eq!(reasons["valid-cron"], None);

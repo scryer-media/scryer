@@ -10,6 +10,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { useItemMenu } from "@/components/ui/item-menu";
 import { Label } from "@/components/ui/label";
 import {
   Popover,
@@ -31,6 +32,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import {
   externalAccountProviderLabel as providerLabel,
   isVisibleExternalAccountProvider,
@@ -114,9 +120,14 @@ function providerConnectionLabel(
   return connection.displayName;
 }
 
+/** An invite to a media server account; single sign-on links are not invites. */
+type ExternalAccountInvite = LinkedAccount & {
+  provider: ExternalAccountProvider;
+};
+
 function inviteConnectionLabel(
   settings: ExternalAuthRuntimeSettings,
-  invite: LinkedAccount,
+  invite: ExternalAccountInvite,
 ): string {
   const connection = providerConnections(settings, invite.provider).find(
     (candidate) => candidate.id === invite.connectionId,
@@ -135,6 +146,18 @@ function formatTimestamp(
   dateTimeFormat: UiDateTimeFormat,
 ): string {
   return formatUiDateTime(value, dateTimeFormat, { fallback: "-" });
+}
+
+const inviteId = (invite: LinkedAccount) => invite.id;
+
+/** An invite nobody has claimed is cancelled; a claimed one is unlinked. */
+function inviteUnlinkLabel(
+  invite: LinkedAccount,
+  t: ReturnType<typeof useTranslate>,
+): string {
+  return invite.status === "PENDING_CLAIM"
+    ? t("label.cancel")
+    : t("profile.unlinkAccount");
 }
 
 function providerIdentityLabel(account: LinkedAccount): string {
@@ -439,7 +462,9 @@ export function ExternalAccountInvitesPanel({
     externalInviteDraft.providerUserId.trim().length === 0;
   const usersById = new Map(users.map((user) => [user.id, user.username]));
   const sortedInvites = invites
-    .filter((invite) => isVisibleExternalAccountProvider(invite.provider))
+    .filter((invite): invite is ExternalAccountInvite =>
+      isVisibleExternalAccountProvider(invite.provider),
+    )
     .sort((left, right) => {
       const rightTime = new Date(right.createdAt).getTime();
       const leftTime = new Date(left.createdAt).getTime();
@@ -470,6 +495,25 @@ export function ExternalAccountInvitesPanel({
           )?.connectionName ?? externalInviteDraft.connectionId,
       }
     : null;
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: invites,
+    recordId: inviteId,
+    contents: (invite) => ({
+      name: providerIdentityLabel(invite),
+      entries: [
+        {
+          kind: "action",
+          id: "unlink",
+          label: inviteUnlinkLabel(invite, t),
+          tone: "danger",
+          disabled: unlinkingAccountId !== null,
+          onSelect: () => void unlinkExternalAccount(invite.id),
+        },
+      ],
+    }),
+  });
 
   return (
     <Panel
@@ -496,7 +540,7 @@ export function ExternalAccountInvitesPanel({
           className="space-y-4"
           onSubmit={createExternalAccountInvite}
         >
-          <div className="grid gap-3 md:grid-cols-[minmax(0,18rem)_minmax(0,1fr)_auto]">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,18rem)_minmax(0,1fr)_auto]">
             <div className="space-y-1.5">
               <Label htmlFor="settings-external-invite-user">
                 {t("settings.user")}
@@ -606,8 +650,10 @@ export function ExternalAccountInvitesPanel({
         <div className={EXTERNAL_INVITES_TABLE_SHELL_CLASS}>
           <div className="overflow-x-auto">
             <Table
+              stacked
               id="settings-external-account-invites-table"
-              className="min-w-[1040px] table-fixed"
+              className="table-fixed sm:min-w-[1040px]"
+              {...menuGesture}
             >
               <TableHeader>
                 <TableRow className={EXTERNAL_INVITES_TABLE_HEADER_ROW_CLASS}>
@@ -703,15 +749,25 @@ export function ExternalAccountInvitesPanel({
                           invite.provider,
                           invite.username,
                         )}
+                        {...recordMenuItem(invite.id)}
+                        className={RECORD_MENU_CLASS}
                       >
-                        <TableCell>
+                        <TableCell data-label={t("settings.user")}>
                           {usersById.get(invite.userId) ?? invite.userId}
                         </TableCell>
-                        <TableCell>{providerLabel(invite.provider)}</TableCell>
-                        <TableCell>
+                        <TableCell data-label={t("settings.provider")}>
+                          {providerLabel(invite.provider)}
+                        </TableCell>
+                        <TableCell
+                          data-label={t("profile.linkedAccountConnection")}
+                        >
                           {inviteConnectionLabel(externalAuthSettings, invite)}
                         </TableCell>
-                        <TableCell>
+                        <TableCell
+                          data-label={t(
+                            "settings.externalAccountInviteProviderUser",
+                          )}
+                        >
                           <div className="flex items-center gap-2">
                             <ProviderAvatar
                               avatarUrl={invite.avatarUrl}
@@ -720,20 +776,33 @@ export function ExternalAccountInvitesPanel({
                             <span>{providerIdentityLabel(invite)}</span>
                           </div>
                         </TableCell>
-                        <TableCell>
+                        <TableCell
+                          data-label={t("profile.linkedAccountStatus")}
+                        >
                           <span
                             className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${status.className}`}
                           >
                             {status.label}
                           </span>
                         </TableCell>
-                        <TableCell>
+                        <TableCell
+                          data-label={t(
+                            "settings.externalAccountInviteCreatedAt",
+                          )}
+                        >
                           {formatTimestamp(invite.createdAt, dateTimeFormat)}
                         </TableCell>
-                        <TableCell>
+                        <TableCell
+                          data-label={t(
+                            "settings.externalAccountInviteLastLogin",
+                          )}
+                        >
                           {formatTimestamp(invite.lastLoginAt, dateTimeFormat)}
                         </TableCell>
-                        <TableCell className="text-right">
+                        <TableCell
+                          data-label={t("label.actions")}
+                          className="text-right"
+                        >
                           <Button
                             id={selectorId(
                               "settings-external-account-invite-unlink",
@@ -750,9 +819,7 @@ export function ExternalAccountInvitesPanel({
                             {unlinkingAccountId === invite.id ? (
                               <LoadingMark className="h-4 w-4" />
                             ) : null}
-                            {invite.status === "PENDING_CLAIM"
-                              ? t("label.cancel")
-                              : t("profile.unlinkAccount")}
+                            {inviteUnlinkLabel(invite, t)}
                           </Button>
                         </TableCell>
                       </TableRow>
@@ -764,6 +831,7 @@ export function ExternalAccountInvitesPanel({
           </div>
         </div>
       </div>
+      {itemMenu.element}
     </Panel>
   );
 }

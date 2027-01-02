@@ -10,6 +10,16 @@ type EpisodeIdRecord = {
   id: string;
 };
 
+export function coversMultipleEpisodes(
+  item: Pick<DownloadQueueItem, "queueScope">,
+): boolean {
+  const typename = item.queueScope?.__typename;
+  return (
+    typename === "EpisodeSetScopePayload" ||
+    typename === "CollectionScopePayload"
+  );
+}
+
 export function coveredEpisodeIdsForQueueItem(
   item: EpisodeDownloadActivityInput,
   episodesByCollection: Readonly<Record<string, readonly EpisodeIdRecord[]>>,
@@ -57,4 +67,16 @@ export function collectActiveDownloadEpisodeIds(
     }
   }
   return episodeIds;
+}
+
+// During a multi-episode import the transfer counters describe only the file
+// being copied right now, so a per-episode bar built from them restarts with
+// every file.
+export function episodeQueueProgressIsIndeterminate(
+  item: Pick<DownloadQueueItem, "displayState" | "queueScope">,
+): boolean {
+  return (
+    item.displayState === "QUEUED" ||
+    (item.displayState === "IMPORTING" && coversMultipleEpisodes(item))
+  );
 }

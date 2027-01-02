@@ -20,7 +20,7 @@ useful; never parse it.
 | `extensions.code` | Meaning | Do |
 |---|---|---|
 | `AUTHENTICATION_REQUIRED` | HTTP 401: no key, malformed, expired or revoked | Ask operator for a new key. No retry. |
-| `UNAUTHORIZED` | Account lacks a permission or library grant; `reason` may say which | Report missing permission (`permissions.md`). Stop. |
+| `UNAUTHORIZED` | Account lacks a permission or library grant; `reason` may say which. `API_KEY_OUTSIDE_KEY_PERMISSIONS`: the account may hold it, the key was not given it | Report missing permission (`permissions.md`); for the key reason, operator adds it under **Settings → Profile → API keys → Edit access**. Stop. |
 | `MFA_STEP_UP_REQUIRED` | Config change needs fresh MFA check; API key cannot provide one | Explain step-up setting blocks automation. Operator decides. |
 | `TOTP_ENROLLMENT_REQUIRED` | Same setting; account has no authenticator | Same |
 | `MFA_ENROLLMENT_REQUIRED`, `PASSWORD_CHANGE_REQUIRED`, `REAUTHENTICATION_REQUIRED` | Account must finish a sign-in step in the web UI | Ask operator to sign in once in the browser |

@@ -102,6 +102,7 @@ pub(crate) fn desktop_owned(name: &str) -> bool {
             | "SCRYER_LOG_FILE"
             | "SCRYER_OPEN_BROWSER"
             | "SCRYER_TRAY_SUPERVISED"
+            | "SCRYER_TRAY_REPLY_HANDLE"
     )
 }
 

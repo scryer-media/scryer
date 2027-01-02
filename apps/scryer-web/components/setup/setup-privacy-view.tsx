@@ -1,65 +1,18 @@
-import { useCallback, useEffect, useState } from "react";
 import { ExternalLink, Lock, Upload, ShieldCheck } from "lucide-react";
-import { useClient } from "urql";
 import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
 import { Label } from "@/components/ui/label";
-import { useRefreshInstanceFeatures } from "@/lib/context/instance-features-context";
-import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
-import { setupPrivacySettingsQuery } from "@/lib/graphql/queries";
-import { updateSetupPrivacySettingsMutation } from "@/lib/graphql/mutations";
 import {
+  SETUP_FOOTER_CLASS,
   SetupBackButton,
   SetupPanel,
   SetupPrimaryButton,
   SetupStepHeader,
 } from "./setup-chrome";
-
-export const SCRYER_PRIVACY_POLICY_URL = "https://www.scryer.media/privacy/";
-
-type PrivacySettings = {
-  personalizedDiscoveryEnabled: boolean;
-  srrdbFilenameRecoveryEnabled: boolean;
-  thediscdbLookupEnabled: boolean;
-};
-
-type PrivacySettingKey = keyof PrivacySettings;
-
-/** The shipped defaults, shown until the saved values load. */
-const DEFAULT_PRIVACY_SETTINGS: PrivacySettings = {
-  personalizedDiscoveryEnabled: true,
-  srrdbFilenameRecoveryEnabled: false,
-  thediscdbLookupEnabled: false,
-};
-
-const PRIVACY_OPTIONS: {
-  key: PrivacySettingKey;
-  id: string;
-  labelKey: string;
-  isKey: string;
-  isNotKey: string;
-}[] = [
-  {
-    key: "personalizedDiscoveryEnabled",
-    id: "setup-privacy-personalized-discovery",
-    labelKey: "settings.personalizedDiscoveryLabel",
-    isKey: "setup.privacyDiscoveryIs",
-    isNotKey: "setup.privacyDiscoveryIsNot",
-  },
-  {
-    key: "srrdbFilenameRecoveryEnabled",
-    id: "setup-privacy-srrdb",
-    labelKey: "settings.srrdbFilenameRecoveryLabel",
-    isKey: "setup.privacySrrdbIs",
-    isNotKey: "setup.privacySrrdbIsNot",
-  },
-  {
-    key: "thediscdbLookupEnabled",
-    id: "setup-privacy-thediscdb",
-    labelKey: "settings.thediscdbLookupLabel",
-    isKey: "setup.privacyDiscdbIs",
-    isNotKey: "setup.privacyDiscdbIsNot",
-  },
-];
+import {
+  PRIVACY_OPTIONS,
+  SCRYER_PRIVACY_POLICY_URL,
+  useSetupPrivacy,
+} from "./use-setup-privacy";
 
 interface SetupPrivacyViewProps {
   t: (key: string) => string;
@@ -67,72 +20,10 @@ interface SetupPrivacyViewProps {
   onBack: () => void;
 }
 
-/**
- * Instance-wide choices about what Scryer may send to outside services. Each
- * switch saves as it is flipped, like Settings → General, so leaving the step
- * by any route keeps what was chosen and an untouched step writes nothing.
- */
+/** Setup's privacy step: what Scryer may send to outside services. */
 export function SetupPrivacyView({ t, onNext, onBack }: SetupPrivacyViewProps) {
-  const client = useClient();
-  const refreshInstanceFeatures = useRefreshInstanceFeatures();
-  const [settings, setSettings] = useState<PrivacySettings>(
-    DEFAULT_PRIVACY_SETTINGS,
-  );
-  const [loaded, setLoaded] = useState(false);
-  const [savingKey, setSavingKey] = useState<PrivacySettingKey | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    client
-      .query(setupPrivacySettingsQuery, {}, { requestPolicy: "network-only" })
-      .toPromise()
-      .then(({ data }) => {
-        if (cancelled) return;
-        const saved = data?.generalSettings;
-        if (saved) {
-          setSettings({
-            personalizedDiscoveryEnabled: saved.personalizedDiscoveryEnabled,
-            srrdbFilenameRecoveryEnabled: saved.srrdbFilenameRecoveryEnabled,
-            thediscdbLookupEnabled: saved.thediscdbLookupEnabled,
-          });
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoaded(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [client]);
-
-  const saveSetting = useCallback(
-    async (key: PrivacySettingKey, value: boolean) => {
-      const previous = settings[key];
-      setSettings((current) => ({ ...current, [key]: value }));
-      setSavingKey(key);
-      setError(null);
-      try {
-        const { error: mutationError } = await client
-          .mutation(updateSetupPrivacySettingsMutation, {
-            input: { [key]: value },
-          })
-          .toPromise();
-        if (mutationError) throw mutationError;
-        if (key === "personalizedDiscoveryEnabled") {
-          await refreshInstanceFeatures();
-        }
-      } catch (err) {
-        setSettings((current) => ({ ...current, [key]: previous }));
-        setError(
-          userFacingGraphQlErrorMessage(err, t("status.failedToUpdate"), t),
-        );
-      } finally {
-        setSavingKey(null);
-      }
-    },
-    [client, refreshInstanceFeatures, settings, t],
-  );
+  const { settings, loaded, savingKey, error, saveSetting } =
+    useSetupPrivacy(t);
 
   return (
     <SetupPanel id="setup-privacy-view" className="flex flex-col gap-6">
@@ -205,7 +96,7 @@ export function SetupPrivacyView({ t, onNext, onBack }: SetupPrivacyViewProps) {
         </p>
       ) : null}
 
-      <div className="flex items-center justify-between pt-2">
+      <div className={`${SETUP_FOOTER_CLASS} pt-2`}>
         <SetupBackButton id="setup-privacy-back" onClick={onBack}>
           {t("setup.back")}
         </SetupBackButton>

@@ -1,4 +1,8 @@
-import { FACET_REGISTRY, type FacetDefinition } from "./registry.ts";
+import {
+  FACET_REGISTRY,
+  facetForView,
+  type FacetDefinition,
+} from "./registry.ts";
 import type { Facet } from "@/lib/types/titles";
 import type { UiSettingsFacet } from "@/lib/types/settings";
 
@@ -162,4 +166,19 @@ export function visibleFacetValues<T extends string>(
 export function visibleFacetOr(facet: Facet, hidden: HiddenFacets): Facet {
   if (!hidden.has(facet)) return facet;
   return visibleFacets(hidden)[0]?.id ?? facet;
+}
+
+/**
+ * The catalog view to open in place of `view`, or null when `view` is a
+ * catalog the user can see. A hidden catalog and a view no facet owns both go
+ * to the first visible catalog.
+ */
+export function catalogRedirectView(
+  view: string,
+  hidden: HiddenFacets,
+): string | null {
+  const facet = facetForView(view)?.id;
+  if (facet && !hidden.has(facet)) return null;
+  const target = visibleFacets(hidden)[0]?.viewId ?? null;
+  return target === view ? null : target;
 }

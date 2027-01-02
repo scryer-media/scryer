@@ -2,6 +2,7 @@ import * as React from "react";
 import { AlertTriangle, CheckCircle2, Clock, Send } from "lucide-react";
 import { useClient } from "urql";
 
+import { OwnRequestBadge } from "@/components/common/own-request-badge";
 import { CatalogActionDialogSummary } from "@/components/root/catalog-action-dialog-summary";
 import { MonitorSelectionPicker } from "@/components/common/monitor-selection-picker";
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useRequester } from "@/lib/context/requester-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import { defaultMonitorTypeForFacet } from "@/lib/facets/helpers";
 import {
@@ -23,6 +25,8 @@ import { requestDialogLibraryId } from "@/lib/utils/request-dialog-library";
 import { previewMyRequestDecisionQuery } from "@/lib/graphql/queries";
 import { stageMyRequestMetadataMutation } from "@/lib/graphql/mutations";
 import { metadataResultExternalIds } from "@/lib/utils/metadata-result-external-ids";
+import { requestKeysForExternalIds } from "@/lib/utils/own-request-state";
+import { RequestLeaseFields } from "@/components/common/request-lease-fields";
 import { CatalogAudioLanguageFields } from "@/components/common/catalog-audio-language-fields";
 import {
   catalogAudioLanguagesForSubmit,
@@ -37,14 +41,14 @@ import {
   type MetadataCatalogRequestOptions,
 } from "@/lib/hooks/use-global-search";
 import type { Facet, LibraryRecord } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import type { RequestPreflightResult } from "@/lib/types/request-rule-sets";
 import {
-  REQUEST_LEASE_DAYS_MAX,
-  REQUEST_LEASE_DAYS_MIN,
-  REQUEST_LEASE_DAY_CHOICES,
-  clampRequestLeaseDays,
-  requestFallbackReasonIsInformative,
-  requestFallbackReasonLabelKey,
+  FOREVER_REQUEST_LEASE,
+  requestLeaseDraftDays,
+  type RequestLeaseDraft,
+  requestFallbackText,
+  requestReasonsText,
 } from "@/lib/utils/request-rule-sets";
 import type { MonitorSelectionDraft } from "@/lib/types/titles";
 import {
@@ -53,64 +57,52 @@ import {
   monitorSelectionInput,
 } from "@/lib/utils/monitor-selection";
 import {
-  REQUEST_MEDIA_LEASE_DAYS_ID,
-  REQUEST_MEDIA_LEASE_ID,
   REQUEST_PREFLIGHT_BANNER_ID,
   mediaRequestMonitorOptionId,
   mediaRequestProfileOptionId,
-  requestMediaLeaseOptionId,
   selectorId,
 } from "@/lib/utils/dom-ids";
-import {
-  Input,
-  integerInputProps,
-  sanitizeDigits,
-} from "@/components/ui/input";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { RequestShapingSummary } from "@/components/views/settings/lifecycle-action-summary";
-import { InfoHelp } from "@/components/common/info-help";
 
 /// How long the dialog waits after the requester stops changing the request
 /// before asking what would happen to it. Short enough to feel live, long
 /// enough that dragging a lease slider is one question rather than twenty.
 const PREFLIGHT_DEBOUNCE_MS = 400;
 
-/// "Forever" is the default and is not a number: the API models it as an absent
-/// `requestedLeaseDays`, so the picker keeps it as its own choice rather than
-/// as a sentinel day count.
-type LeaseChoice = "forever" | "custom" | `${number}`;
-
 /// What would happen to this request if it were submitted right now.
 ///
 /// It is a courtesy, not a gate: a "would be denied" answer still leaves submit
 /// enabled, because the server denying it for real is what writes the decision
-/// trace the requester can then read.
+/// trace the requester can then read. It stops being the main button, though,
+/// and the reasons are shown to requesters as well.
 ///
 /// Renders nothing at all when the pre-flight has not answered or failed, so a
 /// broken evaluation never blocks a request.
 function RequestPreflightBanner({
   preflight,
+  requestOnly,
 }: {
   preflight: RequestPreflightResult | null;
+  /** Leaves out tags and what an approval would change. */
+  requestOnly: boolean;
 }) {
   const t = useTranslate();
   if (!preflight) {
     return null;
   }
 
-  const reasonCodes = preflight.reasons.map((reason) => reason.code).join(", ");
-  // The server's own word for why the verdict fell back to needing approval.
-  const fallbackReason = preflight.fallbackReason;
-  const fallbackLabelKey = fallbackReason
-    ? requestFallbackReasonLabelKey(fallbackReason)
-    : null;
-  // A known fallback code reads as plain English; anything else falls back to
-  // the reason codes the rules emitted, which is what a requester can act on.
-  const manualReviewReason = !requestFallbackReasonIsInformative(fallbackReason)
-    ? null
-    : fallbackLabelKey
-      ? t(fallbackLabelKey)
-      : reasonCodes || fallbackReason;
+  const reasonCodes = requestReasonsText(preflight.reasons, t);
+  // A known fallback reads as plain English; anything else falls back to the
+  // reason codes the rules emitted, which is what a requester can act on. "No
+  // rule matched" only means the request took the ordinary path.
+  const manualReviewReason =
+    preflight.fallbackReason === null ||
+    preflight.fallback === "NO_RULE_MATCHED" ||
+    (requestOnly && !preflight.fallback)
+      ? null
+      : (!preflight.fallback && reasonCodes) ||
+        requestFallbackText(preflight, t);
 
   const { Icon, className, title, body } =
     preflight.outcome === "AUTO_APPROVE"
@@ -120,7 +112,7 @@ function RequestPreflightBanner({
             "border-[var(--scry-success-border)] bg-[var(--scry-success-bg)] text-[var(--scry-success-text)]",
           title: t("requests.preflightAutoApprove"),
           body:
-            preflight.tags.length > 0
+            !requestOnly && preflight.tags.length > 0
               ? t("requests.preflightTags", { tags: preflight.tags.join(", ") })
               : null,
         }
@@ -129,8 +121,13 @@ function RequestPreflightBanner({
             Icon: AlertTriangle,
             className:
               "border-[var(--scry-danger-border)] bg-[var(--scry-danger-bg)] text-[var(--scry-danger-text)]",
-            title: t("requests.preflightDeny", { reasons: reasonCodes }),
-            body: null,
+            title: requestOnly
+              ? t("requests.requesterPreflightDeny")
+              : t("requests.preflightDeny", { reasons: reasonCodes }),
+            body:
+              requestOnly && reasonCodes
+                ? t("requests.denyReason", { reasons: reasonCodes })
+                : null,
           }
         : {
             Icon: Clock,
@@ -155,7 +152,7 @@ function RequestPreflightBanner({
         <p className="font-semibold">{title}</p>
         {body ? <p className="text-[13px] leading-5">{body}</p> : null}
         {/* What an approval would change. A denial applies none of it. */}
-        {preflight.outcome !== "DENY" ? (
+        {preflight.outcome !== "DENY" && !requestOnly ? (
           <RequestShapingSummary
             shaping={preflight.shaping}
             idPrefix={selectorId(REQUEST_PREFLIGHT_BANNER_ID, "shaping")}
@@ -185,11 +182,28 @@ export function RequestMediaDialog({
   onOpenChange,
   result,
   facet,
-  requestableLibraries,
+  requestableLibraries: offeredLibraries,
   qualityProfileOptions,
   onRequest,
 }: RequestMediaDialogProps) {
   const t = useTranslate();
+  const {
+    requestOnly,
+    presentationFor,
+    refresh: refreshOwnRequests,
+  } = useRequester();
+  // A library the viewer already asked is not offered to them again.
+  const { state: ownRequestState, requestableLibraries } = React.useMemo(
+    () =>
+      presentationFor(
+        requestKeysForExternalIds(
+          metadataResultExternalIds(result, facet),
+          facet,
+        ),
+        offeredLibraries,
+      ),
+    [facet, offeredLibraries, presentationFor, result],
+  );
   const [libraryId, setLibraryId] = React.useState("");
   const [qualityProfileId, setQualityProfileId] = React.useState("");
   const [monitorType, setMonitorType] =
@@ -201,8 +215,9 @@ export function RequestMediaDialog({
   const [monitorSelectionLoading, setMonitorSelectionLoading] =
     React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
-  const [leaseChoice, setLeaseChoice] = React.useState<LeaseChoice>("forever");
-  const [customLeaseDays, setCustomLeaseDays] = React.useState(30);
+  const [lease, setLease] = React.useState<RequestLeaseDraft>(
+    FOREVER_REQUEST_LEASE,
+  );
   const [audioLanguages, setAudioLanguages] =
     React.useState<CatalogAudioLanguageDraft>(INHERIT_CATALOG_AUDIO_LANGUAGES);
   const [preflight, setPreflight] =
@@ -242,19 +257,13 @@ export function RequestMediaDialog({
     setQualityProfileId("");
     setMonitorSelectionLoading(false);
     setIsSubmitting(false);
-    setLeaseChoice("forever");
-    setCustomLeaseDays(30);
+    setLease(FOREVER_REQUEST_LEASE);
     setAudioLanguages(INHERIT_CATALOG_AUDIO_LANGUAGES);
     setPreflight(null);
   }, [facet, libraryId, open, requestableLibraries, result]);
 
   /// Null means forever, which is what the API models an absent lease as.
-  const requestedLeaseDays =
-    leaseChoice === "forever"
-      ? null
-      : leaseChoice === "custom"
-        ? clampRequestLeaseDays(customLeaseDays)
-        : Number(leaseChoice);
+  const requestedLeaseDays = requestLeaseDraftDays(lease);
   // Keyed on what would be sent, not on the draft: a draft change that sends
   // the same lists (switching to "choose" before ticking any) keeps the same
   // value, so the preview does not ask again with identical variables.
@@ -453,6 +462,7 @@ export function RequestMediaDialog({
         requestedPreferredAudioLanguages: requestedAudio.preferred,
       });
       if (accepted) {
+        refreshOwnRequests();
         onOpenChange(false);
       }
     } finally {
@@ -467,17 +477,35 @@ export function RequestMediaDialog({
     onOpenChange,
     onRequest,
     qualityProfileId,
+    refreshOwnRequests,
     requestedAudio,
     requestedLeaseDays,
     result,
     selectedLibrary,
   ]);
 
+  // A choice of one is not a question worth asking a requester.
+  const showLibrary = !requestOnly || requestableLibraries.length > 1;
+  const showQualityProfile = !requestOnly || requestProfileOptions.length > 1;
+  // For a film the only choice is monitored or not, which is the library's.
+  const showMonitorType =
+    canRequestMonitorType && !(requestOnly && facet === "MOVIE");
+
+  const wouldBeDeclined = preflight?.outcome === "DENY";
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         id="request-media-dialog"
-        className="max-h-[90vh] gap-0 overflow-y-auto p-0 sm:max-w-5xl"
+        // The first control is a field's help button, whose bubble opens on
+        // focus, so the dialog itself takes the focus.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          if (event.currentTarget instanceof HTMLElement) {
+            event.currentTarget.focus({ preventScroll: true });
+          }
+        }}
+        className="gap-0 p-0 sm:max-h-[90dvh] sm:max-w-5xl"
       >
         <CatalogActionDialogSummary
           result={result}
@@ -485,80 +513,85 @@ export function RequestMediaDialog({
           mode="request"
         />
 
-        <div className="space-y-6 p-5 sm:p-7">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="space-y-1 sm:col-span-2">
-              <span className="block text-xs font-medium text-card-foreground">
-                {t("search.addConfigLibrary")}
-              </span>
-              <Select
-                value={selectedLibrary?.id || ""}
-                onValueChange={(id) => {
-                  setLibraryId(id);
-                  setMonitorType(
-                    defaultMonitorTypeForFacet(
-                      facet,
-                      requestableLibraries.find((l) => l.id === id)
-                        ?.defaultMonitorType,
-                    ),
-                  );
-                  setMonitorSelection(EMPTY_MONITOR_SELECTION);
-                }}
-                disabled={isSubmitting || requestableLibraries.length <= 1}
-              >
-                <SelectTrigger
-                  id="request-media-library"
-                  className="h-12 w-full"
+        <div className="space-y-6 p-4 sm:p-7">
+          {ownRequestState ? <OwnRequestBadge state={ownRequestState} /> : null}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {showLibrary ? (
+              <label className="space-y-1 sm:col-span-2">
+                <span className="block text-xs font-medium text-card-foreground">
+                  {t("search.addConfigLibrary")}
+                </span>
+                <Select
+                  value={selectedLibrary?.id || ""}
+                  onValueChange={(id) => {
+                    setLibraryId(id);
+                    setMonitorType(
+                      defaultMonitorTypeForFacet(
+                        facet,
+                        requestableLibraries.find((l) => l.id === id)
+                          ?.defaultMonitorType,
+                      ),
+                    );
+                    setMonitorSelection(EMPTY_MONITOR_SELECTION);
+                  }}
+                  disabled={isSubmitting || requestableLibraries.length <= 1}
                 >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {requestableLibraries.map((library) => (
-                    <SelectItem
-                      id={selectorId(
-                        "request-media-library-option",
-                        library.id,
-                      )}
-                      key={library.id}
-                      value={library.id}
-                    >
-                      {library.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </label>
+                  <SelectTrigger
+                    id="request-media-library"
+                    className="h-12 w-full"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {requestableLibraries.map((library) => (
+                      <SelectItem
+                        id={selectorId(
+                          "request-media-library-option",
+                          library.id,
+                        )}
+                        key={library.id}
+                        value={library.id}
+                      >
+                        {library.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </label>
+            ) : null}
 
-            <label className="space-y-1">
-              <span className="block text-xs font-medium text-card-foreground">
-                {t("requests.requestedQualityProfile")}
-              </span>
-              <Select
-                value={qualityProfileId}
-                onValueChange={setQualityProfileId}
-                disabled={isSubmitting || requestProfileOptions.length <= 1}
-              >
-                <SelectTrigger
-                  id="request-media-quality-profile"
-                  className="h-12 w-full"
+            {showQualityProfile ? (
+              <label className="space-y-1">
+                <span className="block text-xs font-medium text-card-foreground">
+                  {t("requests.requestedQualityProfile")}
+                </span>
+                <Select
+                  value={qualityProfileId}
+                  onValueChange={setQualityProfileId}
+                  disabled={isSubmitting || requestProfileOptions.length <= 1}
                 >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {requestProfileOptions.map((profile) => (
-                    <SelectItem
-                      id={mediaRequestProfileOptionId("request", profile.id)}
-                      key={profile.id}
-                      value={profile.id}
-                    >
-                      {profile.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </label>
+                  <SelectTrigger
+                    id="request-media-quality-profile"
+                    className="h-12 w-full"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {requestProfileOptions.map((profile) => (
+                      <SelectItem
+                        id={mediaRequestProfileOptionId("request", profile.id)}
+                        key={profile.id}
+                        value={profile.id}
+                      >
+                        {profile.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </label>
+            ) : null}
 
-            {canRequestMonitorType ? (
+            {showMonitorType ? (
               <label className="space-y-1">
                 <span className="block text-xs font-medium text-card-foreground">
                   {t("requests.requestedMonitorType")}
@@ -598,77 +631,12 @@ export function RequestMediaDialog({
               </label>
             ) : null}
 
-            <div className="space-y-1">
-              <span className="flex items-center gap-1 text-xs font-medium text-card-foreground">
-                <label htmlFor={REQUEST_MEDIA_LEASE_ID}>
-                  {t("search.keepFor")}
-                </label>
-                <InfoHelp
-                  text={t("search.keepForHelp")}
-                  ariaLabel={t("search.keepFor")}
-                />
-              </span>
-              <Select
-                value={leaseChoice}
-                onValueChange={(value) => setLeaseChoice(value as LeaseChoice)}
-                disabled={isSubmitting}
-              >
-                <SelectTrigger
-                  id={REQUEST_MEDIA_LEASE_ID}
-                  className="h-12 w-full"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem
-                    id={requestMediaLeaseOptionId("forever")}
-                    value="forever"
-                  >
-                    {t("search.keepForForever")}
-                  </SelectItem>
-                  {REQUEST_LEASE_DAY_CHOICES.map((days) => (
-                    <SelectItem
-                      id={requestMediaLeaseOptionId(String(days))}
-                      key={days}
-                      value={String(days)}
-                    >
-                      {t("search.keepForDays", { count: days })}
-                    </SelectItem>
-                  ))}
-                  <SelectItem
-                    id={requestMediaLeaseOptionId("custom")}
-                    value="custom"
-                  >
-                    {t("search.keepForCustom")}
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {leaseChoice === "custom" ? (
-              <label className="space-y-1">
-                <span className="block text-xs font-medium text-card-foreground">
-                  {t("search.keepForCustomLabel")}
-                </span>
-                <Input
-                  id={REQUEST_MEDIA_LEASE_DAYS_ID}
-                  {...integerInputProps}
-                  min={REQUEST_LEASE_DAYS_MIN}
-                  max={REQUEST_LEASE_DAYS_MAX}
-                  className="h-12"
-                  value={customLeaseDays}
-                  disabled={isSubmitting}
-                  onChange={(event) =>
-                    setCustomLeaseDays(
-                      Number(sanitizeDigits(event.target.value)) || 0,
-                    )
-                  }
-                  onBlur={() =>
-                    setCustomLeaseDays((days) => clampRequestLeaseDays(days))
-                  }
-                />
-              </label>
-            ) : null}
+            <RequestLeaseFields
+              idPrefix="request-media"
+              value={lease}
+              onChange={setLease}
+              disabled={isSubmitting}
+            />
 
             <CatalogAudioLanguageFields
               idPrefix="request-media"
@@ -684,7 +652,10 @@ export function RequestMediaDialog({
             />
           </div>
 
-          <RequestPreflightBanner preflight={preflight} />
+          <RequestPreflightBanner
+            preflight={preflight}
+            requestOnly={requestOnly}
+          />
 
           {advancedSelected ? (
             <MonitorSelectionPicker
@@ -713,6 +684,7 @@ export function RequestMediaDialog({
             <Button
               id="request-media-submit"
               type="button"
+              variant={wouldBeDeclined ? "outline" : "default"}
               onClick={() => void handleSubmit()}
               disabled={
                 isSubmitting ||
@@ -721,7 +693,11 @@ export function RequestMediaDialog({
                 (canRequestMonitorType && !monitorType) ||
                 advancedBlocksSubmit
               }
-              className="h-12 gap-2 bg-primary px-8 text-primary-foreground hover:bg-primary/90"
+              className={cn(
+                "h-12 gap-2 px-8",
+                !wouldBeDeclined &&
+                  "bg-primary text-primary-foreground hover:bg-primary/90",
+              )}
             >
               {isSubmitting ? (
                 <LoadingMark className="h-4 w-4" />

@@ -1,4 +1,5 @@
 use crate::disk::{Access, Disk, IfPresent, Parents, Replace};
+use crate::reason_codes::CarriedReason;
 use crate::{
     AppError, AppResult, BackupBundleInspectSummary, RESTORE_WORK_BUDGET, RestoreDeadline,
     restore_refusal,
@@ -72,12 +73,18 @@ pub struct RestoreJobStatus {
 }
 
 impl RestoreJobStatus {
+    /// The restore's own reason, when the record names one. A reason another
+    /// area raised, or a newer build stored, is `None`.
+    pub fn refusal(&self) -> Option<restore_refusal::RestoreRefusal> {
+        restore_refusal::RestoreRefusal::parse(self.reason.as_deref()?)
+    }
+
     /// An Apply whose restart launcher failed after its stage was marked
     /// ready. The stage is still on disk, so a restart can promote it.
     pub fn restart_failed(&self) -> bool {
         self.kind == RestoreJobKind::Apply
             && self.phase == RestoreJobPhase::Failed
-            && self.reason.as_deref() == Some(restore_refusal::RESTORE_RESTART_FAILED)
+            && self.refusal() == Some(restore_refusal::RestoreRefusal::RestartFailed)
     }
 
     /// Whether the next boot may promote a ready stage for this record.
@@ -92,7 +99,13 @@ fn holds_application(status: &RestoreJobStatus) -> bool {
     status.kind == RestoreJobKind::Apply
         && (status.phase.active()
             || (status.phase == RestoreJobPhase::Failed
-                && status.reason.as_deref() == Some(restore_refusal::RESTORE_RECOVERY_REQUIRED)))
+                && status.refusal() == Some(restore_refusal::RestoreRefusal::RecoveryRequired)))
+}
+
+/// Whether a restore failed in a way that needs recovery before another try.
+fn needs_recovery(error: &AppError) -> bool {
+    restore_refusal::RestoreRefusal::of_validation(error)
+        == Some(restore_refusal::RestoreRefusal::RecoveryRequired)
 }
 
 type RestartHook = Arc<dyn Fn() + Send + Sync>;
@@ -144,7 +157,11 @@ impl RestoreCoordinator {
             let path = data_dir.join(RESTORE_JOB_FILENAME);
             if status.phase.active() && status.phase != RestoreJobPhase::Restarting {
                 status.phase = RestoreJobPhase::Interrupted;
-                status.reason = Some(restore_refusal::RESTORE_INTERRUPTED.to_owned());
+                status.reason = Some(
+                    restore_refusal::RestoreRefusal::Interrupted
+                        .code()
+                        .to_owned(),
+                );
                 persist_status(&path, &status)?;
             } else if status.phase == RestoreJobPhase::Restarting
                 && status.pid != Some(std::process::id())
@@ -272,7 +289,7 @@ impl RestoreCoordinator {
                 matches!(
                     status.phase,
                     RestoreJobPhase::Failed | RestoreJobPhase::Interrupted
-                ) && status.reason.as_deref() != Some(restore_refusal::RESTORE_RECOVERY_REQUIRED)
+                ) && status.refusal() != Some(restore_refusal::RestoreRefusal::RecoveryRequired)
             })
     }
 
@@ -393,7 +410,7 @@ impl RestoreCoordinator {
     }
     pub fn lifecycle_error() -> AppError {
         AppError::validation_refused(
-            restore_refusal::RESTORE_MAINTENANCE_ACTIVE,
+            restore_refusal::RestoreRefusal::MaintenanceActive,
             "The application is unavailable while restore or recovery is in progress",
         )
     }
@@ -411,10 +428,10 @@ impl RestoreCoordinator {
                 return Err(Self::lifecycle_error());
             }
             if state.as_ref().is_some_and(|status| {
-                status.reason.as_deref() == Some(restore_refusal::RESTORE_RECOVERY_REQUIRED)
+                status.refusal() == Some(restore_refusal::RestoreRefusal::RecoveryRequired)
             }) {
                 return Err(AppError::validation_refused(
-                    restore_refusal::RESTORE_RECOVERY_REQUIRED,
+                    restore_refusal::RestoreRefusal::RecoveryRequired,
                     "Recovery must be completed before another restore can start",
                 ));
             }
@@ -489,18 +506,18 @@ impl RestoreCoordinator {
         &self,
         id: &str,
         phase: RestoreJobPhase,
-        reason: Option<&str>,
+        reason: Option<CarriedReason>,
     ) -> AppResult<()> {
         {
             let mut state = self.state.lock().expect("restore status lock");
             let current = state.as_mut().filter(|s| s.id == id).ok_or_else(|| {
                 AppError::validation_refused(
-                    restore_refusal::RESTORE_ATTEMPT_NOT_FOUND,
+                    restore_refusal::RestoreRefusal::AttemptNotFound,
                     "Restore attempt does not exist",
                 )
             })?;
             current.phase = phase;
-            current.reason = reason.map(str::to_owned);
+            current.reason = reason.map(|reason| reason.code().to_owned());
             if let Some(deadline) = self
                 .deadline
                 .lock()
@@ -549,7 +566,7 @@ impl RestoreCoordinator {
             && let Err(error) = self.transition(
                 &status.id,
                 RestoreJobPhase::Failed,
-                Some(restore_refusal::RESTORE_RECOVERY_REQUIRED),
+                Some(restore_refusal::RestoreRefusal::RecoveryRequired.into()),
             )
         {
             tracing::error!(%error, "could not persist restore recovery status");
@@ -563,28 +580,24 @@ impl RestoreCoordinator {
     pub fn fail(&self, id: &str, deadline: &RestoreDeadline, error: AppError) {
         tracing::error!(attempt_id = id, error = %error, "restore worker failed");
         let shutting_down = self.shutting_down.load(Ordering::Acquire);
-        let reason =
-            if error.validation_reason() == Some(restore_refusal::RESTORE_RECOVERY_REQUIRED) {
-                restore_refusal::RESTORE_RECOVERY_REQUIRED
-            } else if shutting_down {
-                restore_refusal::RESTORE_INTERRUPTED
-            } else if deadline.check().is_err() {
-                restore_refusal::RESTORE_DEADLINE_EXCEEDED
-            } else {
-                error
-                    .validation_reason()
-                    .unwrap_or(restore_refusal::RESTORE_INTERRUPTED)
-            };
+        let recovery_required = needs_recovery(&error);
+        let reason: CarriedReason = if recovery_required {
+            restore_refusal::RestoreRefusal::RecoveryRequired.into()
+        } else if shutting_down {
+            restore_refusal::RestoreRefusal::Interrupted.into()
+        } else if deadline.check().is_err() {
+            restore_refusal::RestoreRefusal::DeadlineExceeded.into()
+        } else {
+            CarriedReason::of_validation(&error)
+                .unwrap_or(restore_refusal::RestoreRefusal::Interrupted.into())
+        };
         let apply = self
             .snapshot()
             .is_some_and(|status| status.id == id && status.kind == RestoreJobKind::Apply);
         if let Err(error) = self.transition(id, RestoreJobPhase::Failed, Some(reason)) {
             tracing::error!(attempt_id = id, error = %error, "could not persist failed restore status");
         }
-        if apply
-            && reason != restore_refusal::RESTORE_RECOVERY_REQUIRED
-            && self.shutdown_workers.is_cancelled()
-        {
+        if apply && !recovery_required && self.shutdown_workers.is_cancelled() {
             self.restart_after_tracked_work();
         }
     }
@@ -629,9 +642,13 @@ impl RestoreCoordinator {
         tokio::select! {
             biased;
             _ = deadline.expired() => {
-                let transition = self.transition(id, RestoreJobPhase::Cancelling, Some(restore_refusal::RESTORE_DEADLINE_EXCEEDED));
+                let transition = self.transition(
+                    id,
+                    RestoreJobPhase::Cancelling,
+                    Some(restore_refusal::RestoreRefusal::DeadlineExceeded.into()),
+                );
                 if let Err(error) = work.await
-                    && error.validation_reason() == Some(restore_refusal::RESTORE_RECOVERY_REQUIRED) {
+                    && needs_recovery(&error) {
                     return Err(error);
                 }
                 transition?;
@@ -639,6 +656,15 @@ impl RestoreCoordinator {
             },
             result = &mut work => result,
         }
+    }
+
+    /// Wait for every tracked task, and the tasks those start, to finish on
+    /// their own. Unlike [`Self::drain`], nothing is asked to stop.
+    #[cfg(test)]
+    pub(crate) async fn tracked_work_finished(&self) {
+        self.workers.close();
+        self.workers.wait().await;
+        self.workers.reopen();
     }
 
     /// Stop admission and wait for tracked work, bounded by the restore
@@ -667,7 +693,7 @@ impl RestoreCoordinator {
         }
         if self.worker_failed.load(Ordering::Acquire) {
             return Err(AppError::validation_refused(
-                restore_refusal::RESTORE_INTERRUPTED,
+                restore_refusal::RestoreRefusal::Interrupted,
                 "A background worker failed while draining; restore cannot safely proceed",
             ));
         }
@@ -682,7 +708,7 @@ pub fn read_restore_job(data_dir: &Path) -> AppResult<Option<RestoreJobStatus>> 
         .if_present()
         .map_err(|e| AppError::Repository(format!("could not read restore status: {e}")))?;
     bytes
-        .map(|bytes| serde_json::from_slice(&bytes))
+        .map(|bytes| scryer_codec::json::from_slice(&bytes))
         .transpose()
         .map_err(|e| AppError::Repository(format!("invalid restore status record: {e}")))
 }
@@ -695,7 +721,7 @@ fn persist_status(path: &Path, status: &RestoreJobStatus) -> AppResult<()> {
     #[cfg(windows)]
     protect_restore_record(file.path())
         .map_err(|e| AppError::Repository(format!("could not protect restore status: {e}")))?;
-    serde_json::to_writer(&mut file, status)
+    scryer_codec::json::to_writer(&mut file, status)
         .map_err(|e| AppError::Repository(format!("could not encode restore status: {e}")))?;
     file.flush()
         .map_err(|e| AppError::Repository(format!("could not flush restore status: {e}")))?;
@@ -788,9 +814,17 @@ fn protect_restore_record(path: &Path) -> std::io::Result<()> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod tests {
     use super::*;
+
+    crate::reason_codes! {
+        /// A reason another crate defines.
+        enum FixtureReason {
+            /// The backup's password is wrong.
+            PasswordInvalid => "BACKUP_PASSWORD_INVALID",
+        }
+    }
 
     #[tokio::test]
     async fn background_restore_refuses_after_child_task_panic() {
@@ -812,7 +846,7 @@ mod tests {
         .unwrap_err();
         assert_eq!(
             error.validation_reason(),
-            Some(restore_refusal::RESTORE_INTERRUPTED)
+            Some(restore_refusal::RestoreRefusal::Interrupted.code())
         );
     }
 
@@ -891,7 +925,7 @@ mod tests {
                 .unwrap()
                 .reason
                 .as_deref(),
-            Some(restore_refusal::RESTORE_RECOVERY_REQUIRED)
+            Some(restore_refusal::RestoreRefusal::RecoveryRequired.code())
         );
     }
 
@@ -934,7 +968,7 @@ mod tests {
                 .unwrap()
                 .unwrap_err()
                 .validation_reason(),
-            Some(restore_refusal::RESTORE_DEADLINE_EXCEEDED)
+            Some(restore_refusal::RestoreRefusal::DeadlineExceeded.code())
         );
         drop(lease);
         coordinator.fail(&status.id, &deadline, RestoreDeadline::expired_error());
@@ -942,7 +976,7 @@ mod tests {
         assert_eq!(failed.phase, RestoreJobPhase::Failed);
         assert_eq!(
             failed.reason.as_deref(),
-            Some(restore_refusal::RESTORE_DEADLINE_EXCEEDED)
+            Some(restore_refusal::RestoreRefusal::DeadlineExceeded.code())
         );
         // Nothing was promoted, so the application is released at once.
         assert!(!coordinator.blocks_application());
@@ -1025,7 +1059,7 @@ mod tests {
         assert_eq!(status.phase, RestoreJobPhase::Failed);
         assert_eq!(
             status.reason.as_deref(),
-            Some(restore_refusal::RESTORE_INTERRUPTED)
+            Some(restore_refusal::RestoreRefusal::Interrupted.code())
         );
         assert!(!restarted.load(Ordering::Acquire));
     }
@@ -1089,7 +1123,7 @@ mod tests {
         release.send(()).unwrap();
         assert_eq!(
             supervised.await.unwrap_err().validation_reason(),
-            Some(restore_refusal::RESTORE_DEADLINE_EXCEEDED)
+            Some(restore_refusal::RestoreRefusal::DeadlineExceeded.code())
         );
     }
 
@@ -1172,7 +1206,7 @@ mod tests {
         coordinator.fail(
             &job.id,
             &RestoreDeadline::new(),
-            AppError::validation_refused("BACKUP_PASSWORD_INVALID", "wrong password"),
+            AppError::validation_refused(FixtureReason::PasswordInvalid, "wrong password"),
         );
         assert!(!coordinator.blocks_application());
         let recovered = RestoreCoordinator::recover(directory.path()).unwrap();
@@ -1197,7 +1231,7 @@ mod tests {
             .transition(
                 &apply.id,
                 RestoreJobPhase::Failed,
-                Some(restore_refusal::RESTORE_RECOVERY_REQUIRED),
+                Some(restore_refusal::RestoreRefusal::RecoveryRequired.into()),
             )
             .unwrap();
         assert!(coordinator.blocks_application());
@@ -1222,7 +1256,7 @@ mod tests {
             .transition(
                 &job.id,
                 RestoreJobPhase::Failed,
-                Some(restore_refusal::RESTORE_RESTART_FAILED),
+                Some(restore_refusal::RestoreRefusal::RestartFailed.into()),
             )
             .unwrap();
         let recovered = RestoreCoordinator::recover(directory.path()).unwrap();
@@ -1234,7 +1268,7 @@ mod tests {
         assert_eq!(unchanged.phase, RestoreJobPhase::Failed);
         assert_eq!(
             unchanged.reason.as_deref(),
-            Some(restore_refusal::RESTORE_RESTART_FAILED)
+            Some(restore_refusal::RestoreRefusal::RestartFailed.code())
         );
         // Promoted: the record commits like a Restarting one.
         recovered.commit_promoted_restore(true).unwrap();

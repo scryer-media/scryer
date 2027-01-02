@@ -24,7 +24,7 @@ impl AppUseCase {
             .contains(&protocol)
         {
             return Err(AppError::unauthorized_reason(
-                reasons::PROTOCOL_FORBIDDEN,
+                crate::IndexerClientReason::ProtocolForbidden,
                 "This protocol is not enabled for the indexer client",
             ));
         }
@@ -35,7 +35,7 @@ impl AppUseCase {
             .available()
             .ok_or_else(|| {
                 AppError::temporary_unavailable_reason(
-                    reasons::UNAVAILABLE,
+                    crate::IndexerClientReason::Unavailable,
                     "Indexer providers are unavailable",
                     None,
                 )
@@ -175,6 +175,9 @@ fn merge_source(
         .map(|cached| &cached.categories)
         .filter(|model| !model.categories.is_empty())
         .or(declared.category_model.as_ref());
+    // A source without a category model advertises no categories: a
+    // Cardigann definition's category mappings stay inside the plugin, so the
+    // host cannot tell which standard ids that indexer answers.
     for category in model.into_iter().flat_map(|model| &model.categories) {
         if category.value_kind != IndexerCategoryValueKind::Numeric {
             continue;
@@ -205,7 +208,7 @@ fn numeric_id(value: &str) -> Option<u32> {
         .flatten()
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
 
@@ -249,6 +252,26 @@ mod tests {
             (caps.limits_default, caps.limits_max),
             (Some(100), Some(100))
         );
+    }
+
+    #[test]
+    fn a_category_filter_source_without_a_model_advertises_no_categories() {
+        let declared = IndexerProviderCapabilities {
+            query_param: Some("query".into()),
+            search_inputs: vec![scryer_domain::IndexerSearchInputCapability::Category],
+            ..Default::default()
+        };
+        let mut categories = BTreeMap::new();
+        merge_source(
+            &mut empty_caps(),
+            &mut categories,
+            &declared,
+            None,
+            Some(&["3000".into()]),
+        );
+        assert!(categories.is_empty());
+        merge_source(&mut empty_caps(), &mut categories, &declared, None, None);
+        assert!(categories.is_empty());
     }
 
     #[test]

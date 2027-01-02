@@ -6,7 +6,7 @@ import {
   Pause,
   Play,
   SplitSquareHorizontal,
-  X,
+  XCircle,
 } from "lucide-react";
 import * as React from "react";
 import { useClient } from "urql";
@@ -52,14 +52,15 @@ import {
 } from "@/lib/utils/transcode-profile-form";
 import {
   clampFraction,
+  comparisonAfterPoll,
   fetchTranscodeComparisonFile,
   fileNameOf,
   parseStartSeconds,
   type TranscodeComparisonHalf,
 } from "@/lib/utils/transcode-compare";
 import {
-  TRANSCODE_REFUSAL_KEYS,
   transcodeErrorMessage,
+  transcodeRefusalReasonMessage,
 } from "@/lib/utils/transcode-error-message";
 import { useTranscodeTestMachines } from "./transcode-expert-command";
 
@@ -148,10 +149,9 @@ export function TranscodeCompareDialog({
     // A failed read is retried; only an answer says the comparison ended.
     if (error) throw error;
     const found = data?.transcodeComparison ?? null;
-    setComparison((last) =>
-      // Only the comparison this dialog started is shown.
-      last && found && found.id === last.id ? found : last,
-    );
+    // Only the comparison this dialog started is shown, and a running one
+    // the answer no longer holds is gone.
+    setComparison((last) => comparisonAfterPoll(last, found));
     return found?.state === "RUNNING";
   }, [client]);
   const poller = useBackoffPoller(POLL_DELAYS_MS, read);
@@ -251,7 +251,7 @@ export function TranscodeCompareDialog({
         <p id={field("caveat")} className="text-sm text-muted-foreground">
           {t("transcoding.compare.caveat")}
         </p>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="min-w-0 space-y-1.5 lg:col-span-2">
             <Label>{t("transcoding.compare.titleField")}</Label>
             <TitleAutocompletePicker
@@ -356,7 +356,7 @@ export function TranscodeCompareDialog({
               </Select>
             )}
           </div>
-          <div className="flex items-end gap-2 lg:col-span-2">
+          <div className="flex flex-wrap items-end gap-2 lg:col-span-2">
             <Button
               id={field("run")}
               type="button"
@@ -373,7 +373,7 @@ export function TranscodeCompareDialog({
                 variant="outline"
                 onClick={() => void cancel()}
               >
-                <X className="h-4 w-4" />
+                <XCircle className="h-4 w-4" />
                 {t("label.cancel")}
               </Button>
             ) : null}
@@ -437,9 +437,7 @@ function ComparisonFailure({
   const t = useTranslate();
   const reason = comparison.reason;
   const message =
-    reason && Object.hasOwn(TRANSCODE_REFUSAL_KEYS, reason)
-      ? t(TRANSCODE_REFUSAL_KEYS[reason])
-      : t("transcoding.compare.failed");
+    transcodeRefusalReasonMessage(reason, t) ?? t("transcoding.compare.failed");
   return (
     <div className="space-y-2">
       <p className="inline-flex items-center gap-2 text-sm text-destructive">
@@ -525,6 +523,11 @@ function ComparisonPlayers({
   const [layout, setLayout] = React.useState<Layout>("side");
   const [divider, setDivider] = React.useState(0.5);
   const [playing, setPlaying] = React.useState(false);
+  // Whether the pair is playing, for a player that loads after Play.
+  const playingNow = React.useRef(false);
+  React.useEffect(() => {
+    playingNow.current = playing;
+  }, [playing]);
   const [time, setTime] = React.useState(0);
   // Where both players stand, for a player the layout mounts afresh.
   const position = React.useRef(0);
@@ -637,6 +640,10 @@ function ComparisonPlayers({
         onError={() => markUnplayable(which)}
         onLoadedMetadata={(event) => {
           event.currentTarget.currentTime = position.current;
+          // A player that loads while the other plays joins it.
+          if (playingNow.current) {
+            void event.currentTarget.play().catch(() => undefined);
+          }
           if (
             which === "source" &&
             Number.isFinite(event.currentTarget.duration)
@@ -756,7 +763,7 @@ function ComparisonPlayers({
           style={
             // The picture is as wide as the screen's height allows.
             fullScreen
-              ? { maxWidth: "calc((100vh - 7rem) * 16 / 9)" }
+              ? { maxWidth: "calc((100dvh - 7rem) * 16 / 9)" }
               : undefined
           }
         >

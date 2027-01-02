@@ -41,20 +41,6 @@ pub(crate) enum ManualImportSourceResolution {
         message: String,
     },
 }
-fn is_post_processing_reason(reason: Option<&str>) -> bool {
-    let Some(reason) = reason else {
-        return false;
-    };
-    let normalized = reason.trim().to_ascii_uppercase();
-    normalized.contains("PP_QUEUED")
-        || normalized.contains("POSTPROCESSING")
-        || normalized.contains("UNPACKING")
-        || normalized.contains("REPAIRING")
-        || normalized.contains("VERIFYING")
-        || normalized.contains("RENAMING")
-        || normalized.contains("MOVING")
-        || normalized.contains("EXECUTING_SCRIPT")
-}
 fn normalize_routing_categories(categories: Vec<String>) -> Vec<String> {
     let mut seen = HashSet::new();
     let mut normalized = Vec::new();
@@ -323,6 +309,8 @@ pub struct ImportRecordResultOverlay {
     /// For a `MEDIA_PROBE_CONTAINER_TRUNCATED` hold, the container's declared
     /// extent against the file's length.
     pub declared_extent: Option<scryer_media_types::DeclaredExtent>,
+    /// Why the import could not read its source, when that is what failed.
+    pub source_fault: Option<scryer_domain::ImportSourceFault>,
     pub decision: Option<scryer_domain::ImportDecision>,
     pub skip_reason: Option<scryer_domain::ImportSkipReason>,
     pub title_id: Option<String>,
@@ -365,9 +353,9 @@ pub(crate) fn known_import_reason_code(code: Option<&str>) -> Option<String> {
         .iter()
         .chain(crate::error_reasons::archive_extraction::ALL)
         .chain(&[
-            crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED,
+            crate::MediaReason::ProbeContainerTruncated.code(),
             // A disc pick that names a title the disc does not have.
-            crate::error_reasons::media::REQUESTED_DISC_TITLE_DOES_NOT_EXIST,
+            crate::error_reasons::disc::DiscImportReason::RequestedTitleMissing.code(),
         ])
         .copied()
         .find(|known| *known == code)
@@ -382,7 +370,7 @@ pub fn import_record_result_overlay(record: &ImportRecord) -> ImportRecordResult
     // A manual import's disc title is placed, or judged, by the canonical
     // movie import, which records its own result on the manual record.
     if record.import_type == ImportType::ManualImport
-        && let Ok(result) = serde_json::from_str::<crate::ManualImportExecutionResult>(result_json)
+        && let Ok(result) = scryer_codec::json::from_str::<crate::ManualImportExecutionResult>(result_json)
     {
         // The top-level message is the summary; when the executor recorded the
         // reason only on the mapping that failed, that is still the reason the
@@ -420,6 +408,7 @@ pub fn import_record_result_overlay(record: &ImportRecord) -> ImportRecordResult
             error_code,
             error_message,
             reason_code,
+            source_fault: first_failure.and_then(|file| file.source_fault),
             declared_extent,
             decision: None,
             skip_reason: None,
@@ -430,13 +419,13 @@ pub fn import_record_result_overlay(record: &ImportRecord) -> ImportRecordResult
         };
     }
 
-    let Ok(result) = serde_json::from_str::<scryer_domain::ImportResult>(result_json) else {
+    let Ok(result) = scryer_codec::json::from_str::<scryer_domain::ImportResult>(result_json) else {
         return ImportRecordResultOverlay::default();
     };
     let reason_code = known_import_reason_code(result.reason_code.as_deref());
-    let already_imported_note = reason_code.as_deref()
-        == Some(crate::error_reasons::import::INCUMBENT_PLACED_BY_THIS_DOWNLOAD)
-        && serde_json::from_str::<serde_json::Value>(&record.payload_json)
+    let already_imported_note = reason_code.as_deref().and_then(crate::ImportReason::parse)
+        == Some(crate::ImportReason::IncumbentPlacedByThisDownload)
+        && scryer_codec::json::from_str::<serde_json::Value>(&record.payload_json)
             .is_ok_and(|payload| payload[crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY] == true);
     ImportRecordResultOverlay {
         already_imported_note,
@@ -444,6 +433,7 @@ pub fn import_record_result_overlay(record: &ImportRecord) -> ImportRecordResult
         error_message: non_empty(result.error_message),
         reason_code,
         declared_extent: result.declared_extent,
+        source_fault: result.source_fault,
         decision: Some(result.decision),
         skip_reason: result.skip_reason,
         title_id: non_empty(result.title_id),
@@ -464,9 +454,14 @@ fn apply_import_record_to_queue_item(item: &mut DownloadQueueItem, record: &Impo
     if let Some(error_message) = error_message {
         item.attention_reason = Some(error_message);
         item.attention_reason_code = overlay.reason_code.or_else(|| {
-            error_code.map(|code| format!("IMPORT_{}", code.as_str().to_ascii_uppercase()))
+            crate::import::attention_code::import_result_attention_code(
+                error_code,
+                overlay.skip_reason.as_ref(),
+            )
+            .map(|code| code.as_str().to_string())
         });
         item.attention_declared_extent = overlay.declared_extent;
+        item.attention_source_fault = overlay.source_fault;
     }
 }
 fn apply_delete_command_to_queue_item(
@@ -479,6 +474,7 @@ fn apply_delete_command_to_queue_item(
         item.attention_reason = Some(error_text.clone());
         item.attention_reason_code = None;
         item.attention_declared_extent = None;
+        item.attention_source_fault = None;
     }
 }
 fn queue_item_import_state_eligible(item: &DownloadQueueItem) -> bool {
@@ -925,7 +921,7 @@ async fn find_submission_for_queue_item_by_download_id(
             Err(error) => {
                 tracing::warn!(
                     error = %error,
-                    reason_code = crate::error_reasons::download_origin::LOOKUP_FAILED,
+                    reason_code = crate::DownloadOriginReason::LookupFailed.code(),
                     client_id = %client_id,
                     client_type = %client_type,
                     "failed to load download submission by download id for queue enrichment"
@@ -1244,14 +1240,15 @@ impl AppUseCase {
     }
 }
 fn password_retry_recovery_queue_item(submission: DownloadSubmission) -> DownloadQueueItem {
-    DownloadQueueItem { client_job_protocol: None,
+    let facet = submission.recorded_facet().to_stored();
+    DownloadQueueItem { post_processing_stage: None, client_job_protocol: None, downloaded_bytes: None,
         supports_pause: true,
         supports_resume: true,
         id: submission.download_id.to_string(),
         title_id: Some(submission.title_id.clone()),
         episode_id: None,
         title_name: submission.source_title.unwrap_or(submission.title_id),
-        facet: Some(submission.facet),
+        facet,
         category: None,
         client_id: submission.download_client_id.unwrap_or_default(),
         client_name: String::new(),
@@ -1291,6 +1288,7 @@ fn password_retry_recovery_queue_item(submission: DownloadSubmission) -> Downloa
         tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
+        attention_source_fault: None,
     }
 }
 
@@ -1660,7 +1658,7 @@ impl AppUseCase {
         let target_download_client_item_id = download_client_item_id.trim();
         if target_download_client_item_id.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::DOWNLOAD_CLIENT_ITEM_ID_REQUIRED,
+                crate::IntegrationReason::DownloadClientItemIdRequired,
                 "download client item id is required".to_string(),
             ));
         }
@@ -1712,7 +1710,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -1764,7 +1762,7 @@ impl AppUseCase {
         }
 
         Err(AppError::validation_refused(
-            crate::error_reasons::integration::DOWNLOAD_NOT_STATE_IMPORTED_HAND_RIGHT_NOW,
+            crate::IntegrationReason::DownloadNotStateImportedHandRightNow,
             "this download is not in a state that can be imported by hand right now".to_string(),
         ))
     }
@@ -1828,7 +1826,7 @@ impl AppUseCase {
         }
 
         Err(AppError::validation_refused(
-            crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_IGNORABLE,
+            crate::IntegrationReason::TrackedDownloadNotIgnorable,
             "only a download whose import is blocked or failed can be ignored".to_string(),
         ))
     }
@@ -1850,7 +1848,7 @@ impl AppUseCase {
         }
 
         Err(AppError::validation_refused(
-            crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY,
+            crate::IntegrationReason::TrackedDownloadNotWaitingForImportRetry,
             "this download's import is not waiting to be retried".to_string(),
         ))
     }
@@ -1934,7 +1932,7 @@ impl AppUseCase {
         let password_failed = record
             .result_json
             .as_deref()
-            .and_then(|json| serde_json::from_str::<scryer_domain::ImportResult>(json).ok())
+            .and_then(|json| scryer_codec::json::from_str::<scryer_domain::ImportResult>(json).ok())
             .is_some_and(|result| {
                 result.skip_reason == Some(scryer_domain::ImportSkipReason::PasswordRequired)
             });
@@ -2197,6 +2195,27 @@ impl AppUseCase {
         Ok(())
     }
 }
+/// The grab recorded for the download that owns a client job, or, when no grab
+/// is recorded under that download, the one the job's grabs agree on as the
+/// import reads them.
+async fn submission_owning_client_job(
+    app: &AppUseCase,
+    canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
+    locator: &ClientJobLocator,
+) -> AppResult<Option<DownloadSubmission>> {
+    let submissions = &app.services.workflow.download_submissions;
+    match submissions
+        .find_by_client_item_id_for_download(canonical_download_id, locator)
+        .await?
+    {
+        Some(submission) => Ok(Some(submission)),
+        None => Ok(match crate::download_identity::ClientJobGrab::by_client_job(app, locator).await? {
+            crate::download_identity::ClientJobGrab::Grab(submission) => Some(*submission),
+            crate::download_identity::ClientJobGrab::Unrecorded | crate::download_identity::ClientJobGrab::Ambiguous(_) => None,
+        }),
+    }
+}
+
 impl AppUseCase {
     pub async fn find_download_queue_scope(
         &self,
@@ -2207,16 +2226,12 @@ impl AppUseCase {
     ) -> AppResult<Option<SubmissionScope>> {
         self.require_privileged_queue_library_ids(actor).await?;
 
-        let submission = self
-            .services
-            .workflow
-            .download_submissions
-            .find_by_client_item_id(&ClientJobLocator::new(
-                client_id,
-                client_type,
-                download_client_item_id,
-            ))
-            .await?;
+        let submission = submission_owning_client_job(
+            self,
+            None,
+            &ClientJobLocator::new(client_id, client_type, download_client_item_id),
+        )
+        .await?;
         if let Some(submission) = submission.as_ref() {
             if matches!(submission.scope, SubmissionScope::Orphan) {
                 return Ok(Some(SubmissionScope::Orphan));
@@ -2330,6 +2345,8 @@ fn merge_download_queue_item(existing: &mut DownloadQueueItem, incoming: Downloa
         existing.attention_reason = incoming.attention_reason.clone();
         existing.attention_reason_code = incoming.attention_reason_code.clone();
         existing.attention_declared_extent = incoming.attention_declared_extent;
+        existing.attention_source_fault = incoming.attention_source_fault;
+        existing.post_processing_stage = incoming.post_processing_stage;
     }
     if incoming.import_status.is_some() {
         existing.import_status = incoming.import_status;
@@ -2375,13 +2392,13 @@ fn is_history_download_state(state: &DownloadQueueState) -> bool {
     )
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod queue_query_unit_tests {
     use super::*;
     use crate::{DownloadSubmission, DownloadSubmissionPurpose, SubmissionScope};
 
     fn queue_item() -> DownloadQueueItem {
-        DownloadQueueItem { client_job_protocol: None,
+        DownloadQueueItem { post_processing_stage: None, client_job_protocol: None, downloaded_bytes: None,
             supports_pause: true,
             supports_resume: true,
             id: "item-1".to_string(),
@@ -2425,6 +2442,7 @@ mod queue_query_unit_tests {
             tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
+            attention_source_fault: None,
         }
     }
 

@@ -13,17 +13,18 @@ import {
   ExternalLink,
   FileDown,
   Funnel,
-  RefreshCw,
-  ScanSearch,
   Search,
   SlidersHorizontal,
   X,
+  Eraser,
+  RotateCcw,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { IndexerCategoryPicker } from "@/components/views/media-content/indexer-category-picker";
 import { Checkbox, CheckboxField } from "@/components/ui/checkbox";
 import { IconButton } from "@/components/ui/icon-button";
+import { useItemMenu, type ItemMenuEntry } from "@/components/ui/item-menu";
 import { Input } from "@/components/ui/input";
 import { MultiSelectDropdown } from "@/components/ui/multi-select-dropdown";
 import { RangeSlider } from "@/components/ui/range-slider";
@@ -39,11 +40,25 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  joinMenuGroups,
+  openMenuEntries,
+  selectMenuEntry,
+} from "@/components/views/series-overview/series-item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import type { InteractiveSearchIndexerProgress } from "@/lib/graphql/release-search";
 import type { Release } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import {
+  STACKED_CELL_CLASS,
+  STACKED_HEADER_CLASS,
+} from "@/lib/utils/panel-styles";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { indexerCapsDiagnostic } from "@/lib/utils/indexer-caps-diagnostic";
 import { indexerSkipReasonText } from "@/lib/utils/indexer-skip-reason";
@@ -128,7 +143,7 @@ export type SettingsIndexerSearchSectionProps = {
   onToggleRow: (release: Release) => void;
   expandedRowKey: string | null;
   onToggleExpanded: (release: Release) => void;
-  /** WP5 owns the grab dialog; this pane only names the releases to grab. */
+  /** The container owns the grab dialog; this pane only names the releases to grab. */
   onGrab: (releases: Release[]) => void;
   /** Hand the raw file(s) to the browser instead of queueing anything (D17). */
   onDownload: (releases: Release[]) => void;
@@ -180,7 +195,12 @@ const RAIL_HEADING_CLASS =
   "mb-1.5 px-2 text-xs font-bold uppercase tracking-[0.05em] text-[var(--scry-muted2)]";
 
 const RESULT_GRID_CLASS =
-  "grid grid-cols-[34px_minmax(0,1fr)_140px_92px_80px_112px_112px] items-center gap-2.5 px-4";
+  "grid grid-cols-[34px_minmax(0,1fr)] items-center gap-2.5 px-4 sm:grid-cols-[34px_minmax(0,1fr)_140px_92px_80px_112px_112px]";
+/** Below `sm` a result's values stack under its title, each beside its name. */
+const RESULT_VALUE_CELL_CLASS = cn(
+  STACKED_CELL_CLASS,
+  "max-sm:col-start-2 max-sm:py-0",
+);
 
 /** At most three badges per row; the rest live in the expanded detail. */
 const MAX_ROW_BADGES = 3;
@@ -189,7 +209,7 @@ function ReleaseBadge({ text, tone }: { text: string; tone: BadgeTone }) {
   return (
     <span
       className={cn(
-        "rounded-[5px] border px-[7px] py-px text-[10.5px] font-semibold",
+        "rounded-[5px] border px-[7px] py-px text-[10.5px] max-sm:text-[11px] font-semibold",
         BADGE_TONE_CLASS[tone],
       )}
     >
@@ -213,7 +233,7 @@ function ProtocolBadge({ release }: { release: Release }) {
   return (
     <span
       className={cn(
-        "shrink-0 rounded-[5px] border px-1.5 py-px text-[9.5px] font-extrabold tracking-[0.04em]",
+        "shrink-0 rounded-[5px] border px-1.5 py-px text-[9.5px] max-sm:text-[11px] font-extrabold tracking-[0.04em]",
         protocol === "usenet"
           ? "border-[rgba(var(--scry-accent-rgb),0.32)] bg-[rgba(var(--scry-accent-rgb),0.14)] text-[var(--scry-accent-text)]"
           : "border-[var(--scry-info-border)] bg-[var(--scry-info-bg)] text-[var(--scry-info-text-soft)]",
@@ -291,7 +311,7 @@ function AdvancedField({
       </label>
       <div
         data-slot="input-group"
-        className="flex h-[38px] items-center gap-2 rounded-[9px] border border-[var(--scry-border2)] bg-well px-3"
+        className="flex h-[38px] pointer-coarse:h-[42px] items-center gap-2 rounded-[9px] border border-[var(--scry-border2)] bg-well px-3"
       >
         <Input
           id={id}
@@ -301,7 +321,7 @@ function AdvancedField({
           {...bounds}
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          className="h-auto w-full border-0 bg-transparent p-0 text-[13px] tabular-nums shadow-none focus-visible:ring-0"
+          className="h-auto pointer-coarse:h-full w-full border-0 bg-transparent p-0 text-[13px] tabular-nums shadow-none focus-visible:ring-0"
         />
         {unitKey ? (
           <span className="shrink-0 text-[11px] text-[var(--scry-faint3)]">
@@ -365,7 +385,7 @@ function QueryCard({
         });
 
   return (
-    <div className="mb-3.5 rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surf)] p-4">
+    <div className="mb-3.5 rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surf)] p-4 max-sm:p-3">
       <div className="flex flex-wrap items-center gap-2.5">
         <div
           data-slot="input-group"
@@ -383,7 +403,7 @@ function QueryCard({
                 onSearch();
               }
             }}
-            className="h-auto w-full border-0 bg-transparent p-0 text-[14.5px] text-[var(--scry-ink2)] shadow-none focus-visible:ring-0"
+            className="h-auto pointer-coarse:h-full w-full border-0 bg-transparent p-0 text-[14.5px] text-[var(--scry-ink2)] shadow-none focus-visible:ring-0"
           />
           {query ? (
             <IconButton
@@ -393,7 +413,7 @@ function QueryCard({
               className="h-[22px] w-[22px] rounded-[6px]"
               onClick={() => onQueryChange("")}
             >
-              <X className="h-3 w-3" />
+              <Eraser className="h-3 w-3" />
             </IconButton>
           ) : null}
         </div>
@@ -415,13 +435,13 @@ function QueryCard({
             onClick={onSearch}
             className="h-[46px] rounded-[11px] border-0 bg-[linear-gradient(135deg,var(--scry-accent),var(--scry-accent2))] px-[22px] text-[13.5px] font-semibold text-primary-foreground hover:opacity-90"
           >
-            <ScanSearch className="h-4 w-4" />
+            <Search className="h-4 w-4" />
             {t("label.search")}
           </Button>
         )}
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-3 flex flex-wrap items-center gap-2 pointer-coarse:gap-y-3">
         <MultiSelectDropdown
           id="indexer-search-scope-indexers"
           size="compact"
@@ -512,32 +532,11 @@ function QueryCard({
                 {t("indexerSearch.savedSearchesEmpty")}
               </p>
             ) : (
-              <ul className="space-y-1">
-                {savedSearchLabels.map((label, index) => (
-                  <li
-                    key={`${index}:${label}`}
-                    className="flex items-center gap-1"
-                  >
-                    <button
-                      id={selectorId("indexer-search-saved-apply", label)}
-                      type="button"
-                      onClick={() => onApplySavedSearch(index)}
-                      className="min-w-0 flex-1 truncate rounded-[7px] px-2 py-1 text-left text-[12.5px] text-[var(--scry-text3)] hover:bg-[var(--scry-hover)]"
-                    >
-                      {label}
-                    </button>
-                    <IconButton
-                      id={selectorId("indexer-search-saved-remove", label)}
-                      label={t("label.remove")}
-                      tone="neutral"
-                      className="h-7 w-7"
-                      onClick={() => onRemoveSavedSearch(index)}
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </IconButton>
-                  </li>
-                ))}
-              </ul>
+              <SavedSearchList
+                labels={savedSearchLabels}
+                onApply={onApplySavedSearch}
+                onRemove={onRemoveSavedSearch}
+              />
             )}
           </PopoverContent>
         </Popover>
@@ -730,9 +729,9 @@ function HealthLine({
           id="indexer-search-retry-failed"
           type="button"
           onClick={onRetryFailed}
-          className="flex items-center gap-1.5 whitespace-nowrap text-[11.5px] font-semibold text-[var(--scry-accent-text)] hover:underline"
+          className="touch-target flex items-center gap-1.5 whitespace-nowrap text-[11.5px] font-semibold text-[var(--scry-accent-text)] hover:underline"
         >
-          <RefreshCw className="h-3 w-3" />
+          <RotateCcw className="h-3 w-3" />
           {t("indexerSearch.health.retryFailed")}
         </button>
       ) : null}
@@ -942,7 +941,7 @@ function ReleaseDetail({ release }: { release: Release }) {
 
   return (
     <div className="border-b border-[var(--scry-border)] bg-[var(--scry-inset)] py-[18px] pl-4 pr-4 md:pl-[52px]">
-      <div className="mb-3 text-[10.5px] font-bold uppercase tracking-[0.06em] text-[var(--scry-faint2)]">
+      <div className="mb-3 text-[10.5px] max-sm:text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--scry-faint2)]">
         {t("indexerSearch.detail.title")}
       </div>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-x-7 gap-y-2">
@@ -977,6 +976,75 @@ function ReleaseDetail({ release }: { release: Release }) {
         </a>
       ) : null}
     </div>
+  );
+}
+
+const savedSearchId = (_label: string, index: number) => String(index);
+
+/** The saved searches, in a popover that holds their menu so it stays open. */
+function SavedSearchList({
+  labels,
+  onApply,
+  onRemove,
+}: {
+  labels: readonly string[];
+  onApply: (index: number) => void;
+  onRemove: (index: number) => void;
+}) {
+  const t = useTranslate();
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: labels,
+    recordId: savedSearchId,
+    contents: (label, index) => ({
+      name: label,
+      entries: joinMenuGroups([
+        openMenuEntries(t, false, () => onApply(index)),
+        [
+          {
+            kind: "action",
+            id: "remove",
+            label: t("label.remove"),
+            icon: X,
+            tone: "danger",
+            onSelect: () => onRemove(index),
+          },
+        ],
+      ]),
+    }),
+  });
+  return (
+    <>
+      <ul className="space-y-1" {...menuGesture}>
+        {labels.map((label, index) => (
+          <li
+            key={`${index}:${label}`}
+            {...recordMenuItem(savedSearchId(label, index))}
+            className={cn("flex items-center gap-1", RECORD_MENU_CLASS)}
+          >
+            <button
+              id={selectorId("indexer-search-saved-apply", label)}
+              type="button"
+              onClick={() => onApply(index)}
+              className="min-w-0 flex-1 truncate rounded-[7px] px-2 py-1 text-left text-[12.5px] text-[var(--scry-text3)] hover:bg-[var(--scry-hover)]"
+            >
+              {label}
+            </button>
+            <IconButton
+              id={selectorId("indexer-search-saved-remove", label)}
+              label={t("label.remove")}
+              tone="neutral"
+              className="h-7 w-7"
+              onClick={() => onRemove(index)}
+            >
+              <X className="h-3.5 w-3.5" />
+            </IconButton>
+          </li>
+        ))}
+      </ul>
+      {itemMenu.element}
+    </>
   );
 }
 
@@ -1018,9 +1086,11 @@ function ReleaseRow({
         role="row"
         id={indexerSearchResultRowId(release)}
         data-ui="indexer-search-row"
+        {...recordMenuItem(indexerSearchRowKey(release))}
         className={cn(
           RESULT_GRID_CLASS,
           "border-b border-l-2 border-b-[var(--scry-line2)] border-l-transparent py-3 hover:bg-[var(--scry-rowHover)]",
+          RECORD_MENU_CLASS,
           selected &&
             "border-l-[var(--scry-accent)] bg-[rgba(var(--scry-accent-rgb),0.07)]",
         )}
@@ -1040,7 +1110,7 @@ function ReleaseRow({
             <button
               type="button"
               onClick={() => onToggleExpanded(release)}
-              className="min-w-0 whitespace-normal [overflow-wrap:anywhere] text-left text-[13.5px] font-semibold text-[var(--scry-ink3)] hover:underline"
+              className="touch-target min-w-0 whitespace-normal [overflow-wrap:anywhere] text-left text-[13.5px] font-semibold text-[var(--scry-ink3)] hover:underline"
             >
               {release.title}
             </button>
@@ -1059,25 +1129,41 @@ function ReleaseRow({
         </div>
         <div
           role="cell"
-          className="min-w-0 truncate text-[12.5px] text-[var(--scry-text2)]"
+          data-label={t("indexerSearch.column.indexer")}
+          className={cn(
+            RESULT_VALUE_CELL_CLASS,
+            "min-w-0 text-[12.5px] text-[var(--scry-text2)] sm:truncate",
+          )}
         >
           {release.source ?? "—"}
         </div>
         <span
           role="cell"
-          className="text-right text-[13px] font-semibold tabular-nums text-[var(--scry-ink3)]"
+          data-label={t("indexerSearch.column.size")}
+          className={cn(
+            RESULT_VALUE_CELL_CLASS,
+            "text-right text-[13px] font-semibold tabular-nums text-[var(--scry-ink3)]",
+          )}
         >
           {formatReleaseSize(release.sizeBytes)}
         </span>
         <span
           role="cell"
-          className="text-right text-[12.5px] tabular-nums text-[var(--scry-muted2)]"
+          data-label={t("indexerSearch.column.age")}
+          className={cn(
+            RESULT_VALUE_CELL_CLASS,
+            "text-right text-[12.5px] tabular-nums text-[var(--scry-muted2)]",
+          )}
         >
           {age ? t(age.unitKey, { count: age.value }) : "—"}
         </span>
         <span
           role="cell"
-          className="text-right text-[12.5px] tabular-nums text-[var(--scry-muted2)]"
+          data-label={t("indexerSearch.column.peers")}
+          className={cn(
+            RESULT_VALUE_CELL_CLASS,
+            "text-right text-[12.5px] tabular-nums text-[var(--scry-muted2)]",
+          )}
           title={
             release.seeders != null && release.leechers != null
               ? t("indexerSearch.row.swarm", {
@@ -1090,12 +1176,15 @@ function ReleaseRow({
         >
           {peers}
         </span>
-        <div role="cell" className="flex justify-end gap-1.5">
+        <div
+          role="cell"
+          className="flex gap-1.5 max-sm:col-start-2 sm:justify-end"
+        >
           <IconButton
             id={indexerSearchResultGrabId(release)}
             label={t("indexerSearch.row.grab")}
             tone="enabled"
-            className="h-[29px] w-[29px]"
+            className="h-10 w-10 sm:h-[29px] sm:w-[29px]"
             onClick={() => onGrab([release])}
           >
             <Download className="h-3.5 w-3.5" />
@@ -1109,7 +1198,7 @@ function ReleaseRow({
                 : t("indexerSearch.download.unavailable")
             }
             tone="neutral"
-            className="h-[29px] w-[29px]"
+            className="h-10 w-10 sm:h-[29px] sm:w-[29px]"
             disabled={!downloadable || downloading}
             onClick={() => onDownload([release])}
           >
@@ -1124,7 +1213,7 @@ function ReleaseRow({
             }
             tone="neutral"
             aria-expanded={expanded}
-            className="h-[29px] w-[29px]"
+            className="h-10 w-10 sm:h-[29px] sm:w-[29px]"
             onClick={() => onToggleExpanded(release)}
           >
             <ChevronDown
@@ -1173,6 +1262,83 @@ export function SettingsIndexerSearchSection(
   // Magnet-only rows have no file, so the count the button shows is the number
   // of files the operator would actually get, not the number selected.
   const downloadableSelection = downloadableReleases(selectedReleases);
+
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: rows,
+    recordId: indexerSearchRowKey,
+    contents: (release) => {
+      const key = indexerSearchRowKey(release);
+      const selected = selectedKeys.has(key);
+      const expanded = expandedRowKey === key;
+      const select = [
+        selectMenuEntry(t, selected, false, () => onToggleRow(release)),
+      ];
+      if (selected) {
+        const selectionActions: ItemMenuEntry[] = [
+          {
+            kind: "action",
+            id: "download-selected",
+            label: t("indexerSearch.footer.downloadSelected", {
+              count: downloadableSelection.length,
+            }),
+            icon: FileDown,
+            disabled: downloadableSelection.length === 0 || downloading,
+            onSelect: () => onDownload(downloadableSelection),
+          },
+          {
+            kind: "action",
+            id: "grab-selected",
+            label: t("indexerSearch.footer.grabSelected"),
+            icon: Download,
+            onSelect: () => onGrab(selectedReleases),
+          },
+        ];
+        return {
+          name: release.title,
+          heading: t("indexerSearch.footer.selected", {
+            count: selectedReleases.length,
+          }),
+          entries: joinMenuGroups([selectionActions, select]),
+        };
+      }
+      const detail: ItemMenuEntry = {
+        kind: "action",
+        id: expanded ? "collapse" : "expand",
+        label: t(
+          expanded ? "indexerSearch.row.collapse" : "indexerSearch.row.expand",
+        ),
+        icon: ChevronDown,
+        onSelect: () => onToggleExpanded(release),
+      };
+      if (hasSelection) {
+        return { name: release.title, entries: [detail, ...select] };
+      }
+      const actions: ItemMenuEntry[] = [
+        {
+          kind: "action",
+          id: "grab",
+          label: t("indexerSearch.row.grab"),
+          icon: Download,
+          onSelect: () => onGrab([release]),
+        },
+        {
+          kind: "action",
+          id: "download",
+          label: t("indexerSearch.row.download"),
+          icon: FileDown,
+          disabled: !isDownloadableRelease(release) || downloading,
+          onSelect: () => onDownload([release]),
+        },
+        detail,
+      ];
+      return {
+        name: release.title,
+        entries: joinMenuGroups([actions, select]),
+      };
+    },
+  });
 
   return (
     <div className="w-full min-w-0 max-w-full">
@@ -1250,12 +1416,13 @@ export function SettingsIndexerSearchSection(
           </div>
 
           <div className="w-full min-w-0 max-w-full overflow-x-auto">
-            <div role="table" className="min-w-[1020px]">
+            <div role="table" className="sm:min-w-[1020px]" {...menuGesture}>
               <div
                 role="row"
                 className={cn(
                   RESULT_GRID_CLASS,
-                  "border-b border-[var(--scry-border)] py-2.5 text-[10.5px] font-bold uppercase tracking-[0.06em] text-[var(--scry-faint2)]",
+                  STACKED_HEADER_CLASS,
+                  "border-b border-[var(--scry-border)] py-2.5 text-[10.5px] max-sm:text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--scry-faint2)]",
                 )}
               >
                 <span role="columnheader" />
@@ -1383,6 +1550,7 @@ export function SettingsIndexerSearchSection(
           </div>
         </div>
       </div>
+      {itemMenu.element}
     </div>
   );
 }

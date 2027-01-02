@@ -1,7 +1,7 @@
 use super::*;
-use crate::disk::VolumeToken;
+use crate::disk::{Disk, PathFault, PathFaultCause, VolumeToken};
 use crate::file_source_signature::{
-    FileSourceSignature, MEDIA_FILE_SOURCE_SIGNATURE_SCHEME, file_source_signature_from_metadata,
+    FileSourceSignature, MEDIA_FILE_SOURCE_SIGNATURE_SCHEME, file_source_signature_from_modified,
 };
 
 #[derive(Clone, Debug)]
@@ -68,42 +68,51 @@ pub(crate) async fn file_source_snapshot_from_path(
         .map_err(|failed| failed.error)
 }
 
-/// A read of a discovered file that failed: the I/O kind, and the error.
+/// A read of a discovered file that failed: why, and the error.
 pub(crate) struct FileSourceReadError {
-    pub(crate) kind: std::io::ErrorKind,
+    /// [`PathFaultCause::Missing`] only where the disk or a share's server
+    /// answered that nothing has the name, never for a share that gave no
+    /// answer.
+    pub(crate) cause: PathFaultCause,
     pub(crate) error: AppError,
 }
 
 /// [`file_source_snapshot_from_path`], with the volume the file is on read
 /// from the same stat.
-// disk-guard: the source signature is built from the platform's own metadata
-// fields (nanosecond mtime, last write time), which owner readings do not keep;
-// the disk service builds the volume token from that same metadata.
-#[allow(clippy::disallowed_methods)]
 pub(crate) async fn file_source_snapshot_and_volume_from_path(
     path: &std::path::Path,
 ) -> Result<(FileSourceSnapshot, Option<VolumeToken>), FileSourceReadError> {
-    let metadata = tokio::fs::metadata(path)
+    let unread = |fault: PathFault| FileSourceReadError {
+        cause: fault.cause(),
+        error: crate::fs_safety::share_error_or(path, fault, |fault| {
+            AppError::Repository(format!(
+                "failed to stat media file {}: {}",
+                path.display(),
+                fault.words()
+            ))
+        }),
+    };
+    let (read, volume) = Disk::process()
+        .read_target_with_volume(path)
         .await
-        .map_err(|error| FileSourceReadError {
-            kind: error.kind(),
+        .map_err(unread)?;
+    let signature = read
+        .modified
+        .and_then(file_source_signature_from_modified)
+        .ok_or_else(|| FileSourceReadError {
+            cause: PathFaultCause::Other,
             error: AppError::Repository(format!(
-                "failed to stat media file {}: {error}",
+                "failed to read media file modified time: {}",
                 path.display()
             )),
-        })?;
-    let signature =
-        file_source_signature_from_metadata(&metadata).map_err(|error| FileSourceReadError {
-            kind: std::io::ErrorKind::Other,
-            error,
         })?;
 
     Ok((
         FileSourceSnapshot {
-            size_bytes: i64::try_from(metadata.len()).unwrap_or(i64::MAX),
+            size_bytes: i64::try_from(read.size).unwrap_or(i64::MAX),
             signature: Some(signature),
         },
-        VolumeToken::of_metadata(&metadata),
+        volume,
     ))
 }
 
@@ -133,7 +142,7 @@ pub(super) fn title_media_file_matches_snapshot(
     media_file: &TitleMediaFile,
     snapshot: &FileSourceSnapshot,
 ) -> bool {
-    if media_file.scan_status != "scanned"
+    if media_file.scan_status != crate::MediaFileScanStatus::Scanned
         || media_file.size_bytes != snapshot.size_bytes
         || !title_media_file_has_persisted_analysis(media_file)
     {
@@ -387,36 +396,6 @@ pub(super) fn resolve_target_episodes_from_lookup(
     episodes
 }
 
-const SEASON_FOLDER_TAG_PREFIX: &str = "scryer:season-folder:";
-
-fn set_structured_title_tag(tags: &mut Vec<String>, prefix: &str, value: Option<&str>) {
-    tags.retain(|tag| !tag.starts_with(prefix));
-    let Some(value) = value else {
-        return;
-    };
-    let normalized = value.trim();
-    if normalized.is_empty() {
-        return;
-    }
-    tags.push(format!("{prefix}{normalized}"));
-}
-
-pub(super) fn merge_title_scan_option_tags(
-    mut tags: Vec<String>,
-    use_season_folders: bool,
-) -> Vec<String> {
-    set_structured_title_tag(
-        &mut tags,
-        SEASON_FOLDER_TAG_PREFIX,
-        Some(if use_season_folders {
-            "enabled"
-        } else {
-            "disabled"
-        }),
-    );
-    tags
-}
-
 fn normalize_layout_component(name: &str) -> String {
     let mut normalized = String::with_capacity(name.len());
     let mut prev_sep = false;
@@ -550,7 +529,7 @@ impl TitleScanLayoutSummary {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use super::*;
 
@@ -591,6 +570,7 @@ mod tests {
         TitleMediaFile {
             analysis_details: Default::default(),
             analysis_attempt: None,
+            analysis_attempt_of_this_source: false,
             id: "file-1".into(),
             title_id: "title-1".into(),
             episode_id: Some("episode-1".into()),
@@ -604,7 +584,7 @@ mod tests {
             source_signature_value: source_signature_value.map(str::to_string),
             content_hashes: None,
             quality_label: None,
-            scan_status: "scanned".into(),
+            scan_status: crate::MediaFileScanStatus::Scanned,
             created_at: String::new(),
             video_codec: analyzed
                 .then(|| crate::release_parser::VideoCodec::parse("h264").expect("parse codec")),

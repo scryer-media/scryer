@@ -55,7 +55,7 @@ async fn seed_user(pool: &SqlitePool, id: &str, permission_mask: i64) {
 
 async fn mask(pool: &SqlitePool, id: &str) -> (i64, String) {
     sqlx::query_as(
-        "SELECT permission_mask, updated_at FROM user_app_permission_masks WHERE user_id = ?1",
+        "SELECT app_permission_mask AS permission_mask, updated_at FROM permission_sets WHERE user_id = ?1",
     )
     .bind(id)
     .fetch_one(pool)

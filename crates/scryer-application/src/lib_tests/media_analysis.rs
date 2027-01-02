@@ -125,7 +125,7 @@ async fn deferred_analysis_failures_preserve_successful_metadata_and_reject_stal
             {
                 let mut rows = files.store.lock().await;
                 let file = rows.iter_mut().find(|row| row.id == id).unwrap();
-                file.scan_status = "scanned".into();
+                file.scan_status = crate::MediaFileScanStatus::Scanned;
                 file.analysis_details.revision = scryer_media_types::ANALYSIS_REVISION - 1;
                 file.duration_seconds = Some(7200);
                 file.video_width = Some(1920);
@@ -155,7 +155,7 @@ async fn deferred_analysis_failures_preserve_successful_metadata_and_reject_stal
             assert_eq!(saved.analysis_details, expected.analysis_details);
             assert_eq!(saved.video_width, expected.video_width);
             assert_eq!(saved.duration_seconds, Some(7200));
-            assert_eq!(saved.scan_status, "scanned");
+            assert_eq!(saved.scan_status, crate::MediaFileScanStatus::Scanned);
             let attempts = files.analysis_attempts.lock().await;
             assert_eq!(attempts.len(), usize::from(!changed));
             if let Some((_, attempt)) = attempts.first() {
@@ -163,7 +163,15 @@ async fn deferred_analysis_failures_preserve_successful_metadata_and_reject_stal
                     attempt.details.report.status,
                     scryer_media_types::ProbeStatus::Incomplete
                 );
-                assert_eq!(attempt.details.report.warnings[0].code, "refresh_failed");
+                // A file that was read and refused, and a read that failed.
+                assert_eq!(
+                    attempt.details.report.warnings[0].code,
+                    if invalid {
+                        "refresh_rejected"
+                    } else {
+                        "refresh_not_read"
+                    }
+                );
             }
         }
     }
@@ -199,7 +207,7 @@ async fn disc_review_is_the_grab_incumbent_and_landed_score_but_not_an_import_in
             .iter_mut()
             .find(|row| row.id == id)
             .unwrap()
-            .scan_status = status.into();
+            .scan_status = crate::MediaFileScanStatus::from_stored(status.to_string());
         let import = app
             .admission_subject_for_scope(
                 &title,
@@ -253,7 +261,7 @@ async fn grab_compares_an_incoming_release_against_a_file_awaiting_review() {
         .iter_mut()
         .find(|row| row.id == id)
         .unwrap()
-        .scan_status = "review_required".into();
+        .scan_status = crate::MediaFileScanStatus::ReviewRequired;
     let file = files.get_media_file_by_id(&id).await.unwrap().unwrap();
     let title = app
         .services
@@ -283,6 +291,7 @@ async fn grab_compares_an_incoming_release_against_a_file_awaiting_review() {
         cutoff_score: None,
         manual_override: false,
         applies_to_queue: false,
+        archival_tier_index: None,
     };
 
     let better = crate::admission::evaluate_admission(
@@ -554,6 +563,87 @@ async fn stale_analysis_respects_batch_bounds_and_duplicate_candidates() {
         .await
         .unwrap();
     assert_eq!(seen.lock().await.len(), 25);
+}
+
+#[tokio::test]
+async fn stream_pointers_leave_the_stale_queue_after_one_pass() {
+    /// `.strm` files are read as the product reads them; any other file is
+    /// answered with a current analysis.
+    struct CountingAnalyzer {
+        read: Arc<Mutex<Vec<PathBuf>>>,
+    }
+    #[async_trait]
+    impl MediaAnalyzer for CountingAnalyzer {
+        async fn analyze_file(&self, path: PathBuf) -> AppResult<MediaAnalysisOutcome> {
+            self.read.lock().await.push(path.clone());
+            if path
+                .extension()
+                .is_some_and(|extension| extension == "strm")
+            {
+                return crate::NativeMediaAnalyzer.analyze_file(path).await;
+            }
+            let mut analysis = MediaFileAnalysis::default();
+            analysis.details.revision = scryer_media_types::ANALYSIS_REVISION;
+            Ok(MediaAnalysisOutcome::Valid(Box::new(analysis)))
+        }
+    }
+
+    let read = Arc::new(Mutex::new(Vec::new()));
+    let (app, _admin, files, id, dir) =
+        selection_fixture(Arc::new(CountingAnalyzer { read: read.clone() })).await;
+    let original = files.get_media_file_by_id(&id).await.unwrap().unwrap();
+    let mut ids = Vec::new();
+    // Listed as the store lists them: the pointers, stored without a
+    // revision, before the real files of an older one.
+    for index in 0..30 {
+        let pointer = index < 25;
+        let path = dir.path().join(if pointer {
+            format!("pointer-{index}.strm")
+        } else {
+            format!("movie-{index}.mkv")
+        });
+        std::fs::write(&path, b"media fixture").unwrap();
+        let mut row = original.clone();
+        row.id = format!("row-{index}");
+        row.file_path = path.to_string_lossy().into_owned();
+        row.analysis_details.revision = if pointer {
+            0
+        } else {
+            scryer_media_types::ANALYSIS_REVISION - 1
+        };
+        ids.push(row.id.clone());
+        files.store.lock().await.push(row);
+    }
+    *files.pending_analysis_ids.lock().await = ids;
+    let refresh = async || {
+        app.refresh_stale_media_analysis("fixture-library")
+            .await
+            .unwrap()
+    };
+
+    assert_eq!(refresh().await, 20);
+    assert_eq!(refresh().await, 10);
+    let read_real = read
+        .lock()
+        .await
+        .iter()
+        .filter(|path| path.extension().is_some_and(|extension| extension == "mkv"))
+        .count();
+    assert_eq!(read_real, 5, "the second pass reaches the real files");
+    assert!(
+        files
+            .store
+            .lock()
+            .await
+            .iter()
+            .filter(|row| row.id != id)
+            .all(|row| row.analysis_details.revision == scryer_media_types::ANALYSIS_REVISION)
+    );
+
+    // Nothing is stale any more: nothing is read and nothing is written.
+    assert_eq!(refresh().await, 0);
+    assert_eq!(read.lock().await.len(), 30);
+    assert!(files.analysis_attempts.lock().await.is_empty());
 }
 
 #[tokio::test]
@@ -915,7 +1005,7 @@ async fn import_probe_results_are_written_onto_the_file_record() {
     .expect("hand-off succeeds");
 
     let stored = files.get_media_file_by_id(&id).await.unwrap().unwrap();
-    assert_eq!(stored.scan_status, "scanned");
+    assert_eq!(stored.scan_status, crate::MediaFileScanStatus::Scanned);
     assert_eq!(
         stored.analysis_details.revision,
         scryer_media_types::ANALYSIS_REVISION
@@ -942,7 +1032,7 @@ async fn a_failed_import_probe_marks_the_file_record_failed() {
     .expect("a probe failure is recorded, not raised");
 
     let stored = files.get_media_file_by_id(&id).await.unwrap().unwrap();
-    assert_eq!(stored.scan_status, "failed");
+    assert_eq!(stored.scan_status, crate::MediaFileScanStatus::ScanFailed);
     assert_eq!(stored.analysis_details.revision, 0);
 }
 
@@ -959,7 +1049,7 @@ async fn a_disc_probe_publishes_only_onto_the_selection_it_was_made_for() {
     .await
     .expect("first disc hand-off succeeds");
     let stored = files.get_media_file_by_id(&id).await.unwrap().unwrap();
-    assert_eq!(stored.scan_status, "scanned");
+    assert_eq!(stored.scan_status, crate::MediaFileScanStatus::Scanned);
     assert_eq!(stored.duration_seconds, Some(5_400));
 
     // The operator picked another title in the meantime: the stale probe must
@@ -973,7 +1063,7 @@ async fn a_disc_probe_publishes_only_onto_the_selection_it_was_made_for() {
     .expect_err("a changed disc selection stops the import");
     assert_matches!(error, AppError::ManualReconciliationRequired(_));
     let stored = files.get_media_file_by_id(&id).await.unwrap().unwrap();
-    assert_eq!(stored.scan_status, "failed");
+    assert_eq!(stored.scan_status, crate::MediaFileScanStatus::ScanFailed);
     assert_eq!(
         stored
             .analysis_details

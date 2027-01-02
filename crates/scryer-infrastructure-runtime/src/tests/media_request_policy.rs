@@ -31,7 +31,7 @@ async fn list_movie_approval_preserves_parent_and_scopes_request_ownership() {
         title.library_id = "library-1".into();
         title.facet = MediaFacet::Anime;
         title.external_ids = vec![ExternalId::new("tvdb", "9000001")];
-        title.tags = vec!["scryer:monitor-type:advanced".into()];
+        title.assign_from_tag_bag(&["scryer:monitor-type:advanced".into()]);
         let titles = title_store(&services);
         if existing {
             title.monitored = false;
@@ -110,6 +110,7 @@ async fn list_movie_approval_preserves_parent_and_scopes_request_ownership() {
         if let Some(before) = before {
             assert_eq!(created.title.monitored, before.monitored);
             assert_eq!(created.title.tags, before.tags);
+            assert_eq!(created.title.options, before.options);
             assert!(
                 titles
                     .get_title_monitor_selection(&title.id)
@@ -157,7 +158,7 @@ async fn list_movie_admission_retains_each_selected_movie_before_hydration() {
     parent.library_id = "library-1".into();
     parent.facet = MediaFacet::Anime;
     parent.monitored = true;
-    parent.tags = vec!["scryer:monitor-type:advanced".into()];
+    parent.assign_from_tag_bag(&["scryer:monitor-type:advanced".into()]);
     parent.external_ids = vec![ExternalId::new("tvdb", "9000001")];
     for (index, id) in ["9000002", "9000003"].into_iter().enumerate() {
         let selection = MonitorSelection {
@@ -180,10 +181,9 @@ async fn list_movie_admission_retains_each_selected_movie_before_hydration() {
         .unwrap();
     assert!(selection.seasons.is_empty());
     assert_eq!(selection.series_movies.len(), 2);
-    assert_eq!(
-        titles.get_by_id(&parent.id).await.unwrap().unwrap().tags,
-        parent.tags
-    );
+    let stored_parent = titles.get_by_id(&parent.id).await.unwrap().unwrap();
+    assert_eq!(stored_parent.tags, parent.tags);
+    assert_eq!(stored_parent.options, parent.options);
 }
 
 #[tokio::test]
@@ -1189,4 +1189,155 @@ async fn the_requester_history_summary_answers_what_the_separate_reads_answer() 
     assert!(summary.latest_request_at.is_some());
 
     let _ = std::fs::remove_file(db);
+}
+
+/// Two Advanced season requests for one series: the first approval creates
+/// the title and the second reuses it.
+async fn advanced_season_requests(
+    label: &str,
+) -> (
+    SqliteServices,
+    std::path::PathBuf,
+    crate::MediaRequestStore,
+    Title,
+    [scryer_domain::MediaRequest; 2],
+) {
+    use scryer_domain::MonitorSelection;
+    let (services, db) = temp_services(label).await;
+    seed_library(&services, "library-1").await;
+    sqlx::query("UPDATE libraries SET facet = 'series' WHERE id = 'library-1'")
+        .execute(services.pool())
+        .await
+        .unwrap();
+    seed_user(&services, "requester-1").await;
+    let mut title = make_test_title("advanced-series", None);
+    title.library_id = "library-1".into();
+    title.facet = MediaFacet::Series;
+    title.external_ids = vec![ExternalId::new("tvdb", "9000101")];
+    title.assign_from_tag_bag(&["scryer:monitor-type:advanced".into()]);
+    let store = request_store(&services);
+    let mut requests = Vec::new();
+    for (id, season) in [("season-1-request", 1), ("season-5-request", 5)] {
+        let mut requested = new_request(id, "library-1", "requester-1");
+        requested.facet = MediaFacet::Series;
+        requested.external_ids = title.external_ids.clone();
+        requested.requested_monitor_type = Some("advanced".into());
+        requested.requested_monitor_selection = Some(MonitorSelection {
+            seasons: vec![season],
+            series_movies: vec![],
+        });
+        requests.push(
+            store
+                .submit(requested, &user("requester-1"), request_event(id))
+                .await
+                .unwrap()
+                .request,
+        );
+    }
+    let requests: [scryer_domain::MediaRequest; 2] = requests.try_into().unwrap();
+    (services, db, store, title, requests)
+}
+
+fn season_resolution(
+    request: &scryer_domain::MediaRequest,
+    title_id: &str,
+    status: MediaRequestStatus,
+) -> MediaRequestResolution {
+    let approved = status == MediaRequestStatus::Approved;
+    MediaRequestResolution {
+        status,
+        resolved_by_user_id: Some("requester-1".into()),
+        resolved_at: Utc::now(),
+        created_title_id: approved.then(|| title_id.to_string()),
+        approved_quality_profile_id: None,
+        approved_quality_profile_name: None,
+        approved_lease_days: None,
+        decision_id: None,
+        decided_by_rule_set_ids: vec![],
+        policy_tags: vec![],
+        event: request_event(&format!("{}-resolved", request.id)),
+    }
+}
+
+async fn approve_season_request(
+    store: &crate::MediaRequestStore,
+    title: &Title,
+    request: &scryer_domain::MediaRequest,
+) -> bool {
+    let (created, resolved, _) = store
+        .approve_with_title(
+            request,
+            title.clone(),
+            scryer_application::TitleOptionsPatch {
+                monitor_selection: Some(request.requested_monitor_selection.clone()),
+                ..Default::default()
+            },
+            ApprovalProfileChoices::SwitchedOff(Vec::new()),
+            season_resolution(request, &title.id, MediaRequestStatus::Approved),
+            request_event(&format!("{}-added", request.id)),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resolved.updated, 1);
+    created.reused_existing
+}
+
+/// A second Advanced season approval on a title the first one created adds
+/// its season to the title's selection, whichever is approved first.
+#[tokio::test]
+async fn second_advanced_season_approval_adds_to_the_title_selection() {
+    for first in [0, 1] {
+        let (services, _db, store, title, requests) =
+            advanced_season_requests("advanced_season_union").await;
+        let titles = title_store(&services);
+        assert!(!approve_season_request(&store, &title, &requests[first]).await);
+        assert!(approve_season_request(&store, &title, &requests[1 - first]).await);
+        let selection = titles
+            .get_title_monitor_selection(&title.id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(selection.seasons, [1, 5], "first approved: {first}");
+    }
+}
+
+/// Rejecting the other season's request, before or after the approval,
+/// leaves the approved season's selection as it was.
+#[tokio::test]
+async fn rejecting_other_advanced_season_leaves_the_title_selection() {
+    for reject_first in [false, true] {
+        let (services, _db, store, title, [season_1, season_5]) =
+            advanced_season_requests("advanced_season_reject").await;
+        let reject = || async {
+            let resolved = store
+                .resolve_pending_overlapping(
+                    &season_5,
+                    season_resolution(&season_5, &title.id, MediaRequestStatus::Rejected),
+                )
+                .await
+                .unwrap();
+            assert_eq!(resolved.updated, 1);
+        };
+        if reject_first {
+            reject().await;
+        }
+        assert!(!approve_season_request(&store, &title, &season_1).await);
+        if !reject_first {
+            reject().await;
+        }
+        let selection = title_store(&services)
+            .get_title_monitor_selection(&title.id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(selection.seasons, [1], "rejected first: {reject_first}");
+        assert_eq!(
+            store.get(&season_1.id).await.unwrap().unwrap().status,
+            MediaRequestStatus::Approved
+        );
+        assert_eq!(
+            store.get(&season_5.id).await.unwrap().unwrap().status,
+            MediaRequestStatus::Rejected
+        );
+    }
 }

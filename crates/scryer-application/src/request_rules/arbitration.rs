@@ -31,42 +31,41 @@ use serde::{Deserialize, Serialize};
 /// answer for every instance that has no rules at all.
 pub const LIBRARY_PERMISSION_DECIDER: &str = "library_permission";
 
-/// The rule voted `manual` in its own source.
-pub const FALLBACK_RULE_MANUAL: &str = "rule_manual";
-/// The host held the rule because a fact it reads was unobservable.
-pub const FALLBACK_HELD: &str = "held";
-/// A rule failed to evaluate (compile fault, timeout, malformed output).
-pub const FALLBACK_ERROR: &str = "error";
-/// Nothing voted, and the requester holds no Auto-Approve permission.
-pub const FALLBACK_NO_RULE_MATCHED: &str = "no_rule_matched";
-/// No rule decided, and the requester's Auto-Approve permission approved. A
-/// verdict no rule reached is a fallback like any other, and naming it is what
-/// lets the trace, the pre-flight and the requests view say the permission
-/// approved rather than showing an approval with nothing behind it.
-pub const FALLBACK_LIBRARY_PERMISSION: &str = LIBRARY_PERMISSION_DECIDER;
-/// The rules would have approved, but two of them set one shaping head to
-/// different values, so a person picks.
-pub const FALLBACK_SHAPING_CONFLICT: &str = "shaping_conflict";
-/// The rules would have approved, but a shaping value cannot apply to this
-/// request: a quality profile that no longer exists, a monitor value the
-/// facet does not have, or an audio language Scryer does not know.
-pub const FALLBACK_SHAPING_INVALID: &str = "shaping_invalid";
-/// Report rules disagreed: one marked the file bad and another rejected the
-/// report, or one rule did both, so a person decides.
-pub const FALLBACK_REPORT_CONFLICT: &str = "report_conflict";
+crate::reason_codes! {
+    /// Why a decision is a fallback rather than a rule's own `approve` or `deny`.
+    pub enum RequestFallback {
+        /// The rule voted `manual` in its own source.
+        RuleManual => "rule_manual",
+        /// The host held the rule because a fact it reads was unobservable.
+        Held => "held",
+        /// A rule failed to evaluate (compile fault, timeout, malformed output).
+        Error => "error",
+        /// Nothing voted, and the requester holds no Auto-Approve permission.
+        NoRuleMatched => "no_rule_matched",
+        /// No rule decided, and the requester's Auto-Approve permission approved. A
+        /// verdict no rule reached is a fallback like any other, and naming it is what
+        /// lets the trace, the pre-flight and the requests view say the permission
+        /// approved rather than showing an approval with nothing behind it.
+        LibraryPermission => "library_permission",
+        /// The rules would have approved, but two of them set one shaping head to
+        /// different values, so a person picks.
+        ShapingConflict => "shaping_conflict",
+        /// The rules would have approved, but a shaping value cannot apply to this
+        /// request: a quality profile that no longer exists, a monitor value the
+        /// facet does not have, or an audio language Scryer does not know.
+        ShapingInvalid => "shaping_invalid",
+        /// Report rules disagreed: one marked the file bad and another rejected the
+        /// report, or one rule did both, so a person decides.
+        ReportConflict => "report_conflict",
+    }
+}
 
-/// Every fallback code a decision can carry. Released codes are API: never
-/// renamed, reused or repurposed.
-pub const ALL_FALLBACKS: [&str; 8] = [
-    FALLBACK_RULE_MANUAL,
-    FALLBACK_HELD,
-    FALLBACK_ERROR,
-    FALLBACK_NO_RULE_MATCHED,
-    FALLBACK_LIBRARY_PERMISSION,
-    FALLBACK_SHAPING_CONFLICT,
-    FALLBACK_SHAPING_INVALID,
-    FALLBACK_REPORT_CONFLICT,
-];
+impl RequestFallback {
+    /// The code as stored and sent. Released codes are API.
+    pub const fn as_str(self) -> &'static str {
+        self.code()
+    }
+}
 
 /// One rule's vote, already narrowed to the rules whose library scope covers
 /// this request (see [`super::engine`]). Carries the rule's identity so
@@ -98,8 +97,8 @@ pub struct Arbitration {
     /// Why the verdict is a fallback rather than a rule's own decision.
     /// `None` exactly when a rule voted `deny` or `approve` and won; an
     /// approval by the Auto-Approve permission is
-    /// [`FALLBACK_LIBRARY_PERMISSION`].
-    pub fallback_reason: Option<&'static str>,
+    /// [`RequestFallback::LibraryPermission`].
+    pub fallback_reason: Option<RequestFallback>,
     /// The rule sets that produced `policy_outcome`, or
     /// [`LIBRARY_PERMISSION_DECIDER`] when the Auto-Approve permission did.
     pub deciding_rule_set_ids: Vec<String>,
@@ -200,7 +199,7 @@ impl Arbitration {
         }
         if !refused_ids.is_empty() && self.policy_outcome == RequestDecisionOutcome::AutoApprove {
             self.policy_outcome = RequestDecisionOutcome::ManualReview;
-            self.fallback_reason = Some(FALLBACK_SHAPING_INVALID);
+            self.fallback_reason = Some(RequestFallback::ShapingInvalid);
             self.deciding_rule_set_ids = refused_ids;
         }
     }
@@ -333,6 +332,8 @@ fn refuse_exclusive_heads(shaping: &mut ArbitratedShaping) {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ArbitrationReason {
     pub code: String,
+    /// True when Scryer held the rule, so the code is Scryer's own.
+    pub held: bool,
     pub rule_set_id: String,
     pub rule_set_name: String,
 }
@@ -374,7 +375,7 @@ pub fn arbitrate(
             }
         }
         arbitration.policy_outcome = RequestDecisionOutcome::ManualReview;
-        arbitration.fallback_reason = Some(FALLBACK_SHAPING_CONFLICT);
+        arbitration.fallback_reason = Some(RequestFallback::ShapingConflict);
         arbitration.deciding_rule_set_ids = deciding;
     }
     arbitration
@@ -383,7 +384,7 @@ pub fn arbitrate(
 /// The verdict the votes alone reach, before tags and shaping are collected.
 struct Verdict {
     policy_outcome: RequestDecisionOutcome,
-    fallback_reason: Option<&'static str>,
+    fallback_reason: Option<RequestFallback>,
     deciding_rule_set_ids: Vec<String>,
     reasons: Vec<ArbitrationReason>,
 }
@@ -418,11 +419,11 @@ fn arbitrate_votes(
         let authored = manuals.iter().any(|vote| !vote.decision.held);
         let held = manuals.iter().any(|vote| vote.decision.held);
         let fallback_reason = if authored {
-            FALLBACK_RULE_MANUAL
+            RequestFallback::RuleManual
         } else if held {
-            FALLBACK_HELD
+            RequestFallback::Held
         } else {
-            FALLBACK_ERROR
+            RequestFallback::Error
         };
         let mut deciding = rule_set_ids(&manuals);
         for error in errors {
@@ -454,7 +455,7 @@ fn arbitrate_votes(
     if permission_grants_auto_approve {
         return Verdict {
             policy_outcome: RequestDecisionOutcome::AutoApprove,
-            fallback_reason: Some(FALLBACK_LIBRARY_PERMISSION),
+            fallback_reason: Some(RequestFallback::LibraryPermission),
             deciding_rule_set_ids: vec![LIBRARY_PERMISSION_DECIDER.to_string()],
             reasons: Vec::new(),
         };
@@ -462,7 +463,7 @@ fn arbitrate_votes(
 
     Verdict {
         policy_outcome: RequestDecisionOutcome::ManualReview,
-        fallback_reason: Some(FALLBACK_NO_RULE_MATCHED),
+        fallback_reason: Some(RequestFallback::NoRuleMatched),
         deciding_rule_set_ids: Vec::new(),
         reasons: Vec::new(),
     }
@@ -506,6 +507,7 @@ fn reasons_from(votes: &[&ScopedVote]) -> Vec<ArbitrationReason> {
             }
             reasons.push(ArbitrationReason {
                 code: code.clone(),
+                held: vote.decision.held,
                 rule_set_id: vote.rule_set_id.clone(),
                 rule_set_name: vote.rule_set_name.clone(),
             });
@@ -531,7 +533,7 @@ pub enum ReportVerdict {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReportArbitration {
     pub verdict: ReportVerdict,
-    pub fallback_reason: Option<&'static str>,
+    pub fallback_reason: Option<RequestFallback>,
     pub deciding_rule_set_ids: Vec<String>,
     pub reasons: Vec<ArbitrationReason>,
 }
@@ -569,11 +571,11 @@ pub fn arbitrate_report(votes: &[ScopedVote], errors: &[ScopedError]) -> ReportA
         let authored = manuals.iter().any(|vote| !vote.decision.held);
         let held = manuals.iter().any(|vote| vote.decision.held);
         let fallback_reason = if authored {
-            FALLBACK_RULE_MANUAL
+            RequestFallback::RuleManual
         } else if held {
-            FALLBACK_HELD
+            RequestFallback::Held
         } else {
-            FALLBACK_ERROR
+            RequestFallback::Error
         };
         let mut deciding = rule_set_ids(&manuals);
         for error in errors {
@@ -608,7 +610,7 @@ pub fn arbitrate_report(votes: &[ScopedVote], errors: &[ScopedError]) -> ReportA
             }
             ReportArbitration {
                 verdict: ReportVerdict::Review,
-                fallback_reason: Some(FALLBACK_REPORT_CONFLICT),
+                fallback_reason: Some(RequestFallback::ReportConflict),
                 deciding_rule_set_ids: rule_set_ids(&disagreeing),
                 reasons: reasons_from(&disagreeing),
             }
@@ -627,7 +629,7 @@ pub fn arbitrate_report(votes: &[ScopedVote], errors: &[ScopedError]) -> ReportA
         },
         (true, true) => ReportArbitration {
             verdict: ReportVerdict::Review,
-            fallback_reason: Some(FALLBACK_NO_RULE_MATCHED),
+            fallback_reason: Some(RequestFallback::NoRuleMatched),
             deciding_rule_set_ids: Vec::new(),
             reasons: Vec::new(),
         },

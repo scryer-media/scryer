@@ -1,5 +1,5 @@
+import type { Translate } from "@/components/root/types";
 import { episodeTitleOrTba } from "./episode-title.ts";
-import { compareManualImportSeasonLabels } from "./manual-import-actions.ts";
 
 /** An episode a file can be assigned to in the episode target picker. */
 export type EpisodeTargetEpisode = {
@@ -30,11 +30,7 @@ export function episodeTargetLabel(
   ep: EpisodeTargetEpisode,
   t?: (key: string) => string,
 ): string {
-  const season = ep.seasonNumber?.replace(/\D/g, "") ?? "";
-  const episode = ep.episodeNumber?.replace(/\D/g, "") ?? "";
-  const seasonTag = season ? season.padStart(2, "0") : "??";
-  const episodeTag = episode ? episode.padStart(2, "0") : "??";
-  const tag = `S${seasonTag}E${episodeTag}`;
+  const tag = episodeTargetTag(ep);
   const absolute = ep.absoluteNumber?.trim();
   const title = t ? episodeTitleOrTba(ep.title, t) : ep.title?.trim();
   if (absolute) {
@@ -43,32 +39,52 @@ export function episodeTargetLabel(
   return title ? `${tag} - ${title}` : tag;
 }
 
+/** An episode's short tag, `S01E03`, with `??` for a number not known. */
+export function episodeTargetTag(
+  ep: Pick<EpisodeTargetEpisode, "seasonNumber" | "episodeNumber">,
+): string {
+  const season = ep.seasonNumber?.replace(/\D/g, "") ?? "";
+  const episode = ep.episodeNumber?.replace(/\D/g, "") ?? "";
+  const seasonTag = season ? season.padStart(2, "0") : "??";
+  const episodeTag = episode ? episode.padStart(2, "0") : "??";
+  return `S${seasonTag}E${episodeTag}`;
+}
+
 export function seriesMovieTargetLabel(
   movie: EpisodeTargetSeriesMovie,
+  t: Translate,
 ): string {
   const year = movie.year ? ` (${movie.year})` : "";
-  const runtime = movie.runtimeMinutes ? ` • ${movie.runtimeMinutes} min` : "";
+  const runtime = movie.runtimeMinutes
+    ? ` • ${t("wanted.timeMinutes", { minutes: movie.runtimeMinutes })}`
+    : "";
   return `${movie.movieTitle}${year}${runtime}`;
 }
 
+/** The season an episode is in; 0, the specials, when it names none. */
+function episodeSeason(episode: Pick<EpisodeTargetEpisode, "seasonNumber">) {
+  return (
+    Number.parseInt(episode.seasonNumber?.replace(/\D/g, "") ?? "", 10) || 0
+  );
+}
+
 /**
- * Episodes grouped under `Season NN` keys, seasons in numeric order and
- * episodes in episode-number order within each season.
+ * Episodes grouped by season number, seasons in numeric order and episodes in
+ * episode-number order within each season.
  */
 export function groupEpisodesBySeason<TEpisode extends EpisodeTargetEpisode>(
   episodes: readonly TEpisode[],
-): Map<string, TEpisode[]> {
-  const groups = new Map<string, TEpisode[]>();
+): Map<number, TEpisode[]> {
+  const groups = new Map<number, TEpisode[]>();
   for (const ep of episodes) {
-    const season = ep.seasonNumber?.replace(/\D/g, "") ?? "0";
-    const key = `Season ${season.padStart(2, "0")}`;
-    const group = groups.get(key) ?? [];
+    const season = episodeSeason(ep);
+    const group = groups.get(season) ?? [];
     group.push(ep);
-    groups.set(key, group);
+    groups.set(season, group);
   }
-  for (const [key, group] of groups) {
+  for (const [season, group] of groups) {
     groups.set(
-      key,
+      season,
       group.sort((a, b) => {
         const aNum = Number.parseInt(
           a.episodeNumber?.replace(/\D/g, "") ?? "0",
@@ -83,9 +99,7 @@ export function groupEpisodesBySeason<TEpisode extends EpisodeTargetEpisode>(
     );
   }
   return new Map(
-    Array.from(groups.entries()).sort(([left], [right]) =>
-      compareManualImportSeasonLabels(left, right),
-    ),
+    Array.from(groups.entries()).sort(([left], [right]) => left - right),
   );
 }
 
@@ -125,16 +139,16 @@ export type EpisodeTargetRowLabels = {
   /** Label of the "leave unassigned" option; omit to offer no such option. */
   unassigned?: string;
   seriesMovies: string;
-  /** Display label for a `Season NN` group key. */
-  seasonGroup: (groupKey: string) => string;
+  /** Display label for a season's group. */
+  seasonGroup: (season: number) => string;
 };
 
 /** The picker's rows for a filter query, groups before their options. */
 export function buildEpisodeTargetRows<TEpisode extends EpisodeTargetEpisode>(
-  groupedEpisodes: ReadonlyMap<string, readonly TEpisode[]>,
+  groupedEpisodes: ReadonlyMap<number, readonly TEpisode[]>,
   seriesMovies: readonly EpisodeTargetSeriesMovie[],
   query: string,
-  t: (key: string) => string,
+  t: Translate,
   labels: EpisodeTargetRowLabels,
 ): EpisodeTargetRow[] {
   const normalizedQuery = query.trim().toLocaleLowerCase();
@@ -153,7 +167,7 @@ export function buildEpisodeTargetRows<TEpisode extends EpisodeTargetEpisode>(
   }
 
   const matchingSeriesMovies = seriesMovies.filter((movie) =>
-    matches(seriesMovieTargetLabel(movie), labels.seriesMovies),
+    matches(seriesMovieTargetLabel(movie, t), labels.seriesMovies),
   );
   if (matchingSeriesMovies.length > 0) {
     rows.push({
@@ -166,21 +180,21 @@ export function buildEpisodeTargetRows<TEpisode extends EpisodeTargetEpisode>(
       rows.push({
         kind: "option",
         key: value,
-        label: seriesMovieTargetLabel(movie),
+        label: seriesMovieTargetLabel(movie, t),
         value,
       });
     });
   }
 
-  groupedEpisodes.forEach((episodesInSeason, groupKey) => {
-    const groupLabel = labels.seasonGroup(groupKey);
+  groupedEpisodes.forEach((episodesInSeason, season) => {
+    const groupLabel = labels.seasonGroup(season);
     const matchingEpisodes = episodesInSeason.filter((episode) =>
       matches(episodeTargetLabel(episode), groupLabel),
     );
     if (matchingEpisodes.length === 0) {
       return;
     }
-    rows.push({ kind: "group", key: `group:${groupKey}`, label: groupLabel });
+    rows.push({ kind: "group", key: `group:${season}`, label: groupLabel });
     matchingEpisodes.forEach((episode) => {
       const value = episodeTargetValue([episode.id]);
       rows.push({
@@ -193,12 +207,6 @@ export function buildEpisodeTargetRows<TEpisode extends EpisodeTargetEpisode>(
   });
 
   return rows;
-}
-
-/** The season number a `Season NN` group key names, without padding. */
-export function seasonGroupNumber(groupKey: string): string {
-  const digits = groupKey.match(/\d+/)?.[0] ?? "0";
-  return String(Number.parseInt(digits, 10));
 }
 
 /** Whether two episode selections name the same episodes, in any order. */

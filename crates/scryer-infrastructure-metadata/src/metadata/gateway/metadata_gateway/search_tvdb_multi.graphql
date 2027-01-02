@@ -3,7 +3,7 @@ query SearchTvdbMulti($query: String!, $limit: Int, $language: String) {
     movies {
       tvdb_id
       title_id
-      external_ids { source kind id key }
+      external_ids { source kind id }
       name
       imdb_id
       slug
@@ -20,7 +20,7 @@ query SearchTvdbMulti($query: String!, $limit: Int, $language: String) {
     series {
       tvdb_id
       title_id
-      external_ids { source kind id key }
+      external_ids { source kind id }
       name
       imdb_id
       slug
@@ -37,7 +37,7 @@ query SearchTvdbMulti($query: String!, $limit: Int, $language: String) {
     anime {
       tvdb_id
       title_id
-      external_ids { source kind id key }
+      external_ids { source kind id }
       name
       imdb_id
       slug

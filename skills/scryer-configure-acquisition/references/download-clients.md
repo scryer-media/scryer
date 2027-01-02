@@ -42,6 +42,11 @@ declared fields:
 Empty values are left out. A provider that declares its own credential
 fields owns them; send those keys instead.
 
+A plugin provider with `hostFsRequired: true` in
+`DownloadClientProviderTypes` (Torrent Blackhole, Usenet Blackhole) works
+through folders on the Scryer host, not a server: it takes no `host`, `port`,
+`use_ssl` or `url_base` either; send only its declared fields.
+
 `http` and `torbox` are Scryer's own downloader, not a server: they take no
 `host`, `port`, `use_ssl` or `url_base`, and a test needs no address. Their
 keys:
@@ -59,6 +64,17 @@ keys:
 0.17.6; an older Weaver, or one whose version cannot be read, still takes
 NZBs but refuses a torrent grab (`ACQUISITION_WEAVER_VERSION_UNSUPPORTED`),
 which then goes to the next client.
+
+`weaver` also takes `browser_url` (stringValue): Weaver's address as the
+operator's browser reaches it, when that differs from the one Scryer uses.
+It is used only to connect the two.
+
+A Weaver that supports it can be connected instead of given an API key. The
+operator does that in the browser, on the saved client's form in Scryer
+(**Connect to Weaver**); it cannot be done from here. `weaverLink(clientId)`
+shows whether a client is connected and why a connection stopped working;
+`weaverLinkAvailability(clientId)` asks the Weaver whether it can be. A
+connection goes before a saved API key, also when it has stopped working.
 
 `infinidysk` is a Usenet streaming mount with a SABnzbd-style API. It takes
 `host`, `port` (default 3000), `use_ssl`, `url_base` and a required
@@ -81,6 +97,13 @@ separate containers). One per line, `REMOTE => LOCAL`:
 
 Local side must be absolute. Refusals start with
 `DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_` (`refusal-codes.md`).
+
+A `weaver` client from version 0.18.2 that sends finished downloads to a
+network (SMB) share needs no mapping when the same share is added in Scryer:
+Scryer imports from the share, and cleans the download's folder up there. The
+server must be named the same way in both (a name and an address do not
+match), and only one added share may have that server and share name. A mapping
+that matches Weaver's path goes first.
 
 ### Update replaces config
 

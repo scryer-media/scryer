@@ -1,7 +1,8 @@
 use async_trait::async_trait;
 use scryer_application::{
-    AppError, AppResult, LibraryScanUnmatchedItem, LibraryScanUnmatchedItemRepository,
-    LibraryScanUnmatchedSearchAttempt, PendingImportStatus,
+    AppError, AppResult, LibraryScanReason, LibraryScanUnmatchedItem,
+    LibraryScanUnmatchedItemRepository, LibraryScanUnmatchedSearchAttempt, PendingImportStatus,
+    StoredPendingImportReason,
 };
 use scryer_domain::MediaFacet;
 
@@ -65,7 +66,7 @@ impl LibraryScanUnmatchedStore {
             SqlArg::Text(item.display_name.clone()),
             SqlArg::Text(item.query.clone()),
             SqlArg::OptI32(item.year_hint),
-            SqlArg::Text(item.reason_code.clone()),
+            SqlArg::Text(item.reason_code.code().to_owned()),
             SqlArg::OptText(item.error_message.clone()),
             canonical_json_arg(&item.search_attempts)?,
             SqlArg::Text(item.status.as_str().to_string()),
@@ -237,7 +238,7 @@ impl LibraryScanUnmatchedItemRepository for LibraryScanUnmatchedStore {
     async fn delete_pending_for_title_with_reason(
         &self,
         title_id: &str,
-        reason_code: &str,
+        reason: LibraryScanReason,
     ) -> AppResult<u32> {
         execute_write(
             &self.datastore,
@@ -246,7 +247,7 @@ impl LibraryScanUnmatchedItemRepository for LibraryScanUnmatchedStore {
             vec![
                 SqlArg::Text(title_id.to_string()),
                 SqlArg::Text(PendingImportStatus::Pending.as_str().to_string()),
-                SqlArg::Text(reason_code.to_string()),
+                SqlArg::Text(reason.code().to_owned()),
             ],
         )
         .await
@@ -258,7 +259,7 @@ impl LibraryScanUnmatchedItemRepository for LibraryScanUnmatchedStore {
         library_id: &str,
         title_id: &str,
     ) -> AppResult<Vec<LibraryScanUnmatchedItem>> {
-        fetch_unmatched_items(self.datastore.read_exec(), &format!("SELECT {UNMATCHED_COLUMNS} FROM library_scan_unmatched_items WHERE library_id = {{}} AND title_id = {{}} AND status = 'pending' AND reason_code = {{}} ORDER BY id LIMIT 1001"), &[SqlArg::Text(library_id.to_owned()), SqlArg::Text(title_id.to_owned()), SqlArg::Text(scryer_application::location::conflicts::PENDING_REASON.to_owned())]).await
+        fetch_unmatched_items(self.datastore.read_exec(), &format!("SELECT {UNMATCHED_COLUMNS} FROM library_scan_unmatched_items WHERE library_id = {{}} AND title_id = {{}} AND status = 'pending' AND reason_code = {{}} ORDER BY id LIMIT 1001"), &[SqlArg::Text(library_id.to_owned()), SqlArg::Text(title_id.to_owned()), SqlArg::Text(scryer_application::location::conflicts::PENDING_REASON.code().to_owned())]).await
     }
 
     async fn list_library_scan_unmatched_items(
@@ -288,28 +289,29 @@ impl LibraryScanUnmatchedItemRepository for LibraryScanUnmatchedStore {
 
     async fn count_pending_library_scan_items_requiring_action(
         &self,
-        folder_ownership_reason_codes: &[&str],
+        folder_ownership_reasons: &[LibraryScanReason],
     ) -> AppResult<Option<Vec<(String, MediaFacet, i64)>>> {
-        let facets = [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime];
+        let facets = scryer_application::facet_definitions();
         let mut args = vec![SqlArg::Text(
             PendingImportStatus::Pending.as_str().to_string(),
         )];
         args.extend(
             facets
                 .iter()
-                .map(|facet| SqlArg::Text(facet.as_str().to_string())),
+                .map(|definition| SqlArg::Text(definition.id.to_string())),
         );
-        let reason_sql = if folder_ownership_reason_codes.is_empty() {
+        let facet_placeholders = vec!["{}"; facets.len()].join(", ");
+        let reason_sql = if folder_ownership_reasons.is_empty() {
             "1 = 0".to_string()
         } else {
             args.extend(
-                folder_ownership_reason_codes
+                folder_ownership_reasons
                     .iter()
-                    .map(|code| SqlArg::Text((*code).to_string())),
+                    .map(|reason| SqlArg::Text(reason.code().to_owned())),
             );
             format!(
                 "reason_code IN ({})",
-                std::iter::repeat_n("{}", folder_ownership_reason_codes.len())
+                std::iter::repeat_n("{}", folder_ownership_reasons.len())
                     .collect::<Vec<_>>()
                     .join(", ")
             )
@@ -319,7 +321,7 @@ impl LibraryScanUnmatchedItemRepository for LibraryScanUnmatchedStore {
             "SELECT library_id, facet, COUNT(*) AS count
                FROM library_scan_unmatched_items
               WHERE status = {{}}
-                AND facet IN ({{}}, {{}}, {{}})
+                AND facet IN ({facet_placeholders})
                 AND ({reason_sql} OR NOT (facet = {{}} AND title_id IS NOT NULL))
               GROUP BY library_id, facet"
         );
@@ -345,19 +347,15 @@ impl LibraryScanUnmatchedItemRepository for LibraryScanUnmatchedStore {
         facet: MediaFacet,
         status: PendingImportStatus,
         library_ids: &[String],
-        folder_ownership_reason_codes: &[&str],
+        folder_ownership_reasons: &[LibraryScanReason],
         limit: i64,
         offset: i64,
     ) -> AppResult<Option<(i64, Vec<LibraryScanUnmatchedItem>)>> {
         if library_ids.is_empty() {
             return Ok(Some((0, Vec::new())));
         }
-        let (where_sql, args) = requiring_action_page_filter(
-            &facet,
-            &status,
-            library_ids,
-            folder_ownership_reason_codes,
-        );
+        let (where_sql, args) =
+            requiring_action_page_filter(&facet, &status, library_ids, folder_ownership_reasons);
         let count_sql =
             format!("SELECT COUNT(*) AS count FROM library_scan_unmatched_items WHERE {where_sql}");
         let total = SqlRuntime::fetch_optional(self.datastore.read_exec(), &count_sql, &args)
@@ -480,7 +478,7 @@ fn requiring_action_page_filter(
     facet: &MediaFacet,
     status: &PendingImportStatus,
     library_ids: &[String],
-    folder_ownership_reason_codes: &[&str],
+    folder_ownership_reasons: &[LibraryScanReason],
 ) -> (String, Vec<SqlArg>) {
     let placeholders = |count: usize| {
         std::iter::repeat_n("{}", count)
@@ -498,17 +496,17 @@ fn requiring_action_page_filter(
     } else {
         ""
     };
-    let reason_sql = if folder_ownership_reason_codes.is_empty() {
+    let reason_sql = if folder_ownership_reasons.is_empty() {
         "1 = 0".to_string()
     } else {
         args.extend(
-            folder_ownership_reason_codes
+            folder_ownership_reasons
                 .iter()
-                .map(|code| SqlArg::Text((*code).to_string())),
+                .map(|reason| SqlArg::Text(reason.code().to_owned())),
         );
         format!(
             "reason_code IN ({})",
-            placeholders(folder_ownership_reason_codes.len())
+            placeholders(folder_ownership_reasons.len())
         )
     };
     args.push(SqlArg::Text(MediaFacet::Movie.as_str().to_string()));
@@ -567,6 +565,9 @@ fn push_unmatched_filters(
     if let Some(facet) = facet {
         sql.push_str(" AND facet = {}");
         args.push(SqlArg::Text(facet.as_str().to_string()));
+    } else {
+        // An item whose facet cannot be read is in no list and no count.
+        sql.push_str(" AND LOWER(facet) IN ('anime', 'movie', 'series')");
     }
     if let Some(scan_root) = scan_root {
         sql.push_str(" AND scan_root = {}");
@@ -596,11 +597,13 @@ async fn fetch_optional_unmatched_item(
     sql: &str,
     args: &[SqlArg],
 ) -> AppResult<Option<LibraryScanUnmatchedItem>> {
-    SqlRuntime::fetch_optional(exec, sql, args)
-        .await?
-        .as_ref()
-        .map(row_to_library_scan_unmatched_item)
-        .transpose()
+    let Some(row) = SqlRuntime::fetch_optional(exec, sql, args).await? else {
+        return Ok(None);
+    };
+    if MediaFacet::from_stored(&row.text("facet")?).is_err() {
+        return Ok(None);
+    }
+    row_to_library_scan_unmatched_item(&row).map(Some)
 }
 
 fn row_to_library_scan_unmatched_item(row: &SqlRow) -> AppResult<LibraryScanUnmatchedItem> {
@@ -617,9 +620,10 @@ fn row_to_library_scan_unmatched_item(row: &SqlRow) -> AppResult<LibraryScanUnma
         ))
     })?;
     let search_attempts_json = json_text_or(row, "search_attempts_json", "[]")?;
-    let search_attempts =
-        serde_json::from_str::<Vec<LibraryScanUnmatchedSearchAttempt>>(&search_attempts_json)
-            .map_err(repo_err)?;
+    let search_attempts = scryer_codec::json::from_str::<Vec<LibraryScanUnmatchedSearchAttempt>>(
+        &search_attempts_json,
+    )
+    .map_err(repo_err)?;
 
     Ok(LibraryScanUnmatchedItem {
         id: row.text("id")?,
@@ -635,7 +639,7 @@ fn row_to_library_scan_unmatched_item(row: &SqlRow) -> AppResult<LibraryScanUnma
         display_name: row.text("display_name")?,
         query: row.text("query")?,
         year_hint: row.opt_i32("year_hint")?,
-        reason_code: row.text("reason_code")?,
+        reason_code: StoredPendingImportReason::parse(&row.text("reason_code")?),
         error_message: row.opt_text("error_message")?,
         search_attempts,
         size_bytes: row.opt_i64("size_bytes")?,
@@ -686,6 +690,30 @@ mod tests {
             pool,
             writer_gate: std::sync::Arc::new(tokio::sync::Mutex::new(())),
         })
+    }
+
+    /// Leaving out an item whose facet cannot be read costs a count no table
+    /// read: the facet is in the index that answers it.
+    #[tokio::test]
+    async fn counts_across_facets_are_answered_from_an_index() {
+        let store = test_store().await;
+        for status in [None, Some(PendingImportStatus::Pending)] {
+            let (sql, args) = build_unmatched_count_sql(None, None, status);
+            let plan = SqlRuntime::fetch_all(
+                store.datastore.read_exec(),
+                &format!("EXPLAIN QUERY PLAN {sql}"),
+                &args,
+            )
+            .await
+            .expect("plan should read")
+            .iter()
+            .map(|row| row.text("detail").expect("plan detail"))
+            .collect::<Vec<_>>();
+            assert!(
+                !plan.is_empty() && plan.iter().all(|step| step.contains("COVERING INDEX")),
+                "{plan:?}"
+            );
+        }
     }
 
     async fn seed_row(
@@ -773,6 +801,38 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn an_item_with_an_unreadable_facet_is_in_no_list_and_not_found() {
+        let store = test_store().await;
+        for (id, facet) in [("kept", "movie"), ("ashen", "synthetic-facet")] {
+            seed_row(&store, id, None, facet, "pending", None, "no_match").await;
+        }
+        let listed = store
+            .list_library_scan_unmatched_items(None, None, None, 10, 0)
+            .await
+            .expect("the list reads");
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].id, "kept");
+        assert_eq!(
+            store
+                .count_library_scan_unmatched_items(None, None, None)
+                .await
+                .expect("count"),
+            1
+        );
+        for (id, found) in [("kept", true), ("ashen", false)] {
+            assert_eq!(
+                store
+                    .get_library_scan_unmatched_item(id)
+                    .await
+                    .expect("lookup")
+                    .is_some(),
+                found,
+                "{id}"
+            );
+        }
+    }
+
+    #[tokio::test]
     async fn grouped_requires_action_count_matches_rust_predicate() {
         let store = test_store().await;
         assert!(counts_via_sql(&store).await.is_empty());
@@ -787,7 +847,7 @@ mod tests {
             for facet in ["movie", "series", "anime", "music"] {
                 for status in ["pending", "ignored"] {
                     for title_id in [None, Some(""), Some("title-emberfall")] {
-                        for reason in [ownership[0], ownership[1], "no_match", ""] {
+                        for reason in [ownership[0].code(), ownership[1].code(), "no_match", ""] {
                             n += 1;
                             seed_row(
                                 &store,
@@ -832,7 +892,7 @@ mod tests {
             for facet in ["movie", "series", "anime"] {
                 for status in ["pending", "ignored"] {
                     for title_id in [None, Some("title-emberfall")] {
-                        for reason in [ownership[0], "no_match", ""] {
+                        for reason in [ownership[0].code(), "no_match", ""] {
                             n += 1;
                             let id = format!("item-{n:04}");
                             seed_row(store, &id, library, facet, status, title_id, reason).await;
@@ -1068,7 +1128,7 @@ mod tests {
             .enumerate()
             .map(|(k, mut item)| {
                 item.status = PendingImportStatus::Pending;
-                item.reason_code = format!("reason-{}", k % 3);
+                item.reason_code = StoredPendingImportReason::parse(&format!("reason-{}", k % 3));
                 item.size_bytes = k.is_multiple_of(2).then_some(k as i64);
                 item.scan_session_id = "session-batch".to_string();
                 item.updated_at = format!("2026-03-01T00:00:{k:02}+00:00");

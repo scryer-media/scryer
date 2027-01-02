@@ -38,6 +38,9 @@ codes are ISO 639-3 (`eng`, `jpn`, `fra`).
 | `size_bytes` | number? | Use `scryer.size_gib()`; may be null |
 | `age_days` | number? | Days since indexer published it |
 | `thumbs_up`, `thumbs_down` | number? | Indexer votes |
+| `info_hash` | string? | BitTorrent v1 info hash, 40 lowercase hex digits. Null for Usenet, v2-only torrents and listings that report none |
+| `tracker` | string? | `animebytes` or `nyaa`: the tracker whose torrent page the listing links to. Null for every other listing |
+| `tracker_torrent_id` | string? | The torrent's number on `tracker`, as text (`"123456"`). Null whenever `tracker` is null |
 | `normalized_tokens` | string[] | Ordered parser tokens |
 | `stereoscopy_tokens` | string[] | `stereo:three_d`, `stereo:layout:<layout>`, ... |
 | `stereoscopy` | object? | `presentation`, `layout?`, `sampling?`, `encoding?` |

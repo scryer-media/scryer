@@ -1,21 +1,21 @@
-//! WASI Preview 2 sandbox and store limits for the component hosts.
+//! WASI sandbox and store limits for the component hosts.
 //!
 //! Per invocation: a memory cap enforced by a tracking `ResourceLimiter`, and a
 //! WASI context whose only authority is the spec's preopened directories plus a
 //! private rw scratch dir (`TMPDIR`). Stdio is host-owned and captured for
 //! diagnostics — never inherited. No network, no env beyond `TMPDIR`.
 
-use scryer_application::disk::{Disk, ScratchDir};
+use scryer_application::disk::{Disk, FolderPin, PinnedFolder, PinnedOpen, ScratchDir};
 use scryer_application::{AppError, AppResult};
-use wasmtime_wasi::p2::pipe::{MemoryInputPipe, MemoryOutputPipe};
-use wasmtime_wasi::{FsPerms, WasiCtx, WasiCtxBuilder};
+use wasmtime_wasi::{FsPerms, WasiCtx};
 
-use crate::runtime_backing::PreopenSpec;
+use super::wasi::{self, CapturedOutput, WasiGenerations};
+use crate::runtime_backing::{ClientFolderOrigin, PreopenSpec};
 
 /// Provisional default memory cap for an archive instance: 1 GiB.
 ///
 /// Open question: the real sizing driver is solid-RAR dictionaries;
-/// WP2's benchmark against the real fixture finalises this. Operator-overridable
+/// a benchmark against the real fixture finalises this. Operator-overridable
 /// via `PluginInstanceSpec::memory_max_bytes`.
 pub(crate) const DEFAULT_ARCHIVE_MEMORY_CAP_BYTES: usize = 1024 * 1024 * 1024;
 
@@ -102,19 +102,19 @@ pub(crate) const DEFAULT_ARCHIVE_TABLE_ELEMENTS: usize = 1_000_000;
 
 /// Guest path (and `TMPDIR` value) for the per-invocation scratch dir used for
 /// large-member spill.
-const SCRATCH_GUEST_PATH: &str = "/tmp";
+pub(crate) const SCRATCH_GUEST_PATH: &str = "/tmp";
 
-/// argv[0] presented to the guest command for a process invocation.
+/// The program name every guest sees as `argv[0]`, whatever its family. Guests
+/// can read it through WASI, so the value does not change.
 const GUEST_ARGV0: &str = "scryer-archive-plugin";
 
-/// WASI subcommand arg for a describe invocation. The command binary
-/// self-describes when run as `<argv0> describe` — i.e. `"describe"` in argv[1],
-/// which the guest reads via `std::env::args().nth(1)` (coordinated guest
-/// contract) — printing its `PluginDescriptor` JSON to stdout and exiting 0.
+/// `argv[1]` of a describe invocation. The host calls the world's `describe`
+/// export; the argument only lets a guest see through WASI which kind of
+/// invocation it is in, so the value does not change.
 const DESCRIBE_ARG: &str = "describe";
 
-/// stdout capacity. Generous — the response is a JSON file listing; a write past
-/// this bound traps and is reported as a plugin failure.
+/// stdout capacity (diagnostic only); a write past this bound traps and is
+/// reported as a plugin failure.
 const STDOUT_CAPACITY_BYTES: usize = 64 * 1024 * 1024;
 /// stderr capacity (diagnostic only; the logged/attached portion is tailed).
 const STDERR_CAPACITY_BYTES: usize = 4 * 1024 * 1024;
@@ -196,25 +196,41 @@ impl wasmtime::ResourceLimiter for HostLimits {
     }
 }
 
-/// A built WASI Preview 2 context for one archive component invocation.
+/// A built WASI context for one component invocation.
 ///
-/// The component protocol carries the request and the response through the
-/// world's `process` export, so p2 stdio is diagnostics only: stdin is empty
+/// The request and the response travel through the world's `process` export, so
+/// stdio is diagnostics only: stdin is empty
 /// and stdout/stderr are captured for the failure message.
 pub(crate) struct PreparedComponentSandbox {
     pub(crate) wasi: WasiCtx,
-    pub(crate) stdout: MemoryOutputPipe,
-    pub(crate) stderr: MemoryOutputPipe,
+    pub(crate) stdout: CapturedOutput,
+    pub(crate) stderr: CapturedOutput,
     /// Kept alive for the invocation; dropped (and removed) afterwards.
     pub(crate) _scratch: ScratchDir,
 }
 
-/// Build the WASI Preview 2 sandbox for one component invocation.
+/// [`build_component_sandbox`] away from the async worker: creating the scratch
+/// folder and opening the preopens are blocking filesystem calls.
+pub(crate) async fn prepare_component_sandbox(
+    generations: WasiGenerations,
+    preopens: &[PreopenSpec],
+) -> AppResult<PreparedComponentSandbox> {
+    let preopens = preopens.to_vec();
+    tokio::task::spawn_blocking(move || build_component_sandbox(generations, &preopens))
+        .await
+        .map_err(|error| {
+            AppError::Repository(format!("plugin sandbox setup did not finish: {error}"))
+        })?
+}
+
+/// Build the WASI sandbox for one invocation of a component that imports
+/// `generations`.
 ///
 /// Directory authority is exactly the spec's preopens (read-only source,
 /// writable output) plus a private rw scratch dir exposed at `TMPDIR`. Nothing
 /// else is reachable — no network, no host env, no inherited stdio.
 pub(crate) fn build_component_sandbox(
+    generations: WasiGenerations,
     preopens: &[PreopenSpec],
 ) -> AppResult<PreparedComponentSandbox> {
     let scratch = Disk::process()
@@ -226,33 +242,53 @@ pub(crate) fn build_component_sandbox(
             ))
         })?;
 
-    let stdout = MemoryOutputPipe::new(STDOUT_CAPACITY_BYTES);
-    let stderr = MemoryOutputPipe::new(STDERR_CAPACITY_BYTES);
+    let stdout = CapturedOutput::new(STDOUT_CAPACITY_BYTES);
+    let stderr = CapturedOutput::new(STDERR_CAPACITY_BYTES);
 
-    let mut builder = WasiCtxBuilder::new();
+    let mut builder = wasi::context_builder(generations, &stdout, &stderr);
     builder
-        .allow_blocking_current_thread(false)
-        .stdin(MemoryInputPipe::new(Vec::<u8>::new()))
-        .stdout(stdout.clone())
-        .stderr(stderr.clone())
         .args(&[GUEST_ARGV0])
         .env("TMPDIR", SCRATCH_GUEST_PATH);
 
-    for preopen in preopens {
+    // Held until every folder is open, so none is opened from under its pin.
+    let pinned = pin_client_folders(preopens)?;
+    for (preopen, pinned) in preopens.iter().zip(&pinned) {
         let perms = if preopen.writable {
             FsPerms::ReadWrite
         } else {
             FsPerms::ReadOnly
         };
+        let open_as = pinned.as_ref().map(PinnedFolder::open_as);
+        let host_path = match &open_as {
+            Some(PinnedOpen::Held(path) | PinnedOpen::ByName(path)) => path,
+            None => &preopen.host_path,
+        };
         builder
-            .preopened_dir(&preopen.host_path, &preopen.guest_path, perms)
-            .map_err(|error| {
-                AppError::Repository(format!(
+            .preopened_dir(host_path, &preopen.guest_path, perms)
+            .map_err(|error| match &preopen.client_folder {
+                Some(origin) => client_folder_unreachable(
+                    &origin.setting,
+                    &origin.folder,
+                    error
+                        .downcast_ref::<std::io::Error>()
+                        .map(std::io::Error::kind),
+                ),
+                None => AppError::Repository(format!(
                     "failed to preopen '{}' as '{}' for archive plugin: {error}",
                     preopen.host_path.display(),
                     preopen.guest_path
-                ))
+                )),
             })?;
+        // Opened by name: the name must still lead to the folder that was
+        // checked, or what was opened is another one.
+        if let (Some(origin), Some(pinned), Some(PinnedOpen::ByName(path))) =
+            (&preopen.client_folder, pinned, &open_as)
+            && !Disk::process()
+                .pin_still_named_blocking(pinned)
+                .map_err(|error| unopened(origin, error))?
+        {
+            return Err(client_folder_behind_link(origin, &preopen.host_path, path));
+        }
     }
 
     builder
@@ -271,18 +307,202 @@ pub(crate) fn build_component_sandbox(
     })
 }
 
-/// A minimal WASI Preview 2 context for a describe invocation: no filesystem,
+/// Reaches each preopen that is a client's own folder without following a
+/// link, and holds it; `None` for a folder Scryer chose itself.
+///
+/// A plugin may have put links in any folder a client was ever granted, so a
+/// link at a granted folder, or on the way to it, is refused rather than
+/// followed. The folders held also tell where one lies inside another by a
+/// path that does not show it: another letter case, or a second mount.
+///
+/// Probes, for each command: one open and one read of the open folder per
+/// name in each client folder's path; where the folder can only be opened by
+/// name, the same walk once more after the open.
+fn pin_client_folders(preopens: &[PreopenSpec]) -> AppResult<Vec<Option<PinnedFolder>>> {
+    let mut pinned = Vec::with_capacity(preopens.len());
+    for preopen in preopens {
+        let Some(origin) = &preopen.client_folder else {
+            pinned.push(None);
+            continue;
+        };
+        let found = Disk::process()
+            .pin_folder_blocking(&preopen.host_path)
+            .map_err(|error| unopened(origin, error))?;
+        pinned.push(Some(match found {
+            FolderPin::Pinned(folder) => folder,
+            FolderPin::Link { at } => {
+                return Err(client_folder_behind_link(origin, &preopen.host_path, &at));
+            }
+            FolderPin::NotAFolder { .. } => {
+                return Err(client_folder_unreachable(
+                    &origin.setting,
+                    &origin.folder,
+                    Some(std::io::ErrorKind::NotADirectory),
+                ));
+            }
+        }));
+    }
+    for (preopen, inner) in preopens.iter().zip(&pinned) {
+        let (Some(origin), Some(inner)) = (&preopen.client_folder, inner) else {
+            continue;
+        };
+        if preopens.iter().zip(&pinned).any(|(outer_spec, outer)| {
+            outer_spec.writable && outer.as_ref().is_some_and(|outer| inner.lies_below(outer))
+        }) {
+            return Err(client_folder_inside_writable(
+                &origin.setting,
+                &origin.folder,
+                preopen.writable,
+            ));
+        }
+    }
+    Ok(pinned)
+}
+
+fn unopened(origin: &ClientFolderOrigin, error: scryer_application::disk::DiskError) -> AppError {
+    client_folder_unreachable(
+        &origin.setting,
+        &origin.folder,
+        Some(std::io::Error::from(error).kind()),
+    )
+}
+
+/// `folder` with every link resolved, spelled the way an operator enters it.
+/// `None` when it leads nowhere, cannot be read, or has a name that is not
+/// text and so could not be entered.
+///
+/// Probes: one resolve.
+fn real_folder_path(folder: &std::path::Path) -> Option<String> {
+    let real = Disk::process().canonicalize_blocking(folder).ok()?;
+    real.to_str().map(without_verbatim_prefix)
+}
+
+/// Windows resolves `C:\x` to `\\?\C:\x` and `\\server\share` to
+/// `\\?\UNC\server\share`; this gives the plain spelling back.
+fn without_verbatim_prefix(path: &str) -> String {
+    if let Some(share) = path.strip_prefix(r"\\?\UNC\") {
+        return format!(r"\\{share}");
+    }
+    path.strip_prefix(r"\\?\").unwrap_or(path).to_string()
+}
+
+/// The refusal for a client folder that is a link, or lies behind one. It
+/// names the folder's real path when there is one.
+fn client_folder_behind_link(
+    origin: &ClientFolderOrigin,
+    folder: &std::path::Path,
+    link: &std::path::Path,
+) -> AppError {
+    use scryer_application::RefusalFact;
+    use scryer_application::error_reasons::integration;
+
+    let setting = &origin.setting;
+    let mut facts = vec![
+        RefusalFact::new(
+            integration::DOWNLOAD_CLIENT_FOLDER_FIELD_FACT,
+            setting.as_str(),
+        ),
+        RefusalFact::new(
+            integration::DOWNLOAD_CLIENT_FOLDER_FACT,
+            origin.folder.as_str(),
+        ),
+        RefusalFact::new(
+            integration::DOWNLOAD_CLIENT_FOLDER_LINK_FACT,
+            link.to_string_lossy().into_owned(),
+        ),
+    ];
+    let advice = match real_folder_path(folder) {
+        Some(real) => {
+            let advice = format!("Enter this path instead: {real}");
+            facts.push(RefusalFact::new(
+                integration::DOWNLOAD_CLIENT_FOLDER_REAL_PATH_FACT,
+                real,
+            ));
+            advice
+        }
+        None => "Enter the real path the link leads to.".to_string(),
+    };
+    AppError::validation_refused_with_facts(
+        scryer_application::IntegrationReason::DownloadClientFolderBehindLink,
+        format!(
+            "The folder in the download client's {setting} setting is a link, or is reached through one. {advice}"
+        ),
+        facts,
+    )
+}
+
+/// The refusal for a client folder that lies inside another folder of the
+/// same client its plugin may write.
+pub(crate) fn client_folder_inside_writable(
+    setting: &str,
+    folder: &str,
+    writable: bool,
+) -> AppError {
+    use scryer_application::error_reasons::integration;
+    use scryer_application::{IntegrationReason, RefusalFact};
+
+    let (reason, sentence) = if writable {
+        (
+            IntegrationReason::DownloadClientWritableFolderInsideWritable,
+            format!(
+                "The folder in the download client's {setting} setting lies inside another folder the client may change. Choose folders that do not overlap."
+            ),
+        )
+    } else {
+        (
+            IntegrationReason::DownloadClientReadOnlyFolderInsideWritable,
+            format!(
+                "The folder in the download client's {setting} setting is read-only but lies inside a folder the client may change."
+            ),
+        )
+    };
+    AppError::validation_refused_with_facts(
+        reason,
+        sentence,
+        vec![
+            RefusalFact::new(integration::DOWNLOAD_CLIENT_FOLDER_FIELD_FACT, setting),
+            RefusalFact::new(integration::DOWNLOAD_CLIENT_FOLDER_FACT, folder),
+        ],
+    )
+}
+
+/// The refusal for a folder a download client's settings name that its plugin
+/// cannot be given: not an absolute folder path, or one Scryer cannot open.
+pub(crate) fn client_folder_unreachable(
+    setting: &str,
+    folder: &str,
+    kind: Option<std::io::ErrorKind>,
+) -> AppError {
+    use scryer_application::RefusalFact;
+    use scryer_application::error_reasons::integration;
+
+    let why = match kind {
+        Some(std::io::ErrorKind::NotFound) => "it does not exist",
+        Some(std::io::ErrorKind::PermissionDenied) => "Scryer is not allowed to open it",
+        Some(std::io::ErrorKind::NotADirectory) => "it is not a folder",
+        Some(_) => "it could not be opened",
+        None => "it is not the full path of a folder",
+    };
+    AppError::validation_refused_with_facts(
+        scryer_application::IntegrationReason::DownloadClientFolderUnreachable,
+        format!("The folder in the download client's {setting} setting cannot be used: {why}."),
+        vec![
+            RefusalFact::new(integration::DOWNLOAD_CLIENT_FOLDER_FIELD_FACT, setting),
+            RefusalFact::new(integration::DOWNLOAD_CLIENT_FOLDER_FACT, folder),
+        ],
+    )
+}
+
+/// A minimal WASI context for a describe invocation: no filesystem,
 /// no network, captured stdio. A describe call is a pure function of the
 /// artifact.
-pub(crate) fn build_component_describe_sandbox() -> (WasiCtx, MemoryOutputPipe) {
-    let stderr = MemoryOutputPipe::new(STDERR_CAPACITY_BYTES);
-    let mut builder = WasiCtxBuilder::new();
-    builder
-        .allow_blocking_current_thread(false)
-        .stdin(MemoryInputPipe::new(Vec::<u8>::new()))
-        .stdout(MemoryOutputPipe::new(STDOUT_CAPACITY_BYTES))
-        .stderr(stderr.clone())
-        .args(&[GUEST_ARGV0, DESCRIBE_ARG]);
+pub(crate) fn build_component_describe_sandbox(
+    generations: WasiGenerations,
+) -> (WasiCtx, CapturedOutput) {
+    let stdout = CapturedOutput::new(STDOUT_CAPACITY_BYTES);
+    let stderr = CapturedOutput::new(STDERR_CAPACITY_BYTES);
+    let mut builder = wasi::context_builder(generations, &stdout, &stderr);
+    builder.args(&[GUEST_ARGV0, DESCRIBE_ARG]);
     (builder.build(), stderr)
 }
 
@@ -423,7 +643,8 @@ mod tests {
             PreopenSpec::writable(output.path(), "/scryer/output"),
         ];
 
-        let sandbox = build_component_sandbox(&preopens).expect("build component sandbox");
+        let sandbox = build_component_sandbox(WasiGenerations::default(), &preopens)
+            .expect("build component sandbox");
 
         assert!(sandbox.stdout.contents().is_empty());
         assert!(sandbox.stderr.contents().is_empty());
@@ -435,12 +656,277 @@ mod tests {
         let missing = std::env::temp_dir().join("scryer-archive-component-missing-preopen");
         let _ = std::fs::remove_dir_all(&missing);
 
-        let Err(error) =
-            build_component_sandbox(&[PreopenSpec::read_only(&missing, "/scryer/source")])
-        else {
+        let Err(error) = build_component_sandbox(
+            WasiGenerations::default(),
+            &[PreopenSpec::read_only(&missing, "/scryer/source")],
+        ) else {
             panic!("a missing preopen must fail the invocation, not be skipped");
         };
 
         assert!(error.to_string().contains("failed to preopen"), "{error}");
+    }
+
+    fn origin(setting: &str, folder: &str) -> crate::runtime_backing::ClientFolderOrigin {
+        crate::runtime_backing::ClientFolderOrigin {
+            setting: setting.to_string(),
+            folder: folder.to_string(),
+        }
+    }
+
+    struct DirectoryView {
+        table: wasmtime::component::ResourceTable,
+        wasi: WasiCtx,
+    }
+
+    impl wasmtime_wasi::WasiView for DirectoryView {
+        fn ctx(&mut self) -> wasmtime_wasi::WasiCtxView<'_> {
+            wasmtime_wasi::WasiCtxView {
+                ctx: &mut self.wasi,
+                table: &mut self.table,
+            }
+        }
+    }
+
+    /// What a guest finds in this sandbox: each directory it can name, and
+    /// whether it may change entries there.
+    async fn reachable_directories(sandbox: PreparedComponentSandbox) -> Vec<(String, bool)> {
+        use wasmtime_wasi::filesystem::WasiFilesystemView;
+        use wasmtime_wasi::p2::bindings::filesystem::{preopens, types};
+
+        let mut view = DirectoryView {
+            table: wasmtime::component::ResourceTable::new(),
+            wasi: sandbox.wasi,
+        };
+        let directories = preopens::Host::get_directories(&mut view.filesystem()).unwrap();
+        let mut reachable = Vec::new();
+        for (descriptor, name) in directories {
+            let flags = types::HostDescriptor::get_flags(
+                &mut view.filesystem(),
+                wasmtime::component::Resource::new_borrow(descriptor.rep()),
+            )
+            .await
+            .unwrap();
+            reachable.push((
+                name,
+                flags.contains(types::DescriptorFlags::MUTATE_DIRECTORY),
+            ));
+        }
+        reachable
+    }
+
+    /// A download client's folders are the only directories its plugin can
+    /// name besides its private scratch folder, each with the access its
+    /// setting asked for.
+    #[tokio::test]
+    async fn a_client_folder_sandbox_reaches_only_those_folders() {
+        let root = tempfile::tempdir().expect("fixture root");
+        let drop = root.path().join("drop");
+        let watch = root.path().join("watch");
+        std::fs::create_dir_all(&drop).unwrap();
+        std::fs::create_dir_all(&watch).unwrap();
+        std::fs::write(root.path().join("beside.txt"), b"x").unwrap();
+        let drop = drop.to_string_lossy().into_owned();
+        let watch = watch.to_string_lossy().into_owned();
+
+        let sandbox = build_component_sandbox(
+            WasiGenerations::default(),
+            &[
+                PreopenSpec::client_folder(&drop, true, origin("torrent_folder", &drop)),
+                PreopenSpec::client_folder(&watch, false, origin("watch_folder", &watch)),
+            ],
+        )
+        .expect("both folders open");
+
+        assert_eq!(
+            reachable_directories(sandbox).await,
+            vec![
+                (drop, true),
+                (watch, false),
+                (SCRATCH_GUEST_PATH.to_string(), true),
+            ]
+        );
+    }
+
+    /// The refusal of a folder behind a link carries the path to enter
+    /// instead. A link that leads nowhere has none, and is refused the same.
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_behind_a_link_is_refused_with_its_real_path() {
+        use scryer_application::RefusalFact;
+        use scryer_application::error_reasons::integration;
+
+        let temp = tempfile::tempdir().expect("fixture root");
+        let root = temp.path().canonicalize().expect("fixture root resolves");
+        std::fs::create_dir_all(root.join("real/deep")).unwrap();
+        std::os::unix::fs::symlink("real", root.join("linked")).unwrap();
+        std::os::unix::fs::symlink("missing", root.join("dangling")).unwrap();
+
+        for (folder, link, real) in [
+            ("linked", "linked", Some("real")),
+            ("linked/deep", "linked", Some("real/deep")),
+            ("dangling", "dangling", None),
+        ] {
+            let text = |name: &str| root.join(name).to_string_lossy().into_owned();
+            let saved = text(folder);
+            let Err(error) = build_component_sandbox(
+                WasiGenerations::default(),
+                &[PreopenSpec::client_folder(
+                    &saved,
+                    true,
+                    origin("watch_folder", &saved),
+                )],
+            ) else {
+                panic!("{folder} must be refused");
+            };
+
+            let mut facts = vec![
+                RefusalFact::new(
+                    integration::DOWNLOAD_CLIENT_FOLDER_FIELD_FACT,
+                    "watch_folder",
+                ),
+                RefusalFact::new(integration::DOWNLOAD_CLIENT_FOLDER_FACT, saved.as_str()),
+                RefusalFact::new(integration::DOWNLOAD_CLIENT_FOLDER_LINK_FACT, text(link)),
+            ];
+            facts.extend(real.map(|real| {
+                RefusalFact::new(
+                    integration::DOWNLOAD_CLIENT_FOLDER_REAL_PATH_FACT,
+                    text(real),
+                )
+            }));
+            assert_eq!(
+                error.validation_reason(),
+                Some("INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK")
+            );
+            assert_eq!(error.refusal_facts(), facts, "{folder}");
+            if let Some(real) = real {
+                assert!(error.to_string().contains(&text(real)), "{folder}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_resolved_windows_path_is_spelled_the_way_it_is_entered() {
+        for (resolved, entered) in [
+            (r"\\?\C:\Watch", r"C:\Watch"),
+            (r"\\?\UNC\nas\share\Watch", r"\\nas\share\Watch"),
+            (r"C:\Watch", r"C:\Watch"),
+            ("/data/watch", "/data/watch"),
+        ] {
+            assert_eq!(without_verbatim_prefix(resolved), entered);
+        }
+    }
+
+    /// A granted folder replaced by a link is refused, whether the link takes
+    /// the folder's own name or one on the way to it, and what the link leads
+    /// to is not opened. A folder beside it is still granted.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_client_folder_replaced_by_a_link_is_refused() {
+        use scryer_application::error_reasons::integration;
+
+        let temp = tempfile::tempdir().expect("fixture root");
+        let root = temp.path().canonicalize().expect("fixture root resolves");
+        let outer = root.join("drop");
+        let inner = outer.join("inner");
+        let beside = root.join("beside");
+        std::fs::create_dir_all(inner.join("deep")).unwrap();
+        std::fs::create_dir(&beside).unwrap();
+        let build = |folder: &std::path::Path| {
+            let folder = folder.to_string_lossy().into_owned();
+            build_component_sandbox(
+                WasiGenerations::default(),
+                &[PreopenSpec::client_folder(
+                    &folder,
+                    true,
+                    origin("watch_folder", &folder),
+                )],
+            )
+        };
+        build(&inner).expect("a real folder opens");
+
+        // What a plugin that could write the outer folder leaves behind.
+        std::fs::rename(&inner, root.join("moved")).unwrap();
+        std::fs::create_dir_all(root.join("elsewhere/deep")).unwrap();
+        std::os::unix::fs::symlink("../elsewhere", &inner).unwrap();
+
+        for folder in [inner.clone(), inner.join("deep")] {
+            let Err(error) = build(&folder) else {
+                panic!("{} must be refused", folder.display());
+            };
+            assert_eq!(
+                error.validation_reason(),
+                Some("INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK")
+            );
+            assert_eq!(
+                error.refusal_facts()[2],
+                scryer_application::RefusalFact::new(
+                    integration::DOWNLOAD_CLIENT_FOLDER_LINK_FACT,
+                    inner.to_string_lossy().into_owned(),
+                )
+            );
+        }
+
+        let sandbox = build(&beside).expect("an unrelated folder opens");
+        assert_eq!(
+            reachable_directories(sandbox).await,
+            vec![
+                (beside.to_string_lossy().into_owned(), true),
+                (SCRATCH_GUEST_PATH.to_string(), true),
+            ]
+        );
+    }
+
+    /// With no folders, a download client's plugin reaches its scratch folder
+    /// and nothing else, as before.
+    #[tokio::test]
+    async fn a_sandbox_without_client_folders_reaches_only_scratch() {
+        let sandbox = build_component_sandbox(WasiGenerations::default(), &[]).expect("sandbox");
+
+        assert_eq!(
+            reachable_directories(sandbox).await,
+            vec![(SCRATCH_GUEST_PATH.to_string(), true)]
+        );
+    }
+
+    /// A client folder that cannot be opened is a coded refusal naming the
+    /// setting and the folder, never a host failure the client has to read.
+    #[test]
+    fn a_missing_client_folder_is_refused_with_its_setting() {
+        let root = tempfile::tempdir().expect("fixture root");
+        let missing = root.path().join("not-there");
+        let missing = missing.to_string_lossy().into_owned();
+
+        let saved = format!("  {missing}/  ");
+        let Err(error) = build_component_sandbox(
+            WasiGenerations::default(),
+            &[PreopenSpec::client_folder(
+                &missing,
+                true,
+                origin("watch_folder", saved.trim()),
+            )],
+        ) else {
+            panic!("a missing client folder must refuse the invocation");
+        };
+
+        use scryer_application::error_reasons::integration;
+        assert_eq!(
+            error
+                .validation_reason()
+                .and_then(scryer_application::IntegrationReason::parse),
+            Some(scryer_application::IntegrationReason::DownloadClientFolderUnreachable)
+        );
+        assert_eq!(
+            error.refusal_facts(),
+            &[
+                scryer_application::RefusalFact::new(
+                    integration::DOWNLOAD_CLIENT_FOLDER_FIELD_FACT,
+                    "watch_folder"
+                ),
+                scryer_application::RefusalFact::new(
+                    integration::DOWNLOAD_CLIENT_FOLDER_FACT,
+                    saved.trim()
+                ),
+            ]
+        );
     }
 }

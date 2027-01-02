@@ -2,6 +2,7 @@ import { useState } from "react";
 import { translateProviderConfigText } from "@/lib/i18n/provider-config-text";
 import { FolderOpen } from "lucide-react";
 import { FolderBrowserDialog } from "@/components/setup/folder-browser-dialog";
+import { ConfigFieldNote } from "@/components/common/config-field-note";
 import { InfoHelp } from "@/components/common/info-help";
 import { Button } from "@/components/ui/button";
 import { Checkbox, CheckboxField } from "@/components/ui/checkbox";
@@ -39,6 +40,7 @@ export function DownloadClientConfigField({
   idPrefix = "download-client-field",
   onChange,
   onClearStoredSecret,
+  error = null,
 }: {
   field: ConfigFieldDef;
   value: string;
@@ -46,6 +48,8 @@ export function DownloadClientConfigField({
   idPrefix?: string;
   onChange: (key: string, value: string) => void;
   onClearStoredSecret?: (key: string) => void;
+  /** Why this field was refused, shown under it. */
+  error?: string | null;
 }) {
   const t = useTranslate();
   const field = {
@@ -62,6 +66,19 @@ export function DownloadClientConfigField({
   const [browserOpen, setBrowserOpen] = useState(false);
   const fieldId = selectorId(idPrefix, field.key);
   const optionIdPrefix = `${idPrefix}-option`;
+  const errorId = `${fieldId}-error`;
+  const invalidProps = error
+    ? { "aria-invalid": true, "aria-describedby": errorId }
+    : {};
+  const errorText = error ? (
+    <p
+      id={errorId}
+      role="alert"
+      className="mt-1.5 text-xs text-[var(--scry-danger-text)]"
+    >
+      {error}
+    </p>
+  ) : null;
   const isFileBackedField = isFileBackedDownloadClientConfigField(field);
   const help = field.helpText ? (
     <InfoHelp
@@ -78,20 +95,8 @@ export function DownloadClientConfigField({
     ) : null;
 
   if (field.fieldType === "INFO") {
-    // A note from the plugin, not a setting: it never takes or keeps a value.
     return (
-      <div
-        id={fieldId}
-        role="note"
-        className="space-y-1 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm md:col-span-3"
-      >
-        <p className="font-medium">{field.label}</p>
-        {field.helpText ? (
-          <p className="whitespace-pre-line text-muted-foreground">
-            {field.helpText}
-          </p>
-        ) : null}
-      </div>
+      <ConfigFieldNote id={fieldId} label={field.label} text={field.helpText} />
     );
   }
 
@@ -131,8 +136,10 @@ export function DownloadClientConfigField({
           value={value || field.defaultValue || ""}
           onValueChange={(next) => onChange(field.key, next)}
         >
-          <SelectTrigger id={fieldId} className="w-full">
-            <SelectValue />
+          <SelectTrigger id={fieldId} className="w-full" {...invalidProps}>
+            <SelectValue
+              placeholder={t("settings.ruleBuilderActionChoicePlaceholder")}
+            />
           </SelectTrigger>
           <SelectContent>
             {field.options.map((option) => (
@@ -142,6 +149,7 @@ export function DownloadClientConfigField({
             ))}
           </SelectContent>
         </Select>
+        {errorText}
       </label>
     );
   }
@@ -162,12 +170,14 @@ export function DownloadClientConfigField({
           value={value || field.defaultValue || ""}
           onValueChange={(next) => onChange(field.key, next)}
           ariaLabel={field.label}
+          placeholder={t("settings.ruleBuilderActionChoicePlaceholder")}
           optionIdPrefix={optionIdPrefix}
           options={field.options.map((option) => ({
             value: option.value,
             label: option.label,
           }))}
         />
+        {errorText}
       </div>
     );
   }
@@ -184,7 +194,7 @@ export function DownloadClientConfigField({
           {requiredMarker}
           {help}
         </Label>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {field.options.map((option) => {
             const optionId = selectorId(
               optionIdPrefix,
@@ -224,6 +234,7 @@ export function DownloadClientConfigField({
             );
           })}
         </div>
+        {errorText}
       </div>
     );
   }
@@ -246,7 +257,9 @@ export function DownloadClientConfigField({
           required={field.required && !hasStoredSecretValue}
           placeholder={field.defaultValue ?? ""}
           rows={5}
+          {...invalidProps}
         />
+        {errorText}
       </label>
     );
   }
@@ -277,6 +290,7 @@ export function DownloadClientConfigField({
                 ? t("form.apiKeyStoredPlaceholder")
                 : (field.defaultValue ?? "")
             }
+            {...invalidProps}
           />
           <Button
             type="button"
@@ -289,6 +303,7 @@ export function DownloadClientConfigField({
             <FolderOpen className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
+        {errorText}
         <FolderBrowserDialog
           open={browserOpen}
           onOpenChange={setBrowserOpen}
@@ -328,6 +343,7 @@ export function DownloadClientConfigField({
               ? t("form.apiKeyStoredPlaceholder")
               : (field.defaultValue ?? "")
           }
+          {...invalidProps}
         />
         {field.fieldType === "PASSWORD" &&
         hasStoredSecretValue &&
@@ -342,6 +358,7 @@ export function DownloadClientConfigField({
           </Button>
         ) : null}
       </div>
+      {errorText}
     </div>
   );
 }

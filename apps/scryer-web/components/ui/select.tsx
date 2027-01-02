@@ -2,6 +2,7 @@ import * as React from "react";
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import { Select as SelectPrimitive } from "radix-ui";
 
+import { useDialogOnBack } from "@/lib/hooks/use-back-layer";
 import { cn } from "@/lib/utils";
 
 export type SelectSize = "sm" | "compact" | "default" | "large";
@@ -48,7 +49,7 @@ function selectTriggerClassName({
   className,
 }: SelectTriggerStyleOptions = {}) {
   return cn(
-    "flex w-fit items-center justify-between gap-2 whitespace-nowrap border px-3 text-sm text-[var(--scry-ink2)] outline-none transition-[border-color,background-color,box-shadow,color]",
+    "flex w-fit max-w-full items-center justify-between gap-2 whitespace-nowrap border px-3 text-sm text-[var(--scry-ink2)] outline-none transition-[border-color,background-color,box-shadow,color]",
     "border-[var(--scry-border2)] bg-[var(--scry-inset)] shadow-[0_1px_0_rgba(255,255,255,0.035)]",
     "hover:border-[var(--scry-bhover2)] hover:bg-well",
     "focus-visible:border-[rgba(var(--scry-accent-rgb),0.72)] focus-visible:ring-2 focus-visible:ring-[rgba(var(--scry-accent-rgb),0.28)]",
@@ -86,9 +87,13 @@ function selectItemClassName(className?: string) {
 }
 
 function Select({
+  open,
+  defaultOpen,
+  onOpenChange,
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Root>) {
-  return <SelectPrimitive.Root data-slot="select" {...props} />;
+  const state = useDialogOnBack({ open, defaultOpen, onOpenChange }, "menu");
+  return <SelectPrimitive.Root data-slot="select" {...state} {...props} />;
 }
 
 function SelectGroup({

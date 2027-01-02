@@ -12,6 +12,7 @@ import { createPortal } from "react-dom";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { FilteredPluginList } from "@/components/views/settings/filtered-plugin-list";
 import { SETTINGS_REFERENCE_SLOT_ID } from "@/components/containers/settings/settings-container";
+import { WeaverLinkPanel } from "@/components/containers/settings/weaver-link-panel";
 import { SettingsDownloadClientsSection } from "@/components/views/settings/settings-download-clients-section";
 import {
   createDownloadClientMutation,
@@ -31,6 +32,8 @@ import { DEFAULT_DOWNLOAD_CLIENT_DRAFT } from "@/lib/constants/download-clients"
 import { useClient } from "urql";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
+import { dismissGlobalStatusToast } from "@/lib/hooks/use-global-status-toast";
+import { translateProviderConfigText } from "@/lib/i18n/provider-config-text";
 import {
   isReportedConnectionFeedbackError,
   runConnectionFeedback,
@@ -38,13 +41,16 @@ import {
 import {
   buildDownloadClientConfigValues,
   buildDownloadClientSaveFields,
+  downloadClientIsTestedOnSave,
   downloadClientConnectionTestBlocker,
   normalizeDownloadClientDraft,
   buildDownloadClientDraftFromRecord,
   buildDownloadClientTypeOptions,
+  findMissingRequiredDownloadClientConfigField,
   ensureDownloadClientTypeOption,
   isBuiltInDownloadClientType,
-  isHostlessDownloadClientType,
+  localizedDownloadClientConfigFields,
+  isHostlessDownloadClient,
   normalizeDownloadClientType,
 } from "@/lib/utils/download-clients";
 import { providerConfigValuesToRecord } from "@/lib/utils/provider-config";
@@ -72,6 +78,11 @@ import {
   buildDownloadClientRoutingState,
   serializeDownloadClientRoutingEntries,
 } from "@/lib/utils/download-client-routing";
+import {
+  readWeaverLinkReturn,
+  weaverLinkRefusalKey,
+} from "@/lib/utils/weaver-link";
+import { FORM_VALIDATION_STATUS } from "@/lib/utils/status-toast";
 
 type SettingsDownloadClientsSectionProps = ComponentProps<
   typeof SettingsDownloadClientsSection
@@ -142,6 +153,22 @@ export function SettingsDownloadClientsContainer({
   const [mutatingDownloadClientId, setMutatingDownloadClientId] = useState<
     string | null
   >(null);
+  const [missingConfigFieldKey, setMissingConfigFieldKey] = useState<
+    string | null
+  >(null);
+  // The Weaver known to be linked; the form asks for no API key while it is
+  // the client being edited.
+  const [linkedWeaverId, setLinkedWeaverId] = useState<string | null>(null);
+  const handleWeaverLinkedChange = useCallback(
+    (linked: boolean) =>
+      setLinkedWeaverId(linked ? editingDownloadClientId : null),
+    [editingDownloadClientId],
+  );
+  // What the last test or save said was about the type just replaced.
+  const handleDownloadClientTypeChanged = useCallback(() => {
+    dismissGlobalStatusToast(DOWNLOAD_CLIENT_TEST_FAILED_TOAST_ID);
+    setMissingConfigFieldKey(null);
+  }, []);
   const [
     isTestingDownloadClientConnection,
     setIsTestingDownloadClientConnection,
@@ -195,6 +222,7 @@ export function SettingsDownloadClientsContainer({
 
   const resetDownloadClientDraft = useCallback(() => {
     setEditingDownloadClientId(null);
+    setMissingConfigFieldKey(null);
     setDownloadClientDraft(
       cloneDownloadClientDraft({
         ...DEFAULT_DOWNLOAD_CLIENT_DRAFT,
@@ -546,6 +574,14 @@ export function SettingsDownloadClientsContainer({
       )?.configFields ?? []
     );
   }, [availableDownloadClientTypeOptions, downloadClientDraft.clientType]);
+  const selectedDownloadClientIsHostless = useMemo(
+    () =>
+      isHostlessDownloadClient(
+        downloadClientDraft.clientType,
+        availableDownloadClientTypeOptions,
+      ),
+    [availableDownloadClientTypeOptions, downloadClientDraft.clientType],
+  );
   const editingStoredSecretKeys = useMemo(
     () =>
       new Set<string>(
@@ -571,6 +607,35 @@ export function SettingsDownloadClientsContainer({
     setAwaitingBaselineSync(true);
   }, [resetDownloadClientDraft]);
 
+  // Refuses a blank required field before anything is sent, naming the field by
+  // its label and marking it.
+  const refuseMissingConfigField = (draft: DownloadClientDraft): boolean => {
+    const missing = findMissingRequiredDownloadClientConfigField(
+      draft,
+      selectedDownloadClientConfigFields,
+      editingStoredSecretKeys,
+    );
+    setMissingConfigFieldKey(missing?.key ?? null);
+    if (!missing) {
+      return false;
+    }
+    const [shown = missing] = localizedDownloadClientConfigFields(
+      draft.clientType,
+      [missing],
+      t,
+    );
+    setGlobalStatus(
+      t("validation.fieldRequired", {
+        field: translateProviderConfigText(shown.label, t),
+      }),
+      {
+        ...FORM_VALIDATION_STATUS,
+        toastId: DOWNLOAD_CLIENT_TEST_FAILED_TOAST_ID,
+      },
+    );
+    return true;
+  };
+
   const submitDownloadClient = async (
     event: React.FormEvent<HTMLFormElement>,
   ) => {
@@ -583,6 +648,7 @@ export function SettingsDownloadClientsContainer({
       selectedDownloadClientConfigFields,
       editingStoredSecretKeys,
       editingSavedConfigValues,
+      selectedDownloadClientIsHostless,
     );
     setDownloadClientDraft(draft);
     const payload = {
@@ -591,18 +657,26 @@ export function SettingsDownloadClientsContainer({
       isEnabled: draft.isEnabled,
     };
 
-    if (
-      !payload.name ||
-      (!payload.host && !isHostlessDownloadClientType(payload.clientType))
-    ) {
+    if (!payload.name || (!payload.host && !selectedDownloadClientIsHostless)) {
       const message = t("settings.downloadClientValidation");
-      setGlobalStatus(message);
+      setGlobalStatus(message, FORM_VALIDATION_STATUS);
+      return;
+    }
+
+    if (refuseMissingConfigField(draft)) {
       return;
     }
 
     setMutatingDownloadClientId(editingDownloadClientId || "new");
     try {
-      if (isBuiltInDownloadClientType(payload.clientType)) {
+      if (
+        isBuiltInDownloadClientType(payload.clientType) &&
+        downloadClientIsTestedOnSave(
+          payload.clientType,
+          draft.apiKey,
+          editingStoredSecretKeys,
+        )
+      ) {
         await runConnectionFeedback({
           setGlobalStatus,
           t,
@@ -709,13 +783,20 @@ export function SettingsDownloadClientsContainer({
         selectedDownloadClientConfigFields,
         editingStoredSecretKeys,
         editingSavedConfigValues,
+        selectedDownloadClientIsHostless,
       ),
       proxyConfigId: draft.proxyConfigId,
     };
 
-    const blocker = downloadClientConnectionTestBlocker(draft);
+    const blocker = downloadClientConnectionTestBlocker(
+      draft,
+      selectedDownloadClientIsHostless,
+    );
     if (blocker) {
-      setGlobalStatus(t(blocker));
+      setGlobalStatus(t(blocker), FORM_VALIDATION_STATUS);
+      return;
+    }
+    if (refuseMissingConfigField(draft)) {
       return;
     }
 
@@ -846,6 +927,31 @@ export function SettingsDownloadClientsContainer({
     },
     [editDownloadClient],
   );
+
+  // Weaver sent the browser back: say how it went and reopen the client. The
+  // address is read once the client is loaded, and cleaned so a reload does
+  // not say it again.
+  useEffect(() => {
+    if (settingsDownloadClients.length === 0) return;
+    const outcome = readWeaverLinkReturn(window.location.search);
+    if (!outcome) return;
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${window.location.pathname}${outcome.search}`,
+    );
+    const linked = settingsDownloadClients.find(
+      (downloadClient) => downloadClient.id === outcome.clientId,
+    );
+    if (linked) openEditEditor(linked);
+    if (outcome.refusal) {
+      setGlobalStatus(t(weaverLinkRefusalKey(outcome.refusal)), {
+        level: "ERROR",
+      });
+    } else {
+      setGlobalStatus(t("settings.weaverLinkConnected"), { level: "SUCCESS" });
+    }
+  }, [openEditEditor, setGlobalStatus, settingsDownloadClients, t]);
 
   const requestCreateEditor = useCallback(() => {
     if (!isEditorOpen || !isDraftDirty) {
@@ -1047,6 +1153,26 @@ export function SettingsDownloadClientsContainer({
         editorMode={editorMode}
         localPathStyle={localPathStyle}
         startCreateDownloadClient={requestCreateEditor}
+        weaverLink={
+          editingDownloadClientId ? (
+            <WeaverLinkPanel
+              key={editingDownloadClientId}
+              clientId={editingDownloadClientId}
+              hasUnsavedChanges={isDraftDirty}
+              onLinkedChange={handleWeaverLinkedChange}
+            />
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              {t("settings.weaverLinkAfterSaving")}
+            </p>
+          )
+        }
+        isWeaverLinked={
+          editingDownloadClientId !== null &&
+          linkedWeaverId === editingDownloadClientId
+        }
+        onDownloadClientTypeChanged={handleDownloadClientTypeChanged}
+        missingConfigFieldKey={missingConfigFieldKey}
       />
       <ConfirmDialog
         open={pendingEditorAction !== null}

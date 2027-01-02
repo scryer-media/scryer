@@ -5,11 +5,9 @@
 //! answers without end, fail the scan instead of holding it forever.
 
 use std::collections::HashSet;
-use std::fmt;
 
 use scryer_application::{AppError, AppResult};
-use scryer_outbound_http::{BoundedBodyError, read_body_bounded};
-use serde_json::Value;
+use scryer_outbound_http::{BodyDecodeError, read_json};
 
 /// What one catalog scan reads within.
 #[derive(Clone, Copy, Debug)]
@@ -32,31 +30,16 @@ impl CatalogScanLimits {
     };
 }
 
-/// Why a catalog answer could not be read.
-#[derive(Debug)]
-pub(crate) enum CatalogBodyError {
-    Body(BoundedBodyError),
-    Json(serde_json::Error),
-}
-
-impl fmt::Display for CatalogBodyError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Body(error) => error.fmt(formatter),
-            Self::Json(error) => error.fmt(formatter),
-        }
-    }
-}
-
-/// Reads one catalog answer as JSON within the scan's byte limit.
-pub(crate) async fn read_catalog_json(
+/// Reads one catalog answer within the scan's byte limit and decodes it as
+/// `T`, off the async runtime when it is large.
+pub(crate) async fn read_catalog_json<T>(
     response: reqwest::Response,
     limits: CatalogScanLimits,
-) -> Result<Value, CatalogBodyError> {
-    let body = read_body_bounded(response, limits.response_max_bytes)
-        .await
-        .map_err(CatalogBodyError::Body)?;
-    serde_json::from_slice(&body).map_err(CatalogBodyError::Json)
+) -> Result<T, BodyDecodeError>
+where
+    T: serde::de::DeserializeOwned + Send + 'static,
+{
+    read_json(response, limits.response_max_bytes).await
 }
 
 /// Follows one paged listing, so a server that is not paging as asked fails

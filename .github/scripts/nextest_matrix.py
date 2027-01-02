@@ -4,18 +4,35 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import time
 
 
-EXCLUDED = {"xtask", "xtask-release", "xtask-migrations", "xtask-support"}
+EXCLUDED = {"xtask", "xtask-release", "xtask-migrations", "xtask-support", "xtask-trust-root"}
 KINDS = {"lib", "bin", "test", "example", "bench", "proc-macro"}
+# Packages whose unit tests are too large to compile in one piece on a hosted
+# runner. Their build script numbers the groups and each group gets a runner.
+GROUPED_UNIT_TESTS = {"scryer-application"}
+UNIT_TEST_GROUP_VARIABLE = "SCRYER_UNIT_TEST_GROUP"
+MAX_RUNNERS = 24
 
 
 def metadata():
     return json.loads(subprocess.check_output([
         "cargo", "metadata", "--locked", "--no-deps", "--format-version", "1",
     ]))
+
+
+def unit_test_groups(package):
+    """Unit-test group numbers a package's build script defines, if any."""
+    if package["name"] not in GROUPED_UNIT_TESTS or "manifest_path" not in package:
+        return []
+    script = Path(package["manifest_path"]).with_name("build.rs").read_text()
+    found = re.search(r"^const UNIT_TEST_GROUPS: u32 = (\d+);$", script, re.MULTILINE)
+    if not found or int(found.group(1)) < 1:
+        raise ValueError(f'{package["name"]} build script names no unit-test groups')
+    return list(range(1, int(found.group(1)) + 1))
 
 
 def matrix(document):
@@ -33,10 +50,17 @@ def matrix(document):
             kind = kinds.pop()
             if kind == "proc-macro":
                 kind = "lib"
-            lanes.append({
+            lane = {
                 "id": f'{package["name"]}--{kind}--{target["name"]}',
                 "package": package["name"], "kind": kind, "target": target["name"],
-            })
+            }
+            groups = unit_test_groups(package) if kind == "lib" else []
+            lanes.extend(
+                {**lane, "id": f'{lane["id"]}--group-{group}', "unit_test_group": group}
+                for group in groups
+            )
+            if not groups:
+                lanes.append(lane)
     lanes.sort(key=lambda lane: lane["id"])
     if not lanes or len(lanes) > 256:
         raise ValueError(f"Expected 1..256 target lanes, got {len(lanes)}")
@@ -146,6 +170,51 @@ def features_enabled_by(packages):
     return enabled_by
 
 
+def enabled_features(packages, selected, direct, preserved):
+    """Features on in a lane's build of each workspace package it reaches.
+
+    The lane turns on every feature of the selected package and of its direct
+    dependencies. From there a feature is on when an edge that is built names
+    it, or when a feature that is on forwards to it as `crate/feature`.
+    """
+    on = {name: set(packages[name]["features"]) for name in direct | {selected}}
+    changed = True
+    while changed:
+        changed = False
+        for name in list(on):
+            package, features = packages[name], on[name]
+            values = {value for feature in list(features)
+                      for value in package["features"].get(feature, [])}
+            own = {value for value in values if value in package["features"]}
+            if not own <= features:
+                features |= own
+                changed = True
+                continue
+            for dep in package.get("dependencies", []):
+                # Only the selected package's tests are built, so only its
+                # dev-dependencies are.
+                if dep["name"] not in packages or not dep.get("path") or (
+                    dep.get("kind") == "dev" and name != selected
+                ):
+                    continue
+                alias = dep.get("rename") or dep["name"]
+                forwarded = {value.split("/", 1)[1] for value in values
+                             if value.startswith((f"{alias}/", f"dep:{alias}/"))}
+                built = not dep.get("optional") or forwarded or bool(
+                    {alias, f"dep:{alias}"} & (values | features))
+                if not built:
+                    continue
+                forwarded |= {value.split("/", 1)[1] for value in values
+                              if value.startswith(f"{alias}?/")}
+                target = on.setdefault(dep["name"], set(preserved[dep["name"]]))
+                wanted = (forwarded | set(dep.get("features", []))) & set(
+                    packages[dep["name"]]["features"])
+                if not wanted <= target:
+                    target |= wanted
+                    changed = True
+    return on
+
+
 def feature_args(document, lane):
     # Cargo accepts feature selectors for the selected package and its direct
     # dependencies, not arbitrary unrelated workspace packages.
@@ -164,6 +233,9 @@ def feature_args(document, lane):
         test_only_features(packages), default_features(packages), own_target_features(packages)
     )
     preserved = {name: test_only[name] | defaults[name] | own_target[name] for name in packages}
+    on = enabled_features(packages, selected["name"], direct, preserved)
+    for name in packages:
+        on.setdefault(name, preserved[name])
     pending = list(direct)
     visited = set()
     while pending:
@@ -172,8 +244,10 @@ def feature_args(document, lane):
             continue
         visited.add(name)
         package = packages[name]
+        # A feature that lists only features already on adds nothing to them.
         if name not in direct and any(
-            (feature != "default" or values) and feature not in preserved[name]
+            (feature != "default" or values) and feature not in on[name]
+            and not (values and all(value in on[name] for value in values))
             for feature, values in package["features"].items()
         ):
             raise ValueError(f"Cannot preserve transitive features of {name} in {lane['package']}")
@@ -208,7 +282,12 @@ def runner_matrix(document):
                 group = f"scryer-integration-{integration_index % 3 + 1}"
                 integration_index += 1
         elif package == "scryer-application":
-            group = "application-unit" if lane["kind"] == "lib" else "application-integration"
+            if lane["kind"] != "lib":
+                group = "application-integration"
+            elif "unit_test_group" in lane:
+                group = f'application-unit-{lane["unit_test_group"]}'
+            else:
+                group = "application-unit"
         elif package == "scryer-plugins":
             group = "plugins"
         elif package == "scryer-infrastructure-runtime":
@@ -227,7 +306,7 @@ def runner_matrix(document):
         else:
             group = "support-media"
         groups.setdefault(group, []).append(lane)
-    if len(groups) > 15:
+    if len(groups) > MAX_RUNNERS:
         raise ValueError("Nextest runner budget exceeded")
     return {"include": [{"id": key, "targets": targets} for key, targets in sorted(groups.items())]}
 
@@ -238,17 +317,21 @@ def run_lane(document, lane):
     output.mkdir(parents=True, exist_ok=True)
     receipt = {"lane": lane, "args": args, "success": False,
                "run_attempt": int(os.environ.get("GITHUB_RUN_ATTEMPT", "1"))}
+    env = dict(os.environ)
+    if "unit_test_group" in lane:
+        env[UNIT_TEST_GROUP_VARIABLE] = str(lane["unit_test_group"])
     start = time.monotonic()
     try:
-        subprocess.run(["cargo", "nextest", "run", *args, "--no-run", "--timings"], check=True)
+        subprocess.run(["cargo", "nextest", "run", *args, "--no-run", "--timings"],
+                       check=True, env=env)
         receipt["build_seconds"] = round(time.monotonic() - start, 3)
         with (output / "inventory.json").open("w") as handle:
             subprocess.run(["cargo", "nextest", "list", *args, "--message-format", "json"],
-                           stdout=handle, check=True)
+                           stdout=handle, check=True, env=env)
         test_start = time.monotonic()
         # Empty platform-gated targets remain represented and successfully built.
         subprocess.run(["cargo", "nextest", "run", *args, "--no-fail-fast", "--no-tests", "warn"],
-                       check=True)
+                       check=True, env=env)
         receipt["test_seconds"] = round(time.monotonic() - test_start, 3)
         receipt["success"] = True
     finally:
@@ -317,6 +400,8 @@ def summarize(expected, directory):
             for test in suite["testcases"]:
                 identity = (suite_id, test)
                 if identity in tests:
+                    # In a package with grouped unit tests this is a test
+                    # module that names no group: every group builds it.
                     raise ValueError(f"Duplicate test across lanes: {identity}")
                 tests.add(identity)
     lines = [f"Validated {len(receipts)} target lanes; {len(tests)} listed tests.", "",

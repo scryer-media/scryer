@@ -17,9 +17,9 @@ use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime};
 const MEMBERSHIP_COLUMNS: &str = "subscription_id, item_key, rank, season, display_title, year,
     external_ids_json,
     smg_title_id, title_id, request_id, kind, state, state_reason, added_by_list,
-    first_seen_at, last_seen_at, left_at, left_handled, series_movie_json";
+    first_seen_at, last_seen_at, left_at, left_handled, series_movie_json, is_adult";
 
-const MEMBERSHIP_WIDTH: usize = 19;
+const MEMBERSHIP_WIDTH: usize = 20;
 
 /// The most subscription ids one membership read binds, well under the
 /// SQLite and Postgres bind limits.
@@ -43,7 +43,8 @@ const MEMBERSHIP_UPSERT_SUFFIX: &str = "ON CONFLICT (subscription_id, item_key) 
          last_seen_at = excluded.last_seen_at,
          left_at = NULL,
          left_handled = excluded.left_handled,
-         series_movie_json = excluded.series_movie_json";
+         series_movie_json = excluded.series_movie_json,
+         is_adult = excluded.is_adult";
 
 #[async_trait]
 impl ListMembershipRepository for ListStore {
@@ -378,6 +379,7 @@ fn membership_args(membership: &ListMembership) -> AppResult<Vec<SqlArg>> {
         SqlArg::OptTimestamp(membership.left_at),
         SqlArg::Bool(membership.left_handled),
         super::jsonb_arg(&membership.series_movie)?,
+        SqlArg::OptBool(membership.is_adult),
     ])
 }
 
@@ -392,6 +394,7 @@ fn row_to_membership(row: &SqlRow) -> AppResult<ListMembership> {
         year: row.opt_i32("year")?,
         external_ids: json_column(row, "external_ids_json", "[]")?,
         smg_title_id: row.opt_i64("smg_title_id")?,
+        is_adult: row.opt_bool("is_adult")?,
         title_id: row.opt_text("title_id")?,
         request_id: row.opt_text("request_id")?,
         kind: parse_or_repo_err("kind", &row.text("kind")?, MediaFacet::parse)?,

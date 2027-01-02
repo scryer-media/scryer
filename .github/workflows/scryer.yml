@@ -161,8 +161,8 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  builtins-provenance:
-    name: builtins-provenance
+  trust-root-provenance:
+    name: trust-root-provenance
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     needs: [changes, release-trust]
@@ -187,21 +187,14 @@ jobs:
         with:
           cosign-release: v2.6.5
 
-      - name: Install provenance verification tools
+      - name: Materialize the verified Sigstore trust root
         shell: bash
-        run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends b3sum zstd
+        run: python3 scripts/materialize-trust-root.py --repo-root "$GITHUB_WORKSPACE"
 
-      - name: Materialize verified pinned built-ins
-        shell: bash
-        run: python3 scripts/materialize-builtins.py --repo-root "$GITHUB_WORKSPACE"
-
-      - name: Upload verified built-ins
+      - name: Upload the verified trust root
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: scryer-builtins-${{ github.run_id }}
+          name: scryer-trust-root-${{ github.run_id }}
           path: crates/scryer-plugins/builtins
           if-no-files-found: error
           retention-days: 14
@@ -213,7 +206,7 @@ jobs:
     name: winget-xtask-build
     runs-on: ubuntu-26.04
     timeout-minutes: 50
-    needs: [changes, release-trust, builtins-provenance]
+    needs: [changes, release-trust, trust-root-provenance]
     permissions:
       contents: read
     if: always()
@@ -229,7 +222,7 @@ jobs:
         env:
           CLASSIFICATION: ${{ needs.changes.result }}
           REQUIRED: ${{ github.ref_type == 'tag' && startsWith(github.ref_name, 'scryer-v') }}
-          READY: ${{ github.ref_type == 'tag' && startsWith(github.ref_name, 'scryer-v') && needs.release-trust.result == 'success' && needs.builtins-provenance.result == 'success' }}
+          READY: ${{ github.ref_type == 'tag' && startsWith(github.ref_name, 'scryer-v') && needs.release-trust.result == 'success' && needs.trust-root-provenance.result == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -246,7 +239,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
 
-      - uses: ./.github/actions/download-builtins
+      - uses: ./.github/actions/download-trust-root
         if: steps.scope.outputs.run == 'true'
         with:
           run-id: ${{ github.run_id }}
@@ -316,7 +309,7 @@ jobs:
     name: rust-clippy
     runs-on: ubuntu-26.04
     timeout-minutes: 50
-    needs: [changes, web, builtins-provenance, release-trust]
+    needs: [changes, web, trust-root-provenance, release-trust]
     if: always()
     env:
       CARGO_HOME: /home/runner/.cargo
@@ -336,7 +329,7 @@ jobs:
         env:
           CLASSIFICATION: ${{ needs.changes.result }}
           REQUIRED: ${{ needs.changes.outputs.full }}
-          READY: ${{ needs.changes.outputs.full == 'true' && needs.web.result == 'success' && needs.builtins-provenance.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
+          READY: ${{ needs.changes.outputs.full == 'true' && needs.web.result == 'success' && needs.trust-root-provenance.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
         shell: bash
         run: |
           set -euo pipefail
@@ -352,10 +345,8 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
-        with:
-          submodules: true
 
-      - uses: ./.github/actions/download-builtins
+      - uses: ./.github/actions/download-trust-root
         if: steps.scope.outputs.run == 'true'
         with:
           run-id: ${{ github.run_id }}
@@ -405,7 +396,7 @@ jobs:
 
       - name: Add Rust targets
         if: steps.scope.outputs.run == 'true'
-        run: rustup target add x86_64-unknown-linux-musl wasm32-wasip2
+        run: rustup target add x86_64-unknown-linux-musl wasm32-wasip2 wasm32-wasip3
 
       - name: Download embedded web artifact
         if: steps.scope.outputs.run == 'true'
@@ -462,10 +453,17 @@ jobs:
             --exclude xtask-migrations \
             --exclude xtask-release \
             --exclude xtask-support \
+            --exclude xtask-trust-root \
             --all-targets \
             --all-features \
             --keep-going \
             -- -D warnings 2>&1 | tee rust-clippy.log
+
+      # A release tag builds this tool for the WinGet submission, with warnings denied
+      # and scryer-application's runtime features off. Nothing above compiles that shape.
+      - name: Check the release tool as a tag builds it
+        if: steps.scope.outputs.run == 'true'
+        run: cargo check --locked -p xtask-release
 
       - name: Show ending disk usage
         if: ${{ steps.scope.outputs.run == 'true' && (always()) }}
@@ -498,13 +496,15 @@ jobs:
     name: windows-${{ matrix.mode }}
     runs-on: windows-2025
     timeout-minutes: 60
-    needs: [changes, web, builtins-provenance, release-trust]
+    needs: [changes, web, trust-root-provenance, release-trust]
     if: always()
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 5
       matrix:
-        mode: [clippy, tests]
+        # The scryer-application unit tests build one group per runner; the
+        # groups listed are the ones that hold Windows tests.
+        mode: [clippy, tests, tests-application-2, tests-application-4, tests-application-6]
     env:
       CARGO_INCREMENTAL: "0"
       CARGO_PROFILE_DEV_DEBUG: "0"
@@ -526,7 +526,7 @@ jobs:
         env:
           CLASSIFICATION: ${{ needs.changes.result }}
           REQUIRED: ${{ needs.changes.outputs.full }}
-          READY: ${{ needs.changes.outputs.full == 'true' && needs.web.result == 'success' && needs.builtins-provenance.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
+          READY: ${{ needs.changes.outputs.full == 'true' && needs.web.result == 'success' && needs.trust-root-provenance.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
         shell: bash
         run: |
           set -euo pipefail
@@ -542,9 +542,7 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
-        with:
-          submodules: true
-      - uses: ./.github/actions/download-builtins
+      - uses: ./.github/actions/download-trust-root
         if: steps.scope.outputs.run == 'true'
         with:
           run-id: ${{ github.run_id }}
@@ -594,7 +592,7 @@ jobs:
           run-id: ${{ github.run_id }}
           digest-mismatch: error
       - uses: taiki-e/install-action@cb33e69fad06166ca28a42b2575e4dadabf62ee8 # v2
-        if: ${{ steps.scope.outputs.run == 'true' && (matrix.mode == 'tests') }}
+        if: ${{ steps.scope.outputs.run == 'true' && startsWith(matrix.mode, 'tests') }}
         with:
           tool: nextest
       - name: Run native Windows validation
@@ -643,11 +641,11 @@ jobs:
     name: nextest (${{ matrix.id }})
     runs-on: ubuntu-26.04
     timeout-minutes: 50
-    needs: [changes, nextest-matrix, web, builtins-provenance, release-trust]
-    if: ${{ always() && needs.changes.outputs.full == 'true' && needs.nextest-matrix.result == 'success' && needs.web.result == 'success' && needs.builtins-provenance.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
+    needs: [changes, nextest-matrix, web, trust-root-provenance, release-trust]
+    if: ${{ always() && needs.changes.outputs.full == 'true' && needs.nextest-matrix.result == 'success' && needs.web.result == 'success' && needs.trust-root-provenance.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
     strategy:
       fail-fast: false
-      max-parallel: 15
+      max-parallel: 24
       matrix: ${{ fromJSON(needs.nextest-matrix.outputs.matrix) }}
     env:
       CARGO_HOME: /home/runner/.cargo
@@ -664,10 +662,8 @@ jobs:
       SCRYER_WASMTIME_TEST_CACHE_ROOT: /home/runner/.cache/scryer-wasmtime-test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          submodules: true
 
-      - uses: ./.github/actions/download-builtins
+      - uses: ./.github/actions/download-trust-root
         with:
           run-id: ${{ github.run_id }}
 
@@ -680,7 +676,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: /home/runner/.cache/scryer-wasmtime-test
-          key: wasmtime-test-v2-${{ matrix.id }}-${{ hashFiles('Cargo.lock', 'crates/scryer-plugins/builtins/*.wasm.zst') }}
+          key: wasmtime-test-v2-${{ matrix.id }}-${{ hashFiles('Cargo.lock', 'test-plugins/**') }}
           restore-keys: |
             wasmtime-test-v2-${{ matrix.id }}-
             wasmtime-test-v1-
@@ -740,6 +736,19 @@ jobs:
           set -euo pipefail
           df -h | tee rust-nextest-disk-start.txt
           du -sh target "$CARGO_HOME" 2>/dev/null | tee -a rust-nextest-disk-start.txt || true
+
+      # Compiling the scryer-application unit tests peaks above 21 GB, more
+      # than the runner's memory; without swap the runner is shut down.
+      - name: Add swap for the test build
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo fallocate -l 24G /nextest-swapfile
+          sudo chmod 600 /nextest-swapfile
+          sudo mkswap /nextest-swapfile
+          sudo swapon /nextest-swapfile
+          free -h
+          swapon --show
 
       - name: Build and run selected test target
         shell: bash
@@ -1074,8 +1083,9 @@ jobs:
       deployment: false
     name: linux-${{ matrix.arch }}-${{ matrix.variant }}
     runs-on: ${{ github.event_name == 'pull_request' && matrix.runner || matrix.release_runner }}
-    timeout-minutes: 90
-    needs: [changes, web, builtins-provenance, release-trust]
+    # A release build is allowed three hours.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 90 || 180 }}
+    needs: [changes, web, trust-root-provenance, release-trust]
     if: always()
     strategy:
       fail-fast: false
@@ -1107,8 +1117,8 @@ jobs:
             # LLVM schedules its machine outliner on every AArch64 build. It
             # only outlines minsize functions, which this profile never makes,
             # but it keeps every compiled function in memory until the end of
-            # the fat-LTO module: the final compile ran out of memory at
-            # 30 GiB here where x86 peaks at 14 GiB.
+            # its module. Under fat LTO the final compile ran out of memory at
+            # 30 GiB here where x86 peaked at 14 GiB; it stays off under ThinLTO.
             extra_rustflags: "-C llvm-args=-enable-machine-outliner=never"
     env:
       CARGO_HOME: /home/runner/.cargo
@@ -1130,7 +1140,7 @@ jobs:
         env:
           CLASSIFICATION: ${{ needs.changes.result }}
           REQUIRED: ${{ needs.changes.outputs.full }}
-          READY: ${{ needs.changes.outputs.full == 'true' && needs.web.result == 'success' && needs.builtins-provenance.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
+          READY: ${{ needs.changes.outputs.full == 'true' && needs.web.result == 'success' && needs.trust-root-provenance.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
         shell: bash
         run: |
           set -euo pipefail
@@ -1146,10 +1156,8 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
-        with:
-          submodules: true
 
-      - uses: ./.github/actions/download-builtins
+      - uses: ./.github/actions/download-trust-root
         if: steps.scope.outputs.run == 'true'
         with:
           run-id: ${{ github.run_id }}
@@ -1244,6 +1252,20 @@ jobs:
         run: |
           sccache --start-server || true
           sccache --zero-stats || true
+
+      # The final link-time compile holds the whole program in memory; swap
+      # keeps a peak above the runner's memory from shutting the runner down.
+      - name: Add swap for the release build
+        if: steps.scope.outputs.run == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo fallocate -l 16G /release-build-swapfile
+          sudo chmod 600 /release-build-swapfile
+          sudo mkswap /release-build-swapfile
+          sudo swapon /release-build-swapfile
+          free -h
+          swapon --show
 
       - name: Prepare clean local release target
         if: ${{ steps.scope.outputs.run == 'true' && (github.event_name != 'pull_request') }}
@@ -1407,8 +1429,10 @@ jobs:
       deployment: false
     name: macos-${{ matrix.arch }}-${{ matrix.variant }}
     runs-on: ${{ github.event_name == 'pull_request' && matrix.runner || matrix.release_runner }}
-    timeout-minutes: 120
-    needs: [changes, web, builtins-provenance, release-trust]
+    # A release build is allowed three hours. macOS grows its own swap, so
+    # this job adds none.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && matrix.timeout_minutes || 180 }}
+    needs: [changes, web, trust-root-provenance, release-trust]
     if: always()
     strategy:
       fail-fast: false
@@ -1419,6 +1443,7 @@ jobs:
             build_lane: portable
             runner: macos-15
             release_runner: macos-15
+            timeout_minutes: 120
             target: aarch64-apple-darwin
             sccache_lane: scryer-macos-arm64
             sccache_writer_id: scryer-darwin-arm64-portable
@@ -1431,6 +1456,9 @@ jobs:
             build_lane: portable
             runner: macos-15-intel
             release_runner: macos-15-intel
+            # A cold release cache (the first build on a new Rust version)
+            # needs more than two hours on the Intel runner.
+            timeout_minutes: 180
             target: x86_64-apple-darwin
             sccache_lane: scryer-macos-x86_64
             sccache_writer_id: scryer-darwin-x86_64-portable
@@ -1457,7 +1485,7 @@ jobs:
         env:
           CLASSIFICATION: ${{ needs.changes.result }}
           REQUIRED: ${{ needs.changes.outputs.full }}
-          READY: ${{ needs.changes.outputs.full == 'true' && needs.web.result == 'success' && needs.builtins-provenance.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
+          READY: ${{ needs.changes.outputs.full == 'true' && needs.web.result == 'success' && needs.trust-root-provenance.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
         shell: bash
         run: |
           set -euo pipefail
@@ -1473,10 +1501,8 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
-        with:
-          submodules: true
 
-      - uses: ./.github/actions/download-builtins
+      - uses: ./.github/actions/download-trust-root
         if: steps.scope.outputs.run == 'true'
         with:
           run-id: ${{ github.run_id }}
@@ -1833,8 +1859,9 @@ jobs:
       deployment: false
     name: windows-${{ matrix.arch }}
     runs-on: ${{ github.event_name == 'pull_request' && matrix.runner || matrix.release_runner }}
-    timeout-minutes: 120
-    needs: [changes, web, builtins-provenance, release-trust]
+    # A release build is allowed three hours.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 120 || 180 }}
+    needs: [changes, web, trust-root-provenance, release-trust]
     if: always()
     strategy:
       fail-fast: false
@@ -1870,7 +1897,7 @@ jobs:
             release_lto: ""
             install_nasm: false
             use_clang_cl: false
-            # rav1d's and rav1e's ARM64 assembly is GNU syntax, which only
+            # avif-turbo's ARM64 assembly is GNU syntax, which only
             # clang assembles; cl.exe cannot.
             vs_clang_c: true
             use_lld_link: true
@@ -1893,7 +1920,7 @@ jobs:
         env:
           CLASSIFICATION: ${{ needs.changes.result }}
           REQUIRED: ${{ needs.changes.outputs.full }}
-          READY: ${{ needs.changes.outputs.full == 'true' && needs.web.result == 'success' && needs.builtins-provenance.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
+          READY: ${{ needs.changes.outputs.full == 'true' && needs.web.result == 'success' && needs.trust-root-provenance.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
         shell: bash
         run: |
           set -euo pipefail
@@ -1909,10 +1936,8 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
-        with:
-          submodules: true
 
-      - uses: ./.github/actions/download-builtins
+      - uses: ./.github/actions/download-trust-root
         if: steps.scope.outputs.run == 'true'
         with:
           run-id: ${{ github.run_id }}
@@ -2063,6 +2088,87 @@ jobs:
           $ErrorActionPreference = "Stop"
           sccache --start-server
           sccache --zero-stats
+
+      # The final link-time compile holds the whole program in memory. A
+      # larger page file keeps a peak above the runner's memory from failing
+      # the build. It only helps: a runner that refuses it builds as before.
+      - name: Grow the page file for the release build
+        if: steps.scope.outputs.run == 'true'
+        shell: pwsh
+        run: |
+          function Show-PageFiles {
+            Get-CimInstance Win32_PageFileUsage |
+              Format-Table Name, AllocatedBaseSize, CurrentUsage, PeakUsage
+            $os = Get-CimInstance Win32_OperatingSystem
+            Write-Host ("commit limit: {0:N1} GiB" -f ($os.TotalVirtualMemorySize / 1MB))
+          }
+          try {
+            Show-PageFiles
+            Add-Type -TypeDefinition @'
+          using System;
+          using System.ComponentModel;
+          using System.Runtime.InteropServices;
+
+          public static class PageFile
+          {
+              [StructLayout(LayoutKind.Sequential)]
+              struct Luid { public uint Low; public int High; }
+
+              [StructLayout(LayoutKind.Sequential)]
+              struct TokenPrivileges { public uint Count; public Luid Luid; public uint Attributes; }
+
+              [StructLayout(LayoutKind.Sequential)]
+              struct UnicodeString { public ushort Length; public ushort MaximumLength; public IntPtr Buffer; }
+
+              [DllImport("kernel32.dll")]
+              static extern IntPtr GetCurrentProcess();
+
+              [DllImport("advapi32.dll", SetLastError = true)]
+              static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
+
+              [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+              static extern bool LookupPrivilegeValue(string system, string name, out Luid luid);
+
+              [DllImport("advapi32.dll", SetLastError = true)]
+              static extern bool AdjustTokenPrivileges(
+                  IntPtr token, bool disableAll, ref TokenPrivileges state, uint length, IntPtr previous, IntPtr returned);
+
+              [DllImport("ntdll.dll")]
+              static extern int NtCreatePagingFile(ref UnicodeString name, ref long minimum, ref long maximum, uint priority);
+
+              public static int Grow(string path, long minimum, long maximum)
+              {
+                  IntPtr token;
+                  if (!OpenProcessToken(GetCurrentProcess(), 0x0028, out token)) throw new Win32Exception();
+                  var state = new TokenPrivileges { Count = 1, Attributes = 0x2 };
+                  if (!LookupPrivilegeValue(null, "SeCreatePagefilePrivilege", out state.Luid)) throw new Win32Exception();
+                  if (!AdjustTokenPrivileges(token, false, ref state, 0, IntPtr.Zero, IntPtr.Zero)) throw new Win32Exception();
+                  int error = Marshal.GetLastWin32Error();
+                  if (error != 0) throw new Win32Exception(error);
+
+                  string native = @"\??\" + path;
+                  var name = new UnicodeString
+                  {
+                      Length = (ushort)(native.Length * 2),
+                      MaximumLength = (ushort)(native.Length * 2 + 2),
+                      Buffer = Marshal.StringToHGlobalUni(native),
+                  };
+                  try { return NtCreatePagingFile(ref name, ref minimum, ref maximum, 0); }
+                  finally { Marshal.FreeHGlobal(name.Buffer); }
+              }
+          }
+          '@
+            $current = Get-CimInstance Win32_PageFileUsage | Select-Object -First 1
+            $path = if ($null -ne $current) { $current.Name } else { "$env:SystemDrive\pagefile.sys" }
+            $status = [PageFile]::Grow($path, 8GB, 32GB)
+            if ($status -ne 0) {
+              Write-Warning ("The page file {0} was not grown: NTSTATUS 0x{1:X8}" -f $path, $status)
+            }
+            Show-PageFiles
+          } catch {
+            Write-Warning "Could not grow the page file: $($_.Exception.Message)"
+          }
+          exit 0
 
       - name: Prepare clean local release target
         if: ${{ steps.scope.outputs.run == 'true' && (github.event_name != 'pull_request') }}

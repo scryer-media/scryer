@@ -106,7 +106,7 @@ pub(crate) fn mount_router(router: Router, base_path: &BasePath) -> Router {
         .route("/lists/oauth/return", axum::routing::get(move || {
             let account_return = account_return.clone();
             async move {
-                let target = serde_json::to_string(&account_return).unwrap_or_else(|_| "\"/\"".into()).replace('<', "\\u003c");
+                let target = scryer_codec::json::to_string(&account_return).unwrap_or_else(|_| "\"/\"".into()).replace('<', "\\u003c");
                 (
                     [(axum::http::header::CACHE_CONTROL, "no-store"), (axum::http::header::REFERRER_POLICY, "no-referrer")],
                     axum::response::Html(format!("<!doctype html><meta name=\"referrer\" content=\"no-referrer\"><script>location.replace({target}+location.hash)</script>")),

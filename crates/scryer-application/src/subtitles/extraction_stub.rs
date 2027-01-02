@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::provider::SubtitleFile;
 use crate::{AppError, AppResult, ArchiveExtractorPluginProvider};
 
-const SUPPORTED_SUBTITLE_FORMATS: &[&str] = &["srt", "ass", "ssa", "vtt", "sub", "idx"];
+pub(crate) const SUPPORTED_SUBTITLE_FORMATS: &[&str] = &["srt", "ass", "ssa", "vtt", "sub", "idx"];
 
 #[derive(Debug, Clone, Default)]
 pub struct SubtitleExtractionContext {
@@ -36,7 +36,7 @@ pub async fn normalize_downloaded_subtitle_with_archive_provider(
 ) -> AppResult<SubtitleFile> {
     let format = final_subtitle_format(&file).ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::subtitles::SUBTITLE_ARTIFACT_FORMAT_UNSUPPORTED,
+            crate::SubtitleReason::SubtitleArtifactFormatUnsupported,
             format!(
                 "unsupported subtitle artifact format: {}",
                 file.filename

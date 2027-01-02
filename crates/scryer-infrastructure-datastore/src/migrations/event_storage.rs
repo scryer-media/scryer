@@ -3,6 +3,8 @@ use scryer_infrastructure_sql::domain_event_payload::{
     compact_legacy_domain_event_json, decode_domain_event_payload, derive_domain_event_projections,
     encode_domain_event_payload,
 };
+// Migrations rewrite stored payloads of every released shape and keep every
+// other key, so a payload is an open value here.
 use serde_json::Value;
 use sqlx::Row;
 
@@ -462,9 +464,9 @@ fn submission_media_request_id(event_id: &str, payload: &[u8]) -> Option<String>
 }
 
 fn encode_release_explanation(legacy: &[u8]) -> Result<Vec<u8>, String> {
-    let value: Value = serde_json::from_slice(legacy)
+    let value: Value = scryer_codec::json::from_slice(legacy)
         .map_err(|error| format!("invalid legacy explanation JSON: {error}"))?;
-    let compact = serde_json::to_vec(&value)
+    let compact = scryer_codec::json::to_vec(&value)
         .map_err(|error| format!("failed to compact explanation JSON: {error}"))?;
     if compact.len() > RELEASE_EXPLANATION_MAX_BYTES {
         return Err(format!(

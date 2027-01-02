@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router";
 import { useClient } from "urql";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { Badge } from "@/components/ui/badge";
@@ -22,6 +23,7 @@ import {
 } from "@/lib/graphql/transcoding";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { useTranscodingAvailable } from "@/lib/hooks/use-transcoding-available";
+import { buildTranscodingPath } from "@/lib/utils/routing";
 import { APP_PERMISSIONS, hasAnyAppPermission } from "@/lib/utils/permissions";
 import { transcodeErrorMessage } from "@/lib/utils/transcode-error-message";
 import { transcodeProfileOptionLabel } from "@/lib/utils/transcode-profile-form";
@@ -190,7 +192,7 @@ function QualityProfileTranscodingChoice({
             {t("label.loading")}
           </div>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor={`${PANEL_ID}-profile`}>
                 {t("transcoding.qualityProfile.profile")}
@@ -223,7 +225,14 @@ function QualityProfileTranscodingChoice({
               </Select>
               {profiles.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
-                  {t("transcoding.qualityProfile.noProfiles")}
+                  {t("transcoding.qualityProfile.noProfiles")}{" "}
+                  <Link
+                    id={`${PANEL_ID}-create-profile`}
+                    to={buildTranscodingPath("profiles")}
+                    className="touch-target font-medium text-[var(--scry-accent-text,inherit)] underline-offset-4 hover:underline"
+                  >
+                    {t("transcoding.qualityProfile.createProfile")}
+                  </Link>
                 </p>
               ) : pickedRemux ? (
                 <p

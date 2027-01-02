@@ -98,12 +98,19 @@ export const DASHBOARD_PANEL_KINDS = [
   "active-queue",
   "recycle-bin",
   "lifecycle-upcoming",
+  "transcoding",
+  "disc-reading",
 ] as const;
 
 export type DashboardPanelKind = (typeof DASHBOARD_PANEL_KINDS)[number];
 
 const INSTANCED_PANEL_KINDS: ReadonlySet<DashboardPanelKind> = new Set([
   "lifecycle-upcoming",
+]);
+/** Kinds that show transcoding, offered only where transcoding is. */
+const TRANSCODING_PANEL_KINDS: ReadonlySet<DashboardPanelKind> = new Set([
+  "transcoding",
+  "disc-reading",
 ]);
 const INSTANCE_SEPARATOR = "--";
 const INSTANCE_SUFFIX_PATTERN = /^[a-z0-9]{1,16}$/;
@@ -224,6 +231,18 @@ export const DASHBOARD_PANELS: Readonly<
     min: { XS: size(1, 5), SM: size(3, 5), MD: size(4, 5), LG: size(3, 5) },
     tiers: LIST_TIERS,
   },
+  transcoding: {
+    titleKey: "transcoding.title",
+    descriptionKey: "dashboard.panel.transcodingDescription",
+    min: { XS: size(1, 5), SM: size(3, 5), MD: size(4, 5), LG: size(3, 5) },
+    tiers: LIST_TIERS,
+  },
+  "disc-reading": {
+    titleKey: "dashboard.discReading",
+    descriptionKey: "dashboard.panel.discReadingDescription",
+    min: { XS: size(1, 5), SM: size(3, 5), MD: size(4, 5), LG: size(3, 5) },
+    tiers: LIST_TIERS,
+  },
 };
 
 const item = (
@@ -249,8 +268,8 @@ const item = (
  *   1081; the panel's tier reproduces that (stacked, two, three).
  * - Requests · Manual imports · Recently imported:
  *   `grid-cols-1 min-[1241px]:grid-cols-2 min-[1501px]:grid-cols-3`, so one
- *   per row at XS and SM, two across at MD (recently imported alone in the
- *   left half of the second row) and three across at LG.
+ *   per row at XS and SM, two across at MD (recently imported fills the
+ *   second row) and three across at LG.
  * - Indexers · Download clients, then Storage · Active queue:
  *   `grid-cols-1 min-[1241px]:grid-cols-2`, so stacked at XS and SM and side
  *   by side at MD and LG.
@@ -274,7 +293,7 @@ export const DEFAULT_DASHBOARD_LAYOUTS: Readonly<DashboardLayouts> = {
     item("stats", 0, 0, 12, 2),
     item("requests", 0, 2, 6, 7),
     item("manual-imports", 6, 2, 6, 7),
-    item("recently-imported", 0, 9, 6, 7),
+    item("recently-imported", 0, 9, 12, 7),
     item("indexers", 0, 16, 6, 9),
     item("download-clients", 6, 16, 6, 9),
     item("storage", 0, 25, 6, 10),
@@ -311,6 +330,27 @@ export function isInstancedDashboardPanelKind(
   kind: DashboardPanelKind,
 ): boolean {
   return INSTANCED_PANEL_KINDS.has(kind);
+}
+
+/**
+ * The kinds the edit tray lists, the ones that can be added first. Without
+ * transcoding, its panels are listed only while placed, so they can still be
+ * told apart and removed.
+ */
+export function offeredDashboardPanelKinds(
+  transcodingAvailable: boolean,
+  isPlaced: (kind: DashboardPanelKind) => boolean,
+): DashboardPanelKind[] {
+  const addable: DashboardPanelKind[] = [];
+  const placed: DashboardPanelKind[] = [];
+  for (const kind of DASHBOARD_PANEL_KINDS) {
+    if (isPlaced(kind)) {
+      placed.push(kind);
+    } else if (transcodingAvailable || !TRANSCODING_PANEL_KINDS.has(kind)) {
+      addable.push(kind);
+    }
+  }
+  return [...addable, ...placed];
 }
 
 /**

@@ -6,7 +6,7 @@ use std::time::Duration;
 use chrono::Utc;
 use scryer_application::{
     DownloadClient, DownloadClientAddRequest, DownloadSourceKind, ResolvedDownloadArtifact,
-    torbox_refusal,
+    torbox_refusal::TorboxRefusal,
 };
 use scryer_domain::{DownloadQueueState, MediaFacet, Title};
 use serde_json::{Value, json};
@@ -335,6 +335,8 @@ fn settings_in(dir: &Path, cached_only: bool) -> TorboxSettings {
 fn title() -> Title {
     let facet = MediaFacet::Series;
     Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: "title-synthetic".to_string(),
         name: "Synthetic Show".to_string(),
         library_id: scryer_domain::default_library_id_for_facet(&facet),
@@ -404,7 +406,7 @@ fn nzb_request(release: &str, password: Option<&str>) -> DownloadClientAddReques
     request.download_id = Some(scryer_domain::download_identity::DownloadId::new());
     request.resolved_download_artifact = Some(ResolvedDownloadArtifact::Nzb {
         password_candidates: Default::default(),
-        bytes: NZB.to_vec(),
+        bytes: NZB.to_vec().into(),
         file_name: Some("synthetic.nzb".to_string()),
         content_type: None,
     });
@@ -679,7 +681,7 @@ async fn cached_only_decline_is_refused_as_not_cached() {
         .submit_download(&magnet_request("Synthetic.Show.S01.WEB"))
         .await
         .expect_err("declined");
-    assert_eq!(error.reason(), Some(torbox_refusal::NOT_CACHED));
+    assert_eq!(error.reason(), Some(TorboxRefusal::NotCached.code()));
     let create = fixture
         .requests_to("/v1/api/torrents/createtorrent")
         .await
@@ -712,7 +714,7 @@ async fn hourly_budget_refuses_before_sending() {
         .submit_download(&magnet_request("Synthetic.Show.S02.WEB"))
         .await
         .expect_err("the second does not");
-    assert_eq!(error.reason(), Some(torbox_refusal::HOURLY_LIMIT));
+    assert_eq!(error.reason(), Some(TorboxRefusal::HourlyLimit.code()));
     assert_eq!(
         fixture
             .requests_to("/v1/api/torrents/createtorrent")
@@ -732,7 +734,7 @@ async fn a_grab_without_a_resolved_source_is_refused() {
     request.resolved_download_artifact = None;
     request.source_hint = Some("https://indexer.synthetic.invalid/get/1".into());
     let error = client.submit_download(&request).await.expect_err("refused");
-    assert_eq!(error.reason(), Some(torbox_refusal::SOURCE_MISSING));
+    assert_eq!(error.reason(), Some(TorboxRefusal::SourceMissing.code()));
     assert!(fixture.server.received_requests().await.unwrap().is_empty());
 }
 
@@ -804,13 +806,13 @@ async fn restart_while_submitting_finds_or_fails_each_create() {
     assert_eq!(lost.phase, TorboxJobPhase::Failed);
     assert_eq!(
         lost.error_reason.as_deref(),
-        Some(torbox_refusal::ITEM_MISSING)
+        Some(TorboxRefusal::ItemMissing.code())
     );
     let history = client.list_history().await.unwrap();
     assert_eq!(history.len(), 1);
     assert_eq!(
         history[0].attention_reason_code.as_deref(),
-        Some(torbox_refusal::ITEM_MISSING)
+        Some(TorboxRefusal::ItemMissing.code())
     );
 }
 
@@ -1026,7 +1028,7 @@ async fn one_list_call_per_family_per_tick_and_no_write_without_change() {
     assert_eq!(stalled.state, DownloadQueueState::Warning);
     assert_eq!(
         stalled.attention_reason_code.as_deref(),
-        Some(torbox_refusal::STALLED)
+        Some(TorboxRefusal::Stalled.code())
     );
     let downloading = queue
         .iter()
@@ -1159,7 +1161,7 @@ async fn each_job_reports_whether_it_can_be_paused_and_resumed_as_it_stands() {
     let refusal = client.pause_queue_item(&finished.id).await.unwrap_err();
     assert_eq!(
         refusal.validation_reason(),
-        Some(torbox_refusal::ACTION_UNSUPPORTED),
+        Some(TorboxRefusal::ActionUnsupported.code()),
         "the engine's refusal to pause a completed fetch is TorBox's"
     );
     let queue = client.list_queue().await.unwrap();
@@ -1186,14 +1188,14 @@ async fn each_job_reports_whether_it_can_be_paused_and_resumed_as_it_stands() {
     let refusal = client.pause_queue_item(&torrent.id).await.unwrap_err();
     assert_eq!(
         refusal.validation_reason(),
-        Some(torbox_refusal::ACTION_UNSUPPORTED)
+        Some(TorboxRefusal::ActionUnsupported.code())
     );
     // A finished torrent TorBox seeds cannot be stopped by pausing the
     // finished fetch; the refusal says so instead of an engine error.
     let refusal = client.pause_queue_item(&finished.id).await.unwrap_err();
     assert_eq!(
         refusal.validation_reason(),
-        Some(torbox_refusal::ACTION_UNSUPPORTED)
+        Some(TorboxRefusal::ActionUnsupported.code())
     );
     // Each job states its own protocol, in every phase.
     let protocol = |id: &str| {
@@ -1305,7 +1307,7 @@ async fn observing_one_job_answers_as_the_full_listing_does_in_every_phase() {
     engine_gone.phase = TorboxJobPhase::Fetching;
     engine_gone.engine_job_id = Some("synthetic-engine-job-gone".into());
     let mut failed = held(TorboxItemKind::Usenet, "Synthetic.Show.S05.WEB", None, 205);
-    failed.fail(torbox_refusal::ITEM_MISSING, "synthetic".into(), Utc::now());
+    failed.fail(TorboxRefusal::ItemMissing, "synthetic".into(), Utc::now());
     let submitting = orphan(TorboxItemKind::Torrent, "Synthetic.Show.S06.WEB", None);
     let mut removed = held(TorboxItemKind::Torrent, "Synthetic.Show.S07.WEB", None, 107);
     removed.cancelled = true;
@@ -1388,7 +1390,7 @@ async fn infected_item_is_refused_without_fetching() {
     assert_eq!(record.phase, TorboxJobPhase::Failed);
     assert_eq!(
         record.error_reason.as_deref(),
-        Some(torbox_refusal::FILE_INFECTED)
+        Some(TorboxRefusal::FileInfected.code())
     );
     assert!(
         fixture
@@ -1400,7 +1402,7 @@ async fn infected_item_is_refused_without_fetching() {
     assert_eq!(history[0].state, DownloadQueueState::Failed);
     assert_eq!(
         history[0].attention_reason_code.as_deref(),
-        Some(torbox_refusal::FILE_INFECTED)
+        Some(TorboxRefusal::FileInfected.code())
     );
 }
 
@@ -1468,7 +1470,7 @@ fn file_names_are_sanitized_deterministically() {
         plan_fetch(TorboxItemKind::Torrent, &colliding)
             .unwrap_err()
             .reason,
-        torbox_refusal::FILE_PATHS_UNUSABLE
+        TorboxRefusal::FilePathsUnusable
     );
     let zipped: super::api::TorboxItem = serde_json::from_value(item(
         7,
@@ -1481,7 +1483,7 @@ fn file_names_are_sanitized_deterministically() {
         plan_fetch(TorboxItemKind::Torrent, &zipped)
             .unwrap_err()
             .reason,
-        torbox_refusal::FILE_ZIPPED
+        TorboxRefusal::FileZipped
     );
     let no_video: super::api::TorboxItem =
         serde_json::from_value(item(8, "completed", true, vec![file(1, "Show/readme.txt")]))
@@ -1490,7 +1492,7 @@ fn file_names_are_sanitized_deterministically() {
         plan_fetch(TorboxItemKind::Torrent, &no_video)
             .unwrap_err()
             .reason,
-        torbox_refusal::NO_VIDEO_FILE
+        TorboxRefusal::NoVideoFile
     );
 }
 
@@ -1581,7 +1583,7 @@ async fn removal_deletes_exactly_the_recorded_item() {
         .delete_queue_item("not-a-torbox-job", false, true)
         .await
         .expect_err("not ours");
-    assert_eq!(unknown.reason(), Some(torbox_refusal::JOB_NOT_FOUND));
+    assert_eq!(unknown.reason(), Some(TorboxRefusal::JobNotFound.code()));
 
     client.delete_queue_item(&job_id, true, true).await.unwrap();
     let controls = fixture.requests_to("/v1/api/torrents/controltorrent").await;
@@ -1953,7 +1955,7 @@ async fn seeding_torrent_off_the_list_page_is_confirmed_before_it_ends() {
 async fn settings_require_a_token() {
     let error = TorboxSettings::from_config_json(r#"{"download_dir": "/srv/synthetic"}"#)
         .expect_err("no token");
-    assert_eq!(error.reason(), Some(torbox_refusal::TOKEN_REQUIRED));
+    assert_eq!(error.reason(), Some(TorboxRefusal::TokenRequired.code()));
     let settings = TorboxSettings::from_config_json(
         r#"{"api_key": "tb", "download_dir": "/srv/synthetic", "cachedOnly": "true"}"#,
     )
@@ -2004,7 +2006,7 @@ async fn a_torrent_the_account_already_holds_is_refused_and_left_alone() {
         .submit_download(&magnet_request("Synthetic.Show.S01.WEB"))
         .await
         .expect_err("TorBox already holds it");
-    assert_eq!(error.reason(), Some(torbox_refusal::DUPLICATE_ITEM));
+    assert_eq!(error.reason(), Some(TorboxRefusal::DuplicateItem.code()));
     assert!(runtime.records().await.is_empty(), "no job was recorded");
     assert!(
         fixture
@@ -2090,7 +2092,7 @@ async fn a_create_answering_an_item_another_job_holds_is_refused() {
         .submit_download(&nzb_request("Synthetic.Movie.2001.PROPER", None))
         .await
         .expect_err("item 55 belongs to another job");
-    assert_eq!(error.reason(), Some(torbox_refusal::DUPLICATE_ITEM));
+    assert_eq!(error.reason(), Some(TorboxRefusal::DuplicateItem.code()));
     let records = runtime.records().await;
     assert_eq!(records.len(), 1, "the refused job was dropped");
     assert_eq!(records[0].id, other.id);
@@ -2121,7 +2123,7 @@ async fn a_create_answering_an_item_listed_before_it_is_refused() {
         .submit_download(&nzb_request("Synthetic.Movie.2001", None))
         .await
         .expect_err("item 77 was there before the create");
-    assert_eq!(error.reason(), Some(torbox_refusal::DUPLICATE_ITEM));
+    assert_eq!(error.reason(), Some(TorboxRefusal::DuplicateItem.code()));
     assert!(runtime.records().await.is_empty());
     assert!(
         fixture
@@ -2979,7 +2981,7 @@ async fn removal_during_the_create_deletes_what_the_create_made() {
         .expect("the grab returns")
         .unwrap()
         .expect_err("the grab was removed");
-    assert_eq!(error.reason(), Some(torbox_refusal::JOB_NOT_FOUND));
+    assert_eq!(error.reason(), Some(TorboxRefusal::JobNotFound.code()));
     assert!(runtime.records().await.is_empty());
     assert_eq!(
         fixture
@@ -3069,7 +3071,7 @@ fn synthetic_torrent() -> (Vec<u8>, String) {
 fn torrent_file_request(release: &str, bytes: Vec<u8>) -> DownloadClientAddRequest {
     let mut request = magnet_request(release);
     request.resolved_download_artifact = Some(ResolvedDownloadArtifact::TorrentFile {
-        bytes,
+        bytes: bytes.into(),
         file_name: Some("synthetic.torrent".into()),
         info_hash_hint: None,
         content_type: None,
@@ -3091,7 +3093,7 @@ async fn a_torrent_file_without_a_hint_is_identified_by_its_info_hash() {
         ))
         .await
         .expect_err("the account already holds that torrent");
-    assert_eq!(error.reason(), Some(torbox_refusal::DUPLICATE_ITEM));
+    assert_eq!(error.reason(), Some(TorboxRefusal::DuplicateItem.code()));
 
     let fixture = Fixture::new().await;
     fixture.mount_torrent_create(101).await;
@@ -3278,7 +3280,7 @@ fn engine_refusals_are_permanent_only_with_a_permanent_reason() {
         AppError::download_submit_unavailable("the engine is full"),
         AppError::download_submit_unavailable("the engine is shutting down"),
         AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_DOWNLOAD_DIRECTORY_UNREACHABLE,
+            crate::error_reasons::HttpDownloadReason::DirectoryUnreachable,
             "unreachable",
         ),
         AppError::Repository("the queue could not be written".into()),
@@ -3287,7 +3289,7 @@ fn engine_refusals_are_permanent_only_with_a_permanent_reason() {
         assert!(engine_refusal_is_transient(error), "{error:?}");
     }
     let permanent = AppError::validation_refused(
-        crate::error_reasons::ACQUISITION_HTTP_DOWNLOAD_ALREADY_SUBMITTED,
+        crate::error_reasons::HttpDownloadReason::AlreadySubmitted,
         "already submitted",
     );
     assert!(!engine_refusal_is_transient(&permanent));
@@ -3391,7 +3393,7 @@ async fn a_permanent_engine_refusal_fails_the_job() {
     assert_eq!(failed.phase, TorboxJobPhase::Failed);
     assert_eq!(
         failed.error_reason.as_deref(),
-        Some(crate::error_reasons::ACQUISITION_HTTP_DOWNLOAD_ALREADY_SUBMITTED)
+        Some(crate::error_reasons::HttpDownloadReason::AlreadySubmitted.code())
     );
 }
 
@@ -3417,7 +3419,7 @@ async fn a_create_torbox_refuses_gives_its_budget_slot_back() {
         .submit_download(&magnet_request("Synthetic.Show.S01.WEB"))
         .await
         .expect_err("TorBox refused it");
-    assert_eq!(refused.reason(), Some(torbox_refusal::INVALID_TORRENT));
+    assert_eq!(refused.reason(), Some(TorboxRefusal::InvalidTorrent.code()));
     client
         .submit_download(&magnet_request("Synthetic.Show.S01.WEB"))
         .await
@@ -3426,7 +3428,7 @@ async fn a_create_torbox_refuses_gives_its_budget_slot_back() {
         .submit_download(&magnet_request("Synthetic.Show.S02.WEB"))
         .await
         .expect_err("the accepted one did");
-    assert_eq!(error.reason(), Some(torbox_refusal::HOURLY_LIMIT));
+    assert_eq!(error.reason(), Some(TorboxRefusal::HourlyLimit.code()));
 }
 
 #[test]
@@ -3451,15 +3453,15 @@ fn only_failed_jobs_holding_nothing_on_torbox_are_pruned_past_the_retention() {
     let mut records: Vec<TorboxJobRecord> = (0..empty)
         .map(|n| {
             if n % 2 == 0 {
-                failed(n, None, torbox_refusal::ITEM_MISSING)
+                failed(n, None, TorboxRefusal::ItemMissing.code())
             } else {
-                failed(n, Some(n), torbox_refusal::ITEM_MISSING)
+                failed(n, Some(n), TorboxRefusal::ItemMissing.code())
             }
         })
         .collect();
     // Oldest of all, but TorBox may still hold their items.
     let holding: Vec<TorboxJobRecord> = (0..5)
-        .map(|n| failed(-100 - n, Some(9000 + n), torbox_refusal::REMOTE_FAILED))
+        .map(|n| failed(-100 - n, Some(9000 + n), TorboxRefusal::RemoteFailed.code()))
         .collect();
     let remote = held(TorboxItemKind::Usenet, "Synthetic.Movie.Remote", None, 8000);
     records.extend(holding.iter().cloned());
@@ -3519,7 +3521,7 @@ async fn a_torrent_that_failed_before_torbox_finished_is_removable() {
     assert_eq!(record.phase, TorboxJobPhase::Failed);
     assert_eq!(
         record.error_reason.as_deref(),
-        Some(torbox_refusal::REMOTE_FAILED)
+        Some(TorboxRefusal::RemoteFailed.code())
     );
     assert_eq!(
         seeding_of(&runtime, &grab.job_id).await.can_remove,
@@ -3552,7 +3554,7 @@ async fn a_torrent_refused_after_torbox_finished_follows_the_privacy_rule() {
     assert_eq!(record.phase, TorboxJobPhase::Failed);
     assert_eq!(
         record.error_reason.as_deref(),
-        Some(torbox_refusal::NO_VIDEO_FILE)
+        Some(TorboxRefusal::NoVideoFile.code())
     );
     assert!(record.remote_finished_at.is_some());
     assert_eq!(
@@ -3723,7 +3725,7 @@ async fn a_gateway_error_on_the_create_adopts_the_item_torbox_made() {
         .submit_download(&magnet_request("Synthetic.Show.S02.WEB"))
         .await
         .expect_err("the slot stays counted");
-    assert_eq!(error.reason(), Some(torbox_refusal::HOURLY_LIMIT));
+    assert_eq!(error.reason(), Some(TorboxRefusal::HourlyLimit.code()));
 }
 
 #[tokio::test]
@@ -3749,7 +3751,7 @@ async fn a_gateway_error_with_no_item_leaves_the_job_for_the_poller() {
         .submit_download(&magnet_request("Synthetic.Show.S02.WEB"))
         .await
         .expect_err("the slot stays counted");
-    assert_eq!(error.reason(), Some(torbox_refusal::HOURLY_LIMIT));
+    assert_eq!(error.reason(), Some(TorboxRefusal::HourlyLimit.code()));
 }
 
 // ---------------------------------------------------------------------------
@@ -3902,7 +3904,7 @@ async fn a_create_checks_every_page_of_the_account_without_file_lists() {
         .submit_download(&magnet_request("Synthetic.Show.S01.WEB"))
         .await
         .expect_err("the torrent is on the second page");
-    assert_eq!(error.reason(), Some(torbox_refusal::DUPLICATE_ITEM));
+    assert_eq!(error.reason(), Some(TorboxRefusal::DuplicateItem.code()));
     let lists = fixture.requests_to("/v1/api/torrents/mylist").await;
     assert_eq!(lists.len(), 2);
     for list in &lists {
@@ -3941,7 +3943,7 @@ async fn an_account_past_the_list_cap_is_refused_and_keeps_its_slot() {
         .submit_download(&magnet_request("Synthetic.Show.S01.WEB"))
         .await
         .expect_err("too many items to check against");
-    assert_eq!(error.reason(), Some(torbox_refusal::ACCOUNT_TOO_LARGE));
+    assert_eq!(error.reason(), Some(TorboxRefusal::AccountTooLarge.code()));
     // Every allowed page, then the one-entry read that finds more.
     assert_eq!(
         fixture.requests_to("/v1/api/torrents/mylist").await.len(),
@@ -3954,7 +3956,7 @@ async fn an_account_past_the_list_cap_is_refused_and_keeps_its_slot() {
         .submit_download(&magnet_request("Synthetic.Show.S02.WEB"))
         .await
         .expect_err("still too large");
-    assert_eq!(error.reason(), Some(torbox_refusal::ACCOUNT_TOO_LARGE));
+    assert_eq!(error.reason(), Some(TorboxRefusal::AccountTooLarge.code()));
 }
 
 #[tokio::test]
@@ -3976,7 +3978,7 @@ async fn a_rate_limit_while_paging_refuses_and_keeps_the_slot() {
         .submit_download(&magnet_request("Synthetic.Show.S01.WEB"))
         .await
         .expect_err("rate limited");
-    assert_eq!(error.reason(), Some(torbox_refusal::RATE_LIMITED));
+    assert_eq!(error.reason(), Some(TorboxRefusal::RateLimited.code()));
     assert!(
         runtime
             .poll_not_before()
@@ -3989,7 +3991,7 @@ async fn a_rate_limit_while_paging_refuses_and_keeps_the_slot() {
         .expect_err("still rate limited");
     assert_eq!(
         error.reason(),
-        Some(torbox_refusal::RATE_LIMITED),
+        Some(TorboxRefusal::RateLimited.code()),
         "not the hourly limit: the slot was given back"
     );
 }
@@ -4109,7 +4111,7 @@ async fn a_create_returns_the_failed_read_past_the_cap_not_too_large() {
         .submit_download(&magnet_request("Synthetic.Show.S01.WEB"))
         .await
         .expect_err("the read past the cap was rate limited");
-    assert_eq!(error.reason(), Some(torbox_refusal::RATE_LIMITED));
+    assert_eq!(error.reason(), Some(TorboxRefusal::RateLimited.code()));
     assert!(
         runtime
             .poll_not_before()
@@ -4147,11 +4149,11 @@ fn only_reasonless_fetch_start_failures_are_counted() {
         AppError::download_submit_unavailable("the engine is full"),
         AppError::download_submit_unavailable("the engine is shutting down"),
         AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_DOWNLOAD_DIRECTORY_UNREACHABLE,
+            crate::error_reasons::HttpDownloadReason::DirectoryUnreachable,
             "unreachable",
         ),
         AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_DOWNLOAD_DIRECTORY_NOT_DIRECTORY,
+            crate::error_reasons::HttpDownloadReason::DirectoryNotDirectory,
             "not a directory",
         ),
     ] {
@@ -4196,7 +4198,7 @@ async fn a_fetch_that_keeps_failing_without_a_reason_fails_the_job() {
     assert_eq!(failed.phase, TorboxJobPhase::Failed);
     assert_eq!(
         failed.error_reason.as_deref(),
-        Some(crate::error_reasons::ACQUISITION_DOWNLOAD_DIRECTORY_NOT_WRITABLE)
+        Some(crate::error_reasons::HttpDownloadReason::DirectoryNotWritable.code())
     );
     assert_eq!(runtime.fetch_start_failures(&waiting.id).await, 0);
 }
@@ -4341,7 +4343,7 @@ async fn the_connection_test_refuses_an_account_that_cannot_list() {
     mount_lapsed_account(&fixture).await;
     let client = TorboxDownloadClient::with_runtime(fixture.runtime());
     let error = client.test_connection().await.expect_err("the plan lapsed");
-    assert_eq!(error.reason(), Some(torbox_refusal::PLAN_RESTRICTED));
+    assert_eq!(error.reason(), Some(TorboxRefusal::PlanRestricted.code()));
     let lists = fixture.requests_to("/v1/api/torrents/mylist").await;
     assert_eq!(lists.len(), 1);
     assert_eq!(lists[0].url.query(), Some("bypass_cache=false&limit=1"));
@@ -4359,7 +4361,7 @@ async fn the_unsaved_connection_test_refuses_an_account_that_cannot_list() {
     let error = test_unsaved_config_with(&config, api)
         .await
         .expect_err("the plan lapsed");
-    assert_eq!(error.reason(), Some(torbox_refusal::PLAN_RESTRICTED));
+    assert_eq!(error.reason(), Some(TorboxRefusal::PlanRestricted.code()));
     let lists = fixture.requests_to("/v1/api/torrents/mylist").await;
     assert_eq!(lists.len(), 1);
     assert_eq!(lists[0].url.query(), Some("bypass_cache=false&limit=1"));
@@ -4453,7 +4455,7 @@ async fn a_removal_answered_with_a_server_fault_fails_while_the_item_is_there() 
         .delete_queue_item(&record.id, false, false)
         .await
         .expect_err("TorBox still holds it");
-    assert_eq!(error.reason(), Some(torbox_refusal::UNAVAILABLE));
+    assert_eq!(error.reason(), Some(TorboxRefusal::Unavailable.code()));
     assert_eq!(runtime.records().await.len(), 1);
 }
 

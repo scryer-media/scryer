@@ -221,6 +221,7 @@ async fn title_folder_recovery_preserves_seventeen_originals_and_catalog_identit
     let repaired = ctx.titles.get_by_id(&title.id).await.unwrap().unwrap();
     assert_eq!(repaired.id, title.id);
     assert_eq!(repaired.tags, title.tags);
+    assert_eq!(repaired.options, title.options);
     assert_eq!(repaired.monitored, title.monitored);
     assert_eq!(
         std::fs::read(healthy_folder.join("neighbor.mkv")).unwrap(),

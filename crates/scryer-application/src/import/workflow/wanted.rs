@@ -15,7 +15,7 @@ async fn reused_episode_destination(
         .services
         .library
         .media_files
-        .get_media_file_by_path(&destination)
+        .get_media_file_summary_by_path(&destination)
         .await?
         .filter(|file| file.title_id == title_id && file.profile_slot == *profile_slot)
         .map(|file| (destination, file.id)))
@@ -53,12 +53,13 @@ fn destination_other_profile_outcome(
         blocklist: None,
         message: destination_other_profile_message(destination),
         reason_code: Some(
-            crate::error_reasons::import::DESTINATION_OTHER_QUALITY_PROFILE.to_string(),
+            crate::ImportReason::DestinationOtherQualityProfile.code().to_string(),
         ),
         skip_reason: Some(ImportSkipReason::PolicyMismatch),
         episode_ids: target_episode_ids.to_vec(),
         already_present_destination: None,
         declared_extent: None,
+        source_fault: None,
     }
 }
 
@@ -149,6 +150,14 @@ async fn execute_resolved_episode_import(
     // The quality profile of the title the file is imported for. Only files
     // kept for it are incumbents, replaced or completed.
     profile_slot: &scryer_domain::ProfileSlot,
+    // The file is one of several videos in an automatic download: a member
+    // the archival cap refuses leaves its episodes to the library copy
+    // instead of holding the whole download.
+    pack_member: bool,
+    // The file is a member of a pack with fewer videos than its regular
+    // season has episodes, and is named as one episode: an automatic import
+    // holds it to the tighter upper runtime limit.
+    short_pack_single_episode: bool,
 ) -> AppResult<EpisodeImportOutcome> {
     // One file for several episodes is named the way rename names a file
     // linked to all of them, so a rename right after the import changes
@@ -174,7 +183,7 @@ async fn execute_resolved_episode_import(
     // numbers.
     let layout_targets = target_episodes.iter().collect::<Vec<_>>();
     let layout = scryer_domain::layout_placement(
-        scryer_domain::LibraryNumbering::from_title_tags(&title.tags),
+        title.options.effective_library_numbering(),
         &layout_targets,
     );
     let layout_episode_token = layout
@@ -201,7 +210,10 @@ async fn execute_resolved_episode_import(
             .collect();
         let targets: std::collections::BTreeSet<_> = target_episode_ids.iter().collect();
         if mapped.is_empty() || mapped != targets {
-            return Err(AppError::validation_refused(crate::error_reasons::import::DISC_IMPORT_TARGETS_INVALID, "disc import targets must exactly match its explicit episode mappings"));
+            return Err(AppError::validation_refused(
+                crate::ImportReason::DiscImportTargetsInvalid,
+                "disc import targets must exactly match its explicit episode mappings",
+            ));
         }
     }
     let is_filler = target_episodes.iter().any(|episode| episode.is_filler);
@@ -212,10 +224,9 @@ async fn execute_resolved_episode_import(
         .list_live_media_files_for_episode_ids(&title.id, &target_episode_ids)
         .await?;
     // Another quality profile's files are never this import's incumbents.
-    let (existing_incumbents, other_profile_incumbents): (Vec<_>, Vec<_>) =
-        all_profile_incumbents
-            .into_iter()
-            .partition(|incumbent| incumbent.media_file.profile_slot == *profile_slot);
+    let (existing_incumbents, other_profile_incumbents): (Vec<_>, Vec<_>) = all_profile_incumbents
+        .into_iter()
+        .partition(|incumbent| incumbent.media_file.profile_slot == *profile_slot);
     let existing_files = existing_incumbents
         .iter()
         .map(|incumbent| incumbent.media_file.clone())
@@ -227,13 +238,14 @@ async fn execute_resolved_episode_import(
                 rejection: crate::post_download_gate::ImportedFileRejection {
                     message: "additional-file episode imports support exactly one episode"
                         .to_string(),
-                    recycle_reason: "additional_file_multi_episode",
+                    recycle_reason: crate::post_download_gate::ImportGateReason::AdditionalFileMultiEpisode.into(),
                     skip_reason: Some(ImportSkipReason::PolicyMismatch),
-                    blocking_rule_codes: vec!["additional_file_multi_episode".to_string()],
+                    blocking_rule_codes: vec![crate::post_download_gate::ImportGateReason::AdditionalFileMultiEpisode.to_string()],
                     declared_extent: None,
+                    source_fault: None,
                 },
                 disposition: crate::import_decide::RejectionDisposition::Hold,
-                reason_code: Some("additional_file_multi_episode".to_string()),
+                reason_code: Some(crate::post_download_gate::ImportGateReason::AdditionalFileMultiEpisode.to_string()),
                 episode_ids: target_episode_ids.clone(),
             });
         }
@@ -336,6 +348,7 @@ async fn execute_resolved_episode_import(
                     prior.file.id.clone(),
                 )),
                 declared_extent: None,
+                source_fault: None,
             });
         }
         let prior_additional_file = prior_additional_file.map(|prior| prior.file);
@@ -411,12 +424,13 @@ async fn execute_resolved_episode_import(
                 )
                 .await?,
                 declared_extent: None,
+                source_fault: None,
             });
         }
 
         persist_title_folder_path_if_missing(app, title, title_folder_path).await?;
-        let destination_ownership = ImportDestinationOwnership::episodes(&target_episode_ids)
-            .in_profile_slot(profile_slot);
+        let destination_ownership =
+            ImportDestinationOwnership::episodes(&target_episode_ids).in_profile_slot(profile_slot);
         let file_result = import_file_with_record_progress(
             app,
             import_id,
@@ -517,6 +531,7 @@ async fn execute_resolved_episode_import(
     let runtime_sample_validation = match runtime_sample_mode {
         crate::post_download_gate::RuntimeSampleValidationMode::EnforceAutomatic => {
             crate::post_download_gate::RuntimeSampleValidation::automatic(expected_runtime_seconds)
+                .with_short_pack_single_episode(short_pack_single_episode)
         }
         crate::post_download_gate::RuntimeSampleValidationMode::BypassRuntimeSampleCheck => {
             crate::post_download_gate::RuntimeSampleValidation::manual_override(
@@ -612,6 +627,7 @@ async fn execute_resolved_episode_import(
             )
             .await?,
             declared_extent: None,
+            source_fault: None,
         });
     }
 
@@ -676,6 +692,7 @@ async fn execute_resolved_episode_import(
                     episode_ids: target_episode_ids.clone(),
                     already_present_destination: None,
                     declared_extent: rejection.declared_extent,
+                    source_fault: rejection.source_fault,
                 });
             }
             // The probe refused the bytes outright. A corrupt container or a
@@ -704,7 +721,7 @@ async fn execute_resolved_episode_import(
         )
     {
         tracing::info!(
-            code = issue.code,
+            code = issue.code.code(),
             expected_runtime_minutes = issue.expected_runtime_minutes,
             actual_runtime_minutes = issue.actual_runtime_minutes,
             covered_episode_count = issue.covered_episode_count,
@@ -714,10 +731,11 @@ async fn execute_resolved_episode_import(
         );
         let rejection = crate::post_download_gate::ImportedFileRejection {
             message: issue.message,
-            recycle_reason: super::coverage_validation::COVERAGE_RUNTIME_MISMATCH_CODE,
+            recycle_reason: crate::post_download_gate::ImportGateReason::CoverageRuntimeMismatch.into(),
             skip_reason: Some(ImportSkipReason::PolicyMismatch),
             blocking_rule_codes: Vec::new(),
             declared_extent: None,
+            source_fault: None,
         };
         let rejection = origin.held_rejection(rejection);
         return Ok(EpisodeImportOutcome::Rejected {
@@ -727,7 +745,7 @@ async fn execute_resolved_episode_import(
             ),
             rejection,
             reason_code: Some(
-                super::coverage_validation::COVERAGE_RUNTIME_MISMATCH_CODE.to_string(),
+                crate::post_download_gate::ImportGateReason::CoverageRuntimeMismatch.to_string(),
             ),
             episode_ids: target_episode_ids.clone(),
         });
@@ -751,7 +769,7 @@ async fn execute_resolved_episode_import(
         tracing::info!(
             title_id = %title.id,
             file = %source_video.display(),
-            code = crate::post_download_gate::REPLACE_BLOCKED_RUNTIME_MISMATCH_CODE,
+            code = crate::post_download_gate::ImportGateReason::ReplaceBlockedRuntimeMismatch.code(),
             "holding episode replacement for manual resolution"
         );
         return Ok(EpisodeImportOutcome::Skipped {
@@ -759,12 +777,13 @@ async fn execute_resolved_episode_import(
             blocklist: None,
             message,
             reason_code: Some(
-                crate::post_download_gate::REPLACE_BLOCKED_RUNTIME_MISMATCH_CODE.to_string(),
+                crate::post_download_gate::ImportGateReason::ReplaceBlockedRuntimeMismatch.to_string(),
             ),
             skip_reason: Some(ImportSkipReason::PolicyMismatch),
             episode_ids: target_episode_ids.clone(),
             already_present_destination: None,
             declared_extent: None,
+            source_fault: None,
         });
     }
 
@@ -813,7 +832,7 @@ async fn execute_resolved_episode_import(
         crate::post_download_gate::RuntimeSampleValidationMode::BypassRuntimeSampleCheck
     );
 
-    // **The one import decision** (design §3). Subject, landed score, truth
+    // **The one import decision**. Subject, landed score, truth
     // verdict and admission all live in `decide_import`; what is left here is
     // carrying out its plan.
     let decision_input = crate::import_decide::ImportDecisionInput {
@@ -839,6 +858,7 @@ async fn execute_resolved_episode_import(
             rejection,
             disposition,
             better_library_copy,
+            capped_library_copy,
             blocklist,
         } => {
             // Losing to a file an earlier pass of this same download placed
@@ -879,11 +899,12 @@ async fn execute_resolved_episode_import(
                     already_present_destination: covers_every_target
                         .then(|| (own.media_file.file_path.clone(), own.media_file.id.clone())),
                     declared_extent: None,
+                    source_fault: None,
                 });
             }
             tracing::info!(
                 title_id = %title.id,
-                code = rejection.recycle_reason,
+                code = rejection.recycle_reason.code(),
                 ?disposition,
                 "{}",
                 rejection.message
@@ -906,6 +927,31 @@ async fn execute_resolved_episode_import(
                     episode_ids: target_episode_ids.clone(),
                     already_present_destination: None,
                     declared_extent: None,
+                    source_fault: None,
+                });
+            }
+            if pack_member
+                && let Some(copy) = capped_library_copy.as_ref()
+                && library_copy_holds_episodes(copy, &existing_incumbents, &target_episode_ids)
+                    .await
+            {
+                // A pack admitted for its missing members also carries the
+                // episodes the library holds. The archival cap keeps those
+                // library files, so the member settles as already present,
+                // like one that lost the comparison, with the cap's code as
+                // its reason. Nothing blocks the release and the member's
+                // source stays where it is. It is not counted as refused: a
+                // pack that imports nothing else is not failed for it.
+                return Ok(EpisodeImportOutcome::Skipped {
+                    refused: false,
+                    blocklist: None,
+                    message: rejection.message,
+                    reason_code,
+                    skip_reason: Some(ImportSkipReason::AlreadyImported),
+                    episode_ids: target_episode_ids.clone(),
+                    already_present_destination: None,
+                    declared_extent: None,
+                    source_fault: None,
                 });
             }
             return Ok(EpisodeImportOutcome::Rejected {
@@ -942,12 +988,9 @@ async fn execute_resolved_episode_import(
             .collect();
         // A file an earlier pass of this same download placed is never an
         // incumbent to replace, whatever its bytes are now.
-        if let Some(own) = superseded
-            .iter()
-            .find(|incumbent| {
-                placed_files.placed_incumbent(completed, source_video, &incumbent.media_file.id)
-            })
-        {
+        if let Some(own) = superseded.iter().find(|incumbent| {
+            placed_files.placed_incumbent(completed, source_video, &incumbent.media_file.id)
+        }) {
             let rejection = crate::import_decide::placed_by_this_download_rejection(
                 "this episode",
                 &own.media_file.file_path,
@@ -969,6 +1012,7 @@ async fn execute_resolved_episode_import(
                     .contains(own.media_file.id.as_str())
                     .then(|| (own.media_file.file_path.clone(), own.media_file.id.clone())),
                 declared_extent: None,
+                source_fault: None,
             });
         }
         match crate::upgrade::superseded_source_identity(
@@ -1013,6 +1057,7 @@ async fn execute_resolved_episode_import(
                         existing_file.id.clone(),
                     )),
                     declared_extent: None,
+                    source_fault: None,
                 });
             }
         }
@@ -1040,7 +1085,7 @@ async fn execute_resolved_episode_import(
             .parent()
             .and_then(|path| path.to_str())
             .ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::import::MEDIA_ROOT_REQUIRED, format!(
+                AppError::validation_refused(crate::ImportReason::MediaRootRequired, format!(
                     "cannot safely upgrade {} because no configured media root could be resolved",
                     title.name
                 ))
@@ -1294,8 +1339,7 @@ async fn execute_resolved_episode_import(
             .await
             .is_ok();
     for episode in target_episodes.iter().filter(|_| !completion_batched) {
-        mark_wanted_completed_in_slot(app, &title.id, Some(&episode.id), profile_slot, true)
-            .await;
+        mark_wanted_completed_in_slot(app, &title.id, Some(&episode.id), profile_slot, true).await;
     }
 
     Ok(EpisodeImportOutcome::Imported {

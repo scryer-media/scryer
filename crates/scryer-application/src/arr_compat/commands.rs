@@ -130,7 +130,7 @@ fn parse_time(value: Option<&str>) -> Option<DateTime<Utc>> {
 }
 
 fn scope_key(progress_json: Option<&str>) -> Option<String> {
-    let progress: serde_json::Value = serde_json::from_str(progress_json?).ok()?;
+    let progress: serde_json::Value = scryer_codec::json::from_str(progress_json?).ok()?;
     progress["search"]["scopeKey"].as_str().map(str::to_owned)
 }
 
@@ -138,7 +138,7 @@ impl CommandRun {
     fn from_row(row: &ArrCommandRunRow) -> Option<Self> {
         let queued_at = parse_time(Some(&row.created_at))?;
         Some(Self {
-            status: JobRunStatus::parse(&row.status)?,
+            status: row.status,
             queued_at,
             started_at: parse_time(row.started_at.as_deref()),
             completed_at: parse_time(row.completed_at.as_deref()),
@@ -228,13 +228,13 @@ impl AppUseCase {
             .collect();
         if ids.is_empty() {
             return Err(AppError::validation_refused(
-                refusal::COMMAND_IDS_REQUIRED,
+                refusal::ArrCompatRefusal::CommandIdsRequired,
                 format!("{} must name at least one id", name.ids_field()),
             ));
         }
         if ids.len() > ARR_COMMAND_MAX_IDS {
             return Err(AppError::validation_refused(
-                refusal::COMMAND_TOO_MANY_IDS,
+                refusal::ArrCompatRefusal::CommandTooManyIds,
                 format!(
                     "{} may name at most {ARR_COMMAND_MAX_IDS} ids",
                     name.ids_field()
@@ -321,13 +321,15 @@ impl AppUseCase {
         }))
     }
 
-    /// The command `arr_id` names, when `actor` posted it and any of its
-    /// runs is still kept. Whose runs they are does not matter: a command for
-    /// an item another user is already searching reports that search.
+    /// The command `arr_id` names, when `actor` posted it, any of its runs is
+    /// still kept and every item it searches that still exists lies in
+    /// `scope`. Whose runs they are does not matter: a command for an item
+    /// another user is already searching reports that search.
     pub async fn arr_compat_command(
         &self,
         actor: &User,
         arr_id: i64,
+        scope: &ArrCompatScope,
     ) -> AppResult<Option<ArrCommandView>> {
         let Some(record) = self.arr_compat().command(arr_id).await? else {
             return Ok(None);
@@ -341,17 +343,21 @@ impl AppUseCase {
         }
         let runs: Vec<CommandRun> = rows.iter().filter_map(CommandRun::from_row).collect();
         let status = aggregate(&runs, false);
-        let mut views = self.command_views(vec![(arr_id, runs, status)]).await?;
+        let mut views = self
+            .command_views(vec![(arr_id, runs, status)], scope)
+            .await?;
         Ok(views.pop())
     }
 
     /// The commands `actor` posted that still have a waiting or running
-    /// search, read from the active runs. `commands` holds the commands this
-    /// process started, by Arr id.
+    /// search, read from the active runs, and whose items that still exist
+    /// all lie in `scope`. `commands` holds the commands this process
+    /// started, by Arr id.
     pub async fn arr_compat_active_commands(
         &self,
         actor: &User,
         commands: &HashMap<i64, ArrCommandRecord>,
+        scope: &ArrCompatScope,
     ) -> AppResult<Vec<ArrCommandView>> {
         let active: HashMap<String, JobRun> = self
             .runtime
@@ -381,7 +387,7 @@ impl AppUseCase {
             })
             .collect();
         commands.sort_by_key(|(arr_id, _, _)| *arr_id);
-        self.command_views(commands).await
+        self.command_views(commands, scope).await
     }
 
     /// The ids of the searches waiting or running now.
@@ -398,10 +404,13 @@ impl AppUseCase {
     }
 
     /// Views of commands from their runs, with the ids each names read in one
-    /// batch per kind. A command whose runs name no item is left out.
+    /// batch per kind. A command whose runs name no item is left out, and so
+    /// is one naming an item that exists outside `scope`: in another library,
+    /// one the caller may no longer read, or another facet's.
     async fn command_views(
         &self,
         commands: Vec<(i64, Vec<CommandRun>, ArrCommandStatus)>,
+        scope: &ArrCompatScope,
     ) -> AppResult<Vec<ArrCommandView>> {
         let mut titles = Vec::new();
         let mut episodes = Vec::new();
@@ -413,6 +422,13 @@ impl AppUseCase {
                 }
             }
         }
+        titles.sort_unstable();
+        titles.dedup();
+        episodes.sort_unstable();
+        episodes.dedup();
+        let out_of_scope = self
+            .arr_compat_items_out_of_scope(&titles, &episodes, scope)
+            .await?;
         let title_ids = self.arr_compat().arr_ids(ArrIdKind::Title, &titles).await?;
         let episode_ids = self
             .arr_compat()
@@ -421,6 +437,16 @@ impl AppUseCase {
         Ok(commands
             .into_iter()
             .filter_map(|(arr_id, runs, status)| {
+                if runs
+                    .iter()
+                    .filter_map(run_target)
+                    .any(|(name, id)| match name {
+                        ArrCommandName::MoviesSearch => out_of_scope.0.contains(id),
+                        ArrCommandName::EpisodeSearch => out_of_scope.1.contains(id),
+                    })
+                {
+                    return None;
+                }
                 let mut name = None;
                 let mut ids = Vec::new();
                 for (run_name, id) in runs.iter().filter_map(run_target) {
@@ -438,6 +464,50 @@ impl AppUseCase {
                 Some(command_view(arr_id, name?, ids, &runs, status))
             })
             .collect())
+    }
+
+    /// The ids among the titles `title_ids`, then among the episodes
+    /// `episode_ids`, that name a record existing outside `scope`. One read
+    /// of the episodes and one of their titles and the named titles together.
+    async fn arr_compat_items_out_of_scope(
+        &self,
+        title_ids: &[String],
+        episode_ids: &[String],
+        scope: &ArrCompatScope,
+    ) -> AppResult<(HashSet<String>, HashSet<String>)> {
+        let episodes = if episode_ids.is_empty() {
+            Vec::new()
+        } else {
+            self.arr_compat().episodes_by_ids(episode_ids).await?
+        };
+        let mut wanted: Vec<String> = title_ids.to_vec();
+        wanted.extend(episodes.iter().map(|episode| episode.title_id.clone()));
+        wanted.sort_unstable();
+        wanted.dedup();
+        if wanted.is_empty() {
+            return Ok((HashSet::new(), HashSet::new()));
+        }
+        let outside: HashSet<String> = self
+            .services
+            .catalog
+            .titles
+            .get_by_ids_with_projection(&wanted, super::ARR_COMPAT_TITLE_PROJECTION)
+            .await?
+            .into_iter()
+            .filter(|title| !scope.allows(title))
+            .map(|title| title.id)
+            .collect();
+        let titles = title_ids
+            .iter()
+            .filter(|id| outside.contains(*id))
+            .cloned()
+            .collect();
+        let episodes = episodes
+            .into_iter()
+            .filter(|episode| outside.contains(&episode.title_id))
+            .map(|episode| episode.id)
+            .collect();
+        Ok((titles, episodes))
     }
 }
 
@@ -478,7 +548,7 @@ fn command_view(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "1"))]
 mod tests {
     use super::*;
 

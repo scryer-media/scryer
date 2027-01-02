@@ -18,7 +18,7 @@ use scryer_domain::{
     NewDomainEvent, TitleHistoryEventType,
 };
 use scryer_infrastructure_sql::domain_event_payload::{
-    DomainEventPayloadEncoder, decode_domain_event_payload, derive_domain_event_projections,
+    DomainEventPayloadEncoder, decode_domain_event_payload_as,
 };
 use serde_json::Value as JsonValue;
 use sqlx::{Row, types::Json};
@@ -29,7 +29,9 @@ use crate::queries::sql_runtime::{
 use crate::types::WorkflowOperationRecord;
 use scryer_application::transcoding::jobs::{facts_from_stored, facts_to_stored};
 
-use super::download_submission_store::{BindingClaim, claim_or_create_binding_download_id_tx};
+use super::download_submission_store::{
+    BindingClaim, claim_or_create_binding_download_id_tx, download_is_over_tx,
+};
 
 pub const DOMAIN_EVENT_COLUMNS: &str = "sequence, event_id, occurred_at, actor_kind, actor_user_id, actor_display_name, title_id, facet, correlation_id, causation_id, schema_version, stream_kind, stream_id, event_type, payload_json, import_status, media_file_delete_reason, download_id";
 /// Every column of a stored event except its payload.
@@ -191,29 +193,22 @@ pub fn prepare_domain_event(event: &NewDomainEvent) -> AppResult<PreparedDomainE
     prepare_domain_event_with(event, &mut DomainEventPayloadEncoder::new())
 }
 
-/// The payload is serialized to a value once; its compact bytes are written
-/// once and compressed through `encoder`, and the stored payload is read back
-/// from that same value whenever a parse of the bytes would read it unchanged.
+/// The typed payload is serialized once to compact bytes, which are
+/// compressed through `encoder`, read for the projections, and decoded back
+/// into the stored payload a later read returns. No JSON value is built.
 fn prepare_domain_event_with(
     event: &NewDomainEvent,
     encoder: &mut DomainEventPayloadEncoder,
 ) -> AppResult<PreparedDomainEvent> {
-    let payload = serde_json::to_value(&event.payload).map_err(repo_err)?;
     let event_type = event.payload.event_type().as_str();
-    let projections = derive_domain_event_projections(event_type, &payload);
-    let (encoded_payload, stored_json) =
-        encoder.encode_with_stored_json(payload).map_err(|error| {
+    let (encoded_payload, stored_payload, projections) = encoder
+        .encode_typed(event_type, &event.payload)
+        .map_err(|error| {
             AppError::Repository(format!(
                 "failed to encode domain event {} ({event_type}): {error}",
                 event.event_id
             ))
         })?;
-    let stored_payload = serde_json::from_value(stored_json).map_err(|error| {
-        AppError::Repository(format!(
-            "failed to deserialize domain event {} ({event_type}): {error}",
-            event.event_id
-        ))
-    })?;
     Ok(PreparedDomainEvent {
         event_id: event.event_id.clone(),
         insert_args: vec![
@@ -869,12 +864,12 @@ pub async fn queue_import_request_with_identity_for_download(
     let result_arg = json_arg_for_datastore(datastore, None::<&str>)?;
     let download_id = submission_identity
         .as_ref()
-        .and_then(|identity| identity.download_id.clone());
-    let canonical_download_id = canonical_download_id.map(ToString::to_string);
-    let has_download_id = download_id
-        .as_deref()
+        .and_then(|identity| identity.download_id.as_deref())
         .map(str::trim)
-        .is_some_and(|value| !value.is_empty());
+        .filter(|value| !value.is_empty())
+        .map(str::to_string);
+    let canonical_download_id = canonical_download_id.map(ToString::to_string);
+    let has_download_id = download_id.is_some();
     let id = Id::new().0;
     let now = Utc::now();
 
@@ -884,7 +879,7 @@ pub async fn queue_import_request_with_identity_for_download(
         let normalized_client_id = normalized_client_id.clone();
         let lookup_client_id = lookup_client_id.clone();
         let mut payload_arg = payload_arg.clone();
-        let payload_json = payload_json.clone();
+        let mut payload_json = payload_json.clone();
         let rename_arg = rename_arg.clone();
         let result_arg = result_arg.clone();
         let download_id = download_id.clone();
@@ -894,31 +889,87 @@ pub async fn queue_import_request_with_identity_for_download(
         Box::pin(async move {
             let source_system = source_identity.client_type.clone();
             let source_ref = source_identity.item_id.clone();
-            let import_type_key = import_type.clone();
+            let import_type_key = import_type;
             let is_manual_pick =
                 ImportType::parse(&import_type_key) == Some(ImportType::ManualImport);
             let disc_pick =
                 is_manual_pick && scryer_application::manual_pick_payload_is_disc(&payload_json);
-            if has_download_id
-                && let Some(existing_id) = find_active_import_by_download_id_tx(
-                    tx,
-                    normalized_client_id.as_deref(),
-                    &source_system,
-                    download_id.as_deref(),
-                )
-                .await?
-            {
-                fill_missing_canonical_download_id_tx(
-                    tx,
-                    &existing_id,
-                    canonical_download_id.as_deref(),
-                )
-                .await?;
-                return Ok(existing_id);
+            let insert_args = |payload_arg: SqlArg| {
+                [
+                    SqlArg::Text(id.clone()),
+                    SqlArg::OptText(normalized_client_id.clone()),
+                    SqlArg::Text(source_system.clone()),
+                    SqlArg::Text(source_ref.clone()),
+                    SqlArg::Text(import_type_key.clone()),
+                    SqlArg::Text(ImportStatus::Pending.as_str().to_string()),
+                    payload_arg,
+                    rename_arg.clone(),
+                    result_arg.clone(),
+                    SqlArg::OptText(download_id.clone()),
+                    SqlArg::OptText(canonical_download_id.clone()),
+                    SqlArg::OptTimestamp(None),
+                    SqlArg::OptTimestamp(None),
+                    SqlArg::Timestamp(now),
+                    SqlArg::Timestamp(now),
+                ]
+            };
+            if has_download_id {
+                let insert_sql = import_request_insert_active_download_id_sql(tx);
+                // An insert that lands on nothing met an active import another
+                // writer committed since the read, so that one is decided too.
+                for _ in 0..ACTIVE_IMPORT_INSERT_ATTEMPTS {
+                    match reuse_active_import_tx(
+                        tx,
+                        normalized_client_id.as_deref(),
+                        &source_system,
+                        download_id.as_deref(),
+                        canonical_download_id.as_deref(),
+                        &import_type_key,
+                        &payload_json,
+                        now,
+                    )
+                    .await?
+                    {
+                        ActiveImportSlot::Taken(existing_id) => return Ok(existing_id),
+                        ActiveImportSlot::Free { settled } => {
+                            // What earlier imports knew about the job's files
+                            // must outlive their records.
+                            let mut others = vec![settled];
+                            others.extend(
+                                finished_imports_of_other_downloads_tx(
+                                    tx,
+                                    &lookup_client_id,
+                                    &source_system,
+                                    &source_ref,
+                                    canonical_download_id.as_deref(),
+                                )
+                                .await?,
+                            );
+                            if let Some(payload) = payload_keeping_file_marks(
+                                None,
+                                &others,
+                                &payload_json,
+                            )? {
+                                payload_arg = json_arg_for_tx(tx, Some(&payload))?;
+                                payload_json = payload;
+                            }
+                        }
+                    }
+                    let written = SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        &insert_sql,
+                        &insert_args(payload_arg.clone()),
+                    )
+                    .await?;
+                    if written > 0 {
+                        return Ok(id);
+                    }
+                }
+                return Err(AppError::Repository(
+                    "failed to reload durable import".into(),
+                ));
             }
-            let import_sql = if has_download_id {
-                import_request_insert_active_download_id_sql(tx)
-            } else {
+            let import_sql = {
                 // The upsert replaces the payload of the import it lands on.
                 // That the download's file is the library file is evidence
                 // that outlives a requeue: the client must still never
@@ -967,8 +1018,22 @@ pub async fn queue_import_request_with_identity_for_download(
                     .await?;
                     return Ok(previous.id.clone());
                 }
+                // A manual pick and a request that names no download take
+                // nothing from the job's other imports.
+                let finished = if is_manual_pick || canonical_download_id.is_none() {
+                    Vec::new()
+                } else {
+                    finished_imports_of_other_downloads_tx(
+                        tx,
+                        &lookup_client_id,
+                        &source_system,
+                        &source_ref,
+                        canonical_download_id.as_deref(),
+                    )
+                    .await?
+                };
                 if let Some(payload) =
-                    payload_keeping_library_holds_mark(previous.as_ref(), &payload_json)?
+                    payload_keeping_file_marks(previous.as_ref(), &finished, &payload_json)?
                 {
                     payload_arg = json_arg_for_tx(tx, Some(&payload))?;
                 }
@@ -980,30 +1045,10 @@ pub async fn queue_import_request_with_identity_for_download(
                     import_request_upsert_sql(tx)
                 }
             };
-            let manual_pick_insert = is_manual_pick && !has_download_id;
-            let written = SqlRuntime::execute(
-                SqlExec::Tx(tx),
-                &import_sql,
-                &[
-                    SqlArg::Text(id.clone()),
-                    SqlArg::OptText(normalized_client_id.clone()),
-                    SqlArg::Text(source_system.clone()),
-                    SqlArg::Text(source_ref.clone()),
-                    SqlArg::Text(import_type),
-                    SqlArg::Text(ImportStatus::Pending.as_str().to_string()),
-                    payload_arg,
-                    rename_arg,
-                    result_arg,
-                    SqlArg::OptText(download_id.clone()),
-                    SqlArg::OptText(canonical_download_id.clone()),
-                    SqlArg::OptTimestamp(None),
-                    SqlArg::OptTimestamp(None),
-                    SqlArg::Timestamp(now),
-                    SqlArg::Timestamp(now),
-                ],
-            )
-            .await?;
-            if written == 0 && manual_pick_insert && !disc_pick {
+            let written =
+                SqlRuntime::execute(SqlExec::Tx(tx), &import_sql, &insert_args(payload_arg))
+                    .await?;
+            if written == 0 && is_manual_pick && !disc_pick {
                 // Another pick inserted the import first, and is committed.
                 let first = previous_unbound_import_tx(
                     tx,
@@ -1025,27 +1070,11 @@ pub async fn queue_import_request_with_identity_for_download(
                     Err(scryer_application::manual_import_other_pick_queued())
                 };
             }
-            if written == 0 && manual_pick_insert {
+            if written == 0 && is_manual_pick {
                 return Err(AppError::validation_refused(
-                    scryer_application::error_reasons::import::DISC_OTHER_TITLE_QUEUED,
+                    scryer_application::error_reasons::disc::DiscImportReason::OtherTitleQueued,
                     "Another title of this download is already being turned into a movie file for this import. This pick was not used: wait for that copy to finish, or cancel it, then pick again.",
                 ));
-            }
-
-            if has_download_id {
-                let id = find_active_import_by_download_id_tx(
-                    tx,
-                    normalized_client_id.as_deref(),
-                    &source_system,
-                    download_id.as_deref(),
-                )
-                .await?
-                .ok_or_else(|| AppError::Repository("failed to reload durable import".into()))?;
-                // The insert lands on an active import that may predate the
-                // download's id.
-                fill_missing_canonical_download_id_tx(tx, &id, canonical_download_id.as_deref())
-                    .await?;
-                return Ok(id);
             }
 
             let row = SqlRuntime::fetch_optional(
@@ -1071,8 +1100,8 @@ pub async fn queue_import_request_with_identity_for_download(
     .await
 }
 
-/// The import an unbound upsert lands on, as the transaction reads it.
-struct PreviousUnboundImport {
+/// The import a queued one replaces, as the transaction reads it.
+struct PreviousImport {
     id: String,
     status: ImportStatus,
     payload_json: Option<String>,
@@ -1089,7 +1118,7 @@ async fn previous_unbound_import_tx(
     source_system: &str,
     source_ref: &str,
     import_type: &str,
-) -> AppResult<Option<PreviousUnboundImport>> {
+) -> AppResult<Option<PreviousImport>> {
     let lock = if matches!(tx, SqlTx::Postgres(_)) {
         " FOR UPDATE"
     } else {
@@ -1119,7 +1148,7 @@ async fn previous_unbound_import_tx(
         return Ok(None);
     };
     let status = row.text("status")?;
-    Ok(Some(PreviousUnboundImport {
+    Ok(Some(PreviousImport {
         id: row.text("id")?,
         status: ImportStatus::parse(&status)
             .ok_or_else(|| AppError::Repository(format!("unknown import status {status:?}")))?,
@@ -1128,71 +1157,140 @@ async fn previous_unbound_import_tx(
     }))
 }
 
-/// The new payload with the library-holds mark and any unsettled library
-/// files carried over, when the import the upsert replaces carries them;
-/// `None` when there is nothing to carry.
-fn payload_keeping_library_holds_mark(
-    previous: Option<&PreviousUnboundImport>,
+/// The payloads of the finished imports a client job has under other downloads,
+/// or under none. Served by `idx_imports_source_identity` and not limited: a
+/// mark left out would release files it keeps, and a client job has a handful
+/// of imports.
+pub(super) const FINISHED_IMPORTS_OF_OTHER_DOWNLOADS_SQL: &str = "SELECT payload_json FROM imports
+     WHERE COALESCE(source_client_id, '') = {} AND source_system = {} AND source_ref = {}
+       AND status IN ('completed', 'failed', 'skipped')
+       AND (canonical_download_id IS NULL OR canonical_download_id <> {})";
+
+/// Read [`FINISHED_IMPORTS_OF_OTHER_DOWNLOADS_SQL`]. A request that names no
+/// download cannot be told apart from any of them, so it reads them all.
+async fn finished_imports_of_other_downloads_tx(
+    tx: &mut SqlTx<'_>,
+    source_client_id: &str,
+    source_system: &str,
+    source_ref: &str,
+    canonical_download_id: Option<&str>,
+) -> AppResult<Vec<Option<String>>> {
+    SqlRuntime::fetch_all(
+        SqlExec::Tx(tx),
+        FINISHED_IMPORTS_OF_OTHER_DOWNLOADS_SQL,
+        &[
+            SqlArg::Text(source_client_id.to_string()),
+            SqlArg::Text(source_system.to_string()),
+            SqlArg::Text(source_ref.to_string()),
+            SqlArg::Text(canonical_download_id.unwrap_or_default().to_string()),
+        ],
+    )
+    .await?
+    .iter()
+    .map(|row| json_text_from_row(row, "payload_json"))
+    .collect()
+}
+
+/// What import payloads say about the files of a client job.
+#[derive(Default)]
+struct FileMarks {
+    library_holds: bool,
+    unsettled: Vec<scryer_application::UnsettledLibraryFile>,
+    unsettled_seen: HashSet<scryer_application::UnsettledLibraryFile>,
+    /// The import itself keeps a disc download.
+    disc_kept: bool,
+    /// Another import of the client job keeps one.
+    job_keeps_disc: bool,
+}
+
+impl FileMarks {
+    /// Add one payload's marks but its own disc one. Marks only ever add up.
+    fn add(&mut self, payload: &JsonValue) {
+        self.library_holds |=
+            payload[scryer_application::LIBRARY_HOLDS_PAYLOAD_KEY].as_bool() == Some(true);
+        for file in scryer_application::UnsettledLibraryFile::from_payload(payload) {
+            if self.unsettled_seen.insert(file.clone()) {
+                self.unsettled.push(file);
+            }
+        }
+        self.job_keeps_disc |= scryer_application::client_job_keeps_disc(payload);
+    }
+
+    fn is_empty(&self) -> bool {
+        !self.library_holds && self.unsettled.is_empty() && !self.disc_kept && !self.job_keeps_disc
+    }
+}
+
+/// The new payload with the marks earlier imports left on the job's files:
+/// that the library holds the download's file, the library files a cleanup
+/// must still settle, and that a disc download is kept. `previous` is the same
+/// import, queued again: a disc import stays one. `others` are imports of the
+/// job's other downloads: their disc copy keeps the data but does not make the
+/// new import a disc import. `None` when there is nothing to carry. A payload
+/// that does not read could carry the disc mark, so the download is kept.
+fn payload_keeping_file_marks(
+    previous: Option<&PreviousImport>,
+    others: &[Option<String>],
     payload_json: &str,
 ) -> AppResult<Option<String>> {
-    let Some(previous) = previous else {
-        return Ok(None);
-    };
-    let previous_text = previous.payload_json.clone();
-    let previous = previous_text
-        .as_deref()
-        .and_then(|json| serde_json::from_str::<JsonValue>(json).ok());
-    let holds = previous.as_ref().is_some_and(|previous| {
-        previous[scryer_application::LIBRARY_HOLDS_PAYLOAD_KEY].as_bool() == Some(true)
-    });
-    // A disc import's mark that the library holds a file copied from the
-    // download outlives a requeue too. A payload that does not read could
-    // carry it, so it is kept.
-    let disc_kept = match previous.as_ref() {
-        Some(previous) => {
-            previous[scryer_application::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY].as_bool() == Some(true)
+    let read = |json: &str| scryer_codec::json::from_str::<JsonValue>(json).ok();
+    let mut marks = FileMarks::default();
+    if let Some(json) = previous.and_then(|previous| previous.payload_json.as_deref()) {
+        match read(json) {
+            Some(payload) => {
+                marks.add(&payload);
+                // A requeue holds a disc download again, even one let go.
+                marks.disc_kept |= payload[scryer_application::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY]
+                    .as_bool()
+                    == Some(true);
+            }
+            None => marks.disc_kept = true,
         }
-        None => previous_text.is_some(),
-    };
-    // Library files an import left unsettled travel the same way: a cleanup
-    // must still settle them before it removes any data.
-    let unsettled = previous.as_ref().and_then(|previous| {
-        previous
-            .get(scryer_application::LIBRARY_FILE_UNSETTLED_PAYLOAD_KEY)
-            .filter(|entries| {
-                entries
-                    .as_array()
-                    .is_some_and(|entries| !entries.is_empty())
-            })
-            .cloned()
-    });
-    if !holds && unsettled.is_none() && !disc_kept {
+    }
+    for json in others.iter().flatten() {
+        match read(json) {
+            Some(payload) => {
+                marks.add(&payload);
+                marks.job_keeps_disc |= scryer_application::disc_download_held(&payload);
+            }
+            None => marks.job_keeps_disc = true,
+        }
+    }
+    if marks.is_empty() {
         return Ok(None);
     }
-    let mut payload: JsonValue = serde_json::from_str(payload_json)
+    let mut payload: JsonValue = scryer_codec::json::from_str(payload_json)
         .map_err(|_| AppError::Repository("import payload is unavailable".into()))?;
+    marks.add(&payload);
     let object = payload
         .as_object_mut()
         .ok_or_else(|| AppError::Repository("invalid import payload".into()))?;
-    if holds {
+    if marks.library_holds {
         object.insert(
             scryer_application::LIBRARY_HOLDS_PAYLOAD_KEY.into(),
             JsonValue::Bool(true),
         );
     }
-    if let Some(unsettled) = unsettled {
+    if !marks.unsettled.is_empty() {
         object.insert(
             scryer_application::LIBRARY_FILE_UNSETTLED_PAYLOAD_KEY.into(),
-            unsettled,
+            serde_json::to_value(&marks.unsettled)
+                .map_err(|error| AppError::Repository(error.to_string()))?,
         );
     }
-    if disc_kept {
+    if marks.disc_kept {
         object.insert(
             scryer_application::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY.into(),
             JsonValue::Bool(true),
         );
     }
-    serde_json::to_string(&payload)
+    if marks.job_keeps_disc {
+        object.insert(
+            scryer_application::CLIENT_JOB_KEEPS_DISC_PAYLOAD_KEY.into(),
+            JsonValue::Bool(true),
+        );
+    }
+    scryer_codec::json::to_string(&payload)
         .map(Some)
         .map_err(|error| AppError::Repository(error.to_string()))
 }
@@ -1221,34 +1319,258 @@ async fn fill_missing_canonical_download_id_tx(
     Ok(())
 }
 
+/// How often a queued import by download id is tried: each insert that lands
+/// on nothing met an import another writer had just committed.
+const ACTIVE_IMPORT_INSERT_ATTEMPTS: usize = 3;
+
+/// Where a queued import by download id goes.
+enum ActiveImportSlot {
+    /// Onto the active import with this id.
+    Taken(String),
+    /// Into a record of its own. `settled` is the payload of the import of
+    /// another download that was ended to make room.
+    Free { settled: Option<String> },
+}
+
+/// The active import a request by download id lands on, if any.
+///
+/// A client that names its jobs by content, as a torrent hash does, runs two
+/// grabs under one download id, so the active import found by it can belong
+/// to another download. The canonical id tells them apart. An import of
+/// another download that is over is settled here, with its payload kept, and
+/// makes room, unless a worker still runs it; any other one refuses the request
+/// until it finishes.
+#[allow(clippy::too_many_arguments)]
+async fn reuse_active_import_tx(
+    tx: &mut SqlTx<'_>,
+    source_client_id: Option<&str>,
+    source_system: &str,
+    download_id: Option<&str>,
+    canonical_download_id: Option<&str>,
+    import_type: &str,
+    payload_json: &str,
+    now: DateTime<Utc>,
+) -> AppResult<ActiveImportSlot> {
+    let Some(active) =
+        find_active_import_by_download_id_tx(tx, source_client_id, source_system, download_id)
+            .await?
+    else {
+        return Ok(ActiveImportSlot::Free { settled: None });
+    };
+    let other_download = match (&active.canonical_download_id, canonical_download_id) {
+        (Some(held), Some(requested)) if held != requested => held,
+        (None, Some(requested)) => {
+            take_unnamed_import_tx(tx, &active.id, requested, import_type, payload_json).await?;
+            return Ok(ActiveImportSlot::Taken(active.id));
+        }
+        _ => return Ok(ActiveImportSlot::Taken(active.id)),
+    };
+    let settled = match DownloadId::parse(other_download) {
+        Some(other_download) if download_is_over_tx(tx, &other_download).await? => {
+            settle_import_of_ended_download_tx(tx, &active.id, now).await?
+        }
+        _ => None,
+    };
+    if settled.is_none() {
+        return Err(AppError::validation_refused(
+            scryer_application::ImportReason::DownloadAlreadyBeingImported,
+            "another download of the same client job is still being imported",
+        ));
+    }
+    Ok(ActiveImportSlot::Free { settled })
+}
+
+/// Gives the active import `id`, queued before its download had an id, to the
+/// download that asks for it now. One that waits also takes the request, which
+/// may name another title; one that runs keeps the request it started with.
+async fn take_unnamed_import_tx(
+    tx: &mut SqlTx<'_>,
+    id: &str,
+    canonical_download_id: &str,
+    import_type: &str,
+    payload_json: &str,
+) -> AppResult<()> {
+    fill_missing_canonical_download_id_tx(tx, id, Some(canonical_download_id)).await?;
+    let Some(row) = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        "SELECT payload_json, result_json FROM imports WHERE id = {} AND status = 'pending'",
+        &[SqlArg::Text(id.to_string())],
+    )
+    .await?
+    else {
+        return Ok(());
+    };
+    let waiting = PreviousImport {
+        id: id.to_string(),
+        status: ImportStatus::Pending,
+        payload_json: json_text_from_row(&row, "payload_json")?,
+        result_json: json_text_from_row(&row, "result_json")?,
+    };
+    let kept = payload_keeping_file_marks(Some(&waiting), &[], payload_json)?;
+    let mut payload = kept.unwrap_or_else(|| payload_json.to_string());
+    // It is still the same import, so a hold on its own sources stays.
+    let held: Option<JsonValue> = waiting
+        .payload_json
+        .as_deref()
+        .and_then(|json| scryer_codec::json::from_str(json).ok())
+        .filter(|held: &JsonValue| held["archive_processing_pending"] == true);
+    if let Some(held) = held
+        && let Ok(mut value) = scryer_codec::json::from_str::<JsonValue>(&payload)
+        && let Some(object) = value.as_object_mut()
+    {
+        for key in [
+            "archive_processing_pending",
+            scryer_application::ARCHIVE_HOLD_REASON_PAYLOAD_KEY,
+        ] {
+            if let Some(entry) = held.get(key) {
+                object.insert(key.into(), entry.clone());
+            }
+        }
+        payload = value.to_string();
+    }
+    let payload_arg = json_arg_for_tx(tx, Some(&payload))?;
+    SqlRuntime::execute(
+        SqlExec::Tx(tx),
+        "UPDATE imports SET import_type = {}, payload_json = {}
+         WHERE id = {} AND status = 'pending'",
+        &[
+            SqlArg::Text(import_type.to_string()),
+            payload_arg,
+            SqlArg::Text(id.to_string()),
+        ],
+    )
+    .await?;
+    Ok(())
+}
+
+/// The import `{}` when nothing works on it: it waits, or it ran and was cut
+/// off, having written nothing since `{}` with no import retry (`{}`) being
+/// recovered for its download.
+const IDLE_ACTIVE_IMPORT_FILTER: &str = "id = {} AND (status = 'pending'
+     OR (status IN ('running', 'processing') AND updated_at < {}
+         AND NOT EXISTS (SELECT 1 FROM download_identity_states st
+             WHERE st.canonical_download_id = imports.canonical_download_id
+               AND st.reason = {})))";
+
+/// End an import whose download is over and which nothing works on, the way
+/// expiry ends one. Its payload is untouched; the answer carries it, with the
+/// library-holds mark added when the last attempt left that open, for the
+/// import that takes its place. `None` when a worker may still run it.
+async fn settle_import_of_ended_download_tx(
+    tx: &mut SqlTx<'_>,
+    id: &str,
+    now: DateTime<Utc>,
+) -> AppResult<Option<String>> {
+    let cut_off =
+        now - chrono::Duration::seconds(scryer_application::IMPORT_STALE_RECOVERY_SECONDS);
+    let filter_args = || {
+        [
+            SqlArg::Text(id.to_string()),
+            SqlArg::Timestamp(cut_off),
+            SqlArg::Text(scryer_application::IMPORT_RETRY_TRACKED_STATE_REASON.into()),
+        ]
+    };
+    let Some(record) = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        &format!("SELECT {IMPORT_COLUMNS} FROM imports WHERE {IDLE_ACTIVE_IMPORT_FILTER}"),
+        &filter_args(),
+    )
+    .await?
+    .map(|row| import_record_from_row(&row))
+    .transpose()?
+    else {
+        return Ok(None);
+    };
+    let ended = scryer_application::ended_import(&record, now)
+        .map_err(|error| AppError::Repository(error.to_string()))?;
+    let result_arg = json_arg_for_tx(tx, Some(&ended.result_json))?;
+    let mut args = vec![
+        SqlArg::Text(ImportStatus::Failed.as_str().into()),
+        result_arg,
+        SqlArg::Timestamp(now),
+        SqlArg::Timestamp(now),
+    ];
+    args.extend(filter_args());
+    let written = SqlRuntime::execute(
+        SqlExec::Tx(tx),
+        &format!(
+            "UPDATE imports
+             SET status = {{}}, result_json = {{}}, import_transfer_phase = NULL,
+                 finished_at = {{}}, updated_at = {{}}
+             WHERE {IDLE_ACTIVE_IMPORT_FILTER}"
+        ),
+        &args,
+    )
+    .await?;
+    if written == 0 {
+        return Ok(None);
+    }
+    let mut payload_json = record.payload_json;
+    if let Ok(mut payload) = scryer_codec::json::from_str::<JsonValue>(&payload_json)
+        && let Some(object) = payload.as_object_mut()
+    {
+        if ended.library_may_hold_payload {
+            object.insert(
+                scryer_application::LIBRARY_HOLDS_PAYLOAD_KEY.into(),
+                JsonValue::Bool(true),
+            );
+        }
+        payload_json = payload.to_string();
+    }
+    Ok(Some(payload_json))
+}
+
+/// An active import found by its download id.
+struct ActiveImport {
+    id: String,
+    canonical_download_id: Option<String>,
+}
+
+/// On Postgres the row is locked until the transaction ends, so an import that
+/// starts running meanwhile is not settled under it; SQLite runs one writer at
+/// a time.
 async fn find_active_import_by_download_id_tx(
     tx: &mut SqlTx<'_>,
     source_client_id: Option<&str>,
     source_system: &str,
     download_id: Option<&str>,
-) -> AppResult<Option<String>> {
+) -> AppResult<Option<ActiveImport>> {
     let Some(download_id) = download_id.map(str::trim).filter(|value| !value.is_empty()) else {
         return Ok(None);
     };
 
-    let row = SqlRuntime::fetch_optional(
-        SqlExec::Tx(tx),
-        "SELECT id
+    let lock = if matches!(tx, SqlTx::Postgres(_)) {
+        " FOR UPDATE"
+    } else {
+        ""
+    };
+    let sql = format!(
+        "SELECT id, canonical_download_id
          FROM imports
          WHERE status IN ('pending', 'running', 'processing')
-           AND COALESCE(source_client_id, '') = {}
-           AND source_system = {}
-           AND download_id = {}
+           AND COALESCE(source_client_id, '') = {{}}
+           AND source_system = {{}}
+           AND download_id = {{}}
          ORDER BY updated_at DESC, created_at DESC, id DESC
-         LIMIT 1",
+         LIMIT 1{lock}"
+    );
+    let Some(row) = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        &sql,
         &[
             SqlArg::Text(source_client_id.unwrap_or("").to_string()),
             SqlArg::Text(source_system.to_string()),
             SqlArg::Text(download_id.to_string()),
         ],
     )
-    .await?;
-    row.map(|row| row.text("id")).transpose()
+    .await?
+    else {
+        return Ok(None);
+    };
+    Ok(Some(ActiveImport {
+        id: row.text("id")?,
+        canonical_download_id: row.opt_text("canonical_download_id")?,
+    }))
 }
 
 pub fn import_request_insert_sql() -> String {
@@ -2121,13 +2443,11 @@ fn title_history_scope_clauses(
                 format!("title_id IN ({})", placeholders(title_ids.len()))
             }
             TitleHistoryTitleScope::Titles(title_ids) => {
-                args.push(SqlArg::Json(serde_json::Value::Array(
-                    title_ids
-                        .iter()
-                        .cloned()
-                        .map(serde_json::Value::String)
-                        .collect(),
-                )));
+                // A list of strings always serializes; an empty list (no
+                // title matches) is the fail-closed answer if it did not.
+                args.push(SqlArg::JsonText(
+                    scryer_codec::json::to_string(title_ids).unwrap_or_else(|_| "[]".to_string()),
+                ));
                 if postgres {
                     "title_id IN (SELECT scope_title.value \
                      FROM jsonb_array_elements_text(CAST({} AS JSONB)) AS scope_title(value))"
@@ -2559,14 +2879,9 @@ pub fn domain_event_from_row(row: &SqlRow) -> AppResult<DomainEvent> {
             "domain event {event_id} ({event_type}) payload is null"
         ))
     })?;
-    let decoded_payload = decode_domain_event_payload(&encoded_payload).map_err(|error| {
+    let payload = decode_domain_event_payload_as(&encoded_payload).map_err(|error| {
         AppError::Repository(format!(
             "failed to decode domain event {event_id} ({event_type}): {error}"
-        ))
-    })?;
-    let payload = serde_json::from_value(decoded_payload).map_err(|error| {
-        AppError::Repository(format!(
-            "failed to deserialize domain event {event_id} ({event_type}): {error}"
         ))
     })?;
     domain_event_from_envelope_row(row, payload)
@@ -3072,14 +3387,17 @@ pub fn json_arg_for_tx(tx: &SqlTx<'_>, value: Option<&str>) -> AppResult<SqlArg>
 }
 
 pub fn postgres_json_value(value: &str) -> AppResult<JsonValue> {
-    Ok(serde_json::from_str(value).unwrap_or_else(|_| JsonValue::String(value.to_string())))
+    Ok(
+        scryer_codec::json::from_str(value)
+            .unwrap_or_else(|_| JsonValue::String(value.to_string())),
+    )
 }
 
 pub fn json_from_row(row: &SqlRow, column: &str) -> AppResult<JsonValue> {
     match row {
         SqlRow::Sqlite(row) => {
             let raw: String = row.try_get(column).map_err(repo_err)?;
-            serde_json::from_str(&raw).map_err(repo_err)
+            scryer_codec::json::from_str(&raw).map_err(repo_err)
         }
         SqlRow::Postgres(row) => {
             let raw: Json<JsonValue> = row.try_get(column).map_err(repo_err)?;
@@ -3088,6 +3406,10 @@ pub fn json_from_row(row: &SqlRow, column: &str) -> AppResult<JsonValue> {
     }
 }
 
+/// The column as compact JSON text. Postgres renders JSONB with spaces and
+/// a JSONB string column holds the stored text itself, so the Postgres arm
+/// reads a value through sqlx and writes it back compact, as released
+/// versions returned it.
 pub fn json_text_from_row(row: &SqlRow, column: &str) -> AppResult<Option<String>> {
     match row {
         SqlRow::Sqlite(row) => row.try_get(column).map_err(repo_err),
@@ -3167,3 +3489,7 @@ mod tests {
         ));
     }
 }
+
+#[cfg(test)]
+#[path = "import_row_per_download_tests.rs"]
+mod import_row_per_download_tests;

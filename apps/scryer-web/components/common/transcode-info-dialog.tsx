@@ -17,6 +17,7 @@ import {
   mediaFileTranscodeRecordQuery,
   type TranscodeRecord,
   type TranscodeRecordArgumentsOrigin,
+  type TranscodeRecordFilmRate,
 } from "@/lib/graphql/transcoding";
 import { useSessionUser } from "@/lib/hooks/use-auth";
 import { copyText } from "@/lib/utils/clipboard";
@@ -74,7 +75,7 @@ export function TranscodeInfoButton({
 }
 
 /** What one transcode was made with, read when it opens. */
-function TranscodeInfoDialog({
+export function TranscodeInfoDialog({
   mediaFileId,
   onOpenChange,
 }: {
@@ -120,7 +121,7 @@ function TranscodeInfoDialog({
     <Dialog open onOpenChange={onOpenChange}>
       <DialogContent
         id="transcode-info-dialog"
-        className="max-h-[85vh] overflow-y-auto sm:max-w-3xl"
+        className="sm:max-h-[85dvh] sm:max-w-3xl"
       >
         <DialogHeader>
           <DialogTitle>{t("transcoding.record.title")}</DialogTitle>
@@ -422,6 +423,15 @@ function choiceRows(choices: TranscodeRecord["choices"], t: Translate): Row[] {
       value: t(`transcoding.record.hdr.${choices.hdr}`),
     });
   }
+  if (choices.fields) {
+    rows.push({
+      label: t("transcoding.record.fields"),
+      value:
+        choices.fields === "SOFT_TELECINE" && choices.filmRate
+          ? filmRateText(t, choices.filmRate)
+          : t(`transcoding.record.fields.${choices.fields}`),
+    });
+  }
   if (choices.bitDepth) {
     rows.push({
       label: t("transcoding.field.bitDepth"),
@@ -553,6 +563,22 @@ const TUNING_SKIP_KEYS: Record<string, string> = {
     "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ",
 };
 
+/** What became of film flagged for pulldown, and why it kept its timing. */
+function filmRateText(t: Translate, filmRate: TranscodeRecordFilmRate): string {
+  if (filmRate.kind !== "KEPT") {
+    return t(`transcoding.record.filmRate.${filmRate.kind}`);
+  }
+  const reason = t(
+    `transcoding.record.filmRate.KEPT.${filmRate.keptReason ?? "UNKNOWN"}`,
+  );
+  return filmRate.frame === null
+    ? reason
+    : t("transcoding.record.filmRate.atFrame", {
+        reason,
+        frame: String(filmRate.frame),
+      });
+}
+
 /** A code in the viewer's language; one this client does not know as sent. */
 function codeMessage(
   keys: Record<string, string>,
@@ -650,7 +676,7 @@ function FieldTable({
               key={`${row.label}-${index}`}
               data-ui="transcode-info-row"
             >
-              <TableCell className="w-56 align-top font-medium text-muted-foreground">
+              <TableCell className="w-28 align-top font-medium text-muted-foreground [overflow-wrap:anywhere] sm:w-56">
                 {row.label}
               </TableCell>
               <TableCell className="break-all">{row.value}</TableCell>

@@ -8,7 +8,7 @@
 
 use super::*;
 use crate::episode_file_reassign_refusal as refusal;
-use crate::library_rename::ReassignedFileRename;
+use crate::library_rename::{ReassignedFileRename, RenameReason};
 use crate::{
     EpisodeFileReassignOutcome, EpisodeFileReassignRequest, EpisodeFileReassignment,
     ReassignEpisodeFileResult, RefusalFact,
@@ -38,7 +38,7 @@ impl AppUseCase {
         episode_ids.dedup();
         if episode_ids.is_empty() {
             return Err(AppError::validation_refused(
-                refusal::NO_EPISODES,
+                refusal::EpisodeFileReassignRefusal::NoEpisodes,
                 "choose at least one episode to assign the file to",
             ));
         }
@@ -47,11 +47,11 @@ impl AppUseCase {
             .services
             .library
             .media_files
-            .get_media_file_by_id(file_id)
+            .get_media_file_summary_by_id(file_id)
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::MEDIA_FILE_NOT_FOUND,
+                    crate::CatalogReason::MediaFileNotFound,
                     format!("media file {file_id}"),
                 )
             })?;
@@ -63,7 +63,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", media_file.title_id),
                 )
             })?;
@@ -73,9 +73,9 @@ impl AppUseCase {
             scryer_domain::LibraryPermission::ManageTitles,
         )
         .await?;
-        if !matches!(title.facet, MediaFacet::Series | MediaFacet::Anime) {
+        if !crate::facet_definition(&title.facet).has_episodes {
             return Err(AppError::validation_refused(
-                refusal::NOT_EPISODIC_TITLE,
+                refusal::EpisodeFileReassignRefusal::NotEpisodicTitle,
                 "only series and anime files can be assigned to episodes",
             ));
         }
@@ -83,7 +83,7 @@ impl AppUseCase {
             || scryer_domain::is_disc_image(std::path::Path::new(&media_file.file_path))
         {
             return Err(AppError::validation_refused(
-                refusal::UNSUPPORTED_FILE,
+                refusal::EpisodeFileReassignRefusal::UnsupportedFile,
                 "this file cannot be assigned to episodes",
             ));
         }
@@ -138,19 +138,19 @@ impl AppUseCase {
             EpisodeFileReassignOutcome::Reassigned(reassignment) => reassignment,
             EpisodeFileReassignOutcome::FileNotFound => {
                 return Err(AppError::not_found_reason(
-                    crate::error_reasons::catalog::MEDIA_FILE_NOT_FOUND,
+                    crate::CatalogReason::MediaFileNotFound,
                     format!("media file {file_id}"),
                 ));
             }
             EpisodeFileReassignOutcome::SeriesMovieFile => {
                 return Err(AppError::validation_refused(
-                    refusal::UNSUPPORTED_FILE,
+                    refusal::EpisodeFileReassignRefusal::UnsupportedFile,
                     "this file cannot be assigned to episodes",
                 ));
             }
             EpisodeFileReassignOutcome::EpisodeOutsideTitle { episode_id } => {
                 return Err(AppError::validation_refused_with_facts(
-                    refusal::EPISODE_OUTSIDE_TITLE,
+                    refusal::EpisodeFileReassignRefusal::EpisodeOutsideTitle,
                     "a chosen episode does not belong to this file's title",
                     vec![RefusalFact::new(refusal::EPISODE_ID_FACT, episode_id)],
                 ));
@@ -160,7 +160,7 @@ impl AppUseCase {
                 file_id: conflicting_file_id,
             } => {
                 return Err(AppError::validation_refused_with_facts(
-                    refusal::PRIMARY_CONFLICT,
+                    refusal::EpisodeFileReassignRefusal::PrimaryConflict,
                     "a chosen episode already has a primary file",
                     vec![
                         RefusalFact::new(refusal::CONFLICTING_FILE_ID_FACT, conflicting_file_id),
@@ -176,7 +176,7 @@ impl AppUseCase {
         {
             Ok(rename) => rename,
             Err(error) => ReassignedFileRename::Failed {
-                reason_code: "rename_plan_failed".into(),
+                reason_code: RenameReason::PlanFailed.into(),
                 message: error.to_string(),
             },
         };
@@ -199,7 +199,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::MEDIA_FILE_NOT_FOUND,
+                    crate::CatalogReason::MediaFileNotFound,
                     format!("media file {file_id}"),
                 )
             })?;
@@ -273,25 +273,31 @@ fn reassignment_rename_refusal(rename: ReassignedFileRename) -> AppError {
             AppError::Repository("a placed reassignment rename is not a refusal".into())
         }
         ReassignedFileRename::Refused { occupied: true, .. } => AppError::validation_refused(
-            refusal::DESTINATION_OCCUPIED,
+            refusal::EpisodeFileReassignRefusal::DestinationOccupied,
             "another file already has the name this episode renders; the file was left as it was",
         ),
         ReassignedFileRename::Refused { reason_code, .. } => {
             AppError::validation_refused_with_facts(
-                refusal::RENAME_REFUSED,
+                refusal::EpisodeFileReassignRefusal::RenameRefused,
                 format!(
                     "the file could not be renamed for the new episode ({reason_code}); it was left as it was"
                 ),
-                vec![RefusalFact::new(refusal::RENAME_REASON_FACT, reason_code)],
+                vec![RefusalFact::new(
+                    refusal::RENAME_REASON_FACT,
+                    reason_code.code(),
+                )],
             )
         }
         ReassignedFileRename::Failed {
             reason_code,
             message,
         } => AppError::validation_refused_with_facts(
-            refusal::RENAME_FAILED,
+            refusal::EpisodeFileReassignRefusal::RenameFailed,
             format!("moving the file to its new name failed: {message}; it was left as it was"),
-            vec![RefusalFact::new(refusal::RENAME_REASON_FACT, reason_code)],
+            vec![RefusalFact::new(
+                refusal::RENAME_REASON_FACT,
+                reason_code.code(),
+            )],
         ),
     }
 }

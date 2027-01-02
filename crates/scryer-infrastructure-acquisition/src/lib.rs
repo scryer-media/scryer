@@ -13,6 +13,11 @@ pub use indexers::search_client::describe_indexer_metrics;
 
 pub use downloads::clients::describe_download_client_router_metrics;
 
+/// The WebSocket client this crate uses, for tests that speak to a socket of
+/// Scryer's own.
+#[cfg(feature = "test-support")]
+pub use tokio_tungstenite;
+
 pub mod config_store {
     pub use scryer_infrastructure_crypto::config::*;
 }
@@ -31,3 +36,5 @@ pub mod queries {
 }
 
 mod error_reasons;
+#[cfg(test)]
+mod test_alloc;

@@ -3,6 +3,9 @@
 //! A delete removes only the named media file, through the file-only delete
 //! job ([`AppUseCase::start_remove_media_file_only_job`]), and answers once
 //! that job has ended, as the Arr's own delete answers once the file is gone.
+//! Whether that stops monitoring what the file belonged to follows the
+//! `afterFileDelete` setting of its library, as the Arr's own delete follows
+//! its unmonitor setting.
 
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
@@ -58,13 +61,13 @@ impl AppUseCase {
             .collect();
         if ids.is_empty() {
             return Err(AppError::validation_refused(
-                refusal::FILE_IDS_REQUIRED,
+                refusal::ArrCompatRefusal::FileIdsRequired,
                 format!("{ids_field} must name at least one id"),
             ));
         }
         if ids.len() > ARR_FILE_DELETE_MAX_IDS {
             return Err(AppError::validation_refused(
-                refusal::FILE_TOO_MANY_IDS,
+                refusal::ArrCompatRefusal::FileTooManyIds,
                 format!("{ids_field} may name at most {ARR_FILE_DELETE_MAX_IDS} ids"),
             ));
         }

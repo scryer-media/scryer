@@ -1,0 +1,12 @@
+query TitleTrailers($ids: [Int!]!, $language: String!) {
+  titles(ids: $ids, language: $language, clientCapabilities: [TMDB_PRIMARY_SERIES, ANIME_PRIMARY_SERIES]) {
+    movies {
+      id
+      trailers { site key url language name type official }
+    }
+    series {
+      id
+      trailers { site key url language name type official }
+    }
+  }
+}

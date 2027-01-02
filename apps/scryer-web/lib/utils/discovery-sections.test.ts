@@ -1,9 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import sectionOrder from "../contracts/discovery-section-order.json" with { type: "json" };
+import { DISCOVERY_SECTION_KINDS } from "../types/discovery.ts";
 import {
+  BECAUSE_YOU_WATCHED_SECTION_TYPE,
   FROM_YOUR_WATCHLIST_SECTION_TYPE,
+  UPCOMING_DISCOVERY_SECTION_TYPES,
+  discoverySectionIsUpcoming,
+  discoveryWatchedRailTitle,
   orderDiscoveryHomeSections,
+  sectionsWithShownSeeds,
   type OrderableDiscoveryItem,
   type OrderableDiscoverySection,
 } from "./discovery-sections.ts";
@@ -13,19 +20,20 @@ function item(key: string, targetKind = "MOVIE"): OrderableDiscoveryItem {
 }
 
 function section(
-  sectionType: string,
+  // Its kind when that is one the server knows, else a newer type's name.
+  name: string,
   // Three distinct items by default: the thin-rail floor hides public rails
   // under MIN_PUBLIC_RAIL_ITEMS, and per-section keys keep the cross-rail
   // dedupe from eating fixture rails unless a test overlaps them on purpose.
   items: readonly OrderableDiscoveryItem[] = [
-    item(`${sectionType}-1`),
-    item(`${sectionType}-2`),
-    item(`${sectionType}-3`),
+    item(`${name}-1`),
+    item(`${name}-2`),
+    item(`${name}-3`),
   ],
 ): OrderableDiscoverySection {
   return {
-    sectionId: sectionType.toLowerCase(),
-    sectionType,
+    sectionId: name.toLowerCase(),
+    kind: DISCOVERY_SECTION_KINDS.find((kind) => kind === name) ?? null,
     totalCount: items.length,
     items,
   };
@@ -44,7 +52,9 @@ function order(input: {
 }
 
 function orderedTypes(input: Parameters<typeof order>[0]) {
-  return order(input).map((ordered) => ordered.sectionType);
+  return order(input).map(
+    (ordered) => ordered.kind ?? ordered.sectionId.toUpperCase(),
+  );
 }
 
 function itemKeys(sections: readonly OrderableDiscoverySection[]) {
@@ -104,7 +114,6 @@ test("world shelf renders in a fixed order regardless of feed order", () => {
       "ANIME_THIS_WEEK",
       "ANIME_SEASON_STANDOUTS",
       "MOST_ANTICIPATED_ANIME",
-      "UPCOMING_NEXT_SEASON",
       "CURATED",
     ],
   );
@@ -262,6 +271,104 @@ test("the watchlist rail is not library context, so FOR_YOU still falls back", (
   );
 });
 
+test("watched rails follow the watchlist and lead every theme rail", () => {
+  assert.deepEqual(
+    orderedTypes({
+      personalizedSections: [
+        section("BECAUSE_YOU_LIKE_TAG"),
+        { ...section(BECAUSE_YOU_WATCHED_SECTION_TYPE), sectionId: "newer" },
+        {
+          ...section(BECAUSE_YOU_WATCHED_SECTION_TYPE, [item("older-only")]),
+          sectionId: "older",
+        },
+        section(FROM_YOUR_WATCHLIST_SECTION_TYPE),
+      ],
+    }),
+    [
+      FROM_YOUR_WATCHLIST_SECTION_TYPE,
+      BECAUSE_YOU_WATCHED_SECTION_TYPE,
+      BECAUSE_YOU_WATCHED_SECTION_TYPE,
+      "BECAUSE_YOU_LIKE_TAG",
+    ],
+  );
+});
+
+test("a watched rail is not library context, so FOR_YOU still falls back", () => {
+  assert.deepEqual(
+    orderedTypes({
+      personalizedSections: [
+        section("FOR_YOU"),
+        section(BECAUSE_YOU_WATCHED_SECTION_TYPE),
+      ],
+    }),
+    [BECAUSE_YOU_WATCHED_SECTION_TYPE, "FOR_YOU"],
+  );
+});
+
+test("a rail named after a title of a hidden facet is left out", () => {
+  const anime = {
+    ...section(BECAUSE_YOU_WATCHED_SECTION_TYPE),
+    seed: { title: "Example Anime", facet: "ANIME" as const },
+  };
+  const movie = {
+    ...section(BECAUSE_YOU_WATCHED_SECTION_TYPE),
+    seed: { title: "Example Movie", facet: "MOVIE" as const },
+  };
+  const theme = { ...section("BECAUSE_YOU_LIKE_TAG"), seed: null };
+  assert.deepEqual(
+    sectionsWithShownSeeds([anime, movie, theme], new Set(["ANIME" as const])),
+    [movie, theme],
+  );
+  assert.deepEqual(sectionsWithShownSeeds([anime, movie, theme], new Set()), [
+    anime,
+    movie,
+    theme,
+  ]);
+});
+
+test("a watched rail's title comes from its seed, else from the server", () => {
+  const seed = { title: " Example Movie ", facet: "MOVIE" as const };
+  const translate = (key: string, values?: Record<string, string>) =>
+    `${key}|${values?.title}`;
+  assert.equal(
+    discoveryWatchedRailTitle(
+      { kind: BECAUSE_YOU_WATCHED_SECTION_TYPE, seed },
+      translate,
+    ),
+    "discovery.section.becauseYouWatched|Example Movie",
+  );
+  for (const [entry, t] of [
+    [{ kind: BECAUSE_YOU_WATCHED_SECTION_TYPE }, translate],
+    [{ kind: BECAUSE_YOU_WATCHED_SECTION_TYPE, seed: null }, translate],
+    [{ kind: "FOR_YOU", seed }, translate],
+    // A locale that does not hold the key yet answers with the key itself.
+    [{ kind: BECAUSE_YOU_WATCHED_SECTION_TYPE, seed }, (key: string) => key],
+  ] as const) {
+    assert.equal(discoveryWatchedRailTitle(entry, t), null);
+  }
+});
+
+test("only a section's type makes it upcoming, never a title it is named after", () => {
+  for (const kind of [
+    "UPCOMING_MOVIES",
+    "UPCOMING_SERIES",
+    "UPCOMING_NEXT_SEASON",
+  ] as const) {
+    assert.equal(discoverySectionIsUpcoming({ kind }), true);
+  }
+  const watched = {
+    ...section(BECAUSE_YOU_WATCHED_SECTION_TYPE),
+    sectionId: "because_you_watched_future",
+    title: "Because you watched Future Harbor",
+    seed: { title: "Future Harbor", facet: "MOVIE" as const },
+  };
+  assert.equal(discoverySectionIsUpcoming(watched), false);
+  assert.equal(
+    discoverySectionIsUpcoming({ kind: "MOST_ANTICIPATED_ANIME" }),
+    false,
+  );
+});
+
 test("a thin watchlist rail still renders and keeps its titles first", () => {
   const shared = item("shared-title");
   const ordered = order({
@@ -271,7 +378,7 @@ test("a thin watchlist rail still renders and keeps its titles first", () => {
     ],
   });
   assert.deepEqual(
-    ordered.map((entry) => [entry.sectionType, itemKeys([entry])]),
+    ordered.map((entry) => [entry.sectionId.toUpperCase(), itemKeys([entry])]),
     [
       [FROM_YOUR_WATCHLIST_SECTION_TYPE, ["MOVIE:shared-title"]],
       ["BECAUSE_YOU_LIKE_TAG", ["MOVIE:tag-only"]],
@@ -296,23 +403,15 @@ test("retired rails in older payloads never render and never count as context", 
   );
 });
 
-test("legacy section types are recognised regardless of case and whitespace", () => {
+test("every retired section kind stays recognised and never renders", () => {
   assert.deepEqual(
     orderedTypes({
       personalizedSections: [
-        section("  because_you_have  "),
-        section("Movies_For_You"),
+        ...sectionOrder.suppressedLegacy.map((name) => section(name)),
         section("FOR_YOU"),
       ],
     }),
     ["FOR_YOU"],
-  );
-  // ...and so are live types.
-  assert.deepEqual(
-    orderedTypes({
-      publicSections: [section(" curated "), section("popular_right_now")],
-    }),
-    ["popular_right_now", " curated "],
   );
 });
 
@@ -358,7 +457,7 @@ test("merge: TRENDING_NOW folds into POPULAR_RIGHT_NOW, target items first", () 
   const ordered = order({ publicSections: [trending, rightNow] });
 
   assert.deepEqual(
-    ordered.map((entry) => entry.sectionType),
+    ordered.map((entry) => entry.sectionId.toUpperCase()),
     ["POPULAR_RIGHT_NOW"],
   );
   assert.deepEqual(itemKeys(ordered), ["MOVIE:r1", "MOVIE:t1", "MOVIE:t2"]);
@@ -376,7 +475,7 @@ test("merge: POPULAR_WITH_ANIME_FANS folds into ANIME_THIS_WEEK", () => {
   });
 
   assert.deepEqual(
-    ordered.map((entry) => entry.sectionType),
+    ordered.map((entry) => entry.sectionId.toUpperCase()),
     ["ANIME_THIS_WEEK", "ANIME_SEASON_STANDOUTS"],
   );
   assert.deepEqual(itemKeys([ordered[0]!]), [
@@ -396,7 +495,7 @@ test("merge: a source whose target is absent renders itself in the target's slot
   });
   // TRENDING_NOW takes POPULAR_RIGHT_NOW's slot: ahead of POPULAR_MOVIES.
   assert.deepEqual(
-    ordered.map((entry) => entry.sectionType),
+    ordered.map((entry) => entry.sectionId.toUpperCase()),
     ["TRENDING_NOW", "POPULAR_MOVIES", "EVERGREEN_POPULAR"],
   );
   assert.deepEqual(itemKeys(ordered).includes("MOVIE:t1"), true);
@@ -452,7 +551,9 @@ test("presentation invariant: every unique title renders exactly once", () => {
   const expected = itemKeys([
     ...publicSections,
     // FOR_YOU is a no-context fallback and is legitimately withheld here.
-    ...personalizedSections.filter((entry) => entry.sectionType !== "FOR_YOU"),
+    ...personalizedSections.filter(
+      (entry) => entry.sectionId.toUpperCase() !== "FOR_YOU",
+    ),
     completeCollection,
   ]);
   for (const key of expected) {
@@ -472,7 +573,7 @@ test("thin-rail floor: a public rail under 3 unique items hides; personalized ra
     personalizedSections: [section("BECAUSE_YOU_LIKE_TAG", [item("thin-tag")])],
   });
   assert.deepEqual(
-    ordered.map((entry) => entry.sectionType),
+    ordered.map((entry) => entry.sectionId.toUpperCase()),
     ["BECAUSE_YOU_LIKE_TAG", "POPULAR_RIGHT_NOW"],
   );
 });
@@ -505,9 +606,7 @@ test("cross-rail dedupe: first reading-order occurrence wins across shelves", ()
 });
 
 test("a hero sourced from TRENDING_NOW stays visible in the rendered rails", () => {
-  // The server picks the hero from the global top public item, which is almost
-  // always a TRENDING_NOW member. If that rail stopped rendering, the view's
-  // hero-visibility check would blank the hero and leave a headless dashboard.
+  // Folding a rail into another never loses a title, the hero's included.
   const heroItem = item("hero-title");
   const ordered = order({
     publicSections: [
@@ -516,4 +615,106 @@ test("a hero sourced from TRENDING_NOW stays visible in the rendered rails", () 
     ],
   });
   assert.ok(itemKeys(ordered).includes("MOVIE:hero-title"));
+});
+
+test("a rail is upcoming by its type, never by its title or id", () => {
+  for (const kind of UPCOMING_DISCOVERY_SECTION_TYPES) {
+    assert.equal(discoverySectionIsUpcoming({ kind }), true);
+  }
+  for (const sectionType of [
+    "MOST_ANTICIPATED_ANIME",
+    "TRENDING_NOW",
+    "SOMETHING_NEWER",
+  ]) {
+    const named = {
+      ...section(sectionType),
+      sectionId: "upcoming-future",
+      title: "Upcoming in the Future",
+    };
+    assert.equal(discoverySectionIsUpcoming(named), false, sectionType);
+  }
+});
+
+test("a home the server already filled renders exactly as it arrived", () => {
+  const filled = [
+    section("NEW_ON_STREAMING", [item("s1"), item("s2"), item("s3")]),
+    section("POPULAR_RIGHT_NOW", [item("r1"), item("r2"), item("r3")]),
+    section("POPULAR_MOVIES", [item("m1"), item("m2"), item("m3")]),
+    section("ANIME_THIS_WEEK", [
+      item("a1", "ANIME"),
+      item("a2", "ANIME"),
+      item("a3", "ANIME"),
+    ]),
+    section("SOME_BRAND_NEW_SMG_RAIL", [item("n1"), item("n2"), item("n3")]),
+    section("CURATED", [item("c1"), item("c2"), item("c3")]),
+  ];
+  const personalizedSections = [
+    section("BECAUSE_YOU_LIKE_TAG", [item("t1"), item("t2")]),
+  ];
+  assert.deepEqual(order({ publicSections: filled, personalizedSections }), [
+    ...personalizedSections,
+    ...filled,
+  ]);
+});
+
+test("the next-season anime rail folds into the most anticipated one", () => {
+  const ordered = order({
+    publicSections: [
+      section("UPCOMING_NEXT_SEASON", [
+        item("shared", "ANIME"),
+        item("next-1", "ANIME"),
+      ]),
+      section("MOST_ANTICIPATED_ANIME", [
+        item("wanted-1", "ANIME"),
+        item("shared", "ANIME"),
+      ]),
+    ],
+  });
+  assert.deepEqual(
+    ordered.map((entry) => entry.sectionId.toUpperCase()),
+    ["MOST_ANTICIPATED_ANIME"],
+  );
+  assert.deepEqual(itemKeys(ordered), [
+    "ANIME:wanted-1",
+    "ANIME:shared",
+    "ANIME:next-1",
+  ]);
+  assert.equal(ordered[0]!.totalCount, 3);
+});
+
+test("the next-season anime rail keeps its name and place when it arrives alone", () => {
+  assert.deepEqual(
+    orderedTypes({
+      publicSections: [
+        section("CURATED"),
+        section("UPCOMING_NEXT_SEASON"),
+        section("ANIME_SEASON_STANDOUTS"),
+      ],
+    }),
+    ["ANIME_SEASON_STANDOUTS", "UPCOMING_NEXT_SEASON", "CURATED"],
+  );
+});
+
+test("the reading order names only known kinds", () => {
+  const { minPublicRailItems: _, ...lists } = sectionOrder;
+  for (const name of Object.values(lists).flat(2)) {
+    assert.ok(
+      DISCOVERY_SECTION_KINDS.some((kind) => kind === name),
+      name,
+    );
+  }
+});
+
+test("sections of unknown kinds keep apart and render after the known ones", () => {
+  assert.deepEqual(
+    orderedTypes({
+      publicSections: [
+        section("NEWER_ONE"),
+        section("CURATED"),
+        section("NEWER_TWO"),
+        section("POPULAR_MOVIES"),
+      ],
+    }),
+    ["POPULAR_MOVIES", "NEWER_ONE", "NEWER_TWO", "CURATED"],
+  );
 });

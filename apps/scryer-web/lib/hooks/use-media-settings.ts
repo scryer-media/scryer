@@ -11,11 +11,10 @@ import {
 } from "@/lib/graphql/mutations";
 import { mediaSettingsInitQuery } from "@/lib/graphql/queries";
 import {
-  DEFAULT_MOVIE_LIBRARY_PATH,
-  DEFAULT_SERIES_LIBRARY_PATH,
   CHOWN_GROUP_KEY,
   FILE_CHMOD_KEY,
   FOLDER_CHMOD_KEY,
+  AFTER_FILE_DELETE_KEY,
   IMPORT_MODE_KEY,
   NFO_WRITE_ON_IMPORT_ANIME_KEY,
   NFO_WRITE_ON_IMPORT_MOVIE_KEY,
@@ -29,6 +28,8 @@ import {
   SCORING_PERSONA_KEY,
   SET_PERMISSIONS_LINUX_KEY,
   QUALITY_PROFILE_SCOPE_IDS,
+  ANIME_MONITOR_SPECIALS_KEY,
+  SERIES_MONITOR_SPECIALS_KEY,
 } from "@/lib/constants/settings";
 import type { ViewId } from "@/components/root/types";
 import type { SearchableQualityProfileBody } from "@/lib/utils/media-content";
@@ -63,6 +64,7 @@ import type {
 } from "@/lib/types/quality-profiles";
 import type {
   AudioLanguagePreferences,
+  AfterFileDelete,
   ImportMode,
   MediaSettings,
 } from "@/lib/types/settings";
@@ -76,6 +78,8 @@ import {
 type UseMediaSettingsArgs = {
   activeQualityScopeId: ViewCategoryId;
   view: ViewId;
+  /** Whether the viewer may read the settings, which only they reload for. */
+  canReadSettings: boolean;
 };
 
 export type UseMediaSettingsResult = {
@@ -167,6 +171,10 @@ export type UseMediaSettingsResult = {
   plexmatchWriteOnImport: Record<ViewCategoryId, string>;
   setPlexmatchWriteOnImport: React.Dispatch<
     React.SetStateAction<Record<ViewCategoryId, string>>
+  >;
+  afterFileDelete: Record<ViewCategoryId, AfterFileDelete>;
+  setAfterFileDelete: React.Dispatch<
+    React.SetStateAction<Record<ViewCategoryId, AfterFileDelete>>
   >;
   importMode: Record<ViewCategoryId, ImportMode>;
   setImportMode: React.Dispatch<
@@ -262,16 +270,13 @@ function buildMediaSettingsInitVariables(activeQualityScopeId: ViewCategoryId) {
 export function useMediaSettings({
   activeQualityScopeId,
   view,
+  canReadSettings,
 }: UseMediaSettingsArgs): UseMediaSettingsResult {
   const setGlobalStatus = useGlobalStatus();
   const t = useTranslate();
   const client = useClient();
-  const [moviesPath, setMoviesPath] = React.useState(
-    DEFAULT_MOVIE_LIBRARY_PATH,
-  );
-  const [seriesPath, setSeriesPath] = React.useState(
-    DEFAULT_SERIES_LIBRARY_PATH,
-  );
+  const [moviesPath, setMoviesPath] = React.useState("");
+  const [seriesPath, setSeriesPath] = React.useState("");
   const [rootFolders, setRootFolders] = React.useState<RootFolderOption[]>([]);
   const [localPathStyle, setLocalPathStyle] = React.useState<
     LocalPathStyle | undefined
@@ -382,8 +387,8 @@ export function useMediaSettings({
   const [categoryMonitorSpecials, setCategoryMonitorSpecials] = React.useState<
     Record<ViewCategoryId, string>
   >({
-    MOVIE: "true",
-    SERIES: "true",
+    MOVIE: "false",
+    SERIES: "false",
     ANIME: "false",
   });
   const [categoryInterSeasonMovies, setCategoryInterSeasonMovies] =
@@ -404,6 +409,13 @@ export function useMediaSettings({
     MOVIE: "false",
     SERIES: "false",
     ANIME: "false",
+  });
+  const [afterFileDelete, setAfterFileDelete] = React.useState<
+    Record<ViewCategoryId, AfterFileDelete>
+  >({
+    MOVIE: "STOP_MONITORING",
+    SERIES: "STOP_MONITORING",
+    ANIME: "STOP_MONITORING",
   });
   const [importMode, setImportMode] = React.useState<
     Record<ViewCategoryId, ImportMode>
@@ -472,9 +484,15 @@ export function useMediaSettings({
             recapPolicy: value,
           };
           break;
-        case "anime.monitor_specials":
+        case ANIME_MONITOR_SPECIALS_KEY:
           input = {
             scope: "ANIME",
+            monitorSpecials: boolValue,
+          };
+          break;
+        case SERIES_MONITOR_SPECIALS_KEY:
+          input = {
+            scope: "SERIES",
             monitorSpecials: boolValue,
           };
           break;
@@ -509,6 +527,12 @@ export function useMediaSettings({
           input = {
             scope: (_scopeId ?? activeQualityScopeId) as ViewCategoryId,
             renameEnabled: boolValue,
+          };
+          break;
+        case AFTER_FILE_DELETE_KEY:
+          input = {
+            scope: (_scopeId ?? activeQualityScopeId) as ViewCategoryId,
+            afterFileDelete: value,
           };
           break;
         case IMPORT_MODE_KEY:
@@ -608,6 +632,14 @@ export function useMediaSettings({
               updateFacetScopedStringRecord(prev, scope, next),
             ),
         ],
+        afterFileDelete: [
+          afterFileDelete[scope],
+          (next) =>
+            setAfterFileDelete((prev) => ({
+              ...prev,
+              [scope]: next as AfterFileDelete,
+            })),
+        ],
         importMode: [
           importMode[scope],
           (next) =>
@@ -687,6 +719,7 @@ export function useMediaSettings({
       plexmatchWriteOnImport,
       categoryRenameEnabled,
       importMode,
+      afterFileDelete,
       setPermissionsLinux,
       fileChmod,
       folderChmod,
@@ -721,16 +754,14 @@ export function useMediaSettings({
     ) => {
       if (mediaSettings) {
         if (view === "movies") {
-          const nextPath =
-            mediaSettings.libraryPath.trim() || DEFAULT_MOVIE_LIBRARY_PATH;
+          const nextPath = mediaSettings.libraryPath.trim();
           setMoviesPath((currentPath) =>
             currentPath === nextPath ? currentPath : nextPath,
           );
         }
 
         if (view === "series") {
-          const nextPath =
-            mediaSettings.libraryPath.trim() || DEFAULT_SERIES_LIBRARY_PATH;
+          const nextPath = mediaSettings.libraryPath.trim();
           setSeriesPath((currentPath) =>
             currentPath === nextPath ? currentPath : nextPath,
           );
@@ -906,6 +937,16 @@ export function useMediaSettings({
           );
         });
 
+        if (mediaSettings.scope === "SERIES") {
+          setCategoryMonitorSpecials((previous) =>
+            updateFacetScopedStringRecord(
+              previous,
+              mediaSettingsScopeId,
+              mediaSettings.monitorSpecials ? "true" : "false",
+            ),
+          );
+        }
+
         if (mediaSettings.scope === "ANIME") {
           const animeSettings = normalizeAnimeMediaSettings(mediaSettings);
           setCategoryFillerPolicies((previous) =>
@@ -966,6 +1007,15 @@ export function useMediaSettings({
             );
           });
         }
+
+        setAfterFileDelete((previous) =>
+          previous[mediaSettingsScopeId] === mediaSettings.afterFileDelete
+            ? previous
+            : {
+                ...previous,
+                [mediaSettingsScopeId]: mediaSettings.afterFileDelete,
+              },
+        );
 
         setImportMode((previous) => {
           const nextMode: ImportMode =
@@ -1418,6 +1468,8 @@ export function useMediaSettings({
                   }
                 : activeQualityScopeId === "SERIES"
                   ? {
+                      monitorSpecials:
+                        categoryMonitorSpecials.SERIES === "true",
                       plexmatchWriteOnImport:
                         plexmatchWriteOnImport[activeQualityScopeId] === "true",
                     }
@@ -1543,7 +1595,8 @@ export function useMediaSettings({
         "rename.missing_metadata_policy.anime.global",
         "anime.filler_policy",
         "anime.recap_policy",
-        "anime.monitor_specials",
+        ANIME_MONITOR_SPECIALS_KEY,
+        SERIES_MONITOR_SPECIALS_KEY,
         "anime.inter_season_movies",
         "anime.monitor_filler_movies",
         NFO_WRITE_ON_IMPORT_MOVIE_KEY,
@@ -1552,6 +1605,7 @@ export function useMediaSettings({
         PLEXMATCH_WRITE_ON_IMPORT_SERIES_KEY,
         PLEXMATCH_WRITE_ON_IMPORT_ANIME_KEY,
         IMPORT_MODE_KEY,
+        AFTER_FILE_DELETE_KEY,
         SET_PERMISSIONS_LINUX_KEY,
         FILE_CHMOD_KEY,
         FOLDER_CHMOD_KEY,
@@ -1571,6 +1625,7 @@ export function useMediaSettings({
       },
       [mediaSettingsKeys, refreshMediaSettings],
     ),
+    { enabled: canReadSettings },
   );
 
   return {
@@ -1623,6 +1678,8 @@ export function useMediaSettings({
     setNfoWriteOnImport,
     plexmatchWriteOnImport,
     setPlexmatchWriteOnImport,
+    afterFileDelete,
+    setAfterFileDelete,
     importMode,
     setImportMode,
     setPermissionsLinux,

@@ -2,7 +2,6 @@ use super::*;
 #[allow(unused_imports)]
 use crate::test_wait::{TEST_WAIT_DEADLINE, wait_for, wait_until, within_deadline};
 use async_trait::async_trait;
-use base64::Engine as _;
 use scryer_domain::{
     Collection, CollectionType, DomainEventFilter, DomainEventPayload, DomainEventType, Episode,
     EpisodeType, EventType, ImportSkipReason, ImportType, JobRunCompletedEventData,
@@ -15,127 +14,341 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use tokio::sync::{Mutex, Notify};
 use tokio::time::{Duration, Instant, sleep, timeout};
 
+#[cfg(unit_test_group = "7")]
 mod acquisition_recovery;
+#[cfg(unit_test_group = "6")]
 mod activity_read_paths;
+#[cfg(unit_test_group = "9")]
 mod activity_runs;
+#[cfg(unit_test_group = "9")]
 mod bridge_cour_titles;
+#[cfg(unit_test_group = "6")]
 mod consolidation;
+#[cfg(unit_test_group = "3")]
 mod cross_library_transfer;
+#[cfg(unit_test_group = "9")]
 mod custom_job_shutdown;
+#[cfg(unit_test_group = "5")]
 mod diacritic_release_matching;
+#[cfg(unit_test_group = "3")]
 mod discovery_sync;
+#[cfg(unit_test_group = "1")]
+mod download_attention_contract;
+#[cfg(unit_test_group = "5")]
 mod download_enrichment;
+#[cfg(unit_test_group = "1")]
 mod downloads;
-pub(crate) use downloads::RecordingDownloadRegistry;
+#[cfg(unit_test_group = "5")]
 mod episode_file_delete;
+#[cfg(unit_test_group = "2")]
 mod episode_metadata_refresh;
+#[cfg(any(
+    unit_test_group = "1",
+    unit_test_group = "2",
+    unit_test_group = "3",
+    unit_test_group = "5",
+    unit_test_group = "6",
+    unit_test_group = "8",
+    unit_test_group = "9"
+))]
 mod facet_disabled_jobs;
+#[cfg(unit_test_group = "4")]
 mod file_privacy;
+#[cfg(unit_test_group = "8")]
 mod film_file_link;
+#[cfg(unit_test_group = "2")]
 mod folder_match;
+#[cfg(unit_test_group = "3")]
 mod full_hash_backfill;
+#[cfg(unit_test_group = "5")]
 mod golden_resolution_corpus;
+#[cfg(unit_test_group = "3")]
 mod grab_job;
+#[cfg(unit_test_group = "2")]
 mod import_existing_score;
+#[cfg(unit_test_group = "3")]
 mod import_job_runs;
+#[cfg(unit_test_group = "5")]
 mod import_rejection_reopen;
+#[cfg(unit_test_group = "1")]
 mod indexer_backoff_reset;
+#[cfg(unit_test_group = "4")]
 mod indexer_download_client_mappings;
+#[cfg(unit_test_group = "9")]
 mod indexer_monthly_limit_grabs;
+#[cfg(unit_test_group = "4")]
 mod interactive_release_search;
+#[cfg(unit_test_group = "8")]
 mod job_run_control;
+#[cfg(unit_test_group = "7")]
 mod job_run_handle;
+#[cfg(unit_test_group = "9")]
 mod job_run_terminal_write;
+#[cfg(unit_test_group = "7")]
 mod landed_bar_memo;
+#[cfg(any(unit_test_group = "2", unit_test_group = "3", unit_test_group = "4"))]
 mod libraries;
+#[cfg(unit_test_group = "1")]
 mod library_layout;
+#[cfg(unit_test_group = "3")]
 mod library_scan;
+#[cfg(unit_test_group = "3")]
+mod library_scan_shares;
+#[cfg(unit_test_group = "5")]
 mod lifecycle_action_sequences;
+#[cfg(unit_test_group = "9")]
 mod lifecycle_claims;
+#[cfg(any(
+    unit_test_group = "1",
+    unit_test_group = "2",
+    unit_test_group = "4",
+    unit_test_group = "5",
+    unit_test_group = "6",
+    unit_test_group = "7",
+    unit_test_group = "8",
+    unit_test_group = "9"
+))]
 mod lifecycle_evaluation;
+#[cfg(any(
+    unit_test_group = "1",
+    unit_test_group = "2",
+    unit_test_group = "4",
+    unit_test_group = "5",
+    unit_test_group = "6",
+    unit_test_group = "7",
+    unit_test_group = "8",
+    unit_test_group = "9"
+))]
 mod lifecycle_execution;
+#[cfg(unit_test_group = "9")]
 mod lifecycle_playback_watch;
+#[cfg(unit_test_group = "4")]
 mod lifecycle_profile_evaluations;
+#[cfg(any(
+    unit_test_group = "1",
+    unit_test_group = "2",
+    unit_test_group = "4",
+    unit_test_group = "5",
+    unit_test_group = "6",
+    unit_test_group = "7",
+    unit_test_group = "8",
+    unit_test_group = "9"
+))]
 mod lifecycle_rules;
+#[cfg(unit_test_group = "1")]
 mod lifecycle_safety;
+#[cfg(any(
+    unit_test_group = "1",
+    unit_test_group = "4",
+    unit_test_group = "7",
+    unit_test_group = "8"
+))]
 mod lifecycle_sequence_deletion;
+#[cfg(any(
+    unit_test_group = "1",
+    unit_test_group = "4",
+    unit_test_group = "7",
+    unit_test_group = "8"
+))]
 mod lifecycle_sequence_execution;
+#[cfg(unit_test_group = "1")]
 mod lifecycle_sequence_history;
+#[cfg(unit_test_group = "5")]
 mod lifecycle_storage_execution;
+#[cfg(any(
+    unit_test_group = "1",
+    unit_test_group = "2",
+    unit_test_group = "4",
+    unit_test_group = "5",
+    unit_test_group = "7",
+    unit_test_group = "8",
+    unit_test_group = "9"
+))]
 mod lifecycle_title_completion;
+#[cfg(any(unit_test_group = "2", unit_test_group = "7", unit_test_group = "9"))]
 mod lifecycle_watch_facts;
+#[cfg(unit_test_group = "8")]
 mod lifecycle_watch_recheck;
+#[cfg(unit_test_group = "3")]
 mod list_account_keys;
+#[cfg(unit_test_group = "8")]
 mod list_accounts;
+#[cfg(unit_test_group = "9")]
 mod list_actions;
+#[cfg(unit_test_group = "3")]
+mod list_adult_titles;
+#[cfg(any(
+    unit_test_group = "2",
+    unit_test_group = "3",
+    unit_test_group = "6",
+    unit_test_group = "8",
+    unit_test_group = "9"
+))]
 mod list_experimental_gate;
+#[cfg(unit_test_group = "2")]
 mod list_provider_settings;
+#[cfg(unit_test_group = "4")]
 mod list_user_events;
+#[cfg(unit_test_group = "7")]
+mod loaded_accounts;
+#[cfg(unit_test_group = "3")]
 mod media_analysis;
+#[cfg(unit_test_group = "3")]
 mod media_requests;
+#[cfg(unit_test_group = "7")]
 mod media_server_season_items;
+#[cfg(any(
+    unit_test_group = "1",
+    unit_test_group = "2",
+    unit_test_group = "4",
+    unit_test_group = "5",
+    unit_test_group = "7",
+    unit_test_group = "8",
+    unit_test_group = "9"
+))]
 mod media_server_signals;
+#[cfg(unit_test_group = "3")]
 mod metadata_search;
+#[cfg(unit_test_group = "3")]
 mod multi_profile_acquisition;
+#[cfg(unit_test_group = "6")]
 mod multilingual_title_matching;
+#[cfg(unit_test_group = "7")]
+mod network_share_roots;
+#[cfg(unit_test_group = "9")]
+mod optical_key_files;
+#[cfg(unit_test_group = "4")]
+mod optical_makemkv_key;
+#[cfg(unit_test_group = "8")]
 mod overlay_episode_switch;
+#[cfg(any(
+    unit_test_group = "1",
+    unit_test_group = "2",
+    unit_test_group = "4",
+    unit_test_group = "5",
+    unit_test_group = "6",
+    unit_test_group = "7",
+    unit_test_group = "8",
+    unit_test_group = "9"
+))]
 mod overlay_settings_store;
+#[cfg(unit_test_group = "4")]
 mod plex_collection_order;
+#[cfg(unit_test_group = "5")]
 mod profile_slots;
+#[cfg(unit_test_group = "1")]
 mod queueing;
+#[cfg(unit_test_group = "4")]
 mod recycle_bin_roots;
+#[cfg(unit_test_group = "3")]
 mod recycle_purge_selection;
+#[cfg(unit_test_group = "4")]
 mod recycle_upgrade_purge;
+#[cfg(unit_test_group = "9")]
 mod release_anchor_prefetch;
+#[cfg(any(unit_test_group = "3", unit_test_group = "8"))]
 mod rename_folder_record;
+#[cfg(unit_test_group = "9")]
 mod request_rules;
+#[cfg(unit_test_group = "3")]
 mod request_rules_facts;
+#[cfg(unit_test_group = "2")]
 mod romaji_release_matching;
+#[cfg(unit_test_group = "4")]
 mod root_change;
+#[cfg(unit_test_group = "6")]
 mod root_move;
+#[cfg(unit_test_group = "3")]
 mod routing_settings;
+#[cfg(unit_test_group = "1")]
 mod rss_match_batching;
+#[cfg(unit_test_group = "8")]
 mod rule_tester_listing;
+#[cfg(unit_test_group = "4")]
 mod russian_release_matching;
+#[cfg(unit_test_group = "7")]
 mod score_evaluation;
+#[cfg(unit_test_group = "8")]
 mod script_interpreter_settings;
+#[cfg(unit_test_group = "2")]
 mod search_cutoff;
-mod security_auth;
+#[cfg(any(
+    unit_test_group = "3",
+    unit_test_group = "4",
+    unit_test_group = "6",
+    unit_test_group = "8"
+))]
+pub(crate) mod security_auth;
+#[cfg(unit_test_group = "1")]
 mod seeding_gate;
+#[cfg(unit_test_group = "4")]
 mod seeding_profiles;
+#[cfg(unit_test_group = "9")]
 mod series_metadata;
+#[cfg(unit_test_group = "8")]
 mod series_title_hydration;
+#[cfg(unit_test_group = "7")]
 mod service_runs;
+#[cfg(unit_test_group = "1")]
+mod stalled_torrents;
+#[cfg(any(unit_test_group = "5", unit_test_group = "6"))]
 mod subtitle_circuit;
+#[cfg(unit_test_group = "6")]
 mod subtitle_permissions;
+#[cfg(unit_test_group = "6")]
+mod subtitle_upgrades;
+#[cfg(unit_test_group = "2")]
 mod title_artwork_picker;
+#[cfg(unit_test_group = "3")]
 mod title_catalog_reads;
+#[cfg(unit_test_group = "1")]
 mod title_delete_missing_folder;
+#[cfg(unit_test_group = "8")]
 mod title_hydration;
+#[cfg(unit_test_group = "6")]
 mod title_image_cache;
+#[cfg(unit_test_group = "2")]
 mod title_matcher_invalidation;
+#[cfg(unit_test_group = "8")]
 mod title_updates;
+#[cfg(unit_test_group = "9")]
 mod transcode_jobs;
+#[cfg(unit_test_group = "4")]
 mod transcode_profiles;
+#[cfg(unit_test_group = "4")]
 mod transcoding_executors;
+#[cfg(unit_test_group = "1")]
 mod transcoding_settings;
+#[cfg(unit_test_group = "7")]
 mod transcoding_workers;
+#[cfg(unit_test_group = "5")]
 mod unconfirmed_grab_release;
+#[cfg(unit_test_group = "3")]
+mod unreadable_facets;
+#[cfg(unit_test_group = "9")]
+mod upgrade_validation;
+#[cfg(unit_test_group = "1")]
 mod user_permissions;
+#[cfg(unit_test_group = "7")]
 mod users_admin_titles;
+#[cfg(unit_test_group = "6")]
 mod verification_settings;
+#[cfg(unit_test_group = "6")]
 mod wanted_availability_hold;
+#[cfg(unit_test_group = "4")]
 mod wanted_scope_lookup;
 
 mod request_rules_support;
 mod support_acquisition_downloads;
 mod support_bootstrap_fixtures;
 mod support_catalog;
+mod support_download_registry;
 mod support_events_requests;
 mod support_imports;
 mod support_indexers_metadata;
 mod support_library_show;
 mod support_settings_scan;
+#[cfg(unit_test_group = "3")]
 pub(crate) use library_scan::{NestedDiscoveryGateway, bootstrap_nested_discovery_app};
 use support_acquisition_downloads::*;
 pub(crate) use support_bootstrap_fixtures::bootstrap_application_upgrade;
@@ -146,6 +359,7 @@ pub(crate) use support_bootstrap_fixtures::{
 };
 pub(crate) use support_catalog::MockTitleRepo;
 use support_catalog::*;
+pub(crate) use support_download_registry::RecordingDownloadRegistry;
 pub(crate) use support_events_requests::MockDomainEventRepo;
 use support_events_requests::*;
 pub(crate) use support_imports::MockMediaFileRepo;
@@ -154,6 +368,18 @@ use support_indexers_metadata::*;
 use support_library_show::*;
 pub(crate) use support_library_show::{replace_library_roots, with_stored_root_ids};
 use support_settings_scan::*;
+
+/// A settings store holding `value` for the system setting `key_name`.
+pub(crate) async fn stored_system_setting(
+    key_name: &str,
+    value: &str,
+) -> Arc<dyn crate::SettingsRepository> {
+    let settings = StoredSettingsRepo::default();
+    settings
+        .set_value(crate::SETTINGS_SCOPE_SYSTEM, key_name, value)
+        .await;
+    Arc::new(settings)
+}
 
 /// An isolated writable acquisition ledger for fixtures that record grabs.
 pub(crate) fn in_memory_acquisition_scope_states() -> Arc<dyn AcquisitionScopeStateRepository> {
@@ -234,6 +460,9 @@ pub(super) struct RecordingScopeIndexerCoverageRepo {
     rows: Mutex<Vec<(String, String, String, String)>>,
     /// How many times `list_coverage_for_scope_keys` was called.
     list_calls: AtomicUsize,
+    /// `searched_at` overrides by `(scope_key, indexer_id)`; other rows read
+    /// as searched now.
+    searched_at: std::sync::Mutex<HashMap<(String, String), String>>,
 }
 
 impl RecordingScopeIndexerCoverageRepo {
@@ -247,6 +476,23 @@ impl RecordingScopeIndexerCoverageRepo {
 
     pub(super) fn list_calls(&self) -> usize {
         self.list_calls.load(Ordering::SeqCst)
+    }
+
+    /// Report the receipt for `(scope_key, indexer_id)` as searched at
+    /// `searched_at` instead of now.
+    pub(super) fn backdate(
+        &self,
+        scope_key: &str,
+        indexer_id: &str,
+        searched_at: chrono::DateTime<chrono::Utc>,
+    ) {
+        self.searched_at
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(
+                (scope_key.to_string(), indexer_id.to_string()),
+                searched_at.to_rfc3339(),
+            );
     }
 
     pub(super) async fn indexers_for_scope(&self, scope_key: &str) -> Vec<String> {
@@ -328,6 +574,11 @@ impl ScopeIndexerCoverageRepository for RecordingScopeIndexerCoverageRepo {
     ) -> AppResult<Vec<ScopeCoverageRow>> {
         self.list_calls.fetch_add(1, Ordering::SeqCst);
         let wanted: HashSet<&str> = scope_keys.iter().map(String::as_str).collect();
+        let searched_at = self
+            .searched_at
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
         Ok(self
             .rows
             .lock()
@@ -338,7 +589,10 @@ impl ScopeIndexerCoverageRepository for RecordingScopeIndexerCoverageRepo {
                 scope_key: scope_key.clone(),
                 indexer_id: indexer_id.clone(),
                 fingerprint: fingerprint.clone(),
-                searched_at: chrono::Utc::now().to_rfc3339(),
+                searched_at: searched_at
+                    .get(&(scope_key.clone(), indexer_id.clone()))
+                    .cloned()
+                    .unwrap_or_else(|| chrono::Utc::now().to_rfc3339()),
             })
             .collect())
     }

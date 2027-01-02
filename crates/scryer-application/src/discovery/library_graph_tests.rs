@@ -250,17 +250,17 @@ fn titles_sharing_a_subject_are_one_node_with_every_title_id() {
 #[test]
 fn queue_full_maps_to_a_transient_run_code() {
     let queue_full = AppError::temporary_unavailable_reason(
-        error_reasons::metadata_gateway::QUEUE_FULL,
+        crate::MetadataGatewayReason::QueueFull,
         "at capacity",
         None,
     );
     assert_eq!(
         library_graph_failure_code(&queue_full),
-        error_reasons::library_graph::GATEWAY_QUEUE_FULL
+        crate::LibraryGraphReason::GatewayQueueFull
     );
     assert_eq!(
         library_graph_failure_code(&AppError::Repository("boom".to_string())),
-        error_reasons::library_graph::GATEWAY_FAILED
+        crate::LibraryGraphReason::GatewayFailed
     );
 }
 
@@ -321,10 +321,13 @@ fn a_hidden_medoid_of_an_unkeyed_cluster_takes_its_label_with_it() {
     assert_eq!(clusters[0].label, "Heist");
 }
 
-fn failed_run(code: &str, completed_at: DateTime<Utc>) -> LibraryGraphRunRecord {
+fn failed_run(
+    code: crate::LibraryGraphReason,
+    completed_at: DateTime<Utc>,
+) -> LibraryGraphRunRecord {
     LibraryGraphRunRecord {
         status: LIBRARY_GRAPH_RUN_FAILED.to_string(),
-        error_code: Some(code.to_string()),
+        error_code: Some(code.into()),
         completed_at: Some(completed_at),
         updated_at: completed_at,
         ..run(1, 1)
@@ -336,8 +339,8 @@ fn retry_waits_out_the_backoff_or_the_gateways_longer_ask() {
     let failed_at = Utc.with_ymd_and_hms(2026, 1, 1, 0, 0, 0).unwrap();
     let floor = chrono::Duration::seconds(LIBRARY_GRAPH_RETRY_BACKOFF_SECONDS);
     for code in [
-        error_reasons::library_graph::GATEWAY_QUEUE_FULL,
-        error_reasons::library_graph::GATEWAY_UNAVAILABLE,
+        crate::LibraryGraphReason::GatewayQueueFull,
+        crate::LibraryGraphReason::GatewayUnavailable,
     ] {
         let run = failed_run(code, failed_at);
         assert!(!library_graph_retry_due(Some(&run), true, failed_at));
@@ -380,7 +383,7 @@ fn retry_waits_out_the_backoff_or_the_gateways_longer_ask() {
 fn a_permanent_failure_is_retried_only_while_no_graph_is_stored() {
     let failed_at = Utc.with_ymd_and_hms(2026, 1, 1, 0, 0, 0).unwrap();
     let later = failed_at + chrono::Duration::seconds(LIBRARY_GRAPH_RETRY_BACKOFF_SECONDS);
-    let run = failed_run(error_reasons::library_graph::GATEWAY_FAILED, failed_at);
+    let run = failed_run(crate::LibraryGraphReason::GatewayFailed, failed_at);
     assert!(!library_graph_retry_due(Some(&run), true, later));
     assert!(!library_graph_retry_due(Some(&run), false, failed_at));
     assert!(library_graph_retry_due(Some(&run), false, later));

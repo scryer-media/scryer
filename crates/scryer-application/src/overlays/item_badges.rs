@@ -644,9 +644,9 @@ fn new_state(target: &ItemBadgeTarget) -> ItemArtworkState {
 }
 
 /// Mark the item as taking no badge for `reason` under the target's key.
-fn skip(state: &mut ItemArtworkState, target: &ItemBadgeTarget, reason: &str) {
+fn skip(state: &mut ItemArtworkState, target: &ItemBadgeTarget, reason: reasons::OverlayReason) {
     state.state_key = Some(target.state_key.clone());
-    state.skip_reason = Some(reason.to_string());
+    state.skip_reason = Some(reason.code().to_string());
     state.pushed_format = None;
     state.pushed_bytes_digest = None;
     state.pushed_tag = None;
@@ -667,7 +667,7 @@ fn shows_pushed_tag(state: &ItemArtworkState, located: &Located) -> bool {
 /// tried again on a later pass.
 fn episode_master_unavailable() -> AppError {
     AppError::validation_refused(
-        reasons::EPISODE_MASTER_UNAVAILABLE,
+        reasons::OverlayReason::EpisodeMasterUnavailable,
         "the stored episode image to draw on is missing",
     )
 }
@@ -677,7 +677,7 @@ fn episode_master_unavailable() -> AppError {
 /// copy is kept and the image is left as it is.
 pub(super) fn original_uncertain() -> AppError {
     AppError::validation_refused(
-        reasons::ORIGINAL_UNCERTAIN,
+        reasons::OverlayReason::OriginalUncertain,
         "the server shows an image Scryer cannot tell from its own unconfirmed upload; the captured original is kept",
     )
 }
@@ -724,7 +724,12 @@ fn plan_work(
                 && state.state_key.as_deref() == Some(target.state_key.as_str())
             {
                 match state.skip_reason.as_deref() {
-                    Some(reasons::ITEM_ARTWORK_UNSUPPORTED) => counts.unsupported += 1,
+                    Some(code)
+                        if reasons::OverlayReason::parse(code)
+                            == Some(reasons::OverlayReason::ItemArtworkUnsupported) =>
+                    {
+                        counts.unsupported += 1
+                    }
                     Some(_) => counts.skipped += 1,
                     None => counts.unchanged += 1,
                 }
@@ -745,7 +750,7 @@ fn plan_work(
 fn stored_push_bytes(stored: &[u8]) -> AppResult<Vec<u8>> {
     if stored.len() > MAX_PUSH_BYTES {
         return Err(AppError::validation_refused(
-            reasons::PUSH_IMAGE_TOO_LARGE,
+            reasons::OverlayReason::PushImageTooLarge,
             "the stored episode image is larger than a pushed image may be",
         ));
     }
@@ -779,7 +784,11 @@ fn with_episode_masters(targets: &mut Vec<ItemBadgeTarget>, bases: EpisodeBases)
             let master_digest = base.master_digest.clone();
             match templates.for_candidate(base) {
                 Some(template) => {
-                    let fields = fields.get(&target.entity_id).cloned().unwrap_or_default();
+                    let fields = fields
+                        .get(&target.entity_id)
+                        .cloned()
+                        .unwrap_or_default()
+                        .for_template(&template.svg);
                     let hash = super::input_hash(&master_digest, &template.version, &fields);
                     target.state_key = format!("{}.{hash}", target.state_key);
                     EpisodeMasterBase {
@@ -861,6 +870,16 @@ impl AppPosterOverlayServices {
             ItemBadges::Off => None,
             ItemBadges::On(source) => Some(source.clone()),
         };
+        // Nothing goes to or comes off a title whose facet cannot be read.
+        let title_ids = title_ids
+            .iter()
+            .filter(|id| {
+                !inputs
+                    .get(id.as_str())
+                    .is_some_and(|inputs| inputs.facet_unreadable)
+            })
+            .cloned()
+            .collect::<Vec<_>>();
         if title_ids.is_empty() {
             return counts;
         }
@@ -880,8 +899,8 @@ impl AppPosterOverlayServices {
         let excluded = |title_id: &str| {
             inputs
                 .get(title_id)
-                .and_then(|inputs| inputs.facet.as_deref())
-                .is_some_and(|facet| pass.excluded_facets.iter().any(|f| f == facet))
+                .and_then(|inputs| inputs.facet.as_ref())
+                .is_some_and(|facet| pass.excluded_facets.contains(facet))
         };
         let eligible = title_ids
             .iter()
@@ -889,7 +908,11 @@ impl AppPosterOverlayServices {
             .filter(|id| inputs.contains_key(id.as_str()) && !excluded(id))
             .cloned()
             .collect::<Vec<_>>();
-        let states = match self.repository.list_item_states_for_titles(title_ids).await {
+        let states = match self
+            .repository
+            .list_item_states_for_titles(&title_ids)
+            .await
+        {
             Ok(states) => states,
             Err(error) => {
                 tracing::warn!(%error, "could not read season and episode badges");
@@ -1611,11 +1634,19 @@ impl AppPosterOverlayServices {
     ) -> AppResult<Prepared> {
         let engine = &self.engine;
         let Some(item_id) = target.provider_item_id.clone() else {
-            skip(state, target, reasons::ITEM_ARTWORK_UNSUPPORTED);
+            skip(
+                state,
+                target,
+                reasons::OverlayReason::ItemArtworkUnsupported,
+            );
             return Ok(Prepared::Done(Badged::Unsupported));
         };
         if target.kind == ItemArtworkKind::Episode && matches!(server, ItemServer::Silo(_)) {
-            skip(state, target, reasons::ITEM_ARTWORK_UNSUPPORTED);
+            skip(
+                state,
+                target,
+                reasons::OverlayReason::ItemArtworkUnsupported,
+            );
             return Ok(Prepared::Done(Badged::Unsupported));
         }
         // Read before any remote call: a missing image makes none.
@@ -1690,15 +1721,19 @@ impl AppPosterOverlayServices {
                     }
                 }
                 ItemArtworkRead::Missing => {
-                    skip(state, target, reasons::ITEM_ARTWORK_MISSING);
+                    skip(state, target, reasons::OverlayReason::ItemArtworkMissing);
                     return Ok(Prepared::Done(Badged::Skipped));
                 }
                 ItemArtworkRead::Unsupported => {
-                    skip(state, target, reasons::ITEM_ARTWORK_UNSUPPORTED);
+                    skip(
+                        state,
+                        target,
+                        reasons::OverlayReason::ItemArtworkUnsupported,
+                    );
                     return Ok(Prepared::Done(Badged::Unsupported));
                 }
                 ItemArtworkRead::TooLarge => {
-                    skip(state, target, reasons::ITEM_ARTWORK_TOO_LARGE);
+                    skip(state, target, reasons::OverlayReason::ItemArtworkTooLarge);
                     return Ok(Prepared::Done(Badged::Skipped));
                 }
             }
@@ -1780,7 +1815,7 @@ impl AppPosterOverlayServices {
             .copied()
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    reasons::PUSH_FORMAT_UNSUPPORTED,
+                    reasons::OverlayReason::PushFormatUnsupported,
                     "the server takes none of the formats badges are pushed in",
                 )
             })?;
@@ -1816,7 +1851,11 @@ impl AppPosterOverlayServices {
             {
                 Some(bytes) => bytes,
                 None => {
-                    skip(state, target, reasons::ITEM_ORIGINAL_UNAVAILABLE);
+                    skip(
+                        state,
+                        target,
+                        reasons::OverlayReason::ItemOriginalUnavailable,
+                    );
                     return Ok(Badged::Skipped);
                 }
             },
@@ -1861,13 +1900,17 @@ impl AppPosterOverlayServices {
                     return Ok(Badged::Gone);
                 }
                 Ok(ItemArtworkUpload::Unsupported) => {
-                    skip(state, target, reasons::ITEM_ARTWORK_UNSUPPORTED);
+                    skip(
+                        state,
+                        target,
+                        reasons::OverlayReason::ItemArtworkUnsupported,
+                    );
                     return Ok(Badged::Unsupported);
                 }
                 Ok(ItemArtworkUpload::TooLarge) => {
                     state.pushed_bytes_digest = previous;
                     return Err(AppError::validation_refused(
-                        reasons::PUSH_IMAGE_TOO_LARGE,
+                        reasons::OverlayReason::PushImageTooLarge,
                         "the server refused the badged image as too large",
                     ));
                 }
@@ -1880,7 +1923,7 @@ impl AppPosterOverlayServices {
         }
         Err(refusal.unwrap_or_else(|| {
             AppError::validation_refused(
-                reasons::PUSH_FORMAT_UNSUPPORTED,
+                reasons::OverlayReason::PushFormatUnsupported,
                 "the server takes none of the formats badges are pushed in",
             )
         }))
@@ -1924,7 +1967,7 @@ impl AppPosterOverlayServices {
             .filter(|bytes| !engine.has_marker(bytes))
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    reasons::ITEM_ORIGINAL_UNAVAILABLE,
+                    reasons::OverlayReason::ItemOriginalUnavailable,
                     "the captured original of the image is missing",
                 )
             })?;
@@ -1938,11 +1981,11 @@ impl AppPosterOverlayServices {
             }
             ItemArtworkUpload::NotFound => Ok(Restored::Gone),
             ItemArtworkUpload::Unsupported => Err(AppError::validation_refused(
-                reasons::ITEM_ARTWORK_UNSUPPORTED,
+                reasons::OverlayReason::ItemArtworkUnsupported,
                 "the server no longer takes an image for the item",
             )),
             ItemArtworkUpload::TooLarge => Err(AppError::validation_refused(
-                reasons::ITEM_ARTWORK_TOO_LARGE,
+                reasons::OverlayReason::ItemArtworkTooLarge,
                 "the server refused the original image as too large",
             )),
         }
@@ -1988,7 +2031,11 @@ impl AppPosterOverlayServices {
                         .then_some(Badged::Changed)
                 }
                 ItemArtworkRead::Unsupported => {
-                    skip(state, target, reasons::ITEM_ARTWORK_UNSUPPORTED);
+                    skip(
+                        state,
+                        target,
+                        reasons::OverlayReason::ItemArtworkUnsupported,
+                    );
                     Some(Badged::Unsupported)
                 }
                 ItemArtworkRead::Missing | ItemArtworkRead::TooLarge => Some(Badged::Changed),
@@ -2085,13 +2132,13 @@ impl AppPosterOverlayServices {
                 Ok(ItemArtworkUpload::NotFound) => return Ok(Restored::Gone),
                 Ok(ItemArtworkUpload::Unsupported) => {
                     return Err(AppError::validation_refused(
-                        reasons::ITEM_ARTWORK_UNSUPPORTED,
+                        reasons::OverlayReason::ItemArtworkUnsupported,
                         "the server no longer takes an image for the item",
                     ));
                 }
                 Ok(ItemArtworkUpload::TooLarge) => {
                     return Err(AppError::validation_refused(
-                        reasons::PUSH_IMAGE_TOO_LARGE,
+                        reasons::OverlayReason::PushImageTooLarge,
                         "the server refused the episode master as too large",
                     ));
                 }
@@ -2101,7 +2148,7 @@ impl AppPosterOverlayServices {
         }
         Err(refusal.unwrap_or_else(|| {
             AppError::validation_refused(
-                reasons::PUSH_FORMAT_UNSUPPORTED,
+                reasons::OverlayReason::PushFormatUnsupported,
                 "the server takes none of the formats images are pushed in",
             )
         }))
@@ -2191,8 +2238,8 @@ impl AppPosterOverlayServices {
             let frozen = |inputs: &PosterOverlayInputs| {
                 inputs
                     .facet
-                    .as_deref()
-                    .is_some_and(|facet| pass.excluded_facets.iter().any(|f| f == facet))
+                    .as_ref()
+                    .is_some_and(|facet| pass.excluded_facets.contains(facet))
             };
             let inactive = page
                 .into_iter()
@@ -2417,7 +2464,7 @@ impl AppPosterOverlayServices {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use chrono::NaiveDate;
 
@@ -2689,7 +2736,7 @@ mod tests {
             provider_item_id: on_master.provider_item_id.clone(),
             original_digest: None,
             pushed_bytes_digest: None,
-            skip_reason: Some(reasons::ITEM_ARTWORK_MISSING.into()),
+            skip_reason: Some(reasons::OverlayReason::ItemArtworkMissing.code().into()),
             ..badged("episode-1", "key-1")
         };
         let work = plan_work(vec![on_master], vec![skipped], &mut counts);
@@ -2787,13 +2834,13 @@ mod tests {
     fn skipped_items_count_by_reason() {
         let mut counts = ItemBadgePassCounts::default();
         let unsupported = ItemArtworkState {
-            skip_reason: Some(reasons::ITEM_ARTWORK_UNSUPPORTED.into()),
+            skip_reason: Some(reasons::OverlayReason::ItemArtworkUnsupported.code().into()),
             original_digest: None,
             pushed_bytes_digest: None,
             ..badged("season-1", "key-1")
         };
         let missing = ItemArtworkState {
-            skip_reason: Some(reasons::ITEM_ARTWORK_MISSING.into()),
+            skip_reason: Some(reasons::OverlayReason::ItemArtworkMissing.code().into()),
             original_digest: None,
             pushed_bytes_digest: None,
             ..badged("season-2", "key-1")

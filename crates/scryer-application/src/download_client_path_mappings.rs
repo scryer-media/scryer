@@ -1,7 +1,33 @@
-use crate::{AppError, AppResult, DownloadClientStatus};
-use scryer_domain::CompletedDownload;
+use crate::{AppError, AppResult, AppUseCase, DownloadClientStatus};
+use scryer_domain::{CompletedDownload, DestDirOrigin};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+
+crate::reason_codes! {
+    /// Every reason the refusal of a download client's remote path mappings can name.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum DownloadPathMappingReason {
+        /// Each remote path mapping line must use the REMOTE => LOCAL format.
+        RemotePathMappingsLineInvalid => "DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_INVALID",
+        /// A remote path mapping line is missing its local path.
+        RemotePathMappingsLineRequiresLocalPath => "DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_REQUIRES_LOCAL_PATH",
+        /// A remote path mapping's local path must be absolute.
+        RemotePathMappingsLineLocalPathInvalid => "DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_LOCAL_PATH_INVALID",
+        /// A remote path mapping line repeats a remote path that is already mapped.
+        RemotePathMappingsLineDuplicatesExistingRemotePathRoot => "DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_DUPLICATES_EXISTING_REMOTE_PATH_ROOT",
+        /// Invalid download client config JSON.
+        DownloadClientConfigJsonInvalid => "DOWNLOAD_PATH_MAPPING_DOWNLOAD_CLIENT_CONFIG_JSON_INVALID",
+        /// Remote_path_mappings must be a string.
+        RemotePathMappingsInvalid => "DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_INVALID",
+        /// A remote path mapping line is missing its remote path.
+        RemotePathMappingsLineRequiresRemotePath => "DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_REQUIRES_REMOTE_PATH",
+        /// A remote path mapping's remote path cannot start with whitespace.
+        RemotePathMappingsLineRemotePathCannotStartWhitespace => "DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_REMOTE_PATH_CANNOT_START_WHITESPACE",
+        /// A remote path mapping's remote path cannot end with whitespace.
+        RemotePathMappingsLineRemotePathCannotEndWhitespace => "DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_REMOTE_PATH_CANNOT_END_WHITESPACE",
+    }
+}
 
 const REMOTE_PATH_MAPPINGS_KEY: &str = "remote_path_mappings";
 const LEGACY_REMOTE_PATH_MAPPINGS_KEY: &str = "remotePathMappings";
@@ -49,27 +75,36 @@ pub fn parse_download_client_remote_path_mappings(
         }
 
         let Some((remote_raw, local_raw)) = raw_line.split_once("=>") else {
-            return Err(AppError::validation_refused(crate::error_reasons::download_client_path_mappings::REMOTE_PATH_MAPPINGS_LINE_INVALID, format!(
-                "remote path mappings line {} must use REMOTE => LOCAL format",
-                line_index + 1
-            )));
+            return Err(AppError::validation_refused(
+                DownloadPathMappingReason::RemotePathMappingsLineInvalid,
+                format!(
+                    "remote path mappings line {} must use REMOTE => LOCAL format",
+                    line_index + 1
+                ),
+            ));
         };
 
         let remote_root = parse_remote_root(remote_raw, line_index + 1)?;
 
         let local_root = local_raw.trim();
         if local_root.is_empty() {
-            return Err(AppError::validation_refused(crate::error_reasons::download_client_path_mappings::REMOTE_PATH_MAPPINGS_LINE_REQUIRES_LOCAL_PATH, format!(
-                "remote path mappings line {} requires a local path",
-                line_index + 1
-            )));
+            return Err(AppError::validation_refused(
+                DownloadPathMappingReason::RemotePathMappingsLineRequiresLocalPath,
+                format!(
+                    "remote path mappings line {} requires a local path",
+                    line_index + 1
+                ),
+            ));
         }
 
         if !Path::new(local_root).is_absolute() {
-            return Err(AppError::validation_refused(crate::error_reasons::download_client_path_mappings::REMOTE_PATH_MAPPINGS_LINE_LOCAL_PATH_INVALID, format!(
-                "remote path mappings line {} local path must be absolute: {local_root}",
-                line_index + 1
-            )));
+            return Err(AppError::validation_refused(
+                DownloadPathMappingReason::RemotePathMappingsLineLocalPathInvalid,
+                format!(
+                    "remote path mappings line {} local path must be absolute: {local_root}",
+                    line_index + 1
+                ),
+            ));
         }
 
         let remote_style = detect_remote_path_style(remote_root);
@@ -83,10 +118,13 @@ pub fn parse_download_client_remote_path_mappings(
         };
 
         if !seen.insert(mapping.duplicate_key()) {
-            return Err(AppError::validation_refused(crate::error_reasons::download_client_path_mappings::REMOTE_PATH_MAPPINGS_LINE_DUPLICATES_EXISTING_REMOTE_PATH_ROOT, format!(
-                "remote path mappings line {} duplicates an existing remote path root",
-                line_index + 1
-            )));
+            return Err(AppError::validation_refused(
+                DownloadPathMappingReason::RemotePathMappingsLineDuplicatesExistingRemotePathRoot,
+                format!(
+                    "remote path mappings line {} duplicates an existing remote path root",
+                    line_index + 1
+                ),
+            ));
         }
 
         mappings.push(mapping);
@@ -148,17 +186,94 @@ pub fn remap_remote_path(
     })
 }
 
+/// What the operator's remote path mappings did to a completed download.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RemotePathMappingOutcome {
+    /// A mapping matched and rewrote the path now.
+    Applied,
+    /// The path was settled before, by a mapping or from a held network
+    /// share, and is left as it is.
+    AlreadyApplied,
+    /// No mapping matches; the path is the client's own.
+    NoneApplied,
+}
+
 pub fn apply_remote_path_mappings_to_completed_download(
     completed: &mut CompletedDownload,
     mappings: &[DownloadClientRemotePathMapping],
-) {
+) -> RemotePathMappingOutcome {
+    match completed.dest_dir_origin {
+        DestDirOrigin::Client => {}
+        // Already a path on this host: a broad mapping such as `/` must not
+        // rewrite it a second time.
+        DestDirOrigin::HeldShare | DestDirOrigin::Unknown => {
+            return RemotePathMappingOutcome::AlreadyApplied;
+        }
+    }
     if completed_download_has_remote_path_mapping_applied(completed) {
+        return RemotePathMappingOutcome::AlreadyApplied;
+    }
+
+    let Some(remapped_path) = remap_remote_path(&completed.dest_dir, mappings) else {
+        return RemotePathMappingOutcome::NoneApplied;
+    };
+    completed.dest_dir = remapped_path;
+    mark_completed_download_remote_path_mapping_applied(completed);
+    RemotePathMappingOutcome::Applied
+}
+
+/// Settle a completed download's path on this host: from its client's saved
+/// mappings, else from the network share the client names. A client that is
+/// gone, or whose settings cannot be read, leaves the path as the client
+/// reported it.
+pub(crate) async fn settle_completed_download_path(
+    app: &AppUseCase,
+    completed: &mut CompletedDownload,
+) {
+    let client_id = completed.client_id.trim();
+    if client_id.is_empty() {
         return;
     }
 
-    if let Some(remapped_path) = remap_remote_path(&completed.dest_dir, mappings) {
-        completed.dest_dir = remapped_path;
-        mark_completed_download_remote_path_mapping_applied(completed);
+    let config = match app
+        .services
+        .integrations
+        .download_client_configs
+        .get_by_id(client_id)
+        .await
+    {
+        Ok(Some(config)) => config,
+        Ok(None) => return,
+        Err(error) => {
+            tracing::warn!(
+                client_id,
+                error = %error,
+                "failed to load download client config for remote path mapping"
+            );
+            return;
+        }
+    };
+
+    match parse_download_client_remote_path_mappings(&config.config_json) {
+        Ok(mappings) => {
+            let mapping = apply_remote_path_mappings_to_completed_download(completed, &mappings);
+            if let Err(error) =
+                crate::download_output_share::settle_from_held_shares(app, completed, mapping).await
+            {
+                tracing::warn!(
+                    client_id = %config.id,
+                    error = %error,
+                    "failed to load network shares for a completed download"
+                );
+            }
+        }
+        Err(error) => {
+            tracing::warn!(
+                client_id,
+                error = %error,
+                "failed to parse remote path mappings"
+            );
+        }
     }
 }
 
@@ -179,8 +294,11 @@ fn parse_download_client_config_json(config_json: &str) -> AppResult<serde_json:
         return Ok(serde_json::json!({}));
     }
 
-    serde_json::from_str(trimmed).map_err(|error| {
-        AppError::validation_refused(crate::error_reasons::download_client_path_mappings::DOWNLOAD_CLIENT_CONFIG_JSON_INVALID, format!("invalid download client config JSON: {error}"))
+    scryer_codec::json::from_str(trimmed).map_err(|error| {
+        AppError::validation_refused(
+            DownloadPathMappingReason::DownloadClientConfigJsonInvalid,
+            format!("invalid download client config JSON: {error}"),
+        )
     })
 }
 
@@ -198,7 +316,7 @@ fn read_remote_path_mappings_value(config: &serde_json::Value) -> AppResult<Opti
 
     value.as_str().map(Some).ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::download_client_path_mappings::REMOTE_PATH_MAPPINGS_INVALID,
+            DownloadPathMappingReason::RemotePathMappingsInvalid,
             "remote_path_mappings must be a string".to_string(),
         )
     })
@@ -208,24 +326,33 @@ fn parse_remote_root(remote_raw: &str, line_number: usize) -> AppResult<&str> {
     let remote_root = remote_raw.trim_suffix(' ');
 
     if remote_root.trim().is_empty() {
-        return Err(AppError::validation_refused(crate::error_reasons::download_client_path_mappings::REMOTE_PATH_MAPPINGS_LINE_REQUIRES_REMOTE_PATH, format!(
-            "remote path mappings line {} requires a remote path",
-            line_number
-        )));
+        return Err(AppError::validation_refused(
+            DownloadPathMappingReason::RemotePathMappingsLineRequiresRemotePath,
+            format!(
+                "remote path mappings line {} requires a remote path",
+                line_number
+            ),
+        ));
     }
 
     if remote_root.chars().next().is_some_and(char::is_whitespace) {
-        return Err(AppError::validation_refused(crate::error_reasons::download_client_path_mappings::REMOTE_PATH_MAPPINGS_LINE_REMOTE_PATH_CANNOT_START_WHITESPACE, format!(
-            "remote path mappings line {} remote path cannot start with whitespace",
-            line_number
-        )));
+        return Err(AppError::validation_refused(
+            DownloadPathMappingReason::RemotePathMappingsLineRemotePathCannotStartWhitespace,
+            format!(
+                "remote path mappings line {} remote path cannot start with whitespace",
+                line_number
+            ),
+        ));
     }
 
     if remote_root.chars().last().is_some_and(char::is_whitespace) {
-        return Err(AppError::validation_refused(crate::error_reasons::download_client_path_mappings::REMOTE_PATH_MAPPINGS_LINE_REMOTE_PATH_CANNOT_END_WHITESPACE, format!(
-            "remote path mappings line {} remote path cannot end with whitespace",
-            line_number
-        )));
+        return Err(AppError::validation_refused(
+            DownloadPathMappingReason::RemotePathMappingsLineRemotePathCannotEndWhitespace,
+            format!(
+                "remote path mappings line {} remote path cannot end with whitespace",
+                line_number
+            ),
+        ));
     }
 
     Ok(remote_root)
@@ -423,7 +550,7 @@ fn rebase_to_local_root(local_root: &str, relative_suffix: &str) -> Option<Strin
     Some(rebased.to_string_lossy().into_owned())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "3"))]
 mod tests {
     use super::*;
 
@@ -593,6 +720,8 @@ mod tests {
         )
         .expect("parse mappings");
         let mut completed = CompletedDownload {
+            output_share: None,
+            dest_dir_origin: scryer_domain::DestDirOrigin::Client,
             client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: "qbittorrent".to_string(),
@@ -621,6 +750,8 @@ mod tests {
         )
         .expect("parse mappings");
         let mut completed = CompletedDownload {
+            output_share: None,
+            dest_dir_origin: scryer_domain::DestDirOrigin::Client,
             client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: "qbittorrent".to_string(),
@@ -637,8 +768,14 @@ mod tests {
             posted_file_names: Vec::new(),
         };
 
-        apply_remote_path_mappings_to_completed_download(&mut completed, &mappings);
-        apply_remote_path_mappings_to_completed_download(&mut completed, &mappings);
+        assert_eq!(
+            apply_remote_path_mappings_to_completed_download(&mut completed, &mappings),
+            RemotePathMappingOutcome::Applied
+        );
+        assert_eq!(
+            apply_remote_path_mappings_to_completed_download(&mut completed, &mappings),
+            RemotePathMappingOutcome::AlreadyApplied
+        );
 
         assert_eq!(completed.dest_dir, "/downloads/local/Example");
         assert_eq!(

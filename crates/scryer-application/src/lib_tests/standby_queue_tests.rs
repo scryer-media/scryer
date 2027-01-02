@@ -1,11 +1,17 @@
 use super::*;
-use crate::error_reasons::standby as reason;
 use std::assert_matches;
 
 #[track_caller]
-fn assert_refused<T: std::fmt::Debug>(result: AppResult<T>, expected: &str) {
+fn assert_refused<T: std::fmt::Debug>(
+    result: AppResult<T>,
+    expected: impl crate::reason_codes::IntoReasonCode,
+) {
     let error = result.expect_err("expected a refusal");
-    assert_eq!(error.reason(), Some(expected), "{error:?}");
+    assert_eq!(
+        error.reason(),
+        Some(expected.into_reason_code()),
+        "{error:?}"
+    );
 }
 
 fn identities(conflicts: &[SubmissionScopeConflict]) -> Vec<ClientJobLocator> {
@@ -464,7 +470,7 @@ async fn standby_queue_requires_library_manage_permission() {
         f.app
             .queue_standby_release(&viewer, &f.candidate.id, StandbyQueueChoice::Check, &[])
             .await,
-        crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+        crate::AuthorizationReason::LibraryAccessDenied,
     );
     assert!(f.client.submitted_release_titles.lock().await.is_empty());
     assert!(f.pending.status_writes().is_empty());
@@ -557,7 +563,7 @@ async fn standby_queue_interrupted_request_still_submits_exactly_once() {
     // The request still owns the title, so a retry is refused, not doubled.
     assert_refused(
         f.queue(StandbyQueueChoice::Check, &[]).await,
-        reason::TITLE_BUSY,
+        crate::StandbyReason::TitleBusy,
     );
     gate.notify_one();
     crate::test_wait::wait_until("abandoned standby request finishes", || async {
@@ -590,7 +596,10 @@ async fn standby_queue_concurrent_clicks_submit_once_without_a_durable_claim() {
     for result in [first, second] {
         match result {
             Ok(outcome) => assert!(outcome.grabbed),
-            Err(error) => assert_eq!(error.reason(), Some(reason::TITLE_BUSY)),
+            Err(error) => assert_eq!(
+                crate::StandbyReason::of(&error),
+                Some(crate::StandbyReason::TitleBusy)
+            ),
         }
     }
     assert_eq!(f.client.submitted_release_titles.lock().await.len(), 1);
@@ -723,7 +732,7 @@ async fn standby_queue_honours_the_blocklist() {
         .unwrap();
     assert_refused(
         f.queue(StandbyQueueChoice::Check, &[]).await,
-        reason::RELEASE_BLOCKLISTED,
+        crate::StandbyReason::ReleaseBlocklisted,
     );
     assert!(f.client.submitted_release_titles.lock().await.is_empty());
     assert_eq!(f.status().await, PendingReleaseStatus::Standby);
@@ -737,7 +746,7 @@ async fn standby_queue_refuses_a_release_already_in_the_client() {
     f.client.queue_items.lock().await.push(item);
     assert_refused(
         f.queue(StandbyQueueChoice::Check, &[]).await,
-        reason::ALREADY_ACTIVE,
+        crate::StandbyReason::AlreadyActive,
     );
     assert!(f.client.submitted_release_titles.lock().await.is_empty());
     assert_eq!(f.status().await, PendingReleaseStatus::Standby);
@@ -760,7 +769,7 @@ async fn standby_queue_refuses_while_an_operator_walk_holds_the_title() {
             f.queue(StandbyQueueChoice::Check, &[]),
         )
         .await,
-        reason::TITLE_BUSY,
+        crate::StandbyReason::TitleBusy,
     );
     drop(walk);
     assert!(
@@ -879,7 +888,7 @@ async fn standby_queue_deduplicates_an_automatic_grab() {
     ] {
         assert_refused(
             app.queue_standby_release(&actor, &id, choice, &[]).await,
-            reason::ALREADY_ACTIVE,
+            crate::StandbyReason::AlreadyActive,
         );
     }
     assert_eq!(client.submitted_release_titles.lock().await.len(), 1);

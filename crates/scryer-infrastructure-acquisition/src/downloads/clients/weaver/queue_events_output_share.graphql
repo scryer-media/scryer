@@ -1,0 +1,57 @@
+# The bridge's queue event subscription for a Weaver that reports the network
+# share a finished job was sent to: `queue_events_torrents.graphql` plus
+# `outputShare`.
+subscription QueueEventsWithTorrentsAndOutputShare($after: String) {
+  queueEvents(after: $after) {
+    cursor
+    kind
+    itemId
+    item {
+      id
+      name
+      originalTitle
+      state
+      error
+      progressPercent
+      totalBytes
+      downloadedBytes
+      failedBytes
+      health
+      category
+      outputDir
+      outputShare {
+        shareId
+        host
+        share
+        path
+      }
+      createdAt
+      clientRequestId
+      attributes {
+        key
+        value
+      }
+      attention {
+        code
+        message
+      }
+      protocol
+      torrent {
+        ...WeaverTorrentRow
+      }
+    }
+  }
+}
+
+fragment WeaverTorrentRow on Torrent {
+  id
+  infohashV1
+  private
+  ratio
+  uploadedBytes
+  seedingSeconds
+  completedAt
+  storageDir
+  seedingGoalMet
+  contentReady
+}

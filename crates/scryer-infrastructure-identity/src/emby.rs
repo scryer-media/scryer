@@ -8,9 +8,10 @@ use scryer_application::{
     EmbyConnectUserType, EmbyServerIdentity, EmbyServerUser, MediaServerCatalogItem,
     MediaServerCatalogItemKind, VerifiedExternalIdentity,
 };
+use scryer_codec::json::lenient::{Entries, List, Object, Signed, Text, Unsigned};
+use scryer_codec::lenient_object;
 use scryer_domain::{ExternalAccountProvider, ExternalId};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 use url::Url;
 
 use crate::catalog_paging::{CatalogPager, CatalogScanLimits, read_catalog_json};
@@ -191,7 +192,7 @@ fn normalized_candidate(value: &str) -> AppResult<Url> {
     let value = value.trim().trim_end_matches('/');
     let mut url = Url::parse(value).map_err(|_| {
         AppError::validation_refused(
-            crate::error_reasons::IDENTITY_EMBY_BASE_URL_INVALID,
+            crate::error_reasons::EmbyReason::BaseUrlInvalid,
             "Emby base URL is invalid",
         )
     })?;
@@ -203,7 +204,7 @@ fn normalized_candidate(value: &str) -> AppResult<Url> {
         || url.fragment().is_some()
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::IDENTITY_EMBY_BASE_URL_UNSAFE,
+            crate::error_reasons::EmbyReason::BaseUrlUnsafe,
             "Emby base URL must be an absolute HTTP(S) URL without credentials, query, or fragment",
         ));
     }
@@ -217,48 +218,42 @@ fn normalized_candidate(value: &str) -> AppResult<Url> {
 fn endpoint(base: &Url, path: &str) -> AppResult<Url> {
     base.join(path.trim_start_matches('/')).map_err(|_| {
         AppError::validation_refused(
-            crate::error_reasons::IDENTITY_EMBY_ENDPOINT_URL_INVALID,
+            crate::error_reasons::EmbyReason::EndpointUrlInvalid,
             "Emby endpoint URL is invalid",
         )
     })
 }
 
 async fn limited_bytes(response: Response, limit: usize, operation: &str) -> AppResult<Vec<u8>> {
-    if response
-        .content_length()
-        .is_some_and(|length| length > limit as u64)
-    {
-        return Err(AppError::Repository(format!(
-            "Emby {operation} response was too large"
-        )));
-    }
-    let mut bytes = Vec::with_capacity(
-        response
-            .content_length()
-            .map_or_default(|length| length as usize)
-            .min(limit),
-    );
-    let mut stream = response.bytes_stream();
-    while let Some(chunk) = stream.next().await {
-        let chunk = chunk
-            .map_err(|_| AppError::Repository(format!("invalid Emby {operation} response")))?;
-        if chunk.len() > limit.saturating_sub(bytes.len()) {
-            return Err(AppError::Repository(format!(
-                "Emby {operation} response was too large"
-            )));
-        }
-        bytes.extend_from_slice(&chunk);
-    }
-    Ok(bytes)
+    scryer_outbound_http::read_body_bounded(response, limit)
+        .await
+        .map_err(|error| match error {
+            scryer_outbound_http::BoundedBodyError::TooLarge { .. } => {
+                AppError::Repository(format!("Emby {operation} response was too large"))
+            }
+            scryer_outbound_http::BoundedBodyError::Read(_) => {
+                AppError::Repository(format!("invalid Emby {operation} response"))
+            }
+        })
 }
 
-async fn json_response<T: for<'de> Deserialize<'de>>(
+async fn json_response<T: serde::de::DeserializeOwned + Send + 'static>(
     response: Response,
     operation: &str,
 ) -> AppResult<T> {
-    let bytes = limited_bytes(response, JSON_LIMIT, operation).await?;
-    serde_json::from_slice(&bytes)
-        .map_err(|_| AppError::Repository(format!("invalid Emby {operation} response")))
+    scryer_outbound_http::read_json(response, JSON_LIMIT)
+        .await
+        .map_err(|error| match error {
+            scryer_outbound_http::BodyDecodeError::TooLarge { .. } => {
+                AppError::Repository(format!("Emby {operation} response was too large"))
+            }
+            scryer_outbound_http::BodyDecodeError::Read(_)
+            | scryer_outbound_http::BodyDecodeError::InvalidUtf8
+            | scryer_outbound_http::BodyDecodeError::Json(_)
+            | scryer_outbound_http::BodyDecodeError::DecodeAborted => {
+                AppError::Repository(format!("invalid Emby {operation} response"))
+            }
+        })
 }
 
 fn identity_from_public(
@@ -267,19 +262,19 @@ fn identity_from_public(
 ) -> AppResult<EmbyServerIdentity> {
     let server_id = non_empty(info.id).ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::IDENTITY_EMBY_SERVER_NOT_RECOGNIZED,
+            crate::error_reasons::EmbyReason::ServerNotRecognized,
             "the supplied URL is not an Emby server",
         )
     })?;
     let server_name = non_empty(info.server_name).ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::IDENTITY_EMBY_SERVER_NOT_RECOGNIZED,
+            crate::error_reasons::EmbyReason::ServerNotRecognized,
             "the supplied URL is not an Emby server",
         )
     })?;
     let version = non_empty(info.version).ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::IDENTITY_EMBY_SERVER_NOT_RECOGNIZED,
+            crate::error_reasons::EmbyReason::ServerNotRecognized,
             "the supplied URL is not an Emby server",
         )
     })?;
@@ -308,7 +303,7 @@ async fn probe_public(client: &Client, base: &Url) -> AppResult<Option<EmbyServe
         )));
     }
     let bytes = limited_bytes(response, JSON_LIMIT, "public system info").await?;
-    let Ok(info) = serde_json::from_slice::<PublicSystemInfo>(&bytes) else {
+    let Ok(info) = scryer_codec::json::from_slice::<PublicSystemInfo>(&bytes) else {
         return Ok(None);
     };
     Ok(identity_from_public(base, info).ok())
@@ -330,14 +325,14 @@ pub(super) async fn resolve_api_base(
         .is_some_and(|part| part.eq_ignore_ascii_case("emby"))
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::IDENTITY_EMBY_SERVER_NOT_RECOGNIZED,
+            crate::error_reasons::EmbyReason::ServerNotRecognized,
             "the supplied URL is not an Emby server",
         ));
     }
     let fallback = endpoint(&base, "emby/")?;
     probe_public(client, &fallback).await?.ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::IDENTITY_EMBY_SERVER_NOT_RECOGNIZED,
+            crate::error_reasons::EmbyReason::ServerNotRecognized,
             "the supplied URL is not an Emby server",
         )
     })
@@ -368,7 +363,7 @@ async fn authenticated_system_info(
         status if status.is_success() => {}
         StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::IDENTITY_EMBY_CREDENTIAL_INVALID,
+                crate::error_reasons::EmbyReason::CredentialInvalid,
                 "Emby credential is invalid",
             ));
         }
@@ -398,7 +393,7 @@ fn require_server_id(identity: &EmbyServerIdentity, expected: Option<&str>) -> A
         .is_some_and(|expected| expected != identity.server_id)
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::IDENTITY_EMBY_SERVER_IDENTITY_MISMATCH,
+            crate::error_reasons::EmbyReason::ServerIdentityMismatch,
             "Emby server identity does not match the saved connection",
         ));
     }
@@ -434,7 +429,7 @@ pub(super) async fn test_api_key(
     match response.status() {
         status if status.is_success() => Ok(authenticated),
         StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => Err(AppError::unauthorized_reason(
-            crate::error_reasons::IDENTITY_EMBY_USER_LIST_ACCESS_DENIED,
+            crate::error_reasons::EmbyReason::UserListAccessDenied,
             "Emby API key is invalid or cannot list users",
         )),
         status => Err(AppError::Repository(format!(
@@ -465,7 +460,7 @@ async fn authenticate_local(
         StatusCode::OK => {}
         StatusCode::BAD_REQUEST | StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::IDENTITY_EMBY_CREDENTIALS_INVALID,
+                crate::error_reasons::EmbyReason::CredentialsInvalid,
                 "invalid Emby credentials",
             ));
         }
@@ -497,7 +492,7 @@ async fn authenticate_local(
         .is_some_and(|policy| policy.is_disabled)
     {
         return Err(AppError::unauthorized_reason(
-            crate::error_reasons::IDENTITY_EMBY_ACCOUNT_DISABLED,
+            crate::error_reasons::EmbyReason::AccountDisabled,
             "Emby account is disabled",
         ));
     }
@@ -544,7 +539,7 @@ async fn delete_api_key(
     url.path_segments_mut()
         .map_err(|_| {
             AppError::validation_refused(
-                crate::error_reasons::IDENTITY_EMBY_BASE_URL_PATH_FORBIDDEN,
+                crate::error_reasons::EmbyReason::BaseUrlPathForbidden,
                 "Emby base URL cannot contain path segments",
             )
         })?
@@ -628,7 +623,7 @@ async fn get_user(
     url.path_segments_mut()
         .map_err(|_| {
             AppError::validation_refused(
-                crate::error_reasons::IDENTITY_EMBY_BASE_URL_PATH_FORBIDDEN,
+                crate::error_reasons::EmbyReason::BaseUrlPathForbidden,
                 "Emby base URL cannot contain path segments",
             )
         })?
@@ -649,7 +644,7 @@ async fn get_user(
         status if status.is_success() => {}
         StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN | StatusCode::NOT_FOUND => {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::IDENTITY_EMBY_USER_VERIFICATION_FAILED,
+                crate::error_reasons::EmbyReason::UserVerificationFailed,
                 "Emby user verification failed",
             ));
         }
@@ -667,7 +662,7 @@ async fn get_user(
             .is_some_and(|policy| policy.is_disabled)
     {
         return Err(AppError::unauthorized_reason(
-            crate::error_reasons::IDENTITY_EMBY_USER_VERIFICATION_FAILED,
+            crate::error_reasons::EmbyReason::UserVerificationFailed,
             "Emby user verification failed",
         ));
     }
@@ -704,7 +699,7 @@ async fn list_keys(
             status if status.is_success() => {}
             StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => {
                 return Err(AppError::unauthorized_reason(
-                    crate::error_reasons::IDENTITY_EMBY_API_KEY_LIST_ACCESS_DENIED,
+                    crate::error_reasons::EmbyReason::ApiKeyListAccessDenied,
                     "Emby administrator cannot list API keys",
                 ));
             }
@@ -748,7 +743,7 @@ async fn exchange_admin_session(
         .is_some_and(|policy| policy.is_administrator)
     {
         return Err(AppError::unauthorized_reason(
-            crate::error_reasons::IDENTITY_EMBY_LOCAL_ADMINISTRATOR_REQUIRED,
+            crate::error_reasons::EmbyReason::LocalAdministratorRequired,
             "Emby account must be a local administrator",
         ));
     }
@@ -923,7 +918,7 @@ async fn authenticate_connect(
         | StatusCode::FORBIDDEN
         | StatusCode::NOT_FOUND => {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::IDENTITY_EMBY_CONNECT_CREDENTIALS_INVALID,
+                crate::error_reasons::EmbyReason::ConnectCredentialsInvalid,
                 "invalid Emby Connect credentials",
             ));
         }
@@ -974,7 +969,7 @@ async fn connect_servers(
         status if status.is_success() => {}
         StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::IDENTITY_EMBY_CONNECT_CREDENTIALS_INVALID,
+                crate::error_reasons::EmbyReason::ConnectCredentialsInvalid,
                 "invalid Emby Connect credentials",
             ));
         }
@@ -1222,7 +1217,7 @@ async fn exchange_connect_session(
         status if status.is_success() => {}
         StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN | StatusCode::NOT_FOUND => {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::IDENTITY_EMBY_CONNECT_SIGN_IN_FAILED,
+                crate::error_reasons::EmbyReason::ConnectSignInFailed,
                 "Emby Connect sign-in failed",
             ));
         }
@@ -1264,7 +1259,7 @@ async fn connect_auth_for_server(
         .find(|server| server.system_id == expected_server_id)
         .ok_or_else(|| {
             AppError::unauthorized_reason(
-                crate::error_reasons::IDENTITY_EMBY_CONNECT_SERVER_ACCESS_DENIED,
+                crate::error_reasons::EmbyReason::ConnectServerAccessDenied,
                 "Emby Connect account cannot access the configured server",
             )
         })?;
@@ -1298,7 +1293,7 @@ async fn connect_auth_for_server(
             }
             Ok(_) => {
                 last_error = Some(AppError::validation_refused(
-                    crate::error_reasons::IDENTITY_EMBY_SERVER_IDENTITY_MISMATCH,
+                    crate::error_reasons::EmbyReason::ServerIdentityMismatch,
                     "Emby server identity does not match the saved connection",
                 ))
             }
@@ -1457,7 +1452,7 @@ pub(super) async fn list_users(
             status if status.is_success() => {}
             StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => {
                 return Err(AppError::unauthorized_reason(
-                    crate::error_reasons::IDENTITY_EMBY_USER_LIST_ACCESS_DENIED,
+                    crate::error_reasons::EmbyReason::UserListAccessDenied,
                     "Emby API key is invalid or cannot list users",
                 ));
             }
@@ -1537,6 +1532,43 @@ pub(super) async fn list_users(
     Ok(users)
 }
 
+/// The image types an avatar may have: pictures only, no document a browser
+/// would run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum AvatarImageType {
+    Png,
+    Jpeg,
+    Webp,
+    Gif,
+}
+
+impl AvatarImageType {
+    /// The type a `Content-Type` header names, whatever its casing and
+    /// parameters.
+    fn parse(content_type: &str) -> Option<Self> {
+        let essence = content_type.split(';').next().unwrap_or_default().trim();
+        [
+            ("image/png", Self::Png),
+            ("image/jpeg", Self::Jpeg),
+            // Not a registered name, but servers send it.
+            ("image/jpg", Self::Jpeg),
+            ("image/webp", Self::Webp),
+            ("image/gif", Self::Gif),
+        ]
+        .into_iter()
+        .find_map(|(name, image_type)| essence.eq_ignore_ascii_case(name).then_some(image_type))
+    }
+
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Png => "image/png",
+            Self::Jpeg => "image/jpeg",
+            Self::Webp => "image/webp",
+            Self::Gif => "image/gif",
+        }
+    }
+}
+
 pub(super) async fn fetch_avatar(
     client: &Client,
     base_url: &str,
@@ -1546,7 +1578,7 @@ pub(super) async fn fetch_avatar(
 ) -> AppResult<Option<EmbyAvatar>> {
     if user_id.is_empty() || image_tag.is_empty() || user_id.len() > 256 || image_tag.len() > 256 {
         return Err(AppError::validation_refused(
-            crate::error_reasons::IDENTITY_EMBY_AVATAR_ID_INVALID,
+            crate::error_reasons::EmbyReason::AvatarIdInvalid,
             "invalid Emby avatar identifier",
         ));
     }
@@ -1555,7 +1587,7 @@ pub(super) async fn fetch_avatar(
     url.path_segments_mut()
         .map_err(|_| {
             AppError::validation_refused(
-                crate::error_reasons::IDENTITY_EMBY_BASE_URL_PATH_FORBIDDEN,
+                crate::error_reasons::EmbyReason::BaseUrlPathForbidden,
                 "Emby base URL cannot contain path segments",
             )
         })?
@@ -1590,9 +1622,10 @@ pub(super) async fn fetch_avatar(
         .headers()
         .get(reqwest::header::CONTENT_TYPE)
         .and_then(|value| value.to_str().ok())
-        .filter(|value| value.to_ascii_lowercase().starts_with("image/"))
-        .map(str::to_string)
-        .ok_or_else(|| AppError::Repository("Emby avatar response was not an image".into()))?;
+        .and_then(AvatarImageType::parse)
+        .ok_or_else(|| {
+            AppError::Repository("Emby avatar response was not an image of an accepted type".into())
+        })?;
     let etag = response
         .headers()
         .get(reqwest::header::ETAG)
@@ -1605,7 +1638,7 @@ pub(super) async fn fetch_avatar(
         .map(str::to_string);
     let bytes = limited_bytes(response, AVATAR_LIMIT, "avatar").await?;
     Ok(Some(EmbyAvatar {
-        content_type,
+        content_type: content_type.as_str().to_string(),
         bytes,
         etag,
         last_modified,
@@ -1658,26 +1691,21 @@ pub(super) async fn scan_catalog(
                 response.status()
             )));
         }
-        let page = read_catalog_json(response, limits).await.map_err(|error| {
-            AppError::Repository(format!("invalid Emby catalog response: {error}"))
-        })?;
-        let items = page
-            .get("Items")
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default();
+        let page: Object<CatalogPage> =
+            read_catalog_json(response, limits).await.map_err(|error| {
+                AppError::Repository(format!("invalid Emby catalog response: {error}"))
+            })?;
+        let CatalogPage { items, total } = page.into_inner();
+        let items = items.into_inner();
         let page_len = items.len();
-        pager.record_page(
+        pager.record_page(items.iter().map(|row| row.0.id.0.clone()))?;
+        catalog.extend(
             items
-                .iter()
-                .map(|item| item.get("Id").and_then(Value::as_str).map(str::to_string)),
-        )?;
-        catalog.extend(items.iter().filter_map(catalog_item));
+                .into_iter()
+                .filter_map(|row| catalog_item(row.into_inner())),
+        );
         start += page_len;
-        let total = page
-            .get("TotalRecordCount")
-            .and_then(Value::as_u64)
-            .unwrap_or(0) as usize;
+        let total = total.get().unwrap_or(0) as usize;
         if recent_only || page_len < CATALOG_PAGE_SIZE || (total > 0 && start >= total) {
             return hydrate_parent_series(client, connection_id, &base, api_key, catalog, limits)
                 .await;
@@ -1735,15 +1763,18 @@ async fn hydrate_parent_series(
                 response.status()
             )));
         }
-        let page = read_catalog_json(response, limits).await.map_err(|error| {
-            AppError::Repository(format!("invalid Emby parent-series response: {error}"))
-        })?;
+        let page: Object<CatalogPage> =
+            read_catalog_json(response, limits).await.map_err(|error| {
+                AppError::Repository(format!("invalid Emby parent-series response: {error}"))
+            })?;
         // A series that no longer exists yields an empty page rather than a 404.
         let Some(series) = page
-            .get("Items")
-            .and_then(Value::as_array)
-            .and_then(|items| items.first())
-            .and_then(catalog_item)
+            .into_inner()
+            .items
+            .into_inner()
+            .into_iter()
+            .next()
+            .and_then(|row| catalog_item(row.into_inner()))
         else {
             continue;
         };
@@ -1766,12 +1797,16 @@ pub(super) async fn refresh_paths(
 ) -> AppResult<()> {
     let base = normalized_candidate(base_url)?;
     let url = endpoint(&base, "Library/Media/Updated")?;
-    let body = serde_json::json!({
-        "Updates": paths
+    let body = scryer_codec::json::to_vec(&MediaUpdates {
+        updates: paths
             .iter()
-            .map(|path| serde_json::json!({ "Path": path, "UpdateType": "Modified" }))
-            .collect::<Vec<_>>(),
-    });
+            .map(|path| MediaUpdate {
+                path,
+                update_type: "Modified",
+            })
+            .collect(),
+    })
+    .map_err(|error| AppError::Repository(format!("Emby refresh failed: {error}")))?;
     let response = client
         .post(url)
         .header("Accept", "application/json")
@@ -1780,7 +1815,8 @@ pub(super) async fn refresh_paths(
             "X-Emby-Authorization",
             client_authorization(connection_id, None),
         )
-        .json(&body)
+        .header("Content-Type", "application/json")
+        .body(body)
         .send()
         .await
         .map_err(|error| AppError::Repository(format!("Emby refresh failed: {error}")))?;
@@ -1793,52 +1829,82 @@ pub(super) async fn refresh_paths(
     Ok(())
 }
 
-fn catalog_item(value: &Value) -> Option<MediaServerCatalogItem> {
-    let kind = match value.get("Type")?.as_str()? {
-        "Movie" => MediaServerCatalogItemKind::Movie,
-        "Series" => MediaServerCatalogItemKind::Series,
-        "Episode" => MediaServerCatalogItemKind::Episode,
-        _ => return None,
-    };
+/// The `Library/Media/Updated` body: one `MediaUpdateInfo` per path.
+#[derive(Serialize)]
+struct MediaUpdates<'a> {
+    #[serde(rename = "Updates")]
+    updates: Vec<MediaUpdate<'a>>,
+}
+
+#[derive(Serialize)]
+struct MediaUpdate<'a> {
+    #[serde(rename = "Path")]
+    path: &'a str,
+    #[serde(rename = "UpdateType")]
+    update_type: &'static str,
+}
+
+lenient_object! {
+    /// One page of `GET /Items`: only the fields the scan reads. Any field of
+    /// another shape reads as absent, as a row that is not an object reads as a
+    /// row with nothing in it.
+    struct CatalogPage (exact) {
+        items: List<Object<CatalogRow>> = "Items",
+        total: Unsigned = "TotalRecordCount",
+    }
+}
+
+lenient_object! {
+    /// One `BaseItemDto` row with the `CATALOG_FIELDS` the scan asks for.
+    struct CatalogRow (exact) {
+        kind: Text = "Type",
+        id: Text = "Id",
+        provider_ids: Entries<Text> = "ProviderIds",
+        series_id: Text = "SeriesId",
+        season_id: Text = "SeasonId",
+        parent_index_number: Signed = "ParentIndexNumber",
+        index_number: Signed = "IndexNumber",
+        index_number_end: Signed = "IndexNumberEnd",
+    }
+}
+
+/// The catalog kind of a row's `Type`; any other type is not catalogued.
+fn catalog_kind(kind: &str) -> Option<MediaServerCatalogItemKind> {
+    match kind {
+        "Movie" => Some(MediaServerCatalogItemKind::Movie),
+        "Series" => Some(MediaServerCatalogItemKind::Series),
+        "Episode" => Some(MediaServerCatalogItemKind::Episode),
+        _ => None,
+    }
+}
+
+fn catalog_item(row: CatalogRow) -> Option<MediaServerCatalogItem> {
+    let kind = catalog_kind(row.kind.as_deref()?)?;
     Some(MediaServerCatalogItem {
         kind,
-        provider_item_id: value.get("Id")?.as_str()?.trim().to_string(),
-        external_ids: provider_ids(value.get("ProviderIds")),
-        series_provider_item_id: value
-            .get("SeriesId")
-            .and_then(Value::as_str)
-            .map(str::to_string),
+        provider_item_id: row.id.as_deref()?.trim().to_string(),
+        external_ids: provider_ids(row.provider_ids),
+        series_provider_item_id: row.series_id.into_inner(),
         season_provider_item_id: (kind == MediaServerCatalogItemKind::Episode)
-            .then(|| value.get("SeasonId").and_then(Value::as_str))
-            .flatten()
-            .map(str::trim)
-            .filter(|id| !id.is_empty())
-            .map(str::to_string),
-        season_number: value
-            .get("ParentIndexNumber")
-            .and_then(Value::as_i64)
-            .map(|value| value as i32),
-        episode_number: value
-            .get("IndexNumber")
-            .and_then(Value::as_i64)
-            .map(|value| value as i32),
-        episode_number_end: value
-            .get("IndexNumberEnd")
-            .and_then(Value::as_i64)
-            .map(|value| value as i32),
+            .then_some(row.season_id)
+            .and_then(Text::into_inner)
+            .map(|id| id.trim().to_string())
+            .filter(|id| !id.is_empty()),
+        season_number: row.parent_index_number.get().map(|value| value as i32),
+        episode_number: row.index_number.get().map(|value| value as i32),
+        episode_number_end: row.index_number_end.get().map(|value| value as i32),
     })
 }
 
-fn provider_ids(value: Option<&Value>) -> Vec<ExternalId> {
-    let Some(Value::Object(values)) = value else {
-        return Vec::new();
-    };
+/// `ProviderIds` in the order sent; a value that is not a string is skipped.
+fn provider_ids(values: Entries<Text>) -> Vec<ExternalId> {
     values
-        .iter()
+        .into_inner()
+        .into_iter()
         .filter_map(|(source, value)| {
             value
-                .as_str()
-                .map(|value| ExternalId::new(source.clone(), value.to_string()))
+                .into_inner()
+                .map(|value| ExternalId::new(source, value))
         })
         .collect()
 }
@@ -1989,16 +2055,48 @@ mod tests {
 
     #[test]
     fn an_emby_episode_without_a_season_item_carries_none() {
-        let item = catalog_item(&serde_json::json!({
+        let item = catalog_item(catalog_row(serde_json::json!({
             "Type": "Episode", "Id": "episode-2", "SeriesId": "series-1",
             "ParentIndexNumber": 1, "IndexNumber": 1
-        }))
+        })))
         .expect("episode should parse");
         assert!(item.season_provider_item_id.is_none());
     }
 
+    fn catalog_row(value: serde_json::Value) -> CatalogRow {
+        let bytes = serde_json::to_vec(&value).expect("encode a test row");
+        scryer_codec::json::from_slice(&bytes).expect("a catalog row always decodes")
+    }
+
+    #[test]
+    fn an_emby_catalog_row_keeps_todays_loose_shapes() {
+        let item = catalog_item(catalog_row(serde_json::json!({
+            "Type": "Episode", "Id": " 41 ", "SeriesId": 9, "SeasonId": 7,
+            "ParentIndexNumber": "1", "IndexNumber": 3, "IndexNumberEnd": null,
+            "ProviderIds": {"Tvdb": "3003", "Tmdb": 4004}
+        })))
+        .expect("episode should parse");
+        assert_eq!(item.provider_item_id, "41");
+        assert_eq!(item.series_provider_item_id, None);
+        assert_eq!(item.season_provider_item_id, None);
+        assert_eq!(item.season_number, None);
+        assert_eq!(item.episode_number, Some(3));
+        assert_eq!(item.episode_number_end, None);
+        assert_eq!(item.external_ids.len(), 1);
+        assert_eq!(item.external_ids[0].source, "Tvdb");
+        assert!(
+            catalog_item(catalog_row(serde_json::json!({"Type": "Movie", "Id": 41}))).is_none()
+        );
+        assert!(
+            catalog_item(catalog_row(
+                serde_json::json!({"Type": "BoxSet", "Id": "1"})
+            ))
+            .is_none()
+        );
+    }
+
     /// A full page of synthetic movies whose ids start at `first`.
-    fn full_catalog_page(first: usize) -> Value {
+    fn full_catalog_page(first: usize) -> serde_json::Value {
         let items = (first..first + CATALOG_PAGE_SIZE)
             .map(|index| serde_json::json!({"Type": "Movie", "Id": index.to_string()}))
             .collect::<Vec<_>>();
@@ -3563,6 +3661,46 @@ mod tests {
             .await
             .expect_err("non-image avatar must fail");
         assert!(error.to_string().contains("not an image"), "{error}");
+    }
+
+    #[test]
+    fn emby_avatar_accepts_only_picture_types() {
+        for (header, expected) in [
+            ("image/png", Some("image/png")),
+            ("IMAGE/PNG", Some("image/png")),
+            (" Image/Jpeg ; charset=binary", Some("image/jpeg")),
+            ("image/jpg", Some("image/jpeg")),
+            ("image/webp", Some("image/webp")),
+            ("image/gif;q=1", Some("image/gif")),
+            ("image/svg+xml", None),
+            ("Image/SVG+XML; charset=utf-8", None),
+            ("image/", None),
+            ("image/pngx", None),
+            ("text/html; image/png", None),
+            ("", None),
+        ] {
+            assert_eq!(
+                AvatarImageType::parse(header).map(AvatarImageType::as_str),
+                expected,
+                "{header:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn emby_avatar_refuses_svg_content() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .insert_header("Content-Type", "image/svg+xml")
+                    .set_body_string("<svg xmlns=\"http://www.w3.org/2000/svg\"/>"),
+            )
+            .mount(&server)
+            .await;
+        fetch_avatar(&test_client(), &server.uri(), "static-key", "user", "tag")
+            .await
+            .expect_err("an SVG avatar is refused");
     }
 
     #[tokio::test]

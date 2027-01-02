@@ -212,7 +212,7 @@ fn a_stored_step_sequence_is_not_read_as_declared_actions() {
 
     let declared = LifecycleDeclaredActions::none();
     assert_eq!(
-        LifecycleDeclaredActions::from_persisted_json(&declared.to_persisted_json())
+        LifecycleDeclaredActions::from_persisted_json(&declared.to_persisted_json().unwrap())
             .expect("decode"),
         Some(declared)
     );
@@ -298,7 +298,7 @@ async fn an_edit_without_delete_heads_drops_destructive_arming() {
         .expect_err("a save that does not follow the current revision is refused");
     assert_eq!(
         refused.validation_reason(),
-        Some(crate::error_reasons::lifecycle::RULE_REVISION_CONFLICT),
+        Some(crate::LifecycleReason::RuleRevisionConflict.code()),
         "{refused:?}"
     );
 }

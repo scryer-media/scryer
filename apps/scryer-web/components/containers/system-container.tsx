@@ -19,6 +19,7 @@ import { systemHealthQuery } from "@/lib/graphql/queries";
 import type { SystemHealth } from "@/components/root/types";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
+import { PAGE_GUTTER_CLASS } from "@/lib/utils/panel-styles";
 import type { LogsSection, SystemSection } from "@/components/root/types";
 
 function SystemPageFrame({
@@ -39,7 +40,7 @@ function SystemPageFrame({
   return (
     <div className="min-w-0 flex-1 bg-transparent">
       <div
-        className={`mx-auto w-full ${maxWidthClass} px-4 py-5 sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]`}
+        className={`mx-auto w-full ${maxWidthClass} ${PAGE_GUTTER_CLASS} md:pb-[60px]`}
       >
         <PageHeader
           trail={[t("nav.group.system")]}

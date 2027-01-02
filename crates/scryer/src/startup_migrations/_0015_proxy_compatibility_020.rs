@@ -25,7 +25,7 @@ pub(crate) async fn migrate(
     let mut blocked = 0usize;
     for row in rows {
         let id = row.text("id").map_err(|error| error.to_string())?;
-        let original = serde_json::to_string(&(
+        let original = scryer_codec::json::to_string(&(
             &id,
             row.text("provider_type")
                 .map_err(|error| error.to_string())?,
@@ -97,7 +97,7 @@ pub(crate) async fn migrate(
             if reason.is_some() {
                 blocked += 1;
             }
-            let original = serde_json::to_string(&(&id, &proxy, enabled))
+            let original = scryer_codec::json::to_string(&(&id, &proxy, enabled))
                 .map_err(|error| error.to_string())?;
             let digest = scryer_application::plugin_wasm_blake3_digest(original.as_bytes());
             journal::record(

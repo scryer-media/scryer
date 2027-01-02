@@ -7,6 +7,7 @@ import {
   renameExplorerTab,
   restoreExplorerTabNames,
 } from "@/lib/graphql/api-explorer-tabs";
+import { focusesFieldOnOpen } from "@/lib/utils/open-focus";
 
 function InlineTabName({
   name,
@@ -28,7 +29,7 @@ function InlineTabName({
       aria-label={t("apiExplorer.tabName")}
       defaultValue={name}
       maxLength={100}
-      autoFocus
+      autoFocus={focusesFieldOnOpen()}
       style={{ width: `${Math.min(32, Math.max(12, name.length + 2))}ch` }}
       onFocus={(event) => event.target.select()}
       onPointerDown={(event) => event.stopPropagation()}

@@ -38,7 +38,15 @@ import {
 } from "@/lib/graphql/transcoding";
 import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
-import { transcodeErrorMessage } from "@/lib/utils/transcode-error-message";
+import {
+  transcodeErrorMessage,
+  transcodeWorkerHealthMessage,
+} from "@/lib/utils/transcode-error-message";
+import {
+  TRANSCODE_WORKER_PROBING,
+  workerCapabilitiesStanding,
+  type WorkerCapabilitiesStanding,
+} from "@/lib/utils/transcode-worker-state";
 
 type WorkerCapabilitiesResult = {
   transcodeWorkerCapabilities?: TranscodeWorkerCapabilities | null;
@@ -190,7 +198,7 @@ function CodecList({
 
 /**
  * What one worker's ffmpeg and hardware reported at its last check-in, read
- * only when the dialog opens.
+ * only when the dialog opens, or once its first tests end while it is open.
  */
 export function TranscodeWorkerCapabilitiesDialog({
   worker,
@@ -207,6 +215,7 @@ export function TranscodeWorkerCapabilitiesDialog({
       query={transcodeWorkerCapabilitiesQuery}
       variableName="workerId"
       id={worker.id}
+      standing={workerCapabilitiesStanding(worker)}
       pick={pickWorkerCapabilities}
       onClose={onClose}
     />
@@ -219,6 +228,7 @@ function TranscodeCapabilitiesDialog<Result>({
   query,
   variableName,
   id,
+  standing,
   pick,
   onClose,
 }: {
@@ -227,6 +237,7 @@ function TranscodeCapabilitiesDialog<Result>({
   query: string;
   variableName: string;
   id: string;
+  standing: WorkerCapabilitiesStanding;
   pick: (data: Result | undefined) => TranscodeWorkerCapabilities | null;
   onClose: () => void;
 }) {
@@ -237,7 +248,9 @@ function TranscodeCapabilitiesDialog<Result>({
   const [capabilities, setCapabilities] =
     useState<TranscodeWorkerCapabilities | null>(null);
 
+  const reported = standing === "REPORTED";
   useEffect(() => {
+    if (!reported) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -264,7 +277,7 @@ function TranscodeCapabilitiesDialog<Result>({
     return () => {
       cancelled = true;
     };
-  }, [client, id, pick, query, setGlobalStatus, t, variableName]);
+  }, [client, id, pick, query, reported, setGlobalStatus, t, variableName]);
 
   const family = (value: TranscodeWorkerHardwareFamily) =>
     FAMILY_NAMES[value] ?? t("label.unknown");
@@ -278,7 +291,20 @@ function TranscodeCapabilitiesDialog<Result>({
     values.length > 0 ? values.join(", ") : null;
 
   const body = (() => {
-    if (loading) {
+    if (standing === "CHECKING") {
+      return (
+        <div
+          id="settings-transcoding-capabilities-checking"
+          data-code={TRANSCODE_WORKER_PROBING}
+          role="status"
+          className="flex items-start gap-2 text-sm text-muted-foreground"
+        >
+          <LoadingMark className="mt-0.5 h-4 w-4 shrink-0" />
+          {transcodeWorkerHealthMessage(TRANSCODE_WORKER_PROBING, t)}
+        </div>
+      );
+    }
+    if (reported && loading) {
       return (
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <LoadingMark className="h-4 w-4" />
@@ -286,7 +312,7 @@ function TranscodeCapabilitiesDialog<Result>({
         </div>
       );
     }
-    if (!capabilities) {
+    if (!reported || !capabilities) {
       return (
         <p
           id="settings-transcoding-capabilities-none"
@@ -343,7 +369,7 @@ function TranscodeCapabilitiesDialog<Result>({
               <span className={TERM_CLASS}>
                 {t("transcoding.capabilities.libraries")}
               </span>
-              <ul className="grid gap-x-4 text-xs sm:grid-cols-2">
+              <ul className="grid grid-cols-1 gap-x-4 text-xs sm:grid-cols-2">
                 {build.libraries.map((library) => {
                   const built = libVersion(library.built);
                   const linked = libVersion(library.linked);
@@ -388,7 +414,7 @@ function TranscodeCapabilitiesDialog<Result>({
           title={t("transcoding.capabilities.videoEncoders")}
           table
         >
-          <Table>
+          <Table stacked>
             <TableHeader>
               <SectionTableHeadRow>
                 <SectionTableHead>{t("label.name")}</SectionTableHead>
@@ -423,6 +449,7 @@ function TranscodeCapabilitiesDialog<Result>({
                       {encoder.name}
                     </TableCell>
                     <TableCell
+                      data-label={t("label.type")}
                       className={cn(
                         "align-top",
                         encoder.hardware
@@ -434,16 +461,28 @@ function TranscodeCapabilitiesDialog<Result>({
                         ? hardwareLabel
                         : t("transcoding.capabilities.software")}
                     </TableCell>
-                    <TableCell className={cn("align-top", LIST_CELL_CLASS)}>
+                    <TableCell
+                      data-label={t("transcoding.capabilities.bitDepths")}
+                      className={cn("align-top", LIST_CELL_CLASS)}
+                    >
                       {list(encoder.bitDepths.map(String))}
                     </TableCell>
-                    <TableCell className={cn("align-top", LIST_CELL_CLASS)}>
+                    <TableCell
+                      data-label={t("transcoding.capabilities.pixelFormats")}
+                      className={cn("align-top", LIST_CELL_CLASS)}
+                    >
                       {list(encoder.pixelFormats)}
                     </TableCell>
-                    <TableCell className={cn("align-top", LIST_CELL_CLASS)}>
+                    <TableCell
+                      data-label={t("transcoding.capabilities.profiles")}
+                      className={cn("align-top", LIST_CELL_CLASS)}
+                    >
                       {list(encoder.profiles)}
                     </TableCell>
-                    <TableCell className={cn("align-top", LIST_CELL_CLASS)}>
+                    <TableCell
+                      data-label={t("transcoding.capabilities.hardwareDevices")}
+                      className={cn("align-top", LIST_CELL_CLASS)}
+                    >
                       {list(encoder.hardwareDevices)}
                     </TableCell>
                   </TableRow>
@@ -458,7 +497,7 @@ function TranscodeCapabilitiesDialog<Result>({
           title={t("transcoding.capabilities.gpus")}
           table
         >
-          <Table>
+          <Table stacked>
             <TableHeader>
               <SectionTableHeadRow>
                 <SectionTableHead>{t("label.name")}</SectionTableHead>
@@ -502,16 +541,32 @@ function TranscodeCapabilitiesDialog<Result>({
                           ) : null}
                         </span>
                       </TableCell>
-                      <TableCell className={cn("align-top", LIST_CELL_CLASS)}>
+                      <TableCell
+                        data-label={t("transcoding.capabilities.driver")}
+                        className={cn("align-top", LIST_CELL_CLASS)}
+                      >
                         {device.driver}
                       </TableCell>
-                      <TableCell className="whitespace-normal align-top text-sm text-[var(--scry-ink2)]">
+                      <TableCell
+                        data-label={t("transcoding.capabilities.families")}
+                        className="whitespace-normal align-top text-sm text-[var(--scry-ink2)]"
+                      >
                         {list(device.families.map(family))}
                       </TableCell>
-                      <TableCell className={cn("align-top", LIST_CELL_CLASS)}>
+                      <TableCell
+                        data-label={t(
+                          "transcoding.capabilities.encodersPassed",
+                        )}
+                        className={cn("align-top", LIST_CELL_CLASS)}
+                      >
                         {list(device.encoders)}
                       </TableCell>
-                      <TableCell className={cn("align-top", LIST_CELL_CLASS)}>
+                      <TableCell
+                        data-label={t(
+                          "transcoding.capabilities.decodersPassed",
+                        )}
+                        className={cn("align-top", LIST_CELL_CLASS)}
+                      >
                         {list(device.decoders)}
                       </TableCell>
                     </TableRow>
@@ -527,7 +582,7 @@ function TranscodeCapabilitiesDialog<Result>({
           title={t("transcoding.capabilities.probes")}
           table
         >
-          <Table>
+          <Table stacked>
             <TableHeader>
               <SectionTableHeadRow>
                 <SectionTableHead>{t("label.status")}</SectionTableHead>
@@ -571,15 +626,24 @@ function TranscodeCapabilitiesDialog<Result>({
                         </span>
                       ) : null}
                     </TableCell>
-                    <TableCell className="align-top text-muted-foreground">
+                    <TableCell
+                      data-label={t("label.type")}
+                      className="align-top text-muted-foreground"
+                    >
                       {probe.kind === "UNKNOWN"
                         ? t("label.unknown")
                         : t(`transcoding.capabilities.probeKind.${probe.kind}`)}
                     </TableCell>
-                    <TableCell className="align-top font-mono text-[var(--scry-ink2)]">
+                    <TableCell
+                      data-label={t("label.name")}
+                      className="align-top font-mono text-[var(--scry-ink2)]"
+                    >
                       {probe.name}
                     </TableCell>
-                    <TableCell className="whitespace-normal align-top text-muted-foreground">
+                    <TableCell
+                      data-label={t("transcoding.capabilities.families")}
+                      className="whitespace-normal align-top text-muted-foreground"
+                    >
                       {[family(probe.family), probe.device]
                         .filter(Boolean)
                         .join(" · ")}
@@ -653,7 +717,7 @@ function TranscodeCapabilitiesDialog<Result>({
     >
       <DialogContent
         id="settings-transcoding-capabilities-dialog"
-        className="max-h-[85vh] overflow-y-auto sm:max-w-4xl"
+        className="sm:max-h-[85dvh] sm:max-w-4xl"
       >
         <DialogHeader>
           <DialogTitle>

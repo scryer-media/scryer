@@ -155,9 +155,11 @@ impl ScopeIndexerCoverageRepository for ScopeIndexerCoverageStore {
         if scope_keys.is_empty() {
             return Ok(Vec::new());
         }
-        // One round-trip for a whole page: fingerprint staleness
-        // is decided in memory against the live per-scope fingerprint, so the query
-        // returns every row and does no fingerprint filtering itself.
+        // One round-trip for a whole page or walk. Each row carries its
+        // indexer's coverage fingerprint, derived from the scope fingerprint
+        // and that indexer's search identity, so the caller decides in memory
+        // which rows are current for each routed indexer (and which are too
+        // old); the query returns every row and does no filtering itself.
         let sql = format!(
             "SELECT scope_key, indexer_id, fingerprint, searched_at
              FROM scope_indexer_coverage

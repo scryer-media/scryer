@@ -1302,8 +1302,9 @@ fn apply_arr_media_parse(
                 .and_then(crate::media::release_labels::parse_analysis_audio_codec)
             })
             .collect();
-        parsed.is_dual_audio = media.audio_streams.len() > 1;
-        parsed.is_multi_audio = media.has_multiaudio || parsed.is_dual_audio;
+        parsed.is_dual_audio =
+            crate::media::language_preference::file_has_dual_language_audio(&media.audio_streams);
+        parsed.is_multi_audio = media.has_multiaudio || media.audio_streams.len() > 1;
     } else if media.has_multiaudio {
         parsed.is_multi_audio = true;
     }

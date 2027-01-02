@@ -6,9 +6,7 @@ package scryer:host@1.0.0;
 ///
 /// The SDK — not WIT — owns the capability set. `request` is a postcard-encoded
 /// `scryer_plugin_sdk::host::PluginHostRequest` and a successful `response` is a
-/// postcard-encoded `scryer_plugin_sdk::host::PluginHostResponse`, exactly the
-/// bytes the core-module host ABI (`scryer_host_call`) and the PDK's `call()`
-/// already exchange today. A new capability is therefore a new SDK enum variant
+/// postcard-encoded `scryer_plugin_sdk::host::PluginHostResponse`. A new capability is therefore a new SDK enum variant
 /// plus a new arm in the host's service layer, with no WIT revision and no
 /// re-generated bindings for the families that do not use it.
 ///
@@ -22,9 +20,8 @@ package scryer:host@1.0.0;
 /// A host that has not been configured with a service — or a service that has
 /// no provider installed — does NOT surface that as `host-error`. It returns a
 /// well-formed `PluginHostResponse` whose `PluginResult` is
-/// `Err(PluginError { code: Unsupported, .. })`, matching the fail-closed
-/// `CommandHost` semantics the core-module guests already see. `host-error` is
-/// reserved for the transport itself failing, which a guest cannot recover from
+/// `Err(PluginError { code: Unsupported, .. })`: a host starts with every
+/// service closed. `host-error` is reserved for the transport itself failing, which a guest cannot recover from
 /// by asking for something else.
 interface services {
   /// A transport-level failure of the host-call itself.

@@ -446,7 +446,7 @@ impl HttpStateStore {
                 )));
             }
         };
-        let document: HttpQueueDocument = serde_json::from_slice(&bytes).map_err(|error| {
+        let document: HttpQueueDocument = scryer_codec::json::from_slice(&bytes).map_err(|error| {
             AppError::Repository(format!(
                 "the HTTP downloader's queue at {} is unreadable ({error}); it was left untouched",
                 self.path.display()
@@ -471,7 +471,7 @@ impl HttpStateStore {
             .await
             .map_err(|error| {
                 AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_DOWNLOAD_DIRECTORY_NOT_WRITABLE,
+                    crate::error_reasons::HttpDownloadReason::DirectoryNotWritable,
                     format!(
                         "the download directory is not writable ({}): {}",
                         parent.display(),
@@ -488,7 +488,7 @@ impl HttpStateStore {
                     .map(|_| ())
                     .map_err(|error| {
                         AppError::validation_refused(
-                            crate::error_reasons::ACQUISITION_HTTP_QUEUE_NOT_WRITABLE,
+                            crate::error_reasons::HttpDownloadReason::QueueNotWritable,
                             format!(
                                 "the HTTP downloader's queue at {} is not writable: {}",
                                 self.path.display(),
@@ -506,7 +506,7 @@ impl HttpStateStore {
             }
             PathReading::Unreachable { .. } | PathReading::NotObserved => {
                 Err(AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_HTTP_QUEUE_UNREADABLE,
+                    crate::error_reasons::HttpDownloadReason::QueueUnreadable,
                     format!(
                         "the HTTP downloader's queue at {} cannot be inspected: it could not be read",
                         self.path.display()
@@ -518,7 +518,7 @@ impl HttpStateStore {
 
     pub(crate) async fn save(&self, document: &HttpQueueDocument) -> AppResult<()> {
         let parent = self.state_dir()?;
-        let bytes = serde_json::to_vec(&HttpQueueDocumentRef {
+        let bytes = scryer_codec::json::to_vec(&HttpQueueDocumentRef {
             version: STATE_FORMAT_VERSION,
             jobs: &document.jobs,
         })
@@ -554,7 +554,7 @@ impl HttpStateStore {
         progress: &HttpJobProgress,
     ) -> AppResult<()> {
         let path = self.progress_path(job_id);
-        let bytes = serde_json::to_vec(progress)
+        let bytes = scryer_codec::json::to_vec(progress)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         let (replace, access) = (Replace::Allowed, Access::Default);
         Disk::process()
@@ -582,7 +582,7 @@ impl HttpStateStore {
                 return None;
             }
         };
-        match serde_json::from_slice(&bytes) {
+        match scryer_codec::json::from_slice(&bytes) {
             Ok(progress) => Some(progress),
             Err(error) => {
                 tracing::warn!(path = %path.display(), error = %error, "HTTP downloader ignored an unreadable progress file");

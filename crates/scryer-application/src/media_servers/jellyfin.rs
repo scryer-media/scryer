@@ -17,15 +17,18 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::media_servers::CONNECTION_NOT_FOUND,
+                    crate::MediaServerReason::ConnectionNotFound,
                     format!("media server connection {connection_id}"),
                 )
             })?;
         if connection.provider != MediaServerProvider::Jellyfin {
-            return Err(AppError::validation_refused(crate::error_reasons::media_servers::JELLYFIN_USER_LISTING_REQUIRES_JELLYFIN_CONNECTION, "Jellyfin user listing requires a Jellyfin connection"));
+            return Err(AppError::validation_refused(
+                crate::MediaServerReason::JellyfinUserListingRequiresJellyfinConnection,
+                "Jellyfin user listing requires a Jellyfin connection",
+            ));
         }
         let api_key = connection.api_key.as_deref().ok_or_else(|| {
-            AppError::validation_refused(crate::error_reasons::media_servers::JELLYFIN_USER_LISTING_REQUIRES_SAVED_API_KEY, "Jellyfin user listing requires a saved API key; save an API key to load Jellyfin users"
+            AppError::validation_refused(crate::MediaServerReason::JellyfinUserListingRequiresSavedApiKey, "Jellyfin user listing requires a saved API key; save an API key to load Jellyfin users"
                     )
         })?;
         self.services
@@ -53,7 +56,7 @@ impl AppUseCase {
             .map(str::trim)
             .filter(|value| !value.is_empty());
         if api_key_supplied && (admin_username.is_some() || admin_password.is_some()) {
-            return Err(AppError::validation_refused(crate::error_reasons::media_servers::CHOOSE_EITHER_JELLYFIN_API_KEY_JELLYFIN_ADMIN_LOGIN_CREDENTIALS_NOT_BOTH, "choose either a Jellyfin API key or Jellyfin admin login credentials, not both"
+            return Err(AppError::validation_refused(crate::MediaServerReason::ChooseEitherJellyfinApiKeyJellyfinAdminLoginCredentialsNotBoth, "choose either a Jellyfin API key or Jellyfin admin login credentials, not both"
                     ));
         }
         match (admin_username, admin_password) {
@@ -73,7 +76,7 @@ impl AppUseCase {
             }
             (None, None) => Ok(api_key),
             _ => Err(AppError::validation_refused(
-                crate::error_reasons::media_servers::BOTH_JELLYFIN_ADMIN_USERNAME_PASSWORD_REQUIRED,
+                crate::MediaServerReason::BothJellyfinAdminUsernamePasswordRequired,
                 "both Jellyfin admin username and password are required",
             )),
         }

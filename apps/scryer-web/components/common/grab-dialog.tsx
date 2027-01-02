@@ -36,7 +36,10 @@ import {
 } from "@/components/ui/select";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
-import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
+import {
+  hasGraphQlErrorReason,
+  userFacingGraphQlErrorMessage,
+} from "@/lib/graphql/error-message";
 import { grabErrorMessage } from "@/lib/utils/http-release-error-message";
 import { issueInteractiveReleaseCandidateTokenMutation } from "@/lib/graphql/mutations";
 import {
@@ -538,7 +541,7 @@ export function GrabDialog({
           id="grab-dialog"
           data-ui="grab-dialog"
           aria-describedby={undefined}
-          className="flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden rounded-[16px] border-[var(--scry-border2)] bg-[var(--scry-card2)] p-0 sm:max-w-[660px]"
+          className="flex w-[calc(100vw-2rem)] max-sm:w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden rounded-[16px] border-[var(--scry-border2)] bg-[var(--scry-card2)] p-0 sm:max-w-[660px]"
         >
           <div className="flex shrink-0 items-start gap-3 border-b border-[var(--scry-border)] px-5 py-4">
             <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--scry-success-border)] bg-[var(--scry-success-bg)] text-[var(--scry-success-text-soft)]">
@@ -554,7 +557,7 @@ export function GrabDialog({
           </div>
 
           {/* The div scrolls: a fieldset does not clip its positioned children. */}
-          <div className="max-h-[62vh] min-h-0 min-w-0 overflow-y-auto px-4 py-4 sm:px-5">
+          <div className="max-h-[62dvh] min-h-0 min-w-0 overflow-y-auto px-4 py-4 sm:px-5">
             <fieldset disabled={locked} className="min-w-0 space-y-4">
               <ReleaseSummary releases={releases} />
               {loadingRouting ? (
@@ -861,9 +864,11 @@ function CategoryField({
   const client = useClient();
   const t = useTranslate();
   const [choices, setChoices] = React.useState<string[]>([]);
+  const [accessRefused, setAccessRefused] = React.useState(false);
   React.useEffect(() => {
     let cancelled = false;
     setChoices([]);
+    setAccessRefused(false);
     if (!clientId) return;
     void (async () => {
       const { data, error } = await client
@@ -876,6 +881,13 @@ function CategoryField({
       if (cancelled) return;
       if (!error && data?.downloadClientCategories?.supported)
         setChoices(data.downloadClientCategories.categories);
+      setAccessRefused(
+        hasGraphQlErrorReason(
+          error,
+          "WEAVER_LINK_ACCESS_INSUFFICIENT",
+          "VALIDATION_ERROR",
+        ),
+      );
     })().catch(() => {
       if (!cancelled) setChoices([]);
     });
@@ -900,6 +912,14 @@ function CategoryField({
           <option key={choice} value={choice} />
         ))}
       </datalist>
+      {accessRefused ? (
+        <p
+          id={`grab-dialog-category-problem-${index}`}
+          className="mt-1 text-xs text-[var(--scry-danger-text-soft)]"
+        >
+          {t("error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT")}
+        </p>
+      ) : null}
       <button
         type="button"
         disabled={disabled || !clientId}

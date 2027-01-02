@@ -1,7 +1,5 @@
 #[cfg(test)]
-use super::catalog::{
-    CATALOG_V3_RUNTIME_WASIP1, CATALOG_V3_RUNTIME_WASIP2, ChildCatalog, ChildCatalogRelease,
-};
+use super::catalog::{CATALOG_V3_RUNTIME_WASIP1, ChildCatalog, ChildCatalogRelease};
 use super::catalog::{
     CatalogV3, CatalogV3CommunitySource, CatalogV3DistributionArtifact, CatalogV3PluginArtifact,
     CatalogV3PluginEntry, CatalogV3PluginRelease, CatalogV3Redirect, CatalogV3RulePackEntry,
@@ -19,7 +17,6 @@ use super::*;
 use crate::ProviderCatalogFamily;
 use crate::RateLimitCooldownAction;
 use crate::ports::RuntimePluginLoad;
-use base64::Engine as _;
 use chrono::Utc;
 use scryer_domain::{
     PersistedPluginWasmPayload, PluginSourceKind, PluginSupportTier, PluginWasmEncoding,
@@ -45,6 +42,7 @@ include!("http.rs");
 include!("progress.rs");
 include!("runtime_registry.rs");
 include!("builtins.rs");
+include!("provider_ownership.rs");
 include!("availability.rs");
 include!("catalog_status.rs");
 include!("catalog_fetch.rs");
@@ -52,10 +50,10 @@ include!("verification.rs");
 include!("install.rs");
 include!("manual_install.rs");
 include!("restore.rs");
-include!("component_upgrade.rs");
+include!("plugin_compatibility.rs");
 include!("auto_update.rs");
 include!("rule_pack_auto_update.rs");
 include!("tests.rs");
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tracked_pack_tests;

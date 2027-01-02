@@ -360,10 +360,7 @@ export function ChangeTitleFolderDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/* The column stays inside the dialog, so long folder names truncate
           rather than widening the content past its edge. */}
-      <DialogContent
-        id="change-title-folder-dialog"
-        className="grid-cols-[minmax(0,1fr)] sm:max-w-3xl"
-      >
+      <DialogContent id="change-title-folder-dialog" className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{t("title.changeFolderDialogTitle")}</DialogTitle>
           <DialogDescription>
@@ -421,7 +418,7 @@ export function ChangeTitleFolderDialog({
           </div>
         ) : (
           <div className="space-y-4">
-            <dl className="grid gap-2 rounded-lg border border-border bg-muted/20 px-3 py-3 text-sm sm:grid-cols-2">
+            <dl className="grid grid-cols-1 gap-2 rounded-lg border border-border bg-muted/20 px-3 py-3 text-sm sm:grid-cols-2">
               <div className="min-w-0">
                 <dt className="text-xs text-muted-foreground">
                   {t("label.title")}

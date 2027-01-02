@@ -2,8 +2,8 @@
 //
 // A single helper answers "what seeding goals does this grab get?" so the
 // download-client choke point never has to know the precedence rules and no
-// construction site has to duplicate them. Precedence mirrors the design doc
-// (§4.2): the indexer that supplied the release wins, then the download-client
+// construction site has to duplicate them. Precedence: the indexer that
+// supplied the release wins, then the download-client
 // routing entry the grab was routed through, then the global default. Nothing
 // resolved means no goals at all — seeding profiles are opt-in, so an install
 // with no profiles behaves exactly as it does today.
@@ -286,7 +286,7 @@ impl SeedGoalResolver {
         else {
             return Ok(DEFAULT_FLOOR);
         };
-        Ok(serde_json::from_str::<Value>(raw_value.trim())
+        Ok(scryer_codec::json::from_str::<Value>(raw_value.trim())
             .ok()
             .and_then(|value| match value {
                 Value::Number(number) => number.as_i64(),
@@ -390,7 +390,7 @@ pub fn meets_minimum_seeders(
 /// stray managed-metadata blob is not Prowlarr's to interpret.
 fn prowlarr_managed_criteria(indexer: &IndexerConfig) -> Option<ProwlarrManagedSeedCriteria> {
     indexer.managed_parent_config_id.as_deref()?;
-    serde_json::from_str(indexer.managed_metadata_json.as_deref()?).ok()
+    scryer_codec::json::from_str(indexer.managed_metadata_json.as_deref()?).ok()
 }
 
 /// Builds the throwaway profile that carries Prowlarr's seed **goals** through
@@ -631,7 +631,7 @@ fn parse_setting_string(raw_value: &str) -> Option<String> {
     if trimmed.is_empty() || trimmed == "null" {
         return None;
     }
-    match serde_json::from_str::<Value>(trimmed) {
+    match scryer_codec::json::from_str::<Value>(trimmed) {
         Ok(Value::Null) => None,
         Ok(Value::String(value)) => {
             let normalized = value.trim();
@@ -695,7 +695,7 @@ impl ReleaseSeedMinimums {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests {
     use std::collections::HashMap;
 
@@ -868,6 +868,8 @@ mod tests {
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             disabled_until: None,
             is_enabled: true,
             enable_interactive_search: true,
@@ -1171,8 +1173,8 @@ mod tests {
         // forever — the opposite of what the default profile was configured to
         // do. Wired through the real gate so the two halves cannot drift.
         use crate::import::seeding_gate::{
-            SeedingGateInput, SeedingGateOutcome, TorrentSeedingObservation, evaluate_seeding_gate,
-            reason,
+            SeedingGateInput, SeedingGateOutcome, SeedingGateReason, TorrentSeedingObservation,
+            evaluate_seeding_gate,
         };
 
         let resolver = resolver_with_floor(
@@ -1213,7 +1215,7 @@ mod tests {
             ..SeedingGateInput::default()
         });
 
-        assert_ne!(decision.reason, reason::PRIVATE_WITHOUT_GOALS);
+        assert_ne!(decision.reason, SeedingGateReason::PrivateWithoutGoals);
         assert_eq!(
             decision.outcome,
             SeedingGateOutcome::Released {

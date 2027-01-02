@@ -163,14 +163,21 @@ test("feature refresh preserves gated forms for the same session identity and re
 
   let value = render();
   assert.equal(value.instanceFeatures.experimentalFeaturesEnabled, false);
+  assert.equal(value.instanceFeatures.adultContentAllowed, false);
   assert.equal(value.instanceFeaturesLoaded, false);
   assert.equal(pending.length, 1);
 
   await settle({
-    data: { instanceFeatures: { experimentalFeaturesEnabled: true } },
+    data: {
+      instanceFeatures: {
+        experimentalFeaturesEnabled: true,
+        adultContentAllowed: true,
+      },
+    },
   });
   value = render();
   assert.equal(value.instanceFeatures.experimentalFeaturesEnabled, true);
+  assert.equal(value.instanceFeatures.adultContentAllowed, true);
   assert.equal(value.instanceFeaturesLoaded, true);
 
   browser.dispatchEvent(new Event("focus"));

@@ -35,7 +35,7 @@ fn legacy_config_outcome(provider_type: &str, config_json: Option<&str>) -> Lega
     let Some(profile_id) = legacy_profile_id(provider_type) else {
         return LegacyConfigOutcome::NotLegacy;
     };
-    let mut value: Value = match serde_json::from_str(config_json.unwrap_or("{}")) {
+    let mut value: Value = match scryer_codec::json::from_str(config_json.unwrap_or("{}")) {
         Ok(value) => value,
         Err(error) => {
             return LegacyConfigOutcome::Skip(format!(

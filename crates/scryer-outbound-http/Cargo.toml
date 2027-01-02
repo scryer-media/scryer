@@ -1,6 +1,6 @@
 [package]
 name = "scryer-outbound-http"
-version = "0.24.0"
+version = "0.24.2"
 edition.workspace = true
 
 [dependencies]
@@ -9,18 +9,27 @@ edition.workspace = true
 # the hyper-util `client-proxy` feature it already enables unconditionally.
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "http2", "gzip", "brotli", "deflate", "zstd", "blocking", "socks"] }
 rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "logging", "std", "tls12"] }
-# Same verifier reqwest builds internally for its rustls backend; taken as a
-# direct dependency so the platform root store is loaded once per process
-# instead of once per client build.
-rustls-platform-verifier = { version = "0.7", default-features = false }
+async-trait = { workspace = true }
+scryer-media-auth = { workspace = true }
 tokio = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
 metrics = { workspace = true }
 chrono = { workspace = true }
 governor = { workspace = true }
+# Response bodies decode through the workspace codec: sonic-rs for JSON.
+scryer-codec = { path = "../scryer-codec" }
+serde = { workspace = true }
+
+# Same verifier reqwest builds internally for its rustls backend; taken as a
+# direct dependency so the platform root store is loaded once per process
+# instead of once per client build. Android reads its roots as certificates
+# instead: its verifier needs the Java runtime.
+[target.'cfg(not(target_os = "android"))'.dependencies]
+rustls-platform-verifier = { version = "0.7", default-features = false }
 
 [dev-dependencies]
+wiremock = { workspace = true }
 tokio = { workspace = true, features = ["test-util"] }
 # Thread-local recorder for asserting emitted metric names, labels and values
 # without installing a global recorder.

@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import en from "../i18n/locales/en.ts";
 import {
+  SERVICE_LOG_LEVELS,
+  SERVICE_LOG_LEVEL_LABEL_KEYS,
   parseServiceLogLine,
   prettyServiceLogLine,
+  serviceLogLevel,
 } from "./service-log-lines.ts";
 
 test("parses and humanizes a contextual JSON service log", () => {
@@ -33,4 +37,20 @@ test("falls back when a line is not the Scryer JSON envelope", () => {
     null,
   );
   assert.equal(parseServiceLogLine('{"level":"INFO"}'), null);
+});
+
+test("every log level converts from any case and has a label", () => {
+  const translations = en as Record<string, string>;
+  for (const level of SERVICE_LOG_LEVELS) {
+    assert.equal(serviceLogLevel(level), level);
+    assert.equal(serviceLogLevel(level.toUpperCase()), level);
+    assert.ok(translations[SERVICE_LOG_LEVEL_LABEL_KEYS[level]], level);
+  }
+  assert.equal(serviceLogLevel("WARNING"), "warn");
+});
+
+test("a level the page does not know converts to null", () => {
+  for (const value of ["fatal", "all", "", null, undefined]) {
+    assert.equal(serviceLogLevel(value), null);
+  }
 });

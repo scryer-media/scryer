@@ -31,9 +31,11 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
+use scryer_application::reason_codes::CarriedReason;
 use scryer_application::{
-    AppError, AppResult, ClientJobLocator, DownloadClient, DownloadClientAddRequest,
-    DownloadClientObservation, DownloadGrabResult, ResolvedDownloadArtifact, torbox_refusal,
+    AppError, AppResult, ArtifactBytes, ClientJobLocator, DownloadClient, DownloadClientAddRequest,
+    DownloadClientObservation, DownloadGrabResult, ResolvedDownloadArtifact,
+    torbox_refusal::TorboxRefusal,
 };
 use scryer_domain::{
     ClientJobProtocol, CompletedDownload, DownloadClientConfig, DownloadQueueItem,
@@ -63,6 +65,7 @@ use crate::downloads::clients::http::owned::{
 use crate::downloads::clients::{
     MAX_NZB_BYTES, parse_download_client_config_json, read_config_bool, read_config_string,
 };
+use crate::error_reasons::HttpDownloadReason;
 
 pub(crate) const CLIENT_TYPE: &str = "torbox";
 
@@ -110,7 +113,7 @@ impl TorboxSettings {
         let token =
             read_config_string(&config, &["api_key", "apiKey", "apikey"]).ok_or_else(|| {
                 AppError::validation_refused(
-                    torbox_refusal::TOKEN_REQUIRED,
+                    TorboxRefusal::TokenRequired,
                     "the TorBox client needs a TorBox API token",
                 )
             })?;
@@ -1099,7 +1102,7 @@ impl TorboxRuntime {
                                 abandoned.push(record.id.clone());
                             } else {
                                 record.fail(
-                                    torbox_refusal::ITEM_MISSING,
+                                    TorboxRefusal::ItemMissing,
                                     "TorBox shows no item for this download; its create may not have arrived".into(),
                                     now,
                                 );
@@ -1116,7 +1119,7 @@ impl TorboxRuntime {
                         };
                         let Some(item) = item else {
                             record.fail(
-                                torbox_refusal::ITEM_MISSING,
+                                TorboxRefusal::ItemMissing,
                                 format!("TorBox no longer holds item {torbox_id}"),
                                 now,
                             );
@@ -1128,7 +1131,7 @@ impl TorboxRuntime {
                         changed |= learn_privacy(record, &snapshot);
                         if snapshot.state == TorboxRemoteState::Failed && !snapshot.downloaded {
                             record.fail(
-                                torbox_refusal::REMOTE_FAILED,
+                                TorboxRefusal::RemoteFailed,
                                 format!(
                                     "TorBox reports the download as {}",
                                     snapshot.raw_state.as_deref().unwrap_or("failed")
@@ -1249,7 +1252,7 @@ impl TorboxRuntime {
             .remove(record_id);
         self.fail_record(
             record_id,
-            crate::error_reasons::ACQUISITION_DOWNLOAD_DIRECTORY_NOT_WRITABLE,
+            HttpDownloadReason::DirectoryNotWritable.into(),
             format!(
                 "the files could not be fetched into the download directory after {MAX_FETCH_START_ATTEMPTS} attempts: {error}"
             ),
@@ -1341,7 +1344,7 @@ impl TorboxRuntime {
         let files = match fetch::plan_fetch(record.kind, item) {
             Ok(files) => files,
             Err(FetchRefusal { reason, message }) => {
-                return self.fail_record(record_id, reason, message).await;
+                return self.fail_record(record_id, reason.into(), message).await;
             }
         };
         let job_folder = match record.job_folder.clone() {
@@ -1401,9 +1404,8 @@ impl TorboxRuntime {
                         return Ok(());
                     }
                     Err(error) => {
-                        let reason = error
-                            .reason()
-                            .unwrap_or(torbox_refusal::FILE_PATHS_UNUSABLE);
+                        let reason = CarriedReason::of(&error)
+                            .unwrap_or(TorboxRefusal::FilePathsUnusable.into());
                         return self.fail_record(record_id, reason, error.to_string()).await;
                     }
                 }
@@ -1510,11 +1512,11 @@ impl TorboxRuntime {
         Ok(true)
     }
 
-    async fn fail_record(&self, id: &str, reason: &'static str, message: String) -> AppResult<()> {
+    async fn fail_record(&self, id: &str, reason: CarriedReason, message: String) -> AppResult<()> {
         warn!(
             client_id = self.client_id.as_str(),
             item_id = id,
-            reason,
+            reason = reason.code(),
             "TorBox download failed: {message}"
         );
         let now = Utc::now();
@@ -1537,7 +1539,11 @@ pub(crate) fn prune_finished_records(records: &mut Vec<TorboxJobRecord>) {
     let holds_nothing = |record: &TorboxJobRecord| {
         record.phase == TorboxJobPhase::Failed
             && (record.torbox_id.is_none()
-                || record.error_reason.as_deref() == Some(torbox_refusal::ITEM_MISSING))
+                || record
+                    .error_reason
+                    .as_deref()
+                    .and_then(TorboxRefusal::parse)
+                    == Some(TorboxRefusal::ItemMissing))
     };
     let finished = records
         .iter()
@@ -1695,10 +1701,28 @@ pub(crate) fn engine_refusal_is_transient(error: &AppError) -> bool {
     }
     match error.reason() {
         None => true,
-        Some(reason) => {
-            reason == crate::error_reasons::ACQUISITION_DOWNLOAD_DIRECTORY_UNREACHABLE
-                || reason == crate::error_reasons::ACQUISITION_DOWNLOAD_DIRECTORY_NOT_DIRECTORY
-        }
+        Some(reason) => match HttpDownloadReason::parse(reason) {
+            Some(
+                HttpDownloadReason::DirectoryUnreachable
+                | HttpDownloadReason::DirectoryNotDirectory,
+            ) => true,
+            Some(
+                HttpDownloadReason::BandwidthLimitNegative
+                | HttpDownloadReason::SettingOutOfRange
+                | HttpDownloadReason::AlreadySubmitted
+                | HttpDownloadReason::DirectoryNotWritable
+                | HttpDownloadReason::NotPausable
+                | HttpDownloadReason::NotResumable
+                | HttpDownloadReason::DirectoryRequired
+                | HttpDownloadReason::DownloadNotFound
+                | HttpDownloadReason::DirectoryNotAbsolute
+                | HttpDownloadReason::QueueNotWritable
+                | HttpDownloadReason::QueueUnreadable
+                | HttpDownloadReason::OutputFilenameInvalid,
+            ) => false,
+            // A reason of another area.
+            None => false,
+        },
     }
 }
 
@@ -1724,7 +1748,7 @@ impl LinkSource for TorboxLinks {
         );
         let Some((kind, item_id, file_id)) = fetch::parse_link_key(request.key) else {
             return LinkOutcome::Refused {
-                reason: torbox_refusal::REMOTE_FAILED,
+                reason: TorboxRefusal::RemoteFailed.into(),
                 message: "the file's TorBox reference is unreadable".to_string(),
             };
         };
@@ -1736,7 +1760,7 @@ impl LinkSource for TorboxLinks {
             Ok(link) => match reqwest::Url::parse(link.expose()) {
                 Ok(url) => LinkOutcome::Ready(ResolvedLink::new(url)),
                 Err(_) => LinkOutcome::Refused {
-                    reason: torbox_refusal::REMOTE_FAILED,
+                    reason: TorboxRefusal::RemoteFailed.into(),
                     message: "TorBox answered with an unusable download link".to_string(),
                 },
             },
@@ -1763,7 +1787,7 @@ fn link_outcome_for(error: TorboxError) -> LinkOutcome {
             message,
         },
         other => LinkOutcome::Refused {
-            reason: other.reason().unwrap_or(torbox_refusal::REMOTE_FAILED),
+            reason: CarriedReason::of(&other).unwrap_or(TorboxRefusal::RemoteFailed.into()),
             message,
         },
     }
@@ -2263,7 +2287,7 @@ fn held_ids(state: &RuntimeState, kind: TorboxItemKind, except: Option<&str>) ->
 
 fn account_too_large_refusal() -> AppError {
     AppError::validation_refused(
-        torbox_refusal::ACCOUNT_TOO_LARGE,
+        TorboxRefusal::AccountTooLarge,
         format!(
             "the TorBox account holds more than {} items of this kind, more than Scryer reads to check a new download against; remove some items in TorBox",
             MAX_LIST_PAGES * LIST_PAGE_SIZE as usize
@@ -2273,14 +2297,14 @@ fn account_too_large_refusal() -> AppError {
 
 fn duplicate_item_refusal() -> AppError {
     AppError::validation_refused(
-        torbox_refusal::DUPLICATE_ITEM,
+        TorboxRefusal::DuplicateItem,
         "TorBox already holds this download outside this grab; Scryer leaves that item alone",
     )
 }
 
 fn removed_while_sending() -> AppError {
     AppError::not_found_reason(
-        torbox_refusal::JOB_NOT_FOUND,
+        TorboxRefusal::JobNotFound,
         "the download was removed while TorBox was accepting it",
     )
 }
@@ -2292,7 +2316,7 @@ enum SubmissionSource {
         info_hash: Option<String>,
     },
     Usenet {
-        bytes: Vec<u8>,
+        bytes: ArtifactBytes,
         file_name: String,
     },
 }
@@ -2374,7 +2398,7 @@ async fn submission_source(request: &DownloadClientAddRequest) -> AppResult<Subm
                     crate::downloads::clients::router::read_staged_nzb_bytes(staged).await?;
                 check_nzb_size(&bytes)?;
                 return Ok(SubmissionSource::Usenet {
-                    bytes,
+                    bytes: bytes.into(),
                     file_name: nzb_file_name(None),
                 });
             }
@@ -2393,7 +2417,7 @@ async fn submission_source(request: &DownloadClientAddRequest) -> AppResult<Subm
                 });
             }
             Err(AppError::validation_refused(
-                torbox_refusal::SOURCE_MISSING,
+                TorboxRefusal::SourceMissing,
                 "the TorBox client needs a magnet, a torrent file or an NZB; none was resolved",
             ))
         }
@@ -2403,13 +2427,13 @@ async fn submission_source(request: &DownloadClientAddRequest) -> AppResult<Subm
 fn check_nzb_size(bytes: &[u8]) -> AppResult<()> {
     if bytes.is_empty() {
         return Err(AppError::validation_refused(
-            torbox_refusal::INVALID_NZB,
+            TorboxRefusal::InvalidNzb,
             "the NZB is empty",
         ));
     }
     if bytes.len() as u64 > MAX_NZB_BYTES {
         return Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_NZB_ARTIFACT_TOO_LARGE,
+            crate::error_reasons::NzbReason::ArtifactTooLarge,
             format!("the NZB is larger than {MAX_NZB_BYTES} bytes"),
         ));
     }
@@ -2598,7 +2622,7 @@ fn remote_queue_item(
     } else if stalled {
         (
             Some("TorBox has no peers or sources to download this from".to_string()),
-            Some(torbox_refusal::STALLED.to_string()),
+            Some(TorboxRefusal::Stalled.code().to_string()),
         )
     } else {
         (None, None)
@@ -2608,6 +2632,7 @@ fn remote_queue_item(
         .map(|progress| (progress * 100.0).floor().clamp(0.0, 99.0) as u8)
         .unwrap_or(0);
     DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: Some(job_protocol(record.kind)),
@@ -2628,6 +2653,11 @@ fn remote_queue_item(
         import_transfer_started_at: None,
         import_transfer_updated_at: None,
         size_bytes: snapshot.and_then(|snapshot| snapshot.size),
+        downloaded_bytes: snapshot
+            .filter(|snapshot| snapshot.state == TorboxRemoteState::Downloading)
+            .and_then(|snapshot| Some(snapshot.progress? * snapshot.size? as f64))
+            .filter(|bytes| *bytes >= 0.0)
+            .map(|bytes| bytes as i64),
         remaining_seconds: snapshot
             .and_then(|snapshot| snapshot.eta)
             .filter(|eta| *eta > 0),
@@ -2658,6 +2688,7 @@ fn remote_queue_item(
         tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
+        attention_source_fault: None,
     }
 }
 
@@ -2715,7 +2746,7 @@ fn seeding_snapshot(
 }
 
 fn is_engine_not_found(error: &AppError) -> bool {
-    error.reason() == Some(crate::error_reasons::ACQUISITION_HTTP_DOWNLOAD_NOT_FOUND)
+    HttpDownloadReason::of(error) == Some(HttpDownloadReason::DownloadNotFound)
 }
 
 #[async_trait]
@@ -2829,7 +2860,7 @@ impl DownloadClient for TorboxDownloadClient {
         let record = self.known_record(id).await?;
         let unsupported = || {
             AppError::validation_refused(
-                torbox_refusal::ACTION_UNSUPPORTED,
+                TorboxRefusal::ActionUnsupported,
                 "TorBox cannot pause this download at this stage",
             )
         };
@@ -2843,8 +2874,7 @@ impl DownloadClient for TorboxDownloadClient {
             // has nothing left to pause.
             (TorboxJobPhase::Fetching, Some(engine_id), _) => {
                 self.runtime.engine.pause(engine_id).await.map_err(|error| {
-                    if error.reason()
-                        == Some(crate::error_reasons::ACQUISITION_DOWNLOAD_NOT_PAUSABLE)
+                    if HttpDownloadReason::of(&error) == Some(HttpDownloadReason::NotPausable)
                         || is_engine_not_found(&error)
                     {
                         unsupported()
@@ -2883,7 +2913,7 @@ impl DownloadClient for TorboxDownloadClient {
                 .await
                 .map_err(TorboxError::into_app_error),
             _ => Err(AppError::validation_refused(
-                torbox_refusal::ACTION_UNSUPPORTED,
+                TorboxRefusal::ActionUnsupported,
                 "TorBox cannot resume this download at this stage",
             )),
         }
@@ -2966,7 +2996,7 @@ impl TorboxDownloadClient {
         self.runtime.ensure_loaded().await?;
         self.runtime.record(id).await.ok_or_else(|| {
             AppError::not_found_reason(
-                torbox_refusal::JOB_NOT_FOUND,
+                TorboxRefusal::JobNotFound,
                 format!("the TorBox client has no download {id}"),
             )
         })

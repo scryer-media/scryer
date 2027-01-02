@@ -30,7 +30,7 @@ impl LibraryRenamer for MovingRenamer {
                 final_path: Some(target),
                 write_action: item.write_action.clone(),
                 status: RenameApplyStatus::Applied,
-                reason_code: "renamed".into(),
+                reason_code: crate::StoredRenameReason::parse("renamed"),
                 error_message: None,
             });
         }
@@ -133,7 +133,7 @@ async fn rename_fixture() -> RenameFixture {
             proposed_path: Some(new_file.to_string_lossy().into_owned()),
             normalized_filename: None,
             collision: false,
-            reason_code: "rename".into(),
+            reason_code: crate::StoredRenameReason::parse("rename"),
             write_action: RenameWriteAction::Move,
             source_size_bytes: None,
             source_mtime_unix_ms: None,
@@ -141,7 +141,8 @@ async fn rename_fixture() -> RenameFixture {
             episode_collision: None,
             moves_after: None,
         }],
-    );
+    )
+    .expect("plan builds");
     plan.title_folders = vec![RenamePlanTitleFolder {
         title_id: title_id.clone(),
         folder_path: new_folder.to_string_lossy().into_owned(),
@@ -174,7 +175,7 @@ impl RenameFixture {
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "3", tokio::test)]
 async fn a_rename_whose_folder_record_is_refused_keeps_the_previous_folder() {
     let fixture = rename_fixture().await;
     // The file moves; the folder record is then lost to a concurrent change.
@@ -191,7 +192,7 @@ async fn a_rename_whose_folder_record_is_refused_keeps_the_previous_folder() {
     assert_eq!(result.failed, 1, "{:?}", result.items);
     assert_eq!(
         result.items[0].reason_code,
-        crate::library::rename::RENAME_FOLDER_RECORD_FAILED
+        crate::RenameReason::FolderRecordFailed.into()
     );
     assert_eq!(
         std::fs::read(&fixture.new_file).unwrap(),
@@ -207,7 +208,7 @@ async fn a_rename_whose_folder_record_is_refused_keeps_the_previous_folder() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "3", tokio::test)]
 async fn a_rename_into_a_folder_the_title_cannot_own_moves_nothing() {
     let fixture = rename_fixture().await;
     fixture
@@ -222,7 +223,10 @@ async fn a_rename_into_a_folder_the_title_cannot_own_moves_nothing() {
 
     assert_eq!(
         error.validation_reason(),
-        Some(crate::error_reasons::folder_ownership::FOLDER_ALREADY_OWNED_TITLE)
+        Some(
+            crate::error_reasons::folder_ownership::FolderOwnershipReason::FolderAlreadyOwnedTitle
+                .code()
+        )
     );
     assert_eq!(
         std::fs::read(&fixture.old_file).unwrap(),
@@ -319,7 +323,7 @@ async fn apply_three_file_rename(
             proposed_path: Some(new_file.to_string_lossy().into_owned()),
             normalized_filename: None,
             collision: false,
-            reason_code: "rename".into(),
+            reason_code: crate::StoredRenameReason::parse("rename"),
             write_action: RenameWriteAction::Move,
             source_size_bytes: None,
             source_mtime_unix_ms: None,
@@ -335,7 +339,8 @@ async fn apply_three_file_rename(
         RenameCollisionPolicy::Skip,
         RenameMissingMetadataPolicy::FallbackTitle,
         items,
-    );
+    )
+    .expect("plan builds");
     plan.title_folders = vec![RenamePlanTitleFolder {
         title_id: title_id.clone(),
         folder_path: new_folder.to_string_lossy().into_owned(),
@@ -390,7 +395,7 @@ async fn apply_three_file_rename(
 /// Recording a rename's new file paths in one grouped write leaves the same
 /// results and catalog as writing each path in turn, which is what a refused
 /// grouped write falls back to.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "3", tokio::test)]
 async fn a_grouped_path_write_records_the_same_rename_as_one_write_per_file() {
     let grouped = apply_three_file_rename(false).await;
     let replayed = apply_three_file_rename(true).await;

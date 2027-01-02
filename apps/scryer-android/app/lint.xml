@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  compileSdk and targetSdk are fixed at 36 and the only ABI is arm64-v8a.
+  These checks report exactly those choices; they stay in the report as
+  information instead of failing the build.
+-->
+<lint>
+    <issue id="OldTargetApi" severity="informational" />
+    <issue id="GradleDependency" severity="informational" />
+    <issue id="ChromeOsAbiSupport" severity="informational" />
+</lint>

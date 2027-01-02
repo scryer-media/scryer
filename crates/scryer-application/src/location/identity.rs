@@ -388,9 +388,9 @@ impl DestinationIdentityOutcome {
 
     /// The machine-readable blocked reason for an outcome that blocks the start,
     /// reusing [`reason_codes`] rather than a parallel vocabulary (FR-016).
-    pub fn reason_code(&self) -> Option<&'static str> {
+    pub fn reason_code(&self) -> Option<reason_codes::TitleLocationReason> {
         self.needs_resolution()
-            .then_some(reason_codes::AMBIGUOUS_DESTINATION_IDENTITY)
+            .then_some(reason_codes::TitleLocationReason::AmbiguousDestinationIdentity)
     }
 
     /// The prose shown beside the resolution control, naming every candidate.
@@ -610,7 +610,7 @@ fn normalize_title_name(name: &str) -> String {
         .to_lowercase()
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
 
@@ -773,7 +773,7 @@ mod tests {
         );
         assert_eq!(
             outcome.reason_code(),
-            Some(reason_codes::AMBIGUOUS_DESTINATION_IDENTITY)
+            Some(reason_codes::TitleLocationReason::AmbiguousDestinationIdentity)
         );
         let reason = outcome.blocked_reason("The Gift").expect("blocked reason");
         assert!(reason.contains("The Gift"), "names the source: {reason}");

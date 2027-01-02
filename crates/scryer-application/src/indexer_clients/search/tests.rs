@@ -189,8 +189,9 @@ fn category_intersection_never_broadens_empty_or_custom_grants() {
     assert_eq!(
         normalize_categories(&categories(&["software"]))
             .unwrap_err()
-            .reason(),
-        Some(reasons::CATEGORY_INVALID)
+            .reason()
+            .and_then(crate::IndexerClientReason::parse),
+        Some(crate::IndexerClientReason::CategoryInvalid)
     );
 }
 
@@ -289,6 +290,8 @@ async fn client_search_uses_shared_raw_dispatch_and_rechecks_grants_before_deliv
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             disabled_until: None,
             is_enabled: true,
             enable_interactive_search: true,
@@ -418,7 +421,13 @@ async fn client_search_uses_shared_raw_dispatch_and_rechecks_grants_before_deliv
             .unwrap()
             .unwrap();
         if grants_change_during_read {
-            assert_eq!(response.unwrap_err().reason(), Some(reasons::KEY_INVALID));
+            assert_eq!(
+                response
+                    .unwrap_err()
+                    .reason()
+                    .and_then(crate::IndexerClientReason::parse),
+                Some(crate::IndexerClientReason::KeyInvalid)
+            );
         } else {
             assert!(response.unwrap().exhausted);
             let mut next = next_request;

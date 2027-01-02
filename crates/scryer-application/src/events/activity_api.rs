@@ -18,6 +18,20 @@ use scryer_domain::{
 };
 use std::collections::{HashMap, HashSet};
 
+crate::reason_codes! {
+    /// Every reason an activity or history refusal can name.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum EventReason {
+        /// You do not have access to this library.
+        LibraryAccessDenied => "EVENTS_LIBRARY_ACCESS_DENIED",
+        /// No active plugin install progress for was not found.
+        ActivePluginInstallProgressNotFound => "EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND",
+        /// Episode was not found.
+        EpisodeNotFound => "EVENTS_EPISODE_NOT_FOUND",
+    }
+}
+
 /// Shortest trailing window the dashboard activity aggregate will honour.
 pub const DASHBOARD_ACTIVITY_MIN_WINDOW_HOURS: i64 = 1;
 /// Longest trailing window the dashboard activity aggregate will honour. The
@@ -62,7 +76,8 @@ async fn load_library_scan_visibility(
     actor: &User,
 ) -> AppResult<HashMap<MediaFacet, HashSet<String>>> {
     let mut visibility = HashMap::new();
-    for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
+    for definition in crate::facet_definitions() {
+        let facet = definition.facet.clone();
         let library_ids = app
             .authorized_library_ids(actor, Some(facet.clone()), LibraryPermission::View)
             .await?;
@@ -257,7 +272,7 @@ async fn require_actor_view_library(app: &AppUseCase, actor: &User) -> AppResult
         Ok(())
     } else {
         Err(AppError::unauthorized_reason(
-            crate::error_reasons::events::LIBRARY_ACCESS_DENIED,
+            crate::EventReason::LibraryAccessDenied,
             "You do not have access to this library".to_string(),
         ))
     }
@@ -275,7 +290,7 @@ async fn require_actor_activity_feed(app: &AppUseCase, actor: &User) -> AppResul
         Ok(())
     } else {
         Err(AppError::unauthorized_reason(
-            crate::error_reasons::events::LIBRARY_ACCESS_DENIED,
+            crate::EventReason::LibraryAccessDenied,
             "You do not have access to this library".to_string(),
         ))
     }
@@ -1017,7 +1032,7 @@ fn media_request_title_history_records(
     if matching.peek().is_none() {
         return Vec::new();
     }
-    let data_json = serde_json::to_string(&event.payload).ok();
+    let data_json = scryer_codec::json::to_string(&event.payload).ok();
 
     matching
         .map(|title| TitleHistoryRecord {
@@ -1047,6 +1062,7 @@ fn media_request_title_history_records(
             skip_reason: None,
             retry_requires_password: false,
             failure_reason_code: None,
+            import_source_fault: None,
             failure_reason: None,
             blocklist_reason: None,
             source_path: None,
@@ -1624,7 +1640,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", input.title_id),
                 )
             })?;
@@ -1675,7 +1691,7 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                        crate::CatalogReason::TitleNotFound,
                         format!("title {title_id}"),
                     )
                 })?;
@@ -2188,7 +2204,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::events::ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND,
+                    crate::EventReason::ActivePluginInstallProgressNotFound,
                     format!("no active plugin install progress for '{plugin_id}'"),
                 )
             })
@@ -2598,7 +2614,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", title_id),
                 )
             })?;
@@ -2644,7 +2660,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::events::EPISODE_NOT_FOUND,
+                    crate::EventReason::EpisodeNotFound,
                     format!("episode {}", episode_id),
                 )
             })?;
@@ -2656,7 +2672,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", episode.title_id),
                 )
             })?;
@@ -2666,7 +2682,7 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod title_history_request_filter_tests {
     use super::*;
 

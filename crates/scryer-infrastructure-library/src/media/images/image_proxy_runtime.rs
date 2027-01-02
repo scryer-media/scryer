@@ -24,6 +24,7 @@ use tokio::sync::{Mutex, Notify, OnceCell, OwnedRwLockReadGuard, RwLock};
 
 use super::MAX_SOURCE_BYTES;
 use super::image_proxy_store::approved_upstream_url;
+use crate::error_reasons::ImageDecodeReason;
 
 const DEFAULT_CACHE_BYTES: u64 = 256 * 1024 * 1024;
 const FRESH_DAYS: i64 = 7;
@@ -69,8 +70,9 @@ enum CacheFreshness {
 }
 
 /// A fetch's outcome, shared with every request that joined it; the error
-/// keeps its variant and reason for each of them.
-type SharedFetchResult = AppResult<Option<ImageProxyBlob>>;
+/// keeps its variant and reason for each of them. It holds no image: a
+/// fetch fills the cache, and later requests are answered from there.
+type SharedFetchResult = AppResult<()>;
 type InflightFetch = OnceCell<SharedFetchResult>;
 
 #[derive(Clone)]
@@ -257,7 +259,8 @@ impl ImageProxyRuntime {
         Some(ImageProxyAnswer::Upstream(upstream_url))
     }
 
-    /// The held image, fetching it first on a miss.
+    /// The held image; a miss runs the fetch that fills the cache, and
+    /// answers nothing.
     #[cfg(test)]
     pub async fn resolve(self: &Arc<Self>, token: &str, variant: &str) -> Option<ImageProxyBlob> {
         let source = match self.lookup(token, variant).await? {
@@ -265,7 +268,7 @@ impl ImageProxyRuntime {
             ImageProxyLookup::Missing(source) => source,
         };
         match self.fetch_singleflight(&source, token, variant).await {
-            Ok(blob) => blob,
+            Ok(()) => None,
             Err(error) => {
                 tracing::debug!(error = %error, token, "image proxy fetch failed");
                 None
@@ -459,15 +462,15 @@ impl ImageProxyRuntime {
         source: &ImageProxySourceRecord,
         token: &str,
         variant: &str,
-    ) -> AppResult<Option<ImageProxyBlob>> {
+    ) -> AppResult<()> {
         let lifecycle_guard = self.cache_lifecycle.clone().read_owned().await;
         let fetch = self.inflight_fetch(format!("{token}:{variant}")).await;
         let result = fetch
             .get_or_init(move || async move {
-                if let Some((entry, bytes, freshness)) = self.read_cached(token, variant).await
+                if let Some((_, _, freshness)) = self.read_cached(token, variant).await
                     && freshness != CacheFreshness::Expired
                 {
-                    return Ok(Some(cached_blob(&entry, bytes)));
+                    return Ok(());
                 }
                 let existing = self
                     .repository
@@ -499,13 +502,13 @@ impl ImageProxyRuntime {
                     .as_ref()
                     .is_some_and(|entry| entry.fetched_at > observed_fetched_at)
                 {
-                    return Ok(None);
+                    return Ok(());
                 }
                 self.fetch_and_cache(source, token, variant, existing, lifecycle_guard)
                     .await
             })
             .await;
-        result.clone().map(|_| ())
+        result.clone()
     }
 
     /// Claims the fetch slot for `key` for a stale refresh, or returns `None`
@@ -541,19 +544,19 @@ impl ImageProxyRuntime {
         variant: &str,
         existing: Option<ImageProxyCacheEntryRecord>,
         lifecycle_guard: OwnedRwLockReadGuard<()>,
-    ) -> AppResult<Option<ImageProxyBlob>> {
+    ) -> AppResult<()> {
         let Some(source_url) = source.upstream_url.as_deref() else {
-            return Ok(None);
+            return Ok(());
         };
         let upstream_url = image_upstream_variant_url(source_url, source.image_kind, variant)
             .and_then(|url| approved_upstream_url(&url))
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::MEDIA_IMAGE_PROXY_SOURCE_UNAPPROVED,
+                    crate::error_reasons::ImageProxyReason::SourceUnapproved,
                     "unapproved image proxy source".to_string(),
                 )
             })?;
-        let mut response = self
+        let response = self
             .outbound_http
             .send(image_fetch_policy(), || {
                 let mut request = self
@@ -576,14 +579,15 @@ impl ImageProxyRuntime {
 
         if response.status() == reqwest::StatusCode::NOT_MODIFIED {
             let Some(mut entry) = existing else {
-                return Ok(None);
+                return Ok(());
             };
+            // A copy that cannot be read is not marked fresh.
             let read = self.read_cache_file(&entry).await;
-            let bytes = read.map_err(cache_failure("read image cache"))?;
+            read.map_err(cache_failure("read image cache"))?;
             entry.fetched_at = Utc::now();
             entry.last_accessed_at = entry.fetched_at;
-            self.update_cache_metadata_in_background(entry.clone(), lifecycle_guard);
-            return Ok(Some(cached_blob(&entry, bytes)));
+            self.update_cache_metadata_in_background(entry, lifecycle_guard);
+            return Ok(());
         }
         if let Some(gone) = super::image_source_gone(response.status()) {
             self.report_gone(source, &upstream_url);
@@ -603,7 +607,7 @@ impl ImageProxyRuntime {
             && length > MAX_SOURCE_BYTES
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::MEDIA_IMAGE_PROXY_RESPONSE_TOO_LARGE,
+                crate::error_reasons::ImageProxyReason::ResponseTooLarge,
                 "image proxy response is too large".to_string(),
             ));
         }
@@ -614,7 +618,7 @@ impl ImageProxyRuntime {
             .and_then(approved_content_type)
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::MEDIA_IMAGE_PROXY_CONTENT_TYPE_UNSUPPORTED,
+                    crate::error_reasons::ImageProxyReason::ContentTypeUnsupported,
                     "unsupported image proxy content type".to_string(),
                 )
             })?;
@@ -628,26 +632,22 @@ impl ImageProxyRuntime {
             .get(LAST_MODIFIED)
             .and_then(|value| value.to_str().ok())
             .map(str::to_string);
-        let mut bytes = Vec::with_capacity(
-            response
-                .content_length()
-                .unwrap_or_default()
-                .min(MAX_SOURCE_BYTES as u64) as usize,
-        );
-        while let Some(chunk) = response.chunk().await.map_err(|error| {
-            AppError::Repository(format!("failed to read image proxy response: {error}"))
-        })? {
-            if bytes.len().saturating_add(chunk.len()) > MAX_SOURCE_BYTES {
-                return Err(AppError::validation_refused(
-                    crate::error_reasons::MEDIA_IMAGE_PROXY_RESPONSE_TOO_LARGE,
-                    "image proxy response is too large".to_string(),
-                ));
-            }
-            bytes.extend_from_slice(&chunk);
-        }
+        let bytes = scryer_outbound_http::read_body_bounded(response, MAX_SOURCE_BYTES)
+            .await
+            .map_err(|error| match error {
+                scryer_outbound_http::BoundedBodyError::TooLarge { .. } => {
+                    AppError::validation_refused(
+                        crate::error_reasons::ImageProxyReason::ResponseTooLarge,
+                        "image proxy response is too large".to_string(),
+                    )
+                }
+                scryer_outbound_http::BoundedBodyError::Read(error) => {
+                    AppError::Repository(format!("failed to read image proxy response: {error}"))
+                }
+            })?;
         if !valid_raster_bytes(content_type, &bytes) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH,
+                crate::error_reasons::ImageProxyReason::ContentTypeMismatch,
                 "image proxy response bytes do not match its image content type".to_string(),
             ));
         }
@@ -667,16 +667,12 @@ impl ImageProxyRuntime {
             self.persist_cache_entry_in_background(
                 token.to_string(),
                 variant.to_string(),
-                bytes.clone(),
+                bytes,
                 entry,
                 lifecycle_guard,
             );
         }
-        Ok(Some(ImageProxyBlob {
-            content_type,
-            etag: content_etag(&bytes),
-            bytes,
-        }))
+        Ok(())
     }
 
     fn flush_source_touches_in_background(self: &Arc<Self>, token: String) {
@@ -759,7 +755,7 @@ impl ImageProxyRuntime {
         let runtime = Arc::clone(self);
         tokio::spawn(async move {
             let _lifecycle_guard = lifecycle_guard;
-            if let Err(error) = runtime.persist_cache_entry(&entry, &bytes).await {
+            if let Err(error) = runtime.persist_cache_entry(&entry, bytes).await {
                 tracing::warn!(
                     error = %error,
                     token,
@@ -775,7 +771,7 @@ impl ImageProxyRuntime {
     async fn persist_cache_entry(
         &self,
         entry: &ImageProxyCacheEntryRecord,
-        bytes: &[u8],
+        bytes: Vec<u8>,
     ) -> AppResult<()> {
         let _publication = self.cache_publication.write().await;
         self.write_cache_file_at(&self.entry_cache_path(entry), bytes)
@@ -814,17 +810,17 @@ impl ImageProxyRuntime {
 
     #[cfg(test)]
     async fn write_cache_file(&self, token: &str, variant: &str, bytes: &[u8]) -> AppResult<()> {
-        self.write_cache_file_at(&self.cache_path(token, variant), bytes)
+        self.write_cache_file_at(&self.cache_path(token, variant), bytes.to_vec())
             .await
     }
 
-    async fn write_cache_file_at(&self, path: &Path, bytes: &[u8]) -> AppResult<()> {
+    async fn write_cache_file_at(&self, path: &Path, bytes: Vec<u8>) -> AppResult<()> {
         self.conversions.invalidate(Some(path));
         self.create_cache_dir().await?;
         // A staging file a crash leaves behind is a file no row names, which
         // the next reconcile removes.
         Disk::process()
-            .write_atomic(path, bytes.to_vec(), Replace::Allowed, Access::Default)
+            .write_atomic(path, bytes, Replace::Allowed, Access::Default)
             .await
             .map(drop)
             .map_err(cache_failure("write image cache"))
@@ -1119,7 +1115,7 @@ impl ImageProxyCacheControl for ImageProxyRuntime {
             }
             if entry.byte_size <= 0 || entry.byte_size as u64 > MAX_SOURCE_BYTES as u64 {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::MEDIA_CACHED_JPEG_TOO_LARGE,
+                    crate::error_reasons::CachedImageReason::JpegTooLarge,
                     "cached JPEG exceeds source size limit",
                 ));
             }
@@ -1128,7 +1124,7 @@ impl ImageProxyCacheControl for ImageProxyRuntime {
             };
             let Some(width) = conversion_width(source.image_kind, &entry.variant) else {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::MEDIA_CACHED_JPEG_KIND_UNSUPPORTED,
+                    crate::error_reasons::CachedImageReason::JpegKindUnsupported,
                     "unsupported cached JPEG kind",
                 ));
             };
@@ -1151,15 +1147,26 @@ impl ImageProxyCacheControl for ImageProxyRuntime {
             Err(error) => {
                 // A JPEG cut short is dropped, so the next request for it
                 // downloads it again; any other refusal leaves it cached.
-                if error.validation_reason() == Some(crate::error_reasons::MEDIA_IMAGE_TRUNCATED) {
-                    self.drop_truncated_jpeg(&entry, &conversion).await?;
+                match error.validation_reason().and_then(ImageDecodeReason::parse) {
+                    Some(ImageDecodeReason::Truncated) => {
+                        self.drop_truncated_jpeg(&entry, &conversion).await?;
+                    }
+                    Some(
+                        ImageDecodeReason::DecodeFailed
+                        | ImageDecodeReason::FormatDetectionFailed
+                        | ImageDecodeReason::DimensionsEmpty
+                        | ImageDecodeReason::DimensionsTooLarge
+                        | ImageDecodeReason::JpegSamplingUnsupported
+                        | ImageDecodeReason::FormatUnsupported,
+                    )
+                    | None => {}
                 }
                 return Err(error);
             }
         };
         if !valid_raster_bytes(ImageFormat::Webp, &encoded) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::MEDIA_CACHED_WEBP_INVALID,
+                crate::error_reasons::CachedImageReason::WebpInvalid,
                 "cached JPEG encoder returned invalid WebP",
             ));
         }
@@ -1179,15 +1186,16 @@ impl ImageProxyCacheControl for ImageProxyRuntime {
         }
         let legacy = self.cache_path(&entry.token, &entry.variant);
         current.content_type = ImageFormat::Webp;
-        current.byte_size = encoded.len() as i64;
-        self.write_cache_file_at(&self.entry_cache_path(&current), &encoded)
+        let webp_bytes = encoded.len();
+        current.byte_size = webp_bytes as i64;
+        self.write_cache_file_at(&self.entry_cache_path(&current), encoded)
             .await?;
         self.repository
             .upsert_image_proxy_cache_entry(&current)
             .await?;
         self.remove_cache_file(&legacy).await?;
         self.enforce_budget().await?;
-        tracing::debug!(token = %entry.token, variant = %entry.variant, width, source_bytes = entry.byte_size, webp_bytes = encoded.len(), "optimized cached JPEG");
+        tracing::debug!(token = %entry.token, variant = %entry.variant, width, source_bytes = entry.byte_size, webp_bytes, "optimized cached JPEG");
         Ok(true)
     }
 
@@ -1659,11 +1667,11 @@ mod tests {
             }
             match bytes.as_slice() {
                 b"cut!" => Err(scryer_application::AppError::validation_refused(
-                    crate::error_reasons::MEDIA_IMAGE_TRUNCATED,
+                    crate::error_reasons::ImageDecodeReason::Truncated,
                     "JPEG data ends before the last pixel",
                 )),
                 b"bad!" => Err(scryer_application::AppError::validation_refused(
-                    crate::error_reasons::MEDIA_CACHED_JPEG_DECODE_FAILED,
+                    crate::error_reasons::CachedImageReason::JpegDecodeFailed,
                     "failed to decode cached JPEG",
                 )),
                 _ => Ok([&b"RIFF"[..], &20u32.to_le_bytes(), b"WEBP", &[0u8; 16]].concat()),
@@ -1751,7 +1759,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             refused.validation_reason(),
-            Some(crate::error_reasons::MEDIA_CACHED_JPEG_DECODE_FAILED)
+            Some(crate::error_reasons::CachedImageReason::JpegDecodeFailed.code())
         );
         assert!(cached(&repo).await);
         assert_eq!(tokio::fs::read(&path).await.unwrap(), b"bad!");
@@ -1779,7 +1787,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             refused.validation_reason(),
-            Some(crate::error_reasons::MEDIA_IMAGE_TRUNCATED)
+            Some(crate::error_reasons::ImageDecodeReason::Truncated.code())
         );
         assert!(!cached(&repo).await);
         assert_eq!(
@@ -1848,7 +1856,7 @@ mod tests {
         avif.byte_size = 3;
         repo.cache_entries.lock().unwrap()[0] = avif.clone();
         runtime
-            .write_cache_file_at(&runtime.entry_cache_path(&avif), b"old")
+            .write_cache_file_at(&runtime.entry_cache_path(&avif), b"old".to_vec())
             .await
             .unwrap();
         let guard = runtime.cache_lifecycle.clone().read_owned().await;
@@ -1969,7 +1977,10 @@ mod tests {
             let own = runtime.entry_cache_path(&entry);
             assert_ne!(legacy, own, "{case}");
             let path = if legacy_name { &legacy } else { &own };
-            runtime.write_cache_file_at(path, b"pixels").await.unwrap();
+            runtime
+                .write_cache_file_at(path, b"pixels".to_vec())
+                .await
+                .unwrap();
             for _ in 0..2 {
                 let blob = runtime.resolve(&entry.token, &entry.variant).await;
                 let blob = blob.unwrap_or_else(|| panic!("{case}"));
@@ -2008,13 +2019,16 @@ mod tests {
             let other_variant = runtime.cache_path(&row.token, "w70").with_extension("webp");
             let unrelated = [&other_token, &other_variant];
             for path in [&own_webp, &own_avif, &other_token, &other_variant] {
-                runtime.write_cache_file_at(path, b"older").await.unwrap();
+                runtime
+                    .write_cache_file_at(path, b"older".to_vec())
+                    .await
+                    .unwrap();
             }
 
             // A directory where the new file goes makes its write fail.
             let _ = tokio::fs::remove_file(&fresh).await;
             tokio::fs::create_dir(&fresh).await.unwrap();
-            let refused = runtime.persist_cache_entry(&row, b"fresh").await;
+            let refused = runtime.persist_cache_entry(&row, b"fresh".to_vec()).await;
             assert!(refused.is_err(), "{content_type:?}");
             for path in [&own_webp, &own_avif, &other_token, &other_variant] {
                 assert_eq!(
@@ -2031,7 +2045,10 @@ mod tests {
             );
             tokio::fs::remove_dir(&fresh).await.unwrap();
 
-            runtime.persist_cache_entry(&row, b"fresh").await.unwrap();
+            runtime
+                .persist_cache_entry(&row, b"fresh".to_vec())
+                .await
+                .unwrap();
             assert_eq!(tokio::fs::read(&fresh).await.unwrap(), b"fresh");
             for gone in [&own_webp, &own_avif] {
                 assert!(
@@ -3368,11 +3385,15 @@ mod tests {
             (ImageFormat::Jpeg, image::ImageFormat::Jpeg),
             (ImageFormat::Png, image::ImageFormat::Png),
         ] {
-            let mut encoded = std::io::Cursor::new(Vec::new());
-            image
-                .write_to(&mut encoded, format)
-                .expect("encode fixture image");
-            let mut bytes = encoded.into_inner();
+            let mut bytes = if format == image::ImageFormat::Jpeg {
+                crate::test_jpeg::of(&image)
+            } else {
+                let mut encoded = std::io::Cursor::new(Vec::new());
+                image
+                    .write_to(&mut encoded, format)
+                    .expect("encode fixture image");
+                encoded.into_inner()
+            };
             assert!(valid_raster_bytes(content_type, &bytes));
             bytes.extend_from_slice(b"\ntrailer");
             assert!(valid_raster_bytes(content_type, &bytes));

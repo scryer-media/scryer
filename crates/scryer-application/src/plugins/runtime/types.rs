@@ -40,13 +40,13 @@ fn default_rule_enabled() -> bool {
     false
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod manifest_metadata_tests {
     use super::*;
 
     #[test]
     fn legacy_manifest_rule_defaults_to_additional_and_disabled() {
-        let rule: RulePackRule = serde_json::from_str(
+        let rule: RulePackRule = scryer_codec::json::from_str(
             r#"{
                 "id": "legacy",
                 "title": "Legacy",
@@ -87,7 +87,8 @@ fn current_scryer_version() -> &'static semver::Version {
     });
     &VERSION
 }
-fn is_indexer_plugin_type(plugin_type: &str) -> bool {
+/// Whether a stored or declared plugin type names an indexer.
+pub fn is_indexer_plugin_type(plugin_type: &str) -> bool {
     matches!(
         plugin_type,
         LEGACY_INDEXER_PLUGIN_TYPE
@@ -152,9 +153,6 @@ impl AppUseCase {
         }
     }
 }
-/// Blocker recorded for an enabled plugin whose saved settings do not validate.
-const SETTINGS_BLOCKER: &str = "plugin settings require configuration";
-
 /// Whether an installation runs from its own persisted artifact rather than
 /// a bundled builtin.
 fn installation_runs_persisted_artifact(installation: &PluginInstallation) -> bool {
@@ -183,6 +181,9 @@ pub struct RuntimePluginLoadReport {
     pub loaded: Vec<RuntimePluginLoad>,
     /// Plugin ids held back because their saved settings do not validate.
     pub settings_blocked: Vec<String>,
+    /// Enabled plugin ids held back because another installation, a built-in
+    /// or a native client holds their provider name.
+    pub name_held: Vec<String>,
     /// Enabled plugin ids held back by a compatibility blocker.
     pub compatibility_blocked: Vec<String>,
     /// Plugin ids skipped because their SDK contract does not match this host.
@@ -195,9 +196,11 @@ pub struct RuntimePluginLoadReport {
 }
 
 impl AppUseCase {
-    /// Blockers that survive a reload. Settings blockers are re-evaluated on
-    /// every load, so they are dropped here and recomputed.
-    async fn retained_compatibility_blockers(&self) -> std::collections::HashMap<String, String> {
+    /// Blockers that survive a reload. The others are worked out again on every
+    /// load, so they are dropped here.
+    async fn retained_compatibility_blockers(
+        &self,
+    ) -> std::collections::HashMap<String, PluginBlocker> {
         let mut blockers = self
             .runtime
             .plugins
@@ -205,7 +208,7 @@ impl AppUseCase {
             .read()
             .await
             .clone();
-        blockers.retain(|_, reason| reason != SETTINGS_BLOCKER);
+        blockers.retain(|_, blocker| !blocker.is_recomputed_by_reload());
         blockers
     }
 
@@ -235,6 +238,7 @@ impl AppUseCase {
         tracing::info!(
             loaded = report.loaded.len(),
             settings_blocked = report.settings_blocked.len(),
+            name_held = report.name_held.len(),
             compatibility_blocked = report.compatibility_blocked.len(),
             sdk_incompatible = report.sdk_incompatible.len(),
             failed = report.failed.len(),
@@ -341,12 +345,24 @@ impl AppUseCase {
         mut report: RuntimePluginLoadReport,
     ) -> AppResult<RuntimePluginLoadReport> {
         let compatibility_blockers = self.retained_compatibility_blockers().await;
+        // Every installation, not only the enabled ones: a disabled plugin
+        // still holds its provider name, and a disabled built-in stays off.
+        let all_installations = self
+            .services
+            .customization
+            .plugin_installations
+            .list_plugin_installations()
+            .await?;
+        let ownership = self.provider_ownership(&all_installations);
         let installations_by_id = enabled_installations
             .iter()
             .map(|installation| (installation.id.as_str(), installation))
             .collect::<std::collections::HashMap<_, _>>();
         let mut settings_blockers = std::collections::HashMap::new();
         let mut runtime_plugins = Vec::new();
+        let mut loaded_plugins = loaded_plugins;
+        // Loads finish in any order. Register them in a fixed one.
+        loaded_plugins.sort_by(|left, right| left.descriptor.id.cmp(&right.descriptor.id));
         for mut runtime_plugin in loaded_plugins {
             let Some(installation) = runtime_plugin
                 .installation_id
@@ -362,6 +378,15 @@ impl AppUseCase {
             if compatibility_blockers.contains_key(&installation.plugin_id) {
                 continue;
             }
+            if ownership.holds(&installation.plugin_id) {
+                warn!(
+                    plugin_id = installation.plugin_id.as_str(),
+                    "holding back plugin whose provider name another one holds"
+                );
+                report.name_held.push(installation.plugin_id.clone());
+                continue;
+            }
+            ownership.drop_taken_aliases(&mut runtime_plugin.descriptor);
             match self
                 .runtime_plugin_settings(installation, &runtime_plugin.descriptor)
                 .await
@@ -375,8 +400,10 @@ impl AppUseCase {
                         plugin_id = installation.plugin_id.as_str(),
                         "skipping plugin whose settings require configuration"
                     );
-                    settings_blockers
-                        .insert(installation.plugin_id.clone(), SETTINGS_BLOCKER.to_string());
+                    settings_blockers.insert(
+                        installation.plugin_id.clone(),
+                        PluginBlocker::SettingsRequired,
+                    );
                 }
             }
         }
@@ -411,25 +438,28 @@ impl AppUseCase {
             .cloned()
             .collect::<Vec<_>>();
 
-        // Collect provider_types of builtins the user has disabled
-        // (must query all installations, not just enabled ones)
-        let all_installations = self
-            .services
-            .customization
-            .plugin_installations
-            .list_plugin_installations()
-            .await?;
-        let mut disabled_builtins: Vec<String> = all_installations
+        // Collect provider_types of builtins the user has disabled. A plugin
+        // held off its provider name has no say in whether that name runs.
+        let name_holders = all_installations
             .iter()
-            .filter(|inst| {
-                (inst.is_builtin
-                    && !inst.is_enabled
-                    && !is_reserved_first_party_provider(&inst.provider_type))
-                    || compatibility_blockers.contains_key(&inst.plugin_id)
-                    || settings_blockers.contains_key(&inst.plugin_id)
-            })
-            .map(|inst| inst.provider_type.clone())
-            .collect();
+            .filter(|installation| !ownership.holds(&installation.plugin_id))
+            .cloned()
+            .collect::<Vec<_>>();
+        let mut disabled_builtins =
+            disabled_builtin_provider_types(&name_holders, |plugin_type, provider_type| {
+                self.host_builtin_descriptor(plugin_type, provider_type)
+                    .is_some()
+            });
+        disabled_builtins.retain(|provider| !is_reserved_first_party_provider(provider));
+        disabled_builtins.extend(
+            name_holders
+                .iter()
+                .filter(|inst| {
+                    compatibility_blockers.contains_key(&inst.plugin_id)
+                        || settings_blockers.contains_key(&inst.plugin_id)
+                })
+                .map(|inst| inst.provider_type.clone()),
+        );
 
         let mut indexer_builtin_settings = std::collections::BTreeMap::new();
         let mut subtitle_builtin_settings = std::collections::BTreeMap::new();
@@ -446,8 +476,10 @@ impl AppUseCase {
                         plugin_id = installation.plugin_id.as_str(),
                         "skipping builtin whose settings require configuration"
                     );
-                    settings_blockers
-                        .insert(installation.plugin_id.clone(), SETTINGS_BLOCKER.to_string());
+                    settings_blockers.insert(
+                        installation.plugin_id.clone(),
+                        PluginBlocker::SettingsRequired,
+                    );
                     disabled_builtins.push(installation.provider_type.clone());
                     continue;
                 }
@@ -462,8 +494,14 @@ impl AppUseCase {
         report.settings_blocked.sort();
         {
             let mut blockers = self.runtime.plugins.compatibility_blockers.write().await;
-            blockers.retain(|_, reason| reason != SETTINGS_BLOCKER);
+            blockers.retain(|_, blocker| !blocker.is_recomputed_by_reload());
             blockers.extend(settings_blockers);
+            for plugin_id in &ownership.held {
+                // A plugin this host cannot run anyway keeps saying why.
+                blockers
+                    .entry(plugin_id.clone())
+                    .or_insert(PluginBlocker::ProviderNameTaken);
+            }
         }
         if let Some(provider) = self.services.integrations.plugin_provider.available() {
             provider
@@ -492,12 +530,14 @@ impl AppUseCase {
                 })?;
         }
 
+        self.tell_installed_subtitle_plugins(&all_installations);
         if let Some(provider) = self
             .services
             .integrations
             .subtitle_plugin_provider
             .available()
         {
+            let generators = provider.image_subtitle_generators();
             provider
                 .reload_runtime_plugins_with_builtin_settings(
                     &subtitle_plugins,
@@ -507,6 +547,11 @@ impl AppUseCase {
                 .map_err(|e| {
                     AppError::Repository(format!("failed to reload subtitle plugin provider: {e}"))
                 })?;
+            // Files may have waited for a generator to serve them.
+            let reloaded = provider.image_subtitle_generators();
+            if !reloaded.is_empty() && reloaded != generators {
+                self.runtime.plugins.subtitle_ocr_wake.notify_one();
+            }
         }
 
         if let Some(provider) = self
@@ -578,7 +623,9 @@ impl AppUseCase {
             else {
                 continue;
             };
-            if reserved.contains(&pt) { continue; }
+            if reserved.contains(&pt) {
+                continue;
+            }
             let Some(default_url) = provider.default_base_url_for_provider(&pt) else {
                 continue;
             };
@@ -610,6 +657,8 @@ impl AppUseCase {
                     max_queries_per_minute: None,
                     max_requests_per_month: None,
                     max_grabs_per_month: None,
+                    max_requests_per_day: None,
+                    max_grabs_per_day: None,
                     disabled_until: None,
                     proxy_config_id: None,
                     download_client_id: None,

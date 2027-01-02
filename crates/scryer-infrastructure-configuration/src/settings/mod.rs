@@ -1,4 +1,5 @@
 pub mod crypto;
+pub mod network_share_store;
 pub mod quality_profile_store;
 pub(crate) mod read_cache;
 pub mod settings_store;

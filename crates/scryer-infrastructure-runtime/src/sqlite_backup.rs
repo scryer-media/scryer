@@ -1,16 +1,19 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
-use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::Path;
 
 use async_trait::async_trait;
-use base64::{Engine as _, engine::general_purpose::STANDARD};
+use base64_simd::STANDARD;
+use scryer_application::subtitles::missing::rebuild_scope;
 use scryer_application::{
     AppError, AppResult, BACKUP_TABLE_CATALOG, BLOB_MARKER_BASE64, BLOB_MARKER_TYPE,
     BackupBundleExportRequest, BackupBundleStaging, BackupRestorePreparedBundle,
     BackupStagingTablesDir, BackupTableClassification, EXPORT_BATCH_SIZE, LogicalBackupExporter,
     backup_table_part_filename, prepare_backup_restore_payload,
 };
+// Backup rows are per-table column maps whose columns are known only at run
+// time, so a row is an open JSON object. Bytes are read and written through
+// the codec.
 use serde_json::{Map as JsonMap, Value as JsonValue};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions, SqliteRow};
 use sqlx::{Column, Row, TypeInfo, ValueRef};
@@ -132,11 +135,7 @@ pub async fn restore_backup_bundle_into_sqlite_pool(
     validate_backup_catalog(pool).await?;
     let export_tables = ordered_export_tables(pool).await?;
     let restore_tables = ordered_restore_tables(pool).await?;
-    validate_restore_manifest_table_set(
-        &payload.manifest().row_counts,
-        &export_tables,
-        payload.manifest().source_migration_key.as_deref(),
-    )?;
+    validate_restore_manifest_table_set(&payload.manifest().row_counts, &export_tables)?;
 
     let mut conn = pool.acquire().await.map_err(|error| {
         AppError::Repository(format!("failed to acquire restore connection: {error}"))
@@ -198,7 +197,7 @@ pub async fn restore_backup_bundle_into_sqlite_pool(
         let violations = foreign_key_violations(&mut conn).await?;
         if !violations.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::DATASTORE_BACKUP_FOREIGN_KEY_INVALID,
+                crate::error_reasons::BackupReason::ForeignKeyInvalid,
                 format!(
                     "restored database failed foreign key validation: {}",
                     format_foreign_key_violations(&violations)
@@ -211,7 +210,7 @@ pub async fn restore_backup_bundle_into_sqlite_pool(
             .filter(|table| payload.manifest().row_counts.contains_key(*table))
         {
             let expected_rows = payload.manifest().row_counts.get(table).ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::DATASTORE_BACKUP_TABLE_SET_MISMATCH, format!(
+                AppError::validation_refused(crate::error_reasons::BackupReason::TableSetMismatch, format!(
                     "backup bundle table set does not match the current restore catalog: missing [{}], unexpected []",
                     table
                 ))
@@ -227,7 +226,7 @@ pub async fn restore_backup_bundle_into_sqlite_pool(
                 })?;
             if actual_rows as u64 != *expected_rows {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::DATASTORE_RESTORED_TABLE_ROW_COUNT_MISMATCH,
+                    crate::error_reasons::RestoreReason::TableRowCountMismatch,
                     format!(
                         "restored table {table} row count mismatch: expected {expected_rows}, got {actual_rows}"
                     ),
@@ -237,6 +236,15 @@ pub async fn restore_backup_bundle_into_sqlite_pool(
 
         crate::queries::title_search::rebuild_title_search_projection_on_connection(&mut conn)
             .await?;
+        sqlx::query(REQUEST_SUBTITLE_MISSING_REBUILD_SQLITE)
+            .bind(rebuild_scope(None))
+            .execute(&mut *conn)
+            .await
+            .map_err(|error| {
+                AppError::Repository(format!(
+                    "failed to ask for the missing-subtitle list rebuild: {error}"
+                ))
+            })?;
         scryer_application::check_restore_deadline()?;
         AppResult::Ok(())
     };
@@ -286,6 +294,15 @@ fn db_connect_options(db_path: &str) -> AppResult<SqliteConnectOptions> {
         AppError::Repository(format!("invalid sqlite database path {db_path}: {error}"))
     })
 }
+
+/// Asks the missing-subtitle worker for one full rebuild. A restore clears
+/// the stored list and its queues, so without this row the list would stay
+/// empty until a profile or setting next changed. Version 0 is the one the
+/// schema's own first rebuild uses; a later request replaces it.
+const REQUEST_SUBTITLE_MISSING_REBUILD_SQLITE: &str =
+    "INSERT INTO subtitle_missing_rebuilds (scope, library_id, after_title_id, version)
+     VALUES (?1, NULL, NULL, 0)
+     ON CONFLICT (scope) DO UPDATE SET after_title_id = NULL, version = excluded.version";
 
 async fn validate_backup_catalog(pool: &sqlx::SqlitePool) -> AppResult<()> {
     let actual_tables = application_tables(pool).await?;
@@ -440,7 +457,7 @@ async fn ordered_catalog_tables(
 /// that step has finished and closed its file.
 pub(crate) struct TablePartWriter {
     table: String,
-    writer: BufWriter<File>,
+    writer: BufWriter<scryer_application::disk::DiskFile>,
     hasher: blake3::Hasher,
     line_buffer: Vec<u8>,
     count: u64,
@@ -502,7 +519,7 @@ impl TablePartWriter {
             strip_nonportable_backup_fields(table, object);
         }
         self.line_buffer.clear();
-        serde_json::to_writer(&mut self.line_buffer, &value).map_err(|error| {
+        scryer_codec::json::to_writer(&mut self.line_buffer, &value).map_err(|error| {
             AppError::Repository(format!("failed to encode backup row for {table}: {error}"))
         })?;
         self.line_buffer.push(b'\n');
@@ -884,7 +901,7 @@ fn encode_blob_value(bytes: &[u8]) -> JsonValue {
     );
     object.insert(
         BLOB_MARKER_BASE64.to_string(),
-        JsonValue::String(STANDARD.encode(bytes)),
+        JsonValue::String(STANDARD.encode_to_string(bytes)),
     );
     JsonValue::Object(object)
 }
@@ -943,7 +960,7 @@ async fn import_table_part(
             }
             query.execute(&mut **conn).await.map_err(|error| {
                 AppError::validation_refused(
-                    crate::error_reasons::DATASTORE_BACKUP_ROW_IMPORT_FAILED,
+                    crate::error_reasons::BackupReason::RowImportFailed,
                     format!("failed to import backup row for {table}:{line_number}: {error}"),
                 )
             })?;
@@ -1082,7 +1099,7 @@ fn bind_json_value<'q>(
             } else if let Some(value) = value.as_u64() {
                 let value = i64::try_from(value).map_err(|_| {
                     AppError::validation_refused(
-                        crate::error_reasons::DATASTORE_BACKUP_INTEGER_OUT_OF_RANGE,
+                        crate::error_reasons::BackupReason::IntegerOutOfRange,
                         "backup row contains an integer outside SQLite i64 range",
                     )
                 })?;
@@ -1091,7 +1108,7 @@ fn bind_json_value<'q>(
                 query.bind(value)
             } else {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::DATASTORE_BACKUP_NUMBER_UNSUPPORTED,
+                    crate::error_reasons::BackupReason::NumberUnsupported,
                     "backup row contains an unsupported numeric value",
                 ));
             }
@@ -1105,14 +1122,14 @@ fn bind_json_value<'q>(
                 .and_then(JsonValue::as_str)
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::DATASTORE_BACKUP_BLOB_BYTES_MISSING,
+                        crate::error_reasons::BackupReason::BlobBytesMissing,
                         "backup blob payload is missing base64 bytes",
                     )
                 })?;
-            let bytes = STANDARD.decode(encoded).map_err(|error| {
+            let bytes = STANDARD.decode_to_vec(encoded).map_err(|_| {
                 AppError::validation_refused(
-                    crate::error_reasons::DATASTORE_BACKUP_BLOB_BASE64_INVALID,
-                    format!("backup blob payload is invalid base64: {error}"),
+                    crate::error_reasons::BackupReason::BlobBase64Invalid,
+                    "backup blob payload is invalid base64".to_string(),
                 )
             })?;
             query.bind(bytes)
@@ -1363,7 +1380,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             error.validation_reason(),
-            Some(crate::error_reasons::DATASTORE_BACKUP_ROW_INVALID)
+            Some(crate::error_reasons::BackupReason::RowInvalid.code())
         );
         // Line 301 of the file, counting the blank line, is the bad one.
         assert!(
@@ -1439,8 +1456,14 @@ mod tests {
     /// the table would make `validate_backup_catalog` reject that schema and
     /// fail every backup it takes. Each must be classified `Ignore` — a
     /// retained entry may not claim to back anything up.
-    const CATALOG_ENTRIES_ABSENT_FROM_A_FRESH_SCHEMA: &[&str] =
-        &["_sqlx_migrations", "subtitle_providers"];
+    /// `user_app_permission_masks` and `user_library_permission_masks` held
+    /// users' permissions until they moved into permission sets.
+    const CATALOG_ENTRIES_ABSENT_FROM_A_FRESH_SCHEMA: &[&str] = &[
+        "_sqlx_migrations",
+        "subtitle_providers",
+        "user_app_permission_masks",
+        "user_library_permission_masks",
+    ];
 
     /// The catalog must not accumulate entries for tables nothing creates.
     ///
@@ -1624,7 +1647,7 @@ mod tests {
                         strip_nonportable_backup_fields(table, object);
                     }
                     line_buffer.clear();
-                    serde_json::to_writer(&mut line_buffer, &value).map_err(|error| {
+                    scryer_codec::json::to_writer(&mut line_buffer, &value).map_err(|error| {
                         AppError::Repository(format!(
                             "failed to encode backup row for {table}: {error}"
                         ))

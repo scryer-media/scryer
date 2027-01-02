@@ -50,7 +50,14 @@ import type {
   LibraryRootRecord,
   MovieAvailabilityRecord,
 } from "@/lib/types/titles";
-import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
+import {
+  SETTINGS_GRID_CONTROL_CELL_CLASS,
+  SETTINGS_GRID_NAME_CELL_CLASS,
+  SETTINGS_GRID_ROW_CLASS,
+  SETTINGS_GRID_TABLE_CLASS,
+  SETTINGS_GRID_VALUE_CELL_CLASS,
+  TABLE_FRAME_CLASS,
+} from "@/lib/utils/panel-styles";
 import { cn } from "@/lib/utils";
 
 const INHERIT_VALUE = "__inherit__";
@@ -60,11 +67,19 @@ export type InlineTitleSettingsTitle = {
   facet: string;
   minAvailability?: string | null;
   movieAvailability?: MovieAvailabilityRecord | null;
-  /**
-   * The title's raw tag bag: user labels plus reserved `scryer:` settings
-   * entries. The picker shows only the user half and patches it by difference.
-   */
+  /** The title's labels. The picker patches them by difference. */
   tags?: string[] | null;
+  /**
+   * Languages the title's searches use instead of its library's; null
+   * inherits, an empty list searches in none. Undefined means not loaded yet:
+   * a catalog row does not carry it, so the row waits for the title's detail.
+   */
+  searchLanguages?: string[] | null;
+  /**
+   * Extra names the title is searched and matched by. Undefined means not
+   * loaded yet, as for `searchLanguages`.
+   */
+  searchAliases?: string[] | null;
   metadataLanguage?: string | null;
   metadataLanguageOverride?: string | null;
   effectiveMetadataLanguage?: string | null;
@@ -116,6 +131,8 @@ type Props = {
   onOpenMove?: () => void;
   /** Rows shown above the title's options, such as its artwork. */
   leadingRows?: React.ReactNode;
+  /** Rows shown after the audio languages, such as the subtitle profile. */
+  subtitleRows?: React.ReactNode;
   /** Rows shown right under the main quality profile, for added ones. */
   qualityProfileRows?: React.ReactNode;
   footer?: React.ReactNode;
@@ -151,22 +168,19 @@ export function SettingsRow({
       {...rowAttributes}
       ref={rowRef}
       id={id}
-      className={cn("border-b border-border/70 last:border-b-0", className)}
+      className={cn(SETTINGS_GRID_ROW_CLASS, className)}
     >
-      <th
-        scope="row"
-        className="w-[24%] px-4 py-3 text-left align-middle sm:px-5"
-      >
+      <th scope="row" className={SETTINGS_GRID_NAME_CELL_CLASS}>
         <span className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
           <Icon aria-hidden="true" className="size-4 shrink-0" />
           {label}
           {help ? <InfoHelp text={help} ariaLabel={label} /> : null}
         </span>
       </th>
-      <td className="w-[38%] px-4 py-3 align-middle text-sm text-foreground sm:px-5">
+      <td className={SETTINGS_GRID_VALUE_CELL_CLASS}>
         <div className="min-w-0 break-words">{effective}</div>
       </td>
-      <td className="w-[38%] px-4 py-3 align-middle sm:px-5">
+      <td className={SETTINGS_GRID_CONTROL_CELL_CLASS}>
         <div className="min-w-40">{children}</div>
       </td>
     </tr>
@@ -206,6 +220,7 @@ export function TitleOptionsSettingsGrid({
   rootFolderReadOnly = false,
   onOpenMove,
   leadingRows,
+  subtitleRows,
   qualityProfileRows,
   footer,
 }: Props) {
@@ -234,17 +249,13 @@ export function TitleOptionsSettingsGrid({
         ? "enabled"
         : "disabled";
   const effectiveUseSeasonFolders = title.effectiveUseSeasonFolders ?? true;
-  const searchLanguages = (title.tags ?? [])
-    .filter((tag) => tag.startsWith("scryer:search-languages:"))
-    .map((tag) => tag.slice("scryer:search-languages:".length))
-    .filter(Boolean);
-  const inheritsSearchLanguages = !(title.tags ?? []).some((tag) =>
-    tag.startsWith("scryer:search-languages:"),
-  );
-  const searchAliases = (title.tags ?? [])
-    .filter((tag) => tag.startsWith("scryer:search-aliases:"))
-    .map((tag) => tag.slice("scryer:search-aliases:".length))
-    .filter(Boolean);
+  // Saving either list replaces the stored one, so neither can be edited
+  // until the stored one is here.
+  const searchLanguagesLoaded = title.searchLanguages !== undefined;
+  const searchAliasesLoaded = title.searchAliases !== undefined;
+  const searchLanguages = title.searchLanguages ?? [];
+  const inheritsSearchLanguages = title.searchLanguages == null;
+  const searchAliases = title.searchAliases ?? [];
   const currentMetadataLanguage =
     title.metadataLanguageOverride?.trim() || INHERIT_VALUE;
   const effectiveMetadataLanguage =
@@ -470,13 +481,13 @@ export function TitleOptionsSettingsGrid({
 
   return (
     <div className={`overflow-x-auto ${TABLE_FRAME_CLASS}`}>
-      <table className="w-full min-w-[560px] table-fixed border-collapse align-middle">
-        <colgroup>
+      <table className={SETTINGS_GRID_TABLE_CLASS}>
+        <colgroup className="max-sm:hidden">
           <col className="w-[24%]" />
           <col className="w-[38%]" />
           <col className="w-[38%]" />
         </colgroup>
-        <tbody>
+        <tbody className="max-sm:block">
           {leadingRows}
           {title.facet === "MOVIE" ? (
             <SettingsRow
@@ -733,14 +744,18 @@ export function TitleOptionsSettingsGrid({
             </div>
           </SettingsRow>
 
+          {subtitleRows}
+
           <SettingsRow
             icon={Languages}
             label={t("settings.searchLanguages")}
             help={t("settings.searchLanguagesHelp")}
             effective={
-              inheritsSearchLanguages
-                ? t("title.inheritDefault")
-                : formatSearchLanguageLabels(searchLanguages)
+              !searchLanguagesLoaded
+                ? t("label.loading")
+                : inheritsSearchLanguages
+                  ? t("title.inheritDefault")
+                  : formatSearchLanguageLabels(searchLanguages)
             }
           >
             <div className="ml-auto w-full max-w-72 space-y-1">
@@ -749,7 +764,8 @@ export function TitleOptionsSettingsGrid({
                 onChange={(codes) =>
                   void saveTitleOptions({ searchLanguages: codes })
                 }
-                disabled={saving}
+                disabled={saving || !searchLanguagesLoaded}
+                triggerId={selectorId(idPrefix, "search-languages")}
               />
               {inheritsSearchLanguages ? null : (
                 <div className="flex justify-end">
@@ -770,25 +786,33 @@ export function TitleOptionsSettingsGrid({
           <SettingsRow
             icon={Tag}
             label={t("settings.searchAliases")}
-            effective={searchAliases.join("; ")}
+            effective={
+              searchAliasesLoaded
+                ? searchAliases.join("; ")
+                : t("label.loading")
+            }
           >
-            <Input
-              key={searchAliases.join("\n")}
-              defaultValue={searchAliases.join("; ")}
-              className="ml-auto block h-9 w-full max-w-72"
-              disabled={saving}
-              aria-label={t("settings.searchAliases")}
-              placeholder={t("settings.searchAliasesHelp")}
-              onBlur={(event) => {
-                const aliases = event.target.value
-                  .split(";")
-                  .map((value) => value.trim())
-                  .filter(Boolean);
-                if (aliases.join("\n") !== searchAliases.join("\n")) {
-                  void saveTitleOptions({ searchAliases: aliases });
-                }
-              }}
-            />
+            <label className="touch-target ml-auto block w-full max-w-72">
+              <Input
+                key={searchAliases.join("\n")}
+                defaultValue={searchAliases.join("; ")}
+                id={selectorId(idPrefix, "search-aliases")}
+                className="block h-9 w-full"
+                disabled={saving || !searchAliasesLoaded}
+                aria-label={t("settings.searchAliases")}
+                placeholder={t("settings.searchAliasesHelp")}
+                onBlur={(event) => {
+                  if (!searchAliasesLoaded) return;
+                  const aliases = event.target.value
+                    .split(";")
+                    .map((value) => value.trim())
+                    .filter(Boolean);
+                  if (aliases.join("\n") !== searchAliases.join("\n")) {
+                    void saveTitleOptions({ searchAliases: aliases });
+                  }
+                }}
+              />
+            </label>
           </SettingsRow>
 
           <SettingsRow
@@ -986,11 +1010,8 @@ export function TitleOptionsSettingsGrid({
             </>
           ) : null}
 
-          <tr className="border-b border-border/70 last:border-b-0">
-            <th
-              scope="row"
-              className="w-[24%] px-4 py-3 text-left align-middle sm:px-5"
-            >
+          <tr className={SETTINGS_GRID_ROW_CLASS}>
+            <th scope="row" className={SETTINGS_GRID_NAME_CELL_CLASS}>
               <span className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
                 <Tag aria-hidden="true" className="size-4 shrink-0" />
                 {t("title.tagsLabel")}

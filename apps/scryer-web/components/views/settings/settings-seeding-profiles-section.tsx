@@ -30,6 +30,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useItemMenu } from "@/components/ui/item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
+import { cn } from "@/lib/utils";
 import { useTranslate } from "@/lib/context/translate-context";
 import type {
   PostImportTracking,
@@ -184,6 +191,8 @@ const POST_IMPORT_TRACKING_LABEL_KEY: Record<PostImportTracking, string> = {
   HAND_OFF: "settings.seedingProfilePostImportTrackingHandOff",
 };
 
+const seedingProfileId = (profile: SeedingProfileRecord) => profile.id;
+
 export function SettingsSeedingProfilesSection({
   loading,
   saving,
@@ -274,6 +283,35 @@ export function SettingsSeedingProfilesSection({
     defaultProfileId !== null &&
     !profiles.some((profile) => profile.id === defaultProfileId);
 
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: profiles,
+    recordId: seedingProfileId,
+    contents: (profile) => ({
+      name: profile.name,
+      entries: [
+        {
+          kind: "action",
+          id: "edit",
+          label: t("label.edit"),
+          icon: Edit,
+          onSelect: () => loadProfileById(profile.id),
+        },
+        { kind: "separator" },
+        {
+          kind: "action",
+          id: "delete",
+          label: t("label.delete"),
+          icon: Trash2,
+          tone: "danger",
+          disabled: saving,
+          onSelect: () => deleteProfile(profile.id),
+        },
+      ],
+    }),
+  });
+
   return (
     <div id="settings-seeding-profiles-section" className="space-y-4 text-sm">
       {errorMessage ? (
@@ -300,7 +338,7 @@ export function SettingsSeedingProfilesSection({
 
       <Panel
         title={t("settings.seedingProfileDefaultTitle")}
-        bodyClassName="grid gap-4 sm:grid-cols-2"
+        bodyClassName="grid grid-cols-1 gap-4 sm:grid-cols-2"
       >
         <div className="space-y-1.5">
           <FieldLabel
@@ -403,7 +441,13 @@ export function SettingsSeedingProfilesSection({
             </p>
           ) : (
             <div className="overflow-hidden">
-              <Table overflow="clip" layout="fixed" density="dense">
+              <Table
+                stacked
+                overflow="clip"
+                layout="fixed"
+                density="dense"
+                {...menuGesture}
+              >
                 <TableHeader>
                   <TableRow className="border-[var(--scry-border3)] bg-[var(--scry-inset)] hover:bg-[var(--scry-inset)]">
                     <TableHead
@@ -440,7 +484,11 @@ export function SettingsSeedingProfilesSection({
                         profile.id,
                       )}
                       data-ui="settings-table-row"
-                      className="border-[var(--scry-border3)] hover:bg-[var(--scry-rowHover)]"
+                      {...recordMenuItem(profile.id)}
+                      className={cn(
+                        "border-[var(--scry-border3)] hover:bg-[var(--scry-rowHover)]",
+                        RECORD_MENU_CLASS,
+                      )}
                     >
                       <TableCell className="truncate font-medium text-[var(--scry-ink2)]">
                         {profile.name}
@@ -451,22 +499,25 @@ export function SettingsSeedingProfilesSection({
                         ) : null}
                       </TableCell>
                       <TableCell
+                        data-label={t("settings.seedingProfileRatioLabel")}
                         className={`text-center ${SEEDING_MUTED_TEXT_CLASS}`}
                       >
                         {formatSeedingProfileRatio(profile.ratio)}
                       </TableCell>
                       <TableCell
+                        data-label={t("settings.seedingProfileSeedTimeLabel")}
                         className={`text-center ${SEEDING_MUTED_TEXT_CLASS}`}
                       >
                         {formatSeedingProfileSeedTime(profile.seedTimeMinutes)}
                       </TableCell>
                       <TableCell
+                        data-label={t("settings.seedingProfileBehaviorColumn")}
                         className={`text-center ${SEEDING_MUTED_TEXT_CLASS}`}
                       >
                         {/* One glanceable summary instead of four policy
                             columns: the headline disposition, then only the
                             deviations from the defaults that deserve ink. */}
-                        <span className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5">
+                        <span className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 max-sm:justify-start">
                           {handsOffAfterImport(profile.postImportTracking) ? (
                             <span className="inline-flex items-center gap-1 rounded-full border border-[var(--scry-info-border)] bg-[var(--scry-info-bg)] px-2 py-0.5 text-xs font-medium text-[var(--scry-info-text)]">
                               {t(
@@ -589,7 +640,7 @@ export function SettingsSeedingProfilesSection({
               </div>
 
               {/* Goals */}
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <FieldLabel
                     htmlFor="settings-seeding-profile-ratio"
@@ -879,7 +930,7 @@ export function SettingsSeedingProfilesSection({
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
                       <Label
                         className="text-[var(--scry-ink2)]"
@@ -983,6 +1034,7 @@ export function SettingsSeedingProfilesSection({
           </Panel>
         </>
       ) : null}
+      {itemMenu.element}
     </div>
   );
 }

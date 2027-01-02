@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { LibraryGraphEdge } from "../types/library-graph.ts";
 import {
-  assignRelatedSpiralSlots,
+  assignSpiralSlots,
+  canonicalLinks,
   packRelatedCircles,
-  relatedSpiralSlotPasses,
 } from "./library-graph-spiral-slots.ts";
 import { largeLibraryGraphLayout } from "./library-graph-model.ts";
 import type { GraphState } from "./library-graph-merge.ts";
@@ -27,6 +27,37 @@ const link = (from: string, to: string, weight = 1): LibraryGraphEdge => ({
   weight,
   kinds: ["semantic"],
 });
+/** The slot each key takes, after growth and each of the swap passes. */
+function relatedSpiralSlotPasses(
+  keys: readonly string[],
+  edges: readonly LibraryGraphEdge[],
+  slots: readonly { x: number; y: number }[],
+): Int32Array[] {
+  const indexOf = new Map(keys.map((key, index) => [key, index]));
+  const known = edges.filter(
+    (edge) => indexOf.has(edge.from) && indexOf.has(edge.to),
+  );
+  const links = canonicalLinks(keys.length, {
+    a: Uint32Array.from(known, (edge) => indexOf.get(edge.from)!),
+    b: Uint32Array.from(known, (edge) => indexOf.get(edge.to)!),
+    weight: Float64Array.from(known, (edge) => edge.weight),
+  });
+  const points = {
+    x: Float64Array.from(slots, (point) => point.x),
+    y: Float64Array.from(slots, (point) => point.y),
+  };
+  const anchors = {
+    x: new Float64Array(keys.length),
+    y: new Float64Array(keys.length),
+    weight: new Float64Array(keys.length),
+  };
+  return [0, 1, undefined].map((passes) =>
+    assignSpiralSlots(points, links, anchors, passes),
+  );
+}
+const assignRelatedSpiralSlots = (
+  ...args: Parameters<typeof relatedSpiralSlotPasses>
+) => relatedSpiralSlotPasses(...args)[2];
 const distance = (a: { x: number; y: number }, b: { x: number; y: number }) =>
   Math.hypot(a.x - b.x, a.y - b.y);
 

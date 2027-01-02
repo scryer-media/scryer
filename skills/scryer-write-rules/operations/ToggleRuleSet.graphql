@@ -6,5 +6,6 @@ mutation ToggleRuleSet($input: ToggleRuleSetInput!) {
     name
     enabled
     disabledReason
+    disabledReasonCode
   }
 }

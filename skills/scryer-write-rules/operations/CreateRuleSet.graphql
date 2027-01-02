@@ -9,5 +9,6 @@ mutation CreateRuleSet($input: CreateRuleSetInput!) {
     priority
     appliedFacets
     disabledReason
+    disabledReasonCode
   }
 }

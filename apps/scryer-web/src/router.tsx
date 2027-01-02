@@ -13,9 +13,12 @@ import {
 } from "@/components/setup/setup-intro";
 import { InitialAuthenticationGate } from "@/components/setup/initial-authentication-gate";
 import { TranslateContext } from "@/lib/context/translate-context";
+import { installBackLayers } from "@/lib/navigation/browser-back-layers";
 import { useLanguage } from "@/lib/hooks/use-language";
 import { getRuntimeBasePath } from "@/lib/runtime-config";
 import { resolveAppRoute } from "@/lib/utils/routing";
+import { opensTvHome, TV_APP_ROOT } from "@/lib/utils/tv-app";
+import { isTvShell } from "@/lib/utils/tv-setup";
 import "@/lib/utils/list-account-return";
 import { RouteErrorBoundary } from "./error-boundary";
 
@@ -23,6 +26,7 @@ const RootPageShell = lazy(() => import("@/components/root/root-page-shell"));
 const LoginPage = lazy(() => import("@/src/pages/login"));
 const OAuthAuthorizePage = lazy(() => import("@/src/pages/oauth-authorize"));
 const SetupPage = lazy(() => import("@/src/pages/setup"));
+const TvPage = lazy(() => import("@/src/pages/tv"));
 const ListAccountReturnPage = lazy(
   () => import("@/src/pages/list-account-return"),
 );
@@ -46,6 +50,10 @@ function RootTranslateBoundary() {
 
 function ShellRoute() {
   const location = useLocation();
+  // A television starts at its own home screen, not the dashboard.
+  if (isTvShell(window.navigator.userAgent) && opensTvHome(location.pathname)) {
+    return <Navigate to={TV_APP_ROOT} replace />;
+  }
   const resolution = resolveAppRoute(
     location.pathname,
     location.search,
@@ -66,6 +74,8 @@ function ShellRoute() {
   );
 }
 
+const backLayers = installBackLayers();
+
 export const router = createBrowserRouter(
   [
     {
@@ -85,6 +95,14 @@ export const router = createBrowserRouter(
           element: (
             <Suspense fallback={<SetupIntroLoading />}>
               <SetupPage />
+            </Suspense>
+          ),
+        },
+        {
+          path: `${TV_APP_ROOT}/*`,
+          element: (
+            <Suspense fallback={<SetupIntroLoading />}>
+              <TvPage />
             </Suspense>
           ),
         },
@@ -116,3 +134,5 @@ export const router = createBrowserRouter(
       : getRuntimeBasePath(),
   },
 );
+
+backLayers.connect(router);

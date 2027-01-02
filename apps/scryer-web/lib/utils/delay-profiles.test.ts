@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   applyDelayProfileProtocolMode,
   buildDelayProfileTemplate,
+  delayProfileNeedsFacets,
   delayProfileProtocolMode,
 } from "./delay-profiles.ts";
 
@@ -50,5 +51,17 @@ test("delay-profile protocol mode derives legacy defaults", () => {
   assert.equal(
     delayProfileProtocolMode({ ...profile, enable_usenet: false }),
     "onlyTorrent",
+  );
+});
+
+test("a delay profile with unreadable facets needs facets chosen", () => {
+  const profile = buildDelayProfileTemplate([]);
+  const unreadable = { ...profile, facets_unreadable: true };
+
+  assert.equal(delayProfileNeedsFacets(profile), false);
+  assert.equal(delayProfileNeedsFacets(unreadable), true);
+  assert.equal(
+    delayProfileNeedsFacets({ ...unreadable, applies_to_facets: ["MOVIE"] }),
+    false,
   );
 });

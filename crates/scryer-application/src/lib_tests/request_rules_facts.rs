@@ -15,9 +15,9 @@ use crate::media_requests::snapshot::{
     MediaRequestMetadataSnapshot, SnapshotReleaseDates, SnapshotSeriesShape,
 };
 use crate::request_rules::facts::{
-    RequestCatalogContext, RequestFactReads, RequestInputContext, RequestQualityContext,
-    RequestRequesterHistoryContext, RequestStorageContext, RequestStorageFigures,
-    RequestWatchlistContext, build_request_input, fact_reason,
+    FactAbsence, RequestCatalogContext, RequestFactReads, RequestHoldReason, RequestInputContext,
+    RequestQualityContext, RequestRequesterHistoryContext, RequestStorageContext,
+    RequestStorageFigures, RequestWatchlistContext, build_request_input,
 };
 use crate::types::{ContentCertification, ContentRating, MdblistSummary};
 
@@ -228,6 +228,11 @@ fn document(context: RequestInputContext) -> serde_json::Value {
     serde_json::to_value(build_request_input(context)).expect("input serializes")
 }
 
+/// What request rules read for a request whose title has `snapshot`.
+pub(super) fn document_with_snapshot(snapshot: MediaRequestMetadataSnapshot) -> serde_json::Value {
+    document(context_with(snapshot))
+}
+
 fn status_of(document: &serde_json::Value, fact: &str) -> String {
     document["observations"][fact]["status"]
         .as_str()
@@ -362,11 +367,11 @@ fn a_full_snapshot_answers_every_group() {
     assert_eq!(document["facts"]["home_release_available"], true);
     assert_eq!(
         reason_of(&document, "days_until_release"),
-        fact_reason::ALREADY_RELEASED
+        FactAbsence::AlreadyReleased.code()
     );
     assert_eq!(
         reason_of(&document, "season_count"),
-        fact_reason::NOT_A_SERIES
+        FactAbsence::NotASeries.code()
     );
     assert_eq!(document["facts"]["other_requester_count"], 2);
     assert_eq!(document["facts"]["pending_by_other_requester"], true);
@@ -405,7 +410,7 @@ fn a_series_reads_its_shape_on_the_evaluation_day() {
         assert_eq!(status_of(&document, fact), "absent", "{fact}");
         assert_eq!(
             reason_of(&document, fact),
-            fact_reason::NOT_A_MOVIE,
+            FactAbsence::NotAMovie.code(),
             "{fact}"
         );
     }
@@ -419,7 +424,7 @@ fn a_series_with_nothing_scheduled_has_no_next_air_date() {
     assert_eq!(status_of(&document, "next_episode_air_date"), "absent");
     assert_eq!(
         reason_of(&document, "next_episode_air_date"),
-        fact_reason::NO_SCHEDULED_EPISODE
+        FactAbsence::NoScheduledEpisode.code()
     );
     assert_eq!(document["facts"]["unaired_episode_count"], 1);
 }
@@ -446,7 +451,7 @@ fn a_snapshot_written_before_the_new_groups_decodes_with_them_unknown() {
         assert_eq!(status_of(&movie, fact), "unknown", "{fact}");
         assert_eq!(
             reason_of(&movie, fact),
-            fact_reason::METADATA_UNAVAILABLE,
+            RequestHoldReason::MetadataUnavailable.as_str(),
             "{fact}"
         );
     }
@@ -461,7 +466,7 @@ fn a_snapshot_written_before_the_new_groups_decodes_with_them_unknown() {
         assert_eq!(status_of(&series, fact), "unknown", "{fact}");
         assert_eq!(
             reason_of(&series, fact),
-            fact_reason::METADATA_UNAVAILABLE,
+            RequestHoldReason::MetadataUnavailable.as_str(),
             "{fact}"
         );
     }
@@ -478,7 +483,10 @@ fn release_dates_smg_has_not_collected_are_unknown_not_missing() {
         "days_until_release",
     ] {
         assert_eq!(status_of(&document, fact), "unknown", "{fact}");
-        assert_eq!(reason_of(&document, fact), fact_reason::NOT_YET_COLLECTED);
+        assert_eq!(
+            reason_of(&document, fact),
+            RequestHoldReason::NotYetCollected.as_str()
+        );
     }
 }
 
@@ -496,7 +504,7 @@ fn an_upcoming_movie_counts_the_days_to_its_first_release() {
     assert_eq!(document["facts"]["home_release_available"], false);
     assert_eq!(
         reason_of(&document, "digital_release_date"),
-        fact_reason::NO_DIGITAL_RELEASE_DATE
+        FactAbsence::NoDigitalReleaseDate.code()
     );
 }
 
@@ -507,7 +515,10 @@ fn demand_facts_follow_the_catalog_read() {
     let document = document(context);
     for fact in ["other_requester_count", "pending_by_other_requester"] {
         assert_eq!(status_of(&document, fact), "unknown", "{fact}");
-        assert_eq!(reason_of(&document, fact), fact_reason::CATALOG_UNAVAILABLE);
+        assert_eq!(
+            reason_of(&document, fact),
+            RequestHoldReason::CatalogUnavailable.as_str()
+        );
     }
 }
 
@@ -519,15 +530,18 @@ fn watchlist_facts_say_why_they_have_no_value() {
     assert_eq!(status_of(&doc, "on_requester_watchlist"), "absent");
     assert_eq!(
         reason_of(&doc, "on_requester_watchlist"),
-        fact_reason::NO_WATCHLIST_LINKED
+        FactAbsence::NoWatchlistLinked.code()
     );
 
     let mut context = context_with(full_snapshot());
-    context.watchlist = RequestWatchlistContext::Unavailable(fact_reason::WATCHLIST_STALE);
+    context.watchlist = RequestWatchlistContext::Unavailable(RequestHoldReason::WatchlistStale);
     let doc = document(context);
     for fact in ["on_requester_watchlist", "requester_watchlist_days"] {
         assert_eq!(status_of(&doc, fact), "unknown", "{fact}");
-        assert_eq!(reason_of(&doc, fact), fact_reason::WATCHLIST_STALE);
+        assert_eq!(
+            reason_of(&doc, fact),
+            RequestHoldReason::WatchlistStale.as_str()
+        );
     }
 
     let mut context = context_with(full_snapshot());
@@ -538,7 +552,7 @@ fn watchlist_facts_say_why_they_have_no_value() {
     assert_eq!(doc["facts"]["on_requester_watchlist"], false);
     assert_eq!(
         reason_of(&doc, "requester_watchlist_days"),
-        fact_reason::NOT_ON_A_WATCHLIST
+        FactAbsence::NotOnAWatchlist.code()
     );
 }
 
@@ -550,20 +564,20 @@ fn unreadable_exclusions_and_title_counts_are_unknown_not_false_or_zero() {
     let document = document(context);
     assert_eq!(
         reason_of(&document, "list_excluded"),
-        fact_reason::LIST_EXCLUSIONS_UNAVAILABLE
+        RequestHoldReason::ListExclusionsUnavailable.as_str()
     );
     assert_eq!(
         reason_of(&document, "requester_titles_in_library_count"),
-        fact_reason::REQUESTER_TITLES_UNAVAILABLE
+        RequestHoldReason::RequesterTitlesUnavailable.as_str()
     );
 }
 
 #[test]
 fn storage_without_a_current_sample_is_unknown_never_zero() {
     for reason in [
-        fact_reason::STORAGE_NOT_SAMPLED,
-        fact_reason::STORAGE_SAMPLE_STALE,
-        fact_reason::STORAGE_CAPACITY_UNAVAILABLE,
+        RequestHoldReason::StorageNotSampled,
+        RequestHoldReason::StorageSampleStale,
+        RequestHoldReason::StorageCapacityUnavailable,
     ] {
         let mut context = context_with(full_snapshot());
         context.storage.capacity = Err(reason);
@@ -575,7 +589,7 @@ fn storage_without_a_current_sample_is_unknown_never_zero() {
             "storage_available_percent",
         ] {
             assert_eq!(status_of(&document, fact), "unknown", "{fact}");
-            assert_eq!(reason_of(&document, fact), reason, "{fact}");
+            assert_eq!(reason_of(&document, fact), reason.as_str(), "{fact}");
         }
     }
 
@@ -584,19 +598,35 @@ fn storage_without_a_current_sample_is_unknown_never_zero() {
     let document = document(context);
     assert_eq!(
         reason_of(&document, "storage_root_id"),
-        fact_reason::STORAGE_ROOT_UNAVAILABLE
+        RequestHoldReason::StorageRootUnavailable.as_str()
     );
 }
 
 #[test]
 fn fact_reason_codes_are_distinct() {
     let mut seen = std::collections::HashSet::new();
-    for code in fact_reason::ALL {
+    for code in RequestHoldReason::ALL
+        .map(RequestHoldReason::as_str)
+        .iter()
+        .chain(FactAbsence::CODES)
+    {
         assert!(seen.insert(*code), "{code} repeated");
         assert!(
             code.chars().all(|c| c.is_ascii_lowercase() || c == '_'),
             "{code}"
         );
+    }
+}
+
+/// Every reason a fact can be missing is either an answer or a hold, so a new
+/// one has to be sorted into the enum the API reads.
+#[test]
+fn every_fact_reason_is_a_hold_or_an_answer() {
+    for code in FactAbsence::CODES {
+        assert_eq!(RequestHoldReason::parse(code), None, "{code}");
+    }
+    for hold in RequestHoldReason::ALL {
+        assert_eq!(FactAbsence::parse(hold.as_str()), None, "{hold:?}");
     }
 }
 
@@ -1067,7 +1097,7 @@ async fn a_root_sampled_too_long_ago_reads_stale_and_still_makes_no_call() {
     assert_eq!(status_of(&document, "storage_available_bytes"), "unknown");
     assert_eq!(
         reason_of(&document, "storage_available_bytes"),
-        fact_reason::STORAGE_SAMPLE_STALE
+        RequestHoldReason::StorageSampleStale.as_str()
     );
 }
 
@@ -1153,7 +1183,10 @@ async fn skipping_the_watchlist_read_changes_only_the_watchlist_facts() {
     assert_eq!(read["facts"]["requester_watchlist_days"], 9);
     for fact in crate::request_rules::facts::WATCHLIST_FACT_NAMES {
         assert_eq!(status_of(&skipped, fact), "unknown");
-        assert_eq!(reason_of(&skipped, fact), fact_reason::NOT_YET_COLLECTED);
+        assert_eq!(
+            reason_of(&skipped, fact),
+            RequestHoldReason::NotYetCollected.as_str()
+        );
     }
 
     // Everything no rule can be denied by is identical either way.
@@ -1224,7 +1257,7 @@ fn an_unread_family_reads_unknown_and_leaves_every_other_fact_alone() {
             assert_eq!(status_of(&skipped, name), "unknown", "{name}");
             assert_eq!(
                 reason_of(&skipped, name),
-                fact_reason::NOT_YET_COLLECTED,
+                RequestHoldReason::NotYetCollected.as_str(),
                 "{name}"
             );
         }
@@ -1254,7 +1287,7 @@ async fn assembling_with_every_family_unread_matches_the_full_document_elsewhere
     for name in &unread {
         assert_eq!(
             reason_of(&skipped, name),
-            fact_reason::NOT_YET_COLLECTED,
+            RequestHoldReason::NotYetCollected.as_str(),
             "{name}"
         );
     }
@@ -1277,7 +1310,7 @@ async fn a_watchlist_that_has_not_synced_lately_is_unknown_not_false() {
     assert_eq!(status_of(&document, "on_requester_watchlist"), "unknown");
     assert_eq!(
         reason_of(&document, "on_requester_watchlist"),
-        fact_reason::WATCHLIST_STALE
+        RequestHoldReason::WatchlistStale.as_str()
     );
 }
 
@@ -1294,6 +1327,6 @@ async fn another_members_watchlist_is_not_the_requesters() {
     assert_eq!(status_of(&document, "on_requester_watchlist"), "absent");
     assert_eq!(
         reason_of(&document, "on_requester_watchlist"),
-        fact_reason::NO_WATCHLIST_LINKED
+        FactAbsence::NoWatchlistLinked.code()
     );
 }

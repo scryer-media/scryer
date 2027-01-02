@@ -4,7 +4,6 @@ use super::memory::{
     MemoryCharge, RawSearchBudget, compact_json_objects, result_heap, table_storage,
 };
 use super::{dedupe_exact_duplicate_releases, published_instant};
-use crate::error_reasons::raw_search as reasons;
 use crate::{
     AppError, AppResult, IndexerClient, IndexerSearchOutcome, IndexerSearchPageMetadata,
     IndexerSearchResult, RawTextSearchPage, RawTextSearchRequest,
@@ -17,17 +16,46 @@ use tokio::sync::{Mutex, Notify};
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
+crate::reason_codes! {
+    /// Every reason a refused or failed raw indexer search can name.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum RawSearchReason {
+        /// Retaining the complete source page would exceed the shared byte budget.
+        RetainedStateFull => "RAW_SEARCH_RETAINED_STATE_FULL",
+        /// The source returned a continuation already consumed by this generation.
+        CursorRepeated => "RAW_SEARCH_CURSOR_REPEATED",
+        /// The source continuation is empty or exceeds the existing cursor byte bound.
+        CursorInvalid => "RAW_SEARCH_CURSOR_INVALID",
+        /// A requested offset cannot be represented by this server.
+        OffsetInvalid => "RAW_SEARCH_OFFSET_INVALID",
+        /// The owner explicitly cancelled this generation.
+        Cancelled => "RAW_SEARCH_CANCELLED",
+        /// The requested earlier page must be rebuilt from upstream sources.
+        HistoryExpired => "RAW_SEARCH_HISTORY_EXPIRED",
+        /// Every eligible source is currently limited by its existing quota rules.
+        AllSourcesLimited => "RAW_SEARCH_ALL_SOURCES_LIMITED",
+        /// No eligible source produced a successful response.
+        NoSourceSucceeded => "RAW_SEARCH_NO_SOURCE_SUCCEEDED",
+        /// The raw search coordinator could not complete the page.
+        SearchFailed => "RAW_SEARCH_FAILED",
+        /// A plugin search asked for recent paging and an RSS catch-up marker at
+        /// once; the host refuses it before the plugin runs.
+        RecentPagingWithRssCatchUp => "RAW_SEARCH_RECENT_PAGING_WITH_RSS_CATCH_UP",
+    }
+}
+
 pub const RAW_SEARCH_RESPONSE_DEADLINE: Duration = Duration::from_secs(75);
 pub const RAW_SEARCH_IDLE_TTL: Duration = Duration::from_mins(5);
 pub const RAW_SEARCH_PAGE_SIZE: usize = 100;
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 #[path = "raw_tests.rs"]
 mod tests;
 
 fn resource_refusal() -> AppError {
     AppError::validation_refused(
-        reasons::RETAINED_STATE_FULL,
+        RawSearchReason::RetainedStateFull,
         "Raw search retained-state capacity is full; retry the search".to_owned(),
     )
 }
@@ -443,12 +471,14 @@ impl RawSearchGeneration {
             match generation.page_until(offset, limit, deadline).await {
                 Ok(page) => return Ok((generation, page)),
                 Err(error)
-                    if error.validation_reason() == Some(reasons::HISTORY_EXPIRED)
+                    if error.validation_reason().and_then(RawSearchReason::parse)
+                        == Some(RawSearchReason::HistoryExpired)
                         || (!retried_capacity
-                            && error.validation_reason() == Some(reasons::RETAINED_STATE_FULL)) =>
+                            && error.validation_reason().and_then(RawSearchReason::parse)
+                                == Some(RawSearchReason::RetainedStateFull)) =>
                 {
-                    retried_capacity |=
-                        error.validation_reason() == Some(reasons::RETAINED_STATE_FULL);
+                    retried_capacity |= error.validation_reason().and_then(RawSearchReason::parse)
+                        == Some(RawSearchReason::RetainedStateFull);
                     let mut successor = generation.rebuild.lock().await;
                     let rebuilt = if let Some(rebuilt) = successor.upgrade() {
                         rebuilt
@@ -490,7 +520,7 @@ impl RawSearchGeneration {
         let limit = limit.clamp(1, RAW_SEARCH_PAGE_SIZE);
         let end = offset.checked_add(limit).ok_or_else(|| {
             AppError::validation_refused(
-                reasons::OFFSET_INVALID,
+                RawSearchReason::OffsetInvalid,
                 "Raw search offset is out of range".to_owned(),
             )
         })?;
@@ -508,7 +538,7 @@ impl RawSearchGeneration {
             state.active_offset = offset;
             if offset < state.history_start {
                 return Err(AppError::validation_refused(
-                    reasons::HISTORY_EXPIRED,
+                    RawSearchReason::HistoryExpired,
                     "This earlier raw search page must be rebuilt".to_owned(),
                 ));
             }
@@ -522,7 +552,7 @@ impl RawSearchGeneration {
             let mut state = self.state.lock().await;
             if self.cancel.is_cancelled() {
                 return Err(AppError::validation_refused(
-                    reasons::CANCELLED,
+                    RawSearchReason::Cancelled,
                     "Raw search was cancelled".to_owned(),
                 ));
             }
@@ -810,7 +840,7 @@ impl RawSearchGeneration {
                     if page.next_cursor.as_ref().is_some_and(|cursor| {
                         cursor.is_empty() || cursor.len() > crate::INDEXER_PAGE_CURSOR_MAX_BYTES
                     }) {
-                        source.refusal_reason = Some(reasons::CURSOR_INVALID);
+                        source.refusal_reason = Some(RawSearchReason::CursorInvalid.code());
                         page.next_cursor = None;
                         if page.completion.is_complete() {
                             let reason =
@@ -829,7 +859,7 @@ impl RawSearchGeneration {
                     if let Some(cursor) = &page.next_cursor
                         && !source.visited.insert(cursor.clone())
                     {
-                        source.refusal_reason = Some(reasons::CURSOR_REPEATED);
+                        source.refusal_reason = Some(RawSearchReason::CursorRepeated.code());
                     }
                     source.cursor = page.next_cursor.clone();
                     source.exhausted = page.completion.is_complete()
@@ -846,7 +876,7 @@ impl RawSearchGeneration {
                     source.stopped |= source.refusal_reason.is_some();
                     source.page = Some(page);
                 } else {
-                    source.refusal_reason = Some(reasons::RETAINED_STATE_FULL);
+                    source.refusal_reason = Some(RawSearchReason::RetainedStateFull.code());
                 }
             }
         }
@@ -855,7 +885,7 @@ impl RawSearchGeneration {
             // Do not retain uncharged cursor storage. No terminal claim and
             // no truncated tail: refuse the generation on its next read.
             let source = &mut state.sources[index];
-            source.refusal_reason = Some(reasons::RETAINED_STATE_FULL);
+            source.refusal_reason = Some(RawSearchReason::RetainedStateFull.code());
             source.cursor = None;
             source.visited = HashSet::new();
             source.page_fingerprints = HashSet::new();
@@ -877,7 +907,7 @@ impl RawSearchGeneration {
         if state
             .sources
             .iter()
-            .any(|source| source.refusal_reason == Some(reasons::RETAINED_STATE_FULL))
+            .any(|source| source.refusal_reason == Some(RawSearchReason::RetainedStateFull.code()))
         {
             return Err(resource_refusal());
         }
@@ -987,9 +1017,9 @@ impl RawSearchGeneration {
                         | crate::IndexerSearchIncompleteReason::QueryBudgetExhausted), .. })));
             return Err(AppError::temporary_unavailable_reason(
                 if limited {
-                    reasons::ALL_SOURCES_LIMITED
+                    RawSearchReason::AllSourcesLimited
                 } else {
-                    reasons::NO_SOURCE_SUCCEEDED
+                    RawSearchReason::NoSourceSucceeded
                 },
                 "No indexer could complete this raw search",
                 state
@@ -1001,7 +1031,7 @@ impl RawSearchGeneration {
         }
         if offset < state.history_start {
             return Err(AppError::validation_refused(
-                reasons::HISTORY_EXPIRED,
+                RawSearchReason::HistoryExpired,
                 "This earlier raw search page must be rebuilt".to_owned(),
             ));
         }

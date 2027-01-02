@@ -155,26 +155,28 @@ async fn unique_constraints_enforce_settings_and_user_permission_masks() {
         .expect("insert user");
 
     sqlx::query(
-        "INSERT INTO user_app_permission_masks (user_id, permission_mask, updated_at)
-        VALUES (?, ?, ?)",
+        "INSERT INTO permission_sets (id, user_id, app_permission_mask, updated_at)
+        VALUES (?, ?, ?, ?)",
     )
+    .bind("set-1")
     .bind("user-1")
     .bind(1_i64)
     .bind(&now)
     .execute(&pool)
     .await
-    .expect("insert first app permission mask");
+    .expect("insert first permission set");
 
-    let duplicate_app_permission_mask = sqlx::query(
-        "INSERT INTO user_app_permission_masks (user_id, permission_mask, updated_at)
-        VALUES (?, ?, ?)",
+    let duplicate_permission_set = sqlx::query(
+        "INSERT INTO permission_sets (id, user_id, app_permission_mask, updated_at)
+        VALUES (?, ?, ?, ?)",
     )
+    .bind("set-2")
     .bind("user-1")
     .bind(1_i64)
     .bind(&now)
     .execute(&pool)
     .await;
-    assert!(duplicate_app_permission_mask.is_err());
+    assert!(duplicate_permission_set.is_err());
 
     let _ = std::fs::remove_file(db);
 }
@@ -200,6 +202,7 @@ async fn user_crud_queries_work() {
             account_kind: Default::default(),
             authorization: Default::default(),
         },
+        Default::default(),
     )
     .await
     .expect("create user");
@@ -284,6 +287,7 @@ async fn conditional_own_password_updates_allow_one_initial_claim_and_reject_sta
             account_kind: Default::default(),
             authorization: Default::default(),
         },
+        Default::default(),
     )
     .await
     .expect("create passwordless user");
@@ -385,6 +389,8 @@ async fn sqlite_show_queries_roundtrip() {
     let shows = show_store(&services);
 
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: "title-show-1".into(),
         name: "Sample Show".into(),
         facet: MediaFacet::Series,
@@ -443,6 +449,44 @@ async fn sqlite_show_queries_roundtrip() {
     ShowRepository::create_collection(&shows, collection.clone())
         .await
         .expect("insert collection");
+
+    // A season has no poster until one is stored; storing the same address
+    // again changes nothing.
+    let title_ids = [title.id.clone()];
+    assert!(
+        ShowRepository::list_collection_poster_urls(&shows, &title_ids)
+            .await
+            .expect("read season posters")
+            .is_empty()
+    );
+    let poster = scryer_application::CollectionPosterUrlUpdate {
+        collection_id: collection.id.clone(),
+        poster_url: "https://image.example/season-one.jpg".into(),
+    };
+    let posters = std::slice::from_ref(&poster);
+    assert_eq!(
+        ShowRepository::update_collection_poster_urls(&shows, posters)
+            .await
+            .expect("store season poster"),
+        1
+    );
+    assert_eq!(
+        ShowRepository::update_collection_poster_urls(&shows, posters)
+            .await
+            .expect("store the same season poster"),
+        0
+    );
+    assert_eq!(
+        ShowRepository::list_collection_poster_urls(&shows, &title_ids)
+            .await
+            .expect("read stored season posters"),
+        vec![scryer_application::CollectionPosterUrl {
+            title_id: title.id.clone(),
+            collection_id: collection.id.clone(),
+            poster_url: poster.poster_url.clone(),
+        }]
+    );
+
     let movie_link = ShowRepository::upsert_series_movie_link(
         &shows,
         scryer_domain::SeriesMovieLink {

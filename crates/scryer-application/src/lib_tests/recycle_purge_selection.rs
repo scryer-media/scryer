@@ -94,6 +94,7 @@ impl PurgeFixture {
                 episode_ids: None,
                 media_row: None,
                 link_target: None,
+                swap: None,
             };
             let recycled = crate::recycle_bin::recycle_file(
                 &config,
@@ -304,7 +305,7 @@ async fn narrow_purge_selection_accepts_the_same_libraries_and_refusals() {
         .expect_err("a damaged entry is not purgeable");
     assert_eq!(
         refusal.reason(),
-        Some(crate::error_reasons::jobs::RECYCLE_ENTRY_NOT_FOUND)
+        Some(crate::JobsReason::RecycleEntryNotFound.code())
     );
     assert_eq!(
         fixture

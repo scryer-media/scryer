@@ -49,6 +49,8 @@ export type TourIcon =
 export type TourHop = {
   /** Translation key of the entry's own label. */
   labelKey: string;
+  /** The entry's label in a request-only viewer's menu, when it differs. */
+  requesterLabelKey?: string;
   /** The entry, named as it appears once the hop before it has opened. */
   target: TourTarget;
   /** The page the entry opens; the last hop's is the step's page. */
@@ -56,8 +58,11 @@ export type TourHop = {
 };
 
 export type TourPath = {
-  /** The id of the menu section that holds the first entry, e.g. `catalogs`. */
-  section: string;
+  /**
+   * The id of the menu section that holds the first entry, e.g. `catalogs`.
+   * Left out for a viewer whose menu has no sections.
+   */
+  section?: string;
   hops: readonly TourHop[];
 };
 
@@ -71,6 +76,8 @@ export type TourStep = {
   titleKey: string;
   /** Translation key of the card's text. */
   bodyKey: string;
+  /** Text for a request-only viewer, when `bodyKey` speaks of what they lack. */
+  requesterBodyKey?: string;
   icon?: TourIcon;
   /**
    * Element to spotlight. Until it shows, or when it never does, the page is

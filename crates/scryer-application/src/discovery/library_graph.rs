@@ -10,12 +10,31 @@
 //! facet left with no owned titles loses its stored graph.
 
 use super::*;
-use crate::error_reasons;
 use crate::library_scan::{LibraryGraphAxis, LibraryGraphGatewayInput, LibraryGraphGatewayResult};
 use crate::ports::{
     DiscoveryContextTitle, LibraryGraphClusterRecord, LibraryGraphEdgeRecord,
     LibraryGraphNodeRecord, LibraryGraphRunRecord, LibraryGraphSnapshotRecord,
 };
+
+crate::reason_codes! {
+    /// Every reason the failed build of a library graph can name.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum LibraryGraphReason {
+        /// The gateway was at capacity for library graphs; a later sync run
+        /// retries once the backoff, or the wait the gateway asked for, has passed.
+        GatewayQueueFull => "LIBRARY_GRAPH_GATEWAY_QUEUE_FULL",
+        /// The gateway was temporarily unreachable or unavailable; retried like
+        /// [`Self::GatewayQueueFull`].
+        GatewayUnavailable => "LIBRARY_GRAPH_GATEWAY_UNAVAILABLE",
+        /// The gateway answered the library graph request with an error.
+        GatewayFailed => "LIBRARY_GRAPH_GATEWAY_FAILED",
+        /// The graph came back but could not be stored.
+        StoreFailed => "LIBRARY_GRAPH_STORE_FAILED",
+        /// A newer graph replaced the stored one twice while it was being read.
+        ReadSuperseded => "LIBRARY_GRAPH_READ_SUPERSEDED",
+    }
+}
 
 /// The embedding space every library graph is built in. This is the one place
 /// a future per-instance choice of axis would hang off; nothing else in Scryer
@@ -115,7 +134,7 @@ pub(crate) struct LibraryGraphRebuildSummary {
     pub(crate) node_count: usize,
     pub(crate) edge_count: usize,
     pub(crate) cluster_count: usize,
-    pub(crate) error_code: Option<&'static str>,
+    pub(crate) error_code: Option<LibraryGraphReason>,
 }
 
 /// One owned subject as the graph submits it.
@@ -249,11 +268,10 @@ pub(crate) fn library_graph_retry_due(
         return !has_complete;
     }
     let transient = matches!(
-        run.error_code.as_deref(),
-        Some(
-            error_reasons::library_graph::GATEWAY_QUEUE_FULL
-                | error_reasons::library_graph::GATEWAY_UNAVAILABLE
-        )
+        run.error_code
+            .as_ref()
+            .and_then(crate::reason_codes::StoredReason::known),
+        Some(LibraryGraphReason::GatewayQueueFull | LibraryGraphReason::GatewayUnavailable)
     );
     if !transient && has_complete {
         return false;
@@ -269,13 +287,13 @@ pub(crate) fn library_graph_retry_due(
 }
 
 /// The run-level code a failed build records.
-fn library_graph_failure_code(error: &AppError) -> &'static str {
-    if error.reason() == Some(error_reasons::metadata_gateway::QUEUE_FULL) {
-        return error_reasons::library_graph::GATEWAY_QUEUE_FULL;
+fn library_graph_failure_code(error: &AppError) -> LibraryGraphReason {
+    if crate::MetadataGatewayReason::of(error) == Some(crate::MetadataGatewayReason::QueueFull) {
+        return LibraryGraphReason::GatewayQueueFull;
     }
     match error {
-        AppError::TemporaryUnavailable { .. } => error_reasons::library_graph::GATEWAY_UNAVAILABLE,
-        _ => error_reasons::library_graph::GATEWAY_FAILED,
+        AppError::TemporaryUnavailable { .. } => LibraryGraphReason::GatewayUnavailable,
+        _ => LibraryGraphReason::GatewayFailed,
     }
 }
 
@@ -495,7 +513,9 @@ impl AppUseCase {
         actor: &User,
         query: LibraryGraphQuery,
     ) -> AppResult<Option<LibraryGraphView>> {
-        let visibility = self.discovery_visibility(actor).await?;
+        // The graph shows titles the library holds, so a facet turned off for
+        // the instance keeps its graph.
+        let visibility = self.discovery_record_visibility(actor).await?;
         if !visibility.allows_facet(&query.facet) {
             return Ok(None);
         }
@@ -829,7 +849,7 @@ impl AppUseCase {
                 let code = library_graph_failure_code(&error);
                 warn!(
                     facet,
-                    error_code = code,
+                    error_code = code.code(),
                     error = %error,
                     "library graph build failed"
                 );
@@ -854,8 +874,8 @@ impl AppUseCase {
             .commit_library_graph(&snapshot)
             .await
         {
-            let code = error_reasons::library_graph::STORE_FAILED;
-            warn!(facet, error_code = code, error = %error, "library graph could not be stored");
+            let code = LibraryGraphReason::StoreFailed;
+            warn!(facet, error_code = code.code(), error = %error, "library graph could not be stored");
             run.generated_at = None;
             self.record_failed_library_graph_run(&mut run, &mut summary, code, &error)
                 .await;
@@ -877,12 +897,12 @@ impl AppUseCase {
         &self,
         run: &mut LibraryGraphRunRecord,
         summary: &mut LibraryGraphRebuildSummary,
-        code: &'static str,
+        code: LibraryGraphReason,
         error: &AppError,
     ) {
         let failed_at = self.runtime.environment.now();
         run.status = LIBRARY_GRAPH_RUN_FAILED.to_string();
-        run.error_code = Some(code.to_string());
+        run.error_code = Some(code.into());
         run.error_text = Some(error.to_string());
         run.retry_after_seconds = library_graph_retry_after_seconds(error);
         run.completed_at = Some(failed_at);
@@ -908,6 +928,6 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 #[path = "library_graph_tests.rs"]
 mod tests;

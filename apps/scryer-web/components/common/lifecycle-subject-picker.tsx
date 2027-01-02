@@ -13,7 +13,7 @@ export function LifecycleSubjectPicker({
   const t = useTranslate();
   const [title, setTitle] = React.useState<TitleRecord | null>(null);
   return (
-    <div className="grid gap-3 md:grid-cols-3">
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
       <TitleAutocompletePicker
         selectedTitle={title}
         selectedTitleId={title?.id ?? null}

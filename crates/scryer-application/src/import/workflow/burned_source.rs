@@ -8,12 +8,28 @@ pub(crate) enum BurnedDataCleanupOutcome {
     Skipped(&'static str),
     /// An I/O error while deleting (message).
     Failed(String),
+    /// The share the download is on gave no usable answer, so the cleanup
+    /// stopped there: the download is not known to be removed, nor to be gone.
+    NotReached {
+        cause: crate::disk::PathFaultCause,
+        /// The rejected files removed before the share stopped answering.
+        deleted_files: Vec<PathBuf>,
+    },
+}
+
+/// Why one burned entry was not removed.
+enum BurnedEntryKept {
+    Failed(String),
+    NotReached(crate::disk::PathFaultCause),
 }
 
 /// Applies the filesystem policy for burned Usenet download data using explicit protected roots.
-// disk-guard: the lstat decides what is deleted, so it must see a link or
-// file put there a moment ago.
-#[allow(clippy::disallowed_methods)]
+///
+/// What is at each path is read fresh, a link not followed, since it decides
+/// what is deleted. Probes: one read of the job directory, then for each
+/// rejected file one read and one removal, or for the whole directory the disk
+/// service's tree removal. One more read only where something on a share was
+/// found gone on its removal.
 pub(crate) async fn delete_burned_download_data_with_roots(
     job_dir: &Path,
     rejected_sources: &[PathBuf],
@@ -30,19 +46,22 @@ pub(crate) async fn delete_burned_download_data_with_roots(
         return skipped_burned_data_cleanup(job_dir, "job_dir_is_filesystem_root");
     }
 
-    let metadata = match tokio::fs::symlink_metadata(job_dir).await {
-        Ok(metadata) => metadata,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+    let kind = match Disk::process().read_name(job_dir).await {
+        Ok(read) => read.kind,
+        Err(fault) if fault.cause() == crate::disk::PathFaultCause::Missing => {
             return skipped_burned_data_cleanup(job_dir, "job_dir_missing");
         }
-        Err(error) => return failed_burned_data_cleanup(job_dir, error),
+        Err(fault) if share_left_unanswered(job_dir, fault.cause()) => {
+            return unreached_burned_data_cleanup(job_dir, fault.cause(), Vec::new());
+        }
+        Err(fault) => return failed_burned_data_cleanup(job_dir, fault.words()),
     };
 
-    if metadata.file_type().is_symlink() {
+    if kind == EntryKind::Symlink {
         return skipped_burned_data_cleanup(job_dir, "job_dir_is_symlink");
     }
 
-    if metadata.is_file() {
+    if kind == EntryKind::File {
         if !rejected_sources.iter().any(|source| source == job_dir) {
             return skipped_burned_data_cleanup(job_dir, "job_file_not_rejected_source");
         }
@@ -52,13 +71,13 @@ pub(crate) async fn delete_burned_download_data_with_roots(
             return skipped_burned_data_cleanup(job_dir, "job_dir_overlaps_protected_root");
         }
 
-        return match tokio::fs::remove_file(job_dir).await {
+        return match remove_burned_entry(job_dir, Remove::File).await {
             Ok(()) => deleted_burned_data_files(job_dir, vec![job_dir.to_path_buf()]),
-            Err(error) => failed_burned_data_cleanup(job_dir, error),
+            Err(kept) => kept_burned_data(job_dir, kept, Vec::new()),
         };
     }
 
-    if !metadata.is_dir() {
+    if kind != EntryKind::Directory {
         return skipped_burned_data_cleanup(job_dir, "job_dir_not_directory");
     }
 
@@ -80,19 +99,67 @@ pub(crate) async fn delete_burned_download_data_with_roots(
         .iter()
         .any(|source| source.parent() == Some(job_dir))
     {
-        return match delete_existing_rejected_files(job_dir, &rejected_sources_in_job_dir).await {
-            Ok(deleted_files) if deleted_files.is_empty() => {
+        let mut deleted_files = Vec::new();
+        let deleted = delete_existing_rejected_files(
+            job_dir,
+            &rejected_sources_in_job_dir,
+            &mut deleted_files,
+        );
+        return match deleted.await {
+            Ok(()) if deleted_files.is_empty() => {
                 skipped_burned_data_cleanup(job_dir, "rejected_source_missing")
             }
-            Ok(deleted_files) => deleted_burned_data_files(job_dir, deleted_files),
-            Err(error) => failed_burned_data_cleanup(job_dir, error),
+            Ok(()) => deleted_burned_data_files(job_dir, deleted_files),
+            Err(kept) => kept_burned_data(job_dir, kept, deleted_files),
         };
     }
 
-    match crate::fs_safety::remove_dir_all_safely_if_exists(job_dir).await {
+    match remove_burned_entry(job_dir, Remove::TreeEvenReadOnly).await {
         Ok(()) => deleted_burned_data_directory(job_dir),
-        Err(error) => failed_burned_data_cleanup(job_dir, error),
+        Err(kept) => kept_burned_data(job_dir, kept, Vec::new()),
     }
+}
+
+/// Removes one entry of a burned download, just read as there. A folder tree
+/// that went away meanwhile counts as removed, as it always did; a file does
+/// not. Where shares appear, "already gone" is read once more, because a share
+/// that is not connected, and a tree whose entries changed while it was being
+/// removed, answer so too.
+async fn remove_burned_entry(path: &Path, what: Remove) -> Result<(), BurnedEntryKept> {
+    let disk = Disk::process();
+    let error = match disk.remove(path, what).await {
+        Ok(Removal::Removed) => return Ok(()),
+        Ok(Removal::AlreadyAbsent) => std::io::Error::from(std::io::ErrorKind::NotFound),
+        Err(error) => {
+            let error = std::io::Error::from(error);
+            return Err(match share_failure_cause(&error) {
+                Some(cause) => BurnedEntryKept::NotReached(cause),
+                None => {
+                    BurnedEntryKept::Failed(format!("failed to remove {}: {error}", path.display()))
+                }
+            });
+        }
+    };
+    let is_tree = matches!(what, Remove::Tree | Remove::TreeEvenReadOnly);
+    if is_where_shares_appear(path) {
+        match disk.read_name(path).await {
+            Ok(_) => {
+                return Err(BurnedEntryKept::Failed(format!(
+                    "{} is still there after its removal",
+                    path.display()
+                )));
+            }
+            Err(fault) if fault.cause() == crate::disk::PathFaultCause::Missing => {}
+            Err(fault) => return Err(BurnedEntryKept::NotReached(fault.cause())),
+        }
+    }
+    if is_tree {
+        return Ok(());
+    }
+    Err(BurnedEntryKept::Failed(format!(
+        "failed to remove {}: {error}",
+        path.display()
+    )))
 }
 
 /// Collects configured roots that must not be deleted, then applies burned-data cleanup.
@@ -102,15 +169,13 @@ pub(crate) async fn delete_burned_download_data(
     rejected_sources: &[PathBuf],
 ) -> BurnedDataCleanupOutcome {
     let job_dir = stored_path_to_path_buf(&completed_local.dest_dir);
-    let libraries = match app.services.catalog.libraries.list(None).await {
-        Ok(libraries) => libraries,
+    let library_roots = match app.all_library_root_paths().await {
+        Ok(roots) => roots
+            .iter()
+            .map(|root| stored_path_to_path_buf(root))
+            .collect::<Vec<_>>(),
         Err(error) => return failed_burned_data_cleanup(&job_dir, error),
     };
-    let library_roots =
-        crate::catalog_workflow::library_root_folders_from_libraries(&libraries, None)
-            .into_iter()
-            .map(|root| stored_path_to_path_buf(&root.path))
-            .collect::<Vec<_>>();
     let recycle_bin_configs = app
         .recycle_bin_configs_for_media_roots(
             library_roots
@@ -167,52 +232,65 @@ fn job_dir_overlaps_protected_root(job_dir: &Path, protected_roots: &[PathBuf]) 
     protected_roots
         .iter()
         .filter(|root| !root.is_empty())
-        .any(|root| path_is_under_root(job_dir, root) || path_is_under_root(root, job_dir))
+        .any(|root| {
+            path_is_under_root(job_dir, root)
+                || path_is_under_root(root, job_dir)
+                || share_spelling_is_under_root(job_dir, root)
+                || share_spelling_is_under_root(root, job_dir)
+        })
 }
 
 fn container_root_is_within_job_dir(job_dir: &Path, container_roots: &[PathBuf]) -> bool {
     container_roots
         .iter()
         .filter(|root| !root.is_empty())
-        .any(|root| path_is_under_root(root, job_dir))
+        .any(|root| {
+            path_is_under_root(root, job_dir) || share_spelling_is_under_root(root, job_dir)
+        })
 }
 
-// disk-guard: as for `delete_burned_download_data_with_roots`.
-#[allow(clippy::disallowed_methods)]
+/// [`path_is_under_root`] without regard to case, where shares appear: a share
+/// keeps names so, and one folder can be written two ways. Only ever used to
+/// refuse a removal.
+fn share_spelling_is_under_root(path: &Path, root: &Path) -> bool {
+    let folded = |path: &Path| PathBuf::from(path.to_string_lossy().to_lowercase());
+    is_where_shares_appear(path) && path_is_under_root(&folded(path), &folded(root))
+}
+
+/// Removes the rejected files that are still there, adding each to
+/// `deleted_files` once it is gone, and stops at the first it cannot remove.
 async fn delete_existing_rejected_files(
     job_dir: &Path,
     rejected_sources: &[&PathBuf],
-) -> Result<Vec<PathBuf>, String> {
-    let mut deleted_files = Vec::new();
+    deleted_files: &mut Vec<PathBuf>,
+) -> Result<(), BurnedEntryKept> {
     for source in rejected_sources {
-        let metadata = match tokio::fs::symlink_metadata(source).await {
-            Ok(metadata) => metadata,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
-            Err(error) => {
-                return Err(format!(
-                    "failed to inspect rejected source {} in {}: {error}",
+        let read = match Disk::process().read_name(source.as_path()).await {
+            Ok(read) => read,
+            Err(fault) if fault.cause() == crate::disk::PathFaultCause::Missing => continue,
+            Err(fault) if share_left_unanswered(source, fault.cause()) => {
+                return Err(BurnedEntryKept::NotReached(fault.cause()));
+            }
+            Err(fault) => {
+                return Err(BurnedEntryKept::Failed(format!(
+                    "failed to inspect rejected source {} in {}: {}",
                     source.display(),
-                    job_dir.display()
-                ));
+                    job_dir.display(),
+                    fault.words()
+                )));
             }
         };
-        if !metadata.is_file() && !metadata.file_type().is_symlink() {
-            return Err(format!(
+        if !matches!(read.kind, EntryKind::File | EntryKind::Symlink) {
+            return Err(BurnedEntryKept::Failed(format!(
                 "refusing to delete non-file rejected source {} in {}",
                 source.display(),
                 job_dir.display()
-            ));
+            )));
         }
-        tokio::fs::remove_file(source).await.map_err(|error| {
-            format!(
-                "failed to delete rejected source {} in {}: {error}",
-                source.display(),
-                job_dir.display()
-            )
-        })?;
+        remove_burned_entry(source, Remove::File).await?;
         deleted_files.push((*source).clone());
     }
-    Ok(deleted_files)
+    Ok(())
 }
 
 fn deleted_burned_data_directory(job_dir: &Path) -> BurnedDataCleanupOutcome {
@@ -259,7 +337,38 @@ fn failed_burned_data_cleanup(
     BurnedDataCleanupOutcome::Failed(message)
 }
 
-#[cfg(test)]
+fn unreached_burned_data_cleanup(
+    job_dir: &Path,
+    cause: crate::disk::PathFaultCause,
+    deleted_files: Vec<PathBuf>,
+) -> BurnedDataCleanupOutcome {
+    tracing::warn!(
+        path = %job_dir.display(),
+        outcome = "not_reached",
+        cause = %cause,
+        deleted_files = ?deleted_files,
+        "import: the share of the burned download did not answer; its data is not known to be removed"
+    );
+    BurnedDataCleanupOutcome::NotReached {
+        cause,
+        deleted_files,
+    }
+}
+
+fn kept_burned_data(
+    job_dir: &Path,
+    kept: BurnedEntryKept,
+    deleted_files: Vec<PathBuf>,
+) -> BurnedDataCleanupOutcome {
+    match kept {
+        BurnedEntryKept::Failed(message) => failed_burned_data_cleanup(job_dir, message),
+        BurnedEntryKept::NotReached(cause) => {
+            unreached_burned_data_cleanup(job_dir, cause, deleted_files)
+        }
+    }
+}
+
+#[cfg(all(test, unit_test_group = "2"))]
 mod burned_source_tests {
     use super::*;
 
@@ -518,5 +627,215 @@ mod burned_source_tests {
             BurnedDataCleanupOutcome::DeletedFiles(vec![video.clone()])
         );
         assert!(!video.exists());
+    }
+
+    mod on_a_share {
+        use super::*;
+        use crate::disk::PathFaultCause;
+        use crate::disk::test_support::{
+            CallRefusal, ConnectRefusal, LostAnswer, ShareCall, TestShare,
+        };
+
+        const JOB: &str = "downloads/complete/Fixture.Movie.2000.1080p-GRP";
+        const VIDEO: &str = "downloads/complete/Fixture.Movie.2000.1080p-GRP/release/fixture.mkv";
+        const NOTES: &str = "downloads/complete/Fixture.Movie.2000.1080p-GRP/release/fixture.nfo";
+        const NEIGHBOUR: &str = "downloads/complete/Other.Fixture.2001-GRP/other.mkv";
+
+        fn share_with_job() -> TestShare {
+            let share = TestShare::mount();
+            share.put_file(VIDEO, b"synthetic video");
+            share.put_file(NOTES, b"synthetic notes");
+            share.put_file(NEIGHBOUR, b"someone else's");
+            share.reset_calls();
+            share
+        }
+
+        async fn clean(
+            share: &TestShare,
+            job: &str,
+            rejected: &[&str],
+        ) -> BurnedDataCleanupOutcome {
+            let rejected: Vec<_> = rejected.iter().map(|below| share.path(below)).collect();
+            delete_burned_download_data_with_roots(&share.path(job), &rejected, &[], &[]).await
+        }
+
+        fn not_reached(cause: PathFaultCause) -> BurnedDataCleanupOutcome {
+            BurnedDataCleanupOutcome::NotReached {
+                cause,
+                deleted_files: Vec::new(),
+            }
+        }
+
+        fn assert_neighbour(share: &TestShare) {
+            assert_eq!(
+                share.file_bytes(NEIGHBOUR).as_deref(),
+                Some(b"someone else's".as_slice())
+            );
+        }
+
+        #[tokio::test]
+        async fn a_job_directory_goes_and_its_neighbour_stays() {
+            let share = share_with_job();
+            assert_eq!(
+                clean(&share, JOB, &[VIDEO]).await,
+                BurnedDataCleanupOutcome::DeletedDirectory(share.path(JOB))
+            );
+            assert_eq!(
+                share.names("downloads/complete"),
+                Some(vec!["Other.Fixture.2001-GRP".to_owned()])
+            );
+            assert_neighbour(&share);
+            assert_eq!(share.calls(ShareCall::Stat), 2);
+            assert_eq!(share.calls(ShareCall::RemoveFile), 2);
+            assert_eq!(share.calls(ShareCall::RemoveFolder), 2);
+            // Each of the two folders is listed, and once more when emptied.
+            assert_eq!(share.calls(ShareCall::List), 4);
+            assert_eq!(share.calls(ShareCall::ListMore), 6);
+            assert_eq!(share.total_calls(), 16);
+        }
+
+        #[tokio::test]
+        async fn only_the_rejected_file_leaves_a_shared_folder() {
+            let share = share_with_job();
+            let rejected = "downloads/complete/fixture.mkv";
+            share.put_file(rejected, b"synthetic video");
+            assert_eq!(
+                clean(&share, "downloads/complete", &[rejected]).await,
+                BurnedDataCleanupOutcome::DeletedFiles(vec![share.path(rejected)])
+            );
+            assert_eq!(share.file_bytes(rejected), None);
+            assert!(share.file_bytes(VIDEO).is_some());
+            assert_neighbour(&share);
+            assert_eq!(share.calls(ShareCall::Stat), 2);
+            assert_eq!(share.calls(ShareCall::RemoveFile), 1);
+            assert_eq!(share.total_calls(), 3);
+        }
+
+        #[tokio::test]
+        async fn a_single_file_job_goes_alone() {
+            let share = share_with_job();
+            let job = "downloads/complete/fixture.mkv";
+            share.put_file(job, b"synthetic video");
+            assert_eq!(
+                clean(&share, job, &[job]).await,
+                BurnedDataCleanupOutcome::DeletedFiles(vec![share.path(job)])
+            );
+            assert!(share.file_bytes(VIDEO).is_some());
+            assert_neighbour(&share);
+        }
+
+        #[tokio::test]
+        async fn a_protected_or_container_root_in_another_spelling_is_refused() {
+            let share = share_with_job();
+            let rejected = [share.path(VIDEO)];
+            let library = [share.path("downloads/COMPLETE/fixture.movie.2000.1080p-grp/Release")];
+            for (protected, containers) in [(&library[..], &[][..]), (&[][..], &library[..])] {
+                assert_eq!(
+                    delete_burned_download_data_with_roots(
+                        &share.path(JOB),
+                        &rejected,
+                        protected,
+                        containers,
+                    )
+                    .await,
+                    BurnedDataCleanupOutcome::Skipped("job_dir_overlaps_protected_root")
+                );
+            }
+            assert!(share.file_bytes(VIDEO).is_some());
+        }
+
+        #[tokio::test]
+        async fn gone_is_not_the_same_as_unreachable() {
+            let share = share_with_job();
+            assert_eq!(
+                clean(&share, "downloads/complete/Absent.Fixture", &[]).await,
+                BurnedDataCleanupOutcome::Skipped("job_dir_missing")
+            );
+
+            share.refuse_connections(Some(ConnectRefusal::HostUnreachable));
+            assert_eq!(
+                clean(&share, JOB, &[VIDEO]).await,
+                not_reached(PathFaultCause::HostUnreachable)
+            );
+            share.refuse_connections(None);
+            assert!(share.file_bytes(VIDEO).is_some());
+            assert!(share.file_bytes(NOTES).is_some());
+            assert_neighbour(&share);
+
+            let (job, video) = (share.path(JOB), share.path(VIDEO));
+            drop(share);
+            assert_eq!(
+                delete_burned_download_data_with_roots(&job, &[video], &[], &[]).await,
+                not_reached(PathFaultCause::ShareNotConnected)
+            );
+        }
+
+        #[tokio::test]
+        async fn a_refused_removal_is_a_failure_and_no_answer_is_not_reached() {
+            let share = share_with_job();
+            share.refuse(ShareCall::RemoveFile, Some(CallRefusal::AccessDenied));
+            assert!(matches!(
+                clean(&share, JOB, &[VIDEO]).await,
+                BurnedDataCleanupOutcome::Failed(_)
+            ));
+            share.refuse(ShareCall::RemoveFile, Some(CallRefusal::TimedOut));
+            assert_eq!(
+                clean(&share, JOB, &[VIDEO]).await,
+                not_reached(PathFaultCause::TimedOut)
+            );
+            assert_eq!(share.calls(ShareCall::RemoveFolder), 0);
+            assert!(share.file_bytes(VIDEO).is_some());
+            assert!(share.file_bytes(NOTES).is_some());
+            assert_neighbour(&share);
+        }
+
+        /// The connection is lost at every call in turn: a read is asked again
+        /// and the removal goes on; a change, or a listing already under way,
+        /// is the last thing asked.
+        #[tokio::test]
+        async fn a_connection_lost_at_any_call_never_reads_as_deleted() {
+            for when in [LostAnswer::BeforeItRan, LostAnswer::AfterItRan] {
+                let (mut finished, mut stopped) = (0, 0);
+                for nth in 1..=16 {
+                    let share = share_with_job();
+                    share.lose_connection_at(nth, when);
+                    match clean(&share, JOB, &[VIDEO]).await {
+                        BurnedDataCleanupOutcome::DeletedDirectory(path) => {
+                            finished += 1;
+                            assert_eq!(path, share.path(JOB));
+                            assert_eq!(share.names(JOB), None, "{when:?} {nth}");
+                        }
+                        outcome => {
+                            stopped += 1;
+                            assert_eq!(outcome, not_reached(PathFaultCause::ConnectionLost));
+                            assert_eq!(share.total_calls(), u64::from(nth), "{when:?} {nth}");
+                        }
+                    }
+                    assert_neighbour(&share);
+                }
+                // Six reads; four changes and six listings under way.
+                assert_eq!((finished, stopped), (6, 10), "{when:?}");
+            }
+        }
+
+        #[tokio::test]
+        async fn files_removed_before_the_share_was_lost_are_named() {
+            let share = share_with_job();
+            let (first, second) = ("downloads/complete/a.mkv", "downloads/complete/b.mkv");
+            share.put_file(first, b"synthetic a");
+            share.put_file(second, b"synthetic b");
+            // Folder, file, its removal, file, its removal.
+            share.lose_connection_at(5, LostAnswer::BeforeItRan);
+            assert_eq!(
+                clean(&share, "downloads/complete", &[first, second]).await,
+                BurnedDataCleanupOutcome::NotReached {
+                    cause: PathFaultCause::ConnectionLost,
+                    deleted_files: vec![share.path(first)],
+                }
+            );
+            assert_eq!(share.file_bytes(first), None);
+            assert!(share.file_bytes(second).is_some());
+            assert_neighbour(&share);
+        }
     }
 }

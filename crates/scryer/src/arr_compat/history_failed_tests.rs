@@ -557,7 +557,10 @@ async fn a_record_without_a_scryer_grab_is_refused() {
         let foreign = fixture.sonarr_id("downloadFolderImported", "foreign-job");
         let (status, body) = fixture.mark("sonarr", foreign).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
-        assert_eq!(body[0]["errorCode"], refusal::HISTORY_NO_GRAB);
+        assert_eq!(
+            body[0]["errorCode"],
+            refusal::ArrCompatRefusal::HistoryNoGrab.code()
+        );
         assert!(fixture.blocklist().await.is_empty());
 
         // A grab whose submission has since gone is refused the same way
@@ -570,7 +573,10 @@ async fn a_record_without_a_scryer_grab_is_refused() {
         let import_id = fixture.sonarr_id("downloadFolderImported", "sab-ep1");
         let (status, body) = fixture.mark("sonarr", import_id).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
-        assert_eq!(body[0]["errorCode"], refusal::HISTORY_NO_GRAB);
+        assert_eq!(
+            body[0]["errorCode"],
+            refusal::ArrCompatRefusal::HistoryNoGrab.code()
+        );
         // The grab record itself is gone with its submission.
         let (status, _) = fixture
             .mark("sonarr", fixture.sonarr_id("grabbed", "sab-ep1"))
@@ -624,7 +630,8 @@ async fn marking_failed_needs_resolve_imports_and_manage_titles() {
             assert_eq!(status, StatusCode::FORBIDDEN, "{name}: {body}");
             assert_eq!(
                 body["reason"],
-                scryer_application::error_reasons::authorization::LIBRARY_ACCESS_DENIED
+                // The key holds what its owner holds, so the refusal names the key.
+                scryer_application::ApiKeyReason::OutsideKeyPermissions.code()
             );
         }
         assert!(fixture.blocklist().await.is_empty());

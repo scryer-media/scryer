@@ -7,6 +7,7 @@ import { useSearchParams } from "react-router";
 import { AssignTrackedDownloadTitleDialog } from "@/components/dialogs/assign-tracked-download-title-dialog";
 import { useManualImportLauncher } from "@/components/common/manual-import-launcher";
 import { ActivityView } from "@/components/views/activity-view";
+import { OpticalDiscsPanel } from "@/components/containers/optical-discs-panel";
 import { RunningJobsContainer } from "@/components/containers/running-jobs-container";
 import { LocationOperationPanel } from "@/components/views/activity/location-operation-panel";
 import { useTranslate } from "@/lib/context/translate-context";
@@ -52,7 +53,7 @@ import {
   matchesImportStatuses,
 } from "@/lib/utils/download-queue";
 
-type ActivityTab = Exclude<ActivitySection, "history" | "jobs">;
+type ActivityTab = Exclude<ActivitySection, "history" | "jobs" | "optical">;
 type SortConfigByTab = Record<ActivityTab, SortConfig>;
 
 const ACTIVITY_STATUS_OPTIONS: DownloadActivityStatus[] = [
@@ -817,7 +818,7 @@ export const ActivityContainer = memo(function ActivityContainer({
         setGlobalStatus(message, { level: "ERROR" });
         throw result.error;
       }
-      setGlobalStatus("Import cancellation requested.");
+      setGlobalStatus(t("queue.importCancelRequested"));
     },
     [executeCancelActiveImport, setGlobalStatus, t],
   );
@@ -833,6 +834,7 @@ export const ActivityContainer = memo(function ActivityContainer({
             />
           ) : null
         }
+        discs={<OpticalDiscsPanel id="activity-optical-discs" />}
         runningJobs={
           activeTab === "activity" ? (
             <RunningJobsContainer

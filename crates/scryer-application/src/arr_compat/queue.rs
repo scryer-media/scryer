@@ -14,7 +14,7 @@
 use std::collections::{HashMap, HashSet};
 
 use scryer_domain::{
-    ClientJobProtocol, DownloadQueueItem, DownloadQueueState, MediaFacet, TrackedDownloadState,
+    ClientJobProtocol, DownloadQueueItem, DownloadQueueState, TrackedDownloadState,
     TrackedDownloadStatus,
 };
 use tracing::info;
@@ -136,15 +136,110 @@ pub enum ArrQueueDetailsFilter {
     Title(i64),
 }
 
-/// A queue record's three Arr state fields, as serialized.
+/// Sonarr's `QueueStatus`: what the download client reports.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ArrQueueStatus {
+    Queued,
+    Downloading,
+    Paused,
+    Completed,
+    Warning,
+    Failed,
+}
+
+impl ArrQueueStatus {
+    pub const ALL: [Self; 6] = [
+        Self::Queued,
+        Self::Downloading,
+        Self::Paused,
+        Self::Completed,
+        Self::Warning,
+        Self::Failed,
+    ];
+
+    /// The spelling Sonarr and Radarr clients read.
+    pub fn wire_name(self) -> &'static str {
+        match self {
+            Self::Queued => "queued",
+            Self::Downloading => "downloading",
+            Self::Paused => "paused",
+            Self::Completed => "completed",
+            Self::Warning => "warning",
+            Self::Failed => "failed",
+        }
+    }
+}
+
+/// Sonarr's `TrackedDownloadState`: where the download is in its handling.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ArrTrackedDownloadState {
+    Downloading,
+    ImportPending,
+    Importing,
+    Imported,
+    ImportBlocked,
+    FailedPending,
+    Failed,
+    Ignored,
+}
+
+impl ArrTrackedDownloadState {
+    pub const ALL: [Self; 8] = [
+        Self::Downloading,
+        Self::ImportPending,
+        Self::Importing,
+        Self::Imported,
+        Self::ImportBlocked,
+        Self::FailedPending,
+        Self::Failed,
+        Self::Ignored,
+    ];
+
+    /// The spelling Sonarr and Radarr clients read.
+    pub fn wire_name(self) -> &'static str {
+        match self {
+            Self::Downloading => "downloading",
+            Self::ImportPending => "importPending",
+            Self::Importing => "importing",
+            Self::Imported => "imported",
+            Self::ImportBlocked => "importBlocked",
+            Self::FailedPending => "failedPending",
+            Self::Failed => "failed",
+            Self::Ignored => "ignored",
+        }
+    }
+}
+
+/// Sonarr's `TrackedDownloadStatus`: whether the download needs attention.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ArrTrackedDownloadStatus {
+    Ok,
+    Warning,
+    Error,
+}
+
+impl ArrTrackedDownloadStatus {
+    pub const ALL: [Self; 3] = [Self::Ok, Self::Warning, Self::Error];
+
+    /// The spelling Sonarr and Radarr clients read.
+    pub fn wire_name(self) -> &'static str {
+        match self {
+            Self::Ok => "ok",
+            Self::Warning => "warning",
+            Self::Error => "error",
+        }
+    }
+}
+
+/// A queue record's three Arr state fields.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ArrQueueStates {
     /// Sonarr's `QueueStatus`: what the client reports.
-    pub status: &'static str,
+    pub status: ArrQueueStatus,
     /// Sonarr's `TrackedDownloadState`: where the download is in its handling.
-    pub tracked_download_state: &'static str,
+    pub tracked_download_state: ArrTrackedDownloadState,
     /// Sonarr's `TrackedDownloadStatus`: whether it needs attention.
-    pub tracked_download_status: &'static str,
+    pub tracked_download_status: ArrTrackedDownloadStatus,
 }
 
 /// The Arr state fields of a queue item, from the client's state and
@@ -165,39 +260,55 @@ pub fn arr_queue_states(
     tracked_status: Option<TrackedDownloadStatus>,
 ) -> ArrQueueStates {
     let status = match state {
-        DownloadQueueState::Queued => "queued",
+        DownloadQueueState::Queued => ArrQueueStatus::Queued,
         DownloadQueueState::Downloading
         | DownloadQueueState::Verifying
         | DownloadQueueState::Repairing
-        | DownloadQueueState::Extracting => "downloading",
-        DownloadQueueState::Paused => "paused",
-        DownloadQueueState::Completed | DownloadQueueState::ImportPending => "completed",
-        DownloadQueueState::Warning => "warning",
-        DownloadQueueState::Failed => "failed",
+        | DownloadQueueState::Extracting => ArrQueueStatus::Downloading,
+        DownloadQueueState::Paused => ArrQueueStatus::Paused,
+        DownloadQueueState::Completed | DownloadQueueState::ImportPending => {
+            ArrQueueStatus::Completed
+        }
+        DownloadQueueState::Warning => ArrQueueStatus::Warning,
+        DownloadQueueState::Failed => ArrQueueStatus::Failed,
     };
     let tracked_download_state = match tracked_state {
-        Some(TrackedDownloadState::Downloading | TrackedDownloadState::Missing) => "downloading",
-        Some(TrackedDownloadState::ImportPending) => "importPending",
-        Some(TrackedDownloadState::Importing) => "importing",
-        Some(TrackedDownloadState::Imported | TrackedDownloadState::ImportedSeeding) => "imported",
-        Some(TrackedDownloadState::ImportBlocked) => "importBlocked",
-        Some(TrackedDownloadState::FailedPending) => "failedPending",
-        Some(TrackedDownloadState::Failed) => "failed",
-        Some(TrackedDownloadState::ImportDismissed | TrackedDownloadState::Ignored) => "ignored",
+        Some(TrackedDownloadState::Downloading | TrackedDownloadState::Missing) => {
+            ArrTrackedDownloadState::Downloading
+        }
+        Some(TrackedDownloadState::ImportPending) => ArrTrackedDownloadState::ImportPending,
+        Some(TrackedDownloadState::Importing) => ArrTrackedDownloadState::Importing,
+        Some(TrackedDownloadState::Imported | TrackedDownloadState::ImportedSeeding) => {
+            ArrTrackedDownloadState::Imported
+        }
+        Some(TrackedDownloadState::ImportBlocked) => ArrTrackedDownloadState::ImportBlocked,
+        Some(TrackedDownloadState::FailedPending) => ArrTrackedDownloadState::FailedPending,
+        Some(TrackedDownloadState::Failed) => ArrTrackedDownloadState::Failed,
+        Some(TrackedDownloadState::ImportDismissed | TrackedDownloadState::Ignored) => {
+            ArrTrackedDownloadState::Ignored
+        }
         None => match state {
-            DownloadQueueState::Completed | DownloadQueueState::ImportPending => "importPending",
-            DownloadQueueState::Failed => "failedPending",
-            _ => "downloading",
+            DownloadQueueState::Completed | DownloadQueueState::ImportPending => {
+                ArrTrackedDownloadState::ImportPending
+            }
+            DownloadQueueState::Failed => ArrTrackedDownloadState::FailedPending,
+            DownloadQueueState::Queued
+            | DownloadQueueState::Downloading
+            | DownloadQueueState::Verifying
+            | DownloadQueueState::Repairing
+            | DownloadQueueState::Extracting
+            | DownloadQueueState::Paused
+            | DownloadQueueState::Warning => ArrTrackedDownloadState::Downloading,
         },
     };
     let tracked_download_status = match tracked_status {
-        Some(TrackedDownloadStatus::Ok) => "ok",
-        Some(TrackedDownloadStatus::Warning) => "warning",
-        Some(TrackedDownloadStatus::Error) => "error",
+        Some(TrackedDownloadStatus::Ok) => ArrTrackedDownloadStatus::Ok,
+        Some(TrackedDownloadStatus::Warning) => ArrTrackedDownloadStatus::Warning,
+        Some(TrackedDownloadStatus::Error) => ArrTrackedDownloadStatus::Error,
         None if state == DownloadQueueState::Failed
             || tracked_state == Some(TrackedDownloadState::Failed) =>
         {
-            "error"
+            ArrTrackedDownloadStatus::Error
         }
         None if state == DownloadQueueState::Warning
             || matches!(
@@ -209,9 +320,9 @@ pub fn arr_queue_states(
                 )
             ) =>
         {
-            "warning"
+            ArrTrackedDownloadStatus::Warning
         }
-        None => "ok",
+        None => ArrTrackedDownloadStatus::Ok,
     };
     ArrQueueStates {
         status,
@@ -344,7 +455,10 @@ impl AppUseCase {
             .arr_compat_queued_items(actor, &scope.library_ids)
             .await?;
         items.sort_by_key(|item| (item.remaining_seconds.is_none(), item.remaining_seconds));
-        let episodic = scope.facets.iter().any(|facet| *facet != MediaFacet::Movie);
+        let episodic = scope
+            .facets
+            .iter()
+            .any(|facet| crate::facet_definition(facet).has_episodes);
         let episodes = if episodic {
             self.arr_compat_queue_episodes(&items).await?
         } else {
@@ -622,7 +736,7 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "1"))]
 mod tests {
     use super::*;
 
@@ -684,6 +798,25 @@ mod tests {
     }
 
     #[test]
+    fn every_queue_state_field_has_distinct_wire_names() {
+        fn distinct(names: Vec<&'static str>) {
+            let unique: std::collections::HashSet<_> = names.iter().collect();
+            assert_eq!(unique.len(), names.len(), "{names:?}");
+        }
+        distinct(ArrQueueStatus::ALL.map(ArrQueueStatus::wire_name).to_vec());
+        distinct(
+            ArrTrackedDownloadState::ALL
+                .map(ArrTrackedDownloadState::wire_name)
+                .to_vec(),
+        );
+        distinct(
+            ArrTrackedDownloadStatus::ALL
+                .map(ArrTrackedDownloadStatus::wire_name)
+                .to_vec(),
+        );
+    }
+
+    #[test]
     fn every_client_state_maps_to_a_sonarr_queue_status() {
         let expected = [
             "queued",
@@ -700,7 +833,7 @@ mod tests {
         for (state, status) in QUEUE_STATES.into_iter().zip(expected) {
             listed(state, TrackedDownloadState::Downloading);
             assert_eq!(
-                arr_queue_states(state, None, None).status,
+                arr_queue_states(state, None, None).status.wire_name(),
                 status,
                 "{state:?}"
             );
@@ -726,14 +859,20 @@ mod tests {
             listed(DownloadQueueState::Downloading, tracked);
             for state in QUEUE_STATES {
                 assert_eq!(
-                    arr_queue_states(state, Some(tracked), None).tracked_download_state,
+                    arr_queue_states(state, Some(tracked), None)
+                        .tracked_download_state
+                        .wire_name(),
                     name,
                     "{state:?} {tracked:?}"
                 );
             }
         }
         // Untracked, the client's state decides.
-        let untracked = |state| arr_queue_states(state, None, None).tracked_download_state;
+        let untracked = |state| {
+            arr_queue_states(state, None, None)
+                .tracked_download_state
+                .wire_name()
+        };
         for state in QUEUE_STATES {
             let expected = match state {
                 DownloadQueueState::Completed | DownloadQueueState::ImportPending => {
@@ -756,11 +895,15 @@ mod tests {
                     (TrackedDownloadStatus::Error, "error"),
                 ] {
                     assert_eq!(
-                        arr_queue_states(state, tracked, Some(status)).tracked_download_status,
+                        arr_queue_states(state, tracked, Some(status))
+                            .tracked_download_status
+                            .wire_name(),
                         name
                     );
                 }
-                let derived = arr_queue_states(state, tracked, None).tracked_download_status;
+                let derived = arr_queue_states(state, tracked, None)
+                    .tracked_download_status
+                    .wire_name();
                 let expected = if state == DownloadQueueState::Failed
                     || tracked == Some(TrackedDownloadState::Failed)
                 {

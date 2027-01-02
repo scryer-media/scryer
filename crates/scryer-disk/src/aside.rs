@@ -950,13 +950,15 @@ impl super::Disk {
     ///   the filled one takes the name; then the link is removed;
     /// - the set-aside link and nothing else: the link is put back;
     /// - the set-aside link and a folder at `link`: the link is removed;
-    /// - the filled folder alone: its links and folders are removed.
+    /// - the filled folder beside the link, holding only links and folders:
+    ///   its links and folders are removed.
     ///
     /// Anything else is left as it is. Probes: one read of each name, then
     /// what the step takes: at most two renames, one listing and one
     /// removal of the reserved folder, and one read and one removal of the
-    /// link; undoing a filled folder lists and removes it as
-    /// [`Self::remove_links_and_empty_folders_blocking`] does.
+    /// link; undoing a filled folder reads it as
+    /// [`Self::holds_only_links_and_folders_blocking`] does, then lists and
+    /// removes it as [`Self::remove_links_and_empty_folders_blocking`] does.
     pub fn settle_link_swap_blocking(&self, link: &Path, names: &LinkSwapNames) -> LinkSwapSettle {
         super::already_judged(|| self.settle_link_swap_unjudged(link, names))
     }
@@ -1001,8 +1003,16 @@ impl super::Disk {
                 }
                 _ => None,
             }
-        } else if aside_now.exists() == Some(false) && staging_is_folder {
-            // Cut short while the folder was being filled: undo.
+        } else if aside_now.exists() == Some(false)
+            && staging_is_folder
+            && link_now.is(EntryKind::Symlink)
+            && self.holds_only_links_and_folders_blocking(staging)
+        {
+            // Cut short while the folder was being filled: undo. Only while
+            // the link it was filled for still holds its name and the folder
+            // holds nothing but links and folders, the shape a fill leaves;
+            // anything else at these names is not known to be a swap's and
+            // is kept whole.
             matches!(
                 self.remove_links_and_empty_folders_blocking(staging),
                 super::BuiltFolderRemoval::Removed | super::BuiltFolderRemoval::AlreadyAbsent

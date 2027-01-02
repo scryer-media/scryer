@@ -22,6 +22,20 @@ export type DownloadClientRecord = {
   updatedAt: string;
 };
 
+/** What a Weaver link may do. Each scope includes those before it. */
+export type WeaverLinkScope = "READ" | "CONTROL" | "ADMIN";
+
+/** Whether a Weaver can be linked; UNREACHABLE leaves that unknown. */
+export type WeaverLinkAvailability =
+  "AVAILABLE" | "NOT_AVAILABLE" | "UNREACHABLE";
+
+export type WeaverLink = {
+  scope: WeaverLinkScope;
+  linkedAt: string;
+  /** Why the link cannot be used, or null when it works. */
+  problem: { reason: string; message: string } | null;
+};
+
 export type DownloadClientDraft = {
   name: string;
   clientType: string;
@@ -44,6 +58,8 @@ export type DownloadClientTypeOption = {
   label: string;
   configFields?: ConfigFieldDef[];
   defaultBaseUrl?: string | null;
+  /// The plugin works through folders on Scryer's host: no server address.
+  hostFsRequired?: boolean;
 };
 
 export type DownloadClientConfigPayloadRecord = Record<string, JsonValue>;

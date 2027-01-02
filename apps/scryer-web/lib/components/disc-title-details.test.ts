@@ -121,6 +121,7 @@ test("disc title details render each title's own streams, chapters, and incomple
           {
             code: "disc_segment_format_difference",
             message: "Stream formats differ between segments",
+            dvdNavigation: null,
             streamId: null,
             offset: null,
           },
@@ -153,6 +154,23 @@ test("disc title details render each title's own streams, chapters, and incomple
     }
     assert.match(html, /<details/);
     assert.match(html, /<summary/);
+    const looping = render({
+      ...title,
+      report: {
+        ...title.report,
+        warnings: [
+          {
+            code: "dvd_pgc_loop",
+            message: "Server sentence",
+            dvdNavigation: "PROGRAM_CHAIN_LOOP",
+            streamId: null,
+            offset: null,
+          },
+        ],
+      },
+    });
+    assert.match(looping, /last part links back into the title/);
+    assert.doesNotMatch(looping, /Server sentence/);
     const unknown = render({
       ...title,
       id: "00003",

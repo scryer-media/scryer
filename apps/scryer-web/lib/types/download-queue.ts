@@ -1,4 +1,6 @@
+import type { DownloadAttentionReasonCode } from "../constants/download-attention-reasons.ts";
 import type { ReleaseQueueScope } from "./releases";
+import type { Facet } from "./titles";
 
 export type DownloadQueueState =
   | "QUEUED"
@@ -48,6 +50,7 @@ export type TrackedDownloadStatus = "OK" | "WARNING" | "ERROR";
 export type DownloadSeedingState =
   "NONE" | "SEEDING" | "GOAL_MET" | "HELD_PRIVATE" | "NEVER_REMOVE";
 
+/** `UNKNOWN` stands for a state the server sent that this client does not know. */
 export type DownloadDisplayState =
   | "QUEUED"
   | "DOWNLOADING"
@@ -63,7 +66,8 @@ export type DownloadDisplayState =
   | "IMPORT_FAILED"
   | "IGNORED"
   | "REMOVING"
-  | "REMOVE_FAILED";
+  | "REMOVE_FAILED"
+  | "UNKNOWN";
 
 export type DownloadActivityFilter =
   | "ALL"
@@ -151,7 +155,7 @@ export type DownloadQueueItem = {
   titleId: string | null;
   episodeId: string | null;
   titleName: string;
-  facet: string | null;
+  facet: Facet | null;
   isScryerOrigin: boolean;
   sourceProvider: string | null;
   clientId: string;
@@ -175,9 +179,11 @@ export type DownloadQueueItem = {
   queuedAt: string | null;
   lastUpdatedAt: string | null;
   attentionRequired: boolean;
-  attentionReasonCode?: string | null;
+  attentionReasonCode?: DownloadAttentionReasonCode | null;
   /** The structure behind a `MEDIA_PROBE_CONTAINER_TRUNCATED` hold. */
   attentionDeclaredExtent?: MediaDeclaredExtent | null;
+  /** Why the import could not read the finished download. */
+  attentionSourceFault?: import("./import-history").ImportSourceFault | null;
   attentionReason: string | null;
   passwordFailureCode?:
     "ARCHIVE_PASSWORD_REQUIRED" | "ARCHIVE_PASSWORD_OR_CORRUPTION" | null;
@@ -242,7 +248,8 @@ export type ActiveImportStream = {
   id: string;
   importId: string;
   libraryId: string;
-  facet: string;
+  /** `null` for a facet this client does not know. */
+  facet: Facet | null;
   sourcePath: string;
   destinationPath: string;
   phase:

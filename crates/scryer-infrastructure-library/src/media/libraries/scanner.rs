@@ -1,10 +1,11 @@
 use std::collections::HashSet;
-use std::fs as stdfs;
 use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
-use scryer_application::disk::{Disk, EntryKind};
-use scryer_application::file_source_signature::file_source_signature_from_metadata;
+use scryer_application::disk::{Disk, EntryKind, ListedFile};
+use scryer_application::file_source_signature::{
+    FileSourceSignature, file_source_signature_from_modified,
+};
 use scryer_application::filesystem_walk::{FilesystemWalker, LinkedSubdirs, WalkedDirectory};
 use scryer_application::{
     AppError, AppResult, LibraryDirectoryScanResult, LibraryFile, LibraryFileBatchReceiver,
@@ -48,17 +49,17 @@ impl FileSystemLibraryScanner {
 
     async fn validate_root(root: &str) -> AppResult<PathBuf> {
         let root_path = scryer_application::stored_paths::stored_path_to_path_buf(root);
-        let reading = Disk::process().follow(&root_path).await;
+        let reading = scryer_application::fs_safety::scan_folder_reading(&root_path).await?;
         if reading.exists() != Some(true) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::MEDIA_LIBRARY_PATH_UNAVAILABLE,
+                crate::error_reasons::LibraryStoreReason::PathUnavailable,
                 format!("library path error: {}", reading.describe_absence()),
             ));
         }
 
         if !reading.is(EntryKind::Directory) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::MEDIA_LIBRARY_PATH_NOT_DIRECTORY,
+                crate::error_reasons::LibraryStoreReason::PathNotDirectory,
                 "library path must be a directory",
             ));
         }
@@ -89,7 +90,7 @@ impl FileSystemLibraryScanner {
     ) -> AppResult<LibraryFileBatchReceiver> {
         if batch_size == 0 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::MEDIA_SCAN_BATCH_SIZE_INVALID,
+                crate::error_reasons::LibraryStoreReason::ScanBatchSizeInvalid,
                 "batch size must be greater than 0",
             ));
         }
@@ -214,6 +215,7 @@ fn scan_walked_directory_blocking(
         path: dir_path,
         files,
         filenames_lower,
+        listed,
         ..
     } = walked_dir;
 
@@ -225,8 +227,8 @@ fn scan_walked_directory_blocking(
             .iter()
             .cloned()
             .map(|path| ScannedLibraryFile {
+                size_bytes: listed.get(&path).map(|facts| facts.size),
                 path,
-                size_bytes: None,
             })
             .collect::<Vec<_>>();
         for file in &mut files {
@@ -281,13 +283,16 @@ fn scan_walked_directory_blocking(
             None
         };
 
+        let (size_bytes, source_signature) = source_facts(listed.get(&path).copied());
+        let (source_signature_scheme, source_signature_value) = source_signature
+            .map_or_default(|signature| (Some(signature.scheme), Some(signature.value)));
         batch.push(LibraryFile {
             path: path_to_stored_string(&path),
             display_name,
             nfo_path,
-            size_bytes: None,
-            source_signature_scheme: None,
-            source_signature_value: None,
+            size_bytes,
+            source_signature_scheme,
+            source_signature_value,
         });
 
         if batch.len() >= batch_size && sender.blocking_send(Ok(std::mem::take(batch))).is_err() {
@@ -371,10 +376,17 @@ fn scan_library_with_metrics_blocking(
     })
 }
 
-// disk-guard: the source signature is the raw modification time, as seconds
-// and nanoseconds on Unix or the FILETIME on Windows, which only the raw
-// metadata gives in that form.
-#[allow(clippy::disallowed_methods)]
+/// The size and source signature of a file from its size and time.
+fn source_facts(facts: Option<ListedFile>) -> (Option<i64>, Option<FileSourceSignature>) {
+    (
+        facts.map(|facts| i64::try_from(facts.size).unwrap_or(i64::MAX)),
+        facts.and_then(|facts| file_source_signature_from_modified(facts.modified)),
+    )
+}
+
+/// The walked folder's files. Each has its size and source signature where the
+/// listing carried them, as a network share's does; otherwise one followed
+/// read of the file gives them, when `include_source_snapshot` asks for them.
 fn collect_directory_files_with_source_snapshot(
     allowed_extensions: &HashSet<String>,
     walked_dir: WalkedDirectory,
@@ -383,7 +395,9 @@ fn collect_directory_files_with_source_snapshot(
     stat_elapsed: &mut Duration,
 ) -> AppResult<()> {
     let WalkedDirectory {
-        files: dir_files, ..
+        files: dir_files,
+        listed,
+        ..
     } = walked_dir;
 
     for path in dir_files {
@@ -401,22 +415,17 @@ fn collect_directory_files_with_source_snapshot(
             continue;
         }
 
-        let (size_bytes, source_signature) = if include_source_snapshot {
+        let mut facts = listed.get(&path).copied();
+        if facts.is_none() && include_source_snapshot {
             let stat_started = Instant::now();
-            let metadata = stdfs::metadata(&path).ok();
+            let reading = Disk::process().follow_blocking(&path);
             *stat_elapsed = stat_elapsed.saturating_add(stat_started.elapsed());
-
-            let size_bytes = metadata
-                .as_ref()
-                .map(|metadata| i64::try_from(metadata.len()).unwrap_or(i64::MAX));
-            let source_signature = metadata
-                .as_ref()
-                .and_then(|metadata| file_source_signature_from_metadata(metadata).ok());
-
-            (size_bytes, source_signature)
-        } else {
-            (None, None)
-        };
+            facts = reading
+                .size()
+                .zip(reading.modified())
+                .map(|(size, modified)| ListedFile { size, modified });
+        }
+        let (size_bytes, source_signature) = source_facts(facts);
         let (source_signature_scheme, source_signature_value) = source_signature
             .map_or_default(|signature| (Some(signature.scheme), Some(signature.value)));
 
@@ -509,7 +518,7 @@ impl LibraryScanner for FileSystemLibraryScanner {
             });
             listed.map_err(|err| {
                 AppError::validation_refused(
-                    crate::error_reasons::MEDIA_LIBRARY_PATH_UNAVAILABLE,
+                    crate::error_reasons::LibraryStoreReason::PathUnavailable,
                     format!("library path error: {}", err.words()),
                 )
             })?;
@@ -555,6 +564,7 @@ impl LibraryScanner for FileSystemLibraryScanner {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs as stdfs;
 
     #[tokio::test]
     async fn scanners_share_normalized_registry_acceptance() {

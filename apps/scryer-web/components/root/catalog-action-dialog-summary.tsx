@@ -1,3 +1,5 @@
+import * as React from "react";
+
 import { publicAssetUrl } from "@/lib/runtime-config";
 import { useTranslate } from "@/lib/context/translate-context";
 import { Clock3 } from "lucide-react";
@@ -12,6 +14,7 @@ import {
 import { TitleRatingsStrip } from "@/components/views/title-ratings-strip";
 import type { MetadataTvdbSearchItem } from "@/lib/graphql/smg-queries";
 import type { Facet } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import {
   selectBackdropVariantUrl,
   selectPosterVariantUrl,
@@ -230,6 +233,49 @@ function runtimeLabel(runtimeMinutes: number | null) {
   return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
 }
 
+/** The overview, cut to a few lines on a phone until it is asked for. */
+function SummaryOverview({ text }: { text: string }) {
+  const t = useTranslate();
+  const id = React.useId();
+  const [expanded, setExpanded] = React.useState(false);
+  const [overflows, setOverflows] = React.useState(false);
+  const textRef = React.useRef<HTMLParagraphElement | null>(null);
+  React.useEffect(() => {
+    const element = textRef.current;
+    if (!element || expanded || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() =>
+      setOverflows(element.scrollHeight > element.clientHeight + 1),
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [expanded]);
+  return (
+    <div>
+      <p
+        id={id}
+        ref={textRef}
+        className={cn(
+          "max-w-3xl text-sm leading-6 text-muted-foreground sm:text-base",
+          !expanded && "max-sm:line-clamp-3",
+        )}
+      >
+        {text}
+      </p>
+      {overflows ? (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={id}
+          onClick={() => setExpanded((open) => !open)}
+          className="touch-target mt-1 text-xs font-medium text-[var(--scry-accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)] sm:hidden"
+        >
+          {t(expanded ? "move.transferShowLess" : "move.transferShowMore")}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 export function CatalogActionDialogSummary({
   result,
   facet,
@@ -246,7 +292,7 @@ export function CatalogActionDialogSummary({
   ].filter((source): source is string => Boolean(source?.trim()));
 
   return (
-    <DialogHeader className="relative isolate overflow-hidden rounded-t-lg border-b border-border/70 p-5 text-left sm:p-7">
+    <DialogHeader className="relative isolate overflow-hidden rounded-t-lg border-b border-border/70 p-4 text-left max-sm:px-4 sm:p-7">
       {backgroundUrl ? (
         <>
           <img
@@ -261,8 +307,8 @@ export function CatalogActionDialogSummary({
           />
         </>
       ) : null}
-      <div className="grid gap-5 sm:grid-cols-[minmax(120px,180px)_1fr] sm:gap-7">
-        <div className="mx-auto aspect-[2/3] w-36 overflow-hidden rounded-xl border border-border/80 bg-muted shadow-2xl sm:mx-0 sm:w-full">
+      <div className="grid grid-cols-[5.25rem_1fr] gap-4 sm:grid-cols-[minmax(120px,180px)_1fr] sm:gap-7">
+        <div className="aspect-[2/3] w-full self-start overflow-hidden rounded-xl border border-border/80 bg-muted shadow-2xl">
           {posterUrl ? (
             <TitlePoster
               src={posterUrl}
@@ -270,15 +316,15 @@ export function CatalogActionDialogSummary({
               className="h-full w-full object-cover"
             />
           ) : (
-            <div className="flex h-full w-full items-center justify-center px-4 text-center text-xs text-muted-foreground">
+            <div className="flex h-full w-full items-center justify-center px-2 text-center text-xs text-muted-foreground">
               {t("uiText.noArt")}
             </div>
           )}
         </div>
 
-        <div className="min-w-0 space-y-4">
+        <div className="min-w-0 space-y-3 sm:space-y-4">
           <div className="min-w-0">
-            <DialogTitle className="text-3xl font-bold leading-tight tracking-normal text-foreground sm:text-4xl">
+            <DialogTitle className="text-xl font-bold leading-tight tracking-normal text-foreground max-sm:pr-6 sm:text-4xl">
               {result.name}
               {result.year ? (
                 <span className="font-semibold text-muted-foreground">
@@ -311,9 +357,7 @@ export function CatalogActionDialogSummary({
           ) : null}
 
           {result.overview ? (
-            <p className="max-w-3xl text-sm leading-6 text-muted-foreground sm:text-base">
-              {result.overview}
-            </p>
+            <SummaryOverview key={result.overview} text={result.overview} />
           ) : null}
 
           {links.length > 0 ? (

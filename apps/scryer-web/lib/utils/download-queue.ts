@@ -1,14 +1,18 @@
 import type {
   DownloadActivityStatus,
   DownloadClientFilterOption,
+  DownloadDisplayState,
   DownloadImportStatus,
   DownloadQueueItem,
+  DownloadQueueState,
 } from "@/lib/types";
+import type { KnownDownloadAttentionReasonCode } from "@/lib/constants/download-attention-reasons";
 import type { Translate } from "@/components/root/types";
 import {
   MEDIA_REFUSAL_KEYS,
   containerTruncatedDetail,
 } from "./media-error-message.ts";
+import { importSourceFaultLabelKey } from "./import-source-fault.ts";
 import { HTTP_RELEASE_REFUSAL_KEYS } from "./http-release-error-message.ts";
 import { TORBOX_REFUSAL_KEYS } from "./torbox-error-message.ts";
 
@@ -27,6 +31,7 @@ export type DownloadQueueDisplayStateInput = Pick<
   | "attentionReason"
   | "attentionReasonCode"
   | "attentionDeclaredExtent"
+  | "attentionSourceFault"
   | "importStatus"
   | "importErrorMessage"
   | "deleteStatus"
@@ -69,6 +74,7 @@ const QUEUE_ITEM_VALUE_KEYS: readonly QueueItemValueKey[] = [
   "attentionRequired",
   "attentionReason",
   "attentionReasonCode",
+  "attentionSourceFault",
   "downloadClientItemId",
   "downloadId",
   "passwordFailureCode",
@@ -163,71 +169,80 @@ function parseQueueSortTimestamp(value: string | null | undefined): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-function queueStateSortRank(state: string | null | undefined): number {
-  switch (normalizeQueueState(state)) {
-    case "downloading":
-    case "verifying":
-    case "repairing":
-    case "extracting":
-      return 0;
-    case "queued":
-      return 1;
-    case "paused":
-      return 2;
-    case "import_pending":
-    case "importpending":
-    case "completed":
-      return 3;
-    // Both states want the operator's attention, so they sort together at the
-    // end; only their handling differs.
-    case "warning":
-    case "failed":
-      return 4;
+/**
+ * Rows sort by what the client is doing. `WARNING` and `FAILED` both want the
+ * operator's attention, so they sort together at the end; only their handling
+ * differs.
+ */
+const QUEUE_STATE_SORT_RANK: Record<DownloadQueueState, number> = {
+  DOWNLOADING: 0,
+  VERIFYING: 0,
+  REPAIRING: 0,
+  EXTRACTING: 0,
+  QUEUED: 1,
+  PAUSED: 2,
+  IMPORT_PENDING: 3,
+  COMPLETED: 3,
+  WARNING: 4,
+  FAILED: 4,
+};
+
+/** Where a state this client does not know sorts: after every known one. */
+const UNKNOWN_QUEUE_STATE_SORT_RANK = 5;
+
+function queueStateSortRank(state: DownloadQueueState): number {
+  return QUEUE_STATE_SORT_RANK[state] ?? UNKNOWN_QUEUE_STATE_SORT_RANK;
+}
+
+/** Whether the client is done with a download in this state. */
+export function isHistoryQueueState(state: DownloadQueueState): boolean {
+  switch (state) {
+    case "COMPLETED":
+    case "FAILED":
+    case "IMPORT_PENDING":
+      return true;
+    case "QUEUED":
+    case "DOWNLOADING":
+    case "VERIFYING":
+    case "REPAIRING":
+    case "EXTRACTING":
+    case "PAUSED":
+    case "WARNING":
+      return false;
     default:
-      return 5;
+      return unknownQueueState(state, false);
   }
 }
 
-export function normalizeQueueState(state: string | null | undefined): string {
-  return (state ?? "").trim().toLowerCase();
+/** What to answer for a state only a newer server knows. */
+function unknownQueueState<T>(_state: never, answer: T): T {
+  return answer;
 }
 
-export function isActiveQueueState(state: string | null | undefined): boolean {
-  const normalized = normalizeQueueState(state);
-  return (
-    normalized === "downloading" ||
-    normalized === "queued" ||
-    normalized === "paused" ||
-    normalized === "verifying" ||
-    normalized === "repairing" ||
-    normalized === "extracting"
-  );
-}
-
-export function isHistoryQueueState(state: string | null | undefined): boolean {
-  const normalized = normalizeQueueState(state);
-  return (
-    normalized === "completed" ||
-    normalized === "failed" ||
-    normalized === "import_pending" ||
-    normalized === "importpending"
-  );
-}
+/** States a row passes through, which the merges keep until superseded. */
+const TRANSIENT_DISPLAY_STATE: Record<DownloadDisplayState, boolean> = {
+  QUEUED: true,
+  DOWNLOADING: true,
+  PAUSED: true,
+  POST_PROCESSING: true,
+  IMPORTING: true,
+  IMPORT_PENDING: true,
+  COMPLETED: false,
+  IMPORTED_SEEDING: false,
+  FAILED: false,
+  WARNING: false,
+  IMPORT_BLOCKED: false,
+  IMPORT_FAILED: false,
+  IGNORED: false,
+  REMOVING: false,
+  REMOVE_FAILED: false,
+  UNKNOWN: false,
+};
 
 export function isTransientQueueDisplayState(
-  displayState: string | null | undefined,
+  displayState: DownloadDisplayState,
 ): boolean {
-  switch (normalizeQueueState(displayState)) {
-    case "queued":
-    case "downloading":
-    case "paused":
-    case "post_processing":
-    case "importing":
-    case "import_pending":
-      return true;
-    default:
-      return false;
-  }
+  return TRANSIENT_DISPLAY_STATE[displayState];
 }
 
 export function compareDownloadQueueItems(
@@ -240,20 +255,14 @@ export function compareDownloadQueueItems(
     return leftRank - rightRank;
   }
 
-  const leftState = normalizeQueueState(left.state);
-  if (
-    leftState === "downloading" ||
-    leftState === "verifying" ||
-    leftState === "repairing" ||
-    leftState === "extracting"
-  ) {
+  if (leftRank === QUEUE_STATE_SORT_RANK.DOWNLOADING) {
     return (
       right.progressPercent - left.progressPercent ||
       left.id.localeCompare(right.id)
     );
   }
 
-  if (leftState === "queued" || leftState === "paused") {
+  if (left.state === "QUEUED" || left.state === "PAUSED") {
     return (
       parseQueueSortTimestamp(left.queuedAt) -
         parseQueueSortTimestamp(right.queuedAt) ||
@@ -283,39 +292,35 @@ function queueItemRecencyValue(
   );
 }
 
-function transientQueueStateRank(
-  displayState: string | null | undefined,
-): number {
-  // `warning` ranks with the terminal states: a client that starts reporting a
-  // problem is the fresher, more specific observation, exactly as `failed` was
-  // before it had its own state — without a rank here the merge keeps the stale
-  // downloading row and the badge never catches up. `warning` deliberately
-  // stays out of `isTransientQueueDisplayState`: a warned row that disappears
-  // from the authoritative list is gone, and must not be resurrected.
-  switch (normalizeQueueState(displayState)) {
-    case "completed":
-    case "failed":
-    case "remove_failed":
-    case "import_failed":
-    case "import_blocked":
-    case "warning":
-      return 6;
-    case "import_pending":
-      return 5;
-    case "importing":
-      return 4;
-    case "post_processing":
-      return 3;
-    case "downloading":
-      return 2;
-    case "queued":
-      return 1;
-    case "paused":
-      return 0;
-    default:
-      return -1;
-  }
-}
+/**
+ * How far along a display state is, for the merges to keep the later of two
+ * observations.
+ *
+ * `WARNING` ranks with the terminal states: a client that starts reporting a
+ * problem is the fresher, more specific observation, exactly as `FAILED` was
+ * before it had its own state. Without a rank here the merge keeps the stale
+ * downloading row and the badge never catches up. `WARNING` deliberately
+ * stays out of `isTransientQueueDisplayState`: a warned row that disappears
+ * from the authoritative list is gone, and must not be resurrected.
+ */
+const TRANSIENT_QUEUE_STATE_RANK: Record<DownloadDisplayState, number> = {
+  COMPLETED: 6,
+  FAILED: 6,
+  REMOVE_FAILED: 6,
+  IMPORT_FAILED: 6,
+  IMPORT_BLOCKED: 6,
+  WARNING: 6,
+  IMPORT_PENDING: 5,
+  IMPORTING: 4,
+  POST_PROCESSING: 3,
+  DOWNLOADING: 2,
+  QUEUED: 1,
+  PAUSED: 0,
+  IMPORTED_SEEDING: -1,
+  IGNORED: -1,
+  REMOVING: -1,
+  UNKNOWN: -1,
+};
 
 function fillMissingQueueItemFields(
   primary: DownloadQueueItem,
@@ -354,6 +359,8 @@ function fillMissingQueueItemFields(
       primary.attentionReasonCode ?? secondary.attentionReasonCode,
     attentionDeclaredExtent:
       primary.attentionDeclaredExtent ?? secondary.attentionDeclaredExtent,
+    attentionSourceFault:
+      primary.attentionSourceFault ?? secondary.attentionSourceFault,
     importStatus: primary.importStatus ?? secondary.importStatus,
     importTransferPhase: primaryHasImportOverlay
       ? primary.importTransferPhase
@@ -408,8 +415,9 @@ function shouldPreferPreviousTransientItem(
     return false;
   }
 
-  const authoritativeRank = transientQueueStateRank(authoritative.displayState);
-  const previousRank = transientQueueStateRank(previous.displayState);
+  const authoritativeRank =
+    TRANSIENT_QUEUE_STATE_RANK[authoritative.displayState];
+  const previousRank = TRANSIENT_QUEUE_STATE_RANK[previous.displayState];
 
   if (authoritativeRank > previousRank) {
     return false;
@@ -436,8 +444,8 @@ function shouldPreferPreviousTransientItem(
   }
 
   return (
-    transientQueueStateRank(previous.displayState) >
-    transientQueueStateRank(authoritative.displayState)
+    TRANSIENT_QUEUE_STATE_RANK[previous.displayState] >
+    TRANSIENT_QUEUE_STATE_RANK[authoritative.displayState]
   );
 }
 
@@ -492,11 +500,29 @@ export function mergeAuthoritativeQueueItems(
   return sortDownloadQueueItems(merged);
 }
 
+type AttentionReasonKeys = Readonly<
+  Partial<Record<KnownDownloadAttentionReasonCode, string>>
+>;
+
+/** The i18n key a table holds for a code, or null for a code it does not hold. */
+function attentionReasonKey(
+  keys: AttentionReasonKeys,
+  code: string,
+): string | null {
+  return Object.hasOwn(keys, code)
+    ? (keys[code as KnownDownloadAttentionReasonCode] ?? null)
+    : null;
+}
+
 /** Import refusals that block a download for reconciliation. */
-const IMPORT_ATTENTION_REFUSAL_KEYS: Readonly<Record<string, string>> = {
+const IMPORT_ATTENTION_REFUSAL_KEYS: AttentionReasonKeys = {
   IMPORT_DESTINATION_IS_SOURCE: "error.reason.IMPORT_DESTINATION_IS_SOURCE",
   IMPORT_DESTINATION_ALIAS_UNKNOWN:
     "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN",
+  IMPORT_DOWNLOAD_NO_LONGER_TRACKED:
+    "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED",
+  // On a queue row the download waits for another grab of its client job.
+  IMPORT_DOWNLOAD_ALREADY_BEING_IMPORTED: "queue.attention.importWaitsForOther",
   IMPORT_RETRY_LIMIT_REACHED: "error.reason.IMPORT_RETRY_LIMIT_REACHED",
   IMPORT_UPGRADE_PREPARATION_FAILED:
     "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED",
@@ -506,6 +532,16 @@ const IMPORT_ATTENTION_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE",
   IMPORT_QUALITY_PROFILE_NOT_ON_TITLE:
     "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE",
+  IMPORT_REPORTED_SOURCE_IS_LIBRARY_FILE:
+    "error.reason.IMPORT_REPORTED_SOURCE_IS_LIBRARY_FILE",
+  IMPORT_REPORTED_SOURCE_IN_RECYCLE_FOLDER:
+    "error.reason.IMPORT_REPORTED_SOURCE_IN_RECYCLE_FOLDER",
+  IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE:
+    "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE",
+  IMPORT_DESTINATION_PARENT_CHANGED:
+    "error.reason.IMPORT_DESTINATION_PARENT_CHANGED",
+  IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE:
+    "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE",
   IMPORT_DISC_TITLE_UNCLEAR: "error.reason.IMPORT_DISC_TITLE_UNCLEAR",
   IMPORT_DISC_STREAMS_UNCLEAR: "error.reason.IMPORT_DISC_STREAMS_UNCLEAR",
   IMPORT_DISC_SCRAMBLED: "error.reason.IMPORT_DISC_SCRAMBLED",
@@ -546,16 +582,22 @@ const IMPORT_ATTENTION_REFUSAL_KEYS: Readonly<Record<string, string>> = {
 
 /** The i18n key for an import hold's reason code, or null for a code the web does not know. */
 export function importHoldReasonKey(code: string): string | null {
-  return Object.hasOwn(IMPORT_ATTENTION_REFUSAL_KEYS, code)
-    ? IMPORT_ATTENTION_REFUSAL_KEYS[code]
-    : null;
+  return attentionReasonKey(IMPORT_ATTENTION_REFUSAL_KEYS, code);
 }
 
-const QUEUE_ATTENTION_REASON_KEYS: Readonly<Record<string, string>> = {
+/** Scryer's own verdicts on a download that has not been imported. */
+const DOWNLOAD_FAILURE_KEYS: AttentionReasonKeys = {
+  DOWNLOAD_FAILURE_STALLED: "error.reason.DOWNLOAD_FAILURE_STALLED",
+  DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT:
+    "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT",
+};
+
+const QUEUE_ATTENTION_REASON_KEYS: AttentionReasonKeys = {
   ...HTTP_RELEASE_REFUSAL_KEYS,
   ...TORBOX_REFUSAL_KEYS,
   ...MEDIA_REFUSAL_KEYS,
   ...IMPORT_ATTENTION_REFUSAL_KEYS,
+  ...DOWNLOAD_FAILURE_KEYS,
   download_password_retry: "queue.attention.downloadPasswordRetry",
 };
 
@@ -563,12 +605,25 @@ export function buildQueueStatusDetail(
   queueItem: DownloadQueueDisplayStateInput,
   t?: Translate,
 ): string {
+  const sourceFaultKey = importSourceFaultLabelKey(
+    queueItem.attentionSourceFault,
+  );
+  // An unreadable source is the whole reason of its hold, so its label
+  // replaces the server's sentences for the same condition.
+  if (sourceFaultKey && t) {
+    return Array.from(
+      new Set(
+        [t(sourceFaultKey), queueItem.deleteErrorMessage?.trim()].filter(
+          (value): value is string => Boolean(value),
+        ),
+      ),
+    ).join("\n");
+  }
   const reason = queueItem.attentionReason;
   const code = queueItem.attentionReasonCode;
-  const key =
-    code && Object.hasOwn(QUEUE_ATTENTION_REASON_KEYS, code)
-      ? QUEUE_ATTENTION_REASON_KEYS[code]
-      : null;
+  const key = code
+    ? attentionReasonKey(QUEUE_ATTENTION_REASON_KEYS, code)
+    : null;
   const truncated =
     code === "MEDIA_PROBE_CONTAINER_TRUNCATED" && t
       ? containerTruncatedDetail(queueItem.attentionDeclaredExtent, t)
@@ -581,6 +636,7 @@ export function buildQueueStatusDetail(
     (Object.hasOwn(HTTP_RELEASE_REFUSAL_KEYS, code) ||
       Object.hasOwn(TORBOX_REFUSAL_KEYS, code) ||
       Object.hasOwn(MEDIA_REFUSAL_KEYS, code) ||
+      Object.hasOwn(DOWNLOAD_FAILURE_KEYS, code) ||
       Object.hasOwn(IMPORT_ATTENTION_REFUSAL_KEYS, code))
       ? []
       : (queueItem.trackedStatusMessages ?? [])),
@@ -599,116 +655,93 @@ export function buildQueueStatusDetail(
   return Array.from(new Set(messages)).join("\n");
 }
 
-export function isPostProcessingReason(
-  reason: string | null | undefined,
-): boolean {
-  if (!reason) return false;
-  const normalized = reason.toUpperCase();
-  return (
-    normalized.includes("PP_QUEUED") ||
-    normalized.includes("POSTPROCESSING") ||
-    normalized.includes("UNPACKING") ||
-    normalized.includes("REPAIRING") ||
-    normalized.includes("VERIFYING") ||
-    normalized.includes("RENAMING") ||
-    normalized.includes("MOVING") ||
-    normalized.includes("EXECUTING_SCRIPT")
-  );
+/** The import error of a row: the source fault's label, or the server's sentence. */
+export function importErrorText(
+  queueItem: Pick<
+    DownloadQueueItem,
+    "attentionSourceFault" | "importErrorMessage"
+  >,
+  t: Translate,
+): string | null {
+  const key = importSourceFaultLabelKey(queueItem.attentionSourceFault);
+  return key ? t(key) : queueItem.importErrorMessage;
 }
 
-export function deriveDownloadQueueDisplayState(
+/** The display state a row's own fields add up to, as the server derives it. */
+function deriveDownloadQueueDisplayState(
   queueItem: DownloadQueueDisplayStateInput,
-): string {
-  const stateKey = normalizeQueueState(queueItem.state);
-  const trackedStateKey = normalizeQueueState(queueItem.trackedState);
-  const failureReason = buildQueueStatusDetail(queueItem);
-  const importStatusKey = normalizeQueueState(queueItem.importStatus);
-  const deleteStatusKey = normalizeQueueState(queueItem.deleteStatus);
+): DownloadDisplayState {
+  const { state, trackedState, importStatus, deleteStatus } = queueItem;
 
-  if (deleteStatusKey === "queued" || deleteStatusKey === "running") {
-    return "removing";
+  if (deleteStatus === "QUEUED" || deleteStatus === "RUNNING") {
+    return "REMOVING";
   }
 
-  if (deleteStatusKey === "failed") {
-    return "remove_failed";
+  if (deleteStatus === "FAILED") {
+    return "REMOVE_FAILED";
   }
 
-  if (stateKey === "failed") {
-    return "failed";
+  if (state === "FAILED") {
+    return "FAILED";
   }
 
   if (
-    importStatusKey === "pending" ||
-    importStatusKey === "running" ||
-    importStatusKey === "processing"
+    importStatus === "PENDING" ||
+    importStatus === "RUNNING" ||
+    importStatus === "PROCESSING"
   ) {
-    return "importing";
+    return "IMPORTING";
   }
 
   // Mirrors the server: an import record on a download Scryer already settled
   // is history, not something left to import.
   if (
-    importStatusKey === "skipped" &&
-    trackedStateKey === "imported" &&
-    stateKey !== "warning"
+    importStatus === "SKIPPED" &&
+    trackedState === "IMPORTED" &&
+    state !== "WARNING"
   ) {
-    return "completed";
+    return "COMPLETED";
   }
-  if (
-    (importStatusKey === "failed" || importStatusKey === "skipped") &&
-    trackedStateKey === "failed"
-  ) {
-    return "failed";
+  const importStopped = importStatus === "FAILED" || importStatus === "SKIPPED";
+  if (importStopped && trackedState === "FAILED") {
+    return "FAILED";
   }
 
   if (
-    (importStatusKey === "failed" || importStatusKey === "skipped") &&
-    (trackedStateKey === "import_blocked" ||
-      stateKey === "completed" ||
-      stateKey === "import_pending")
+    importStopped &&
+    (trackedState === "IMPORT_BLOCKED" ||
+      state === "COMPLETED" ||
+      state === "IMPORT_PENDING")
   ) {
-    return "import_failed";
+    return "IMPORT_FAILED";
   }
 
-  if (
-    trackedStateKey === "import_blocked" ||
-    trackedStateKey === "import_pending"
-  ) {
-    return trackedStateKey;
+  if (trackedState === "IMPORT_BLOCKED" || trackedState === "IMPORT_PENDING") {
+    return trackedState;
   }
 
-  const canDeriveBlockedState =
-    trackedStateKey.length === 0 &&
-    failureReason.length > 0 &&
-    (stateKey === "completed" || stateKey === "import_pending") &&
-    (importStatusKey === "skipped" || importStatusKey === "failed");
-  if (canDeriveBlockedState) {
-    return "import_blocked";
+  switch (state) {
+    case "EXTRACTING":
+    case "VERIFYING":
+    case "REPAIRING":
+      return "POST_PROCESSING";
+    case "QUEUED":
+    case "DOWNLOADING":
+    case "PAUSED":
+    case "COMPLETED":
+    case "IMPORT_PENDING":
+    case "WARNING":
+      return state;
+    default:
+      return unknownQueueState(state, "UNKNOWN");
   }
-
-  if (
-    stateKey === "extracting" ||
-    stateKey === "verifying" ||
-    stateKey === "repairing"
-  ) {
-    return "post_processing";
-  }
-
-  if (
-    stateKey === "downloading" &&
-    isPostProcessingReason(queueItem.attentionReason)
-  ) {
-    return "post_processing";
-  }
-
-  return stateKey;
 }
 
 export function isManualImportRequiredQueueItem(
   queueItem: DownloadQueueDisplayStateInput,
 ): boolean {
   const state = deriveDownloadQueueDisplayState(queueItem);
-  return state === "import_blocked" || state === "import_failed";
+  return state === "IMPORT_BLOCKED" || state === "IMPORT_FAILED";
 }
 
 export const IMPORT_ATTENTION_STATUSES: DownloadImportStatus[] = [

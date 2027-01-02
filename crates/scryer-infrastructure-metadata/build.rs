@@ -31,7 +31,7 @@ fn validate_graphql_documents(root: impl AsRef<Path>) {
             println!("cargo:rerun-if-changed={}", path.display());
             let document = fs::read_to_string(&path)
                 .unwrap_or_else(|error| panic!("failed to read {}: {error}", path.display()));
-            async_graphql_parser::parse_query(&document).unwrap_or_else(|error| {
+            graphql_turbo_parser::parse_query(&document).unwrap_or_else(|error| {
                 panic!("invalid GraphQL document {}: {error}", path.display())
             });
         }

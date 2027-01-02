@@ -1024,6 +1024,47 @@ async fn review_regression_download_submission_episode_links_cascade_with_parent
 }
 
 #[tokio::test]
+async fn subtitle_provider_facets_this_build_does_not_know_are_kept_and_match_nothing() {
+    let (services, _db) = single_connection_services("scryer_subtitle_unknown_facets").await;
+    let store =
+        SubtitleProviderConfigStore::new(services.datastore(), services.encryption_key_state());
+    let now = Utc::now();
+    let stored = ["unknown", "movie"];
+    let config = SubtitleProviderConfig {
+        id: "subtitle-provider-1".to_string(),
+        name: "Subtitles".to_string(),
+        provider_type: "mock".to_string(),
+        config_json: "{}".to_string(),
+        enabled_facets: scryer_domain::StoredFacets::read(stored),
+        is_enabled: true,
+        last_health_status: None,
+        last_error: None,
+        last_error_at: None,
+        disabled_until: None,
+        created_at: now,
+        updated_at: now,
+    };
+    SubtitleProviderConfigRepository::create(&store, config)
+        .await
+        .expect("subtitle provider should be created");
+    let renamed = SubtitleProviderConfigRepository::update(
+        &store,
+        SubtitleProviderConfigUpdate {
+            id: "subtitle-provider-1".to_string(),
+            name: Some("Renamed".to_string()),
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("subtitle provider should update");
+    assert_eq!(renamed.enabled_facets.to_strings(), stored);
+    assert_eq!(
+        renamed.enabled_facets.known().collect::<Vec<_>>(),
+        [&MediaFacet::Movie]
+    );
+}
+
+#[tokio::test]
 async fn review_regression_subtitle_provider_update_sets_and_clears_disabled_until() {
     let (services, db) = single_connection_services("scryer_subtitle_disabled_until").await;
     let store =
@@ -1034,7 +1075,7 @@ async fn review_regression_subtitle_provider_update_sets_and_clears_disabled_unt
         name: "Subtitles".to_string(),
         provider_type: "mock".to_string(),
         config_json: "{}".to_string(),
-        enabled_facets: vec!["movie".to_string()],
+        enabled_facets: scryer_domain::StoredFacets::read(["movie"]),
         is_enabled: true,
         last_health_status: None,
         last_error: None,
@@ -1745,13 +1786,6 @@ async fn pending_release_narrow_reads_match_the_full_lists() {
                     .await
                     .expect("expired list");
             assert_eq!(
-                PendingReleaseRepository::has_waiting_pending_releases(pending_store)
-                    .await
-                    .expect("has waiting"),
-                !waiting.is_empty(),
-                "{label}: has_waiting"
-            );
-            assert_eq!(
                 PendingReleaseRepository::has_expired_pending_releases(pending_store, &now_text)
                     .await
                     .expect("has expired"),
@@ -2018,6 +2052,65 @@ async fn housekeeping_retention_keeps_blocklist_rows_and_still_prunes_history() 
         ]
     );
 
+    let _ = std::fs::remove_file(db);
+}
+
+/// A disc import's titles go with their import when it passes retention,
+/// and an import still kept keeps its titles.
+#[tokio::test]
+async fn housekeeping_prunes_disc_titles_with_their_import() {
+    let (services, db) = temp_services("scryer_housekeeping_disc_titles").await;
+    let ancient = (Utc::now() - chrono::Duration::days(3_650)).to_rfc3339();
+    let recent = Utc::now().to_rfc3339();
+    for (id, status, at) in [
+        ("import-old-done", "completed", &ancient),
+        ("import-old-open", "running", &ancient),
+        ("import-new-done", "completed", &recent),
+    ] {
+        sqlx::query(
+            "INSERT INTO imports (
+                id, source_system, source_ref, import_type, status, payload_json,
+                created_at, updated_at
+             ) VALUES (?, 'optical', ?, 'optical_disc', ?, '{}', ?, ?)",
+        )
+        .bind(id)
+        .bind(format!("ref-{id}"))
+        .bind(status)
+        .bind(at)
+        .bind(at)
+        .execute(services.pool())
+        .await
+        .expect("seed import");
+        for title in ["00800.mpls", "00801.mpls"] {
+            sqlx::query(
+                "INSERT INTO disc_import_titles
+                     (import_id, disc_title_id, state, created_at, updated_at)
+                 VALUES (?, ?, 'placed', ?, ?)",
+            )
+            .bind(id)
+            .bind(title)
+            .bind(at)
+            .bind(at)
+            .execute(services.pool())
+            .await
+            .expect("seed disc title");
+        }
+    }
+    housekeeping_store(&services)
+        .delete_terminal_imports_older_than(1)
+        .await
+        .expect("import prune");
+    let kept: Vec<String> =
+        sqlx::query_scalar("SELECT DISTINCT import_id FROM disc_import_titles ORDER BY import_id")
+            .fetch_all(services.pool())
+            .await
+            .expect("list disc titles");
+    assert_eq!(kept, ["import-new-done", "import-old-open"]);
+    let imports: Vec<String> = sqlx::query_scalar("SELECT id FROM imports ORDER BY id")
+        .fetch_all(services.pool())
+        .await
+        .expect("list imports");
+    assert_eq!(imports, ["import-new-done", "import-old-open"]);
     let _ = std::fs::remove_file(db);
 }
 

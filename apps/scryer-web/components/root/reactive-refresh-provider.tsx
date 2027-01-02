@@ -29,6 +29,10 @@ import type {
   TitleOverviewDownloadFeedbackSnapshot,
   TitleSidePanelOverviewSnapshot,
 } from "@/lib/title-overview-loader";
+import {
+  type DownloadQueueItemWire,
+  downloadQueueItemsFromWire,
+} from "@/lib/utils/download-queue-wire";
 
 type CatalogTitlesAction = {
   key: string;
@@ -46,6 +50,7 @@ type TitleSidePanelOverviewAction = {
   titleId: string;
   blocklistLimit: number;
   projection: QueueTitleSidePanelOverviewRefreshOptions["projection"];
+  includePrivileged?: QueueTitleSidePanelOverviewRefreshOptions["includePrivileged"];
   apply: (
     snapshot: TitleSidePanelOverviewSnapshot<
       unknown,
@@ -110,6 +115,7 @@ function actionInputFromPendingAction(
         titleId: action.titleId,
         blocklistLimit: action.blocklistLimit,
         projection: action.projection,
+        includePrivileged: action.includePrivileged,
       };
     case "titleOverviewDownloadFeedback":
       return {
@@ -170,6 +176,10 @@ function applyReactiveRefreshActionResult(
         ? (payload[typedActionPlan.titleHistoryAlias] as
             { items?: unknown[] } | null | undefined)
         : null;
+      const setupStatus = typedActionPlan.setupStatusAlias
+        ? (payload[typedActionPlan.setupStatusAlias] as
+            { hasDownloadClients?: boolean } | null | undefined)
+        : null;
       action.apply({
         title: payload[typedActionPlan.titleAlias] ?? null,
         acquisitionDiagnostics: null,
@@ -198,11 +208,7 @@ function applyReactiveRefreshActionResult(
           unknown,
           unknown
         >["externalSubtitles"],
-        hasDownloadClients:
-          (
-            payload[typedActionPlan.setupStatusAlias] as
-              { hasDownloadClients?: boolean } | null | undefined
-          )?.hasDownloadClients !== false,
+        hasDownloadClients: setupStatus?.hasDownloadClients !== false,
       });
       return;
     }
@@ -212,12 +218,14 @@ function applyReactiveRefreshActionResult(
         { kind: "titleOverviewDownloadFeedback" }
       >;
       action.apply({
-        downloadQueueItems: (payload[typedActionPlan.downloadQueueItemsAlias] ??
-          []) as TitleOverviewDownloadFeedbackSnapshot["downloadQueueItems"],
-        completedDownloadQueueItems: (payload[
-          typedActionPlan.completedDownloadQueueItemsAlias
-        ] ??
-          []) as TitleOverviewDownloadFeedbackSnapshot["completedDownloadQueueItems"],
+        downloadQueueItems: downloadQueueItemsFromWire(
+          payload[typedActionPlan.downloadQueueItemsAlias] as
+            DownloadQueueItemWire[] | undefined,
+        ),
+        completedDownloadQueueItems: downloadQueueItemsFromWire(
+          payload[typedActionPlan.completedDownloadQueueItemsAlias] as
+            DownloadQueueItemWire[] | undefined,
+        ),
         downloadFeedbackWarning,
       });
       return;
@@ -257,7 +265,7 @@ function reactiveRefreshActionAliases(
           ? [actionPlan.titleReleaseBlocklistAlias]
           : []),
         actionPlan.externalSubtitlesAlias,
-        actionPlan.setupStatusAlias,
+        ...(actionPlan.setupStatusAlias ? [actionPlan.setupStatusAlias] : []),
       ];
     case "titleOverviewDownloadFeedback":
       return [

@@ -16,7 +16,7 @@ use std::sync::Arc;
 
 use chrono::{DateTime, Local, NaiveDate, TimeZone, Utc};
 use scryer_domain::{
-    DomainEventPayload, LifecycleDeletionDatesChangedEventData, MediaServerPlaybackEntityKind, User,
+    DomainEventPayload, LifecycleDeletionDatesChangedEventData, MediaServerPlaybackEntityKind,
 };
 use tracing::warn;
 
@@ -481,7 +481,7 @@ impl AppUseCase {
                 return;
             }
         };
-        let actor = User::system_execution_actor();
+        let actor = crate::identity::scryer_caller();
         for library_id in libraries {
             self.append_lifecycle_deletion_dates_event(
                 &actor,
@@ -505,7 +505,7 @@ fn subject_order(subject: &LifecycleDeletionSubject) -> (u8, &str) {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod tests {
     use super::*;
     use chrono_tz::America::New_York;

@@ -126,7 +126,7 @@ fn make_search_result(
         indexer_subtitles: None,
         indexer_grabs: None,
         password_hint: None,
-        parsed_release_metadata: Some(parse_release_metadata(title)),
+        parsed_release_metadata: Some(Box::new(parse_release_metadata(title))),
         quality_profile_decision: None,
         extra: HashMap::new(),
         response_attributes: Default::default(),
@@ -800,6 +800,8 @@ fn synthetic_indexer_config(
         max_queries_per_minute: None,
         max_requests_per_month: None,
         max_grabs_per_month: None,
+        max_requests_per_day: None,
+        max_grabs_per_day: None,
         disabled_until: None,
         is_enabled,
         enable_interactive_search,
@@ -1095,8 +1097,8 @@ fn an_indexer_over_its_query_budget_reads_as_a_wait_with_its_next_slot() {
         IncompleteIndexerKind::RateLimited | IncompleteIndexerKind::QueryBudget
     );
     assert_eq!(
-        reason.code,
-        Some(crate::error_reasons::indexer_query_budget::NOT_SEARCHED)
+        reason.code.and_then(crate::IndexerQueryBudgetReason::parse),
+        Some(crate::IndexerQueryBudgetReason::NotSearched)
     );
     assert_eq!(reason.retry_after, Some(std::time::Duration::from_secs(45)));
     assert!(reason.is_not_searched_for_query_budget());
@@ -1113,8 +1115,8 @@ fn an_indexer_its_query_budget_stopped_part_way_reads_as_searched_in_part() {
     .expect("a partly searched indexer is an incomplete outcome");
 
     assert_eq!(
-        reason.code,
-        Some(crate::error_reasons::indexer_query_budget::PARTLY_SEARCHED)
+        reason.code.and_then(crate::IndexerQueryBudgetReason::parse),
+        Some(crate::IndexerQueryBudgetReason::PartlySearched)
     );
     assert_eq!(reason.retry_after, Some(std::time::Duration::from_secs(52)));
     assert!(reason_is_rate_limit(&reason));
@@ -1195,8 +1197,10 @@ fn an_indexer_reason_does_not_depend_on_which_query_finishes_first() {
         assert_eq!(budget_first, budget_last, "{partial_reason:?}");
         assert!(budget_first.0, "{partial_reason:?}: rows mean it was asked");
         assert_ne!(
-            budget_first.2,
-            Some(crate::error_reasons::indexer_query_budget::NOT_SEARCHED),
+            budget_first
+                .2
+                .and_then(crate::IndexerQueryBudgetReason::parse),
+            Some(crate::IndexerQueryBudgetReason::NotSearched),
             "{partial_reason:?}"
         );
     }
@@ -1253,4 +1257,30 @@ fn an_indexer_reason_does_not_depend_on_which_query_finishes_first() {
     })
     .expect("an upstream failure falls short");
     assert!(!failed.answered_when_rows_delivered());
+}
+
+#[test]
+fn a_failed_search_reports_the_first_failure_unless_a_later_one_names_a_delay() {
+    let outright = |text: &str| AppError::Repository(text.to_string());
+    let deferral = |seconds| {
+        AppError::temporary_unavailable(
+            format!("wait {seconds}"),
+            Some(std::time::Duration::from_secs(seconds)),
+        )
+    };
+    let reported = |failures: Vec<AppError>| {
+        failures
+            .into_iter()
+            .fold(None, |kept, next| Some(failure_to_report(kept, next)))
+            .expect("at least one failure")
+            .to_string()
+    };
+
+    assert_eq!(
+        reported(vec![outright("first"), outright("second")]),
+        "repository: first"
+    );
+    assert_eq!(reported(vec![outright("first"), deferral(20)]), "wait 20");
+    assert_eq!(reported(vec![deferral(20), outright("second")]), "wait 20");
+    assert_eq!(reported(vec![deferral(20), deferral(10)]), "wait 20");
 }

@@ -101,7 +101,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::media_servers::CONNECTION_NOT_FOUND,
+                    crate::MediaServerReason::ConnectionNotFound,
                     format!("media server connection {connection_id}"),
                 )
             })?;
@@ -115,7 +115,7 @@ impl AppUseCase {
             MediaServerProvider::Jellyfin => {
                 let api_key = api_key.ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::media_servers::JELLYFIN_USER_LISTING_REQUIRES_SAVED_API_KEY,
+                        crate::MediaServerReason::JellyfinUserListingRequiresSavedApiKey,
                         "Jellyfin user listing requires a saved API key; save an API key to load Jellyfin users",
                     )
                 })?;
@@ -129,7 +129,7 @@ impl AppUseCase {
             MediaServerProvider::Emby => {
                 let api_key = api_key.ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::media_servers::EMBY_USER_LISTING_REQUIRES_SAVED_INTEGRATION_API_KEY,
+                        crate::MediaServerReason::EmbyUserListingRequiresSavedIntegrationApiKey,
                         "Emby user listing requires a saved integration API key",
                     )
                 })?;
@@ -142,7 +142,7 @@ impl AppUseCase {
             }
             MediaServerProvider::Plex => {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::media_servers::ACCOUNT_LISTING_REQUIRES_JELLYFIN_OR_EMBY_CONNECTION,
+                    crate::MediaServerReason::AccountListingRequiresJellyfinOrEmbyConnection,
                     "choosing an account from the server's list needs a Jellyfin or Emby connection",
                 ));
             }
@@ -320,6 +320,8 @@ pub(super) async fn list_media_server_user_group(
                 }
             }
         }
+        // Single sign-on accounts do not live on a media server.
+        scryer_domain::ExternalAccountProvider::Oidc => return group,
     }
 
     group.users.sort_by(|left, right| {

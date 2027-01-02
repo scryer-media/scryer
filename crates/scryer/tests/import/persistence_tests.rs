@@ -146,7 +146,7 @@ async fn retry_adopts_its_own_uncataloged_copy_and_refuses_another_file() {
     };
     assert_eq!(
         refused_reason.as_deref(),
-        Some(scryer_application::error_reasons::import::DESTINATION_CONTENT_DIFFERS),
+        Some(scryer_application::ImportReason::DestinationContentDiffers.code()),
         "{refused:#?}"
     );
     assert_eq!(std::fs::read(&dest).unwrap(), other);
@@ -368,7 +368,7 @@ async fn exercise_catalog_write_retry(change_source: bool) {
         assert_matches!(
             &error,
             scryer_application::AppError::ManualReconciliationRefused { reason, .. }
-                if *reason == scryer_application::error_reasons::import::DESTINATION_CONTENT_DIFFERS,
+                if *reason == scryer_application::ImportReason::DestinationContentDiffers.code(),
             "{error}"
         );
         assert_eq!(std::fs::read(&source).unwrap(), changed);

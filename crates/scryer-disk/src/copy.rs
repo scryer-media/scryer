@@ -39,6 +39,17 @@
 //! read-back cannot run, the proof is the quick one, marked as a fallback
 //! with the reason. It is never a pass and never something weaker.
 //!
+//! # Copies the server makes
+//!
+//! Between two names on one network share the server is asked to make the
+//! copy, so the bytes never cross the network. Nothing streams here then, so
+//! what is kept of the content is read from the source once the last part is
+//! copied: the whole of it, hashed as a stream is, at full depth or when the
+//! caller proves the copy itself; only its sample at quick depth, where the
+//! sample is all a quick proof compares. [`CopiedContent`] says which. The
+//! destination is held to it exactly as it is held to a streamed copy. A
+//! server that copies nothing itself leaves the copy to the stream.
+//!
 //! # The staged name
 //!
 //! A staged recorded copy is written beside its destination under
@@ -62,12 +73,14 @@ use std::time::Duration;
 
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
+use super::backend::{ServerCopyAborted, ServerCopyFailed, ServerCopying};
 use super::mark::UNKNOWN_LANE;
 use super::place::{Fail, Job, Leftover, Refused, Side};
 use super::reading::reason;
 use super::sample::{ContentSample, SampleStep, StreamedSample, sample_reader};
 use super::{
-    Disk, DiskError, DiskVerb, Mark, Open, PathReading, Remove, Replace, Sameness, SyncOutcome,
+    Disk, DiskError, DiskFile, DiskVerb, Mark, Open, PathReading, Remove, Replace, Sameness,
+    SyncOutcome,
 };
 
 /// Bytes moved per copy iteration, and per read-back iteration.
@@ -139,6 +152,15 @@ impl ContentHasher {
     pub fn finalize_sampled(mut self) -> (ContentHashes, Option<ContentSample>) {
         let sample = self.sample.take().map(StreamedSample::finish);
         (self.finalize(), sample)
+    }
+
+    /// What this hasher, made [`Self::sampling`], was fed.
+    fn finalize_whole(mut self) -> CopiedContent {
+        let sample = self.sample.take().unwrap_or_default().finish();
+        CopiedContent::Whole {
+            hashes: self.finalize(),
+            sample,
+        }
     }
 
     /// Bytes absorbed so far.
@@ -222,6 +244,18 @@ enum SampleShort {
     Failed(io::Error),
 }
 
+/// An open handle's metadata, refused unless it is a regular file. Content is
+/// only ever read from one: a folder, device or pipe opened in a file's place
+/// has no bytes to sample, and a filesystem that gives a folder no length
+/// would otherwise sample it as an empty file. The refusal carries
+/// [`super::backend::Refused::NotAFile`]. No probe.
+pub(crate) fn regular(stat: super::backend::RawStat) -> io::Result<super::backend::RawStat> {
+    match stat.kind == super::EntryKind::File {
+        true => Ok(stat),
+        false => Err(super::backend::Refused::NotAFile.into()),
+    }
+}
+
 /// What a content check found: [`Disk::check`], [`Disk::check_against`],
 /// [`Disk::check_blocking`], [`Disk::check_copy_source_blocking`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -232,11 +266,51 @@ pub enum Check {
     Differs,
     /// A file changed while it was read, so nothing is told.
     Changed,
-    /// One of them could not be read; the words say why. Nothing is told.
-    Unread(String),
+    /// One of them could not be read. Nothing is told.
+    Unread(UnreadCause),
 }
 
-/// One destination's proof against the hashes streamed while it was written.
+/// Why a content check could not read a file. Its sentence is the one a
+/// verification record keeps.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum UnreadCause {
+    /// The disk service refused the read; `reason` is its code.
+    #[error("{sentence}")]
+    Refused {
+        reason: &'static str,
+        sentence: String,
+    },
+    /// A step of the read failed with an error of this kind; `said` is the
+    /// error's own words.
+    #[error("{said}")]
+    Failed { kind: io::ErrorKind, said: String },
+    /// The read was cancelled.
+    #[error("the read was cancelled")]
+    Cancelled,
+    /// Asked for what is recorded only, and nothing recorded fits.
+    #[error("nothing recorded fits")]
+    Unrecorded,
+}
+
+impl UnreadCause {
+    /// What a hash refusal says to a content check.
+    pub(crate) fn refused(refusal: HashRefusal) -> Self {
+        Self::Refused {
+            reason: refusal.reason,
+            sentence: refusal.sentence,
+        }
+    }
+
+    /// What a failed read step says to a content check.
+    pub(crate) fn failed(error: &io::Error) -> Self {
+        Self::Failed {
+            kind: error.kind(),
+            said: error.to_string(),
+        }
+    }
+}
+
+/// One destination's proof against what its copy knows of the content.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Proof {
     /// The depth asked for: [`Depth::Quick`] or [`Depth::Full`].
@@ -249,10 +323,68 @@ pub struct Proof {
     pub detail: Option<String>,
 }
 
+/// Who moved a copy's bytes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CopyCarrier {
+    /// They were read from the source and written to the destination here.
+    Stream,
+    /// The server both names are on copied them itself.
+    Server,
+}
+
+/// What a copy knows of the content it copied: what its destination is
+/// proven against.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CopiedContent {
+    /// Every byte of the source was read.
+    Whole {
+        hashes: ContentHashes,
+        sample: ContentSample,
+    },
+    /// The source's length and its first and last windows, and nothing of
+    /// what lies between: a quick proof of a copy the server made.
+    Ends(ContentSample),
+}
+
+impl CopiedContent {
+    pub fn size_bytes(&self) -> u64 {
+        match self {
+            Self::Whole { hashes, .. } => hashes.size_bytes,
+            Self::Ends(sample) => sample.size_bytes,
+        }
+    }
+
+    /// The hashes of the whole content, where every byte of it was read.
+    pub fn hashes(&self) -> Option<&ContentHashes> {
+        match self {
+            Self::Whole { hashes, .. } => Some(hashes),
+            Self::Ends(_) => None,
+        }
+    }
+
+    pub fn sample(&self) -> &ContentSample {
+        match self {
+            Self::Whole { sample, .. } | Self::Ends(sample) => sample,
+        }
+    }
+
+    /// The content as what the source, or the copy, is later held to.
+    pub fn witness(&self) -> super::Witness {
+        match self {
+            Self::Whole { hashes, sample } => super::Witness::Streamed {
+                hashes: hashes.clone(),
+                sample: sample.clone(),
+            },
+            Self::Ends(sample) => super::Witness::Sampled(sample.clone()),
+        }
+    }
+}
+
 /// What a recorded copy produced.
 #[derive(Clone, Debug)]
 pub struct Copied {
-    pub hashes: ContentHashes,
+    pub content: CopiedContent,
+    pub by: CopyCarrier,
     /// Absent at [`Depth::Unproven`].
     pub proof: Option<Proof>,
     /// The file written, read through its handle after the sync, so a hash
@@ -476,7 +608,7 @@ fn wait_parked<T>(turn: impl std::future::Future<Output = T>) -> T {
 #[doc(hidden)]
 pub enum ReadBackHandle {
     Ready {
-        file: File,
+        file: DiskFile,
         bypass: CacheBypass,
     },
     /// The read-back cannot run here; the proof falls back to the quick one
@@ -516,14 +648,14 @@ pub fn open_cache_bypassed(path: &Path) -> ReadBackHandle {
 // already resident from the write may still be served, so it is a strong hint
 // rather than a guarantee of a device read.
 #[cfg(target_os = "macos")]
-fn engage_cache_bypass(file: File) -> ReadBackHandle {
+fn engage_os_cache_bypass(file: File) -> ReadBackHandle {
     use std::os::unix::io::AsRawFd;
 
     // SAFETY: `file` owns the descriptor for the duration of the call.
     let code = unsafe { libc::fcntl(file.as_raw_fd(), libc::F_NOCACHE, 1) };
     if code == -1 {
         return ReadBackHandle::Ready {
-            file,
+            file: file.into(),
             bypass: CacheBypass::Rejected(format!(
                 "F_NOCACHE was rejected for this file: {}",
                 io::Error::last_os_error()
@@ -531,18 +663,18 @@ fn engage_cache_bypass(file: File) -> ReadBackHandle {
         };
     }
     ReadBackHandle::Ready {
-        file,
+        file: file.into(),
         bypass: CacheBypass::Engaged,
     }
 }
 
-// Linux: `POSIX_FADV_DONTNEED` over the whole file, issued after the copy's
+// Linux and Android: `POSIX_FADV_DONTNEED` over the whole file, issued after the copy's
 // fsync so the clean pages can be dropped and the read-back goes to the
 // device. `O_DIRECT` is deliberately not used: it demands block-aligned
 // buffers and offsets and is unsupported on several filesystems media
 // libraries live on, which would turn most full proofs into quick ones.
-#[cfg(target_os = "linux")]
-fn engage_cache_bypass(file: File) -> ReadBackHandle {
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn engage_os_cache_bypass(file: File) -> ReadBackHandle {
     use std::os::unix::io::AsRawFd;
 
     // SAFETY: `file` owns the descriptor for the duration of the call. A
@@ -551,7 +683,7 @@ fn engage_cache_bypass(file: File) -> ReadBackHandle {
     // posix_fadvise reports errors by return value, not errno.
     if code != 0 {
         return ReadBackHandle::Ready {
-            file,
+            file: file.into(),
             bypass: CacheBypass::Rejected(format!(
                 "POSIX_FADV_DONTNEED was rejected for this file: {}",
                 io::Error::from_raw_os_error(code)
@@ -559,16 +691,29 @@ fn engage_cache_bypass(file: File) -> ReadBackHandle {
         };
     }
     ReadBackHandle::Ready {
-        file,
+        file: file.into(),
         bypass: CacheBypass::Engaged,
     }
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
-fn engage_cache_bypass(file: File) -> ReadBackHandle {
+#[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "android")))]
+fn engage_os_cache_bypass(file: File) -> ReadBackHandle {
     ReadBackHandle::Ready {
-        file,
+        file: file.into(),
         bypass: CacheBypass::NotAvailableOnPlatform,
+    }
+}
+
+/// Asks that the read-back of `file` come from the device, not from memory.
+/// Only the operating system keeps such a cache: a file of another backend
+/// is read back as it is.
+fn engage_cache_bypass(file: DiskFile) -> ReadBackHandle {
+    match file.into_os_file() {
+        Ok(file) => engage_os_cache_bypass(file),
+        Err(file) => ReadBackHandle::Ready {
+            file,
+            bypass: CacheBypass::NotAvailableOnPlatform,
+        },
     }
 }
 
@@ -633,7 +778,8 @@ pub(crate) enum Step {
     OpenSource,
     /// Reading the open source's own facts.
     SourceHandle,
-    /// The open source is not the file the caller read.
+    /// The open source is not the file the caller read, or the source is not
+    /// the file it was when the server began to copy it.
     SourceChanged,
     /// The open source is not a regular file at all.
     SourceNotFile,
@@ -644,6 +790,8 @@ pub(crate) enum Step {
     Transfer,
     Flush,
     Sync,
+    /// The server checking and flushing a copy it made.
+    Finish,
     Cancelled,
 }
 
@@ -661,9 +809,9 @@ pub(crate) struct WriteFail {
 }
 
 pub(crate) struct Written {
-    pub(crate) hashes: Option<ContentHashes>,
-    /// The streamed sample, beside the hashes.
-    pub(crate) streamed: Option<ContentSample>,
+    /// `None` when the copy was not asked to keep anything of it.
+    pub(crate) content: Option<CopiedContent>,
+    pub(crate) by: CopyCarrier,
     pub(crate) sync: SyncOutcome,
     /// The target as its own handle read it once the last byte was written,
     /// when the copy was asked for it and the read answered.
@@ -673,7 +821,9 @@ pub(crate) struct Written {
 /// What a copy does beyond moving the bytes.
 pub(crate) struct Writing<'a> {
     pub(crate) opening: Opening,
-    pub(crate) hash: bool,
+    /// The depth the copy will be proven at, which decides what is kept of
+    /// the content; `None` keeps nothing.
+    pub(crate) prove: Option<Depth>,
     pub(crate) sync_folder: bool,
     /// Give the target the source's permissions, so a copy does not silently
     /// change access; permissions the caller applies afterwards take
@@ -692,7 +842,9 @@ pub(crate) struct Writing<'a> {
     pub(crate) watch: &'a Watch,
 }
 
-/// The one copy loop. The target is fsynced.
+/// The one copy. The target is fsynced. Between two names on one network
+/// share the server makes it where it can, unless the caller holds the
+/// target's name already; every other copy streams.
 pub(crate) fn write_copy(
     disk: &Disk,
     source: &Path,
@@ -709,19 +861,26 @@ pub(crate) fn write_copy(
         .map_err(|error| fail(Step::OpenSource, Cause::Disk(error), false))?;
     // The source as its handle reads it when the copy begins: held to the
     // caller's read, and to the handle's read once every byte has passed.
-    let opened_metadata = input.metadata();
-    let source_opened = opened_metadata.as_ref().ok().map(Mark::of);
+    let opened_stat = input.stat();
+    let source_opened = opened_stat.as_ref().ok().map(Mark::of_handle);
     if let Some(seen) = writing.seen {
         let opened =
-            opened_metadata.map_err(|error| fail(Step::SourceHandle, Cause::Io(error), false))?;
-        if !fits_seen(seen, &Mark::of(&opened)) {
+            opened_stat.map_err(|error| fail(Step::SourceHandle, Cause::Io(error), false))?;
+        if !fits_seen(seen, &Mark::of_handle(&opened)) {
             let changed = io::Error::other("the source changed before the copy");
-            let step = match opened.is_file() {
+            let step = match opened.kind == super::EntryKind::File {
                 true => Step::SourceChanged,
                 false => Step::SourceNotFile,
             };
             return Err(fail(step, Cause::Io(changed), false));
         }
+    }
+    if writing.opening != Opening::Held
+        && let Some(opened) = &source_opened
+        && let Some(written) =
+            copy_on_the_server(disk, source, &mut input, opened, target, &writing)?
+    {
+        return Ok(written);
     }
     let mut output = match writing.opening {
         Opening::Fresh => disk
@@ -745,12 +904,12 @@ pub(crate) fn write_copy(
         writing.watch.progress.report(Phase::Copying, 0);
     }
 
-    let hashes = if !writing.hash && writing.watch.is_nobody() {
+    let content = if writing.prove.is_none() && writing.watch.is_nobody() {
         io::copy(&mut input, &mut output)
             .map_err(|error| fail(Step::Transfer, Cause::Io(error), true))?;
         None
     } else {
-        let mut hasher = writing.hash.then(ContentHasher::sampling);
+        let mut hasher = writing.prove.map(|_| ContentHasher::sampling());
         let mut written = 0u64;
         let mut buffer = vec![0u8; writing.chunk_bytes];
         loop {
@@ -780,19 +939,13 @@ pub(crate) fn write_copy(
         if writing.phases {
             writing.watch.progress.report(Phase::Finishing, written);
         }
-        hasher.map(ContentHasher::finalize_sampled)
+        hasher.map(ContentHasher::finalize_whole)
     };
-    let (hashes, streamed) =
-        hashes.map_or((None, None), |(hashes, streamed)| (Some(hashes), streamed));
     // Every byte of the source passed through the hasher, so where its handle
     // reads the same file at the end as at the start, the streamed hash is the
     // source's full hash, kept as a whole read's would be.
-    if let (Some(hashes), Some(opened)) = (&hashes, &source_opened)
-        && input
-            .metadata()
-            .is_ok_and(|closing| opened.compare(&Mark::of(&closing)).is_untouched())
-    {
-        disk.keep_streamed_hash(source, hashes, opened);
+    if let (Some(content), Some(opened)) = (&content, &source_opened) {
+        keep_source_hash(disk, source, &input, content, opened);
     }
 
     output
@@ -820,11 +973,212 @@ pub(crate) fn write_copy(
         let _ = disk.copy_permissions_blocking(source, target);
     }
     Ok(Written {
-        hashes,
-        streamed,
+        content,
+        by: CopyCarrier::Stream,
         sync,
         target: target_mark,
     })
+}
+
+/// Keeps the source's full hash where every byte was read and the handle
+/// `input` still reads the file it `opened`.
+fn keep_source_hash(
+    disk: &Disk,
+    source: &Path,
+    input: &DiskFile,
+    content: &CopiedContent,
+    opened: &Mark,
+) {
+    if let Some(hashes) = content.hashes()
+        && input
+            .stat()
+            .is_ok_and(|closing| opened.compare(&Mark::of_handle(&closing)).is_untouched())
+    {
+        disk.keep_streamed_hash(source, hashes, opened);
+    }
+}
+
+/// The copy as the server of the share both names are on makes it, one
+/// bounded part at a time. `None` when it does not: the names are not on one
+/// share, or its server copies no files, and then nothing of the attempt is
+/// left. `input` is the open source and `opened` the file it read as.
+///
+/// Only the server saw the bytes, so what is kept of the content is read
+/// from the source afterwards, before the copy is finished: all of it or its
+/// sample, as `writing.prove` asks. Where the caller holds no reading of the
+/// source of its own, the source's name is read once more at the end, since
+/// no byte that passed here would show that the file was rewritten meanwhile.
+fn copy_on_the_server(
+    disk: &Disk,
+    source: &Path,
+    input: &mut DiskFile,
+    opened: &Mark,
+    target: &Path,
+    writing: &Writing<'_>,
+) -> Result<Option<Written>, WriteFail> {
+    let started = disk
+        .start_server_copy_blocking(source, target)
+        .map_err(|error| WriteFail {
+            step: Step::OpenTarget,
+            cause: Cause::Disk(error),
+            claimed: false,
+        })?;
+    let Some(mut copy) = started else {
+        return Ok(None);
+    };
+    let content = match run_server_copy(disk, source, input, opened, copy.as_mut(), writing) {
+        Ok(content) => content,
+        Err(stopped) => {
+            let gone = abort_server_copy(copy, target);
+            return match stopped {
+                Stopped::NotOffered(_) if gone => Ok(None),
+                Stopped::NotOffered(error) => Err(WriteFail {
+                    step: Step::Transfer,
+                    cause: Cause::Io(error),
+                    claimed: true,
+                }),
+                Stopped::At(step, error) => Err(WriteFail {
+                    step,
+                    cause: Cause::Io(error),
+                    claimed: !gone,
+                }),
+            };
+        }
+    };
+    copy.finish().map_err(|failed| {
+        let (step, error) = match failed {
+            ServerCopyFailed::SourceChanged(error) => (Step::SourceChanged, error),
+            ServerCopyFailed::NotOffered(error) | ServerCopyFailed::Other(error) => {
+                (Step::Finish, error)
+            }
+        };
+        // Whether the server removed what it had is not told.
+        WriteFail {
+            step,
+            cause: Cause::Io(error),
+            claimed: true,
+        }
+    })?;
+    if let Some(content) = &content {
+        keep_source_hash(disk, source, input, content, opened);
+    }
+    Ok(Some(Written {
+        content,
+        by: CopyCarrier::Server,
+        sync: SyncOutcome::Durable,
+        target: disk.mark_server_copy_blocking(target, writing.mark_target),
+    }))
+}
+
+/// Why a copy the server was making is given up.
+enum Stopped {
+    /// The server copies nothing itself, and copied nothing of this file.
+    NotOffered(io::Error),
+    At(Step, io::Error),
+}
+
+/// Every part of the copy but its end, with what is kept of the content.
+fn run_server_copy(
+    disk: &Disk,
+    source: &Path,
+    input: &mut DiskFile,
+    opened: &Mark,
+    copy: &mut dyn ServerCopying,
+    writing: &Writing<'_>,
+) -> Result<Option<CopiedContent>, Stopped> {
+    let changed = || {
+        let changed = io::Error::other("the source changed during the copy");
+        Stopped::At(Step::SourceChanged, changed)
+    };
+    let cancelled = || match writing.watch.cancel.is_cancelled() {
+        true => {
+            let stopped = io::Error::new(io::ErrorKind::Interrupted, "the copy was cancelled");
+            Err(Stopped::At(Step::Cancelled, stopped))
+        }
+        false => Ok(()),
+    };
+    let progress = &writing.watch.progress;
+    let len = copy.len();
+    if opened.len() != Some(len) {
+        return Err(changed());
+    }
+    if writing.phases {
+        progress.report(Phase::Copying, 0);
+    }
+    let mut copied = 0;
+    while copied < len {
+        cancelled()?;
+        copied = copy.step().map_err(|failed| match failed {
+            ServerCopyFailed::NotOffered(error) => Stopped::NotOffered(error),
+            ServerCopyFailed::SourceChanged(error) => Stopped::At(Step::SourceChanged, error),
+            ServerCopyFailed::Other(error) => Stopped::At(Step::Transfer, error),
+        })?;
+        progress.report(Phase::Copying, copied);
+    }
+    cancelled()?;
+    let unread = |error| Stopped::At(Step::Read, error);
+    let content = match writing.prove {
+        None => None,
+        Some(Depth::Quick) => Some(CopiedContent::Ends(
+            sample_reader(input, len).map_err(|(_, error)| unread(error))?,
+        )),
+        // A copy its caller proves is proven from its hashes, so it has them.
+        Some(Depth::Full | Depth::Unproven) => {
+            let mut hasher = ContentHasher::sampling();
+            let mut buffer = vec![0u8; writing.chunk_bytes];
+            loop {
+                cancelled()?;
+                let read = input.read(&mut buffer).map_err(unread)?;
+                if read == 0 {
+                    break;
+                }
+                hasher.update(&buffer[..read]);
+                // Every byte is copied; said again so a watcher sees life.
+                progress.report(Phase::Copying, copied);
+            }
+            if hasher.size_bytes() != len {
+                return Err(changed());
+            }
+            Some(hasher.finalize_whole())
+        }
+    };
+    if writing.seen.is_none() {
+        let now = disk
+            .call("lstat", || disk.backend(source).lstat(source))
+            .map_err(unread)?;
+        if !fits_seen(opened, &Mark::of_stat(&now)) {
+            return Err(changed());
+        }
+    }
+    if writing.phases {
+        progress.report(Phase::Finishing, copied);
+    }
+    Ok(content)
+}
+
+/// Gives a copy the server was making up, and says whether its part-written
+/// file is known to be gone. Where it is not, the log says so, and the name
+/// is the caller's to clear as it clears any staged file it could not finish.
+fn abort_server_copy(copy: Box<dyn ServerCopying>, target: &Path) -> bool {
+    match copy.abort() {
+        ServerCopyAborted::Removed => true,
+        ServerCopyAborted::Kept(error) => {
+            tracing::warn!(
+                partial = %target.display(),
+                %error,
+                "the server did not remove the partial file of a copy that was given up; it is still there"
+            );
+            false
+        }
+        ServerCopyAborted::Unconfirmed(error) => {
+            tracing::warn!(
+                partial = %target.display(),
+                %error,
+                "the server did not say whether it removed the partial file of a copy that was given up; it may still be there"
+            );
+            false
+        }
+    }
 }
 
 /// Whether `now`, a later read of the source, is a regular file that the hash
@@ -881,7 +1235,13 @@ impl WriteFail {
             Step::OpenTarget => ("open copy destination", target, Side::Destination),
             Step::Flush => ("flush copy destination", target, Side::Destination),
             Step::Sync => ("fsync copy destination", target, Side::Destination),
-            _ => ("write copy destination", target, Side::Destination),
+            Step::Finish => ("complete copy destination", target, Side::Destination),
+            Step::SourceHandle | Step::SourceChanged | Step::SourceNotFile => {
+                ("copy the whole of the source", source, Side::Source)
+            }
+            Step::Write | Step::Transfer | Step::Cancelled => {
+                ("write copy destination", target, Side::Destination)
+            }
         };
         let error = match self.cause {
             Cause::Disk(error) => error,
@@ -929,7 +1289,7 @@ impl Job<'_> {
                 true => Opening::Held,
                 false => Opening::Claim,
             },
-            hash: true,
+            prove: Some(evidence.depth),
             sync_folder: true,
             carry_permissions: true,
             chunk_bytes: CHUNK_BYTES,
@@ -938,9 +1298,12 @@ impl Job<'_> {
             mark_target: true,
             watch: self.watch,
         };
-        let (hashes, mark) = match write_copy(disk, source, target, writing) {
+        let (content, by, mark) = match write_copy(disk, source, target, writing) {
             Ok(written) => (
-                written.hashes.expect("a recorded copy hashes"),
+                written
+                    .content
+                    .expect("a recorded copy keeps what it copied"),
+                written.by,
                 written.target,
             ),
             Err(fail) => {
@@ -986,10 +1349,17 @@ impl Job<'_> {
         self.permit.take();
 
         let proof = (evidence.depth != Depth::Unproven).then(|| {
-            disk.prove_copy_blocking(source, dest, &hashes, evidence.depth, &self.watch.progress)
+            disk.prove_content_blocking(
+                source,
+                dest,
+                &content,
+                evidence.depth,
+                &self.watch.progress,
+            )
         });
         self.copied.replace(Some(Copied {
-            hashes,
+            content,
+            by,
             proof,
             mark,
         }));
@@ -1019,8 +1389,9 @@ pub struct StagedCopy<'a> {
     /// name's numbers no longer say it is `seen`'s file once the copy is
     /// whole, the source is held to what the copy streamed, at `depth`.
     pub seen: &'a Mark,
-    /// The operator's verification setting, for holding a source whose
-    /// numbers moved to what the copy streamed.
+    /// The operator's verification setting: what the copy keeps of the
+    /// content for the caller's proof, and how a source whose numbers moved
+    /// is held to it.
     pub depth: Depth,
     /// Fsync the folder once the staged file is written.
     pub sync_folder: bool,
@@ -1066,8 +1437,11 @@ pub enum StagedCause {
 /// A staged copy that landed.
 #[derive(Debug)]
 pub struct StagedCopied {
-    /// What the copy streamed.
-    pub hashes: ContentHashes,
+    /// What the copy knows of the bytes it copied, kept in memory only: what
+    /// the destination is proven against, and what the source is held to
+    /// when the copy is taken back.
+    pub content: CopiedContent,
+    pub by: CopyCarrier,
     /// Whether the fsync of the copy was confirmed. A caller that relies on
     /// it reads this; the copy lands either way.
     pub sync: SyncOutcome,
@@ -1076,10 +1450,6 @@ pub struct StagedCopied {
     /// the file this copy promoted from whatever holds that name later.
     /// `None` when the handle could not say; that is not the same file.
     pub promoted: Option<Mark>,
-    /// The sample of the bytes the copy streamed from the source, taken as
-    /// they passed and kept in memory only: what the source is held to at
-    /// quick depth when the copy is taken back.
-    pub streamed: ContentSample,
 }
 
 /// A staged copy that did not land. The staged name holds nothing of it
@@ -1140,7 +1510,7 @@ impl Disk {
                 Ok(copied) => return Ok(copied),
                 Err(failed) => failed,
             };
-            let _ = self.remove_blocking(how.staged, Remove::File);
+            remove_staged_best_effort(self, how.staged);
             let named = matches!(step, StagedStep::SourceBefore | StagedStep::SourceAfter);
             let dropped_handle = !named
                 && matches!(
@@ -1167,8 +1537,8 @@ impl Disk {
         if watch.cancel.is_cancelled() {
             return Err((StagedStep::SourceBefore, StagedCause::Cancelled));
         }
-        let still = |step, streamed: Option<(&ContentHashes, &ContentSample)>| {
-            let read = self.call("lstat", || self.inner.backend.lstat(source));
+        let still = |step, copied: Option<&CopiedContent>| {
+            let read = self.call("lstat", || self.backend(source).lstat(source));
             #[cfg(test)]
             let read = self.fault(crate::CopyFault::SourceName).map_or(read, Err);
             #[cfg(test)]
@@ -1188,22 +1558,30 @@ impl Disk {
             if !fits_seen(how.seen, &now) {
                 return Err((step, StagedCause::SourceChanged));
             }
-            let Some((hashes, sample)) = streamed else {
+            let Some(copied) = copied else {
                 return Ok(());
             };
             if how.seen.still_marks(&now) {
                 return Ok(());
             }
-            match self.check_copy_source_blocking(source, hashes, sample, how.depth) {
+            let held = match copied {
+                CopiedContent::Whole { hashes, sample } => {
+                    self.check_copy_source_blocking(source, hashes, sample, how.depth)
+                }
+                CopiedContent::Ends(sample) => self.check_sample_blocking(source, sample),
+            };
+            match held {
                 Check::Same => Ok(()),
                 Check::Differs | Check::Changed => Err((step, StagedCause::SourceChanged)),
-                Check::Unread(said) => Err((step, StagedCause::Io(io::Error::other(said)))),
+                Check::Unread(said) => {
+                    Err((step, StagedCause::Io(io::Error::other(said.to_string()))))
+                }
             }
         };
         still(StagedStep::SourceBefore, None)?;
         let writing = Writing {
             opening: Opening::Fresh,
-            hash: true,
+            prove: Some(how.depth),
             sync_folder: how.sync_folder,
             carry_permissions: how.carry_permissions,
             chunk_bytes: how.chunk_bytes,
@@ -1220,7 +1598,7 @@ impl Disk {
                 }
                 Step::OpenTarget => StagedStep::OpenStaged,
                 Step::Flush => StagedStep::Flush,
-                Step::Sync => StagedStep::Sync,
+                Step::Sync | Step::Finish => StagedStep::Sync,
                 Step::Read | Step::Write | Step::Transfer | Step::Cancelled => StagedStep::Transfer,
             };
             let cause = match (fail.step, fail.cause) {
@@ -1232,15 +1610,11 @@ impl Disk {
             };
             (step, cause)
         })?;
-        let streamed = written
-            .hashes
-            .as_ref()
-            .zip(written.streamed.as_ref())
-            .expect("a staged copy hashes and samples what it streams");
-        still(StagedStep::SourceAfter, Some(streamed))?;
+        let content = written.content.expect("a staged copy keeps what it copied");
+        still(StagedStep::SourceAfter, Some(&content))?;
         #[cfg(test)]
         let faulted = self.fault(crate::CopyFault::Promote).map(|error| {
-            let _ = self.inner.backend.open(dest, crate::Open::create_new());
+            let _ = self.backend(dest).open(dest, crate::Open::create_new());
             let left = Leftover::AtReservedName { at: dest.into() };
             DiskError::new(crate::DiskVerb::Move, how.staged, error).leaving(Some(left))
         });
@@ -1257,10 +1631,8 @@ impl Disk {
             (StagedStep::Promote, StagedCause::Io(error.into()))
         })?;
         Ok(StagedCopied {
-            hashes: written.hashes.expect("a staged copy hashes"),
-            streamed: written
-                .streamed
-                .expect("a staged copy samples what it hashes"),
+            content,
+            by: written.by,
             sync: written.sync,
             promoted: written.target,
         })
@@ -1462,7 +1834,7 @@ impl Disk {
             }
             ReadBackHandle::Ready { mut file, bypass } => {
                 self.note_whole_read(destination);
-                let opened = file.metadata().ok().map(|metadata| Mark::of(&metadata));
+                let opened = file.stat().ok().map(|stat| Mark::of_handle(&stat));
                 match full_read_back(&mut file, hashes, progress) {
                     Ok((verdict, detail)) => {
                         // A destination read back whole and matched holds the
@@ -1470,8 +1842,8 @@ impl Disk {
                         // read's would be, while its handle read one file.
                         if verdict == Verdict::Verified
                             && let Some(opened) = &opened
-                            && file.metadata().is_ok_and(|closing| {
-                                opened.compare(&Mark::of(&closing)).is_untouched()
+                            && file.stat().is_ok_and(|closing| {
+                                opened.compare(&Mark::of_handle(&closing)).is_untouched()
                             })
                         {
                             self.keep_streamed_hash(destination, hashes, opened);
@@ -1481,6 +1853,46 @@ impl Disk {
                     Err(reason) => self.quick_floor(source, destination, hashes, &reason),
                 }
             }
+        }
+    }
+
+    /// Prove `destination` against what its copy from `source` kept of the
+    /// content: its hashes, as [`Self::prove_copy_blocking`] does, or, where
+    /// the copy kept only the ends, its length and the sample of them. Ends
+    /// asked to prove a copy at [`Depth::Full`] cannot: the proof is the
+    /// quick one, marked as a fallback.
+    pub fn prove_content_blocking(
+        &self,
+        source: &Path,
+        destination: &Path,
+        content: &CopiedContent,
+        depth: Depth,
+        progress: &Progress,
+    ) -> Proof {
+        let original = match content {
+            CopiedContent::Whole { hashes, .. } => {
+                return self.prove_copy_blocking(source, destination, hashes, depth, progress);
+            }
+            CopiedContent::Ends(sample) => sample,
+        };
+        progress.report(Phase::Verifying, 0);
+        let (verdict, detail) =
+            self.quick_proof_of(source, destination, original.size_bytes, || {
+                Ok(original.clone())
+            });
+        let fell_back = depth == Depth::Full;
+        let why = fell_back.then(|| {
+            "full verification fell back to the quick check: only the ends of the source were read"
+                .to_owned()
+        });
+        Proof {
+            asked: match fell_back {
+                true => Depth::Full,
+                false => Depth::Quick,
+            },
+            fell_back,
+            verdict,
+            detail: join_details(why, detail),
         }
     }
 
@@ -1660,6 +2072,21 @@ impl Disk {
         destination: &Path,
         hashes: &ContentHashes,
     ) -> (Verdict, Option<String>) {
+        // The source is still there: nothing touches it until this passes.
+        self.quick_proof_of(source, destination, hashes.size_bytes, || {
+            self.sample_of(source)
+        })
+    }
+
+    /// [`Self::quick_proof`] of a copy of `size_bytes`, against the sample of
+    /// the source that `original` gives.
+    fn quick_proof_of(
+        &self,
+        source: &Path,
+        destination: &Path,
+        size_bytes: u64,
+        original: impl FnOnce() -> Result<ContentSample, String>,
+    ) -> (Verdict, Option<String>) {
         let reading = self.follow_blocking(destination);
         let Some(destination_size) = reading.size() else {
             return (
@@ -1671,12 +2098,11 @@ impl Disk {
                 )),
             );
         };
-        if destination_size != hashes.size_bytes {
+        if destination_size != size_bytes {
             return (
                 Verdict::Mismatch,
                 Some(format!(
-                    "destination is {destination_size} bytes; {} bytes were copied",
-                    hashes.size_bytes
+                    "destination is {destination_size} bytes; {size_bytes} bytes were copied"
                 )),
             );
         }
@@ -1690,9 +2116,8 @@ impl Disk {
                 );
             }
         };
-        // The source is still there: nothing touches it until this passes.
-        // If it cannot be read, nothing is proven.
-        let original = match self.sample_of(source) {
+        // Without the source's sample, nothing is proven.
+        let original = match original() {
             Ok(sample) => sample,
             Err(error) => {
                 return (
@@ -1731,7 +2156,7 @@ impl Disk {
     fn sample_guarded(&self, path: &Path) -> Result<ContentSample, Check> {
         self.sample_guarded_io(path).map_err(|short| match short {
             SampleShort::Changed => Check::Changed,
-            SampleShort::Failed(error) => Check::Unread(error.to_string()),
+            SampleShort::Failed(error) => Check::Unread(UnreadCause::failed(&error)),
         })
     }
 
@@ -1748,9 +2173,9 @@ impl Disk {
         let mut file = self
             .open_blocking(path, Open::read())
             .map_err(|error| failed("open", error.into()))?;
-        let mark = |file: &std::fs::File| {
-            self.call("handle_stat", || file.metadata())
-                .map(|metadata| (metadata.len(), Mark::of(&metadata)))
+        let mark = |file: &DiskFile| {
+            self.call("handle_stat", || file.stat().and_then(regular))
+                .map(|stat| (stat.len, Mark::of_handle(&stat)))
                 .map_err(|error| failed("stat", error))
         };
         let (size_bytes, opened) = mark(&file)?;
@@ -1778,9 +2203,10 @@ impl Disk {
             .open_blocking(path, Open::read())
             .map_err(|error| failed("open", error.into()))?;
         let size_bytes = file
-            .metadata()
+            .stat()
+            .and_then(regular)
             .map_err(|error| failed("stat", error))?
-            .len();
+            .len;
         sample_reader(&mut file, size_bytes).map_err(|(step, error)| match step {
             SampleStep::Seek => failed("seek", error),
             SampleStep::Read => failed("read", error),
@@ -1937,7 +2363,7 @@ fn volume_prefix(path: &Path) -> Option<String> {
 /// streamed. `Err` means the read-back could not be completed, which is the
 /// trigger for the quick fallback, not a verdict on the content.
 fn full_read_back(
-    file: &mut File,
+    file: &mut DiskFile,
     hashes: &ContentHashes,
     progress: &Progress,
 ) -> Result<(Verdict, Option<String>), String> {

@@ -3,6 +3,7 @@
 //! written in one statement and leaves the queue's order in one pass, and
 //! the dispatcher is rung once. The work stays linear in the number of jobs.
 
+use super::super::refusal::TranscodeReason;
 use super::super::{TranscodeJob, TranscodeJobState};
 use super::QueueState;
 use crate::{AppResult, AppUseCase};
@@ -16,7 +17,7 @@ impl AppUseCase {
         state: &mut QueueState,
         job_ids: &[String],
         end: TranscodeJobState,
-        reason: Option<&'static str>,
+        reason: Option<TranscodeReason>,
         message: &str,
     ) -> AppResult<()> {
         let jobs: Vec<TranscodeJob> = job_ids

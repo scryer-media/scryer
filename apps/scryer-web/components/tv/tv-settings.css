@@ -1,0 +1,93 @@
+/* ── Settings: what to open on the left, storage facts beside it ── */
+.tva-set-split {
+  display: flex;
+  gap: 64px;
+  flex: 1 1 0;
+  min-height: 0;
+  margin-top: 22px;
+}
+
+.tva-set-main {
+  flex-grow: 1;
+  min-width: 0;
+  gap: 18px;
+  padding-top: 14px;
+}
+
+.tva-set-main .tva-set-block {
+  margin-top: 14px;
+}
+
+.tva-stage .tva-set-entry {
+  height: 112px;
+  gap: 28px;
+  scroll-margin-top: 110px;
+}
+
+/* What the entry says is dimmed, never the ring around it. */
+.tva-set-entry[aria-disabled="true"] > * {
+  opacity: 0.5;
+}
+
+.tva-set-badge {
+  flex-shrink: 0;
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--tvs-txt);
+}
+
+/* 660px of facts, and room around them for the ring of a button in focus. */
+.tva-set-aside {
+  width: 688px;
+  flex-shrink: 0;
+  margin: 0 -14px;
+  padding: 14px 14px 0;
+  overflow: hidden;
+}
+
+.tva-stage .tva-set-fact {
+  height: auto;
+  min-height: 128px;
+  gap: 24px;
+  padding: 18px 26px;
+  background: transparent;
+}
+
+.tva-set-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 20px;
+  min-width: 0;
+}
+
+.tva-set-line > :first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tva-set-line > :last-child:not(:first-child) {
+  flex-shrink: 0;
+}
+
+.tva-set-fact .tva-act-name {
+  font-size: 26px;
+}
+
+.tva-set-fact .tva-act-state {
+  font-size: 23px;
+}
+
+.tva-set-aside.is-tight .tva-set-block {
+  gap: 8px;
+}
+
+.tva-stage .tva-set-aside.is-tight .tva-set-fact {
+  min-height: 76px;
+  padding: 10px 24px;
+}
+
+.tva-set-aside.is-tight .tva-set-more {
+  display: none;
+}

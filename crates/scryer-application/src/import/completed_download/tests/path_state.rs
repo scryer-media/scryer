@@ -280,7 +280,9 @@ fn completed_download_path_ready_clears_waiting_state_when_path_appears() {
     td.path_missing_since = Some(Utc::now() - Duration::minutes(5));
     td.status = TrackedDownloadStatus::Warning;
     td.status_messages = vec![crate::tracked_downloads::TrackedStatusMessage::new(
-        crate::tracked_downloads::TrackedStatusMessageKind::PathWaiting,
+        crate::tracked_downloads::TrackedStatusMessageKind::PathWaiting(Some(
+            scryer_domain::ImportSourceFault::Missing,
+        )),
         "rewritten waiting explanation",
     )];
 
@@ -321,4 +323,200 @@ fn completed_download_path_blocks_immediately_for_url_sources() {
         crate::tracked_downloads::status_texts(&td.status_messages),
         vec![PATH_URL_UNSUPPORTED_MESSAGE.to_string()]
     );
+}
+
+/// A finished download on a network share that cannot be read.
+mod on_a_share {
+    use super::*;
+    use crate::disk::test_support::{
+        CallRefusal, ConnectRefusal, LostAnswer, ShareCall, TestShare,
+    };
+    use crate::tracked_downloads::{ImportBlockedReason, TrackedStatusMessageKind};
+    use scryer_domain::ImportSourceFault as Fault;
+
+    const RELEASE: &str = "Paper.Lantern.2012.1080p.WEB-DL";
+
+    struct ShareJob {
+        share: TestShare,
+        app: AppUseCase,
+        tracked: TrackedDownload,
+    }
+
+    impl ShareJob {
+        fn new() -> Self {
+            Self::reported_at(RELEASE)
+        }
+
+        /// The share holds the release; the client reports it at `folder`.
+        fn reported_at(folder: &str) -> Self {
+            let share = TestShare::mount();
+            share.put_file(
+                &format!("downloads/{RELEASE}/{RELEASE}.mkv"),
+                b"synthetic video",
+            );
+            let completed = build_completed_download(
+                RELEASE,
+                &share.path(&format!("downloads/{folder}")).to_string_lossy(),
+                Some("movie"),
+            );
+            let app = build_app_with_download_client(
+                vec![build_title("title-1", "Paper Lantern", MediaFacet::Movie)],
+                vec![],
+                vec![],
+                vec![],
+                test_download_client_with_completed(completed),
+            );
+            Self {
+                share,
+                app,
+                tracked: build_tracked_download("title-1", "movie", RELEASE),
+            }
+        }
+
+        async fn check(&mut self) {
+            tokio::time::timeout(
+                std::time::Duration::from_secs(120),
+                check(&self.app, &mut self.tracked),
+            )
+            .await
+            .expect("the check answers");
+        }
+    }
+
+    /// Asserts the download stopped for `fault`: blocked, the reason ready to
+    /// be stored, one attention event, and later passes that read nothing.
+    async fn assert_stopped(job: &mut ShareJob, fault: Fault) {
+        job.check().await;
+        assert_eq!(
+            job.tracked.state,
+            TrackedDownloadState::ImportBlocked,
+            "{fault:?}"
+        );
+        assert_eq!(job.tracked.import_retry_at(), None, "{fault:?}");
+        assert!(job.tracked.path_missing_since.is_none(), "{fault:?}");
+        assert_eq!(job.tracked.source_fault(), Some(fault));
+        assert_eq!(
+            ImportBlockedReason::after_import(&job.tracked).as_str(),
+            fault.code()
+        );
+        let sentence = crate::import_source_fault_sentence(fault).to_string();
+        assert_eq!(
+            import_rejected_reasons(&job.app).await,
+            [Some(sentence.clone())]
+        );
+        let calls = job.share.total_calls();
+        for _ in 0..3 {
+            job.check().await;
+        }
+        assert_eq!(job.share.total_calls(), calls, "{fault:?} read again");
+        assert_eq!(import_rejected_reasons(&job.app).await, [Some(sentence)]);
+    }
+
+    /// Asserts the download follows the usual path retries, carrying `fault`:
+    /// waiting inside the grace window, then re-checked every five minutes.
+    async fn assert_keeps_retrying(job: &mut ShareJob, fault: Option<Fault>) {
+        job.check().await;
+        assert_eq!(
+            job.tracked.state,
+            TrackedDownloadState::Downloading,
+            "{fault:?}"
+        );
+        assert_eq!(
+            job.tracked.status_messages[0].kind,
+            TrackedStatusMessageKind::PathWaiting(fault)
+        );
+        assert_eq!(
+            crate::tracked_downloads::status_texts(&job.tracked.status_messages),
+            [PATH_WAITING_MESSAGE.to_string()]
+        );
+
+        job.tracked.path_missing_since =
+            Some(Utc::now() - Duration::minutes(COMPLETED_PATH_GRACE_PERIOD_MINUTES + 1));
+        job.check().await;
+        assert_eq!(
+            job.tracked.state,
+            TrackedDownloadState::Downloading,
+            "{fault:?}"
+        );
+        assert_eq!(
+            job.tracked.status_messages[0].kind,
+            TrackedStatusMessageKind::PathUnavailable(fault)
+        );
+        assert!(job.tracked.import_retry_at().is_some(), "{fault:?}");
+    }
+
+    #[tokio::test]
+    async fn a_cause_only_the_operator_can_change_stops_the_import_at_once() {
+        for (refusal, fault) in [
+            (ConnectRefusal::SignInRefused, Fault::SignInRefused),
+            (ConnectRefusal::ShareNotFound, Fault::ShareNotFound),
+        ] {
+            let mut job = ShareJob::new();
+            job.share.refuse_connections(Some(refusal));
+            assert_stopped(&mut job, fault).await;
+        }
+        let mut job = ShareJob::new();
+        job.share
+            .refuse(ShareCall::Stat, Some(CallRefusal::AccessDenied));
+        assert_stopped(&mut job, Fault::AccessDenied).await;
+    }
+
+    #[tokio::test]
+    async fn a_cause_that_can_clear_keeps_the_usual_retries() {
+        for (refusal, fault) in [
+            (ConnectRefusal::ConnectionRefused, Fault::ConnectionRefused),
+            (ConnectRefusal::HostUnreachable, Fault::HostUnreachable),
+            (ConnectRefusal::TimedOut, Fault::TimedOut),
+        ] {
+            let mut job = ShareJob::new();
+            job.share.refuse_connections(Some(refusal));
+            assert_keeps_retrying(&mut job, Some(fault)).await;
+
+            job.share.refuse_connections(None);
+            job.tracked
+                .import_execution_retry
+                .as_mut()
+                .expect("a scheduled re-check")
+                .next_retry_at = Utc::now() - Duration::seconds(1);
+            job.check().await;
+            assert_eq!(
+                job.tracked.state,
+                TrackedDownloadState::ImportPending,
+                "{fault:?}"
+            );
+            assert_eq!(job.tracked.source_fault(), None);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_lost_connection_keeps_the_usual_retries() {
+        let mut job = ShareJob::new();
+        job.share.reset_calls();
+        for call in 1..=4 {
+            job.share.lose_connection_at(call, LostAnswer::BeforeItRan);
+        }
+        assert_keeps_retrying(&mut job, Some(Fault::ConnectionLost)).await;
+    }
+
+    #[tokio::test]
+    async fn a_missing_download_and_a_share_that_is_not_connected_keep_the_usual_retries() {
+        let mut job = ShareJob::reported_at("absent");
+        assert_keeps_retrying(&mut job, Some(Fault::Missing)).await;
+
+        let ShareJob {
+            share,
+            app,
+            mut tracked,
+        } = ShareJob::new();
+        drop(share);
+        tokio::time::timeout(
+            std::time::Duration::from_secs(120),
+            check(&app, &mut tracked),
+        )
+        .await
+        .expect("the check answers");
+        assert_eq!(tracked.state, TrackedDownloadState::Downloading);
+        assert_eq!(tracked.source_fault(), Some(Fault::ShareNotConnected));
+        assert!(!tracked.source_fault().expect("a fault").needs_operator());
+    }
 }

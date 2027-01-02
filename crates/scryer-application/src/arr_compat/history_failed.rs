@@ -4,7 +4,7 @@
 //! submission and import records stay as they are, and no search starts; a
 //! client that wants a replacement asks for the search itself.
 
-use scryer_domain::{LibraryPermission, User};
+use scryer_domain::{LibraryPermission, MediaFacet, User};
 
 use super::{ArrCompatScope, refusal};
 use crate::{AppError, AppResult, AppUseCase, NewBlocklistEntry};
@@ -17,7 +17,7 @@ const BLOCKLIST_REASON: &str = "marked failed through the Sonarr/Radarr compatib
 pub struct ArrHistoryTitleRef {
     pub title_id: String,
     pub library_id: String,
-    pub facet: String,
+    pub facet: MediaFacet,
 }
 
 /// The grab Scryer made for a history record's download, as stored on its
@@ -44,11 +44,7 @@ pub struct ArrHistoryGrabRecord {
 
 impl ArrHistoryTitleRef {
     fn in_scope(&self, scope: &ArrCompatScope) -> bool {
-        scope.library_ids.contains(&self.library_id)
-            && scope
-                .facets
-                .iter()
-                .any(|facet| facet.as_str() == self.facet)
+        scope.library_ids.contains(&self.library_id) && scope.facets.contains(&self.facet)
     }
 }
 
@@ -97,7 +93,7 @@ impl AppUseCase {
             (!name.is_empty()).then(|| (grab, name.to_owned()))
         }) else {
             return Err(AppError::validation_refused(
-                refusal::HISTORY_NO_GRAB,
+                refusal::ArrCompatRefusal::HistoryNoGrab,
                 "Unable to mark download as failed, no grabbed history available",
             ));
         };

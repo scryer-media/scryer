@@ -108,7 +108,7 @@ fn io_reason(error: &std::io::Error) -> String {
     }
 }
 
-fn open_log(path: &Path) -> Result<std::fs::File, String> {
+fn open_log(path: &Path) -> Result<crate::disk::DiskFile, String> {
     Disk::process()
         .open_blocking(path, Open::read())
         .map_err(|error| io_reason(&error.into()))
@@ -117,7 +117,7 @@ fn open_log(path: &Path) -> Result<std::fs::File, String> {
 /// The last `budget` bytes of a plain file, cut to whole lines.
 fn read_tail(path: &Path, budget: u64) -> Result<(Vec<String>, u64, bool), String> {
     let mut file = open_log(path)?;
-    let length = file.metadata().map_err(|error| io_reason(&error))?.len();
+    let length = file.len().map_err(|error| io_reason(&error))?;
     let capped = length > budget;
     if capped {
         file.seek(SeekFrom::Start(length - budget))
@@ -210,7 +210,7 @@ fn rotated_archives(active: &Path) -> Vec<std::path::PathBuf> {
     archives.into_iter().map(|(_, path)| path).collect()
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests {
     use super::*;
     use std::io::Write;

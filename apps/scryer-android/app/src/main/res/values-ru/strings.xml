@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_server">Сервер</string>
+    <string name="notice_starting">Запуск</string>
+    <string name="notice_running">Работает</string>
+    <string name="notice_stopping">Остановка</string>
+    <string name="notice_restarting">Повторный запуск</string>
+    <string name="welcome_title">Настройка Scryer</string>
+    <string name="welcome_body">Scryer работает на этом устройстве и продолжает работать в фоновом режиме. Настройка продолжится в Scryer после запуска.</string>
+    <string name="action_start">Запустить</string>
+    <string name="status_starting">Scryer запускается</string>
+    <string name="status_running">Scryer работает</string>
+    <string name="status_stopping">Scryer останавливается</string>
+    <string name="status_restarting">Scryer запускается снова</string>
+    <string name="status_stopped">Scryer остановлен</string>
+    <string name="status_failed">Не удалось запустить Scryer</string>
+    <string name="fault_missing_binary">Эта сборка не содержит сервер Scryer.</string>
+    <string name="fault_certificates">Не удалось прочитать сертификаты, которым доверяет это устройство.</string>
+    <string name="fault_start_failed">Не удалось запустить сервер.</string>
+    <string name="fault_exited">Сервер остановился с кодом %1$d.</string>
+    <string name="fault_gave_up">Сервер продолжал останавливаться с кодом %1$d, поэтому Scryer прекратил попытки.</string>
+    <string name="row_this_device">На этом устройстве</string>
+    <string name="row_network">В вашей сети</string>
+    <string name="row_network_off">Только это устройство</string>
+    <string name="row_version">Версия</string>
+    <string name="row_start_on_boot">Запускать при включении устройства</string>
+    <string name="value_on">Вкл.</string>
+    <string name="value_off">Выкл.</string>
+    <string name="action_open">Открыть Scryer</string>
+    <string name="action_start_server">Запустить сервер</string>
+    <string name="action_stop_server">Остановить сервер</string>
+    <string name="heading_recent_log">Последние строки сервера</string>
+    <string name="link_no_app">На этом устройстве нет приложения, которое открывает эту ссылку.</string>
+    <string name="weaver_link_not_recognised">Weaver не принимает запросы от этой копии Scryer.</string>
+    <string name="weaver_link_not_started">Сначала запустите Weaver, затем повторите попытку.</string>
+    <string name="qr_caption">Отсканируйте, чтобы открыть Scryer на другом устройстве</string>
+
+    <string name="storage_title">Разрешите Scryer управлять файлами</string>
+    <string name="storage_body">Чтобы хранить библиотеку на этом устройстве или на подключённом диске, Scryer нужен доступ ко всем файлам. Библиотеке в сетевой папке он не нужен.</string>
+    <string name="storage_without">Без этого доступа Scryer может использовать только собственную папку, а Android удаляет её при удалении Scryer.</string>
+    <string name="storage_no_setting">На этом устройстве нет настройки для этого доступа.</string>
+    <string name="storage_on_title">Scryer может управлять файлами</string>
+    <string name="storage_on_body">Библиотека может находиться в любой папке на этом устройстве или на подключённом диске.</string>
+    <string name="action_allow_storage">Разрешить доступ</string>
+    <string name="action_skip_storage">Не сейчас</string>
+    <string name="action_continue">Продолжить</string>
+    <string name="row_storage">Доступ к файлам</string>
+    <string name="value_storage_all">Все файлы</string>
+    <string name="value_storage_own">Только папка Scryer</string>
+</resources>

@@ -18,13 +18,13 @@ import {
   HardDrive,
   Import as ImportIcon,
   Layers,
-  Pencil,
   Plus,
   RefreshCw,
   Save,
   Send,
   SlidersVertical,
   Trash2,
+  Edit,
 } from "lucide-react";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -40,6 +40,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { LibraryFullHashBackfillToggle } from "@/components/views/media-content/library-full-hash-backfill-toggle";
 import { LibraryAddedQualityProfiles } from "@/components/views/media-content/library-added-quality-profiles";
+import { LibrarySubtitleProfile } from "@/components/views/media-content/library-subtitle-profile";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -69,6 +70,7 @@ import {
   shouldBlockLibraryNavigation,
 } from "@/lib/utils/library-navigation-guard";
 import { DownloadClientRoutingPanel } from "@/components/views/media-content/download-client-routing-panel";
+import { IndexerRoutingPanel } from "@/components/views/media-content/indexer-routing-panel";
 import {
   LIBRARY_FOOTER_SLOT_ID,
   LIBRARY_HEADER_ACTIONS_SLOT_ID,
@@ -77,6 +79,9 @@ import {
 import type {
   DownloadClientRecord,
   DownloadClientRoutingEntry,
+  IndexerCategoryRoutingSettings,
+  IndexerRoutingEntry,
+  IndexerRoutingSettingsByIndexer,
   LibraryRecord,
   LibraryRootRecord,
   LibraryScanSummary,
@@ -87,7 +92,11 @@ import type {
   ScoringPersonaId,
 } from "@/lib/types";
 import {
+  AFTER_FILE_DELETE_LABEL_KEYS,
+  AFTER_FILE_DELETE_VALUES,
   MOVIE_AVAILABILITY_VALUES,
+  isAfterFileDelete,
+  type AfterFileDelete,
   type ImportMode,
 } from "@/lib/types/settings";
 import type {
@@ -99,6 +108,13 @@ import {
   disabledDownloadClientRoutingSettings,
   serializeDownloadClientRoutingEntries,
 } from "@/lib/utils/download-client-routing";
+import {
+  areIndexerRoutingMapsEqual,
+  buildIndexerRoutingState,
+  libraryIndexerRoutingInput,
+  type RoutingIndexer,
+} from "@/lib/utils/indexer-routing";
+import { getDefaultIndexerRouting } from "@/lib/constants/indexers";
 import {
   areNzbgetRoutingMapsEqual,
   areRoutingOrdersEqual,
@@ -172,6 +188,12 @@ type MediaLibrarySettingsPanelProps = {
   downloadClientsLoading: boolean;
   canCreateLibrary: boolean;
   canManageDownloadClientRouting: boolean;
+  /** Indexers a library's own routing can list. */
+  indexers: RoutingIndexer[];
+  indexersLoading: boolean;
+  /** False until the indexer list has loaded, and after a failed load. */
+  indexersLoaded: boolean;
+  canManageIndexerRouting: boolean;
   loadLibrarySettings: (
     libraryId: string,
   ) => Promise<LibrarySettingsRecord | null>;
@@ -180,6 +202,9 @@ type MediaLibrarySettingsPanelProps = {
   loadFacetDownloadClientRouting: (
     scopeId: LibraryRecord["facet"],
   ) => Promise<DownloadClientRoutingEntry[]>;
+  loadFacetIndexerRouting: (
+    scopeId: LibraryRecord["facet"],
+  ) => Promise<IndexerRoutingEntry[]>;
   onCreateLibrary: (
     input: LibraryMutationInput,
   ) => Promise<LibraryRecord | null | void> | LibraryRecord | null | void;
@@ -196,6 +221,25 @@ type MediaLibrarySettingsPanelProps = {
 };
 
 const NEW_LIBRARY_VALUE = "__new_library__";
+
+/** `order` with `id` swapped one place up or down; unchanged at either end. */
+function movedInRoutingOrder(
+  order: string[],
+  id: string,
+  direction: "up" | "down",
+): string[] {
+  const index = order.indexOf(id);
+  if (index < 0) {
+    return order;
+  }
+  const nextIndex = direction === "up" ? index - 1 : index + 1;
+  if (nextIndex < 0 || nextIndex >= order.length) {
+    return order;
+  }
+  const next = [...order];
+  [next[index], next[nextIndex]] = [next[nextIndex], next[index]];
+  return next;
+}
 
 type SectionIcon = React.ComponentType<{ className?: string }>;
 
@@ -217,7 +261,7 @@ function LibrarySettingsSection({
   return (
     <section
       id={id}
-      className="min-w-0 rounded-[16px] border border-[var(--scry-border)] bg-[var(--scry-surf)] p-5 sm:p-6"
+      className="min-w-0 rounded-[16px] border border-[var(--scry-border)] bg-[var(--scry-surf)] p-3 sm:p-6"
     >
       <div className="flex items-center gap-2.5">
         <Icon className="h-[17px] w-[17px] text-[var(--scry-accent-text)]" />
@@ -244,6 +288,79 @@ function EffectiveChip({ children }: { children: React.ReactNode }) {
       {children}
     </span>
   );
+}
+
+/** How many clients or indexers a routing chip names before it counts them. */
+const ROUTING_CHIP_NAMES = 3;
+
+/** What a library's routing uses: its enabled entries by name, in order. */
+function RoutingEffectiveChip<T extends { id: string; name: string }>({
+  items,
+  order,
+  isUsed,
+}: {
+  items: readonly T[];
+  order: readonly string[];
+  isUsed: (item: T) => boolean;
+}) {
+  const t = useTranslate();
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const names = order.flatMap((id) => {
+    const item = byId.get(id);
+    return item && isUsed(item) ? [item.name] : [];
+  });
+  const more = names.length - ROUTING_CHIP_NAMES;
+  const shown = names.slice(0, ROUTING_CHIP_NAMES).join(", ");
+  return (
+    <EffectiveChip>
+      {t("settings.libraryEffectiveValue", {
+        value:
+          names.length === 0
+            ? t("label.none")
+            : more > 0
+              ? `${shown} +${more}`
+              : shown,
+      })}
+    </EffectiveChip>
+  );
+}
+
+/**
+ * The catalog's routing entries while a library inherits them, or null until
+ * they are read. A failed read shows no effective value; choosing the library's
+ * own routing reads the same entries and reports the failure.
+ */
+function useInheritedRouting<T>(
+  load: (scopeId: LibraryRecord["facet"]) => Promise<T[]>,
+  facet: LibraryRecord["facet"],
+  inherited: boolean,
+): T[] | null {
+  const [loaded, setLoaded] = React.useState<{
+    facet: LibraryRecord["facet"];
+    entries: T[];
+  } | null>(null);
+  React.useEffect(() => {
+    if (!inherited) {
+      return;
+    }
+    let cancelled = false;
+    load(facet).then(
+      (entries) => {
+        if (!cancelled) {
+          setLoaded({ facet, entries });
+        }
+      },
+      () => {
+        if (!cancelled) {
+          setLoaded(null);
+        }
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [facet, inherited, load]);
+  return inherited && loaded?.facet === facet ? loaded.entries : null;
 }
 
 function rootsFromLibrary(library: LibraryRecord | null): RootFolderOption[] {
@@ -346,9 +463,14 @@ export const MediaLibrarySettingsPanel = React.memo(
     downloadClientsLoading,
     canCreateLibrary,
     canManageDownloadClientRouting,
+    indexers,
+    indexersLoading,
+    indexersLoaded,
+    canManageIndexerRouting,
     loadLibrarySettings,
     loadLibraryRoots,
     loadFacetDownloadClientRouting,
+    loadFacetIndexerRouting,
     onCreateLibrary,
     onUpdateLibrary,
     onDeleteLibrary,
@@ -421,6 +543,9 @@ export const MediaLibrarySettingsPanel = React.memo(
     const [draftPlexmatchWriteOnImport, setDraftPlexmatchWriteOnImport] =
       React.useState(INHERIT_VALUE);
     const [draftImportMode, setDraftImportMode] = React.useState(INHERIT_VALUE);
+    const [draftAfterFileDelete, setDraftAfterFileDelete] = React.useState<
+      AfterFileDelete | typeof INHERIT_VALUE
+    >(INHERIT_VALUE);
     const [draftSetPermissionsLinux, setDraftSetPermissionsLinux] =
       React.useState(INHERIT_VALUE);
     const [draftMovieAvailability, setDraftMovieAvailability] =
@@ -446,6 +571,14 @@ export const MediaLibrarySettingsPanel = React.memo(
       draftDownloadClientRoutingLoading,
       setDraftDownloadClientRoutingLoading,
     ] = React.useState(false);
+    const [draftIndexerRoutingMode, setDraftIndexerRoutingMode] =
+      React.useState<"inherit" | "custom">("inherit");
+    const [draftIndexerRouting, setDraftIndexerRouting] =
+      React.useState<IndexerRoutingSettingsByIndexer>({});
+    const [draftIndexerRoutingOrder, setDraftIndexerRoutingOrder] =
+      React.useState<string[]>([]);
+    const [draftIndexerRoutingLoading, setDraftIndexerRoutingLoading] =
+      React.useState(false);
     const [savedSettings, setSavedSettings] =
       React.useState<LibrarySettingsRecord | null>(null);
     const [browserOpen, setBrowserOpen] = React.useState(false);
@@ -455,6 +588,7 @@ export const MediaLibrarySettingsPanel = React.memo(
     // root, and a draft row that was never saved is not one.
     const [changeRootId, setChangeRootId] = React.useState<string | null>(null);
     const lastHydratedRoutingKeyRef = React.useRef<string | null>(null);
+    const lastHydratedIndexerRoutingKeyRef = React.useRef<string | null>(null);
     const [secondaryNavTarget, setSecondaryNavTarget] =
       React.useState<HTMLElement | null>(null);
     const [headerActionsTarget, setHeaderActionsTarget] =
@@ -502,6 +636,74 @@ export const MediaLibrarySettingsPanel = React.memo(
           disabledDownloadClientRoutingSettings(),
         ),
       [downloadClients, savedDownloadClientRoutingEntries],
+    );
+
+    const savedIndexerRoutingEntries =
+      savedSettings?.indexerRoutingOverride ?? null;
+    const indexerIds = React.useMemo(
+      () => indexers.map((indexer) => indexer.id),
+      [indexers],
+    );
+    const savedIndexerRoutingState = React.useMemo(
+      () =>
+        buildIndexerRoutingState(
+          indexerIds,
+          savedIndexerRoutingEntries ?? [],
+          currentFacet,
+        ),
+      [currentFacet, indexerIds, savedIndexerRoutingEntries],
+    );
+
+    // What the library uses now: its own saved list, or the catalog's.
+    const inheritedDownloadClientRouting = useInheritedRouting(
+      loadFacetDownloadClientRouting,
+      currentFacet,
+      canManageDownloadClientRouting &&
+        savedSettings !== null &&
+        savedDownloadClientRoutingEntries === null,
+    );
+    const effectiveDownloadClientRouting = React.useMemo(
+      () =>
+        savedDownloadClientRoutingEntries
+          ? savedDownloadClientRoutingState
+          : inheritedDownloadClientRouting
+            ? buildDownloadClientRoutingState(
+                downloadClients,
+                inheritedDownloadClientRouting,
+              )
+            : null,
+      [
+        downloadClients,
+        inheritedDownloadClientRouting,
+        savedDownloadClientRoutingEntries,
+        savedDownloadClientRoutingState,
+      ],
+    );
+    const inheritedIndexerRouting = useInheritedRouting(
+      loadFacetIndexerRouting,
+      currentFacet,
+      canManageIndexerRouting &&
+        savedSettings !== null &&
+        savedIndexerRoutingEntries === null,
+    );
+    const effectiveIndexerRouting = React.useMemo(
+      () =>
+        savedIndexerRoutingEntries
+          ? savedIndexerRoutingState
+          : inheritedIndexerRouting
+            ? buildIndexerRoutingState(
+                indexerIds,
+                inheritedIndexerRouting,
+                currentFacet,
+              )
+            : null,
+      [
+        currentFacet,
+        indexerIds,
+        inheritedIndexerRouting,
+        savedIndexerRoutingEntries,
+        savedIndexerRoutingState,
+      ],
     );
 
     const hydrateSavedSettings = React.useCallback(
@@ -555,6 +757,9 @@ export const MediaLibrarySettingsPanel = React.memo(
           booleanOverrideSelectValue(settings?.plexmatchWriteOnImportOverride),
         );
         setDraftImportMode(settings?.importModeOverride ?? INHERIT_VALUE);
+        setDraftAfterFileDelete(
+          settings?.afterFileDeleteOverride ?? INHERIT_VALUE,
+        );
         setDraftSetPermissionsLinux(
           booleanOverrideSelectValue(settings?.setPermissionsLinuxOverride),
         );
@@ -622,6 +827,7 @@ export const MediaLibrarySettingsPanel = React.memo(
         setDraftNfoWriteOnImport(INHERIT_VALUE);
         setDraftPlexmatchWriteOnImport(INHERIT_VALUE);
         setDraftImportMode(INHERIT_VALUE);
+        setDraftAfterFileDelete(INHERIT_VALUE);
         setDraftSetPermissionsLinux(INHERIT_VALUE);
         setDraftFileChmod("");
         setDraftFolderChmod("");
@@ -633,6 +839,10 @@ export const MediaLibrarySettingsPanel = React.memo(
         setDraftDownloadClientRouting({});
         setDraftDownloadClientRoutingOrder([]);
         setDraftDownloadClientRoutingLoading(false);
+        setDraftIndexerRoutingMode("inherit");
+        setDraftIndexerRouting({});
+        setDraftIndexerRoutingOrder([]);
+        setDraftIndexerRoutingLoading(false);
         return;
       }
       setDraftName(activeLibrary?.name ?? "");
@@ -715,6 +925,38 @@ export const MediaLibrarySettingsPanel = React.memo(
       savedDownloadClientRoutingState,
     ]);
 
+    React.useEffect(() => {
+      const routingHydrationKey =
+        mode === "new"
+          ? `new:${currentFacet}`
+          : `library:${activeLibrary?.id ?? "none"}:${savedIndexerRoutingEntries ? "custom" : "inherit"}:${JSON.stringify(savedIndexerRoutingEntries ?? [])}:${indexerIds.join(",")}`;
+
+      if (lastHydratedIndexerRoutingKeyRef.current === routingHydrationKey) {
+        return;
+      }
+      lastHydratedIndexerRoutingKeyRef.current = routingHydrationKey;
+
+      if (mode === "new") {
+        setDraftIndexerRoutingMode("inherit");
+        setDraftIndexerRouting({});
+        setDraftIndexerRoutingOrder([]);
+        return;
+      }
+
+      setDraftIndexerRoutingMode(
+        savedIndexerRoutingEntries ? "custom" : "inherit",
+      );
+      setDraftIndexerRouting(savedIndexerRoutingState.routing);
+      setDraftIndexerRoutingOrder(savedIndexerRoutingState.order);
+    }, [
+      activeLibrary?.id,
+      currentFacet,
+      indexerIds,
+      mode,
+      savedIndexerRoutingEntries,
+      savedIndexerRoutingState,
+    ]);
+
     const normalizedDraftRoots = React.useMemo(
       () => normalizeRoots(draftRoots, localPathStyle),
       [draftRoots, localPathStyle],
@@ -794,6 +1036,8 @@ export const MediaLibrarySettingsPanel = React.memo(
         : null;
     const downloadClientRoutingBusy =
       downloadClientsLoading || draftDownloadClientRoutingLoading;
+    const indexerRoutingBusy = indexersLoading || draftIndexerRoutingLoading;
+    const routingBusy = downloadClientRoutingBusy || indexerRoutingBusy;
     const savedRoots = React.useMemo(
       () => rootsFromLibrary(activeLibrary),
       [activeLibrary],
@@ -812,6 +1056,33 @@ export const MediaLibrarySettingsPanel = React.memo(
         draftDownloadClientRouting,
         draftDownloadClientRoutingMode,
         draftDownloadClientRoutingOrder,
+      ],
+    );
+    // A library's routing is shown and saved only from a loaded indexer list;
+    // the load error shows only once a load has finished without it.
+    const indexerRoutingUnavailable = !indexersLoading && !indexersLoaded;
+    const draftIndexerRoutingEntries = React.useMemo(
+      () =>
+        libraryIndexerRoutingInput({
+          canManage: canManageIndexerRouting,
+          indexersLoaded,
+          mode: draftIndexerRoutingMode,
+          indexerIds,
+          routing: draftIndexerRouting,
+          order: draftIndexerRoutingOrder,
+          scope: currentFacet,
+          savedEntries: mode === "new" ? null : savedIndexerRoutingEntries,
+        }),
+      [
+        canManageIndexerRouting,
+        currentFacet,
+        draftIndexerRouting,
+        draftIndexerRoutingMode,
+        draftIndexerRoutingOrder,
+        indexerIds,
+        indexersLoaded,
+        mode,
+        savedIndexerRoutingEntries,
       ],
     );
     const settingsDraft = React.useMemo<LibrarySettingsDraft>(() => {
@@ -865,7 +1136,7 @@ export const MediaLibrarySettingsPanel = React.memo(
           isAnimeFacet && draftRecapPolicy !== INHERIT_VALUE
             ? (draftRecapPolicy as "DOWNLOAD_ALL" | "SKIP_RECAP")
             : null,
-        monitorSpecials: isAnimeFacet
+        monitorSpecials: isEpisodicFacet
           ? booleanOverrideFromSelectValue(draftMonitorSpecials)
           : null,
         interSeasonMovies: isAnimeFacet
@@ -882,6 +1153,8 @@ export const MediaLibrarySettingsPanel = React.memo(
           draftImportMode === INHERIT_VALUE
             ? null
             : (draftImportMode as ImportMode),
+        afterFileDelete:
+          draftAfterFileDelete === INHERIT_VALUE ? null : draftAfterFileDelete,
         setPermissionsLinux: booleanOverrideFromSelectValue(
           draftSetPermissionsLinux,
         ),
@@ -890,7 +1163,6 @@ export const MediaLibrarySettingsPanel = React.memo(
           draftFolderChmod.trim() === "" ? null : draftFolderChmod.trim(),
         chownGroup:
           draftChownGroup.trim() === "" ? null : draftChownGroup.trim(),
-        indexerRouting: savedSettings?.indexerRoutingOverride ?? null,
         defaultMovieAvailability:
           isMovieFacet && draftMovieAvailability !== INHERIT_VALUE
             ? draftMovieAvailability
@@ -903,13 +1175,20 @@ export const MediaLibrarySettingsPanel = React.memo(
           ? parseDelayDays(draftMovieAvailabilityDelayDays)
           : null,
       };
+      // A field left out keeps the library's stored routing, so a user who
+      // cannot see a routing list never resets it by saving.
       if (canManageDownloadClientRouting) {
         draft.downloadClientRouting = draftDownloadClientRoutingEntries;
+      }
+      // Left out too while the indexer list has not loaded.
+      if (draftIndexerRoutingEntries !== undefined) {
+        draft.indexerRouting = draftIndexerRoutingEntries;
       }
       return draft;
     }, [
       canManageDownloadClientRouting,
       draftDownloadClientRoutingEntries,
+      draftIndexerRoutingEntries,
       draftFillerPolicy,
       draftMetadataLanguage,
       draftMovieAvailability,
@@ -922,6 +1201,7 @@ export const MediaLibrarySettingsPanel = React.memo(
       draftChownGroup,
       draftFileChmod,
       draftFolderChmod,
+      draftAfterFileDelete,
       draftImportMode,
       draftInterSeasonMovies,
       draftMonitorFillerMovies,
@@ -940,7 +1220,6 @@ export const MediaLibrarySettingsPanel = React.memo(
       isAnimeFacet,
       isEpisodicFacet,
       isMovieFacet,
-      savedSettings,
       showPlexmatch,
     ]);
     const hasSettingsChanges =
@@ -983,6 +1262,8 @@ export const MediaLibrarySettingsPanel = React.memo(
           settingsDraft.plexmatchWriteOnImport !==
             savedSettings.plexmatchWriteOnImportOverride ||
           settingsDraft.importMode !== savedSettings.importModeOverride ||
+          settingsDraft.afterFileDelete !==
+            savedSettings.afterFileDeleteOverride ||
           settingsDraft.setPermissionsLinux !==
             savedSettings.setPermissionsLinuxOverride ||
           settingsDraft.fileChmod !== savedSettings.fileChmodOverride ||
@@ -1005,6 +1286,19 @@ export const MediaLibrarySettingsPanel = React.memo(
                   !areRoutingOrdersEqual(
                     draftDownloadClientRoutingOrder,
                     savedDownloadClientRoutingState.order,
+                  ))))) ||
+          (canManageIndexerRouting &&
+            indexersLoaded &&
+            ((draftIndexerRoutingMode === "custom") !==
+              Boolean(savedIndexerRoutingEntries) ||
+              (draftIndexerRoutingMode === "custom" &&
+                (!areIndexerRoutingMapsEqual(
+                  draftIndexerRouting,
+                  savedIndexerRoutingState.routing,
+                ) ||
+                  !areRoutingOrdersEqual(
+                    draftIndexerRoutingOrder,
+                    savedIndexerRoutingState.order,
                   )))))));
     const hasDraftChanges =
       mode === "new" ||
@@ -1083,6 +1377,7 @@ export const MediaLibrarySettingsPanel = React.memo(
           setDraftNfoWriteOnImport(INHERIT_VALUE);
           setDraftPlexmatchWriteOnImport(INHERIT_VALUE);
           setDraftImportMode(INHERIT_VALUE);
+          setDraftAfterFileDelete(INHERIT_VALUE);
           setDraftSetPermissionsLinux(INHERIT_VALUE);
           setDraftFileChmod("");
           setDraftFolderChmod("");
@@ -1094,6 +1389,10 @@ export const MediaLibrarySettingsPanel = React.memo(
           setDraftDownloadClientRouting({});
           setDraftDownloadClientRoutingOrder([]);
           setDraftDownloadClientRoutingLoading(false);
+          setDraftIndexerRoutingMode("inherit");
+          setDraftIndexerRouting({});
+          setDraftIndexerRoutingOrder([]);
+          setDraftIndexerRoutingLoading(false);
           return;
         }
         setMode("existing");
@@ -1265,27 +1564,104 @@ export const MediaLibrarySettingsPanel = React.memo(
 
     const moveDownloadClientRoutingDraft = React.useCallback(
       (clientId: string, direction: "up" | "down") => {
-        setDraftDownloadClientRoutingOrder((current) => {
-          const index = current.indexOf(clientId);
-          if (index < 0) {
-            return current;
-          }
-
-          const nextIndex = direction === "up" ? index - 1 : index + 1;
-          if (nextIndex < 0 || nextIndex >= current.length) {
-            return current;
-          }
-
-          const next = [...current];
-          [next[index], next[nextIndex]] = [next[nextIndex], next[index]];
-          return next;
-        });
+        setDraftDownloadClientRoutingOrder((current) =>
+          movedInRoutingOrder(current, clientId, direction),
+        );
       },
       [],
     );
 
+    const handleIndexerRoutingModeChange = React.useCallback(
+      async (nextMode: "inherit" | "custom") => {
+        if (nextMode === "inherit") {
+          setDraftIndexerRoutingMode("inherit");
+          return;
+        }
+
+        if (
+          draftIndexerRoutingMode === "custom" ||
+          savedIndexerRoutingEntries
+        ) {
+          setDraftIndexerRoutingMode("custom");
+          return;
+        }
+
+        // A library's own list starts from its catalog's.
+        setSettingsError(null);
+        setDraftIndexerRoutingLoading(true);
+        try {
+          const entries = await loadFacetIndexerRouting(currentFacet);
+          const nextState = buildIndexerRoutingState(
+            indexerIds,
+            entries,
+            currentFacet,
+          );
+          setDraftIndexerRoutingMode("custom");
+          setDraftIndexerRouting(nextState.routing);
+          setDraftIndexerRoutingOrder(nextState.order);
+        } catch (error) {
+          setSettingsError(
+            userFacingGraphQlErrorMessage(error, t("status.failedToLoad"), t),
+          );
+        } finally {
+          setDraftIndexerRoutingLoading(false);
+        }
+      },
+      [
+        currentFacet,
+        draftIndexerRoutingMode,
+        indexerIds,
+        loadFacetIndexerRouting,
+        savedIndexerRoutingEntries,
+        t,
+      ],
+    );
+
+    const updateIndexerRoutingDraft = React.useCallback(
+      (
+        indexerId: string,
+        nextValue: Partial<IndexerCategoryRoutingSettings>,
+      ) => {
+        setDraftIndexerRouting((current) => ({
+          ...current,
+          [indexerId]: {
+            ...(current[indexerId] ?? getDefaultIndexerRouting(currentFacet)),
+            ...nextValue,
+          },
+        }));
+        setDraftIndexerRoutingOrder((current) =>
+          current.includes(indexerId) ? current : [...current, indexerId],
+        );
+      },
+      [currentFacet],
+    );
+    const handleIndexerRoutingEnabledChange = React.useCallback(
+      (indexerId: string, enabled: boolean) =>
+        updateIndexerRoutingDraft(indexerId, { enabled }),
+      [updateIndexerRoutingDraft],
+    );
+    const handleIndexerRoutingCategoriesChange = React.useCallback(
+      (indexerId: string, categories: string[]) =>
+        updateIndexerRoutingDraft(indexerId, { categories }),
+      [updateIndexerRoutingDraft],
+    );
+    const moveIndexerRoutingDraftUp = React.useCallback(
+      (indexerId: string) =>
+        setDraftIndexerRoutingOrder((current) =>
+          movedInRoutingOrder(current, indexerId, "up"),
+        ),
+      [],
+    );
+    const moveIndexerRoutingDraftDown = React.useCallback(
+      (indexerId: string) =>
+        setDraftIndexerRoutingOrder((current) =>
+          movedInRoutingOrder(current, indexerId, "down"),
+        ),
+      [],
+    );
+
     const handleSaveLibrary = async (removedRootIds: string[] = []) => {
-      if (downloadClientRoutingBusy) {
+      if (routingBusy) {
         return null;
       }
       const name = draftName.trim();
@@ -1503,11 +1879,52 @@ export const MediaLibrarySettingsPanel = React.memo(
       scanLoading || actionBusy || mode === "new" || !activeLibrary;
     const libraryScanSummaryText = scanSummary
       ? t("settings.libraryScanSummary", {
+          matched: scanSummary.matched,
           imported: scanSummary.imported,
           skipped: scanSummary.skipped,
           unmatched: scanSummary.unmatched,
         })
       : null;
+
+    // Series and Anime libraries both override the facet's specials setting.
+    const monitorSpecialsField = (
+      <div className="space-y-2">
+        <Label>
+          {t(
+            isAnimeFacet
+              ? "settings.monitorSpecialsLabel"
+              : "settings.monitorSpecialsSeriesLabel",
+          )}
+        </Label>
+        <Select
+          value={draftMonitorSpecials}
+          onValueChange={setDraftMonitorSpecials}
+          disabled={settingsBusy}
+        >
+          <SelectTrigger className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {BOOLEAN_OVERRIDE_OPTIONS.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {t(option.labelKey)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {savedSettings?.monitorSpecials != null ? (
+          <EffectiveChip>
+            {t("settings.libraryEffectiveProfile", {
+              value: t(
+                savedSettings.monitorSpecials
+                  ? "label.enabled"
+                  : "label.disabled",
+              ),
+            })}
+          </EffectiveChip>
+        ) : null}
+      </div>
+    );
 
     const scanButton = (
       <Button
@@ -1752,7 +2169,7 @@ export const MediaLibrarySettingsPanel = React.memo(
                                 onClick={() => openEdit(index)}
                                 disabled={actionBusy}
                               >
-                                <Pencil className="h-4 w-4" />
+                                <Edit className="h-4 w-4" />
                               </IconButton>
                               <IconButton
                                 id={selectorId(
@@ -1843,6 +2260,9 @@ export const MediaLibrarySettingsPanel = React.memo(
                       </EffectiveChip>
                     ) : null}
                   </div>
+                  {mode === "existing" && activeLibrary ? (
+                    <LibrarySubtitleProfile libraryId={activeLibrary.id} />
+                  ) : null}
                   <div className="space-y-2">
                     <Label>{t("settings.libraryMetadataLanguageLabel")}</Label>
                     <Select
@@ -2004,6 +2424,56 @@ export const MediaLibrarySettingsPanel = React.memo(
                   <p className="text-xs text-muted-foreground">
                     {t("settings.defaultMonitorTypeHelp")}
                   </p>
+                  {savedSettings?.defaultMonitorType ? (
+                    <EffectiveChip>
+                      {t("settings.libraryEffectiveValue", {
+                        value: t(
+                          MONITOR_TYPE_LABEL_KEYS[
+                            savedSettings.defaultMonitorType
+                          ],
+                        ),
+                      })}
+                    </EffectiveChip>
+                  ) : null}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="library-after-file-delete">
+                    {t("settings.afterFileDelete")}
+                  </Label>
+                  <Select
+                    value={draftAfterFileDelete}
+                    onValueChange={(value) =>
+                      setDraftAfterFileDelete(
+                        isAfterFileDelete(value) ? value : INHERIT_VALUE,
+                      )
+                    }
+                    disabled={settingsBusy}
+                  >
+                    <SelectTrigger id="library-after-file-delete">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={INHERIT_VALUE}>
+                        {t("settings.libraryInheritFacet")}
+                      </SelectItem>
+                      {AFTER_FILE_DELETE_VALUES.map((value) => (
+                        <SelectItem key={value} value={value}>
+                          {t(AFTER_FILE_DELETE_LABEL_KEYS[value])}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {savedSettings ? (
+                    <EffectiveChip>
+                      {t("settings.libraryEffectiveProfile", {
+                        value: t(
+                          AFTER_FILE_DELETE_LABEL_KEYS[
+                            savedSettings.afterFileDelete
+                          ],
+                        ),
+                      })}
+                    </EffectiveChip>
+                  ) : null}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="library-default-title-tags-add">
@@ -2189,7 +2659,7 @@ export const MediaLibrarySettingsPanel = React.memo(
                 title={t("settings.audioLanguagePreferences")}
                 description={t("settings.libraryAudioLanguagePreferencesHelp")}
               >
-                <div className="grid gap-3 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   <div className="space-y-2">
                     <Label>{t("settings.audioPreferredLanguages")}</Label>
                     <PreferredAudioLanguageList
@@ -2269,7 +2739,8 @@ export const MediaLibrarySettingsPanel = React.memo(
                 <div
                   className={cn(
                     "grid grid-cols-1 gap-5",
-                    canManageDownloadClientRouting &&
+                    (canManageDownloadClientRouting ||
+                      canManageIndexerRouting) &&
                       "@xl/facet-page:grid-cols-2",
                   )}
                 >
@@ -2511,6 +2982,64 @@ export const MediaLibrarySettingsPanel = React.memo(
                           </SelectItem>
                         </SelectContent>
                       </Select>
+                      {effectiveDownloadClientRouting &&
+                      !downloadClientsLoading ? (
+                        <RoutingEffectiveChip
+                          items={downloadClients}
+                          order={effectiveDownloadClientRouting.order}
+                          isUsed={(client) =>
+                            client.isEnabled &&
+                            effectiveDownloadClientRouting.routing[client.id]
+                              ?.enabled === true
+                          }
+                        />
+                      ) : null}
+                    </div>
+                  ) : null}
+                  {canManageIndexerRouting ? (
+                    <div className="space-y-2">
+                      <Label htmlFor="media-library-indexer-routing-trigger">
+                        {t("settings.indexerRouting")}
+                      </Label>
+                      <Select
+                        value={draftIndexerRoutingMode}
+                        onValueChange={(value) => {
+                          void handleIndexerRoutingModeChange(
+                            value as "inherit" | "custom",
+                          );
+                        }}
+                        disabled={
+                          settingsBusy ||
+                          indexerRoutingBusy ||
+                          indexerRoutingUnavailable
+                        }
+                      >
+                        <SelectTrigger
+                          id="media-library-indexer-routing-trigger"
+                          className="w-full"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="inherit">
+                            {t("settings.libraryInheritFacet")}
+                          </SelectItem>
+                          <SelectItem value="custom">
+                            {t("settings.libraryCustomRouting")}
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                      {effectiveIndexerRouting && indexersLoaded ? (
+                        <RoutingEffectiveChip
+                          items={indexers}
+                          order={effectiveIndexerRouting.order}
+                          isUsed={(indexer) =>
+                            indexer.isEnabled &&
+                            effectiveIndexerRouting.routing[indexer.id]
+                              ?.enabled === true
+                          }
+                        />
+                      ) : null}
                     </div>
                   ) : null}
                 </div>
@@ -2527,6 +3056,28 @@ export const MediaLibrarySettingsPanel = React.memo(
                       updateDownloadClientRoutingDraft
                     }
                     moveDownloadClientInScope={moveDownloadClientRoutingDraft}
+                  />
+                ) : null}
+                {canManageIndexerRouting && indexerRoutingUnavailable ? (
+                  <p role="alert" className="text-xs text-destructive">
+                    {t("status.failedToLoad")}
+                  </p>
+                ) : null}
+                {canManageIndexerRouting &&
+                !indexerRoutingUnavailable &&
+                draftIndexerRoutingMode === "custom" ? (
+                  <IndexerRoutingPanel
+                    scopeLabel={activeLibrary?.name ?? settingsTitle}
+                    activeQualityScopeId={currentFacet}
+                    indexers={indexers}
+                    activeScopeIndexerRouting={draftIndexerRouting}
+                    activeScopeIndexerRoutingOrder={draftIndexerRoutingOrder}
+                    indexerRoutingLoading={indexerRoutingBusy}
+                    indexerRoutingSaving={saving}
+                    onEnabledChange={handleIndexerRoutingEnabledChange}
+                    onCategoriesChange={handleIndexerRoutingCategoriesChange}
+                    onMoveUp={moveIndexerRoutingDraftUp}
+                    onMoveDown={moveIndexerRoutingDraftDown}
                   />
                 ) : null}
               </LibrarySettingsSection>
@@ -2629,6 +3180,17 @@ export const MediaLibrarySettingsPanel = React.memo(
                 </LibrarySettingsSection>
               ) : null}
 
+              {currentFacet === "SERIES" ? (
+                <LibrarySettingsSection
+                  icon={SlidersVertical}
+                  title={t("settings.seriesSettings")}
+                >
+                  <div className="grid grid-cols-1 gap-3 @xl/facet-page:grid-cols-2 @3xl/facet-page:grid-cols-3">
+                    {monitorSpecialsField}
+                  </div>
+                </LibrarySettingsSection>
+              ) : null}
+
               {isAnimeFacet ? (
                 <LibrarySettingsSection
                   icon={SlidersVertical}
@@ -2657,13 +3219,13 @@ export const MediaLibrarySettingsPanel = React.memo(
                         </SelectContent>
                       </Select>
                       {savedSettings?.fillerPolicy ? (
-                        <p className="text-xs text-muted-foreground">
+                        <EffectiveChip>
                           {t("settings.libraryEffectiveProfile", {
                             value: t(
                               fillerPolicyLabelKey(savedSettings.fillerPolicy),
                             ),
                           })}
-                        </p>
+                        </EffectiveChip>
                       ) : null}
                     </div>
                     <div className="space-y-2">
@@ -2688,45 +3250,16 @@ export const MediaLibrarySettingsPanel = React.memo(
                         </SelectContent>
                       </Select>
                       {savedSettings?.recapPolicy ? (
-                        <p className="text-xs text-muted-foreground">
+                        <EffectiveChip>
                           {t("settings.libraryEffectiveProfile", {
                             value: t(
                               recapPolicyLabelKey(savedSettings.recapPolicy),
                             ),
                           })}
-                        </p>
+                        </EffectiveChip>
                       ) : null}
                     </div>
-                    <div className="space-y-2">
-                      <Label>{t("settings.monitorSpecialsLabel")}</Label>
-                      <Select
-                        value={draftMonitorSpecials}
-                        onValueChange={setDraftMonitorSpecials}
-                        disabled={settingsBusy}
-                      >
-                        <SelectTrigger className="w-full">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {BOOLEAN_OVERRIDE_OPTIONS.map((option) => (
-                            <SelectItem key={option.value} value={option.value}>
-                              {t(option.labelKey)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      {savedSettings?.monitorSpecials != null ? (
-                        <p className="text-xs text-muted-foreground">
-                          {t("settings.libraryEffectiveProfile", {
-                            value: t(
-                              savedSettings.monitorSpecials
-                                ? "label.enabled"
-                                : "label.disabled",
-                            ),
-                          })}
-                        </p>
-                      ) : null}
-                    </div>
+                    {monitorSpecialsField}
                     <div className="space-y-2">
                       <Label>{t("settings.interSeasonMoviesLabel")}</Label>
                       <Select
@@ -2746,7 +3279,7 @@ export const MediaLibrarySettingsPanel = React.memo(
                         </SelectContent>
                       </Select>
                       {savedSettings?.interSeasonMovies != null ? (
-                        <p className="text-xs text-muted-foreground">
+                        <EffectiveChip>
                           {t("settings.libraryEffectiveProfile", {
                             value: t(
                               savedSettings.interSeasonMovies
@@ -2754,7 +3287,7 @@ export const MediaLibrarySettingsPanel = React.memo(
                                 : "label.disabled",
                             ),
                           })}
-                        </p>
+                        </EffectiveChip>
                       ) : null}
                     </div>
                     <div className="space-y-2">
@@ -2776,7 +3309,7 @@ export const MediaLibrarySettingsPanel = React.memo(
                         </SelectContent>
                       </Select>
                       {savedSettings?.monitorFillerMovies != null ? (
-                        <p className="text-xs text-muted-foreground">
+                        <EffectiveChip>
                           {t("settings.libraryEffectiveProfile", {
                             value: t(
                               savedSettings.monitorFillerMovies
@@ -2784,7 +3317,7 @@ export const MediaLibrarySettingsPanel = React.memo(
                                 : "label.disabled",
                             ),
                           })}
-                        </p>
+                        </EffectiveChip>
                       ) : null}
                     </div>
                   </div>
@@ -2825,7 +3358,7 @@ export const MediaLibrarySettingsPanel = React.memo(
                       onClick={() => void requestSaveLibrary(false)}
                       disabled={
                         settingsBusy ||
-                        downloadClientRoutingBusy ||
+                        routingBusy ||
                         !draftName.trim() ||
                         !hasDraftChanges ||
                         hasRootFolderConflicts ||
@@ -2842,7 +3375,7 @@ export const MediaLibrarySettingsPanel = React.memo(
                       onClick={() => void requestSaveLibrary(true)}
                       disabled={
                         settingsBusy ||
-                        downloadClientRoutingBusy ||
+                        routingBusy ||
                         !draftName.trim() ||
                         !hasDraftChanges ||
                         hasRootFolderConflicts ||

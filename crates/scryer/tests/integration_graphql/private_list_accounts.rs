@@ -48,7 +48,10 @@ async fn fixture_with(provider: ListAccountFixtureProvider) -> MatrixFixture {
     member.username = "another-member".into();
     let admin = User::new_admin("private-admin");
     for actor in [&owner, &member, &admin] {
-        ctx.users.create(actor.clone()).await.unwrap();
+        ctx.users
+            .create(actor.clone(), Default::default())
+            .await
+            .unwrap();
     }
     ctx.settings_store
         .upsert_setting_json(
@@ -71,7 +74,8 @@ async fn fixture_with(provider: ListAccountFixtureProvider) -> MatrixFixture {
             .with_list_store(store.clone())
             .with_list_plugin_provider(provider.clone())
     });
-    let schema = scryer_interface::build_schema(app, ctx.auth_runtime.clone());
+    let schema =
+        scryer_interface::build_schema(app, ctx.auth_runtime.clone()).expect("the schema is valid");
     let now = Utc::now();
     UserListAccountRepository::create(
         store.as_ref(),
@@ -159,6 +163,7 @@ async fn fixture_with(provider: ListAccountFixtureProvider) -> MatrixFixture {
             year: None,
             external_ids: vec![],
             smg_title_id: None,
+            is_adult: Some(false),
             title_id: None,
             request_id: None,
             kind: MediaFacet::Movie,
@@ -189,7 +194,7 @@ async fn fixture_with(provider: ListAccountFixtureProvider) -> MatrixFixture {
 async fn execute(fixture: &MatrixFixture, actor: &User, query: &str) -> Value {
     let response = fixture
         .schema
-        .execute(async_graphql::Request::new(query).data(actor.clone()))
+        .execute(graphql_turbo::Request::new(query).data(actor.clone()))
         .await;
     let body = serde_json::to_value(response).unwrap();
     let text = body.to_string();
@@ -300,8 +305,8 @@ async fn graphql_key_link_keeps_the_key_on_the_members_account_and_never_returns
         assert_eq!(offered["memberKey"], json!({"label": "Fixture key", "helpText": null, "helpUrl": null, "approval": false}));
 
         let link = |actor: &User, key: &str| {
-            let request = async_graphql::Request::new(r#"mutation($key: String!) { linkListAccountWithKey(provider:"trakt", key:$key) { account { id provider externalUserId status } link { sessionId } } }"#)
-                .variables(async_graphql::Variables::from_json(json!({"key": key})))
+            let request = graphql_turbo::Request::new(r#"mutation($key: String!) { linkListAccountWithKey(provider:"trakt", key:$key) { account { id provider externalUserId status } link { sessionId } } }"#)
+                .variables(graphql_turbo::Variables::from_json(json!({"key": key})))
                 .data(actor.clone());
             let schema = fixture.schema.clone();
             async move { serde_json::to_value(schema.execute(request).await).unwrap() }

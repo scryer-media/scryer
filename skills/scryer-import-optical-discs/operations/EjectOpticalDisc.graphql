@@ -1,0 +1,4 @@
+# Open a drive's tray. Needs the operator's yes. Variables: {"driveId": "..."}
+mutation EjectOpticalDisc($driveId: ID!) {
+  ejectOpticalDisc(driveId: $driveId)
+}

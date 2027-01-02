@@ -6,7 +6,10 @@ use scryer_domain::{
     CanonicalMediaTag, DownloadQueueCommandAction, ExternalId, IndexerConfig, TaggedAlias, Title,
     download_identity::DownloadId,
 };
-pub use scryer_domain::{TitleCredit, TitleExternalRating, TitleRatingSummary};
+pub use scryer_domain::{
+    TitleCredit, TitleExternalRating, TitleRatingSummary, TitleTrailer, TitleTrailerKind,
+    TitleTrailerSite, TitleWatchAccess, TitleWatchProvider,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::acquisition::seed_goals::ReleaseSeedMinimums;
@@ -166,6 +169,9 @@ pub struct TitleMetadataUpdate {
     /// request rules read. `Some(vec![])` clears stale stored ratings; `None`
     /// leaves the stored rows untouched for callers that do not hydrate.
     pub content_ratings: Option<Vec<ContentRating>>,
+    /// A movie's production companies returned by SMG, in its order, under the
+    /// same contract as `content_ratings`. Series never carry them.
+    pub production_companies: Option<Vec<String>>,
     /// Awards returned by SMG, in its order, under the same contract as
     /// `content_ratings`.
     pub awards: Option<Vec<TitleAward>>,
@@ -179,11 +185,12 @@ pub struct TitleMetadataUpdate {
     pub artworks: Option<Vec<TitleArtworkListing>>,
     /// Additional external IDs to merge onto the title (e.g. MAL, AniList from anime mappings).
     pub extra_external_ids: Vec<ExternalId>,
-    /// Additional tags to merge onto the title (e.g. MAL score, anime media type).
-    pub extra_tags: Vec<String>,
-    /// Reserved `scryer:` tag prefixes whose entries hydration found no longer
-    /// hold, removed before `extra_tags` merge.
-    pub removed_tag_prefixes: Vec<String>,
+    /// Anime facts the metadata carries. Each fact present replaces the
+    /// stored one; an absent fact keeps it.
+    pub anime_facts: scryer_domain::AnimeFacts,
+    /// Whether SMG serves a community layout for the title. `None` keeps the
+    /// stored flag.
+    pub community_layout_available: Option<bool>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -359,7 +366,7 @@ impl RecycleBinFreeSpaceClearing {
     /// Reads the stored form. `None` for anything that is not a complete,
     /// in-range choice.
     pub(crate) fn from_stored(stored: &str) -> Option<Self> {
-        let stored: serde_json::Value = serde_json::from_str(stored).ok()?;
+        let stored: serde_json::Value = scryer_codec::json::from_str(stored).ok()?;
         let unit = RecycleBinFreeSpaceUnit::parse(stored.get("unit")?.as_str()?)?;
         let value = u32::try_from(stored.get("value")?.as_u64()?).ok()?;
         (1..=unit.max_value()).contains(&value).then_some(Self {
@@ -475,6 +482,9 @@ pub struct PendingTitleHydration {
 pub struct ExternalImportMonitorMovieEntry {
     pub tmdb_id: Option<String>,
     pub imdb_id: Option<String>,
+    /// The name Arr shows for the title, used when the import creates it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub path: Option<String>,
     pub monitored: bool,
@@ -497,6 +507,9 @@ pub struct ExternalImportMonitorEpisodeEntry {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ExternalImportMonitorSeriesEntry {
     pub tvdb_id: Option<String>,
+    /// The name Arr shows for the title, used when the import creates it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub path: Option<String>,
     pub monitored: bool,
@@ -542,12 +555,23 @@ pub struct ExternalImportMonitorSnapshotChunk {
 
 pub const EXTERNAL_IMPORT_MONITOR_APPLY_SESSION_ID: &str = "external-import-monitor-apply";
 pub const EXTERNAL_IMPORT_MONITOR_APPLY_SESSION_PREFIX: &str = "external-import-monitor-apply:";
+pub(crate) const EXTERNAL_IMPORT_MONITOR_CONSUMED_SESSION_PREFIX: &str =
+    "external-import-monitor-apply-consumed:";
+pub(crate) const EXTERNAL_IMPORT_MONITOR_TITLE_SESSION_PREFIX: &str =
+    "external-import-monitor-apply-title:";
 
 pub fn external_import_monitor_apply_session_id_for_library(library_id: &str) -> String {
     format!(
         "{EXTERNAL_IMPORT_MONITOR_APPLY_SESSION_PREFIX}{}",
         library_id.trim()
     )
+}
+
+/// The session holding one imported series entry until its title has episodes.
+/// It shares the apply sessions' stem, so the cleanup of abandoned sessions
+/// keeps it, but it is never itself an apply session.
+pub(crate) fn external_import_monitor_title_session_id(title_id: &str) -> String {
+    format!("{EXTERNAL_IMPORT_MONITOR_TITLE_SESSION_PREFIX}{title_id}")
 }
 
 pub fn is_external_import_monitor_apply_session_id(session_id: &str) -> bool {
@@ -582,6 +606,84 @@ pub enum ExternalIdProvider {
     Imdb,
     Tmdb,
     Tvdb,
+    AniDb,
+    AniList,
+    Mal,
+    Trakt,
+    Simkl,
+    Kitsu,
+    /// The metadata gateway's own title id.
+    Smg,
+    TvMaze,
+    TvRage,
+    Douban,
+}
+
+/// How the metadata gateway finds a title by an id of one provider.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ExternalIdLookup {
+    /// The title search takes the id itself.
+    Search,
+    /// Only the title resolver takes the id. It answers with the ids of the
+    /// title it names, and the search takes those.
+    Resolve,
+    /// The gateway finds no title by it.
+    Unsupported,
+}
+
+impl ExternalIdProvider {
+    /// The provider's source name, as stored on titles and sent to the
+    /// metadata gateway.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Imdb => "imdb",
+            Self::Tmdb => "tmdb",
+            Self::Tvdb => "tvdb",
+            Self::AniDb => "anidb",
+            Self::AniList => "anilist",
+            Self::Mal => "mal",
+            Self::Trakt => "trakt",
+            Self::Simkl => "simkl",
+            Self::Kitsu => "kitsu",
+            Self::Smg => "smg",
+            Self::TvMaze => "tvmaze",
+            Self::TvRage => "tvrage",
+            Self::Douban => "douban",
+        }
+    }
+
+    /// The provider a source name or a name tag's label means, in any case.
+    #[must_use]
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "imdb" => Some(Self::Imdb),
+            "tmdb" => Some(Self::Tmdb),
+            "tvdb" => Some(Self::Tvdb),
+            "anidb" => Some(Self::AniDb),
+            "anilist" => Some(Self::AniList),
+            "mal" | "myanimelist" => Some(Self::Mal),
+            "trakt" => Some(Self::Trakt),
+            "simkl" => Some(Self::Simkl),
+            "kitsu" => Some(Self::Kitsu),
+            "smg" => Some(Self::Smg),
+            "tvmaze" => Some(Self::TvMaze),
+            "tvrage" => Some(Self::TvRage),
+            "douban" => Some(Self::Douban),
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub const fn lookup(self) -> ExternalIdLookup {
+        match self {
+            Self::Imdb | Self::Tmdb | Self::Tvdb | Self::AniDb | Self::AniList | Self::Mal => {
+                ExternalIdLookup::Search
+            }
+            Self::Trakt | Self::Simkl | Self::Kitsu | Self::Smg => ExternalIdLookup::Resolve,
+            Self::TvMaze | Self::TvRage | Self::Douban => ExternalIdLookup::Unsupported,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -594,9 +696,18 @@ impl ExternalIdHint {
     pub fn normalized(provider: ExternalIdProvider, raw: &str) -> Option<Self> {
         let value = match provider {
             ExternalIdProvider::Imdb => normalize_strict_imdb_id(raw)?,
-            ExternalIdProvider::Tmdb | ExternalIdProvider::Tvdb => {
-                normalize_numeric_external_id(raw)?
-            }
+            ExternalIdProvider::Tmdb
+            | ExternalIdProvider::Tvdb
+            | ExternalIdProvider::AniDb
+            | ExternalIdProvider::AniList
+            | ExternalIdProvider::Mal
+            | ExternalIdProvider::Trakt
+            | ExternalIdProvider::Simkl
+            | ExternalIdProvider::Kitsu
+            | ExternalIdProvider::Smg
+            | ExternalIdProvider::TvMaze
+            | ExternalIdProvider::TvRage
+            | ExternalIdProvider::Douban => normalize_numeric_external_id(raw)?,
         };
         Some(Self { provider, value })
     }
@@ -1231,10 +1342,62 @@ impl From<&TitleMediaFile> for MediaFileCutoffSummary {
     }
 }
 
+/// Where a media file stands in local scanning, stored as its code.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum MediaFileScanStatus {
+    /// Waiting for its first local scan.
+    #[default]
+    Pending,
+    /// Scanned locally.
+    Scanned,
+    /// Imported; its local scan has not run yet.
+    Imported,
+    /// The local scan failed.
+    ScanFailed,
+    /// Held for the operator to review before it counts as the title's file.
+    ReviewRequired,
+    /// A stored status this version does not name, kept as written.
+    Other(String),
+}
+
+impl MediaFileScanStatus {
+    /// The named statuses.
+    pub const NAMED: [Self; 5] = [
+        Self::Pending,
+        Self::Scanned,
+        Self::Imported,
+        Self::ScanFailed,
+        Self::ReviewRequired,
+    ];
+
+    /// The stored and sent spelling.
+    pub fn code(&self) -> &str {
+        match self {
+            Self::Pending => "pending",
+            Self::Scanned => "scanned",
+            Self::Imported => "imported",
+            Self::ScanFailed => "scan_failed",
+            Self::ReviewRequired => "review_required",
+            Self::Other(code) => code,
+        }
+    }
+
+    /// The status a stored code names; an unnamed code is kept as written.
+    pub fn from_stored(code: String) -> Self {
+        Self::NAMED
+            .into_iter()
+            .find(|status| status.code() == code)
+            .unwrap_or(Self::Other(code))
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct TitleMediaFile {
     pub analysis_details: scryer_media_types::AnalysisDetails,
     pub analysis_attempt: Option<scryer_media_types::AnalysisAttempt>,
+    /// Whether that attempt was at the file as it is recorded now, and not
+    /// at bytes since replaced.
+    pub analysis_attempt_of_this_source: bool,
     pub id: String,
     pub title_id: String,
     pub episode_id: Option<String>,
@@ -1258,7 +1421,7 @@ pub struct TitleMediaFile {
     /// file end to end yet, or when a scan invalidated the stored values.
     pub content_hashes: Option<crate::location::model::PersistedContentHashes>,
     pub quality_label: Option<String>,
-    pub scan_status: String,
+    pub scan_status: MediaFileScanStatus,
     pub created_at: String,
     // Media analysis fields (populated after media scan; None until scan_status='scanned')
     pub video_codec: Option<VideoCodec>,
@@ -1311,9 +1474,51 @@ pub struct TitleMediaFile {
     pub source: Option<Box<crate::MediaFileSourceFacts>>,
 }
 
+/// What an episode's media files hold beyond one audio track, read from their
+/// analyses.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EpisodeStreamFacts {
+    /// One of the files has more than one audio stream.
+    pub multi_audio: bool,
+    /// One of the files has a subtitle stream.
+    pub subtitle: bool,
+}
+
+impl EpisodeStreamFacts {
+    /// The facts of an episode's files, or `None` when none of them says what
+    /// streams it has: there is no file, or none was analysed yet.
+    #[must_use]
+    pub fn of_files(files: &[TitleMediaFile]) -> Option<Self> {
+        files.iter().filter(|file| file.says_its_streams()).fold(
+            None,
+            |facts: Option<Self>, file| {
+                let so_far = facts.unwrap_or(Self {
+                    multi_audio: false,
+                    subtitle: false,
+                });
+                Some(Self {
+                    multi_audio: so_far.multi_audio
+                        || file.has_multiaudio
+                        || file.audio_streams.len() > 1,
+                    subtitle: so_far.subtitle || !file.subtitle_streams.is_empty(),
+                })
+            },
+        )
+    }
+}
+
 impl TitleMediaFile {
+    /// Whether an analysis of this file, Scryer's own or one an import from
+    /// Arr brought, says which streams it has.
+    fn says_its_streams(&self) -> bool {
+        self.has_published_local_analysis()
+            || self.has_multiaudio
+            || !self.audio_streams.is_empty()
+            || !self.subtitle_streams.is_empty()
+    }
+
     pub(crate) fn has_published_local_analysis(&self) -> bool {
-        self.analysis_details.revision > 0 || self.scan_status == "scanned"
+        self.analysis_details.revision > 0 || self.scan_status == MediaFileScanStatus::Scanned
     }
 
     /// Project imported MediaInfo into the file summary while local analysis
@@ -1390,7 +1595,39 @@ pub(crate) fn file_name_only(path: &str) -> &str {
     path.rsplit(['/', '\\']).next().unwrap_or("")
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
+mod scan_status_tests {
+    use super::MediaFileScanStatus;
+
+    #[test]
+    fn a_scan_status_keeps_its_stored_code() {
+        let codes: Vec<&str> = MediaFileScanStatus::NAMED
+            .iter()
+            .map(MediaFileScanStatus::code)
+            .collect();
+        assert_eq!(
+            codes,
+            [
+                "pending",
+                "scanned",
+                "imported",
+                "scan_failed",
+                "review_required"
+            ]
+        );
+        for status in MediaFileScanStatus::NAMED {
+            assert_eq!(
+                MediaFileScanStatus::from_stored(status.code().to_string()),
+                status
+            );
+        }
+        let unnamed = MediaFileScanStatus::from_stored("analyzing".to_string());
+        assert_eq!(unnamed, MediaFileScanStatus::Other("analyzing".to_string()));
+        assert_eq!(unnamed.code(), "analyzing");
+    }
+}
+
+#[cfg(all(test, unit_test_group = "4"))]
 mod viewer_redaction_tests {
     use super::{TitleMediaFile, file_name_only};
 
@@ -1463,12 +1700,141 @@ mod viewer_redaction_tests {
     }
 }
 
+/// One episode-scoped file of a live episode read: the file as the read
+/// decodes it (a [`TitleMediaFile`], or a [`MediaFileSummary`] from the
+/// summary reads), its title-level role and the episodes it covers.
 #[derive(Clone, Debug)]
-pub struct EpisodeScopedMediaFile {
-    pub media_file: TitleMediaFile,
+pub struct EpisodeScopedMediaFile<F = TitleMediaFile> {
+    pub media_file: F,
     pub title_role: crate::MediaFileRole,
     pub episode_ids: Vec<String>,
     pub primary_episode_ids: Vec<String>,
+}
+
+/// [`EpisodeScopedMediaFile`] carrying a [`MediaFileSummary`].
+pub type EpisodeScopedMediaFileSummary = EpisodeScopedMediaFile<MediaFileSummary>;
+
+impl From<EpisodeScopedMediaFile> for EpisodeScopedMediaFileSummary {
+    fn from(file: EpisodeScopedMediaFile) -> Self {
+        Self {
+            media_file: MediaFileSummary::from(file.media_file),
+            title_role: file.title_role,
+            episode_ids: file.episode_ids,
+            primary_episode_ids: file.primary_episode_ids,
+        }
+    }
+}
+
+/// A media file row as the summary reads return it: the row's identity,
+/// ownership, placement, hashes and stored release facts, and nothing read
+/// from its stored analysis, analysis attempt or source.
+///
+/// It is its own type, not a [`TitleMediaFile`] with fields left empty, so no
+/// caller can read an unloaded analysis as an absent one. Every field holds
+/// the value the full read gives the same row: the media facts and the
+/// release labels the full read may replace with Arr evidence (resolution
+/// and the parsed codecs and channels) are not here.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MediaFileSummary {
+    pub id: String,
+    pub title_id: String,
+    pub episode_id: Option<String>,
+    pub series_movie_link_ids: Vec<String>,
+    pub file_path: String,
+    pub size_bytes: i64,
+    /// See [`TitleMediaFile::announced_size_bytes`].
+    pub announced_size_bytes: Option<i64>,
+    pub role: crate::MediaFileRole,
+    pub profile_slot: scryer_domain::ProfileSlot,
+    pub source_signature_scheme: Option<String>,
+    pub source_signature_value: Option<String>,
+    pub content_hashes: Option<crate::location::model::PersistedContentHashes>,
+    pub quality_label: Option<String>,
+    pub scan_status: MediaFileScanStatus,
+    pub created_at: String,
+    pub scene_name: Option<String>,
+    pub release_group: Option<String>,
+    pub source_type: Option<String>,
+    pub edition: Option<String>,
+    pub acquisition_score: Option<i32>,
+    pub indexer_source: Option<String>,
+    pub grabbed_release_title: Option<String>,
+    pub grabbed_at: Option<String>,
+    pub original_file_path: Option<String>,
+    pub release_hash: Option<String>,
+}
+
+/// What the subtitle Wanted list reads about one media file row: the row's
+/// identity and placement, and the embedded subtitle and audio facts of its
+/// analysis, with the Arr evidence fallback the full read applies. Each field
+/// holds the value the full read gives the same row.
+#[derive(Clone, Debug, Default)]
+pub struct MediaFileSubtitleFacts {
+    pub id: String,
+    pub title_id: String,
+    pub episode_id: Option<String>,
+    /// The season and number of that episode, zero where it has none.
+    pub position: crate::subtitles::missing::SubtitleMissingPosition,
+    pub file_path: String,
+    pub size_bytes: i64,
+    pub container_format: Option<String>,
+    pub audio_languages: Vec<String>,
+    pub subtitle_languages: Vec<String>,
+    pub subtitle_streams: Vec<crate::SubtitleStreamDetail>,
+}
+
+/// The subtitle facts of a fully read file; in-memory repositories answer
+/// the subtitle facts read through it.
+impl From<TitleMediaFile> for MediaFileSubtitleFacts {
+    fn from(file: TitleMediaFile) -> Self {
+        Self {
+            id: file.id,
+            title_id: file.title_id,
+            episode_id: file.episode_id,
+            // A full read holds no episode numbers.
+            position: Default::default(),
+            file_path: file.file_path,
+            size_bytes: file.size_bytes,
+            container_format: file.container_format,
+            audio_languages: file.audio_languages,
+            subtitle_languages: file.subtitle_languages,
+            subtitle_streams: file.subtitle_streams,
+        }
+    }
+}
+
+/// The summary of a fully read file; in-memory repositories answer the
+/// summary reads through it.
+impl From<TitleMediaFile> for MediaFileSummary {
+    fn from(file: TitleMediaFile) -> Self {
+        Self {
+            id: file.id,
+            title_id: file.title_id,
+            episode_id: file.episode_id,
+            series_movie_link_ids: file.series_movie_link_ids,
+            file_path: file.file_path,
+            size_bytes: file.size_bytes,
+            announced_size_bytes: file.announced_size_bytes,
+            role: file.role,
+            profile_slot: file.profile_slot,
+            source_signature_scheme: file.source_signature_scheme,
+            source_signature_value: file.source_signature_value,
+            content_hashes: file.content_hashes,
+            quality_label: file.quality_label,
+            scan_status: file.scan_status,
+            created_at: file.created_at,
+            scene_name: file.scene_name,
+            release_group: file.release_group,
+            source_type: file.source_type,
+            edition: file.edition,
+            acquisition_score: file.acquisition_score,
+            indexer_source: file.indexer_source,
+            grabbed_release_title: file.grabbed_release_title,
+            grabbed_at: file.grabbed_at,
+            original_file_path: file.original_file_path,
+            release_hash: file.release_hash,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -1485,7 +1851,7 @@ pub struct DownloadRemovalOptions {
     /// The download client can be asked to delete the download's files.
     pub delete_files_available: bool,
     /// Why the files cannot be deleted with the removal, when they cannot.
-    pub delete_files_unavailable_reason: Option<&'static str>,
+    pub delete_files_unavailable_reason: Option<crate::IntegrationReason>,
     /// Whether "delete the files" starts ticked: the download client's
     /// "remove completed" setting for the download's library and facet.
     pub delete_files_by_default: bool,
@@ -1684,21 +2050,31 @@ pub struct TitleCatalogProfileNames {
     pub global: Option<String>,
 }
 
-const QUALITY_PROFILE_TAG_PREFIX: &str = "scryer:quality-profile:";
-
 impl TitleCatalogProfileNames {
     /// The name of `title`'s effective quality profile.
     pub fn name_for(&self, title: &Title) -> Option<&str> {
-        let override_name = title
-            .tags
-            .iter()
-            .find_map(|tag| tag.strip_prefix(QUALITY_PROFILE_TAG_PREFIX))
+        self.name_for_scopes(
+            title.options.quality_profile_id.as_deref(),
+            &title.library_id,
+            &title.facet,
+        )
+    }
+
+    /// The name of the effective quality profile of a title with this profile
+    /// of its own, in this library and facet.
+    pub fn name_for_scopes(
+        &self,
+        quality_profile_id: Option<&str>,
+        library_id: &str,
+        facet: &scryer_domain::MediaFacet,
+    ) -> Option<&str> {
+        let override_name = quality_profile_id
             .map(|profile_id| profile_id.trim().to_ascii_lowercase())
             .filter(|profile_id| !profile_id.is_empty())
             .and_then(|profile_id| self.by_profile_id.get(&profile_id));
         override_name
-            .or_else(|| self.by_library_id.get(&title.library_id))
-            .or_else(|| self.by_facet.get(title.facet.as_str()))
+            .or_else(|| self.by_library_id.get(library_id))
+            .or_else(|| self.by_facet.get(facet.as_str()))
             .or(self.global.as_ref())
             .map(String::as_str)
     }
@@ -1711,7 +2087,7 @@ pub struct TitleCatalogFilter {
     pub root_folder_ids: Vec<String>,
     pub genre_tag_keys: Vec<String>,
     pub theme_tag_keys: Vec<String>,
-    /// Normalized user-tag labels, matched any-of against `titles.tags`. These
+    /// Normalized user-tag labels, matched any-of against the title's labels. These
     /// are registry labels, not the SMG-derived canonical keys the two
     /// `*_tag_keys` lists above carry.
     pub user_tags: Vec<String>,
@@ -1847,7 +2223,7 @@ impl TitleCatalogConditions {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod title_catalog_conditions_tests {
     use super::*;
 
@@ -2393,8 +2769,9 @@ pub struct PendingImportCounts {
 
 /// Every number the navigation badges show, for one actor.
 ///
-/// Answered from the cached badge facts rather than from the stores: the web
-/// polls this every 30 seconds per open tab.
+/// Answered from the cached badge facts rather than from the stores, but for
+/// one query while a drive holds a disc: the web polls this every 30 seconds
+/// per open tab.
 #[derive(Clone, Debug, Default)]
 pub struct NavigationBadgeCounts {
     pub pending_imports: PendingImportCounts,
@@ -2402,6 +2779,9 @@ pub struct NavigationBadgeCounts {
     pub activity_import_count: i64,
     pub plugin_update_count: i64,
     pub plugin_blocked_count: i64,
+    /// Drives of connected workers that hold a film or series disc with no
+    /// open and no finished import.
+    pub optical_discs_waiting_count: i64,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -2471,7 +2851,7 @@ pub struct PendingImportItem {
     pub folder_path: Option<String>,
     pub query: String,
     pub year_hint: Option<i32>,
-    pub reason: String,
+    pub reason: crate::StoredPendingImportReason,
     /// Coarse bucket derived from `reason`, for UI grouping and filtering.
     pub reason_class: PendingImportReasonClass,
     pub search_attempts: Vec<PendingImportSearchAttempt>,
@@ -2505,23 +2885,52 @@ impl PendingImportReasonClass {
     /// [`PendingImportReasonClass::Other`] rather than erroring, so the scanner
     /// can add codes without a coordinated API change.
     pub fn from_reason_code(reason_code: &str) -> Self {
-        match reason_code.trim() {
+        crate::PendingImportReason::parse(reason_code.trim()).map_or(Self::Other, Self::from_reason)
+    }
+
+    /// Bucket a reason the scanner knows.
+    pub fn from_reason(reason: crate::PendingImportReason) -> Self {
+        use crate::{LibraryScanReason, PendingImportReason};
+        match reason {
             // A lookup ran and produced nothing to choose from.
-            // `metadata_id_lookup_unresolved` is the same outcome for a folder
-            // that carries an external id: the id-anchored lookup came back
-            // empty and there is no title-text fallback to widen it.
-            "no_metadata_search_results"
-            | "no_metadata_match"
-            | "metadata_id_lookup_unresolved"
-            | "episode_lookup_failed" => Self::Unmatched,
+            // An unresolved id lookup is the same outcome for a folder that
+            // carries an external id: the id-anchored lookup came back empty
+            // and there is no title-text fallback to widen it.
+            PendingImportReason::Scan(
+                LibraryScanReason::NoMetadataSearchResults
+                | LibraryScanReason::NoMetadataMatch
+                | LibraryScanReason::MetadataIdLookupUnresolved
+                | LibraryScanReason::EpisodeLookupFailed,
+            ) => Self::Unmatched,
             // A lookup produced candidates but none could be accepted.
-            "no_acceptable_metadata_match" => Self::Ambiguous,
+            PendingImportReason::Scan(LibraryScanReason::NoAcceptableMetadataMatch) => {
+                Self::Ambiguous
+            }
             // Media analysis failed, so the file's quality is unknown.
-            "skipped_file_metadata_unreadable" => Self::QualityUnknown,
-            // `episode_identity_missing`, `skipped_unusable_title_evidence`, and
-            // `title_already_owns_another_folder` are parse/ownership problems
-            // rather than match outcomes, so they fall through to `Other`.
-            _ => Self::Other,
+            PendingImportReason::Scan(LibraryScanReason::SkippedFileMetadataUnreadable) => {
+                Self::QualityUnknown
+            }
+            // Parse and ownership problems rather than match outcomes.
+            PendingImportReason::Scan(
+                LibraryScanReason::SkippedUnusableTitleEvidence
+                | LibraryScanReason::InvalidTitleBoundary
+                | LibraryScanReason::TitleAlreadyOwnsAnotherFolder
+                | LibraryScanReason::InvalidTitleFolderOwnership
+                | LibraryScanReason::FolderOwnershipChangedByUser
+                | LibraryScanReason::LibraryLayoutChoiceRequired
+                | LibraryScanReason::MetadataSearchFailed
+                | LibraryScanReason::TitleCreateFromSearchFailed
+                | LibraryScanReason::TitleFolderBoundaryUnresolved
+                | LibraryScanReason::EpisodeIdentityMissing
+                | LibraryScanReason::AnimeNumberingAmbiguous
+                | LibraryScanReason::UnresolvedPackScope
+                | LibraryScanReason::SeriesMovieAmbiguous,
+            ) => Self::Other,
+            // A folder still held for the gateway's answer has not failed to
+            // match; any other anime id has no series behind it.
+            PendingImportReason::AnimeId(reason) if reason.is_held() => Self::Other,
+            PendingImportReason::AnimeId(_) => Self::Unmatched,
+            PendingImportReason::LinkedFolder(_) => Self::Other,
         }
     }
 
@@ -2655,6 +3064,25 @@ pub struct LibraryScanUnmatchedSearchAttempt {
     pub query: String,
     pub result_count: usize,
     pub top_results: Vec<String>,
+    /// Which of the results are adult titles. Attempts stored before this was
+    /// recorded read as holding none.
+    #[serde(default, skip_serializing_if = "AdultSearchResults::is_empty")]
+    pub adult_results: AdultSearchResults,
+}
+
+/// The adult titles among one search's results.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AdultSearchResults {
+    /// How many of all the results are adult.
+    pub count: usize,
+    /// Positions of the adult ones in the attempt's `top_results`.
+    pub top_results: Vec<usize>,
+}
+
+impl AdultSearchResults {
+    fn is_empty(&self) -> bool {
+        self.count == 0 && self.top_results.is_empty()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -2670,7 +3098,7 @@ pub struct LibraryScanUnmatchedItem {
     pub display_name: String,
     pub query: String,
     pub year_hint: Option<i32>,
-    pub reason_code: String,
+    pub reason_code: crate::StoredPendingImportReason,
     pub error_message: Option<String>,
     pub search_attempts: Vec<LibraryScanUnmatchedSearchAttempt>,
     /// Size of the unmatched file when the scanner knew it. `None` for
@@ -2737,81 +3165,9 @@ pub struct ReleaseDecision {
     pub candidate_score: i32,
     pub current_score: Option<i32>,
     pub score_delta: Option<i32>,
-    pub explanation_json: Option<ReleaseDecisionExplanation>,
+    pub explanation_json: Option<crate::ReleaseDecisionExplanation>,
     pub created_at: String,
 }
-
-/// A release decision's explanation JSON, and whether its text is already in
-/// the compact form serde_json writes for a parsed value.
-///
-/// Only [`ReleaseDecisionExplanation::from_value`] yields canonical text, so
-/// the store can compress it without parsing it again. Text of any other
-/// origin comes in through [`ReleaseDecisionExplanation::untrusted`] and is
-/// parsed and re-serialized before it is stored.
-#[derive(Clone, Debug)]
-pub struct ReleaseDecisionExplanation {
-    text: String,
-    canonical: bool,
-}
-
-impl ReleaseDecisionExplanation {
-    /// Serializes `value` compactly; the result is canonical.
-    pub fn from_value(value: &serde_json::Value) -> Self {
-        Self {
-            text: value.to_string(),
-            canonical: true,
-        }
-    }
-
-    /// Text the store decoded from a stored explanation. It is checked to be
-    /// JSON and trusted, not checked, to be in the canonical form every
-    /// writer stores. Only the store's codec calls this.
-    #[doc(hidden)]
-    pub fn stored_canonical(text: String) -> Self {
-        Self {
-            text,
-            canonical: true,
-        }
-    }
-
-    /// Text whose form is not known, such as a saved pending release's
-    /// explanation.
-    pub fn untrusted(text: impl Into<String>) -> Self {
-        Self {
-            text: text.into(),
-            canonical: false,
-        }
-    }
-
-    pub fn as_str(&self) -> &str {
-        &self.text
-    }
-
-    pub fn into_string(self) -> String {
-        self.text
-    }
-
-    /// The text, when it is known to be canonical.
-    pub fn canonical_text(&self) -> Option<&str> {
-        self.canonical.then_some(self.text.as_str())
-    }
-}
-
-impl std::ops::Deref for ReleaseDecisionExplanation {
-    type Target = str;
-
-    fn deref(&self) -> &str {
-        &self.text
-    }
-}
-
-impl PartialEq for ReleaseDecisionExplanation {
-    fn eq(&self, other: &Self) -> bool {
-        self.text == other.text
-    }
-}
-
-impl Eq for ReleaseDecisionExplanation {}
 
 #[derive(Clone, Debug)]
 pub struct DecisionCodeCount {
@@ -3028,7 +3384,7 @@ pub enum PendingReleaseStatus {
     Superseded,
     Expired,
     Dismissed,
-    /// Parked for a human decision (Pillar A3): the best candidate for the scope
+    /// Parked for a human decision: the best candidate for the scope
     /// was rejected as `ambiguous_identity`. Carries no delay-timer semantics and
     /// is never auto-promoted — only an explicit grab-now or dismiss resolves it.
     NeedsReview,
@@ -3070,7 +3426,7 @@ impl PendingReleaseStatus {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod pending_release_status_tests {
     use super::PendingReleaseStatus;
 
@@ -3351,13 +3707,17 @@ pub struct IndexerResponseAttributes {
     pub tvdb_id: Option<String>,
     pub tmdb_id: Option<String>,
     pub imdb_id: Option<String>,
+    pub anidb_id: Option<String>,
     pub categories: Vec<String>,
 }
 
 impl IndexerResponseAttributes {
     /// Whether the indexer asserted any external id on this result.
     pub fn has_external_ids(&self) -> bool {
-        self.tvdb_id.is_some() || self.tmdb_id.is_some() || self.imdb_id.is_some()
+        self.tvdb_id.is_some()
+            || self.tmdb_id.is_some()
+            || self.imdb_id.is_some()
+            || self.anidb_id.is_some()
     }
 }
 
@@ -3377,7 +3737,9 @@ pub struct IndexerSearchResult {
     pub indexer_subtitles: Option<Vec<String>>,
     pub indexer_grabs: Option<i64>,
     pub password_hint: Option<String>,
-    pub parsed_release_metadata: Option<ParsedReleaseMetadata>,
+    /// Absent until scoring parses the title. Boxed, with `http`, because the
+    /// two are most of the size of a result that has neither.
+    pub parsed_release_metadata: Option<Box<ParsedReleaseMetadata>>,
     pub quality_profile_decision: Option<QualityProfileDecision>,
     /// Arbitrary indexer-specific metadata from WASM plugins.
     /// Passed through to OPA scoring as `input.release.extra`.
@@ -3412,7 +3774,7 @@ pub struct IndexerSearchResult {
     /// The HTTP-family release description an `http` indexer attached. The
     /// grab carries it to submission, where the host resolves it and builds
     /// the client selection. `None` for every other protocol family.
-    pub http: Option<scryer_plugin_sdk::PluginHttpRelease>,
+    pub http: Option<Box<scryer_plugin_sdk::PluginHttpRelease>>,
 }
 
 impl IndexerSearchResult {
@@ -3576,7 +3938,7 @@ impl IndexerSearchResult {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod canonical_download_source_tests {
     use super::{
         DownloadSourceKind, IndexerSearchResult, extract_magnet_info_hash, is_valid_magnet_uri,
@@ -3667,12 +4029,12 @@ mod canonical_download_source_tests {
         let page_url = "https://video.invalid/watch?v=synthetic-1";
         let mut result = result(None);
         result.source_kind = Some(DownloadSourceKind::HttpResource);
-        result.http = Some(scryer_plugin_sdk::PluginHttpRelease {
+        result.http = Some(Box::new(scryer_plugin_sdk::PluginHttpRelease {
             provider: "synthetic".to_string(),
             item_id: "synthetic-1".to_string(),
             page_url: format!(" {page_url} "),
             ..Default::default()
-        });
+        }));
         let expected = Some((page_url.to_string(), DownloadSourceKind::HttpResource));
         // A download URL the indexer also set is not the release identity.
         assert_eq!(result.canonical_download_source(), expected);
@@ -3745,7 +4107,7 @@ mod canonical_download_source_tests {
 /// dispatch or the returned corpus. Health and display-only metadata must not
 /// reopen convergence.
 pub fn search_relevant_indexer_caps(raw: Option<&str>) -> serde_json::Value {
-    let value = raw.and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok());
+    let value = raw.and_then(|raw| scryer_codec::json::from_str::<serde_json::Value>(raw).ok());
     project_search_relevant_caps(value.as_ref())
 }
 
@@ -3778,7 +4140,7 @@ fn project_search_relevant_caps(value: Option<&serde_json::Value>) -> serde_json
 /// elsewhere (or are intentionally irrelevant) in the search fingerprint.
 pub fn search_relevant_managed_indexer_metadata(raw: Option<&str>) -> serde_json::Value {
     let Some(object) = raw
-        .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+        .and_then(|raw| scryer_codec::json::from_str::<serde_json::Value>(raw).ok())
         .and_then(|value| value.as_object().cloned())
     else {
         return serde_json::Value::Null;
@@ -3800,7 +4162,7 @@ pub fn indexer_search_identity(
     let config_json = config
         .config_json
         .as_deref()
-        .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+        .and_then(|raw| scryer_codec::json::from_str::<serde_json::Value>(raw).ok())
         .unwrap_or(serde_json::Value::Null);
     let secret_fingerprint = config.api_key_encrypted.as_deref().map(|secret| {
         crate::helpers::blake3_identity_hex(crate::helpers::HashDomain::IndexerSecret, secret)
@@ -3808,11 +4170,11 @@ pub fn indexer_search_identity(
     let direct_caps = config
         .caps_snapshot_json
         .as_deref()
-        .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok());
+        .and_then(|raw| scryer_codec::json::from_str::<serde_json::Value>(raw).ok());
     let managed_caps = config
         .managed_metadata_json
         .as_deref()
-        .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+        .and_then(|raw| scryer_codec::json::from_str::<serde_json::Value>(raw).ok())
         .and_then(|value| value.get("caps_snapshot").cloned());
     let caps = project_search_relevant_caps(direct_caps.as_ref().or(managed_caps.as_ref()));
     serde_json::json!({
@@ -3904,7 +4266,7 @@ pub enum IndexerSearchOutcome {
     /// could not be checked. Nothing was sent, so the indexer did not fail and
     /// its health is untouched. `reason` is the stable code of the refusal.
     LocalLimit {
-        reason: &'static str,
+        reason: crate::IndexerUsageLimitReason,
     },
     Errored,
 }
@@ -4355,7 +4717,9 @@ pub struct CapturedIndexerHttpHeader {
 pub struct CapturedIndexerHttpResponse {
     pub status: u16,
     pub headers: Vec<CapturedIndexerHttpHeader>,
-    pub body: Vec<u8>,
+    /// Shared with whoever else reads the same response, so keeping it here
+    /// holds no second copy.
+    pub body: bytes::Bytes,
 }
 
 #[derive(Clone, Debug)]
@@ -4436,11 +4800,10 @@ impl JwtAuthConfig {
     /// key (standard base64, 32 bytes) with HKDF-SHA256.
     pub fn derive_session_signing_salt(master_key_base64: &str) -> Result<String, String> {
         use aws_lc_rs::hkdf;
-        use base64::Engine as _;
 
-        let master_key = base64::engine::general_purpose::STANDARD
-            .decode(master_key_base64.trim())
-            .map_err(|error| format!("encryption master key is not valid base64: {error}"))?;
+        let master_key = base64_simd::STANDARD
+            .decode_to_vec(master_key_base64.trim())
+            .map_err(|_| "encryption master key is not valid base64".to_string())?;
         if master_key.len() != 32 {
             return Err(format!(
                 "encryption master key must be exactly 32 bytes, got {}",
@@ -4453,7 +4816,7 @@ impl JwtAuthConfig {
             .expand(&[Self::SESSION_SIGNING_SALT_INFO], hkdf::HKDF_SHA256)
             .and_then(|okm| okm.fill(&mut output))
             .map_err(|_| "session signing salt derivation failed".to_string())?;
-        Ok(base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(output))
+        Ok(base64_simd::URL_SAFE_NO_PAD.encode_to_string(output))
     }
 }
 
@@ -4517,6 +4880,20 @@ pub enum LoginVerificationMethod {
     LocalPassword,
     Jellyfin,
     Emby,
+    /// The single sign-on provider.
+    Oidc,
+    Plex,
+}
+
+/// Whether a finished enrolment may add to an account that has a second
+/// factor already.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FactorEnrollment {
+    /// Asked for by a sign-in that found no factor: the account gets its first
+    /// one or nothing.
+    FirstOnly,
+    /// Asked for by a signed-in user in their profile.
+    Additional,
 }
 
 impl LoginVerificationMethod {
@@ -4525,6 +4902,8 @@ impl LoginVerificationMethod {
             Self::LocalPassword => "local_password",
             Self::Jellyfin => "jellyfin",
             Self::Emby => "emby",
+            Self::Oidc => "oidc",
+            Self::Plex => "plex",
         }
     }
 
@@ -4533,6 +4912,8 @@ impl LoginVerificationMethod {
             "local_password" => Some(Self::LocalPassword),
             "jellyfin" => Some(Self::Jellyfin),
             "emby" => Some(Self::Emby),
+            "oidc" => Some(Self::Oidc),
+            "plex" => Some(Self::Plex),
             _ => None,
         }
     }
@@ -4738,9 +5119,27 @@ pub struct AuthenticatedTokenClaims {
     pub oauth_grant_id: Option<String>,
     pub oauth_authorization_source: OAuthAuthorizationSource,
     pub actor_capabilities: scryer_domain::ActorCapabilityMask,
+    pub sign_in: SessionSignIn,
+    /// The paired device this session was given to; the session ends when
+    /// the device is removed.
+    pub paired_device_id: Option<String>,
+    /// The first Unix second at which the token is no longer accepted.
+    /// `None` when no token was sent.
+    pub refused_from: Option<i64>,
 }
 
 impl AuthenticatedTokenClaims {
+    /// When a connection opened with this token ends, in Unix seconds. An
+    /// OAuth client's token is short and renewed while its connection stays:
+    /// the grant is checked again on every operation instead.
+    pub fn connection_ends_at(&self) -> Option<i64> {
+        if self.is_oauth_access_token() {
+            None
+        } else {
+            self.refused_from
+        }
+    }
+
     pub fn is_oauth_access_token(&self) -> bool {
         self.oauth_client_id.is_some() && self.oauth_grant_id.is_some()
     }
@@ -4813,6 +5212,33 @@ impl ApiKeyProvisioningSource {
     }
 }
 
+/// What an API key may do. A full key acts with all of its owner's
+/// permissions; a limited key holds a set of its own and acts only with
+/// what both allow.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ApiKeyAccess {
+    Full,
+    Limited(scryer_domain::PermissionSet),
+}
+
+impl ApiKeyAccess {
+    /// The stored `access_kind`.
+    pub fn kind_str(&self) -> &'static str {
+        match self {
+            Self::Full => "full",
+            Self::Limited(_) => "limited",
+        }
+    }
+
+    /// The key's own set, for a limited key.
+    pub fn limit(&self) -> Option<&scryer_domain::PermissionSet> {
+        match self {
+            Self::Full => None,
+            Self::Limited(set) => Some(set),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ApiKeyRecord {
     pub id: String,
@@ -4825,6 +5251,9 @@ pub struct ApiKeyRecord {
     pub last_used_at: Option<chrono::DateTime<chrono::Utc>>,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub provisioning_source: ApiKeyProvisioningSource,
+    pub access: ApiKeyAccess,
+    /// Whether the key may call the MCP endpoint.
+    pub mcp_access: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -4945,10 +5374,15 @@ pub(crate) struct JwtClaims {
     pub iss: String,
     #[serde(default)]
     pub username: String,
-    #[serde(default, rename = "appPermissions")]
+    /// Tokens Scryer issues carry no permissions: every request loads them
+    /// live. The claim is still read so a token that carries app permissions
+    /// is refused where it must not (OAuth access tokens).
+    #[serde(
+        default,
+        rename = "appPermissions",
+        skip_serializing_if = "Vec::is_empty"
+    )]
     pub app_permissions: Vec<String>,
-    #[serde(default, rename = "libraryPermissions")]
-    pub library_permissions: Vec<JwtLibraryPermissionClaim>,
     #[serde(default, rename = "mfaVerifiedUntil")]
     pub mfa_verified_until: Option<i64>,
     #[serde(default, rename = "mfaStepUpVerifiedUntil")]
@@ -4975,13 +5409,35 @@ pub(crate) struct JwtClaims {
     pub oauth_authorization_source: OAuthAuthorizationSource,
     #[serde(default, rename = "actorCapabilities")]
     pub actor_capabilities: Vec<String>,
+    #[serde(
+        default,
+        rename = "signIn",
+        skip_serializing_if = "SessionSignIn::is_scryer"
+    )]
+    pub sign_in: SessionSignIn,
+    #[serde(
+        default,
+        rename = "pairedDeviceId",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub paired_device_id: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub(crate) struct JwtLibraryPermissionClaim {
-    #[serde(rename = "libraryId")]
-    pub library_id: String,
-    pub permissions: Vec<String>,
+/// Where the person behind a session signed in.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SessionSignIn {
+    /// At Scryer: a password, a passkey or a media server.
+    #[default]
+    Scryer,
+    /// At the single sign-on provider.
+    SingleSignOn,
+}
+
+impl SessionSignIn {
+    pub fn is_scryer(&self) -> bool {
+        *self == Self::Scryer
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -5250,7 +5706,7 @@ pub(crate) fn stored_quality_label<'a>(
         .or_else(|| resolution.map(str::trim).filter(|label| !label.is_empty()))
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod primary_quality_label_tests {
     use super::derive_primary_quality_label;
 
@@ -5338,7 +5794,8 @@ mod primary_quality_label_tests {
 ///
 /// `owned_episodes`, `monitored_episodes` and `total_episodes` exclude
 /// unnamed, TBA or undated placeholder episodes; `episodes_on_disk`,
-/// `episodes_expected` and `episode_records_total` read every episode.
+/// `episodes_expected`, `episodes_aired` and `episode_records_total` read
+/// every episode.
 #[derive(Clone, Debug)]
 pub struct CollectionEpisodeProgressSummary {
     pub collection_id: String,
@@ -5350,6 +5807,8 @@ pub struct CollectionEpisodeProgressSummary {
     pub episodes_on_disk: i64,
     /// Episodes that are monitored and have aired, plus any episode on disk.
     pub episodes_expected: i64,
+    /// Episodes that have aired, monitored or not, plus any episode on disk.
+    pub episodes_aired: i64,
 }
 
 #[derive(Clone, Debug)]
@@ -5377,7 +5836,7 @@ impl RuntimePathStyle {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod runtime_path_style_tests {
     use super::RuntimePathStyle;
 
@@ -5439,11 +5898,94 @@ pub struct SystemHealth {
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 pub struct SmgVersionCompatibilityNotice {
-    pub status: String,
+    pub status: SmgVersionCompatibilityStatus,
     pub minimum_version: String,
     pub your_version: String,
     pub message: String,
     pub upgrade_deadline: Option<String>,
+}
+
+/// SMG's compatibility verdict for this Scryer version, as SMG sends it and
+/// as the stored notice keeps it. Read without regard to ASCII case; a value
+/// this release does not know keeps its text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SmgVersionCompatibilityStatus {
+    Supported,
+    Deprecated,
+    Blocked,
+    Unknown,
+    Unrecognized(String),
+}
+
+impl SmgVersionCompatibilityStatus {
+    pub fn from_wire(value: &str) -> Self {
+        const KNOWN: [(&str, SmgVersionCompatibilityStatus); 4] = [
+            ("supported", SmgVersionCompatibilityStatus::Supported),
+            ("deprecated", SmgVersionCompatibilityStatus::Deprecated),
+            ("blocked", SmgVersionCompatibilityStatus::Blocked),
+            ("unknown", SmgVersionCompatibilityStatus::Unknown),
+        ];
+        KNOWN
+            .into_iter()
+            .find(|(wire, _)| value.eq_ignore_ascii_case(wire))
+            .map_or_else(
+                || Self::Unrecognized(value.to_owned()),
+                |(_, status)| status,
+            )
+    }
+
+    /// The wire text: the lower-case name of a known verdict, or the text
+    /// sent for one this release does not know.
+    pub fn as_wire(&self) -> &str {
+        match self {
+            Self::Supported => "supported",
+            Self::Deprecated => "deprecated",
+            Self::Blocked => "blocked",
+            Self::Unknown => "unknown",
+            Self::Unrecognized(text) => text,
+        }
+    }
+
+    pub fn into_wire(self) -> String {
+        match self {
+            Self::Unrecognized(text) => text,
+            known @ (Self::Supported | Self::Deprecated | Self::Blocked | Self::Unknown) => {
+                known.as_wire().to_owned()
+            }
+        }
+    }
+}
+
+impl std::fmt::Display for SmgVersionCompatibilityStatus {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_wire())
+    }
+}
+
+impl Serialize for SmgVersionCompatibilityStatus {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_wire())
+    }
+}
+
+impl<'de> Deserialize<'de> for SmgVersionCompatibilityStatus {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct StatusVisitor;
+
+        impl serde::de::Visitor<'_> for StatusVisitor {
+            type Value = SmgVersionCompatibilityStatus;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("a compatibility status string")
+            }
+
+            fn visit_str<E: serde::de::Error>(self, value: &str) -> Result<Self::Value, E> {
+                Ok(SmgVersionCompatibilityStatus::from_wire(value))
+            }
+        }
+
+        deserializer.deserialize_str(StatusVisitor)
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -5573,11 +6115,11 @@ impl HealthCheckStatus {
 
 #[derive(Clone, Debug)]
 pub struct HealthCheckResult {
-    pub source: String,
+    pub source: crate::HealthCheckSource,
     pub status: HealthCheckStatus,
     pub message: String,
     /// The condition, as a stable code, for a check that reports one.
-    pub reason: Option<&'static str>,
+    pub reason: Option<crate::HealthCheckReason>,
     /// Counts the reason names, beside the sentence.
     pub facts: Vec<(&'static str, u64)>,
 }
@@ -5590,12 +6132,52 @@ pub struct HousekeepingReport {
     pub stale_indexer_errors: u32,
     pub stale_history_events: u32,
     pub stale_history_records: u32,
+    /// Automatic imports marked failed because their download is no longer tracked.
+    pub expired_pending_imports: u32,
     pub staged_nzb_artifacts_pruned: u32,
     pub recycled_purged: u32,
     /// Stale pending recycle entries committed so they become visible and expirable.
     pub recycled_pending_reconciled: u32,
     pub discovery_pruned_runs: u32,
+    pub title_image_blobs_pruned: u32,
     pub ran_at: String,
+}
+
+impl HousekeepingReport {
+    /// Whether the pass removed or settled anything.
+    pub fn did_work(&self) -> bool {
+        let Self {
+            orphaned_media_files,
+            stale_release_decisions,
+            stale_release_attempts,
+            stale_indexer_errors,
+            stale_history_events,
+            stale_history_records,
+            expired_pending_imports,
+            staged_nzb_artifacts_pruned,
+            recycled_purged,
+            recycled_pending_reconciled,
+            discovery_pruned_runs,
+            title_image_blobs_pruned,
+            ran_at: _,
+        } = self;
+        [
+            orphaned_media_files,
+            stale_release_decisions,
+            stale_release_attempts,
+            stale_indexer_errors,
+            stale_history_events,
+            stale_history_records,
+            expired_pending_imports,
+            staged_nzb_artifacts_pruned,
+            recycled_purged,
+            recycled_pending_reconciled,
+            discovery_pruned_runs,
+            title_image_blobs_pruned,
+        ]
+        .into_iter()
+        .any(|count| *count > 0)
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -5753,21 +6335,35 @@ impl UiSettingsFacet {
     /// Every facet, in registry order.
     pub const ALL: [Self; 3] = [Self::Movies, Self::Series, Self::Anime];
 
-    pub fn as_str(self) -> &'static str {
+    /// The facet the section shows.
+    pub const fn facet(self) -> scryer_domain::MediaFacet {
         match self {
-            Self::Movies => "movies",
-            Self::Series => "series",
-            Self::Anime => "anime",
+            Self::Movies => scryer_domain::MediaFacet::Movie,
+            Self::Series => scryer_domain::MediaFacet::Series,
+            Self::Anime => scryer_domain::MediaFacet::Anime,
         }
     }
 
-    pub fn parse(value: &str) -> Option<Self> {
-        match value.trim() {
-            "movies" | "movie" => Some(Self::Movies),
-            "series" => Some(Self::Series),
-            "anime" => Some(Self::Anime),
-            _ => None,
+    /// The section of a facet.
+    pub fn from_facet(facet: &scryer_domain::MediaFacet) -> Self {
+        match facet {
+            scryer_domain::MediaFacet::Movie => Self::Movies,
+            scryer_domain::MediaFacet::Series => Self::Series,
+            scryer_domain::MediaFacet::Anime => Self::Anime,
         }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        crate::facet_definition(&self.facet()).section
+    }
+
+    /// Reads a section's word, or the facet's own name.
+    pub fn parse(value: &str) -> Option<Self> {
+        let value = value.trim();
+        crate::facet_definitions()
+            .iter()
+            .find(|definition| definition.section == value || definition.id == value)
+            .map(|definition| Self::from_facet(&definition.facet))
     }
 }
 
@@ -5848,7 +6444,7 @@ impl UiCatalogViewMode {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod ui_settings_catalog_view_mode_tests {
     use super::UiCatalogViewMode;
 
@@ -6123,6 +6719,13 @@ pub struct UiSettings {
     pub discovery_grid_hide_owned: bool,
     /// Discovery section grids leave out titles with a pending request.
     pub discovery_grid_hide_requested: bool,
+    /// Discovery suggestions leave out movies the user watched and rank series
+    /// they are well into lower.
+    pub discovery_hide_watched: bool,
+    /// The user asked for adult titles. Off unless they do. Shown only while
+    /// the instance allows adult content too: ask
+    /// [`crate::AppUseCase::adult_titles_for`], never this.
+    pub discovery_show_adult: crate::AdultOptIn,
     /// Where no saved filter is the default, a catalog reopens with the
     /// filters and sort last used.
     pub restore_last_catalog_filters: bool,
@@ -6159,6 +6762,13 @@ pub struct UiSettingsUpdate {
     pub discovery_grid_hide_owned: bool,
     /// Discovery section grids leave out titles with a pending request.
     pub discovery_grid_hide_requested: bool,
+    /// Discovery suggestions leave out movies the user watched and rank series
+    /// they are well into lower.
+    pub discovery_hide_watched: bool,
+    /// The user asked for adult titles. Off unless they do. Shown only while
+    /// the instance allows adult content too: ask
+    /// [`crate::AppUseCase::adult_titles_for`], never this.
+    pub discovery_show_adult: crate::AdultOptIn,
     /// Where no saved filter is the default, a catalog reopens with the
     /// filters and sort last used.
     pub restore_last_catalog_filters: bool,
@@ -6188,6 +6798,8 @@ impl UiSettings {
             hide_sponsor_button: false,
             discovery_grid_hide_owned: true,
             discovery_grid_hide_requested: false,
+            discovery_hide_watched: true,
+            discovery_show_adult: crate::AdultOptIn::default(),
             restore_last_catalog_filters: true,
             density: UiDensity::default(),
             sidebar_mode: UiSidebarMode::default(),
@@ -6219,10 +6831,12 @@ pub enum SavedFilterScope {
     Calendar,
     /// The History page's filters.
     History,
+    /// The Files page's filters, shared by every facet's Files page.
+    Files,
 }
 
 impl SavedFilterScope {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Movies,
         Self::Series,
         Self::Anime,
@@ -6230,6 +6844,7 @@ impl SavedFilterScope {
         Self::Wanted,
         Self::Calendar,
         Self::History,
+        Self::Files,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -6241,6 +6856,7 @@ impl SavedFilterScope {
             Self::Wanted => "wanted",
             Self::Calendar => "calendar",
             Self::History => "history",
+            Self::Files => "files",
         }
     }
 
@@ -6314,14 +6930,75 @@ pub struct ManualImportSelection {
     pub candidates: Vec<ManualImportSelectionCandidate>,
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use super::{
         ExternalIdHint, ExternalIdProvider, LibraryScanHint, LibraryScanHintFacet,
-        LibraryScanHintSet, LibraryScanHintSource, library_scan_file_full_path_key,
-        library_scan_file_leaf_key, library_scan_folder_full_path_key,
-        library_scan_folder_leaf_key, library_scan_hints_examined_by,
+        LibraryScanHintSet, LibraryScanHintSource, UiSettingsFacet,
+        library_scan_file_full_path_key, library_scan_file_leaf_key,
+        library_scan_folder_full_path_key, library_scan_folder_leaf_key,
+        library_scan_hints_examined_by,
     };
+
+    #[test]
+    fn an_episodes_streams_are_those_of_its_analysed_files() {
+        use crate::{AudioStreamDetail, EpisodeStreamFacts, SubtitleStreamDetail, TitleMediaFile};
+        let audio = AudioStreamDetail {
+            codec: Some("ac3".into()),
+            profile: None,
+            channels: Some(6),
+            language: Some("eng".into()),
+            name: None,
+            bitrate_kbps: None,
+        };
+        let subtitle = SubtitleStreamDetail {
+            codec: Some("dvd_subtitle".into()),
+            language: Some("eng".into()),
+            name: None,
+            forced: false,
+            default: false,
+            commentary: false,
+            hearing_impaired: false,
+        };
+        let file = |audios: usize, subtitles: usize| TitleMediaFile {
+            scan_status: super::MediaFileScanStatus::Scanned,
+            audio_streams: vec![audio.clone(); audios],
+            subtitle_streams: vec![subtitle.clone(); subtitles],
+            ..Default::default()
+        };
+        let facts = |files: &[TitleMediaFile]| {
+            EpisodeStreamFacts::of_files(files).map(|facts| (facts.multi_audio, facts.subtitle))
+        };
+        assert_eq!(facts(&[]), None);
+        assert_eq!(facts(&[TitleMediaFile::default()]), None, "not analysed");
+        assert_eq!(facts(&[file(1, 0)]), Some((false, false)));
+        assert_eq!(facts(&[file(3, 7)]), Some((true, true)));
+        // Two files of one track each are no choice of tracks.
+        assert_eq!(facts(&[file(1, 0), file(1, 1)]), Some((false, true)));
+    }
+
+    #[test]
+    fn a_settings_section_reads_and_writes_one_facet() {
+        use scryer_domain::MediaFacet;
+
+        for (section, facet, word) in [
+            (UiSettingsFacet::Movies, MediaFacet::Movie, "movies"),
+            (UiSettingsFacet::Series, MediaFacet::Series, "series"),
+            (UiSettingsFacet::Anime, MediaFacet::Anime, "anime"),
+        ] {
+            assert_eq!(section.facet(), facet);
+            assert_eq!(UiSettingsFacet::from_facet(&facet), section);
+            assert_eq!(section.as_str(), word);
+            assert_eq!(UiSettingsFacet::parse(word), Some(section));
+        }
+        assert_eq!(
+            UiSettingsFacet::parse(" movie "),
+            Some(UiSettingsFacet::Movies)
+        );
+        for unknown in ["", "Movies", "tv", "music"] {
+            assert_eq!(UiSettingsFacet::parse(unknown), None, "{unknown}");
+        }
+    }
 
     #[test]
     fn library_scan_leaf_keys_ignore_root_and_separator_style() {
@@ -6590,7 +7267,7 @@ mod tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod pending_import_reason_class_tests {
     use super::PendingImportReasonClass;
 
@@ -6609,6 +7286,31 @@ mod pending_import_reason_class_tests {
             (
                 "metadata_id_lookup_unresolved",
                 PendingImportReasonClass::Unmatched,
+            ),
+            (
+                "LIBRARY_SCAN_ANIDB_ID_UNKNOWN",
+                PendingImportReasonClass::Unmatched,
+            ),
+            (
+                "LIBRARY_SCAN_MAL_ID_UNKNOWN",
+                PendingImportReasonClass::Unmatched,
+            ),
+            (
+                "LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE",
+                PendingImportReasonClass::Unmatched,
+            ),
+            (
+                "LIBRARY_SCAN_ANIME_CREATE_DISABLED",
+                PendingImportReasonClass::Unmatched,
+            ),
+            // Held for the gateway's answer, not a failed match.
+            (
+                "LIBRARY_SCAN_ANIME_PENDING",
+                PendingImportReasonClass::Other,
+            ),
+            (
+                "LIBRARY_SCAN_GATEWAY_UNAVAILABLE",
+                PendingImportReasonClass::Other,
             ),
             (
                 "no_acceptable_metadata_match",
@@ -6657,7 +7359,7 @@ mod pending_import_reason_class_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod indexer_search_identity_tests {
     use super::indexer_search_identity;
     use chrono::Utc;
@@ -6675,6 +7377,8 @@ mod indexer_search_identity_tests {
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             disabled_until: None,
             is_enabled: true,
             enable_interactive_search: true,

@@ -9,7 +9,7 @@
 use std::collections::HashSet;
 use std::path::Path;
 
-use scryer_application::torbox_refusal;
+use scryer_application::torbox_refusal::TorboxRefusal;
 
 use super::api::{TorboxItem, TorboxItemKind};
 use crate::downloads::clients::http::owned::{HttpFileRole, LinkedFile};
@@ -27,12 +27,12 @@ const RESERVED_DEVICE_NAMES: [&str; 22] = [
 /// Why an item's files cannot be fetched.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct FetchRefusal {
-    pub reason: &'static str,
+    pub reason: TorboxRefusal,
     pub message: String,
 }
 
 impl FetchRefusal {
-    fn new(reason: &'static str, message: String) -> Self {
+    fn new(reason: TorboxRefusal, message: String) -> Self {
         Self { reason, message }
     }
 }
@@ -154,7 +154,7 @@ pub(crate) fn plan_fetch(
 ) -> Result<Vec<LinkedFile>, FetchRefusal> {
     if let Some(file) = item.files.iter().find(|file| file.infected) {
         return Err(FetchRefusal::new(
-            torbox_refusal::FILE_INFECTED,
+            TorboxRefusal::FileInfected,
             format!(
                 "TorBox flagged {} in this download as infected; nothing was fetched",
                 display_name(file.name.as_deref().or(file.short_name.as_deref()))
@@ -184,7 +184,7 @@ pub(crate) fn plan_fetch(
         };
         if file.zipped {
             return Err(FetchRefusal::new(
-                torbox_refusal::FILE_ZIPPED,
+                TorboxRefusal::FileZipped,
                 format!(
                     "TorBox offers {} only inside a zip, which Scryer does not fetch",
                     display_name(Some(raw))
@@ -195,7 +195,7 @@ pub(crate) fn plan_fetch(
     }
     if !chosen.iter().any(|(role, ..)| *role == HttpFileRole::Media) {
         return Err(FetchRefusal::new(
-            torbox_refusal::NO_VIDEO_FILE,
+            TorboxRefusal::NoVideoFile,
             "the download holds no video file".to_string(),
         ));
     }
@@ -220,13 +220,13 @@ pub(crate) fn plan_fetch(
         let relative_path = parts.join("/");
         if relative_path.len() > MAX_RELATIVE_PATH_LEN {
             return Err(FetchRefusal::new(
-                torbox_refusal::FILE_PATHS_UNUSABLE,
+                TorboxRefusal::FilePathsUnusable,
                 format!("a file path in the download is longer than {MAX_RELATIVE_PATH_LEN} bytes"),
             ));
         }
         if !seen.insert(relative_path.to_lowercase()) {
             return Err(FetchRefusal::new(
-                torbox_refusal::FILE_PATHS_UNUSABLE,
+                TorboxRefusal::FilePathsUnusable,
                 format!("two files of the download would both be saved as {relative_path:?}"),
             ));
         }

@@ -1,12 +1,12 @@
-//! Process-wide wasmtime engine for the archive host.
+//! Process-wide wasmtime engines for the plugin hosts.
 //!
-//! One lazily-initialised `Engine` is shared for the whole process. Its `Config`
+//! Each lazily-initialised `Engine` is shared for the whole process. Its `Config`
 //! turns on epoch interruption (for wall-clock cancellation) and pins the
 //! safety-relevant knobs (wasm stack bound, linear-memory guard page, native
 //! unwind info) so a future wasmtime bump cannot silently weaken them. Only the
 //! default-on SIMD / relaxed-SIMD proposals are exposed to guests; threads and
-//! exceptions are deliberately left off (see `archive_engine_config`). A single
-//! background thread increments the engine epoch on a fixed tick so
+//! exceptions are deliberately left off (see `plugin_engine_config`). A single
+//! background thread per engine increments its epoch on a fixed tick so
 //! per-invocation deadlines actually fire without a timer thread per call.
 
 use std::io::{Read, Seek, Write};
@@ -14,7 +14,9 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use scryer_application::disk::{Disk, EntryKind, Open, OwnerOnly, Parents, PathReading, Remove};
+use scryer_application::disk::{
+    Disk, DiskFile, EntryKind, Open, OwnerOnly, Parents, PathReading, Remove,
+};
 use wasmtime::{Cache, CacheConfig, Config, Engine};
 
 /// Epoch tick interval. Per-invocation deadlines are expressed as a whole
@@ -31,13 +33,13 @@ struct WasmRuntimeConfig {
 /// backups never carry native code generated for another host.
 static WASM_RUNTIME_CONFIG: OnceLock<WasmRuntimeConfig> = OnceLock::new();
 
-/// The shared engine. Constructed only after the persistent cache has been
+/// The synchronous engine. Constructed only after the persistent cache has been
 /// configured; the ticker thread then lives for the remainder of the process.
 static SHARED_ENGINE: OnceLock<Engine> = OnceLock::new();
 
-/// Async command-model engine. WASI `poll_oneoff` and friends yield through
-/// Wasmtime async support, so adapter-level timeouts can cancel sleeps without
-/// parking Tokio blocking threads.
+/// The engine every component host runs on. WASI polls yield through Wasmtime
+/// async support, so adapter-level timeouts can cancel sleeps without parking
+/// Tokio blocking threads.
 static SHARED_ASYNC_ENGINE: OnceLock<Engine> = OnceLock::new();
 
 /// Prepare Scryer's private persistent Wasmtime cache. This is deliberately a
@@ -104,6 +106,13 @@ fn restrict_cache_directory(cache_dir: &Path) -> Result<(), String> {
     Disk::process()
         .restrict_to_owner_blocking(cache_dir, OwnerOnly::Directory)
         .map_err(|error| format!("failed to restrict Wasmtime cache directory: {error}"))
+}
+
+/// Where plugin resources are cached: beside the Wasmtime cache, in the
+/// same Scryer-owned cache directory. `None` before the runtime is set up.
+pub(crate) fn plugin_resource_root() -> Option<PathBuf> {
+    let cache_dir = &WASM_RUNTIME_CONFIG.get()?.cache_dir;
+    Some(cache_dir.parent()?.join("plugin-resources"))
 }
 
 fn configured_cache_dir() -> &'static Path {
@@ -199,7 +208,7 @@ fn probe_cache_directory(cache_dir: &Path) -> Result<(), String> {
     finish_cache_probe(file, &probe)
 }
 
-fn finish_cache_probe(mut file: std::fs::File, probe: &Path) -> Result<(), String> {
+fn finish_cache_probe(mut file: DiskFile, probe: &Path) -> Result<(), String> {
     // Another process's Wasmtime cleanup can unlink this unrecognized file.
     // Read through the original handle rather than reopening its path.
     let mut contents = Vec::new();
@@ -218,46 +227,45 @@ fn finish_cache_probe(mut file: std::fs::File, probe: &Path) -> Result<(), Strin
         .map_err(|error| format!("failed to remove Wasmtime cache probe: {error}"))
 }
 
-/// Borrow the process-wide archive engine, initialising it (and its epoch
-/// ticker) on first call.
+/// Borrow the synchronous engine, initialising it (and its epoch ticker) on
+/// first call. It compiles the wasm feature probes.
 pub(crate) fn shared_engine() -> &'static Engine {
     #[cfg(test)]
     initialize_wasm_runtime_for_tests();
-    SHARED_ENGINE.get_or_init(|| new_engine("archive host"))
+    SHARED_ENGINE.get_or_init(|| new_engine("feature probes"))
 }
 
-/// Borrow the async command-model engine, initialising it (and its epoch ticker)
-/// on first use.
+/// Borrow the async engine of the component hosts, initialising it (and its
+/// epoch ticker) on first use.
 pub(crate) fn shared_async_engine() -> &'static Engine {
     #[cfg(test)]
     initialize_wasm_runtime_for_tests();
-    SHARED_ASYNC_ENGINE.get_or_init(|| new_engine("async command host"))
+    SHARED_ASYNC_ENGINE.get_or_init(|| new_engine("component hosts"))
 }
 
 fn new_engine(kind: &str) -> Engine {
-    let engine = Engine::new(&archive_engine_config())
+    let engine = Engine::new(&plugin_engine_config())
         .unwrap_or_else(|error| panic!("wasmtime engine config for {kind} must be valid: {error}"));
     spawn_epoch_ticker(engine.clone());
     engine
 }
 
-/// Build the archive host `Config`.
+/// Build the `Config` of the plugin engines.
 ///
-/// This engine is process-wide and shared by every untrusted plugin module, so
-/// its feature surface is kept to the minimum today's guests actually consume.
+/// An engine is process-wide and shared by every untrusted plugin component, so
+/// its feature surface is kept to the minimum its guests consume.
 /// SIMD / relaxed SIMD are on by default in wasmtime and set explicitly for
 /// intent.
 ///
 /// `wasm_threads` and `wasm_exceptions` are deliberately NOT enabled. No
-/// shipping guest (the archive + subtitle-command artifacts, or the legacy
-/// Extism-compat reactors) uses either, and turning them on process-wide only
-/// adds attack surface: threads bring a `memory.atomic.wait` blocking primitive
+/// shipping guest uses either, and turning them on process-wide only adds
+/// attack surface: threads bring a `memory.atomic.wait` blocking primitive
 /// that epoch interruption cannot preempt (a worker-thread DoS), and exceptions
-/// bring needless Cranelift EH codegen. They are dropped pending a real WP6
-/// consumer. When one lands, re-enable them behind a PER-ARTIFACT declared
+/// bring needless Cranelift EH codegen. They stay off until a guest needs
+/// them. When one lands, re-enable them behind a PER-ARTIFACT declared
 /// feature gate on a purpose-built engine — never by flipping them back on for
 /// this shared, untrusted engine.
-fn archive_engine_config() -> Config {
+fn plugin_engine_config() -> Config {
     let mut config = Config::new();
     config.epoch_interruption(true);
     config.wasm_simd(true);
@@ -309,14 +317,14 @@ pub(crate) fn deadline_ticks(timeout: Duration) -> u64 {
 /// life of the process.
 fn spawn_epoch_ticker(engine: Engine) {
     std::thread::Builder::new()
-        .name("scryer-archive-epoch".to_string())
+        .name("scryer-plugin-epoch".to_string())
         .spawn(move || {
             loop {
                 std::thread::sleep(EPOCH_TICK);
                 engine.increment_epoch();
             }
         })
-        .expect("spawn archive epoch ticker thread");
+        .expect("spawn plugin epoch ticker thread");
 }
 
 #[cfg(test)]
@@ -366,7 +374,7 @@ mod tests {
                 local.get 0 local.get 1 i64.mul_wide_u))",
         )
         .expect("wide arithmetic probe must assemble");
-        let mut config = archive_engine_config();
+        let mut config = plugin_engine_config();
         let engine = Engine::new(&config).expect("plugin engine must build");
         assert!(wasmtime::Module::from_binary(&engine, &wasm).is_err());
 
@@ -381,7 +389,7 @@ mod tests {
         // Proves the pinned, minimized feature surface still yields a valid
         // Engine on the resolved Wasmtime version.
         initialize_wasm_runtime_for_tests();
-        Engine::new(&archive_engine_config()).expect("archive engine config must build");
+        Engine::new(&plugin_engine_config()).expect("plugin engine config must build");
     }
 
     #[test]
@@ -415,7 +423,7 @@ mod tests {
         file.sync_all().unwrap();
         // Deterministically reproduce another process's cache cleanup.
         fs::remove_file(&probe).unwrap();
-        finish_cache_probe(file, &probe).expect("unlinked open probe remains readable");
+        finish_cache_probe(file.into(), &probe).expect("unlinked open probe remains readable");
         assert_eq!(fs::read(&unrelated).unwrap(), b"keep");
         assert_eq!(fs::read_dir(temp.path()).unwrap().count(), 1);
     }
@@ -430,7 +438,7 @@ mod tests {
             .open(&probe)
             .unwrap();
         file.write_all(b"keep").unwrap();
-        let error = finish_cache_probe(file, &probe).unwrap_err();
+        let error = finish_cache_probe(file.into(), &probe).unwrap_err();
         assert!(error.contains("failed to read Wasmtime cache probe"));
         assert_eq!(fs::read(&probe).unwrap(), b"keep");
     }
@@ -441,7 +449,7 @@ mod tests {
         let unrelated = temp.path().join("unrelated");
         fs::write(&unrelated, b"keep").unwrap();
         let file = tempfile::tempfile().unwrap();
-        let error = finish_cache_probe(file, temp.path()).unwrap_err();
+        let error = finish_cache_probe(file.into(), temp.path()).unwrap_err();
         assert!(error.contains("failed to remove Wasmtime cache probe"));
         assert_eq!(fs::read(&unrelated).unwrap(), b"keep");
     }

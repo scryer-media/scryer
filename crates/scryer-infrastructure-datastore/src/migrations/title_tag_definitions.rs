@@ -239,7 +239,7 @@ async fn rewrite_delay_profile_tags_sqlite(
     };
     let id: String = row.try_get("id").map_err(repo_err)?;
     let raw: String = row.try_get("value_json").map_err(repo_err)?;
-    let Some(rewritten) = rewrite_delay_profile_tag_catalog(&raw, normalized_labels) else {
+    let Some(rewritten) = rewrite_delay_profile_tag_catalog(&raw, normalized_labels)? else {
         return Ok(());
     };
     sqlx::query("UPDATE settings_values SET value_json = ?1, updated_at = ?2 WHERE id = ?3")
@@ -278,7 +278,7 @@ async fn rewrite_delay_profile_tags_postgres(
     };
     let id: String = row.try_get("id").map_err(repo_err)?;
     let raw: String = row.try_get("value_json").map_err(repo_err)?;
-    let Some(rewritten) = rewrite_delay_profile_tag_catalog(&raw, normalized_labels) else {
+    let Some(rewritten) = rewrite_delay_profile_tag_catalog(&raw, normalized_labels)? else {
         return Ok(());
     };
     sqlx::query("UPDATE settings_values SET value_json = $1::jsonb, updated_at = $2 WHERE id = $3")
@@ -291,12 +291,18 @@ async fn rewrite_delay_profile_tags_postgres(
     Ok(())
 }
 
+/// The catalog with every tag rewritten to its normalized label, or `None`
+/// when nothing changes. A catalog that is not a JSON array is left alone.
 fn rewrite_delay_profile_tag_catalog(
     raw: &str,
     normalized_labels: &BTreeMap<String, String>,
-) -> Option<String> {
-    let mut catalog = serde_json::from_str::<serde_json::Value>(raw).ok()?;
-    let profiles = catalog.as_array_mut()?;
+) -> AppResult<Option<String>> {
+    let Ok(mut catalog) = scryer_codec::json::from_str::<serde_json::Value>(raw) else {
+        return Ok(None);
+    };
+    let Some(profiles) = catalog.as_array_mut() else {
+        return Ok(None);
+    };
     let mut changed = false;
     for profile in profiles {
         let Some(tags) = profile
@@ -314,14 +320,19 @@ fn rewrite_delay_profile_tag_catalog(
             changed = true;
         }
     }
-    changed.then(|| serde_json::to_string(&catalog).expect("JSON values serialize"))
+    if !changed {
+        return Ok(None);
+    }
+    scryer_codec::json::to_string(&catalog)
+        .map(Some)
+        .map_err(repo_err)
 }
 
 /// A malformed or non-array bag adopts nothing rather than failing the upgrade:
 /// the registry is a gate on future writes, and no shape of stored garbage is
 /// worth refusing to start over.
 fn parse_tag_bag(raw: &str) -> Vec<String> {
-    serde_json::from_str::<serde_json::Value>(raw)
+    scryer_codec::json::from_str::<serde_json::Value>(raw)
         .ok()
         .and_then(|value| {
             value.as_array().map(|entries| {
@@ -335,7 +346,7 @@ fn parse_tag_bag(raw: &str) -> Vec<String> {
 }
 
 fn encode_tag_bag(tags: &[String]) -> String {
-    serde_json::to_string(tags).unwrap_or_else(|_| "[]".to_string())
+    scryer_codec::json::to_string(tags).unwrap_or_else(|_| "[]".to_string())
 }
 
 fn repo_err(error: impl std::fmt::Display) -> AppError {

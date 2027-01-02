@@ -1,3 +1,4 @@
+import { grabDecision } from "@/lib/utils/release-decision-code";
 import { isArchivePasswordFailure } from "@/lib/utils/archive-password-reason";
 import * as React from "react";
 import { Link } from "react-router";
@@ -21,6 +22,13 @@ import {
 } from "@/components/ui/table";
 import { ActionTooltip } from "@/components/ui/tooltip";
 import type { TitleHistoryEvent } from "@/lib/types";
+import { useItemMenu, type ItemMenuRequest } from "@/components/ui/item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
+import { cn } from "@/lib/utils";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
@@ -115,12 +123,17 @@ function historyTypeLabel(
   event: TitleHistoryEvent,
   t: ReturnType<typeof useTranslate>,
 ): string {
-  if (event.scoring?.decisionCode === "upgrade") return t("history.upgrade");
-  if (event.scoring?.decisionCode === "manual_override")
-    return t("scoring.manualOverride");
-  return event.eventType === "file_upgraded"
-    ? t("history.upgrade")
-    : t("history.initial");
+  switch (grabDecision(event.scoring?.decisionCode)) {
+    case "upgrade":
+      return t("history.upgrade");
+    case "manual_override":
+      return t("scoring.manualOverride");
+    case "initial":
+    case null:
+      return event.eventType === "file_upgraded"
+        ? t("history.upgrade")
+        : t("history.initial");
+  }
 }
 
 // What the title column shows. An unlinked grab has no catalog title, so its
@@ -170,7 +183,7 @@ function calendarEpisodeForHistoryEvent(
     libraryId: libraryName ?? "Scryer",
     libraryName,
     titleName: historyEventTitleLabel(event),
-    titleFacet: details.facet?.toLowerCase() ?? "series",
+    titleFacet: details.facet?.toLowerCase() ?? "",
     seasonNumber: null,
     episodeNumber: null,
     episodeTitle: episodeLabel ?? null,
@@ -312,18 +325,28 @@ function historyEpisodesQuery(episodeCount: number): string {
   return `query HistoryEventEpisodes($titleId: ID!, ${variables}) {${selections}\n}`;
 }
 
-function HistoryEpisodes({
+/**
+ * An expanded event's details, then the episodes it is about. One lookup reads
+ * those episodes for both.
+ */
+function HistoryEventDetails({
   event,
-  episodeIds,
-  label,
+  hasDetail,
 }: {
   event: TitleHistoryEvent;
-  episodeIds: string[];
-  label: string;
+  hasDetail: boolean;
 }) {
   const t = useTranslate();
+  const listsEpisodes =
+    (event.eventType === "imported" || event.eventType === "grabbed") &&
+    event.episodeIds.length > 0;
+  const episodeIds = React.useMemo(
+    () => [...new Set(event.episodeIds)],
+    [event.episodeIds],
+  );
+  // A query must select something, also while it is paused for want of ids.
   const query = React.useMemo(
-    () => historyEpisodesQuery(episodeIds.length),
+    () => historyEpisodesQuery(Math.max(1, episodeIds.length)),
     [episodeIds.length],
   );
   const variables = React.useMemo(
@@ -338,11 +361,59 @@ function HistoryEpisodes({
   const [{ data, fetching }] = useQuery<Record<string, HistoryEpisode | null>>({
     query,
     variables,
+    pause: !listsEpisodes,
   });
+  const episodesById = React.useMemo(
+    () =>
+      new Map(
+        episodeIds.flatMap((episodeId, index) => {
+          const episode = data?.[`episode${index}`];
+          return episode ? [[episodeId, episode] as const] : [];
+        }),
+      ),
+    [data, episodeIds],
+  );
+
+  return (
+    <>
+      {hasDetail ? (
+        <HistoryEventDetailContent event={event} episodesById={episodesById} />
+      ) : null}
+      {listsEpisodes ? (
+        <HistoryEpisodes
+          event={event}
+          episodeIds={episodeIds}
+          episodesById={episodesById}
+          fetching={fetching}
+          label={
+            event.eventType === "grabbed"
+              ? t("history.prospectiveEpisodes")
+              : t("history.imported")
+          }
+        />
+      ) : null}
+    </>
+  );
+}
+
+function HistoryEpisodes({
+  event,
+  episodeIds,
+  episodesById,
+  fetching,
+  label,
+}: {
+  event: TitleHistoryEvent;
+  episodeIds: string[];
+  episodesById: ReadonlyMap<string, HistoryEpisode>;
+  fetching: boolean;
+  label: string;
+}) {
+  const t = useTranslate();
   const orderedEpisodes = episodeIds
-    .map((episodeId, index) => ({
+    .map((episodeId) => ({
       episodeId,
-      episode: data?.[`episode${index}`] ?? null,
+      episode: episodesById.get(episodeId) ?? null,
     }))
     .sort((left, right) => compareHistoryEpisodes(left.episode, right.episode));
 
@@ -354,7 +425,7 @@ function HistoryEpisodes({
           const href = historyEpisodeHref(event, episodeId);
           const label = fetching
             ? t("label.loading")
-            : formatHistoryEpisodeLabel(episode, episodeId, t);
+            : formatHistoryEpisodeLabel(episode, t);
           return (
             <HistoryTitleHoverLink
               key={episodeId}
@@ -420,6 +491,8 @@ function canRetryEvent(
   );
 }
 
+const historyEventId = (event: TitleHistoryEvent) => event.id;
+
 export function HistoryEventTable({
   events,
   showTitle = false,
@@ -428,6 +501,7 @@ export function HistoryEventTable({
   emptyMessage,
   onRetry,
   focusEventId,
+  onOpenItemMenu,
 }: {
   events: TitleHistoryEvent[];
   showTitle?: boolean;
@@ -437,9 +511,12 @@ export function HistoryEventTable({
   onRetry?: (importId: string, password?: string) => Promise<void>;
   /** Row a link opened: expanded, marked and scrolled to once it loads. */
   focusEventId?: string | null;
+  /** The screen's menu, when it has one; otherwise the table has its own. */
+  onOpenItemMenu?: (request: ItemMenuRequest) => void;
 }) {
   const t = useTranslate();
   const dateTimeFormat = useUiDateTimeFormat();
+  const itemMenu = useItemMenu();
   const [expandedRows, setExpandedRows] = React.useState<
     Record<string, boolean>
   >({});
@@ -448,9 +525,7 @@ export function HistoryEventTable({
   const [retryingId, setRetryingId] = React.useState<string | null>(null);
   const { request: requestDownloadPassword, dialog: downloadPasswordDialog } =
     useDownloadPasswordRetry();
-  const showActions =
-    Boolean(onRetry) ||
-    events.some((event) => passwordRetryTarget(event) !== null);
+  const showActions = events.some((event) => canRetryEvent(event, onRetry));
   const columnCount =
     1 + // expander
     1 + // event
@@ -529,6 +604,27 @@ export function HistoryEventTable({
     [onRetry, requestDownloadPassword],
   );
 
+  const menuGesture = useRecordMenuGesture({
+    menu: { open: onOpenItemMenu ?? itemMenu.open },
+    records: events,
+    recordId: historyEventId,
+    contents: (event) => ({
+      name: primarySourceLabel(event),
+      entries: canRetryEvent(event, onRetry)
+        ? [
+            {
+              kind: "action",
+              id: "retry",
+              label: t("importHistory.retry"),
+              icon: RotateCcw,
+              disabled: retryingId === event.id,
+              onSelect: () => void handleRetry(event),
+            },
+          ]
+        : [],
+    }),
+  });
+
   if (events.length === 0) {
     return (
       <p className="px-4 py-4 text-sm text-muted-foreground">
@@ -540,6 +636,7 @@ export function HistoryEventTable({
   return (
     <div className="@container/history min-w-0 overflow-hidden">
       <Table
+        {...menuGesture}
         overflow="auto"
         layout="fixed"
         density="dense"
@@ -550,27 +647,27 @@ export function HistoryEventTable({
             <TableHead className="w-10 text-center" />
             <TableHead className="w-36">{t("history.event")}</TableHead>
             {showTitle ? (
-              <TableHead className="w-48">{t("history.titleColumn")}</TableHead>
+              <TableHead className="w-44">{t("history.titleColumn")}</TableHead>
             ) : null}
             <TableHead>
               {t("queue.releaseTitle")} {t("label.name")}
             </TableHead>
-            <TableHead className="w-36 text-center">
+            <TableHead className="w-32 text-center">
               {t("queue.source")}
             </TableHead>
             <TableHead className="w-24 text-center">
               {t("label.type")}
             </TableHead>
             {showActor ? (
-              <TableHead className="w-32 text-center">
+              <TableHead className="w-28 text-center">
                 {t("history.actor")}
               </TableHead>
             ) : null}
-            <TableHead className="w-40 text-center">
+            <TableHead className="w-28 text-center">
               {t("history.date")}
             </TableHead>
             {showActions ? (
-              <TableActionsHead className="w-40">
+              <TableActionsHead className="w-28">
                 {t("history.actions")}
               </TableActionsHead>
             ) : null}
@@ -612,7 +709,11 @@ export function HistoryEventTable({
                       : (event.qualityProfile?.key ?? "")
                   }
                   data-focused={event.id === focusEventId || undefined}
-                  className="data-[focused]:bg-[rgba(var(--scry-accent-rgb),0.12)] @max-[64rem]/history:relative @max-[64rem]/history:grid @max-[64rem]/history:grid-cols-2 @max-[64rem]/history:gap-3 @max-[64rem]/history:p-3 @max-[64rem]/history:[&>td]:min-w-0 @max-[64rem]/history:[&>td]:p-0 @max-[64rem]/history:[&>td]:text-left @max-[64rem]/history:[&>td]:[overflow-wrap:anywhere]"
+                  {...recordMenuItem(event.id)}
+                  className={cn(
+                    RECORD_MENU_CLASS,
+                    "data-[focused]:bg-[rgba(var(--scry-accent-rgb),0.12)] @max-[64rem]/history:relative @max-[64rem]/history:grid @max-[64rem]/history:grid-cols-2 @max-[64rem]/history:gap-3 @max-[64rem]/history:p-3 @max-[64rem]/history:[&>td]:min-w-0 @max-[64rem]/history:[&>td]:p-0 @max-[64rem]/history:[&>td]:text-left @max-[64rem]/history:[&>td]:[overflow-wrap:anywhere]",
+                  )}
                 >
                   <TableCell className="align-middle text-center @max-[64rem]/history:absolute @max-[64rem]/history:right-3 @max-[64rem]/history:top-3">
                     {hasExpandableContent ? (
@@ -738,7 +839,12 @@ export function HistoryEventTable({
                       <span className="mb-1 hidden text-xs @max-[64rem]/history:block">
                         {t("history.actor")}
                       </span>
-                      {actorLabel(event)}
+                      <span
+                        className="block truncate @max-[64rem]/history:whitespace-normal"
+                        title={actorLabel(event)}
+                      >
+                        {actorLabel(event)}
+                      </span>
                     </TableCell>
                   ) : null}
                   <TableCell className="align-middle text-center text-sm text-muted-foreground">
@@ -793,22 +899,10 @@ export function HistoryEventTable({
                       className="bg-card/30 @max-[64rem]/history:block @max-[64rem]/history:p-3"
                     >
                       <div className="min-w-0 space-y-4 rounded-lg border border-border/60 bg-background/40 p-3 sm:p-4">
-                        {detail.hasDetail ? (
-                          <HistoryEventDetailContent event={event} />
-                        ) : null}
-                        {(event.eventType === "imported" ||
-                          event.eventType === "grabbed") &&
-                        event.episodeIds.length > 0 ? (
-                          <HistoryEpisodes
-                            event={event}
-                            episodeIds={[...new Set(event.episodeIds)]}
-                            label={
-                              event.eventType === "grabbed"
-                                ? t("history.prospectiveEpisodes")
-                                : t("history.imported")
-                            }
-                          />
-                        ) : null}
+                        <HistoryEventDetails
+                          event={event}
+                          hasDetail={detail.hasDetail}
+                        />
                         {event.collectionId ? (
                           <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 text-xs">
                             <span className="whitespace-nowrap text-muted-foreground">
@@ -885,6 +979,7 @@ export function HistoryEventTable({
         }}
       />
       {downloadPasswordDialog}
+      {itemMenu.element}
     </div>
   );
 }

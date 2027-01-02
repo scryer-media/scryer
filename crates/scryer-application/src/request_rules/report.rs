@@ -22,12 +22,11 @@ use scryer_rules::request::{
 };
 
 use crate::AppUseCase;
-use crate::helpers::{HashDomain, blake3_identity_hex};
 use crate::request_rules::arbitration::{
-    FALLBACK_ERROR, ReportArbitration, ReportVerdict, ScopedError, ScopedVote, arbitrate_report,
+    ReportArbitration, ReportVerdict, RequestFallback, ScopedError, ScopedVote, arbitrate_report,
 };
-use crate::request_rules::evaluation::recorded_votes;
-use crate::request_rules::facts::fact_reason;
+use crate::request_rules::evaluation::{recorded_votes, request_rule_input_hash};
+use crate::request_rules::facts::RequestHoldReason;
 
 /// Prefix on the `request_id` of a decision trace that explains a bad-file
 /// report rather than a media request.
@@ -105,7 +104,7 @@ pub(crate) fn build_report_input(
         },
         request: None,
         report: Some(report),
-        facts: RequestFactsDoc::all_unknown(fact_reason::NOT_YET_COLLECTED),
+        facts: RequestFactsDoc::all_unknown(RequestHoldReason::NotYetCollected.as_str()),
     }
 }
 
@@ -163,7 +162,7 @@ impl AppUseCase {
             )
             .await
         } else {
-            Observation::unknown(fact_reason::NOT_YET_COLLECTED)
+            Observation::unknown(RequestHoldReason::NotYetCollected.as_str())
         };
         let input = build_report_input(
             evaluation_time,
@@ -171,10 +170,17 @@ impl AppUseCase {
             library,
             report_doc(issue, subject.provenance, reporter_requested_media),
         );
-        let input_hash = blake3_identity_hex(
-            HashDomain::RequestRuleInput,
-            serde_json::to_string(&input).unwrap_or_default(),
-        );
+        let input_hash = match request_rule_input_hash(&input) {
+            Ok(hash) => hash,
+            Err(error) => {
+                tracing::warn!(
+                    media_issue_id = issue.id.as_str(),
+                    error = %error,
+                    "could not encode report rule input; the report waits for review"
+                );
+                return self.record_report_error_fallback(issue).await;
+            }
+        };
 
         let mut evaluator = cache.engine.evaluator();
         let outcome = match evaluator.evaluate_in_scope(&input, |rule_set_id| {
@@ -265,8 +271,10 @@ impl AppUseCase {
             evaluated_at: now,
             effective_outcome: outcome,
             policy_outcome: outcome,
-            fallback_reason: arbitration.fallback_reason.map(str::to_string),
-            votes_json: serde_json::to_string(&recorded_votes(votes, errors))
+            fallback_reason: arbitration
+                .fallback_reason
+                .map(|reason| reason.as_str().to_string()),
+            votes_json: scryer_codec::json::to_string(&recorded_votes(votes, errors))
                 .unwrap_or_else(|_| "[]".to_string()),
             tags: Vec::new(),
             shaping_json: None,
@@ -298,7 +306,7 @@ impl AppUseCase {
     async fn record_report_error_fallback(&self, issue: &MediaIssue) -> ReportRuleEvaluation {
         let arbitration = ReportArbitration {
             verdict: ReportVerdict::Review,
-            fallback_reason: Some(FALLBACK_ERROR),
+            fallback_reason: Some(RequestFallback::Error),
             deciding_rule_set_ids: Vec::new(),
             reasons: Vec::new(),
         };

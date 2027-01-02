@@ -545,6 +545,8 @@ test("acquisition settings built from a query result carry no __typename", () =>
     walkIntensity: "NORMAL" as const,
     longTailBackfillMaxScopesPerCycle: 25,
     longTailReconvergeDays: 30,
+    stalledTorrentRecoveryEnabled: true,
+    stalledTorrentTimeoutHours: 48,
   };
 
   assert.deepEqual(buildAcquisitionSettingsInput(fromQuery), {
@@ -554,6 +556,8 @@ test("acquisition settings built from a query result carry no __typename", () =>
     walkIntensity: "NORMAL",
     longTailBackfillMaxScopesPerCycle: 25,
     longTailReconvergeDays: 30,
+    stalledTorrentRecoveryEnabled: true,
+    stalledTorrentTimeoutHours: 48,
   });
   assert.equal("__typename" in buildAcquisitionSettingsInput(fromQuery), false);
 });

@@ -1,0 +1,167 @@
+{
+  "id": "torznab",
+  "name": "Torznab Indexer",
+  "provider": {
+    "capabilities": {
+      "anidb_search": false,
+      "category_model": {
+        "provider_category_metadata": true,
+        "separate_anime_categories": true,
+        "value_kinds": [
+          "numeric"
+        ]
+      },
+      "deduplicates_aliases": false,
+      "episode_param": "ep",
+      "feed_modes": [
+        "recent",
+        "rss",
+        "automatic_search",
+        "interactive_search"
+      ],
+      "imdb_search": true,
+      "limits": {
+        "api_quota_supported": true,
+        "grab_quota_supported": true,
+        "max_page_size": 100,
+        "max_pages": 30,
+        "page_size": 100,
+        "paged_search": true,
+        "rate_limit_hint_seconds": 2
+      },
+      "protocols": [
+        "torrent"
+      ],
+      "query_param": "q",
+      "raw_nab_search": true,
+      "response_features": {
+        "comments": true,
+        "grabs": true,
+        "guid": true,
+        "info_url": true,
+        "languages": true,
+        "password_hint": true,
+        "protection_hint": true,
+        "raw_provider_metadata": true,
+        "subtitles": true,
+        "votes": true
+      },
+      "rss": true,
+      "search": true,
+      "search_inputs": [
+        "title_query",
+        "id_query",
+        "aggregate_id_query",
+        "season",
+        "episode",
+        "absolute_episode",
+        "category",
+        "limit"
+      ],
+      "season_param": "season",
+      "supported_external_ids": [
+        "imdb_id",
+        "tvdb_id",
+        "tmdb_id",
+        "tvmaze_id",
+        "tvrage_id",
+        "anidb_id"
+      ],
+      "supported_ids": {
+        "anime": [
+          "tvdb_id"
+        ],
+        "movie": [
+          "imdb_id"
+        ],
+        "series": [
+          "tvdb_id"
+        ]
+      },
+      "torrent": {
+        "reports_info_hash": true,
+        "reports_leechers": true,
+        "reports_magnet_uri": true,
+        "reports_peers": true,
+        "reports_seeders": true,
+        "reports_volume_factors": true,
+        "supports_private_tracker_flags": true,
+        "supports_seed_requirements": true
+      },
+      "tvdb_search": true
+    },
+    "config_fields": [
+      {
+        "advanced": false,
+        "field_type": "string",
+        "help_text": "Indexer site URL, for example https://indexer.example",
+        "key": "base_url",
+        "label": "Base URL",
+        "required": true,
+        "role": "connection_url",
+        "value_source": "user"
+      },
+      {
+        "advanced": false,
+        "field_type": "password",
+        "help_text": "Indexer API key",
+        "key": "api_key",
+        "label": "API Key",
+        "required": false,
+        "required_when": {
+          "key": "profile_id",
+          "op": "not_in",
+          "values": [
+            "",
+            "custom"
+          ]
+        },
+        "value_source": "user"
+      },
+      {
+        "advanced": true,
+        "default_value": "/api",
+        "field_type": "string",
+        "help_text": "API endpoint path (e.g. /api, /api/v1/api, /nabapi)",
+        "key": "api_path",
+        "label": "API Path",
+        "required": false,
+        "value_source": "user"
+      },
+      {
+        "advanced": true,
+        "field_type": "string",
+        "help_text": "Extra query parameters appended to every request (e.g. &dl=1&attrs=poster)",
+        "key": "additional_params",
+        "label": "Additional Parameters",
+        "required": false,
+        "value_source": "user"
+      },
+      {
+        "advanced": true,
+        "default_value": "500",
+        "field_type": "number",
+        "help_text": "Minimum delay between upstream request starts; defaults to 2000 ms.",
+        "key": "request_interval_ms",
+        "label": "Request Interval (ms)",
+        "required": false,
+        "value_source": "user"
+      }
+    ],
+    "kind": "indexer",
+    "provider_aliases": [
+      "jackett"
+    ],
+    "provider_type": "torznab",
+    "rate_limit_seconds": 2,
+    "search_semantics_version": 3,
+    "source_kind": "torrent",
+    "strategy_plan": {
+      "max_parallel_strategies": 4,
+      "version": 1
+    }
+  },
+  "sdk_constraint": ">=3.20.0, <4.0.0",
+  "sdk_version": "3.20.0",
+  "version": "3.2.3"
+}

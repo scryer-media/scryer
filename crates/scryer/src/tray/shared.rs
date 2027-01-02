@@ -19,6 +19,8 @@ use std::process::{Child, Command, ExitStatus};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use crate::control::{ListeningWatch, ServerControl, WorkerRestartError};
+use crate::tray_control::LocalWorkerActivity;
 use scryer_application::disk::{
     Access, Disk, EntryKind, Open, Parents, PathReading, Removal, Remove,
 };
@@ -105,6 +107,13 @@ fn server_arguments(profile: &Path, log_file: &Path, port: u16) -> Vec<std::ffi:
     ]
 }
 
+/// The menu item that restarts the server's own transcode worker, and what the
+/// user is asked first while a transcode runs on it.
+pub(crate) const RESTART_WORKER_LABEL: &str = "Restart Transcode Worker";
+pub(crate) const RESTART_WORKER_QUESTION: &str = "Restart the transcode worker?";
+pub(crate) const RESTART_WORKER_WARNING: &str =
+    "A transcode is running. It goes back to the queue and starts over from the beginning.";
+
 /// The origin the app window is allowed to stay inside.
 ///
 /// The wrapper owns the loopback listener and root base path.
@@ -125,7 +134,7 @@ fn restore_processing_active(profile: &Path, owner_is_live_server: impl Fn(u32) 
     let Ok(bytes) = Disk::process().read_blocking(&profile.join("restore-job.json")) else {
         return false;
     };
-    let Ok(record) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+    let Ok(record) = scryer_codec::json::from_slice::<serde_json::Value>(&bytes) else {
         return false;
     };
     let active = matches!(
@@ -274,11 +283,50 @@ fn http_origin(url: &str) -> Option<&str> {
     Some(&url[..scheme.len() + "://".len() + authority_len])
 }
 
-/// Poll until the server answers, or the timeout expires.
-pub(crate) fn wait_for_server(port: u16, timeout: Duration) -> bool {
+/// Whose server the app window opens. Each has a browser profile of its own,
+/// so a server the wrapper did not start never sees the session saved for the
+/// one it did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ServedBy {
+    /// The server this wrapper started.
+    Own,
+    /// A server that was already on the port, or that the wrapper cannot tell
+    /// from one.
+    Other,
+}
+
+/// Tells when the window may open the port, and whose server is there.
+#[derive(Clone)]
+pub(crate) struct ReadyProbe {
+    port: u16,
+    /// The running server this wrapper started, when there is one.
+    own: Option<ListeningWatch>,
+}
+
+impl ReadyProbe {
+    /// Whether the port serves the UI. While a server of the wrapper's own
+    /// runs, the page counts only once that server has said the port is its.
+    pub(crate) fn ready(&self) -> bool {
+        server_ready(self.port) && self.own.as_ref().is_none_or(ListeningWatch::is_listening)
+    }
+
+    pub(crate) fn served_by(&self) -> ServedBy {
+        match self.own {
+            Some(_) => ServedBy::Own,
+            None => ServedBy::Other,
+        }
+    }
+}
+
+/// Poll until the server answers, the timeout expires, or nobody waits.
+pub(crate) fn wait_for_server(
+    probe: &ReadyProbe,
+    timeout: Duration,
+    wanted: impl Fn() -> bool,
+) -> bool {
     let deadline = Instant::now() + timeout;
-    while Instant::now() < deadline {
-        if server_ready(port) {
+    while wanted() && Instant::now() < deadline {
+        if probe.ready() {
             return true;
         }
         thread::sleep(Duration::from_millis(250));
@@ -468,7 +516,7 @@ pub(crate) fn popover_content_from_health(body: &str) -> Option<PopoverContent> 
         total: u64,
     }
 
-    let health: Health = serde_json::from_str(body).ok()?;
+    let health: Health = scryer_codec::json::from_str(body).ok()?;
     match health.status.as_str() {
         "ok" if health.ready => Some(PopoverContent {
             status: Some("Running".to_string()),
@@ -711,6 +759,9 @@ pub(crate) struct ServerSupervisor {
     profile_dir: PathBuf,
     port: u16,
     server: Option<Child>,
+    /// The channel to `server`. `None` when it could not be made; an adopted
+    /// server has none either.
+    control: Option<ServerControl>,
     /// The kill-on-close job every server this wrapper starts is placed in, so
     /// a wrapper that dies without stopping its server (killed from Task
     /// Manager, crashed, or ended by a frozen installer) cannot leave an
@@ -732,6 +783,7 @@ impl ServerSupervisor {
             profile_dir,
             port,
             server: None,
+            control: None,
             #[cfg(windows)]
             job: None,
             log_offset: 0,
@@ -770,6 +822,26 @@ impl ServerSupervisor {
     /// Whether the wrapper started the server that is running.
     pub(crate) fn owns_server(&self) -> bool {
         self.server.is_some()
+    }
+
+    /// What decides, now, when the port may be opened. Another server on the
+    /// port counts only while none of the wrapper's own runs. One whose
+    /// channel could not be made cannot vouch for itself, so it is treated as
+    /// another's.
+    pub(crate) fn ready_probe(&mut self) -> ReadyProbe {
+        // The exit status stays with the child for whoever acts on it.
+        let runs = self
+            .server
+            .as_mut()
+            .is_some_and(|child| matches!(child.try_wait(), Ok(None)));
+        ReadyProbe {
+            port: self.port,
+            own: self
+                .control
+                .as_ref()
+                .filter(|_| runs)
+                .map(ServerControl::listening),
+        }
     }
 
     /// Create the profile the server is about to be pointed at. The server
@@ -832,6 +904,9 @@ impl ServerSupervisor {
             .env("SCRYER_TRAY_SUPERVISED", "1");
         configure_server_console(&mut command, &self.logs_dir())?;
         configure_server_command(&mut command);
+        // A server that cannot be sent commands still runs, and the menu then
+        // offers none.
+        let (control, server_ends) = ServerControl::attach(&mut command).ok().unzip();
         let child = command.spawn().map_err(|error| {
             format!(
                 "failed to start Scryer from {}: {error}",
@@ -840,7 +915,10 @@ impl ServerSupervisor {
         })?;
         #[cfg(windows)]
         self.place_in_job(&child);
+        // Only the server holds its ends from here, so they close with it.
+        drop((command, server_ends));
         self.server = Some(child);
+        self.control = control;
         Ok(())
     }
 
@@ -915,22 +993,45 @@ impl ServerSupervisor {
     }
 
     /// Stop and start again, from a user action.
-    pub(crate) fn restart(&mut self) -> Result<(), String> {
+    pub(crate) fn restart(&mut self) -> Result<ServedBy, String> {
         self.stop()?;
         self.start()?;
         self.wait_until_ready()
     }
 
+    /// Whether the server this wrapper started keeps a transcode worker of its
+    /// own, and whether a job runs on it.
+    pub(crate) fn local_worker_activity(&mut self) -> LocalWorkerActivity {
+        match (self.control.as_mut(), self.server.as_mut()) {
+            (Some(control), Some(server)) => control.local_worker_activity(server),
+            _ => LocalWorkerActivity::Absent,
+        }
+    }
+
+    /// Have the server restart its own transcode worker. What the worker was
+    /// running goes back to the queue and starts over.
+    pub(crate) fn restart_local_worker(&mut self) -> Result<(), WorkerRestartError> {
+        match (self.control.as_mut(), self.server.as_mut()) {
+            (Some(control), Some(server)) => control.restart_local_worker(server),
+            _ => Err(WorkerRestartError::NoServer),
+        }
+    }
+
     /// Wait for the server to answer. An owned server that exits first is
     /// reported with the error it logged: a server that cannot start says why
     /// in its log, and waiting out the timeout would only hide it.
-    pub(crate) fn wait_until_ready(&mut self) -> Result<(), String> {
+    ///
+    /// When the owned server is gone and another Scryer server holds the port,
+    /// that one is opened, as another's.
+    pub(crate) fn wait_until_ready(&mut self) -> Result<ServedBy, String> {
         let deadline = Instant::now() + SERVER_READY_TIMEOUT;
         loop {
-            if server_ready(self.port) {
-                return Ok(());
+            let exited = self.exited_server()?;
+            let probe = self.ready_probe();
+            if probe.ready() {
+                return Ok(probe.served_by());
             }
-            if let Some(status) = self.exited_server()? {
+            if let Some(status) = exited {
                 return Err(self.start_failure(status));
             }
             if readiness_deadline_expired(
@@ -1056,7 +1157,7 @@ const LOG_TAIL_BYTES: u64 = 64 * 1024;
 /// The last error the server logged at or after `offset` in `log_file`.
 fn last_logged_error(log_file: &Path, offset: u64) -> Option<String> {
     let mut file = Disk::process().open_blocking(log_file, Open::read()).ok()?;
-    let len = file.metadata().ok()?.len();
+    let len = file.len().ok()?;
     // A log the server rotated as it opened it starts again at zero.
     let offset = if offset > len { 0 } else { offset };
     file.seek(SeekFrom::Start(
@@ -1082,7 +1183,7 @@ fn logged_error_message(line: &str) -> Option<String> {
 
 /// `{"timestamp":…,"level":"ERROR","target":"scryer","fields":{"message":"…"}}`
 fn json_logged_error_message(line: &str) -> Option<String> {
-    let record: serde_json::Value = serde_json::from_str(line.trim()).ok()?;
+    let record: serde_json::Value = scryer_codec::json::from_str(line.trim()).ok()?;
     if record.get("level")?.as_str()? != "ERROR" {
         return None;
     }
@@ -1238,6 +1339,13 @@ fn configure_server_console(command: &mut Command, logs_dir: &Path) -> Result<()
                 "failed to capture server console at {}: {}",
                 path.display(),
                 error.words()
+            )
+        })?
+        .into_local()
+        .map_err(|error| {
+            format!(
+                "failed to capture server console at {}: {error}",
+                path.display()
             )
         })?;
     command.stderr(output);
@@ -1526,6 +1634,75 @@ mod tests {
         }
     }
 
+    /// Serves Scryer's entry page on a port of its own until the test ends.
+    fn entry_page_server() -> u16 {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { return };
+                let _ = stream.read(&mut [0; 1024]);
+                let _ = stream.write_all(
+                    b"HTTP/1.1 200 OK\r\nContent-Length: 21\r\nConnection: close\r\n\r\n<title>Scryer</title>",
+                );
+            }
+        });
+        port
+    }
+
+    #[test]
+    fn the_wrappers_own_server_is_ready_only_once_it_says_the_port_is_its() {
+        use crate::control::ListeningWatch;
+        let port = entry_page_server();
+        let probe = |own| super::ReadyProbe { port, own };
+        let waiting = probe(Some(ListeningWatch::fixture(false)));
+        assert!(!waiting.ready());
+        assert!(!super::wait_for_server(
+            &waiting,
+            super::SERVER_READY_TIMEOUT,
+            || false
+        ));
+        let own = probe(Some(ListeningWatch::fixture(true)));
+        assert!(own.ready());
+        assert_eq!(own.served_by(), super::ServedBy::Own);
+        // A server that was there already is opened as before, as another's.
+        let other = probe(None);
+        assert!(other.ready());
+        assert_eq!(other.served_by(), super::ServedBy::Other);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn another_server_on_the_port_is_not_taken_for_the_one_just_started() {
+        let started = |script: &str| {
+            let profile = tempfile::tempdir().unwrap();
+            let mut supervisor =
+                super::ServerSupervisor::new(profile.path().to_owned(), entry_page_server());
+            let mut command = std::process::Command::new("/bin/sh");
+            command
+                .args(["-c", script])
+                .stdout(std::process::Stdio::null());
+            let (control, ends) = super::ServerControl::attach(&mut command).unwrap();
+            supervisor.server = Some(command.spawn().unwrap());
+            supervisor.control = Some(control);
+            drop((command, ends));
+            (supervisor, profile)
+        };
+        // It runs, and never says it holds the port.
+        let (mut silent, _profile) = started("read line");
+        let probe = silent.ready_probe();
+        assert_eq!(probe.served_by(), super::ServedBy::Own);
+        assert!(!probe.ready());
+        silent.stop().unwrap();
+        // Once it is gone, what is on the port is another's.
+        assert_eq!(silent.wait_until_ready(), Ok(super::ServedBy::Other));
+
+        let (mut own, _profile) = started("echo '0 listening' >&0; read line");
+        assert_eq!(own.wait_until_ready(), Ok(super::ServedBy::Own));
+        own.stop().unwrap();
+    }
+
     #[cfg(unix)]
     #[test]
     fn background_restore_owner_probe_rejects_processes_that_are_not_the_server() {
@@ -1615,7 +1792,7 @@ mod tests {
             .transition(
                 &attempt.id,
                 scryer_application::RestoreJobPhase::Failed,
-                Some(scryer_application::restore_refusal::RESTORE_DEADLINE_EXCEEDED),
+                Some(scryer_application::restore_refusal::RestoreRefusal::DeadlineExceeded.into()),
             )
             .unwrap();
         supervisor.ensure_restore_idle().unwrap();

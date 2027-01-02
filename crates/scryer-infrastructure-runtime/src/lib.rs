@@ -1,3 +1,6 @@
+// disk-guard: test code may call the filesystem directly; the codec guard
+// exempts test code too.
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
 pub mod assembly;
 pub mod backup_import_normalization;
 pub mod postgres_backup;
@@ -22,7 +25,7 @@ pub(crate) mod media_server_playback {
     pub(crate) use scryer_infrastructure_identity::media_server_playback::*;
 }
 
-/// Provider adapters for media-server watch signals (RFC 137 §7.3, WP-M).
+/// Provider adapters for media-server watch signals.
 pub(crate) mod media_server_signals {
     pub(crate) use scryer_infrastructure_identity::media_server_signals::*;
 }
@@ -115,7 +118,10 @@ pub(crate) use scryer_infrastructure_datastore::{
 };
 pub(crate) use scryer_infrastructure_identity::{
     oauth::store::OAuthStore,
-    users::{store::UserStore, totp_store::TotpStore, webauthn_store::WebauthnStore},
+    users::{
+        oidc_store::OidcStore, store::UserStore, totp_store::TotpStore,
+        webauthn_store::WebauthnStore,
+    },
 };
 #[cfg(feature = "image-processing")]
 pub(crate) use scryer_infrastructure_library::media::images::processor::HttpTitleImageProcessor;
@@ -128,7 +134,7 @@ pub(crate) use scryer_infrastructure_library::media::{
         scan_unmatched_store::LibraryScanUnmatchedStore,
         state_store::{
             BlocklistStore, HousekeepingStore, LibraryProbeStore, PendingReleaseStore,
-            SubtitleDownloadStore, WantedStore,
+            SubtitleDownloadStore, SubtitleWantedStore, WantedStore,
         },
         store::LibraryStore,
         title_merge_store::TitleMergeStore,

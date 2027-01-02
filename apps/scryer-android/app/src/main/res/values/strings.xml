@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Scryer</string>
+
+    <string name="channel_server">Server</string>
+    <string name="notice_starting">Starting</string>
+    <string name="notice_running">Running</string>
+    <string name="notice_stopping">Stopping</string>
+    <string name="notice_restarting">Starting again</string>
+
+    <string name="welcome_title">Set up Scryer</string>
+    <string name="welcome_body">Scryer runs on this device and keeps running in the background. Setup continues in Scryer once it has started.</string>
+    <string name="action_start">Start</string>
+
+    <string name="status_starting">Scryer is starting</string>
+    <string name="status_running">Scryer is running</string>
+    <string name="status_stopping">Scryer is stopping</string>
+    <string name="status_restarting">Scryer is starting again</string>
+    <string name="status_stopped">Scryer is stopped</string>
+    <string name="status_failed">Scryer could not start</string>
+
+    <string name="fault_missing_binary">This build does not include the Scryer server.</string>
+    <string name="fault_certificates">The certificates this device trusts could not be read.</string>
+    <string name="fault_start_failed">The server could not be started.</string>
+    <string name="fault_exited">The server stopped with code %1$d.</string>
+    <string name="fault_gave_up">The server kept stopping with code %1$d, so Scryer stopped trying.</string>
+
+    <string name="row_this_device">On this device</string>
+    <string name="row_network">On your network</string>
+    <string name="row_network_off">This device only</string>
+    <string name="row_version">Version</string>
+    <string name="row_start_on_boot">Start when the device starts</string>
+    <string name="value_on">On</string>
+    <string name="value_off">Off</string>
+
+    <string name="action_open">Open Scryer</string>
+    <string name="action_start_server">Start server</string>
+    <string name="action_stop_server">Stop server</string>
+    <string name="heading_recent_log">Last lines from the server</string>
+
+    <string name="qr_caption">Scan to open Scryer on another device</string>
+
+    <string name="link_no_app">No app on this device opens that link.</string>
+
+    <string name="weaver_link_not_recognised">Weaver does not accept requests from this copy of Scryer.</string>
+
+    <string name="weaver_link_not_started">Start Weaver first, then try again.</string>
+
+    <string name="storage_title">Let Scryer manage your files</string>
+    <string name="storage_body">To keep a library on this device or on a drive plugged into it, Scryer needs access to all files. A library on a network share does not need it.</string>
+    <string name="storage_without">Without it, Scryer can only use its own folder, and Android deletes that folder when Scryer is uninstalled.</string>
+    <string name="storage_no_setting">This device has no setting for this access.</string>
+    <string name="storage_on_title">Scryer can manage your files</string>
+    <string name="storage_on_body">Your library can be in any folder on this device or on a drive plugged into it.</string>
+    <string name="action_allow_storage">Allow access</string>
+    <string name="action_skip_storage">Not now</string>
+    <string name="action_continue">Continue</string>
+    <string name="row_storage">File access</string>
+    <string name="value_storage_all">All files</string>
+    <string name="value_storage_own">Scryer\'s folder only</string>
+</resources>

@@ -6,7 +6,9 @@ import {
   MonitorSmartphone,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useFacets } from "@/lib/facets/use-facets";
 import {
+  SETUP_FOOTER_CLASS,
   SetupBackButton,
   SetupPanel,
   SetupPrimaryButton,
@@ -79,6 +81,7 @@ export function SetupPersonaView({
   onSkip,
   saving,
 }: SetupPersonaViewProps) {
+  const { isVisible } = useFacets();
   return (
     <SetupPanel id="setup-persona-view" className="flex flex-col gap-6">
       <SetupStepHeader
@@ -88,7 +91,7 @@ export function SetupPersonaView({
       />
 
       {/* Persona reference */}
-      <div className="grid grid-cols-2 gap-x-6 gap-y-1 rounded-lg border border-border bg-muted/30 px-4 py-3 text-xs text-muted-foreground">
+      <div className="grid grid-cols-1 gap-x-6 gap-y-1 rounded-lg border border-border bg-muted/30 px-4 py-3 text-xs text-muted-foreground sm:grid-cols-2">
         {PERSONAS.map(({ id, icon: Icon, labelKey, descKey }) => (
           <div key={id} className="flex items-start gap-1.5 py-0.5">
             <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -102,71 +105,73 @@ export function SetupPersonaView({
 
       {/* Per-facet selection */}
       <div className="space-y-3">
-        {FACETS.map(({ id: facet, labelKey }) => {
-          const prefs = facetPrefs[facet];
-          return (
-            <div key={facet} className="rounded-lg border border-border p-4">
-              <h3 className="mb-3 text-sm font-medium">{t(labelKey)}</h3>
-              <div className="flex flex-wrap items-start gap-4">
-                {/* Quality target */}
-                <div>
-                  <span className="mb-1.5 block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                    {t("setup.qualityTarget")}
-                  </span>
-                  <div className="flex gap-1">
-                    {QUALITY_TARGETS.map((q) => (
-                      <button
-                        id={`setup-persona-${selectorToken(facet)}-quality-${q}`}
-                        key={q}
-                        type="button"
-                        onClick={() =>
-                          onFacetPrefsChange(facet, { ...prefs, quality: q })
-                        }
-                        className={`rounded-md border px-3 py-1.5 text-sm font-medium transition-colors ${
-                          prefs.quality === q
-                            ? "border-primary bg-primary text-primary-foreground"
-                            : "border-border bg-background text-foreground hover:bg-muted"
-                        }`}
-                      >
-                        {formatQualityTarget(q)}
-                      </button>
-                    ))}
+        {FACETS.filter(({ id }) => isVisible(id)).map(
+          ({ id: facet, labelKey }) => {
+            const prefs = facetPrefs[facet];
+            return (
+              <div key={facet} className="rounded-lg border border-border p-4">
+                <h3 className="mb-3 text-sm font-medium">{t(labelKey)}</h3>
+                <div className="flex flex-wrap items-start gap-4">
+                  {/* Quality target */}
+                  <div>
+                    <span className="mb-1.5 block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                      {t("setup.qualityTarget")}
+                    </span>
+                    <div className="flex gap-1 max-sm:gap-2">
+                      {QUALITY_TARGETS.map((q) => (
+                        <button
+                          id={`setup-persona-${selectorToken(facet)}-quality-${q}`}
+                          key={q}
+                          type="button"
+                          onClick={() =>
+                            onFacetPrefsChange(facet, { ...prefs, quality: q })
+                          }
+                          className={`touch-target rounded-md border px-3 py-1.5 max-sm:py-2 text-sm font-medium transition-colors ${
+                            prefs.quality === q
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-border bg-background text-foreground hover:bg-muted"
+                          }`}
+                        >
+                          {formatQualityTarget(q)}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
 
-                {/* Persona */}
-                <div className="flex-1">
-                  <span className="mb-1.5 block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                    {t("setup.scoringFocus")}
-                  </span>
-                  <div className="flex flex-wrap gap-1">
-                    {PERSONAS.map(({ id: persona, icon: Icon, labelKey }) => (
-                      <button
-                        id={`setup-persona-${selectorToken(facet)}-persona-${selectorToken(persona)}`}
-                        key={persona}
-                        type="button"
-                        onClick={() =>
-                          onFacetPrefsChange(facet, { ...prefs, persona })
-                        }
-                        className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium transition-colors ${
-                          prefs.persona === persona
-                            ? "border-primary bg-primary text-primary-foreground"
-                            : "border-border bg-background text-foreground hover:bg-muted"
-                        }`}
-                      >
-                        <Icon className="h-3.5 w-3.5" />
-                        {t(labelKey)}
-                      </button>
-                    ))}
+                  {/* Persona */}
+                  <div className="flex-1">
+                    <span className="mb-1.5 block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                      {t("setup.scoringFocus")}
+                    </span>
+                    <div className="flex flex-wrap gap-1 max-sm:gap-2">
+                      {PERSONAS.map(({ id: persona, icon: Icon, labelKey }) => (
+                        <button
+                          id={`setup-persona-${selectorToken(facet)}-persona-${selectorToken(persona)}`}
+                          key={persona}
+                          type="button"
+                          onClick={() =>
+                            onFacetPrefsChange(facet, { ...prefs, persona })
+                          }
+                          className={`touch-target inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 max-sm:py-2 text-sm font-medium transition-colors ${
+                            prefs.persona === persona
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-border bg-background text-foreground hover:bg-muted"
+                          }`}
+                        >
+                          <Icon className="h-3.5 w-3.5" />
+                          {t(labelKey)}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          },
+        )}
       </div>
 
-      <div className="flex items-center justify-between pt-2">
+      <div className={`${SETUP_FOOTER_CLASS} pt-2`}>
         <SetupBackButton id="setup-persona-back" onClick={onBack}>
           {t("setup.back")}
         </SetupBackButton>

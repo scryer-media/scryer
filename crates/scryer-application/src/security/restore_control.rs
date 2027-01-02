@@ -18,29 +18,25 @@ use tokio_util::sync::CancellationToken;
 pub const RESTORE_WORK_BUDGET: Duration = Duration::from_hours(1);
 
 pub mod refusal {
-    /// The restore exhausted its total work budget.
-    pub const RESTORE_DEADLINE_EXCEEDED: &str = "RESTORE_DEADLINE_EXCEEDED";
-    /// Restore owns the application until its worker and recovery finish.
-    pub const RESTORE_MAINTENANCE_ACTIVE: &str = "RESTORE_MAINTENANCE_ACTIVE";
-    /// The previous process stopped before the restart handoff was committed.
-    pub const RESTORE_INTERRUPTED: &str = "RESTORE_INTERRUPTED";
-    /// The requested restore attempt does not exist.
-    pub const RESTORE_ATTEMPT_NOT_FOUND: &str = "RESTORE_ATTEMPT_NOT_FOUND";
-    /// Rollback or promotion could not be confirmed safe for another attempt.
-    pub const RESTORE_RECOVERY_REQUIRED: &str = "RESTORE_RECOVERY_REQUIRED";
-    /// Restore control cannot be mixed with ordinary or ambiguous operations.
-    pub const RESTORE_OPERATION_INVALID: &str = "RESTORE_OPERATION_INVALID";
-    /// The prepared restore could not launch its restart handoff.
-    pub const RESTORE_RESTART_FAILED: &str = "RESTORE_RESTART_FAILED";
-    pub const ALL: &[&str] = &[
-        RESTORE_DEADLINE_EXCEEDED,
-        RESTORE_MAINTENANCE_ACTIVE,
-        RESTORE_INTERRUPTED,
-        RESTORE_ATTEMPT_NOT_FOUND,
-        RESTORE_RECOVERY_REQUIRED,
-        RESTORE_OPERATION_INVALID,
-        RESTORE_RESTART_FAILED,
-    ];
+    crate::reason_codes! {
+        /// Why a restore is refused or stopped.
+        pub enum RestoreRefusal {
+            /// The restore exhausted its total work budget.
+            DeadlineExceeded => "RESTORE_DEADLINE_EXCEEDED",
+            /// Restore owns the application until its worker and recovery finish.
+            MaintenanceActive => "RESTORE_MAINTENANCE_ACTIVE",
+            /// The previous process stopped before the restart handoff was committed.
+            Interrupted => "RESTORE_INTERRUPTED",
+            /// The requested restore attempt does not exist.
+            AttemptNotFound => "RESTORE_ATTEMPT_NOT_FOUND",
+            /// Rollback or promotion could not be confirmed safe for another attempt.
+            RecoveryRequired => "RESTORE_RECOVERY_REQUIRED",
+            /// Restore control cannot be mixed with ordinary or ambiguous operations.
+            OperationInvalid => "RESTORE_OPERATION_INVALID",
+            /// The prepared restore could not launch its restart handoff.
+            RestartFailed => "RESTORE_RESTART_FAILED",
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -144,7 +140,7 @@ impl RestoreDeadline {
     }
     pub fn expired_error() -> AppError {
         AppError::validation_refused(
-            refusal::RESTORE_DEADLINE_EXCEEDED,
+            refusal::RestoreRefusal::DeadlineExceeded,
             "Restore exceeded its one-hour work budget; waiting for safe rollback and cleanup",
         )
     }
@@ -221,7 +217,7 @@ impl<R: Read> Read for RestoreReader<R> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod tests {
     use super::*;
     #[tokio::test(start_paused = true)]
@@ -253,16 +249,18 @@ mod tests {
         tokio::time::advance(Duration::from_secs(3_290)).await;
         assert_eq!(
             deadline.check().unwrap_err().validation_reason(),
-            Some(refusal::RESTORE_DEADLINE_EXCEEDED)
+            Some(refusal::RestoreRefusal::DeadlineExceeded.code())
         );
     }
     #[test]
     fn background_restore_reasons_are_distinct_and_prefixed() {
-        let unique: std::collections::HashSet<_> = refusal::ALL.iter().collect();
-        assert_eq!(unique.len(), refusal::ALL.len());
+        let unique: std::collections::HashSet<_> = refusal::RestoreRefusal::CODES.iter().collect();
+        assert_eq!(unique.len(), refusal::RestoreRefusal::CODES.len());
         assert!(
-            refusal::ALL.iter().all(|r| r.starts_with("RESTORE_")
-                && r.bytes().all(|c| c.is_ascii_uppercase() || c == b'_'))
+            refusal::RestoreRefusal::CODES
+                .iter()
+                .all(|r| r.starts_with("RESTORE_")
+                    && r.bytes().all(|c| c.is_ascii_uppercase() || c == b'_'))
         );
     }
 

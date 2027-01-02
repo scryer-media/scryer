@@ -46,6 +46,38 @@ export type PermissionUser = {
   libraryPermissions: LibraryPermissionGrant[];
 };
 
+/** The library permissions a request-only user may hold. */
+const REQUESTER_LIBRARY_PERMISSIONS: ReadonlySet<LibraryPermission> = new Set([
+  LIBRARY_PERMISSIONS.request,
+  LIBRARY_PERMISSIONS.autoApproveRequests,
+]);
+
+/**
+ * Whether this user can request media and do nothing else: no app permission,
+ * a request grant (with or without auto-approval) on at least one library, and
+ * no other permission on any library.
+ *
+ * These users get the discovery-first interface. This chooses a presentation
+ * only. It grants and removes no access; every other permission check still
+ * applies on its own.
+ */
+export function isRequestOnlyUser(
+  user: PermissionUser | null | undefined,
+): boolean {
+  if (!user || user.appPermissions.length > 0) {
+    return false;
+  }
+  const permissions = user.libraryPermissions.flatMap(
+    (grant) => grant.permissions,
+  );
+  return (
+    permissions.length > 0 &&
+    permissions.every((permission) =>
+      REQUESTER_LIBRARY_PERMISSIONS.has(permission),
+    )
+  );
+}
+
 type RawLibraryPermissionGrant = {
   libraryId?: unknown;
   permissions?: readonly unknown[] | null;
@@ -293,6 +325,24 @@ export function hasAnyLibraryPermission(
 }
 
 /**
+ * Mirror the server's rule for reading the quality profiles: whoever sets them
+ * up, picks one for a title, library or list, or asks for one with a request.
+ */
+export function canViewQualityProfiles(
+  user: PermissionUser | null | undefined,
+): boolean {
+  return (
+    hasAnyAppPermission(user, [
+      APP_PERMISSIONS.manageCatalogSettings,
+      APP_PERMISSIONS.manageLists,
+    ]) ||
+    hasAnyLibraryPermission(user, LIBRARY_PERMISSIONS.manageTitles) ||
+    hasAnyLibraryPermission(user, LIBRARY_PERMISSIONS.manageLibrary) ||
+    hasAnyLibraryPermission(user, LIBRARY_PERMISSIONS.request)
+  );
+}
+
+/**
  * A facet's catalog settings pages (general, quality, renaming, routing): the
  * server saves them only for Manage Catalog Settings, so System Settings
  * alone does not open them.
@@ -357,10 +407,11 @@ export function normalizeLibraryPermissionsForStorage(
   return Array.from(next);
 }
 
+/** The explicit grant that already includes `permission`, or null. */
 export function libraryPermissionShadowSource(
   explicitValues: string[],
   permission: string,
-): string | null {
+): LibraryPermission | null {
   const explicit = new Set(explicitValues);
   if (
     (permission === LIBRARY_PERMISSIONS.view ||
@@ -369,13 +420,13 @@ export function libraryPermissionShadowSource(
       permission === LIBRARY_PERMISSIONS.manageSubtitles) &&
     explicit.has(LIBRARY_PERMISSIONS.manageTitles)
   ) {
-    return "Manage Titles";
+    return LIBRARY_PERMISSIONS.manageTitles;
   }
   if (
     permission === LIBRARY_PERMISSIONS.request &&
     explicit.has(LIBRARY_PERMISSIONS.autoApproveRequests)
   ) {
-    return "Auto-Approve Requests";
+    return LIBRARY_PERMISSIONS.autoApproveRequests;
   }
   return null;
 }

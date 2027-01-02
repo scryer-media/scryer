@@ -16,7 +16,7 @@ use scryer_plugin_sdk::{
 };
 
 use super::plugin::ListPluginProvider;
-use super::refusal::{self, refused};
+use super::refusal::{ListReason, refused};
 use crate::{AppError, AppResult, AppUseCase};
 
 /// The sensitive system setting that holds each provider's values, scoped by
@@ -219,7 +219,7 @@ pub(crate) fn merge_provider_settings(
     for (key, value) in changes {
         if !fields.iter().any(|field| &field.key == key) {
             return Err(refused(
-                refusal::PROVIDER_SETTING_UNKNOWN,
+                ListReason::ProviderSettingUnknown,
                 format!("'{key}' is not a server-wide setting of this list provider"),
             ));
         }
@@ -364,13 +364,13 @@ impl AppUseCase {
         let descriptor = list_descriptor_for(self.services.lists.plugins.as_ref(), provider)
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::lists::PROVIDER_NOT_FOUND,
+                    ListReason::ProviderNotFound,
                     format!("list provider '{provider}'"),
                 )
             })?;
         let provider_type = provider_type_of(&descriptor).ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::lists::PROVIDER_NOT_FOUND,
+                ListReason::ProviderNotFound,
                 format!("list provider '{provider}'"),
             )
         })?;
@@ -394,6 +394,6 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "3"))]
 #[path = "provider_settings_tests.rs"]
 mod tests;

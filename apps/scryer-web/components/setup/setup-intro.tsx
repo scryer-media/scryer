@@ -18,6 +18,7 @@ import {
   initialSetupIntroPhase,
   setupIntroPhaseForTarget,
 } from "@/lib/utils/setup-intro-phase";
+import { resumesTvSetup } from "@/lib/utils/tv-setup";
 
 const LOGO_SRC = publicAssetUrl("scryer-logo.svg");
 
@@ -132,7 +133,11 @@ export function SetupIntroLoading() {
 
 /** Whether this page load animates the shared welcome. */
 function setupIntroFlies() {
-  return setupWelcomes() && !prefersReducedMotion();
+  return (
+    setupWelcomes() &&
+    !prefersReducedMotion() &&
+    !resumesTvSetup(window.location.search)
+  );
 }
 
 /**

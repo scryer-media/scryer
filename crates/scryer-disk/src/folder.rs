@@ -79,9 +79,13 @@ impl ApprovedFolder {
 impl Disk {
     /// Approves `folder`, which must exist and be a directory, for a
     /// placement: where its path resolves to, and how it reads through any
-    /// links. Probes: one resolve and one stat.
+    /// links. Probes: one resolve and one stat; on a network share, which
+    /// follows no link, the stat alone, as the path is its own place.
     pub fn approve_folder_blocking(&self, folder: &Path) -> Result<ApprovedFolder, DiskError> {
-        let resolved = self.canonicalize_blocking(folder)?;
+        let resolved = match self.is_on_network_share(folder) {
+            true => folder.to_path_buf(),
+            false => self.canonicalize_blocking(folder)?,
+        };
         let read = self.folder_read(folder)?;
         Ok(ApprovedFolder {
             path: folder.to_path_buf(),
@@ -109,7 +113,7 @@ impl Disk {
 
     fn folder_read(&self, folder: &Path) -> Result<Mark, DiskError> {
         let stat = self
-            .call("stat", || self.inner.backend.stat(folder))
+            .call("stat", || self.backend(folder).stat(folder))
             .map_err(|error| DiskError::new(DiskVerb::Read, folder, error))?;
         let read = Mark::of_stat(&stat);
         if read.kind() != Some(EntryKind::Directory) {

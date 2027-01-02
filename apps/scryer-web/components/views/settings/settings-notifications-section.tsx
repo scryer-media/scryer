@@ -9,6 +9,13 @@ import { LocalRemotePathMappingsField } from "@/components/common/local-remote-p
 import type { LocalPathStyle } from "@/lib/utils/local-path-style";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
+import { useItemMenu, type ItemMenuEntry } from "@/components/ui/item-menu";
+import { joinMenuGroups } from "@/components/views/series-overview/series-item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import { Panel } from "@/components/common/panel";
 import { Checkbox, CheckboxField } from "@/components/ui/checkbox";
 import { Input, signedIntegerInputProps } from "@/components/ui/input";
@@ -57,6 +64,7 @@ import type { BoxedActionButtonTone } from "@/lib/utils/action-button-styles";
 import { buildOverviewDetailPath } from "@/lib/utils/routing";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { useFacets } from "@/lib/facets/use-facets";
+import { parseNotificationFacetScope } from "@/lib/utils/notification-facet-scope";
 
 type SettingsNotificationsSectionProps = {
   channels: NotificationChannel[];
@@ -143,36 +151,17 @@ function notificationScopeLabel(scope: string, t: Translate) {
   return translated === key ? humanizeSnakeCase(scope) : translated;
 }
 
-function isFacetScopeValue(value: string): value is Facet {
-  return FACET_SCOPE_OPTIONS.includes(value as Facet);
-}
-
-function parseFacetScopeIds(scopeId: string | null | undefined): Facet[] {
-  if (!scopeId) return [];
-
-  const selected = new Set<Facet>();
-  for (const token of scopeId.split(",")) {
-    const normalized = token.trim().toLowerCase();
-    if (isFacetScopeValue(normalized)) {
-      selected.add(normalized);
-    }
-  }
-
-  return FACET_SCOPE_OPTIONS.filter((facet) => selected.has(facet));
-}
-
 function formatResolvedTitleLabel(title: TitleRecord): string {
   return title.year ? `${title.name} (${title.year})` : title.name;
 }
 
-function titleOverviewHref(title: TitleRecord): string {
+/** Null for a title whose facet has no page in this build. */
+function titleOverviewHref(title: TitleRecord): string | null {
+  const view = viewFromFacet(title.facet);
+  if (!view) return null;
   const titleSlug = title.slug?.trim() || null;
   const librarySlug = title.librarySlug?.trim() || null;
-  const basePath = buildOverviewDetailPath(
-    viewFromFacet(title.facet),
-    librarySlug,
-    titleSlug,
-  );
+  const basePath = buildOverviewDetailPath(view, librarySlug, titleSlug);
   if (titleSlug && librarySlug) {
     return basePath;
   }
@@ -198,7 +187,7 @@ function notificationScopeIdLabel(
     return scopeId;
   }
 
-  const facets = parseFacetScopeIds(scopeId);
+  const facets = parseNotificationFacetScope(scopeId);
   if (facets.length === 0) {
     return scopeId;
   }
@@ -217,9 +206,13 @@ function DynamicConfigField({
   onChange: (key: string, value: string) => void;
   localPathStyle: LocalPathStyle | undefined;
 }) {
+  const t = useTranslate();
   const fieldId = selectorId("settings-notification-field", field.key);
   const help = field.helpText ? (
-    <InfoHelp text={field.helpText} ariaLabel={`About ${field.label}`} />
+    <InfoHelp
+      text={field.helpText}
+      ariaLabel={t("providerConfig.about", { label: field.label })}
+    />
   ) : null;
   const requiredMarker = field.required ? (
     <span aria-hidden="true" className="text-destructive">
@@ -383,6 +376,8 @@ function notificationTargetName(
     )?.name ?? targetId
   );
 }
+
+const subscriptionId = (sub: NotificationSubscriptionRow) => sub.id;
 
 export function SettingsNotificationsSection({
   channels,
@@ -564,6 +559,128 @@ export function SettingsNotificationsSection({
     [setSubscriptionDraft],
   );
 
+  const channelsById = React.useMemo(
+    () => new Map(channels.map((channel) => [channel.id, channel])),
+    [channels],
+  );
+  // A media server target is managed on its own page, so it has no channel.
+  const targetChannel = (target: NotificationTarget) =>
+    target.targetKind === "plugin_channel"
+      ? (channelsById.get(target.id) ?? null)
+      : null;
+  const targetProvider = (target: NotificationTarget) =>
+    providerByType.get(target.providerType.trim().toLowerCase());
+  const subscriptionEventsLabel = (sub: NotificationSubscriptionRow) =>
+    orderedSubscriptionEventTypes(sub.eventTypes)
+      .map((eventType) => notificationEventLabel(eventType, t))
+      .join(", ");
+
+  const itemMenu = useItemMenu();
+  const targetMenuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: notificationTargets,
+    recordId: notificationTargetValue,
+    contents: (target) => {
+      const channel = targetChannel(target);
+      const provider = targetProvider(target);
+      const actions: ItemMenuEntry[] = [
+        {
+          kind: "action",
+          id: "create-subscription",
+          label: t("settings.notificationSubscriptionCreate"),
+          icon: Plus,
+          disabled: !target.isEnabled || !provider,
+          onSelect: () => startCreateSubscription(target),
+        },
+      ];
+      if (!channel) return { name: target.name, entries: actions };
+      const mutating = mutatingChannelId === channel.id;
+      if (provider?.supportsTest) {
+        actions.push({
+          kind: "action",
+          id: "test",
+          label: t("settings.notificationTest"),
+          icon: Send,
+          disabled: testingChannelId === channel.id,
+          onSelect: () => void testChannel(channel),
+        });
+      }
+      actions.push(
+        {
+          kind: "action",
+          id: channel.isEnabled ? "disable" : "enable",
+          label: t(channel.isEnabled ? "label.disable" : "label.enable"),
+          icon: channel.isEnabled ? Power : PowerOff,
+          disabled: mutating,
+          onSelect: () => void toggleChannelEnabled(channel),
+        },
+        {
+          kind: "action",
+          id: "edit",
+          label: t("label.edit"),
+          icon: Edit,
+          onSelect: () => editChannel(channel),
+        },
+      );
+      return {
+        name: target.name,
+        entries: joinMenuGroups([
+          actions,
+          [
+            {
+              kind: "action",
+              id: "delete",
+              label: t("label.delete"),
+              icon: Trash2,
+              tone: "danger",
+              disabled: mutating,
+              onSelect: () => void deleteChannel(channel),
+            },
+          ],
+        ]),
+      };
+    },
+  });
+  const subscriptionMenuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: subscriptions,
+    recordId: subscriptionId,
+    contents: (sub) => {
+      const mutating = mutatingSubscriptionId === sub.id;
+      return {
+        // A subscription has no name of its own: its events are what it is.
+        name: subscriptionEventsLabel(sub),
+        entries: [
+          {
+            kind: "action",
+            id: sub.isEnabled ? "disable" : "enable",
+            label: t(sub.isEnabled ? "label.disable" : "label.enable"),
+            icon: sub.isEnabled ? Power : PowerOff,
+            disabled: mutating,
+            onSelect: () => void toggleSubscriptionEnabled(sub),
+          },
+          {
+            kind: "action",
+            id: "edit",
+            label: t("label.edit"),
+            icon: Edit,
+            onSelect: () => editSubscription(sub),
+          },
+          { kind: "separator" },
+          {
+            kind: "action",
+            id: "delete",
+            label: t("label.delete"),
+            icon: Trash2,
+            tone: "danger",
+            disabled: mutating,
+            onSelect: () => void deleteSubscription(sub),
+          },
+        ],
+      };
+    },
+  });
+
   return (
     <div id="settings-notifications-section" className="space-y-6 text-sm">
       {/* ── Channels ──────────────────────────────────── */}
@@ -589,7 +706,11 @@ export function SettingsNotificationsSection({
         flush
       >
         <div className="overflow-x-auto">
-          <Table id="settings-notification-channels-table">
+          <Table
+            stacked
+            id="settings-notification-channels-table"
+            {...targetMenuGesture}
+          >
             <TableHeader>
               <TableRow>
                 <TableHead>{t("label.name")}</TableHead>
@@ -604,13 +725,8 @@ export function SettingsNotificationsSection({
             </TableHeader>
             <TableBody>
               {notificationTargets.map((target) => {
-                const channel =
-                  target.targetKind === "plugin_channel"
-                    ? (channels.find((item) => item.id === target.id) ?? null)
-                    : null;
-                const provider = providerByType.get(
-                  target.providerType.trim().toLowerCase(),
-                );
+                const channel = targetChannel(target);
+                const provider = targetProvider(target);
                 const providerLabel =
                   provider?.name ?? humanizeSnakeCase(target.providerType);
                 const targetLabel =
@@ -625,6 +741,8 @@ export function SettingsNotificationsSection({
                       "settings-notification-channel-row",
                       target.name,
                     )}
+                    {...recordMenuItem(notificationTargetValue(target))}
+                    className={RECORD_MENU_CLASS}
                   >
                     <TableCell>
                       <div className="flex flex-wrap items-center gap-2">
@@ -651,7 +769,9 @@ export function SettingsNotificationsSection({
                         </div>
                       ) : null}
                     </TableCell>
-                    <TableCell>
+                    <TableCell
+                      data-label={t("settings.notificationProviderType")}
+                    >
                       <PluginVisualLabel
                         providerType={target.providerType}
                         pluginType={
@@ -662,7 +782,10 @@ export function SettingsNotificationsSection({
                         label={providerLabel}
                       />
                     </TableCell>
-                    <TableCell className="text-center">
+                    <TableCell
+                      data-label={t("label.enabled")}
+                      className="text-center"
+                    >
                       {channel?.blockedReason ? (
                         // Still switched on, still configured, not running: a
                         // checkmark here would claim the opposite.
@@ -812,7 +935,7 @@ export function SettingsNotificationsSection({
                 className="space-y-3"
                 onSubmit={submitChannel}
               >
-                <div className="grid gap-3 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   <label>
                     <Label
                       className="mb-2 block"
@@ -894,7 +1017,7 @@ export function SettingsNotificationsSection({
 
                 {selectedProviderFields.length > 0 ? (
                   <div className="space-y-3">
-                    <div className="grid gap-3 md:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                       {selectedProviderFields
                         .filter((f) => f.fieldType !== "BOOL")
                         .map((field) => (
@@ -949,7 +1072,7 @@ export function SettingsNotificationsSection({
                   <span className="text-sm">{t("label.enabled")}</span>
                 </label>
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button
                     id="settings-notification-channel-save"
                     type="submit"
@@ -999,7 +1122,11 @@ export function SettingsNotificationsSection({
         flush
       >
         <div className="overflow-x-auto">
-          <Table id="settings-notification-subscriptions-table">
+          <Table
+            stacked
+            id="settings-notification-subscriptions-table"
+            {...subscriptionMenuGesture}
+          >
             <TableHeader>
               <TableRow>
                 <TableHead>{t("settings.notificationEventType")}</TableHead>
@@ -1040,6 +1167,8 @@ export function SettingsNotificationsSection({
                   ).join(",")}
                   data-notification-scope={sub.scope}
                   data-notification-scope-id={sub.scopeId ?? ""}
+                  {...recordMenuItem(sub.id)}
+                  className={RECORD_MENU_CLASS}
                 >
                   <TableCell>
                     <div className="space-y-1">
@@ -1052,14 +1181,14 @@ export function SettingsNotificationsSection({
                       )}
                     </div>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label={t("settings.notificationChannel")}>
                     {notificationTargetName(
                       notificationTargets,
                       sub.targetKind,
                       sub.targetId,
                     )}
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label={t("settings.notificationScope")}>
                     {(() => {
                       const scopeIdLabel = notificationScopeIdLabel(
                         sub.scope,
@@ -1078,18 +1207,21 @@ export function SettingsNotificationsSection({
                       }
 
                       const title = subscriptionTitlesById[sub.scopeId];
+                      const titleHref = title ? titleOverviewHref(title) : null;
 
                       return (
                         <>
                           {notificationScopeLabel(sub.scope, t)}
                           {" ("}
-                          {title ? (
+                          {title && titleHref ? (
                             <Link
-                              to={titleOverviewHref(title)}
+                              to={titleHref}
                               className="underline-offset-4 hover:text-foreground hover:underline"
                             >
                               {formatResolvedTitleLabel(title)}
                             </Link>
+                          ) : title ? (
+                            formatResolvedTitleLabel(title)
                           ) : (
                             (scopeIdLabel ?? t("label.unknown"))
                           )}
@@ -1098,16 +1230,13 @@ export function SettingsNotificationsSection({
                       );
                     })()}
                   </TableCell>
-                  <TableCell className="text-center">
+                  <TableCell
+                    data-label={t("label.enabled")}
+                    className="text-center"
+                  >
                     <RenderBooleanIcon
                       value={sub.isEnabled}
-                      label={`${t("label.enabled")}: ${orderedSubscriptionEventTypes(
-                        sub.eventTypes,
-                      )
-                        .map((eventType) =>
-                          notificationEventLabel(eventType, t),
-                        )
-                        .join(", ")}`}
+                      label={`${t("label.enabled")}: ${subscriptionEventsLabel(sub)}`}
                     />
                   </TableCell>
                   <TableCell className="text-right">
@@ -1194,7 +1323,7 @@ export function SettingsNotificationsSection({
                 className="space-y-3"
                 onSubmit={submitSubscription}
               >
-                <div className="grid gap-3 md:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                   <label>
                     <Label className="mb-2 block">
                       {t("settings.notificationEventType")}
@@ -1381,7 +1510,7 @@ export function SettingsNotificationsSection({
                   <span className="text-sm">{t("label.enabled")}</span>
                 </label>
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button
                     id="settings-notification-subscription-save"
                     type="submit"
@@ -1410,6 +1539,7 @@ export function SettingsNotificationsSection({
           </Panel>
         </>
       ) : null}
+      {itemMenu.element}
     </div>
   );
 }

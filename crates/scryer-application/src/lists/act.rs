@@ -14,7 +14,7 @@ use scryer_domain::{
 
 use super::fetch::ListFailure;
 use super::resolve::ResolvedItem;
-use crate::{AppError, AppResult};
+use crate::{AdultTitles, AppError, AppResult};
 
 /// A title the add action settled on.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -31,6 +31,9 @@ pub trait ListActions: Send + Sync {
     async fn owner_is_enabled(&self, _subscription: &ListSubscription) -> AppResult<bool> {
         Ok(true)
     }
+    /// Whether the subscription's owner is shown adult titles, which is the only
+    /// way a sync may add or request one. An owner who no longer exists is not.
+    async fn owner_adult_titles(&self, subscription: &ListSubscription) -> AppResult<AdultTitles>;
     async fn lock_account(
         &self,
         _subscription: &ListSubscription,
@@ -201,7 +204,11 @@ pub async fn act_on_candidate(
         // Evaluation filters routeless kinds first; this is only reachable if
         // the routes changed underneath the evaluation.
         return ActOutcome {
-            reason: Some(super::evaluate::NO_ROUTE_REASON.to_string()),
+            reason: Some(
+                super::evaluate::ItemFilterReason::NoRoute
+                    .code()
+                    .to_string(),
+            ),
             ..ActOutcome::state(ListMembershipState::Filtered)
         };
     };
@@ -215,7 +222,7 @@ pub async fn act_on_candidate(
                 Ok(false) => ListMode::Request,
                 Err(error) => {
                     return ActOutcome {
-                        reason: Some(action_failure_reason(&error)),
+                        reason: Some(action_failure_reason(&error).code().to_string()),
                         ..ActOutcome::state(failed_action_state(&error))
                     };
                 }
@@ -253,7 +260,7 @@ pub async fn act_on_candidate(
     };
 
     result.unwrap_or_else(|error| ActOutcome {
-        reason: Some(action_failure_reason(&error)),
+        reason: Some(action_failure_reason(&error).code().to_string()),
         ..ActOutcome::state(failed_action_state(&error))
     })
 }
@@ -327,8 +334,19 @@ fn failed_action_state(error: &AppError) -> ListMembershipState {
     }
 }
 
-const REFUSED_REASON: &str = "rejected";
-const NOT_FOUND_REASON: &str = "not_found";
+crate::reason_codes! {
+    /// Why an action on a list item failed. Stored on the membership row.
+    enum ListActionFailure {
+        /// The list's owner may not do it.
+        NotPermitted => "not_permitted",
+        /// The action was refused as invalid.
+        Refused => "rejected",
+        /// Something the action needs does not exist.
+        NotFound => "not_found",
+        /// The action failed for a reason that may pass.
+        Failed => "action_failed",
+    }
+}
 
 /// Add the candidate's title to the route's library. A title the library
 /// already held is `InLibrary`, and the list did not add it.
@@ -356,20 +374,24 @@ async fn add_outcome(
 /// A short, stable reason for a failed action. The error text is not copied:
 /// it can name the title, and the membership row is shown to the list's
 /// viewers.
-fn action_failure_reason(error: &AppError) -> String {
+fn action_failure_reason(error: &AppError) -> ListActionFailure {
     match error {
-        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. } => "not_permitted",
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. } => {
+            ListActionFailure::NotPermitted
+        }
         AppError::Validation(_)
         | AppError::ValidationRefused { .. }
-        | AppError::ValidationRefusedWithCount { .. } => REFUSED_REASON,
-        AppError::NotFound(_) | AppError::NotFoundReason { .. } => NOT_FOUND_REASON,
-        _ => "action_failed",
+        | AppError::ValidationRefusedWithCount { .. } => ListActionFailure::Refused,
+        AppError::NotFound(_) | AppError::NotFoundReason { .. } => ListActionFailure::NotFound,
+        _ => ListActionFailure::Failed,
     }
-    .to_string()
 }
 
 /// Whether a membership reason records an action this engine tried and was
 /// refused, as opposed to a reviewer rejecting the request it made.
 pub(super) fn is_refused_action_reason(reason: &str) -> bool {
-    matches!(reason, REFUSED_REASON | NOT_FOUND_REASON)
+    match ListActionFailure::parse(reason) {
+        Some(ListActionFailure::Refused | ListActionFailure::NotFound) => true,
+        Some(ListActionFailure::NotPermitted | ListActionFailure::Failed) | None => false,
+    }
 }

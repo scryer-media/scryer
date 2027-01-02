@@ -22,7 +22,6 @@ import {
   episodeTargetValue,
   groupEpisodesBySeason,
   sameEpisodeSelection,
-  seasonGroupNumber,
   type EpisodeTargetEpisode,
 } from "@/lib/utils/episode-target";
 
@@ -106,8 +105,7 @@ export function AssignEpisodeFileDialog({
   const pickerLabels = React.useMemo<EpisodeTargetPickerLabels>(
     () => ({
       seriesMovies: "",
-      seasonGroup: (groupKey) =>
-        t("episodeAssign.seasonGroup", { season: seasonGroupNumber(groupKey) }),
+      seasonGroup: (season) => t("episodeAssign.seasonGroup", { season }),
       filterPlaceholder: t("episodeAssign.filterPlaceholder"),
       filterLabel: t("episodeAssign.filterLabel"),
       listLabel: t("episodeAssign.listLabel"),
@@ -157,7 +155,7 @@ export function AssignEpisodeFileDialog({
     >
       <DialogContent
         id={`${idPrefix}-dialog`}
-        className="max-h-[90dvh] overflow-y-auto sm:max-w-lg"
+        className="sm:max-h-[90dvh] sm:max-w-lg"
         aria-describedby={description ? `${idPrefix}-description` : undefined}
       >
         <DialogHeader>

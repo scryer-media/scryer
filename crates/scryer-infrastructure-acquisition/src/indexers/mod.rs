@@ -6,6 +6,7 @@ pub mod client_store;
 pub mod config_store;
 pub mod db;
 pub mod error_store;
+mod last_error_code;
 pub mod nab_caps;
 pub mod nab_feed;
 pub mod providers;

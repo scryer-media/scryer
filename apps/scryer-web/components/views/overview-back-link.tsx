@@ -15,7 +15,7 @@ export function OverviewBackLink({ label, onClick, className, id }: Props) {
       type="button"
       onClick={onClick}
       className={cn(
-        "group inline-flex w-fit items-center gap-2 rounded-full border border-border/70 bg-card/70 px-2.5 py-1.5 text-sm font-medium text-muted-foreground shadow-sm backdrop-blur-sm transition-colors hover:border-border hover:bg-card hover:text-foreground",
+        "touch-target group inline-flex w-fit items-center gap-2 rounded-full border border-border/70 bg-card/70 px-2.5 py-1.5 text-sm font-medium text-muted-foreground shadow-sm backdrop-blur-sm transition-colors hover:border-border hover:bg-card hover:text-foreground",
         className,
       )}
     >

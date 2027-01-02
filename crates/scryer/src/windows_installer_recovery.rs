@@ -65,6 +65,8 @@ async fn powershell(
         include_str!("windows_installer_recovery.ps1"),
     ]);
     command
+        // Never the desktop app's control channel this process may hold.
+        .stdin(std::process::Stdio::null())
         .env("SCRYER_MSI_OPERATION", operation)
         .kill_on_drop(true);
     if let Some(path) = path {
@@ -91,8 +93,9 @@ async fn powershell(
 
 pub async fn repair() -> Result<(), String> {
     scryer_outbound_http::install_default_rustls_provider();
-    let discovery: Discovery = serde_json::from_slice(&powershell("discover", None, None).await?)
-        .map_err(|e| e.to_string())?;
+    let discovery: Discovery =
+        scryer_codec::json::from_slice(&powershell("discover", None, None).await?)
+            .map_err(|e| e.to_string())?;
     let client = application_upgrade_http_client(&SCRYER_PRODUCT).map_err(|e| e.to_string())?;
     for product in discovery.products {
         let installed = product.identity;
@@ -137,14 +140,14 @@ pub async fn repair() -> Result<(), String> {
             }
             verify_artifact_hash(&source, artifact).map_err(|e| e.to_string())?;
             let identity: InstallerIdentity =
-                serde_json::from_slice(&powershell("inspect", Some(&source), None).await?)
+                scryer_codec::json::from_slice(&powershell("inspect", Some(&source), None).await?)
                     .map_err(|e| e.to_string())?;
             if !installed.matches(&identity) {
                 continue;
             }
             let result = powershell("recache", Some(&source), Some(&installed)).await?;
             let result: serde_json::Value =
-                serde_json::from_slice(&result).map_err(|e| e.to_string())?;
+                scryer_codec::json::from_slice(&result).map_err(|e| e.to_string())?;
             println!(
                 "Installer source restored for {tag}. Reboot required: {}",
                 result["reboot_required"]
@@ -170,8 +173,9 @@ pub async fn repair() -> Result<(), String> {
 )]
 pub async fn install(version: &str) -> Result<bool, String> {
     repair().await?;
-    let discovery: Discovery = serde_json::from_slice(&powershell("discover", None, None).await?)
-        .map_err(|e| e.to_string())?;
+    let discovery: Discovery =
+        scryer_codec::json::from_slice(&powershell("discover", None, None).await?)
+            .map_err(|e| e.to_string())?;
     let client = application_upgrade_http_client(&SCRYER_PRODUCT).map_err(|e| e.to_string())?;
     let manifest = fetch_upgrade_manifest(&SCRYER_PRODUCT, &client, &format!("scryer-v{version}"))
         .await
@@ -210,7 +214,7 @@ pub async fn install(version: &str) -> Result<bool, String> {
     struct Installed {
         reboot_required: bool,
     }
-    let result: Installed = serde_json::from_slice(&result).map_err(|e| e.to_string())?;
+    let result: Installed = scryer_codec::json::from_slice(&result).map_err(|e| e.to_string())?;
     Ok(result.reboot_required)
 }
 

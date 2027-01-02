@@ -28,7 +28,7 @@ fn recorded(depth: Depth, landing: Landing, replace: Replace) -> Placement {
 fn claiming(watch: &Watch) -> Writing<'_> {
     Writing {
         opening: Opening::Claim,
-        hash: true,
+        prove: Some(Depth::Unproven),
         sync_folder: false,
         carry_permissions: true,
         chunk_bytes: 1024 * 1024,
@@ -160,8 +160,10 @@ fn a_recorded_copy_reports_what_it_streamed_and_proved() {
         .expect("copied");
     assert_eq!(placed.done, Done::Copied);
     let copied = placed.copied.expect("a recorded copy reports");
-    assert_eq!(copied.hashes, whole.finalize());
-    assert_eq!(copied.hashes.crc_kind, CrcKind::Crc64Nvme);
+    let hashes = copied.content.hashes().expect("a stream is read whole");
+    assert_eq!(*hashes, whole.finalize());
+    assert_eq!(hashes.crc_kind, CrcKind::Crc64Nvme);
+    assert_eq!(copied.by, CopyCarrier::Stream);
     let proof = copied.proof.expect("proven");
     assert_eq!(
         (proof.asked, proof.verdict),
@@ -568,7 +570,7 @@ fn a_staged_copy_clears_its_own_name_and_lands_whole() {
 
     let mut expected = ContentHasher::new();
     expected.update(&payload());
-    assert_eq!(copied.hashes, expected.finalize());
+    assert_eq!(copied.content.hashes(), Some(&expected.finalize()));
     assert_eq!(std::fs::read(&fixture.dest).unwrap(), payload());
     assert!(!fixture.staged.exists());
     #[cfg(unix)]
@@ -1107,16 +1109,16 @@ impl DiskBackend for Lacking {
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
         SystemBackend.read(path)
     }
-    fn open(&self, path: &Path, open: Open) -> io::Result<std::fs::File> {
+    fn open(&self, path: &Path, open: Open) -> io::Result<crate::DiskFile> {
         SystemBackend.open(path, open)
     }
-    fn read_from(&self, file: std::fs::File) -> io::Result<Vec<u8>> {
+    fn read_from(&self, file: crate::DiskFile) -> io::Result<Vec<u8>> {
         SystemBackend.read_from(file)
     }
     fn write(&self, path: &Path, bytes: &[u8], replace: Replace, access: Access) -> io::Result<()> {
         SystemBackend.write(path, bytes, replace, access)
     }
-    fn sync_handle(&self, file: &std::fs::File) -> io::Result<SyncOutcome> {
+    fn sync_handle(&self, file: &crate::DiskFile) -> io::Result<SyncOutcome> {
         SystemBackend.sync_handle(file)
     }
     fn sync_dir(&self, path: &Path) -> io::Result<SyncOutcome> {
@@ -1125,7 +1127,7 @@ impl DiskBackend for Lacking {
     fn restrict_to_owner(&self, path: &Path, what: OwnerOnly) -> io::Result<()> {
         SystemBackend.restrict_to_owner(path, what)
     }
-    fn restrict_handle_to_owner(&self, file: &std::fs::File, what: OwnerOnly) -> io::Result<()> {
+    fn restrict_handle_to_owner(&self, file: &crate::DiskFile, what: OwnerOnly) -> io::Result<()> {
         SystemBackend.restrict_handle_to_owner(file, what)
     }
     fn set_modified(&self, path: &Path, at: std::time::SystemTime) -> io::Result<()> {

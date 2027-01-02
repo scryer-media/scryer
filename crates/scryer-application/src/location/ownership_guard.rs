@@ -544,10 +544,7 @@ impl LocationOwnershipDenied {
     /// conversion into [`AppError`] makes `Ok(())` ambiguous in the crate's many
     /// inferred-error closures.
     pub fn into_app_error(self) -> AppError {
-        AppError::validation_refused(
-            crate::error_reasons::location::OWNERSHIP_BUSY,
-            self.message(),
-        )
+        AppError::validation_refused(crate::LocationReason::OwnershipBusy, self.message())
     }
 }
 
@@ -1070,7 +1067,7 @@ impl crate::AppUseCase {
     ) -> AppResult<tokio::sync::OwnedRwLockReadGuard<()>> {
         if matches!(entry.action, GuardedAction::Import) && self.title_is_being_deleted(title_id) {
             return Err(AppError::validation_refused(
-                crate::title_delete::IN_PROGRESS,
+                crate::title_delete::TitleDeleteReason::InProgress,
                 "title deletion is in progress; import was preserved",
             ));
         }
@@ -1105,7 +1102,7 @@ impl crate::AppUseCase {
                     && self.title_is_being_deleted(title_id)
                 {
                     return Err(AppError::validation_refused(
-                        crate::title_delete::IN_PROGRESS,
+                        crate::title_delete::TitleDeleteReason::InProgress,
                         "title deletion is in progress; import was preserved",
                     ));
                 }
@@ -1241,7 +1238,7 @@ impl crate::AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
     use std::assert_matches;

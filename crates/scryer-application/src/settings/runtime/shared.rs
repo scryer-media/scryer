@@ -1,3 +1,16 @@
+
+crate::reason_codes! {
+    /// Conditions of the metadata gateway a refusal can name.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum MetadataGatewayReason {
+        /// The system clock is outside the metadata gateway's request-signing window.
+        ClockSkew => "METADATA_GATEWAY_CLOCK_SKEW",
+        /// The gateway refused the request because every slot for that work is
+        /// busy; it is transient and carries a retry hint when the gateway sends one.
+        QueueFull => "METADATA_GATEWAY_QUEUE_FULL",
+    }
+}
 static PEM_CERT_BLOCK_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?s)-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----")
         .expect("valid certificate PEM regex")
@@ -8,20 +21,13 @@ fn normalize_optional_string(value: Option<String>) -> Option<String> {
         .filter(|value| !value.is_empty())
 }
 fn parse_json_object(raw_json: &str) -> Option<serde_json::Map<String, serde_json::Value>> {
-    serde_json::from_str::<serde_json::Value>(raw_json)
+    scryer_codec::json::from_str::<serde_json::Value>(raw_json)
         .ok()?
         .as_object()
         .cloned()
 }
 fn encode_setting_json<T: Serialize>(value: &T) -> AppResult<String> {
-    serde_json::to_string(value).map_err(|error| AppError::Repository(error.to_string()))
-}
-fn plexmatch_write_on_import_key(facet: &MediaFacet) -> Option<&'static str> {
-    match facet {
-        MediaFacet::Movie => None,
-        MediaFacet::Series => Some(PLEXMATCH_WRITE_ON_IMPORT_SERIES_KEY),
-        MediaFacet::Anime => Some(PLEXMATCH_WRITE_ON_IMPORT_ANIME_KEY),
-    }
+    scryer_codec::json::to_string(value).map_err(|error| AppError::Repository(error.to_string()))
 }
 fn normalize_root_path_for_compare(path: &str) -> String {
     let normalized = path.trim().trim_end_matches(['/', '\\']);
@@ -102,9 +108,13 @@ impl AppUseCase {
     }
 }
 impl AppUseCase {
-    async fn ensure_default_facet_libraries(&self) -> AppResult<()> {
-        for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
-            self.ensure_default_facet_library(&facet).await?;
+    async fn ensure_default_facet_libraries(
+        &self,
+        defaults: DefaultLibraryRoots,
+    ) -> AppResult<()> {
+        for definition in crate::facet_definitions() {
+            self.ensure_default_facet_library(&definition.facet, defaults)
+                .await?;
         }
 
         Ok(())
@@ -192,7 +202,7 @@ fn parse_setting_json_value<T: DeserializeOwned>(
     let Some(raw_value) = value else {
         return Ok(None);
     };
-    serde_json::from_str::<T>(&raw_value)
+    scryer_codec::json::from_str::<T>(&raw_value)
         .map(Some)
         .map_err(|error| {
             AppError::Repository(format!(
@@ -200,6 +210,74 @@ fn parse_setting_json_value<T: DeserializeOwned>(
             ))
         })
 }
+#[cfg(all(test, unit_test_group = "9"))]
+mod setting_json_value_tests {
+    use super::parse_setting_json_value;
+    use crate::AppError;
+    use std::collections::BTreeMap;
+
+    fn parse<T: serde::de::DeserializeOwned>(raw: &str) -> crate::AppResult<Option<T>> {
+        parse_setting_json_value("test.key", Some(raw.to_string()))
+    }
+
+    /// Stored values decode as they always have; the one difference is that
+    /// `-0.0` reads as `+0.0`. Other floats read exactly.
+    #[test]
+    fn stored_setting_values_decode_through_the_codec() {
+        assert_eq!(parse::<bool>("true").unwrap(), Some(true));
+        assert_eq!(parse::<bool>(" false\n").unwrap(), Some(false));
+        assert_eq!(
+            parse::<Vec<String>>(r#"["movie","s\u00e9rie","\ud83c\udfac"]"#).unwrap(),
+            Some(vec![
+                "movie".to_string(),
+                "série".to_string(),
+                "🎬".to_string()
+            ])
+        );
+        assert_eq!(parse::<Option<Vec<String>>>("null").unwrap(), Some(None));
+        assert_eq!(
+            parse::<BTreeMap<String, String>>(r#"{"b":"2","a":"1","a":"3"}"#).unwrap(),
+            Some(BTreeMap::from([
+                ("a".to_string(), "3".to_string()),
+                ("b".to_string(), "2".to_string()),
+            ]))
+        );
+        assert_eq!(
+            parse::<u64>("18446744073709551615").unwrap(),
+            Some(u64::MAX)
+        );
+        for (raw, expected) in [
+            ("0.1", 0.1_f64),
+            ("1e300", 1e300),
+            ("5e-324", 5e-324),
+            ("-2.5e-10", -2.5e-10),
+            ("0.30000000000000004", 0.1 + 0.2),
+        ] {
+            assert_eq!(parse::<f64>(raw).unwrap(), Some(expected), "{raw}");
+        }
+        let zero = parse::<f64>("-0.0").unwrap().unwrap();
+        assert_eq!(zero, 0.0);
+        assert!(zero.is_sign_positive());
+        assert_eq!(
+            parse_setting_json_value::<bool>("test.key", None).unwrap(),
+            None
+        );
+    }
+
+    #[test]
+    fn unreadable_setting_values_keep_the_repository_error() {
+        for raw in ["", "tru", "[1,]", "true false", r#"["a"#, r#""\x""#] {
+            match parse::<serde_json::Value>(raw) {
+                Err(AppError::Repository(message)) => assert!(
+                    message.starts_with("failed to parse setting 'test.key' JSON value: "),
+                    "{message}"
+                ),
+                other => panic!("{raw:?}: {other:?}"),
+            }
+        }
+    }
+}
+
 impl AppUseCase {
     pub async fn smg_version_compatibility_notice(
         &self,
@@ -210,7 +288,7 @@ impl AppUseCase {
             .unwrap_or(false)
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::metadata_gateway::CLOCK_SKEW,
+                crate::MetadataGatewayReason::ClockSkew,
                 "The system clock differs from the metadata gateway by more than five minutes. Synchronize the system clock and restart Scryer.",
             ));
         }
@@ -232,7 +310,7 @@ impl AppUseCase {
         value: &T,
         updated_by_user_id: Option<String>,
     ) -> AppResult<()> {
-        let value_json = serde_json::to_string(value)
+        let value_json = scryer_codec::json::to_string(value)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         self.services
             .config
@@ -255,7 +333,7 @@ impl AppUseCase {
         value: &T,
         updated_by_user_id: Option<String>,
     ) -> AppResult<()> {
-        let value_json = serde_json::to_string(value)
+        let value_json = scryer_codec::json::to_string(value)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         self.services
             .config
@@ -288,7 +366,7 @@ impl AppUseCase {
         value: &T,
         updated_by_user_id: Option<String>,
     ) -> AppResult<()> {
-        let value_json = serde_json::to_string(value)
+        let value_json = scryer_codec::json::to_string(value)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         self.services
             .config
@@ -335,7 +413,8 @@ impl AppUseCase {
         );
         let existing_facet_personas = {
             let mut values = HashMap::new();
-            for scope_id in ["movie", "series", "anime"] {
+            for definition in crate::facet_definitions() {
+                let scope_id = definition.id;
                 if let Some(persona) = parse_scoring_persona_setting(
                     self.read_setting_string_value_explicit(SCORING_PERSONA_KEY, Some(scope_id))
                         .await?,
@@ -354,7 +433,8 @@ impl AppUseCase {
             .await
             .unwrap_or_default();
         let mut selected_profile_ids_by_scope = HashMap::new();
-        for scope_id in ["movie", "series", "anime"] {
+        for definition in crate::facet_definitions() {
+            let scope_id = definition.id;
             selected_profile_ids_by_scope.insert(
                 scope_id.to_string(),
                 self.read_setting_string_value_explicit(QUALITY_PROFILE_ID_KEY, Some(scope_id))
@@ -382,7 +462,8 @@ impl AppUseCase {
         .await?;
         changed_keys.push(SCORING_PERSONA_KEY.to_string());
 
-        for scope_id in ["movie", "series", "anime"] {
+        for definition in crate::facet_definitions() {
+            let scope_id = definition.id;
             let selected_profile_id = selected_profile_ids_by_scope
                 .get(scope_id)
                 .cloned()
@@ -414,8 +495,10 @@ impl AppUseCase {
                         SETTINGS_SCOPE_SYSTEM,
                         SCORING_PERSONA_KEY,
                         Some(scope_id.to_string()),
-                        serde_json::to_string(&global_persona_as_setting(&effective_persona))
-                            .map_err(|error| AppError::Repository(error.to_string()))?,
+                        scryer_codec::json::to_string(&global_persona_as_setting(
+                            &effective_persona,
+                        ))
+                        .map_err(|error| AppError::Repository(error.to_string()))?,
                         "startup-migration",
                         None,
                     )
@@ -453,7 +536,8 @@ impl AppUseCase {
             }
         }
 
-        for scope_id in ["movie", "series", "anime"] {
+        for definition in crate::facet_definitions() {
+            let scope_id = definition.id;
             let current = self.load_facet_required_audio_languages(scope_id).await?;
             if !current.is_empty() {
                 continue;
@@ -491,7 +575,7 @@ impl AppUseCase {
                     SETTINGS_SCOPE_SYSTEM,
                     REQUIRED_AUDIO_LANGUAGES_KEY,
                     Some(scope_id.to_string()),
-                    serde_json::to_string(&migrated)
+                    scryer_codec::json::to_string(&migrated)
                         .map_err(|error| AppError::Repository(error.to_string()))?,
                     "startup-migration",
                     None,
@@ -513,7 +597,7 @@ impl AppUseCase {
                     SETTINGS_SCOPE_SYSTEM,
                     TITLE_REQUIRED_AUDIO_OVERRIDE_KEY,
                     Some(title_id),
-                    serde_json::to_string(&Some(languages))
+                    scryer_codec::json::to_string(&Some(languages))
                         .map_err(|error| AppError::Repository(error.to_string()))?,
                     "startup-migration",
                     None,
@@ -594,7 +678,7 @@ impl AppUseCase {
                 SETTINGS_SCOPE_SYSTEM,
                 AUDIO_PERSONA_MIGRATION_SENTINEL_KEY,
                 None,
-                serde_json::to_string(&true)
+                scryer_codec::json::to_string(&true)
                     .map_err(|error| AppError::Repository(error.to_string()))?,
                 "startup-migration",
                 None,
@@ -633,7 +717,7 @@ impl AppUseCase {
 
         if limit <= 0 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::settings::LIMIT_REQUIRED_OUT_OF_RANGE,
+                crate::SettingsReason::LimitRequiredOutOfRange,
                 "limit is required and must be greater than zero",
             ));
         }
@@ -641,7 +725,7 @@ impl AppUseCase {
         let source = source.trim();
         if source.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::settings::SOURCE_REQUIRED,
+                crate::SettingsReason::SourceRequired,
                 "source is required",
             ));
         }

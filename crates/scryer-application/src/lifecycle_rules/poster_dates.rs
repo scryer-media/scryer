@@ -210,7 +210,7 @@ impl AppUseCase {
         {
             return;
         }
-        let actor = User::system_execution_actor();
+        let actor = crate::identity::scryer_caller();
         for payload in changes.into_payloads() {
             self.append_lifecycle_deletion_dates_event(&actor, payload)
                 .await;
@@ -276,7 +276,7 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod tests {
     use super::*;
 

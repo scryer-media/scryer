@@ -1120,13 +1120,13 @@ pub(crate) struct Job<'a> {
 pub(crate) struct Claim {
     at: PathBuf,
     #[cfg(not(windows))]
-    held: std::fs::File,
+    held: super::DiskFile,
     #[cfg(windows)]
     identity: Option<super::FileIdentity>,
 }
 
 impl Claim {
-    fn of(at: &Path, file: std::fs::File) -> Self {
+    fn of(at: &Path, file: super::DiskFile) -> Self {
         Self {
             at: at.to_path_buf(),
             #[cfg(not(windows))]
@@ -1302,7 +1302,7 @@ impl Job<'_> {
             self.claim(&staged)?;
             return self.copy_through_staging(&staged);
         }
-        if let Err(fail) = self.copy_into(dest) {
+        if let Err(fail) = self.copy_into(dest, Opening::Held) {
             let _ = disk.remove_blocking(dest, Remove::File);
             return Err(fail);
         }
@@ -1354,7 +1354,7 @@ impl Job<'_> {
     /// Nothing is under the real name while the copy is unproven, and a
     /// failure before the unlink leaves the source as it was.
     fn copy_through_staging(&self, staged: &Path) -> Result<Done, Fail> {
-        let (fail, proven) = match self.copy_into(staged) {
+        let (fail, proven) = match self.copy_into(staged, Opening::Held) {
             Ok(()) => match self.promote(staged, self.dest) {
                 Ok(()) => return self.unlink_moved_source(Done::CopiedThenRemovedSource),
                 Err(fail) => (fail, true),
@@ -1375,17 +1375,31 @@ impl Job<'_> {
             return self.recorded_copy(evidence).map(|()| Done::Copied);
         }
         let staged = staging_path_for(self.dest);
-        self.claim(&staged)?;
-        let placed = self
-            .copy_into(&staged)
-            .and_then(|()| match self.replaces() {
-                true => self
-                    .disk
-                    .move_replacing_blocking(&staged, self.dest)
-                    .map(|_| ())
-                    .map_err(|error| Fail::of(error, Side::Destination)),
-                false => self.promote(&staged, self.dest),
-            });
+        // A file on a share cannot be opened to be written over, so there the
+        // copy creates the name itself, and fails if something holds it.
+        let opening = match self.disk.is_on_network_share(&staged) {
+            true => Opening::Claim,
+            false => {
+                self.claim(&staged)?;
+                Opening::Held
+            }
+        };
+        let copied = self.copy_into(&staged, opening);
+        if let Err(fail) = &copied
+            && opening == Opening::Claim
+            && fail.refused == Refused::DestinationExists
+        {
+            // Another file holds the staged name: it is not this job's.
+            return copied.map(|()| Done::Copied);
+        }
+        let placed = copied.and_then(|()| match self.replaces() {
+            true => self
+                .disk
+                .move_replacing_blocking(&staged, self.dest)
+                .map(|_| ())
+                .map_err(|error| Fail::of(error, Side::Destination)),
+            false => self.promote(&staged, self.dest),
+        });
         if let Err(fail) = placed {
             // The source was never touched, so the staged copy this job
             // created, and gave to nobody, is worth nothing.
@@ -1450,7 +1464,7 @@ impl Job<'_> {
     /// otherwise each file's first and last MiB, up to 4 MiB in all.
     fn prove_link(&self, seen: &Mark, proof: LinkProof, depth: Depth) -> Result<Done, Fail> {
         let (disk, dest) = (self.disk, self.dest);
-        let read = disk.call("lstat", || disk.inner.backend.lstat(dest));
+        let read = disk.call("lstat", || disk.backend(dest).lstat(dest));
         let left_alone = |doubt: Doubt| {
             let after = LinkAfter::LeftAlone;
             self.unproven.replace(Some(Unproven { doubt, after }));
@@ -1557,7 +1571,7 @@ impl Job<'_> {
                 "{} changed while it was compared",
                 self.dest.display()
             ))),
-            Check::Unread(said) => Err(unread(said)),
+            Check::Unread(said) => Err(unread(said.to_string())),
         }
     }
 
@@ -1891,13 +1905,14 @@ impl Job<'_> {
         }
     }
 
-    /// Copies into a name this job already holds and proves the copy. The
-    /// handle is opened for writing without creating, so the reservation is
-    /// what decided the file may be written.
-    fn copy_into(&self, target: &Path) -> Result<(), Fail> {
+    /// Copies into a name of this job's own and proves the copy. A name it
+    /// already holds is opened for writing without creating, so the
+    /// reservation is what decided the file may be written; one it does not
+    /// is created by the copy.
+    fn copy_into(&self, target: &Path, opening: Opening) -> Result<(), Fail> {
         let writing = Writing {
-            opening: Opening::Held,
-            hash: false,
+            opening,
+            prove: None,
             sync_folder: false,
             carry_permissions: true,
             chunk_bytes: crate::copy::CHUNK_BYTES,
@@ -1930,8 +1945,11 @@ impl Job<'_> {
     fn gate_failure(&self, fail: WriteFail, target: &Path) -> Fail {
         let side = match fail.step {
             Step::OpenSource => Side::Source,
+            Step::SourceHandle | Step::SourceChanged | Step::SourceNotFile => Side::Source,
             Step::Read | Step::Write | Step::Transfer => Side::Either,
-            _ => Side::Destination,
+            Step::OpenTarget | Step::Flush | Step::Sync | Step::Finish | Step::Cancelled => {
+                Side::Destination
+            }
         };
         match fail.cause {
             _ if fail.step == Step::Cancelled => Fail::new(

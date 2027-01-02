@@ -46,6 +46,7 @@ use serde::{Deserialize, Serialize};
 
 use scryer_domain::MediaFacet;
 
+use crate::helpers::IdentityEncodeError;
 use crate::location::classify::{
     ClassificationCounts, DestinationLibraryFacts, DestinationRequest, SelectionClassification,
     TitleClassificationFacts, TitleLocationClass, classify_selection,
@@ -77,68 +78,75 @@ use crate::stored_paths::path_to_stored_string;
 /// Reason codes on the plan items this planner emits, so the UI groups and
 /// translates rather than parsing prose (C3).
 pub mod plan_reasons {
-    /// The destination folder name differs from the source folder name because
-    /// the naming policy calculated it fresh (FR-013).
-    pub const FOLDER_NAME_REPAIR: &str = "folder_name_repair";
-    /// The title's catalog record changes root with no filesystem work
-    /// (FR-076).
-    pub const CATALOG_ONLY_REASSIGNMENT: &str = "catalog_only_reassignment";
-    /// A tracked media file lives outside the title's folder and is being
-    /// relocated into the destination folder root.
-    pub const FILE_OUTSIDE_TITLE_FOLDER: &str = "file_outside_title_folder";
-    /// Source files share their inode with another directory entry (FR-085).
-    pub const HARDLINKED_SOURCE: &str = "hardlinked_source";
-    /// The destination folder already exists and its contents were planned
-    /// against (FR-072–075).
-    pub const DESTINATION_FOLDER_EXISTS: &str = "destination_folder_exists";
-    /// The preview's quick check could not tell an incoming file apart from
-    /// the destination's copy of the same name; the transfer's full comparison
-    /// decides whether it merges or is preserved under a suffixed name
-    /// (FR-073).
-    pub const MAY_MERGE: &str = "may_merge";
-    /// The title changes library: its catalog ownership moves, and settings it
-    /// inherited from the source library are replaced by the destination
-    /// library's (FR-056).
-    pub const LIBRARY_TRANSFER: &str = "library_transfer";
-    /// A destination title carries the same name but shares no metadata
-    /// identity. It is never merged into (FR-055); the preview says it exists so
-    /// two same-named titles in one library are not a surprise.
-    pub const SAME_NAMED_DESTINATION_TITLE: &str = "same_named_destination_title";
-    /// The destination library's facet differs across the series↔anime
-    /// boundary, so the transfer converts the title's facet and recalculates the
-    /// folder name — files keep theirs (FR-057, FR-058).
-    pub const FACET_CONVERSION: &str = "facet_conversion";
-    /// One title-level setting the facet conversion stops anything from reading
-    /// (FR-057).
-    pub const FACET_SETTING_INVALID: &str = "facet_setting_becomes_invalid";
-    /// One title-level setting the facet conversion removes (FR-057).
-    pub const FACET_SETTING_RESET: &str = "facet_setting_resets";
-    /// One title-level setting the facet conversion leaves in place with a
-    /// different consequence (FR-057).
-    pub const FACET_SETTING_MEANING_CHANGE: &str = "facet_setting_changes_meaning";
-    /// The title's series-movie links and their disposition (FR-060).
-    pub const SERIES_MOVIE_LINKS: &str = "series_movie_links";
-    /// What a transfer does to the title's collections, when it does anything
-    /// worth stating (FR-062).
-    pub const COLLECTION_PRESERVATION: &str = "collection_preservation";
-    /// The title merges into an existing destination title rather than
-    /// transferring into a new one (US7, FR-055, FR-063).
-    pub const TITLE_MERGE: &str = "title_merge";
-    /// One setting the destination keeps and the source loses (FR-063).
-    pub const MERGE_DESTINATION_WINS: &str = "merge_destination_wins";
-    /// One reserved `scryer:` setting whose two sides disagreed (FR-071).
-    /// One category the merge deliberately does not carry (FR-071).
-    pub const MERGE_DROPPED_DATA: &str = "merge_dropped_data";
-    /// One media-file role the merge resolves per logical slot; never silent
-    /// (FR-068–FR-070).
-    pub const MERGE_ROLE_CHANGE: &str = "merge_role_change";
-    /// The merge cannot run: episode-scoped records reference source identities
-    /// that do not map onto the destination (FR-066).
-    pub const MERGE_RECORDS_UNMAPPED: &str = "merge_records_unmapped";
-    /// The merge cannot run: a source file is kept for an added quality
-    /// profile the destination title does not have. The item names the file.
-    pub const MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION: &str =
-        "merge_quality_profile_not_on_destination";
+    crate::reason_codes! {
+        /// What a planned root move, transfer or merge states about an item.
+        pub enum RootMovePlanReason {
+            /// The destination folder name differs from the source folder name because
+            /// the naming policy calculated it fresh (FR-013).
+            FolderNameRepair => "folder_name_repair",
+            /// The title's catalog record changes root with no filesystem work
+            /// (FR-076).
+            CatalogOnlyReassignment => "catalog_only_reassignment",
+            /// A tracked media file lives outside the title's folder and is being
+            /// relocated into the destination folder root.
+            FileOutsideTitleFolder => "file_outside_title_folder",
+            /// Source files share their inode with another directory entry (FR-085).
+            HardlinkedSource => "hardlinked_source",
+            /// The destination folder already exists and its contents were planned
+            /// against (FR-072–075).
+            DestinationFolderExists => "destination_folder_exists",
+            /// The preview's quick check could not tell an incoming file apart from
+            /// the destination's copy of the same name; the transfer's full comparison
+            /// decides whether it merges or is preserved under a suffixed name
+            /// (FR-073).
+            MayMerge => "may_merge",
+            /// The title changes library: its catalog ownership moves, and settings it
+            /// inherited from the source library are replaced by the destination
+            /// library's (FR-056).
+            LibraryTransfer => "library_transfer",
+            /// A destination title carries the same name but shares no metadata
+            /// identity. It is never merged into (FR-055); the preview says it exists so
+            /// two same-named titles in one library are not a surprise.
+            SameNamedDestinationTitle => "same_named_destination_title",
+            /// The destination library's facet differs across the series↔anime
+            /// boundary, so the transfer converts the title's facet and recalculates the
+            /// folder name — files keep theirs (FR-057, FR-058).
+            FacetConversion => "facet_conversion",
+            /// One title-level setting the facet conversion stops anything from reading
+            /// (FR-057).
+            FacetSettingInvalid => "facet_setting_becomes_invalid",
+            /// One title-level setting the facet conversion removes (FR-057).
+            FacetSettingReset => "facet_setting_resets",
+            /// One title-level setting the facet conversion leaves in place with a
+            /// different consequence (FR-057).
+            FacetSettingMeaningChange => "facet_setting_changes_meaning",
+            /// The title's series-movie links and their disposition (FR-060).
+            SeriesMovieLinks => "series_movie_links",
+            /// What a transfer does to the title's collections, when it does anything
+            /// worth stating (FR-062).
+            CollectionPreservation => "collection_preservation",
+            /// The title merges into an existing destination title rather than
+            /// transferring into a new one (US7, FR-055, FR-063).
+            TitleMerge => "title_merge",
+            /// One setting the destination keeps and the source loses (FR-063).
+            MergeDestinationWins => "merge_destination_wins",
+            /// One reserved `scryer:` setting whose two sides disagreed (FR-071).
+            /// One category the merge deliberately does not carry (FR-071).
+            MergeDroppedData => "merge_dropped_data",
+            /// One media-file role the merge resolves per logical slot; never silent
+            /// (FR-068–FR-070).
+            MergeRoleChange => "merge_role_change",
+            /// The merge cannot run: episode-scoped records reference source identities
+            /// that do not map onto the destination (FR-066).
+            MergeRecordsUnmapped => "merge_records_unmapped",
+            /// The merge cannot run: a source file is kept for an added quality
+            /// profile the destination title does not have. The item names the file.
+            MergeQualityProfileNotOnDestination => "merge_quality_profile_not_on_destination",
+            /// The title's files stay where they are and are mapped onto the new
+            /// folder in the catalog only.
+            TitleFolderMapping => "title_folder_mapping",
+        }
+    }
 }
 
 /// One file of planned work, in the serialized form a resumed run reads back.
@@ -223,8 +231,8 @@ pub struct RootMoveTitleExecution {
     /// still reads back.
     #[serde(default)]
     pub converted_facet: Option<MediaFacet>,
-    /// Reserved tag prefixes the facet conversion strips at the same write
-    /// (`REMATCH_DERIVED_TAG_PREFIXES` precedent, FR-057).
+    /// The settings and anime facts the facet conversion drops at the same
+    /// write, named by their tag-entry prefixes (FR-057).
     #[serde(default)]
     pub dropped_tag_prefixes: Vec<String>,
     /// The existing destination title this title merges into (US7, FR-055).
@@ -613,7 +621,12 @@ impl PlannedRootMove {
 /// hardlink facts, and the destination directory listing. The only ordering
 /// guarantee callers may rely on is that `execution.titles` follows the input
 /// order and carries ascending sequences starting at zero.
-pub fn build_root_move_plan(request: &RootMovePlanRequest) -> PlannedRootMove {
+///
+/// Fails only when the plan cannot be encoded for its fingerprint; the caller
+/// refuses such a plan through [`super::preview::unconfirmable_plan`].
+pub fn build_root_move_plan(
+    request: &RootMovePlanRequest,
+) -> Result<PlannedRootMove, IdentityEncodeError> {
     let mode = execution_mode_for(request.mode, &request.titles);
     let header = LocationPlanHeader::new(operation_type_for(&request.titles), mode)
         .with_source(
@@ -655,7 +668,9 @@ pub fn build_root_move_plan(request: &RootMovePlanRequest) -> PlannedRootMove {
                             title.source_folder_path.clone(),
                             title.destination_folder_path.clone(),
                         )
-                        .with_reason_code("title_folder_mapping"),
+                        .with_reason_code(
+                            plan_reasons::RootMovePlanReason::TitleFolderMapping.code(),
+                        ),
                 );
                 execution
                     .catalog_paths
@@ -683,11 +698,11 @@ pub fn build_root_move_plan(request: &RootMovePlanRequest) -> PlannedRootMove {
         }
     }
 
-    PlannedRootMove {
-        plan: builder.build(),
+    Ok(PlannedRootMove {
+        plan: builder.build()?,
         execution,
         warnings: plan_warnings,
-    }
+    })
 }
 
 /// The operation type Activity and the resume path see (FR-091).
@@ -772,7 +787,7 @@ pub(super) fn plan_title(
             items.push(
                 PlanItem::new(PlanItemKind::CatalogChange)
                     .with_title(draft.title_id.clone())
-                    .with_reason_code(plan_reasons::CATALOG_ONLY_REASSIGNMENT)
+                    .with_reason_code(plan_reasons::RootMovePlanReason::CatalogOnlyReassignment.code())
                     .with_detail(if draft.crosses_libraries() {
                         format!(
                             "\"{}\" has no tracked files, so only its library and root references change",
@@ -875,7 +890,7 @@ pub(super) fn plan_title(
                     source_folder_display.clone(),
                     Some(destination_folder_display.clone()),
                 )
-                .with_reason_code(plan_reasons::FOLDER_NAME_REPAIR)
+                .with_reason_code(plan_reasons::RootMovePlanReason::FolderNameRepair.code())
                 .with_detail(format!(
                     "the destination naming policy renames this folder to \"{}\"",
                     path_to_stored_string(
@@ -903,7 +918,7 @@ pub(super) fn plan_title(
             PlanItem::new(PlanItemKind::Warning)
                 .with_title(draft.title_id.clone())
                 .with_paths(Option::<String>::None, Some(destination_folder_display.clone()))
-                .with_reason_code(plan_reasons::DESTINATION_FOLDER_EXISTS)
+                .with_reason_code(plan_reasons::RootMovePlanReason::DestinationFolderExists.code())
                 .with_detail(format!(
                     "the destination folder already holds {} item(s); destination content keeps its names",
                     draft.destination_entries.len()
@@ -946,7 +961,7 @@ pub(super) fn plan_title(
                             Some(path_to_stored_string(&file.path)),
                             Some(path_to_stored_string(destination_folder.join(&final_name))),
                         )
-                        .with_reason_code(plan_reasons::FILE_OUTSIDE_TITLE_FOLDER)
+                        .with_reason_code(plan_reasons::RootMovePlanReason::FileOutsideTitleFolder.code())
                         .with_detail(
                             "this tracked file is not inside the title's folder; it is placed in the destination folder"
                                 .to_string(),
@@ -978,7 +993,7 @@ pub(super) fn plan_title(
                         Some(destination_display.clone()),
                     )
                     .with_size(file.size_bytes)
-                    .with_reason_code(plan_reasons::MAY_MERGE)
+                    .with_reason_code(plan_reasons::RootMovePlanReason::MayMerge.code())
                     .with_detail(format!(
                         "may be identical to the destination's \"{final_name}\"; the transfer's full comparison decides: an identical copy is merged and the source dropped, different content is preserved as \"{preserved_as}\""
                     ));
@@ -1042,7 +1057,7 @@ pub(super) fn plan_title(
         items.push(
             PlanItem::new(PlanItemKind::Warning)
                 .with_title(draft.title_id.clone())
-                .with_reason_code(plan_reasons::HARDLINKED_SOURCE)
+                .with_reason_code(plan_reasons::RootMovePlanReason::HardlinkedSource.code())
                 .with_detail(warning.message()),
         );
         warnings.push(warning.message());
@@ -1110,7 +1125,7 @@ fn transfer_items(
         vec![
             PlanItem::new(PlanItemKind::Merge)
                 .with_title(draft.title_id.clone())
-                .with_reason_code(plan_reasons::TITLE_MERGE)
+                .with_reason_code(plan_reasons::RootMovePlanReason::TitleMerge.code())
                 .with_detail(format!(
                     "\"{}\" merges into the existing title {merge_target} in library {}; the destination keeps its title id, metadata identity, monitoring, settings, quality configuration, and naming, and this title's additive data is unioned onto it",
                     draft.title_name, draft.destination_library_id
@@ -1128,7 +1143,7 @@ fn transfer_items(
         vec![
             PlanItem::new(PlanItemKind::CatalogChange)
                 .with_title(draft.title_id.clone())
-                .with_reason_code(plan_reasons::LIBRARY_TRANSFER)
+                .with_reason_code(plan_reasons::RootMovePlanReason::LibraryTransfer.code())
                 .with_detail(format!(
                     "\"{}\" moves from library {} to library {}; its own settings, tags, monitoring, history, and requests travel with it, and anything it inherited from {} is replaced by the destination library's defaults",
                     draft.title_name,
@@ -1147,7 +1162,9 @@ fn transfer_items(
         items.push(
             PlanItem::new(PlanItemKind::Warning)
                 .with_title(draft.title_id.clone())
-                .with_reason_code(plan_reasons::SAME_NAMED_DESTINATION_TITLE)
+                .with_reason_code(
+                    plan_reasons::RootMovePlanReason::SameNamedDestinationTitle.code(),
+                )
                 .with_detail(warning),
         );
     }
@@ -1184,21 +1201,23 @@ pub(super) fn blocked_merge_summary_items(
     let Some(summary) = summary else {
         return Vec::new();
     };
-    let item = |reason_code: &str, line: String| {
+    let item = |reason: plan_reasons::RootMovePlanReason, line: String| {
         PlanItem::new(PlanItemKind::Blocked)
             .with_title(title_id.to_string())
-            .with_reason_code(reason_code)
+            .with_reason_code(reason.code())
             .with_detail(format!(
                 "\"{title_name}\" cannot merge into an existing destination title: {line}"
             ))
     };
-    let unmapped = summary
-        .blocked
-        .iter()
-        .map(|record| item(plan_reasons::MERGE_RECORDS_UNMAPPED, record.summary_line()));
+    let unmapped = summary.blocked.iter().map(|record| {
+        item(
+            plan_reasons::RootMovePlanReason::MergeRecordsUnmapped,
+            record.summary_line(),
+        )
+    });
     let outside_profiles = summary.quality_profile_blocks.iter().map(|block| {
         let mut blocked = item(
-            plan_reasons::MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION,
+            plan_reasons::RootMovePlanReason::MergeQualityProfileNotOnDestination,
             block.summary_line(),
         );
         blocked.media_file_id = Some(block.file_id.clone());
@@ -1259,7 +1278,7 @@ pub(super) fn merge_summary_items(
     items.push(
         PlanItem::new(PlanItemKind::CatalogChange)
             .with_title(draft.title_id)
-            .with_reason_code(plan_reasons::MERGE_DESTINATION_WINS)
+            .with_reason_code(plan_reasons::RootMovePlanReason::MergeDestinationWins.code())
             .with_detail(format!(
                 "the destination title's settings, metadata identity, and library win; \"{}\" \
                  contributes {} media file record(s) and {} history row(s)",
@@ -1272,7 +1291,7 @@ pub(super) fn merge_summary_items(
         items.push(
             PlanItem::new(PlanItemKind::RoleChange)
                 .with_title(draft.title_id)
-                .with_reason_code(plan_reasons::MERGE_ROLE_CHANGE)
+                .with_reason_code(plan_reasons::RootMovePlanReason::MergeRoleChange.code())
                 .with_detail(change.describe()),
         );
     }
@@ -1283,7 +1302,7 @@ pub(super) fn merge_summary_items(
         items.push(
             PlanItem::new(PlanItemKind::Warning)
                 .with_title(draft.title_id)
-                .with_reason_code(plan_reasons::MERGE_DROPPED_DATA)
+                .with_reason_code(plan_reasons::RootMovePlanReason::MergeDroppedData.code())
                 .with_detail(format!(
                     "{} record(s) recorded against \"{}\" — tags, requests, acquisition state, \
                      discovery provenance — retire with it",
@@ -1310,15 +1329,21 @@ fn facet_conversion_items(draft: &RootMoveTitleDraft) -> Vec<PlanItem> {
     let mut items = vec![
         PlanItem::new(PlanItemKind::CatalogChange)
             .with_title(draft.title_id.clone())
-            .with_reason_code(plan_reasons::FACET_CONVERSION)
+            .with_reason_code(plan_reasons::RootMovePlanReason::FacetConversion.code())
             .with_detail(conversion.headline(&draft.title_name)),
     ];
 
     for setting in &conversion.settings {
         let reason_code = match setting.disposition {
-            SettingDisposition::BecomesInvalid => plan_reasons::FACET_SETTING_INVALID,
-            SettingDisposition::Resets => plan_reasons::FACET_SETTING_RESET,
-            SettingDisposition::ChangesMeaning => plan_reasons::FACET_SETTING_MEANING_CHANGE,
+            SettingDisposition::BecomesInvalid => {
+                plan_reasons::RootMovePlanReason::FacetSettingInvalid.code()
+            }
+            SettingDisposition::Resets => {
+                plan_reasons::RootMovePlanReason::FacetSettingReset.code()
+            }
+            SettingDisposition::ChangesMeaning => {
+                plan_reasons::RootMovePlanReason::FacetSettingMeaningChange.code()
+            }
         };
         items.push(
             PlanItem::new(PlanItemKind::CatalogChange)
@@ -1349,7 +1374,7 @@ fn association_items(draft: &RootMoveTitleDraft) -> Vec<PlanItem> {
         items.push(
             PlanItem::new(PlanItemKind::CatalogChange)
                 .with_title(draft.title_id.clone())
-                .with_reason_code(plan_reasons::SERIES_MOVIE_LINKS)
+                .with_reason_code(plan_reasons::RootMovePlanReason::SeriesMovieLinks.code())
                 .with_detail(statement),
         );
     }
@@ -1362,7 +1387,7 @@ fn association_items(draft: &RootMoveTitleDraft) -> Vec<PlanItem> {
         items.push(
             PlanItem::new(PlanItemKind::CatalogChange)
                 .with_title(draft.title_id.clone())
-                .with_reason_code(plan_reasons::COLLECTION_PRESERVATION)
+                .with_reason_code(plan_reasons::RootMovePlanReason::CollectionPreservation.code())
                 .with_detail(statement),
         );
     }
@@ -1543,7 +1568,7 @@ pub fn source_paths(plan: &RootMoveExecutionPlan) -> Vec<PathBuf> {
     paths.into_iter().collect()
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
 
@@ -1644,11 +1669,14 @@ mod tests {
             ("lib-2".to_string(), "Anime".to_string()),
         ]);
 
-        let planned = build_root_move_plan(&plan_request);
-        let detail = details_for(&planned, plan_reasons::LIBRARY_TRANSFER)
-            .into_iter()
-            .next()
-            .expect("library transfer detail");
+        let planned = build_root_move_plan(&plan_request).expect("plan encodes");
+        let detail = details_for(
+            &planned,
+            plan_reasons::RootMovePlanReason::LibraryTransfer.code(),
+        )
+        .into_iter()
+        .next()
+        .expect("library transfer detail");
 
         assert!(detail.contains("Movies"));
         assert!(detail.contains("Anime"));
@@ -1660,7 +1688,8 @@ mod tests {
     /// and the preview shows the rename before confirmation (FR-013).
     #[test]
     fn folder_name_repair_is_previewed_as_a_rename() {
-        let planned = build_root_move_plan(&request(vec![draft(TitleLocationClass::RootMove)]));
+        let planned = build_root_move_plan(&request(vec![draft(TitleLocationClass::RootMove)]))
+            .expect("plan encodes");
 
         let renames = planned
             .plan
@@ -1670,7 +1699,7 @@ mod tests {
         let item = &renames.items.items[0];
         assert_eq!(
             item.reason_code.as_deref(),
-            Some(plan_reasons::FOLDER_NAME_REPAIR)
+            Some(plan_reasons::RootMovePlanReason::FolderNameRepair.code())
         );
         assert_eq!(
             item.destination_path.as_deref(),
@@ -1707,7 +1736,7 @@ mod tests {
             1_000,
         )];
 
-        let planned = build_root_move_plan(&request(vec![title]));
+        let planned = build_root_move_plan(&request(vec![title])).expect("plan encodes");
 
         assert!(planned.plan.section(PlanItemKind::Rename).is_none());
         assert_eq!(planned.plan.counts.for_kind(PlanItemKind::Move), 1);
@@ -1735,7 +1764,7 @@ mod tests {
             PathBuf::from("/a/Some Show"),
         ];
 
-        let planned = build_root_move_plan(&request(vec![title]));
+        let planned = build_root_move_plan(&request(vec![title])).expect("plan encodes");
         let execution = planned.execution.title("title-1").expect("planned");
 
         assert_same_path(
@@ -1765,7 +1794,7 @@ mod tests {
         title.source_folder_path = None;
         title.destination_folder_path = None;
 
-        let planned = build_root_move_plan(&request(vec![title]));
+        let planned = build_root_move_plan(&request(vec![title])).expect("plan encodes");
 
         assert_eq!(planned.plan.header.mode, LocationExecutionMode::CatalogOnly);
         assert_eq!(planned.plan.counts.for_kind(PlanItemKind::CatalogChange), 1);
@@ -1795,7 +1824,7 @@ mod tests {
             needs_resolution: 1,
             ..ClassificationCounts::default()
         };
-        let planned = build_root_move_plan(&plan_request);
+        let planned = build_root_move_plan(&plan_request).expect("plan encodes");
 
         assert_eq!(planned.plan.counts.for_kind(PlanItemKind::Blocked), 1);
         assert_eq!(planned.plan.counts.for_kind(PlanItemKind::NoOp), 1);
@@ -1827,7 +1856,7 @@ mod tests {
         let mut title = draft(TitleLocationClass::RootMove);
         title.same_volume = Some(true);
 
-        let planned = build_root_move_plan(&request(vec![title]));
+        let planned = build_root_move_plan(&request(vec![title])).expect("plan encodes");
 
         assert_eq!(planned.plan.verification.depth, VerificationDepth::Full);
         assert!(!planned.plan.verification.applies());
@@ -1836,7 +1865,8 @@ mod tests {
     /// A cross-volume move verifies every copied file at the configured depth.
     #[test]
     fn cross_volume_moves_state_the_depth_that_will_apply() {
-        let planned = build_root_move_plan(&request(vec![draft(TitleLocationClass::RootMove)]));
+        let planned = build_root_move_plan(&request(vec![draft(TitleLocationClass::RootMove)]))
+            .expect("plan encodes");
 
         assert_eq!(planned.plan.verification.depth, VerificationDepth::Full);
         assert_eq!(planned.plan.verification.files, 1);
@@ -1867,7 +1897,7 @@ mod tests {
                 .with_content(ContentFacts::new(1_000).with_sampled_proof("sample")),
         ];
 
-        let planned = build_root_move_plan(&request(vec![title]));
+        let planned = build_root_move_plan(&request(vec![title])).expect("plan encodes");
         let execution = planned.execution.title("title-1").expect("planned");
 
         assert_eq!(planned.plan.counts.for_kind(PlanItemKind::Dedup), 1);
@@ -1881,7 +1911,7 @@ mod tests {
             .expect("the may-merge item");
         assert_eq!(
             candidate.reason_code.as_deref(),
-            Some(plan_reasons::MAY_MERGE)
+            Some(plan_reasons::RootMovePlanReason::MayMerge.code())
         );
         let detail = candidate.detail.as_deref().unwrap_or_default();
         assert!(detail.contains("may be identical"), "{detail}");
@@ -1916,7 +1946,7 @@ mod tests {
                 .with_content(ContentFacts::new(1_000).with_sampled_proof("sample-b")),
         ];
 
-        let planned = build_root_move_plan(&request(vec![title]));
+        let planned = build_root_move_plan(&request(vec![title])).expect("plan encodes");
         let execution = planned.execution.title("title-1").expect("planned");
 
         assert_eq!(planned.plan.counts.for_kind(PlanItemKind::Dedup), 0);
@@ -1932,7 +1962,8 @@ mod tests {
 
     #[test]
     fn planned_rename_sources_survive_restart_for_parent_directory_renames() {
-        let mut planned = build_root_move_plan(&request(vec![draft(TitleLocationClass::RootMove)]));
+        let mut planned = build_root_move_plan(&request(vec![draft(TitleLocationClass::RootMove)]))
+            .expect("plan encodes");
         let mut execution = planned.execution.titles.remove(0);
         execution.files = vec![RootMoveFileExecution {
             media_file_id: None,
@@ -1943,7 +1974,7 @@ mod tests {
         }];
         execution.renamed_destinations = vec![execution.files[0].destination_path.clone()];
         let persisted = serde_json::to_string(&execution).unwrap();
-        let restored: RootMoveTitleExecution = serde_json::from_str(&persisted).unwrap();
+        let restored: RootMoveTitleExecution = scryer_codec::json::from_str(&persisted).unwrap();
         let work = restored.to_planned_title();
         assert_eq!(
             work.files[0].source_path.file_name(),
@@ -1965,7 +1996,7 @@ mod tests {
         title.files = vec![colliding_file(None)];
         title.destination_entries = vec![DestinationItem::media("movie.mkv", 1_000)];
 
-        let planned = build_root_move_plan(&request(vec![title]));
+        let planned = build_root_move_plan(&request(vec![title])).expect("plan encodes");
 
         assert_eq!(planned.plan.counts.for_kind(PlanItemKind::Dedup), 1);
         assert_eq!(planned.plan.counts.for_kind(PlanItemKind::Rename), 0);
@@ -1991,7 +2022,7 @@ mod tests {
             size_bytes: 1_000,
         }];
 
-        let planned = build_root_move_plan(&request(vec![title]));
+        let planned = build_root_move_plan(&request(vec![title])).expect("plan encodes");
 
         assert_eq!(planned.warnings.len(), 2);
         assert!(planned.warnings[0].contains("crosses volumes"));
@@ -2003,11 +2034,12 @@ mod tests {
     /// selection voids an existing confirmation even when the items coincide.
     #[test]
     fn the_fingerprint_covers_the_selection() {
-        let first = build_root_move_plan(&request(vec![draft(TitleLocationClass::RootMove)]));
+        let first = build_root_move_plan(&request(vec![draft(TitleLocationClass::RootMove)]))
+            .expect("plan encodes");
 
         let mut wider = request(vec![draft(TitleLocationClass::RootMove)]);
         wider.selection.push("also-selected".to_string());
-        let second = build_root_move_plan(&wider);
+        let second = build_root_move_plan(&wider).expect("plan encodes");
 
         assert_ne!(first.plan.fingerprint, second.plan.fingerprint);
     }
@@ -2016,10 +2048,12 @@ mod tests {
     /// same instructions the confirmation was taken over (FR-033).
     #[test]
     fn the_execution_plan_round_trips_through_json() {
-        let planned = build_root_move_plan(&request(vec![draft(TitleLocationClass::RootMove)]));
+        let planned = build_root_move_plan(&request(vec![draft(TitleLocationClass::RootMove)]))
+            .expect("plan encodes");
 
         let json = serde_json::to_string(&planned.execution).expect("serialize");
-        let restored: RootMoveExecutionPlan = serde_json::from_str(&json).expect("deserialize");
+        let restored: RootMoveExecutionPlan =
+            scryer_codec::json::from_str(&json).expect("deserialize");
 
         assert_eq!(restored, planned.execution);
         assert_eq!(restored.to_work_plan(), planned.work_plan());
@@ -2079,9 +2113,13 @@ mod tests {
         let planned = build_root_move_plan(&request(vec![transfer_draft(
             Some(conversion),
             TitleAssociationFacts::default(),
-        )]));
+        )]))
+        .expect("plan encodes");
 
-        let headline = details_for(&planned, plan_reasons::FACET_CONVERSION);
+        let headline = details_for(
+            &planned,
+            plan_reasons::RootMovePlanReason::FacetConversion.code(),
+        );
         assert_eq!(headline.len(), 1, "the conversion is stated exactly once");
         assert!(
             headline[0].contains(crate::location::transfer_effects::FILES_KEEP_THEIR_NAMES),
@@ -2089,7 +2127,10 @@ mod tests {
             headline[0]
         );
 
-        let invalid = details_for(&planned, plan_reasons::FACET_SETTING_INVALID);
+        let invalid = details_for(
+            &planned,
+            plan_reasons::RootMovePlanReason::FacetSettingInvalid.code(),
+        );
         assert_eq!(
             invalid.len(),
             2,
@@ -2098,7 +2139,10 @@ mod tests {
         assert!(invalid.iter().any(|detail| detail.contains("filler")));
         assert!(invalid.iter().any(|detail| detail.contains("recap")));
 
-        let reset = details_for(&planned, plan_reasons::FACET_SETTING_RESET);
+        let reset = details_for(
+            &planned,
+            plan_reasons::RootMovePlanReason::FacetSettingReset.code(),
+        );
         assert_eq!(reset.len(), 1, "the derived MAL score resets: {reset:?}");
 
         let execution = planned.execution.title("title-1").expect("title planned");
@@ -2121,10 +2165,23 @@ mod tests {
         let planned = build_root_move_plan(&request(vec![transfer_draft(
             None,
             TitleAssociationFacts::default(),
-        )]));
+        )]))
+        .expect("plan encodes");
 
-        assert!(details_for(&planned, plan_reasons::FACET_CONVERSION).is_empty());
-        assert!(details_for(&planned, plan_reasons::COLLECTION_PRESERVATION).is_empty());
+        assert!(
+            details_for(
+                &planned,
+                plan_reasons::RootMovePlanReason::FacetConversion.code()
+            )
+            .is_empty()
+        );
+        assert!(
+            details_for(
+                &planned,
+                plan_reasons::RootMovePlanReason::CollectionPreservation.code()
+            )
+            .is_empty()
+        );
         let execution = planned.execution.title("title-1").expect("title planned");
         assert_eq!(execution.converted_facet, None);
         assert!(execution.dropped_tag_prefixes.is_empty());
@@ -2137,9 +2194,13 @@ mod tests {
         let planned = build_root_move_plan(&request(vec![transfer_draft(
             None,
             TitleAssociationFacts::new(2, 0, 0),
-        )]));
+        )]))
+        .expect("plan encodes");
 
-        let stated = details_for(&planned, plan_reasons::SERIES_MOVIE_LINKS);
+        let stated = details_for(
+            &planned,
+            plan_reasons::RootMovePlanReason::SeriesMovieLinks.code(),
+        );
         assert_eq!(stated.len(), 1);
         assert!(stated[0].contains("2 series-movie links"));
         assert!(
@@ -2151,8 +2212,15 @@ mod tests {
         let without = build_root_move_plan(&request(vec![transfer_draft(
             None,
             TitleAssociationFacts::default(),
-        )]));
-        assert!(details_for(&without, plan_reasons::SERIES_MOVIE_LINKS).is_empty());
+        )]))
+        .expect("plan encodes");
+        assert!(
+            details_for(
+                &without,
+                plan_reasons::RootMovePlanReason::SeriesMovieLinks.code()
+            )
+            .is_empty()
+        );
     }
 
     /// FR-062: the collection note appears when the facet converts and the title
@@ -2170,9 +2238,13 @@ mod tests {
         let planned = build_root_move_plan(&request(vec![transfer_draft(
             Some(conversion),
             TitleAssociationFacts::new(0, 3, 40),
-        )]));
+        )]))
+        .expect("plan encodes");
 
-        let noted = details_for(&planned, plan_reasons::COLLECTION_PRESERVATION);
+        let noted = details_for(
+            &planned,
+            plan_reasons::RootMovePlanReason::CollectionPreservation.code(),
+        );
         assert_eq!(noted.len(), 1);
         assert!(noted[0].contains("3 of its seasons"));
         assert!(noted[0].contains("40 of its episodes"));
@@ -2193,12 +2265,16 @@ mod tests {
         draft.class = TitleLocationClass::CatalogOnly;
         draft.files = Vec::new();
 
-        let planned = build_root_move_plan(&request(vec![draft]));
+        let planned = build_root_move_plan(&request(vec![draft])).expect("plan encodes");
 
         let execution = planned.execution.title("title-1").expect("title planned");
         assert_eq!(execution.converted_facet, Some(MediaFacet::Anime));
         assert_eq!(
-            details_for(&planned, plan_reasons::FACET_CONVERSION).len(),
+            details_for(
+                &planned,
+                plan_reasons::RootMovePlanReason::FacetConversion.code()
+            )
+            .len(),
             1
         );
     }
@@ -2274,21 +2350,32 @@ mod tests {
     /// both read.
     #[test]
     fn a_merge_is_previewed_as_a_merge_and_carries_its_target() {
-        let planned = build_root_move_plan(&request(vec![merge_draft(Some(merge_summary()))]));
+        let planned = build_root_move_plan(&request(vec![merge_draft(Some(merge_summary()))]))
+            .expect("plan encodes");
 
-        let merged = details_of(&planned, PlanItemKind::Merge, plan_reasons::TITLE_MERGE);
+        let merged = details_of(
+            &planned,
+            PlanItemKind::Merge,
+            plan_reasons::RootMovePlanReason::TitleMerge.code(),
+        );
         assert_eq!(merged.len(), 1);
         assert!(merged[0].contains("destination"));
         // FR-063 is the opposite of the transfer statement, so the transfer
         // statement must not be there.
-        assert!(details_for(&planned, plan_reasons::LIBRARY_TRANSFER).is_empty());
+        assert!(
+            details_for(
+                &planned,
+                plan_reasons::RootMovePlanReason::LibraryTransfer.code()
+            )
+            .is_empty()
+        );
 
         // FR-071: what the destination keeps, what it gains, what retires, and
         // which roles move.
         let wins = details_of(
             &planned,
             PlanItemKind::CatalogChange,
-            plan_reasons::MERGE_DESTINATION_WINS,
+            plan_reasons::RootMovePlanReason::MergeDestinationWins.code(),
         );
         assert_eq!(wins.len(), 1);
         assert!(wins[0].contains("4 media file record(s)"));
@@ -2296,7 +2383,7 @@ mod tests {
         let dropped = details_of(
             &planned,
             PlanItemKind::Warning,
-            plan_reasons::MERGE_DROPPED_DATA,
+            plan_reasons::RootMovePlanReason::MergeDroppedData.code(),
         );
         assert_eq!(dropped.len(), 1);
         assert!(dropped[0].contains("2 record(s)"));
@@ -2304,7 +2391,7 @@ mod tests {
         let roles = details_of(
             &planned,
             PlanItemKind::RoleChange,
-            plan_reasons::MERGE_ROLE_CHANGE,
+            plan_reasons::RootMovePlanReason::MergeRoleChange.code(),
         );
         assert_eq!(roles.len(), 1);
         assert!(
@@ -2354,7 +2441,7 @@ mod tests {
             needs_resolution: 1,
             ..ClassificationCounts::default()
         };
-        let planned = build_root_move_plan(&plan_request);
+        let planned = build_root_move_plan(&plan_request).expect("plan encodes");
 
         assert!(planned.plan.blocks_start());
         assert!(planned.execution.titles.is_empty());
@@ -2362,7 +2449,7 @@ mod tests {
         let named = details_of(
             &planned,
             PlanItemKind::Blocked,
-            plan_reasons::MERGE_RECORDS_UNMAPPED,
+            plan_reasons::RootMovePlanReason::MergeRecordsUnmapped.code(),
         );
         assert_eq!(named.len(), 1);
         assert!(named[0].contains("wanted_items"));
@@ -2401,14 +2488,14 @@ mod tests {
             needs_resolution: 1,
             ..ClassificationCounts::default()
         };
-        let planned = build_root_move_plan(&plan_request);
+        let planned = build_root_move_plan(&plan_request).expect("plan encodes");
 
         assert!(planned.plan.blocks_start());
         assert!(
             details_of(
                 &planned,
                 PlanItemKind::Blocked,
-                plan_reasons::MERGE_RECORDS_UNMAPPED
+                plan_reasons::RootMovePlanReason::MergeRecordsUnmapped.code()
             )
             .is_empty()
         );
@@ -2421,7 +2508,10 @@ mod tests {
             .iter()
             .filter(|item| {
                 item.reason_code.as_deref()
-                    == Some(plan_reasons::MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION)
+                    == Some(
+                        plan_reasons::RootMovePlanReason::MergeQualityProfileNotOnDestination
+                            .code(),
+                    )
             })
             .collect();
         let file_ids: Vec<_> = items
@@ -2441,7 +2531,8 @@ mod tests {
     /// (FR-029 applies to root changes and consolidations only).
     #[test]
     fn a_root_move_takes_the_simple_confirmation() {
-        let planned = build_root_move_plan(&request(vec![draft(TitleLocationClass::RootMove)]));
+        let planned = build_root_move_plan(&request(vec![draft(TitleLocationClass::RootMove)]))
+            .expect("plan encodes");
 
         assert!(!planned.plan.confirmation.requires_typed_confirmation());
         assert_eq!(

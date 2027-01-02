@@ -91,7 +91,7 @@ impl AppUseCase {
                     })?;
             }
             other => {
-                return Err(AppError::validation_refused(crate::error_reasons::plugins::TYPE_RUNTIME_REMOVAL_UNSUPPORTED, format!(
+                return Err(AppError::validation_refused(crate::PluginReason::TypeRuntimeRemovalUnsupported, format!(
                     "unsupported plugin_type '{}' for runtime removal",
                     other
                 )));
@@ -99,6 +99,28 @@ impl AppUseCase {
         }
 
         Ok(())
+    }
+}
+impl AppUseCase {
+    /// Tells the subtitle provider which plugins are installed.
+    fn tell_installed_subtitle_plugins(&self, installations: &[PluginInstallation]) {
+        let Some(provider) = self
+            .services
+            .integrations
+            .subtitle_plugin_provider
+            .available()
+        else {
+            return;
+        };
+        let installed = installations
+            .iter()
+            .filter(|installation| installation.plugin_type == "subtitle_provider")
+            .map(|installation| crate::InstalledPluginResources {
+                plugin_id: installation.plugin_id.clone(),
+                descriptor: parse_persisted_plugin_descriptor(installation).ok(),
+            })
+            .collect::<Vec<_>>();
+        provider.set_installed_plugins(&installed);
     }
 }
 impl AppUseCase {
@@ -127,14 +149,22 @@ impl AppUseCase {
             .compatibility_blockers
             .read()
             .await
-            .keys()
-            .cloned()
+            .iter()
+            .map(|(plugin_id, blocker)| (plugin_id.clone(), blocker.clone()))
             .collect::<Vec<_>>();
+        let ownership = if blocked
+            .iter()
+            .any(|(_, blocker)| matches!(blocker, PluginBlocker::ProviderNameTaken))
+        {
+            Some(self.current_provider_ownership().await?)
+        } else {
+            None
+        };
         // Plugin types of installations whose blocker cleared. A blocked
         // plugin was left out of its provider, so clearing the blocker alone
         // would leave it unloaded until the next full reload.
         let mut recovered_plugin_types = Vec::new();
-        for id in blocked {
+        for (id, blocker) in blocked {
             let installation = self
                 .services
                 .customization
@@ -143,6 +173,12 @@ impl AppUseCase {
                 .await?;
             let recovered = match installation {
                 None => true,
+                Some(_) if matches!(blocker, PluginBlocker::ProviderNameTaken) => {
+                    // The reload below looks at everything else about it.
+                    ownership
+                        .as_ref()
+                        .is_some_and(|ownership| !ownership.holds(&id))
+                }
                 Some(ref installation)
                     if installation_is_host_blocked(installation)
                         || !installation_sdk_contract_is_host_compatible(installation) =>
@@ -153,18 +189,13 @@ impl AppUseCase {
                     self.bundled_plugin_settings(installation).await.is_ok()
                 }
                 Some(ref installation) => {
-                    match self
-                        .load_runtime_plugin_for_installation(installation)
-                        .await
-                    {
-                        Ok(runtime) => {
-                            self.validate_component_upgrade_runtime(installation, &runtime)
+                    match self.check_stored_plugin(installation).await {
+                        Ok(checked) => {
+                            // Before the reload below, which reads the row.
+                            self.store_refreshed_descriptor(checked.refreshed).await?;
+                            self.runtime_plugin_settings(installation, &checked.descriptor)
                                 .await
                                 .is_ok()
-                                && self
-                                    .runtime_plugin_settings(installation, &runtime.descriptor)
-                                    .await
-                                    .is_ok()
                         }
                         Err(_) => false,
                     }
@@ -198,6 +229,23 @@ impl AppUseCase {
                     .any(|plugin_type| is_indexer_plugin_type(plugin_type)))
         {
             self.rebuild_user_rules_engine().await?;
+        }
+
+        if plugin_types.contains(&"subtitle_provider") {
+            // The change is already made; what is told here only decides which
+            // downloaded files are kept, and the next change tells it again.
+            match self
+                .services
+                .customization
+                .plugin_installations
+                .list_plugin_installations()
+                .await
+            {
+                Ok(installations) => self.tell_installed_subtitle_plugins(&installations),
+                Err(error) => {
+                    tracing::warn!(error = %error, "installed subtitle plugins not read");
+                }
+            }
         }
 
         let mut families = plugin_types
@@ -287,7 +335,7 @@ impl AppUseCase {
                     .unwrap_or_default();
                 let update_available =
                     inst.zip(selected).is_some_and(|(installation, resolved)| {
-                        catalog_plugin_update_available(installation, resolved)
+                        self.catalog_plugin_update_offered(installation, resolved)
                     });
 
                 result.push(RegistryPlugin {
@@ -313,6 +361,7 @@ impl AppUseCase {
                         .map(|installation| source_kind_label(installation.source_kind))
                         .or_else(|| Some(source_kind_label(PluginSourceKind::Downloaded))),
                     blocked_reason: None,
+                blocked_reason_code: None,
                     wasm_url: selected.map(|value| value.artifact.url.clone()),
                     wasm_sha256: None,
                     min_scryer_version: selected_release
@@ -356,7 +405,7 @@ impl AppUseCase {
                     ))
                 });
             let update_available = inst.is_some_and(|installation| {
-                catalog_plugin_update_available(installation, &resolved)
+                self.catalog_plugin_update_offered(installation, &resolved)
             });
 
             result.push(RegistryPlugin {
@@ -382,6 +431,7 @@ impl AppUseCase {
                     .map(|installation| source_kind_label(installation.source_kind))
                     .or_else(|| Some(source_kind_label(resolved.source_kind))),
                 blocked_reason: None,
+                blocked_reason_code: None,
                 wasm_url: Some(resolved.artifact.url.clone()),
                 wasm_sha256: None,
                 min_scryer_version: resolved.release.min_scryer_version.clone(),
@@ -425,6 +475,7 @@ impl AppUseCase {
                     source_url: inst.source_url.clone(),
                     source_kind: Some(source_kind_label(inst.source_kind)),
                     blocked_reason: None,
+                blocked_reason_code: None,
                     wasm_url: None,
                     wasm_sha256: None,
                     min_scryer_version: None,
@@ -442,7 +493,11 @@ impl AppUseCase {
 
         let blockers = self.runtime.plugins.compatibility_blockers.read().await;
         for plugin in &mut result {
-            plugin.blocked_reason = blockers.get(&plugin.id).cloned();
+            let blocker = blockers.get(&plugin.id);
+            plugin.blocked_reason = blocker.map(PluginBlocker::sentence);
+            plugin.blocked_reason_code = blocker
+                .and_then(PluginBlocker::reason_code)
+                .map(str::to_string);
         }
         Ok(result)
     }

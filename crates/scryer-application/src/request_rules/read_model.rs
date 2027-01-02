@@ -136,7 +136,7 @@ impl AppUseCase {
         let request_id = request_id.trim();
         if request_id.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::request_rules::MEDIA_REQUEST_ID_REQUIRED,
+                crate::RequestRuleReason::MediaRequestIdRequired,
                 "media request id is required",
             ));
         }
@@ -148,7 +148,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::request_rules::MEDIA_REQUEST_NOT_FOUND,
+                    crate::RequestRuleReason::MediaRequestNotFound,
                     "media request not found",
                 )
             })?;
@@ -163,7 +163,7 @@ impl AppUseCase {
                 .any(|requester| requester.user_id == actor.id)
         {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::request_rules::DECISION_READ_FORBIDDEN,
+                crate::RequestRuleReason::DecisionReadForbidden,
                 "You may not read this request's decision".to_string(),
             ));
         }

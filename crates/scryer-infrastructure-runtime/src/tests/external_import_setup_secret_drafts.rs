@@ -57,11 +57,17 @@ fn duplicate_instance_draft(label: &str) -> ExternalImportSetupSecretDraftInput 
 async fn create_users(services: &SqliteServices) -> (User, User) {
     let users = user_store(services);
     let owner = users
-        .create(User::new_admin("external-import-secret-owner"))
+        .create(
+            User::new_admin("external-import-secret-owner"),
+            Default::default(),
+        )
         .await
         .expect("owner user should create");
     let other = users
-        .create(User::new_admin("external-import-secret-other"))
+        .create(
+            User::new_admin("external-import-secret-other"),
+            Default::default(),
+        )
         .await
         .expect("other user should create");
     (owner, other)

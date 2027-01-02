@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  afterSkippingRows,
   allRowsSelected,
   invertedRowSelection,
+  mappingsToQueue,
   rowsForBulkAction,
   toggledRowSelection,
   withRowTargets,
@@ -58,4 +60,38 @@ test("applying targets to the selected rows leaves the other rows' choices", () 
     row.candidateId === "c2" ? "episode:e9" : null,
   );
   assert.equal(kept, mappings);
+});
+
+test("the Queue button sends only the selected rows with a target, or every row with one when none is selected", () => {
+  const mappings = { c1: "episode:e1", c2: "__unassigned__", c3: "episode:e3" };
+  assert.deepEqual(mappingsToQueue(mappings, new Set(), "__unassigned__"), [
+    ["c1", "episode:e1"],
+    ["c3", "episode:e3"],
+  ]);
+  assert.deepEqual(
+    mappingsToQueue(mappings, new Set(["c3"]), "__unassigned__"),
+    [["c3", "episode:e3"]],
+  );
+  // A selected row without a target is not queued.
+  assert.deepEqual(
+    mappingsToQueue(mappings, new Set(["c2"]), "__unassigned__"),
+    [],
+  );
+});
+
+test("skipping the selected rows clears the selection so the rest can be queued", () => {
+  const mappings = { c1: "episode:e1", c2: "episode:e2", c3: "episode:e3" };
+  const skipped = afterSkippingRows(
+    mappings,
+    rowsForBulkAction(ROWS, new Set(["c2"])),
+    "__unassigned__",
+  );
+  assert.equal(skipped.selected.size, 0);
+  assert.deepEqual(
+    mappingsToQueue(skipped.mappings, skipped.selected, "__unassigned__"),
+    [
+      ["c1", "episode:e1"],
+      ["c3", "episode:e3"],
+    ],
+  );
 });

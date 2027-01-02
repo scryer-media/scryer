@@ -90,7 +90,20 @@ pub(super) struct MockExternalImportMonitorSnapshotRepo {
     pub(super) fail_reads_after: Mutex<Option<i32>>,
     pub(super) fail_arr_index_read_once: AtomicBool,
     pub(super) fail_arr_file_lookup: AtomicBool,
+    /// Refuses to keep a series' monitoring for its hydration.
+    pub(super) fail_keep: AtomicBool,
+    /// Canceled as soon as a chunk batch is read.
+    pub(super) cancel_on_read: Mutex<Option<tokio_util::sync::CancellationToken>>,
+    /// Chunk batches read, and session prefixes looked up.
+    pub(super) batch_reads: AtomicUsize,
+    pub(super) prefix_reads: AtomicUsize,
+    /// The catalog sessions are kept for, as the store joins them.
+    pub(super) titles: Option<Arc<Mutex<Vec<Title>>>>,
 }
+
+/// When the test snapshots are staged unless a test says otherwise. Older than
+/// any title a test creates, so those titles count as brought in by the import.
+pub(super) const SNAPSHOT_STAGED_AT: &str = "2000-01-01T00:00:00+00:00";
 
 #[async_trait]
 impl ExternalImportMonitorSnapshotRepository for MockExternalImportMonitorSnapshotRepo {
@@ -118,7 +131,21 @@ impl ExternalImportMonitorSnapshotRepository for MockExternalImportMonitorSnapsh
         &self,
         chunk: &ExternalImportMonitorSnapshotChunk,
     ) -> AppResult<()> {
-        self.chunks.lock().await.push(chunk.clone());
+        if self.fail_keep.load(Ordering::SeqCst)
+            && chunk
+                .session_id
+                .starts_with(crate::types::EXTERNAL_IMPORT_MONITOR_TITLE_SESSION_PREFIX)
+        {
+            return Err(AppError::Repository("injected keep failure".into()));
+        }
+        let mut chunks = self.chunks.lock().await;
+        chunks.retain(|stored| {
+            stored.session_id != chunk.session_id
+                || stored.facet != chunk.facet
+                || stored.entry_kind != chunk.entry_kind
+                || stored.chunk_index != chunk.chunk_index
+        });
+        chunks.push(chunk.clone());
         Ok(())
     }
 
@@ -130,6 +157,10 @@ impl ExternalImportMonitorSnapshotRepository for MockExternalImportMonitorSnapsh
         after_chunk_index: Option<i32>,
         limit: i32,
     ) -> AppResult<Vec<ExternalImportMonitorSnapshotChunk>> {
+        self.batch_reads.fetch_add(1, Ordering::SeqCst);
+        if let Some(cancel) = self.cancel_on_read.lock().await.as_ref() {
+            cancel.cancel();
+        }
         if self.fail_arr_index_read_once.swap(false, Ordering::SeqCst) {
             return Err(AppError::Repository(
                 "injected Arr index read failure".into(),
@@ -212,6 +243,54 @@ impl ExternalImportMonitorSnapshotRepository for MockExternalImportMonitorSnapsh
         Ok(())
     }
 
+    async fn delete_external_import_monitor_snapshot_chunks_without_title(
+        &self,
+        title_session_prefix: &str,
+    ) -> AppResult<()> {
+        let Some(titles) = self.titles.as_ref() else {
+            return Ok(());
+        };
+        let sessions = titles
+            .lock()
+            .await
+            .iter()
+            .map(|title| format!("{title_session_prefix}{}", title.id))
+            .collect::<HashSet<_>>();
+        self.chunks.lock().await.retain(|chunk| {
+            !chunk.session_id.starts_with(title_session_prefix)
+                || sessions.contains(&chunk.session_id)
+        });
+        Ok(())
+    }
+
+    async fn earliest_external_import_monitor_snapshot_chunk_time(
+        &self,
+        session_id: &str,
+        facet: MediaFacet,
+    ) -> AppResult<Option<chrono::DateTime<Utc>>> {
+        Ok(self
+            .chunks
+            .lock()
+            .await
+            .iter()
+            .filter(|chunk| chunk.session_id == session_id && chunk.facet == facet)
+            .filter_map(|chunk| chunk.created_at.parse().ok())
+            .min())
+    }
+
+    async fn has_external_import_monitor_snapshot_session_prefix(
+        &self,
+        session_prefix: &str,
+    ) -> AppResult<bool> {
+        self.prefix_reads.fetch_add(1, Ordering::SeqCst);
+        Ok(self
+            .chunks
+            .lock()
+            .await
+            .iter()
+            .any(|chunk| chunk.session_id.starts_with(session_prefix)))
+    }
+
     async fn delete_external_import_monitor_snapshot_chunks_except_session_prefix(
         &self,
         preserved_session_prefix: &str,
@@ -241,7 +320,7 @@ pub(super) async fn append_movie_monitor_snapshot_chunk_for_library(
             entry_kind: ExternalImportMonitorSnapshotEntryKind::Movie,
             chunk_index: 0,
             payload_ndjson,
-            created_at: Utc::now().to_rfc3339(),
+            created_at: SNAPSHOT_STAGED_AT.into(),
         },
     )
     .await
@@ -270,7 +349,7 @@ pub(super) async fn append_series_monitor_snapshot_chunk(
             entry_kind: ExternalImportMonitorSnapshotEntryKind::Series,
             chunk_index: 0,
             payload_ndjson,
-            created_at: Utc::now().to_rfc3339(),
+            created_at: SNAPSHOT_STAGED_AT.into(),
         },
     )
     .await
@@ -795,6 +874,14 @@ impl MediaRequestRepository for MockMediaRequestRepo {
             candidate.status == MediaRequestStatus::Pending
                 && candidate.library_id == request.library_id
                 && candidate.facet == request.facet
+                && if request.requested_monitor_type.as_deref() == Some("advanced") {
+                    candidate.id == request.id
+                        || (resolution.status != MediaRequestStatus::Rejected
+                            && candidate.requested_monitor_type.as_deref() != Some("advanced"))
+                } else {
+                    resolution.status != MediaRequestStatus::Rejected
+                        || candidate.requested_monitor_type.as_deref() != Some("advanced")
+                }
                 && candidate.external_ids.iter().any(|candidate_id| {
                     request.external_ids.iter().any(|request_id| {
                         candidate_id.source == request_id.source

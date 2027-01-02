@@ -27,9 +27,28 @@ impl HydrationSource {
     fn refresh_recommendations_inline(&self) -> bool {
         matches!(self, Self::Maintenance)
     }
+
+    /// Whether someone is waiting for the result, which puts its
+    /// recommendations refresh ahead of the background ones.
+    fn is_interactive(&self) -> bool {
+        match self {
+            Self::Interactive => true,
+            Self::BackgroundDue
+            | Self::LibraryScanFull
+            | Self::LibraryScanAdditive
+            | Self::Maintenance => false,
+        }
+    }
 }
 
 const TITLE_RECOMMENDATION_REFRESH_WORKER_COUNT: usize = 2;
+
+/// The least time between two background recommendations batches, across all
+/// workers. A batch is one gateway request for up to
+/// [`crate::TITLE_RECOMMENDATIONS_BATCH_SIZE`] titles. The gateway refills ten
+/// requests a second; two a second leave most of that for the matching and
+/// hydration an import waits for, and give the next batch time to fill.
+const TITLE_RECOMMENDATION_BACKGROUND_BATCH_INTERVAL: Duration = Duration::from_millis(500);
 
 fn title_more_like_this_refresh_due(
     now: chrono::DateTime<chrono::Utc>,
@@ -74,11 +93,63 @@ enum TitleRecommendationRefreshEnqueueOutcome {
     SkippedInFlight,
 }
 
+/// How soon a pending refresh runs. Declared in the order the lanes are served.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum TitleRecommendationRefreshLane {
+    /// Someone is waiting for the result.
+    Interactive,
+    /// The recommendations are already in hand, so no gateway request is made.
+    Seeded,
+    /// Background work, sent to the gateway in batches spaced by
+    /// [`TITLE_RECOMMENDATION_BACKGROUND_BATCH_INTERVAL`].
+    Paced,
+}
+
+impl TitleRecommendationRefreshLane {
+    fn of(job: &TitleRecommendationRefreshJob) -> Self {
+        if job.source.is_interactive() {
+            Self::Interactive
+        } else if job.seeded_more_like_this.is_empty() {
+            Self::Paced
+        } else {
+            Self::Seeded
+        }
+    }
+}
+
+/// Place in the queue: the lane, then first come first served within it.
+type TitleRecommendationRefreshOrder = (TitleRecommendationRefreshLane, u64);
+
+struct PendingTitleRecommendationRefresh {
+    order: TitleRecommendationRefreshOrder,
+    job: TitleRecommendationRefreshJob,
+}
+
+/// What a worker took from the queue; every title in it is in flight.
+enum TitleRecommendationRefreshWork {
+    /// An interactive or seeded job, run by itself.
+    Single(Box<TitleRecommendationRefreshJob>),
+    /// Paced jobs that share one gateway request: at least one, at most
+    /// [`crate::TITLE_RECOMMENDATIONS_BATCH_SIZE`].
+    Batch(Vec<TitleRecommendationRefreshJob>),
+}
+
+/// What a worker does next.
+enum TitleRecommendationRefreshNext {
+    Run(TitleRecommendationRefreshWork),
+    /// Only paced jobs are ready, and the next batch may not start before this.
+    WaitUntil(tokio::time::Instant),
+    Idle,
+}
+
 #[derive(Default)]
 pub(crate) struct TitleRecommendationRefreshQueue {
-    pending_order: VecDeque<String>,
-    pending: HashMap<String, TitleRecommendationRefreshJob>,
+    pending_order: BTreeMap<TitleRecommendationRefreshOrder, String>,
+    pending: HashMap<String, PendingTitleRecommendationRefresh>,
     in_flight: HashSet<String>,
+    next_sequence: u64,
+    /// When the next paced batch may start; `None` before the first one.
+    next_paced_slot: Option<tokio::time::Instant>,
     workers_started: bool,
 }
 
@@ -92,17 +163,39 @@ impl TitleRecommendationRefreshQueue {
         }
     }
 
+    /// Queues the job, replacing one already pending for the same title. The
+    /// replacement keeps the place in the queue unless its lane changes. A
+    /// title someone is waiting for stays in the interactive lane.
     fn enqueue(
         &mut self,
         job: TitleRecommendationRefreshJob,
     ) -> TitleRecommendationRefreshEnqueueOutcome {
         let title_id = job.title.id.clone();
-        let was_pending = self.pending.insert(title_id.clone(), job).is_some();
-        if !was_pending {
-            self.pending_order.push_back(title_id.clone());
-        }
+        let previous = self.pending.get(&title_id).map(|pending| pending.order);
+        let lane = match previous {
+            Some((TitleRecommendationRefreshLane::Interactive, _)) => {
+                TitleRecommendationRefreshLane::Interactive
+            }
+            Some(_) | None => TitleRecommendationRefreshLane::of(&job),
+        };
+        let order = match previous {
+            Some(order) if order.0 == lane => order,
+            Some(_) | None => {
+                if let Some(order) = previous {
+                    self.pending_order.remove(&order);
+                }
+                let order = (lane, self.next_sequence);
+                self.next_sequence = self.next_sequence.wrapping_add(1);
+                self.pending_order.insert(order, title_id.clone());
+                order
+            }
+        };
+        self.pending.insert(
+            title_id.clone(),
+            PendingTitleRecommendationRefresh { order, job },
+        );
 
-        if was_pending {
+        if previous.is_some() {
             TitleRecommendationRefreshEnqueueOutcome::ReplacedPending
         } else if self.in_flight.contains(&title_id) {
             TitleRecommendationRefreshEnqueueOutcome::QueuedAfterInFlight
@@ -123,20 +216,67 @@ impl TitleRecommendationRefreshQueue {
         self.enqueue(job)
     }
 
-    fn take_next(&mut self) -> Option<TitleRecommendationRefreshJob> {
-        let queued = self.pending_order.len();
-        for _ in 0..queued {
-            let title_id = self.pending_order.pop_front()?;
-            if self.in_flight.contains(&title_id) {
-                self.pending_order.push_back(title_id);
-                continue;
-            }
-            if let Some(job) = self.pending.remove(&title_id) {
-                self.in_flight.insert(title_id);
-                return Some(job);
-            }
+    /// Takes the next work that may start at `now`. Paced jobs are taken as a
+    /// batch, which reserves its slot as it is taken; before the slot is due
+    /// they stay in the queue.
+    fn take_next(&mut self, now: tokio::time::Instant) -> TitleRecommendationRefreshNext {
+        if let Some(job) = self.take_unpaced() {
+            return TitleRecommendationRefreshNext::Run(TitleRecommendationRefreshWork::Single(job));
         }
-        None
+        let orders = self
+            .ready_orders()
+            .take(crate::TITLE_RECOMMENDATIONS_BATCH_SIZE)
+            .collect::<Vec<_>>();
+        if orders.is_empty() {
+            return TitleRecommendationRefreshNext::Idle;
+        }
+        if let Some(slot) = self.next_paced_slot.filter(|slot| *slot > now) {
+            return TitleRecommendationRefreshNext::WaitUntil(slot);
+        }
+        self.reserve_paced_slot(now);
+        TitleRecommendationRefreshNext::Run(TitleRecommendationRefreshWork::Batch(
+            orders
+                .into_iter()
+                .filter_map(|order| self.take(order))
+                .collect(),
+        ))
+    }
+
+    /// Takes the next interactive or seeded job, which never waits for a slot.
+    fn take_unpaced(&mut self) -> Option<Box<TitleRecommendationRefreshJob>> {
+        let order = self
+            .ready_orders()
+            .next()
+            .filter(|(lane, _)| *lane != TitleRecommendationRefreshLane::Paced)?;
+        self.take(order).map(Box::new)
+    }
+
+    /// The pending jobs that may run, in order. Skips the titles in flight, at
+    /// most one batch per worker.
+    fn ready_orders(&self) -> impl Iterator<Item = TitleRecommendationRefreshOrder> + '_ {
+        self.pending_order
+            .iter()
+            .filter(|(_, title_id)| !self.in_flight.contains(*title_id))
+            .map(|(order, _)| *order)
+    }
+
+    /// Moves one pending job in flight.
+    fn take(
+        &mut self,
+        order: TitleRecommendationRefreshOrder,
+    ) -> Option<TitleRecommendationRefreshJob> {
+        let title_id = self.pending_order.remove(&order)?;
+        let (title_id, pending) = self.pending.remove_entry(&title_id)?;
+        self.in_flight.insert(title_id);
+        Some(pending.job)
+    }
+
+    /// Reserves the next free slot for a paced request and returns it; it is
+    /// `now` when no earlier request is too close.
+    fn reserve_paced_slot(&mut self, now: tokio::time::Instant) -> tokio::time::Instant {
+        let slot = self.next_paced_slot.map_or(now, |slot| slot.max(now));
+        self.next_paced_slot = Some(slot + TITLE_RECOMMENDATION_BACKGROUND_BATCH_INTERVAL);
+        slot
     }
 
     fn complete(&mut self, title_id: &str) {
@@ -145,6 +285,80 @@ impl TitleRecommendationRefreshQueue {
 
     fn has_pending(&self) -> bool {
         !self.pending.is_empty()
+    }
+}
+
+/// Waits for the next work a worker may run; `None` once workers shut down.
+///
+/// A paced batch is not taken until its slot is due, so a worker waiting for
+/// one holds no job. The wait ends when the queue is woken, and an interactive or
+/// seeded job that arrives meanwhile is taken at once.
+async fn next_title_recommendation_refresh_work(
+    queue: &tokio::sync::Mutex<TitleRecommendationRefreshQueue>,
+    wake: &tokio::sync::Notify,
+    shutdown: &tokio_util::sync::CancellationToken,
+) -> Option<TitleRecommendationRefreshWork> {
+    loop {
+        if shutdown.is_cancelled() {
+            return None;
+        }
+        let next = queue.lock().await.take_next(tokio::time::Instant::now());
+        match next {
+            TitleRecommendationRefreshNext::Run(work) => return Some(work),
+            TitleRecommendationRefreshNext::WaitUntil(slot) => {
+                tokio::select! {
+                    _ = shutdown.cancelled() => return None,
+                    _ = wake.notified() => {},
+                    _ = tokio::time::sleep_until(slot) => {},
+                }
+            }
+            TitleRecommendationRefreshNext::Idle => {
+                tokio::select! {
+                    _ = shutdown.cancelled() => return None,
+                    _ = wake.notified() => {},
+                }
+            }
+        }
+    }
+}
+
+/// Whether the requests of a single-title refresh wait for the paced slots.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TitleRecommendationRequestPacing {
+    Unpaced,
+    Paced,
+}
+
+/// What the gateway is asked about a title, with the keys that name the title
+/// itself; `None` when it has no id the gateway could look up.
+fn title_recommendations_refresh_subject(
+    title: &Title,
+    external_ids: &[scryer_domain::ExternalId],
+    source: HydrationSource,
+) -> Option<(crate::DiscoverySubjectInput, Vec<String>)> {
+    let subject = crate::discovery::title_recommendations_subject(title, external_ids);
+    if subject.is_none() {
+        debug!(
+            hydration_source = source.as_str(),
+            facet = title.facet.as_str(),
+            title_id = %title.id,
+            "skipping title recommendations refresh: title has no recommendation subject ids"
+        );
+    }
+    subject
+}
+
+fn title_more_like_this_input(
+    subject: crate::DiscoverySubjectInput,
+    language: &str,
+) -> crate::TitleRecommendationsInput {
+    crate::TitleRecommendationsInput {
+        subject,
+        query: String::new(),
+        limit: TITLE_MORE_LIKE_THIS_HYDRATION_LIMIT as i32,
+        language: language.to_string(),
+        include_unresolved: true,
+        relation: None,
     }
 }
 
@@ -167,9 +381,20 @@ pub(crate) struct HydrationBatchOutcome {
 pub(crate) struct HydrationFailure {
     pub(crate) message: String,
     pub(crate) repository_kind: Option<crate::RepositoryErrorKind>,
+    /// Set when SMG said why an anime-only series has no metadata.
+    pub(crate) anime_series: Option<AnimeSeriesReason>,
 }
 impl HydrationFailure {
+    /// The reason to come back later, when SMG has the series but not its
+    /// metadata yet. Such a title is waiting, not broken.
+    pub(crate) fn waiting(&self) -> Option<AnimeSeriesReason> {
+        self.anime_series.filter(|reason| reason.is_waiting())
+    }
+
     pub(crate) fn into_app_error(self) -> AppError {
+        if let Some(reason) = self.anime_series {
+            return reason.refusal_with(self.message);
+        }
         match self.repository_kind {
             Some(kind) => AppError::repository_failure(kind, self.message),
             None => AppError::Repository(self.message),
@@ -181,6 +406,7 @@ impl From<String> for HydrationFailure {
         Self {
             message,
             repository_kind: None,
+            anime_series: None,
         }
     }
 }
@@ -188,6 +414,7 @@ impl From<AppError> for HydrationFailure {
     fn from(error: AppError) -> Self {
         Self {
             repository_kind: error.repository_kind(),
+            anime_series: AnimeSeriesReason::of(&error),
             message: error.to_string(),
         }
     }
@@ -243,6 +470,9 @@ pub(crate) fn library_layout_write_lock() -> &'static tokio::sync::Mutex<()> {
 
 pub(crate) fn is_non_retryable_hydration_failure(failure: &HydrationFailure) -> bool {
     failure.repository_kind == Some(crate::RepositoryErrorKind::TitleExternalIdConflict)
+        || failure
+            .anime_series
+            .is_some_and(|reason| !reason.is_waiting())
 }
 
 /// Derive a numbering bridge from the episode orders TVDB publishes.
@@ -289,7 +519,7 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod location_lock_tests {
     use super::*;
 
@@ -327,13 +557,15 @@ mod location_lock_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod title_recommendation_refresh_queue_tests {
     use super::*;
     use chrono::Utc;
 
     fn queue_title(id: &str, name: &str) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: id.to_string(),
             library_id: scryer_domain::default_library_id_for_facet(&MediaFacet::Movie),
             name: name.to_string(),
@@ -383,6 +615,254 @@ mod title_recommendation_refresh_queue_tests {
         )
     }
 
+    fn interactive_job(id: &str, name: &str) -> TitleRecommendationRefreshJob {
+        TitleRecommendationRefreshJob {
+            source: HydrationSource::Interactive,
+            ..job(id, name)
+        }
+    }
+
+    fn seeded_job(id: &str, name: &str) -> TitleRecommendationRefreshJob {
+        TitleRecommendationRefreshJob {
+            seeded_more_like_this: vec![crate::DiscoveryTitle::default()],
+            ..job(id, name)
+        }
+    }
+
+    fn work_jobs(work: TitleRecommendationRefreshWork) -> Vec<TitleRecommendationRefreshJob> {
+        match work {
+            TitleRecommendationRefreshWork::Single(job) => vec![*job],
+            TitleRecommendationRefreshWork::Batch(jobs) => jobs,
+        }
+    }
+
+    fn work_names(work: TitleRecommendationRefreshWork) -> Vec<String> {
+        work_jobs(work)
+            .into_iter()
+            .map(|job| job.title.name)
+            .collect()
+    }
+
+    /// The names of the next work once any wait for a slot is over; empty when
+    /// nothing is ready.
+    fn take_work(queue: &mut TitleRecommendationRefreshQueue) -> Vec<String> {
+        let now = tokio::time::Instant::now();
+        let now = queue.next_paced_slot.map_or(now, |slot| slot.max(now));
+        match queue.take_next(now) {
+            TitleRecommendationRefreshNext::Run(work) => work_names(work),
+            TitleRecommendationRefreshNext::WaitUntil(_) | TitleRecommendationRefreshNext::Idle => {
+                Vec::new()
+            }
+        }
+    }
+
+    fn take_names(queue: &mut TitleRecommendationRefreshQueue) -> Vec<String> {
+        std::iter::from_fn(|| Some(take_work(queue)).filter(|names| !names.is_empty()))
+            .flatten()
+            .collect()
+    }
+
+    #[test]
+    fn a_paced_batch_takes_the_ready_background_jobs_in_order() {
+        let batch_size = crate::TITLE_RECOMMENDATIONS_BATCH_SIZE;
+        let mut queue = TitleRecommendationRefreshQueue::default();
+        queue.enqueue(job("running", "Running"));
+        assert_eq!(take_work(&mut queue), ["Running"]);
+
+        // A follow-up of a running title waits; the batch goes on without it.
+        queue.enqueue(job("running", "Running Follow Up"));
+        let names = (0..batch_size + 2)
+            .map(|index| format!("Background {index}"))
+            .collect::<Vec<_>>();
+        for name in &names {
+            queue.enqueue(job(name, name));
+        }
+        queue.enqueue(seeded_job("seeded", "Seeded"));
+        queue.enqueue(interactive_job("opened", "Opened"));
+
+        assert_eq!(take_work(&mut queue), ["Opened"]);
+        assert_eq!(take_work(&mut queue), ["Seeded"]);
+        assert_eq!(take_work(&mut queue), names[..batch_size]);
+        assert!(
+            names[..batch_size]
+                .iter()
+                .all(|name| queue.in_flight.contains(name))
+        );
+        queue.complete("running");
+        let mut rest = vec!["Running Follow Up".to_string()];
+        rest.extend_from_slice(&names[batch_size..]);
+        assert_eq!(take_work(&mut queue), rest);
+        assert!(take_work(&mut queue).is_empty());
+        assert!(queue.pending_order.is_empty());
+    }
+
+    #[test]
+    fn a_retrying_worker_takes_only_jobs_that_need_no_slot() {
+        let mut queue = TitleRecommendationRefreshQueue::default();
+        queue.enqueue(job("title-1", "Emberfall"));
+        queue.enqueue(seeded_job("title-2", "Cinderwake"));
+        queue.enqueue(interactive_job("title-3", "Ashgrove"));
+
+        let taken = std::iter::from_fn(|| queue.take_unpaced())
+            .map(|job| job.title.name)
+            .collect::<Vec<_>>();
+        assert_eq!(taken, ["Ashgrove", "Cinderwake"]);
+        assert!(queue.has_pending());
+    }
+
+    #[test]
+    fn interactive_jobs_are_taken_before_background_jobs() {
+        let mut queue = TitleRecommendationRefreshQueue::default();
+        queue.enqueue(job("title-1", "Background One"));
+        queue.enqueue(interactive_job("title-2", "Opened First"));
+        queue.enqueue(job("title-3", "Background Two"));
+        queue.enqueue(interactive_job("title-4", "Opened Second"));
+
+        assert_eq!(
+            take_names(&mut queue),
+            [
+                "Opened First",
+                "Opened Second",
+                "Background One",
+                "Background Two"
+            ]
+        );
+        assert!(queue.pending_order.is_empty());
+    }
+
+    #[test]
+    fn an_interactive_replacement_moves_a_pending_job_to_the_front() {
+        let mut queue = TitleRecommendationRefreshQueue::default();
+        queue.enqueue(job("title-1", "Emberfall"));
+        queue.enqueue(job("title-2", "Cinderwake"));
+        assert_eq!(
+            queue.enqueue(interactive_job("title-2", "Cinderwake Opened")),
+            TitleRecommendationRefreshEnqueueOutcome::ReplacedPending
+        );
+        // A background replacement takes the payload, not the place.
+        queue.enqueue(job("title-2", "Cinderwake Hydrated"));
+
+        assert_eq!(
+            take_names(&mut queue),
+            ["Cinderwake Hydrated", "Emberfall"]
+        );
+        assert!(queue.pending_order.is_empty());
+    }
+
+    /// Takes work the way a worker does until the queue is empty and reports
+    /// when each piece started.
+    async fn started_after(
+        queue: &tokio::sync::Mutex<TitleRecommendationRefreshQueue>,
+    ) -> Vec<(Vec<String>, Duration)> {
+        let wake = tokio::sync::Notify::new();
+        let shutdown = tokio_util::sync::CancellationToken::new();
+        let start = tokio::time::Instant::now();
+        let mut started = Vec::new();
+        while queue.lock().await.has_pending() {
+            let work = next_title_recommendation_refresh_work(queue, &wake, &shutdown)
+                .await
+                .expect("queued work");
+            let elapsed = start.elapsed();
+            let mut names = Vec::new();
+            for job in work_jobs(work) {
+                queue.lock().await.complete(&job.title.id);
+                names.push(job.title.name);
+            }
+            started.push((names, elapsed));
+        }
+        started
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn only_background_batches_are_spaced() {
+        let queue = tokio::sync::Mutex::new(TitleRecommendationRefreshQueue::default());
+        let background = (0..45)
+            .map(|index| format!("Background {index}"))
+            .collect::<Vec<_>>();
+        {
+            let mut queue = queue.lock().await;
+            for name in &background {
+                queue.enqueue(job(name, name));
+            }
+            for name in ["Seeded One", "Seeded Two"] {
+                queue.enqueue(seeded_job(name, name));
+            }
+            for name in ["Opened One", "Opened Two"] {
+                queue.enqueue(interactive_job(name, name));
+            }
+        }
+
+        let mut expected = ["Opened One", "Opened Two", "Seeded One", "Seeded Two"]
+            .map(|name| (vec![name.to_string()], Duration::ZERO))
+            .to_vec();
+        for (range, after_ms) in [
+            (0..10, 0),
+            (10..20, 500),
+            (20..30, 1_000),
+            (30..40, 1_500),
+            (40..45, 2_000),
+        ] {
+            expected.push((background[range].to_vec(), Duration::from_millis(after_ms)));
+        }
+        assert_eq!(started_after(&queue).await, expected);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_waiting_for_a_slot_takes_an_interactive_job_at_once() {
+        let queue = tokio::sync::Mutex::new(TitleRecommendationRefreshQueue::default());
+        let wake = tokio::sync::Notify::new();
+        let shutdown = tokio_util::sync::CancellationToken::new();
+        {
+            let mut queue = queue.lock().await;
+            queue.enqueue(job("title-1", "Emberfall"));
+        }
+        let start = tokio::time::Instant::now();
+        next_title_recommendation_refresh_work(&queue, &wake, &shutdown)
+            .await
+            .expect("first background job");
+        queue.lock().await.enqueue(job("title-2", "Cinderwake"));
+
+        // The join polls the worker first, so it waits for the second slot
+        // before the interactive job arrives.
+        let (next, ()) = tokio::join!(
+            biased;
+            next_title_recommendation_refresh_work(&queue, &wake, &shutdown),
+            async {
+                queue
+                    .lock()
+                    .await
+                    .enqueue(interactive_job("title-3", "Ashgrove"));
+                wake.notify_one();
+            }
+        );
+        assert_eq!(work_names(next.expect("interactive job")), ["Ashgrove"]);
+        assert_eq!(start.elapsed(), Duration::ZERO);
+
+        // Shutdown ends the wait for a slot, too.
+        let (next, ()) = tokio::join!(
+            biased;
+            next_title_recommendation_refresh_work(&queue, &wake, &shutdown),
+            async { shutdown.cancel() }
+        );
+        assert!(next.is_none());
+        assert_eq!(start.elapsed(), Duration::ZERO);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_retry_reserves_its_own_slot() {
+        let mut queue = TitleRecommendationRefreshQueue::default();
+        let now = tokio::time::Instant::now();
+        let interval = TITLE_RECOMMENDATION_BACKGROUND_BATCH_INTERVAL;
+        assert_eq!(queue.reserve_paced_slot(now), now);
+        assert_eq!(queue.reserve_paced_slot(now), now + interval);
+
+        queue.enqueue(job("title-1", "Emberfall"));
+        assert!(matches!(
+            queue.take_next(now),
+            TitleRecommendationRefreshNext::WaitUntil(slot) if slot == now + interval * 2
+        ));
+    }
+
     #[test]
     fn queue_replaces_pending_refresh_with_newest_payload() {
         let mut queue = TitleRecommendationRefreshQueue::default();
@@ -396,30 +876,27 @@ mod title_recommendation_refresh_queue_tests {
             TitleRecommendationRefreshEnqueueOutcome::ReplacedPending
         );
 
-        let next = queue.take_next().expect("queued job");
-        assert_eq!(next.title.name, "New");
-        assert!(queue.take_next().is_none());
+        assert_eq!(take_work(&mut queue), ["New"]);
+        assert!(take_work(&mut queue).is_empty());
     }
 
     #[test]
     fn queue_preserves_follow_up_refresh_for_in_flight_title() {
         let mut queue = TitleRecommendationRefreshQueue::default();
         queue.enqueue(job("title-1", "Initial"));
-        let first = queue.take_next().expect("initial job");
-        assert_eq!(first.title.name, "Initial");
+        assert_eq!(take_work(&mut queue), ["Initial"]);
 
         assert_eq!(
             queue.enqueue(job("title-1", "Follow Up")),
             TitleRecommendationRefreshEnqueueOutcome::QueuedAfterInFlight
         );
         assert!(
-            queue.take_next().is_none(),
+            take_work(&mut queue).is_empty(),
             "same title must not run concurrently"
         );
 
         queue.complete("title-1");
-        let follow_up = queue.take_next().expect("follow-up job");
-        assert_eq!(follow_up.title.name, "Follow Up");
+        assert_eq!(take_work(&mut queue), ["Follow Up"]);
     }
 
     #[test]
@@ -429,8 +906,7 @@ mod title_recommendation_refresh_queue_tests {
             queue.enqueue_unless_in_flight(job("title-1", "Emberfall")),
             TitleRecommendationRefreshEnqueueOutcome::Queued
         );
-        let running = queue.take_next().expect("initial job");
-        assert_eq!(running.title.name, "Emberfall");
+        assert_eq!(take_work(&mut queue), ["Emberfall"]);
 
         assert_eq!(
             queue.enqueue_unless_in_flight(job("title-1", "Emberfall Again")),
@@ -443,11 +919,8 @@ mod title_recommendation_refresh_queue_tests {
             TitleRecommendationRefreshEnqueueOutcome::Queued
         );
         queue.complete("title-1");
-        assert_eq!(
-            queue.take_next().expect("other title").title.name,
-            "Cinderwake"
-        );
-        assert!(queue.take_next().is_none());
+        assert_eq!(take_work(&mut queue), ["Cinderwake"]);
+        assert!(take_work(&mut queue).is_empty());
 
         // Once the run completes, the title queues again.
         queue.complete("title-2");
@@ -461,7 +934,7 @@ mod title_recommendation_refresh_queue_tests {
     fn due_check_keeps_replacing_a_pending_follow_up() {
         let mut queue = TitleRecommendationRefreshQueue::default();
         queue.enqueue(job("title-1", "Ashgrove"));
-        queue.take_next().expect("initial job");
+        assert_eq!(take_work(&mut queue), ["Ashgrove"]);
         // A follow-up queued by hydration while the title runs is kept, and a
         // due check replaces it as it always has.
         assert_eq!(
@@ -473,10 +946,7 @@ mod title_recommendation_refresh_queue_tests {
             TitleRecommendationRefreshEnqueueOutcome::ReplacedPending
         );
         queue.complete("title-1");
-        assert_eq!(
-            queue.take_next().expect("follow-up").title.name,
-            "Ashgrove Due"
-        );
+        assert_eq!(take_work(&mut queue), ["Ashgrove Due"]);
     }
 
     #[test]
@@ -568,7 +1038,7 @@ impl AppUseCase {
     ) -> AppResult<Title> {
         if request.name.trim().is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::catalog::TITLE_NAME_REQUIRED,
+                crate::CatalogReason::TitleNameRequired,
                 "title name is required",
             ));
         }
@@ -580,9 +1050,12 @@ impl AppUseCase {
             .await?;
 
         let name = request.name.trim().to_string();
-        let mut tags = normalize_tags(&request.tags);
-        self.canonicalize_title_quality_profile_tags(&mut tags)
+        let tags = normalize_tags(&request.tags);
+        let mut options = request.options;
+        self.canonicalize_title_quality_profile_id(&mut options.quality_profile_id)
             .await?;
+        // Recorded by the store only.
+        options.library_layout_applied = false;
         Ok(Title {
             id: Id::new().0,
             library_id: library_id.clone(),
@@ -590,6 +1063,8 @@ impl AppUseCase {
             facet: request.facet,
             monitored: request.monitored,
             tags,
+            options,
+            anime_facts: scryer_domain::AnimeFacts::default(),
             canonical_tags: vec![],
             external_ids: sanitize_ids(request.external_ids),
             root_folder_id,
@@ -889,6 +1364,10 @@ impl AppUseCase {
         let hydrated = self
             .apply_hydration_result(title, result, target.source)
             .await?;
+        // The episodes exist from here on, and nothing has searched for them.
+        // While an import's choices for them are not in place, nothing should.
+        let kept_monitoring_settled = hydrated.metadata_fetched_at.is_none()
+            || self.apply_kept_series_monitoring(&hydrated).await;
         if let (Some(series_smg_id), Some(redirected_from)) = (series_smg_id, redirected_from) {
             match self
                 .services
@@ -913,7 +1392,8 @@ impl AppUseCase {
         self.complete_title_hydration(
             &hydrated,
             HydrationCompletionOptions {
-                sync_wanted_after_completion: target.sync_wanted_after_completion,
+                sync_wanted_after_completion: target.sync_wanted_after_completion
+                    && kept_monitoring_settled,
             },
         )
         .await;
@@ -1028,15 +1508,36 @@ pub(crate) fn series_hydration_ref(target: &HydrationTarget) -> Option<SeriesTit
 
 const SERIES_METADATA_MISSING_TITLE: &str = "series metadata response missing title";
 
+/// Whether a hydration may find that SMG has no metadata for the title yet.
+/// Its Started row is written once the metadata is there, so a title that waits
+/// is not shown as one being refreshed.
+fn hydration_may_wait(target: &HydrationTarget) -> bool {
+    match crate::facet_definition(&target.title.facet).metadata_entity {
+        crate::MetadataEntity::Movie => false,
+        crate::MetadataEntity::Series => {
+            series_hydration_ref(target).is_some_and(|reference| reference.may_await_gateway())
+        }
+    }
+}
+
 /// The failure reported for a series SMG's title surface does not have.
-pub(crate) fn series_missing_from_gateway(reference: &SeriesTitleRef) -> AppError {
+/// `reason` is SMG's own answer for the ref, when it gave one.
+pub(crate) fn series_missing_from_gateway(
+    reference: &SeriesTitleRef,
+    reason: Option<crate::TitleResolutionReason>,
+) -> AppError {
+    if let Some(reason) =
+        reason.and_then(|reason| AnimeSeriesReason::from_resolution(reference, reason))
+    {
+        return reason.refusal();
+    }
     match reference.smg_id {
         Some(smg_id) => AppError::not_found_reason(
-            crate::error_reasons::catalog::SMG_NO_SERIES_NOT_FOUND,
+            crate::CatalogReason::SmgNoSeriesNotFound,
             format!("{SERIES_METADATA_MISSING_TITLE}: SMG has no series for title id {smg_id}"),
         ),
         None => AppError::not_found_reason(
-            crate::error_reasons::catalog::SMG_NO_SERIES_NOT_FOUND,
+            crate::CatalogReason::SmgNoSeriesNotFound,
             format!(
                 "{SERIES_METADATA_MISSING_TITLE}: SMG could not resolve the series from its external ids"
             ),
@@ -1045,9 +1546,10 @@ pub(crate) fn series_missing_from_gateway(reference: &SeriesTitleRef) -> AppErro
 }
 
 /// Fetch one series by its identity through SMG's title surface: by SMG title
-/// id, or by resolving the ref's provider ids (TVDB, TMDB, IMDb) to one when it
-/// has none. There is no legacy TVDB-keyed path for series; SMG is always the
-/// latest release, so a series the title surface cannot reach is a failure.
+/// id, or by resolving the ref's provider ids (TVDB, TMDB, IMDb, or the anime
+/// catalogues') to one when it has none. There is no legacy TVDB-keyed path for
+/// series; SMG is always the latest release, so a series the title surface
+/// cannot reach is a failure.
 ///
 /// Returns the series and the SMG redirects its fetch followed.
 pub(crate) async fn fetch_series_by_ref(
@@ -1069,7 +1571,9 @@ pub(crate) async fn fetch_series_by_ref(
         .by_ref_index
         .remove(&0)
         .map(|series| (series, result.redirects))
-        .ok_or_else(|| series_missing_from_gateway(series_ref))
+        .ok_or_else(|| {
+            series_missing_from_gateway(series_ref, result.unresolved_reasons.get(&0).copied())
+        })
 }
 
 impl AppUseCase {
@@ -1114,6 +1618,7 @@ impl AppUseCase {
                 self.emit_title_activity_events(
                     chunk
                         .iter()
+                        .filter(|target| !hydration_may_wait(target))
                         .map(|target| {
                             crate::events::activity_api::metadata_hydration_updated_domain_event(
                                 &target.title,
@@ -1126,8 +1631,8 @@ impl AppUseCase {
                 .await;
 
                 for target in chunk.iter().cloned() {
-                    match target.title.facet {
-                        MediaFacet::Movie => {
+                    match crate::facet_definition(&target.title.facet).metadata_entity {
+                        crate::MetadataEntity::Movie => {
                             let movie_ref = target
                                 .requested_movie_ref
                                 .clone()
@@ -1146,7 +1651,7 @@ impl AppUseCase {
                             };
                             movie_targets.push((target, movie_ref));
                         }
-                        MediaFacet::Series | MediaFacet::Anime => {
+                        crate::MetadataEntity::Series => {
                             let Some(series_ref) = series_hydration_ref(&target) else {
                                 self.emit_hydration_failed(
                                     &target.title,
@@ -1283,6 +1788,17 @@ impl AppUseCase {
                         let title_source = target.source;
                         let (series, redirects) = match fetched {
                             Ok(fetched) => fetched,
+                            Err(failure) if failure.waiting().is_some() => {
+                                debug!(
+                                    hydration_source = title_source.as_str(),
+                                    facet = title_facet.as_str(),
+                                    title_id = %title_id,
+                                    reason = %failure,
+                                    "title hydration is waiting for the metadata gateway"
+                                );
+                                outcome.failed_titles.insert(title_id, failure);
+                                continue;
+                            }
                             Err(reason) => {
                                 warn!(
                                     hydration_source = title_source.as_str(),
@@ -1296,6 +1812,9 @@ impl AppUseCase {
                                 continue;
                             }
                         };
+                        if hydration_may_wait(&target) {
+                            self.emit_hydration_started(&target.title).await;
+                        }
                         let mut result = super::series_to_hydration_result(series, &language);
                         result.movie_metadata = movie_metadata.clone();
                         let refreshed = match self
@@ -1353,9 +1872,12 @@ impl AppUseCase {
         target: HydrationTarget,
         language: &str,
     ) -> AppResult<Title> {
-        self.emit_hydration_started(&target.title).await;
-        match target.title.facet {
-            MediaFacet::Movie => {
+        let may_wait = hydration_may_wait(&target);
+        if !may_wait {
+            self.emit_hydration_started(&target.title).await;
+        }
+        match crate::facet_definition(&target.title.facet).metadata_entity {
+            crate::MetadataEntity::Movie => {
                 let movie_ref = target
                     .requested_movie_ref
                     .clone()
@@ -1371,7 +1893,7 @@ impl AppUseCase {
                     )
                     .await?;
                 let movie = result.by_ref_index.get(&0).cloned().ok_or_else(|| {
-                    AppError::not_found_reason(crate::error_reasons::catalog::MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND, "movie metadata response missing title".to_string())
+                    AppError::not_found_reason(crate::CatalogReason::MovieMetadataResponseMissingTitleNotFound, "movie metadata response missing title".to_string())
                 })?;
                 let redirects = result.redirects;
                 let refreshed = self
@@ -1385,12 +1907,15 @@ impl AppUseCase {
                     ))
                 }
             }
-            MediaFacet::Series | MediaFacet::Anime => {
+            crate::MetadataEntity::Series => {
                 let series_ref = series_hydration_ref(&target)
                     .ok_or_else(|| AppError::Repository("no tvdb external id found".to_string()))?;
                 let (series, redirects) = self
                     .fetch_series_for_single_hydration(&series_ref, language)
                     .await?;
+                if may_wait {
+                    self.emit_hydration_started(&target.title).await;
+                }
                 let result = super::series_to_hydration_result(series, language);
                 let refreshed = self
                     .persist_series_hydration(target, result, &redirects)
@@ -1436,7 +1961,7 @@ impl AppUseCase {
         series_targets: &[(HydrationTarget, SeriesTitleRef)],
         language: &str,
         cancel_token: Option<&tokio_util::sync::CancellationToken>,
-    ) -> Option<Vec<Result<(SeriesMetadata, Vec<(i64, i64)>), String>>> {
+    ) -> Option<Vec<Result<(SeriesMetadata, Vec<(i64, i64)>), HydrationFailure>>> {
         const MISSING: &str = "bulk metadata response missing title";
         let gateway = &self.services.library.metadata_gateway;
         let refs = series_targets
@@ -1451,16 +1976,25 @@ impl AppUseCase {
         .await?
         {
             Ok(mut result) => Some(
-                (0..refs.len())
-                    .map(|index| match result.by_ref_index.remove(&index) {
-                        Some(series) => Ok((series, result.redirects.clone())),
-                        None => Err(MISSING.to_string()),
+                refs.iter()
+                    .enumerate()
+                    .map(|(index, series_ref)| {
+                        if let Some(series) = result.by_ref_index.remove(&index) {
+                            return Ok((series, result.redirects.clone()));
+                        }
+                        let reason = result.unresolved_reasons.get(&index).and_then(|reason| {
+                            AnimeSeriesReason::from_resolution(series_ref, *reason)
+                        });
+                        Err(match reason {
+                            Some(reason) => HydrationFailure::from(reason.refusal()),
+                            None => HydrationFailure::from(MISSING.to_string()),
+                        })
                     })
                     .collect(),
             ),
             Err(error) => {
-                let reason = error.to_string();
-                Some(refs.iter().map(|_| Err(reason.clone())).collect())
+                let failure = HydrationFailure::from(error);
+                Some(refs.iter().map(|_| Err(failure.clone())).collect())
             }
         }
     }
@@ -1508,7 +2042,7 @@ impl AppUseCase {
     ) {
         use scryer_domain::ReleaseNumbering;
 
-        let preference = ReleaseNumbering::from_title_tags(&title.tags);
+        let preference = title.options.effective_release_numbering();
         let pinned = preference.forced_season_type().is_some();
         if preference != ReleaseNumbering::Official
             && (bridge.is_none() || pinned)
@@ -1590,7 +2124,7 @@ impl AppUseCase {
     /// kind that fetches TVDB episode orders — rebuilds the bridge in the
     /// background. A failed rebuild is logged and left to the next hydration.
     pub(crate) async fn reconcile_numbering_bridge_after_setting_change(&self, title: &Title) {
-        let preference = scryer_domain::ReleaseNumbering::from_title_tags(&title.tags);
+        let preference = title.options.effective_release_numbering();
         match self
             .services
             .catalog
@@ -1661,8 +2195,7 @@ impl AppUseCase {
         title: &Title,
         bridge: Option<&scryer_domain::AnimeNumberingBridge>,
     ) {
-        if scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
-            != scryer_domain::LibraryNumbering::Community
+        if title.options.effective_library_numbering() != scryer_domain::LibraryNumbering::Community
         {
             return;
         }
@@ -1690,7 +2223,7 @@ impl AppUseCase {
         hydration_queued: bool,
     ) -> AppResult<()> {
         use scryer_domain::{LibraryNumbering, NumberingBridgeSource};
-        if LibraryNumbering::from_title_tags(&title.tags) != LibraryNumbering::Community {
+        if title.options.effective_library_numbering() != LibraryNumbering::Community {
             return Ok(());
         }
         let stored = self
@@ -1763,18 +2296,26 @@ impl AppUseCase {
         actor: impl Into<crate::DomainEventActor>,
         previous: &Title,
     ) -> AppResult<()> {
-        let numbering = scryer_domain::LibraryNumbering::from_title_tags(&previous.tags);
+        let numbering = previous.options.library_numbering;
         let titles = &self.services.catalog.titles;
         let restored = async {
             let layout_writes = library_layout_write_lock().lock().await;
-            let Some(current) = titles.get_by_id(&previous.id).await? else {
+            if titles.get_by_id(&previous.id).await?.is_none() {
                 return Ok(None);
+            }
+            let settings = scryer_domain::TitleSettingsPatch {
+                library_numbering: Some(numbering),
+                ..Default::default()
             };
-            let tags =
-                crate::library::rename::tags_with_library_numbering(&current.tags, numbering);
             // The switch allowance: the files are still named for `previous`.
             let restored = titles
-                .update_metadata_for_numbering_switch(&previous.id, None, None, Some(tags), None)
+                .update_metadata_for_numbering_switch(
+                    &previous.id,
+                    None,
+                    None,
+                    Some(settings),
+                    None,
+                )
                 .await?;
             drop(layout_writes);
             AppResult::Ok(Some(restored))
@@ -1786,7 +2327,7 @@ impl AppUseCase {
                 // The numbering is back; a failure to put back the record
                 // that the files follow it leaves the record off, which only
                 // makes matching and renames more careful.
-                if scryer_domain::library_layout_applied(&previous.tags) {
+                if previous.options.library_layout_applied {
                     match titles.set_library_layout_applied(&previous.id).await {
                         Ok(true) => {
                             if let Ok(Some(reread)) = titles.get_by_id(&previous.id).await {
@@ -1812,7 +2353,7 @@ impl AppUseCase {
                     "failed to restore the library numbering after its layout could not be written"
                 );
                 Err(AppError::validation_refused(
-                    crate::error_reasons::library::NUMBERING_RESTORE_FAILED,
+                    crate::LibraryReason::NumberingRestoreFailed,
                     "the library numbering was changed, but its episode layout could not be written and the previous numbering could not be put back; no file moved",
                 ))
             }
@@ -1841,7 +2382,7 @@ impl AppUseCase {
         let Some(current) = self.services.catalog.titles.get_by_id(&title.id).await? else {
             return Ok(());
         };
-        if scryer_domain::LibraryNumbering::from_title_tags(&current.tags)
+        if current.options.effective_library_numbering()
             != scryer_domain::LibraryNumbering::Community
         {
             return Ok(());
@@ -2009,26 +2550,16 @@ impl AppUseCase {
 
         let mut metadata_update = result.metadata_update;
 
-        // Store anime-specific metadata as tags on the title
+        // Anime facts from the primary mapping; a fact it lacks keeps the
+        // stored one.
         if let Some(primary) =
             crate::catalog::facets::handler::primary_anime_mapping(&result.anime_mappings)
         {
-            if let Some(score) = primary.score {
-                metadata_update
-                    .extra_tags
-                    .push(format!("scryer:mal-score:{score}"));
-            }
-            if !primary.anime_media_type.is_empty() {
-                metadata_update.extra_tags.push(format!(
-                    "scryer:anime-media-type:{}",
-                    primary.anime_media_type
-                ));
-            }
-            if !primary.status.is_empty() {
-                metadata_update
-                    .extra_tags
-                    .push(format!("scryer:anime-status:{}", primary.status));
-            }
+            metadata_update.anime_facts = scryer_domain::AnimeFacts {
+                mal_score: primary.score.filter(|score| score.is_finite()),
+                media_type: scryer_domain::AnimeMediaType::from_provider(&primary.anime_media_type),
+                status: scryer_domain::AnimeStatus::from_provider(&primary.status),
+            };
         }
         // Whether a community layout exists is read off the bridge this
         // hydration carried, so the Library numbering choice can be offered
@@ -2041,17 +2572,11 @@ impl AppUseCase {
                 .as_ref()
                 .is_some_and(scryer_domain::AnimeNumberingBridge::has_community_layout)
             {
-                metadata_update.extra_tags.push(format!(
-                    "{}{}",
-                    scryer_domain::COMMUNITY_LAYOUT_TAG_PREFIX,
-                    scryer_domain::COMMUNITY_LAYOUT_AVAILABLE
-                ));
-            } else if scryer_domain::title_has_community_layout(&title.tags)
+                metadata_update.community_layout_available = Some(true);
+            } else if title.options.community_layout_available
                 && !self.title_holds_frozen_community_layout(&title.id).await
             {
-                metadata_update
-                    .removed_tag_prefixes
-                    .push(scryer_domain::COMMUNITY_LAYOUT_TAG_PREFIX.to_string());
+                metadata_update.community_layout_available = Some(false);
             }
         }
         let recommendation_external_ids =
@@ -2059,7 +2584,7 @@ impl AppUseCase {
                 title.external_ids.clone(),
                 &metadata_update,
             );
-        let movie_availability_metadata_changed = title.facet == MediaFacet::Movie
+        let movie_availability_metadata_changed = crate::facet_definition(&title.facet).has_release_windows
             && (metadata_update
                 .movie_release_dates
                 .as_ref()
@@ -2090,13 +2615,19 @@ impl AppUseCase {
                     .acquisition
                     .target_cache
                     .mark_title(&updated.id);
+                // The missing-subtitle list sorts by name; hydration reports
+                // no event of its own for a rename.
+                if updated.name != title.name {
+                    self.mark_subtitle_missing_titles(std::slice::from_ref(&updated.id))
+                        .await;
+                }
                 if movie_availability_metadata_changed {
                     self.runtime.acquisition.acquisition_wake.notify_one();
                 }
                 // A settings change may have queued a refresh while this
                 // request was in flight. The metadata write clears retry
                 // state, so restore it after persisting an old-market result.
-                if updated.facet == MediaFacet::Movie
+                if crate::facet_definition(&updated.facet).has_release_windows
                     && let Some(dates) = updated.movie_release_dates.as_ref()
                     && !dates.market.eq_ignore_ascii_case(
                         &self
@@ -2154,8 +2685,11 @@ impl AppUseCase {
         )
         .await;
         if has_episodes {
-            self.write_library_layout_after_hydration(&title, result.anime_numbering_bridge.as_ref())
-                .await;
+            self.write_library_layout_after_hydration(
+                &title,
+                result.anime_numbering_bridge.as_ref(),
+            )
+            .await;
         }
 
         tracing::debug!(
@@ -2372,54 +2906,196 @@ impl AppUseCase {
     }
 
     async fn run_title_recommendation_refresh_worker(&self, worker_index: usize) {
-        loop {
-            if self.restore_coordinator().shutdown_workers.is_cancelled() {
-                return;
-            }
-            let Some(job) = self.take_next_title_recommendation_refresh_job().await else {
-                tokio::select! {
-                    _ = self.restore_coordinator().shutdown_workers.cancelled() => return,
-                    _ = self.runtime.catalog.title_recommendation_refresh_wake.notified() => {},
-                }
-                continue;
-            };
-            let title_id = job.title.id.clone();
-            self.run_queued_title_more_like_this_refresh(job, worker_index)
-                .await;
-            let has_pending = {
-                let mut queue = self
-                    .runtime
-                    .catalog
-                    .title_recommendation_refresh_queue
-                    .lock()
+        while let Some(work) = next_title_recommendation_refresh_work(
+            &self.runtime.catalog.title_recommendation_refresh_queue,
+            &self.runtime.catalog.title_recommendation_refresh_wake,
+            &self.restore_coordinator().shutdown_workers,
+        )
+        .await
+        {
+            match work {
+                TitleRecommendationRefreshWork::Single(job) => {
+                    self.run_and_complete_title_recommendation_refresh(
+                        *job,
+                        TitleRecommendationRequestPacing::Unpaced,
+                        worker_index,
+                    )
                     .await;
-                queue.complete(&title_id);
-                queue.has_pending()
-            };
-            if has_pending {
-                self.runtime
-                    .catalog
-                    .title_recommendation_refresh_wake
-                    .notify_one();
+                }
+                TitleRecommendationRefreshWork::Batch(jobs) => {
+                    self.run_title_recommendation_refresh_batch(jobs, worker_index)
+                        .await;
+                }
             }
         }
     }
 
-    async fn take_next_title_recommendation_refresh_job(
+    /// Runs one job by itself and settles it in the queue, however it ends.
+    async fn run_and_complete_title_recommendation_refresh(
         &self,
-    ) -> Option<TitleRecommendationRefreshJob> {
-        let mut queue = self
-            .runtime
+        job: TitleRecommendationRefreshJob,
+        pacing: TitleRecommendationRequestPacing,
+        worker_index: usize,
+    ) {
+        let title_id = job.title.id.clone();
+        self.run_queued_title_more_like_this_refresh(job, pacing, worker_index)
+            .await;
+        self.complete_title_recommendation_refresh(&title_id).await;
+    }
+
+    /// Settles one title in the queue and wakes a worker for what is pending.
+    async fn complete_title_recommendation_refresh(&self, title_id: &str) {
+        let has_pending = {
+            let mut queue = self
+                .runtime
+                .catalog
+                .title_recommendation_refresh_queue
+                .lock()
+                .await;
+            queue.complete(title_id);
+            queue.has_pending()
+        };
+        if has_pending {
+            self.runtime
+                .catalog
+                .title_recommendation_refresh_wake
+                .notify_one();
+        }
+    }
+
+    /// Refreshes the titles of one paced batch with one gateway request. A
+    /// title the batch could not refresh is run by itself, so one bad subject
+    /// does not cost the others their recommendations. Every job is settled in
+    /// the queue exactly once.
+    async fn run_title_recommendation_refresh_batch(
+        &self,
+        jobs: Vec<TitleRecommendationRefreshJob>,
+        worker_index: usize,
+    ) {
+        let started_at = Instant::now();
+        let language = self.metadata_language().await;
+        let mut inputs = Vec::with_capacity(jobs.len());
+        let mut requested = Vec::with_capacity(jobs.len());
+        for job in jobs {
+            let Some((subject, source_target_keys)) =
+                title_recommendations_refresh_subject(&job.title, &job.external_ids, job.source)
+            else {
+                self.complete_title_recommendation_refresh(&job.title.id)
+                    .await;
+                continue;
+            };
+            inputs.push(title_more_like_this_input(subject, &language));
+            requested.push((job, source_target_keys));
+        }
+        if requested.is_empty() {
+            return;
+        }
+
+        let answers = self
+            .services
+            .library
+            .metadata_gateway
+            .title_recommendations_batch(&inputs)
+            .await;
+        let mut retry = Vec::new();
+        match answers {
+            Ok(answers) if answers.len() == requested.len() => {
+                for ((job, source_target_keys), answer) in requested.into_iter().zip(answers) {
+                    let stored = self
+                        .store_title_more_like_this(
+                            &job.title.id,
+                            &source_target_keys,
+                            &answer.results,
+                            &language,
+                        )
+                        .await;
+                    match stored {
+                        Ok(()) => {
+                            debug!(
+                                hydration_source = job.source.as_str(),
+                                facet = job.title.facet.as_str(),
+                                title_id = %job.title.id,
+                                worker_index,
+                                elapsed_ms = job.queued_at.elapsed().as_millis(),
+                                "completed batched title recommendations refresh"
+                            );
+                            self.complete_title_recommendation_refresh(&job.title.id)
+                                .await;
+                        }
+                        Err(error) => {
+                            warn!(
+                                hydration_source = job.source.as_str(),
+                                facet = job.title.facet.as_str(),
+                                title_id = %job.title.id,
+                                worker_index,
+                                error = %error,
+                                "storing batched title recommendations failed; retrying the title by itself"
+                            );
+                            retry.push(job);
+                        }
+                    }
+                }
+            }
+            Ok(answers) => {
+                warn!(
+                    worker_index,
+                    requested = requested.len(),
+                    answered = answers.len(),
+                    "title recommendations batch answered the wrong number of titles; retrying each by itself"
+                );
+                retry.extend(requested.into_iter().map(|(job, _)| job));
+            }
+            Err(error) => {
+                warn!(
+                    worker_index,
+                    titles = requested.len(),
+                    error = %error,
+                    elapsed_ms = started_at.elapsed().as_millis(),
+                    "title recommendations batch failed; retrying each title by itself"
+                );
+                retry.extend(requested.into_iter().map(|(job, _)| job));
+            }
+        }
+
+        for job in retry {
+            // Retrying a whole batch takes a while; whoever opens a title
+            // meanwhile does not wait for it.
+            while let Some(waiting) = self.take_unpaced_title_recommendation_refresh().await {
+                self.run_and_complete_title_recommendation_refresh(
+                    *waiting,
+                    TitleRecommendationRequestPacing::Unpaced,
+                    worker_index,
+                )
+                .await;
+            }
+            self.run_and_complete_title_recommendation_refresh(
+                job,
+                TitleRecommendationRequestPacing::Paced,
+                worker_index,
+            )
+            .await;
+        }
+    }
+
+    /// The next job that needs no slot; `None` once workers shut down.
+    async fn take_unpaced_title_recommendation_refresh(
+        &self,
+    ) -> Option<Box<TitleRecommendationRefreshJob>> {
+        if self.restore_coordinator().shutdown_workers.is_cancelled() {
+            return None;
+        }
+        self.runtime
             .catalog
             .title_recommendation_refresh_queue
             .lock()
-            .await;
-        queue.take_next()
+            .await
+            .take_unpaced()
     }
 
     async fn run_queued_title_more_like_this_refresh(
         &self,
         job: TitleRecommendationRefreshJob,
+        pacing: TitleRecommendationRequestPacing,
         worker_index: usize,
     ) {
         let TitleRecommendationRefreshJob {
@@ -2432,6 +3108,22 @@ impl AppUseCase {
 
         let mut last_error = None;
         for attempt in 1_u32..=3 {
+            // Every attempt is a gateway request of its own, so a paced job
+            // waits for a slot each time.
+            if pacing == TitleRecommendationRequestPacing::Paced {
+                let slot = self
+                    .runtime
+                    .catalog
+                    .title_recommendation_refresh_queue
+                    .lock()
+                    .await
+                    .reserve_paced_slot(tokio::time::Instant::now());
+                tokio::select! {
+                    biased;
+                    _ = self.restore_coordinator().shutdown_workers.cancelled() => return,
+                    _ = tokio::time::sleep_until(slot) => {},
+                }
+            }
             let attempt_started_at = Instant::now();
             match self
                 .refresh_title_more_like_this_after_hydration_once(
@@ -2495,41 +3187,50 @@ impl AppUseCase {
         source: HydrationSource,
     ) -> AppResult<()> {
         let Some((subject, source_target_keys)) =
-            crate::discovery::title_recommendations_subject(title, external_ids)
+            title_recommendations_refresh_subject(title, external_ids, source)
         else {
-            debug!(
-                hydration_source = source.as_str(),
-                facet = title.facet.as_str(),
-                title_id = %title.id,
-                "skipping title recommendations refresh: title has no recommendation subject ids"
-            );
             return Ok(());
         };
 
         let language = self.metadata_language().await;
-        let recommendations = if seeded_more_like_this.is_empty() {
-            let input = crate::TitleRecommendationsInput {
-                subject,
-                query: String::new(),
-                limit: TITLE_MORE_LIKE_THIS_HYDRATION_LIMIT as i32,
-                language: language.clone(),
-                include_unresolved: true,
-            };
-            self.services
-                .library
-                .metadata_gateway
-                .title_recommendations(&input)
-                .await?
-                .results
-        } else {
-            seeded_more_like_this.to_vec()
-        };
-
-        let now = self.runtime.environment.now();
-        let records = crate::discovery::title_more_like_this_item_records(
+        if !seeded_more_like_this.is_empty() {
+            return self
+                .store_title_more_like_this(
+                    &title.id,
+                    &source_target_keys,
+                    seeded_more_like_this,
+                    &language,
+                )
+                .await;
+        }
+        let answer = self
+            .services
+            .library
+            .metadata_gateway
+            .title_recommendations(&title_more_like_this_input(subject, &language))
+            .await?;
+        self.store_title_more_like_this(
             &title.id,
             &source_target_keys,
-            &recommendations,
+            &answer.results,
+            &language,
+        )
+        .await
+    }
+
+    /// Replaces the stored recommendations of one title.
+    async fn store_title_more_like_this(
+        &self,
+        title_id: &str,
+        source_target_keys: &[String],
+        recommendations: &[crate::DiscoveryTitle],
+        language: &str,
+    ) -> AppResult<()> {
+        let now = self.runtime.environment.now();
+        let records = crate::discovery::title_more_like_this_item_records(
+            title_id,
+            source_target_keys,
+            recommendations,
             TITLE_MORE_LIKE_THIS_HYDRATION_LIMIT,
             now,
         )?;
@@ -2543,7 +3244,7 @@ impl AppUseCase {
             .services
             .library
             .discovery
-            .replace_title_more_like_this_items(&title.id, &language, &records)
+            .replace_title_more_like_this_items(title_id, language, &records)
             .await;
         metrics::histogram!(
             "scryer_title_recommendations_store_duration_seconds",
@@ -2601,8 +3302,11 @@ impl AppUseCase {
 
         let language = crate::normalize_metadata_language_code(language).ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::catalog::METADATA_LANGUAGE_INVALID,
-                format!("metadata language must be one of {}", crate::metadata_language_choices()),
+                crate::CatalogReason::MetadataLanguageInvalid,
+                format!(
+                    "metadata language must be one of {}",
+                    crate::metadata_language_choices()
+                ),
             )
         })?;
 
@@ -2613,7 +3317,7 @@ impl AppUseCase {
                 SETTINGS_SCOPE_SYSTEM,
                 METADATA_LANGUAGE_KEY,
                 None,
-                serde_json::to_string(&language)
+                scryer_codec::json::to_string(&language)
                     .map_err(|error| AppError::Repository(error.to_string()))?,
                 "rehydrate_metadata",
                 Some(actor.id.clone()),
@@ -2739,7 +3443,7 @@ mod numbering_bridge_from_orders_tests {
         range.community_episode_start - range.tvdb_episode_start
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "5", test)]
     fn auto_prefers_the_alternate_order_over_the_dvd_one() {
         let bridge = numbering_bridge_from_orders(&orders(), ReleaseNumbering::Auto)
             .expect("an alternate order should build a bridge");
@@ -2747,7 +3451,7 @@ mod numbering_bridge_from_orders_tests {
         assert_eq!(first_offset(&bridge), 1);
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "5", test)]
     fn pinning_the_dvd_order_skips_the_alternate_one() {
         let bridge = numbering_bridge_from_orders(&orders(), ReleaseNumbering::Dvd)
             .expect("a dvd order should build a bridge");
@@ -2755,7 +3459,7 @@ mod numbering_bridge_from_orders_tests {
         assert_eq!(first_offset(&bridge), 2);
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "5", test)]
     fn pinning_the_alternate_order_never_falls_back_to_dvd() {
         let orders = vec![
             orders().swap_remove(0),
@@ -2767,7 +3471,7 @@ mod numbering_bridge_from_orders_tests {
         assert!(numbering_bridge_from_orders(&orders, ReleaseNumbering::Alternate).is_none());
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "5", test)]
     fn orders_without_an_official_set_build_nothing() {
         let orders = vec![orders().swap_remove(1)];
         assert!(numbering_bridge_from_orders(&orders, ReleaseNumbering::Auto).is_none());
@@ -2778,13 +3482,13 @@ mod numbering_bridge_from_orders_tests {
 /// replacement with none. These cover the three readings of "no orders": keep a
 /// TVDB-derived row, still honour an `Official` pin, and still clear an anime
 /// community row SMG has stopped supplying.
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod numbering_bridge_replacement_tests {
     use crate::lib_tests::bootstrap;
     use futures_util::FutureExt;
     use scryer_domain::{
         AnimeCommunitySeason, AnimeCommunitySeasonRange, AnimeNumberingBridge, MediaFacet,
-        MovieReleaseDates, NewTitle, NumberingBridgeSource, RELEASE_NUMBERING_TAG_PREFIX,
+        MovieReleaseDates, NewTitle, NumberingBridgeSource, ReleaseNumbering,
     };
 
     fn bridge(source: NumberingBridgeSource) -> AnimeNumberingBridge {
@@ -2931,7 +3635,7 @@ mod numbering_bridge_replacement_tests {
             )
             .await
             .expect("store the derived bridge");
-        title.tags = vec![format!("{RELEASE_NUMBERING_TAG_PREFIX}official")];
+        title.options.release_numbering = Some(ReleaseNumbering::Official);
 
         app.replace_numbering_bridge_after_hydration(&title, None, &[])
             .await;
@@ -3018,7 +3722,7 @@ mod numbering_bridge_replacement_tests {
             )
             .await
             .expect("create the anime title");
-        title.tags = vec![format!("{RELEASE_NUMBERING_TAG_PREFIX}dvd")];
+        title.options.release_numbering = Some(ReleaseNumbering::Dvd);
 
         app.replace_numbering_bridge_after_hydration(
             &title,
@@ -3059,7 +3763,7 @@ mod numbering_bridge_replacement_tests {
             )
             .await
             .expect("store the derived bridge");
-        title.tags = vec![format!("{RELEASE_NUMBERING_TAG_PREFIX}alternate")];
+        title.options.release_numbering = Some(ReleaseNumbering::Alternate);
 
         app.replace_numbering_bridge_after_hydration(
             &title,
@@ -3100,7 +3804,7 @@ mod numbering_bridge_replacement_tests {
             .await
             .expect("store the derived bridge");
 
-        title.tags = vec![format!("{RELEASE_NUMBERING_TAG_PREFIX}alternate")];
+        title.options.release_numbering = Some(ReleaseNumbering::Alternate);
         app.reconcile_numbering_bridge_after_setting_change(&title)
             .await;
         assert_eq!(
@@ -3109,7 +3813,7 @@ mod numbering_bridge_replacement_tests {
             "an alternate pin still reads the alternate bridge"
         );
 
-        title.tags = vec![format!("{RELEASE_NUMBERING_TAG_PREFIX}dvd")];
+        title.options.release_numbering = Some(ReleaseNumbering::Dvd);
         app.reconcile_numbering_bridge_after_setting_change(&title)
             .await;
         assert_eq!(
@@ -3128,7 +3832,7 @@ pub(crate) fn library_layout_not_written(title: &Title, error: &AppError) -> App
         "failed to write the community library layout"
     );
     AppError::validation_refused(
-        crate::error_reasons::library::LAYOUT_NOT_WRITTEN,
+        crate::LibraryReason::LayoutNotWritten,
         "the episode layout for this library numbering could not be written; the numbering and the files were left as they are",
     )
 }

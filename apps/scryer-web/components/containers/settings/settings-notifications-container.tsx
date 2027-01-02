@@ -52,6 +52,11 @@ import {
   updateNotificationSubscriptionMutation,
   deleteNotificationSubscriptionMutation,
 } from "@/lib/graphql/mutations";
+import {
+  parseNotificationFacetScope,
+  serializeNotificationFacetScope,
+} from "@/lib/utils/notification-facet-scope";
+import { FORM_VALIDATION_STATUS } from "@/lib/utils/status-toast";
 
 const CHANNEL_INITIAL_DRAFT: NotificationChannelDraft = {
   name: "",
@@ -71,38 +76,6 @@ const SUBSCRIPTION_INITIAL_DRAFT: NotificationSubscriptionDraft = {
   titleScopeTitle: null,
   isEnabled: true,
 };
-
-// eslint-disable-next-line no-restricted-syntax -- stored scope order; the picker filters with useFacets().values
-const FACET_SCOPE_ORDER = ["movie", "series", "anime"] as const;
-
-function isFacetScopeId(
-  value: string,
-): value is (typeof FACET_SCOPE_ORDER)[number] {
-  return FACET_SCOPE_ORDER.includes(
-    value as (typeof FACET_SCOPE_ORDER)[number],
-  );
-}
-
-function parseFacetScopeIds(scopeId: string | null | undefined): string[] {
-  if (!scopeId) {
-    return [];
-  }
-
-  const selected = new Set<string>();
-  for (const token of scopeId.split(",")) {
-    const normalized = token.trim().toLowerCase();
-    if (isFacetScopeId(normalized)) {
-      selected.add(normalized);
-    }
-  }
-
-  return FACET_SCOPE_ORDER.filter((facet) => selected.has(facet));
-}
-
-function serializeFacetScopeIds(scopeIds: Iterable<string>): string {
-  const selected = new Set(scopeIds);
-  return FACET_SCOPE_ORDER.filter((facet) => selected.has(facet)).join(",");
-}
 
 type NotificationSubscriptionSpec = {
   targetKind: NotificationSubscriptionDraft["targetKind"];
@@ -184,7 +157,9 @@ function buildNotificationSubscriptionSpecs(
     ),
   );
   const normalizedScope = draft.scope.trim();
-  const normalizedFacetScopeId = serializeFacetScopeIds(draft.facetScopeIds);
+  const normalizedFacetScopeId = serializeNotificationFacetScope(
+    draft.facetScopeIds,
+  );
   const normalizedTitleScopeId = draft.titleScopeId.trim();
   const scopeSpec =
     normalizedScope === "global"
@@ -569,7 +544,7 @@ export function SettingsNotificationsContainer({
     };
 
     if (!payload.name || !payload.channelType) {
-      setGlobalStatus(t("status.failedToCreate"), { level: "ERROR" });
+      setGlobalStatus(t("status.failedToCreate"), FORM_VALIDATION_STATUS);
       return;
     }
 
@@ -872,7 +847,7 @@ export function SettingsNotificationsContainer({
     const desiredSpecs = buildNotificationSubscriptionSpecs(subscriptionDraft);
 
     if (!subscriptionDraft.targetId || desiredSpecs.length === 0) {
-      setGlobalStatus(t("status.failedToCreate"), { level: "ERROR" });
+      setGlobalStatus(t("status.failedToCreate"), FORM_VALIDATION_STATUS);
       return;
     }
 
@@ -1014,7 +989,7 @@ export function SettingsNotificationsContainer({
         eventTypes: [...sub.eventTypes],
         scope: sub.scope,
         facetScopeIds:
-          sub.scope === "facet" ? parseFacetScopeIds(sub.scopeId) : [],
+          sub.scope === "facet" ? parseNotificationFacetScope(sub.scopeId) : [],
         titleScopeId: sub.scope === "title" ? sub.scopeId || "" : "",
         titleScopeTitle:
           sub.scope === "title" && sub.scopeId

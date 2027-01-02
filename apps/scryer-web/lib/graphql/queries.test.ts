@@ -278,10 +278,12 @@ test("reactive side panel refresh for a viewer omits privileged fields", () => {
     },
   ]);
 
-  // History and the blocklist are refused for View-only callers, and a
-  // refused non-null root field would null the whole batched response.
+  // History, the blocklist and the download client check are refused for
+  // View-only callers, and a refused non-null root field would null the whole
+  // batched response.
   assert.equal(result.query.includes("titleHistory("), false);
   assert.equal(result.query.includes("titleReleaseBlocklist("), false);
+  assert.equal(result.query.includes("setupStatus"), false);
   assert.equal(result.query.includes("title(id:"), true);
   assert.equal(result.query.includes("externalSubtitles("), true);
   const plan = result.actionPlans[0];
@@ -291,6 +293,12 @@ test("reactive side panel refresh for a viewer omits privileged fields", () => {
       ? (plan.titleReleaseBlocklistAlias ?? null)
       : null,
     null,
+  );
+  assert.equal(
+    plan?.kind === "titleSidePanelOverview"
+      ? plan.setupStatusAlias
+      : "wrong plan",
+    undefined,
   );
 });
 
@@ -315,6 +323,12 @@ test("side panel overviews gate privileged fields on includePrivileged", () => {
     seriesSidePanelOverviewQuery,
     /titleReleaseBlocklist\([^)]*\)\s*@include\(if: \$includePrivileged\)/,
   );
+  for (const query of [
+    movieSidePanelOverviewQuery,
+    seriesSidePanelOverviewQuery,
+  ]) {
+    assert.match(query, /setupStatus\s*@include\(if: \$includePrivileged\)/);
+  }
 });
 
 test("movie side panel overview includes acquisition diagnostics", () => {

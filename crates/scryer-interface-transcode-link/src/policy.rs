@@ -89,12 +89,7 @@ impl ServerPolicy for LinkPolicy {
         let public = worker
             .public_key
             .as_deref()
-            .and_then(|key| {
-                use base64::Engine as _;
-                base64::engine::general_purpose::URL_SAFE_NO_PAD
-                    .decode(key)
-                    .ok()
-            })
+            .and_then(|key| base64_simd::URL_SAFE_NO_PAD.decode_to_vec(key).ok())
             // The stored key is the one whose fingerprint was looked up.
             .filter(|public| worker_id(public) == fingerprint);
         let Some(public) = public else {
@@ -177,7 +172,8 @@ impl StartedPolicy {
         let token = match wait(self.inner.app.rekey_started_worker(&self.seat.worker_id)) {
             Some(Ok(token)) => token,
             Some(Err(error))
-                if error.validation_reason() == Some(started_workers::refusal::REVOKED) =>
+                if started_workers::refusal::StartedWorkerReason::of(&error)
+                    == Some(started_workers::refusal::StartedWorkerReason::Revoked) =>
             {
                 return Err(ErrorKind::WorkerRevoked);
             }

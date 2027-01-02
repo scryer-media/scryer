@@ -58,6 +58,7 @@ function landingFor({
   canManageSystemSettings = false,
   canManageCatalogSettings = false,
   canManageLibrarySettings = false,
+  requestOnly = false,
 } = {}) {
   return defaultAccessibleRoute(
     canViewCatalog,
@@ -68,6 +69,7 @@ function landingFor({
     canManageSystemSettings,
     canManageCatalogSettings,
     canManageLibrarySettings,
+    requestOnly,
   );
 }
 
@@ -101,6 +103,20 @@ test("everyone else lands on the route they can actually open", () => {
     view: "settings",
     settingsSection: "profile",
   });
+});
+
+test("a request-only user lands on Discovery; a requester with more keeps their landing", () => {
+  assert.deepEqual(landingFor({ canRequestMedia: true, requestOnly: true }), {
+    view: "discovery",
+  });
+  assert.deepEqual(
+    landingFor({ canRequestMedia: true, canResolveImports: true }),
+    { view: "requests" },
+  );
+  assert.deepEqual(
+    landingFor({ canRequestMedia: true, canViewCatalog: true }),
+    { view: "movies", contentSettingsSection: "overview" },
+  );
 });
 
 test("recycle-bin access follows the broader page-access permission", () => {

@@ -665,7 +665,10 @@ async fn a_play_newer_than_the_stored_facts_holds_the_action() {
 
     assert_eq!(fixture.rechecks.load(Ordering::SeqCst), 1);
     fixture
-        .assert_held(&title_id, execution_reason::WATCH_RECHECK_NEWER_PLAY)
+        .assert_held(
+            &title_id,
+            execution_reason::ExecutionReason::WatchRecheckNewerPlay.code(),
+        )
         .await;
 }
 
@@ -679,20 +682,26 @@ async fn a_play_no_stored_fact_credits_holds_the_action() {
     let (title_id, _) = fixture.run(SOMEONE_WATCHED_SOURCE).await;
 
     fixture
-        .assert_held(&title_id, execution_reason::WATCH_RECHECK_UNCREDITED_PLAY)
+        .assert_held(
+            &title_id,
+            execution_reason::ExecutionReason::WatchRecheckUncreditedPlay.code(),
+        )
         .await;
 }
 
 #[tokio::test]
 async fn a_recheck_that_cannot_be_made_holds_the_action() {
     let fixture = recheck_app(Err(SignalReadFailure::new(
-        reasons::REQUEST_FAILED,
+        reasons::WatchSyncReason::RequestFailed,
         "request timed out",
     )));
     let (title_id, _) = fixture.run(SOMEONE_WATCHED_SOURCE).await;
 
     fixture
-        .assert_held(&title_id, execution_reason::WATCH_RECHECK_UNAVAILABLE)
+        .assert_held(
+            &title_id,
+            execution_reason::ExecutionReason::WatchRecheckUnavailable.code(),
+        )
         .await;
 }
 
@@ -721,7 +730,7 @@ async fn a_rule_that_reads_no_watch_fact_is_not_rechecked() {
     // The live server would fail every re-check; a rule that never read a
     // watch fact must not be held by it.
     let fixture = recheck_app(Err(SignalReadFailure::new(
-        reasons::REQUEST_FAILED,
+        reasons::WatchSyncReason::RequestFailed,
         "request timed out",
     )));
     let (title_id, _) = fixture.run(MONITORED_SOURCE).await;
@@ -756,7 +765,10 @@ async fn a_title_with_no_stored_plays_is_rechecked_through_the_library_mapping()
     assert_eq!(fixture.rechecks.load(Ordering::SeqCst), 1);
     assert_eq!(*fixture.asked.lock().unwrap(), vec![item_id(&title_id)]);
     fixture
-        .assert_held(&title_id, execution_reason::WATCH_RECHECK_NEWER_PLAY)
+        .assert_held(
+            &title_id,
+            execution_reason::ExecutionReason::WatchRecheckNewerPlay.code(),
+        )
         .await;
 }
 
@@ -781,7 +793,10 @@ async fn an_unlinked_accounts_play_of_a_title_with_no_stored_plays_holds_the_act
         .await;
 
     fixture
-        .assert_held(&title_id, execution_reason::WATCH_RECHECK_UNCREDITED_PLAY)
+        .assert_held(
+            &title_id,
+            execution_reason::ExecutionReason::WatchRecheckUncreditedPlay.code(),
+        )
         .await;
 }
 
@@ -807,7 +822,10 @@ async fn a_title_with_no_mapped_item_is_held() {
 
     assert_eq!(fixture.rechecks.load(Ordering::SeqCst), 0);
     fixture
-        .assert_held(&title_id, execution_reason::WATCH_RECHECK_UNMAPPED)
+        .assert_held(
+            &title_id,
+            execution_reason::ExecutionReason::WatchRecheckUnmapped.code(),
+        )
         .await;
 }
 
@@ -837,7 +855,7 @@ async fn a_mapped_title_still_unplayed_lets_the_action_run() {
 #[tokio::test]
 async fn a_failed_read_of_a_title_with_no_stored_plays_holds_the_action() {
     let fixture = recheck_app(Err(SignalReadFailure::new(
-        reasons::REQUEST_FAILED,
+        reasons::WatchSyncReason::RequestFailed,
         "one user's read timed out",
     )));
     let (title_id, _) = fixture
@@ -852,7 +870,10 @@ async fn a_failed_read_of_a_title_with_no_stored_plays_holds_the_action() {
         .await;
 
     fixture
-        .assert_held(&title_id, execution_reason::WATCH_RECHECK_UNAVAILABLE)
+        .assert_held(
+            &title_id,
+            execution_reason::ExecutionReason::WatchRecheckUnavailable.code(),
+        )
         .await;
 }
 
@@ -888,7 +909,10 @@ async fn a_second_server_without_the_title_holds_it_as_unmapped() {
 
     assert_eq!(fixture.rechecks.load(Ordering::SeqCst), 0);
     fixture
-        .assert_held(&title_id, execution_reason::WATCH_RECHECK_UNMAPPED)
+        .assert_held(
+            &title_id,
+            execution_reason::ExecutionReason::WatchRecheckUnmapped.code(),
+        )
         .await;
 }
 
@@ -1104,7 +1128,7 @@ async fn an_old_stored_play_is_not_a_newer_play_while_a_link_awaits_its_sweep() 
     assert_eq!(
         context.freshness,
         crate::lifecycle_rules::facts::WatchSignalFreshness::Unavailable(
-            crate::lifecycle_rules::facts::unknown_reason::PARTICIPANTS_NOT_YET_SWEPT
+            crate::lifecycle_rules::facts::unknown_reason::UnknownReason::ParticipantsNotYetSwept
         )
     );
     assert_eq!(
@@ -1118,9 +1142,8 @@ async fn an_old_stored_play_is_not_a_newer_play_while_a_link_awaits_its_sweep() 
     assert_eq!(fixture.rechecks.load(Ordering::SeqCst), 2);
     let runs = fixture.evaluation.all_action_runs().await;
     assert!(
-        runs.iter()
-            .all(|run| run.hold_reason.as_deref()
-                != Some(execution_reason::WATCH_RECHECK_NEWER_PLAY)),
+        runs.iter().all(|run| run.hold_reason.as_deref()
+            != Some(execution_reason::ExecutionReason::WatchRecheckNewerPlay.code())),
         "{runs:?}"
     );
     assert!(!fixture.monitored(&title.id).await, "the action ran");
@@ -1154,7 +1177,10 @@ async fn a_favourite_set_since_the_sweep_holds_a_rule_that_reads_favourites() {
         "the favourite is read from the same re-check, with no extra read"
     );
     fixture
-        .assert_held(&title_id, execution_reason::WATCH_RECHECK_NEWER_FAVORITE)
+        .assert_held(
+            &title_id,
+            execution_reason::ExecutionReason::WatchRecheckNewerFavorite.code(),
+        )
         .await;
 }
 
@@ -1212,7 +1238,10 @@ async fn a_series_favourite_set_since_the_sweep_holds_a_rule_that_reads_favourit
         "the parent is read once, after the item read"
     );
     fixture
-        .assert_held(&title_id, execution_reason::WATCH_RECHECK_NEWER_FAVORITE)
+        .assert_held(
+            &title_id,
+            execution_reason::ExecutionReason::WatchRecheckNewerFavorite.code(),
+        )
         .await;
 }
 

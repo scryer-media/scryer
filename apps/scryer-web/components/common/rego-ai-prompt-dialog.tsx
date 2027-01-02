@@ -111,7 +111,7 @@ export function RegoAiPromptDialog({
         leadingIcon={<Sparkles className="h-4 w-4" />}
         label={t("settings.ruleAiPrompt")}
       />
-      <DialogContent className="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-[48rem]">
+      <DialogContent className="sm:max-w-[48rem]">
         <DialogHeader>
           <DialogTitle>{t("settings.ruleAiPromptTitle")}</DialogTitle>
           <DialogDescription>

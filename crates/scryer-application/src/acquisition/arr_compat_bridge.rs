@@ -20,7 +20,10 @@ impl AppUseCase {
             .map(|library| library.id)
             .collect();
         if library_id.is_some() && libraries.is_empty() {
-            return Err(AppError::validation_refused(crate::error_reasons::acquisition::SELECTED_LIBRARY_UNAVAILABLE_INCOMPATIBLE_ENDPOINT, "The selected library is unavailable or incompatible with this endpoint"));
+            return Err(AppError::validation_refused(
+                crate::AcquisitionReason::SelectedLibraryUnavailableIncompatibleEndpoint,
+                "The selected library is unavailable or incompatible with this endpoint",
+            ));
         }
         let candidate = input.into_candidate()?;
         let matching_libraries = libraries.clone();
@@ -59,7 +62,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::acquisition::MATCHED_TITLE_NO_LONGER_EXISTS_NOT_FOUND,
+                    crate::AcquisitionReason::MatchedTitleNoLongerExistsNotFound,
                     "matched title no longer exists",
                 )
             })?;
@@ -135,6 +138,7 @@ async fn compat_matching_titles(
             candidate.info.tvdb_id.as_deref(),
             candidate.info.tmdb_id.as_deref(),
             candidate.info.imdb_id.as_deref(),
+            candidate.info.anidb_id.as_deref(),
         );
         if asserted == Some(false) {
             continue;
@@ -153,6 +157,7 @@ async fn compat_matching_titles(
             candidate.info.tvdb_id.as_deref(),
             candidate.info.tmdb_id.as_deref(),
             candidate.info.imdb_id.as_deref(),
+            candidate.info.anidb_id.as_deref(),
         );
         if evidence_match.requires_external_id && agreement != Some(true) {
             continue;
@@ -176,12 +181,14 @@ async fn compat_matching_titles(
     Ok(matches)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests {
     use super::*;
 
     fn title(id: &str, library: &str, year: i32) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: id.into(),
             name: "Tide Chart".into(),
             facet: MediaFacet::Movie,

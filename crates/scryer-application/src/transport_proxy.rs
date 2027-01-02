@@ -335,7 +335,7 @@ pub fn record_transport_proxy_success(config: &ProxyConfig) {
     crate::challenge_solver::SolverHealthLedger::shared().record_success(&config.id);
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "1"))]
 mod tests {
     use super::*;
     use chrono::{TimeZone, Utc};

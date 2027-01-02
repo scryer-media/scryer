@@ -1,38 +1,5 @@
 async fn remap_completed_download_for_client(app: &AppUseCase, completed: &mut CompletedDownload) {
-    let client_id = completed.client_id.trim();
-    if client_id.is_empty() {
-        return;
-    }
-
-    let config = match app
-        .services
-        .integrations
-        .download_client_configs
-        .get_by_id(client_id)
-        .await
-    {
-        Ok(Some(config)) => config,
-        Ok(None) => return,
-        Err(error) => {
-            tracing::warn!(
-                client_id,
-                error = %error,
-                "import: failed to load download client config for remote path mapping"
-            );
-            return;
-        }
-    };
-
-    match parse_download_client_remote_path_mappings(&config.config_json) {
-        Ok(mappings) => apply_remote_path_mappings_to_completed_download(completed, &mappings),
-        Err(error) => {
-            tracing::warn!(
-                client_id,
-                error = %error,
-                "import: failed to parse remote path mappings"
-            );
-        }
-    }
+    crate::download_client_path_mappings::settle_completed_download_path(app, completed).await;
 }
 
 #[derive(Clone, Debug)]
@@ -96,6 +63,15 @@ pub(crate) enum ReleaseEvidence {
         release_name: Option<String>,
         /// The quality profile an operator chose for a manual import of a
         /// download Scryer did not grab; main otherwise.
+        #[serde(default, skip_serializing_if = "scryer_domain::ProfileSlot::is_main")]
+        profile_slot: scryer_domain::ProfileSlot,
+    },
+    /// A title of a disc an operator read from a worker's drive for this
+    /// library title: the release name is built from the disc's own facts.
+    OpticalDisc {
+        release_name: String,
+        title_id: String,
+        facet: String,
         #[serde(default, skip_serializing_if = "scryer_domain::ProfileSlot::is_main")]
         profile_slot: scryer_domain::ProfileSlot,
     },
@@ -174,7 +150,8 @@ impl ReleaseEvidence {
     pub(crate) fn profile_slot(&self) -> &scryer_domain::ProfileSlot {
         match self {
             Self::ScryerSubmission { profile_slot, .. }
-            | Self::DownloaderObservation { profile_slot, .. } => profile_slot,
+            | Self::DownloaderObservation { profile_slot, .. }
+            | Self::OpticalDisc { profile_slot, .. } => profile_slot,
         }
     }
 
@@ -184,21 +161,24 @@ impl ReleaseEvidence {
         let mut evidence = self.clone();
         match &mut evidence {
             Self::ScryerSubmission { profile_slot, .. }
-            | Self::DownloaderObservation { profile_slot, .. } => *profile_slot = slot.clone(),
+            | Self::DownloaderObservation { profile_slot, .. }
+            | Self::OpticalDisc { profile_slot, .. } => *profile_slot = slot.clone(),
         }
         evidence
     }
 
     pub(crate) fn title_id(&self) -> Option<&str> {
         match self {
-            Self::ScryerSubmission { title_id, .. } => Some(title_id),
+            Self::ScryerSubmission { title_id, .. } | Self::OpticalDisc { title_id, .. } => {
+                Some(title_id)
+            }
             Self::DownloaderObservation { .. } => None,
         }
     }
 
     pub(crate) fn facet(&self) -> Option<&str> {
         match self {
-            Self::ScryerSubmission { facet, .. } => Some(facet),
+            Self::ScryerSubmission { facet, .. } | Self::OpticalDisc { facet, .. } => Some(facet),
             Self::DownloaderObservation { .. } => None,
         }
     }
@@ -206,7 +186,7 @@ impl ReleaseEvidence {
     pub(crate) fn scope(&self) -> Option<&SubmissionScope> {
         match self {
             Self::ScryerSubmission { scope, .. } => Some(scope),
-            Self::DownloaderObservation { .. } => None,
+            Self::DownloaderObservation { .. } | Self::OpticalDisc { .. } => None,
         }
     }
 
@@ -217,7 +197,7 @@ impl ReleaseEvidence {
             Self::ScryerSubmission {
                 release_size_bytes, ..
             } => *release_size_bytes,
-            Self::DownloaderObservation { .. } => None,
+            Self::DownloaderObservation { .. } | Self::OpticalDisc { .. } => None,
         }
     }
 
@@ -229,7 +209,7 @@ impl ReleaseEvidence {
                 release_listing_json,
                 ..
             } => release_listing_json.as_deref(),
-            Self::DownloaderObservation { .. } => None,
+            Self::DownloaderObservation { .. } | Self::OpticalDisc { .. } => None,
         }
     }
 
@@ -238,14 +218,16 @@ impl ReleaseEvidence {
     pub(crate) fn submission_source_title(&self) -> Option<&str> {
         match self {
             Self::ScryerSubmission { source_title, .. } => source_title.as_deref(),
-            Self::DownloaderObservation { .. } => None,
+            Self::DownloaderObservation { .. } | Self::OpticalDisc { .. } => None,
         }
     }
 
     pub(crate) fn purpose(&self) -> crate::DownloadSubmissionPurpose {
         match self {
             Self::ScryerSubmission { purpose, .. } => *purpose,
-            Self::DownloaderObservation { .. } => crate::DownloadSubmissionPurpose::Standard,
+            Self::DownloaderObservation { .. } | Self::OpticalDisc { .. } => {
+                crate::DownloadSubmissionPurpose::Standard
+            }
         }
     }
 
@@ -259,6 +241,8 @@ impl ReleaseEvidence {
             Self::DownloaderObservation { .. } => {
                 crate::import_decide::ImportOrigin::DownloaderObservation
             }
+            // The operator chose this disc for the title.
+            Self::OpticalDisc { .. } => crate::import_decide::ImportOrigin::OperatorChosen,
         }
     }
 
@@ -278,6 +262,7 @@ impl ReleaseEvidence {
             Self::DownloaderObservation { release_name, .. } => release_name
                 .clone()
                 .or_else(|| source_video_stem(source_video)),
+            Self::OpticalDisc { release_name, .. } => Some(release_name.clone()),
         }
     }
 }
@@ -306,7 +291,15 @@ pub(crate) async fn resolve_release_evidence_for_completed_download(
     completed: &CompletedDownload,
     item: Option<&DownloadQueueItem>,
 ) -> AppResult<ReleaseEvidence> {
-    let resolution = resolve_completed_download_submission(app, completed, item).await?;
+    let canonical_download_id =
+        active_canonical_download_id(app, &completed_download_identity(completed)).await?;
+    let resolution = resolve_completed_download_submission(
+        app,
+        completed,
+        item,
+        canonical_download_id.as_ref(),
+    )
+    .await?;
     Ok(release_evidence_for_resolution(completed, &resolution))
 }
 
@@ -354,50 +347,88 @@ fn submission_source_identity(submission: &DownloadSubmission) -> ClientJobLocat
     ClientJobLocator::from_submission(submission)
 }
 
+/// The download that owns a client job now, or `None` for a job bound to none.
+async fn active_canonical_download_id(
+    app: &AppUseCase,
+    locator: &ClientJobLocator,
+) -> AppResult<Option<scryer_domain::download_identity::DownloadId>> {
+    Ok(app
+        .services
+        .workflow
+        .download_registry
+        .find_active_binding_by_locator(locator)
+        .await?
+        .map(|binding| binding.download_id))
+}
+
+/// The grab recorded under a download's own id, when it names a title.
+async fn titled_submission_of_download(
+    app: &AppUseCase,
+    canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
+) -> AppResult<Option<DownloadSubmission>> {
+    let Some(canonical_download_id) = canonical_download_id else {
+        return Ok(None);
+    };
+    Ok(app
+        .services
+        .workflow
+        .download_submissions
+        .find_by_canonical_download_id(canonical_download_id)
+        .await?
+        .filter(|submission| !submission.title_id.trim().is_empty()))
+}
+
+/// Finds the grab a completed download came from.
+///
+/// The grab recorded under the download's own id (`canonical_download_id`)
+/// is the answer when there is one. What the client reports is only a
+/// fallback: a torrent grabbed for two titles has the same hash and the same
+/// client job id both times, so those lookups return both grabs. Without the
+/// download's own id such a pair stays ambiguous; neither grab is preferred.
+/// Grabs that all name one title are not ambiguous.
 async fn resolve_completed_download_submission(
     app: &AppUseCase,
     completed: &CompletedDownload,
     item: Option<&DownloadQueueItem>,
+    canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
 ) -> AppResult<CompletedDownloadSubmissionResolution> {
     let observed_identity = completed_download_observed_identity(completed);
+    if let Some(submission) = titled_submission_of_download(app, canonical_download_id).await? {
+        return matched_completed_download_submission(app, submission, &observed_identity).await;
+    }
     if let Some(download_id) = observed_identity.download_id.as_deref().and_then(|value| {
         let trimmed = value.trim();
         (!trimmed.is_empty()).then_some(trimmed)
     }) {
-        let download_id_submissions = app
-            .services
-            .workflow
-            .download_submissions
-            .list_by_download_id(
-                Some(completed.client_id.as_str()),
-                &completed.client_type,
-                download_id,
-            )
-            .await?;
-
-        if download_id_submissions.is_empty() {
-            if let Some(submission) =
-                hash_keyed_round_trip_submission(app, completed, item).await?
-            {
-                return matched_completed_download_submission(app, submission, &observed_identity)
-                    .await;
-            }
-            return Ok(CompletedDownloadSubmissionResolution::MissingDownloadId {
-                identity: observed_identity,
-            });
-        }
-        if let Some(submission) =
-            crate::download_identity::coalesce_download_submissions_by_release_attempt(
-                &download_id_submissions,
-            )
+        return match crate::download_identity::ClientJobGrab::by_reported_download_id(
+            app,
+            &completed.client_id,
+            &completed.client_type,
+            download_id,
+        )
+        .await?
         {
-            return matched_completed_download_submission(app, submission, &observed_identity)
-                .await;
-        }
-        return Ok(CompletedDownloadSubmissionResolution::AmbiguousDownloadId {
-            download_id: download_id.to_string(),
-            matches: download_id_submissions.len(),
-        });
+            crate::download_identity::ClientJobGrab::Grab(submission) => {
+                matched_completed_download_submission(app, *submission, &observed_identity).await
+            }
+            crate::download_identity::ClientJobGrab::Ambiguous(grabs) => {
+                Ok(CompletedDownloadSubmissionResolution::AmbiguousDownloadId {
+                    download_id: download_id.to_string(),
+                    matches: grabs.len(),
+                })
+            }
+            crate::download_identity::ClientJobGrab::Unrecorded => {
+                match hash_keyed_round_trip_submission(app, completed, item).await? {
+                    Some(submission) => {
+                        matched_completed_download_submission(app, submission, &observed_identity)
+                            .await
+                    }
+                    None => Ok(CompletedDownloadSubmissionResolution::MissingDownloadId {
+                        identity: observed_identity,
+                    }),
+                }
+            }
+        };
     }
 
     if !download_submission_identity_is_empty(&observed_identity) {
@@ -415,16 +446,18 @@ async fn resolve_completed_download_submission(
         ));
     }
     for source_identity in source_identities {
-        if let Some(submission) = app
-            .services
-            .workflow
-            .download_submissions
-            .find_by_client_item_id(&source_identity)
-            .await?
-        {
-            return matched_completed_download_submission(app, submission, &observed_identity)
-                .await;
-        }
+        return match crate::download_identity::ClientJobGrab::by_client_job(app, &source_identity).await? {
+            crate::download_identity::ClientJobGrab::Unrecorded => continue,
+            crate::download_identity::ClientJobGrab::Grab(submission) => {
+                matched_completed_download_submission(app, *submission, &observed_identity).await
+            }
+            crate::download_identity::ClientJobGrab::Ambiguous(grabs) => {
+                Ok(CompletedDownloadSubmissionResolution::AmbiguousDownloadId {
+                    download_id: source_identity.item_id,
+                    matches: grabs.len(),
+                })
+            }
+        };
     }
 
     Ok(CompletedDownloadSubmissionResolution::DownloaderObservation)
@@ -433,8 +466,10 @@ async fn resolve_completed_download_submission(
 pub(crate) async fn recent_download_submission_persistence_is_pending(
     app: &AppUseCase,
     completed: &CompletedDownload,
+    canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
 ) -> AppResult<bool> {
-    let resolution = resolve_completed_download_submission(app, completed, None).await?;
+    let resolution =
+        resolve_completed_download_submission(app, completed, None, canonical_download_id).await?;
     Ok(download_submission_persistence_may_be_in_flight(
         completed,
         &resolution,
@@ -477,12 +512,8 @@ async fn hash_keyed_round_trip_submission(
         ));
     }
     for source_identity in source_identities {
-        let Some(submission) = app
-            .services
-            .workflow
-            .download_submissions
-            .find_by_client_item_id(&source_identity)
-            .await?
+        let crate::download_identity::ClientJobGrab::Grab(submission) =
+            crate::download_identity::ClientJobGrab::by_client_job(app, &source_identity).await?
         else {
             continue;
         };
@@ -495,7 +526,7 @@ async fn hash_keyed_round_trip_submission(
         if crate::normalize_torrent_info_hash(stored_identity.download_id.as_deref())
             == Some(recorded_hash)
         {
-            return Ok(Some(submission));
+            return Ok(Some(*submission));
         }
     }
     Ok(None)
@@ -534,6 +565,7 @@ pub(crate) async fn resolve_completed_download_origin_for_import(
     app: &AppUseCase,
     completed: &CompletedDownload,
     item: Option<&DownloadQueueItem>,
+    canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
 ) -> AppResult<ResolvedCompletedDownloadOriginForImport> {
     let provenance = resolve_import_provenance(
         app,
@@ -541,6 +573,7 @@ pub(crate) async fn resolve_completed_download_origin_for_import(
         ImportProvenanceRequest {
             identity_policy: CompletedImportIdentityPolicy::RequireSubmission,
             queue_item: item,
+            canonical_download_id,
             requested_target_title_id: None,
             release_evidence_override: None,
             // The tracked path decides its import target from the LIVE row
@@ -663,10 +696,7 @@ pub(crate) fn discover_video_files(
             .collect()
     }
 
-    match import_source_kind(dir).map_err(|message| AppError::ImportSourceInspection {
-        path: dir.display().to_string(),
-        message,
-    })? {
+    match import_source_kind(dir).map_err(|fault| source_not_inspected(dir, &fault))? {
         EntryKind::File => {
             tracing::info!(
                 path = %dir.display(),
@@ -684,27 +714,26 @@ pub(crate) fn discover_video_files(
 
     let walked = match crate::filesystem_walk::FilesystemWalker::new()
         .skip_unreadable_subdirectories()
-        .walk(dir)
+        .walk_keeping_cause(dir)
     {
         Ok(walked) => walked,
         Err(walk_error) => match import_source_kind(dir) {
             Ok(EntryKind::File) => return Ok(single_file(dir, filter_samples)),
             Ok(EntryKind::Directory) => {
-                return Err(AppError::ImportSourceInspection {
-                    path: dir.display().to_string(),
-                    message: walk_error.to_string(),
-                });
+                return Err(source_not_listed(dir, walk_error));
             }
             Ok(_) => {
                 return Err(AppError::ImportSourceChanged {
                     path: dir.display().to_string(),
                     message: "source changed to an unsupported filesystem object".to_string(),
+                    fault: None,
                 });
             }
-            Err(error) => {
+            Err(fault) => {
                 return Err(AppError::ImportSourceChanged {
                     path: dir.display().to_string(),
-                    message: error.to_string(),
+                    message: fault.to_string(),
+                    fault: Some(crate::import_source_fault_of(fault.cause())),
                 });
             }
         },
@@ -719,16 +748,27 @@ pub(crate) fn discover_video_files(
 
 /// What an import source resolves to through any links, or why that is not
 /// known.
-fn import_source_kind(path: &Path) -> Result<EntryKind, String> {
-    match Disk::process().follow_blocking(path) {
-        PathReading::Known { kind, .. } => Ok(kind),
-        PathReading::Missing { .. } => {
-            Err(std::io::Error::from(std::io::ErrorKind::NotFound).to_string())
-        }
-        reading => Err(reading
-            .unknown_reason()
-            .unwrap_or(reason::DISK_PATH_UNREACHABLE)
-            .to_string()),
+fn import_source_kind(path: &Path) -> Result<EntryKind, crate::disk::PathFault> {
+    Disk::process()
+        .read_target_blocking(path)
+        .map(|read| read.kind)
+}
+
+/// The refusal of a source whose own read failed.
+fn source_not_inspected(path: &Path, fault: &crate::disk::PathFault) -> AppError {
+    AppError::ImportSourceInspection {
+        path: path.display().to_string(),
+        message: fault.to_string(),
+        fault: Some(crate::import_source_fault_of(fault.cause())),
+    }
+}
+
+/// The refusal of a source folder that is there and could not be listed.
+fn source_not_listed(path: &Path, failure: crate::filesystem_walk::WalkFailure) -> AppError {
+    AppError::ImportSourceInspection {
+        path: path.display().to_string(),
+        message: failure.to_string(),
+        fault: failure.cause().map(crate::import_source_fault_of),
     }
 }
 
@@ -751,10 +791,7 @@ pub(crate) fn find_video_files(dir: &Path, filter_samples: bool) -> AppResult<Ve
 /// Every regular file of a completed download source, which may be a single
 /// file. Read only to classify a download that produced no video.
 pub(crate) fn find_download_files(dir: &Path) -> AppResult<Vec<PathBuf>> {
-    match import_source_kind(dir).map_err(|message| AppError::ImportSourceInspection {
-        path: dir.display().to_string(),
-        message,
-    })? {
+    match import_source_kind(dir).map_err(|fault| source_not_inspected(dir, &fault))? {
         EntryKind::File => return Ok(vec![dir.to_path_buf()]),
         EntryKind::Directory => {}
         _ => {
@@ -765,17 +802,14 @@ pub(crate) fn find_download_files(dir: &Path) -> AppResult<Vec<PathBuf>> {
     }
     crate::filesystem_walk::FilesystemWalker::new()
         .skip_unreadable_subdirectories()
-        .walk(dir)
+        .walk_keeping_cause(dir)
         .map(|walked| {
             walked
                 .into_iter()
                 .flat_map(|entry| entry.files.into_iter())
                 .collect()
         })
-        .map_err(|error| AppError::ImportSourceInspection {
-            path: dir.display().to_string(),
-            message: error.to_string(),
-        })
+        .map_err(|failure| source_not_listed(dir, failure))
 }
 
 /// The executable that a completed download with no video delivered instead,
@@ -930,28 +964,29 @@ fn opaque_video_probe_applies(path: &Path, len: u64) -> bool {
 
 /// Bounded content probe of `path`: the video facts when it is a valid video
 /// (or, with `disc_image`, any analyzable disc image), `Ok(None)` when its
-/// content is not video, and `Err` with the I/O failure. Blocking; it never
-/// renices the calling thread.
+/// content is not video, and a coded refusal when it could not be read or
+/// lies where it cannot be probed. `named` is what the refusal calls the
+/// file. Blocking; it never renices the calling thread.
 fn probe_video_content(
     path: &Path,
     disc_image: bool,
-) -> Result<Option<ManualImportVideoFacts>, String> {
+    named: &Path,
+) -> AppResult<Option<ManualImportVideoFacts>> {
     #[cfg(feature = "runtime-media-analysis")]
     {
         let started = std::time::Instant::now();
-        let result = if disc_image {
-            mediaprobe::probe_disc(
-                path,
-                Default::default(),
-                &mediaprobe::ProbeOptions::new(),
-            )
+        let options = mediaprobe::ProbeOptions::new();
+        let (disc, options) = if disc_image {
+            (Some(Default::default()), options)
         } else {
-            mediaprobe::probe_path(
-                path,
-                &mediaprobe::ProbeOptions::new()
-                    .with_depth(mediaprobe::ProbeDepth::Identify),
-            )
+            (None, options.with_depth(mediaprobe::ProbeDepth::Identify))
         };
+        let result = crate::media::probe::probe_blocking(
+            path,
+            disc,
+            &options,
+            crate::media::probe::ChangeCheck::Here,
+        )?;
         crate::media::metrics::record_probe(
             crate::media::metrics::ProbeOperation::Discovery,
             started.elapsed(),
@@ -984,12 +1019,19 @@ fn probe_video_content(
             Ok(_)
             | Err(mediaprobe::ProbeError::Malformed(_))
             | Err(mediaprobe::ProbeError::Unsupported(_)) => Ok(None),
-            Err(error) => Err(error.message().to_owned()),
+            Err(error) => Err(AppError::validation_refused(
+                crate::ImportReason::ManualImportFileUnavailable,
+                format!(
+                    "manual import file is not accessible: {} ({})",
+                    named.display(),
+                    error.message()
+                ),
+            )),
         }
     }
     #[cfg(not(feature = "runtime-media-analysis"))]
     {
-        let _ = (path, disc_image);
+        let _ = (path, disc_image, named);
         Ok(None)
     }
 }
@@ -1009,12 +1051,12 @@ fn content_qualify_opaque_video(path: &Path) -> Option<ContentQualifiedVideo> {
     if !opaque_video_probe_applies(path, len) {
         return None;
     }
-    match probe_video_content(path, false) {
+    match probe_video_content(path, false, path) {
         Ok(facts) => facts.as_ref().map(ContentQualifiedVideo::from_video_facts),
         Err(error) => {
             tracing::debug!(
                 path = %path.display(),
-                error,
+                %error,
                 "extensionless file could not be content-probed; not treated as video"
             );
             None
@@ -1055,7 +1097,7 @@ pub(crate) fn import_video_destination_extension(
         .unwrap_or("mkv")
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod media_registry_discovery_tests {
     use super::*;
 

@@ -53,7 +53,7 @@ pub(crate) async fn unused_job_folder(
             Some(false) => return Ok(folder),
             None => {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_DOWNLOAD_DIRECTORY_UNREACHABLE,
+                    crate::error_reasons::HttpDownloadReason::DirectoryUnreachable,
                     format!(
                         "the job folder {} could not be checked: it could not be read",
                         path.display()

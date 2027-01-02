@@ -58,7 +58,7 @@ pub(crate) fn is_known_release_group(candidate: &str) -> bool {
             .any(|rule| known_release_group_matches(rule, candidate))
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod lexical_tests {
     use super::is_known_release_group;
 

@@ -1004,7 +1004,7 @@ fn looks_like_absolute_episode_token(token: &str) -> bool {
         })
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod season_name_tests {
     use super::*;
     use crate::reference_bundle::SeasonName;

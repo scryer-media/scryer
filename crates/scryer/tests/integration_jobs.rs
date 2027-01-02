@@ -16,9 +16,9 @@ use scryer_application::{
 };
 use scryer_domain::{
     ConfigurationChangeAction, DomainEventFilter, DomainEventPayload, DomainEventType, ExternalId,
-    Id, Library, LibraryGrant, LibraryPermissionMask, MediaFacet, Title, User,
+    Id, Library, LibraryPermissionMask, MediaFacet, Title, User,
 };
-use scryer_infrastructure_sql::types::SettingDefinitionSeed;
+use scryer_infrastructure_sql::{runtime::SqlRuntime, types::SettingDefinitionSeed};
 use scryer_infrastructure_workflow::workflow::stores::WorkflowOperationStore;
 
 async fn seed_media_path_settings(ctx: &TestContext) {
@@ -125,6 +125,140 @@ async fn default_library_root_id(ctx: &TestContext, facet: &MediaFacet) -> Strin
         .expect("default library should have a root")
 }
 
+/// Rows in the tables a job run writes to.
+async fn job_table_counts(ctx: &TestContext) -> (i64, i64) {
+    let mut counts = [0i64; 2];
+    for (count, table) in counts
+        .iter_mut()
+        .zip(["workflow_operations", "domain_events"])
+    {
+        let row = SqlRuntime::fetch_optional(
+            ctx.db.datastore().read_exec(),
+            &format!("SELECT COUNT(*) AS total FROM {table}"),
+            &[],
+        )
+        .await
+        .expect("count rows")
+        .expect("a count row");
+        *count = row.i64("total").expect("count value");
+    }
+    (counts[0], counts[1])
+}
+
+/// An instance with nothing to do writes nothing, however often its scheduled
+/// jobs come round. The ticks are triggered here, not waited for.
+#[tokio::test]
+async fn idle_scheduled_jobs_leave_the_job_and_event_tables_alone() {
+    let ctx = TestContext::new().await;
+    seed_media_path_settings(&ctx).await;
+    let mut roots = Vec::new();
+    for key_name in ["movies.path", "series.path", "anime.path"] {
+        let root = tempfile::tempdir().expect("library root");
+        set_media_path(&ctx, key_name, root.path().to_string_lossy().as_ref()).await;
+        roots.push(root);
+    }
+    let jobs = [
+        JobKey::PendingReleaseProcessing,
+        JobKey::RssSync,
+        JobKey::ProwlarrSync,
+        JobKey::StagedNzbPrune,
+        JobKey::ListSync,
+        JobKey::SubtitleSearch,
+        JobKey::LifecycleRuleEvaluation,
+        JobKey::MediaServerSignalSync,
+        JobKey::BackgroundLibraryRefreshMovies,
+        JobKey::BackgroundLibraryRefreshSeries,
+        JobKey::BackgroundLibraryRefreshAnime,
+    ];
+
+    for job_key in jobs {
+        let before = job_table_counts(&ctx).await;
+        for _ in 0..2 {
+            timeout(
+                common::WAIT_UNTIL_TIMEOUT,
+                ctx.app
+                    .run_scheduled_job_now(job_key, JobTriggerSource::ScheduledInterval),
+            )
+            .await
+            .expect("an idle tick ends")
+            .expect("an idle tick is not a failure");
+        }
+        assert_eq!(
+            job_table_counts(&ctx).await,
+            before,
+            "{} wrote while idle",
+            job_key.as_str()
+        );
+    }
+}
+
+/// More unused blobs than one day's collection used to reach, with used ones
+/// among them. One pass removes every unused blob and no used one.
+#[tokio::test]
+async fn one_housekeeping_pass_collects_every_unused_image_blob() {
+    let ctx = TestContext::new().await;
+    seed_media_path_settings(&ctx).await;
+    let datastore = ctx.db.datastore();
+    for sql in [
+        "INSERT INTO titles (id, library_id, name, name_normalized, facet, root_folder_id, created_at)
+         VALUES ('title-art', 'movie_default_library', 'Cinderwake', 'cinderwake', 'movie',
+                 'canonical_root_for_movie_default_library', '2026-01-01T00:00:00Z')",
+        "INSERT INTO title_images (id, title_id, provider, kind, source_url, source_format,
+                                   source_width, source_height, created_at, updated_at)
+         VALUES ('image-art', 'title-art', 'tmdb', 'poster', 'https://images.invalid/a.jpg',
+                 'jpeg', 500, 750, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1250)
+         INSERT INTO title_image_blobs (digest, format, width, height, bytes, created_at, updated_at)
+         SELECT printf('blob-%05d', i), 'avif', 1, 1, x'00',
+                '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z' FROM n",
+        "INSERT INTO title_image_variants (id, title_image_id, variant_key, blob_digest,
+                                           created_at, updated_at)
+         VALUES ('variant-first', 'image-art', 'w250', 'blob-00001',
+                 '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'),
+                ('variant-middle', 'image-art', 'w500', 'blob-00640',
+                 '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'),
+                ('variant-last', 'image-art', 'w2048', 'blob-01250',
+                 '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+    ] {
+        SqlRuntime::execute(datastore.read_exec(), sql, &[])
+            .await
+            .expect("seed artwork");
+    }
+
+    let runs = WorkflowOperationStore::new(datastore.clone());
+    // The second pass finds nothing left, so it leaves no record.
+    for _ in 0..2 {
+        timeout(
+            common::WAIT_UNTIL_TIMEOUT,
+            ctx.app
+                .run_scheduled_job_now(JobKey::Housekeeping, JobTriggerSource::ScheduledInterval),
+        )
+        .await
+        .expect("housekeeping ends")
+        .expect("housekeeping succeeds");
+        let left = SqlRuntime::fetch_all(
+            datastore.read_exec(),
+            "SELECT digest FROM title_image_blobs ORDER BY digest",
+            &[],
+        )
+        .await
+        .expect("blobs should list")
+        .iter()
+        .map(|row| row.text("digest").expect("digest"))
+        .collect::<Vec<_>>();
+        assert_eq!(left, ["blob-00001", "blob-00640", "blob-01250"]);
+        let runs = runs
+            .list_job_runs(Some(JobKey::Housekeeping), 10)
+            .await
+            .expect("job runs should list");
+        assert_eq!(runs.len(), 1);
+        let summary: Value =
+            serde_json::from_str(runs[0].summary_json.as_deref().expect("a summary"))
+                .expect("summary json");
+        assert_eq!(summary["title_image_blobs_pruned"], 1247);
+    }
+}
+
 #[tokio::test]
 async fn background_series_refresh_skips_non_relinked_titles_and_completes_job_run() {
     let ctx = TestContext::new().await;
@@ -141,6 +275,8 @@ async fn background_series_refresh_skips_non_relinked_titles_and_completes_job_r
     let title = TitleRepository::create(
         &ctx.titles,
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: Id::new().0,
             name: "Pending Series".to_string(),
             facet: MediaFacet::Series,
@@ -291,6 +427,20 @@ async fn scheduled_background_refresh_creates_one_job_run_per_library() {
     .await
     .expect("create second movie library");
 
+    // Two empty libraries: the refresh visits both and has nothing to record.
+    let before = job_table_counts(&ctx).await;
+    ctx.app
+        .run_scheduled_job_now(
+            JobKey::BackgroundLibraryRefreshMovies,
+            JobTriggerSource::ScheduledInterval,
+        )
+        .await
+        .expect("an idle refresh should succeed");
+    assert_eq!(job_table_counts(&ctx).await, before);
+
+    // A library whose folder is gone is something to report, once each.
+    default_root.close().expect("remove default root");
+    second_root.close().expect("remove second root");
     ctx.app
         .run_scheduled_job_now(
             JobKey::BackgroundLibraryRefreshMovies,
@@ -410,20 +560,17 @@ async fn domain_events_omit_titleless_operational_events_for_library_viewer() {
             account_kind: Default::default(),
             authorization: Default::default(),
         },
+        scryer_domain::PermissionSet {
+            libraries: [(
+                "movie_default_library".to_string(),
+                LibraryPermissionMask::VIEW,
+            )]
+            .into(),
+            ..Default::default()
+        },
     )
     .await
     .expect("create viewer");
-    LibraryRepository::set_grants_for_user(
-        &ctx.libraries,
-        &user_id,
-        vec![LibraryGrant {
-            user_id: user_id.clone(),
-            library_id: "movie_default_library".to_string(),
-            permissions: LibraryPermissionMask::VIEW,
-        }],
-    )
-    .await
-    .expect("grant library view");
     let viewer = ctx
         .app
         .attach_user_authorization(viewer)

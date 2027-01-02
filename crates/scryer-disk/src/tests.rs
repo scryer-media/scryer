@@ -441,7 +441,7 @@ impl DiskBackend for Scripted {
             .cloned()
             .ok_or_else(|| io::ErrorKind::NotFound.into())
     }
-    fn open(&self, path: &Path, open: Open) -> io::Result<std::fs::File> {
+    fn open(&self, path: &Path, open: Open) -> io::Result<crate::DiskFile> {
         self.opened.lock().unwrap().push(open);
         self.accesses.lock().unwrap().push(("open", open.access));
         self.record("open", path)?;
@@ -452,7 +452,7 @@ impl DiskBackend for Scripted {
             return SystemBackend.open(&handle, Open::create_or_keep());
         }
         if self.opens_as_folder.lock().unwrap().as_deref() == Some(path) {
-            return std::fs::File::open(dir.path());
+            return std::fs::File::open(dir.path()).map(Into::into);
         }
         let scripted = self.contents.lock().unwrap().get(path).cloned();
         let staged = || match is_staging_name(path) {
@@ -463,7 +463,7 @@ impl DiskBackend for Scripted {
         SystemBackend.write(&handle, &bytes, Replace::Never, Access::Default)?;
         SystemBackend.open(&handle, Open::read())
     }
-    fn read_from(&self, file: std::fs::File) -> io::Result<Vec<u8>> {
+    fn read_from(&self, file: crate::DiskFile) -> io::Result<Vec<u8>> {
         self.record("read_from", Path::new(""))?;
         if let Some(entered) = self.contents_entered.lock().unwrap().as_ref() {
             let _ = entered.send(());
@@ -483,7 +483,7 @@ impl DiskBackend for Scripted {
         self.accesses.lock().unwrap().push(("write", access));
         self.record("write", path)
     }
-    fn sync_handle(&self, _file: &std::fs::File) -> io::Result<SyncOutcome> {
+    fn sync_handle(&self, _file: &crate::DiskFile) -> io::Result<SyncOutcome> {
         self.record("sync_handle", Path::new(""))
             .map(|()| self.handle_sync_outcome())
     }
@@ -493,7 +493,11 @@ impl DiskBackend for Scripted {
     fn restrict_to_owner(&self, path: &Path, _what: OwnerOnly) -> io::Result<()> {
         self.record("restrict_to_owner", path)
     }
-    fn restrict_handle_to_owner(&self, _file: &std::fs::File, _what: OwnerOnly) -> io::Result<()> {
+    fn restrict_handle_to_owner(
+        &self,
+        _file: &crate::DiskFile,
+        _what: OwnerOnly,
+    ) -> io::Result<()> {
         self.record("restrict_handle_to_owner", Path::new(""))
     }
     fn set_modified(&self, path: &Path, _at: SystemTime) -> io::Result<()> {
@@ -525,7 +529,14 @@ mod hashed;
 mod link;
 mod links;
 mod mark;
+mod mounts;
+mod name;
+mod pin;
 mod place;
+#[cfg(feature = "smb")]
+mod server_copy;
+#[cfg(feature = "smb")]
+mod share;
 mod stored_version;
 
 #[test]
@@ -3281,7 +3292,7 @@ mod system {
         use std::io::{Read, Seek, Write};
         let temp = tempfile::tempdir().expect("temp dir");
         let disk = real(temp.path());
-        let read_back = |file: &mut std::fs::File| {
+        let read_back = |file: &mut crate::DiskFile| {
             let mut contents = Vec::new();
             file.rewind()
                 .and_then(|_| file.read_to_end(&mut contents))
@@ -3499,7 +3510,7 @@ async fn a_write_through_a_handle_that_refuses_it_fails_on_the_path() {
     std::fs::write(&path, b"kept").expect("fixture");
     let disk = Disk::with_seams(Arc::new(SystemBackend), ManualClock::at(at(0)));
 
-    let mut read_only = tokio::fs::File::open(&path).await.expect("handle");
+    let mut read_only = disk.open(&path, Open::read()).await.expect("handle");
     let refused = disk.write_through(&path, &mut read_only, b"synthetic");
     let error = refused
         .await
@@ -3509,8 +3520,10 @@ async fn a_write_through_a_handle_that_refuses_it_fails_on_the_path() {
     assert!(!words.is_empty() && shown.ends_with(&format!("{}: {words}", path.display())));
     assert_eq!(std::fs::read(&path).expect("fixture"), b"kept");
 
-    let mut options = tokio::fs::OpenOptions::new();
-    let mut writable = options.write(true).open(&path).await.expect("handle");
+    let mut writable = disk
+        .open(&path, Open::write_existing())
+        .await
+        .expect("handle");
     let written = disk.write_through(&path, &mut writable, b"synthetic");
     written.await.expect("a writable handle takes them");
     assert_eq!(std::fs::read(&path).expect("fixture"), b"synthetic");

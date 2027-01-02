@@ -13,29 +13,22 @@ export function importTitleHref(
   });
 }
 
+/** Whether a held import is waiting for room on its destination. */
 export function isWaitingForDiskSpace(
   item: Pick<
     DownloadQueueItem,
-    | "displayState"
-    | "importErrorCode"
-    | "importErrorMessage"
-    | "trackedStatusMessages"
+    "displayState" | "importErrorCode" | "attentionReasonCode"
   >,
 ): boolean {
   if (
-    !["IMPORT_PENDING", "IMPORT_BLOCKED", "IMPORT_FAILED"].includes(
-      item.displayState,
-    )
+    item.displayState !== "IMPORT_PENDING" &&
+    item.displayState !== "IMPORT_BLOCKED" &&
+    item.displayState !== "IMPORT_FAILED"
   )
     return false;
   if (item.importErrorCode === "DISK_FULL") return true;
   if (item.importErrorCode && item.importErrorCode !== "UNKNOWN") return false;
-  // Match the existing admission-check format, never a generic mention of space.
-  const format =
-    /\binsufficient disk space: \d+\.\d GB available, need \d+\.\d GB\b/;
-  return [item.importErrorMessage, ...item.trackedStatusMessages].some(
-    (message) => typeof message === "string" && format.test(message),
-  );
+  return item.attentionReasonCode === "IMPORT_DISK_FULL";
 }
 
 export function diskSpaceReason(

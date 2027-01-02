@@ -57,7 +57,7 @@ class ClassifyScryerCiPathsTests(unittest.TestCase):
             "rust-toolchain.toml",
             "docker/scryer.Dockerfile",
             "packaging/windows/build-msi.ps1",
-            ".github/actions/download-builtins/action.yml",
+            ".github/actions/download-trust-root/action.yml",
             ".github/workflows/scryer.yml",
         ]:
             with self.subTest(path=path):
@@ -78,6 +78,7 @@ class ClassifyScryerCiPathsTests(unittest.TestCase):
             "xtask-release/src/main.rs",
             "xtask-migrations/src/main.rs",
             "xtask-support/src/lib.rs",
+            "xtask-trust-root/src/main.rs",
             "xtask-trash-guides/src/lib.rs",
             "Cargo.toml",
             "Cargo.lock",

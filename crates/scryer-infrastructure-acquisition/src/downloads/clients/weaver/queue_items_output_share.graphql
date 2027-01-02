@@ -1,0 +1,49 @@
+# The queue read for a Weaver that reports the network share a finished job
+# was sent to: `queue_items_torrents.graphql` plus `outputShare`. The document
+# is chosen by the version Weaver reports.
+query QueueItemsWithTorrentsAndOutputShare($filter: QueueFilterInput) {
+  queueItems(filter: $filter) {
+    id
+    name
+    originalTitle
+    state
+    error
+    progressPercent
+    totalBytes
+    category
+    outputDir
+    outputShare {
+      shareId
+      host
+      share
+      path
+    }
+    createdAt
+    clientRequestId
+    attributes {
+      key
+      value
+    }
+    attention {
+      code
+      message
+    }
+    protocol
+    torrent {
+      ...WeaverTorrentRow
+    }
+  }
+}
+
+fragment WeaverTorrentRow on Torrent {
+  id
+  infohashV1
+  private
+  ratio
+  uploadedBytes
+  seedingSeconds
+  completedAt
+  storageDir
+  seedingGoalMet
+  contentReady
+}

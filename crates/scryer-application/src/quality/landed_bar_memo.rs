@@ -278,7 +278,7 @@ pub(crate) fn finish_key(hasher: &blake3::Hasher) -> LandedBarKey {
     key
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
 

@@ -38,7 +38,7 @@ pub(crate) fn next_jittered_cycle_delay(
     Duration::from_secs(next_slot.saturating_sub(now_seconds))
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
 

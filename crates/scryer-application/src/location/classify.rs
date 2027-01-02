@@ -130,39 +130,46 @@ impl ClassificationCounts {
 /// Machine-readable reason codes carried on a [`ClassifiedTitle`], so the UI can
 /// group and translate without parsing prose (C3).
 pub mod reason_codes {
-    /// The destination library's facet can never accept the title's facet.
-    pub const INCOMPATIBLE_FACET: &str = "incompatible_facet";
-    /// The requested destination root does not belong to the destination
-    /// library.
-    pub const ROOT_NOT_IN_DESTINATION_LIBRARY: &str = "root_not_in_destination_library";
-    /// An active download or import owns the title right now (FR-086).
-    pub const ACTIVE_DOWNLOAD_OR_IMPORT: &str = "active_download_or_import";
-    /// Another location operation already owns the title (FR-084).
-    pub const OWNED_BY_LOCATION_OPERATION: &str = "owned_by_location_operation";
-    /// The title has no tracked files, so the change is catalog-only (FR-076).
-    pub const NO_TRACKED_FILES: &str = "no_tracked_files";
-    /// The title already lives at the requested destination.
-    pub const ALREADY_AT_DESTINATION: &str = "already_at_destination";
-    /// The title cannot be placed because its folder is unknown.
-    pub const NO_FOLDER_MATCH: &str = "no_folder_match";
-    /// More than one destination title shares a metadata identity with this
-    /// title; the user picks one before the job starts (FR-055, FR-016).
-    pub const AMBIGUOUS_DESTINATION_IDENTITY: &str = "ambiguous_destination_identity";
-    /// The merge this title would perform references source episode identities
-    /// that cannot be mapped onto the destination, so the merge engine refuses
-    /// to attach those records to a guess (FR-066). The blocking records are
-    /// named in the explanation.
-    pub const MERGE_RECORDS_UNMAPPED: &str = "merge_records_unmapped";
-    /// Planning could not walk the title's source folder (vanished,
-    /// unreadable), so no work can be planned for it.
-    pub const SOURCE_FOLDER_UNREADABLE: &str = "source_folder_unreadable";
-    /// The destination root the title was classified onto has no configured
-    /// path, so no destination folder can be calculated.
-    pub const DESTINATION_ROOT_UNCONFIGURED: &str = "destination_root_unconfigured";
-    /// The title's recorded folder is a library root, contains one, or lies
-    /// outside every root of its library, so selecting files by that folder
-    /// would sweep up far more than the title.
-    pub const SOURCE_FOLDER_NOT_A_TITLE_FOLDER: &str = "source_folder_not_a_title_folder";
+    crate::reason_codes! {
+        /// Why a title was classified the way it was.
+        pub enum TitleLocationReason {
+            /// The destination library's facet can never accept the title's facet.
+            IncompatibleFacet => "incompatible_facet",
+            /// The requested destination root does not belong to the destination
+            /// library.
+            RootNotInDestinationLibrary => "root_not_in_destination_library",
+            /// An active download or import owns the title right now (FR-086).
+            ActiveDownloadOrImport => "active_download_or_import",
+            /// Another location operation already owns the title (FR-084).
+            OwnedByLocationOperation => "owned_by_location_operation",
+            /// The title has no tracked files, so the change is catalog-only (FR-076).
+            NoTrackedFiles => "no_tracked_files",
+            /// The title already lives at the requested destination.
+            AlreadyAtDestination => "already_at_destination",
+            /// The title cannot be placed because its folder is unknown.
+            NoFolderMatch => "no_folder_match",
+            /// More than one destination title shares a metadata identity with this
+            /// title; the user picks one before the job starts (FR-055, FR-016).
+            AmbiguousDestinationIdentity => "ambiguous_destination_identity",
+            /// The merge this title would perform references source episode identities
+            /// that cannot be mapped onto the destination, so the merge engine refuses
+            /// to attach those records to a guess (FR-066). The blocking records are
+            /// named in the explanation.
+            MergeRecordsUnmapped => "merge_records_unmapped",
+            /// Planning could not walk the title's source folder (vanished,
+            /// unreadable), so no work can be planned for it.
+            SourceFolderUnreadable => "source_folder_unreadable",
+            /// The destination root the title was classified onto has no configured
+            /// path, so no destination folder can be calculated.
+            DestinationRootUnconfigured => "destination_root_unconfigured",
+            /// The title's recorded folder is a library root, contains one, or lies
+            /// outside every root of its library, so selecting files by that folder
+            /// would sweep up far more than the title.
+            SourceFolderNotATitleFolder => "source_folder_not_a_title_folder",
+            /// The title folder template cannot produce a folder for the title.
+            InvalidTitleFolderTemplate => "invalid_title_folder_template",
+        }
+    }
 }
 
 /// The destination a selection was previewed against.
@@ -273,7 +280,9 @@ pub struct TitleClassificationFacts {
     /// default so plans persisted before FR-055 landed still deserialize.
     #[serde(default)]
     pub destination_identity: Option<DestinationIdentityOutcome>,
-    /// The title's tags, reserved `scryer:*` namespace included. Read only to
+    /// The title's labels and settings in tag form
+    /// ([`scryer_domain::Title::legacy_tag_bag`]), the shape persisted plans
+    /// hold. Read only to
     /// enumerate what a series↔anime facet conversion invalidates, resets, or
     /// gives a new meaning (FR-057).
     #[serde(default)]
@@ -406,13 +415,9 @@ impl TitleClassificationFacts {
 /// title-level dispositions handled by the cross-library phase, not a facet
 /// rule).
 pub fn facets_are_compatible(source: &MediaFacet, destination: &MediaFacet) -> bool {
-    match (source, destination) {
-        (MediaFacet::Movie, MediaFacet::Movie) => true,
-        (MediaFacet::Movie, _) | (_, MediaFacet::Movie) => false,
-        // Series and anime are both episodic; a crossover converts the facet
-        // automatically (FR-057).
-        _ => true,
-    }
+    // Series and anime are both episodic; a crossover converts the facet
+    // automatically (FR-057).
+    source == destination || crate::facet_definition(source).converts_to(destination)
 }
 
 /// One classified title carrying the machine-readable reason beside the prose.
@@ -592,7 +597,7 @@ impl SelectionClassification {
     pub fn downgrade_to_needs_resolution(
         &mut self,
         title_id: &str,
-        reason_code: &str,
+        reason_code: reason_codes::TitleLocationReason,
         reason: impl Into<String>,
     ) {
         let Some(title) = self
@@ -704,7 +709,7 @@ pub fn classify_title(
             return classified(
                 TitleLocationClass::Incompatible,
                 facts.root_id.clone(),
-                Some(reason_codes::INCOMPATIBLE_FACET),
+                Some(reason_codes::TitleLocationReason::IncompatibleFacet.code()),
                 Some(format!(
                     "destination library {destination_library_id} is unknown, so \"{}\" cannot be moved into it",
                     facts.title_name
@@ -715,7 +720,7 @@ pub fn classify_title(
             return classified(
                 TitleLocationClass::Incompatible,
                 facts.root_id.clone(),
-                Some(reason_codes::INCOMPATIBLE_FACET),
+                Some(reason_codes::TitleLocationReason::IncompatibleFacet.code()),
                 Some(format!(
                     "\"{}\" is a {} title in {}; a {} library cannot accept it",
                     facts.title_name,
@@ -747,7 +752,7 @@ pub fn classify_title(
         return classified(
             TitleLocationClass::Incompatible,
             destination_root_id,
-            Some(reason_codes::ROOT_NOT_IN_DESTINATION_LIBRARY),
+            Some(reason_codes::TitleLocationReason::RootNotInDestinationLibrary.code()),
             Some(format!(
                 "root {requested_root} is not configured on {}",
                 display_library(&library.library_name, &library.library_id)
@@ -760,7 +765,7 @@ pub fn classify_title(
         return classified(
             TitleLocationClass::NoOp,
             destination_root_id,
-            Some(reason_codes::ALREADY_AT_DESTINATION),
+            Some(reason_codes::TitleLocationReason::AlreadyAtDestination.code()),
             Some(format!(
                 "\"{}\" already lives on this root",
                 facts.title_name
@@ -773,7 +778,7 @@ pub fn classify_title(
         return classified(
             TitleLocationClass::NeedsResolution,
             destination_root_id,
-            Some(reason_codes::ACTIVE_DOWNLOAD_OR_IMPORT),
+            Some(reason_codes::TitleLocationReason::ActiveDownloadOrImport.code()),
             Some(detail.to_string()),
         );
     }
@@ -781,7 +786,7 @@ pub fn classify_title(
         return classified(
             TitleLocationClass::NeedsResolution,
             destination_root_id,
-            Some(reason_codes::OWNED_BY_LOCATION_OPERATION),
+            Some(reason_codes::TitleLocationReason::OwnedByLocationOperation.code()),
             Some(format!(
                 "location operation {operation_id} is already working on \"{}\"",
                 facts.title_name
@@ -796,7 +801,9 @@ pub fn classify_title(
         return classified(
             TitleLocationClass::NeedsResolution,
             destination_root_id,
-            outcome.reason_code(),
+            outcome
+                .reason_code()
+                .map(reason_codes::TitleLocationReason::code),
             outcome.blocked_reason(&facts.title_name),
         );
     }
@@ -821,7 +828,7 @@ pub fn classify_title(
         return classified(
             TitleLocationClass::NeedsResolution,
             destination_root_id,
-            Some(reason_codes::NO_FOLDER_MATCH),
+            Some(reason_codes::TitleLocationReason::NoFolderMatch.code()),
             Some(format!(
                 "\"{}\" has tracked files but owns no folder; correct the folder match first",
                 facts.title_name
@@ -835,7 +842,7 @@ pub fn classify_title(
         return classified(
             TitleLocationClass::CatalogOnly,
             destination_root_id,
-            Some(reason_codes::NO_TRACKED_FILES),
+            Some(reason_codes::TitleLocationReason::NoTrackedFiles.code()),
             Some(format!(
                 "\"{}\" has no tracked files on disk, so only its catalog record changes",
                 facts.title_name
@@ -893,7 +900,7 @@ pub fn classify_selection(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
 
@@ -1007,7 +1014,7 @@ mod tests {
                 .expect("title present")
                 .reason_code
                 .as_deref(),
-            Some(reason_codes::ALREADY_AT_DESTINATION)
+            Some(reason_codes::TitleLocationReason::AlreadyAtDestination.code())
         );
         // Every classified title carries the destination it would end up on.
         for title in &result.titles {
@@ -1040,22 +1047,22 @@ mod tests {
 
         result.downgrade_to_needs_resolution(
             "unreadable",
-            reason_codes::SOURCE_FOLDER_UNREADABLE,
+            reason_codes::TitleLocationReason::SourceFolderUnreadable,
             "the source folder could not be read",
         );
         result.downgrade_to_needs_resolution(
             "fileless",
-            reason_codes::DESTINATION_ROOT_UNCONFIGURED,
+            reason_codes::TitleLocationReason::DestinationRootUnconfigured,
             "destination root root-b has no configured path",
         );
         result.downgrade_to_needs_resolution(
             "busy",
-            reason_codes::SOURCE_FOLDER_UNREADABLE,
+            reason_codes::TitleLocationReason::SourceFolderUnreadable,
             "must not replace the active-work reason",
         );
         result.downgrade_to_needs_resolution(
             "not-selected",
-            reason_codes::SOURCE_FOLDER_UNREADABLE,
+            reason_codes::TitleLocationReason::SourceFolderUnreadable,
             "ignored",
         );
 
@@ -1082,7 +1089,7 @@ mod tests {
         let unreadable = result.classification_of("unreadable").expect("present");
         assert_eq!(
             unreadable.reason_code.as_deref(),
-            Some(reason_codes::SOURCE_FOLDER_UNREADABLE)
+            Some(reason_codes::TitleLocationReason::SourceFolderUnreadable.code())
         );
         assert_eq!(
             unreadable.reason.as_deref(),
@@ -1094,7 +1101,7 @@ mod tests {
                 .expect("present")
                 .reason_code
                 .as_deref(),
-            Some(reason_codes::ACTIVE_DOWNLOAD_OR_IMPORT)
+            Some(reason_codes::TitleLocationReason::ActiveDownloadOrImport.code())
         );
     }
 
@@ -1160,7 +1167,7 @@ mod tests {
         assert_eq!(classification.class, TitleLocationClass::NeedsResolution);
         assert_eq!(
             classification.reason_code.as_deref(),
-            Some(reason_codes::NO_FOLDER_MATCH)
+            Some(reason_codes::TitleLocationReason::NoFolderMatch.code())
         );
         assert!(classification.source_folder_path.is_none());
     }
@@ -1185,7 +1192,7 @@ mod tests {
         assert!(!classification.blocks_start());
         assert_eq!(
             classification.reason_code.as_deref(),
-            Some(reason_codes::NO_TRACKED_FILES)
+            Some(reason_codes::TitleLocationReason::NoTrackedFiles.code())
         );
     }
 
@@ -1219,7 +1226,7 @@ mod tests {
                 .expect("title present")
                 .reason_code
                 .as_deref(),
-            Some(reason_codes::ACTIVE_DOWNLOAD_OR_IMPORT)
+            Some(reason_codes::TitleLocationReason::ActiveDownloadOrImport.code())
         );
     }
 
@@ -1239,7 +1246,7 @@ mod tests {
         assert_eq!(classification.class, TitleLocationClass::NeedsResolution);
         assert_eq!(
             classification.reason_code.as_deref(),
-            Some(reason_codes::OWNED_BY_LOCATION_OPERATION)
+            Some(reason_codes::TitleLocationReason::OwnedByLocationOperation.code())
         );
         assert!(
             classification
@@ -1305,6 +1312,21 @@ mod tests {
         ));
     }
 
+    #[test]
+    fn every_pair_of_facets_keeps_its_compatibility() {
+        let facets = [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime];
+        assert_eq!(
+            facets.each_ref().map(|source| facets
+                .each_ref()
+                .map(|destination| facets_are_compatible(source, destination))),
+            [
+                [true, false, false],
+                [false, true, true],
+                [false, true, true]
+            ]
+        );
+    }
+
     /// A root that belongs to another library is rejected rather than silently
     /// reinterpreted.
     #[test]
@@ -1321,7 +1343,7 @@ mod tests {
         assert_eq!(classification.class, TitleLocationClass::Incompatible);
         assert_eq!(
             classification.reason_code.as_deref(),
-            Some(reason_codes::ROOT_NOT_IN_DESTINATION_LIBRARY)
+            Some(reason_codes::TitleLocationReason::RootNotInDestinationLibrary.code())
         );
     }
 
@@ -1372,7 +1394,7 @@ mod tests {
         assert!(classification.blocks_start());
         assert_eq!(
             classification.reason_code.as_deref(),
-            Some(reason_codes::AMBIGUOUS_DESTINATION_IDENTITY)
+            Some(reason_codes::TitleLocationReason::AmbiguousDestinationIdentity.code())
         );
         assert!(
             classification.merge_target_title_id().is_none(),
@@ -1590,7 +1612,7 @@ mod tests {
         let facts = TitleClassificationFacts::new("merging", MediaFacet::Movie, "lib-a", "root-a")
             .with_tracked_files(2)
             .with_unresolved_reason(
-                reason_codes::MERGE_RECORDS_UNMAPPED,
+                reason_codes::TitleLocationReason::MergeRecordsUnmapped.code(),
                 "wanted_items (unmapped_episode): e-1",
             );
         let destination_library = DestinationLibraryFacts {
@@ -1611,7 +1633,7 @@ mod tests {
         assert!(classification.blocks_start());
         assert_eq!(
             classification.reason_code.as_deref(),
-            Some(reason_codes::MERGE_RECORDS_UNMAPPED)
+            Some(reason_codes::TitleLocationReason::MergeRecordsUnmapped.code())
         );
         assert!(
             classification
@@ -1749,7 +1771,11 @@ mod tests {
                 &format!("blocked-{index:02}"),
                 TitleLocationClass::NeedsResolution,
             );
-            row.reason_code = Some(reason_codes::ACTIVE_DOWNLOAD_OR_IMPORT.to_string());
+            row.reason_code = Some(
+                reason_codes::TitleLocationReason::ActiveDownloadOrImport
+                    .code()
+                    .to_string(),
+            );
             row.reason = Some("synthetic active import".to_string());
             row
         });
@@ -1759,7 +1785,11 @@ mod tests {
         ));
         titles.extend(blocked);
         let mut incompatible = classified_row("incompatible-a", TitleLocationClass::Incompatible);
-        incompatible.reason_code = Some(reason_codes::INCOMPATIBLE_FACET.to_string());
+        incompatible.reason_code = Some(
+            reason_codes::TitleLocationReason::IncompatibleFacet
+                .code()
+                .to_string(),
+        );
         titles.push(incompatible);
         let selection = selection_of(titles);
 

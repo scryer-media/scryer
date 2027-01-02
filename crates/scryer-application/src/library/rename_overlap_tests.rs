@@ -197,7 +197,8 @@ fn plan_moving(title: &Title, folder_path: &Path) -> RenamePlan {
         Default::default(),
         Default::default(),
         Vec::new(),
-    );
+    )
+    .expect("plan builds");
     let planned = folder(&title.id, folder_path);
     plan.title_folders = vec![planned.clone()];
     plan.folder_repairs = vec![planned];
@@ -253,10 +254,15 @@ async fn overlap_step(
     shared
 }
 
-fn refusal(result: AppResult<()>) -> Option<(Option<&'static str>, String)> {
-    result
-        .err()
-        .map(|error| (error.validation_reason(), error.to_string()))
+fn refusal(result: AppResult<()>) -> Option<(Option<crate::LibraryReason>, String)> {
+    result.err().map(|error| {
+        (
+            error
+                .validation_reason()
+                .and_then(crate::LibraryReason::parse),
+            error.to_string(),
+        )
+    })
 }
 
 #[tokio::test]
@@ -270,7 +276,7 @@ async fn the_guard_decides_as_lone_resolution_does() {
     let library_id = movie_library_with_roots(&app, &[&root]).await;
     let idle = movie(&app, &actor, &library_id, "Idle Feature", None).await;
     let mover = movie(&app, &actor, &library_id, "Moving Feature", None).await;
-    let overlap = Some(crate::error_reasons::library::RENAME_FOLDERS_OVERLAP);
+    let overlap = Some(crate::LibraryReason::RenameFoldersOverlap);
 
     // The same folder, which exists.
     set_folder(&app, &idle, &root.join("Juniper Court")).await;
@@ -376,7 +382,7 @@ async fn a_linked_library_root_is_compared_through_its_target() {
     );
     assert_eq!(
         refusal(app.preflight_rename_title_folder_overlap(&plan).await).map(|(reason, _)| reason),
-        Some(Some(crate::error_reasons::library::RENAME_FOLDERS_OVERLAP))
+        Some(Some(crate::LibraryReason::RenameFoldersOverlap))
     );
 }
 
@@ -441,10 +447,7 @@ async fn one_job_reads_once_and_sees_its_own_renames() {
     set_folder(&app, &first, &root.join("Sorrel Gate")).await;
     let (reason, message) = refusal(in_job(plan_moving(&third, &root.join("Sorrel Gate"))).await)
         .expect("the earlier rename's folder is taken");
-    assert_eq!(
-        reason,
-        Some(crate::error_reasons::library::RENAME_FOLDERS_OVERLAP)
-    );
+    assert_eq!(reason, Some(crate::LibraryReason::RenameFoldersOverlap));
     assert!(message.contains("First Feature"), "{message}");
     in_job(plan_moving(&third, &root.join("Rowan Mead")))
         .await
@@ -455,4 +458,45 @@ async fn one_job_reads_once_and_sees_its_own_renames() {
         "read again once, after the write"
     );
     assert_eq!(context.disk_counts().await, after_first);
+}
+
+/// The checks of one plan share one read of the library roots.
+#[tokio::test]
+async fn folder_repair_checks_share_the_library_roots() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("library");
+    let (app, user) = crate::lib_tests::bootstrap();
+    let library_id = movie_library_with_roots(&app, &[&root]).await;
+    let roots = super::super::ProtectedRoots::default();
+    let title = movie(&app, &user, &library_id, "Alder Vale", Some(&root)).await;
+    let title = app
+        .services
+        .catalog
+        .titles
+        .get_by_id(&title.id)
+        .await
+        .unwrap()
+        .unwrap();
+    let planned = folder(&title.id, &root.join("Alder Vale"));
+    // The record is the library root itself; the planned folder is not.
+    for (judged, is_root) in [(stored(&root), true), (planned.folder_path, false)] {
+        let violation = app
+            .rename_title_folder_root_violation(&title, &judged, &roots)
+            .await
+            .unwrap();
+        assert_eq!(violation.is_some(), is_root, "{judged}");
+    }
+    let read = roots.get().expect("the roots were read").clone();
+    assert!(read.contains(&stored(&root)), "{read:?}");
+
+    // Roots already read are not read again: a list without the library's
+    // root no longer calls the record a library root.
+    let held = super::super::ProtectedRoots::new_with(Some(Vec::new()));
+    let kept = folder(&title.id, &root.join("Birch Hollow"));
+    let violation = app
+        .rename_title_folder_root_violation(&title, &kept.folder_path, &held)
+        .await
+        .unwrap();
+    assert!(violation.is_none());
+    assert_eq!(held.get(), Some(&Vec::new()));
 }

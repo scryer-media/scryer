@@ -435,16 +435,15 @@ impl TransferFixture {
         library_id: &str,
         root_id: &str,
     ) -> Title {
-        // Creation is registry-gated, so whatever user labels a case asks for
-        // have to be defined before the title can be born carrying them.
-        // Reserved `scryer:` entries are settings and are not gated.
-        for tag in &tags {
-            if crate::is_reserved_title_tag(tag) {
-                continue;
-            }
+        // A case names labels, settings and anime facts as one tag bag.
+        // Creation is registry-gated, so the labels are defined first; the
+        // anime facts are hydrated values, written once the title exists.
+        let parsed =
+            scryer_domain::parse_title_tag_bag(&tags, scryer_domain::TitleTagBagSource::Stored);
+        for label in &parsed.labels {
             let _ = self
                 .app
-                .create_title_tag_definition(&self.user, tag, None)
+                .create_title_tag_definition(&self.user, label, None)
                 .await;
         }
         // The facet follows the library the title is created in: the catalog
@@ -463,7 +462,8 @@ impl TransferFixture {
                     facet,
                     monitored: true,
                     year: Some(year),
-                    tags,
+                    tags: parsed.labels,
+                    options: parsed.options,
                     external_ids,
                     root_folder_id: Some(root_id.to_string()),
                     ..Default::default()
@@ -473,6 +473,23 @@ impl TransferFixture {
             .await
             .expect("create movie title")
             .title;
+        if parsed.anime_facts != scryer_domain::AnimeFacts::default() {
+            self.app
+                .services
+                .catalog
+                .titles
+                .update_title_hydrated_metadata(
+                    &title.id,
+                    crate::TitleMetadataUpdate {
+                        name: Some(title.name.clone()),
+                        year: title.year,
+                        anime_facts: parsed.anime_facts,
+                        ..Default::default()
+                    },
+                )
+                .await
+                .expect("seed anime facts");
+        }
         self.app
             .services
             .catalog
@@ -648,7 +665,10 @@ async fn a_transfer_without_a_destination_match_carries_the_title_into_the_desti
     // behaviour is replaced by the destination library's.
     let transfer_item = items_of(&preview, PlanItemKind::CatalogChange)
         .into_iter()
-        .find(|item| item.reason_code.as_deref() == Some(plan_reasons::LIBRARY_TRANSFER))
+        .find(|item| {
+            item.reason_code.as_deref()
+                == Some(plan_reasons::RootMovePlanReason::LibraryTransfer.code())
+        })
         .expect("the preview states the library change");
     assert_eq!(transfer_item.title_id.as_deref(), Some(title.id.as_str()));
     let detail = transfer_item.detail.clone().expect("transfer detail");
@@ -688,17 +708,11 @@ async fn a_transfer_without_a_destination_match_carries_the_title_into_the_desti
     assert!(transferred.monitored, "monitored state is preserved");
     assert_eq!(
         transferred.tags, title.tags,
-        "title-specific settings and tags are preserved verbatim"
+        "title-specific tags are preserved verbatim"
     );
-    assert!(
-        transferred
-            .tags
-            .iter()
-            .filter(|tag| tag.starts_with("scryer:"))
-            .count()
-            == 1,
-        "nothing the title only inherited from the source library was frozen onto it: {:?}",
-        transferred.tags
+    assert_eq!(
+        transferred.options, title.options,
+        "nothing the title only inherited from the source library was frozen onto it"
     );
 
     // The filesystem: the destination naming policy calculated the folder, and
@@ -772,7 +786,8 @@ async fn a_same_named_destination_title_is_warned_about_and_never_merged_into() 
     let warning = items_of(&preview, PlanItemKind::Warning)
         .into_iter()
         .find(|item| {
-            item.reason_code.as_deref() == Some(plan_reasons::SAME_NAMED_DESTINATION_TITLE)
+            item.reason_code.as_deref()
+                == Some(plan_reasons::RootMovePlanReason::SameNamedDestinationTitle.code())
         })
         .expect("the preview warns about the same-named destination title");
     assert!(
@@ -1045,7 +1060,9 @@ async fn a_unique_identity_match_merges_into_the_destination_title() {
     assert!(!preview.plan.merges[0].is_blocked());
     let merge_item = items_of(&preview, PlanItemKind::Merge)
         .into_iter()
-        .find(|item| item.reason_code.as_deref() == Some(plan_reasons::TITLE_MERGE))
+        .find(|item| {
+            item.reason_code.as_deref() == Some(plan_reasons::RootMovePlanReason::TitleMerge.code())
+        })
         .expect("the preview states the merge");
     assert!(
         merge_item
@@ -1252,7 +1269,10 @@ async fn an_incoming_primary_is_demoted_and_the_preview_says_so_first() {
 
     let stated = items_of(&preview, PlanItemKind::RoleChange)
         .into_iter()
-        .filter(|item| item.reason_code.as_deref() == Some(plan_reasons::MERGE_ROLE_CHANGE))
+        .filter(|item| {
+            item.reason_code.as_deref()
+                == Some(plan_reasons::RootMovePlanReason::MergeRoleChange.code())
+        })
         .filter_map(|item| item.detail.as_deref())
         .collect::<Vec<_>>();
     assert_eq!(stated.len(), 1, "FR-070: the demotion has its own line");
@@ -1292,7 +1312,7 @@ async fn an_unmappable_episode_blocks_the_merge_before_anything_starts() {
     let classified = classified_titles(&preview);
     assert_eq!(
         classified[0].reason_code.as_deref(),
-        Some(reason_codes::MERGE_RECORDS_UNMAPPED)
+        Some(reason_codes::TitleLocationReason::MergeRecordsUnmapped.code())
     );
     let reason = classified[0].reason.as_deref().expect("reason");
     assert!(reason.contains("episodes"), "{reason}");
@@ -1302,7 +1322,10 @@ async fn an_unmappable_episode_blocks_the_merge_before_anything_starts() {
     // blocks on the slot the merge is carrying a file onto, and names it.
     let blocked: Vec<&str> = items_of(&preview, PlanItemKind::Blocked)
         .into_iter()
-        .filter(|item| item.reason_code.as_deref() == Some(plan_reasons::MERGE_RECORDS_UNMAPPED))
+        .filter(|item| {
+            item.reason_code.as_deref()
+                == Some(plan_reasons::RootMovePlanReason::MergeRecordsUnmapped.code())
+        })
         .filter_map(|item| item.detail.as_deref())
         .collect();
     assert!(
@@ -1681,7 +1704,7 @@ async fn an_ambiguous_destination_identity_blocks_the_title_for_resolution() {
     let classified = classified_titles(&preview);
     assert_eq!(
         classified[0].reason_code.as_deref(),
-        Some(reason_codes::AMBIGUOUS_DESTINATION_IDENTITY)
+        Some(reason_codes::TitleLocationReason::AmbiguousDestinationIdentity.code())
     );
     assert_eq!(
         classified[0].merge_target_title_id(),
@@ -2050,7 +2073,10 @@ async fn an_interrupted_transfer_refuses_library_and_root_reconfiguration_undern
     else {
         panic!("deleting a library under an interrupted operation must be refused: {deleted:?}");
     };
-    assert_eq!(reason, crate::error_reasons::location::OWNERSHIP_BUSY);
+    assert_eq!(
+        crate::LocationReason::parse(reason),
+        Some(crate::LocationReason::OwnershipBusy)
+    );
     assert!(
         message.contains(operation_id),
         "the refusal names the operation holding the ground: {message}"
@@ -2073,7 +2099,10 @@ async fn an_interrupted_transfer_refuses_library_and_root_reconfiguration_undern
     else {
         panic!("retiring a root under an interrupted operation must be refused: {repointed:?}");
     };
-    assert_eq!(reason, crate::error_reasons::location::OWNERSHIP_BUSY);
+    assert_eq!(
+        crate::LocationReason::parse(reason),
+        Some(crate::LocationReason::OwnershipBusy)
+    );
     assert!(
         message.contains(operation_id),
         "the refusal names the operation holding the ground: {message}"
@@ -2214,7 +2243,10 @@ async fn a_series_into_an_anime_library_converts_its_facet_and_enumerates_the_co
     assert!(!preview.classification.blocks_start());
 
     // The conversion is stated, folder-only scope included.
-    let headline = details_for(&preview, plan_reasons::FACET_CONVERSION);
+    let headline = details_for(
+        &preview,
+        plan_reasons::RootMovePlanReason::FacetConversion.code(),
+    );
     assert_eq!(headline.len(), 1, "stated once: {headline:?}");
     assert!(headline[0].contains("series"), "{}", headline[0]);
     assert!(headline[0].contains("anime"), "{}", headline[0]);
@@ -2225,7 +2257,10 @@ async fn a_series_into_an_anime_library_converts_its_facet_and_enumerates_the_co
     );
 
     // Every affected setting is its own named line.
-    let meaning_changes = details_for(&preview, plan_reasons::FACET_SETTING_MEANING_CHANGE);
+    let meaning_changes = details_for(
+        &preview,
+        plan_reasons::RootMovePlanReason::FacetSettingMeaningChange.code(),
+    );
     assert!(
         meaning_changes
             .iter()
@@ -2238,7 +2273,10 @@ async fn a_series_into_an_anime_library_converts_its_facet_and_enumerates_the_co
             .any(|detail| detail.contains("season-folder layout")),
         "the season-folder default is resolved per facet: {meaning_changes:?}"
     );
-    let resets = details_for(&preview, plan_reasons::FACET_SETTING_RESET);
+    let resets = details_for(
+        &preview,
+        plan_reasons::RootMovePlanReason::FacetSettingReset.code(),
+    );
     assert!(
         resets
             .iter()
@@ -2248,7 +2286,10 @@ async fn a_series_into_an_anime_library_converts_its_facet_and_enumerates_the_co
 
     // FR-062: the title has seasons, and the conversion changes how they are
     // treated, so the preview says what happens to them.
-    let collections = details_for(&preview, plan_reasons::COLLECTION_PRESERVATION);
+    let collections = details_for(
+        &preview,
+        plan_reasons::RootMovePlanReason::CollectionPreservation.code(),
+    );
     assert_eq!(collections.len(), 1, "{collections:?}");
     assert!(collections[0].contains("1 of its seasons"));
     assert!(collections[0].contains("2 of its episodes"));
@@ -2279,32 +2320,16 @@ async fn a_series_into_an_anime_library_converts_its_facet_and_enumerates_the_co
         MediaFacet::Anime,
         "FR-057: the facet converted with the library, not after it"
     );
-    assert!(
-        transferred
-            .tags
-            .contains(&"scryer:quality-profile:1080p".to_string()),
-        "settings no facet gates are untouched: {:?}",
-        transferred.tags
-    );
-    assert!(
-        transferred
-            .tags
-            .contains(&"scryer:filler-policy:skip_filler".to_string()),
-        "a setting that merely becomes effective is not rewritten: {:?}",
-        transferred.tags
-    );
-    assert!(
-        transferred.tags.contains(&"favourites".to_string()),
-        "user tags survive: {:?}",
-        transferred.tags
-    );
-    assert!(
-        !transferred
-            .tags
-            .iter()
-            .any(|tag| tag.starts_with("scryer:mal-score:")),
-        "metadata-derived anime values do not survive the conversion: {:?}",
-        transferred.tags
+    // The label, the profile, the filler choice and the monitoring a new title
+    // is given survive; the derived score does not.
+    assert_eq!(
+        transferred.legacy_tag_bag(),
+        vec![
+            "favourites",
+            "scryer:quality-profile:1080p",
+            "scryer:monitor-type:futureepisodes",
+            "scryer:filler-policy:skip_filler",
+        ]
     );
 
     // FR-058: the folder came from the anime policy — the post-conversion facet
@@ -2352,10 +2377,11 @@ async fn a_series_into_an_anime_library_converts_its_facet_and_enumerates_the_co
     assert_eq!(seasons[0].id, season.id, "the season row is the same row");
 }
 
-/// The reverse crossing: anime → series. The same four anime-gated settings that
+/// The reverse crossing: anime → series. The same anime-gated settings that
 /// start applying in one direction stop applying in the other, and the preview
 /// says "invalid", not "resets" — the values stay on the title so a transfer
-/// back restores the behaviour (FR-057).
+/// back restores the behaviour (FR-057). Specials monitoring is read for
+/// series titles too, so it is not listed and keeps working after the move.
 #[tokio::test]
 async fn an_anime_into_a_series_library_invalidates_the_settings_only_anime_reads() {
     let fixture = TransferFixture::with_facets(MediaFacet::Anime, MediaFacet::Series).await;
@@ -2371,7 +2397,7 @@ async fn an_anime_into_a_series_library_invalidates_the_settings_only_anime_read
                 "scryer:recap-policy:skip_recap".to_string(),
                 "scryer:monitor-specials:true".to_string(),
                 "scryer:inter-season-movies:true".to_string(),
-                "scryer:anime-status:finished".to_string(),
+                "scryer:anime-status:Finished Airing".to_string(),
             ],
             Vec::new(),
         )
@@ -2379,11 +2405,13 @@ async fn an_anime_into_a_series_library_invalidates_the_settings_only_anime_read
     assert_eq!(title.facet, MediaFacet::Anime);
 
     let preview = fixture.preview(&[&title.id]).await;
-    let invalid = details_for(&preview, plan_reasons::FACET_SETTING_INVALID);
+    let invalid = details_for(
+        &preview,
+        plan_reasons::RootMovePlanReason::FacetSettingInvalid.code(),
+    );
     for label in [
         "filler handling",
         "recap handling",
-        "specials monitoring",
         "inter-season movie inclusion",
     ] {
         assert!(
@@ -2391,6 +2419,12 @@ async fn an_anime_into_a_series_library_invalidates_the_settings_only_anime_read
             "{label} is named individually: {invalid:?}"
         );
     }
+    assert!(
+        !invalid
+            .iter()
+            .any(|detail| detail.contains("specials monitoring")),
+        "a series title reads specials monitoring: {invalid:?}"
+    );
 
     let operation = fixture.start_and_settle(&[&title.id]).await;
     assert_eq!(operation.state, LocationOperationState::Completed);
@@ -2398,20 +2432,24 @@ async fn an_anime_into_a_series_library_invalidates_the_settings_only_anime_read
     let transferred = fixture.title(&title.id).await;
     assert_eq!(transferred.facet, MediaFacet::Series);
     assert_eq!(transferred.library_id, fixture.destination_library_id);
-    assert!(
-        transferred
-            .tags
-            .contains(&"scryer:filler-policy:skip_filler".to_string()),
-        "an invalidated setting is kept, not deleted: {:?}",
-        transferred.tags
+    // Settings the series facet stops reading are kept, the title's own
+    // specials choice survives, and the derived anime status does not.
+    assert_eq!(
+        transferred.legacy_tag_bag(),
+        vec![
+            "scryer:monitor-type:futureepisodes",
+            "scryer:monitor-specials:true",
+            "scryer:inter-season-movies:true",
+            "scryer:filler-policy:skip_filler",
+            "scryer:recap-policy:skip_recap",
+        ]
     );
     assert!(
-        !transferred
-            .tags
-            .iter()
-            .any(|tag| tag.starts_with("scryer:anime-status:")),
-        "the derived anime status does not survive: {:?}",
-        transferred.tags
+        fixture
+            .app
+            .resolve_title_monitor_specials(&transferred)
+            .await,
+        "the series library honours the title's specials monitoring"
     );
 }
 
@@ -2449,7 +2487,10 @@ async fn series_movie_links_travel_with_the_series_and_the_preview_says_so() {
         .expect("seed a series-movie link");
 
     let preview = fixture.preview(&[&title.id]).await;
-    let stated = details_for(&preview, plan_reasons::SERIES_MOVIE_LINKS);
+    let stated = details_for(
+        &preview,
+        plan_reasons::RootMovePlanReason::SeriesMovieLinks.code(),
+    );
     assert_eq!(stated.len(), 1, "one disposition, not a silent omission");
     assert!(stated[0].contains("1 series-movie link"), "{}", stated[0]);
     assert!(
@@ -2459,7 +2500,10 @@ async fn series_movie_links_travel_with_the_series_and_the_preview_says_so() {
     );
     // FR-060 is also why the monitoring mode is a meaning change here: only an
     // anime title's monitor type decides link monitoring.
-    let meaning_changes = details_for(&preview, plan_reasons::FACET_SETTING_MEANING_CHANGE);
+    let meaning_changes = details_for(
+        &preview,
+        plan_reasons::RootMovePlanReason::FacetSettingMeaningChange.code(),
+    );
     assert!(
         meaning_changes
             .iter()
@@ -2515,14 +2559,18 @@ async fn a_movie_into_a_series_library_is_still_refused() {
     assert_eq!(classified[0].class, TitleLocationClass::Incompatible);
     assert_eq!(
         classified[0].reason_code.as_deref(),
-        Some(reason_codes::INCOMPATIBLE_FACET)
+        Some(reason_codes::TitleLocationReason::IncompatibleFacet.code())
     );
     assert!(
         classified[0].facet_conversion.is_none(),
         "an incompatible pairing never carries a conversion"
     );
     assert!(
-        details_for(&preview, plan_reasons::FACET_CONVERSION).is_empty(),
+        details_for(
+            &preview,
+            plan_reasons::RootMovePlanReason::FacetConversion.code()
+        )
+        .is_empty(),
         "and never claims one in the preview"
     );
 
@@ -2531,4 +2579,75 @@ async fn a_movie_into_a_series_library_is_still_refused() {
         fixture.source_library_id,
         "nothing moved"
     );
+}
+
+fn assert_refused_over_unreadable_destination(error: &AppError) {
+    assert_eq!(
+        error.validation_reason(),
+        Some("LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES"),
+        "got {error:?}"
+    );
+}
+
+/// FR-055 compares the moved titles with those the destination library holds.
+/// One whose facet cannot be read is in no title read, so it could be the very
+/// title being moved: the transfer is refused before anything moves, at preview
+/// and when a preview confirmed earlier is started.
+#[tokio::test]
+async fn a_transfer_into_a_library_holding_an_unreadable_title_is_refused() {
+    let mut fixture = TransferFixture::new().await;
+    let title = fixture
+        .seed_source_title(
+            "Emberfall",
+            2016,
+            "Emberfall (2016)",
+            "Emberfall.mkv",
+            64,
+            Vec::new(),
+            vec![external_id("tmdb", "990016")],
+        )
+        .await;
+    let confirmed = fixture.preview(&[&title.id]).await;
+    let on_disk = super::libraries::root_removal_disk_snapshot(fixture.temp.path());
+    let readable = fixture.app.clone();
+
+    // The library is what counts: the title may sit on any of its roots.
+    for root_id in [fixture.destination_root_id.as_str(), "another-root"] {
+        fixture.app =
+            with_unreadable_title(&readable, &fixture.destination_library_id, root_id).await;
+        assert_refused_over_unreadable_destination(
+            &fixture
+                .app
+                .preview_root_move(
+                    &fixture.user,
+                    RootMovePreviewRequest {
+                        title_ids: vec![title.id.clone()],
+                        destination: fixture.destination(),
+                    },
+                )
+                .await
+                .expect_err("the preview is refused"),
+        );
+        let started = fixture
+            .start_with(&[&title.id], &confirmed.plan.fingerprint)
+            .await;
+        assert_refused_over_unreadable_destination(&started.expect_err("the start is refused"));
+    }
+    assert_eq!(
+        super::libraries::root_removal_disk_snapshot(fixture.temp.path()),
+        on_disk
+    );
+    assert_eq!(
+        fixture.title(&title.id).await.library_id,
+        fixture.source_library_id
+    );
+
+    // One in the library the title leaves is not a merge target.
+    fixture.app = with_unreadable_title(
+        &readable,
+        &fixture.source_library_id,
+        &fixture.source_root_id,
+    )
+    .await;
+    fixture.preview(&[&title.id]).await;
 }

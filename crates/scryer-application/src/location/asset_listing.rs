@@ -362,7 +362,7 @@ impl AppUseCase {
         else {
             return Ok(LocationOperationAssetListing::empty(operation_id));
         };
-        let mut plan: RootMoveExecutionPlan = match serde_json::from_str(&plan_json) {
+        let mut plan: RootMoveExecutionPlan = match scryer_codec::json::from_str(&plan_json) {
             Ok(plan) => plan,
             Err(error) => {
                 tracing::warn!(
@@ -438,7 +438,7 @@ fn apply_file_resolution(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
 

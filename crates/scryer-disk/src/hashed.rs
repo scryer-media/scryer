@@ -30,7 +30,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use super::cache::{climbs, key_of, slot_of};
-use super::copy::{CHUNK_BYTES, Check, ContentHasher, ContentHashes, Depth, HashRefusal, judged};
+use super::copy::{
+    CHUNK_BYTES, Check, ContentHasher, ContentHashes, Depth, HashRefusal, UnreadCause, judged,
+};
 use super::reading::DiskVerb;
 use super::{Cancel, Disk, DiskError, EntryKind, Mark, Open, Phase, Progress, reason};
 
@@ -386,9 +388,9 @@ impl Disk {
     fn legacy_payload_sample(&self, path: &Path, len: u64) -> io::Result<Option<(u64, String)>> {
         use std::io::{Seek, SeekFrom};
         let mut file = self.open_blocking(path, Open::read())?;
-        let mark = |file: &std::fs::File| {
-            self.call("handle_stat", || file.metadata())
-                .map(|metadata| (metadata.len(), Mark::of(&metadata)))
+        let mark = |file: &super::DiskFile| {
+            self.call("handle_stat", || file.stat())
+                .map(|stat| (stat.len, Mark::of_handle(&stat)))
         };
         let (opened_len, opened) = mark(&file)?;
         if opened_len != len {
@@ -474,6 +476,32 @@ impl Disk {
             (None, None) => now == recorded,
             _ => false,
         }
+    }
+
+    /// The record of `read` for a caller that has only the file's numbers to
+    /// know it by later: `None` where they could not be told again, a zero or
+    /// missing number or a volume not named. No probe.
+    pub fn numbered_record(&self, read: &Mark) -> Option<String> {
+        read.still_marks(read).then(|| read.to_stored())
+    }
+
+    /// Whether two [`Self::numbered_record`]s name one file by its numbers,
+    /// whatever its length and time did between them. `false` says nothing,
+    /// not that they are two files. No probe.
+    pub fn records_number_one_file(&self, left: &str, right: &str) -> bool {
+        Mark::from_stored(left)
+            .zip(Mark::from_stored(right))
+            .is_some_and(|(left, right)| left.still_marks(&right))
+    }
+
+    /// Whether a [`Self::numbered_record`] read now, `now`, is the file
+    /// `recorded` names by its numbers and nothing read about it differs.
+    /// Stricter than [`Self::version_holds`]: numbers that moved are never
+    /// set aside for the length and time. No probe.
+    pub fn numbered_record_holds(&self, now: &str, recorded: &str) -> bool {
+        Mark::from_stored(recorded)
+            .zip(Mark::from_stored(now))
+            .is_some_and(|(then, now)| then.still_marks(&now) && then.compare(&now).is_untouched())
     }
 
     /// [`Self::still_fits_record_blocking`] on a blocking thread.
@@ -675,8 +703,8 @@ impl Short {
     pub(crate) fn into_check(self) -> Check {
         match self {
             Self::Changed => Check::Changed,
-            Self::Unreadable(refusal) => Check::Unread(refusal.to_string()),
-            Self::Cancelled => Check::Unread("the read was cancelled".to_owned()),
+            Self::Unreadable(refusal) => Check::Unread(UnreadCause::refused(refusal)),
+            Self::Cancelled => Check::Unread(UnreadCause::Cancelled),
         }
     }
 }
@@ -736,9 +764,9 @@ fn hashed_for_check(answer: FullHashAnswer) -> Result<KnownHash, Check> {
         | FullHashAnswer::Stored(known)
         | FullHashAnswer::Read(known) => Ok(known),
         FullHashAnswer::Changed => Err(Check::Changed),
-        FullHashAnswer::Unreadable(refusal) => Err(Check::Unread(refusal.to_string())),
-        FullHashAnswer::Cancelled => Err(Check::Unread("the read was cancelled".to_owned())),
-        FullHashAnswer::Unrecorded => Err(Check::Unread("nothing recorded fits".to_owned())),
+        FullHashAnswer::Unreadable(refusal) => Err(Check::Unread(UnreadCause::refused(refusal))),
+        FullHashAnswer::Cancelled => Err(Check::Unread(UnreadCause::Cancelled)),
+        FullHashAnswer::Unrecorded => Err(Check::Unread(UnreadCause::Unrecorded)),
     }
 }
 
@@ -771,7 +799,7 @@ impl Disk {
                 disk.samples_checked(&left.path, &right.path)
             })
             .await
-            .unwrap_or_else(|error| Check::Unread(error.to_string()));
+            .unwrap_or_else(|error| Check::Unread(UnreadCause::failed(&io::Error::other(error))));
         }
         let left = match hashed_for_check(self.full_hash(left.ask()).await) {
             Ok(known) => known,
@@ -902,9 +930,9 @@ impl Disk {
             .open_blocking(path, Open::read().sequentially())
             .map_err(|error| refusal("open", error))?;
         self.note_whole_read(path);
-        let handle_mark = |file: &std::fs::File| {
-            self.call("handle_stat", || file.metadata())
-                .map(|metadata| Mark::of(&metadata))
+        let handle_mark = |file: &super::DiskFile| {
+            self.call("handle_stat", || file.stat().and_then(super::copy::regular))
+                .map(|stat| Mark::of_handle(&stat))
                 .map_err(|error| refusal("read", DiskError::new(DiskVerb::Read, path, error)))
         };
         let opened = handle_mark(&file)?;

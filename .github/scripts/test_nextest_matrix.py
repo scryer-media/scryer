@@ -55,6 +55,24 @@ class MatrixTests(unittest.TestCase):
         self.assertEqual(sorted(flattened, key=lambda lane: lane["id"]), matrix(data)["include"])
         self.assertEqual(groups, runner_matrix(data)["include"])
 
+    def test_grouped_unit_tests_get_one_runner_per_group(self):
+        app = package("scryer-application")
+        app["targets"].append({"name": "compat", "kind": ["test"], "test": True})
+        with patch("nextest_matrix.unit_test_groups",
+                   side_effect=lambda p: [1, 2, 3] if p["name"] == "scryer-application" else []):
+            lanes = matrix(document(app))["include"]
+            groups = runner_matrix(document(app))["include"]
+        self.assertEqual(
+            [(lane["id"], lane.get("unit_test_group")) for lane in lanes],
+            [("scryer-application--lib--scryer_application--group-1", 1),
+             ("scryer-application--lib--scryer_application--group-2", 2),
+             ("scryer-application--lib--scryer_application--group-3", 3),
+             ("scryer-application--test--compat", None)])
+        self.assertEqual([group["id"] for group in groups], [
+            "application-integration", "application-unit-1", "application-unit-2",
+            "application-unit-3"])
+        self.assertTrue(all(len(group["targets"]) == 1 for group in groups))
+
     def test_group_continues_after_a_target_failure(self):
         data = document(package("a"), package("b"))
         with patch("nextest_matrix.metadata", return_value=data), patch(
@@ -78,7 +96,8 @@ class MatrixTests(unittest.TestCase):
 
     def test_exclusions_and_non_members(self):
         data = document(package("app"), package("xtask"), package("xtask-release"),
-                        package("xtask-support"), package("xtask-migrations"))
+                        package("xtask-support"), package("xtask-migrations"),
+                        package("xtask-trust-root"))
         data["packages"].append(package("external"))
         self.assertEqual([lane["package"] for lane in matrix(data)["include"]], ["app"])
 
@@ -119,7 +138,7 @@ class MatrixTests(unittest.TestCase):
         self.assertEqual(feature_args(data, {"package": "middle"}),
                          ["--all-features", "--features", "storage/test-support"])
 
-    def test_transitive_features_enabled_outside_tests_fail(self):
+    def test_transitive_features_a_built_edge_turns_on_are_allowed(self):
         for edge in ({"kind": None, "features": ["backups"]}, None):
             data = document(package("app"), package("middle", features={}),
                             package("storage", features={"backups": []}))
@@ -135,9 +154,35 @@ class MatrixTests(unittest.TestCase):
                 data["packages"][1]["dependencies"].append(
                     {"name": "storage", "rename": None, "path": "crates/storage", **edge})
             else:
+                # The lane turns on every feature of a direct dependency.
                 data["packages"][1]["features"] = {"backups": ["storage/backups"]}
-            with self.assertRaisesRegex(ValueError, "transitive features"):
-                feature_args(data, {"package": "app"})
+            self.assertEqual(feature_args(data, {"package": "app"})[0], "--all-features")
+
+    def test_transitive_features_no_built_edge_turns_on_fail(self):
+        def graph(inner_features, edge):
+            data = document(package("app"), package("outer"),
+                            package("inner", features=inner_features),
+                            package("storage", features={"default": ["backups"], "backups": []}))
+            for index, name in enumerate(["outer", "inner", "storage"]):
+                data["packages"][index]["dependencies"] = [
+                    {"name": name, "rename": None, "path": f"crates/{name}",
+                     "uses_default_features": False},
+                ]
+            data["packages"][2]["dependencies"][0].update(edge)
+            return data
+        # Forwarded by a feature that is itself off in this build.
+        with self.assertRaisesRegex(ValueError, "transitive features"):
+            feature_args(graph({"backups": ["storage/backups"]}, {}), {"package": "app"})
+        # Named by an optional edge that nothing builds.
+        with self.assertRaisesRegex(ValueError, "transitive features"):
+            feature_args(graph({"store": ["dep:storage"]},
+                               {"optional": True, "features": ["backups"]}), {"package": "app"})
+        # Forwarded down a chain from a direct dependency, with a `default`
+        # that lists nothing else.
+        data = graph({"backups": ["storage/backups"]}, {})
+        data["packages"][1]["features"] = {"backups": ["inner/backups"]}
+        self.assertEqual(feature_args(data, {"package": "app"}),
+                         ["--all-features", "--features", "outer/backups"])
 
     def chain(self, storage, edge):
         data = document(package("app"), package("middle"), storage)
@@ -171,16 +216,13 @@ class MatrixTests(unittest.TestCase):
         storage = package("storage", targets=targets, features={"harness": []})
         self.assertEqual(feature_args(self.chain(storage, {}), {"package": "app"}),
                          ["--all-features"])
-        # Turned on by another crate, it reaches downstream builds again.
+        # Turned on by a built edge, or only by another crate's tests, every
+        # lane that reaches it builds it the same way.
         for edge in ({"features": ["harness"]}, {"kind": "dev", "features": ["harness"]}):
             data = self.chain(storage, {})
             data["packages"][1]["dependencies"].append(
                 {"name": "storage", "rename": None, "path": "crates/storage", **edge})
-            if edge.get("kind") == "dev":
-                self.assertEqual(feature_args(data, {"package": "app"}), ["--all-features"])
-            else:
-                with self.assertRaisesRegex(ValueError, "transitive features"):
-                    feature_args(data, {"package": "app"})
+            self.assertEqual(feature_args(data, {"package": "app"}), ["--all-features"])
         # Listed by another of its own features, it is no longer target-only.
         storage["features"]["extras"] = ["harness"]
         with self.assertRaisesRegex(ValueError, "transitive features"):

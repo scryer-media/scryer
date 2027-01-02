@@ -85,7 +85,8 @@ impl AppUseCase {
             .filter(|installation| {
                 installation_is_catalog_official(installation)
                     || (installation.is_builtin
-                        && installation.source_kind == PluginSourceKind::Bundled)
+                        && installation.source_kind == PluginSourceKind::Bundled
+                        && !self.runs_on_host_builtin(installation))
             })
             .collect::<Vec<_>>();
         if installations.is_empty() {
@@ -145,7 +146,7 @@ impl AppUseCase {
             }
         };
 
-        let actor = User::system_execution_actor();
+        let actor = crate::identity::scryer_caller();
         for (installation, resolved) in candidates {
             let plugin_id = installation.plugin_id.clone();
             if self
@@ -234,7 +235,7 @@ impl AppUseCase {
             }
             Ok(None) => {
                 return Err(PluginAutoUpdateFailed {
-                    error: AppError::validation_refused(crate::error_reasons::plugins::MISSING_PERSISTED_WASM_PAYLOAD, format!(
+                    error: AppError::validation_refused(crate::PluginReason::MissingPersistedWasmPayload, format!(
                         "plugin '{}' is missing persisted WASM payload",
                         prior_record.plugin_id
                     )),

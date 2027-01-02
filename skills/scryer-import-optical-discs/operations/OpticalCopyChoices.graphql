@@ -1,0 +1,7 @@
+# Whether an import's disc can be read for chosen titles alone, by its
+# drive's worker as it is now. Variables: {"importId": "..."}
+query OpticalCopyChoices($importId: ID!) {
+  opticalCopyChoices(importId: $importId) {
+    available
+  }
+}

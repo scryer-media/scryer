@@ -5,6 +5,11 @@ import { WantedFilterSections } from "@/components/common/page-filter-sections";
 import { useFacets } from "@/lib/facets/use-facets";
 import { usePageFilters, WANTED_FILTERS } from "@/lib/hooks/use-page-filters";
 import { pageOptionLibraryIds } from "@/lib/utils/page-filter-state";
+import {
+  pendingReleasesFromWire,
+  releaseDecisionsFromWire,
+  wantedItemsFromWire,
+} from "@/lib/utils/release-decision-wire";
 import type {
   OverviewTitleTarget,
   ViewId,
@@ -306,7 +311,7 @@ export const WantedContainer = memo(function WantedContainer({
         .toPromise();
       if (error) throw error;
       const page = data?.pendingReleases ?? {};
-      const nextItems = (page.items ?? []) as PendingReleaseItem[];
+      const nextItems = pendingReleasesFromWire(page.items);
       setPendingItems(nextItems);
       setPendingTotal(
         typeof page.totalCount === "number"
@@ -354,7 +359,7 @@ export const WantedContainer = memo(function WantedContainer({
       if (error) throw error;
 
       const page = data?.pendingReleases ?? {};
-      const nextItems = (page.items ?? []) as PendingReleaseItem[];
+      const nextItems = pendingReleasesFromWire(page.items);
       setPendingItems((current) => {
         const seen = new Set(current.map((item) => item.id));
         return [...current, ...nextItems.filter((item) => !seen.has(item.id))];
@@ -433,7 +438,8 @@ export const WantedContainer = memo(function WantedContainer({
     if (
       wantedSection !== "wanted" &&
       wantedSection !== "waiting" &&
-      wantedSection !== "cutoff"
+      wantedSection !== "cutoff" &&
+      wantedSection !== "subtitles"
     ) {
       return;
     }
@@ -442,7 +448,13 @@ export const WantedContainer = memo(function WantedContainer({
     void client
       .query(
         librariesQuery,
-        { facet: null, permission: "VIEW" },
+        {
+          facet: null,
+          // The subtitles list holds only libraries whose subtitles the
+          // viewer manages.
+          permission:
+            wantedSection === "subtitles" ? "MANAGE_SUBTITLES" : "VIEW",
+        },
         { requestPolicy: "network-only" },
       )
       .toPromise()
@@ -495,7 +507,7 @@ export const WantedContainer = memo(function WantedContainer({
         })
         .toPromise();
       if (error) throw error;
-      setItems(data?.wantedItems?.items ?? []);
+      setItems(wantedItemsFromWire(data?.wantedItems?.items));
       const nextTotal = data?.wantedItems?.totalCount ?? 0;
       if (listedKind === "AWAITING_AVAILABILITY") {
         setWaitingTotal(nextTotal);
@@ -608,9 +620,13 @@ export const WantedContainer = memo(function WantedContainer({
       if (!detailsRequests.current.isCurrent(request)) return;
       if (standbyResult.error) throw standbyResult.error;
       if (decisionsResult.error) throw decisionsResult.error;
-      setStandbyReleases(standbyResult.data?.pendingReleases?.items ?? []);
+      setStandbyReleases(
+        pendingReleasesFromWire(standbyResult.data?.pendingReleases?.items),
+      );
       setDecisions(
-        decisionsResult.data?.wantedItem?.releaseDecisions?.items ?? [],
+        releaseDecisionsFromWire(
+          decisionsResult.data?.wantedItem?.releaseDecisions?.items,
+        ),
       );
     } finally {
       if (detailsRequests.current.isCurrent(request)) {
@@ -652,9 +668,13 @@ export const WantedContainer = memo(function WantedContainer({
         if (decisionsResult.error) throw decisionsResult.error;
         if (standbyResult.error) throw standbyResult.error;
         setDecisions(
-          decisionsResult.data?.wantedItem?.releaseDecisions?.items ?? [],
+          releaseDecisionsFromWire(
+            decisionsResult.data?.wantedItem?.releaseDecisions?.items,
+          ),
         );
-        setStandbyReleases(standbyResult.data?.pendingReleases?.items ?? []);
+        setStandbyReleases(
+          pendingReleasesFromWire(standbyResult.data?.pendingReleases?.items),
+        );
       } catch {
         if (!detailsRequests.current.isCurrent(request)) return;
         setDecisions([]);

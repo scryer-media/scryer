@@ -10,6 +10,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useTranslate } from "@/lib/context/translate-context";
+import { useSubsystemOffered } from "@/lib/subsystems/use-subsystems";
 import { PROXY_FAMILY_LABEL_KEYS, groupProxiesByFamily } from "@/lib/types";
 import type { ProxyRecord } from "@/lib/types";
 
@@ -37,6 +38,10 @@ export type ProxyAssignmentSelectProps = {
  * clients pick from the same list — any kind may be chosen — so the option
  * list, the "assigned but missing" case and the disabled-proxy warning live
  * here rather than being written twice.
+ *
+ * While an administrator hid proxies for the instance the picker is not
+ * offered, unless a proxy is already assigned: that one stays visible and
+ * can be cleared.
  */
 export function ProxyAssignmentSelect({
   selectId,
@@ -50,6 +55,7 @@ export function ProxyAssignmentSelect({
   helpText,
 }: ProxyAssignmentSelectProps) {
   const t = useTranslate();
+  const offered = useSubsystemOffered("PROXIES");
   const assigned = value
     ? (proxies.find((proxy) => proxy.id === value) ?? null)
     : null;
@@ -64,6 +70,8 @@ export function ProxyAssignmentSelect({
     () => groupProxiesByFamily(selectable),
     [selectable],
   );
+
+  if (!offered && !value) return null;
 
   return (
     <div className={compact ? "min-w-0" : "space-y-2"}>

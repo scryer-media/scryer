@@ -14,14 +14,16 @@ pub const IMPORT_CONTENT_PROOF_SCHEME: &str = "import_content_proof_v1";
 
 /// Retain an import filesystem failure's native kind beside its diagnostic.
 pub fn import_io_failure(error: &std::io::Error, message: String) -> AppError {
-    use crate::error_reasons::import as reason;
     let reason = match error.kind() {
-        std::io::ErrorKind::NotFound => reason::FILE_NOT_FOUND,
-        std::io::ErrorKind::PermissionDenied => reason::PERMISSION_DENIED,
-        std::io::ErrorKind::StorageFull => reason::DISK_FULL,
-        _ => reason::IO_FAILED,
+        std::io::ErrorKind::NotFound => crate::ImportReason::FileNotFound,
+        std::io::ErrorKind::PermissionDenied => crate::ImportReason::PermissionDenied,
+        std::io::ErrorKind::StorageFull => crate::ImportReason::DiskFull,
+        _ => crate::ImportReason::IoFailed,
     };
-    AppError::RepositoryFailed { reason, message }
+    AppError::RepositoryFailed {
+        reason: reason.code(),
+        message,
+    }
 }
 
 /// The disk service's sample of `path`, for a caller to keep as the file's
@@ -33,6 +35,22 @@ pub fn import_io_failure(error: &std::io::Error, message: String) -> AppError {
 /// fails is, with the failure's kind kept. Probes: one open, two stats of the
 /// handle and the two sampled windows.
 pub fn recorded_content_proof(path: &Path) -> AppResult<ImportContentProof> {
+    content_proof(path, |error| import_io_failure(&error, error.to_string()))
+}
+
+/// [`recorded_content_proof`] of an import's source: a read that fails also
+/// says why the source could not be read.
+pub fn import_source_content_proof(path: &Path) -> AppResult<ImportContentProof> {
+    content_proof(path, |error| {
+        import_io_failure(&error, error.to_string())
+            .with_import_source_fault(crate::import_source_fault_of_io(error))
+    })
+}
+
+fn content_proof(
+    path: &Path,
+    unread: impl FnOnce(std::io::Error) -> AppError,
+) -> AppResult<ImportContentProof> {
     match crate::disk::Disk::process().take_sample_or_error_blocking(path) {
         Ok(Some(sample)) => Ok(ImportContentProof {
             size_bytes: sample.size_bytes,
@@ -40,13 +58,13 @@ pub fn recorded_content_proof(path: &Path) -> AppResult<ImportContentProof> {
             sample_blake3: sample.sample_blake3,
         }),
         Ok(None) => Err(AppError::RepositoryFailed {
-            reason: crate::error_reasons::import::IO_FAILED,
+            reason: crate::ImportReason::IoFailed.code(),
             message: format!(
                 "import content proof path changed while it was sampled: {}",
                 path.display()
             ),
         }),
-        Err(error) => Err(import_io_failure(&error, error.to_string())),
+        Err(error) => Err(unread(error)),
     }
 }
 
@@ -80,7 +98,7 @@ pub fn verify_same_file(source: &Path, dest: &Path) -> AppResult<()> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
 

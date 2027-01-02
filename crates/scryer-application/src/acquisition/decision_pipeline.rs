@@ -540,7 +540,7 @@ pub(crate) fn held_key(pipeline: &DecisionPipeline, side: SideFacts) -> GateKey 
     )
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests {
     use super::*;
     use crate::AudioLanguageRank;

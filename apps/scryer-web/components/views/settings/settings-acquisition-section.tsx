@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Panel } from "@/components/common/panel";
 import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Input,
   integerInputProps,
@@ -23,6 +24,7 @@ import {
   settingsAcquisitionWalkIntensityOptionId,
 } from "@/lib/utils/dom-ids";
 import { PANEL_TITLE_CLASS } from "@/lib/utils/panel-styles";
+import { isWholeNumberInRange } from "@/lib/utils/whole-number-range";
 
 const WALK_INTENSITIES: AcquisitionWalkIntensity[] = [
   "QUIET",
@@ -37,6 +39,8 @@ export type AcquisitionSettings = {
   walkIntensity: AcquisitionWalkIntensity;
   longTailBackfillMaxScopesPerCycle: number;
   longTailReconvergeDays: number;
+  stalledTorrentRecoveryEnabled: boolean;
+  stalledTorrentTimeoutHours: number;
 };
 
 type Props = {
@@ -44,8 +48,12 @@ type Props = {
   loading: boolean;
   saving: boolean;
   canManage: boolean;
-  onSave: (next: AcquisitionSettings) => Promise<void>;
+  /** Resolves to whether the settings were saved. */
+  onSave: (next: AcquisitionSettings) => Promise<boolean>;
 };
+
+/** The hours a torrent may stall, as the server accepts them. */
+const STALLED_TIMEOUT_HOURS = { min: 1, max: 720 };
 
 const HELP_CLASS = "text-xs leading-relaxed text-muted-foreground";
 
@@ -54,6 +62,7 @@ function NumberField({
   label,
   help,
   unit,
+  range,
   value,
   disabled,
   onChange,
@@ -62,10 +71,16 @@ function NumberField({
   label: string;
   help: string;
   unit?: string;
+  /** The accepted numbers; one outside them is refused under the field. */
+  range?: { min: number; max: number };
   value: number;
   disabled: boolean;
   onChange: (value: number) => void;
 }) {
+  const t = useTranslate();
+  const invalid =
+    range !== undefined &&
+    !isWholeNumberInRange(String(value), range.min, range.max);
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
@@ -75,6 +90,8 @@ function NumberField({
           {...integerInputProps}
           value={Number.isFinite(value) ? value : 0}
           disabled={disabled}
+          aria-invalid={invalid || undefined}
+          aria-describedby={invalid ? `${id}-error` : undefined}
           onChange={(event) => {
             const digits = sanitizeDigits(event.target.value);
             onChange(digits === "" ? 0 : Number(digits));
@@ -88,6 +105,15 @@ function NumberField({
         ) : null}
       </div>
       <p className={HELP_CLASS}>{help}</p>
+      {invalid ? (
+        <p
+          id={`${id}-error`}
+          role="alert"
+          className="text-xs leading-relaxed text-[var(--scry-danger-text)]"
+        >
+          {t("validation.wholeNumberRange", range)}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -100,13 +126,11 @@ export function SettingsAcquisitionSection({
   onSave,
 }: Props) {
   const t = useTranslate();
-  const [draft, setDraft] = useState<AcquisitionSettings | null>(settings);
+  // Only what was changed here, so a control that saves on its own does not
+  // discard the other fields' unsaved edits.
+  const [edits, setEdits] = useState<Partial<AcquisitionSettings>>({});
 
-  useEffect(() => {
-    setDraft(settings);
-  }, [settings]);
-
-  if (loading || !draft) {
+  if (loading || !settings) {
     return (
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
         <LoadingMark className="h-4 w-4" />
@@ -117,7 +141,11 @@ export function SettingsAcquisitionSection({
 
   const disabled = !canManage || saving;
   const update = (patch: Partial<AcquisitionSettings>) =>
-    setDraft((current) => (current ? { ...current, ...patch } : current));
+    setEdits((current) => ({ ...current, ...patch }));
+  const draft: AcquisitionSettings = { ...settings, ...edits };
+  const save = async () => {
+    if (await onSave(draft)) setEdits({});
+  };
 
   return (
     <div id="settings-acquisition-section" className="space-y-4">
@@ -143,7 +171,7 @@ export function SettingsAcquisitionSection({
 
       <Panel
         title={t("settings.acquisitionConvergence")}
-        bodyClassName="grid gap-x-10 gap-y-6 md:grid-cols-2"
+        bodyClassName="grid grid-cols-1 gap-x-10 gap-y-6 md:grid-cols-2"
       >
         <NumberField
           id="settings-acquisition-poll-interval"
@@ -219,11 +247,53 @@ export function SettingsAcquisitionSection({
         />
       </Panel>
 
+      <Panel
+        title={t("settings.stalledTorrentRecovery")}
+        description={t("settings.stalledTorrentRecoveryHelp")}
+        actions={
+          <label className="flex shrink-0 items-center gap-3">
+            <Checkbox
+              id="settings-acquisition-stalled-torrent-enabled"
+              size="large"
+              checked={settings.stalledTorrentRecoveryEnabled}
+              disabled={disabled}
+              onCheckedChange={(checked) =>
+                void onSave({
+                  ...settings,
+                  stalledTorrentRecoveryEnabled: checked === true,
+                })
+              }
+            />
+            <span className="text-sm font-medium">{t("label.enabled")}</span>
+          </label>
+        }
+      >
+        <NumberField
+          id="settings-acquisition-stalled-torrent-timeout"
+          label={t("settings.stalledTorrentTimeout")}
+          help={t("settings.stalledTorrentTimeoutHelp")}
+          unit={t("unit.hours")}
+          range={STALLED_TIMEOUT_HOURS}
+          value={draft.stalledTorrentTimeoutHours}
+          disabled={disabled}
+          onChange={(stalledTorrentTimeoutHours) =>
+            update({ stalledTorrentTimeoutHours })
+          }
+        />
+      </Panel>
+
       <div>
         <Button
           id="settings-acquisition-save"
-          disabled={disabled}
-          onClick={() => void onSave(draft)}
+          disabled={
+            disabled ||
+            !isWholeNumberInRange(
+              String(draft.stalledTorrentTimeoutHours),
+              STALLED_TIMEOUT_HOURS.min,
+              STALLED_TIMEOUT_HOURS.max,
+            )
+          }
+          onClick={() => void save()}
         >
           {saving ? <LoadingMark className="mr-1 h-4 w-4" /> : null}
           {t("label.save")}

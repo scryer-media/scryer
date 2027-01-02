@@ -20,7 +20,6 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use unicode_normalization::UnicodeNormalization;
 
-use crate::error_reasons::folder_ownership;
 use crate::stored_paths::{is_escaped_stored_path, stored_path_to_display_string};
 use crate::{AppError, AppResult};
 
@@ -341,7 +340,7 @@ pub fn plan_title_folder_writes(
             None => None,
             Some(folder) => Some(title_folder_key(folder).ok_or_else(|| {
                 AppError::validation_refused(
-                    folder_ownership::TITLE_FOLDER_PATH_REQUIRED,
+                    crate::error_reasons::folder_ownership::FolderOwnershipReason::TitleFolderPathRequired,
                     "title folder path is required",
                 )
             })?),
@@ -360,7 +359,7 @@ pub fn plan_title_folder_writes(
             // Its stored spelling stays, since the caller expected another.
             if key.is_none() || key != current_key {
                 return Err(AppError::validation_refused(
-                    folder_ownership::TITLE_FOLDER_CHANGED,
+                    crate::error_reasons::folder_ownership::FolderOwnershipReason::TitleFolderChanged,
                     format!(
                         "the folder recorded for title {} changed before this write",
                         write.title_id
@@ -400,7 +399,7 @@ pub fn plan_title_folder_writes(
             match title_folder_key_relation(key, root_key) {
                 Some(TitleFolderKeyRelation::Same) => {
                     return Err(AppError::validation_refused(
-                        folder_ownership::CANNOT_CLAIM_LIBRARY_ROOT_TITLE_FOLDER,
+                        crate::error_reasons::folder_ownership::FolderOwnershipReason::CannotClaimLibraryRootTitleFolder,
                         format!(
                             "{} is a library root, not a title folder",
                             stored_path_to_display_string(folder)
@@ -409,7 +408,7 @@ pub fn plan_title_folder_writes(
                 }
                 Some(TitleFolderKeyRelation::Contains) => {
                     return Err(AppError::validation_refused(
-                        folder_ownership::CANNOT_CLAIM_LIBRARY_ROOT_TITLE_FOLDER,
+                        crate::error_reasons::folder_ownership::FolderOwnershipReason::CannotClaimLibraryRootTitleFolder,
                         format!(
                             "{} holds a library root, so it cannot be a title folder",
                             stored_path_to_display_string(folder)
@@ -442,19 +441,19 @@ fn conflict_refusal(folder: &str, relation: TitleFolderKeyRelation, owner: &str)
     let folder = stored_path_to_display_string(folder);
     match relation {
         TitleFolderKeyRelation::Same => AppError::validation_refused(
-            folder_ownership::FOLDER_ALREADY_OWNED_TITLE,
+            crate::error_reasons::folder_ownership::FolderOwnershipReason::FolderAlreadyOwnedTitle,
             format!("folder {folder} is already owned by title {owner}"),
         ),
         TitleFolderKeyRelation::Inside | TitleFolderKeyRelation::Contains => {
             AppError::validation_refused(
-                folder_ownership::FOLDER_OVERLAPS_FOLDER_OWNED_TITLE,
+                crate::error_reasons::folder_ownership::FolderOwnershipReason::FolderOverlapsFolderOwnedTitle,
                 format!("folder {folder} overlaps the folder owned by title {owner}"),
             )
         }
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use super::*;
 
@@ -688,7 +687,7 @@ mod tests {
                 &occupants,
                 &roots,
             )),
-            Some(folder_ownership::FOLDER_ALREADY_OWNED_TITLE.to_string())
+            Some(crate::error_reasons::folder_ownership::FolderOwnershipReason::FolderAlreadyOwnedTitle.code().to_string())
         );
         assert_eq!(
             reason(plan_title_folder_writes(
@@ -700,7 +699,7 @@ mod tests {
                 &occupants,
                 &roots,
             )),
-            Some(folder_ownership::FOLDER_OVERLAPS_FOLDER_OWNED_TITLE.to_string())
+            Some(crate::error_reasons::folder_ownership::FolderOwnershipReason::FolderOverlapsFolderOwnedTitle.code().to_string())
         );
         assert_eq!(
             reason(plan_title_folder_writes(
@@ -709,7 +708,7 @@ mod tests {
                 &[],
                 &roots,
             )),
-            Some(folder_ownership::CANNOT_CLAIM_LIBRARY_ROOT_TITLE_FOLDER.to_string())
+            Some(crate::error_reasons::folder_ownership::FolderOwnershipReason::CannotClaimLibraryRootTitleFolder.code().to_string())
         );
         assert_eq!(
             reason(plan_title_folder_writes(
@@ -719,7 +718,11 @@ mod tests {
                 &occupants,
                 &roots,
             )),
-            Some(folder_ownership::TITLE_FOLDER_CHANGED.to_string())
+            Some(
+                crate::error_reasons::folder_ownership::FolderOwnershipReason::TitleFolderChanged
+                    .code()
+                    .to_string()
+            )
         );
 
         let swap = plan_title_folder_writes(
@@ -746,7 +749,7 @@ mod tests {
                 &occupants,
                 &roots,
             )),
-            Some(folder_ownership::FOLDER_OVERLAPS_FOLDER_OWNED_TITLE.to_string())
+            Some(crate::error_reasons::folder_ownership::FolderOwnershipReason::FolderOverlapsFolderOwnedTitle.code().to_string())
         );
     }
 
@@ -795,7 +798,7 @@ mod tests {
                 plan_title_folder_writes(&[write], &folders, &occupants, &[])
                     .unwrap_err()
                     .validation_reason(),
-                Some(folder_ownership::TITLE_FOLDER_CHANGED)
+                Some(crate::error_reasons::folder_ownership::FolderOwnershipReason::TitleFolderChanged.code())
             );
         }
     }
@@ -829,7 +832,7 @@ mod tests {
             )
             .unwrap_err()
             .validation_reason(),
-            Some(folder_ownership::CANNOT_CLAIM_LIBRARY_ROOT_TITLE_FOLDER)
+            Some(crate::error_reasons::folder_ownership::FolderOwnershipReason::CannotClaimLibraryRootTitleFolder.code())
         );
         // A title inside the root still owns its folder.
         assert_eq!(
@@ -844,7 +847,7 @@ mod tests {
             )
             .unwrap_err()
             .validation_reason(),
-            Some(folder_ownership::FOLDER_OVERLAPS_FOLDER_OWNED_TITLE)
+            Some(crate::error_reasons::folder_ownership::FolderOwnershipReason::FolderOverlapsFolderOwnedTitle.code())
         );
     }
 }

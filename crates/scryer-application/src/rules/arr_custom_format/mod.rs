@@ -6,6 +6,7 @@
 //! [`translate_arr_custom_format`] turns one format read from a running
 //! instance into a module of its own.
 
+mod document;
 mod inspection;
 mod js;
 mod onig;
@@ -13,12 +14,31 @@ mod rego;
 mod specifications;
 mod translate;
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests;
 
 use crate::error_reasons::arr_custom_formats as reasons;
 use crate::{AppError, RefusalFact};
+use scryer_codec::json::JsonError;
+use scryer_codec::json::lenient::{Array, OptionalObject, Scalar};
 use std::collections::HashMap;
+
+crate::reason_codes! {
+    /// Every reason the refusal of a paste of custom formats that cannot be read at
+    /// all can name.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum ArrCustomFormatReason {
+        /// The pasted custom-format JSON is larger than the import accepts.
+        JsonTooLarge => "ARR_CUSTOM_FORMAT_JSON_TOO_LARGE",
+        /// The pasted text is not valid JSON.
+        JsonInvalid => "ARR_CUSTOM_FORMAT_JSON_INVALID",
+        /// The pasted JSON is an empty array.
+        FormatsEmpty => "ARR_CUSTOM_FORMAT_FORMATS_EMPTY",
+        /// The pasted JSON holds more custom formats than one import accepts.
+        FormatsTooMany => "ARR_CUSTOM_FORMAT_FORMATS_TOO_MANY",
+    }
+}
 
 /// The largest paste accepted, in UTF-8 bytes.
 pub const MAX_PASTED_JSON_BYTES: usize = 16 * 1024 * 1024;
@@ -27,101 +47,71 @@ pub const MAX_FORMATS: usize = inspection::MAX_FORMATS;
 
 /// Stable diagnostic codes. Clients branch on these, never on the message.
 pub mod codes {
-    /// A pasted custom format is not a JSON object.
-    pub const FORMAT_INVALID: &str = "arr.format.invalid";
-    /// A pasted custom format has no name.
-    pub const FORMAT_NAME_MISSING: &str = "arr.format.name_missing";
-    /// A pasted custom format has no specifications.
-    pub const FORMAT_SPECIFICATIONS_MISSING: &str = "arr.format.specifications_missing";
-    /// A format lists more specifications than the import reads.
-    pub const SPECIFICATIONS_TOO_MANY: &str = "arr.specifications.too_many";
-    /// A specification is malformed.
-    pub const SPECIFICATION_INVALID: &str = "arr.specification.invalid";
-    /// The exported score and `trash_scores.default` disagree.
-    pub const SCORE_CONFLICT: &str = "arr.score.conflict";
-    /// The format exceeds the specification limit.
-    pub const FORMAT_TOO_LARGE: &str = "arr.format.too_large";
-    /// No specification of the format survived inspection.
-    pub const SPECIFICATIONS_EMPTY: &str = "arr.specifications.empty";
-    /// No usable score was supplied for the format.
-    pub const SCORE_INVALID: &str = "arr.score.invalid";
-    /// A regex specification has no regex.
-    pub const REGEX_VALUE_INVALID: &str = "regex.value_invalid";
-    /// A regex holds a control character.
-    pub const REGEX_CONTROL_CHARACTER: &str = "regex.control_character";
-    /// A regex exceeds the length limit.
-    pub const REGEX_TOO_LARGE: &str = "regex.too_large";
-    /// A regex uses a backreference.
-    pub const REGEX_BACKREFERENCE_UNSUPPORTED: &str = "regex.backreference_unsupported";
-    /// A regex uses a .NET construct with no Rego equivalent.
-    pub const REGEX_RE2_INCOMPATIBLE: &str = "regex.re2_incompatible";
-    /// A regex could not be parsed or uses an unsupported construct.
-    pub const REGEX_PARSE_FAILED: &str = "regex.parse_failed";
-    /// A regex quantifies a positional assertion.
-    pub const REGEX_QUANTIFIED_LOOKAROUND_UNSUPPORTED: &str =
-        "regex.quantified_lookaround_unsupported";
-    /// A specification carries fields the translator does not read.
-    pub const FIELDS_UNSUPPORTED: &str = "arr.fields.unsupported";
-    /// An edition specification outside Radarr.
-    pub const EDITION_UNMAPPED: &str = "arr.edition.unmapped";
-    /// The specification implementation is unknown.
-    pub const IMPLEMENTATION_UNSUPPORTED: &str = "arr.implementation.unsupported";
-    /// A specification value is not an integer.
-    pub const VALUE_INVALID: &str = "arr.value.invalid";
-    /// A resolution has no Scryer equivalent.
-    pub const RESOLUTION_UNMAPPED: &str = "arr.resolution.unmapped";
-    /// A source has no Scryer equivalent.
-    pub const SOURCE_UNMAPPED: &str = "arr.source.unmapped";
-    /// A quality modifier has no Scryer equivalent.
-    pub const QUALITY_MODIFIER_UNMAPPED: &str = "arr.quality_modifier.unmapped";
-    /// A release type has no Scryer equivalent.
-    pub const RELEASE_TYPE_UNMAPPED: &str = "arr.release_type.unmapped";
-    /// An indexer flag has no Scryer equivalent.
-    pub const INDEXER_FLAG_UNMAPPED: &str = "arr.indexer_flag.unmapped";
-    /// `exceptLanguage` is not a boolean.
-    pub const LANGUAGE_INVALID: &str = "arr.language.invalid";
-    /// A language has no Scryer equivalent.
-    pub const LANGUAGE_UNMAPPED: &str = "arr.language.unmapped";
-    /// Year conditions need metadata the rule input lacks.
-    pub const YEAR_UNMAPPED: &str = "arr.year.unmapped";
-    /// A size range is malformed.
-    pub const RANGE_INVALID: &str = "arr.range.invalid";
-    /// A size range exceeds exact integer precision.
-    pub const RANGE_UNSAFE: &str = "arr.range.unsafe";
-
-    /// Every diagnostic code the translator emits.
-    pub const ALL: &[&str] = &[
-        FORMAT_INVALID,
-        FORMAT_NAME_MISSING,
-        FORMAT_SPECIFICATIONS_MISSING,
-        SPECIFICATIONS_TOO_MANY,
-        SPECIFICATION_INVALID,
-        SCORE_CONFLICT,
-        FORMAT_TOO_LARGE,
-        SPECIFICATIONS_EMPTY,
-        SCORE_INVALID,
-        REGEX_VALUE_INVALID,
-        REGEX_CONTROL_CHARACTER,
-        REGEX_TOO_LARGE,
-        REGEX_BACKREFERENCE_UNSUPPORTED,
-        REGEX_RE2_INCOMPATIBLE,
-        REGEX_PARSE_FAILED,
-        REGEX_QUANTIFIED_LOOKAROUND_UNSUPPORTED,
-        FIELDS_UNSUPPORTED,
-        EDITION_UNMAPPED,
-        IMPLEMENTATION_UNSUPPORTED,
-        VALUE_INVALID,
-        RESOLUTION_UNMAPPED,
-        SOURCE_UNMAPPED,
-        QUALITY_MODIFIER_UNMAPPED,
-        RELEASE_TYPE_UNMAPPED,
-        INDEXER_FLAG_UNMAPPED,
-        LANGUAGE_INVALID,
-        LANGUAGE_UNMAPPED,
-        YEAR_UNMAPPED,
-        RANGE_INVALID,
-        RANGE_UNSAFE,
-    ];
+    crate::reason_codes! {
+        /// One finding about a pasted custom format.
+        pub enum ArrDiagnosticCode {
+            /// A pasted custom format is not a JSON object.
+            FormatInvalid => "arr.format.invalid",
+            /// A pasted custom format has no name.
+            FormatNameMissing => "arr.format.name_missing",
+            /// A pasted custom format has no specifications.
+            FormatSpecificationsMissing => "arr.format.specifications_missing",
+            /// A format lists more specifications than the import reads.
+            SpecificationsTooMany => "arr.specifications.too_many",
+            /// A specification is malformed.
+            SpecificationInvalid => "arr.specification.invalid",
+            /// The exported score and `trash_scores.default` disagree.
+            ScoreConflict => "arr.score.conflict",
+            /// The format exceeds the specification limit.
+            FormatTooLarge => "arr.format.too_large",
+            /// No specification of the format survived inspection.
+            SpecificationsEmpty => "arr.specifications.empty",
+            /// No usable score was supplied for the format.
+            ScoreInvalid => "arr.score.invalid",
+            /// A regex specification has no regex.
+            RegexValueInvalid => "regex.value_invalid",
+            /// A regex holds a control character.
+            RegexControlCharacter => "regex.control_character",
+            /// A regex exceeds the length limit.
+            RegexTooLarge => "regex.too_large",
+            /// A regex uses a backreference.
+            RegexBackreferenceUnsupported => "regex.backreference_unsupported",
+            /// A regex uses a .NET construct with no Rego equivalent.
+            RegexRe2Incompatible => "regex.re2_incompatible",
+            /// A regex could not be parsed or uses an unsupported construct.
+            RegexParseFailed => "regex.parse_failed",
+            /// A regex quantifies a positional assertion.
+            RegexQuantifiedLookaroundUnsupported => "regex.quantified_lookaround_unsupported",
+            /// A specification carries fields the translator does not read.
+            FieldsUnsupported => "arr.fields.unsupported",
+            /// An edition specification outside Radarr.
+            EditionUnmapped => "arr.edition.unmapped",
+            /// The specification implementation is unknown.
+            ImplementationUnsupported => "arr.implementation.unsupported",
+            /// A specification value is not an integer.
+            ValueInvalid => "arr.value.invalid",
+            /// A resolution has no Scryer equivalent.
+            ResolutionUnmapped => "arr.resolution.unmapped",
+            /// A source has no Scryer equivalent.
+            SourceUnmapped => "arr.source.unmapped",
+            /// A quality modifier has no Scryer equivalent.
+            QualityModifierUnmapped => "arr.quality_modifier.unmapped",
+            /// A release type has no Scryer equivalent.
+            ReleaseTypeUnmapped => "arr.release_type.unmapped",
+            /// An indexer flag has no Scryer equivalent.
+            IndexerFlagUnmapped => "arr.indexer_flag.unmapped",
+            /// `exceptLanguage` is not a boolean.
+            LanguageInvalid => "arr.language.invalid",
+            /// A language has no Scryer equivalent.
+            LanguageUnmapped => "arr.language.unmapped",
+            /// Year conditions need metadata the rule input lacks.
+            YearUnmapped => "arr.year.unmapped",
+            /// A size range is malformed.
+            RangeInvalid => "arr.range.invalid",
+            /// A size range exceeds exact integer precision.
+            RangeUnsafe => "arr.range.unsafe",
+        }
+    }
 }
 
 /// The application a custom-format export came from. Sonarr and Radarr number
@@ -132,6 +122,25 @@ pub enum ArrSourceApplication {
     Radarr,
 }
 
+impl ArrSourceApplication {
+    /// The product name the application reports as `appName`.
+    pub const fn product_name(self) -> &'static str {
+        match self {
+            Self::Sonarr => "Sonarr",
+            Self::Radarr => "Radarr",
+        }
+    }
+
+    /// The application a reported `appName` names: trimmed, ASCII case
+    /// ignored. `None` for an empty or any other name.
+    pub fn from_reported_name(name: &str) -> Option<Self> {
+        let name = name.trim();
+        [Self::Sonarr, Self::Radarr]
+            .into_iter()
+            .find(|app| name.eq_ignore_ascii_case(app.product_name()))
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ArrDiagnosticSeverity {
     Error,
@@ -139,10 +148,10 @@ pub enum ArrDiagnosticSeverity {
     Info,
 }
 
-/// One finding about the paste. `code` is one of [`codes::ALL`].
+/// One finding about the paste. `code` is what clients branch on.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ArrDiagnostic {
-    pub code: &'static str,
+    pub code: codes::ArrDiagnosticCode,
     pub severity: ArrDiagnosticSeverity,
     pub message: String,
     /// JSON-path-like location in the pasted document, when known.
@@ -203,12 +212,12 @@ pub enum ArrImportRefusal {
 }
 
 impl ArrImportRefusal {
-    pub fn reason(self) -> &'static str {
+    pub fn reason(self) -> ArrCustomFormatReason {
         match self {
-            Self::JsonTooLarge => reasons::JSON_TOO_LARGE,
-            Self::JsonInvalid => reasons::JSON_INVALID,
-            Self::FormatsEmpty => reasons::FORMATS_EMPTY,
-            Self::FormatsTooMany => reasons::FORMATS_TOO_MANY,
+            Self::JsonTooLarge => ArrCustomFormatReason::JsonTooLarge,
+            Self::JsonInvalid => ArrCustomFormatReason::JsonInvalid,
+            Self::FormatsEmpty => ArrCustomFormatReason::FormatsEmpty,
+            Self::FormatsTooMany => ArrCustomFormatReason::FormatsTooMany,
         }
     }
 
@@ -272,13 +281,54 @@ pub struct ArrSingleFormatTranslation {
     pub diagnostics: Vec<ArrDiagnostic>,
 }
 
-/// The facets a rule translated from `source` applies to.
+/// One custom format as `GET /api/v3/customformat` lists it, read once and
+/// kept in memory for the run.
+#[derive(Debug, Clone)]
+pub struct ArrCustomFormat(OptionalObject<document::FormatDocument<'static>>);
+
+impl ArrCustomFormat {
+    /// Reads a list body in one pass. `Ok(None)` when it is not a list; the
+    /// error is only ever invalid JSON. A list element that is not an object
+    /// reads, and translates as unreadable.
+    pub fn list_from_body(body: &str) -> Result<Option<Vec<Self>>, JsonError> {
+        let list = scryer_codec::json::from_str::<
+            Array<OptionalObject<document::FormatDocument<'_>>>,
+        >(body)?;
+        Ok(list.into_items().map(|formats| {
+            formats
+                .into_iter()
+                .map(|format| {
+                    Self(OptionalObject(
+                        format.0.map(document::FormatDocument::into_owned),
+                    ))
+                })
+                .collect()
+        }))
+    }
+
+    /// The format's `id`, when it is an integer.
+    pub fn id(&self) -> Option<i64> {
+        self.0.0.as_ref()?.id.as_ref().and_then(Scalar::as_i64)
+    }
+
+    /// The format's `name` as sent, when it is a string.
+    pub fn name(&self) -> Option<&str> {
+        self.0.0.as_ref()?.name.as_ref().and_then(Scalar::as_str)
+    }
+}
+
+/// The facets a rule translated from `source` applies to: those whose titles
+/// that application manages.
 pub fn arr_source_facets(source: ArrSourceApplication) -> Vec<String> {
-    let facets: &[&str] = match source {
-        ArrSourceApplication::Radarr => &["movie"],
-        ArrSourceApplication::Sonarr => &["series", "anime"],
+    let entity = match source {
+        ArrSourceApplication::Radarr => crate::MetadataEntity::Movie,
+        ArrSourceApplication::Sonarr => crate::MetadataEntity::Series,
     };
-    facets.iter().map(|facet| facet.to_string()).collect()
+    crate::facet_definitions()
+        .iter()
+        .filter(|definition| definition.metadata_entity == entity)
+        .map(|definition| definition.id.to_string())
+        .collect()
 }
 
 /// Inspects and translates one custom format, as `GET /api/v3/customformat`
@@ -287,7 +337,7 @@ pub fn arr_source_facets(source: ArrSourceApplication) -> Vec<String> {
 /// [`ArrFormatScoring::ReviewTable`].
 pub fn translate_arr_custom_format(
     source: ArrSourceApplication,
-    raw: &serde_json::Value,
+    raw: &ArrCustomFormat,
     scoring: &ArrFormatScoring,
     notes: &[String],
     review_notes: &[String],
@@ -297,7 +347,7 @@ pub fn translate_arr_custom_format(
         status: None,
         rego_source: None,
         diagnostics: vec![ArrDiagnostic {
-            code: codes::FORMAT_INVALID,
+            code: codes::ArrDiagnosticCode::FormatInvalid,
             severity: ArrDiagnosticSeverity::Error,
             message: "A custom format must be an object.".to_string(),
             location: Some("$".to_string()),
@@ -305,11 +355,11 @@ pub fn translate_arr_custom_format(
             specification_index: None,
         }],
     };
-    if !raw.is_object() {
+    if raw.0.0.is_none() {
         return unreadable();
     }
     // One object is one format, so the batch refusals cannot occur.
-    let Ok(inspected) = inspection::inspect_document(raw, source) else {
+    let Ok(inspected) = inspection::inspect_format(&raw.0, source) else {
         return unreadable();
     };
     let Some(format) = inspected.formats.into_iter().next() else {

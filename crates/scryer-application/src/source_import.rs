@@ -8,50 +8,41 @@ use std::collections::HashSet;
 use tokio::sync::Mutex;
 
 pub mod refusal {
-    /// The submitted request or selected identity is invalid.
-    pub const INVALID_REQUEST: &str = "SOURCE_IMPORT_INVALID_REQUEST";
-    /// A duplicate request attempted to change accepted selections.
-    pub const SELECTION_CHANGED: &str = "SOURCE_IMPORT_SELECTION_CHANGED";
-    /// The source import is not owned by this actor.
-    pub const NOT_OWNED: &str = "SOURCE_IMPORT_NOT_OWNED";
-    /// The bounded source import capacity is full.
-    pub const QUEUE_FULL: &str = "SOURCE_IMPORT_QUEUE_FULL";
-    /// The operation still has active workers.
-    pub const ACTIVE: &str = "SOURCE_IMPORT_ACTIVE";
-    /// An item is not in a state that permits retry or skip.
-    pub const ITEM_NOT_RETRYABLE: &str = "SOURCE_IMPORT_ITEM_NOT_RETRYABLE";
-    /// Setup still has unresolved selected sources.
-    pub const UNRESOLVED: &str = "SOURCE_IMPORT_UNRESOLVED";
-    /// A worker was interrupted before completing its item.
-    pub const INTERRUPTED: &str = "SOURCE_IMPORT_INTERRUPTED";
-    /// A selected source needs an explicit credential.
-    pub const CREDENTIAL_REQUIRED: &str = "SOURCE_IMPORT_CREDENTIAL_REQUIRED";
-    /// A reserved configuration identity no longer matches the selected source.
-    pub const CONFIG_CONFLICT: &str = "SOURCE_IMPORT_CONFIG_CONFLICT";
-    /// The source discovery snapshot has not completed.
-    pub const SOURCE_NOT_READY: &str = "SOURCE_IMPORT_SOURCE_NOT_READY";
-    /// A connection check or configuration save failed.
-    pub const ITEM_FAILED: &str = "SOURCE_IMPORT_ITEM_FAILED";
-    pub const ALL: &[&str] = &[
-        INVALID_REQUEST,
-        SELECTION_CHANGED,
-        NOT_OWNED,
-        QUEUE_FULL,
-        ACTIVE,
-        ITEM_NOT_RETRYABLE,
-        UNRESOLVED,
-        INTERRUPTED,
-        CREDENTIAL_REQUIRED,
-        CONFIG_CONFLICT,
-        SOURCE_NOT_READY,
-        ITEM_FAILED,
-    ];
-    #[cfg(test)]
+    crate::reason_codes! {
+        /// Why a source import, or one item of it, is refused or stopped.
+        pub enum SourceImportRefusal {
+            /// The submitted request or selected identity is invalid.
+            InvalidRequest => "SOURCE_IMPORT_INVALID_REQUEST",
+            /// A duplicate request attempted to change accepted selections.
+            SelectionChanged => "SOURCE_IMPORT_SELECTION_CHANGED",
+            /// The source import is not owned by this actor.
+            NotOwned => "SOURCE_IMPORT_NOT_OWNED",
+            /// The bounded source import capacity is full.
+            QueueFull => "SOURCE_IMPORT_QUEUE_FULL",
+            /// The operation still has active workers.
+            Active => "SOURCE_IMPORT_ACTIVE",
+            /// An item is not in a state that permits retry or skip.
+            ItemNotRetryable => "SOURCE_IMPORT_ITEM_NOT_RETRYABLE",
+            /// Setup still has unresolved selected sources.
+            Unresolved => "SOURCE_IMPORT_UNRESOLVED",
+            /// A worker was interrupted before completing its item.
+            Interrupted => "SOURCE_IMPORT_INTERRUPTED",
+            /// A selected source needs an explicit credential.
+            CredentialRequired => "SOURCE_IMPORT_CREDENTIAL_REQUIRED",
+            /// A reserved configuration identity no longer matches the selected source.
+            ConfigConflict => "SOURCE_IMPORT_CONFIG_CONFLICT",
+            /// The source discovery snapshot has not completed.
+            SourceNotReady => "SOURCE_IMPORT_SOURCE_NOT_READY",
+            /// A connection check or configuration save failed.
+            ItemFailed => "SOURCE_IMPORT_ITEM_FAILED",
+        }
+    }
+    #[cfg(all(test, unit_test_group = "9"))]
     mod tests {
         #[test]
         fn source_import_reasons_are_stable_distinct_codes() {
             let mut seen = std::collections::HashSet::new();
-            for code in super::ALL {
+            for code in super::SourceImportRefusal::CODES {
                 assert!(code.starts_with("SOURCE_IMPORT_"));
                 assert!(
                     code.bytes()
@@ -159,15 +150,15 @@ struct PrivateItem {
     reuse_existing: bool,
 }
 
-fn refusal(reason: &'static str, message: &'static str) -> AppError {
+fn refusal(reason: refusal::SourceImportRefusal, message: &'static str) -> AppError {
     AppError::validation_refused(reason, message)
 }
 fn encode<T: Serialize>(value: &T) -> AppResult<String> {
-    serde_json::to_string(value)
+    scryer_codec::json::to_string(value)
         .map_err(|_| AppError::Repository("source import state encoding failed".into()))
 }
 fn decode<T: serde::de::DeserializeOwned>(value: &str) -> AppResult<T> {
-    serde_json::from_str(value)
+    scryer_codec::json::from_str(value)
         .map_err(|_| AppError::Repository("source import state is invalid".into()))
 }
 
@@ -196,7 +187,7 @@ impl AppUseCase {
         keys.dedup();
         if accepted != keys {
             return Err(refusal(
-                crate::source_import::refusal::SELECTION_CHANGED,
+                crate::source_import::refusal::SourceImportRefusal::SelectionChanged,
                 "submitted source selections cannot be changed",
             ));
         }
@@ -253,7 +244,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 refusal(
-                    crate::source_import::refusal::INTERRUPTED,
+                    crate::source_import::refusal::SourceImportRefusal::Interrupted,
                     "source import continues in the background",
                 )
             })
@@ -295,7 +286,7 @@ impl AppUseCase {
             .await?;
         if request_key.is_empty() || request_key.len() > 128 || selections.len() > MAX_ITEMS {
             return Err(refusal(
-                crate::source_import::refusal::INVALID_REQUEST,
+                crate::source_import::refusal::SourceImportRefusal::InvalidRequest,
                 "invalid source import request",
             ));
         }
@@ -312,14 +303,14 @@ impl AppUseCase {
         }
         if self.restore_coordinator().shutdown_workers.is_cancelled() {
             return Err(refusal(
-                crate::source_import::refusal::INTERRUPTED,
+                crate::source_import::refusal::SourceImportRefusal::Interrupted,
                 "source import is shutting down",
             ));
         }
         let mut keys = HashSet::new();
         if self.runtime.imports.source_import.active.lock().await.len() >= 16 {
             return Err(refusal(
-                crate::source_import::refusal::QUEUE_FULL,
+                crate::source_import::refusal::SourceImportRefusal::QueueFull,
                 "source import capacity is full",
             ));
         }
@@ -327,7 +318,7 @@ impl AppUseCase {
             item.key.is_empty() || item.key.len() > 1024 || !keys.insert(item.key.clone())
         }) {
             return Err(refusal(
-                crate::source_import::refusal::INVALID_REQUEST,
+                crate::source_import::refusal::SourceImportRefusal::InvalidRequest,
                 "source import identities must be distinct",
             ));
         }
@@ -348,7 +339,9 @@ impl AppUseCase {
                         config
                             .config_json
                             .as_deref()
-                            .and_then(|value| serde_json::from_str::<serde_json::Value>(value).ok())
+                            .and_then(|value| {
+                                scryer_codec::json::from_str::<serde_json::Value>(value).ok()
+                            })
                             .is_some_and(|value| {
                                 stored_config_base_url(&value) == stored_config_base_url(&wanted)
                             })
@@ -436,7 +429,7 @@ impl AppUseCase {
                 })
             {
                 return Err(refusal(
-                    crate::source_import::refusal::SELECTION_CHANGED,
+                    crate::source_import::refusal::SourceImportRefusal::SelectionChanged,
                     "submitted source selections cannot be changed",
                 ));
             }
@@ -481,7 +474,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 refusal(
-                    crate::source_import::refusal::ITEM_NOT_RETRYABLE,
+                    crate::source_import::refusal::SourceImportRefusal::ItemNotRetryable,
                     "imported source credentials were removed after the import resolved",
                 )
             })
@@ -516,7 +509,7 @@ impl AppUseCase {
             })
             .ok_or_else(|| {
                 refusal(
-                    crate::source_import::refusal::NOT_OWNED,
+                    crate::source_import::refusal::SourceImportRefusal::NotOwned,
                     "source import is unavailable to this user",
                 )
             })?;
@@ -526,7 +519,11 @@ impl AppUseCase {
             for item in &mut progress.items {
                 if !item.state.resolved() && !item.state.retryable() {
                     item.state = SourceImportState::Interrupted;
-                    item.reason = Some(crate::source_import::refusal::INTERRUPTED.into());
+                    item.reason = Some(
+                        crate::source_import::refusal::SourceImportRefusal::Interrupted
+                            .code()
+                            .into(),
+                    );
                 }
             }
         }
@@ -543,27 +540,27 @@ impl AppUseCase {
             .await?;
         if self.restore_coordinator().shutdown_workers.is_cancelled() {
             return Err(refusal(
-                crate::source_import::refusal::INTERRUPTED,
+                crate::source_import::refusal::SourceImportRefusal::Interrupted,
                 "source import is shutting down",
             ));
         }
         let _guard = self.runtime.imports.source_import.submission.lock().await;
         if self.runtime.imports.source_import.active.lock().await.len() >= 16 {
             return Err(refusal(
-                crate::source_import::refusal::QUEUE_FULL,
+                crate::source_import::refusal::SourceImportRefusal::QueueFull,
                 "source import capacity is full",
             ));
         }
         let (mut run, mut progress) = self.source_import_status(actor, run_id).await?;
         if !run.status.is_terminal() {
             return Err(refusal(
-                crate::source_import::refusal::ACTIVE,
+                crate::source_import::refusal::SourceImportRefusal::Active,
                 "source import is still active",
             ));
         }
         if !progress.items.iter().any(|item| item.state.retryable()) {
             return Err(refusal(
-                crate::source_import::refusal::ITEM_NOT_RETRYABLE,
+                crate::source_import::refusal::SourceImportRefusal::ItemNotRetryable,
                 "no failed or interrupted sources remain to retry",
             ));
         }
@@ -575,7 +572,7 @@ impl AppUseCase {
                 .position(|item| item.key == key && item.state.retryable())
             else {
                 return Err(refusal(
-                    crate::source_import::refusal::ITEM_NOT_RETRYABLE,
+                    crate::source_import::refusal::SourceImportRefusal::ItemNotRetryable,
                     "only failed or interrupted items can be retried",
                 ));
             };
@@ -643,7 +640,7 @@ impl AppUseCase {
         let (mut run, mut progress) = self.source_import_status(actor, run_id).await?;
         if !run.status.is_terminal() {
             return Err(refusal(
-                crate::source_import::refusal::ACTIVE,
+                crate::source_import::refusal::SourceImportRefusal::Active,
                 "source import is still active",
             ));
         }
@@ -653,7 +650,7 @@ impl AppUseCase {
             .find(|item| item.key == key && item.state.retryable())
             .ok_or_else(|| {
                 refusal(
-                    crate::source_import::refusal::ITEM_NOT_RETRYABLE,
+                    crate::source_import::refusal::SourceImportRefusal::ItemNotRetryable,
                     "only unresolved terminal items can be skipped",
                 )
             })?;
@@ -682,7 +679,7 @@ impl AppUseCase {
         let (_, progress) = self.source_import_status(actor, run_id).await?;
         if progress.items.iter().any(|item| !item.state.resolved()) {
             return Err(refusal(
-                crate::source_import::refusal::UNRESOLVED,
+                crate::source_import::refusal::SourceImportRefusal::Unresolved,
                 "resolve or explicitly skip imported sources before finishing setup",
             ));
         }
@@ -761,7 +758,7 @@ impl AppUseCase {
         let mut workers = tokio::task::JoinSet::new();
         let failed_providers = std::sync::Arc::new(Mutex::new(std::collections::HashMap::<
             String,
-            &'static str,
+            crate::reason_codes::CarriedReason,
         >::new()));
         let (states, mut state_events) = tokio::sync::mpsc::channel(PROBE_CONCURRENCY);
         let (clients, indexers): (Vec<_>, Vec<_>) = private
@@ -829,11 +826,11 @@ impl AppUseCase {
                 let failed_providers = failed_providers.clone();
                 workers.spawn(async move {
                     let result = async {
-                        let _permit = tokio::select! { permit = app.runtime.imports.source_import.probes.clone().acquire_owned() => permit.map_err(|_| AppError::Repository("source workers closed".into()))?, _ = shutdown.cancelled() => return Err(refusal(crate::source_import::refusal::INTERRUPTED, "source import interrupted")) };
+                        let _permit = tokio::select! { permit = app.runtime.imports.source_import.probes.clone().acquire_owned() => permit.map_err(|_| AppError::Repository("source workers closed".into()))?, _ = shutdown.cancelled() => return Err(refusal(crate::source_import::refusal::SourceImportRefusal::Interrupted, "source import interrupted")) };
                         let provider = match &item.selection.input {
                             SourceImportInput::Indexer(input) => &input.provider_type,
                             SourceImportInput::ImportedIndexer { provider_type, .. } => provider_type,
-                            _ => return Err(refusal(crate::source_import::refusal::CREDENTIAL_REQUIRED, "source credentials are required")),
+                            _ => return Err(refusal(crate::source_import::refusal::SourceImportRefusal::CredentialRequired, "source credentials are required")),
                         };
                         if !app.available_indexer_provider_types().iter().any(|(kind, _, _, _)| kind == provider) {
                             states.send((index, SourceImportState::Installing, None, None)).await.ok();
@@ -845,7 +842,7 @@ impl AppUseCase {
                             match installed {
                                 Ok(Some(name)) => { states.send((index, SourceImportState::Checking, Some(name), None)).await.ok(); },
                                 Ok(None) => {},
-                                Err(error) => { failed_providers.lock().await.insert(provider.clone(), error.validation_reason().unwrap_or(crate::source_import::refusal::ITEM_FAILED)); return Err(error); }
+                                Err(error) => { failed_providers.lock().await.insert(provider.clone(), crate::reason_codes::CarriedReason::of_validation(&error).unwrap_or(crate::source_import::refusal::SourceImportRefusal::ItemFailed.into())); return Err(error); }
                             }
 
                         }
@@ -891,7 +888,11 @@ impl AppUseCase {
         for item in &mut progress.items {
             if !item.state.resolved() && !item.state.retryable() {
                 item.state = SourceImportState::Interrupted;
-                item.reason = Some(crate::source_import::refusal::INTERRUPTED.into());
+                item.reason = Some(
+                    crate::source_import::refusal::SourceImportRefusal::Interrupted
+                        .code()
+                        .into(),
+                );
             }
         }
         run.status = if progress.items.iter().all(|item| item.state.resolved()) {
@@ -947,12 +948,7 @@ impl AppUseCase {
         }
         let installed = match self.install_plugin(actor, provider).await {
             Ok(installed) => installed,
-            Err(error)
-                if error.validation_reason()
-                    == Some(
-                        crate::error_reasons::plugins::NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND,
-                    ) =>
-            {
+            Err(error) if plugin_missing_from_catalog(&error) => {
                 self.refresh_plugin_catalog_internal().await?;
                 self.install_plugin(actor, provider).await?
             }
@@ -994,7 +990,7 @@ impl AppUseCase {
             Ok(())
         } else {
             Err(refusal(
-                crate::source_import::refusal::CREDENTIAL_REQUIRED,
+                crate::source_import::refusal::SourceImportRefusal::CredentialRequired,
                 "selected indexer requires an API key",
             ))
         }
@@ -1029,6 +1025,8 @@ impl AppUseCase {
                     max_queries_per_minute: None,
                     max_requests_per_month: None,
                     max_grabs_per_month: None,
+                    max_requests_per_day: None,
+                    max_grabs_per_day: None,
                     is_enabled: true,
                     enable_auto_search: true,
                     enable_interactive_search: true,
@@ -1049,7 +1047,7 @@ impl AppUseCase {
                 || (!item.reuse_existing && existing.name != input.name.trim())
             {
                 return Err(refusal(
-                    crate::source_import::refusal::CONFIG_CONFLICT,
+                    crate::source_import::refusal::SourceImportRefusal::ConfigConflict,
                     "source configuration identity changed",
                 ));
             }
@@ -1099,7 +1097,7 @@ fn require_download_client_credential(input: &NewDownloadClientConfig) -> AppRes
         Ok(())
     } else {
         Err(refusal(
-            crate::source_import::refusal::CREDENTIAL_REQUIRED,
+            crate::source_import::refusal::SourceImportRefusal::CredentialRequired,
             message,
         ))
     }
@@ -1154,7 +1152,9 @@ fn set_outcome(item: &mut SourceImportItem, result: AppResult<()>) {
             item.reason = Some(
                 error
                     .validation_reason()
-                    .unwrap_or(crate::source_import::refusal::ITEM_FAILED)
+                    .unwrap_or(
+                        crate::source_import::refusal::SourceImportRefusal::ItemFailed.code(),
+                    )
                     .into(),
             );
             item.message = Some(source_import_failure_message(&error));
@@ -1213,7 +1213,13 @@ pub fn imported_indexer_config_json(
     serde_json::Value::Object(object).to_string()
 }
 
-#[cfg(test)]
+/// Whether an install failed because the cached catalog does not list the
+/// plugin, which a catalog refresh may cure.
+pub(crate) fn plugin_missing_from_catalog(error: &AppError) -> bool {
+    crate::PluginReason::of(error) == Some(crate::PluginReason::NotAvailablePluginCatalogNotFound)
+}
+
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests {
     use super::*;
 
@@ -1252,7 +1258,7 @@ mod tests {
                     require_download_client_credential(&client(client_type, missing))
                         .expect_err("missing secret fails the item")
                         .validation_reason(),
-                    Some(refusal::CREDENTIAL_REQUIRED),
+                    Some(refusal::SourceImportRefusal::CredentialRequired.code()),
                     "{client_type}"
                 );
             }
@@ -1276,7 +1282,7 @@ mod tests {
             require_download_client_credential(&client("nzbget", serde_json::json!({})))
                 .expect_err("an NZBGet source without a password fails the item")
                 .validation_reason(),
-            Some(refusal::CREDENTIAL_REQUIRED)
+            Some(refusal::SourceImportRefusal::CredentialRequired.code())
         );
     }
 
@@ -1298,7 +1304,10 @@ mod tests {
             )),
         );
         assert_eq!(item.state, SourceImportState::Failed);
-        assert_eq!(item.reason.as_deref(), Some(refusal::ITEM_FAILED));
+        assert_eq!(
+            item.reason.as_deref(),
+            Some(refusal::SourceImportRefusal::ItemFailed.code())
+        );
         let message = item.message.clone().expect("failure detail");
         assert!(message.contains("connection to https://indexer.example.test/api"));
         assert!(message.contains("refused"));
@@ -1307,11 +1316,14 @@ mod tests {
         set_outcome(
             &mut item,
             Err(AppError::validation_refused(
-                refusal::CONFIG_CONFLICT,
+                refusal::SourceImportRefusal::ConfigConflict,
                 "source configuration identity changed",
             )),
         );
-        assert_eq!(item.reason.as_deref(), Some(refusal::CONFIG_CONFLICT));
+        assert_eq!(
+            item.reason.as_deref(),
+            Some(refusal::SourceImportRefusal::ConfigConflict.code())
+        );
         assert!(
             item.message
                 .expect("detail")

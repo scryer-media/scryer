@@ -356,7 +356,7 @@ async fn conflict_owned_folder_pointing_to_file_is_not_normalized_to_a_broader_f
         .unwrap();
     assert_eq!(
         preview.rows[0].error_reason.as_deref(),
-        Some(refusal::PATH_NOT_DIRECTORY)
+        Some(refusal::LocationConflictRefusal::PathNotDirectory.code())
     );
     assert_eq!(preview.actionable_count, 0);
     assert_eq!(std::fs::read(file).unwrap(), b"inferior movie");
@@ -381,7 +381,7 @@ async fn conflict_missing_file_retains_title_and_cannot_be_applied() {
     assert_eq!((preview.actionable_count, preview.failed_count), (0, 1));
     assert_eq!(
         preview.rows[0].error_reason.as_deref(),
-        Some(refusal::PATH_MISSING)
+        Some(refusal::LocationConflictRefusal::PathMissing.code())
     );
     assert_eq!(preview.rows[0].title_id, fixture.title.id);
     assert_eq!(preview.rows[0].title_name, fixture.title.name);
@@ -398,7 +398,10 @@ async fn conflict_missing_file_retains_title_and_cannot_be_applied() {
         )
         .await
         .unwrap_err();
-    assert_eq!(error.validation_reason(), Some(refusal::UNSUPPORTED));
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::LocationConflictRefusal::Unsupported.code())
+    );
     assert_eq!(
         std::fs::read(fixture.junk.join("Emberfall.2024.2160p.BluRay.mkv")).unwrap(),
         b"best movie contents"
@@ -428,12 +431,8 @@ async fn conflict_complete_counts_include_actionable_rows_beyond_the_sample() {
     );
     assert!(preview.sampled);
     assert_eq!(preview.rows.len(), 100);
-    assert!(
-        preview
-            .rows
-            .iter()
-            .all(|row| row.error_reason.as_deref() == Some(refusal::NOT_FOUND))
-    );
+    assert!(preview.rows.iter().all(|row| row.error_reason.as_deref()
+        == Some(refusal::LocationConflictRefusal::NotFound.code())));
     let task = fixture
         .ctx
         .app
@@ -471,7 +470,7 @@ async fn conflict_file_at_library_root_is_not_a_folder_resolution_target() {
         .unwrap();
     assert_eq!(
         preview.rows[0].error_reason.as_deref(),
-        Some(refusal::FOLDER_UNSAFE)
+        Some(refusal::LocationConflictRefusal::FolderUnsafe.code())
     );
     assert_eq!(std::fs::read(file).unwrap(), b"unrelated contents");
 }
@@ -493,7 +492,7 @@ async fn conflict_non_regular_import_is_refused_without_removing_it() {
         .unwrap();
     assert_eq!(
         preview.rows[0].error_reason.as_deref(),
-        Some(refusal::FOLDER_UNSAFE)
+        Some(refusal::LocationConflictRefusal::FolderUnsafe.code())
     );
     use std::os::unix::fs::FileTypeExt;
     assert!(
@@ -529,7 +528,7 @@ async fn conflict_file_parent_owned_by_another_title_is_preserved() {
         .unwrap();
     assert_eq!(
         preview.rows[0].error_reason.as_deref(),
-        Some(refusal::OWNERSHIP_CHANGED)
+        Some(refusal::LocationConflictRefusal::OwnershipChanged.code())
     );
     assert_eq!(std::fs::read(file).unwrap(), b"best movie contents");
 }
@@ -560,9 +559,9 @@ async fn conflict_file_import_refuses_symlink_and_symlink_parent() {
         assert_eq!(
             reason,
             if link_parent {
-                scryer_application::error_reasons::location::RECOVERY_SYMLINK_FORBIDDEN
+                scryer_application::LocationReason::RecoverySymlinkForbidden.code()
             } else {
-                refusal::FOLDER_UNSAFE
+                refusal::LocationConflictRefusal::FolderUnsafe.code()
             }
         );
         assert_eq!(preview.actionable_count, 0);
@@ -722,7 +721,7 @@ async fn conflict_keep_one_moves_only_best_movie_and_requires_explicit_permanent
         .unwrap_err();
     assert_eq!(
         error.validation_reason(),
-        Some(refusal::PERMANENT_CONFIRMATION_REQUIRED)
+        Some(refusal::LocationConflictRefusal::PermanentConfirmationRequired.code())
     );
     assert!(
         fixture
@@ -784,7 +783,10 @@ async fn conflict_confirmation_refuses_changed_files_and_preserves_all_sources()
         )
         .await
         .unwrap_err();
-    assert_eq!(error.validation_reason(), Some(refusal::PLAN_CHANGED));
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::LocationConflictRefusal::PlanChanged.code())
+    );
     assert_eq!(
         std::fs::read(fixture.junk.join("new-unpreviewed.txt")).unwrap(),
         b"newly arrived contents"
@@ -1020,12 +1022,8 @@ async fn conflict_bulk_continues_after_an_invalid_item() {
         .await
         .unwrap();
     assert_eq!(preview.total_count, 2);
-    assert!(
-        preview
-            .rows
-            .iter()
-            .any(|row| row.error_reason.as_deref() == Some(refusal::NOT_FOUND))
-    );
+    assert!(preview.rows.iter().any(|row| row.error_reason.as_deref()
+        == Some(refusal::LocationConflictRefusal::NotFound.code())));
     let task = fixture
         .ctx
         .app
@@ -1797,7 +1795,7 @@ async fn conflict_bucket_holding_another_work_is_refused_for_every_policy() {
             .unwrap();
         assert_eq!(
             preview.rows[0].error_reason.as_deref(),
-            Some(refusal::FOLDER_HOLDS_OTHER_WORKS),
+            Some(refusal::LocationConflictRefusal::FolderHoldsOtherWorks.code()),
             "{preview:?}"
         );
         assert_eq!(preview.actionable_count, 0);
@@ -1835,7 +1833,7 @@ async fn conflict_keep_one_refuses_a_stacked_multi_part_title() {
         .unwrap();
     assert_eq!(
         preview.rows[0].error_reason.as_deref(),
-        Some(refusal::MULTI_PART_MEDIA),
+        Some(refusal::LocationConflictRefusal::MultiPartMedia.code()),
         "{preview:?}"
     );
     // Adopting every part keeps them all, so it stays available.
@@ -1912,7 +1910,7 @@ async fn conflict_spanning_two_quality_profiles_is_refused_without_changing_a_ro
             .unwrap();
         assert_eq!(
             preview.rows[0].error_reason.as_deref(),
-            Some(refusal::SPANS_QUALITY_PROFILES),
+            Some(refusal::LocationConflictRefusal::SpansQualityProfiles.code()),
             "{preview:?}"
         );
         assert_eq!(preview.actionable_count, 0);
@@ -1967,7 +1965,7 @@ async fn conflict_preview_refuses_a_folder_that_became_another_librarys_root() {
         .unwrap();
     assert_eq!(
         preview.rows[0].error_reason.as_deref(),
-        Some(refusal::FOLDER_UNSAFE),
+        Some(refusal::LocationConflictRefusal::FolderUnsafe.code()),
         "{preview:?}"
     );
     assert!(
@@ -1995,7 +1993,7 @@ async fn conflict_keep_one_refuses_a_title_with_part_folders() {
         .unwrap();
     assert_eq!(
         preview.rows[0].error_reason.as_deref(),
-        Some(refusal::MULTI_PART_MEDIA),
+        Some(refusal::LocationConflictRefusal::MultiPartMedia.code()),
         "{preview:?}"
     );
     assert!(part.join("Emberfall.2024.720p.WEB-DL.mkv").exists());
@@ -2113,11 +2111,11 @@ async fn conflict_keep_one_uses_each_of_three_roots_for_its_disposal_manifest() 
 
 #[test]
 fn conflict_refusal_codes_are_distinct_stable_identifiers() {
-    let unique = refusal::ALL
+    let unique = refusal::LocationConflictRefusal::CODES
         .iter()
         .copied()
         .collect::<std::collections::BTreeSet<_>>();
-    assert_eq!(unique.len(), refusal::ALL.len());
+    assert_eq!(unique.len(), refusal::LocationConflictRefusal::CODES.len());
     assert!(unique.iter().all(|reason| {
         reason.starts_with("LOCATION_CONFLICT_")
             && reason
@@ -2374,7 +2372,7 @@ async fn conflict_preview_refuses_a_case_variant_alias_of_the_title_folder() {
         .unwrap();
     assert_eq!(
         preview.rows[0].error_reason.as_deref(),
-        Some(refusal::FOLDER_UNSAFE),
+        Some(refusal::LocationConflictRefusal::FolderUnsafe.code()),
         "{preview:?}"
     );
     assert_eq!(
@@ -2775,8 +2773,8 @@ async fn order_the_fixture_title(fixture: &ConflictFixture, decision_pipeline: O
     )
     .await;
     assert_no_errors(&saved);
-    sqlx::query("UPDATE titles SET tags = ? WHERE id = ?")
-        .bind(r#"["scryer:quality-profile:keeper-order"]"#)
+    sqlx::query("UPDATE titles SET quality_profile_id = ? WHERE id = ?")
+        .bind("keeper-order")
         .bind(&fixture.title.id)
         .execute(fixture.ctx.db.pool())
         .await

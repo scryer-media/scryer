@@ -10,7 +10,7 @@ impl AppUseCase {
         let normalized = client_type.as_ref().trim().to_lowercase();
         if normalized.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::CLIENT_TYPE_REQUIRED,
+                crate::IntegrationReason::ClientTypeRequired,
                 "client type is required",
             ));
         }
@@ -38,7 +38,7 @@ impl AppUseCase {
         }
 
         Err(AppError::validation_refused(
-            crate::error_reasons::integration::DOWNLOAD_CLIENT_TYPE_UNSUPPORTED,
+            crate::IntegrationReason::DownloadClientTypeUnsupported,
             format!(
                 "unsupported download client type '{}'",
                 client_type.as_ref()
@@ -53,18 +53,22 @@ impl AppUseCase {
             return Ok("{}".to_string());
         }
 
-        let parsed: serde_json::Value = serde_json::from_str(raw).map_err(|error| {
+        let parsed: serde_json::Value = scryer_codec::json::from_str(raw).map_err(|error| {
             AppError::validation_refused(
-                crate::error_reasons::integration::DOWNLOAD_CLIENT_CONFIG_INVALID,
+                crate::IntegrationReason::DownloadClientConfigInvalid,
                 error.to_string(),
             )
         })?;
-        serde_json::to_string(&parsed).map_err(|error| AppError::Repository(error.to_string()))
+        scryer_codec::json::to_string(&parsed)
+            .map_err(|error| AppError::Repository(error.to_string()))
     }
 }
 impl AppUseCase {
-    /// Whether any download client and any indexer is configured, under the
-    /// same permission as listing them. Each read runs only when wanted.
+    /// Whether any download client and any indexer is configured. An app
+    /// settings permission answers both, as it does for listing them. Whether
+    /// a download client is configured is also answered to a caller with
+    /// privileged access to at least one library, who needs it to search and
+    /// grab there. Each read runs only when wanted.
     pub async fn setup_integration_presence(
         &self,
         actor: &User,
@@ -75,12 +79,15 @@ impl AppUseCase {
             scryer_domain::AppPermission::ManageSystemSettings,
             scryer_domain::AppPermission::ManageCatalogSettings,
         ]);
-        if !self
+        let allowed = self
             .has_any_app_permission(actor, settings_permissions)
             .await?
-        {
+            || (want_download_clients
+                && !want_indexers
+                && !self.privileged_library_ids(actor, None).await?.is_empty());
+        if !allowed {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::integration::ACTION_PERMISSION_DENIED,
+                crate::IntegrationReason::ActionPermissionDenied,
                 "You do not have permission to perform this action".to_string(),
             ));
         }
@@ -119,7 +126,7 @@ impl AppUseCase {
             .await?
         {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::integration::ACTION_PERMISSION_DENIED,
+                crate::IntegrationReason::ActionPermissionDenied,
                 "You do not have permission to perform this action".to_string(),
             ));
         }
@@ -137,7 +144,7 @@ impl AppUseCase {
             .download_client_configs
             .list(client_type)
             .await?;
-        self.apply_component_blockers_to_download_clients(&mut configs)
+        self.apply_plugin_blockers_to_download_clients(&mut configs)
             .await;
         Ok(configs)
     }
@@ -148,7 +155,7 @@ impl AppUseCase {
     /// ran, which after an upgrade that blocks the plugin is a stale `healthy`
     /// with no error: the operator is told the client is fine while nothing can
     /// dial it. The stored row is left alone; only what is reported changes.
-    pub(crate) async fn apply_component_blockers_to_download_clients(
+    pub(crate) async fn apply_plugin_blockers_to_download_clients(
         &self,
         configs: &mut [DownloadClientConfig],
     ) {
@@ -157,13 +164,13 @@ impl AppUseCase {
             .map(|config| config.client_type.clone())
             .collect();
         let provider_types: Vec<&str> = provider_types.iter().map(String::as_str).collect();
-        let reasons = self
-            .plugin_component_blockers_for_providers(&provider_types)
+        let blockers = self
+            .plugin_blockers_for_providers(&provider_types)
             .await;
-        for (config, reason) in configs.iter_mut().zip(reasons) {
-            if let Some(reason) = reason {
+        for (config, blocker) in configs.iter_mut().zip(blockers) {
+            if let Some(blocker) = blocker {
                 config.status = scryer_domain::DownloadClientStatus::Error;
-                config.last_error = Some(reason);
+                config.last_error = Some(blocker.sentence());
             }
         }
     }
@@ -185,7 +192,7 @@ impl AppUseCase {
             .await?
         {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::integration::ACTION_PERMISSION_DENIED,
+                crate::IntegrationReason::ActionPermissionDenied,
                 "You do not have permission to perform this action".to_string(),
             ));
         }
@@ -315,7 +322,7 @@ impl AppUseCase {
         let client_id = client_id.trim();
         if client_id.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::CLIENT_ID_REQUIRED,
+                crate::IntegrationReason::ClientIdRequired,
                 "client id is required",
             ));
         }
@@ -336,7 +343,7 @@ impl AppUseCase {
         let id = raw_id.trim();
         if id.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::PROXY_CONFIG_ID_REQUIRED,
+                crate::IntegrationReason::ProxyConfigIdRequired,
                 "proxy config id cannot be empty",
             ));
         }
@@ -348,13 +355,13 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::integration::PROXY_CONFIGURATION_NOT_FOUND,
+                    crate::IntegrationReason::ProxyConfigurationNotFound,
                     "Proxy configuration was not found.",
                 )
             })?;
         if !config.is_enabled {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::PROXY_DISABLED_DOWNLOAD_CLIENT,
+                crate::IntegrationReason::ProxyDisabledDownloadClient,
                 "Proxy is disabled for this download client.",
             ));
         }
@@ -407,7 +414,7 @@ impl AppUseCase {
             }
             Some(_) => {
                 return Err(AppError::validation_refused(
-                    crate::source_import::refusal::CONFIG_CONFLICT,
+                    crate::source_import::refusal::SourceImportRefusal::ConfigConflict,
                     "source configuration identity changed",
                 ));
             }
@@ -438,7 +445,7 @@ impl AppUseCase {
         let name = input.name.trim().to_string();
         if name.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::DOWNLOAD_CLIENT_NAME_REQUIRED,
+                crate::IntegrationReason::DownloadClientNameRequired,
                 "download client name is required",
             ));
         }
@@ -517,14 +524,14 @@ impl AppUseCase {
         let client_id = update.id.trim();
         if client_id.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::CLIENT_ID_REQUIRED,
+                crate::IntegrationReason::ClientIdRequired,
                 "client id is required",
             ));
         }
 
         if !update.has_changes() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::DOWNLOAD_CLIENT_FIELD_REQUIRED,
+                crate::IntegrationReason::DownloadClientFieldRequired,
                 "at least one download client field must be provided",
             ));
         }
@@ -535,7 +542,7 @@ impl AppUseCase {
             .is_some_and(|value| value.is_empty())
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::CLIENT_NAME_REQUIRED,
+                crate::IntegrationReason::ClientNameRequired,
                 "client name cannot be empty",
             ));
         }
@@ -580,7 +587,7 @@ impl AppUseCase {
                     .await?
                     .ok_or_else(|| {
                         AppError::not_found_reason(
-                            crate::error_reasons::integration::DOWNLOAD_CLIENT_CONFIG_NOT_FOUND,
+                            crate::IntegrationReason::DownloadClientConfigNotFound,
                             format!("download client config '{client_id}' not found"),
                         )
                     })?,
@@ -642,6 +649,9 @@ impl AppUseCase {
             .acquisition
             .download_submission_guards
             .invalidate_client_snapshots();
+        if updated.client_type != crate::weaver_link::WEAVER_CLIENT_TYPE {
+            self.end_weaver_link_best_effort(&updated).await;
+        }
         // A save is the operator's correction: an enabled client is routed
         // again at once instead of after its backoff, and the next refresh
         // judges the saved configuration afresh.
@@ -672,7 +682,7 @@ impl AppUseCase {
         let client_id = client_id.trim();
         if client_id.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::CLIENT_ID_REQUIRED,
+                crate::IntegrationReason::ClientIdRequired,
                 "client id is required",
             ));
         }
@@ -688,12 +698,27 @@ impl AppUseCase {
             .map(|config| config.id)
             .collect::<Vec<_>>();
 
+        // Read first: deleting the client deletes its link row, and the link
+        // is still to be revoked at Weaver.
+        let deleted_client = self
+            .services
+            .integrations
+            .download_client_configs
+            .get_by_id(client_id)
+            .await?;
+        if let Some(config) = &deleted_client {
+            self.weaver_link_of(config).await?;
+        }
+
         let cleared_count = self
             .services
             .integrations
             .download_client_configs
             .delete_with_cleared_indexer_mapping_count(client_id)
             .await?;
+        if let Some(config) = &deleted_client {
+            self.forget_weaver_link(config).await;
+        }
         // The config store retires this client's bindings in its transaction.
         self.runtime
             .acquisition

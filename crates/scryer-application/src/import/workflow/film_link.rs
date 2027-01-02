@@ -4,6 +4,8 @@
 //! own library gives it. A link is only ever made on one volume; nothing here
 //! copies the film or replaces a file either side already holds.
 
+pub(crate) mod reasons;
+
 use super::*;
 use crate::disk::{CannotLink, Done, LinkAfter, LinkProof, Placed, Refused, Sameness, Unproven};
 use crate::error_reasons::film_link as reason;
@@ -188,7 +190,7 @@ pub(crate) async fn load_film_pair(
         .await?
         .ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::catalog::SERIES_MOVIE_LINK_NOT_FOUND,
+                crate::CatalogReason::SeriesMovieLinkNotFound,
                 format!("series movie {series_movie_link_id}"),
             )
         })?;
@@ -200,7 +202,7 @@ pub(crate) async fn load_film_pair(
         .await?
         .ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                crate::CatalogReason::TitleNotFound,
                 format!("title {}", link.series_title_id),
             )
         })?;
@@ -212,7 +214,7 @@ pub(crate) async fn load_film_pair(
         .await?
         .ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                crate::CatalogReason::TitleNotFound,
                 format!("title {movie_title_id}"),
             )
         })?;
@@ -288,10 +290,15 @@ pub(crate) async fn load_film_pairs(
     pairs
 }
 
+/// Whether the title is itself a film, rather than one that holds films.
+fn is_movie_title(title: &Title) -> bool {
+    crate::facet_definition(&title.facet).metadata_entity == crate::MetadataEntity::Movie
+}
+
 /// Whether the movie title names the film the series movie names.
 fn is_same_film(pair: &FilmPair) -> bool {
-    pair.movie.facet == MediaFacet::Movie
-        && pair.series.facet != MediaFacet::Movie
+    is_movie_title(&pair.movie)
+        && crate::facet_definition(&pair.series.facet).has_episodes
         && pair
             .link
             .movie
@@ -323,13 +330,13 @@ pub(crate) async fn place_film_link(
         .await
         .map_err(|reading| {
             AppError::validation_refused(
-                reason::PLACEMENT_FAILED,
+                crate::FilmLinkReason::PlacementFailed,
                 format!("cannot read {}: {}", source.display(), reading.absence()),
             )
         })?;
     if seen.same_regular_file(&seen) != Sameness::Same {
         return Err(AppError::validation_refused(
-            reason::PLACEMENT_FAILED,
+            crate::FilmLinkReason::PlacementFailed,
             format!("{} cannot be proven as one file", source.display()),
         ));
     }
@@ -350,7 +357,7 @@ pub(crate) async fn place_film_link(
         }) => return Ok(()),
         Ok(_) => {
             return Err(AppError::validation_refused(
-                reason::PLACEMENT_FAILED,
+                crate::FilmLinkReason::PlacementFailed,
                 format!(
                     "the link to {} was not made as a hard link",
                     destination.display()
@@ -365,7 +372,7 @@ pub(crate) async fn place_film_link(
     }) = refusal.unproven
     {
         return Err(AppError::validation_refused_with_facts(
-            crate::error_reasons::location::UNPROVEN_LINK_NOT_REMOVED,
+            crate::LocationReason::UnprovenLinkNotRemoved,
             format!(
                 "the link made at {} could not be proven and could not be removed",
                 destination.display()
@@ -377,11 +384,11 @@ pub(crate) async fn place_film_link(
         ));
     }
     let code = match refusal.refused {
-        Refused::CannotLink(CannotLink::DifferentVolume) => reason::CROSS_VOLUME,
-        Refused::CannotLink(CannotLink::NotSupported) => reason::NOT_SUPPORTED,
-        Refused::CannotLink(CannotLink::Unverifiable) => reason::UNVERIFIABLE,
-        Refused::DestinationExists => reason::DESTINATION_OCCUPIED,
-        _ => reason::PLACEMENT_FAILED,
+        Refused::CannotLink(CannotLink::DifferentVolume) => crate::FilmLinkReason::CrossVolume,
+        Refused::CannotLink(CannotLink::NotSupported) => crate::FilmLinkReason::NotSupported,
+        Refused::CannotLink(CannotLink::Unverifiable) => crate::FilmLinkReason::Unverifiable,
+        Refused::DestinationExists => crate::FilmLinkReason::DestinationOccupied,
+        _ => crate::FilmLinkReason::PlacementFailed,
     };
     Err(AppError::validation_refused(
         code,
@@ -501,7 +508,7 @@ async fn series_side_associations(
 ///
 /// The link is placed and proven before anything is written. A row that
 /// cannot be written leaves the link where it is and answers with
-/// [`reason::RECORD_FAILED`].
+/// [`crate::FilmLinkReason::RecordFailed`].
 pub(crate) async fn link_into_other_side(
     app: &AppUseCase,
     actor: &User,
@@ -519,7 +526,7 @@ pub(crate) async fn link_into_other_side(
         .map(str::to_string)
         .ok_or_else(|| {
             AppError::validation_refused(
-                reason::PLACEMENT_FAILED,
+                crate::FilmLinkReason::PlacementFailed,
                 format!("{} has no file name", source.file_path),
             )
         })?;
@@ -536,7 +543,7 @@ pub(crate) async fn link_into_other_side(
             .await
             .map_err(|error| {
                 AppError::validation_refused(
-                    reason::PLACEMENT_FAILED,
+                    crate::FilmLinkReason::PlacementFailed,
                     format!("cannot create {}: {error}", parent.display()),
                 )
             })?;
@@ -554,7 +561,7 @@ pub(crate) async fn link_into_other_side(
         .await
         .map_err(|error| {
             AppError::validation_refused_with_facts(
-                reason::RECORD_FAILED,
+                crate::FilmLinkReason::RecordFailed,
                 format!(
                     "the link at {} was made but could not be recorded: {error}",
                     destination.display()
@@ -621,17 +628,22 @@ pub(crate) fn linked_record(pair: &FilmPair) -> FilmFileLink {
 }
 
 /// Record the pair as broken for `code`. The files stay as they are.
-pub(crate) async fn mark_film_link_broken(app: &AppUseCase, record: &FilmFileLink, code: &str) {
+pub(crate) async fn mark_film_link_broken(
+    app: &AppUseCase,
+    record: &FilmFileLink,
+    code: impl Into<crate::reason_codes::CarriedReason>,
+) {
+    let code = code.into();
     let broken = FilmFileLink {
         state: FilmFileLinkState::Broken,
-        reason: Some(code.to_string()),
+        reason: Some(code.code().to_string()),
         ..record.clone()
     };
     if let Err(error) = app.services.catalog.shows.set_film_file_link(&broken).await {
         tracing::warn!(error = %error, series_movie_link_id = %record.series_movie_link_id, "could not record the broken film link");
         return;
     }
-    if record.state == FilmFileLinkState::Linked || record.reason.as_deref() != Some(code) {
+    if record.state == FilmFileLinkState::Linked || record.reason.as_deref() != Some(code.code()) {
         record_film_link_change(
             app,
             crate::domain_events::DomainEventActor::system(),
@@ -644,24 +656,26 @@ pub(crate) async fn mark_film_link_broken(app: &AppUseCase, record: &FilmFileLin
 
 /// The reason code an error stands for when a pair stops following or a link
 /// is refused: the refusal's own code, or the code for the kind of failure.
-pub fn film_link_failure_code(error: &AppError) -> &'static str {
-    if let Some(code) = error.validation_reason() {
+pub fn film_link_failure_code(error: &AppError) -> crate::reason_codes::CarriedReason {
+    if let Some(code) = crate::reason_codes::CarriedReason::of_validation(error) {
         return code;
     }
     match error {
-        AppError::Validation(_) => reason::PLACEMENT_FAILED,
+        AppError::Validation(_) => crate::FilmLinkReason::PlacementFailed.into(),
         AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. } => {
-            reason::PERMISSION_DENIED
+            crate::FilmLinkReason::PermissionDenied.into()
         }
-        AppError::NotFound(_) | AppError::NotFoundReason { .. } => reason::NOT_FOUND,
-        AppError::LocationOperationBusy(_) => reason::OTHER_TITLE_BUSY,
-        _ => reason::UNEXPECTED_FAILURE,
+        AppError::NotFound(_) | AppError::NotFoundReason { .. } => {
+            crate::FilmLinkReason::NotFound.into()
+        }
+        AppError::LocationOperationBusy(_) => crate::FilmLinkReason::OtherTitleBusy.into(),
+        _ => crate::FilmLinkReason::UnexpectedFailure.into(),
     }
 }
 
 /// Admit a follow into `other`: the same check an import into that title
 /// passes, taken without waiting. A title being deleted, moved or otherwise
-/// held refuses with [`reason::OTHER_TITLE_BUSY`], so the follow is skipped
+/// held refuses with [`crate::FilmLinkReason::OtherTitleBusy`], so the follow is skipped
 /// and the pair marked broken instead of waiting on a guard the caller may
 /// itself be holding in the opposite direction.
 pub(crate) async fn admit_follow_into(
@@ -675,10 +689,11 @@ pub(crate) async fn admit_follow_into(
     .await
     .map_err(|error| {
         let busy = matches!(error, AppError::LocationOperationBusy(_))
-            || error.validation_reason() == Some(crate::title_delete::IN_PROGRESS);
+            || crate::title_delete::TitleDeleteReason::of_validation(&error)
+                == Some(crate::title_delete::TitleDeleteReason::InProgress);
         if busy {
             AppError::validation_refused_with_facts(
-                reason::OTHER_TITLE_BUSY,
+                crate::FilmLinkReason::OtherTitleBusy,
                 format!("{} is busy, so the film file did not follow", other.name),
                 vec![crate::RefusalFact::new(
                     reason::OTHER_TITLE_ID_FACT,
@@ -703,7 +718,7 @@ pub(crate) async fn try_follow_destination(
         .await
         .ok_or_else(|| {
             AppError::validation_refused(
-                reason::OTHER_TITLE_BUSY,
+                crate::FilmLinkReason::OtherTitleBusy,
                 format!(
                     "another import is placing {}, so the film file did not follow",
                     destination.display()
@@ -716,8 +731,7 @@ pub(crate) async fn try_follow_destination(
 /// judged from the title and the file alone: a movie title's primary file, or
 /// a primary file the title holds for one of its series movies.
 fn could_be_paired_film_file(title: &Title, file: &TitleMediaFile) -> bool {
-    file.role.is_primary()
-        && (title.facet == MediaFacet::Movie || !file.series_movie_link_ids.is_empty())
+    file.role.is_primary() && (is_movie_title(title) || !file.series_movie_link_ids.is_empty())
 }
 
 /// The recorded pair a file belongs to, when the file is the film's file on
@@ -747,7 +761,7 @@ pub(crate) async fn linked_pair_for_file(
             return Some((record, FilmSide::Series));
         }
         if record.movie_title_id == title.id
-            && title.facet == MediaFacet::Movie
+            && is_movie_title(title)
             && is_film_file(FilmSide::Movie, &record.series_movie_link_id, file)
         {
             return Some((record, FilmSide::Movie));
@@ -941,12 +955,12 @@ fn unproven_transcode_follow(
         Some(proof) if proof.proves(current) => None,
         Some(PairedLinkProof::Shared { .. } | PairedLinkProof::NotShared) => {
             Some(AppError::validation_refused(
-                reason::NOT_SHARED,
+                crate::FilmLinkReason::NotShared,
                 "the paired title's file is not the file the transcode replaced",
             ))
         }
         Some(PairedLinkProof::Unknown) | None => Some(AppError::validation_refused(
-            reason::SHARING_UNKNOWN,
+            crate::FilmLinkReason::SharingUnknown,
             "whether the paired title's file is the file the transcode replaced could not be read",
         )),
     }
@@ -1041,12 +1055,12 @@ async fn follow_inner(
     // names the film the series movie names: the pair stops following, so
     // the other film's file is never carried across.
     if !is_same_film(&pair) {
-        mark_film_link_broken(app, &record, reason::NOT_SAME_FILM).await;
+        mark_film_link_broken(app, &record, crate::FilmLinkReason::NotSameFilm).await;
         return Ok(());
     }
     let other_side = side.other();
     if facet_frozen(app, pair.title(other_side)).await {
-        mark_film_link_broken(app, &record, reason::FACET_DISABLED).await;
+        mark_film_link_broken(app, &record, crate::FilmLinkReason::FacetDisabled).await;
         return Ok(());
     }
     let current = side_film_file(app, &pair, other_side).await?;
@@ -1087,13 +1101,13 @@ async fn follow_inner(
                     .map(Some)
             } else {
                 Err(AppError::validation_refused(
-                    reason::OTHER_SIDE_DECLINED,
+                    crate::FilmLinkReason::OtherSideDeclined,
                     "the paired title's profile does not allow the file's quality",
                 ))
             }
         }
         SideFile::Many => Err(AppError::validation_refused(
-            reason::AMBIGUOUS_FILES,
+            crate::FilmLinkReason::AmbiguousFiles,
             "the paired title holds more than one file for the film",
         )),
         SideFile::One(current) if current.id == file.id => Ok(None),
@@ -1107,7 +1121,7 @@ async fn follow_inner(
                 .map(Some)
             } else {
                 Err(AppError::validation_refused(
-                    reason::OTHER_SIDE_DECLINED,
+                    crate::FilmLinkReason::OtherSideDeclined,
                     "the paired title's profile keeps its own file",
                 ))
             }
@@ -1165,9 +1179,9 @@ impl AppUseCase {
     /// does, the pair is recorded and the first import links into the other
     /// side. When both hold names of one file, the pair is recorded as it is.
     /// When both hold different files, nothing is replaced and the request is
-    /// refused with [`reason::BOTH_SIDES_HAVE_FILES`]. A link is never
+    /// refused with [`crate::FilmLinkReason::BothSidesHaveFiles`]. A link is never
     /// replaced by a copy:
-    /// titles on different volumes are refused with [`reason::CROSS_VOLUME`].
+    /// titles on different volumes are refused with [`crate::FilmLinkReason::CrossVolume`].
     pub async fn link_same_film_files(
         &self,
         actor: &User,
@@ -1187,7 +1201,7 @@ impl AppUseCase {
         }
         if !pair.link.metadata_active || !is_same_film(&pair) {
             return Err(AppError::validation_refused(
-                reason::NOT_SAME_FILM,
+                crate::FilmLinkReason::NotSameFilm,
                 format!(
                     "{} is not the film the series movie {} names",
                     pair.movie.name, pair.link.movie.title
@@ -1211,7 +1225,7 @@ impl AppUseCase {
                 != (record.series_movie_link_id == pair.link.id)
         }) {
             return Err(AppError::validation_refused(
-                reason::ALREADY_PAIRED,
+                crate::FilmLinkReason::AlreadyPaired,
                 "the movie or the series movie is already paired with another title",
             ));
         }
@@ -1221,7 +1235,7 @@ impl AppUseCase {
         match (series_file, movie_file) {
             (SideFile::Many, _) | (_, SideFile::Many) => {
                 return Err(AppError::validation_refused(
-                    reason::AMBIGUOUS_FILES,
+                    crate::FilmLinkReason::AmbiguousFiles,
                     "a side holds more than one file for the film",
                 ));
             }
@@ -1234,13 +1248,13 @@ impl AppUseCase {
                     Some(true) => {}
                     Some(false) => {
                         return Err(AppError::validation_refused(
-                            reason::BOTH_SIDES_HAVE_FILES,
+                            crate::FilmLinkReason::BothSidesHaveFiles,
                             "both titles already hold their own file for the film",
                         ));
                     }
                     None => {
                         return Err(AppError::validation_refused(
-                            reason::SHARING_UNKNOWN,
+                            crate::FilmLinkReason::SharingUnknown,
                             "whether the two titles' files are one file could not be read",
                         ));
                     }
@@ -1385,7 +1399,7 @@ fn other_title_fact(title_id: &str) -> Vec<crate::RefusalFact> {
 
 fn delete_choice_required() -> AppError {
     AppError::validation_refused(
-        reason::DELETE_CHOICE_REQUIRED,
+        crate::FilmLinkReason::DeleteChoiceRequired,
         "the film's file is shared with another title; choose whether to remove this name only or both names",
     )
 }
@@ -1394,7 +1408,7 @@ fn delete_choice_required() -> AppError {
 /// removal stays done; the other title and its file are kept.
 pub(crate) fn second_delete_failed(other_title_id: &str, error: AppError) -> AppError {
     AppError::validation_refused_with_facts(
-        reason::SECOND_DELETE_FAILED,
+        crate::FilmLinkReason::SecondDeleteFailed,
         format!("the other title's name was kept: {error}"),
         other_title_fact(other_title_id),
     )
@@ -1464,7 +1478,7 @@ impl AppUseCase {
             .await
             .map_err(|_| {
                 AppError::validation_refused_with_facts(
-                    reason::DELETE_OTHER_PERMISSION_DENIED,
+                    crate::FilmLinkReason::DeleteOtherPermissionDenied,
                     "removing both names needs permission to manage the other title",
                     other_title_fact(&title.id),
                 )
@@ -1494,7 +1508,7 @@ impl AppUseCase {
                 [file] => file,
                 _ => {
                     return Err(AppError::validation_refused_with_facts(
-                        reason::AMBIGUOUS_FILES,
+                        crate::FilmLinkReason::AmbiguousFiles,
                         "the other title holds more than one file for the film",
                         other_title_fact(&id),
                     ));
@@ -1505,7 +1519,7 @@ impl AppUseCase {
                 .or_else(|| linked.confirmed_fingerprint(&id))
                 .ok_or_else(|| {
                     AppError::validation_refused_with_facts(
-                        crate::title_delete::CONFIRMATION_REQUIRED,
+                        crate::title_delete::TitleDeleteReason::ConfirmationRequired,
                         "the other title's film file preview must be confirmed before removing both names",
                         other_title_fact(&id),
                     )
@@ -1518,7 +1532,7 @@ impl AppUseCase {
                 != Some(fingerprint.as_str())
             {
                 return Err(AppError::validation_refused_with_facts(
-                    crate::title_delete::PREVIEW_STALE,
+                    crate::title_delete::TitleDeleteReason::PreviewStale,
                     "the other title's film file preview changed; preview the delete again",
                     other_title_fact(&id),
                 ));
@@ -1536,6 +1550,70 @@ impl AppUseCase {
             });
         }
         Ok(LinkedFilmFollowers { items, previews })
+    }
+
+    /// The ids among `files` of the film files another title also names: those
+    /// a delete needs a [`LinkedFilmChoice`] for. The pairs of every file's
+    /// title are read together; only a file that is in one is looked at
+    /// further.
+    pub(crate) async fn shared_film_file_ids<'a>(
+        &self,
+        actor: &User,
+        files: impl Iterator<Item = &'a TitleMediaFile>,
+    ) -> AppResult<std::collections::HashSet<String>> {
+        let mut shared = std::collections::HashSet::new();
+        let candidates = files
+            .filter(|file| file.role.is_primary() && file.profile_slot.is_main())
+            .collect::<Vec<_>>();
+        let title_ids = candidates
+            .iter()
+            .map(|file| file.title_id.clone())
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        if title_ids.is_empty() {
+            return Ok(shared);
+        }
+        let mut series_links = std::collections::HashSet::new();
+        let mut movie_titles = std::collections::HashSet::new();
+        for record in self
+            .services
+            .catalog
+            .shows
+            .list_film_file_links_for_titles(&title_ids)
+            .await?
+        {
+            series_links.insert((record.series_title_id, record.series_movie_link_id));
+            movie_titles.insert(record.movie_title_id);
+        }
+        for file in candidates {
+            let paired = if file.series_movie_link_ids.is_empty() {
+                movie_titles.contains(&file.title_id)
+            } else {
+                file.series_movie_link_ids
+                    .iter()
+                    .any(|link_id| series_links.contains(&(file.title_id.clone(), link_id.clone())))
+            };
+            if !paired {
+                continue;
+            }
+            match self
+                .linked_film_file_to_delete(actor, file, None, None)
+                .await
+            {
+                Ok(_) => {}
+                Err(error)
+                    if error
+                        .validation_reason()
+                        .and_then(crate::FilmLinkReason::parse)
+                        == Some(crate::FilmLinkReason::DeleteChoiceRequired) =>
+                {
+                    shared.insert(file.id.clone());
+                }
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(shared)
     }
 
     /// Before a file delete from disk removes anything: the other side's film
@@ -1598,7 +1676,7 @@ impl AppUseCase {
         let other_title = pair.title(side.other());
         let Some(other) = other else {
             return Err(AppError::validation_refused_with_facts(
-                reason::AMBIGUOUS_FILES,
+                crate::FilmLinkReason::AmbiguousFiles,
                 "the other title holds more than one file for the film",
                 other_title_fact(&other_title.id),
             ));
@@ -1611,14 +1689,14 @@ impl AppUseCase {
         .await
         .map_err(|_| {
             AppError::validation_refused_with_facts(
-                reason::DELETE_OTHER_PERMISSION_DENIED,
+                crate::FilmLinkReason::DeleteOtherPermissionDenied,
                 "removing both names needs permission to manage the other title",
                 other_title_fact(&other_title.id),
             )
         })?;
         let preview_fingerprint = linked.confirmed_fingerprint(&other.id).ok_or_else(|| {
             AppError::validation_refused_with_facts(
-                crate::title_delete::CONFIRMATION_REQUIRED,
+                crate::title_delete::TitleDeleteReason::ConfirmationRequired,
                 "the other file's delete preview must be confirmed before removing both names",
                 other_title_fact(&other_title.id),
             )
@@ -1632,7 +1710,7 @@ impl AppUseCase {
             .map(|preview| preview.fingerprint);
         if current.as_deref() != Some(preview_fingerprint.as_str()) {
             return Err(AppError::validation_refused_with_facts(
-                crate::delete_refusal::PREVIEW_STALE,
+                crate::delete_refusal::DeleteRefusal::PreviewStale,
                 "the other file's delete preview changed; preview the delete again",
                 other_title_fact(&other_title.id),
             ));
@@ -2029,7 +2107,7 @@ impl AppUseCase {
             if record.state != crate::FilmFileLinkState::Linked {
                 continue;
             }
-            mark_film_link_broken(self, &record, reason::MOVED_ACROSS_VOLUMES).await;
+            mark_film_link_broken(self, &record, crate::FilmLinkReason::MovedAcrossVolumes).await;
         }
     }
 }
@@ -2169,9 +2247,9 @@ impl AppUseCase {
 
 /// A change to a pair the two titles' history records.
 #[derive(Clone, Copy, Debug)]
-pub(crate) enum FilmLinkChange<'a> {
+pub(crate) enum FilmLinkChange {
     Linked,
-    Broken(&'a str),
+    Broken(crate::reason_codes::CarriedReason),
     Cleared,
 }
 
@@ -2181,7 +2259,7 @@ pub(crate) async fn record_film_link_change(
     app: &AppUseCase,
     actor: crate::domain_events::DomainEventActor,
     records: &[FilmFileLink],
-    change: FilmLinkChange<'_>,
+    change: FilmLinkChange,
 ) {
     if records.is_empty() {
         return;
@@ -2225,7 +2303,7 @@ pub(crate) async fn record_film_link_change(
                     .map(|other| other.name.clone())
                     .unwrap_or_default(),
                 reason: match change {
-                    FilmLinkChange::Broken(code) => Some(code.to_string()),
+                    FilmLinkChange::Broken(code) => Some(code.code().to_string()),
                     _ => None,
                 },
             };
@@ -2263,7 +2341,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::SERIES_MOVIE_LINK_NOT_FOUND,
+                    crate::CatalogReason::SeriesMovieLinkNotFound,
                     format!("series movie {series_movie_link_id}"),
                 )
             })?;
@@ -2329,7 +2407,7 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod tests {
     use super::*;
 

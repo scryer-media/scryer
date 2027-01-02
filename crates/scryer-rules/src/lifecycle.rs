@@ -1104,9 +1104,7 @@ impl LifecycleRulesEvaluator {
             LifecycleSubjectKind::Season => "season",
             LifecycleSubjectKind::Episode => "episode",
             LifecycleSubjectKind::Title => {
-                return Err(RulesError::Evaluation(
-                    "a title subject is not evaluated beside its own document".to_string(),
-                ));
+                return Err(RulesError::TitleSubjectBesideTitle);
             }
         };
         self.evaluate_prepared_where(
@@ -1143,15 +1141,18 @@ impl LifecycleTitleDocument {
         }
         let bytes = crate::runtime::serialized_len(title_input).ok()?;
         let subject_bytes = crate::runtime::serialized_len(&title_input.subject).ok()?;
-        let document = serde_json::to_value(title_input).ok()?;
-        let unobservable = crate::policy::observation::unobservable_facts(&document);
-        let serde_json::Value::Object(document) = document else {
-            return None;
-        };
+        // An input the engine would read as undefined is not composed: each
+        // nested input is then evaluated whole, which reads it the same way.
+        let document = crate::engine_value::to_engine_value(title_input).ok()??;
+        let unobservable = crate::policy::observation::unobservable_engine_facts(&document);
+        let subject_key = Value::from("subject");
+        // Taking the fields shares their contents with the document.
         let fields = document
-            .into_iter()
-            .filter(|(name, _)| name != "subject")
-            .map(|(name, value)| (Value::from(name), Value::from(value)))
+            .as_object()
+            .ok()?
+            .iter()
+            .filter(|(name, _)| **name != subject_key)
+            .map(|(name, value)| (name.clone(), value.clone()))
             .collect();
         Some(Self {
             fields,
@@ -1182,19 +1183,17 @@ impl LifecycleTitleDocument {
                 limit: limits.max_input_bytes,
             });
         }
-        let narrow = serde_json::to_value(narrow)?;
+        let (narrow, narrow_unobservable) = crate::runtime::engine_input(narrow, Some(&[]))?;
+        let (subject, _) = crate::runtime::engine_input(subject, None)?;
         let mut unobservable = self.unobservable.clone();
         unobservable.extend(
-            crate::policy::observation::unobservable_facts(&narrow)
+            narrow_unobservable
                 .into_iter()
                 .map(|(name, reason)| (format!("{section}.{name}"), reason)),
         );
         let mut fields = self.fields.clone();
-        fields.insert(
-            Value::from("subject"),
-            Value::from(serde_json::to_value(subject)?),
-        );
-        fields.insert(Value::from(section), Value::from(narrow));
+        fields.insert(Value::from("subject"), subject);
+        fields.insert(Value::from(section), narrow);
         Ok((Value::from(fields), unobservable))
     }
 }
@@ -2204,21 +2203,22 @@ mod tests {
 
             let mut limits = RuntimeLimits::lifecycle_defaults();
             limits.max_input_bytes = whole_len;
-            let whole = runtime::bounded_input_document(&nested, &limits).expect("fits exactly");
-            let expected_unobservable = crate::policy::observation::unobservable_facts_in(
-                &whole,
-                validation::LIFECYCLE_NESTED_FACT_SECTIONS,
-            );
+            let (whole, expected_unobservable) = runtime::bounded_input_document(
+                &nested,
+                &limits,
+                Some(validation::LIFECYCLE_NESTED_FACT_SECTIONS),
+            )
+            .expect("fits exactly");
             let (composed, unobservable) = prepared
                 .nested_input(&limits, section, &nested.subject, narrow)
                 .expect("the composed document fits the same bound");
-            assert_eq!(composed, Value::from(whole));
+            assert_eq!(composed, whole);
             assert_eq!(unobservable, expected_unobservable);
             assert!(unobservable.contains_key("active_downloads"));
             assert!(unobservable.contains_key(&format!("{section}.last_watched_at")));
 
             limits.max_input_bytes = whole_len - 1;
-            let whole_err = runtime::bounded_input_document(&nested, &limits)
+            let whole_err = runtime::bounded_input_document(&nested, &limits, None)
                 .expect_err("one byte over the bound");
             let composed_err = prepared
                 .nested_input(&limits, section, &nested.subject, narrow)

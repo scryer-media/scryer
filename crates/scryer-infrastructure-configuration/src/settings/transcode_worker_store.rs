@@ -22,7 +22,9 @@ const LINK_SEED_LABEL: &str = "transcode link identity";
 const WORKER_COLUMNS: &str = "id, name, enrolment_state, enrolment_expires_at, public_key, \
      created_at, revoked_at, last_heartbeat_at, worker_version, protocol_version, \
      protocol_min_version, ffmpeg_release_major, ffmpeg_release_minor, ffmpeg_source, \
-     current_run_id, check_in_json, cpu_threads";
+     current_run_id, check_in_json, cpu_threads, \
+     (SELECT COUNT(*) FROM transcode_worker_enrolment_tokens t \
+       WHERE t.worker_id = transcode_workers.id AND t.burned_by_key IS NOT NULL) AS bound_tokens";
 
 const PARKED_COLUMNS: &str =
     "worker_id, job_id, run, reason, strikes, error, parked_at, received_at";
@@ -100,10 +102,16 @@ impl TranscodeWorkerRepository for TranscodeWorkerStore {
         .transpose()
     }
 
-    async fn create(&self, worker: TranscodeWorker, token_hash: String) -> AppResult<()> {
+    async fn create_for_key(
+        &self,
+        worker: TranscodeWorker,
+        token_hash: String,
+        bound_key: Option<String>,
+    ) -> AppResult<()> {
         SqlRuntime::run_in_transaction(&self.datastore, "create_transcode_worker", move |tx| {
             let worker = worker.clone();
             let token_hash = token_hash.clone();
+            let bound_key = bound_key.clone();
             Box::pin(async move {
                 let count = SqlRuntime::fetch_optional(
                     SqlExec::Tx(tx),
@@ -138,12 +146,14 @@ impl TranscodeWorkerRepository for TranscodeWorkerStore {
                 .await?;
                 SqlRuntime::execute(
                     SqlExec::Tx(tx),
-                    "INSERT INTO transcode_worker_enrolment_tokens (token_hash, worker_id, expires_at)
-                     VALUES ({}, {}, {})",
+                    "INSERT INTO transcode_worker_enrolment_tokens (
+                         token_hash, worker_id, expires_at, burned_by_key
+                     ) VALUES ({}, {}, {}, {})",
                     &[
                         SqlArg::Text(token_hash),
                         SqlArg::Text(worker.id.clone()),
                         SqlArg::Timestamp(expires_at),
+                        SqlArg::OptText(bound_key),
                     ],
                 )
                 .await?;
@@ -245,6 +255,13 @@ impl TranscodeWorkerRepository for TranscodeWorkerStore {
                 SqlRuntime::execute(
                     SqlExec::Tx(tx),
                     "DELETE FROM transcode_storage_mappings
+                     WHERE executor_kind = 'worker' AND executor_id = {}",
+                    &[SqlArg::Text(id.clone())],
+                )
+                .await?;
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "DELETE FROM transcode_worker_schedules
                      WHERE executor_kind = 'worker' AND executor_id = {}",
                     &[SqlArg::Text(id.clone())],
                 )
@@ -825,12 +842,15 @@ async fn ensure_unique_name(exec: SqlExec<'_, '_>, name: &str, id: &str) -> AppR
 
 fn row_to_worker(row: &SqlRow) -> AppResult<TranscodeWorker> {
     let enrolment = row.text("enrolment_state")?;
+    let enrolment = WorkerEnrolment::from_stored(&enrolment)
+        .ok_or_else(|| repo_err(format!("unknown stored worker enrolment {enrolment:?}")))?;
     Ok(TranscodeWorker {
         id: row.text("id")?,
         name: row.text("name")?,
-        enrolment: WorkerEnrolment::from_stored(&enrolment)
-            .ok_or_else(|| repo_err(format!("unknown stored worker enrolment {enrolment:?}")))?,
+        enrolment,
         enrolment_expires_at: row.opt_timestamp("enrolment_expires_at")?,
+        // Before enrolling, only an approval ties a token to a key.
+        approved: enrolment == WorkerEnrolment::Awaiting && row.i64("bound_tokens")? > 0,
         public_key: row.opt_text("public_key")?,
         created_at: row.timestamp("created_at")?,
         revoked_at: row.opt_timestamp("revoked_at")?,
@@ -848,7 +868,7 @@ fn row_to_worker(row: &SqlRow) -> AppResult<TranscodeWorker> {
         // failing the whole list.
         check_in: row
             .opt_text("check_in_json")?
-            .and_then(|json| serde_json::from_str(&json).ok()),
+            .and_then(|json| scryer_codec::json::from_str(&json).ok()),
         cpu_threads: ExecutorThreads::from_stored(row.opt_i64("cpu_threads")?),
     })
 }

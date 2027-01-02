@@ -30,13 +30,16 @@ impl AuthenticatedIndexerClient {
     }
 }
 
-fn invalid_key() -> AppError {
-    AppError::unauthorized_reason(reasons::KEY_INVALID, "Invalid indexer client key")
+pub(crate) fn invalid_key() -> AppError {
+    AppError::unauthorized_reason(
+        crate::IndexerClientReason::KeyInvalid,
+        "Invalid indexer client key",
+    )
 }
 
 fn changed() -> AppError {
     AppError::validation_refused(
-        reasons::CONFIGURATION_CHANGED,
+        crate::IndexerClientReason::ConfigurationChanged,
         "Indexer client configuration changed; reload it",
     )
 }
@@ -47,7 +50,7 @@ fn increment(value: u64) -> AppResult<u64> {
         .filter(|value| *value <= i64::MAX as u64)
         .ok_or_else(|| {
             AppError::validation_refused(
-                reasons::REVISION_EXHAUSTED,
+                crate::IndexerClientReason::RevisionExhausted,
                 "Indexer client revision capacity is exhausted",
             )
         })
@@ -62,7 +65,7 @@ impl AppUseCase {
             .map(|repository| repository.as_ref())
             .ok_or_else(|| {
                 AppError::temporary_unavailable_reason(
-                    reasons::UNAVAILABLE,
+                    crate::IndexerClientReason::Unavailable,
                     "Indexer client management is unavailable",
                     None,
                 )
@@ -145,7 +148,7 @@ impl AppUseCase {
             .await?;
         if configuration.enabled && record.secret_hash.is_none() {
             return Err(AppError::validation_refused(
-                reasons::ENABLE_REQUIRES_KEY,
+                crate::IndexerClientReason::EnableRequiresKey,
                 "Rotate in a new key before enabling this client; its key was revoked",
             ));
         }
@@ -221,7 +224,10 @@ impl AppUseCase {
             .get_by_id(id)
             .await?
             .ok_or_else(|| {
-                AppError::not_found_reason(reasons::NOT_FOUND, "Indexer client no longer exists")
+                AppError::not_found_reason(
+                    crate::IndexerClientReason::NotFound,
+                    "Indexer client no longer exists",
+                )
             })?;
         if record.revision != expected_revision {
             return Err(changed());
@@ -256,7 +262,7 @@ impl AppUseCase {
             || configuration.name.chars().any(char::is_control)
         {
             return Err(AppError::validation_refused(
-                reasons::NAME_INVALID,
+                crate::IndexerClientReason::NameInvalid,
                 "Indexer client name must contain 1 to 120 bytes without control characters",
             ));
         }
@@ -268,7 +274,7 @@ impl AppUseCase {
         for grant in &mut configuration.grants {
             if !sources.insert(grant.indexer_id.clone()) {
                 return Err(AppError::validation_refused(
-                    reasons::GRANT_INVALID,
+                    crate::IndexerClientReason::GrantInvalid,
                     "Each indexer may be granted only once",
                 ));
             }
@@ -280,7 +286,7 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        reasons::GRANT_INVALID,
+                        crate::IndexerClientReason::GrantInvalid,
                         "A granted indexer no longer exists",
                     )
                 })?;
@@ -291,7 +297,7 @@ impl AppUseCase {
                 .available()
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        reasons::UNAVAILABLE,
+                        crate::IndexerClientReason::Unavailable,
                         "Indexer provider is unavailable",
                     )
                 })?;
@@ -300,7 +306,7 @@ impl AppUseCase {
                 .supports_managed_children_sync
             {
                 return Err(AppError::validation_refused(
-                    reasons::GRANT_INVALID,
+                    crate::IndexerClientReason::GrantInvalid,
                     "Select managed indexers individually",
                 ));
             }
@@ -317,7 +323,7 @@ impl AppUseCase {
                                 .is_none())
                     {
                         return Err(AppError::validation_refused(
-                            reasons::GRANT_INVALID,
+                            crate::IndexerClientReason::GrantInvalid,
                             "Category restrictions must contain valid category values",
                         ));
                     }
@@ -331,51 +337,9 @@ impl AppUseCase {
             .sort_by(|left, right| left.indexer_id.cmp(&right.indexer_id));
         Ok(configuration)
     }
-
-    pub async fn authenticate_indexer_client(
-        &self,
-        raw_key: &str,
-    ) -> AppResult<AuthenticatedIndexerClient> {
-        let lookup = indexer_client_key_lookup(raw_key).ok_or_else(invalid_key)?;
-        let client = self
-            .indexer_client_repository()?
-            .get_by_lookup_id(&lookup)
-            .await?
-            .ok_or_else(invalid_key)?;
-        if !client.configuration.enabled
-            || !client.secret_hash.as_ref().is_some_and(|hash| {
-                verify_indexer_client_key(&self.auth.jwt_signing_salt, raw_key, hash)
-            })
-        {
-            return Err(invalid_key());
-        }
-        Ok(AuthenticatedIndexerClient { client })
-    }
-
-    /// Recheck before delivering a retained page. A grant change, rotation,
-    /// disablement or revocation during source execution denies stale access.
-    pub async fn revalidate_indexer_client(
-        &self,
-        authenticated: &AuthenticatedIndexerClient,
-    ) -> AppResult<()> {
-        let current = self
-            .indexer_client_repository()?
-            .get_by_id(&authenticated.client.id)
-            .await?
-            .ok_or_else(invalid_key)?;
-        if !current.configuration.enabled
-            || current.secret_hash.is_none()
-            || current.configuration != authenticated.client.configuration
-            || current.revision != authenticated.client.revision
-            || current.key_generation != authenticated.client.key_generation
-        {
-            return Err(invalid_key());
-        }
-        Ok(())
-    }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
     use std::sync::Arc;
@@ -437,8 +401,9 @@ mod tests {
             app.validate_indexer_client_configuration(configuration.clone())
                 .await
                 .unwrap_err()
-                .reason(),
-            Some(reasons::UNAVAILABLE)
+                .reason()
+                .and_then(crate::IndexerClientReason::parse),
+            Some(crate::IndexerClientReason::Unavailable)
         );
         app.services.integrations.plugin_provider =
             crate::RuntimeFeature::Enabled(Arc::new(Provider(true)));
@@ -446,8 +411,9 @@ mod tests {
             app.validate_indexer_client_configuration(configuration.clone())
                 .await
                 .unwrap_err()
-                .reason(),
-            Some(reasons::GRANT_INVALID)
+                .reason()
+                .and_then(crate::IndexerClientReason::parse),
+            Some(crate::IndexerClientReason::GrantInvalid)
         );
         app.services.integrations.plugin_provider =
             crate::RuntimeFeature::Enabled(Arc::new(Provider(false)));
@@ -457,8 +423,9 @@ mod tests {
                 app.validate_indexer_client_configuration(configuration.clone())
                     .await
                     .unwrap_err()
-                    .reason(),
-                Some(reasons::GRANT_INVALID)
+                    .reason()
+                    .and_then(crate::IndexerClientReason::parse),
+                Some(crate::IndexerClientReason::GrantInvalid)
             );
         }
         configuration.grants[0].categories = Some(vec!["100123".into()]);

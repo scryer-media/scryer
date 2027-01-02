@@ -23,8 +23,9 @@ const MAINTENANCE_RESUME_MARGIN: Duration = Duration::from_secs(60);
 
 type MaintenanceCache = HashMap<String, (Instant, Option<PlexMaintenanceWindow>)>;
 
-/// Plex's account service. A connection still pointing here has no server
-/// selected, so there is nothing to push to.
+/// Plex's account service. A connection made by signing in to Plex keeps
+/// this address and names its server by machine id; one pointing here with
+/// no server selected has nothing to push to.
 const PLEX_SERVICE_HOST: &str = "plex.tv";
 
 /// The connections last read, and when.
@@ -137,7 +138,7 @@ impl PlexPush {
         self.resume_at.lock().ok().and_then(|resume| *resume)
     }
 
-    /// Enabled Plex connections with a selected server and a token.
+    /// Enabled Plex connections with a token and a server to reach.
     pub(super) async fn connections(&self) -> AppResult<Vec<MediaServerConnection>> {
         if let Ok(cache) = self.cache.lock()
             && let Some((at, connections)) = cache.as_ref()
@@ -159,15 +160,72 @@ impl PlexPush {
     }
 }
 
+/// Whether posters can be pushed to a Plex connection: it is on, has a
+/// token, and names a server, by the machine id of the one selected or by
+/// an address of its own.
 pub(super) fn is_pushable(connection: &MediaServerConnection) -> bool {
+    let server_selected = connection
+        .machine_id
+        .as_deref()
+        .is_some_and(|id| !id.trim().is_empty());
     connection.enabled
         && connection.provider == MediaServerProvider::Plex
         && connection
             .api_key
             .as_deref()
             .is_some_and(|key| !key.trim().is_empty())
-        && url::Url::parse(&connection.base_url)
-            .ok()
-            .and_then(|url| url.host_str().map(str::to_ascii_lowercase))
-            .is_some_and(|host| host != PLEX_SERVICE_HOST && !host.ends_with(".plex.tv"))
+        && (server_selected
+            || url::Url::parse(&connection.base_url)
+                .ok()
+                .and_then(|url| url.host_str().map(str::to_ascii_lowercase))
+                .is_some_and(|host| host != PLEX_SERVICE_HOST && !host.ends_with(".plex.tv")))
+}
+
+#[cfg(all(test, unit_test_group = "6"))]
+mod pushable_tests {
+    use super::*;
+
+    fn plex(base_url: &str, machine_id: Option<&str>) -> MediaServerConnection {
+        let now = chrono::Utc::now();
+        MediaServerConnection {
+            id: "plex".into(),
+            provider: MediaServerProvider::Plex,
+            display_name: "Fixture Plex".into(),
+            base_url: base_url.into(),
+            external_url: None,
+            enabled: true,
+            login_enabled: false,
+            linking_enabled: false,
+            auto_add_enabled: false,
+            default_app_permissions: Default::default(),
+            default_library_grants: Vec::new(),
+            machine_id: machine_id.map(str::to_string),
+            api_key: Some("fixture-token".into()),
+            emby_server_id: None,
+            emby_connect_enabled: false,
+            silo_api_url: None,
+            silo_server_id: None,
+            path_mappings: Vec::new(),
+            created_at: now,
+            updated_at: now,
+        }
+    }
+
+    #[test]
+    fn a_plex_connection_with_a_selected_server_takes_posters_at_the_account_address() {
+        // Signing in to Plex leaves the account address and selects a server.
+        assert!(is_pushable(&plex("https://plex.tv", Some("machine"))));
+        assert!(is_pushable(&plex("http://plex.fixture:32400", None)));
+
+        assert!(!is_pushable(&plex("https://plex.tv", None)));
+        assert!(!is_pushable(&plex("https://plex.tv", Some(" "))));
+        assert!(!is_pushable(&MediaServerConnection {
+            enabled: false,
+            ..plex("https://plex.tv", Some("machine"))
+        }));
+        assert!(!is_pushable(&MediaServerConnection {
+            api_key: None,
+            ..plex("https://plex.tv", Some("machine"))
+        }));
+    }
 }

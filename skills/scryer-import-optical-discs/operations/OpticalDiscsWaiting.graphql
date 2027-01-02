@@ -1,0 +1,7 @@
+# How many drives hold a film or series disc nobody has imported yet.
+# Variables: none.
+query OpticalDiscsWaiting {
+  navigationBadgeCounts {
+    opticalDiscsWaitingCount
+  }
+}

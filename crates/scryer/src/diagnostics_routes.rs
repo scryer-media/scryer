@@ -24,10 +24,7 @@ use scryer_application::{AppError, JwtSessionScope};
 use scryer_domain::AppPermission;
 use serde_json::{Map, Value, json};
 
-use crate::error_reasons::{
-    HTTP_DIAGNOSTICS_AUTHENTICATION_REQUIRED, HTTP_DIAGNOSTICS_BUNDLE_FAILED,
-    HTTP_DIAGNOSTICS_PERMISSION_DENIED,
-};
+use crate::error_reasons::HttpReason;
 use crate::log_buffer::LogRingBuffer;
 use crate::middleware::{AuthState, resolve_actor};
 
@@ -82,7 +79,7 @@ pub(crate) async fn download_diagnostics_bundle_handler(
     let Ok(Some(actor)) = resolve_actor(&state.auth, &headers, Some(remote_addr)).await else {
         return refusal(
             StatusCode::UNAUTHORIZED,
-            HTTP_DIAGNOSTICS_AUTHENTICATION_REQUIRED,
+            HttpReason::DiagnosticsAuthenticationRequired.code(),
             "authentication is required to download diagnostics",
         );
     };
@@ -90,7 +87,7 @@ pub(crate) async fn download_diagnostics_bundle_handler(
     if actor.token_claims.session_scope != JwtSessionScope::Full {
         return refusal(
             StatusCode::UNAUTHORIZED,
-            HTTP_DIAGNOSTICS_AUTHENTICATION_REQUIRED,
+            HttpReason::DiagnosticsAuthenticationRequired.code(),
             "authentication is required to download diagnostics",
         );
     }
@@ -155,7 +152,7 @@ pub(crate) async fn download_diagnostics_bundle_handler(
 fn permission_denied() -> Response {
     refusal(
         StatusCode::FORBIDDEN,
-        HTTP_DIAGNOSTICS_PERMISSION_DENIED,
+        HttpReason::DiagnosticsPermissionDenied.code(),
         "downloading diagnostics requires the system settings permission",
     )
 }
@@ -163,7 +160,7 @@ fn permission_denied() -> Response {
 fn bundle_failed() -> Response {
     refusal(
         StatusCode::INTERNAL_SERVER_ERROR,
-        HTTP_DIAGNOSTICS_BUNDLE_FAILED,
+        HttpReason::DiagnosticsBundleFailed.code(),
         "the diagnostics bundle could not be built",
     )
 }
@@ -961,7 +958,7 @@ fn kernel_release() -> Option<String> {
 }
 
 #[cfg(unix)]
-fn host_name() -> Option<String> {
+pub(crate) fn host_name() -> Option<String> {
     let mut buffer = [0 as libc::c_char; 256];
     // SAFETY: the buffer is writable for its full length; the result is
     // NUL-terminated within it on success.
@@ -974,7 +971,7 @@ fn host_name() -> Option<String> {
 }
 
 #[cfg(not(unix))]
-fn host_name() -> Option<String> {
+pub(crate) fn host_name() -> Option<String> {
     std::env::var("COMPUTERNAME").ok()
 }
 
@@ -1428,7 +1425,7 @@ mod tests {
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
         assert_eq!(
             reason(response).await,
-            HTTP_DIAGNOSTICS_AUTHENTICATION_REQUIRED
+            HttpReason::DiagnosticsAuthenticationRequired.code()
         );
 
         let response = router
@@ -1437,7 +1434,10 @@ mod tests {
             .await
             .expect("response");
         assert_eq!(response.status(), StatusCode::FORBIDDEN);
-        assert_eq!(reason(response).await, HTTP_DIAGNOSTICS_PERMISSION_DENIED);
+        assert_eq!(
+            reason(response).await,
+            HttpReason::DiagnosticsPermissionDenied.code()
+        );
 
         let response = router
             .clone()

@@ -71,3 +71,18 @@ export function parseStartSeconds(text: string): number | null {
   }
   return Number.isFinite(seconds) ? seconds : null;
 }
+
+/**
+ * The comparison a dialog shows after a successful status read: the answer
+ * when it is the dialog's own comparison, nothing when the dialog's running
+ * comparison is no longer there (it expired or another one replaced it), and
+ * otherwise what the dialog already showed.
+ */
+export function comparisonAfterPoll<T extends { id: string; state: string }>(
+  last: T | null,
+  found: T | null,
+): T | null {
+  if (!last) return last;
+  if (found && found.id === last.id) return found;
+  return last.state === "RUNNING" ? null : last;
+}

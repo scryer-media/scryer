@@ -81,6 +81,22 @@ function mountSection(
     "@/lib/utils/date-format": { formatUiDateTime: (value: string) => value },
     "@/lib/utils/panel-styles": require("../utils/panel-styles.ts"),
     "./recycle-bin-history": { RecycleBinHistory: "recycle-history" },
+    "@/lib/utils": {
+      cn: (...parts: unknown[]) => parts.filter(Boolean).join(" "),
+    },
+    "@/components/ui/item-menu": {
+      useItemMenu: () => ({
+        open: () => {},
+        close: () => {},
+        isOpen: false,
+        element: null,
+      }),
+    },
+    "@/components/views/settings/record-menu": {
+      RECORD_MENU_CLASS: "",
+      recordMenuItem: () => ({}),
+      useRecordMenuGesture: () => ({}),
+    },
   };
   const source = readFileSync(
     new URL(
@@ -310,4 +326,24 @@ test("row clicks toggle history while embedded controls leave disclosure state u
   }
   clickRow("span");
   assert.equal(expanded(), false);
+});
+
+test("a switched-off bin still offers its items, without a scheduled deletion", () => {
+  const text = (tree: Element[]) =>
+    tree.flatMap((node) =>
+      [node.props.children].flat().filter((child) => typeof child === "string"),
+    );
+  const scheduled = "settings.recycleBinScheduledDeletion";
+  assert.ok(text(mountSection()()).includes(scheduled));
+
+  const tree = mountSection()({ enabled: false });
+  const ids = tree.map((node) => node.props.id);
+  for (const id of [
+    "settings-recycle-bin-empty-all",
+    "settings-recycle-bin-row-first",
+    "settings-recycle-bin-restore-first",
+    "settings-recycle-bin-delete-first",
+  ])
+    assert.ok(ids.includes(id), id);
+  assert.equal(text(tree).includes(scheduled), false);
 });

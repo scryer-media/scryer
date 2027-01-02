@@ -26,7 +26,18 @@ import {
   togglePendingImportSelection,
 } from "@/lib/pending-import-selection";
 import { Checkbox } from "@/components/ui/checkbox";
-import { PendingImportCard } from "@/components/containers/pending-import-card";
+import {
+  PendingImportCard,
+  type PendingImportMenu,
+  type RegisterPendingImportMenu,
+} from "@/components/containers/pending-import-card";
+import {
+  useItemMenu,
+  useItemMenuGesture,
+  type ItemMenuAsk,
+  type ItemMenuEntry,
+} from "@/components/ui/item-menu";
+import { joinMenuGroups } from "@/components/views/series-overview/series-item-menu";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -39,6 +50,7 @@ import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useLibraryScanProgress } from "@/lib/context/library-scan-progress-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import { facetForView } from "@/lib/facets/registry";
+import { viewFromFacet } from "@/lib/facets/helpers";
 import {
   bindPendingImportMutation,
   choosePendingImportLibraryNumberingMutation,
@@ -73,6 +85,7 @@ import {
   metadataResultExternalIds,
   type KindedExternalIdInput,
 } from "@/lib/utils/metadata-result-external-ids";
+import { PAGE_GUTTER_CLASS } from "@/lib/utils/panel-styles";
 import { LoadingMark } from "@/components/common/loading-mark";
 
 type PendingImportsContainerProps = {
@@ -81,6 +94,8 @@ type PendingImportsContainerProps = {
 };
 
 const PAGE_SIZE = 50;
+const PENDING_IMPORT_SELECTOR = "[data-pending-import-id]";
+const PENDING_IMPORT_MENU_ITEMS = { items: PENDING_IMPORT_SELECTOR };
 /** The server's largest pending-imports page, used when selecting every import. */
 const SELECT_ALL_PAGE_SIZE = 200;
 
@@ -224,32 +239,16 @@ function buildPendingImportResolveTitleInput(
   return title;
 }
 
-function viewForPendingImportFacet(
-  facet: PendingImportItem["facet"],
-): Extract<ViewId, "movies" | "series" | "anime"> {
-  switch (facet) {
-    case "MOVIE":
-      return "movies";
-    case "SERIES":
-      return "series";
-    case "ANIME":
-      return "anime";
-  }
-}
-
 function pendingImportKnownTitleHref(item: PendingImportItem): string | null {
   const titleId = item.titleId?.trim();
-  if (!titleId) {
+  const view = viewFromFacet(item.facet);
+  if (!titleId || !view) {
     return null;
   }
 
   const titleSlug = item.titleSlug?.trim() || null;
   const librarySlug = item.librarySlug?.trim() || null;
-  const path = buildOverviewDetailPath(
-    viewForPendingImportFacet(item.facet),
-    librarySlug,
-    titleSlug,
-  );
+  const path = buildOverviewDetailPath(view, librarySlug, titleSlug);
   if (titleSlug && librarySlug) {
     return path;
   }
@@ -1464,6 +1463,75 @@ export const PendingImportsContainer = React.memo(
       [ignoredOffset, pendingOffset, t],
     );
 
+    const itemMenu = useItemMenu();
+    const cardMenus = React.useRef(new Map<string, PendingImportMenu>());
+    const registerCardMenu = React.useCallback<RegisterPendingImportMenu>(
+      (pendingImportId, menu) => {
+        const menus = cardMenus.current;
+        menus.set(pendingImportId, menu);
+        return () => {
+          menus.delete(pendingImportId);
+        };
+      },
+      [],
+    );
+    // What the selection bar offers, for every selected import.
+    const selectionMenuEntries = (): ItemMenuEntry[] =>
+      joinMenuGroups([
+        selectedConflicts.length > 0
+          ? [
+              {
+                kind: "action",
+                id: "adopt-all-selected",
+                label: t("pendingImports.conflict.adoptAll"),
+                disabled: selectionBusy,
+                onSelect: () =>
+                  setConflictDialog({
+                    ids: selectedConflictIds,
+                    policy: "ADOPT_ALL",
+                  }),
+              },
+              {
+                kind: "action",
+                id: "keep-one-selected",
+                label: t("pendingImports.conflict.keepOne"),
+                disabled: selectionBusy,
+                onSelect: () =>
+                  setConflictDialog({
+                    ids: selectedConflictIds,
+                    policy: "KEEP_ONE",
+                  }),
+              },
+            ]
+          : [],
+        [
+          {
+            kind: "action",
+            id: "ignore-selected",
+            label: t("pendingImports.ignore"),
+            tone: "danger",
+            disabled: selectionBusy,
+            onSelect: () => setIgnoreTargetItems([...selectedImports]),
+          },
+        ],
+      ]);
+    const menuGesture = useItemMenuGesture((ask: ItemMenuAsk) => {
+      const card = ask.target.closest<HTMLElement>(PENDING_IMPORT_SELECTOR);
+      const menu = cardMenus.current.get(card?.dataset.pendingImportId ?? "");
+      if (!card || !menu) return;
+      itemMenu.open({
+        anchor: ask.anchor,
+        byKeyboard: ask.byKeyboard,
+        label: t("title.menuActionsFor", { name: menu.name }),
+        ...menu.contents({
+          selecting: selectedImports.length > 0,
+          count: selectedImports.length,
+          entries: selectionMenuEntries(),
+        }),
+        opener: card.querySelector<HTMLElement>("button"),
+      });
+    }, PENDING_IMPORT_MENU_ITEMS);
+
     const renderItems = React.useCallback(
       (items: PendingImportItem[]) => (
         <div className="space-y-4">
@@ -1526,6 +1594,7 @@ export const PendingImportsContainer = React.memo(
                 onSearchQueryChange={setSearchQuery}
                 onSearchYearChange={setSearchYear}
                 onClearActiveItem={clearActiveItem}
+                registerMenu={registerCardMenu}
               />
             );
           })}
@@ -1552,6 +1621,7 @@ export const PendingImportsContainer = React.memo(
         handleResolve,
         ignoringItemId,
         libraryNameById,
+        registerCardMenu,
         resolvingItemId,
         searchError,
         searchQuery,
@@ -1566,6 +1636,7 @@ export const PendingImportsContainer = React.memo(
 
     return (
       <>
+        {itemMenu.element}
         {conflictDialog && (
           <PendingImportConflictDialog
             pendingImportIds={conflictDialog.ids}
@@ -1587,7 +1658,10 @@ export const PendingImportsContainer = React.memo(
           />
         )}
         <div className="min-h-0 flex-1 bg-transparent">
-          <div className="mx-auto w-full max-w-[1180px] space-y-5 px-4 py-5 sm:px-6 md:px-[30px] md:py-[26px] md:pb-12">
+          <div
+            {...menuGesture}
+            className={`mx-auto w-full max-w-[1180px] space-y-5 md:pb-12 ${PAGE_GUTTER_CLASS}`}
+          >
             <div className="flex flex-wrap items-end gap-4">
               <div className="min-w-0 flex-1">
                 <h1 className="text-[25px] font-bold tracking-normal text-[var(--scry-ink2)]">

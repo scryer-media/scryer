@@ -24,32 +24,59 @@ fn archive_restricted_crates_stay_out_of_scryer_dependency_graph() {
     );
 }
 
-#[test]
-fn archive_extraction_plugin_is_not_bundled_as_builtin() {
-    let builtins_dir =
+/// The build inputs beside the plugins crate: the Sigstore trust root and its
+/// receipt. Plugins are installed at run time and none of them ship in the build.
+const EXPECTED_BUILD_INPUTS: &[&str] = &[
+    "sigstore-trusted-root.json",
+    "sigstore-trusted-root.provenance.json",
+];
+
+fn build_input_names() -> Vec<String> {
+    let directory =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../scryer-plugins/builtins");
-    let entries = std::fs::read_dir(&builtins_dir).unwrap_or_else(|error| {
+    let entries = std::fs::read_dir(&directory).unwrap_or_else(|error| {
         panic!(
-            "failed to read builtin plugin directory {}: {error}",
-            builtins_dir.display()
+            "failed to read {}: {error}; `cargo xtask trust-root` creates it",
+            directory.display()
         )
     });
-    let mut forbidden = Vec::new();
+    let mut names = entries
+        .map(|entry| {
+            entry
+                .expect("build input directory entry should be readable")
+                .file_name()
+                .to_string_lossy()
+                .to_lowercase()
+        })
+        .collect::<Vec<_>>();
+    names.sort_unstable();
+    names
+}
 
-    for entry in entries {
-        let entry = entry.expect("builtin plugin directory entry should be readable");
-        let file_name = entry.file_name().to_string_lossy().to_lowercase();
-        if FORBIDDEN_BUILTIN_ARCHIVE_PLUGIN_NAMES
-            .iter()
-            .any(|name| file_name.contains(name))
-        {
-            forbidden.push(file_name);
-        }
-    }
+#[test]
+fn archive_extraction_plugin_is_not_bundled_as_builtin() {
+    let forbidden = build_input_names()
+        .into_iter()
+        .filter(|file_name| {
+            FORBIDDEN_BUILTIN_ARCHIVE_PLUGIN_NAMES
+                .iter()
+                .any(|name| file_name.contains(name))
+        })
+        .collect::<Vec<_>>();
 
     assert!(
         forbidden.is_empty(),
         "archive extraction must remain an optional user-installed plugin, not a Scryer builtin: \
          {forbidden:?}"
+    );
+}
+
+#[test]
+fn only_the_trust_root_is_bundled() {
+    assert_eq!(
+        build_input_names(),
+        EXPECTED_BUILD_INPUTS,
+        "the build bundles the Sigstore trust root and no plugin artifact; \
+         `cargo xtask trust-root` replaces the directory with that pair"
     );
 }

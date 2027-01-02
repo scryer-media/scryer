@@ -45,28 +45,27 @@ pub mod evaluation;
 pub mod facts;
 pub mod preflight;
 pub mod read_model;
+pub(crate) mod reasons;
 pub mod report;
 pub mod service;
 
 pub use arbitration::{
-    ALL_FALLBACKS, ArbitratedShaping, Arbitration, ArbitrationReason, FALLBACK_ERROR,
-    FALLBACK_HELD, FALLBACK_LIBRARY_PERMISSION, FALLBACK_NO_RULE_MATCHED, FALLBACK_REPORT_CONFLICT,
-    FALLBACK_RULE_MANUAL, FALLBACK_SHAPING_CONFLICT, FALLBACK_SHAPING_INVALID,
-    LIBRARY_PERMISSION_DECIDER, ReportArbitration, ReportVerdict, ScopedError, ScopedVote,
-    ShapedValue, ShapingRefusal, arbitrate, arbitrate_report,
+    ArbitratedShaping, Arbitration, ArbitrationReason, LIBRARY_PERMISSION_DECIDER,
+    ReportArbitration, ReportVerdict, RequestFallback, ScopedError, ScopedVote, ShapedValue,
+    ShapingRefusal, arbitrate, arbitrate_report,
 };
 pub use engine::{
     RequestRuleKind, RequestRuleScope, RequestRulesEngineCache, RequestRulesEngineHandle,
 };
 pub use evaluation::{
     PREFLIGHT_REQUEST_ID_PREFIX, RecordedVote, RequestDecisionReason, RequestEvaluation,
-    RequestEvaluationPurpose, ResolvedShaping,
+    RequestEvaluationPurpose, RequestReasonOrigin, ResolvedShaping,
 };
 pub use facts::{
-    RequestCatalogContext, RequestDraft, RequestInputContext, RequestQualityContext,
-    RequestRequesterHistoryContext, award_docs, build_request_input, certification_docs,
-    content_ratings_age_rating, content_ratings_us_certification_label, snapshot_age_rating,
-    us_certification_label,
+    RequestCatalogContext, RequestDraft, RequestHoldReason, RequestInputContext,
+    RequestQualityContext, RequestRequesterHistoryContext, award_docs, build_request_input,
+    certification_docs, content_ratings_age_rating, content_ratings_us_certification_label,
+    snapshot_age_rating, us_certification_label,
 };
 pub use preflight::{RequestPreflight, StagedRequestMetadata};
 pub use read_model::{

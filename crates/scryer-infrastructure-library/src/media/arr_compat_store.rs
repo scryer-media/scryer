@@ -12,12 +12,13 @@
 use std::collections::{HashMap, HashSet};
 
 use async_trait::async_trait;
-use scryer_application::AppResult;
 use scryer_application::arr_compat::{
     ArrCommandRecord, ArrCommandRunRow, ArrCompatEpisodeLink, ArrCompatEpisodeRow,
     ArrCompatFileRow, ArrCompatRepository, ArrEpisodeLinkScope, ArrHistoryGrabRecord,
     ArrHistoryQuery, ArrHistoryRows, ArrIdKind,
 };
+
+use scryer_application::{AppError, AppResult, JobRunStatus};
 
 use crate::media::id_list_statements::{id_list_statements, max_binds};
 use crate::media::search::media_file_store::live_media_file_predicate_for;
@@ -340,7 +341,7 @@ impl ArrCompatRepository for ArrCompatStore {
         .map(|row| {
             Ok(ArrCommandRunRow {
                 id: row.text("id")?,
-                status: row.text("status")?,
+                status: run_status(&row.text("status")?)?,
                 actor_user_id: row.opt_text("actor_user_id")?,
                 created_at: row.timestamp_text("created_at")?,
                 started_at: row.opt_timestamp_text("started_at")?,
@@ -572,6 +573,12 @@ pub(crate) const ARR_ID_RECORDS_FIRST_SQL: &str =
 /// The records of a kind after one, by the same key.
 pub(crate) const ARR_ID_RECORDS_AFTER_SQL: &str = "SELECT scryer_id FROM arr_compat_ids
   WHERE kind = {} AND scryer_id > {} ORDER BY scryer_id LIMIT {}";
+
+/// A stored run status, refused when it is none Scryer writes.
+fn run_status(stored: &str) -> AppResult<JobRunStatus> {
+    JobRunStatus::parse(stored)
+        .ok_or_else(|| AppError::Repository(format!("unknown workflow run status {stored:?}")))
+}
 
 #[cfg(test)]
 #[path = "arr_compat_store_tests.rs"]

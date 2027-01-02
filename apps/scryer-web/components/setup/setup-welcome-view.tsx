@@ -115,7 +115,7 @@ export function SetupWelcomeView({
         type="button"
         onClick={onSkip}
         disabled={skipping}
-        className="text-sm text-[var(--scry-muted)] underline-offset-4 transition hover:text-[var(--scry-ink2)] hover:underline disabled:opacity-60"
+        className="touch-target text-sm text-[var(--scry-muted)] underline-offset-4 transition hover:text-[var(--scry-ink2)] hover:underline disabled:opacity-60"
       >
         {skipping ? t("setup.skipping") : t("setup.skipSetup")}
       </button>

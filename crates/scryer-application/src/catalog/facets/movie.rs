@@ -12,34 +12,6 @@ impl FacetHandler for MovieFacetHandler {
         MediaFacet::Movie
     }
 
-    fn facet_id(&self) -> &str {
-        "movie"
-    }
-
-    fn download_category(&self) -> &str {
-        "movie"
-    }
-
-    fn library_path_key(&self) -> &str {
-        "movies.path"
-    }
-
-    fn root_folders_key(&self) -> &str {
-        "movies.root_folders"
-    }
-
-    fn default_library_path(&self) -> &str {
-        "/data/movies"
-    }
-
-    fn has_episodes(&self) -> bool {
-        false
-    }
-
-    fn search_category(&self) -> &str {
-        "movie"
-    }
-
     async fn hydrate_metadata(
         &self,
         gateway: &dyn MetadataGateway,

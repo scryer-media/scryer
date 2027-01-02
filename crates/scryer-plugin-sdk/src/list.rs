@@ -80,6 +80,14 @@ pub struct ListProviderCapabilities {
     /// fetch without one, which is how member-only providers stay member-only.
     #[serde(default)]
     pub requires_member_credential: bool,
+    /// The plugin keeps HTTP response bodies on the host during a fetch and reads
+    /// them in pieces through the `scryer:payload/held@1.0.0` import. Requests
+    /// and replies are unchanged.
+    ///
+    /// Requires the `scryer:lists/list-provider@1.1.0` world and an SDK of at
+    /// least 3.24.0 on both sides. Added in SDK 3.24.0.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub host_held_payload: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -456,6 +464,7 @@ mod tests {
                 account: true,
                 health: false,
                 requires_member_credential: false,
+                host_held_payload: false,
             },
             config_fields: Vec::new(),
             default_base_url: None,

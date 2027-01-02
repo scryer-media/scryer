@@ -3,11 +3,14 @@ import type {
   MediaRequestLeaseRecord,
   RequestDecisionOutcome,
   RequestDeclaredActions,
+  RequestFallback,
+  RequestHoldReason,
   RequestRuleSetDetail,
   RequestRuleSetDraft,
   RequestShaping,
   RequestVote,
 } from "@/lib/types/request-rule-sets";
+import type { MediaRequestRecord } from "@/lib/types/titles";
 import {
   MONITOR_TYPE_LABEL_KEYS,
   defaultMonitorTypesForFacet,
@@ -392,6 +395,14 @@ export function updateRequestRuleMetadataInput(
 
 // ── Labels and tones ─────────────────────────────────────────────────────
 
+/** A wire value's i18n key, or null for a value this build does not know. */
+function labelKeyOf<T extends string>(
+  keys: Record<T, string>,
+  value: string,
+): string | null {
+  return Object.hasOwn(keys, value) ? keys[value as T] : null;
+}
+
 const DECISION_OUTCOME_LABEL_KEYS: Record<RequestDecisionOutcome, string> = {
   AUTO_APPROVE: "requests.decisionOutcomeAutoApprove",
   MANUAL_REVIEW: "requests.decisionOutcomeManualReview",
@@ -399,7 +410,16 @@ const DECISION_OUTCOME_LABEL_KEYS: Record<RequestDecisionOutcome, string> = {
 };
 
 export function requestDecisionOutcomeLabelKey(outcome: string): string | null {
-  return DECISION_OUTCOME_LABEL_KEYS[outcome as RequestDecisionOutcome] ?? null;
+  return labelKeyOf(DECISION_OUTCOME_LABEL_KEYS, outcome);
+}
+
+/** An outcome in words; one this build does not know is shown as sent. */
+export function requestDecisionOutcomeText(
+  outcome: string,
+  t: (key: string) => string,
+): string {
+  const key = requestDecisionOutcomeLabelKey(outcome);
+  return key ? t(key) : outcome;
 }
 
 export function requestDecisionOutcomeBadgeTone(
@@ -428,7 +448,7 @@ export function requestVoteLabelKey(vote: string | null): string | null {
   if (!vote) {
     return "requests.voteNone";
   }
-  return VOTE_LABEL_KEYS[vote as RequestVote] ?? null;
+  return labelKeyOf(VOTE_LABEL_KEYS, vote);
 }
 
 export function requestVoteBadgeTone(
@@ -476,31 +496,65 @@ export function partitionRequestVotes<
   return { signal, rest };
 }
 
-/// Fallback reasons the arbitration records when no rule decided outright.
-/// Anything this build does not know renders as the raw code, which is more
-/// useful than hiding it.
-const FALLBACK_REASON_LABEL_KEYS: Record<string, string> = {
-  rule_manual: "requests.fallbackRuleManual",
-  held: "requests.fallbackHeld",
-  error: "requests.fallbackError",
-  no_rule_matched: "requests.fallbackNoRuleMatched",
-  library_permission: "requests.fallbackLibraryPermission",
-  shaping_conflict: "requests.fallbackShapingConflict",
-  shaping_invalid: "requests.fallbackShapingInvalid",
-  report_conflict: "requests.fallbackReportConflict",
+const FALLBACK_LABEL_KEYS: Record<RequestFallback, string> = {
+  RULE_MANUAL: "requests.fallbackRuleManual",
+  HELD: "requests.fallbackHeld",
+  ERROR: "requests.fallbackError",
+  NO_RULE_MATCHED: "requests.fallbackNoRuleMatched",
+  LIBRARY_PERMISSION: "requests.fallbackLibraryPermission",
+  SHAPING_CONFLICT: "requests.fallbackShapingConflict",
+  SHAPING_INVALID: "requests.fallbackShapingInvalid",
+  REPORT_CONFLICT: "requests.fallbackReportConflict",
 };
 
-export function requestFallbackReasonLabelKey(reason: string): string | null {
-  return FALLBACK_REASON_LABEL_KEYS[reason] ?? null;
+/// Why no rule decided, in words; a reason this build does not know is shown as
+/// sent. Null when the rules did decide.
+export function requestFallbackText(
+  {
+    fallback,
+    fallbackReason,
+  }: { fallback: RequestFallback | null; fallbackReason: string | null },
+  t: (key: string) => string,
+): string | null {
+  return fallback ? t(FALLBACK_LABEL_KEYS[fallback]) : fallbackReason;
 }
 
-/// Whether a fallback reason tells the requester something they can act on. A
-/// rule that held for missing metadata is worth saying out loud; "no rule
-/// matched" only means the request took the ordinary path.
-export function requestFallbackReasonIsInformative(
-  reason: string | null,
-): boolean {
-  return reason !== null && reason !== "no_rule_matched";
+const HOLD_REASON_LABEL_KEYS: Record<RequestHoldReason, string> = {
+  METADATA_UNAVAILABLE: "requests.heldReason.titleDetails",
+  NOT_YET_COLLECTED: "requests.heldReason.notCollected",
+  CATALOG_UNAVAILABLE: "requests.heldReason.libraryRecords",
+  REQUESTER_TITLES_UNAVAILABLE: "requests.heldReason.libraryRecords",
+  REQUEST_HISTORY_UNAVAILABLE: "requests.heldReason.libraryRecords",
+  LIFECYCLE_CLAIMS_UNAVAILABLE: "requests.heldReason.libraryRecords",
+  QUALITY_PROFILE_UNAVAILABLE: "requests.heldReason.libraryRecords",
+  WATCHLIST_NOT_SYNCED: "requests.heldReason.watchlist",
+  WATCHLIST_STALE: "requests.heldReason.watchlist",
+  LIST_STORE_UNREADABLE: "requests.heldReason.lists",
+  LIST_EXCLUSIONS_UNAVAILABLE: "requests.heldReason.lists",
+  STORAGE_ROOT_UNAVAILABLE: "requests.heldReason.storage",
+  STORAGE_NOT_SAMPLED: "requests.heldReason.storage",
+  STORAGE_SAMPLE_STALE: "requests.heldReason.storage",
+  STORAGE_CAPACITY_UNAVAILABLE: "requests.heldReason.storage",
+};
+
+/// A reason Scryer recorded itself, in words; null for a code a rule's author
+/// wrote, which has no translation and is shown as written.
+export function requestHoldReasonText(
+  { holdReason }: { holdReason: RequestHoldReason | null },
+  t: (key: string) => string,
+): string | null {
+  return holdReason ? t(HOLD_REASON_LABEL_KEYS[holdReason]) : null;
+}
+
+/// A decision's reasons as one line, each distinct text once.
+export function requestReasonsText(
+  reasons: readonly { code: string; holdReason: RequestHoldReason | null }[],
+  t: (key: string) => string,
+): string {
+  const texts = reasons.map(
+    (reason) => requestHoldReasonText(reason, t) ?? reason.code,
+  );
+  return [...new Set(texts)].join(", ");
 }
 
 const CLAIM_STATE_LABEL_KEYS: Record<LifecycleClaimState, string> = {
@@ -512,7 +566,7 @@ const CLAIM_STATE_LABEL_KEYS: Record<LifecycleClaimState, string> = {
 };
 
 export function titleClaimStateLabelKey(state: string): string | null {
-  return CLAIM_STATE_LABEL_KEYS[state as LifecycleClaimState] ?? null;
+  return labelKeyOf(CLAIM_STATE_LABEL_KEYS, state);
 }
 
 export function titleClaimStateBadgeTone(
@@ -544,17 +598,21 @@ export type RequestLeaseBadge =
   | { variant: "expired" }
   | { variant: "released" };
 
+/// Null for a request that was declined or cancelled without asking for a
+/// window: nothing is kept, so "forever" would say the opposite.
 export function requestLeaseBadge(request: {
+  status: MediaRequestRecord["status"];
   requestedLeaseDays?: number | null;
   approvedLeaseDays?: number | null;
   lease?: MediaRequestLeaseRecord | null;
-}): RequestLeaseBadge {
+}): RequestLeaseBadge | null {
   const lease = request.lease ?? null;
   if (!lease) {
     const days = request.requestedLeaseDays ?? null;
-    return days === null || days <= 0
-      ? { variant: "forever" }
-      : { variant: "requested", days };
+    if (days !== null && days > 0) return { variant: "requested", days };
+    return request.status === "REJECTED" || request.status === "CANCELED"
+      ? null
+      : { variant: "forever" };
   }
 
   const days = lease.approvedDays ?? lease.requestedDays ?? null;
@@ -694,4 +752,41 @@ export function approvalDisabledQualityProfileKeys(
   requestId: string,
 ): string[] | undefined {
   return choice?.requestId === requestId ? [...choice.keys] : undefined;
+}
+
+/// How the "Keep for" picker stands. Forever is a choice of its own: the API
+/// models it as an absent day count, never as a number.
+export type RequestLeaseChoice = "forever" | "custom" | `${number}`;
+export type RequestLeaseDraft = {
+  choice: RequestLeaseChoice;
+  customDays: number;
+};
+
+export const FOREVER_REQUEST_LEASE: RequestLeaseDraft = {
+  choice: "forever",
+  customDays: 30,
+};
+
+export function requestLeaseDraftFromDays(
+  days: number | null | undefined,
+): RequestLeaseDraft {
+  if (days == null) return FOREVER_REQUEST_LEASE;
+  return {
+    choice: (REQUEST_LEASE_DAY_CHOICES as readonly number[]).includes(days)
+      ? `${days}`
+      : "custom",
+    customDays: days,
+  };
+}
+
+/// Null means forever.
+export function requestLeaseDraftDays(draft: RequestLeaseDraft): number | null {
+  switch (draft.choice) {
+    case "forever":
+      return null;
+    case "custom":
+      return clampRequestLeaseDays(draft.customDays);
+    default:
+      return Number(draft.choice);
+  }
 }

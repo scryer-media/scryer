@@ -1,4 +1,4 @@
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod tests {
     /// A cancelled import clears the staged name it writes and the one
     /// imports wrote before, and never the destination itself.
@@ -161,6 +161,8 @@ mod tests {
 
     fn completed_download_with_parameters(parameters: Vec<(&str, &str)>) -> CompletedDownload {
         CompletedDownload { client_job_protocol: None,
+            output_share: None,
+            dest_dir_origin: scryer_domain::DestDirOrigin::Client,
             subtitle_paths: Vec::new(),
             client_type: "sabnzbd".to_string(),
             client_id: "client-1".to_string(),
@@ -528,6 +530,8 @@ mod tests {
         year: Option<i32>,
     ) -> scryer_domain::Title {
         scryer_domain::Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: id.to_string(),
             name: name.to_string(),
             library_id: scryer_domain::default_library_id_for_facet(&MediaFacet::Series),
@@ -1210,6 +1214,7 @@ mod tests {
             disc_copy_end: None,
             source_cleanup_failed: false,
             declared_extent: None,
+            source_fault: None,
         };
 
         assert_eq!(
@@ -1356,7 +1361,7 @@ mod tests {
         .expect("implausible replacement should be held");
 
         assert_eq!(
-            crate::post_download_gate::REPLACE_BLOCKED_RUNTIME_MISMATCH_CODE,
+            crate::post_download_gate::ImportGateReason::ReplaceBlockedRuntimeMismatch.code(),
             "replace_blocked_runtime_mismatch"
         );
 
@@ -1387,6 +1392,7 @@ mod tests {
             disc_copy_end: None,
             source_cleanup_failed: false,
             declared_extent: None,
+            source_fault: None,
         };
 
         assert_eq!(
@@ -1428,6 +1434,7 @@ mod tests {
             disc_copy_end: None,
             source_cleanup_failed: false,
             declared_extent: None,
+            source_fault: None,
         };
 
         for message in [
@@ -1512,6 +1519,46 @@ mod tests {
         assert_eq!(facts.container_format.as_deref(), Some("matroska"));
         assert_eq!(facts.video_codec.as_deref(), Some("h264"));
         assert!(facts.duration_seconds.is_some_and(|duration| duration > 0));
+    }
+
+    #[cfg(feature = "runtime-media-analysis")]
+    #[tokio::test]
+    async fn manual_import_probes_an_extensionless_video_on_a_network_share() {
+        let share = scryer_disk::test_support::TestShare::mount();
+        let mut bytes = include_bytes!("../../../test-fixtures/media/h264_aac.mkv").to_vec();
+        bytes.resize(16 * 1024 * 1024, 0);
+        share.put_file("downloads/opaque", &bytes);
+        let source = share.path("downloads/opaque");
+
+        let candidate = qualify_manual_import_video_candidate(&source, &source)
+            .await
+            .expect("qualify candidate")
+            .expect("extensionless video candidate");
+
+        let facts = candidate.video_facts.expect("video facts");
+        assert_eq!(facts.container_format.as_deref(), Some("matroska"));
+        assert_eq!(facts.video_codec.as_deref(), Some("h264"));
+        assert_eq!(facts.audio_codec.as_deref(), Some("aac"));
+        assert_eq!(
+            (facts.video_width, facts.video_height),
+            (Some(128), Some(72))
+        );
+    }
+
+    #[cfg(feature = "runtime-media-analysis")]
+    #[tokio::test]
+    async fn manual_import_says_a_disc_image_on_a_network_share_cannot_be_inspected() {
+        let share = scryer_disk::test_support::TestShare::mount();
+        share.put_file("downloads/Example Movie.iso", &[0; 64]);
+        let source = share.path("downloads/Example Movie.iso");
+
+        let error = qualify_manual_import_video_candidate(&source, &source)
+            .await
+            .expect_err("a disc image on a share is refused");
+        assert_eq!(
+            error.validation_reason(),
+            Some("NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED")
+        );
     }
 
     #[cfg(feature = "runtime-media-analysis")]
@@ -1796,6 +1843,8 @@ mod tests {
     /// A title with everything the canonical parse context is built from.
     fn parity_title(name: &str, facet: MediaFacet, year: Option<i32>) -> scryer_domain::Title {
         scryer_domain::Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "parity-title".to_string(),
             name: name.to_string(),
             library_id: scryer_domain::default_library_id_for_facet(&facet),
@@ -2014,7 +2063,7 @@ mod tests {
         );
     }
 }
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod pack_blocklist_ledger_tests {
     use super::{DownloadBlocklistLedger, ImportSkipReason};
     use std::path::Path;
@@ -2022,10 +2071,11 @@ mod pack_blocklist_ledger_tests {
     fn rejection(message: &str) -> crate::post_download_gate::ImportedFileRejection {
         crate::post_download_gate::ImportedFileRejection {
             message: message.to_string(),
-            recycle_reason: "truth_blocked",
+            recycle_reason: crate::post_download_gate::ImportGateReason::TruthBlocked.into(),
             skip_reason: Some(ImportSkipReason::PolicyMismatch),
             blocking_rule_codes: vec!["quality_contradicted:1080P->720P".to_string()],
             declared_extent: None,
+            source_fault: None,
         }
     }
 
@@ -2108,7 +2158,7 @@ mod pack_blocklist_ledger_tests {
     /// in an imported member still blocks it.
     #[test]
     fn losing_to_the_library_blocks_a_pack_only_when_nothing_imported() {
-        let not_an_upgrade = crate::error_reasons::blocklist::IMPORT_NOT_AN_UPGRADE;
+        let not_an_upgrade = crate::BlocklistReason::ImportNotAnUpgrade.code();
 
         let mut nothing_imported = DownloadBlocklistLedger::default();
         nothing_imported.record_lost_to_library(
@@ -2168,10 +2218,11 @@ mod pack_blocklist_ledger_tests {
     fn a_probe_gate_rule_veto_is_blocklisted() {
         let rule_veto = crate::post_download_gate::ImportedFileRejection {
             message: "operator rule refused the file".to_string(),
-            recycle_reason: "post_download_rule_blocked",
+            recycle_reason: crate::post_download_gate::ImportGateReason::PostDownloadRuleBlocked.into(),
             skip_reason: Some(scryer_domain::ImportSkipReason::PostDownloadRuleBlocked),
             blocking_rule_codes: vec!["no_eight_bit".to_string()],
             declared_extent: None,
+            source_fault: None,
         };
         assert_eq!(
             crate::import_decide::prepare_rejection_disposition_for_origin(
@@ -2183,10 +2234,11 @@ mod pack_blocklist_ledger_tests {
 
         let corrupt = crate::post_download_gate::ImportedFileRejection {
             message: "container could not be read".to_string(),
-            recycle_reason: "probe_failed",
+            recycle_reason: crate::post_download_gate::ImportGateReason::InvalidFile.into(),
             skip_reason: Some(scryer_domain::ImportSkipReason::PolicyMismatch),
             blocking_rule_codes: Vec::new(),
             declared_extent: None,
+            source_fault: None,
         };
         assert_eq!(
             crate::import_decide::prepare_rejection_disposition_for_origin(
@@ -2198,11 +2250,11 @@ mod pack_blocklist_ledger_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 #[path = "../app_usecase_import_tests.rs"]
 mod app_usecase_import_tests;
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod series_movie_naming_tests {
     use super::{
         match_series_movie_special_episode, series_movie_import_filename,
@@ -2429,7 +2481,7 @@ mod series_movie_naming_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod manual_import_layout_tests {
     use super::{manual_import_layout_index, manual_import_layout_match};
     use chrono::Utc;
@@ -2520,5 +2572,71 @@ mod manual_import_layout_tests {
         assert_eq!(matched(file(2, &[1, 2])).as_deref(), Some("ep-13"));
         assert_eq!(matched(file(2, &[2, 3])), None);
         assert_eq!(matched(file(2, &[2])).as_deref(), Some("ep-14"));
+    }
+}
+
+#[cfg(all(test, unit_test_group = "2"))]
+mod facet_question_tests {
+    use super::*;
+
+    const FACETS: [MediaFacet; 3] = [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime];
+
+    #[test]
+    fn only_a_movie_download_lists_a_video_named_a_sample() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let small = dir.path().join("Lantern Harbor.mkv");
+        std::fs::write(&small, b"small").expect("small video");
+        let named = dir.path().join("Lantern Harbor-sample.mkv");
+        std::fs::write(&named, b"small").expect("sample video");
+
+        assert_eq!(
+            FACETS.map(|facet| automatic_scan_sample_rule(&facet)(&small)),
+            [false, false, false]
+        );
+        assert_eq!(
+            FACETS.map(|facet| automatic_scan_sample_rule(&facet)(&named)),
+            [true, true, true]
+        );
+        assert_eq!(
+            FACETS.map(|facet| {
+                find_video_files(dir.path(), listing_leaves_out_samples(&facet))
+                    .expect("listed videos")
+                    .len()
+            }),
+            [2, 1, 1]
+        );
+    }
+
+    #[test]
+    fn a_stored_facet_label_is_read_in_any_case_and_with_spaces_around_it() {
+        for (label, facet) in [
+            (" Movie ", Some(MediaFacet::Movie)),
+            ("SERIES", Some(MediaFacet::Series)),
+            ("anime\n", Some(MediaFacet::Anime)),
+            ("", None),
+            ("  ", None),
+            ("tv", None),
+            ("movies", None),
+        ] {
+            assert_eq!(facet_from_tracked_label(Some(label)), facet, "{label:?}");
+        }
+        assert_eq!(facet_from_tracked_label(None), None);
+    }
+
+    #[test]
+    fn an_archive_hint_also_takes_the_usual_category_words() {
+        for (hint, facet) in [
+            ("movie", Some(MediaFacet::Movie)),
+            (" Movies ", Some(MediaFacet::Movie)),
+            ("series", Some(MediaFacet::Series)),
+            ("Show", Some(MediaFacet::Series)),
+            ("shows", Some(MediaFacet::Series)),
+            ("TV", Some(MediaFacet::Series)),
+            ("Anime", Some(MediaFacet::Anime)),
+            ("", None),
+            ("music", None),
+        ] {
+            assert_eq!(media_facet_from_archive_hint(hint), facet, "{hint:?}");
+        }
     }
 }

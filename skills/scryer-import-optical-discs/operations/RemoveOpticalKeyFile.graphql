@@ -1,0 +1,5 @@
+# Stop keeping one key file; every worker drops it. Needs the operator's
+# yes. Variables: {"id": "..."}
+mutation RemoveOpticalKeyFile($id: ID!) {
+  removeOpticalKeyFile(id: $id)
+}

@@ -19,7 +19,7 @@ use crate::{AppError, AppResult};
 
 fn not_found() -> AppError {
     AppError::not_found_reason(
-        crate::error_reasons::lists::SUBSCRIPTION_NOT_FOUND,
+        crate::lists::refusal::ListReason::SubscriptionNotFound,
         "list subscription not found",
     )
 }
@@ -59,7 +59,7 @@ pub fn ensure_account_owner(actor: &User, account: &UserListAccount) -> AppResul
         Ok(())
     } else {
         Err(AppError::not_found_reason(
-            crate::error_reasons::lists::ACCOUNT_NOT_FOUND,
+            crate::lists::refusal::ListReason::AccountNotFound,
             "list account not found",
         ))
     }
@@ -104,6 +104,6 @@ pub fn job_failure_label(subscription: &ListSubscription, failure: &ListFailure)
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "3"))]
 #[path = "privacy_tests.rs"]
 mod tests;

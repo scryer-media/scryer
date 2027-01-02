@@ -103,7 +103,7 @@ fn is_hex_digest(value: &str) -> bool {
     !trimmed.is_empty() && trimmed.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::{
         PersistedTitleDecodeOptions, PersistedTitleReadMode,
@@ -202,6 +202,8 @@ mod tests {
 
     fn sample_title() -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".to_string(),
             library_id: "library-1".to_string(),
             root_folder_id: scryer_domain::root_folder_id_for_path("/data/test"),

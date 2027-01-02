@@ -43,7 +43,9 @@ async fn synthetic_movie(app: &AppUseCase, user: &User) -> Title {
             name: "Synthetic Feature".into(),
             facet: MediaFacet::Movie,
             monitored: true,
-            tags: vec!["scryer:quality-profile:1080p".into()],
+            options: scryer_domain::TitleOptions::from_tag_bag(&[
+                "scryer:quality-profile:1080p".to_string()
+            ]),
             external_ids: vec![],
             ..Default::default()
         },
@@ -110,6 +112,8 @@ async fn listing_inputs_reach_the_rules_a_release_name_is_tested_with() {
                 .unwrap()
                 .clone(),
         ),
+        info_hash: None,
+        details_url: None,
     };
     let result = app
         .test_rule_set(&user, request)
@@ -272,6 +276,8 @@ async fn a_stored_file_scores_from_its_frozen_snapshot_exactly_as_its_bar() {
         indexer_languages: vec!["en".into()],
         extra,
         captured_at: grabbed_at,
+        info_hash: None,
+        tracker_torrent: None,
     };
     let file_id = seed_stored_file(&media_files, &title.id, Some(snapshot.to_json_string())).await;
 
@@ -314,12 +320,14 @@ async fn a_stored_file_scores_from_its_frozen_snapshot_exactly_as_its_bar() {
             exclusive_group: None,
             disabled_reason_code: None,
             disabled_reason: None,
-            applied_facets: vec![MediaFacet::Movie],
+            applied_facets: [MediaFacet::Movie].into_iter().collect(),
             created_at: now,
             updated_at: now,
             is_managed: false,
             managed_key: None,
             managed_tag_filter: None,
+            facet_scope: Default::default(),
+            unreadable: Default::default(),
         }],
         vec![],
         crate::rules::metrics::Purpose::Preview,
@@ -451,6 +459,86 @@ async fn a_newznab_publish_time_is_accepted_as_written() {
 }
 
 #[tokio::test]
+async fn an_info_hash_reaches_the_rules_or_is_refused_with_its_reason() {
+    const HASH: &str = "0123456789abcdef0123456789abcdef01234567";
+    let (app, user, _) = tester_app(at(2026, 3, 1));
+    let title = synthetic_movie(&app, &user).await;
+    let rules = format!(
+        r#"import rego.v1
+score_entry["listed_hash"] := 40 if {{ input.release.info_hash == "{HASH}" }}
+score_entry["no_hash"] := 1 if {{ input.release.info_hash == null }}
+"#
+    );
+    for (typed, code, echoed) in [
+        (Some(HASH.to_uppercase()), "listed_hash", Some(HASH)),
+        (None, "no_hash", None),
+    ] {
+        let mut request = release_request(&title.id);
+        request.draft = Some(draft(&rules));
+        request.listing.info_hash = typed;
+        let result = app.test_rule_set(&user, request).await.unwrap();
+        assert_eq!(draft_codes(&result), [code]);
+        assert_eq!(result.listing.unwrap().info_hash.as_deref(), echoed);
+    }
+
+    let mut request = release_request(&title.id);
+    request.listing.info_hash = Some("not a hash".into());
+    let error = app
+        .test_rule_set(&user, request)
+        .await
+        .expect_err("only a v1 info hash is a listing fact");
+    assert_matches!(
+        error,
+        AppError::ValidationRefused { reason, .. }
+            if reason == crate::rules::refusal::RuleRefusal::TestInfoHashInvalid.code()
+    );
+}
+
+#[tokio::test]
+async fn a_details_link_reaches_the_rules_as_its_torrent_or_is_refused() {
+    const PAGE: &str = "https://animebytes.tv/torrents.php?id=77&torrentid=123456";
+    let (app, user, _) = tester_app(at(2026, 3, 1));
+    let title = synthetic_movie(&app, &user).await;
+    let rules = r#"import rego.v1
+score_entry["listed_torrent"] := 40 if {
+    input.release.tracker == "animebytes"
+    input.release.tracker_torrent_id == "123456"
+}
+score_entry["no_torrent"] := 1 if {
+    input.release.tracker == null
+    input.release.tracker_torrent_id == null
+}
+"#;
+    let listed = scryer_rules::TrackerTorrent {
+        tracker: scryer_rules::TorrentTracker::AnimeBytes,
+        id: 123456,
+    };
+    for (typed, code, echoed) in [
+        (Some(PAGE.to_string()), "listed_torrent", Some(listed)),
+        (None, "no_torrent", None),
+    ] {
+        let mut request = release_request(&title.id);
+        request.draft = Some(draft(rules));
+        request.listing.details_url = typed;
+        let result = app.test_rule_set(&user, request).await.unwrap();
+        assert_eq!(draft_codes(&result), [code]);
+        assert_eq!(result.listing.unwrap().tracker_torrent, echoed);
+    }
+
+    let mut request = release_request(&title.id);
+    request.listing.details_url = Some("https://example.com/torrent/123456".into());
+    let error = app
+        .test_rule_set(&user, request)
+        .await
+        .expect_err("only a known tracker's torrent page is a listing fact");
+    assert_matches!(
+        error,
+        AppError::ValidationRefused { reason, .. }
+            if reason == crate::rules::refusal::RuleRefusal::TestDetailsUrlUnsupported.code()
+    );
+}
+
+#[tokio::test]
 async fn negative_votes_are_rejected() {
     let (app, user, _) = tester_app(at(2026, 3, 1));
     let title = synthetic_movie(&app, &user).await;
@@ -506,7 +594,9 @@ async fn synthetic_series_disc(
                 name: "Synthetic Serial".into(),
                 facet: MediaFacet::Series,
                 monitored: true,
-                tags: vec!["scryer:quality-profile:1080p".into()],
+                options: scryer_domain::TitleOptions::from_tag_bag(&[
+                    "scryer:quality-profile:1080p".to_string(),
+                ]),
                 ..Default::default()
             },
         )
@@ -690,7 +780,9 @@ async fn a_stored_file_bound_to_no_episode_scores_the_whole_file() {
                 name: "Synthetic Unbound Serial".into(),
                 facet: MediaFacet::Series,
                 monitored: true,
-                tags: vec!["scryer:quality-profile:1080p".into()],
+                options: scryer_domain::TitleOptions::from_tag_bag(&[
+                    "scryer:quality-profile:1080p".to_string(),
+                ]),
                 ..Default::default()
             },
         )

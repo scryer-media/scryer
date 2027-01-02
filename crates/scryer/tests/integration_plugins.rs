@@ -539,6 +539,121 @@ async fn uninstall_builtin_rejected() {
     );
 }
 
+#[tokio::test]
+async fn uninstalling_a_catalog_build_of_a_builtin_keeps_its_indexers() {
+    let ctx = TestContext::new().await;
+    ctx.app.seed_builtin_plugins().await.unwrap();
+    let bundled = ctx
+        .customization
+        .get_plugin_installation("newznab")
+        .await
+        .unwrap()
+        .unwrap();
+    let mut override_build = bundled.clone();
+    override_build.version = "3.99.0".to_string();
+    override_build.source_kind = scryer_domain::PluginSourceKind::Downloaded;
+    override_build.is_builtin = false;
+    override_build.source_url = Some("https://example.com/newznab.wasm.zst".to_string());
+    ctx.customization
+        .update_plugin_installation(&override_build, Some(b"synthetic catalog build"))
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO indexers (id, name, provider_type, base_url, api_key_encrypted,
+            rate_limit_seconds, rate_limit_burst, is_enabled, last_health_status, config_json,
+            enable_interactive_search, enable_auto_search, max_queries_per_minute,
+            max_requests_per_month, max_grabs_per_month, max_requests_per_day,
+            max_grabs_per_day, created_at, updated_at)
+         VALUES ('kept', 'Synthetic', 'newznab', 'https://indexer.test',
+            'retained-test-credential', 7, 3, 1, 'degraded', '{\"api_path\":\"/api\"}', 0, 1, 11,
+            1000, 50, 100, 10, '2025-12-01T00:00:00Z', '2025-12-02T00:00:00Z')",
+    )
+    .execute(ctx.db.pool())
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO indexer_system_backoffs
+            (indexer_id, disabled_until, escalation_level, created_at, updated_at)
+         VALUES ('kept', '2026-01-03T00:00:00Z', 2, '2025-12-03T00:00:00Z',
+            '2025-12-03T00:00:00Z')",
+    )
+    .execute(ctx.db.pool())
+    .await
+    .unwrap();
+
+    ctx.app.uninstall_plugin(&admin(), "newznab").await.unwrap();
+
+    let reverted = ctx
+        .customization
+        .get_plugin_installation("newznab")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(reverted.id, bundled.id);
+    assert_eq!(reverted.version, bundled.version);
+    assert_eq!(
+        reverted.source_kind,
+        scryer_domain::PluginSourceKind::Bundled
+    );
+    assert!(reverted.is_builtin);
+    assert!(reverted.is_enabled);
+    let kept: String = sqlx::query_scalar(
+        "SELECT i.name || '|' || i.api_key_encrypted || '|' || i.rate_limit_seconds || '|' ||
+                i.rate_limit_burst || '|' || i.max_requests_per_day || '|' ||
+                i.max_grabs_per_month || '|' || i.config_json || '|' || b.escalation_level
+           FROM indexers i JOIN indexer_system_backoffs b ON b.indexer_id = i.id
+          WHERE i.id = 'kept'",
+    )
+    .fetch_one(ctx.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(
+        kept,
+        r#"Synthetic|retained-test-credential|7|3|100|50|{"api_path":"/api"}|2"#
+    );
+    assert!(available_provider_types(&ctx.app, "indexer").contains(&"newznab".to_string()));
+}
+
+// ── upgrade_plugin ───────────────────────────────────────────────────────────
+
+#[tokio::test]
+async fn upgrading_a_native_engine_is_refused_and_keeps_it_as_the_provider() {
+    let ctx = TestContext::new().await;
+    ctx.app.seed_builtin_plugins().await.unwrap();
+
+    for plugin_id in ["newznab", "torznab"] {
+        let before = ctx
+            .customization
+            .get_plugin_installation(plugin_id)
+            .await
+            .unwrap()
+            .unwrap();
+
+        let err = ctx
+            .app
+            .begin_upgrade_plugin(&admin(), plugin_id)
+            .await
+            .map(|_| ())
+            .unwrap_err();
+
+        assert_eq!(
+            scryer_application::PluginUpdateRefusalReason::of(&err),
+            Some(scryer_application::PluginUpdateRefusalReason::BuiltIntoHost),
+            "{plugin_id}: {err:?}"
+        );
+        let after = ctx
+            .customization
+            .get_plugin_installation(plugin_id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(after.version, before.version);
+        assert_eq!(after.source_kind, scryer_domain::PluginSourceKind::Bundled);
+        assert!(after.is_builtin);
+        assert!(available_provider_types(&ctx.app, "indexer").contains(&plugin_id.to_string()));
+    }
+}
+
 // ── available_provider_types ─────────────────────────────────────────────────
 
 #[tokio::test]

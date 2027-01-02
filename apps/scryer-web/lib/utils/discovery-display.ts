@@ -1,3 +1,5 @@
+import type { DiscoveryTopReason } from "@/lib/types/discovery";
+
 const SOURCE_ID_PATTERN = /^[a-z][a-z0-9_+-]*:[a-z0-9_+-]+:/i;
 const NUMERIC_ID_PATTERN = /^\d+$/;
 
@@ -40,4 +42,35 @@ export function discoveryItemDisplayTitle(item: DiscoveryDisplayItem) {
     return alternateTitle;
   }
   return displayTitle || sortTitle || alternateTitle || item.targetKey;
+}
+
+/** The one table from a discovery item's top reason to its i18n key. */
+export const DISCOVERY_TOP_REASON_KEYS: Readonly<
+  Record<DiscoveryTopReason, string>
+> = {
+  DIRECT_RELATION: "discovery.topReason.directRelation",
+  AUDIENCE_OVERLAP: "discovery.topReason.audienceOverlap",
+  SAME_COLLECTION: "discovery.topReason.sameCollection",
+  SHARED_COLLECTION_OR_CREATORS:
+    "discovery.topReason.sharedCollectionOrCreators",
+  SIMILAR_TASTE: "discovery.topReason.similarTaste",
+  SHARED_GENRES_AND_TAGS: "discovery.topReason.sharedGenresAndTags",
+  SIMILAR_STORY: "discovery.topReason.similarStory",
+  POPULAR: "discovery.topReason.popular",
+  CHARTING: "discovery.topReason.charting",
+  NEW_RELEASE: "discovery.topReason.newRelease",
+  CURATED: "discovery.topReason.curated",
+};
+
+/**
+ * The i18n key for a top reason, or null when there is none or the server
+ * sent a reason this client does not know.
+ */
+export function discoveryTopReasonKey(
+  reason: string | null | undefined,
+): string | null {
+  if (!reason || !Object.hasOwn(DISCOVERY_TOP_REASON_KEYS, reason)) {
+    return null;
+  }
+  return DISCOVERY_TOP_REASON_KEYS[reason as DiscoveryTopReason];
 }

@@ -14,37 +14,35 @@ use crate::arr_custom_format::{
 };
 use crate::rule_import::{
     FetchedArrRules, MAX_ITEMS, PlannedRuleImportItem, PlannedRuleImportTranslation,
-    RuleImportFact, RuleImportItemState, RuleImportPlanContext, RuleImportSaveContext,
-    RuleImportSaveOutcome, StagedRuleImportRuleSet, refusal,
+    RuleImportFact, RuleImportFactDetails, RuleImportFactSeverity, RuleImportItemState,
+    RuleImportPlanContext, RuleImportProfileScore, RuleImportSaveContext, RuleImportSaveOutcome,
+    StagedRuleImportRuleSet, refusal,
 };
 use crate::{AppError, AppResult, NewRuleSet};
 use scryer_domain::MediaFacet;
-use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 
 pub mod reasons {
-    /// A custom format uses a specification Scryer cannot translate, so no
-    /// rule was saved; the item's facts carry the translator's diagnostics.
-    pub const FORMAT_UNTRANSLATABLE: &str = "RULE_IMPORT_FORMAT_UNTRANSLATABLE";
-    /// A custom format could not be read at all, so no rule was saved.
-    pub const FORMAT_UNREADABLE: &str = "RULE_IMPORT_FORMAT_UNREADABLE";
-    /// Quality profiles score the format differently and at least one cannot
-    /// be matched to a single Scryer quality profile of the same name, because
-    /// none exists or the source repeats the name with another score; the
-    /// rule scores 0 until reviewed.
-    pub const PROFILE_SCORES_UNMATCHED: &str = "RULE_IMPORT_PROFILE_SCORES_UNMATCHED";
-    /// Quality profiles score the format differently; the rule scores by
-    /// Scryer quality profile name.
-    pub const PROFILE_SCORES_APPLIED: &str = "RULE_IMPORT_PROFILE_SCORES_APPLIED";
-    /// Every quality profile scores the format 0, so the rule scores 0.
-    pub const FORMAT_UNSCORED: &str = "RULE_IMPORT_FORMAT_UNSCORED";
-    pub const ALL: &[&str] = &[
-        FORMAT_UNTRANSLATABLE,
-        FORMAT_UNREADABLE,
-        PROFILE_SCORES_UNMATCHED,
-        PROFILE_SCORES_APPLIED,
-        FORMAT_UNSCORED,
-    ];
+    crate::reason_codes! {
+        /// What a Sonarr or Radarr custom format could not carry over.
+        pub enum ArrRuleImportReason {
+            /// A custom format uses a specification Scryer cannot translate, so no
+            /// rule was saved; the item's facts carry the translator's diagnostics.
+            FormatUntranslatable => "RULE_IMPORT_FORMAT_UNTRANSLATABLE",
+            /// A custom format could not be read at all, so no rule was saved.
+            FormatUnreadable => "RULE_IMPORT_FORMAT_UNREADABLE",
+            /// Quality profiles score the format differently and at least one cannot
+            /// be matched to a single Scryer quality profile of the same name, because
+            /// none exists or the source repeats the name with another score; the
+            /// rule scores 0 until reviewed.
+            ProfileScoresUnmatched => "RULE_IMPORT_PROFILE_SCORES_UNMATCHED",
+            /// Quality profiles score the format differently; the rule scores by
+            /// Scryer quality profile name.
+            ProfileScoresApplied => "RULE_IMPORT_PROFILE_SCORES_APPLIED",
+            /// Every quality profile scores the format 0, so the rule scores 0.
+            FormatUnscored => "RULE_IMPORT_FORMAT_UNSCORED",
+        }
+    }
 }
 
 /// Longest source version kept in a rule's description.
@@ -56,7 +54,7 @@ pub enum PlannedArrScoringRule {
     Save(ArrScoringRuleDraft),
     /// Nothing is saved for the format.
     Failed {
-        reason: &'static str,
+        reason: reasons::ArrRuleImportReason,
         facts: Vec<RuleImportFact>,
     },
 }
@@ -72,7 +70,7 @@ pub struct ArrScoringRuleDraft {
     pub claimed_names: Vec<String>,
     /// `Saved` or `SavedNeedsReview`.
     pub state: RuleImportItemState,
-    pub reason: Option<&'static str>,
+    pub reason: Option<reasons::ArrRuleImportReason>,
     pub facts: Vec<RuleImportFact>,
 }
 
@@ -104,24 +102,26 @@ fn clean_text(value: &str) -> String {
 
 fn diagnostic_fact(diagnostic: ArrDiagnostic) -> RuleImportFact {
     let severity = match diagnostic.severity {
-        ArrDiagnosticSeverity::Error => "ERROR",
-        ArrDiagnosticSeverity::Warning => "WARNING",
-        ArrDiagnosticSeverity::Info => "INFO",
+        ArrDiagnosticSeverity::Error => RuleImportFactSeverity::Error,
+        ArrDiagnosticSeverity::Warning => RuleImportFactSeverity::Warning,
+        ArrDiagnosticSeverity::Info => RuleImportFactSeverity::Info,
     };
-    RuleImportFact::new(diagnostic.code, diagnostic.message).with_details(json!({
-        "severity": severity,
-        "location": diagnostic.location,
-        "specificationIndex": diagnostic.specification_index,
-    }))
+    RuleImportFact::new(diagnostic.code, diagnostic.message).with_details(RuleImportFactDetails {
+        severity: Some(severity),
+        location: Some(diagnostic.location),
+        specification_index: Some(diagnostic.specification_index),
+        ..RuleImportFactDetails::default()
+    })
 }
 
-fn scores_details(scores: &[(String, i32)]) -> Value {
-    Value::Array(
-        scores
-            .iter()
-            .map(|(profile, score)| json!({ "profile": profile, "score": score }))
-            .collect(),
-    )
+fn scores_details(scores: &[(String, i32)]) -> Vec<RuleImportProfileScore> {
+    scores
+        .iter()
+        .map(|(profile, score)| RuleImportProfileScore {
+            profile: profile.clone(),
+            score: *score,
+        })
+        .collect()
 }
 
 /// How the instance's profiles score one format. `scores` carry the source's
@@ -200,7 +200,7 @@ pub fn plan_arr_rule_import(
 ) -> AppResult<Vec<PlannedRuleImportItem>> {
     if fetched.custom_formats.len() > MAX_ITEMS {
         return Err(AppError::validation_refused(
-            refusal::TOO_MANY_ITEMS,
+            refusal::RuleImportRefusal::TooManyItems,
             "the source holds more objects than one import accepts",
         ));
     }
@@ -269,16 +269,12 @@ pub fn plan_arr_rule_import(
 
     let mut planned = Vec::with_capacity(fetched.custom_formats.len());
     for (index, raw) in fetched.custom_formats.iter().enumerate() {
-        let format_id = raw.get("id").and_then(Value::as_i64);
+        let format_id = raw.id();
         let key = match format_id {
             Some(id) => format!("customformat:{id}"),
             None => format!("customformat:#{index}"),
         };
-        let raw_name = raw
-            .get("name")
-            .and_then(Value::as_str)
-            .map(clean_text)
-            .filter(|name| !name.is_empty());
+        let raw_name = raw.name().map(clean_text).filter(|name| !name.is_empty());
         let by_profile = format_id.and_then(|id| listed.get(&id)).unwrap_or(&empty);
         let mut out_of_range = false;
         let by_profile: HashMap<usize, i32> = by_profile
@@ -298,9 +294,9 @@ pub fn plan_arr_rule_import(
                 source_name,
                 translation: PlannedRuleImportTranslation::ArrScoringRule(
                     PlannedArrScoringRule::Failed {
-                        reason: reasons::FORMAT_UNTRANSLATABLE,
+                        reason: reasons::ArrRuleImportReason::FormatUntranslatable,
                         facts: vec![RuleImportFact::new(
-                            diagnostic_codes::SCORE_INVALID,
+                            diagnostic_codes::ArrDiagnosticCode::ScoreInvalid,
                             "a quality profile scores this format outside the signed 32-bit range",
                         )],
                     },
@@ -315,7 +311,7 @@ pub fn plan_arr_rule_import(
                 RuleImportItemState::Saved,
                 None,
                 vec![RuleImportFact::new(
-                    reasons::FORMAT_UNSCORED,
+                    reasons::ArrRuleImportReason::FormatUnscored,
                     "every quality profile scores this format 0",
                 )],
             ),
@@ -337,10 +333,13 @@ pub fn plan_arr_rule_import(
                 None,
                 vec![
                     RuleImportFact::new(
-                        reasons::PROFILE_SCORES_APPLIED,
+                        reasons::ArrRuleImportReason::ProfileScoresApplied,
                         "the score follows the Scryer quality profile of the same name",
                     )
-                    .with_details(json!({ "scores": scores_details(scores) })),
+                    .with_details(RuleImportFactDetails {
+                        scores: Some(scores_details(scores)),
+                        ..RuleImportFactDetails::default()
+                    }),
                 ],
             ),
             Scoring::Unmatched {
@@ -351,17 +350,18 @@ pub fn plan_arr_rule_import(
             } => (
                 ArrFormatScoring::ReviewTable(table.clone()),
                 RuleImportItemState::SavedNeedsReview,
-                Some(reasons::PROFILE_SCORES_UNMATCHED),
+                Some(reasons::ArrRuleImportReason::ProfileScoresUnmatched),
                 vec![
                     RuleImportFact::new(
-                        reasons::PROFILE_SCORES_UNMATCHED,
+                        reasons::ArrRuleImportReason::ProfileScoresUnmatched,
                         "some quality profiles cannot be matched to one Scryer quality profile with the same name",
                     )
-                    .with_details(json!({
-                        "unmatchedProfiles": unmatched,
-                        "duplicateProfiles": duplicates,
-                        "scores": scores_details(scores),
-                    })),
+                    .with_details(RuleImportFactDetails {
+                        unmatched_profiles: Some(unmatched.clone()),
+                        duplicate_profiles: Some(duplicates.clone()),
+                        scores: Some(scores_details(scores)),
+                        ..RuleImportFactDetails::default()
+                    }),
                 ],
             ),
         };
@@ -395,9 +395,9 @@ pub fn plan_arr_rule_import(
             }
             (status, _) => PlannedArrScoringRule::Failed {
                 reason: if status.is_none() {
-                    reasons::FORMAT_UNREADABLE
+                    reasons::ArrRuleImportReason::FormatUnreadable
                 } else {
-                    reasons::FORMAT_UNTRANSLATABLE
+                    reasons::ArrRuleImportReason::FormatUntranslatable
                 },
                 facts: translated
                     .diagnostics
@@ -429,7 +429,7 @@ pub(crate) fn stage_arr_scoring_rule(
             state: RuleImportItemState::Failed,
             saved_name: None,
             rule_set_id: None,
-            reason: Some(reason),
+            reason: Some(reason.into()),
             facts,
         },
         PlannedArrScoringRule::Save(draft) => {
@@ -442,7 +442,7 @@ pub(crate) fn stage_arr_scoring_rule(
                     state: RuleImportItemState::SkippedExists,
                     saved_name: Some(taken.clone()),
                     rule_set_id: None,
-                    reason: Some(refusal::ALREADY_EXISTS),
+                    reason: Some(refusal::RuleImportRefusal::AlreadyExists.into()),
                     facts: draft.facts,
                 };
             }
@@ -466,13 +466,13 @@ pub(crate) fn stage_arr_scoring_rule(
                 state: RuleImportItemState::Pending,
                 saved_name: Some(draft.name),
                 rule_set_id: None,
-                reason: draft.reason,
+                reason: draft.reason.map(Into::into),
                 facts: draft.facts,
             }
         }
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 #[path = "rule_import_arr_tests.rs"]
 mod tests;

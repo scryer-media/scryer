@@ -2,6 +2,7 @@ import { userFacingGraphQlErrorMessage } from "../../../lib/graphql/error-messag
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   SettingsRecycleBinSection,
   type RecycledItem,
@@ -225,8 +226,11 @@ export function SettingsRecycleBinContainer() {
     };
   }, [canManageItems, canManageLibraryItems, client, setGlobalStatus, t]);
 
+  const settingsLoaded = settings !== null;
   const fetchItems = useCallback(async () => {
-    if (settingsLoading || !settings?.enabled || !canManageItems) {
+    // A bin that is switched off still holds what it was given, so its items
+    // are listed whether it is on or not.
+    if (settingsLoading || !settingsLoaded || !canManageItems) {
       setItems([]);
       setTotalCount(0);
       setItemsLoading(false);
@@ -264,7 +268,7 @@ export function SettingsRecycleBinContainer() {
     client,
     selectedLibraryIds,
     setGlobalStatus,
-    settings?.enabled,
+    settingsLoaded,
     settingsLoading,
     t,
   ]);
@@ -291,11 +295,7 @@ export function SettingsRecycleBinContainer() {
       const { relocation: savedRelocation, ...savedSettings } = saved;
       setSettings(savedSettings);
       setRelocation(savedRelocation ?? null);
-      if (!saved.enabled) {
-        setItems([]);
-        setTotalCount(0);
-        setSelectedItemIds(new Set());
-      } else if (savedRelocation && savedRelocation.movedCount > 0) {
+      if (savedRelocation && savedRelocation.movedCount > 0) {
         setItemsRefreshRevision((current) => current + 1);
       }
       setGlobalStatus(
@@ -600,7 +600,9 @@ export function SettingsRecycleBinContainer() {
           pendingAction?.type === "restore"
             ? pendingAction.conflictPolicy === "REPLACE_EXISTING"
               ? t("settings.recycleBinReplaceExistingAndRestore")
-              : t("settings.recycleBinKeepBothAndRestore")
+              : pendingAction.occupiedCount > 0
+                ? t("settings.recycleBinKeepBothAndRestore")
+                : t("settings.recycleBinRestore")
             : pendingAction?.type === "empty"
               ? t("settings.recycleBinEmptyAll")
               : t("settings.recycleBinDelete")
@@ -640,15 +642,14 @@ export function SettingsRecycleBinContainer() {
                 { count: pendingAction.badFileCount },
               )}
             </p>
-            <label className="flex cursor-pointer items-start gap-2">
-              <input
+            <label className="flex cursor-pointer items-start gap-2 pointer-coarse:py-2.5">
+              <Checkbox
                 id="settings-recycle-bin-clear-bad-files"
-                type="checkbox"
                 checked={pendingAction.clearBadFiles}
-                onChange={(event) =>
+                onCheckedChange={(checked) =>
                   setPendingAction({
                     ...pendingAction,
-                    clearBadFiles: event.target.checked,
+                    clearBadFiles: checked === true,
                   })
                 }
               />
@@ -680,27 +681,30 @@ export function SettingsRecycleBinContainer() {
                 </span>
               </span>
             </label>
-            <label className="flex cursor-pointer items-start gap-2">
-              <input
-                id="settings-recycle-bin-conflict-replace-existing"
-                type="radio"
-                name="settings-recycle-bin-conflict-policy"
-                checked={pendingAction.conflictPolicy === "REPLACE_EXISTING"}
-                onChange={() =>
-                  setPendingAction({
-                    ...pendingAction,
-                    conflictPolicy: "REPLACE_EXISTING",
-                  })
-                }
-              />
-              <span>
-                <strong>{t("settings.recycleBinReplaceExisting")}</strong>
-                <br />
-                <span className="text-xs text-muted-foreground">
-                  {t("settings.recycleBinReplaceExistingDescription")}
+            {/* The replaced file goes to the bin, so the bin must be on. */}
+            {settings.enabled ? (
+              <label className="flex cursor-pointer items-start gap-2">
+                <input
+                  id="settings-recycle-bin-conflict-replace-existing"
+                  type="radio"
+                  name="settings-recycle-bin-conflict-policy"
+                  checked={pendingAction.conflictPolicy === "REPLACE_EXISTING"}
+                  onChange={() =>
+                    setPendingAction({
+                      ...pendingAction,
+                      conflictPolicy: "REPLACE_EXISTING",
+                    })
+                  }
+                />
+                <span>
+                  <strong>{t("settings.recycleBinReplaceExisting")}</strong>
+                  <br />
+                  <span className="text-xs text-muted-foreground">
+                    {t("settings.recycleBinReplaceExistingDescription")}
+                  </span>
                 </span>
-              </span>
-            </label>
+              </label>
+            ) : null}
           </div>
         ) : null}
       </ConfirmDialog>

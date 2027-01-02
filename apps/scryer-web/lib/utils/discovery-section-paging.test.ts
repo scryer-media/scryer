@@ -306,3 +306,41 @@ test("cards without a target key are never folded together", () => {
   assert.equal(state.items.length, 3);
   assert.equal(state.offset, 4);
 });
+
+test("titles dismissed from the grid do not make the next page skip any", () => {
+  const key = discoverySectionQueryKey(QUERY);
+  let state = startDiscoverySectionPaging<Card>(key);
+  state = appendDiscoverySectionPage(state, {
+    queryKey: key,
+    offset: 0,
+    items: cards(0, 4),
+    totalCount: 7,
+    generationIds: GEN,
+  });
+  // Titles 1 and 2 were dismissed, so the server now counts from title 4 at 2.
+  const next = nextDiscoverySectionPage(state, 2, 2);
+  assert.deepEqual(next, { offset: 2, limit: 2 });
+  state = appendDiscoverySectionPage(state, {
+    queryKey: key,
+    offset: 2,
+    items: cards(4, 6),
+    totalCount: 5,
+    generationIds: GEN,
+    dismissed: 2,
+  });
+  assert.equal(state.exhausted, false);
+  assert.deepEqual(nextDiscoverySectionPage(state, 2, 2), {
+    offset: 4,
+    limit: 2,
+  });
+  state = appendDiscoverySectionPage(state, {
+    queryKey: key,
+    offset: 4,
+    items: cards(6, 7),
+    totalCount: 5,
+    generationIds: GEN,
+    dismissed: 2,
+  });
+  assert.equal(state.exhausted, true);
+  assert.deepEqual(state.items, cards(0, 7));
+});

@@ -18,6 +18,7 @@ XTASK_PREFIXES = (
     "xtask-release/",
     "xtask-migrations/",
     "xtask-support/",
+    "xtask-trust-root/",
     "xtask-trash-guides/",
 )
 XTASK_SHARED_INPUTS = {

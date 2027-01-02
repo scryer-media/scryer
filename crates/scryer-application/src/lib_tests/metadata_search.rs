@@ -1,7 +1,9 @@
+use super::discovery_sync::hidden_facets::{ViewerSettings, allow_adult_content};
 use super::*;
 
 fn search_item(name: &str) -> RichMetadataSearchItem {
     RichMetadataSearchItem {
+        is_adult: false,
         tvdb_id: "4242".to_string(),
         smg_id: None,
         primary_source: None,
@@ -28,6 +30,10 @@ struct RecordingSearchMetadataGateway {
     title_search_limits: Mutex<Vec<i32>>,
     tvdb_search_limits: Mutex<Vec<i32>>,
     combined_search_limits: Mutex<Vec<i32>>,
+    /// The adult choice of every title search, in order.
+    adult_choices: Mutex<Vec<AdultTitles>>,
+    /// Every search also answers with an adult title, whatever it asked for.
+    answers_with_adult: bool,
     combined_search_empty: bool,
     combined_search_error: Option<String>,
     /// A gateway failure for `searchTitles`, if the test wants one.
@@ -35,6 +41,16 @@ struct RecordingSearchMetadataGateway {
 }
 
 impl RecordingSearchMetadataGateway {
+    fn with_adult(&self, mut items: Vec<RichMetadataSearchItem>) -> Vec<RichMetadataSearchItem> {
+        if self.answers_with_adult {
+            items.push(RichMetadataSearchItem {
+                is_adult: true,
+                ..search_item("Synthetic Adult Title")
+            });
+        }
+        items
+    }
+
     async fn title_search_limits(&self) -> Vec<i32> {
         self.title_search_limits.lock().await.clone()
     }
@@ -94,8 +110,10 @@ impl MetadataGateway for RecordingSearchMetadataGateway {
         _query: &str,
         limit: i32,
         _language: &str,
+        adult_titles: AdultTitles,
     ) -> AppResult<MultiMetadataSearchResult> {
         self.combined_search_limits.lock().await.push(limit);
+        self.adult_choices.lock().await.push(adult_titles);
         if let Some(message) = &self.combined_search_error {
             return Err(AppError::Repository(message.clone()));
         }
@@ -111,9 +129,9 @@ impl MetadataGateway for RecordingSearchMetadataGateway {
             }
         } else {
             MultiMetadataSearchResult {
-                movies: vec![movie],
-                series: vec![search_item("Combined Series")],
-                anime: vec![search_item("Combined Anime")],
+                movies: self.with_adult(vec![movie]),
+                series: self.with_adult(vec![search_item("Combined Series")]),
+                anime: self.with_adult(vec![search_item("Combined Anime")]),
             }
         })
     }
@@ -125,11 +143,13 @@ impl MetadataGateway for RecordingSearchMetadataGateway {
         limit: i32,
         _language: &str,
         _year: Option<i32>,
+        adult_titles: AdultTitles,
     ) -> AppResult<Vec<RichMetadataSearchItem>> {
         self.title_search_limits.lock().await.push(limit);
+        self.adult_choices.lock().await.push(adult_titles);
         match self.title_search_error.as_deref() {
             Some(message) => Err(AppError::Repository(message.to_string())),
-            None => Ok(vec![search_item("Title Surface Movie")]),
+            None => Ok(self.with_adult(vec![search_item("Title Surface Movie")])),
         }
     }
 
@@ -256,25 +276,94 @@ async fn movie_search_passes_every_publicly_accepted_limit_to_the_gateway() {
     assert_eq!(gateway.title_search_limits().await, vec![1, 25, 26, 100]);
 }
 
+/// Both searches a user makes ask for adult titles, and pass one on, only when
+/// that user is shown them. A user with no saved settings is not, and nobody is
+/// while the instance does not allow adult content.
+#[tokio::test]
+async fn a_users_searches_hold_adult_titles_only_when_the_user_is_shown_them() {
+    let gateway = Arc::new(RecordingSearchMetadataGateway {
+        answers_with_adult: true,
+        ..Default::default()
+    });
+    let (app, admin, _titles) = bootstrap_with_metadata_gateway_and_titles(gateway.clone());
+    // What the gateway was asked, and whether each answer holds an adult title.
+    let search_both = async |app: &AppUseCase, actor: &User| {
+        let one = app
+            .search_metadata(actor, "fixture", "series", 10, "eng", None)
+            .await
+            .expect("search");
+        let multi = app
+            .search_metadata_multi(actor, "fixture", 10, "eng")
+            .await
+            .expect("multi-search");
+        let shown = [&one, &multi.movies, &multi.series, &multi.anime]
+            .map(|items| items.iter().any(|item| item.is_adult));
+        (
+            std::mem::take(&mut *gateway.adult_choices.lock().await),
+            shown,
+        )
+    };
+    let left_out = (
+        vec![AdultTitles::LeaveOut, AdultTitles::LeaveOut],
+        [false; 4],
+    );
+
+    allow_adult_content(&app, true).await;
+    assert_eq!(
+        search_both(&app, &admin).await,
+        left_out,
+        "adult titles are left out by default"
+    );
+
+    let app = app.with_test_overrides(|builder| {
+        builder.with_user_ui_settings_store(Arc::new(ViewerSettings {
+            hidden_facets: Vec::new(),
+            hide_watched: false,
+            adult_shown_to: vec!["fixture-adult-viewer".to_string()],
+        }))
+    });
+    let mut viewer = admin.clone();
+    viewer.id = "fixture-adult-viewer".to_string();
+    assert_eq!(
+        search_both(&app, &viewer).await,
+        (vec![AdultTitles::Include, AdultTitles::Include], [true; 4])
+    );
+    assert_eq!(
+        search_both(&app, &admin).await,
+        left_out,
+        "another user's choice does not count"
+    );
+
+    allow_adult_content(&app, false).await;
+    assert_eq!(
+        search_both(&app, &viewer).await,
+        left_out,
+        "a user's choice has no effect until the instance allows it"
+    );
+}
+
 fn denied_library_access(error: &AppError) -> bool {
     matches!(
         error,
         AppError::UnauthorizedReason { reason, .. }
-            if *reason == crate::error_reasons::services::LIBRARY_ACCESS_DENIED
+            if *reason == crate::ServiceReason::LibraryAccessDenied.code()
     )
 }
 
-/// A request-only actor reaches metadata search and the series lookup the
-/// request dialog uses; an actor with no library grant is still refused, with
+/// A request-only actor reaches metadata search and the film and series lookups; an actor with no library grant is still refused, with
 /// the same reason code as before.
 #[tokio::test]
-async fn request_only_actor_can_search_metadata_and_look_up_series() {
+async fn request_only_actor_can_search_metadata_and_look_up_titles() {
     let gateway = Arc::new(RecordingSearchMetadataGateway::default());
     let (app, _admin, _titles) = bootstrap_with_metadata_gateway_and_titles(gateway.clone());
     let movie_library = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
     let series_ref = SeriesTitleRef {
         tvdb_id: Some(4242),
         ..SeriesTitleRef::default()
+    };
+    let movie_ref = MovieTitleRef {
+        tvdb_id: Some(4343),
+        ..MovieTitleRef::default()
     };
 
     for permission in [
@@ -291,8 +380,17 @@ async fn request_only_actor_can_search_metadata_and_look_up_series() {
         app.search_metadata_multi(&actor, "fixture", 10, "eng")
             .await
             .unwrap_or_else(|error| panic!("{permission:?} should multi-search: {error:?}"));
-        // The fixture gateway knows no series; the point is that the gate
+        // The fixture gateway knows no titles; the point is that the gate
         // lets the call through to it.
+        if let Err(error) = app
+            .get_metadata_movie_by_ref(&actor, &movie_ref, "eng")
+            .await
+        {
+            assert!(
+                !denied_library_access(&error),
+                "{permission:?} should pass the film lookup gate: {error:?}"
+            );
+        }
         if let Err(error) = app
             .get_metadata_series_by_ref(&actor, &series_ref, "eng", false)
             .await
@@ -317,6 +415,11 @@ async fn request_only_actor_can_search_metadata_and_look_up_series() {
         assert!(denied_library_access(&error), "{error:?}");
         let error = app
             .search_metadata_multi(&actor, "fixture", 10, "eng")
+            .await
+            .expect_err("no search grant should be refused");
+        assert!(denied_library_access(&error), "{error:?}");
+        let error = app
+            .get_metadata_movie_by_ref(&actor, &movie_ref, "eng")
             .await
             .expect_err("no search grant should be refused");
         assert!(denied_library_access(&error), "{error:?}");

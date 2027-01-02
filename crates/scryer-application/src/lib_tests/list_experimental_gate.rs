@@ -31,7 +31,7 @@ pub(super) async fn set_experimental_features(harness: &MediaRequestTestHarness,
         .unwrap();
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn public_list_sync_is_available_without_experimental_features() {
     let harness = bootstrap_media_request_app();
     for enabled in [false, true, false] {
@@ -64,7 +64,7 @@ async fn list_sync_starts(harness: &MediaRequestTestHarness) -> usize {
         .count()
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn sync_now_clears_the_stored_fingerprint_so_the_list_is_read_in_full() {
     let harness = bootstrap_media_request_app();
     let mut followed = crate::lists::test_support::subscription("public-list-one");
@@ -144,7 +144,7 @@ fn sync_runs_of(harness: &MediaRequestTestHarness, subscription_id: &str) -> usi
         .count()
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn following_a_list_starts_its_first_sync_at_once() {
     let harness = bootstrap_with_fixture_lists();
     let mut runs = harness.app.runtime.jobs.job_run_tracker.subscribe();
@@ -162,7 +162,7 @@ async fn following_a_list_starts_its_first_sync_at_once() {
     assert_eq!(sync_runs_of(&harness, &followed.id), 1, "synced once");
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_list_followed_while_a_sync_is_running_is_synced_when_that_sync_ends() {
     let harness = bootstrap_with_fixture_lists();
     let app = &harness.app;
@@ -228,7 +228,7 @@ async fn a_list_followed_while_a_sync_is_running_is_synced_when_that_sync_ends()
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn list_reads_and_writes_work_with_experimental_features_off() {
     let provider = crate::lists::test_support::ScriptedLists::new();
     provider.serve("public-list-one", &[]);
@@ -292,7 +292,7 @@ async fn list_reads_and_writes_work_with_experimental_features_off() {
     assert!(harness.lists.exclusions.lock().unwrap().is_empty());
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn list_data_on_titles_and_requests_is_visible_without_experimental_features() {
     let harness = bootstrap_media_request_app();
     *harness.lists.subscriptions.lock().unwrap() =
@@ -377,7 +377,7 @@ fn movie_library_viewer() -> User {
     viewer
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_reader_sees_list_titles_only_in_libraries_they_may_view() {
     use crate::lists::test_support::{membership, route, subscription};
     use scryer_domain::ListMembershipState;
@@ -497,7 +497,7 @@ fn fixture_exclusion(
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn removing_an_exclusion_clears_the_fingerprints_it_could_apply_to() {
     use crate::lists::test_support::subscription;
     use scryer_domain::ListExclusionScope;
@@ -561,7 +561,7 @@ async fn removing_an_exclusion_clears_the_fingerprints_it_could_apply_to() {
     assert_eq!(list_sync_starts(&harness).await, 0, "no sync is started");
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn adding_an_exclusion_clears_the_fingerprints_it_could_apply_to() {
     use crate::lists::public::NewListExclusionInput;
     use crate::lists::test_support::{subscription, tmdb};
@@ -624,7 +624,7 @@ async fn adding_an_exclusion_clears_the_fingerprints_it_could_apply_to() {
     assert_eq!(list_sync_starts(&harness).await, 0, "no sync is started");
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_list_manager_can_read_quality_profiles_for_list_routes() {
     let harness = bootstrap_media_request_app();
 

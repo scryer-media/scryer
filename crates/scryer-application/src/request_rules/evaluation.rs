@@ -25,8 +25,9 @@ use serde::Serialize;
 
 use crate::helpers::{HashDomain, blake3_identity_hex};
 use crate::media_requests::snapshot::MediaRequestMetadataSnapshot;
+use crate::request_rules::RequestHoldReason;
 use crate::request_rules::arbitration::{
-    ArbitratedShaping, Arbitration, FALLBACK_ERROR, ScopedError, ScopedVote, arbitrate,
+    ArbitratedShaping, Arbitration, RequestFallback, ScopedError, ScopedVote, arbitrate,
 };
 use crate::request_rules::facts::{RequestDraft, build_request_input};
 use crate::{AppResult, AppUseCase};
@@ -67,7 +68,30 @@ impl RequestEvaluationPurpose {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RequestDecisionReason {
     pub code: String,
+    pub origin: RequestReasonOrigin,
     pub rule_name: String,
+}
+
+/// Who a reason comes from. Both kinds travel as one list of codes, and an
+/// author may write any text, one of Scryer's own codes included.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RequestReasonOrigin {
+    /// The rule's author wrote the code.
+    Rule,
+    /// Scryer held the rule. `None` for a code this build does not know, which
+    /// a stored decision may carry.
+    Hold(Option<RequestHoldReason>),
+}
+
+impl RequestReasonOrigin {
+    /// `held` is the vote's own flag; the code alone does not tell.
+    pub fn of(code: &str, held: bool) -> Self {
+        if held {
+            Self::Hold(RequestHoldReason::parse(code))
+        } else {
+            Self::Rule
+        }
+    }
 }
 
 /// The answer, plus everything the caller needs to act on it and everything the
@@ -138,7 +162,7 @@ impl RequestEvaluation {
             decision_id: None,
             policy_outcome: RequestDecisionOutcome::ManualReview,
             effective_outcome: RequestDecisionOutcome::ManualReview,
-            fallback_reason: Some(FALLBACK_ERROR.to_string()),
+            fallback_reason: Some(RequestFallback::Error.as_str().to_string()),
             deciding_rule_set_ids: Vec::new(),
             tags: Vec::new(),
             emitted_tags: Vec::new(),
@@ -200,6 +224,19 @@ const fn vote_name(vote: RequestVote) -> &'static str {
         RequestVote::Manual => "manual",
         RequestVote::Abstain => "abstain",
     }
+}
+
+/// The hash a rule trace records of the input its rules saw. An input that
+/// cannot be encoded is an error, never the hash of an empty input.
+#[expect(clippy::disallowed_methods, reason = "hashed")]
+pub(crate) fn request_rule_input_hash(
+    input: &scryer_rules::request::RequestInput,
+) -> Result<String, crate::helpers::IdentityEncodeError> {
+    // serde_json on purpose: hashed.
+    Ok(blake3_identity_hex(
+        HashDomain::RequestRuleInput,
+        serde_json::to_string(input)?,
+    ))
 }
 
 pub(crate) fn recorded_votes(votes: &[ScopedVote], errors: &[ScopedError]) -> Vec<RecordedVote> {
@@ -282,7 +319,9 @@ impl AppUseCase {
                 decision_id: None,
                 policy_outcome: arbitration.policy_outcome,
                 effective_outcome: arbitration.policy_outcome,
-                fallback_reason: arbitration.fallback_reason.map(str::to_string),
+                fallback_reason: arbitration
+                    .fallback_reason
+                    .map(|reason| reason.as_str().to_string()),
                 deciding_rule_set_ids: arbitration.deciding_rule_set_ids.clone(),
                 tags: Vec::new(),
                 emitted_tags: Vec::new(),
@@ -326,10 +365,17 @@ impl AppUseCase {
         // The hash exists for the trace alone, so an evaluation that keeps no
         // trace does not serialize the input to compute it.
         let input_hash = if purpose.trace_request_id().is_some() {
-            blake3_identity_hex(
-                HashDomain::RequestRuleInput,
-                serde_json::to_string(&input).unwrap_or_default(),
-            )
+            match request_rule_input_hash(&input) {
+                Ok(hash) => hash,
+                Err(error) => {
+                    tracing::warn!(
+                        library_id = library.id.as_str(),
+                        error = %error,
+                        "could not encode request rule input; holding the request"
+                    );
+                    return Ok(self.record_error_fallback(&purpose, metadata_partial).await);
+                }
+            }
         } else {
             String::new()
         };
@@ -405,7 +451,9 @@ impl AppUseCase {
             .resolve_request_shaping(draft, &library.id, &cache.scopes, &mut arbitration)
             .await;
         let mut effective_outcome = arbitration.policy_outcome;
-        let mut fallback_reason = arbitration.fallback_reason.map(str::to_string);
+        let mut fallback_reason = arbitration
+            .fallback_reason
+            .map(|reason| reason.as_str().to_string());
         // Tags land only through an approval, automatic or by a person later,
         // so a denial needs no registry read: its tags stay in the trace.
         let applicable_tags = if arbitration.policy_outcome == RequestDecisionOutcome::Deny {
@@ -424,7 +472,7 @@ impl AppUseCase {
                     if arbitration.policy_outcome == RequestDecisionOutcome::AutoApprove {
                         tracing::warn!(%error, "request rule tag registry unavailable; holding request");
                         effective_outcome = RequestDecisionOutcome::ManualReview;
-                        fallback_reason = Some(FALLBACK_ERROR.to_string());
+                        fallback_reason = Some(RequestFallback::Error.as_str().to_string());
                     } else {
                         tracing::warn!(%error, "request rule tag registry unavailable; the request waits without its tags");
                     }
@@ -738,7 +786,7 @@ impl AppUseCase {
             effective_outcome: evaluation.effective_outcome,
             policy_outcome: evaluation.policy_outcome,
             fallback_reason: evaluation.fallback_reason.clone(),
-            votes_json: serde_json::to_string(&recorded_votes(votes, errors))
+            votes_json: scryer_codec::json::to_string(&recorded_votes(votes, errors))
                 .unwrap_or_else(|_| "[]".to_string()),
             // The trace keeps everything the rules asked for, including labels
             // the registry does not define: it is the audit record, and an
@@ -746,7 +794,7 @@ impl AppUseCase {
             // look. What actually lands is `evaluation.tags`.
             tags: evaluation.emitted_tags.clone(),
             shaping_json: (!evaluation.shaping.is_empty())
-                .then(|| serde_json::to_string(&evaluation.shaping).ok())
+                .then(|| scryer_codec::json::to_string(&evaluation.shaping).ok())
                 .flatten(),
             input_hash: input_hash.to_string(),
             input_schema_version: i64::from(REQUEST_INPUT_SCHEMA_VERSION),
@@ -808,7 +856,7 @@ pub(crate) fn shaped_monitor_type(draft: &RequestDraft, monitor: &str) -> Option
 /// approval must keep the movie it selected. Season numbers the title does
 /// not have are kept; monitoring simply never matches them.
 pub(crate) fn shaped_monitor_seasons(draft: &RequestDraft, seasons: &[i64]) -> Option<Vec<i32>> {
-    if matches!(draft.facet, scryer_domain::MediaFacet::Movie)
+    if !crate::facet_definition(&draft.facet).has_episodes
         || (draft.origin.subscription_id().is_some()
             && draft.identity_fingerprint.starts_with("list-movie:"))
     {
@@ -831,6 +879,7 @@ fn reason_views(arbitration: &Arbitration) -> Vec<RequestDecisionReason> {
         .iter()
         .map(|reason| RequestDecisionReason {
             code: reason.code.clone(),
+            origin: RequestReasonOrigin::of(&reason.code, reason.held),
             rule_name: reason.rule_set_name.clone(),
         })
         .collect()

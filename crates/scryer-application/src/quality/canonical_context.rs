@@ -649,7 +649,8 @@ impl AppUseCase {
         // A file under another quality profile is never this one's incumbent.
         let counts_as_incumbent = |file: &crate::TitleMediaFile| {
             file.profile_slot == context.profile_slot
-                && (intent == SubjectIntent::Grab || file.scan_status != "review_required")
+                && (intent == SubjectIntent::Grab
+                    || file.scan_status != crate::MediaFileScanStatus::ReviewRequired)
         };
 
         match scope {
@@ -1347,7 +1348,7 @@ impl AppUseCase {
         let release_title = intent.request.release_title.as_deref()
             .or(intent.request.source_title.as_deref())
             .ok_or_else(|| crate::AppError::validation_refused(
-                scryer_domain::download_reason::CLIENT_ITEM_MISSING,
+                crate::error_reasons::downloads::DownloadItemReason::ClientItemMissing,
                 "A recent download is missing and this candidate has no comparable release title"))?;
         let facts = score_parked_release_title(
             title,
@@ -1382,6 +1383,7 @@ impl AppUseCase {
             cutoff_score: upgrade.profile.criteria.cutoff_score,
             manual_override: false,
             applies_to_queue: true,
+            archival_tier_index: upgrade.profile.criteria.archival_tier_index(),
         };
         if crate::acquisition_release_search::cutoff_refusal(
             candidate,
@@ -1403,7 +1405,7 @@ impl AppUseCase {
                 .is_some()
         {
             return Err(crate::AppError::validation_refused(
-                scryer_domain::download_reason::CLIENT_ITEM_MISSING,
+                crate::error_reasons::downloads::DownloadItemReason::ClientItemMissing,
                 "A recent download is missing from its client; automatic replacement is deferred",
             ));
         }
@@ -1601,7 +1603,7 @@ pub(crate) fn grabbed_release_record(
         return None;
     }
     let raw = state.grabbed_release.as_deref()?;
-    let value: serde_json::Value = serde_json::from_str(raw).ok()?;
+    let value: serde_json::Value = scryer_codec::json::from_str(raw).ok()?;
     let title = value
         .get("title")
         .and_then(serde_json::Value::as_str)
@@ -1640,7 +1642,7 @@ pub(crate) fn recent_missing_grab_record(
     let Some(raw) = state.grabbed_release.as_deref() else {
         return Ok(None);
     };
-    let value: serde_json::Value = serde_json::from_str(raw)
+    let value: serde_json::Value = scryer_codec::json::from_str(raw)
         .map_err(|error| crate::AppError::Repository(error.to_string()))?;
     if value.get("missing_download_id").is_none() {
         return Ok(None);
@@ -1663,7 +1665,7 @@ pub(crate) fn recent_missing_grab_record(
     Ok((now < record.grabbed_at + chrono::Duration::hours(12)).then_some(record))
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod grabbed_release_claim_tests {
     use super::*;
     use crate::{AcquisitionScopeState, AcquisitionScopeStatus, SubmissionScope};
@@ -1848,7 +1850,7 @@ mod grabbed_release_claim_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod reused_rule_batch_tests {
     use super::*;
     use std::sync::Arc;
@@ -1912,6 +1914,8 @@ score_entry["seen_subtotal"] := 1 if {
 
     fn title() -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-quill".to_string(),
             name: "Quill Harbor".to_string(),
             facet: scryer_domain::MediaFacet::Movie,
@@ -1994,7 +1998,7 @@ score_entry["seen_subtotal"] := 1 if {
             file_path: format!("/data/Movies/Quill Harbor (2024)/file-{index}.mkv"),
             size_bytes: size,
             role: crate::MediaFileRole::Primary,
-            scan_status: "imported".into(),
+            scan_status: crate::MediaFileScanStatus::Imported,
             created_at: "2026-01-01T00:00:00Z".into(),
             scene_name: Some(release.to_string()),
             quality_label: parsed.quality.clone(),

@@ -1,10 +1,15 @@
 pub(crate) mod disc_import;
 pub(crate) mod film_link;
 pub(crate) mod job_run;
+mod reported_sources;
 mod sidecars;
 
-use crate::disk::{Disk, EntryKind, PathReading, Removal, Remove, reason};
+pub(crate) use sidecars::language_suffix as subtitle_language_suffix;
+
+use crate::disk::{Disk, EntryKind, PathFaultCause, PathReading, Removal, Remove, reason};
+use crate::download_output_share::{HeldShareOutcome, ShareCleanupRefusal};
 use crate::helpers::parse_usable_release_title;
+use crate::import::source_fault::more_pressing_fault;
 use crate::import::srrdb::{crc32_iso_hdlc_of_file, srrdb_lookup_applies};
 #[cfg(test)]
 use crate::import_title_resolution::normalize_imdb_id;
@@ -28,9 +33,9 @@ use crate::{
 };
 use chrono::{DateTime, Utc};
 use scryer_domain::{
-    Collection, CollectionType, CompletedDownload, DomainEventPayload, DownloadQueueItem, Id,
-    ImportCompletedEventData, ImportDecision, ImportErrorCode, ImportRecord, ImportResult,
-    ImportSkipReason, ImportStatus, ImportType, MediaFacet, PostedFileName, Title,
+    Collection, CollectionType, CompletedDownload, DestDirOrigin, DomainEventPayload,
+    DownloadQueueItem, Id, ImportCompletedEventData, ImportDecision, ImportErrorCode, ImportRecord,
+    ImportResult, ImportSkipReason, ImportStatus, ImportType, MediaFacet, PostedFileName, Title,
     TrackedDownloadState, User,
 };
 // Only a standalone library suffix makes an import candidate, the same list
@@ -68,7 +73,9 @@ use std::time::{Duration, Instant};
 const IMPORT_TRANSFER_PROGRESS_MIN_INTERVAL: Duration = Duration::from_secs(1);
 const IMPORT_TRANSFER_PROGRESS_MIN_BYTES: u64 = 64 * 1024 * 1024;
 const IMPORT_TRANSFER_HEARTBEAT_INTERVAL: Duration = Duration::from_secs(30);
-const IMPORT_STALE_RECOVERY_SECONDS: i64 = 45 * 60;
+/// How long a running import may go without writing anything before it counts
+/// as cut off. A transfer writes its progress far more often.
+pub const IMPORT_STALE_RECOVERY_SECONDS: i64 = 45 * 60;
 
 fn should_persist_import_transfer_progress(
     progress: &crate::ImportFileTransferProgress,
@@ -174,6 +181,17 @@ pub(crate) async fn import_file_with_record_progress(
     expected_source: Option<&scryer_domain::ImportSourceSnapshot>,
     completed: Option<&scryer_domain::CompletedDownload>,
 ) -> AppResult<CoordinatedImportFileResult> {
+    // Read before anything is placed: where a hard link is not possible, a
+    // source nothing needs afterwards is placed itself instead of copied.
+    let source_after_import = match mode {
+        scryer_domain::ImportMode::Move => crate::ImportSourceAfterImport::Disposable,
+        scryer_domain::ImportMode::HardlinkOrCopy => {
+            crate::seeding_gate::source_after_download_import(app, library_id, facet, completed)
+                .await
+        }
+    };
+    let archive_workspace_source =
+        crate::archive_extractor::is_archive_workspace_output(source, dest);
     let destination_permit = app
         .runtime
         .imports
@@ -287,9 +305,8 @@ pub(crate) async fn import_file_with_record_progress(
         completed.map_or_default(|item| item.client_type.as_str()),
     )
     .with_active_import_stream(active_stream.clone())
-    .with_archive_workspace_source(crate::archive_extractor::is_archive_workspace_output(
-        source, dest,
-    ));
+    .with_archive_workspace_source(archive_workspace_source)
+    .with_source_after_import(source_after_import);
     // FR-045: the depth is resolved *at import time*, not at process start, so
     // a preference change takes effect on the next import rather than the next
     // restart.
@@ -354,8 +371,10 @@ pub(crate) async fn import_file_with_record_progress(
         .execution_coordinator
         .acquire_finalization()
         .await;
+    let undo = PlacedFileUndo::for_import(&result, archive_workspace_source);
     Ok(CoordinatedImportFileResult {
         result,
+        undo,
         ownership: ownership.clone(),
         _finalization_permit: finalization_permit,
         destination_permit: Arc::new(destination_permit),
@@ -393,7 +412,7 @@ pub(crate) async fn record_library_file_for_download(
                     dest.display(),
                     source.display()
                 ),
-                reason: crate::error_reasons::import::DESTINATION_IS_SOURCE,
+                reason: crate::ImportReason::DestinationIsSource.code(),
                 facts: Vec::new(),
             })
         }
@@ -435,7 +454,7 @@ pub(crate) async fn record_library_files_unsettled(
                     file.library().display(),
                     file.source().display()
                 ),
-                reason: crate::error_reasons::import::DESTINATION_ALIAS_UNKNOWN,
+                reason: crate::ImportReason::DestinationAliasUnknown.code(),
             })
         }
     }
@@ -548,7 +567,7 @@ fn library_file_sameness_blocking(
             library_path.display(),
             source.display()
         ),
-        reason: crate::error_reasons::import::DESTINATION_ALIAS_UNKNOWN,
+        reason: crate::ImportReason::DestinationAliasUnknown.code(),
     };
     // The download's file waits at `at` for an operator; nothing was removed.
     let kept_aside = |at: &Path, why: String| AppError::ManualReconciliationRefused {
@@ -558,7 +577,7 @@ fn library_file_sameness_blocking(
             at.display(),
             library_path.display()
         ),
-        reason: crate::error_reasons::import::DESTINATION_ALIAS_UNKNOWN,
+        reason: crate::ImportReason::DestinationAliasUnknown.code(),
         facts: vec![crate::RefusalFact {
             key: crate::error_reasons::import::KEPT_PATH_FACT,
             value: crate::RefusalFactValue::Text(at.display().to_string()),
@@ -656,7 +675,7 @@ impl AppUseCase {
     ) -> AppResult<tokio::sync::watch::Receiver<crate::ActiveImportStreamSync>> {
         if self.privileged_library_ids(actor, None).await?.is_empty() {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::import::DO_NOT_ACCESS_ANY_LIBRARIES,
+                crate::ImportReason::DoNotAccessAnyLibraries,
                 "You do not have access to any libraries".to_string(),
             ));
         }
@@ -676,7 +695,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::import::ACTIVE_IMPORT_STREAM_NOT_FOUND,
+                    crate::ImportReason::ActiveImportStreamNotFound,
                     format!("active import stream {stream_id}"),
                 )
             })?;
@@ -693,7 +712,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::import::UNAVAILABLE,
+                    crate::ImportReason::Unavailable,
                     "The import is no longer cancellable".to_string(),
                 )
             })?;
@@ -701,8 +720,77 @@ impl AppUseCase {
     }
 }
 
+/// What an import that fails after placing its file does with that file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum PlacedFileUndo {
+    /// The import still has its source, or made it itself, so the placed file
+    /// is removed.
+    Remove,
+    /// The placed file is the source itself, renamed: it is the only copy, so
+    /// it goes back to the path it came from.
+    PutBack(PathBuf),
+    /// The placed file is the source itself and where it came from is not
+    /// known, so it stays where it is.
+    Leave,
+}
+
+impl PlacedFileUndo {
+    fn for_import(
+        result: &scryer_domain::ImportFileResult,
+        archive_workspace_source: bool,
+    ) -> Self {
+        match result.source_disposition {
+            // Extraction output is Scryer's own scratch; the archive is still
+            // there to extract again.
+            scryer_domain::ImportSourceDisposition::RenamedIntoPlace
+                if !archive_workspace_source =>
+            {
+                Self::PutBack(result.source_path.clone())
+            }
+            scryer_domain::ImportSourceDisposition::RenamedIntoPlace
+            | scryer_domain::ImportSourceDisposition::Retained
+            | scryer_domain::ImportSourceDisposition::IsLibraryFile => Self::Remove,
+        }
+    }
+
+    /// Undoes the placement of the file now at `placed`. A file that is the
+    /// only copy is never removed: when it cannot go back to its own path,
+    /// which it never takes from another file, it stays at `placed`.
+    pub(crate) async fn undo(&self, placed: &Path) {
+        match self {
+            Self::Remove => {
+                if let Err(error) = crate::fs_safety::remove_file_safely_if_exists(placed).await {
+                    tracing::error!(
+                        error = %error,
+                        path = %placed.display(),
+                        "failed to remove the placed file of an import that did not finish"
+                    );
+                }
+            }
+            Self::PutBack(source) => {
+                match Disk::process().move_exclusive(placed, source.clone()).await {
+                    Ok(_) => {}
+                    // Already undone, or moved on by a later step that keeps it.
+                    Err(error) if error.reason() == crate::disk::reason::DISK_PATH_MISSING => {}
+                    Err(error) => tracing::error!(
+                        error = %error,
+                        path = %placed.display(),
+                        source = %source.display(),
+                        "an import that did not finish could not put its file back where it came from; the file was left in place"
+                    ),
+                }
+            }
+            Self::Leave => tracing::warn!(
+                path = %placed.display(),
+                "the placed file of an import that did not finish is the only copy and was left in place"
+            ),
+        }
+    }
+}
+
 pub(crate) struct CoordinatedImportFileResult {
     result: scryer_domain::ImportFileResult,
+    undo: PlacedFileUndo,
     ownership: ImportDestinationOwnership,
     _finalization_permit: tokio::sync::OwnedSemaphorePermit,
     destination_permit: ImportDestinationPermit,
@@ -717,6 +805,23 @@ pub(crate) struct CoordinatedMediaFilePersistence {
 }
 
 impl CoordinatedImportFileResult {
+    /// How this import's placed file is undone when a later step fails.
+    pub(crate) fn undo(&self) -> &PlacedFileUndo {
+        &self.undo
+    }
+
+    /// Whether the file placed is the source itself, so an import that does
+    /// not finish has nothing left at its source to fall back on.
+    pub(crate) fn placed_the_source(&self) -> bool {
+        match &self.undo {
+            PlacedFileUndo::Remove => false,
+            PlacedFileUndo::PutBack(_) | PlacedFileUndo::Leave => true,
+        }
+    }
+
+    /// Records the placed file in the catalog. When that fails and the file is
+    /// the source itself, it is put back at its source first, so the import
+    /// can run again.
     pub(crate) async fn insert_or_reuse_media_file(
         &self,
         app: &AppUseCase,
@@ -734,7 +839,16 @@ impl CoordinatedImportFileResult {
             .library
             .media_files
             .claim_import_destination(&input, &associations, hashes.as_ref())
-            .await?;
+            .await;
+        let claimed = match claimed {
+            Ok(claimed) => claimed,
+            Err(error) => {
+                if self.placed_the_source() {
+                    self.undo.undo(&self.result.dest_path).await;
+                }
+                return Err(error);
+            }
+        };
         if hashes.is_some() {
             tracing::debug!(
                 media_file_id = %claimed.media_file_id,
@@ -756,8 +870,10 @@ impl CoordinatedImportFileResult {
     /// bytes. The claim writes the size, the signature and the hashes
     /// together, so a row never pairs a hash with another file's signature.
     ///
-    /// Only a proven copy has hashes: a hardlink or same-filesystem rename
-    /// moved no bytes and leaves the columns for the backfill job to fill.
+    /// Only a proven copy that read the whole file has hashes: a hardlink, a
+    /// same-filesystem rename and a copy the file server made at quick depth
+    /// read no bytes to hash, and leave the columns for the backfill job to
+    /// fill.
     /// A destination with no mark keeps no signature, so its hash is read
     /// again before the disk owner answers with it.
     fn with_landed_facts(
@@ -785,14 +901,18 @@ impl CoordinatedImportFileResult {
             .and_then(crate::file_source_signature::file_source_signature_from_modified);
         input.source_signature_scheme = signature.as_ref().map(|s| s.scheme.clone());
         input.source_signature_value = signature.map(|s| s.value);
-        let hashes = verification.permits_source_removal().then(|| {
-            crate::location::model::PersistedContentHashes::from_verified(
-                &verification.hashes,
-                &verification.depth,
-                mark.as_ref(),
-                Utc::now(),
-            )
-        });
+        let hashes = verification
+            .hashes
+            .as_ref()
+            .filter(|_| verification.permits_source_removal())
+            .map(|hashes| {
+                crate::location::model::PersistedContentHashes::from_verified(
+                    hashes,
+                    &verification.depth,
+                    mark.as_ref(),
+                    Utc::now(),
+                )
+            });
         (input, hashes)
     }
 
@@ -817,7 +937,8 @@ pub(crate) async fn completed_import_download_dir(
     record: &ImportRecord,
 ) -> Option<PathBuf> {
     let payload =
-        serde_json::from_str::<StoredCompletedImportRequestPayload>(&record.payload_json).ok()?;
+        scryer_codec::json::from_str::<StoredCompletedImportRequestPayload>(&record.payload_json)
+            .ok()?;
     let mut completed = match payload {
         StoredCompletedImportRequestPayload::Current(payload) => payload.completed,
         StoredCompletedImportRequestPayload::Legacy(completed) => completed,

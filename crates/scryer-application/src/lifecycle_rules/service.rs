@@ -148,11 +148,11 @@ pub struct LifecycleRuleSetDetail {
     /// Set when the current revision cannot be acted on, with the reason
     /// code. Such a rule declares no action, is never evaluated, never runs
     /// and cannot be enabled; replacing its source is how it recovers.
-    pub load_refusal: Option<&'static str>,
+    pub load_refusal: Option<crate::LifecycleReason>,
     /// Set when the rule still evaluates and previews but its actions must not
     /// run, with the reason code: an armed rule that deletes with no most
     /// titles per run. Re-saving the maximum or disarming the rule clears it.
-    pub action_refusal: Option<&'static str>,
+    pub action_refusal: Option<crate::LifecycleReason>,
 }
 
 impl LifecycleRuleSetDetail {
@@ -163,7 +163,7 @@ impl LifecycleRuleSetDetail {
 
     /// The reason this rule cannot be used as it stands, for the operator:
     /// a load refusal first, then a refusal that only stops its actions.
-    pub fn refusal(&self) -> Option<&'static str> {
+    pub fn refusal(&self) -> Option<crate::LifecycleReason> {
         self.load_refusal.or(self.action_refusal)
     }
 }
@@ -174,11 +174,11 @@ impl LifecycleRuleSetDetail {
 pub(crate) fn action_refusal_for(
     rule_set: &LifecycleRuleSet,
     declared: &LifecycleDeclaredActions,
-) -> Option<&'static str> {
+) -> Option<crate::LifecycleReason> {
     (rule_set.state == LifecycleRuleState::Enabled
         && declared.destructive
         && rule_set.max_titles_per_run.is_none())
-    .then_some(crate::error_reasons::lifecycle::RULE_ARMED_WITHOUT_MAX_TITLES_PER_RUN)
+    .then_some(crate::LifecycleReason::RuleArmedWithoutMaxTitlesPerRun)
 }
 
 /// What validating a draft source found: the validation result, and the
@@ -783,9 +783,10 @@ impl AppUseCase {
     /// action's audit trail is the right answer to "I am done with this rule":
     /// disabling the rule stops it just as completely and keeps the history.
     ///
-    /// Non-terminal candidates are refused for the adjacent reason: they are
-    /// live membership the rule is still the authorization for, and cascading
-    /// them away silently drops subjects an operator can currently see.
+    /// A rule with no action history has never acted on anything, so its
+    /// candidates, whatever their state, only record what it matched. They
+    /// are removed with the rule in the delete's own transaction; a rule that
+    /// is Disabled or in dry run can be deleted however much it matched.
     pub async fn delete_lifecycle_rule_set(
         &self,
         actor: &User,
@@ -796,12 +797,12 @@ impl AppUseCase {
         let rule_set = self.require_lifecycle_rule_set(rule_set_id).await?;
         if rule_set.system_owned {
             return Err(AppError::validation_refused(
-                crate::error_reasons::lifecycle::SYSTEM_RULE_DELETE_REFUSED,
+                crate::LifecycleReason::SystemRuleDeleteRefused,
                 "This rule ships with Scryer and cannot be deleted. Set it to Disabled instead.",
             ));
         }
 
-        // Bounded existence reads: one row is enough to answer both questions.
+        // A bounded existence read: one row answers it.
         let has_history = !self
             .services
             .customization
@@ -811,7 +812,7 @@ impl AppUseCase {
             .is_empty();
         if has_history {
             return Err(AppError::validation_refused(
-                crate::error_reasons::lifecycle::RULE_DELETE_HAS_ACTION_HISTORY,
+                crate::LifecycleReason::RuleDeleteHasActionHistory,
                 format!(
                     "\"{}\" has already run actions on your library, and deleting it would erase the \
                  record of what it did. Set it to Disabled instead: the rule stops \
@@ -821,26 +822,24 @@ impl AppUseCase {
             ));
         }
 
-        let active_candidates = self.count_active_lifecycle_candidates(&rule_set.id).await?;
-        if active_candidates > 0 {
-            return Err(AppError::validation_refused(
-                crate::error_reasons::lifecycle::RULE_DELETE_HAS_ACTIVE_CANDIDATES,
-                format!(
-                    "\"{}\" is currently tracking {active_candidates} title(s), and deleting it would \
-                 drop them without a trace. Set it to Disabled instead, or clear the \
-                 candidates first.",
-                    rule_set.name
-                ),
-            ));
-        }
-
         self.services
             .customization
             .lifecycle_rule_sets
-            .delete_rule_set_if_unused(rule_set_id)
+            .delete_rule_set_if_unused(
+                rule_set_id,
+                self.lifecycle_lease_stale_before(chrono::Utc::now()),
+            )
             .await?;
         if rule_set.evaluates() {
             self.reload_lifecycle_rule_schedule().await;
+        }
+        // An enabled rule with its deletion armed may have put dates on
+        // posters; its candidates are gone with it.
+        if rule_set.state == scryer_domain::LifecycleRuleState::Enabled
+            && rule_set.destructive_confirmed_revision.is_some()
+        {
+            self.announce_lifecycle_rule_deletion_dates_changed(actor)
+                .await;
         }
         Ok(())
     }
@@ -981,7 +980,7 @@ impl AppUseCase {
         let rewritten = rewrite_package_declaration(rego_source, &scratch_id);
         let mut result = validate_lifecycle_rule(&rewritten, &scratch_id).map_err(|e| {
             AppError::validation_refused(
-                crate::error_reasons::lifecycle::RULE_VALIDATION_FAILED,
+                crate::LifecycleReason::RuleValidationFailed,
                 format!("rule validation failed: {e}"),
             )
         })?;
@@ -1050,7 +1049,7 @@ impl AppUseCase {
             LifecyclePreviewSelection::Subjects { subject_ids, .. } => {
                 if subject_ids.is_empty() || subject_ids.len() > LIFECYCLE_PREVIEW_MAX_TITLES {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::lifecycle::PREVIEW_SUBJECT_COUNT_OUT_OF_RANGE,
+                        crate::LifecycleReason::PreviewSubjectCountOutOfRange,
                         "preview requires between one and fifty subjects",
                     ));
                 }
@@ -1096,7 +1095,7 @@ impl AppUseCase {
             )
             .await;
         for title in &titles {
-            if title.facet != MediaFacet::Movie
+            if crate::facet_definition(&title.facet).has_episodes
                 && !episode_inventories_by_title.contains_key(&title.id)
             {
                 episode_inventories_by_title.insert(
@@ -1148,7 +1147,7 @@ impl AppUseCase {
         let rule_set_id = policy.id.clone();
         let engine = LifecycleRulesEngine::build(std::slice::from_ref(&policy)).map_err(|e| {
             AppError::validation_refused(
-                crate::error_reasons::lifecycle::RULE_COMPILE_FAILED,
+                crate::LifecycleReason::RuleCompileFailed,
                 format!("rule failed to compile: {e}"),
             )
         })?;
@@ -1228,7 +1227,7 @@ impl AppUseCase {
                 let evaluation_files = evaluation.files_of(files);
                 let files = evaluation_files.as_ref();
                 let mut subjects = Vec::new();
-                if title.facet == MediaFacet::Movie {
+                if !crate::facet_definition(&title.facet).has_episodes {
                     if evaluates_titles {
                         subjects = self
                             .lifecycle_subjects_for_title(
@@ -1341,7 +1340,7 @@ impl AppUseCase {
 
                     let evaluated = evaluator.evaluate(&input).map_err(|e| {
                         AppError::validation_refused(
-                            crate::error_reasons::lifecycle::RULE_EVALUATION_FAILED,
+                            crate::LifecycleReason::RuleEvaluationFailed,
                             format!("rule evaluation failed: {e}"),
                         )
                     })?;
@@ -1379,7 +1378,7 @@ impl AppUseCase {
                                 None,
                                 Vec::new(),
                                 Some((
-                                    crate::error_reasons::lifecycle::PREVIEW_NO_DECISION,
+                                    crate::LifecycleReason::PreviewNoDecision.code(),
                                     "rule produced no decision".to_string(),
                                 )),
                                 None,
@@ -1500,7 +1499,7 @@ impl AppUseCase {
                 .any(|id| !results.iter().any(|result| &result.subject_id == id))
         }) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::lifecycle::PREVIEW_SUBJECT_OUTSIDE_LIBRARIES,
+                crate::LifecycleReason::PreviewSubjectOutsideLibraries,
                 "preview subject is missing, outside the rule libraries, or does not belong to the selected titles and scope",
             ));
         }
@@ -1537,7 +1536,7 @@ impl AppUseCase {
     ) -> AppResult<()> {
         let referenced = lifecycle_referenced_facts(rego_source, rule_set_id).map_err(|e| {
             AppError::validation_refused(
-                crate::error_reasons::lifecycle::RULE_VALIDATION_FAILED,
+                crate::LifecycleReason::RuleValidationFailed,
                 format!("rule validation failed: {e}"),
             )
         })?;
@@ -1557,7 +1556,7 @@ impl AppUseCase {
         }
 
         Err(AppError::unauthorized_reason(
-            crate::error_reasons::lifecycle::PERSON_TARGETING_PERMISSION_REQUIRED,
+            crate::LifecycleReason::PersonTargetingPermissionRequired,
             format!(
                 "This rule reads facts about specific people ({}), so saving it needs permission to manage permissions. Ask an administrator to save it, or rewrite the rule without those facts.",
                 person_facts.join(", ")
@@ -1573,7 +1572,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::lifecycle::RULE_SET_NOT_FOUND,
+                    crate::LifecycleReason::RuleSetNotFound,
                     format!("lifecycle rule set {id} not found"),
                 )
             })
@@ -1644,7 +1643,7 @@ impl AppUseCase {
             | LifecyclePreviewSelection::Subjects { title_ids, .. } => {
                 if title_ids.len() > LIFECYCLE_PREVIEW_MAX_TITLES {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::lifecycle::PREVIEW_TITLE_LIMIT_EXCEEDED,
+                        crate::LifecycleReason::PreviewTitleLimitExceeded,
                         format!(
                             "preview accepts at most {LIFECYCLE_PREVIEW_MAX_TITLES} titles, {} were requested",
                             title_ids.len()
@@ -1736,7 +1735,7 @@ impl AppUseCase {
             let diagnostics = self.transcode_profile_diagnostics(scan).await?;
             if !diagnostics.is_empty() {
                 return Err(AppError::validation_refused_with_diagnostics(
-                    crate::error_reasons::lifecycle::TRANSCODE_PROFILE_NOT_FOUND,
+                    crate::LifecycleReason::TranscodeProfileNotFound,
                     "The rule names a transcode profile that does not exist.",
                     diagnostics,
                 ));
@@ -1750,7 +1749,7 @@ impl AppUseCase {
             return Ok(());
         }
         Err(AppError::validation_refused_with_diagnostics(
-            crate::error_reasons::lifecycle::QUALITY_PROFILE_NOT_FOUND,
+            crate::LifecycleReason::QualityProfileNotFound,
             "The rule names a quality profile that does not exist.",
             diagnostics,
         ))
@@ -1815,7 +1814,7 @@ impl AppUseCase {
         &self,
         scan: &scryer_rules::lifecycle_actions::LifecycleActionScan,
         library_ids: &[String],
-    ) -> AppResult<Vec<(&'static str, ValidationDiagnostic)>> {
+    ) -> AppResult<Vec<(crate::reason_codes::CarriedReason, ValidationDiagnostic)>> {
         let mut diagnostics = Vec::new();
         let tag_literals: Vec<_> = scan
             .add_tags
@@ -1831,9 +1830,9 @@ impl AppUseCase {
                 .collect();
             for literal in tag_literals {
                 if undefined.contains(&literal.value) {
-                    let code = crate::error_reasons::catalog::NOT_DEFINED_TAG;
+                    let code = crate::CatalogReason::NotDefinedTag;
                     let mut diagnostic = ValidationDiagnostic::new(
-                        code,
+                        code.code(),
                         format!(
                             "'{}' is not a defined tag; an administrator has to add it in Settings before it can be applied",
                             literal.value
@@ -1841,7 +1840,7 @@ impl AppUseCase {
                     );
                     diagnostic.line = Some(literal.line);
                     diagnostic.column = Some(literal.column);
-                    diagnostics.push((code, diagnostic));
+                    diagnostics.push((code.into(), diagnostic));
                 }
             }
         }
@@ -1851,7 +1850,7 @@ impl AppUseCase {
                 .into_iter()
                 .map(|diagnostic| {
                     (
-                        crate::error_reasons::lifecycle::QUALITY_PROFILE_NOT_FOUND,
+                        crate::LifecycleReason::QualityProfileNotFound.into(),
                         diagnostic,
                     )
                 }),
@@ -1863,7 +1862,7 @@ impl AppUseCase {
                 .into_iter()
                 .map(|diagnostic| {
                     (
-                        crate::error_reasons::lifecycle::TRANSCODE_PROFILE_NOT_FOUND,
+                        crate::LifecycleReason::TranscodeProfileNotFound.into(),
                         diagnostic,
                     )
                 }),
@@ -1895,7 +1894,7 @@ impl AppUseCase {
             .filter(|literal| !names.contains(&literal.value))
             .map(|literal| {
                 let mut diagnostic = ValidationDiagnostic::new(
-                    crate::error_reasons::lifecycle::TRANSCODE_PROFILE_NOT_FOUND,
+                    crate::LifecycleReason::TranscodeProfileNotFound.code(),
                     format!(
                         "the transcode names \"{}\", which is not a transcode profile",
                         literal.value
@@ -1924,7 +1923,7 @@ impl AppUseCase {
             .filter(|literal| !profiles.contains_key(&literal.value))
             .map(|literal| {
                 let mut diagnostic = ValidationDiagnostic::new(
-                    crate::error_reasons::lifecycle::QUALITY_PROFILE_NOT_FOUND,
+                    crate::LifecycleReason::QualityProfileNotFound.code(),
                     format!(
                         "set_quality_profile names \"{}\", which is not a quality profile",
                         literal.value
@@ -1944,8 +1943,7 @@ impl AppUseCase {
         &self,
         scan: &scryer_rules::lifecycle_actions::LifecycleActionScan,
         library_ids: &[String],
-    ) -> AppResult<Vec<(&'static str, ValidationDiagnostic)>> {
-        use crate::error_reasons::lifecycle as reasons;
+    ) -> AppResult<Vec<(crate::reason_codes::CarriedReason, ValidationDiagnostic)>> {
         if scan.libraries.is_empty() && scan.roots.is_empty() {
             return Ok(Vec::new());
         }
@@ -1955,15 +1953,16 @@ impl AppUseCase {
             .filter(|library| library_ids.contains(&library.id))
             .map(|library| &library.facet)
             .collect();
-        let mut diagnostics: Vec<(&'static str, ValidationDiagnostic)> = Vec::new();
+        let mut diagnostics: Vec<(crate::reason_codes::CarriedReason, ValidationDiagnostic)> =
+            Vec::new();
         let mut refuse =
-            |code: &'static str,
+            |code: crate::LifecycleReason,
              message: String,
              literal: &scryer_rules::lifecycle_actions::LifecycleActionLiteral| {
-                let mut diagnostic = ValidationDiagnostic::new(code, message);
+                let mut diagnostic = ValidationDiagnostic::new(code.code(), message);
                 diagnostic.line = Some(literal.line);
                 diagnostic.column = Some(literal.column);
-                diagnostics.push((code, diagnostic));
+                diagnostics.push((code.into(), diagnostic));
             };
         for literal in &scan.libraries {
             let named: Vec<_> = libraries
@@ -1974,7 +1973,7 @@ impl AppUseCase {
                 [library] => {
                     if scope_facets.iter().any(|facet| **facet != library.facet) {
                         refuse(
-                            reasons::MOVE_LIBRARY_FACET_MISMATCH,
+                            crate::LifecycleReason::MoveLibraryFacetMismatch,
                             format!(
                                 "move_to_library names \"{}\", which holds another kind of media \
                                  than the rule's libraries",
@@ -1985,7 +1984,7 @@ impl AppUseCase {
                     }
                 }
                 _ => refuse(
-                    reasons::MOVE_LIBRARY_NOT_FOUND,
+                    crate::LifecycleReason::MoveLibraryNotFound,
                     format!(
                         "move_to_library names \"{}\", which is not exactly one library",
                         literal.value
@@ -2004,7 +2003,7 @@ impl AppUseCase {
             });
             if !configured {
                 refuse(
-                    reasons::MOVE_ROOT_NOT_FOUND,
+                    crate::LifecycleReason::MoveRootNotFound,
                     format!(
                         "move_to_root names \"{}\", which is not a configured library root",
                         literal.value
@@ -2039,13 +2038,13 @@ pub(crate) fn prepare_source(
 ) -> AppResult<PreparedSource> {
     if grace_days < 0 {
         return Err(AppError::validation_refused(
-            crate::error_reasons::lifecycle::GRACE_PERIOD_INVALID,
+            crate::LifecycleReason::GracePeriodInvalid,
             "grace period must be zero or more days".to_string(),
         ));
     }
     if grace_days > LIFECYCLE_MAX_GRACE_DAYS {
         return Err(AppError::validation_refused(
-            crate::error_reasons::lifecycle::GRACE_PERIOD_OUT_OF_RANGE,
+            crate::LifecycleReason::GracePeriodOutOfRange,
             format!("grace period must be at most {LIFECYCLE_MAX_GRACE_DAYS} days (ten years)"),
         ));
     }
@@ -2053,7 +2052,7 @@ pub(crate) fn prepare_source(
     let rewritten = rewrite_package_declaration(rego_source, rule_id);
     let validation = validate_lifecycle_rule(&rewritten, rule_id).map_err(|e| {
         AppError::validation_refused(
-            crate::error_reasons::lifecycle::RULE_VALIDATION_FAILED,
+            crate::LifecycleReason::RuleValidationFailed,
             format!("rule validation failed: {e}"),
         )
     })?;
@@ -2061,9 +2060,9 @@ pub(crate) fn prepare_source(
         let reason = if validation.diagnostics.iter().any(|diagnostic| {
             diagnostic.code == scryer_rules::diagnostic_codes::RULE_ACTION_REQUIRED
         }) {
-            crate::error_reasons::lifecycle::ACTION_HEAD_REQUIRED
+            crate::LifecycleReason::ActionHeadRequired
         } else {
-            crate::error_reasons::lifecycle::RULE_SOURCE_INVALID
+            crate::LifecycleReason::RuleSourceInvalid
         };
         return Err(AppError::validation_refused_with_diagnostics(
             reason,
@@ -2073,13 +2072,18 @@ pub(crate) fn prepare_source(
     }
     let scan = scan_lifecycle_action_heads(&rewritten, rule_id).map_err(|e| {
         AppError::validation_refused(
-            crate::error_reasons::lifecycle::RULE_VALIDATION_FAILED,
+            crate::LifecycleReason::RuleValidationFailed,
             format!("rule validation failed: {e}"),
         )
     })?;
 
     let declared = LifecycleDeclaredActions::from_scan(&scan);
-    let declared_actions_json = declared.to_persisted_json();
+    let declared_actions_json = declared.to_persisted_json().map_err(|e| {
+        AppError::validation_refused(
+            crate::LifecycleReason::RuleValidationFailed,
+            format!("rule validation failed: the declared actions could not be stored: {e}"),
+        )
+    })?;
 
     Ok(PreparedSource {
         content_hash: content_hash(&rewritten),
@@ -2127,11 +2131,11 @@ pub fn require_max_titles_per_run(
 ) -> AppResult<()> {
     match max_titles_per_run {
         Some(0) => Err(AppError::validation_refused(
-            crate::error_reasons::lifecycle::RULE_MAX_TITLES_PER_RUN_INVALID,
+            crate::LifecycleReason::RuleMaxTitlesPerRunInvalid,
             "the most titles a rule acts on in one run must be at least 1",
         )),
         None if declared.destructive => Err(AppError::validation_refused_with_facts(
-            crate::error_reasons::lifecycle::RULE_MAX_TITLES_PER_RUN_REQUIRED,
+            crate::LifecycleReason::RuleMaxTitlesPerRunRequired,
             "a rule that deletes must say the most titles it may act on in one run",
             vec![crate::RefusalFact::list(
                 crate::error_reasons::lifecycle::RULE_MAX_TITLES_PER_RUN_DESTRUCTIVE_ACTIONS_FACT,
@@ -2151,7 +2155,7 @@ fn require_non_empty(value: &str, field: &str) -> AppResult<String> {
     let trimmed = value.trim();
     if trimmed.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::lifecycle::FIELD_REQUIRED,
+            crate::LifecycleReason::FieldRequired,
             format!("{field} must not be empty"),
         ));
     }
@@ -2197,7 +2201,7 @@ fn lifecycle_rule_detail(
         Some(declared) => (declared, None),
         None => (
             LifecycleDeclaredActions::none(),
-            Some(crate::error_reasons::lifecycle::RULE_ACTIONS_UNREADABLE),
+            Some(crate::LifecycleReason::RuleActionsUnreadable),
         ),
     };
     let action_refusal = action_refusal_for(&rule_set, &declared_actions);
@@ -2212,18 +2216,14 @@ fn lifecycle_rule_detail(
 
 /// The refusal for acting on a rule that cannot be acted on, with the sentence
 /// chosen by its reason code.
-pub(crate) fn stored_actions_refused(reason: &'static str) -> AppError {
-    use crate::error_reasons::lifecycle::{
-        RULE_ACTIONS_UNREADABLE, RULE_ARMED_WITHOUT_MAX_TITLES_PER_RUN,
-    };
-    let message = match reason {
-        RULE_ACTIONS_UNREADABLE => {
-            "this rule was saved before rules declared their own actions; save its source again to use it"
-        }
-        RULE_ARMED_WITHOUT_MAX_TITLES_PER_RUN => {
-            "this rule deletes but has no most titles per run, so its actions do not run; set one to use it"
-        }
-        _ => "this rule cannot be acted on as it is stored",
+pub(crate) fn stored_actions_refused(reason: crate::LifecycleReason) -> AppError {
+    use crate::LifecycleReason;
+    let message = if reason == LifecycleReason::RuleActionsUnreadable {
+        "this rule was saved before rules declared their own actions; save its source again to use it"
+    } else if reason == LifecycleReason::RuleArmedWithoutMaxTitlesPerRun {
+        "this rule deletes but has no most titles per run, so its actions do not run; set one to use it"
+    } else {
+        "this rule cannot be acted on as it is stored"
     };
     AppError::validation_refused(reason, message)
 }
@@ -2262,7 +2262,7 @@ pub(in crate::lifecycle_rules) mod web_template_tests;
 fn refuse_system_rule_edit(rule_set: &LifecycleRuleSet) -> AppResult<()> {
     if rule_set.system_owned {
         return Err(AppError::validation_refused(
-            crate::error_reasons::lifecycle::SYSTEM_RULE_READ_ONLY,
+            crate::LifecycleReason::SystemRuleReadOnly,
             "This rule ships with Scryer and cannot be edited. It can be viewed, and its state changed.",
         ));
     }

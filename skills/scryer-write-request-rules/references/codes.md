@@ -48,7 +48,10 @@ save is refused with `REQUEST_RULE_RULE_VALIDATION_FAILED`.
 
 ## Decision fallback (`fallbackReason`)
 
-Null when a rule's own `approve` or `deny` decided.
+Null when a rule's own `approve` or `deny` decided. `fallback` is the same
+answer as an enum (`RULE_MANUAL`, `HELD`, ...). A decision's `reasons` carry
+`kind`: `RULE` for a code the rule wrote, `HOLD` for a fact Scryer could not
+read, with `holdReason` naming which.
 
 | Value | Meaning |
 | --- | --- |
@@ -59,3 +62,4 @@ Null when a rule's own `approve` or `deny` decided.
 | `library_permission` | No rule voted; the requester's permission to skip review approved it. |
 | `shaping_conflict` | Two rules set one head to different values. |
 | `shaping_invalid` | A shaped value cannot apply to this request. |
+| `report_conflict` | Report rules disagreed on a bad-file report. |

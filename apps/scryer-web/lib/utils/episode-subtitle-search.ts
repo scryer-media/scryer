@@ -23,6 +23,24 @@ export function subtitleBatchErrorMessage(
     : userFacingGraphQlErrorMessage(error, t("subtitle.batchFailed"), t);
 }
 
+/** The Wanted subtitles list words a refusal for its own selection. */
+const SUBTITLE_MISSING_SEARCH_REFUSAL_KEYS: Readonly<Record<string, string>> = {
+  ...SUBTITLE_BATCH_REFUSAL_KEYS,
+  SUBTITLES_BATCH_SELECTION_INVALID: "subtitleMissing.selectionInvalid",
+  SUBTITLES_BATCH_ALREADY_RUNNING: "subtitleMissing.alreadyRunning",
+};
+
+export function subtitleMissingSearchErrorMessage(
+  error: unknown,
+  t: Translate,
+): string {
+  const reason = graphQlErrorExtension(error, "VALIDATION_ERROR", "reason");
+  const key = reason && SUBTITLE_MISSING_SEARCH_REFUSAL_KEYS[reason];
+  return key
+    ? t(key)
+    : userFacingGraphQlErrorMessage(error, t("subtitle.batchFailed"), t);
+}
+
 export function episodeSelectionActions(
   canDelete: boolean,
   canSearchSubtitles: boolean,
@@ -45,6 +63,12 @@ export async function submitEpisodeSubtitleBatch(
   clear();
 }
 
+/** Subtitle batches that report progress the same way. */
+const SUBTITLE_BATCH_KINDS: ReadonlySet<string> = new Set([
+  "episode_subtitle_search",
+  "subtitle_missing_search",
+]);
+
 function progressObject(value: unknown): Record<string, unknown> {
   try {
     const parsed: unknown =
@@ -64,8 +88,8 @@ export function isEpisodeSubtitleBatch(
 ): boolean {
   return (
     run.jobKey === "SUBTITLE_SEARCH" &&
-    (progressObject(run.progressJson).kind === "episode_subtitle_search" ||
-      progressObject(run.summaryJson).kind === "episode_subtitle_search")
+    (SUBTITLE_BATCH_KINDS.has(String(progressObject(run.progressJson).kind)) ||
+      SUBTITLE_BATCH_KINDS.has(String(progressObject(run.summaryJson).kind)))
   );
 }
 

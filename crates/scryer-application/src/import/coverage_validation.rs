@@ -1,7 +1,5 @@
 use crate::acquisition_coverage::{self, ReleaseCoverage};
-use scryer_domain::{Episode, MediaFacet, Title};
-
-pub(crate) const COVERAGE_RUNTIME_MISMATCH_CODE: &str = "coverage_runtime_mismatch";
+use scryer_domain::{Episode, Title};
 
 const MIN_VALIDATED_RUNTIME_SECONDS: i32 = 60;
 const MIN_REAL_RUNTIME_COVERAGE_PERCENT: usize = 80;
@@ -23,7 +21,7 @@ impl CoverageValidationCoverage {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct CoverageValidationIssue {
-    pub code: &'static str,
+    pub code: crate::post_download_gate::ImportGateReason,
     pub message: String,
     pub expected_runtime_minutes: i32,
     pub actual_runtime_minutes: i32,
@@ -51,7 +49,7 @@ pub(crate) fn validate_broad_episode_coverage(
     target_episodes: &[Episode],
     accepted: &crate::post_download_gate::ImportedFileAcceptance,
 ) -> Result<(), CoverageValidationIssue> {
-    if title.facet == MediaFacet::Anime
+    if !crate::facet_definition(&title.facet).checks_episode_runtime_coverage
         || accepted.scan_error.is_some()
         || target_episodes.is_empty()
     {
@@ -102,7 +100,7 @@ pub(crate) fn validate_broad_episode_coverage(
     let actual_runtime_minutes = i32::try_from(actual_runtime_seconds / 60).unwrap_or(i32::MAX);
 
     Err(CoverageValidationIssue {
-        code: COVERAGE_RUNTIME_MISMATCH_CODE,
+        code: crate::post_download_gate::ImportGateReason::CoverageRuntimeMismatch,
         message: format!(
             "claimed {} across {} episode(s) is not plausible: expected about {}m from catalog runtime but probed file is {}m",
             snapshot.coverage.description(),
@@ -265,14 +263,16 @@ where
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod tests {
     use super::*;
     use chrono::Utc;
-    use scryer_domain::{EpisodeType, Title};
+    use scryer_domain::{EpisodeType, MediaFacet, Title};
 
     fn title(facet: MediaFacet) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".to_string(),
             name: "Coverage Show".to_string(),
             library_id: scryer_domain::default_library_id_for_facet(&facet),
@@ -429,7 +429,10 @@ mod tests {
         )
         .expect_err("season pack should be rejected");
 
-        assert_eq!(issue.code, COVERAGE_RUNTIME_MISMATCH_CODE);
+        assert_eq!(
+            issue.code,
+            crate::post_download_gate::ImportGateReason::CoverageRuntimeMismatch
+        );
         assert_eq!(
             issue.parsed_coverage,
             CoverageValidationCoverage::Collection { episode_count: 5 }
@@ -453,7 +456,10 @@ mod tests {
         )
         .expect_err("range pack should be rejected");
 
-        assert_eq!(issue.code, COVERAGE_RUNTIME_MISMATCH_CODE);
+        assert_eq!(
+            issue.code,
+            crate::post_download_gate::ImportGateReason::CoverageRuntimeMismatch
+        );
         assert_eq!(
             issue.parsed_coverage,
             CoverageValidationCoverage::EpisodeSet { episode_count: 3 }
@@ -519,7 +525,10 @@ mod tests {
         )
         .expect_err("range pack should still be rejected when most runtimes are present");
 
-        assert_eq!(issue.code, COVERAGE_RUNTIME_MISMATCH_CODE);
+        assert_eq!(
+            issue.code,
+            crate::post_download_gate::ImportGateReason::CoverageRuntimeMismatch
+        );
         assert_eq!(issue.covered_episode_count, 5);
         assert_eq!(issue.real_runtime_coverage_count, 4);
     }
@@ -543,7 +552,10 @@ mod tests {
         )
         .expect_err("season pack should still be rejected when most runtimes are present");
 
-        assert_eq!(issue.code, COVERAGE_RUNTIME_MISMATCH_CODE);
+        assert_eq!(
+            issue.code,
+            crate::post_download_gate::ImportGateReason::CoverageRuntimeMismatch
+        );
         assert_eq!(issue.covered_episode_count, 5);
         assert_eq!(issue.real_runtime_coverage_count, 4);
     }

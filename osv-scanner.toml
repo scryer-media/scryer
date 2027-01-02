@@ -6,4 +6,4 @@ reason = "The rsa crate is transitively used only for Sigstore signature verific
 [[IgnoredVulns]]
 id = "RUSTSEC-2024-0436"
 ignoreUntil = 2026-11-08
-reason = "The informational unmaintained-crate advisory is inherited through rav1e. Upstream rav1e has migrated to pastey, but no compatible release containing that migration is available yet."
+reason = "The informational unmaintained-crate advisory is inherited through avif-turbo, which still uses paste."

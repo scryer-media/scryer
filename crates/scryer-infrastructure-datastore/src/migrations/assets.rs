@@ -403,11 +403,19 @@ pub fn compile_source_bundle(db_root: &Path) -> Result<CompiledMigrationBundle, 
     })
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "shared with the build script, which does not link the codec; migration checksums are computed over these bytes"
+)]
 pub fn encode_catalog(catalog: &CompiledMigrationCatalog) -> Result<Vec<u8>, String> {
     serde_json::to_vec(catalog)
         .map_err(|error| format!("failed to serialize migration catalog: {error}"))
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "shared with the build script, which does not link the codec; migration checksums are computed over these bytes"
+)]
 pub fn decode_catalog(bytes: &[u8]) -> Result<CompiledMigrationCatalog, String> {
     serde_json::from_slice(bytes)
         .map_err(|error| format!("failed to decode migration catalog: {error}"))
@@ -480,7 +488,8 @@ fn compile_legacy_migrations(
     Ok(entries)
 }
 
-// disk-guard: this file is also compiled into the build script, which cannot depend on scryer-application.
+// disk-guard: this file is also compiled into the build script, which cannot depend on scryer-application
+// or link the codec; migration checksums are computed over the bytes written here.
 #[allow(clippy::disallowed_methods)]
 fn compile_explicit_migration(
     db_root: &Path,
@@ -716,11 +725,14 @@ mod tests {
     #[test]
     fn indexer_monthly_quota_migration_is_registered_for_both_engines() {
         let bundle = compile_source_bundle(&source_db_root()).expect("compile migration catalog");
-        for (version, name) in [(347, "0347_indexer_monthly_quotas.sql")] {
+        for (version, name) in [
+            (347, "0347_indexer_monthly_quotas.sql"),
+            (387, "0387_indexer_daily_quotas.sql"),
+        ] {
             let migration = bundle
                 .catalog
                 .find_migration(version)
-                .expect("monthly quota migration must be registered");
+                .expect("indexer quota migration must be registered");
             for (engine, prefix) in [
                 (EngineScope::Sqlite, "migrations"),
                 (EngineScope::Postgres, "postgres/migrations"),

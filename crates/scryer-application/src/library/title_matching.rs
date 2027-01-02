@@ -122,7 +122,7 @@ fn low_signal_tokens(profile: TitleMatchProfile) -> &'static [&'static str] {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use super::*;
 

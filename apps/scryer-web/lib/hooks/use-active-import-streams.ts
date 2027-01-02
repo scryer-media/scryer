@@ -7,6 +7,7 @@ import {
 } from "@/lib/graphql/queries";
 import { useDeferredWsSubscription } from "@/lib/hooks/use-deferred-ws-subscription";
 import type { ActiveImportStream } from "@/lib/types";
+import { activeImportStreamsFromWire } from "@/lib/utils/download-queue-wire";
 
 const SYNC_DEBOUNCE_MS = 300;
 
@@ -30,7 +31,7 @@ export function useActiveImportStreams(enabled: boolean) {
       if (error) {
         throw error;
       }
-      setStreams(data?.activeImportStreams ?? []);
+      setStreams(activeImportStreamsFromWire(data?.activeImportStreams));
     } catch (error) {
       console.error("[active-import-streams] refresh failed:", error);
     } finally {

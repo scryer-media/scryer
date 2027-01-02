@@ -1,0 +1,15 @@
+# Pick the library title an inspected disc goes into, without starting.
+# Needs the operator's yes. "qualityProfileId" null takes the title's own.
+# Another title than before lets go of the titles chosen for it and of the
+# existingFiles answer.
+# Variables: {"importId": "...", "titleId": "...", "qualityProfileId": null}
+mutation SetOpticalImportTarget($importId: ID!, $titleId: ID, $qualityProfileId: ID) {
+  setOpticalImportTarget(importId: $importId, titleId: $titleId, qualityProfileId: $qualityProfileId) {
+    id
+    draft {
+      titleId
+      titleName
+      qualityProfileId
+    }
+  }
+}

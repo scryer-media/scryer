@@ -158,6 +158,9 @@ export type OverlaySampleOptions = {
   seriesStatus: OverlaySampleOption[];
   videoCodec: OverlaySampleOption[];
   source: OverlaySampleOption[];
+  frameRate: OverlaySampleOption[];
+  aspectRatio: OverlaySampleOption[];
+  streamingOriginal: OverlaySampleOption[];
 };
 
 /** Values the template preview shows. Empty strings leave a field unset. */
@@ -167,6 +170,8 @@ export type OverlaySample = {
   audio: string;
   audioChannels: string;
   edition: string;
+  /** Genre names, comma separated, primary first. */
+  genre: string;
   seriesStatus: string;
   videoCodec: string;
   source: string;

@@ -33,94 +33,187 @@ use scryer_rules::request::{
     RequestRequesterDoc, certification_rank_for_label, max_resolution_for_quality_tiers,
 };
 
+use crate::disk::capacity::reason::CapacityReason;
 use crate::media_requests::snapshot::{MediaRequestMetadataSnapshot, SNAPSHOT_GROUP_ALL};
 use crate::ports::TitleExternalIdLookup;
 use crate::{AppResult, AppUseCase};
 
 /// Snapshot group names the fact builder asks [`MediaRequestMetadataSnapshot::is_missing`]
-/// about. They match the group vocabulary WP3 writes into `missing`.
+/// about. They match the group vocabulary written into `missing`.
 const GROUP_CONTENT_RATINGS: &str = "content_ratings";
 const GROUP_GENRES: &str = "genres";
 const GROUP_MDBLIST: &str = "mdblist";
 const GROUP_RATINGS: &str = "ratings";
 const GROUP_AWARDS: &str = "awards";
 
-/// Reason code used for every fact derived from a snapshot group enrichment
-/// could not establish. It is the code a held rule reports, so an approver sees
-/// "Scryer could not read the metadata", not "the film is not rated".
-pub const REASON_METADATA_UNAVAILABLE: &str = fact_reason::METADATA_UNAVAILABLE;
-
-/// Why a request fact is unknown or absent. Stable API: these codes reach rule
-/// authors through `input.observations`, and an approver sees them on a held
-/// rule. Reword nothing here; add new codes instead.
-pub mod fact_reason {
+/// A fact Scryer could not observe, so it held the rules that read it. The
+/// codes in [`FactAbsence`] say a fact is absent, which is an answer and
+/// holds nothing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum RequestHoldReason {
     /// A snapshot group the enrichment could not establish.
-    pub const METADATA_UNAVAILABLE: &str = "metadata_unavailable";
+    MetadataUnavailable,
     /// The source has not been read for this title yet.
-    pub const NOT_YET_COLLECTED: &str = "not_yet_collected";
-    /// A series-shape fact asked of a movie.
-    pub const NOT_A_SERIES: &str = "not_a_series";
-    /// A release-date fact asked of a series.
-    pub const NOT_A_MOVIE: &str = "not_a_movie";
-    /// No dated episode airs after the evaluation day.
-    pub const NO_SCHEDULED_EPISODE: &str = "no_scheduled_episode";
-    pub const NO_THEATRICAL_RELEASE_DATE: &str = "no_theatrical_release_date";
-    pub const NO_DIGITAL_RELEASE_DATE: &str = "no_digital_release_date";
-    pub const NO_PHYSICAL_RELEASE_DATE: &str = "no_physical_release_date";
-    /// The movie has no release date of any kind.
-    pub const NO_RELEASE_DATE: &str = "no_release_date";
-    /// The movie has a release on or before the evaluation day.
-    pub const ALREADY_RELEASED: &str = "already_released";
-    /// A catalog or request-history read failed.
-    pub const CATALOG_UNAVAILABLE: &str = "catalog_unavailable";
-    /// The requester has no linked watch-later list.
-    pub const NO_WATCHLIST_LINKED: &str = "no_watchlist_linked";
-    /// The title is not on any of the requester's watch-later lists.
-    pub const NOT_ON_A_WATCHLIST: &str = "not_on_a_watchlist";
-    /// A watch-later list has not completed a sync, or its last one failed.
-    pub const WATCHLIST_NOT_SYNCED: &str = "watchlist_not_synced";
-    /// A watch-later list's last sync is older than its freshness window.
-    pub const WATCHLIST_STALE: &str = "watchlist_stale";
-    /// The list store could not be read.
-    pub const LIST_STORE_UNREADABLE: &str = "list_store_unreadable";
-    /// The list exclusion store could not be read.
-    pub const LIST_EXCLUSIONS_UNAVAILABLE: &str = "list_exclusions_unavailable";
+    NotYetCollected,
+    /// A catalog read failed.
+    CatalogUnavailable,
     /// The requester's created titles could not be counted.
-    pub const REQUESTER_TITLES_UNAVAILABLE: &str = "requester_titles_unavailable";
+    RequesterTitlesUnavailable,
+    /// The requester's earlier requests could not be read.
+    RequestHistoryUnavailable,
+    /// The requester's leases could not be read.
+    LifecycleClaimsUnavailable,
+    /// The draft's quality profile could not be read.
+    QualityProfileUnavailable,
+    /// A watch-later list has not completed a sync, or its last one failed.
+    WatchlistNotSynced,
+    /// A watch-later list's last sync is older than its freshness window.
+    WatchlistStale,
+    /// The list store could not be read.
+    ListStoreUnreadable,
+    /// The list exclusion store could not be read.
+    ListExclusionsUnavailable,
     /// The target library has no usable root.
-    pub const STORAGE_ROOT_UNAVAILABLE: &str = "storage_root_unavailable";
+    StorageRootUnavailable,
     /// No capacity sample of the root since startup.
-    pub const STORAGE_NOT_SAMPLED: &str = crate::disk::capacity::reason::STORAGE_NOT_SAMPLED;
+    StorageNotSampled,
     /// The root's capacity sample is older than two sampling intervals.
-    pub const STORAGE_SAMPLE_STALE: &str = crate::disk::capacity::reason::STORAGE_SAMPLE_STALE;
+    StorageSampleStale,
     /// The root's newest capacity sample could not read the filesystem.
-    pub const STORAGE_CAPACITY_UNAVAILABLE: &str =
-        crate::disk::capacity::reason::STORAGE_CAPACITY_UNAVAILABLE;
+    StorageCapacityUnavailable,
+}
 
-    pub const ALL: &[&str] = &[
-        METADATA_UNAVAILABLE,
-        NOT_YET_COLLECTED,
-        NOT_A_SERIES,
-        NOT_A_MOVIE,
-        NO_SCHEDULED_EPISODE,
-        NO_THEATRICAL_RELEASE_DATE,
-        NO_DIGITAL_RELEASE_DATE,
-        NO_PHYSICAL_RELEASE_DATE,
-        NO_RELEASE_DATE,
-        ALREADY_RELEASED,
-        CATALOG_UNAVAILABLE,
-        NO_WATCHLIST_LINKED,
-        NOT_ON_A_WATCHLIST,
-        WATCHLIST_NOT_SYNCED,
-        WATCHLIST_STALE,
-        LIST_STORE_UNREADABLE,
-        LIST_EXCLUSIONS_UNAVAILABLE,
-        REQUESTER_TITLES_UNAVAILABLE,
-        STORAGE_ROOT_UNAVAILABLE,
-        STORAGE_NOT_SAMPLED,
-        STORAGE_SAMPLE_STALE,
-        STORAGE_CAPACITY_UNAVAILABLE,
+impl RequestHoldReason {
+    pub const ALL: [Self; 15] = [
+        Self::MetadataUnavailable,
+        Self::NotYetCollected,
+        Self::CatalogUnavailable,
+        Self::RequesterTitlesUnavailable,
+        Self::RequestHistoryUnavailable,
+        Self::LifecycleClaimsUnavailable,
+        Self::QualityProfileUnavailable,
+        Self::WatchlistNotSynced,
+        Self::WatchlistStale,
+        Self::ListStoreUnreadable,
+        Self::ListExclusionsUnavailable,
+        Self::StorageRootUnavailable,
+        Self::StorageNotSampled,
+        Self::StorageSampleStale,
+        Self::StorageCapacityUnavailable,
     ];
+
+    /// The code as stored and sent. Released codes are API.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::MetadataUnavailable => "metadata_unavailable",
+            Self::NotYetCollected => "not_yet_collected",
+            Self::CatalogUnavailable => "catalog_unavailable",
+            Self::RequesterTitlesUnavailable => "requester_titles_unavailable",
+            Self::RequestHistoryUnavailable => "request_history_unavailable",
+            Self::LifecycleClaimsUnavailable => "lifecycle_claims_unavailable",
+            Self::QualityProfileUnavailable => "quality_profile_unavailable",
+            Self::WatchlistNotSynced => "watchlist_not_synced",
+            Self::WatchlistStale => "watchlist_stale",
+            Self::ListStoreUnreadable => "list_store_unreadable",
+            Self::ListExclusionsUnavailable => "list_exclusions_unavailable",
+            Self::StorageRootUnavailable => "storage_root_unavailable",
+            Self::StorageNotSampled => CapacityReason::NotSampled.code(),
+            Self::StorageSampleStale => CapacityReason::SampleStale.code(),
+            Self::StorageCapacityUnavailable => CapacityReason::CapacityUnavailable.code(),
+        }
+    }
+
+    /// `None` for a code this build does not know.
+    pub fn parse(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|known| known.as_str() == code)
+    }
+}
+
+impl From<CapacityReason> for RequestHoldReason {
+    fn from(reason: CapacityReason) -> Self {
+        match reason {
+            CapacityReason::NotSampled => Self::StorageNotSampled,
+            CapacityReason::SampleStale => Self::StorageSampleStale,
+            CapacityReason::CapacityUnavailable => Self::StorageCapacityUnavailable,
+        }
+    }
+}
+
+crate::reason_codes! {
+    /// Why a request fact is absent: the source answered, and this is the
+    /// answer. Stable API: these codes reach rule authors through
+    /// `input.observations`, as those of [`RequestHoldReason`] do. Reword
+    /// nothing here; add new codes instead.
+    pub enum FactAbsence {
+        /// A series-shape fact asked of a movie.
+        NotASeries => "not_a_series",
+        /// A release-date fact asked of a series.
+        NotAMovie => "not_a_movie",
+        /// No dated episode airs after the evaluation day.
+        NoScheduledEpisode => "no_scheduled_episode",
+        /// The movie has no theatrical release date.
+        NoTheatricalReleaseDate => "no_theatrical_release_date",
+        /// The movie has no digital release date.
+        NoDigitalReleaseDate => "no_digital_release_date",
+        /// The movie has no physical release date.
+        NoPhysicalReleaseDate => "no_physical_release_date",
+        /// The movie has no release date of any kind.
+        NoReleaseDate => "no_release_date",
+        /// The movie has a release on or before the evaluation day.
+        AlreadyReleased => "already_released",
+        /// The requester has no linked watch-later list.
+        NoWatchlistLinked => "no_watchlist_linked",
+        /// The title is not on any of the requester's watch-later lists.
+        NotOnAWatchlist => "not_on_a_watchlist",
+        /// No age rating is on record.
+        NoAgeRating => "no_age_rating",
+        /// No certification is on record.
+        NoCertifications => "no_certifications",
+        /// No United States certification is on record.
+        NoUsCertification => "no_us_certification",
+        /// The United States certification has no place in the ranking.
+        UnrankableCertification => "unrankable_certification",
+        /// No Common Sense rating is on record.
+        NoCommonsenseRating => "no_commonsense_rating",
+        /// No genre is on record.
+        NoGenres => "no_genres",
+        /// No canonical tag is on record.
+        NoCanonicalTags => "no_canonical_tags",
+        /// No theme is on record.
+        NoThemes => "no_themes",
+        /// No rating is on record.
+        NoRating => "no_rating",
+        /// No rating from another source is on record.
+        NoExternalRatings => "no_external_ratings",
+        /// No TMDB vote average is on record.
+        NoTmdbVoteAverage => "no_tmdb_vote_average",
+        /// No TMDB vote count is on record.
+        NoTmdbVoteCount => "no_tmdb_vote_count",
+        /// No popularity figure is on record.
+        NoPopularity => "no_popularity",
+        /// No runtime is on record.
+        NoRuntime => "no_runtime",
+        /// No original language is on record.
+        NoOriginalLanguage => "no_original_language",
+        /// No country is on record.
+        NoCountry => "no_country",
+        /// No network is on record.
+        NoNetwork => "no_network",
+        /// No studio is on record.
+        NoStudio => "no_studio",
+        /// No content status is on record.
+        NoContentStatus => "no_content_status",
+        /// No first air date is on record.
+        NoFirstAired => "no_first_aired",
+        /// The release date on record is not a date.
+        UnparseableReleaseDate => "unparseable_release_date",
+        /// The quality profile lists no quality.
+        NoQualityTiers => "no_quality_tiers",
+        /// No quality in the profile names a resolution.
+        NoResolutionInQualityTiers => "no_resolution_in_quality_tiers",
+        /// The requester has not requested anything before.
+        NeverRequested => "never_requested",
+    }
 }
 
 /// The facts drawn from the requester's watch-later lists.
@@ -356,7 +449,7 @@ pub enum RequestWatchlistContext {
     /// The requester has no linked watch-later list.
     NotLinked,
     /// A list exists but cannot be trusted or read; the code says why.
-    Unavailable(&'static str),
+    Unavailable(RequestHoldReason),
     /// The lists are current. `first_seen_at` is when the title first
     /// appeared on any of them, `None` when it is on none.
     Known {
@@ -370,7 +463,7 @@ pub struct RequestStorageContext {
     /// The root a new title would land on, `None` when the library has none.
     pub root_id: Option<String>,
     /// The figures, or the reason code they are unknown.
-    pub capacity: Result<RequestStorageFigures, &'static str>,
+    pub capacity: Result<RequestStorageFigures, RequestHoldReason>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -386,7 +479,7 @@ impl RequestStorageContext {
     pub fn no_root() -> Self {
         Self {
             root_id: None,
-            capacity: Err(fact_reason::STORAGE_ROOT_UNAVAILABLE),
+            capacity: Err(RequestHoldReason::StorageRootUnavailable),
         }
     }
 }
@@ -457,42 +550,42 @@ fn build_facts(context: &RequestInputContext) -> RequestFactsDoc {
     RequestFactsDoc {
         // ── content rating ──
         age_rating: snapshot_fact(snapshot, GROUP_CONTENT_RATINGS, || {
-            snapshot_age_rating(snapshot).ok_or("no_age_rating")
+            snapshot_age_rating(snapshot).ok_or(FactAbsence::NoAgeRating)
         }),
         certifications: snapshot_fact(snapshot, GROUP_CONTENT_RATINGS, || {
             let certifications = certification_docs(&snapshot.content_ratings);
             if certifications.is_empty() {
-                Err("no_certifications")
+                Err(FactAbsence::NoCertifications)
             } else {
                 Ok(certifications)
             }
         }),
         certification_label: snapshot_fact(snapshot, GROUP_CONTENT_RATINGS, || {
-            us_certification_label(snapshot).ok_or("no_us_certification")
+            us_certification_label(snapshot).ok_or(FactAbsence::NoUsCertification)
         }),
         certification_rank: snapshot_fact(snapshot, GROUP_CONTENT_RATINGS, || {
             let Some(label) = us_certification_label(snapshot) else {
-                return Err("no_us_certification");
+                return Err(FactAbsence::NoUsCertification);
             };
             // A label off the ladder is an *absence* of a rank, not an unknown:
             // the source answered, and Scryer's ladder simply does not place
             // that string. A rule comparing ranks then does not match, which is
             // the same thing it does for an unrated title.
-            certification_rank_for_label(&label).ok_or("unrankable_certification")
+            certification_rank_for_label(&label).ok_or(FactAbsence::UnrankableCertification)
         }),
         commonsense_recommended: snapshot_fact(snapshot, GROUP_MDBLIST, || {
             snapshot
                 .mdblist
                 .as_ref()
                 .and_then(|mdblist| mdblist.commonsense)
-                .ok_or("no_commonsense_rating")
+                .ok_or(FactAbsence::NoCommonsenseRating)
         }),
 
         // ── title metadata ──
         genres: snapshot_fact(snapshot, GROUP_GENRES, || {
             let genres: Vec<String> = snapshot.genres.clone();
             if genres.is_empty() {
-                Err("no_genres")
+                Err(FactAbsence::NoGenres)
             } else {
                 Ok(genres)
             }
@@ -504,7 +597,7 @@ fn build_facts(context: &RequestInputContext) -> RequestFactsDoc {
                 .map(|tag| tag.key.clone())
                 .collect();
             if keys.is_empty() {
-                Err("no_canonical_tags")
+                Err(FactAbsence::NoCanonicalTags)
             } else {
                 Ok(keys)
             }
@@ -523,7 +616,7 @@ fn build_facts(context: &RequestInputContext) -> RequestFactsDoc {
                 })
                 .collect();
             if themes.is_empty() {
-                Err("no_themes")
+                Err(FactAbsence::NoThemes)
             } else {
                 Ok(themes)
             }
@@ -533,7 +626,7 @@ fn build_facts(context: &RequestInputContext) -> RequestFactsDoc {
         // default: the tags were read and none of them is adult.
         is_adult: snapshot_fact(snapshot, GROUP_GENRES, || Ok(snapshot.is_adult)),
         rating: snapshot_fact(snapshot, GROUP_RATINGS, || {
-            snapshot.ratings.rating.ok_or("no_rating")
+            snapshot.ratings.rating.ok_or(FactAbsence::NoRating)
         }),
         ratings_by_source: snapshot_fact(snapshot, GROUP_RATINGS, || {
             let by_source: BTreeMap<String, f64> = snapshot
@@ -544,7 +637,7 @@ fn build_facts(context: &RequestInputContext) -> RequestFactsDoc {
                 .map(|rating| (rating.source.trim().to_ascii_lowercase(), rating.normalized))
                 .collect();
             if by_source.is_empty() {
-                Err("no_external_ratings")
+                Err(FactAbsence::NoExternalRatings)
             } else {
                 Ok(by_source)
             }
@@ -552,56 +645,60 @@ fn build_facts(context: &RequestInputContext) -> RequestFactsDoc {
         tmdb_vote_average: optional_snapshot_fact(
             ratings_known,
             snapshot.tmdb_vote_average,
-            "no_tmdb_vote_average",
+            FactAbsence::NoTmdbVoteAverage,
         ),
         tmdb_vote_count: optional_snapshot_fact(
             ratings_known,
             snapshot.tmdb_vote_count,
-            "no_tmdb_vote_count",
+            FactAbsence::NoTmdbVoteCount,
         ),
-        popularity: optional_snapshot_fact(ratings_known, snapshot.popularity, "no_popularity"),
+        popularity: optional_snapshot_fact(
+            ratings_known,
+            snapshot.popularity,
+            FactAbsence::NoPopularity,
+        ),
         runtime_minutes: optional_snapshot_fact(
             !snapshot.is_missing(SNAPSHOT_GROUP_ALL),
             snapshot.runtime_minutes.map(i64::from),
-            "no_runtime",
+            FactAbsence::NoRuntime,
         ),
         original_language: optional_snapshot_fact(
             !snapshot.is_missing(SNAPSHOT_GROUP_ALL),
             snapshot.original_language.clone(),
-            "no_original_language",
+            FactAbsence::NoOriginalLanguage,
         ),
         country: optional_snapshot_fact(
             !snapshot.is_missing(SNAPSHOT_GROUP_ALL),
             snapshot.country.clone(),
-            "no_country",
+            FactAbsence::NoCountry,
         ),
         network: optional_snapshot_fact(
             !snapshot.is_missing(SNAPSHOT_GROUP_ALL),
             snapshot.network.clone(),
-            "no_network",
+            FactAbsence::NoNetwork,
         ),
         studio: optional_snapshot_fact(
             !snapshot.is_missing(SNAPSHOT_GROUP_ALL),
             snapshot.studio.clone(),
-            "no_studio",
+            FactAbsence::NoStudio,
         ),
         content_status: optional_snapshot_fact(
             !snapshot.is_missing(SNAPSHOT_GROUP_ALL),
             snapshot.content_status.clone(),
-            "no_content_status",
+            FactAbsence::NoContentStatus,
         ),
         release_date: optional_snapshot_fact(
             !snapshot.is_missing(SNAPSHOT_GROUP_ALL),
             snapshot.release_date.clone(),
-            "no_release_date",
+            FactAbsence::NoReleaseDate,
         ),
         first_aired: optional_snapshot_fact(
             !snapshot.is_missing(SNAPSHOT_GROUP_ALL),
             snapshot.first_aired.clone(),
-            "no_first_aired",
+            FactAbsence::NoFirstAired,
         ),
         release_age_days: if snapshot.is_missing(SNAPSHOT_GROUP_ALL) {
-            Observation::unknown(REASON_METADATA_UNAVAILABLE)
+            Observation::unknown(RequestHoldReason::MetadataUnavailable.as_str())
         } else {
             // A series' first air date is its release date; a movie has only
             // the one. Whichever is present is what the age is measured from.
@@ -610,9 +707,9 @@ fn build_facts(context: &RequestInputContext) -> RequestFactsDoc {
                 .as_deref()
                 .or(snapshot.first_aired.as_deref())
             {
-                None => Observation::absent_because("no_release_date"),
+                None => Observation::absent_because(FactAbsence::NoReleaseDate.code()),
                 Some(value) => match parse_release_date(value) {
-                    None => Observation::absent_because("unparseable_release_date"),
+                    None => Observation::absent_because(FactAbsence::UnparseableReleaseDate.code()),
                     Some(date) => {
                         Observation::known((context.evaluation_time.date_naive() - date).num_days())
                     }
@@ -624,21 +721,21 @@ fn build_facts(context: &RequestInputContext) -> RequestFactsDoc {
 
         // ── quality ──
         quality_profile_tiers: match &context.quality {
-            None => Observation::unknown("quality_profile_unavailable"),
+            None => Observation::unknown(RequestHoldReason::QualityProfileUnavailable.as_str()),
             Some(quality) if quality.tiers.is_empty() => {
-                Observation::absent_because("no_quality_tiers")
+                Observation::absent_because(FactAbsence::NoQualityTiers.code())
             }
             Some(quality) => Observation::known(quality.tiers.clone()),
         },
         quality_profile_max_resolution: match &context.quality {
-            None => Observation::unknown("quality_profile_unavailable"),
+            None => Observation::unknown(RequestHoldReason::QualityProfileUnavailable.as_str()),
             Some(quality) => match max_resolution_for_quality_tiers(&quality.tiers) {
-                None => Observation::absent_because("no_resolution_in_quality_tiers"),
+                None => Observation::absent_because(FactAbsence::NoResolutionInQualityTiers.code()),
                 Some(resolution) => Observation::known(resolution),
             },
         },
         quality_profile_allows_upgrades: match &context.quality {
-            None => Observation::unknown("quality_profile_unavailable"),
+            None => Observation::unknown(RequestHoldReason::QualityProfileUnavailable.as_str()),
             Some(quality) => Observation::known(quality.allow_upgrades),
         },
 
@@ -660,17 +757,17 @@ fn build_facts(context: &RequestInputContext) -> RequestFactsDoc {
         denied_last_30d: history_fact(&context.history, || context.history.denied_last_30d),
         total_approved: history_fact(&context.history, || context.history.total_approved),
         active_lease_count: match context.history.active_lease_count {
-            None => Observation::unknown("lifecycle_claims_unavailable"),
+            None => Observation::unknown(RequestHoldReason::LifecycleClaimsUnavailable.as_str()),
             Some(count) => Observation::known(count),
         },
         days_since_last_request: if !context.history.readable {
-            Observation::unknown("request_history_unavailable")
+            Observation::unknown(RequestHoldReason::RequestHistoryUnavailable.as_str())
         } else {
             match context.history.last_request_at {
                 // Never having asked for anything is an answer, not a gap: a
                 // rule can legitimately say "first-time requesters go to a
                 // human" by testing `not input.facts.days_since_last_request`.
-                None => Observation::absent_because("never_requested"),
+                None => Observation::absent_because(FactAbsence::NeverRequested.code()),
                 Some(last) => Observation::known(
                     (context.evaluation_time.date_naive() - last.date_naive()).num_days(),
                 ),
@@ -679,7 +776,7 @@ fn build_facts(context: &RequestInputContext) -> RequestFactsDoc {
 
         // ── library ──
         library_title_count: match context.library_title_count {
-            None => Observation::unknown("not_yet_collected"),
+            None => Observation::unknown(RequestHoldReason::NotYetCollected.as_str()),
             Some(count) => Observation::known(count),
         },
         ..series_shape_facts(context)
@@ -690,16 +787,20 @@ fn build_facts(context: &RequestInputContext) -> RequestFactsDoc {
 /// unknown and absent rules sit in one place.
 fn series_shape_facts(context: &RequestInputContext) -> RequestFactsDoc {
     let today = context.evaluation_time.date_naive();
-    let is_movie = context.request_facet_is_movie();
+    // The library's facet is written from its definition, so it always has one.
+    // One without would read as a series, whose facts then come out unknown.
+    let facet = context.facet_definition();
+    let has_episodes = facet.is_none_or(|facet| facet.has_episodes);
+    let has_release_windows = facet.is_some_and(|facet| facet.has_release_windows);
     let mut facts = empty_facts();
 
     // ── series shape ──
-    if is_movie {
-        facts.season_count = Observation::absent_because(fact_reason::NOT_A_SERIES);
-        facts.episode_count = Observation::absent_because(fact_reason::NOT_A_SERIES);
-        facts.aired_episode_count = Observation::absent_because(fact_reason::NOT_A_SERIES);
-        facts.unaired_episode_count = Observation::absent_because(fact_reason::NOT_A_SERIES);
-        facts.next_episode_air_date = Observation::absent_because(fact_reason::NOT_A_SERIES);
+    if !has_episodes {
+        facts.season_count = Observation::absent_because(FactAbsence::NotASeries.code());
+        facts.episode_count = Observation::absent_because(FactAbsence::NotASeries.code());
+        facts.aired_episode_count = Observation::absent_because(FactAbsence::NotASeries.code());
+        facts.unaired_episode_count = Observation::absent_because(FactAbsence::NotASeries.code());
+        facts.next_episode_air_date = Observation::absent_because(FactAbsence::NotASeries.code());
     } else {
         match context
             .snapshot
@@ -708,12 +809,12 @@ fn series_shape_facts(context: &RequestInputContext) -> RequestFactsDoc {
             .filter(|_| !context.snapshot.is_missing(SNAPSHOT_GROUP_ALL))
         {
             None => {
-                let unknown = fact_reason::METADATA_UNAVAILABLE;
-                facts.season_count = Observation::unknown(unknown);
-                facts.episode_count = Observation::unknown(unknown);
-                facts.aired_episode_count = Observation::unknown(unknown);
-                facts.unaired_episode_count = Observation::unknown(unknown);
-                facts.next_episode_air_date = Observation::unknown(unknown);
+                let unknown = RequestHoldReason::MetadataUnavailable;
+                facts.season_count = Observation::unknown(unknown.as_str());
+                facts.episode_count = Observation::unknown(unknown.as_str());
+                facts.aired_episode_count = Observation::unknown(unknown.as_str());
+                facts.unaired_episode_count = Observation::unknown(unknown.as_str());
+                facts.next_episode_air_date = Observation::unknown(unknown.as_str());
             }
             Some(shape) => {
                 let aired = shape.aired_on_or_before(today);
@@ -724,27 +825,27 @@ fn series_shape_facts(context: &RequestInputContext) -> RequestFactsDoc {
                     Observation::known((shape.episode_count - aired).max(0));
                 facts.next_episode_air_date = match shape.next_air_date_after(today) {
                     Some(day) => Observation::known(day),
-                    None => Observation::absent_because(fact_reason::NO_SCHEDULED_EPISODE),
+                    None => Observation::absent_because(FactAbsence::NoScheduledEpisode.code()),
                 };
             }
         }
     }
 
     // ── release dates ──
-    if !is_movie {
-        facts.theatrical_release_date = Observation::absent_because(fact_reason::NOT_A_MOVIE);
-        facts.digital_release_date = Observation::absent_because(fact_reason::NOT_A_MOVIE);
-        facts.physical_release_date = Observation::absent_because(fact_reason::NOT_A_MOVIE);
-        facts.home_release_available = Observation::absent_because(fact_reason::NOT_A_MOVIE);
-        facts.days_until_release = Observation::absent_because(fact_reason::NOT_A_MOVIE);
+    if !has_release_windows {
+        facts.theatrical_release_date = Observation::absent_because(FactAbsence::NotAMovie.code());
+        facts.digital_release_date = Observation::absent_because(FactAbsence::NotAMovie.code());
+        facts.physical_release_date = Observation::absent_because(FactAbsence::NotAMovie.code());
+        facts.home_release_available = Observation::absent_because(FactAbsence::NotAMovie.code());
+        facts.days_until_release = Observation::absent_because(FactAbsence::NotAMovie.code());
     } else {
         let dates = context.snapshot.release_dates.as_ref();
         let unknown = match dates {
             _ if context.snapshot.is_missing(SNAPSHOT_GROUP_ALL) => {
-                Some(fact_reason::METADATA_UNAVAILABLE)
+                Some(RequestHoldReason::MetadataUnavailable)
             }
-            None => Some(fact_reason::METADATA_UNAVAILABLE),
-            Some(dates) if !dates.fetched => Some(fact_reason::NOT_YET_COLLECTED),
+            None => Some(RequestHoldReason::MetadataUnavailable),
+            Some(dates) if !dates.fetched => Some(RequestHoldReason::NotYetCollected),
             Some(_) => None,
         };
         match (unknown, dates) {
@@ -754,16 +855,16 @@ fn series_shape_facts(context: &RequestInputContext) -> RequestFactsDoc {
                         .as_deref()
                         .and_then(crate::media_requests::snapshot::parse_metadata_day)
                 };
-                let date_fact = |value: &Option<String>, absent: &'static str| match day(value) {
+                let date_fact = |value: &Option<String>, absent: FactAbsence| match day(value) {
                     Some(date) => Observation::known(date.format("%Y-%m-%d").to_string()),
-                    None => Observation::absent_because(absent),
+                    None => Observation::absent_because(absent.code()),
                 };
                 facts.theatrical_release_date =
-                    date_fact(&dates.theatrical, fact_reason::NO_THEATRICAL_RELEASE_DATE);
+                    date_fact(&dates.theatrical, FactAbsence::NoTheatricalReleaseDate);
                 facts.digital_release_date =
-                    date_fact(&dates.digital, fact_reason::NO_DIGITAL_RELEASE_DATE);
+                    date_fact(&dates.digital, FactAbsence::NoDigitalReleaseDate);
                 facts.physical_release_date =
-                    date_fact(&dates.physical, fact_reason::NO_PHYSICAL_RELEASE_DATE);
+                    date_fact(&dates.physical, FactAbsence::NoPhysicalReleaseDate);
                 let home = [day(&dates.digital), day(&dates.physical)];
                 facts.home_release_available =
                     Observation::known(home.iter().flatten().any(|released| *released <= today));
@@ -772,20 +873,20 @@ fn series_shape_facts(context: &RequestInputContext) -> RequestFactsDoc {
                     .flatten()
                     .collect();
                 facts.days_until_release = match all.iter().min() {
-                    None => Observation::absent_because(fact_reason::NO_RELEASE_DATE),
+                    None => Observation::absent_because(FactAbsence::NoReleaseDate.code()),
                     Some(earliest) if *earliest <= today => {
-                        Observation::absent_because(fact_reason::ALREADY_RELEASED)
+                        Observation::absent_because(FactAbsence::AlreadyReleased.code())
                     }
                     Some(earliest) => Observation::known((*earliest - today).num_days()),
                 };
             }
             (reason, _) => {
-                let reason = reason.unwrap_or(fact_reason::METADATA_UNAVAILABLE);
-                facts.theatrical_release_date = Observation::unknown(reason);
-                facts.digital_release_date = Observation::unknown(reason);
-                facts.physical_release_date = Observation::unknown(reason);
-                facts.home_release_available = Observation::unknown(reason);
-                facts.days_until_release = Observation::unknown(reason);
+                let reason = reason.unwrap_or(RequestHoldReason::MetadataUnavailable);
+                facts.theatrical_release_date = Observation::unknown(reason.as_str());
+                facts.digital_release_date = Observation::unknown(reason.as_str());
+                facts.physical_release_date = Observation::unknown(reason.as_str());
+                facts.home_release_available = Observation::unknown(reason.as_str());
+                facts.days_until_release = Observation::unknown(reason.as_str());
             }
         }
     }
@@ -801,18 +902,18 @@ fn series_shape_facts(context: &RequestInputContext) -> RequestFactsDoc {
     match &context.watchlist {
         RequestWatchlistContext::NotLinked => {
             facts.on_requester_watchlist =
-                Observation::absent_because(fact_reason::NO_WATCHLIST_LINKED);
+                Observation::absent_because(FactAbsence::NoWatchlistLinked.code());
             facts.requester_watchlist_days =
-                Observation::absent_because(fact_reason::NO_WATCHLIST_LINKED);
+                Observation::absent_because(FactAbsence::NoWatchlistLinked.code());
         }
         RequestWatchlistContext::Unavailable(reason) => {
-            facts.on_requester_watchlist = Observation::unknown(*reason);
-            facts.requester_watchlist_days = Observation::unknown(*reason);
+            facts.on_requester_watchlist = Observation::unknown(reason.as_str());
+            facts.requester_watchlist_days = Observation::unknown(reason.as_str());
         }
         RequestWatchlistContext::Known { first_seen_at } => {
             facts.on_requester_watchlist = Observation::known(first_seen_at.is_some());
             facts.requester_watchlist_days = match first_seen_at {
-                None => Observation::absent_because(fact_reason::NOT_ON_A_WATCHLIST),
+                None => Observation::absent_because(FactAbsence::NotOnAWatchlist.code()),
                 Some(first) => Observation::known((today - first.date_naive()).num_days().max(0)),
             };
         }
@@ -820,24 +921,24 @@ fn series_shape_facts(context: &RequestInputContext) -> RequestFactsDoc {
 
     // ── list exclusions and the requester's library footprint ──
     facts.list_excluded = match context.list_excluded {
-        None => Observation::unknown(fact_reason::LIST_EXCLUSIONS_UNAVAILABLE),
+        None => Observation::unknown(RequestHoldReason::ListExclusionsUnavailable.as_str()),
         Some(excluded) => Observation::known(excluded),
     };
     facts.requester_titles_in_library_count = match context.requester_titles_in_library_count {
-        None => Observation::unknown(fact_reason::REQUESTER_TITLES_UNAVAILABLE),
+        None => Observation::unknown(RequestHoldReason::RequesterTitlesUnavailable.as_str()),
         Some(count) => Observation::known(count),
     };
 
     // ── storage ──
     facts.storage_root_id = match &context.storage.root_id {
-        None => Observation::unknown(fact_reason::STORAGE_ROOT_UNAVAILABLE),
+        None => Observation::unknown(RequestHoldReason::StorageRootUnavailable.as_str()),
         Some(root_id) => Observation::known(root_id.clone()),
     };
     match context.storage.capacity {
         Err(reason) => {
-            facts.storage_available_bytes = Observation::unknown(reason);
-            facts.storage_total_bytes = Observation::unknown(reason);
-            facts.storage_available_percent = Observation::unknown(reason);
+            facts.storage_available_bytes = Observation::unknown(reason.as_str());
+            facts.storage_total_bytes = Observation::unknown(reason.as_str());
+            facts.storage_available_percent = Observation::unknown(reason.as_str());
         }
         Ok(figures) => {
             let sampled_at = figures.sampled_at.to_rfc3339();
@@ -856,10 +957,10 @@ fn series_shape_facts(context: &RequestInputContext) -> RequestFactsDoc {
 /// A fact document whose every field is unknown, for [`series_shape_facts`] to
 /// fill; [`build_facts`] overrides every field it owns.
 fn empty_facts() -> RequestFactsDoc {
-    let unset = || fact_reason::NOT_YET_COLLECTED;
+    let unset = || RequestHoldReason::NotYetCollected;
     macro_rules! unset_facts {
         ($($field:ident),* $(,)?) => {
-            RequestFactsDoc { $($field: Observation::unknown(unset()),)* }
+            RequestFactsDoc { $($field: Observation::unknown(unset().as_str()),)* }
         };
     }
     unset_facts!(
@@ -926,8 +1027,9 @@ fn empty_facts() -> RequestFactsDoc {
 }
 
 impl RequestInputContext {
-    fn request_facet_is_movie(&self) -> bool {
-        self.library.facet == MediaFacet::Movie.as_str()
+    /// The definition of the facet of the library the request is for.
+    fn facet_definition(&self) -> Option<&'static crate::FacetDefinition> {
+        MediaFacet::parse(&self.library.facet).map(|facet| crate::facet_definition(&facet))
     }
 }
 
@@ -940,14 +1042,14 @@ fn snapshot_fact<T, F>(
 ) -> Observation<T>
 where
     T: serde::Serialize,
-    F: FnOnce() -> Result<T, &'static str>,
+    F: FnOnce() -> Result<T, FactAbsence>,
 {
     if snapshot.is_missing(group) {
-        return Observation::unknown(REASON_METADATA_UNAVAILABLE);
+        return Observation::unknown(RequestHoldReason::MetadataUnavailable.as_str());
     }
     match resolve() {
         Ok(value) => Observation::known(value),
-        Err(reason) => Observation::absent_because(reason),
+        Err(reason) => Observation::absent_because(reason.code()),
     }
 }
 
@@ -956,14 +1058,14 @@ where
 fn optional_snapshot_fact<T: serde::Serialize>(
     group_known: bool,
     value: Option<T>,
-    absent_reason: &'static str,
+    absent_reason: FactAbsence,
 ) -> Observation<T> {
     if !group_known {
-        return Observation::unknown(REASON_METADATA_UNAVAILABLE);
+        return Observation::unknown(RequestHoldReason::MetadataUnavailable.as_str());
     }
     match value {
         Some(value) => Observation::known(value),
-        None => Observation::absent_because(absent_reason),
+        None => Observation::absent_because(absent_reason.code()),
     }
 }
 
@@ -974,7 +1076,7 @@ fn mark_unread_facts(facts: &mut RequestFactsDoc, reads: RequestFactReads) {
         ($name:expr; $($field:ident),* $(,)?) => {
             match $name {
                 $(stringify!($field) => {
-                    facts.$field = Observation::unknown(fact_reason::NOT_YET_COLLECTED);
+                    facts.$field = Observation::unknown(RequestHoldReason::NotYetCollected.as_str());
                 })*
                 other => debug_assert!(false, "no fact named {other}"),
             }
@@ -1013,7 +1115,7 @@ fn catalog_fact<T: serde::Serialize, F: FnOnce() -> T>(
     if catalog.readable {
         Observation::known(resolve())
     } else {
-        Observation::unknown("catalog_unavailable")
+        Observation::unknown(RequestHoldReason::CatalogUnavailable.as_str())
     }
 }
 
@@ -1024,7 +1126,7 @@ fn history_fact<T: serde::Serialize, F: FnOnce() -> T>(
     if history.readable {
         Observation::known(resolve())
     } else {
-        Observation::unknown("request_history_unavailable")
+        Observation::unknown(RequestHoldReason::RequestHistoryUnavailable.as_str())
     }
 }
 
@@ -1205,7 +1307,7 @@ impl AppUseCase {
             self.request_watchlist_context(actor, draft, evaluation_time)
                 .await
         } else {
-            RequestWatchlistContext::Unavailable(fact_reason::NOT_YET_COLLECTED)
+            RequestWatchlistContext::Unavailable(RequestHoldReason::NotYetCollected)
         };
         let list_excluded = if reads.list_exclusion {
             self.request_list_excluded(draft).await
@@ -1265,7 +1367,9 @@ impl AppUseCase {
             Ok(subscriptions) => subscriptions,
             Err(error) => {
                 tracing::warn!(error = %error, "could not read the requester's lists; watchlist facts are unknown");
-                return RequestWatchlistContext::Unavailable(fact_reason::LIST_STORE_UNREADABLE);
+                return RequestWatchlistContext::Unavailable(
+                    RequestHoldReason::ListStoreUnreadable,
+                );
             }
         };
         let watchlists: Vec<_> = subscriptions
@@ -1284,16 +1388,16 @@ impl AppUseCase {
         }
         for watchlist in &watchlists {
             let Some(last_at) = watchlist.sync.last_at else {
-                return RequestWatchlistContext::Unavailable(fact_reason::WATCHLIST_NOT_SYNCED);
+                return RequestWatchlistContext::Unavailable(RequestHoldReason::WatchlistNotSynced);
             };
             if matches!(
                 watchlist.sync.state,
                 scryer_domain::ListSyncState::New | scryer_domain::ListSyncState::Fail
             ) {
-                return RequestWatchlistContext::Unavailable(fact_reason::WATCHLIST_NOT_SYNCED);
+                return RequestWatchlistContext::Unavailable(RequestHoldReason::WatchlistNotSynced);
             }
             if evaluation_time - last_at > watchlist_freshness_window(watchlist.interval_seconds) {
-                return RequestWatchlistContext::Unavailable(fact_reason::WATCHLIST_STALE);
+                return RequestWatchlistContext::Unavailable(RequestHoldReason::WatchlistStale);
             }
         }
         let ids: Vec<String> = watchlists
@@ -1308,13 +1412,15 @@ impl AppUseCase {
             Ok(rows) => rows,
             Err(error) => {
                 tracing::warn!(error = %error, "could not read the requester's watchlist rows; watchlist facts are unknown");
-                return RequestWatchlistContext::Unavailable(fact_reason::LIST_STORE_UNREADABLE);
+                return RequestWatchlistContext::Unavailable(
+                    RequestHoldReason::ListStoreUnreadable,
+                );
             }
         };
-        let draft_is_movie = draft.facet == MediaFacet::Movie;
+        let entity = crate::facet_definition(&draft.facet).metadata_entity;
         let first_seen_at = rows
             .iter()
-            .filter(|row| (row.kind == MediaFacet::Movie) == draft_is_movie)
+            .filter(|row| crate::facet_definition(&row.kind).metadata_entity == entity)
             .filter(|row| {
                 row.external_ids.iter().any(|listed| {
                     draft
@@ -1743,7 +1849,7 @@ impl AppUseCase {
 
 fn storage_figures(
     reading: crate::disk::capacity::StorageCapacityReading,
-) -> Result<RequestStorageFigures, &'static str> {
+) -> Result<RequestStorageFigures, RequestHoldReason> {
     match reading {
         crate::disk::capacity::StorageCapacityReading::Known {
             sampled_at,
@@ -1757,7 +1863,8 @@ fn storage_figures(
         }),
         other => Err(other
             .unknown_reason()
-            .unwrap_or(fact_reason::STORAGE_CAPACITY_UNAVAILABLE)),
+            .map(RequestHoldReason::from)
+            .unwrap_or(RequestHoldReason::StorageCapacityUnavailable)),
     }
 }
 

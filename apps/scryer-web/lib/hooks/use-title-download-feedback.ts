@@ -25,19 +25,23 @@ import {
  * Whether any download client is configured, or `null` until that is known.
  * Read again whenever the overview moves to another title. For an overview
  * whose own query does not report it; the series and anime overview reads it
- * from its overview query instead.
+ * from its overview query instead. The server refuses the answer to a viewer
+ * without privileged access to the title's library, so it is not asked for one
+ * and stays `null`.
  */
 export function useDownloadClientsConfigured(
   titleId: string | null,
+  libraryId: string | null | undefined,
 ): boolean | null {
   const client = useClient();
+  const canViewInternals = useCanViewTitleInternals(libraryId);
   const [answer, setAnswer] = React.useState<{
     titleId: string;
     configured: boolean;
   } | null>(null);
 
   React.useEffect(() => {
-    if (!titleId) {
+    if (!titleId || !canViewInternals) {
       return;
     }
     let cancelled = false;
@@ -66,9 +70,9 @@ export function useDownloadClientsConfigured(
     return () => {
       cancelled = true;
     };
-  }, [client, titleId]);
+  }, [canViewInternals, client, titleId]);
 
-  return titleId !== null && answer?.titleId === titleId
+  return titleId !== null && canViewInternals && answer?.titleId === titleId
     ? answer.configured
     : null;
 }

@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { resolveStatusToastLevel } from "./status-toast.ts";
+import {
+  FORM_VALIDATION_STATUS,
+  resolveStatusToastLevel,
+} from "./status-toast.ts";
 
 // Failures as the server words them. None says "failed" or "error", which is
 // why the level has to come from the code path that caught them.
@@ -67,4 +70,12 @@ test("a status raised without a level does not toast, whatever it says", () => {
 test("an empty status never toasts, whatever level was asked for", () => {
   assert.equal(resolveStatusToastLevel("", { level: "SUCCESS" }), null);
   assert.equal(resolveStatusToastLevel("   ", { level: "ERROR" }), null);
+});
+
+test("a form mistake is shown but kept out of the notification history", () => {
+  assert.equal(
+    resolveStatusToastLevel("Enter a name.", FORM_VALIDATION_STATUS),
+    "ERROR",
+  );
+  assert.equal(FORM_VALIDATION_STATUS.history, false);
 });

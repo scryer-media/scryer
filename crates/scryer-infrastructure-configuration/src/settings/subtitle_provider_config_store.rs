@@ -5,13 +5,13 @@ use chrono::Utc;
 use scryer_application::{
     AppError, AppResult, SubtitleProviderConfigRepository, SubtitleProviderConfigUpdate,
 };
-use scryer_domain::SubtitleProviderConfig;
+use scryer_domain::{StoredFacets, SubtitleProviderConfig};
 
 use crate::config_store::{
-    current_encryption_key, decrypt_value, enabled_facets_from_json, maybe_encrypt_value,
+    StoredEnabledFacets, current_encryption_key, decrypt_value, maybe_encrypt_value,
 };
 use crate::encryption::EncryptionKey;
-use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore, repo_err};
+use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore};
 
 const SUBTITLE_PROVIDER_COLUMNS: &str = "id, name, provider_type, config_json, is_enabled,
     enabled_facets, last_health_status, last_error, last_error_at, disabled_until,
@@ -130,9 +130,7 @@ impl SubtitleProviderConfigRepository for SubtitleProviderConfigStore {
         }
         if let Some(enabled_facets) = update.enabled_facets.as_ref() {
             assignments.push("enabled_facets = {}".to_string());
-            args.push(SqlArg::Json(
-                serde_json::to_value(enabled_facets).map_err(repo_err)?,
-            ));
+            args.push(scryer_infrastructure_sql::json::json_arg(enabled_facets)?);
         }
         if let Some(is_enabled) = update.is_enabled {
             assignments.push("is_enabled = {}".to_string());
@@ -157,7 +155,7 @@ impl SubtitleProviderConfigRepository for SubtitleProviderConfigStore {
 
         if assignments.len() == 1 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::CONFIGURATION_SUBTITLE_PROVIDER_UPDATE_EMPTY,
+                crate::error_reasons::SubtitleProviderReason::UpdateEmpty,
                 "at least one subtitle provider config field must be provided",
             ));
         }
@@ -179,7 +177,7 @@ impl SubtitleProviderConfigRepository for SubtitleProviderConfigStore {
                 Box::pin(async move {
                     let rows = SqlRuntime::execute(SqlExec::Tx(tx), &sql, &args).await?;
                     if rows == 0 {
-                        return Err(AppError::not_found_reason(crate::error_reasons::CONFIGURATION_SUBTITLE_PROVIDER_CONFIG_NOT_FOUND, format!("subtitle provider config {id}")));
+                        return Err(AppError::not_found_reason(crate::error_reasons::SubtitleProviderReason::ConfigNotFound, format!("subtitle provider config {id}")));
                     }
                     fetch_optional_subtitle_provider(
                         SqlExec::Tx(tx),
@@ -190,7 +188,7 @@ impl SubtitleProviderConfigRepository for SubtitleProviderConfigStore {
                         encryption_key.as_ref(),
                     )
                     .await?
-                    .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::CONFIGURATION_SUBTITLE_PROVIDER_CONFIG_NOT_FOUND, format!("subtitle provider config {id}")))
+                    .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::SubtitleProviderReason::ConfigNotFound, format!("subtitle provider config {id}")))
                 })
             },
         )
@@ -213,7 +211,7 @@ impl SubtitleProviderConfigRepository for SubtitleProviderConfigStore {
                     .await?;
                     if rows == 0 {
                         return Err(AppError::not_found_reason(
-                            crate::error_reasons::CONFIGURATION_SUBTITLE_PROVIDER_CONFIG_NOT_FOUND,
+                            crate::error_reasons::SubtitleProviderReason::ConfigNotFound,
                             format!("subtitle provider config {id}"),
                         ));
                     }
@@ -235,7 +233,7 @@ fn subtitle_provider_insert_args(
         SqlArg::Text(config.provider_type.clone()),
         SqlArg::Text(maybe_encrypt_value(encryption_key, &config.config_json)?),
         SqlArg::Bool(config.is_enabled),
-        SqlArg::Json(serde_json::to_value(&config.enabled_facets).map_err(repo_err)?),
+        scryer_infrastructure_sql::json::json_arg(&config.enabled_facets)?,
         SqlArg::OptText(config.last_health_status.clone()),
         SqlArg::OptText(config.last_error.clone()),
         SqlArg::OptTimestamp(config.last_error_at),
@@ -274,10 +272,10 @@ fn row_to_subtitle_provider_config(
     row: &SqlRow,
     encryption_key: Option<&EncryptionKey>,
 ) -> AppResult<SubtitleProviderConfig> {
-    let enabled_facets = row
-        .opt_json("enabled_facets")?
-        .ok_or_else(|| AppError::Repository("enabled_facets must be a JSON array".to_string()))
-        .and_then(enabled_facets_from_json)?;
+    let stored_facets = row
+        .json_as::<StoredEnabledFacets>("enabled_facets")?
+        .ok_or_else(|| AppError::Repository("enabled_facets must be a JSON array".to_string()))?
+        .0;
 
     Ok(SubtitleProviderConfig {
         id: row.text("id")?,
@@ -289,7 +287,7 @@ fn row_to_subtitle_provider_config(
             "config_json",
             true,
         )?,
-        enabled_facets,
+        enabled_facets: StoredFacets::read(stored_facets),
         is_enabled: row.bool("is_enabled")?,
         last_health_status: row.opt_text("last_health_status")?,
         last_error: row.opt_text("last_error")?,

@@ -1,0 +1,31 @@
+package scryer:archive@1.3.0;
+
+/// The archive-extractor contract, revision 1.3.
+///
+/// The imports, `describe`, the JSON, its meaning and the preopened directories
+/// are those of 1.2. The one change is that `process` is an `async` function.
+///
+/// A component built for WASI Preview 3 reads and writes files through
+/// asynchronous imports, and waiting for one inside a plain function traps. In
+/// an `async` function it may wait, so an extractor of this revision can use
+/// its directories whichever WASI generation it is built for. The extractor
+/// itself need not be asynchronous: it may block until its work is done.
+///
+/// As in 1.2, every call of `scryer:payload/held` answers `not-available`.
+///
+/// The imports are the same as those of 1.2, so the host reads this revision
+/// from the artifact by the type of `process`, and keeps serving 1.0, 1.1 and
+/// 1.2 artifacts as before.
+world archive-extractor {
+  import scryer:archive/crypto@1.1.0;
+  import scryer:payload/held@1.0.0;
+
+  enum invocation-error {
+    failed,
+    cancelled,
+    invalid-response,
+  }
+
+  export describe: func() -> list<u8>;
+  export process: async func(request: list<u8>) -> result<list<u8>, invocation-error>;
+}

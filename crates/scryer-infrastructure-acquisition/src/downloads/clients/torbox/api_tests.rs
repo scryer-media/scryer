@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use scryer_application::{AppError, PluginFailureReason, torbox_refusal};
+use scryer_application::{AppError, PluginFailureReason, torbox_refusal::TorboxRefusal};
 use serde_json::{Value, json};
 use wiremock::matchers::{body_json, header, method, path, query_param};
 use wiremock::{Mock, MockServer, Request, ResponseTemplate};
@@ -65,7 +65,7 @@ fn nzb_create() -> TorboxUsenetCreate {
     TorboxUsenetCreate {
         source: TorboxUsenetSource::File {
             file_name: "synthetic-fixture.nzb".to_string(),
-            bytes: b"<nzb>synthetic</nzb>".to_vec(),
+            bytes: b"<nzb>synthetic</nzb>".to_vec().into(),
         },
         name: Some("Synthetic.Fixture.Two".to_string()),
         password: Some("synthetic-archive-pass".to_string()),
@@ -194,7 +194,7 @@ async fn create_torrent_from_a_file_uploads_it_as_the_file_part() {
         .create_torrent(TorboxTorrentCreate {
             source: TorboxTorrentSource::File {
                 file_name: "synthetic-fixture.torrent".to_string(),
-                bytes: b"d8:announce0:e".to_vec(),
+                bytes: b"d8:announce0:e".to_vec().into(),
             },
             seed: None,
             allow_zip: true,
@@ -663,22 +663,22 @@ async fn control_calls_send_exactly_one_id_and_never_all() {
 // --- error mapping --------------------------------------------------------
 
 enum Expect {
-    Refused(&'static str),
-    NotFound(&'static str),
-    Temporary(&'static str, Option<Duration>),
+    Refused(TorboxRefusal),
+    NotFound(TorboxRefusal),
+    Temporary(TorboxRefusal, Option<Duration>),
     Failed(PluginFailureReason),
 }
 
 fn assert_maps(error: AppError, expect: &Expect, label: &str) {
     match (expect, &error) {
         (Expect::Refused(reason), AppError::ValidationRefused { .. }) => {
-            assert_eq!(error.reason(), Some(*reason), "{label}");
+            assert_eq!(error.reason(), Some(reason.code()), "{label}");
         }
         (Expect::NotFound(reason), AppError::NotFoundReason { .. }) => {
-            assert_eq!(error.reason(), Some(*reason), "{label}");
+            assert_eq!(error.reason(), Some(reason.code()), "{label}");
         }
         (Expect::Temporary(reason, delay), AppError::TemporaryUnavailable { retry_after, .. }) => {
-            assert_eq!(error.reason(), Some(*reason), "{label}");
+            assert_eq!(error.reason(), Some(reason.code()), "{label}");
             assert_eq!(retry_after, delay, "{label}");
         }
         (Expect::Failed(reason), AppError::PluginFailed { failure, .. }) => {
@@ -695,94 +695,90 @@ async fn every_documented_code_maps_to_its_reason() {
         (
             403,
             "NO_AUTH",
-            Expect::Refused(torbox_refusal::TOKEN_REJECTED),
+            Expect::Refused(TorboxRefusal::TokenRejected),
         ),
         (
             403,
             "BAD_TOKEN",
-            Expect::Refused(torbox_refusal::TOKEN_REJECTED),
+            Expect::Refused(TorboxRefusal::TokenRejected),
         ),
         (
             403,
             "AUTH_ERROR",
-            Expect::Refused(torbox_refusal::TOKEN_REJECTED),
+            Expect::Refused(TorboxRefusal::TokenRejected),
         ),
         (
             403,
             "PLAN_RESTRICTED_FEATURE",
-            Expect::Refused(torbox_refusal::PLAN_RESTRICTED),
+            Expect::Refused(TorboxRefusal::PlanRestricted),
         ),
         (
             400,
             "ACTIVE_LIMIT",
-            Expect::Temporary(torbox_refusal::ACTIVE_LIMIT, None),
+            Expect::Temporary(TorboxRefusal::ActiveLimit, None),
         ),
         (
             400,
             "COOLDOWN_LIMIT",
-            Expect::Temporary(torbox_refusal::COOLDOWN_LIMIT, None),
+            Expect::Temporary(TorboxRefusal::CooldownLimit, None),
         ),
         (
             400,
             "MONTHLY_LIMIT",
-            Expect::Refused(torbox_refusal::MONTHLY_LIMIT),
+            Expect::Refused(TorboxRefusal::MonthlyLimit),
         ),
         (
             400,
             "DOWNLOAD_TOO_LARGE",
-            Expect::Refused(torbox_refusal::DOWNLOAD_TOO_LARGE),
+            Expect::Refused(TorboxRefusal::DownloadTooLarge),
         ),
         (
             400,
             "BOZO_TORRENT",
-            Expect::Refused(torbox_refusal::INVALID_TORRENT),
+            Expect::Refused(TorboxRefusal::InvalidTorrent),
         ),
-        (
-            400,
-            "BOZO_NZB",
-            Expect::Refused(torbox_refusal::INVALID_NZB),
-        ),
+        (400, "BOZO_NZB", Expect::Refused(TorboxRefusal::InvalidNzb)),
         (
             400,
             "DUPLICATE_ITEM",
-            Expect::Refused(torbox_refusal::DUPLICATE_ITEM),
+            Expect::Refused(TorboxRefusal::DuplicateItem),
         ),
         (
             400,
             "LINK_OFFLINE",
-            Expect::Refused(torbox_refusal::LINK_OFFLINE),
+            Expect::Refused(TorboxRefusal::LinkOffline),
         ),
         (
             400,
             "ITEM_NOT_FOUND",
-            Expect::NotFound(torbox_refusal::ITEM_NOT_FOUND),
+            Expect::NotFound(TorboxRefusal::ItemNotFound),
         ),
         (
             500,
             "DATABASE_ERROR",
-            Expect::Temporary(torbox_refusal::UNAVAILABLE, server_default),
+            Expect::Temporary(TorboxRefusal::Unavailable, server_default),
         ),
         (
             500,
             "UNKNOWN_ERROR",
-            Expect::Temporary(torbox_refusal::UNAVAILABLE, server_default),
+            Expect::Temporary(TorboxRefusal::Unavailable, server_default),
         ),
         (
             500,
             "NO_SERVERS_AVAILABLE_ERROR",
-            Expect::Temporary(torbox_refusal::UNAVAILABLE, server_default),
+            Expect::Temporary(TorboxRefusal::Unavailable, server_default),
         ),
         (
             500,
             "DOWNLOAD_SERVER_ERROR",
-            Expect::Temporary(torbox_refusal::UNAVAILABLE, server_default),
+            Expect::Temporary(TorboxRefusal::Unavailable, server_default),
         ),
         // An undocumented code is still a server fault by TorBox's suffix
         // convention, even on a 400.
         (
             400,
             "FUTURE_STORAGE_ERROR",
-            Expect::Temporary(torbox_refusal::UNAVAILABLE, server_default),
+            Expect::Temporary(TorboxRefusal::Unavailable, server_default),
         ),
         (
             400,
@@ -857,7 +853,7 @@ async fn a_duplicate_create_is_a_typed_refusal() {
     assert!(!error.outcome_unknown());
     assert_eq!(
         AppError::from(error).reason(),
-        Some(torbox_refusal::DUPLICATE_ITEM)
+        Some(TorboxRefusal::DuplicateItem.code())
     );
 }
 
@@ -868,18 +864,18 @@ async fn uncoded_refusals_map_by_status() {
     let cases = [
         (
             ResponseTemplate::new(403).set_body_string("Forbidden"),
-            Expect::Refused(torbox_refusal::TOKEN_REJECTED),
+            Expect::Refused(TorboxRefusal::TokenRejected),
         ),
         (
             ResponseTemplate::new(502).set_body_string("<html>bad gateway</html>"),
             Expect::Temporary(
-                torbox_refusal::UNAVAILABLE,
+                TorboxRefusal::Unavailable,
                 Some(TORBOX_DEFAULT_SERVER_FAULT_RETRY),
             ),
         ),
         (
             ResponseTemplate::new(503).insert_header("retry-after", "30"),
-            Expect::Temporary(torbox_refusal::UNAVAILABLE, Some(Duration::from_secs(30))),
+            Expect::Temporary(TorboxRefusal::Unavailable, Some(Duration::from_secs(30))),
         ),
         (
             ResponseTemplate::new(404).set_body_string("missing"),
@@ -915,7 +911,7 @@ async fn a_429_honors_retry_after_and_falls_back_without_it() {
     }
     assert_maps(
         error.into_app_error(),
-        &Expect::Temporary(torbox_refusal::RATE_LIMITED, Some(Duration::from_secs(120))),
+        &Expect::Temporary(TorboxRefusal::RateLimited, Some(Duration::from_secs(120))),
         "with retry-after",
     );
 
@@ -944,7 +940,7 @@ async fn a_429_honors_retry_after_and_falls_back_without_it() {
     assert_maps(
         error.into_app_error(),
         &Expect::Temporary(
-            torbox_refusal::RATE_LIMITED,
+            TorboxRefusal::RateLimited,
             Some(TORBOX_DEFAULT_RATE_LIMIT_RETRY),
         ),
         "without retry-after",
@@ -979,7 +975,7 @@ async fn a_cached_only_create_that_torbox_declines_is_not_cached() {
         assert!(matches!(error, TorboxError::NotCached { .. }), "{error:?}");
         assert_maps(
             error.into_app_error(),
-            &Expect::Refused(torbox_refusal::NOT_CACHED),
+            &Expect::Refused(TorboxRefusal::NotCached),
             "not cached",
         );
     }
@@ -1011,7 +1007,7 @@ async fn download_not_cached_is_not_cached_whatever_the_create_asked() {
         );
         assert_maps(
             error.into_app_error(),
-            &Expect::Refused(torbox_refusal::NOT_CACHED),
+            &Expect::Refused(TorboxRefusal::NotCached),
             "not cached",
         );
     }
@@ -1036,7 +1032,7 @@ async fn download_not_cached_outside_a_create_maps_to_not_cached() {
     );
     assert_maps(
         error.into_app_error(),
-        &Expect::Refused(torbox_refusal::NOT_CACHED),
+        &Expect::Refused(TorboxRefusal::NotCached),
         "list",
     );
 }

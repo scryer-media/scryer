@@ -89,8 +89,8 @@ async fn a_permission_manager_lists_users_but_gains_no_other_user_call() {
         .await
         .expect_err("setting a password still needs Manage Users");
     assert_eq!(
-        refused.reason(),
-        Some(crate::error_reasons::authorization::ACTION_PERMISSION_DENIED)
+        crate::AuthorizationReason::of(&refused),
+        Some(crate::AuthorizationReason::ActionPermissionDenied)
     );
 
     let curator = test_user_with_app_permissions(
@@ -102,8 +102,8 @@ async fn a_permission_manager_lists_users_but_gains_no_other_user_call() {
         .await
         .expect_err("neither permission refuses the listing");
     assert_eq!(
-        refused.reason(),
-        Some(crate::error_reasons::authorization::ACTION_PERMISSION_DENIED)
+        crate::AuthorizationReason::of(&refused),
+        Some(crate::AuthorizationReason::ActionPermissionDenied)
     );
 }
 
@@ -320,8 +320,8 @@ async fn create_user_rejects_anonymous_username() {
         panic!("anonymous username should be reserved");
     };
     assert_eq!(
-        reason,
-        crate::error_reasons::security::ANONYMOUS_RESERVED_AUTHLESS_AUDIT_ATTRIBUTION
+        crate::SecurityReason::parse(reason),
+        Some(crate::SecurityReason::AnonymousReservedAuthlessAuditAttribution)
     );
     assert!(message.contains("anonymous is reserved"));
 }
@@ -339,8 +339,8 @@ async fn ensure_default_admin_rejects_anonymous_username() {
         panic!("anonymous default admin username should be reserved");
     };
     assert_eq!(
-        reason,
-        crate::error_reasons::security::ANONYMOUS_RESERVED_AUTHLESS_AUDIT_ATTRIBUTION
+        crate::SecurityReason::parse(reason),
+        Some(crate::SecurityReason::AnonymousReservedAuthlessAuditAttribution)
     );
     assert!(message.contains("anonymous is reserved"));
 }
@@ -366,10 +366,7 @@ async fn delete_title_removes_title_from_catalog() {
         .await
         .expect("create title");
 
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+    set_test_app_permissions(&app, &user.id, user.authorization.app)
         .await
         .expect("persist fixture administrator permissions");
     app.delete_title(&user, &created.id, false, None)
@@ -507,6 +504,18 @@ async fn title_deletion_job_runs_are_visible_to_actor_without_system_settings() 
     revoked_library_media_run.operation_type =
         "media_file_deletion:revoked-library:file-revoked".to_string();
     job_runs.seed(revoked_library_media_run).await;
+    let current_library = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    for (id, libraries) in [
+        ("own-chosen-files-current-library", current_library.clone()),
+        (
+            "own-chosen-files-revoked-library",
+            format!("{current_library},revoked-library"),
+        ),
+    ] {
+        let mut run = make_run(id, JobKey::MediaFileDeletion, Some(manager.id.clone()));
+        run.operation_type = format!("media_file_deletion_batch:{libraries}:2");
+        job_runs.seed(run).await;
+    }
 
     let manager_runs = app
         .list_job_runs(&manager, JobKey::TitleDeletion, 10)
@@ -519,10 +528,18 @@ async fn title_deletion_job_runs_are_visible_to_actor_without_system_settings() 
         .list_job_runs(&manager, JobKey::MediaFileDeletion, 10)
         .await
         .expect("manager can list own scoped media file deletion runs");
-    assert_eq!(media_file_runs.len(), 1);
+    let mut media_file_run_ids = media_file_runs
+        .iter()
+        .map(|run| run.id.as_str())
+        .collect::<Vec<_>>();
+    media_file_run_ids.sort_unstable();
     assert_eq!(
-        media_file_runs[0].id,
-        "own-media-file-delete-current-library"
+        media_file_run_ids,
+        [
+            "own-chosen-files-current-library",
+            "own-media-file-delete-current-library",
+        ],
+        "a run is seen only while every library it names may be managed"
     );
 
     let denied = app.list_job_runs(&manager, JobKey::Housekeeping, 10).await;
@@ -1237,6 +1254,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
 
     *download_client.queue_items.lock().await = vec![
         DownloadQueueItem {
+            post_processing_stage: None,
             supports_pause: true,
             supports_resume: true,
             client_job_protocol: None,
@@ -1257,6 +1275,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
             import_transfer_started_at: None,
             import_transfer_updated_at: None,
             size_bytes: None,
+            downloaded_bytes: None,
             remaining_seconds: None,
             queued_at: None,
             last_updated_at: None,
@@ -1281,8 +1300,10 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
             tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
+            attention_source_fault: None,
         },
         DownloadQueueItem {
+            post_processing_stage: None,
             supports_pause: true,
             supports_resume: true,
             client_job_protocol: None,
@@ -1303,6 +1324,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
             import_transfer_started_at: None,
             import_transfer_updated_at: None,
             size_bytes: None,
+            downloaded_bytes: None,
             remaining_seconds: None,
             queued_at: None,
             last_updated_at: None,
@@ -1327,8 +1349,10 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
             tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
+            attention_source_fault: None,
         },
         DownloadQueueItem {
+            post_processing_stage: None,
             supports_pause: true,
             supports_resume: true,
             client_job_protocol: None,
@@ -1349,6 +1373,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
             import_transfer_started_at: None,
             import_transfer_updated_at: None,
             size_bytes: None,
+            downloaded_bytes: None,
             remaining_seconds: None,
             queued_at: None,
             last_updated_at: None,
@@ -1373,13 +1398,11 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
             tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
+            attention_source_fault: None,
         },
     ];
 
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+    set_test_app_permissions(&app, &user.id, user.authorization.app)
         .await
         .expect("persist fixture administrator permissions");
     app.delete_title(&user, &created.id, false, None)
@@ -1463,7 +1486,7 @@ async fn delete_title_keeps_live_downloads_unmatched_and_retires_completed_ones(
     let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
     let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
     let download_queue_commands = Arc::new(TrackingDownloadQueueCommandRepo::default());
-    let registry = Arc::new(super::downloads::RecordingDownloadRegistry::default());
+    let registry = Arc::new(super::RecordingDownloadRegistry::default());
     let (tracked_tx, mut tracked_rx) = tokio::sync::mpsc::channel(4);
     let (base_app, user) = bootstrap_with_cleanup_tracking_and_queue_commands(
         download_client,
@@ -1521,10 +1544,7 @@ async fn delete_title_keeps_live_downloads_unmatched_and_retires_completed_ones(
         }
     });
 
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+    set_test_app_permissions(&app, &user.id, user.authorization.app)
         .await
         .expect("persist fixture administrator permissions");
     app.delete_title(&user, &created.id, false, None)
@@ -1574,7 +1594,7 @@ async fn delete_title_then_regrab_of_the_same_torrent_tracks_a_fresh_downloading
     let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
     let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
     let download_queue_commands = Arc::new(TrackingDownloadQueueCommandRepo::default());
-    let registry = Arc::new(super::downloads::RecordingDownloadRegistry::default());
+    let registry = Arc::new(super::RecordingDownloadRegistry::default());
     let tracker = Arc::new(tokio::sync::Mutex::new(
         crate::tracked_downloads::TrackedDownloadService::new(),
     ));
@@ -1670,10 +1690,7 @@ async fn delete_title_then_regrab_of_the_same_torrent_tracks_a_fresh_downloading
         "the terminal marker is what revives the dead download's outcome"
     );
 
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+    set_test_app_permissions(&app, &user.id, user.authorization.app)
         .await
         .expect("persist fixture administrator permissions");
     app.delete_title(&user, &deleted.id, false, None)
@@ -1738,7 +1755,7 @@ async fn delete_title_keeps_bound_and_unbound_active_grabs_available_for_import(
         .store(true, Ordering::SeqCst);
     let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
     let download_queue_commands = Arc::new(TrackingDownloadQueueCommandRepo::default());
-    let registry = Arc::new(super::downloads::RecordingDownloadRegistry::default());
+    let registry = Arc::new(super::RecordingDownloadRegistry::default());
     let (tracked_tx, mut tracked_rx) = tokio::sync::mpsc::channel(4);
     let (base_app, user) = bootstrap_with_cleanup_tracking_and_queue_commands(
         download_client,
@@ -1787,10 +1804,7 @@ async fn delete_title_keeps_bound_and_unbound_active_grabs_available_for_import(
         }
     });
 
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+    set_test_app_permissions(&app, &user.id, user.authorization.app)
         .await
         .expect("persist fixture administrator permissions");
     app.delete_title(&user, &created.id, false, None)
@@ -1885,7 +1899,7 @@ fn answer_merge_tracked_commands(
 /// cleanup row.
 async fn record_held_download(
     download_submissions: &TrackingDownloadSubmissionRepo,
-    registry: &super::downloads::RecordingDownloadRegistry,
+    registry: &super::RecordingDownloadRegistry,
     title_id: &str,
     item_id: &str,
     scope: SubmissionScope,
@@ -1941,7 +1955,7 @@ async fn merge_hands_the_source_titles_downloads_to_the_destination() {
     let download_client = Arc::new(StubDownloadClient::default());
     let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
     let download_queue_commands = Arc::new(TrackingDownloadQueueCommandRepo::default());
-    let registry = Arc::new(super::downloads::RecordingDownloadRegistry::default());
+    let registry = Arc::new(super::RecordingDownloadRegistry::default());
     let (tracked_tx, tracked_rx) = tokio::sync::mpsc::channel(4);
     let (base_app, user) = bootstrap_with_cleanup_tracking_and_queue_commands(
         download_client.clone(),
@@ -2128,7 +2142,7 @@ async fn merge_retires_a_source_download_it_cannot_move_and_still_succeeds() {
     let download_client = Arc::new(StubDownloadClient::default());
     let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
     let download_queue_commands = Arc::new(TrackingDownloadQueueCommandRepo::default());
-    let registry = Arc::new(super::downloads::RecordingDownloadRegistry::default());
+    let registry = Arc::new(super::RecordingDownloadRegistry::default());
     let (tracked_tx, tracked_rx) = tokio::sync::mpsc::channel(4);
     let (base_app, user) = bootstrap_with_cleanup_tracking_and_queue_commands(
         download_client.clone(),
@@ -2317,7 +2331,7 @@ async fn title_delete_takes_its_pending_imports_and_password_retry_with_it() {
         Arc::new(MockMediaFileRepo::default()),
     );
     let submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
-    let registry = Arc::new(super::downloads::RecordingDownloadRegistry::default());
+    let registry = Arc::new(super::RecordingDownloadRegistry::default());
     let imports = Arc::new(TrackingImportRepo::default());
     let app = base_app.with_test_overrides(|services| {
         services
@@ -2528,7 +2542,7 @@ async fn title_delete_takes_its_pending_imports_and_password_retry_with_it() {
 async fn policy_title_cleanup_retires_password_retry_binding() {
     let (base_app, user) = bootstrap();
     let submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
-    let registry = Arc::new(super::downloads::RecordingDownloadRegistry::default());
+    let registry = Arc::new(super::RecordingDownloadRegistry::default());
     let app = base_app.with_test_overrides(|services| {
         services
             .with_download_submissions(submissions.clone())
@@ -2571,7 +2585,7 @@ async fn library_title_cleanup_leaves_an_active_torrent_in_its_client_and_cancel
     let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
     let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
     let download_queue_commands = Arc::new(TrackingDownloadQueueCommandRepo::default());
-    let registry = Arc::new(super::downloads::RecordingDownloadRegistry::default());
+    let registry = Arc::new(super::RecordingDownloadRegistry::default());
     let (base_app, user) = bootstrap_with_cleanup_tracking_and_queue_commands(
         download_client.clone(),
         download_submissions.clone(),
@@ -2646,10 +2660,7 @@ async fn password_retry_claim_and_title_delete_exclude_each_other() {
                 .add_title(&user, synthetic_movie("Synthetic Claim Guard"))
                 .await
                 .unwrap();
-            app.services
-                .catalog
-                .libraries
-                .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+            set_test_app_permissions(&app, &user.id, user.authorization.app)
                 .await
                 .unwrap();
             let id = scryer_domain::download_identity::DownloadId::new();
@@ -2672,7 +2683,7 @@ async fn password_retry_claim_and_title_delete_exclude_each_other() {
                 .unwrap_err();
             assert_eq!(
                 error.validation_reason(),
-                Some(crate::title_delete::IN_PROGRESS)
+                Some(crate::title_delete::TitleDeleteReason::InProgress.code())
             );
             assert!(
                 submissions.password_claim_gate.lock().await.is_some(),
@@ -2695,7 +2706,7 @@ async fn password_retry_claim_and_title_delete_exclude_each_other() {
                 .unwrap_err();
             assert_eq!(
                 error.validation_reason(),
-                Some(crate::title_delete::IN_PROGRESS)
+                Some(crate::title_delete::TitleDeleteReason::InProgress.code())
             );
             release_tx.send(()).unwrap();
             assert!(
@@ -2737,14 +2748,11 @@ async fn explicit_queue_removal_recovers_password_retry_fenced_download() {
                 Arc::new(TrackingPendingReleaseRepo::default()),
                 commands.clone(),
             );
-            let registry = Arc::new(super::downloads::RecordingDownloadRegistry::default());
+            let registry = Arc::new(super::RecordingDownloadRegistry::default());
             *submissions.linked_registry.lock().await = Some(registry.clone());
             let app = base_app
                 .with_test_overrides(|services| services.with_download_registry(registry.clone()));
-            app.services
-                .catalog
-                .libraries
-                .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+            set_test_app_permissions(&app, &user.id, user.authorization.app)
                 .await
                 .unwrap();
             let title = app
@@ -2857,7 +2865,7 @@ async fn recovery_row_removal_requires_permission_in_the_titles_library() {
                 Arc::new(TrackingPendingReleaseRepo::default()),
                 commands.clone(),
             );
-            let registry = Arc::new(super::downloads::RecordingDownloadRegistry::default());
+            let registry = Arc::new(super::RecordingDownloadRegistry::default());
             *submissions.linked_registry.lock().await = Some(registry.clone());
             let app = base_app
                 .with_test_overrides(|services| services.with_download_registry(registry.clone()));

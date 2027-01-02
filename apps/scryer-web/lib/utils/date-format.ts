@@ -18,7 +18,11 @@ function browserLocale(): string | undefined {
 
 function parseDate(value: string | null | undefined): Date | null {
   if (!value) return null;
-  const date = new Date(value);
+  // `new Date("2026-12-13")` is midnight UTC, the day before west of Greenwich.
+  // A date without a time is that day wherever the viewer is.
+  const date = new Date(
+    ISO_DATE_ONLY_PATTERN.test(value) ? `${value}T00:00:00` : value,
+  );
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
@@ -94,4 +98,33 @@ export function formatUiDateTime(
     dateStyle: options.dateStyle ?? "medium",
     timeStyle: options.timeStyle ?? "short",
   }).format(date);
+}
+
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+
+/** How long ago, or how far ahead, a moment is, in the UI language. */
+export function formatUiRelativeTime(
+  value: string,
+  now: number = Date.now(),
+  locale: string | undefined = browserLocale(),
+): string {
+  const date = parseDate(value);
+  if (!date) return value;
+
+  const diffMs = date.getTime() - now;
+  const absMs = Math.abs(diffMs);
+  const format = new Intl.RelativeTimeFormat(locale, {
+    numeric: absMs < MINUTE_MS ? "auto" : "always",
+    style: "short",
+  });
+  if (absMs < MINUTE_MS) return format.format(0, "second");
+  if (absMs < HOUR_MS) {
+    return format.format(Math.trunc(diffMs / MINUTE_MS), "minute");
+  }
+  if (absMs < DAY_MS) {
+    return format.format(Math.trunc(diffMs / HOUR_MS), "hour");
+  }
+  return format.format(Math.trunc(diffMs / DAY_MS), "day");
 }

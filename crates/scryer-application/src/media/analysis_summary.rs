@@ -82,6 +82,8 @@ fn summarize_facts(details: &AnalysisDetails) -> MediaFileAnalysis {
                 name: stream.name.clone(),
                 forced: stream.metadata.disposition.forced == Some(true),
                 default: stream.metadata.disposition.default == Some(true),
+                commentary: stream.metadata.disposition.commentary == Some(true),
+                hearing_impaired: stream.metadata.disposition.hearing_impaired == Some(true),
             })
             .collect(),
         has_multiaudio: audio.len() > 1,
@@ -117,7 +119,7 @@ fn kbps(bits_per_second: Option<u64>) -> Option<i32> {
     bits_per_second.map(|bps| (bps / 1000) as i32)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use scryer_media_types::{
         Codec, DiscMetadata, DolbyVision, HdrCapabilities, Rational, StreamDisposition,

@@ -24,7 +24,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use chrono::{DateTime, Duration, Utc};
 use scryer_domain::{
-    ListMembership, ListScope, ListSubscription, ListSyncState, MediaFacet, MediaRequestOrigin,
+    ListMembership, ListScope, ListSubscription, ListSyncState, MediaRequestOrigin,
     MediaServerSignalKind, Title,
 };
 use scryer_rules::lifecycle::{
@@ -117,15 +117,15 @@ pub(crate) enum StoredSetLoad<T> {
 impl<T> StoredSetLoad<T> {
     /// The title's stored set, or the reason its facts are unknown. `None`
     /// when the set was not loaded, so its facts keep their defaults.
-    fn for_title(&self, title_id: &str) -> Option<Result<&[T], &'static str>> {
+    fn for_title(&self, title_id: &str) -> Option<Result<&[T], unknown_reason::UnknownReason>> {
         match self {
             Self::NotLoaded => None,
-            Self::Unreadable => Some(Err(unknown_reason::METADATA_UNREADABLE)),
+            Self::Unreadable => Some(Err(unknown_reason::UnknownReason::MetadataUnreadable)),
             Self::Loaded(by_title) => Some(
                 by_title
                     .get(title_id)
                     .and_then(Option::as_deref)
-                    .ok_or(unknown_reason::METADATA_NOT_STORED),
+                    .ok_or(unknown_reason::UnknownReason::MetadataNotStored),
             ),
         }
     }
@@ -139,7 +139,7 @@ pub(crate) enum FavoriteLoad {
     NotLoaded,
     /// Every enabled media server is Plex, both the watch gate and the
     /// audience gate are closed, or the store could not be read.
-    Unknown(&'static str),
+    Unknown(unknown_reason::UnknownReason),
     Loaded(Box<FavoriteRows>),
 }
 
@@ -161,10 +161,10 @@ pub(crate) struct FavoriteRows {
     pub favorite_unread_user_ids: HashSet<String>,
     /// Why the per-user favourite facts cannot be answered, if they cannot:
     /// the watch gate.
-    pub member_gate: Option<&'static str>,
+    pub member_gate: Option<unknown_reason::UnknownReason>,
     /// Why `favorited_by_anyone` cannot be false, if it cannot: the audience
     /// gate, an account whose favourites were not read, or a Plex server.
-    pub audience_gate: Option<&'static str>,
+    pub audience_gate: Option<unknown_reason::UnknownReason>,
 }
 
 /// The episode-list shapes of a batch's shows.
@@ -258,7 +258,7 @@ pub(crate) enum WatchlistLoad {
     NotLoaded,
     /// A watchlist has not synced recently, or the store could not be read;
     /// every watchlist fact is unknown for this reason.
-    Unknown(&'static str),
+    Unknown(unknown_reason::UnknownReason),
     /// Keyed by title id. A title with no entry is on no watchlist.
     Loaded(HashMap<String, TitleWatchlist>),
 }
@@ -287,14 +287,14 @@ fn is_member_watchlist(subscription: &ListSubscription) -> bool {
 fn watchlists_unavailable_reason(
     subscriptions: &[&ListSubscription],
     now: DateTime<Utc>,
-) -> Option<&'static str> {
+) -> Option<unknown_reason::UnknownReason> {
     if subscriptions.iter().any(|subscription| {
         matches!(
             subscription.sync.state,
             ListSyncState::New | ListSyncState::Fail
         ) || subscription.sync.last_at.is_none()
     }) {
-        return Some(unknown_reason::WATCHLIST_NOT_SYNCED);
+        return Some(unknown_reason::UnknownReason::WatchlistNotSynced);
     }
     subscriptions
         .iter()
@@ -304,7 +304,7 @@ fn watchlists_unavailable_reason(
                 .last_at
                 .is_some_and(|last_at| now - last_at > watchlist_freshness_window(subscription))
         })
-        .then_some(unknown_reason::WATCHLIST_STALE)
+        .then_some(unknown_reason::UnknownReason::WatchlistStale)
 }
 
 /// Who holds each title of the batch on their watchlist, or why that cannot
@@ -322,7 +322,7 @@ pub(crate) fn watchlists_from_rows(
             && discovery_watchlist_source_matches(subscription)
             && !is_member_watchlist(subscription)
     }) {
-        return WatchlistLoad::Unknown(unknown_reason::WATCHLIST_NOT_SYNCED);
+        return WatchlistLoad::Unknown(unknown_reason::UnknownReason::WatchlistNotSynced);
     }
     let watchlists: HashMap<&str, &ListSubscription> = subscriptions
         .iter()
@@ -475,7 +475,9 @@ impl AppUseCase {
         };
         let watchlists = match (&store, loads.watchlists) {
             (_, false) => WatchlistLoad::NotLoaded,
-            (None, true) => WatchlistLoad::Unknown(unknown_reason::LIST_STORE_UNREADABLE),
+            (None, true) => {
+                WatchlistLoad::Unknown(unknown_reason::UnknownReason::ListStoreUnreadable)
+            }
             (Some((rows, subscriptions)), true) => watchlists_from_rows(rows, subscriptions, now),
         };
         LifecycleListFacts {
@@ -554,7 +556,9 @@ impl AppUseCase {
                                 error = %error,
                                 "could not place favourited episodes in their seasons; favourite facts are unknown for this batch"
                             );
-                            return FavoriteLoad::Unknown(unknown_reason::FAVORITES_UNREADABLE);
+                            return FavoriteLoad::Unknown(
+                                unknown_reason::UnknownReason::FavoritesUnreadable,
+                            );
                         }
                     };
                     for row in by_title.values_mut().flatten() {
@@ -580,7 +584,7 @@ impl AppUseCase {
                     error = %error,
                     "could not read stored favourites; favourite facts are unknown for this batch"
                 );
-                FavoriteLoad::Unknown(unknown_reason::FAVORITES_UNREADABLE)
+                FavoriteLoad::Unknown(unknown_reason::UnknownReason::FavoritesUnreadable)
             }
         }
     }
@@ -594,7 +598,7 @@ impl AppUseCase {
     ) -> EpisodeShapeLoad {
         let show_ids: Vec<String> = titles
             .iter()
-            .filter(|title| !matches!(title.facet, MediaFacet::Movie))
+            .filter(|title| crate::facet_definition(&title.facet).has_episodes)
             .map(|title| title.id.clone())
             .collect();
         let shapes = if show_ids.is_empty() {
@@ -824,14 +828,17 @@ pub(crate) fn apply_list_facts(
         .map(|origins| origins.get(title_id).cloned());
     (facts.request_origin, facts.request_list_name) = match origin {
         None => {
-            let reason = unknown_reason::REQUEST_STORE_UNREADABLE;
-            (Observation::unknown(reason), Observation::unknown(reason))
+            let reason = unknown_reason::UnknownReason::RequestStoreUnreadable;
+            (
+                Observation::unknown(reason.code()),
+                Observation::unknown(reason.code()),
+            )
         }
         Some(None) => {
-            let reason = unknown_reason::TITLE_NOT_REQUESTED;
+            let reason = unknown_reason::UnknownReason::TitleNotRequested;
             (
-                Observation::absent_because(reason),
-                Observation::absent_because(reason),
+                Observation::absent_because(reason.code()),
+                Observation::absent_because(reason.code()),
             )
         }
         Some(Some(TitleRequestOrigin { origin, list_name })) => (
@@ -839,47 +846,49 @@ pub(crate) fn apply_list_facts(
             match (list_name, &origin, &loaded.lists) {
                 (Some(name), _, _) => Observation::known(name),
                 (None, MediaRequestOrigin::PublicList { .. }, None) => {
-                    Observation::unknown(unknown_reason::LIST_STORE_UNREADABLE)
+                    Observation::unknown(unknown_reason::UnknownReason::ListStoreUnreadable.code())
                 }
-                (None, _, _) => Observation::absent_because(unknown_reason::NO_PUBLIC_REQUEST_LIST),
+                (None, _, _) => Observation::absent_because(
+                    unknown_reason::UnknownReason::NoPublicRequestList.code(),
+                ),
             },
         ),
     };
 
     let Some(lists) = &loaded.lists else {
-        let reason = unknown_reason::LIST_STORE_UNREADABLE;
-        facts.lists_added_by_list = Observation::unknown(reason);
-        facts.lists_on_enabled_list = Observation::unknown(reason);
-        facts.lists_names = Observation::unknown(reason);
-        facts.lists_left_all = Observation::unknown(reason);
-        facts.lists_left_at = Observation::unknown(reason);
-        facts.lists_last_list_name = Observation::unknown(reason);
-        facts.lists_enabled_ids = Observation::unknown(reason);
-        facts.lists_public_count = Observation::unknown(reason);
-        facts.lists_personal_count = Observation::unknown(reason);
-        facts.lists_first_seen_at = Observation::unknown(reason);
-        facts.lists_last_seen_at = Observation::unknown(reason);
-        facts.lists_days_on_list = Observation::unknown(reason);
-        facts.lists_best_rank = Observation::unknown(reason);
-        facts.lists_on_leave = Observation::unknown(reason);
-        facts.lists_left_handled = Observation::unknown(reason);
-        facts.lists_membership_states = Observation::unknown(reason);
+        let reason = unknown_reason::UnknownReason::ListStoreUnreadable;
+        facts.lists_added_by_list = Observation::unknown(reason.code());
+        facts.lists_on_enabled_list = Observation::unknown(reason.code());
+        facts.lists_names = Observation::unknown(reason.code());
+        facts.lists_left_all = Observation::unknown(reason.code());
+        facts.lists_left_at = Observation::unknown(reason.code());
+        facts.lists_last_list_name = Observation::unknown(reason.code());
+        facts.lists_enabled_ids = Observation::unknown(reason.code());
+        facts.lists_public_count = Observation::unknown(reason.code());
+        facts.lists_personal_count = Observation::unknown(reason.code());
+        facts.lists_first_seen_at = Observation::unknown(reason.code());
+        facts.lists_last_seen_at = Observation::unknown(reason.code());
+        facts.lists_days_on_list = Observation::unknown(reason.code());
+        facts.lists_best_rank = Observation::unknown(reason.code());
+        facts.lists_on_leave = Observation::unknown(reason.code());
+        facts.lists_left_handled = Observation::unknown(reason.code());
+        facts.lists_membership_states = Observation::unknown(reason.code());
         return;
     };
     let title = lists.get(title_id).cloned().unwrap_or_default();
     fn not_on_a_list<T: serde::Serialize>() -> Observation<T> {
-        Observation::absent_because(unknown_reason::NOT_ON_A_LIST)
+        Observation::absent_because(unknown_reason::UnknownReason::NotOnAList.code())
     }
     facts.lists_added_by_list = Observation::known(title.added_by_list);
     facts.lists_on_enabled_list = Observation::known(title.on_enabled_list);
     facts.lists_names = Observation::known(title.names);
     facts.lists_left_all = Observation::known(title.left_all);
     facts.lists_left_at = title.left_at.map_or_else(
-        || Observation::absent_because(unknown_reason::NOT_LEFT_EVERY_LIST),
+        || Observation::absent_because(unknown_reason::UnknownReason::NotLeftEveryList.code()),
         |left_at| Observation::known(left_at.to_rfc3339()),
     );
     facts.lists_last_list_name = title.last_list_name.map_or_else(
-        || Observation::absent_because(unknown_reason::NO_PUBLIC_LIST_LEFT),
+        || Observation::absent_because(unknown_reason::UnknownReason::NoPublicListLeft.code()),
         Observation::known,
     );
     facts.lists_enabled_ids = Observation::known(title.enabled_ids);
@@ -895,12 +904,12 @@ pub(crate) fn apply_list_facts(
         Observation::known((evaluation_time - at).num_days().max(0))
     });
     facts.lists_best_rank = title.best_rank.map_or_else(
-        || Observation::absent_because(unknown_reason::NO_LIST_RANK),
+        || Observation::absent_because(unknown_reason::UnknownReason::NoListRank.code()),
         Observation::known,
     );
     facts.lists_on_leave = Observation::known(title.on_leave);
     facts.lists_left_handled = title.left_handled.map_or_else(
-        || Observation::absent_because(unknown_reason::NO_LIST_LEFT),
+        || Observation::absent_because(unknown_reason::UnknownReason::NoListLeft.code()),
         Observation::known,
     );
     facts.lists_membership_states = Observation::known(title.membership_states);
@@ -914,7 +923,9 @@ pub(crate) fn apply_list_facts(
 /// gate (the anonymous fact) is open.
 pub(crate) fn favorite_gate(watch: &LifecycleWatchContext) -> Option<FavoriteLoad> {
     if !watch.enabled_connection_ids.is_empty() && watch.favorite_connection_ids.is_empty() {
-        return Some(FavoriteLoad::Unknown(unknown_reason::FAVORITES_UNSUPPORTED));
+        return Some(FavoriteLoad::Unknown(
+            unknown_reason::UnknownReason::FavoritesUnsupported,
+        ));
     }
     match (
         watch.unavailable_reason(),
@@ -929,7 +940,9 @@ pub(crate) fn favorite_gate(watch: &LifecycleWatchContext) -> Option<FavoriteLoa
 /// audience gate, then an account on a favourite server whose favourites were
 /// not read in full recently, then an enabled Plex server whose accounts'
 /// favourites cannot be read at all.
-pub(crate) fn audience_favorite_gate(watch: &LifecycleWatchContext) -> Option<&'static str> {
+pub(crate) fn audience_favorite_gate(
+    watch: &LifecycleWatchContext,
+) -> Option<unknown_reason::UnknownReason> {
     watch
         .audience_unavailable_reason()
         .or(match watch.audience_favorites {
@@ -938,7 +951,7 @@ pub(crate) fn audience_favorite_gate(watch: &LifecycleWatchContext) -> Option<&'
         })
         .or(watch
             .plex_connected
-            .then_some(unknown_reason::AUDIENCE_FAVORITES_UNSUPPORTED))
+            .then_some(unknown_reason::UnknownReason::AudienceFavoritesUnsupported))
 }
 
 /// Lay the batch's watchlist, genre and rating facts over one subject's
@@ -997,10 +1010,10 @@ fn apply_favorite_facts(
         FavoriteLoad::NotLoaded => return,
         FavoriteLoad::Unknown(reason) => {
             let facts = &mut input.facts;
-            facts.favorited_by_user_ids = Observation::unknown(*reason);
-            facts.favorited_by_usernames = Observation::unknown(*reason);
-            facts.favorited_by_anyone = Observation::unknown(*reason);
-            facts.favorited_by_any_requester = Observation::unknown(*reason);
+            facts.favorited_by_user_ids = Observation::unknown(reason.code());
+            facts.favorited_by_usernames = Observation::unknown(reason.code());
+            facts.favorited_by_anyone = Observation::unknown(reason.code());
+            facts.favorited_by_any_requester = Observation::unknown(reason.code());
             return;
         }
         FavoriteLoad::Loaded(rows) => rows,
@@ -1043,9 +1056,9 @@ fn apply_favorite_facts(
     facts.favorited_by_anyone = if any {
         Observation::known(true)
     } else if let Some(reason) = rows.audience_gate {
-        Observation::unknown(reason)
+        Observation::unknown(reason.code())
     } else if unobservable {
-        Observation::unknown(unknown_reason::FAVORITE_MEMBER_UNOBSERVABLE)
+        Observation::unknown(unknown_reason::UnknownReason::FavoriteMemberUnobservable.code())
     } else {
         Observation::known(false)
     };
@@ -1053,16 +1066,16 @@ fn apply_favorite_facts(
     let complete = if let Some(reason) = rows.member_gate {
         Err(reason)
     } else if unobservable {
-        Err(unknown_reason::FAVORITE_MEMBER_UNOBSERVABLE)
+        Err(unknown_reason::UnknownReason::FavoriteMemberUnobservable)
     } else if unread {
-        Err(unknown_reason::FAVORITES_MEMBER_NOT_READ)
+        Err(unknown_reason::UnknownReason::FavoritesMemberNotRead)
     } else {
         Ok(())
     };
     match complete {
         Err(reason) => {
-            facts.favorited_by_user_ids = Observation::unknown(reason);
-            facts.favorited_by_usernames = Observation::unknown(reason);
+            facts.favorited_by_user_ids = Observation::unknown(reason.code());
+            facts.favorited_by_usernames = Observation::unknown(reason.code());
         }
         Ok(()) => {
             // All or nothing, as for the watchlist names.
@@ -1071,7 +1084,7 @@ fn apply_favorite_facts(
                 .map(|user_id| people.usernames.get(user_id).cloned())
                 .collect::<Option<Vec<String>>>()
                 .map_or_else(
-                    || Observation::unknown(unknown_reason::USER_NOT_FOUND),
+                    || Observation::unknown(unknown_reason::UnknownReason::UserNotFound.code()),
                     Observation::known,
                 );
             facts.favorited_by_user_ids = Observation::known(favoriters.iter().cloned().collect());
@@ -1080,29 +1093,29 @@ fn apply_favorite_facts(
 
     let requesters = people.requester_user_ids.unwrap_or_default();
     facts.favorited_by_any_requester = if requesters.is_empty() {
-        Observation::absent_because(unknown_reason::TITLE_NOT_REQUESTED)
+        Observation::absent_because(unknown_reason::UnknownReason::TitleNotRequested.code())
     } else if requesters
         .iter()
         .any(|requester| favoriters.contains(requester))
     {
         Observation::known(true)
     } else if let Some(reason) = rows.member_gate {
-        Observation::unknown(reason)
+        Observation::unknown(reason.code())
     } else if requesters
         .iter()
         .any(|requester| !rows.linked_user_ids.contains(requester))
     {
-        Observation::unknown(unknown_reason::REQUESTER_NOT_LINKED)
+        Observation::unknown(unknown_reason::UnknownReason::RequesterNotLinked.code())
     } else if requesters
         .iter()
         .any(|requester| !rows.favorite_user_ids.contains(requester))
     {
-        Observation::unknown(unknown_reason::FAVORITE_MEMBER_UNOBSERVABLE)
+        Observation::unknown(unknown_reason::UnknownReason::FavoriteMemberUnobservable.code())
     } else if requesters
         .iter()
         .any(|requester| rows.favorite_unread_user_ids.contains(requester))
     {
-        Observation::unknown(unknown_reason::FAVORITES_MEMBER_NOT_READ)
+        Observation::unknown(unknown_reason::UnknownReason::FavoritesMemberNotRead.code())
     } else {
         Observation::known(false)
     };
@@ -1121,23 +1134,23 @@ fn apply_episode_shape_facts(
     // A show with no regular episode row has not had its episode list read,
     // as far as anything stored says: zero counts would be a guess.
     let shape = match &loaded.shapes {
-        None => Err(unknown_reason::EPISODE_STORE_UNREADABLE),
+        None => Err(unknown_reason::UnknownReason::EpisodeStoreUnreadable),
         Some(shapes) => shapes
             .get(title_id)
             .cloned()
-            .ok_or(unknown_reason::EPISODE_LIST_EMPTY),
+            .ok_or(unknown_reason::UnknownReason::EpisodeListEmpty),
     };
     let shape = match shape {
         Ok(shape) => shape,
         Err(reason) => {
-            facts.season_count = Observation::unknown(reason);
-            facts.aired_episode_count = Observation::unknown(reason);
-            facts.unaired_episode_count = Observation::unknown(reason);
-            facts.missing_episode_count = Observation::unknown(reason);
-            facts.aired_episode_file_percent = Observation::unknown(reason);
-            facts.latest_season_number = Observation::unknown(reason);
-            facts.latest_aired_episode_date = Observation::unknown(reason);
-            facts.next_episode_air_date = Observation::unknown(reason);
+            facts.season_count = Observation::unknown(reason.code());
+            facts.aired_episode_count = Observation::unknown(reason.code());
+            facts.unaired_episode_count = Observation::unknown(reason.code());
+            facts.missing_episode_count = Observation::unknown(reason.code());
+            facts.aired_episode_file_percent = Observation::unknown(reason.code());
+            facts.latest_season_number = Observation::unknown(reason.code());
+            facts.latest_aired_episode_date = Observation::unknown(reason.code());
+            facts.next_episode_air_date = Observation::unknown(reason.code());
             return;
         }
     };
@@ -1150,17 +1163,17 @@ fn apply_episode_shape_facts(
             shape.aired_episode_file_count as f64 * 100.0 / shape.aired_episode_count as f64,
         )
     } else {
-        Observation::absent_because(unknown_reason::NO_AIRED_EPISODE)
+        Observation::absent_because(unknown_reason::UnknownReason::NoAiredEpisode.code())
     };
     facts.latest_season_number = shape
         .latest_season_number
         .map_or_else(Observation::absent, Observation::known);
     facts.latest_aired_episode_date = shape.latest_aired_episode_date.map_or_else(
-        || Observation::absent_because(unknown_reason::NO_AIRED_EPISODE),
+        || Observation::absent_because(unknown_reason::UnknownReason::NoAiredEpisode.code()),
         Observation::known,
     );
     facts.next_episode_air_date = shape.next_episode_air_date.map_or_else(
-        || Observation::absent_because(unknown_reason::NO_SCHEDULED_EPISODE),
+        || Observation::absent_because(unknown_reason::UnknownReason::NoScheduledEpisode.code()),
         Observation::known,
     );
 }
@@ -1171,12 +1184,14 @@ fn apply_metadata_facts(input: &mut LifecycleInput, loaded: &MetadataLoad, title
     }
     let facts = &mut input.facts;
     facts.genres = loaded.genres.as_ref().map_or_else(
-        || Observation::unknown(unknown_reason::METADATA_UNREADABLE),
+        || Observation::unknown(unknown_reason::UnknownReason::MetadataUnreadable.code()),
         |genres| Observation::known(genres.get(title_id).cloned().unwrap_or_default()),
     );
     let Some(ratings) = &loaded.ratings else {
-        facts.rating = Observation::unknown(unknown_reason::METADATA_UNREADABLE);
-        facts.ratings = Observation::unknown(unknown_reason::METADATA_UNREADABLE);
+        facts.rating =
+            Observation::unknown(unknown_reason::UnknownReason::MetadataUnreadable.code());
+        facts.ratings =
+            Observation::unknown(unknown_reason::UnknownReason::MetadataUnreadable.code());
         return;
     };
     let summary = ratings.get(title_id);
@@ -1211,34 +1226,40 @@ fn apply_content_rating_facts(
     let ratings = match stored {
         Ok(ratings) => ratings,
         Err(reason) => {
-            facts.age_rating = Observation::unknown(reason);
-            facts.certifications = Observation::unknown(reason);
-            facts.certification_label = Observation::unknown(reason);
-            facts.certification_rank = Observation::unknown(reason);
+            facts.age_rating = Observation::unknown(reason.code());
+            facts.certifications = Observation::unknown(reason.code());
+            facts.certification_label = Observation::unknown(reason.code());
+            facts.certification_rank = Observation::unknown(reason.code());
             return;
         }
     };
     facts.age_rating = content_ratings_age_rating(ratings).map_or_else(
-        || Observation::absent_because(unknown_reason::NO_AGE_RATING),
+        || Observation::absent_because(unknown_reason::UnknownReason::NoAgeRating.code()),
         |age| Observation::known(i64::from(age)),
     );
     let certifications = certification_docs(ratings);
     facts.certifications = if certifications.is_empty() {
-        Observation::absent_because(unknown_reason::NO_CERTIFICATIONS)
+        Observation::absent_because(unknown_reason::UnknownReason::NoCertifications.code())
     } else {
         Observation::known(certifications)
     };
     let label = content_ratings_us_certification_label(ratings);
     // A label off the ladder is an absence of a rank, as for request rules.
     facts.certification_rank = match label.as_deref() {
-        None => Observation::absent_because(unknown_reason::NO_US_CERTIFICATION),
+        None => {
+            Observation::absent_because(unknown_reason::UnknownReason::NoUsCertification.code())
+        }
         Some(label) => certification_rank_for_label(label).map_or_else(
-            || Observation::absent_because(unknown_reason::UNRANKABLE_CERTIFICATION),
+            || {
+                Observation::absent_because(
+                    unknown_reason::UnknownReason::UnrankableCertification.code(),
+                )
+            },
             Observation::known,
         ),
     };
     facts.certification_label = label.map_or_else(
-        || Observation::absent_because(unknown_reason::NO_US_CERTIFICATION),
+        || Observation::absent_because(unknown_reason::UnknownReason::NoUsCertification.code()),
         Observation::known,
     );
 }
@@ -1260,8 +1281,8 @@ fn apply_award_facts(
             facts.awards = Observation::known(award_docs(awards));
         }
         Err(reason) => {
-            facts.award_count = Observation::unknown(reason);
-            facts.awards = Observation::unknown(reason);
+            facts.award_count = Observation::unknown(reason.code());
+            facts.awards = Observation::unknown(reason.code());
         }
     }
 }
@@ -1277,12 +1298,12 @@ fn apply_watchlist_facts(
         WatchlistLoad::NotLoaded => return,
         WatchlistLoad::Unknown(reason) => {
             let reason = *reason;
-            facts.watchlisted_by_user_ids = Observation::unknown(reason);
-            facts.watchlisted_by_usernames = Observation::unknown(reason);
-            facts.watchlisted_by_anyone = Observation::unknown(reason);
-            facts.watchlisted_by_any_requester = Observation::unknown(reason);
-            facts.watchlist_added_at = Observation::unknown(reason);
-            facts.watchlist_origins = Observation::unknown(reason);
+            facts.watchlisted_by_user_ids = Observation::unknown(reason.code());
+            facts.watchlisted_by_usernames = Observation::unknown(reason.code());
+            facts.watchlisted_by_anyone = Observation::unknown(reason.code());
+            facts.watchlisted_by_any_requester = Observation::unknown(reason.code());
+            facts.watchlist_added_at = Observation::unknown(reason.code());
+            facts.watchlist_origins = Observation::unknown(reason.code());
             return;
         }
         WatchlistLoad::Loaded(by_title) => by_title,
@@ -1296,12 +1317,12 @@ fn apply_watchlist_facts(
         .map(|user_id| people.usernames.get(user_id).cloned())
         .collect::<Option<Vec<String>>>()
         .map_or_else(
-            || Observation::unknown(unknown_reason::USER_NOT_FOUND),
+            || Observation::unknown(unknown_reason::UnknownReason::UserNotFound.code()),
             Observation::known,
         );
     let requesters = people.requester_user_ids.unwrap_or_default();
     facts.watchlisted_by_any_requester = if requesters.is_empty() {
-        Observation::absent_because(unknown_reason::TITLE_NOT_REQUESTED)
+        Observation::absent_because(unknown_reason::UnknownReason::TitleNotRequested.code())
     } else {
         Observation::known(
             requesters
@@ -1311,13 +1332,13 @@ fn apply_watchlist_facts(
     };
     facts.watchlisted_by_anyone = Observation::known(!title.owner_user_ids.is_empty());
     facts.watchlist_added_at = title.added_at.map_or_else(
-        || Observation::absent_because(unknown_reason::NOT_ON_A_WATCHLIST),
+        || Observation::absent_because(unknown_reason::UnknownReason::NotOnAWatchlist.code()),
         |at| Observation::known(at.to_rfc3339()),
     );
     facts.watchlist_origins = Observation::known(title.origins.into_iter().collect());
     facts.watchlisted_by_user_ids = Observation::known(title.owner_user_ids.into_iter().collect());
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 #[path = "list_facts_tests.rs"]
 mod tests;

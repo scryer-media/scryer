@@ -99,7 +99,7 @@ pub async fn update(
                         }
                         // Update only this file's evidence; a retry must not read or
                         // rewrite every other blocked file on the destination.
-                        SqlRuntime::execute(SqlExec::Tx(tx), "INSERT INTO import_space_members (member_key, job_key, destination_key, measurement_json, download_id, observed_at) VALUES ({}, {}, {}, {}, {}, {}) ON CONFLICT(member_key) DO UPDATE SET job_key = excluded.job_key, destination_key = excluded.destination_key, measurement_json = excluded.measurement_json, download_id = excluded.download_id, observed_at = excluded.observed_at", &[SqlArg::Text(member_key), SqlArg::Text(job_key), SqlArg::Text(key.clone()), SqlArg::Text(serde_json::to_string(&measurement).map_err(repo_err)?), SqlArg::Text(download_id), SqlArg::Text(observed_at_text(chrono::Utc::now()))]).await?;
+                        SqlRuntime::execute(SqlExec::Tx(tx), "INSERT INTO import_space_members (member_key, job_key, destination_key, measurement_json, download_id, observed_at) VALUES ({}, {}, {}, {}, {}, {}) ON CONFLICT(member_key) DO UPDATE SET job_key = excluded.job_key, destination_key = excluded.destination_key, measurement_json = excluded.measurement_json, download_id = excluded.download_id, observed_at = excluded.observed_at", &[SqlArg::Text(member_key), SqlArg::Text(job_key), SqlArg::Text(key.clone()), SqlArg::Text(scryer_codec::json::to_string(&measurement).map_err(repo_err)?), SqlArg::Text(download_id), SqlArg::Text(observed_at_text(chrono::Utc::now()))]).await?;
                         if opening {
                             events.push(append(tx, SpaceIncidentEvent { incident_id, measurement, affected_import_count: 1, recovered: false }).await?);
                         }
@@ -121,7 +121,7 @@ async fn active_download_id(
     expected: Option<&str>,
 ) -> AppResult<Option<String>> {
     let Ok((client_type, client_id, item_id)) =
-        serde_json::from_str::<(String, String, String)>(job)
+        scryer_codec::json::from_str::<(String, String, String)>(job)
     else {
         return Ok(Some(String::new()));
     };

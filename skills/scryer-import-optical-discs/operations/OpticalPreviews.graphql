@@ -1,0 +1,11 @@
+# The import's previews and whether each is ready. Variables: {"importId": "..."}
+query OpticalPreviews($importId: ID!) {
+  opticalPreviews(importId: $importId) {
+    number
+    kind
+    titleId
+    startMs
+    state
+    reasonCode
+  }
+}

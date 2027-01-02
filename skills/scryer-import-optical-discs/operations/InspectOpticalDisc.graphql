@@ -1,0 +1,5 @@
+# Inspect the disc in a drive and return the new import's id. Needs the
+# operator's yes. Variables: {"driveId": "..."}
+mutation InspectOpticalDisc($driveId: ID!) {
+  inspectOpticalDisc(driveId: $driveId)
+}

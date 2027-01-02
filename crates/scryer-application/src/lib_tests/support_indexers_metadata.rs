@@ -433,9 +433,9 @@ impl IndexerClient for TrackingIndexerClient {
                         indexer_subtitles: None,
                         indexer_grabs: None,
                         password_hint: None,
-                        parsed_release_metadata: Some(crate::parse_release_metadata(
+                        parsed_release_metadata: Some(Box::new(crate::parse_release_metadata(
                             &release_title,
-                        )),
+                        ))),
                         quality_profile_decision: None,
                         extra: Default::default(),
                         response_attributes: Default::default(),
@@ -614,7 +614,9 @@ impl FixedReleaseIndexerClient {
             indexer_subtitles: None,
             indexer_grabs: None,
             password_hint: None,
-            parsed_release_metadata: Some(crate::parse_release_metadata(&self.release_title)),
+            parsed_release_metadata: Some(Box::new(crate::parse_release_metadata(
+                &self.release_title,
+            ))),
             quality_profile_decision: None,
             extra,
             response_attributes: Default::default(),
@@ -806,7 +808,9 @@ impl IndexerClient for SharedUrlMovieIndexerClient {
                 indexer_subtitles: None,
                 indexer_grabs: None,
                 password_hint: None,
-                parsed_release_metadata: Some(crate::parse_release_metadata(&release_title)),
+                parsed_release_metadata: Some(Box::new(crate::parse_release_metadata(
+                    &release_title,
+                ))),
                 quality_profile_decision: None,
                 extra: Default::default(),
                 response_attributes: Default::default(),
@@ -918,7 +922,9 @@ impl IndexerClient for RecordingCategoriesIndexerClient {
                 indexer_subtitles: None,
                 indexer_grabs: None,
                 password_hint: None,
-                parsed_release_metadata: Some(crate::parse_release_metadata(&self.release_title)),
+                parsed_release_metadata: Some(Box::new(crate::parse_release_metadata(
+                    &self.release_title,
+                ))),
                 quality_profile_decision: None,
                 extra: Default::default(),
                 response_attributes: Default::default(),
@@ -1049,7 +1055,9 @@ impl IndexerClient for MultiReleaseIndexerClient {
                     indexer_subtitles: None,
                     indexer_grabs: None,
                     password_hint: None,
-                    parsed_release_metadata: Some(crate::parse_release_metadata(release_title)),
+                    parsed_release_metadata: Some(Box::new(crate::parse_release_metadata(
+                        release_title,
+                    ))),
                     quality_profile_decision: None,
                     extra: self.info_hash_hint.as_ref().map_or_default(|hash| {
                         std::collections::HashMap::from([(

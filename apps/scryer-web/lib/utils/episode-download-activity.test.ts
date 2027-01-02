@@ -5,6 +5,7 @@ import type { DownloadDisplayState } from "@/lib/types/download-queue";
 import type { ReleaseQueueScope } from "@/lib/types/releases";
 import {
   collectActiveDownloadEpisodeIds,
+  episodeQueueProgressIsIndeterminate,
   type EpisodeDownloadActivityInput,
 } from "./episode-download-activity.ts";
 
@@ -62,4 +63,40 @@ test("inert items do not mask active work for the same episode", () => {
   );
 
   assert.deepEqual([...activeEpisodeIds], ["episode-1"]);
+});
+
+const seasonPack: ReleaseQueueScope = {
+  __typename: "CollectionScopePayload",
+  collectionId: "season-1",
+};
+
+test("a pack's per-episode bar is indeterminate while it imports file by file", () => {
+  assert.equal(
+    episodeQueueProgressIsIndeterminate({
+      displayState: "IMPORTING",
+      queueScope: seasonPack,
+    }),
+    true,
+  );
+  assert.equal(
+    episodeQueueProgressIsIndeterminate({
+      displayState: "IMPORTING",
+      queueScope: { __typename: "EpisodeScopePayload", episodeId: "episode-1" },
+    }),
+    false,
+  );
+  assert.equal(
+    episodeQueueProgressIsIndeterminate({
+      displayState: "DOWNLOADING",
+      queueScope: seasonPack,
+    }),
+    false,
+  );
+  assert.equal(
+    episodeQueueProgressIsIndeterminate({
+      displayState: "QUEUED",
+      queueScope: null,
+    }),
+    true,
+  );
 });

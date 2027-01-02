@@ -1048,7 +1048,7 @@ fn reject_illegal_characters(part: &str, extra_allowed: &[char]) -> Result<(), C
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "3"))]
 mod tests {
     use chrono::Utc;
     use chrono_tz::Tz;

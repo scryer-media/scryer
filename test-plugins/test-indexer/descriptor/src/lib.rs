@@ -2,8 +2,8 @@
 //!
 //! Shared by the `test-indexer` component (whose `describe` export returns it)
 //! and by `cargo xtask build-test-plugin-fixture`, which embeds it as the
-//! artifact's top-level descriptor custom section: the loader identifies WASI
-//! Preview 2 indexer components solely by that section, exactly as it does for
+//! artifact's top-level descriptor custom section: the loader identifies
+//! indexer components solely by that section, exactly as it does for
 //! shipped plugins.
 
 use scryer_plugin_sdk::{

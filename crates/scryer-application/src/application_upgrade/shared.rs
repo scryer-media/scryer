@@ -25,7 +25,7 @@ pub fn map_updater_error(error: application_updater::Error) -> AppError {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod tests {
     use super::*;
     use std::assert_matches;

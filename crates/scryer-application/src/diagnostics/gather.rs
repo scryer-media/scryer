@@ -37,7 +37,7 @@ const SMG_IDENTITY_SETTING_KEYS: &[&str] = &["smg.instance_id", "smg.pq_key_id"]
 /// A setting stored as a JSON string (or a bare value); `None` when unset.
 fn setting_string(raw: &str) -> Option<String> {
     let raw = raw.trim();
-    let value = match serde_json::from_str::<Value>(raw) {
+    let value = match scryer_codec::json::from_str::<Value>(raw) {
         Ok(Value::String(text)) => text,
         Ok(Value::Null) => return None,
         _ => raw.to_string(),
@@ -465,6 +465,10 @@ impl AppUseCase {
             "scripts-dir",
             &self.services.config.scripts_dir.to_string_lossy(),
         );
+        known.path(
+            "optical-keys-dir",
+            &self.services.config.optical_keys_dir.to_string_lossy(),
+        );
         if let Some(secret) = &self.services.config.smg_registration_secret {
             known.secret(secret);
         }
@@ -527,6 +531,7 @@ impl AppUseCase {
             .recent_parked_jobs(MAX_DIAGNOSTICS_PARKED_JOBS)
             .await?;
         let latest = self.transcode_worker_metrics().latest();
+        let schedules = self.transcode_worker_schedules().await?;
         let ids = listed
             .workers
             .iter()
@@ -538,6 +543,7 @@ impl AppUseCase {
             .iter()
             .map(|view| {
                 let worker = &view.worker;
+                let schedule = schedules.of(&worker.id);
                 json!({
                     "worker": worker.id,
                     "status": format!("{:?}", view.status),
@@ -546,7 +552,11 @@ impl AppUseCase {
                     "connected": view.connected,
                     "parked_jobs": view.parked_jobs,
                     "dispatch_refusal_reason": view.dispatch_refusal_reason(),
-                    "problems": view.problems.iter().map(|problem| problem.code).collect::<Vec<_>>(),
+                    "schedule_mode": schedule.schedule.mode().code(),
+                    "allowed_now": schedule.allowance.allowed,
+                    "blocked_by": schedule.allowance.blocked_by.map(|block| format!("{block:?}")),
+                    "allowance_changes_at": schedule.allowance.changes_at,
+                    "problems": view.problems.iter().map(|problem| problem.code.code()).collect::<Vec<_>>(),
                     "worker_version": worker.worker_version,
                     "protocol_version": worker.protocol_version,
                     "protocol_min_version": worker.protocol_min_version,
@@ -811,9 +821,9 @@ impl AppUseCase {
                         .iter()
                         .map(|check| {
                             json!({
-                                "kind": check.source,
+                                "kind": check.source.as_str(),
                                 "severity": check.status.as_str(),
-                                "reason": check.reason,
+                                "reason": check.reason.map(|reason| reason.as_str()),
                                 "facts": check.facts.iter().copied().collect::<std::collections::BTreeMap<_, _>>(),
                             })
                         })
@@ -944,7 +954,7 @@ impl AppUseCase {
             "managed": {
                 "total": managed.clone().count(),
                 "enabled": managed.clone().filter(|rule_set| rule_set.enabled).count(),
-                "disabled_reason_codes": tally(managed.filter_map(|rule_set| rule_set.disabled_reason_code.clone())),
+                "disabled_reason_codes": tally(managed.filter_map(|rule_set| rule_set.disabled_reason_code.as_ref().map(|reason| reason.code().to_string()))),
             },
             "packs": packs.iter().map(|pack| json!({
                 "pack_id": pack.pack_id,
@@ -1008,7 +1018,7 @@ pub(super) fn download_roots(config_json: &str) -> Vec<String> {
                 .map(|mapping| mapping.local_root().to_string()),
         );
     }
-    if let Ok(Value::Object(map)) = serde_json::from_str::<Value>(config_json) {
+    if let Ok(Value::Object(map)) = scryer_codec::json::from_str::<Value>(config_json) {
         for (key, value) in map {
             if super::sanitize::classify_field(&key) != super::sanitize::FieldClass::Path {
                 continue;

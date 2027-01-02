@@ -3,7 +3,7 @@ use scryer_application::{JobKey, JobRunStatus, UserRepository};
 use std::sync::Arc;
 use tokio::time::{Duration, timeout};
 
-async fn wait_for_interactive_job(
+pub(super) async fn wait_for_interactive_job(
     ctx: &TestContext,
     actor: &User,
     job_key: JobKey,
@@ -39,7 +39,7 @@ async fn api_key_management_schema_exec(
     let response = ctx
         .schema
         .execute(
-            async_graphql::Request::new(query)
+            graphql_turbo::Request::new(query)
                 .data(actor.clone())
                 .data(scryer_interface::context::ApiKeyManagementSession)
                 .data(scryer_interface::context::MfaVerification {
@@ -2128,7 +2128,7 @@ async fn ws_connection_exec(
     user: &User,
     revocation: &scryer_interface::context::UserRevocationWatch,
 ) -> Value {
-    let request = async_graphql::Request::new(query)
+    let request = graphql_turbo::Request::new(query)
         .data(user.clone())
         .data(scryer_interface::context::ConnectionAuthEpoch(
             ctx.auth_runtime.snapshot().epoch,
@@ -2177,7 +2177,7 @@ async fn permission_edits_and_deletion_revoke_only_the_edited_users_connections(
 
     let edits = [
         format!(
-            r#"mutation {{ setUserAppPermissions(input: {{ userId: "{}", permissions: [] }}) {{ id }} }}"#,
+            r#"mutation {{ setUserAppPermissions(input: {{ userId: "{}", permissions: [MANAGE_LISTS] }}) {{ id }} }}"#,
             users[0].id
         ),
         format!(
@@ -2209,6 +2209,50 @@ async fn permission_edits_and_deletion_revoke_only_the_edited_users_connections(
         epoch,
         "permission edits close no other user's connection"
     );
+}
+
+/// A session keeps working after its user loses a permission, and every
+/// request made with the old token is judged by the new permissions.
+#[tokio::test]
+async fn demoted_users_old_token_is_refused_what_it_lost_over_http() {
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+    let manager = ctx
+        .app
+        .create_user(
+            &admin,
+            "demoted-manager".to_string(),
+            "s3cr3t!!".to_string(),
+            AppPermissionMask::MANAGE_USERS,
+            vec![],
+        )
+        .await
+        .expect("create manager");
+    let token = ctx
+        .app
+        .issue_access_token(&manager)
+        .await
+        .expect("issue manager token");
+    ctx.auth_runtime.apply_saved_security_settings(true, false);
+
+    let allowed = gql_with_token(&ctx, "{ users { id } }", json!({}), &token).await;
+    assert_no_errors(&allowed);
+
+    ctx.app
+        .set_user_app_permissions(&admin, &manager.id, AppPermissionMask::NONE)
+        .await
+        .expect("demote manager");
+
+    let refused = gql_with_token(&ctx, "{ users { id } }", json!({}), &token).await;
+    assert!(refused["data"].is_null(), "{refused}");
+    assert_eq!(
+        refused["errors"][0]["extensions"]["reason"], "AUTHORIZATION_ACTION_PERMISSION_DENIED",
+        "{refused}"
+    );
+    let me = gql_with_token(&ctx, "{ me { id appPermissions } }", json!({}), &token).await;
+    assert_no_errors(&me);
+    assert_eq!(me["data"]["me"]["id"], manager.id.as_str());
+    assert_eq!(me["data"]["me"]["appPermissions"], json!([]));
 }
 
 #[tokio::test]
@@ -2380,6 +2424,7 @@ async fn graphql_reset_user_mfa_requires_manage_users_and_rejects_self() {
                 actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
                 login_status: Default::default(),
                 loaded: true,
+                caller: Default::default(),
             },
         }),
     )
@@ -2400,6 +2445,7 @@ async fn graphql_reset_user_mfa_requires_manage_users_and_rejects_self() {
         actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
         login_status: Default::default(),
         loaded: true,
+        caller: Default::default(),
     };
     let self_reset = schema_exec(&ctx, &mutation, Some(self_actor)).await;
     let errors = self_reset["errors"]
@@ -2539,6 +2585,7 @@ async fn graphql_external_account_invites_expose_last_login() {
             actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
             login_status: Default::default(),
             loaded: true,
+            caller: Default::default(),
         },
     };
     let denied = schema_exec(
@@ -2900,6 +2947,8 @@ async fn delete_media_file_honors_custom_library_permissions_after_library_refac
         .expect("custom library should expose its root");
 
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: Id::new().0,
         name: "Scoped Delete Movie".to_string(),
         library_id: custom_library_id.clone(),
@@ -2994,9 +3043,10 @@ async fn delete_media_file_honors_custom_library_permissions_after_library_refac
             actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
             login_status: Default::default(),
             loaded: true,
+            caller: Default::default(),
         },
     };
-    UserRepository::create(&ctx.users, actor.clone())
+    UserRepository::create(&ctx.users, actor.clone(), Default::default())
         .await
         .expect("create scoped-delete actor");
 
@@ -3008,6 +3058,7 @@ async fn delete_media_file_honors_custom_library_permissions_after_library_refac
               deleteMediaFilePreview(fileId: "{file_id}") {{
                 fingerprint
                 requiresTypedConfirmation
+                stopMonitoringDefault
               }}
             }}
             "#
@@ -3018,6 +3069,7 @@ async fn delete_media_file_honors_custom_library_permissions_after_library_refac
     assert_no_errors(&preview_body);
     let preview = &preview_body["data"]["deleteMediaFilePreview"];
     assert_eq!(preview["requiresTypedConfirmation"], json!(false));
+    assert_eq!(preview["stopMonitoringDefault"], "STOP");
     let fingerprint = preview["fingerprint"]
         .as_str()
         .expect("preview fingerprint should be present");
@@ -3095,6 +3147,15 @@ async fn delete_media_file_honors_custom_library_permissions_after_library_refac
             .expect("lookup deleted media file")
             .is_none(),
         "delete should remove the media file row"
+    );
+    assert!(
+        !ctx.titles
+            .get_by_id(&title.id)
+            .await
+            .expect("read the title")
+            .expect("the title stays")
+            .monitored,
+        "deleting a film's only file stops monitoring it by default"
     );
     assert!(
         ctx.shows
@@ -3274,6 +3335,8 @@ async fn subtitle_search_and_download_require_manage_subtitles() {
         .expect("subtitle library should expose its root");
 
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: Id::new().0,
         name: "Harbor Lantern".to_string(),
         library_id: library_id.clone(),
@@ -3345,6 +3408,7 @@ async fn subtitle_search_and_download_require_manage_subtitles() {
             actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
             login_status: Default::default(),
             loaded: true,
+            caller: Default::default(),
         },
     };
     let viewer = actor_with("lantern-viewer", LibraryPermissionMask::VIEW);
@@ -3354,7 +3418,7 @@ async fn subtitle_search_and_download_require_manage_subtitles() {
         mask
     });
     for actor in [&viewer, &subtitle_manager] {
-        UserRepository::create(&ctx.users, actor.clone())
+        UserRepository::create(&ctx.users, actor.clone(), Default::default())
             .await
             .expect("create subtitle actor");
     }
@@ -3556,7 +3620,7 @@ async fn authenticated_request_with_valid_token_succeeds() {
 }
 
 #[tokio::test]
-async fn token_is_revoked_after_permission_change_until_relogin() {
+async fn a_permission_change_applies_to_the_existing_session() {
     let ctx = TestContext::new().await;
     let admin = ctx.app.find_or_create_default_user().await.unwrap();
     let library_id = scryer_domain::default_library_id_for_facet(&scryer_domain::MediaFacet::Movie);
@@ -3639,32 +3703,13 @@ async fn token_is_revoked_after_permission_change_until_relogin() {
     // gets back names every permission the server will honour for them.
     assert!(permissions.contains(&"MANAGE_SUBTITLES"));
 
-    let old_result = ctx.app.authenticate_token(&old_token).await;
-    assert!(
-        old_result.is_err(),
-        "token issued before permission change should be rejected"
-    );
-
-    let login_after = schema_exec(
-        &ctx,
-        r#"mutation { login(input: { username: "entrevoketest", password: "s3cr3t!!" }) { token } }"#,
-        None,
-    )
-    .await;
-    assert!(
-        login_after["errors"].is_null(),
-        "re-login should succeed after permission change: {login_after}"
-    );
-    let new_token = login_after["data"]["login"]["token"]
-        .as_str()
-        .expect("refreshed token should be a string")
-        .to_string();
-
+    // A permission change keeps the session: the token carries no
+    // permissions, so the next request sees the new ones.
     let decoded = ctx
         .app
-        .authenticate_token(&new_token)
+        .authenticate_token(&old_token)
         .await
-        .expect("refreshed token should authenticate");
+        .expect("a token issued before a permission change still authenticates");
     let authorization = ctx
         .app
         .load_user_authorization(&decoded)
@@ -3866,16 +3911,15 @@ async fn bootstrap_admin_disable_requires_usable_alternate_even_when_default_dis
         } else {
             None
         };
-        let user = ctx.users.create(user).await.unwrap();
-        if full {
-            ctx.libraries
-                .set_app_permission_mask_for_user(
-                    &user.id,
-                    scryer_domain::UserAuthorization::full_admin().app,
-                )
-                .await
-                .unwrap();
-        }
+        let permissions = scryer_domain::PermissionSet {
+            app: if full {
+                scryer_domain::UserAuthorization::full_admin().app
+            } else {
+                Default::default()
+            },
+            ..Default::default()
+        };
+        let user = ctx.users.create(user, permissions).await.unwrap();
         if disabled {
             ctx.users
                 .update_login_status_and_rotate_session(
@@ -4031,7 +4075,7 @@ async fn bootstrap_admin_reset_preserves_mfa_and_invalidates_sessions() {
 async fn bootstrap_admin_creation_is_atomic_and_disable_failure_can_resume() {
     let ctx = TestContext::new().await;
     seed_typed_settings_definitions(&ctx).await;
-    sqlx::query("CREATE TRIGGER reject_admin_grant BEFORE INSERT ON user_app_permission_masks BEGIN SELECT RAISE(ABORT, 'fixture grant failure'); END").execute(ctx.db.pool()).await.unwrap();
+    sqlx::query("CREATE TRIGGER reject_admin_grant BEFORE INSERT ON permission_sets BEGIN SELECT RAISE(ABORT, 'fixture grant failure'); END").execute(ctx.db.pool()).await.unwrap();
     assert!(
         ctx.app
             .configure_bootstrap_admin(
@@ -4125,7 +4169,7 @@ async fn bootstrap_admin_password_preserves_disabled_and_external_accounts() {
         if external {
             admin.account_kind = scryer_domain::UserAccountKind::ExternalAutoProvisioned;
         }
-        let admin = ctx.users.create(admin).await.unwrap();
+        let admin = ctx.users.create(admin, Default::default()).await.unwrap();
         if !external {
             ctx.users
                 .update_login_status_and_rotate_session(
@@ -4412,14 +4456,17 @@ async fn graphql_local_password_login_masks_account_disclosure() {
     assert_no_errors(&create_body);
 
     ctx.users
-        .create(User {
-            id: "masked-no-password-user".to_string(),
-            username: "maskednopass".to_string(),
-            password_hash: None,
-            password_change_required: false,
-            account_kind: Default::default(),
-            authorization: Default::default(),
-        })
+        .create(
+            User {
+                id: "masked-no-password-user".to_string(),
+                username: "maskednopass".to_string(),
+                password_hash: None,
+                password_change_required: false,
+                account_kind: Default::default(),
+                authorization: Default::default(),
+            },
+            Default::default(),
+        )
         .await
         .expect("create passwordless user");
 
@@ -4866,10 +4913,8 @@ async fn graphql_jellyfin_login_requires_mfa_enrollment_when_enabled() {
     assert!(full_claims.mfa_verified_until.is_some());
 }
 
-#[tokio::test]
-async fn graphql_plex_login_omitted_and_explicit_session_persistence() {
-    let ctx =
-        TestContext::new_with_external_identity_verifier(Arc::new(PlexPersistenceVerifier)).await;
+/// The connection `PlexPersistenceVerifier` answers for.
+async fn seed_plex_persistence_connection(ctx: &TestContext) {
     let now = Utc::now();
     let media_servers =
         MediaServerConnectionStore::new(ctx.db.datastore(), ctx.db.encryption_key_state());
@@ -4900,6 +4945,13 @@ async fn graphql_plex_login_omitted_and_explicit_session_persistence() {
     )
     .await
     .expect("seed Plex media server connection");
+}
+
+#[tokio::test]
+async fn graphql_plex_login_omitted_and_explicit_session_persistence() {
+    let ctx =
+        TestContext::new_with_external_identity_verifier(Arc::new(PlexPersistenceVerifier)).await;
+    seed_plex_persistence_connection(&ctx).await;
 
     let body = gql(
         &ctx,
@@ -4934,6 +4986,245 @@ async fn graphql_plex_login_omitted_and_explicit_session_persistence() {
             .expect("authenticate login token");
         assert_eq!(claims.persist_session, expected, "{field} token claim");
     }
+}
+
+/// Enrolls TOTP as a signed-in user and leaves the next code usable.
+async fn enroll_test_totp(ctx: &TestContext, user: &User) -> String {
+    let enrollment = ctx
+        .app
+        .totp_enrollment_start(user)
+        .await
+        .expect("start TOTP enrollment");
+    ctx.app
+        .totp_enrollment_complete(
+            user,
+            &enrollment.challenge_id,
+            &test_totp_code(&enrollment.secret_base32),
+        )
+        .await
+        .expect("complete TOTP enrollment");
+    let totp_store = TotpStore::new(ctx.db.datastore(), ctx.db.encryption_key_state());
+    let mut credential = totp_store
+        .get_credential_for_user(&user.id)
+        .await
+        .expect("load TOTP credential")
+        .expect("TOTP credential");
+    credential.last_accepted_step = None;
+    totp_store
+        .upsert_credential(credential)
+        .await
+        .expect("reset accepted TOTP step");
+    enrollment.secret_base32
+}
+
+#[tokio::test]
+async fn graphql_plex_login_asks_an_enrolled_account_for_its_second_factor() {
+    const PLEX_LOGIN: &str = r#"mutation {
+      loginWithPlex(input: {
+        connectionId: "plex-persistence" plexAuthToken: "plex-token" persistSession: true
+      }) { token mfaEnrollmentRequired mfaVerifiedUntil }
+    }"#;
+    const VERIFY: &str = r#"mutation Verify($input: LoginVerificationTotpCompleteInput!) {
+      loginVerificationTotpComplete(input: $input) {
+        token mfaEnrollmentRequired mfaVerifiedUntil persistSession user { username }
+      }
+    }"#;
+    let ctx =
+        TestContext::new_with_external_identity_verifier(Arc::new(PlexPersistenceVerifier)).await;
+    seed_plex_persistence_connection(&ctx).await;
+
+    // Without a factor the sign-in finishes at once.
+    let direct = gql(&ctx, PLEX_LOGIN, json!({})).await;
+    assert_no_errors(&direct);
+    assert_eq!(
+        direct["data"]["loginWithPlex"]["mfaEnrollmentRequired"],
+        false
+    );
+    let token = direct["data"]["loginWithPlex"]["token"]
+        .as_str()
+        .expect("login token");
+    let (user, _claims) = ctx
+        .app
+        .authenticate_token_with_claims(token)
+        .await
+        .expect("authenticate login token");
+
+    // With a passkey it is asked for.
+    seed_test_passkey(&ctx, &user.id, "plex-user-passkey").await;
+    let challenged = gql(&ctx, PLEX_LOGIN, json!({})).await;
+    let extensions = &challenged["errors"][0]["extensions"];
+    assert_eq!(extensions["code"], "MFA_STEP_UP_REQUIRED", "{challenged}");
+    assert_eq!(extensions["hasPasskey"], true);
+    assert_eq!(extensions["hasTotp"], false);
+
+    // With an authenticator app its code finishes the sign-in, no other does.
+    let secret = enroll_test_totp(&ctx, &user).await;
+    let challenged = gql(&ctx, PLEX_LOGIN, json!({})).await;
+    let extensions = &challenged["errors"][0]["extensions"];
+    assert_eq!(extensions["code"], "MFA_STEP_UP_REQUIRED", "{challenged}");
+    assert_eq!(extensions["hasTotp"], true);
+    let challenge_id = extensions["loginChallengeId"]
+        .as_str()
+        .expect("login challenge id");
+    let refused = gql(
+        &ctx,
+        VERIFY,
+        json!({ "input": { "loginChallengeId": challenge_id, "code": "abc123" } }),
+    )
+    .await;
+    assert_eq!(
+        refused["errors"][0]["extensions"]["code"], "TOTP_INVALID_CODE",
+        "{refused}"
+    );
+    let verified = gql(
+        &ctx,
+        VERIFY,
+        json!({ "input": { "loginChallengeId": challenge_id, "code": test_totp_code(&secret) } }),
+    )
+    .await;
+    assert_no_errors(&verified);
+    let payload = &verified["data"]["loginVerificationTotpComplete"];
+    assert_eq!(payload["user"]["username"], user.username);
+    assert_eq!(payload["persistSession"], true);
+    assert_eq!(payload["mfaEnrollmentRequired"], false);
+    assert!(payload["mfaVerifiedUntil"].as_str().is_some());
+}
+
+/// A sign-in enrolls the first factor; whichever kind the account has, it adds
+/// no other. The profile page still does.
+#[tokio::test]
+async fn a_sign_in_enrolls_only_an_accounts_first_factor() {
+    use scryer_application::{FactorEnrollment, SecurityReason, WebauthnRepository};
+    const TOTP_EXISTS: Option<&str> = Some(SecurityReason::TotpAlreadyEnabled.code());
+    const FACTOR_EXISTS: Option<&str> =
+        Some(SecurityReason::AuthenticationSessionInvalidated.code());
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+    let create = async |username: &str| {
+        ctx.app
+            .create_user(
+                &admin,
+                username.to_string(),
+                "s3cr3t!!".to_string(),
+                AppPermissionMask::NONE,
+                Vec::new(),
+            )
+            .await
+            .expect("create user")
+    };
+    let passkey = |user: &User, credential_id: &str| WebauthnCredentialRecord {
+        id: Id::new().0,
+        user_id: user.id.clone(),
+        credential_id: credential_id.to_string(),
+        credential_json: "{}".to_string(),
+        friendly_name: None,
+        created_at: Utc::now().to_rfc3339(),
+        last_used_at: None,
+    };
+    let passkeys = WebauthnStore::new(ctx.db.datastore());
+    let session_version =
+        async |user: &User| ctx.users.auth_session_version(&user.id).await.unwrap();
+
+    // An authenticator app first: nothing follows it from a sign-in.
+    let user = create("totp-first").await;
+    let first = ctx
+        .app
+        .start_login_mfa_enrollment(&user)
+        .await
+        .expect("the first enrolment starts");
+    ctx.app
+        .complete_login_mfa_enrollment(
+            &user,
+            &first.challenge_id,
+            &test_totp_code(&first.secret_base32),
+        )
+        .await
+        .expect("the first enrolment completes");
+    let refused = ctx.app.start_login_mfa_enrollment(&user).await;
+    assert_eq!(refused.unwrap_err().reason(), TOTP_EXISTS);
+    let refused = ctx.app.webauthn_login_enrollment_start(&user, true).await;
+    assert_eq!(refused.unwrap_err().reason(), TOTP_EXISTS);
+    let refused = ctx
+        .app
+        .webauthn_login_enrollment_complete(&user, "challenge", "{}", None, true)
+        .await;
+    assert_eq!(refused.unwrap_err().reason(), TOTP_EXISTS);
+    // The write refuses it as well, and accepts one added from the profile.
+    let version = session_version(&user).await;
+    passkeys
+        .create_credential_for_current_session(
+            passkey(&user, "after-totp"),
+            version.as_deref(),
+            FactorEnrollment::FirstOnly,
+        )
+        .await
+        .expect_err("not the first factor");
+    passkeys
+        .create_credential_for_current_session(
+            passkey(&user, "after-totp"),
+            version.as_deref(),
+            FactorEnrollment::Additional,
+        )
+        .await
+        .expect("a passkey added from the profile");
+
+    // A passkey first, while an authenticator enrolment is under way.
+    let user = create("passkey-first").await;
+    let started = ctx
+        .app
+        .start_login_mfa_enrollment(&user)
+        .await
+        .expect("an enrolment starts");
+    let version = session_version(&user).await;
+    passkeys
+        .create_credential_for_current_session(
+            passkey(&user, "first"),
+            version.as_deref(),
+            FactorEnrollment::FirstOnly,
+        )
+        .await
+        .expect("the first factor");
+    passkeys
+        .create_credential_for_current_session(
+            passkey(&user, "second"),
+            version.as_deref(),
+            FactorEnrollment::FirstOnly,
+        )
+        .await
+        .expect_err("not the first factor");
+    let code = test_totp_code(&started.secret_base32);
+    let refused = ctx
+        .app
+        .complete_login_mfa_enrollment(&user, &started.challenge_id, &code)
+        .await;
+    assert_eq!(refused.unwrap_err().reason(), FACTOR_EXISTS);
+    let refused = ctx.app.start_login_mfa_enrollment(&user).await;
+    assert_eq!(refused.unwrap_err().reason(), FACTOR_EXISTS);
+    let refused = ctx.app.webauthn_login_enrollment_start(&user, true).await;
+    assert_eq!(refused.unwrap_err().reason(), FACTOR_EXISTS);
+    let record = scryer_application::TotpCredentialRecord {
+        id: Id::new().0,
+        user_id: user.id.clone(),
+        secret_base32: started.secret_base32.clone(),
+        algorithm: "SHA1".to_string(),
+        digits: 6,
+        period_seconds: 30,
+        last_accepted_step: None,
+        created_at: Utc::now().to_rfc3339(),
+        updated_at: Utc::now().to_rfc3339(),
+        last_used_at: None,
+    };
+    TotpStore::new(ctx.db.datastore(), ctx.db.encryption_key_state())
+        .complete_enrollment_for_current_session(
+            record,
+            &started.challenge_id,
+            Vec::new(),
+            version.as_deref(),
+            FactorEnrollment::FirstOnly,
+        )
+        .await
+        .expect_err("not the first factor");
+    enroll_test_totp(&ctx, &user).await;
 }
 
 #[tokio::test]
@@ -5577,9 +5868,10 @@ async fn media_server_connection_accounts_need_connection_management_permission(
             actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
             login_status: Default::default(),
             loaded: true,
+            caller: Default::default(),
         },
     };
-    UserRepository::create(&ctx.users, user_manager.clone())
+    UserRepository::create(&ctx.users, user_manager.clone(), Default::default())
         .await
         .expect("create user manager");
 
@@ -5811,4 +6103,880 @@ async fn a_failed_sweep_after_linking_leaves_the_link_in_place() {
     .await
     .expect("the link is stored");
     assert_eq!(status, "active");
+}
+
+/// Upgrading moves every user's stored permissions into permission sets
+/// without changing what anyone can do.
+#[tokio::test]
+async fn upgrading_to_permission_sets_keeps_every_users_effective_permissions() {
+    use scryer_domain::{AppPermissionMask, LibraryPermission, LibraryPermissionMask, MediaFacet};
+
+    let temp = tempfile::tempdir().unwrap();
+    let db_path = temp.path().join("permission-sets-upgrade.db");
+    let pool = sqlx::sqlite::SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect(&format!("sqlite://{}?mode=rwc", db_path.display()))
+        .await
+        .unwrap();
+    scryer_infrastructure_datastore::migrations::replay_source_catalog_for_fresh_install(
+        &pool,
+        Some(383),
+        true,
+    )
+    .await
+    .expect("migrations before permission sets should apply");
+
+    let movies = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    let series = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
+    let full_app = scryer_domain::UserAuthorization::full_admin().app;
+    let now = "2026-12-01T00:00:00Z";
+    for user_id in ["owner", "requester", "nobody", "curator"] {
+        sqlx::query("INSERT INTO users (id, username, created_at, updated_at) VALUES (?, ?, ?, ?)")
+            .bind(user_id)
+            .bind(user_id)
+            .bind(now)
+            .bind(now)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+    sqlx::query(
+        "INSERT INTO user_app_permission_masks (user_id, permission_mask, updated_at)
+         VALUES ('owner', ?, ?)",
+    )
+    .bind(full_app.bits() as i64)
+    .bind(now)
+    .execute(&pool)
+    .await
+    .unwrap();
+    for (user_id, library_id, mask) in [
+        // An administrator narrowed to View on one library.
+        ("owner", movies.as_str(), LibraryPermissionMask::VIEW),
+        // A user with library rows and no app permissions.
+        ("requester", series.as_str(), LibraryPermissionMask::REQUEST),
+        // Manage Titles stored without the permissions it implies.
+        (
+            "curator",
+            movies.as_str(),
+            LibraryPermissionMask::MANAGE_TITLES,
+        ),
+    ] {
+        sqlx::query(
+            "INSERT INTO user_library_permission_masks
+                 (user_id, library_id, permission_mask, updated_at)
+             VALUES (?, ?, ?, ?)",
+        )
+        .bind(user_id)
+        .bind(library_id)
+        .bind(mask.bits() as i64)
+        .bind(now)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+    pool.close().await;
+
+    let ctx = TestContext::new_with_database_path(&db_path.to_string_lossy()).await;
+    let effective = |user_id: &'static str| {
+        let ctx = &ctx;
+        async move {
+            let user = ctx.users.get_by_id(user_id).await.unwrap().unwrap();
+            ctx.app.load_user_authorization(&user).await.unwrap()
+        }
+    };
+    let full_library = scryer_domain::UserAuthorization::full_admin().default_library;
+
+    let owner = effective("owner").await;
+    assert_eq!(owner.app, full_app);
+    assert_eq!(
+        owner.library_permissions(&movies),
+        LibraryPermissionMask::VIEW
+    );
+    assert!(!owner.has_library_permission(&movies, LibraryPermission::ManageTitles));
+    assert_eq!(owner.library_permissions(&series), full_library);
+    assert_eq!(
+        owner.library_permissions("library-created-later"),
+        full_library
+    );
+
+    let requester = effective("requester").await;
+    assert_eq!(requester.app, AppPermissionMask::NONE);
+    assert!(requester.has_library_permission(&series, LibraryPermission::Request));
+    assert!(!requester.has_library_permission(&series, LibraryPermission::View));
+    assert_eq!(
+        requester.library_permissions(&movies),
+        LibraryPermissionMask::NONE
+    );
+
+    let nobody = effective("nobody").await;
+    assert_eq!(nobody.app, AppPermissionMask::NONE);
+    assert_eq!(
+        nobody.library_permissions(&movies),
+        LibraryPermissionMask::NONE
+    );
+    assert_eq!(
+        nobody.library_permissions(&series),
+        LibraryPermissionMask::NONE
+    );
+
+    let curator = effective("curator").await;
+    assert_eq!(curator.app, AppPermissionMask::NONE);
+    assert_eq!(
+        curator.library_permissions(&movies),
+        LibraryPermissionMask::MANAGE_TITLES
+    );
+    for permission in [
+        LibraryPermission::View,
+        LibraryPermission::ManageTitles,
+        LibraryPermission::ManageSubtitles,
+    ] {
+        assert!(curator.has_library_permission(&movies, permission));
+    }
+    assert_eq!(
+        curator.library_permissions(&series),
+        LibraryPermissionMask::NONE
+    );
+
+    let set_owners: Vec<String> = sqlx::query_scalar(
+        "SELECT user_id FROM permission_sets
+              WHERE user_id IN ('owner', 'requester', 'nobody', 'curator')
+              ORDER BY user_id",
+    )
+    .fetch_all(ctx.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(set_owners, ["curator", "owner", "requester"]);
+}
+
+/// The caller this credential is on its next request, or `None` when it is
+/// refused.
+async fn next_request(ctx: &TestContext, credential: &str) -> Option<User> {
+    ctx.app
+        .identify_caller(
+            scryer_application::CallerCredential::Bearer(credential),
+            scryer_application::CallerRequestFacts {
+                login_required: true,
+                host_allows_access_without_login: false,
+                trusted_local_address: false,
+                device_session: false,
+                from_plugin: false,
+            },
+        )
+        .await
+        .ok()
+        .flatten()
+        .map(|caller| caller.user)
+}
+
+/// Every step asks once more after the change it makes, so each change meets
+/// an account the previous request already loaded.
+#[tokio::test]
+async fn each_access_change_applies_to_the_next_request() {
+    use scryer_application::{ApiKeyExpiryPreset, CreateApiKey, GroupDraft};
+    use scryer_domain::{AppPermission, LibraryGrant, PermissionSet};
+
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+    let library = ctx
+        .app
+        .create_library(
+            &admin,
+            MediaFacet::Movie,
+            "Synthetic Loaded Movies".to_string(),
+            vec![LibraryRootDraft {
+                id: None,
+                path: "/loaded-accounts/movies".to_string(),
+                is_default: true,
+            }],
+            None,
+        )
+        .await
+        .expect("create library");
+    let member = ctx
+        .app
+        .create_user(
+            &admin,
+            "loaded-member".into(),
+            "s3cr3t!!s3cr3t".into(),
+            AppPermissionMask::MANAGE_LISTS,
+            vec![LibraryGrant {
+                user_id: String::new(),
+                library_id: library.id.clone(),
+                permissions: LibraryPermissionMask::MANAGE_TITLES,
+            }],
+        )
+        .await
+        .expect("create member");
+    let token = ctx.app.issue_access_token(&member).await.expect("session");
+    let key = ctx
+        .app
+        .create_api_key(
+            &member,
+            CreateApiKey {
+                label: "loaded fixture".into(),
+                expiry: ApiKeyExpiryPreset::Never,
+                permissions: PermissionSet {
+                    libraries: [(library.id.clone(), LibraryPermissionMask::VIEW)].into(),
+                    ..PermissionSet::default()
+                },
+                mcp_access: false,
+            },
+        )
+        .await
+        .expect("create key");
+
+    let holds = |user: &User, permission| user.authorization.has_app_permission(permission);
+    let in_library = |user: &User| user.authorization.library_permissions(&library.id);
+
+    // The person's request loads the account; the key's reuses it, and the
+    // key still holds only what it was given, every time.
+    let person = next_request(&ctx, &token).await.expect("signed in");
+    assert!(holds(&person, AppPermission::ManageLists));
+    for _ in 0..2 {
+        let by_key = next_request(&ctx, &key.raw_key).await.expect("key");
+        assert!(!holds(&by_key, AppPermission::ManageLists));
+        assert_eq!(in_library(&by_key), LibraryPermissionMask::VIEW);
+    }
+    let person = next_request(&ctx, &token).await.expect("signed in");
+    assert!(holds(&person, AppPermission::ManageLists));
+
+    // Own permissions.
+    ctx.app
+        .set_user_app_permissions(&admin, &member.id, AppPermissionMask::NONE)
+        .await
+        .expect("set own permissions");
+    let person = next_request(&ctx, &token).await.expect("signed in");
+    assert!(!holds(&person, AppPermission::ManageLists));
+
+    // A group's members, then its permissions, then the group itself.
+    let draft = |app| GroupDraft {
+        name: "Synthetic Loaded Group".into(),
+        description: String::new(),
+        permissions: PermissionSet {
+            app,
+            ..PermissionSet::default()
+        },
+    };
+    let group = ctx
+        .app
+        .create_permission_group(&admin, draft(AppPermissionMask::MANAGE_LISTS))
+        .await
+        .expect("create group");
+    ctx.app
+        .add_permission_group_members(&admin, &group.id, vec![member.id.clone()])
+        .await
+        .expect("add member");
+    let person = next_request(&ctx, &token).await.expect("signed in");
+    assert!(holds(&person, AppPermission::ManageLists));
+    ctx.app
+        .update_permission_group(
+            &admin,
+            &group.id,
+            draft(AppPermissionMask::MANAGE_CATALOG_SETTINGS),
+        )
+        .await
+        .expect("change group");
+    let person = next_request(&ctx, &token).await.expect("signed in");
+    assert!(!holds(&person, AppPermission::ManageLists));
+    assert!(holds(&person, AppPermission::ManageCatalogSettings));
+    ctx.app
+        .delete_permission_group(&admin, &group.id)
+        .await
+        .expect("delete group");
+    let person = next_request(&ctx, &token).await.expect("signed in");
+    assert!(!holds(&person, AppPermission::ManageCatalogSettings));
+
+    // Deleting a library takes the permissions held on it.
+    assert_ne!(in_library(&person), LibraryPermissionMask::NONE);
+    let deletion = ctx
+        .app
+        .start_delete_library_job(&admin, &library.id)
+        .await
+        .expect("delete library");
+    let deletion =
+        wait_for_interactive_job(&ctx, &admin, JobKey::LibraryDeletion, &deletion.job_run.id).await;
+    assert_eq!(deletion.status, JobRunStatus::Completed);
+    let person = next_request(&ctx, &token).await.expect("signed in");
+    assert_eq!(in_library(&person), LibraryPermissionMask::NONE);
+
+    // A new password ends the session; a disabled or deleted account is
+    // refused on the very next request, by session and by key.
+    ctx.app
+        .set_user_password(&admin, &member.id, "an0ther!!s3cr3t".into())
+        .await
+        .expect("set password");
+    assert!(next_request(&ctx, &token).await.is_none());
+
+    let guest = ctx
+        .app
+        .create_user(
+            &admin,
+            "loaded-guest".into(),
+            "s3cr3t!!s3cr3t".into(),
+            AppPermissionMask::MANAGE_LISTS,
+            Vec::new(),
+        )
+        .await
+        .expect("create guest");
+    let guest_key = ctx
+        .app
+        .create_api_key(
+            &guest,
+            CreateApiKey {
+                label: "guest fixture".into(),
+                expiry: ApiKeyExpiryPreset::Never,
+                permissions: PermissionSet {
+                    app: AppPermissionMask::MANAGE_LISTS,
+                    ..PermissionSet::default()
+                },
+                mcp_access: false,
+            },
+        )
+        .await
+        .expect("create guest key")
+        .raw_key;
+    assert!(next_request(&ctx, &guest_key).await.is_some());
+    ctx.app
+        .set_user_login_enabled(&admin, &guest.id, false, true)
+        .await
+        .expect("disable");
+    assert!(next_request(&ctx, &guest_key).await.is_none());
+    ctx.app
+        .set_user_login_enabled(&admin, &guest.id, true, true)
+        .await
+        .expect("enable");
+    assert!(next_request(&ctx, &guest_key).await.is_some());
+    ctx.app
+        .delete_user(&admin, &guest.id)
+        .await
+        .expect("delete");
+    assert!(next_request(&ctx, &guest_key).await.is_none());
+}
+
+const AUTHORITY_TEST_PASSWORD: &str = "s3cr3t!!s3cr3t";
+
+/// A stored user with these app permissions of their own, as they are when
+/// they make a request.
+async fn stored_user(ctx: &TestContext, admin: &User, name: &str, app: AppPermissionMask) -> User {
+    let user = ctx
+        .app
+        .create_user(
+            admin,
+            name.to_string(),
+            AUTHORITY_TEST_PASSWORD.to_string(),
+            app,
+            Vec::new(),
+        )
+        .await
+        .expect("create user");
+    ctx.app
+        .attach_user_authorization(user)
+        .await
+        .expect("load the user's permissions")
+}
+
+fn refusal_reason(body: &Value) -> Option<&str> {
+    body["errors"][0]["extensions"]["reason"].as_str()
+}
+
+/// What an operation on someone's account could change.
+async fn account_state(ctx: &TestContext, user_id: &str) -> (Option<String>, bool, i64) {
+    let row = sqlx::query("SELECT password_hash FROM users WHERE id = ?")
+        .bind(user_id)
+        .fetch_one(ctx.db.pool())
+        .await
+        .expect("the account still exists");
+    let user = ctx
+        .users
+        .get_by_id(user_id)
+        .await
+        .expect("read user")
+        .expect("the account still exists");
+    let accounts =
+        sqlx::query_scalar("SELECT COUNT(*) FROM user_external_accounts WHERE user_id = ?")
+            .bind(user_id)
+            .fetch_one(ctx.db.pool())
+            .await
+            .expect("count linked accounts");
+    (
+        row.get("password_hash"),
+        user.login_status().is_enabled(),
+        accounts,
+    )
+}
+
+async fn insert_jellyfin_connection(ctx: &TestContext, id: &str) {
+    let now = Utc::now().to_rfc3339();
+    sqlx::query(
+        "INSERT INTO media_server_connections (
+             id, provider, display_name, base_url, enabled, login_enabled,
+             linking_enabled, auto_add_enabled, default_app_permissions, created_at, updated_at
+         ) VALUES (?, 'jellyfin', 'Fixture', 'https://jellyfin.example.test', 1, 1, 1, 0, 0, ?, ?)",
+    )
+    .bind(id)
+    .bind(&now)
+    .bind(&now)
+    .execute(ctx.db.pool())
+    .await
+    .expect("insert connection fixture");
+}
+
+/// Every operation on another user's account, deletion last.
+fn account_operations(user_id: &str) -> [(&'static str, String); 5] {
+    [
+        (
+            "setUserPassword",
+            format!(
+                r#"mutation {{ setUserPassword(input: {{ userId: "{user_id}", password: "another-pass-1" }}) {{ id }} }}"#
+            ),
+        ),
+        (
+            "resetUserMfa",
+            format!(r#"mutation {{ resetUserMfa(id: "{user_id}") {{ id }} }}"#),
+        ),
+        (
+            "createExternalAccountInvite",
+            format!(
+                r#"mutation {{ createExternalAccountInvite(input: {{
+                    userId: "{user_id}", connectionId: "authority-jellyfin", provider: JELLYFIN,
+                    providerUserIdentifier: "fixture"
+                }}) {{ id }} }}"#
+            ),
+        ),
+        (
+            "setUserLoginEnabled",
+            format!(
+                r#"mutation {{ setUserLoginEnabled(input: {{ userId: "{user_id}", enabled: false }}) {{ id }} }}"#
+            ),
+        ),
+        (
+            "deleteUser",
+            format!(r#"mutation {{ deleteUser(id: "{user_id}") {{ id }} }}"#),
+        ),
+    ]
+}
+
+/// Someone managing users acts on accounts holding no more than they do,
+/// and is refused on one holding more, whether of its own or through a
+/// group or on a library.
+#[tokio::test]
+async fn a_user_manager_acts_only_on_accounts_holding_no_more_than_theirs() {
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+    insert_jellyfin_connection(&ctx, "authority-jellyfin").await;
+    let manager = stored_user(&ctx, &admin, "manager", AppPermissionMask::MANAGE_USERS).await;
+    let full = scryer_domain::UserAuthorization::full_admin().app;
+
+    let second_admin = stored_user(&ctx, &admin, "second-admin", full).await;
+    let settings = stored_user(
+        &ctx,
+        &admin,
+        "settings",
+        AppPermissionMask::MANAGE_SYSTEM_SETTINGS,
+    )
+    .await;
+    let grouped = stored_user(&ctx, &admin, "grouped", AppPermissionMask::NONE).await;
+    let group = schema_exec(
+        &ctx,
+        r#"mutation { createPermissionGroup(input: {
+            name: "Operators", appPermissions: [MANAGE_SYSTEM_SETTINGS],
+            allLibrariesPermissions: [], libraryPermissions: []
+        }) { id } }"#,
+        Some(admin.clone()),
+    )
+    .await;
+    assert_no_errors(&group);
+    let group_id = group["data"]["createPermissionGroup"]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    ctx.app
+        .add_permission_group_members(&admin, &group_id, vec![grouped.id.clone()])
+        .await
+        .expect("join the group");
+    let viewer = ctx
+        .app
+        .create_user(
+            &admin,
+            "viewer".to_string(),
+            AUTHORITY_TEST_PASSWORD.to_string(),
+            AppPermissionMask::NONE,
+            vec![scryer_domain::LibraryGrant {
+                user_id: String::new(),
+                library_id: scryer_domain::default_library_id_for_facet(&MediaFacet::Movie),
+                permissions: LibraryPermissionMask::from_permission(LibraryPermission::View),
+            }],
+        )
+        .await
+        .expect("create viewer");
+
+    for target in [&second_admin, &settings, &grouped, &viewer] {
+        let before = account_state(&ctx, &target.id).await;
+        for (operation, query) in account_operations(&target.id) {
+            let body = schema_exec(&ctx, &query, Some(manager.clone())).await;
+            assert_eq!(
+                refusal_reason(&body),
+                Some(scryer_application::SecurityReason::TargetOutranksActor.code()),
+                "{operation} on {}: {body}",
+                target.username
+            );
+        }
+        assert_eq!(
+            account_state(&ctx, &target.id).await,
+            before,
+            "{} is untouched",
+            target.username
+        );
+    }
+
+    // An account at or below their own, and anyone for a full administrator.
+    let equal = stored_user(&ctx, &admin, "equal", AppPermissionMask::MANAGE_USERS).await;
+    let plain = stored_user(&ctx, &admin, "plain", AppPermissionMask::NONE).await;
+    for (actor, target) in [
+        (&manager, &equal),
+        (&manager, &plain),
+        (&admin, &second_admin),
+        (&admin, &grouped),
+    ] {
+        for (operation, query) in account_operations(&target.id) {
+            let body = schema_exec(&ctx, &query, Some(actor.clone())).await;
+            if operation == "createExternalAccountInvite" {
+                // Past the check on the account; the fixture picked nobody.
+                assert_eq!(
+                    refusal_reason(&body),
+                    Some(
+                        scryer_application::SecurityReason::JellyfinInvitesRequireSelectingJellyfinUserPicker
+                            .code()
+                    ),
+                    "{body}"
+                );
+            } else {
+                assert!(
+                    body["errors"].is_null(),
+                    "{operation} by {} on {}: {body}",
+                    actor.username,
+                    target.username
+                );
+            }
+        }
+        assert!(ctx.users.get_by_id(&target.id).await.unwrap().is_none());
+    }
+}
+
+/// A caller gives permissions they hold and is refused any other, whatever
+/// the change, and changes no permission or group of a user holding more.
+#[tokio::test]
+async fn an_access_change_gives_nothing_the_caller_does_not_hold() {
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    let access = AppPermissionMask::from_permissions([
+        scryer_domain::AppPermission::ManageUsers,
+        scryer_domain::AppPermission::ManagePermissions,
+    ]);
+    // Manage Permissions carries every library permission, except on a
+    // library where the user's own row says less.
+    let manager = stored_user(&ctx, &admin, "manager", access).await;
+    ctx.app
+        .set_user_library_permissions(
+            &admin,
+            &manager.id,
+            vec![scryer_domain::LibraryGrant {
+                user_id: manager.id.clone(),
+                library_id: library_id.clone(),
+                permissions: LibraryPermissionMask::from_permission(LibraryPermission::View),
+            }],
+        )
+        .await
+        .expect("narrow the manager on one library");
+    let manager = ctx
+        .app
+        .attach_user_authorization(manager)
+        .await
+        .expect("reload the manager");
+    let plain = stored_user(&ctx, &admin, "plain", AppPermissionMask::NONE).await;
+    let richer = stored_user(
+        &ctx,
+        &admin,
+        "richer",
+        AppPermissionMask::from_permissions([
+            scryer_domain::AppPermission::ManageSystemSettings,
+            scryer_domain::AppPermission::ManageLists,
+        ]),
+    )
+    .await;
+    let group = async |name: &str, app: &str| {
+        let body = schema_exec(
+            &ctx,
+            &format!(
+                r#"mutation {{ createPermissionGroup(input: {{
+                    name: "{name}", appPermissions: [{app}],
+                    allLibrariesPermissions: [], libraryPermissions: []
+                }}) {{ id }} }}"#
+            ),
+            Some(admin.clone()),
+        )
+        .await;
+        assert_no_errors(&body);
+        body["data"]["createPermissionGroup"]["id"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+    let operators = group("Operators", "MANAGE_SYSTEM_SETTINGS").await;
+    let managers = group("Managers", "MANAGE_USERS").await;
+    // One group with a member holding more than the manager, one without.
+    let staff = group("Staff", "MANAGE_USERS").await;
+    let crew = group("Crew", "MANAGE_USERS").await;
+    let equal = stored_user(&ctx, &admin, "equal", AppPermissionMask::MANAGE_USERS).await;
+    for (group_id, user) in [(&staff, &richer), (&crew, &equal)] {
+        ctx.app
+            .add_permission_group_members(&admin, group_id, vec![user.id.clone()])
+            .await
+            .expect("join the group");
+    }
+    let run = async |actor: &User, query: &str| schema_exec(&ctx, query, Some(actor.clone())).await;
+
+    let app_edit = |user: &User, app: &str| {
+        format!(
+            r#"mutation {{ setUserAppPermissions(input: {{ userId: "{}", permissions: [{app}] }}) {{ id }} }}"#,
+            user.id
+        )
+    };
+    let library_edit = |user: &User, permission: &str| {
+        format!(
+            r#"mutation {{ setUserLibraryPermissions(input: {{ userId: "{}", grants: [{{ libraryId: "{library_id}", permissions: [{permission}] }}] }}) {{ id }} }}"#,
+            user.id
+        )
+    };
+    let create_user = |name: &str, app: &str| {
+        format!(
+            r#"mutation {{ createUser(input: {{ username: "{name}", password: "{AUTHORITY_TEST_PASSWORD}", appPermissions: [{app}], libraryPermissions: [] }}) {{ id }} }}"#
+        )
+    };
+    let edit_group = |id: &str, name: &str, app: &str| {
+        format!(
+            r#"mutation {{ updatePermissionGroup(input: {{ id: "{id}", group: {{
+                name: "{name}", appPermissions: [{app}],
+                allLibrariesPermissions: [], libraryPermissions: []
+            }} }}) {{ id }} }}"#
+        )
+    };
+    let join = |id: &str, user: &User| {
+        format!(
+            r#"mutation {{ addPermissionGroupMembers(input: {{ groupId: "{id}", userIds: ["{}"] }}) {{ groupId }} }}"#,
+            user.id
+        )
+    };
+    let set_groups = |id: &str, user: &User| {
+        format!(
+            r#"mutation {{ setUserPermissionGroups(input: {{ userId: "{}", groupIds: ["{id}"] }}) {{ id }} }}"#,
+            user.id
+        )
+    };
+    let leave = |id: &str, user: &User| {
+        format!(
+            r#"mutation {{ removePermissionGroupMembers(input: {{ groupId: "{id}", userIds: ["{}"] }}) {{ groupId }} }}"#,
+            user.id
+        )
+    };
+    let delete_group =
+        |id: &str| format!(r#"mutation {{ deletePermissionGroup(id: "{id}") {{ id }} }}"#);
+    let outranked = [
+        app_edit(&richer, "MANAGE_SYSTEM_SETTINGS, MANAGE_LISTS"),
+        app_edit(&richer, "MANAGE_SYSTEM_SETTINGS"),
+        app_edit(&richer, ""),
+        library_edit(&richer, ""),
+        join(&managers, &richer),
+        set_groups(&managers, &richer),
+        leave(&staff, &richer),
+        edit_group(&staff, "Staff", ""),
+        delete_group(&staff),
+    ];
+    let exceeding = [
+        app_edit(
+            &manager,
+            "MANAGE_USERS, MANAGE_PERMISSIONS, MANAGE_SYSTEM_SETTINGS",
+        ),
+        library_edit(&manager, "MANAGE_TITLES"),
+        app_edit(&plain, "MANAGE_SYSTEM_SETTINGS"),
+        library_edit(&plain, "MANAGE_TITLES"),
+        create_user("too-much", "MANAGE_SYSTEM_SETTINGS"),
+        r#"mutation { createPermissionGroup(input: {
+            name: "Too much", appPermissions: [MANAGE_SYSTEM_SETTINGS],
+            allLibrariesPermissions: [], libraryPermissions: []
+        }) { id } }"#
+            .to_string(),
+        r#"mutation { createPermissionGroup(input: {
+            name: "Too much", appPermissions: [],
+            allLibrariesPermissions: [MANAGE_TITLES], libraryPermissions: []
+        }) { id } }"#
+            .to_string(),
+        edit_group(&managers, "Managers", "MANAGE_USERS, MANAGE_LISTS"),
+        join(&operators, &plain),
+        join(&operators, &manager),
+        set_groups(&operators, &plain),
+    ];
+    let stored = async || {
+        type StoredSet = (Option<String>, Option<String>, i64, i64, i64);
+        let sets: Vec<StoredSet> = sqlx::query_as(
+            "SELECT s.user_id, s.group_id, s.app_permission_mask, s.all_libraries_permission_mask,
+                    COALESCE((SELECT SUM(l.permission_mask) FROM permission_set_libraries l
+                               WHERE l.set_id = s.id), 0)
+               FROM permission_sets s
+              ORDER BY s.user_id, s.group_id",
+        )
+        .fetch_all(ctx.db.pool())
+        .await
+        .unwrap();
+        let members: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM permission_group_members")
+            .fetch_one(ctx.db.pool())
+            .await
+            .unwrap();
+        (sets, members)
+    };
+    let before = stored().await;
+    for query in &exceeding {
+        let body = run(&manager, query).await;
+        assert_eq!(
+            refusal_reason(&body),
+            Some(scryer_application::SecurityReason::GrantExceedsActor.code()),
+            "{query}: {body}"
+        );
+    }
+    for query in &outranked {
+        let body = run(&manager, query).await;
+        assert_eq!(
+            refusal_reason(&body),
+            Some(scryer_application::SecurityReason::TargetOutranksActor.code()),
+            "{query}: {body}"
+        );
+    }
+    assert_eq!(stored().await, before, "a refused change stores nothing");
+
+    // Giving what they hold, changing users holding no more than they do,
+    // and editing a group without adding to it. A group's new name changes
+    // no member's permissions.
+    for query in [
+        app_edit(&plain, "MANAGE_USERS"),
+        library_edit(&plain, "VIEW"),
+        create_user("within", "MANAGE_USERS"),
+        join(&managers, &plain),
+        edit_group(&operators, "Operators renamed", "MANAGE_SYSTEM_SETTINGS"),
+        edit_group(&staff, "Staff renamed", "MANAGE_USERS"),
+        app_edit(&equal, ""),
+        library_edit(&equal, ""),
+        set_groups(&managers, &equal),
+        leave(&managers, &equal),
+        join(&crew, &equal),
+        edit_group(&crew, "Crew", ""),
+        delete_group(&crew),
+    ] {
+        let body = run(&manager, &query).await;
+        assert!(body["errors"].is_null(), "{query}: {body}");
+    }
+
+    // A full administrator makes every one of the refused changes.
+    for query in outranked.iter().chain(&exceeding) {
+        let body = run(&admin, &query.replace("Too much", &Id::new().0)).await;
+        assert!(body["errors"].is_null(), "{query}: {body}");
+    }
+}
+
+/// The login server says who signs in as a linked account, so moving it takes
+/// a rank at or above everyone linked, an unclaimed invitation included.
+#[tokio::test]
+async fn moving_a_login_server_needs_the_rank_of_everyone_linked_to_it() {
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "ProductName": "Jellyfin Server"
+        })))
+        .mount(&ctx.smg_server)
+        .await;
+    let first = format!("{}/first", ctx.smg_server.uri());
+    let second = format!("{}/second", ctx.smg_server.uri());
+    for id in ["rank-jellyfin", "other-jellyfin"] {
+        insert_jellyfin_connection(&ctx, id).await;
+        sqlx::query("UPDATE media_server_connections SET base_url = ? WHERE id = ?")
+            .bind(&first)
+            .bind(id)
+            .execute(ctx.db.pool())
+            .await
+            .expect("point the fixture at the test server");
+    }
+    let full = scryer_domain::UserAuthorization::full_admin().app;
+    let above = stored_user(&ctx, &admin, "above", full).await;
+    let below = stored_user(&ctx, &admin, "below", AppPermissionMask::NONE).await;
+    let editor = stored_user(
+        &ctx,
+        &admin,
+        "editor",
+        AppPermissionMask::MANAGE_SYSTEM_SETTINGS,
+    )
+    .await;
+    let link = async |id: &str, user: &User, connection_id: &str, status: &str| {
+        let now = Utc::now().to_rfc3339();
+        sqlx::query(
+            "INSERT INTO user_external_accounts
+                (id, user_id, provider, connection_id, username, status, created_at, updated_at)
+             VALUES (?, ?, 'jellyfin', ?, ?, ?, ?, ?)",
+        )
+        .bind(id)
+        .bind(&user.id)
+        .bind(connection_id)
+        .bind(&user.username)
+        .bind(status)
+        .bind(&now)
+        .bind(&now)
+        .execute(ctx.db.pool())
+        .await
+        .expect("link fixture");
+    };
+    link("link-below", &below, "rank-jellyfin", "active").await;
+    // Someone above the editor on another connection does not count here.
+    link("link-elsewhere", &above, "other-jellyfin", "active").await;
+
+    let update = |fields: &str| {
+        format!(
+            r#"mutation {{ updateMediaServerConnection(input: {{
+                id: "rank-jellyfin" {fields}
+            }}) {{ id }} }}"#
+        )
+    };
+    let move_to = |base_url: &str| update(&format!(r#"baseUrl: "{base_url}""#));
+    assert_no_errors(&schema_exec(&ctx, &move_to(&second), Some(editor.clone())).await);
+    assert_no_errors(&schema_exec(&ctx, &move_to(&first), Some(editor.clone())).await);
+
+    for status in ["pending_claim", "active", "disabled"] {
+        link("link-above", &above, "rank-jellyfin", status).await;
+        let refused = schema_exec(&ctx, &move_to(&second), Some(editor.clone())).await;
+        assert_eq!(
+            refusal_reason(&refused),
+            Some(scryer_application::SecurityReason::TargetOutranksActor.code()),
+            "{status}: {refused}"
+        );
+        sqlx::query("DELETE FROM user_external_accounts WHERE id = 'link-above'")
+            .execute(ctx.db.pool())
+            .await
+            .expect("remove link fixture");
+    }
+    link("link-above", &above, "rank-jellyfin", "active").await;
+
+    // Edits that keep the server are not held back.
+    let kept = format!(
+        r#"displayName: "Renamed", baseUrl: "{first}",
+           pathMappings: [{{ sourcePath: "/media", destinationPath: "/data" }}]"#
+    );
+    assert_no_errors(&schema_exec(&ctx, &update(&kept), Some(editor)).await);
+    // Nor is an administrator, and nobody loses their link.
+    assert_no_errors(&schema_exec(&ctx, &move_to(&second), Some(admin)).await);
+    let links: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM user_external_accounts WHERE connection_id = 'rank-jellyfin'",
+    )
+    .fetch_one(ctx.db.pool())
+    .await
+    .expect("count links");
+    assert_eq!(links, 2);
 }

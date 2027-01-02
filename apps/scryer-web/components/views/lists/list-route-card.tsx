@@ -173,7 +173,7 @@ export function ListRouteCard({
   onFiltersChange,
 }: ListRouteCardProps) {
   const t = useTranslate();
-  const FacetIcon = facetById(kind)!.icon;
+  const FacetIcon = facetById(kind)?.icon;
   const kindLibraries = libraries.filter((library) => library.facet === kind);
   const library =
     kindLibraries.find((entry) => entry.id === route.libraryId) ?? null;
@@ -219,11 +219,13 @@ export function ListRouteCard({
         disabled={disabled}
       >
         <span className="inline-flex items-center gap-2">
-          <FacetIcon
-            className="size-4"
-            style={{ color: facetStyle(kind).text }}
-            aria-hidden="true"
-          />
+          {FacetIcon ? (
+            <FacetIcon
+              className="size-4"
+              style={{ color: facetStyle(kind).text }}
+              aria-hidden="true"
+            />
+          ) : null}
           {t(listKindLabelKey(kind))}
         </span>
         <ChevronDown
@@ -241,7 +243,7 @@ export function ListRouteCard({
               {t("lists.route.noLibrary")}
             </p>
           ) : null}
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <SingleSelectField
               id={`${idPrefix}-route-${kind.toLowerCase()}-library`}
               label={

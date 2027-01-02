@@ -2,8 +2,11 @@ import * as React from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useClient } from "urql";
 import { toast } from "@/components/ui/sonner";
+import { NetworkSharesPanel } from "@/components/containers/settings/network-shares-panel";
 import { NetworkSettingsGroup } from "@/components/containers/settings/network-settings-group";
+import { PairedDevicesPanel } from "@/components/containers/settings/paired-devices-panel";
 import { OAuthClientRegistrationsPanel } from "@/components/containers/settings/oauth-client-registrations-panel";
+import { SingleSignOnSettingsPanel } from "@/components/containers/settings/single-sign-on-settings-panel";
 import { SettingsSecuritySection } from "@/components/views/settings/settings-security-section";
 import { disposeWsClient } from "@/lib/graphql/ws-client";
 import {
@@ -119,6 +122,10 @@ export function SettingsSecurityContainer() {
   const canManageOAuthApplications =
     user != null &&
     hasAppPermission(user, APP_PERMISSIONS.manageSystemSettings);
+  const canManageSingleSignOn =
+    user != null &&
+    hasAppPermission(user, APP_PERMISSIONS.manageUsers) &&
+    hasAppPermission(user, APP_PERMISSIONS.managePermissions);
 
   React.useEffect(() => {
     settingsRef.current = settings;
@@ -1093,9 +1100,18 @@ export function SettingsSecurityContainer() {
       onAllowedHostsDraftChange={setAllowedHostsDraft}
       onAllowedHostsSubmit={handleAllowedHostsSubmit}
       canManageLocalTrust={canManageOAuthApplications}
-      networkPanel={<NetworkSettingsGroup />}
+      networkPanel={
+        <>
+          <PairedDevicesPanel />
+          <NetworkSettingsGroup />
+          <NetworkSharesPanel />
+        </>
+      }
       oauthApplicationsPanel={
         canManageOAuthApplications ? <OAuthClientRegistrationsPanel /> : null
+      }
+      singleSignOnPanel={
+        canManageSingleSignOn ? <SingleSignOnSettingsPanel /> : null
       }
     />
   );

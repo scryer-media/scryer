@@ -293,7 +293,7 @@ export function BulkTitleEditDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <EditableField label={t("settings.qualityProfileSection")}>
             <Select
               value={draft.qualityProfileId}
@@ -405,8 +405,14 @@ export function BulkTitleEditDialog({
             </EditableField>
           ) : null}
 
-          {isAnimeView ? (
-            <EditableField label={t("settings.monitorSpecialsLabel")}>
+          {!isMovieView ? (
+            <EditableField
+              label={t(
+                isAnimeView
+                  ? "settings.monitorSpecialsLabel"
+                  : "settings.monitorSpecialsSeriesLabel",
+              )}
+            >
               <Select
                 value={draft.monitorSpecials}
                 onValueChange={(value) =>
@@ -563,7 +569,7 @@ export function BulkTitleEditDialog({
           {addedQualityProfiles.length > 0 ? (
             <div className="md:col-span-2">
               <EditableField label={t("title.bulkAddedQualityProfiles")}>
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {addedQualityProfiles.map((profile) => (
                     <div
                       key={profile.qualityProfileId}

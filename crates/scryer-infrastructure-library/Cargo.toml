@@ -1,14 +1,24 @@
 [package]
 name = "scryer-infrastructure-library"
-version = "0.24.0"
+version = "0.24.2"
 edition.workspace = true
 publish = false
 
 [features]
 default = ["image-processing"]
-image-processing = ["dep:kamadak-exif", "dep:rayon", "dep:resvg", "dep:scryer-image-processing"]
+image-processing = [
+    "dep:avif-turbo",
+    "dep:image-resize-turbo",
+    "dep:jpeg-turbo",
+    "dep:kamadak-exif",
+    "dep:png",
+    "dep:rayon",
+    "dep:resvg",
+    "dep:webp-turbo",
+]
 
 [dependencies]
+scryer-codec = { path = "../scryer-codec" }
 scryer-domain = { path = "../scryer-domain" }
 scryer-application = { path = "../scryer-application" }
 scryer-media-types = { path = "../scryer-media-types" }
@@ -18,13 +28,27 @@ scryer-infrastructure-sql = { path = "../scryer-infrastructure-sql" }
 scryer-infrastructure-crypto = { path = "../scryer-infrastructure-crypto" }
 scryer-infrastructure-workflow = { path = "../scryer-infrastructure-workflow" }
 scryer-infrastructure-library-search = { path = "../scryer-infrastructure-library-search" }
-scryer-image-processing = { path = "../scryer-image-processing", optional = true }
 async-trait = { workspace = true }
+# AVIF encoding and decoding: rav1e and rav1d forked into one crate for
+# stills.
+# The encoder is asked for the calling Rayon pool's thread count and runs
+# its work on that pool (the artwork pool).
+# Both halves pick their assembly at run time: the x86-64 build needs NASM,
+# and ARM64 assembles the GNU-syntax sources with the C compiler, which has
+# to be clang (clang-cl on Windows).
+avif-turbo = { version = "0.1.0", optional = true }
 blake3 = "1"
 chrono = { workspace = true }
+# Every resize: Lanczos3 in fixed point, by rows or whole. Its SIMD is picked
+# at run time.
+image-resize-turbo = { version = "0.1.0", optional = true }
+# JPEG decoding, whole or by rows: zune-jpeg forked into one crate for
+# stills. Its SIMD is picked at run time.
+jpeg-turbo = { version = "0.1.0", optional = true }
 # Poster overlays: resvg renders SVG templates (its `text` feature only, so
 # glyphs come from the embedded font and never from system fonts).
 kamadak-exif = { version = "0.6", optional = true }
+png = { version = "0.18", optional = true }
 quick-xml = { workspace = true }
 rayon = { version = "=1.12.0", optional = true }
 resvg = { version = "0.51", default-features = false, features = ["text"], optional = true }
@@ -37,11 +61,17 @@ tracing = { workspace = true }
 unicode-normalization = "0.1"
 url = "2"
 uuid = { workspace = true }
+# WebP encode and decode in Rust, with no C code, no dependencies and no
+# features. Its SIMD (SSE2 to AVX-512 on x86-64, NEON on ARM64) is picked at
+# run time.
+webp-turbo = { version = "0.1.0", optional = true }
 zstd = { version = "0.14", default-features = false }
 
 [dev-dependencies]
 # Reference decoders and encoders the artwork tests compare against.
-image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+image = { version = "0.25", default-features = false, features = ["png", "webp"] }
+# Writes and reads the tests' JPEG fixtures.
+jpeg-turbo = "0.1.0"
 png = "0.18"
 scryer-infrastructure-datastore = { path = "../scryer-infrastructure-datastore" }
 tempfile = "3"

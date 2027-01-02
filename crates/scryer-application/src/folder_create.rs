@@ -17,8 +17,52 @@ use std::path::{Path, PathBuf};
 
 use scryer_domain::User;
 
-use crate::error_reasons::folder_create as reason;
 use crate::{AppError, AppResult, AppUseCase};
+
+crate::reason_codes! {
+    /// Every reason creating a folder from the folder picker can be refused for.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum FolderCreateReason {
+        /// No name was given, or only spaces.
+        NameRequired => "FOLDER_CREATE_NAME_REQUIRED",
+        /// The name is `.`, `..` or a device name Windows reserves (CON, NUL, COM1 and the like).
+        NameReserved => "FOLDER_CREATE_NAME_RESERVED",
+        /// The name holds a path separator, a character Windows, SMB or FAT/exFAT
+        /// drives reject, or a control character.
+        NameInvalidCharacters => "FOLDER_CREATE_NAME_INVALID_CHARACTERS",
+        /// The name ends with a dot, which Windows and SMB shares silently drop.
+        NameTrailingDot => "FOLDER_CREATE_NAME_TRAILING_DOT",
+        /// The name starts with a dot, so the folder would be hidden from the picker.
+        NameHidden => "FOLDER_CREATE_NAME_HIDDEN",
+        /// The name, or the path it makes, is longer than the drive allows.
+        NameTooLong => "FOLDER_CREATE_NAME_TOO_LONG",
+        /// The drive's file system refused the name for its own rules.
+        NameNotAllowed => "FOLDER_CREATE_NAME_NOT_ALLOWED",
+        /// The folder to create in is not an absolute path.
+        ParentNotAbsolute => "FOLDER_CREATE_PARENT_NOT_ABSOLUTE",
+        /// The folder to create in no longer exists or cannot be reached.
+        ParentMissing => "FOLDER_CREATE_PARENT_MISSING",
+        /// The path to create in is a file, not a folder.
+        ParentNotDirectory => "FOLDER_CREATE_PARENT_NOT_DIRECTORY",
+        /// A file or folder with that name is already there.
+        AlreadyExists => "FOLDER_CREATE_ALREADY_EXISTS",
+        /// The user Scryer runs as may not write in that folder.
+        PermissionDenied => "FOLDER_CREATE_PERMISSION_DENIED",
+        /// The drive or mount is read-only.
+        ReadOnly => "FOLDER_CREATE_READ_ONLY",
+        /// The drive is full, or a storage quota is used up.
+        DiskFull => "FOLDER_CREATE_DISK_FULL",
+        /// The folder already holds as many subfolders as its file system allows.
+        FolderFull => "FOLDER_CREATE_FOLDER_FULL",
+        /// The location does not support creating folders.
+        NotSupported => "FOLDER_CREATE_NOT_SUPPORTED",
+        /// The drive or network share is disconnected, not responding or failing.
+        DriveUnavailable => "FOLDER_CREATE_DRIVE_UNAVAILABLE",
+        /// The folder could not be created for a reason none of the others name.
+        Failed => "FOLDER_CREATE_FAILED",
+    }
+}
 
 /// Characters Windows, SMB shares and FAT/exFAT drives reject in a name, plus
 /// both path separators.
@@ -57,7 +101,7 @@ impl AppUseCase {
 pub(crate) fn create_folder_in(parent: &Path, name: &str) -> AppResult<PathBuf> {
     if !parent.is_absolute() {
         return Err(AppError::validation_refused(
-            reason::PARENT_NOT_ABSOLUTE,
+            FolderCreateReason::ParentNotAbsolute,
             "Choose an absolute folder path.",
         ));
     }
@@ -102,11 +146,11 @@ fn check_folder_name(raw: &str) -> AppResult<&str> {
     let name = raw.trim();
     let refuse = |code, message: &str| Err(AppError::validation_refused(code, message.to_owned()));
     if name.is_empty() {
-        return refuse(reason::NAME_REQUIRED, "Enter a folder name.");
+        return refuse(FolderCreateReason::NameRequired, "Enter a folder name.");
     }
     if name == "." || name == ".." {
         return refuse(
-            reason::NAME_RESERVED,
+            FolderCreateReason::NameReserved,
             "That name is reserved and can't be used for a folder.",
         );
     }
@@ -115,31 +159,31 @@ fn check_folder_name(raw: &str) -> AppResult<&str> {
         .any(|ch| ch.is_control() || FORBIDDEN_NAME_CHARACTERS.contains(&ch))
     {
         return refuse(
-            reason::NAME_INVALID_CHARACTERS,
+            FolderCreateReason::NameInvalidCharacters,
             "Folder names can't contain / \\ : * ? \" < > | or control characters.",
         );
     }
     if name.starts_with('.') {
         return refuse(
-            reason::NAME_HIDDEN,
+            FolderCreateReason::NameHidden,
             "Folder names can't start with a dot; the folder would be hidden.",
         );
     }
     if name.ends_with('.') {
         return refuse(
-            reason::NAME_TRAILING_DOT,
+            FolderCreateReason::NameTrailingDot,
             "Folder names can't end with a dot.",
         );
     }
     if name.chars().count() > MAX_NAME_CHARS {
         return refuse(
-            reason::NAME_TOO_LONG,
+            FolderCreateReason::NameTooLong,
             "That name is too long for this drive.",
         );
     }
     if is_windows_reserved_name(name) {
         return refuse(
-            reason::NAME_RESERVED,
+            FolderCreateReason::NameReserved,
             "That name is reserved and can't be used for a folder.",
         );
     }
@@ -284,65 +328,66 @@ fn classify_raw_os_error(_code: i32) -> Option<CreateFailure> {
 fn failure_error(failure: CreateFailure) -> AppError {
     let (code, message) = match failure {
         CreateFailure::ParentMissing => (
-            reason::PARENT_MISSING,
+            FolderCreateReason::ParentMissing,
             "The folder you're in no longer exists or can't be reached.",
         ),
         CreateFailure::ParentNotDirectory => (
-            reason::PARENT_NOT_DIRECTORY,
+            FolderCreateReason::ParentNotDirectory,
             "The path you're in is a file, not a folder.",
         ),
         CreateFailure::AlreadyExists => (
-            reason::ALREADY_EXISTS,
+            FolderCreateReason::AlreadyExists,
             "A file or folder with that name is already here. Some drives treat upper- and lower-case names as the same.",
         ),
         CreateFailure::PermissionDenied => (
-            reason::PERMISSION_DENIED,
+            FolderCreateReason::PermissionDenied,
             "Scryer isn't allowed to create folders here. Check the folder's permissions for the user Scryer runs as (PUID and PGID in Docker).",
         ),
         CreateFailure::ReadOnly => (
-            reason::READ_ONLY,
+            FolderCreateReason::ReadOnly,
             "This drive is read-only. If Scryer runs in Docker, check the volume isn't mounted read-only (:ro).",
         ),
         CreateFailure::DiskFull => (
-            reason::DISK_FULL,
+            FolderCreateReason::DiskFull,
             "The drive is full, or its storage quota is used up.",
         ),
         CreateFailure::FolderFull => (
-            reason::FOLDER_FULL,
+            FolderCreateReason::FolderFull,
             "This folder already holds as many subfolders as its drive allows.",
         ),
         CreateFailure::NameTooLong => (
-            reason::NAME_TOO_LONG,
+            FolderCreateReason::NameTooLong,
             "That name is too long for this drive.",
         ),
         CreateFailure::NameNotAllowed => (
-            reason::NAME_NOT_ALLOWED,
+            FolderCreateReason::NameNotAllowed,
             "This drive doesn't accept that name. Try a simpler one.",
         ),
         CreateFailure::NotSupported => (
-            reason::NOT_SUPPORTED,
+            FolderCreateReason::NotSupported,
             "This location doesn't support creating folders.",
         ),
         CreateFailure::DriveUnavailable => (
-            reason::DRIVE_UNAVAILABLE,
+            FolderCreateReason::DriveUnavailable,
             "The drive or network share isn't responding. Check that it's connected and mounted.",
         ),
         CreateFailure::Other => (
-            reason::FAILED,
+            FolderCreateReason::Failed,
             "Scryer couldn't create the folder. The server log has the details.",
         ),
     };
     AppError::validation_refused(code, message)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod tests {
     use super::*;
 
-    fn refusal(result: AppResult<impl std::fmt::Debug>) -> &'static str {
+    fn refusal(result: AppResult<impl std::fmt::Debug>) -> FolderCreateReason {
         result
             .expect_err("expected a refusal")
             .validation_reason()
+            .and_then(FolderCreateReason::parse)
             .expect("refusal carries a reason")
     }
 
@@ -358,20 +403,20 @@ mod tests {
     fn names_are_checked_the_same_on_every_host() {
         let dir = tempfile::tempdir().unwrap();
         let cases = [
-            ("", reason::NAME_REQUIRED),
-            ("   ", reason::NAME_REQUIRED),
-            (".", reason::NAME_RESERVED),
-            ("..", reason::NAME_RESERVED),
-            ("CON", reason::NAME_RESERVED),
-            ("nul.txt", reason::NAME_RESERVED),
-            ("com1 .backup", reason::NAME_RESERVED),
-            ("LPT²", reason::NAME_RESERVED),
-            ("a/b", reason::NAME_INVALID_CHARACTERS),
-            ("a\\b", reason::NAME_INVALID_CHARACTERS),
-            ("what?", reason::NAME_INVALID_CHARACTERS),
-            ("tab\there", reason::NAME_INVALID_CHARACTERS),
-            (".cache", reason::NAME_HIDDEN),
-            ("ends.", reason::NAME_TRAILING_DOT),
+            ("", FolderCreateReason::NameRequired),
+            ("   ", FolderCreateReason::NameRequired),
+            (".", FolderCreateReason::NameReserved),
+            ("..", FolderCreateReason::NameReserved),
+            ("CON", FolderCreateReason::NameReserved),
+            ("nul.txt", FolderCreateReason::NameReserved),
+            ("com1 .backup", FolderCreateReason::NameReserved),
+            ("LPT²", FolderCreateReason::NameReserved),
+            ("a/b", FolderCreateReason::NameInvalidCharacters),
+            ("a\\b", FolderCreateReason::NameInvalidCharacters),
+            ("what?", FolderCreateReason::NameInvalidCharacters),
+            ("tab\there", FolderCreateReason::NameInvalidCharacters),
+            (".cache", FolderCreateReason::NameHidden),
+            ("ends.", FolderCreateReason::NameTrailingDot),
         ];
         for (name, expected) in cases {
             assert_eq!(
@@ -383,7 +428,7 @@ mod tests {
         let long = "x".repeat(MAX_NAME_CHARS + 1);
         assert_eq!(
             refusal(create_folder_in(dir.path(), &long)),
-            reason::NAME_TOO_LONG
+            FolderCreateReason::NameTooLong
         );
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
     }
@@ -399,7 +444,7 @@ mod tests {
     fn a_relative_parent_is_refused() {
         assert_eq!(
             refusal(create_folder_in(Path::new("relative/dir"), "New")),
-            reason::PARENT_NOT_ABSOLUTE
+            FolderCreateReason::ParentNotAbsolute
         );
     }
 
@@ -410,11 +455,11 @@ mod tests {
         std::fs::write(dir.path().join("notes"), b"keep").unwrap();
         assert_eq!(
             refusal(create_folder_in(dir.path(), "Movies")),
-            reason::ALREADY_EXISTS
+            FolderCreateReason::AlreadyExists
         );
         assert_eq!(
             refusal(create_folder_in(dir.path(), "notes")),
-            reason::ALREADY_EXISTS
+            FolderCreateReason::AlreadyExists
         );
         assert_eq!(std::fs::read(dir.path().join("notes")).unwrap(), b"keep");
     }
@@ -424,14 +469,15 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         assert_eq!(
             refusal(create_folder_in(&dir.path().join("gone"), "New")),
-            reason::PARENT_MISSING
+            FolderCreateReason::ParentMissing
         );
         let file = dir.path().join("file");
         std::fs::write(&file, b"").unwrap();
         let code = refusal(create_folder_in(&file, "New"));
         // Windows reports a file in the path as a missing path.
         assert!(
-            code == reason::PARENT_NOT_DIRECTORY || cfg!(windows) && code == reason::PARENT_MISSING,
+            code == FolderCreateReason::ParentNotDirectory
+                || cfg!(windows) && code == FolderCreateReason::ParentMissing,
             "{code}"
         );
     }
@@ -581,6 +627,6 @@ mod tests {
         std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o555)).unwrap();
         let code = refusal(create_folder_in(&locked, "New"));
         std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).unwrap();
-        assert_eq!(code, reason::PERMISSION_DENIED);
+        assert_eq!(code, FolderCreateReason::PermissionDenied);
     }
 }

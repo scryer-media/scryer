@@ -8,7 +8,7 @@
 
 use async_trait::async_trait;
 use scryer_domain::{ExternalId, ListSubscription, MediaFacet};
-use scryer_plugin_sdk::{ListMediaKind, ListPluginItem};
+use scryer_plugin_sdk::ListPluginItem;
 
 use crate::AppResult;
 
@@ -118,11 +118,7 @@ impl ResolvedItem {
 /// (the gateway's charts among them) hints every anime show as a series. On a
 /// list that follows anime but not series, such an item is the list's anime.
 pub fn item_kind(item: &ListPluginItem, subscription: &ListSubscription) -> Option<MediaFacet> {
-    let hinted = item.kind_hint.map(|kind| match kind {
-        ListMediaKind::Movie => MediaFacet::Movie,
-        ListMediaKind::Series => MediaFacet::Series,
-        ListMediaKind::Anime => MediaFacet::Anime,
-    });
+    let hinted = item.kind_hint.map(super::catalog::facet_of);
     match hinted {
         Some(kind) if subscription.kinds.is_empty() || subscription.kinds.contains(&kind) => {
             Some(kind)

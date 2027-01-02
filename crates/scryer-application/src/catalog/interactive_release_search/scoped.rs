@@ -1,12 +1,11 @@
 //! Client page walks use the same registry and generation as interactive raw search.
 
 use super::*;
-use crate::error_reasons::raw_search as reasons;
 use std::mem::size_of;
 
 fn full() -> AppError {
     AppError::validation_refused(
-        reasons::RETAINED_STATE_FULL,
+        crate::RawSearchReason::RetainedStateFull,
         "Raw search retained-state capacity is full; retry the search",
     )
 }
@@ -180,5 +179,5 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests;

@@ -1576,6 +1576,8 @@ export function operationStateLabelKey(value: LocationOperationState): string {
  * failed title checkpoint (`LocationReasonCode` in the location model). Each
  * one has a guidance string keyed `move.reason.<code>` that tells the user the
  * way out — retry the same operation, plan again, or fix the storage first.
+ * `root_holds_unreadable_titles` is also a root change refusal and shares that
+ * refusal's sentence.
  */
 export const OPERATION_REASON_CODES = [
   "ownership_conflict",
@@ -1589,6 +1591,7 @@ export const OPERATION_REASON_CODES = [
   "canceled",
   "abandoned",
   "root_unavailable",
+  "root_holds_unreadable_titles",
 ] as const;
 
 export type OperationReasonCode = (typeof OPERATION_REASON_CODES)[number];
@@ -1606,6 +1609,9 @@ export function operationGuidanceKey(
 ): string | null {
   if (!reasonCode || !KNOWN_REASON_CODES.has(reasonCode)) {
     return null;
+  }
+  if (reasonCode === "root_holds_unreadable_titles") {
+    return `rootChange.refusal.${reasonCode}`;
   }
   return `move.reason.${reasonCode}`;
 }

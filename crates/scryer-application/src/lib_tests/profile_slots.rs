@@ -1,5 +1,4 @@
 use super::*;
-use crate::error_reasons::profile_slots as reasons;
 use crate::null_repositories::InMemoryQualityProfileSlotRepository;
 use crate::ports::QualityProfileSlotRepository;
 use crate::{LibraryProfileSlotInput, TitleProfileSlotOverrideInput};
@@ -123,7 +122,7 @@ async fn adding_a_quality_profile_refuses_with_a_reason() {
                 .await
                 .unwrap_err()
         ),
-        reasons::SAME_AS_MAIN_PROFILE
+        crate::error_reasons::profile_slots::ProfileSlotsReason::SameAsMainProfile.code()
     );
     assert_eq!(
         refusal(
@@ -131,7 +130,7 @@ async fn adding_a_quality_profile_refuses_with_a_reason() {
                 .await
                 .unwrap_err()
         ),
-        reasons::UNKNOWN_PROFILE
+        crate::error_reasons::profile_slots::ProfileSlotsReason::UnknownProfile.code()
     );
     // A key is never chosen: a readable one is refused, and a well-formed
     // one the library does not add is unknown.
@@ -141,7 +140,7 @@ async fn adding_a_quality_profile_refuses_with_a_reason() {
                 .await
                 .unwrap_err()
         ),
-        reasons::INVALID_KEY
+        crate::error_reasons::profile_slots::ProfileSlotsReason::InvalidKey.code()
     );
     assert_eq!(
         refusal(
@@ -153,7 +152,7 @@ async fn adding_a_quality_profile_refuses_with_a_reason() {
             .await
             .unwrap_err()
         ),
-        reasons::UNKNOWN_KEY
+        crate::error_reasons::profile_slots::ProfileSlotsReason::UnknownKey.code()
     );
     let mut second_root = slot_input(None, "p1080");
     second_root.placement = ProfileSlotPlacement::SecondRoot;
@@ -163,7 +162,7 @@ async fn adding_a_quality_profile_refuses_with_a_reason() {
                 .await
                 .unwrap_err()
         ),
-        reasons::SECOND_ROOT_UNAVAILABLE
+        crate::error_reasons::profile_slots::ProfileSlotsReason::SecondRootUnavailable.code()
     );
     let uhd = app
         .set_library_profile_slot(&user, &library, slot_input(None, "p1080"))
@@ -175,7 +174,7 @@ async fn adding_a_quality_profile_refuses_with_a_reason() {
                 .await
                 .unwrap_err()
         ),
-        reasons::DUPLICATE_PROFILE
+        crate::error_reasons::profile_slots::ProfileSlotsReason::DuplicateProfile.code()
     );
     // Saving the same key again is not a duplicate.
     app.set_library_profile_slot(
@@ -223,7 +222,7 @@ async fn a_title_switches_an_added_quality_profile_off_or_fills_it_otherwise() {
             .await
             .unwrap_err()
         ),
-        reasons::UNKNOWN_KEY
+        crate::error_reasons::profile_slots::ProfileSlotsReason::UnknownKey.code()
     );
     assert_eq!(
         refusal(
@@ -239,7 +238,7 @@ async fn a_title_switches_an_added_quality_profile_off_or_fills_it_otherwise() {
             .await
             .unwrap_err()
         ),
-        reasons::SAME_AS_MAIN_PROFILE
+        crate::error_reasons::profile_slots::ProfileSlotsReason::SameAsMainProfile.code()
     );
 
     app.set_title_profile_slot_override(
@@ -351,7 +350,7 @@ async fn a_stale_saved_profile_never_stops_switching_an_added_profile_off() {
                 .await
                 .unwrap_err()
         ),
-        reasons::UNKNOWN_PROFILE
+        crate::error_reasons::profile_slots::ProfileSlotsReason::UnknownProfile.code()
     );
 }
 
@@ -381,7 +380,7 @@ async fn a_quality_profile_an_added_profile_uses_cannot_be_deleted() {
     );
     assert_eq!(
         refusal(error),
-        crate::error_reasons::settings::CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES
+        crate::SettingsReason::CannotRemoveQualityProfileAddedProfileReferences.code()
     );
 
     // Once the library no longer adds it, the delete goes ahead.
@@ -427,7 +426,7 @@ async fn a_same_folder_quality_profile_needs_a_template_that_names_it() {
                     .await
                     .unwrap_err()
             ),
-            reasons::SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE,
+            crate::error_reasons::profile_slots::ProfileSlotsReason::SameFolderTemplateLacksQualityProfile.code(),
             "{template:?}"
         );
         assert!(
@@ -485,7 +484,7 @@ async fn a_title_cannot_switch_on_a_same_folder_quality_profile_without_the_toke
                 .await
                 .unwrap_err()
         ),
-        reasons::SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE
+        crate::error_reasons::profile_slots::ProfileSlotsReason::SameFolderTemplateLacksQualityProfile.code()
     );
     assert!(
         slots
@@ -518,11 +517,11 @@ async fn a_refused_template_saves_nothing_and_the_stored_one_saves_again() {
     for (template, reason) in [
         (
             "{title} ({year}) - {quality}.{ext}",
-            crate::error_reasons::library::TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED,
+            crate::LibraryReason::TemplateQualityProfileTokenRequired.code(),
         ),
         (
             "{title} ({year}) - {quality}{?quality_profile:.{quality_profile}}.{ext}",
-            crate::error_reasons::library::TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT,
+            crate::LibraryReason::TemplateQualityProfileTokenAfterDot.code(),
         ),
     ] {
         settings.reset_write_log();
@@ -617,11 +616,11 @@ async fn a_bulk_switch_changes_an_added_quality_profile_for_many_titles_at_once(
         outcome.skipped,
         vec![
             crate::BulkQualityProfileSwitchSkip {
-                reason: reasons::NOT_ADDED_BY_LIBRARY,
+                reason: crate::error_reasons::profile_slots::ProfileSlotsReason::NotAddedByLibrary,
                 count: 1,
             },
             crate::BulkQualityProfileSwitchSkip {
-                reason: reasons::TITLE_NOT_FOUND,
+                reason: crate::error_reasons::profile_slots::ProfileSlotsReason::TitleNotFound,
                 count: 1,
             },
         ]
@@ -667,7 +666,7 @@ async fn a_bulk_switch_changes_an_added_quality_profile_for_many_titles_at_once(
     assert_eq!(
         outcome.skipped,
         vec![crate::BulkQualityProfileSwitchSkip {
-            reason: reasons::TITLE_CHOSE_OTHER_PROFILE,
+            reason: crate::error_reasons::profile_slots::ProfileSlotsReason::TitleChoseOtherProfile,
             count: 1,
         }]
     );
@@ -715,7 +714,7 @@ async fn a_bulk_switch_changes_an_added_quality_profile_for_many_titles_at_once(
                 .await
                 .unwrap_err()
         ),
-        reasons::BULK_TOO_MANY_TITLES
+        crate::error_reasons::profile_slots::ProfileSlotsReason::BulkTooManyTitles.code()
     );
 }
 
@@ -845,6 +844,75 @@ async fn file_notifications_name_the_added_quality_profile_they_belong_to() {
     );
 }
 
+/// A key switched off may save the quality profile another key uses: a bulk
+/// switch-off of that profile turns off the key that is on, not the saved
+/// choice of the key already off.
+#[tokio::test]
+async fn a_bulk_switch_off_turns_off_the_key_that_is_on() {
+    let (app, user, slots) = profile_slot_app().await;
+    let title = app
+        .add_title(
+            &user,
+            NewTitle {
+                name: "Quiet Harbor".into(),
+                facet: MediaFacet::Movie,
+                monitored: true,
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create title");
+    slots.place_title(&title.id, &title.library_id);
+    let off_key = app
+        .set_library_profile_slot(&user, &title.library_id, slot_input(None, "p1080"))
+        .await
+        .expect("add the first profile")
+        .profile_slot;
+    let on_key = app
+        .set_library_profile_slot(&user, &title.library_id, slot_input(None, "p480"))
+        .await
+        .expect("add the second profile")
+        .profile_slot;
+    app.set_title_profile_slot_override(
+        &user,
+        &title.id,
+        TitleProfileSlotOverrideInput {
+            profile_slot: off_key.as_str().into(),
+            enabled: false,
+            quality_profile_id: Some("p480".into()),
+        },
+    )
+    .await
+    .expect("save the second key's profile on the key that is off");
+
+    let outcome = app
+        .set_titles_added_quality_profile_enabled(
+            &user,
+            std::slice::from_ref(&title.id),
+            "p480",
+            false,
+        )
+        .await
+        .expect("switch off");
+    assert_eq!(outcome.changed, 1);
+    assert_eq!(outcome.unchanged, 0);
+    assert!(outcome.skipped.is_empty());
+    let effective = slots
+        .effective_profile_slots_for_titles(std::slice::from_ref(&title.id))
+        .await
+        .unwrap()
+        .remove(&title.id)
+        .unwrap();
+    assert_eq!(effective, vec![scryer_domain::EffectiveProfileSlot::Main]);
+    assert!(
+        !effective.iter().any(|slot| matches!(
+            slot,
+            scryer_domain::EffectiveProfileSlot::Added { profile_slot, .. } if *profile_slot == on_key
+        )),
+        "the key that was on is off"
+    );
+}
+
 /// A bulk switch names a quality profile: a title that chose another one for
 /// the key is left alone, and one whose own choice is the named profile is
 /// switched under that key.
@@ -913,7 +981,7 @@ async fn a_bulk_switch_leaves_a_title_that_chose_another_quality_profile_alone()
     assert_eq!(
         outcome.skipped,
         vec![crate::BulkQualityProfileSwitchSkip {
-            reason: reasons::TITLE_CHOSE_OTHER_PROFILE,
+            reason: crate::error_reasons::profile_slots::ProfileSlotsReason::TitleChoseOtherProfile,
             count: 1,
         }]
     );

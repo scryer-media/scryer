@@ -62,10 +62,11 @@ impl AppUseCase {
     ) -> AppResult<()> {
         let mut by_title: HashMap<String, Vec<usize>> = HashMap::new();
         for (index, item) in items.iter().enumerate() {
-            if matches!(
-                item.title_facet,
-                Some(scryer_domain::MediaFacet::Series | scryer_domain::MediaFacet::Anime)
-            ) && item.original_file_id.is_some()
+            if item
+                .title_facet
+                .as_ref()
+                .is_some_and(|facet| crate::facet_definition(facet).has_episodes)
+                && item.original_file_id.is_some()
                 && let Some(title_id) = &item.title_id
             {
                 by_title.entry(title_id.clone()).or_default().push(index);

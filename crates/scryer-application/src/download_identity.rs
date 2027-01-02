@@ -2,7 +2,7 @@ use chrono::Utc;
 use scryer_domain::{CompletedDownload, download_identity::DownloadId};
 
 use crate::{
-    AppUseCase, ClientJobLocator, DownloadSourceKind, DownloadSubmission,
+    AppResult, AppUseCase, ClientJobLocator, DownloadSourceKind, DownloadSubmission,
     DownloadSubmissionIdentity, ObservationResolution, ObservedClientJob, SubmissionScope,
     extract_magnet_info_hash,
 };
@@ -25,7 +25,77 @@ pub struct ObservedDownloadIdentityInput<'a> {
     pub info_hash_hint: Option<&'a str>,
 }
 
-pub(crate) fn coalesce_download_submissions_by_release_attempt(
+/// The one grab that grabs of the same client job, newest first, stand for.
+///
+/// Grabs that all name one title leave no doubt about it, whatever each was
+/// made for (an episode, then its season): the newest is taken. A row without
+/// a title only records that the job was seen, so it does not contest a grab.
+/// Grabs that name different titles stand for none of them.
+pub(crate) fn agreed_download_submission(
+    submissions: &[DownloadSubmission],
+) -> Option<DownloadSubmission> {
+    let mut titled = submissions
+        .iter()
+        .filter(|submission| !submission.title_id.trim().is_empty());
+    let Some(newest) = titled.next() else {
+        return coalesce_download_submissions_by_release_attempt(submissions);
+    };
+    titled
+        .all(|submission| submission.title_id.trim() == newest.title_id.trim())
+        .then(|| newest.clone())
+}
+
+/// What the grabs recorded for a client job say about it when the download
+/// that owns the job is not known.
+pub(crate) enum ClientJobGrab {
+    /// No grab is recorded.
+    Unrecorded,
+    Grab(Box<DownloadSubmission>),
+    /// The grabs name different titles, newest first.
+    Ambiguous(Vec<DownloadSubmission>),
+}
+
+impl ClientJobGrab {
+    fn of(submissions: Vec<DownloadSubmission>) -> Self {
+        if submissions.is_empty() {
+            return Self::Unrecorded;
+        }
+        match agreed_download_submission(&submissions) {
+            Some(submission) => Self::Grab(Box::new(submission)),
+            None => Self::Ambiguous(submissions),
+        }
+    }
+
+    /// The grabs recorded under the download id the client reports.
+    pub(crate) async fn by_reported_download_id(
+        app: &AppUseCase,
+        client_id: &str,
+        client_type: &str,
+        download_id: &str,
+    ) -> AppResult<Self> {
+        app.services
+            .workflow
+            .download_submissions
+            .list_by_download_id(Some(client_id), client_type, download_id)
+            .await
+            .map(Self::of)
+    }
+
+    /// The grabs recorded under the client's own job id.
+    pub(crate) async fn by_client_job(
+        app: &AppUseCase,
+        locator: &ClientJobLocator,
+    ) -> AppResult<Self> {
+        app.services
+            .workflow
+            .download_submissions
+            .list_by_client_item_id(locator)
+            .await
+            .map(Self::of)
+    }
+}
+
+fn coalesce_download_submissions_by_release_attempt(
     submissions: &[DownloadSubmission],
 ) -> Option<DownloadSubmission> {
     let first = submissions.first()?;
@@ -607,6 +677,25 @@ pub(crate) async fn resolve_observed_client_job(
     let client_type = observation.locator.client_type.as_str();
     let native_item_id = observation.locator.item_id.as_str();
 
+    // Resolving an unknown job adopts it as a stranger's, so a grab waiting
+    // for this one is given it first.
+    if crate::download_handoff::is_handed_off(&observation.locator)
+        && matches!(
+            app.services
+                .workflow
+                .download_registry
+                .find_active_binding_by_locator(&observation.locator)
+                .await,
+            Ok(None)
+        )
+    {
+        crate::download_handoff::link_handed_off_submissions(
+            app,
+            std::slice::from_ref(&observation.locator),
+        )
+        .await;
+    }
+
     let mut resolution = app
         .services
         .workflow
@@ -962,7 +1051,7 @@ fn source_kind_is_torrent(source_kind: Option<DownloadSourceKind>) -> bool {
     )
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use super::*;
 

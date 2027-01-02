@@ -4,10 +4,11 @@ use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use base64::{Engine as _, engine::general_purpose::STANDARD};
 use rustls::pki_types::ServerName;
 use rustls::{ClientConfig, ClientConnection, RootCertStore, StreamOwned};
+use scryer_codec::base64::STANDARD;
 
+use crate::loader::SavedConfig;
 use crate::types::{
     PluginDescriptor, PluginError, PluginErrorCode, SocketCloseRequest, SocketCloseResponse,
     SocketError, SocketErrorCode, SocketOpenRequest, SocketOpenResponse, SocketReadRequest,
@@ -38,11 +39,11 @@ impl SocketHost {
 
     pub(crate) fn from_descriptor(
         descriptor: &PluginDescriptor,
-        config_json: Option<&str>,
+        config: Option<&SavedConfig>,
     ) -> Self {
         Self {
             state: Arc::new(Mutex::new(SocketHostState::new(
-                resolve_socket_permissions(descriptor, config_json),
+                resolve_socket_permissions(descriptor, config),
             ))),
         }
     }
@@ -423,15 +424,13 @@ fn normalize_host(host: &str) -> String {
 
 fn resolve_socket_permissions(
     descriptor: &PluginDescriptor,
-    config_json: Option<&str>,
+    config: Option<&SavedConfig>,
 ) -> Vec<ResolvedSocketPermission> {
-    let config = config_json.and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok());
     descriptor
         .socket_permissions
         .iter()
         .filter_map(|permission| {
-            let host_pattern =
-                resolve_socket_host_pattern(&permission.host_pattern, config.as_ref())?;
+            let host_pattern = resolve_socket_host_pattern(&permission.host_pattern, config)?;
             if permission.ports.is_empty()
                 || permission.tls_modes.is_empty()
                 || !allowed_host_pattern_is_valid(&host_pattern)
@@ -447,10 +446,7 @@ fn resolve_socket_permissions(
         .collect()
 }
 
-fn resolve_socket_host_pattern(
-    pattern: &str,
-    config: Option<&serde_json::Value>,
-) -> Option<String> {
+fn resolve_socket_host_pattern(pattern: &str, config: Option<&SavedConfig>) -> Option<String> {
     let pattern = pattern.trim();
     let Some(key) = socket_host_pattern_config_key(pattern) else {
         return Some(pattern.to_string());
@@ -549,10 +545,22 @@ fn upgrade_tls(
     Ok(tls_stream)
 }
 
+/// The platform's trusted roots; none when they cannot be read.
+#[cfg(not(target_os = "android"))]
+fn platform_roots() -> Vec<rustls::pki_types::CertificateDer<'static>> {
+    rustls_native_certs::load_native_certs().certs
+}
+
+/// Android has no store the native loader knows; the roots are the ones the
+/// rest of the server verifies against.
+#[cfg(target_os = "android")]
+fn platform_roots() -> Vec<rustls::pki_types::CertificateDer<'static>> {
+    scryer_outbound_http::android_system_roots().unwrap_or_default()
+}
+
 fn tls_config() -> Result<Arc<ClientConfig>, SocketError> {
-    let native = rustls_native_certs::load_native_certs();
     let mut roots = RootCertStore::empty();
-    let (added, _) = roots.add_parsable_certificates(native.certs);
+    let (added, _) = roots.add_parsable_certificates(platform_roots());
     if added == 0 || roots.is_empty() {
         return Err(socket_error(
             SocketErrorCode::TlsVerificationFailed,
@@ -582,7 +590,7 @@ fn tls_config() -> Result<Arc<ClientConfig>, SocketError> {
 /// needs the exact discriminant (an SMTP client distinguishing
 /// `tls_verification_failed` from `starttls_failed`, say) parses it back out;
 /// one that only needs to branch reads `code`. `public_message` stays the socket
-/// layer's own message, unchanged from what the legacy envelope carries.
+/// layer's own message, unchanged.
 pub(crate) fn socket_plugin_error(error: &SocketError) -> PluginError {
     let code = match error.code {
         // A denial is a decision about this plugin's descriptor permissions,
@@ -603,7 +611,9 @@ pub(crate) fn socket_plugin_error(error: &SocketError) -> PluginError {
     PluginError {
         code,
         public_message: error.message.clone(),
-        debug_message: Some(serde_json::to_string(error).unwrap_or_else(|_| error.message.clone())),
+        debug_message: Some(
+            scryer_codec::json::to_string(error).unwrap_or_else(|_| error.message.clone()),
+        ),
         retry_after_seconds: Some(0),
         details: None,
     }
@@ -632,6 +642,7 @@ fn map_io_error(error: io::Error) -> SocketError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::loader::saved_config;
     use crate::types::{
         NotificationCapabilities, NotificationDescriptor, PluginDescriptor, ProviderDescriptor,
         SDK_VERSION, SocketPermission, current_sdk_constraint,
@@ -688,7 +699,10 @@ mod tests {
             }),
         };
 
-        let host = SocketHost::from_descriptor(&descriptor, Some(r#"{"smtp_host":"smtp"}"#));
+        let host = SocketHost::from_descriptor(
+            &descriptor,
+            Some(&saved_config(r#"{"smtp_host":"smtp"}"#)),
+        );
 
         assert!(host.allows_for_test("smtp", 587, SocketTlsMode::Starttls));
         assert!(!host.allows_for_test("localhost", 587, SocketTlsMode::Starttls));

@@ -32,6 +32,7 @@ import {
   toProfileOptions,
   toQualityProfileDraft,
 } from "@/lib/utils/quality-profiles";
+import { resolveFacetId } from "@/lib/facets/visibility";
 import {
   AUDIO_CODEC_CHOICES,
   QUALITY_SOURCE_CHOICES,
@@ -857,11 +858,9 @@ export function useQualityProfilesManager(
 
   const saveCategoryQualityProfile = React.useCallback(
     async (scopeId: ViewCategoryId, value: string) => {
-      const normalizedScope = QUALITY_PROFILE_SCOPE_IDS.includes(
-        scopeId as (typeof QUALITY_PROFILE_SCOPE_IDS)[number],
-      )
-        ? scopeId
-        : ("movie" as ViewCategoryId);
+      // A scope this build does not know is never saved as another facet's.
+      const normalizedScope = resolveFacetId(scopeId);
+      if (!normalizedScope) return;
       const normalizedValue = coerceProfileSetting(value);
 
       if (
@@ -945,11 +944,9 @@ export function useQualityProfilesManager(
 
   const saveCategoryScoringPersona = React.useCallback(
     async (scopeId: ViewCategoryId, persona: ScoringPersonaId | null) => {
-      const normalizedScope = QUALITY_PROFILE_SCOPE_IDS.includes(
-        scopeId as (typeof QUALITY_PROFILE_SCOPE_IDS)[number],
-      )
-        ? scopeId
-        : ("movie" as ViewCategoryId);
+      // A scope this build does not know is never saved as another facet's.
+      const normalizedScope = resolveFacetId(scopeId);
+      if (!normalizedScope) return;
 
       setCategoryQualityProfileSaving((previous) => ({
         ...previous,

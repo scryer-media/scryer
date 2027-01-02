@@ -1,11 +1,10 @@
 //! Resumable policy deletion using the catalog's per-file deletion owner.
-use super::action_execution::{
-    ActionResult, LifecycleExecutionContext, SafetyDecision, execution_reason,
-};
+use super::action_execution::execution_reason::ExecutionReason;
+use super::action_execution::{ActionResult, LifecycleExecutionContext, SafetyDecision};
 use crate::library::user_delete::PolicyMediaFileDeletePlan;
 use crate::{AppError, AppResult, AppUseCase, PolicyDeleteAuthorization};
 use scryer_domain::{
-    LifecycleActionRun, LifecycleCandidate, LifecycleRuleSubjectKind as Scope, Title, User,
+    LifecycleActionRun, LifecycleCandidate, LifecycleRuleSubjectKind as Scope, Title,
 };
 use scryer_rules::lifecycle::{LifecycleFileDoc, LifecycleInput, Observation};
 use serde::{Deserialize, Serialize};
@@ -104,7 +103,7 @@ pub(super) struct ScopedDeletionCheckpoint {
 
 impl ScopedDeletionCheckpoint {
     fn from_detail(detail: &str) -> Option<Self> {
-        serde_json::from_str::<Self>(detail)
+        scryer_codec::json::from_str::<Self>(detail)
             .ok()
             .filter(|checkpoint| checkpoint.scoped_deletion == 1)
     }
@@ -115,13 +114,22 @@ impl ScopedDeletionCheckpoint {
 /// were already removed, and the next pass resumes from it: a hold that
 /// returns the journal itself is written as is, a hold with its own detail is
 /// kept inside the journal, and a run without a journal takes the detail.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the deletion journal is the only record of which targets a running deletion has removed, and its writer stays the one every stored journal was written with. Read back decoded, never compared as text"
+)]
 pub(super) fn record_hold_detail(run: &mut LifecycleActionRun, hold_detail: &serde_json::Value) {
-    let hold_is_journal = serde_json::from_value::<ScopedDeletionCheckpoint>(hold_detail.clone())
-        .is_ok_and(|checkpoint| checkpoint.scoped_deletion == 1);
+    let hold_is_journal =
+        <ScopedDeletionCheckpoint as serde::Deserialize>::deserialize(hold_detail)
+            .is_ok_and(|checkpoint| checkpoint.scoped_deletion == 1);
     if !hold_is_journal
         && let Some(mut journal) = ScopedDeletionCheckpoint::from_detail(&run.detail)
     {
         journal.hold = Some(hold_detail.clone());
+        // serde_json on purpose: the deletion journal is the only record of
+        // which targets a running deletion has removed, and its writer stays
+        // the one every stored journal was written with. Read back decoded,
+        // never compared as text.
         if let Ok(detail) = serde_json::to_string(&journal) {
             run.detail = detail;
             return;
@@ -325,7 +333,7 @@ impl AppUseCase {
         else {
             return Ok(None);
         };
-        let checkpoint: ScopedDeletionCheckpoint = serde_json::from_str(&run.detail)
+        let checkpoint: ScopedDeletionCheckpoint = scryer_codec::json::from_str(&run.detail)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         if run.rule_set_id != candidate.rule_set_id
             || run.revision_number != candidate.revision_number
@@ -388,7 +396,7 @@ impl AppUseCase {
         title: &Title,
         include_descendants: bool,
     ) -> AppResult<()> {
-        let actor = User::system_execution_actor();
+        let actor = crate::identity::scryer_caller();
         let (collections, episodes) = if include_descendants {
             let collections = self
                 .services
@@ -441,7 +449,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", title.id),
                 )
             })?;
@@ -506,7 +514,7 @@ impl AppUseCase {
             .map(|file| (file.id.clone(), file))
             .collect();
         let mut disqualified_file_ids = HashSet::new();
-        if title.facet == scryer_domain::MediaFacet::Movie {
+        if !crate::facet_definition(&title.facet).has_episodes {
             let mut owned: Vec<_> = files.into_values().collect();
             owned.sort_by(|left, right| left.id.cmp(&right.id));
             return Ok(owned);
@@ -583,7 +591,7 @@ impl AppUseCase {
         // An added profile's files are deleted only for the whole title.
         if !profile.is_main() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::lifecycle::QUALITY_PROFILE_PARTIAL_DELETE_UNSUPPORTED,
+                crate::LifecycleReason::QualityProfilePartialDeleteUnsupported,
                 "a season's or an episode's files cannot be deleted for an added quality profile",
             ));
         }
@@ -594,7 +602,7 @@ impl AppUseCase {
             .await?;
         if subject.ambiguous_files {
             return Err(AppError::validation_refused(
-                crate::error_reasons::lifecycle::FILE_COVERAGE_AMBIGUOUS,
+                crate::LifecycleReason::FileCoverageAmbiguous,
                 "ambiguous lifecycle file coverage",
             ));
         }
@@ -621,7 +629,7 @@ impl AppUseCase {
                 title,
             )
             .await?;
-        let actor = User::system_execution_actor();
+        let actor = crate::identity::scryer_caller();
         match subject.kind {
             Scope::Episode => {
                 self.set_episode_monitored(&actor, &subject.id, false)
@@ -638,7 +646,7 @@ impl AppUseCase {
             }
             Scope::Title => {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::lifecycle::CHILD_DELETION_SUBJECT_REQUIRED,
+                    crate::LifecycleReason::ChildDeletionSubjectRequired,
                     "child deletion requires an episode or season",
                 ));
             }
@@ -674,7 +682,7 @@ impl AppUseCase {
                 && candidate.subject_id != title.id)
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::lifecycle::CANDIDATE_TITLE_MISMATCH,
+                crate::LifecycleReason::CandidateTitleMismatch,
                 "lifecycle unmonitoring candidate identity does not match its title",
             ));
         }
@@ -702,7 +710,7 @@ impl AppUseCase {
 
         let Some(fresh_title) = self.services.catalog.titles.get_by_id(&title.id).await? else {
             return Err(AppError::not_found_reason(
-                crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                crate::CatalogReason::TitleNotFound,
                 format!("title {}", title.id),
             ));
         };
@@ -729,6 +737,10 @@ impl AppUseCase {
                 .all(|episode| episode.title_id == title.id && !episode.monitored))
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the deletion journal is the only record of which targets a running deletion has removed, and its writer stays the one every stored journal was written with. Read back decoded, never compared as text"
+    )]
     async fn save_scoped_deletion_checkpoint(
         &self,
         run: &mut LifecycleActionRun,
@@ -736,6 +748,10 @@ impl AppUseCase {
     ) -> AppResult<()> {
         // Progress supersedes any hold the journal carried from a past pass.
         checkpoint.hold = None;
+        // serde_json on purpose: the deletion journal is the only record of
+        // which targets a running deletion has removed, and its writer stays
+        // the one every stored journal was written with. Read back decoded,
+        // never compared as text.
         run.detail = serde_json::to_string(checkpoint)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         // The run remains Running; this is durable progress, not a success report.
@@ -782,7 +798,7 @@ impl AppUseCase {
             // the subject's current files must all be among them (below).
             Some(checkpoint) => checkpoint,
             None => {
-                let retention_inventory = if title.facet != scryer_domain::MediaFacet::Movie {
+                let retention_inventory = if crate::facet_definition(&title.facet).has_episodes {
                     Some(self.lifecycle_load_title_episode_inventory(title).await?)
                 } else {
                     None
@@ -841,7 +857,7 @@ impl AppUseCase {
                 .any(|saved| saved.file_id == file.id && saved.catalog_proof == catalog_proof(file))
         }) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::lifecycle::FILE_TARGETS_CHANGED,
+                crate::LifecycleReason::FileTargetsChanged,
                 "lifecycle file targets changed; another evaluation is required",
             ));
         }
@@ -861,7 +877,7 @@ impl AppUseCase {
                 self.save_scoped_deletion_checkpoint(run, &mut checkpoint)
                     .await?;
                 return Ok(ActionResult::Held {
-                    reason: execution_reason::STORAGE_DELETION_IN_PROGRESS,
+                    reason: super::action_execution::execution_reason::ExecutionReason::StorageDeletionInProgress,
                     detail: serde_json::to_value(checkpoint)
                         .map_err(|error| AppError::Repository(error.to_string()))?,
                 });
@@ -880,7 +896,7 @@ impl AppUseCase {
                     self.save_scoped_deletion_checkpoint(run, &mut checkpoint)
                         .await?;
                     return Ok(ActionResult::Held {
-                        reason: execution_reason::STORAGE_DELETION_IN_PROGRESS,
+                        reason: super::action_execution::execution_reason::ExecutionReason::StorageDeletionInProgress,
                         detail: serde_json::to_value(checkpoint)
                             .map_err(|error| AppError::Repository(error.to_string()))?,
                     });
@@ -925,8 +941,11 @@ impl AppUseCase {
         // still runs, and a file that changes again is refused again.
         for file in checkpoint.files.iter_mut().filter(|file| {
             !file.completed
-                && file.error_reason.as_deref()
-                    == Some(crate::error_reasons::library::LIFECYCLE_DELETION_FILE_CHANGED)
+                && file
+                    .error_reason
+                    .as_deref()
+                    .and_then(crate::LibraryReason::parse)
+                    == Some(crate::LibraryReason::LifecycleDeletionFileChanged)
         }) {
             let Some(earlier) = file.plan.as_ref() else {
                 continue;
@@ -971,7 +990,7 @@ impl AppUseCase {
             candidate_id: candidate.id.clone(),
             revision_number: candidate.revision_number,
         };
-        let actor = User::system_execution_actor();
+        let actor = crate::identity::scryer_caller();
         // These rechecks keep only the decision, never the input, so a rule
         // that reads no presence fact is rechecked without probing the
         // title's files: its decision cannot depend on them.
@@ -991,11 +1010,11 @@ impl AppUseCase {
                     .lifecycle_unmonitoring_is_confirmed(candidate, title, include_descendants)
                     .await?
             {
-                checkpoint.files[index].record_reason(execution_reason::NO_MATCH_AT_EXECUTION);
+                checkpoint.files[index].record_reason(ExecutionReason::NoMatchAtExecution.code());
                 self.save_scoped_deletion_checkpoint(run, &mut checkpoint)
                     .await?;
                 return Ok(ActionResult::Canceled {
-                    reason: execution_reason::NO_MATCH_AT_EXECUTION,
+                    reason: ExecutionReason::NoMatchAtExecution.into(),
                     detail: serde_json::to_value(checkpoint)
                         .map_err(|error| AppError::Repository(error.to_string()))?,
                 });
@@ -1019,7 +1038,7 @@ impl AppUseCase {
                 {
                     SafetyDecision::Proceed(_, _) => {}
                     SafetyDecision::Cancel(reason) => {
-                        checkpoint.files[index].record_reason(reason);
+                        checkpoint.files[index].record_reason(reason.code());
                         self.save_scoped_deletion_checkpoint(run, &mut checkpoint)
                             .await?;
                         return Ok(ActionResult::Canceled {
@@ -1030,18 +1049,18 @@ impl AppUseCase {
                     }
                     SafetyDecision::Excluded => {
                         checkpoint.files[index].record_reason(
-                            crate::lifecycle_rules::evaluation::candidate_reason::EXCLUDED,
+                            crate::lifecycle_rules::evaluation::candidate_reason::CandidateReason::Excluded.code(),
                         );
                         self.save_scoped_deletion_checkpoint(run, &mut checkpoint)
                             .await?;
                         return Ok(ActionResult::Canceled {
-                            reason: crate::lifecycle_rules::evaluation::candidate_reason::EXCLUDED,
+                            reason: crate::lifecycle_rules::evaluation::candidate_reason::CandidateReason::Excluded.into(),
                             detail: serde_json::to_value(checkpoint)
                                 .map_err(|error| AppError::Repository(error.to_string()))?,
                         });
                     }
                     SafetyDecision::Hold(reason) => {
-                        checkpoint.files[index].record_reason(reason);
+                        checkpoint.files[index].record_reason(reason.code());
                         self.save_scoped_deletion_checkpoint(run, &mut checkpoint)
                             .await?;
                         return Ok(ActionResult::Held {
@@ -1087,7 +1106,7 @@ impl AppUseCase {
                     || !fresh_files.iter().any(|current| current.id == file.id)
                 {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::lifecycle::FILE_OWNERSHIP_CHANGED,
+                        crate::LifecycleReason::FileOwnershipChanged,
                         "lifecycle file ownership changed",
                     ));
                 }
@@ -1149,13 +1168,13 @@ pub(super) fn candidate_deletion_profile(
     match scryer_domain::LifecycleEvaluationKey::from_stored(&candidate.profile_slot) {
         scryer_domain::LifecycleEvaluationKey::Profile(profile) => Ok(profile),
         scryer_domain::LifecycleEvaluationKey::WholeTitle => Err(AppError::validation_refused(
-            crate::error_reasons::lifecycle::WHOLE_TITLE_FILE_DELETE_REFUSED,
+            crate::LifecycleReason::WholeTitleFileDeleteRefused,
             "files are deleted only for one quality profile",
         )),
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod hold_detail_tests {
     use super::{ScopedDeletionCheckpoint, record_hold_detail};
     use scryer_domain::{LifecycleActionRun, LifecycleActionRunStatus};
@@ -1236,7 +1255,8 @@ mod hold_detail_tests {
 
         record_hold_detail(&mut run, &hold);
 
-        let mut kept: serde_json::Value = serde_json::from_str(&run.detail).expect("parse detail");
+        let mut kept: serde_json::Value =
+            scryer_codec::json::from_str(&run.detail).expect("parse detail");
         assert_eq!(kept["hold"], hold);
         kept.as_object_mut().expect("journal object").remove("hold");
         let original =
@@ -1256,7 +1276,8 @@ mod hold_detail_tests {
 
         record_hold_detail(&mut run, &progressed);
 
-        let written: serde_json::Value = serde_json::from_str(&run.detail).expect("parse detail");
+        let written: serde_json::Value =
+            scryer_codec::json::from_str(&run.detail).expect("parse detail");
         assert_eq!(written["files"][0]["completed"], true);
         assert!(written.get("hold").is_none(), "{written}");
     }
@@ -1269,13 +1290,13 @@ mod hold_detail_tests {
         record_hold_detail(&mut run, &hold);
 
         assert_eq!(
-            serde_json::from_str::<serde_json::Value>(&run.detail).expect("parse detail"),
+            scryer_codec::json::from_str::<serde_json::Value>(&run.detail).expect("parse detail"),
             hold
         );
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod title_restore_tests {
     use super::{FileCheckpoint, ScopeFactSnapshot, ScopedDeletionCheckpoint};
     use scryer_domain::MediaFacet;

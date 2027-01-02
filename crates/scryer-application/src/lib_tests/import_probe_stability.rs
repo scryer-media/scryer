@@ -123,7 +123,7 @@ async fn probe_stability_metadata_matrix() {
                 Err(rejection) => {
                     assert!(should_reject, "{case}: {rejection:?}");
                     assert_eq!(
-                        rejection.recycle_reason,
+                        rejection.recycle_reason.code(),
                         "import_source_changed_after_probe"
                     );
                     assert!(rejection.requires_review());
@@ -187,7 +187,7 @@ async fn probe_stability_missing_source_has_distinct_retryable_reason() {
         panic!("missing source must not pass")
     };
     assert_eq!(
-        rejection.recycle_reason,
+        rejection.recycle_reason.code(),
         "import_source_snapshot_unavailable"
     );
     assert!(rejection.requires_review());
@@ -497,7 +497,7 @@ async fn probe_stability_second_validation_still_enforces_runtime_policy() {
         let Err(rejection) = result else {
             panic!("a second validation must not bypass the runtime policy")
         };
-        assert_eq!(rejection.recycle_reason, "sample_runtime_too_short");
+        assert_eq!(rejection.recycle_reason.code(), "sample_runtime_too_short");
         assert_eq!(std::fs::read(&path).unwrap(), original);
     })
     .await
@@ -592,7 +592,7 @@ async fn probe_stability_preserves_inner_rejection_when_outer_snapshots_match() 
             "import source changed after validation probe: {} (validation: media source changed during inspection)",
             path.display(),
         ));
-        assert_eq!(rejection.recycle_reason, "import_source_changed_after_probe");
+        assert_eq!(rejection.recycle_reason.code(), "import_source_changed_after_probe");
         assert_eq!(rejection.blocking_rule_codes, vec!["source_changed_after_probe"]);
         assert!(rejection.requires_review());
         assert_eq!(CopyingFileImporter.snapshot_import_source(&path).await.unwrap(), before);
@@ -671,8 +671,8 @@ async fn an_import_matching_a_bad_file_is_refused_and_left_in_place() {
         panic!("a copy of a bad file must not import");
     };
     assert_eq!(
-        rejection.recycle_reason,
-        crate::error_reasons::media::IMPORT_MATCHES_BAD_FILE
+        rejection.recycle_reason.code(),
+        crate::MediaReason::ImportMatchesBadFile.code()
     );
     // Not a review hold: the release is refused like any other rejection.
     assert!(!rejection.requires_review());
@@ -694,8 +694,8 @@ async fn a_failed_bad_file_lookup_holds_the_import() {
         panic!("an unchecked file must not import");
     };
     assert_eq!(
-        rejection.recycle_reason,
-        crate::error_reasons::media::BAD_FILE_LOOKUP_FAILED
+        rejection.recycle_reason.code(),
+        crate::MediaReason::BadFileLookupFailed.code()
     );
     assert!(rejection.requires_review());
     assert_eq!(

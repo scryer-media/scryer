@@ -2,6 +2,7 @@ import { Clock } from "lucide-react";
 import { useTranslate } from "@/lib/context/translate-context";
 import { cn } from "@/lib/utils";
 import type { Release } from "@/lib/types";
+import { releaseHoldDecision } from "@/lib/utils/release-decision-code";
 
 const MOVIE_AVAILABILITY_REASON_CODE_PATTERN = /: ([a-z_]+)(?: \(|$)/;
 const MOVIE_AVAILABILITY_DATE_PATTERN = /\((\d{4}-\d{2}-\d{2})\)/;
@@ -14,7 +15,10 @@ type AvailabilityResult = Pick<
 export function isMovieAvailabilityBlocked(
   result: AvailabilityResult,
 ): boolean {
-  return result.autoDecisionCode === "movie_availability_blocked";
+  return (
+    releaseHoldDecision(result.autoDecisionCode) ===
+    "movie_availability_blocked"
+  );
 }
 
 /**

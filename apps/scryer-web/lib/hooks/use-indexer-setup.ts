@@ -1,3 +1,4 @@
+import { translateProviderConfigText } from "@/lib/i18n/provider-config-text";
 import { userFacingGraphQlErrorMessage } from "../graphql/error-message.ts";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Client } from "urql";
@@ -139,7 +140,11 @@ export function useIndexerSetup({ client, t }: UseIndexerSetupArgs) {
       idxConfigValues,
     );
     if (missingField) {
-      setIdxError(`${missingField.label}: ${t("setup.required")}`);
+      setIdxError(
+        t("validation.fieldRequired", {
+          field: translateProviderConfigText(missingField.label, t),
+        }),
+      );
       return null;
     }
 

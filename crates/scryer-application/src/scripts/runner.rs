@@ -164,6 +164,9 @@ pub async fn run_script_cancellable(
         cmd.env(name, value);
     }
     cmd.current_dir(&invocation.cwd);
+    // Scryer's own input can be the desktop app's control channel, which no
+    // script may read from or write to.
+    cmd.stdin(Stdio::null());
 
     if invocation.capture_output {
         cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
@@ -515,6 +518,14 @@ fn plan_file_script(
     entrypoint: &Path,
     invocation: &ScriptInvocation,
 ) -> Result<LaunchPlan, String> {
+    // The operating system starts the script, and it cannot open a path that
+    // only the disk service reaches.
+    if entrypoint.starts_with(scryer_disk::NETWORK_ROOT) {
+        return Err(format!(
+            "the script {} is on a network share, and a script can only be run from a local disk",
+            entrypoint.display()
+        ));
+    }
     let direct = LaunchPlan {
         program: entrypoint.to_path_buf(),
         args: Vec::new(),
@@ -726,7 +737,7 @@ pub(crate) fn last_bytes_utf8(buf: &[u8], max_bytes: usize) -> String {
     String::from_utf8_lossy(slice).trim().to_string()
 }
 
-#[cfg(all(test, unix))]
+#[cfg(all(test, unix, unit_test_group = "3"))]
 mod tests {
     use super::*;
     use std::assert_matches;
@@ -1448,6 +1459,19 @@ mod tests {
         }
         assert_eq!(missing.stdout_tail, None);
         assert_eq!(missing.stderr_tail, None);
+    }
+
+    #[tokio::test]
+    async fn a_script_on_a_network_share_is_refused_as_that() {
+        let fixture = Fixture::new();
+        let path = Path::new("/smb/fixture-absent.invalid/media/job.sh");
+
+        let refused = run(fixture.file_invocation(path)).await;
+
+        assert_matches!(
+            refused.outcome,
+            ScriptOutcome::SpawnFailed { ref reason } if reason.contains("on a network share")
+        );
     }
 
     #[tokio::test]

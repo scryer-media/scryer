@@ -12,6 +12,9 @@ export type RuleSetTestListingDraft = {
   isPasswordProtected: string;
   /** Comma-separated language codes. */
   indexerLanguages: string;
+  infoHash: string;
+  /** Link to the torrent's page; the server reads the torrent from it. */
+  detailsUrl: string;
   /** A JSON object. */
   extra: string;
 };
@@ -23,6 +26,8 @@ export const EMPTY_RULE_SET_TEST_LISTING: RuleSetTestListingDraft = {
   thumbsDown: "",
   isPasswordProtected: "",
   indexerLanguages: "",
+  infoHash: "",
+  detailsUrl: "",
   extra: "",
 };
 
@@ -44,8 +49,27 @@ export type RuleSetTestListingInput = {
   thumbsDown?: number;
   isPasswordProtected?: boolean;
   indexerLanguages?: string[];
+  infoHash?: string;
+  detailsUrl?: string;
   extra?: Record<string, unknown>;
 };
+
+/** GraphQL `TorrentTracker`. */
+export type TorrentTracker = "ANIMEBYTES" | "NYAA";
+
+const TRACKER_NAMES: Record<TorrentTracker, string> = {
+  ANIMEBYTES: "AnimeBytes",
+  NYAA: "Nyaa",
+};
+
+/** "AnimeBytes 123456", or null when the listing names no torrent. */
+export function listingTrackerTorrent(
+  listing: Pick<RuleSetTestListingFacts, "tracker" | "trackerTorrentId">,
+): string | null {
+  if (!listing.tracker || !listing.trackerTorrentId) return null;
+  const tracker = TRACKER_NAMES[listing.tracker] ?? listing.tracker;
+  return `${tracker} ${listing.trackerTorrentId}`;
+}
 
 /** `TestRuleSetPayload.listing`: the listing facts the rules read. */
 export type RuleSetTestListingFacts = {
@@ -56,6 +80,9 @@ export type RuleSetTestListingFacts = {
   thumbsDown?: number | null;
   isPasswordProtected?: boolean | null;
   indexerLanguages?: string[];
+  infoHash?: string | null;
+  tracker?: TorrentTracker | null;
+  trackerTorrentId?: string | null;
   extra?: Record<string, unknown> | null;
   capturedAt?: string;
 };
@@ -138,6 +165,7 @@ const RFC3339 =
 // RFC 2822, the form a newznab `pubDate` takes.
 const RFC2822 =
   /^(?:[A-Za-z]{3},\s*)?\d{1,2}\s+[A-Za-z]{3}\s+\d{4}\s+\d{2}:\d{2}(?::\d{2})?\s+(?:[+-]\d{4}|[A-Za-z]{1,5})$/;
+const V1_INFO_HASH = /^(?:[0-9a-f]{40}|[a-z2-7]{32})$/i;
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
@@ -185,6 +213,15 @@ export function listingInputFromDraft(
     .map((language) => language.trim())
     .filter(Boolean);
   if (languages.length) value.indexerLanguages = languages;
+  const infoHash = draft.infoHash.trim();
+  if (infoHash) {
+    if (!V1_INFO_HASH.test(infoHash)) {
+      return { error: "settings.ruleTestListingInfoHashInvalid" };
+    }
+    value.infoHash = infoHash;
+  }
+  const detailsUrl = draft.detailsUrl.trim();
+  if (detailsUrl) value.detailsUrl = detailsUrl;
   const extra = draft.extra.trim();
   if (extra) {
     let parsed: unknown;

@@ -11,6 +11,7 @@ use chrono::{DateTime, Utc};
 
 use crate::AppResult;
 use crate::overlays::*;
+use scryer_domain::MediaFacet;
 
 #[derive(Default)]
 pub(crate) struct SettingsOnlyOverlayStore {
@@ -420,11 +421,15 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
         unimplemented!("only settings are stored")
     }
 
+    async fn has_unreadable_facets(&self) -> AppResult<bool> {
+        Ok(false)
+    }
+
     async fn list_enabled_title_ids(
         &self,
         after_title_id: Option<&str>,
         limit: usize,
-        excluded_facets: &[String],
+        excluded_facets: &[MediaFacet],
     ) -> AppResult<Vec<String>> {
         // No title is in a library with overlays on.
         Ok(Vec::new())
@@ -573,7 +578,7 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
         &self,
         after: Option<(&str, &str, &str)>,
         limit: usize,
-        _frozen_facets: &[String],
+        _frozen_facets: &[MediaFacet],
     ) -> AppResult<Vec<PosterPushState>> {
         Ok(Vec::new())
     }
@@ -652,7 +657,7 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
         _library_id: &str,
         _after_title_id: Option<&str>,
         _limit: usize,
-        _excluded_facets: &[String],
+        _excluded_facets: &[MediaFacet],
     ) -> AppResult<Vec<String>> {
         Ok(Vec::new())
     }
@@ -662,14 +667,14 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
         _library_id: &str,
         _after_title_id: Option<&str>,
         _limit: usize,
-        _excluded_facets: &[String],
+        _excluded_facets: &[MediaFacet],
     ) -> AppResult<Vec<String>> {
         Ok(Vec::new())
     }
 
     async fn list_frozen_countdown_title_ids(
         &self,
-        _frozen_facets: &[String],
+        _frozen_facets: &[MediaFacet],
         _after_title_id: Option<&str>,
         _limit: usize,
     ) -> AppResult<Vec<String>> {
@@ -734,7 +739,7 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
         &self,
         _after_title_id: Option<&str>,
         _limit: usize,
-        _excluded_facets: &[String],
+        _excluded_facets: &[MediaFacet],
         _library_id: Option<&str>,
     ) -> AppResult<Vec<String>> {
         unimplemented!("only settings are stored")
@@ -743,7 +748,7 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
     async fn list_due_episode_master_retries(
         &self,
         _after: Option<&(DateTime<Utc>, String)>,
-        _excluded_facets: &[String],
+        _excluded_facets: &[MediaFacet],
         _now: DateTime<Utc>,
         _limit: usize,
     ) -> AppResult<Vec<EpisodeMasterDueRetry>> {
@@ -753,7 +758,7 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
     async fn list_episode_master_candidates(
         &self,
         _title_ids: &[String],
-        _excluded_facets: &[String],
+        _excluded_facets: &[MediaFacet],
         _now: DateTime<Utc>,
         _limit: usize,
     ) -> AppResult<Vec<EpisodeMasterCandidate>> {
@@ -767,7 +772,7 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
     async fn remove_episode_masters_without_file(
         &self,
         _title_ids: &[String],
-        _excluded_facets: &[String],
+        _excluded_facets: &[MediaFacet],
     ) -> AppResult<Vec<(String, String)>> {
         unimplemented!("only settings are stored")
     }
@@ -782,7 +787,7 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
     async fn list_episode_overlay_candidates(
         &self,
         _title_ids: &[String],
-        _excluded_facets: &[String],
+        _excluded_facets: &[MediaFacet],
     ) -> AppResult<Vec<EpisodeOverlayCandidate>> {
         unimplemented!("only settings are stored")
     }
@@ -1170,7 +1175,7 @@ fn style_svg(style: PosterCountdownStyle) -> &'static str {
     UnusedOverlayEngine.countdown_style_template(style)
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn each_poster_template_draws_its_own_countdown_and_the_default_for_none() {
     let store = std::sync::Arc::new(SettingsOnlyOverlayStore::default());
     let overlays = settings_only_overlays(store.clone());
@@ -1225,7 +1230,7 @@ async fn save_poster_template(
     .expect("template saved")
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_saved_poster_template_keeps_its_countdown_unless_another_is_chosen() {
     let (app, user) = super::bootstrap();
     let store = std::sync::Arc::new(SettingsOnlyOverlayStore::default());
@@ -1265,7 +1270,7 @@ async fn save_episode_template(
     .expect("template saved")
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn an_episode_template_keeps_its_countdown_unless_another_is_chosen() {
     let (app, user) = super::bootstrap();
     let store = std::sync::Arc::new(SettingsOnlyOverlayStore::default());
@@ -1292,7 +1297,7 @@ fn stored_templates(store: &SettingsOnlyOverlayStore) -> Vec<PosterOverlayTempla
     store.templates.lock().expect("templates").clone()
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn each_default_template_is_stored_once_as_it_ships() {
     let store = std::sync::Arc::new(SettingsOnlyOverlayStore::default());
     let overlays = settings_only_overlays_shipping_episodes(store.clone());
@@ -1351,7 +1356,7 @@ async fn each_default_template_is_stored_once_as_it_ships() {
     assert_eq!(stored[0].id, DEFAULT_POSTER_TEMPLATE_ID);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_default_template_is_edited_and_started_again_but_never_deleted() {
     let (app, user) = super::bootstrap();
     let store = std::sync::Arc::new(SettingsOnlyOverlayStore::default());
@@ -1395,7 +1400,7 @@ async fn a_default_template_is_edited_and_started_again_but_never_deleted() {
             .expect_err("the default stays");
         assert_eq!(
             error.validation_reason(),
-            Some(reasons::TEMPLATE_DEFAULT_UNDELETABLE)
+            Some(reasons::OverlayReason::TemplateDefaultUndeletable.code())
         );
         assert!(
             stored_templates(&store)
@@ -1405,7 +1410,7 @@ async fn a_default_template_is_edited_and_started_again_but_never_deleted() {
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn each_episode_template_draws_its_own_landscape_countdown_and_the_default_for_none() {
     let store = std::sync::Arc::new(SettingsOnlyOverlayStore::default());
     let episode = |id: &str, style| PosterOverlayTemplate {

@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { LoadingMark } from "@/components/common/loading-mark";
 import { Panel } from "@/components/common/panel";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
@@ -18,18 +19,17 @@ import { Label } from "@/components/ui/label";
 import {
   CheckCircle2,
   Database,
-  Download,
   ExternalLink,
   Film,
-  Loader2,
   Pause,
   Play,
   Search,
   Server,
   Terminal,
-  Trash2,
   Users,
   XCircle,
+  Eraser,
+  FileDown,
 } from "lucide-react";
 import { SingleSelectField } from "@/components/ui/select";
 import "@fontsource-variable/jetbrains-mono";
@@ -46,9 +46,13 @@ import { downloadDiagnosticsBundle } from "@/lib/utils/diagnostics-bundle-downlo
 import { diagnosticsBundleErrorMessage } from "@/lib/utils/diagnostics-bundle-error";
 import { systemLogsDiagnosticsBundleId } from "@/lib/utils/dom-ids";
 import {
+  SERVICE_LOG_LEVELS,
+  SERVICE_LOG_LEVEL_LABEL_KEYS,
   parseServiceLogLine,
   prettyServiceLogLine,
+  serviceLogLevel,
   type ParsedServiceLogLine,
+  type ServiceLogLevel,
 } from "@/lib/utils/service-log-lines";
 import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 
@@ -110,13 +114,18 @@ const DATA_SOURCES: DataSource[] = [
 const SYSTEM_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
 const ignoreReadOnlyCodeChange = () => {};
 
-function detectLogLevel(line: string): string {
+type LogLevelFilter = "all" | ServiceLogLevel;
+
+const LOG_LEVEL_FILTERS: readonly LogLevelFilter[] = [
+  "all",
+  ...SERVICE_LOG_LEVELS,
+];
+
+function detectLogLevel(line: string): ServiceLogLevel {
   const match = String(line ?? "").match(
     /\b(ERROR|WARN|WARNING|INFO|DEBUG|TRACE)\b/i,
   );
-  if (!match) return "info";
-  if (match[1].toLowerCase() === "warning") return "warn";
-  return match[1].toLowerCase();
+  return serviceLogLevel(match?.[1]) ?? "info";
 }
 
 function quotaBadgeClass(current: number | null, max: number | null): string {
@@ -128,7 +137,7 @@ function quotaBadgeClass(current: number | null, max: number | null): string {
   return "text-[var(--scry-success-text-soft)]";
 }
 
-const LOG_LEVEL_COLORS: Record<string, string> = {
+const LOG_LEVEL_COLORS: Record<ServiceLogLevel, string> = {
   error: "text-red-600 dark:text-red-400",
   warn: "text-amber-600 dark:text-amber-300",
   info: "text-sky-600 dark:text-sky-300",
@@ -145,7 +154,7 @@ const UUID_RE =
 
 type ParsedLine = {
   timestamp: string;
-  level: string;
+  level: ServiceLogLevel;
   target: string;
   message: string;
   kvPairs: { key: string; value: string; start: number; end: number }[];
@@ -155,7 +164,7 @@ type RawLogLineEntry = {
   id: number;
   raw: string;
   lower: string;
-  level: string;
+  level: ServiceLogLevel;
   parsed?: ParsedLine | null;
   structured?: ParsedServiceLogLine | null;
 };
@@ -164,7 +173,7 @@ type LogLineEntry = {
   id: number;
   raw: string;
   lower: string;
-  level: string;
+  level: ServiceLogLevel;
   parsed: ParsedLine | null;
   structured: ParsedServiceLogLine | null;
 };
@@ -178,7 +187,8 @@ type LogViewerSnapshot = {
 
 function parseLine(raw: string): ParsedLine | null {
   const m = TRACING_LINE_RE.exec(raw);
-  if (!m) return null;
+  const level = serviceLogLevel(m?.[2]);
+  if (!m || !level) return null;
 
   const body = m[4];
   const kvPairs: ParsedLine["kvPairs"] = [];
@@ -193,7 +203,7 @@ function parseLine(raw: string): ParsedLine | null {
     });
   }
 
-  return { timestamp: m[1], level: m[2], target: m[3], message: body, kvPairs };
+  return { timestamp: m[1], level, target: m[3], message: body, kvPairs };
 }
 
 function buildRawLogLineEntry(id: number, raw: string): RawLogLineEntry {
@@ -244,9 +254,7 @@ function humanLogText(value: string): React.ReactNode {
 
 function HighlightedLine({ entry }: { entry: LogLineEntry }) {
   if (entry.structured) {
-    const levelColor =
-      LOG_LEVEL_COLORS[entry.structured.level] ??
-      "text-zinc-700 dark:text-zinc-300";
+    const levelColor = LOG_LEVEL_COLORS[entry.structured.level];
     return (
       <span style={{ fontFamily: CODE_FONT }}>
         <span className="text-zinc-500 dark:text-zinc-500">
@@ -277,9 +285,7 @@ function HighlightedLine({ entry }: { entry: LogLineEntry }) {
     );
   }
 
-  const lvl = parsed.level.toLowerCase();
-  const levelColor =
-    LOG_LEVEL_COLORS[lvl] ?? "text-zinc-700 dark:text-zinc-300";
+  const levelColor = LOG_LEVEL_COLORS[parsed.level];
 
   const fragments: React.ReactNode[] = [];
   let cursor = 0;
@@ -313,7 +319,9 @@ function HighlightedLine({ entry }: { entry: LogLineEntry }) {
       <span className="text-zinc-500 dark:text-zinc-500">
         {parsed.timestamp}
       </span>{" "}
-      <span className={levelColor}>{parsed.level.padStart(5)}</span>{" "}
+      <span className={levelColor}>
+        {parsed.level.toUpperCase().padStart(5)}
+      </span>{" "}
       <span className="text-zinc-600 dark:text-zinc-400">{parsed.target}</span>
       <span className="text-zinc-500 dark:text-zinc-500">:</span> {fragments}
     </span>
@@ -335,7 +343,7 @@ const EMPTY_LOG_SNAPSHOT: LogViewerSnapshot = {
 function buildLogViewerSnapshot(
   source: RawLogLineEntry[],
   query: string,
-  level: string,
+  level: LogLevelFilter,
   paused: boolean,
 ): LogViewerSnapshot {
   const normalizedQuery = query.trim().toLowerCase();
@@ -408,9 +416,9 @@ function DiagnosticsBundleAction() {
         onClick={handleDownload}
       >
         {downloading ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          <LoadingMark className="h-3.5 w-3.5" />
         ) : (
-          <Download className="h-3.5 w-3.5" />
+          <FileDown className="h-3.5 w-3.5" />
         )}
         {downloading
           ? t("system.diagnosticsBundle.preparing")
@@ -425,7 +433,7 @@ function LogViewer() {
   const client = useClient();
   const isMobile = useIsMobile();
   const [search, setSearch] = useState("");
-  const [level, setLevel] = useState("all");
+  const [level, setLevel] = useState<LogLevelFilter>("all");
   const [paused, setPaused] = useState(false);
   const [snapshot, setSnapshot] =
     useState<LogViewerSnapshot>(EMPTY_LOG_SNAPSHOT);
@@ -620,8 +628,11 @@ function LogViewer() {
       return null;
     }
 
-    return `Live mode is showing the latest ${snapshot.lines.length} lines from ${snapshot.bufferedCount} buffered entries. Pause or filter to inspect more history.`;
-  }, [snapshot.bufferedCount, snapshot.liveTailing, snapshot.lines.length]);
+    return t("uiText.liveTailNotice", {
+      shown: snapshot.lines.length,
+      buffered: snapshot.bufferedCount,
+    });
+  }, [snapshot.bufferedCount, snapshot.liveTailing, snapshot.lines.length, t]);
 
   const selectedJson = useMemo(
     () => prettyServiceLogLine(selectedLine?.structured ?? null),
@@ -668,17 +679,17 @@ function LogViewer() {
             label={t("uiAttr.Level")}
             labelClassName={`text-xs ${SYSTEM_MUTED_TEXT_CLASS}`}
             value={level}
-            onValueChange={setLevel}
+            onValueChange={(value) => setLevel(serviceLogLevel(value) ?? "all")}
             size="compact"
             chrome="toolbar"
-            options={[
-              { value: "all", label: "All levels" },
-              { value: "error", label: "Error" },
-              { value: "warn", label: "Warn" },
-              { value: "info", label: "Info" },
-              { value: "debug", label: "Debug" },
-              { value: "trace", label: "Trace" },
-            ]}
+            options={LOG_LEVEL_FILTERS.map((value) => ({
+              value,
+              label: t(
+                value === "all"
+                  ? "system.logLevel.all"
+                  : SERVICE_LOG_LEVEL_LABEL_KEYS[value],
+              ),
+            }))}
           />
         </div>
         <div className="space-y-1">
@@ -692,7 +703,7 @@ function LogViewer() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t("uiAttr.Filter_log_text")}
-              className="h-9 w-full rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] pl-9 text-[13px] text-[var(--scry-body)] shadow-none"
+              className="h-9 pointer-coarse:h-10 w-full rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] pl-9 text-[13px] text-[var(--scry-body)] shadow-none"
             />
           </div>
         </div>
@@ -708,7 +719,7 @@ function LogViewer() {
             ) : (
               <Pause className="h-3.5 w-3.5" />
             )}
-            {paused ? "Resume" : "Pause"}
+            {t(paused ? "activity.jobs.resume" : "activity.jobs.pause")}
           </Button>
           <Button
             size="sm"
@@ -732,7 +743,7 @@ function LogViewer() {
               autoScrollRef.current = true;
             }}
           >
-            <Trash2 className="h-3.5 w-3.5" />
+            <Eraser className="h-3.5 w-3.5" />
             {t("label.clear")}
           </Button>
         </div>
@@ -809,7 +820,7 @@ function LogViewer() {
                   readOnly
                   language="json"
                   copyable
-                  copyLabel="Copy event JSON"
+                  copyLabel={t("system.copyEventJson")}
                   height={isMobile ? "45vh" : "min(55vh, 640px)"}
                 />
               ) : (
@@ -861,9 +872,9 @@ export function SystemView({
         title={t("uiText.serviceHealth")}
         description={scryerVersion ? `Scryer v${scryerVersion}` : "\u00a0"}
       >
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            <div className={`${PANEL_INSET_CLASS} min-h-[138px] p-4`}>
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div className={`${PANEL_INSET_CLASS} sm:min-h-[138px] p-4`}>
               <div className="mb-3 flex items-center gap-2">
                 <span className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] text-[var(--scry-accent-text)]">
                   {statusReady ? (
@@ -889,7 +900,7 @@ export function SystemView({
               </div>
             </div>
 
-            <div className={`${PANEL_INSET_CLASS} min-h-[138px] p-4`}>
+            <div className={`${PANEL_INSET_CLASS} sm:min-h-[138px] p-4`}>
               <div className="mb-3 flex items-center gap-2">
                 <span className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] text-[var(--scry-accent-text)]">
                   <Film className="h-4 w-4" />
@@ -913,7 +924,7 @@ export function SystemView({
               </p>
             </div>
 
-            <div className={`${PANEL_INSET_CLASS} min-h-[138px] p-4`}>
+            <div className={`${PANEL_INSET_CLASS} sm:min-h-[138px] p-4`}>
               <div className="mb-3 flex items-center gap-2">
                 <span className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] text-[var(--scry-accent-text)]">
                   <Users className="h-4 w-4" />
@@ -933,7 +944,7 @@ export function SystemView({
             </div>
 
             <div
-              className={`${PANEL_INSET_CLASS} min-h-[231px] p-4 sm:col-span-2 xl:col-span-3`}
+              className={`${PANEL_INSET_CLASS} sm:min-h-[231px] p-4 sm:col-span-2 xl:col-span-3`}
             >
               <div className="mb-3 flex items-center gap-2">
                 <span className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] text-[var(--scry-accent-text)]">
@@ -977,7 +988,7 @@ export function SystemView({
             </div>
           </div>
 
-          <div className={`${PANEL_INSET_CLASS} min-h-[380px] p-4`}>
+          <div className={`${PANEL_INSET_CLASS} sm:min-h-[380px] p-4`}>
             <p className="mb-3 font-semibold text-[var(--scry-ink2)]">
               {t("system.facetLabel")}
             </p>
@@ -996,7 +1007,7 @@ export function SystemView({
                 </div>
               ))}
             </div>
-            <div className="mt-4 min-h-[116px]">
+            <div className="mt-4 sm:min-h-[116px]">
               {recentEventPreview.length > 0 ? (
                 <>
                   <p
@@ -1033,13 +1044,13 @@ export function SystemView({
         </p>
         {indexerStats === null ? (
           <div
-            className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+            className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
             aria-hidden="true"
           >
             {[0, 1, 2].map((item) => (
               <div
                 key={item}
-                className={`${PANEL_INSET_CLASS} min-h-[142px] p-4 opacity-70`}
+                className={`${PANEL_INSET_CLASS} sm:min-h-[142px] p-4 opacity-70`}
               >
                 <div className="h-4 w-2/3 rounded bg-[var(--scry-border3)]" />
                 <div className="mt-3 h-3 w-1/2 rounded bg-[var(--scry-border3)]" />
@@ -1172,7 +1183,7 @@ export function SystemView({
           </div>
         ) : (
           <div
-            className={`${PANEL_INSET_CLASS} min-h-[142px] p-4 ${SYSTEM_MUTED_TEXT_CLASS}`}
+            className={`${PANEL_INSET_CLASS} sm:min-h-[142px] p-4 ${SYSTEM_MUTED_TEXT_CLASS}`}
           >
             {t("uiText.noIndexerActivityInTheLast24Hours")}
           </div>
@@ -1190,14 +1201,14 @@ export function SystemView({
         <p className={`mb-3 text-sm ${SYSTEM_MUTED_TEXT_CLASS}`}>
           {t("system.sourcesSupport")}
         </p>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {DATA_SOURCES.map((source) => (
             <div key={source.href} className={`${PANEL_INSET_CLASS} p-4`}>
               <a
                 href={source.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 font-semibold text-[var(--scry-accent-text)] hover:underline"
+                className="touch-target inline-flex items-center gap-2 font-semibold text-[var(--scry-accent-text)] hover:underline"
               >
                 {t(source.nameKey)}
                 <ExternalLink className="h-3.5 w-3.5" />

@@ -1,6 +1,7 @@
 use super::*;
 use scryer_application::rule_import::{
-    RuleImportConnection, RuleImportItemState, RuleImportPhase, RuleImportSource, refusal,
+    RuleImportConnection, RuleImportFact, RuleImportItemState, RuleImportPhase, RuleImportSource,
+    refusal,
 };
 use scryer_application::rule_import_arr;
 use scryer_application::{JobKey, JobRunRecord, JobRunRepository, JobRunStatus, JobTriggerSource};
@@ -11,6 +12,11 @@ use wiremock::MockServer;
 use wiremock::matchers::header;
 
 const FAILURE_BOUND: Duration = Duration::from_mins(2);
+
+/// A fact's details as the wire and stored form carry them.
+fn details_json(fact: &RuleImportFact) -> serde_json::Value {
+    serde_json::to_value(fact.details.as_ref().expect("details")).expect("details encode")
+}
 
 fn store(ctx: &TestContext) -> WorkflowOperationStore {
     WorkflowOperationStore::new(ctx.db.datastore())
@@ -61,7 +67,7 @@ async fn rule_import_fetches_purges_the_connection_and_reports_source_facts() {
         let ctx = TestContext::new().await;
         let actor = ctx
             .users
-            .create(User::new_admin("rule-import-operator"))
+            .create(User::new_admin("rule-import-operator"), Default::default())
             .await
             .expect("operator");
         let server = maintainerr().await;
@@ -99,9 +105,9 @@ async fn rule_import_fetches_purges_the_connection_and_reports_source_facts() {
         let profiles = report
             .facts
             .iter()
-            .find(|fact| fact.code == refusal::PROFILES_UNAVAILABLE)
+            .find(|fact| fact.code == refusal::RuleImportRefusal::ProfilesUnavailable.code())
             .expect("the failed profile read is reported");
-        assert_eq!(profiles.details.as_ref().expect("details")["settingsId"], 2);
+        assert_eq!(details_json(profiles)["settingsId"], 2);
 
         let (stored, _) = ctx
             .app
@@ -144,7 +150,10 @@ async fn rule_import_fetches_purges_the_connection_and_reports_source_facts() {
             )
             .await
             .expect_err("a reused key cannot change its source");
-        assert_eq!(changed.validation_reason(), Some(refusal::REQUEST_CHANGED));
+        assert_eq!(
+            changed.validation_reason(),
+            Some(refusal::RuleImportRefusal::RequestChanged.code())
+        );
     })
     .await
     .expect("rule import scenario failure bound");
@@ -156,7 +165,7 @@ async fn rule_import_reports_a_coded_source_failure_and_keeps_no_api_key() {
         let ctx = TestContext::new().await;
         let actor = ctx
             .users
-            .create(User::new_admin("rule-import-sonarr"))
+            .create(User::new_admin("rule-import-sonarr"), Default::default())
             .await
             .expect("operator");
         let server = MockServer::start().await;
@@ -185,7 +194,7 @@ async fn rule_import_reports_a_coded_source_failure_and_keeps_no_api_key() {
                 .expect("settles");
             assert_eq!(
                 report.reason.as_deref(),
-                Some(scryer_application::error_reasons::external_import::SOURCE_UNAUTHORIZED)
+                Some(scryer_application::ExternalImportReason::SourceUnauthorized.code())
             );
             let (stored, _) = ctx
                 .app
@@ -216,7 +225,7 @@ async fn rule_import_needs_catalog_settings_permission_and_hides_other_users_run
         let ctx = TestContext::new().await;
         let owner = ctx
             .users
-            .create(User::new_admin("rule-import-owner"))
+            .create(User::new_admin("rule-import-owner"), Default::default())
             .await
             .expect("owner");
         let viewer = ctx
@@ -228,7 +237,7 @@ async fn rule_import_needs_catalog_settings_permission_and_hides_other_users_run
                 password_change_required: false,
                 account_kind: Default::default(),
                 authorization: Default::default(),
-            })
+            }, Default::default())
             .await
             .expect("viewer");
         let server = maintainerr().await;
@@ -277,7 +286,7 @@ async fn rule_import_needs_catalog_settings_permission_and_hides_other_users_run
             assert_matches!(
                 &refused,
                 AppError::UnauthorizedReason { reason, .. }
-                    if *reason == scryer_application::error_reasons::authorization::ACTION_PERMISSION_DENIED,
+                    if *reason == scryer_application::AuthorizationReason::ActionPermissionDenied.code(),
                 "{refused:?}"
             );
         }
@@ -296,7 +305,7 @@ async fn rule_import_needs_catalog_settings_permission_and_hides_other_users_run
 
         let other_admin = ctx
             .users
-            .create(User::new_admin("rule-import-other-admin"))
+            .create(User::new_admin("rule-import-other-admin"), Default::default())
             .await
             .expect("other admin");
         assert_eq!(
@@ -305,7 +314,7 @@ async fn rule_import_needs_catalog_settings_permission_and_hides_other_users_run
                 .await
                 .expect_err("another user's run")
                 .validation_reason(),
-            Some(refusal::NOT_OWNED)
+            Some(refusal::RuleImportRefusal::NotOwned.code())
         );
     })
     .await
@@ -318,7 +327,7 @@ async fn a_restart_keeps_the_rule_import_report_and_marks_unsaved_items_interrup
         let ctx = TestContext::new().await;
         let actor = ctx
             .users
-            .create(User::new_admin("rule-import-restart"))
+            .create(User::new_admin("rule-import-restart"), Default::default())
             .await
             .expect("operator");
         let store = store(&ctx);
@@ -365,8 +374,8 @@ async fn a_restart_keeps_the_rule_import_report_and_marks_unsaved_items_interrup
         assert_eq!(progress.items[0].state, RuleImportItemState::Saved);
         assert_eq!(progress.items[0].rule_set_id.as_deref(), Some("rule-set-1"));
         assert_eq!(progress.items[1].state, RuleImportItemState::Failed);
-        assert_eq!(progress.items[1].reason.as_deref(), Some(refusal::INTERRUPTED));
-        assert_eq!(progress.reason.as_deref(), Some(refusal::INTERRUPTED));
+        assert_eq!(progress.items[1].reason.as_deref(), Some(refusal::RuleImportRefusal::Interrupted.code()));
+        assert_eq!(progress.reason.as_deref(), Some(refusal::RuleImportRefusal::Interrupted.code()));
         assert_eq!(progress.counts.saved, 1);
         assert_eq!(progress.counts.failed, 1);
         assert!(
@@ -435,7 +444,7 @@ async fn graphql_starts_a_rule_import_and_reads_its_report() {
                 .as_array()
                 .expect("facts")
                 .iter()
-                .any(|fact| fact["code"] == refusal::PROFILES_UNAVAILABLE
+                .any(|fact| fact["code"] == refusal::RuleImportRefusal::ProfilesUnavailable.code()
                     && fact["details"]["settingsId"] == 2)
         );
         assert!(!status.to_string().contains("ignored-for-maintainerr"));
@@ -451,7 +460,7 @@ async fn graphql_starts_a_rule_import_and_reads_its_report() {
         .await;
         assert_eq!(
             missing_key["errors"][0]["extensions"]["reason"],
-            refusal::API_KEY_REQUIRED,
+            refusal::RuleImportRefusal::ApiKeyRequired.code(),
             "{missing_key}"
         );
 
@@ -463,7 +472,7 @@ async fn graphql_starts_a_rule_import_and_reads_its_report() {
         .await;
         assert_eq!(
             unknown["errors"][0]["extensions"]["reason"],
-            refusal::NOT_OWNED,
+            refusal::RuleImportRefusal::NotOwned.code(),
             "{unknown}"
         );
     })
@@ -571,7 +580,7 @@ async fn radarr_rule_import_saves_one_disabled_rule_per_format_and_skips_them_on
         seed_scryer_profiles(&ctx, &["Sample Profile A", "Sample Profile B"]).await;
         let actor = ctx
             .users
-            .create(User::new_admin("rule-import-radarr"))
+            .create(User::new_admin("rule-import-radarr"), Default::default())
             .await
             .expect("operator");
         let server = radarr(
@@ -625,16 +634,12 @@ async fn radarr_rule_import_saves_one_disabled_rule_per_format_and_skips_them_on
         assert_eq!(gamma.rule_set_id, None);
         assert_eq!(
             gamma.reason.as_deref(),
-            Some(rule_import_arr::reasons::FORMAT_UNTRANSLATABLE)
+            Some(rule_import_arr::reasons::ArrRuleImportReason::FormatUntranslatable.code())
         );
         assert!(!gamma.facts.is_empty());
-        assert!(gamma.facts[0].details.as_ref().expect("details")["location"].is_string());
-        assert!(
-            report.items[3]
-                .facts
-                .iter()
-                .any(|fact| fact.code == rule_import_arr::reasons::FORMAT_UNSCORED)
-        );
+        assert!(details_json(&gamma.facts[0])["location"].is_string());
+        assert!(report.items[3].facts.iter().any(|fact| fact.code
+            == rule_import_arr::reasons::ArrRuleImportReason::FormatUnscored.code()));
 
         let rule_sets = ctx.app.list_rule_sets(&actor).await.expect("rule sets");
         let mut imported: Vec<_> = rule_sets
@@ -657,7 +662,7 @@ async fn radarr_rule_import_saves_one_disabled_rule_per_format_and_skips_them_on
         for rule_set in &imported {
             assert!(!rule_set.enabled, "{}", rule_set.name);
             assert_eq!(rule_set.description, "Imported from Radarr 6.0.4.10291.");
-            assert_eq!(rule_set.applied_facets, [MediaFacet::Movie]);
+            assert_eq!(rule_set.applied_facets.to_strings(), ["movie"]);
             let item = report
                 .items
                 .iter()
@@ -699,7 +704,8 @@ async fn radarr_rule_import_saves_one_disabled_rule_per_format_and_skips_them_on
                 .items
                 .iter()
                 .filter(|item| item.state == RuleImportItemState::SkippedExists)
-                .all(|item| item.reason.as_deref() == Some(refusal::ALREADY_EXISTS))
+                .all(|item| item.reason.as_deref()
+                    == Some(refusal::RuleImportRefusal::AlreadyExists.code()))
         );
         assert_eq!(
             ctx.app
@@ -721,7 +727,7 @@ async fn radarr_rule_import_flags_profiles_scryer_does_not_have_for_review() {
         seed_scryer_profiles(&ctx, &["Sample Profile A"]).await;
         let actor = ctx
             .users
-            .create(User::new_admin("rule-import-review"))
+            .create(User::new_admin("rule-import-review"), Default::default())
             .await
             .expect("operator");
         let server = radarr(
@@ -754,9 +760,9 @@ async fn radarr_rule_import_flags_profiles_scryer_does_not_have_for_review() {
         );
         assert_eq!(
             item.reason.as_deref(),
-            Some(rule_import_arr::reasons::PROFILE_SCORES_UNMATCHED)
+            Some(rule_import_arr::reasons::ArrRuleImportReason::ProfileScoresUnmatched.code())
         );
-        let details = item.facts[0].details.as_ref().expect("details");
+        let details = details_json(&item.facts[0]);
         assert_eq!(
             details["unmatchedProfiles"],
             json!(["Sample Profile Unmatched"])
@@ -925,7 +931,7 @@ async fn maintainerr_rule_import_saves_disabled_lifecycle_rules_and_skips_them_o
         let ctx = TestContext::new().await;
         let actor = ctx
             .users
-            .create(User::new_admin("sample-user"))
+            .create(User::new_admin("sample-user"), Default::default())
             .await
             .expect("operator");
         let server = maintainerr_with_groups(true).await;
@@ -954,17 +960,14 @@ async fn maintainerr_rule_import_saves_disabled_lifecycle_rules_and_skips_them_o
         assert_eq!(report.items[0].key, "rulegroup:1");
         assert_eq!(
             report.items[1].reason.as_deref(),
-            Some(scryer_application::rule_import_maintainerr::reasons::GROUP_UNTRANSLATABLE)
+            Some(scryer_application::rule_import_maintainerr::reasons::MaintainerrRuleImportReason::GroupUntranslatable.code())
         );
         let empty = report.items[1]
             .facts
             .iter()
             .find(|fact| fact.code == "maintainerr.group.rules_empty")
             .expect("the untranslated group says why");
-        assert_eq!(
-            empty.details.as_ref().expect("details")["severity"],
-            "ERROR"
-        );
+        assert_eq!(details_json(empty)["severity"], "ERROR");
         let (stored, _) = ctx
             .app
             .rule_import_status(&actor, &run.id)
@@ -1028,7 +1031,7 @@ async fn maintainerr_rule_import_saves_disabled_lifecycle_rules_and_skips_them_o
                 .items
                 .iter()
                 .all(|item| item.state == RuleImportItemState::SkippedExists
-                    && item.reason.as_deref() == Some(refusal::ALREADY_EXISTS)),
+                    && item.reason.as_deref() == Some(refusal::RuleImportRefusal::AlreadyExists.code())),
             "{report:?}"
         );
         let (stored, _) = ctx
@@ -1056,7 +1059,7 @@ async fn overlapping_maintainerr_rule_imports_save_each_group_once() {
         let ctx = TestContext::new().await;
         let actor = ctx
             .users
-            .create(User::new_admin("sample-user"))
+            .create(User::new_admin("sample-user"), Default::default())
             .await
             .expect("operator");
         let server = maintainerr_with_groups(false).await;
@@ -1099,7 +1102,10 @@ async fn overlapping_maintainerr_rule_imports_save_each_group_once() {
                 .filter(|item| item.state == RuleImportItemState::SkippedExists)
                 .collect::<Vec<_>>();
             assert_eq!(skipped.len(), 1, "{:?} {:?}", a.state, b.state);
-            assert_eq!(skipped[0].reason.as_deref(), Some(refusal::ALREADY_EXISTS));
+            assert_eq!(
+                skipped[0].reason.as_deref(),
+                Some(refusal::RuleImportRefusal::AlreadyExists.code())
+            );
             assert_eq!(skipped[0].rule_set_id, None);
         }
 
@@ -1127,7 +1133,7 @@ async fn maintainerr_rule_reading_who_watched_needs_permission_management() {
         let ctx = TestContext::new().await;
         let admin = ctx
             .users
-            .create(User::new_admin("rule-import-admin"))
+            .create(User::new_admin("rule-import-admin"), Default::default())
             .await
             .expect("admin");
         let settings_manager = ctx
@@ -1170,8 +1176,7 @@ async fn maintainerr_rule_reading_who_watched_needs_permission_management() {
             ]
         );
         let refused = &report.items[2];
-        let code =
-            scryer_application::error_reasons::lifecycle::PERSON_TARGETING_PERMISSION_REQUIRED;
+        let code = scryer_application::LifecycleReason::PersonTargetingPermissionRequired.code();
         assert_eq!(refused.reason.as_deref(), Some(code));
         assert!(refused.facts.iter().any(|fact| fact.code == code));
         assert_eq!(refused.rule_set_id, None);
@@ -1214,7 +1219,10 @@ async fn an_unreachable_maintainerr_fails_the_run_with_a_code_and_saves_nothing(
         let ctx = TestContext::new().await;
         let actor = ctx
             .users
-            .create(User::new_admin("rule-import-unreachable"))
+            .create(
+                User::new_admin("rule-import-unreachable"),
+                Default::default(),
+            )
             .await
             .expect("operator");
         let server = MockServer::start().await;
@@ -1270,7 +1278,7 @@ async fn overlapping_radarr_rule_imports_save_each_format_once() {
         seed_scryer_profiles(&ctx, &["Sample Profile A"]).await;
         let actor = ctx
             .users
-            .create(User::new_admin("rule-import-overlap"))
+            .create(User::new_admin("rule-import-overlap"), Default::default())
             .await
             .expect("operator");
         let server = radarr(
@@ -1321,7 +1329,10 @@ async fn overlapping_radarr_rule_imports_save_each_format_once() {
             } else {
                 &second.items[index]
             };
-            assert_eq!(skipped.reason.as_deref(), Some(refusal::ALREADY_EXISTS));
+            assert_eq!(
+                skipped.reason.as_deref(),
+                Some(refusal::RuleImportRefusal::AlreadyExists.code())
+            );
             assert_eq!(skipped.rule_set_id, None);
         }
 
@@ -1354,7 +1365,7 @@ async fn a_radarr_response_over_the_rule_import_cap_fails_the_run_with_a_code() 
         seed_scryer_profiles(&ctx, &["Sample Profile A"]).await;
         let actor = ctx
             .users
-            .create(User::new_admin("rule-import-oversized"))
+            .create(User::new_admin("rule-import-oversized"), Default::default())
             .await
             .expect("operator");
         let oversized =
@@ -1372,7 +1383,7 @@ async fn a_radarr_response_over_the_rule_import_cap_fails_the_run_with_a_code() 
             .expect("settles");
         assert_eq!(
             report.reason.as_deref(),
-            Some(scryer_application::error_reasons::external_import::SOURCE_RESPONSE_TOO_LARGE)
+            Some(scryer_application::ExternalImportReason::SourceResponseTooLarge.code())
         );
         assert!(report.items.is_empty());
         let (stored, _) = ctx

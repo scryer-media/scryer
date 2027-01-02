@@ -185,7 +185,7 @@ async fn duplicate_folder_goes_to_the_title_with_more_files() {
         [
             cleared(
                 "emberfall-early",
-                reasons::SHARED_FOLDER,
+                reasons::TitleFolderConflictReason::SharedFolder.code(),
                 "/media/Emberfall"
             ),
             state(
@@ -221,7 +221,11 @@ async fn duplicate_folder_tie_goes_to_the_earliest_added_title() {
     assert_eq!(
         titles(&pool).await,
         [
-            cleared("cinderwake-a", reasons::SHARED_FOLDER, "/media/Cinderwake"),
+            cleared(
+                "cinderwake-a",
+                reasons::TitleFolderConflictReason::SharedFolder.code(),
+                "/media/Cinderwake"
+            ),
             kept("cinderwake-b", "/media/Cinderwake"),
         ]
     );
@@ -274,7 +278,7 @@ async fn nested_pair_goes_to_the_title_with_more_files() {
         [
             cleared(
                 "emberfall-inner",
-                reasons::INSIDE_KEPT_FOLDER,
+                reasons::TitleFolderConflictReason::InsideKeptFolder.code(),
                 "/media/Emberfall/Season 1"
             ),
             kept("emberfall-outer", "/media/Emberfall"),
@@ -306,7 +310,7 @@ async fn nested_pair_tie_keeps_the_inner_folder() {
             kept("cinderwake-inner", "/media/Cinderwake/Extras"),
             cleared(
                 "cinderwake-outer",
-                reasons::HOLDS_KEPT_FOLDER,
+                reasons::TitleFolderConflictReason::HoldsKeptFolder.code(),
                 "/media/Cinderwake"
             ),
         ]
@@ -358,12 +362,12 @@ async fn three_title_chain_is_resolved_until_nothing_overlaps() {
         [
             cleared(
                 "chain-bottom",
-                reasons::INSIDE_KEPT_FOLDER,
+                reasons::TitleFolderConflictReason::InsideKeptFolder.code(),
                 "/media/Emberfall/Part/Two"
             ),
             cleared(
                 "chain-middle",
-                reasons::INSIDE_KEPT_FOLDER,
+                reasons::TitleFolderConflictReason::InsideKeptFolder.code(),
                 "/media/Emberfall/Part"
             ),
             kept("chain-top", "/media/Emberfall"),
@@ -513,10 +517,14 @@ async fn repair_leaves_media_files_untouched_and_is_idempotent() {
         after_first,
         [
             kept("emberfall-a", "/media/Emberfall"),
-            cleared("emberfall-b", reasons::SHARED_FOLDER, "/media/Emberfall"),
+            cleared(
+                "emberfall-b",
+                reasons::TitleFolderConflictReason::SharedFolder.code(),
+                "/media/Emberfall"
+            ),
             cleared(
                 "emberfall-c",
-                reasons::INSIDE_KEPT_FOLDER,
+                reasons::TitleFolderConflictReason::InsideKeptFolder.code(),
                 "/media/Emberfall/Inner"
             ),
         ]
@@ -623,11 +631,19 @@ async fn title_folders_equal_to_or_holding_a_library_root_are_cleared() {
         after_first,
         [
             kept("ashgrove-inside", "/srv/fixture-root/Ashgrove"),
-            cleared("cinderwake-parent", reasons::LIBRARY_ROOT, "/srv"),
-            cleared("emberfall-root", reasons::LIBRARY_ROOT, "/srv/fixture-root"),
+            cleared(
+                "cinderwake-parent",
+                reasons::TitleFolderConflictReason::LibraryRoot.code(),
+                "/srv"
+            ),
+            cleared(
+                "emberfall-root",
+                reasons::TitleFolderConflictReason::LibraryRoot.code(),
+                "/srv/fixture-root"
+            ),
             cleared(
                 "emberfall-root-slash",
-                reasons::LIBRARY_ROOT,
+                reasons::TitleFolderConflictReason::LibraryRoot.code(),
                 "/srv/fixture-root/"
             ),
         ]
@@ -691,11 +707,15 @@ async fn a_root_sized_title_does_not_disturb_an_unrelated_nested_pair() {
         [
             cleared(
                 "cinderwake-inner",
-                reasons::INSIDE_KEPT_FOLDER,
+                reasons::TitleFolderConflictReason::InsideKeptFolder.code(),
                 "/media/Cinderwake/Extras"
             ),
             kept("cinderwake-outer", "/media/Cinderwake"),
-            cleared("emberfall-root", reasons::LIBRARY_ROOT, "/srv/fixture-root"),
+            cleared(
+                "emberfall-root",
+                reasons::TitleFolderConflictReason::LibraryRoot.code(),
+                "/srv/fixture-root"
+            ),
         ]
     );
     assert_eq!(media_files_snapshot(&pool).await, files_before);
@@ -724,7 +744,7 @@ async fn windows_folders_differing_only_in_case_are_one_shared_folder() {
         [
             cleared(
                 "emberfall-lower",
-                reasons::SHARED_FOLDER,
+                reasons::TitleFolderConflictReason::SharedFolder.code(),
                 r"d:\media\EMBERFALL"
             ),
             state(

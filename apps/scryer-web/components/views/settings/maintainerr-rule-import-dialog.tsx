@@ -183,7 +183,7 @@ export function MaintainerrRuleImportDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         id="settings-lifecycle-rules-maintainerr-dialog"
-        className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
+        className="sm:max-h-[90dvh] sm:max-w-2xl"
       >
         <DialogHeader>
           <DialogTitle>{t("settings.maintainerrImportTitle")}</DialogTitle>

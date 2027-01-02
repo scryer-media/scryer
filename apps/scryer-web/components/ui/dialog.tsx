@@ -4,12 +4,20 @@ import { XIcon } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 
 import { cn } from "@/lib/utils";
+import { focusingPanelOnTouch } from "@/lib/utils/open-focus";
+import { useDialogOnBack } from "@/lib/hooks/use-back-layer";
 import { Button } from "@/components/ui/button";
+import { DIALOG_MAX_HEIGHT_CLASS } from "@/lib/utils/panel-styles";
+import { ignoringToasts } from "@/lib/utils/modal-toast-clicks";
 
 function Dialog({
+  open,
+  defaultOpen,
+  onOpenChange,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />;
+  const state = useDialogOnBack({ open, defaultOpen, onOpenChange });
+  return <DialogPrimitive.Root data-slot="dialog" {...state} {...props} />;
 }
 
 function DialogTrigger({
@@ -50,6 +58,9 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  onOpenAutoFocus,
+  onPointerDownOutside,
+  onInteractOutside,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean;
@@ -58,12 +69,19 @@ function DialogContent({
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />
+      {/* Centered by auto margins inside the inset box, never by a translate:
+          iOS Safari can draw a translated scrolling panel's contents shifted
+          a second time, half the panel's size up and to the left. */}
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-[80] grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-6 shadow-lg duration-200 outline-none sm:max-w-lg",
+          "bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed inset-0 z-[80] m-auto grid h-fit w-full max-w-[calc(100%-var(--dialog-margin))] grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto overscroll-contain rounded-lg border p-[var(--dialog-padding)] [--dialog-margin:1rem] [--dialog-padding:1rem] shadow-lg duration-200 outline-none sm:max-w-lg sm:[--dialog-margin:2rem] sm:[--dialog-padding:1.5rem]",
+          DIALOG_MAX_HEIGHT_CLASS,
           className,
         )}
+        onOpenAutoFocus={focusingPanelOnTouch(onOpenAutoFocus)}
+        onPointerDownOutside={ignoringToasts(onPointerDownOutside)}
+        onInteractOutside={ignoringToasts(onInteractOutside)}
         {...props}
       >
         {children}
@@ -85,7 +103,10 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn("flex flex-col gap-2 text-center sm:text-left", className)}
+      className={cn(
+        "flex flex-col gap-2 text-center max-sm:px-8 sm:text-left",
+        className,
+      )}
       {...props}
     />
   );
@@ -126,7 +147,10 @@ function DialogTitle({
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn("text-lg leading-none font-semibold", className)}
+      className={cn(
+        "text-lg leading-none font-semibold wrap-break-word",
+        className,
+      )}
       {...props}
     />
   );
@@ -139,7 +163,7 @@ function DialogDescription({
   return (
     <DialogPrimitive.Description
       data-slot="dialog-description"
-      className={cn("text-muted-foreground text-sm", className)}
+      className={cn("text-muted-foreground text-sm wrap-break-word", className)}
       {...props}
     />
   );

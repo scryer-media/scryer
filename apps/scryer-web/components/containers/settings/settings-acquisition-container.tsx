@@ -63,8 +63,8 @@ export function SettingsAcquisitionContainer() {
   }, [fetchSettings]);
 
   const saveSettings = useCallback(
-    async (next: AcquisitionSettings) => {
-      if (!canManage) return;
+    async (next: AcquisitionSettings): Promise<boolean> => {
+      if (!canManage) return false;
       setSaving(true);
       try {
         const { data, error } = await client
@@ -78,11 +78,13 @@ export function SettingsAcquisitionContainer() {
         if (error) throw error;
         setSettings(data?.updateAcquisitionSettings ?? next);
         setGlobalStatus(t("settings.acquisitionSaved"), { level: "SUCCESS" });
+        return true;
       } catch (error) {
         setGlobalStatus(
           userFacingGraphQlErrorMessage(error, t("status.failedToUpdate"), t),
           { level: "ERROR" },
         );
+        return false;
       } finally {
         setSaving(false);
       }

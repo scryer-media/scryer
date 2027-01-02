@@ -14,6 +14,7 @@
         "runtime_minutes": 45,
         "poster_url": "https://artworks.thetvdb.com/banners/series/345678/posters/test.jpg",
         "country": "usa",
+        "is_adult": false,
         "genres": [
           "Drama",
           "Thriller"

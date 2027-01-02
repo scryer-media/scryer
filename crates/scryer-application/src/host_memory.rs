@@ -1,13 +1,13 @@
 //! What the host reports about memory: the machine's total, and the most this
 //! process may use once a container memory limit is taken into account.
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 use crate::disk::Disk;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 use std::path::Path;
 
 /// The machine's physical memory, or `None` where it cannot be read.
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 pub fn total_memory_bytes() -> Option<u64> {
     let text = Disk::process()
         .read_to_string_blocking(Path::new("/proc/meminfo"))
@@ -42,7 +42,7 @@ pub fn total_memory_bytes() -> Option<u64> {
 }
 
 /// The machine's physical memory, or `None` where it cannot be read.
-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+#[cfg(not(any(target_os = "linux", target_os = "android", target_os = "macos")))]
 pub fn total_memory_bytes() -> Option<u64> {
     None
 }
@@ -90,7 +90,7 @@ fn parse_cgroup_memory_limit(text: &str) -> Option<u64> {
     text.trim().parse::<u64>().ok().filter(|bytes| *bytes > 0)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 mod tests {
     use super::*;
 

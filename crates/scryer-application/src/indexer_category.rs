@@ -1,4 +1,4 @@
-//! Indexer-asserted category as an identity veto (plan 136 §6, Pillar D).
+//! Indexer-asserted category as an identity veto.
 //!
 //! An indexer that files a release under `TV > Anime` has made an explicit,
 //! machine-readable identity assertion. Category is only *indexer* evidence
@@ -7,14 +7,26 @@
 //! specific than the subject, never the other way around.
 //!
 //! This module owns the coarse mapping and the contradiction rule for both
-//! insertion points: the pre-submission NZB metadata gate (D1, live) and the
-//! newznab/torznab response-attribute lane (D2, later).
+//! insertion points: the pre-submission NZB metadata gate (live) and the
+//! newznab/torznab response-attribute lane (later).
 
-use quick_xml::Reader;
+use std::borrow::Cow;
+
 use quick_xml::events::{BytesStart, Event};
+use scryer_codec::xml;
 use scryer_domain::MediaFacet;
 
 use crate::{AppError, AppResult};
+
+crate::reason_codes! {
+    /// Every reason a refusal over an indexer category can name.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum IndexerCategoryReason {
+        /// The indexer category does not match the release subject.
+        Mismatch => "INDEXER_CATEGORY_MISMATCH",
+    }
+}
 
 /// Failure code carried by the release attempt recorded when a submission is
 /// vetoed, so operators can see why the release was burned.
@@ -82,7 +94,7 @@ pub fn indexer_category_label_families(raw: &str) -> Vec<IndexerCategoryFamily> 
         .collect()
 }
 
-/// The asymmetric contradiction rule from plan 136 §6.
+/// The asymmetric contradiction rule.
 ///
 /// * anime category + series subject → veto (anime is strictly more specific
 ///   than a plain series subject)
@@ -98,17 +110,22 @@ pub fn indexer_category_contradicts_facet(
     family: IndexerCategoryFamily,
     facet: &MediaFacet,
 ) -> bool {
-    match (family, facet) {
-        (IndexerCategoryFamily::Anime, MediaFacet::Series) => true,
-        (IndexerCategoryFamily::Anime, MediaFacet::Anime | MediaFacet::Movie) => false,
-        (IndexerCategoryFamily::Movies, MediaFacet::Series | MediaFacet::Anime) => true,
-        (IndexerCategoryFamily::Movies, MediaFacet::Movie) => false,
-        (IndexerCategoryFamily::Tv, MediaFacet::Movie) => true,
-        (IndexerCategoryFamily::Tv, MediaFacet::Series | MediaFacet::Anime) => false,
+    use IndexerCategoryFamily::{Anime, Movies, Tv};
+
+    match (
+        family,
+        crate::facet_definition(facet).indexer_category_family,
+    ) {
+        (Anime, Tv) => true,
+        (Anime, Anime | Movies) => false,
+        (Movies, Tv | Anime) => true,
+        (Movies, Movies) => false,
+        (Tv, Movies) => true,
+        (Tv, Tv | Anime) => false,
     }
 }
 
-/// Set form of the contradiction rule for the response-attribute lane (D2).
+/// Set form of the contradiction rule for the response-attribute lane.
 ///
 /// A newznab/torznab item routinely carries several categories, and each one is
 /// an independent assertion. The veto therefore fires only when the indexer said
@@ -142,8 +159,8 @@ where
 /// was already recovered. XML entities are resolved, so `TV &gt; Anime` is
 /// returned as `TV > Anime`.
 pub fn nzb_head_category(nzb_head_bytes: &[u8]) -> Option<String> {
-    let head_text = String::from_utf8_lossy(nzb_head_bytes);
-    let mut reader = Reader::from_str(&head_text);
+    let head_text = probe_text(nzb_head_bytes);
+    let mut reader = xml::reader(head_text.as_bytes());
     let mut in_head = false;
     let mut capturing = false;
     let mut value = String::new();
@@ -165,22 +182,17 @@ pub fn nzb_head_category(nzb_head_bytes: &[u8]) -> Option<String> {
                 }
             }
             Ok(Event::Text(ref text)) if capturing => {
-                if let Ok(decoded) = quick_xml::escape::unescape(text.as_ref()) {
-                    value.push_str(&decoded);
-                }
+                value.push_str(&xml::text_content(text));
             }
             // CDATA carries the literal category text with no entity escaping;
             // skipping it would let `<![CDATA[TV > Anime]]>` dodge the gate.
             Ok(Event::CData(ref cdata)) if capturing => {
-                value.push_str(cdata.as_ref());
+                value.push_str(&xml::cdata_content(cdata));
             }
+            // An unknown entity contributes nothing, as before.
             Ok(Event::GeneralRef(ref reference)) if capturing => {
-                if let Ok(Some(character)) = reference.resolve_char_ref() {
-                    value.push(character);
-                } else if let Some(entity) =
-                    quick_xml::escape::resolve_predefined_entity(reference.as_ref())
-                {
-                    value.push_str(entity);
+                if let Ok(resolved) = xml::resolve_ref(reference) {
+                    resolved.push_to(&mut value);
                 }
             }
             Ok(Event::End(ref end)) => match local_name_lowercase(end.name().as_ref()).as_str() {
@@ -205,7 +217,7 @@ pub fn nzb_head_category(nzb_head_bytes: &[u8]) -> Option<String> {
     category
 }
 
-/// Pre-submission gate (D1): reject an NZB whose indexer-asserted category
+/// Pre-submission gate: reject an NZB whose indexer-asserted category
 /// contradicts the subject facet, before the payload reaches a download client.
 ///
 /// Permissive by construction — an absent, unmappable, or unparseable category
@@ -223,7 +235,7 @@ pub fn enforce_nzb_category_gate(nzb_head_bytes: &[u8], facet: &MediaFacet) -> A
     }
 
     Err(AppError::validation_refused(
-        crate::error_reasons::indexer_category::MISMATCH,
+        IndexerCategoryReason::Mismatch,
         format!(
             "indexer category '{category}' contradicts the release's {} \
          subject; the NZB was not handed to the download client",
@@ -262,6 +274,20 @@ fn newznab_id_family(newznab_id: u32) -> Option<IndexerCategoryFamily> {
     }
 }
 
+/// The probe as text without copying. The probe is a byte prefix, so it may
+/// end inside a multi-byte character: that incomplete tail is dropped. Only
+/// invalid bytes before the end force a lossy copy.
+fn probe_text(bytes: &[u8]) -> Cow<'_, str> {
+    match scryer_codec::text::utf8(bytes) {
+        Ok(text) => Cow::Borrowed(text),
+        Err(error) if error.error_len().is_none() => {
+            let valid = bytes.get(..error.valid_up_to()).unwrap_or_default();
+            scryer_codec::text::utf8_lossy(valid)
+        }
+        Err(_) => scryer_codec::text::utf8_lossy(bytes),
+    }
+}
+
 fn meta_declares_category(start: &BytesStart<'_>) -> bool {
     start
         .attributes()
@@ -276,9 +302,25 @@ fn local_name_lowercase(name: &str) -> String {
     name.rsplit(':').next().unwrap_or(name).to_ascii_lowercase()
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_category_family_is_weighed_against_every_facet() {
+        for (family, contradicts) in [
+            (IndexerCategoryFamily::Anime, [false, true, false]),
+            (IndexerCategoryFamily::Movies, [false, true, true]),
+            (IndexerCategoryFamily::Tv, [true, false, false]),
+        ] {
+            assert_eq!(
+                [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
+                    .map(|facet| indexer_category_contradicts_facet(family, &facet)),
+                contradicts,
+                "{family:?}"
+            );
+        }
+    }
 
     #[test]
     fn indexer_category_family_maps_names_and_ids() {
@@ -512,7 +554,10 @@ mod tests {
             .expect_err("an anime nzb must not be submitted for a series subject");
 
         assert!(
-            error.validation_reason() == Some(crate::error_reasons::indexer_category::MISMATCH),
+            error
+                .validation_reason()
+                .and_then(IndexerCategoryReason::parse)
+                == Some(IndexerCategoryReason::Mismatch),
             "gate error must carry the category_mismatch code: {error}"
         );
         assert!(error.to_string().contains("TV > Anime"), "{error}");
@@ -572,5 +617,22 @@ mod tests {
     fn nzb_head_category_reads_cdata_wrapped_values() {
         let nzb = br#"<?xml version="1.0"?><nzb><head><meta type="category"><![CDATA[TV > Anime]]></meta></head><file/></nzb>"#;
         assert_eq!(nzb_head_category(nzb).as_deref(), Some("TV > Anime"));
+    }
+
+    #[test]
+    fn nzb_head_category_survives_a_probe_cut_inside_a_character() {
+        let mut nzb =
+            br#"<nzb><head><meta type="category">TV &#62; Anim&#xE9;</meta></head><file subject=""#
+                .to_vec();
+        nzb.extend_from_slice(&"\u{e9}".as_bytes()[..1]);
+        assert_eq!(nzb_head_category(&nzb).as_deref(), Some("TV > Anim\u{e9}"));
+    }
+
+    #[test]
+    fn nzb_head_category_reads_past_invalid_bytes_outside_the_category() {
+        let mut nzb = br#"<nzb><head><meta type="title">"#.to_vec();
+        nzb.push(0xff);
+        nzb.extend_from_slice(br#"</meta><meta type="category">Movies</meta></head></nzb>"#);
+        assert_eq!(nzb_head_category(&nzb).as_deref(), Some("Movies"));
     }
 }

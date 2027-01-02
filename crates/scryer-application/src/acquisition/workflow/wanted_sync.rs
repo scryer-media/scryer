@@ -24,16 +24,28 @@ pub(crate) async fn has_enabled_indexers(app: &AppUseCase) -> bool {
 }
 
 impl AppUseCase {
+    /// Whether an automatic search has any enabled indexer to ask. A failed
+    /// read counts as yes, as it does for the search itself.
+    pub async fn automatic_search_available(&self) -> bool {
+        self.services
+            .integrations
+            .indexer_configs
+            .any_enabled()
+            .await
+            .unwrap_or(true)
+    }
+
     pub async fn get_wanted_item(
         &self,
         actor: &User,
         id: &str,
+        explanation: crate::ExplanationRead,
     ) -> AppResult<Option<AcquisitionScopeState>> {
         let Some(item) = self
             .services
             .workflow
             .acquisition_scope_states
-            .get_acquisition_scope_state_by_id(id)
+            .get_acquisition_scope_state_by_id_reading(id, explanation)
             .await?
         else {
             return Ok(None);
@@ -48,7 +60,7 @@ impl AppUseCase {
                 .get_by_id(&item.title_id)
                 .await?
                 .map(|title| title.library_id)
-                .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {}", item.title_id)))?,
+                .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::TitleNotFound, format!("title {}", item.title_id)))?,
         };
         self.require_privileged_library_access(actor, &library_id)
             .await?;
@@ -734,6 +746,7 @@ impl AppUseCase {
             limit,
             offset,
             skip_total,
+            explanation,
         } = query;
         let title_search = title_search.and_then(|value| {
             let trimmed = value.trim();
@@ -757,6 +770,7 @@ impl AppUseCase {
                 limit,
                 offset,
                 skip_total,
+                explanation,
             })
             .await?;
         if skip_total {
@@ -789,14 +803,14 @@ impl AppUseCase {
         let item = self
             .resolve_or_create_wanted_state_row(wanted_item_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::acquisition::WANTED_ITEM_NOT_FOUND, "wanted item not found".to_string()))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::AcquisitionReason::WantedItemNotFound, "wanted item not found".to_string()))?;
         let title = self
             .services
             .catalog
             .titles
             .get_by_id(&item.title_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {}", item.title_id)))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::TitleNotFound, format!("title {}", item.title_id)))?;
         self.require_library_permission(
             actor,
             &title.library_id,
@@ -824,14 +838,14 @@ impl AppUseCase {
         let item = self
             .resolve_or_create_wanted_state_row(wanted_item_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::acquisition::WANTED_ITEM_NOT_FOUND, "wanted item not found".to_string()))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::AcquisitionReason::WantedItemNotFound, "wanted item not found".to_string()))?;
         let title = self
             .services
             .catalog
             .titles
             .get_by_id(&item.title_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {}", item.title_id)))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::TitleNotFound, format!("title {}", item.title_id)))?;
         self.require_library_permission(
             actor,
             &title.library_id,

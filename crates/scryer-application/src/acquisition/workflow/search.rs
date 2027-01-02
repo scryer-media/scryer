@@ -256,7 +256,12 @@ impl AppUseCase {
             .titles
             .get_by_id(title_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {title_id}")))?;
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    crate::CatalogReason::TitleNotFound,
+                    format!("title {title_id}"),
+                )
+            })?;
         self.require_library_permission(
             actor,
             &title.library_id,
@@ -310,7 +315,7 @@ impl AppUseCase {
     /// Re-open every fileless monitored episode scope of `title` (optionally
     /// restricted to one season) for acquisition: the derived target set already
     /// contains them; the re-open prunes all coverage so even converged scopes
-    /// are searched again on the next cycle (§D5 — a trigger overrides
+    /// are searched again on the next cycle (a trigger overrides
     /// convergence). Scopes with an in-flight grab are skipped.
     async fn reopen_series_scopes_for_search(
         &self,
@@ -328,7 +333,7 @@ impl AppUseCase {
             .services
             .library
             .media_files
-            .list_media_files_for_title(&title.id)
+            .list_media_file_summaries_for_title(&title.id)
             .await
             .unwrap_or_default()
             .into_iter()
@@ -353,7 +358,10 @@ impl AppUseCase {
                 .await?;
 
             for episode in &episodes {
-                if !episode.monitored || episodes_with_files.contains(&episode.id) {
+                if !episode.monitored
+                    || !episode.episode_type.is_known()
+                    || episodes_with_files.contains(&episode.id)
+                {
                     continue;
                 }
                 if let Some(season) = season_number

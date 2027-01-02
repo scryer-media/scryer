@@ -391,7 +391,7 @@ impl LifecycleClaimRepository for LifecycleClaimStore {
     ) -> AppResult<()> {
         if expires_at <= now {
             return Err(AppError::validation_refused(
-                crate::error_reasons::MEDIA_CLAIM_EXTENSION_NOT_FUTURE,
+                crate::error_reasons::LifecycleClaimReason::ExtensionNotFuture,
                 "claim extension must be in the future",
             ));
         }
@@ -420,7 +420,7 @@ impl LifecycleClaimRepository for LifecycleClaimStore {
         .await?;
         if updated == 0 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::MEDIA_CLAIM_EXTENSION_NOT_LONGER,
+                crate::error_reasons::LifecycleClaimReason::ExtensionNotLonger,
                 "claim extension must lengthen a live finite lease".to_string(),
             ));
         }
@@ -452,7 +452,7 @@ impl LifecycleClaimRepository for LifecycleClaimStore {
         .await?;
         if updated == 0 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::MEDIA_LIFECYCLE_CLAIM_NOT_LIVE,
+                crate::error_reasons::LifecycleClaimReason::NotLive,
                 "lifecycle claim is no longer live".to_string(),
             ));
         }

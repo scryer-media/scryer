@@ -1,0 +1,80 @@
+/* ── A found title: the whole screen, with or without artwork ── */
+.tva-add-pick {
+  position: relative;
+  gap: 72px;
+  margin-top: 76px;
+}
+
+.tva-add-pick .tva-find-art {
+  width: 520px;
+  height: 780px;
+}
+
+.tva-add-pick .tva-find-text {
+  flex-grow: 1;
+  padding-top: 24px;
+}
+
+.tva-add-pick .tva-overview {
+  max-width: 980px;
+  margin-top: 26px;
+  font-size: 30px;
+  -webkit-line-clamp: 7;
+}
+
+.tva-add-genres {
+  margin: 18px 0 0;
+  font-size: 25px;
+  color: var(--tvs-mute);
+}
+
+.tva-add-pick .tva-actions {
+  margin-top: 44px;
+}
+
+/* ── Its options: the list on the left, Add always on the right ── */
+.tva-add-split {
+  display: flex;
+  gap: 56px;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.tva-add-options {
+  flex-grow: 1;
+  min-width: 0;
+}
+
+/* Going back up shows the facts above the first choice as well. */
+.tva-stage .tva-add-options .tva-opt {
+  scroll-margin-top: 150px;
+}
+
+.tva-add-aside {
+  width: 480px;
+  flex-shrink: 0;
+  margin-top: 34px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 28px;
+}
+
+.tva-add-aside .tva-find-art {
+  align-self: center;
+  width: 360px;
+  height: 540px;
+}
+
+.tva-stage .tva-add-aside .tvs-btn {
+  justify-content: center;
+  height: auto;
+  min-height: 76px;
+  padding-top: 16px;
+  padding-bottom: 16px;
+  white-space: normal;
+}
+
+.tva-stage .tva-opt-fact {
+  background: transparent;
+}

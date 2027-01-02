@@ -1037,19 +1037,10 @@ async fn correcting_a_series_match_rebuilds_episode_associations_from_the_new_fo
     assert_eq!(after.name, title.name);
     assert_eq!(after.facet, MediaFacet::Series);
     assert_eq!(after.monitored, title.monitored);
-    // Every tag the user set survives. The series scan additionally records the
-    // folder layout it observed as a `scryer:`-namespaced structured tag when
-    // that layout disagrees with the resolved season-folder setting
-    // (`merge_title_scan_option_tags`). That is derived state written by every
-    // series scan — not an edit to the title's tags — so it is filtered out
-    // here rather than asserted away.
-    let user_tags = |tags: &[String]| {
-        tags.iter()
-            .filter(|tag| !tag.starts_with("scryer:"))
-            .cloned()
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(user_tags(&after.tags), user_tags(&title.tags));
+    // Every label the user set survives. The series scan may also record the
+    // folder layout it observed as the title's season-folder choice; that is
+    // a setting, not a label.
+    assert_eq!(after.tags, title.tags);
     assert!(
         after.tags.iter().any(|tag| tag == "favourites"),
         "the user's tag should survive the correction, got {:?}",
@@ -1619,7 +1610,7 @@ async fn taking_over_a_folder_surfaces_the_displaced_title_for_repair() {
     assert_eq!(repair.title_id, displaced.id);
     assert_eq!(
         repair.repair_reason_code,
-        crate::library_scan_unmatched::LIBRARY_SCAN_FOLDER_OWNERSHIP_CHANGED_BY_USER
+        crate::LibraryScanReason::FolderOwnershipChangedByUser.into()
     );
 
     let unmatched = fixture.unmatched_items.items().await;
@@ -1629,7 +1620,7 @@ async fn taking_over_a_folder_surfaces_the_displaced_title_for_repair() {
         .expect("displaced title surfaces in unmatched discovery");
     assert_eq!(
         item.reason_code,
-        crate::library_scan_unmatched::LIBRARY_SCAN_FOLDER_OWNERSHIP_CHANGED_BY_USER
+        crate::LibraryScanReason::FolderOwnershipChangedByUser.into()
     );
     assert_eq!(item.item_path, owned_folder.to_string_lossy());
     assert_eq!(snapshot_tree(fixture.root.path()), before);
@@ -1726,7 +1717,12 @@ impl StaleRecordedTitle {
             .await
     }
 
-    async fn assert_refused_and_unchanged(&self, folder: &Path, reason: &str) {
+    async fn assert_refused_and_unchanged(
+        &self,
+        folder: &Path,
+        reason: impl crate::reason_codes::IntoReasonCode,
+    ) {
+        let reason = crate::reason_codes::IntoReasonCode::into_reason_code(reason);
         let before = snapshot_tree(self.fixture.root.path());
         let error = self
             .assign(folder)
@@ -1765,7 +1761,10 @@ async fn a_title_recorded_outside_its_library_with_no_files_can_take_an_empty_fo
     .expect_err("imports refuse the stale record");
     assert_eq!(
         refused.validation_reason(),
-        Some(crate::error_reasons::folder_ownership::PATH_OUTSIDE_LIBRARY_ROOT)
+        Some(
+            crate::error_reasons::folder_ownership::FolderOwnershipReason::PathOutsideLibraryRoot
+                .code()
+        )
     );
     let before = snapshot_tree(fixture.root.path());
 
@@ -1839,7 +1838,7 @@ async fn a_title_with_tracked_files_cannot_take_an_empty_folder() {
     seeded
         .assert_refused_and_unchanged(
             &seeded.empty_folder,
-            crate::error_reasons::library::SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT,
+            crate::LibraryReason::SelectedFolderOrganizingFolderMixedTitleLayout,
         )
         .await;
 }
@@ -1864,8 +1863,10 @@ async fn a_title_recorded_inside_its_library_cannot_take_an_empty_folder() {
         .await
         .expect_err("an empty folder is refused");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::library::SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT)
+        error
+            .validation_reason()
+            .and_then(crate::LibraryReason::parse),
+        Some(crate::LibraryReason::SelectedFolderOrganizingFolderMixedTitleLayout)
     );
     assert_eq!(
         fixture.folder_path_of(&title.id).await.as_deref(),
@@ -1881,7 +1882,7 @@ async fn a_title_recorded_outside_its_library_cannot_take_a_folder_outside_it() 
     seeded
         .assert_refused_and_unchanged(
             elsewhere.path(),
-            crate::error_reasons::location::FOLDER_NOT_INSIDE_ROOT_LIBRARY,
+            crate::LocationReason::FolderNotInsideRootLibrary,
         )
         .await;
 }
@@ -1897,7 +1898,7 @@ async fn an_empty_folder_another_title_owns_is_never_taken() {
     seeded
         .assert_refused_and_unchanged(
             &owned,
-            crate::error_reasons::library::SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT,
+            crate::LibraryReason::SelectedFolderOrganizingFolderMixedTitleLayout,
         )
         .await;
     for resolution in [FolderMatchResolution::TakeOver, FolderMatchResolution::Swap] {
@@ -1912,10 +1913,10 @@ async fn an_empty_folder_another_title_owns_is_never_taken() {
             .await
             .expect_err("the owned folder is not taken");
         assert_eq!(
-            error.validation_reason(),
-            Some(
-                crate::error_reasons::library::SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT
-            )
+            error
+                .validation_reason()
+                .and_then(crate::LibraryReason::parse),
+            Some(crate::LibraryReason::SelectedFolderOrganizingFolderMixedTitleLayout)
         );
     }
     assert_eq!(
@@ -1938,7 +1939,7 @@ async fn an_empty_folder_inside_or_around_another_titles_folder_is_never_taken()
     seeded
         .assert_refused_and_unchanged(
             &nested,
-            crate::error_reasons::library::SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT,
+            crate::LibraryReason::SelectedFolderOrganizingFolderMixedTitleLayout,
         )
         .await;
 
@@ -1950,7 +1951,7 @@ async fn an_empty_folder_inside_or_around_another_titles_folder_is_never_taken()
     seeded
         .assert_refused_and_unchanged(
             &around,
-            crate::error_reasons::library::SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT,
+            crate::LibraryReason::SelectedFolderOrganizingFolderMixedTitleLayout,
         )
         .await;
     assert_eq!(
@@ -1970,7 +1971,7 @@ async fn a_folder_holding_only_a_stray_file_is_not_taken_as_empty() {
     seeded
         .assert_refused_and_unchanged(
             &seeded.empty_folder,
-            crate::error_reasons::library::SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT,
+            crate::LibraryReason::SelectedFolderOrganizingFolderMixedTitleLayout,
         )
         .await;
 }
@@ -1985,7 +1986,7 @@ async fn a_folder_with_media_two_levels_down_is_not_taken_as_empty() {
     seeded
         .assert_refused_and_unchanged(
             &selection,
-            crate::error_reasons::library::SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT,
+            crate::LibraryReason::SelectedFolderOrganizingFolderMixedTitleLayout,
         )
         .await;
 }
@@ -2299,8 +2300,9 @@ async fn a_takeover_that_fails_while_rescanning_restores_both_titles_and_queues_
     // Nothing was displaced, so nothing should be asking the user to repair it.
     let unmatched = fixture.unmatched_items.items().await;
     assert!(
-        unmatched.iter().all(|item| item.reason_code
-            != crate::library_scan_unmatched::LIBRARY_SCAN_FOLDER_OWNERSHIP_CHANGED_BY_USER),
+        unmatched.iter().all(|item| !item
+            .reason_code
+            .is(crate::LibraryScanReason::FolderOwnershipChangedByUser)),
         "a failed takeover should queue no repair item, got {unmatched:?}"
     );
 }
@@ -2937,7 +2939,10 @@ async fn a_title_rescan_refuses_a_configured_folder_another_title_owns() {
 
     assert_eq!(
         error.validation_reason(),
-        Some(crate::error_reasons::folder_ownership::FOLDER_ALREADY_OWNED_TITLE)
+        Some(
+            crate::error_reasons::folder_ownership::FolderOwnershipReason::FolderAlreadyOwnedTitle
+                .code()
+        )
     );
     seeded.assert_owner_untouched().await;
 }

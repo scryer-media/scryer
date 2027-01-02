@@ -256,7 +256,7 @@ pub(crate) fn discovery_rail_label_signal_matches(
             .is_some_and(|entry| normalize_discovery_affinity_key(entry.signal_slug) == signal)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 mod tests {
     use super::*;
     use std::collections::{BTreeMap, BTreeSet};

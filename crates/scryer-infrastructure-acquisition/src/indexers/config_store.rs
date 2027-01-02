@@ -13,7 +13,8 @@ use crate::config_store::{
     current_encryption_key, decrypt_optional_value, maybe_encrypt_optional, maybe_encrypt_value,
 };
 use crate::encryption::EncryptionKey;
-use crate::indexers::stats::IndexerMonthlyLimits;
+use crate::indexers::db::UsageLimits;
+use crate::indexers::stats::{IndexerLimitValues, IndexerMonthlyLimits};
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore};
 
 const INDEXER_COLUMNS: &str =
@@ -24,7 +25,7 @@ const INDEXER_COLUMNS: &str =
     managed_metadata_json,
     caps_snapshot_json, last_health_status, last_error_message, last_error_code, last_error_at, config_json,
     created_at, updated_at, max_queries_per_minute, max_requests_per_month,
-    max_grabs_per_month";
+    max_grabs_per_month, max_requests_per_day, max_grabs_per_day";
 
 const INDEXER_INSERT_SQL: &str = "INSERT INTO indexers (
     id, name, provider_type, base_url, api_key_encrypted, rate_limit_seconds,
@@ -33,11 +34,11 @@ const INDEXER_INSERT_SQL: &str = "INSERT INTO indexers (
     managed_parent_config_id, managed_child_key,
     managed_metadata_json, caps_snapshot_json, last_health_status, last_error_message, last_error_code,
     last_error_at, config_json, created_at, updated_at, max_queries_per_minute,
-    max_requests_per_month, max_grabs_per_month
+    max_requests_per_month, max_grabs_per_month, max_requests_per_day, max_grabs_per_day
 ) VALUES (
     {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
     {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
-    {}, {}
+    {}, {}, {}, {}
 )";
 
 #[derive(Clone)]
@@ -59,7 +60,7 @@ impl IndexerConfigStore {
         }
     }
 
-    /// The in-memory copy of every indexer's monthly limits. This store keeps
+    /// The in-memory copy of every indexer's monthly and daily limits. This store keeps
     /// it current on create, update and delete; the stats tracker reads it so
     /// admission needs no per-request configuration read.
     pub fn monthly_limits(&self) -> IndexerMonthlyLimits {
@@ -69,8 +70,16 @@ impl IndexerConfigStore {
     fn remember_monthly_limits(&self, config: &IndexerConfig) {
         self.monthly_limits.set(
             &config.id,
-            config.max_requests_per_month,
-            config.max_grabs_per_month,
+            IndexerLimitValues {
+                requests: UsageLimits {
+                    monthly: config.max_requests_per_month,
+                    daily: config.max_requests_per_day,
+                },
+                grabs: UsageLimits {
+                    monthly: config.max_grabs_per_month,
+                    daily: config.max_grabs_per_day,
+                },
+            },
         );
     }
 
@@ -93,8 +102,11 @@ impl IndexerConfigStore {
             let mut object = config
                 .config_json
                 .as_deref()
-                .and_then(|raw| serde_json::from_str::<JsonValue>(raw).ok())
-                .and_then(|value| value.as_object().cloned())
+                // A generic map on purpose: the migration keeps every key it
+                // does not own. Unreadable or non-object configs start empty.
+                .and_then(|raw| {
+                    scryer_codec::json::from_str::<serde_json::Map<String, JsonValue>>(raw).ok()
+                })
                 .unwrap_or_default();
 
             let connection_key = legacy_indexer_connection_key(&config.provider_type);
@@ -130,7 +142,9 @@ impl IndexerConfigStore {
             }
 
             let stored_config_json = if changed {
-                let normalized = JsonValue::Object(object).to_string();
+                let normalized = scryer_codec::json::to_string(&object).map_err(|error| {
+                    AppError::Repository(format!("encode migrated indexer config: {error}"))
+                })?;
                 maybe_encrypt_optional(encryption_key.as_ref(), Some(&normalized))?
             } else {
                 None
@@ -229,6 +243,14 @@ impl IndexerConfigStore {
             assignments.push("max_grabs_per_month = {}".to_string());
             args.push(SqlArg::OptI64(max_grabs_per_month));
         }
+        if let Some(max_requests_per_day) = update.max_requests_per_day {
+            assignments.push("max_requests_per_day = {}".to_string());
+            args.push(SqlArg::OptI64(max_requests_per_day));
+        }
+        if let Some(max_grabs_per_day) = update.max_grabs_per_day {
+            assignments.push("max_grabs_per_day = {}".to_string());
+            args.push(SqlArg::OptI64(max_grabs_per_day));
+        }
         if let Some(is_enabled) = update.is_enabled {
             assignments.push("is_enabled = {}".to_string());
             args.push(SqlArg::Bool(is_enabled));
@@ -279,7 +301,7 @@ impl IndexerConfigStore {
 
         if assignments.len() == 1 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_INDEXER_UPDATE_EMPTY,
+                crate::error_reasons::IndexerReason::UpdateEmpty,
                 "at least one indexer config field must be provided",
             ));
         }
@@ -305,12 +327,12 @@ impl IndexerConfigStore {
                     if rows == 0 {
                         return Err(if expected_updated_at.is_some() {
                             AppError::validation_refused(
-                                crate::error_reasons::ACQUISITION_INDEXER_SETTINGS_STALE,
+                                crate::error_reasons::IndexerReason::SettingsStale,
                                 "Indexer settings changed during validation; reload and try again",
                             )
                         } else {
                             AppError::not_found_reason(
-                                crate::error_reasons::ACQUISITION_INDEXER_CONFIG_NOT_FOUND,
+                                crate::error_reasons::IndexerReason::ConfigNotFound,
                                 format!("indexer config {id}"),
                             )
                         });
@@ -324,7 +346,7 @@ impl IndexerConfigStore {
                     .await?
                     .ok_or_else(|| {
                         AppError::not_found_reason(
-                            crate::error_reasons::ACQUISITION_INDEXER_CONFIG_NOT_FOUND,
+                            crate::error_reasons::IndexerReason::ConfigNotFound,
                             format!("indexer config {id}"),
                         )
                     })
@@ -346,6 +368,16 @@ impl IndexerConfigRepository for IndexerConfigStore {
         )
         .await?
         .is_some())
+    }
+
+    async fn any_enabled(&self) -> AppResult<bool> {
+        SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT EXISTS(SELECT 1 FROM indexers WHERE is_enabled = {}) AS present",
+            &[SqlArg::Bool(true)],
+        )
+        .await?
+        .map_or(Ok(false), |row| row.bool("present"))
     }
 
     async fn list(&self, provider_type: Option<String>) -> AppResult<Vec<IndexerConfig>> {
@@ -666,7 +698,7 @@ impl IndexerConfigRepository for IndexerConfigStore {
                 .await?;
                 if rows == 0 {
                     return Err(AppError::not_found_reason(
-                        crate::error_reasons::ACQUISITION_INDEXER_CONFIG_NOT_FOUND,
+                        crate::error_reasons::IndexerReason::ConfigNotFound,
                         format!("indexer config {id}"),
                     ));
                 }
@@ -721,6 +753,8 @@ fn indexer_insert_args(
         SqlArg::OptI64(config.max_queries_per_minute),
         SqlArg::OptI64(config.max_requests_per_month),
         SqlArg::OptI64(config.max_grabs_per_month),
+        SqlArg::OptI64(config.max_requests_per_day),
+        SqlArg::OptI64(config.max_grabs_per_day),
     ])
 }
 
@@ -769,6 +803,8 @@ fn row_to_indexer_config(
         max_queries_per_minute: row.opt_i64("max_queries_per_minute")?,
         max_requests_per_month: row.opt_i64("max_requests_per_month")?,
         max_grabs_per_month: row.opt_i64("max_grabs_per_month")?,
+        max_requests_per_day: row.opt_i64("max_requests_per_day")?,
+        max_grabs_per_day: row.opt_i64("max_grabs_per_day")?,
         disabled_until: row.opt_timestamp("disabled_until")?,
         is_enabled: row.bool("is_enabled")?,
         enable_interactive_search: row.bool("enable_interactive_search")?,
@@ -849,7 +885,9 @@ mod tests {
                 updated_at TEXT NOT NULL,
                 max_queries_per_minute INTEGER,
                 max_requests_per_month INTEGER,
-                max_grabs_per_month INTEGER
+                max_grabs_per_month INTEGER,
+                max_requests_per_day INTEGER,
+                max_grabs_per_day INTEGER
             )",
         )
         .execute(pool)
@@ -1232,6 +1270,42 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn any_enabled_answers_without_reading_a_config() {
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .expect("in-memory sqlite should open");
+        create_test_indexers_table(&pool).await;
+        let store = IndexerConfigStore::new(
+            StoreDatastore::Sqlite {
+                pool: pool.clone(),
+                writer_gate: Arc::new(tokio::sync::Mutex::new(())),
+            },
+            Arc::new(RwLock::new(None)),
+        );
+        assert!(!store.any_enabled().await.expect("no indexers"));
+
+        // The creation time cannot be decoded, so reading either config fails.
+        sqlx::query(
+            "INSERT INTO indexers (id, name, provider_type, is_enabled, created_at, updated_at)
+             VALUES ('first', 'First', 'newznab', 0, 'unreadable', 'unreadable'),
+                    ('second', 'Second', 'newznab', 0, 'unreadable', 'unreadable')",
+        )
+        .execute(&pool)
+        .await
+        .expect("indexers should be inserted");
+        assert!(store.list(None).await.is_err());
+        assert!(!store.any_enabled().await.expect("all disabled"));
+
+        sqlx::query("UPDATE indexers SET is_enabled = 1 WHERE id = 'second'")
+            .execute(&pool)
+            .await
+            .expect("indexer should be enabled");
+        assert!(store.any_enabled().await.expect("one enabled"));
+    }
+
+    #[tokio::test]
     async fn query_and_monthly_limits_round_trip_through_create_and_update() {
         let pool = SqlitePoolOptions::new()
             .max_connections(1)
@@ -1257,6 +1331,8 @@ mod tests {
         config.max_queries_per_minute = Some(12);
         config.max_requests_per_month = Some(120);
         config.max_grabs_per_month = Some(30);
+        config.max_requests_per_day = Some(9);
+        config.max_grabs_per_day = Some(2);
         store.create(config).await.expect("create should succeed");
         let created = store
             .get_by_id("budgeted")
@@ -1266,6 +1342,8 @@ mod tests {
         assert_eq!(created.max_queries_per_minute, Some(12));
         assert_eq!(created.max_requests_per_month, Some(120));
         assert_eq!(created.max_grabs_per_month, Some(30));
+        assert_eq!(created.max_requests_per_day, Some(9));
+        assert_eq!(created.max_grabs_per_day, Some(2));
 
         let preserved = store
             .update(IndexerConfigUpdate {
@@ -1278,6 +1356,8 @@ mod tests {
         assert_eq!(preserved.max_queries_per_minute, Some(12));
         assert_eq!(preserved.max_requests_per_month, Some(120));
         assert_eq!(preserved.max_grabs_per_month, Some(30));
+        assert_eq!(preserved.max_requests_per_day, Some(9));
+        assert_eq!(preserved.max_grabs_per_day, Some(2));
 
         let replaced = store
             .update(IndexerConfigUpdate {
@@ -1285,6 +1365,8 @@ mod tests {
                 max_queries_per_minute: Some(Some(30)),
                 max_requests_per_month: Some(Some(240)),
                 max_grabs_per_month: Some(Some(60)),
+                max_requests_per_day: Some(Some(18)),
+                max_grabs_per_day: Some(Some(4)),
                 ..Default::default()
             })
             .await
@@ -1308,6 +1390,8 @@ mod tests {
             .expect("config should exist");
         assert_eq!(persisted.max_requests_per_month, Some(240));
         assert_eq!(persisted.max_grabs_per_month, Some(60));
+        assert_eq!(persisted.max_requests_per_day, Some(18));
+        assert_eq!(persisted.max_grabs_per_day, Some(4));
 
         let cleared = store
             .update(IndexerConfigUpdate {
@@ -1315,6 +1399,8 @@ mod tests {
                 max_queries_per_minute: Some(None),
                 max_requests_per_month: Some(None),
                 max_grabs_per_month: Some(None),
+                max_requests_per_day: Some(None),
+                max_grabs_per_day: Some(None),
                 ..Default::default()
             })
             .await
@@ -1322,12 +1408,13 @@ mod tests {
         assert_eq!(cleared.max_queries_per_minute, None);
         assert_eq!(cleared.max_requests_per_month, None);
         assert_eq!(cleared.max_grabs_per_month, None);
+        assert_eq!(cleared.max_requests_per_day, None);
+        assert_eq!(cleared.max_grabs_per_day, None);
     }
     #[tokio::test]
     async fn monthly_admission_follows_limit_changes_and_deletion_made_through_the_store() {
         use crate::indexers::stats::InMemoryIndexerStatsTracker;
         use scryer_application::IndexerStatsTracker;
-        use scryer_application::error_reasons::indexer_monthly_quota as reason;
 
         let pool = SqlitePoolOptions::new()
             .max_connections(1)
@@ -1341,6 +1428,9 @@ mod tests {
                 month_start TEXT NOT NULL,
                 request_count INTEGER NOT NULL DEFAULT 0,
                 grab_count INTEGER NOT NULL DEFAULT 0,
+                day_start TEXT,
+                day_request_count INTEGER NOT NULL DEFAULT 0,
+                day_grab_count INTEGER NOT NULL DEFAULT 0,
                 updated_at TEXT NOT NULL DEFAULT (datetime('now'))
             )",
         )
@@ -1366,7 +1456,12 @@ mod tests {
             .await
             .expect("usage should be readable")
         };
-        let request_reason = |result: AppResult<()>| result.err().and_then(|e| e.reason());
+        let request_reason = |result: AppResult<()>| {
+            result.err().map(|error| {
+                scryer_application::IndexerUsageLimitReason::of(&error)
+                    .expect("a refusal by a usage limit")
+            })
+        };
 
         let mut config: IndexerConfig = serde_json::from_value(serde_json::json!({
             "id": "budgeted", "name": "Synthetic indexer", "provider_type": "newznab",
@@ -1385,13 +1480,13 @@ mod tests {
         );
         assert_eq!(
             request_reason(tracker.admit_monthly_request("budgeted", at).await),
-            Some(reason::REQUEST_LIMIT_REACHED)
+            Some(scryer_application::IndexerMonthlyQuotaReason::RequestLimitReached.into())
         );
         // A grab is refused while the request limit is reached, because its
         // fetch would be refused. Nothing is counted for it.
         assert_eq!(
             request_reason(tracker.admit_monthly_grab("budgeted", at).await),
-            Some(reason::REQUEST_LIMIT_REACHED)
+            Some(scryer_application::IndexerMonthlyQuotaReason::RequestLimitReached.into())
         );
         assert_eq!(usage().await, Some((1, 0)));
 
@@ -1410,7 +1505,7 @@ mod tests {
         );
         assert_eq!(
             request_reason(tracker.admit_monthly_request("budgeted", at).await),
-            Some(reason::REQUEST_LIMIT_REACHED)
+            Some(scryer_application::IndexerMonthlyQuotaReason::RequestLimitReached.into())
         );
 
         // An update that leaves the limit alone leaves the refusal in place.
@@ -1424,7 +1519,7 @@ mod tests {
             .expect("unrelated update should succeed");
         assert_eq!(
             request_reason(tracker.admit_monthly_request("budgeted", at).await),
-            Some(reason::REQUEST_LIMIT_REACHED)
+            Some(scryer_application::IndexerMonthlyQuotaReason::RequestLimitReached.into())
         );
 
         // Clearing the limit admits everything and stops counting.
@@ -1493,7 +1588,11 @@ mod tests {
                 .set_last_error_if_unchanged(
                     &initial,
                     Some("caps failed".into()),
-                    Some("INDEXER_CAPS_REFRESH_FAILED".into())
+                    Some(
+                        scryer_application::IndexerCapsReason::RefreshFailed
+                            .code()
+                            .into()
+                    )
                 )
                 .await
                 .unwrap()
@@ -1501,7 +1600,7 @@ mod tests {
         let caps_failed = store.get_by_id(&initial.id).await.unwrap().unwrap();
         assert_eq!(
             caps_failed.last_error_code.as_deref(),
-            Some("INDEXER_CAPS_REFRESH_FAILED")
+            Some(scryer_application::IndexerCapsReason::RefreshFailed.code())
         );
         assert!(
             store

@@ -93,12 +93,12 @@ async fn fetch_plugin_bytes_with_redirect_policy(
             .map_err(|error| map_plugin_outbound_error(label, error))?;
         if response.status().is_redirection() {
             if redirect_policy == PluginRedirectPolicy::Reject {
-                return Err(AppError::validation_refused(crate::error_reasons::plugins::ARTIFACT_REDIRECTS_NOT_ALLOWED, format!(
+                return Err(AppError::validation_refused(crate::PluginReason::ArtifactRedirectsNotAllowed, format!(
                     "plugin artifact redirects are not allowed for {label}"
                 )));
             }
             if redirects_followed >= PLUGIN_HTTP_MAX_VALIDATED_REDIRECTS {
-                return Err(AppError::validation_refused(crate::error_reasons::plugins::ARTIFACT_REDIRECT_LIMIT_EXCEEDED, format!(
+                return Err(AppError::validation_refused(crate::PluginReason::ArtifactRedirectLimitExceeded, format!(
                     "plugin artifact redirect limit exceeded for {label}"
                 )));
             }
@@ -106,7 +106,7 @@ async fn fetch_plugin_bytes_with_redirect_policy(
                 .headers()
                 .get(reqwest::header::LOCATION)
                 .ok_or_else(|| {
-                    AppError::validation_refused(crate::error_reasons::plugins::ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER, format!(
+                    AppError::validation_refused(crate::PluginReason::ArtifactRedirectDidNotIncludeLocationHeader, format!(
                         "plugin artifact redirect for {label} did not include a Location header"
                     ))
                 })?;
@@ -159,7 +159,7 @@ async fn read_plugin_body_bounded(
         .map_err(|error| match error {
             scryer_outbound_http::BoundedBodyError::TooLarge { .. } => {
                 AppError::validation_refused(
-                    crate::error_reasons::plugins::PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES,
+                    crate::PluginReason::PayloadExceedsMaximumSizeBytes,
                     format!("{label} payload exceeds maximum size of {max_bytes} bytes"),
                 )
             }
@@ -175,12 +175,12 @@ fn plugin_redirect_location_url(
     label: &str,
 ) -> AppResult<reqwest::Url> {
     let location = location.to_str().map_err(|error| {
-        AppError::validation_refused(crate::error_reasons::plugins::ARTIFACT_REDIRECT_INCLUDED_INVALID_LOCATION_HEADER, format!(
+        AppError::validation_refused(crate::PluginReason::ArtifactRedirectIncludedInvalidLocationHeader, format!(
             "plugin artifact redirect for {label} included an invalid Location header: {error}"
         ))
     })?;
     current_url.join(location).map_err(|error| {
-        AppError::validation_refused(crate::error_reasons::plugins::ARTIFACT_REDIRECT_INCLUDED_INVALID_LOCATION_URL, format!(
+        AppError::validation_refused(crate::PluginReason::ArtifactRedirectIncludedInvalidLocationUrl, format!(
             "plugin artifact redirect for {label} included an invalid Location URL: {error}"
         ))
     })
@@ -188,15 +188,14 @@ fn plugin_redirect_location_url(
 
 fn map_artifact_destination_error(error: scryer_outbound_http::OutboundDestinationError) -> AppError {
     use scryer_outbound_http::OutboundDestinationError as Error;
-    use crate::error_reasons::plugins as reason;
-    let code = match &error {
-        Error::InvalidUrl { .. } | Error::UnsupportedScheme { .. } | Error::MissingHost { .. } | Error::EmbeddedCredentials { .. } => reason::URL_INVALID,
-        Error::ForbiddenAddress { .. } | Error::BlockedLinkLocalOrMetadata { .. } => reason::ARTIFACT_DESTINATION_FORBIDDEN,
-        Error::ResolveFailed { .. } | Error::NoResolvedAddresses { .. } => reason::ARTIFACT_HOST_UNAVAILABLE,
-        Error::TrustBundle { .. } => reason::ARTIFACT_UNTRUSTED,
+    let reason = match &error {
+        Error::InvalidUrl { .. } | Error::UnsupportedScheme { .. } | Error::MissingHost { .. } | Error::EmbeddedCredentials { .. } => crate::PluginReason::UrlInvalid,
+        Error::ForbiddenAddress { .. } | Error::BlockedLinkLocalOrMetadata { .. } => crate::PluginReason::ArtifactDestinationForbidden,
+        Error::ResolveFailed { .. } | Error::NoResolvedAddresses { .. } => crate::PluginReason::ArtifactHostUnavailable,
+        Error::TrustBundle { .. } => crate::PluginReason::ArtifactUntrusted,
         // A reqwest builder failure is an internal transport invariant. Keep its
         // diagnostic without inventing a client-actionable cause.
         Error::ClientBuild { .. } => return AppError::Validation(error.to_string()),
     };
-    AppError::validation_refused(code, error.to_string())
+    AppError::validation_refused(reason, error.to_string())
 }

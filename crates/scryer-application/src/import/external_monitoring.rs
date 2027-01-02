@@ -99,14 +99,27 @@ impl AppUseCase {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
             .await?;
 
-        self.services
-            .workflow
-            .external_import_monitor_snapshots
-            .delete_external_import_monitor_snapshot_chunks_for_session_prefix(
+        let snapshots = &self.services.workflow.external_import_monitor_snapshots;
+        snapshots
+            .delete_external_import_monitor_snapshot_chunks(
                 crate::EXTERNAL_IMPORT_MONITOR_APPLY_SESSION_ID,
-                facet,
+                facet.clone(),
             )
-            .await
+            .await?;
+        // What an earlier import kept for a series without episodes stays: the
+        // series is already that import's, and a new one does not redo it.
+        for prefix in [
+            crate::EXTERNAL_IMPORT_MONITOR_APPLY_SESSION_PREFIX,
+            crate::types::EXTERNAL_IMPORT_MONITOR_CONSUMED_SESSION_PREFIX,
+        ] {
+            snapshots
+                .delete_external_import_monitor_snapshot_chunks_for_session_prefix(
+                    prefix,
+                    facet.clone(),
+                )
+                .await?;
+        }
+        Ok(())
     }
 
     pub async fn clear_external_import_monitor_snapshot_chunks_for_session(
@@ -158,9 +171,11 @@ impl AppUseCase {
         if crate::is_external_import_monitor_apply_session_id(session_id) {
             return Ok(());
         }
-        for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
+        for definition in crate::facet_definitions() {
             self.clear_external_import_monitor_snapshot_chunks_for_session(
-                actor, session_id, facet,
+                actor,
+                session_id,
+                definition.facet.clone(),
             )
             .await?;
         }
@@ -184,13 +199,13 @@ impl AppUseCase {
             return Ok(());
         }
 
-        self.services
-            .workflow
-            .external_import_monitor_snapshots
+        let snapshots = &self.services.workflow.external_import_monitor_snapshots;
+        snapshots
             .delete_external_import_monitor_snapshot_chunks_except_session_prefix(
                 crate::EXTERNAL_IMPORT_MONITOR_APPLY_SESSION_ID,
             )
             .await?;
+        self.delete_kept_series_monitoring_without_title().await?;
         *cleanup_done = true;
         Ok(())
     }
@@ -271,7 +286,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::external_import::SESSION_GONE,
+                    crate::ExternalImportReason::SessionGone,
                     format!("no warmup session '{session_id}'"),
                 )
             })
@@ -292,7 +307,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::external_import::SESSION_GONE,
+                    crate::ExternalImportReason::SessionGone,
                     format!("no warmup session '{session_id}'"),
                 )
             })
@@ -345,7 +360,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::external_import::SESSION_GONE,
+                    crate::ExternalImportReason::SessionGone,
                     format!("no warmup session '{session_id}'"),
                 )
             })
@@ -366,7 +381,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::external_import::SESSION_GONE,
+                    crate::ExternalImportReason::SessionGone,
                     format!("no warmup session '{session_id}'"),
                 )
             })
@@ -441,7 +456,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::import::ARR_SOURCE_WARMUP_RESULT_NOT_FOUND,
+                    crate::ImportReason::ArrSourceWarmupResultNotFound,
                     format!("no arr source warmup result '{session_id}'"),
                 )
             })
@@ -462,7 +477,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::import::PROWLARR_WARMUP_RESULT_NOT_FOUND,
+                    crate::ImportReason::ProwlarrWarmupResultNotFound,
                     format!("no prowlarr warmup result '{session_id}'"),
                 )
             })
@@ -488,6 +503,22 @@ impl AppUseCase {
             .lock_owned()
             .await
     }
+
+    /// The apply guard, or `None` when `cancel` fires first. Waiting for the
+    /// lock holds nothing, so either branch can be dropped.
+    pub(crate) async fn acquire_external_import_apply_guard_unless_canceled(
+        &self,
+        cancel: Option<&tokio_util::sync::CancellationToken>,
+    ) -> Option<tokio::sync::OwnedMutexGuard<()>> {
+        let Some(cancel) = cancel else {
+            return Some(self.acquire_external_import_apply_guard().await);
+        };
+        tokio::select! {
+            biased;
+            () = cancel.cancelled() => None,
+            guard = self.acquire_external_import_apply_guard() => Some(guard),
+        }
+    }
 }
 
 fn validate_external_import_setup_secret_draft(
@@ -495,15 +526,18 @@ fn validate_external_import_setup_secret_draft(
 ) -> AppResult<ExternalImportSetupSecretDraftInput> {
     if draft.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_CANNOT_EMPTY,
+            crate::ImportReason::ExternalImportSetupSecretDraftCannotEmpty,
             "external import setup secret draft cannot be empty; clear the draft instead"
                 .to_string(),
         ));
     }
     if draft.instance_api_keys.len() > MAX_IMPORT_SETUP_SECRET_INSTANCES {
-        return Err(AppError::validation_refused(crate::error_reasons::import::EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_SUPPORTS_MOST_INSTANCE_API_KEYS, format!(
-            "external import setup secret draft supports at most {MAX_IMPORT_SETUP_SECRET_INSTANCES} instance API keys"
-        )));
+        return Err(AppError::validation_refused(
+            crate::ImportReason::ExternalImportSetupSecretDraftSupportsMostInstanceApiKeys,
+            format!(
+                "external import setup secret draft supports at most {MAX_IMPORT_SETUP_SECRET_INSTANCES} instance API keys"
+            ),
+        ));
     }
     for (label, len) in [
         (
@@ -521,7 +555,7 @@ fn validate_external_import_setup_secret_draft(
     ] {
         if len > MAX_IMPORT_SETUP_SECRET_OVERRIDES {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_SUPPORTS_MOST,
+                crate::ImportReason::ExternalImportSetupSecretDraftSupportsMost,
                 format!(
                     "external import setup secret draft supports at most {MAX_IMPORT_SETUP_SECRET_OVERRIDES} {label}"
                 ),
@@ -540,7 +574,7 @@ fn validate_external_import_setup_secret_draft(
         let api_key = required_trimmed(entry.api_key, "apiKey", MAX_IMPORT_SETUP_SECRET_VALUE_LEN)?;
         if !instance_ids.insert(instance_id.clone()) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::EXTERNAL_IMPORT_SETUP_INSTANCEID_DUPLICATED,
+                crate::ImportReason::ExternalImportSetupInstanceidDuplicated,
                 format!("duplicate external import setup instanceId: {instance_id}"),
             ));
         }
@@ -583,7 +617,7 @@ fn validate_secret_overrides(
         let secret = required_trimmed(entry.secret, label, MAX_IMPORT_SETUP_SECRET_VALUE_LEN)?;
         if !keys.insert(dedup_key.clone()) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::EXTERNAL_IMPORT_SETUP_DEDUPKEY_DUPLICATED,
+                crate::ImportReason::ExternalImportSetupDedupkeyDuplicated,
                 format!("duplicate external import setup dedupKey in {label}: {dedup_key}"),
             ));
         }
@@ -596,13 +630,13 @@ fn required_trimmed(value: String, label: &str, max_len: usize) -> AppResult<Str
     let value = value.trim().to_string();
     if value.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_REQUIRED,
+            crate::ImportReason::ExternalImportSetupSecretDraftRequired,
             format!("external import setup secret draft {label} cannot be empty"),
         ));
     }
     if value.len() > max_len {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_OUT_OF_RANGE,
+            crate::ImportReason::ExternalImportSetupSecretDraftOutOfRange,
             format!("external import setup secret draft {label} must be at most {max_len} bytes"),
         ));
     }

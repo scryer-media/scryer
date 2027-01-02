@@ -2,8 +2,8 @@ use super::{
     Long, MediaFacetValue, TitleCatalogMatchValue, TitleCatalogNumberOperatorValue,
     TitleCatalogRatingConditionInput, TitleCatalogTextOperatorValue,
 };
-use async_graphql::{Enum, ID, InputObject, SimpleObject};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Enum, ID, InputObject, SimpleObject};
 
 #[derive(SimpleObject, Clone)]
 /// Discovery synchronization state and the number of context changes awaiting processing.
@@ -50,6 +50,11 @@ pub struct DiscoveryHomeInput {
     pub limit_per_section: Option<i32>,
     /// Optional content, tag, studio, year, and rating filters.
     pub filters: Option<DiscoveryHomeFiltersInput>,
+    /// Leave out the facets the caller hid in their own display settings, so
+    /// other titles take their places. With Anime hidden, an anime film is
+    /// listed as a Movie. Defaults to false; facets turned off for the
+    /// instance are always left out.
+    pub apply_my_hidden_facets: Option<bool>,
 }
 
 #[derive(InputObject, Clone, Default)]
@@ -192,6 +197,11 @@ pub struct DiscoveryItemsInput {
     pub include_unresolved: Option<bool>,
     /// Include public-source items; defaults to false.
     pub include_public: Option<bool>,
+    /// Leave out the facets the caller hid in their own display settings, so
+    /// other titles take their places. With Anime hidden, an anime film is
+    /// listed as a Movie. Defaults to false; facets turned off for the
+    /// instance are always left out.
+    pub apply_my_hidden_facets: Option<bool>,
     /// Page size; defaults to 50 and values below 1 become 1.
     pub limit: Option<i32>,
     /// Zero-based offset; defaults to 0 and negative values become 0.
@@ -200,8 +210,8 @@ pub struct DiscoveryItemsInput {
     /// With the same `sectionRailLimit`, home filters and `includeOwned` as
     /// the home and the default sort, the first `sectionRailLimit` items are
     /// the rail as the dashboard renders it, after titles earlier rails
-    /// showed. When set, only `includeOwned`, `includeUnresolved`, `limit`,
-    /// `offset` and the section fields below apply. A blank id is refused;
+    /// showed. When set, only `includeOwned`, `includeUnresolved`,
+    /// `applyMyHiddenFacets`, `limit`, `offset` and the section fields below apply. A blank id is refused;
     /// an unknown or empty section returns no items and no section.
     pub section_id: Option<String>,
     /// The home's `limitPerSection` the section was opened from; defaults to
@@ -269,6 +279,8 @@ pub struct DiscoveryItemDetailInput {
     pub target_key: String,
     /// Include the unresolved record when no local title is resolved; defaults to true.
     pub include_unresolved: Option<bool>,
+    /// When discovery stores no item for the key, read the title from the metadata gateway, taking a key that names no kind as a title of this facet; omitted reads stored items only. Has no effect on rank components or when unresolved records are excluded.
+    pub look_up_facet: Option<MediaFacetValue>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -313,6 +325,97 @@ pub struct DiscoveryHomeCardsPayload {
     pub can_view_personalized: bool,
 }
 
+/// What a discovery section shows.
+#[derive(Enum, Copy, Clone, Debug, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum DiscoverySectionKindValue {
+    /// Trending across the metadata sources.
+    TrendingNow,
+    /// Popular at the moment.
+    PopularRightNow,
+    /// Popular titles close to the library.
+    PopularForYou,
+    /// Popular movies.
+    PopularMovies,
+    /// Popular series.
+    PopularSeries,
+    /// Movies that are not out yet.
+    UpcomingMovies,
+    /// Series that are not out yet.
+    UpcomingSeries,
+    /// Anime of the next season.
+    UpcomingNextSeason,
+    /// Talked-about titles close to the library.
+    HypeFromYourLibrary,
+    /// Titles that are not out yet and are close to the library.
+    UpcomingYouMayLike,
+    /// Titles related to the library.
+    BecauseOfYourLibrary,
+    /// Titles missing from collections the library has begun.
+    CompleteTheCollection,
+    /// Popular with anime viewers.
+    PopularWithAnimeFans,
+    /// Anime popular this week.
+    AnimeThisWeek,
+    /// The current season's leading anime.
+    AnimeSeasonStandouts,
+    /// The most awaited anime.
+    MostAnticipatedAnime,
+    /// Popular over the years.
+    EvergreenPopular,
+    /// Highly rated titles close to the library.
+    TopRatedForYou,
+    /// Recently released on streaming services.
+    NewOnStreaming,
+    /// Recently released on disc.
+    NewOnPhysical,
+    /// Picked by editors.
+    Curated,
+    /// The viewer's own watchlist.
+    FromYourWatchlist,
+    /// Titles close to one the viewer watched.
+    BecauseYouWatched,
+    /// Titles sharing a theme the library favours.
+    BecauseYouLikeTag,
+    /// Titles sharing a genre the library favours.
+    BecauseYouLikeGenre,
+    /// The week's leading movies.
+    TopMoviesThisWeek,
+    /// The week's leading series.
+    TopSeriesThisWeek,
+    /// The week's leading anime.
+    TopAnimeThisWeek,
+    /// Highly rated titles.
+    TopRated,
+    /// Recommendations without a more specific reason.
+    ForYou,
+    /// Every title of one genre.
+    BrowseGenre,
+    /// Every title of one theme.
+    BrowseTheme,
+    /// Every title.
+    BrowseAll,
+    /// Retired: titles related to one library title.
+    BecauseYouHave,
+    /// Retired: recommended movies.
+    MoviesForYou,
+    /// Retired: recommended series.
+    SeriesForYou,
+    /// Retired: recommended anime.
+    AnimeForYou,
+}
+
+#[derive(SimpleObject, Clone)]
+/// A title of the caller's library that a personalized section is named after.
+pub struct DiscoverySectionSeedPayload {
+    /// ID of the title.
+    pub title_id: ID,
+    /// Name of the title.
+    pub title: String,
+    /// Media facet of the library that holds the title.
+    pub facet: MediaFacetValue,
+}
+
 #[derive(SimpleObject, Clone)]
 /// A titled discovery home section with its source surface, total count, and bounded items.
 pub struct DiscoveryHomeSectionPayload {
@@ -320,6 +423,9 @@ pub struct DiscoveryHomeSectionPayload {
     pub section_id: String,
     /// Section classification value.
     pub section_type: String,
+    /// `sectionType` as a closed set, or null for a type this version does not
+    /// know.
+    pub kind: Option<DiscoverySectionKindValue>,
     /// Human-readable section title.
     pub title: String,
     /// Whether this section is public, personalized, or mixed.
@@ -329,6 +435,10 @@ pub struct DiscoveryHomeSectionPayload {
     /// section. Clients translate the key and fall back to `title` for a key they
     /// do not know.
     pub label_key: Option<String>,
+    /// The title a "because you watched" section is named after; null for every
+    /// other section. Clients build the heading from its title and fall back to
+    /// `title` when they do not know the section type.
+    pub seed: Option<DiscoverySectionSeedPayload>,
     /// Total matching items before the returned item page is applied.
     pub total_count: Long,
     /// Items returned for this section, possibly fewer than the total.
@@ -376,6 +486,8 @@ pub struct DiscoveryHomeCardPayload {
     pub is_adult: bool,
     /// Whether the target is already owned in the input scope.
     pub owned_in_input: bool,
+    /// Why the item is recommended, or null when its ranking gives no reason.
+    pub top_reason: Option<DiscoveryTopReasonValue>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -536,6 +648,9 @@ pub struct DiscoverySectionPayload {
     pub section_id: String,
     /// Section classification value.
     pub section_type: String,
+    /// `sectionType` as a closed set, or null for a type this version does not
+    /// know.
+    pub kind: Option<DiscoverySectionKindValue>,
     /// Human-readable section title.
     pub title: String,
     /// Surface label for this section.
@@ -545,6 +660,10 @@ pub struct DiscoverySectionPayload {
     /// section. Clients translate the key and fall back to `title` for a key they
     /// do not know.
     pub label_key: Option<String>,
+    /// The title a "because you watched" section is named after; null for every
+    /// other section. Clients build the heading from its title and fall back to
+    /// `title` when they do not know the section type.
+    pub seed: Option<DiscoverySectionSeedPayload>,
     /// Total matching items before the returned item page is applied.
     pub total_count: Long,
     /// Items returned for this section.
@@ -691,6 +810,8 @@ pub struct DiscoveryItemPayload {
     pub source_subject_count: Option<i32>,
     /// Ranking score used for ordering, or null when not computed.
     pub rank_score: Option<f64>,
+    /// Why the item is recommended, or null when its ranking gives no reason.
+    pub top_reason: Option<DiscoveryTopReasonValue>,
     /// Titles of matched subjects contributing to this item.
     pub matched_subject_titles: Vec<String>,
     /// Number of matched subjects contributing to this item.
@@ -711,6 +832,131 @@ pub struct DiscoveryItemPayload {
     pub context_terms: Vec<String>,
     /// The `DiscoveryNeighborGroup` this related title belongs to; set only on `discoveryNeighbors` items, and null there when the related titles were not grouped.
     pub group_id: Option<i32>,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// Why a discovery item is recommended: the strongest reason its ranking gives.
+pub enum DiscoveryTopReasonValue {
+    /// A metadata provider relates it to a title in the library.
+    DirectRelation,
+    /// People who watch a title in the library also watch it.
+    AudienceOverlap,
+    /// It belongs to a collection a library title belongs to.
+    SameCollection,
+    /// It shares a collection, creators or studio with the title it is related to.
+    SharedCollectionOrCreators,
+    /// It matches the library's taste.
+    SimilarTaste,
+    /// It shares genres and tags with the title it is related to.
+    SharedGenresAndTags,
+    /// Its story resembles the title it is related to.
+    SimilarStory,
+    /// It is popular.
+    Popular,
+    /// It is on a chart.
+    Charting,
+    /// It was released recently.
+    NewRelease,
+    /// It is on a curated list.
+    Curated,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// What one discovery rank component measures.
+pub enum DiscoveryRankComponentKindValue {
+    /// Final blended score of a related-title candidate.
+    RelatedScore,
+    /// Related-title evidence lane: a provider relation edge, 0 to 1.
+    RelatedEdge,
+    /// Related-title evidence lane: shared collection, creators or studio, 0 to 1.
+    RelatedStructural,
+    /// Related-title evidence lane: taste similarity, 0 to 1.
+    RelatedTaste,
+    /// Related-title evidence lane: shared tags and genres, 0 to 1.
+    RelatedOverlap,
+    /// Related-title evidence lane: semantic similarity of the descriptions, 0 to 1.
+    RelatedSemantic,
+    /// Related-title popularity tilt, 0 to 1; not evidence of relation.
+    RelatedPopularity,
+    /// Combined related-title evidence before the popularity tilt, 0 to 1.
+    RelatedEvidence,
+    /// Narrative-axis taste score.
+    TasteNarrative,
+    /// Experience-axis taste score.
+    TasteExperience,
+    /// Taste grade.
+    TasteGrade,
+    /// Taste tier multiplier.
+    TasteTierWeight,
+    /// Slot the diversification pass placed the candidate in.
+    DiversifySlot,
+    /// Objective value the candidate won its slot with.
+    DiversifyObjective,
+    /// Largest redundancy with an already-placed candidate.
+    DiversifyMaxRedundancy,
+    /// Redundancy with one already-placed title.
+    DiversifyRedundantWith,
+    /// The target's own popularity base rank.
+    BaseRank,
+    /// Score of a relation assertion linking the target to a library title.
+    Assertion,
+    /// Popularity discount applied to a co-watch relation, 0 to 1.
+    PopularityDiscount,
+    /// Rank of the target within a collection a library title belongs to.
+    CollectionMemberRank,
+    /// Chart heat of a charted title.
+    ChartHeat,
+    /// MyAnimeList member count.
+    MalStatisticsTotal,
+    /// MyAnimeList plan-to-watch count.
+    MalStatisticsPlanToWatch,
+    /// Penalty for a high MyAnimeList dropped ratio.
+    MalStatisticsDroppedPenalty,
+    /// Confidence of a chart entry's title match.
+    MatchConfidence,
+    /// Recency score of a newly released title.
+    ReleaseWindow,
+    /// Position on a curated list.
+    Curated,
+    /// A component this server does not classify.
+    Unknown,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// Where the evidence behind a discovery rank component came from.
+pub enum DiscoveryRankComponentSourceValue {
+    /// The target's own signals.
+    Target,
+    /// A TMDB collection a library title belongs to.
+    TmdbCollection,
+    /// AniDB.
+    Anidb,
+    /// AniList.
+    Anilist,
+    /// MyAnimeList.
+    Mal,
+    /// TMDB.
+    Tmdb,
+    /// TheTVDB.
+    Tvdb,
+    /// Trakt.
+    Trakt,
+    /// A source this server does not classify.
+    Other,
+}
+
+#[derive(SimpleObject, Clone)]
+/// One contribution to a discovery item's ranking, from the metadata gateway.
+pub struct DiscoveryRankComponentPayload {
+    /// What the component measures.
+    pub kind: DiscoveryRankComponentKindValue,
+    /// Where its evidence came from, or null when it names no source.
+    pub source: Option<DiscoveryRankComponentSourceValue>,
+    /// The component's value, on the scale its kind describes.
+    pub value: f64,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -738,6 +984,18 @@ pub struct DiscoveryNeighborsInput {
     pub limit: Option<i32>,
 }
 
+#[derive(InputObject, Clone)]
+/// One film whose movie collection is returned.
+pub struct DiscoveryCollectionMembersInput {
+    /// The discovery target key of the film, in the same vocabulary as `DiscoveryNeighborsInput.targetKey`.
+    pub target_key: String,
+    /// Media facet of the film. A movie key fits MOVIE or ANIME.
+    pub facet: MediaFacetValue,
+    /// Maximum films to return; defaults to 24, which is also the most ever returned. Values outside 0 through 24 are clamped.
+    #[graphql(default = 24)]
+    pub limit: Option<i32>,
+}
+
 #[derive(SimpleObject, Clone)]
 /// One neighbourhood among an anchor's related titles, found by the metadata gateway from the semantic and relation links between them.
 pub struct DiscoveryNeighborGroup {
@@ -760,6 +1018,55 @@ pub struct DiscoveryNeighborsPayload {
     pub items: Vec<DiscoveryItemPayload>,
     /// Groups holding at least one returned item, in the order the metadata gateway ranked them (largest first before the returned items were chosen); empty when the related titles were not grouped.
     pub groups: Vec<DiscoveryNeighborGroup>,
+}
+
+#[derive(InputObject, Clone)]
+/// Titles the signed-in user is not interested in.
+pub struct DismissMyDiscoveryItemsInput {
+    /// Discovery target keys, at most 200. Each must be a title the user's discovery shows.
+    pub target_keys: Vec<String>,
+    /// Leave out the titles that are known and report the rest, instead of refusing the call when one is unknown; omitted is false.
+    pub skip_unknown: Option<bool>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// What a call to leave titles out of discovery did.
+pub struct DismissMyDiscoveryItemsPayload {
+    /// Target keys now left out of the user's suggestions, in lower case.
+    pub dismissed_target_keys: Vec<String>,
+    /// Target keys the user's discovery does not show, which were skipped; empty unless `skipUnknown` was set.
+    pub unknown_target_keys: Vec<String>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// What a call to bring titles back into discovery did.
+pub struct RestoreMyDiscoveryItemsPayload {
+    /// Titles that were left out and no longer are.
+    pub restored_count: i32,
+}
+
+#[derive(SimpleObject, Clone)]
+/// One title the signed-in user left out of discovery.
+pub struct DismissedDiscoveryItemPayload {
+    /// Discovery target key of the title, in lower case.
+    pub target_key: String,
+    /// Facet the title was suggested under.
+    pub facet: MediaFacetValue,
+    /// Title as it read when it was left out.
+    pub display_title: String,
+    /// Release year, or null when unknown.
+    pub year: Option<i32>,
+    /// When the user left it out.
+    pub dismissed_at: DateTime<Utc>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// A page of the titles the signed-in user left out of discovery, newest first.
+pub struct DismissedDiscoveryItemPagePayload {
+    /// Titles the user left out.
+    pub total_count: i32,
+    /// The requested page.
+    pub items: Vec<DismissedDiscoveryItemPayload>,
 }
 
 #[derive(InputObject, Clone)]

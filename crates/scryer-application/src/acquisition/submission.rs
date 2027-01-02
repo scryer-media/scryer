@@ -756,7 +756,10 @@ impl AppUseCase {
         let Some(download_id) = intent.request.download_id else {
             self.retire_replaced_submission(&mut replaced, &title_id, &state)
                 .await?;
-            return Err(AppError::validation_refused(crate::error_reasons::acquisition::CANONICAL_DOWNLOAD_SUBMISSION_REQUIRES_DOWNLOAD_ID, "canonical download submission requires a download id".to_string()));
+            return Err(AppError::validation_refused(
+                crate::AcquisitionReason::CanonicalDownloadSubmissionRequiresDownloadId,
+                "canonical download submission requires a download id".to_string(),
+            ));
         };
         let source_kind = intent.request.source_kind;
         let source_hint = normalize_release_attempt_hint(intent.request.source_hint.as_deref());
@@ -1447,7 +1450,7 @@ pub fn describe_acquisition_metrics() {
     );
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod grab_metrics_tests {
     use std::collections::BTreeMap;
 

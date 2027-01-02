@@ -8,6 +8,7 @@
       "results": [
         {
           "title_id": 202,
+          "is_adult": false,
           "kind": "movie",
           "primary_source": "tmdb",
           "tvdb_id": null,

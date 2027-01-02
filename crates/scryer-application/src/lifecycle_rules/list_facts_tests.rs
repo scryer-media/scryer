@@ -759,7 +759,7 @@ fn a_watchlist_that_is_not_syncing_holds_every_watchlist_fact() {
     for unread in [disabled, sync_off, lost_credential] {
         assert_eq!(
             watchlists_from_rows(&rows, &[kept.clone(), unread.clone()], now),
-            WatchlistLoad::Unknown(unknown_reason::WATCHLIST_NOT_SYNCED),
+            WatchlistLoad::Unknown(unknown_reason::UnknownReason::WatchlistNotSynced),
             "{}",
             unread.id
         );
@@ -788,7 +788,7 @@ fn an_unsynced_or_stale_watchlist_holds_every_watchlist_fact() {
     for subscriptions in [vec![failed], vec![fresh.clone(), never]] {
         assert_eq!(
             watchlists_from_rows(&rows, &subscriptions, now),
-            WatchlistLoad::Unknown(unknown_reason::WATCHLIST_NOT_SYNCED)
+            WatchlistLoad::Unknown(unknown_reason::UnknownReason::WatchlistNotSynced)
         );
     }
 
@@ -800,7 +800,7 @@ fn an_unsynced_or_stale_watchlist_holds_every_watchlist_fact() {
     recent.sync.last_at = Some(now - chrono::Duration::hours(47));
     assert_eq!(
         watchlists_from_rows(&rows, &[stale], now),
-        WatchlistLoad::Unknown(unknown_reason::WATCHLIST_STALE)
+        WatchlistLoad::Unknown(unknown_reason::UnknownReason::WatchlistStale)
     );
     assert_matches!(
         watchlists_from_rows(&rows, &[recent], now),
@@ -811,7 +811,9 @@ fn an_unsynced_or_stale_watchlist_holds_every_watchlist_fact() {
     let mut input = built_input();
     apply_watchlist_and_metadata_facts(
         &mut input,
-        &with_watchlists(WatchlistLoad::Unknown(unknown_reason::WATCHLIST_STALE)),
+        &with_watchlists(WatchlistLoad::Unknown(
+            unknown_reason::UnknownReason::WatchlistStale,
+        )),
         "title-alpha",
         people_with(None, &names),
     );
@@ -1203,7 +1205,8 @@ fn sets_not_stored_or_unreadable_stay_unknown() {
 // ── Episode shapes ─────────────────────────────────────────────────────────
 
 fn show_input() -> LifecycleInput {
-    let mut show = super::super::facts::tests::faceted_title(None, MediaFacet::Series);
+    let mut show =
+        super::super::facts::tests::faceted_title(None, scryer_domain::MediaFacet::Series);
     show.id = "title-show".to_string();
     built_input_for(&show)
 }
@@ -1386,7 +1389,7 @@ fn favourite_rows_with(
     linked: &[&str],
     observable: &[&str],
     unread: &[&str],
-    audience_gate: Option<&'static str>,
+    audience_gate: Option<unknown_reason::UnknownReason>,
 ) -> FavoriteLoad {
     FavoriteLoad::Loaded(Box::new(FavoriteRows {
         by_title: if rows.is_empty() {
@@ -1500,7 +1503,7 @@ fn an_unplayed_favourite_becomes_a_fact() {
             &["user-anna"],
             &["user-anna"],
             &[],
-            Some("audience_favorites_not_read"),
+            Some(unknown_reason::UnknownReason::AudienceFavoritesNotRead),
         ),
         None,
     );
@@ -1552,7 +1555,7 @@ fn a_member_whose_favourites_were_not_read_is_unknown_for_that_member() {
             &["user-anna", "user-boris"],
             &["user-anna", "user-boris"],
             &["user-boris"],
-            Some("audience_favorites_not_read"),
+            Some(unknown_reason::UnknownReason::AudienceFavoritesNotRead),
         ),
         Some(&requesters),
     );
@@ -1586,7 +1589,7 @@ fn a_member_whose_favourites_were_not_read_is_unknown_for_that_member() {
             &["user-anna", "user-boris"],
             &["user-anna", "user-boris"],
             &["user-boris"],
-            Some("audience_favorites_not_read"),
+            Some(unknown_reason::UnknownReason::AudienceFavoritesNotRead),
         ),
         Some(&["user-anna".to_string()]),
     );
@@ -1793,7 +1796,10 @@ fn a_plex_only_instance_holds_a_not_favourited_rule() {
         ..LifecycleWatchContext::default()
     };
     let load = favorite_gate(&plex_only).expect("closed");
-    assert_eq!(load, FavoriteLoad::Unknown("favorites_unsupported"));
+    assert_eq!(
+        load,
+        FavoriteLoad::Unknown(unknown_reason::UnknownReason::FavoritesUnsupported)
+    );
     let mut input = built_input();
     let names = usernames();
     apply_watchlist_and_metadata_facts(
@@ -1820,17 +1826,21 @@ fn a_plex_only_instance_holds_a_not_favourited_rule() {
 
     assert_eq!(
         favorite_gate(&LifecycleWatchContext::default()),
-        Some(FavoriteLoad::Unknown("no_media_server_connection"))
+        Some(FavoriteLoad::Unknown(
+            unknown_reason::UnknownReason::NoMediaServerConnection
+        ))
     );
     let stale = LifecycleWatchContext {
-        freshness: WatchSignalFreshness::Unavailable("signals_stale"),
+        freshness: WatchSignalFreshness::Unavailable(unknown_reason::UnknownReason::SignalsStale),
         enabled_connection_ids: HashSet::from(["connection-jellyfin".to_string()]),
         favorite_connection_ids: HashSet::from(["connection-jellyfin".to_string()]),
         ..LifecycleWatchContext::default()
     };
     assert_eq!(
         favorite_gate(&stale),
-        Some(FavoriteLoad::Unknown("signals_stale"))
+        Some(FavoriteLoad::Unknown(
+            unknown_reason::UnknownReason::SignalsStale
+        ))
     );
     let open = LifecycleWatchContext {
         freshness: WatchSignalFreshness::Fresh,
@@ -1841,7 +1851,9 @@ fn a_plex_only_instance_holds_a_not_favourited_rule() {
     // Nobody linked yet: the per-user facts wait, but the audience read
     // still answers for anyone.
     let nobody_linked = LifecycleWatchContext {
-        freshness: WatchSignalFreshness::Unavailable("no_linked_participants"),
+        freshness: WatchSignalFreshness::Unavailable(
+            unknown_reason::UnknownReason::NoLinkedParticipants,
+        ),
         audience: WatchSignalFreshness::Fresh,
         audience_favorites: WatchSignalFreshness::Fresh,
         ..stale.clone()
@@ -1857,15 +1869,17 @@ fn a_plex_only_instance_holds_a_not_favourited_rule() {
     };
     assert_eq!(
         audience_favorite_gate(&mixed),
-        Some("audience_favorites_unsupported")
+        Some(unknown_reason::UnknownReason::AudienceFavoritesUnsupported)
     );
     let unread = LifecycleWatchContext {
-        audience_favorites: WatchSignalFreshness::Unavailable("audience_favorites_not_read"),
+        audience_favorites: WatchSignalFreshness::Unavailable(
+            unknown_reason::UnknownReason::AudienceFavoritesNotRead,
+        ),
         ..nobody_linked
     };
     assert_eq!(
         audience_favorite_gate(&unread),
-        Some("audience_favorites_not_read")
+        Some(unknown_reason::UnknownReason::AudienceFavoritesNotRead)
     );
 }
 

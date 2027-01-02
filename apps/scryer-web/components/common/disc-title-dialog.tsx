@@ -308,7 +308,7 @@ export function DiscTitleDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="max-h-[65vh] space-y-4 overflow-y-auto pr-1 text-sm">
+        <div className="max-h-[65dvh] space-y-4 overflow-y-auto pr-1 text-sm">
           <DiscOutcomeStatement outcome={outcome} playing={playing} t={t} />
           {inventory !== analysis.disc ? (
             <p

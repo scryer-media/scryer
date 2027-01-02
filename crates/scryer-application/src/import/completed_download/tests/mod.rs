@@ -1,6 +1,17 @@
 use super::*;
 use super::{check::*, execute::*, lookup::*, path_state::*, result_state::*, verification::*};
 
+#[cfg(test)]
+mod fixture_reasons {
+    crate::reason_codes! {
+        /// A reason another crate defines, or one only these tests know.
+        pub(super) enum FixtureReason {
+            /// The one refusal the fixture answers with.
+            MatcherUnavailable => "fixture_matcher_unavailable",
+        }
+    }
+}
+
 mod category_admission;
 mod import_target;
 mod lookup_identity;
@@ -103,7 +114,7 @@ impl TitleRepository for TestTitleRepo {
     ) -> AppResult<Vec<Title>> {
         if self.fail_matching {
             return Err(AppError::not_found_reason(
-                "fixture_matcher_unavailable",
+                fixture_reasons::FixtureReason::MatcherUnavailable,
                 "synthetic matcher failure",
             ));
         }
@@ -218,7 +229,7 @@ impl TitleRepository for TestTitleRepo {
         _: &str,
         _: Option<String>,
         _: Option<MediaFacet>,
-        _: Option<Vec<String>>,
+        _: Option<scryer_domain::TitleSettingsPatch>,
         _: Option<String>,
     ) -> AppResult<Title> {
         Err(AppError::Repository("not needed in test".into()))
@@ -240,7 +251,6 @@ impl TitleRepository for TestTitleRepo {
         &self,
         _: &str,
         _: Vec<scryer_domain::ExternalId>,
-        _: Vec<String>,
     ) -> AppResult<Title> {
         Err(AppError::Repository("not needed in test".into()))
     }
@@ -566,6 +576,9 @@ type ImportStatusUpdates = Arc<Mutex<Vec<(String, ImportStatus, Option<String>)>
 /// listing, like the store), status updates are recorded per import id.
 #[derive(Default)]
 struct TestImportRepo {
+    /// The download each import is recorded under; an import missing here has
+    /// none in a batch read.
+    canonical_ids: Mutex<HashMap<String, scryer_domain::download_identity::DownloadId>>,
     retry_download_id: std::sync::OnceLock<scryer_domain::download_identity::DownloadId>,
     retry_claims: Mutex<HashMap<String, crate::ImportRetryClaim>>,
     retry_finish_fail: std::sync::atomic::AtomicBool,
@@ -580,6 +593,7 @@ struct TestImportRepo {
 impl TestImportRepo {
     fn with_records(records: Vec<scryer_domain::ImportRecord>) -> Self {
         Self {
+            canonical_ids: Default::default(),
             retry_download_id: Default::default(),
             retry_claims: Default::default(),
             retry_finish_fail: Default::default(),
@@ -652,10 +666,24 @@ fn test_import_record(
 
 #[async_trait]
 impl crate::ImportRepository for TestImportRepo {
+    async fn canonical_download_ids_for_imports(
+        &self,
+        ids: &[String],
+    ) -> AppResult<HashMap<String, scryer_domain::download_identity::DownloadId>> {
+        let canonical_ids = self.canonical_ids.lock().await;
+        Ok(ids
+            .iter()
+            .filter_map(|id| Some((id.clone(), *canonical_ids.get(id)?)))
+            .collect())
+    }
+
     async fn canonical_download_id_for_import(
         &self,
-        _: &str,
+        id: &str,
     ) -> AppResult<Option<scryer_domain::download_identity::DownloadId>> {
+        if let Some(download_id) = self.canonical_ids.lock().await.get(id) {
+            return Ok(Some(*download_id));
+        }
         Ok(Some(*self.retry_download_id.get_or_init(
             scryer_domain::download_identity::DownloadId::new,
         )))
@@ -1020,6 +1048,34 @@ impl DownloadSubmissionRepository for TestDownloadSubmissionRepo {
         Ok(crate::CanonicalDownloadIdentityDisposition::Requested)
     }
 
+    async fn find_by_canonical_download_id(
+        &self,
+        download_id: &scryer_domain::download_identity::DownloadId,
+    ) -> AppResult<Option<DownloadSubmission>> {
+        Ok(self
+            .rows
+            .lock()
+            .await
+            .iter()
+            .find(|(submission, _)| submission.download_id == *download_id)
+            .map(|(submission, _)| submission.clone()))
+    }
+
+    async fn list_by_client_item_id(
+        &self,
+        identity: &ClientJobLocator,
+    ) -> AppResult<Vec<DownloadSubmission>> {
+        Ok(self
+            .rows
+            .lock()
+            .await
+            .iter()
+            .rev()
+            .filter(|(submission, _)| ClientJobLocator::from_submission(submission) == *identity)
+            .map(|(submission, _)| submission.clone())
+            .collect())
+    }
+
     async fn find_by_client_item_id(
         &self,
         identity: &ClientJobLocator,
@@ -1044,6 +1100,7 @@ impl DownloadSubmissionRepository for TestDownloadSubmissionRepo {
             .lock()
             .await
             .iter()
+            .rev()
             .filter(|(submission, identity)| {
                 submission.download_client_id.as_deref().unwrap_or("") == client_id.unwrap_or("")
                     && submission
@@ -1844,6 +1901,8 @@ fn test_facet_registry() -> FacetRegistry {
 
 fn build_title(id: &str, name: &str, facet: MediaFacet) -> Title {
     Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: id.to_string(),
         name: name.to_string(),
         library_id: scryer_domain::default_library_id_for_facet(&facet),
@@ -2008,6 +2067,7 @@ fn build_tracked_download(title_id: &str, facet: &str, release_title: &str) -> T
         client_id: "client-1".to_string(),
         client_type: "nzbget".to_string(),
         client_item: DownloadQueueItem {
+            post_processing_stage: None,
             supports_pause: true,
             supports_resume: true,
             client_job_protocol: None,
@@ -2028,6 +2088,7 @@ fn build_tracked_download(title_id: &str, facet: &str, release_title: &str) -> T
             import_transfer_started_at: None,
             import_transfer_updated_at: None,
             size_bytes: None,
+            downloaded_bytes: None,
             remaining_seconds: None,
             queued_at: None,
             last_updated_at: None,
@@ -2052,13 +2113,14 @@ fn build_tracked_download(title_id: &str, facet: &str, release_title: &str) -> T
             tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
+            attention_source_fault: None,
         },
         completed_source: None,
         state: TrackedDownloadState::Downloading,
         status: TrackedDownloadStatus::Ok,
         status_messages: vec![],
         title_id: Some(title_id.to_string()),
-        facet: Some(facet.to_string()),
+        facet: crate::RecordedFacet::from_stored(Some(facet.to_string())),
         source_title: Some(release_title.to_string()),
         indexer: None,
         job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -2089,6 +2151,8 @@ fn build_completed_download(
     category: Option<&str>,
 ) -> CompletedDownload {
     CompletedDownload {
+        output_share: None,
+        dest_dir_origin: scryer_domain::DestDirOrigin::Client,
         client_job_protocol: None,
         subtitle_paths: Vec::new(),
         client_type: "nzbget".to_string(),

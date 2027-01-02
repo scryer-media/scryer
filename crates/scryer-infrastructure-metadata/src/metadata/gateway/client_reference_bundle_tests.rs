@@ -1,4 +1,3 @@
-use base64::Engine as _;
 use wiremock::matchers::{header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -54,7 +53,7 @@ async fn signed_client(server: &MockServer) -> MetadataGatewayClient {
         client: smg_reqwest_client(),
         auth: InstanceAuth::Pq {
             instance_id: Arc::new("fixture-instance".into()),
-            seed_b64: Arc::new(base64::engine::general_purpose::STANDARD.encode([7u8; 32])),
+            seed_b64: Arc::new(base64_simd::STANDARD.encode_to_string([7u8; 32])),
             key_id: Arc::new("fixture-key".into()),
             enrollment_generation: Some(1),
         },

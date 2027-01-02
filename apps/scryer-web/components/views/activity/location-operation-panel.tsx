@@ -479,6 +479,7 @@ function OperationPanel({ operationId, onDismiss }: Props) {
                 </p>
               )}
               <Table
+                stacked
                 layout="fixed"
                 density="dense"
                 className="min-w-[800px]"
@@ -653,6 +654,7 @@ function TitleFiles({
               <p>{t("move.transferDisconnected")}</p>
             )}
           <Table
+            stacked
             density="dense"
             layout="fixed"
             wrapperClassName={TABLE_FRAME_CLASS}
@@ -685,7 +687,7 @@ function TitleFiles({
                           : formatByteCount(toCount(file.sizeBytes))}
                       </span>
                     </TableCell>
-                    <TableCell>
+                    <TableCell data-label={t("move.transferColumnStatus")}>
                       <Badge
                         id={`location-operation-file-state-${titleId}-${index}`}
                         tone={
@@ -697,7 +699,7 @@ function TitleFiles({
                         {t(`move.transferFileState.${file.state}`)}
                       </Badge>
                     </TableCell>
-                    <TableCell>
+                    <TableCell data-label={t("move.transferCopyProgress")}>
                       {file.state === "DUPLICATE" ? (
                         "—"
                       ) : file.state === "COMPARING" ? (
@@ -713,7 +715,7 @@ function TitleFiles({
                         />
                       )}
                     </TableCell>
-                    <TableCell>
+                    <TableCell data-label={t("move.transferVerifyProgress")}>
                       {file.state === "VERIFYING" ||
                       file.state === "COMPARING" ? (
                         <FileBytes
@@ -831,13 +833,20 @@ function FilePath({ id, path }: { id?: string; path: string }) {
         >
           <span
             aria-hidden="true"
-            className="min-w-0 truncate"
+            className="min-w-0 truncate no-hover:hidden"
             style={{ direction: "rtl", textAlign: "left" }}
           >
             {parts.directory}
           </span>
-          <span aria-hidden="true" className="max-w-full shrink-0 truncate">
+          <span
+            aria-hidden="true"
+            className="max-w-full shrink-0 truncate no-hover:hidden"
+          >
             {parts.filename}
+          </span>
+          {/* No tooltip opens on touch, so the whole path is shown there. */}
+          <span aria-hidden="true" className="hidden break-all no-hover:inline">
+            {path}
           </span>
         </span>
       </TooltipTrigger>
@@ -904,7 +913,6 @@ function TitleRow({
       active = false;
     };
   }, [client, expanded, operationId, row.titleId, row.state, showsDetail, t]);
-  const path = row.currentFile ? splitTransferPath(row.currentFile) : null;
   const recording = row.recording ?? 0;
   return (
     <React.Fragment>
@@ -919,7 +927,7 @@ function TitleRow({
                 aria-label={t("move.transferFilesForTitle", {
                   title: row.name,
                 })}
-                className="shrink-0 rounded p-1 hover:bg-muted"
+                className="touch-target shrink-0 rounded p-1 hover:bg-muted"
                 aria-expanded={expanded}
                 id={`location-operation-title-toggle-${row.titleId}`}
                 aria-controls={`transfer-detail-${row.titleId}`}
@@ -950,7 +958,7 @@ function TitleRow({
             </span>
           </div>
         </TableCell>
-        <TableCell>
+        <TableCell data-label={t("move.transferColumnStatus")}>
           <Badge tone={row.hasException ? "warning" : "neutral"}>
             {row.verifying === 0 && recording > 0
               ? t("move.transferTitleRecording")
@@ -975,42 +983,22 @@ function TitleRow({
             </p>
           )}
         </TableCell>
-        <TableCell className="tabular-nums">
+        <TableCell
+          data-label={t("move.transferColumnFiles")}
+          className="tabular-nums"
+        >
           {toCount(row.filesDone)}/{toCount(row.filesTotal)}
         </TableCell>
-        <TableCell className="min-w-0">
-          {path && row.currentFile ? (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span
-                  tabIndex={0}
-                  aria-label={row.currentFile}
-                  className="flex min-w-0 font-[family-name:var(--font-code)]"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="min-w-0 truncate"
-                    style={{ direction: "rtl", textAlign: "left" }}
-                  >
-                    {path.directory}
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className="max-w-full shrink-0 truncate"
-                  >
-                    {path.filename}
-                  </span>
-                </span>
-              </TooltipTrigger>
-              <TooltipContent className="max-w-xl break-all">
-                {row.currentFile}
-              </TooltipContent>
-            </Tooltip>
-          ) : (
-            "—"
-          )}
+        <TableCell
+          data-label={t("move.transferColumnCurrentFile")}
+          className="min-w-0"
+        >
+          {row.currentFile ? <FilePath path={row.currentFile} /> : "—"}
         </TableCell>
-        <TableCell className="tabular-nums">
+        <TableCell
+          data-label={t("move.transferColumnProgress")}
+          className="tabular-nums"
+        >
           {transferTitleProgress(row).toFixed(1)}%
           <Progress
             className="my-1 h-1.5"

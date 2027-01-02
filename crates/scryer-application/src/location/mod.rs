@@ -50,6 +50,7 @@ pub mod operations;
 pub mod ownership_guard;
 pub mod plan_cache;
 pub mod preview;
+pub mod reasons;
 pub mod resolution;
 pub mod root_move;
 pub mod root_scope;

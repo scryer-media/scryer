@@ -1,17 +1,20 @@
 import * as React from "react";
-import { RefreshScoresButton } from "@/components/common/refresh-scores-button";
+import {
+  RefreshScoresButton,
+  scoreRefreshMenuEntries,
+  useScoreRefresh,
+} from "@/components/common/refresh-scores-button";
 import { useCanManageOverviewTitle } from "@/lib/hooks/use-title-overview-access";
 import {
   ChevronDown,
   ChevronRight,
-  EllipsisVertical,
   Eye,
   EyeOff,
+  HardDrive,
   History,
   Search,
   Zap,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import {
   Table,
   TableActionsHead,
@@ -24,10 +27,10 @@ import {
 import { IconButton } from "@/components/ui/icon-button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+  ITEM_MENU_HOLD_CLASS,
+  ItemMenuButton,
+  type ItemMenuRequest,
+} from "@/components/ui/item-menu";
 import { SearchResultBuckets } from "@/components/common/release-search-results";
 import {
   ReleaseSearchLoader,
@@ -49,10 +52,6 @@ import { cn } from "@/lib/utils";
 import { InteractiveSearchDialog } from "@/components/common/interactive-search-dialog";
 import { useIsNarrowElement } from "@/lib/hooks/use-mobile";
 import {
-  boxedActionButtonBaseClass,
-  boxedActionButtonToneClass,
-} from "@/lib/utils/action-button-styles";
-import {
   selectorId,
   seriesOverviewSeasonInteractiveSearchId,
   seriesOverviewSeasonMonitorId,
@@ -73,6 +72,7 @@ import type {
 } from "@/components/containers/series-overview-container";
 import type { ExternalSubtitleRecord } from "@/lib/types/subtitles";
 import type { DownloadQueueItem } from "@/lib/types/download-queue";
+import { seasonNumberOfCollection } from "@/lib/utils/library-files-url";
 import { sameDownloadQueueItem } from "@/lib/utils/download-queue";
 import { seasonHasSelectableEpisodes } from "@/lib/utils/season-selection";
 import {
@@ -94,6 +94,14 @@ import {
   EMPTY_SUBTITLE_DOWNLOADS,
 } from "./season-section-utils";
 import { LoadingMark } from "@/components/common/loading-mark";
+import {
+  joinMenuGroups,
+  openMenuEntries,
+  selectMenuEntry,
+  seriesMenuItemKey,
+  useRegisterSeriesItemMenu,
+  type RegisterSeriesItemMenu,
+} from "./series-item-menu";
 
 const EMPTY_INDEXER_PROGRESS: InteractiveSearchIndexerProgress[] = [];
 // Below this section width the episode table squeezes titles into a
@@ -107,20 +115,6 @@ export { SeriesMovieTimelineSection } from "./series-movie-row";
 // 620px at a 1440px window). Below this the heading would be squeezed to a
 // few characters, so phones get the actions menu instead.
 const SEASON_ACTIONS_MENU_MAX_WIDTH = 600;
-
-function SeasonActionsMenuItem(
-  props: Omit<React.ComponentProps<typeof Button>, "size" | "variant">,
-) {
-  return (
-    <Button
-      type="button"
-      size="sm"
-      variant="ghost"
-      className="w-full flex-row-reverse justify-start"
-      {...props}
-    />
-  );
-}
 
 type SeasonSectionProps = {
   collection: TitleCollection;
@@ -152,6 +146,8 @@ type SeasonSectionProps = {
   onRunEpisodeSearch?: (episode: CollectionEpisode) => void;
   onOpenEpisodeHistory?: (episode: CollectionEpisode) => void;
   onOpenSeasonHistory?: (collection: TitleCollection) => void;
+  /** Opens the Files page narrowed to one season of the title. */
+  onManageSeasonFiles?: (seasonNumber: number) => void;
   onQueueFromEpisodeSearch?: (
     episode: CollectionEpisode,
     release: Release,
@@ -185,7 +181,10 @@ type SeasonSectionProps = {
     release: Release,
   ) => Promise<void> | void;
   onDeleteFile?: (fileId: string) => void;
-  onMakePrimaryFile?: (fileId: string) => Promise<void> | void;
+  onMakePrimaryFile?: (
+    fileId: string,
+    episodeId?: string,
+  ) => Promise<void> | void;
   onAssignFileToEpisode?: (fileId: string) => void;
   primaryMovieFileUpdatingId?: string | null;
   /**
@@ -204,6 +203,10 @@ type SeasonSectionProps = {
   onToggleUnloadedSeasonSelected?: (collectionId: string) => void;
   /** The season was ticked before its episodes loaded and is waiting on them. */
   seasonSelectionQueued?: boolean;
+  /** Hands the season's and its episodes' menus to the screen's gesture. */
+  registerItemMenu?: RegisterSeriesItemMenu;
+  /** Opens the screen's one item menu. */
+  onOpenItemMenu?: (request: ItemMenuRequest) => void;
 };
 
 const EPISODE_SCOPED_PROPS = new Set<keyof SeasonSectionProps>([
@@ -301,6 +304,7 @@ function SeasonSectionImpl({
   onRunEpisodeSearch,
   onOpenEpisodeHistory,
   onOpenSeasonHistory,
+  onManageSeasonFiles,
   onQueueFromEpisodeSearch,
   onQueueAdditionalFromEpisodeSearch,
   autoSearchLoadingByEpisode,
@@ -327,6 +331,8 @@ function SeasonSectionImpl({
   onSetSeasonSelected,
   onToggleUnloadedSeasonSelected,
   seasonSelectionQueued = false,
+  registerItemMenu,
+  onOpenItemMenu,
 }: SeasonSectionProps) {
   const t = useTranslate();
   const seasonSearchProfiles = selectableQualityProfiles(qualityProfiles);
@@ -358,7 +364,6 @@ function SeasonSectionImpl({
     sectionRef,
     SEASON_ACTIONS_MENU_MAX_WIDTH,
   );
-  const [actionsMenuOpen, setActionsMenuOpen] = React.useState(false);
   const stableSubtitleDownloads = subtitleDownloads ?? EMPTY_SUBTITLE_DOWNLOADS;
   const selectionEnabled = Boolean(onToggleEpisodeSelected);
   const layoutHeadings = React.useMemo(
@@ -503,6 +508,129 @@ function SeasonSectionImpl({
   const showCollectionHeader = true;
   const showSectionContent = expanded;
 
+  const handleToggleSeasonMonitored = () => {
+    if (!onSetCollectionMonitored) {
+      return;
+    }
+
+    setSeasonToggling(true);
+    const nextMonitored = seasonCheckedState !== true;
+    onSetCollectionMonitored(collection.id, nextMonitored).finally(() =>
+      setSeasonToggling(false),
+    );
+  };
+  const handleSeasonInteractiveSearch = () => {
+    setSeasonSearchOpen(true);
+    onRunSeasonInteractiveSearch?.();
+  };
+  const seasonSelectionDisabled =
+    !seasonSelectable || (!episodesReady && !onToggleUnloadedSeasonSelected);
+  const scoreRefresh = useScoreRefresh();
+  const scoreSelection = { seasonIds: [collection.id] };
+  const seasonName = seasonHeading(collection, t);
+  const seasonNumber = seasonNumberOfCollection(collection.collectionIndex);
+  const seasonMenuContents = (): Pick<
+    ItemMenuRequest,
+    "heading" | "entries"
+  > => ({
+    heading: seasonName,
+    entries: joinMenuGroups([
+      openMenuEntries(t, expanded, onToggle),
+      [
+        {
+          kind: "action",
+          id: "monitor",
+          label: t("title.seasonMonitored"),
+          icon: seasonCheckedState === false ? EyeOff : Eye,
+          disabled: !onSetCollectionMonitored || seasonToggling,
+          onSelect: handleToggleSeasonMonitored,
+        },
+        ...(canRefreshScores
+          ? scoreRefreshMenuEntries(t, scoreRefresh, scoreSelection)
+          : []),
+        ...(onOpenSeasonHistory
+          ? [
+              {
+                kind: "action",
+                id: "history",
+                label: t("history.title"),
+                icon: History,
+                onSelect: () => onOpenSeasonHistory(collection),
+              } as const,
+            ]
+          : []),
+        ...(onManageSeasonFiles && seasonNumber !== null
+          ? [
+              {
+                kind: "action",
+                id: "manage-files",
+                label: t("libraryFiles.manage"),
+                icon: HardDrive,
+                onSelect: () => onManageSeasonFiles(seasonNumber),
+              } as const,
+            ]
+          : []),
+        ...(onRunSeasonSearch && seasonSearchProfiles.length > 1
+          ? seasonSearchProfiles.map(
+              (profile) =>
+                ({
+                  kind: "action",
+                  id: `auto-search-${profile.key || "main"}`,
+                  label: t("qualityProfiles.autoSearch.forProfile", {
+                    name: qualityProfileDisplayName(profile, t),
+                  }),
+                  icon: Zap,
+                  disabled: seasonSearchLoading === true,
+                  onSelect: () =>
+                    onRunSeasonSearch(profile.isMain ? undefined : profile.key),
+                }) as const,
+            )
+          : []),
+        ...(onRunSeasonSearch && seasonSearchProfiles.length <= 1
+          ? [
+              {
+                kind: "action",
+                id: "auto-search",
+                label: t("label.search"),
+                icon: Zap,
+                disabled: seasonSearchLoading === true,
+                onSelect: () => onRunSeasonSearch(),
+              } as const,
+            ]
+          : []),
+        ...(onRunSeasonInteractiveSearch && onQueueFromSeasonSearch
+          ? [
+              {
+                kind: "action",
+                id: "interactive-search",
+                label: t("label.interactiveSearch"),
+                icon: Search,
+                disabled: seasonInteractiveSearchLoading,
+                onSelect: handleSeasonInteractiveSearch,
+              } as const,
+            ]
+          : []),
+      ],
+      selectionEnabled
+        ? [
+            selectMenuEntry(
+              t,
+              seasonCheckboxState === true,
+              seasonSelectionDisabled,
+              handleToggleSeasonSelection,
+            ),
+          ]
+        : [],
+    ]),
+  });
+  const headerId = seriesOverviewSeasonToggleId(collection.collectionIndex);
+  const menuItemKey = seriesMenuItemKey("season", collection.id);
+  useRegisterSeriesItemMenu(registerItemMenu, menuItemKey, {
+    name: seasonName,
+    openerId: headerId,
+    contents: seasonMenuContents,
+  });
+
   return (
     <div
       ref={sectionRef}
@@ -513,7 +641,8 @@ function SeasonSectionImpl({
     >
       {showCollectionHeader ? (
         <div
-          id={seriesOverviewSeasonToggleId(collection.collectionIndex)}
+          id={headerId}
+          data-series-menu-item={registerItemMenu ? menuItemKey : undefined}
           role="button"
           tabIndex={0}
           aria-expanded={expanded}
@@ -528,8 +657,9 @@ function SeasonSectionImpl({
           // inset and the header takes the section's corner radius, keeping the
           // ring whole at the corners.
           className={cn(
-            "flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 bg-card/60 px-4 py-2 text-left transition hover:bg-accent/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--scry-focus)]",
+            "flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 bg-card/60 px-4 py-2 max-sm:gap-y-1 max-sm:px-3 text-left transition hover:bg-accent/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--scry-focus)]",
             expanded ? "rounded-t-[inherit]" : "rounded-[inherit]",
+            registerItemMenu && ITEM_MENU_HOLD_CLASS,
           )}
         >
           <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -548,10 +678,7 @@ function SeasonSectionImpl({
                   size="table"
                   className="shrink-0"
                   checked={seasonCheckboxState}
-                  disabled={
-                    !seasonSelectable ||
-                    (!episodesReady && !onToggleUnloadedSeasonSelected)
-                  }
+                  disabled={seasonSelectionDisabled}
                   aria-label={t("seriesOverview.selectSeasonForDelete", {
                     name: seasonHeading(collection, t),
                   })}
@@ -566,7 +693,7 @@ function SeasonSectionImpl({
               disabled={!onSetCollectionMonitored || seasonToggling}
               aria-label={t("title.seasonMonitored")}
               className={cn(
-                "inline-flex size-6 shrink-0 items-center justify-center rounded transition-colors",
+                "touch-target inline-flex size-6 shrink-0 items-center justify-center rounded transition-colors",
                 seasonToggling && "opacity-50",
                 seasonCheckedState === true
                   ? "text-[var(--scry-success-text-soft)]"
@@ -576,15 +703,7 @@ function SeasonSectionImpl({
               )}
               onClick={(event) => {
                 event.stopPropagation();
-                if (!onSetCollectionMonitored) {
-                  return;
-                }
-
-                setSeasonToggling(true);
-                const nextMonitored = seasonCheckedState !== true;
-                onSetCollectionMonitored(collection.id, nextMonitored).finally(
-                  () => setSeasonToggling(false),
-                );
+                handleToggleSeasonMonitored();
               }}
             >
               {seasonCheckedState === false ? (
@@ -595,7 +714,7 @@ function SeasonSectionImpl({
             </button>
             <Chevron className="h-4 w-4 shrink-0 text-muted-foreground" />
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-foreground">
+              <p className="truncate text-sm font-semibold text-foreground max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere]">
                 {seasonHeading(collection, t)}
               </p>
               {episodeRangeLabel ? (
@@ -608,135 +727,55 @@ function SeasonSectionImpl({
           <div
             className={cn(
               "ml-auto flex shrink-0 items-center gap-2 empty:hidden",
-              actionsInMenu && "gap-1.5",
+              actionsInMenu && "gap-1.5 max-sm:contents",
             )}
           >
-            {collectionSizeLabel ? (
-              <span className="text-xs tabular-nums text-muted-foreground">
-                {collectionSizeLabel}
+            {/* On a phone the name keeps its line; size and count sit below. */}
+            <div
+              className={cn(
+                "contents",
+                actionsInMenu &&
+                  "max-sm:order-last max-sm:flex max-sm:basis-full max-sm:items-center max-sm:gap-3 max-sm:empty:hidden",
+              )}
+            >
+              {collectionSizeLabel ? (
+                <span className="text-xs tabular-nums text-muted-foreground">
+                  {collectionSizeLabel}
+                </span>
+              ) : null}
+              {!isSpecials && collectionEpisodeProgress ? (
+                <EpisodeProgressBar
+                  progress={collectionEpisodeProgress}
+                  compact
+                  className={
+                    actionsInMenu
+                      ? "w-20 max-sm:mx-0 max-sm:w-28"
+                      : "w-[6.75rem]"
+                  }
+                />
+              ) : null}
+            </div>
+            {actionsInMenu && onOpenItemMenu ? (
+              // The header's own click and keys expand the season.
+              <span
+                className="ml-auto inline-flex shrink-0"
+                onClick={(event) => event.stopPropagation()}
+                onKeyDown={(event) => event.stopPropagation()}
+              >
+                <ItemMenuButton
+                  id={selectorId("season-actions", collection.id)}
+                  menu={{ open: onOpenItemMenu }}
+                  label={t("title.menuActionsFor", { name: seasonName })}
+                  request={seasonMenuContents}
+                />
               </span>
-            ) : null}
-            {!isSpecials && collectionEpisodeProgress ? (
-              <EpisodeProgressBar
-                progress={collectionEpisodeProgress}
-                compact
-                className={actionsInMenu ? "w-20" : "w-[6.75rem]"}
-              />
-            ) : null}
-            {actionsInMenu ? (
-              <Popover open={actionsMenuOpen} onOpenChange={setActionsMenuOpen}>
-                <PopoverTrigger asChild>
-                  <Button
-                    id={`season-actions-${collection.id}`}
-                    type="button"
-                    size="icon-sm"
-                    variant="secondary"
-                    aria-label={`${seasonHeading(collection, t)} — ${t("label.actions")}`}
-                    className={cn(
-                      boxedActionButtonBaseClass,
-                      boxedActionButtonToneClass.neutral,
-                      "ml-auto shrink-0",
-                    )}
-                    onKeyDown={(event) => event.stopPropagation()}
-                    onClick={(event) => event.stopPropagation()}
-                  >
-                    <EllipsisVertical className="h-4 w-4" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent
-                  align="end"
-                  className="flex w-max flex-col gap-0.5 p-1"
-                  onKeyDown={(event) => event.stopPropagation()}
-                  onClick={(event) => event.stopPropagation()}
-                >
-                  {canRefreshScores ? (
-                    <RefreshScoresButton
-                      appearance="menu"
-                      id={`season-refresh-scores-${collection.id}`}
-                      selection={{ seasonIds: [collection.id] }}
-                    />
-                  ) : null}
-                  {onOpenSeasonHistory ? (
-                    <SeasonActionsMenuItem
-                      id={`season-history-${collection.id}`}
-                      onClick={() => {
-                        setActionsMenuOpen(false);
-                        onOpenSeasonHistory(collection);
-                      }}
-                    >
-                      <History className="h-4 w-4" />
-                      {t("history.title")}
-                    </SeasonActionsMenuItem>
-                  ) : null}
-                  {onRunSeasonSearch && seasonSearchProfiles.length > 1
-                    ? seasonSearchProfiles.map((profile) => (
-                        <SeasonActionsMenuItem
-                          key={profile.key || "main"}
-                          id={`${seriesOverviewSeasonSearchId(collection.id)}-quality-profile-${profile.key || "main"}`}
-                          disabled={seasonSearchLoading === true}
-                          onClick={() => {
-                            setActionsMenuOpen(false);
-                            onRunSeasonSearch(
-                              profile.isMain ? undefined : profile.key,
-                            );
-                          }}
-                        >
-                          {seasonSearchLoading === true ? (
-                            <LoadingMark className="h-4 w-4" />
-                          ) : (
-                            <Zap className="h-4 w-4" />
-                          )}
-                          {t("qualityProfiles.autoSearch.forProfile", {
-                            name: qualityProfileDisplayName(profile, t),
-                          })}
-                        </SeasonActionsMenuItem>
-                      ))
-                    : null}
-                  {onRunSeasonSearch && seasonSearchProfiles.length <= 1 ? (
-                    <SeasonActionsMenuItem
-                      id={seriesOverviewSeasonSearchId(collection.id)}
-                      disabled={seasonSearchLoading === true}
-                      onClick={() => {
-                        setActionsMenuOpen(false);
-                        onRunSeasonSearch();
-                      }}
-                    >
-                      {seasonSearchLoading === true ? (
-                        <LoadingMark className="h-4 w-4" />
-                      ) : (
-                        <Zap className="h-4 w-4" />
-                      )}
-                      {t("label.search")}
-                    </SeasonActionsMenuItem>
-                  ) : null}
-                  {onRunSeasonInteractiveSearch && onQueueFromSeasonSearch ? (
-                    <SeasonActionsMenuItem
-                      id={seriesOverviewSeasonInteractiveSearchId(
-                        collection.id,
-                      )}
-                      disabled={seasonInteractiveSearchLoading}
-                      onClick={() => {
-                        setActionsMenuOpen(false);
-                        setSeasonSearchOpen(true);
-                        onRunSeasonInteractiveSearch();
-                      }}
-                    >
-                      {seasonInteractiveSearchLoading ? (
-                        <LoadingMark className="h-4 w-4" />
-                      ) : (
-                        <Search className="h-4 w-4" />
-                      )}
-                      {t("label.interactiveSearch")}
-                    </SeasonActionsMenuItem>
-                  ) : null}
-                </PopoverContent>
-              </Popover>
             ) : null}
             {canRefreshScores && !actionsInMenu ? (
               <RefreshScoresButton
                 appearance="icon"
                 id={`season-refresh-scores-${collection.id}`}
-                selection={{ seasonIds: [collection.id] }}
+                selection={scoreSelection}
+                refresh={scoreRefresh}
               />
             ) : null}
             {onOpenSeasonHistory && !actionsInMenu ? (
@@ -797,8 +836,7 @@ function SeasonSectionImpl({
                 disabled={seasonInteractiveSearchLoading}
                 onClick={(event) => {
                   event.stopPropagation();
-                  setSeasonSearchOpen(true);
-                  onRunSeasonInteractiveSearch();
+                  handleSeasonInteractiveSearch();
                 }}
                 label={t("series.interactiveSearchSeason")}
                 tooltip={t("help.seasonInteractiveSearchTooltip")}
@@ -892,7 +930,7 @@ function SeasonSectionImpl({
             <div
               className={cn(
                 showCollectionHeader && "border-t border-border",
-                "p-2",
+                "p-2 max-sm:p-1.5",
               )}
             >
               <div className="space-y-2">
@@ -952,6 +990,7 @@ function SeasonSectionImpl({
                       onRunEpisodeSearch={onRunEpisodeSearch}
                       onSetEpisodeMonitored={onSetEpisodeMonitored}
                       onToggleSelected={onToggleEpisodeSelected}
+                      registerItemMenu={registerItemMenu}
                       selected={selectedEpisodeIds?.has(episode.id) ?? false}
                       selectionPending={
                         pendingEpisodeIds?.has(episode.id) ?? false
@@ -1066,6 +1105,7 @@ function SeasonSectionImpl({
                         onRunEpisodeSearch={onRunEpisodeSearch}
                         onSetEpisodeMonitored={onSetEpisodeMonitored}
                         onToggleSelected={onToggleEpisodeSelected}
+                        registerItemMenu={registerItemMenu}
                         selected={selectedEpisodeIds?.has(episode.id) ?? false}
                         selectionPending={
                           pendingEpisodeIds?.has(episode.id) ?? false

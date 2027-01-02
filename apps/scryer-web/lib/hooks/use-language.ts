@@ -126,13 +126,23 @@ export function writeStoredLanguageCode(code: string) {
 
 type UseLanguageOptions = {
   onLanguageSet?: (code: LocaleCode, label: string) => void;
+  /**
+   * Shows a failure where the app's toasts are not mounted. Keep it stable
+   * between renders. Without it the failure is a toast.
+   */
+  onError?: (message: string) => void;
 };
+
+function showErrorToast(message: string) {
+  toast.error(message);
+}
 
 export function useLanguage(
   searchParams: URLSearchParams,
   options: UseLanguageOptions = {},
 ) {
   const onLanguageSet = options.onLanguageSet;
+  const onError = options.onError ?? showErrorToast;
   const {
     uiSettings,
     uiSettingsLoaded,
@@ -195,14 +205,14 @@ export function useLanguage(
         }
         if (result.error || !result.data?.setMyUiSettings) {
           if (reportFailure) {
-            toast.error(translate("status.languageSaveFailed", code));
+            onError(translate("status.languageSaveFailed", code));
           }
           return;
         }
         setUiSettings(result.data.setMyUiSettings);
       });
     },
-    [saveUiSettings, setUiSettings, uiSettings],
+    [onError, saveUiSettings, setUiSettings, uiSettings],
   );
 
   // An explicit choice ends any `?lang=` override for the tab, is kept for
@@ -248,12 +258,12 @@ export function useLanguage(
           if (requestId !== languageRequestRef.current) {
             return;
           }
-          toast.error(
+          onError(
             `Failed to load ${getLanguageLabel(normalized)} translations.`,
           );
         });
     },
-    [onLanguageSet],
+    [onError, onLanguageSet],
   );
 
   const setLanguagePreference = useCallback(

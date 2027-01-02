@@ -1,0 +1,21 @@
+# The stills of the disc's titles that come before it is read, and why any
+# did not. Variables: {"importId": "..."}
+query OpticalEarlyPreviews($importId: ID!) {
+  opticalEarlyPreviews(importId: $importId) {
+    running
+    state
+    cause
+    titles {
+      discTitleId
+      stills {
+        sample
+        atMs
+        chapter
+      }
+      missing {
+        sample
+        cause
+      }
+    }
+  }
+}

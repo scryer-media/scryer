@@ -110,39 +110,39 @@ impl AppUseCase {
     ) -> AppResult<ApplicationUpgradeJobAccepted> {
         if request.expected_tag.trim().is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::application_upgrade::EXPECTEDTAG_REQUIRED,
+                crate::ApplicationUpgradeReason::ExpectedtagRequired,
                 "expectedTag must not be empty".to_string(),
             ));
         }
         if request.expected_version.trim().is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::application_upgrade::EXPECTEDVERSION_REQUIRED,
+                crate::ApplicationUpgradeReason::ExpectedversionRequired,
                 "expectedVersion must not be empty".to_string(),
             ));
         }
 
         let notice = self.smg_scryer_update_notice().await?.ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::application_upgrade::NO_APPLICATION_UPDATE_NOTICE_UNAVAILABLE,
+                crate::ApplicationUpgradeReason::NoApplicationUpdateNoticeUnavailable,
                 "no application update notice is available".to_string(),
             )
         })?;
         if !notice.available {
             return Err(AppError::validation_refused(
-                crate::error_reasons::application_upgrade::APPLICATION_UPDATE_NOTICE_UNAVAILABLE,
+                crate::ApplicationUpgradeReason::ApplicationUpdateNoticeUnavailable,
                 "the application update notice is not available".to_string(),
             ));
         }
         if notice.latest_tag != request.expected_tag {
-            return Err(AppError::validation_refused(crate::error_reasons::application_upgrade::EXPECTEDTAG_DOES_NOT_MATCH_CURRENT_APPLICATION_UPDATE_NOTICE, "expectedTag does not match the current application update notice".to_string()));
+            return Err(AppError::validation_refused(crate::ApplicationUpgradeReason::ExpectedtagDoesNotMatchCurrentApplicationUpdateNotice, "expectedTag does not match the current application update notice".to_string()));
         }
         if notice.latest_version != request.expected_version {
-            return Err(AppError::validation_refused(crate::error_reasons::application_upgrade::EXPECTEDVERSION_DOES_NOT_MATCH_CURRENT_APPLICATION_UPDATE_NOTICE, "expectedVersion does not match the current application update notice".to_string()));
+            return Err(AppError::validation_refused(crate::ApplicationUpgradeReason::ExpectedversionDoesNotMatchCurrentApplicationUpdateNotice, "expectedVersion does not match the current application update notice".to_string()));
         }
 
         let expected_version = Version::parse(&request.expected_version).map_err(|error| {
             AppError::validation_refused(
-                crate::error_reasons::application_upgrade::EXPECTEDVERSION_INVALID,
+                crate::ApplicationUpgradeReason::ExpectedversionInvalid,
                 format!("expectedVersion must be valid semver: {error}"),
             )
         })?;
@@ -151,7 +151,7 @@ impl AppUseCase {
         })?;
         if expected_version <= running_version {
             return Err(AppError::validation_refused(
-                crate::error_reasons::application_upgrade::EXPECTEDVERSION_INVALID,
+                crate::ApplicationUpgradeReason::ExpectedversionInvalid,
                 "expectedVersion must be strictly newer than the running version".to_string(),
             ));
         }
@@ -163,7 +163,7 @@ impl AppUseCase {
                 | InstallationKind::MacosAppBundle
         ) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::application_upgrade::INSTALLATION_UNAVAILABLE,
+                crate::ApplicationUpgradeReason::InstallationUnavailable,
                 "application upgrade installation is not eligible".to_string(),
             ));
         }
@@ -177,7 +177,7 @@ impl AppUseCase {
             .await
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::application_upgrade::JOB_ALREADY_RUNNING,
+                crate::ApplicationUpgradeReason::JobAlreadyRunning,
                 "an application upgrade job is already running".to_string(),
             ));
         }
@@ -197,7 +197,8 @@ impl AppUseCase {
                 ))
                 .owner(Some(actor.id.clone()))
                 .progress_json(
-                    serde_json::to_string(&ApplicationUpgradeProgress::checking(&request)).ok(),
+                    scryer_codec::json::to_string(&ApplicationUpgradeProgress::checking(&request))
+                        .ok(),
                 ),
             )
             .await?;
@@ -311,10 +312,16 @@ impl AppUseCase {
         dependencies: UpgradePipelineDependencies<'_>,
     ) -> AppResult<()> {
         if manifest.tag != request.expected_tag {
-            return Err(AppError::validation_refused(crate::error_reasons::application_upgrade::UPGRADE_MANIFEST_TAG_DOES_NOT_MATCH_EXPECTEDTAG, "upgrade manifest tag does not match expectedTag".to_string()));
+            return Err(AppError::validation_refused(
+                crate::ApplicationUpgradeReason::UpgradeManifestTagDoesNotMatchExpectedtag,
+                "upgrade manifest tag does not match expectedTag".to_string(),
+            ));
         }
         if manifest.version != request.expected_version {
-            return Err(AppError::validation_refused(crate::error_reasons::application_upgrade::UPGRADE_MANIFEST_VERSION_DOES_NOT_MATCH_EXPECTEDVERSION, "upgrade manifest version does not match expectedVersion".to_string()));
+            return Err(AppError::validation_refused(
+                crate::ApplicationUpgradeReason::UpgradeManifestVersionDoesNotMatchExpectedversion,
+                "upgrade manifest version does not match expectedVersion".to_string(),
+            ));
         }
         let artifact = select_artifact(manifest, request.installation_kind)?.clone();
 
@@ -661,7 +668,7 @@ impl AppUseCase {
             })?;
         let install_dir = executable_path.parent().map(PathBuf::from).ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::application_upgrade::RUNNING_EXECUTABLE_NO_PARENT_DIRECTORY,
+                crate::ApplicationUpgradeReason::RunningExecutableNoParentDirectory,
                 "running executable has no parent directory".to_string(),
             )
         })?;
@@ -693,7 +700,7 @@ impl AppUseCase {
                 continue;
             }
             return Err(AppError::validation_refused(
-                crate::error_reasons::application_upgrade::BACKUP_ALREADY_EXISTS,
+                crate::ApplicationUpgradeReason::BackupAlreadyExists,
                 format!(
                     "refusing to overwrite existing application backup '{}'",
                     existing_backup.display()
@@ -725,7 +732,7 @@ impl AppUseCase {
         run: &mut JobRunRecord,
         progress: ApplicationUpgradeProgress,
     ) -> AppResult<()> {
-        run.progress_json = serde_json::to_string(&progress).ok();
+        run.progress_json = scryer_codec::json::to_string(&progress).ok();
         run.updated_at = chrono::Utc::now();
         let updated = self.services.events.job_runs.update_job_run(run).await?;
         *run = updated.clone();
@@ -746,7 +753,7 @@ impl AppUseCase {
         let mut progress = run
             .progress_json
             .as_deref()
-            .and_then(|raw| serde_json::from_str::<ApplicationUpgradeProgress>(raw).ok())
+            .and_then(|raw| scryer_codec::json::from_str::<ApplicationUpgradeProgress>(raw).ok())
             .unwrap_or(ApplicationUpgradeProgress {
                 status: JobRunStatus::Running.as_str().to_string(),
                 phase: phases::CHECKING.to_string(),
@@ -760,7 +767,7 @@ impl AppUseCase {
         progress.error = Some(error_text.clone());
         let now = chrono::Utc::now();
         run.status = JobRunStatus::Failed;
-        run.progress_json = serde_json::to_string(&progress).ok();
+        run.progress_json = scryer_codec::json::to_string(&progress).ok();
         run.summary_text = Some("Application upgrade failed".to_string());
         run.error_text = Some(error_text.clone());
         run.completed_at = Some(now);
@@ -805,7 +812,7 @@ impl AppUseCase {
         };
         if journal.schema != JOURNAL_SCHEMA {
             return Err(AppError::validation_refused(
-                crate::error_reasons::application_upgrade::JOURNAL_SCHEMA_UNSUPPORTED,
+                crate::ApplicationUpgradeReason::JournalSchemaUnsupported,
                 format!(
                     "unsupported application upgrade journal schema '{}'",
                     journal.schema
@@ -924,7 +931,7 @@ impl AppUseCase {
         }
         if journal.phase != phases::RESTARTING {
             return Err(AppError::validation_refused(
-                crate::error_reasons::application_upgrade::JOURNAL_PHASE_UNSUPPORTED,
+                crate::ApplicationUpgradeReason::JournalPhaseUnsupported,
                 format!(
                     "unsupported application upgrade journal phase '{}'",
                     journal.phase
@@ -1035,7 +1042,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::application_upgrade::RUN_NOT_FOUND,
+                    crate::ApplicationUpgradeReason::RunNotFound,
                     format!("application upgrade run {}", journal.run_id),
                 )
             })?;
@@ -1053,7 +1060,7 @@ impl AppUseCase {
         let mut progress = run
             .progress_json
             .as_deref()
-            .and_then(|raw| serde_json::from_str::<ApplicationUpgradeProgress>(raw).ok())
+            .and_then(|raw| scryer_codec::json::from_str::<ApplicationUpgradeProgress>(raw).ok())
             .unwrap_or(ApplicationUpgradeProgress {
                 status: JobRunStatus::Running.as_str().to_string(),
                 phase: phases::RESTARTING.to_string(),
@@ -1067,7 +1074,7 @@ impl AppUseCase {
         progress.error = error_text.clone();
         let now = chrono::Utc::now();
         run.status = status;
-        run.progress_json = serde_json::to_string(&progress).ok();
+        run.progress_json = scryer_codec::json::to_string(&progress).ok();
         run.summary_text = summary_text.clone();
         run.error_text = error_text.clone();
         run.completed_at = Some(now);
@@ -1422,7 +1429,7 @@ fn ensure_available_space(path: &Path, required_bytes: u64) -> AppResult<()> {
         })?;
     if space.available_bytes < required_bytes {
         return Err(AppError::validation_refused(
-            crate::error_reasons::application_upgrade::INSUFFICIENT_FREE_SPACE_APPLICATION_UPGRADE,
+            crate::ApplicationUpgradeReason::InsufficientFreeSpaceApplicationUpgrade,
             format!(
                 "insufficient free space for application upgrade: need {required_bytes} bytes, have {} bytes",
                 space.available_bytes
@@ -1467,7 +1474,7 @@ fn remove_dir_if_exists(path: &Path) -> AppResult<()> {
     application_updater::journal::remove_dir_if_exists(path).map_err(map_updater_error)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod tests {
     use super::*;
     #[cfg(unix)]
@@ -1754,7 +1761,7 @@ mod tests {
         assert_eq!(journal.executable_path, executable_path);
         assert_eq!(journal.backup_path, backup_path);
         let progress: ApplicationUpgradeProgress =
-            serde_json::from_str(run.progress_json.as_deref().expect("running progress"))
+            scryer_codec::json::from_str(run.progress_json.as_deref().expect("running progress"))
                 .expect("decode progress");
         assert_eq!(run.status, JobRunStatus::Running);
         assert_eq!(progress.status, JobRunStatus::Running.as_str());

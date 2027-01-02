@@ -582,8 +582,8 @@ async fn an_import_resolver_enters_the_feed_but_sees_no_other_library() {
         .await
         .expect_err("a member without a grant is refused");
     assert_eq!(
-        refused.reason(),
-        Some(crate::error_reasons::events::LIBRARY_ACCESS_DENIED)
+        crate::EventReason::of(&refused),
+        Some(crate::EventReason::LibraryAccessDenied)
     );
 }
 
@@ -622,6 +622,7 @@ fn import_rejected(title: &Title, n: usize) -> DomainEventPayload {
         reason_code: None,
         skip_reason: None,
         episode_ids: Vec::new(),
+        source_fault: None,
     })
 }
 

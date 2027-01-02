@@ -1,7 +1,5 @@
 use anyhow::{Context, Result, anyhow, bail};
-use base64::Engine;
 use clap::{Args, Parser, Subcommand};
-use serde::Deserialize;
 // Dev-only fixed encryption key; existing local dev databases were sealed with it.
 #[allow(clippy::disallowed_types)]
 use sha2::{Digest, Sha256};
@@ -9,7 +7,6 @@ use sha2::{Digest, Sha256};
 use signal_hook::consts::signal::{SIGINT, SIGTERM};
 #[cfg(unix)]
 use signal_hook::iterator::{Handle as SignalHandle, Signals};
-use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, Write};
 #[cfg(unix)]
@@ -19,7 +16,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use xtask_support::{TaskContext, ok, run_status, step, warn};
+use xtask_support::{TaskContext, ok, run_status, step, trust_root, warn};
 
 mod oauth_dev_flow;
 mod profile;
@@ -28,43 +25,11 @@ const BACKEND_SHUTDOWN_GRACE_PERIOD: std::time::Duration = std::time::Duration::
 const DEFAULT_SERVE_BIND: &str = "127.0.0.1:18080";
 const DEFAULT_SERVE_FRONTEND_PORT: u16 = 3000;
 const DEFAULT_SERVE_BACKEND_RUST_MIN_STACK: &str = "16777216";
-const XTASK_SERVE_DEV_API_KEY_SEED: &str = "admin|xtask-serve|ska_AAAAAAAAAAAAAAAAAAAAAA.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|never";
-const BUILTIN_VERSION_MANIFEST_PATH: &str = "crates/scryer-plugins/builtin-versions.json";
-const BUILTIN_ASSET_DIR: &str = "crates/scryer-plugins/builtins";
-
-struct ServeBuiltinAssetSpec {
-    plugin_id: &'static str,
-    artifact_stem: &'static str,
-}
-
-const SERVE_BUILTIN_ASSETS: &[ServeBuiltinAssetSpec] = &[
-    ServeBuiltinAssetSpec {
-        plugin_id: "newznab",
-        artifact_stem: "newznab_indexer",
-    },
-    ServeBuiltinAssetSpec {
-        plugin_id: "torznab",
-        artifact_stem: "torznab_indexer",
-    },
-];
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct ServeBuiltinVersionManifest {
-    schema_version: u32,
-    plugins: BTreeMap<String, ServeBuiltinVersionPin>,
-}
-
-#[derive(Deserialize)]
-struct ServeBuiltinVersionPin {
-    version: String,
-}
-
-#[derive(Deserialize)]
-struct ServeBuiltinDescriptor {
-    id: String,
-    version: String,
-}
+/// The administrator key local tools use against `xtask serve`. Everyone can
+/// read it here, so it is seeded only while nothing but this machine can reach
+/// the servers.
+const LOOPBACK_DEV_API_KEY: &str =
+    "ska_AAAAAAAAAAAAAAAAAAAAAA.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 
 #[cfg(unix)]
 struct SignalForwarder {
@@ -120,8 +85,9 @@ struct Cli {
 #[derive(Subcommand)]
 enum Commands {
     Release(ReleaseArgs),
-    Builtins(BuiltinsArgs),
     Migrations(MigrationsArgs),
+    /// Fetch and verify the Sigstore trust root the build embeds
+    TrustRoot,
     BuildTestPluginFixture,
     #[command(name = "oauth")]
     OAuth(OAuthArgs),
@@ -146,18 +112,6 @@ struct ReleaseArgs {
     #[arg(long)]
     allow_breaking_api: bool,
     version: Option<String>,
-}
-
-#[derive(Args)]
-struct BuiltinsArgs {
-    #[command(subcommand)]
-    command: BuiltinsCommand,
-}
-
-#[derive(Subcommand)]
-enum BuiltinsCommand {
-    Sync,
-    Materialize,
 }
 
 #[derive(Args)]
@@ -255,6 +209,11 @@ struct ServeArgs {
         help = "Run xtask serve against a managed PostgreSQL Docker container instead of the default SQLite datastore"
     )]
     postgres: bool,
+    #[arg(
+        long,
+        help = "Let other devices on the network open the Vite dev server, with an API key made for this run"
+    )]
+    lan: bool,
     #[arg(long, help = "Reset the selected datastore before starting Scryer")]
     clean: bool,
 }
@@ -310,8 +269,8 @@ fn main() -> Result<()> {
 
     match cli.command {
         Commands::Release(args) => delegate_release(&ctx, &args),
-        Commands::Builtins(args) => delegate_builtins(&ctx, &args),
         Commands::Migrations(args) => delegate_migrations(&ctx, &args),
+        Commands::TrustRoot => trust_root::materialize(&ctx).map(drop),
         Commands::BuildTestPluginFixture => build_test_plugin_fixture(&ctx),
         Commands::OAuth(args) => match args.command {
             OAuthCommand::DevFlow(args) => oauth_dev_flow::run(&ctx, args),
@@ -352,14 +311,6 @@ fn delegate_release(ctx: &TaskContext, args: &ReleaseArgs) -> Result<()> {
     if let Some(version) = &args.version {
         forwarded.push(version.clone());
     }
-    delegate_to_package(ctx, "xtask-release", &forwarded)
-}
-
-fn delegate_builtins(ctx: &TaskContext, args: &BuiltinsArgs) -> Result<()> {
-    let forwarded = match args.command {
-        BuiltinsCommand::Sync => vec!["builtins".to_string(), "sync".to_string()],
-        BuiltinsCommand::Materialize => vec!["builtins".to_string(), "materialize".to_string()],
-    };
     delegate_to_package(ctx, "xtask-release", &forwarded)
 }
 
@@ -425,13 +376,33 @@ fn pinned_toolchain_channel(toolchain_toml: &str) -> Option<String> {
     })
 }
 
+/// The WASI targets the fixtures are built for, each with the file name its
+/// build has in a fixture folder.
+const TEST_PLUGIN_TARGETS: [(&str, &str); 2] = [
+    ("wasm32-wasip2", "plugin.wasm"),
+    ("wasm32-wasip3", "plugin-wasip3.wasm"),
+];
+
+/// The components of `test-plugins/test-components`: one per plugin family,
+/// one more archive extractor and one more indexer, and one that only writes
+/// files.
+const TEST_COMPONENTS: [&str; 9] = [
+    "archive",
+    "archive_async",
+    "download_client",
+    "indexer_json",
+    "indexer_rows",
+    "limited_writer",
+    "list",
+    "notification",
+    "subtitle",
+];
+
 fn build_test_plugin_fixture(ctx: &TaskContext) -> Result<()> {
-    let manifest = ctx.repo_root.join("test-plugins/test-indexer/Cargo.toml");
     let build_target = ctx.repo_root.join("target/test-plugin-build");
     let fixtures_dir = ctx.repo_root.join("target/test-plugin-fixtures");
-    let fixture_dir = fixtures_dir.join("test-indexer");
 
-    step("Building test indexer WebAssembly fixture from source");
+    step("Building test plugin WebAssembly fixtures from source");
     let toolchain_file = ctx.repo_root.join("rust-toolchain.toml");
     let toolchain = pinned_toolchain_channel(
         &fs::read_to_string(&toolchain_file)
@@ -441,53 +412,54 @@ fn build_test_plugin_fixture(ctx: &TaskContext) -> Result<()> {
     let mut locate_rustc = ctx.command_in("rustup", &ctx.repo_root);
     locate_rustc.args(["which", "rustc", "--toolchain", &toolchain]);
     let rustc = PathBuf::from(run_capture(&mut locate_rustc)?.trim());
-    let mut build = ctx.command_in("rustup", &ctx.repo_root);
-    build
-        .args([
-            "run",
-            &toolchain,
-            "cargo",
-            "build",
-            "--locked",
-            "--release",
-            "--target",
-            "wasm32-wasip2",
-            "--manifest-path",
-        ])
-        .arg(&manifest)
-        .arg("--target-dir")
-        .arg(&build_target)
-        .env("RUSTC", rustc)
-        .env_remove("RUSTFLAGS")
-        .env_remove("CARGO_ENCODED_RUSTFLAGS");
-    run_checked(&mut build)?;
 
-    let built_wasm = build_target.join("wasm32-wasip2/release/test_indexer.wasm");
-    if !built_wasm.is_file() {
-        bail!(
-            "test indexer build did not produce expected artifact: {}",
-            built_wasm.display()
-        );
-    }
-
-    // The loader identifies an indexer component by its top-level descriptor
-    // custom section, never by calling `describe`, so the fixture is embedded
-    // the same way the plugin release tooling embeds shipped artifacts.
-    let component = fs::read(&built_wasm)
-        .with_context(|| format!("failed to read {}", built_wasm.display()))?;
     let descriptor_json = serde_json::to_vec(&test_indexer_descriptor::descriptor())
         .context("failed to serialize the test indexer descriptor")?;
-    let embedded = embed_plugin_descriptor_custom_section(&component, &descriptor_json)?;
+    for (target, file_name) in TEST_PLUGIN_TARGETS {
+        for (manifest, products) in [
+            ("test-plugins/test-indexer/Cargo.toml", "--lib"),
+            ("test-plugins/test-components/Cargo.toml", "--examples"),
+        ] {
+            let mut build = ctx.command_in("rustup", &ctx.repo_root);
+            build
+                .args([
+                    "run",
+                    &toolchain,
+                    "cargo",
+                    "build",
+                    "--locked",
+                    "--release",
+                    products,
+                    "--target",
+                    target,
+                    "--manifest-path",
+                ])
+                .arg(ctx.repo_root.join(manifest))
+                .arg("--target-dir")
+                .arg(&build_target)
+                .env("RUSTC", &rustc)
+                .env_remove("RUSTFLAGS")
+                .env_remove("CARGO_ENCODED_RUSTFLAGS");
+            run_checked(&mut build)?;
+        }
 
-    fs::create_dir_all(&fixture_dir)
-        .with_context(|| format!("failed to create {}", fixture_dir.display()))?;
-    let fixture_wasm = fixture_dir.join("plugin.wasm");
-    fs::write(&fixture_wasm, embedded).with_context(|| {
-        format!(
-            "failed to write test indexer fixture to {}",
-            fixture_wasm.display()
-        )
-    })?;
+        // The loader identifies an indexer component by its top-level descriptor
+        // custom section, never by calling `describe`, so the fixture is embedded
+        // the same way the plugin release tooling embeds shipped artifacts.
+        let release = build_target.join(target).join("release");
+        let indexer = read_built_component(&release.join("test_indexer.wasm"))?;
+        write_test_plugin_fixture(
+            &fixtures_dir.join("test-indexer").join(file_name),
+            &embed_plugin_descriptor_custom_section(&indexer, &descriptor_json)?,
+        )?;
+        // These are asked for their descriptor, or a test brings it.
+        for component in TEST_COMPONENTS {
+            write_test_plugin_fixture(
+                &fixtures_dir.join(component).join(file_name),
+                &read_built_component(&release.join(format!("examples/{component}.wasm")))?,
+            )?;
+        }
+    }
 
     if let Some(nextest_env) = std::env::var_os("NEXTEST_ENV") {
         let mut nextest_env = fs::OpenOptions::new()
@@ -504,10 +476,28 @@ fn build_test_plugin_fixture(ctx: &TaskContext) -> Result<()> {
     }
 
     ok(format!(
-        "Generated test plugin fixture at {}",
-        fixture_wasm.display()
+        "Generated test plugin fixtures in {}",
+        fixtures_dir.display()
     ));
     Ok(())
+}
+
+fn read_built_component(path: &Path) -> Result<Vec<u8>> {
+    fs::read(path).with_context(|| {
+        format!(
+            "test plugin build did not produce expected artifact: {}",
+            path.display()
+        )
+    })
+}
+
+fn write_test_plugin_fixture(path: &Path, component: &[u8]) -> Result<()> {
+    if let Some(folder) = path.parent() {
+        fs::create_dir_all(folder)
+            .with_context(|| format!("failed to create {}", folder.display()))?;
+    }
+    fs::write(path, component)
+        .with_context(|| format!("failed to write test plugin fixture to {}", path.display()))
 }
 
 /// Name of the custom section the plugin loader reads a component's descriptor
@@ -571,6 +561,7 @@ fn delegate_migrations(ctx: &TaskContext, args: &MigrationsArgs) -> Result<()> {
 }
 
 fn delegate_to_package(ctx: &TaskContext, package: &str, forwarded: &[String]) -> Result<()> {
+    trust_root::ensure(ctx)?;
     let mut command = ctx.command_in("cargo", &ctx.repo_root);
     command
         .arg("run")
@@ -846,7 +837,15 @@ fn resolve_frontend_port(preferred: u16) -> Result<u16> {
         let Some(candidate) = preferred.checked_add(offset) else {
             break;
         };
-        if std::net::TcpListener::bind((std::net::Ipv4Addr::UNSPECIFIED, candidate)).is_ok() {
+        // Some systems let one server take the port on every address while
+        // another holds it on loopback, so both have to be free.
+        if [
+            std::net::Ipv4Addr::UNSPECIFIED,
+            std::net::Ipv4Addr::LOCALHOST,
+        ]
+        .into_iter()
+        .all(|address| std::net::TcpListener::bind((address, candidate)).is_ok())
+        {
             return Ok(candidate);
         }
     }
@@ -1120,7 +1119,7 @@ fn prepare_serve_datastore(
 #[allow(clippy::disallowed_types)]
 fn serve_encryption_key() -> String {
     let digest = Sha256::digest(b"scryer-xtask-dev-encryption-key");
-    base64::engine::general_purpose::STANDARD.encode(digest)
+    base64_simd::STANDARD.encode_to_string(digest)
 }
 
 fn dotenv_or_process_env(dotenv_envs: &[(String, String)], key: &str) -> Option<String> {
@@ -1137,6 +1136,33 @@ fn serve_public_url(configured: Option<String>, frontend_url: &str) -> String {
         .unwrap_or_else(|| frontend_url.to_string())
 }
 
+/// The address Vite listens on.
+fn vite_host(lan: bool) -> &'static str {
+    if lan { "0.0.0.0" } else { "127.0.0.1" }
+}
+
+/// Whether another machine can reach this run, through Vite or directly.
+fn serve_is_exposed(lan: bool, bind: &str) -> bool {
+    let bound_to_loopback = bind
+        .parse::<std::net::SocketAddr>()
+        .is_ok_and(|address| address.ip().is_loopback());
+    lan || !bound_to_loopback
+}
+
+/// The administrator key seeded for this run: the fixed one, or one nobody has
+/// seen before when other machines can reach the servers.
+fn serve_dev_api_key(exposed: bool) -> String {
+    if !exposed {
+        return LOOPBACK_DEV_API_KEY.to_string();
+    }
+    let lookup_id = uuid::Uuid::new_v4().into_bytes();
+    let secret = [uuid::Uuid::new_v4(), uuid::Uuid::new_v4()]
+        .map(uuid::Uuid::into_bytes)
+        .concat();
+    let encode = |bytes: &[u8]| base64_simd::URL_SAFE_NO_PAD.encode_to_string(bytes);
+    format!("ska_{}.{}", encode(&lookup_id), encode(&secret))
+}
+
 fn ensure_frontend_dependencies(ctx: &TaskContext, web_dir: &Path) -> Result<()> {
     step("Syncing frontend dependencies for Vite dev server");
     let mut install = ctx.command_in("npm", web_dir);
@@ -1149,70 +1175,6 @@ fn ensure_frontend_dependencies(ctx: &TaskContext, web_dir: &Path) -> Result<()>
     })?;
     ok("Frontend dependencies are up to date");
     Ok(())
-}
-
-fn ensure_serve_builtin_plugins(ctx: &TaskContext) -> Result<()> {
-    if serve_builtin_assets_are_current(ctx)? {
-        ok("Built-in plugin assets are current");
-        return Ok(());
-    }
-
-    step("Built-in plugin assets are missing or stale; materializing pinned versions");
-    delegate_to_package(
-        ctx,
-        "xtask-release",
-        &["builtins".to_string(), "materialize".to_string()],
-    )?;
-
-    if !serve_builtin_assets_are_current(ctx)? {
-        bail!("built-in plugin materialization completed without current assets");
-    }
-
-    ok("Built-in plugin assets are current");
-    Ok(())
-}
-
-fn serve_builtin_assets_are_current(ctx: &TaskContext) -> Result<bool> {
-    let manifest_path = ctx.path(BUILTIN_VERSION_MANIFEST_PATH);
-    let manifest = fs::read(&manifest_path)
-        .with_context(|| format!("failed to read {}", manifest_path.display()))
-        .and_then(|bytes| {
-            serde_json::from_slice::<ServeBuiltinVersionManifest>(&bytes)
-                .with_context(|| format!("failed to parse {}", manifest_path.display()))
-        })?;
-
-    Ok(manifest.schema_version == 2
-        && serve_builtin_assets_match_manifest(&ctx.path(BUILTIN_ASSET_DIR), &manifest))
-}
-
-fn serve_builtin_assets_match_manifest(
-    asset_dir: &Path,
-    manifest: &ServeBuiltinVersionManifest,
-) -> bool {
-    SERVE_BUILTIN_ASSETS.iter().all(|spec| {
-        let Some(pin) = manifest.plugins.get(spec.plugin_id) else {
-            return false;
-        };
-        let wasm = asset_dir.join(format!("{}.wasm.zst", spec.artifact_stem));
-        let descriptor_path = asset_dir.join(format!("{}.descriptor.json", spec.artifact_stem));
-        let description = asset_dir.join(format!("{}.description.txt", spec.artifact_stem));
-        if !nonempty_file(&wasm) || !nonempty_file(&descriptor_path) || !nonempty_file(&description)
-        {
-            return false;
-        }
-
-        serde_json::from_slice::<ServeBuiltinDescriptor>(
-            &fs::read(descriptor_path).unwrap_or_default(),
-        )
-        .is_ok_and(|descriptor| {
-            descriptor.id == spec.plugin_id
-                && descriptor.version.trim_start_matches('v') == pin.version.trim_start_matches('v')
-        })
-    })
-}
-
-fn nonempty_file(path: &Path) -> bool {
-    path.is_file() && fs::metadata(path).is_ok_and(|metadata| metadata.len() > 0)
 }
 
 fn serve_checkout_root(start: &Path) -> Result<PathBuf> {
@@ -1234,7 +1196,7 @@ fn serve_local_scryer(ctx: &TaskContext, args: ServeArgs, mode: ServeMode) -> Re
     serve_context.repo_root = serve_checkout_root(&std::env::current_dir()?)?;
     let ctx = &serve_context;
     println!("    Serving checkout: {}", ctx.repo_root.display());
-    ensure_serve_builtin_plugins(ctx)?;
+    trust_root::ensure(ctx)?;
     require_command("npm")?;
 
     let env_file = ctx.path(".env");
@@ -1256,6 +1218,8 @@ fn serve_local_scryer(ctx: &TaskContext, args: ServeArgs, mode: ServeMode) -> Re
     let frontend_port = resolve_frontend_port(args.frontend_port)?;
     let backend_url = format!("http://127.0.0.1:{backend_port}");
     let frontend_url = format!("http://localhost:{frontend_port}");
+    let exposed = serve_is_exposed(args.lan, &args.bind);
+    let dev_api_key = serve_dev_api_key(exposed);
     let vite_use_polling =
         std::env::var("SCRYER_VITE_USE_POLLING").unwrap_or_else(|_| "true".to_string());
     let vite_poll_interval =
@@ -1311,7 +1275,14 @@ fn serve_local_scryer(ctx: &TaskContext, args: ServeArgs, mode: ServeMode) -> Re
     println!("   Vite dev server: {frontend_url}");
     println!("   Vite file watch: polling={vite_use_polling} interval_ms={vite_poll_interval}");
     println!("   Keychain: disabled for xtask serve");
-    println!("   Development API key: seeded for admin (label: xtask-serve)");
+    if args.lan {
+        println!("   Vite dev server is open to other devices on port {frontend_port}");
+    }
+    if exposed {
+        println!("   Development API key for admin, for this run only: {dev_api_key}");
+    } else {
+        println!("   Development API key: seeded for admin (label: xtask-serve)");
+    }
     println!("   Backend RUST_MIN_STACK: {backend_rust_min_stack}");
     println!("   Metrics: {metrics} (/metrics)");
     println!("   WebAuthn RP ID: {webauthn_rp_id}");
@@ -1344,7 +1315,10 @@ fn serve_local_scryer(ctx: &TaskContext, args: ServeArgs, mode: ServeMode) -> Re
     }
     serve
         .env("SCRYER_DISABLE_PLATFORM_KEYSTORE", "1")
-        .env("SCRYER_DEV_API_KEYS", XTASK_SERVE_DEV_API_KEY_SEED)
+        .env(
+            "SCRYER_DEV_API_KEYS",
+            format!("admin|xtask-serve|{dev_api_key}|never"),
+        )
         .env("SCRYER_DEV_LIBRARY_GRAPH_REBUILD", "1")
         .env("SCRYER_ENCRYPTION_KEY", &encryption_key)
         .env("SCRYER_METRICS", &metrics)
@@ -1408,7 +1382,7 @@ fn serve_local_scryer(ctx: &TaskContext, args: ServeArgs, mode: ServeMode) -> Re
             "dev",
             "--",
             "--host",
-            "0.0.0.0",
+            vite_host(args.lan),
             "--strictPort",
             "--clearScreen",
             "false",
@@ -1649,6 +1623,29 @@ mod tests {
     }
 
     #[test]
+    fn the_dev_server_stays_on_this_machine_unless_asked() {
+        assert_eq!(vite_host(false), "127.0.0.1");
+        assert_eq!(vite_host(true), "0.0.0.0");
+        assert!(!serve_is_exposed(false, DEFAULT_SERVE_BIND));
+        assert!(serve_is_exposed(true, DEFAULT_SERVE_BIND));
+        assert!(serve_is_exposed(false, "0.0.0.0:18080"));
+    }
+
+    #[test]
+    fn only_a_run_nobody_else_can_reach_gets_the_fixed_key() {
+        assert_eq!(serve_dev_api_key(false), LOOPBACK_DEV_API_KEY);
+        let key = serve_dev_api_key(true);
+        assert_ne!(key, LOOPBACK_DEV_API_KEY);
+        assert_ne!(key, serve_dev_api_key(true));
+        // The server takes a key only in this shape.
+        let (lookup_id, secret) = key.strip_prefix("ska_").unwrap().split_once('.').unwrap();
+        for (part, bytes) in [(lookup_id, 16), (secret, 32)] {
+            let decoded = base64_simd::URL_SAFE_NO_PAD.decode_to_vec(part).unwrap();
+            assert_eq!(decoded.len(), bytes);
+        }
+    }
+
+    #[test]
     fn serve_public_url_uses_resolved_frontend_port_when_unconfigured() {
         for port in [3000, 3001, 5173] {
             let frontend = format!("http://localhost:{port}");
@@ -1695,66 +1692,5 @@ mod tests {
         let module = b"\0asm\x01\0\0\0".to_vec();
         let error = embed_plugin_descriptor_custom_section(&module, b"{}").unwrap_err();
         assert!(error.to_string().contains("not a WebAssembly component"));
-    }
-
-    fn manifest(version: &str) -> ServeBuiltinVersionManifest {
-        ServeBuiltinVersionManifest {
-            schema_version: 2,
-            plugins: SERVE_BUILTIN_ASSETS
-                .iter()
-                .map(|spec| {
-                    (
-                        spec.plugin_id.to_string(),
-                        ServeBuiltinVersionPin {
-                            version: version.to_string(),
-                        },
-                    )
-                })
-                .collect(),
-        }
-    }
-
-    fn write_builtin_assets(asset_dir: &Path, version: &str) {
-        fs::create_dir_all(asset_dir).unwrap();
-        for spec in SERVE_BUILTIN_ASSETS {
-            fs::write(
-                asset_dir.join(format!("{}.wasm.zst", spec.artifact_stem)),
-                b"wasm",
-            )
-            .unwrap();
-            fs::write(
-                asset_dir.join(format!("{}.descriptor.json", spec.artifact_stem)),
-                serde_json::json!({ "id": spec.plugin_id, "version": version }).to_string(),
-            )
-            .unwrap();
-            fs::write(
-                asset_dir.join(format!("{}.description.txt", spec.artifact_stem)),
-                "description",
-            )
-            .unwrap();
-        }
-    }
-
-    #[test]
-    fn builtin_preflight_accepts_matching_assets() {
-        let temp = tempfile::tempdir().unwrap();
-        let manifest = manifest("2.0.1");
-        write_builtin_assets(temp.path(), "2.0.1");
-
-        assert!(serve_builtin_assets_match_manifest(temp.path(), &manifest));
-    }
-
-    #[test]
-    fn builtin_preflight_requires_materialization_for_missing_or_stale_assets() {
-        let temp = tempfile::tempdir().unwrap();
-        let manifest = manifest("2.0.1");
-        write_builtin_assets(temp.path(), "2.0.0");
-
-        assert!(!serve_builtin_assets_match_manifest(temp.path(), &manifest));
-
-        write_builtin_assets(temp.path(), "2.0.1");
-        fs::remove_file(temp.path().join("torznab_indexer.wasm.zst")).unwrap();
-
-        assert!(!serve_builtin_assets_match_manifest(temp.path(), &manifest));
     }
 }

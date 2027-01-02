@@ -99,14 +99,14 @@ impl HttpClientSettings {
         let download_dir = read_config_string(config, &["download_dir", "downloadDir"])
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_DOWNLOAD_DIRECTORY_REQUIRED,
+                    crate::error_reasons::HttpDownloadReason::DirectoryRequired,
                     "the HTTP downloader needs a download directory",
                 )
             })?;
         let download_dir = PathBuf::from(download_dir);
         if !download_dir.is_absolute() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_DOWNLOAD_DIRECTORY_NOT_ABSOLUTE,
+                crate::error_reasons::HttpDownloadReason::DirectoryNotAbsolute,
                 format!(
                     "the HTTP downloader's download directory must be an absolute path, not {}",
                     download_dir.display()
@@ -133,7 +133,7 @@ impl HttpClientSettings {
                 Some(value) if value > 0 => Some(value as u64),
                 Some(value) => {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_BANDWIDTH_LIMIT_NEGATIVE,
+                        crate::error_reasons::HttpDownloadReason::BandwidthLimitNegative,
                         format!("bandwidth_limit_kbps must be zero or more, not {value}"),
                     ));
                 }
@@ -167,7 +167,7 @@ fn read_bounded(
         None => Ok(default_value),
         Some(value) if value >= 1 && value as usize <= max => Ok(value as usize),
         Some(value) => Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_HTTP_SETTING_OUT_OF_RANGE,
+            crate::error_reasons::HttpDownloadReason::SettingOutOfRange,
             format!("{label} must be between 1 and {max}, not {value}"),
         )),
     }
@@ -362,7 +362,7 @@ pub(crate) fn egress_key(proxy_config: Option<&ProxyConfig>) -> AppResult<String
         scryer_application::transport_proxy::proxy_egress_url(proxy).map_err(|message| {
             scryer_application::transport_proxy::record_transport_proxy_failure(proxy, &message);
             AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_TRANSPORT_PROXY_INVALID,
+                crate::error_reasons::ProxyReason::TransportProxyInvalid,
                 message,
             )
         })?;
@@ -392,7 +392,7 @@ pub(crate) fn egress_for(proxy_config: Option<&ProxyConfig>) -> AppResult<Egress
     .map_err(|message| {
         scryer_application::transport_proxy::record_transport_proxy_failure(proxy, &message);
         AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_TRANSPORT_PROXY_INVALID,
+            crate::error_reasons::ProxyReason::TransportProxyInvalid,
             message,
         )
     })
@@ -409,7 +409,7 @@ pub(crate) async fn test_http_download_dir(config_json: &str) -> AppResult<()> {
     let state_dir = settings.download_dir.join(state::STATE_DIR_NAME);
     let not_writable = |error: DiskError| {
         AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_DOWNLOAD_DIRECTORY_NOT_WRITABLE,
+            crate::error_reasons::HttpDownloadReason::DirectoryNotWritable,
             format!(
                 "the download directory {} is not writable: {}",
                 settings.download_dir.display(),
@@ -434,7 +434,7 @@ pub(crate) async fn check_download_dir(dir: &Path) -> AppResult<()> {
     let reading = Disk::process().follow(dir).await;
     let Some(kind) = reading.kind() else {
         return Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_DOWNLOAD_DIRECTORY_UNREACHABLE,
+            crate::error_reasons::HttpDownloadReason::DirectoryUnreachable,
             format!(
                 "the download directory {} is not reachable: {}",
                 dir.display(),
@@ -448,7 +448,7 @@ pub(crate) async fn check_download_dir(dir: &Path) -> AppResult<()> {
     };
     if kind != EntryKind::Directory {
         return Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_DOWNLOAD_DIRECTORY_NOT_DIRECTORY,
+            crate::error_reasons::HttpDownloadReason::DirectoryNotDirectory,
             format!(
                 "the download directory {} is not a directory",
                 dir.display()
@@ -468,13 +468,13 @@ impl DownloadClient for HttpDownloadClient {
             && kind != DownloadSourceKind::HttpResource
         {
             return Err(AppError::validation_refused(
-                scryer_application::http_release_refusal::UNSUPPORTED_TRANSPORT,
+                scryer_application::http_release_refusal::HttpReleaseRefusal::UnsupportedTransport,
                 format!("the HTTP downloader only accepts HTTP resources, not {kind:?}"),
             ));
         }
         let source = request.http.as_ref().ok_or_else(|| {
             AppError::validation_refused(
-                scryer_application::http_release_refusal::DETAILS_UNAVAILABLE,
+                scryer_application::http_release_refusal::HttpReleaseRefusal::DetailsUnavailable,
                 "the HTTP downloader needs the release's HTTP resources; none were sent",
             )
         })?;
@@ -488,7 +488,7 @@ impl DownloadClient for HttpDownloadClient {
         } = plan;
         if let Some(file) = planned.iter().find(|file| file.resource.auth_ref.is_some()) {
             return Err(AppError::validation_refused(
-                scryer_application::http_release_refusal::UNSUPPORTED_AUTH,
+                scryer_application::http_release_refusal::HttpReleaseRefusal::UnsupportedAuth,
                 format!(
                     "{} needs the provider's own sign-in, which the HTTP downloader cannot supply",
                     file.final_path
@@ -500,7 +500,7 @@ impl DownloadClient for HttpDownloadClient {
         for file in &planned {
             if Disk::process().follow(&file.final_path).await.exists() == Some(true) {
                 return Err(AppError::validation_refused(
-                    scryer_application::http_release_refusal::DESTINATION_EXISTS,
+                    scryer_application::http_release_refusal::HttpReleaseRefusal::DestinationExists,
                     format!(
                         "{} already exists; the HTTP downloader does not overwrite files",
                         file.final_path.display()
@@ -743,6 +743,7 @@ pub(crate) fn queue_item_for(
     };
     let failed = job.state == HttpJobState::Failed;
     DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -768,6 +769,7 @@ pub(crate) fn queue_item_for(
         import_transfer_started_at: None,
         import_transfer_updated_at: None,
         size_bytes: total.and_then(|total| i64::try_from(total).ok()),
+        downloaded_bytes: None,
         remaining_seconds,
         queued_at: Some(job.queued_at.to_rfc3339()),
         last_updated_at: Some(job.updated_at.to_rfc3339()),
@@ -795,6 +797,7 @@ pub(crate) fn queue_item_for(
         tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
+        attention_source_fault: None,
     }
 }
 
@@ -828,6 +831,8 @@ pub(crate) fn completed_download_for(
         .map(|file| file.total_bytes.unwrap_or(file.bytes_done))
         .sum::<u64>();
     Some(CompletedDownload {
+        output_share: None,
+        dest_dir_origin: scryer_domain::DestDirOrigin::Client,
         client_job_protocol: None,
         client_type: client_type.to_string(),
         client_id: String::new(),

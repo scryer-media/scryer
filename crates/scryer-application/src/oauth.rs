@@ -1,12 +1,12 @@
-use aws_lc_rs::digest;
 use aws_lc_rs::hmac;
 use aws_lc_rs::rand::{SecureRandom, SystemRandom};
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64_simd::URL_SAFE_NO_PAD;
 use chrono::{Duration, Utc};
 use scryer_domain::{Id, MediaServerProvider, User};
 use std::collections::BTreeSet;
 use url::Url;
+
+pub(crate) mod reasons;
 
 use crate::types::{OAuthAuthorizationSource, OAuthClientRegistrationRecord};
 use crate::{
@@ -197,14 +197,11 @@ impl AppUseCase {
         redirect_uri: &str,
     ) -> AppResult<(OAuthClientInfo, String)> {
         let client = self.oauth_client_info(client_id).await?.ok_or_else(|| {
-            AppError::validation_refused(
-                crate::error_reasons::oauth::CLIENT_UNKNOWN,
-                "unknown OAuth client",
-            )
+            AppError::validation_refused(crate::OAuthReason::ClientUnknown, "unknown OAuth client")
         })?;
         let url = Url::parse(redirect_uri).map_err(|_| {
             AppError::validation_refused(
-                crate::error_reasons::oauth::REDIRECT_URI_INVALID,
+                crate::OAuthReason::RedirectUriInvalid,
                 "invalid redirect_uri",
             )
         })?;
@@ -219,7 +216,7 @@ impl AppUseCase {
                     Ok((client, canonical_redirect_uri))
                 }
                 _ => Err(AppError::validation_refused(
-                    crate::error_reasons::oauth::REDIRECT_URI_NOT_ALLOWED_OAUTH_CLIENT,
+                    crate::OAuthReason::RedirectUriNotAllowedOauthClient,
                     "redirect_uri is not allowed for this OAuth client",
                 )),
             },
@@ -232,7 +229,7 @@ impl AppUseCase {
                     Ok((client, canonical_redirect_uri))
                 } else {
                     Err(AppError::validation_refused(
-                        crate::error_reasons::oauth::REDIRECT_URI_NOT_ALLOWED_OAUTH_CLIENT,
+                        crate::OAuthReason::RedirectUriNotAllowedOauthClient,
                         "redirect_uri is not allowed for this OAuth client",
                     ))
                 }
@@ -322,7 +319,7 @@ impl AppUseCase {
             .await?
         else {
             return Err(AppError::not_found_reason(
-                crate::error_reasons::oauth::CLIENT_NOT_FOUND,
+                crate::OAuthReason::ClientNotFound,
                 format!("OAuth client {client_id}"),
             ));
         };
@@ -345,7 +342,7 @@ impl AppUseCase {
             .await?
         else {
             return Err(AppError::not_found_reason(
-                crate::error_reasons::oauth::CLIENT_NOT_FOUND,
+                crate::OAuthReason::ClientNotFound,
                 format!("OAuth client {client_id}"),
             ));
         };
@@ -380,7 +377,7 @@ impl AppUseCase {
     ) -> AppResult<()> {
         self.oauth_client_info(client_id).await?.ok_or_else(|| {
             AppError::unauthorized_reason(
-                crate::error_reasons::oauth::CLIENT_DISABLED_UNAVAILABLE,
+                crate::OAuthReason::ClientDisabledUnavailable,
                 "OAuth client is disabled or unavailable",
             )
         })?;
@@ -392,7 +389,7 @@ impl AppUseCase {
             .await?
         {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::oauth::GRANT_REVOKED_UNAVAILABLE,
+                crate::OAuthReason::GrantRevokedUnavailable,
                 "OAuth grant is revoked or unavailable",
             ));
         }
@@ -406,7 +403,7 @@ impl AppUseCase {
     ) -> AppResult<()> {
         if code_challenge_method != "S256" {
             return Err(AppError::validation_refused(
-                crate::error_reasons::oauth::CODE_CHALLENGE_METHOD_INVALID,
+                crate::OAuthReason::CodeChallengeMethodInvalid,
                 "code_challenge_method must be S256",
             ));
         }
@@ -420,7 +417,7 @@ impl AppUseCase {
             .collect::<BTreeSet<_>>();
         if scopes.is_empty() || !scopes.contains(OAUTH_LIBRARY_SCOPE) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::oauth::INVALID_SCOPE,
+                crate::OAuthReason::InvalidScope,
                 "invalid OAuth scope",
             ));
         }
@@ -429,7 +426,7 @@ impl AppUseCase {
             .any(|scope| *scope != OAUTH_LIBRARY_SCOPE && *scope != OAUTH_JELLYFIN_LINK_SCOPE)
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::oauth::INVALID_SCOPE,
+                crate::OAuthReason::InvalidScope,
                 "invalid OAuth scope",
             ));
         }
@@ -535,7 +532,7 @@ impl AppUseCase {
         }
         if candidates.len() > 1 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::oauth::JELLYFIN_CONNECTION_AMBIGUOUS,
+                crate::OAuthReason::JellyfinConnectionAmbiguous,
                 jellyfin_link_ambiguous_message(&candidate_names),
             ));
         }
@@ -639,19 +636,19 @@ impl AppUseCase {
             .await?
         else {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::oauth::AUTHORIZATION_CODE_INVALID,
+                crate::OAuthReason::AuthorizationCodeInvalid,
                 "authorization code is invalid",
             ));
         };
         if record.consumed_at.is_some() || record.expires_at <= Utc::now() {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::oauth::AUTHORIZATION_CODE_EXPIRED_ALREADY_USED,
+                crate::OAuthReason::AuthorizationCodeExpiredAlreadyUsed,
                 "authorization code is expired or already used",
             ));
         }
         if record.client_id != client_id || record.redirect_uri != redirect_uri {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::oauth::AUTHORIZATION_CODE_BINDING_MISMATCH,
+                crate::OAuthReason::AuthorizationCodeBindingMismatch,
                 "authorization code binding mismatch",
             ));
         }
@@ -659,14 +656,14 @@ impl AppUseCase {
             && !authless_codes_allowed
         {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::oauth::AUTHLESS_AUTHORIZATION_CODE_NO_LONGER_ALLOWED,
+                crate::OAuthReason::AuthlessAuthorizationCodeNoLongerAllowed,
                 "authless authorization code is no longer allowed",
             ));
         }
         let expected_hash = self.oauth_token_hash("authorization_code", code);
         if record.code_hash != expected_hash {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::oauth::AUTHORIZATION_CODE_INVALID,
+                crate::OAuthReason::AuthorizationCodeInvalid,
                 "authorization code is invalid",
             ));
         }
@@ -674,7 +671,7 @@ impl AppUseCase {
             || pkce_s256_challenge(code_verifier) != record.code_challenge
         {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::oauth::PKCE_VERIFICATION_FAILED,
+                crate::OAuthReason::PkceVerificationFailed,
                 "PKCE verification failed",
             ));
         }
@@ -686,7 +683,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::unauthorized_reason(
-                    crate::error_reasons::oauth::USER_NO_LONGER_EXISTS,
+                    crate::OAuthReason::UserNoLongerExists,
                     "OAuth user no longer exists",
                 )
             })?;
@@ -700,7 +697,7 @@ impl AppUseCase {
             .await?;
         if current_auth_session_version != expected_auth_session_version {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::oauth::AUTHORIZATION_CODE_SESSION_UNAVAILABLE,
+                crate::OAuthReason::AuthorizationCodeSessionUnavailable,
                 "authorization code session is no longer valid",
             ));
         }
@@ -742,7 +739,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::unauthorized_reason(
-                    crate::error_reasons::oauth::AUTHORIZATION_CODE_UNAVAILABLE,
+                    crate::OAuthReason::AuthorizationCodeUnavailable,
                     "authorization code is no longer valid",
                 )
             })?;
@@ -790,7 +787,7 @@ impl AppUseCase {
     ) -> AppResult<OAuthTokenPair> {
         self.oauth_client_info(client_id).await?.ok_or_else(|| {
             AppError::unauthorized_reason(
-                crate::error_reasons::oauth::CLIENT_DISABLED_UNAVAILABLE,
+                crate::OAuthReason::ClientDisabledUnavailable,
                 "OAuth client is disabled or unavailable",
             )
         })?;
@@ -803,19 +800,19 @@ impl AppUseCase {
             .await?
         else {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::oauth::REFRESH_TOKEN_INVALID,
+                crate::OAuthReason::RefreshTokenInvalid,
                 "refresh token is invalid",
             ));
         };
         if grant.client_id != client_id {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::oauth::REFRESH_TOKEN_CLIENT_MISMATCH,
+                crate::OAuthReason::RefreshTokenClientMismatch,
                 "refresh token client mismatch",
             ));
         }
         if grant.revoked_at.is_some() || token.revoked_at.is_some() {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::oauth::REFRESH_TOKEN_REVOKED,
+                crate::OAuthReason::RefreshTokenRevoked,
                 "refresh token is revoked",
             ));
         }
@@ -828,14 +825,14 @@ impl AppUseCase {
                 .revoke_refresh_family(&grant.family_id, Utc::now(), "form_login_enabled")
                 .await?;
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::oauth::AUTHLESS_REFRESH_GRANT_NO_LONGER_ALLOWED,
+                crate::OAuthReason::AuthlessRefreshGrantNoLongerAllowed,
                 "authless refresh grant is no longer allowed",
             ));
         }
         let expected_hash = self.oauth_token_hash("refresh_token", refresh_token);
         if token.token_hash != expected_hash {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::oauth::REFRESH_TOKEN_INVALID,
+                crate::OAuthReason::RefreshTokenInvalid,
                 "refresh token is invalid",
             ));
         }
@@ -846,7 +843,7 @@ impl AppUseCase {
                 .revoke_refresh_family(&grant.family_id, Utc::now(), "refresh_reuse")
                 .await?;
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::oauth::REFRESH_TOKEN_REUSED,
+                crate::OAuthReason::RefreshTokenReused,
                 "refresh token was reused",
             ));
         }
@@ -858,7 +855,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::unauthorized_reason(
-                    crate::error_reasons::oauth::USER_NO_LONGER_EXISTS,
+                    crate::OAuthReason::UserNoLongerExists,
                     "OAuth user no longer exists",
                 )
             })?;
@@ -873,7 +870,7 @@ impl AppUseCase {
                 .revoke_refresh_family(&grant.family_id, Utc::now(), "user_login_disabled")
                 .await?;
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::oauth::REFRESH_TOKEN_INVALID,
+                crate::OAuthReason::RefreshTokenInvalid,
                 "refresh token is invalid",
             ));
         }
@@ -891,7 +888,7 @@ impl AppUseCase {
                 .revoke_refresh_family(&grant.family_id, Utc::now(), "auth_session_changed")
                 .await?;
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::oauth::REFRESH_TOKEN_SESSION_UNAVAILABLE,
+                crate::OAuthReason::RefreshTokenSessionUnavailable,
                 "refresh token session is no longer valid",
             ));
         }
@@ -912,13 +909,13 @@ impl AppUseCase {
                     .revoke_refresh_family(&grant.family_id, Utc::now(), "refresh_reuse")
                     .await?;
                 return Err(AppError::unauthorized_reason(
-                    crate::error_reasons::oauth::REFRESH_TOKEN_REUSED,
+                    crate::OAuthReason::RefreshTokenReused,
                     "refresh token was reused",
                 ));
             }
             OAuthRefreshRotationOutcome::Unavailable => {
                 return Err(AppError::unauthorized_reason(
-                    crate::error_reasons::oauth::REFRESH_TOKEN_INVALID,
+                    crate::OAuthReason::RefreshTokenInvalid,
                     "refresh token is invalid",
                 ));
             }
@@ -1091,13 +1088,13 @@ fn validate_custom_client_registration(
     let display_name = display_name.trim().to_string();
     if display_name.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::oauth::CLIENT_DISPLAY_NAME_REQUIRED,
+            crate::OAuthReason::ClientDisplayNameRequired,
             "OAuth client display name is required",
         ));
     }
     if display_name.len() > OAUTH_CLIENT_DISPLAY_NAME_MAX_LENGTH {
         return Err(AppError::validation_refused(
-            crate::error_reasons::oauth::CLIENT_DISPLAY_NAME_TOO_LONG,
+            crate::OAuthReason::ClientDisplayNameTooLong,
             format!(
                 "OAuth client display name must not exceed {OAUTH_CLIENT_DISPLAY_NAME_MAX_LENGTH} characters"
             ),
@@ -1105,7 +1102,7 @@ fn validate_custom_client_registration(
     }
     if redirect_uris.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::oauth::REDIRECT_URI_REQUIRED,
+            crate::OAuthReason::RedirectUriRequired,
             "at least one OAuth redirect URI is required",
         ));
     }
@@ -1114,7 +1111,7 @@ fn validate_custom_client_registration(
     for redirect_uri in redirect_uris {
         let url = Url::parse(redirect_uri.trim()).map_err(|_| {
             AppError::validation_refused(
-                crate::error_reasons::oauth::REDIRECT_URI_INVALID,
+                crate::OAuthReason::RedirectUriInvalid,
                 "invalid OAuth redirect URI",
             )
         })?;
@@ -1125,14 +1122,14 @@ fn validate_custom_client_registration(
             || url.password().is_some()
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::oauth::CUSTOM_OAUTH_REDIRECT_URIS_INVALID,
+                crate::OAuthReason::CustomOauthRedirectUrisInvalid,
                 "custom OAuth redirect URIs must be absolute HTTPS URLs without credentials",
             ));
         }
         let canonical = url.to_string();
         if !normalized.insert(canonical) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::oauth::REDIRECT_URIS_INVALID,
+                crate::OAuthReason::RedirectUrisInvalid,
                 "OAuth redirect URIs must be unique",
             ));
         }
@@ -1146,7 +1143,7 @@ fn random_oauth_secret() -> AppResult<String> {
     let mut bytes = [0_u8; OAUTH_SECRET_BYTES];
     rng.fill(&mut bytes)
         .map_err(|_| AppError::Repository("failed to generate OAuth token".into()))?;
-    Ok(URL_SAFE_NO_PAD.encode(bytes))
+    Ok(URL_SAFE_NO_PAD.encode_to_string(bytes))
 }
 
 pub(crate) fn oauth_scope_has_jellyfin_link(scope: &str) -> bool {
@@ -1255,13 +1252,13 @@ fn jellyfin_link_ambiguous_message(names: &[String]) -> String {
 fn oauth_token_id(token: &str, prefix: &str) -> AppResult<String> {
     let Some((id_part, secret)) = token.split_once('.') else {
         return Err(AppError::unauthorized_reason(
-            crate::error_reasons::oauth::TOKEN_MALFORMED,
+            crate::OAuthReason::TokenMalformed,
             "OAuth token is malformed",
         ));
     };
     if secret.is_empty() {
         return Err(AppError::unauthorized_reason(
-            crate::error_reasons::oauth::TOKEN_MALFORMED,
+            crate::OAuthReason::TokenMalformed,
             "OAuth token is malformed",
         ));
     }
@@ -1271,55 +1268,42 @@ fn oauth_token_id(token: &str, prefix: &str) -> AppResult<String> {
         .map(ToOwned::to_owned)
         .ok_or_else(|| {
             AppError::unauthorized_reason(
-                crate::error_reasons::oauth::TOKEN_MALFORMED,
+                crate::OAuthReason::TokenMalformed,
                 "OAuth token is malformed",
             )
         })
 }
 
 fn validate_pkce_code_challenge(code_challenge: &str) -> AppResult<()> {
-    if code_challenge.len() != 43 || !code_challenge.bytes().all(is_base64url_byte) {
-        return Err(AppError::validation_refused(
-            crate::error_reasons::oauth::CODE_CHALLENGE_INVALID,
+    scryer_media_auth::pkce::validate_s256_challenge(code_challenge).map_err(|_| {
+        AppError::validation_refused(
+            crate::OAuthReason::CodeChallengeInvalid,
             "code_challenge must be a valid S256 base64url value",
-        ));
-    }
-    Ok(())
+        )
+    })
 }
 
 fn validate_pkce_code_verifier(code_verifier: &str) -> AppResult<()> {
-    let len = code_verifier.len();
-    if !(43..=128).contains(&len) || !code_verifier.bytes().all(is_pkce_verifier_byte) {
-        return Err(AppError::validation_refused(
-            crate::error_reasons::oauth::CODE_VERIFIER_INVALID,
+    scryer_media_auth::pkce::validate_verifier(code_verifier).map_err(|_| {
+        AppError::validation_refused(
+            crate::OAuthReason::CodeVerifierInvalid,
             "code_verifier must be 43-128 RFC7636 unreserved characters",
-        ));
-    }
-    Ok(())
-}
-
-fn is_base64url_byte(byte: u8) -> bool {
-    byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_')
-}
-
-fn is_pkce_verifier_byte(byte: u8) -> bool {
-    byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~')
+        )
+    })
 }
 
 fn reject_redirect_uri_fragment(url: &Url) -> AppResult<()> {
     if url.fragment().is_some() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::oauth::REDIRECT_URI_FRAGMENT_FORBIDDEN,
+            crate::OAuthReason::RedirectUriFragmentForbidden,
             "redirect_uri must not contain a fragment",
         ));
     }
     Ok(())
 }
 
-// OAuth PKCE S256 challenge, fixed by RFC 7636.
-#[allow(clippy::disallowed_methods)]
 fn pkce_s256_challenge(code_verifier: &str) -> String {
-    URL_SAFE_NO_PAD.encode(digest::digest(&digest::SHA256, code_verifier.as_bytes()).as_ref())
+    scryer_media_auth::pkce::s256_challenge(code_verifier)
 }
 
 fn is_loopback_redirect(url: &Url) -> bool {
@@ -1348,7 +1332,7 @@ fn constrain_oauth_scope_for_authorization(scope: String, form_login_enabled: bo
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use super::*;
 

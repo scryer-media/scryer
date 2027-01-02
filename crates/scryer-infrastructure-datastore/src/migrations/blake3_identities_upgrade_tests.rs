@@ -128,7 +128,7 @@ async fn unmatched_ids(pool: &SqlitePool) -> Vec<String> {
         .collect()
 }
 
-// ── WP0: v1 password retirement ─────────────────────────────────────────────
+// ── v1 password retirement ──────────────────────────────────────────────────
 
 #[tokio::test]
 async fn upgrade_clears_v1_passwords_and_leaves_every_other_account_alone() {
@@ -185,7 +185,7 @@ async fn a_v1_row_restored_after_the_upgrade_is_not_cleared() {
     );
 }
 
-// ── WP6: convergence coverage sweep ─────────────────────────────────────────
+// ── Convergence coverage sweep ──────────────────────────────────────────────
 
 #[tokio::test]
 async fn upgrade_sweeps_only_legacy_set_scoped_coverage_keys() {
@@ -221,7 +221,7 @@ async fn upgrade_sweeps_only_legacy_set_scoped_coverage_keys() {
     );
 }
 
-// ── WP4: media-request identity re-key ──────────────────────────────────────
+// ── Media-request identity re-key ───────────────────────────────────────────
 
 #[tokio::test]
 async fn upgrade_rekeys_media_request_identity_fingerprints() {
@@ -274,7 +274,7 @@ async fn upgrade_rekeys_media_request_identity_fingerprints() {
     assert_ne!(fingerprint, LEGACY_SHA256);
 }
 
-// ── WP4: unmatched-item re-key, including the abort hazard ──────────────────
+// ── Unmatched-item re-key, including the abort hazard ───────────────────────
 
 #[tokio::test]
 async fn upgrade_rekeys_library_backed_unmatched_rows() {

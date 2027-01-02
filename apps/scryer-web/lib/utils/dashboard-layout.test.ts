@@ -20,6 +20,7 @@ import {
   isInstancedDashboardPanelKind,
   isWellFormedPanelId,
   newDashboardPanelId,
+  offeredDashboardPanelKinds,
   normalizeDashboardItems,
   placeDashboardPanel,
   removeDashboardPanel,
@@ -61,12 +62,12 @@ test("LG default: three across, then two pairs, as min-[1501px] laid it out", ()
   ]);
 });
 
-test("MD default: two across, recently imported alone in the left half, as min-[1241px] did", () => {
+test("MD default: two across, recently imported across the whole second row", () => {
   assert.deepEqual(DEFAULT_DASHBOARD_LAYOUTS.MD, [
     row("stats", 0, 0, 12, 2),
     row("requests", 0, 2, 6, 7),
     row("manual-imports", 6, 2, 6, 7),
-    row("recently-imported", 0, 9, 6, 7),
+    row("recently-imported", 0, 9, 12, 7),
     row("indexers", 0, 16, 6, 9),
     row("download-clients", 6, 16, 6, 9),
     row("storage", 0, 25, 6, 10),
@@ -143,12 +144,13 @@ test("every default holds every panel once, in page order, inside the grid, with
   }
 });
 
-test("defaults render the content the fixed page showed", () => {
+test("defaults render the content their size has room for", () => {
   const expected: Record<DashboardBreakpoint, Record<string, string>> = {
     // Stat tiles: stacked below 701, two across from 701, three across wider.
     XS: { stats: "compact" },
     SM: { stats: "regular" },
-    MD: { stats: "expanded" },
+    // Recently imported has the whole row, so it shows its wider content.
+    MD: { stats: "expanded", "recently-imported": "expanded" },
     LG: { stats: "expanded" },
   };
   for (const breakpoint of DASHBOARD_BREAKPOINTS) {
@@ -218,6 +220,46 @@ test("recycle bin is optional at every breakpoint and survives layout persistenc
     );
     assert.deepEqual(removeDashboardPanel(added, "recycle-bin"), defaults);
   }
+});
+
+test("the transcoding panels are optional, and offered only with transcoding unless placed", () => {
+  const kinds = ["transcoding", "disc-reading"] as const;
+  for (const kind of kinds) {
+    for (const breakpoint of DASHBOARD_BREAKPOINTS) {
+      assert.ok(
+        !DEFAULT_DASHBOARD_LAYOUTS[breakpoint].some(
+          (entry) => entry.panelId === kind,
+        ),
+      );
+    }
+  }
+  assert.deepEqual(
+    offeredDashboardPanelKinds(true, () => false),
+    [...DASHBOARD_PANEL_KINDS],
+  );
+  const without = offeredDashboardPanelKinds(false, () => false);
+  assert.equal(without.length, DASHBOARD_PANEL_KINDS.length - kinds.length);
+  assert.ok(kinds.every((kind) => !without.includes(kind)));
+  assert.ok(
+    offeredDashboardPanelKinds(
+      false,
+      (kind) => kind === "disc-reading",
+    ).includes("disc-reading"),
+  );
+});
+
+test("the edit tray lists the panels that can be added before the placed ones", () => {
+  const placed = new Set(["stats", "requests", "storage"]);
+  const offered = offeredDashboardPanelKinds(true, (kind) => placed.has(kind));
+  assert.deepEqual(offered.slice(-placed.size), [
+    "stats",
+    "requests",
+    "storage",
+  ]);
+  assert.deepEqual(
+    offered.slice(0, -placed.size),
+    DASHBOARD_PANEL_KINDS.filter((kind) => !placed.has(kind)),
+  );
 });
 
 test("tiers follow size: smaller is compact, wider and taller is expanded", () => {

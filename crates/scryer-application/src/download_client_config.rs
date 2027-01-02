@@ -2,10 +2,27 @@ use serde_json::{Value, json};
 
 use crate::{AppError, AppResult};
 
+crate::reason_codes! {
+    /// Every reason the refusal of a download client's stored configuration can name.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum DownloadClientConfigReason {
+        /// Invalid download client config JSON.
+        JsonInvalid => "DOWNLOAD_CLIENT_CONFIG_JSON_INVALID",
+    }
+}
+
 /// Compute a base URL from host/port/use_ssl/url_base in a config_json string.
 pub fn resolve_download_client_base_url_from_config_json(config_json: &str) -> Option<String> {
     let parsed = parse_download_client_config_json(config_json).ok()?;
     resolve_download_client_base_url(&parsed)
+}
+
+/// The address a browser reaches this download client at, when the operator
+/// gave one that differs from Scryer's own.
+pub(crate) fn download_client_browser_url(config_json: &str) -> Option<String> {
+    let parsed = parse_download_client_config_json(config_json).ok()?;
+    read_config_string(&parsed, &["browser_url", "browserUrl"])
 }
 
 fn parse_download_client_config_json(raw: &str) -> AppResult<Value> {
@@ -13,9 +30,9 @@ fn parse_download_client_config_json(raw: &str) -> AppResult<Value> {
     if trimmed.is_empty() {
         return Ok(json!({}));
     }
-    serde_json::from_str::<Value>(trimmed).map_err(|error| {
+    scryer_codec::json::from_str::<Value>(trimmed).map_err(|error| {
         AppError::validation_refused(
-            crate::error_reasons::download_client_config::JSON_INVALID,
+            DownloadClientConfigReason::JsonInvalid,
             format!("invalid download client config JSON: {error}"),
         )
     })

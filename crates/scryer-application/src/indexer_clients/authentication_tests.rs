@@ -87,8 +87,9 @@ async fn authentication_and_delivery_revalidation_reject_changed_authority() {
         app.authenticate_indexer_client(&other.raw_key)
             .await
             .unwrap_err()
-            .reason(),
-        Some(reasons::KEY_INVALID)
+            .reason()
+            .and_then(crate::IndexerClientReason::parse),
+        Some(crate::IndexerClientReason::KeyInvalid)
     );
 
     for mutation in 0..6 {
@@ -110,16 +111,18 @@ async fn authentication_and_delivery_revalidation_reject_changed_authority() {
             app.revalidate_indexer_client(&authenticated)
                 .await
                 .unwrap_err()
-                .reason(),
-            Some(reasons::KEY_INVALID)
+                .reason()
+                .and_then(crate::IndexerClientReason::parse),
+            Some(crate::IndexerClientReason::KeyInvalid)
         );
         if matches!(mutation, 0 | 3) {
             assert_eq!(
                 app.authenticate_indexer_client(&issued.raw_key)
                     .await
                     .unwrap_err()
-                    .reason(),
-                Some(reasons::KEY_INVALID)
+                    .reason()
+                    .and_then(crate::IndexerClientReason::parse),
+                Some(crate::IndexerClientReason::KeyInvalid)
             );
         }
     }
@@ -128,8 +131,9 @@ async fn authentication_and_delivery_revalidation_reject_changed_authority() {
         app.revalidate_indexer_client(&authenticated)
             .await
             .unwrap_err()
-            .reason(),
-        Some(reasons::KEY_INVALID)
+            .reason()
+            .and_then(crate::IndexerClientReason::parse),
+        Some(crate::IndexerClientReason::KeyInvalid)
     );
 }
 

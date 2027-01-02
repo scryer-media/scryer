@@ -244,7 +244,7 @@ fn release_password_parts(name: &str, allow_slash_password: bool) -> Option<(&st
     Some((prefix, inner))
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod tests {
     use super::*;
 

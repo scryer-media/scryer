@@ -36,6 +36,7 @@ fn admin() -> User {
 
 fn pending_import_title_request(facet: MediaFacet, name: &str, tvdb_id: &str) -> NewTitle {
     NewTitle {
+        options: Default::default(),
         name: name.to_string(),
         facet,
         monitored: false,
@@ -186,6 +187,8 @@ async fn seed_series_title(
 ) -> Title {
     let root_folder_id = default_library_root_id(ctx, &facet).await;
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: id.to_string(),
         name: name.to_string(),
         library_id: scryer_domain::default_library_id_for_facet(&facet),
@@ -800,7 +803,9 @@ async fn resolve_pending_import_creates_title_and_clears_movie_row_without_scann
         display_name: "Fresh.Match.2026".to_string(),
         query: "Fresh Match".to_string(),
         year_hint: Some(2026),
-        reason_code: "test_match_without_scan".to_string(),
+        reason_code: scryer_application::StoredPendingImportReason::parse(
+            "test_match_without_scan",
+        ),
         error_message: None,
         search_attempts: Vec::new(),
         size_bytes: None,
@@ -892,7 +897,9 @@ async fn resolve_pending_import_refuses_a_new_title_in_a_disabled_facet() {
         display_name: "Frozen.Facet.2026".to_string(),
         query: "Frozen Facet".to_string(),
         year_hint: Some(2026),
-        reason_code: "test_match_without_scan".to_string(),
+        reason_code: scryer_application::StoredPendingImportReason::parse(
+            "test_match_without_scan",
+        ),
         error_message: None,
         search_attempts: Vec::new(),
         size_bytes: None,
@@ -1015,7 +1022,9 @@ async fn resolve_pending_import_rejects_stale_movie_row_already_bound_to_title()
         display_name: "Totally.Wrong.Name.2010".to_string(),
         query: "Emberline".to_string(),
         year_hint: Some(2010),
-        reason_code: "stale_duplicate_pending_import".to_string(),
+        reason_code: scryer_application::StoredPendingImportReason::parse(
+            "stale_duplicate_pending_import",
+        ),
         error_message: None,
         search_attempts: Vec::new(),
         size_bytes: None,
@@ -1104,7 +1113,9 @@ async fn resolving_existing_title_pending_import_does_not_clear_existing_title_f
         display_name: "Existing.Folder.Show.S01E01".to_string(),
         query: "Existing Folder Show".to_string(),
         year_hint: None,
-        reason_code: "test_missing_loose_file".to_string(),
+        reason_code: scryer_application::StoredPendingImportReason::parse(
+            "test_missing_loose_file",
+        ),
         error_message: None,
         search_attempts: Vec::new(),
         size_bytes: None,

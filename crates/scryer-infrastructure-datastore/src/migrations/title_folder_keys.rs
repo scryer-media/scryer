@@ -21,6 +21,7 @@ use chrono::{DateTime, NaiveDateTime, Utc};
 use scryer_application::title_folder_keys::{
     TitleFolderKeyRelation, title_folder_key, title_folder_key_relation,
 };
+use scryer_application::title_folder_repair::reasons::TitleFolderConflictReason;
 use scryer_application::title_folder_repair::{
     ClearedTitleFolder, TitleFolderRepairCandidate, TitleFolderRepairComponent,
     plan_title_folder_repair, title_folder_library_root_conflicts,
@@ -44,7 +45,7 @@ enum TitleFolderChange {
     /// The title lost an overlapping folder to another title.
     ClearConflict {
         title_id: String,
-        reason: &'static str,
+        reason: TitleFolderConflictReason,
         lost_folder: String,
     },
     /// The folder stays; its stored key is missing or stale.
@@ -78,7 +79,7 @@ pub async fn repair_title_folder_keys_sqlite(
 
     let reader = &mut *tx;
     let changes = plan_changes(titles, &root_paths, |title_ids| async move {
-        let title_ids = serde_json::to_string(&title_ids).map_err(repo_err)?;
+        let title_ids = scryer_codec::json::to_string(&title_ids).map_err(repo_err)?;
         let rows = sqlx::query(
             "SELECT id, title_id, file_path FROM media_files \
              WHERE role = 'primary' AND title_id IN (SELECT value FROM json_each(?1))",
@@ -113,7 +114,7 @@ pub async fn repair_title_folder_keys_sqlite(
                 "UPDATE titles SET folder_path = NULL, folder_path_key = NULL, \
                  folder_conflict_reason = ?1, folder_conflict_path = ?2 WHERE id = ?3",
             )
-            .bind(*reason)
+            .bind(reason.code())
             .bind(lost_folder)
             .bind(title_id),
             TitleFolderChange::SetKey { title_id, key } => {
@@ -187,7 +188,7 @@ pub async fn repair_title_folder_keys_postgres(
                 "UPDATE titles SET folder_path = NULL, folder_path_key = NULL, \
                  folder_conflict_reason = $1, folder_conflict_path = $2 WHERE id = $3",
             )
-            .bind(*reason)
+            .bind(reason.code())
             .bind(lost_folder)
             .bind(title_id),
             TitleFolderChange::SetKey { title_id, key } => {
@@ -340,7 +341,7 @@ fn log_root_conflict(cleared: &ClearedTitleFolder) {
         folder_before = %cleared.lost_folder,
         folder_after = "",
         decision = "cleared",
-        reason = cleared.reason,
+        reason = cleared.reason.code(),
         library_root = %cleared.kept_by,
         "title folder library root repair"
     );
@@ -360,7 +361,7 @@ fn log_component(component: &TitleFolderRepairComponent) {
                 folder_after = "",
                 own_file_count = member.own_file_count,
                 decision = "cleared",
-                reason = cleared.reason,
+                reason = cleared.reason.code(),
                 kept_by = %cleared.kept_by,
                 "title folder overlap repair"
             ),

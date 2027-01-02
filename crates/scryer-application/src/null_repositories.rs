@@ -4,9 +4,8 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use scryer_domain::ImportFileResult;
 use scryer_domain::{
-    AppPermissionMask, DomainEvent, DomainEventFilter, DomainEventType, ImportRecord, ImportStatus,
-    ImportType, Library, LibraryGrant, MediaFacet, MediaRequest, NewDomainEvent,
-    TitleHistoryEventType, User,
+    DomainEvent, DomainEventFilter, DomainEventType, ImportRecord, ImportStatus, ImportType,
+    Library, MediaFacet, MediaRequest, NewDomainEvent, TitleHistoryEventType, User,
 };
 
 use scryer_domain::RuleSet;
@@ -704,7 +703,55 @@ impl ScopeIndexerCoverageRepository for NullScopeIndexerCoverageRepository {
 pub struct NullDiscoveryRepository;
 
 #[async_trait]
+impl crate::DiscoveryDismissalRepository for NullDiscoveryRepository {
+    async fn dismiss_discovery_titles(
+        &self,
+        _user_id: &str,
+        _dismissals: &[crate::DiscoveryDismissalRecord],
+        _keep: i64,
+    ) -> AppResult<()> {
+        Ok(())
+    }
+
+    async fn restore_discovery_titles(
+        &self,
+        _user_id: &str,
+        _target_keys: &[String],
+    ) -> AppResult<u64> {
+        Ok(0)
+    }
+
+    async fn restore_all_discovery_titles(&self, _user_id: &str) -> AppResult<u64> {
+        Ok(0)
+    }
+
+    async fn list_dismissed_discovery_titles(
+        &self,
+        _user_id: &str,
+        _limit: i64,
+        _offset: i64,
+    ) -> AppResult<crate::DiscoveryDismissalPage> {
+        Ok(crate::DiscoveryDismissalPage::default())
+    }
+
+    async fn dismissed_discovery_target_keys(
+        &self,
+        _user_id: &str,
+        _limit: i64,
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+}
+
+#[async_trait]
 impl DiscoveryRepository for NullDiscoveryRepository {
+    async fn discovery_item_rank_components(
+        &self,
+        _item_id: &str,
+    ) -> AppResult<Vec<crate::discovery_rank::DiscoveryRankComponent>> {
+        Ok(Vec::new())
+    }
+
     async fn get_discovery_sync_state(
         &self,
         _scope_key: &str,
@@ -908,6 +955,7 @@ impl DiscoveryRepository for NullDiscoveryRepository {
         _section_ids: &[String],
         _allowed_media_kinds: &[String],
         _include_unresolved: bool,
+        _excluded_identity_keys: &[String],
         _filters: &DiscoveryHomeFilters,
         _limit_per_section: i64,
     ) -> AppResult<Vec<DiscoveryHomeSectionCandidatesRecord>> {
@@ -921,6 +969,7 @@ impl DiscoveryRepository for NullDiscoveryRepository {
         _allowed_media_kinds: &[String],
         _include_unresolved: bool,
         _include_owned: bool,
+        _excluded_identity_keys: &[String],
         _filters: &DiscoveryHomeFilters,
         _limit: i64,
     ) -> AppResult<Vec<DiscoveryHomeCandidate>> {
@@ -933,6 +982,7 @@ impl DiscoveryRepository for NullDiscoveryRepository {
         _readable_library_ids: &[String],
         _allowed_media_kinds: &[String],
         _include_unresolved: bool,
+        _excluded_identity_keys: &[String],
         _filters: &DiscoveryHomeFilters,
         _limit: i64,
     ) -> AppResult<Vec<DiscoveryHomeCandidate>> {
@@ -945,6 +995,7 @@ impl DiscoveryRepository for NullDiscoveryRepository {
         _readable_library_ids: &[String],
         _allowed_media_kinds: &[String],
         _include_unresolved: bool,
+        _leave_out_adult: bool,
     ) -> AppResult<Vec<DiscoveryFacetRecord>> {
         Ok(Vec::new())
     }
@@ -985,6 +1036,7 @@ impl DiscoveryRepository for NullDiscoveryRepository {
         _readable_library_ids: &[String],
         _allowed_media_kinds: &[String],
         _include_unresolved: bool,
+        _leave_out_adult: bool,
     ) -> AppResult<DiscoveryHomeFilterOptions> {
         Ok(DiscoveryHomeFilterOptions::default())
     }
@@ -996,6 +1048,7 @@ impl DiscoveryRepository for NullDiscoveryRepository {
         _excluded_identity_keys: &[String],
         _media_kind: &str,
         _include_unresolved: bool,
+        _leave_out_adult: bool,
         _limit: i64,
     ) -> AppResult<CatalogDiscoveryCandidatesRecord> {
         Ok(CatalogDiscoveryCandidatesRecord::default())
@@ -1008,6 +1061,7 @@ impl DiscoveryRepository for NullDiscoveryRepository {
         _excluded_identity_keys: &[String],
         _media_kind: &str,
         _include_unresolved: bool,
+        _leave_out_adult: bool,
         _limit_per_section: i64,
     ) -> AppResult<Vec<crate::ports::CatalogDiscoverySectionCandidatesRecord>> {
         Ok(Vec::new())
@@ -1017,8 +1071,10 @@ impl DiscoveryRepository for NullDiscoveryRepository {
         &self,
         _run_id: &str,
         _readable_library_ids: &[String],
+        _excluded_identity_keys: &[String],
         _media_kind: &str,
         _include_unresolved: bool,
+        _leave_out_adult: bool,
         _limit: i64,
     ) -> AppResult<CatalogDiscoveryCandidatesRecord> {
         Ok(CatalogDiscoveryCandidatesRecord::default())
@@ -1230,6 +1286,28 @@ impl ExternalImportMonitorSnapshotRepository for NullExternalImportMonitorSnapsh
         &self,
         _: &str,
         _: MediaFacet,
+    ) -> AppResult<()> {
+        Ok(())
+    }
+
+    async fn earliest_external_import_monitor_snapshot_chunk_time(
+        &self,
+        _: &str,
+        _: MediaFacet,
+    ) -> AppResult<Option<chrono::DateTime<chrono::Utc>>> {
+        Ok(None)
+    }
+
+    async fn has_external_import_monitor_snapshot_session_prefix(
+        &self,
+        _: &str,
+    ) -> AppResult<bool> {
+        Ok(false)
+    }
+
+    async fn delete_external_import_monitor_snapshot_chunks_without_title(
+        &self,
+        _title_session_prefix: &str,
     ) -> AppResult<()> {
         Ok(())
     }
@@ -1950,7 +2028,7 @@ pub struct NullTitleImageProcessor;
 impl TitleImageProcessor for NullTitleImageProcessor {
     async fn encode_cached_jpeg(&self, _bytes: Vec<u8>, _width: u32) -> AppResult<Vec<u8>> {
         Err(AppError::validation_refused(
-            crate::error_reasons::ports::CACHED_JPEG_ENCODING_UNAVAILABLE,
+            crate::PortReason::CachedJpegEncodingUnavailable,
             "cached JPEG encoding is unavailable",
         ))
     }
@@ -2066,6 +2144,7 @@ impl AcquisitionScopeStateRepository for NullAcquisitionScopeStateRepository {
         _title_id: &str,
         _limit: i64,
         _offset: i64,
+        _explanation: crate::ExplanationRead,
     ) -> AppResult<Vec<ReleaseDecision>> {
         Ok(vec![])
     }
@@ -2074,6 +2153,7 @@ impl AcquisitionScopeStateRepository for NullAcquisitionScopeStateRepository {
         _wanted_item_id: &str,
         _limit: i64,
         _offset: i64,
+        _explanation: crate::ExplanationRead,
     ) -> AppResult<Vec<ReleaseDecision>> {
         Ok(vec![])
     }
@@ -2147,7 +2227,7 @@ impl RuleSetRepository for NullRuleSetRepository {
     async fn record_rule_set_history(
         &self,
         _rule_set_id: &str,
-        _action: &str,
+        _action: crate::RuleSetHistoryAction,
         _rego_source: Option<&str>,
         _actor_id: Option<&str>,
     ) -> AppResult<()> {
@@ -2679,7 +2759,7 @@ impl PostProcessingScriptRepository for NullPostProcessingScriptRepository {
     }
     async fn list_enabled_for_facet(
         &self,
-        _facet: &str,
+        _facet: &scryer_domain::MediaFacet,
     ) -> AppResult<Vec<scryer_domain::PostProcessingScript>> {
         Ok(vec![])
     }
@@ -3215,8 +3295,12 @@ impl HousekeepingRepository for NullHousekeepingRepository {
     async fn delete_media_files_by_ids(&self, _ids: &[String]) -> AppResult<u32> {
         Ok(0)
     }
-    async fn prune_unreferenced_title_image_blobs(&self, _limit: u32) -> AppResult<u32> {
-        Ok(0)
+    async fn prune_unreferenced_title_image_blobs(
+        &self,
+        _after: Option<&str>,
+        _limit: u32,
+    ) -> AppResult<crate::TitleImageBlobPrune> {
+        Ok(crate::TitleImageBlobPrune::default())
     }
 }
 
@@ -3251,6 +3335,35 @@ impl crate::ports::DownloadClientStatusRepository for NullDownloadClientStatusRe
         Ok(())
     }
     async fn clear(&self, _: &str) -> AppResult<()> {
+        Ok(())
+    }
+}
+
+/// No client is linked, and none can be: a link needs somewhere to live.
+pub struct NullWeaverLinkRepository;
+
+#[async_trait]
+impl crate::weaver_link::WeaverLinkRepository for NullWeaverLinkRepository {
+    async fn get(&self, _: &str) -> AppResult<Option<crate::weaver_link::WeaverLink>> {
+        Ok(None)
+    }
+    async fn save(&self, _: &crate::weaver_link::WeaverLink) -> AppResult<()> {
+        Err(AppError::Repository(
+            "Weaver links are not stored here".into(),
+        ))
+    }
+    async fn rotate(&self, _: &str, _: &str, _: &scryer_media_auth::Secret) -> AppResult<bool> {
+        Ok(false)
+    }
+    async fn set_state(
+        &self,
+        _: &str,
+        _: &str,
+        _: crate::weaver_link::WeaverLinkState,
+    ) -> AppResult<()> {
+        Ok(())
+    }
+    async fn delete(&self, _: &str) -> AppResult<()> {
         Ok(())
     }
 }
@@ -3718,6 +3831,14 @@ impl JobRunRepository for NullJobRunRepository {
         Ok(Vec::new())
     }
 
+    async fn count_undismissed_failed_job_runs(
+        &self,
+        _job_keys: &[JobKey],
+        _actor_user_id: Option<&str>,
+    ) -> AppResult<u64> {
+        Ok(0)
+    }
+
     async fn dismiss_failed_job_runs(
         &self,
         _run_ids: &[String],
@@ -3866,17 +3987,17 @@ impl LibraryRepository for NullLibraryRepository {
     async fn list(&self, facet: Option<MediaFacet>) -> AppResult<Vec<Library>> {
         Ok(match facet {
             Some(facet) => vec![null_default_library(facet)],
-            None => [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
-                .into_iter()
-                .map(null_default_library)
+            None => crate::facet_definitions()
+                .iter()
+                .map(|definition| null_default_library(definition.facet.clone()))
                 .collect(),
         })
     }
 
     async fn get_by_id(&self, id: &str) -> AppResult<Option<Library>> {
-        Ok([MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
-            .into_iter()
-            .map(null_default_library)
+        Ok(crate::facet_definitions()
+            .iter()
+            .map(|definition| null_default_library(definition.facet.clone()))
             .find(|library| library.id == id))
     }
 
@@ -3910,35 +4031,18 @@ impl LibraryRepository for NullLibraryRepository {
         Ok(false)
     }
 
-    async fn app_permission_mask_for_user(&self, _user_id: &str) -> AppResult<AppPermissionMask> {
-        Ok(AppPermissionMask::NONE)
-    }
-
-    async fn set_app_permission_mask_for_user(
-        &self,
-        _user_id: &str,
-        _permissions: AppPermissionMask,
-    ) -> AppResult<()> {
-        Ok(())
-    }
-
-    async fn permission_masks_for_user(&self, _user_id: &str) -> AppResult<Vec<LibraryGrant>> {
-        Ok(vec![])
-    }
-
-    async fn set_grants_for_user(
-        &self,
-        _user_id: &str,
-        _grants: Vec<LibraryGrant>,
-    ) -> AppResult<()> {
-        Ok(())
-    }
-
     async fn title_library_id(&self, _title_id: &str) -> AppResult<Option<String>> {
         Ok(None)
     }
 
     async fn root_title_counts(&self) -> AppResult<std::collections::HashMap<String, i64>> {
+        Ok(std::collections::HashMap::new())
+    }
+
+    async fn unreadable_title_counts_by_root(
+        &self,
+        _library_id: &str,
+    ) -> AppResult<std::collections::HashMap<String, i64>> {
         Ok(std::collections::HashMap::new())
     }
 }
@@ -4496,7 +4600,43 @@ impl OAuthRepository for NullOAuthRepository {
         Err(AppError::Repository("not configured".into()))
     }
 
+    async fn set_api_key_access(
+        &self,
+        _: &str,
+        _: &str,
+        _: crate::ApiKeyAccess,
+        _: bool,
+    ) -> AppResult<Option<ApiKeyRecord>> {
+        Ok(None)
+    }
+
     async fn get_api_key_by_lookup_id(&self, _: &str) -> AppResult<Option<ApiKeyRecord>> {
+        Ok(None)
+    }
+
+    async fn create_paired_device(
+        &self,
+        record: crate::identity::paired_devices::PairedDeviceRecord,
+    ) -> AppResult<crate::identity::paired_devices::PairedDeviceRecord> {
+        Ok(record)
+    }
+
+    async fn paired_device_exists(&self, _: &str) -> AppResult<bool> {
+        Ok(false)
+    }
+
+    async fn count_paired_devices(&self) -> AppResult<u64> {
+        Ok(0)
+    }
+
+    async fn list_paired_devices(
+        &self,
+        _: u64,
+    ) -> AppResult<Vec<crate::identity::paired_devices::PairedDeviceRecord>> {
+        Ok(Vec::new())
+    }
+
+    async fn delete_paired_device(&self, _: &str) -> AppResult<Option<String>> {
         Ok(None)
     }
 
@@ -4725,6 +4865,14 @@ impl UserExternalAccountRepository for NullUserExternalAccountRepository {
         Ok(None)
     }
 
+    async fn list_user_ids_by_connection(
+        &self,
+        _: scryer_domain::ExternalAccountProvider,
+        _: &str,
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+
     async fn list_verified_by_connection(
         &self,
         _: scryer_domain::ExternalAccountProvider,
@@ -4743,8 +4891,7 @@ impl UserExternalAccountRepository for NullUserExternalAccountRepository {
     async fn create_auto_added_user_with_account(
         &self,
         _: scryer_domain::User,
-        _: scryer_domain::AppPermissionMask,
-        _: Vec<scryer_domain::LibraryGrant>,
+        _: scryer_domain::PermissionSet,
         _: scryer_domain::UserExternalAccount,
     ) -> AppResult<(scryer_domain::User, scryer_domain::UserExternalAccount)> {
         Err(AppError::Repository("not configured".into()))
@@ -4776,6 +4923,8 @@ impl UserUiSettingsRepository for NullUserUiSettingsRepository {
         current.hide_sponsor_button = settings.hide_sponsor_button;
         current.discovery_grid_hide_owned = settings.discovery_grid_hide_owned;
         current.discovery_grid_hide_requested = settings.discovery_grid_hide_requested;
+        current.discovery_hide_watched = settings.discovery_hide_watched;
+        current.discovery_show_adult = settings.discovery_show_adult;
         current.restore_last_catalog_filters = settings.restore_last_catalog_filters;
         current.density = settings.density;
         current.sidebar_mode = settings.sidebar_mode;
@@ -5036,7 +5185,7 @@ impl ExternalIdentityVerifier for NullExternalIdentityVerifier {
     }
 }
 
-// ── Lifecycle safety probes (RFC 137 §9.10, WP-G) ─────────────────────────
+// ── Lifecycle safety probes ───────────────────────────────────────────────
 
 /// Playback probe for an assembly with no media-server integration.
 ///
@@ -5074,6 +5223,31 @@ impl crate::ports::MediaServerSignalRepository for NullMediaServerSignalReposito
         Err(AppError::Repository("not configured".into()))
     }
 
+    async fn merge_watched_identities(
+        &self,
+        _: &str,
+        _: &str,
+        _: &str,
+        _: &[crate::media_server_signals::WatchedIdentity],
+        _: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<u64> {
+        Err(AppError::Repository("not configured".into()))
+    }
+
+    async fn prune_watched_identities(&self, _: chrono::DateTime<chrono::Utc>) -> AppResult<u64> {
+        Ok(0)
+    }
+
+    async fn watched_discovery_identities(
+        &self,
+        _: &str,
+        _: usize,
+        _: i64,
+        _: usize,
+    ) -> AppResult<crate::media_server_signals::WatchedDiscoveryIdentities> {
+        Ok(Default::default())
+    }
+
     async fn signal_roster(&self) -> AppResult<Vec<crate::ports::SignalRosterEntry>> {
         Ok(Vec::new())
     }
@@ -5090,6 +5264,15 @@ impl crate::ports::MediaServerSignalRepository for NullMediaServerSignalReposito
         _: &[String],
     ) -> AppResult<std::collections::HashMap<String, Vec<scryer_domain::UserMediaSignal>>> {
         Ok(std::collections::HashMap::new())
+    }
+
+    async fn viewer_title_history(
+        &self,
+        _: &str,
+        _: chrono::DateTime<chrono::Utc>,
+        _: usize,
+    ) -> AppResult<Vec<crate::ports::ViewerTitleHistory>> {
+        Ok(Vec::new())
     }
 
     async fn signal_sync_states(
@@ -5120,7 +5303,7 @@ impl crate::ports::MediaServerSignalSource for NullMediaServerSignalSource {
     ) -> Result<Box<dyn crate::ports::MediaServerSignalReader>, crate::ports::SignalReadFailure>
     {
         Err(crate::ports::SignalReadFailure::new(
-            crate::media_server_signals::reasons::SOURCE_UNAVAILABLE,
+            crate::media_server_signals::reasons::WatchSyncReason::SourceUnavailable,
             "media-server signal source is not configured",
         ))
     }
@@ -5228,7 +5411,7 @@ pub mod test_nulls {
             _: &str,
             _: Option<String>,
             _: Option<MediaFacet>,
-            _: Option<Vec<String>>,
+            _: Option<scryer_domain::TitleSettingsPatch>,
             _: Option<String>,
         ) -> AppResult<Title> {
             Err(AppError::Repository("not configured".into()))
@@ -5244,7 +5427,6 @@ pub mod test_nulls {
             &self,
             _: &str,
             _: Vec<scryer_domain::ExternalId>,
-            _: Vec<String>,
         ) -> AppResult<Title> {
             Err(AppError::Repository("not configured".into()))
         }
@@ -5423,7 +5605,7 @@ pub mod test_nulls {
         async fn get_by_username(&self, _: &str) -> AppResult<Option<User>> {
             Ok(None)
         }
-        async fn create(&self, _: User) -> AppResult<User> {
+        async fn create(&self, _: User, _: scryer_domain::PermissionSet) -> AppResult<User> {
             Err(AppError::Repository("not configured".into()))
         }
         async fn list_all(&self) -> AppResult<Vec<User>> {

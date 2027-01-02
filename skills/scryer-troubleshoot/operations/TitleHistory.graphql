@@ -14,6 +14,7 @@ query TitleHistory($titleIds: [ID!], $eventTypes: [TitleHistoryEventTypeValue!],
       quality
       skipReason
       failureReasonCode
+      importSourceFault
       failureReason
       blocklistReason
       filePlacements {

@@ -1,4 +1,5 @@
 use super::*;
+use crate::settings::runtime::DefaultLibraryRoots;
 use std::assert_matches;
 
 #[cfg(windows)]
@@ -241,6 +242,7 @@ impl MetadataGateway for NestedDiscoveryGateway {
                 });
                 let items = result.map_or_default(|(id, name)| {
                     vec![MetadataSearchItem {
+                        is_adult: false,
                         tvdb_id: id.to_string(),
                         name: (*name).into(),
                         year: Some(2024),
@@ -261,6 +263,7 @@ impl MetadataGateway for NestedDiscoveryGateway {
         _kind: &str,
         language: &str,
         _create_missing: bool,
+        _adult_titles: AdultTitles,
     ) -> AppResult<HashMap<MetadataSearchQuery, Vec<MetadataSearchItem>>> {
         self.search_tvdb_batch(queries, language).await
     }
@@ -334,6 +337,7 @@ impl MetadataGateway for NestedDiscoveryGateway {
                             number,
                             label: format!("Season {number}"),
                             episode_type: "official".into(),
+                            poster_url: None,
                         })
                         .collect(),
                     episodes: [0, 1]
@@ -493,8 +497,9 @@ async fn assert_fresh_nested_discovery(facet: MediaFacet) {
             assert!(
                 pending.iter().all(|item| {
                     item.status == PendingImportStatus::Ignored
-                        && item.reason_code
-                            == crate::library_scan_unmatched::LIBRARY_SCAN_INVALID_TITLE_BOUNDARY
+                        && item
+                            .reason_code
+                            .is(crate::LibraryScanReason::InvalidTitleBoundary)
                 }),
                 "{pending:?}"
             );
@@ -577,6 +582,7 @@ impl MetadataGateway for HydratingMovieSearchGateway {
         kind: &str,
         language: &str,
         _create_missing: bool,
+        _adult_titles: AdultTitles,
     ) -> AppResult<std::collections::HashMap<MetadataSearchQuery, Vec<MetadataSearchItem>>> {
         super::movie_title_batch_from_tvdb(self, queries, kind, language).await
     }
@@ -670,6 +676,7 @@ impl MetadataGateway for CountingRecommendationMetadataGateway {
         kind: &str,
         language: &str,
         _create_missing: bool,
+        _adult_titles: AdultTitles,
     ) -> AppResult<std::collections::HashMap<MetadataSearchQuery, Vec<MetadataSearchItem>>> {
         super::movie_title_batch_from_tvdb(self, queries, kind, language).await
     }
@@ -994,7 +1001,7 @@ impl MediaAnalyzer for BlockingMediaAnalyzer {
 }
 
 #[derive(Clone, Default)]
-struct CountingValidMediaAnalyzer {
+pub(super) struct CountingValidMediaAnalyzer {
     analyze_calls: Arc<AtomicUsize>,
 }
 
@@ -1163,6 +1170,7 @@ impl MetadataGateway for RecordingExactIdMetadataGateway {
                 (
                     query,
                     vec![MetadataSearchItem {
+                        is_adult: false,
                         name: format!("Deliberately Different Identity Title {tvdb_id}"),
                         tvdb_id,
                         smg_id: self.rich_external_ids.then_some(5_555),
@@ -1183,6 +1191,7 @@ impl MetadataGateway for RecordingExactIdMetadataGateway {
         kind: &str,
         language: &str,
         create_missing: bool,
+        _adult_titles: AdultTitles,
     ) -> AppResult<HashMap<MetadataSearchQuery, Vec<MetadataSearchItem>>> {
         if kind != "movie" {
             // Series always search through the title surface; this fixture
@@ -1209,6 +1218,7 @@ impl MetadataGateway for RecordingExactIdMetadataGateway {
                 (
                     query,
                     vec![MetadataSearchItem {
+                        is_adult: false,
                         name: "TMDB Primary Match".to_string(),
                         tvdb_id: if self.rich_external_ids {
                             "444444".to_string()
@@ -1319,6 +1329,7 @@ impl MetadataGateway for BlockingBulkHydrationMetadataGateway {
         kind: &str,
         language: &str,
         _create_missing: bool,
+        _adult_titles: AdultTitles,
     ) -> AppResult<std::collections::HashMap<MetadataSearchQuery, Vec<MetadataSearchItem>>> {
         super::movie_title_batch_from_tvdb(self, queries, kind, language).await
     }
@@ -1491,8 +1502,7 @@ async fn movie_full_scan_persists_and_reconciles_unmatched_items() {
 #[tokio::test]
 async fn library_scan_reconcile_preserves_unseen_descendants_of_current_ignored_boundaries() {
     use crate::library_scan_unmatched::{
-        IgnoredLibraryScanItemArgs, LIBRARY_SCAN_INVALID_TITLE_BOUNDARY,
-        LIBRARY_SCAN_SKIPPED_UNUSABLE_TITLE_EVIDENCE, build_ignored_library_scan_item,
+        IgnoredLibraryScanItemArgs, LibraryScanReason, build_ignored_library_scan_item,
         reconcile_library_scan_unmatched_items,
     };
 
@@ -1500,8 +1510,8 @@ async fn library_scan_reconcile_preserves_unseen_descendants_of_current_ignored_
     let scan_root = tempdir.path().to_string_lossy().to_string();
     for facet in [MediaFacet::Movie, MediaFacet::Series] {
         for reason in [
-            LIBRARY_SCAN_INVALID_TITLE_BOUNDARY,
-            LIBRARY_SCAN_SKIPPED_UNUSABLE_TITLE_EVIDENCE,
+            LibraryScanReason::InvalidTitleBoundary,
+            LibraryScanReason::SkippedUnusableTitleEvidence,
         ] {
             let unmatched_items = Arc::new(TrackingLibraryScanUnmatchedItemRepo::default());
             let (app, _) = bootstrap_with_scan_unmatched_tracking(
@@ -1535,7 +1545,7 @@ async fn library_scan_reconcile_preserves_unseen_descendants_of_current_ignored_
                         display_name: relative,
                         query: relative,
                         year_hint: None,
-                        reason_code: reason,
+                        reason_code: reason.into(),
                         error_message: None,
                         size_bytes: None,
                     },
@@ -1634,8 +1644,9 @@ async fn movie_full_scan_keeps_refused_title_boundary_rows_across_reconcile() {
             .iter()
             .filter(|item| {
                 item.item_path == mixed_parent.to_string_lossy()
-                    && item.reason_code
-                        == crate::library_scan_unmatched::LIBRARY_SCAN_INVALID_TITLE_BOUNDARY
+                    && item
+                        .reason_code
+                        .is(crate::LibraryScanReason::InvalidTitleBoundary)
             })
             .count()
     };
@@ -3790,12 +3801,12 @@ async fn series_title_scan_isolates_one_files_analysis_failure_from_the_rest_of_
         .iter()
         .find(|file| file.file_path == failing_path.to_string_lossy())
         .expect("failed file is catalogued");
-    assert_eq!(failed.scan_status, "failed");
+    assert_eq!(failed.scan_status, crate::MediaFileScanStatus::ScanFailed);
     let healthy = files
         .iter()
         .find(|file| file.file_path == healthy_path.to_string_lossy())
         .expect("healthy file is catalogued");
-    assert_ne!(healthy.scan_status, "failed");
+    assert_ne!(healthy.scan_status, crate::MediaFileScanStatus::ScanFailed);
 }
 
 #[tokio::test]
@@ -4928,7 +4939,7 @@ async fn movie_title_scan_preserves_user_selected_primary() {
         })
         .await
         .expect("seed selected file");
-    app.set_primary_movie_file(&user, &title.id, &selected_id)
+    app.set_primary_movie_file(&user, &title.id, &selected_id, None)
         .await
         .expect("select primary file");
 
@@ -5179,6 +5190,7 @@ async fn movie_full_scan_records_duplicate_same_title_sibling_folder_as_ownershi
         build_test_library_files(&[first_path.as_path(), second_path.as_path()]),
         Arc::new(FixedBatchSearchMetadataGateway {
             results: vec![MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "112233".to_string(),
                 smg_id: None,
                 primary_source: None,
@@ -5204,7 +5216,7 @@ async fn movie_full_scan_records_duplicate_same_title_sibling_folder_as_ownershi
     assert_eq!(unmatched.len(), 1);
     assert_eq!(
         unmatched[0].reason_code,
-        crate::library_scan_unmatched::LIBRARY_SCAN_TITLE_ALREADY_OWNS_ANOTHER_FOLDER
+        crate::LibraryScanReason::TitleAlreadyOwnsAnotherFolder.into()
     );
     assert_eq!(unmatched[0].title_id.as_ref(), Some(&title.id));
     assert_eq!(unmatched[0].item_path, second_path.to_string_lossy());
@@ -5361,7 +5373,7 @@ impl CaseSplitSeriesFixture {
             "Case Split Fixture",
             "Case Split Fixture",
             None,
-            crate::library_scan_unmatched::LIBRARY_SCAN_TITLE_ALREADY_OWNS_ANOTHER_FOLDER,
+            crate::LibraryScanReason::TitleAlreadyOwnsAnotherFolder,
             None,
         );
         crate::library_scan_unmatched::persist_library_scan_unmatched_item(&self.app, &item)
@@ -5430,7 +5442,7 @@ async fn series_full_scan_records_case_distinct_folder_as_ownership_conflict() {
     assert_eq!(unmatched.len(), 1);
     assert_eq!(
         unmatched[0].reason_code,
-        crate::library_scan_unmatched::LIBRARY_SCAN_TITLE_ALREADY_OWNS_ANOTHER_FOLDER
+        crate::LibraryScanReason::TitleAlreadyOwnsAnotherFolder.into()
     );
     assert_eq!(unmatched[0].title_id.as_ref(), Some(&fixture.title_id));
     assert_eq!(
@@ -5493,6 +5505,7 @@ async fn movie_full_scan_repoints_stale_folder_ownership_to_the_scanned_folder()
         build_test_library_files(&[movie_path.as_path()]),
         Arc::new(FixedBatchSearchMetadataGateway {
             results: vec![MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "445566".to_string(),
                 smg_id: None,
                 primary_source: None,
@@ -5558,6 +5571,7 @@ async fn movie_full_scan_keeps_ownership_when_the_owned_root_is_unmounted() {
         build_test_library_files(&[movie_path.as_path()]),
         Arc::new(FixedBatchSearchMetadataGateway {
             results: vec![MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "556677".to_string(),
                 smg_id: None,
                 primary_source: None,
@@ -5596,7 +5610,7 @@ async fn movie_full_scan_keeps_ownership_when_the_owned_root_is_unmounted() {
     assert_eq!(unmatched.len(), 1);
     assert_eq!(
         unmatched[0].reason_code,
-        crate::library_scan_unmatched::LIBRARY_SCAN_TITLE_ALREADY_OWNS_ANOTHER_FOLDER
+        crate::LibraryScanReason::TitleAlreadyOwnsAnotherFolder.into()
     );
     assert_eq!(unmatched[0].title_id.as_ref(), Some(&title.id));
     let unchanged = app
@@ -5756,7 +5770,7 @@ async fn movie_full_scan_external_id_nfo_without_gateway_match_persists_unmatche
     // The NFO carries a tvdb id, so the only lookup is the id-anchored one and
     // an empty answer means that id did not resolve — reported with its own
     // reason rather than the generic "nothing matched the name".
-    assert_eq!(items[0].reason_code, "metadata_id_lookup_unresolved");
+    assert_eq!(items[0].reason_code.code(), "metadata_id_lookup_unresolved");
     assert_eq!(items[0].error_message, None);
     assert_eq!(items[0].item_path, movie_path.to_string_lossy());
 }
@@ -5790,6 +5804,7 @@ async fn movie_full_scan_title_create_failure_from_search_persists_unmatched_ite
         unmatched_items.clone(),
         Arc::new(FixedBatchSearchMetadataGateway {
             results: vec![MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "123456".to_string(),
                 smg_id: None,
                 primary_source: None,
@@ -5824,7 +5839,10 @@ async fn movie_full_scan_title_create_failure_from_search_persists_unmatched_ite
 
     let items = unmatched_items.items().await;
     assert_eq!(items.len(), 1);
-    assert_eq!(items[0].reason_code, "title_create_from_search_failed");
+    assert_eq!(
+        items[0].reason_code.code(),
+        "title_create_from_search_failed"
+    );
     assert_eq!(
         items[0].error_message.as_deref(),
         Some("repository: forced movie title creation failure from search")
@@ -5861,6 +5879,7 @@ async fn movie_full_scan_creates_no_title_for_a_folder_it_cannot_claim() {
         unmatched_items.clone(),
         Arc::new(FixedBatchSearchMetadataGateway {
             results: vec![MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "123456".to_string(),
                 smg_id: None,
                 primary_source: None,
@@ -5892,7 +5911,10 @@ async fn movie_full_scan_creates_no_title_for_a_folder_it_cannot_claim() {
     );
     let items = unmatched_items.items().await;
     assert_eq!(items.len(), 1);
-    assert_eq!(items[0].reason_code, "title_create_from_search_failed");
+    assert_eq!(
+        items[0].reason_code.code(),
+        "title_create_from_search_failed"
+    );
     assert_eq!(items[0].item_path, movie_path.to_string_lossy());
     assert_eq!(std::fs::read(&movie_path).unwrap(), b"movie");
 }
@@ -5908,6 +5930,7 @@ impl MetadataGateway for FixedSeriesSearchMetadataGateway {
         _kind: &str,
         language: &str,
         _create_missing: bool,
+        _adult_titles: AdultTitles,
     ) -> AppResult<HashMap<MetadataSearchQuery, Vec<MetadataSearchItem>>> {
         self.0.search_tvdb_batch(queries, language).await
     }
@@ -5992,6 +6015,7 @@ async fn series_full_scan_creates_no_title_for_a_folder_it_cannot_claim() {
             Arc::new(FixedSeriesSearchMetadataGateway(
                 FixedBatchSearchMetadataGateway {
                     results: vec![MetadataSearchItem {
+                        is_adult: false,
                         tvdb_id: "123456".to_string(),
                         smg_id: None,
                         primary_source: None,
@@ -6027,7 +6051,10 @@ async fn series_full_scan_creates_no_title_for_a_folder_it_cannot_claim() {
         );
         let items = unmatched_items.items().await;
         assert_eq!(items.len(), 1);
-        assert_eq!(items[0].reason_code, "title_create_from_search_failed");
+        assert_eq!(
+            items[0].reason_code.code(),
+            "title_create_from_search_failed"
+        );
         assert_eq!(items[0].item_path, series_folder.to_string_lossy());
         assert_eq!(std::fs::read(&episode_path).unwrap(), b"episode");
     }
@@ -7036,6 +7063,7 @@ async fn movie_full_scan_completes_title_match_while_inventory_walk_is_blocked()
         Arc::new(TrackingLibraryScanUnmatchedItemRepo::default()),
         Arc::new(FixedBatchSearchMetadataGateway {
             results: vec![MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "445566".to_string(),
                 smg_id: None,
                 primary_source: None,
@@ -7419,6 +7447,7 @@ async fn movie_full_scan_by_id_uses_selected_library_scope() {
         unmatched_items,
         Arc::new(HydratingMovieSearchGateway {
             search_item: MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "778899".to_string(),
                 smg_id: None,
                 primary_source: None,
@@ -7543,6 +7572,7 @@ async fn movie_full_scan_ignores_empty_folder_until_media_arrives() {
         Vec::new(),
         Arc::new(FixedBatchSearchMetadataGateway {
             results: vec![MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "667788".to_string(),
                 smg_id: None,
                 primary_source: None,
@@ -7851,7 +7881,7 @@ async fn title_scan_records_unreadable_file_skip_as_ignored_pending_import() {
     );
     assert_eq!(
         ignored.items[0].reason,
-        crate::library_scan_unmatched::LIBRARY_SCAN_SKIPPED_FILE_METADATA_UNREADABLE
+        crate::LibraryScanReason::SkippedFileMetadataUnreadable.into()
     );
 }
 
@@ -9173,8 +9203,7 @@ async fn pending_import_counts_and_items_are_facet_scoped() {
         Some(2020),
     );
     ownership_conflict.title_id = Some(known_movie_title.title.id.clone());
-    ownership_conflict.reason_code =
-        crate::library_scan_unmatched::LIBRARY_SCAN_TITLE_ALREADY_OWNS_ANOTHER_FOLDER.to_string();
+    ownership_conflict.reason_code = crate::LibraryScanReason::TitleAlreadyOwnsAnotherFolder.into();
     unmatched_items
         .upsert_library_scan_unmatched_item(&ownership_conflict)
         .await
@@ -9307,6 +9336,7 @@ async fn bulk_ignore_gives_each_id_the_outcome_a_serial_ignore_gives() {
             unmatched_items.clone(),
             Arc::new(HydratingMovieSearchGateway {
                 search_item: MetadataSearchItem {
+                    is_adult: false,
                     tvdb_id: "123456".to_string(),
                     smg_id: None,
                     primary_source: None,
@@ -9426,6 +9456,7 @@ async fn bulk_ignore_refuses_more_distinct_ids_than_the_maximum_and_counts_repea
         unmatched_items.clone(),
         Arc::new(HydratingMovieSearchGateway {
             search_item: MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "123456".to_string(),
                 smg_id: None,
                 primary_source: None,
@@ -9479,8 +9510,10 @@ async fn bulk_ignore_refuses_more_distinct_ids_than_the_maximum_and_counts_repea
         .await
         .expect_err("one past the maximum is refused");
     assert_eq!(
-        error.validation_reason(),
-        Some(reasons::PENDING_IMPORT_IGNORE_BATCH_TOO_LARGE)
+        error
+            .validation_reason()
+            .and_then(crate::LibraryReason::parse),
+        Some(crate::LibraryReason::PendingImportIgnoreBatchTooLarge)
     );
     let AppError::ValidationRefused { facts, .. } = &error else {
         panic!("expected a refusal with facts, got {error:?}");
@@ -9550,6 +9583,7 @@ async fn ignore_pending_import_moves_item_out_of_pending_counts() {
         unmatched_items.clone(),
         Arc::new(HydratingMovieSearchGateway {
             search_item: MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "123456".to_string(),
                 smg_id: None,
                 primary_source: None,
@@ -9857,6 +9891,118 @@ async fn reconcile_default_library_roots_keeps_non_bootstrap_canonical_roots() {
     );
 }
 
+/// A default movie library holding only `path`, in an app whose setup is
+/// finished or not.
+async fn app_with_sole_movie_root(path: &str, setup_complete: bool) -> (AppUseCase, User) {
+    let settings = Arc::new(StoredSettingsRepo::default());
+    let (app, user) = bootstrap_with_settings_repo_and_profiles(
+        settings,
+        Arc::new(MockQualityProfileRepo),
+        Arc::new(MockIndexerClient),
+    );
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    let library = app
+        .services
+        .catalog
+        .libraries
+        .get_by_id(&library_id)
+        .await
+        .expect("library lookup")
+        .expect("default movie library");
+    let roots = crate::lib_tests::with_stored_root_ids(
+        &library,
+        vec![LibraryRootDraft {
+            id: None,
+            path: path.to_string(),
+            is_default: true,
+        }],
+    );
+    app.services
+        .catalog
+        .libraries
+        .update(&library_id, library.name, library.slug, roots)
+        .await
+        .expect("seed movie root");
+    if setup_complete {
+        app.complete_setup(&user).await.expect("complete setup");
+    }
+    (app, user)
+}
+
+async fn default_movie_roots(app: &AppUseCase) -> Vec<String> {
+    app.services
+        .catalog
+        .libraries
+        .default_for_facet(MediaFacet::Movie)
+        .await
+        .expect("library lookup")
+        .expect("default movie library")
+        .roots
+        .into_iter()
+        .map(|root| root.path)
+        .collect()
+}
+
+#[tokio::test]
+async fn a_native_install_starts_with_no_library_folder_and_refuses_a_scan() {
+    let (app, user) = app_with_sole_movie_root(crate::DEFAULT_MOVIE_LIBRARY_PATH, false).await;
+    // Twice: the next start leaves the unset library alone.
+    for _ in 0..2 {
+        app.reconcile_default_library_roots_with(DefaultLibraryRoots::OperatorChooses)
+            .await
+            .expect("reconcile roots");
+        assert_eq!(default_movie_roots(&app).await, Vec::<String>::new());
+    }
+
+    let paths = app.get_library_paths(&user).await.expect("library paths");
+    assert_eq!(paths.movie_path, "");
+    let error = app
+        .scan_library(&user, MediaFacet::Movie)
+        .await
+        .expect_err("a library with no folder is not scanned");
+    assert_eq!(
+        error
+            .validation_reason()
+            .and_then(crate::LibraryReason::parse),
+        Some(crate::LibraryReason::RootsNotConfigured)
+    );
+}
+
+#[tokio::test]
+async fn a_container_install_keeps_the_image_paths_as_its_library_folders() {
+    let (app, _user) = app_with_sole_movie_root(crate::DEFAULT_MOVIE_LIBRARY_PATH, false).await;
+    app.reconcile_default_library_roots_with(DefaultLibraryRoots::ContainerPaths)
+        .await
+        .expect("reconcile roots");
+    assert_eq!(
+        default_movie_roots(&app).await,
+        [crate::DEFAULT_MOVIE_LIBRARY_PATH]
+    );
+}
+
+#[tokio::test]
+async fn a_native_install_keeps_a_stored_library_folder() {
+    // Setup is finished: whatever is stored stays, container path or not.
+    let (app, _user) = app_with_sole_movie_root(crate::DEFAULT_MOVIE_LIBRARY_PATH, true).await;
+    app.reconcile_default_library_roots_with(DefaultLibraryRoots::OperatorChooses)
+        .await
+        .expect("reconcile roots");
+    assert_eq!(
+        default_movie_roots(&app).await,
+        [crate::DEFAULT_MOVIE_LIBRARY_PATH]
+    );
+
+    // A folder the operator chose is kept while it is missing, setup or not.
+    let (app, _user) = app_with_sole_movie_root("/synthetic/not-mounted/movies", false).await;
+    app.reconcile_default_library_roots_with(DefaultLibraryRoots::OperatorChooses)
+        .await
+        .expect("reconcile roots");
+    assert_eq!(
+        default_movie_roots(&app).await,
+        ["/synthetic/not-mounted/movies"]
+    );
+}
+
 #[tokio::test]
 async fn reconcile_default_library_roots_repairs_missing_default_libraries() {
     let settings = Arc::new(StoredSettingsRepo::default());
@@ -9867,7 +10013,7 @@ async fn reconcile_default_library_roots_repairs_missing_default_libraries() {
         Arc::new(MockLibraryRepo::empty()),
     );
 
-    app.reconcile_default_library_roots()
+    app.reconcile_default_library_roots_with(DefaultLibraryRoots::ContainerPaths)
         .await
         .expect("reconcile missing defaults");
 
@@ -9931,11 +10077,7 @@ async fn find_or_create_default_user_dedupes_duplicate_default_library_grants() 
         .expect("create default admin");
     assert_eq!(admin.username, user.username);
 
-    let grants = app
-        .services
-        .catalog
-        .libraries
-        .permission_masks_for_user(&admin.id)
+    let grants = test_library_grants(&app, &admin.id)
         .await
         .expect("load grants");
     let unique_library_ids = grants
@@ -9972,7 +10114,7 @@ async fn existing_default_admin_uses_bootstrap_password_detects_admin_password()
     app.services
         .identity
         .users
-        .create(admin)
+        .create(admin, Default::default())
         .await
         .expect("seed default admin");
 
@@ -9992,16 +10134,17 @@ async fn usable_admin_login_accepts_non_default_full_admin() {
         app.hash_password("correct horse battery staple")
             .expect("hash owner password"),
     );
-    let owner = users.create(owner).await.expect("seed owner");
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(
-            &owner.id,
-            scryer_domain::UserAuthorization::full_admin().app,
-        )
+    let owner = users
+        .create(owner, Default::default())
         .await
-        .expect("grant full admin permissions");
+        .expect("seed owner");
+    set_test_app_permissions(
+        &app,
+        &owner.id,
+        scryer_domain::UserAuthorization::full_admin().app,
+    )
+    .await
+    .expect("grant full admin permissions");
 
     assert!(
         app.usable_admin_login_exists()
@@ -10030,16 +10173,17 @@ async fn usable_admin_login_rejects_malformed_password_hash() {
     let (app, _) = bootstrap_with_user_repo(users.clone());
     let mut owner = User::new_admin("owner");
     owner.password_hash = Some("v2$not-a-phc-hash".to_string());
-    let owner = users.create(owner).await.expect("seed owner");
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(
-            &owner.id,
-            scryer_domain::UserAuthorization::full_admin().app,
-        )
+    let owner = users
+        .create(owner, Default::default())
         .await
-        .expect("grant full admin permissions");
+        .expect("seed owner");
+    set_test_app_permissions(
+        &app,
+        &owner.id,
+        scryer_domain::UserAuthorization::full_admin().app,
+    )
+    .await
+    .expect("grant full admin permissions");
 
     assert!(
         !app.usable_admin_login_exists()
@@ -10647,6 +10791,7 @@ fn pending_import_title_request(
     year: Option<i32>,
 ) -> NewTitle {
     NewTitle {
+        options: Default::default(),
         name: name.to_string(),
         facet,
         monitored: true,
@@ -10666,8 +10811,13 @@ fn pending_import_title_request(
     }
 }
 
+#[derive(Default)]
 struct PendingImportSearchMetadataGateway {
     results: Vec<RichMetadataSearchItem>,
+    /// The search type of every title search, in order.
+    searched_kinds: std::sync::Mutex<Vec<String>>,
+    /// The adult choice of every title search, in order.
+    adult_choices: std::sync::Mutex<Vec<AdultTitles>>,
     /// Series served to hydration through the title surface, keyed by TVDB id.
     series: HashMap<i64, SeriesMetadata>,
 }
@@ -10718,12 +10868,31 @@ impl MetadataGateway for PendingImportSearchMetadataGateway {
     async fn search_titles(
         &self,
         _query: &str,
-        _kind: &str,
+        kind: &str,
         _limit: i32,
         _language: &str,
         _year: Option<i32>,
+        adult_titles: AdultTitles,
     ) -> AppResult<Vec<RichMetadataSearchItem>> {
-        Ok(self.results.clone())
+        self.adult_choices
+            .lock()
+            .expect("adult choices lock")
+            .push(adult_titles);
+        self.searched_kinds
+            .lock()
+            .expect("searched kinds lock")
+            .push(kind.to_string());
+        // Like the gateway: the series search returns every series, the anime
+        // search only those classified as anime.
+        Ok(self
+            .results
+            .iter()
+            .filter(|result| match (kind, result.type_hint.as_deref()) {
+                ("series", Some("series" | "anime")) => true,
+                (kind, hint) => hint == Some(kind),
+            })
+            .cloned()
+            .collect())
     }
 
     async fn get_series_titles(
@@ -10766,6 +10935,7 @@ impl MetadataGateway for PendingImportSearchMetadataGateway {
 
 fn pending_import_search_result(tvdb_id: &str, name: &str) -> RichMetadataSearchItem {
     RichMetadataSearchItem {
+        is_adult: false,
         tvdb_id: tvdb_id.to_string(),
         smg_id: None,
         primary_source: None,
@@ -10795,12 +10965,12 @@ async fn pending_import_title_search_annotates_same_library_titles_only() {
         library_scanner,
         unmatched_items.clone(),
         Arc::new(PendingImportSearchMetadataGateway {
-            series: HashMap::new(),
             results: vec![
                 pending_import_search_result("123456", "Other Library Movie"),
                 pending_import_search_result("333333", "Existing Movie"),
                 pending_import_search_result("222222", "New Movie"),
             ],
+            ..Default::default()
         }),
     );
 
@@ -10885,6 +11055,255 @@ async fn pending_import_title_search_annotates_same_library_titles_only() {
         1,
         "pending-import title search should batch the same-library lookup"
     );
+}
+
+/// Matching a folder by hand is a user's search, so it follows what that user
+/// is shown and not the scan, which asks for every title. The candidates the
+/// scan stored are read the same way.
+#[tokio::test]
+async fn pending_imports_offer_adult_titles_only_to_a_user_shown_them() {
+    use super::discovery_sync::hidden_facets::{ViewerSettings, allow_adult_content};
+
+    let unmatched_items = Arc::new(TrackingLibraryScanUnmatchedItemRepo::default());
+    let gateway = Arc::new(PendingImportSearchMetadataGateway {
+        results: vec![
+            pending_import_search_result("820001", "Quiet Meridian"),
+            RichMetadataSearchItem {
+                is_adult: true,
+                ..pending_import_search_result("820002", "Synthetic Adult Title")
+            },
+        ],
+        ..Default::default()
+    });
+    let (app, user, _titles) = bootstrap_with_scan_unmatched_and_metadata_tracking_and_titles(
+        Arc::new(StoredSettingsRepo::default()),
+        Arc::new(MutableLibraryScanner::default()),
+        unmatched_items.clone(),
+        gateway.clone(),
+    );
+    let app = app.with_test_overrides(|builder| {
+        builder.with_user_ui_settings_store(Arc::new(ViewerSettings {
+            hidden_facets: Vec::new(),
+            hide_watched: false,
+            adult_shown_to: vec!["fixture-adult-viewer".to_string()],
+        }))
+    });
+    let mut item = build_test_unmatched_item(
+        "movie-adult-choice-1",
+        MediaFacet::Movie,
+        "/movies",
+        "/movies/Quiet.Meridian.2020.mkv",
+        "Quiet Meridian",
+        "Quiet Meridian",
+        Some(2020),
+    );
+    item.search_attempts = vec![crate::LibraryScanUnmatchedSearchAttempt {
+        query: "Quiet Meridian".to_string(),
+        result_count: 3,
+        top_results: vec![
+            "Synthetic Adult Title".to_string(),
+            "Quiet Meridian".to_string(),
+        ],
+        adult_results: crate::AdultSearchResults {
+            count: 1,
+            top_results: vec![0],
+        },
+    }];
+    unmatched_items
+        .upsert_library_scan_unmatched_item(&item)
+        .await
+        .expect("seed pending import");
+    let mut viewer = user.clone();
+    viewer.id = "fixture-adult-viewer".to_string();
+
+    for (allowed, actor, shown) in [
+        (true, &user, false),
+        (true, &viewer, true),
+        (false, &viewer, false),
+    ] {
+        allow_adult_content(&app, allowed).await;
+        let found = app
+            .pending_import_title_search(
+                actor,
+                "movie-adult-choice-1",
+                "Quiet Meridian",
+                8,
+                "eng",
+                None,
+            )
+            .await
+            .expect("search pending import titles");
+        assert_eq!(found.len(), if shown { 2 } else { 1 });
+
+        let page = app
+            .pending_imports(
+                actor,
+                MediaFacet::Movie,
+                None,
+                PendingImportStatus::Pending,
+                50,
+                0,
+            )
+            .await
+            .expect("pending imports");
+        assert_eq!(page.total, 1, "the file itself is never hidden");
+        let attempt = &page.items[0].search_attempts[0];
+        assert_eq!(attempt.result_count, if shown { 3 } else { 2 });
+        assert_eq!(
+            attempt.summary.contains("Synthetic Adult Title")
+                || attempt
+                    .top_results
+                    .iter()
+                    .any(|name| name == "Synthetic Adult Title"),
+            shown
+        );
+    }
+
+    assert_eq!(
+        *gateway.adult_choices.lock().expect("adult choices lock"),
+        [
+            AdultTitles::LeaveOut,
+            AdultTitles::Include,
+            AdultTitles::LeaveOut
+        ]
+    );
+}
+
+/// An attempt stored before adult results were recorded still reads, as one
+/// that holds none.
+#[test]
+fn an_older_search_attempt_reads_as_holding_no_adult_result() {
+    let attempt: crate::LibraryScanUnmatchedSearchAttempt = scryer_codec::json::from_str(
+        r#"{"query":"Quiet Meridian","result_count":1,"top_results":["Quiet Meridian"]}"#,
+    )
+    .expect("an older row");
+    assert_eq!(attempt.adult_results, crate::AdultSearchResults::default());
+}
+
+/// One movie, one series SMG has classified as anime and one it has not, all
+/// answering the same query, searched for a folder in a library of `facet`.
+/// Returns the search types asked for and the names offered.
+async fn folder_match_search(facet: MediaFacet) -> (Vec<String>, Vec<String>) {
+    let candidate = |tvdb_id: &str, name: &str, type_hint: &str| RichMetadataSearchItem {
+        is_adult: false,
+        type_hint: Some(type_hint.to_string()),
+        ..pending_import_search_result(tvdb_id, name)
+    };
+    let gateway = Arc::new(PendingImportSearchMetadataGateway {
+        results: vec![
+            candidate("810001", "Fixture Lantern Film", "movie"),
+            candidate("810002", "Fixture Lantern Classified", "anime"),
+            candidate("810003", "Fixture Lantern Unclassified", "series"),
+        ],
+        ..Default::default()
+    });
+    let unmatched_items = Arc::new(TrackingLibraryScanUnmatchedItemRepo::default());
+    let (app, user, _titles) = bootstrap_with_scan_unmatched_and_metadata_tracking_and_titles(
+        Arc::new(StoredSettingsRepo::default()),
+        Arc::new(MutableLibraryScanner::default()),
+        unmatched_items.clone(),
+        gateway.clone(),
+    );
+    unmatched_items
+        .upsert_library_scan_unmatched_item(&build_test_unmatched_item(
+            "folder-match-search-1",
+            facet,
+            "/fixture-root",
+            "/fixture-root/Fixture Lantern",
+            "Fixture Lantern",
+            "Fixture Lantern",
+            None,
+        ))
+        .await
+        .expect("seed pending import");
+
+    let names = app
+        .pending_import_title_search(
+            &user,
+            "folder-match-search-1",
+            "Fixture Lantern",
+            8,
+            "eng",
+            None,
+        )
+        .await
+        .expect("search pending import titles")
+        .into_iter()
+        .map(|result| result.item.name)
+        .collect();
+    let kinds = gateway
+        .searched_kinds
+        .lock()
+        .expect("searched kinds lock")
+        .clone();
+    (kinds, names)
+}
+
+#[tokio::test]
+async fn pending_import_title_search_finds_an_anime_the_gateway_has_not_classified() {
+    let (kinds, names) = folder_match_search(MediaFacet::Anime).await;
+    assert_eq!(kinds, ["series"]);
+    assert_eq!(
+        names,
+        ["Fixture Lantern Classified", "Fixture Lantern Unclassified"]
+    );
+}
+
+#[tokio::test]
+async fn pending_import_title_search_keeps_movie_and_series_libraries_on_their_own_search() {
+    let (kinds, names) = folder_match_search(MediaFacet::Movie).await;
+    assert_eq!(kinds, ["movie"]);
+    assert_eq!(names, ["Fixture Lantern Film"]);
+
+    let (kinds, names) = folder_match_search(MediaFacet::Series).await;
+    assert_eq!(kinds, ["series"]);
+    assert_eq!(
+        names,
+        ["Fixture Lantern Classified", "Fixture Lantern Unclassified"]
+    );
+}
+
+#[tokio::test]
+async fn resolving_an_anime_folder_with_a_series_result_keeps_the_library_facet() {
+    let unmatched_items = Arc::new(TrackingLibraryScanUnmatchedItemRepo::default());
+    let (app, user) = bootstrap_with_scan_unmatched_tracking(
+        Arc::new(StoredSettingsRepo::default()),
+        Arc::new(MutableLibraryScanner::default()),
+        unmatched_items.clone(),
+    );
+    let item = build_test_unmatched_item(
+        "anime-resolve-series-result-1",
+        MediaFacet::Anime,
+        "/anime",
+        "/anime/Fixture Lantern",
+        "Fixture Lantern",
+        "Fixture Lantern",
+        None,
+    );
+    unmatched_items
+        .upsert_library_scan_unmatched_item(&item)
+        .await
+        .expect("seed pending import");
+
+    // The request carries the facet of the result, a plain series.
+    let result = app
+        .resolve_pending_import(
+            &user,
+            &item.id,
+            pending_import_title_request(
+                MediaFacet::Series,
+                "Fixture Lantern Unclassified",
+                Some("810003"),
+                None,
+            ),
+            false,
+        )
+        .await
+        .expect("resolve the anime folder with a series result");
+
+    assert!(result.created);
+    assert_eq!(result.title.facet, MediaFacet::Anime);
+    assert_eq!(result.title.library_id, item.library_id);
 }
 
 #[tokio::test]
@@ -11184,7 +11603,7 @@ async fn nested_title_pending_import_rejects_boundary_rows_on_the_server() {
         "Example",
         Some(2001),
     );
-    item.reason_code = crate::library_scan_unmatched::LIBRARY_SCAN_INVALID_TITLE_BOUNDARY.into();
+    item.reason_code = crate::LibraryScanReason::InvalidTitleBoundary.into();
     unmatched
         .upsert_library_scan_unmatched_item(&item)
         .await
@@ -11259,6 +11678,7 @@ async fn hydrate_titles_bulk_updates_title_name_for_selected_metadata_language()
         .create_title_without_hydration(
             &user,
             NewTitle {
+                options: Default::default(),
                 name: "Glass Harbor".to_string(),
                 facet: MediaFacet::Movie,
                 monitored: true,
@@ -11470,6 +11890,7 @@ async fn resolve_pending_import_rejects_existing_title_in_same_library() {
         .create_title_without_hydration(
             &user,
             NewTitle {
+                options: Default::default(),
                 name: "Existing Movie".to_string(),
                 facet: MediaFacet::Movie,
                 monitored: true,
@@ -11600,6 +12021,7 @@ async fn pending_movie_attachment_preserves_boundary(nested: bool) {
         unmatched_items.clone(),
         Arc::new(HydratingMovieSearchGateway {
             search_item: MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "123456".to_string(),
                 smg_id: None,
                 primary_source: None,
@@ -11620,6 +12042,7 @@ async fn pending_movie_attachment_preserves_boundary(nested: bool) {
         .create_title_without_hydration(
             &user,
             NewTitle {
+                options: Default::default(),
                 name: "Existing Movie".to_string(),
                 facet: MediaFacet::Movie,
                 monitored: true,
@@ -12007,7 +12430,6 @@ async fn resolve_pending_import_creating_series_title_from_folder_claims_folder_
         library_scanner,
         unmatched_items.clone(),
         Arc::new(PendingImportSearchMetadataGateway {
-            results: Vec::new(),
             // The folder scan hydrates the brand-new title before it walks
             // the files; this series has no episodes yet, so nothing matches.
             series: HashMap::from([(
@@ -12021,6 +12443,7 @@ async fn resolve_pending_import_creating_series_title_from_folder_claims_folder_
                     ..Default::default()
                 },
             )]),
+            ..Default::default()
         }),
     );
     app.reconcile_default_library_roots()
@@ -12062,12 +12485,9 @@ async fn resolve_pending_import_creating_series_title_from_folder_claims_folder_
         Some(series_folder.to_string_lossy().as_ref()),
         "creating a title from a folder must claim the folder"
     );
-    assert!(
-        result
-            .title
-            .tags
-            .iter()
-            .any(|tag| tag == "scryer:monitor-type:futureepisodes"),
+    assert_eq!(
+        result.title.options.monitor_type,
+        Some(scryer_domain::MonitorType::FutureEpisodes),
         "a title created from a pending import takes the library's default monitoring"
     );
     let summary = result
@@ -12292,6 +12712,7 @@ async fn resolve_pending_movie_directory_retries_until_every_file_is_attached() 
         unmatched_items.clone(),
         Arc::new(HydratingMovieSearchGateway {
             search_item: MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "123456".to_string(),
                 smg_id: None,
                 primary_source: None,
@@ -12430,8 +12851,7 @@ async fn ownership_conflict_pending_import_cannot_be_bound_or_adopted() {
         None,
     );
     conflict.title_id = Some(title.id.clone());
-    conflict.reason_code =
-        crate::library_scan_unmatched::LIBRARY_SCAN_TITLE_ALREADY_OWNS_ANOTHER_FOLDER.to_string();
+    conflict.reason_code = crate::LibraryScanReason::TitleAlreadyOwnsAnotherFolder.into();
     unmatched_items
         .upsert_library_scan_unmatched_item(&conflict)
         .await
@@ -12462,8 +12882,10 @@ async fn ownership_conflict_pending_import_cannot_be_bound_or_adopted() {
 
     for error in [resolve_error, preview_error, bind_error] {
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::library::FOLDER_OWNERSHIP_CONFLICT)
+            error
+                .validation_reason()
+                .and_then(crate::LibraryReason::parse),
+            Some(crate::LibraryReason::FolderOwnershipConflict)
         );
     }
     assert_eq!(unmatched_items.items().await, vec![conflict]);
@@ -12552,8 +12974,7 @@ async fn fix_match_fixture() -> FixMatchFixture {
         Some(2023),
     );
     conflict.title_id = Some(wrong_title.id.clone());
-    conflict.reason_code =
-        crate::library_scan_unmatched::LIBRARY_SCAN_TITLE_ALREADY_OWNS_ANOTHER_FOLDER.to_string();
+    conflict.reason_code = crate::LibraryScanReason::TitleAlreadyOwnsAnotherFolder.into();
     unmatched_items
         .upsert_library_scan_unmatched_item(&conflict)
         .await
@@ -12731,7 +13152,7 @@ async fn fix_match_refuses_a_title_that_owns_another_folder() {
             .expect_err("a title owning another folder is refused");
         assert_eq!(
             error.validation_reason(),
-            Some(crate::error_reasons::folder_ownership::TITLE_ALREADY_OWNS_ANOTHER_FOLDER),
+            Some(crate::error_reasons::folder_ownership::FolderOwnershipReason::TitleAlreadyOwnsAnotherFolder.code()),
             "tvdb {request_tvdb}"
         );
         assert_eq!(
@@ -13176,7 +13597,7 @@ fn title_scan_unmatched_row(
         None,
     );
     item.title_id = Some(title_id.to_string());
-    item.reason_code = "episode_identity_missing".to_string();
+    item.reason_code = crate::LibraryScanReason::EpisodeIdentityMissing.into();
     item
 }
 
@@ -13247,10 +13668,7 @@ async fn deleting_a_title_removes_its_pending_imports() {
 
     // Deletion re-reads the actor's stored grants, so the fixture
     // administrator's permissions have to be persisted like a real account's.
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+    set_test_app_permissions(&app, &user.id, user.authorization.app)
         .await
         .expect("persist fixture administrator permissions");
     app.delete_title(&user, &title.id, false, None)
@@ -13438,6 +13856,7 @@ async fn unchanged_title_deltas_coalesce_into_few_events_without_moving_projecti
         arr_files_direct: 0,
         arr_files_from_history: 0,
         arr_files_conflicted: 0,
+        other_changes: 0,
     };
     coordinator.set_summary(summary.clone()).await;
     coordinator.publish_progress().await;
@@ -13474,6 +13893,102 @@ async fn unchanged_title_deltas_coalesce_into_few_events_without_moving_projecti
     assert_eq!(projected.metadata_progress, baseline.metadata_progress);
     assert_eq!(projected.file_progress, baseline.file_progress);
     assert_eq!(projected.summary, Some(summary));
+}
+
+/// An unattended refresh that finds the library as it was leaves no trace in
+/// the event log: its events are held until it is known to have done
+/// something. Released, they tell the same story as events never held; live
+/// progress moves either way; and progress itself is never an event.
+#[tokio::test]
+async fn held_scan_events_are_dropped_or_released_in_order() {
+    let (app, _user) = bootstrap();
+    let tracker = app.runtime.library.library_scan_tracker.clone();
+    let events = || async {
+        app.services
+            .events
+            .domain_events
+            .list(&DomainEventFilter {
+                limit: 0,
+                ..DomainEventFilter::default()
+            })
+            .await
+            .expect("list events")
+    };
+    let scan = |session_id: &'static str| {
+        let app = app.clone();
+        let tracker = tracker.clone();
+        async move {
+            let session = tracker
+                .start_session_with_id_for_library(
+                    session_id.to_string(),
+                    MediaFacet::Movie,
+                    Some(format!("library-{session_id}")),
+                    LibraryScanMode::Additive,
+                )
+                .await
+                .expect("start scan session");
+            let coordinator = crate::library_scan_coordinator::LibraryScanCoordinator::with_facet(
+                app,
+                session_id,
+                MediaFacet::Movie,
+            );
+            coordinator.publish_started(&session).await;
+            coordinator.register_discovery_batch(3, false).await;
+            coordinator.mark_discovery_complete(false).await;
+            coordinator.publish_progress().await;
+            coordinator.mark_title_match_completed(3).await;
+            let live = tracker
+                .get_session(session_id)
+                .await
+                .expect("live session during scan");
+            assert_eq!(live.title_match_progress.completed, 3);
+            coordinator.set_summary(LibraryScanSummary::default()).await;
+            coordinator.publish_progress().await;
+            coordinator.maybe_complete().await;
+        }
+    };
+    let before = events().await.len();
+
+    let held = tracker.hold_events("dropped");
+    scan("dropped").await;
+    assert_eq!(events().await.len(), before, "held events are not stored");
+    drop(held);
+    assert!(!tracker.holds_events("dropped"));
+    assert_eq!(events().await.len(), before, "dropped events never are");
+
+    let held = tracker.hold_events("released");
+    scan("released").await;
+    let released = held.release();
+    assert!(matches!(
+        released.first().map(|event| &event.payload),
+        Some(DomainEventPayload::LibraryScanStarted(_))
+    ));
+    assert!(matches!(
+        released.last().map(|event| &event.payload),
+        Some(DomainEventPayload::LibraryScanCompleted(_))
+    ));
+    app.append_domain_events(released)
+        .await
+        .expect("append released events");
+
+    scan("stored").await;
+    for session_id in ["released", "stored"] {
+        let projected =
+            crate::library_scan_coordinator::load_projected_library_scan_session(&app, session_id)
+                .await
+                .expect("projected session")
+                .expect("session snapshot");
+        assert_eq!(projected.status, LibraryScanStatus::Completed);
+        assert_eq!(projected.title_match_progress.completed, 3);
+        assert!(projected.summary.is_some());
+    }
+    assert!(
+        events()
+            .await
+            .iter()
+            .all(|event| !matches!(event.payload, DomainEventPayload::LibraryScanProgressed(_))),
+        "progress is live state, not an event"
+    );
 }
 
 async fn recorded_library_scan_delta_events(app: &AppUseCase) -> usize {
@@ -13774,7 +14289,7 @@ impl EpisodeRelinkFixture {
             &std::fs::metadata(&self.episode_path).expect("stat episode file"),
         )
         .expect("episode file signature");
-        assert_eq!(row.scan_status, "scanned");
+        assert_eq!(row.scan_status, crate::MediaFileScanStatus::Scanned);
         assert_eq!(row.size_bytes, 256);
         assert_eq!(row.source_signature_scheme, Some(signature.scheme));
         assert_eq!(row.source_signature_value, Some(signature.value));
@@ -13870,7 +14385,9 @@ async fn reassigning_a_file_to_no_episodes_is_refused_with_a_reason() {
             .expect_err("no episodes is refused");
         assert_eq!(
             error.validation_reason(),
-            Some(crate::episode_file_reassign_refusal::NO_EPISODES)
+            Some(
+                crate::episode_file_reassign_refusal::EpisodeFileReassignRefusal::NoEpisodes.code()
+            )
         );
     }
     assert_eq!(fixture.linked_episode_ids().await, fixture.episodes(&[1]));
@@ -14090,11 +14607,7 @@ async fn arr_snapshot_scan_skips_backfill_on_an_existing_episodic_disc_image() {
         .external_import_monitor_snapshots = snapshots.clone();
     let titles = &fixture.app.services.catalog.titles;
     titles
-        .replace_match_state(
-            &fixture.title_id,
-            vec![ExternalId::new("tvdb", "900001")],
-            vec![],
-        )
+        .replace_match_state(&fixture.title_id, vec![ExternalId::new("tvdb", "900001")])
         .await
         .expect("record series identity");
     titles
@@ -14256,6 +14769,7 @@ fn pending_import_search_result_with_ids(
     external_ids: Vec<ExternalId>,
 ) -> RichMetadataSearchItem {
     RichMetadataSearchItem {
+        is_adult: false,
         tvdb_id: String::new(),
         external_ids,
         type_hint: Some(type_hint.to_string()),
@@ -14279,8 +14793,8 @@ async fn pending_import_identity_fixture(
         library_scanner,
         unmatched_items.clone(),
         Arc::new(PendingImportSearchMetadataGateway {
-            series: HashMap::new(),
             results,
+            ..Default::default()
         }),
     );
 
@@ -15025,6 +15539,7 @@ async fn scan_arr_movie_fixture(fixture: ArrMovieScanFixture) {
     let evidence =
         serde_json::to_string(&ArrSnapshotLine::ArrFile(&movie)).expect("snapshot file record");
     let monitor = serde_json::to_string(&crate::ExternalImportMonitorMovieEntry {
+        title: None,
         tmdb_id: Some("901".into()),
         imdb_id: None,
         path: Some(folder.to_str().expect("movie folder path").into()),
@@ -15047,7 +15562,8 @@ async fn scan_arr_movie_fixture(fixture: ArrMovieScanFixture) {
                 entry_kind: ExternalImportMonitorSnapshotEntryKind::Movie,
                 chunk_index,
                 payload_ndjson,
-                created_at: Utc::now().to_rfc3339(),
+                // Staged before the scan brought the title in.
+                created_at: title.created_at.to_rfc3339(),
             })
             .await
             .expect("store finalized snapshot");
@@ -15340,6 +15856,7 @@ async fn arr_snapshot_scan_skips_unhydratable_title_and_adopts_healthy_pack() {
         data.push('\n');
         data.push_str(
             &serde_json::to_string(&crate::ExternalImportMonitorSeriesEntry {
+                title: None,
                 tvdb_id: Some("900001".into()),
                 path: Some(show_folder.to_str().expect("title path").into()),
                 monitored: false,
@@ -15361,7 +15878,8 @@ async fn arr_snapshot_scan_skips_unhydratable_title_and_adopts_healthy_pack() {
                         entry_kind: ExternalImportMonitorSnapshotEntryKind::Series,
                         chunk_index: index,
                         payload_ndjson: payload,
-                        created_at: Utc::now().to_rfc3339(),
+                        // Staged before the scan brought the title in.
+                        created_at: title.created_at.to_rfc3339(),
                     },
                 )
                 .await
@@ -15434,8 +15952,8 @@ async fn arr_snapshot_scan_skips_unhydratable_title_and_adopts_healthy_pack() {
 #[tokio::test]
 async fn cleared_unmatched_rows_are_removed_together_and_failures_are_only_warned() {
     use crate::library_scan_unmatched::{
-        ClearedLibraryScanUnmatchedItems, IgnoredLibraryScanItemArgs,
-        LIBRARY_SCAN_SKIPPED_UNUSABLE_TITLE_EVIDENCE, build_ignored_library_scan_item,
+        ClearedLibraryScanUnmatchedItems, IgnoredLibraryScanItemArgs, LibraryScanReason,
+        build_ignored_library_scan_item,
     };
 
     let unmatched_items = Arc::new(TrackingLibraryScanUnmatchedItemRepo::default());
@@ -15483,7 +16001,7 @@ async fn cleared_unmatched_rows_are_removed_together_and_failures_are_only_warne
                 display_name: item_path,
                 query: item_path,
                 year_hint: None,
-                reason_code: LIBRARY_SCAN_SKIPPED_UNUSABLE_TITLE_EVIDENCE,
+                reason_code: LibraryScanReason::SkippedUnusableTitleEvidence.into(),
                 error_message: None,
                 size_bytes: None,
             },
@@ -15570,8 +16088,8 @@ async fn cleared_unmatched_rows_are_removed_together_and_failures_are_only_warne
 #[tokio::test]
 async fn cleared_unmatched_row_persisted_again_in_the_same_walk_is_kept_as_new() {
     use crate::library_scan_unmatched::{
-        ClearedLibraryScanUnmatchedItems, IgnoredLibraryScanItemArgs,
-        LIBRARY_SCAN_SKIPPED_UNUSABLE_TITLE_EVIDENCE, build_ignored_library_scan_item,
+        ClearedLibraryScanUnmatchedItems, IgnoredLibraryScanItemArgs, LibraryScanReason,
+        build_ignored_library_scan_item,
     };
 
     let unmatched_items = Arc::new(TrackingLibraryScanUnmatchedItemRepo::default());
@@ -15593,7 +16111,7 @@ async fn cleared_unmatched_row_persisted_again_in_the_same_walk_is_kept_as_new()
                 display_name: item_path,
                 query: item_path,
                 year_hint: None,
-                reason_code: LIBRARY_SCAN_SKIPPED_UNUSABLE_TITLE_EVIDENCE,
+                reason_code: LibraryScanReason::SkippedUnusableTitleEvidence.into(),
                 error_message: None,
                 size_bytes: None,
             },
@@ -15630,8 +16148,8 @@ async fn cleared_unmatched_row_persisted_again_in_the_same_walk_is_kept_as_new()
 #[tokio::test]
 async fn cleared_unmatched_rows_of_a_dropped_walk_are_still_removed() {
     use crate::library_scan_unmatched::{
-        ClearedLibraryScanUnmatchedItems, IgnoredLibraryScanItemArgs,
-        LIBRARY_SCAN_SKIPPED_UNUSABLE_TITLE_EVIDENCE, build_ignored_library_scan_item,
+        ClearedLibraryScanUnmatchedItems, IgnoredLibraryScanItemArgs, LibraryScanReason,
+        build_ignored_library_scan_item,
     };
 
     let unmatched_items = Arc::new(TrackingLibraryScanUnmatchedItemRepo::default());
@@ -15652,7 +16170,7 @@ async fn cleared_unmatched_rows_of_a_dropped_walk_are_still_removed() {
             display_name: item_path,
             query: item_path,
             year_hint: None,
-            reason_code: LIBRARY_SCAN_SKIPPED_UNUSABLE_TITLE_EVIDENCE,
+            reason_code: LibraryScanReason::SkippedUnusableTitleEvidence.into(),
             error_message: None,
             size_bytes: None,
         },
@@ -15818,8 +16336,9 @@ async fn a_repeat_refresh_leaves_an_unchanged_refused_boundary_row_alone() {
             .into_iter()
             .filter(|item| {
                 item.item_path == mixed_parent.to_string_lossy()
-                    && item.reason_code
-                        == crate::library_scan_unmatched::LIBRARY_SCAN_INVALID_TITLE_BOUNDARY
+                    && item
+                        .reason_code
+                        .is(crate::LibraryScanReason::InvalidTitleBoundary)
             })
             .collect();
         assert_eq!(rows.len(), 1, "{rows:?}");
@@ -15866,7 +16385,7 @@ async fn an_encode_is_ranked_by_the_file_it_was_made_from() {
             file_path: "/data/Movies/Quill Harbor (2024)/Quill Harbor (2024).mkv".into(),
             size_bytes,
             role: crate::MediaFileRole::Primary,
-            scan_status: "scanned".into(),
+            scan_status: crate::MediaFileScanStatus::Scanned,
             created_at: "2026-01-01T00:00:00Z".into(),
             scene_name: Some(release.to_string()),
             quality_label: parsed.quality.clone(),
@@ -15971,7 +16490,7 @@ async fn a_scan_ranks_an_added_profiles_files_as_their_import_judged_them() {
         file_path: "/data/Movies/Quill Harbor (2024)/Quill Harbor (2024).mkv".into(),
         size_bytes: 20_000_000_000,
         role: crate::MediaFileRole::Primary,
-        scan_status: "imported".into(),
+        scan_status: crate::MediaFileScanStatus::Imported,
         created_at: "2026-01-01T00:00:00Z".into(),
         scene_name: Some(release.to_string()),
         quality_label: parsed.quality.clone(),
@@ -16077,6 +16596,7 @@ impl LinkedLibraryFixture {
             build_test_library_files(&[file.as_path()]),
             Arc::new(FixedBatchSearchMetadataGateway {
                 results: vec![MetadataSearchItem {
+                    is_adult: false,
                     tvdb_id: "778899".to_string(),
                     smg_id: None,
                     primary_source: None,
@@ -16326,14 +16846,12 @@ async fn a_refused_linked_title_folder_is_left_as_it_is() {
 
         let expected = match refused {
             RefusedTarget::LibraryRoot | RefusedTarget::InsideLibraryRoot => {
-                crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_LIBRARY
+                crate::LinkedFolderReason::TargetInLibrary.code()
             }
             RefusedTarget::RecordedTitleFolder | RefusedTarget::InsideRecordedTitleFolder => {
-                crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER
+                crate::LinkedFolderReason::TargetInTitleFolder.code()
             }
-            RefusedTarget::Unreadable => {
-                crate::error_reasons::library::LINKED_FOLDER_TARGET_UNAVAILABLE
-            }
+            RefusedTarget::Unreadable => crate::LinkedFolderReason::TargetUnavailable.code(),
         };
         assert_eq!(error.validation_reason(), Some(expected), "{refused:?}");
         assert_eq!(std::fs::read_link(&link).unwrap(), target, "{refused:?}");
@@ -16366,13 +16884,10 @@ async fn adopt_linked(app: &AppUseCase, link: &Path) -> AppResult<()> {
 #[tokio::test]
 async fn a_refused_nested_link_refuses_the_whole_conversion() {
     for (nested, expected) in [
-        (
-            "Library",
-            crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_LIBRARY,
-        ),
+        ("Library", crate::LinkedFolderReason::TargetInLibrary.code()),
         (
             "Owned",
-            crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER,
+            crate::LinkedFolderReason::TargetInTitleFolder.code(),
         ),
     ] {
         let fixture = LinkedLibraryFixture::new();
@@ -16458,10 +16973,7 @@ impl LinkedLibraryFixture {
             Arc::new(TrackingLibraryScanUnmatchedItemRepo::default()),
             Arc::new(EmptySearchMetadataGateway),
         );
-        app.services
-            .catalog
-            .libraries
-            .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+        set_test_app_permissions(&app, &user.id, user.authorization.app)
             .await
             .expect("persist fixture administrator permissions");
         app.reconcile_default_library_roots()
@@ -16726,7 +17238,7 @@ async fn a_refusal_partway_through_a_candidate_s_linked_folders_converts_none() 
         result
             .expect_err("the second folder is refused")
             .validation_reason(),
-        Some(crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_LIBRARY)
+        Some(crate::LinkedFolderReason::TargetInLibrary.code())
     );
     assert!(!adopted.converted);
     assert_eq!(std::fs::read_link(&first).unwrap(), first_target);
@@ -16756,7 +17268,7 @@ async fn a_linked_folder_whose_name_is_too_long_to_convert_is_left_as_it_is() {
 
     assert_eq!(
         error.validation_reason(),
-        Some(crate::error_reasons::library::LINKED_FOLDER_CONVERSION_FAILED)
+        Some(crate::LinkedFolderReason::ConversionFailed.code())
     );
     assert_eq!(std::fs::read_link(&link).unwrap(), target);
     assert_eq!(fixture.root_entries(), root_before);
@@ -16784,8 +17296,8 @@ async fn a_refresh_retries_a_recorded_linked_folder_refusal_only_after_a_retarge
     assert_eq!(first.len(), 1, "{first:?}");
     assert_eq!(first[0].status, PendingImportStatus::Ignored);
     assert_eq!(
-        first[0].reason_code,
-        crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER
+        first[0].reason_code.code(),
+        crate::LinkedFolderReason::TargetInTitleFolder.code()
     );
     assert!(first[0].linked_target.is_some(), "{first:?}");
 
@@ -16844,8 +17356,8 @@ async fn movie_full_scan_records_a_refused_linked_title_folder_under_its_code() 
     assert_eq!(unmatched.len(), 1, "{unmatched:?}");
     assert_eq!(unmatched[0].status, PendingImportStatus::Ignored);
     assert_eq!(
-        unmatched[0].reason_code,
-        crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER
+        unmatched[0].reason_code.code(),
+        crate::LinkedFolderReason::TargetInTitleFolder.code()
     );
     assert_eq!(std::fs::read_link(&link).unwrap(), recorded);
     assert_eq!(fixture.outside_tree(), before);
@@ -16933,8 +17445,8 @@ async fn series_full_scan_records_a_refused_linked_season_folder_under_its_code(
     assert_eq!(items.len(), 1, "{items:?}");
     assert_eq!(items[0].status, PendingImportStatus::Ignored);
     assert_eq!(
-        items[0].reason_code,
-        crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER
+        items[0].reason_code.code(),
+        crate::LinkedFolderReason::TargetInTitleFolder.code()
     );
     assert_eq!(
         std::fs::read_link(show.join("Season 02")).unwrap(),
@@ -17313,7 +17825,10 @@ async fn a_title_scan_converts_the_linked_series_folder_its_title_records() {
         .await
         .into_iter()
         .filter(|item| {
-            crate::library::linked_adoption::REFUSALS.contains(&item.reason_code.as_str())
+            matches!(
+                item.reason_code.known(),
+                Some(crate::PendingImportReason::LinkedFolder(_))
+            )
         })
         .collect::<Vec<_>>();
     assert!(refusals.is_empty(), "{refusals:?}");
@@ -17360,8 +17875,8 @@ async fn a_title_scan_records_a_refused_linked_folder_and_leaves_the_link() {
     assert_eq!(items.len(), 1, "{items:?}");
     assert_eq!(items[0].status, PendingImportStatus::Ignored);
     assert_eq!(
-        items[0].reason_code,
-        crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_LIBRARY
+        items[0].reason_code.code(),
+        crate::LinkedFolderReason::TargetInLibrary.code()
     );
     assert_eq!(
         tracked_paths(&app, &title.id).await,
@@ -17497,7 +18012,10 @@ async fn a_linked_season_folder_of_an_owned_series_folder_is_converted() {
         let items = fixture.unmatched_items.items().await;
         assert!(
             items.iter().all(|item| {
-                !crate::library::linked_adoption::REFUSALS.contains(&item.reason_code.as_str())
+                !matches!(
+                    item.reason_code.known(),
+                    Some(crate::PendingImportReason::LinkedFolder(_))
+                )
             }),
             "{scan:?}: {items:?}"
         );
@@ -17640,7 +18158,7 @@ impl SharedDeadLinks {
             .into_iter()
             .filter(|item| {
                 item.reason_code
-                    == crate::library_scan_unmatched::LIBRARY_SCAN_SKIPPED_FILE_METADATA_UNREADABLE
+                    .is(crate::LibraryScanReason::SkippedFileMetadataUnreadable)
             })
             .map(|item| item.item_path)
             .collect()
@@ -17802,7 +18320,7 @@ async fn a_movie_scan_where_listings_hide_links_judges_dead_links_as_files_not_f
         .into_iter()
         .filter(|item| {
             item.reason_code
-                == crate::library_scan_unmatched::LIBRARY_SCAN_SKIPPED_FILE_METADATA_UNREADABLE
+                .is(crate::LibraryScanReason::SkippedFileMetadataUnreadable)
         })
         .count();
     assert_eq!(unreadable, 0);

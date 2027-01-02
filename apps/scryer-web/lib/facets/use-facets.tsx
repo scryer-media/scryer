@@ -4,6 +4,7 @@ import { useInstanceFeatures } from "@/lib/context/instance-features-context";
 import { useUiSettings } from "@/lib/context/ui-settings-context";
 import type { FacetDefinition } from "@/lib/facets/registry";
 import {
+  catalogRedirectView,
   combineHiddenFacets,
   filterVisibleFacets,
   hiddenFacetsFromUiSettings,
@@ -40,6 +41,8 @@ export type FacetVisibility = {
   ) => T[];
   /** `facet` when visible, else the first visible facet. */
   visibleOr: (facet: Facet) => Facet;
+  /** See `catalogRedirectView`. */
+  redirectFor: (view: string) => string | null;
 };
 
 export function facetVisibility(hidden: HiddenFacets): FacetVisibility {
@@ -53,6 +56,7 @@ export function facetVisibility(hidden: HiddenFacets): FacetVisibility {
     filter: (items, facetOf) => filterVisibleFacets(items, facetOf, hidden),
     values: (values, keep) => visibleFacetValues(values, hidden, keep),
     visibleOr: (facet) => visibleFacetOr(facet, hidden),
+    redirectFor: (view) => catalogRedirectView(view, hidden),
   };
 }
 

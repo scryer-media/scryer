@@ -659,5 +659,5 @@ pub fn describe_transcode_link_metrics() {
     );
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod tests;

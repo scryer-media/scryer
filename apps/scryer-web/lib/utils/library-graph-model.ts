@@ -8,13 +8,10 @@ import type { Facet, TitleRecord } from "../types/titles.ts";
 import {
   UNPLACED_CLUSTER_ID,
   type LibraryGraphCluster,
-  type LibraryGraphEdge,
   type LibraryGraphResult,
 } from "../types/library-graph.ts";
 import {
-  clampEdgeWeight,
   clustersToCollapse,
-  edgePairKey,
   collapseClusters,
   graphStateFromResult,
   pruneToVisible,
@@ -22,11 +19,12 @@ import {
   type GraphState,
 } from "./library-graph-merge.ts";
 import { discoveryBrowseLabelTitle } from "./discovery-sections.ts";
-import { convexHull, type LayoutPoint } from "./library-graph-layout.ts";
 import {
-  assignRelatedSpiralSlots,
-  packRelatedCircles,
-} from "./library-graph-spiral-slots.ts";
+  packLibraryGraph,
+  unpackLibraryGraphLayout,
+  type LibraryGraphLayout,
+} from "./library-graph-arrays.ts";
+import { layoutPackedGraph } from "./library-graph-packed-layout.ts";
 
 /**
  * Above this many nodes, the overview's neighbourhoods collapse to one node
@@ -417,174 +415,14 @@ export function isCollapsedClusterNode(node: GraphNode): boolean {
   return node.collapsedClusterId !== undefined;
 }
 
-/** How strongly cross-neighbourhood ties pull a title toward its spiral's
- * facing side, relative to its ties within the neighbourhood. */
-const CROSS_LEAN = 0.1;
-/** The least and most room between two packed neighbourhoods. */
-const LARGE_LAYOUT_MIN_GAP = 56;
-const LARGE_LAYOUT_MAX_GAP = 160;
-
 /** Stable nested positions at library scale; zoom never restarts a force
  * simulation or moves the neighbourhood being inspected. */
-export function largeLibraryGraphLayout(graph: GraphState) {
-  const named = libraryGraphNamedClusterIds(graph.clusters);
-  const groups = new Map<number, GraphNode[]>();
-  const groupByKey = new Map<string, number>();
-  for (const node of graph.nodes) {
-    const id = named.has(node.clusterId) ? node.clusterId : UNPLACED_CLUSTER_ID;
-    const members = groups.get(id) ?? [];
-    members.push(node);
-    groups.set(id, members);
-    groupByKey.set(node.subjectKey, id);
-  }
-  const ids = [...groups.keys()].sort((a, b) => a - b);
-  const slotOf = new Map(ids.map((id, index) => [id, index]));
-  // Partition once, so each neighbourhood only examines its own relations;
-  // relations across neighbourhoods decide which neighbourhoods sit together.
-  const edgesByGroup = new Map<number, LibraryGraphEdge[]>();
-  const crossing = new Map<string, LibraryGraphEdge>();
-  for (const edge of graph.edges) {
-    const id = groupByKey.get(edge.from);
-    const other = groupByKey.get(edge.to);
-    if (id === undefined || other === undefined) continue;
-    if (id !== other) {
-      const pair = edgePairKey(edge.from, edge.to);
-      const weight = clampEdgeWeight(edge.weight);
-      if (weight > clampEdgeWeight(crossing.get(pair)?.weight ?? 0))
-        crossing.set(pair, edge);
-      continue;
-    }
-    const edges = edgesByGroup.get(id) ?? [];
-    edges.push(edge);
-    edgesByGroup.set(id, edges);
-  }
-  // Canonical order keeps the floating-point sums independent of arrival.
-  const crossLinks = [...crossing]
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([, edge]) => edge);
-  const affinity = new Float64Array(ids.length * ids.length);
-  for (const edge of crossLinks) {
-    const a = slotOf.get(groupByKey.get(edge.from)!)!;
-    const b = slotOf.get(groupByKey.get(edge.to)!)!;
-    const weight = clampEdgeWeight(edge.weight);
-    affinity[a * ids.length + b] += weight;
-    affinity[b * ids.length + a] += weight;
-  }
-  const radii = ids.map((id) => 24 * Math.sqrt(groups.get(id)!.length));
-  // Neighbourhoods keep a gap in proportion to their size: a small library's
-  // few neighbourhoods would otherwise float far apart, too small to read
-  // once the overview is framed.
-  const gap = Math.min(
-    LARGE_LAYOUT_MAX_GAP,
-    Math.max(LARGE_LAYOUT_MIN_GAP, Math.max(0, ...radii) * 0.45),
+export function largeLibraryGraphLayout(graph: GraphState): LibraryGraphLayout {
+  const { arrays, names } = packLibraryGraph(
+    graph,
+    libraryGraphNamedClusterIds(graph.clusters),
   );
-  const packed = packRelatedCircles(radii, affinity, gap);
-  // Centre the packed neighbourhoods on the origin, where the overview's
-  // frame and its camera at rest are centred.
-  let left = Number.POSITIVE_INFINITY;
-  let right = Number.NEGATIVE_INFINITY;
-  let top = Number.POSITIVE_INFINITY;
-  let bottom = Number.NEGATIVE_INFINITY;
-  packed.forEach((centre, index) => {
-    left = Math.min(left, centre.x - radii[index]);
-    right = Math.max(right, centre.x + radii[index]);
-    top = Math.min(top, centre.y - radii[index]);
-    bottom = Math.max(bottom, centre.y + radii[index]);
-  });
-  const shiftX = packed.length ? (left + right) / 2 : 0;
-  const shiftY = packed.length ? (top + bottom) / 2 : 0;
-  const centres = packed.map((centre) => ({
-    x: centre.x - shiftX,
-    y: centre.y - shiftY,
-  }));
-  // A title related to other neighbourhoods leans toward the side of its own
-  // spiral that faces them, so cross-neighbourhood relations stay short.
-  const lean = new Map<string, { x: number; y: number; weight: number }>();
-  for (const edge of crossLinks) {
-    const weight = clampEdgeWeight(edge.weight);
-    for (const [key, otherKey] of [
-      [edge.from, edge.to],
-      [edge.to, edge.from],
-    ]) {
-      const own = centres[slotOf.get(groupByKey.get(key)!)!];
-      const other = centres[slotOf.get(groupByKey.get(otherKey)!)!];
-      const length = Math.hypot(other.x - own.x, other.y - own.y);
-      if (length < 1e-9) continue;
-      const entry = lean.get(key) ?? { x: 0, y: 0, weight: 0 };
-      entry.x += ((other.x - own.x) / length) * weight;
-      entry.y += ((other.y - own.y) / length) * weight;
-      entry.weight += weight;
-      lean.set(key, entry);
-    }
-  }
-  const positions = new Map<string, { x: number; y: number }>();
-  const hulls = new Map<number, LayoutPoint[]>();
-  const dots = new Map<number, LayoutPoint[]>();
-  const regions: GraphDetailRegion[] = [];
-  ids.forEach((id, index) => {
-    const { x, y } = centres[index];
-    const members = groups
-      .get(id)!
-      .slice()
-      .sort((a, b) => a.subjectKey.localeCompare(b.subjectKey));
-    positions.set(`cluster:${id}`, { x, y });
-    const radius = 24 * Math.sqrt(members.length);
-    regions.push({
-      id,
-      left: x - radius,
-      right: x + radius,
-      top: y - radius,
-      bottom: y + radius,
-    });
-    const points = members.map((_node, rank) => {
-      const angle = rank * Math.PI * (3 - Math.sqrt(5));
-      const distance = 24 * Math.sqrt(rank + 0.5);
-      return {
-        x: x + Math.cos(angle) * distance,
-        y: y + Math.sin(angle) * distance,
-      };
-    });
-    const assignment = assignRelatedSpiralSlots(
-      members.map((node) => node.subjectKey),
-      edgesByGroup.get(id) ?? [],
-      points,
-      members.map((node) => {
-        const entry = lean.get(node.subjectKey);
-        if (!entry) return undefined;
-        // Opposing directions cancel toward the centre; the pull is weaker
-        // than the title's own neighbourhood ties.
-        return {
-          x: x + (entry.x / entry.weight) * radius,
-          y: y + (entry.y / entry.weight) * radius,
-          weight: Math.min(1, entry.weight * CROSS_LEAN),
-        };
-      }),
-    );
-    members.forEach((node, index) => {
-      positions.set(node.subjectKey, points[assignment[index]]);
-    });
-    hulls.set(id, convexHull(points));
-    // A bounded sample of the actual title positions, so overview dots and
-    // the detail boundary occupy the same space through the crossfade.
-    const count = Math.min(600, points.length);
-    dots.set(
-      id,
-      Array.from(
-        { length: count },
-        (_, rank) => points[Math.floor((rank * points.length) / count)],
-      ),
-    );
-  });
-  const extent = Math.max(
-    160,
-    ...regions.flatMap((region) => [
-      Math.abs(region.left),
-      Math.abs(region.right),
-      Math.abs(region.top),
-      Math.abs(region.bottom),
-    ]),
-  );
-  return { positions, regions, extent, hulls, dots };
+  return unpackLibraryGraphLayout(names, layoutPackedGraph(arrays));
 }
 
 /** Grow posters with their local spacing instead of canceling camera zoom. */

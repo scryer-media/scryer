@@ -18,8 +18,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use chrono::{DateTime, Utc};
 
 use crate::disk::{
-    ContentHasher, ContentHashes, CrcKind, Depth, Disk, Phase, Placement, Progress, Proof, Refused,
-    Verdict, Watch,
+    ContentHasher, ContentHashes, CopiedContent, CrcKind, Depth, Disk, Phase, Placement, Progress,
+    Proof, Refused, Verdict, Watch,
 };
 use crate::location::model::{
     AppliedVerificationDepth, FileVerificationOutcome, FileVerificationRecord, MoveCrcAlgorithm,
@@ -332,16 +332,14 @@ pub trait FileVerificationRecorder: Send + Sync {
 
 pub(super) fn copy_refusal(refused: Refused, sentence: String) -> AppError {
     match refused {
-        Refused::StagingOccupied => AppError::validation_refused(
-            crate::error_reasons::location::DESTINATION_OCCUPIED,
-            sentence,
-        ),
+        Refused::StagingOccupied => {
+            AppError::validation_refused(crate::LocationReason::DestinationOccupied, sentence)
+        }
         // A full destination or one Scryer may not write to stays so on a
         // retry: each is a refusal with its own reason.
-        Refused::NoSpace => AppError::validation_refused(
-            crate::error_reasons::location::DESTINATION_NO_SPACE,
-            sentence,
-        ),
+        Refused::NoSpace => {
+            AppError::validation_refused(crate::LocationReason::DestinationNoSpace, sentence)
+        }
         // A source Scryer may not read, and one that is not there, do not
         // come back on a retry either, nor does a link where the copy was to
         // write into a name it holds.
@@ -352,20 +350,24 @@ pub(super) fn copy_refusal(refused: Refused, sentence: String) -> AppError {
             reason: refused.reason(),
         },
         Refused::Denied(_) => AppError::validation_refused(
-            crate::error_reasons::location::DESTINATION_PERMISSION_DENIED,
+            crate::LocationReason::DestinationPermissionDenied,
             sentence,
         ),
         // Storage that timed out or could not be reached carries its own
         // variant and reason; every other refusal is a repository failure.
-        Refused::Unreachable(_) | Refused::TimedOut(_) => {
-            AppError::temporary_unavailable_reason(refused.reason(), sentence, None)
-        }
+        Refused::Unreachable(_) | Refused::TimedOut(_) => AppError::temporary_unavailable_reason(
+            crate::reason_codes::CarriedReason::of_disk_refusal(refused),
+            sentence,
+            None,
+        ),
         _ => AppError::Repository(sentence),
     }
 }
 
 /// Copy `source` onto `destination` as `policy`, a recorded-copy policy from
-/// [`crate::disk::placement`], says, and report what the copy streamed.
+/// [`crate::disk::placement`], says, and report the copy's hashes. `None`
+/// where a policy that proves the copy at quick depth had a share's server
+/// make it: then only the ends of the source were read.
 ///
 /// A copy failure is an error. What the destination proved to be is in the
 /// answer, not an error: a mismatched destination is a fact to record and
@@ -376,7 +378,10 @@ pub async fn recorded_copy(
     destination: &Path,
     policy: Placement,
     progress: &CopyProgress,
-) -> AppResult<(StreamedContentHashes, Option<VerificationAssessment>)> {
+) -> AppResult<(
+    Option<StreamedContentHashes>,
+    Option<VerificationAssessment>,
+)> {
     recorded_copy_reporting(disk, source, destination, policy, progress)
         .await
         .map(|copied| (copied.hashes, copied.proof))
@@ -414,16 +419,16 @@ async fn recorded_copy_reporting(
         destination_written: true,
     })?;
     Ok(RecordedCopy {
-        hashes: persisted_hashes(copied.hashes),
+        hashes: copied.content.hashes().cloned().map(persisted_hashes),
         proof: copied.proof.map(assessment),
         mark: copied.mark.map(|mark| mark.to_stored()),
     })
 }
 
-/// What a recorded copy streamed, what its destination proved to be, and the
+/// The hashes of what was copied, where every byte of it was read, what its destination proved to be, and the
 /// stored mark of the file it wrote.
 struct RecordedCopy {
-    hashes: StreamedContentHashes,
+    hashes: Option<StreamedContentHashes>,
     proof: Option<VerificationAssessment>,
     mark: Option<String>,
 }
@@ -463,12 +468,12 @@ pub async fn copy_and_verify_reporting(
     Ok(VerifiedFile {
         source_path: source.to_path_buf(),
         destination_path: destination.to_path_buf(),
-        hashes: Some(hashes),
+        content_matched: hashes.is_none(),
+        hashes,
         depth: proof.depth,
         outcome: proof.outcome,
         detail: proof.detail,
         destination_mark: mark,
-        content_matched: false,
     })
 }
 
@@ -492,20 +497,20 @@ pub async fn verify(
     .map_err(join_failure)
 }
 
-/// Blocking twin of [`verify`], for callers already on a blocking thread (the
-/// download-client copy path).
+/// Prove `destination` against what its copy kept of the content, for a caller
+/// already on a blocking thread (the download-client copy path).
 pub fn verify_blocking(
     disk: &Disk,
     source: &Path,
     destination: &Path,
-    hashes: &StreamedContentHashes,
+    content: &CopiedContent,
     requested: VerificationDepth,
     progress: &CopyProgress,
 ) -> VerificationAssessment {
-    assessment(disk.prove_copy_blocking(
+    assessment(disk.prove_content_blocking(
         source,
         destination,
-        &disk_hashes(hashes),
+        content,
         disk_depth(requested),
         &progress.disk_progress(),
     ))
@@ -617,7 +622,7 @@ impl VerifiedCopier {
         let policy = crate::disk::placement::unproven_copy(claim);
         recorded_copy(&self.0, source, destination, policy, progress)
             .await
-            .map(|(hashes, _)| hashes)
+            .map(|(hashes, _)| hashes.expect("an unproven copy has its hashes"))
     }
 
     pub(crate) async fn copy_and_verify(
@@ -663,7 +668,7 @@ impl VerifiedCopier {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
     use std::assert_matches;
@@ -1401,13 +1406,15 @@ mod tests {
     /// out or unreachable one still is.
     #[test]
     fn lasting_copy_refusals_carry_their_reason_and_are_not_retried() {
-        use crate::error_reasons::location;
         let refused = |refused| copy_refusal(refused, "synthetic".to_owned());
         for (lasting, reason) in [
-            (Refused::NoSpace, location::DESTINATION_NO_SPACE),
+            (
+                Refused::NoSpace,
+                crate::LocationReason::DestinationNoSpace.code(),
+            ),
             (
                 Refused::Denied(crate::disk::Side::Destination),
-                location::DESTINATION_PERMISSION_DENIED,
+                crate::LocationReason::DestinationPermissionDenied.code(),
             ),
             (
                 Refused::Denied(crate::disk::Side::Source),
@@ -1504,8 +1511,8 @@ mod tests {
             } else {
                 let denied = refused_copy(source.clone(), locked.join("destination.bin")).await;
                 assert_eq!(
-                    denied.reason(),
-                    Some(crate::error_reasons::location::DESTINATION_PERMISSION_DENIED),
+                    denied.reason().and_then(crate::LocationReason::parse),
+                    Some(crate::LocationReason::DestinationPermissionDenied),
                     "{denied:?}"
                 );
             }
@@ -1612,7 +1619,7 @@ mod tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod long_name_tests {
     use super::*;
 

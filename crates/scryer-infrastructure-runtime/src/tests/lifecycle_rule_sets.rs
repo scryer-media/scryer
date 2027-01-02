@@ -573,10 +573,11 @@ async fn a_deleting_rule_is_never_stored_without_a_maximum() {
                 destructive: true,
                 ..scryer_application::lifecycle_rules::LifecycleDeclaredActions::none()
             }
-            .to_persisted_json();
+            .to_persisted_json()
+            .unwrap();
         revision
     };
-    let required = scryer_application::error_reasons::lifecycle::RULE_MAX_TITLES_PER_RUN_REQUIRED;
+    let required = scryer_application::LifecycleReason::RuleMaxTitlesPerRunRequired.code();
 
     // The caller thought a maximum was stored; none is, so "keep it" is refused.
     let refused = store
@@ -1312,7 +1313,7 @@ async fn a_revision_keeping_state_moves_only_from_the_revision_it_follows() {
         .expect_err("a stale save is refused");
     assert_eq!(
         refused.validation_reason(),
-        Some(scryer_application::error_reasons::lifecycle::RULE_REVISION_CONFLICT),
+        Some(scryer_application::LifecycleReason::RuleRevisionConflict.code()),
         "{refused:?}"
     );
     let skipped = store
@@ -1321,7 +1322,7 @@ async fn a_revision_keeping_state_moves_only_from_the_revision_it_follows() {
         .expect_err("a save that skips a revision is refused");
     assert_eq!(
         skipped.validation_reason(),
-        Some(scryer_application::error_reasons::lifecycle::RULE_REVISION_CONFLICT)
+        Some(scryer_application::LifecycleReason::RuleRevisionConflict.code())
     );
     let current = store.get_rule_set("kept").await.unwrap().unwrap();
     assert_eq!(current.current_revision_number, 2);
@@ -1338,7 +1339,7 @@ async fn a_revision_keeping_state_moves_only_from_the_revision_it_follows() {
         .expect_err("a stale disarming save is refused");
     assert_eq!(
         refused.validation_reason(),
-        Some(scryer_application::error_reasons::lifecycle::RULE_REVISION_CONFLICT),
+        Some(scryer_application::LifecycleReason::RuleRevisionConflict.code()),
         "{refused:?}"
     );
     let current = store.get_rule_set("kept").await.unwrap().unwrap();

@@ -18,6 +18,47 @@ impl AppUseCase {
         legacy_totp_code: Option<&str>,
         expected_auth_session_version: Option<&Option<String>>,
     ) -> AppResult<LoginVerificationRequirement> {
+        let requirement = self
+            .login_verification_requirement_inner(
+                user,
+                login_method,
+                policy_requires_mfa,
+                persist_session,
+                legacy_totp_code,
+                expected_auth_session_version,
+            )
+            .await?;
+        if matches!(requirement, LoginVerificationRequirement::Satisfied(_)) {
+            self.sign_in_let_through(&user.id, login_method).await?;
+        }
+        Ok(requirement)
+    }
+
+    /// A sign-in with `method` owes nothing more: what it was waiting to
+    /// change is written now. Only a single sign-on sign-in has anything.
+    pub(crate) async fn sign_in_let_through(
+        &self,
+        user_id: &str,
+        method: LoginVerificationMethod,
+    ) -> AppResult<()> {
+        match method {
+            LoginVerificationMethod::Oidc => self.apply_pending_oidc_group_sync(user_id).await,
+            LoginVerificationMethod::LocalPassword
+            | LoginVerificationMethod::Jellyfin
+            | LoginVerificationMethod::Emby
+            | LoginVerificationMethod::Plex => Ok(()),
+        }
+    }
+
+    async fn login_verification_requirement_inner(
+        &self,
+        user: &scryer_domain::User,
+        login_method: LoginVerificationMethod,
+        policy_requires_mfa: bool,
+        persist_session: bool,
+        legacy_totp_code: Option<&str>,
+        expected_auth_session_version: Option<&Option<String>>,
+    ) -> AppResult<LoginVerificationRequirement> {
         self.cleanup_expired_login_verification_challenges().await?;
         let factors = self.user_auth_factor_status(&user.id).await?;
         let current_auth_session_version = self
@@ -30,7 +71,7 @@ impl AppUseCase {
             if let Some(expected_auth_session_version) = expected_auth_session_version {
                 if current_auth_session_version != *expected_auth_session_version {
                     return Err(AppError::unauthorized_reason(
-                        crate::error_reasons::security::AUTHENTICATION_SESSION_INVALIDATED,
+                        crate::SecurityReason::AuthenticationSessionInvalidated,
                         "authentication session was invalidated",
                     ));
                 }
@@ -103,7 +144,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::unauthorized_reason(
-                    crate::error_reasons::security::LOGIN_VERIFICATION_CHALLENGE_UNAVAILABLE,
+                    crate::SecurityReason::LoginVerificationChallengeUnavailable,
                     "login verification challenge is unavailable",
                 )
             })?;
@@ -115,7 +156,7 @@ impl AppUseCase {
                 .take_login_verification_challenge(challenge_id)
                 .await?;
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::LOGIN_VERIFICATION_CHALLENGE_EXPIRED,
+                crate::SecurityReason::LoginVerificationChallengeExpired,
                 "login verification challenge has expired",
             ));
         }
@@ -123,7 +164,7 @@ impl AppUseCase {
             || (!require_passkey && !challenge.allow_totp)
         {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::REQUESTED_LOGIN_VERIFICATION_FACTOR_UNAVAILABLE,
+                crate::SecurityReason::RequestedLoginVerificationFactorUnavailable,
                 "requested login verification factor is unavailable",
             ));
         }
@@ -135,13 +176,13 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::unauthorized_reason(
-                    crate::error_reasons::security::LOGIN_VERIFICATION_USER_UNAVAILABLE,
+                    crate::SecurityReason::LoginVerificationUserUnavailable,
                     "login verification user is unavailable",
                 )
             })?;
         if !user.login_status().is_enabled() {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::LOGIN_VERIFICATION_USER_UNAVAILABLE,
+                crate::SecurityReason::LoginVerificationUserUnavailable,
                 "login verification user is unavailable",
             ));
         }
@@ -153,7 +194,7 @@ impl AppUseCase {
             .await?;
         if current_auth_session_version != challenge.auth_session_version {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::LOGIN_VERIFICATION_CHALLENGE_INVALIDATED,
+                crate::SecurityReason::LoginVerificationChallengeInvalidated,
                 "login verification challenge was invalidated",
             ));
         }
@@ -183,19 +224,23 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::unauthorized_reason(
-                    crate::error_reasons::security::LOGIN_VERIFICATION_CHALLENGE_ALREADY_USED,
+                    crate::SecurityReason::LoginVerificationChallengeAlreadyUsed,
                     "login verification challenge was already used",
                 )
             })?;
         if consumed.user_id != user.id || consumed.id != challenge.id {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::LOGIN_VERIFICATION_CHALLENGE_INVALIDATED,
+                crate::SecurityReason::LoginVerificationChallengeInvalidated,
                 "login verification challenge was invalidated",
             ));
         }
         let password_change_required = consumed.login_method
             == LoginVerificationMethod::LocalPassword
             && user.password_change_required;
+        self.sign_in_let_through(&user.id, consumed.login_method)
+            .await?;
+        let mut user = user;
+        crate::identity::mark_signed_in_with(&mut user, consumed.login_method);
         Ok((
             user,
             verified_until,
@@ -218,7 +263,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::unauthorized_reason(
-                    crate::error_reasons::security::LOGIN_VERIFICATION_CHALLENGE_ALREADY_USED,
+                    crate::SecurityReason::LoginVerificationChallengeAlreadyUsed,
                     "login verification challenge was already used",
                 )
             })?;
@@ -226,7 +271,7 @@ impl AppUseCase {
             || self.login_verification_challenge_expired(&challenge)?
         {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::LOGIN_VERIFICATION_CHALLENGE_INVALIDATED,
+                crate::SecurityReason::LoginVerificationChallengeInvalidated,
                 "login verification challenge was invalidated",
             ));
         }

@@ -61,6 +61,7 @@ async fn graphql_auth_runtime_state_exposes_config_step_up_without_manage_users(
             actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
             login_status: Default::default(),
             loaded: true,
+            caller: Default::default(),
         },
     };
 
@@ -173,12 +174,13 @@ async fn graphql_passkey_authenticate_start_is_public() {
 async fn graphql_passkey_management_requires_form_login_when_disabled() {
     let mut ctx = TestContext::new().await;
     let origin = url::Url::parse("https://scryer.test").expect("valid WebAuthn origin");
-    let webauthn = webauthn_rs::WebauthnBuilder::new("scryer.test", &origin)
+    let webauthn = scryer_media_auth::passkey::WebauthnBuilder::new("scryer.test", &origin)
         .expect("valid WebAuthn builder")
         .build()
         .expect("valid WebAuthn runtime");
     ctx.app.webauthn = scryer_application::RuntimeFeature::enabled(std::sync::Arc::new(webauthn));
-    ctx.schema = scryer_interface::context::build_schema(ctx.app.clone(), ctx.auth_runtime.clone());
+    ctx.schema = scryer_interface::context::build_schema(ctx.app.clone(), ctx.auth_runtime.clone())
+        .expect("the schema is valid");
 
     let admin = ctx
         .app

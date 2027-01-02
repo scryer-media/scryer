@@ -1,9 +1,6 @@
 use super::{CatalogRefreshStateValue, Long, MediaFacetValue};
-use async_graphql::{Enum, ID, InputObject, SimpleObject};
 use chrono::{DateTime, Utc};
-use scryer_domain::{
-    ConditionOp, ConfigFieldRole, ConfigFieldType, ConfigFieldValueSource, FieldCondition,
-};
+use graphql_turbo::{Enum, ID, InputObject, SimpleObject};
 
 // ── Plugins ────────────────────────────────────────────────────────────────
 
@@ -46,6 +43,8 @@ pub struct RegistryPluginPayload {
     pub source_kind: Option<String>,
     /// Trust-block reason, or null when not blocked.
     pub blocked_reason: Option<String>,
+    /// Stable code of the block reason, or null when not blocked or the reason has none.
+    pub blocked_reason_code: Option<String>,
     /// Artifact size in bytes, or null when unavailable.
     pub bytes: Option<Long>,
     /// Whether the plugin is installed.
@@ -146,8 +145,13 @@ pub struct TrackedRulePackMemberPayload {
     pub name: Option<String>,
     /// Local rule description, or null when the retained rule no longer exists.
     pub description: Option<String>,
-    /// Local facet scope; empty when the retained rule no longer exists.
+    /// Facets the pack's rule declares; empty when it declares every facet or
+    /// the retained rule no longer exists.
     pub applied_facets: Vec<String>,
+    /// Facets the rule is narrowed to, or empty when it applies to every facet
+    /// it declares. The rule applies nowhere when the narrowing and the
+    /// declared facets have nothing in common.
+    pub facet_scope: Vec<MediaFacetValue>,
     /// Tags the rule is narrowed to, or null when it applies wherever its
     /// facts match or the retained rule no longer exists.
     pub managed_tag_filter: Option<Vec<String>>,
@@ -197,6 +201,16 @@ pub struct TrackedRulePackTagFilterInput {
     /// Tags the rule is narrowed to. An empty list clears the filter so the
     /// rule applies wherever its facts match.
     pub tags: Vec<String>,
+}
+
+#[derive(InputObject, Clone)]
+/// Facet scope to retain for one tracked source template.
+pub struct TrackedRulePackFacetScopeInput {
+    /// Stable template ID from the source pack.
+    pub template_id: String,
+    /// Facets the rule is narrowed to, out of those it declares. An empty list
+    /// clears the scope so the rule applies to every facet it declares.
+    pub facets: Vec<MediaFacetValue>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -339,13 +353,16 @@ pub struct ManualPluginUploadInput {
     pub wasm_base64: String,
     /// Must be true to acknowledge manual artifact risk.
     pub acknowledge_risk: bool,
+    /// Must be true to replace a plugin with the same ID that was installed from the catalog or a repository.
+    #[graphql(default)]
+    pub replace_other_source: bool,
 }
 
 #[derive(SimpleObject, Clone)]
 /// Identifier returned after uninstalling a plugin.
 pub struct UninstallPluginPayload {
     /// Uninstalled plugin ID.
-    pub plugin_id: async_graphql::ID,
+    pub plugin_id: graphql_turbo::ID,
 }
 
 #[derive(InputObject)]
@@ -405,23 +422,6 @@ pub enum PluginConfigFieldTypeValue {
     Info,
 }
 
-impl PluginConfigFieldTypeValue {
-    pub fn from_domain(value: ConfigFieldType) -> Self {
-        match value {
-            ConfigFieldType::String => Self::String,
-            ConfigFieldType::Password => Self::Password,
-            ConfigFieldType::Multiline => Self::Multiline,
-            ConfigFieldType::Bool => Self::Bool,
-            ConfigFieldType::Select => Self::Select,
-            ConfigFieldType::FilteredSelect => Self::FilteredSelect,
-            ConfigFieldType::Number => Self::Number,
-            ConfigFieldType::Path => Self::Path,
-            ConfigFieldType::Tag => Self::Tag,
-            ConfigFieldType::Info => Self::Info,
-        }
-    }
-}
-
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 /// Source of a provider configuration value.
@@ -432,15 +432,6 @@ pub enum PluginConfigValueSourceValue {
     HostBinding,
 }
 
-impl PluginConfigValueSourceValue {
-    pub fn from_domain(value: ConfigFieldValueSource) -> Self {
-        match value {
-            ConfigFieldValueSource::User => Self::User,
-            ConfigFieldValueSource::HostBinding => Self::HostBinding,
-        }
-    }
-}
-
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 /// Semantic role assigned to a provider configuration field.
@@ -449,15 +440,6 @@ pub enum PluginConfigFieldRoleValue {
     ConnectionUrl,
     /// Field takes the answer to the sign-in challenge shown beside it.
     LoginChallengeAnswer,
-}
-
-impl PluginConfigFieldRoleValue {
-    pub fn from_domain(value: ConfigFieldRole) -> Self {
-        match value {
-            ConfigFieldRole::ConnectionUrl => Self::ConnectionUrl,
-            ConfigFieldRole::LoginChallengeAnswer => Self::LoginChallengeAnswer,
-        }
-    }
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -476,18 +458,6 @@ pub enum PluginConditionOpValue {
     NonEmpty,
 }
 
-impl PluginConditionOpValue {
-    pub fn from_domain(value: ConditionOp) -> Self {
-        match value {
-            ConditionOp::Eq => Self::Eq,
-            ConditionOp::Ne => Self::Ne,
-            ConditionOp::In => Self::In,
-            ConditionOp::NotIn => Self::NotIn,
-            ConditionOp::NonEmpty => Self::NonEmpty,
-        }
-    }
-}
-
 #[derive(SimpleObject, Clone)]
 /// Predicate over another configuration field's current value.
 pub struct PluginFieldConditionPayload {
@@ -497,16 +467,6 @@ pub struct PluginFieldConditionPayload {
     pub op: PluginConditionOpValue,
     /// Values compared against; empty for NON_EMPTY.
     pub values: Vec<String>,
-}
-
-impl PluginFieldConditionPayload {
-    pub fn from_domain(condition: FieldCondition) -> Self {
-        Self {
-            key: condition.key,
-            op: PluginConditionOpValue::from_domain(condition.op),
-            values: condition.values,
-        }
-    }
 }
 
 #[derive(SimpleObject, Clone)]
@@ -564,6 +524,10 @@ pub struct ProviderTypePayload {
     /// whenever one of these values changes. Empty when the provider adds no
     /// fields.
     pub dynamic_config_trigger_keys: Vec<String>,
+    /// Download clients only: the client works through folders on Scryer's
+    /// host rather than a server, so it takes no address. False for every
+    /// other provider type.
+    pub host_fs_required: bool,
 }
 
 #[derive(SimpleObject, Clone)]

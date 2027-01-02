@@ -1,126 +1,6 @@
-use crate::context::{actor_from_ctx, app_from_ctx, require_config_app_permission, to_gql_error};
+use crate::resolve::*;
 use crate::types::*;
-use async_graphql::{Context, ID, Json, MaybeUndefined, Object, Result as GqlResult};
-use scryer_domain::{AppPermission, RulePackInstallation, RuleSet, User};
-use std::collections::HashMap;
-
-async fn require_tracked_rule_pack_permission(ctx: &Context<'_>) -> GqlResult<User> {
-    require_config_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
-    require_config_app_permission(ctx, AppPermission::ManageCatalogSettings).await
-}
-
-fn from_tracked_rule_pack(
-    installation: RulePackInstallation,
-    available_version: Option<String>,
-    auto_update_available: bool,
-    rule_sets: &HashMap<String, RuleSet>,
-) -> TrackedRulePackPayload {
-    TrackedRulePackPayload {
-        pack_id: installation.pack_id,
-        name: installation.name,
-        version: installation.version,
-        digest: installation.digest,
-        customizable: installation.customizable,
-        revision: installation.revision.into(),
-        auto_update: installation.auto_update,
-        available_version,
-        auto_update_available,
-        last_error: installation.last_error,
-        last_updated: installation.last_updated,
-        members: installation
-            .members
-            .into_iter()
-            .map(|member| {
-                let rule_set = rule_sets.get(&member.rule_set_id);
-                TrackedRulePackMemberPayload {
-                    template_id: member.template_id,
-                    rule_set_id: ID::from(member.rule_set_id),
-                    removed: member.removed,
-                    enabled: rule_set.map(|rule_set| rule_set.enabled),
-                    priority: rule_set.map(|rule_set| rule_set.priority),
-                    name: rule_set.map(|rule_set| rule_set.name.clone()),
-                    description: rule_set.map(|rule_set| rule_set.description.clone()),
-                    applied_facets: rule_set.map_or_default(|rule_set| {
-                        rule_set
-                            .applied_facets
-                            .iter()
-                            .map(|facet| facet.as_str().to_string())
-                            .collect()
-                    }),
-                    managed_tag_filter: rule_set
-                        .and_then(|rule_set| rule_set.managed_tag_filter.clone()),
-                    tag_filter_supported: rule_set.is_some_and(|rule_set| {
-                        scryer_application::reads_configured_tags(&rule_set.rego_source)
-                    }),
-                }
-            })
-            .collect(),
-    }
-}
-
-async fn tracked_rule_pack_payload(
-    app: &scryer_application::AppUseCase,
-    actor: &User,
-    pack_id: &str,
-) -> GqlResult<TrackedRulePackPayload> {
-    let installation = app
-        .list_tracked_rule_packs(actor)
-        .await
-        .map_err(to_gql_error)?
-        .into_iter()
-        .find(|installation| installation.pack_id == pack_id)
-        .ok_or_else(|| {
-            to_gql_error(scryer_application::AppError::Repository(
-                "tracked rule pack was not found after mutation".into(),
-            ))
-        })?;
-    let rule_sets = app
-        .list_rule_sets(actor)
-        .await
-        .map_err(to_gql_error)?
-        .into_iter()
-        .map(|rule_set| (rule_set.id.clone(), rule_set))
-        .collect::<HashMap<_, _>>();
-    let available_version = app
-        .rule_pack_update_candidate(actor, &installation.pack_id, &installation.version, false)
-        .await
-        .unwrap_or(None)
-        .map(|candidate| candidate.version);
-    let auto_update_available = if installation.auto_update {
-        app.rule_pack_update_candidate(actor, &installation.pack_id, &installation.version, true)
-            .await
-            .unwrap_or(None)
-            .is_some()
-    } else {
-        false
-    };
-    Ok(from_tracked_rule_pack(
-        installation,
-        available_version,
-        auto_update_available,
-        &rule_sets,
-    ))
-}
-
-/// The builder-model change an input field asks for: omitted keeps the stored
-/// document, null clears it, and a value replaces it.
-pub(crate) fn builder_model_change(
-    field: MaybeUndefined<Json<serde_json::Value>>,
-) -> scryer_application::BuilderModelChange {
-    scryer_application::BuilderModelChange::from_input(match field {
-        MaybeUndefined::Undefined => None,
-        MaybeUndefined::Null => Some(None),
-        MaybeUndefined::Value(Json(value)) => Some(Some(value)),
-    })
-}
-
-fn parse_facets(input: Option<Vec<String>>) -> Vec<scryer_domain::MediaFacet> {
-    input
-        .unwrap_or_default()
-        .into_iter()
-        .filter_map(|s| scryer_domain::MediaFacet::parse(&s))
-        .collect()
-}
+use graphql_turbo::{Context, ID, Json, Object, Result as GqlResult};
 
 #[derive(Default)]
 pub(crate) struct RulesMutations;
@@ -150,7 +30,7 @@ impl RulesMutations {
                 input.name,
                 input.description.unwrap_or_default(),
                 input.rego_source,
-                parse_facets(input.applied_facets),
+                parse_facets(input.applied_facets.as_deref().unwrap_or_default())?,
                 input.priority.unwrap_or(0),
                 input.enabled,
                 builder_model_change(input.builder_model),
@@ -181,7 +61,11 @@ impl RulesMutations {
                 input.name,
                 input.description,
                 input.rego_source,
-                input.applied_facets.map(|f| parse_facets(Some(f))),
+                input
+                    .applied_facets
+                    .as_deref()
+                    .map(parse_facets)
+                    .transpose()?,
                 input.priority,
                 input.managed_tag_filter,
                 builder_model_change(input.builder_model),
@@ -334,14 +218,17 @@ impl RulesMutations {
         let request = scryer_application::RuleSetTestRequest {
             draft: input
                 .draft
-                .map(|draft| scryer_application::RuleSetTestDraft {
-                    name: draft.name,
-                    description: draft.description,
-                    rego_source: draft.rego_source,
-                    enabled: draft.enabled,
-                    priority: draft.priority,
-                    applied_facets: parse_facets(Some(draft.applied_facets)),
-                }),
+                .map(|draft| -> GqlResult<_> {
+                    Ok(scryer_application::RuleSetTestDraft {
+                        applied_facets: parse_facets(&draft.applied_facets)?,
+                        name: draft.name,
+                        description: draft.description,
+                        rego_source: draft.rego_source,
+                        enabled: draft.enabled,
+                        priority: draft.priority,
+                    })
+                })
+                .transpose()?,
             test_rule_set_id: input.test_rule_set_id.map(String::from),
             edit_rule_set_id: input.edit_rule_set_id.map(String::from),
             copy_source_rule_set_id: input.copy_source_rule_set_id.map(String::from),
@@ -373,6 +260,13 @@ impl RulesMutations {
                 thumbs_down: listing.thumbs_down,
                 is_password_protected: listing.is_password_protected,
                 indexer_languages: listing.indexer_languages,
+                info_hash: listing.info_hash,
+                tracker: listing
+                    .tracker_torrent
+                    .map(|torrent| TorrentTrackerValue::from_domain(torrent.tracker)),
+                tracker_torrent_id: listing
+                    .tracker_torrent
+                    .map(|torrent| torrent.id.to_string()),
                 extra: Json(serde_json::Value::Object(
                     listing.extra.into_iter().collect(),
                 )),
@@ -519,6 +413,10 @@ impl RulesMutations {
             desc = "Tag filter for each template whose filter changes; templates left out keep theirs."
         )]
         tag_filters: Option<Vec<TrackedRulePackTagFilterInput>>,
+        #[graphql(
+            desc = "Facet scope for each template whose scope changes; templates left out keep theirs."
+        )]
+        facet_scopes: Option<Vec<TrackedRulePackFacetScopeInput>>,
     ) -> GqlResult<TrackedRulePackPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = require_tracked_rule_pack_permission(ctx).await?;
@@ -531,12 +429,25 @@ impl RulesMutations {
             .into_iter()
             .map(|filter| (filter.template_id, filter.tags))
             .collect::<Vec<_>>();
+        let facet_scopes = facet_scopes
+            .unwrap_or_default()
+            .into_iter()
+            .map(|scope| {
+                let facets = scope
+                    .facets
+                    .into_iter()
+                    .map(MediaFacetValue::into_domain)
+                    .collect();
+                (scope.template_id, facets)
+            })
+            .collect::<Vec<_>>();
         app.set_tracked_rule_pack_settings(
             &actor,
             &pack_id,
             &enabled_template_ids,
             &priorities,
             &tag_filters,
+            &facet_scopes,
             auto_update,
             expected_revision.into(),
         )
@@ -565,7 +476,7 @@ impl RulesMutations {
                 name,
                 description,
                 rego_source,
-                parse_facets(Some(applied_facets)),
+                parse_facets(&applied_facets)?,
                 priority,
             )
             .await
@@ -587,38 +498,4 @@ impl RulesMutations {
             .map_err(to_gql_error)?;
         Ok(DeleteTrackedRulePackPayload { pack_id })
     }
-}
-
-/// Listing facts for a tested release name. `extra` must be a JSON object;
-/// the application bounds its contents like a live listing's.
-fn listing_input(
-    input: Option<RuleSetTestListingInput>,
-) -> GqlResult<scryer_application::RuleSetTestListingInput> {
-    let Some(input) = input else {
-        return Ok(Default::default());
-    };
-    let extra = match input.extra.map(|Json(value)| value) {
-        None | Some(serde_json::Value::Null) => None,
-        Some(serde_json::Value::Object(map)) => Some(map),
-        Some(_) => {
-            return Err(to_gql_error(
-                scryer_application::AppError::validation_refused(
-                    scryer_interface_core::refusal::INTERFACE_RELEASE_EXTRA_INVALID,
-                    "listing extra must be a JSON object",
-                ),
-            ));
-        }
-    };
-    Ok(scryer_application::RuleSetTestListingInput {
-        protocol: input
-            .protocol
-            .as_deref()
-            .and_then(scryer_application::ReleaseProtocol::parse),
-        published_at: input.published_at,
-        thumbs_up: input.thumbs_up,
-        thumbs_down: input.thumbs_down,
-        is_password_protected: input.is_password_protected,
-        indexer_languages: input.indexer_languages,
-        extra,
-    })
 }

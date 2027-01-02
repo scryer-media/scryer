@@ -1,0 +1,21 @@
+# Stored media analysis of one title's files: width and height, video codec and audio tracks. Variables: {"id": "..."}
+# Values are null until a scan supplies them (scanStatus). A long series can pass the result cap.
+query TitleMediaAnalysis($id: ID!) {
+  title(id: $id) {
+    id
+    name
+    mediaFiles {
+      id
+      episodeId
+      scanStatus
+      videoWidth
+      videoHeight
+      videoCodec
+      audioStreams {
+        codec
+        channels
+        language
+      }
+    }
+  }
+}

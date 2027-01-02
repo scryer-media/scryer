@@ -209,6 +209,10 @@ pub const LOCATION_PLAN_MAX_BYTES: usize = 1_000_000_000;
 /// below this.
 pub const MEDIA_ANALYSIS_MAX_BYTES: usize = 64 * 1024 * 1024;
 
+/// Largest rule source the rule history accepts and a read decodes: SQLite's
+/// default maximum string length, so every source a rule set holds fits.
+pub const RULE_SOURCE_MAX_BYTES: usize = 1_000_000_000;
+
 /// Whether a stored text payload is a zstd frame rather than plain bytes.
 pub fn is_compressed_text(stored: &[u8]) -> bool {
     stored.starts_with(&ZSTD_FRAME_MAGIC)

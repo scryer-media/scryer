@@ -507,9 +507,20 @@ pub trait UpstreamScheduler: Send + Sync {
     async fn flush_pending(&self) -> AppResult<()> {
         Ok(())
     }
+
+    /// Lifts one destination's cooldown before its time, stored row included,
+    /// unless it was recorded again after `observed_at`. Says whether it did;
+    /// a scheduler that keeps no cooldowns lifts nothing.
+    async fn forget_destination_cooldown(
+        &self,
+        _destination_key: &str,
+        _observed_at: DateTime<Utc>,
+    ) -> AppResult<bool> {
+        Ok(false)
+    }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod tests {
     use super::SchedulerSnapshotFilter;
     use super::{

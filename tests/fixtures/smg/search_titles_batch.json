@@ -7,9 +7,11 @@
         "year": 2024,
         "limit": 10,
         "total_results": 1,
+        "failure": null,
         "results": [
           {
             "title_id": 101,
+            "is_adult": false,
             "kind": "movie",
             "primary_source": "tvdb",
             "tvdb_id": 123456,

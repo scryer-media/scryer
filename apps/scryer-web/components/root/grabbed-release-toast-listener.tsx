@@ -69,6 +69,7 @@ export function GrabbedReleaseToastListener({
           if (error || !title) {
             return;
           }
+          const view = viewFromFacet(title.facet);
           const episodeId =
             activity.kind === "series_episode_imported" &&
             activity.episodeIds?.length === 1
@@ -90,28 +91,31 @@ export function GrabbedReleaseToastListener({
             posterEmptyLabel: t("label.noArt"),
             viewLabel: t("toast.viewInCatalog"),
             dismissLabel: t("label.dismiss"),
-            onView: onOpenOverview
-              ? () =>
-                  onOpenOverview(
-                    viewFromFacet(title.facet),
-                    {
-                      id: title.id,
-                      slug: title.slug,
-                      libraryId: title.libraryId,
-                      librarySlug: title.librarySlug,
-                    },
-                    episodeId,
-                  )
-              : undefined,
-            titlePath: overviewTitlePath(
-              viewFromFacet(title.facet),
-              {
-                id: title.id,
-                slug: title.slug,
-                librarySlug: title.librarySlug,
-              },
-              episodeId,
-            ),
+            onView:
+              onOpenOverview && view
+                ? () =>
+                    onOpenOverview(
+                      view,
+                      {
+                        id: title.id,
+                        slug: title.slug,
+                        libraryId: title.libraryId,
+                        librarySlug: title.librarySlug,
+                      },
+                      episodeId,
+                    )
+                : undefined,
+            titlePath: view
+              ? overviewTitlePath(
+                  view,
+                  {
+                    id: title.id,
+                    slug: title.slug,
+                    librarySlug: title.librarySlug,
+                  },
+                  episodeId,
+                )
+              : null,
             activityPath: isGrab
               ? activityHistoryRowPath(title.id, activity.id)
               : null,

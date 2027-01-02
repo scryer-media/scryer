@@ -82,13 +82,13 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::request_rules::LIBRARY_NOT_FOUND,
+                    crate::RequestRuleReason::LibraryNotFound,
                     "library not found",
                 )
             })?;
         if library.facet != facet {
             return Err(AppError::validation_refused(
-                crate::error_reasons::request_rules::LIBRARY_FACET_MISMATCH,
+                crate::RequestRuleReason::LibraryFacetMismatch,
                 "library facet does not match requested media facet",
             ));
         }
@@ -98,7 +98,7 @@ impl AppUseCase {
             crate::media_requests::normalize_media_request_external_ids(external_ids)?;
         if external_ids.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::request_rules::MEDIA_REQUESTS_INVALID,
+                crate::RequestRuleReason::MediaRequestsInvalid,
                 "media requests must include SMG external identifiers",
             ));
         }
@@ -129,13 +129,13 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::request_rules::LIBRARY_NOT_FOUND,
+                    crate::RequestRuleReason::LibraryNotFound,
                     "library not found",
                 )
             })?;
         if library.facet != input.facet {
             return Err(AppError::validation_refused(
-                crate::error_reasons::request_rules::LIBRARY_FACET_MISMATCH,
+                crate::RequestRuleReason::LibraryFacetMismatch,
                 "library facet does not match requested media facet",
             ));
         }
@@ -146,7 +146,7 @@ impl AppUseCase {
             crate::media_requests::normalize_media_request_external_ids(input.external_ids)?;
         if external_ids.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::request_rules::MEDIA_REQUESTS_INVALID,
+                crate::RequestRuleReason::MediaRequestsInvalid,
                 "media requests must include SMG external identifiers",
             ));
         }

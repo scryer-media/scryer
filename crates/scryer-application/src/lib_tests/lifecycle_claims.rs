@@ -338,7 +338,7 @@ async fn an_unreadable_claim_store_holds_a_destructive_action() {
     assert_eq!(candidate.state, LifecycleCandidateState::Blocked);
     assert_eq!(
         candidate.state_reason,
-        execution_reason::UNKNOWN_AT_EXECUTION,
+        execution_reason::ExecutionReason::UnknownAtExecution.code(),
         "acting on a claim Scryer could not read is acting on evidence it never had"
     );
     assert!(
@@ -1024,8 +1024,7 @@ async fn the_shipped_rule_can_be_disabled_but_not_edited() {
     // libraries or its schedule, and each refusal names the read-only reason.
     let read_only = |result: AppResult<()>| match result {
         Err(error) => {
-            error.validation_reason()
-                == Some(crate::error_reasons::lifecycle::SYSTEM_RULE_READ_ONLY)
+            error.validation_reason() == Some(crate::LifecycleReason::SystemRuleReadOnly.code())
         }
         Ok(()) => false,
     };

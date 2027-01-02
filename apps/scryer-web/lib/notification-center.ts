@@ -264,8 +264,31 @@ export type ServerToastHistoryEntry = {
   seen: boolean;
 };
 
+const SERVER_TONES: Record<NotificationTone, ServerToastTone> = {
+  success: "SUCCESS",
+  error: "ERROR",
+  warning: "WARNING",
+  info: "INFO",
+  neutral: "NEUTRAL",
+};
+
+const TONES_FROM_SERVER: Record<ServerToastTone, NotificationTone> = {
+  SUCCESS: "success",
+  ERROR: "error",
+  WARNING: "warning",
+  INFO: "info",
+  NEUTRAL: "neutral",
+};
+
 export function toServerTone(tone: NotificationTone): ServerToastTone {
-  return tone.toUpperCase() as ServerToastTone;
+  return SERVER_TONES[tone];
+}
+
+/** A server tone as the flyout shows it; a tone this client does not know reads as neutral. */
+export function fromServerTone(tone: string): NotificationTone {
+  return Object.hasOwn(TONES_FROM_SERVER, tone)
+    ? TONES_FROM_SERVER[tone as ServerToastTone]
+    : "neutral";
 }
 
 /** The server's entries as the flyout lists them; unknown tones read as neutral. */
@@ -273,13 +296,10 @@ export function fromServerHistory(
   entries: ServerToastHistoryEntry[],
 ): DismissedNotification[] {
   return entries.map((entry) => {
-    const tone = entry.tone.toLowerCase();
     const at = Date.parse(entry.dismissedAt);
     return {
       key: entry.key,
-      tone: (["success", "error", "warning", "info"].includes(tone)
-        ? tone
-        : "neutral") as NotificationTone,
+      tone: fromServerTone(entry.tone),
       title: entry.title,
       description: entry.description ?? undefined,
       card: entry.card

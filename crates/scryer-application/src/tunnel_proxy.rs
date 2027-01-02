@@ -32,7 +32,9 @@ use std::sync::{Arc, LazyLock, Mutex};
 
 use chrono::{DateTime, Utc};
 use scryer_domain::{ProxyConfig, ProxyProviderType};
-use scryer_tunnel::{TunnelObserver, TunnelRegistry, TunnelSpec, WireGuardSpec};
+use scryer_tunnel::{
+    ConfigFault, HostFault, TunnelObserver, TunnelRegistry, TunnelSpec, WireGuardSpec,
+};
 
 pub use scryer_tunnel::{
     ED25519_ONLY_PRIVATE_KEY_MESSAGE, TunnelError, TunnelHandshake, WIREGUARD_KEY_MESSAGE,
@@ -540,7 +542,7 @@ impl TunnelHostKeyLedger {
         proxy_config_id: &str,
         updated_at: DateTime<Utc>,
         fingerprint: &str,
-    ) -> Result<(), String> {
+    ) -> Result<(), TunnelHostKeyRefusal> {
         let mut entries = self
             .entries
             .lock()
@@ -548,14 +550,13 @@ impl TunnelHostKeyLedger {
         let entry = entries
             .get_mut(proxy_config_id)
             .filter(|entry| entry.updated_at == updated_at && !entry.revoked)
-            .ok_or_else(|| {
-                "SSH tunnel configuration is stale or its trust was revoked".to_string()
-            })?;
+            .ok_or(TunnelHostKeyRefusal::StaleOrRevoked)?;
         if let Some(expected) = &entry.fingerprint {
             if expected != fingerprint {
-                return Err(format!(
-                    "SSH host key changed: pinned {expected}, server offered {fingerprint}; verify the server and reset the pinned host key if expected"
-                ));
+                return Err(TunnelHostKeyRefusal::Changed {
+                    pinned: expected.clone(),
+                    offered: fingerprint.to_string(),
+                });
             }
         } else {
             entry.fingerprint = Some(fingerprint.to_string());
@@ -720,6 +721,19 @@ fn stop_tunnel_revision(proxy_config_id: &str, updated_at: DateTime<Utc>) {
     }
 }
 
+/// Why the host key ledger refused the key a server offered.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum TunnelHostKeyRefusal {
+    /// The configuration was edited or its trust revoked since this tunnel started.
+    #[error("SSH tunnel configuration is stale or its trust was revoked")]
+    StaleOrRevoked,
+    /// The server offered a key other than the pinned one.
+    #[error(
+        "SSH host key changed: pinned {pinned}, server offered {offered}; verify the server and reset the pinned host key if expected"
+    )]
+    Changed { pinned: String, offered: String },
+}
+
 struct LedgerObserver {
     proxy_name: String,
     updated_at: DateTime<Utc>,
@@ -738,13 +752,13 @@ impl LedgerObserver {
 }
 
 impl TunnelObserver for LedgerObserver {
-    fn tunnel_dial_failed(&self, proxy_config_id: &str, message: &str) {
+    fn tunnel_dial_failed(&self, proxy_config_id: &str, error: &TunnelError) {
         // Same wording as every other proxy-hop failure, so "my proxy is down"
         // still reads differently from "this indexer is down".
         crate::challenge_solver::SolverHealthLedger::shared().record_failure(
             proxy_config_id,
             &format!(
-                "proxy {} {} {message}",
+                "proxy {} {} {error}",
                 self.proxy_name,
                 crate::transport_proxy::TRANSPORT_PROXY_EGRESS_UNREACHABLE_MARKER
             ),
@@ -762,7 +776,9 @@ impl TunnelObserver for LedgerObserver {
     ) -> Result<(), TunnelError> {
         TunnelHostKeyLedger::shared()
             .record(proxy_config_id, self.updated_at, fingerprint)
-            .map_err(TunnelError::Configuration)
+            .map_err(|refusal| {
+                TunnelError::Configuration(ConfigFault::Host(HostFault::new(refusal)))
+            })
     }
 
     fn host_key_pinned(&self, _proxy_config_id: &str, _fingerprint: &str) {
@@ -770,7 +786,7 @@ impl TunnelObserver for LedgerObserver {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "7"))]
 #[path = "http3_proxy_tests.rs"]
 mod http3_tests;
 
@@ -816,7 +832,7 @@ pub(crate) mod tests {
         }
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_tunnel_config_maps_onto_an_engine_spec_with_the_stored_credentials() {
         let mut config = tunnel_config();
         config.private_key_encrypted = Some("-----BEGIN OPENSSH PRIVATE KEY-----".to_string());
@@ -837,7 +853,7 @@ pub(crate) mod tests {
         );
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn retired_tunnel_revisions_cannot_restore_or_replace_current_fronts() {
         for provider in [
             ProxyProviderType::Http3,
@@ -898,7 +914,7 @@ pub(crate) mod tests {
         assert!(resolve_tunnel_endpoint(&never_started).is_err());
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn ssh_tunnels_require_a_nonempty_private_key_before_starting_a_front() {
         let mut config = tunnel_config();
         config.id = "missing-ssh-key-regression".to_string();
@@ -920,17 +936,17 @@ pub(crate) mod tests {
         assert!(tunnel_spec(&config).is_err());
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_tunnel_url_without_a_port_takes_the_ssh_default() {
         let mut config = tunnel_config();
         config.base_url = "ssh://seedbox.test".to_string();
         assert_eq!(tunnel_spec(&config).expect("spec").port, 22);
     }
 
-    /// The engine replaces WP4's fail-closed stub: a tunnel now resolves to a
+    /// The engine replaces the earlier fail-closed stub: a tunnel now resolves to a
     /// loopback SOCKS5 front, and `socks5h` is what makes names resolve on the
     /// far side of it.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn resolving_a_tunnel_endpoint_starts_a_loopback_socks5_front() {
         let mut config = tunnel_config();
         config.id = "proxy-endpoint-front".to_string();
@@ -975,7 +991,7 @@ pub(crate) mod tests {
         stop_tunnel(&config.id);
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_tunnel_without_a_username_fails_closed_and_names_the_proxy() {
         let mut config = tunnel_config();
         config.id = "proxy-nouser".to_string();
@@ -990,8 +1006,7 @@ pub(crate) mod tests {
     /// Base64 for a raw 32-byte key, exactly as `wg genkey` prints it — which
     /// is what the operator pastes and therefore what the column holds.
     pub(crate) fn encoded_key(key: &[u8; 32]) -> String {
-        use base64::Engine as _;
-        base64::prelude::BASE64_STANDARD.encode(key)
+        base64_simd::STANDARD.encode_to_string(key)
     }
 
     /// A WireGuard configuration pointing at `endpoint`, carrying the test
@@ -1038,7 +1053,7 @@ pub(crate) mod tests {
         }
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_wireguard_config_maps_onto_an_engine_spec_with_the_stored_key_material() {
         let mut config = wireguard_config("wg-spec", "vpn.test:51820");
         config.preshared_key_encrypted = Some(encoded_key(
@@ -1079,7 +1094,7 @@ pub(crate) mod tests {
         );
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_wireguard_url_without_a_port_takes_the_wireguard_default() {
         let config = wireguard_config("wg-default-port", "vpn.test");
         assert_eq!(wireguard_spec(&config).expect("spec").endpoint_port, 51820);
@@ -1087,7 +1102,7 @@ pub(crate) mod tests {
 
     /// The three states of the keepalive column are three different
     /// statements, and only the absent one takes the default.
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn the_keepalive_column_distinguishes_off_from_unset() {
         let mut config = wireguard_config("wg-keepalive", "vpn.test:51820");
         assert_eq!(
@@ -1111,7 +1126,7 @@ pub(crate) mod tests {
         );
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_wireguard_config_without_its_keys_fails_closed_and_names_the_proxy() {
         let mut config = wireguard_config("wg-nokeys", "vpn.test:51820");
         config.private_key_encrypted = None;
@@ -1128,7 +1143,7 @@ pub(crate) mod tests {
         );
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn the_derived_public_key_is_what_the_server_must_list() {
         let private_key = scryer_tunnel::test_support::test_client_private_key();
         assert_eq!(
@@ -1142,7 +1157,7 @@ pub(crate) mod tests {
     /// family does: one loopback SOCKS5 front, one `socks5h` URL, the same
     /// revision keying. Run against a real second WireGuard device, so this
     /// proves the tunnel came up and not merely that a socket was bound.
-    #[tokio::test(flavor = "multi_thread")]
+    #[cfg_attr(unit_test_group = "7", tokio::test(flavor = "multi_thread"))]
     async fn resolving_a_wireguard_endpoint_starts_a_loopback_socks5_front() {
         let peer = scryer_tunnel::test_support::WireGuardTestPeer::start().await;
         let config = wireguard_config("wg-endpoint-front", &peer.endpoint().to_string());
@@ -1203,7 +1218,7 @@ pub(crate) mod tests {
     }
 
     /// The health probe's entry point, against the same real peer.
-    #[tokio::test(flavor = "multi_thread")]
+    #[cfg_attr(unit_test_group = "7", tokio::test(flavor = "multi_thread"))]
     async fn the_wireguard_probe_reports_the_peer_and_our_own_public_key() {
         let peer = scryer_tunnel::test_support::WireGuardTestPeer::start().await;
         let config = wireguard_config("wg-probe", &peer.endpoint().to_string());
@@ -1224,7 +1239,7 @@ pub(crate) mod tests {
 
     /// The engine dials only addresses on its own, so the resolver handed to
     /// it is what makes an endpoint written as a name reachable at all.
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "7", tokio::test)]
     async fn the_endpoint_resolver_answers_a_name_with_the_hosts_addresses() {
         use scryer_tunnel::endpoint::EndpointResolver;
 
@@ -1239,7 +1254,7 @@ pub(crate) mod tests {
         );
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn competing_host_keys_are_first_wins_even_after_the_pending_pin_is_drained() {
         let ledger = TunnelHostKeyLedger::default();
         let config = tunnel_config();
@@ -1278,7 +1293,7 @@ pub(crate) mod tests {
         assert!(ledger.take(&config.id).is_none());
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn edits_preserve_unflushed_trust_but_reset_revokes_it_and_rejects_late_work() {
         let ledger = TunnelHostKeyLedger::default();
         let mut config = tunnel_config();
@@ -1337,7 +1352,7 @@ pub(crate) mod tests {
         );
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "7", tokio::test)]
     async fn competing_ssh_providers_and_cached_sessions_obey_shared_trust() {
         use scryer_tunnel::test_support::{
             OTHER_HOST_ED25519_PEM, SshServerDouble, SshServerOptions, TunnelledOrigin,
@@ -1388,10 +1403,10 @@ pub(crate) mod tests {
         ledger.forget(&config.id);
     }
 
-    #[tokio::test]
+    #[cfg_attr(unit_test_group = "7", tokio::test)]
     async fn a_stored_mldsa_key_signs_in_to_an_ssh_tunnel() {
         use scryer_tunnel::test_support::{
-            CLIENT_MLDSA_PEM, SshServerDouble, SshServerOptions, TunnelledOrigin,
+            AuthMethod, CLIENT_MLDSA_PEM, SshServerDouble, SshServerOptions, TunnelledOrigin,
         };
         use scryer_tunnel::{SshTunnelProvider, TunnelProvider};
         let server = SshServerDouble::start(SshServerOptions {
@@ -1420,7 +1435,10 @@ pub(crate) mod tests {
                 .await
                 .expect("a tunnel signs in with an ML-DSA key"),
         );
-        assert_eq!(server.accepted_auth(), vec!["publickey", "publickey"]);
+        assert_eq!(
+            server.accepted_auth(),
+            vec![AuthMethod::PublicKey, AuthMethod::PublicKey]
+        );
         assert_eq!(
             server.forwarded_targets(),
             vec![("127.0.0.1".to_string(), origin.addr().port())]
@@ -1428,7 +1446,7 @@ pub(crate) mod tests {
         TunnelHostKeyLedger::shared().forget(&config.id);
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn a_stale_flush_rejection_during_a_settings_edit_does_not_reopen_tofu() {
         let ledger = TunnelHostKeyLedger::default();
         let mut config = tunnel_config();
@@ -1455,7 +1473,7 @@ pub(crate) mod tests {
         );
     }
 
-    #[test]
+    #[cfg_attr(unit_test_group = "7", test)]
     fn transient_pin_failures_retry_only_while_the_revision_is_current() {
         let ledger = TunnelHostKeyLedger::default();
         let config = tunnel_config();

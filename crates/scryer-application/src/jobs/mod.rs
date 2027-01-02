@@ -5,6 +5,7 @@ pub(crate) mod definitions;
 pub(crate) mod handle;
 pub(crate) mod housekeeping;
 pub(crate) mod image_runs;
+pub(crate) mod reasons;
 mod recycle_history;
 #[path = "jobs.rs"]
 pub(crate) mod runtime;

@@ -1,0 +1,32 @@
+package scryer:lists@1.1.0;
+
+/// The list-provider contract, revision 1.1.
+///
+/// The exports, their JSON, `scryer:host/services` and `scryer:runtime/host`
+/// are those of 1.0. The one addition is `scryer:payload/held`: a plugin that
+/// declares `host_held_payload` can leave the body of an HTTP response on the
+/// host and read it in pieces, so a list that is one large document does not
+/// have to be in the guest's memory as a whole.
+///
+/// Requests and replies are unchanged. A list reply is typed items, so nothing
+/// in it names a payload, and every payload is dropped when the operation ends.
+///
+/// Payloads are available in `fetch`. In `account` and `health` the interface
+/// answers `not-available`.
+///
+/// The host reads what an artifact speaks from its imports, and keeps serving
+/// 1.0 artifacts as before.
+world list-provider {
+  import scryer:host/services@1.0.0;
+  import scryer:runtime/host@1.0.0;
+  import scryer:payload/held@1.0.0;
+
+  enum invocation-error {
+    failed,
+    cancelled,
+    invalid-response,
+  }
+
+  export describe: func() -> list<u8>;
+  export process: async func(request: list<u8>) -> result<list<u8>, invocation-error>;
+}

@@ -377,18 +377,8 @@ fn classify(error: &io::Error) -> &'static str {
     if is_cross_device_error(error) {
         return reason::DISK_MOVE_NEEDS_COPY;
     }
-    // Win32's two answers for an occupied name, read from the raw code so the
-    // no-replace rename keeps its refusal whatever kind std gives them.
-    #[cfg(windows)]
-    {
-        const ERROR_FILE_EXISTS: i32 = 80;
-        const ERROR_ALREADY_EXISTS: i32 = 183;
-        if matches!(
-            error.raw_os_error(),
-            Some(ERROR_FILE_EXISTS | ERROR_ALREADY_EXISTS)
-        ) {
-            return reason::DISK_DESTINATION_EXISTS;
-        }
+    if is_occupied_error(error) {
+        return reason::DISK_DESTINATION_EXISTS;
     }
     if let Some(refusal) = super::backend::Refused::of(error) {
         return match refusal {
@@ -407,7 +397,6 @@ fn classify(error: &io::Error) -> &'static str {
     match error.kind() {
         K::NotFound => reason::DISK_PATH_MISSING,
         K::PermissionDenied | K::ReadOnlyFilesystem => reason::DISK_PERMISSION_DENIED,
-        K::AlreadyExists => reason::DISK_DESTINATION_EXISTS,
         K::DirectoryNotEmpty => reason::DISK_DIRECTORY_NOT_EMPTY,
         K::NotADirectory | K::IsADirectory => reason::DISK_WRONG_KIND,
         K::TimedOut => reason::DISK_TIMED_OUT,
@@ -421,6 +410,25 @@ fn classify(error: &io::Error) -> &'static str {
         | K::NotConnected => reason::DISK_PATH_UNREACHABLE,
         _ => reason::DISK_OPERATION_FAILED,
     }
+}
+
+/// Whether an exclusive create, link or rename was refused because something
+/// holds the name.
+pub(crate) fn is_occupied_error(error: &io::Error) -> bool {
+    // Win32's two answers for an occupied name, read from the raw code so the
+    // no-replace rename keeps its refusal whatever kind std gives them.
+    #[cfg(windows)]
+    {
+        const ERROR_FILE_EXISTS: i32 = 80;
+        const ERROR_ALREADY_EXISTS: i32 = 183;
+        if matches!(
+            error.raw_os_error(),
+            Some(ERROR_FILE_EXISTS | ERROR_ALREADY_EXISTS)
+        ) {
+            return true;
+        }
+    }
+    error.kind() == io::ErrorKind::AlreadyExists
 }
 
 /// Cross-device rename.

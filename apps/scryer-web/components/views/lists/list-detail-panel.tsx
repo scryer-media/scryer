@@ -1,7 +1,6 @@
 import * as React from "react";
-import { Eye, Pencil, RefreshCw, Trash2 } from "lucide-react";
+import { RefreshCw, Edit, ScanEye, ListMinus } from "lucide-react";
 
-import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import {
   TITLE_TABLE_HEADER_CELL_CLASS,
   TITLE_TABLE_HEADER_ROW_CLASS,
@@ -57,11 +56,16 @@ import {
 import { ListCoverageBar } from "./list-coverage-bar";
 import { ListMembershipTitle } from "./list-membership-title";
 import { ListPreviewSummary } from "./list-preview-summary";
+import { ListUnfollowDialog } from "./list-unfollow-dialog";
 import { PlexCollectionSetting } from "./plex-collection-setting";
 import { ProviderTile } from "./provider-tile";
 import { SimklAttribution } from "./simkl-attribution";
 import type { ListDetailState } from "./lists-view";
-import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
+import { cn } from "@/lib/utils";
+import {
+  STACKED_LEAD_CELL_CLASS,
+  TABLE_FRAME_CLASS,
+} from "@/lib/utils/panel-styles";
 
 type ListDetailPanelProps = {
   detail: ListDetailState | null;
@@ -147,7 +151,7 @@ export function ListDetailPanel({
           <div className="flex flex-wrap items-center gap-3">
             <ProviderTile provider={provider} />
             <div className="min-w-[8rem] flex-1">
-              <SheetTitle className="truncate font-display text-[19px] text-[var(--scry-ink)]">
+              <SheetTitle className="truncate max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere] font-display text-[19px] text-[var(--scry-ink)]">
                 {subscription?.name ?? t("label.loading")}
               </SheetTitle>
               <SheetDescription className="truncate">
@@ -174,7 +178,10 @@ export function ListDetailPanel({
         ) : (
           <div className="space-y-6 px-4 pb-8">
             {canManageLists ? (
-              <div className="flex flex-wrap items-center justify-end gap-2">
+              <div
+                data-slot="sheet-actions"
+                className="flex flex-wrap items-center justify-end gap-2"
+              >
                 <label className="mr-auto flex shrink-0 items-center gap-3">
                   <Checkbox
                     id="list-detail-enabled"
@@ -203,7 +210,7 @@ export function ListDetailPanel({
                   tone="edit"
                   disabled={busy}
                   onClick={() => onEdit(subscription)}
-                  leadingIcon={<Pencil className="h-4 w-4" />}
+                  leadingIcon={<Edit className="h-4 w-4" />}
                 >
                   {t("label.edit")}
                 </TextActionButton>
@@ -212,7 +219,7 @@ export function ListDetailPanel({
                   tone="delete"
                   disabled={busy}
                   onClick={() => setConfirmUnfollow(true)}
-                  leadingIcon={<Trash2 className="h-4 w-4" />}
+                  leadingIcon={<ListMinus className="h-4 w-4" />}
                 >
                   {t("lists.action.unfollow")}
                 </TextActionButton>
@@ -319,7 +326,7 @@ export function ListDetailPanel({
                 {previewing ? (
                   <LoadingMark className="h-3.5 w-3.5" />
                 ) : (
-                  <Eye className="h-3.5 w-3.5" />
+                  <ScanEye className="h-3.5 w-3.5" />
                 )}
                 {t("lists.preview.run")}
               </Button>
@@ -340,6 +347,7 @@ export function ListDetailPanel({
               {memberships && memberships.items.length > 0 ? (
                 <>
                   <Table
+                    stacked
                     id="list-detail-memberships"
                     density="dense"
                     wrapperClassName={TABLE_FRAME_CLASS}
@@ -372,7 +380,12 @@ export function ListDetailPanel({
                           data-membership-state={membership.state}
                           className={TITLE_TABLE_ROW_CLASS}
                         >
-                          <TableCodeCell className="text-center text-[12px] text-[var(--scry-muted)]">
+                          <TableCodeCell
+                            className={cn(
+                              "text-center text-[12px] text-[var(--scry-muted)]",
+                              STACKED_LEAD_CELL_CLASS,
+                            )}
+                          >
                             {membership.rank ?? "—"}
                           </TableCodeCell>
                           <TableCell>
@@ -389,7 +402,7 @@ export function ListDetailPanel({
                               <SimklAttribution itemKey={membership.itemKey} />
                             ) : null}
                           </TableCell>
-                          <TableCell>
+                          <TableCell data-label={t("lists.detail.state")}>
                             <MembershipStateBadge membership={membership} />
                           </TableCell>
                         </TableRow>
@@ -408,7 +421,7 @@ export function ListDetailPanel({
                           total: memberships.totalCount,
                         })}
                       </span>
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         <Button
                           type="button"
                           size="xs"
@@ -506,24 +519,12 @@ export function ListDetailPanel({
           </div>
         )}
 
-        {subscription ? (
-          <ConfirmDialog
-            open={confirmUnfollow}
-            title={t("lists.unfollow.title", { name: subscription.name })}
-            description={t("lists.unfollow.description")}
-            confirmLabel={t("lists.action.unfollow")}
-            cancelLabel={t("label.cancel")}
-            contentId="list-unfollow-dialog"
-            confirmButtonId="list-unfollow-confirm"
-            confirmButtonVariant="destructive"
-            isBusy={busy}
-            onCancel={() => setConfirmUnfollow(false)}
-            onConfirm={async () => {
-              const ok = await onUnsubscribe(subscription);
-              if (ok) setConfirmUnfollow(false);
-            }}
-          />
-        ) : null}
+        <ListUnfollowDialog
+          subscription={confirmUnfollow ? subscription : null}
+          busy={busy}
+          onUnsubscribe={onUnsubscribe}
+          onClose={() => setConfirmUnfollow(false)}
+        />
       </SheetContent>
     </Sheet>
   );

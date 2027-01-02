@@ -18,6 +18,8 @@ query ListIndexers($providerType: String) {
     maxQueriesPerMinute
     maxRequestsPerMonth
     maxGrabsPerMonth
+    maxRequestsPerDay
+    maxGrabsPerDay
     storedSecretKeys
     lastHealthStatus
     lastErrorAt

@@ -302,7 +302,7 @@ fn fresh_runtime_app(app: &crate::AppUseCase) -> crate::AppUseCase {
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn sequence_unmonitor_executes_and_records_its_stable_step() {
     let fixture = execution_app(None);
     let title = seed_title(&fixture.app, &fixture.user, "V2 unmonitor", true).await;
@@ -349,7 +349,7 @@ async fn sequence_unmonitor_executes_and_records_its_stable_step() {
     assert!(steps[0].state.is_completion_success());
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn empty_sequence_remains_membership_only_when_armed() {
     let fixture = execution_app(None);
     seed_title(&fixture.app, &fixture.user, "V2 empty membership", false).await;
@@ -416,7 +416,7 @@ async fn empty_sequence_remains_membership_only_when_armed() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn stale_intent_before_a_tag_mutation_retries_the_proven_idempotent_write() {
     let fixture = execution_app(None);
     let title = seed_title(&fixture.app, &fixture.user, "V2 crash before tag", false).await;
@@ -501,7 +501,7 @@ async fn reclaim_stale_fetch_subtitles(
     (step.state, provenance)
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn a_fetch_subtitles_step_that_recorded_its_start_finishes_without_starting_again() {
     let (state, provenance) = reclaim_stale_fetch_subtitles(
         "Subtitles already started",
@@ -515,7 +515,7 @@ async fn a_fetch_subtitles_step_that_recorded_its_start_finishes_without_startin
     assert_eq!(provenance["searches_started"], 2);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn a_fetch_subtitles_step_that_crashed_before_its_start_runs_again() {
     let (state, provenance) = reclaim_stale_fetch_subtitles(
         "Subtitles never started",
@@ -530,7 +530,7 @@ async fn a_fetch_subtitles_step_that_crashed_before_its_start_runs_again() {
     assert_eq!(provenance["searches_started"], 0);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn stale_intent_with_a_changed_prestate_holds_without_overwriting_live_tags() {
     let fixture = execution_app(None);
     let title = seed_title(&fixture.app, &fixture.user, "V2 crash changed tags", false).await;
@@ -581,7 +581,7 @@ async fn stale_intent_with_a_changed_prestate_holds_without_overwriting_live_tag
     assert_eq!(step.state, LifecycleActionStepState::Running);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn stale_intent_after_a_tag_mutation_recovers_as_already_satisfied() {
     let fixture = execution_app(None);
     let title = seed_title(&fixture.app, &fixture.user, "V2 crash after tag", false).await;
@@ -628,7 +628,7 @@ async fn stale_intent_after_a_tag_mutation_recovers_as_already_satisfied() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn failed_checkpoint_after_tag_mutation_recovers_without_losing_its_attribution() {
     let fixture = execution_app(None);
     let title = seed_title(&fixture.app, &fixture.user, "V2 failed after tag", false).await;
@@ -682,7 +682,7 @@ async fn failed_checkpoint_after_tag_mutation_recovers_without_losing_its_attrib
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn exhausted_failed_step_becomes_terminal_without_a_fourth_dispatch() {
     let fixture = execution_app(None);
     let title = seed_title(&fixture.app, &fixture.user, "V2 exhausted crash", false).await;
@@ -732,7 +732,7 @@ async fn exhausted_failed_step_becomes_terminal_without_a_fourth_dispatch() {
     assert_eq!(step.attempt, 3, "the executor must not claim attempt four");
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn real_search_acceptance_is_durable_for_unconditional_and_changed_profile_conditions() {
     let unconditional = execution_app(None);
     seed_title(
@@ -889,7 +889,7 @@ async fn real_search_acceptance_is_durable_for_unconditional_and_changed_profile
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn completed_job_adapter_holds_without_leasing_then_reconciles_unknown_once() {
     let fixture = execution_app(None);
     let title = seed_title(&fixture.app, &fixture.user, "V2 completed job", true).await;
@@ -1051,7 +1051,7 @@ async fn completed_job_adapter_holds_without_leasing_then_reconciles_unknown_onc
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn completed_job_adapter_retries_confirmed_failure_with_a_new_dispatch_receipt() {
     let fixture = execution_app(None);
     let title = seed_title(&fixture.app, &fixture.user, "V2 failed job", false).await;
@@ -1130,7 +1130,7 @@ async fn completed_job_adapter_retries_confirmed_failure_with_a_new_dispatch_rec
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn completed_job_adapter_enforces_the_durable_step_attempt_budget() {
     let fixture = execution_app(None);
     seed_title(&fixture.app, &fixture.user, "V2 bounded failed job", false).await;
@@ -1192,7 +1192,7 @@ async fn completed_job_adapter_enforces_the_durable_step_attempt_budget() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn unmonitor_after_a_waiting_search_reads_monitoring_when_it_runs() {
     let fixture = execution_app(None);
     let title = seed_title(&fixture.app, &fixture.user, "V2 monitoring baseline", true).await;
@@ -1265,7 +1265,7 @@ async fn unmonitor_after_a_waiting_search_reads_monitoring_when_it_runs() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn tag_delta_baseline_preserves_external_tags_across_a_waiting_step() {
     let fixture = execution_app(None);
     let title = seed_title(&fixture.app, &fixture.user, "V2 tag baseline", false).await;
@@ -1364,7 +1364,7 @@ async fn tag_delta_baseline_preserves_external_tags_across_a_waiting_step() {
 /// A title counts once toward the rule's maximum however many of its steps
 /// run, and the due titles past the maximum wait, untouched, for the next
 /// fire.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn the_rule_maximum_counts_titles_and_leaves_the_rest_for_the_next_fire() {
     let fixture = execution_app(None);
     for index in 1..=4 {
@@ -1482,7 +1482,7 @@ async fn the_rule_maximum_counts_titles_and_leaves_the_rest_for_the_next_fire() 
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn high_risk_sequence_failures_trip_the_per_pass_breaker_before_a_fourth_delete() {
     let fixture = title_fixture("Sequence breaker first", MediaFacet::Movie).await;
     let mut titles = vec![fixture.title.clone()];
@@ -1598,7 +1598,7 @@ async fn high_risk_sequence_failures_trip_the_per_pass_breaker_before_a_fourth_d
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn transient_tag_conflict_scan_failure_holds_tags_but_not_unrelated_actions() {
     let fixture = execution_app(None);
     let title = seed_title(&fixture.app, &fixture.user, "Conflict scan failure", true).await;
@@ -1646,10 +1646,8 @@ async fn transient_tag_conflict_scan_failure_holds_tags_but_not_unrelated_action
         .collect();
     assert_eq!(held.len(), 2, "{candidates:?}");
     assert!(held.iter().all(|row| row.action_attempts == 0));
-    assert!(
-        held.iter().all(|row| row.state_reason
-            == crate::lifecycle_rules::execution_reason::UNKNOWN_AT_EXECUTION)
-    );
+    assert!(held.iter().all(|row| row.state_reason
+        == crate::lifecycle_rules::execution_reason::ExecutionReason::UnknownAtExecution.code()));
     assert_eq!(
         candidates
             .iter()
@@ -1675,7 +1673,7 @@ async fn transient_tag_conflict_scan_failure_holds_tags_but_not_unrelated_action
 /// a step-sequence revision only ever read as a helper, and its stored steps
 /// delete the title: nothing is evaluated, nothing runs, and the rule cannot
 /// be enabled until its source is saved again.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn a_stored_step_sequence_revision_is_refused_and_deletes_nothing() {
     use crate::scripts::scheduler::CustomJobSource;
     let fixture = execution_app(None);
@@ -1712,7 +1710,7 @@ async fn a_stored_step_sequence_revision_is_refused_and_deletes_nothing() {
         .expect("rule exists");
     assert_eq!(
         detail.load_refusal,
-        Some(crate::error_reasons::lifecycle::RULE_ACTIONS_UNREADABLE)
+        Some(crate::LifecycleReason::RuleActionsUnreadable)
     );
     assert!(detail.declared_actions.heads.is_empty());
     assert!(
@@ -1770,14 +1768,14 @@ async fn a_stored_step_sequence_revision_is_refused_and_deletes_nothing() {
         .expect_err("a refused rule cannot be enabled");
     assert_eq!(
         refused.validation_reason(),
-        Some(crate::error_reasons::lifecycle::RULE_ACTIONS_UNREADABLE),
+        Some(crate::LifecycleReason::RuleActionsUnreadable.code()),
         "{refused:?}"
     );
 }
 
 /// A rule is scheduled from its latest evaluation, and a rule holding an
 /// interrupted (`executing`) candidate is marked so it resumes at once.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn a_scheduled_rule_loads_its_last_run_and_interrupted_sequences() {
     use crate::scripts::scheduler::CustomJobSource;
     let fixture = execution_app(None);
@@ -1816,7 +1814,7 @@ async fn a_scheduled_rule_loads_its_last_run_and_interrupted_sequences() {
 
 /// A scheduled rule fire is tracked work: a restore drain waits for it to
 /// finish, and once draining begins no new fire starts.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn a_restore_drain_waits_for_an_in_flight_rule_fire() {
     use crate::scripts::scheduler::{CustomJobDispatcher, CustomJobTarget, DueCustomJob};
     let fixture = execution_app(None);
@@ -1868,7 +1866,7 @@ async fn a_restore_drain_waits_for_an_in_flight_rule_fire() {
 
 /// A manual run of one rule takes the same claim as a scheduled fire, so it
 /// never evaluates beside a fire of the same rule.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn a_manual_rule_run_refuses_while_that_rule_is_running() {
     let fixture = execution_app(None);
     seed_title(&fixture.app, &fixture.user, "Busy rule", true).await;
@@ -1903,7 +1901,7 @@ async fn a_manual_rule_run_refuses_while_that_rule_is_running() {
 
 /// A candidate with no recorded decision has nothing it may run: it is held
 /// with a stable reason, and its title is untouched.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn a_candidate_without_decided_actions_cannot_execute() {
     let fixture = execution_app(None);
     let title = seed_title(&fixture.app, &fixture.user, "No decision", false).await;
@@ -1932,7 +1930,7 @@ async fn a_candidate_without_decided_actions_cannot_execute() {
     assert_eq!(held.state, LifecycleCandidateState::Blocked, "{held:?}");
     assert_eq!(
         held.state_reason,
-        crate::lifecycle_rules::execution_reason::ACTIONS_NOT_RUNNABLE
+        crate::lifecycle_rules::execution_reason::ExecutionReason::ActionsNotRunnable.code()
     );
     assert!(
         fixture
@@ -1946,7 +1944,7 @@ async fn a_candidate_without_decided_actions_cannot_execute() {
 
 /// A recorded decision naming a head the rule's revision does not declare is
 /// never run: the candidate is held and the title is untouched.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn a_decision_naming_an_undeclared_head_is_held() {
     let fixture = execution_app(None);
     let title = seed_title(&fixture.app, &fixture.user, "Undeclared head", false).await;
@@ -1982,7 +1980,7 @@ async fn a_decision_naming_an_undeclared_head_is_held() {
     assert_eq!(held.state, LifecycleCandidateState::Blocked, "{held:?}");
     assert_eq!(
         held.state_reason,
-        crate::lifecycle_rules::execution_reason::ACTION_NOT_DECLARED
+        crate::lifecycle_rules::execution_reason::ExecutionReason::ActionNotDeclared.code()
     );
     assert!(
         fixture
@@ -2042,7 +2040,7 @@ async fn reevaluate_after_monitoring(
 /// A changed decision that deletes nothing new keeps the clock and the
 /// attempts already spent, so flipping decisions cannot reset the bound on
 /// retries of a candidate that is already due.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn a_changed_decision_keeps_the_clock_and_attempts_when_it_deletes_nothing_new() {
     let fixture = execution_app(None);
     let title = seed_title(&fixture.app, &fixture.user, "Decision change", false).await;
@@ -2067,7 +2065,7 @@ async fn a_changed_decision_keeps_the_clock_and_attempts_when_it_deletes_nothing
 
 /// Deleting the title where the stored decision deleted only files is a new
 /// delete: the grace and the attempts start over.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn a_changed_decision_that_deletes_something_new_restarts_grace() {
     let fixture = execution_app(None);
     let title = seed_title(&fixture.app, &fixture.user, "Delete widening", false).await;
@@ -2098,7 +2096,7 @@ async fn a_changed_decision_that_deletes_something_new_restarts_grace() {
 /// means the rule no longer decides `unmonitor`, and the next evaluation
 /// replaces the candidate. The new candidate's delete continues at attempt
 /// two, and the delete is attempted three times in all, never more.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn a_recreated_candidate_keeps_the_failed_delete_attempts_it_carries() {
     let fixture = title_fixture("Carried delete budget", MediaFacet::Movie).await;
     let folder = fixture.root.join("carried");
@@ -2264,7 +2262,7 @@ fn execution_app_with_events() -> (
     (fixture, events)
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn a_monitor_rule_monitors_the_title_and_notifies_once() {
     let (fixture, events) = execution_app_with_events();
     let title = seed_title(&fixture.app, &fixture.user, "Synthetic Monitor", false).await;
@@ -2359,7 +2357,7 @@ async fn run_several_passes(fixture: &crate::lib_tests::lifecycle_execution::Exe
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn an_unmonitor_if_monitored_rule_notifies_once_for_its_one_act() {
     let (fixture, events) = execution_app_with_events();
     let title = seed_title(
@@ -2403,7 +2401,7 @@ async fn an_unmonitor_if_monitored_rule_notifies_once_for_its_one_act() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn an_add_tags_rule_notifies_once_for_its_one_act() {
     let (fixture, events) = execution_app_with_events();
     define_title_tags(&fixture, &["synthetic-kept"]).await;
@@ -2443,7 +2441,7 @@ async fn an_add_tags_rule_notifies_once_for_its_one_act() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn a_notify_only_rule_notifies_once_per_membership() {
     let (fixture, events) = execution_app_with_events();
     seed_title(&fixture.app, &fixture.user, "Synthetic Notify Only", true).await;
@@ -2458,7 +2456,7 @@ async fn a_notify_only_rule_notifies_once_per_membership() {
     assert_eq!(notified_events(&events).await.len(), 1);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn a_rule_that_would_undo_another_rules_monitoring_holds_instead_of_flipping_it() {
     let fixture = execution_app(None);
     let title = seed_title(&fixture.app, &fixture.user, "Synthetic Tug Of War", false).await;
@@ -2530,7 +2528,7 @@ async fn a_rule_that_would_undo_another_rules_monitoring_holds_instead_of_flippi
         .unwrap_or_else(|| panic!("the unmonitor side holds: {candidates:?}"));
     assert_eq!(
         held.state_reason,
-        crate::lifecycle_rules::action_execution::execution_reason::MONITORING_CONFLICT
+        crate::lifecycle_rules::action_execution::execution_reason::ExecutionReason::MonitoringConflict.code()
     );
     assert!(
         candidates
@@ -2577,7 +2575,7 @@ async fn a_rule_that_would_undo_another_rules_monitoring_holds_instead_of_flippi
     assert!(!monitored().await);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn a_dry_run_rule_never_notifies() {
     let (fixture, events) = execution_app_with_events();
     let title = seed_title(&fixture.app, &fixture.user, "Synthetic Dry Notify", false).await;
@@ -2633,7 +2631,7 @@ async fn a_dry_run_rule_never_notifies() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn conflicting_decided_actions_hold_with_a_code_and_change_nothing() {
     let (fixture, events) = execution_app_with_events();
     let title = seed_title(&fixture.app, &fixture.user, "Synthetic Conflict", false).await;
@@ -2666,7 +2664,7 @@ async fn conflicting_decided_actions_hold_with_a_code_and_change_nothing() {
     assert_eq!(held.state, LifecycleCandidateState::Blocked, "{held:?}");
     assert_eq!(
         held.state_reason,
-        crate::lifecycle_rules::execution_reason::ACTIONS_CONFLICT
+        crate::lifecycle_rules::execution_reason::ExecutionReason::ActionsConflict.code()
     );
     assert!(
         fixture
@@ -2739,7 +2737,7 @@ fn enabled_state_for(
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn a_scheduled_fire_evaluates_then_acts_for_that_rule_only() {
     let fixture = execution_app(None);
     let title = seed_title(&fixture.app, &fixture.user, "Synthetic Scheduled", false).await;
@@ -2792,7 +2790,7 @@ async fn a_scheduled_fire_evaluates_then_acts_for_that_rule_only() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "8", tokio::test)]
 async fn a_rule_runs_on_the_default_schedule_until_one_is_chosen() {
     use crate::scripts::scheduler::CustomJobSource;
     use scryer_domain::ScriptSchedule;
@@ -2839,8 +2837,10 @@ async fn a_rule_runs_on_the_default_schedule_until_one_is_chosen() {
         .await
         .expect_err("an interval below the floor is refused");
     assert_eq!(
-        refused.validation_reason(),
-        Some(crate::error_reasons::scripts::SCHEDULE_INVALID)
+        refused
+            .validation_reason()
+            .and_then(crate::ScriptReason::parse),
+        Some(crate::ScriptReason::ScheduleInvalid)
     );
     let refused = fixture
         .app
@@ -2855,8 +2855,10 @@ async fn a_rule_runs_on_the_default_schedule_until_one_is_chosen() {
         .await
         .expect_err("an impossible time is refused");
     assert_eq!(
-        refused.validation_reason(),
-        Some(crate::error_reasons::scripts::SCHEDULE_INVALID)
+        refused
+            .validation_reason()
+            .and_then(crate::ScriptReason::parse),
+        Some(crate::ScriptReason::ScheduleInvalid)
     );
 
     super::lifecycle_rules::set_rule_state(

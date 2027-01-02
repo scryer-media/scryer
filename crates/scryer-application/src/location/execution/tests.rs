@@ -114,7 +114,7 @@ impl RootMoveCatalog for FakeCatalog {
             .contains(stored_path)
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::folder_ownership::FOLDER_ALREADY_OWNED_TITLE,
+                crate::error_reasons::folder_ownership::FolderOwnershipReason::FolderAlreadyOwnedTitle,
                 format!("{stored_path} is already owned by another title"),
             ));
         }
@@ -282,7 +282,7 @@ fn placement_for(plan: &RootMoveExecutionPlan) -> TitlePlacementSnapshot {
 
 // ── Tests ────────────────────────────────────────────────────────────────────
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn no_copy_placement_refuses_a_self_move_without_removing_the_file() {
     let temp = tempfile::tempdir().unwrap();
     let source = temp.path().join("movie.mkv");
@@ -294,7 +294,7 @@ async fn no_copy_placement_refuses_a_self_move_without_removing_the_file() {
 }
 
 #[cfg(unix)]
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn valid_hardlink_performs_zero_content_reads_even_after_unjournaled_restart() {
     use std::os::unix::fs::{MetadataExt, PermissionsExt};
     let temp = tempfile::tempdir().unwrap();
@@ -344,7 +344,7 @@ async fn valid_hardlink_performs_zero_content_reads_even_after_unjournaled_resta
 /// destination already there (a copy whose record a crash lost) is compared
 /// with that file and proven, never refused as not a regular file. The link
 /// and the file it names are left as they were.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn an_existing_destination_is_compared_with_the_file_a_linked_source_names() {
     let temp = tempfile::tempdir().unwrap();
     let target = temp.path().join("original.mkv");
@@ -397,7 +397,7 @@ async fn an_existing_destination_is_compared_with_the_file_a_linked_source_names
     assert!(!proof.permits_source_removal());
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn same_filesystem_placement_resumes_after_crash_before_verification_journal() {
     for symlink in [false, true] {
         let temp = tempfile::tempdir().unwrap();
@@ -496,7 +496,7 @@ async fn same_filesystem_placement_resumes_after_crash_before_verification_journ
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn no_copy_cleanup_preserves_source_if_survivor_was_replaced() {
     struct FailingReconciler;
     #[async_trait]
@@ -585,7 +585,7 @@ fn identical_pair_fixture(
 /// copy is redundant, so cleanup drops it outright — no recycle bin, no
 /// warning — and the destination copy is the survivor the catalog row now
 /// names. Running cleanup again finds nothing left to do.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn an_identical_source_is_dropped_outright_once_the_transfer_proves_it() {
     let temp = tempfile::tempdir().unwrap();
     let store = Arc::new(InMemoryLocationOperationStore::new());
@@ -650,7 +650,7 @@ fn sampled_alike(middle: u8) -> Vec<u8> {
 /// with the source's: at full depth the differing middle is found and both
 /// versions are kept; at quick depth the pair merges and the source is dropped
 /// at cleanup, with nothing read end to end.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn an_occupied_destination_the_samples_cannot_tell_apart_follows_the_depth() {
     for depth in [VerificationDepth::Full, VerificationDepth::Quick] {
         let temp = tempfile::tempdir().unwrap();
@@ -742,7 +742,7 @@ async fn an_occupied_destination_the_samples_cannot_tell_apart_follows_the_depth
 /// Without a resolver, a destination already there that the quick check
 /// matches is recorded as a content match, not a link, and its cleanup
 /// compares the pair and removes the source as it does a copy's.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_quick_matched_destination_without_a_resolver_finishes_cleanup() {
     let temp = tempfile::tempdir().unwrap();
     let plan = single_title_plan(
@@ -803,7 +803,7 @@ async fn a_quick_matched_destination_without_a_resolver_finishes_cleanup() {
 /// service finds the destination holds the same content at the operation's
 /// depth, and the destination and a neighbour are kept.
 #[cfg(unix)]
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn an_old_record_without_hashes_or_a_match_retires_a_proven_source_as_a_link() {
     let temp = tempfile::tempdir().unwrap();
     let plan = single_title_plan(
@@ -862,7 +862,7 @@ async fn an_old_record_without_hashes_or_a_match_retires_a_proven_source_as_a_li
 /// C4: the identity proof authorizes dropping the source only while both
 /// files are still the files that were compared. Whichever side changes (or
 /// disappears) after the proof, the catalog is left alone and the source stays.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn copied_source_cleanup_revalidates_both_copies_after_interruption() {
     for changed in ["none", "source", "destination", "missing_destination"] {
         let temp = tempfile::tempdir().unwrap();
@@ -935,7 +935,7 @@ async fn copied_source_cleanup_revalidates_both_copies_after_interruption() {
 /// — must not authorize dropping the source. The `Identical` disposal is the
 /// one path with no recycle bin behind it, so the recorded identity hash has to
 /// still describe the bytes that are there.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn an_identical_proof_whose_destination_no_longer_holds_those_bytes_keeps_the_source() {
     let temp = tempfile::tempdir().unwrap();
     let store = Arc::new(InMemoryLocationOperationStore::new());
@@ -1020,7 +1020,7 @@ async fn an_identical_proof_whose_destination_no_longer_holds_those_bytes_keeps_
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn changed_identical_copies_keep_the_source_and_catalog_intact() {
     for changed_copy in ["source", "destination", "missing"] {
         let temp = tempfile::tempdir().unwrap();
@@ -1087,7 +1087,7 @@ async fn changed_identical_copies_keep_the_source_and_catalog_intact() {
 
 /// A same-filesystem move copies no bytes; cleanup removes the old hard link
 /// after the journal and catalog have made the new path durable.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn same_filesystem_moves_keep_the_no_copy_fast_path() {
     let temp = tempfile::tempdir().expect("temp dir");
     let source_root = temp.path().join("a");
@@ -1136,7 +1136,7 @@ async fn same_filesystem_moves_keep_the_no_copy_fast_path() {
 /// destination root **together**, and never through the root-only write. A title
 /// left in library A on a root of library B is a state nothing else can read, so
 /// the two halves cannot be separate statements.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_cross_library_transfer_flips_library_and_root_in_one_write() {
     let temp = tempfile::tempdir().expect("temp dir");
     let source_root = temp.path().join("a");
@@ -1178,7 +1178,7 @@ async fn a_cross_library_transfer_flips_library_and_root_in_one_write() {
 
 /// A destination folder the title cannot own is refused at admission, before
 /// any file of the title is copied or any catalog row is written.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_refused_destination_folder_stops_the_move_before_any_file_moves() {
     let temp = tempfile::tempdir().expect("temp dir");
     let plan = single_title_plan(
@@ -1214,7 +1214,10 @@ async fn a_refused_destination_folder_stops_the_move_before_any_file_moves() {
 
     assert_eq!(
         error.validation_reason(),
-        Some(crate::error_reasons::folder_ownership::FOLDER_ALREADY_OWNED_TITLE)
+        Some(
+            crate::error_reasons::folder_ownership::FolderOwnershipReason::FolderAlreadyOwnedTitle
+                .code()
+        )
     );
     assert_eq!(std::fs::read(file.source()).unwrap(), b"hello world");
     assert!(
@@ -1228,7 +1231,7 @@ async fn a_refused_destination_folder_stops_the_move_before_any_file_moves() {
 /// flipped is the operation's own footprint, not a foreign change. Without this
 /// a run interrupted after a title's flip would refuse to re-enter it and the
 /// resume could never converge.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_transfer_that_already_flipped_its_library_is_admitted_on_resume() {
     let temp = tempfile::tempdir().expect("temp dir");
     let source_root = temp.path().join("a");
@@ -1283,7 +1286,7 @@ async fn a_transfer_that_already_flipped_its_library_is_admitted_on_resume() {
 /// FR-032/FR-041: a same-filesystem hard link copies no bytes, so there are no
 /// hashes to persist. Writing one anyway would put an unfounded value on the
 /// media file and take it off the backfill queue.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_hard_link_placement_persists_no_content_hashes() {
     let temp = tempfile::tempdir().expect("temp dir");
     let source_root = temp.path().join("a");
@@ -1331,7 +1334,7 @@ async fn a_hard_link_placement_persists_no_content_hashes() {
 
 /// US2.5 / FR-031: a cross-filesystem move copies, verifies with the real
 /// copier, then flips the catalog, then recycles the source — in that order.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn cross_filesystem_moves_copy_verify_then_flip_the_catalog() {
     let temp = tempfile::tempdir().expect("temp dir");
     let source_root = temp.path().join("a");
@@ -1440,7 +1443,7 @@ async fn cross_filesystem_moves_copy_verify_then_flip_the_catalog() {
 
 /// SC-006 at the lib level: a byte flipped after the write is detected at full
 /// depth, the operation fails, and the source survives untouched (FR-044).
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn corruption_at_full_depth_blocks_source_removal() {
     let temp = tempfile::tempdir().expect("temp dir");
     let source_root = temp.path().join("a");
@@ -1534,7 +1537,7 @@ async fn corruption_at_full_depth_blocks_source_removal() {
 /// SC-002's lib-level core: an interrupted run resumes and repeats no verified
 /// work. The second run must not copy a file whose destination is already
 /// recorded verified (FR-092).
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn resume_never_recopies_a_verified_file() {
     let temp = tempfile::tempdir().expect("temp dir");
     let source_root = temp.path().join("a");
@@ -1708,7 +1711,7 @@ async fn crashed_copy_fixture(
 /// proves the partial under the staging name is this operation's work, so the
 /// resumed run clears it, copies cleanly, and ends with the file verified
 /// exactly once.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_partial_left_by_a_crashed_copy_does_not_block_the_resumed_run() {
     let temp = tempfile::tempdir().expect("temp dir");
     let store = Arc::new(InMemoryLocationOperationStore::new());
@@ -1742,7 +1745,7 @@ async fn a_partial_left_by_a_crashed_copy_does_not_block_the_resumed_run() {
 /// file that happens to carry the suffix, or a partial another operation is
 /// still writing. Nothing proves it is this operation's, so it is preserved and
 /// the file fails instead — exactly what an occupied destination does.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_staging_path_this_move_never_claimed_is_preserved_rather_than_cleared() {
     let temp = tempfile::tempdir().expect("temp dir");
     let store = Arc::new(InMemoryLocationOperationStore::new());
@@ -1802,7 +1805,7 @@ async fn a_staging_path_this_move_never_claimed_is_preserved_rather_than_cleared
 /// Even with this operation's own row for the destination, an occupant that
 /// cannot be an abandoned partial of this source — it is longer than the file
 /// being copied — is somebody else's and is preserved.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_staging_occupant_larger_than_the_source_is_preserved() {
     let temp = tempfile::tempdir().expect("temp dir");
     let store = Arc::new(InMemoryLocationOperationStore::new());
@@ -1834,7 +1837,7 @@ async fn a_staging_occupant_larger_than_the_source_is_preserved() {
 /// destination, but the process died before the verification record was
 /// written. The destination proves against the source, so it is recorded and
 /// the move carries on instead of failing on a name it cannot claim.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_destination_left_unrecorded_by_a_crash_is_proven_and_the_move_continues() {
     let temp = tempfile::tempdir().expect("temp dir");
     let source_root = temp.path().join("a");
@@ -1888,7 +1891,7 @@ async fn a_destination_left_unrecorded_by_a_crash_is_proven_and_the_move_continu
 /// The same window with a file that is not this operation's work: it does not
 /// prove, so the title fails with the path in the detail — and the file is
 /// neither replaced nor removed (C4).
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_destination_that_does_not_prove_fails_its_title_and_names_the_path() {
     let temp = tempfile::tempdir().expect("temp dir");
     let source_root = temp.path().join("a");
@@ -1936,7 +1939,7 @@ async fn a_destination_that_does_not_prove_fails_its_title_and_names_the_path() 
     assert!(catalog.writes().is_empty());
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn trusted_manual_completion_updates_missing_paths_without_file_work() {
     struct NoFileWork;
     #[async_trait]
@@ -1991,7 +1994,7 @@ async fn trusted_manual_completion_updates_missing_paths_without_file_work() {
 
 /// T033: a fileless title completes with no filesystem work at all — no
 /// verification records, no recycling, just the root reference.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn catalog_only_titles_complete_without_touching_the_filesystem() {
     let plan = RootMoveExecutionPlan {
         titles: vec![RootMoveTitleExecution {
@@ -2056,7 +2059,7 @@ async fn catalog_only_titles_complete_without_touching_the_filesystem() {
 
 /// FR-031: cleanup removes only *empty* source directories. A directory that
 /// still holds unmanaged content is left alone and warned about.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn cleanup_leaves_a_non_empty_source_directory_alone() {
     let temp = tempfile::tempdir().expect("temp dir");
     let source_root = temp.path().join("a");
@@ -2098,7 +2101,7 @@ async fn cleanup_leaves_a_non_empty_source_directory_alone() {
 
 /// FR-089: a catalog input that changed underneath an unprocessed title is
 /// stale; the operation stops and demands a new preview.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_changed_catalog_input_stops_the_operation_as_stale() {
     let temp = tempfile::tempdir().expect("temp dir");
     let source_root = temp.path().join("a");
@@ -2136,7 +2139,7 @@ async fn a_changed_catalog_input_stops_the_operation_as_stale() {
 
 /// FR-089's carve-out, stated directly: a source that vanished because *this*
 /// operation already verified its destination is resumable, not stale.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn an_already_verified_destination_is_not_stale() {
     let temp = tempfile::tempdir().expect("temp dir");
     let source_root = temp.path().join("a");
@@ -2182,7 +2185,7 @@ async fn an_already_verified_destination_is_not_stale() {
 }
 
 /// A title the catalog no longer knows is a stale plan, not a crash.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_deleted_title_stales_the_plan() {
     let temp = tempfile::tempdir().expect("temp dir");
     let plan = single_title_plan(
@@ -2218,7 +2221,7 @@ async fn a_deleted_title_stales_the_plan() {
 
 /// A tracked file that appeared after the preview changes what the plan would
 /// move, so the plan is stale.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_newly_tracked_file_stales_the_plan() {
     let temp = tempfile::tempdir().expect("temp dir");
     let plan = single_title_plan(
@@ -2259,7 +2262,7 @@ async fn a_newly_tracked_file_stales_the_plan() {
 
 /// FR-042: when the full read-back cannot run, verification falls back to the
 /// quick floor and the reduced guarantee is recorded on the operation.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_quick_floor_fallback_is_counted_on_the_operation() {
     let temp = tempfile::tempdir().expect("temp dir");
     let source_root = temp.path().join("a");
@@ -2329,7 +2332,7 @@ async fn a_quick_floor_fallback_is_counted_on_the_operation() {
 
 /// The cache-bypass note travels with a full verification rather than
 /// downgrading it — a cached read-back is still a full read-back.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_rejected_cache_bypass_stays_a_full_verification() {
     let temp = tempfile::tempdir().expect("temp dir");
     let source = temp.path().join("source.bin");
@@ -2339,7 +2342,7 @@ async fn a_rejected_cache_bypass_stays_a_full_verification() {
     let copier = VerifiedCopier::with_read_back_opener(Arc::new(|path: &Path| {
         match std::fs::File::open(path) {
             Ok(file) => ReadBackHandle::Ready {
-                file,
+                file: file.into(),
                 bypass: CacheBypass::Rejected("not supported here".to_string()),
             },
             Err(error) => ReadBackHandle::Unavailable(error.to_string()),
@@ -2484,7 +2487,7 @@ async fn run_copy_at_depth(
 /// US9.2 through the runner: the operator's quick preference reaches the copy,
 /// the per-file record is stamped `quick` without a fallback flag, and the
 /// weaker proof still unblocks recycling the source (FR-042/043/044).
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_quick_depth_copy_records_the_reduced_guarantee_and_still_settles() {
     let temp = tempfile::tempdir().expect("temp dir");
     let (outcome, plan, store, catalog) =
@@ -2525,7 +2528,7 @@ async fn a_quick_depth_copy_records_the_reduced_guarantee_and_still_settles() {
 /// SC-006's quick-check half: a byte flipped inside the sampled head window is
 /// caught even at the reduced depth, and a failed check refuses source removal
 /// exactly as it does at full depth (FR-044).
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn corruption_inside_the_sampled_window_blocks_source_removal_at_quick_depth() {
     let temp = tempfile::tempdir().expect("temp dir");
     let (outcome, plan, store, catalog) =
@@ -2551,7 +2554,7 @@ async fn corruption_inside_the_sampled_window_blocks_source_removal_at_quick_dep
 /// The reduced guarantee stated as a limit, at the runner level this time: the
 /// same corruption the quick check misses in the unsampled middle is caught at
 /// full depth. This is why full is the default (FR-042).
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn corruption_in_the_unsampled_middle_needs_full_depth() {
     let middle = crate::fs_integrity::IMPORT_CONTENT_PROOF_SAMPLE_BYTES + 17;
 
@@ -2582,7 +2585,7 @@ async fn corruption_in_the_unsampled_middle_needs_full_depth() {
     assert!(full_plan.titles[0].files[0].source().exists());
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn planned_source_paths_lists_every_source() {
     let temp = tempfile::tempdir().expect("temp dir");
     let plan = single_title_plan(
@@ -2620,7 +2623,7 @@ impl LocationMediaServerRefresh for RecordingMediaServerRefresh {
 /// FR-088, the whole story: a real move runs to completion over real files, and
 /// the media servers are asked to re-read exactly the destination folder the
 /// content landed in — not the source, not the library.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_completed_move_asks_media_servers_to_re_read_the_destination_folder() {
     let temp = tempfile::tempdir().expect("temp dir");
     let source_root = temp.path().join("a");
@@ -2672,7 +2675,7 @@ async fn a_completed_move_asks_media_servers_to_re_read_the_destination_folder()
 /// nothing, so no media server is told anything. The gate is per title, from the
 /// checkpoints — not "was the operation canceled?" — which is what keeps a
 /// cancel that *had* already finished titles from going silent about them.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_canceled_move_that_placed_nothing_notifies_no_media_server() {
     let temp = tempfile::tempdir().expect("temp dir");
     let source_root = temp.path().join("a");
@@ -2715,7 +2718,7 @@ async fn a_canceled_move_that_placed_nothing_notifies_no_media_server() {
 /// A run that stopped short of terminal keeps quiet: its checkpoints are durable
 /// and the terminal run that eventually follows covers them, so notifying here
 /// would only duplicate that.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_run_that_has_not_reached_a_terminal_state_notifies_nothing() {
     let temp = tempfile::tempdir().expect("temp dir");
     let source_root = temp.path().join("a");
@@ -2755,7 +2758,7 @@ async fn read_of(path: &Path) -> Mark {
     Disk::process().fingerprint(path).await.expect("readable")
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_real_second_link_is_a_second_link() {
     let temp = tempfile::tempdir().unwrap();
     let source = temp.path().join("movie.mkv");
@@ -2786,7 +2789,7 @@ async fn a_real_second_link_is_a_second_link() {
 /// case-folding mount does with `Movie.mkv` and `movie.mkv`) shares its inode
 /// with itself and has a link count of one. Removing either name would remove
 /// the only entry, so it is never a second link.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn an_alias_of_the_only_entry_is_never_a_second_link() {
     let temp = tempfile::tempdir().unwrap();
     std::fs::create_dir(temp.path().join("sub")).unwrap();
@@ -2815,7 +2818,7 @@ async fn an_alias_of_the_only_entry_is_never_a_second_link() {
 
 /// A link count of two does not make two names in one directory two entries:
 /// the listing must hold both spellings exactly.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_linked_file_reached_by_an_unlisted_spelling_is_one_entry() {
     let temp = tempfile::tempdir().unwrap();
     std::fs::create_dir(temp.path().join("sub")).unwrap();
@@ -2844,7 +2847,7 @@ async fn a_linked_file_reached_by_an_unlisted_spelling_is_one_entry() {
 /// spelling, so the pair is one entry and staging refuses it. Where the
 /// volume tells case apart the other spelling is absent and there is
 /// nothing to show.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn another_case_of_a_linked_name_is_one_entry() {
     let temp = tempfile::tempdir().unwrap();
     std::fs::create_dir(temp.path().join("seed")).unwrap();
@@ -2880,7 +2883,7 @@ async fn another_case_of_a_linked_name_is_one_entry() {
 /// only when they differ and that folder lists both; names in folders not
 /// shown to be one are when each folder lists its own name. Resolving to one
 /// path is still a finding, of one path.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn folders_are_one_only_as_the_reads_or_the_spelling_say() {
     let at = |path: &str| PathBuf::from(path);
     assert!(in_one_folder(
@@ -2939,7 +2942,7 @@ async fn folders_are_one_only_as_the_reads_or_the_spelling_say() {
 /// folders are two, and every other pair in them is two entries without
 /// another set-aside. Every name is still there afterwards.
 #[cfg(unix)]
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn one_set_aside_settles_two_folders_for_every_same_named_link() {
     let temp = tempfile::tempdir().unwrap();
     let (first, second) = (temp.path().join("a"), temp.path().join("b"));
@@ -2979,7 +2982,7 @@ async fn one_set_aside_settles_two_folders_for_every_same_named_link() {
 /// set-aside shows the two spellings are one folder, and every other file
 /// under them is refused as one entry without another set-aside. Every file
 /// is still there afterwards.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn one_folder_under_two_spellings_refuses_every_same_named_file() {
     let temp = tempfile::tempdir().unwrap();
     let folder = temp.path().join("a");
@@ -3024,7 +3027,7 @@ fn renumbered(mark: &Mark) -> Mark {
 /// link whose names read unnumbered retires the source and keeps the
 /// destination, at both depths. A neighbour in each folder is untouched.
 #[cfg(unix)]
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_renumbered_link_pair_retires_the_source_and_keeps_the_destination() {
     for depth in [Depth::Quick, Depth::Full] {
         let temp = tempfile::tempdir().unwrap();
@@ -3071,7 +3074,7 @@ async fn a_renumbered_link_pair_retires_the_source_and_keeps_the_destination() {
 /// copy: the set-aside shows one entry, so the source stays and the cleanup
 /// is refused; a later file in the same folders is refused without another
 /// set-aside. A neighbour is untouched.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn an_unnumbered_link_under_two_spellings_keeps_the_only_copy() {
     for depth in [Depth::Quick, Depth::Full] {
         let temp = tempfile::tempdir().unwrap();
@@ -3095,8 +3098,10 @@ async fn an_unnumbered_link_under_two_spellings_keeps_the_only_copy() {
             .await
             .expect_err("one entry is never retired");
             assert_eq!(
-                error.validation_reason(),
-                Some(crate::error_reasons::location::SOURCE_DESTINATION_SAME_PATH),
+                error
+                    .validation_reason()
+                    .and_then(crate::LocationReason::parse),
+                Some(crate::LocationReason::SourceDestinationSamePath),
                 "{name} at {depth:?}"
             );
         }
@@ -3123,7 +3128,7 @@ async fn an_unnumbered_link_under_two_spellings_keeps_the_only_copy() {
 /// destination and a neighbour are kept, and nothing is left at the
 /// set-aside name, at both depths.
 #[cfg(unix)]
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_linked_source_left_set_aside_is_put_back_and_retired() {
     for second_link in [false, true] {
         for depth in [Depth::Quick, Depth::Full] {
@@ -3162,7 +3167,7 @@ async fn a_linked_source_left_set_aside_is_put_back_and_retired() {
 /// A linked source left at its set-aside name whose destination is gone,
 /// or is the same entry under another spelling: it is put back at its own
 /// name and nothing is removed. A neighbour is untouched.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_linked_source_left_set_aside_without_a_second_entry_is_put_back_and_kept() {
     for alias in [false, true] {
         for depth in [Depth::Quick, Depth::Full] {
@@ -3199,7 +3204,7 @@ async fn a_linked_source_left_set_aside_without_a_second_entry_is_put_back_and_k
 /// Two separate files whose numbers do not say one file and whose content
 /// differs are both kept, and the cleanup is refused as changed, at both
 /// depths. A neighbour is untouched.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn an_unnumbered_link_pair_with_other_content_keeps_both() {
     for depth in [Depth::Quick, Depth::Full] {
         let temp = tempfile::tempdir().unwrap();
@@ -3223,8 +3228,10 @@ async fn an_unnumbered_link_pair_with_other_content_keeps_both() {
         .expect_err("other content is never retired");
 
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::location::SOURCE_DESTINATION_CHANGED_BEFORE_CLEANUP),
+            error
+                .validation_reason()
+                .and_then(crate::LocationReason::parse),
+            Some(crate::LocationReason::SourceDestinationChangedBeforeCleanup),
             "{depth:?}"
         );
         assert_eq!(folders.set_asides(), 0, "{depth:?}");
@@ -3240,7 +3247,7 @@ async fn an_unnumbered_link_pair_with_other_content_keeps_both() {
 /// Another spelling of the only entry, in a folder spelled another way, read
 /// on a volume whose reads tell neither the files nor the folders apart, is
 /// one entry and refused; the file is still there afterwards.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn an_alias_of_the_only_entry_where_the_reads_cannot_tell_is_refused() {
     let temp = tempfile::tempdir().unwrap();
     let folder = temp.path().join("a");
@@ -3276,7 +3283,7 @@ async fn an_alias_of_the_only_entry_where_the_reads_cannot_tell_is_refused() {
     assert_eq!(std::fs::read(&source).unwrap(), b"hello world");
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "6", test)]
 fn a_shared_inode_needs_a_known_link_count_of_two() {
     assert_eq!(shared_inode_decision(true, true), SharedInode::SecondLink);
     assert_eq!(shared_inode_decision(true, false), SharedInode::OneEntry);
@@ -3295,7 +3302,7 @@ fn a_shared_inode_needs_a_known_link_count_of_two() {
 /// can report one dev/ino for two different files. The disk service does not
 /// say one file for reads of other lengths, so the pair falls through to the
 /// content comparison instead of a no-copy placement or a refusal.
-#[test]
+#[cfg_attr(unit_test_group = "6", test)]
 fn a_shared_inode_with_different_lengths_is_compared_by_content() {
     let five = Mark::from_stored("mark1:f:5:-:-:-:u1:7:-").expect("a stored mark");
     let six = Mark::from_stored("mark1:f:6:-:-:-:u1:7:-").expect("a stored mark");
@@ -3440,7 +3447,7 @@ impl RootMoveCatalog for RowCatalog {
 /// writes before it left it, and writes the same rows in the same order
 /// whether the catalog answers from one listing of the title or one question
 /// at a time.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn reconcile_writes_the_same_rows_from_one_listing_as_from_per_file_reads() {
     use crate::location::resolution::{FileResolution, ResolutionDisposition, file_version};
 
@@ -3721,7 +3728,7 @@ fn rewrite_middle(path: &Path) {
 /// files at the operation's depth: at quick depth both are sampled, and at
 /// full depth the hashes the copy streamed and read back answer, so neither
 /// file is read end to end at either depth. The source is removed.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn cleanup_after_a_recorded_copy_compares_both_files_at_the_operations_depth() {
     for depth in [VerificationDepth::Quick, VerificationDepth::Full] {
         let temp = tempfile::tempdir().unwrap();
@@ -3776,7 +3783,7 @@ async fn cleanup_after_a_recorded_copy_compares_both_files_at_the_operations_dep
 /// alone is read again, and the change keeps it. At
 /// quick depth neither is read whole, and such a change is beyond the quick
 /// check: the cleanup goes ahead, as a quick copy proof would have.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn cleanup_without_a_resolution_row_compares_both_files_at_the_recorded_depth() {
     for depth in [VerificationDepth::Quick, VerificationDepth::Full] {
         for changed in [false, true] {
@@ -3826,8 +3833,10 @@ async fn cleanup_without_a_resolution_row_compares_both_files_at_the_recorded_de
             if changed && depth == VerificationDepth::Full {
                 let error = result.expect_err("a changed source is kept");
                 assert_eq!(
-                    error.validation_reason(),
-                    Some(crate::error_reasons::location::SOURCE_DESTINATION_CHANGED_BEFORE_CLEANUP)
+                    error
+                        .validation_reason()
+                        .and_then(crate::LocationReason::parse),
+                    Some(crate::LocationReason::SourceDestinationChangedBeforeCleanup)
                 );
                 assert!(file.source().exists(), "{depth:?}: the source is preserved");
             } else {
@@ -3845,7 +3854,7 @@ async fn cleanup_without_a_resolution_row_compares_both_files_at_the_recorded_de
 /// name of the source's file is one file too. Either way the file is done
 /// with nothing removed.
 #[cfg(unix)]
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn cleanup_after_a_copy_keeps_a_source_its_destination_names_under_another_spelling() {
     for alias in ["folder_link", "hard_link"] {
         let temp = tempfile::tempdir().unwrap();
@@ -3904,7 +3913,7 @@ async fn cleanup_after_a_copy_keeps_a_source_its_destination_names_under_another
 /// way: the rename moved only its change time, which the row's proof does
 /// not compare in the pass that put the file back.
 #[cfg(unix)]
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_resumed_cleanup_puts_back_a_source_it_had_set_aside() {
     use std::os::unix::fs::PermissionsExt;
     for (case, with_row) in [
@@ -4006,8 +4015,8 @@ async fn a_resumed_cleanup_puts_back_a_source_it_had_set_aside() {
             _ => {
                 let error = result.expect_err("a set-aside file that cannot go back blocks");
                 assert_eq!(
-                    error.reason(),
-                    Some(crate::error_reasons::location::SET_ASIDE_SOURCE_NOT_PUT_BACK),
+                    error.reason().and_then(crate::LocationReason::parse),
+                    Some(crate::LocationReason::SetAsideSourceNotPutBack),
                     "{case}: {error:?}"
                 );
                 assert_eq!(
@@ -4034,7 +4043,7 @@ async fn a_resumed_cleanup_puts_back_a_source_it_had_set_aside() {
 /// change time moved: that keeps the source, at either depth, although the
 /// quick comparison would not have sampled the rewrite.
 #[cfg(unix)]
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_rewrite_with_its_modification_time_restored_keeps_the_source() {
     for depth in [VerificationDepth::Quick, VerificationDepth::Full] {
         for changed in ["source", "destination"] {
@@ -4085,8 +4094,10 @@ async fn a_rewrite_with_its_modification_time_restored_keeps_the_source() {
                 .expect_err("a rewrite with its modification time restored keeps the source");
 
             assert_eq!(
-                error.validation_reason(),
-                Some(crate::error_reasons::location::FILE_CHANGED_BEFORE_SOURCE_CLEANUP),
+                error
+                    .validation_reason()
+                    .and_then(crate::LocationReason::parse),
+                Some(crate::LocationReason::FileChangedBeforeSourceCleanup),
                 "{case}"
             );
             assert!(file.source().exists(), "{case}: source preserved");
@@ -4102,7 +4113,7 @@ async fn a_rewrite_with_its_modification_time_restored_keeps_the_source() {
 /// whole. A change the versions cannot see (a row re-stamped to the changed
 /// file's version) still meets the comparison at the operation's depth, which
 /// keeps the source too.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_changed_copy_keeps_the_source_at_cleanup_with_a_recorded_proof() {
     for depth in [VerificationDepth::Quick, VerificationDepth::Full] {
         for changed in ["source", "destination", "destination_restamped"] {
@@ -4121,11 +4132,11 @@ async fn a_changed_copy_keeps_the_source_at_cleanup_with_a_recorded_proof() {
             let expected_reason = match changed {
                 "source" => {
                     rewrite_middle(&file.source());
-                    crate::error_reasons::location::FILE_CHANGED_BEFORE_SOURCE_CLEANUP
+                    crate::LocationReason::FileChangedBeforeSourceCleanup
                 }
                 "destination" => {
                     rewrite_middle(&file.destination());
-                    crate::error_reasons::location::FILE_CHANGED_BEFORE_SOURCE_CLEANUP
+                    crate::LocationReason::FileChangedBeforeSourceCleanup
                 }
                 _ => {
                     // Inside the sampled head, then the row re-stamped with
@@ -4146,7 +4157,7 @@ async fn a_changed_copy_keeps_the_source_at_cleanup_with_a_recorded_proof() {
                     );
                     store.save_file_resolution(&row).await.unwrap();
                     assert!(row.proof_is_current(VerificationDepth::Quick).await);
-                    crate::error_reasons::location::SOURCE_DESTINATION_CHANGED_BEFORE_CLEANUP
+                    crate::LocationReason::SourceDestinationChangedBeforeCleanup
                 }
             };
             let (source_reads, destination_reads) = (
@@ -4163,7 +4174,7 @@ async fn a_changed_copy_keeps_the_source_at_cleanup_with_a_recorded_proof() {
 
             assert_eq!(
                 error.validation_reason(),
-                Some(expected_reason),
+                Some(expected_reason.code()),
                 "{depth:?}/{changed}"
             );
             assert!(
@@ -4194,7 +4205,7 @@ async fn a_changed_copy_keeps_the_source_at_cleanup_with_a_recorded_proof() {
 /// A stored version that carries no file number, as every one does on
 /// Windows, keeps and removes the same links. The content proof that settles
 /// it runs first, so a change is refused there, under that check's reason.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_linked_source_with_a_copy_is_cleaned_up_by_the_file_it_names() {
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     enum Behind {
@@ -4329,12 +4340,18 @@ async fn a_linked_source_with_a_copy_is_cleaned_up_by_the_file_it_names() {
                 let error = result.expect_err(&format!("{case}: the link is kept"));
                 let expected = match behind {
                     _ if !numbered || behind == Behind::NothingAndCopyChanged => {
-                        crate::error_reasons::location::FILE_CHANGED_BEFORE_SOURCE_CLEANUP
+                        crate::LocationReason::FileChangedBeforeSourceCleanup
                     }
-                    Behind::Folder => crate::error_reasons::location::SOURCE_CHANGED_BEFORE_CLEANUP,
-                    _ => crate::error_reasons::location::SOURCE_DESTINATION_CHANGED_BEFORE_CLEANUP,
+                    Behind::Folder => crate::LocationReason::SourceChangedBeforeCleanup,
+                    _ => crate::LocationReason::SourceDestinationChangedBeforeCleanup,
                 };
-                assert_eq!(error.validation_reason(), Some(expected), "{case}");
+                assert_eq!(
+                    error
+                        .validation_reason()
+                        .and_then(crate::LocationReason::parse),
+                    Some(expected),
+                    "{case}"
+                );
                 assert!(
                     link.unwrap().file_type().is_symlink(),
                     "{case}: the link is preserved"
@@ -4365,7 +4382,7 @@ async fn a_linked_source_with_a_copy_is_cleaned_up_by_the_file_it_names() {
 /// recording each: placing one stages the other's file under a new name,
 /// which must not read as the link's source having changed.
 #[cfg(unix)]
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_link_and_its_target_in_one_title_move_as_links_and_complete() {
     let temp = tempfile::tempdir().unwrap();
     let mut plan = single_title_plan(
@@ -4435,7 +4452,7 @@ async fn a_link_and_its_target_in_one_title_move_as_links_and_complete() {
 /// whether it decides from the recorded proof or from a full re-read: a
 /// verified copy's source goes, a copy recorded as a mismatch and a copy with
 /// no record keep theirs, and the destinations are untouched either way.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn cleanup_removes_and_keeps_the_same_sources_with_or_without_a_recorded_proof() {
     async fn run(depth: VerificationDepth, with_row: bool) -> (bool, Vec<(String, bool, usize)>) {
         let temp = tempfile::tempdir().unwrap();
@@ -4504,7 +4521,7 @@ async fn cleanup_removes_and_keeps_the_same_sources_with_or_without_a_recorded_p
 /// hash is left as it was, so a retry planned from the catalog over the same
 /// files is refused the same way. A stored hash that agrees passes, a quick
 /// copy is not compared against it, and both persist the streamed hash once.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_full_copy_that_disagrees_with_the_stored_full_hash_keeps_the_source() {
     for (depth, stored_matches, expect_verified) in [
         (VerificationDepth::Full, false, false),
@@ -4633,7 +4650,7 @@ async fn a_full_copy_that_disagrees_with_the_stored_full_hash_keeps_the_source()
 /// own reason and the path it was left at as a fact; a link removed, already
 /// gone or left alone stays a source that changed, and no link at all is
 /// the copy's to make.
-#[test]
+#[cfg_attr(unit_test_group = "6", test)]
 fn an_unproven_link_that_could_not_be_removed_names_where_it_was_left() {
     use crate::disk::{Doubt, LinkAfter, Mark, Unproven};
     use crate::error_reasons::location;
@@ -4652,8 +4669,9 @@ fn an_unproven_link_that_could_not_be_removed_names_where_it_was_left() {
     let left =
         unproven_link_answer(destination, unproven(LinkAfter::NotRemoved)).expect_err("refused");
     assert_eq!(
-        left.validation_reason(),
-        Some(location::UNPROVEN_LINK_NOT_REMOVED)
+        left.validation_reason()
+            .and_then(crate::LocationReason::parse),
+        Some(crate::LocationReason::UnprovenLinkNotRemoved)
     );
     let AppError::ValidationRefused { facts, .. } = &left else {
         panic!("{left:?}");
@@ -4684,8 +4702,10 @@ fn an_unproven_link_that_could_not_be_removed_names_where_it_was_left() {
     )
     .expect_err("refused");
     assert_eq!(
-        left_unread.validation_reason(),
-        Some(location::UNPROVEN_LINK_NOT_REMOVED)
+        left_unread
+            .validation_reason()
+            .and_then(crate::LocationReason::parse),
+        Some(crate::LocationReason::UnprovenLinkNotRemoved)
     );
     let AppError::ValidationRefused { facts, .. } = &left_unread else {
         panic!("{left_unread:?}");
@@ -4719,8 +4739,10 @@ fn an_unproven_link_that_could_not_be_removed_names_where_it_was_left() {
     ] {
         let changed = unproven_link_answer(destination, unproven(after)).expect_err("refused");
         assert_eq!(
-            changed.validation_reason(),
-            Some(location::SOURCE_CHANGED_DURING_FILE_PLACEMENT),
+            changed
+                .validation_reason()
+                .and_then(crate::LocationReason::parse),
+            Some(crate::LocationReason::SourceChangedDuringFilePlacement),
             "{after:?}"
         );
     }
@@ -4730,7 +4752,7 @@ fn an_unproven_link_that_could_not_be_removed_names_where_it_was_left() {
 /// one entry reached under a second spelling keeps its only name at either
 /// depth, and a redundant source in another folder still goes while its
 /// destination stays.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_copied_source_is_removed_only_beside_a_second_entry() {
     for depth in [crate::disk::Depth::Quick, crate::disk::Depth::Full] {
         let temp = tempfile::tempdir().unwrap();
@@ -4765,7 +4787,7 @@ async fn a_copied_source_is_removed_only_beside_a_second_entry() {
 /// cannot tell the folders apart, the listing cannot show the two names two
 /// entries, since the folder lists the name under both spellings.
 #[cfg(unix)]
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn one_folder_under_two_spellings_is_never_two_entries_by_listing() {
     let temp = tempfile::tempdir().unwrap();
     let folder = temp.path().join("Folder");
@@ -4778,4 +4800,35 @@ async fn one_folder_under_two_spellings_is_never_two_entries_by_listing() {
     let folded = temp.path().join("folder").join("movie.mkv");
     assert!(!distinct_entries_in(Sameness::CannotTell, &source, &folded).await);
     assert_eq!(std::fs::read(&source).unwrap(), b"hello world");
+}
+
+/// Two names on a network share are told apart by its listing, as on a disk.
+#[cfg_attr(unit_test_group = "6", tokio::test)]
+async fn two_names_on_a_network_share_are_two_entries_as_listed() {
+    let share = scryer_disk::test_support::TestShare::mount();
+    share.put_file("a/movie.mkv", b"synthetic");
+    share.put_file("a/other.mkv", b"synthetic");
+    let source = share.path("a/movie.mkv");
+    let listed = |name: &str| {
+        let destination = share.path(name);
+        let source = source.clone();
+        async move {
+            crate::test_wait::within_deadline(
+                "the listing",
+                distinct_entries_in(Sameness::Same, &source, &destination),
+            )
+            .await
+        }
+    };
+    assert!(listed("a/other.mkv").await);
+    assert!(!listed("a/absent.mkv").await);
+
+    share.refuse(
+        scryer_disk::test_support::ShareCall::List,
+        Some(scryer_disk::test_support::CallRefusal::AccessDenied),
+    );
+    assert!(
+        !listed("a/other.mkv").await,
+        "a refused listing shows nothing"
+    );
 }

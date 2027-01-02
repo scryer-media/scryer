@@ -120,6 +120,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::helpers::IdentityEncodeError;
 use crate::location::classify::{ClassificationCounts, TitleLocationClass};
 use crate::location::collisions::{
     CollisionNaming, DestinationItem, PathCaseRule, collision_rename_base,
@@ -143,39 +144,44 @@ use crate::stored_paths::path_to_stored_string;
 /// Reason codes on the plan items this planner emits, so the UI groups and
 /// translates rather than parsing prose (C3).
 pub mod plan_reasons {
-    /// The root keeps its synthetic id, its role, its default status, and every
-    /// title assignment; only its path changes (FR-021, FR-078).
-    pub const ROOT_IDENTITY_RETAINED: &str = "root_identity_retained";
-    /// The opening statement of a fold: what it does to the two roots
-    /// themselves (FR-020, FR-022).
-    pub const ROOTS_CONSOLIDATED: &str = "roots_consolidated";
-    /// FR-022: the source root was the library default, so the destination
-    /// becomes it.
-    pub const DEFAULT_ROOT_TRANSFERRED: &str = "default_root_transferred";
-    /// FR-024 (1): the re-anchored destination folder is free, so the layout is
-    /// preserved exactly (FR-026).
-    pub const MOVES_INTO_UNUSED_FOLDER: &str = "moves_into_unused_folder";
-    /// FR-024 (2): a destination title shares this title's canonical identity,
-    /// so the two merge (FR-055, FR-063).
-    pub const MERGES_WITH_DESTINATION_TITLE: &str = "merges_with_destination_title";
-    /// FR-024 (3) + FR-025: the re-anchored folder name is taken by something
-    /// unrelated, so the incoming folder is uniqued rather than merged over.
-    pub const FOLDER_NAME_UNIQUED: &str = "folder_name_uniqued";
-    /// The title has no folder to move, so only its stored root path changes
-    /// (FR-076).
-    pub const CATALOG_ONLY_ROOT_CHANGE: &str = "catalog_only_root_change";
-    /// The fold's wording for the same thing.
-    pub const CATALOG_ONLY_CONSOLIDATION: &str = "catalog_only_consolidation";
-    /// The title cannot enter the root change until the user repairs it; it
-    /// cannot be excluded either (FR-023, FR-086).
-    pub const TITLE_BLOCKED_FOR_ROOT_CHANGE: &str = "title_blocked_for_root_change";
-    /// The fold's wording for the same thing.
-    pub const TITLE_BLOCKED_FOR_CONSOLIDATION: &str = "title_blocked_for_consolidation";
-    /// Content at the source root the catalog does not explain (FR-027).
-    pub const UNKNOWN_ROOT_CONTENT: &str = "unknown_root_content";
-    /// Why the source location cannot be removed once the titles have moved
-    /// (FR-028, FR-023).
-    pub const SOURCE_RETIREMENT_BLOCKED: &str = "source_retirement_blocked";
+    crate::reason_codes! {
+        /// What a planned root change or consolidation states about an item.
+        pub enum RootScopePlanReason {
+            /// The root keeps its synthetic id, its role, its default status, and every
+            /// title assignment; only its path changes (FR-021, FR-078).
+            RootIdentityRetained => "root_identity_retained",
+            /// The opening statement of a fold: what it does to the two roots
+            /// themselves (FR-020, FR-022).
+            RootsConsolidated => "roots_consolidated",
+            /// FR-022: the source root was the library default, so the destination
+            /// becomes it.
+            DefaultRootTransferred => "default_root_transferred",
+            /// FR-024 (1): the re-anchored destination folder is free, so the layout is
+            /// preserved exactly (FR-026).
+            MovesIntoUnusedFolder => "moves_into_unused_folder",
+            /// FR-024 (2): a destination title shares this title's canonical identity,
+            /// so the two merge (FR-055, FR-063).
+            MergesWithDestinationTitle => "merges_with_destination_title",
+            /// FR-024 (3) + FR-025: the re-anchored folder name is taken by something
+            /// unrelated, so the incoming folder is uniqued rather than merged over.
+            FolderNameUniqued => "folder_name_uniqued",
+            /// The title has no folder to move, so only its stored root path changes
+            /// (FR-076).
+            CatalogOnlyRootChange => "catalog_only_root_change",
+            /// The fold's wording for the same thing.
+            CatalogOnlyConsolidation => "catalog_only_consolidation",
+            /// The title cannot enter the root change until the user repairs it; it
+            /// cannot be excluded either (FR-023, FR-086).
+            TitleBlockedForRootChange => "title_blocked_for_root_change",
+            /// The fold's wording for the same thing.
+            TitleBlockedForConsolidation => "title_blocked_for_consolidation",
+            /// Content at the source root the catalog does not explain (FR-027).
+            UnknownRootContent => "unknown_root_content",
+            /// Why the source location cannot be removed once the titles have moved
+            /// (FR-028, FR-023).
+            SourceRetirementBlocked => "source_retirement_blocked",
+        }
+    }
 }
 
 // The destination-folder, outside-the-folder and hardlink reasons are the
@@ -185,11 +191,16 @@ pub mod plan_reasons {
 
 /// Machine-readable codes for the reasons a source root cannot be retired.
 pub mod retirement_blockers {
-    /// At least one assigned title is blocked and must be repaired first
-    /// (FR-023).
-    pub const BLOCKED_TITLES: &str = "blocked_titles";
-    /// Content Scryer cannot explain still sits at the source (FR-027, FR-028).
-    pub const UNEXPLAINED_SOURCE_CONTENT: &str = "unexplained_source_content";
+    crate::reason_codes! {
+        /// Why a source root cannot be retired.
+        pub enum RootRetirementReason {
+            /// At least one assigned title is blocked and must be repaired first
+            /// (FR-023).
+            BlockedTitles => "blocked_titles",
+            /// Content Scryer cannot explain still sits at the source (FR-027, FR-028).
+            UnexplainedSourceContent => "unexplained_source_content",
+        }
+    }
 }
 
 /// A refusal, with the code the client routes on and the sentence it shows.
@@ -198,12 +209,12 @@ pub mod retirement_blockers {
 /// between the two branches of **Change root**), the shape does not.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RootScopeRefusal {
-    pub code: &'static str,
+    pub code: refusal_codes::RootScopeRefusalReason,
     pub detail: String,
 }
 
 impl RootScopeRefusal {
-    fn new(code: &'static str, detail: impl Into<String>) -> Self {
+    fn new(code: refusal_codes::RootScopeRefusalReason, detail: impl Into<String>) -> Self {
         Self {
             code,
             detail: detail.into(),
@@ -607,8 +618,13 @@ impl RootRetirementContract {
         self.blockers.is_empty()
     }
 
-    pub fn blocker(&self, code: &str) -> Option<&RootRetirementBlocker> {
-        self.blockers.iter().find(|blocker| blocker.code == code)
+    pub fn blocker(
+        &self,
+        reason: retirement_blockers::RootRetirementReason,
+    ) -> Option<&RootRetirementBlocker> {
+        self.blockers
+            .iter()
+            .find(|blocker| blocker.code == reason.code())
     }
 }
 
@@ -938,19 +954,64 @@ fn renamed_name(source_folder: &Path, destination_folder: &Path) -> Option<Strin
 /// one rule table with two columns rather than two tables that have to be kept
 /// in step by hand.
 pub mod refusal_codes {
+    crate::reason_codes! {
+        /// Why a root change or a consolidation cannot start.
+        pub enum RootScopeRefusalReason {
+            /// A root path has to be absolute; a relative one means different
+            /// things to Scryer and to the user's shell.
+            ChangePathNotAbsolute => "root_change_path_not_absolute",
+            /// Source and destination are the same location, or one contains the
+            /// other.
+            ChangePathsOverlap => "root_change_paths_overlap",
+            /// The source root is a symlink. Moving out of one and retiring it
+            /// would act on the link, not on the content the user means.
+            ChangeSourceRootIsSymlink => "root_change_source_root_is_symlink",
+            /// The source root is not a directory Scryer can read right now.
+            ChangeSourceRootUnavailable => "root_change_source_root_unavailable",
+            /// A root path has to be absolute; a relative one means different
+            /// things to Scryer and to the user's shell.
+            FoldPathNotAbsolute => "root_consolidation_path_not_absolute",
+            /// Source and destination are the same location, or one contains the
+            /// other.
+            FoldPathsOverlap => "root_consolidation_paths_overlap",
+            /// The source root is a symlink. Moving out of one and retiring it
+            /// would act on the link, not on the content the user means.
+            FoldSourceRootIsSymlink => "root_consolidation_source_root_is_symlink",
+            /// The source root is not a directory Scryer can read right now.
+            FoldSourceRootUnavailable => "root_consolidation_source_root_unavailable",
+            /// The destination exists and is not an empty directory.
+            ChangeDestinationNotEmpty => "root_change_destination_not_empty",
+            /// The destination does not exist and neither does its parent, so nothing
+            /// would create it.
+            ChangeDestinationParentMissing => "root_change_destination_parent_missing",
+            /// The destination is a configured root of a *different* library. A
+            /// destination that is a root of **this** library is not refused at all —
+            /// it is the same request said the other way, and FR-020 plans it as a fold
+            /// (see `AppUseCase::resolve_root_scope_destination`).
+            ChangeDestinationIsConfiguredRoot => "root_change_destination_is_configured_root",
+            /// The new path would hold the custom recycle bin, be it, or sit inside it.
+            ChangeDestinationConflictsWithRecycleBin => "root_change_destination_conflicts_with_recycle_bin",
+            /// Source and destination are the same root.
+            FoldSameRoot => "root_consolidation_same_root",
+            /// The destination root is not a readable directory right now, so what it
+            /// already holds cannot be planned against.
+            FoldDestinationRootUnavailable => "root_consolidation_destination_root_unavailable",
+        }
+    }
+
     /// One branch's half of the shared refusal vocabulary.
     pub struct RootScopeRefusalVocabulary {
         /// A root path has to be absolute; a relative one means different
         /// things to Scryer and to the user's shell.
-        pub path_not_absolute: &'static str,
+        pub path_not_absolute: RootScopeRefusalReason,
         /// Source and destination are the same location, or one contains the
         /// other.
-        pub paths_overlap: &'static str,
+        pub paths_overlap: RootScopeRefusalReason,
         /// The source root is a symlink. Moving out of one and retiring it
         /// would act on the link, not on the content the user means.
-        pub source_root_is_symlink: &'static str,
+        pub source_root_is_symlink: RootScopeRefusalReason,
         /// The source root is not a directory Scryer can read right now.
-        pub source_root_unavailable: &'static str,
+        pub source_root_unavailable: RootScopeRefusalReason,
         /// What this branch is, for the refusals that have to name it.
         pub subject: &'static str,
         /// What the user does about a symlinked source root.
@@ -960,45 +1021,52 @@ pub mod refusal_codes {
     }
 
     pub const CHANGE: RootScopeRefusalVocabulary = RootScopeRefusalVocabulary {
-        path_not_absolute: "root_change_path_not_absolute",
-        paths_overlap: "root_change_paths_overlap",
-        source_root_is_symlink: "root_change_source_root_is_symlink",
-        source_root_unavailable: "root_change_source_root_unavailable",
+        path_not_absolute: RootScopeRefusalReason::ChangePathNotAbsolute,
+        paths_overlap: RootScopeRefusalReason::ChangePathsOverlap,
+        source_root_is_symlink: RootScopeRefusalReason::ChangeSourceRootIsSymlink,
+        source_root_unavailable: RootScopeRefusalReason::ChangeSourceRootUnavailable,
         subject: "a root change",
         resolve_symlink_action: "changing the root",
         overlap_consequence: "a root change needs a destination outside the root it replaces",
     };
 
     pub const FOLD: RootScopeRefusalVocabulary = RootScopeRefusalVocabulary {
-        path_not_absolute: "root_consolidation_path_not_absolute",
-        paths_overlap: "root_consolidation_paths_overlap",
-        source_root_is_symlink: "root_consolidation_source_root_is_symlink",
-        source_root_unavailable: "root_consolidation_source_root_unavailable",
+        path_not_absolute: RootScopeRefusalReason::FoldPathNotAbsolute,
+        paths_overlap: RootScopeRefusalReason::FoldPathsOverlap,
+        source_root_is_symlink: RootScopeRefusalReason::FoldSourceRootIsSymlink,
+        source_root_unavailable: RootScopeRefusalReason::FoldSourceRootUnavailable,
         subject: "a consolidation",
         resolve_symlink_action: "consolidating it",
         overlap_consequence: "consolidating one into the other would move content into itself",
     };
+}
 
-    /// The destination exists and is not an empty directory.
-    pub const CHANGE_DESTINATION_NOT_EMPTY: &str = "root_change_destination_not_empty";
-    /// The destination does not exist and neither does its parent, so nothing
-    /// would create it.
-    pub const CHANGE_DESTINATION_PARENT_MISSING: &str = "root_change_destination_parent_missing";
-    /// The destination is a configured root of a *different* library. A
-    /// destination that is a root of **this** library is not refused at all —
-    /// it is the same request said the other way, and FR-020 plans it as a fold
-    /// (see `AppUseCase::resolve_root_scope_destination`).
-    pub const CHANGE_DESTINATION_IS_CONFIGURED_ROOT: &str =
-        "root_change_destination_is_configured_root";
-    /// The new path would hold the custom recycle bin, be it, or sit inside it.
-    pub const CHANGE_DESTINATION_CONFLICTS_WITH_RECYCLE_BIN: &str =
-        "root_change_destination_conflicts_with_recycle_bin";
-    /// Source and destination are the same root.
-    pub const FOLD_SAME_ROOT: &str = "root_consolidation_same_root";
-    /// The destination root is not a readable directory right now, so what it
-    /// already holds cannot be planned against.
-    pub const FOLD_DESTINATION_ROOT_UNAVAILABLE: &str =
-        "root_consolidation_destination_root_unavailable";
+/// Why the titles a root holds keep a root-scoped operation from starting.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RootScopeTitleRefusal {
+    /// A title assigned to the source or destination root has a stored media
+    /// type this version cannot read. FR-023 accounts for every title on the
+    /// root, and this one is in no title read the plan is built from.
+    UnreadableTitles,
+}
+
+impl RootScopeTitleRefusal {
+    pub const ALL: &[Self] = &[Self::UnreadableTitles];
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::UnreadableTitles => "root_holds_unreadable_titles",
+        }
+    }
+
+    /// The refusal a wire string names, or `None` for one this version does
+    /// not know.
+    pub fn parse(value: &str) -> Option<Self> {
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|refusal| refusal.as_str() == value)
+    }
 }
 
 /// What the destination path is, as the caller's `stat` found it.
@@ -1021,8 +1089,9 @@ pub enum RootScopePathVariant {
         /// Every configured root path **outside this library**, canonicalized
         /// the same way, paired with the id of the root that holds it. A root
         /// of this library is never in here: the caller resolved that case to
-        /// [`RootScopePathVariant::FoldInto`] before asking.
-        configured_roots: Vec<(String, PathBuf)>,
+        /// [`RootScopePathVariant::FoldInto`] before asking. The id is `None`
+        /// for a root of a library this version cannot read.
+        configured_roots: Vec<(Option<String>, PathBuf)>,
     },
     /// US5: another configured root of the same library.
     FoldInto {
@@ -1083,7 +1152,7 @@ pub fn check_root_scope_paths(facts: &RootScopePathFacts) -> Result<(), RootScop
         && source_root_id == destination_root_id
     {
         return Err(RootScopeRefusal::new(
-            refusal_codes::FOLD_SAME_ROOT,
+            refusal_codes::RootScopeRefusalReason::FoldSameRoot,
             format!("root {source_root_id} cannot be consolidated into itself"),
         ));
     }
@@ -1121,7 +1190,7 @@ pub fn check_root_scope_paths(facts: &RootScopePathFacts) -> Result<(), RootScop
     if facts.variant.folds() && !matches!(facts.destination, DestinationPathState::Directory { .. })
     {
         return Err(RootScopeRefusal::new(
-            refusal_codes::FOLD_DESTINATION_ROOT_UNAVAILABLE,
+            refusal_codes::RootScopeRefusalReason::FoldDestinationRootUnavailable,
             format!(
                 "{} is not a readable directory right now, so what it already holds cannot be planned against",
                 facts.destination_root.display()
@@ -1160,11 +1229,17 @@ pub fn check_root_scope_paths(facts: &RootScopePathFacts) -> Result<(), RootScop
         .find(|(_, path)| path == &facts.destination_root)
     {
         return Err(RootScopeRefusal::new(
-            refusal_codes::CHANGE_DESTINATION_IS_CONFIGURED_ROOT,
-            format!(
-                "{} is already configured as root {configured_root_id} of another library",
-                path.display()
-            ),
+            refusal_codes::RootScopeRefusalReason::ChangeDestinationIsConfiguredRoot,
+            match configured_root_id {
+                Some(root_id) => format!(
+                    "{} is already configured as root {root_id} of another library",
+                    path.display()
+                ),
+                None => format!(
+                    "{} is already configured as a root of another library",
+                    path.display()
+                ),
+            },
         ));
     }
 
@@ -1176,21 +1251,21 @@ pub fn check_root_scope_paths(facts: &RootScopePathFacts) -> Result<(), RootScop
         DestinationPathState::Missing {
             parent_exists: false,
         } => Err(RootScopeRefusal::new(
-            refusal_codes::CHANGE_DESTINATION_PARENT_MISSING,
+            refusal_codes::RootScopeRefusalReason::ChangeDestinationParentMissing,
             format!(
                 "{} does not exist and neither does the directory that would contain it",
                 facts.destination_root.display()
             ),
         )),
         DestinationPathState::Directory { empty: false } => Err(RootScopeRefusal::new(
-            refusal_codes::CHANGE_DESTINATION_NOT_EMPTY,
+            refusal_codes::RootScopeRefusalReason::ChangeDestinationNotEmpty,
             format!(
                 "{} already holds content; a root change needs an empty or not-yet-created destination",
                 facts.destination_root.display()
             ),
         )),
         DestinationPathState::NotADirectory => Err(RootScopeRefusal::new(
-            refusal_codes::CHANGE_DESTINATION_NOT_EMPTY,
+            refusal_codes::RootScopeRefusalReason::ChangeDestinationNotEmpty,
             format!(
                 "{} exists and is not a directory",
                 facts.destination_root.display()
@@ -1502,7 +1577,12 @@ impl PlannedRootScope {
 // ── Planner ──────────────────────────────────────────────────────────────────
 
 /// Build the root-scoped preview and execution plan for either variant.
-pub fn build_root_scope_plan(request: &RootScopePlanRequest) -> PlannedRootScope {
+///
+/// Fails only when the plan cannot be encoded for its fingerprint; the caller
+/// refuses such a plan through [`super::preview::unconfirmable_plan`].
+pub fn build_root_scope_plan(
+    request: &RootScopePlanRequest,
+) -> Result<PlannedRootScope, IdentityEncodeError> {
     let accounting = build_accounting(&request.titles);
     let title_folders: Vec<PathBuf> = request
         .titles
@@ -1602,7 +1682,9 @@ pub fn build_root_scope_plan(request: &RootScopePlanRequest) -> PlannedRootScope
                         Some(source_root_display.clone()),
                         Some(destination_root_display.clone()),
                     )
-                    .with_reason_code(plan_reasons::ROOT_IDENTITY_RETAINED)
+                    .with_reason_code(
+                        plan_reasons::RootScopePlanReason::RootIdentityRetained.code(),
+                    )
                     .with_detail(
                         retention.statement(&source_root_display, &destination_root_display),
                     ),
@@ -1615,7 +1697,7 @@ pub fn build_root_scope_plan(request: &RootScopePlanRequest) -> PlannedRootScope
                         Some(source_root_display.clone()),
                         Some(destination_root_display.clone()),
                     )
-                    .with_reason_code(plan_reasons::ROOTS_CONSOLIDATED)
+                    .with_reason_code(plan_reasons::RootScopePlanReason::RootsConsolidated.code())
                     .with_detail(format!(
                         "every title on {source_root_display} moves onto {destination_root_display}; the source root's configuration is retired once all {} title(s) have landed and everything this operation recycles has completed",
                         accounting.assigned_total
@@ -1628,7 +1710,9 @@ pub fn build_root_scope_plan(request: &RootScopePlanRequest) -> PlannedRootScope
                             Some(source_root_display.clone()),
                             Some(destination_root_display.clone()),
                         )
-                        .with_reason_code(plan_reasons::DEFAULT_ROOT_TRANSFERRED)
+                        .with_reason_code(
+                            plan_reasons::RootScopePlanReason::DefaultRootTransferred.code(),
+                        )
                         .with_detail(statement),
                 );
             }
@@ -1683,7 +1767,7 @@ pub fn build_root_scope_plan(request: &RootScopePlanRequest) -> PlannedRootScope
             PlanItem::new(PlanItemKind::UnmanagedContent)
                 .with_paths(Some(entry.path.clone()), Option::<String>::None)
                 .with_size(entry.size_bytes)
-                .with_reason_code(plan_reasons::UNKNOWN_ROOT_CONTENT)
+                .with_reason_code(plan_reasons::RootScopePlanReason::UnknownRootContent.code())
                 .with_detail(format!(
                     "{} is not tracked by any title on this root; it stays where it is{unknown_detail_suffix}",
                     entry.path
@@ -1696,14 +1780,14 @@ pub fn build_root_scope_plan(request: &RootScopePlanRequest) -> PlannedRootScope
         builder.push(
             PlanItem::new(PlanItemKind::Warning)
                 .with_paths(Some(source_root_display.clone()), Option::<String>::None)
-                .with_reason_code(plan_reasons::SOURCE_RETIREMENT_BLOCKED)
+                .with_reason_code(plan_reasons::RootScopePlanReason::SourceRetirementBlocked.code())
                 .with_detail(blocker.detail.clone()),
         );
         warnings.push(blocker.detail.clone());
     }
 
-    PlannedRootScope {
-        plan: builder.build(),
+    Ok(PlannedRootScope {
+        plan: builder.build()?,
         execution,
         accounting,
         retention,
@@ -1712,7 +1796,7 @@ pub fn build_root_scope_plan(request: &RootScopePlanRequest) -> PlannedRootScope
         content,
         retirement,
         warnings,
-    }
+    })
 }
 
 /// The FR-023 ledger: assigned titles in, the same number out, none excluded.
@@ -1758,7 +1842,7 @@ fn build_retirement_contract(
     let mut blockers = Vec::new();
     if accounting.blocks_start() {
         blockers.push(RootRetirementBlocker {
-            code: retirement_blockers::BLOCKED_TITLES.to_string(),
+            code: retirement_blockers::RootRetirementReason::BlockedTitles.to_string(),
             detail: format!(
                 "{} title(s) on this root must be repaired before the source root can be retired; they cannot be excluded from a {}",
                 accounting.blocked,
@@ -1783,7 +1867,7 @@ fn build_retirement_contract(
             )
         };
         blockers.push(RootRetirementBlocker {
-            code: retirement_blockers::UNEXPLAINED_SOURCE_CONTENT.to_string(),
+            code: retirement_blockers::RootRetirementReason::UnexplainedSourceContent.to_string(),
             detail,
         });
     }
@@ -1927,18 +2011,20 @@ fn restate_for_root_scope(
     draft: &RootScopeTitleDraft,
     items: Vec<PlanItem>,
 ) -> (Vec<PlanItem>, Vec<String>) {
+    use crate::location::root_move::plan_reasons::RootMovePlanReason;
+
     let folds = request.variant.folds_into_existing_root();
     let mut warnings: Vec<String> = Vec::new();
     let mut restated: Vec<PlanItem> = Vec::new();
 
     for mut item in items {
-        match item.reason_code.as_deref() {
-            Some(crate::location::root_move::plan_reasons::CATALOG_ONLY_REASSIGNMENT) => {
+        match item.reason_code.as_deref().map(RootMovePlanReason::parse) {
+            Some(Some(RootMovePlanReason::CatalogOnlyReassignment)) => {
                 item = item
                     .with_reason_code(if folds {
-                        plan_reasons::CATALOG_ONLY_CONSOLIDATION
+                        plan_reasons::RootScopePlanReason::CatalogOnlyConsolidation.code()
                     } else {
-                        plan_reasons::CATALOG_ONLY_ROOT_CHANGE
+                        plan_reasons::RootScopePlanReason::CatalogOnlyRootChange.code()
                     })
                     .with_detail(format!(
                         "\"{}\" owns no folder, so only its stored root {} changes",
@@ -1946,7 +2032,7 @@ fn restate_for_root_scope(
                         if folds { "reference" } else { "path" }
                     ));
             }
-            Some(crate::location::root_move::plan_reasons::FOLDER_NAME_REPAIR) => {
+            Some(Some(RootMovePlanReason::FolderNameRepair)) => {
                 let Some(collided_name) = draft.collided_name() else {
                     // FR-063: a merge target keeps the folder it already owns.
                     // The merge statement says so, and a second line calling it
@@ -1965,7 +2051,7 @@ fn restate_for_root_scope(
                     .map(|path| file_name_or(Path::new(path), &draft.title_id))
                     .unwrap_or_else(|| draft.title_id.clone());
                 item = item
-                    .with_reason_code(plan_reasons::FOLDER_NAME_UNIQUED)
+                    .with_reason_code(plan_reasons::RootScopePlanReason::FolderNameUniqued.code())
                     .with_detail(format!(
                         "\"{collided_name}\" at the destination root already belongs to {occupier}, and an identical folder name is not evidence of an identical title; \"{}\" is previewed into \"{landed}\" instead",
                         draft.title_name
@@ -1977,9 +2063,13 @@ fn restate_for_root_scope(
                 item =
                     item.with_reason_code(draft.blocked_reason_code.clone().unwrap_or_else(|| {
                         if folds {
-                            plan_reasons::TITLE_BLOCKED_FOR_CONSOLIDATION.to_string()
+                            plan_reasons::RootScopePlanReason::TitleBlockedForConsolidation
+                                .code()
+                                .to_string()
                         } else {
-                            plan_reasons::TITLE_BLOCKED_FOR_ROOT_CHANGE.to_string()
+                            plan_reasons::RootScopePlanReason::TitleBlockedForRootChange
+                                .code()
+                                .to_string()
                         }
                     }));
                 if draft.blocked_reason.is_none() {
@@ -1989,7 +2079,29 @@ fn restate_for_root_scope(
                     ));
                 }
             }
-            _ => {}
+            Some(Some(
+                RootMovePlanReason::FileOutsideTitleFolder
+                | RootMovePlanReason::HardlinkedSource
+                | RootMovePlanReason::DestinationFolderExists
+                | RootMovePlanReason::MayMerge
+                | RootMovePlanReason::LibraryTransfer
+                | RootMovePlanReason::SameNamedDestinationTitle
+                | RootMovePlanReason::FacetConversion
+                | RootMovePlanReason::FacetSettingInvalid
+                | RootMovePlanReason::FacetSettingReset
+                | RootMovePlanReason::FacetSettingMeaningChange
+                | RootMovePlanReason::SeriesMovieLinks
+                | RootMovePlanReason::CollectionPreservation
+                | RootMovePlanReason::TitleMerge
+                | RootMovePlanReason::MergeDestinationWins
+                | RootMovePlanReason::MergeDroppedData
+                | RootMovePlanReason::MergeRoleChange
+                | RootMovePlanReason::MergeRecordsUnmapped
+                | RootMovePlanReason::MergeQualityProfileNotOnDestination
+                | RootMovePlanReason::TitleFolderMapping,
+            ))
+            | Some(None)
+            | None => {}
         }
         restated.push(item);
     }
@@ -2023,7 +2135,7 @@ fn restate_for_root_scope(
                         source_folder_display.clone(),
                         destination_folder_display.clone(),
                     )
-                    .with_reason_code(plan_reasons::MERGES_WITH_DESTINATION_TITLE)
+                    .with_reason_code(plan_reasons::RootScopePlanReason::MergesWithDestinationTitle.code())
                     .with_detail(format!(
                         "\"{}\" shares a metadata identity with {named} on the destination root, so the two merge; the destination title keeps its id, settings, monitoring, naming, and its folder, and this title's media file records and history are carried onto it",
                         draft.title_name
@@ -2041,7 +2153,7 @@ fn restate_for_root_scope(
                 PlanItem::new(PlanItemKind::CatalogChange)
                     .with_title(draft.title_id.clone())
                     .with_paths(source_folder_display, destination_folder_display)
-                    .with_reason_code(plan_reasons::MOVES_INTO_UNUSED_FOLDER)
+                    .with_reason_code(plan_reasons::RootScopePlanReason::MovesIntoUnusedFolder.code())
                     .with_detail(format!(
                         "\"{}\" moves into an unused folder on the destination root; its folder layout is preserved",
                         draft.title_name
@@ -2061,7 +2173,7 @@ fn restate_for_root_scope(
         leading.push(
             PlanItem::new(PlanItemKind::Warning)
                 .with_title(draft.title_id.clone())
-                .with_reason_code(plan_reasons::FOLDER_NAME_UNIQUED)
+                .with_reason_code(plan_reasons::RootScopePlanReason::FolderNameUniqued.code())
                 .with_detail(warning.clone()),
         );
         warnings.push(warning);
@@ -2359,7 +2471,7 @@ mod plan_test_support {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod change_path_tests {
     use super::plan_test_support::*;
     use super::*;
@@ -2390,7 +2502,8 @@ mod change_path_tests {
             ),
             fileless("movie-c"),
             blocked("movie-d", "/media/old/Movie D", "an import is in progress"),
-        ]));
+        ]))
+        .expect("plan encodes");
 
         assert_eq!(planned.accounting.assigned_total, 4);
         assert_eq!(planned.accounting.relocating, 2);
@@ -2413,7 +2526,8 @@ mod change_path_tests {
                 vec![tracked("/media/old/Movie A/a.mkv", 10)],
             ),
             blocked("movie-d", "/media/old/Movie D", "an import is in progress"),
-        ]));
+        ]))
+        .expect("plan encodes");
 
         // FR-023 + FR-086: it cannot move and it cannot be excluded, so nothing
         // starts until the user repairs it.
@@ -2428,7 +2542,7 @@ mod change_path_tests {
         assert!(
             planned
                 .retirement
-                .blocker(retirement_blockers::BLOCKED_TITLES)
+                .blocker(retirement_blockers::RootRetirementReason::BlockedTitles)
                 .is_some()
         );
         // And the blocked title is named, not merely counted.
@@ -2461,7 +2575,7 @@ mod change_path_tests {
             },
         };
 
-        let planned = build_root_scope_plan(&plan_request);
+        let planned = build_root_scope_plan(&plan_request).expect("plan encodes");
 
         assert!(planned.retention.keeps_root_id);
         assert_eq!(planned.retention.root_id, "root-1");
@@ -2479,7 +2593,8 @@ mod change_path_tests {
                 vec![tracked("/media/old/Movie A/a.mkv", 10)],
             ),
             fileless("movie-c"),
-        ]));
+        ]))
+        .expect("plan encodes");
 
         // FR-078: identity is path-independent, so the lowering onto the shared
         // plan currency is "one root, two paths".
@@ -2567,7 +2682,7 @@ mod change_path_tests {
             RootEntry::directory("/media/old/Movie A"),
         ];
 
-        let planned = build_root_scope_plan(&plan_request);
+        let planned = build_root_scope_plan(&plan_request).expect("plan encodes");
 
         // FR-027: listed separately, on its own plan section.
         let section = planned
@@ -2584,7 +2699,7 @@ mod change_path_tests {
         assert!(
             planned
                 .retirement
-                .blocker(retirement_blockers::UNEXPLAINED_SOURCE_CONTENT)
+                .blocker(retirement_blockers::RootRetirementReason::UnexplainedSourceContent)
                 .is_some()
         );
         // …and the preview says so out loud (C3).
@@ -2608,12 +2723,12 @@ mod change_path_tests {
             vec![tracked("/media/old/Movie A/a.mkv", 10)],
         )]);
         plan_request.entries = vec![RootEntry::file("/media/old/Movie A/a.mkv", 10)];
-        let before = build_root_scope_plan(&plan_request);
+        let before = build_root_scope_plan(&plan_request).expect("plan encodes");
 
         plan_request
             .entries
             .push(RootEntry::file("/media/old/appeared.iso", 9));
-        let after = build_root_scope_plan(&plan_request);
+        let after = build_root_scope_plan(&plan_request).expect("plan encodes");
 
         assert_ne!(before.plan.fingerprint, after.plan.fingerprint);
     }
@@ -2637,7 +2752,7 @@ mod change_path_tests {
             RootEntry::directory("/media/old/empty-shelf"),
         ];
 
-        let planned = build_root_scope_plan(&plan_request);
+        let planned = build_root_scope_plan(&plan_request).expect("plan encodes");
 
         assert!(planned.retirement.empty_directories_only);
         assert!(
@@ -2698,7 +2813,8 @@ mod change_path_tests {
             "movie-a",
             "/media/old/Movie A",
             vec![tracked("/media/old/Movie A/a.mkv", 10)],
-        )]));
+        )]))
+        .expect("plan encodes");
 
         assert_eq!(
             planned.plan.header.operation_type,
@@ -2731,7 +2847,8 @@ mod change_path_tests {
             "movie-a",
             "/media/old/Movie A",
             vec![tracked("/media/old/Movie A/a.mkv", 10)],
-        )]));
+        )]))
+        .expect("plan encodes");
 
         assert!(planned.retirement.retire_configuration_after_recycling);
         assert_eq!(planned.retirement.source_root_path, SOURCE_ROOT);
@@ -2744,7 +2861,8 @@ mod change_path_tests {
             "movie-a",
             "/media/old/Movie A",
             vec![tracked("/media/old/Movie A/a.mkv", 10)],
-        )]));
+        )]))
+        .expect("plan encodes");
 
         // FR-087: a resumed run reads the allowlist off the persisted plan, so
         // an in-retirement root is still accepted by the bin.
@@ -2778,7 +2896,8 @@ mod change_path_tests {
                 tracked("/media/old/Shows/Series A/Season 01/s01e01.mkv", 10),
                 companion("/media/old/Shows/Series A/Season 01/s01e01.srt", 1),
             ],
-        )]));
+        )]))
+        .expect("plan encodes");
 
         let title = &planned.execution.titles[0];
         assert_eq!(
@@ -2812,7 +2931,8 @@ mod change_path_tests {
             "movie-a",
             "/media/old/Movie A",
             vec![tracked("/media/old/loose/a-extra.mkv", 5)],
-        )]));
+        )]))
+        .expect("plan encodes");
 
         let title = &planned.execution.titles[0];
         assert_eq!(
@@ -2823,7 +2943,7 @@ mod change_path_tests {
             items_of(&planned, PlanItemKind::Warning)
                 .iter()
                 .any(|item| item.reason_code.as_deref()
-                    == Some(crate::location::root_move::plan_reasons::FILE_OUTSIDE_TITLE_FOLDER))
+                    == Some(crate::location::root_move::plan_reasons::RootMovePlanReason::FileOutsideTitleFolder.code()))
         );
     }
 
@@ -2831,7 +2951,8 @@ mod change_path_tests {
 
     #[test]
     fn a_root_change_with_nothing_to_move_needs_no_move_mode() {
-        let planned = build_root_scope_plan(&request(vec![fileless("movie-c")]));
+        let planned =
+            build_root_scope_plan(&request(vec![fileless("movie-c")])).expect("plan encodes");
 
         assert_eq!(planned.plan.header.mode, LocationExecutionMode::CatalogOnly);
         let title = &planned.execution.titles[0];
@@ -2855,7 +2976,7 @@ mod change_path_tests {
             },
         };
 
-        let planned = build_root_scope_plan(&plan_request);
+        let planned = build_root_scope_plan(&plan_request).expect("plan encodes");
 
         let catalog = planned
             .plan
@@ -2865,7 +2986,10 @@ mod change_path_tests {
             .items
             .items
             .iter()
-            .find(|item| item.reason_code.as_deref() == Some(plan_reasons::ROOT_IDENTITY_RETAINED))
+            .find(|item| {
+                item.reason_code.as_deref()
+                    == Some(plan_reasons::RootScopePlanReason::RootIdentityRetained.code())
+            })
             .expect("identity statement");
         let detail = statement.detail.clone().unwrap_or_default();
         assert!(detail.contains("keeps its identity"));
@@ -2890,7 +3014,8 @@ mod change_path_tests {
                 "/media/old/Movie A",
                 vec![tracked("/media/old/Movie A/a.mkv", 10)],
             )
-        }]));
+        }]))
+        .expect("plan encodes");
 
         assert!(
             planned
@@ -2902,7 +3027,23 @@ mod change_path_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
+mod title_refusal_tests {
+    use super::RootScopeTitleRefusal;
+
+    #[test]
+    fn title_refusals_convert_to_their_code_and_back() {
+        for refusal in RootScopeTitleRefusal::ALL {
+            assert_eq!(
+                RootScopeTitleRefusal::parse(refusal.as_str()),
+                Some(*refusal)
+            );
+        }
+        assert_eq!(RootScopeTitleRefusal::parse("root_unknown"), None);
+    }
+}
+
+#[cfg(all(test, unit_test_group = "6"))]
 mod fold_tests {
     use super::plan_test_support::*;
     use super::*;
@@ -2953,7 +3094,7 @@ mod fold_tests {
         *destination = source.clone();
         assert_eq!(
             check_root_scope_paths(&facts).expect_err("same root").code,
-            refusal_codes::FOLD_SAME_ROOT
+            refusal_codes::RootScopeRefusalReason::FoldSameRoot
         );
     }
 
@@ -2985,7 +3126,7 @@ mod fold_tests {
             check_root_scope_paths(&unreadable)
                 .expect_err("unreadable destination")
                 .code,
-            refusal_codes::FOLD_DESTINATION_ROOT_UNAVAILABLE
+            refusal_codes::RootScopeRefusalReason::FoldDestinationRootUnavailable
         );
 
         assert!(check_root_scope_paths(&facts()).is_ok());
@@ -3219,7 +3360,7 @@ mod fold_tests {
             RootEntry::file("/media/old/Alpha (2020)/Alpha.mkv", 100),
             RootEntry::file("/media/old/stray.txt", 7),
         ];
-        let planned = build_root_scope_plan(&plan_request);
+        let planned = build_root_scope_plan(&plan_request).expect("plan encodes");
 
         assert_eq!(planned.accounting.assigned_total, 5);
         assert!(
@@ -3307,7 +3448,8 @@ mod fold_tests {
         );
         merging.destination_identity = Some(merge_identity("dest-2", "Beta"));
 
-        let planned = build_root_scope_plan(&request(vec![uniqued, merging]));
+        let planned =
+            build_root_scope_plan(&request(vec![uniqued, merging])).expect("plan encodes");
 
         let first = planned.execution.title("t1").expect("instructions");
         assert_eq!(
@@ -3323,7 +3465,7 @@ mod fold_tests {
         let uniqued_details = details_for(
             &planned,
             PlanItemKind::Rename,
-            plan_reasons::FOLDER_NAME_UNIQUED,
+            plan_reasons::RootScopePlanReason::FolderNameUniqued.code(),
         );
         assert_eq!(uniqued_details.len(), 1);
         assert!(uniqued_details[0].contains("an unrelated title (other)"));
@@ -3342,7 +3484,7 @@ mod fold_tests {
             details_for(
                 &planned,
                 PlanItemKind::Merge,
-                plan_reasons::MERGES_WITH_DESTINATION_TITLE
+                plan_reasons::RootScopePlanReason::MergesWithDestinationTitle.code()
             )
             .len(),
             1
@@ -3381,7 +3523,8 @@ mod fold_tests {
         // content differs, so FR-074 renames the incoming one.
         colliding.destination_entries = vec![DestinationItem::media("Beta.mkv", 61)];
 
-        let planned = build_root_scope_plan(&request(vec![uniqued, colliding]));
+        let planned =
+            build_root_scope_plan(&request(vec![uniqued, colliding])).expect("plan encodes");
         assert_eq!(
             planned.plan.counts.for_kind(PlanItemKind::Rename),
             2,
@@ -3439,7 +3582,7 @@ mod fold_tests {
             destination_root_id: "root-keep".to_string(),
             default_transfer: transfer,
         };
-        let planned = build_root_scope_plan(&plan_request);
+        let planned = build_root_scope_plan(&plan_request).expect("plan encodes");
         assert!(planned.default_transfer.destination_becomes_default());
         let stated = planned
             .plan
@@ -3449,7 +3592,8 @@ mod fold_tests {
             .items
             .iter()
             .any(|item| {
-                item.reason_code.as_deref() == Some(plan_reasons::DEFAULT_ROOT_TRANSFERRED)
+                item.reason_code.as_deref()
+                    == Some(plan_reasons::RootScopePlanReason::DefaultRootTransferred.code())
                     && item
                         .detail
                         .as_deref()
@@ -3498,14 +3642,14 @@ mod fold_tests {
             RootEntry::file("/media/old/Alpha (2020)/Alpha.mkv", 100),
             RootEntry::file("/media/old/someone-elses.txt", 9),
         ];
-        let planned = build_root_scope_plan(&plan_request);
+        let planned = build_root_scope_plan(&plan_request).expect("plan encodes");
 
         assert_eq!(planned.content.unknown.len(), 1);
         assert_eq!(planned.classification.untracked_source_entries, 1);
         assert!(
             planned
                 .retirement
-                .blocker(retirement_blockers::UNEXPLAINED_SOURCE_CONTENT)
+                .blocker(retirement_blockers::RootRetirementReason::UnexplainedSourceContent)
                 .is_some()
         );
         assert!(
@@ -3525,7 +3669,8 @@ mod fold_tests {
             "/media/old/Alpha (2020)",
             Vec::new(),
             resolved_unused("t1", "/media/keep/Alpha (2020)"),
-        )]));
+        )]))
+        .expect("plan encodes");
         assert_eq!(
             planned.plan.header.source_root_id.as_deref(),
             Some("root-old")
@@ -3565,7 +3710,7 @@ mod fold_tests {
             same_name_title_name: Some("Alpha".to_string()),
         });
 
-        let planned = build_root_scope_plan(&request(vec![title]));
+        let planned = build_root_scope_plan(&request(vec![title])).expect("plan encodes");
         assert!(
             planned
                 .warnings
@@ -3585,7 +3730,7 @@ mod fold_tests {
 /// The one thing the two branches of **Change root** do not share: their last
 /// step. Everything above is one planner; these are the facts that select
 /// between "repoint this root" and "retire this root".
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod variant_tests {
     use super::plan_test_support::*;
     use super::*;
@@ -3613,7 +3758,8 @@ mod variant_tests {
                 is_library_default: true,
                 role: Some("primary".to_string()),
             },
-        }));
+        }))
+        .expect("plan encodes");
 
         assert_eq!(
             planned.plan.header.operation_type,
@@ -3658,7 +3804,8 @@ mod variant_tests {
                 source_was_default: true,
                 destination_was_default: false,
             },
-        }));
+        }))
+        .expect("plan encodes");
 
         assert_eq!(
             planned.plan.header.operation_type,
@@ -3714,6 +3861,7 @@ mod variant_tests {
             let mut plan_request = request(variant);
             plan_request.titles[0].blocked_reason = Some("an import is running".to_string());
             build_root_scope_plan(&plan_request)
+                .expect("plan encodes")
                 .retirement
                 .blockers
                 .first()
@@ -3738,7 +3886,7 @@ mod variant_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod classify_lookup_tests {
     use super::*;
 

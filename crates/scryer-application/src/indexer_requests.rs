@@ -28,6 +28,48 @@ use crate::types::{
     CapturedIndexerHttpResponse, IndexerErrorClassification, IndexerErrorOperation,
 };
 
+crate::reason_codes! {
+    /// Every reason a refusal by an indexer's daily limit, counted over the UTC
+    /// calendar day beside the monthly one, can name.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum IndexerDailyQuotaReason {
+        /// The configured local daily request limit has been reached.
+        RequestLimitReached => "INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED",
+        /// The configured local daily grab limit has been reached.
+        GrabLimitReached => "INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED",
+        /// Durable daily usage could not be checked or recorded for an indexer that
+        /// has only daily limits.
+        AccountingUnavailable => "INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE",
+        /// A configured daily request or grab limit is outside the supported range.
+        ConfigurationInvalid => "INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID",
+    }
+}
+
+crate::reason_codes! {
+    /// Every reason a refusal by an indexer's monthly limit can name.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum IndexerMonthlyQuotaReason {
+        /// The configured local monthly request limit has been reached.
+        RequestLimitReached => "INDEXER_MONTHLY_QUOTA_REQUEST_LIMIT_REACHED",
+        /// The configured local monthly grab limit has been reached.
+        GrabLimitReached => "INDEXER_MONTHLY_QUOTA_GRAB_LIMIT_REACHED",
+        /// Durable monthly usage could not be checked or recorded.
+        AccountingUnavailable => "INDEXER_MONTHLY_QUOTA_ACCOUNTING_UNAVAILABLE",
+        /// A configured monthly request or grab limit is outside the supported range.
+        ConfigurationInvalid => "INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID",
+    }
+}
+
+crate::reason_union! {
+    /// The code of a refusal by an indexer's own usage limit, monthly or daily.
+    pub enum IndexerUsageLimitReason {
+        Monthly(IndexerMonthlyQuotaReason),
+        Daily(IndexerDailyQuotaReason),
+    }
+}
+
 /// Metric name for the per-request breakdown. Deliberately distinct from
 /// `scryer_indexer_queries_total`, which counts *strategies* rather than HTTP
 /// requests and stays as it is.
@@ -414,7 +456,7 @@ impl Drop for IndexerRequestTally {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
     use crate::AppResult;
@@ -433,7 +475,7 @@ mod tests {
         fn admit(&self) -> AppResult<()> {
             if self.monthly_limit_reached {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::indexer_monthly_quota::REQUEST_LIMIT_REACHED,
+                    IndexerMonthlyQuotaReason::RequestLimitReached,
                     "monthly request limit reached",
                 ));
             }
@@ -492,7 +534,7 @@ mod tests {
         CapturedIndexerHttpResponse {
             status,
             headers: Vec::new(),
-            body: body.as_bytes().to_vec(),
+            body: body.as_bytes().to_vec().into(),
         }
     }
 
@@ -529,8 +571,10 @@ mod tests {
         );
         let refusal = tally.take_dispatch_error().expect("refusal is retained");
         assert_eq!(
-            refusal.validation_reason(),
-            Some(crate::error_reasons::indexer_monthly_quota::REQUEST_LIMIT_REACHED)
+            refusal
+                .validation_reason()
+                .and_then(IndexerMonthlyQuotaReason::parse),
+            Some(IndexerMonthlyQuotaReason::RequestLimitReached)
         );
         // A probe that is not against the indexer takes no monthly slot.
         assert!(tally.try_admit_probe_async(None).await);
@@ -587,8 +631,10 @@ mod tests {
         assert_eq!(tally.pending_len(), 0);
         let refusal = tally.take_dispatch_error().expect("refusal is retained");
         assert_eq!(
-            refusal.validation_reason(),
-            Some(crate::error_reasons::indexer_monthly_quota::REQUEST_LIMIT_REACHED)
+            refusal
+                .validation_reason()
+                .and_then(IndexerMonthlyQuotaReason::parse),
+            Some(IndexerMonthlyQuotaReason::RequestLimitReached)
         );
     }
 

@@ -4,7 +4,7 @@
 //! The priority chain in [`platform_keystores`] returns backends in descending
 //! priority order; callers iterate and use the first one that returns a key.
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
@@ -51,7 +51,7 @@ pub fn disable_platform_keystore_for_tests() {
 /// Returns platform-native keystores in priority order.
 ///
 /// `data_dir` is the application data directory (resolved by the binary crate).
-/// Linux uses it for the `KeyFile` backend; Windows uses the dedicated desktop
+/// Linux and Android use it for the `KeyFile` backend; Windows uses the dedicated desktop
 /// profile path to select its isolated Credential Manager namespace.
 #[allow(clippy::vec_init_then_push)] // conditional cfg pushes can't use vec![]
 pub fn platform_keystores(data_dir: Option<PathBuf>) -> Vec<Box<dyn KeyStore>> {
@@ -59,7 +59,7 @@ pub fn platform_keystores(data_dir: Option<PathBuf>) -> Vec<Box<dyn KeyStore>> {
         return Vec::new();
     }
 
-    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+    #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "android")))]
     let _ = &data_dir;
 
     let mut stores: Vec<Box<dyn KeyStore>> = Vec::new();
@@ -72,7 +72,7 @@ pub fn platform_keystores(data_dir: Option<PathBuf>) -> Vec<Box<dyn KeyStore>> {
         data_dir.as_deref(),
     )));
 
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     {
         stores.push(Box::new(linux::DockerSecret));
         if let Some(dir) = data_dir {

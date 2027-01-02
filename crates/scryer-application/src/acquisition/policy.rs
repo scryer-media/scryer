@@ -152,7 +152,7 @@ fn air_date_is_date_only(air_date: Option<&str>) -> bool {
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests {
     use super::*;
 
@@ -219,11 +219,11 @@ mod tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 #[path = "acquisition_policy_tests.rs"]
 mod acquisition_policy_tests;
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod unaired_tests {
     use super::*;
     use chrono::Duration;

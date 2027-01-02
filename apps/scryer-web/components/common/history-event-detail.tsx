@@ -1,9 +1,19 @@
+import { grabDecisionText } from "@/lib/utils/release-decision-code";
 import { importSkipReasonLabelKey } from "@/lib/utils/import-skip-reason";
+import { importSourceFaultLabelKey } from "@/lib/utils/import-source-fault";
 import type { TitleHistoryEvent } from "@/lib/types";
 import { ScoreStat, ScoreValue } from "@/components/common/score-log";
 import { toScoreLogEntries } from "@/lib/utils/score-log";
 import { useTranslate } from "@/lib/context/translate-context";
-import { LazyCodeEditor } from "@/components/common/lazy-code-editor";
+import {
+  historyComparisonLabel,
+  type HistoryEpisodeDisplay,
+} from "@/lib/utils/history-episodes";
+import {
+  historyEventEnvelopeData,
+  historyEventFacts,
+  type HistoryEventFact,
+} from "@/lib/utils/history-event-facts";
 import { formatSanitizedHistoryValue } from "@/lib/utils/history-redaction";
 import { cn } from "@/lib/utils";
 import { titleMoveHistoryDetails } from "@/lib/utils/history-moves";
@@ -72,26 +82,6 @@ function formatValue(value: unknown, key?: string): string {
   return formatSanitizedHistoryValue(value, key);
 }
 
-function formatJsonCode(value: unknown, key?: string): string {
-  let parsed = value;
-  if (typeof value === "string") {
-    try {
-      parsed = JSON.parse(value);
-    } catch {
-      return formatValue(value, key);
-    }
-  }
-
-  const sanitized = formatSanitizedHistoryValue(parsed, key);
-  try {
-    return JSON.stringify(JSON.parse(sanitized), null, 2);
-  } catch {
-    return sanitized;
-  }
-}
-
-const ignoreReadOnlyCodeChange = (_value: string) => undefined;
-
 function parseDataJson(raw: unknown): Record<string, unknown> | null {
   if (!raw) return null;
   try {
@@ -114,6 +104,8 @@ type HistoryEventDetailEntry = {
   value: string;
   /** Stable code beside the reason; the reason text is the fallback. */
   code?: string | null;
+  /** The reason's label, when the client knows its cause. */
+  labelKey?: string | null;
 };
 
 const DOWNLOAD_REASON_KEYS: Readonly<Record<string, string>> = {
@@ -122,22 +114,31 @@ const DOWNLOAD_REASON_KEYS: Readonly<Record<string, string>> = {
 
 const REASON_CODE_KEYS: Readonly<Record<string, string>> = {
   MEDIA_IMPORT_MATCHES_BAD_FILE: "error.reason.MEDIA_IMPORT_MATCHES_BAD_FILE",
+  DOWNLOAD_FAILURE_STALLED: "error.reason.DOWNLOAD_FAILURE_STALLED",
 };
 
 export function buildHistoryEventDetail(event: TitleHistoryEvent): {
   structuredDetails: HistoryEventDetailEntry[];
+  facts: HistoryEventFact[];
   rawDetails: Array<[string, unknown]>;
   hasDetail: boolean;
 } {
   const data = parseDataJson(event.dataJson);
   const moveDetails = titleMoveHistoryDetails(event);
   if (moveDetails) {
-    return { structuredDetails: moveDetails, rawDetails: [], hasDetail: true };
+    return {
+      structuredDetails: moveDetails,
+      facts: [],
+      rawDetails: [],
+      hasDetail: true,
+    };
   }
-  const structuredDetails = [
+  const entries: Array<HistoryEventDetailEntry | null> = [
     event.importId ? { key: "import_id", value: event.importId } : null,
     event.downloadId ? { key: "download_id", value: event.downloadId } : null,
-    event.clientId ? { key: "client_id", value: event.clientId } : null,
+    event.clientId && !event.clientName
+      ? { key: "client_id", value: event.clientId }
+      : null,
     event.clientName ? { key: "client_name", value: event.clientName } : null,
     event.sourceSystem
       ? { key: "source_system", value: event.sourceSystem }
@@ -151,41 +152,67 @@ export function buildHistoryEventDetail(event: TitleHistoryEvent): {
     event.skipReason ? { key: "skip_reason", value: event.skipReason } : null,
     event.sourcePath ? { key: "source_path", value: event.sourcePath } : null,
     event.destPath ? { key: "dest_path", value: event.destPath } : null,
-    event.failureReason
+    event.failureReason || event.importSourceFault
       ? {
           key: "reason",
-          value: event.failureReason,
+          value: event.failureReason ?? event.importSourceFault ?? "",
           code: event.failureReasonCode,
+          labelKey: importSourceFaultLabelKey(event.importSourceFault),
         }
       : null,
     event.blocklistReason
       ? { key: "blocklist_reason", value: event.blocklistReason }
       : null,
-  ].filter((entry): entry is HistoryEventDetailEntry => entry !== null);
-  const rawDetails = Object.entries(data ?? {}).filter(
-    ([key]) => !structuredDataKeys.has(key),
+  ];
+  const structuredDetails = entries.filter(
+    (entry): entry is HistoryEventDetailEntry => entry !== null,
   );
+  const facts = historyEventFacts(
+    event.dataJson,
+    new Set(
+      [
+        event.sourcePath,
+        event.destPath,
+        ...(event.filePlacements ?? []).map((placement) => placement.path),
+      ].filter((path) => path != null),
+    ),
+  );
+  // An event recorded with its type is told by its fields and facts; the row
+  // already names the title and what happened.
+  const rawDetails =
+    historyEventEnvelopeData(event.dataJson) !== null
+      ? []
+      : Object.entries(data ?? {}).filter(
+          ([key]) => key !== "title" && !structuredDataKeys.has(key),
+        );
   const hasDetail =
     Boolean(event.scoring) ||
     (event.filePlacements?.length ?? 0) > 0 ||
     structuredDetails.length > 0 ||
+    facts.length > 0 ||
     rawDetails.length > 0;
 
   return {
     structuredDetails,
+    facts,
     rawDetails,
     hasDetail,
   };
 }
 
+const NO_EPISODES: ReadonlyMap<string, HistoryEpisodeDisplay> = new Map();
+
 export function HistoryEventDetailContent({
   event,
+  episodesById = NO_EPISODES,
 }: {
   event: TitleHistoryEvent;
+  /** The event's episodes, once looked up. */
+  episodesById?: ReadonlyMap<string, HistoryEpisodeDisplay>;
 }) {
   const t = useTranslate();
   const scoring = event.scoring;
-  const { structuredDetails, rawDetails, hasDetail } =
+  const { structuredDetails, facts, rawDetails, hasDetail } =
     buildHistoryEventDetail(event);
 
   if (!hasDetail) {
@@ -225,13 +252,7 @@ export function HistoryEventDetailContent({
             <span className="text-muted-foreground">
               {t("scoring.decision")}
             </span>{" "}
-            {scoring.decisionCode === "initial"
-              ? t("history.initial")
-              : scoring.decisionCode === "upgrade"
-                ? t("history.upgrade")
-                : scoring.decisionCode === "manual_override"
-                  ? t("scoring.manualOverride")
-                  : scoring.decisionCode}
+            {grabDecisionText(scoring.decisionCode, t)}
           </div>
           <DecidedByBadge
             id={selectorId("history-event-decided-by", event.id)}
@@ -245,7 +266,11 @@ export function HistoryEventDetailContent({
                   className="flex flex-wrap items-baseline gap-x-1.5"
                 >
                   <span className="text-muted-foreground">
-                    {comparison.episodeIds.join(", ") || comparison.fileId}
+                    {historyComparisonLabel(
+                      comparison.episodeIds,
+                      episodesById,
+                      t,
+                    )}
                   </span>
                   <ScoreValue score={comparison.previousScore} /> →{" "}
                   <ScoreValue score={scoring.candidateScore} />
@@ -309,7 +334,7 @@ export function HistoryEventDetailContent({
           </ul>
         </div>
       ) : null}
-      {structuredDetails.map(({ key, value, code }) => (
+      {structuredDetails.map(({ key, value, code, labelKey }) => (
         <div
           key={key}
           className="grid min-w-0 grid-cols-1 gap-x-3 gap-y-1 text-xs @min-[28rem]/history-detail:grid-cols-[max-content_minmax(0,1fr)]"
@@ -321,47 +346,43 @@ export function HistoryEventDetailContent({
               key.endsWith("_path") && "font-[family-name:var(--font-code)]",
             )}
           >
-            {key === "reason" && code && REASON_CODE_KEYS[code]
-              ? t(REASON_CODE_KEYS[code])
-              : key === "reason" && DOWNLOAD_REASON_KEYS[value]
-                ? t(DOWNLOAD_REASON_KEYS[value])
-                : key === "skip_reason" &&
-                    importSkipReasonLabelKey(String(value))
-                  ? t(importSkipReasonLabelKey(String(value))!)
-                  : formatValue(value, key)}
+            {labelKey
+              ? t(labelKey)
+              : key === "reason" && code && REASON_CODE_KEYS[code]
+                ? t(REASON_CODE_KEYS[code])
+                : key === "reason" && DOWNLOAD_REASON_KEYS[value]
+                  ? t(DOWNLOAD_REASON_KEYS[value])
+                  : key === "skip_reason" &&
+                      importSkipReasonLabelKey(String(value))
+                    ? t(importSkipReasonLabelKey(String(value))!)
+                    : formatValue(value, key)}
           </span>
         </div>
       ))}
-      {rawDetails.map(([key, value]) =>
-        key === "data" ? (
-          <div
-            key={key}
-            className="min-w-0 max-w-full space-y-1.5 overflow-hidden text-xs"
-          >
-            <div className="text-muted-foreground">{formatKey(key)}</div>
-            <LazyCodeEditor
-              id={`history-event-data-${event.id}`}
-              value={formatJsonCode(value, key)}
-              onChange={ignoreReadOnlyCodeChange}
-              readOnly
-              language="javascript"
-              height="240px"
-            />
-          </div>
-        ) : (
-          <div
-            key={key}
-            className="grid min-w-0 grid-cols-1 gap-x-3 gap-y-1 text-xs @min-[28rem]/history-detail:grid-cols-[max-content_minmax(0,1fr)]"
-          >
-            <span className="text-muted-foreground">{formatKey(key)}</span>
-            <span className="min-w-0 text-foreground">
-              {key === "skip_reason" && importSkipReasonLabelKey(String(value))
-                ? t(importSkipReasonLabelKey(String(value))!)
-                : formatValue(value, key)}
-            </span>
-          </div>
-        ),
-      )}
+      {facts.map(({ labelKey, value, valueKey }) => (
+        <div
+          key={labelKey}
+          className="grid min-w-0 grid-cols-1 gap-x-3 gap-y-1 text-xs @min-[28rem]/history-detail:grid-cols-[max-content_minmax(0,1fr)]"
+        >
+          <span className="text-muted-foreground">{t(labelKey)}</span>
+          <span className="min-w-0 whitespace-pre-line text-foreground">
+            {valueKey ? t(valueKey) : formatValue(value)}
+          </span>
+        </div>
+      ))}
+      {rawDetails.map(([key, value]) => (
+        <div
+          key={key}
+          className="grid min-w-0 grid-cols-1 gap-x-3 gap-y-1 text-xs @min-[28rem]/history-detail:grid-cols-[max-content_minmax(0,1fr)]"
+        >
+          <span className="text-muted-foreground">{formatKey(key)}</span>
+          <span className="min-w-0 text-foreground">
+            {key === "skip_reason" && importSkipReasonLabelKey(String(value))
+              ? t(importSkipReasonLabelKey(String(value))!)
+              : formatValue(value, key)}
+          </span>
+        </div>
+      ))}
     </div>
   );
 }

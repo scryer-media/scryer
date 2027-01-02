@@ -177,6 +177,7 @@ async fn run_import(
                     skip_reason: completed_import_error_skip_reason(&error),
                     error_message: Some(error.to_string()),
                     reason_code: error.reason().map(str::to_string),
+                    source_fault: error.import_source_fault(),
                     needs_reconciliation: false,
                     disc_copy_end: None,
                     source_cleanup_failed: true,
@@ -193,7 +194,7 @@ async fn run_import(
                 app.update_import_status_and_notify(
                     import_id,
                     completed_import_status_for_result(&failed, ImportStatus::Failed),
-                    serde_json::to_string(&failed).ok(),
+                    scryer_codec::json::to_string(&failed).ok(),
                 )
                 .await?;
                 result = Ok(failed);
@@ -259,7 +260,7 @@ async fn run_import(
                 .update_import_status_and_notify(
                     import_id,
                     ImportStatus::Completed,
-                    serde_json::to_string(result).ok(),
+                    scryer_codec::json::to_string(result).ok(),
                 )
                 .await
                 .is_err()
@@ -338,7 +339,7 @@ async fn carry_out_import_rejection(
 
     tracing::info!(
         title_id = %title.id,
-        code = rejection.recycle_reason,
+        code = rejection.recycle_reason.code(),
         ?disposition,
         "{}",
         rejection.message
@@ -386,7 +387,7 @@ async fn carry_out_import_rejection(
         source_video,
         "movie",
         artifact_result,
-        Some(rejection.recycle_reason),
+        Some(rejection.recycle_reason.code()),
         None,
         episode_artifacts,
     )
@@ -422,8 +423,9 @@ async fn carry_out_import_rejection(
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     };
-    let result_json = serde_json::to_string(&result).ok();
+    let result_json = scryer_codec::json::to_string(&result).ok();
     app.update_import_status_and_notify(import_id, ImportStatus::Skipped, result_json)
         .await?;
     Ok(result)
@@ -614,7 +616,7 @@ async fn relocate_titleless_archive_workspace_for_title(
             {
                 return Ok(TitlelessArchiveRelocation::ReextractUnderMatchedTitle);
             }
-            Err(AppError::validation_refused(crate::error_reasons::import::ARCHIVE_MATCHED_TITLE_BUT_EXTRACTED_WORKSPACE_COULD_NOT_MOVED_WITHOUT_COPYING, format!(
+            Err(AppError::validation_refused(crate::ImportReason::ArchiveMatchedTitleButExtractedWorkspaceCouldNotMovedWithoutCopying, format!(
                 "archive matched title '{}' but extracted workspace {} could not be moved to {} without copying: {}",
                 title_name,
                 extracted_dir.display(),
@@ -673,23 +675,28 @@ fn archive_probe_facet_from_completed(completed: &CompletedDownload) -> Option<M
 
 fn media_facet_from_archive_hint(value: &str) -> Option<MediaFacet> {
     match value.trim().to_ascii_lowercase().as_str() {
-        "movie" | "movies" => Some(MediaFacet::Movie),
-        "series" | "show" | "shows" | "tv" => Some(MediaFacet::Series),
-        "anime" => Some(MediaFacet::Anime),
-        _ => None,
+        "movies" => Some(MediaFacet::Movie),
+        "show" | "shows" | "tv" => Some(MediaFacet::Series),
+        id => MediaFacet::parse(id),
     }
 }
 
 /// The sample rule the automatic import scan applies to a facet's download,
-/// which archive planning must share: series and anime drop sample-named and
-/// sample-sized videos, while the movie scan has no size heuristic, so only a
-/// sample-named video leaves a movie download still needing its archives.
+/// which archive planning must share. For every facet only a sample-named
+/// video leaves a download still needing its archives. The series and anime
+/// rule also logs a small video but keeps it: the post-download gate judges
+/// it by its runtime and bitrate.
 fn automatic_scan_sample_rule(facet: &MediaFacet) -> fn(&Path) -> bool {
-    if matches!(facet, MediaFacet::Series | MediaFacet::Anime) {
-        is_sample_file
-    } else {
-        is_sample_named_file
+    match crate::facet_definition(facet).sample_rule {
+        crate::SampleRule::NameOrSize => is_sample_file,
+        crate::SampleRule::Name => is_sample_named_file,
     }
+}
+
+/// Whether listing the videos of a facet's download already leaves out its
+/// samples. A movie's stay in the list, for the caller to judge.
+fn listing_leaves_out_samples(facet: &MediaFacet) -> bool {
+    crate::facet_definition(facet).sample_rule == crate::SampleRule::NameOrSize
 }
 
 /// The sample rule for a download whose title is not known yet: the facet
@@ -887,12 +894,12 @@ async fn try_match_titleless_archive_from_inner_video(
 
     let mut workspace_reference = crate::archive_extractor::ArchiveWorkspaceReference::default();
     workspace_reference.track(Some(&extracted_dir));
-    let is_series = matches!(facet, MediaFacet::Series | MediaFacet::Anime);
+    let filter_samples = listing_leaves_out_samples(&facet);
     let video_files = match (|| {
-        let mut files = discover_video_files(&extracted_dir, is_series)?;
+        let mut files = discover_video_files(&extracted_dir, filter_samples)?;
         let replaced = crate::archive_extractor::replaced_archive_sources(&extracted_dir)?;
         files.extend(
-            discover_video_files(dest_dir, is_series)?
+            discover_video_files(dest_dir, filter_samples)?
                 .into_iter()
                 .filter(|file| {
                     Disk::process()
@@ -916,9 +923,10 @@ async fn try_match_titleless_archive_from_inner_video(
     // The titleless-archive probe predates filename recovery and is untouched
     // by it: SAB and NZBGet unpack before Scryer sees the download, so the
     // gated clients never reach this path.
+    let title_matcher = app.new_title_matcher();
     for candidate in title_evidence_candidates_from_video_files(&video_files) {
         if let Some(title) = resolve_title_from_release_candidate_via_port(
-            &app.services.catalog.titles,
+            &title_matcher,
             &candidate,
             Some(facet.as_str()),
         )
@@ -987,7 +995,7 @@ async fn try_match_titleless_archive_from_inner_video(
                             .await?
                         })
                         .ok_or_else(|| {
-                            AppError::validation_refused(crate::error_reasons::import::ARCHIVE_REEXTRACTION_FAILED, format!(
+                            AppError::validation_refused(crate::ImportReason::ArchiveReextractionFailed, format!(
                                 "archive matched title '{}' but could not be re-extracted under the matched title destination",
                                 title.name
                             ))
@@ -1026,7 +1034,7 @@ fn upgrade_preparation_failed(error: AppError) -> AppError {
         return error;
     }
     AppError::validation_refused(
-        crate::error_reasons::import::UPGRADE_PREPARATION_FAILED,
+        crate::ImportReason::UpgradePreparationFailed,
         format!("the existing file was kept because preparing its replacement failed: {error}"),
     )
 }
@@ -1062,7 +1070,7 @@ async fn resolve_completed_import_target(
         if let Some(submission_title_id) = release_evidence.title_id()
             && submission_title_id != manual_title_id
         {
-            return Err(AppError::validation_refused(crate::error_reasons::import::MANUAL_TITLE_OUTSIDE_DURABLE_SCRYER_SUBMISSION_TITLE, format!(
+            return Err(AppError::validation_refused(crate::ImportReason::ManualTitleOutsideDurableScryerSubmissionTitle, format!(
                 "manual title {manual_title_id:?} is outside the durable Scryer submission title {submission_title_id:?}"
             )));
         }
@@ -1076,6 +1084,7 @@ async fn resolve_completed_import_target(
         title = app.services.catalog.titles.get_by_id(title_id).await?;
     }
 
+    let title_matcher = app.new_title_matcher();
     if title.is_none() {
         // Without a client-reported release name the largest non-sample video
         // (never an arbitrary first file) is the release claim.
@@ -1091,7 +1100,7 @@ async fn resolve_completed_import_target(
             let parsed_release_title =
                 normalize_release_title_signal(parse_release_metadata(&release_title));
             title = resolve_title_from_release_candidate_via_port(
-                &app.services.catalog.titles,
+                &title_matcher,
                 &parsed_release_title,
                 release_evidence.facet(),
             )
@@ -1156,7 +1165,7 @@ async fn resolve_completed_import_target(
             if enriched.iter().any(|file| file.logical_name.is_some()) {
                 for candidate in title_evidence_candidates_from_video_files(&enriched) {
                     if let Some(matched) = resolve_title_from_release_candidate_via_port(
-                        &app.services.catalog.titles,
+                        &title_matcher,
                         &candidate,
                         release_evidence.facet(),
                     )
@@ -1195,7 +1204,7 @@ async fn resolve_completed_import_target(
                 release_refused: false,
                 ..base_completed_import_result(import_id, completed, release_evidence, started_at)
             };
-            let result_json = serde_json::to_string(&result).ok();
+            let result_json = scryer_codec::json::to_string(&result).ok();
             app.update_import_status_and_notify(import_id, ImportStatus::Skipped, result_json)
                 .await?;
 
@@ -1206,10 +1215,7 @@ async fn resolve_completed_import_target(
     authorize_resolved_import_title(app, resolved_title_authorization, &title).await?;
 
     // Validate supported facets
-    if !matches!(
-        title.facet,
-        MediaFacet::Movie | MediaFacet::Series | MediaFacet::Anime
-    ) {
+    if crate::facet_definition(&title.facet).media_class != crate::MediaClass::Video {
         let result = ImportResult {
             decision: ImportDecision::Skipped,
             skip_reason: Some(ImportSkipReason::PolicyMismatch),
@@ -1222,17 +1228,18 @@ async fn resolve_completed_import_target(
             release_refused: false,
             ..base_completed_import_result(import_id, completed, release_evidence, started_at)
         };
-        let result_json = serde_json::to_string(&result).ok();
+        let result_json = scryer_codec::json::to_string(&result).ok();
         app.update_import_status_and_notify(import_id, ImportStatus::Skipped, result_json)
             .await?;
         return Ok(CompletedImportTargetResolution::Finished(Box::new(result)));
     }
 
     // 3. FIND VIDEO FILES (extract archives first if needed)
-    let is_series = matches!(title.facet, MediaFacet::Series | MediaFacet::Anime);
+    let is_series = crate::facet_definition(&title.facet).has_episodes;
+    let filter_samples = listing_leaves_out_samples(&title.facet);
     if extracted_dir.is_none() {
         let loose_video_available =
-            find_video_files(dest_dir, is_series).is_ok_and(|files| !files.is_empty());
+            find_video_files(dest_dir, filter_samples).is_ok_and(|files| !files.is_empty());
         let archive_provider = app
             .services
             .integrations
@@ -1375,11 +1382,11 @@ async fn resolve_completed_import_target(
     }
     let effective_dir = extracted_dir.as_deref().unwrap_or(dest_dir);
     let video_files = match (|| {
-        let mut files = discover_video_files(effective_dir, is_series)?;
+        let mut files = discover_video_files(effective_dir, filter_samples)?;
         if extracted_dir.is_some() {
             let replaced = crate::archive_extractor::replaced_archive_sources(effective_dir)?;
             files.extend(
-                discover_video_files(dest_dir, is_series)?
+                discover_video_files(dest_dir, filter_samples)?
                     .into_iter()
                     .filter(|file| {
                         Disk::process()
@@ -1442,7 +1449,7 @@ async fn resolve_completed_import_target(
             release_refused: false,
             ..base_completed_import_result(import_id, completed, release_evidence, started_at)
         };
-        let result_json = serde_json::to_string(&result).ok();
+        let result_json = scryer_codec::json::to_string(&result).ok();
         let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
         app.update_import_status_and_notify(import_id, status, result_json)
             .await?;
@@ -1525,6 +1532,22 @@ async fn dispatch_completed_import_target(
     {
         return Ok(held);
     }
+    let sources_stay = match judge_download_sources(app, target).await? {
+        reported_sources::ReportedSources::Download => false,
+        reported_sources::ReportedSources::KeepInPlace => true,
+        reported_sources::ReportedSources::Hold(code) => {
+            return hold_import_for_reported_source(
+                app,
+                &target.title,
+                import_id,
+                completed,
+                release_evidence,
+                started_at,
+                code,
+            )
+            .await;
+        }
+    };
     // Branch on facet: movies import the single largest file, series import all episode files.
     //
     // The automatic lane's operator-intent signal is the submission purpose; the
@@ -1536,7 +1559,7 @@ async fn dispatch_completed_import_target(
         crate::post_download_gate::RuntimeSampleValidationMode::EnforceAutomatic
     };
     // Every file of this import is gated on one observation of the client.
-    let result = crate::seeding_gate::with_import_seeding_observations(async {
+    let import = crate::seeding_gate::with_import_seeding_observations(async {
         if let Some(ref series_movie_link_id) = target.series_movie_link_id {
             Box::pin(import_series_movie_download(
                 app,
@@ -1583,8 +1606,12 @@ async fn dispatch_completed_import_target(
             ))
             .await
         }
-    })
-    .await;
+    });
+    let result = if sources_stay {
+        crate::seeding_gate::with_import_sources_kept(import).await
+    } else {
+        import.await
+    };
     if (target.series_movie_link_id.is_some() || !target.is_series)
         && let Ok(result) = &result
         && result.decision == ImportDecision::Imported
@@ -1628,16 +1655,16 @@ async fn hold_import_for_profile_slot_not_on_title(
     {
         return Ok(None);
     }
-    let code = crate::error_reasons::import::QUALITY_PROFILE_NOT_ON_TITLE;
+    let code = crate::ImportReason::QualityProfileNotOnTitle;
     tracing::info!(
         title_id = %title.id,
         profile_slot = %profile_slot,
-        code,
+        code = code.code(),
         "holding import for manual resolution: the title no longer has the quality profile it was grabbed for"
     );
     let result = ImportResult {
         decision: ImportDecision::Skipped,
-        skip_reason: Some(crate::post_download_gate::review_hold_skip_reason_for_code(
+        skip_reason: Some(crate::post_download_gate::review_hold_skip_reason_for(
             code,
         )),
         title_id: Some(title.id.clone()),
@@ -1649,9 +1676,66 @@ async fn hold_import_for_profile_slot_not_on_title(
         ..base_completed_import_result(import_id, completed, release_evidence, started_at)
     };
     let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
-    app.update_import_status_and_notify(import_id, status, serde_json::to_string(&result).ok())
+    app.update_import_status_and_notify(import_id, status, scryer_codec::json::to_string(&result).ok())
         .await?;
     Ok(Some(result))
+}
+
+/// Judges the files the download client reported. Files Scryer made for this
+/// import, and those it extracted, are its own and are not judged.
+async fn judge_download_sources(
+    app: &AppUseCase,
+    target: &CompletedImportTarget,
+) -> AppResult<reported_sources::ReportedSources> {
+    let sources = target
+        .video_files
+        .iter()
+        .filter(|video| !video.working_file)
+        .map(ImportVideoFile::path)
+        .filter(|path| {
+            target
+                .extracted_dir
+                .as_deref()
+                .is_none_or(|extracted| !path.starts_with(extracted))
+        })
+        .map(Path::to_path_buf)
+        .collect();
+    reported_sources::judge_reported_sources(app, &target.title.id, sources).await
+}
+
+/// Holds a download whose reported files are ones the library or the recycle
+/// bin already has. Nothing is placed, and every file stays where it is.
+async fn hold_import_for_reported_source(
+    app: &AppUseCase,
+    title: &scryer_domain::Title,
+    import_id: &str,
+    completed: &CompletedDownload,
+    release_evidence: &ReleaseEvidence,
+    started_at: DateTime<Utc>,
+    code: crate::ImportReason,
+) -> AppResult<ImportResult> {
+    tracing::info!(
+        title_id = %title.id,
+        code = code.code(),
+        "holding import for manual resolution: the download client reported a file that is not the download's own"
+    );
+    let result = ImportResult {
+        decision: ImportDecision::Skipped,
+        skip_reason: Some(crate::post_download_gate::review_hold_skip_reason_for(
+            code,
+        )),
+        title_id: Some(title.id.clone()),
+        error_message: Some(
+            "The download client reported a file the library or the recycle bin already has, so nothing was imported and the file was left where it is."
+                .to_string(),
+        ),
+        reason_code: Some(code.to_string()),
+        ..base_completed_import_result(import_id, completed, release_evidence, started_at)
+    };
+    let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
+    app.update_import_status_and_notify(import_id, status, scryer_codec::json::to_string(&result).ok())
+        .await?;
+    Ok(result)
 }
 
 /// Did an operator choose this file, rather than the acquisition loop?
@@ -1725,17 +1809,19 @@ async fn hold_replacement_for_manual_resolution(
     source_video: &Path,
     source_size: i64,
     quality: Option<String>,
-    code: &'static str,
+    code: impl Into<crate::post_download_gate::ImportRejectionReason>,
     message: String,
     declared_extent: Option<scryer_media_types::DeclaredExtent>,
+    source_fault: Option<scryer_domain::ImportSourceFault>,
     started_at: DateTime<Utc>,
     // The narrower reason behind `code`, when the hold has one.
     detail: Option<&str>,
 ) -> AppResult<ImportResult> {
+    let code = code.into();
     tracing::info!(
         title_id = %title.id,
         file = %source_video.display(),
-        code,
+        code = code.code(),
         detail,
         "holding movie import for manual resolution"
     );
@@ -1747,7 +1833,7 @@ async fn hold_replacement_for_manual_resolution(
         source_video,
         "movie",
         "rejected",
-        Some(code),
+        Some(code.code()),
         None,
         &[],
     )
@@ -1755,7 +1841,7 @@ async fn hold_replacement_for_manual_resolution(
     let result = ImportResult {
         import_id: import_id.to_string(),
         decision: ImportDecision::Skipped,
-        skip_reason: Some(crate::post_download_gate::review_hold_skip_reason_for_code(
+        skip_reason: Some(crate::post_download_gate::review_hold_skip_reason_for(
             code,
         )),
         title_id: Some(title.id.clone()),
@@ -1778,14 +1864,19 @@ async fn hold_replacement_for_manual_resolution(
         // A truncated file's hold names its code, so the queue shows the
         // hold with its facts rather than only the sentence.
         reason_code: detail
-            .or((code == crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED).then_some(code))
+            .or((code
+                == crate::post_download_gate::ImportRejectionReason::Media(
+                    crate::MediaReason::ProbeContainerTruncated,
+                ))
+            .then_some(code.code()))
             .map(str::to_owned),
         needs_reconciliation: false,
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent,
+        source_fault,
     };
-    let result_json = serde_json::to_string(&result).ok();
+    let result_json = scryer_codec::json::to_string(&result).ok();
     let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
     app.update_import_status_and_notify(import_id, status, result_json)
         .await?;
@@ -1797,22 +1888,25 @@ async fn hold_replacement_for_manual_resolution(
 /// failed is a retryable error, never a zero that would skip the
 /// identical-incumbent guard.
 async fn import_source_size(source_video: &Path) -> AppResult<i64> {
-    match Disk::process().follow(source_video).await {
-        PathReading::Known { len, .. } => Ok(len.unwrap_or(0) as i64),
-        PathReading::Missing { .. } => Ok(0),
-        reading => {
-            let cause = reading
-                .unknown_reason()
-                .unwrap_or(reason::DISK_PATH_UNREACHABLE);
-            Err(AppError::temporary_unavailable_reason(
-                cause,
-                format!(
-                    "failed to read the size of import source {}: {cause}",
+    match Disk::process().read_target(source_video).await {
+        Ok(read) => Ok(i64::try_from(read.size).unwrap_or(i64::MAX)),
+        Err(fault) => match fault.cause() {
+            PathFaultCause::Missing => Ok(0),
+            cause => Err(AppError::RepositoryFailedWithFacts {
+                message: format!(
+                    "failed to read the size of import source {}: {fault}",
                     source_video.display()
                 ),
-                None,
-            ))
-        }
+                reason: if cause == PathFaultCause::TimedOut {
+                    reason::DISK_TIMED_OUT
+                } else {
+                    reason::DISK_PATH_UNREACHABLE
+                },
+                facts: vec![crate::import_source_fault_fact(
+                    crate::import_source_fault_of(cause),
+                )],
+            }),
+        },
     }
 }
 
@@ -1907,7 +2001,7 @@ async fn existing_additional_import_media_file(
                 crate::disk::Check::Differs => {}
                 crate::disk::Check::Changed => {
                     return Err(AppError::RepositoryFailed {
-                        reason: crate::error_reasons::import::IO_FAILED,
+                        reason: crate::ImportReason::IoFailed.code(),
                         message: format!(
                             "{} or the earlier additional import {} changed while they were compared",
                             source_video.display(),
@@ -1917,7 +2011,7 @@ async fn existing_additional_import_media_file(
                 }
                 crate::disk::Check::Unread(said) => {
                     return Err(AppError::RepositoryFailed {
-                        reason: crate::error_reasons::import::IO_FAILED,
+                        reason: crate::ImportReason::IoFailed.code(),
                         message: format!(
                             "could not compare {} with the earlier additional import {}: {said}",
                             source_video.display(),
@@ -2003,6 +2097,7 @@ async fn import_additional_movie_download(
                 rejection.recycle_reason,
                 rejection.message,
                 rejection.declared_extent,
+                rejection.source_fault,
                 started_at,
                 rejection.blocking_rule_codes.first().map(String::as_str),
             )
@@ -2091,8 +2186,9 @@ async fn import_additional_movie_download(
             source_video,
             source_size,
             parsed.quality.clone(),
-            crate::error_reasons::import::DESTINATION_OTHER_QUALITY_PROFILE,
+            crate::ImportReason::DestinationOtherQualityProfile,
             destination_other_profile_message(&dest_path),
+            None,
             None,
             started_at,
             None,
@@ -2190,8 +2286,9 @@ async fn import_additional_movie_download(
             disc_copy_end: None,
             source_cleanup_failed: false,
             declared_extent: None,
+            source_fault: None,
         };
-        let result_json = serde_json::to_string(&result).ok();
+        let result_json = scryer_codec::json::to_string(&result).ok();
         let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
         app.update_import_status_and_notify(import_id, status, result_json)
             .await?;
@@ -2319,8 +2416,9 @@ async fn import_additional_movie_download(
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     };
-    let result_json = serde_json::to_string(&result).ok();
+    let result_json = scryer_codec::json::to_string(&result).ok();
     app.update_import_status_and_notify(import_id, ImportStatus::Completed, result_json)
         .await?;
 
@@ -2370,8 +2468,6 @@ fn is_disc_folder_clip(video: &Path) -> bool {
         || named(parent, "HVDVD_TS")
 }
 
-/// Recorded on the held import's artifact.
-const MOVIE_DOWNLOAD_HOLDS_EPISODES_CODE: &str = "movie_download_holds_episodes";
 
 /// Two different episodes is already a series: a feature with a sample or an
 /// extra names no episode at all.
@@ -2496,11 +2592,12 @@ async fn import_movie_download(
             &source_video,
             source_size,
             parsed.quality.clone(),
-            crate::post_download_gate::DISC_REVIEW_REQUIRED_CODE,
+            crate::post_download_gate::ImportGateReason::DiscReviewRequired,
             message.to_string(),
             None,
+            None,
             started_at,
-            detail,
+            detail.map(crate::error_reasons::disc::DiscHoldReason::code),
         )
         .await;
     }
@@ -2547,10 +2644,11 @@ async fn import_movie_download(
             &source_video,
             source_size,
             None,
-            MOVIE_DOWNLOAD_HOLDS_EPISODES_CODE,
+            crate::post_download_gate::ImportGateReason::MovieDownloadHoldsEpisodes,
             format!(
                 "This download holds {episode_files} episode files, not a movie. Automatic import is held; use Manual Import if it is the right content."
             ),
+            None,
             None,
             started_at,
             None,
@@ -2621,6 +2719,7 @@ async fn import_movie_download(
                     rejection.recycle_reason,
                     rejection.message.clone(),
                     rejection.declared_extent,
+                    rejection.source_fault,
                     started_at,
                     rejection.blocking_rule_codes.first().map(String::as_str),
                 )
@@ -2642,6 +2741,7 @@ async fn import_movie_download(
                         rejection.recycle_reason, rejection.message
                     ),
                     rejection.declared_extent,
+                    rejection.source_fault,
                     started_at,
                     rejection.blocking_rule_codes.first().map(String::as_str),
                 )
@@ -2697,8 +2797,9 @@ async fn import_movie_download(
                 disc_copy_end: None,
                 source_cleanup_failed: false,
                 declared_extent: None,
+                source_fault: None,
             };
-            let result_json = serde_json::to_string(&result).ok();
+            let result_json = scryer_codec::json::to_string(&result).ok();
             let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
             app.update_import_status_and_notify(import_id, status, result_json)
                 .await?;
@@ -2708,7 +2809,7 @@ async fn import_movie_download(
     // An operator's import of a truncated file proceeds; its result names it.
     let container_truncation = prepared.accepted.container_truncation;
     let truncation_reason =
-        container_truncation.map(|_| crate::post_download_gate::ContainerTruncation::REASON_CODE);
+        container_truncation.map(|_| crate::MediaReason::ProbeContainerTruncated.code());
     let truncation_extent = container_truncation.and_then(|truncation| truncation.declared_extent);
 
     let ext =
@@ -2744,8 +2845,9 @@ async fn import_movie_download(
             &source_video,
             source_size,
             prepared.parsed.quality.clone(),
-            crate::error_reasons::import::DESTINATION_OTHER_QUALITY_PROFILE,
+            crate::ImportReason::DestinationOtherQualityProfile,
             destination_other_profile_message(&dest_path),
+            None,
             None,
             started_at,
             None,
@@ -2822,8 +2924,9 @@ async fn import_movie_download(
             disc_copy_end: None,
             source_cleanup_failed: false,
             declared_extent: None,
+            source_fault: None,
         };
-        let result_json = serde_json::to_string(&result).ok();
+        let result_json = scryer_codec::json::to_string(&result).ok();
         let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
         app.update_import_status_and_notify(import_id, status, result_json)
             .await?;
@@ -2852,8 +2955,9 @@ async fn import_movie_download(
             &source_video,
             source_size,
             prepared.parsed.quality.clone(),
-            crate::post_download_gate::REPLACE_BLOCKED_RUNTIME_MISMATCH_CODE,
+            crate::post_download_gate::ImportGateReason::ReplaceBlockedRuntimeMismatch,
             message,
+            None,
             None,
             started_at,
             None,
@@ -2894,6 +2998,8 @@ async fn import_movie_download(
             rejection,
             disposition,
             better_library_copy,
+            // A film is one file: the archival cap holds it for the operator.
+            capped_library_copy: _,
             blocklist,
         } => {
             let (rejection, disposition, blocklist) = refusal_against_own_placed_file(
@@ -3010,7 +3116,7 @@ async fn import_movie_download(
                 release_title: &prepared.parsed.raw_title,
                 source_title: source_title.as_deref(),
                 source_video: &source_video,
-                dest_path: &dest_path,
+                dest_path: &PathBuf::from(&existing_file.file_path),
                 source_size,
                 quality: prepared.parsed.quality.clone(),
                 episode_ids: &[],
@@ -3022,7 +3128,7 @@ async fn import_movie_download(
         .await;
     }
     if let Some(directive) = plan.blocklist_after_import.as_ref() {
-        tracing::info!(title_id = %title.id, code = directive.code, "{}", directive.reason);
+        tracing::info!(title_id = %title.id, code = directive.code.code(), "{}", directive.reason);
         crate::post_download_gate::blocklist_release_for_title(
             app,
             title,
@@ -3110,6 +3216,7 @@ async fn import_movie_download(
                     disc_copy_end: None,
                     source_cleanup_failed: false,
                     declared_extent: truncation_extent,
+                    source_fault: None,
                 };
                 tracing::info!(
                     title = %title.name,
@@ -3118,7 +3225,7 @@ async fn import_movie_download(
                     "movie file upgraded"
                 );
                 mark_wanted_completed_in_slot(app, &title.id, None, &profile_slot, true).await;
-                let result_json = serde_json::to_string(&result).ok();
+                let result_json = scryer_codec::json::to_string(&result).ok();
                 app.update_import_status_and_notify(
                     import_id,
                     ImportStatus::Completed,
@@ -3274,7 +3381,9 @@ async fn import_movie_download(
                 dest_path = %dest_path.display(),
                 "failed to insert media_files record (import will still succeed)"
             );
-            if import_mode == scryer_domain::ImportMode::Move {
+            // A placed source went back where it came from, so nothing was
+            // imported.
+            if import_mode == scryer_domain::ImportMode::Move || file_result.placed_the_source() {
                 return Err(AppError::Repository(format!(
                     "move import source cleanup blocked because media file insert failed: {err}"
                 )));
@@ -3397,8 +3506,9 @@ async fn import_movie_download(
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: truncation_extent,
+        source_fault: None,
     };
-    let result_json = serde_json::to_string(&result).ok();
+    let result_json = scryer_codec::json::to_string(&result).ok();
     app.update_import_status_and_notify(import_id, ImportStatus::Completed, result_json)
         .await?;
 
@@ -3472,7 +3582,7 @@ async fn import_series_movie_download(
                 release_refused: false,
                 ..base_completed_import_result(import_id, completed, release_evidence, started_at)
             };
-            let result_json = serde_json::to_string(&result).ok();
+            let result_json = scryer_codec::json::to_string(&result).ok();
             let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
             app.update_import_status_and_notify(import_id, status, result_json)
                 .await?;
@@ -3490,7 +3600,7 @@ async fn import_series_movie_download(
                 release_refused: false,
                 ..base_completed_import_result(import_id, completed, release_evidence, started_at)
             };
-            let result_json = serde_json::to_string(&result).ok();
+            let result_json = scryer_codec::json::to_string(&result).ok();
             let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
             app.update_import_status_and_notify(import_id, status, result_json)
                 .await?;
@@ -3636,11 +3746,12 @@ async fn import_series_movie_download(
             &source_video,
             source_size,
             parsed.quality.clone(),
-            crate::post_download_gate::DISC_REVIEW_REQUIRED_CODE,
+            crate::post_download_gate::ImportGateReason::DiscReviewRequired,
             message.to_string(),
             None,
+            None,
             started_at,
-            detail,
+            detail.map(crate::error_reasons::disc::DiscHoldReason::code),
         )
         .await;
     }
@@ -3686,8 +3797,9 @@ async fn import_series_movie_download(
             &source_video,
             source_size,
             parsed.quality.clone(),
-            crate::error_reasons::import::DESTINATION_OTHER_QUALITY_PROFILE,
+            crate::ImportReason::DestinationOtherQualityProfile,
             destination_other_profile_message(&dest_path),
+            None,
             None,
             started_at,
             None,
@@ -3763,6 +3875,7 @@ async fn import_series_movie_download(
                     rejection.recycle_reason,
                     rejection.message.clone(),
                     rejection.declared_extent,
+                    rejection.source_fault,
                     started_at,
                     rejection.blocking_rule_codes.first().map(String::as_str),
                 )
@@ -3784,6 +3897,7 @@ async fn import_series_movie_download(
                         rejection.recycle_reason, rejection.message
                     ),
                     rejection.declared_extent,
+                    rejection.source_fault,
                     started_at,
                     rejection.blocking_rule_codes.first().map(String::as_str),
                 )
@@ -3842,8 +3956,9 @@ async fn import_series_movie_download(
                 disc_copy_end: None,
                 source_cleanup_failed: false,
                 declared_extent: None,
+                source_fault: None,
             };
-            let result_json = serde_json::to_string(&result).ok();
+            let result_json = scryer_codec::json::to_string(&result).ok();
             app.update_import_status_and_notify(import_id, ImportStatus::Skipped, result_json)
                 .await?;
             return Ok(result);
@@ -3872,8 +3987,9 @@ async fn import_series_movie_download(
             &source_video,
             source_size,
             prepared.parsed.quality.clone(),
-            crate::post_download_gate::REPLACE_BLOCKED_RUNTIME_MISMATCH_CODE,
+            crate::post_download_gate::ImportGateReason::ReplaceBlockedRuntimeMismatch,
             message,
+            None,
             None,
             started_at,
             None,
@@ -3921,6 +4037,8 @@ async fn import_series_movie_download(
             rejection,
             disposition,
             better_library_copy,
+            // A film is one file: the archival cap holds it for the operator.
+            capped_library_copy: _,
             blocklist,
         } => {
             let (rejection, disposition, blocklist) = refusal_against_own_placed_file(
@@ -4045,7 +4163,7 @@ async fn import_series_movie_download(
         .await;
     }
     if let Some(directive) = plan.blocklist_after_import.as_ref() {
-        tracing::info!(title_id = %title.id, code = directive.code, "{}", directive.reason);
+        tracing::info!(title_id = %title.id, code = directive.code.code(), "{}", directive.reason);
         crate::post_download_gate::blocklist_release_for_title(
             app,
             title,
@@ -4170,8 +4288,9 @@ async fn import_series_movie_download(
                         disc_copy_end: None,
                         source_cleanup_failed: false,
                         declared_extent: None,
+                        source_fault: None,
                     };
-                    let result_json = serde_json::to_string(&result).ok();
+                    let result_json = scryer_codec::json::to_string(&result).ok();
                     app.update_import_status_and_notify(
                         import_id,
                         ImportStatus::Completed,
@@ -4247,8 +4366,9 @@ async fn import_series_movie_download(
                         disc_copy_end: None,
                         source_cleanup_failed: false,
                         declared_extent: None,
+                        source_fault: None,
                     };
-                    let result_json = serde_json::to_string(&result).ok();
+                    let result_json = scryer_codec::json::to_string(&result).ok();
                     let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
                     app.update_import_status_and_notify(import_id, status, result_json)
                         .await?;
@@ -4369,7 +4489,9 @@ async fn import_series_movie_download(
                 dest_path = %dest_path.display(),
                 "failed to insert series movie media_files record"
             );
-            if import_mode == scryer_domain::ImportMode::Move {
+            // A placed source went back where it came from, so nothing was
+            // imported.
+            if import_mode == scryer_domain::ImportMode::Move || file_result.placed_the_source() {
                 return Err(AppError::Repository(format!(
                     "move import source cleanup blocked because media file insert failed: {err}"
                 )));
@@ -4493,8 +4615,9 @@ async fn import_series_movie_download(
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     };
-    let result_json = serde_json::to_string(&result).ok();
+    let result_json = scryer_codec::json::to_string(&result).ok();
     app.update_import_status_and_notify(import_id, ImportStatus::Completed, result_json)
         .await?;
 
@@ -4731,7 +4854,7 @@ pub(crate) async fn mark_wanted_completed_for_series_movie_link_in_slot(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod series_movie_link_completion_tests {
     use super::*;
     use crate::{AcquisitionScopeKey, AcquisitionScopeState, AcquisitionScopeStatus};
@@ -4863,7 +4986,7 @@ mod series_movie_link_completion_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod archive_relocation_tests {
     #[cfg(all(
         feature = "runtime-archives",
@@ -4917,7 +5040,7 @@ mod archive_relocation_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "2"))]
 mod movie_episode_file_tests {
     use super::*;
 

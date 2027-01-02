@@ -42,6 +42,8 @@ export const DEFAULT_UI_SETTINGS: UiSettings = {
   hideSponsorButton: false,
   discoveryGridHideOwned: true,
   discoveryGridHideRequested: false,
+  discoveryHideWatched: true,
+  discoveryShowAdult: false,
   density: "COMFORTABLE",
   sidebarMode: "EXPANDED",
   defaultLandingView: "MOVIES",

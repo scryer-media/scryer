@@ -29,13 +29,13 @@ struct Auth {
     release: Notify,
     renew_client: Mutex<Option<String>>,
     /// Failure codes answered by successive renewals before they succeed.
-    renew_failures: std::sync::Mutex<Vec<&'static str>>,
+    renew_failures: std::sync::Mutex<Vec<AuthFailureCode>>,
     /// The refresh handle each renewal and revoke was given, in order.
     renewed_handles: std::sync::Mutex<Vec<Option<String>>>,
     revoked_handles: std::sync::Mutex<Vec<Option<String>>>,
     identity: Option<String>,
     /// Failure codes the provider poll answers with, in order, before it approves.
-    poll_failures: std::sync::Mutex<std::collections::VecDeque<&'static str>>,
+    poll_failures: std::sync::Mutex<std::collections::VecDeque<AuthFailureCode>>,
     polls: AtomicUsize,
     block_poll: bool,
     poll_entered: Notify,
@@ -46,7 +46,7 @@ struct Auth {
     verifiers: std::sync::Mutex<Vec<String>>,
 }
 impl Auth {
-    fn failing_polls(codes: &[&'static str]) -> Self {
+    fn failing_polls(codes: &[AuthFailureCode]) -> Self {
         Self {
             poll_failures: std::sync::Mutex::new(codes.iter().copied().collect()),
             ..Default::default()
@@ -135,7 +135,7 @@ impl ListAccountAuthGateway for Auth {
             (!failures.is_empty()).then(|| failures.remove(0))
         };
         match failure {
-            Some(RATE_LIMITED) => Err(rate_limited_failure(Some(RATE_LIMIT_PAUSE))),
+            Some(AuthFailureCode::RateLimited) => Err(rate_limited_failure(Some(RATE_LIMIT_PAUSE))),
             Some(code) => Err(auth_failure(code)),
             None => Ok(token()),
         }
@@ -273,8 +273,16 @@ impl ListPluginProvider for Plugins {
 async fn harness(auth: Arc<Auth>) -> MediaRequestTestHarness {
     let mut harness = bootstrap_media_request_app_with_list_plugins(Arc::new(Plugins::new()));
     harness.app.services.lists.auth = auth;
-    harness.users.create(harness.user.clone()).await.unwrap();
-    harness.users.create(harness.manager.clone()).await.unwrap();
+    harness
+        .users
+        .create(harness.user.clone(), Default::default())
+        .await
+        .unwrap();
+    harness
+        .users
+        .create(harness.manager.clone(), Default::default())
+        .await
+        .unwrap();
     super::list_experimental_gate::set_experimental_features(&harness, true).await;
     harness
 }
@@ -504,8 +512,8 @@ async fn poll_status(harness: &MediaRequestTestHarness, session: &str) -> ListAc
 #[tokio::test]
 async fn private_account_poll_keeps_the_session_after_a_failed_provider_check() {
     let auth = Arc::new(Auth::failing_polls(&[
-        "provider_unavailable",
-        "provider_unavailable",
+        AuthFailureCode::ProviderUnavailable,
+        AuthFailureCode::ProviderUnavailable,
     ]));
     let harness = harness(auth.clone()).await;
     let session = start_plex(&harness).await;
@@ -545,10 +553,10 @@ async fn private_account_poll_keeps_the_session_after_a_failed_provider_check() 
 #[tokio::test]
 async fn private_account_poll_ends_on_a_definitive_provider_refusal() {
     for code in [
-        "access_denied",
-        "provider_not_configured",
-        "provider_rejected",
-        "invalid_request",
+        AuthFailureCode::AccessDenied,
+        AuthFailureCode::ProviderNotConfigured,
+        AuthFailureCode::ProviderRejected,
+        AuthFailureCode::InvalidRequest,
     ] {
         let auth = Arc::new(Auth::failing_polls(&[code]));
         let harness = harness(auth.clone()).await;
@@ -562,8 +570,8 @@ async fn private_account_poll_ends_on_a_definitive_provider_refusal() {
         else {
             panic!("{code} must end the link with the provider's reason");
         };
-        assert!(message.ends_with(code), "{message}");
-        assert_eq!(Some(reason), auth_failure_reason(code));
+        assert!(message.ends_with(code.code()), "{message}");
+        assert_eq!(reason, auth_failure_reason(code).code());
         assert!(matches!(
             harness
                 .app
@@ -584,7 +592,7 @@ async fn private_account_poll_ends_on_a_definitive_provider_refusal() {
 }
 #[tokio::test]
 async fn private_account_poll_pauses_provider_checks_after_a_rate_limit() {
-    let auth = Arc::new(Auth::failing_polls(&["rate_limited"]));
+    let auth = Arc::new(Auth::failing_polls(&[AuthFailureCode::RateLimited]));
     let harness = harness(auth.clone()).await;
     let session = start_plex(&harness).await;
     let limited_at = chrono::Utc::now();
@@ -640,8 +648,8 @@ async fn private_account_poll_ends_when_the_approved_link_can_never_be_recorded(
         panic!("a write that cannot succeed must end the link with its reason");
     };
     assert_eq!(
-        reason,
-        crate::error_reasons::lists::PERSONAL_LISTS_NOT_ALLOWED_MEMBER
+        crate::lists::refusal::ListReason::parse(reason),
+        Some(crate::lists::refusal::ListReason::PersonalListsNotAllowedMember)
     );
     assert!(message.contains("not allowed"), "{message}");
     set_member_list_policy(&harness, ListPolicy::Approval).await;
@@ -1397,11 +1405,11 @@ async fn follow_private_list(
 #[tokio::test]
 async fn private_account_transient_refresh_failures_keep_the_account_linked_and_retry() {
     for code in [
-        "provider_unavailable",
-        "rate_limited",
-        "busy",
-        "transport_unavailable",
-        "relay_unavailable",
+        AuthFailureCode::ProviderUnavailable,
+        AuthFailureCode::RateLimited,
+        AuthFailureCode::Busy,
+        AuthFailureCode::TransportUnavailable,
+        AuthFailureCode::RelayUnavailable,
     ] {
         assert_ne!(auth_failure_class(code), AuthFailureClass::Final, "{code}");
         let auth = Arc::new(Auth {
@@ -1435,13 +1443,16 @@ async fn private_account_transient_refresh_failures_keep_the_account_linked_and_
         assert!(sync.next_at.is_some(), "{code}");
         assert_eq!(
             sync.paused_until.is_some(),
-            code == RATE_LIMITED,
+            code == AuthFailureCode::RateLimited,
             "{code}: only a rate limit pauses the subscription"
         );
         // Only the provider's own answer counts towards the safety net; the
         // local request slots, a connection with no answer and the relay's
         // own trouble do not.
-        let counted = matches!(code, "provider_unavailable" | RATE_LIMITED);
+        let counted = matches!(
+            code,
+            AuthFailureCode::ProviderUnavailable | AuthFailureCode::RateLimited
+        );
         assert_eq!(
             stored
                 .credential
@@ -1459,15 +1470,15 @@ async fn private_account_transient_refresh_failures_keep_the_account_linked_and_
             .err()
             .expect("the backoff answers with an error");
         assert_eq!(
-            auth_failure_code(&error) == Some(RATE_LIMITED),
-            code == RATE_LIMITED,
+            auth_failure_code(&error) == Some(AuthFailureCode::RateLimited),
+            code == AuthFailureCode::RateLimited,
             "{code}"
         );
         match error {
             AppError::TemporaryUnavailable { retry_after, .. } => {
                 let retry_after = retry_after.expect("a retry hint");
                 assert!(retry_after > Duration::ZERO, "{code}");
-                if code == RATE_LIMITED {
+                if code == AuthFailureCode::RateLimited {
                     assert!(retry_after > Duration::from_mins(5), "{code}");
                 }
             }
@@ -1500,46 +1511,43 @@ async fn private_account_transient_refresh_failures_keep_the_account_linked_and_
 
 #[test]
 fn every_auth_failure_code_has_a_pinned_class() {
-    for &code in AUTH_FAILURE_CODES {
-        let expected = match code {
+    for &code in AuthFailureCode::ALL {
+        let expected = match code.code() {
             "provider_unavailable" | "relay_unavailable" | "busy" | "transport_unavailable" => {
                 AuthFailureClass::Transient
             }
-            RATE_LIMITED => AuthFailureClass::RateLimited,
+            "rate_limited" => AuthFailureClass::RateLimited,
             _ => AuthFailureClass::Final,
         };
         assert_eq!(auth_failure_class(code), expected, "{code}");
     }
-    assert!(AUTH_FAILURE_CODES.contains(&"relay_unavailable"));
-    assert!(!renew_requires_reconnect("relay_unavailable"));
+    assert!(AuthFailureCode::CODES.contains(&"relay_unavailable"));
+    assert!(!renew_requires_reconnect(AuthFailureCode::RelayUnavailable));
 }
 
 #[test]
 fn every_auth_failure_code_names_its_own_reason() {
     let mut reasons = std::collections::BTreeSet::new();
-    for &code in AUTH_FAILURE_CODES {
-        let reason = auth_failure_reason(code).unwrap_or_else(|| panic!("{code} has no reason"));
+    for &code in AuthFailureCode::ALL {
+        let reason = auth_failure_reason(code);
         assert_eq!(
-            reason,
-            format!("LIST_ACCOUNT_AUTH_{}", code.to_ascii_uppercase())
+            reason.code(),
+            format!("LIST_ACCOUNT_AUTH_{}", code.code().to_ascii_uppercase())
         );
-        assert!(crate::lists::refusal::ALL.contains(&reason), "{reason}");
         assert!(reasons.insert(reason), "{reason} names two codes");
 
         let error = auth_failure(code);
         assert_eq!(auth_failure_code(&error), Some(code));
-        assert_eq!(error.validation_reason(), Some(reason));
+        assert_eq!(error.validation_reason(), Some(reason.code()));
         assert_eq!(
             error.to_string(),
             format!("validation: list account authentication failed: {code}")
         );
     }
-    assert_eq!(auth_failure_reason("not_a_code"), None);
-    assert_matches!(
-        auth_failure("not_a_code"),
-        AppError::Validation(_)
-            | AppError::ValidationRefused { .. }
-            | AppError::ValidationRefusedWithCount { .. }
+    assert_eq!(AuthFailureCode::parse("not_a_code"), None);
+    assert_eq!(
+        auth_failure_code(&AppError::Validation("not_a_code".into())),
+        None
     );
 
     // The rate-limited failure is not a validation refusal; its reason is
@@ -1548,7 +1556,7 @@ fn every_auth_failure_code_names_its_own_reason() {
     assert_eq!(limited.validation_reason(), None);
     assert_eq!(
         temporary_failure_reason(&limited),
-        Some(crate::lists::refusal::ACCOUNT_AUTH_RATE_LIMITED)
+        Some(crate::lists::refusal::ListReason::AccountAuthRateLimited.code())
     );
     assert_eq!(
         temporary_failure_reason(&AppError::temporary_unavailable(
@@ -1557,12 +1565,19 @@ fn every_auth_failure_code_names_its_own_reason() {
         )),
         None
     );
-    assert_eq!(temporary_failure_reason(&auth_failure(RATE_LIMITED)), None);
+    assert_eq!(
+        temporary_failure_reason(&auth_failure(AuthFailureCode::RateLimited)),
+        None
+    );
 }
 
 #[tokio::test]
 async fn private_account_refusals_on_renew_require_reconnect() {
-    for code in [RECONNECT_REQUIRED, PROVIDER_REJECTED, ACCESS_DENIED] {
+    for code in [
+        AuthFailureCode::ReconnectRequired,
+        AuthFailureCode::ProviderRejected,
+        AuthFailureCode::AccessDenied,
+    ] {
         let auth = Arc::new(Auth {
             renew_failures: std::sync::Mutex::new(vec![code]),
             ..Default::default()
@@ -1584,11 +1599,11 @@ async fn private_account_refusals_on_renew_require_reconnect() {
     }
     // Relay and configuration faults leave the account linked.
     for code in [
-        "provider_not_configured",
-        "instance_auth_required",
-        "invalid_request",
-        "unsupported_provider",
-        "invalid_provider_response",
+        AuthFailureCode::ProviderNotConfigured,
+        AuthFailureCode::InstanceAuthRequired,
+        AuthFailureCode::InvalidRequest,
+        AuthFailureCode::UnsupportedProvider,
+        AuthFailureCode::InvalidProviderResponse,
     ] {
         let auth = Arc::new(Auth {
             renew_failures: std::sync::Mutex::new(vec![code]),
@@ -1620,21 +1635,21 @@ async fn private_account_safety_net_expires_a_credential_that_keeps_failing_for_
         (
             11,
             chrono::Duration::hours(37),
-            "provider_unavailable",
+            AuthFailureCode::ProviderUnavailable,
             UserListAccountStatus::Expired,
             0,
         ),
         (
             11,
             chrono::Duration::hours(1),
-            "provider_unavailable",
+            AuthFailureCode::ProviderUnavailable,
             UserListAccountStatus::Active,
             12,
         ),
         (
             3,
             chrono::Duration::hours(72),
-            "provider_unavailable",
+            AuthFailureCode::ProviderUnavailable,
             UserListAccountStatus::Active,
             4,
         ),
@@ -1642,28 +1657,28 @@ async fn private_account_safety_net_expires_a_credential_that_keeps_failing_for_
         (
             11,
             chrono::Duration::hours(37),
-            "transport_unavailable",
+            AuthFailureCode::TransportUnavailable,
             UserListAccountStatus::Active,
             11,
         ),
         (
             11,
             chrono::Duration::hours(37),
-            "busy",
+            AuthFailureCode::Busy,
             UserListAccountStatus::Active,
             11,
         ),
         (
             11,
             chrono::Duration::hours(37),
-            "instance_auth_required",
+            AuthFailureCode::InstanceAuthRequired,
             UserListAccountStatus::Active,
             11,
         ),
         (
             11,
             chrono::Duration::hours(37),
-            "relay_unavailable",
+            AuthFailureCode::RelayUnavailable,
             UserListAccountStatus::Active,
             11,
         ),
@@ -1808,7 +1823,7 @@ async fn private_account_view_and_unlink_do_not_wait_out_a_slow_renewal() {
 #[tokio::test]
 async fn private_account_refused_grant_requires_reconnect_without_replay() {
     let auth = Arc::new(Auth {
-        renew_failures: std::sync::Mutex::new(vec![RECONNECT_REQUIRED]),
+        renew_failures: std::sync::Mutex::new(vec![AuthFailureCode::ReconnectRequired]),
         ..Default::default()
     });
     let harness = harness(auth.clone()).await;
@@ -2073,7 +2088,6 @@ async fn byo_trakt_link_without_a_secret_proves_a_fresh_s256_verifier() {
     assert_eq!(verifiers.len(), 2);
     assert_ne!(verifiers[0], verifiers[1]);
     for ((provider, challenge, app), verifier) in starts.iter().zip(&verifiers) {
-        use base64::Engine as _;
         assert_eq!(provider, "trakt");
         let app = app.as_ref().unwrap();
         assert_eq!(app.client_id, "issuing-client");
@@ -2084,7 +2098,7 @@ async fn byo_trakt_link_without_a_secret_proves_a_fresh_s256_verifier() {
                 .bytes()
                 .all(|byte| byte.is_ascii_alphanumeric() || b"-._~".contains(&byte))
         );
-        let expected = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(
+        let expected = base64_simd::URL_SAFE_NO_PAD.encode_to_string(
             aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, verifier.as_bytes()).as_ref(),
         );
         assert_eq!(challenge, &expected);
@@ -2247,7 +2261,12 @@ async fn private_follow_lifecycle_waits_for_fetch_then_stale_sync_snapshot_is_sk
         ListSubscriptionRepository::create(harness.lists.as_ref(), snapshot.clone())
             .await
             .unwrap();
-        let resolver = FixtureResolver::default();
+        // The gateway answers for the title, which is not adult: the owner here
+        // is not shown adult titles, so an unknown one would stay out.
+        let resolver = FixtureResolver {
+            facts: std::sync::Mutex::new(Some(Default::default())),
+            ..Default::default()
+        };
         let charts = ScriptedCharts::default();
         let configs = crate::lists::provider_settings::ListProviderConfigs::default();
         let actions = crate::lists::AppListActions::new(&harness.app);
@@ -2496,7 +2515,7 @@ async fn private_account_simkl_issuer_is_required_before_single_use_exchange() {
                     issuer
                 )
                 .await, Err(error) if error.validation_reason()
-                == Some(crate::lists::refusal::ACCOUNT_LINK_ISSUER_INVALID)));
+                == Some(crate::lists::refusal::ListReason::AccountLinkIssuerInvalid.code())));
         assert_eq!(auth.exchanges.load(Ordering::SeqCst), 0);
         // A rejected issuer consumes the receipt; correcting it cannot replay it.
         assert!(matches!(

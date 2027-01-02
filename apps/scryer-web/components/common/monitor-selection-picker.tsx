@@ -5,160 +5,26 @@ import { useClient } from "urql";
 
 import { CheckboxField } from "@/components/ui/checkbox";
 import { useTranslate } from "@/lib/context/translate-context";
-import { metadataSeriesQuery } from "@/lib/graphql/queries";
 import { getGraphqlLanguage } from "@/lib/graphql/urql-client";
-import type { ExternalId, Facet } from "@/lib/types/titles";
+import type { Facet } from "@/lib/types/titles";
 import {
   monitorSelectionMovieKey,
   normalizeMonitorSelection,
   type MonitorSelectionDraft,
   type MonitorSelectionMovieDraft,
 } from "@/lib/utils/monitor-selection";
+import {
+  defaultMonitorSelection,
+  loadSeriesMonitorChoices,
+  seriesMonitorChoicesKey,
+  seriesMonitorIdentityKey,
+  type SeasonChoice,
+  type SeriesMonitorChoices,
+  type SeriesMovieChoice,
+} from "@/lib/utils/series-monitor-choices";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { cn } from "@/lib/utils";
 import { LoadingMark } from "@/components/common/loading-mark";
-
-type SeasonChoice = {
-  number: number;
-  label: string;
-};
-
-type SeriesMovieChoice = {
-  key: string;
-  name: string;
-  year: number | null;
-  canon: boolean;
-  externalIds: ExternalId[];
-};
-
-type SeriesMonitorChoices = {
-  seasons: SeasonChoice[];
-  seriesMovies: SeriesMovieChoice[];
-};
-
-type MetadataSeasonNode = {
-  number?: number | null;
-  label?: string | null;
-};
-
-type MetadataAnimeMovieNode = {
-  name?: string | null;
-  year?: number | null;
-  associationConfidence?: string | null;
-  continuityStatus?: string | null;
-  externalIds?: ExternalId[] | null;
-};
-
-/**
- * Mirrors the backend's association filter: low-confidence associations are not
- * offered, because they are not linked to the series either.
- */
-const OFFERED_ASSOCIATION_CONFIDENCE = new Set(["medium", "high"]);
-
-/**
- * Season and movie metadata is only ever fetched because the user picked
- * ADVANCED, and the picker unmounts as soon as they pick something else. This
- * cache keeps that one fetch alive across such toggles (and across dialogs in
- * the same page session) so flipping the select never re-queries SMG.
- */
-const CHOICES_CACHE_LIMIT = 20;
-const choicesCache = new Map<string, Promise<SeriesMonitorChoices>>();
-
-function cacheChoices(
-  key: string,
-  load: () => Promise<SeriesMonitorChoices>,
-): Promise<SeriesMonitorChoices> {
-  const cached = choicesCache.get(key);
-  if (cached) {
-    return cached;
-  }
-  const pending = load().catch((error: unknown) => {
-    // A failed lookup must stay retryable.
-    choicesCache.delete(key);
-    throw error;
-  });
-  choicesCache.set(key, pending);
-  while (choicesCache.size > CHOICES_CACHE_LIMIT) {
-    const oldest = choicesCache.keys().next();
-    if (oldest.done) {
-      break;
-    }
-    choicesCache.delete(oldest.value);
-  }
-  return pending;
-}
-
-function compareSeasonNumbers(
-  left: { number: number },
-  right: { number: number },
-): number {
-  if (left.number === 0 || right.number === 0) {
-    return left.number === right.number ? 0 : left.number === 0 ? 1 : -1;
-  }
-  return left.number - right.number;
-}
-
-function toSeasonChoices(nodes: MetadataSeasonNode[]): SeasonChoice[] {
-  const byNumber = new Map<number, SeasonChoice>();
-  for (const node of nodes) {
-    const number = node.number;
-    if (typeof number !== "number" || !Number.isFinite(number) || number < 0) {
-      continue;
-    }
-    if (byNumber.has(number)) {
-      continue;
-    }
-    byNumber.set(number, { number, label: node.label?.trim() ?? "" });
-  }
-  // Specials (season 0) read best after the numbered seasons.
-  return [...byNumber.values()].sort(compareSeasonNumbers);
-}
-
-function toSeriesMovieChoices(
-  nodes: MetadataAnimeMovieNode[],
-): SeriesMovieChoice[] {
-  const byKey = new Map<string, SeriesMovieChoice>();
-  for (const node of nodes) {
-    const confidence = node.associationConfidence?.trim().toLowerCase() ?? "";
-    if (!OFFERED_ASSOCIATION_CONFIDENCE.has(confidence)) {
-      continue;
-    }
-    const externalIds = (node.externalIds ?? []).filter(
-      (externalId) => externalId.source?.trim() && externalId.value?.trim(),
-    );
-    const name = node.name?.trim() ?? "";
-    const key = monitorSelectionMovieKey({ name, externalIds });
-    if (!key || !name || byKey.has(key)) {
-      continue;
-    }
-    byKey.set(key, {
-      key,
-      name,
-      year: node.year ?? null,
-      canon: node.continuityStatus?.trim().toLowerCase() === "canon",
-      externalIds,
-    });
-  }
-  return [...byKey.values()].sort((left, right) =>
-    left.key.localeCompare(right.key),
-  );
-}
-
-function defaultSelection(
-  choices: SeriesMonitorChoices,
-  includeSpecials = false,
-): MonitorSelectionDraft {
-  return normalizeMonitorSelection({
-    // Specials (season 0) start selected only when the caller's specials
-    // setting monitors them, matching the non-advanced add.
-    seasonNumbers: choices.seasons
-      .filter((season) => includeSpecials || season.number !== 0)
-      .map((season) => season.number),
-    seriesMovies: choices.seriesMovies
-      .filter((movie) => movie.canon)
-      .map((movie) => ({ name: movie.name, externalIds: movie.externalIds })),
-  });
-}
 
 type MonitorSelectionPickerProps = {
   facet: Facet;
@@ -195,12 +61,11 @@ export function MonitorSelectionPicker({
   const client = useClient();
   const normalizedTvdbId = tvdbId.trim();
   const normalizedSmgId = smgId != null && smgId > 0 ? smgId : null;
-  // A TMDB-primary series has no TVDB id: its SMG title id identifies it.
-  const seriesIdentityKey = normalizedSmgId
-    ? `smg:${normalizedSmgId}`
-    : normalizedTvdbId
-      ? `tvdb:${normalizedTvdbId}`
-      : "";
+  // A series TVDB does not have is identified by its SMG title id.
+  const seriesIdentityKey = seriesMonitorIdentityKey(
+    normalizedSmgId,
+    normalizedTvdbId,
+  );
   const [choices, setChoices] = React.useState<SeriesMonitorChoices | null>(
     null,
   );
@@ -237,36 +102,16 @@ export function MonitorSelectionPicker({
 
     let active = true;
     const language = getGraphqlLanguage();
-    const cacheKey = `${seriesIdentityKey}|${language}`;
+    const cacheKey = seriesMonitorChoicesKey(seriesIdentityKey, language);
     setChoicesKey(null);
     setLoading(true);
     setLoadError(null);
     onLoadingChangeRef.current?.(true);
 
-    const pending = cacheChoices(cacheKey, async () => {
-      const { data, error } = await client
-        .query(metadataSeriesQuery, {
-          input: {
-            // Both ids go: the backend reads the SMG id first and still
-            // resolves by TVDB id when SMG reports that id missing.
-            smgId: normalizedSmgId ?? undefined,
-            tvdbId: normalizedTvdbId || undefined,
-            includeEpisodes: false,
-            language,
-          },
-        })
-        .toPromise();
-      if (error) {
-        throw error;
-      }
-      const series = data?.metadataSeries;
-      if (!series) {
-        throw new Error("metadataSeries returned no series");
-      }
-      return {
-        seasons: toSeasonChoices(series.seasons ?? []),
-        seriesMovies: toSeriesMovieChoices(series.animeMovies ?? []),
-      };
+    const pending = loadSeriesMonitorChoices(client, {
+      smgId: normalizedSmgId,
+      tvdbId: normalizedTvdbId,
+      language,
     });
 
     void pending
@@ -310,7 +155,9 @@ export function MonitorSelectionPicker({
       return;
     }
     seededSelectionRef.current = choicesKey;
-    onChangeRef.current(defaultSelection(choices, includeSpecialsByDefault));
+    onChangeRef.current(
+      defaultMonitorSelection(choices, includeSpecialsByDefault),
+    );
   }, [choices, choicesKey, includeSpecialsByDefault]);
 
   const selectedSeasons = React.useMemo(
@@ -414,7 +261,7 @@ export function MonitorSelectionPicker({
           <button
             type="button"
             id={`${idPrefix}-monitor-selection-retry`}
-            className="text-xs font-medium text-[var(--scry-accent-text)] underline underline-offset-2"
+            className="touch-target text-xs font-medium text-[var(--scry-accent-text)] underline underline-offset-2"
             onClick={() => setRetryCount((count) => count + 1)}
           >
             {t("monitorSelection.retry")}
@@ -434,7 +281,7 @@ export function MonitorSelectionPicker({
                   <button
                     type="button"
                     id={`${idPrefix}-monitor-selection-seasons-all`}
-                    className="text-xs font-medium text-[var(--scry-accent-text)] underline underline-offset-2 disabled:opacity-50"
+                    className="touch-target text-xs font-medium text-[var(--scry-accent-text)] underline underline-offset-2 disabled:opacity-50"
                     disabled={disabled}
                     onClick={() =>
                       emit({
@@ -450,7 +297,7 @@ export function MonitorSelectionPicker({
                   <button
                     type="button"
                     id={`${idPrefix}-monitor-selection-seasons-clear`}
-                    className="text-xs font-medium text-[var(--scry-accent-text)] underline underline-offset-2 disabled:opacity-50"
+                    className="touch-target text-xs font-medium text-[var(--scry-accent-text)] underline underline-offset-2 disabled:opacity-50"
                     disabled={disabled}
                     onClick={() => emit({ ...value, seasonNumbers: [] })}
                   >
@@ -495,7 +342,7 @@ export function MonitorSelectionPicker({
                   <button
                     type="button"
                     id={`${idPrefix}-monitor-selection-movies-all`}
-                    className="text-xs font-medium text-[var(--scry-accent-text)] underline underline-offset-2 disabled:opacity-50"
+                    className="touch-target text-xs font-medium text-[var(--scry-accent-text)] underline underline-offset-2 disabled:opacity-50"
                     disabled={disabled}
                     onClick={() =>
                       emit({
@@ -512,7 +359,7 @@ export function MonitorSelectionPicker({
                   <button
                     type="button"
                     id={`${idPrefix}-monitor-selection-movies-clear`}
-                    className="text-xs font-medium text-[var(--scry-accent-text)] underline underline-offset-2 disabled:opacity-50"
+                    className="touch-target text-xs font-medium text-[var(--scry-accent-text)] underline underline-offset-2 disabled:opacity-50"
                     disabled={disabled}
                     onClick={() => emit({ ...value, seriesMovies: [] })}
                   >

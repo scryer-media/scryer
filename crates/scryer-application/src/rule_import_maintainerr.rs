@@ -11,24 +11,28 @@
 use crate::lifecycle_rules::maintainerr::{
     ArrKind, MAINTAINERR_FAILED_NAME_PREFIX, MAINTAINERR_NAME_PREFIX, MaintainerrDiagnostic,
     MaintainerrDiagnosticSeverity, MaintainerrRuleStatus, MaintainerrTranslateContext,
-    MaintainerrTranslatedRule, codes, translate_maintainerr_rule_group_values,
+    MaintainerrTranslatedRule, codes, translate_decoded_maintainerr_rule_groups,
 };
 use crate::lifecycle_rules::service::LifecycleRuleDraft;
+use crate::reason_codes::CarriedReason;
 use crate::rule_import::{
     FetchedMaintainerrRules, MAX_ITEMS, PlannedRuleImportItem, PlannedRuleImportTranslation,
-    RuleImportFact, RuleImportItemState, RuleImportPlanContext, RuleImportSaveContext,
-    RuleImportSaveOutcome, refusal,
+    RuleImportFact, RuleImportFactDetails, RuleImportFactSeverity, RuleImportItemState,
+    RuleImportPlanContext, RuleImportSaveContext, RuleImportSaveOutcome, refusal,
 };
 use crate::rules::builder_model::BuilderModelChange;
 use crate::{AppError, AppResult, AppUseCase};
 use scryer_domain::User;
-use serde_json::json;
 
 pub mod reasons {
-    /// The rule group could not be translated, so it was saved as a disabled
-    /// starter rule; the item's facts carry the translator's diagnostics.
-    pub const GROUP_UNTRANSLATABLE: &str = "RULE_IMPORT_GROUP_UNTRANSLATABLE";
-    pub const ALL: &[&str] = &[GROUP_UNTRANSLATABLE];
+    crate::reason_codes! {
+        /// What a Maintainerr rule group could not carry over.
+        pub enum MaintainerrRuleImportReason {
+            /// The rule group could not be translated, so it was saved as a disabled
+            /// starter rule; the item's facts carry the translator's diagnostics.
+            GroupUntranslatable => "RULE_IMPORT_GROUP_UNTRANSLATABLE",
+        }
+    }
 }
 
 /// What one rule group saves as.
@@ -44,26 +48,27 @@ pub struct PlannedMaintainerrLifecycleRule {
     pub max_titles_per_run: Option<u32>,
     /// `Saved` or `SavedFailedTranslation`.
     pub state: RuleImportItemState,
-    pub reason: Option<&'static str>,
+    pub reason: Option<reasons::MaintainerrRuleImportReason>,
     pub facts: Vec<RuleImportFact>,
 }
 
 fn diagnostic_fact(diagnostic: MaintainerrDiagnostic) -> RuleImportFact {
     let severity = match diagnostic.severity {
-        MaintainerrDiagnosticSeverity::Error => "ERROR",
-        MaintainerrDiagnosticSeverity::Warning => "WARNING",
+        MaintainerrDiagnosticSeverity::Error => RuleImportFactSeverity::Error,
+        MaintainerrDiagnosticSeverity::Warning => RuleImportFactSeverity::Warning,
     };
-    RuleImportFact::new(diagnostic.code, diagnostic.message).with_details(json!({
-        "severity": severity,
-        "ruleIndex": diagnostic.rule_index,
-    }))
+    RuleImportFact::new(diagnostic.code, diagnostic.message).with_details(RuleImportFactDetails {
+        severity: Some(severity),
+        rule_index: Some(diagnostic.rule_index),
+        ..RuleImportFactDetails::default()
+    })
 }
 
 /// The warning that a group tied to one media-server library imports as a
 /// rule on every Scryer library.
 fn scope_warning(library_id: &str) -> MaintainerrDiagnostic {
     MaintainerrDiagnostic {
-        code: codes::SCOPE_ALL_LIBRARIES,
+        code: codes::MaintainerrDiagnosticCode::ScopeAllLibraries,
         severity: MaintainerrDiagnosticSeverity::Warning,
         message: format!(
             "The group applies to media-server library \"{}\" in Maintainerr; the imported rule applies to every Scryer library.",
@@ -92,7 +97,7 @@ fn planned_item(mut rule: MaintainerrTranslatedRule) -> PlannedRuleImportItem {
         MaintainerrRuleStatus::Translated => (RuleImportItemState::Saved, None),
         MaintainerrRuleStatus::Failed => (
             RuleImportItemState::SavedFailedTranslation,
-            Some(reasons::GROUP_UNTRANSLATABLE),
+            Some(reasons::MaintainerrRuleImportReason::GroupUntranslatable),
         ),
     };
     PlannedRuleImportItem {
@@ -124,7 +129,7 @@ pub fn plan_maintainerr_rule_import(
 ) -> AppResult<Vec<PlannedRuleImportItem>> {
     if fetched.rule_groups.len() > MAX_ITEMS {
         return Err(AppError::validation_refused(
-            refusal::TOO_MANY_ITEMS,
+            refusal::RuleImportRefusal::TooManyItems,
             "the source holds more objects than one import accepts",
         ));
     }
@@ -139,11 +144,11 @@ pub fn plan_maintainerr_rule_import(
     ] {
         for (settings_id, body) in profiles {
             translate
-                .add_arr_profile_values(kind, *settings_id, body)
+                .add_decoded_arr_profiles(kind, *settings_id, body)
                 .map_err(|refusal| refusal.into_app_error())?;
         }
     }
-    let translated = translate_maintainerr_rule_group_values(
+    let translated = translate_decoded_maintainerr_rule_groups(
         &fetched.rule_groups,
         &fetched.constants,
         &translate,
@@ -166,7 +171,7 @@ impl AppUseCase {
             state: RuleImportItemState::SkippedExists,
             saved_name: Some(rule.name),
             rule_set_id: None,
-            reason: Some(refusal::ALREADY_EXISTS),
+            reason: Some(refusal::RuleImportRefusal::AlreadyExists.into()),
             facts: rule.facts,
         };
         if rule
@@ -206,12 +211,13 @@ impl AppUseCase {
                 state: rule.state,
                 saved_name: Some(rule.name),
                 rule_set_id: Some(detail.rule_set.id),
-                reason: rule.reason,
+                reason: rule.reason.map(Into::into),
                 facts: rule.facts,
             },
             Ok(None) => skipped(rule),
             Err(error) => {
-                let reason = error.reason().unwrap_or(refusal::ITEM_FAILED);
+                let reason = CarriedReason::of(&error)
+                    .unwrap_or(refusal::RuleImportRefusal::ItemFailed.into());
                 let mut facts = rule.facts;
                 facts.push(RuleImportFact::new(
                     reason,
@@ -229,6 +235,6 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "3"))]
 #[path = "rule_import_maintainerr_tests.rs"]
 mod tests;

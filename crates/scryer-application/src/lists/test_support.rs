@@ -134,6 +134,7 @@ pub(crate) fn membership(
         year: None,
         external_ids: vec![tmdb(&format!("{key}-id"))],
         smg_title_id: None,
+        is_adult: Some(false),
         title_id: None,
         request_id: None,
         kind: MediaFacet::Movie,
@@ -653,6 +654,8 @@ pub(crate) struct RecordingActions {
     pub owner_permission_unreadable: bool,
     /// The item keys of every request staging batch, in order.
     pub staged_requests: Mutex<Vec<Vec<String>>>,
+    /// The list's owner is not shown adult titles.
+    pub owner_leaves_out_adult: std::sync::atomic::AtomicBool,
 }
 
 impl RecordingActions {
@@ -683,6 +686,22 @@ impl RecordingActions {
 
 #[async_trait]
 impl ListActions for RecordingActions {
+    async fn owner_adult_titles(
+        &self,
+        _subscription: &ListSubscription,
+    ) -> AppResult<crate::AdultTitles> {
+        Ok(
+            if self
+                .owner_leaves_out_adult
+                .load(std::sync::atomic::Ordering::SeqCst)
+            {
+                crate::AdultTitles::LeaveOut
+            } else {
+                crate::AdultTitles::Include
+            },
+        )
+    }
+
     async fn add_title(
         &self,
         _subscription: &ListSubscription,
@@ -823,11 +842,21 @@ pub(crate) struct FixtureResolver {
     pub fail: bool,
     pub facts: Mutex<Option<super::resolve::ListMetadataFacts>>,
     pub fail_enrichment: std::sync::atomic::AtomicBool,
+    /// The gateway id each listed external id resolves to.
+    pub smg_title_ids: HashMap<String, i64>,
+    /// The item keys of each enrichment asked for, in order.
+    pub enriched: Mutex<Vec<Vec<String>>>,
 }
 
 #[async_trait]
 impl ListItemResolver for FixtureResolver {
     async fn enrich(&self, items: &mut [ResolvedItem]) -> AppResult<()> {
+        self.enriched.lock().unwrap().push(
+            items
+                .iter()
+                .map(|item| item.item.item_key.clone())
+                .collect(),
+        );
         if self
             .fail_enrichment
             .load(std::sync::atomic::Ordering::SeqCst)
@@ -852,7 +881,10 @@ impl ListItemResolver for FixtureResolver {
                 series_movie: None,
                 resolution_reason: None,
                 resolved: true,
-                smg_title_id: None,
+                smg_title_id: input
+                    .external_ids
+                    .iter()
+                    .find_map(|id| self.smg_title_ids.get(&id.value).copied()),
                 external_ids: Vec::new(),
                 library_title_id: input
                     .external_ids

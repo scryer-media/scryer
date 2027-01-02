@@ -13,6 +13,7 @@ import { SettingsIndexersSection } from "@/components/views/settings/settings-in
 import { FilteredPluginList } from "@/components/views/settings/filtered-plugin-list";
 import { SETTINGS_REFERENCE_SLOT_ID } from "@/components/containers/settings/settings-container";
 import { useClient } from "urql";
+import { translateProviderConfigText } from "@/lib/i18n/provider-config-text";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useIndexersSubscription } from "@/lib/hooks/use-indexers-subscription";
@@ -83,6 +84,8 @@ import { loginChallengeErrorMessage } from "@/lib/utils/login-challenge-error-me
 import { getDefaultIndexerRouting } from "@/lib/constants/indexers";
 import {
   buildIndexerSavePayload,
+  indexerDailyGrabLimitDraftValue,
+  indexerDailyRequestLimitDraftValue,
   indexerMonthlyGrabLimitDraftValue,
   indexerMonthlyRequestLimitDraftValue,
   indexerQueryBudgetDraftValue,
@@ -91,6 +94,7 @@ import {
   parseIndexerQueryBudget,
   parseIndexerRateLimitSeconds,
 } from "@/lib/utils/indexer-payload";
+import { FORM_VALIDATION_STATUS } from "@/lib/utils/status-toast";
 
 type SettingsIndexersSectionProps = ComponentProps<
   typeof SettingsIndexersSection
@@ -111,6 +115,8 @@ const INDEXER_INITIAL_DRAFT = {
   maxQueriesPerMinute: "",
   maxRequestsPerMonth: "",
   maxGrabsPerMonth: "",
+  maxRequestsPerDay: "",
+  maxGrabsPerDay: "",
   isEnabled: true,
   enableInteractiveSearch: true,
   enableAutoSearch: true,
@@ -368,6 +374,12 @@ export function SettingsIndexersContainer({
   const didMountRef = useRef(false);
   const providerCatalogVersionRef = useRef(providerCatalogVersion);
 
+  // The blank required field the last save or test refused, and the type it
+  // belongs to.
+  const [missingConfigField, setMissingConfigField] = useState<{
+    providerType: string;
+    key: string;
+  } | null>(null);
   const resetIndexerDraft = useCallback(() => {
     const newznabProvider =
       providerTypes.find(
@@ -375,6 +387,7 @@ export function SettingsIndexersContainer({
           providerType.providerType.trim().toLowerCase() === "newznab",
       ) ?? null;
     setEditingIndexerId(null);
+    setMissingConfigField(null);
     setIndexerDraft(() =>
       cloneIndexerDraft({
         ...INDEXER_INITIAL_DRAFT,
@@ -1067,31 +1080,71 @@ export function SettingsIndexersContainer({
     );
 
     if (!payload.name || !payload.providerType) {
-      setGlobalStatus(t("form.indexerValidation"));
+      setGlobalStatus(t("form.indexerValidation"), FORM_VALIDATION_STATUS);
       return;
     }
 
     if (!parseIndexerRateLimitSeconds(indexerDraft.rateLimitSeconds).valid) {
-      setGlobalStatus(t("form.indexerRateLimitSecondsInvalid"));
+      setGlobalStatus(
+        t("form.indexerRateLimitSecondsInvalid"),
+        FORM_VALIDATION_STATUS,
+      );
       return;
     }
 
     if (!parseIndexerQueryBudget(indexerDraft.maxQueriesPerMinute).valid) {
-      setGlobalStatus(t("form.indexerMaxQueriesPerMinuteInvalid"));
+      setGlobalStatus(
+        t("form.indexerMaxQueriesPerMinuteInvalid"),
+        FORM_VALIDATION_STATUS,
+      );
       return;
     }
     if (!parseIndexerMonthlyLimit(indexerDraft.maxRequestsPerMonth).valid) {
-      setGlobalStatus(t("form.indexerMaxRequestsPerMonthInvalid"));
+      setGlobalStatus(
+        t("form.indexerMaxRequestsPerMonthInvalid"),
+        FORM_VALIDATION_STATUS,
+      );
       return;
     }
     if (!parseIndexerMonthlyLimit(indexerDraft.maxGrabsPerMonth).valid) {
-      setGlobalStatus(t("form.indexerMaxGrabsPerMonthInvalid"));
+      setGlobalStatus(
+        t("form.indexerMaxGrabsPerMonthInvalid"),
+        FORM_VALIDATION_STATUS,
+      );
+      return;
+    }
+    if (!parseIndexerMonthlyLimit(indexerDraft.maxRequestsPerDay).valid) {
+      setGlobalStatus(
+        t("form.indexerMaxRequestsPerDayInvalid"),
+        FORM_VALIDATION_STATUS,
+      );
+      return;
+    }
+    if (!parseIndexerMonthlyLimit(indexerDraft.maxGrabsPerDay).valid) {
+      setGlobalStatus(
+        t("form.indexerMaxGrabsPerDayInvalid"),
+        FORM_VALIDATION_STATUS,
+      );
       return;
     }
 
+    setMissingConfigField(
+      missingRequiredConfigField
+        ? {
+            providerType: indexerDraft.providerType,
+            key: missingRequiredConfigField.key,
+          }
+        : null,
+    );
     if (missingRequiredConfigField) {
       setGlobalStatus(
-        `${missingRequiredConfigField.label}: ${t("setup.required")}`,
+        t("validation.fieldRequired", {
+          field: translateProviderConfigText(
+            missingRequiredConfigField.label,
+            t,
+          ),
+        }),
+        FORM_VALIDATION_STATUS,
       );
       return;
     }
@@ -1108,7 +1161,10 @@ export function SettingsIndexersContainer({
           mappingModel.invalidReason === "missing" ||
           mappingModel.invalidReason === "incompatible")
       ) {
-        setGlobalStatus(t("settings.indexerDownloadClientSelectionInvalid"));
+        setGlobalStatus(
+          t("settings.indexerDownloadClientSelectionInvalid"),
+          FORM_VALIDATION_STATUS,
+        );
         return;
       }
     }
@@ -1132,6 +1188,8 @@ export function SettingsIndexersContainer({
               maxQueriesPerMinute: payload.maxQueriesPerMinute,
               maxRequestsPerMonth: payload.maxRequestsPerMonth,
               maxGrabsPerMonth: payload.maxGrabsPerMonth,
+              maxRequestsPerDay: payload.maxRequestsPerDay,
+              maxGrabsPerDay: payload.maxGrabsPerDay,
               isEnabled: payload.isEnabled,
               enableInteractiveSearch: payload.enableInteractiveSearch,
               enableAutoSearch: payload.enableAutoSearch,
@@ -1167,6 +1225,8 @@ export function SettingsIndexersContainer({
               maxQueriesPerMinute: payload.maxQueriesPerMinute,
               maxRequestsPerMonth: payload.maxRequestsPerMonth,
               maxGrabsPerMonth: payload.maxGrabsPerMonth,
+              maxRequestsPerDay: payload.maxRequestsPerDay,
+              maxGrabsPerDay: payload.maxGrabsPerDay,
               isEnabled: payload.isEnabled,
               enableInteractiveSearch: payload.enableInteractiveSearch,
               enableAutoSearch: payload.enableAutoSearch,
@@ -1236,6 +1296,8 @@ export function SettingsIndexersContainer({
         maxQueriesPerMinute: indexerQueryBudgetDraftValue(indexer),
         maxRequestsPerMonth: indexerMonthlyRequestLimitDraftValue(indexer),
         maxGrabsPerMonth: indexerMonthlyGrabLimitDraftValue(indexer),
+        maxRequestsPerDay: indexerDailyRequestLimitDraftValue(indexer),
+        maxGrabsPerDay: indexerDailyGrabLimitDraftValue(indexer),
         isEnabled: indexer.isEnabled,
         enableInteractiveSearch: indexer.enableInteractiveSearch,
         enableAutoSearch: indexer.enableAutoSearch,
@@ -1575,26 +1637,58 @@ export function SettingsIndexersContainer({
         maxQueriesPerMinute: string;
         maxRequestsPerMonth: string;
         maxGrabsPerMonth: string;
+        maxRequestsPerDay: string;
+        maxGrabsPerDay: string;
       },
     ): Promise<boolean> => {
       const interval = parseIndexerRateLimitSeconds(draft.rateLimitSeconds);
       if (!interval.valid) {
-        setGlobalStatus(t("form.indexerRateLimitSecondsInvalid"));
+        setGlobalStatus(
+          t("form.indexerRateLimitSecondsInvalid"),
+          FORM_VALIDATION_STATUS,
+        );
         return false;
       }
       const budget = parseIndexerQueryBudget(draft.maxQueriesPerMinute);
       if (!budget.valid) {
-        setGlobalStatus(t("form.indexerMaxQueriesPerMinuteInvalid"));
+        setGlobalStatus(
+          t("form.indexerMaxQueriesPerMinuteInvalid"),
+          FORM_VALIDATION_STATUS,
+        );
         return false;
       }
       const requestLimit = parseIndexerMonthlyLimit(draft.maxRequestsPerMonth);
       if (!requestLimit.valid) {
-        setGlobalStatus(t("form.indexerMaxRequestsPerMonthInvalid"));
+        setGlobalStatus(
+          t("form.indexerMaxRequestsPerMonthInvalid"),
+          FORM_VALIDATION_STATUS,
+        );
         return false;
       }
       const grabLimit = parseIndexerMonthlyLimit(draft.maxGrabsPerMonth);
       if (!grabLimit.valid) {
-        setGlobalStatus(t("form.indexerMaxGrabsPerMonthInvalid"));
+        setGlobalStatus(
+          t("form.indexerMaxGrabsPerMonthInvalid"),
+          FORM_VALIDATION_STATUS,
+        );
+        return false;
+      }
+      const dailyRequestLimit = parseIndexerMonthlyLimit(
+        draft.maxRequestsPerDay,
+      );
+      if (!dailyRequestLimit.valid) {
+        setGlobalStatus(
+          t("form.indexerMaxRequestsPerDayInvalid"),
+          FORM_VALIDATION_STATUS,
+        );
+        return false;
+      }
+      const dailyGrabLimit = parseIndexerMonthlyLimit(draft.maxGrabsPerDay);
+      if (!dailyGrabLimit.valid) {
+        setGlobalStatus(
+          t("form.indexerMaxGrabsPerDayInvalid"),
+          FORM_VALIDATION_STATUS,
+        );
         return false;
       }
       setMutatingIndexerId(indexer.id);
@@ -1607,6 +1701,8 @@ export function SettingsIndexersContainer({
               maxQueriesPerMinute: budget.value,
               maxRequestsPerMonth: requestLimit.value,
               maxGrabsPerMonth: grabLimit.value,
+              maxRequestsPerDay: dailyRequestLimit.value,
+              maxGrabsPerDay: dailyGrabLimit.value,
             },
           })
           .toPromise();
@@ -1728,12 +1824,26 @@ export function SettingsIndexersContainer({
     };
 
     if (!payload.providerType) {
-      setGlobalStatus(t("form.indexerValidation"));
+      setGlobalStatus(t("form.indexerValidation"), FORM_VALIDATION_STATUS);
       return;
     }
+    setMissingConfigField(
+      missingRequiredConfigField
+        ? {
+            providerType: indexerDraft.providerType,
+            key: missingRequiredConfigField.key,
+          }
+        : null,
+    );
     if (missingRequiredConfigField) {
       setGlobalStatus(
-        `${missingRequiredConfigField.label}: ${t("setup.required")}`,
+        t("validation.fieldRequired", {
+          field: translateProviderConfigText(
+            missingRequiredConfigField.label,
+            t,
+          ),
+        }),
+        FORM_VALIDATION_STATUS,
       );
       return;
     }
@@ -1815,6 +1925,11 @@ export function SettingsIndexersContainer({
         syncIndexer={syncIndexer}
         providerTypes={effectiveProviderTypes}
         dynamicConfigFieldsStatus={dynamicConfigFieldsStatus}
+        missingConfigFieldKey={
+          missingConfigField?.providerType === indexerDraft.providerType
+            ? missingConfigField.key
+            : null
+        }
         loginChallenge={loginChallenge}
         refreshLoginChallenge={refreshLoginChallenge}
         testIndexerConnection={testIndexerConnection}

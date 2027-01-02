@@ -1,0 +1,26 @@
+# The optical imports the key may see, newest first.
+# Variables: {"first": 20, "after": null, "state": "OPEN"}
+query OpticalImports($first: Int, $after: String, $state: OpticalImportState) {
+  opticalImports(first: $first, after: $after, state: $state) {
+    items {
+      id
+      discLabel
+      discType
+      state
+      readPhase
+      selectionPhase
+      attentionCode
+      progress {
+        state
+        stageCounts {
+          stage
+          count
+        }
+      }
+      titleName
+      createdAt
+    }
+    endCursor
+    hasNextPage
+  }
+}

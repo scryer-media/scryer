@@ -17,6 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { UPLOAD_PREFLIGHT_HEADERS } from "@/lib/graphql/upload-preflight";
 import { scryerFetch } from "@/lib/graphql/urql-client";
 import { getAuthToken } from "@/lib/hooks/use-auth";
 import { getRuntimeBasePath, getRuntimeGraphqlUrl } from "@/lib/runtime-config";
@@ -351,7 +352,7 @@ export function SetupRestoreView({
 
       const response = await scryerFetch(graphqlUrl(), {
         method: "POST",
-        headers: createAuthHeaders(),
+        headers: createAuthHeaders(UPLOAD_PREFLIGHT_HEADERS),
         body: formData,
       });
       const payload = await parseJsonResponse<RestoreInspectResponse>(response);
@@ -543,7 +544,7 @@ export function SetupRestoreView({
                 </span>
               </div>
 
-              <div className="grid gap-3 text-sm sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                 <div className="rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-card2)] p-3">
                   <p className="text-xs uppercase tracking-wide text-[var(--scry-faint)]">
                     {t("setup.restoreCreatedAt")}
@@ -572,7 +573,7 @@ export function SetupRestoreView({
                   <p className="text-xs uppercase tracking-wide text-[var(--scry-faint)]">
                     {t("setup.restoreMigrationKey")}
                   </p>
-                  <p className="mt-1 font-[family-name:var(--font-code)] text-sm text-[var(--scry-ink2)]">
+                  <p className="mt-1 font-[family-name:var(--font-code)] text-sm text-[var(--scry-ink2)] max-sm:[overflow-wrap:anywhere]">
                     {summary.sourceMigrationKey ?? "-"}
                   </p>
                 </div>

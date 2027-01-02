@@ -125,7 +125,10 @@ async fn what_ffmpeg_said_comes_back_as_it_was_said() {
     )
     .await
     .unwrap();
-    assert_eq!(result.reason.as_deref(), Some(refusal::TIMED_OUT));
+    assert_eq!(
+        result.reason.as_ref().map(StoredReason::code),
+        Some(refusal::ArgumentsTestReason::TimedOut.code())
+    );
     assert_eq!(result.error_output, None);
     assert!(!result.passed);
 }
@@ -152,7 +155,7 @@ async fn arguments_the_worker_refused_carry_its_code_and_the_argument() {
             frames: None,
             seconds: None,
             error_output: None,
-            reason: Some("GUARD_EXPERT_SPELLING".into()),
+            reason: Some(StoredReason::parse("GUARD_EXPERT_SPELLING")),
             argument: Some("-vcodec".into()),
             accepted: Some("-c:v".into()),
         }
@@ -171,7 +174,10 @@ async fn arguments_the_worker_refused_carry_its_code_and_the_argument() {
     )
     .await
     .unwrap();
-    assert_eq!(result.reason.as_deref(), Some(refusal::MACHINE_UNABLE));
+    assert_eq!(
+        result.reason.as_ref().map(StoredReason::code),
+        Some(refusal::ArgumentsTestReason::MachineUnable.code())
+    );
 
     let busy = Stand::answering(Ok(TrialEnd::Refused {
         code: scryer_transcode_link::messages::TRIAL_WORKER_BUSY.into(),
@@ -186,22 +192,43 @@ async fn arguments_the_worker_refused_carry_its_code_and_the_argument() {
     )
     .await
     .unwrap_err();
-    assert_eq!(error.validation_reason(), Some(refusal::MACHINE_BUSY));
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::ArgumentsTestReason::MachineBusy.code())
+    );
 }
 
 #[tokio::test]
 async fn a_worker_that_did_not_run_the_test_is_refused_with_its_own_code() {
     let cases = [
-        (TrialUnavailable::UnknownWorker, refusal::MACHINE_NOT_FOUND),
+        (
+            TrialUnavailable::UnknownWorker,
+            refusal::ArgumentsTestReason::MachineNotFound.code(),
+        ),
         (
             TrialUnavailable::NotConnected,
-            refusal::MACHINE_NOT_CONNECTED,
+            refusal::ArgumentsTestReason::MachineNotConnected.code(),
         ),
-        (TrialUnavailable::TooOld, refusal::MACHINE_TOO_OLD),
-        (TrialUnavailable::BusyWithJob, refusal::MACHINE_BUSY),
-        (TrialUnavailable::BusyWithTrial, refusal::MACHINE_TESTING),
-        (TrialUnavailable::LinkDropped, refusal::CONNECTION_LOST),
-        (TrialUnavailable::DeadlinePassed, refusal::NO_ANSWER),
+        (
+            TrialUnavailable::TooOld,
+            refusal::ArgumentsTestReason::MachineTooOld.code(),
+        ),
+        (
+            TrialUnavailable::BusyWithJob,
+            refusal::ArgumentsTestReason::MachineBusy.code(),
+        ),
+        (
+            TrialUnavailable::BusyWithTrial,
+            refusal::ArgumentsTestReason::MachineTesting.code(),
+        ),
+        (
+            TrialUnavailable::LinkDropped,
+            refusal::ArgumentsTestReason::ConnectionLost.code(),
+        ),
+        (
+            TrialUnavailable::DeadlinePassed,
+            refusal::ArgumentsTestReason::NoAnswer.code(),
+        ),
     ];
     for (unavailable, reason) in cases {
         let stand = Stand::answering(Err(unavailable));
@@ -222,7 +249,10 @@ async fn a_worker_that_did_not_run_the_test_is_refused_with_its_own_code() {
     )
     .await
     .unwrap_err();
-    assert_eq!(error.validation_reason(), Some(refusal::NO_ANSWER));
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::ArgumentsTestReason::NoAnswer.code())
+    );
 }
 
 #[tokio::test]
@@ -270,7 +300,10 @@ async fn empty_arguments_are_refused_before_any_push() {
         let error = test_arguments_on(&stand, &blank, worker())
             .await
             .unwrap_err();
-        assert_eq!(error.validation_reason(), Some(refusal::NOTHING_TO_TEST));
+        assert_eq!(
+            error.validation_reason(),
+            Some(refusal::ArgumentsTestReason::NothingToTest.code())
+        );
     }
     let error = test_arguments_on(
         &stand,
@@ -279,7 +312,10 @@ async fn empty_arguments_are_refused_before_any_push() {
     )
     .await
     .unwrap_err();
-    assert_eq!(error.validation_reason(), Some(refusal::MACHINE_NOT_FOUND));
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::ArgumentsTestReason::MachineNotFound.code())
+    );
     // Arguments the guard refuses are refused as writing them is.
     let error = test_arguments_on(
         &stand,
@@ -308,5 +344,8 @@ async fn a_test_its_user_cancelled_ends_with_that_reason() {
     .await
     .expect("a cancelled test is a result");
     assert!(!result.passed);
-    assert_eq!(result.reason.as_deref(), Some(refusal::CANCELLED));
+    assert_eq!(
+        result.reason.as_ref().map(StoredReason::code),
+        Some(refusal::ArgumentsTestReason::Cancelled.code())
+    );
 }

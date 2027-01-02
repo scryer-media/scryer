@@ -1,6 +1,6 @@
 import type { ConfigFieldDef } from "./indexers";
 import type { MediaServerProvider } from "./settings";
-import type { TitleRecord } from "./titles";
+import type { Facet, TitleRecord } from "./titles";
 import type { ProviderConfigValue } from "@/lib/utils/provider-config";
 
 export type NotificationChannel = {
@@ -55,7 +55,8 @@ export type NotificationSubscriptionDraft = {
   targetId: string;
   eventTypes: string[];
   scope: string;
-  facetScopeIds: string[];
+  /** Picked facets; stored through `serializeNotificationFacetScope`. */
+  facetScopeIds: Facet[];
   titleScopeId: string;
   titleScopeTitle: TitleRecord | null;
   isEnabled: boolean;

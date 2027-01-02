@@ -288,6 +288,108 @@ fn episode_scope_view(
     }
 }
 
+/// The two batch deletes a file delete ends with take every wanted row of what
+/// they name and no other, and only the named films of a series change.
+#[tokio::test]
+async fn batch_unmonitoring_removes_only_the_named_wanted_rows() {
+    let (services, db) = temp_services("scryer_batch_scope_deletes").await;
+    let (catalog, workflow, _index_dir) = super::search_stores(&services).await;
+    let shows = super::show_store(&services);
+    for id in ["film-one", "film-two", "film-kept", "series"] {
+        TitleRepository::create(&catalog, make_test_title(id, None))
+            .await
+            .expect("title should insert");
+    }
+    for id in ["link-one", "link-two", "link-kept"] {
+        let mut link = super::title_tags::series_movie_link(id, "series");
+        // The store takes films of one name and year for the same film.
+        link.movie.title = format!("Film {id}");
+        ShowRepository::upsert_series_movie_link(&shows, link)
+            .await
+            .expect("series movie should insert");
+    }
+    let scope = |title_id: &str, id: &str, link_id: Option<&str>| AcquisitionScopeState {
+        episode_id: None,
+        collection_id: None,
+        season_number: None,
+        series_movie_link_id: link_id.map(str::to_string),
+        media_type: "movie".to_string(),
+        ..episode_scope_view(title_id, id, "", "")
+    };
+    for state in [
+        scope("film-one", "wanted-one", None),
+        scope("film-two", "wanted-two", None),
+        scope("film-kept", "wanted-kept", None),
+        scope("series", "wanted-link-one", Some("link-one")),
+        scope("series", "wanted-link-two", Some("link-two")),
+        scope("series", "wanted-link-kept", Some("link-kept")),
+    ] {
+        workflow
+            .ensure_acquisition_scope_state(&state)
+            .await
+            .expect("wanted row should insert");
+    }
+    let rows = || async {
+        sqlx::query_scalar::<_, String>("SELECT id FROM wanted_items ORDER BY id")
+            .fetch_all(services.pool())
+            .await
+            .expect("list wanted rows")
+    };
+    let before = rows().await;
+    assert_eq!(before.len(), 6, "{before:?}");
+
+    workflow
+        .delete_acquisition_scope_states_for_titles(&["film-one".into(), "film-two".into()])
+        .await
+        .expect("delete the films' rows");
+    assert_eq!(
+        rows().await,
+        [
+            "wanted-kept",
+            "wanted-link-kept",
+            "wanted-link-one",
+            "wanted-link-two"
+        ]
+    );
+
+    let link_ids = ["link-one".to_string(), "link-two".to_string()];
+    ShowRepository::set_series_movie_links_monitored(&shows, &link_ids, false)
+        .await
+        .expect("unmonitor the series movies");
+    workflow
+        .delete_acquisition_scope_states_for_series_movie_links(&link_ids)
+        .await
+        .expect("delete the series movies' rows");
+    assert_eq!(rows().await, ["wanted-kept", "wanted-link-kept"]);
+    let mut links = ShowRepository::list_series_movie_links_for_titles(&shows, &["series".into()])
+        .await
+        .expect("list the series movies")
+        .into_iter()
+        .map(|link| (link.id, link.monitored, link.monitoring_override))
+        .collect::<Vec<_>>();
+    links.sort();
+    assert_eq!(
+        links,
+        [
+            ("link-kept".to_string(), true, None),
+            ("link-one".to_string(), false, Some(false)),
+            ("link-two".to_string(), false, Some(false)),
+        ]
+    );
+
+    workflow
+        .delete_acquisition_scope_states_for_titles(&[])
+        .await
+        .expect("no titles");
+    workflow
+        .delete_acquisition_scope_states_for_series_movie_links(&[])
+        .await
+        .expect("no series movies");
+    assert_eq!(rows().await, ["wanted-kept", "wanted-link-kept"]);
+
+    let _ = std::fs::remove_file(db);
+}
+
 #[tokio::test]
 async fn episode_scopes_of_one_collection_get_their_own_state_rows() {
     let (services, db) = temp_services("scryer_episode_scope_rows").await;
@@ -624,7 +726,12 @@ async fn repeated_identical_release_decisions_update_in_place() {
         "a repeat of the same verdict addresses the row that already holds it"
     );
     let stored = workflow
-        .list_release_decisions_for_acquisition_scope_state(&wanted.id, 50, 0)
+        .list_release_decisions_for_acquisition_scope_state(
+            &wanted.id,
+            50,
+            0,
+            scryer_application::ExplanationRead::Read,
+        )
         .await
         .expect("decisions should load");
     assert_eq!(
@@ -765,9 +872,10 @@ async fn release_decision_explanations_are_compressed_and_hydrated_across_read_p
             candidate_score: 1050,
             current_score: Some(1000),
             score_delta: Some(50),
-            explanation_json: Some(scryer_application::ReleaseDecisionExplanation::from_value(
-                &explanation,
-            )),
+            explanation_json: Some(
+                scryer_codec::json::from_str(&explanation_json)
+                    .expect("the explanation document reads"),
+            ),
             created_at: now.to_rfc3339(),
         })
         .await
@@ -788,19 +896,38 @@ async fn release_decision_explanations_are_compressed_and_hydrated_across_read_p
     assert!(encoded.len() < explanation_json.len());
 
     let decisions = workflow
-        .list_release_decisions_for_title(&title.id, 10, 0)
+        .list_release_decisions_for_title(
+            &title.id,
+            10,
+            0,
+            scryer_application::ExplanationRead::Read,
+        )
         .await
         .expect("decisions should list");
     assert_eq!(decisions.len(), 1);
+    let unexplained = workflow
+        .list_release_decisions_for_title(
+            &title.id,
+            10,
+            0,
+            scryer_application::ExplanationRead::Skip,
+        )
+        .await
+        .expect("decisions should list without explanations");
+    assert_eq!(unexplained.len(), 1);
+    assert!(unexplained[0].explanation_json.is_none());
+    assert_eq!(unexplained[0].id, decisions[0].id);
+    assert_eq!(unexplained[0].decision_code, decisions[0].decision_code);
+    assert_eq!(unexplained[0].created_at, decisions[0].created_at);
     assert_eq!(
-        serde_json::from_str::<serde_json::Value>(
+        scryer_codec::json::to_string(
             decisions[0]
                 .explanation_json
-                .as_deref()
+                .as_ref()
                 .expect("listed explanation should decode")
         )
-        .expect("listed explanation should remain JSON"),
-        explanation
+        .expect("listed explanation writes"),
+        explanation_json
     );
 
     let wanted_items = workflow
@@ -816,15 +943,48 @@ async fn release_decision_explanations_are_compressed_and_hydrated_across_read_p
         .as_ref()
         .expect("latest decision should hydrate");
     assert_eq!(
-        serde_json::from_str::<serde_json::Value>(
+        scryer_codec::json::to_string(
             latest
                 .explanation_json
-                .as_deref()
+                .as_ref()
                 .expect("latest explanation should decode")
         )
-        .expect("latest explanation should remain JSON"),
-        explanation
+        .expect("latest explanation writes"),
+        explanation_json
     );
+
+    let unexplained = workflow
+        .list_acquisition_scope_states(AcquisitionScopeStatesQuery {
+            title_id: Some(title.id.clone()),
+            limit: 10,
+            explanation: scryer_application::ExplanationRead::Skip,
+            ..AcquisitionScopeStatesQuery::default()
+        })
+        .await
+        .expect("wanted item should list without its explanation");
+    let mut expected = wanted_items.clone();
+    expected[0]
+        .latest_release_decision
+        .as_mut()
+        .expect("latest decision")
+        .explanation_json = None;
+    assert_eq!(format!("{unexplained:?}"), format!("{expected:?}"));
+    for (explanation, explained) in [
+        (scryer_application::ExplanationRead::Read, true),
+        (scryer_application::ExplanationRead::Skip, false),
+    ] {
+        let single = workflow
+            .get_acquisition_scope_state_by_id_reading(&wanted.id, explanation)
+            .await
+            .expect("wanted item should load")
+            .expect("wanted item exists");
+        let decision = single
+            .latest_release_decision
+            .expect("latest decision is read either way");
+        assert_eq!(decision.id, "decision-explanation");
+        assert_eq!(decision.decision_code, "episode_mismatch");
+        assert_eq!(decision.explanation_json.is_some(), explained);
+    }
 
     sqlx::query("UPDATE release_decisions SET explanation_json = x'0200' WHERE id = ?")
         .bind("decision-explanation")
@@ -832,7 +992,12 @@ async fn release_decision_explanations_are_compressed_and_hydrated_across_read_p
         .await
         .expect("explanation should corrupt for the read-path test");
     let corrupt = workflow
-        .list_release_decisions_for_title(&title.id, 10, 0)
+        .list_release_decisions_for_title(
+            &title.id,
+            10,
+            0,
+            scryer_application::ExplanationRead::Read,
+        )
         .await
         .expect("corrupt explanation must not fail the decision list");
     assert_eq!(corrupt.len(), 1);
@@ -851,35 +1016,6 @@ async fn release_decision_explanations_are_compressed_and_hydrated_across_read_p
         .expect("corruption must preserve the latest decision");
     assert_eq!(corrupt_latest.id, "decision-explanation");
     assert_eq!(corrupt_latest.explanation_json, None);
-
-    workflow
-        .insert_release_decision(&ReleaseDecision {
-            id: "decision-invalid-explanation".to_string(),
-            wanted_item_id: wanted.id.clone(),
-            title_id: title.id.clone(),
-            release_title: "Invalid Explanation".to_string(),
-            release_url: None,
-            release_size_bytes: None,
-            decision_code: "episode_mismatch".to_string(),
-            candidate_score: 0,
-            current_score: None,
-            score_delta: None,
-            explanation_json: Some(scryer_application::ReleaseDecisionExplanation::untrusted(
-                "not-json",
-            )),
-            created_at: (now + chrono::Duration::seconds(1)).to_rfc3339(),
-        })
-        .await
-        .expect("invalid explanation should not suppress its decision row");
-    let invalid_stored = sqlx::query("SELECT explanation_json FROM release_decisions WHERE id = ?")
-        .bind("decision-invalid-explanation")
-        .fetch_one(services.pool())
-        .await
-        .expect("invalid-explanation decision should remain stored");
-    assert_eq!(
-        invalid_stored.get::<Option<Vec<u8>>, _>("explanation_json"),
-        None
-    );
 
     let _ = std::fs::remove_file(db);
 }
@@ -1676,16 +1812,14 @@ async fn release_decision_batch_with_explanations_matches_per_row_across_chunks(
             };
             let explanation_json = match index % 11 {
                 0 => None,
-                5 => Some(scryer_application::ReleaseDecisionExplanation::untrusted(
-                    "not-json",
-                )),
-                // Foreign text with whitespace is canonicalized before storing.
-                8 => Some(scryer_application::ReleaseDecisionExplanation::untrusted(
-                    serde_json::to_string_pretty(&explanation()).unwrap(),
-                )),
-                _ => Some(scryer_application::ReleaseDecisionExplanation::from_value(
-                    &explanation(),
-                )),
+                // A scoring log alone, as a parked release records it.
+                5 => Some(
+                    scryer_codec::json::from_str(
+                        r#"[{"code":"rule_0","delta":0,"kind":"score_contribution"}]"#,
+                    )
+                    .unwrap(),
+                ),
+                _ => Some(scryer_codec::json::from_str(&explanation().to_string()).unwrap()),
             };
             scryer_application::ReleaseDecision {
                 id: format!("decision-{index:04}"),

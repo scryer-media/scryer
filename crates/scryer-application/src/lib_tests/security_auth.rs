@@ -1,7 +1,7 @@
 use super::*;
 use std::assert_matches;
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn session_duration_controls_new_tokens_for_both_persistence_modes() {
     let settings = Arc::new(StoredSettingsRepo::default());
     let (app, admin) = bootstrap_with_settings_repo_and_profiles(
@@ -51,7 +51,7 @@ async fn session_duration_controls_new_tokens_for_both_persistence_modes() {
     assert_eq!(app.mfa_enrollment_token_lifetime(), 10 * 60);
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "6", test)]
 fn hash_and_validate_password_round_trip() {
     let (app, _user) = bootstrap();
     let hashed = app
@@ -68,14 +68,14 @@ fn hash_and_validate_password_round_trip() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "6", test)]
 fn hash_version_is_explicit() {
     let (app, _user) = bootstrap();
 
     assert!(app.hash_password("abc").expect("hash").starts_with("v2$"));
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "6", test)]
 fn v1_password_hashes_are_rejected() {
     let (app, _user) = bootstrap();
     // The legacy `v1$<salt>$<sha256(salt+password)>` form is retired. Migration
@@ -87,7 +87,7 @@ fn v1_password_hashes_are_rejected() {
     assert!(app.validate_password("legacy-pass", &v1_hash).is_err());
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "6", test)]
 fn login_failure_delay_targets_stay_in_configured_ranges() {
     assert_eq!(
         AppUseCase::login_failure_delay_target_for_random(
@@ -113,7 +113,7 @@ fn login_failure_delay_targets_stay_in_configured_ranges() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "6", test)]
 fn login_failure_delay_ranges_match_and_do_not_go_negative() {
     assert_eq!(
         AppUseCase::login_failure_delay_target_for_random(
@@ -132,7 +132,7 @@ fn login_failure_delay_ranges_match_and_do_not_go_negative() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn empty_local_login_inputs_use_masked_failure_delay() {
     let (app, _) = bootstrap();
     let started = std::time::Instant::now();
@@ -146,7 +146,7 @@ async fn empty_local_login_inputs_use_masked_failure_delay() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn existing_short_password_remains_valid_after_minimum_is_raised() {
     let (app, admin) = bootstrap_with_settings_repo_and_profiles(
         Arc::new(StoredSettingsRepo::default()),
@@ -168,7 +168,7 @@ async fn existing_short_password_remains_valid_after_minimum_is_raised() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .expect("create short-password user");
 
@@ -201,8 +201,8 @@ async fn existing_short_password_remains_valid_after_minimum_is_raised() {
         panic!("expected password refusal facts");
     };
     assert_eq!(
-        reason,
-        crate::error_reasons::security::PASSWORD_OUT_OF_RANGE
+        crate::SecurityReason::parse(reason),
+        Some(crate::SecurityReason::PasswordOutOfRange)
     );
     assert_eq!(facts, vec![crate::RefusalFact::new("minLength", "12")]);
     app.validate_new_local_password(&"x".repeat(11))
@@ -219,7 +219,7 @@ async fn existing_short_password_remains_valid_after_minimum_is_raised() {
     assert_eq!(authenticated.id, user.id);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn security_settings_read_legacy_totp_mfa_keys_when_new_keys_are_unset() {
     let settings = Arc::new(StoredSettingsRepo::default());
     let settings_handle = settings.clone();
@@ -272,7 +272,7 @@ async fn security_settings_read_legacy_totp_mfa_keys_when_new_keys_are_unset() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn emby_totp_requirement_round_trips_through_settings_values() {
     let settings = Arc::new(StoredSettingsRepo::default());
     let settings_handle = settings.clone();
@@ -321,7 +321,7 @@ async fn emby_totp_requirement_round_trips_through_settings_values() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn security_settings_do_not_overwrite_new_mfa_keys_with_legacy_values() {
     let settings = Arc::new(StoredSettingsRepo::default());
     let settings_handle = settings.clone();
@@ -388,7 +388,7 @@ async fn security_settings_do_not_overwrite_new_mfa_keys_with_legacy_values() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn local_password_login_requires_exact_spacing() {
     let (app, _) = bootstrap();
     let password = "  exact-pass  ";
@@ -403,7 +403,7 @@ async fn local_password_login_requires_exact_spacing() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .expect("create spaced-password user");
 
@@ -419,7 +419,7 @@ async fn local_password_login_requires_exact_spacing() {
     assert!(trimmed.is_err(), "trimmed password must be rejected");
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn change_own_password_requires_exact_current_password_spacing() {
     let (app, _) = bootstrap();
     let old_password = "  old-pass  ";
@@ -435,7 +435,7 @@ async fn change_own_password_requires_exact_current_password_spacing() {
         .services
         .identity
         .users
-        .create(user)
+        .create(user, Default::default())
         .await
         .expect("create exact-current-password user");
 
@@ -466,13 +466,13 @@ async fn change_own_password_requires_exact_current_password_spacing() {
 
 // ── password edge cases ───────────────────────────────────────────────────
 
-#[test]
+#[cfg_attr(unit_test_group = "6", test)]
 fn hash_password_empty_returns_error() {
     let (app, _) = bootstrap();
     assert!(app.hash_password("").is_err());
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "6", test)]
 fn hash_password_preserves_password_spacing() {
     let (app, _) = bootstrap();
     let password = "  P@ssw0rd  ";
@@ -488,7 +488,7 @@ fn hash_password_preserves_password_spacing() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "6", test)]
 fn validate_password_v1_malformed_no_salt_separator() {
     let (app, _) = bootstrap();
     // Only "v1" prefix, no $ after it
@@ -501,7 +501,7 @@ fn validate_password_v1_malformed_no_salt_separator() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "6", test)]
 fn validate_password_v1_malformed_no_hash_component() {
     let (app, _) = bootstrap();
     // Has v1$salt but no third segment
@@ -514,7 +514,7 @@ fn validate_password_v1_malformed_no_hash_component() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "6", test)]
 fn validate_password_unknown_version_returns_error() {
     let (app, _) = bootstrap();
     assert!(app.validate_password_hash("v99$somehash").is_err());
@@ -524,7 +524,7 @@ fn validate_password_unknown_version_returns_error() {
 
 // ── JWT round-trip ────────────────────────────────────────────────────────
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn issue_and_authenticate_token_round_trips() {
     let (app, _) = bootstrap();
     let user = User {
@@ -538,7 +538,7 @@ async fn issue_and_authenticate_token_round_trips() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .unwrap();
     let token = app.issue_access_token(&user).await.expect("issue token");
@@ -550,7 +550,7 @@ async fn issue_and_authenticate_token_round_trips() {
     assert_eq!(decoded.username, user.username);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn token_signed_without_auth_session_version_authenticates() {
     let (app, _) = bootstrap();
     let user = User {
@@ -564,17 +564,18 @@ async fn token_signed_without_auth_session_version_authenticates() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .unwrap();
     let claims = JwtClaims {
+        paired_device_id: None,
+        sign_in: crate::types::SessionSignIn::Scryer,
         sub: user.id.clone(),
         exp: Utc::now().timestamp() + 3600,
         iat: Utc::now().timestamp(),
         iss: app.auth.issuer.clone(),
         username: user.username.clone(),
         app_permissions: vec![],
-        library_permissions: vec![],
         mfa_verified_until: None,
         mfa_step_up_verified_until: None,
         security_action_verified_until: None,
@@ -588,7 +589,7 @@ async fn token_signed_without_auth_session_version_authenticates() {
         password_change_required_after_enrollment: false,
     };
     let header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
-    let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH, &[]);
+    let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH);
     let key = jsonwebtoken::EncodingKey::from_secret(&signing_key).expect("valid test signing key");
     let token = jsonwebtoken::encode(&header, &claims, &key).expect("encode token");
 
@@ -599,7 +600,7 @@ async fn token_signed_without_auth_session_version_authenticates() {
     assert_eq!(decoded.id, user.id);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn token_forged_with_the_credential_salt_is_rejected() {
     let (app, _) = bootstrap();
     assert_ne!(app.auth.jwt_signing_salt, app.auth.session_signing_salt);
@@ -614,17 +615,18 @@ async fn token_forged_with_the_credential_salt_is_rejected() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .unwrap();
     let claims = JwtClaims {
+        paired_device_id: None,
+        sign_in: crate::types::SessionSignIn::Scryer,
         sub: user.id.clone(),
         exp: Utc::now().timestamp() + 3600,
         iat: Utc::now().timestamp(),
         iss: app.auth.issuer.clone(),
         username: user.username.clone(),
         app_permissions: vec![],
-        library_permissions: vec![],
         mfa_verified_until: None,
         mfa_step_up_verified_until: None,
         security_action_verified_until: None,
@@ -639,7 +641,7 @@ async fn token_forged_with_the_credential_salt_is_rejected() {
     };
     let header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
     let encode_with = |salt: &str| {
-        let signing_key = test_derive_jwt_key(salt, TEST_PASSWORD_HASH, &[]);
+        let signing_key = test_derive_jwt_key(salt, TEST_PASSWORD_HASH);
         jsonwebtoken::encode(
             &header,
             &claims,
@@ -661,11 +663,10 @@ async fn token_forged_with_the_credential_salt_is_rejected() {
     assert_eq!(decoded.id, user.id);
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "6", test)]
 fn session_signing_salt_follows_explicit_secret_or_master_key() {
-    use base64::Engine as _;
-    let master_key = base64::engine::general_purpose::STANDARD.encode([7u8; 32]);
-    let other_master_key = base64::engine::general_purpose::STANDARD.encode([8u8; 32]);
+    let master_key = base64_simd::STANDARD.encode_to_string([7u8; 32]);
+    let other_master_key = base64_simd::STANDARD.encode_to_string([8u8; 32]);
 
     assert_eq!(
         JwtAuthConfig::select_session_signing_salt(Some("explicit-secret"), &master_key).unwrap(),
@@ -688,13 +689,13 @@ fn session_signing_salt_follows_explicit_secret_or_master_key() {
     assert!(JwtAuthConfig::derive_session_signing_salt("not base64!").is_err());
     assert!(
         JwtAuthConfig::derive_session_signing_salt(
-            &base64::engine::general_purpose::STANDARD.encode([7u8; 16])
+            &base64_simd::STANDARD.encode_to_string([7u8; 16])
         )
         .is_err()
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn issue_mfa_enrollment_token_sets_enrollment_scope() {
     let (app, _) = bootstrap();
     let user = User {
@@ -708,7 +709,7 @@ async fn issue_mfa_enrollment_token_sets_enrollment_scope() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .unwrap();
 
@@ -738,7 +739,7 @@ async fn issue_mfa_enrollment_token_sets_enrollment_scope() {
     assert!(persistent_claims.persist_session);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn login_mfa_claim_does_not_imply_step_up_claim() {
     let (app, _) = bootstrap();
     let user = User {
@@ -752,7 +753,7 @@ async fn login_mfa_claim_does_not_imply_step_up_claim() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .unwrap();
 
@@ -786,7 +787,7 @@ async fn login_mfa_claim_does_not_imply_step_up_claim() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn legacy_token_without_scope_claim_defaults_to_full_scope() {
     #[derive(serde::Serialize)]
     struct LegacyJwtClaims {
@@ -815,7 +816,7 @@ async fn legacy_token_without_scope_claim_defaults_to_full_scope() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .unwrap();
     let claims = LegacyJwtClaims {
@@ -829,7 +830,7 @@ async fn legacy_token_without_scope_claim_defaults_to_full_scope() {
         mfa_verified_until: None,
     };
     let header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
-    let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH, &[]);
+    let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH);
     let key = jsonwebtoken::EncodingKey::from_secret(&signing_key).expect("valid test signing key");
     let token = jsonwebtoken::encode(&header, &claims, &key).expect("encode legacy token");
 
@@ -842,8 +843,8 @@ async fn legacy_token_without_scope_claim_defaults_to_full_scope() {
     assert_eq!(token_claims.session_scope, JwtSessionScope::Full);
 }
 
-#[tokio::test]
-async fn permission_claims_survive_token_round_trip() {
+#[cfg_attr(unit_test_group = "6", tokio::test)]
+async fn issued_tokens_carry_no_permission_claims() {
     let (app, admin) = bootstrap();
     let user = create_user_with_permissions(
         &app,
@@ -859,29 +860,25 @@ async fn permission_claims_survive_token_round_trip() {
     .await
     .expect("create user");
     let token = app.issue_access_token(&user).await.expect("issue token");
-    let decoded =
-        jsonwebtoken::dangerous::insecure_decode::<JwtClaims>(&token).expect("token should decode");
+    let decoded = jsonwebtoken::dangerous::insecure_decode::<serde_json::Value>(&token)
+        .expect("token should decode");
+    let claims = decoded.claims.as_object().expect("claims are an object");
+    assert!(!claims.contains_key("appPermissions"));
+    assert!(!claims.contains_key("libraryPermissions"));
+
+    // The permissions come from the account on every request instead.
+    let authenticated = app.authenticate_token(&token).await.expect("authenticate");
+    let authorization = app
+        .load_user_authorization(&authenticated)
+        .await
+        .expect("load authorization");
+    assert!(authorization.has_app_permission(scryer_domain::AppPermission::ManageUsers));
     assert!(
-        decoded
-            .claims
-            .app_permissions
-            .contains(&"manageUsers".to_string())
+        authorization.has_any_library_permission(scryer_domain::LibraryPermission::ManageTitles)
     );
-    assert!(
-        decoded
-            .claims
-            .app_permissions
-            .contains(&"managePermissions".to_string())
-    );
-    // Manage Titles implies View, so storage, and the claim built from it,
-    // carries only the broader bit; readers expand it the same way.
-    assert!(decoded.claims.library_permissions.iter().any(|grant| {
-        grant.permissions.contains(&"manageTitles".to_string())
-            && !grant.permissions.contains(&"view".to_string())
-    }));
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn oauth_access_token_omits_app_permissions_and_actor_capabilities() {
     let (app, admin) = bootstrap();
     let user = create_user_with_permissions(
@@ -933,7 +930,7 @@ async fn oauth_access_token_omits_app_permissions_and_actor_capabilities() {
     assert!(token_claims.actor_capabilities.is_empty());
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn authless_oauth_access_token_carries_authless_source_without_app_permissions() {
     let (app, admin) = bootstrap();
     let user = create_user_with_permissions(
@@ -982,7 +979,7 @@ async fn authless_oauth_access_token_carries_authless_source_without_app_permiss
     assert!(token_claims.actor_capabilities.is_empty());
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn oauth_redirect_validation_and_code_exchange_reject_fragments() {
     let (app, _) = bootstrap();
     let redirect_uri = "http://127.0.0.1:49152/callback";
@@ -999,8 +996,8 @@ async fn oauth_redirect_validation_and_code_exchange_reject_fragments() {
     {
         AppError::ValidationRefused { reason, .. } => {
             assert_eq!(
-                reason,
-                crate::error_reasons::oauth::REDIRECT_URI_FRAGMENT_FORBIDDEN
+                crate::OAuthReason::parse(reason),
+                Some(crate::OAuthReason::RedirectUriFragmentForbidden)
             );
         }
         other => panic!("expected redirect_uri validation error, got {other}"),
@@ -1019,15 +1016,15 @@ async fn oauth_redirect_validation_and_code_exchange_reject_fragments() {
     {
         AppError::ValidationRefused { reason, .. } => {
             assert_eq!(
-                reason,
-                crate::error_reasons::oauth::REDIRECT_URI_FRAGMENT_FORBIDDEN
+                crate::OAuthReason::parse(reason),
+                Some(crate::OAuthReason::RedirectUriFragmentForbidden)
             );
         }
         other => panic!("expected token redirect_uri validation error, got {other}"),
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn oauth_token_with_app_permissions_is_rejected_during_authentication() {
     let (app, _) = bootstrap();
     let user = User {
@@ -1041,7 +1038,7 @@ async fn oauth_token_with_app_permissions_is_rejected_during_authentication() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .expect("create user");
     app.ensure_jwt_signing_keys_loaded()
@@ -1049,13 +1046,14 @@ async fn oauth_token_with_app_permissions_is_rejected_during_authentication() {
         .expect("seed signing key cache");
 
     let claims = JwtClaims {
+        paired_device_id: None,
+        sign_in: crate::types::SessionSignIn::Scryer,
         sub: user.id.clone(),
         exp: Utc::now().timestamp() + 3600,
         iat: Utc::now().timestamp(),
         iss: app.auth.issuer.clone(),
         username: user.username.clone(),
         app_permissions: vec!["manageSystemSettings".to_string()],
-        library_permissions: vec![],
         mfa_verified_until: None,
         mfa_step_up_verified_until: None,
         security_action_verified_until: None,
@@ -1069,7 +1067,7 @@ async fn oauth_token_with_app_permissions_is_rejected_during_authentication() {
         password_change_required_after_enrollment: false,
     };
     let header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
-    let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH, &[]);
+    let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH);
     let key = jsonwebtoken::EncodingKey::from_secret(&signing_key).expect("valid test signing key");
     let token = jsonwebtoken::encode(&header, &claims, &key).expect("encode token");
 
@@ -1080,15 +1078,15 @@ async fn oauth_token_with_app_permissions_is_rejected_during_authentication() {
     match error {
         AppError::UnauthorizedReason { reason, .. } => {
             assert_eq!(
-                reason,
-                crate::error_reasons::security::OAUTH_TOKENS_CANNOT_CARRY_APP_PERMISSIONS
+                crate::SecurityReason::parse(reason),
+                Some(crate::SecurityReason::OauthTokensCannotCarryAppPermissions)
             );
         }
         other => panic!("expected OAuth app-permission rejection, got {other}"),
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn oauth_token_with_actor_capabilities_is_rejected_during_authentication() {
     let (app, _) = bootstrap();
     let user = User {
@@ -1102,7 +1100,7 @@ async fn oauth_token_with_actor_capabilities_is_rejected_during_authentication()
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .expect("create user");
     app.ensure_jwt_signing_keys_loaded()
@@ -1110,13 +1108,14 @@ async fn oauth_token_with_actor_capabilities_is_rejected_during_authentication()
         .expect("seed signing key cache");
 
     let claims = JwtClaims {
+        paired_device_id: None,
+        sign_in: crate::types::SessionSignIn::Scryer,
         sub: user.id.clone(),
         exp: Utc::now().timestamp() + 3600,
         iat: Utc::now().timestamp(),
         iss: app.auth.issuer.clone(),
         username: user.username.clone(),
         app_permissions: vec![],
-        library_permissions: vec![],
         mfa_verified_until: None,
         mfa_step_up_verified_until: None,
         security_action_verified_until: None,
@@ -1130,7 +1129,7 @@ async fn oauth_token_with_actor_capabilities_is_rejected_during_authentication()
         password_change_required_after_enrollment: false,
     };
     let header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
-    let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH, &[]);
+    let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH);
     let key = jsonwebtoken::EncodingKey::from_secret(&signing_key).expect("valid test signing key");
     let token = jsonwebtoken::encode(&header, &claims, &key).expect("encode token");
 
@@ -1141,15 +1140,15 @@ async fn oauth_token_with_actor_capabilities_is_rejected_during_authentication()
     match error {
         AppError::UnauthorizedReason { reason, .. } => {
             assert_eq!(
-                reason,
-                crate::error_reasons::security::OAUTH_TOKENS_CANNOT_CARRY_ACTOR_CAPABILITIES
+                crate::SecurityReason::parse(reason),
+                Some(crate::SecurityReason::OauthTokensCannotCarryActorCapabilities)
             );
         }
         other => panic!("expected OAuth actor-capability rejection, got {other}"),
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn release_candidate_token_resolves_password_without_exposing_it() {
     let (app, admin) = bootstrap();
     let (_created, authenticated_user) = create_authenticated_user(
@@ -1185,8 +1184,8 @@ async fn release_candidate_token_resolves_password_without_exposing_it() {
         .expect("candidate token should issue");
     let payload = token.split('.').nth(1).expect("jwt payload segment");
     let payload_json = String::from_utf8(
-        base64::engine::general_purpose::URL_SAFE_NO_PAD
-            .decode(payload)
+        base64_simd::URL_SAFE_NO_PAD
+            .decode_to_vec(payload)
             .expect("jwt payload should decode"),
     )
     .expect("jwt payload should be utf-8");
@@ -1220,7 +1219,7 @@ async fn release_candidate_token_resolves_password_without_exposing_it() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn release_candidate_token_rejects_missing_password_ticket() {
     let (app, admin) = bootstrap();
     let (_created, authenticated_user) = create_authenticated_user(
@@ -1278,7 +1277,7 @@ async fn release_candidate_token_rejects_missing_password_ticket() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn release_candidate_token_keeps_flag_like_passwords_behind_a_ticket() {
     let (app, admin) = bootstrap();
     let (_created, authenticated_user) = create_authenticated_user(
@@ -1331,7 +1330,7 @@ async fn release_candidate_token_keeps_flag_like_passwords_behind_a_ticket() {
     assert_eq!(decoded.source_password.as_deref(), Some("protected"));
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn release_candidate_token_round_trips_episode_set_scope() {
     let (app, admin) = bootstrap();
     let (_created, authenticated_user) = create_authenticated_user(
@@ -1376,7 +1375,7 @@ async fn release_candidate_token_round_trips_episode_set_scope() {
     assert_eq!(signed_scope, scope);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn release_candidate_token_carries_size_and_seeder_count_to_redemption() {
     let (app, admin) = bootstrap();
     let (_created, authenticated_user) = create_authenticated_user(
@@ -1430,7 +1429,7 @@ async fn release_candidate_token_carries_size_and_seeder_count_to_redemption() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_token_minted_before_this_feature_still_redeems() {
     // The legacy-token grace: claims without a `seeders` field deserialize as
     // unknown, and unknown is eligible. A candidate whose count was known to be
@@ -1479,7 +1478,7 @@ async fn a_token_minted_before_this_feature_still_redeems() {
     assert_eq!(decoded.info_hash_hint, None);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn release_candidate_token_rejects_tampering() {
     let (app, admin) = bootstrap();
     let (_created, authenticated_user) = create_authenticated_user(
@@ -1525,7 +1524,7 @@ async fn release_candidate_token_rejects_tampering() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn release_candidate_token_rejects_actor_title_and_scope_mismatch() {
     let (app, admin) = bootstrap();
     let (_created, authenticated_user) = create_authenticated_user(
@@ -1602,7 +1601,7 @@ async fn release_candidate_token_rejects_actor_title_and_scope_mismatch() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn release_candidate_token_is_invalidated_by_password_rotation() {
     let (app, admin) = bootstrap();
     let (created, authenticated_user) = create_authenticated_user(
@@ -1651,8 +1650,8 @@ async fn release_candidate_token_is_invalidated_by_password_rotation() {
     );
 }
 
-#[tokio::test]
-async fn release_candidate_token_is_invalidated_by_permission_change() {
+#[cfg_attr(unit_test_group = "6", tokio::test)]
+async fn release_candidate_token_survives_a_permission_change() {
     let (app, admin) = bootstrap();
     let (created, authenticated_user) = create_authenticated_user(
         &app,
@@ -1698,13 +1697,15 @@ async fn release_candidate_token_is_invalidated_by_permission_change() {
             &token,
         )
         .await;
+    // Using the candidate checks the library permission live; the token
+    // itself stays valid while the session does.
     assert!(
-        result.is_err(),
-        "candidate token should be rejected after permission change"
+        result.is_ok(),
+        "candidate token should survive a permission change: {result:?}"
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn backup_download_token_round_trips() {
     let (app, admin) = bootstrap();
     let (_created, authenticated_user) = create_authenticated_user(
@@ -1730,7 +1731,7 @@ async fn backup_download_token_round_trips() {
     .expect("backup download token should verify");
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn backup_download_token_rejects_tampering_and_filename_mismatch() {
     let (app, admin) = bootstrap();
     let (_created, authenticated_user) = create_authenticated_user(
@@ -1771,7 +1772,7 @@ async fn backup_download_token_rejects_tampering_and_filename_mismatch() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn backup_download_token_rejects_wrong_kind_and_expired_claims() {
     let (app, admin) = bootstrap();
     let (_created, authenticated_user) = create_authenticated_user(
@@ -1834,8 +1835,8 @@ async fn backup_download_token_rejects_wrong_kind_and_expired_claims() {
     );
 }
 
-#[tokio::test]
-async fn backup_download_token_is_invalidated_by_permission_change() {
+#[cfg_attr(unit_test_group = "6", tokio::test)]
+async fn backup_download_token_survives_a_permission_change() {
     let (app, admin) = bootstrap();
     let (created, authenticated_user) = create_authenticated_user(
         &app,
@@ -1869,13 +1870,15 @@ async fn backup_download_token_is_invalidated_by_permission_change() {
             &ticket.token,
         )
         .await;
+    // Downloading checks Manage System Settings live; the ticket itself
+    // stays valid while the session does.
     assert!(
-        result.is_err(),
-        "backup download token should be rejected after permission change"
+        result.is_ok(),
+        "backup download token should survive a permission change: {result:?}"
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn expired_token_returns_unauthorized() {
     let (app, _) = bootstrap();
     let user = User {
@@ -1889,18 +1892,19 @@ async fn expired_token_returns_unauthorized() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .unwrap();
     // Encode a token with an exp 100 seconds in the past
     let claims = JwtClaims {
+        paired_device_id: None,
+        sign_in: crate::types::SessionSignIn::Scryer,
         sub: user.id.clone(),
         exp: Utc::now().timestamp() - 100,
         iat: Utc::now().timestamp() - 200,
         iss: app.auth.issuer.clone(),
         username: user.username.clone(),
         app_permissions: vec![],
-        library_permissions: vec![],
         mfa_verified_until: None,
         mfa_step_up_verified_until: None,
         security_action_verified_until: None,
@@ -1914,14 +1918,14 @@ async fn expired_token_returns_unauthorized() {
         password_change_required_after_enrollment: false,
     };
     let header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
-    let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH, &[]);
+    let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH);
     let key = jsonwebtoken::EncodingKey::from_secret(&signing_key).expect("valid test signing key");
     let expired_token = jsonwebtoken::encode(&header, &claims, &key).expect("encode");
     let result = app.authenticate_token(&expired_token).await;
     assert!(result.is_err(), "expired token should be rejected");
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn wrong_issuer_token_returns_unauthorized() {
     let (app, _) = bootstrap();
     let user = User {
@@ -1935,17 +1939,18 @@ async fn wrong_issuer_token_returns_unauthorized() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .unwrap();
     let claims = JwtClaims {
+        paired_device_id: None,
+        sign_in: crate::types::SessionSignIn::Scryer,
         sub: user.id.clone(),
         exp: Utc::now().timestamp() + 3600,
         iat: Utc::now().timestamp(),
         iss: "wrong-issuer".to_string(),
         username: user.username.clone(),
         app_permissions: vec![],
-        library_permissions: vec![],
         mfa_verified_until: None,
         mfa_step_up_verified_until: None,
         security_action_verified_until: None,
@@ -1959,7 +1964,7 @@ async fn wrong_issuer_token_returns_unauthorized() {
         password_change_required_after_enrollment: false,
     };
     let header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
-    let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH, &[]);
+    let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH);
     let key = jsonwebtoken::EncodingKey::from_secret(&signing_key).expect("valid test signing key");
     let bad_token = jsonwebtoken::encode(&header, &claims, &key).expect("encode");
     let result = app.authenticate_token(&bad_token).await;
@@ -1969,7 +1974,7 @@ async fn wrong_issuer_token_returns_unauthorized() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn authenticate_token_uses_cached_signing_key_and_loads_current_user() {
     let users = Arc::new(MockUserRepo::default());
     let (app, _) = bootstrap_with_user_repo(users.clone());
@@ -1984,7 +1989,7 @@ async fn authenticate_token_uses_cached_signing_key_and_loads_current_user() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .unwrap();
 
@@ -1996,21 +2001,26 @@ async fn authenticate_token_uses_cached_signing_key_and_loads_current_user() {
         .await
         .expect("authenticate token from warm cache");
 
-    assert_eq!(users.get_by_id_call_count(), 3);
+    // Issuing reads the account for its password, and the first request
+    // loads it.
+    assert_eq!(users.get_by_id_call_count(), 2);
     assert_eq!(users.list_all_call_count(), 1);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn passkey_registration_allows_external_user() {
     let users = Arc::new(MockUserRepo::default());
     let mut user = test_user_with_app_permissions("jellyfin_user", AppPermissionMask::NONE);
     user.account_kind = scryer_domain::UserAccountKind::ExternalAutoProvisioned;
     user.authorization.actor_capabilities = scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT;
-    users.create(user.clone()).await.expect("create user");
+    users
+        .create(user.clone(), Default::default())
+        .await
+        .expect("create user");
 
     let (mut app, _) = bootstrap_with_user_repo(users);
     let origin = url::Url::parse("https://scryer.test").expect("valid WebAuthn origin");
-    let webauthn = webauthn_rs::WebauthnBuilder::new("scryer.test", &origin)
+    let webauthn = scryer_media_auth::passkey::WebauthnBuilder::new("scryer.test", &origin)
         .expect("valid WebAuthn builder")
         .build()
         .expect("valid WebAuthn runtime");
@@ -2024,11 +2034,14 @@ async fn passkey_registration_allows_external_user() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn passkey_registration_requires_own_account_capability() {
     let users = Arc::new(MockUserRepo::default());
     let user = test_user_with_app_permissions("passkey_unauthorized", AppPermissionMask::NONE);
-    users.create(user.clone()).await.expect("create user");
+    users
+        .create(user.clone(), Default::default())
+        .await
+        .expect("create user");
 
     let (app, _) = bootstrap_with_user_repo(users);
 
@@ -2040,7 +2053,7 @@ async fn passkey_registration_requires_own_account_capability() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn passkey_management_requires_enabled_form_login() {
     let users = Arc::new(MockUserRepo::default());
     let user = User {
@@ -2051,11 +2064,14 @@ async fn passkey_management_requires_enabled_form_login() {
         account_kind: Default::default(),
         authorization: Default::default(),
     };
-    users.create(user.clone()).await.expect("create user");
+    users
+        .create(user.clone(), Default::default())
+        .await
+        .expect("create user");
 
     let (mut app, _) = bootstrap_with_user_repo(users);
     let origin = url::Url::parse("https://scryer.test").expect("valid WebAuthn origin");
-    let webauthn = webauthn_rs::WebauthnBuilder::new("scryer.test", &origin)
+    let webauthn = scryer_media_auth::passkey::WebauthnBuilder::new("scryer.test", &origin)
         .expect("valid WebAuthn builder")
         .build()
         .expect("valid WebAuthn runtime");
@@ -2220,7 +2236,7 @@ fn is_rejected(error: &AppError, expected: &str) -> bool {
     matches!(error, AppError::PublicUrlRejected { code, .. } if code.as_str() == expected)
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_public_url_change_that_breaks_registered_passkeys_needs_acknowledgement() {
     use crate::public_url::{PasskeyImpact, PasskeyRelyingPartySource};
     let counts = crate::PasskeyEnrollmentCounts {
@@ -2288,7 +2304,7 @@ async fn a_public_url_change_that_breaks_registered_passkeys_needs_acknowledgeme
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn passkey_acknowledgement_follows_enrollment_and_relying_party_source() {
     use crate::public_url::{PasskeyImpact, PasskeyRelyingPartySource};
 
@@ -2362,18 +2378,18 @@ async fn passkey_acknowledgement_follows_enrollment_and_relying_party_source() {
     assert!(is_rejected(&error, "path_not_allowed"), "{error}");
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn discoverable_passkey_start_does_not_enumerate_disabled_or_unknown_users() {
     let users = Arc::new(MockUserRepo::default());
     let mut disabled_user = User::with_password_hash("disabled_passkey", TEST_PASSWORD_HASH);
     disabled_user.set_login_status(scryer_domain::UserLoginStatus::Disabled);
     users
-        .create(disabled_user.clone())
+        .create(disabled_user.clone(), Default::default())
         .await
         .expect("create disabled user");
     let enabled_user = User::with_password_hash("enabled_passkey", TEST_PASSWORD_HASH);
     users
-        .create(enabled_user.clone())
+        .create(enabled_user.clone(), Default::default())
         .await
         .expect("create enabled user");
 
@@ -2381,7 +2397,7 @@ async fn discoverable_passkey_start_does_not_enumerate_disabled_or_unknown_users
     let (app, _) = bootstrap_with_user_repo(users);
     let app = app.with_test_overrides(|services| services.with_webauthn_store(challenges));
     let origin = url::Url::parse("https://scryer.test").expect("valid WebAuthn origin");
-    let webauthn = webauthn_rs::WebauthnBuilder::new("scryer.test", &origin)
+    let webauthn = scryer_media_auth::passkey::WebauthnBuilder::new("scryer.test", &origin)
         .expect("valid WebAuthn builder")
         .build()
         .expect("valid WebAuthn runtime");
@@ -2401,7 +2417,89 @@ async fn discoverable_passkey_start_does_not_enumerate_disabled_or_unknown_users
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
+async fn passkey_client_data_past_its_bounds_or_not_utf8_is_refused_with_the_registration_reason() {
+    use base64_simd::URL_SAFE_NO_PAD;
+
+    let users = Arc::new(MockUserRepo::default());
+    let mut user = test_user_with_app_permissions("passkey_bounds", AppPermissionMask::NONE);
+    user.authorization.actor_capabilities = scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT;
+    users
+        .create(user.clone(), Default::default())
+        .await
+        .expect("create user");
+    let (app, _) = bootstrap_with_user_repo(users);
+    let mut app = app.with_test_overrides(|services| {
+        services.with_webauthn_store(Arc::new(InMemoryWebauthnChallengeRepository::default()))
+    });
+    let origin = url::Url::parse("https://scryer.test").expect("valid WebAuthn origin");
+    let webauthn = scryer_media_auth::passkey::WebauthnBuilder::new("scryer.test", &origin)
+        .expect("valid WebAuthn builder")
+        .build()
+        .expect("valid WebAuthn runtime");
+    app.webauthn = services::RuntimeFeature::enabled(Arc::new(webauthn));
+
+    let nested = |depth: usize| format!("{}1{}", "[".repeat(depth), "]".repeat(depth));
+    // The outer object is one level of the eight. Client data within bounds
+    // gets as far as the attestation, which is empty here.
+    for (extra, past_bounds) in [
+        (nested(7).into_bytes(), false),
+        (nested(8).into_bytes(), true),
+        (format!("\"{}\"", "a".repeat(64 * 1024)).into_bytes(), true),
+        // Not UTF-8, in a member the ceremony does not read.
+        (b"\"\xff\"".to_vec(), true),
+    ] {
+        let start = app
+            .webauthn_register_start(&user, true)
+            .await
+            .expect("registration starts");
+        let options: serde_json::Value =
+            serde_json::from_str(&start.options_json).expect("registration options");
+        let challenge = options["publicKey"]["challenge"]
+            .as_str()
+            .expect("a challenge");
+        let mut client_data = format!(
+            r#"{{"type":"webauthn.create","challenge":"{challenge}","origin":"https://scryer.test","extra":"#
+        )
+        .into_bytes();
+        client_data.extend_from_slice(&extra);
+        client_data.push(b'}');
+        let response = serde_json::json!({
+            "id": "AQID",
+            "rawId": "AQID",
+            "type": "public-key",
+            "response": {
+                "attestationObject": "",
+                "clientDataJSON": URL_SAFE_NO_PAD.encode_to_string(client_data),
+            },
+        });
+
+        let refused = app
+            .webauthn_register_complete(
+                &user,
+                &start.challenge_id,
+                &response.to_string(),
+                None,
+                true,
+            )
+            .await
+            .expect_err("the registration is refused");
+        let AppError::ValidationRefused {
+            message, reason, ..
+        } = &refused
+        else {
+            panic!("expected a coded refusal, got {refused:?}");
+        };
+        assert_eq!(*reason, "SECURITY_FAILED_FINISH_PASSKEY_REGISTRATION");
+        assert_eq!(
+            message == "failed to finish passkey registration: invalid client data",
+            past_bounds,
+            "{message}"
+        );
+    }
+}
+
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn password_change_invalidates_existing_token_immediately() {
     let (app, admin) = bootstrap();
     let created = create_user_with_permissions(
@@ -2426,7 +2524,7 @@ async fn password_change_invalidates_existing_token_immediately() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn verified_old_password_cannot_continue_after_password_epoch_changes() {
     let (app, admin) = bootstrap();
     let created = create_user_with_permissions(
@@ -2470,8 +2568,8 @@ async fn verified_old_password_cannot_continue_after_password_epoch_changes() {
     );
 }
 
-#[tokio::test]
-async fn permission_change_invalidates_existing_token_and_relogin_works() {
+#[cfg_attr(unit_test_group = "6", tokio::test)]
+async fn permission_change_keeps_the_session_and_applies_new_permissions() {
     let (app, admin) = bootstrap();
     let created = create_user_with_permissions(
         &app,
@@ -2482,37 +2580,20 @@ async fn permission_change_invalidates_existing_token_and_relogin_works() {
     )
     .await
     .expect("create user");
-    let old_token = app.issue_access_token(&created).await.expect("issue token");
+    let token = app.issue_access_token(&created).await.expect("issue token");
 
     let grants = test_library_grants_from_presets(&[
         TestPermissionPreset::CatalogView,
         TestPermissionPreset::TitleManagement,
     ]);
-    let updated = app
-        .set_user_library_permissions(&admin, &created.id, grants)
+    app.set_user_library_permissions(&admin, &created.id, grants)
         .await
-        .expect("update permissions");
-
-    let old_result = app.authenticate_token(&old_token).await;
-    assert!(
-        old_result.is_err(),
-        "old token should be rejected after permission change"
-    );
-
-    let relogged = app
-        .authenticate_credentials("permission_rotate", "same-pass")
-        .await
-        .expect("re-login after permission change");
-    let new_token = app
-        .issue_access_token(&relogged)
-        .await
-        .expect("issue refreshed token");
+        .expect("grant title management");
     let decoded = app
-        .authenticate_token(&new_token)
+        .authenticate_token(&token)
         .await
-        .expect("authenticate refreshed token");
-
-    assert_eq!(decoded.id, updated.id);
+        .expect("the session survives a permission change");
+    assert_eq!(decoded.id, created.id);
     let authorization = app
         .load_user_authorization(&decoded)
         .await
@@ -2520,9 +2601,22 @@ async fn permission_change_invalidates_existing_token_and_relogin_works() {
     assert!(
         authorization.has_any_library_permission(scryer_domain::LibraryPermission::ManageTitles)
     );
+
+    app.set_user_library_permissions(&admin, &created.id, Vec::new())
+        .await
+        .expect("remove every grant");
+    let decoded = app
+        .authenticate_token(&token)
+        .await
+        .expect("the session survives losing permissions");
+    let authorization = app
+        .load_user_authorization(&decoded)
+        .await
+        .expect("load authorization");
+    assert!(!authorization.has_any_library_permission(scryer_domain::LibraryPermission::View));
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn deleting_user_invalidates_existing_token_immediately() {
     let (app, admin) = bootstrap();
     let created = create_user_with_permissions(
@@ -2544,30 +2638,7 @@ async fn deleting_user_invalidates_existing_token_immediately() {
     assert!(result.is_err(), "deleted user token should be rejected");
 }
 
-#[test]
-fn jwt_key_derivation_is_stable_across_permission_order() {
-    let (app, _) = bootstrap();
-    let key_a = test_derive_jwt_key(
-        &app.auth.session_signing_salt,
-        TEST_PASSWORD_HASH,
-        &[
-            TestPermissionPreset::TitleManagement,
-            TestPermissionPreset::CatalogView,
-        ],
-    );
-    let key_b = test_derive_jwt_key(
-        &app.auth.session_signing_salt,
-        TEST_PASSWORD_HASH,
-        &[
-            TestPermissionPreset::CatalogView,
-            TestPermissionPreset::TitleManagement,
-        ],
-    );
-
-    assert_eq!(key_a, key_b);
-}
-
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn token_permission_claims_do_not_override_database_authorization() {
     let (app, _) = bootstrap();
     let user = User {
@@ -2581,7 +2652,7 @@ async fn token_permission_claims_do_not_override_database_authorization() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .unwrap();
     app.ensure_jwt_signing_keys_loaded()
@@ -2589,13 +2660,14 @@ async fn token_permission_claims_do_not_override_database_authorization() {
         .expect("seed signing key cache");
 
     let claims = JwtClaims {
+        paired_device_id: None,
+        sign_in: crate::types::SessionSignIn::Scryer,
         sub: user.id.clone(),
         exp: Utc::now().timestamp() + 3600,
         iat: Utc::now().timestamp(),
         iss: app.auth.issuer.clone(),
         username: user.username.clone(),
         app_permissions: vec!["manageSystemSettings".to_string()],
-        library_permissions: vec![],
         mfa_verified_until: None,
         mfa_step_up_verified_until: None,
         security_action_verified_until: None,
@@ -2609,7 +2681,7 @@ async fn token_permission_claims_do_not_override_database_authorization() {
         password_change_required_after_enrollment: false,
     };
     let header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
-    let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH, &[]);
+    let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH);
     let key = jsonwebtoken::EncodingKey::from_secret(&signing_key).expect("valid test signing key");
     let token = jsonwebtoken::encode(&header, &claims, &key).expect("encode");
 
@@ -2620,11 +2692,11 @@ async fn token_permission_claims_do_not_override_database_authorization() {
     assert_eq!(authenticated.id, user.id);
 }
 
-/// Records every event's fields; enough of a subscriber to assert on what a
+/// Records every event's fields and its level; enough of a subscriber to assert on what a
 /// login failure writes to the log without pulling in tracing-subscriber.
 #[derive(Clone, Default)]
-pub(super) struct CapturedEvents(
-    pub(super) Arc<std::sync::Mutex<Vec<std::collections::BTreeMap<String, String>>>>,
+pub(crate) struct CapturedEvents(
+    pub(crate) Arc<std::sync::Mutex<Vec<std::collections::BTreeMap<String, String>>>>,
 );
 
 struct CapturedEventFields<'a>(&'a mut std::collections::BTreeMap<String, String>);
@@ -2654,7 +2726,10 @@ impl tracing::Subscriber for CapturedEvents {
     fn record_follows_from(&self, _span: &tracing::span::Id, _follows: &tracing::span::Id) {}
 
     fn event(&self, event: &tracing::Event<'_>) {
-        let mut fields = std::collections::BTreeMap::new();
+        let mut fields = std::collections::BTreeMap::from([(
+            "level".to_string(),
+            event.metadata().level().to_string(),
+        )]);
         event.record(&mut CapturedEventFields(&mut fields));
         self.0.lock().unwrap().push(fields);
     }
@@ -2664,7 +2739,7 @@ impl tracing::Subscriber for CapturedEvents {
     fn exit(&self, _span: &tracing::span::Id) {}
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn failed_local_login_logs_username_client_ip_and_reason_without_the_password() {
     let (app, _) = bootstrap();
     let stored_hash = app
@@ -2673,14 +2748,17 @@ async fn failed_local_login_logs_username_client_ip_and_reason_without_the_passw
     app.services
         .identity
         .users
-        .create(User {
-            id: "user-failed-login-log".to_string(),
-            username: "failed_login_log".to_string(),
-            password_hash: Some(stored_hash.clone()),
-            password_change_required: false,
-            account_kind: Default::default(),
-            authorization: Default::default(),
-        })
+        .create(
+            User {
+                id: "user-failed-login-log".to_string(),
+                username: "failed_login_log".to_string(),
+                password_hash: Some(stored_hash.clone()),
+                password_change_required: false,
+                account_kind: Default::default(),
+                authorization: Default::default(),
+            },
+            Default::default(),
+        )
         .await
         .unwrap();
     let captured = CapturedEvents::default();
@@ -2743,9 +2821,8 @@ fn bind_change(host: Option<&str>, reset: bool) -> UpdateServiceSettings {
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_saved_listening_host_asks_for_a_restart_until_it_matches_startup() {
-    use crate::error_reasons::network;
     let (app, admin) = public_url_app(
         Some(crate::PasskeyEnrollmentCounts::default()),
         crate::public_url::PasskeyRelyingPartySource::PublicUrl,
@@ -2777,22 +2854,28 @@ async fn a_saved_listening_host_asks_for_a_restart_until_it_matches_startup() {
     for (change, reason) in [
         (
             bind_change(Some("media.home"), false),
-            network::BIND_HOST_INVALID,
+            crate::NetworkReason::BindHostInvalid,
         ),
         (
             bind_change(Some("0.0.0.0:9000"), false),
-            network::BIND_HOST_INVALID,
+            crate::NetworkReason::BindHostInvalid,
         ),
         (
             bind_change(Some("0.0.0.0"), true),
-            network::BIND_SAVE_AND_RESET,
+            crate::NetworkReason::BindSaveAndReset,
         ),
     ] {
         let error = app
             .update_service_settings(&admin, change)
             .await
             .expect_err("refused");
-        assert_eq!(error.validation_reason(), Some(reason), "{error}");
+        assert_eq!(
+            error
+                .validation_reason()
+                .and_then(crate::NetworkReason::parse),
+            Some(reason),
+            "{error}"
+        );
     }
 
     let error = app
@@ -2800,15 +2883,16 @@ async fn a_saved_listening_host_asks_for_a_restart_until_it_matches_startup() {
         .await
         .expect_err("nothing is pending");
     assert_eq!(
-        error.validation_reason(),
-        Some(network::RESTART_NOT_REQUIRED),
+        error
+            .validation_reason()
+            .and_then(crate::NetworkReason::parse),
+        Some(crate::NetworkReason::RestartNotRequired),
         "{error}"
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn a_listening_address_pinned_by_the_environment_is_read_only() {
-    use crate::error_reasons::network;
     let (app, admin) = public_url_app(
         Some(crate::PasskeyEnrollmentCounts::default()),
         crate::public_url::PasskeyRelyingPartySource::PublicUrl,
@@ -2823,8 +2907,10 @@ async fn a_listening_address_pinned_by_the_environment_is_read_only() {
             .await
             .expect_err("pinned");
         assert_eq!(
-            error.validation_reason(),
-            Some(network::BIND_ENV_PINNED),
+            error
+                .validation_reason()
+                .and_then(crate::NetworkReason::parse),
+            Some(crate::NetworkReason::BindEnvPinned),
             "{error}"
         );
     }
@@ -2874,11 +2960,13 @@ fn trusted_proxy_change(addresses: Option<&[&str]>) -> UpdateServiceSettings {
     }
 }
 
-fn refusal_reason(error: &AppError) -> Option<&str> {
-    error.validation_reason()
+fn refusal_reason(error: &AppError) -> Option<crate::SettingsReason> {
+    error
+        .validation_reason()
+        .and_then(crate::SettingsReason::parse)
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn local_trust_settings_default_off_and_a_save_without_them_keeps_them() {
     let settings = Arc::new(StoredSettingsRepo::default());
     let (app, admin) = bootstrap_with_settings_repo_and_profiles(
@@ -2918,7 +3006,7 @@ async fn local_trust_settings_default_off_and_a_save_without_them_keeps_them() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn allowed_hosts_save_normalizes_installs_and_survives_a_restart() {
     let settings = Arc::new(StoredSettingsRepo::default());
     let (app, admin) = bootstrap_with_settings_repo_and_profiles(
@@ -2972,7 +3060,7 @@ async fn allowed_hosts_save_normalizes_installs_and_survives_a_restart() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn allowed_hosts_save_refuses_invalid_names_and_a_list_that_locks_out_the_saver() {
     let (app, admin) = bootstrap_with_settings_repo_and_profiles(
         Arc::new(StoredSettingsRepo::default()),
@@ -2988,7 +3076,7 @@ async fn allowed_hosts_save_refuses_invalid_names_and_a_list_that_locks_out_the_
         .unwrap_err();
     assert_eq!(
         refusal_reason(&invalid),
-        Some(crate::error_reasons::settings::LOCAL_TRUST_HOST_INVALID)
+        Some(crate::SettingsReason::LocalTrustHostInvalid)
     );
 
     let too_many: Vec<String> = (0..=crate::local_trust::MAX_ALLOWED_HOSTS)
@@ -3004,7 +3092,7 @@ async fn allowed_hosts_save_refuses_invalid_names_and_a_list_that_locks_out_the_
         .unwrap_err();
     assert_eq!(
         refusal_reason(&refused),
-        Some(crate::error_reasons::settings::LOCAL_TRUST_HOST_INVALID)
+        Some(crate::SettingsReason::LocalTrustHostInvalid)
     );
 
     for request_host in [Some("other.lan:8080"), None] {
@@ -3017,7 +3105,7 @@ async fn allowed_hosts_save_refuses_invalid_names_and_a_list_that_locks_out_the_
             .unwrap_err();
         assert_eq!(
             refusal_reason(&locked_out),
-            Some(crate::error_reasons::settings::LOCAL_TRUST_HOSTS_WOULD_LOCK_OUT),
+            Some(crate::SettingsReason::LocalTrustHostsWouldLockOut),
             "{request_host:?}"
         );
     }
@@ -3039,7 +3127,7 @@ async fn allowed_hosts_save_refuses_invalid_names_and_a_list_that_locks_out_the_
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "6", tokio::test)]
 async fn restricting_local_trust_to_listed_proxies_needs_a_proxy_list() {
     let (app, admin) = bootstrap_with_settings_repo_and_profiles(
         Arc::new(StoredSettingsRepo::default()),
@@ -3053,7 +3141,7 @@ async fn restricting_local_trust_to_listed_proxies_needs_a_proxy_list() {
         .unwrap_err();
     assert_eq!(
         refusal_reason(&refused),
-        Some(crate::error_reasons::settings::LOCAL_TRUST_PROXY_LIST_EMPTY)
+        Some(crate::SettingsReason::LocalTrustProxyListEmpty)
     );
     assert!(
         !app.local_trust_runtime()
@@ -3084,7 +3172,7 @@ async fn restricting_local_trust_to_listed_proxies_needs_a_proxy_list() {
             .unwrap_err();
         assert_eq!(
             refusal_reason(&refused),
-            Some(crate::error_reasons::settings::LOCAL_TRUST_PROXY_LIST_EMPTY)
+            Some(crate::SettingsReason::LocalTrustProxyListEmpty)
         );
     }
 

@@ -3,13 +3,16 @@
 use std::collections::{BTreeMap, HashMap};
 
 use chrono::{DateTime, Utc};
-use scryer_domain::{AppPermission, Id, MediaFacet, RuleSet, User};
+use scryer_domain::{
+    AppPermission, Id, MediaFacet, RuleFacetReach, RuleSet, StoredFacets, UnreadableRuleParts, User,
+};
 use serde_json::Value;
 
 use crate::canonical_scoring::ListingFacts;
 use crate::quality::release_listing::{
-    ReleaseListingSnapshot, bounded_extra, bounded_indexer_languages,
+    ReleaseListingSnapshot, bounded_extra, bounded_indexer_languages, v1_info_hash,
 };
+use crate::quality::tracker_torrent::tracker_torrent_from_link;
 use crate::{AppError, AppResult, AppUseCase};
 
 /// The unsaved fields from the scoring-rule editor.
@@ -57,6 +60,11 @@ pub struct RuleSetTestListingInput {
     pub thumbs_down: Option<i32>,
     pub is_password_protected: Option<bool>,
     pub indexer_languages: Option<Vec<String>>,
+    /// BitTorrent v1 info hash, in hex or base32.
+    pub info_hash: Option<String>,
+    /// Link to the torrent's page on a known tracker. Only the tracker and the
+    /// torrent id are read from it.
+    pub details_url: Option<String>,
     /// Indexer-specific scalars; bounded the same way a live listing's are.
     pub extra: Option<serde_json::Map<String, Value>>,
 }
@@ -69,6 +77,8 @@ impl RuleSetTestListingInput {
             && self.thumbs_down.is_none()
             && self.is_password_protected.is_none()
             && self.indexer_languages.is_none()
+            && self.info_hash.is_none()
+            && self.details_url.is_none()
             && self.extra.is_none()
     }
 
@@ -92,6 +102,15 @@ impl RuleSetTestListingInput {
             thumbs_down: self.thumbs_down,
             is_password_protected: self.is_password_protected,
             indexer_languages: bounded_indexer_languages(self.indexer_languages.iter().flatten()),
+            info_hash: self
+                .info_hash
+                .as_deref()
+                .or_else(|| extra.get("info_hash").and_then(Value::as_str))
+                .and_then(v1_info_hash),
+            tracker_torrent: self
+                .details_url
+                .as_deref()
+                .and_then(tracker_torrent_from_link),
             extra: bounded_extra(&extra),
             captured_at: now,
         }
@@ -110,6 +129,8 @@ pub struct RuleSetTestListingFacts {
     pub thumbs_down: Option<i32>,
     pub is_password_protected: Option<bool>,
     pub indexer_languages: Vec<String>,
+    pub info_hash: Option<String>,
+    pub tracker_torrent: Option<scryer_rules::TrackerTorrent>,
     pub extra: BTreeMap<String, Value>,
     pub captured_at: DateTime<Utc>,
 }
@@ -125,6 +146,8 @@ impl RuleSetTestListingFacts {
             thumbs_down: snapshot.thumbs_down,
             is_password_protected: snapshot.is_password_protected,
             indexer_languages: snapshot.indexer_languages.clone(),
+            info_hash: snapshot.info_hash.clone(),
+            tracker_torrent: snapshot.tracker_torrent,
             extra: snapshot.extra.clone(),
             captured_at: snapshot.captured_at,
         }
@@ -155,7 +178,7 @@ struct SavedRulePreviewMetadata {
     name: String,
     is_managed: bool,
     enabled: bool,
-    applied_facets: Vec<MediaFacet>,
+    facet_reach: RuleFacetReach,
 }
 
 #[derive(Clone, Debug)]
@@ -262,7 +285,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", request.title_id),
                 )
             })?;
@@ -290,7 +313,7 @@ impl AppUseCase {
                 episode_ids.dedup();
                 let file = rows.into_iter().next().ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::rules::MEDIA_FILE_NOT_FOUND,
+                        crate::RuleReason::MediaFileNotFound,
                         format!("media file {media_file_id} of title {}", title.id),
                     )
                 })?;
@@ -298,7 +321,7 @@ impl AppUseCase {
                     && !episode_ids.iter().any(|id| id == episode_id)
                 {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::rules::MEDIA_FILE_DOES_NOT_COVER_EPISODE,
+                        crate::RuleReason::MediaFileDoesNotCoverEpisode,
                         format!("media file {media_file_id} does not cover episode {episode_id}"),
                     ));
                 }
@@ -324,13 +347,13 @@ impl AppUseCase {
                     .await?
                     .ok_or_else(|| {
                         AppError::not_found_reason(
-                            crate::error_reasons::rules::EPISODE_NOT_FOUND,
+                            crate::RuleReason::EpisodeNotFound,
                             format!("episode {episode_id}"),
                         )
                     })?;
                 if episode.title_id != title.id {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::rules::EPISODE_DOES_NOT_BELONG_TITLE,
+                        crate::RuleReason::EpisodeDoesNotBelongTitle,
                         format!("episode {episode_id} does not belong to title {}", title.id),
                     ));
                 }
@@ -338,19 +361,17 @@ impl AppUseCase {
             }
             None => None,
         };
-        if title.facet == MediaFacet::Movie && episode.is_some() {
+        let has_episodes = crate::facet_definition(&title.facet).has_episodes;
+        if !has_episodes && episode.is_some() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::EPISODE_CANNOT_SELECTED_WHEN_TESTING_MOVIE_RULE,
+                crate::RuleReason::EpisodeCannotSelectedWhenTestingMovieRule,
                 "an episode cannot be selected when testing a movie rule",
             ));
         }
         // A stored file bound to no episode is scored over the whole file.
-        if matches!(title.facet, MediaFacet::Series | MediaFacet::Anime)
-            && episode.is_none()
-            && stored_file.is_none()
-        {
+        if has_episodes && episode.is_none() && stored_file.is_none() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE,
+                crate::RuleReason::EpisodeRequiredWhenTestingSeriesAnimeRule,
                 "an episode is required when testing a series or anime rule",
             ));
         }
@@ -361,40 +382,33 @@ impl AppUseCase {
                 || request.copy_source_rule_set_id.is_some()
                 || request.copy_disables_source)
         {
-            return Err(AppError::validation_refused(crate::error_reasons::rules::TESTING_SAVED_RULE_CANNOT_INCLUDE_DRAFT_EDIT_COPY_CONTEXT, "testing a saved rule cannot include a draft, edit, or copy context"));
+            return Err(AppError::validation_refused(
+                crate::RuleReason::TestingSavedRuleCannotIncludeDraftEditCopyContext,
+                "testing a saved rule cannot include a draft, edit, or copy context",
+            ));
         }
         if request.test_rule_set_id.is_none() && request.draft.is_none() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::PREVIEW_REQUIRES_EITHER_DRAFT_SAVED_RULE_SET,
+                crate::RuleReason::PreviewRequiresEitherDraftSavedRuleSet,
                 "a preview requires either a draft or a saved rule set",
             ));
         }
         if request.edit_rule_set_id.is_some() && request.copy_source_rule_set_id.is_some() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::PREVIEW_CANNOT_EDIT_COPY_RULE_SAME_TIME,
+                crate::RuleReason::PreviewCannotEditCopyRuleSameTime,
                 "a preview cannot edit and copy a rule at the same time",
             ));
         }
         if request.copy_disables_source && request.copy_source_rule_set_id.is_none() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::COPY_DISABLES_SOURCE_REQUIRES_COPY_SOURCE_RULE_SET,
+                crate::RuleReason::CopyDisablesSourceRequiresCopySourceRuleSet,
                 "copy_disables_source requires a copy source rule set",
             ));
         }
         // Take one consistent policy snapshot while mutations are excluded.
         // Compilation happens after this scope, so a slow/large preview never
         // holds the mutation lock or replaces the production engine.
-        let (
-            rule_sets,
-            plugin_policies,
-            draft_phase,
-            draft_exclusive_group,
-            draft_tags,
-            draft,
-            draft_id,
-            saved_rule_test,
-            saved_rule_result,
-        ) = {
+        let (rule_sets, plugin_policies, draft_rule, saved_rule_result) = {
             let _mutation = self.services.customization.rule_mutation_lock.lock().await;
             let saved_rule = match request.test_rule_set_id.as_deref() {
                 Some(id) => Some(self.require_preview_source_rule(id).await?),
@@ -405,7 +419,7 @@ impl AppUseCase {
                 name: rule.name.clone(),
                 is_managed: rule.is_managed,
                 enabled: rule.enabled,
-                applied_facets: rule.applied_facets.clone(),
+                facet_reach: rule.facet_reach(),
             });
             let edit_source = match request.edit_rule_set_id.as_deref() {
                 Some(id) => Some(self.require_preview_source_rule(id).await?),
@@ -425,7 +439,7 @@ impl AppUseCase {
                     .is_some();
                 if source.is_managed || tracked {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::rules::MANAGED_TRACKED_RULES_INVALID,
+                        crate::RuleReason::ManagedTrackedRulesInvalid,
                         "managed or tracked rules must be copied before editing",
                     ));
                 }
@@ -453,14 +467,22 @@ impl AppUseCase {
                     .await?;
                 if tracked.as_ref().is_some_and(|pack| !pack.customizable) {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::rules::RULES_PACK_CANNOT_COPIED,
+                        crate::RuleReason::RulesPackCannotCopied,
                         "rules from this pack cannot be copied",
                     ));
                 }
                 let tracked = tracked.is_some();
+                let chose_facets = request
+                    .draft
+                    .as_ref()
+                    .is_some_and(|draft| !draft.applied_facets.is_empty());
+                // Copying says the same: the editor has to ask for facets.
+                if tracked || source.facets_unreadable() {
+                    crate::rule_refusal::require_copyable(source, chose_facets)?;
+                }
                 if tracked && !request.copy_disables_source {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::rules::COPYING_TRACKED_RULE_REQUIRES_DISABLING_SOURCE,
+                        crate::RuleReason::CopyingTrackedRuleRequiresDisablingSource,
                         "copying a tracked rule requires disabling its source",
                     ));
                 }
@@ -472,49 +494,60 @@ impl AppUseCase {
             let inherited_source = edit_source
                 .as_ref()
                 .or_else(|| tracked_copy.then_some(copy_source.as_ref()).flatten());
-            let draft_phase = inherited_source.map_or_default(|source| source.evaluation_phase);
-            let draft_exclusive_group =
-                inherited_source.and_then(|source| source.exclusive_group.clone());
-            let draft_tags = inherited_source.and_then(|source| source.managed_tag_filter.clone());
             let plugin_policies = self
                 .services
                 .integrations
                 .plugin_provider
                 .available()
                 .map_or_default(|provider| provider.scoring_policies());
-            let (draft, draft_id, saved_rule_test) = match saved_rule {
-                Some(rule) => (
-                    RuleSetTestDraft {
-                        name: rule.name,
-                        description: rule.description,
-                        rego_source: rule.rego_source,
-                        enabled: rule.enabled,
-                        priority: rule.priority,
-                        applied_facets: rule.applied_facets,
-                    },
-                    rule.id,
-                    true,
-                ),
-                None => (
-                    request.draft.clone().expect("validated preview draft"),
-                    request
-                        .edit_rule_set_id
-                        .clone()
-                        .unwrap_or_else(|| Id::new_rego_safe().0),
-                    false,
-                ),
+            // The rule as saving the draft would leave it, so that testing and
+            // saving agree on where it applies.
+            let draft_rule = match saved_rule {
+                Some(rule) => rule,
+                None => {
+                    let draft = request.draft.clone().expect("validated preview draft");
+                    let submitted: StoredFacets = draft.applied_facets.into_iter().collect();
+                    let mut rule = RuleSet {
+                        id: request
+                            .edit_rule_set_id
+                            .clone()
+                            .unwrap_or_else(|| Id::new_rego_safe().0),
+                        name: draft.name,
+                        description: draft.description,
+                        rego_source: draft.rego_source,
+                        enabled: draft.enabled,
+                        priority: draft.priority,
+                        evaluation_phase: inherited_source
+                            .map_or_default(|source| source.evaluation_phase),
+                        exclusive_group: inherited_source
+                            .and_then(|source| source.exclusive_group.clone()),
+                        disabled_reason_code: None,
+                        disabled_reason: None,
+                        applied_facets: match edit_source.as_ref() {
+                            Some(source) => source.applied_facets.updated_with(submitted),
+                            None => submitted,
+                        },
+                        // A copy picks its own facets, so only the rule under
+                        // edit keeps the narrowing saved on it.
+                        facet_scope: edit_source
+                            .as_ref()
+                            .map_or_default(|source| source.facet_scope.clone()),
+                        created_at: now,
+                        updated_at: now,
+                        is_managed: false,
+                        managed_key: None,
+                        managed_tag_filter: inherited_source
+                            .and_then(|source| source.managed_tag_filter.clone()),
+                        unreadable: inherited_source.map_or_default(|source| UnreadableRuleParts {
+                            status: None,
+                            ..source.unreadable.clone()
+                        }),
+                    };
+                    rule.settle();
+                    rule
+                }
             };
-            (
-                enabled,
-                plugin_policies,
-                draft_phase,
-                draft_exclusive_group,
-                draft_tags,
-                draft,
-                draft_id,
-                saved_rule_test,
-                saved_rule_result,
-            )
+            (enabled, plugin_policies, draft_rule, saved_rule_result)
         };
 
         // A stored file is judged under the quality profile it is kept for;
@@ -544,8 +577,8 @@ impl AppUseCase {
             .for_profile_slot(profile_slot);
         let compute_title = title.clone();
         let compute_episode = episode.clone();
-        let compute_draft = draft.clone();
-        let compute_draft_id = draft_id.clone();
+        let saved_rule_test = saved_rule_result.is_some();
+        let compute_draft = draft_rule.clone();
         let subject = match (stored_file, request.release_name.clone()) {
             (Some((file, episode_ids)), _) => PreviewSubject::StoredFile {
                 file: Box::new(file),
@@ -567,23 +600,23 @@ impl AppUseCase {
         let scored_subject = tokio::task::spawn_blocking(move || -> AppResult<ScoredSubject> {
             let rewritten_source = scryer_rules::rewrite_package_declaration(
                 &compute_draft.rego_source,
-                &compute_draft_id,
+                &compute_draft.id,
             );
             let retired = scryer_rules::validation::retired_release_input_fields(&rewritten_source)
-                .map_err(|error| AppError::validation_refused(crate::error_reasons::rules::VALIDATION_ERROR, format!("rule validation error: {error}")))?;
+                .map_err(|error| AppError::validation_refused(crate::RuleReason::ValidationError, format!("rule validation error: {error}")))?;
             if !retired.is_empty() {
-                return Err(AppError::validation_refused(crate::error_reasons::rules::SOURCE_USES_RETIRED_FIELDS, format!(
+                return Err(AppError::validation_refused(crate::RuleReason::SourceUsesRetiredFields, format!(
                     "Rule source uses retired fields: {}. Update the source before testing or enabling it.",
                     retired.join(", ")
                 )));
             }
             let validation =
-                scryer_rules::validation::validate_user_rule(&rewritten_source, &compute_draft_id)
+                scryer_rules::validation::validate_user_rule(&rewritten_source, &compute_draft.id)
                     .map_err(|error| {
-                        AppError::validation_refused(crate::error_reasons::rules::VALIDATION_ERROR, format!("rule validation error: {error}"))
+                        AppError::validation_refused(crate::RuleReason::ValidationError, format!("rule validation error: {error}"))
                     })?;
             if !validation.valid {
-                return Err(AppError::validation_refused(crate::error_reasons::rules::VALIDATION_FAILED, format!(
+                return Err(AppError::validation_refused(crate::RuleReason::ValidationFailed, format!(
                     "Rule validation failed:\n- {}",
                     validation.errors.join("\n- ")
                 )));
@@ -593,22 +626,8 @@ impl AppUseCase {
             // identity; only a draft needs to be appended for evaluation.
             if !saved_rule_test {
                 rule_sets.push(RuleSet {
-                    id: compute_draft_id.clone(),
-                    name: compute_draft.name.clone(),
-                    description: compute_draft.description.clone(),
                     rego_source: rewritten_source,
-                    enabled: compute_draft.enabled,
-                    priority: compute_draft.priority,
-                    evaluation_phase: draft_phase,
-                    exclusive_group: draft_exclusive_group,
-                    disabled_reason_code: None,
-                    disabled_reason: None,
-                    applied_facets: compute_draft.applied_facets.clone(),
-                    created_at: now,
-                    updated_at: now,
-                    is_managed: false,
-                    managed_key: None,
-                    managed_tag_filter: draft_tags,
+                    ..compute_draft
                 });
             }
             let engine = AppUseCase::build_user_rules_engine_for_purpose(
@@ -762,16 +781,15 @@ impl AppUseCase {
         let mut rule_sets = preview_rule_sets(
             &decision.scoring_log,
             &preview.rule_errors,
-            &draft_id,
+            &draft_rule.id,
             !saved_rule_test,
         );
         if let Some(rule) = saved_rule_result {
-            ensure_saved_rule_result(&mut rule_sets, &rule, title.facet.as_str());
+            ensure_saved_rule_result(&mut rule_sets, &rule, &title.facet);
         }
         let draft_contribution = preview_draft_contribution(
-            &draft,
-            &draft_id,
-            title.facet.as_str(),
+            &draft_rule,
+            &title.facet,
             &decision.scoring_log,
             &preview.rule_errors,
         );
@@ -837,10 +855,7 @@ impl AppUseCase {
             .get_rule_set(id)
             .await?
             .ok_or_else(|| {
-                AppError::not_found_reason(
-                    crate::error_reasons::rules::SET_NOT_FOUND,
-                    format!("rule set {id}"),
-                )
+                AppError::not_found_reason(crate::RuleReason::SetNotFound, format!("rule set {id}"))
             })
     }
 }
@@ -861,7 +876,7 @@ fn validate_preview_request(request: &RuleSetTestRequest) -> AppResult<()> {
     const MAX_INDEXER_LANGUAGE_BYTES: usize = 64;
     if request.title_id.trim().is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::rules::TITLE_REQUIRED,
+            crate::RuleReason::TitleRequired,
             "a title is required",
         ));
     }
@@ -876,25 +891,25 @@ fn validate_preview_request(request: &RuleSetTestRequest) -> AppResult<()> {
     match (release_name, media_file_id) {
         (Some(_), Some(_)) => {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::TEST_EITHER_RELEASE_NAME_STORED_MEDIA_FILE_NOT_BOTH,
+                crate::RuleReason::TestEitherReleaseNameStoredMediaFileNotBoth,
                 "test either a release name or a stored media file, not both",
             ));
         }
         (None, None) => {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::TITLE_EITHER_RELEASE_NAME_STORED_MEDIA_FILE_REQUIRED,
+                crate::RuleReason::TitleEitherReleaseNameStoredMediaFileRequired,
                 "title and either a release name or a stored media file are required",
             ));
         }
         (Some(name), None) if name.len() > MAX_RELEASE_NAME_BYTES => {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::RELEASE_NAME_TOO_LARGE_SCORING_PREVIEW,
+                crate::RuleReason::ReleaseNameTooLargeScoringPreview,
                 "release name is too large for a scoring preview",
             ));
         }
         (None, Some(_)) if request.size_bytes.is_some() || !request.listing.is_empty() => {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::STORED_MEDIA_FILE_SCORED_OWN_SIZE_LISTING_FACTS,
+                crate::RuleReason::StoredMediaFileScoredOwnSizeListingFacts,
                 "a stored media file is scored from its own size and listing facts; \
                  size and listing inputs apply only to a release name",
             ));
@@ -903,7 +918,7 @@ fn validate_preview_request(request: &RuleSetTestRequest) -> AppResult<()> {
     }
     if request.size_bytes.is_some_and(|size| size < 0) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::rules::SIZE_BYTES_CANNOT_NEGATIVE,
+            crate::RuleReason::SizeBytesCannotNegative,
             "size bytes cannot be negative",
         ));
     }
@@ -912,7 +927,7 @@ fn validate_preview_request(request: &RuleSetTestRequest) -> AppResult<()> {
         && crate::quality_profile::parse_published_at(raw.trim()).is_none()
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::rules::PUBLISHED_INVALID,
+            crate::RuleReason::PublishedInvalid,
             format!("published at must be an RFC 2822 or RFC 3339 timestamp, got {raw:?}"),
         ));
     }
@@ -920,7 +935,7 @@ fn validate_preview_request(request: &RuleSetTestRequest) -> AppResult<()> {
         || listing.thumbs_down.is_some_and(|votes| votes < 0)
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::rules::VOTES_CANNOT_NEGATIVE,
+            crate::RuleReason::VotesCannotNegative,
             "votes cannot be negative",
         ));
     }
@@ -931,9 +946,23 @@ fn validate_preview_request(request: &RuleSetTestRequest) -> AppResult<()> {
                 .any(|language| language.len() > MAX_INDEXER_LANGUAGE_BYTES))
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::rules::INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW,
+            crate::RuleReason::IndexerLanguagesTooLargeScoringPreview,
             "indexer languages are too large for a scoring preview",
         ));
+    }
+    if listing
+        .info_hash
+        .as_deref()
+        .is_some_and(|raw| v1_info_hash(raw).is_none())
+    {
+        return Err(crate::rules::refusal::RuleRefusal::TestInfoHashInvalid.into_app_error());
+    }
+    if listing
+        .details_url
+        .as_deref()
+        .is_some_and(|raw| tracker_torrent_from_link(raw).is_none())
+    {
+        return Err(crate::rules::refusal::RuleRefusal::TestDetailsUrlUnsupported.into_app_error());
     }
     Ok(())
 }
@@ -1059,7 +1088,7 @@ fn preview_rule_sets(
 fn ensure_saved_rule_result(
     results: &mut Vec<RuleSetTestRuleSetResult>,
     rule: &SavedRulePreviewMetadata,
-    facet: &str,
+    facet: &MediaFacet,
 ) {
     if results
         .iter()
@@ -1067,17 +1096,13 @@ fn ensure_saved_rule_result(
     {
         return;
     }
-    let applies = rule.applied_facets.is_empty()
-        || rule
-            .applied_facets
-            .iter()
-            .any(|rule_facet| rule_facet.as_str() == facet);
+    let applies = rule.facet_reach.covers(facet);
     let mut messages = Vec::new();
     if !rule.enabled {
         messages.push("rule is disabled".to_string());
     }
     if !applies {
-        messages.push(format!("rule does not apply to {facet}"));
+        messages.push(format!("rule does not apply to {}", facet.as_str()));
     }
     if messages.is_empty() {
         messages.push("rule did not match this release".to_string());
@@ -1096,22 +1121,17 @@ fn ensure_saved_rule_result(
 }
 
 fn preview_draft_contribution(
-    draft: &RuleSetTestDraft,
-    draft_id: &str,
-    facet: &str,
+    draft: &RuleSet,
+    facet: &MediaFacet,
     entries: &[crate::quality_profile::ScoringEntry],
     errors: &[scryer_rules::RuleEvalError],
 ) -> RuleSetTestDraftContribution {
-    let applies = draft.applied_facets.is_empty()
-        || draft
-            .applied_facets
-            .iter()
-            .any(|item| item.as_str() == facet);
+    let applies = draft.facet_reach().covers(facet);
     let matching = entries
         .iter()
         .filter(|entry| !is_rule_diagnostic(entry, errors))
         .filter_map(|entry| match &entry.source {
-            crate::quality_profile::ScoringSource::UserRule { id, .. } if id == draft_id => {
+            crate::quality_profile::ScoringSource::UserRule { id, .. } if id == &draft.id => {
                 Some(entry.delta)
             }
             _ => None,
@@ -1119,12 +1139,15 @@ fn preview_draft_contribution(
         .collect::<Vec<_>>();
     let error = errors
         .iter()
-        .find(|error| error.rule_set_id == draft_id)
+        .find(|error| error.rule_set_id == draft.id)
         .map(|error| error.message.clone());
     let message = if !draft.enabled {
         Some("The draft is disabled, so it was validated but not evaluated.".into())
     } else if !applies {
-        Some(format!("The draft does not apply to the {facet} facet."))
+        Some(format!(
+            "The draft does not apply to the {} facet.",
+            facet.as_str()
+        ))
     } else {
         error
     };

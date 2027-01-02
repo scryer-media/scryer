@@ -10,37 +10,31 @@
 //! The values a client needs to act on a refusal travel as their own
 //! extensions, named by the `*_FACT` keys below.
 
-/// The file is already kept for the requested quality profile.
-pub const SAME_PROFILE: &str = "MEDIA_FILE_PROFILE_MOVE_SAME_PROFILE";
-/// The title does not have the requested quality profile, or it is switched
-/// off. Carries [`PROFILE_SLOT_FACT`].
-pub const PROFILE_NOT_ON_TITLE: &str = "MEDIA_FILE_PROFILE_MOVE_PROFILE_NOT_ON_TITLE";
-/// The requested quality profile keeps its files under another root folder,
-/// which moves do not support yet.
-pub const SECOND_ROOT_UNSUPPORTED: &str = "MEDIA_FILE_PROFILE_MOVE_SECOND_ROOT_UNSUPPORTED";
-/// The file is shared with a linked film of another title.
-pub const SHARED_FILM_FILE: &str = "MEDIA_FILE_PROFILE_MOVE_SHARED_FILM_FILE";
-/// The file changed while the move was being made; nothing was moved.
-pub const FILE_CHANGED: &str = "MEDIA_FILE_PROFILE_MOVE_FILE_CHANGED";
-/// The name the file renders under the requested quality profile is already
-/// taken by another file on disk.
-pub const DESTINATION_OCCUPIED: &str = "MEDIA_FILE_PROFILE_MOVE_DESTINATION_OCCUPIED";
-/// The renamer could not plan a name for the file under the requested quality
-/// profile. Carries [`RENAME_REASON_FACT`].
-pub const RENAME_REFUSED: &str = "MEDIA_FILE_PROFILE_MOVE_RENAME_REFUSED";
-/// Moving the file to its new name failed. The file was left as it was.
-pub const RENAME_FAILED: &str = "MEDIA_FILE_PROFILE_MOVE_RENAME_FAILED";
-
-pub const ALL: &[&str] = &[
-    SAME_PROFILE,
-    PROFILE_NOT_ON_TITLE,
-    SECOND_ROOT_UNSUPPORTED,
-    SHARED_FILM_FILE,
-    FILE_CHANGED,
-    DESTINATION_OCCUPIED,
-    RENAME_REFUSED,
-    RENAME_FAILED,
-];
+crate::reason_codes! {
+    /// Why a file cannot move to another of its title's quality profiles.
+    pub enum MediaFileProfileMoveRefusal {
+        /// The file is already kept for the requested quality profile.
+        SameProfile => "MEDIA_FILE_PROFILE_MOVE_SAME_PROFILE",
+        /// The title does not have the requested quality profile, or it is switched
+        /// off. Carries [`PROFILE_SLOT_FACT`].
+        ProfileNotOnTitle => "MEDIA_FILE_PROFILE_MOVE_PROFILE_NOT_ON_TITLE",
+        /// The requested quality profile keeps its files under another root folder,
+        /// which moves do not support yet.
+        SecondRootUnsupported => "MEDIA_FILE_PROFILE_MOVE_SECOND_ROOT_UNSUPPORTED",
+        /// The file is shared with a linked film of another title.
+        SharedFilmFile => "MEDIA_FILE_PROFILE_MOVE_SHARED_FILM_FILE",
+        /// The file changed while the move was being made; nothing was moved.
+        FileChanged => "MEDIA_FILE_PROFILE_MOVE_FILE_CHANGED",
+        /// The name the file renders under the requested quality profile is already
+        /// taken by another file on disk.
+        DestinationOccupied => "MEDIA_FILE_PROFILE_MOVE_DESTINATION_OCCUPIED",
+        /// The renamer could not plan a name for the file under the requested quality
+        /// profile. Carries [`RENAME_REASON_FACT`].
+        RenameRefused => "MEDIA_FILE_PROFILE_MOVE_RENAME_REFUSED",
+        /// Moving the file to its new name failed. The file was left as it was.
+        RenameFailed => "MEDIA_FILE_PROFILE_MOVE_RENAME_FAILED",
+    }
+}
 
 /// The file a refusal is about.
 pub const MEDIA_FILE_ID_FACT: &str = "mediaFileId";
@@ -59,16 +53,22 @@ pub const ALL_FACTS: &[&str] = &[
     RETURNED_AS_ADDITIONAL_FACT,
 ];
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "6"))]
 mod tests {
     use super::*;
     use std::collections::BTreeSet;
 
     #[test]
     fn every_reason_is_a_distinct_media_file_profile_move_name_in_screaming_snake() {
-        let distinct = ALL.iter().collect::<BTreeSet<_>>();
-        assert_eq!(distinct.len(), ALL.len(), "a reason is listed twice");
-        for reason in ALL {
+        let distinct = MediaFileProfileMoveRefusal::CODES
+            .iter()
+            .collect::<BTreeSet<_>>();
+        assert_eq!(
+            distinct.len(),
+            MediaFileProfileMoveRefusal::CODES.len(),
+            "a reason is listed twice"
+        );
+        for reason in MediaFileProfileMoveRefusal::CODES {
             assert!(reason.starts_with("MEDIA_FILE_PROFILE_MOVE_"), "{reason}");
             assert!(
                 reason

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { AuthUser } from "@/lib/hooks/use-auth";
+import type { LibraryPermission } from "@/lib/utils/permissions";
 import {
   APP_PERMISSIONS,
   LIBRARY_PERMISSIONS,
@@ -266,4 +267,21 @@ test("the transcoding command is offered only while transcoding is available", (
     }).some((command) => command.id === "settings-transcoding");
   assert.equal(offered(true), true);
   assert.equal(offered(false), false);
+});
+
+test("a request-only user is offered no page commands", () => {
+  const commandsFor = (permissions: LibraryPermission[]) =>
+    buildRouteCommands({
+      t,
+      user: user({
+        libraryPermissions: [{ libraryId: "library-id", permissions }],
+      }),
+      onNavigate: () => {},
+    });
+
+  assert.deepEqual(commandsFor([LIBRARY_PERMISSIONS.request]), []);
+  assert.ok(
+    commandsFor([LIBRARY_PERMISSIONS.request, LIBRARY_PERMISSIONS.view])
+      .length > 0,
+  );
 });

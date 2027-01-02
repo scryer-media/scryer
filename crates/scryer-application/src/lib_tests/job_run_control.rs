@@ -3,7 +3,6 @@
 
 use super::*;
 use crate::domain_events::DomainEventActor;
-use crate::error_reasons::jobs as reasons;
 use std::sync::Mutex as StdMutex;
 
 /// Hooks that record which controls reached them.
@@ -122,7 +121,7 @@ async fn only_the_owner_or_a_system_settings_manager_may_control_a_run() {
 
     assert_eq!(
         reason_of(app.cancel_job_run(&stranger(), "control-permission").await),
-        Some(reasons::RUN_CONTROL_DENIED)
+        Some(crate::JobsReason::RunControlDenied.code())
     );
     assert!(!handle.cancellation().is_cancelled());
 
@@ -162,7 +161,7 @@ async fn only_a_system_settings_manager_may_cancel_the_shared_list_sync_run() {
     // The user who started it may not stop it for everyone else.
     assert_eq!(
         reason_of(app.cancel_job_run(&owner, "control-list-sync").await),
-        Some(reasons::RUN_SHARED_CANCEL_DENIED)
+        Some(crate::JobsReason::RunSharedCancelDenied.code())
     );
     assert!(!handle.cancellation().is_cancelled());
 
@@ -249,15 +248,15 @@ async fn controls_a_run_did_not_declare_are_refused() {
 
     assert_eq!(
         reason_of(app.cancel_job_run(&owner, "control-undeclared").await),
-        Some(reasons::RUN_NOT_CANCELLABLE)
+        Some(crate::JobsReason::RunNotCancellable.code())
     );
     assert_eq!(
         reason_of(app.pause_job_run(&owner, "control-undeclared").await),
-        Some(reasons::RUN_NOT_PAUSABLE)
+        Some(crate::JobsReason::RunNotPausable.code())
     );
     assert_eq!(
         reason_of(app.cancel_job_run(&owner, "control-no-such-run").await),
-        Some(reasons::RUN_NOT_ACTIVE)
+        Some(crate::JobsReason::RunNotActive.code())
     );
 
     handle
@@ -283,7 +282,7 @@ async fn a_pausable_run_pauses_resumes_and_cancels_from_paused() {
 
     assert_eq!(
         reason_of(app.resume_job_run(&owner, "control-pause").await),
-        Some(reasons::RUN_NOT_PAUSED)
+        Some(crate::JobsReason::RunNotPaused.code())
     );
     let paused = app.pause_job_run(&owner, "control-pause").await.unwrap();
     assert_eq!(paused.status, JobRunStatus::Paused);
@@ -301,7 +300,7 @@ async fn a_pausable_run_pauses_resumes_and_cancels_from_paused() {
     );
     assert_eq!(
         reason_of(app.pause_job_run(&owner, "control-pause").await),
-        Some(reasons::RUN_CANCEL_REQUESTED)
+        Some(crate::JobsReason::RunCancelRequested.code())
     );
 
     handle
@@ -393,7 +392,7 @@ async fn a_cancel_during_a_pause_holds_and_the_work_runs_on_to_reach_it() {
 
     assert_eq!(
         reason_of(app.pause_job_run(&owner, "control-race-pause").await),
-        Some(reasons::RUN_CANCEL_REQUESTED)
+        Some(crate::JobsReason::RunCancelRequested.code())
     );
 
     assert_cancelling(&app, &job_runs, "control-race-pause").await;
@@ -424,7 +423,7 @@ async fn a_cancel_during_a_resume_holds() {
 
     assert_eq!(
         reason_of(app.resume_job_run(&owner, "control-race-resume").await),
-        Some(reasons::RUN_CANCEL_REQUESTED)
+        Some(crate::JobsReason::RunCancelRequested.code())
     );
 
     assert_cancelling(&app, &job_runs, "control-race-resume").await;
@@ -528,8 +527,8 @@ async fn a_rename_progress_write_during_a_cancel_keeps_the_run_cancelling() {
     app.update_title_rename_progress(
         &mut run,
         crate::library_rename::TitleRenameProgress {
-            status: JobRunStatus::Running.as_str().to_string(),
-            phase: "renaming".to_string(),
+            status: JobRunStatus::Running,
+            phase: crate::library_rename::TitleRenamePhase::Renaming,
             total: 2,
             processed: 1,
             succeeded: 1,
@@ -542,6 +541,14 @@ async fn a_rename_progress_write_during_a_cancel_keeps_the_run_cancelling() {
     .unwrap();
 
     assert_eq!(run.status, JobRunStatus::Cancelling);
+    let progress: serde_json::Value = serde_json::from_str(
+        run.progress_json
+            .as_deref()
+            .expect("the progress is recorded"),
+    )
+    .unwrap();
+    assert_eq!(progress["status"], "running");
+    assert_eq!(progress["phase"], "renaming");
     assert_cancelling(&app, &job_runs, "control-rename-progress").await;
     handle
         .finish(JobRunOutcome::Cancelled {

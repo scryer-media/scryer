@@ -287,7 +287,7 @@ fn terminal_membership(
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn sequence_unmonitor_then_delete_files_removes_only_the_matched_title_files() {
     let fixture = title_fixture("Sequence target", MediaFacet::Movie).await;
     let target_path = fixture.root.join("target/movie.mkv");
@@ -387,7 +387,7 @@ async fn sequence_unmonitor_then_delete_files_removes_only_the_matched_title_fil
     assert_eq!(files[0]["completed"].as_bool(), Some(true));
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn episode_sequence_unmonitor_then_delete_files_preserves_other_season_records_and_files() {
     let fixture = title_fixture("Sequence episode scope", MediaFacet::Series).await;
     let (_, selected) = season_and_episode(&fixture, 1, 2, "2020-01-02").await;
@@ -526,7 +526,79 @@ async fn media_file_row_exists(app: &AppUseCase, file_id: &str) -> bool {
         .is_some()
 }
 
-#[tokio::test]
+/// A file no episode claims is the whole movie, but never proof of a show's
+/// files: a show's deletion manifest leaves it out.
+#[cfg_attr(unit_test_group = "7", tokio::test)]
+async fn a_file_without_an_episode_is_a_deletion_target_for_a_movie_only() {
+    for (facet, movie) in [
+        (MediaFacet::Movie, true),
+        (MediaFacet::Series, false),
+        (MediaFacet::Anime, false),
+    ] {
+        let fixture = title_fixture("Synthetic Unclaimed Harbor", facet.clone()).await;
+        let app = &fixture.execution.app;
+        let title = &fixture.title;
+        let path = fixture.root.join("Harbor/unclaimed.mkv");
+        let file_id = add_movie_file(app, &title.id, &path).await;
+
+        let targets: Vec<String> = app
+            .lifecycle_title_deletion_files_of(title, &scryer_domain::ProfileSlot::main())
+            .await
+            .expect("deletion manifest")
+            .into_iter()
+            .map(|file| file.id)
+            .collect();
+        let expected = if movie { vec![file_id] } else { vec![] };
+        assert_eq!(targets, expected, "{facet:?}");
+
+        let files = app
+            .services
+            .library
+            .media_files
+            .list_media_files_for_title(&title.id)
+            .await
+            .expect("title files");
+        for kind in [
+            scryer_domain::LifecycleRuleSubjectKind::Title,
+            scryer_domain::LifecycleRuleSubjectKind::Season,
+            scryer_domain::LifecycleRuleSubjectKind::Episode,
+        ] {
+            let subjects = app
+                .lifecycle_subjects_for_title(kind, title, &files)
+                .await
+                .expect("subjects");
+            let whole_title = kind == scryer_domain::LifecycleRuleSubjectKind::Title;
+            assert_eq!(
+                subjects.len(),
+                usize::from(whole_title),
+                "{facet:?} {kind:?}"
+            );
+            for subject in &subjects {
+                assert_eq!(subject.inventory.is_none(), movie, "{facet:?}");
+                assert_eq!(
+                    crate::lifecycle_rules::watch_recheck::recheck_entities(
+                        &title.facet,
+                        &title.id,
+                        subject,
+                    )
+                    .is_some(),
+                    movie,
+                    "{facet:?}"
+                );
+            }
+        }
+        let inventories = app
+            .lifecycle_load_title_episode_inventories(
+                std::slice::from_ref(title),
+                crate::lifecycle_rules::subjects::FilePresence::Skip,
+            )
+            .await;
+        assert_eq!(inventories.is_empty(), movie, "{facet:?}");
+        assert!(path.exists(), "reading a manifest deletes nothing");
+    }
+}
+
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn delete_files_removes_only_the_main_quality_profiles_movie_file() {
     let fixture = title_fixture("Synthetic Profile Harbor", MediaFacet::Movie).await;
     let app = &fixture.execution.app;
@@ -560,7 +632,7 @@ async fn delete_files_removes_only_the_main_quality_profiles_movie_file() {
     assert!(media_file_row_exists(app, &added_file_id).await);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn episode_delete_files_removes_only_the_main_quality_profiles_file() {
     let fixture = title_fixture("Synthetic Profile Tideway", MediaFacet::Series).await;
     let app = &fixture.execution.app;
@@ -615,7 +687,7 @@ struct SeasonDeleteProbes {
 /// season's, while the per-file rechecks probe the share only for the
 /// matcher's own re-evaluation: the manifest and monitoring rechecks read the
 /// catalog alone, and a season and its title share one inventory read.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn season_sequence_delete_keeps_sibling_files_and_probes_once_per_recheck() {
     let probes = season_delete_probes(
         "Probe count presence",
@@ -637,7 +709,7 @@ async fn season_sequence_delete_keeps_sibling_files_and_probes_once_per_recheck(
 /// The same delete for a matcher that reads no presence fact: it deletes
 /// and keeps the same files, evaluation probes nothing, and the per-file
 /// rechecks, whose input is discarded, probe nothing either.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn season_delete_for_a_rule_without_presence_facts_skips_the_unread_probes() {
     let probes = season_delete_probes("Probe count no presence", "").await;
     assert_eq!(probes.evaluation, 0, "presence probes during evaluation");
@@ -652,7 +724,7 @@ async fn season_delete_for_a_rule_without_presence_facts_skips_the_unread_probes
 /// One pass evaluating a rule that reads no presence fact before one that
 /// does: the second does not take the first's unprobed inventory, so its
 /// downloaded-episode count stays known and its match stands.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn a_presence_rule_after_an_unprobing_rule_reads_probed_files() {
     let fixture = title_fixture("Probe cache order", MediaFacet::Series).await;
     for number in 1..=2 {
@@ -829,7 +901,7 @@ async fn season_delete_probes(name: &str, extra: &str) -> SeasonDeleteProbes {
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn a_fresh_re_monitor_cancels_the_sequence_delete_files_step_and_preserves_files() {
     let fixture = execution_app(None);
     let tempdir = tempfile::tempdir().expect("tempdir");
@@ -890,7 +962,7 @@ async fn a_fresh_re_monitor_cancels_the_sequence_delete_files_step_and_preserves
 
 /// A stored journal carrying a key this version does not know still reads,
 /// and the held sequence resumes from it.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn a_journal_with_an_unknown_key_still_reads_and_resumes() {
     let fixture = title_fixture("Sequence unknown key journal", MediaFacet::Movie).await;
     let first_path = fixture.root.join("Sequence/first.mkv");
@@ -975,7 +1047,7 @@ async fn a_journal_with_an_unknown_key_still_reads_and_resumes() {
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn completed_storage_sequence_releases_its_exact_marker_after_root_filter_omits_it() {
     let _probe =
         install_lifecycle_storage_capacity_probe_for_test(stable_capacity_probe(capacity(100)))
@@ -1064,7 +1136,7 @@ async fn completed_storage_sequence_releases_its_exact_marker_after_root_filter_
     assert_eq!(reopened.match_generation, candidate.match_generation + 1);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn unmonitor_only_storage_sequence_releases_after_its_catalog_membership_disappears() {
     let _probe =
         install_lifecycle_storage_capacity_probe_for_test(stable_capacity_probe(capacity(100)))
@@ -1126,7 +1198,7 @@ async fn unmonitor_only_storage_sequence_releases_after_its_catalog_membership_d
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn failed_storage_sequence_releases_after_its_exact_subject_is_omitted() {
     let _probe =
         install_lifecycle_storage_capacity_probe_for_test(stable_capacity_probe(capacity(100)))
@@ -1187,7 +1259,7 @@ async fn failed_storage_sequence_releases_after_its_exact_subject_is_omitted() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn storage_omission_sweep_reaches_a_terminal_marker_after_one_hundred_retained_rows() {
     let _probe =
         install_lifecycle_storage_capacity_probe_for_test(stable_capacity_probe(capacity(100)))
@@ -1314,7 +1386,7 @@ fn remaining(paths: &[PathBuf]) -> usize {
     paths.iter().filter(|path| path.exists()).count()
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn a_deleting_rule_stops_at_its_maximum_and_the_next_fire_continues() {
     let (fixture, _rule_set_id, paths, stray) = deleting_rule_over_five(2).await;
     let before = fixture.execution.evaluation.all_candidates().await;
@@ -1377,7 +1449,7 @@ async fn a_deleting_rule_stops_at_its_maximum_and_the_next_fire_continues() {
 }
 
 /// A rule's maximum bounds everything one of its own fires does.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn one_fire_stops_at_the_maximum() {
     let (fixture, rule_set_id, paths, stray) = deleting_rule_over_five(2).await;
     let app = &fixture.execution.app;
@@ -1393,7 +1465,7 @@ async fn one_fire_stops_at_the_maximum() {
 
 /// A rule on a manual schedule acts only when that rule is run by hand. A
 /// request to act now that names no rule is refused with its code.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn a_manual_schedule_rule_acts_only_through_its_own_trigger() {
     let (fixture, rule_set_id, paths, _stray) = deleting_rule_over_five(5).await;
     let app = &fixture.execution.app;
@@ -1420,7 +1492,7 @@ async fn a_manual_schedule_rule_acts_only_through_its_own_trigger() {
         .expect_err("a run that names no rule is refused");
     assert_eq!(
         refused.validation_reason(),
-        Some(crate::error_reasons::lifecycle::ACTION_RUN_RULE_REQUIRED)
+        Some(crate::LifecycleReason::ActionRunRuleRequired.code())
     );
     assert_eq!(remaining(&paths), 5);
 
@@ -1443,7 +1515,7 @@ async fn a_manual_schedule_rule_acts_only_through_its_own_trigger() {
     assert_eq!(remaining(&paths), 0);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn a_very_large_maximum_acts_on_every_due_title() {
     let (fixture, _rule_set_id, paths, stray) = deleting_rule_over_five(u32::MAX).await;
 
@@ -1461,9 +1533,8 @@ async fn a_very_large_maximum_acts_on_every_due_title() {
 
 /// A deleting rule that is armed but somehow stored without a maximum shows
 /// the refusal by code, still evaluates and previews, and acts on nothing.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn an_armed_deleting_rule_without_a_maximum_shows_its_refusal_and_acts_on_nothing() {
-    use crate::error_reasons::lifecycle::RULE_ARMED_WITHOUT_MAX_TITLES_PER_RUN;
     use crate::lifecycle_rules::{
         LifecyclePreviewRequest, LifecyclePreviewSelection, LifecyclePreviewSource,
     };
@@ -1508,11 +1579,11 @@ async fn an_armed_deleting_rule_without_a_maximum_shows_its_refusal_and_acts_on_
     assert_eq!(detail.load_refusal, None, "evaluation is not refused");
     assert_eq!(
         detail.action_refusal,
-        Some(RULE_ARMED_WITHOUT_MAX_TITLES_PER_RUN)
+        Some(crate::LifecycleReason::RuleArmedWithoutMaxTitlesPerRun)
     );
     assert_eq!(
         detail.refusal(),
-        Some(RULE_ARMED_WITHOUT_MAX_TITLES_PER_RUN)
+        Some(crate::LifecycleReason::RuleArmedWithoutMaxTitlesPerRun)
     );
 
     app.run_lifecycle_rule_evaluation_job()
@@ -1543,7 +1614,7 @@ async fn an_armed_deleting_rule_without_a_maximum_shows_its_refusal_and_acts_on_
         .expect_err("acting now is refused");
     assert_eq!(
         refused.validation_reason(),
-        Some(RULE_ARMED_WITHOUT_MAX_TITLES_PER_RUN)
+        Some(crate::LifecycleReason::RuleArmedWithoutMaxTitlesPerRun.code())
     );
     assert_eq!(remaining(&paths), 5, "nothing is deleted");
     assert!(stray.exists());
@@ -1602,7 +1673,7 @@ async fn assert_no_steps(fixture: &TitleFixture, candidate: &scryer_domain::Life
 /// A title the rule monitors while it deletes the files of one of its
 /// seasons: both candidates are held with `actions_conflict`, nothing runs,
 /// and the season's file stays on disk.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn a_title_monitor_and_a_season_delete_hold_both_and_delete_nothing() {
     let fixture = title_fixture("Synthetic Cross Hold", MediaFacet::Series).await;
     let (_, episode) = season_and_episode(&fixture, 1, 1, "2020-01-01").await;
@@ -1636,7 +1707,7 @@ async fn a_title_monitor_and_a_season_delete_hold_both_and_delete_nothing() {
         );
         assert_eq!(
             held.state_reason,
-            crate::lifecycle_rules::execution_reason::ACTIONS_CONFLICT
+            crate::lifecycle_rules::execution_reason::ExecutionReason::ActionsConflict.code()
         );
         assert!(held.actions_conflict.is_some(), "{held:?}");
         assert_no_steps(&fixture, &held).await;
@@ -1646,7 +1717,7 @@ async fn a_title_monitor_and_a_season_delete_hold_both_and_delete_nothing() {
 
 /// A held candidate still shows the sequence it would run, and a fire that
 /// finds it already held for the conflict writes nothing to it.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn a_marked_candidate_keeps_its_sequence_view_and_a_second_hold_writes_nothing() {
     let fixture = title_fixture("Synthetic Cross View", MediaFacet::Series).await;
     let (season, episode) = season_and_episode(&fixture, 1, 1, "2020-01-01").await;
@@ -1711,7 +1782,7 @@ async fn a_marked_candidate_keeps_its_sequence_view_and_a_second_hold_writes_not
             .expect("same candidate");
         assert_eq!(
             held.state_reason,
-            crate::lifecycle_rules::execution_reason::ACTIONS_CONFLICT
+            crate::lifecycle_rules::execution_reason::ExecutionReason::ActionsConflict.code()
         );
         assert_eq!(
             held.updated_at, earlier.updated_at,
@@ -1724,7 +1795,7 @@ async fn a_marked_candidate_keeps_its_sequence_view_and_a_second_hold_writes_not
 
 /// A pass in which the season's write fails cannot judge the title free of
 /// the season's decision: the title keeps its marker and nothing runs.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn a_failed_season_write_keeps_the_title_held() {
     let fixture = title_fixture("Synthetic Cross Failed", MediaFacet::Series).await;
     let (season, episode) = season_and_episode(&fixture, 1, 1, "2020-01-01").await;
@@ -1788,7 +1859,7 @@ async fn a_failed_season_write_keeps_the_title_held() {
 
 /// Once an evaluation no longer finds the conflict, the held candidates are
 /// examined again and each runs what it decided.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn a_cleared_cross_level_conflict_lets_both_sides_proceed() {
     let fixture = title_fixture("Synthetic Cross Clear", MediaFacet::Series).await;
     let (_, episode) = season_and_episode(&fixture, 1, 1, "2020-01-01").await;
@@ -1865,7 +1936,7 @@ async fn a_cleared_cross_level_conflict_lets_both_sides_proceed() {
 /// A season candidate opened while its title decided nothing holds at its
 /// execution recheck when the title now decides a conflicting action, even
 /// with no evaluation in between, and its file stays on disk.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn a_title_conflict_that_appears_after_evaluation_holds_at_execution() {
     let fixture = title_fixture("Synthetic Cross Late", MediaFacet::Series).await;
     let (season, episode) = season_and_episode(&fixture, 1, 1, "2020-01-01").await;
@@ -1916,7 +1987,7 @@ async fn a_title_conflict_that_appears_after_evaluation_holds_at_execution() {
         .remove(0);
     assert_eq!(
         held.state_reason,
-        crate::lifecycle_rules::execution_reason::ACTIONS_CONFLICT,
+        crate::lifecycle_rules::execution_reason::ExecutionReason::ActionsConflict.code(),
         "{held:?}"
     );
     assert!(!held.state.is_terminal(), "{held:?}");
@@ -1946,7 +2017,7 @@ async fn manual_run(fixture: &TitleFixture, rule_set_id: &str) {
 /// A title whose delete was decided cleanly, and a season of it that starts
 /// deciding a monitor after that evaluation: the manual run evaluates first,
 /// sees the conflict, holds both and deletes nothing.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn a_manual_run_evaluates_first_and_holds_a_new_cross_level_conflict() {
     let fixture = title_fixture("Synthetic Manual Conflict", MediaFacet::Series).await;
     let (season, episode) = season_and_episode(&fixture, 1, 1, "2020-01-01").await;
@@ -2000,7 +2071,7 @@ async fn a_manual_run_evaluates_first_and_holds_a_new_cross_level_conflict() {
         assert_eq!(held.state, scryer_domain::LifecycleCandidateState::Blocked);
         assert_eq!(
             held.state_reason,
-            crate::lifecycle_rules::execution_reason::ACTIONS_CONFLICT
+            crate::lifecycle_rules::execution_reason::ExecutionReason::ActionsConflict.code()
         );
         assert_no_steps(&fixture, held).await;
     }
@@ -2008,7 +2079,7 @@ async fn a_manual_run_evaluates_first_and_holds_a_new_cross_level_conflict() {
 }
 
 /// A dry-run rule's manual run evaluates it and acts on nothing.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn a_manual_run_of_a_dry_run_rule_acts_on_nothing() {
     let fixture = title_fixture("Synthetic Manual Dry", MediaFacet::Series).await;
     let (_, episode) = season_and_episode(&fixture, 1, 1, "2020-01-01").await;
@@ -2047,7 +2118,7 @@ async fn a_manual_run_of_a_dry_run_rule_acts_on_nothing() {
 
 /// A manual run whose evaluation opens a candidate that is already due acts
 /// on it in the same run.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn a_manual_run_acts_on_a_candidate_its_evaluation_opens_already_due() {
     let fixture = title_fixture("Synthetic Manual Due", MediaFacet::Series).await;
     let (_, episode) = season_and_episode(&fixture, 1, 1, "2020-01-01").await;
@@ -2150,7 +2221,7 @@ async fn rule_candidates(
 /// One rule monitored a show; another rule's season delete on the same show
 /// would undo that, so it holds with `monitoring_conflict` and deletes
 /// nothing.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn a_season_delete_holds_after_another_rule_monitored_its_title() {
     let fixture = title_fixture("Synthetic Season Tug", MediaFacet::Series).await;
     let (season, episode) = season_and_episode(&fixture, 1, 1, "2020-01-01").await;
@@ -2187,7 +2258,7 @@ async fn a_season_delete_holds_after_another_rule_monitored_its_title() {
     assert_eq!(held.state, scryer_domain::LifecycleCandidateState::Blocked);
     assert_eq!(
         held.state_reason,
-        crate::lifecycle_rules::execution_reason::MONITORING_CONFLICT
+        crate::lifecycle_rules::execution_reason::ExecutionReason::MonitoringConflict.code()
     );
     assert_no_steps(&fixture, held).await;
     assert!(path.exists(), "the season's file stays on disk");
@@ -2195,7 +2266,7 @@ async fn a_season_delete_holds_after_another_rule_monitored_its_title() {
 
 /// One rule monitored an episode; another rule unmonitoring the episode's
 /// show would undo that, so it holds with `monitoring_conflict`.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn a_title_unmonitor_holds_after_another_rule_monitored_one_of_its_episodes() {
     let fixture = title_fixture("Synthetic Episode Tug", MediaFacet::Series).await;
     let (_, episode) = season_and_episode(&fixture, 1, 1, "2020-01-01").await;
@@ -2237,7 +2308,7 @@ async fn a_title_unmonitor_holds_after_another_rule_monitored_one_of_its_episode
     );
     assert_eq!(
         candidates[0].state_reason,
-        crate::lifecycle_rules::execution_reason::MONITORING_CONFLICT
+        crate::lifecycle_rules::execution_reason::ExecutionReason::MonitoringConflict.code()
     );
     assert!(
         fixture
@@ -2254,7 +2325,7 @@ async fn a_title_unmonitor_holds_after_another_rule_monitored_one_of_its_episode
 
 /// A monitoring change on one show never holds an opposite change on an
 /// unrelated title.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn an_opposite_monitoring_change_on_an_unrelated_title_does_not_hold() {
     let fixture = title_fixture("Synthetic Episode Side", MediaFacet::Series).await;
     let (_, episode) = season_and_episode(&fixture, 1, 1, "2020-01-01").await;
@@ -2408,7 +2479,7 @@ async fn hold_movie_delete_after_one_file(name: &str, condition: &str) -> HeldDe
 
 /// A rule that matches ten bytes or more still matches once its own delete
 /// removed half of them, and the held sequence resumes to the end.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn a_size_rule_still_matches_after_its_own_delete_removed_half_the_files() {
     let held = hold_movie_delete_after_one_file(
         "Synthetic Size Hold",
@@ -2426,7 +2497,7 @@ async fn a_size_rule_still_matches_after_its_own_delete_removed_half_the_files()
 
 /// A rule conditioned on `monitored` still matches after its own unmonitor
 /// step ran.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn a_monitored_rule_still_matches_after_its_own_unmonitor_step() {
     let held =
         hold_movie_delete_after_one_file("Synthetic Monitored Hold", "input.facts.monitored").await;
@@ -2456,7 +2527,7 @@ async fn a_monitored_rule_still_matches_after_its_own_unmonitor_step() {
 
 /// A season head conditioned on the season's and the show's file counts
 /// still matches after its own delete removed one of the season's two files.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn a_season_file_count_rule_still_matches_after_its_own_partial_delete() {
     let fixture = title_fixture("Synthetic Season Count", MediaFacet::Series).await;
     let (season, first_episode) = season_and_episode(&fixture, 1, 1, "2020-01-01").await;
@@ -2540,7 +2611,7 @@ async fn a_season_file_count_rule_still_matches_after_its_own_partial_delete() {
 /// A file imported from outside while the delete is held is not the
 /// sequence's own change: the facts read as they are, the size rule no longer
 /// matches, the candidate ends, and the waiting file stays.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn an_outside_file_change_mid_delete_ends_the_candidate_and_keeps_the_file() {
     let held = hold_movie_delete_after_one_file(
         "Synthetic Outside Import",
@@ -2577,7 +2648,7 @@ async fn an_outside_file_change_mid_delete_ends_the_candidate_and_keeps_the_file
 
 /// A candidate whose sequence never started is judged on the facts as they
 /// are: an outside unmonitor ends a rule conditioned on `monitored`.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn a_candidate_without_a_started_delete_is_judged_on_live_facts() {
     let fixture = title_fixture("Synthetic Unstarted", MediaFacet::Movie).await;
     let path = fixture.root.join("Unstarted/movie.mkv");
@@ -2614,7 +2685,7 @@ async fn a_candidate_without_a_started_delete_is_judged_on_live_facts() {
 /// The pass's batched step read gives every candidate the same started
 /// delete, or none, that its own read gives: no steps, a completed unmonitor,
 /// a started delete, and step rows that belong to another generation.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn the_batched_started_delete_read_matches_per_candidate_reads() {
     let fixture = execution_app(None);
     let tempdir = tempfile::tempdir().expect("tempdir");
@@ -2701,7 +2772,7 @@ async fn the_batched_started_delete_read_matches_per_candidate_reads() {
 /// outside. The restore no longer puts the show's monitored episode count
 /// back, so the rule reads the show as it is, the candidate ends, and no file
 /// goes.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn an_outside_re_monitor_between_unmonitor_and_delete_is_not_hidden() {
     let fixture = title_fixture("Synthetic Gap Re-monitor", MediaFacet::Series).await;
     let (first_season, first_episode) = season_and_episode(&fixture, 1, 1, "2020-01-01").await;
@@ -2823,7 +2894,7 @@ async fn an_outside_re_monitor_between_unmonitor_and_delete_is_not_hidden() {
 
 /// A started delete whose journal no longer passes its identity check holds
 /// its candidate at evaluation, and the next pass holds it again.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "7", tokio::test)]
 async fn a_journal_failing_its_identity_check_holds_the_candidate_across_passes() {
     let held = hold_movie_delete_after_one_file(
         "Synthetic Mismatched Journal",

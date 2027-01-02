@@ -30,7 +30,7 @@ fn discovery_home_canonical_tag_keys(
     let keys = keys.unwrap_or_default();
     if keys.iter().any(|key| key.trim().is_empty()) {
         return Err(scryer_application::AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_DISCOVERY_FILTER_BLANK,
+            scryer_interface_core::refusal::InterfaceReason::DiscoveryFilterBlank,
             format!("discovery home {field_name} entries must not be blank"),
         ));
     }
@@ -44,7 +44,7 @@ fn discovery_home_section_limit(
     match value {
         Some(value) if !(1..=DISCOVERY_HOME_MAX_SECTION_LIMIT).contains(&value) => {
             Err(scryer_application::AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_DISCOVERY_LIMIT_INVALID,
+                scryer_interface_core::refusal::InterfaceReason::DiscoveryLimitInvalid,
                 format!(
                     "discovery {field_name} must be between 1 and {DISCOVERY_HOME_MAX_SECTION_LIMIT}"
                 ),
@@ -67,6 +67,7 @@ pub fn discovery_home_query_from_input(
         include_unresolved: input.include_unresolved.unwrap_or(false),
         limit_per_section,
         filters: discovery_home_filters_from_input(input.filters)?,
+        apply_my_hidden_facets: input.apply_my_hidden_facets.unwrap_or(false),
     })
 }
 
@@ -77,7 +78,7 @@ fn discovery_home_filters_from_input(
     let minimum_rating = filters.minimum_rating;
     if minimum_rating.is_some_and(|value| !value.is_finite() || !(0.0..=10.0).contains(&value)) {
         return Err(scryer_application::AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_DISCOVERY_RATING_INVALID,
+            scryer_interface_core::refusal::InterfaceReason::DiscoveryRatingInvalid,
             "discovery home minimumRating must be a finite value between 0 and 10".to_owned(),
         ));
     }
@@ -85,7 +86,7 @@ fn discovery_home_filters_from_input(
         && minimum_year > maximum_year
     {
         return Err(scryer_application::AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_DISCOVERY_YEARS_INVALID,
+            scryer_interface_core::refusal::InterfaceReason::DiscoveryYearsInvalid,
             "discovery home minimumYear must not exceed maximumYear".to_owned(),
         ));
     }
@@ -116,6 +117,8 @@ fn discovery_home_filters_from_input(
         minimum_year: filters.minimum_year,
         maximum_year: filters.maximum_year,
         minimum_rating,
+        anime_films_as_movies: false,
+        leave_out_adult: false,
         conditions,
     })
 }
@@ -178,12 +181,12 @@ fn discovery_conditions_from_input(
         let include = bounded_values(
             "value include",
             input.include.unwrap_or_default(),
-            scryer_interface_core::refusal::INTERFACE_DISCOVERY_FILTER_BLANK,
+            scryer_interface_core::refusal::InterfaceReason::DiscoveryFilterBlank,
         )?;
         let exclude = bounded_values(
             "value exclude",
             input.exclude.unwrap_or_default(),
-            scryer_interface_core::refusal::INTERFACE_DISCOVERY_FILTER_BLANK,
+            scryer_interface_core::refusal::InterfaceReason::DiscoveryFilterBlank,
         )?;
         // Both lists empty keeps every title.
         if include.is_empty() && exclude.is_empty() {
@@ -206,7 +209,7 @@ fn discovery_conditions_from_input(
             operator,
             value: text_value(
                 &input.value,
-                scryer_interface_core::refusal::INTERFACE_DISCOVERY_FILTER_BLANK,
+                scryer_interface_core::refusal::InterfaceReason::DiscoveryFilterBlank,
             )?,
             negate,
         });
@@ -215,12 +218,12 @@ fn discovery_conditions_from_input(
         exclude_genre_tag_keys: bounded_values(
             "excludeGenreTagKeys",
             exclude_genre_tag_keys.unwrap_or_default(),
-            scryer_interface_core::refusal::INTERFACE_DISCOVERY_FILTER_BLANK,
+            scryer_interface_core::refusal::InterfaceReason::DiscoveryFilterBlank,
         )?,
         exclude_theme_tag_keys: bounded_values(
             "excludeThemeTagKeys",
             exclude_theme_tag_keys.unwrap_or_default(),
-            scryer_interface_core::refusal::INTERFACE_DISCOVERY_FILTER_BLANK,
+            scryer_interface_core::refusal::InterfaceReason::DiscoveryFilterBlank,
         )?,
         ratings: ratings
             .into_iter()
@@ -263,7 +266,7 @@ pub fn discovery_items_query_from_input(
     let section = match input.section_id {
         Some(section_id) if section_id.trim().is_empty() => {
             return Err(scryer_application::AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_DISCOVERY_SECTION_BLANK,
+                scryer_interface_core::refusal::InterfaceReason::DiscoverySectionBlank,
                 "discovery items sectionId must not be blank".to_owned(),
             ));
         }
@@ -292,6 +295,7 @@ pub fn discovery_items_query_from_input(
         include_owned: input.include_owned.unwrap_or(false),
         include_unresolved: input.include_unresolved.unwrap_or(false),
         include_public: input.include_public.unwrap_or(false),
+        apply_my_hidden_facets: input.apply_my_hidden_facets.unwrap_or(false),
         limit: input.limit.map(|value| value.max(1) as usize).unwrap_or(50),
         offset: input.offset.map_or_default(|value| value.max(0) as usize),
         section,
@@ -327,6 +331,7 @@ pub fn discovery_item_detail_query_from_input(
     DiscoveryItemDetailQuery {
         target_key: input.target_key,
         include_unresolved: input.include_unresolved.unwrap_or(true),
+        look_up_facet: input.look_up_facet.map(|facet| facet.into_domain()),
     }
 }
 
@@ -529,16 +534,90 @@ fn from_catalog_discovery_surface(
     }
 }
 
+pub(super) fn from_discovery_section_seed(
+    seed: DiscoverySectionSeed,
+) -> DiscoverySectionSeedPayload {
+    DiscoverySectionSeedPayload {
+        title_id: ID::from(seed.title_id),
+        title: seed.title,
+        facet: MediaFacetValue::from_domain(seed.facet),
+    }
+}
+
+/// The typed form of a stored section type, unknown ones left out.
+fn discovery_section_kind(section_type: &str) -> Option<DiscoverySectionKindValue> {
+    use scryer_application::DiscoverySectionKind as Kind;
+    let kind = Kind::parse(section_type)?;
+    Some(match kind {
+        Kind::TrendingNow => DiscoverySectionKindValue::TrendingNow,
+        Kind::PopularRightNow => DiscoverySectionKindValue::PopularRightNow,
+        Kind::PopularForYou => DiscoverySectionKindValue::PopularForYou,
+        Kind::PopularMovies => DiscoverySectionKindValue::PopularMovies,
+        Kind::PopularSeries => DiscoverySectionKindValue::PopularSeries,
+        Kind::UpcomingMovies => DiscoverySectionKindValue::UpcomingMovies,
+        Kind::UpcomingSeries => DiscoverySectionKindValue::UpcomingSeries,
+        Kind::UpcomingNextSeason => DiscoverySectionKindValue::UpcomingNextSeason,
+        Kind::HypeFromYourLibrary => DiscoverySectionKindValue::HypeFromYourLibrary,
+        Kind::UpcomingYouMayLike => DiscoverySectionKindValue::UpcomingYouMayLike,
+        Kind::BecauseOfYourLibrary => DiscoverySectionKindValue::BecauseOfYourLibrary,
+        Kind::CompleteTheCollection => DiscoverySectionKindValue::CompleteTheCollection,
+        Kind::PopularWithAnimeFans => DiscoverySectionKindValue::PopularWithAnimeFans,
+        Kind::AnimeThisWeek => DiscoverySectionKindValue::AnimeThisWeek,
+        Kind::AnimeSeasonStandouts => DiscoverySectionKindValue::AnimeSeasonStandouts,
+        Kind::MostAnticipatedAnime => DiscoverySectionKindValue::MostAnticipatedAnime,
+        Kind::EvergreenPopular => DiscoverySectionKindValue::EvergreenPopular,
+        Kind::TopRatedForYou => DiscoverySectionKindValue::TopRatedForYou,
+        Kind::NewOnStreaming => DiscoverySectionKindValue::NewOnStreaming,
+        Kind::NewOnPhysical => DiscoverySectionKindValue::NewOnPhysical,
+        Kind::Curated => DiscoverySectionKindValue::Curated,
+        Kind::FromYourWatchlist => DiscoverySectionKindValue::FromYourWatchlist,
+        Kind::BecauseYouWatched => DiscoverySectionKindValue::BecauseYouWatched,
+        Kind::BecauseYouLikeTag => DiscoverySectionKindValue::BecauseYouLikeTag,
+        Kind::BecauseYouLikeGenre => DiscoverySectionKindValue::BecauseYouLikeGenre,
+        Kind::TopMoviesThisWeek => DiscoverySectionKindValue::TopMoviesThisWeek,
+        Kind::TopSeriesThisWeek => DiscoverySectionKindValue::TopSeriesThisWeek,
+        Kind::TopAnimeThisWeek => DiscoverySectionKindValue::TopAnimeThisWeek,
+        Kind::TopRated => DiscoverySectionKindValue::TopRated,
+        Kind::ForYou => DiscoverySectionKindValue::ForYou,
+        Kind::BrowseGenre => DiscoverySectionKindValue::BrowseGenre,
+        Kind::BrowseTheme => DiscoverySectionKindValue::BrowseTheme,
+        Kind::BrowseAll => DiscoverySectionKindValue::BrowseAll,
+        Kind::BecauseYouHave => DiscoverySectionKindValue::BecauseYouHave,
+        Kind::MoviesForYou => DiscoverySectionKindValue::MoviesForYou,
+        Kind::SeriesForYou => DiscoverySectionKindValue::SeriesForYou,
+        Kind::AnimeForYou => DiscoverySectionKindValue::AnimeForYou,
+    })
+}
+
+#[cfg(test)]
+mod section_kind_tests {
+    use super::*;
+
+    #[test]
+    fn a_section_kind_is_the_stored_type_or_null() {
+        for kind in scryer_application::DiscoverySectionKind::ALL {
+            let value = discovery_section_kind(kind.as_str()).expect("a known section type");
+            assert_eq!(
+                graphql_turbo::resolver_utils::enum_value(value),
+                graphql_turbo::Value::Enum(graphql_turbo::Name::new(kind.as_str()))
+            );
+        }
+        assert_eq!(discovery_section_kind("SOMETHING_NEWER"), None);
+    }
+}
+
 pub fn from_discovery_section(
     app: &AppUseCase,
     section: DiscoverySectionResult,
 ) -> DiscoverySectionPayload {
     DiscoverySectionPayload {
         section_id: section.section_id,
+        kind: discovery_section_kind(&section.section_type),
         section_type: section.section_type,
         title: section.title,
         surface: section.surface,
         label_key: section.label_key,
+        seed: section.seed.map(from_discovery_section_seed),
         total_count: Long(section.total_count),
         items: section
             .items
@@ -554,7 +633,7 @@ pub(super) fn discovery_home_media_facet(
 ) -> scryer_application::AppResult<MediaFacetValue> {
     MediaFacetValue::parse(value).ok_or_else(|| {
         scryer_application::AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_DISCOVERY_FACET_UNSUPPORTED,
+            scryer_interface_core::refusal::InterfaceReason::DiscoveryFacetUnsupported,
             format!("discovery home {field_name} must be a supported media facet: {value}"),
         )
     })
@@ -573,10 +652,12 @@ fn from_discovery_home_section(
 
     Ok(DiscoveryHomeSectionPayload {
         section_id: section.section_id,
+        kind: discovery_section_kind(&section.section_type),
         section_type: section.section_type,
         title: section.title,
         surface,
         label_key: section.label_key,
+        seed: section.seed.map(from_discovery_section_seed),
         total_count: Long(section.total_count),
         items,
         generation_ids: Vec::new(),
@@ -592,7 +673,7 @@ pub(super) fn discovery_surface_value(
         "mixed" => DiscoverySurfaceValue::Mixed,
         value => {
             return Err(scryer_application::AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_DISCOVERY_SURFACE_UNSUPPORTED,
+                scryer_interface_core::refusal::InterfaceReason::DiscoverySurfaceUnsupported,
                 format!("discovery home section has an unsupported surface: {value}"),
             ));
         }
@@ -625,6 +706,7 @@ fn from_discovery_home_card(
         content_type,
         is_adult: item.is_adult,
         owned_in_input: item.owned_in_input,
+        top_reason: item.top_reason.map(from_discovery_top_reason),
     })
 }
 
@@ -835,6 +917,7 @@ pub fn from_discovery_item(app: &AppUseCase, item: DiscoveryItemRecord) -> Disco
         relation_count: item.relation_count,
         source_subject_count: item.source_subject_count,
         rank_score: item.rank_score,
+        top_reason: item.top_reason.map(from_discovery_top_reason),
         matched_subject_titles: item.matched_subject_titles,
         matched_subject_count: item.matched_subject_count,
         tmdb_collection_id: item.tmdb_collection_id,
@@ -845,6 +928,123 @@ pub fn from_discovery_item(app: &AppUseCase, item: DiscoveryItemRecord) -> Disco
         facet_terms: item.facet_terms,
         context_terms: item.context_terms,
         group_id: None,
+    }
+}
+
+/// The wire value of a discovery item's top reason.
+pub fn from_discovery_top_reason(
+    reason: scryer_application::DiscoveryTopReason,
+) -> DiscoveryTopReasonValue {
+    use scryer_application::DiscoveryTopReason as Reason;
+    match reason {
+        Reason::DirectRelation => DiscoveryTopReasonValue::DirectRelation,
+        Reason::AudienceOverlap => DiscoveryTopReasonValue::AudienceOverlap,
+        Reason::SameCollection => DiscoveryTopReasonValue::SameCollection,
+        Reason::SharedCollectionOrCreators => DiscoveryTopReasonValue::SharedCollectionOrCreators,
+        Reason::SimilarTaste => DiscoveryTopReasonValue::SimilarTaste,
+        Reason::SharedGenresAndTags => DiscoveryTopReasonValue::SharedGenresAndTags,
+        Reason::SimilarStory => DiscoveryTopReasonValue::SimilarStory,
+        Reason::Popular => DiscoveryTopReasonValue::Popular,
+        Reason::Charting => DiscoveryTopReasonValue::Charting,
+        Reason::NewRelease => DiscoveryTopReasonValue::NewRelease,
+        Reason::Curated => DiscoveryTopReasonValue::Curated,
+    }
+}
+
+fn from_discovery_rank_component_kind(
+    kind: scryer_application::DiscoveryRankComponentKind,
+) -> DiscoveryRankComponentKindValue {
+    use DiscoveryRankComponentKindValue as Value;
+    use scryer_application::DiscoveryRankComponentKind as Kind;
+    match kind {
+        Kind::RelatedScore => Value::RelatedScore,
+        Kind::RelatedEdge => Value::RelatedEdge,
+        Kind::RelatedStructural => Value::RelatedStructural,
+        Kind::RelatedTaste => Value::RelatedTaste,
+        Kind::RelatedOverlap => Value::RelatedOverlap,
+        Kind::RelatedSemantic => Value::RelatedSemantic,
+        Kind::RelatedPopularity => Value::RelatedPopularity,
+        Kind::RelatedEvidence => Value::RelatedEvidence,
+        Kind::TasteNarrative => Value::TasteNarrative,
+        Kind::TasteExperience => Value::TasteExperience,
+        Kind::TasteGrade => Value::TasteGrade,
+        Kind::TasteTierWeight => Value::TasteTierWeight,
+        Kind::DiversifySlot => Value::DiversifySlot,
+        Kind::DiversifyObjective => Value::DiversifyObjective,
+        Kind::DiversifyMaxRedundancy => Value::DiversifyMaxRedundancy,
+        Kind::DiversifyRedundantWith => Value::DiversifyRedundantWith,
+        Kind::BaseRank => Value::BaseRank,
+        Kind::Assertion => Value::Assertion,
+        Kind::PopularityDiscount => Value::PopularityDiscount,
+        Kind::CollectionMemberRank => Value::CollectionMemberRank,
+        Kind::ChartHeat => Value::ChartHeat,
+        Kind::MalStatisticsTotal => Value::MalStatisticsTotal,
+        Kind::MalStatisticsPlanToWatch => Value::MalStatisticsPlanToWatch,
+        Kind::MalStatisticsDroppedPenalty => Value::MalStatisticsDroppedPenalty,
+        Kind::MatchConfidence => Value::MatchConfidence,
+        Kind::ReleaseWindow => Value::ReleaseWindow,
+        Kind::Curated => Value::Curated,
+        Kind::Unknown => Value::Unknown,
+    }
+}
+
+fn from_discovery_rank_component_source(
+    source: scryer_application::DiscoveryRankComponentSource,
+) -> DiscoveryRankComponentSourceValue {
+    use DiscoveryRankComponentSourceValue as Value;
+    use scryer_application::DiscoveryRankComponentSource as Source;
+    match source {
+        Source::Target => Value::Target,
+        Source::TmdbCollection => Value::TmdbCollection,
+        Source::Anidb => Value::Anidb,
+        Source::Anilist => Value::Anilist,
+        Source::Mal => Value::Mal,
+        Source::Tmdb => Value::Tmdb,
+        Source::Tvdb => Value::Tvdb,
+        Source::Trakt => Value::Trakt,
+        Source::Other => Value::Other,
+    }
+}
+
+/// The wire form of one item's rank components.
+pub fn from_discovery_rank_components(
+    components: Vec<scryer_application::DiscoveryRankComponent>,
+) -> Vec<DiscoveryRankComponentPayload> {
+    components
+        .into_iter()
+        .map(|component| DiscoveryRankComponentPayload {
+            kind: from_discovery_rank_component_kind(component.kind),
+            source: component.source.map(from_discovery_rank_component_source),
+            value: component.value,
+        })
+        .collect()
+}
+
+pub fn from_discovery_dismissal_outcome(
+    outcome: scryer_application::DiscoveryDismissalOutcome,
+) -> DismissMyDiscoveryItemsPayload {
+    DismissMyDiscoveryItemsPayload {
+        dismissed_target_keys: outcome.dismissed_target_keys,
+        unknown_target_keys: outcome.unknown_target_keys,
+    }
+}
+
+pub fn from_discovery_dismissal_page(
+    page: scryer_application::DiscoveryDismissalPage,
+) -> DismissedDiscoveryItemPagePayload {
+    DismissedDiscoveryItemPagePayload {
+        total_count: graph_int(page.total_count),
+        items: page
+            .items
+            .into_iter()
+            .map(|item| DismissedDiscoveryItemPayload {
+                target_key: item.target_key,
+                facet: MediaFacetValue::from_domain(item.facet),
+                display_title: item.display_title,
+                year: item.year,
+                dismissed_at: item.dismissed_at,
+            })
+            .collect(),
     }
 }
 
@@ -892,6 +1092,19 @@ pub fn discovery_neighbors_query_from_input(
         facet: input.facet.into_domain(),
         limit: input.limit.map_or(
             scryer_application::DISCOVERY_NEIGHBORS_DEFAULT_LIMIT,
+            i64::from,
+        ),
+    }
+}
+
+pub fn discovery_collection_members_query_from_input(
+    input: DiscoveryCollectionMembersInput,
+) -> scryer_application::DiscoveryCollectionMembersQuery {
+    scryer_application::DiscoveryCollectionMembersQuery {
+        target_key: input.target_key,
+        facet: input.facet.into_domain(),
+        limit: input.limit.map_or(
+            scryer_application::DISCOVERY_COLLECTION_MEMBERS_DEFAULT_LIMIT,
             i64::from,
         ),
     }
@@ -1005,7 +1218,7 @@ mod tests {
             .expect_err("a blank section id is refused");
         assert_eq!(
             blank.validation_reason(),
-            Some(scryer_interface_core::refusal::INTERFACE_DISCOVERY_SECTION_BLANK)
+            Some(scryer_interface_core::refusal::InterfaceReason::DiscoverySectionBlank.code())
         );
         let limit = discovery_items_query_from_input(Some(DiscoveryItemsInput {
             section_rail_limit: Some(0),
@@ -1014,7 +1227,7 @@ mod tests {
         .expect_err("an out-of-range rail limit is refused");
         assert_eq!(
             limit.validation_reason(),
-            Some(scryer_interface_core::refusal::INTERFACE_DISCOVERY_LIMIT_INVALID)
+            Some(scryer_interface_core::refusal::InterfaceReason::DiscoveryLimitInvalid.code())
         );
         let years = discovery_items_query_from_input(Some(DiscoveryItemsInput {
             home_filters: Some(DiscoveryHomeFiltersInput {
@@ -1027,7 +1240,7 @@ mod tests {
         .expect_err("inverted years are refused");
         assert_eq!(
             years.validation_reason(),
-            Some(scryer_interface_core::refusal::INTERFACE_DISCOVERY_YEARS_INVALID)
+            Some(scryer_interface_core::refusal::InterfaceReason::DiscoveryYearsInvalid.code())
         );
     }
 }

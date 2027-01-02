@@ -4,8 +4,10 @@ import {
   createNotificationCenter,
   appPath,
   fromServerHistory,
+  fromServerTone,
   MAX_DISMISSED_NOTIFICATIONS,
   notificationBadgeCount,
+  toServerTone,
   type NotificationCenterRemote,
 } from "./notification-center.ts";
 
@@ -234,4 +236,19 @@ test("the first account a page sees keeps what was recorded before it", () => {
   center.recordDismissed({ key: "1", tone: "success", title: "Synthetic" });
   center.adoptAccount("user-a");
   assert.equal(center.getSnapshot().dismissed.length, 1);
+});
+
+test("every tone crosses to the server and back, and an unknown server tone reads as neutral", () => {
+  for (const tone of [
+    "success",
+    "error",
+    "warning",
+    "info",
+    "neutral",
+  ] as const) {
+    assert.equal(fromServerTone(toServerTone(tone)), tone);
+  }
+  assert.equal(toServerTone("warning"), "WARNING");
+  assert.equal(fromServerTone("SYNTHETIC_TONE"), "neutral");
+  assert.equal(fromServerTone("constructor"), "neutral");
 });

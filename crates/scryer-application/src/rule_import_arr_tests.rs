@@ -1,5 +1,11 @@
 use super::*;
 use crate::external_import::{ArrProfileFormatScore, ArrQualityProfileFormatScores};
+use serde_json::{Value, json};
+
+/// A fact's details as the wire and stored form carry them.
+fn details_json(fact: &RuleImportFact) -> serde_json::Value {
+    serde_json::to_value(fact.details.as_ref().expect("details")).expect("details encode")
+}
 
 fn title_format(id: i64, name: &str) -> Value {
     json!({
@@ -51,7 +57,11 @@ fn fetched(formats: Vec<Value>, profiles: Vec<ArrQualityProfileFormatScores>) ->
     FetchedArrRules {
         app_name: "Radarr".into(),
         version: "6.0.4.10291".into(),
-        custom_formats: formats,
+        custom_formats: crate::arr_custom_format::ArrCustomFormat::list_from_body(
+            &Value::Array(formats).to_string(),
+        )
+        .expect("valid JSON")
+        .expect("a list"),
         quality_profiles: profiles,
     }
 }
@@ -74,12 +84,12 @@ fn draft(item: &PlannedRuleImportItem) -> &ArrScoringRuleDraft {
     }
 }
 
-fn failed(item: &PlannedRuleImportItem) -> (&'static str, &[RuleImportFact]) {
+fn failed(item: &PlannedRuleImportItem) -> (reasons::ArrRuleImportReason, &[RuleImportFact]) {
     match &item.translation {
         PlannedRuleImportTranslation::ArrScoringRule(PlannedArrScoringRule::Failed {
             reason,
             facts,
-        }) => (reason, facts),
+        }) => (*reason, facts),
         other => panic!("not failed: {other:?}"),
     }
 }
@@ -93,12 +103,15 @@ fn assert_valid(rego_source: &str) {
 
 #[test]
 fn reason_codes_are_distinct_and_never_reuse_a_refusal() {
-    let distinct = reasons::ALL
+    let distinct = reasons::ArrRuleImportReason::CODES
         .iter()
-        .chain(refusal::ALL)
+        .chain(refusal::RuleImportRefusal::CODES)
         .collect::<HashSet<_>>();
-    assert_eq!(distinct.len(), reasons::ALL.len() + refusal::ALL.len());
-    for reason in reasons::ALL {
+    assert_eq!(
+        distinct.len(),
+        reasons::ArrRuleImportReason::CODES.len() + refusal::RuleImportRefusal::CODES.len()
+    );
+    for reason in reasons::ArrRuleImportReason::CODES {
         assert!(reason.starts_with("RULE_IMPORT_"), "{reason}");
         assert_eq!(reason.to_ascii_uppercase(), *reason);
     }
@@ -165,7 +178,10 @@ fn unscored_formats_still_import_with_an_informational_fact() {
     let draft = draft(&planned[0]);
     assert_eq!(draft.state, RuleImportItemState::Saved);
     assert_eq!(draft.reason, None);
-    assert_eq!(draft.facts[0].code, reasons::FORMAT_UNSCORED);
+    assert_eq!(
+        draft.facts[0].code,
+        reasons::ArrRuleImportReason::FormatUnscored.code()
+    );
     assert!(draft.rego_source.contains(":= 0 if {"));
     assert_valid(&draft.rego_source);
 }
@@ -202,9 +218,12 @@ fn disagreeing_profiles_that_all_match_score_by_profile_name() {
         draft.rego_source
     );
     assert!(draft.rego_source.contains("[input.profile.name] if {"));
-    assert_eq!(draft.facts[0].code, reasons::PROFILE_SCORES_APPLIED);
     assert_eq!(
-        draft.facts[0].details.as_ref().unwrap()["scores"],
+        draft.facts[0].code,
+        reasons::ArrRuleImportReason::ProfileScoresApplied.code()
+    );
+    assert_eq!(
+        details_json(&draft.facts[0])["scores"],
         json!([
             { "profile": "Sample Profile A", "score": 25 },
             { "profile": "Sample Profile B", "score": 0 },
@@ -230,7 +249,7 @@ fn profile_names_match_exactly() {
     let draft = draft(&planned[0]);
     assert_eq!(draft.state, RuleImportItemState::SavedNeedsReview);
     assert_eq!(
-        draft.facts[0].details.as_ref().unwrap()["unmatchedProfiles"],
+        details_json(&draft.facts[0])["unmatchedProfiles"],
         json!(["Sample Profile A"])
     );
 }
@@ -257,7 +276,7 @@ fn profile_names_match_once_trimmed_and_the_table_uses_the_scryer_spelling() {
     );
     // The report names profiles as the source does.
     assert_eq!(
-        saved.facts[0].details.as_ref().unwrap()["scores"][0]["profile"],
+        details_json(&saved.facts[0])["scores"][0]["profile"],
         "Sample Profile A"
     );
     assert_valid(&saved.rego_source);
@@ -267,7 +286,7 @@ fn profile_names_match_once_trimmed_and_the_table_uses_the_scryer_spelling() {
         scryer_profiles(&["Sample Profile A ", " Sample Profile A", "Sample Profile B"]);
     let planned = plan(&fetched, &ambiguous);
     assert_eq!(
-        draft(&planned[0]).facts[0].details.as_ref().unwrap()["unmatchedProfiles"],
+        details_json(&draft(&planned[0]).facts[0])["unmatchedProfiles"],
         json!(["Sample Profile A"])
     );
 }
@@ -286,9 +305,15 @@ fn unmatched_disagreeing_profiles_save_a_review_rule_scoring_zero() {
     let draft = draft(&planned[0]);
     assert_eq!(draft.name, "(Radarr) REVIEW - Sample Format Alpha");
     assert_eq!(draft.state, RuleImportItemState::SavedNeedsReview);
-    assert_eq!(draft.reason, Some(reasons::PROFILE_SCORES_UNMATCHED));
-    let details = draft.facts[0].details.as_ref().unwrap();
-    assert_eq!(draft.facts[0].code, reasons::PROFILE_SCORES_UNMATCHED);
+    assert_eq!(
+        draft.reason,
+        Some(reasons::ArrRuleImportReason::ProfileScoresUnmatched)
+    );
+    let details = details_json(&draft.facts[0]);
+    assert_eq!(
+        draft.facts[0].code,
+        reasons::ArrRuleImportReason::ProfileScoresUnmatched.code()
+    );
     assert_eq!(
         details["unmatchedProfiles"],
         json!(["Sample Profile B", "Sample Profile C"])
@@ -329,7 +354,7 @@ fn a_repeated_profile_name_with_another_score_needs_review() {
     let planned = plan(&fetched, &scryer_profiles(&["Sample Profile A"]));
     let draft = draft(&planned[0]);
     assert_eq!(draft.state, RuleImportItemState::SavedNeedsReview);
-    let details = draft.facts[0].details.as_ref().unwrap();
+    let details = details_json(&draft.facts[0]);
     // The profile exists in Scryer; the source repeating its name is the problem.
     assert_eq!(details["unmatchedProfiles"], json!([]));
     assert_eq!(details["duplicateProfiles"], json!(["Sample Profile A"]));
@@ -354,21 +379,27 @@ fn untranslatable_unreadable_and_out_of_range_formats_save_nothing() {
     assert_eq!(planned.len(), 4);
 
     let (reason, facts) = failed(&planned[0]);
-    assert_eq!(reason, reasons::FORMAT_UNTRANSLATABLE);
+    assert_eq!(reason, reasons::ArrRuleImportReason::FormatUntranslatable);
     assert_eq!(planned[0].source_name, "Sample Format Beta");
     assert!(!facts.is_empty());
-    let details = facts[0].details.as_ref().unwrap();
+    let details = details_json(&facts[0]);
     assert_eq!(details["severity"], "ERROR");
     assert!(details.get("location").is_some());
 
     let (reason, facts) = failed(&planned[1]);
-    assert_eq!(reason, reasons::FORMAT_UNREADABLE);
+    assert_eq!(reason, reasons::ArrRuleImportReason::FormatUnreadable);
     assert_eq!(planned[1].key, "customformat:#1");
-    assert_eq!(facts[0].code, diagnostic_codes::FORMAT_INVALID);
+    assert_eq!(
+        facts[0].code,
+        diagnostic_codes::ArrDiagnosticCode::FormatInvalid.code()
+    );
 
     let (reason, facts) = failed(&planned[2]);
-    assert_eq!(reason, reasons::FORMAT_UNTRANSLATABLE);
-    assert_eq!(facts[0].code, diagnostic_codes::SCORE_INVALID);
+    assert_eq!(reason, reasons::ArrRuleImportReason::FormatUntranslatable);
+    assert_eq!(
+        facts[0].code,
+        diagnostic_codes::ArrDiagnosticCode::ScoreInvalid.code()
+    );
 
     assert_eq!(draft(&planned[3]).name, "(Radarr) Sample Format Alpha");
 }
@@ -378,7 +409,10 @@ fn too_many_formats_are_refused() {
     let fetched = fetched(vec![json!({}); MAX_ITEMS + 1], Vec::new());
     let error = plan_arr_rule_import(ArrSourceApplication::Radarr, &fetched, &Default::default())
         .unwrap_err();
-    assert_eq!(error.reason(), Some(refusal::TOO_MANY_ITEMS));
+    assert_eq!(
+        error.reason(),
+        Some(refusal::RuleImportRefusal::TooManyItems.code())
+    );
 }
 
 #[test]
@@ -537,9 +571,18 @@ fn staging_skips_existing_and_repeated_names_and_saves_disabled() {
             RuleImportItemState::Failed,
         ]
     );
-    assert_eq!(outcomes[0].reason, Some(refusal::ALREADY_EXISTS));
-    assert_eq!(outcomes[2].reason, Some(refusal::ALREADY_EXISTS));
-    assert_eq!(outcomes[3].reason, Some(reasons::FORMAT_UNTRANSLATABLE));
+    assert_eq!(
+        outcomes[0].reason,
+        Some(refusal::RuleImportRefusal::AlreadyExists.into())
+    );
+    assert_eq!(
+        outcomes[2].reason,
+        Some(refusal::RuleImportRefusal::AlreadyExists.into())
+    );
+    assert_eq!(
+        outcomes[3].reason,
+        Some(reasons::ArrRuleImportReason::FormatUntranslatable.into())
+    );
     assert_eq!(context.staged_rule_sets.len(), 1);
     let staged = &context.staged_rule_sets[0];
     assert_eq!(staged.item_index, 1);

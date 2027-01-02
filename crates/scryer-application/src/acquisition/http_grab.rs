@@ -49,7 +49,7 @@ pub(crate) fn verify_resolved_http_release(
 ) -> AppResult<()> {
     if resolved.item_id != listed.item_id {
         return Err(AppError::validation_refused(
-            crate::error_reasons::acquisition::INDEXER_RESOLVED_DIFFERENT_ITEM,
+            crate::AcquisitionReason::IndexerResolvedDifferentItem,
             format!(
                 "the indexer resolved a different item ({} instead of {}); refusing to submit",
                 resolved.item_id, listed.item_id
@@ -58,7 +58,7 @@ pub(crate) fn verify_resolved_http_release(
     }
     if resolved.page_url != listed.page_url {
         return Err(AppError::validation_refused(
-            crate::error_reasons::acquisition::INDEXER_RESOLVED_DIFFERENT_PAGE,
+            crate::AcquisitionReason::IndexerResolvedDifferentPage,
             format!(
                 "the indexer resolved a different page ({} instead of {}); refusing to submit",
                 resolved.page_url, listed.page_url
@@ -79,7 +79,7 @@ pub(crate) fn require_http_release_for_http_source(
 ) -> AppResult<()> {
     if matches!(source_kind, Some(DownloadSourceKind::HttpResource)) && http_release.is_none() {
         return Err(AppError::validation_refused(
-            crate::http_release_refusal::DETAILS_UNAVAILABLE,
+            crate::http_release_refusal::HttpReleaseRefusal::DetailsUnavailable,
             "this HTTP release's details are no longer available; search again and grab it from the new results",
         ));
     }
@@ -97,11 +97,17 @@ pub(crate) fn require_http_release_for_http_source(
 /// the indexer to resolve again. `Unknown` is the default for indexers that do
 /// not report availability.
 pub(crate) fn refuse_unavailable_http_release(release: &PluginHttpRelease) -> AppResult<()> {
-    use crate::http_release_refusal::{LIVE, REMOVED, UPCOMING};
+    use crate::http_release_refusal::HttpReleaseRefusal;
     let (code, reason) = match release.availability {
-        HttpAvailability::Live => (LIVE, "this release is a live stream"),
-        HttpAvailability::Upcoming => (UPCOMING, "this release is not yet available"),
-        HttpAvailability::Removed => (REMOVED, "this release was removed by the provider"),
+        HttpAvailability::Live => (HttpReleaseRefusal::Live, "this release is a live stream"),
+        HttpAvailability::Upcoming => (
+            HttpReleaseRefusal::Upcoming,
+            "this release is not yet available",
+        ),
+        HttpAvailability::Removed => (
+            HttpReleaseRefusal::Removed,
+            "this release was removed by the provider",
+        ),
         HttpAvailability::Available
         | HttpAvailability::Drm
         | HttpAvailability::AuthRequired
@@ -321,7 +327,7 @@ fn apply_http_audio_requirements(
     });
     if offered_media && !accepted_media {
         return Err(AppError::validation_refused(
-            crate::http_release_refusal::NO_AUDIO_RESOURCE,
+            crate::http_release_refusal::HttpReleaseRefusal::NoAudioResource,
             "no media resource satisfies the required audio languages",
         ));
     }
@@ -350,8 +356,10 @@ impl AppUseCase {
         let subtitle_settings = self.subtitle_settings().await?;
         let subtitles = HttpSubtitlePreferences {
             enabled: subtitle_settings.enabled,
-            languages: subtitle_settings
-                .languages
+            languages: self
+                .subtitle_profile_for_title(&request.title)
+                .await?
+                .languages()
                 .iter()
                 .map(|language| language.code.clone())
                 .collect(),
@@ -443,7 +451,7 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 mod tests {
     use super::*;
     use crate::quality::profile::QualityProfileCriteria;
@@ -541,7 +549,7 @@ mod tests {
                 .unwrap_err();
         assert_eq!(
             error.validation_reason(),
-            Some(crate::http_release_refusal::DETAILS_UNAVAILABLE),
+            Some(crate::http_release_refusal::HttpReleaseRefusal::DetailsUnavailable.code()),
             "{error:?}"
         );
 
@@ -561,11 +569,11 @@ mod tests {
 
     #[test]
     fn unavailable_releases_are_refused_with_a_reason_per_availability() {
-        use crate::http_release_refusal::{LIVE, REMOVED, UPCOMING};
+        use crate::http_release_refusal::HttpReleaseRefusal;
         for (availability, reason) in [
-            (HttpAvailability::Live, LIVE),
-            (HttpAvailability::Upcoming, UPCOMING),
-            (HttpAvailability::Removed, REMOVED),
+            (HttpAvailability::Live, HttpReleaseRefusal::Live),
+            (HttpAvailability::Upcoming, HttpReleaseRefusal::Upcoming),
+            (HttpAvailability::Removed, HttpReleaseRefusal::Removed),
         ] {
             let listed = PluginHttpRelease {
                 availability,
@@ -574,7 +582,7 @@ mod tests {
             let error = refuse_unavailable_http_release(&listed).unwrap_err();
             assert_eq!(
                 error.validation_reason(),
-                Some(reason),
+                Some(reason.code()),
                 "{availability:?}: {error:?}"
             );
         }
@@ -730,7 +738,7 @@ mod tests {
         .unwrap_err();
         assert_eq!(
             error.validation_reason(),
-            Some(crate::http_release_refusal::NO_AUDIO_RESOURCE)
+            Some(crate::http_release_refusal::HttpReleaseRefusal::NoAudioResource.code())
         );
 
         let segmented = PluginHttpRelease {

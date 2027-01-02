@@ -1,0 +1,33 @@
+# One history row for a Weaver that reports the network share a finished job
+# was sent to: `history_item_protocol.graphql` plus `outputShare`.
+query HistoryItemWithProtocolAndOutputShare($id: Int!) {
+  historyItem(id: $id) {
+    id
+    name
+    originalTitle
+    state
+    error
+    progressPercent
+    totalBytes
+    category
+    outputDir
+    outputShare {
+      shareId
+      host
+      share
+      path
+    }
+    createdAt
+    completedAt
+    clientRequestId
+    attributes {
+      key
+      value
+    }
+    attention {
+      code
+      message
+    }
+    protocol
+  }
+}

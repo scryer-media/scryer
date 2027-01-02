@@ -40,8 +40,10 @@ async fn seeding_profile_create_validation_rejects_bad_goals() {
         .await
         .expect_err("blank names are rejected");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::integration::SEEDING_PROFILE_INVALID)
+        error
+            .validation_reason()
+            .and_then(crate::IntegrationReason::parse),
+        Some(crate::IntegrationReason::SeedingProfileInvalid)
     );
 
     for season_pack in [false, true] {
@@ -57,8 +59,10 @@ async fn seeding_profile_create_validation_rejects_bad_goals() {
             .await
             .expect_err("negative ratios are rejected");
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::integration::SEEDING_PROFILE_INVALID)
+            error
+                .validation_reason()
+                .and_then(crate::IntegrationReason::parse),
+            Some(crate::IntegrationReason::SeedingProfileInvalid)
         );
     }
 
@@ -69,8 +73,10 @@ async fn seeding_profile_create_validation_rejects_bad_goals() {
         .await
         .expect_err("non-positive seed times are rejected");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::integration::SEEDING_PROFILE_INVALID)
+        error
+            .validation_reason()
+            .and_then(crate::IntegrationReason::parse),
+        Some(crate::IntegrationReason::SeedingProfileInvalid)
     );
 
     // Inherit mode normalizes stray season-pack goals instead of rejecting them.

@@ -24,6 +24,8 @@ fn client(server: &MockServer) -> InfinidyskDownloadClient {
 fn title() -> Title {
     let facet = MediaFacet::Series;
     Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: "title-synthetic".to_string(),
         name: "Synthetic Show".to_string(),
         library_id: scryer_domain::default_library_id_for_facet(&facet),
@@ -75,7 +77,7 @@ fn nzb_request() -> DownloadClientAddRequest {
     );
     request.resolved_download_artifact = Some(ResolvedDownloadArtifact::Nzb {
         password_candidates: Default::default(),
-        bytes: NZB.to_vec(),
+        bytes: NZB.to_vec().into(),
         file_name: Some("synthetic.nzb".to_string()),
         content_type: None,
     });
@@ -191,7 +193,7 @@ async fn connection_test_without_an_api_key_is_refused_by_code() {
         .expect_err("no key");
     assert_eq!(
         error.validation_reason(),
-        Some(crate::error_reasons::ACQUISITION_INFINIDYSK_API_KEY_REQUIRED)
+        Some(crate::error_reasons::DownloadClientReason::InfinidyskApiKeyRequired.code())
     );
 }
 
@@ -202,7 +204,7 @@ async fn connection_test_without_a_host_is_refused_by_code() {
         .expect_err("no host");
     assert_eq!(
         error.validation_reason(),
-        Some(crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_HOST_REQUIRED)
+        Some(crate::error_reasons::DownloadClientReason::HostRequired.code())
     );
 }
 
@@ -355,7 +357,7 @@ async fn a_submission_without_an_nzb_or_url_is_refused_by_code() {
         .expect_err("refused");
     assert_eq!(
         error.validation_reason(),
-        Some(crate::error_reasons::ACQUISITION_DOWNLOAD_SOURCE_REQUIRED)
+        Some(crate::error_reasons::DownloadClientReason::SourceRequired.code())
     );
 }
 
@@ -699,7 +701,7 @@ async fn an_id_that_is_not_a_uuid_is_never_sent() {
             .expect_err("refused");
         assert_eq!(
             error.validation_reason(),
-            Some(crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_ITEM_NOT_FOUND)
+            Some(crate::error_reasons::DownloadClientReason::ItemNotFound.code())
         );
         assert!(client.pause_queue_item(id).await.is_err());
         assert!(client.resume_queue_item(id).await.is_err());

@@ -273,19 +273,18 @@ impl AppUseCase {
         value: Option<&str>,
         reset: bool,
     ) -> AppResult<Option<Option<std::net::IpAddr>>> {
-        use crate::error_reasons::network;
         if value.is_none() && !reset {
             return Ok(None);
         }
         if value.is_some() && reset {
             return Err(AppError::validation_refused(
-                network::BIND_SAVE_AND_RESET,
+                crate::NetworkReason::BindSaveAndReset,
                 "cannot save and reset the listening address together",
             ));
         }
         if !self.runtime.security.public_url.addressing().bind.editable() {
             return Err(AppError::validation_refused(
-                network::BIND_ENV_PINNED,
+                crate::NetworkReason::BindEnvPinned,
                 format!(
                     "the listening address is set by {} and cannot be changed here",
                     crate::network_bind::BIND_ENV
@@ -337,7 +336,6 @@ impl AppUseCase {
 
     /// Restart the process so a saved listening address takes effect.
     pub async fn restart_for_bind_change(&self, actor: &User) -> AppResult<()> {
-        use crate::error_reasons::network;
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageSystemSettings)
             .await?;
         if !self
@@ -349,13 +347,13 @@ impl AppUseCase {
             .restart_required()
         {
             return Err(AppError::validation_refused(
-                network::RESTART_NOT_REQUIRED,
+                crate::NetworkReason::RestartNotRequired,
                 "the listening address does not need a restart",
             ));
         }
         let restart = self.application_upgrade_restart_handle().map_err(|_| {
             AppError::validation_refused(
-                network::RESTART_UNAVAILABLE,
+                crate::NetworkReason::RestartUnavailable,
                 "this Scryer process cannot restart itself; restart it the way it was started",
             )
         })?;
@@ -384,7 +382,7 @@ impl AppUseCase {
             .read_setting_json_value::<Option<Vec<String>>>(TRUSTED_PROXIES_KEY, None)
             .await?
             .flatten();
-        let policy = TrustedProxyPolicy::new(environment, saved).map_err(|message| AppError::validation_refused(crate::error_reasons::settings::TRUSTED_PROXY_POLICY_INVALID, message))?;
+        let policy = TrustedProxyPolicy::new(environment, saved).map_err(|message| AppError::validation_refused(crate::SettingsReason::TrustedProxyPolicyInvalid, message))?;
         self.runtime.security.trusted_proxies.replace(policy);
         Ok(())
     }
@@ -620,12 +618,19 @@ impl AppUseCase {
         };
 
         let current = self.load_security_settings().await?;
+        // Either change starts admitting callers as the default administrator.
+        // Only the change is judged: the form sends every value each time.
+        if (current.form_login_enabled && !input.form_login_enabled)
+            || (!current.skip_login_for_local_ips && input.skip_login_for_local_ips)
+        {
+            self.require_may_grant_administrator(actor).await?;
+        }
         let local_trust = self.validated_local_trust_change(&current, &input)?;
         let session_duration_days = input
             .session_duration_days
             .unwrap_or(current.session_duration_days);
         if !(1..=365).contains(&session_duration_days) {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::SESSION_DURATION_OUT_OF_RANGE, "session duration must be between 1 and 365 days"));
+            return Err(AppError::validation_refused(crate::SettingsReason::SessionDurationOutOfRange, "session duration must be between 1 and 365 days"));
         }
         let api_keys_restrict_to_system_settings_users = input
             .api_keys_restrict_to_system_settings_users
@@ -636,7 +641,7 @@ impl AppUseCase {
             .unwrap_or(current.totp_require_emby_login);
 
         if input.password_min_length < PASSWORD_MIN_LENGTH_MIN as i32 {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::PASSWORD_MINIMUM_LENGTH_OUT_OF_RANGE, format!(
+            return Err(AppError::validation_refused(crate::SettingsReason::PasswordMinimumLengthOutOfRange, format!(
                 "password minimum length must be at least {PASSWORD_MIN_LENGTH_MIN}"
             )));
         }
@@ -649,6 +654,7 @@ impl AppUseCase {
                 .get_credential_for_user(&actor.id)
                 .await?
                 .is_none()
+            && !self.can_step_up_with_provider(&actor.id).await?
         {
             return Err(AppError::TotpEnrollmentRequired(
                 "enable TOTP for your account before requiring TOTP for system configuration"
@@ -661,10 +667,10 @@ impl AppUseCase {
                 .existing_default_admin_uses_bootstrap_password()
                 .await?
             {
-                return Err(AppError::validation_refused(crate::error_reasons::settings::CHANGE_DEFAULT_ADMIN_PASSWORD_BEFORE_ENABLING_FORM_LOGIN, "change the default admin password before enabling form login"));
+                return Err(AppError::validation_refused(crate::SettingsReason::ChangeDefaultAdminPasswordBeforeEnablingFormLogin, "change the default admin password before enabling form login"));
             }
             if !self.usable_admin_login_exists().await? {
-                return Err(AppError::validation_refused(crate::error_reasons::settings::CONFIGURE_ENABLED_FULL_ADMINISTRATOR_LOGIN_BEFORE_ENABLING_FORM_LOGIN, "configure an enabled full administrator login before enabling form login"
+                return Err(AppError::validation_refused(crate::SettingsReason::ConfigureEnabledFullAdministratorLoginBeforeEnablingFormLogin, "configure an enabled full administrator login before enabling form login"
                         ));
             }
         }
@@ -676,7 +682,7 @@ impl AppUseCase {
                 .default_admin_disabled
                 .load(std::sync::atomic::Ordering::SeqCst)
             {
-                return Err(AppError::validation_refused(crate::error_reasons::settings::FORM_LOGIN_REQUIRED_DEFAULT_ADMIN_DISABLED, "form login cannot be turned off while SCRYER_DISABLE_DEFAULT_ADMIN is true, because running without login uses the default admin account; remove that setting and restart first"));
+                return Err(AppError::validation_refused(crate::SettingsReason::FormLoginRequiredDefaultAdminDisabled, "form login cannot be turned off while SCRYER_DISABLE_DEFAULT_ADMIN is true, because running without login uses the default admin account; remove that setting and restart first"));
             }
             self.find_or_create_default_user().await?;
         }
@@ -824,21 +830,17 @@ impl AppUseCase {
         current: &SecuritySettings,
         input: &UpdateSecuritySettings,
     ) -> AppResult<crate::local_trust::LocalTrustPolicy> {
-        use crate::error_reasons::settings::{
-            LOCAL_TRUST_HOST_INVALID, LOCAL_TRUST_HOSTS_WOULD_LOCK_OUT,
-            LOCAL_TRUST_PROXY_LIST_EMPTY,
-        };
         use crate::local_trust::{
             AllowedHostsError, LocalTrustPolicy, MAX_ALLOWED_HOSTS, normalize_allowed_hosts,
         };
         let allowed_hosts = match &input.local_trust_allowed_hosts {
             Some(values) => normalize_allowed_hosts(values).map_err(|error| match error {
                 AllowedHostsError::Invalid(value) => AppError::validation_refused(
-                    LOCAL_TRUST_HOST_INVALID,
+                    crate::SettingsReason::LocalTrustHostInvalid,
                     format!("\"{value}\" is not a host name or IP address"),
                 ),
                 AllowedHostsError::TooMany => AppError::validation_refused(
-                    LOCAL_TRUST_HOST_INVALID,
+                    crate::SettingsReason::LocalTrustHostInvalid,
                     format!("the allowed host list holds at most {MAX_ALLOWED_HOSTS} names"),
                 ),
             })?,
@@ -860,7 +862,7 @@ impl AppUseCase {
                 .and_then(|url| url.host_str().map(str::to_string));
             if !policy.allows_host(input.request_host.as_deref(), public_url_host.as_deref()) {
                 return Err(AppError::validation_refused(
-                    LOCAL_TRUST_HOSTS_WOULD_LOCK_OUT,
+                    crate::SettingsReason::LocalTrustHostsWouldLockOut,
                     "the allowed host list must include the host you are using to reach Scryer",
                 ));
             }
@@ -875,7 +877,7 @@ impl AppUseCase {
                 .is_empty()
         {
             return Err(AppError::validation_refused(
-                LOCAL_TRUST_PROXY_LIST_EMPTY,
+                crate::SettingsReason::LocalTrustProxyListEmpty,
                 "add a trusted proxy before restricting local trust to listed proxies",
             ));
         }
@@ -894,7 +896,7 @@ impl AppUseCase {
         use crate::rate_limit_proxy_policy::{TRUSTED_PROXIES_KEY, TrustedProxyPolicy};
         let _guard = self.runtime.security.service_settings_lock.lock().await;
         if input.reset_trusted_proxy_ips && input.trusted_proxy_ips.is_some() {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::CANNOT_SAVE_RESET_TRUSTED_PROXIES_TOGETHER, "cannot save and reset trusted proxies together"));
+            return Err(AppError::validation_refused(crate::SettingsReason::CannotSaveResetTrustedProxiesTogether, "cannot save and reset trusted proxies together"));
         }
         let policy = if input.reset_trusted_proxy_ips || input.trusted_proxy_ips.is_some() {
             let saved = input.trusted_proxy_ips.map(|values| {
@@ -913,7 +915,7 @@ impl AppUseCase {
                         .clone(),
                     saved,
                 )
-                .map_err(|message| AppError::validation_refused(crate::error_reasons::settings::TRUSTED_PROXY_POLICY_INVALID, message))?,
+                .map_err(|message| AppError::validation_refused(crate::SettingsReason::TrustedProxyPolicyInvalid, message))?,
             )
         } else {
             None
@@ -929,7 +931,7 @@ impl AppUseCase {
                 .restrict_to_trusted_proxies
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::settings::LOCAL_TRUST_PROXY_LIST_EMPTY,
+                crate::SettingsReason::LocalTrustProxyListEmpty,
                 "turn off restricting local trust to listed proxies before emptying the trusted proxy list",
             ));
         }
@@ -1001,7 +1003,7 @@ impl AppUseCase {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "9"))]
 mod mcp_enabled_env_tests {
     use super::parse_mcp_enabled_env;
 

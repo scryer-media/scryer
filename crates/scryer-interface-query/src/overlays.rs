@@ -1,15 +1,9 @@
 //! Poster overlay reads: settings, per-library enablement, templates and
 //! progress, plus template validation and previews.
 
-use async_graphql::{Context, ID, Lookahead, Object, Result as GqlResult};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD as BASE64;
-use scryer_application::AppError;
-use scryer_application::overlays::{
-    EpisodeMasterCountParts, OverlayDiskEstimateParts, OverviewTemplates,
-    PosterOverlayOverviewParts,
-};
-use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
+use crate::resolve::*;
+use graphql_turbo::{Context, ID, Object, Result as GqlResult};
+
 use scryer_interface_media::types::{
     OverlayDiskEstimatePayload, OverlayEpisodeMastersPayload, OverlayLimitsPayload,
     OverlayOverviewPayload, OverlayPassPayload, OverlayShippedTemplatePayload,
@@ -18,30 +12,6 @@ use scryer_interface_media::types::{
     OverlayTemplateValidationPayload, PlexCollectionListPayload, PlexCollectionPosterInput,
     PlexCollectionPosterPreviewPayload, PosterPushTargetPayload, PreviewOverlayTemplateInput,
 };
-
-/// A refusal shown inside a payload: its sentence and its reason code.
-fn refusal(error: &AppError) -> Option<(String, Option<String>)> {
-    match error {
-        AppError::Validation(message) => Some((message.clone(), None)),
-        AppError::ValidationRefused {
-            message, reason, ..
-        } => Some((message.clone(), Some((*reason).to_string()))),
-        _ => None,
-    }
-}
-
-/// The parts of the episode master counts a selection needs: the episode
-/// walk only for `withFile`, `ready` or `pending`.
-fn episode_master_parts(selected: &Lookahead<'_>) -> EpisodeMasterCountParts {
-    EpisodeMasterCountParts {
-        episodes: ["withFile", "ready", "pending"]
-            .into_iter()
-            .any(|field| selected.field(field).exists()),
-        failures: ["failed", "topFailureReason"]
-            .into_iter()
-            .any(|field| selected.field(field).exists()),
-    }
-}
 
 #[derive(Default)]
 pub(crate) struct OverlayQueries;
@@ -224,7 +194,10 @@ impl OverlayQueries {
         };
         match drawn {
             Ok(webp) => Ok(PlexCollectionPosterPreviewPayload {
-                image: Some(format!("data:image/webp;base64,{}", BASE64.encode(&webp))),
+                image: Some(format!(
+                    "data:image/webp;base64,{}",
+                    BASE64.encode_to_string(&webp)
+                )),
                 error: None,
                 error_reason: None,
             }),
@@ -259,7 +232,10 @@ impl OverlayQueries {
             .map(|thumbnail| {
                 let (image, error, error_reason) = match thumbnail.image {
                     Ok(webp) => (
-                        Some(format!("data:image/webp;base64,{}", BASE64.encode(&webp))),
+                        Some(format!(
+                            "data:image/webp;base64,{}",
+                            BASE64.encode_to_string(&webp)
+                        )),
                         None,
                         None,
                     ),
@@ -329,15 +305,14 @@ impl OverlayQueries {
                     .as_ref()
                     .and_then(|poster| poster.poster_url.clone())
                     .or_else(|| {
-                        preview
-                            .still
-                            .as_ref()
-                            .map(|still| format!("data:image/webp;base64,{}", BASE64.encode(still)))
+                        preview.still.as_ref().map(|still| {
+                            format!("data:image/webp;base64,{}", BASE64.encode_to_string(still))
+                        })
                     });
                 Ok(OverlayTemplatePreviewPayload {
                     image: Some(format!(
                         "data:image/webp;base64,{}",
-                        BASE64.encode(&preview.image)
+                        BASE64.encode_to_string(&preview.image)
                     )),
                     background_url,
                     library_poster: preview.poster.is_some(),
@@ -369,7 +344,7 @@ impl OverlayQueries {
 #[cfg(test)]
 mod episode_master_selection_tests {
     use super::episode_master_parts;
-    use async_graphql::{Context, EmptyMutation, EmptySubscription, Object, Schema, SimpleObject};
+    use graphql_turbo::{Context, EmptyMutation, EmptySubscription, Object, Schema, SimpleObject};
 
     #[derive(SimpleObject)]
     struct Counts {
@@ -400,7 +375,10 @@ mod episode_master_selection_tests {
     }
 
     async fn parts_for(selection: &str) -> (bool, bool) {
-        let schema = Schema::new(Query, EmptyMutation, EmptySubscription);
+        let schema = Schema::build(Query, EmptyMutation, EmptySubscription)
+            .int_width(graphql_turbo::IntWidth::Bits64)
+            .finish()
+            .expect("the schema is valid");
         let response = schema
             .execute(format!("{{ counts {{ {selection} }} }}"))
             .await;

@@ -99,6 +99,6 @@ fn new_skip_interval(period: std::time::Duration) -> tokio::time::Interval {
     interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     interval
 }
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "5"))]
 #[path = "../app_usecase_acquisition_tests.rs"]
 mod app_usecase_acquisition_tests;

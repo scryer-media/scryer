@@ -9,7 +9,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use super::check_in::health;
+use super::check_in::WorkerHealth;
 
 /// The oldest ffmpeg release a worker may run and still be given jobs. The
 /// worker link exports the same floor; this is the one place to swap for it.
@@ -46,8 +46,7 @@ impl fmt::Display for FfmpegRelease {
 /// A problem Scryer finds in a worker's check-in, with the facts behind it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WorkerProblem {
-    /// A stable `WORKER_*` code; see [`health`].
-    pub code: &'static str,
+    pub code: WorkerHealth,
     /// The ffmpeg release the worker reported; `None` when it reported none.
     pub ffmpeg_release: Option<FfmpegRelease>,
     /// The oldest ffmpeg release Scryer uses.
@@ -64,7 +63,7 @@ pub fn ffmpeg_meets_floor(release: Option<FfmpegRelease>) -> bool {
 /// already reports that itself, so it gets no second entry here.
 pub fn ffmpeg_floor_problem(found: bool, release: Option<FfmpegRelease>) -> Option<WorkerProblem> {
     (found && !ffmpeg_meets_floor(release)).then_some(WorkerProblem {
-        code: health::FFMPEG_TOO_OLD,
+        code: WorkerHealth::FfmpegTooOld,
         ffmpeg_release: release,
         minimum_ffmpeg_release: MIN_FFMPEG_RELEASE,
     })

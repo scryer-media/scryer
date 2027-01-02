@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 import { buildSchema, Kind, parse, validate, type DocumentNode } from "graphql";
 
 import * as pendingImportConflicts from "../pending-import-conflicts.ts";
 import * as indexerClients from "./indexer-clients.ts";
+import * as libraryFiles from "./library-files.ts";
 import * as mutations from "./mutations.ts";
+import * as optical from "./optical.ts";
 import * as queries from "./queries.ts";
 import * as transcoding from "./transcoding.ts";
 
@@ -50,7 +52,9 @@ function collectDocuments(
 const documents = collectDocuments({
   queries,
   mutations,
+  optical,
   indexerClients,
+  libraryFiles,
   pendingImportConflicts,
   transcoding,
 });
@@ -97,4 +101,19 @@ test("background restore start and polling documents validate against the API sc
   for (const operation of operations) {
     assert.deepEqual(validate(schema, parse(operation)), []);
   }
+});
+
+test("the optical disc skill's operation files validate against the API schema", () => {
+  const folder = new URL(
+    "../../../../skills/scryer-import-optical-discs/operations/",
+    import.meta.url,
+  );
+  const files = readdirSync(folder).filter((name) => name.endsWith(".graphql"));
+  assert.ok(files.length > 0);
+  const failures = files.flatMap((name) =>
+    validate(schema, parse(readFileSync(new URL(name, folder), "utf8"))).map(
+      (error) => `${name}: ${error.message}`,
+    ),
+  );
+  assert.deepEqual(failures, []);
 });

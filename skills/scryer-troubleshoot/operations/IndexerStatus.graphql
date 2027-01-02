@@ -19,5 +19,7 @@ query IndexerStatus {
     maxQueriesPerMinute
     maxRequestsPerMonth
     maxGrabsPerMonth
+    maxRequestsPerDay
+    maxGrabsPerDay
   }
 }

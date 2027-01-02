@@ -6,6 +6,8 @@ mod sabnzbd;
 pub mod torbox;
 pub mod weaver;
 pub mod weaver_graphql;
+#[cfg(test)]
+mod weaver_link_tests;
 pub mod weaver_subscription;
 pub mod weaver_supervisor;
 
@@ -16,10 +18,10 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use quick_xml::Reader;
 use quick_xml::events::Event;
-use scryer_application::disk::{Disk, Open, Remove};
+use scryer_application::disk::{Disk, DiskFile, Open, Remove};
 use scryer_application::{
-    AppError, AppResult, DownloadClientAddRequest, ResolvedDownloadArtifact, StagedNzbRef,
-    StagedNzbStore, enforce_nzb_category_gate,
+    AppError, AppResult, ArtifactBytes, DownloadClientAddRequest, ResolvedDownloadArtifact,
+    StagedNzbRef, StagedNzbStore, enforce_nzb_category_gate,
 };
 use scryer_domain::MediaFacet;
 use serde_json::{Value, json};
@@ -92,7 +94,7 @@ pub(crate) fn native_download_client_http_client(
                 &message,
             );
             AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_TRANSPORT_PROXY_INVALID,
+                crate::error_reasons::ProxyReason::TransportProxyInvalid,
                 message,
             )
         },
@@ -125,7 +127,7 @@ impl scryer_application::BuiltinDownloadClientConnectionTester
         let config = parse_download_client_config_json(config_json)?;
         let base_url = resolve_download_client_base_url(&config).ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_HOST_REQUIRED,
+                crate::error_reasons::DownloadClientReason::HostRequired,
                 "cannot compute base URL from config - host is required",
             )
         })?;
@@ -149,7 +151,7 @@ impl scryer_application::BuiltinDownloadClientConnectionTester
                 let password = read_config_string(&config, &["password"]);
                 if api_key.is_none() && (username.is_none() || password.is_none()) {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED,
+                        crate::error_reasons::DownloadClientReason::SabnzbdCredentialsRequired,
                         "sabnzbd requires an API key or username/password",
                     ));
                 }
@@ -174,12 +176,34 @@ impl scryer_application::BuiltinDownloadClientConnectionTester
             }
             _ => {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_CONNECTION_TEST_UNSUPPORTED,
+                    crate::error_reasons::DownloadClientReason::ConnectionTestUnsupported,
                     format!("test connection is not supported for client type '{client_type}'"),
                 ));
             }
         }
 
+        Ok(())
+    }
+
+    async fn test_linked_weaver(
+        &self,
+        config_json: &str,
+        proxy_config: Option<&scryer_domain::ProxyConfig>,
+        access: scryer_application::weaver_link::WeaverLinkAccess,
+    ) -> AppResult<()> {
+        let config = parse_download_client_config_json(config_json)?;
+        let base_url = resolve_download_client_base_url(&config).ok_or_else(|| {
+            AppError::validation_refused(
+                crate::error_reasons::DownloadClientReason::HostRequired,
+                "cannot compute base URL from config - host is required",
+            )
+        })?;
+        validate_test_flight_url(&base_url)?;
+        WeaverDownloadClient::new(base_url, None)
+            .with_http_client(native_download_client_http_client("weaver", proxy_config)?)
+            .with_link(access)
+            .test_connection()
+            .await?;
         Ok(())
     }
 }
@@ -194,25 +218,25 @@ pub fn resolve_base_url_from_config_json(config_json: &str) -> Option<String> {
 fn validate_test_flight_url(raw: &str) -> AppResult<()> {
     let url = url::Url::parse(raw).map_err(|error| {
         AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_URL_INVALID,
+            crate::error_reasons::DownloadClientReason::UrlInvalid,
             format!("invalid URL: {error}"),
         )
     })?;
     if !matches!(url.scheme(), "http" | "https") {
         return Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_URL_SCHEME_UNSUPPORTED,
+            crate::error_reasons::DownloadClientReason::UrlSchemeUnsupported,
             "URL must use http or https",
         ));
     }
     if url.host_str().is_none() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_URL_HOST_REQUIRED,
+            crate::error_reasons::DownloadClientReason::UrlHostRequired,
             "URL must include a host",
         ));
     }
     if !url.username().is_empty() || url.password().is_some() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_URL_CREDENTIALS_FORBIDDEN,
+            crate::error_reasons::DownloadClientReason::UrlCredentialsForbidden,
             "URL must not include embedded credentials",
         ));
     }
@@ -224,9 +248,9 @@ fn parse_download_client_config_json(raw: &str) -> AppResult<Value> {
     if trimmed.is_empty() {
         return Ok(json!({}));
     }
-    serde_json::from_str::<Value>(trimmed).map_err(|error| {
+    scryer_codec::json::from_str::<Value>(trimmed).map_err(|error| {
         AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_CONFIG_INVALID,
+            crate::error_reasons::DownloadClientReason::ConfigInvalid,
             format!("invalid download client config JSON: {error}"),
         )
     })
@@ -338,6 +362,15 @@ impl StagedNzbLease {
     }
 }
 
+/// A download-client reply body as text, the way reading it with reqwest's
+/// `text()` always has in this build (reqwest without its `charset`
+/// feature): invalid UTF-8 is replaced, never refused, and a declared
+/// Content-Type charset is not consulted. A valid body is not copied.
+fn reply_text(bytes: Vec<u8>) -> String {
+    String::from_utf8(bytes)
+        .unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned())
+}
+
 pub fn extract_i64_value(value: Option<&Value>) -> Option<i64> {
     value.and_then(|value| {
         value.as_i64().or_else(|| {
@@ -435,16 +468,16 @@ fn is_nzb_root_name(name: &str) -> bool {
 }
 
 struct MpscChunkReader {
-    receiver: tokio::sync::mpsc::Receiver<Vec<u8>>,
-    current: Cursor<Vec<u8>>,
+    receiver: tokio::sync::mpsc::Receiver<ArtifactBytes>,
+    current: Cursor<ArtifactBytes>,
     closed: bool,
 }
 
 impl MpscChunkReader {
-    fn new(receiver: tokio::sync::mpsc::Receiver<Vec<u8>>) -> Self {
+    fn new(receiver: tokio::sync::mpsc::Receiver<ArtifactBytes>) -> Self {
         Self {
             receiver,
-            current: Cursor::new(Vec::new()),
+            current: Cursor::new(ArtifactBytes::new()),
             closed: false,
         }
     }
@@ -473,7 +506,7 @@ impl Read for MpscChunkReader {
 
 struct TeeZstdReader<R: Read> {
     inner: R,
-    encoder: zstd::stream::Encoder<'static, std::io::BufWriter<std::fs::File>>,
+    encoder: zstd::stream::Encoder<'static, std::io::BufWriter<DiskFile>>,
 }
 
 impl<R: Read> TeeZstdReader<R> {
@@ -535,9 +568,9 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
             | Ok(Event::PI(_))
             | Ok(Event::DocType(_)) => {}
             Ok(Event::Text(text)) if !saw_root => {
-                let text = quick_xml::escape::unescape(text.as_ref()).map_err(|err| {
+                let text = scryer_codec::xml::unescape(text.as_ref()).map_err(|err| {
                     AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_NZB_TEXT_DECODE_FAILED,
+                        crate::error_reasons::NzbReason::TextDecodeFailed,
                         format!("nzb XML text decode failed: {err}"),
                     )
                 })?;
@@ -546,7 +579,7 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
                     .is_empty()
                 {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_NZB_PAYLOAD_NOT_XML,
+                        crate::error_reasons::NzbReason::PayloadNotXml,
                         "nzb download payload did not look like xml",
                     ));
                 }
@@ -554,7 +587,7 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
             Ok(Event::Start(start)) if !saw_root => {
                 if !is_nzb_root_name(start.name().as_ref()) {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_NZB_ROOT_INVALID,
+                        crate::error_reasons::NzbReason::RootInvalid,
                         "nzb download payload root element must be <nzb>",
                     ));
                 }
@@ -564,7 +597,7 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
             Ok(Event::Empty(start)) if !saw_root => {
                 if !is_nzb_root_name(start.name().as_ref()) {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_NZB_ROOT_INVALID,
+                        crate::error_reasons::NzbReason::RootInvalid,
                         "nzb download payload root element must be <nzb>",
                     ));
                 }
@@ -580,13 +613,13 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
             Ok(Event::Eof) => {
                 if !saw_root {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_NZB_ROOT_INVALID,
+                        crate::error_reasons::NzbReason::RootInvalid,
                         "nzb download payload root element must be <nzb>",
                     ));
                 }
                 if depth != 0 {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_NZB_XML_INVALID,
+                        crate::error_reasons::NzbReason::XmlInvalid,
                         "nzb download payload was not valid xml: unexpected end of file",
                     ));
                 }
@@ -594,8 +627,12 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
             }
             Ok(_) => {}
             Err(error) => {
+                let error = scryer_codec::xml::XmlError::from_quick_xml(
+                    error,
+                    Some(reader.error_position()),
+                );
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_NZB_XML_INVALID,
+                    crate::error_reasons::NzbReason::XmlInvalid,
                     format!("nzb download payload was not valid xml: {error}"),
                 ));
             }
@@ -604,8 +641,12 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
     }
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "streamed NZB validation: the NZB flows through the staging channel and is never held whole in memory"
+)]
 fn stream_validate_and_compress_nzb(
-    receiver: tokio::sync::mpsc::Receiver<Vec<u8>>,
+    receiver: tokio::sync::mpsc::Receiver<ArtifactBytes>,
     output_path: &Path,
 ) -> AppResult<()> {
     let source = MpscChunkReader::new(receiver);
@@ -630,7 +671,7 @@ fn validate_nzb_xml(bytes: &[u8]) -> AppResult<()> {
 
     if bytes.len() as u64 > MAX_NZB_BYTES {
         return Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_STAGED_PAYLOAD_TOO_LARGE,
+            crate::error_reasons::NzbReason::StagedPayloadTooLarge,
             format!("nzb download payload exceeded {} bytes", MAX_NZB_BYTES),
         ));
     }
@@ -652,14 +693,14 @@ pub fn request_source_hint_for_nzb(request: &DownloadClientAddRequest) -> AppRes
         })
         .ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_DOWNLOAD_SOURCE_REQUIRED,
+                crate::error_reasons::DownloadClientReason::SourceRequired,
                 "source hint is required to queue a download",
             )
         })?;
 
     if !is_http_url(&source_hint) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_DOWNLOAD_SOURCE_NOT_NZB_URL,
+            crate::error_reasons::DownloadClientReason::SourceNotNzbUrl,
             format!("source hint must be an NZB URL; got {source_hint}"),
         ));
     }
@@ -674,7 +715,7 @@ pub async fn stage_nzb_from_bytes(
     title_id: Option<&str>,
     expected_facet: Option<&MediaFacet>,
     cancellation: &tokio_util::sync::CancellationToken,
-    bytes: Vec<u8>,
+    bytes: ArtifactBytes,
 ) -> AppResult<StagedNzbLease> {
     if cancellation.is_cancelled() {
         return Err(AppError::TemporaryUnavailable {
@@ -692,7 +733,7 @@ pub async fn stage_nzb_from_bytes(
     if bytes.len() as u64 > MAX_NZB_BYTES {
         // A property of the artifact, not a storage fault: reported, not masked.
         return Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_NZB_ARTIFACT_TOO_LARGE,
+            crate::error_reasons::NzbReason::ArtifactTooLarge,
             format!(
                 "resolved NZB download artifact exceeded {} bytes",
                 MAX_NZB_BYTES
@@ -717,7 +758,7 @@ pub async fn stage_nzb_from_bytes(
     let partial_path = pending.partial_path.clone();
     let raw_size_bytes = bytes.len() as u64;
     let stage_result = async {
-        let (validator_tx, validator_rx) = tokio::sync::mpsc::channel::<Vec<u8>>(1);
+        let (validator_tx, validator_rx) = tokio::sync::mpsc::channel::<ArtifactBytes>(1);
         let validator_path = partial_path.clone();
         let validator_task = tokio::task::spawn_blocking(move || {
             stream_validate_and_compress_nzb(validator_rx, &validator_path)
@@ -771,7 +812,7 @@ pub async fn resolve_staged_nzb_for_request(
     }
 
     let Some(ResolvedDownloadArtifact::Nzb { bytes, .. }) =
-        request.resolved_download_artifact.clone()
+        request.resolved_download_artifact.as_ref()
     else {
         return Err(AppError::DownloadSubmitUnavailable(
             "The indexer did not stage this NZB before it reached a download client.".into(),
@@ -789,11 +830,23 @@ pub async fn resolve_staged_nzb_for_request(
         Some(&request.title.id),
         request.search_facet.as_ref().or(Some(&request.title.facet)),
         &tokio_util::sync::CancellationToken::new(),
-        bytes,
+        bytes.clone(),
     )
     .await?;
     staged.self_staged = true;
     Ok(staged)
+}
+
+/// An integer field of a download-client reply: a JSON integer, or a
+/// trimmed string holding one.
+fn lenient_i64(value: Option<&scryer_codec::json::lenient::Scalar<'_>>) -> Option<i64> {
+    value?.integer(scryer_codec::json::lenient::IntegerRule::NUMBER_OR_TEXT)
+}
+
+/// A numeric field of a download-client reply: any JSON number, or a
+/// trimmed string holding one.
+fn lenient_f64(value: Option<&scryer_codec::json::lenient::Scalar<'_>>) -> Option<f64> {
+    value?.float(scryer_codec::json::lenient::FloatRule::NUMBER_OR_TEXT)
 }
 
 #[cfg(test)]
@@ -840,7 +893,9 @@ mod tests {
         let partial_path = pending.partial_path.clone();
         let raw_nzb = load_real_nzb_fixture_bytes();
         let raw_size_bytes = raw_nzb.len() as u64;
-        let (tx, rx) = tokio::sync::mpsc::channel::<Vec<u8>>(2);
+        use scryer_application::ArtifactBytes;
+
+        let (tx, rx) = tokio::sync::mpsc::channel::<ArtifactBytes>(2);
         let validator = tokio::task::spawn_blocking(move || {
             stream_validate_and_compress_nzb(rx, &partial_path)
         });
@@ -851,7 +906,7 @@ mod tests {
         while offset < raw_nzb.len() {
             let chunk_size = chunk_sizes[chunk_index % chunk_sizes.len()];
             let end = (offset + chunk_size).min(raw_nzb.len());
-            tx.send(raw_nzb[offset..end].to_vec())
+            tx.send(ArtifactBytes::copy_from_slice(&raw_nzb[offset..end]))
                 .await
                 .expect("fixture stream receiver should stay alive");
             offset = end;
@@ -882,6 +937,17 @@ mod tests {
             .expect_err("malformed xml should fail");
 
         assert!(error.to_string().contains("unexpected end of file"));
+    }
+
+    #[test]
+    fn malformed_nzb_xml_names_the_byte_it_stopped_at() {
+        let error = validate_nzb_xml(b"<nzb><file></nzb>").expect_err("mismatched tag");
+        assert!(
+            error
+                .to_string()
+                .contains(" at byte 11: a closing tag does not match the open element"),
+            "{error}"
+        );
     }
 
     #[test]

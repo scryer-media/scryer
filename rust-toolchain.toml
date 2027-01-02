@@ -2,4 +2,4 @@
 channel = "1.100.1"
 profile = "minimal"
 components = ["rustfmt", "clippy"]
-targets = ["wasm32-wasip2"]
+targets = ["wasm32-wasip2", "wasm32-wasip3"]

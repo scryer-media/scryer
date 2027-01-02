@@ -12,11 +12,11 @@ use scryer_application::grabbed_file_names::{
     GrabbedFileName, long_file_names_from_nzb, long_file_names_from_torrent,
 };
 use scryer_application::{
-    AppError, AppResult, DownloadClient, DownloadClientAddRequest,
+    AppError, AppResult, ArtifactBytes, DownloadClient, DownloadClientAddRequest,
     DownloadClientCategorySnapshotStore, DownloadClientConfigRepository,
     DownloadClientFeedbackScope, DownloadClientListing, DownloadClientPluginProvider,
     DownloadClientRemotePathMapping, DownloadClientSnapshotOutcome, DownloadClientStatus,
-    DownloadClientStatusRepository, DownloadGrabResult, DownloadSourceKind,
+    DownloadClientStatusRepository, DownloadGrabResult, DownloadSourceKind, DownloadSubmitRefusal,
     IndexerArtifactResolutionRequest, IndexerArtifactResolver, IndexerConfigRepository,
     PersistedSeedGoals, PreparedIndexerArtifact, ProxyConfigRepository, ResolvedDownloadArtifact,
     ResolvedSeedGoals, SeedGoalRequest, SeedGoalResolver, SeedingProfileRepository,
@@ -67,14 +67,31 @@ pub(super) async fn read_staged_nzb_bytes(staged_nzb: &StagedNzbRef) -> AppResul
                 error.words()
             ))
         })?;
-    let mut decoder =
+    // A record without a size is held to what staging accepts for one NZB.
+    let limit = match staged_nzb.raw_size_bytes {
+        0 => crate::indexers::artifact_staging::MAX_NZB_BYTES,
+        recorded => recorded,
+    };
+    let decoder =
         async_compression::tokio::bufread::ZstdDecoder::new(tokio::io::BufReader::new(input));
-    let mut bytes = Vec::with_capacity(usize::try_from(staged_nzb.raw_size_bytes).unwrap_or(0));
+    let mut decoder = tokio::io::AsyncReadExt::take(decoder, limit.saturating_add(1));
+    // The recorded size saves regrowing; it does not get to reserve more than an
+    // NZB can take.
+    let expected = staged_nzb
+        .raw_size_bytes
+        .min(crate::indexers::artifact_staging::MAX_NZB_BYTES);
+    let mut bytes = Vec::with_capacity(usize::try_from(expected).unwrap_or(0));
     tokio::io::AsyncReadExt::read_to_end(&mut decoder, &mut bytes)
         .await
         .map_err(|error| {
             AppError::Repository(format!("staged nzb decompression failed: {error}"))
         })?;
+    if bytes.len() as u64 > limit {
+        return Err(AppError::Repository(format!(
+            "staged nzb {} decompresses to more than {limit} bytes",
+            staged_nzb.id
+        )));
+    }
     Ok(bytes)
 }
 
@@ -85,8 +102,8 @@ pub(super) async fn read_staged_nzb_bytes(staged_nzb: &StagedNzbRef) -> AppResul
 /// stays as the client wrote it.
 async fn grabbed_long_file_names(request: &DownloadClientAddRequest) -> Vec<GrabbedFileName> {
     enum Artifact {
-        Nzb(Vec<u8>),
-        Torrent(Vec<u8>),
+        Nzb(ArtifactBytes),
+        Torrent(ArtifactBytes),
     }
     let artifact = match request.resolved_download_artifact.as_ref() {
         Some(ResolvedDownloadArtifact::Nzb { bytes, .. }) => Artifact::Nzb(bytes.clone()),
@@ -95,7 +112,7 @@ async fn grabbed_long_file_names(request: &DownloadClientAddRequest) -> Vec<Grab
         }
         _ => match request.staged_nzb.as_ref() {
             Some(staged_nzb) => match read_staged_nzb_bytes(staged_nzb).await {
-                Ok(bytes) => Artifact::Nzb(bytes),
+                Ok(bytes) => Artifact::Nzb(bytes.into()),
                 Err(error) => {
                     debug!(error = %error, "could not read the staged nzb for its file names");
                     return Vec::new();
@@ -347,9 +364,7 @@ pub struct PrioritizedDownloadClientRouter {
     /// Durable per-client failure record. `None` routes without it, which is
     /// the pre-status behaviour.
     download_client_status: Option<Arc<dyn DownloadClientStatusRepository>>,
-    /// The versions Weavers reported, shared by every Weaver client built
-    /// here so each Weaver's version is not read with every request.
-    weaver_versions: Arc<super::weaver::WeaverVersionCache>,
+    weaver: super::weaver::WeaverShared,
 }
 
 #[derive(Clone)]
@@ -914,7 +929,7 @@ impl PrioritizedDownloadClientRouter {
             category_snapshot_store: DownloadClientCategorySnapshotStore::default(),
             feedback_read_backoff: Arc::new(Mutex::new(HashMap::new())),
             download_client_status: None,
-            weaver_versions: Arc::default(),
+            weaver: Default::default(),
         }
     }
 
@@ -925,6 +940,15 @@ impl PrioritizedDownloadClientRouter {
         download_client_status: Arc<dyn DownloadClientStatusRepository>,
     ) -> Self {
         self.download_client_status = Some(download_client_status);
+        self
+    }
+
+    /// Wire the OAuth links, so a linked Weaver is sent its access token.
+    pub fn with_weaver_links(
+        mut self,
+        links: scryer_application::weaver_link::WeaverLinks,
+    ) -> Self {
+        self.weaver.links = Some(links);
         self
     }
 
@@ -1219,7 +1243,7 @@ impl PrioritizedDownloadClientRouter {
                     self.plugin_provider.as_ref(),
                     self.feedback_read_timeout,
                     proxy_config.as_ref(),
-                    &self.weaver_versions,
+                    &self.weaver,
                 ) {
                     Ok(client) => client,
                     Err(error) => {
@@ -1583,7 +1607,7 @@ impl PrioritizedDownloadClientRouter {
     }
 
     fn parse_routing_object(raw_json: &str) -> Option<serde_json::Map<String, serde_json::Value>> {
-        serde_json::from_str::<serde_json::Value>(raw_json)
+        scryer_codec::json::from_str::<serde_json::Value>(raw_json)
             .ok()?
             .as_object()
             .cloned()
@@ -2051,7 +2075,7 @@ impl PrioritizedDownloadClientRouter {
         };
         let Some(proxy_configs) = self.proxy_configs.as_ref() else {
             return Err(AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_PROXY_REPOSITORY_UNAVAILABLE,
+                crate::error_reasons::ProxyReason::RepositoryUnavailable,
                 format!(
                     "download client {} is assigned a proxy but the proxy repository is not wired",
                     config.id
@@ -2062,14 +2086,14 @@ impl PrioritizedDownloadClientRouter {
             .get_by_id(proxy_config_id)
             .await?
             .ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::ACQUISITION_DOWNLOAD_PROXY_NOT_FOUND, format!(
+                AppError::validation_refused(crate::error_reasons::ProxyReason::DownloadProxyNotFound, format!(
                     "download client {} references proxy configuration {proxy_config_id}, which was not found",
                     config.id
                 ))
             })?;
         if !proxy_config.is_enabled {
             return Err(AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_DOWNLOAD_PROXY_DISABLED,
+                crate::error_reasons::ProxyReason::DownloadProxyDisabled,
                 format!(
                     "download client {} is assigned proxy {proxy_config_id}, which is disabled",
                     config.id
@@ -2096,7 +2120,7 @@ impl PrioritizedDownloadClientRouter {
             self.plugin_provider.as_ref(),
             self.feedback_read_timeout,
             proxy_config.as_ref(),
-            &self.weaver_versions,
+            &self.weaver,
         ) else {
             return false;
         };
@@ -2110,9 +2134,12 @@ impl PrioritizedDownloadClientRouter {
         plugin_provider: Option<&Arc<dyn DownloadClientPluginProvider>>,
         feedback_read_timeout: Duration,
         proxy_config: Option<&ProxyConfig>,
-        weaver_versions: &Arc<super::weaver::WeaverVersionCache>,
+        weaver: &super::weaver::WeaverShared,
     ) -> AppResult<Arc<dyn DownloadClient>> {
-        if let Some(provider) = plugin_provider
+        // A client this host speaks to itself is never handed to a plugin: its
+        // address and credentials are for the native client only.
+        if !scryer_application::NATIVE_DOWNLOAD_CLIENT_TYPES.contains(&config.client_type.as_str())
+            && let Some(provider) = plugin_provider
             && let Some(client) = provider.client_for_config_with_proxy(config, proxy_config)
         {
             return Ok(Self::wrap_feedback_client(client, feedback_read_timeout));
@@ -2130,7 +2157,7 @@ impl PrioritizedDownloadClientRouter {
                 let base_url =
                     resolve_download_client_base_url(&parsed_config).ok_or_else(|| {
                         AppError::validation_refused(
-                            crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_BASE_URL_INVALID,
+                            crate::error_reasons::DownloadClientReason::BaseUrlInvalid,
                             format!("download client {} has no valid base URL", config.id),
                         )
                     })?;
@@ -2154,7 +2181,7 @@ impl PrioritizedDownloadClientRouter {
                 let base_url =
                     resolve_download_client_base_url(&parsed_config).ok_or_else(|| {
                         AppError::validation_refused(
-                            crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_BASE_URL_INVALID,
+                            crate::error_reasons::DownloadClientReason::BaseUrlInvalid,
                             format!("download client {} has no valid base URL", config.id),
                         )
                     })?;
@@ -2163,7 +2190,7 @@ impl PrioritizedDownloadClientRouter {
                 let password = read_config_string(&parsed_config, &["password"]);
                 if api_key.is_none() && (username.is_none() || password.is_none()) {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_CREDENTIALS_REQUIRED,
+                        crate::error_reasons::DownloadClientReason::CredentialsRequired,
                         format!(
                             "download client {} (sabnzbd) requires an API key or username/password",
                             config.id
@@ -2186,13 +2213,16 @@ impl PrioritizedDownloadClientRouter {
                 Self::wrap_feedback_client(Arc::new(client), feedback_read_timeout)
             }
             "weaver" => {
-                let client = WeaverDownloadClient::from_config_with_staged_nzb_store(
+                let mut client = WeaverDownloadClient::from_config_with_staged_nzb_store(
                     config,
                     staged_nzb_store,
                     staged_nzb_pipeline_limit,
                 )?
                 .with_http_client(http_client)
-                .with_version_cache(weaver_versions.clone());
+                .with_version_cache(weaver.versions.clone());
+                if let Some(links) = &weaver.links {
+                    client = client.linked_through(links, &config.id, proxy_config)?;
+                }
                 Self::wrap_feedback_client(Arc::new(client), feedback_read_timeout)
             }
             "http" => {
@@ -2209,7 +2239,7 @@ impl PrioritizedDownloadClientRouter {
             }
             _ => {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_TYPE_UNSUPPORTED,
+                    crate::error_reasons::DownloadClientReason::TypeUnsupported,
                     format!(
                         "unsupported download client type '{}' for config {}",
                         config.client_type, config.id
@@ -2253,7 +2283,7 @@ impl PrioritizedDownloadClientRouter {
                 self.plugin_provider.as_ref(),
                 self.feedback_read_timeout,
                 proxy_config.as_ref(),
-                &self.weaver_versions,
+                &self.weaver,
             ) {
                 Ok(client) => clients.push((config, client)),
                 Err(error) => {
@@ -2306,7 +2336,7 @@ impl PrioritizedDownloadClientRouter {
         }
 
         Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_ITEM_NOT_FOUND,
+            crate::error_reasons::DownloadClientReason::ItemNotFound,
             format!("download client item not found: {id}"),
         ))
     }
@@ -2334,7 +2364,7 @@ impl PrioritizedDownloadClientRouter {
                 self.plugin_provider.as_ref(),
                 self.feedback_read_timeout,
                 proxy_config.as_ref(),
-                &self.weaver_versions,
+                &self.weaver,
             )
             .map(Some);
         }
@@ -2369,7 +2399,7 @@ impl PrioritizedDownloadClientRouter {
                 self.plugin_provider.as_ref(),
                 self.feedback_read_timeout,
                 proxy_config.as_ref(),
-                &self.weaver_versions,
+                &self.weaver,
             )
             .map(Some);
         }
@@ -2386,7 +2416,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             .await?
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_UNAVAILABLE,
+                    crate::error_reasons::DownloadClientReason::Unavailable,
                     "download client is missing or disabled",
                 )
             })?;
@@ -2402,13 +2432,13 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         let indexer = if let Some(id) = indexer_id {
             let repository = self.indexer_configs.as_ref().ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_INDEXER_ROUTING_UNAVAILABLE,
+                    crate::error_reasons::IndexerReason::RoutingUnavailable,
                     "indexer routing is unavailable",
                 )
             })?;
             Some(repository.get_by_id(id).await?.ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_INDEXER_NOT_FOUND,
+                    crate::error_reasons::IndexerReason::NotFound,
                     format!("indexer {id} no longer exists"),
                 )
             })?)
@@ -2451,7 +2481,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             });
         }
         if eligible.is_empty() {
-            return Err(AppError::validation_refused(crate::error_reasons::ACQUISITION_NO_ROUTABLE_DOWNLOAD_CLIENT, match mapped {
+            return Err(AppError::validation_refused(crate::error_reasons::DownloadClientReason::NoRoutableClient, match mapped {
                 Some(id) => format!("Indexer mapping requires client {id}, which is missing, disabled, incompatible, or excluded by routing. Update the indexer mapping or client routing."),
                 None => "No enabled compatible download client is allowed by routing. Configure a download client or update routing.".into(),
             }));
@@ -2473,14 +2503,14 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
     ) -> AppResult<ResolvedDownloadArtifact> {
         let Some(resolver) = self.indexer_artifact_resolver.as_ref() else {
             return Err(AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_ARTIFACT_RESOLVER_UNAVAILABLE,
+                crate::error_reasons::ArtifactReason::ResolverUnavailable,
                 "artifact download is not supported: no indexer artifact resolver is wired"
                     .to_string(),
             ));
         };
         if request.source_url.trim().is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_DOWNLOAD_ARTIFACT_REQUIRED,
+                crate::error_reasons::ArtifactReason::Required,
                 "release has no download artifact to fetch".to_string(),
             ));
         }
@@ -2495,7 +2525,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                     .await;
                 Ok(ResolvedDownloadArtifact::Nzb {
                     password_candidates: Default::default(),
-                    bytes: bytes?,
+                    bytes: bytes?.into(),
                     file_name: None,
                     content_type: None,
                 })
@@ -2555,7 +2585,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             self.plugin_provider.as_ref(),
             self.feedback_read_timeout,
             proxy_config.as_ref(),
-            &self.weaver_versions,
+            &self.weaver,
         )?;
         let started = Instant::now();
         let mut observation = match client.observe_download(locator, offset).await {
@@ -2584,7 +2614,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         if let Some(client_id) = request.pinned_download_client_id.as_deref() {
             let source_kind = request.source_kind.ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_RELEASE_PROTOCOL_REQUIRED,
+                    crate::error_reasons::DownloadClientReason::ReleaseProtocolRequired,
                     "a selected client requires a release protocol",
                 )
             })?;
@@ -2593,7 +2623,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                 .await?;
             if !eligible.iter().any(|client| client.id == client_id) {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_DOWNLOAD_ROUTING_STALE,
+                    crate::error_reasons::DownloadClientReason::RoutingStale,
                     "Selected download client is no longer eligible. Refresh routing and retry.",
                 ));
             }
@@ -2618,7 +2648,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         ) && selected != mapped
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_INDEXER_MAPPING_CHANGED,
+                crate::error_reasons::IndexerReason::MappingChanged,
                 "indexer mapping changed; refresh routing and retry",
             ));
         }
@@ -2728,7 +2758,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                 self.delete_staged_nzb(request.staged_nzb.as_ref(), "pinned_client_missing")
                     .await;
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_NOT_FOUND,
+                    crate::error_reasons::DownloadClientReason::NotFound,
                     format!("download client {pinned_client_id} does not exist"),
                 ));
             };
@@ -2736,7 +2766,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                 self.delete_staged_nzb(request.staged_nzb.as_ref(), "pinned_client_disabled")
                     .await;
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_DISABLED,
+                    crate::error_reasons::DownloadClientReason::Disabled,
                     format!("download client {} is disabled", config.name),
                 ));
             }
@@ -2981,6 +3011,9 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         }
 
         let mut last_error: Option<AppError> = None;
+        // A client that cannot carry this payload, kept apart from failures
+        // another attempt could clear.
+        let mut payload_refusal: Option<AppError> = None;
         let staged_nzb = if let Some(staged_nzb) = request.staged_nzb.clone() {
             if let Err(error) = self
                 .staged_nzb_store
@@ -3049,7 +3082,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                 self.plugin_provider.as_ref(),
                 self.feedback_read_timeout,
                 proxy_config.as_ref(),
-                &self.weaver_versions,
+                &self.weaver,
             ) {
                 Ok(client) => client,
                 Err(error) => {
@@ -3299,16 +3332,37 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                             format!("download submission failed: {error}"),
                         ));
                     }
+                    match DownloadSubmitRefusal::of_validation(&error) {
+                        Some(DownloadSubmitRefusal::PayloadTooLargeForClient) => {
+                            warn!(
+                                client_id = config.id.as_str(),
+                                client_name = config.name.as_str(),
+                                client_type = config.client_type.as_str(),
+                                reason = error.validation_reason().unwrap_or_default(),
+                                error = %error,
+                                "download client cannot carry this payload; trying the next client"
+                            );
+                            payload_refusal = Some(error);
+                            continue;
+                        }
+                        None => {}
+                    }
                     // A built-in client names what went wrong as a typed
                     // failure (a rejected key, an unreachable host); the next
                     // client may still take the release, as it did when those
                     // failures were untyped.
+                    // An unreadable Weaver reply fails over as it did
+                    // before it carried a reason.
                     let should_failover = matches!(
                         error,
                         AppError::Repository(_)
                             | AppError::RepositoryFailure { .. }
                             | AppError::DownloadSubmitUnavailable(_)
                             | AppError::PluginFailed { .. }
+                    ) || matches!(
+                        &error,
+                        AppError::RepositoryFailed { reason, .. }
+                            if crate::error_reasons::WeaverReplyReason::parse(reason).is_some()
                     );
                     warn!(
                         client_id = config.id.as_str(),
@@ -3347,12 +3401,14 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         // Every eligible client in the routing order was tried (or none was
         // eligible). The typed variant is what the acquisition layer keys its
         // retry-later decision on; the final client error rides along as
-        // display-only context.
-        Err(match last_error {
-            Some(error) => AppError::download_submit_failover_exhausted(format!(
+        // display-only context. When every client refused the payload for its
+        // size there is nothing to retry, and the refusal itself is the answer.
+        Err(match (last_error, payload_refusal) {
+            (None, Some(refusal)) => refusal,
+            (Some(error), _) => AppError::download_submit_failover_exhausted(format!(
                 "all prioritized download clients failed to enqueue this release; last client error: {error}"
             )),
-            None => AppError::download_submit_failover_exhausted(
+            (None, None) => AppError::download_submit_failover_exhausted(
                 "all prioritized download clients failed to enqueue this release",
             ),
         })
@@ -4062,7 +4118,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             self.plugin_provider.as_ref(),
             self.feedback_read_timeout,
             proxy_config.as_ref(),
-            &self.weaver_versions,
+            &self.weaver,
         )?;
         let Some(mut payload) = client
             .get_cleanup_payload_for_source(&config.id, &config.client_type, reference)
@@ -4119,7 +4175,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             self.plugin_provider.as_ref(),
             self.feedback_read_timeout,
             proxy_config.as_ref(),
-            &self.weaver_versions,
+            &self.weaver,
         )?;
         let started_at = Instant::now();
         match client
@@ -4182,7 +4238,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             return client.pause_queue_item(id).await;
         }
         Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_ITEM_NOT_FOUND,
+            crate::error_reasons::DownloadClientReason::ItemNotFound,
             format!("download client item not found: {id}"),
         ))
     }
@@ -4192,7 +4248,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             return client.pause_queue_item(id).await;
         }
         Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND,
+            crate::error_reasons::DownloadClientReason::RoutedClientNotFound,
             format!("download client not found: {client_id}"),
         ))
     }
@@ -4202,7 +4258,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             return client.resume_queue_item(id).await;
         }
         Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_ITEM_NOT_FOUND,
+            crate::error_reasons::DownloadClientReason::ItemNotFound,
             format!("download client item not found: {id}"),
         ))
     }
@@ -4212,7 +4268,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             return client.resume_queue_item(id).await;
         }
         Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND,
+            crate::error_reasons::DownloadClientReason::RoutedClientNotFound,
             format!("download client not found: {client_id}"),
         ))
     }
@@ -4243,7 +4299,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             return client.delete_queue_item(id, is_history, remove_data).await;
         }
         Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_ITEM_NOT_FOUND,
+            crate::error_reasons::DownloadClientReason::ItemNotFound,
             format!("download client item not found: {id}"),
         ))
     }
@@ -4259,7 +4315,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             return client.delete_queue_item(id, is_history, remove_data).await;
         }
         Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND,
+            crate::error_reasons::DownloadClientReason::RoutedClientNotFound,
             format!("download client not found: {client_id}"),
         ))
     }
@@ -4273,7 +4329,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             return client.mark_imported_non_destructive(request).await;
         }
         Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND,
+            crate::error_reasons::DownloadClientReason::RoutedClientNotFound,
             format!("download client not found: {client_id}"),
         ))
     }
@@ -4289,7 +4345,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             return client.delete_queue_item(id, is_history, remove_data).await;
         }
         Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_TYPE_NOT_FOUND,
+            crate::error_reasons::DownloadClientReason::TypeNotFound,
             format!("download client not found for type: {client_type}"),
         ))
     }
@@ -4301,7 +4357,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         let client_id = client_id.trim();
         if client_id.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_CLIENT_ID_REQUIRED,
+                crate::error_reasons::DownloadClientReason::ClientIdRequired,
                 "client id is required",
             ));
         }
@@ -4312,7 +4368,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             .await?
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND,
+                    crate::error_reasons::DownloadClientReason::RoutedClientNotFound,
                     format!("download client not found: {client_id}"),
                 )
             })?;
@@ -4324,7 +4380,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             self.plugin_provider.as_ref(),
             self.feedback_read_timeout,
             proxy_config.as_ref(),
-            &self.weaver_versions,
+            &self.weaver,
         )?;
         let mut status = client.get_client_status().await?;
         let mappings = download_client_remote_path_mappings(&config);
@@ -4502,6 +4558,34 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
 
+    /// A staged NZB is read back whole, and never past the size recorded for it.
+    #[tokio::test]
+    async fn a_staged_nzb_is_read_back_up_to_its_recorded_size() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let path = folder.path().join("staged.nzb.zst");
+        let nzb = b"<nzb></nzb>".repeat(1000);
+        std::fs::write(
+            &path,
+            zstd::stream::encode_all(nzb.as_slice(), 1).expect("the fixture compresses"),
+        )
+        .expect("the fixture is written");
+        let staged = |raw_size_bytes| StagedNzbRef {
+            password_candidates: Default::default(),
+            id: "staged-1".to_string(),
+            compressed_path: path.clone(),
+            raw_size_bytes,
+        };
+        for recorded in [0, nzb.len() as u64] {
+            let read = read_staged_nzb_bytes(&staged(recorded))
+                .await
+                .expect("the staged file reads");
+            assert!(read == nzb, "{recorded}");
+        }
+        read_staged_nzb_bytes(&staged(nzb.len() as u64 - 1))
+            .await
+            .expect_err("the file is longer than recorded");
+    }
+
     #[test]
     fn history_timestamps_support_seconds_milliseconds_and_rfc3339() {
         assert_eq!(
@@ -4563,6 +4647,8 @@ mod tests {
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             disabled_until: None,
             is_enabled: true,
             enable_interactive_search: true,
@@ -4622,7 +4708,7 @@ mod tests {
     fn resolved_nzb_fixture() -> ResolvedDownloadArtifact {
         ResolvedDownloadArtifact::Nzb {
             password_candidates: Default::default(),
-            bytes: b"<nzb></nzb>".to_vec(),
+            bytes: b"<nzb></nzb>".to_vec().into(),
             file_name: Some("fixture.nzb".to_string()),
             content_type: Some("application/x-nzb".to_string()),
         }
@@ -4872,13 +4958,15 @@ mod tests {
         Repository,
         SubmitUnavailable,
         /// A reached client's refusal under a named condition.
-        Refused(&'static str),
+        Refused(scryer_application::torbox_refusal::TorboxRefusal),
+        /// The payload does not fit what this client can be sent.
+        PayloadTooLarge,
         /// A reached client's limit that clears with time.
-        TemporaryLimit(&'static str),
+        TemporaryLimit(scryer_application::torbox_refusal::TorboxRefusal),
         /// A reached client's answer that an item it needs does not exist.
-        Missing(&'static str),
+        Missing(scryer_application::torbox_refusal::TorboxRefusal),
         /// A reached client's rejection of its key.
-        KeyRejected(&'static str),
+        KeyRejected(scryer_application::torbox_refusal::TorboxRefusal),
     }
 
     #[async_trait]
@@ -4906,6 +4994,11 @@ mod tests {
                     return Err(AppError::validation_refused(
                         reason,
                         "the client refused the release",
+                    ));
+                }
+                Some(MockSubmitError::PayloadTooLarge) => {
+                    return Err(DownloadSubmitRefusal::payload_too_large_for_client(
+                        "Mock", 20, 17,
                     ));
                 }
                 Some(MockSubmitError::TemporaryLimit(reason)) => {
@@ -5091,6 +5184,8 @@ mod tests {
                 .unwrap()
                 .push((client_ids.to_vec(), client_types.to_vec()));
             Ok(vec![scryer_domain::CompletedDownload {
+                output_share: None,
+                dest_dir_origin: scryer_domain::DestDirOrigin::Client,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),
@@ -5386,6 +5481,8 @@ mod tests {
             MediaFacet::Anime => "/data/anime",
         });
         scryer_domain::Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".to_string(),
             name: "Test Title".to_string(),
             library_id: scryer_domain::default_library_id_for_facet(&facet),
@@ -5885,6 +5982,35 @@ mod tests {
         fn mark_artifact_inactive(&self, _path: &Path) -> AppResult<()> {
             Ok(())
         }
+    }
+
+    #[test]
+    fn a_native_client_type_is_never_handed_to_a_plugin() {
+        let plugin_client = Arc::new(MockDownloadClient::default());
+        let plugin_provider: Arc<dyn DownloadClientPluginProvider> =
+            Arc::new(MockDownloadClientPluginProvider {
+                accepted_inputs: Vec::new(),
+                clients: vec![("client".to_string(), plugin_client.clone())],
+            });
+        let built = |client_type: &str| {
+            PrioritizedDownloadClientRouter::client_from_config(
+                &test_config("client", "Client", client_type, 0),
+                null_staged_nzb_store(),
+                test_pipeline_limit(),
+                Some(&plugin_provider),
+                Duration::from_secs(1),
+                None,
+                &super::super::weaver::WeaverShared::default(),
+            )
+        };
+
+        let holders = Arc::strong_count(&plugin_client);
+        for native in scryer_application::NATIVE_DOWNLOAD_CLIENT_TYPES {
+            let _native = built(native);
+            assert_eq!(Arc::strong_count(&plugin_client), holders, "{native}");
+        }
+        let _plugin = built("synthetic-client").unwrap();
+        assert_eq!(Arc::strong_count(&plugin_client), holders + 1);
     }
 
     #[tokio::test]
@@ -6544,8 +6670,8 @@ mod tests {
     #[tokio::test]
     async fn mapped_client_refusal_keeps_its_reason_code() {
         for reason in [
-            scryer_application::torbox_refusal::NOT_CACHED,
-            scryer_application::torbox_refusal::DUPLICATE_ITEM,
+            scryer_application::torbox_refusal::TorboxRefusal::NotCached,
+            scryer_application::torbox_refusal::TorboxRefusal::DuplicateItem,
         ] {
             let mapped = Arc::new(MockDownloadClient {
                 submit_error: Mutex::new(Some(MockSubmitError::Refused(reason))),
@@ -6558,7 +6684,7 @@ mod tests {
                 .submit_download(&mapped_request("Refused Mapped Release"))
                 .await
                 .expect_err("a refused mapped submission fails");
-            assert_eq!(error.validation_reason(), Some(reason), "{error}");
+            assert_eq!(error.validation_reason(), Some(reason.code()), "{error}");
             assert!(!error.is_retryable_download_submit_failure());
             assert_eq!(mapped.submissions.lock().unwrap().len(), 1);
             assert!(
@@ -6570,11 +6696,20 @@ mod tests {
 
     #[tokio::test]
     async fn a_mapped_client_answer_under_a_named_condition_keeps_its_code() {
-        use scryer_application::torbox_refusal::{ACTIVE_LIMIT, ITEM_NOT_FOUND, TOKEN_REJECTED};
+        use scryer_application::torbox_refusal::TorboxRefusal;
         for (failure, reason) in [
-            (MockSubmitError::TemporaryLimit(ACTIVE_LIMIT), ACTIVE_LIMIT),
-            (MockSubmitError::Missing(ITEM_NOT_FOUND), ITEM_NOT_FOUND),
-            (MockSubmitError::KeyRejected(TOKEN_REJECTED), TOKEN_REJECTED),
+            (
+                MockSubmitError::TemporaryLimit(TorboxRefusal::ActiveLimit),
+                TorboxRefusal::ActiveLimit,
+            ),
+            (
+                MockSubmitError::Missing(TorboxRefusal::ItemNotFound),
+                TorboxRefusal::ItemNotFound,
+            ),
+            (
+                MockSubmitError::KeyRejected(TorboxRefusal::TokenRejected),
+                TorboxRefusal::TokenRejected,
+            ),
         ] {
             let mapped = Arc::new(MockDownloadClient {
                 submit_error: Mutex::new(Some(failure)),
@@ -6587,7 +6722,7 @@ mod tests {
                 .submit_download(&mapped_request("Named Mapped Release"))
                 .await
                 .expect_err("the mapped client's answer fails the grab");
-            assert_eq!(error.reason(), Some(reason), "{error}");
+            assert_eq!(error.reason(), Some(reason.code()), "{error}");
             assert!(!error.is_download_submit_unavailable(), "{error}");
             assert_eq!(mapped.submissions.lock().unwrap().len(), 1);
             assert!(fallback.submissions.lock().unwrap().is_empty());
@@ -6884,6 +7019,7 @@ mod tests {
 
     fn test_queue_item(id: &str) -> DownloadQueueItem {
         DownloadQueueItem {
+            post_processing_stage: None,
             supports_pause: true,
             supports_resume: true,
             client_job_protocol: None,
@@ -6905,6 +7041,7 @@ mod tests {
             import_transfer_started_at: None,
             import_transfer_updated_at: None,
             size_bytes: None,
+            downloaded_bytes: None,
             remaining_seconds: None,
             queued_at: None,
             last_updated_at: None,
@@ -6928,6 +7065,7 @@ mod tests {
             tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
+            attention_source_fault: None,
         }
     }
 
@@ -7062,17 +7200,17 @@ mod tests {
         assert!(matches!(
             router.pause_queue_item("job-1").await,
             Err(AppError::ValidationRefused { reason, .. })
-                if reason == crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_ITEM_NOT_FOUND
+                if reason == crate::error_reasons::DownloadClientReason::ItemNotFound.code()
         ));
         assert!(matches!(
             router.resume_queue_item("job-1").await,
             Err(AppError::ValidationRefused { reason, .. })
-                if reason == crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_ITEM_NOT_FOUND
+                if reason == crate::error_reasons::DownloadClientReason::ItemNotFound.code()
         ));
         assert!(matches!(
             router.delete_queue_item("job-1", false, false).await,
             Err(AppError::ValidationRefused { reason, .. })
-                if reason == crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_ITEM_NOT_FOUND
+                if reason == crate::error_reasons::DownloadClientReason::ItemNotFound.code()
         ));
     }
 
@@ -7107,7 +7245,7 @@ mod tests {
                 source_hint: None,
                 staged_nzb: None,
                 resolved_download_artifact: Some(ResolvedDownloadArtifact::TorrentFile {
-                    bytes: b"d4:infod4:name4:testee".to_vec(),
+                    bytes: b"d4:infod4:name4:testee".to_vec().into(),
                     file_name: Some("file.torrent".to_string()),
                     content_type: Some("application/x-bittorrent".to_string()),
                     info_hash_hint: None,
@@ -7398,7 +7536,7 @@ mod tests {
             staged_nzb: None,
             resolved_download_artifact: Some(ResolvedDownloadArtifact::Nzb {
                 password_candidates: Default::default(),
-                bytes: ANIME_CATEGORY_NZB.to_vec(),
+                bytes: ANIME_CATEGORY_NZB.to_vec().into(),
                 file_name: Some("release.nzb".to_string()),
                 content_type: Some("application/x-nzb".to_string()),
             }),
@@ -7511,7 +7649,7 @@ mod tests {
                 source_hint: None,
                 staged_nzb: None,
                 resolved_download_artifact: Some(ResolvedDownloadArtifact::TorrentFile {
-                    bytes: b"d4:infod4:name4:testee".to_vec(),
+                    bytes: b"d4:infod4:name4:testee".to_vec().into(),
                     file_name: Some("file.torrent".to_string()),
                     content_type: Some("application/x-bittorrent".to_string()),
                     info_hash_hint: None,
@@ -7581,7 +7719,7 @@ mod tests {
                 source_hint: None,
                 staged_nzb: None,
                 resolved_download_artifact: Some(ResolvedDownloadArtifact::TorrentFile {
-                    bytes: b"d4:infod4:name4:testee".to_vec(),
+                    bytes: b"d4:infod4:name4:testee".to_vec().into(),
                     file_name: Some("file.torrent".to_string()),
                     content_type: Some("application/x-bittorrent".to_string()),
                     info_hash_hint: None,
@@ -7613,6 +7751,91 @@ mod tests {
         assert!(matches!(error, AppError::DownloadSubmitRejected(_)));
         assert_eq!(primary.submissions.lock().unwrap().len(), 1);
         assert_eq!(secondary.submissions.lock().unwrap().len(), 0);
+    }
+
+    /// Submit one torrent to two clients in order, each failing as told.
+    /// Returns the outcome and how often each was asked.
+    async fn submit_to_two(
+        primary_error: Option<MockSubmitError>,
+        secondary_error: Option<MockSubmitError>,
+    ) -> (AppResult<DownloadGrabResult>, [usize; 2]) {
+        let primary = Arc::new(MockDownloadClient::default());
+        *primary.submit_error.lock().unwrap() = primary_error;
+        let secondary = Arc::new(MockDownloadClient::default());
+        *secondary.submit_error.lock().unwrap() = secondary_error;
+        let plugin_provider: Arc<dyn DownloadClientPluginProvider> =
+            Arc::new(MockDownloadClientPluginProvider {
+                accepted_inputs: vec!["nzb_url".to_string(), "nzb_file".to_string()],
+                clients: vec![
+                    ("primary".to_string(), primary.clone()),
+                    ("secondary".to_string(), secondary.clone()),
+                ],
+            });
+        let router = PrioritizedDownloadClientRouter::new(
+            Arc::new(MockDownloadClientConfigRepository {
+                configs: vec![
+                    test_config("primary", "Primary", "qbittorrent", 0),
+                    test_config("secondary", "Secondary", "qbittorrent", 1),
+                ],
+            }),
+            Arc::new(MockSettingsRepository::default()),
+            null_staged_nzb_store(),
+            test_pipeline_limit(),
+            Some(plugin_provider),
+        );
+        let mut request = mapped_request("Test Release");
+        request.indexer_id = None;
+        request.indexer_name = None;
+        let outcome = router.submit_download(&request).await;
+        let asked = [&primary, &secondary].map(|client| client.submissions.lock().unwrap().len());
+        (outcome, asked)
+    }
+
+    #[tokio::test]
+    async fn a_payload_too_large_for_one_client_goes_to_the_next() {
+        let (outcome, asked) = submit_to_two(Some(MockSubmitError::PayloadTooLarge), None).await;
+        assert_eq!(outcome.expect("the second client takes it").job_id, "job-1");
+        assert_eq!(asked, [1, 1]);
+    }
+
+    #[tokio::test]
+    async fn a_payload_too_large_for_every_client_is_refused_and_not_retried() {
+        let (outcome, asked) = submit_to_two(
+            Some(MockSubmitError::PayloadTooLarge),
+            Some(MockSubmitError::PayloadTooLarge),
+        )
+        .await;
+        let error = outcome.expect_err("no client takes it");
+        assert_eq!(
+            DownloadSubmitRefusal::of(&error),
+            Some(DownloadSubmitRefusal::PayloadTooLargeForClient)
+        );
+        assert!(!error.is_retryable_download_submit_failure());
+        assert_eq!(asked, [1, 1]);
+    }
+
+    /// The client that failed for another reason may take it later.
+    #[tokio::test]
+    async fn a_payload_too_large_for_one_client_leaves_the_others_retryable() {
+        for errors in [
+            [
+                MockSubmitError::PayloadTooLarge,
+                MockSubmitError::SubmitUnavailable,
+            ],
+            [
+                MockSubmitError::SubmitUnavailable,
+                MockSubmitError::PayloadTooLarge,
+            ],
+        ] {
+            let (outcome, asked) = submit_to_two(Some(errors[0]), Some(errors[1])).await;
+            let error = outcome.expect_err("no client takes it now");
+            assert!(
+                matches!(error, AppError::DownloadSubmitFailoverExhausted(_)),
+                "{error:?}"
+            );
+            assert!(error.is_retryable_download_submit_failure());
+            assert_eq!(asked, [1, 1]);
+        }
     }
 
     #[tokio::test]
@@ -7653,7 +7876,7 @@ mod tests {
                 source_hint: None,
                 staged_nzb: None,
                 resolved_download_artifact: Some(ResolvedDownloadArtifact::TorrentFile {
-                    bytes: b"d4:infod4:name4:testee".to_vec(),
+                    bytes: b"d4:infod4:name4:testee".to_vec().into(),
                     file_name: Some("file.torrent".to_string()),
                     content_type: Some("application/x-bittorrent".to_string()),
                     info_hash_hint: None,
@@ -8200,7 +8423,7 @@ mod tests {
             source_hint: None,
             staged_nzb: None,
             resolved_download_artifact: Some(ResolvedDownloadArtifact::TorrentFile {
-                bytes: b"d4:infod4:name4:testee".to_vec(),
+                bytes: b"d4:infod4:name4:testee".to_vec().into(),
                 file_name: Some("file.torrent".to_string()),
                 content_type: Some("application/x-bittorrent".to_string()),
                 info_hash_hint: None,
@@ -8901,8 +9124,8 @@ mod tests {
         let router = PrioritizedDownloadClientRouter::new(
             Arc::new(MockDownloadClientConfigRepository {
                 configs: vec![
-                    test_config("nzb", "NZBGet", "nzbget", 0),
-                    test_config("sab", "SABnzbd", "sabnzbd", 1),
+                    test_config("nzb", "NZBGet", "plugin-client-a", 0),
+                    test_config("sab", "SABnzbd", "plugin-client-b", 1),
                 ],
             }),
             Arc::new(MockSettingsRepository::default()),
@@ -8951,8 +9174,8 @@ mod tests {
         let router = PrioritizedDownloadClientRouter::new(
             Arc::new(MockDownloadClientConfigRepository {
                 configs: vec![
-                    test_config("nzb", "NZBGet", "nzbget", 0),
-                    test_config("sab", "SABnzbd", "sabnzbd", 1),
+                    test_config("nzb", "NZBGet", "plugin-client-a", 0),
+                    test_config("sab", "SABnzbd", "plugin-client-b", 1),
                 ],
             }),
             Arc::new(MockSettingsRepository::default()),
@@ -9154,6 +9377,8 @@ mod tests {
                     .lock()
                     .unwrap()
                     .push(scryer_domain::CompletedDownload {
+                        output_share: None,
+                        dest_dir_origin: scryer_domain::DestDirOrigin::Client,
                         client_job_protocol: None,
                         subtitle_paths: Vec::new(),
                         client_type: "qbittorrent".to_string(),
@@ -9271,6 +9496,8 @@ mod tests {
 
         client_a.completed_downloads.lock().unwrap().extend([
             scryer_domain::CompletedDownload {
+                output_share: None,
+                dest_dir_origin: scryer_domain::DestDirOrigin::Client,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),
@@ -9287,6 +9514,8 @@ mod tests {
                 posted_file_names: Vec::new(),
             },
             scryer_domain::CompletedDownload {
+                output_share: None,
+                dest_dir_origin: scryer_domain::DestDirOrigin::Client,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),
@@ -9305,6 +9534,8 @@ mod tests {
         ]);
         client_b.completed_downloads.lock().unwrap().extend([
             scryer_domain::CompletedDownload {
+                output_share: None,
+                dest_dir_origin: scryer_domain::DestDirOrigin::Client,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),
@@ -9321,6 +9552,8 @@ mod tests {
                 posted_file_names: Vec::new(),
             },
             scryer_domain::CompletedDownload {
+                output_share: None,
+                dest_dir_origin: scryer_domain::DestDirOrigin::Client,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),
@@ -9388,6 +9621,8 @@ mod tests {
             .lock()
             .unwrap()
             .push(scryer_domain::CompletedDownload {
+                output_share: None,
+                dest_dir_origin: scryer_domain::DestDirOrigin::Client,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),
@@ -9418,7 +9653,7 @@ mod tests {
             Arc::new(MockDownloadClientConfigRepository {
                 configs: vec![
                     test_config("qbit-client", "qBittorrent", "qbittorrent", 0),
-                    test_config("nzbget-client", "NZBGet", "nzbget", 1),
+                    test_config("nzbget-client", "NZBGet", "plugin-client-a", 1),
                 ],
             }),
             Arc::new(MockSettingsRepository::default()),
@@ -9451,6 +9686,8 @@ mod tests {
             .lock()
             .unwrap()
             .push(scryer_domain::CompletedDownload {
+                output_share: None,
+                dest_dir_origin: scryer_domain::DestDirOrigin::Client,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),
@@ -9481,7 +9718,7 @@ mod tests {
             Arc::new(MockDownloadClientConfigRepository {
                 configs: vec![
                     test_config("qbit-client", "qBittorrent", "stale-type", 0),
-                    test_config("nzbget-client", "NZBGet", "nzbget", 1),
+                    test_config("nzbget-client", "NZBGet", "plugin-client-a", 1),
                 ],
             }),
             Arc::new(MockSettingsRepository::default()),
@@ -9517,7 +9754,7 @@ mod tests {
 
         let router = PrioritizedDownloadClientRouter::new(
             Arc::new(MockDownloadClientConfigRepository {
-                configs: vec![test_config("nzbget-client", "NZBGet", "nzbget", 0)],
+                configs: vec![test_config("nzbget-client", "NZBGet", "plugin-client-a", 0)],
             }),
             Arc::new(MockSettingsRepository::default()),
             null_staged_nzb_store(),
@@ -9546,6 +9783,8 @@ mod tests {
             let release_dir = root.path().join(release_name);
             std::fs::create_dir(&release_dir).unwrap();
             let mut item = scryer_domain::CompletedDownload {
+                output_share: None,
+                dest_dir_origin: scryer_domain::DestDirOrigin::Client,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "any-torrent-client".to_string(),
@@ -9578,6 +9817,8 @@ mod tests {
             "missing.7z",
         ] {
             let mut item = scryer_domain::CompletedDownload {
+                output_share: None,
+                dest_dir_origin: scryer_domain::DestDirOrigin::Client,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "any-torrent-client".to_string(),
@@ -9800,6 +10041,8 @@ mod tests {
             .lock()
             .unwrap()
             .push(scryer_domain::CompletedDownload {
+                output_share: None,
+                dest_dir_origin: scryer_domain::DestDirOrigin::Client,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "torrent-client".to_string(),
@@ -9879,6 +10122,8 @@ mod tests {
             .lock()
             .unwrap()
             .push(scryer_domain::CompletedDownload {
+                output_share: None,
+                dest_dir_origin: scryer_domain::DestDirOrigin::Client,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),
@@ -9932,6 +10177,8 @@ mod tests {
         // recent activity, so they arrive on the snapshot, unconditioned.
         *client.prefetched_completed.lock().unwrap() =
             Some(vec![scryer_domain::CompletedDownload {
+                output_share: None,
+                dest_dir_origin: scryer_domain::DestDirOrigin::Client,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),

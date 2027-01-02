@@ -86,13 +86,13 @@ export function RecycleBinPanel({ tier }: { tier: DashboardTier }) {
                 <div className="flex min-w-0 items-center gap-2">
                   <Link
                     to={buildRecycleBinItemHref(item.id)}
-                    className="min-w-0 flex-1 truncate text-[12px] font-medium underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="min-w-0 flex-1 truncate text-[12px] font-medium max-sm:text-[13px] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     title={item.fileName}
                   >
                     {item.fileName}
                   </Link>
                   <time
-                    className="shrink-0 text-[11px] tabular-nums text-[var(--scry-warning-text)]"
+                    className="shrink-0 text-[11px] max-sm:text-xs tabular-nums text-[var(--scry-warning-text)]"
                     dateTime={item.scheduledDeletionAt}
                     title={new Date(item.scheduledDeletionAt).toLocaleString()}
                   >
@@ -107,7 +107,7 @@ export function RecycleBinPanel({ tier }: { tier: DashboardTier }) {
                   </time>
                 </div>
                 {tier !== "compact" ? (
-                  <div className="flex min-w-0 gap-2 text-[10px] text-[var(--scry-muted2)]">
+                  <div className="flex min-w-0 gap-2 text-[10px] max-sm:text-xs text-[var(--scry-muted2)]">
                     <span className="min-w-0 flex-1 truncate">
                       {item.libraryName}
                       {item.titleName ? ` · ${item.titleName}` : ""}

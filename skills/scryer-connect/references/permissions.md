@@ -1,7 +1,12 @@
 # Permissions by area
 
-Key carries the app permissions of the account that created it. Never
-account-management rights: creating, listing or revoking keys, and changing
+Key carries the permissions it was given, limited to what the account that
+created it still holds. A key never holds `MANAGE_USERS` or
+`MANAGE_PERMISSIONS` unless it is a **Full access** key made before key
+permissions existed. Library grants on a key work the same way as the
+account's: a library table row below needs that grant on the key too. A
+call outside the key's permissions fails with `UNAUTHORIZED` and `reason`
+`API_KEY_OUTSIDE_KEY_PERMISSIONS`. Never account-management rights: creating, listing or revoking keys, and changing
 one's own password or MFA, need interactive sign-in.
 
 Config = yes: call also needs MFA step-up when form login is on and

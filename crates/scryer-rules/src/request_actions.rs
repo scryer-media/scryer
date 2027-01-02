@@ -473,6 +473,7 @@ impl RequestHeadSpec {
     pub fn fill_template(&self, helper: &str, items: &[&str]) -> String {
         let literal = |item: &str| match self.value_kind {
             RequestValueKind::Number | RequestValueKind::NumberList => item.to_string(),
+            // A Rego string literal is a JSON string; escaping text cannot fail.
             _ => serde_json::Value::String(item.to_string()).to_string(),
         };
         let literals: Vec<String> = items.iter().map(|item| literal(item)).collect();
@@ -1102,7 +1103,7 @@ pub fn scan_request_action_heads(
         &crate::request::user_policy_path(rule_set_id),
         &RuntimeLimits::request_defaults(),
     )
-    .map_err(RulesError::Compilation)?;
+    .map_err(|detail| RulesError::SourceUnparsed { detail })?;
     Ok(scan_request_module(&module))
 }
 

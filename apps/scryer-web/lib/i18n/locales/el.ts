@@ -41,6 +41,8 @@ const el: LocaleDictionary = {
     "Το Scryer δεν έχει δικαίωμα ανάγνωσης ενός αρχείου ή φακέλου της διένεξης.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "Δεν ήταν δυνατή η ανάγνωση ενός αρχείου ή φακέλου της διένεξης. Ελέγξτε την πρόσβαση στον αποθηκευτικό χώρο και ανανεώστε την προεπισκόπηση.",
+  "error.reason.LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED":
+    "Οι φάκελοι σε κοινόχρηστο φάκελο δικτύου δεν μπορούν να ενοποιηθούν.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
     "Δεν ήταν δυνατή η προετοιμασία της προεπισκόπησης της διένεξης. Ανανεώστε την προεπισκόπηση και ελέγξτε τα αρχεία καταγραφής του διακομιστή αν εξακολουθεί να αποτυγχάνει.",
   "pendingImports.conflict.actionableCount":
@@ -108,7 +110,7 @@ const el: LocaleDictionary = {
   "move.operationType.FOLDER_KEEP_ONE": "Διατήρηση ενός φακέλου",
   "settings.copyVerificationTitle": "Επαλήθευση αντιγραφής",
   "settings.copyVerificationScope":
-    "Ισχύει για εισαγωγές από πρόγραμμα λήψης και για μετακινήσεις βιβλιοθηκών και ριζικών φακέλων. Η Γρήγορη είναι η προεπιλογή. Επιλέξτε Πλήρη όταν μετακινείτε δεδομένα από δίσκο που σκοπεύετε να διαγράψετε.",
+    "Ισχύει για εισαγωγές από πρόγραμμα λήψης και για μετακινήσεις βιβλιοθηκών και ριζικών φακέλων. Η Γρήγορη είναι η προεπιλογή.",
   "error.reason.MEDIA_UNVERIFIED_REPLACEMENT":
     "Δεν ήταν δυνατή η επαλήθευση των πολυμέσων, οπότε δεν μπορούν να αντικαταστήσουν υπάρχον αρχείο της βιβλιοθήκης.",
   "error.reason.MEDIA_REFERENCES_REQUIRE_REVIEW":
@@ -239,6 +241,8 @@ const el: LocaleDictionary = {
     "Το Scryer χρησιμοποιεί ήδη αυτή τη ρύθμιση δικτύου, οπότε δεν χρειάζεται επανεκκίνηση.",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
     "Το Scryer δεν μπορεί να επανεκκινηθεί μόνο του εδώ. Επανεκκινήστε το με τον τρόπο που το ξεκινήσατε.",
+  "error.reason.SETTINGS_DISCOVERY_COUNTRY_INVALID":
+    "Επιλέξτε μια χώρα με τον διψήφιο κωδικό της.",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
     "Ο κατάλογος προφίλ καθυστέρησης δεν είναι έγκυρος.",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
@@ -247,6 +251,8 @@ const el: LocaleDictionary = {
     "Το προφίλ seeding δεν είναι έγκυρο.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
     "Αυτό το πρόγραμμα λήψης δεν μπορεί να διαγράψει τα αρχεία μιας λήψης.",
+  "error.reason.DOWNLOAD_SUBMIT_PAYLOAD_TOO_LARGE_FOR_CLIENT":
+    "Αυτό το πρόγραμμα λήψης δεν μπορεί να δεχτεί αυτήν την κυκλοφορία: το αίτημα που χρειάζεται είναι μεγαλύτερο από όσο στέλνει το Scryer σε αυτό το πρόγραμμα.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
     "Μια εισαγωγή χρησιμοποιεί ακόμα τα αρχεία αυτής της λήψης. Αφαιρέστε τη χωρίς αυτά ή δοκιμάστε ξανά αργότερα.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
@@ -305,6 +311,26 @@ const el: LocaleDictionary = {
     "Η αποσυμπίεση της αρχειοθήκης είναι αποκλεισμένη μέχρι να δοκιμάσετε ξανά",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "Ο φάκελος του τίτλου χρειάζεται προσοχή",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "Η ολοκληρωμένη λήψη δεν βρίσκεται στη θέση της.",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "Δεν επιτράπηκε η πρόσβαση στην ολοκληρωμένη λήψη.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "Ο κοινόχρηστος φάκελος δικτύου με την ολοκληρωμένη λήψη δεν είναι συνδεδεμένος.",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "Δεν είναι δυνατή η πρόσβαση στον διακομιστή με την ολοκληρωμένη λήψη.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "Ο διακομιστής με την ολοκληρωμένη λήψη αρνήθηκε τη σύνδεση.",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "Έληξε το χρονικό όριο ανάγνωσης της ολοκληρωμένης λήψης.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "Η σύνδεση με τον διακομιστή χάθηκε κατά την ανάγνωση της ολοκληρωμένης λήψης.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "Ο διακομιστής απέρριψε τη σύνδεση χρήστη στον κοινόχρηστο φάκελο δικτύου.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "Ο διακομιστής δεν έχει κοινόχρηστο φάκελο δικτύου με αυτό το όνομα.",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "Δεν ήταν δυνατή η ανάγνωση της ολοκληρωμένης λήψης.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "Ο πάροχος της λίστας ζήτησε λιγότερα αιτήματα.",
   "error.reason.LIST_SOURCE_UNAVAILABLE":
@@ -342,6 +368,8 @@ const el: LocaleDictionary = {
   "error.fallback.failedToSave": "Η αποθήκευση απέτυχε",
   "error.fallback.failedToUpdateFacetVisibility":
     "Η ενημέρωση των τύπων πολυμέσων που εμφανίζονται απέτυχε.",
+  "error.fallback.failedToUpdateDiscoveryShowAdult":
+    "Η ενημέρωση της εμφάνισης τίτλων για ενηλίκους απέτυχε.",
   "error.fallback.failedToUpdateSponsorPreference":
     "Η ενημέρωση της προτίμησης χορηγίας απέτυχε.",
   "error.fallback.importFailed": "Η εισαγωγή απέτυχε",
@@ -675,6 +703,37 @@ const el: LocaleDictionary = {
   "error.reason.API_KEY_OWNER_NO_LONGER_EXISTS":
     "Ο κάτοχος του κλειδιού API δεν υπάρχει πλέον.",
   "error.reason.API_KEY_VALUE_INVALID": "Μη έγκυρο κλειδί API.",
+  "error.reason.API_KEY_PERMISSION_NOT_HELD":
+    "Σε ένα κλειδί API μπορούν να δοθούν μόνο δικαιώματα που έχετε.",
+  "error.reason.API_KEY_PERMISSION_NOT_OFFERED":
+    "Ένα κλειδί API δεν μπορεί να διαχειρίζεται χρήστες ή δικαιώματα.",
+  "error.reason.API_KEY_LIBRARY_NOT_FOUND":
+    "Μια βιβλιοθήκη που επιλέχθηκε για αυτό το κλειδί API δεν υπάρχει.",
+  "error.reason.API_KEY_NOT_FOUND":
+    "Δεν έχετε ενεργό κλειδί API με αυτό το αναγνωριστικό.",
+  "error.reason.API_KEY_OUTSIDE_KEY_PERMISSIONS":
+    "Σε αυτό το κλειδί API δεν δόθηκε δικαίωμα για αυτή την ενέργεια.",
+  "apiKeys.permissions.selectEverything": "Επιλογή όλων των δικαιωμάτων",
+  "apiKeys.permissions.description":
+    "Ένα κλειδί μπορεί να κάνει μόνο ό,τι του δίνεται εδώ και ό,τι μπορείτε κι εσείς. Ένα κλειδί δεν μπορεί ποτέ να διαχειρίζεται χρήστες ή δικαιώματα.",
+  "apiKeys.permissions.mcpAccess": "Να επιτρέπεται το MCP",
+  "apiKeys.permissions.mcpAccessDescription":
+    "Οι βοηθοί AI μπορούν να χρησιμοποιούν αυτό το κλειδί μέσω του τελικού σημείου MCP του Scryer.",
+  "apiKeys.permissions.chooseSome":
+    "Επιλέξτε τουλάχιστον ένα δικαίωμα για αυτό το κλειδί API.",
+  "apiKeys.permissions.unableToSave":
+    "Δεν ήταν δυνατή η αποθήκευση της πρόσβασης αυτού του κλειδιού API.",
+  "apiKeys.permissions.fullAccess": "Πλήρης πρόσβαση",
+  "apiKeys.permissions.limited": "Περιορισμένο",
+  "apiKeys.permissions.mcp": "MCP",
+  "apiKeys.permissions.editAccess": "Επεξεργασία πρόσβασης",
+  "apiKeys.permissions.editTitle": "Πρόσβαση κλειδιού API",
+  "apiKeys.permissions.editDescription":
+    "Επιλέξτε τι μπορεί να κάνει το «{{label}}».",
+  "apiKeys.permissions.limitKey":
+    "Περιορισμός αυτού του κλειδιού στα επιλεγμένα δικαιώματα",
+  "apiKeys.permissions.limitKeyDescription":
+    "Σε ένα περιορισμένο κλειδί δεν μπορεί να δοθεί ξανά πλήρης πρόσβαση.",
   "error.reason.APPLICATION_UPGRADE_APPLICATION_UPDATE_NOTICE_UNAVAILABLE":
     "Η ειδοποίηση ενημέρωσης εφαρμογής δεν είναι διαθέσιμη.",
   "error.reason.APPLICATION_UPGRADE_BACKUP_ALREADY_EXISTS":
@@ -725,6 +784,16 @@ const el: LocaleDictionary = {
     "Η προσθήκη πρόσθετου αρχείου στην ουρά υποστηρίζει μόνο τίτλους και μεμονωμένα επεισόδια.",
   "error.reason.CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES":
     "Η προσθήκη πρόσθετου αρχείου τίτλου στην ουρά υποστηρίζει μόνο τίτλους ταινιών.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_ID_UNKNOWN":
+    "Το AniDB δεν γνωρίζει αυτό το αναγνωριστικό AniDB.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_RECORD_UNAVAILABLE":
+    "Το AniDB δεν έχει αξιοποιήσιμη εγγραφή για αυτήν τη σειρά.",
+  "error.reason.CATALOG_ANIME_SERIES_CREATE_DISABLED":
+    "Η υπηρεσία μεταδεδομένων δεν προσθέτει αυτήν τη στιγμή σειρές από αναγνωριστικά AniDB ή MyAnimeList.",
+  "error.reason.CATALOG_ANIME_SERIES_MAL_ID_UNKNOWN":
+    "Δεν βρέθηκε σειρά για αυτό το αναγνωριστικό MyAnimeList.",
+  "error.reason.CATALOG_ANIME_SERIES_PENDING":
+    "Τα μεταδεδομένα αυτού του anime συλλέγονται ακόμη. Δοκιμάστε ξανά αργότερα.",
   "error.reason.CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED":
     "Η αναζήτηση της καλύτερης κυκλοφορίας δεν υποστηρίζεται για συλλογές.",
   "error.reason.CATALOG_BLOCKLIST_ENTRY_NOT_FOUND":
@@ -778,6 +847,8 @@ const el: LocaleDictionary = {
     "Εκτελείται ήδη διαγραφή για αυτό το αρχείο πολυμέσων.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND":
     "Δεν βρέθηκε το αρχείο πολυμέσων.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Αυτό το αρχείο δεν περιέχει αυτό το επεισόδιο.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "Η γλώσσα μεταδεδομένων πρέπει να είναι μία από τις eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces ή rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
@@ -889,7 +960,7 @@ const el: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "Ένα βήμα ενέργειας κύκλου ζωής που επαναλαμβάνεται πρέπει να αυξάνει την προσπάθειά του.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "Αυτός ο κανόνας κύκλου ζωής έχει ενεργούς υποψηφίους ή ιστορικό ενεργειών· απενεργοποιήστε τον αντί γι' αυτό.",
+    "Αυτός ο κανόνας κύκλου ζωής έχει ιστορικό ενεργειών· απενεργοποιήστε τον αντί γι' αυτό.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "Το βήμα ενέργειας κύκλου ζωής δεν ταιριάζει με την αποθηκευμένη ταυτότητα της ακολουθίας του.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -1163,8 +1234,14 @@ const el: LocaleDictionary = {
     "Λείπει η μονάδα δίσκου ή ο τόμος του φακέλου του τίτλου.",
   "error.missingDriveNamed":
     "Ο φάκελος τίτλου {{titleFolder}} δεν είναι προσβάσιμος: λείπει η μονάδα δίσκου ή ο τόμος {{missingDrive}}.",
+  "error.downloadClientFolderBehindLinkNamed":
+    "Ένας φάκελος στις ρυθμίσεις του προγράμματος λήψης είναι σύνδεσμος ή η διαδρομή του περνά από σύνδεσμο. Εισαγάγετε αντί γι' αυτόν αυτή τη διαδρομή: {{realPath}}",
+  "error.downloadClientFolderUnreachableNamed":
+    "Δεν είναι δυνατή η χρήση του φακέλου {{folder}} από τις ρυθμίσεις του προγράμματος λήψης. Ελέγξτε ότι είναι η πλήρης διαδρομή ενός υπάρχοντος φακέλου στον οποίο έχει πρόσβαση το Scryer.",
   "error.weaverVersionUnsupportedNamed":
     "Τα torrent χρειάζονται Weaver {{requiredVersion}} ή νεότερο· αυτό το Weaver αναφέρει έκδοση {{reportedVersion}}.",
+  "error.downloadSubmitPayloadTooLargeForClientNamed":
+    "Το πρόγραμμα λήψης {{clientName}} δεν μπορεί να δεχτεί αυτήν την κυκλοφορία: χρειάζεται αίτημα {{requestBytes}} και το όριο για αυτό το πρόγραμμα είναι {{limitBytes}}.",
   "error.unprovenLinkLeftBehindNamed":
     "Ένας σύνδεσμος που δημιουργήθηκε στον προορισμό δεν αποδείχθηκε ότι είναι η πηγή και δεν ήταν δυνατή η αφαίρεσή του, οπότε βρίσκεται ακόμα στο {{leftBehindPath}}. Η πηγή διατηρήθηκε· ελέγξτε αυτή τη διαδρομή πριν δοκιμάσετε ξανά.",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -1179,6 +1256,16 @@ const el: LocaleDictionary = {
     "Ένας ρυθμισμένος ριζικός φάκελος πολυμέσων δεν είναι διαθέσιμος.",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "Ένας ρυθμισμένος ριζικός φάκελος πολυμέσων δεν είναι αναγνώσιμος.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "Ο κοινόχρηστος φάκελος δικτύου δεν επιτρέπει την πρόσβαση σε αυτήν τη διαδρομή.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "Αυτό το αρχείο βρίσκεται σε κοινόχρηστο φάκελο δικτύου, ο οποίος δεν δηλώνει αν το αρχείο έχει άλλα hard link, γι' αυτό διατηρήθηκε.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "Ο κοινόχρηστος φάκελος δικτύου δεν είναι συνδεδεμένος.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "Ο κοινόχρηστος φάκελος δικτύου δεν απάντησε.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "Δεν ήταν δυνατή η ανάγνωση αυτής της διαδρομής στον κοινόχρηστο φάκελο δικτύου.",
   "error.reason.HTTP_API_EXPLORER_DISABLED":
     "Η εξερεύνηση API είναι απενεργοποιημένη.",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
@@ -1400,6 +1487,8 @@ const el: LocaleDictionary = {
     "Τα μεταδεδομένα πηγής της αρχειοθήκης πρέπει να αναφέρονται σε κανονικό αρχείο.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
     "Η πηγή της αρχειοθήκης δεν είναι κανονικός κατάλογος.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE":
+    "Οι αρχειοθήκες σε κοινόχρηστο φάκελο δικτύου δεν μπορούν να αποσυμπιεστούν. Η λήψη πρέπει να βρίσκεται σε τοπικό φάκελο.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
     "Η πηγή της αρχειοθήκης δεν πρέπει να είναι συμβολικός σύνδεσμος.",
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":
@@ -1616,6 +1705,8 @@ const el: LocaleDictionary = {
     "Η αναβάθμιση δεν θα γίνει, επειδή το παλιό αρχείο βρίσκεται έξω από τους τρέχοντες ριζικούς φακέλους πολυμέσων· κρατήστε τον παλιό ριζικό φάκελο ρυθμισμένο μέχρι να μετακινηθούν, να αντικατασταθούν ή να διαγραφούν τα υπάρχοντα αρχεία.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "Η κυριότητα του καταλόγου περιεχομένου δεν έχει επαληθευτεί· η διαγραφή κοινόχρηστου καταλόγου απορρίπτεται.",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "Ο κοινόχρηστος φάκελος δικτύου από τον οποίο εισήχθη αυτή η λήψη δεν οδηγεί πλέον στην αποθηκευμένη θέση· τα αρχεία της διατηρήθηκαν.",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "Το περιεχόμενο επικαλύπτεται με ριζικό φάκελο ανακύκλωσης.",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":
@@ -1637,6 +1728,8 @@ const el: LocaleDictionary = {
     "Αυτή η επανάληψη εισαγωγής εκτελείται ήδη ή αναμένει συμφωνία.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Δεν βρέθηκε η εγγραφή εισαγωγής για επανάληψη.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Αυτή η εισαγωγή δεν ολοκληρώθηκε ποτέ και το Scryer δεν παρακολουθεί πλέον τη λήψη της.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Οι αυτόματες επαναλήψεις εισαγωγής σταμάτησαν: οι επαναλαμβανόμενες προσπάθειες δεν σημείωσαν πρόοδο. Επαναλάβετε την εισαγωγή μόλις διορθωθεί η αιτία.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -1772,6 +1865,14 @@ const el: LocaleDictionary = {
     "Η δοκιμή σύνδεσης του indexer απέτυχε.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "Η δοκιμή σύνδεσης του προγράμματος λήψης απέτυχε.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
+    "Δεν είναι δυνατή η χρήση ενός φακέλου από τις ρυθμίσεις του προγράμματος λήψης. Ελέγξτε ότι είναι η πλήρης διαδρομή ενός υπάρχοντος φακέλου στον οποίο έχει πρόσβαση το Scryer.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
+    "Ένας φάκελος μόνο για ανάγνωση στις ρυθμίσεις του προγράμματος λήψης βρίσκεται μέσα σε φάκελο που το πρόγραμμα μπορεί να αλλάζει. Επιλέξτε φακέλους που δεν επικαλύπτονται.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_WRITABLE_FOLDER_INSIDE_WRITABLE":
+    "Ένας εγγράψιμος φάκελος στις ρυθμίσεις του προγράμματος λήψης βρίσκεται μέσα σε άλλον φάκελο που το πρόγραμμα μπορεί να αλλάζει. Επιλέξτε φακέλους που δεν επικαλύπτονται.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_BEHIND_LINK":
+    "Ένας φάκελος στις ρυθμίσεις του προγράμματος λήψης είναι σύνδεσμος ή η διαδρομή του περνά από σύνδεσμο. Εισαγάγετε την πραγματική διαδρομή στην οποία οδηγεί ο σύνδεσμος.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "Δεν ήταν δυνατή η επικοινωνία με τον indexer.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":
@@ -1850,6 +1951,14 @@ const el: LocaleDictionary = {
     "Δεν ήταν δυνατός ο αξιόπιστος έλεγχος της μηνιαίας χρήσης του indexer· το αίτημα απορρίφθηκε.",
   "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
     "Τα μηνιαία όρια αιτημάτων και λήψεων πρέπει να είναι θετικοί ακέραιοι αριθμοί· αφήστε τα κενά για να μην υπάρχει όριο.",
+  "error.reason.INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED":
+    "Συμπληρώθηκε το τοπικά ρυθμισμένο ημερήσιο όριο αιτημάτων αυτού του indexer.",
+  "error.reason.INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED":
+    "Συμπληρώθηκε το τοπικά ρυθμισμένο ημερήσιο όριο λήψεων αυτού του indexer.",
+  "error.reason.INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE":
+    "Δεν ήταν δυνατός ο αξιόπιστος έλεγχος της ημερήσιας χρήσης του indexer· το αίτημα απορρίφθηκε.",
+  "error.reason.INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID":
+    "Τα ημερήσια όρια αιτημάτων και λήψεων πρέπει να είναι θετικοί ακέραιοι αριθμοί ή κενά για κανένα όριο.",
   "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
     "Το κατώτατο όριο ελάχιστων seeder δεν μπορεί να είναι αρνητικό.",
   "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":
@@ -2237,6 +2346,8 @@ const el: LocaleDictionary = {
     "Αυτός ο φάκελος είναι ήδη ριζικός φάκελος αυτής της βιβλιοθήκης. Κρατήστε τον υπάρχοντα αντί να τον προσθέσετε ξανά.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Οι βιβλιοθήκες απαιτούν τουλάχιστον έναν ριζικό φάκελο.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Ένας τίτλος σε αυτήν τη βιβλιοθήκη ή τον ριζικό φάκελο έχει τύπο πολυμέσων που αυτή η έκδοση του Scryer δεν μπορεί να διαβάσει, οπότε η αφαίρεση δεν είναι δυνατή.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Ένας τίτλος κάτω από ριζικό φάκελο που αφαιρείται είναι απασχολημένος με μετακίνηση ή διαγραφή. Δοκιμάστε ξανά όταν ολοκληρωθεί.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -2320,6 +2431,8 @@ const el: LocaleDictionary = {
     "Ο προορισμός άλλαξε κατά τη σύγκριση. Η πηγή διατηρήθηκε· δοκιμάστε ξανά όταν τα αρχεία δεν αλλάζουν πλέον.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Το αντίγραφο στον προορισμό δεν περιέχει πλέον το περιεχόμενο που αυτή η μετακίνηση επιβεβαίωσε ως πανομοιότυπο με την πηγή. Η πηγή διατηρήθηκε· δοκιμάστε ξανά για νέα σύγκριση των αρχείων.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "Ένας τίτλος στον προορισμό έχει τύπο πολυμέσων που αυτή η έκδοση του Scryer δεν μπορεί να διαβάσει, οπότε δεν μπορούν να μετακινηθούν τίτλοι εκεί.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Ο προορισμός δεν έχει αρκετό ελεύθερο χώρο για αυτό το αρχείο. Η πηγή διατηρήθηκε· ελευθερώστε χώρο εκεί και δοκιμάστε ξανά.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -2560,7 +2673,7 @@ const el: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Η διαγραφή θυγατρικού στοιχείου απαιτεί επεισόδιο ή σεζόν.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Αυτός ο κανόνας παρακολουθεί αυτή τη στιγμή τίτλους, και η διαγραφή του θα τους αφαιρούσε χωρίς ίχνος. Ορίστε τον σε Απενεργοποιημένο ή καθαρίστε πρώτα τους υποψηφίους.",
+    "Αυτός ο κανόνας εκτελεί αυτή τη στιγμή ενέργεια σε έναν τίτλο. Ορίστε τον σε Απενεργοποιημένο και διαγράψτε τον μόλις ολοκληρωθεί η ενέργεια.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "Το DeleteFiles έχει ασύμβατη προϋπόθεση Unmonitor.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
@@ -3112,6 +3225,12 @@ const el: LocaleDictionary = {
     "Η διαδρομή του πρόσθετου αρχειοθηκών δεν είναι ασφαλής σχετική διαδρομή.",
   "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
     "Το πακέτο του πρόσθετου πρέπει να περιέχει τουλάχιστον μία σύνοψη (digest).",
+  "error.reason.PLUGIN_ARTIFACT_NOT_COMPONENT":
+    "Το αρχείο του πρόσθετου δεν είναι στοιχείο WebAssembly.",
+  "error.reason.PLUGIN_WASI_FILES_UNSUPPORTED":
+    "Το πρόσθετο δημιουργήθηκε για έκδοση του WASI της οποίας τα αρχεία δεν μπορούν να χρησιμοποιηθούν με το συμβόλαιο προσθέτου του.",
+  "error.reason.PLUGIN_WASI_VERSION_UNSUPPORTED":
+    "Το πρόσθετο δημιουργήθηκε για έκδοση του WASI που δεν υποστηρίζεται από αυτή την έκδοση του Scryer.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
     "Οι ανακατευθύνσεις δεν επιτρέπονται για αυτό το πακέτο πρόσθετου.",
   "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":
@@ -3128,8 +3247,14 @@ const el: LocaleDictionary = {
     "Αυτό το πρόσθετο είναι αποκλεισμένο σε αυτή την έκδοση του Scryer, οπότε δεν μπορεί να δοκιμαστεί.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Η αποσυμπίεση brotli πρόσθετων δεν έχει μεταγλωττιστεί σε αυτόν τον στόχο.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "Αυτό το πρόσθετο είναι ενσωματωμένο στο Scryer και ενημερώνεται μαζί του.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Αυτό είναι ενσωματωμένο πρόσθετο· απεγκαταστήστε κάθε ληφθείσα παράκαμψη πριν ανεβάσετε τοπική έκδοση.",
+  "error.reason.PLUGIN_PROVIDER_NAME_TAKEN":
+    "Ένα άλλο πρόσθετο ή ένας ενσωματωμένος πελάτης χρησιμοποιεί ήδη το όνομα παρόχου αυτού του προσθέτου. Απεγκαταστήστε πρώτα το άλλο πρόσθετο για να χρησιμοποιήσετε αυτό.",
+  "error.reason.PLUGIN_UPLOAD_REPLACES_OTHER_SOURCE":
+    "Ένα πρόσθετο με αυτό το ID εγκαταστάθηκε από τον κατάλογο ή από αποθετήριο. Το αρχείο που ανεβάσατε το αντικαθιστά και αναλαμβάνει τις αποθηκευμένες ρυθμίσεις του.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
     "Δεν είναι δυνατή η επαναφορά αυτού του ενσωματωμένου πρόσθετου, επειδή δεν υπάρχει διαθέσιμος ενσωματωμένος ορισμός.",
   "error.reason.PLUGIN_CANNOT_UNINSTALL_BUILT_PLUGINS":
@@ -3186,6 +3311,10 @@ const el: LocaleDictionary = {
     "Η αντικατάσταση του στοιχείου άλλαξε την ταυτότητα του πρόσθετου.",
   "error.reason.PLUGIN_COMPONENT_UPGRADE_BLOCKED":
     "Η αναβάθμιση του πρόσθετου αποκλείεται από εγκατεστημένα στοιχεία.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_IMPORTED":
+    "Το πρόσθετο δηλώνει δεδομένα που διατηρεί το Scryer, αλλά το στοιχείο του δεν εισάγει τη διεπαφή που δίνει πρόσβαση σε αυτά.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_DECLARED":
+    "Το στοιχείο του πρόσθετου εισάγει τη διεπαφή για δεδομένα που διατηρεί το Scryer, αλλά ο περιγραφέας του δεν τα δηλώνει.",
   "error.reason.PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
     "Το αποσυμπιεσμένο περιεχόμενο υπερβαίνει το μέγιστο μέγεθός του.",
   "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":
@@ -3503,6 +3632,14 @@ const el: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Δεν βρέθηκε το επεισόδιο.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Απαιτείται επεισόδιο κατά τη δοκιμή κανόνα σειράς ή anime.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Δεν είναι δυνατή η ανάγνωση των τύπων πολυμέσων στους οποίους περιορίζεται αυτός ο κανόνας. Επιλέξτε τους τύπους πολυμέσων του πριν τον ενεργοποιήσετε.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Δεν είναι δυνατή η ανάγνωση των ετικετών στις οποίες περιορίζεται αυτός ο κανόνας. Επιλέξτε τις ετικέτες του πριν τον ενεργοποιήσετε.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Αυτή η έκδοση του Scryer δεν γνωρίζει πότε αξιολογείται αυτός ο κανόνας, οπότε δεν μπορεί να ενεργοποιηθεί.",
+  "error.reason.RULE_FACET_INVALID":
+    "Επιλέξτε για αυτόν τον κανόνα μόνο τύπους πολυμέσων που γνωρίζει το Scryer.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Η δημιουργία της μηχανής κανόνων απέτυχε.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3525,6 +3662,10 @@ const el: LocaleDictionary = {
     "Αυτό το πακέτο κανόνων είναι ήδη εγκατεστημένο.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "Ο τύπος πολυμέσων του πακέτου κανόνων δεν είναι έγκυρος.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Ένας κανόνας μπορεί να περιοριστεί μόνο σε τύπους πολυμέσων που καλύπτει το πακέτο του.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Οι τύποι πολυμέσων ενός κανόνα ορίστηκαν δύο φορές στην ίδια αλλαγή.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "Η εγκατάσταση του πακέτου κανόνων συγκρούστηκε με άλλη αλλαγή.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -3589,6 +3730,14 @@ const el: LocaleDictionary = {
     "Η έκδοση δεν είναι έγκυρη σημασιολογική έκδοση.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "Οι ψήφοι δεν μπορούν να είναι αρνητικοί.",
+  "error.reason.RULE_TEST_DETAILS_URL_UNSUPPORTED":
+    "Ο σύνδεσμος λεπτομερειών πρέπει να οδηγεί στη σελίδα ενός torrent στο AnimeBytes ή στο Nyaa.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "Το info hash πρέπει να έχει 40 δεκαεξαδικά ψηφία ή 32 χαρακτήρες base32.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Επιλέξτε για αυτό το σενάριο μόνο τύπους πολυμέσων που γνωρίζει το Scryer.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Δεν είναι δυνατή η ανάγνωση των τύπων πολυμέσων στους οποίους περιορίζεται αυτό το σενάριο. Επιλέξτε τους τύπους πολυμέσων του πριν το ενεργοποιήσετε.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Το χρονοδιάγραμμα του σεναρίου δεν είναι έγκυρο.",
   "error.reason.STANDBY_NOT_FOUND":
@@ -3709,6 +3858,10 @@ const el: LocaleDictionary = {
     "Δεν μπορείτε να αφαιρέσετε τη δική σας πρόσβαση διαχείρισης χρηστών ή δικαιωμάτων.",
   "error.reason.SECURITY_CANNOT_RESET_OWN_AUTHENTICATION_FACTORS":
     "Δεν μπορείτε να επαναφέρετε τους δικούς σας παράγοντες ελέγχου ταυτότητας.",
+  "error.reason.SECURITY_GRANT_EXCEEDS_ACTOR":
+    "Μπορείτε να δώσετε μόνο δικαιώματα που έχετε εσείς.",
+  "error.reason.SECURITY_TARGET_OUTRANKS_ACTOR":
+    "Αυτός ο χρήστης έχει δικαιώματα που δεν έχετε, επομένως δεν μπορείτε να διαχειριστείτε τον λογαριασμό του.",
   "error.reason.SECURITY_CANNOT_RESOLVE_BACKUP_DOWNLOAD_SIGNING_KEY_ACTOR":
     "Δεν είναι δυνατός ο προσδιορισμός του κλειδιού υπογραφής λήψης αντιγράφων ασφαλείας για αυτόν τον χρήστη.",
   "error.reason.SECURITY_CANNOT_RESOLVE_RELEASE_CANDIDATE_SIGNING_KEY_ACTOR":
@@ -4009,6 +4162,8 @@ const el: LocaleDictionary = {
     "Το διάστημα ελέγχου απόκτησης πρέπει να είναι τουλάχιστον 1 δευτερόλεπτο.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Τα κατώφλια απόκτησης δεν μπορούν να είναι αρνητικά.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Το χρονικό όριο για κολλημένα torrent πρέπει να είναι από 1 έως 720 ώρες.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Το διάστημα του κύκλου απόκτησης πρέπει να είναι τουλάχιστον 1 δευτερόλεπτο.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4059,6 +4214,10 @@ const el: LocaleDictionary = {
     "Η προεπιλεγμένη διαθεσιμότητα ταινίας πρέπει να είναι announced, in_cinemas ή released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Απαιτείται αναγνωριστικό προφίλ καθυστέρησης.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Δεν είναι δυνατή η ανάγνωση των τύπων πολυμέσων στους οποίους περιορίζεται αυτό το προφίλ καθυστέρησης. Επιλέξτε τους τύπους πολυμέσων του πριν το ενεργοποιήσετε.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Επιλέξτε για αυτό το προφίλ καθυστέρησης μόνο τύπους πολυμέσων που γνωρίζει το Scryer.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Ένα προφίλ καθυστέρησης αναφέρει άγνωστη βιβλιοθήκη.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -4096,6 +4255,8 @@ const el: LocaleDictionary = {
     "Η γλώσσα μεταδεδομένων πρέπει να είναι μία από τις eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces ή rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "Η παρακολούθηση ειδικών επεισοδίων και OVA είναι διαθέσιμη μόνο για βιβλιοθήκες anime.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES":
+    "Η παρακολούθηση ειδικών δεν είναι διαθέσιμη για ταινίες.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Οι ρυθμίσεις του πίνακα ταινιών δεν μπορούν να περιλαμβάνουν τη στήλη επεισοδίων.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -4176,6 +4337,8 @@ const el: LocaleDictionary = {
     "Τουλάχιστον ένας τύπος πολυμέσων πρέπει να παραμένει ορατός.",
   "error.reason.SETTINGS_ALL_FACETS_DISABLED":
     "Τουλάχιστον ένας τύπος πολυμέσων πρέπει να παραμένει ενεργός.",
+  "error.reason.SETTINGS_ADULT_CONTENT_NOT_ALLOWED":
+    "Το περιεχόμενο για ενηλίκους δεν επιτρέπεται σε αυτή την εγκατάσταση.",
   "error.reason.SETTINGS_FACET_DISABLED":
     "Αυτός ο τύπος πολυμέσων είναι απενεργοποιημένος σε αυτή την εγκατάσταση.",
   "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
@@ -4192,12 +4355,26 @@ const el: LocaleDictionary = {
     "Η έξοδος του πρόσθετου αρχειοθηκών βγήκε έξω από τον ριζικό φάκελο εξόδου.",
   "error.reason.SUBTITLES_ARCHIVE_SUBTITLE_NOT_FOUND":
     "Η αρχειοθήκη υποτίτλων δεν περιείχε υποστηριζόμενο αρχείο υποτίτλων.",
+  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED":
+    "Υπάρχει ήδη σε αυτή τη διαδρομή υπότιτλος που δεν κατέβασε το Scryer. Παρέμεινε ως έχει.",
   "error.reason.SUBTITLES_FILE_TOO_SMALL_SUBTITLE_FILE_HASH":
     "Το αρχείο είναι πολύ μικρό για hash αρχείου υποτίτλων.",
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND":
     "Δεν βρέθηκε το αρχείο πολυμέσων.",
   "error.reason.SUBTITLES_NO_ENABLED_SUBTITLE_PROVIDERS_NOT_CONFIGURED":
     "Δεν έχουν ρυθμιστεί ενεργοί πάροχοι υποτίτλων.",
+  "error.reason.SUBTITLES_PROFILE_CUTOFF_NOT_IN_PROFILE":
+    "Το όριο πρέπει να είναι μία από τις γλώσσες του προφίλ.",
+  "error.reason.SUBTITLES_PROFILE_DEFAULT_NOT_DELETABLE":
+    "Το προεπιλεγμένο προφίλ υποτίτλων δεν μπορεί να διαγραφεί.",
+  "error.reason.SUBTITLES_PROFILE_IN_USE":
+    "Αυτό το προφίλ υποτίτλων είναι ακόμη ανατεθειμένο σε βιβλιοθήκη ή τίτλο.",
+  "error.reason.SUBTITLES_PROFILE_NAME_REQUIRED":
+    "Ένα προφίλ υποτίτλων χρειάζεται όνομα.",
+  "error.reason.SUBTITLES_PROFILE_NAME_TAKEN":
+    "Ένα άλλο προφίλ υποτίτλων έχει ήδη αυτό το όνομα.",
+  "error.reason.SUBTITLES_PROFILE_NOT_FOUND":
+    "Το προφίλ υποτίτλων δεν βρέθηκε.",
   "error.reason.SUBTITLES_SIDECAR_SYMLINK_FORBIDDEN":
     "Το συνοδευτικό αρχείο υποτίτλων δεν πρέπει να είναι συμβολικός σύνδεσμος.",
   "error.reason.SUBTITLES_SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES":
@@ -4701,6 +4878,8 @@ const el: LocaleDictionary = {
     "Η διαδρομή του αρχείου βρίσκεται έξω από κάθε ρυθμισμένο ριζικό φάκελο βιβλιοθήκης. Διορθώστε τους ριζικούς φακέλους ή τον φάκελο του τίτλου και κάντε ξανά προεπισκόπηση.",
   "queue.attention.downloadPasswordRetry":
     "Μια επανάληψη λήψης με κωδικό πρόσβασης περιμένει συμφωνία. Αφαιρέστε αυτή τη λήψη αν το πρόγραμμα λήψης δεν έχει πλέον την εργασία.",
+  "queue.attention.importWaitsForOther":
+    "Μια άλλη εισαγωγή της ίδιας εργασίας του προγράμματος λήψης δεν έχει ολοκληρωθεί. Αυτή η εισαγωγή θα ξεκινήσει μόνη της αμέσως μετά.",
   "titleDelete.refusal.recycle":
     "Ο τίτλος διαγράφηκε, αλλά ορισμένες εγγραφές του κάδου ανακύκλωσης δεν μπόρεσαν να εκκαθαριστούν.",
   "titleDelete.refusal.retry":
@@ -4780,6 +4959,10 @@ const el: LocaleDictionary = {
     "Το TorBox αναφέρει ότι αυτή η λήψη απέτυχε.",
   "error.reason.TORBOX_ITEM_MISSING":
     "Το TorBox δεν διαθέτει πλέον αυτή τη λήψη.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Αυτό το torrent έχει κολλήσει: δεν υπήρξε πρόοδος λήψης για το καθορισμένο διάστημα.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Αυτό το torrent σταμάτησε να κατεβαίνει και δεν ολοκληρώθηκε ποτέ. Παραμένει στο πρόγραμμα λήψης με τα ημιτελή δεδομένα του, επειδή το προφίλ seeding του δεν αφαιρεί ποτέ ή το πρόγραμμα το αναφέρει ως ιδιωτικό. Αφαιρέστε το εκεί μόνοι σας αν δεν το θέλετε πια.",
   "error.reason.TORBOX_STALLED": "Αυτή η λήψη έχει κολλήσει στο TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Τα ονόματα αρχείων αυτής της λήψης TorBox δεν μπορούν να αποθηκευτούν σε αυτό το σύστημα.",
@@ -4967,6 +5150,26 @@ const el: LocaleDictionary = {
     "Δεν ήταν δυνατή η αποθήκευση των ρυθμίσεων αξιόπιστων proxy.",
   "mediaInfo.discIntactImport":
     "Η εικόνα δίσκου εισάγεται ως ένα αρχείο. Αντιστοιχίστε ρητά κάθε τίτλο του δίσκου σε επεισόδια.",
+  "mediaInfo.dvdNavigation.DYNAMIC_NAVIGATION":
+    "Οι εντολές του δίσκου καθορίζουν τι αναπαράγει αυτός ο τίτλος, οπότε το περιεχόμενό του δεν είναι γνωστό.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAINS_NOT_LINKED":
+    "Τα μέρη αυτού του τίτλου δεν συνδέονται με τη σειρά που τα αναφέρει ο δίσκος, οπότε η σειρά αναπαραγωγής δεν είναι γνωστή.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_REVISITED":
+    "Αυτός ο τίτλος επιστρέφει σε μέρος από το οποίο έχει ήδη φύγει, οπότε η σειρά αναπαραγωγής δεν είναι γνωστή.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP":
+    "Το τελευταίο μέρος αυτού του τίτλου οδηγεί πάλι μέσα στον τίτλο, οπότε δεν έχει σαφές τέλος.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_ANGLES":
+    "Αυτός ο τίτλος έχει πολλά μέρη και πολλές γωνίες λήψης, οπότε η σειρά αναπαραγωγής δεν είναι γνωστή.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_STREAMS_DIFFER":
+    "Τα μέρη αυτού του τίτλου έχουν διαφορετικά κομμάτια ή χρώματα υποτίτλων, οπότε δεν μπορούν να διαβαστούν ως ένας τίτλος.",
+  "mediaInfo.dvdNavigation.INTERACTIVE_PROGRAM_CHAIN":
+    "Αυτός ο τίτλος σταματά σε στατική εικόνα ή δεν αναπαράγεται με τη σειρά.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_COMMANDS":
+    "Οι εντολές του δίσκου μπορούν να αλλάξουν το τι αναπαράγει αυτός ο τίτλος.",
+  "mediaInfo.dvdNavigation.INTERLEAVED_ANGLES":
+    "Οι γωνίες λήψης αυτού του τίτλου είναι πλεγμένες μεταξύ τους, οπότε δεν μπορούν να διακριθούν.",
+  "mediaInfo.dvdNavigation.CELL_NAVIGATION":
+    "Μέρος αυτού του τίτλου σταματά σε στατική εικόνα ή εκτελεί μια εντολή του δίσκου.",
   "mediaInfo.discReviewRequired": "Η ανάλυση δίσκου χρειάζεται έλεγχο",
   "mediaInfo.discImportMovie": "Εισαγωγή ταινίας",
   "mediaInfo.discSkip": "Παράλειψη (χωρίς ανάθεση)",
@@ -4978,8 +5181,10 @@ const el: LocaleDictionary = {
   "mediaInfo.discFolderHeld":
     "Η αυτόματη εισαγωγή κρατά αυτόν τον δίσκο σε αναμονή: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Αυτόματη επιλογή",
-  "mediaInfo.discFolderMoreTitles":
-    "{{shown}} από τους {{count}} τίτλους του δίσκου είναι αρκετά μεγάλοι για να είναι η ταινία· οι υπόλοιποι δεν εμφανίζονται.",
+  "mediaInfo.discFolderListedTitles":
+    "{{count}} από τους {{total}} τίτλους του δίσκου είναι αρκετά μεγάλοι για να είναι η ταινία· οι υπόλοιποι δεν εμφανίζονται.",
+  "mediaInfo.discFolderListedTitles.one":
+    "{{count}} από τους {{total}} τίτλους του δίσκου είναι αρκετά μεγάλος για να είναι η ταινία· οι υπόλοιποι δεν εμφανίζονται.",
   "mediaInfo.discFolderTitleFacts":
     "Κεφάλαια {{chapters}} · Κλιπ {{clips}} · Γωνίες {{angles}}",
   "mediaInfo.discFolderAudio": "Ήχος: {{tracks}}",
@@ -5068,6 +5273,7 @@ const el: LocaleDictionary = {
   "label.createEnabled": "Δημιουργία ως ενεργού",
   "label.createDisabled": "Δημιουργία ως ανενεργού",
   "unit.seconds": "δευτερόλεπτα",
+  "unit.hours": "ώρες",
   "unit.days": "ημέρες",
   "label.enable": "Ενεργοποίηση",
   "label.disable": "Απενεργοποίηση",
@@ -5116,6 +5322,8 @@ const el: LocaleDictionary = {
   "nav.group.overview": "Επισκόπηση",
   "nav.group.catalogs": "Κατάλογοι",
   "nav.group.discover": "Ανακάλυψη",
+  "discovery.requesterEmpty":
+    "Δεν υπάρχει ακόμη κάτι για περιήγηση εδώ. Αναζητήστε κάτι να δείτε και ζητήστε το.",
   "nav.group.requests": "Αιτήματα",
   "nav.group.automation": "Αυτοματισμός",
   "nav.group.integrations": "Ενσωματώσεις",
@@ -5224,6 +5432,21 @@ const el: LocaleDictionary = {
   "dashboard.recycleBinWindow": "Επόμενες 72 ώρες",
   "dashboard.recycleBinDueNow": "Τώρα",
   "dashboard.recycleBinDueIn": "Σε {{hours}} ώρ.",
+  "dashboard.panel.transcodingDescription":
+    "Αρχεία που διακωδικοποιούνται, πόσα περιμένουν ή απέτυχαν και πόσοι εργάτες είναι συνδεδεμένοι.",
+  "dashboard.transcodingEmpty": "Τίποτα δεν διακωδικοποιείται ούτε περιμένει.",
+  "dashboard.transcodingOff": "Η διακωδικοποίηση είναι απενεργοποιημένη.",
+  "dashboard.transcodingWorkers":
+    "Εργάτες σε σύνδεση: {{online}} από {{total}}",
+  "dashboard.moreRows": "Και {{count}} ακόμη",
+  "dashboard.discReading": "Ανάγνωση δίσκων",
+  "dashboard.panel.discReadingDescription":
+    "Δίσκοι που διαβάζονται και εισάγονται, όσοι χρειάζονται εσάς και δίσκοι που περιμένουν επιθεώρηση.",
+  "dashboard.discReadingEmpty": "Κανένας δίσκος δεν διαβάζεται ούτε εισάγεται.",
+  "dashboard.discReadingMore":
+    "Περισσότερες εισαγωγές εμφανίζονται στους Οπτικούς δίσκους.",
+  "dashboard.discReadingStart": "Έναρξη εισαγωγής",
+  "dashboard.discReadingInsert": "Βάλτε ξανά τον δίσκο",
   "dashboard.lifecycleUpcoming": "Επερχόμενες ενέργειες κύκλου ζωής",
   "dashboard.panel.lifecycleUpcomingDescription":
     "Ενέργειες που πρόκειται να εκτελέσουν οι ενεργοί κανόνες κύκλου ζωής, οι πιο άμεσες πρώτα. Προσθέστε το πάνελ περισσότερες από μία φορές για να παρακολουθείτε διαφορετικές ενέργειες.",
@@ -5311,12 +5534,14 @@ const el: LocaleDictionary = {
   "discovery.studio": "Στούντιο",
   "discovery.section.newOnStreaming": "Νέα στο streaming",
   "discovery.section.newOnPhysical": "Νέα σε Blu-ray",
-  "discovery.section.allTimeFavorites": "Αγαπημένα όλων των εποχών",
+  "discovery.section.streamingFavorites": "Αγαπημένα στο streaming",
   "discovery.section.rightNow": "Αυτή τη στιγμή",
   "discovery.section.fromYourTaste": "Με βάση τα γούστα σας",
+  "discovery.section.becauseYouWatched": "Επειδή είδατε το {{title}}",
   "discovery.section.fromYourWatchlist": "Από τη λίστα παρακολούθησής σας",
   "discovery.section.almostComplete": "Σχεδόν πλήρη",
   "discovery.section.nextAnimeSeason": "Επόμενη σεζόν anime",
+  "discovery.section.mostAnticipatedAnime": "Τα πιο αναμενόμενα anime",
   "discovery.section.popularInAnime": "Δημοφιλή στα anime",
   "discovery.section.thisSeasonInAnime": "Αυτή τη σεζόν στα anime",
   "discovery.section.comingSoonMovies": "Έρχονται σύντομα: Ταινίες",
@@ -5325,8 +5550,39 @@ const el: LocaleDictionary = {
   "discovery.section.topRated": "Κορυφαία βαθμολογία",
   "discovery.section.recommended": "Προτάσεις",
   "discovery.notInterested": "Δεν με ενδιαφέρει",
+  "discovery.topReason.directRelation": "Σχετίζεται με τη βιβλιοθήκη",
+  "discovery.topReason.audienceOverlap": "Οι θαυμαστές βλέπουν επίσης",
+  "discovery.topReason.sameCollection": "Ίδια συλλογή",
+  "discovery.topReason.sharedCollectionOrCreators":
+    "Ίδιοι δημιουργοί ή συλλογή",
+  "discovery.topReason.similarTaste": "Ταιριάζει στο γούστο",
+  "discovery.topReason.sharedGenresAndTags": "Παρόμοια είδη και ετικέτες",
+  "discovery.topReason.similarStory": "Παρόμοια ιστορία",
+  "discovery.topReason.popular": "Δημοφιλές",
+  "discovery.topReason.charting": "Στις λίστες επιτυχιών",
+  "discovery.topReason.newRelease": "Νέα κυκλοφορία",
+  "discovery.topReason.curated": "Επιμελημένη λίστα",
   "discovery.hiddenTitles": "Κρυφοί τίτλοι",
   "discovery.showHidden": "Εμφάνιση κρυφών",
+  "discovery.dismissedToast": "Το «{{name}}» δεν θα σας προταθεί ξανά.",
+  "discovery.undo": "Αναίρεση",
+  "discovery.dismissFailed": "Δεν ήταν δυνατή η απόκρυψη του τίτλου.",
+  "discovery.restore": "Επαναφορά",
+  "discovery.restoreTitle": "Επαναφορά: {{name}}",
+  "discovery.restoreAll": "Επαναφορά όλων",
+  "discovery.restoreFailed": "Δεν ήταν δυνατή η επαναφορά του τίτλου.",
+  "discovery.hiddenTitlesDescription":
+    "Τίτλοι που δεν σας ενδιαφέρουν. Αν επαναφέρετε κάποιον, μπορεί να σας προταθεί ξανά.",
+  "discovery.hiddenTitlesEmpty": "Δεν έχετε κρύψει κανέναν τίτλο.",
+  "discovery.hiddenTitlesFailed":
+    "Δεν ήταν δυνατή η φόρτωση των κρυφών τίτλων.",
+  "discovery.hideWatched": "Απόκρυψη όσων έχω δει",
+  "discovery.hideWatchedHelp":
+    "Οι ταινίες που ολοκληρώσατε σε συνδεδεμένο διακομιστή πολυμέσων δεν εμφανίζονται στις προσωπικές σας προτάσεις.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Αυτός ο τίτλος δεν υπάρχει πλέον στην Ανακάλυψη.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Πάρα πολλοί τίτλοι μαζί. Δοκιμάστε με λιγότερους.",
   "discovery.updatePending": "Εκκρεμεί ενημέρωση",
   "discovery.updatePendingHint":
     "Οι νέες αλλαγές της βιβλιοθήκης θα εμφανιστούν μετά τον επόμενο συγχρονισμό.",
@@ -5687,6 +5943,7 @@ const el: LocaleDictionary = {
   "settings.downloadClients": "Προγράμματα λήψης",
   "settings.mediaServers": "Διακομιστές πολυμέσων",
   "settings.downloadClientRouting": "Δρομολόγηση προγραμμάτων λήψης",
+  "settings.indexerRouting": "Δρομολόγηση indexer",
   "settings.moviesSettings": "Ρυθμίσεις ταινιών",
   "settings.seriesSettings": "Ρυθμίσεις σειρών",
   "settings.animeSettings": "Ρυθμίσεις anime",
@@ -5813,14 +6070,14 @@ const el: LocaleDictionary = {
   "settings.libraryScanButton": "Σάρωση βιβλιοθήκης",
   "settings.libraryScanRunning": "Σάρωση βιβλιοθήκης…",
   "settings.libraryScanSummary":
-    "Εισήχθησαν: {{imported}}, παραλείφθηκαν: {{skipped}}, χωρίς αντιστοίχιση: {{unmatched}}.",
+    "Αντιστοιχίστηκαν: {{matched}}, εισήχθησαν: {{imported}}, παραλείφθηκαν: {{skipped}}, χωρίς αντιστοίχιση: {{unmatched}}.",
   "settings.libraryScanFailed": "Η σάρωση βιβλιοθήκης απέτυχε.",
   "settings.libraryScanCancel": "Ακύρωση",
   "settings.libraryScanRunInBackground": "Εκτέλεση στο παρασκήνιο",
   "settings.libraryScanCancelFailed":
     "Η ακύρωση της σάρωσης βιβλιοθήκης απέτυχε.",
   "settings.libraryScanCanceledSummary":
-    "Η σάρωση βιβλιοθήκης ακυρώθηκε. Εισήχθησαν: {{imported}}, παραλείφθηκαν: {{skipped}}, χωρίς αντιστοίχιση: {{unmatched}}.",
+    "Η σάρωση βιβλιοθήκης ακυρώθηκε. Αντιστοιχίστηκαν: {{matched}}, εισήχθησαν: {{imported}}, παραλείφθηκαν: {{skipped}}, χωρίς αντιστοίχιση: {{unmatched}}.",
   "settings.libraryScanToastTitle": "Σάρωση βιβλιοθήκης: {{facet}}",
   "settings.libraryScanDiscovering": "Εντοπισμός τίτλων…",
   "settings.libraryScanProgressPending": "Αναμονή για εντοπισμό…",
@@ -5909,6 +6166,14 @@ const el: LocaleDictionary = {
     "Λήψεις που απέτυχαν να εξαχθούν σε κάθε προσπάθεια: {{blocked}}· επαναλάβετε την εισαγωγή τους για νέα δοκιμή",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Στοιχεία στους φακέλους .scry-ex των ριζικών φακέλων βιβλιοθήκης που δεν δημιουργήθηκαν από το Scryer και παραμένουν στη θέση τους: {{unmarked}}",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Προγράμματα λήψης Weaver των οποίων τη σύνδεση τερμάτισε το Weaver: {{clients}}.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Προγράμματα λήψης Weaver των οποίων το Weaver δεν αναγνωρίζει πλέον το Scryer: {{clients}}.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Προγράμματα λήψης Weaver που οδηγούν πλέον σε άλλο Weaver από αυτό με το οποίο είχαν συνδεθεί: {{clients}}.",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Τίτλοι: {{titles}}, βιβλιοθήκες: {{libraries}} με τύπο πολυμέσων που αυτή η έκδοση του Scryer δεν μπορεί να διαβάσει. Δεν γίνεται καμία ενέργεια για αυτά και τα αρχεία τους παραμένουν στη θέση τους.",
   "jobs.triggerSource.manual": "Χειροκίνητα",
   "jobs.triggerSource.scheduledStartup": "Προγραμματισμένα κατά την εκκίνηση",
   "jobs.triggerSource.scheduledInterval": "Προγραμματισμένο διάστημα",
@@ -5951,6 +6216,10 @@ const el: LocaleDictionary = {
   "deletePreview.other": "Άλλα",
   "deletePreview.folders": "Φάκελοι",
   "deletePreview.samplePaths": "Δείγματα διαδρομών",
+  "deletePreview.movedToRecycleBin":
+    "Μετακινούνται στον κάδο ανακύκλωσης: {{count}}",
+  "deletePreview.missingOnDisk":
+    "Στον κατάλογο αλλά λείπουν από τον δίσκο: {{count}}",
   "deletePreview.confirmPrompt":
     "Πληκτρολογήστε DELETE για να επιβεβαιώσετε αυτή τη διαγραφή.",
   "settings.movieSettingsSaved": "Οι ρυθμίσεις ταινιών αποθηκεύτηκαν.",
@@ -6034,6 +6303,12 @@ const el: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Στοιχεία ανά αναζήτηση",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Ο μέγιστος αριθμός αναζητούμενων στοιχείων που εξετάζει μία αναζήτηση βιβλιοθήκης. Τα όρια ρυθμού των indexer καθορίζουν πόσες αναζητήσεις στέλνονται πραγματικά.",
+  "settings.stalledTorrentRecovery": "Αποκατάσταση κολλημένων torrent",
+  "settings.stalledTorrentRecoveryHelp":
+    "Όταν ένα torrent που πήρε το Scryer δεν κατεβάζει τίποτα για το παρακάτω διάστημα, το Scryer το σημειώνει ως αποτυχημένο, αποκλείει τη συγκεκριμένη κυκλοφορία και αναζητά άλλη. Όταν η ρύθμιση «Αφαίρεση αποτυχημένων» του προγράμματος λήψης είναι ενεργή, το torrent αφαιρείται μαζί με τα ημιτελή δεδομένα του, εκτός αν το προφίλ seeding του δεν αφαιρεί ποτέ ή το πρόγραμμα αναφέρει το torrent ως ιδιωτικό.",
+  "settings.stalledTorrentTimeout": "Αποτυχία torrent μετά από",
+  "settings.stalledTorrentTimeoutHelp":
+    "Χρόνος χωρίς καμία πρόοδο λήψης, από 1 έως 720 ώρες.",
   "settings.acquisitionReconvergeDays": "Νέα αναζήτηση μετά από",
   "settings.acquisitionReconvergeDaysHelp":
     "Αφού ένα στοιχείο αναζητηθεί σε κάθε indexer, οι ροές RSS παρακολουθούν για νέες κυκλοφορίες. Ορίστε αριθμό ημερών για να αναζητηθεί ξανά ούτως ή άλλως, σε περίπτωση που μια ροή χάσει κάτι. Το 0 το απενεργοποιεί.",
@@ -6373,6 +6648,7 @@ const el: LocaleDictionary = {
   "settings.downloadClientConfirmDiscardDescription":
     "Οι τρέχουσες αλλαγές σας στο πρόγραμμα λήψης θα χαθούν.",
   "settings.downloadClientUseSsl": "Χρήση SSL",
+  "settings.downloadClientOptionalField": "{{label}} (προαιρετικό)",
   "settings.downloadClientUrlBase": "Βάση URL",
   "settings.downloadClientUrlPreview": "Υπολογισμένη βασική διεύθυνση URL",
   "settings.downloadClientCategory": "Κατηγορία",
@@ -6440,7 +6716,7 @@ const el: LocaleDictionary = {
   "settings.downloadClientRoutingGloballyEnabled": "Ενεργό καθολικά",
   "settings.downloadClientRoutingEnabled": "Ενεργό",
   "settings.noDownloadClientsFound": "Δεν βρέθηκαν προγράμματα λήψης.",
-  "settings.indexerRoutingScope": "Μεταδεδομένα indexer για {{scope}}",
+  "settings.indexerRoutingScope": "Δρομολόγηση indexer για {{scope}}",
   "settings.indexerRoutingCategories": "Κατηγορίες",
   "settings.indexerRoutingGloballyEnabled": "Ενεργός καθολικά",
   "settings.indexerRoutingEnabled": "Ενεργός",
@@ -6641,9 +6917,28 @@ const el: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "Ενεργοποίηση πειραματικών λειτουργιών",
   "settings.experimentalFeaturesHelp":
     "Οι πειραματικές λειτουργίες μπορεί να αλλάξουν ανά πάσα στιγμή χωρίς ειδοποίηση. Καταβάλλουμε κάθε προσπάθεια να διατηρούμε τη συμβατότητα με προηγούμενες αλλαγές, αλλά δεν μπορούμε να την εγγυηθούμε.",
+  "settings.discoveryCountryLabel": "Χώρα ανακάλυψης",
+  "settings.discoveryCountryHelp":
+    "Η χώρα που χρησιμοποιείται για τις λίστες ανακάλυψης και για το πού μπορεί να προβληθεί ένας τίτλος. Η αλλαγή της ανανεώνει την ανακάλυψη.",
+  "settings.discoveryCountrySearch": "Αναζήτηση χωρών...",
+  "settings.discoveryCountryNoMatch": "Δεν βρέθηκαν χώρες",
+  "settings.discoveryCountryLoadFailed":
+    "Δεν ήταν δυνατή η φόρτωση της χώρας ανακάλυψης. Φορτώστε ξανά τη σελίδα για να δοκιμάσετε πάλι.",
+  "settings.discoveryCountrySaveFailed": "Η χώρα ανακάλυψης δεν αποθηκεύτηκε.",
   "settings.personalizedDiscoveryLabel": "Εξατομικευμένη ανακάλυψη",
   "settings.personalizedDiscoveryHelp":
-    "Στέλνει μια σύνοψη της βιβλιοθήκης σας στην πύλη μεταδεδομένων, ώστε η Ανακάλυψη να προτείνει τίτλους με βάση όσα έχετε. Απενεργοποιήστε το για να περιορίσετε την Ανακάλυψη μόνο σε δημόσιες ροές.",
+    "Στέλνει μια σύνοψη της βιβλιοθήκης σας στην πύλη μεταδεδομένων, ώστε η Ανακάλυψη να προτείνει τίτλους με βάση όσα έχετε. Τα δεδομένα παρακολούθησης ΔΕΝ αποστέλλονται στην πύλη: ό,τι παρακολουθείτε εσείς και οι χρήστες σας παραμένει στον διακομιστή σας. Απενεργοποιήστε το για να περιορίσετε την Ανακάλυψη μόνο σε δημόσιες ροές.",
+  "settings.hiddenSubsystemsLabel": "Λειτουργίες",
+  "settings.hiddenSubsystemsHelp":
+    "Απενεργοποιήστε μια λειτουργία που δεν χρησιμοποιεί κανείς εδώ, για να αφαιρεθεί από τα μενού και την αναζήτηση για όλους. Αλλάζει μόνο ό,τι εμφανίζεται: ό,τι έχει ήδη ρυθμιστεί συνεχίζει να εκτελείται και τίποτα δεν διαγράφεται. Εξαίρεση είναι η διακωδικοποίηση: όσο είναι απενεργοποιημένη, νέοι εργάτες δεν μπορούν να ζητήσουν σύνδεση και το Scryer δεν ανακοινώνεται στο τοπικό δίκτυο. Η ενεργοποίηση της διακωδικοποίησης ανοίγει τη θύρα στην οποία συνδέονται οι εργάτες και η απενεργοποίησή της δεν την κλείνει μέχρι να επανεκκινηθεί το Scryer.",
+  "settings.localNetworkAnnounceLabel":
+    "Ανακοίνωση του Scryer στο τοπικό δίκτυο",
+  "settings.localNetworkAnnounceHelp":
+    "Η εφαρμογή διακωδικοποίησης σε άλλον υπολογιστή μπορεί τότε να βρει αυτό το Scryer και να προτείνει το URL του. Ισχύει μόνο όσο η διακωδικοποίηση είναι ενεργοποιημένη. Ένα Scryer σε Docker συνήθως δεν εντοπίζεται έτσι: εισαγάγετε το URL του στην εφαρμογή.",
+  "settings.adultContentAllowedLabel":
+    "Να επιτρέπεται περιεχόμενο για ενηλίκους",
+  "settings.adultContentAllowedHelp":
+    "Επιτρέπει σε κάθε χρήστη να επιλέξει αν θα βλέπει τίτλους για ενηλίκους στην ανακάλυψη και την αναζήτηση. Δεν εμφανίζονται σε κανέναν μέχρι να το ενεργοποιήσει και στο δικό του προφίλ. Οι τίτλοι που έχετε ήδη δεν επηρεάζονται.",
   "settings.disabledFacetsLabel": "Τύποι πολυμέσων",
   "settings.disabledFacetsHelp":
     "Απενεργοποιήστε έναν τύπο πολυμέσων για όλους. Αφαιρείται από την πλοήγηση, την ανακάλυψη, την αναζήτηση και τους επιλογείς, και σταματούν οι αναζητήσεις, οι σαρώσεις και οι ανανεώσεις του. Οι τίτλοι που ήδη έχετε παραμένουν προσβάσιμοι.",
@@ -6729,6 +7024,25 @@ const el: LocaleDictionary = {
   "discovery.section.hideRequested": "Απόκρυψη όσων ζητήθηκαν",
   "discovery.section.empty": "Κανένας τίτλος δεν ταιριάζει με αυτά τα φίλτρα.",
   "discovery.section.loadMore": "Φόρτωση περισσότερων",
+  "discovery.panel.inLibrary": "Στη βιβλιοθήκη σας",
+  "discovery.panel.watchTrailer": "Προβολή τρέιλερ",
+  "discovery.panel.becauseOf": "Προτείνεται λόγω: {{titles}}",
+  "discovery.panel.partOfCollection": "Μέρος της συλλογής {{collection}}",
+  "discovery.panel.detailFailed":
+    "Δεν ήταν δυνατή η φόρτωση περισσότερων στοιχείων για αυτόν τον τίτλο.",
+  "discovery.panel.seasonCount": "Σεζόν: {{count}}",
+  "discovery.panel.titleUnavailable":
+    "Η ανακάλυψη δεν έχει ακόμη λεπτομέρειες για αυτόν τον τίτλο.",
+  "discovery.panel.collectionFilms":
+    "Περισσότερα από τη συλλογή {{collection}}",
+  "discovery.panel.collectionFilmsFailed":
+    "Δεν ήταν δυνατή η φόρτωση των άλλων ταινιών.",
+  "discovery.panel.whereToWatch": "Πού να το δείτε",
+  "discovery.panel.watchStream": "Ροή",
+  "discovery.panel.watchRent": "Ενοικίαση",
+  "discovery.panel.watchBuy": "Αγορά",
+  "discovery.panel.watchAttribution":
+    "Δεδομένα διαθεσιμότητας από το JustWatch.",
   "discovery.section.preferenceSaveFailed":
     "Δεν ήταν δυνατή η αποθήκευση της προτίμησης πλέγματος.",
   "discovery.rail.becauseYouLike.action": "Επειδή σας αρέσει η δράση",
@@ -6987,6 +7301,11 @@ const el: LocaleDictionary = {
   "monitorSelection.summaryMovies": "Ταινίες: {{movies}}",
   "search.adding": "Προσθήκη…",
   "search.request": "Αίτημα",
+  "search.requesterPrompt": "Αναζητήστε κάτι να δείτε…",
+  "search.requesterHint":
+    "Πληκτρολογήστε τουλάχιστον 2 χαρακτήρες ενός τίτλου και ζητήστε αυτό που θέλετε να δείτε.",
+  "search.requesterNoMatches":
+    "Δεν το βρίσκετε; Ελέγξτε την ορθογραφία ή δοκιμάστε άλλον τίτλο.",
   "search.requesting": "Υποβολή αιτήματος…",
   "search.facetMovie": "Ταινία",
   "search.facetSeries": "Σειρά",
@@ -7005,6 +7324,9 @@ const el: LocaleDictionary = {
   "label.copied": "Αντιγράφηκε",
   "pwa.offline":
     "Είστε εκτός σύνδεσης. Ορισμένες λειτουργίες μπορεί να μην είναι διαθέσιμες.",
+  "pwa.updateAvailable":
+    "Μια νέα έκδοση του Scryer είναι έτοιμη. Φορτώστε ξανά τη σελίδα για να τη χρησιμοποιήσετε.",
+  "pwa.reload": "Επαναφόρτωση",
   "pwa.installApp": "Εγκατάσταση του Scryer",
   "pwa.iosInstallHint":
     "Πατήστε το κουμπί κοινοποίησης και επιλέξτε «Προσθήκη στην οθόνη Αφετηρίας» για εγκατάσταση.",
@@ -7146,6 +7468,8 @@ const el: LocaleDictionary = {
   "libraryGraph.edgeKind.recommendation": "Προτείνεται",
   "libraryGraph.notBuilt":
     "Το γράφημα βιβλιοθήκης δεν έχει δημιουργηθεί ακόμα.",
+  "libraryGraph.builtByDiscoverySync":
+    "Το γράφημα δημιουργείται από την εργασία «Συγχρονισμός ανακάλυψης».",
   "discovery.refusal.neighborTargetKeyUnsupported":
     "Αυτός ο τίτλος δεν μπορεί να εξερευνηθεί περαιτέρω.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":
@@ -7175,6 +7499,10 @@ const el: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Προεπισκόπηση και εφαρμογή μετονομασιών για τους επιλεγμένους τίτλους ({{count}}).",
   "title.selectTitle": "Επιλογή: {{name}}",
+  "title.menuOpen": "Άνοιγμα",
+  "title.menuSelect": "Επιλογή",
+  "title.menuDeselect": "Αποεπιλογή",
+  "title.menuActionsFor": "Ενέργειες για {{name}}",
   "title.selectAllTitles": "Επιλογή όλων των ορατών τίτλων",
   "title.seasonMonitored": "Η σεζόν παρακολουθείται",
   "title.episodeMonitored": "Το επεισόδιο παρακολουθείται",
@@ -7396,10 +7724,24 @@ const el: LocaleDictionary = {
     "Ο φάκελος του τίτλου χρειάζεται ανάκτηση",
   "pendingImports.invalidOwnershipHelp":
     "Αυτός ο τίτλος έχει κατοχυρώσει εσφαλμένα μια ρίζα βιβλιοθήκης ή τον γονικό της φάκελο. Ελέγξτε την ανάκτηση φακέλου τίτλου στη Δραστηριότητα. Τα αρχικά αρχεία διατηρούνται· μη μετακινείτε αρχεία στην καταγεγραμμένη ρίζα.",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Κανένα αποτέλεσμα μεταδεδομένων δεν ταίριαζε αρκετά",
   "pendingImports.reason.title_already_owns_another_folder":
     "Ο τίτλος έχει ήδη άλλον φάκελο",
   "pendingImports.reason.metadata_id_lookup_unresolved":
     "Η αναζήτηση μεταδεδομένων δεν μπόρεσε να επιλύσει το εξωτερικό αναγνωριστικό αυτού του φακέλου· η επόμενη σάρωση θα το ξαναδοκιμάσει",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_PENDING":
+    "Τα μεταδεδομένα αυτού του anime συλλέγονται ακόμη· η επόμενη σάρωση θα ελέγξει ξανά αυτόν τον φάκελο",
+  "pendingImports.reason.LIBRARY_SCAN_GATEWAY_UNAVAILABLE":
+    "Η υπηρεσία μεταδεδομένων δεν μπόρεσε να αναζητήσει τώρα το αναγνωριστικό αυτού του φακέλου· η επόμενη σάρωση θα το ξαναδοκιμάσει",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE":
+    "Το AniDB δεν έχει αξιοποιήσιμη εγγραφή για το αναγνωριστικό AniDB αυτού του φακέλου",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_ID_UNKNOWN":
+    "Το AniDB δεν γνωρίζει το αναγνωριστικό AniDB αυτού του φακέλου",
+  "pendingImports.reason.LIBRARY_SCAN_MAL_ID_UNKNOWN":
+    "Δεν βρέθηκε σειρά για το αναγνωριστικό MyAnimeList αυτού του φακέλου",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_CREATE_DISABLED":
+    "Η υπηρεσία μεταδεδομένων δεν προσθέτει αυτήν τη στιγμή σειρές από αναγνωριστικά AniDB ή MyAnimeList",
   "pendingImports.reason.folder_ownership_changed_by_user":
     "Αλλαγή κατοχής φακέλου από τον χρήστη",
   "pendingImports.folderOwnershipChangedHelp":
@@ -7644,12 +7986,14 @@ const el: LocaleDictionary = {
     "Αναμονή για ελεύθερο χώρο στον προσωρινό φάκελο διακωδικοποίησης του Scryer.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Η κωδικοποίηση αποτύγχανε επανειλημμένα: το ffmpeg δεν σταμάτησε όταν του ζητήθηκε. Ο εργάτης δεν αναλαμβάνει άλλη κωδικοποίηση μέχρι να τερματιστεί.",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "Η κωδικοποίηση αποτύγχανε επανειλημμένα: η δειγματοληψία των καρέ της πηγής, που δείχνει αν είναι πεπλεγμένα, δεν ολοκληρώθηκε εγκαίρως.",
   "transcoding.job.reason.sourceInterlaced":
-    "Το βίντεο της πηγής είναι πεπλεγμένο και η διακωδικοποίηση δεν κάνει ακόμη αποπλέξη, οπότε η εργασία δεν ξεκίνησε.",
+    "Το βίντεο της πηγής είναι πεπλεγμένο. Μια κωδικοποίηση με προφίλ «Για ειδικούς», ή από πηγή άγνωστης διάρκειας, δεν κάνει αποπλέξη, οπότε η εργασία δεν ξεκίνησε.",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "Το βίντεο της πηγής είναι πεπλεγμένο ({{order}}) και η διακωδικοποίηση δεν κάνει ακόμη αποπλέξη, οπότε η εργασία δεν ξεκίνησε.",
+    "Το βίντεο της πηγής είναι πεπλεγμένο ({{order}}). Μια κωδικοποίηση με προφίλ «Για ειδικούς», ή από πηγή άγνωστης διάρκειας, δεν κάνει αποπλέξη, οπότε η εργασία δεν ξεκίνησε.",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "Το βίντεο της πηγής είναι πεπλεγμένο: {{interlaced}} από τις {{pictures}} εικόνες που διαβάστηκαν είναι πεπλεγμένες. Η διακωδικοποίηση δεν κάνει ακόμη αποπλέξη, οπότε η εργασία δεν ξεκίνησε.",
+    "Το βίντεο της πηγής είναι πεπλεγμένο: {{interlaced}} από τις {{pictures}} εικόνες που διαβάστηκαν είναι πεπλεγμένες. Μια κωδικοποίηση με προφίλ «Για ειδικούς», ή από πηγή άγνωστης διάρκειας, δεν κάνει αποπλέξη, οπότε η εργασία δεν ξεκίνησε.",
   "transcoding.job.reason.sourceScanUnknown":
     "Η ανάλυση δεν διάβασε τις εικόνες του βίντεο της πηγής, οπότε δεν μπορεί να κρίνει αν είναι πεπλεγμένες. Μια νέα ανάλυση του αρχείου θα το ξεκαθαρίσει.",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -7672,10 +8016,34 @@ const el: LocaleDictionary = {
     "Η ουρά διακωδικοποίησης είναι γεμάτη: χωράει έως {{max}} εργασίες που δεν έχουν τελειώσει.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Το αρχείο δεν έχει αναλυθεί ακόμη, οπότε οι ροές του δεν είναι γνωστές. Αναλύστε το πρώτα.",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "Η ανάλυση αυτού του αρχείου είναι από παλαιότερη έκδοση και η νέα ανάλυση απέτυχε: το αρχείο είναι κατεστραμμένο, τελειώνει πρόωρα ή δεν έχει βίντεο.",
+  "transcoding.job.reason.waitingForSource":
+    "Αναμονή για ανάγνωση του αρχείου πηγής. Η εργασία θα ξεκινήσει μόλις το αρχείο μπορεί να διαβαστεί.",
+  "transcoding.job.reason.waitingToPlan":
+    "Το Scryer δεν μπόρεσε να προετοιμάσει αυτήν την εργασία. Παραμένει στην ουρά.",
+  "transcoding.job.sourceFolderAway":
+    "Τα περιεχόμενα του φακέλου βιβλιοθήκης του δεν μπορούν να εμφανιστούν. Ο κοινόχρηστος φάκελός του ίσως δεν είναι προσαρτημένος.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Αν το αρχείο δεν μπορεί να διαβαστεί έως τις {{time}}, η εργασία τερματίζεται.",
+  "transcoding.job.reason.queueFromTitle":
+    "Προσθέστε ξανά το αρχείο στην ουρά από τον τίτλο του.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Διαβάζονται ακόμη άλλα αρχεία, οπότε δεν έγινε προσπάθεια για αυτό.",
+  "transcoding.job.sourceCause.missing":
+    "Το αρχείο δεν βρίσκεται στη διαδρομή του.",
+  "transcoding.job.sourceCause.unreachable":
+    "Ο δίσκος ή ο κοινόχρηστος φάκελος δεν αποκρίνεται.",
+  "transcoding.job.sourceCause.timedOut":
+    "Η ανάγνωση του αρχείου διήρκεσε πάρα πολύ.",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Το Scryer δεν έχει δικαίωμα ανάγνωσης του αρχείου.",
+  "transcoding.job.sourceCause.io":
+    "Ο δίσκος ή ο κοινόχρηστος φάκελος απέτυχε κατά την ανάγνωση του αρχείου.",
   "transcoding.job.reason.sourceFormatUnsupported":
     "Η διακωδικοποίηση δεν μπορεί να διαβάσει το κοντέινερ αυτού του αρχείου.",
   "transcoding.job.reason.nothingToChange":
-    "Αυτό είναι προφίλ Remux, που αντιγράφει μόνο δίσκους Blu-ray. Αφήνει ένα αρχείο πολυμέσων ως έχει.",
+    "Αυτό είναι προφίλ Remux, που αντιγράφει μόνο δίσκους Blu-ray και DVD. Αφήνει ένα αρχείο πολυμέσων ως έχει.",
   "transcoding.job.reason.expertEncoderUnknown":
     "Τα ορίσματα βίντεο για ειδικούς δεν ορίζουν κωδικοποιητή που εκτελεί η διακωδικοποίηση. Ορίστε κωδικοποιητή AV1 ή HEVC με -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
@@ -7752,6 +8120,14 @@ const el: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Αναμονή για προηγούμενες εργασίες.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Αναμονή για επανασύνδεση του εργάτη της.",
+  "transcoding.job.reason.waitingForDisc":
+    "Περιμένει να επανατοποθετηθεί ο δίσκος του στη μονάδα.",
+  "transcoding.job.reason.waitingForDiscCopyWorker":
+    "Αναμονή για τον εργάτη που έχει το αντίγραφο του δίσκου της.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "Αναμονή για ελεύθερο χώρο στον εργάτη που έχει το αντίγραφο του δίσκου της.",
+  "transcoding.job.reason.waitingToReadAgain":
+    "Περιμένει να διαβάσει ξανά τον δίσκο του μετά από αποτυχημένη προσπάθεια.",
   "transcoding.job.reason.notWorthEncoding":
     "Η διακωδικοποίηση δεν είναι μικρότερη από το πρωτότυπο, οπότε δεν προστέθηκε στη βιβλιοθήκη.",
   "transcoding.job.reason.outputRejected":
@@ -7810,10 +8186,20 @@ const el: LocaleDictionary = {
     "Ένα μέρος της ταινίας του δίσκου δεν έχει τα ίδια κομμάτια με τα υπόλοιπα, οπότε δεν δημιουργήθηκε αρχείο ταινίας. Ο δίσκος έμεινε όπως ήταν.",
   "transcoding.job.reason.discSourceChanged":
     "Τα αρχεία βίντεο του δίσκου άλλαξαν αφού η εργασία μπήκε στην ουρά, οπότε δεν δημιουργήθηκε αρχείο ταινίας. Η εισαγωγή κρατείται για έλεγχο.",
+  "transcoding.job.reason.discCopyGone":
+    "Ο εργάτης δεν έχει πια το αντίγραφο του δίσκου, οπότε δεν δημιουργήθηκε αρχείο. Διαβάστε ξανά τον δίσκο.",
+  "transcoding.job.reason.discTitleChanged":
+    "Το αρχείο του τίτλου στον εργάτη άλλαξε κατά την κωδικοποίηση, οπότε δεν δημιουργήθηκε αρχείο. Δοκιμάστε ξανά την εισαγωγή.",
+  "transcoding.job.reason.discCopyDamaged":
+    "Το αντίγραφο του δίσκου στον εργάτη είναι κατεστραμμένο, οπότε δεν δημιουργήθηκε αρχείο. Διαβάστε ξανά τον δίσκο.",
   "transcoding.job.reason.discAppendFailed":
     "Η προσθήκη ενός μέρους της ταινίας του δίσκου στο αρχείο ταινίας απέτυχε. Ο δίσκος έμεινε όπως ήταν.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Η ταινία του δίσκου έχει Dolby Vision που δεν ήταν δυνατό να μεταφερθεί στο αρχείο ταινίας: τα επίπεδά του δεν ενώθηκαν ή το προφίλ διακωδικοποίησης μετατρέπει μόνο τον ήχο. Δεν δημιουργήθηκε αρχείο ταινίας. Ο δίσκος έμεινε όπως ήταν.",
+  "transcoding.job.reason.discVideoNotCarried":
+    "Ένα μέρος του τίτλου του DVD δεν περιέχει βίντεο, οπότε δεν δημιουργήθηκε αρχείο. Ο δίσκος έμεινε όπως ήταν.",
+  "transcoding.job.reason.discAudioNotCarried":
+    "Κανένα από τα κομμάτια ήχου του τίτλου του DVD δεν υπάρχει στα αρχεία βίντεό του, οπότε δεν δημιουργήθηκε αρχείο. Ο δίσκος έμεινε όπως ήταν.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
     "Το Dolby Vision αυτού του αρχείου δεν μπορεί να μεταφερθεί σε αυτή την κωδικοποίηση. Τα προφίλ Dolby Vision 7 και 8 σε HEVC μεταφέρονται σε AV1 ή HEVC, και το προφίλ 5 μόνο σε HEVC. Επιλέξτε προφίλ διακωδικοποίησης που διατηρεί το HDR και αφαιρεί το Dolby Vision.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
@@ -7826,6 +8212,10 @@ const el: LocaleDictionary = {
     "Η πηγή είναι HDR, αλλά η ανάλυσή της δεν λέει αν είναι PQ ή HLG, οπότε δεν μπορεί να μετατραπεί σε SDR.",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "Το x265 γράφει το Dolby Vision αυτού του αρχείου μόνο με οθόνη mastering HDR10, και η πηγή δεν έχει. Το πρωτότυπο διατηρήθηκε. Επιλέξτε για αυτόν τον τίτλο προφίλ διακωδικοποίησης που διατηρεί το HDR και αφαιρεί το Dolby Vision, ή ένα που κωδικοποιεί AV1.",
+  "transcoding.job.reason.inputSeekFailed":
+    "Το ffmpeg δεν μπόρεσε να μεταβεί στο σημείο έναρξης της πηγής, οπότε η έξοδος θα ξεκινούσε σε λάθος χρόνο.",
+  "transcoding.job.reason.inputSeekLandedLate":
+    "Η μετάβαση του ffmpeg στην πηγή κατέληξε δύο φορές μετά τον ζητούμενο χρόνο, οπότε τα καρέ δεν θα ήταν αυτά που ζητήθηκαν.",
   "transcoding.job.reason.guardDolbyVision":
     "Ο κωδικοποιητής δεν μπορεί να γράψει Dolby Vision: μόνο το SVT-AV1, το libaom και το x265 το γράφουν, στα 10 bit.",
   "transcoding.job.phase.encoding": "Κωδικοποίηση",
@@ -7878,6 +8268,19 @@ const el: LocaleDictionary = {
   "activity.selectImportItem": "Επιλογή στοιχείου εισαγωγής",
   "activity.selectedImportCount": "Επιλεγμένα: {{count}}",
   "activity.importEmpty": "Δεν υπάρχουν στοιχεία εισαγωγής.",
+  "activity.activeImport.cancelling": "Ακυρώνεται",
+  "activity.activeImport.phase.queued": "Σε αναμονή για εισαγωγή",
+  "activity.activeImport.phase.extracting": "Αποσυμπίεση",
+  "activity.activeImport.phase.placing": "Τοποθέτηση",
+  "activity.activeImport.phase.copying": "Αντιγραφή",
+  "activity.activeImport.phase.verifying": "Επαλήθευση",
+  "activity.activeImport.phase.finalizing": "Οριστικοποίηση",
+  "activity.activeImport.showFewer": "Εμφάνιση λιγότερων ενεργών εισαγωγών",
+  "activity.activeImport.showMore":
+    "Εμφάνιση περισσότερων ενεργών εισαγωγών ({{count}})",
+  "activity.seeding.showFewer": "Εμφάνιση λιγότερων λήψεων σε seeding",
+  "activity.seeding.showMore":
+    "Εμφάνιση περισσότερων λήψεων σε seeding ({{count}})",
   "activity.activityEmpty": "Δεν υπάρχουν ενεργές λήψεις.",
   "activity.queueStale":
     "Τα δεδομένα ουράς είναι παρωχημένα· εμφανίζεται η τελευταία επιτυχής ανανέωση.",
@@ -7943,8 +8346,23 @@ const el: LocaleDictionary = {
   "queue.manualImportSelectMatching": "Επιλογή αντίστοιχων",
   "queue.manualImportSelectMatchingLabel": "Το όνομα αρχείου περιέχει…",
   "queue.manualImportSelectedCount": "Επιλεγμένα: {{count}}",
+  "queue.manualImportQueueFiles": "Προσθήκη {{count}} αρχείων στην ουρά",
+  "queue.manualImportQueueFiles.one": "Προσθήκη {{count}} αρχείου στην ουρά",
+  "queue.manualImportQueueSelectedFiles":
+    "Προσθήκη {{count}} επιλεγμένων αρχείων στην ουρά",
+  "queue.manualImportQueueSelectedFiles.one":
+    "Προσθήκη {{count}} επιλεγμένου αρχείου στην ουρά",
+  "queue.manualImportSelectedOnlyHint":
+    "Μόνο οι επιλεγμένες γραμμές μπαίνουν στην ουρά",
   "queue.manualImportSkipSelected": "Παράλειψη επιλεγμένων",
   "queue.manualImportAssignSelected": "Ανάθεση προορισμού στα επιλεγμένα…",
+  "queue.manualImportTargetFilterLabel": "Φιλτράρισμα προορισμών εισαγωγής",
+  "queue.manualImportTargetListLabel": "Προορισμός εισαγωγής",
+  "queue.manualImportTargetNoMatches": "Δεν βρέθηκαν προορισμοί.",
+  "queue.manualImportTargetSelectPlaceholder": "Επιλέξτε προορισμό…",
+  "queue.manualImportScanningFiles": "Σάρωση αρχείων…",
+  "queue.manualImportExtractingArchives":
+    "Αποσυμπίεση αρχειοθηκών. Αυτό μπορεί να διαρκέσει αρκετή ώρα…",
   "queue.removeFailed": "Αφαίρεση αποτυχημένων",
   "queue.manualImportTooltip":
     "Η χειροκίνητη εισαγωγή είναι διαθέσιμη για στοιχεία ουράς που χρειάζονται προσοχή.",
@@ -7992,6 +8410,7 @@ const el: LocaleDictionary = {
     "Η προειδοποίηση απορρίφθηκε. Η εγγραφή στο πρόγραμμα λήψης, το seeding και τα αρχεία έμειναν αμετάβλητα. Θα τη βρείτε στις Απορριφθείσες προειδοποιήσεις για να συνεχίσετε την παρακολούθηση.",
   "queue.importTrackingResumed":
     "Η παρακολούθηση εισαγωγής συνεχίστηκε. Οι κανονικοί έλεγχοι εισαγωγής εξακολουθούν να ισχύουν.",
+  "queue.importCancelRequested": "Ζητήθηκε ακύρωση της εισαγωγής.",
   "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
     "Μόνο μια αποκλεισμένη εισαγωγή μπορεί να απορριφθεί, και μόνο μια απορριφθείσα εισαγωγή μπορεί να συνεχιστεί. Ανανεώστε την ουρά και δοκιμάστε ξανά.",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
@@ -8121,6 +8540,12 @@ const el: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Προετοιμασία διαγνωστικών…",
   "system.diagnosticsBundle.helper":
     "Αρχεία καταγραφής, μετρήσεις και σύνοψη ρυθμίσεων σε ένα αρχείο για τον συντηρητή. Το πακέτο καθαρίζεται από ευαίσθητα στοιχεία στο μέτρο του δυνατού και είναι ασφαλές να κοινοποιηθεί σε ticket του Discord, αλλά δεν συνιστάται η κοινοποίησή του σε issues του GitHub ή σε δημόσια κανάλια του Discord.",
+  "system.logLevel.all": "Όλα τα επίπεδα",
+  "system.logLevel.warn": "Προειδοποίηση",
+  "system.logLevel.info": "Πληροφορίες",
+  "system.logLevel.debug": "Αποσφαλμάτωση",
+  "system.logLevel.trace": "Ίχνος",
+  "system.copyEventJson": "Αντιγραφή JSON συμβάντος",
   "system.diagnosticsBundle.failed":
     "Δεν ήταν δυνατή η λήψη του πακέτου διαγνωστικών.",
   "system.diagnosticsBundle.refusal.authenticationRequired":
@@ -8280,6 +8705,10 @@ const el: LocaleDictionary = {
     "Απόρριψη των τρεχουσών αλλαγών στον κανόνα;",
   "settings.ruleConfirmDiscardDescription":
     "Οι τρέχουσες αλλαγές σας στον κανόνα θα χαθούν.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "χρησιμοποιεί το καταργημένο πεδίο input.release.guide_facts· ενημερώστε τον πηγαίο κώδικα του κανόνα πριν τον ενεργοποιήσετε",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Το Scryer απενεργοποίησε αυτόν τον κανόνα για λόγο που αυτή η έκδοση δεν γνωρίζει.",
   "settings.ruleDescription": "Περιγραφή",
   "settings.ruleRegoSource": "Πηγαίος κώδικας Rego",
   "settings.ruleAppliedFacets": "Τύποι πολυμέσων εφαρμογής",
@@ -8303,6 +8732,12 @@ const el: LocaleDictionary = {
   "settings.rulePackInstalling": "Εγκατάσταση…",
   "settings.rulePackTagFilter": "Φίλτρο ετικετών",
   "settings.rulePackTagFilterAll": "Όλοι οι τίτλοι",
+  "settings.rulePackFacetScopeAll": "Εφαρμογή όλου του πακέτου σε",
+  "settings.rulePackFacetScopeLast":
+    "Ένας κανόνας πρέπει να διατηρεί τουλάχιστον έναν τύπο πολυμέσων. Για να σταματήσει εντελώς, απενεργοποιήστε τον.",
+  "settings.rulePackFacetScopeNowhere":
+    "Αυτός ο κανόνας δεν εφαρμόζεται πουθενά: το πακέτο δεν καλύπτει πλέον τους τύπους πολυμέσων στους οποίους περιορίζεται. Επιλέξτε έναν για να τον χρησιμοποιήσετε ξανά.",
+  "settings.rulePackFacetScopeRule": "Τύποι πολυμέσων για {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Δεν υπάρχουν διαθέσιμα πακέτα κανόνων της κοινότητας. Ανανεώστε το μητρώο πρόσθετων για να ελέγξετε για νέα πακέτα.",
   "settings.arrImportAction": "Εισαγωγή από Arr",
@@ -8575,6 +9010,12 @@ const el: LocaleDictionary = {
     "Θετικές ψήφοι του indexer. Στοιχείο καταχώρισης indexer παγωμένο τη στιγμή της λήψης της κυκλοφορίας· null όταν ο indexer δεν ανέφερε ψήφους, και null για αρχεία που σαρώθηκαν, υιοθετήθηκαν ή εισήχθησαν πριν αρχίσουν να διατηρούνται στιγμιότυπα καταχωρίσεων",
   "settings.refReleaseThumbsDown":
     "Αρνητικές ψήφοι του indexer. Στοιχείο καταχώρισης indexer παγωμένο τη στιγμή της λήψης της κυκλοφορίας· null όταν ο indexer δεν ανέφερε ψήφους, και null για αρχεία που σαρώθηκαν, υιοθετήθηκαν ή εισήχθησαν πριν αρχίσουν να διατηρούνται στιγμιότυπα καταχωρίσεων",
+  "settings.refReleaseInfoHash":
+    "Info hash BitTorrent v1 του torrent της καταχώρισης, ως 40 πεζά δεκαεξαδικά ψηφία. Null για Usenet, για torrent μόνο v2 και όταν ο indexer δεν ανέφερε κανένα",
+  "settings.refReleaseTracker":
+    "Ο tracker στη σελίδα torrent του οποίου παραπέμπει η καταχώριση: animebytes ή nyaa. Null για κάθε άλλη καταχώριση",
+  "settings.refReleaseTrackerTorrentId":
+    "Ο αριθμός του torrent σε αυτόν τον tracker, ως κείμενο. Null όποτε το tracker είναι null",
   "settings.refReleaseExtra":
     "Χαρακτηριστικά καταχώρισης ειδικά για τον indexer (απλές τιμές και λίστες τιμών), αναγνώσιμα ως input.release.extra.<key>. Στοιχεία καταχώρισης indexer παγωμένα τη στιγμή της λήψης της κυκλοφορίας· κενό αντικείμενο για αρχεία που σαρώθηκαν, υιοθετήθηκαν ή εισήχθησαν πριν αρχίσουν να διατηρούνται στιγμιότυπα καταχωρίσεων, οπότε κάθε αναζήτηση input.release.extra.<key> είναι undefined (όχι null) και μια σύγκριση όπως == null δεν ταιριάζει",
   "settings.refReleaseProtocol":
@@ -8603,6 +9044,10 @@ const el: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z ή Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Θετικές ψήφοι",
   "settings.ruleTestListingThumbsDown": "Αρνητικές ψήφοι",
+  "settings.ruleTestListingInfoHash": "Info hash",
+  "settings.ruleTestListingDetailsUrl":
+    "Σύνδεσμος λεπτομερειών (AnimeBytes ή Nyaa)",
+  "settings.ruleTestListingTrackerTorrent": "Torrent στον tracker",
   "settings.ruleTestListingPasswordProtected": "Προστασία με κωδικό πρόσβασης",
   "settings.ruleTestListingUnknown": "Άγνωστο",
   "settings.ruleTestListingYes": "Ναι",
@@ -8614,6 +9059,8 @@ const el: LocaleDictionary = {
     "Το πεδίο Χρόνος δημοσίευσης πρέπει να είναι ημερομηνία (2024-01-31), ώρα RFC 3339 με δευτερόλεπτα και ζώνη (2024-01-31T12:00:00Z) ή ημερομηνία RFC 2822 (Wed, 31 Jan 2024 12:00:00 +0000).",
   "settings.ruleTestListingVotesInvalid":
     "Οι ψήφοι πρέπει να είναι ακέραιοι αριθμοί μηδέν ή μεγαλύτεροι.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "Το info hash πρέπει να έχει 40 δεκαεξαδικά ψηφία ή 32 χαρακτήρες base32.",
   "settings.ruleTestListingExtraInvalid":
     "Τα επιπλέον χαρακτηριστικά πρέπει να είναι αντικείμενο JSON.",
   "settings.ruleTestResultRelease": "Βαθμολογημένη κυκλοφορία",
@@ -8958,6 +9405,7 @@ const el: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "Ήχος",
   "settings.overlays.badgeKindEdition": "Έκδοση",
+  "settings.overlays.badgeKindGenre": "Είδος",
   "settings.overlays.badgeKindStatus": "Κατάσταση σειράς",
   "settings.overlays.badgeKindRatings": "Βαθμολογίες",
   "settings.overlays.ratingSources": "Πηγές",
@@ -9034,6 +9482,24 @@ const el: LocaleDictionary = {
   "settings.overlays.conditionNever": "Ποτέ",
   "settings.overlays.editionValuesHelp":
     "Ονόματα εκδόσεων, διαχωρισμένα με κόμματα, για παράδειγμα Director's Cut, Extended. Αφήστε κενό το Εμφάνιση όταν για εμφάνιση σε κάθε έκδοση. Η απόκρυψη υπερισχύει.",
+  "settings.overlays.genreValuesHelp":
+    "Ονόματα ειδών όπως τα εμφανίζει το Scryer, διαχωρισμένα με κόμματα, για παράδειγμα Science Fiction, Comedy. Αφήστε κενό το Εμφάνιση όταν για εμφάνιση σε κάθε είδος. Η απόκρυψη υπερισχύει.",
+  "settings.overlays.badgeKindContentRating": "Κατάταξη ηλικίας",
+  "settings.overlays.badgeKindNetwork": "Δίκτυο",
+  "settings.overlays.badgeKindStudio": "Στούντιο",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Πρωτότυπη παραγωγή streaming",
+  "settings.overlays.badgeKindAspectRatio": "Αναλογία διαστάσεων",
+  "settings.overlays.badgeKindFrameRate": "Ρυθμός καρέ",
+  "settings.overlays.badgeKindBitDepth": "Βάθος bit",
+  "settings.overlays.conditionFieldOriginalLanguage": "Αρχική γλώσσα",
+  "settings.overlays.conditionFieldCountry": "Χώρα",
+  "settings.overlays.conditionFieldUserTag": "Ετικέτα",
+  "settings.overlays.conditionFieldList": "Λίστα",
+  "settings.overlays.namesValuesHelp":
+    "Ονόματα όπως τα εμφανίζει το Scryer, διαχωρισμένα με κόμματα, για παράδειγμα Example TV, Example Studios. Αφήστε κενό το Εμφάνιση όταν για εμφάνιση σε κάθε τιμή. Η απόκρυψη υπερισχύει.",
+  "settings.overlays.codeValuesHelp":
+    "Κωδικοί δύο ή τριών γραμμάτων, διαχωρισμένοι με κόμματα, για παράδειγμα en, ja. Αφήστε κενό το Εμφάνιση όταν για εμφάνιση σε κάθε τιμή. Η απόκρυψη υπερισχύει.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Πλάτος",
@@ -9114,6 +9580,48 @@ const el: LocaleDictionary = {
   "settings.sub.autoDownload": "Αυτόματη λήψη κατά την εισαγωγή",
   "settings.sub.excludeAi": "Εξαίρεση υποτίτλων μεταφρασμένων με AI",
   "settings.sub.excludeMachine": "Εξαίρεση υποτίτλων με μηχανική μετάφραση",
+  "settings.sub.hiExclude": "Εξαίρεση για άτομα με προβλήματα ακοής",
+  "settings.sub.hiAccept": "Αποδοχή για άτομα με προβλήματα ακοής",
+  "settings.sub.hiRequire": "Απαίτηση για άτομα με προβλήματα ακοής",
+  "settings.sub.forcedRow": "Υποχρεωτικοί",
+  "settings.sub.addForcedRow": "Και υποχρεωτικοί",
+  "settings.sub.addFullRow": "Και πλήρεις",
+  "settings.sub.profilesTitle": "Προφίλ γλωσσών",
+  "settings.sub.profilesDescription":
+    "Ποιες γλώσσες υποτίτλων θέλει κάθε βιβλιοθήκη. Οι βιβλιοθήκες χωρίς προφίλ χρησιμοποιούν το προεπιλεγμένο.",
+  "settings.sub.profileNew": "Νέο προφίλ",
+  "settings.sub.profileEdit": "Επεξεργασία προφίλ",
+  "settings.sub.profileDefaultBadge": "Προεπιλογή",
+  "settings.sub.profileNoLanguages": "Καμία γλώσσα",
+  "settings.sub.profileNoLanguagesHelp":
+    "Ένα προφίλ χωρίς γλώσσες δεν ζητά υπότιτλους.",
+  "settings.sub.libraryProfiles": "Προφίλ βιβλιοθηκών",
+  "settings.sub.libraryProfileLabel": "Προφίλ για {{library}}",
+  "settings.sub.profileAudioCondition": "Συνθήκη ήχου",
+  "settings.sub.profileAudioAny": "Πάντα",
+  "settings.sub.profileAudioSkip":
+    "Παράλειψη όταν ο ήχος είναι σε αυτή τη γλώσσα",
+  "settings.sub.profileAudioOnly": "Μόνο όταν ο ήχος είναι σε αυτή τη γλώσσα",
+  "settings.sub.profileCutoff": "Όριο",
+  "settings.sub.profileCutoffHelp": "Διακοπή αναζήτησης μόλις βρεθεί αυτό.",
+  "settings.sub.profileCutoffNone": "Όλες οι γλώσσες",
+  "settings.sub.profileCutoffAny": "Οποιαδήποτε μία γλώσσα",
+  "settings.sub.profileSaved": "Το προφίλ {{name}} αποθηκεύτηκε.",
+  "settings.sub.profileDeleted": "Το προφίλ {{name}} διαγράφηκε.",
+  "settings.sub.profileDeleteConfirm":
+    "Διαγραφή του προφίλ υποτίτλων {{name}};",
+  "settings.sub.profileDeleteDescription":
+    "Ένα προφίλ που χρησιμοποιείται ακόμη από βιβλιοθήκη ή τίτλο δεν μπορεί να διαγραφεί.",
+  "settings.sub.profileInUseByLibrary":
+    "Η βιβλιοθήκη {{library}} χρησιμοποιεί αυτό το προφίλ υποτίτλων. Επιλέξτε πρώτα άλλο προφίλ για αυτήν.",
+  "settings.sub.profileInUseByTitle":
+    "Ο τίτλος {{title}} χρησιμοποιεί αυτό το προφίλ υποτίτλων. Επιλέξτε πρώτα άλλο προφίλ για αυτόν.",
+  "settings.sub.libraryProfileSaved":
+    "Το προφίλ υποτίτλων για {{library}} ενημερώθηκε.",
+  "settings.sub.removeLanguageRow": "Αφαίρεση αυτής της γραμμής",
+  "settings.sub.countImageSubtitles": "Μέτρηση ενσωματωμένων υποτίτλων εικόνας",
+  "settings.sub.countImageSubtitlesHelp":
+    "Τα κομμάτια PGS και VobSub μέσα στο βίντεο μετρούν ως αυτή η γλώσσα. Απενεργοποιήστε το για λήψη υποτίτλων κειμένου παρ' όλα αυτά. Τα κομμάτια σχολιασμού δεν μετρούν ποτέ.",
   "settings.sub.syncEnabled": "Αυτόματη διόρθωση χρονισμού υποτίτλων",
   "settings.sub.syncEnabledHelp":
     "Χρησιμοποιεί ανάλυση ήχου για να διορθώσει την απόκλιση χρονισμού στους ληφθέντες υπότιτλους.",
@@ -9260,6 +9768,9 @@ const el: LocaleDictionary = {
   "settings.pluginManualUploadConfirmCheckbox":
     "Κατανοώ ότι αυτό το πρόσθετο θα εκτελεί προσαρμοσμένο κώδικα με τα δικαιώματα που δηλώνει το manifest του.",
   "settings.pluginManualUploadConfirmAction": "Εγκατάσταση τοπικού πρόσθετου",
+  "settings.pluginManualUploadReplaceTitle":
+    "Αντικατάσταση του εγκατεστημένου πρόσθετου;",
+  "settings.pluginManualUploadReplaceAction": "Αντικατάσταση πρόσθετου",
   "settings.pluginManualRepoTitle": "Εγκατάσταση από αποθετήριο GitHub",
   "settings.pluginManualRepoHelp":
     "Εγκαταστήστε ένα μη επαληθευμένο πρόσθετο απευθείας από αποθετήριο πρόσθετων GitHub που δημοσιεύει τη μορφή καταλόγου πρόσθετων του Scryer.",
@@ -9306,6 +9817,14 @@ const el: LocaleDictionary = {
     "Τα μέγιστα αιτήματα ανά μήνα πρέπει να είναι ακέραιος αριθμός τουλάχιστον 1 ή κενό για κανένα όριο.",
   "form.indexerMaxGrabsPerMonthInvalid":
     "Οι μέγιστες λήψεις ανά μήνα πρέπει να είναι ακέραιος αριθμός τουλάχιστον 1 ή κενό για κανένα όριο.",
+  "form.indexerMaxRequestsPerDay": "Μέγιστα αιτήματα ανά ημέρα",
+  "form.indexerMaxGrabsPerDay": "Μέγιστες λήψεις ανά ημέρα",
+  "form.indexerDailyLimitHelp":
+    "Τα ημερήσια όρια μετρούν την ημερολογιακή ημέρα UTC και μηδενίζονται κάθε μέρα στις 00:00 UTC.",
+  "form.indexerMaxRequestsPerDayInvalid":
+    "Τα μέγιστα αιτήματα ανά ημέρα πρέπει να είναι ακέραιος αριθμός τουλάχιστον 1 ή κενό για κανένα όριο.",
+  "form.indexerMaxGrabsPerDayInvalid":
+    "Οι μέγιστες λήψεις ανά ημέρα πρέπει να είναι ακέραιος αριθμός τουλάχιστον 1 ή κενό για κανένα όριο.",
   "form.providerTypePlaceholder": "Τύπος παρόχου",
   "form.subtitleProviderValidation": "Απαιτούνται όνομα και τύπος παρόχου.",
   "form.subtitleProviderFacetsRequired":
@@ -9342,7 +9861,7 @@ const el: LocaleDictionary = {
     "Επιλέχθηκαν όλες οι γνωστές βαθμίδες ποιότητας.",
   "qualityProfile.archivalQuality": "Αρχειακή ποιότητα",
   "qualityProfile.archivalQualityInfo":
-    "Το επίπεδο ποιότητας που διατηρείται μακροπρόθεσμα. Το Scryer μπορεί να κατεβάσει πρώτα υψηλότερη ποιότητα αν δεν υπάρχει ακόμα αρχειακή ποιότητα, και να την αντικαταστήσει αργότερα όταν βρεθεί κυκλοφορία αρχειακής ποιότητας.",
+    "Το επίπεδο ποιότητας που διατηρείται μακροπρόθεσμα.",
   "qualityProfile.qualityTiers": "Βαθμίδες ποιότητας",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "Επιτρέπεται HDR",
@@ -9437,6 +9956,8 @@ const el: LocaleDictionary = {
   "episode.numberLabel": "Επεισόδιο",
   "episode.quality": "Ποιότητα",
   "episode.missing": "Λείπει",
+  "episode.airingToday": "Προβάλλεται σήμερα",
+  "episode.notAired": "Δεν έχει προβληθεί",
   "episode.noBlockedReleases":
     "Δεν έχουν καταγραφεί αποκλεισμένες κυκλοφορίες για αυτό το επεισόδιο.",
   "episode.untitledRelease": "Κυκλοφορία χωρίς τίτλο",
@@ -9740,8 +10261,12 @@ const el: LocaleDictionary = {
     "Ενεργοποιήστε τις λήψεις υποτίτλων στις ρυθμίσεις υποτίτλων πριν από την αναζήτηση υποτίτλων.",
   "subtitle.blocklist": "Λίστα αποκλεισμού",
   "subtitle.blocklisted": "Ο υπότιτλος προστέθηκε στη λίστα αποκλεισμού",
+  "subtitle.deleteTitle": "Διαγραφή αυτού του αρχείου υποτίτλων;",
+  "subtitle.deletePermanentHint":
+    "Το αρχείο διαγράφεται οριστικά. Δεν μετακινείται στον κάδο ανακύκλωσης.",
   "subtitle.deleted": "Ο υπότιτλος διαγράφηκε",
   "subtitle.onDisk": "Στον δίσκο",
+  "subtitle.adjusted": "Προσαρμοσμένο",
   "subtitle.releaseInfo": "Κυκλοφορία",
   "subtitle.provider": "Πάροχος",
   "subtitle.flags": "Ενδείξεις",
@@ -9770,12 +10295,18 @@ const el: LocaleDictionary = {
   "settings.monitorSpecialsLabel": "Παρακολούθηση ειδικών και OVA",
   "settings.monitorSpecialsDescription":
     "Αυτόματη παρακολούθηση ειδικών επεισοδίων και OVA κατά την προσθήκη anime",
+  "settings.monitorSpecialsSeriesLabel": "Παρακολούθηση ειδικών",
+  "settings.monitorSpecialsSeriesDescription":
+    "Αυτόματη παρακολούθηση ειδικών επεισοδίων κατά την προσθήκη σειρών",
   "settings.interSeasonMoviesLabel": "Ταινίες μεταξύ σεζόν",
   "settings.interSeasonMoviesDescription":
     "Δημιουργία καταχωρίσεων αφήγησης για ταινίες του κανόνα μεταξύ σεζόν",
   "settings.monitorFillerMoviesLabel": "Παρακολούθηση ταινιών filler",
   "settings.monitorFillerMoviesDescription":
     "Συμπερίληψη ταινιών που χαρακτηρίζονται filler στην ουρά λήψεων",
+  "settings.afterFileDelete": "Μετά τη διαγραφή αρχείου",
+  "settings.afterFileDeleteStopMonitoring": "Διακοπή παρακολούθησης",
+  "settings.afterFileDeleteKeepMonitoring": "Συνέχιση παρακολούθησης",
   "settings.importModeLabel": "Λειτουργία εισαγωγής",
   "settings.importModeDescription":
     "Επιλέξτε αν το Scryer διατηρεί το αρχείο στην πλευρά της λήψης ή το αφαιρεί μετά από επαληθευμένη εισαγωγή στη βιβλιοθήκη.",
@@ -9837,6 +10368,7 @@ const el: LocaleDictionary = {
   "status.requestSubmitted": "Υποβλήθηκε αίτημα: {{name}}.",
   "status.queueSuccess": "Στην ουρά: {{name}}",
   "status.primaryMovieFileUpdated": "Το κύριο αρχείο ταινίας ενημερώθηκε",
+  "status.primaryEpisodeFileUpdated": "Το κύριο αρχείο επεισοδίου ενημερώθηκε",
   "status.blocklistEntryCleared": "Η αποκλεισμένη κυκλοφορία αφαιρέθηκε",
   "status.episodeFilesDeleteQueued":
     "Διαγραφή αρχείων επεισοδίων στην ουρά: {{count}}",
@@ -9844,6 +10376,44 @@ const el: LocaleDictionary = {
   "status.mediaFileDeleteQueued":
     "Η διαγραφή του αρχείου πολυμέσων μπήκε στην ουρά",
   "status.mediaFileDeleted": "Το αρχείο πολυμέσων διαγράφηκε",
+  "libraryFiles.manage": "Διαχείριση αρχείων",
+  "libraryFiles.openTitle": "Άνοιγμα τίτλου",
+  "libraryFiles.allSeasons": "Όλες οι σεζόν",
+  "libraryFiles.unassignedOnly": "Μόνο χωρίς ανάθεση",
+  "libraryFiles.noMatches": "Κανένα αρχείο δεν ταιριάζει με αυτά τα φίλτρα.",
+  "libraryFiles.clearFilters": "Εκκαθάριση φίλτρων",
+  "libraryFiles.selectPage": "Επιλογή όλων των αρχείων σε αυτήν τη σελίδα",
+  "libraryFiles.deleteFiles": "Διαγραφή αρχείων",
+  "libraryFiles.deleteRecycleHint":
+    "Η διαγραφή μετακινεί τα αρχεία στον κάδο ανακύκλωσης, από όπου μπορούν να επαναφερθούν. Τα αρχεία .nfo και υποτίτλων τους παραμένουν στη θέση τους.",
+  "libraryFiles.excludedCount": "Δεν διαγράφονται: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Αυτό το αρχείο είναι κοινό με συνδεδεμένη ταινία άλλου τίτλου.",
+  "libraryFiles.excluded.preview":
+    "Δεν ήταν δυνατός ο έλεγχος της διαγραφής αυτού του αρχείου.",
+  "libraryFiles.excluded.folderUnknown":
+    "Ο φάκελος του τίτλου δεν είναι γνωστός.",
+  "libraryFiles.excluded.outsideFolder":
+    "Το αρχείο ή κάποιος από τους υπότιτλούς του βρίσκεται έξω από τον φάκελο του τίτλου.",
+  "libraryFiles.excluded.outsideRoots":
+    "Το αρχείο ή ο φάκελος του τίτλου του δεν βρίσκεται μέσα σε ριζικό φάκελο βιβλιοθήκης.",
+  "libraryFiles.excluded.rootUnavailable":
+    "Ο ριζικός φάκελος βιβλιοθήκης που περιέχει αυτό το αρχείο δεν είναι διαθέσιμος.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "Ο κάδος ανακύκλωσης είναι απενεργοποιημένος για τον ριζικό φάκελο βιβλιοθήκης αυτού του αρχείου.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Επιλέξτε τίτλο πριν επιλέξετε σεζόν.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "Σε ένα φίλτρο έχουν επιλεγεί πάρα πολλές τιμές.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Επιλέξτε τουλάχιστον ένα αρχείο.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Έχουν επιλεγεί πάρα πολλά αρχεία για μία διαγραφή.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "Όλα τα επιλεγμένα αρχεία πρέπει να είναι του ίδιου τύπου πολυμέσων.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Κανένα από τα επιλεγμένα αρχεία δεν μπορεί να διαγραφεί.",
+  "status.mediaFilesDeleteQueued": "Διαγραφή αρχείων στην ουρά: {{count}}",
+  "status.mediaFilesDeleted": "Διαγράφηκαν αρχεία: {{count}}",
   "status.queuedLatest": "Η πιο πρόσφατη κυκλοφορία μπήκε στην ουρά: {{name}}",
   "status.nothingFound": "Δεν βρέθηκαν αποτελέσματα.",
   "status.searchingTvdb": "Αναζήτηση μεταδεδομένων TVDB για «{{query}}».",
@@ -9966,7 +10536,7 @@ const el: LocaleDictionary = {
   "plugins.failure.downloadRejected":
     "Το πρόγραμμα λήψης αρνήθηκε αυτή τη λήψη.",
   "plugins.failure.pathNotWritable":
-    "Το πρόσθετο δεν μπόρεσε να γράψει στον ρυθμισμένο φάκελο. Ελέγξτε ότι υπάρχει και είναι εγγράψιμος.",
+    "Το πρόσθετο δεν μπόρεσε να γράψει στον ρυθμισμένο φάκελο.",
   "plugins.failure.unknown": "Το πρόσθετο ανέφερε πρόβλημα: {{code}}.",
   "status.testingIndexerConnection": "Δοκιμή σύνδεσης…",
   "status.indexerConnectionTestPassed": "Η δοκιμή σύνδεσης του indexer πέτυχε.",
@@ -10039,6 +10609,14 @@ const el: LocaleDictionary = {
   "profile.facetVisibilityDisabledByAdmin":
     "Ένας διαχειριστής απενεργοποίησε αυτόν τον τύπο πολυμέσων για όλους.",
   "profile.facetVisibilitySaved": "Η προτίμηση τύπων πολυμέσων αποθηκεύτηκε.",
+  "profile.discoveryShowAdult":
+    "Εμφάνιση τίτλων για ενηλίκους στην ανακάλυψη και την αναζήτηση",
+  "profile.discoveryShowAdultDescription":
+    "Οι τίτλοι για ενηλίκους δεν εμφανίζονται στην ανακάλυψη, στις προτάσεις και στην αναζήτηση τίτλων μέχρι να ενεργοποιήσετε αυτή την επιλογή. Οι τίτλοι που έχετε ήδη δεν επηρεάζονται.",
+  "profile.discoveryShowAdultNotAllowed":
+    "Κανένας διαχειριστής δεν έχει επιτρέψει περιεχόμενο για ενηλίκους σε αυτή την εγκατάσταση.",
+  "profile.discoveryShowAdultSaved":
+    "Η προτίμηση για τους τίτλους για ενηλίκους αποθηκεύτηκε.",
   "profile.appearanceDescription":
     "Προσαρμόστε την εμφάνιση του Scryer για τον λογαριασμό σας.",
   "profile.highlightColor": "Χρώμα έμφασης",
@@ -10169,6 +10747,9 @@ const el: LocaleDictionary = {
   "nav.requests": "Αιτήματα",
   "requests.empty": "Δεν υπάρχουν εκκρεμή αιτήματα για αυτό το φίλτρο.",
   "requests.emptyMine": "Δεν υπάρχουν αιτήματα για αυτό το φίλτρο.",
+  "requests.requesterPreflightDeny": "Αυτό το αίτημα θα απορριπτόταν.",
+  "requests.requesterEmpty":
+    "Δεν έχετε ζητήσει τίποτα ακόμη. Βρείτε κάτι που θέλετε να δείτε και ζητήστε το.",
   "requests.mode.admin": "Ουρά",
   "requests.mode.mine": "Δικά μου",
   "requests.approve": "Έγκριση",
@@ -10184,6 +10765,9 @@ const el: LocaleDictionary = {
   "requests.modifyTitle": "Τροποποίηση αιτήματος",
   "requests.saveChanges": "Αποθήκευση αλλαγών",
   "requests.cancelRequest": "Ακύρωση αιτήματος",
+  "requests.cancelRequestConfirm":
+    "Το αίτημά σας θα αποσυρθεί: {{name}}. Μπορείτε να το ζητήσετε ξανά αργότερα.",
+  "requests.keepRequest": "Διατήρηση αιτήματος",
   "requests.requesters": "Αιτούντες",
   "requests.requestedQualityProfile": "Ζητούμενο προφίλ ποιότητας",
   "requests.requestedAudioLanguages": "Ζητούμενες γλώσσες ήχου",
@@ -10267,6 +10851,26 @@ const el: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Η αναβάθμιση απορρίφθηκε",
   "wanted.decision.pendingDelay": "Σε καθυστέρηση",
   "wanted.decision.alreadyActive": "Ήδη ενεργή",
+  "wanted.decision.parseAmbiguous": "Ασαφές όνομα κυκλοφορίας",
+  "wanted.decision.parseUnparseable": "Το όνομα κυκλοφορίας δεν αναγνωρίστηκε",
+  "wanted.decision.numberingPackUnresolved": "Ασαφή επεισόδια πακέτου",
+  "wanted.decision.episodeNotMonitored": "Το επεισόδιο δεν παρακολουθείται",
+  "wanted.decision.acquisitionPaused": "Απόκτηση σε παύση",
+  "wanted.decision.acquisitionStateUnavailable":
+    "Δεν ήταν δυνατός ο έλεγχος της κατάστασης απόκτησης",
+  "wanted.decision.negativeScore": "Αρνητική βαθμολογία",
+  "wanted.decision.cutoffReached": "Επιτεύχθηκε το όριο αναβάθμισης",
+  "wanted.decision.properForOldFile":
+    "Το υπάρχον αρχείο είναι πολύ παλιό για PROPER",
+  "wanted.decision.queuedBetterOrEqual":
+    "Γίνεται λήψη ισάξιας ή καλύτερης κυκλοφορίας",
+  "wanted.decision.protocolDisabled":
+    "Πρωτόκολλο απενεργοποιημένο από το προφίλ καθυστέρησης",
+  "wanted.decision.downloadSourceGone": "Δεν υπάρχει πλέον στον indexer",
+  "wanted.decision.repackGroupMismatch": "REPACK από άλλη ομάδα",
+  "wanted.decision.movieAvailabilityBlocked": "Αναμονή διαθεσιμότητας ταινίας",
+  "wanted.decision.subtitlesOnly": "Μόνο υπότιτλοι, χωρίς βίντεο",
+  "wanted.decision.animeNumberingAmbiguous": "Ασαφής αρίθμηση επεισοδίων",
   "wanted.decision.queuedItemBlocksUpgrade": "Αναμονή για την τρέχουσα λήψη",
   "wanted.decision.acceptInitial": "Αποδοχή αρχικής",
   "wanted.decision.acceptUpgrade": "Αποδοχή αναβάθμισης",
@@ -10325,7 +10929,6 @@ const el: LocaleDictionary = {
   "waiting.title": "Αναμονή διαθεσιμότητας",
   "waiting.noItems":
     "Καμία παρακολουθούμενη ταινία δεν περιμένει να γίνει διαθέσιμη.",
-  "cutoff.title": "Αναβαθμίσεις",
   "cutoff.searchAll": "Αναζήτηση όλων",
   "cutoff.searchProgress": "Αναζήτηση {{current}} από {{total}}…",
   "cutoff.colTitleEpisode": "Τίτλος / Επεισόδιο",
@@ -10438,6 +11041,12 @@ const el: LocaleDictionary = {
   "pending.colDelayUntil": "Διαθέσιμη από",
   "pending.colReason": "Αιτία",
   "pending.colRole": "Ρόλος",
+  "pending.reason.pendingDelay": "Σε αναμονή λόγω προφίλ καθυστέρησης",
+  "pending.reason.minimumAge": "Κάτω από την ελάχιστη ηλικία για Usenet",
+  "pending.reason.releaseAgeUnknown": "Άγνωστη ηλικία κυκλοφορίας",
+  "pending.reason.downloadClientUnavailable":
+    "Δεν υπάρχει διαθέσιμο πρόγραμμα λήψης",
+  "pending.reason.ambiguousIdentity": "Ασαφής αντιστοίχιση, χρειάζεται έλεγχο",
   "pending.role.primary": "Κύρια",
   "pending.role.fallback": "Εναλλακτική",
   "pending.status.needsReview": "Χρειάζεται έλεγχο",
@@ -10463,6 +11072,22 @@ const el: LocaleDictionary = {
   "setup.appearanceTitle": "Επιλέξτε την εμφάνισή σας",
   "setup.appearanceDescription":
     "Επιλέξτε στυλ και χρώματα για τον λογαριασμό σας. Μπορείτε να τα αλλάξετε οποιαδήποτε στιγμή από το προφίλ σας.",
+  "setup.stepVisibility": "Τι βλέπετε",
+  "setup.visibilityTitle": "Επιλέξτε τι βλέπετε",
+  "setup.visibilityNote":
+    "Ό,τι απενεργοποιήσετε εδώ μπορεί να ενεργοποιηθεί αργότερα στις Ρυθμίσεις.",
+  "setup.visibilitySubtitles":
+    "Βρίσκει και κατεβάζει υπότιτλους στις γλώσσες που επιλέγετε.",
+  "setup.visibilityOverlays":
+    "Προσθέτει σήματα, όπως ανάλυση και ήχο, στις αφίσες του διακομιστή πολυμέσων σας.",
+  "setup.visibilityTranscoding":
+    "Μετατρέπει αρχεία σε μορφές και μεγέθη που αναπαράγουν οι συσκευές σας.",
+  "setup.visibilityPostProcessing":
+    "Εκτελεί τα δικά σας σενάρια μετά την εισαγωγή μιας λήψης.",
+  "setup.visibilityLists":
+    "Ακολουθεί δημόσιες λίστες και κατατάξεις και προσθέτει αυτόματα τους τίτλους τους.",
+  "setup.visibilityProxies":
+    "Στέλνει την κίνηση των indexer και των λήψεων μέσω proxy που ορίζετε.",
   "setup.stepPrivacy": "Απόρρητο",
   "setup.privacyTitle": "Το απόρρητό σας",
   "setup.privacyDescription":
@@ -10471,7 +11096,7 @@ const el: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Στέλνει μόνο αναγνωριστικά μεταδεδομένων (TMDB, TVDB, AniDB και παρόμοια) για τους τίτλους των βιβλιοθηκών σας στην πύλη μεταδεδομένων του Scryer, ώστε η Ανακάλυψη να προτείνει τίτλους παρόμοιους με αυτούς που έχετε.",
   "setup.privacyDiscoveryIsNot":
-    "Τα δεδομένα επεξεργάζονται ανώνυμα και δεν διατηρούνται. Η πύλη τα κρατά μόνο όσο δημιουργεί τις προτάσεις σας και μετά τα διαγράφει. Δεν περιέχουν ποτέ στοιχεία προσωπικής ταυτοποίησης.",
+    "Τα δεδομένα παρακολούθησης ΔΕΝ αποστέλλονται στην πύλη: ό,τι παρακολουθείτε εσείς και οι χρήστες σας παραμένει στον διακομιστή σας. Τα δεδομένα της βιβλιοθήκης επεξεργάζονται ανώνυμα και δεν διατηρούνται. Η πύλη τα κρατά μόνο όσο δημιουργεί τις προτάσεις σας και μετά τα διαγράφει. Δεν περιέχουν ποτέ στοιχεία προσωπικής ταυτοποίησης.",
   "setup.privacySrrdbIs":
     "Όταν μια λήψη από το SABnzbd ή το NZBGet έχει συσκοτισμένα ονόματα αρχείων, το Scryer στέλνει το άθροισμα ελέγχου και το μέγεθος κάθε αρχείου βίντεο στο srrdb.com για να βρει το πραγματικό του όνομα.",
   "setup.privacySrrdbIsNot":
@@ -10480,7 +11105,6 @@ const el: LocaleDictionary = {
     "Όταν μια αυτόματη εισαγωγή είναι φάκελος δίσκου Blu-ray, το Scryer στέλνει στο TheDiscDB ένα αποτύπωμα φτιαγμένο από τα μεγέθη των αρχείων βίντεο του δίσκου, για να βρει ποιος τίτλος του δίσκου είναι η ταινία.",
   "setup.privacyDiscdbIsNot":
     "Δεν στέλνει ονόματα αρχείων, διαδρομές ή οτιδήποτε άλλο για τη βιβλιοθήκη σας ή τον δίσκο.",
-  "setup.stepPersona": "Προφίλ βαθμολόγησης",
   "setup.stepMediaPaths": "Διαδρομές πολυμέσων",
   "setup.stepPlugins": "Πρόσθετα",
   "setup.stepDownloadClient": "Πρόγραμμα λήψης",
@@ -10581,7 +11205,7 @@ const el: LocaleDictionary = {
   "setup.otherPluginsHeading": "Περισσότερα πρόσθετα",
   "setup.mediaPathsTitle": "Πού αποθηκεύονται τα πολυμέσα σας;",
   "setup.mediaPathsDescription":
-    "Ορίστε τους ριζικούς φακέλους όπου το Scryer θα οργανώνει τις ταινίες και τις σειρές σας.",
+    "Ορίστε τους ριζικούς φακέλους όπου το Scryer θα οργανώνει τα πολυμέσα σας.",
   "setup.moviesPath": "Διαδρομή ταινιών",
   "setup.seriesPath": "Διαδρομή σειρών",
   "setup.animePath": "Διαδρομή anime",
@@ -10590,7 +11214,7 @@ const el: LocaleDictionary = {
   "setup.addMediaFolder": "Προσθήκη φακέλου",
   "setup.removeMediaFolder": "Αφαίρεση φακέλου",
   "setup.mediaPathsNoneChosen":
-    "Δεν επιλέχθηκαν φάκελοι, οπότε αυτή η βιβλιοθήκη κρατά τους φακέλους που έχει.",
+    "Δεν επιλέχθηκε φάκελος, οπότε αυτή η βιβλιοθήκη μένει όπως είναι.",
   "setup.mediaPathNotReachable": "Δεν είναι ακόμα προσβάσιμη",
   "setup.mediaPathsNotReachableWarning":
     "Ορισμένες διαδρομές πολυμέσων δεν είναι ακόμα προσβάσιμες. Αποθηκεύτηκαν και μπορούν να αλλάξουν αργότερα στις Ρυθμίσεις.",
@@ -10614,6 +11238,7 @@ const el: LocaleDictionary = {
   "setup.summaryMediaPaths": "Διαδρομές πολυμέσων",
   "setup.summaryDownloadClient": "Πρόγραμμα λήψης",
   "setup.summaryIndexer": "Indexer",
+  "setup.summarySkipped": "Παραλείφθηκε",
   "setup.next": "Επόμενο",
   "setup.back": "Πίσω",
   "setup.finish": "Ολοκλήρωση ρύθμισης",
@@ -10676,6 +11301,8 @@ const el: LocaleDictionary = {
   "setup.instanceName": "Όνομα εγκατάστασης",
   "setup.unnamedInstance": "Εγκατάσταση χωρίς όνομα",
   "setup.removeInstance": "Αφαίρεση εγκατάστασης",
+  "setup.prowlarrDiscoveryFailed": "Ο εντοπισμός indexer του Prowlarr απέτυχε.",
+  "setup.importInstanceUrl": "URL",
   "setup.testing": "Δοκιμή…",
   "setup.couldntConnect": "Δεν ήταν δυνατή η σύνδεση",
   "setup.enterUrlAndKey":
@@ -10872,6 +11499,38 @@ const el: LocaleDictionary = {
   "history.rematched": "Νέα αντιστοίχιση",
   "history.seedingStarted": "Seeding",
   "history.seedingCompleted": "Το seeding ολοκληρώθηκε",
+  "history.seedingOutcome.removed": "Αφαιρέθηκε από το πρόγραμμα λήψης",
+  "history.seedingOutcome.paused": "Σε παύση στο πρόγραμμα λήψης",
+  "history.seedingOutcome.kept": "Διατηρήθηκε στο πρόγραμμα λήψης",
+  "history.seedingOutcome.vanished": "Δεν υπήρχε πλέον στο πρόγραμμα λήψης",
+  "history.seedingOutcome.handedOff":
+    "Παρέμεινε στο πρόγραμμα λήψης και δεν παρακολουθείται πια",
+  "history.seedingReason.notTorrent": "Δεν είναι torrent",
+  "history.seedingReason.notInClient":
+    "Το πρόγραμμα λήψης δεν έχει πλέον το torrent",
+  "history.seedingReason.blackhole": "Η αφαίρεση θα διέγραφε τα αρχεία του",
+  "history.seedingReason.privateWithoutGoal":
+    "Ιδιωτικό torrent χωρίς στόχο seeding",
+  "history.seedingReason.goalUnmet":
+    "Ο στόχος seeding δεν έχει επιτευχθεί ακόμη",
+  "history.seedingReason.clientLimitMet":
+    "Το πρόγραμμα λήψης αναφέρει ότι το όριο seeding επιτεύχθηκε",
+  "history.seedingReason.clientLimitUnmet":
+    "Το πρόγραμμα λήψης αναφέρει ότι το όριο seeding δεν επιτεύχθηκε",
+  "history.seedingReason.noVerdict":
+    "Δεν υπάρχει στόχος seeding και το πρόγραμμα λήψης δεν αναφέρει αν ολοκληρώθηκε",
+  "history.seedingReason.handedOff": "Παραδόθηκε μετά την εισαγωγή",
+  "history.seedingReason.unfinishedPrivate": "Ημιτελές ιδιωτικό torrent",
+  "history.seedingReason.unfinishedNoGoal":
+    "Ημιτελές torrent χωρίς κάτι για seeding",
+  "history.seedingReason.stateUnavailable":
+    "Δεν ήταν δυνατή η ανάγνωση της κατάστασης seeding",
+  "history.seedingReason.protocolUnavailable":
+    "Δεν ήταν δυνατή η ανάγνωση του πρωτοκόλλου του προγράμματος λήψης",
+  "history.seedingReason.goalsUnavailable":
+    "Δεν ήταν δυνατή η ανάγνωση των αποθηκευμένων στόχων seeding",
+  "history.seedingReason.removalOff":
+    "Η αφαίρεση ολοκληρωμένων λήψεων είναι απενεργοποιημένη",
   "history.subtitleDownloaded": "Λήψη υποτίτλου",
   "history.subtitleFailed": "Αποτυχία υποτίτλου",
   "history.subtitleDeleted": "Ο υπότιτλος διαγράφηκε",
@@ -10891,6 +11550,7 @@ const el: LocaleDictionary = {
   "history.placement": "Τοποθέτηση",
   "history.placementHardLink": "Με hard link",
   "history.placementCopy": "Αντιγράφηκε",
+  "history.placementServerCopy": "Αντιγράφηκε από τον διακομιστή",
   "history.placementSymlink": "Με symlink",
   "history.placementRenamed": "Μετακινήθηκε στη θέση του",
   "history.placementAlreadyPresent": "Ήδη στη βιβλιοθήκη",
@@ -12543,7 +13203,7 @@ const el: LocaleDictionary = {
     "Η υποβολή αυτού του δείγματος αναφοράς θα την απέρριπτε.",
   "settings.requestPreviewReportMarkBad":
     "Η υποβολή αυτού του δείγματος αναφοράς θα επισήμαινε το αρχείο ως προβληματικό. Μια διαγραφή και αναζήτηση που ζητήθηκε θα περίμενε ακόμα έναν διαχειριστή.",
-  "requests.preflightReason": "Αιτία: {{reason}}.",
+  "requests.preflightReason": "Αιτία: {{reason}}",
   "requests.preflightMetadataPartial":
     "Το Scryer δεν μπόρεσε να διαβάσει όλα τα στοιχεία αυτού του τίτλου, οπότε θα αποφασίσει ένα πρόσωπο.",
   "requests.leaseForever": "Διατηρείται για πάντα",
@@ -12564,6 +13224,16 @@ const el: LocaleDictionary = {
   "requests.decisionOutcomeManualReview": "Στάλθηκε για έλεγχο",
   "requests.decisionOutcomeDeny": "Απορρίφθηκε από κανόνα",
   "requests.denyReason": "Απορρίφθηκε επειδή: {{reasons}}",
+  "requests.heldReason.titleDetails":
+    "τα στοιχεία του τίτλου δεν είναι διαθέσιμα",
+  "requests.heldReason.notCollected":
+    "δεν έχει συλλεχθεί ακόμη για αυτόν τον τίτλο",
+  "requests.heldReason.libraryRecords":
+    "οι εγγραφές της βιβλιοθήκης δεν είναι διαθέσιμες",
+  "requests.heldReason.watchlist":
+    "η λίστα παρακολούθησης δεν είναι ενημερωμένη",
+  "requests.heldReason.lists": "οι λίστες δεν είναι διαθέσιμες",
+  "requests.heldReason.storage": "ο ελεύθερος χώρος είναι άγνωστος",
   "requests.policyTagsLabel": "Ετικέτες που θα εφαρμόζονταν",
   "requests.voteApprove": "έγκριση",
   "requests.voteDeny": "απόρριψη",
@@ -13344,6 +14014,8 @@ const el: LocaleDictionary = {
     "Αυτή η διαδρομή έχει ήδη ρυθμιστεί ως ριζικός φάκελος άλλης βιβλιοθήκης.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Αυτή η διαδρομή επικαλύπτεται με τον προσαρμοσμένο κάδο ανακύκλωσης: δεν πρέπει ούτε να τον περιέχει ούτε να βρίσκεται μέσα σε αυτόν.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Ένας τίτλος σε έναν από αυτούς τους ριζικούς φακέλους έχει τύπο πολυμέσων που αυτή η έκδοση του Scryer δεν μπορεί να διαβάσει, οπότε ο ριζικός φάκελος δεν μπορεί να αλλάξει.",
   "rootChange.refusal.root_change_mode_not_supported":
     "Μια αλλαγή ριζικού φακέλου μετακινεί πάντα τα αρχεία· το «τα αρχεία είναι ήδη εκεί» δεν προσφέρεται εδώ.",
   "rootChange.refusal.root_consolidation_path_not_absolute":
@@ -13725,7 +14397,9 @@ const el: LocaleDictionary = {
   "lists.followed.heading": "Παρακολουθούμενες λίστες",
   "lists.followed.empty": "Δεν παρακολουθείται ακόμα καμία δημόσια λίστα.",
   "lists.followed.emptyManager":
-    "Δεν υπάρχουν ακόμα δημόσιες λίστες. Επικολλήστε ένα URL λίστας παραπάνω ή επιλέξτε μία από τον κατάλογο παρακάτω.",
+    "Δεν υπάρχουν ακόμα δημόσιες λίστες. Επιλέξτε μία παρακάτω στην ενότητα «Περιήγηση σε λίστες» ή επιλέξτε εκεί «Προσαρμοσμένο» για να επικολλήσετε ένα URL λίστας.",
+  "lists.followed.emptyPersonal":
+    "Δεν υπάρχουν ακόμα προσωπικές λίστες. Ακολουθήστε μία από τους λογαριασμούς σας παρακάτω.",
   "lists.table.list": "Λίστα",
   "lists.table.coverage": "Κάλυψη",
   "lists.table.mode": "Λειτουργία",
@@ -14347,6 +15021,7 @@ const el: LocaleDictionary = {
   "episodeAssign.loadFailed": "Η φόρτωση των επεισοδίων απέτυχε.",
   "episodeAssign.unchanged":
     "Το αρχείο έχει ήδη ανατεθεί σε αυτό το επεισόδιο.",
+  "episodeAssign.suggested": "Προτεινόμενο",
   "episodeAssign.apply": "Ανάθεση & μετονομασία",
   "episodeAssign.originalReleaseName": "Αρχικό όνομα κυκλοφορίας",
   "episodeAssign.applying": "Ανάθεση…",
@@ -14558,6 +15233,22 @@ const el: LocaleDictionary = {
   "uiText.openWeaverSecuritySettings": "άνοιγμα ρυθμίσεων ασφαλείας του Weaver",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "συμπληρώστε το URL του Weaver παραπάνω για να δημιουργηθεί ο σύνδεσμος.",
+  "settings.weaverLinkTitle": "Σύνδεση με το Weaver",
+  "settings.weaverLinkConnect": "Σύνδεση με το Weaver",
+  "settings.weaverLinkConnectAgain": "Σύνδεση ξανά",
+  "settings.weaverLinkDisconnect": "Αποσύνδεση",
+  "settings.weaverLinkLinkedAt": "Συνδέθηκε {{date}}",
+  "settings.weaverLinkScopeRead": "Μόνο ανάγνωση",
+  "settings.weaverLinkScopeControl": "Διαχείριση λήψεων",
+  "settings.weaverLinkScopeAdmin": "Πλήρης πρόσβαση",
+  "settings.weaverLinkSaveFirst":
+    "Αποθηκεύστε το πρόγραμμα λήψης πριν από τη σύνδεση.",
+  "settings.weaverLinkConnected": "Συνδέθηκε με το Weaver.",
+  "settings.weaverLinkDisconnected": "Αποσυνδέθηκε από το Weaver.",
+  "settings.downloadClientWeaverBrowserUrl":
+    "Διεύθυνση του Weaver στο πρόγραμμα περιήγησής σας",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Ορίστε την όταν το πρόγραμμα περιήγησής σας ανοίγει το Weaver σε διαφορετική διεύθυνση από το Scryer. Αφήστε το κενό για να χρησιμοποιηθεί η παραπάνω διεύθυνση.",
   "uiText.discoveringProwlarrIndexers": "Εντοπισμός indexer του Prowlarr…",
   "uiText.sponsor": "Χορηγία",
   "uiText.social": "Κοινωνικά δίκτυα",
@@ -14721,6 +15412,8 @@ const el: LocaleDictionary = {
   "uiText.line": "Γραμμή",
   "uiText.streamLive": "Ζωντανά",
   "uiText.streamDisconnected": "Αποσυνδέθηκε",
+  "uiText.liveTailNotice":
+    "Η ζωντανή λειτουργία εμφανίζει τις τελευταίες {{shown}} γραμμές από {{buffered}} καταχωρίσεις στην προσωρινή μνήμη. Κάντε παύση ή φιλτράρετε για να δείτε παλαιότερο ιστορικό.",
   "uiText.shown": "εμφανίζονται ·",
   "uiText.matching": "ταιριάζουν",
   "uiText.noLogsAvailableYet":
@@ -14828,11 +15521,13 @@ const el: LocaleDictionary = {
   "calendar.type.anime": "Anime",
   "calendar.type.movie": "Ταινία",
   "calendar.type.series": "Σειρά",
+  "calendar.notReleased": "Δεν έχει κυκλοφορήσει",
   "calendar.seasonEpisode": "Σεζόν {{season}}, Επεισόδιο {{episode}}",
   "calendar.episode": "Επεισόδιο {{episode}}",
   "calendar.library": "Βιβλιοθήκη: {{library}}",
   "calendar.typeLabel": "Τύπος: {{type}}",
   "calendar.notMonitored": "(Δεν παρακολουθείται)",
+  "calendar.watchOptionsFor": "Επιλογές παρακολούθησης για {{title}}",
   "calendar.dateAtTime": "{{date}} στις {{time}}",
   "oauth.ui.OAuth_application_updated": "Η εφαρμογή OAuth ενημερώθηκε.",
   "oauth.ui.OAuth_application_created": "Η εφαρμογή OAuth δημιουργήθηκε.",
@@ -15061,27 +15756,20 @@ const el: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Εκτέλεση σεναρίου που όρισε ο χρήστης με το δικό του πρόγραμμα.",
   "jobs.builtinText.Manual_only": "Μόνο χειροκίνητα",
-  "jobs.builtinText.Every_2_hours": "Κάθε 2 ώρες",
-  "jobs.builtinText.Every_6_hours": "Κάθε 6 ώρες",
-  "jobs.builtinText.Every_8_hours": "Κάθε 8 ώρες",
-  "jobs.builtinText.Every_12_hours": "Κάθε 12 ώρες",
-  "jobs.builtinText.Every_24_hours": "Κάθε 24 ώρες",
-  "jobs.builtinText.Every_15_minutes": "Κάθε 15 λεπτά",
-  "jobs.builtinText.Every_hour": "Κάθε ώρα",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Καθημερινά στη ρυθμισμένη τοπική ώρα",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Δυναμική αξιολόγηση ανακάλυψης με ημερήσια εφεδρική εκτέλεση",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "Κάθε 30 λεπτά, 02:00–06:00 τοπική ώρα κεντρικού υπολογιστή",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, {{start}}–{{end}} τοπική ώρα κεντρικού υπολογιστή",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Επαναξιολογείται κατά τον συγχρονισμό RSS",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Ρυθμός από τον χρονοπρογραμματιστή ανά indexer (στόχος 15 λεπτά)",
+  "jobs.scheduleText.indexerPaced":
+    "Ρυθμός από τον χρονοπρογραμματιστή ανά indexer (στόχος {{minutes}} λεπτά)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Βάσει του διαστήματος των ρυθμίσεων υποτίτλων",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "Βάσει των ρυθμίσεων συγχρονισμού επικαλύψεων, 03:00–09:00 τοπική ώρα κεντρικού υπολογιστή",
+  "jobs.scheduleText.overlaySettings":
+    "Βάσει των ρυθμίσεων συγχρονισμού επικαλύψεων, {{start}}–{{end}} τοπική ώρα κεντρικού υπολογιστή",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Κωδικοποίηση εκκρεμών εικόνων. Η Εκτέλεση τώρα παρακάμπτει το νυχτερινό παράθυρο. Αναμονή για εκκρεμείς εικόνες.",
   "providerConfig.Known_provider": "Γνωστός πάροχος",
@@ -15150,6 +15838,7 @@ const el: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Διαχείριση υποτίτλων",
   "permissions.selectAll": "Επιλογή όλων",
   "permissions.unselectAll": "Αποεπιλογή όλων",
+  "permissions.includedBy": "Περιλαμβάνεται στο: {{permission}}",
   "permissions.facet.MOVIE": "Ταινία",
   "permissions.facet.SERIES": "Σειρά",
   "permissions.facet.ANIME": "Anime",
@@ -15173,6 +15862,10 @@ const el: LocaleDictionary = {
     "Κωδικοποίηση εκκρεμών εικόνων. Η Εκτέλεση τώρα παρακάμπτει το νυχτερινό παράθυρο. Αναμονή για το νυχτερινό παράθυρο.",
   "jobs.artworkWait.scan":
     "Κωδικοποίηση εκκρεμών εικόνων. Η Εκτέλεση τώρα παρακάμπτει το νυχτερινό παράθυρο. Αναμονή για τις σαρώσεις βιβλιοθήκης.",
+  "jobs.artworkWait.retry":
+    "Κωδικοποίηση εκκρεμών εικόνων. Η Εκτέλεση τώρα παρακάμπτει το νυχτερινό παράθυρο. Αναμονή ενός λεπτού για νέα προσπάθεια μετά από σφάλμα εργασίας.",
+  "jobs.artworkWait.repeatedErrors":
+    "Κωδικοποίηση εκκρεμών εικόνων. Η Εκτέλεση τώρα παρακάμπτει το νυχτερινό παράθυρο. Αναμονή για το επόμενο παράθυρο ή νέες εικόνες μετά από επαναλαμβανόμενα σφάλματα εργασίας.",
   "auth.mfaVerify": "Επαλήθευση",
   "auth.mfaVerifying": "Επαλήθευση",
   "oauth.authorizeClient": "Εξουσιοδότηση {{name}}",
@@ -15327,15 +16020,21 @@ const el: LocaleDictionary = {
   "tours.onboarding.welcome.title": "Καλώς ορίσατε στο Scryer",
   "tours.onboarding.welcome.body":
     "Το Scryer βρίσκει, κατεβάζει και οργανώνει τις ταινίες, τις σειρές και τα anime σας. Ακολουθεί μια σύντομη περιήγηση· μπορείτε να την παραλείψετε οποιαδήποτε στιγμή.",
+  "tours.onboarding.welcome.requesterBody":
+    "Βρείτε κάτι να δείτε και ζητήστε το. Ακολουθεί μια σύντομη ξενάγηση· μπορείτε να την παραλείψετε ανά πάσα στιγμή.",
   "tours.onboarding.search.title": "Αναζήτηση παντού",
   "tours.onboarding.search.body":
     "Βρείτε έναν τίτλο, μια ρύθμιση ή μια ενέργεια από οπουδήποτε. Πατήστε ⌘K ή Ctrl+K για να ανοίξετε την αναζήτηση από το πληκτρολόγιο.",
+  "tours.onboarding.search.requesterBody":
+    "Βρείτε έναν τίτλο από οπουδήποτε και ζητήστε τον. Πατήστε ⌘K ή Ctrl+K για να ανοίξετε την αναζήτηση από το πληκτρολόγιο.",
   "tours.onboarding.libraries.title": "Οι βιβλιοθήκες σας",
   "tours.onboarding.libraries.body":
     "Οι ταινίες, οι σειρές και τα anime έχουν η καθεμία τη δική της βιβλιοθήκη: τι έχετε, τι λείπει και τι έρχεται.",
   "tours.onboarding.discover.title": "Ανακάλυψη και αιτήματα",
   "tours.onboarding.discover.body":
     "Περιηγηθείτε σε προτάσεις βασισμένες στις βιβλιοθήκες σας, ζητήστε έναν τίτλο και παρακολουθήστε κάθε αίτημα στα Αιτήματα.",
+  "tours.onboarding.discover.requesterBody":
+    "Περιηγηθείτε στις προτάσεις, ζητήστε έναν τίτλο και παρακολουθήστε κάθε αίτημα στην ενότητα «Τα αιτήματά μου».",
   "tours.onboarding.lists.title": "Λίστες",
   "tours.onboarding.lists.body":
     "Παρακολουθήστε λίστες από παρόχους όπως το Trakt ή τη λίστα παρακολούθησης του Plex. Το Scryer τις κρατά συγχρονισμένες και προσθέτει ή ζητά τους τίτλους τους για εσάς.",
@@ -15603,6 +16302,8 @@ const el: LocaleDictionary = {
   "savedFilters.restoreFailed": "Δεν ήταν δυνατή η αποθήκευση της ρύθμισης.",
   "savedFilters.conditionCount": "Συνθήκες: {{count}}",
   "savedFilters.noConditions": "Χωρίς συνθήκες",
+  "savedFilters.needsCondition":
+    "Ορίστε πρώτα τουλάχιστον ένα φίλτρο και μετά αποθηκεύστε το.",
   "savedFilters.keepsView": "Διατηρεί προβολή και ταξινόμηση",
   "savedFilters.rename": "Μετονομασία",
   "savedFilters.renameAria": "Όνομα αποθηκευμένου φίλτρου",
@@ -15693,7 +16394,7 @@ const el: LocaleDictionary = {
   "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
     "Οι μόνοι μεγάλοι τίτλοι αυτού του δίσκου σταματούν σε στατική εικόνα ή περιμένουν ενέργεια.",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
-    "Αυτός ο δίσκος δεν είναι Blu-ray. Μόνο δίσκοι Blu-ray μπορούν να γίνουν αρχείο ταινίας.",
+    "Αυτός ο δίσκος δεν είναι Blu-ray ούτε DVD. Μόνο δίσκοι Blu-ray και DVD μπορούν να γίνουν αρχείο ταινίας.",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "Ο δίσκος μετατρέπεται σε αρχείο ταινίας. Η εισαγωγή συνεχίζεται όταν τελειώσει.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
@@ -15708,6 +16409,14 @@ const el: LocaleDictionary = {
     "Η ταινία αυτού του δίσκου έχει Dolby Vision, αλλά το Scryer δεν μπορεί να καταλάβει ποια ροή το μεταφέρει, οπότε ο δίσκος δεν αντιγράφηκε. Ελέγξτε τον στη Χειροκίνητη εισαγωγή.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "Η ταινία αυτού του δίσκου έχει Dolby Vision, και το προφίλ διακωδικοποίησης του τίτλου θα το έχανε: μετατρέπει μόνο τον ήχο ή κωδικοποιεί το βίντεο με ρυθμίσεις που δεν μπορούν να μεταφέρουν Dolby Vision. Επιλέξτε προφίλ διακωδικοποίησης που κωδικοποιεί AV1 10 bit με SVT-AV1 ή libaom ή HEVC 10 bit με x265, ή ένα που μόνο αντιγράφει, ή ελέγξτε τον στη χειροκίνητη εισαγωγή.",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "Ο αριθμός του αρχείου δείχνει ένα επεισόδιο, αλλά το όνομά του περιέχει τον τίτλο άλλου επεισοδίου αυτής της σειράς. Αντιστοιχίστε το σωστό επεισόδιο στη χειροκίνητη εισαγωγή.",
+  "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
+    "Ο φάκελος προορισμού άλλαξε ενώ τοποθετούνταν το αρχείο, οπότε το αρχείο δεν προστέθηκε στη βιβλιοθήκη. Η εισαγωγή θα επαναληφθεί.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IS_LIBRARY_FILE":
+    "Το πρόγραμμα λήψης ανέφερε ένα αρχείο που ανήκει ήδη σε άλλον τίτλο της βιβλιοθήκης. Δεν εισήχθη τίποτα και το αρχείο έμεινε στη θέση του.",
+  "error.reason.IMPORT_REPORTED_SOURCE_IN_RECYCLE_FOLDER":
+    "Το πρόγραμμα λήψης ανέφερε ένα αρχείο μέσα σε φάκελο ανακύκλωσης. Δεν εισήχθη τίποτα και το αρχείο έμεινε στη θέση του.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Αυτός ο τίτλος δεν έχει αυτό το προφίλ ποιότητας ή είναι απενεργοποιημένο για αυτόν τον τίτλο.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
@@ -15845,6 +16554,8 @@ const el: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Δεν ήταν δυνατή η αποθήκευση της επιλογής προφίλ ποιότητας.",
   "qualityProfiles.title.useLibrary": "Χρήση ρύθμισης βιβλιοθήκης",
+  "rename.blocked.episodeTypeUnknown":
+    "Αυτό το αρχείο περιέχει επεισόδιο τύπου που αυτή η έκδοση του Scryer δεν γνωρίζει, οπότε διατηρεί το τρέχον όνομά του.",
   "rename.blocked.qualityProfileNamesUnavailable":
     "Δεν ήταν δυνατή η ανάγνωση των ονομάτων των προφίλ ποιότητας αυτού του τίτλου, οπότε τα αρχεία του διατηρούν τα τρέχοντα ονόματά τους.",
   "settings.renameFunctionQualityProfileTitle": "Προφίλ ποιότητας",
@@ -15872,6 +16583,11 @@ const el: LocaleDictionary = {
   "transcoding.localWorker.heading": "Εργάτης αυτού του υπολογιστή",
   "transcoding.localWorker.notStarted": "Δεν έχει ξεκινήσει ακόμη",
   "transcoding.localWorker.restartingAt": "Θα ξεκινήσει ξανά στις {{time}}.",
+  "transcoding.localWorker.restart": "Επανεκκίνηση εργάτη",
+  "transcoding.localWorker.restartStarted": "Ο εργάτης επανεκκινείται.",
+  "transcoding.localWorker.restartConfirmTitle": "Επανεκκίνηση του εργάτη;",
+  "transcoding.localWorker.restartConfirm":
+    "Εκτελεί μια εργασία. Η εργασία επιστρέφει στην ουρά και ξεκινά πάλι από την αρχή.",
   "transcoding.localWorker.exit.ended": "Σταμάτησε.",
   "transcoding.localWorker.exit.usage":
     "Σταμάτησε: απέρριψε τα ορίσματα με τα οποία τον ξεκίνησε το Scryer.",
@@ -15881,15 +16597,39 @@ const el: LocaleDictionary = {
     "Σταμάτησε: ο φάκελος εργασίας του δεν μπορούσε να χρησιμοποιηθεί.",
   "transcoding.localWorker.exit.scratchLocked":
     "Σταμάτησε: άλλη διεργασία εργάτη χρησιμοποιεί τον φάκελο εργασίας του.",
+  "transcoding.localWorker.exit.notEnrolled":
+    "Σταμάτησε: δεν είναι εγγεγραμμένος στο Scryer.",
+  "transcoding.localWorker.exit.refused": "Σταμάτησε: το Scryer τον απέρριψε.",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "Σταμάτησε: απάντησε διαφορετικό Scryer από εκείνο στο οποίο είχε εγγραφεί.",
   "transcoding.localWorker.exit.failed":
     "Σταμάτησε μετά από σφάλμα. Λεπτομέρειες στο αρχείο καταγραφής του Scryer.",
   "transcoding.localWorker.exit.killed":
     "Τερματίστηκε απότομα. Λεπτομέρειες στο αρχείο καταγραφής του Scryer.",
+  "transcoding.localWorker.exit.linkTimeout":
+    "Το Scryer τον σταμάτησε: δεν απάντησε εγκαίρως στη σύνδεσή του.",
   "transcoding.localWorker.exit.startFailed":
     "Δεν ήταν δυνατό να ξεκινήσει. Λεπτομέρειες στο αρχείο καταγραφής του Scryer.",
-  "transcoding.managedFfmpeg.title": "Το ffmpeg του Scryer",
-  "transcoding.managedFfmpeg.help":
-    "Το Scryer μπορεί να κατεβάσει τη δική του έκδοση ffmpeg για να εκτελεί διακωδικοποιήσεις σε αυτό το μηχάνημα. Εγκαθίστανται μόνο υπογεγραμμένες εκδόσεις ffmpeg του Scryer, και η καθεμία επαληθεύεται πριν χρησιμοποιηθεί.",
+  "transcoding.local.enabledHelp":
+    "Εκτελεί εργασίες διακωδικοποίησης σε αυτό το μηχάνημα. Η ενεργοποίηση εγκαθιστά τον worker μετακωδικοποίησης και το ffmpeg του Scryer, και κάθε έκδοση επαληθεύεται πριν χρησιμοποιηθεί. Η απενεργοποίηση τα αφαιρεί.",
+  "transcoding.local.enableTitle": "Διακωδικοποίηση σε αυτό το μηχάνημα;",
+  "transcoding.local.enableDescription":
+    "Το Scryer πρέπει να εγκαταστήσει πρόσθετο λογισμικό για να διακωδικοποιεί σε αυτό το μηχάνημα: τον worker μετακωδικοποίησης και το ffmpeg του.",
+  "transcoding.local.enableConfirm": "Εγκατάσταση και ενεργοποίηση",
+  "transcoding.local.disableTitle":
+    "Διακοπή της διακωδικοποίησης σε αυτό το μηχάνημα;",
+  "transcoding.local.disableDescription":
+    "Η απενεργοποίηση της διακωδικοποίησης σε αυτό το μηχάνημα θα αφαιρέσει το εγκατεστημένο λογισμικό. Μια εργασία που εκτελείται σε αυτό σταματά και επιστρέφει στην ουρά, όπου περιμένει άλλον εργάτη και ξεκινά πάλι από την αρχή.",
+  "transcoding.local.disableConfirm": "Απενεργοποίηση και αφαίρεση",
+  "transcoding.local.autoUpdateOffTitle":
+    "Απενεργοποίηση αυτόματων ενημερώσεων;",
+  "transcoding.local.autoUpdateOffDescription":
+    "Η απενεργοποίηση των ενημερώσεων δεν επιτρέπει στο Scryer να ενημερώνει αυτό το λογισμικό για να διορθώνει ευπάθειες.",
+  "transcoding.local.autoUpdateOffConfirm": "Απενεργοποίηση ενημερώσεων",
+  "transcoding.local.autoUpdateHelp":
+    "Εγκατάσταση νεότερων εκδόσεων του worker μετακωδικοποίησης και του ffmpeg όταν δημοσιεύονται. Οι εγκατεστημένες εκδόσεις παραμένουν σε χρήση μέχρι να επαληθευτούν οι νέες.",
+  "transcoding.local.removing": "Αφαίρεση του εγκατεστημένου λογισμικού…",
+  "transcoding.local.installNow": "Εγκατάσταση τώρα",
   "transcoding.managedFfmpeg.unavailable":
     "Δεν υπάρχει έκδοση του ffmpeg του Scryer για αυτή την πλατφόρμα.",
   "transcoding.managedFfmpeg.notInstalled": "Δεν είναι εγκατεστημένο.",
@@ -15897,14 +16637,12 @@ const el: LocaleDictionary = {
   "transcoding.managedFfmpeg.updateAvailable":
     "Η έκδοση {{version}} είναι διαθέσιμη.",
   "transcoding.managedFfmpeg.upToDate": "Ενημερωμένο.",
+  "transcoding.managedFfmpeg.notChecked":
+    "Δεν έχει γίνει ακόμη έλεγχος για ενημερώσεις.",
   "transcoding.managedFfmpeg.lastChecked": "Τελευταίος έλεγχος: {{time}}.",
   "transcoding.managedFfmpeg.check": "Έλεγχος για ενημερώσεις",
-  "transcoding.managedFfmpeg.install": "Εγκατάσταση ffmpeg {{version}}",
-  "transcoding.managedFfmpeg.update": "Αναβάθμιση σε {{version}}",
-  "transcoding.managedFfmpeg.installStarted":
-    "Εγκατάσταση του ffmpeg του Scryer στο παρασκήνιο.",
-  "transcoding.managedFfmpeg.updateStarted":
-    "Ενημέρωση του ffmpeg του Scryer στο παρασκήνιο.",
+  "transcoding.managedFfmpeg.outdated":
+    "Το ffmpeg {{installed}} του Scryer είναι πολύ παλιό για ανάγνωση δίσκων, εμφάνιση των μενού τους ή δημιουργία προεπισκοπήσεων. Εξακολουθεί να εκτελεί άλλες μετακωδικοποιήσεις. Αναβαθμίστε σε {{required}} για εργασίες δίσκων.",
   "transcoding.managedFfmpeg.phase.verifying":
     "Επαλήθευση της έκδοσης {{version}}…",
   "transcoding.managedFfmpeg.phase.downloading":
@@ -15913,13 +16651,7 @@ const el: LocaleDictionary = {
   "transcoding.managedFfmpeg.lastFailure":
     "Η τελευταία προσπάθεια απέτυχε ({{time}}): {{reason}}",
   "transcoding.managedFfmpeg.autoUpdate": "Αυτόματη ενημέρωση",
-  "transcoding.managedFfmpeg.autoUpdateHelp":
-    "Εγκατάσταση νεότερων εκδόσεων του ffmpeg του Scryer όταν δημοσιεύονται. Η εγκατεστημένη έκδοση παραμένει σε χρήση μέχρι να επαληθευτεί η νέα.",
   "transcoding.managedFfmpeg.enabled": "Διακωδικοποίηση σε αυτό το μηχάνημα",
-  "transcoding.managedFfmpeg.enabledHelp":
-    "Το ffmpeg του Scryer αναλαμβάνει εργασίες διακωδικοποίησης σε αυτό το μηχάνημα. Απενεργοποιημένο από προεπιλογή.",
-  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
-    "Το ffmpeg του Scryer αναλαμβάνει εργασίες διακωδικοποίησης σε αυτό το μηχάνημα μόλις εγκατασταθεί. Η εγκατάσταση δεν το ενεργοποιεί.",
   "transcoding.refusal.managedFfmpegHostTooSmall":
     "Αυτό το μηχάνημα είναι μικρός κεντρικός υπολογιστής, οπότε διακωδικοποιεί μόνο σε απομακρυσμένους εργάτες και κεντρικούς υπολογιστές SSH.",
   "transcoding.refusal.managedFfmpegNotInstalled":
@@ -15950,7 +16682,6 @@ const el: LocaleDictionary = {
     "Αυτή η έκδοση του Scryer δεν μπορεί να επαληθεύσει εκδόσεις ffmpeg, οπότε δεν εγκαθιστά καμία.",
   "transcoding.managedFfmpeg.binaryMissing":
     "Το εκτελέσιμο αυτής της έκδοσης λείπει. Επανεγκαταστήστε την για να χρησιμοποιήσετε ξανά το ffmpeg του Scryer.",
-  "transcoding.managedFfmpeg.reinstall": "Επανεγκατάσταση {{version}}",
   "transcoding.refusal.managedFfmpegGlibcTooOld":
     "Αυτή η έκδοση του ffmpeg του Scryer χρειάζεται glibc {{required}} ή νεότερο, και αυτό το μηχάνημα έχει glibc {{host}}, οπότε δεν εγκαταστάθηκε τίποτα.",
   "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
@@ -15963,6 +16694,57 @@ const el: LocaleDictionary = {
     "Το ffmpeg {{version}} του Scryer λήφθηκε αλλά αναφέρει έκδοση παλαιότερη από αυτήν που χρειάζεται το Scryer, οπότε δεν χρησιμοποιήθηκε. Παραμένει σε χρήση το {{kept}}.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Δεν ήταν δυνατή η εγκατάσταση του ffmpeg του Scryer. Οι λεπτομέρειες υπάρχουν στο αρχείο καταγραφής του διακομιστή.",
+  "transcoding.refusal.managedFfmpegRemoveFailed":
+    "Δεν ήταν δυνατή η κατάργηση του ffmpeg του Scryer. Το Scryer θα προσπαθήσει ξανά σύντομα.",
+  "transcoding.managedWorker.heading": "Worker μετακωδικοποίησης",
+  "transcoding.managedWorker.binaryMissing":
+    "Ο worker αυτής της έκδοσης λείπει. Εγκαταστήστε τον ξανά για να μετακωδικοποιείτε ξανά σε αυτό το μηχάνημα.",
+  "transcoding.managedWorker.unavailable":
+    "Δεν δημιουργείται έκδοση του worker μετακωδικοποίησης για αυτή την πλατφόρμα.",
+  "transcoding.managedWorker.outdated":
+    "Ο worker {{installed}} είναι παλαιότερος από την {{required}}, την έκδοση που χρειάζεται αυτή η έκδοση του Scryer, οπότε δεν εκκινείται. Εγκαταστήστε την {{required}} για μετακωδικοποίηση σε αυτό το μηχάνημα.",
+  "transcoding.refusal.managedWorkerNotInstalled":
+    "Ο worker μετακωδικοποίησης δεν είναι εγκατεστημένος.",
+  "transcoding.refusal.localWorkerSwitchedOff":
+    "Η διακωδικοποίηση σε αυτόν τον υπολογιστή είναι απενεργοποιημένη, οπότε δεν υπάρχει εργάτης για επανεκκίνηση.",
+  "transcoding.refusal.localWorkerNoScratch":
+    "Το Scryer δεν έχει φάκελο εργασίας για διακωδικοποίηση, οπότε ο εργάτης αυτού του υπολογιστή δεν μπορεί να εκτελεστεί.",
+  "transcoding.refusal.managedWorkerInstallInProgress":
+    "Μια εγκατάσταση ή ενημέρωση του worker μετακωδικοποίησης εκτελείται ήδη.",
+  "transcoding.refusal.managedWorkerAlreadyInstalled":
+    "Ο worker μετακωδικοποίησης είναι ήδη εγκατεστημένος. Χρησιμοποιήστε ενημέρωση για να τον αλλάξετε.",
+  "transcoding.refusal.managedWorkerNoUpdate":
+    "Δεν είναι γνωστή νεότερη έκδοση του worker μετακωδικοποίησης.",
+  "transcoding.refusal.managedWorkerReleaseUnreachable":
+    "Η έκδοση του worker μετακωδικοποίησης δεν ήταν δυνατό να ληφθεί. Δοκιμάστε ξανά αργότερα.",
+  "transcoding.refusal.managedWorkerSignatureInvalid":
+    "Η υπογραφή της έκδοσης του worker μετακωδικοποίησης δεν επαληθεύτηκε, οπότε δεν εγκαταστάθηκε τίποτα.",
+  "transcoding.refusal.managedWorkerManifestInvalid":
+    "Το Scryer δεν μπορεί να διαβάσει το manifest της έκδοσης του worker μετακωδικοποίησης, οπότε δεν εγκαταστάθηκε τίποτα.",
+  "transcoding.refusal.managedWorkerArchiveMismatch":
+    "Το ληφθέν αρχείο του worker μετακωδικοποίησης δεν ταιριάζει με την έκδοσή του, οπότε δεν εγκαταστάθηκε τίποτα.",
+  "transcoding.refusal.managedWorkerArchiveUnsafe":
+    "Το αρχείο του worker μετακωδικοποίησης περιέχει μη ασφαλή καταχώριση, οπότε δεν εγκαταστάθηκε τίποτα.",
+  "transcoding.refusal.managedWorkerBinaryMismatch":
+    "Ένα πρόγραμμα στο αρχείο του worker μετακωδικοποίησης δεν ταιριάζει με την έκδοσή του, οπότε δεν εγκαταστάθηκε τίποτα.",
+  "transcoding.refusal.managedWorkerWriteFailed":
+    "Ο worker μετακωδικοποίησης δεν ήταν δυνατό να αποθηκευτεί σε αυτό το μηχάνημα.",
+  "transcoding.refusal.managedWorkerVerificationNotCompiled":
+    "Αυτή η έκδοση του Scryer δεν μπορεί να επαληθεύσει εκδόσεις του worker μετακωδικοποίησης, οπότε δεν εγκαθιστά καμία.",
+  "transcoding.refusal.managedWorkerGlibcTooOld":
+    "Αυτή η έκδοση του worker μετακωδικοποίησης χρειάζεται glibc {{required}} ή νεότερη, και αυτό το μηχάνημα έχει glibc {{host}}, οπότε δεν εγκαταστάθηκε τίποτα.",
+  "transcoding.refusal.managedWorkerInstallFailed":
+    "Ο worker μετακωδικοποίησης δεν ήταν δυνατό να εγκατασταθεί. Το αρχείο καταγραφής του διακομιστή έχει τις λεπτομέρειες.",
+  "transcoding.refusal.managedWorkerRemoveFailed":
+    "Ο worker μετακωδικοποίησης δεν ήταν δυνατό να καταργηθεί. Το Scryer θα προσπαθήσει ξανά σύντομα.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
+    "Ο worker μετακωδικοποίησης {{version}} λήφθηκε αλλά δεν εκτελέστηκε, οπότε δεν εγκαταστάθηκε.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
+    "Ο worker μετακωδικοποίησης {{version}} λήφθηκε αλλά δεν εκτελέστηκε, οπότε δεν χρησιμοποιείται. Το {{kept}} παραμένει σε χρήση.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersion":
+    "Ο worker μετακωδικοποίησης {{version}} λήφθηκε αλλά αναφέρει άλλη έκδοση, οπότε δεν εγκαταστάθηκε.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersionKept":
+    "Ο worker μετακωδικοποίησης {{version}} λήφθηκε αλλά αναφέρει άλλη έκδοση, οπότε δεν χρησιμοποιείται. Το {{kept}} παραμένει σε χρήση.",
   "transcoding.settings.addWindow": "Προσθήκη παραθύρου",
   "transcoding.settings.allowedAlways":
     "Η διακωδικοποίηση μπορεί να εκτελεστεί τώρα.",
@@ -15982,7 +16764,7 @@ const el: LocaleDictionary = {
   "transcoding.settings.saved": "Οι ρυθμίσεις διακωδικοποίησης αποθηκεύτηκαν.",
   "transcoding.settings.schedule": "Πρόγραμμα",
   "transcoding.settings.scheduleHelp":
-    "Η διακωδικοποίηση εκτελείται μόνο μέσα σε αυτά τα παράθυρα, στην τοπική ώρα αυτής της εγκατάστασης.",
+    "Η διακωδικοποίηση εκτελείται μόνο μέσα σε αυτά τα παράθυρα, στην τοπική ώρα αυτής της εγκατάστασης. Ένας εργάτης μπορεί να έχει δικό του πρόγραμμα.",
   "transcoding.settings.windowEnd": "Τέλος",
   "transcoding.settings.windowHelp":
     "Ένα παράθυρο του οποίου το τέλος δεν είναι μετά την αρχή του συνεχίζεται μετά τα μεσάνυχτα· ίδια αρχή και τέλος σημαίνει πλήρεις 24 ώρες από την αρχή.",
@@ -15991,7 +16773,7 @@ const el: LocaleDictionary = {
   "transcoding.settings.windowEndFor": "Τέλος του παραθύρου {{number}}",
   "transcoding.detailsFor": "Λεπτομέρειες για {{name}}",
   "transcoding.profile.audio": "Ήχος",
-  "transcoding.profile.audioCopied": "Ο ήχος αντιγράφεται χωρίς αλλαγές.",
+  "transcoding.profile.audioCopied": "Τα κομμάτια ήχου αντιγράφονται ακριβώς.",
   "transcoding.profile.deleteHelp":
     "Το προφίλ διακωδικοποίησης διαγράφεται. Δεν μπορεί να αναιρεθεί.",
   "transcoding.profile.deleteTitle": "Διαγραφή {{name}};",
@@ -16002,7 +16784,7 @@ const el: LocaleDictionary = {
   "transcoding.profile.new": "Νέο προφίλ",
   "transcoding.profile.saved": "Το προφίλ διακωδικοποίησης αποθηκεύτηκε.",
   "transcoding.profile.video": "Βίντεο",
-  "transcoding.profile.videoCopied": "Το βίντεο αντιγράφεται χωρίς αλλαγές.",
+  "transcoding.profile.videoCopied": "Το βίντεο αντιγράφεται ακριβώς.",
   "transcoding.profile.title": "Προφίλ διακωδικοποίησης",
   "transcoding.profile.editTitle": "Επεξεργασία προφίλ διακωδικοποίησης",
   "transcoding.profile.usedBy": "Χρησιμοποιείται από",
@@ -16018,13 +16800,13 @@ const el: LocaleDictionary = {
   "transcoding.profile.kindHelp.ENCODE":
     "Επανακωδικοποίηση του βίντεο, του ήχου ή και των δύο.",
   "transcoding.profile.kindHelp.REMUX":
-    "Αντιγραφή ενός δίσκου Blu-ray σε ένα αρχείο MKV. Τίποτα δεν επανακωδικοποιείται και τα άλλα αρχεία μένουν ως έχουν.",
+    "Αντιγραφή ενός δίσκου Blu-ray ή DVD σε ένα αρχείο MKV. Τίποτα δεν επανακωδικοποιείται και τα άλλα αρχεία μένουν ως έχουν.",
   "transcoding.profile.videoOffHelp":
     "Όταν είναι απενεργοποιημένο, το βίντεο αντιγράφεται αμετάβλητο.",
   "transcoding.profile.audioOffHelp":
     "Όταν είναι απενεργοποιημένο, κάθε κομμάτι ήχου αντιγράφεται αμετάβλητο.",
   "transcoding.profile.appliesTo": "Ισχύει για",
-  "transcoding.profile.blurayDiscs": "Δίσκοι Blu-ray",
+  "transcoding.profile.blurayDiscs": "Δίσκοι Blu-ray και DVD",
   "transcoding.profile.remuxDiscs": "Αντιγράφονται σε ένα MKV",
   "transcoding.profile.otherFiles": "Κάθε άλλο αρχείο",
   "transcoding.profile.otherFilesLeft": "Μένει ως έχει",
@@ -16047,9 +16829,8 @@ const el: LocaleDictionary = {
   "transcoding.expert.commandLine": "Γραμμή εντολών",
   "transcoding.expert.test": "Δοκιμή",
   "transcoding.expert.testMachine": "Δοκιμή σε",
-  "transcoding.expert.scryerFfmpeg": "Το ffmpeg του Scryer",
   "transcoding.expert.noTestMachine":
-    "Δεν υπάρχει μηχάνημα για δοκιμή. Ενεργοποιήστε το ffmpeg του Scryer, προσθέστε κεντρικό υπολογιστή SSH ή συνδέστε έναν εργάτη.",
+    "Δεν υπάρχει μηχάνημα για δοκιμή. Ενεργοποιήστε τη διακωδικοποίηση σε αυτό το μηχάνημα, προσθέστε κεντρικό υπολογιστή SSH ή συνδέστε έναν εργάτη.",
   "transcoding.expert.testPassed":
     "Επιτυχία στο {{machine}}: καρέ {{frames}} σε {{seconds}} δευτ.",
   "transcoding.expert.testFailed": "Αποτυχία στο {{machine}}",
@@ -16115,7 +16896,9 @@ const el: LocaleDictionary = {
   "transcoding.qualityProfile.help":
     "Μετατροπή των αρχείων που φέρνει αυτό το προφίλ ποιότητας με ένα προφίλ διακωδικοποίησης.",
   "transcoding.qualityProfile.noProfiles":
-    "Δεν υπάρχουν ακόμα προφίλ διακωδικοποίησης. Δημιουργήστε ένα στην Αυτοματοποίηση, Διακωδικοποίηση.",
+    "Δεν υπάρχουν ακόμα προφίλ διακωδικοποίησης.",
+  "transcoding.qualityProfile.createProfile":
+    "Δημιουργία προφίλ διακωδικοποίησης",
   "transcoding.qualityProfile.noTranscode": "Χωρίς διακωδικοποίηση",
   "transcoding.qualityProfile.original": "Πρωτότυπο αρχείο",
   "transcoding.original.placeholder": "Επιλέξτε διατήρηση ή διαγραφή",
@@ -16178,6 +16961,38 @@ const el: LocaleDictionary = {
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "Το HDR διατηρήθηκε, χωρίς τα μεταδεδομένα mastering",
   "transcoding.record.hdr.TONE_MAPPED": "Το HDR μετατράπηκε σε SDR",
+  "transcoding.record.fields": "Πλέξη",
+  "transcoding.record.fields.PROGRESSIVE": "Προοδευτικό, χωρίς αλλαγή",
+  "transcoding.record.fields.SOFT_TELECINE":
+    "Ταινία με σημαίες pulldown, χωρίς αλλαγή",
+  "transcoding.record.fields.HARD_TELECINE":
+    "Ταινία με telecine, αντίστροφο telecine στον ρυθμό της ταινίας",
+  "transcoding.record.fields.INTERLACED":
+    "Πεπλεγμένο, αποπλέξη στον ρυθμό πεδίων",
+  "transcoding.record.fields.MIXED":
+    "Μικτό ή ασαφές, αποπλέξη στον ρυθμό πεδίων",
+  "transcoding.record.fields.UNKNOWN": "Άγνωστο σε αυτή την έκδοση",
+  "transcoding.record.filmRate.APPLIED":
+    "Ταινία με σημαίες pulldown, ορίστηκε στον ρυθμό της ταινίας",
+  "transcoding.record.filmRate.UNKNOWN":
+    "Ταινία με σημαίες pulldown, αποτέλεσμα άγνωστο σε αυτή την έκδοση",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "Ταινία με σημαίες pulldown, διατηρήθηκε ο χρονισμός της πηγής: το πρώτο καρέ δεν έχει χρονική σήμανση",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "Ταινία με σημαίες pulldown, διατηρήθηκε ο χρονισμός της πηγής: ένα καρέ δεν έχει χρονική σήμανση",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "Ταινία με σημαίες pulldown, διατηρήθηκε ο χρονισμός της πηγής: ένα καρέ δεν εμφανίζεται για 2 ή 3 πεδία",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "Ταινία με σημαίες pulldown, διατηρήθηκε ο χρονισμός της πηγής: ένα καρέ δεν ταιριάζει στον ρυθμό της ταινίας",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "Ταινία με σημαίες pulldown, διατηρήθηκε ο χρονισμός της πηγής: δεν ήταν δυνατή η ανάγνωση των χρονικών σημάνσεων των καρέ",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "Ταινία με σημαίες pulldown, διατηρήθηκε ο χρονισμός της πηγής: η ανάγνωση όλων των καρέ διήρκεσε πολύ",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "Ταινία με σημαίες pulldown, διατηρήθηκε ο χρονισμός της πηγής: οι συγκρίσεις διατηρούν τον χρονισμό της πηγής",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "Ταινία με σημαίες pulldown, διατηρήθηκε ο χρονισμός της πηγής: ο λόγος είναι άγνωστος σε αυτή την έκδοση",
+  "transcoding.record.filmRate.atFrame": "{{reason}} (καρέ {{frame}})",
   "transcoding.record.bitDepth.SOURCE": "Ίδιο με την πηγή",
   "transcoding.record.sourceBitDepth": "Βάθος bit πηγής",
   "transcoding.record.bits": "{{count}} bit",
@@ -16436,6 +17251,8 @@ const el: LocaleDictionary = {
     "Το παράθυρο {{window}} έχει μη έγκυρη ώρα έναρξης ή λήξης.",
   "transcoding.refusal.windowWithoutDays":
     "Το παράθυρο {{window}} δεν έχει επιλεγμένες ημέρες.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Εδώ μπορούν να οριστούν μόνο τα δικά του παράθυρα ενός εργάτη.",
   "transcoding.refusal.workerAlreadyRevoked":
     "Αυτός ο εργάτης έχει ήδη ανακληθεί.",
   "transcoding.refusal.workerLimitReached":
@@ -16446,6 +17263,12 @@ const el: LocaleDictionary = {
     "Το Scryer ξεκινά αυτόν τον εργάτη μόνο του. Αλλάξτε τον μέσω του κεντρικού υπολογιστή SSH του ή της ρύθμισης του τοπικού εργάτη.",
   "transcoding.refusal.workerNameTaken":
     "Υπάρχει ήδη εργάτης με αυτό το όνομα.",
+  "transcoding.refusal.pairingNotFound":
+    "Αυτός ο εργάτης δεν περιμένει πλέον. Συνδέστε τον ξανά από την εφαρμογή του.",
+  "transcoding.refusal.pairingAlreadyRegistered":
+    "Αυτός ο υπολογιστής είναι ήδη καταχωρισμένος ως εργάτης. Αφαιρέστε τον από τη λίστα για να τον συνδέσετε ξανά.",
+  "transcoding.refusal.pairingDisabled":
+    "Οι εργάτες δεν μπορούν να συνδεθούν με αυτόν τον τρόπο όσο η διακωδικοποίηση είναι απενεργοποιημένη ή το Scryer δεν δέχεται συνδέσεις εργατών.",
   "transcoding.refusal.workerNotFound": "Αυτός ο εργάτης δεν υπάρχει πλέον.",
   "transcoding.health.scratchNotWritable":
     "Ο προσωρινός φάκελος απέτυχε στη δοκιμή εγγραφής.",
@@ -16458,12 +17281,32 @@ const el: LocaleDictionary = {
     "Ο εργάτης έχει ρυθμιστεί να χρησιμοποιεί μόνο υλικό, αλλά κανένας κωδικοποιητής υλικού δεν πέρασε τη δοκιμή του.",
   "transcoding.health.clockSkew":
     "Το ρολόι του εργάτη διαφέρει από του Scryer περισσότερο από όσο επιτρέπει η σύνδεση.",
+  "transcoding.health.scratchGroupWritable":
+    "Άλλοι στην ομάδα του προσωρινού φακέλου μπορούν να αλλάξουν τα αρχεία του. Αφαιρέστε το δικαίωμα εγγραφής της ομάδας σε αυτόν τον φάκελο.",
   "transcoding.health.sourceGuardUnavailable":
     "Ο εργάτης δεν μπόρεσε να ασφαλίσει τον τρόπο που το ffmpeg διαβάζει τα αρχεία πηγής, οπότε δεν αναλαμβάνει εργασίες.",
+  "transcoding.health.probing":
+    "Ο εργάτης ξεκινά και ελέγχει ακόμη τον προσωρινό φάκελο και το ffmpeg. Θα του ανατεθούν εργασίες μόλις τελειώσουν οι έλεγχοι.",
+  "transcoding.health.paused":
+    "Ο εργάτης είναι σε παύση στο μηχάνημά του. Δεν θα λάβει νέες εργασίες μέχρι να συνεχιστεί από εκεί.",
   "transcoding.health.ffmpegTooOld":
     "Το ffmpeg {{release}} του εργάτη είναι παλαιότερο από το {{minimum}}, την παλαιότερη έκδοση που χρησιμοποιεί το Scryer, οπότε δεν του ανατίθενται εργασίες.",
   "transcoding.health.ffmpegReleaseUnknown":
     "Το ffmpeg του εργάτη δεν αναφέρει αριθμό έκδοσης. Το Scryer χρειάζεται ffmpeg {{minimum}} ή νεότερο, οπότε δεν του ανατίθενται εργασίες.",
+  "transcoding.pairing.title": "Σε αναμονή σύνδεσης",
+  "transcoding.pairing.help":
+    "Ανοίξτε την εφαρμογή διακωδικοποίησης σε άλλον υπολογιστή και εισαγάγετε το URL αυτού του Scryer. Εμφανίζει έναν κωδικό και περιμένει εδώ για πέντε λεπτά. Εγκρίνετέ την μόνο όταν οι κωδικοί ταιριάζουν.",
+  "transcoding.pairing.empty": "Κανένας εργάτης δεν περιμένει.",
+  "transcoding.pairing.loadFailed":
+    "Δεν ήταν δυνατή η φόρτωση των εργατών σε αναμονή.",
+  "transcoding.pairing.code": "Κωδικός",
+  "transcoding.pairing.address": "Διεύθυνση",
+  "transcoding.pairing.timeLeft": "Χρόνος που απομένει",
+  "transcoding.pairing.approveTitle": "Έγκριση αυτού του εργάτη;",
+  "transcoding.pairing.approveHelp":
+    "Εγκρίνετε μόνο αν η εφαρμογή εμφανίζει τον ίδιο κωδικό. Ο εργάτης μπορεί τότε να συνδεθεί και να εκτελεί κωδικοποιήσεις για το Scryer.",
+  "transcoding.pairing.approved":
+    "Ο εργάτης {{name}} εγκρίθηκε και μπορεί να συνδεθεί.",
   "transcoding.workers.title": "Εργάτες",
   "transcoding.workers.help":
     "Ένας εργάτης είναι μηχάνημα που εκτελεί κωδικοποιήσεις ffmpeg για το Scryer. Καταχωρίστε έναν εδώ και, στη συνέχεια, δώστε του το διακριτικό του.",
@@ -16475,15 +17318,23 @@ const el: LocaleDictionary = {
   "transcoding.workers.tokenHelp":
     "Δώστε αυτό το διακριτικό στον εργάτη για να τον συνδέσετε. Εμφανίζεται μόνο τώρα, λειτουργεί μία φορά και λήγει αν δεν χρησιμοποιηθεί.",
   "transcoding.workers.enrolmentHelp":
-    "Δώστε αυτή τη συμβολοσειρά εγγραφής στον εργάτη για να τον συνδέσετε. Περιέχει τη διεύθυνση σύνδεσης του Scryer, το αποτύπωμα του κλειδιού του και ένα διακριτικό. Εμφανίζεται μόνο τώρα, λειτουργεί μία φορά και λήγει αν δεν χρησιμοποιηθεί.",
-  "transcoding.workers.linkNotListening":
-    "Η σύνδεση εργατών δεν βρίσκεται σε ακρόαση, οπότε εμφανίζεται μόνο το διακριτικό. Ορίστε SCRYER_TRANSCODE_LINK_BIND και SCRYER_TRANSCODE_LINK_ADDRESS και επανεκκινήστε το Scryer για να εκδίδονται συμβολοσειρές εγγραφής.",
+    "Δώστε αυτή τη συμβολοσειρά εγγραφής στον εργάτη για να τον συνδέσετε. Περιέχει τη διεύθυνση ιστού του Scryer, το αποτύπωμα του κλειδιού του και ένα διακριτικό. Εμφανίζεται μόνο τώρα, λειτουργεί μία φορά και λήγει αν δεν χρησιμοποιηθεί.",
+  "transcoding.workers.noAddress":
+    "Το Scryer δεν έχει διεύθυνση να δώσει σε αυτόν τον εργάτη, οπότε εμφανίζεται μόνο το διακριτικό. Ορίστε τη δημόσια διεύθυνση URL στις ρυθμίσεις, μετά αφαιρέστε αυτόν τον εργάτη και εγγράψτε τον ξανά για να λάβετε συμβολοσειρά εγγραφής.",
+  "transcoding.link.failed":
+    "Οι εργάτες δεν μπορούν να συνδεθούν: το Scryer δεν μπόρεσε να φορτώσει το κλειδί του για αυτούς. Το αρχείο καταγραφής του Scryer αναφέρει τον λόγο.",
   "transcoding.workers.disconnected": "Μη συνδεδεμένος",
   "transcoding.workers.holdsJob": "Κρατά μια εργασία",
   "transcoding.workers.tokenExpires": "Το διακριτικό λήγει {{time}}",
   "transcoding.workers.lastSeen": "Τελευταία εμφάνιση: {{time}}",
+  "transcoding.workers.lastSeenLabel": "Τελευταία εμφάνιση",
+  "transcoding.workers.linkProtocol": "Πρωτόκολλο σύνδεσης",
+  "transcoding.workers.health": "Κατάσταση",
+  "transcoding.workers.healthOk": "Δεν αναφέρθηκαν προβλήματα",
+  "transcoding.workers.lastExit": "Τελευταία διακοπή",
   "transcoding.workers.busy": "Κωδικοποιεί",
   "transcoding.workers.idle": "Αδρανής",
+  "transcoding.workers.startingUp": "Ξεκινά",
   "transcoding.workers.takesNoJobs": "Χωρίς ανάθεση εργασιών",
   "transcoding.workers.rename": "Μετονομασία",
   "transcoding.workers.revoke": "Ανάκληση",
@@ -16499,6 +17350,7 @@ const el: LocaleDictionary = {
   "transcoding.workers.runtime.UNKNOWN": "Άγνωστο",
   "transcoding.workers.status.REVOKED": "Ανακλήθηκε",
   "transcoding.workers.status.AWAITING_ENROLMENT": "Αναμονή σύνδεσης",
+  "transcoding.workers.approvedWaiting": "Εγκρίθηκε, αναμονή σύνδεσης",
   "transcoding.workers.status.ENROLMENT_EXPIRED": "Το διακριτικό έληξε",
   "transcoding.workers.status.NEVER_CONNECTED":
     "Συνδέθηκε, δεν έχει αναφερθεί ακόμα",
@@ -16509,6 +17361,8 @@ const el: LocaleDictionary = {
   "transcoding.workers.memory": "Μνήμη",
   "transcoding.workers.scratch": "Προσωρινός χώρος",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} ελεύθερα από {{total}}",
+  "transcoding.workers.scratchKept":
+    "{{kept}} κρατούνται από αναγνώσεις δίσκων",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "Δεν βρέθηκε",
   "transcoding.workers.ffmpegNoRelease": "Χωρίς αριθμό έκδοσης",
@@ -16519,6 +17373,11 @@ const el: LocaleDictionary = {
     "Βρέθηκε στη διαδρομή του συστήματος",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Έκδοση Jellyfin",
   "transcoding.workers.ffmpegSource.UNKNOWN": "Άγνωστη πηγή",
+  "transcoding.workers.ffmpegBuild.CURRENT": "Έκδοση του Scryer",
+  "transcoding.workers.ffmpegBuild.OUTDATED":
+    "Έκδοση του Scryer, πολύ παλιά για δίσκους και μενού",
+  "transcoding.workers.ffmpegBuild.OUTSIDE":
+    "Εξωτερική έκδοση, χωρίς δίσκους ή μενού",
   "transcoding.workers.encoders": "Κωδικοποιητές",
   "transcoding.workers.hardwareEncoders": "Κωδικοποιητές υλικού",
   "transcoding.workers.standing.behind": "Διαθέσιμη ενημέρωση: {{version}}",
@@ -16688,7 +17547,7 @@ const el: LocaleDictionary = {
   "transcoding.refusal.sshHostProxyDisabled":
     "Ενεργοποιήστε το proxy πριν ενεργοποιήσετε αυτόν τον κεντρικό υπολογιστή.",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
-    "Εισαγάγετε όνομα προγράμματος, όπως ffmpeg, ή πλήρη διαδρομή έως {{max}} χαρακτήρες.",
+    "Εισαγάγετε πλήρη διαδρομή έως {{max}} χαρακτήρες ή αφήστε το κενό για το ffmpeg που συνοδεύει τον εργάτη.",
   "transcoding.refusal.sshHostScratchDirRequired":
     "Εισαγάγετε φάκελο στον κεντρικό υπολογιστή για την έξοδο κωδικοποίησης.",
   "transcoding.refusal.sshHostScratchDirInvalid":
@@ -16703,6 +17562,8 @@ const el: LocaleDictionary = {
     "Ο εργάτης χρησιμοποιεί έκδοση σύνδεσης που αυτό το Scryer δεν υποστηρίζει. Εγκαταστήστε το αντίστοιχο scryer-transcode-worker.",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "Η χειραψία σύνδεσης του εργάτη απέτυχε.",
+  "transcoding.refusal.startedWorkerLinkTimeout":
+    "Ο εργάτης δεν απάντησε εγκαίρως στη σύνδεσή του.",
   "transcoding.refusal.startedWorkerNotFound":
     "Το Scryer δεν εκτελεί αυτόν τον εργάτη.",
   "transcoding.refusal.sshWorkerStreamsMissing":
@@ -16719,6 +17580,11 @@ const el: LocaleDictionary = {
     "Ο εργάτης δεν μπόρεσε να χρησιμοποιήσει τον προσωρινό φάκελο.",
   "transcoding.refusal.sshWorkerScratchLocked":
     "Άλλος εργάτης χρησιμοποιεί τον προσωρινό φάκελο.",
+  "transcoding.refusal.sshWorkerNotEnrolled":
+    "Ο εργάτης δεν είναι εγγεγραμμένος στο Scryer.",
+  "transcoding.refusal.sshWorkerRefused": "Το Scryer απέρριψε τον εργάτη.",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "Απάντησε διαφορετικό Scryer από εκείνο στο οποίο είχε εγγραφεί ο εργάτης.",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "Κάτι στον κεντρικό υπολογιστή εμφάνισε κείμενο πριν ξεκινήσει ο εργάτης, συνήθως ένα αρχείο εκκίνησης του shell. Φροντίστε να μην εμφανίζει τίποτα όταν δεν υπάρχει τερματικό.",
   "transcoding.refusal.sshWorkerFailed": "Ο εργάτης τερματίστηκε με σφάλμα.",
@@ -16755,6 +17621,18 @@ const el: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Διαδρομή στο Scryer",
   "transcoding.mappings.hostPath": "Διαδρομή σε αυτό το μηχάνημα",
   "transcoding.mappings.path": "Διαδρομή",
+  "transcoding.workerSchedule.title": "Πρόγραμμα για {{name}}",
+  "transcoding.workerSchedule.help":
+    "Πότε μπορεί αυτός ο εργάτης να εκτελεί κωδικοποιήσεις. Η παύση της διακωδικοποίησης εξακολουθεί να σταματά όλους τους εργάτες και οι αναγνώσεις δίσκων εκτελούνται οποιαδήποτε στιγμή.",
+  "transcoding.workerSchedule.followInstance":
+    "Σύμφωνα με το πρόγραμμα της εγκατάστασης",
+  "transcoding.workerSchedule.ownWindows": "Δικά του παράθυρα",
+  "transcoding.workerSchedule.always": "Επιτρέπεται πάντα",
+  "transcoding.workerSchedule.noWindows":
+    "Δεν υπάρχουν ακόμη παράθυρα: προσθέστε τουλάχιστον ένα.",
+  "transcoding.workerSchedule.outside": "Εκτός προγράμματος αυτή τη στιγμή",
+  "transcoding.workerSchedule.outsideUntil":
+    "Εκτός προγράμματος έως τις {{time}}",
   "transcoding.threads.open": "Νήματα CPU",
   "transcoding.threads.openCount": "Νήματα CPU: {{count}}",
   "transcoding.threads.title": "Νήματα CPU για {{name}}",
@@ -16798,10 +17676,10 @@ const el: LocaleDictionary = {
   "transcoding.sshHosts.proxyHelp": "Εμφανίζονται μόνο proxy σήραγγας SSH.",
   "transcoding.sshHosts.ffmpegPath": "Διαδρομή ffmpeg",
   "transcoding.sshHosts.ffmpegPathHelp":
-    "Όνομα προγράμματος στο PATH του κεντρικού υπολογιστή ή πλήρης διαδρομή. Αφήστε κενό για ffmpeg.",
+    "Αφήστε κενό για το ffmpeg που συνοδεύει τον εργάτη. Κάθε άλλο ffmpeg χρειάζεται πλήρη διαδρομή, δεν υποστηρίζεται και δεν χειρίζεται δίσκους ή μενού.",
   "transcoding.sshHosts.workerPath": "Διαδρομή εργάτη",
   "transcoding.sshHosts.workerPathHelp":
-    "Η πλήρης διαδρομή του εκτελέσιμου scryer-transcode-worker στον κεντρικό υπολογιστή, για παράδειγμα /usr/local/bin/scryer-transcode-worker.",
+    "Η πλήρης διαδρομή του εκτελέσιμου scryer-transcode-worker στον κεντρικό υπολογιστή, για παράδειγμα /opt/scryer-transcode/scryer-transcode-worker. Κρατήστε δίπλα του το υπόλοιπο αρχείο της έκδοσης, μαζί με τον φάκελο ffmpeg.",
   "transcoding.sshHosts.scratchDir": "Προσωρινός φάκελος",
   "transcoding.sshHosts.scratchDirHelp":
     "Φάκελος στον κεντρικό υπολογιστή όπου οι κωδικοποιήσεις γράφουν την έξοδό τους.",
@@ -16845,6 +17723,1590 @@ const el: LocaleDictionary = {
     "Ο διακομιστής εικόνων δεν διαθέτει πλέον αυτό το εικαστικό. Επιλέξτε άλλο.",
   "titleArtwork.refusal.fetchFailed":
     "Δεν ήταν δυνατή η λήψη του εικαστικού αυτή τη στιγμή. Δεν άλλαξε τίποτα· δοκιμάστε ξανά σε λίγο.",
+  "wanted.tabSubtitles": "Υπότιτλοι",
+  "subtitleMissing.noItems":
+    "Σε κανένα παρακολουθούμενο αρχείο δεν λείπει επιθυμητός υπότιτλος.",
+  "subtitleMissing.loadFailed":
+    "Δεν ήταν δυνατή η φόρτωση των αρχείων χωρίς υπότιτλους.",
+  "subtitleMissing.totalCount": "Αρχεία χωρίς υπότιτλους: {{count}}",
+  "subtitleMissing.searchSelected": "Αναζήτηση επιλεγμένων ({{count}})",
+  "subtitleMissing.searchAll": "Αναζήτηση όλων",
+  "subtitleMissing.searchAllHint":
+    "Αναζητά στο παρασκήνιο τα πρώτα 1000 αρχεία αυτής της λίστας.",
+  "subtitleMissing.selectPage": "Επιλογή όλων των αρχείων αυτής της σελίδας",
+  "subtitleMissing.selectFile": "Επιλογή {{name}}",
+  "subtitleMissing.columnFile": "Αρχείο",
+  "subtitleMissing.columnMissing": "Γλώσσες που λείπουν",
+  "subtitleMissing.stateSearchDue": "Αναζήτηση σε αναμονή",
+  "subtitleMissing.stateNothingFound":
+    "Δεν βρέθηκε τίποτα ακόμη· νέα αναζήτηση {{time}}",
+  "subtitleMissing.selectionInvalid":
+    "Επιλέξτε από ένα έως 1000 αρχεία από αυτή τη λίστα.",
+  "subtitleMissing.alreadyRunning": "Μια αναζήτηση υποτίτλων εκτελείται ήδη.",
+  "subtitle.titleProfileHeading": "Προφίλ υποτίτλων",
+  "subtitle.titleProfileHelp":
+    "Οι γλώσσες υποτίτλων που αναζητούνται για αυτόν τον τίτλο.",
+  "subtitle.titleProfileFromLibrary": "Προφίλ της βιβλιοθήκης",
+  "subtitle.titleProfileFromLibraryNamed": "Προφίλ της βιβλιοθήκης ({{name}})",
+  "subtitle.titleProfileSaveFailed":
+    "Δεν ήταν δυνατή η αλλαγή του προφίλ υποτίτλων.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID":
+    "Αυτή η λίστα δεν είναι ενημερωμένη. Φορτώστε την ξανά.",
+  "settings.sub.upgradeEnabled":
+    "Αναβάθμιση υποτίτλων χωρίς πλήρη αντιστοίχιση",
+  "settings.sub.upgradeEnabledHelp":
+    "Κάθε 12 ώρες αναζητά ξανά καλύτερο υπότιτλο για όσους επέλεξε το Scryer χωρίς πλήρη αντιστοίχιση και τον αντικαθιστά μόνο με σαφώς καλύτερο. Το παλιό αρχείο πηγαίνει στον κάδο ανακύκλωσης· με τον κάδο απενεργοποιημένο δεν αντικαθίσταται τίποτα. Υπότιτλοι που επιλέξατε, εισαγάγατε ή επεξεργαστήκατε δεν αγγίζονται ποτέ.",
+  "settings.sub.upgradeWindowDays": "Αναζήτηση αναβαθμίσεων για (ημέρες)",
+  "settings.recycleBinReasonSubtitleUpgrade": "Αναβάθμιση υποτίτλου",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE":
+    "Το διάστημα αναβάθμισης υποτίτλων πρέπει να είναι από 1 έως 30 ημέρες.",
+  "subtitle.tools.upload": "Μεταφόρτωση υποτίτλων",
+  "subtitle.tools.uploadHint":
+    "Οι υπότιτλοι αποθηκεύονται δίπλα στο βίντεο με το όνομα υποτίτλων του Scryer. Υπάρχοντες υπότιτλοι δεν αντικαθίστανται ποτέ.",
+  "subtitle.tools.file": "Αρχείο υποτίτλων",
+  "subtitle.tools.language": "Κωδικός γλώσσας",
+  "subtitle.tools.uploaded": "Οι υπότιτλοι μεταφορτώθηκαν.",
+  "subtitle.tools.open": "Εργαλεία υποτίτλων",
+  "subtitle.tools.view": "Προβολή",
+  "subtitle.tools.shift": "Μετατόπιση",
+  "subtitle.tools.resync": "Επανασυγχρονισμός",
+  "subtitle.tools.offsetMs": "Μετατόπιση σε χιλιοστά του δευτερολέπτου",
+  "subtitle.tools.previewOnly":
+    "Μόνο προεπισκόπηση. Το αρχείο στον δίσκο δεν αλλάζει.",
+  "subtitle.tools.runPreview": "Προεπισκόπηση",
+  "subtitle.tools.truncated": "Εμφανίζεται μόνο η αρχή των υποτίτλων.",
+  "subtitle.tools.shiftedCues": "Μετατοπισμένες ατάκες: {{count}}",
+  "subtitle.tools.audioTrack": "Κομμάτι ήχου",
+  "subtitle.tools.defaultAudio": "Προεπιλεγμένο κομμάτι ήχου",
+  "subtitle.tools.reference": "Υπότιτλοι αναφοράς",
+  "subtitle.tools.noReference": "Κανένα",
+  "subtitle.tools.embeddedTrack": "Ενσωματωμένο κομμάτι {{number}}",
+  "subtitle.tools.aligned": "Ευθυγραμμίστηκαν με μετατόπιση {{offset}} ms.",
+  "subtitle.tools.skip.alreadyInSync": "Οι υπότιτλοι είναι ήδη συγχρονισμένοι.",
+  "subtitle.tools.skip.offsetTooLarge":
+    "Η μετατόπιση που βρέθηκε υπερβαίνει το επιτρεπόμενο μέγιστο.",
+  "subtitle.tools.skip.audioUnreadable":
+    "Δεν ήταν δυνατή η ανάγνωση του κομματιού ήχου.",
+  "subtitle.tools.skip.formatUnsupported":
+    "Η μηχανή συγχρονισμού δεν μπορεί να διαβάσει αυτή τη μορφή υποτίτλων.",
+  "subtitle.tools.skip.pluginMissing":
+    "Το πρόσθετο συγχρονισμού υποτίτλων δεν είναι εγκατεστημένο ή είναι πολύ παλιό.",
+  "subtitle.tools.skip.noMatch": "Δεν βρέθηκε αξιόπιστη ευθυγράμμιση.",
+  "error.reason.SUBTITLES_SUBTITLE_NOT_FOUND": "Οι υπότιτλοι δεν βρέθηκαν.",
+  "error.reason.SUBTITLES_UPLOAD_EMPTY":
+    "Το αρχείο που μεταφορτώθηκε είναι κενό.",
+  "error.reason.SUBTITLES_UPLOAD_UNREADABLE":
+    "Δεν ήταν δυνατή η ανάγνωση του αρχείου που μεταφορτώθηκε.",
+  "error.reason.SUBTITLES_UPLOAD_TOO_LARGE": "Οι υπότιτλοι ξεπερνούν τα 8 MiB.",
+  "error.reason.SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED":
+    "Μεταφορτώστε υπότιτλους SRT, ASS, SSA ή WebVTT.",
+  "error.reason.SUBTITLES_UPLOAD_DESTINATION_TAKEN":
+    "Υπάρχουν ήδη υπότιτλοι με αυτή τη γλώσσα και αυτές τις σημάνσεις για αυτό το αρχείο.",
+  "error.reason.SUBTITLES_TIMING_FORMAT_UNSUPPORTED":
+    "Μόνο υπότιτλοι SRT, WebVTT, ASS και SSA μπορούν να μετατοπιστούν.",
+  "error.reason.SUBTITLES_SHIFT_OUT_OF_RANGE":
+    "Η μετατόπιση μπορεί να είναι έως δέκα ώρες προς κάθε κατεύθυνση.",
+  "error.reason.SUBTITLES_RESYNC_REFERENCE_INVALID":
+    "Αυτή η αναφορά δεν μπορεί να χρησιμοποιηθεί για αυτούς τους υπότιτλους.",
+  "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
+    "Επιλέξτε ένα κομμάτι ήχου που έχει γλώσσα.",
+  "settings.sub.cleanDownloaded":
+    "Καθαρισμός υποτίτλων που λήφθηκαν ή μεταφορτώθηκαν",
+  "settings.sub.cleanDownloadedHelp":
+    "Περνά έναν υπότιτλο SRT που λήφθηκε ή μεταφορτώθηκε από τους κανόνες ενός εγκατεστημένου plugin καθαρισμού για τη γλώσσα του πριν αποθηκευτεί. Οι υπότιτλοι που υπάρχουν ήδη στον δίσκο δεν αλλάζουν.",
+  "subtitle.generated": "Δημιουργήθηκε",
+  "subtitle.generate.title": "Δημιουργία υποτίτλων από υποτίτλους εικόνας",
+  "subtitle.generate.hint":
+    "Διαβάζει έναν υπότιτλο PGS ή VobSub και αποθηκεύει το κείμενο που αναγνωρίστηκε δίπλα στο βίντεο. Ένα υπάρχον αρχείο δεν αντικαθίσταται ποτέ.",
+  "subtitle.generate.none": "Αυτό το αρχείο δεν έχει υπότιτλους εικόνας.",
+  "subtitle.generate.source": "Υπότιτλος εικόνας",
+  "subtitle.generate.start": "Έναρξη",
+  "subtitle.generate.started": "Η δημιουργία υποτίτλων ξεκίνησε.",
+  "subtitle.generate.noPlugin": "χωρίς plugin",
+  "subtitle.generate.kindEmbedded": "Κομμάτι",
+  "subtitle.generate.kindSup": "Αρχείο SUP",
+  "subtitle.generate.kindIdxSub": "Αρχείο IDX/SUB",
+  "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID":
+    "Αυτός ο υπότιτλος εικόνας δεν είναι διαθέσιμος για αυτό το αρχείο.",
+  "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED":
+    "Αυτό το κομμάτι υποτίτλων εικόνας είναι αποθηκευμένο με τρόπο που δεν μπορεί να διαβαστεί.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE":
+    "Ο υπότιτλος εικόνας δεν ήταν δυνατό να διαβαστεί.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY":
+    "Ο υπότιτλος εικόνας δεν περιέχει κείμενο για αναγνώριση.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE":
+    "Ο υπότιτλος εικόνας είναι πολύ μεγάλος για επεξεργασία.",
+  "error.reason.SUBTITLES_GENERATE_READ_LIMIT":
+    "Η ανάγνωση αυτού του κομματιού απαιτεί μεγαλύτερο μέρος του βίντεο από όσο επιτρέπεται.",
+  "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE":
+    "Κανένα εγκατεστημένο plugin δεν μπορεί να δημιουργήσει υπότιτλους σε αυτή τη γλώσσα από αυτόν τον υπότιτλο εικόνας.",
+  "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING":
+    "Ήδη δημιουργούνται υπότιτλοι για αυτό το αρχείο.",
+  "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN":
+    "Υπάρχουν ήδη υπότιτλοι με αυτή τη γλώσσα και αυτές τις σημάνσεις για αυτό το αρχείο.",
+  "error.reason.SUBTITLES_GENERATE_NOT_RECORDED":
+    "Ο υπότιτλος που δημιουργήθηκε δεν ήταν δυνατό να καταγραφεί.",
+  "error.reason.SUBTITLES_GENERATE_LANGUAGE_REQUIRED":
+    "Επιλέξτε τη γλώσσα του υποτίτλου.",
+  "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE":
+    "Τα δεδομένα αναγνώρισης του plugin δεν ήταν δυνατό να ληφθούν.",
+  "error.reason.PLUGIN_DESCRIPTOR_RESOURCES_INVALID":
+    "Ο περιγραφέας του plugin δηλώνει μη έγκυρους πόρους.",
+  "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE":
+    "Εγκαταστήστε το πρόσθετο συγχρονισμού υποτίτλων για να επανασυγχρονίσετε υπότιτλους.",
+  "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT":
+    "Το ενσωματωμένο κομμάτι εκτείνεται πέρα από το τμήμα του βίντεο που διαβάζει ένας επανασυγχρονισμός. Επιλέξτε αντί γι' αυτό ένα κομμάτι ήχου ή εξωτερικούς υπότιτλους.",
+  "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED":
+    "Δεν ήταν δυνατή η αποθήκευση των υποτίτλων. Δοκιμάστε ξανά.",
+  "subtitle.tools.apply": "Εφαρμογή",
+  "subtitle.tools.applyConfirm":
+    "Το τρέχον αρχείο υποτίτλων πηγαίνει στον κάδο ανακύκλωσης και αυτή η έκδοση παίρνει τη θέση του με το ίδιο όνομα.",
+  "subtitle.tools.applied":
+    "Οι υπότιτλοι άλλαξαν. Το παλιό αρχείο βρίσκεται στον κάδο ανακύκλωσης.",
+  "settings.recycleBinReasonSubtitleAdjusted":
+    "Μετατόπιση ή επανασυγχρονισμός υποτίτλων",
+  "error.reason.SUBTITLES_APPLY_BUSY":
+    "Μια άλλη εργασία υποτίτλων επεξεργάζεται αυτό το αρχείο. Δοκιμάστε ξανά σε λίγο.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE":
+    "Ο κάδος ανακύκλωσης είναι απενεργοποιημένος ή δεν δέχεται αρχεία, οπότε οι παλιοί υπότιτλοι δεν μπορούν να διατηρηθούν. Δεν άλλαξε τίποτα.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED":
+    "Το αρχείο υποτίτλων άλλαξε κατά την εφαρμογή. Δεν αντικαταστάθηκε τίποτα· κάντε ξανά προεπισκόπηση.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED":
+    "Οι υπότιτλοι θα έμεναν ακριβώς ίδιοι.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED":
+    "Ο μηχανισμός συγχρονισμού δεν βρήκε νέο χρονισμό, οπότε δεν υπάρχει κάτι να εφαρμοστεί.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED":
+    "Το αποτέλεσμα δεν είναι πλέον αυτό της προεπισκόπησης. Κάντε ξανά προεπισκόπηση πριν την εφαρμογή.",
+  "settings.groups.title": "Ομάδες",
+  "settings.groups.description":
+    "Μια ομάδα δίνει στα μέλη της δικαιώματα επιπλέον αυτών του δικού τους λογαριασμού. Μια ομάδα μόνο προσθέτει πρόσβαση.",
+  "settings.groups.create": "Δημιουργία ομάδας",
+  "settings.groups.edit": "Επεξεργασία ομάδας",
+  "settings.groups.delete": "Διαγραφή ομάδας",
+  "settings.groups.empty": "Δεν υπάρχουν ακόμη ομάδες.",
+  "settings.groups.descriptionLabel": "Περιγραφή",
+  "settings.groups.allLibraries": "Όλες οι βιβλιοθήκες, και οι νέες",
+  "settings.groups.members": "Μέλη",
+  "settings.groups.membersTitle": "Μέλη της ομάδας {{name}}",
+  "settings.groups.noMembers": "Κανένα μέλος.",
+  "settings.groups.membersMore": "Εμφανίζονται {{shown}} από {{total}} μέλη.",
+  "settings.groups.groupsMore": "Εμφανίζονται {{shown}} από {{total}} ομάδες.",
+  "settings.groups.addMembers": "Προσθήκη μελών",
+  "settings.groups.removeMember": "Αφαίρεση από την ομάδα",
+  "settings.groups.ssoBadge": "Ενιαία σύνδεση",
+  "settings.groups.ssoManaged":
+    "Ορίστηκε από την ενιαία σύνδεση. Αλλάξτε το στον πάροχο σύνδεσης.",
+  "settings.groups.userGroups": "Ομάδες",
+  "settings.groups.summaryApp": "Εφαρμογή: {{permissions}}",
+  "settings.groups.summaryAllLibraries": "Όλες οι βιβλιοθήκες: {{permissions}}",
+  "settings.groups.summaryLibraries":
+    "Προσθέτει δικαιώματα σε επιλεγμένες βιβλιοθήκες ({{count}})",
+  "settings.groups.summaryNone": "Κανένα δικαίωμα",
+  "settings.groups.deleteConfirm":
+    "Διαγραφή της ομάδας {{name}}; Τα μέλη της ({{count}}) χάνουν τα δικαιώματα που τους δίνει. Τα δικαιώματα των δικών τους λογαριασμών παραμένουν.",
+  "settings.groups.created": "Η ομάδα {{name}} δημιουργήθηκε.",
+  "settings.groups.updated": "Η ομάδα {{name}} αποθηκεύτηκε.",
+  "settings.groups.deleted": "Η ομάδα {{name}} διαγράφηκε.",
+  "settings.groups.membersUpdated": "Τα μέλη της ομάδας {{name}} ενημερώθηκαν.",
+  "settings.groups.userGroupsUpdated":
+    "Οι ομάδες του χρήστη {{name}} ενημερώθηκαν.",
+  "settings.groups.sourcesTitle": "Από πού προέρχεται η πρόσβαση",
+  "settings.groups.sourceOwn": "Δικός του λογαριασμός",
+  "settings.groups.sourcesEmpty": "Κανένα δικαίωμα.",
+  "error.reason.GROUP_NAME_TAKEN": "Μια άλλη ομάδα έχει ήδη αυτό το όνομα.",
+  "error.reason.GROUP_NAME_INVALID":
+    "Δώστε στην ομάδα όνομα έως 100 χαρακτήρες.",
+  "error.reason.GROUP_DESCRIPTION_INVALID":
+    "Η περιγραφή μπορεί να έχει έως 500 χαρακτήρες.",
+  "error.reason.GROUP_LAST_ADMINISTRATOR":
+    "Αυτή η αλλαγή δεν θα άφηνε κανέναν διαχειριστή που μπορεί να συνδεθεί και έχει όλα τα δικαιώματα της εφαρμογής. Δεν άλλαξε τίποτα.",
+  "error.reason.GROUP_OWN_ACCESS_REQUIRED":
+    "Αυτή η αλλαγή θα σας αφαιρούσε το δικαίωμα διαχείρισης χρηστών ή δικαιωμάτων. Δεν άλλαξε τίποτα.",
+  "error.reason.GROUP_MEMBERSHIP_OWNED_BY_SSO":
+    "Η ενιαία σύνδεση διαχειρίζεται αυτή τη συμμετοχή. Αλλάξτε την στον πάροχο σύνδεσης.",
+  "error.reason.GROUP_TOO_MANY_ITEMS":
+    "Πάρα πολλοί χρήστες ή ομάδες σε μία αλλαγή. Κάντε την αλλαγή σε μικρότερα βήματα.",
+  "error.reason.GROUP_NOT_FOUND": "Αυτή η ομάδα δεν υπάρχει πλέον.",
+  "error.reason.GROUP_MEMBER_NOT_FOUND":
+    "Ένας από αυτούς τους χρήστες δεν υπάρχει πλέον.",
+  "error.reason.GROUP_LIBRARY_NOT_FOUND":
+    "Μία από αυτές τις βιβλιοθήκες δεν υπάρχει πλέον.",
+  "sso.title": "Ενιαία σύνδεση",
+  "sso.description": "Επιτρέψτε τη σύνδεση μέσω παρόχου OpenID Connect.",
+  "sso.enabled": "Εμφάνιση της ενιαίας σύνδεσης στη σελίδα σύνδεσης",
+  "sso.displayName": "Όνομα παρόχου",
+  "sso.issuer": "URL εκδότη",
+  "sso.clientId": "Αναγνωριστικό πελάτη",
+  "sso.clientSecret": "Μυστικό πελάτη",
+  "sso.clientSecretKept": "Αποθηκευμένο. Αφήστε το κενό για να διατηρηθεί.",
+  "sso.requiredGroup": "Απαιτούμενη ομάδα παρόχου",
+  "sso.requiredGroupHint":
+    "Αν είναι κενό, οποιοσδήποτε στον πάροχο μπορεί να συνδεθεί.",
+  "sso.callbackUrl": "URL ανακατεύθυνσης για τον πάροχο",
+  "sso.callbackUrlMissing":
+    "Ορίστε πρώτα τη δημόσια διεύθυνση URL στις Ρυθμίσεις → Ασφάλεια και πρόσβαση.",
+  "sso.addNewUsers": "Δημιουργία λογαριασμού στην πρώτη σύνδεση ενός ατόμου",
+  "sso.startingGroups": "Ομάδες για νέους λογαριασμούς",
+  "sso.requireSecondFactor": "Απαίτηση και του δεύτερου παράγοντα του Scryer",
+  "sso.caCertificate": "Πιστοποιητικό CA του παρόχου (PEM, προαιρετικό)",
+  "sso.backChannelNote":
+    "Ορίστε το URL αποσύνδεσης back-channel του παρόχου σε /auth/oidc/backchannel-logout, ώστε η αποσύνδεση εκεί να τερματίζει και τις συνεδρίες του Scryer. Τα κλειδιά API δεν επηρεάζονται.",
+  "sso.test": "Δοκιμή",
+  "sso.testPassed":
+    "Φορτώθηκαν το έγγραφο ανακάλυψης και τα κλειδιά του παρόχου.",
+  "sso.testFailed": "Δεν ήταν δυνατός ο έλεγχος του παρόχου.",
+  "sso.saved": "Η ενιαία σύνδεση αποθηκεύτηκε.",
+  "sso.delete": "Αφαίρεση παρόχου",
+  "sso.deleteConfirm":
+    "Αφαίρεση του παρόχου ενιαίας σύνδεσης; Όσοι συνδέονται μόνο μέσω αυτού θα χρειαστούν άλλον τρόπο σύνδεσης.",
+  "error.reason.OIDC_STEP_UP_NOT_ALLOWED":
+    "Επιβεβαιώστε καλύτερα με την εφαρμογή ελέγχου ταυτότητας ή το κλειδί πρόσβασής σας.",
+  "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
+    "Ολοκληρώστε τη σύνδεση στο πρόγραμμα περιήγησης όπου την ξεκινήσατε.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Αυτό το Weaver δεν υποστηρίζει σύνδεση.",
+  "error.reason.WEAVER_LINK_UNREACHABLE":
+    "Δεν ήταν δυνατή η πρόσβαση στο Weaver.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Μόνο ένα πρόγραμμα λήψης Weaver μπορεί να συνδεθεί με αυτόν τον τρόπο.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "Η διεύθυνση του προγράμματος λήψης δεν είναι έγκυρη.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "Η διεύθυνση του Weaver για το πρόγραμμα περιήγησής σας δεν είναι έγκυρη.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Ανοίξτε το Scryer στη δημόσια διεύθυνση URL του για να συνδεθείτε ή διορθώστε τη δημόσια διεύθυνση URL στις ρυθμίσεις.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "Η σύνδεση έληξε ή ξεκίνησε σε άλλο πρόγραμμα περιήγησης.",
+  "error.reason.WEAVER_LINK_BUSY": "Πάρα πολλές συνδέσεις περιμένουν απάντηση.",
+  "error.reason.WEAVER_LINK_DENIED": "Η πρόσβαση απορρίφθηκε στο Weaver.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Το Weaver αρνήθηκε το αίτημα σύνδεσης.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Δεν επιτρέπεται πλέον να αλλάζετε προγράμματα λήψης.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Το Weaver δεν δέχτηκε να καταχωρίσει το Scryer.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Το Weaver έστειλε απάντηση που το Scryer δεν μπορεί να χρησιμοποιήσει.",
+  "error.reason.WEAVER_LINK_ENDED": "Το Weaver τερμάτισε αυτή τη σύνδεση.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Το Weaver δεν αναγνωρίζει πλέον το Scryer.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Η διεύθυνση οδηγεί πλέον σε άλλο Weaver από αυτό που είχε συνδεθεί.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Το Weaver δεν το επιτρέπει σε συνδεδεμένη εφαρμογή.",
+  "error.reason.WEAVER_LINK_FAILED":
+    "Το Scryer δεν μπόρεσε να ολοκληρώσει τη σύνδεση.",
+  "sso.issuerChangeTitle": "Αλλαγή εκδότη;",
+  "sso.issuerChangeConfirm":
+    "Ένας νέος εκδότης σημαίνει διαφορετικά άτομα. Όλες οι συνδέσεις ενιαίας σύνδεσης και όλες οι συμμετοχές σε ομάδες που έδωσε ο πάροχος αφαιρούνται.",
+  "sso.linkedAccountCount": "Άτομα που χάνουν την ενιαία σύνδεση: {{count}}",
+  "sso.mappings": "Αντιστοιχίσεις ομάδων",
+  "sso.mappingsHint":
+    "Κάθε ομάδα του παρόχου δίνει μια ομάδα του Scryer. Οι νέες αντιστοιχίσεις ισχύουν από την επόμενη σύνδεση κάθε ατόμου. Η αφαίρεση μιας αντιστοίχισης αφαιρεί μόνο την πρόσβαση που έδινε· η πρόσβαση που δόθηκε χειροκίνητα δεν αλλάζει ποτέ.",
+  "sso.mappingProviderGroup": "Ομάδα παρόχου",
+  "sso.mappingGroup": "Ομάδα Scryer",
+  "sso.signInWith": "Σύνδεση με {{name}}",
+  "sso.signInFailed": "Η ενιαία σύνδεση δεν ολοκληρώθηκε. Δοκιμάστε ξανά.",
+  "sso.claimTitle": "Συνδέστε τον λογαριασμό σας",
+  "sso.claimDescription":
+    "Συνδεθείτε με {{name}} για να τον συνδέσετε με τον υπάρχοντα λογαριασμό σας στο Scryer. Αυτός ο σύνδεσμος λειτουργεί μία φορά.",
+  "sso.confirmWith": "Επιβεβαίωση με {{name}}",
+  "sso.linkWith": "Σύνδεση λογαριασμού {{name}}",
+  "sso.linkFailed": "Δεν ήταν δυνατή η έναρξη της σύνδεσης λογαριασμού.",
+  "sso.linked": "Ο λογαριασμός ενιαίας σύνδεσης συνδέθηκε.",
+  "sso.claimLinkCreate": "Δημιουργία συνδέσμου ενιαίας σύνδεσης",
+  "sso.claimLinkFailed": "Δεν ήταν δυνατή η δημιουργία του συνδέσμου.",
+  "sso.claimLinkCopied": "Ο σύνδεσμος αντιγράφηκε.",
+  "sso.claimLinkHint":
+    "Στείλτε αυτόν τον σύνδεσμο μίας χρήσης στο άτομο. Η επόμενη ενιαία σύνδεσή του θα συνδεθεί με αυτόν τον λογαριασμό.",
+  "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
+    "Η ενιαία σύνδεση δεν έχει ρυθμιστεί.",
+  "error.reason.OIDC_PUBLIC_URL_REQUIRED":
+    "Η ενιαία σύνδεση χρειάζεται τη δημόσια διεύθυνση URL. Ορίστε την στις Ρυθμίσεις → Ασφάλεια και πρόσβαση.",
+  "error.reason.OIDC_DISPLAY_NAME_INVALID":
+    "Εισαγάγετε όνομα παρόχου έως 100 χαρακτήρες.",
+  "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Εισαγάγετε το μυστικό πελάτη.",
+  "error.reason.OIDC_REQUIRED_GROUP_INVALID":
+    "Το όνομα της απαιτούμενης ομάδας δεν είναι έγκυρο.",
+  "error.reason.OIDC_GROUP_MAPPING_INVALID":
+    "Αυτή η αντιστοίχιση ομάδας δεν είναι έγκυρη.",
+  "error.reason.OIDC_SIGN_IN_EXPIRED":
+    "Η σύνδεση άργησε πολύ ή ξεκίνησε σε άλλο πρόγραμμα περιήγησης. Δοκιμάστε ξανά.",
+  "error.reason.OIDC_SIGN_IN_BUSY":
+    "Βρίσκονται σε εξέλιξη πάρα πολλές συνδέσεις. Δοκιμάστε ξανά σε λίγο.",
+  "error.reason.OIDC_RETURN_PATH_INVALID":
+    "Η σελίδα επιστροφής δεν είναι έγκυρη.",
+  "error.reason.OIDC_ACCOUNT_NOT_LINKED":
+    "Κανένας λογαριασμός Scryer δεν συνδέεται με αυτή τη σύνδεση. Ζητήστε σύνδεσμο από έναν διαχειριστή.",
+  "error.reason.OIDC_ACCOUNT_DISABLED":
+    "Αυτός ο λογαριασμός Scryer δεν μπορεί να συνδεθεί.",
+  "error.reason.OIDC_REQUIRED_GROUP_MISSING":
+    "Ο λογαριασμός σας στον πάροχο δεν ανήκει στην ομάδα που επιτρέπεται να συνδέεται στο Scryer.",
+  "error.reason.OIDC_GROUPS_CLAIM_TOO_MANY":
+    "Ο λογαριασμός σας στον πάροχο ανήκει σε υπερβολικά πολλές ομάδες για να τις διαβάσει το Scryer.",
+  "error.reason.OIDC_CLAIM_LINK_INVALID":
+    "Αυτός ο σύνδεσμος έληξε ή έχει ήδη χρησιμοποιηθεί. Ζητήστε νέο.",
+  "error.reason.OIDC_IDENTITY_ALREADY_LINKED":
+    "Αυτός ο λογαριασμός του παρόχου είναι ήδη συνδεδεμένος με άλλον λογαριασμό Scryer.",
+  "error.reason.OIDC_USER_ALREADY_LINKED":
+    "Αυτός ο λογαριασμός Scryer είναι ήδη συνδεδεμένος με λογαριασμό παρόχου.",
+  "error.reason.OIDC_STEP_UP_SUBJECT_MISMATCH":
+    "Επιβεβαιώστε με τον λογαριασμό παρόχου που είναι συνδεδεμένος με αυτόν τον λογαριασμό Scryer.",
+  "error.reason.OIDC_AUTH_TIME_REQUIRED":
+    "Ο πάροχος δεν ανέφερε πότε συνδεθήκατε, οπότε δεν μπορεί να σας επιβεβαιώσει.",
+  "error.reason.OIDC_CODE_INVALID": "Αυτή η σύνδεση έληξε. Συνδεθείτε ξανά.",
+  "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
+    "Συνδέστε έναν λογαριασμό παρόχου στο προφίλ σας πριν επιβεβαιώσετε με αυτόν.",
+  "settings.sub.ocrTitle": "OCR υποτίτλων εικόνας",
+  "settings.sub.ocrEnabled":
+    "Δημιουργία υποτίτλων κειμένου από υποτίτλους εικόνας",
+  "settings.sub.ocrEnabledHelp":
+    "Όταν ένα αρχείο έχει υπότιτλο PGS ή VobSub σε μια ζητούμενη γλώσσα, ένα εγκατεστημένο plugin OCR τον διαβάζει και αποθηκεύει το κείμενο δίπλα στο βίντεο, αντί για αναζήτηση στους παρόχους. Τα νέα και αναβαθμισμένα αρχεία διαβάζονται αμέσως· τα αρχεία που είναι ήδη στη βιβλιοθήκη περιμένουν τη νυχτερινή εκτέλεση.",
+  "settings.sub.ocrLanguages": "Γλώσσες που μπορεί να διαβάσει: {{languages}}",
+  "settings.sub.ocrLanguagesAny":
+    "Το εγκατεστημένο plugin διαβάζει κάθε γλώσσα για την οποία έχει μοντέλο.",
+  "settings.sub.ocrBacklogTime": "Ώρα έναρξης τη νύχτα",
+  "settings.sub.ocrBacklogHours": "Διάρκεια εκτέλεσης σε ώρες",
+  "settings.sub.ocrBacklogHelp":
+    "Τα αρχεία που είναι ήδη στη βιβλιοθήκη διαβάζονται ένα ένα από την ώρα έναρξης μέχρι να λήξει η διάρκεια εκτέλεσης. Τα υπόλοιπα περιμένουν την επόμενη νύχτα.",
+  "settings.sub.ocrModelNote":
+    "Το πρώτο αρχείο σε μια γλώσσα κατεβάζει το μοντέλο για αυτή τη γλώσσα, κάτι που μπορεί να πάρει μερικά λεπτά.",
+  "settings.sub.ocrPluginRequiredTitle": "Απαιτείται plugin OCR",
+  "settings.sub.ocrPluginRequiredDescription":
+    "Εγκαταστήστε το {{plugin}} για να δημιουργείτε υποτίτλους κειμένου από υποτίτλους εικόνας.",
+  "settings.sub.ocrPluginUnavailable":
+    "Το plugin OCR δεν είναι διαθέσιμο στον κατάλογο plugin.",
+  "settings.sub.ocrPluginDisabled":
+    "Το plugin OCR είναι εγκατεστημένο αλλά ανενεργό. Ενεργοποιήστε το στα Πρόσθετα για να δημιουργείτε υποτίτλους κειμένου από υποτίτλους εικόνας.",
+  "settings.sub.ocrPluginBlocked":
+    "Το plugin OCR δεν μπορεί να εγκατασταθεί: {{reason}}",
+  "settings.sub.cleanupPluginRequiredTitle": "Απαιτείται plugin καθαρισμού",
+  "settings.sub.cleanupPluginRequiredDescription":
+    "Εγκαταστήστε το {{plugin}} για να καθαρίζονται οι υπότιτλοι που λήφθηκαν ή μεταφορτώθηκαν.",
+  "settings.sub.cleanupPluginUnavailable":
+    "Το plugin καθαρισμού δεν είναι διαθέσιμο στον κατάλογο plugin.",
+  "settings.sub.cleanupPluginDisabled":
+    "Το plugin καθαρισμού είναι εγκατεστημένο αλλά ανενεργό. Ενεργοποιήστε το στα Πρόσθετα για να καθαρίζονται οι υπότιτλοι που λήφθηκαν ή μεταφορτώθηκαν.",
+  "settings.sub.cleanupPluginBlocked":
+    "Το plugin καθαρισμού δεν μπορεί να εγκατασταθεί: {{reason}}",
+  "subtitle.tools.cleanup": "Διόρθωση σφαλμάτων OCR",
+  "subtitle.tools.cleanupHelp":
+    "Περνά αυτόν τον υπότιτλο από τους κανόνες ενός εγκατεστημένου plugin καθαρισμού για τη γλώσσα του και δείχνει προεπισκόπηση του αποτελέσματος. Το κουμπί Εφαρμογή το κρατά.",
+  "subtitle.tools.cleanupChanges": "Γραμμές που άλλαξαν: {{count}}",
+  "subtitleMissing.ocrImmediate": "Σε αναμονή για OCR",
+  "subtitleMissing.ocrBacklog": "Νυχτερινό OCR",
+  "subtitleMissing.ocrFailed": "Το OCR απέτυχε",
+  "subtitleMissing.ocrFilter": "Κατάσταση OCR",
+  "subtitleMissing.ocrAll": "Όλες οι καταστάσεις OCR",
+  "subtitleMissing.ocrNone": "Χωρίς OCR",
+  "jobs.builtin.SubtitleOcrBacklog.name": "OCR υποτίτλων εικόνας",
+  "jobs.builtin.SubtitleOcrBacklog.description":
+    "Δημιουργεί υποτίτλους κειμένου από τα κομμάτια υποτίτλων εικόνας των αρχείων που περιμένουν OCR, ένα ένα, μέχρι να λήξει η διάρκεια εκτέλεσης.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length":
+    "Καθημερινά στην ώρα έναρξης του OCR, για τη διάρκεια εκτέλεσης του OCR",
+  "activity.jobs.services.subtitleOcrSchedule": "OCR υποτίτλων εικόνας",
+  "activity.jobs.subtitleOcrOutcome.windowEnded":
+    "Σταμάτησε όταν έληξε η διάρκεια εκτέλεσης· τα υπόλοιπα περιμένουν την επόμενη εκτέλεση",
+  "activity.jobs.subtitleOcrOutcome.filesFailed":
+    "Ορισμένα αρχεία απέτυχαν· για αυτά γίνεται αντί γι' αυτό αναζήτηση στους παρόχους",
+  "error.reason.SUBTITLES_GENERATE_DISABLED":
+    "Το OCR υποτίτλων εικόνας είναι απενεργοποιημένο στις ρυθμίσεις υποτίτλων.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT":
+    "Δεν αναγνωρίστηκε κείμενο σε αυτόν τον υπότιτλο εικόνας.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE":
+    "Ο υπότιτλος που αναγνωρίστηκε είναι μεγαλύτερος από το επιτρεπόμενο μέγεθος.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT":
+    "Η ανάγνωση αυτού του υπότιτλου εικόνας κράτησε πολύ και διακόπηκε.",
+  "error.reason.SUBTITLES_GENERATE_FAILED":
+    "Το plugin OCR δεν μπόρεσε να δημιουργήσει υποτίτλους από αυτόν τον υπότιτλο εικόνας.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED":
+    "Κανένα εγκατεστημένο plugin καθαρισμού δεν έχει κανόνες για τη γλώσσα αυτού του υπότιτλου.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED":
+    "Μόνο υπότιτλοι SRT μπορούν να καθαριστούν.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED":
+    "Το plugin καθαρισμού δεν μπόρεσε να καθαρίσει αυτόν τον υπότιτλο.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID":
+    "Η ώρα έναρξης του OCR πρέπει να είναι ώρα της ημέρας στη μορφή HH:MM.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
+    "Η διάρκεια εκτέλεσης του OCR πρέπει να είναι από 1 έως 24 ώρες.",
+  "pairing.title": "Άλλες συσκευές",
+  "pairing.addDevice": "Προσθήκη συσκευής",
+  "pairing.instructions":
+    "Σαρώστε τον κωδικό ή ανοίξτε αυτή τη διεύθυνση και πληκτρολογήστε τον παρακάτω κωδικό.",
+  "pairing.newCodeIn": "Νέος κωδικός σε {{time}}",
+  "pairing.paused":
+    "Η σύζευξη τέθηκε σε παύση μετά από πάρα πολλούς λανθασμένους κωδικούς. Νέος κωδικός θα εμφανιστεί σε {{time}}.",
+  "pairing.networkOff": "Το Scryer ακούει μόνο αυτή τη συσκευή.",
+  "pairing.noDevices": "Δεν έχει γίνει σύζευξη άλλων συσκευών.",
+  "pairing.deviceLabel": "{{browser}} σε {{platform}}",
+  "pairing.unknownDevice": "Άγνωστη συσκευή",
+  "pairing.added": "Προστέθηκε στις {{date}}",
+  "pairing.qrLabel": "Κωδικός QR σύζευξης",
+  "pairing.failed": "Κάτι πήγε στραβά.",
+  "pairing.enterTitle": "Σύζευξη αυτής της συσκευής",
+  "pairing.enterDescription":
+    "Πληκτρολογήστε τον κωδικό που εμφανίζεται στη συσκευή όπου εκτελείται το Scryer, στις Ρυθμίσεις, Ασφάλεια.",
+  "pairing.codeLabel": "Κωδικός σύζευξης",
+  "pairing.pair": "Σύζευξη",
+  "pairing.pairing": "Σύζευξη…",
+  "error.reason.DEVICE_PAIRING_NOT_OFFERED":
+    "Δεν προσφέρεται κωδικός σύζευξης.",
+  "error.reason.DEVICE_PAIRING_CODE_WRONG":
+    "Αυτός δεν είναι ο κωδικός στην οθόνη.",
+  "error.reason.DEVICE_PAIRING_PAUSED": "Πάρα πολλοί λανθασμένοι κωδικοί.",
+  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT":
+    "Έχει γίνει σύζευξη πάρα πολλών συσκευών.",
+  "error.reason.DEVICE_PAIRING_REMOVED": "Αυτή η συσκευή αφαιρέθηκε.",
+  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY":
+    "Μόνο η συσκευή όπου εκτελείται το Scryer μπορεί να προσθέτει ή να αφαιρεί συσκευές.",
+  "error.reason.DEVICE_PAIRING_SESSION_FIXED":
+    "Μια συζευγμένη συσκευή δεν μπορεί να ξεκινήσει άλλη συνεδρία.",
+  "tvSetup.keyOk": "OK",
+  "tvSetup.keyBack": "ΠΙΣΩ",
+  "tvSetup.hintChoose": "Επιλογή",
+  "tvSetup.hintMove": "Μετακίνηση",
+  "tvSetup.hintBack": "Προηγούμενο βήμα",
+  "tvSetup.hintToggle": "Ενεργοποίηση ή απενεργοποίηση",
+  "tvSetup.hintItsFolders": "Οι φάκελοί του",
+  "tvSetup.hintOpenFolder": "Άνοιγμα φακέλου",
+  "tvSetup.progressCollect": "Βιβλιοθήκη",
+  "tvSetup.progressStorage": "Αποθήκευση",
+  "tvSetup.progressQuality": "Ποιότητα",
+  "tvSetup.progressDownloader": "Πρόγραμμα λήψης",
+  "tvSetup.progressIndexer": "Indexer",
+  "tvSetup.welcomeTitle": "Ρύθμιση του Scryer",
+  "tvSetup.fromPhoneShort": "Από τηλέφωνο",
+  "tvSetup.skip": "Παράλειψη προς το παρόν",
+  "tvSetup.recommended": "Προτείνεται",
+  "tvSetup.phoneWaiting": "Αναμονή για τηλέφωνο ή φορητό υπολογιστή",
+  "tvSetup.phoneTitle": "Ολοκληρώστε σε τηλέφωνο ή φορητό υπολογιστή",
+  "tvSetup.phoneStep1": "Συνδεθείτε στο ίδιο δίκτυο με αυτή την τηλεόραση",
+  "tvSetup.phoneStep2": "Σαρώστε τον κωδικό",
+  "tvSetup.phoneStep2Note":
+    "Ή ανοίξτε τη διεύθυνση σε πρόγραμμα περιήγησης και πληκτρολογήστε τον κωδικό.",
+  "tvSetup.phoneStep3": "Συνεχίστε εκεί",
+  "tvSetup.phoneStep3Note":
+    "Το τηλέφωνο παραμένει συνδεδεμένο. Αφαιρέστε το όποτε θέλετε από τις Ρυθμίσεις.",
+  "tvSetup.phoneHere": "Ρύθμιση εδώ τελικά",
+  "tvSetup.pairOrOpen":
+    "ή ανοίξτε αυτή τη διεύθυνση και πληκτρολογήστε τον κωδικό",
+  "tvSetup.pairNetworkOff":
+    "Προς το παρόν το Scryer απαντά μόνο σε αυτή την τηλεόραση. Ένα τηλέφωνο ή φορητός μπορεί να συνδεθεί όταν απαντά και στο οικιακό σας δίκτυο.",
+  "tvSetup.pairAllow": "Να επιτρέπονται άλλες συσκευές",
+  "tvSetup.pairAllowNote":
+    "Το Scryer επανεκκινείται, κάτι που διαρκεί λίγα δευτερόλεπτα. Μια συσκευή εξακολουθεί να χρειάζεται τον κωδικό αυτής της οθόνης για να μπει.",
+  "tvSetup.collectTitle": "Τι συλλέγετε;",
+  "tvSetup.storageTitle": "Πού να βρίσκεται η βιβλιοθήκη σας;",
+  "tvSetup.storageOwn": "Ο φάκελος του ίδιου του Scryer",
+  "tvSetup.storageInternal": "Εσωτερικός χώρος αποθήκευσης",
+  "tvSetup.storageRoom": "{{available}} ελεύθερα από {{total}}",
+  "tvSetup.storageRoomUnknown": "Άγνωστος ελεύθερος χώρος",
+  "tvSetup.storageSmall": "Πολύ μικρός για βιβλιοθήκη",
+  "tvSetup.storageNone": "Δεν βρέθηκε χώρος αποθήκευσης.",
+  "tvSetup.storagePlanTitle": "Νέα βιβλιοθήκη σε: {{name}}",
+  "tvSetup.storageFits": "Ταινίες που χωρούν σε 1080p: περίπου {{count}}",
+  "tvSetup.storageShared":
+    "Ένας διακομιστής πολυμέσων σε αυτή την τηλεόραση διαβάζει αμέσως τα νέα αρχεία.",
+  "tvSetup.storageOwnPrivate":
+    "Άλλες εφαρμογές δεν μπορούν να διαβάσουν αυτόν τον φάκελο.",
+  "tvSetup.storageUse": "Χρήση αυτού του δίσκου",
+  "tvSetup.chooseFolders": "Επιλογή φακέλων",
+  "tvSetup.foldersTitle": "Επιλέξτε τους φακέλους",
+  "tvSetup.foldersBody":
+    "Για βιβλιοθήκη που έχετε ήδη. Το Scryer διαβάζει ό,τι υπάρχει και τοποθετεί τα νέα δίπλα.",
+  "tvSetup.foldersChoose": "Επιλέξτε φάκελο",
+  "tvSetup.foldersChoosing": "Γίνεται επιλογή",
+  "tvSetup.foldersChosen": "Επιλέχθηκε",
+  "tvSetup.foldersLeft":
+    "Επιλέξτε έναν φάκελο για το καθένα για να συνεχίσετε.",
+  "tvSetup.foldersFor": "Φάκελος για: {{name}}",
+  "tvSetup.foldersUp": "Έναν φάκελο πάνω",
+  "tvSetup.foldersUse": "Χρήση: {{name}}",
+  "tvSetup.foldersNew": "Νέος φάκελος: {{name}}",
+  "tvSetup.foldersTooMany": "Εμφανίζονται οι πρώτοι {{count}} φάκελοι.",
+  "tvSetup.foldersAllChosen": "Όλοι οι φάκελοι έχουν επιλεγεί.",
+  "tvSetup.qualityTitle": "Πόσο καλή να είναι η εικόνα;",
+  "tvSetup.qualityBody":
+    "Η εικόνα που επιδιώκει το Scryer. Παίρνει την καλύτερη κυκλοφορία έως αυτό το επίπεδο και την αναβαθμίζει όταν εμφανιστεί καλύτερη.",
+  "tvSetup.qualityFilmSize": "Μια ταινία πιάνει περίπου",
+  "tvSetup.qualityFits": "Ταινίες που χωρούν, περίπου",
+  "tvSetup.qualityCounted":
+    "Υπολογίστηκε με βάση τα {{available}} ελεύθερα σε: {{name}}. Οι Ταινίες, οι Σειρές και το Anime μπορούν να διαφέρουν αργότερα, στις Ρυθμίσεις.",
+  "tvSetup.qualityLater":
+    "Οι Ταινίες, οι Σειρές και το Anime μπορούν να διαφέρουν αργότερα, στις Ρυθμίσεις.",
+  "tvSetup.scryerDoes": "Βρίσκει και τακτοποιεί",
+  "tvSetup.weaverDoes": "Κατεβάζει",
+  "tvSetup.weaverLooking": "Αναζήτηση του Weaver σε αυτή την τηλεόραση…",
+  "tvSetup.weaverHere": "Το Weaver είναι σε αυτή την τηλεόραση",
+  "tvSetup.weaverHereBody":
+    "Το Scryer ζητά πρόσβαση από το Weaver. Λέτε ναι μία φορά, στην οθόνη του Weaver, και δεν χρειάζεται να πληκτρολογήσετε τίποτα.",
+  "tvSetup.weaverConnect": "Σύνδεση του Weaver",
+  "tvSetup.weaverConnected": "Το Weaver είναι συνδεδεμένο",
+  "tvSetup.weaverMay": "Το Scryer μπορεί",
+  "tvSetup.weaverRuns": "Το Weaver εκτελείται",
+  "tvSetup.weaverOnThisTv": "Σε αυτή την τηλεόραση",
+  "tvSetup.otherDownloader": "Χρήση άλλου προγράμματος λήψης",
+  "tvSetup.otherDownloaderNote":
+    "SABnzbd, NZBGet, qBittorrent και άλλα στο δίκτυό σας",
+  "tvSetup.downloaderTitle": "Τι να κατεβάζει για το Scryer;",
+  "tvSetup.weaverNotInstalled":
+    "Το Weaver δεν υπάρχει ακόμη σε αυτή την τηλεόραση.",
+  "tvSetup.weaverNotStarted":
+    "Το Weaver υπάρχει σε αυτή την τηλεόραση αλλά δεν εκτελείται.",
+  "tvSetup.weaverNotAnswering": "Το Weaver δεν απαντά.",
+  "tvSetup.weaverNotRecognised":
+    "Το Weaver σε αυτή την τηλεόραση δεν δέχεται αιτήματα από αυτό το αντίγραφο του Scryer.",
+  "tvSetup.weaverNoAddress": "Το Weaver δεν είπε πού εκτελείται.",
+  "tvSetup.lookAgain": "Έλεγχος ξανά",
+  "tvSetup.lookAgainNote": "Το Weaver είναι πλέον εγκατεστημένο και εκτελείται",
+  "tvSetup.skipDownloaderNote":
+    "Το Scryer μπορεί να αναζητά, αλλά δεν κατεβαίνει τίποτα ακόμη",
+  "tvSetup.weaverWhat": "Usenet και torrent, σε αυτή την τηλεόραση",
+  "tvSetup.indexerTitle": "Ένα βήμα χρειάζεται πληκτρολόγιο",
+  "tvSetup.indexerBody":
+    "Ο indexer είναι το μέρος όπου αναζητά το Scryer. Για να προσθέσετε έναν χρειάζονται μια διεύθυνση και ένα μακρύ κλειδί, οπότε κάντε το από τηλέφωνο ή φορητό.",
+  "tvSetup.indexerWaiting": "Αναμονή για indexer",
+  "tvSetup.indexerSaved": "Ένας indexer αποθηκεύτηκε",
+  "tvSetup.indexerPaired": "Ένα τηλέφωνο ή φορητός έχει συζευχθεί",
+  "tvSetup.indexerPairedNote": "Προσθέστε εκεί τον indexer, στις Ρυθμίσεις",
+  "tvSetup.readyTitle": "Το Scryer είναι έτοιμο",
+  "tvSetup.readyCollecting": "Συλλογή",
+  "tvSetup.readyWeaverHere": "Weaver, σε αυτή την τηλεόραση",
+  "tvSetup.readyAdded": "Προστέθηκε",
+  "tvSetup.readyDownloaderNone": "Κανένα ακόμη, οπότε δεν κατεβαίνει τίποτα",
+  "tvSetup.readyIndexerNone": "Κανένας ακόμη, οπότε δεν βρίσκεται τίποτα",
+  "tvSetup.readyOpen": "Άνοιγμα του Scryer",
+  "tvSetup.readyAddIndexer": "Προσθήκη indexer",
+  "tvApp.rail": "Κύριο μενού",
+  "tvApp.newest": "Νεότερο στη βιβλιοθήκη σας",
+  "tvApp.recentlyAdded": "Προστέθηκαν πρόσφατα",
+  "tvApp.seeAll": "Προβολή όλων",
+  "tvApp.downloading": "Λήψη τώρα",
+  "tvApp.watchIn": "Παρακολούθηση στο {{server}}",
+  "tvApp.searchBetter": "Εύρεση καλύτερης κυκλοφορίας",
+  "tvApp.searchTitle": "Αναζήτηση",
+  "tvApp.searchEpisodes": "Αναζήτηση επεισοδίων που λείπουν",
+  "tvApp.searchStarted": "Αναζήτηση για {{title}}",
+  "tvApp.searchSeasonStarted":
+    "Αναζήτηση για τη σεζόν {{number}} του {{title}}",
+  "tvApp.searchFailed": "Η αναζήτηση δεν μπόρεσε να ξεκινήσει",
+  "tvApp.saveFailed": "Δεν ήταν δυνατή η αποθήκευση",
+  "tvApp.loadFailed": "Δεν ήταν δυνατή η φόρτωση",
+  "tvApp.emptyHome": "Η βιβλιοθήκη σας είναι άδεια",
+  "tvApp.emptyLibrary": "Τίποτα εδώ ακόμη",
+  "tvApp.titleGone": "Αυτός ο τίτλος δεν υπάρχει πλέον στη βιβλιοθήκη",
+  "tvApp.titlesCount": "Τίτλοι: {{count}}",
+  "tvApp.onDisk": "Στον δίσκο: {{size}}",
+  "tvApp.noFile": "Κανένα αρχείο ακόμη",
+  "tvApp.noFileWatching": "Το Scryer περιμένει μια κυκλοφορία.",
+  "tvApp.noFileNotWatching":
+    "Αυτός ο τίτλος δεν παρακολουθείται, οπότε το Scryer δεν τον αναζητά.",
+  "tvApp.factHdr": "HDR",
+  "tvApp.specials": "Ειδικά επεισόδια",
+  "tvApp.episodesHave": "Επεισόδια: {{have}} από {{expected}}",
+  "tvApp.activityEmpty": "Δεν γίνεται καμία λήψη",
+  "tvApp.timeLeft": "απομένουν {{time}}",
+  "tvApp.searchPrompt":
+    "Βρείτε έναν τίτλο στη βιβλιοθήκη σας ή έναν νέο για προσθήκη",
+  "tvApp.searchNew": "Δεν υπάρχει ακόμη στη βιβλιοθήκη σας",
+  "tvApp.addOptions": "Επιλογές",
+  "tvApp.addTo": "Προσθήκη σε: {{library}}",
+  "tvApp.alreadyInLibrary": "Το {{name}} υπάρχει ήδη στη βιβλιοθήκη σας",
+  "tvApp.addFailed": "Δεν ήταν δυνατή η προσθήκη",
+  "tvApp.tomorrow": "Αύριο",
+  "tvApp.calendarEmpty": "Τίποτα τις επόμενες δύο εβδομάδες",
+  "tvApp.storageEmpty": "Δεν υπάρχουν ακόμη φάκελοι βιβλιοθήκης.",
+  "tvApp.seasonEmpty": "Δεν υπάρχουν ακόμη επεισόδια σε αυτή τη σεζόν",
+  "tvApp.searchNewFailed": "Δεν ήταν δυνατή η αναζήτηση νέων τίτλων",
+  "tvApp.emptyHomeSearchNote":
+    "Αναζητήστε μια ταινία ή μια σειρά για να την προσθέσετε.",
+  "label.scrollDownIn": "{{label}}: κύλιση κάτω",
+  "title.metadataInactive": "Ανενεργά μεταδεδομένα",
+  "title.table.ratingScryer": "Βαθμολογία Scryer",
+  "label.notApplicable": "Δεν ισχύει",
+  "rulePacks.changesAdded": "Προστέθηκαν ({{count}})",
+  "rulePacks.changesChanged": "Άλλαξαν ({{count}})",
+  "rulePacks.changesRemoved": "Αφαιρέθηκαν ({{count}})",
+  "rulePacks.reviewChanges":
+    "Ελέγξτε τις αλλαγές στο {{name}} πριν τις εφαρμόσετε.",
+  "rulePacks.removeConfirm":
+    "Να αφαιρεθεί το {{name}} και οι κανόνες του που παρακολουθούνται; Τα προσαρμοσμένα αντίγραφα παραμένουν.",
+  "manualImport.archivePluginRequired":
+    "Αυτή η εισαγωγή έχει αποκλειστεί επειδή η λήψη περιέχει συμπιεσμένα αρχεία. Εγκαταστήστε, ενημερώστε ή ενεργοποιήστε το πρόσθετο εξαγωγής συμπιεσμένων αρχείων και εισαγάγετε ξανά.",
+  "pending.status.waiting": "Σε αναμονή",
+  "pending.status.standby": "Εφεδρικό",
+  "pending.status.processing": "Σε επεξεργασία",
+  "pending.status.superseded": "Αντικαταστάθηκε",
+  "pending.status.expired": "Έληξε",
+  "pending.status.dismissed": "Απορρίφθηκε",
+  "pending.phase.closed": "Έκλεισε",
+  "pending.phase.scheduled": "Προγραμματισμένο",
+  "label.scrollRight": "Κύλιση δεξιά",
+  "label.scrollLeft": "Κύλιση αριστερά",
+  "transcoding.tab.optical": "Οπτικοί δίσκοι",
+  "activity.optical": "Οπτικοί δίσκοι",
+  "optical.settings.title": "Οπτικοί δίσκοι",
+  "optical.settings.help":
+    "Εισαγωγή ταινιών και επεισοδίων από δίσκους Blu-ray και DVD στη μονάδα ενός εργάτη διακωδικοποίησης.",
+  "optical.settings.needsPermission":
+    "Μόνο οι διαχειριστές που διαχειρίζονται τις ρυθμίσεις συστήματος μπορούν να αλλάξουν τις ρυθμίσεις οπτικών δίσκων.",
+  "optical.settings.enabled": "Εισαγωγή από οπτικούς δίσκους",
+  "optical.settings.enabledHelp":
+    "Όσο είναι απενεργοποιημένο, δεν εμφανίζεται καμία μονάδα και δεν διαβάζεται κανένας δίσκος.",
+  "optical.settings.ejectAfterRead": "Εξαγωγή μετά την ανάγνωση",
+  "optical.settings.ejectAfterReadHelp":
+    "Άνοιγμα της θήκης μόλις ένας δίσκος διαβαστεί επιτυχώς.",
+  "optical.workerDrives": "Οπτικές μονάδες",
+  "optical.driveNumber": "Μονάδα {{number}}",
+  "optical.inspecting": "Επιθεώρηση σε εξέλιξη…",
+  "optical.noDrives": "Δεν υπάρχουν συνδεδεμένες οπτικές μονάδες.",
+  "optical.noDrivesHelp":
+    "Οι μονάδες εμφανίζονται εδώ όταν η εισαγωγή από οπτικούς δίσκους είναι ενεργή και ένας εργάτης με μονάδα συνδεθεί.",
+  "optical.driveState.EMPTY": "Χωρίς δίσκο",
+  "optical.driveState.LOADING": "Φόρτωση δίσκου",
+  "optical.driveState.READY": "Ο δίσκος είναι έτοιμος",
+  "optical.driveState.READING": "Ανάγνωση",
+  "optical.driveState.PERMISSION_DENIED": "Χωρίς πρόσβαση στη μονάδα",
+  "optical.driveState.UNAVAILABLE": "Δεν αποκρίνεται",
+  "optical.driveState.FAULTED": "Βλάβη μονάδας",
+  "optical.driveState.UNKNOWN": "Άγνωστο",
+  "optical.discFormat.UNKNOWN": "Άλλη μορφή",
+  "optical.refusal.disabled":
+    "Η εισαγωγή από οπτικούς δίσκους είναι απενεργοποιημένη.",
+  "optical.refusal.driveNotFound": "Αυτή η μονάδα δεν είναι πλέον συνδεδεμένη.",
+  "optical.refusal.driveBusy": "Η μονάδα διαβάζει ήδη έναν δίσκο.",
+  "optical.refusal.drivePermissionDenied":
+    "Ο εργάτης δεν έχει πρόσβαση στην οπτική μονάδα.",
+  "optical.refusal.discChanged":
+    "Ο δίσκος στη μονάδα άλλαξε. Επιθεωρήστε τον ξανά.",
+  "optical.refusal.discRemoved": "Η μονάδα είναι άδεια.",
+  "optical.refusal.anotherDisc":
+    "Υπάρχει άλλος δίσκος στη μονάδα. Επανατοποθετήστε τον δίσκο που διάβαζε αυτή η εισαγωγή.",
+  "optical.refusal.discUnreadable": "Ο δίσκος δεν μπορεί να διαβαστεί.",
+  "optical.refusal.discCopyProtected":
+    "Η μονάδα αρνήθηκε να διαβάσει τα αρχεία πληροφοριών αυτού του δίσκου λόγω της προστασίας αντιγραφής του.",
+  "optical.refusal.discFormatUnsupported":
+    "Αυτή η μορφή δίσκου δεν υποστηρίζεται.",
+  "optical.refusal.navigationTooLarge":
+    "Τα αρχεία πλοήγησης του δίσκου είναι πολύ μεγάλα για ανάγνωση.",
+  "optical.refusal.readerUnavailable":
+    "Το πρόγραμμα ανάγνωσης για αυτή την ανάγνωση δεν είναι έτοιμο στον εργάτη ή δεν μπορεί να διαβάσει αυτόν τον δίσκο.",
+  "optical.refusal.readerKeysMissing":
+    "Το FreeMKV δεν έχει κλειδί για αυτόν τον δίσκο. Διαβάστε τον με καταχωρισμένο MakeMKV ή, για Blu-ray, προσθέστε ένα αρχείο κλειδιών που περιέχει το κλειδί του.",
+  "optical.refusal.readerRegistrationRequired":
+    "Το MakeMKV χρειάζεται κλειδί καταχώρισης για να διαβάσει αυτόν τον δίσκο.",
+  "optical.refusal.readerCannotOpen":
+    "Ο αναγνώστης δεν μπόρεσε να ανοίξει τον δίσκο.",
+  "optical.refusal.readerFailed": "Ο αναγνώστης σταμάτησε με σφάλμα.",
+  "optical.refusal.workerScratchInsufficient":
+    "Ο εργάτης δεν έχει αρκετό ελεύθερο χώρο για να διαβάσει τον δίσκο.",
+  "optical.refusal.scratchInsufficient":
+    "Το Scryer δεν έχει αρκετό ελεύθερο χώρο για να παραλάβει τον δίσκο.",
+  "optical.refusal.workerDisconnected": "Ο εργάτης αποσυνδέθηκε.",
+  "optical.refusal.workerBusy":
+    "Ο εργάτης το απέρριψε, επειδή ήταν απασχολημένος με άλλη εργασία. Δοκιμάστε ξανά.",
+  "optical.refusal.readIncomplete":
+    "Η ανάγνωση τελείωσε πριν διαβαστεί ολόκληρος ο δίσκος.",
+  "optical.refusal.uploadFailed":
+    "Η αντιγραφή από τον εργάτη στο Scryer απέτυχε. Δοκιμάστε ξανά.",
+  "optical.refusal.readerStalled":
+    "Το πρόγραμμα ανάγνωσης σταμάτησε να προχωρά. Καθαρίστε τον δίσκο αν χρειάζεται και δοκιμάστε ξανά.",
+  "optical.refusal.workerFailed":
+    "Ο εργάτης της μονάδας παρουσίασε εσωτερικό σφάλμα. Δοκιμάστε ξανά.",
+  "optical.refusal.workerRefused":
+    "Ο εργάτης της μονάδας αρνήθηκε λόγω δικού του προβλήματος. Ελέγξτε τον εργάτη και δοκιμάστε ξανά.",
+  "optical.refusal.uploadVerificationFailed":
+    "Το αντίγραφο που ελήφθη από τον εργάτη απέτυχε στον έλεγχο.",
+  "optical.refusal.selectionStale":
+    "Οι τίτλοι του δίσκου άλλαξαν. Ελέγξτε ξανά την επιλογή.",
+  "optical.refusal.selectionTooLarge": "Έχουν επιλεγεί πάρα πολλοί τίτλοι.",
+  "optical.refusal.copyExpired": "Το αντίγραφο αυτού του δίσκου έληξε.",
+  "optical.refusal.previewUnavailable":
+    "Κανένας συνδεδεμένος εργάτης δεν μπορεί να δημιουργήσει προεπισκοπήσεις. Συνδέστε έναν που εκτελεί το ffmpeg του Scryer.",
+  "optical.refusal.previewLimit":
+    "Εκτελούνται πάρα πολλές προεπισκοπήσεις. Δοκιμάστε ξανά σε λίγο.",
+  "optical.refusal.settingInvalid":
+    "Μια διαδρομή είναι πολύ μεγάλη ή περιέχει χαρακτήρες ελέγχου.",
+  "optical.discFormat.BLU_RAY": "Blu-ray",
+  "optical.discFormat.UHD": "UHD Blu-ray",
+  "optical.discFormat.DVD": "DVD",
+  "optical.refusal.navigationTimedOut":
+    "Ο worker δεν ολοκλήρωσε εγκαίρως την ανάγνωση των αρχείων πλοήγησης του δίσκου.",
+  "optical.refusal.importNotFound": "Αυτή η εισαγωγή δίσκου δεν υπάρχει πλέον.",
+  "optical.refusal.importNotReady":
+    "Ο δίσκος δεν έχει ελεγχθεί ακόμη ή η ανάγνωσή του έχει ήδη ξεκινήσει.",
+  "optical.refusal.importEnded": "Αυτή η εισαγωγή δίσκου έχει ήδη τελειώσει.",
+  "optical.refusal.cursorInvalid": "Η λίστα έχει αλλάξει. Φορτώστε την ξανά.",
+  "optical.refusal.ejectFailed": "Η θήκη της μονάδας δεν μπόρεσε να ανοίξει.",
+  "optical.refusal.workerDisabled":
+    "Η ανάγνωση δίσκων είναι απενεργοποιημένη για αυτόν τον worker.",
+  "optical.refusal.workerFfmpegUnsupported":
+    "Αυτός ο worker δεν μπορεί να διαβάσει δίσκους, να εμφανίσει μενού ή να δημιουργήσει προεπισκοπήσεις, επειδή δεν εκτελεί αρκετά πρόσφατη έκδοση του ffmpeg του Scryer. Ενημερώστε τον worker και το ffmpeg του και μην ορίσετε άλλο ffmpeg για αυτόν.",
+  "optical.refusal.workerPaused":
+    "Ο worker αυτής της μονάδας είναι σε παύση στο μηχάνημά του. Συνεχίστε τον από εκεί και δοκιμάστε ξανά.",
+  "optical.refusal.keyFileNameInvalid":
+    "Δώστε στο αρχείο κλειδιών ένα απλό όνομα αρχείου.",
+  "optical.refusal.makemkvKeyInvalid":
+    "Αυτό δεν είναι κλειδί καταχώρισης MakeMKV. Ελέγξτε ότι αντιγράφηκε ολόκληρο.",
+  "optical.refusal.keyFileEmpty": "Το αρχείο κλειδιών είναι κενό.",
+  "optical.refusal.keyFileTooLarge":
+    "Ένα αρχείο κλειδιών μπορεί να είναι έως 256 MiB.",
+  "optical.refusal.keyFileLimit":
+    "Το Scryer κρατά έως 16 αρχεία κλειδιών. Αφαιρέστε πρώτα ένα.",
+  "optical.refusal.keyFileNotFound":
+    "Αυτό το αρχείο κλειδιών δεν διατηρείται πλέον.",
+  "optical.refusal.keyFileUploadBusy":
+    "Ανεβαίνει ήδη ένα άλλο αρχείο κλειδιών. Δοκιμάστε ξανά μόλις ολοκληρωθεί.",
+  "optical.refusal.menuPictureNotFound":
+    "Το μενού του δίσκου δεν έχει τέτοια εικόνα.",
+  "optical.refusal.previewNotFound":
+    "Η εισαγωγή δεν έχει τέτοια προεπισκόπηση.",
+  "optical.refusal.previewCannotBeRemade":
+    "Αυτή η προεπισκόπηση δεν μπορεί να δημιουργηθεί ξανά: το αντίγραφο του δίσκου δεν διατηρείται πλέον.",
+  "optical.refusal.previewTimedOut":
+    "Η προεπισκόπηση δεν δημιουργήθηκε εγκαίρως.",
+  "optical.refusal.previewTicketInvalid":
+    "Αυτό το απόσπασμα δεν μπορεί πλέον να ανοίξει. Ανοίξτε το ξανά.",
+  "optical.refusal.previewTicketExpired":
+    "Η πρόσβαση σε αυτό το απόσπασμα έληξε. Ανοίξτε το ξανά.",
+  "optical.drive.import": "Εισαγωγή",
+  "optical.drive.continueImport": "Συνέχεια εισαγωγής",
+  "optical.drive.eject": "Εξαγωγή δίσκου",
+  "optical.ejected": "Η θήκη της μονάδας άνοιξε.",
+  "optical.importCancelled": "Η εισαγωγή δίσκου ακυρώθηκε.",
+  "optical.imports.title": "Εισαγωγές δίσκων",
+  "optical.imports.empty": "Δεν υπάρχουν ακόμη εισαγωγές δίσκων.",
+  "optical.importView.title": "Εισαγωγή δίσκου",
+  "optical.discImport.titleHeading": "Εισαγωγή δίσκου",
+  "optical.discImport.chooseTitle":
+    "Επιλέξτε τον τίτλο της βιβλιοθήκης στον οποίο θα εισαχθεί ο δίσκος.",
+  "optical.discImport.titlePlaceholder": "Αναζήτηση στη βιβλιοθήκη σας",
+  "optical.menu.pending":
+    "Το μενού του δίσκου εμφανίζεται μόλις αντιγραφεί ο δίσκος.",
+  "optical.menu.fetchingAhead":
+    "Λήψη και σχεδίαση του μενού του δίσκου… Μπορεί να διαρκέσει πολλά λεπτά· στο μεταξύ μπορείτε να επιλέξετε τίτλους.",
+  "optical.import.runInBackground": "Εκτέλεση στο παρασκήνιο",
+  "optical.menu.fetchingProtected":
+    "Ανάγνωση του προστατευμένου μενού από τον δίσκο: {{read}} από {{total}}",
+  "optical.menu.aheadNoRegistration":
+    "Το μενού εμφανίζεται μετά την αντιγραφή. Μπορεί να έρθει πριν από αυτήν όταν το MakeMKV του worker είναι εγγεγραμμένο.",
+  "optical.menu.aheadLibraryMissing":
+    "Το μενού εμφανίζεται μετά την αντιγραφή: η βιβλιοθήκη του MakeMKV δεν είναι εγκατεστημένη στον worker.",
+  "optical.menu.aheadLibraryNotLoaded":
+    "Το μενού εμφανίζεται μετά την αντιγραφή: η βιβλιοθήκη του MakeMKV υπάρχει στον worker, αλλά το σύστημά του δεν τη φόρτωσε.",
+  "optical.menu.aheadNoRoom":
+    "Το μενού εμφανίζεται μετά την αντιγραφή: ο worker δεν έχει αρκετό ελεύθερο χώρο για τα αρχεία του μενού.",
+  "optical.menu.aheadCopyProtected":
+    "Το μενού εμφανίζεται μετά την αντιγραφή: η προστασία αντιγραφής του δίσκου εμπόδισε τον worker να το διαβάσει νωρίτερα.",
+  "optical.menu.aheadStalled":
+    "Το μενού εμφανίζεται μετά την αντιγραφή: ο δίσκος σταμάτησε να δίνει δεδομένα ενώ ο worker διάβαζε το μενού.",
+  "optical.menu.language": "Γλώσσα μενού: {{language}}",
+  "optical.menu.java":
+    "Το μενού αυτού του δίσκου είναι μενού Java και δεν είναι γνωστό τι αναπαράγουν τα στοιχεία του. Η σειρά αναπαραγωγής, τα καρέ κεφαλαίων και τα αποσπάσματα παραμένουν διαθέσιμα.",
+  "optical.menu.partial":
+    "Δεν ήταν δυνατή η πλήρης εμφάνιση του μενού αυτού του δίσκου, οπότε μπορεί να λείπουν σελίδες, στοιχεία ή εικόνες.",
+  "optical.menu.nothing":
+    "Το μενού αυτού του δίσκου δεν έχει σελίδα με κάτι για επιλογή.",
+  "optical.menu.cutShort":
+    "Η σχεδίαση του μενού αυτού του δίσκου διακόπηκε πριν ετοιμαστεί κάποια σελίδα του.",
+  "optical.menu.damaged":
+    "Δεν ήταν δυνατή η εμφάνιση του μενού αυτού του δίσκου: ένα αρχείο που χρειάζεται λείπει ή είναι κατεστραμμένο.",
+  "optical.menu.scrambled":
+    "Δεν ήταν δυνατή η εμφάνιση του μενού αυτού του δίσκου: τα αρχεία του είναι ακόμη κρυπτογραφημένα.",
+  "optical.menu.limit":
+    "Δεν ήταν δυνατή η εμφάνιση του μενού αυτού του δίσκου: χρειάζεται περισσότερη μνήμη ή χρόνο από όσο του δίνεται.",
+  "optical.menu.none": "Αυτός ο δίσκος δεν έχει μενού.",
+  "optical.menu.unreadable":
+    "Δεν ήταν δυνατή η ανάγνωση του μενού του δίσκου. Η σειρά αναπαραγωγής, τα καρέ κεφαλαίων και τα αποσπάσματα παραμένουν διαθέσιμα.",
+  "optical.menu.page": "Σελίδα {{number}} από {{count}}",
+  "optical.menu.buttonLabel": "Κουμπί {{number}}: {{action}}",
+  "optical.menu.opensPage": "Ανοίγει τη σελίδα μενού {{number}}",
+  "optical.menu.heading": "Μενού δίσκου",
+  "optical.menu.enlarge": "Μεγαλύτερο",
+  "optical.menu.selectsTitle": "Επιλέγει {{title}}",
+  "optical.menu.selectsTitleChapter":
+    "Επιλέγει {{title}} από το κεφάλαιο {{chapter}}",
+  "optical.menu.audioTrack": "κομμάτι ήχου {{number}}",
+  "optical.menu.subtitleTrack": "κομμάτι υποτίτλων {{number}}",
+  "optical.menu.angle": "γωνία {{number}}",
+  "optical.menu.playAll":
+    "Αναπαράγει {{count}} τίτλους τον έναν μετά τον άλλο και δεν επιλέγει τίποτα",
+  "optical.menu.playAllAs":
+    "Αναπαράγει τα πάντα ως {{title}} και δεν επιλέγει τίποτα",
+  "optical.menu.titleNotOffered":
+    "Αναπαράγει έναν τίτλο που δεν προσφέρεται για εισαγωγή",
+  "optical.menu.selectsNothing": "Δεν επιλέγει τίποτα σε αυτόν τον δίσκο",
+  "optical.menu.dependsOn.resume":
+    "Συνεχίζει τον τίτλο που έπαιζε όταν άνοιξε το μενού",
+  "optical.menu.dependsOn.before":
+    "Το τι αναπαράγει εξαρτάται από το τι επιλέχθηκε ή αναπαράχθηκε πριν",
+  "optical.menu.dependsOn.random": "Αναπαράγει κάτι τυχαίο",
+  "optical.menu.dependsOn.timer":
+    "Το τι αναπαράγει εξαρτάται από έναν χρονοδιακόπτη",
+  "optical.menu.dependsOn.selection":
+    "Το τι αναπαράγει εξαρτάται από το ποιο κουμπί ήταν επιλεγμένο σε άλλη σελίδα",
+  "optical.menu.dependsOn.position":
+    "Το τι αναπαράγει εξαρτάται από το μέχρι πού αναπαράχθηκε ένας τίτλος",
+  "optical.menu.dependsOn.unread":
+    "Δεν είναι γνωστό τι αναπαράγει: ένα μέρος του μενού δεν ήταν δυνατό να διαβαστεί",
+  "optical.menu.dependsOn.nowhere": "Δεν οδηγεί πουθενά σε αυτόν τον δίσκο",
+  "optical.menu.dependsOn.limit":
+    "Δεν είναι γνωστό τι αναπαράγει: οι εντολές του είναι πολύ μεγάλες για να ακολουθηθούν",
+  "optical.menu.dependsOn.unknown":
+    "Το τι αναπαράγει κρίνεται μόνο κατά την αναπαραγωγή του δίσκου",
+  "activity.opticalWaiting": "Δίσκοι που περιμένουν εισαγωγή: {{count}}",
+  "optical.discKind.audioCd": "CD ήχου",
+  "optical.drive.notVideo": "Δεν είναι δίσκος βίντεο",
+  "optical.drive.imported": "Έγινε εισαγωγή",
+  "optical.status.starting": "Λήψη λίστας τίτλων",
+  "optical.start.planTranscodeWith": "διακωδικοποιείται με {{profile}}",
+  "optical.refusal.startFailed":
+    "Δεν ήταν δυνατή η έναρξη της εισαγωγής. Ξεκινήστε την ξανά.",
+  "optical.refusal.titleNotDecrypted":
+    "Μέρος αυτού του τίτλου έμεινε κρυπτογραφημένο. Διαβάστε τον ξανά.",
+  "optical.refusal.titleSyncLost":
+    "Το MakeMKV επέστρεψε για αυτόν τον τίτλο δεδομένα που δεν είναι βίντεο. Διαβάστε τον ξανά.",
+  "optical.refusal.titleLibraryEnded":
+    "Το MakeMKV σταμάτησε ενώ διάβαζε αυτόν τον τίτλο. Διαβάστε τον ξανά.",
+  "optical.refusal.titleLibraryMissing":
+    "Η βιβλιοθήκη του MakeMKV δεν είναι εγκατεστημένη στον worker.",
+  "optical.refusal.titleLibraryNotLoaded":
+    "Η βιβλιοθήκη του MakeMKV υπάρχει στον worker, αλλά το σύστημά του δεν τη φόρτωσε.",
+  "optical.refusal.titleDiscNotOpened":
+    "Το MakeMKV δεν μπόρεσε να ανοίξει τον δίσκο.",
+  "optical.refusal.titleNoRegistration":
+    "Το MakeMKV στον worker δεν είναι εγγεγραμμένο.",
+  "optical.refusal.titleNotOnDisc":
+    "Ο δίσκος δεν περιέχει ολόκληρο το βίντεο αυτού του τίτλου.",
+  "optical.refusal.titleReadStopped": "Η ανάγνωση αυτού του τίτλου διακόπηκε.",
+  "optical.refusal.titleReadTimedOut":
+    "Η ανάγνωση αυτού του τίτλου διήρκεσε πάρα πολύ.",
+  "optical.refusal.titleNoRoom":
+    "Ο worker δεν έχει αρκετό ελεύθερο χώρο για αυτόν τον τίτλο.",
+  "optical.refusal.titleNotWritten":
+    "Ο worker δεν μπόρεσε να αποθηκεύσει αυτόν τον τίτλο.",
+  "optical.refusal.titleHelperFailed":
+    "Η ανάγνωση αυτού του τίτλου απέτυχε στον worker.",
+  "optical.cause.rangesNotRead":
+    "Δεν διαβάστηκε όλο το βίντεο των επιλεγμένων τίτλων.",
+  "optical.preview.none": "Δεν υπάρχουν ακόμη προεπισκοπήσεις.",
+  "optical.earlyPreview.scrambled":
+    "Οι προεπισκοπήσεις αυτού του δίσκου έρχονται ενώ διαβάζεται.",
+  "optical.earlyPreview.stopped": "Η δημιουργία των προεπισκοπήσεων διακόπηκε.",
+  "optical.earlyPreview.notSupported":
+    "Αυτός ο worker δεν μπορεί να δημιουργήσει προεπισκοπήσεις πριν από την ανάγνωση.",
+  "optical.earlyPreview.noTitles":
+    "Ο δίσκος δεν έχει τίτλους για προεπισκόπηση.",
+  "optical.earlyPreview.titleLimit":
+    "Ο δίσκος έχει πάρα πολλούς τίτλους για προεπισκόπηση όλων.",
+  "optical.earlyPreview.noPicture":
+    "Δεν ήταν δυνατή η λήψη εικόνας από αυτόν τον τίτλο.",
+  "optical.earlyPreview.clipUnreadable":
+    "Το βίντεο αυτού του τίτλου δεν μπόρεσε να διαβαστεί για προεπισκόπηση.",
+  "optical.earlyPreview.decryptFailed":
+    "Το βίντεο του δίσκου δεν μπόρεσε να αποκρυπτογραφηθεί για προεπισκοπήσεις.",
+  "optical.earlyPreview.noRoom":
+    "Ο worker δεν έχει αρκετό ελεύθερο χώρο για προεπισκοπήσεις.",
+  "optical.earlyPreview.timedOut":
+    "Η δημιουργία των προεπισκοπήσεων διήρκεσε πάρα πολύ.",
+  "optical.earlyPreview.uploadFailed":
+    "Οι προεπισκοπήσεις δεν έφτασαν στο Scryer.",
+  "optical.preview.showFrames": "Εμφάνιση καρέ κεφαλαίων",
+  "optical.preview.show": "Προεπισκόπηση",
+  "optical.preview.hide": "Απόκρυψη προεπισκόπησης",
+  "optical.preview.titleNotCopiedYet":
+    "Η προεπισκόπηση είναι διαθέσιμη μόλις αντιγραφεί αυτός ο τίτλος από τον δίσκο.",
+  "optical.preview.readFailed":
+    "Δεν ήταν δυνατή η ανάγνωση του δίσκου, οπότε δεν υπάρχει αντίγραφο για τη δημιουργία προεπισκοπήσεων.",
+  "optical.preview.selectedTitlesOnly":
+    "Οι προεπισκοπήσεις χρειάζονται αντίγραφο ολόκληρου του δίσκου. Αυτή η εισαγωγή αντιγράφει μόνο τους τίτλους που επιλέγετε.",
+  "optical.preview.discOnWorker":
+    "Οι προεπισκοπήσεις χρειάζονται αντίγραφο του δίσκου στο Scryer. Αυτός ο δίσκος μένει στον εργάτη που τον διάβασε.",
+  "optical.preview.waiting":
+    "Αναμονή για worker που δημιουργεί προεπισκοπήσεις…",
+  "optical.preview.running": "Δημιουργία προεπισκόπησης…",
+  "optical.preview.failed": "Δεν ήταν δυνατή η δημιουργία της προεπισκόπησης.",
+  "optical.preview.remake": "Δημιουργία ξανά",
+  "optical.preview.gone": "Αυτή η προεπισκόπηση δεν διατηρείται πλέον.",
+  "optical.preview.readIncomplete":
+    "Δεν ήταν δυνατή η δημιουργία αυτής της προεπισκόπησης: από το αντίγραφο του δίσκου λείπουν αρχεία που χρειάζεται.",
+  "optical.preview.sheet": "Καρέ, φύλλο {{number}}",
+  "optical.status.inspecting": "Έλεγχος",
+  "optical.status.inspectionFailed": "Ο έλεγχος απέτυχε",
+  "optical.status.inspected": "Ελέγχθηκε",
+  "optical.status.queued": "Σε αναμονή",
+  "optical.status.reading": "Ανάγνωση",
+  "optical.status.heldForDisc": "Αναμονή για τον δίσκο",
+  "optical.status.waitingForWorker": "Αναμονή για τον worker",
+  "optical.status.readFailed": "Η ανάγνωση απέτυχε",
+  "optical.status.readPaused": "Σε παύση",
+  "optical.status.awaitingSelection": "Επιλογή τίτλων",
+  "optical.status.importing": "Εισαγωγή",
+  "optical.status.titleFailed": "Ένας τίτλος απέτυχε",
+  "optical.status.completed": "Ολοκληρώθηκε",
+  "optical.status.cancelled": "Ακυρώθηκε",
+  "optical.status.expired": "Έληξε",
+  "optical.status.failed": "Απέτυχε",
+  "optical.status.attentionUnknown": "Αυτή η εισαγωγή χρειάζεται προσοχή.",
+  "optical.progress.needsYou": "Περιμένει εσάς",
+  "optical.progress.starting": "Έναρξη ανάγνωσης του δίσκου στον worker",
+  "optical.progress.workerReadOf":
+    "Ανάγνωση του δίσκου στον worker: {{read}} από {{total}}",
+  "optical.progress.checkingOf":
+    "Έλεγχος των δεδομένων που διαβάστηκαν στον worker: {{checked}} από {{total}}",
+  "optical.progress.copyOf": "Αντιγραφή στο Scryer: {{received}} από {{total}}",
+  "optical.progress.copySoFar":
+    "Αντιγραφή στο Scryer: {{received}} μέχρι στιγμής",
+  "optical.progress.resuming":
+    "Συνέχεια της προηγούμενης ανάγνωσης: {{received}} από {{total}} έχουν ήδη ληφθεί",
+  "optical.action.view": "Προβολή",
+  "optical.action.review": "Έλεγχος",
+  "optical.reader.freemkv": "FreeMKV",
+  "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.dvdcss": "libdvdcss (ενσωματωμένο, DVD)",
+  "optical.reader.makemkvNetwork":
+    "Το MakeMKV επικοινωνεί μέσω δικτύου με τον κατασκευαστή του όταν εκτελείται, και το Scryer δεν μπορεί να το απενεργοποιήσει.",
+  "optical.place.worker":
+    "Ό,τι διαβάζεται από τον δίσκο μένει στον εργάτη που τον διαβάζει. Αυτός φτιάχνει τους τίτλους και στέλνει μόνο αυτούς στο Scryer.",
+  "optical.place.profileEncodes":
+    "Ό,τι διαβάζεται από τον δίσκο στέλνεται στο Scryer, επειδή ο εργάτης που τον διαβάζει δεν μπορεί ούτε να κωδικοποιήσει τους τίτλους με το προφίλ ποιότητας ούτε να τους φτιάξει για να τους κωδικοποιήσει άλλος εργάτης.",
+  "optical.place.discFormat":
+    "Ολόκληρος ο δίσκος στέλνεται στο Scryer, επειδή είναι DVD.",
+  "optical.place.titlesNotChosen":
+    "Ολόκληρος ο δίσκος στέλνεται στο Scryer, επειδή δεν επιλέχθηκε τίτλος πριν από την ανάγνωση.",
+  "optical.place.workerTooOld":
+    "Ό,τι διαβάζεται από τον δίσκο στέλνεται στο Scryer, επειδή η έκδοση του εργάτη δεν μπορεί να φτιάξει τίτλους από το δικό του αντίγραφο.",
+  "optical.place.workerCannotCopy":
+    "Ό,τι διαβάζεται από τον δίσκο στέλνεται στο Scryer, επειδή ο εργάτης δεν μπορεί να αντιγράψει τους τίτλους.",
+  "optical.place.workerGetsNoJobs":
+    "Ό,τι διαβάζεται από τον δίσκο στέλνεται στο Scryer, επειδή ο εργάτης που τον διαβάζει δεν παίρνει εργασίες διακωδικοποίησης αυτή τη στιγμή.",
+  "optical.place.workerLacksRoom":
+    "Ό,τι διαβάζεται από τον δίσκο στέλνεται στο Scryer, επειδή ο εργάτης δεν έχει αρκετό ελεύθερο χώρο για να φτιάξει τους τίτλους.",
+  "optical.place.alreadyStarted":
+    "Ό,τι διαβάζεται από τον δίσκο στέλνεται στο Scryer, επειδή μια προηγούμενη ανάγνωση έστειλε ήδη ένα μέρος του.",
+  "optical.reader.ready": "{{reader}} έτοιμο",
+  "optical.reader.missingExecutable": "{{reader}}: δεν είναι εγκατεστημένο",
+  "optical.reader.missingKeys": "{{reader}}: λείπει το αρχείο κλειδιών",
+  "optical.reader.missingRegistration": "{{reader}}: λείπει η εγγραφή",
+  "optical.import.disc": "Δίσκος",
+  "optical.import.unlabelled": "Δίσκος χωρίς ετικέτα",
+  "optical.import.noTitle": "Δεν έχει επιλεγεί τίτλος",
+  "optical.import.copyKeptUntil": "Το αντίγραφο διατηρείται έως {{date}}",
+  "optical.film.target": "Εισαγωγή σε",
+  "optical.film.targetHidden":
+    "Ο τίτλος που επιλέχθηκε για αυτόν τον δίσκο δεν είναι ορατός σε εσάς.",
+  "optical.film.qualityProfile": "Προφίλ ποιότητας: {{profile}}",
+  "optical.film.chooseTitle":
+    "Επιλέξτε ποιος τίτλος αυτού του δίσκου είναι η ταινία. Εισάγεται μόνο αυτός ο τίτλος.",
+  "optical.mapping.discTitle": "Τίτλος δίσκου",
+  "optical.mapping.episodes": "Επεισόδια",
+  "optical.mapping.overlap": "Το επεισόδιο υπάρχει και σε άλλο τίτλο",
+  "optical.split.chaptersOf": "{{title}}, κεφάλαια {{chapters}}",
+  "optical.split.chapterOf": "{{title}}, κεφάλαιο {{chapters}}",
+  "optical.split.open": "Διαχωρισμός ανά κεφάλαια",
+  "optical.split.heading": "Διαχωρισμός: {{title}} ανά κεφάλαια",
+  "optical.split.intro":
+    "Επιλέξτε κάθε κεφάλαιο όπου ξεκινά επεισόδιο. Κάθε επεισόδιο γίνεται ξεχωριστό αρχείο.",
+  "optical.split.chapterAt": "Κεφάλαιο {{chapter}} · {{time}}",
+  "optical.split.cutClean": "Καθαρή αρχή",
+  "optical.split.cutInside":
+    "Ένα επεισόδιο μπορεί να ξεκινά εδώ, αλλά η κοπή είναι λιγότερο καθαρή.",
+  "optical.split.cutNotPossible":
+    "Ένα επεισόδιο δεν μπορεί να ξεκινά εδώ: ο δίσκος δεν έχει ασφαλές σημείο κοπής σε αυτό το κεφάλαιο.",
+  "optical.split.lastChapter": "Τελευταίο κεφάλαιο που χρησιμοποιείται",
+  "optical.split.useWhole": "Χρήση ολόκληρου του τίτλου",
+  "optical.split.followMenu": "Διαχωρισμός όπως στο μενού του δίσκου",
+  "optical.split.unused": "Κεφάλαια που δεν χρησιμοποιούνται: {{chapters}}",
+  "optical.split.parentNotOffered":
+    "Διαχωρίστηκε ανά κεφάλαια. Αντιστοιχίστε τα επεισόδια στα παρακάτω μέρη.",
+  "optical.split.cleared":
+    "Δεν είναι πλέον συνδεδεμένα, επειδή ο τίτλος τους διαχωρίστηκε αλλιώς ή δεν εμφανίζεται πια: {{episodes}}",
+  "optical.split.noMenu":
+    "Δεν διαχωρίστηκε: ο δίσκος δεν έχει μενού που να δείχνει πού ξεκινούν τα επεισόδια.",
+  "optical.split.menuNotRead":
+    "Δεν διαχωρίστηκε ακόμη: το μενού του δίσκου δεν έχει διαβαστεί.",
+  "optical.split.noChapterButtons":
+    "Δεν διαχωρίστηκε: κανένα κουμπί στο μενού του δίσκου δεν οδηγεί σε κεφάλαιο αυτού του τίτλου.",
+  "optical.split.startsUnclear":
+    "Δεν διαχωρίστηκε: το μενού του δίσκου δεν δείχνει καθαρά πού ξεκινά κάθε επεισόδιο.",
+  "optical.split.separateTitles":
+    "Δεν διαχωρίστηκε: ο δίσκος έχει τα επεισόδια ως ξεχωριστούς τίτλους.",
+  "optical.split.notSplittable":
+    "Αυτός ο τίτλος δεν μπορεί να διαχωριστεί ανά κεφάλαια.",
+  "optical.mapping.partOf": "Στοιχείο {{number}} του {{title}}",
+  "optical.mapping.playsParts":
+    "Αναπαράγει τα {{count}} στοιχεία του διαδοχικά",
+  "optical.mapping.playAllNotOffered":
+    "Αναπαραγωγή όλων: παίζει άλλους τίτλους του δίσκου τον έναν μετά τον άλλον και δεν εισάγεται.",
+  "optical.mapping.possiblePlayAll":
+    "Αναπαράγει δύο από τους τίτλους της λίστας τον έναν μετά τον άλλο. Συνδέστε είτε αυτόν τον τίτλο είτε εκείνους τους δύο.",
+  "optical.mapping.menuButton": "Κουμπί μενού για {{title}}",
+  "optical.mapping.chooseEpisodes": "Επεισόδια για {{title}}",
+  "optical.mapping.chooseEpisodesPlaceholder": "Επιλογή επεισοδίων",
+  "optical.mapping.playClip": "Αναπαραγωγή αποσπάσματος",
+  "optical.makemkvKey.title": "Κλειδί καταχώρισης MakeMKV",
+  "optical.makemkvKey.help":
+    "Προαιρετικό. Στέλνεται σε κάθε worker που διαβάζει δίσκους με το MakeMKV και δεν έχει δική του καταχώριση. Η καταχώριση του ίδιου του worker προηγείται.",
+  "optical.makemkvKey.label": "Κλειδί καταχώρισης",
+  "optical.makemkvKey.note":
+    "Αποθηκεύεται κρυπτογραφημένο. Το Scryer δεν το εμφανίζει ποτέ ξανά.",
+  "optical.makemkvKey.set": "Υπάρχει αποθηκευμένο κλειδί καταχώρισης.",
+  "optical.makemkvKey.replace": "Αντικατάσταση",
+  "optical.makemkvKey.savedStatus":
+    "Το κλειδί καταχώρισης MakeMKV αποθηκεύτηκε.",
+  "optical.makemkvKey.removedStatus":
+    "Το κλειδί καταχώρισης MakeMKV αφαιρέθηκε.",
+  "optical.registration.worker": "Καταχώριση MakeMKV: του ίδιου του worker",
+  "optical.registration.scryer": "Καταχώριση MakeMKV: το κλειδί από το Scryer",
+  "optical.registration.unregistered": "Καταχώριση MakeMKV: καμία",
+  "optical.registration.unsupported":
+    "Καταχώριση MakeMKV: μόνο στον ίδιο τον worker, που δεν δέχεται κλειδί από το Scryer",
+  "optical.registration.unknown": "Καταχώριση MakeMKV: άγνωστη προέλευση",
+  "optical.registration.keyUnused":
+    "Το MakeMKV χρησιμοποιεί την καταχώριση που υπάρχει ήδη στον κεντρικό υπολογιστή του εργάτη. Το κλειδί που έχει ο εργάτης δεν χρησιμοποιείται.",
+  "optical.registration.enter": "Εισαγωγή κλειδιού",
+  "optical.keyFiles.title": "Τα αρχεία κλειδιών σας",
+  "optical.keyFiles.help":
+    "Προαιρετικό. Τα αρχεία κλειδιών που προσθέτετε στέλνονται σε κάθε worker που διαβάζει δίσκους, επιπλέον όσων έχει ήδη.",
+  "optical.keyFiles.never":
+    "Το Scryer δεν κατεβάζει ποτέ κλειδιά. Στέλνονται μόνο τα αρχεία που προσθέτετε εδώ.",
+  "optical.keyFiles.add": "Προσθήκη αρχείου κλειδιών",
+  "optical.keyFiles.empty":
+    "Δεν έχουν προστεθεί αρχεία κλειδιών. Οι workers χρησιμοποιούν τα κλειδιά που έχουν ήδη.",
+  "optical.keyFiles.added": "Προστέθηκε {{date}}",
+  "optical.keyFiles.heldBy": "Τη διαθέτουν workers: {{count}}",
+  "optical.keyFiles.unrecorded": "Αρχείο κλειδιών χωρίς καταχώριση",
+  "optical.keyFiles.unrecordedHelp":
+    "Βρίσκεται στον φάκελο κλειδιών του Scryer αλλά όχι στη βάση δεδομένων του, για παράδειγμα μετά την επαναφορά παλαιότερου αντιγράφου ασφαλείας. Δεν αποστέλλεται σε workers. Το Scryer το διατηρεί μέχρι να το αφαιρέσετε.",
+  "optical.keyFiles.addedStatus": "Το αρχείο κλειδιών προστέθηκε.",
+  "optical.keyFiles.removedStatus": "Το αρχείο κλειδιών αφαιρέθηκε.",
+  "optical.keyFiles.uploading": "Μεταφόρτωση αρχείου κλειδιών… {{percent}}%",
+  "optical.workers.startedWithout":
+    "Αυτός ο worker ξεκίνησε χωρίς ανάγνωση δίσκων, οπότε δεν μπορεί να ενεργοποιηθεί εδώ.",
+  "optical.workers.readDiscs": "Ανάγνωση δίσκων",
+  "optical.refusal.selectionLocked":
+    "Ένας επιλεγμένος τίτλος αντιγράφεται ήδη ή βρίσκεται στη βιβλιοθήκη, οπότε η επιλογή δεν μπορεί πλέον να αλλάξει.",
+  "optical.refusal.selectionInvalid":
+    "Αυτοί οι τίτλοι δεν μπορούν να εισαχθούν μαζί. Επιλέξτε τίτλους που έχει ο δίσκος, τον καθένα μία φορά.",
+  "optical.refusal.episodesRequired":
+    "Δώστε σε κάθε επιλεγμένο τίτλο τα επεισόδιά του ή αφήστε τον εκτός.",
+  "optical.refusal.episodeChosenTwice":
+    "Αυτός ο τίτλος έχει ένα επεισόδιο που έχει και άλλος τίτλος. Δώστε κάθε επεισόδιο σε έναν τίτλο.",
+  "optical.refusal.episodeNotInTitle":
+    "Ένα επεισόδιο αυτού του τίτλου δεν είναι από τα επεισόδια της σειράς. Επιλέξτε ξανά τα επεισόδιά του.",
+  "optical.refusal.episodeSeasonsMixed":
+    "Τα επεισόδια αυτού του τίτλου είναι από διαφορετικές σεζόν. Ένας τίτλος παίρνει επεισόδια μίας σεζόν.",
+  "optical.refusal.titlePlayAll":
+    "Αυτός ο τίτλος αναπαράγει τους άλλους επιλεγμένους τίτλους τον έναν μετά τον άλλο. Αφήστε τον εκτός.",
+  "optical.refusal.titleDuplicate":
+    "Αυτός ο τίτλος αναπαράγει το ίδιο με έναν άλλο επιλεγμένο τίτλο. Επιλέξτε έναν από τους δύο.",
+  "optical.refusal.titleUnsupported":
+    "Το Scryer δεν μπορεί να αντιγράψει αυτόν τον τίτλο: ο αναγνώστης του δίσκου δεν μπόρεσε να περιγράψει το περιεχόμενό του. Παραλείψτε τον.",
+  "optical.unsupportedCause.HOLDS_ON_STILL":
+    "Μέρος του σταματά σε στατική εικόνα.",
+  "optical.unsupportedCause.CLIP_TRACKS_DIFFER":
+    "Τα κλιπ του δεν έχουν όλα τα ίδια κομμάτια βίντεο, ήχου και υποτίτλων.",
+  "optical.unsupportedCause.CLIP_DESCRIPTION_UNUSABLE":
+    "Η περιγραφή ενός από τα κλιπ του στον δίσκο δεν μπόρεσε να χρησιμοποιηθεί.",
+  "optical.unsupportedCause.CLIP_FORMATS_DIFFER":
+    "Τα κλιπ του δεν έχουν όλα την ίδια μορφή βίντεο ή ήχου.",
+  "optical.unsupportedCause.CLIP_UNSUPPORTED":
+    "Ένα από τα κλιπ του έχει μορφή που το Scryer δεν μπορεί να διαβάσει.",
+  "optical.refusal.titleNavigationUnsupported":
+    "Το Scryer δεν μπόρεσε να παρακολουθήσει πώς ο δίσκος αναπαράγει αυτόν τον τίτλο, οπότε το περιεχόμενό του δεν είναι γνωστό.",
+  "optical.refusal.titleStill": "Αυτός ο τίτλος είναι μια στατική εικόνα.",
+  "optical.refusal.titleRepeatsClip":
+    "Αυτός ο τίτλος αναπαράγει το ίδιο μέρος του δίσκου πάνω από μία φορά, όπως ένας βρόχος πίσω από μενού.",
+  "optical.refusal.titleDeleted":
+    "Ο τίτλος της βιβλιοθήκης διαγράφηκε πριν τοποθετηθεί αυτός ο τίτλος.",
+  "optical.refusal.importCancelled":
+    "Η εισαγωγή ακυρώθηκε πριν τοποθετηθεί αυτός ο τίτλος.",
+  "optical.refusal.titleNotRetryable":
+    "Κανένας τίτλος δεν τελείωσε χωρίς το αρχείο του, οπότε δεν υπάρχει κάτι για νέα προσπάθεια.",
+  "optical.refusal.readNotAcceptable":
+    "Κανένας επιλεγμένος τίτλος δεν περιμένει αρχείο που η ανάγνωση δεν μπόρεσε να διαβάσει ολόκληρο, οπότε δεν υπάρχει ανάγνωση προς αποδοχή.",
+  "optical.refusal.profileNotFound":
+    "Το προφίλ ποιότητας ή το προφίλ διακωδικοποίησης που χρησιμοποιεί δεν υπάρχει πια. Επιλέξτε άλλο προφίλ ποιότητας.",
+  "optical.workers.title": "Ανάγνωση δίσκων",
+  "optical.workers.help":
+    "Αν το Scryer διαβάζει δίσκους σε κάθε worker και ποιους αναγνώστες έχει κάθε worker.",
+  "optical.workers.empty": "Κανένας συνδεδεμένος worker δεν διαβάζει δίσκους.",
+  "optical.workers.unnamed": "Worker χωρίς όνομα",
+  "optical.workers.builtIn": "Ενσωματωμένος",
+  "optical.title.running": "Αντιγραφή",
+  "optical.title.placed": "Στη βιβλιοθήκη",
+  "optical.title.held": "Σε αναμονή ελέγχου",
+  "optical.title.failed": "Απέτυχε",
+  "optical.title.cancelled": "Ακυρώθηκε",
+  "optical.import.chosenTitles": "Επιλεγμένοι τίτλοι",
+  "optical.import.titlesPlaced": "{{placed}} από {{total}} στη βιβλιοθήκη",
+  "optical.import.confirm": "Επιβεβαίωση επιλογής",
+  "optical.import.retry": "Δοκιμή ξανά",
+  "optical.import.retryAll": "Δοκιμή όλων ξανά",
+  "optical.import.unreadableHeld":
+    "Μέρος αυτού του τίτλου ίσως δεν διαβάστηκε: {{files}}. Χρησιμοποιήστε αυτή την ανάγνωση ως έχει ή καθαρίστε τον δίσκο και διαβάστε τον ξανά.",
+  "optical.import.readsDisagreeHeld":
+    "Δύο αναγνώσεις του δίσκου έδωσαν διαφορετικά δεδομένα για: {{files}}. Χρησιμοποιήστε το πρώτο αντίγραφο ως έχει ή καθαρίστε τον δίσκο και διαβάστε τον ξανά.",
+  "optical.import.acceptRead": "Χρήση αυτής της ανάγνωσης",
+  "optical.import.acceptReadAll": "Χρήση της ανάγνωσης για όλους",
+  "optical.import.unlistedTitle": "Τίτλος που ο δίσκος δεν αναφέρει πλέον",
+  "optical.refusal.driveReadError":
+    "Ένα μέρος του δίσκου δεν μπόρεσε να διαβαστεί. Η αιτία μπορεί να είναι ο δίσκος (μια γρατζουνιά, μια κηλίδα ή σκόνη) ή η ίδια η μονάδα. Καθαρίστε απαλά τον δίσκο από το κέντρο προς τα έξω και διαβάστε τον ξανά. Αν σταματήσει ξανά, δοκιμάστε άλλη μονάδα.",
+  "optical.refusal.readHashMismatch":
+    "Μέρος όσων διαβάστηκαν δεν ταίριαξε με τα αθροίσματα ελέγχου του δίσκου. Μια νέα ανάγνωση συνήθως το διορθώνει.",
+  "optical.refusal.readsDisagree":
+    "Δύο αναγνώσεις του δίσκου έδωσαν διαφορετικά δεδομένα για το ίδιο αρχείο.",
+  "optical.refusal.readerAuthRefused":
+    "Η μονάδα δεν επέτρεψε στον αναγνώστη να ξεκλειδώσει αυτόν τον δίσκο. Διαβάστε τον ξανά ή επιλέξτε άλλον αναγνώστη παρακάτω.",
+  "optical.refusal.readerDriveUnresolved":
+    "Το MakeMKV δεν μπόρεσε να αναγνωρίσει ποια μονάδα περιέχει αυτόν τον δίσκο, οπότε δεν διαβάστηκε τίποτα. Διαβάστε τον ξανά ή επιλέξτε άλλον αναγνώστη παρακάτω.",
+  "optical.refusal.titleNotMapped":
+    "Το MakeMKV δεν προσφέρει αυτόν τον τίτλο ξεχωριστά.",
+  "optical.refusal.titleTooLarge":
+    "Αυτός ο τίτλος βγήκε μεγαλύτερος από τον χώρο που είχε δεσμευτεί για αυτόν, οπότε δεν στάλθηκε. Διαβάστε τον ξανά.",
+  "optical.refusal.titlesModeUnavailable":
+    "Το MakeMKV του εργάτη δεν μπορεί να διαβάσει μεμονωμένους τίτλους. Το Scryer διαβάζει αντ' αυτού ολόκληρο τον δίσκο.",
+  "optical.refusal.titleScanRequired":
+    "Εμφανίστε πρώτα τους τίτλους του δίσκου με το MakeMKV.",
+  "optical.refusal.titleScanTimedOut":
+    "Το MakeMKV άργησε πολύ να εμφανίσει τους τίτλους του δίσκου. Το Scryer διαβάζει αντ' αυτού ολόκληρο τον δίσκο.",
+  "optical.refusal.titleNotOffered":
+    "Ένας επιλεγμένος τίτλος δεν μπορεί να διαβαστεί ξεχωριστά. Επιλέξτε άλλους.",
+  "optical.refusal.titleNotListed": "Το MakeMKV δεν εμφανίζει αυτόν τον τίτλο.",
+  "optical.refusal.titleClipNotOffered":
+    "Το MakeMKV το προσφέρει μόνο ως μέρος μεγαλύτερου τίτλου.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "Το MakeMKV εμφανίζει περισσότερους από έναν τίτλους που θα μπορούσαν να είναι αυτός.",
+  "optical.refusal.titleClipsDiffer":
+    "Η εκδοχή αυτού του τίτλου στο MakeMKV αναπαράγει διαφορετικά αρχεία βίντεο.",
+  "optical.refusal.titleUndescribed":
+    "Το MakeMKV δίνει πολύ λίγα στοιχεία για αυτόν τον τίτλο ώστε να διαβαστεί ξεχωριστά.",
+  "optical.refusal.pieceRangeInvalid":
+    "Αυτά τα κεφάλαια δεν υπάρχουν σε αυτόν τον τίτλο.",
+  "optical.refusal.piecesOverlap":
+    "Δύο επιλεγμένα μέρη του τίτλου έχουν κοινό κεφάλαιο. Κάθε κεφάλαιο μπορεί να ανήκει σε ένα μόνο μέρος.",
+  "optical.refusal.pieceMultiAngle":
+    "Αυτός ο τίτλος έχει πολλές γωνίες κάμερας και δεν μπορεί να διαχωριστεί.",
+  "optical.refusal.pieceCutInsideClip":
+    "Ο δίσκος δεν έχει ασφαλές σημείο κοπής σε ένα από αυτά τα κεφάλαια. Ξεκινήστε το επεισόδιο από άλλο κεφάλαιο.",
+  "optical.refusal.pieceStartUnclear":
+    "Το Scryer δεν μπορεί να βρει πού ξεκινά στον δίσκο ένα από αυτά τα κεφάλαια. Επιλέξτε άλλο κεφάλαιο.",
+  "optical.refusal.titlePartOfClip":
+    "Αυτός ο τίτλος αναπαράγει μόνο μέρος ενός αρχείου βίντεο, το οποίο το MakeMKV δεν μπορεί να διαβάσει ξεχωριστά.",
+  "optical.refusal.titleReadError":
+    "Ο δίσκος δεν μπόρεσε να διαβαστεί για αυτόν τον τίτλο. Καθαρίστε τον δίσκο και διαβάστε τον ξανά.",
+  "optical.refusal.titleHashMismatch":
+    "Αυτός ο τίτλος δεν έφτασε όπως τον διάβασε ο εργάτης. Διαβάστε τον ξανά.",
+  "optical.refusal.titleReadFailed":
+    "Το MakeMKV δεν μπόρεσε να δημιουργήσει αρχείο από αυτόν τον τίτλο. Διαβάστε τον ξανά.",
+  "optical.refusal.titleNotRead":
+    "Αυτός ο τίτλος δεν διαβάστηκε. Βάλτε ξανά τον δίσκο και διαβάστε τον πάλι.",
+  "optical.refusal.workerCopyGone":
+    "Ο εργάτης δεν έχει πια το αντίγραφο αυτού του δίσκου. Βάλτε ξανά τον δίσκο και διαβάστε τον πάλι.",
+  "optical.refusal.workerCopyDamaged":
+    "Το αντίγραφο αυτού του δίσκου στον εργάτη είναι κατεστραμμένο. Βάλτε ξανά τον δίσκο και διαβάστε τον πάλι.",
+  "optical.read.stoppedTitle": "Η ανάγνωση σταμάτησε πριν από το τέλος",
+  "optical.read.stoppedUnknown":
+    "Η ανάγνωση σταμάτησε για λόγο που το Scryer δεν μπόρεσε να προσδιορίσει.",
+  "optical.read.nothingLost":
+    "Τίποτα δεν χάθηκε: ο δίσκος και οι επιλογές σας μένουν ως έχουν και η ανάγνωση μπορεί να ξεκινήσει ξανά.",
+  "optical.read.earlierKept":
+    "Η προηγούμενη ανάγνωση διατηρείται με όλα τα αρχεία της. Μπορείτε ακόμη να τη χρησιμοποιήσετε για τους παρακάτω τίτλους ή να διαβάσετε ξανά τον δίσκο.",
+  "optical.read.triedHeading": "Αναγνώστες που δοκιμάστηκαν",
+  "optical.read.triedFinished": "Ολοκληρώθηκε",
+  "optical.read.triedSame": "Σταμάτησε για τον παραπάνω λόγο",
+  "optical.read.workerSaid": "Τι ανέφερε ο εργάτης",
+  "optical.cause.driveCheck":
+    "Δεν ήταν δυνατός ο έλεγχος της μονάδας πριν ξεκινήσει η ανάγνωση.",
+  "optical.cause.navigation":
+    "Δεν ήταν δυνατή η ανάγνωση των αρχείων πλοήγησης του δίσκου.",
+  "optical.cause.menuClips":
+    "Ο worker δεν μπόρεσε να λάβει τα αρχεία από τα οποία σχεδιάζεται το μενού του δίσκου.",
+  "optical.cause.scratchRoom":
+    "Ο εργάτης δεν είχε αρκετό ελεύθερο χώρο για να αντιγράψει τον δίσκο.",
+  "optical.cause.rereadRoom":
+    "Ο εργάτης δεν είχε αρκετό ελεύθερο χώρο για να αντιγράψει ξανά τον δίσκο δίπλα στα αρχεία που κράτησε.",
+  "optical.cause.scratchFolder":
+    "Ο εργάτης δεν μπόρεσε να προετοιμάσει τον φάκελο εργασίας του.",
+  "optical.cause.notStarted":
+    "Αυτό το πρόγραμμα ανάγνωσης δεν μπορεί να χρησιμοποιηθεί για αυτόν τον δίσκο, οπότε δεν ξεκίνησε.",
+  "optical.cause.output":
+    "Ο εργάτης δεν μπόρεσε να κατανοήσει όσα ανέφερε το πρόγραμμα ανάγνωσης.",
+  "optical.cause.message":
+    "Το πρόγραμμα ανάγνωσης σταμάτησε με δικό του μήνυμα.",
+  "optical.cause.error": "Το πρόγραμμα ανάγνωσης ανέφερε σφάλμα.",
+  "optical.cause.exited": "Το πρόγραμμα ανάγνωσης έκλεισε με σφάλμα.",
+  "optical.cause.killed":
+    "Το σύστημα του εργάτη τερμάτισε το πρόγραμμα ανάγνωσης.",
+  "optical.cause.noEnd":
+    "Το πρόγραμμα ανάγνωσης σταμάτησε χωρίς να πει πώς τελείωσε.",
+  "optical.cause.noTree":
+    "Το πρόγραμμα ανάγνωσης ολοκληρώθηκε αλλά δεν άφησε χρησιμοποιήσιμο αντίγραφο του δίσκου.",
+  "optical.cause.imageNotUnpacked":
+    "Ο εργάτης δεν μπόρεσε να αποσυμπιέσει το αντίγραφο του δίσκου που άφησε το πρόγραμμα ανάγνωσης.",
+  "optical.cause.dvdNotOpened":
+    "Το libdvdcss δεν μπόρεσε να ανοίξει αυτόν τον δίσκο.",
+  "optical.cause.dvdKeyNotFound":
+    "Το libdvdcss δεν μπόρεσε να βρει το κλειδί για το βίντεο αυτού του δίσκου.",
+  "optical.cause.dvdStillScrambled":
+    "Μέρος του βίντεο που διάβασε το libdvdcss ήταν ακόμη κρυπτογραφημένο.",
+  "optical.cause.dvdKeyWrong":
+    "Το κλειδί που βρήκε το libdvdcss δεν ταιριάζει με το βίντεο αυτού του δίσκου.",
+  "optical.cause.dvdNotPlaced":
+    "Ο δίσκος δεν δηλώνει πού βρίσκεται όλο το βίντεό του, οπότε το libdvdcss δεν μπόρεσε να τον διαβάσει.",
+  "optical.cause.dvdSectorNotRead":
+    "Το libdvdcss δεν μπόρεσε να διαβάσει μέρος του βίντεο αυτού του δίσκου.",
+  "optical.cause.dvdChecksFailed":
+    "Το libdvdcss διάβασε τον δίσκο, αλλά το βίντεο απέτυχε στον έλεγχο και δεν στάλθηκε τίποτα.",
+  "optical.cause.scanTimedOut":
+    "Η καταγραφή των τίτλων του δίσκου διήρκεσε πολύ.",
+  "optical.cause.scanTooLarge":
+    "Η λίστα τίτλων του δίσκου από το MakeMKV ήταν πολύ μεγάλη ή ελλιπής.",
+  "optical.cause.fileNotReported":
+    "Το πρόγραμμα ανάγνωσης δεν ανέφερε ποτέ ένα αρχείο του δίσκου ως αντιγραμμένο.",
+  "optical.cause.fileIncomplete":
+    "Το πρόγραμμα ανάγνωσης αντέγραψε μόνο μέρος ενός αρχείου.",
+  "optical.cause.fileMissing":
+    "Λείπει ένα αρχείο από το αντίγραφο του προγράμματος ανάγνωσης.",
+  "optical.cause.fileAmbiguous":
+    "Ο εργάτης δεν μπόρεσε να διακρίνει ποιο αντιγραμμένο αρχείο είναι αυτό που χρειάζεται.",
+  "optical.cause.fileLength": "Ένα αντιγραμμένο αρχείο έχει λάθος μέγεθος.",
+  "optical.cause.fileUnopened":
+    "Ο εργάτης δεν μπόρεσε να ανοίξει ένα αντιγραμμένο αρχείο.",
+  "optical.cause.folder":
+    "Ο εργάτης δεν μπόρεσε να αναζητήσει ένα αρχείο στο αντίγραφο του προγράμματος ανάγνωσης.",
+  "optical.cause.upload":
+    "Δεν ήταν δυνατή η αποστολή ενός αρχείου από τον εργάτη στο Scryer.",
+  "optical.cause.fileKept":
+    "Ο εργάτης δεν μπόρεσε να αφαιρέσει το αντίγραφό του από αρχείο που είχε ήδη στείλει.",
+  "optical.cause.keptInUse":
+    "Ο εργάτης χρησιμοποιούσε ακόμη τα αρχεία που είχε κρατήσει από προηγούμενη προσπάθεια αυτής της ανάγνωσης.",
+  "optical.cause.damaged":
+    "Ορισμένα αρχεία περιέχουν τμήματα που το πρόγραμμα ανάγνωσης δεν μπόρεσε να διαβάσει.",
+  "optical.cause.unvouched":
+    "Αντιγράφηκαν όλα τα αρχεία, αλλά το πρόγραμμα ανάγνωσης δεν μπορεί να επιβεβαιώσει ότι είναι σωστά.",
+  "optical.cause.readsDisagree":
+    "Δύο αναγνώσεις του δίσκου έδωσαν διαφορετικά δεδομένα για ορισμένα αρχεία.",
+  "optical.cause.notHeld": "Ο δίσκος που διαβαζόταν δεν ήταν πια στη μονάδα.",
+  "optical.cause.titleNotSent":
+    "Ορισμένοι από τους επιλεγμένους τίτλους δεν αντιγράφηκαν.",
+  "optical.cause.titleNotMapped":
+    "Το MakeMKV δεν προσφέρει έναν μοναδικό τίτλο που να αντιστοιχεί σε αυτόν.",
+  "optical.cause.titleTooLarge":
+    "Ο τίτλος είναι μεγαλύτερος από τον χώρο που δεσμεύτηκε για αυτόν.",
+  "optical.cause.titleNoFile":
+    "Το MakeMKV δεν δημιούργησε αρχείο για αυτόν τον τίτλο.",
+  "optical.upload.refused": "Το Scryer απέρριψε το αρχείο.",
+  "optical.upload.busy":
+    "Το Scryer ήταν πολύ απασχολημένο για να δεχτεί το αρχείο.",
+  "optical.upload.timedOut": "Το Scryer δεν απάντησε εγκαίρως.",
+  "optical.upload.connection": "Η σύνδεση με το Scryer απέτυχε.",
+  "optical.upload.sourceUnreadable":
+    "Ο εργάτης δεν μπόρεσε να διαβάσει το αρχείο που έστελνε.",
+  "optical.upload.sourceDamaged":
+    "Το αρχείο που είχε κρατήσει ο εργάτης για αποστολή είχε αλλάξει από τότε που διαβάστηκε από τον δίσκο.",
+  "optical.upload.storeFull":
+    "Ο προσωρινός φάκελος διακωδικοποίησης του Scryer είναι γεμάτος.",
+  "optical.upload.storeFailed":
+    "Το Scryer δεν μπόρεσε να γράψει στον προσωρινό φάκελο διακωδικοποίησης.",
+  "optical.upload.chunkMismatch":
+    "Ένα μέρος του αρχείου δεν έφτασε όπως στάλθηκε.",
+  "optical.upload.incomplete": "Ορισμένα μέρη του αρχείου δεν έφτασαν.",
+  "optical.upload.stopped": "Ο εργάτης σταμάτησε την αποστολή.",
+  "optical.upload.workerFailed": "Ο εργάτης παρουσίασε εσωτερικό σφάλμα.",
+  "optical.fact.file": "Αρχείο: {{file}}",
+  "optical.fact.affected": "Επηρεάζονται: {{count}} από {{total}}",
+  "optical.fact.files": "Επηρεαζόμενα αρχεία: {{count}}",
+  "optical.fact.read": "Ανάγνωση από τον δίσκο: {{read}} από {{total}}",
+  "optical.fact.expected": "Αναμενόμενο: {{size}}",
+  "optical.fact.found": "Βρέθηκε: {{size}}",
+  "optical.fact.needed": "Απαιτούμενο: {{size}}",
+  "optical.fact.free": "Ελεύθερο: {{size}}",
+  "optical.fact.code": "Κωδικός: {{code}}",
+  "optical.read.gotAsFar":
+    "{{received}} από {{total}} είχαν φτάσει στο Scryer όταν σταμάτησε η ανάγνωση.",
+  "optical.read.readerLabel": "Αναγνώστης για την επόμενη ανάγνωση",
+  "optical.read.readerAutomatic": "Αυτόματα",
+  "optical.read.readerAutomaticHelp":
+    "Για DVD, πρώτα το libdvdcss. Μετά το MakeMKV, όταν είναι καταχωρισμένο, και ύστερα το FreeMKV.",
+  "optical.read.readerAlone":
+    "Χρησιμοποιείται μόνο αυτός ο αναγνώστης, χωρίς εναλλαγή.",
+  "optical.read.again": "Ανάγνωση ξανά",
+  "optical.attempt.of": "Προσπάθεια {{attempt}} από {{most}}",
+  "optical.attempt.filesKept":
+    "Ολοκληρωμένα αρχεία που διατηρούνται: {{finished}} από {{total}}",
+  "optical.attempt.nextAt": "Επόμενη προσπάθεια: {{time}}",
+  "optical.attempt.paused":
+    "Όλες οι προσπάθειες απέτυχαν. Τα ολοκληρωμένα αρχεία διατηρούνται: δοκιμάστε ξανά για να συνεχίσετε από αυτά ή ακυρώστε την εισαγωγή.",
+  "optical.attempt.lastFailure": "Τελευταία αποτυχία: {{reason}}",
+  "optical.read.hashesUnverified":
+    "Τα αθροίσματα ελέγχου του δίσκου δεν ελέγχθηκαν σε αυτή την ανάγνωση, οπότε τα αρχεία του διαβάστηκαν χωρίς αυτόν τον έλεγχο.",
+  "optical.disc.removable": "Ο δίσκος μπορεί να αφαιρεθεί.",
+  "optical.disc.ejected": "Ο δίσκος εξήχθη και μπορεί να αφαιρεθεί.",
+  "optical.disc.ejectFailed":
+    "Ο δίσκος δεν εξήχθη: {{reason}} Μπορεί να αφαιρεθεί χειροκίνητα.",
+  "optical.import.cancelDescription":
+    "Η εισαγωγή και ό,τι διαβάστηκε από τον δίσκο για αυτήν απορρίπτονται. Οι τίτλοι που βρίσκονται ήδη στη βιβλιοθήκη μένουν εκεί που είναι.",
+  "optical.import.keepImport": "Διατήρηση εισαγωγής",
+  "optical.refusal.readUnvouched":
+    "Ο αναγνώστης τελείωσε χωρίς να αναφέρει πρόβλημα, αλλά δεν μπορεί να επιβεβαιώσει ότι διάβασε ολόκληρο αυτόν τον τίτλο.",
+  "optical.refusal.existingFilesUnanswered":
+    "Ένα επιλεγμένο επεισόδιο ή ταινία έχει ήδη αρχείο. Ορίστε αν θα αντικατασταθεί.",
+  "optical.refusal.existingFileKept":
+    "Η βιβλιοθήκη έχει ήδη αρχείο για αυτόν τον τίτλο και η απάντηση ήταν να διατηρηθεί.",
+  "optical.refusal.dolbyVisionLost":
+    "Με αυτό το προφίλ ποιότητας ένας επιλεγμένος τίτλος θα έχανε το Dolby Vision. Επιλέξτε προφίλ που αντιγράφει το βίντεο αμετάβλητο ή αφήστε έξω τον τίτλο.",
+  "optical.refusal.profileNotEncodable":
+    "Κανένας συνδεδεμένος εργάτης δεν μπορεί να κωδικοποιήσει με αυτό το προφίλ ποιότητας. Συνδέστε έναν που μπορεί ή επιλέξτε άλλο προφίλ.",
+  "optical.refusal.titleFailed":
+    "Αυτός ο τίτλος απέτυχε και το Scryer δεν κατέγραψε αιτία. Δοκιμάστε ξανά.",
+  "optical.status.titleHeld": "Ένας τίτλος χρειάζεται προσοχή",
+  "optical.refusal.readNotDescrambled":
+    "Μέρος όσων διαβάστηκαν από αυτόν τον δίσκο είναι ακόμη κρυπτογραφημένο και δεν θα αναπαραχθεί. Καθαρίστε τον δίσκο και διαβάστε τον ξανά.",
+  "optical.refusal.readIncompleteTitle":
+    "Όσα διαβάστηκαν από αυτόν τον δίσκο τελειώνουν πριν από αυτόν τον τίτλο. Καθαρίστε τον δίσκο και διαβάστε τον ξανά.",
+  "optical.import.notDescrambledHeld":
+    "Μέρος αυτού του τίτλου είναι ακόμη κρυπτογραφημένο και δεν θα αναπαραχθεί: {{files}}. Καθαρίστε τον δίσκο και διαβάστε τον ξανά ή χρησιμοποιήστε αυτήν την ανάγνωση όπως είναι.",
+  "optical.import.incompleteHeld":
+    "Αυτή η ανάγνωση τελειώνει πριν από αυτόν τον τίτλο: {{files}}. Καθαρίστε τον δίσκο και διαβάστε τον ξανά ή χρησιμοποιήστε αυτήν την ανάγνωση όπως είναι.",
+  "optical.evidence.vouched": "Ελέγχθηκε: αυτός ο τίτλος διαβάστηκε ολόκληρος.",
+  "optical.evidence.damaged":
+    "Ελέγχθηκε: μέρος αυτού του τίτλου είναι κατεστραμμένο.",
+  "optical.evidence.notDescrambled":
+    "Ελέγχθηκε: μέρος αυτού του τίτλου είναι ακόμη κρυπτογραφημένο.",
+  "optical.evidence.incomplete": "Ελέγχθηκε: λείπει το τέλος αυτού του τίτλου.",
+  "optical.evidence.inconclusive":
+    "Ελέγχθηκε, αλλά δεν είναι βέβαιο ότι αυτός ο τίτλος διαβάστηκε ολόκληρος.",
+  "optical.evidence.badAt":
+    "Ελαττωματικά: {{size}}, πρώτα στο {{file}}, στον τομέα {{sector}}.",
+  "optical.import.unvouchedHeld":
+    "Ο αναγνώστης δεν ανέφερε πρόβλημα, αλλά δεν μπορεί να επιβεβαιώσει ότι διάβασε ολόκληρο αυτόν τον τίτλο: {{files}}. Χρησιμοποιήστε αυτή την ανάγνωση ως έχει ή διαβάστε ξανά τον δίσκο.",
+  "optical.start.series": "Ανάγνωση δίσκου και εισαγωγή τίτλων ({{count}})",
+  "optical.start.film": "Ανάγνωση δίσκου και εισαγωγή ταινίας",
+  "optical.start.planTitles":
+    "Διαβάζει μόνο τους επιλεγμένους τίτλους ({{count}})",
+  "optical.start.planDisc": "Διαβάζει ολόκληρο τον δίσκο",
+  "optical.start.planSize": "περίπου {{size}}",
+  "optical.start.planRemux": "διατηρείται ως remux",
+  "optical.start.planRemuxSize": "διατηρείται ως remux περίπου {{size}}",
+  "optical.start.planTranscode": "διακωδικοποιείται",
+  "optical.start.cannot":
+    "Αυτή η εισαγωγή δεν μπορεί να ξεκινήσει ακόμη. {{reason}}",
+  "optical.start.profileNotEncodable":
+    "Το προφίλ διακωδικοποίησης «{{profile}}» κωδικοποιεί σε {{format}} και κανένας συνδεδεμένος εργάτης δεν μπορεί να το κάνει. Συνδέστε έναν που μπορεί ή επιλέξτε άλλο προφίλ ποιότητας.",
+  "optical.start.paused":
+    "Η διακωδικοποίηση είναι σε παύση. Ο δίσκος μπορεί να διαβαστεί, αλλά οι τίτλοι του περιμένουν μέχρι να συνεχιστεί η διακωδικοποίηση.",
+  "optical.start.scheduleOpens":
+    "Το πρόγραμμα διακωδικοποίησης αυτού του εργάτη ανοίγει {{time}}. Ο δίσκος μπορεί να διαβαστεί τώρα· οι τίτλοι του κωδικοποιούνται από τότε και μετά.",
+  "optical.start.scheduleNever":
+    "Το πρόγραμμα διακωδικοποίησης αυτού του εργάτη δεν επιτρέπει ποτέ κωδικοποίηση. Ο δίσκος μπορεί να διαβαστεί, αλλά οι τίτλοι του περιμένουν μέχρι να αλλάξει το πρόγραμμα.",
+  "optical.answers.heading": "Ερωτήσεις για αυτή την εισαγωγή",
+  "optical.answers.profileOfTitle": "Το προφίλ του ίδιου του τίτλου",
+  "optical.answers.dolbyVision":
+    "Με αυτό το προφίλ ποιότητας θα έχαναν το Dolby Vision: {{titles}}. Επιλέξτε ένα που αντιγράφει το βίντεο αμετάβλητο ή αφήστε έξω αυτούς τους τίτλους.",
+  "optical.answers.unvouched":
+    "Χρήση της ανάγνωσης αν ο αναγνώστης δεν αναφέρει πρόβλημα",
+  "optical.answers.unvouchedHelp":
+    "Ορισμένοι αναγνώστες δεν μπορούν να επιβεβαιώσουν ότι διάβασαν ολόκληρο κάθε αρχείο. Οι τίτλοι με αναφερμένη ζημιά εξακολουθούν να σας περιμένουν.",
+  "optical.answers.existing": "Η βιβλιοθήκη έχει ήδη αρχείο για: {{titles}}",
+  "optical.answers.replace": "Αντικατάσταση του υπάρχοντος αρχείου",
+  "optical.answers.replaceHelp":
+    "Το παλιό αρχείο αφαιρείται μόνο όταν το νέο μπει στη θέση του, όπως σε κάθε αναβάθμιση.",
+  "optical.answers.keep": "Διατήρηση του υπάρχοντος αρχείου",
+  "optical.answers.keepHelp":
+    "Ο τίτλος του δίσκου δεν εισάγεται εκτός αν αλλάξετε αυτή την απάντηση.",
+  "optical.answers.given": "Οι απαντήσεις σας",
+  "optical.answers.unvouchedHeld":
+    "Ένας τίτλος που ο αναγνώστης δεν μπορεί να επιβεβαιώσει ότι διάβασε ολόκληρο σας περιμένει.",
+  "optical.answers.unvouchedUsed":
+    "Αν ο αναγνώστης δεν αναφέρει πρόβλημα, η ανάγνωσή του χρησιμοποιείται.",
+  "optical.answers.unvouchedUsedBy":
+    "Αν ο αναγνώστης δεν αναφέρει πρόβλημα, η ανάγνωσή του χρησιμοποιείται. Αποδοχή από {{name}}, {{time}}.",
+  "optical.answers.existingReplaced": "Τα υπάρχοντα αρχεία αντικαθίστανται.",
+  "optical.answers.existingKept": "Τα υπάρχοντα αρχεία διατηρούνται.",
+  "optical.answers.nothingAsked": "Αυτή η εισαγωγή δεν χρειάστηκε απαντήσεις.",
+  "optical.answers.save": "Αποθήκευση απαντήσεων",
+  "optical.mapping.change": "Αλλαγή",
+  "optical.mapping.details": "Λεπτομέρειες: {{title}}",
+  "optical.mapping.remove": "Αφαίρεση του {{title}}",
+  "optical.mapping.removed": "Αφαιρέθηκαν",
+  "optical.mapping.restore": "Επαναφορά του {{title}}",
+  "optical.mapping.notImported": "Δεν εισάγεται",
+  "optical.assign.playAll":
+    "Αυτό το κουμπί αναπαράγει όλα τα επεισόδια διαδοχικά, οπότε δεν μπορεί να συνδεθεί με ένα επεισόδιο. Κάντε κλικ στο κουμπί του ίδιου του επεισοδίου.",
+  "optical.assign.listing": "Προσθήκη του {{title}} στη λίστα…",
+  "optical.assign.notImportable":
+    "Το {{title}} δεν μπορεί να εισαχθεί, οπότε δεν συνδέθηκε τίποτα.",
+  "optical.assign.buttonHolds": "{{action}}· περιέχει {{episodes}}",
+  "optical.suggestions.otherTitle":
+    "Το TheDiscDB γνωρίζει τον δίσκο, αλλά όχι ως αυτή τη σειρά, οπότε δεν προτείνεται τίποτα.",
+  "optical.suggestions.filled": "Συμπληρώθηκε από το Scryer",
+  "networkShares.title": "Κοινόχρηστοι φάκελοι δικτύου",
+  "networkShares.help":
+    "Το Scryer συνδέεται το ίδιο σε έναν κοινόχρηστο φάκελο σε NAS ή άλλον υπολογιστή.",
+  "networkShares.empty": "Δεν υπάρχουν ακόμη κοινόχρηστοι φάκελοι δικτύου.",
+  "networkShares.share": "Κοινόχρηστος φάκελος",
+  "networkShares.passwordKeep":
+    "Αφήστε το κενό για να διατηρηθεί ο τρέχων κωδικός",
+  "networkShares.domain": "Τομέας (προαιρετικό)",
+  "networkShares.requireEncryption": "Απαίτηση κρυπτογραφημένης σύνδεσης",
+  "networkShares.add": "Προσθήκη κοινόχρηστου φακέλου",
+  "networkShares.changeAccount": "Αλλαγή λογαριασμού",
+  "networkShares.checking": "Έλεγχος…",
+  "networkShares.space": "{{available}} ελεύθερα από {{total}}",
+  "networkShares.protectionEncrypted": "Κρυπτογραφημένη σύνδεση",
+  "networkShares.protectionSigned":
+    "Υπογεγραμμένη σύνδεση, χωρίς κρυπτογράφηση",
+  "networkShares.protectionUnprotected": "Απροστάτευτη σύνδεση",
+  "networkShares.failed":
+    "Το αίτημα για τον κοινόχρηστο φάκελο δικτύου απέτυχε.",
+  "networkShares.noSharesFound":
+    "Ο διακομιστής δεν προσφέρει κοινόχρηστους φακέλους σε αυτόν τον λογαριασμό.",
+  "error.reason.NETWORK_SHARE_HOST_INVALID":
+    "Ο διακομιστής πρέπει να είναι όνομα κεντρικού υπολογιστή ή διεύθυνση IP.",
+  "error.reason.NETWORK_SHARE_NAME_INVALID":
+    "Εισαγάγετε ένα όνομα κοινόχρηστου φακέλου, χωρίς καθέτους.",
+  "error.reason.NETWORK_SHARE_PORT_INVALID":
+    "Η θύρα πρέπει να είναι από 1 έως 65535.",
+  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID":
+    "Το όνομα χρήστη, ο κωδικός ή ο τομέας είναι πολύ μεγάλα.",
+  "error.reason.NETWORK_SHARE_ALREADY_ADDED":
+    "Αυτός ο κοινόχρηστος φάκελος έχει ήδη προστεθεί.",
+  "error.reason.NETWORK_SHARE_LIMIT":
+    "Δεν μπορούν να προστεθούν άλλοι κοινόχρηστοι φάκελοι δικτύου.",
+  "error.reason.NETWORK_SHARE_NOT_FOUND":
+    "Αυτός ο κοινόχρηστος φάκελος δικτύου δεν υπάρχει πλέον.",
+  "error.reason.NETWORK_SHARE_IN_USE":
+    "Ένας φάκελος βιβλιοθήκης ή ο κάδος ανακύκλωσης βρίσκεται σε αυτόν τον κοινόχρηστο φάκελο.",
+  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND":
+    "Το όνομα του διακομιστή δεν βρέθηκε.",
+  "error.reason.NETWORK_SHARE_UNREACHABLE":
+    "Δεν είναι δυνατή η πρόσβαση στον διακομιστή.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED":
+    "Ο διακομιστής αρνήθηκε τη σύνδεση.",
+  "error.reason.NETWORK_SHARE_TIMED_OUT":
+    "Ο διακομιστής δεν απάντησε εγκαίρως.",
+  "error.reason.NETWORK_SHARE_CONNECTION_LOST":
+    "Η σύνδεση με τον διακομιστή χάθηκε.",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED":
+    "Ο διακομιστής απέρριψε το όνομα χρήστη ή τον κωδικό.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY":
+    "Ο διακομιστής συνέδεσε αυτόν τον λογαριασμό ως επισκέπτη.",
+  "error.reason.NETWORK_SHARE_SESSION_REFUSED":
+    "Ο διακομιστής αρνήθηκε να ανοίξει συνεδρία για αυτόν τον λογαριασμό.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE":
+    "Ο διακομιστής δεν μπορεί να κρυπτογραφήσει τη σύνδεση.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED":
+    "Ο διακομιστής απαιτεί κρυπτογράφηση, για την οποία χρειάζονται όνομα χρήστη και κωδικός.",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND":
+    "Ο διακομιστής δεν έχει κοινόχρηστο φάκελο με αυτό το όνομα.",
+  "error.reason.NETWORK_SHARE_ACCESS_DENIED":
+    "Αυτός ο λογαριασμός δεν επιτρέπεται να ανοίξει τον κοινόχρηστο φάκελο.",
+  "error.reason.NETWORK_SHARE_BAD_ANSWER":
+    "Η απάντηση του διακομιστή δεν ήταν δυνατό να διαβαστεί ή να θεωρηθεί αξιόπιστη.",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN":
+    "Αυτή η έκδοση του Scryer δεν μπορεί να συνδεθεί σε κοινόχρηστους φακέλους δικτύου.",
+  "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
+    "Τα είδωλα δίσκων και τα διαγνωστικά πολυμέσων δεν μπορούν να διαβαστούν από κοινόχρηστο φάκελο δικτύου.",
+  "error.reason.NETWORK_SHARE_FAILED":
+    "Ο κοινόχρηστος φάκελος δεν ήταν δυνατό να χρησιμοποιηθεί.",
+  "networkShares.stepServer": "Διακομιστής",
+  "networkShares.stepAccount": "Λογαριασμός",
+  "networkShares.chooseServer": "Επιλέξτε διακομιστή",
+  "networkShares.searchAgain": "Νέα αναζήτηση",
+  "networkShares.searching": "Αναζήτηση διακομιστών αρχείων στο δίκτυό σας…",
+  "networkShares.searchFailed": "Δεν ήταν δυνατή η αναζήτηση στο δίκτυο.",
+  "networkShares.noServersFound": "Δεν απάντησε κανένας διακομιστής αρχείων.",
+  "networkShares.unnamedServer": "Διακομιστής χωρίς όνομα",
+  "networkShares.foundNote":
+    "Αυτοί οι διακομιστές απάντησαν στο δίκτυό σας. Το Scryer συνδέεται μόνο σε αυτόν που θα επιλέξετε.",
+  "networkShares.typeAddress": "Πληκτρολογήστε όνομα ή διεύθυνση διακομιστή",
+  "networkShares.connect": "Σύνδεση",
+  "networkShares.connecting": "Γίνεται σύνδεση…",
+  "networkShares.addressUnreadable": "Αυτό δεν αντιστοιχεί σε διακομιστή.",
+  "networkShares.signInTo": "Σύνδεση στον {{server}}",
+  "networkShares.guest": "Επισκέπτης",
+  "networkShares.chooseShare": "Επιλέξτε κοινόχρηστο φάκελο στον {{server}}",
+  "networkShares.connectedAsGuest": "Συνδεθήκατε ως επισκέπτης.",
+  "networkShares.connectedAs": "Συνδεθήκατε ως {{username}}.",
+  "networkShares.useAccount": "Χρήση λογαριασμού",
+  "networkShares.typeShare": "Πληκτρολογήστε το όνομα του κοινόχρηστου φακέλου",
+  "tvApp.comingUp": "Προσεχώς",
+  "tvApp.recentlyFinished": "Ολοκληρώθηκαν πρόσφατα",
+  "tvApp.recentSearches": "Πρόσφατες αναζητήσεις",
+  "tvApp.removeRecentSearch":
+    "Αφαίρεση «{{text}}» από τις πρόσφατες αναζητήσεις",
+  "tvApp.downloadNoTitle":
+    "Το «{{name}}» δεν συνδέεται με τίτλο στη βιβλιοθήκη σας",
+  "tvApp.moreOptions": "Περισσότερες επιλογές",
+  "tvApp.phoneSetup": "Ρύθμιση από το κινητό ή τον υπολογιστή",
+  "tvApp.phoneSetupNote": "Όλο το Scryer, με πληκτρολόγιο",
+  "tvApp.phoneShareNote":
+    "Πληκτρολογήστε εκεί τη διεύθυνση και τον κωδικό πρόσβασης",
+  "tvApp.serverNote":
+    "Διεύθυνση, έκδοση, πρόσβαση σε αρχεία και διακοπή του διακομιστή",
+  "tvApp.openFullAppHere": "Άνοιγμα πλήρους εφαρμογής εδώ",
+  "tvApp.openFullAppNote":
+    "Σχεδιασμένη για ποντίκι ή αφή, όχι για τηλεχειριστήριο",
+  "tvApp.shareAdded": "Προστέθηκε: {{share}}",
+  "tvApp.shareRemoved": "Αφαιρέθηκε: {{share}}",
+  "tvApp.shareRemoveNote":
+    "Με την αφαίρεση, το Scryer σταματά να χρησιμοποιεί τον κοινόχρηστο φάκελο και ξεχνά τον λογαριασμό του. Δεν διαγράφεται κανένα αρχείο.",
+  "tvApp.more": "Περισσότερα",
+  "tvApp.refreshTitle": "Ανανέωση αυτού του τίτλου",
+  "tvApp.refreshStarted": "Ανανέωση: {{title}}",
+  "tvApp.searchEpisode": "Αναζήτηση αυτού του επεισοδίου",
+  "tvApp.emptyHomeNote": "Προσθέστε τίτλους από τηλέφωνο ή υπολογιστή.",
+  "tvSetup.lookTitle": "Επιλέξτε εμφάνιση",
+  "tvSetup.lookBody":
+    "Με το OK εφαρμόζεται μια εμφάνιση για να τη δείτε. Αλλάξτε την όποτε θέλετε στις Ρυθμίσεις.",
+  "tvSetup.privacySrrdbShort": "Ανάκτηση ονομάτων αρχείων",
+  "tvSetup.privacyDiscdbShort": "Αναζήτηση τίτλου Blu-ray",
+  "tvApp.shareRemoveAsk": "Κατάργηση του {{share}};",
+  "validation.wholeNumberRange":
+    "Εισαγάγετε ακέραιο αριθμό από {{min}} έως {{max}}.",
+  "validation.fieldRequired": "Το πεδίο {{field}} είναι υποχρεωτικό.",
+  "error.reason.OIDC_ISSUER_INVALID":
+    "Εισαγάγετε τον εκδότη ως πλήρη διεύθυνση https://, χωρίς όνομα χρήστη, ερώτημα ή τμήμα.",
+  "error.reason.OAUTH_CLIENT_ID_INVALID":
+    "Το αναγνωριστικό πελάτη είναι κενό ή πολύ μεγάλο.",
+  "error.reason.OAUTH_CLIENT_SECRET_INVALID":
+    "Το μυστικό πελάτη δεν είναι έγκυρο.",
+  "error.reason.OAUTH_ENDPOINT_INVALID":
+    "Ο πάροχος δηλώνει μια διεύθυνση που το Scryer δεν μπορεί να χρησιμοποιήσει. Οι διευθύνσεις του πρέπει να αρχίζουν με https://.",
+  "error.reason.OAUTH_CA_CERTIFICATE_INVALID":
+    "Δεν ήταν δυνατή η ανάγνωση του πιστοποιητικού CA του παρόχου.",
+  "error.reason.OAUTH_PROVIDER_UNREACHABLE":
+    "Δεν ήταν δυνατή η σύνδεση με τον πάροχο. Ελέγξτε τη διεύθυνσή του και ότι λειτουργεί.",
+  "error.reason.OAUTH_PROVIDER_TIMEOUT": "Ο πάροχος δεν απάντησε εγκαίρως.",
+  "error.reason.OAUTH_PROVIDER_TLS":
+    "Το πιστοποιητικό του παρόχου απορρίφθηκε. Αν χρησιμοποιεί ιδιωτική CA, προσθέστε το πιστοποιητικό της.",
+  "error.reason.OAUTH_PROVIDER_ADDRESS_REFUSED":
+    "Ο πάροχος βρίσκεται σε ιδιωτική διεύθυνση, κάτι που δεν επιτρέπεται εδώ.",
+  "error.reason.OAUTH_PROVIDER_UNAVAILABLE":
+    "Το τελευταίο αίτημα προς τον πάροχο μόλις απέτυχε. Περιμένετε λίγο και δοκιμάστε ξανά.",
+  "error.reason.OAUTH_PROVIDER_HTTP_STATUS":
+    "Ο πάροχος απάντησε με σφάλμα. Ελέγξτε τη διεύθυνσή του.",
+  "error.reason.OAUTH_RESPONSE_TOO_LARGE":
+    "Η απάντηση του παρόχου είναι υπερβολικά μεγάλη.",
+  "error.reason.OAUTH_RESPONSE_MALFORMED":
+    "Δεν ήταν δυνατή η ανάγνωση της απάντησης του παρόχου. Ελέγξτε τη διεύθυνσή του.",
+  "error.reason.OIDC_DISCOVERY_INVALID":
+    "Το έγγραφο discovery του παρόχου είναι ελλιπές ή μη έγκυρο.",
+  "error.reason.OIDC_DISCOVERY_ISSUER_MISMATCH":
+    "Ο πάροχος δηλώνει διαφορετικό URL εκδότη. Εισαγάγετε τον εκδότη ακριβώς όπως τον δίνει ο πάροχος.",
+  "error.reason.OIDC_DISCOVERY_UNSUPPORTED":
+    "Ο πάροχος δεν προσφέρει κάτι που χρειάζεται το Scryer για τη σύνδεση χρηστών.",
+  "error.reason.OIDC_JWKS_INVALID":
+    "Ο πάροχος δεν έχει κλειδί υπογραφής που να μπορεί να χρησιμοποιήσει το Scryer.",
+  "sso.issuerChangeAction": "Αλλαγή εκδότη",
+  "networkShares.removeTitle": "Αφαίρεση {{name}};",
+  "networkShares.removeDescription":
+    "Το Scryer αποσυνδέεται από αυτόν τον κοινόχρηστο φάκελο και ξεχνά τον λογαριασμό του. Τα αρχεία στον κοινόχρηστο φάκελο μένουν όπως είναι.",
+  "settings.overlays.contentRatingValuesHelp":
+    "Κατατάξεις ακριβώς όπως τις γράφει η χώρα, διαχωρισμένες με κόμματα, για παράδειγμα PG-13, TV-14. Αφήστε κενό το Εμφάνιση όταν για εμφάνιση σε κάθε τιμή. Η απόκρυψη υπερισχύει.",
+  "settings.weaverLinkAfterSaving":
+    "Μπορείτε να αφήσετε κενό το κλειδί API και να συνδεθείτε στο Weaver χωρίς αυτό μετά την αποθήκευση.",
 };
 
 export default el;

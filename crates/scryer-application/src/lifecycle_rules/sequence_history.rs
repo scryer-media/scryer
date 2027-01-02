@@ -14,6 +14,7 @@ use scryer_domain::{
 };
 use serde::{Deserialize, Serialize};
 
+use super::action_execution::execution_reason::ExecutionReason;
 use super::action_sequence::{ACTION_SEQUENCE_KIND, LifecycleActionSequence};
 use crate::{AppResult, AppUseCase};
 
@@ -26,7 +27,7 @@ const SEQUENCE_HISTORY_SCAN_LIMIT: usize = 200;
 #[derive(Clone, Debug)]
 pub(super) enum LifecycleSequenceHistoryOutcome {
     Completed { completed_step_ids: Vec<String> },
-    Held(String),
+    Held(ExecutionReason),
     RetryingFailed,
     Failed { step_id: String },
     Canceled(String),
@@ -83,7 +84,7 @@ struct SequenceDeletionOutcome {
 /// sequence in the action history.
 pub(super) fn is_lifecycle_sequence_history_run(run: &LifecycleActionRun) -> bool {
     run.action_kind == ACTION_SEQUENCE_KIND
-        && serde_json::from_str::<serde_json::Value>(&run.detail)
+        && scryer_codec::json::from_str::<serde_json::Value>(&run.detail)
             .ok()
             .and_then(|detail| {
                 detail
@@ -101,7 +102,7 @@ pub(super) fn lifecycle_sequence_history_steps(
     if !is_lifecycle_sequence_history_run(run) {
         return None;
     }
-    serde_json::from_str::<SequenceHistoryDetail>(&run.detail)
+    scryer_codec::json::from_str::<SequenceHistoryDetail>(&run.detail)
         .ok()
         .map(|detail| {
             detail
@@ -113,7 +114,7 @@ pub(super) fn lifecycle_sequence_history_steps(
 }
 
 fn sequence_history_content_hash(run: &LifecycleActionRun) -> Option<String> {
-    serde_json::from_str::<serde_json::Value>(&run.detail)
+    scryer_codec::json::from_str::<serde_json::Value>(&run.detail)
         .ok()
         .and_then(|detail| {
             detail
@@ -124,7 +125,7 @@ fn sequence_history_content_hash(run: &LifecycleActionRun) -> Option<String> {
 }
 
 fn sequence_history_lease_updated_at(run: &LifecycleActionRun) -> Option<DateTime<Utc>> {
-    serde_json::from_str::<serde_json::Value>(&run.detail)
+    scryer_codec::json::from_str::<serde_json::Value>(&run.detail)
         .ok()
         .and_then(|detail| {
             detail
@@ -136,7 +137,7 @@ fn sequence_history_lease_updated_at(run: &LifecycleActionRun) -> Option<DateTim
 }
 
 fn scoped_deletion_action_run_id(run: &LifecycleActionStepRun) -> Option<String> {
-    serde_json::from_str::<serde_json::Value>(&run.target_identity_json)
+    scryer_codec::json::from_str::<serde_json::Value>(&run.target_identity_json)
         .ok()
         .and_then(|target| {
             target
@@ -210,7 +211,7 @@ impl AppUseCase {
                 candidate,
                 sequence,
                 interrupted_lease_updated_at,
-                LifecycleSequenceHistoryOutcome::Held("interrupted".to_string()),
+                LifecycleSequenceHistoryOutcome::Held(ExecutionReason::Interrupted),
             )
             .await?;
         }
@@ -254,7 +255,8 @@ impl AppUseCase {
             hold_reason: None,
             error: None,
             cause_code: None,
-            detail: serde_json::to_string(&SequenceHistoryDetail {
+            // Decoded later, never compared as text; the content hash is its own field.
+            detail: scryer_codec::json::to_string(&SequenceHistoryDetail {
                 schema_version: SEQUENCE_HISTORY_SCHEMA_VERSION,
                 maintenance_sequence_history: true,
                 sequence_content_hash,
@@ -409,7 +411,8 @@ impl AppUseCase {
         run.hold_reason = hold_reason.clone();
         run.error = error.clone();
         run.cause_code = cause_code;
-        run.detail = serde_json::to_string(&SequenceHistoryDetail {
+        // Decoded later, never compared as text; the content hash is its own field.
+        run.detail = scryer_codec::json::to_string(&SequenceHistoryDetail {
             schema_version: SEQUENCE_HISTORY_SCHEMA_VERSION,
             maintenance_sequence_history: true,
             sequence_content_hash,
@@ -454,7 +457,7 @@ fn sequence_history_outcome_fields(
         LifecycleSequenceHistoryOutcome::Held(reason) => (
             "held".to_string(),
             LifecycleActionRunStatus::Held,
-            Some(reason),
+            Some(reason.code().to_string()),
             None,
             None,
             Vec::new(),
@@ -486,7 +489,11 @@ fn sequence_history_outcome_fields(
         LifecycleSequenceHistoryOutcome::Excluded => (
             "excluded".to_string(),
             LifecycleActionRunStatus::Held,
-            Some(crate::lifecycle_rules::evaluation::candidate_reason::EXCLUDED.to_string()),
+            Some(
+                crate::lifecycle_rules::evaluation::candidate_reason::CandidateReason::Excluded
+                    .code()
+                    .to_string(),
+            ),
             None,
             None,
             Vec::new(),

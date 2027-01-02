@@ -184,7 +184,7 @@ async fn exec_with_request_loaders(
     user: scryer_domain::User,
 ) -> Value {
     let loaders = scryer_interface::RequestLoaders::new(ctx.app.clone(), user.clone());
-    let request = async_graphql::Request::new(query).data(user).data(loaders);
+    let request = graphql_turbo::Request::new(query).data(user).data(loaders);
     serde_json::to_value(&ctx.schema.execute(request).await).expect("serialize gql response")
 }
 
@@ -264,6 +264,121 @@ async fn relationship_enrichment_resolves_without_request_loaders() {
     );
 }
 
+/// An episode says that it has several audio tracks and subtitles from the
+/// analyses of its files, with and without request loaders; one without a
+/// file keeps what was recorded for it.
+#[tokio::test]
+async fn an_episodes_audio_and_subtitle_facts_come_from_its_files() {
+    let ctx = TestContext::new().await;
+    let title = create_catalog_title(
+        &ctx,
+        "Synthetic Track Facts Show",
+        MediaFacet::Series,
+        vec![],
+        vec![],
+        true,
+    )
+    .await;
+    let season = ctx
+        .shows
+        .create_collection(Collection {
+            id: Id::new().0,
+            title_id: title.id.clone(),
+            collection_type: CollectionType::Season,
+            collection_index: "1".to_string(),
+            label: Some("Season 1".to_string()),
+            ordered_path: None,
+            narrative_order: None,
+            first_episode_number: Some("1".to_string()),
+            last_episode_number: Some("2".to_string()),
+            monitored: true,
+            created_at: chrono::Utc::now(),
+        })
+        .await
+        .expect("create season collection");
+    let with_file = create_series_scan_episode(&ctx, &title, &season, "1", "1", "S01E01").await;
+    let without_file = create_series_scan_episode(&ctx, &title, &season, "1", "2", "S01E02").await;
+    ctx.shows
+        .update_episode(
+            &without_file.id,
+            EpisodeUpdate {
+                has_multi_audio: Some(true),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("record the episode's audio");
+    let file_id = ctx
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: title.id.clone(),
+            file_path: "/enrichment-fixtures/tracks/S01E01.mkv".to_string(),
+            size_bytes: 4_096,
+            ..Default::default()
+        })
+        .await
+        .expect("insert media file");
+    ctx.link_primary_file_to_episode(&title.id, &file_id, &with_file.id)
+        .await
+        .expect("link media file to episode");
+    let audio = scryer_application::AudioStreamDetail {
+        codec: Some("ac3".to_string()),
+        profile: None,
+        channels: Some(6),
+        language: Some("eng".to_string()),
+        name: None,
+        bitrate_kbps: None,
+    };
+    let subtitle = scryer_application::SubtitleStreamDetail {
+        codec: Some("dvd_subtitle".to_string()),
+        language: Some("eng".to_string()),
+        name: None,
+        forced: false,
+        default: false,
+        commentary: false,
+        hearing_impaired: false,
+    };
+    scryer_application::MediaFileRepository::update_media_file_analysis(
+        &ctx.media_files,
+        &file_id,
+        scryer_application::MediaFileAnalysis {
+            audio_streams: vec![audio; 3],
+            subtitle_streams: vec![subtitle; 7],
+            has_multiaudio: true,
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("store the file's analysis");
+
+    let user = authorized_default_user(&ctx).await;
+    let query = format!(
+        "{{ title(id: \"{}\") {{ collections {{ episodes {{ id hasMultiAudio hasSubtitle }} }} }} }}",
+        title.id
+    );
+    for body in [
+        exec_with_request_loaders(&ctx, &query, user.clone()).await,
+        schema_exec(&ctx, &query, Some(user)).await,
+    ] {
+        assert_ok(&body);
+        let episodes = body["data"]["title"]["collections"][0]["episodes"]
+            .as_array()
+            .expect("episodes");
+        let facts = |id: &str| {
+            let episode = episodes
+                .iter()
+                .find(|episode| episode["id"] == id)
+                .unwrap_or_else(|| panic!("episode {id} missing: {body}"));
+            (
+                episode["hasMultiAudio"].as_bool(),
+                episode["hasSubtitle"].as_bool(),
+            )
+        };
+        assert_eq!(facts(&with_file.id), (Some(true), Some(true)));
+        assert_eq!(facts(&without_file.id), (Some(true), Some(false)));
+    }
+}
+
 /// Resolving `sizeBytes` across N titles in a single query must coalesce into
 /// exactly one media-size summary repository call when request loaders are
 /// present, and fall back to one call per title when they are absent.
@@ -305,7 +420,8 @@ async fn enrichment_size_summary_is_batched_across_titles_with_loaders() {
             size_summary_calls: calls,
         }))
     });
-    let schema = scryer_interface::build_schema(counting_app.clone(), ctx.auth_runtime.clone());
+    let schema = scryer_interface::build_schema(counting_app.clone(), ctx.auth_runtime.clone())
+        .expect("the schema is valid");
     let user = authorized_default_user(&ctx).await;
     let query = "{ titles { items { id sizeBytes } } }";
 
@@ -314,7 +430,7 @@ async fn enrichment_size_summary_is_batched_across_titles_with_loaders() {
     let loaders = scryer_interface::RequestLoaders::new(counting_app.clone(), user.clone());
     let batched = schema
         .execute(
-            async_graphql::Request::new(query)
+            graphql_turbo::Request::new(query)
                 .data(user.clone())
                 .data(loaders),
         )
@@ -347,7 +463,7 @@ async fn enrichment_size_summary_is_batched_across_titles_with_loaders() {
     // artifact.
     size_summary_calls.store(0, Ordering::SeqCst);
     let fallback = schema
-        .execute(async_graphql::Request::new(query).data(user.clone()))
+        .execute(graphql_turbo::Request::new(query).data(user.clone()))
         .await;
     let fallback = serde_json::to_value(&fallback).expect("serialize fallback response");
     assert_ok(&fallback);
@@ -451,7 +567,8 @@ async fn catalog_tiered_overrides_batch_settings_reads_with_loader_parity() {
         });
         move |builder| builder.with_settings(settings)
     });
-    let schema = scryer_interface::build_schema(counting_app.clone(), ctx.auth_runtime.clone());
+    let schema = scryer_interface::build_schema(counting_app.clone(), ctx.auth_runtime.clone())
+        .expect("the schema is valid");
     let user = authorized_default_user(&ctx).await;
     let query = r#"{
         titles {
@@ -464,7 +581,7 @@ async fn catalog_tiered_overrides_batch_settings_reads_with_loader_parity() {
     }"#;
 
     let direct = schema
-        .execute(async_graphql::Request::new(query).data(user.clone()))
+        .execute(graphql_turbo::Request::new(query).data(user.clone()))
         .await;
     let direct = serde_json::to_value(&direct).expect("serialize direct response");
     assert_ok(&direct);
@@ -479,7 +596,7 @@ async fn catalog_tiered_overrides_batch_settings_reads_with_loader_parity() {
     global_reads.store(0, Ordering::SeqCst);
     let loaders = scryer_interface::RequestLoaders::new(counting_app, user.clone());
     let batched = schema
-        .execute(async_graphql::Request::new(query).data(user).data(loaders))
+        .execute(graphql_turbo::Request::new(query).data(user).data(loaders))
         .await;
     let batched = serde_json::to_value(&batched).expect("serialize batched response");
     assert_ok(&batched);
@@ -673,36 +790,18 @@ impl LibraryRepository for CountingLibraryRepo {
     async fn delete_library(&self, library_id: &str) -> AppResult<bool> {
         self.inner.delete_library(library_id).await
     }
-    async fn app_permission_mask_for_user(&self, user_id: &str) -> AppResult<AppPermissionMask> {
-        self.inner.app_permission_mask_for_user(user_id).await
-    }
-    async fn set_app_permission_mask_for_user(
-        &self,
-        user_id: &str,
-        permissions: AppPermissionMask,
-    ) -> AppResult<()> {
-        self.inner
-            .set_app_permission_mask_for_user(user_id, permissions)
-            .await
-    }
-    async fn permission_masks_for_user(
-        &self,
-        user_id: &str,
-    ) -> AppResult<Vec<scryer_domain::LibraryGrant>> {
-        self.inner.permission_masks_for_user(user_id).await
-    }
-    async fn set_grants_for_user(
-        &self,
-        user_id: &str,
-        grants: Vec<scryer_domain::LibraryGrant>,
-    ) -> AppResult<()> {
-        self.inner.set_grants_for_user(user_id, grants).await
-    }
     async fn title_library_id(&self, title_id: &str) -> AppResult<Option<String>> {
         self.inner.title_library_id(title_id).await
     }
     async fn root_title_counts(&self) -> AppResult<std::collections::HashMap<String, i64>> {
         self.inner.root_title_counts().await
+    }
+
+    async fn unreadable_title_counts_by_root(
+        &self,
+        library_id: &str,
+    ) -> AppResult<std::collections::HashMap<String, i64>> {
+        self.inner.unreadable_title_counts_by_root(library_id).await
     }
 }
 
@@ -1010,7 +1109,8 @@ async fn library_request_default_fields_are_batched_with_loaders() {
         });
         move |builder| builder.with_libraries(libraries).with_settings(settings)
     });
-    let schema = scryer_interface::build_schema(counting_app.clone(), ctx.auth_runtime.clone());
+    let schema = scryer_interface::build_schema(counting_app.clone(), ctx.auth_runtime.clone())
+        .expect("the schema is valid");
     let query = "{ libraries { id defaultMonitorType qualityProfileId requestQualityProfileIds requestQualityProfileDefaultId } }";
     let counts = || {
         [
@@ -1024,7 +1124,7 @@ async fn library_request_default_fields_are_batched_with_loaders() {
     counts();
 
     let direct = schema
-        .execute(async_graphql::Request::new(query).data(admin.clone()))
+        .execute(graphql_turbo::Request::new(query).data(admin.clone()))
         .await;
     let direct = serde_json::to_value(&direct).expect("serialize direct response");
     assert_ok(&direct);
@@ -1034,7 +1134,7 @@ async fn library_request_default_fields_are_batched_with_loaders() {
         let loaders = scryer_interface::RequestLoaders::new(counting_app.clone(), admin.clone());
         let batched = schema
             .execute(
-                async_graphql::Request::new(query)
+                graphql_turbo::Request::new(query)
                     .data(admin.clone())
                     .data(loaders),
             )

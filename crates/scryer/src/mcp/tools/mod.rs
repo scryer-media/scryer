@@ -24,10 +24,7 @@ use serde_json::{Map, Value, json};
 
 use super::server::{json_error, tool_result};
 use crate::diagnostics_routes::DiagnosticsHost;
-use crate::error_reasons::{
-    HTTP_DIAGNOSTICS_AUTHENTICATION_REQUIRED, HTTP_DIAGNOSTICS_PERMISSION_DENIED,
-    HTTP_MCP_ARGUMENTS_INVALID, HTTP_MCP_DIAGNOSTICS_FAILED,
-};
+use crate::error_reasons::{HttpMcpReason, HttpReason};
 use crate::middleware::{
     ApiKeyCaller, AuthState, charge_api_key_call, execute_graphql_as_api_key_caller,
 };
@@ -117,7 +114,7 @@ impl Arguments {
         if arguments.keys().any(|key| !accepts.contains(&key.as_str())) {
             return Err(ErrorData::invalid_params(
                 "an argument is not one this tool takes",
-                Some(json!({"reason": HTTP_MCP_ARGUMENTS_INVALID})),
+                Some(json!({"reason": HttpMcpReason::ArgumentsInvalid.code()})),
             ));
         }
         Ok(Self(arguments))
@@ -143,6 +140,11 @@ impl Arguments {
     ) -> Result<&str, ErrorData> {
         self.str(name, max_chars)?
             .ok_or_else(|| invalid_argument(name, "is required"))
+    }
+
+    /// Whether the call carries the named argument.
+    pub(super) fn has(&self, name: &str) -> bool {
+        self.0.contains_key(name)
     }
 
     pub(super) fn bool(&self, name: &'static str) -> Result<Option<bool>, ErrorData> {
@@ -209,15 +211,15 @@ impl Arguments {
 pub(super) fn invalid_argument(argument: &'static str, problem: &str) -> ErrorData {
     ErrorData::invalid_params(
         format!("argument `{argument}` {problem}"),
-        Some(json!({"reason": HTTP_MCP_ARGUMENTS_INVALID, "argument": argument})),
+        Some(json!({"reason": HttpMcpReason::ArgumentsInvalid.code(), "argument": argument})),
     )
 }
 
 /// Runs one GraphQL request as the caller.
 pub(super) async fn execute(
     context: &ToolContext,
-    request: async_graphql::Request,
-) -> async_graphql::Response {
+    request: graphql_turbo::Request,
+) -> graphql_turbo::Response {
     execute_graphql_as_api_key_caller(&context.auth, &context.caller, request).await
 }
 
@@ -271,7 +273,7 @@ pub(super) async fn admit_diagnostics(context: &ToolContext) -> Option<CallToolR
     if !context.caller.full_session() {
         return Some(coded_error(
             "UNAUTHORIZED",
-            HTTP_DIAGNOSTICS_AUTHENTICATION_REQUIRED,
+            HttpReason::DiagnosticsAuthenticationRequired.code(),
             "Diagnostics need a full session.",
         ));
     }
@@ -295,14 +297,14 @@ pub(super) fn diagnostics_error(error: AppError) -> CallToolResult {
     match error {
         AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. } => coded_error(
             "UNAUTHORIZED",
-            HTTP_DIAGNOSTICS_PERMISSION_DENIED,
+            HttpReason::DiagnosticsPermissionDenied.code(),
             "Diagnostics require the system settings permission.",
         ),
         error => {
             tracing::warn!(%error, "MCP diagnostics read failed");
             coded_error(
                 "INTERNAL_SERVER_ERROR",
-                HTTP_MCP_DIAGNOSTICS_FAILED,
+                HttpMcpReason::DiagnosticsFailed.code(),
                 "The diagnostics could not be read.",
             )
         }

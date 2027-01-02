@@ -102,7 +102,8 @@ impl RenameOverlapContext {
             .list_delete_preview_info()
             .await?
             .into_iter()
-            .filter(|title| &title.facet == facet)
+            // A folder whose title's facet cannot be read may be of this one.
+            .filter(|title| title.facet.as_ref().map_or(true, |stored| stored == facet))
             .filter_map(|title| {
                 let folder_path = title.folder_path.as_deref()?.trim().to_string();
                 (!folder_path.is_empty()).then_some(RecordedTitleFolder {
@@ -396,6 +397,6 @@ pub(super) fn per_folder_spelling(raw: &str) -> String {
     comparison_spelling(&resolved, case_insensitive)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "4"))]
 #[path = "rename_overlap_tests.rs"]
 mod tests;

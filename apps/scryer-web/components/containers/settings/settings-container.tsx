@@ -91,6 +91,7 @@ import {
   isLatestIndexerDownloadClientCatalogRequest,
   normalizeIndexerDownloadClientMappingCatalog,
 } from "@/lib/utils/indexer-download-client-mapping";
+import { PAGE_GUTTER_CLASS } from "@/lib/utils/panel-styles";
 
 const SettingsOverviewContainer = lazy(async () => ({
   default: (
@@ -661,7 +662,9 @@ export const SettingsContainer = memo(function SettingsContainer({
               : undefined
           }
           className={cn(
-            "mx-auto w-full px-4 py-5 pb-[calc(env(safe-area-inset-bottom)+5rem)] sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]",
+            "mx-auto w-full",
+            PAGE_GUTTER_CLASS,
+            "pb-[calc(env(safe-area-inset-bottom)+5rem)] md:pb-[60px]",
             showReferenceRail
               ? null
               : wideSettingsSection
@@ -727,7 +730,7 @@ export const SettingsContainer = memo(function SettingsContainer({
                   ) : settingsSection === "plugins" ? (
                     <div
                       id={SETTINGS_HEADER_ACTIONS_SLOT_ID}
-                      className="flex min-h-10 shrink-0 flex-wrap items-center justify-end gap-2 sm:min-w-[29rem]"
+                      className="flex min-h-10 max-w-full flex-wrap items-center justify-end gap-2 empty:max-sm:hidden sm:min-w-[29rem] sm:shrink-0"
                     />
                   ) : (
                     <>

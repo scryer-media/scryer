@@ -21,7 +21,9 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTranslate } from "@/lib/context/translate-context";
+import { useBackLayer } from "@/lib/hooks/use-back-layer";
 import { cn } from "@/lib/utils";
+import { DIALOG_MAX_HEIGHT_CLASS } from "@/lib/utils/panel-styles";
 import {
   TOUR_DOCK_MARGIN,
   coveredShare,
@@ -33,6 +35,7 @@ import {
 import { stepStops } from "@/lib/tours/selection";
 import { tourArrow, type TourArrow } from "@/lib/tours/arrow";
 import type { TourIcon, TourPath, TourStep } from "@/lib/tours/types";
+import { ignoringToasts } from "@/lib/utils/modal-toast-clicks";
 import { useTourTarget } from "./use-tour-target";
 
 const TOUR_ICONS: Record<TourIcon, LucideIcon> = {
@@ -76,8 +79,8 @@ export type TourOverlayProps = {
  * A tour: the page dimmed behind a spotlight on the step's target, and a card
  * that says what it is. The card keeps one size and one place for the whole
  * tour, so a viewer can click through it without moving the pointer. Escape
- * skips the tour; the arrow keys step through it. The page underneath is not
- * interactive while a tour is open.
+ * and the phone's back button skip the tour; the arrow keys step through it. The
+ * page underneath is not interactive while a tour is open.
  */
 export default function TourOverlay({
   steps,
@@ -92,6 +95,7 @@ export default function TourOverlay({
   onSkip,
 }: TourOverlayProps) {
   const t = useTranslate();
+  useBackLayer(true, onSkip);
   const viewport = useViewportSize();
   // A callback ref: the portal mounts the card after this component does.
   const [card, setCard] = React.useState<HTMLDivElement | null>(null);
@@ -171,11 +175,13 @@ export default function TourOverlay({
           data-slot="tour-card"
           data-testid="guided-tour-dialog"
           data-tour-step={step.id}
-          onPointerDownOutside={(event) => event.preventDefault()}
+          onPointerDownOutside={ignoringToasts((event) =>
+            event.preventDefault(),
+          )}
           onCloseAutoFocus={(event) => {
             if (leadsOn && index === steps.length - 1) event.preventDefault();
           }}
-          onInteractOutside={(event) => event.preventDefault()}
+          onInteractOutside={ignoringToasts((event) => event.preventDefault())}
           onKeyDown={(event) => {
             if (event.key === "ArrowRight") {
               event.preventDefault();
@@ -185,9 +191,12 @@ export default function TourOverlay({
               goBack();
             }
           }}
+          // Centered by auto margins, never by a translate: iOS Safari can
+          // draw a translated scrolling panel's contents shifted a second time.
           className={cn(
-            "fixed left-1/2 z-[91] flex max-h-[calc(100dvh-2rem)] w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 flex-col gap-4 overflow-y-auto rounded-xl border border-border bg-card p-6 text-card-foreground shadow-2xl outline-none",
-            !docked && "top-1/2 -translate-y-1/2",
+            "fixed inset-x-0 z-[91] mx-auto flex w-[min(28rem,calc(100vw-2rem))] flex-col gap-4 overflow-y-auto rounded-xl border border-border bg-card p-6 text-card-foreground shadow-2xl outline-none",
+            DIALOG_MAX_HEIGHT_CLASS,
+            !docked && "inset-y-0 my-auto h-fit",
           )}
           style={docked ? { bottom: TOUR_DOCK_MARGIN } : undefined}
         >
@@ -325,10 +334,12 @@ function TourTrail({
       className="flex flex-wrap items-center gap-x-1 text-xs font-medium text-muted-foreground"
       data-slot="tour-trail"
     >
-      <span>{t(`nav.group.${path.section}`)}</span>
+      {path.section ? <span>{t(`nav.group.${path.section}`)}</span> : null}
       {path.hops.map((hop, hopIndex) => (
         <React.Fragment key={hop.route}>
-          <ChevronRight className="size-3 shrink-0" aria-hidden="true" />
+          {path.section || hopIndex > 0 ? (
+            <ChevronRight className="size-3 shrink-0" aria-hidden="true" />
+          ) : null}
           <span className={cn(hopIndex === current && "text-primary")}>
             {t(hop.labelKey)}
           </span>

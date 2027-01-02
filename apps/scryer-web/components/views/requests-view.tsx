@@ -1,4 +1,6 @@
+import { Hint } from "@/components/common/hint";
 import * as React from "react";
+import { Link } from "react-router";
 import { PageHeader } from "@/components/common/page-header";
 import { PageTabStrip } from "@/components/common/page-tab-strip";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -11,13 +13,16 @@ import {
   History,
   Inbox,
   Languages,
-  Pencil,
+  PanelRightOpen,
   RefreshCw,
-  RotateCcw,
   ScrollText,
   SlidersVertical,
   Timer,
   User,
+  Edit,
+  Save,
+  Undo2,
+  XCircle,
   X,
 } from "lucide-react";
 
@@ -69,7 +74,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { MixedRequestQueue } from "@/components/views/media-issue-review";
+import {
+  ITEM_MENU_HOLD_CLASS,
+  useItemMenu,
+  useItemMenuGesture,
+  type ItemMenuAsk,
+  type ItemMenuEntry,
+} from "@/components/ui/item-menu";
+import {
+  MixedRequestQueue,
+  type MediaIssueMenu,
+  type RegisterMediaIssueMenu,
+} from "@/components/views/media-issue-review";
 import {
   RequestQueueCard,
   RequestQueueFact,
@@ -77,9 +93,15 @@ import {
   RequestQueueStatus,
 } from "@/components/views/request-queue-card";
 import { formatAudioLanguageLabels } from "@/lib/constants/audio-languages";
+import { useRequester } from "@/lib/context/requester-context";
 import { useTranslate } from "@/lib/context/translate-context";
+import {
+  liveRequestState,
+  OWN_TITLE_STATE_LABEL_KEY,
+} from "@/lib/utils/own-request-state";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import {
+  facetPassesToggles,
   requestCountByFacet,
   requestCountByStatus,
   requestsWithStatus,
@@ -87,6 +109,14 @@ import {
   type RequesterFilterOption,
 } from "@/lib/utils/media-request-filters";
 import { mediaRequestRowActions } from "@/lib/utils/media-request-actions";
+import { discoveryTargetKeys } from "@/lib/utils/discovery-target-keys";
+import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { RequestLeaseFields } from "@/components/common/request-lease-fields";
+import {
+  requestEditChanges,
+  type RequestEditChanges,
+} from "@/lib/utils/request-edit";
+import { useOpenDiscoveryTitle } from "@/lib/hooks/use-open-discovery-title";
 import type { LibraryRecord, MediaRequestRecord } from "@/lib/types";
 import type {
   RequestRuleDecisionRecord,
@@ -100,13 +130,18 @@ import {
   approvalDisabledQualityProfileKeys,
   type ApprovalProfileChoice,
   clampRequestLeaseDays,
+  FOREVER_REQUEST_LEASE,
+  requestLeaseDraftFromDays,
+  type RequestLeaseDraft,
   loadedApprovalProfileChoice,
   updatedApprovalProfileChoice,
   requestApprovalPrefill,
   type RequestApprovalPrefill,
   requestDecisionOutcomeBadgeTone,
-  requestDecisionOutcomeLabelKey,
-  requestFallbackReasonLabelKey,
+  requestDecisionOutcomeText,
+  requestFallbackText,
+  requestHoldReasonText,
+  requestReasonsText,
   requestLeaseBadge,
   requestLeaseBadgeTone,
   requestVoteBadgeTone,
@@ -160,6 +195,7 @@ import { normalizeTitleExternalRating } from "@/lib/utils/title-ratings";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { HelpLabel, InfoHelp } from "@/components/common/info-help";
 import { useFacets } from "@/lib/facets/use-facets";
+import { PAGE_GUTTER_CLASS } from "@/lib/utils/panel-styles";
 
 type QualityProfileOption = {
   id: string;
@@ -167,6 +203,10 @@ type QualityProfileOption = {
 };
 
 type RequestsMode = "admin" | "mine";
+
+const REQUEST_SELECTOR = "[data-media-request-id]";
+const REPORT_SELECTOR = "[data-media-issue-id]";
+const REQUEST_MENU_ITEMS = { items: `${REQUEST_SELECTOR}, ${REPORT_SELECTOR}` };
 
 /// Radix selects cannot hold an empty value, so "every requester" needs a
 /// sentinel that no user id can take.
@@ -195,7 +235,7 @@ type UpdateRequestValues = {
   requestedQualityProfileId: string;
   requestedMonitorType?: RequestMonitorType;
   requestedMonitorSelection?: MonitorSelectionDraft;
-};
+} & RequestEditChanges;
 
 type ApproveRequestValues = {
   qualityProfileId: string;
@@ -251,6 +291,8 @@ type RequestsViewProps = {
   requests: MediaRequestRecord[];
   qualityProfileOptions: QualityProfileOption[];
   loading: boolean;
+  /** Why the last load failed; null once one succeeds. */
+  loadError: string | null;
   actionRequestId: string | null;
   onRefresh: () => void;
   onLoadQualityProfileOptions: () => void;
@@ -448,6 +490,7 @@ function requestProfileOptionsForLibrary(
 function statusFilterOptions(
   mode: RequestsMode,
   t: ReturnType<typeof useTranslate>,
+  requestOnly: boolean,
 ): Array<{
   value: RequestStatusFilter;
   label: string;
@@ -464,7 +507,14 @@ function statusFilterOptions(
     { value: "all", label: t("label.all") },
     { value: "PENDING", label: t("requests.status.pending") },
     { value: "APPROVED", label: t("requests.status.approved") },
-    { value: "REJECTED", label: t("requests.status.dismissed") },
+    {
+      value: "REJECTED",
+      label: t(
+        requestOnly
+          ? OWN_TITLE_STATE_LABEL_KEY.REJECTED
+          : "requests.status.dismissed",
+      ),
+    },
     { value: "CANCELED", label: t("requests.status.canceled") },
   ];
 }
@@ -482,6 +532,7 @@ function RequestLeaseBadge({
 }) {
   const t = useTranslate();
   const badge = requestLeaseBadge(request);
+  if (!badge) return null;
   const label =
     badge.variant === "forever"
       ? t("requests.leaseForever")
@@ -549,10 +600,7 @@ function RequestDecisionChip({
   decision: RequestRuleDecisionRecord;
 }) {
   const t = useTranslate();
-  const outcomeKey = requestDecisionOutcomeLabelKey(decision.effectiveOutcome);
-  const fallbackKey = decision.fallbackReason
-    ? requestFallbackReasonLabelKey(decision.fallbackReason)
-    : null;
+  const fallbackText = requestFallbackText(decision, t);
 
   return (
     <Popover>
@@ -568,7 +616,7 @@ function RequestDecisionChip({
             className="gap-1"
           >
             <ScrollText className="h-3 w-3" />
-            {outcomeKey ? t(outcomeKey) : decision.effectiveOutcome}
+            {requestDecisionOutcomeText(decision.effectiveOutcome, t)}
           </Badge>
         </button>
       </PopoverTrigger>
@@ -580,22 +628,24 @@ function RequestDecisionChip({
         {decision.policyOutcome !== decision.effectiveOutcome ? (
           <p className="text-muted-foreground">
             {t("requests.decisionPolicySaid", {
-              outcome: decision.policyOutcome,
+              outcome: requestDecisionOutcomeText(decision.policyOutcome, t),
             })}
           </p>
         ) : null}
-        {decision.fallbackReason ? (
-          <p className="text-muted-foreground">
-            {fallbackKey ? t(fallbackKey) : decision.fallbackReason}
-          </p>
+        {fallbackText ? (
+          <p className="text-muted-foreground">{fallbackText}</p>
         ) : null}
         {decision.reasons.length > 0 ? (
           <ul className="list-disc space-y-0.5 pl-4 text-muted-foreground">
-            {decision.reasons.map((reason) => (
-              <li key={`${reason.ruleName}:${reason.code}`}>
-                <code data-code-font>{reason.code}</code> — {reason.ruleName}
-              </li>
-            ))}
+            {decision.reasons.map((reason) => {
+              const holdText = requestHoldReasonText(reason, t);
+              return (
+                <li key={`${reason.ruleName}:${reason.code}`}>
+                  {holdText ?? <code data-code-font>{reason.code}</code>} —{" "}
+                  {reason.ruleName}
+                </li>
+              );
+            })}
           </ul>
         ) : null}
         {decision.votes.length > 0 ? (
@@ -609,9 +659,10 @@ function RequestDecisionChip({
                     key={`${vote.ruleSetId}:${vote.revisionNumber}`}
                     tone={requestVoteBadgeTone(vote.vote)}
                     className="text-[10px]"
-                    title={vote.error ?? undefined}
                   >
-                    {vote.ruleSetName}: {labelKey ? t(labelKey) : vote.vote}
+                    <Hint hint={vote.error}>
+                      {vote.ruleSetName}: {labelKey ? t(labelKey) : vote.vote}
+                    </Hint>
                   </Badge>
                 );
               })}
@@ -764,6 +815,54 @@ function RequestClaimsPanel({
   );
 }
 
+/** What stands in for a requester's list: loading, a failed read, or nothing. */
+function RequesterEmptyState({
+  loading,
+  loadError,
+  hasRequests,
+  onRetry,
+}: {
+  loading: boolean;
+  loadError: string | null;
+  /** The filters hide requests rather than there being none. */
+  hasRequests: boolean;
+  onRetry: () => void;
+}) {
+  const t = useTranslate();
+  if (loading) {
+    return (
+      <div
+        role="status"
+        aria-label={t("label.loading")}
+        className="flex justify-center py-10"
+      >
+        <LoadingMark className="h-6 w-6 text-[var(--scry-accent)]" />
+      </div>
+    );
+  }
+  return (
+    <div
+      id="requests-empty-mine"
+      role={loadError ? "alert" : undefined}
+      className="flex flex-col items-center gap-4 rounded-[14px] border border-dashed border-[var(--scry-border2)] bg-[var(--scry-surf)] px-4 py-8 text-center text-sm text-[var(--scry-muted3)]"
+    >
+      <p>
+        {loadError ??
+          t(hasRequests ? "requests.emptyMine" : "requests.requesterEmpty")}
+      </p>
+      {loadError ? (
+        <Button type="button" variant="outline" onClick={onRetry}>
+          {t("label.retry")}
+        </Button>
+      ) : hasRequests ? null : (
+        <Button asChild variant="outline">
+          <Link to="/discovery">{t("nav.group.discover")}</Link>
+        </Button>
+      )}
+    </div>
+  );
+}
+
 export function RequestsView({
   mode,
   canShowAdminMode,
@@ -784,6 +883,7 @@ export function RequestsView({
   requests,
   qualityProfileOptions,
   loading,
+  loadError,
   actionRequestId,
   onRefresh,
   onLoadQualityProfileOptions,
@@ -801,15 +901,17 @@ export function RequestsView({
   claimActionId,
 }: RequestsViewProps) {
   const t = useTranslate();
+  const { requestOnly } = useRequester();
   const { isVisible: isFacetVisible } = useFacets();
   const dateTimeFormat = useUiDateTimeFormat();
   const showModeSwitch = canShowAdminMode && canShowRequesterMode;
+  const showLibraryChoice = !requestOnly || libraries.length > 1;
   const HeadingIcon = mode === "admin" ? Inbox : Clock;
   const headingTitle = t(
     mode === "admin" ? "requests.queueTitle" : "requests.myTitle",
   );
   const headingCopy = mode === "admin" ? null : t("requests.myCopy");
-  const filters = statusFilterOptions(mode, t);
+  const filters = statusFilterOptions(mode, t, requestOnly);
   const showReports = canReviewMediaIssues && queueType !== "title";
   // Bumped by Refresh so the report queue loads afresh with the requests.
   const [reportsReloadCount, setReportsReloadCount] = React.useState(0);
@@ -826,7 +928,9 @@ export function RequestsView({
       !showTitleRequests
         ? []
         : mode === "admin"
-          ? statusRequests.filter((request) => adminFacetFilters[request.facet])
+          ? statusRequests.filter((request) =>
+              facetPassesToggles(adminFacetFilters, request.facet),
+            )
           : statusRequests,
     [adminFacetFilters, mode, showTitleRequests, statusRequests],
   );
@@ -848,7 +952,8 @@ export function RequestsView({
   const reportLibraries = libraries.filter(
     (library) =>
       (selectedLibraries.size === 0 || selectedLibraries.has(library.id)) &&
-      (!canFilterFacet(library.facet) || adminFacetFilters[library.facet]),
+      (!canFilterFacet(library.facet) ||
+        facetPassesToggles(adminFacetFilters, library.facet)),
   );
   const [approvalRequest, setApprovalRequest] =
     React.useState<MediaRequestRecord | null>(null);
@@ -887,6 +992,13 @@ export function RequestsView({
   const [editMonitorSelection, setEditMonitorSelection] =
     React.useState<MonitorSelectionDraft>(EMPTY_MONITOR_SELECTION);
   const [editSelectionLoading, setEditSelectionLoading] = React.useState(false);
+  const [editLease, setEditLease] = React.useState<RequestLeaseDraft>(
+    FOREVER_REQUEST_LEASE,
+  );
+  const [editAudioLanguages, setEditAudioLanguages] =
+    React.useState<CatalogAudioLanguageDraft>(INHERIT_CATALOG_AUDIO_LANGUAGES);
+  const [cancelConfirmRequest, setCancelConfirmRequest] =
+    React.useState<MediaRequestRecord | null>(null);
   const editProfileOptions = React.useMemo(
     () =>
       editRequest
@@ -1067,6 +1179,11 @@ export function RequestsView({
       null)
     : null;
 
+  const editLibrary = editRequest
+    ? (libraries.find((library) => library.id === editRequest.libraryId) ??
+      null)
+    : null;
+
   const openApprovalDialog = (request: MediaRequestRecord) => {
     onLoadQualityProfileOptions();
     setApprovalRequest(request);
@@ -1135,6 +1252,13 @@ export function RequestsView({
   const openEditDialog = (request: MediaRequestRecord) => {
     onLoadQualityProfileOptions();
     setEditRequest(request);
+    setEditLease(requestLeaseDraftFromDays(request.requestedLeaseDays));
+    setEditAudioLanguages(
+      catalogAudioLanguageDraftFrom(
+        request.requestedRequiredAudioLanguages,
+        request.requestedPreferredAudioLanguages,
+      ),
+    );
   };
 
   const closeEditDialog = () => {
@@ -1154,11 +1278,154 @@ export function RequestsView({
       requestedMonitorSelection: editAdvancedSelected
         ? monitorSelectionInput(editMonitorSelection)
         : undefined,
+      ...requestEditChanges(editRequest, editLease, editAudioLanguages),
     });
     closeEditDialog();
   };
 
+  // Claim actions belong to whoever manages the library; admin mode only ever
+  // lists requests in libraries the reader manages, so the mode is the check.
+  const canManageRequestClaims = (request: MediaRequestRecord) =>
+    mode === "admin" &&
+    request.status === "APPROVED" &&
+    Boolean(request.createdTitleId);
+
+  const openDiscoveryTitle = useOpenDiscoveryTitle();
+  // The keys that may open a request's title in discovery. None once the
+  // title is in the library, or while its facet is hidden.
+  const requestTargetKeys = (request: MediaRequestRecord): string[] =>
+    request.createdTitleId || !isFacetVisible(request.facet)
+      ? []
+      : discoveryTargetKeys(request.facet, request.externalIds);
+
+  const openRequestTitle = (
+    request: MediaRequestRecord,
+    targetKeys: string[],
+  ) =>
+    openDiscoveryTitle(request.facet, targetKeys, undefined, {
+      state: liveRequestState(request),
+    });
+
+  const requestMenuEntries = (request: MediaRequestRecord): ItemMenuEntry[] => {
+    const disabled = actionRequestId !== null;
+    const rowActions = mediaRequestRowActions(mode, request.status);
+    const entries: ItemMenuEntry[] = [];
+    const targetKeys = requestTargetKeys(request);
+    if (targetKeys.length > 0) {
+      entries.push({
+        kind: "action",
+        id: "open",
+        label: t("title.menuOpen"),
+        icon: PanelRightOpen,
+        onSelect: () => void openRequestTitle(request, targetKeys),
+      });
+    }
+    if (rowActions.resolve) {
+      entries.push(
+        {
+          kind: "action",
+          id: "approve",
+          label: t("requests.approve"),
+          icon: Check,
+          disabled,
+          onSelect: () => openApprovalDialog(request),
+        },
+        {
+          kind: "action",
+          id: "dismiss",
+          label: t("requests.dismiss"),
+          icon: X,
+          disabled,
+          onSelect: () => onDismiss(request),
+        },
+      );
+    }
+    if (rowActions.reopen) {
+      entries.push({
+        kind: "action",
+        id: "reopen",
+        label: t("requests.reopen"),
+        icon: Undo2,
+        disabled,
+        onSelect: () => onReopen(request),
+      });
+    }
+    if (rowActions.editOwn) {
+      entries.push(
+        {
+          kind: "action",
+          id: "modify",
+          label: t("requests.modify"),
+          icon: Edit,
+          disabled,
+          onSelect: () => openEditDialog(request),
+        },
+        {
+          kind: "action",
+          id: "cancel-request",
+          label: t("requests.cancelRequest"),
+          icon: XCircle,
+          disabled,
+          onSelect: () => setCancelConfirmRequest(request),
+        },
+      );
+    }
+    if (canManageRequestClaims(request)) {
+      entries.push({
+        kind: "action",
+        id: "claims",
+        label: t(
+          openClaimsRequestId === request.id
+            ? "requests.claimsHide"
+            : "requests.claimsShow",
+        ),
+        icon: Timer,
+        onSelect: () => toggleClaimsPanel(request),
+      });
+    }
+    return entries;
+  };
+
+  const itemMenu = useItemMenu();
+  const requestsById = React.useMemo(
+    () => new Map(displayedRequests.map((request) => [request.id, request])),
+    [displayedRequests],
+  );
+  const issueMenus = React.useRef(new Map<string, MediaIssueMenu>());
+  const registerIssueMenu = React.useCallback<RegisterMediaIssueMenu>(
+    (issueId, menu) => {
+      const menus = issueMenus.current;
+      menus.set(issueId, menu);
+      return () => {
+        menus.delete(issueId);
+      };
+    },
+    [],
+  );
+  const menuGesture = useItemMenuGesture((ask: ItemMenuAsk) => {
+    const requestCard = ask.target.closest<HTMLElement>(REQUEST_SELECTOR);
+    const reportCard = ask.target.closest<HTMLElement>(REPORT_SELECTOR);
+    const request = requestsById.get(requestCard?.dataset.mediaRequestId ?? "");
+    const menu = request
+      ? { name: request.title, entries: requestMenuEntries(request) }
+      : issueMenus.current.get(reportCard?.dataset.mediaIssueId ?? "");
+    if (!menu) return;
+    itemMenu.open({
+      anchor: ask.anchor,
+      byKeyboard: ask.byKeyboard,
+      heading: menu.name,
+      label: t("title.menuActionsFor", { name: menu.name }),
+      entries: menu.entries,
+      opener: (requestCard ?? reportCard)?.querySelector<HTMLElement>(
+        "[data-request-actions] button",
+      ),
+    });
+  }, REQUEST_MENU_ITEMS);
+
   const renderRequestCard = (request: MediaRequestRecord) => {
+    // A request with no actions of its own keeps the browser's menu.
+    const hasMenu = requestMenuEntries(request).length > 0;
+    const targetKeys = requestTargetKeys(request);
     const requesters = requesterLabel(request);
     const imdbId = requestExternalIdValue(request, "imdb");
     const tvdbId = requestExternalIdValue(request, "tvdb");
@@ -1188,22 +1455,27 @@ export function RequestsView({
     const canReopenRequest = rowActions.reopen;
     const decision = request.decision ?? null;
     const policyTags = request.policyTags ?? [];
-    // Claim actions belong to whoever manages the library; admin mode only ever
-    // lists requests in libraries the reader manages, so the mode is the check.
-    const canManageClaims =
-      mode === "admin" &&
-      request.status === "APPROVED" &&
-      Boolean(request.createdTitleId);
+    const canManageClaims = canManageRequestClaims(request);
     const claimsOpen = openClaimsRequestId === request.id;
     // A denial's "why" is the decision's reasons; there is no separate field,
     // and a requester is permitted exactly this much of it.
     const denyReasons =
-      mode === "mine" && request.status === "REJECTED"
-        ? (decision?.reasons ?? [])
+      mode === "mine" &&
+      request.status === "REJECTED" &&
+      decision?.effectiveOutcome === "DENY"
+        ? decision.reasons
         : [];
     const libraryLabel =
       libraries.find((library) => library.id === request.libraryId)?.name ??
       request.libraryId;
+    // A requester is shown only what they had a choice in.
+    const showProfileChoice =
+      !requestOnly ||
+      requestProfileOptionsForLibrary(
+        libraries,
+        request.libraryId,
+        qualityProfileOptions,
+      ).length > 1;
     const requestedProfile =
       profileLabel(
         request.requestedQualityProfileId,
@@ -1255,6 +1527,8 @@ export function RequestsView({
         title={request.title}
         poster={request.posterUrl}
         background={request.backgroundUrl}
+        data-media-request-id={hasMenu ? request.id : undefined}
+        className={hasMenu ? ITEM_MENU_HOLD_CLASS : undefined}
         data-request-status={request.status}
         data-request-title={request.title}
         data-request-facet={request.facet.toLowerCase()}
@@ -1271,16 +1545,23 @@ export function RequestsView({
               <RequestQueueStatus
                 id={mediaRequestStatusId(request.id)}
                 status={request.status}
+                labelKey={
+                  requestOnly && request.status === "REJECTED"
+                    ? OWN_TITLE_STATE_LABEL_KEY.REJECTED
+                    : undefined
+                }
               />
               <RequestLeaseBadge
                 request={request}
                 dateTimeFormat={dateTimeFormat}
               />
-              {decision ? (
+              {decision && !requestOnly ? (
                 <RequestDecisionChip request={request} decision={decision} />
               ) : null}
             </div>
-            {request.status === "PENDING" && policyTags.length > 0 ? (
+            {!requestOnly &&
+            request.status === "PENDING" &&
+            policyTags.length > 0 ? (
               <div
                 id={mediaRequestPolicyTagsId(request.id)}
                 className="mt-2 flex flex-wrap items-center gap-1"
@@ -1301,7 +1582,7 @@ export function RequestsView({
                 className="mt-2 text-xs text-[var(--scry-danger-text)]"
               >
                 {t("requests.denyReason", {
-                  reasons: denyReasons.map((reason) => reason.code).join(", "),
+                  reasons: requestReasonsText(denyReasons, t),
                 })}
               </p>
             ) : null}
@@ -1309,7 +1590,23 @@ export function RequestsView({
               {request.year ?? t("label.yearUnknown")}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2 xl:justify-end">
+          <div
+            data-request-actions
+            className="flex flex-wrap gap-2 xl:justify-end"
+          >
+            {targetKeys.length > 0 ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                data-request-open-title
+                aria-label={`${t("title.menuOpen")}: ${request.title}`}
+                onClick={() => void openRequestTitle(request, targetKeys)}
+              >
+                <PanelRightOpen className="h-4 w-4" />
+                {t("title.menuOpen")}
+              </Button>
+            ) : null}
             {canResolveRequest ? (
               <>
                 <Button
@@ -1352,7 +1649,7 @@ export function RequestsView({
                 {isResolving ? (
                   <LoadingMark className="h-4 w-4" />
                 ) : (
-                  <RotateCcw className="h-4 w-4" />
+                  <Undo2 className="h-4 w-4" />
                 )}
                 {t("requests.reopen")}
               </Button>
@@ -1367,7 +1664,7 @@ export function RequestsView({
                   onClick={() => openEditDialog(request)}
                   disabled={actionsDisabled}
                 >
-                  <Pencil className="h-4 w-4" />
+                  <Edit className="h-4 w-4" />
                   {t("requests.modify")}
                 </Button>
                 <Button
@@ -1375,13 +1672,13 @@ export function RequestsView({
                   type="button"
                   size="sm"
                   variant="secondary"
-                  onClick={() => onCancelRequest(request)}
+                  onClick={() => setCancelConfirmRequest(request)}
                   disabled={actionsDisabled}
                 >
                   {isResolving ? (
                     <LoadingMark className="h-4 w-4" />
                   ) : (
-                    <X className="h-4 w-4" />
+                    <XCircle className="h-4 w-4" />
                   )}
                   {t("requests.cancelRequest")}
                 </Button>
@@ -1458,26 +1755,33 @@ export function RequestsView({
           </div>
         ) : null}
         <RequestQueueFacts>
-          <RequestQueueFact icon={User} label={t("requests.requesters")}>
-            <div className="flex items-center gap-1.5">
-              <RequesterAvatarStack request={request} />
-              <span>{requesters || t("label.unknown")}</span>
-            </div>
-          </RequestQueueFact>
-          <RequestQueueFact icon={BookOpen} label={t("nav.library")}>
-            {libraryLabel}
-          </RequestQueueFact>
-          <RequestQueueFact
-            icon={SlidersVertical}
-            label={t("requests.requestedQualityProfile")}
-          >
-            {requestedProfile}
-          </RequestQueueFact>
+          {requestOnly ? null : (
+            <RequestQueueFact icon={User} label={t("requests.requesters")}>
+              <div className="flex items-center gap-1.5">
+                <RequesterAvatarStack request={request} />
+                <span>{requesters || t("label.unknown")}</span>
+              </div>
+            </RequestQueueFact>
+          )}
+          {showLibraryChoice ? (
+            <RequestQueueFact icon={BookOpen} label={t("nav.library")}>
+              {libraryLabel}
+            </RequestQueueFact>
+          ) : null}
+          {showProfileChoice ? (
+            <RequestQueueFact
+              icon={SlidersVertical}
+              label={t("requests.requestedQualityProfile")}
+            >
+              {requestedProfile}
+            </RequestQueueFact>
+          ) : null}
           <RequestQueueFact icon={History} label={t("requests.updated")}>
             {formatUiDateTime(request.updatedAt, dateTimeFormat)}
           </RequestQueueFact>
-          {requestedMonitorType ? (
-            <div className="rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2 sm:col-span-2 xl:col-span-4">
+          {requestedMonitorType &&
+          !(requestOnly && request.facet === "MOVIE") ? (
+            <div className="rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2 col-span-2 xl:col-span-4">
               <div className="mb-1 flex items-center gap-1.5 text-[var(--scry-faint)]">
                 <CircleCheck className="h-3.5 w-3.5" />
                 {t("requests.requestedMonitorType")}
@@ -1500,7 +1804,7 @@ export function RequestsView({
           {requestedRequiredAudio || requestedPreferredAudio ? (
             <div
               id={mediaRequestAudioLanguagesId(request.id)}
-              className="rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2 sm:col-span-2 xl:col-span-4"
+              className="rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2 col-span-2 xl:col-span-4"
             >
               <div className="mb-1 flex items-center gap-1.5 text-[var(--scry-faint)]">
                 <Languages className="h-3.5 w-3.5" />
@@ -1535,10 +1839,13 @@ export function RequestsView({
       id="requests-view"
       className="scry-scroll flex min-h-0 flex-1 overflow-y-auto bg-transparent [scrollbar-gutter:stable]"
     >
-      <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-4 px-4 py-5 pb-[calc(env(safe-area-inset-bottom)+5rem)] sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]">
+      {itemMenu.element}
+      <div
+        className={`mx-auto flex w-full max-w-[1240px] flex-col gap-4 pb-[calc(env(safe-area-inset-bottom)+5rem)] md:pb-[60px] ${PAGE_GUTTER_CLASS}`}
+      >
         <PageHeader
           className="mb-2"
-          trail={[t("nav.group.discover")]}
+          trail={requestOnly ? [] : [t("nav.group.discover")]}
           icon={HeadingIcon}
           title={headingTitle}
           description={headingCopy ?? undefined}
@@ -1568,12 +1875,14 @@ export function RequestsView({
         ) : null}
 
         <div className="flex flex-wrap items-center gap-2">
-          <LibraryMultiSelect
-            libraries={libraries}
-            selectedLibraryIds={selectedLibraryIds}
-            onSelectedLibraryIdsChange={onSelectedLibraryIdsChange}
-            triggerClassName="h-10 w-full rounded-[11px] sm:w-64"
-          />
+          {showLibraryChoice ? (
+            <LibraryMultiSelect
+              libraries={libraries}
+              selectedLibraryIds={selectedLibraryIds}
+              onSelectedLibraryIdsChange={onSelectedLibraryIdsChange}
+              triggerClassName="h-10 w-full rounded-[11px] sm:w-64"
+            />
+          ) : null}
           {canReviewMediaIssues ? (
             <Select
               value={queueType}
@@ -1710,7 +2019,7 @@ export function RequestsView({
           </div>
         </div>
 
-        <div className="grid gap-4">
+        <div {...menuGesture} className="grid gap-4">
           {showReports ? (
             <MixedRequestQueue
               key={JSON.stringify([
@@ -1725,6 +2034,7 @@ export function RequestsView({
               reporterUserId={selectedRequesterId}
               requests={displayedRequests}
               renderRequest={renderRequestCard}
+              registerIssueMenu={registerIssueMenu}
               loading={loading}
               empty={
                 <div
@@ -1734,6 +2044,13 @@ export function RequestsView({
                   {t("requests.noMatchingQueueItems")}
                 </div>
               }
+            />
+          ) : requestOnly && displayedRequests.length === 0 ? (
+            <RequesterEmptyState
+              loading={loading}
+              loadError={loadError}
+              hasRequests={requests.length > 0 || selectedLibraryIds.length > 0}
+              onRetry={onRefresh}
             />
           ) : displayedRequests.length === 0 && !loading ? (
             <div
@@ -1759,7 +2076,7 @@ export function RequestsView({
       >
         <DialogContent
           id="approve-media-request-dialog"
-          className="max-h-[85vh] overflow-y-auto sm:max-w-md"
+          className="sm:max-h-[85dvh] sm:max-w-md"
         >
           <DialogHeader>
             <DialogTitle>{t("requests.approveTitle")}</DialogTitle>
@@ -2055,33 +2372,36 @@ export function RequestsView({
           <DialogHeader>
             <DialogTitle>{t("requests.modifyTitle")}</DialogTitle>
           </DialogHeader>
-          <label className="space-y-2">
-            <span className="block text-sm font-medium text-card-foreground">
-              {t("requests.requestedQualityProfile")}
-            </span>
-            <Select
-              value={editProfileId}
-              onValueChange={setEditProfileId}
-              disabled={
-                actionRequestId !== null || editProfileOptions.length === 0
-              }
-            >
-              <SelectTrigger id="edit-media-request-quality-profile">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {editProfileOptions.map((profile) => (
-                  <SelectItem
-                    id={mediaRequestProfileOptionId("edit", profile.id)}
-                    key={profile.id}
-                    value={profile.id}
-                  >
-                    {profile.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </label>
+          {/* A choice of one is not a question worth asking. */}
+          {editProfileOptions.length === 1 ? null : (
+            <label className="space-y-2">
+              <span className="block text-sm font-medium text-card-foreground">
+                {t("requests.requestedQualityProfile")}
+              </span>
+              <Select
+                value={editProfileId}
+                onValueChange={setEditProfileId}
+                disabled={
+                  actionRequestId !== null || editProfileOptions.length === 0
+                }
+              >
+                <SelectTrigger id="edit-media-request-quality-profile">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {editProfileOptions.map((profile) => (
+                    <SelectItem
+                      id={mediaRequestProfileOptionId("edit", profile.id)}
+                      key={profile.id}
+                      value={profile.id}
+                    >
+                      {profile.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </label>
+          )}
           {editRequest && editRequest.facet !== "MOVIE" ? (
             <label className="space-y-2">
               <span className="block text-sm font-medium text-card-foreground">
@@ -2127,6 +2447,24 @@ export function RequestsView({
               idPrefix="edit-media-request"
             />
           ) : null}
+          <RequestLeaseFields
+            idPrefix="edit-media-request"
+            value={editLease}
+            onChange={setEditLease}
+            disabled={actionRequestId !== null}
+          />
+          <CatalogAudioLanguageFields
+            idPrefix="edit-media-request"
+            value={editAudioLanguages}
+            onChange={setEditAudioLanguages}
+            inheritedRequired={
+              editLibrary?.inheritedRequiredAudioLanguages ?? null
+            }
+            inheritedPreferred={
+              editLibrary?.inheritedPreferredAudioLanguages ?? null
+            }
+            disabled={actionRequestId !== null}
+          />
           <DialogFooter>
             <Button
               id="edit-media-request-cancel"
@@ -2144,12 +2482,33 @@ export function RequestsView({
                 !editProfileId || actionRequestId !== null || editBlocksConfirm
               }
             >
-              <Check className="h-4 w-4" />
+              <Save className="h-4 w-4" />
               {t("requests.saveChanges")}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <ConfirmDialog
+        open={cancelConfirmRequest !== null}
+        contentId="cancel-media-request-dialog"
+        confirmButtonId="cancel-media-request-confirm"
+        cancelButtonId="cancel-media-request-keep"
+        title={t("requests.cancelRequest")}
+        description={
+          cancelConfirmRequest
+            ? t("requests.cancelRequestConfirm", {
+                name: cancelConfirmRequest.title,
+              })
+            : ""
+        }
+        confirmLabel={t("requests.cancelRequest")}
+        cancelLabel={t("requests.keepRequest")}
+        onConfirm={() => {
+          if (cancelConfirmRequest) onCancelRequest(cancelConfirmRequest);
+          setCancelConfirmRequest(null);
+        }}
+        onCancel={() => setCancelConfirmRequest(null)}
+      />
       <Dialog
         open={pendingClaimAction !== null}
         onOpenChange={(open) => {

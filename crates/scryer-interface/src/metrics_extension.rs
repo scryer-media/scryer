@@ -1,4 +1,4 @@
-//! GraphQL execution metrics as an `async-graphql` extension.
+//! GraphQL execution metrics as an `graphql-turbo` extension.
 //!
 //! Scryer serves nearly all of its API through a single `/graphql` route, so HTTP metrics alone
 //! cannot tell an operator *which* part of the API is slow or erroring. This extension adds the
@@ -7,12 +7,12 @@
 //!
 //! # Where the counts are taken
 //!
-//! `async-graphql` drives the two transports through different hook sets, and neither hook alone
+//! `graphql-turbo` drives the two transports through different hook sets, and neither hook alone
 //! covers both:
 //!
 //! * HTTP (`Schema::execute` / `execute_batch`) calls [`Extension::request`] around the whole
 //!   operation — parse, validate and execute.
-//! * WebSocket (`Schema::execute_stream_with_session_data`, which the async-graphql WebSocket
+//! * WebSocket (`Schema::execute_stream_with_session_data`, which the graphql-turbo WebSocket
 //!   transport uses for *every* operation, subscriptions included) never calls `request`; it calls
 //!   [`Extension::subscribe`] once, around the response stream.
 //!
@@ -25,7 +25,7 @@
 //!
 //! A subscription is counted **once, at subscription start**, not once per emitted event: the
 //! stream wrapper records as soon as the operation shape is known (the first poll, which is where
-//! `async-graphql` parses and resolves the subscription streams) and never again. Its duration
+//! `graphql-turbo` parses and resolves the subscription streams) and never again. Its duration
 //! sample is therefore the subscription's set-up cost, not the lifetime of the connection — a
 //! long-lived subscription must not pour idle time into the latency histogram. Queries and
 //! mutations sent over the WebSocket are counted when their single response arrives, so their
@@ -45,16 +45,16 @@ use std::sync::{Arc, Mutex};
 use std::task::{Context as TaskContext, Poll};
 use std::time::Instant;
 
-use async_graphql::extensions::{
+use graphql_turbo::extensions::{
     Extension, ExtensionContext, ExtensionFactory, NextParseQuery, NextPrepareRequest, NextRequest,
     NextSubscribe,
 };
-use async_graphql::futures_util::stream::{BoxStream, Stream};
-use async_graphql::parser::types::{
+use graphql_turbo::futures_util::stream::{BoxStream, Stream};
+use graphql_turbo::parser::types::{
     DocumentOperations, ExecutableDocument, OperationType, Selection,
 };
-use async_graphql::registry::Registry;
-use async_graphql::{Request, Response, ServerResult, Variables};
+use graphql_turbo::registry::Registry;
+use graphql_turbo::{BoxFuture, Request, Response, ServerResult, Variables};
 use metrics::{Unit, counter, describe_counter, describe_histogram, histogram};
 
 /// Label value used whenever the operation shape could not be established.
@@ -152,7 +152,7 @@ fn is_known_root_field(registry: &Registry, ty: OperationType, field: &str) -> b
         return true;
     }
     let root_type = match ty {
-        OperationType::Query => Some(registry.query_type.as_str()),
+        OperationType::Query => Some(&*registry.query_type),
         OperationType::Mutation => registry.mutation_type.as_deref(),
         OperationType::Subscription => registry.subscription_type.as_deref(),
     };
@@ -164,7 +164,7 @@ fn is_known_root_field(registry: &Registry, ty: OperationType, field: &str) -> b
 
 /// Derives the operation shape from a parsed document.
 ///
-/// `operation_name` is the name the *request* asked for, which is how `async-graphql` itself picks
+/// `operation_name` is the name the *request* asked for, which is how `graphql-turbo` itself picks
 /// the operation out of a multi-operation document; it is used only for selection and never
 /// becomes a label.
 fn derive_shape(
@@ -181,7 +181,7 @@ fn derive_shape(
         (DocumentOperations::Multiple(operations), None) if operations.len() == 1 => {
             operations.values().next()
         }
-        // A multi-operation document with no operation name is an error in async-graphql; there is
+        // A multi-operation document with no operation name is an error in graphql-turbo; there is
         // no single shape to attribute the request to.
         (DocumentOperations::Multiple(_), None) => None,
     };
@@ -223,7 +223,7 @@ impl ExtensionFactory for GraphqlMetricsExtension {
 
 /// Per-operation extension state.
 ///
-/// `async-graphql` creates one instance per request (and one per subscription stream), so the
+/// `graphql-turbo` creates one instance per request (and one per subscription stream), so the
 /// interior mutability here is scoped to a single operation.
 #[derive(Default)]
 struct GraphqlMetricsInstance {
@@ -257,55 +257,62 @@ impl GraphqlMetricsInstance {
     }
 }
 
-#[async_graphql::async_trait::async_trait]
 impl Extension for GraphqlMetricsInstance {
     /// Captures the requested operation name before parsing, so a multi-operation document can be
     /// narrowed to the operation that actually runs.
-    async fn prepare_request(
-        &self,
-        ctx: &ExtensionContext<'_>,
+    fn prepare_request<'a>(
+        &'a self,
+        ctx: &'a ExtensionContext<'_>,
         request: Request,
-        next: NextPrepareRequest<'_>,
-    ) -> ServerResult<Request> {
+        next: NextPrepareRequest<'a>,
+    ) -> BoxFuture<'a, ServerResult<Request>> {
         *self
             .operation_name
             .lock()
             .expect("graphql metrics operation-name lock must not be poisoned") =
             request.operation_name.clone();
-        next.run(ctx, request).await
+        Box::pin(next.run(ctx, request))
     }
 
     /// Records the operation shape as soon as the document is available.
-    async fn parse_query(
-        &self,
-        ctx: &ExtensionContext<'_>,
-        query: &str,
-        variables: &Variables,
-        next: NextParseQuery<'_>,
-    ) -> ServerResult<ExecutableDocument> {
-        let result = next.run(ctx, query, variables).await;
-        let shape = match &result {
-            Ok(document) => derive_shape(
-                &ctx.schema_env.registry,
-                document,
-                self.operation_name().as_deref(),
-            ),
-            Err(_) => OperationShape::unknown(),
-        };
-        self.set_shape(shape);
-        result
+    fn parse_query<'a>(
+        &'a self,
+        ctx: &'a ExtensionContext<'_>,
+        query: &'a str,
+        variables: &'a Variables,
+        next: NextParseQuery<'a>,
+    ) -> BoxFuture<'a, ServerResult<Arc<ExecutableDocument>>> {
+        Box::pin(async move {
+            let result = next.run(ctx, query, variables).await;
+            let shape = match &result {
+                Ok(document) => derive_shape(
+                    &ctx.schema_env.registry,
+                    document,
+                    self.operation_name().as_deref(),
+                ),
+                Err(_) => OperationShape::unknown(),
+            };
+            self.set_shape(shape);
+            result
+        })
     }
 
     /// HTTP transport: one count per operation, covering parse, validation and execution.
-    async fn request(&self, ctx: &ExtensionContext<'_>, next: NextRequest<'_>) -> Response {
-        let started = Instant::now();
-        let response = next.run(ctx).await;
-        record_operation(
-            &self.shape(),
-            started.elapsed().as_secs_f64(),
-            response.errors.len(),
-        );
-        response
+    fn request<'a>(
+        &'a self,
+        ctx: &'a ExtensionContext<'_>,
+        next: NextRequest<'a>,
+    ) -> BoxFuture<'a, Response> {
+        Box::pin(async move {
+            let started = Instant::now();
+            let response = next.run(ctx).await;
+            record_operation(
+                &self.shape(),
+                started.elapsed().as_secs_f64(),
+                response.errors.len(),
+            );
+            response
+        })
     }
 
     /// WebSocket transport: one count per operation, taken from the response stream.
@@ -382,8 +389,8 @@ impl Stream for MeteredSubscription<'_> {
 mod tests {
     use super::*;
 
-    use async_graphql::futures_util::StreamExt;
-    use async_graphql::{EmptyMutation, Object, Schema, Subscription};
+    use graphql_turbo::futures_util::StreamExt;
+    use graphql_turbo::{EmptyMutation, Object, Schema, Subscription};
     use metrics::{Key, with_local_recorder};
     use metrics_util::MetricKind;
     use metrics_util::debugging::{DebugValue, DebuggingRecorder};
@@ -396,8 +403,8 @@ mod tests {
             "ok"
         }
 
-        async fn boom(&self) -> async_graphql::Result<&'static str> {
-            Err(async_graphql::Error::new("boom"))
+        async fn boom(&self) -> graphql_turbo::Result<&'static str> {
+            Err(graphql_turbo::Error::new("boom"))
         }
     }
 
@@ -406,13 +413,13 @@ mod tests {
     #[Subscription]
     impl SubscriptionRoot {
         async fn ticks(&self) -> impl Stream<Item = i32> {
-            async_graphql::futures_util::stream::iter(vec![1, 2, 3])
+            graphql_turbo::futures_util::stream::iter(vec![1, 2, 3])
         }
 
         /// A subscription that never emits, standing in for the common real case: a client
         /// subscribes and then waits.
         async fn never(&self) -> impl Stream<Item = i32> {
-            async_graphql::futures_util::stream::pending()
+            graphql_turbo::futures_util::stream::pending()
         }
     }
 
@@ -420,8 +427,10 @@ mod tests {
 
     fn test_schema() -> TestSchema {
         Schema::build(Query, EmptyMutation, SubscriptionRoot)
+            .int_width(crate::context::GRAPHQL_INT_WIDTH)
             .extension(GraphqlMetricsExtension)
             .finish()
+            .expect("the schema is valid")
     }
 
     type SnapshotEntries = Vec<(
@@ -612,7 +621,7 @@ mod tests {
         let snapshot = snapshot_of(|runtime| {
             let schema = test_schema();
             let request =
-                async_graphql::Request::new("query A { ok } query B { boom }").operation_name("B");
+                graphql_turbo::Request::new("query A { ok } query B { boom }").operation_name("B");
             let response = runtime.block_on(schema.execute(request));
             assert_eq!(response.errors.len(), 1);
         });

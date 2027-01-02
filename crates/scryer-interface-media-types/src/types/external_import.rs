@@ -1,6 +1,7 @@
 use super::{JobRunStatusValue, LibraryScanPhaseProgressPayload, MediaFacetValue};
-use async_graphql::{Enum, ID, InputObject, Json, SimpleObject};
+use crate::resolve::*;
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Enum, ID, InputObject, Json, SimpleObject};
 
 // ── External Import (Sonarr/Radarr) ────────────────────────────────────────
 
@@ -725,7 +726,7 @@ pub struct ExternalRuleImportFactPayload {
     /// The server's sentence: the fallback for an unrecognized code.
     pub message: String,
     /// Values the code refers to, such as a settings id or a limit, or null.
-    pub details: Option<Json<serde_json::Value>>,
+    pub details: Option<Json<RuleImportFactDetails>>,
 }
 
 #[derive(SimpleObject)]

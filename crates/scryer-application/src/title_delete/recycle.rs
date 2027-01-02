@@ -1,6 +1,9 @@
 use std::collections::{HashMap, HashSet};
 
-use crate::{AppUseCase, domain_events::DomainEventActor, recycle_bin};
+use crate::{
+    AppUseCase, domain_events::DomainEventActor, jobs::housekeeping::RecyclePurgeWarnings,
+    recycle_bin,
+};
 
 /// How many recorded deletions one housekeeping pass reads. The rest wait for
 /// the next pass.
@@ -187,6 +190,7 @@ impl AppUseCase {
         entry: recycle_bin::CommittedRecycleEntry,
         actor: DomainEventActor,
         outcome: &mut RecyclePurgeOutcome,
+        warnings: &mut RecyclePurgeWarnings,
     ) {
         let Some(id) = entry.manifest.entry_id.as_deref() else {
             outcome.preserved += 1;
@@ -209,7 +213,9 @@ impl AppUseCase {
                 return;
             }
             Err(error) => {
-                tracing::warn!(%error, entry_id = id, "cannot revalidate recycle entry");
+                if warnings.admit() {
+                    tracing::warn!(%error, entry_id = id, "cannot revalidate recycle entry");
+                }
                 outcome.failed += 1;
                 return;
             }
@@ -222,7 +228,9 @@ impl AppUseCase {
             }
             Ok(false) => outcome.preserved += 1,
             Err(error) => {
-                tracing::warn!(%error, entry_id = id, "cannot purge title recycle entry");
+                if warnings.admit() {
+                    tracing::warn!(%error, entry_id = id, "cannot purge title recycle entry");
+                }
                 outcome.failed += 1;
             }
         }

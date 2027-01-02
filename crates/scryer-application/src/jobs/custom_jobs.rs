@@ -27,13 +27,13 @@ const CUSTOM_JOB_EVENT: &str = "scheduled_job";
 fn ensure_runnable_custom_job(script: &PostProcessingScript) -> AppResult<()> {
     if script.trigger != ScriptTrigger::Schedule {
         return Err(AppError::validation_refused(
-            crate::error_reasons::jobs::SCRIPT_NOT_SCHEDULED_SCRIPT,
+            crate::JobsReason::ScriptNotScheduledScript,
             format!("script \"{}\" is not a scheduled script", script.name),
         ));
     }
-    if !script.enabled {
+    if !script.is_effective() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::jobs::SCHEDULED_SCRIPT_DISABLED,
+            crate::JobsReason::ScheduledScriptDisabled,
             format!("scheduled script \"{}\" is disabled", script.name),
         ));
     }
@@ -74,9 +74,12 @@ fn custom_job_schedule_info(entry: &crate::scripts::scheduler::CustomJobEntry) -
         description: entry.schedule_description.clone(),
         interval_seconds,
         initial_delay_seconds: None,
+        basis: None,
+        window: None,
+        host_clock: None,
         next_run_at: entry.next_run_at(),
         last_idle_check_at: None,
-        error_reason: entry.schedule_error.map(str::to_string),
+        error_reason: entry.schedule_error.map(|reason| reason.code().to_string()),
     }
 }
 
@@ -157,7 +160,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::jobs::SCRIPT_NOT_FOUND,
+                    crate::JobsReason::ScriptNotFound,
                     format!("script {script_id} not found"),
                 )
             })?;
@@ -171,7 +174,7 @@ impl AppUseCase {
         .await?
         .ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::jobs::ALREADY_RUNNING,
+                crate::JobsReason::AlreadyRunning,
                 format!("\"{}\" is already running", script.name),
             )
         })
@@ -282,7 +285,7 @@ impl AppUseCase {
         {
             if actor.is_some() {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::jobs::SCHEDULED_SCRIPT_ALREADY_RUNNING,
+                    crate::JobsReason::ScheduledScriptAlreadyRunning,
                     "this scheduled script is already running".to_string(),
                 ));
             }
@@ -302,7 +305,7 @@ impl AppUseCase {
             None => (
                 JobExecutionPrincipal::System,
                 DomainEventActor::system(),
-                User::system_execution_actor(),
+                crate::identity::scryer_caller(),
             ),
         };
         // A child of the script shutdown token, so stopping Scryer still
@@ -346,7 +349,7 @@ impl AppUseCase {
         let script_id =
             custom_job_id_from_operation_type(&run.operation_type).ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::jobs::CUSTOM_JOB_RUN_DOES_NOT_NAME_SCRIPT,
+                    crate::JobsReason::CustomJobRunDoesNotNameScript,
                     "custom job run does not name a script".to_string(),
                 )
             })?;
@@ -358,7 +361,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::jobs::SCHEDULED_SCRIPT_NO_LONGER_EXISTS,
+                    crate::JobsReason::ScheduledScriptNoLongerExists,
                     format!("scheduled script {script_id} no longer exists"),
                 )
             })?;
@@ -536,7 +539,7 @@ impl CustomJobSource for AppUseCase {
                 Some(Ok(Some(_))) => loadable.push(rule),
                 Some(Ok(None)) => info!(
                     rule_set_id = %rule.id,
-                    reason = crate::error_reasons::lifecycle::RULE_ACTIONS_UNREADABLE,
+                    reason = crate::LifecycleReason::RuleActionsUnreadable.code(),
                     "lifecycle rule is not scheduled until its source is saved again"
                 ),
                 Some(Err(error)) => warn!(

@@ -38,11 +38,12 @@
 //! statement by primary keys only: the submission or import artifact, its
 //! title, the import's submission, its download and its title.
 
-use scryer_application::AppResult;
 use scryer_application::arr_compat::{
     ArrHistoryEvent, ArrHistoryGrab, ArrHistoryGrabRecord, ArrHistoryQuery, ArrHistoryRow,
     ArrHistoryRows, ArrHistoryTitleRef, ArrIdKind,
 };
+use scryer_application::{AppError, AppResult};
+use scryer_domain::MediaFacet;
 
 use crate::queries::sql_runtime::{SqlArg, SqlRow, SqlRuntime, StoreDatastore};
 
@@ -492,7 +493,7 @@ pub(crate) async fn history_grab(
             title: ArrHistoryTitleRef {
                 title_id: row.text("grab_title_id")?,
                 library_id: row.text("grab_library_id")?,
-                facet: row.text("grab_facet")?,
+                facet: title_facet(&row, "grab_facet")?,
             },
             source_title: row.opt_text("source_title")?,
             indexer_id: row.opt_text("indexer_id")?,
@@ -503,8 +504,15 @@ pub(crate) async fn history_grab(
         title: ArrHistoryTitleRef {
             title_id: row.text("title_id")?,
             library_id: row.text("library_id")?,
-            facet: row.text("facet")?,
+            facet: title_facet(&row, "facet")?,
         },
         grab,
     }))
+}
+
+/// A title's stored facet, refused when it is none Scryer writes.
+fn title_facet(row: &SqlRow, column: &str) -> AppResult<MediaFacet> {
+    let stored = row.text(column)?;
+    MediaFacet::parse(&stored)
+        .ok_or_else(|| AppError::Repository(format!("unknown title facet {stored:?}")))
 }

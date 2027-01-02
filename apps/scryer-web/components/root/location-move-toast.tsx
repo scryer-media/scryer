@@ -274,7 +274,7 @@ export function LocationMoveToast({
     <button
       type="button"
       onClick={onSeeInActivity}
-      className="flex h-9 flex-1 items-center justify-center gap-[7px] rounded-[9px] text-[12.5px] font-semibold transition hover:brightness-110"
+      className="touch-target flex h-9 flex-1 items-center justify-center gap-[7px] rounded-[9px] text-[12.5px] font-semibold transition hover:brightness-110"
       style={{
         background: "rgba(var(--scry-accent-rgb),.16)",
         color: "var(--scry-accent-text)",
@@ -290,7 +290,7 @@ export function LocationMoveToast({
       type="button"
       onClick={onDismiss}
       className={cn(
-        "relative flex h-9 items-center justify-center gap-[7px] overflow-hidden rounded-[9px] border border-[var(--scry-border2)] bg-well text-[12.5px] font-semibold text-[var(--scry-text2)] transition hover:brightness-110",
+        "touch-target relative flex h-9 items-center justify-center gap-[7px] overflow-hidden rounded-[9px] border border-[var(--scry-border2)] bg-well text-[12.5px] font-semibold text-[var(--scry-text2)] transition hover:brightness-110",
         seeInActivityButton ? "w-28" : "flex-1",
       )}
     >
@@ -311,7 +311,7 @@ export function LocationMoveToast({
       type="button"
       onClick={onDismiss}
       className={cn(
-        "h-9 rounded-[9px] border border-[var(--scry-border2)] bg-transparent text-[12.5px] font-semibold text-[var(--scry-muted)] transition hover:text-[var(--scry-text2)]",
+        "touch-target h-9 rounded-[9px] border border-[var(--scry-border2)] bg-transparent text-[12.5px] font-semibold text-[var(--scry-muted)] transition hover:text-[var(--scry-text2)]",
         seeInActivityButton ? "w-20" : "flex-1",
       )}
     >
@@ -327,7 +327,7 @@ export function LocationMoveToast({
           <button
             type="button"
             onClick={onRunInBackground}
-            className="flex h-9 flex-1 items-center justify-center gap-[7px] rounded-[9px] border border-[var(--scry-border2)] bg-well text-[12.5px] font-semibold text-[var(--scry-text2)] transition hover:brightness-110"
+            className="touch-target flex h-9 flex-1 items-center justify-center gap-[7px] rounded-[9px] border border-[var(--scry-border2)] bg-well text-[12.5px] font-semibold text-[var(--scry-text2)] transition hover:brightness-110"
           >
             <PictureInPicture2 className="h-3.5 w-3.5" aria-hidden="true" />
             {t("settings.libraryScanRunInBackground")}

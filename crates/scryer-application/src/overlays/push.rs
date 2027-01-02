@@ -47,7 +47,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use chrono::Utc;
-use scryer_domain::{MediaServerConnection, MediaServerPlaybackEntityKind, MediaServerProvider};
+use scryer_domain::{
+    MediaFacet, MediaServerConnection, MediaServerPlaybackEntityKind, MediaServerProvider,
+};
 
 use super::fields::{
     OverlayMediaFacts, change_key_countdown, countdown_version, edition_token, input_hash,
@@ -70,7 +72,7 @@ use crate::{AppError, AppResult, MediaServerConnectionRepository};
 const PUSH_TARGET_CACHE_TTL: Duration = Duration::from_secs(60);
 /// Titles pushed to every connection before the next ones, so the copies
 /// made for them can be shared between servers.
-const PUSH_CHUNK_TITLES: usize = 8;
+pub(super) const PUSH_CHUNK_TITLES: usize = 8;
 /// Encoded copies held in memory at once. A copy is at most
 /// [`super::MAX_PUSH_BYTES`], so this bounds the memory they take.
 pub(super) const MAX_HELD_COPIES: usize = 16;
@@ -134,7 +136,8 @@ impl PushCopies {
 /// Whether an upload failed only because the server does not take the
 /// image's format.
 pub(super) fn is_format_refusal(error: &AppError) -> bool {
-    error.validation_reason() == Some(reasons::PUSH_FORMAT_UNSUPPORTED)
+    reasons::OverlayReason::of_validation(error)
+        == Some(reasons::OverlayReason::PushFormatUnsupported)
 }
 
 /// The `thumb` Plex shows an upload under, and whether the item read back
@@ -147,7 +150,7 @@ pub(super) fn plex_upload_thumb(upload: PlexPosterUpload) -> AppResult<(Option<S
             "Plex no longer has the item the poster was uploaded to".into(),
         )),
         PlexPosterUpload::TooLarge => Err(AppError::validation_refused(
-            reasons::PUSH_IMAGE_TOO_LARGE,
+            reasons::OverlayReason::PushImageTooLarge,
             "Plex refused the poster as too large",
         )),
     }
@@ -323,7 +326,10 @@ fn edition_tokens(files: &[OverlayMediaFacts]) -> HashSet<String> {
 /// Whether Plex may show the title as several versions: a movie with files
 /// in two or more editions, counting "no edition" as one.
 pub(super) fn may_have_plex_versions(inputs: &PosterOverlayInputs) -> bool {
-    inputs.facet.as_deref() == Some("movie")
+    inputs
+        .facet
+        .as_ref()
+        .is_some_and(|facet| crate::facet_definition(facet).naming == crate::NamingFamily::Edition)
         && inputs.title_name.is_some()
         && inputs.tmdb_id.is_some()
         && edition_tokens(&inputs.files).len() >= 2
@@ -754,7 +760,9 @@ impl AppPosterOverlayServices {
                     refusal = Some(error);
                 }
                 Err(error) => {
-                    if error.validation_reason() == Some(reasons::PUSH_IMAGE_TOO_LARGE) {
+                    if reasons::OverlayReason::of_validation(&error)
+                        == Some(reasons::OverlayReason::PushImageTooLarge)
+                    {
                         state.pushed_bytes_hash = previous;
                     }
                     return Err(error);
@@ -763,7 +771,7 @@ impl AppPosterOverlayServices {
         }
         Err(refusal.unwrap_or_else(|| {
             AppError::validation_refused(
-                reasons::PUSH_FORMAT_UNSUPPORTED,
+                reasons::OverlayReason::PushFormatUnsupported,
                 "the server takes none of the formats posters are pushed in",
             )
         }))
@@ -858,7 +866,7 @@ impl AppPosterOverlayServices {
             // Scryer's copies are never larger than the server takes back.
             ItemArtworkRead::TooLarge => Ok((Shows::Other, None)),
             ItemArtworkRead::Unsupported => Err(AppError::validation_refused(
-                reasons::SERVER_POSTER_UNREADABLE,
+                reasons::OverlayReason::ServerPosterUnreadable,
                 "Scryer cannot read the poster the server shows",
             )),
         }
@@ -1040,7 +1048,7 @@ impl AppPosterOverlayServices {
         }
         Err(refusal.unwrap_or_else(|| {
             AppError::validation_refused(
-                reasons::PUSH_FORMAT_UNSUPPORTED,
+                reasons::OverlayReason::PushFormatUnsupported,
                 "the server takes none of the formats posters are pushed in",
             )
         }))
@@ -1308,7 +1316,7 @@ impl AppPosterOverlayServices {
             if files.is_empty() {
                 continue;
             }
-            let fields = inputs.fields_for(&files);
+            let fields = inputs.fields_for(&files).for_template(title.template_svg);
             let input = push_change_key(
                 &input_hash(&original_hash, &version_tag, &fields.without_countdown()),
                 inputs.countdown,
@@ -1825,7 +1833,7 @@ impl AppPosterOverlayServices {
     /// its records for a later pass. Each record is removed once restored.
     pub(crate) async fn restore_inactive_posters(
         &self,
-        frozen_facets: &[String],
+        frozen_facets: &[MediaFacet],
     ) -> PosterPushCounts {
         let mut counts = PosterPushCounts::default();
         let Some(media_servers) = self.media_servers.as_ref() else {

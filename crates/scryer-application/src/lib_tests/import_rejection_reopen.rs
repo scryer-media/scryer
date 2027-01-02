@@ -106,10 +106,11 @@ async fn reject_import(
         None,
         &crate::post_download_gate::ImportedFileRejection {
             message: "required audio language is missing".to_string(),
-            recycle_reason: "language_mismatch",
+            recycle_reason: crate::post_download_gate::ImportGateReason::LanguageMismatch.into(),
             skip_reason: Some(ImportSkipReason::PolicyMismatch),
             blocking_rule_codes: vec!["language_mismatch".to_string()],
             declared_extent: None,
+            source_fault: None,
         },
     )
     .await;

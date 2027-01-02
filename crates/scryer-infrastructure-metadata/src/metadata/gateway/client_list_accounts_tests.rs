@@ -1,5 +1,6 @@
 use super::*;
 use crate::metadata::gateway::client::{InstanceAuth, MtlsState, SmgEnrollmentConfig};
+use serde_json::{Value, json};
 use wiremock::{
     Mock, MockServer, ResponseTemplate,
     matchers::{body_json, header, method, path},
@@ -16,7 +17,7 @@ async fn transport(server: &MockServer) -> HttpListAccountAuthGateway {
         client: scryer_outbound_http::smg_reqwest_client(),
         auth: InstanceAuth::Pq {
             instance_id: Arc::new("fixture-instance".into()),
-            seed_b64: Arc::new(base64::engine::general_purpose::STANDARD.encode([7u8; 32])),
+            seed_b64: Arc::new(base64_simd::STANDARD.encode_to_string([7u8; 32])),
             key_id: Arc::new("fixture-key".into()),
             enrollment_generation: Some(1),
         },
@@ -146,8 +147,8 @@ async fn relay_start_signs_exact_path_raw_body_and_fresh_nonce() {
         let message =
             format!("POST\n{host}\n/auth/v1/trakt/start\n{timestamp}\n{nonce}\n{body_hash}")
                 .into_bytes();
-        let signature = base64::engine::general_purpose::STANDARD
-            .decode(request.headers.get("x-scryer-signature").unwrap())
+        let signature = base64_simd::STANDARD
+            .decode_to_vec(request.headers.get("x-scryer-signature").unwrap())
             .unwrap();
         aws_lc_rs::signature::UnparsedPublicKey::new(&aws_lc_rs::signature::ML_DSA_65, &public_key)
             .verify(&message, &signature)
@@ -829,7 +830,7 @@ async fn simkl_relay_renew_accepts_the_remaining_refresh_lifetime() {
         .await
         .unwrap_err();
     assert_eq!(
-        scryer_application::lists::account_transport::auth_failure_code(&error),
+        failure_code(&error),
         Some("invalid_provider_response"),
         "an exchange must report the full lifetime"
     );
@@ -866,7 +867,7 @@ async fn relay_unavailable_answers_on_renew_and_revoke_are_transient_not_reconne
         // against the grant. It must never read as reconnect_required.
         for (operation, error) in [("renew", renew_error), ("revoke", revoke_error)] {
             assert_eq!(
-                scryer_application::lists::account_transport::auth_failure_code(&error),
+                failure_code(&error),
                 Some("relay_unavailable"),
                 "{relay_error} on {operation}"
             );
@@ -874,8 +875,13 @@ async fn relay_unavailable_answers_on_renew_and_revoke_are_transient_not_reconne
     }
 }
 
-fn failure_code(error: &AppError) -> Option<&str> {
-    scryer_application::lists::account_transport::auth_failure_code(error)
+fn parsed_code(code: &str) -> scryer_application::lists::account_transport::AuthFailureCode {
+    scryer_application::lists::account_transport::AuthFailureCode::parse(code)
+        .expect("a known authentication failure code")
+}
+
+fn failure_code(error: &AppError) -> Option<&'static str> {
+    scryer_application::lists::account_transport::auth_failure_code(error).map(|code| code.code())
 }
 fn tmdb_app() -> ListProviderAppConfig {
     ListProviderAppConfig {
@@ -1122,7 +1128,7 @@ async fn relay_renew_answers_map_to_reconnect_only_for_explicit_grant_codes() {
             Code("invalid_grant" | "invalid_refresh_handle" | "expired_token" | "access_denied")
         );
         assert_eq!(
-            renew_requires_reconnect(expected),
+            renew_requires_reconnect(parsed_code(expected)),
             reconnect,
             "relay {status} {body:?} reconnect"
         );
@@ -1178,7 +1184,7 @@ async fn direct_renew_refusals_require_reconnect_and_outages_do_not() {
         let code = failure_code(&failure).unwrap();
         assert_eq!(code, expected, "direct {status} {body:?}");
         assert_eq!(
-            renew_requires_reconnect(code),
+            renew_requires_reconnect(parsed_code(code)),
             reconnect,
             "direct {status} {body:?}"
         );
@@ -1289,45 +1295,42 @@ async fn an_empty_stored_refresh_credential_requires_reconnect_before_any_reques
 
 /// The host reads `list account authentication failed: <code>` from these
 /// errors, clients read the reason beside it, and the set of codes is closed.
-/// Emitting, removing or renaming a code must update `AUTH_FAILURE_CODES`, its
+/// Emitting, removing or renaming a code must update `AuthFailureCode`, its
 /// reason, and every caller that reads either.
 #[test]
 fn auth_failure_message_format_and_code_set_are_pinned() {
     use scryer_application::lists::account_transport::{
-        AUTH_FAILURE_CODES, auth_failure, auth_failure_code, auth_failure_reason,
+        AuthFailureCode, auth_failure, auth_failure_code, auth_failure_reason,
         rate_limited_failure, temporary_failure_reason,
     };
     let source = include_str!("client_list_accounts.rs");
     let source = source.split("#[cfg(test)]").next().unwrap();
-    let flat = source.split_whitespace().collect::<Vec<_>>().join(" ");
-    let mut emitted = std::collections::BTreeSet::new();
-    for marker in ["failure(\"", "=> Some(\"", "=> { Some(\"", "=> \""] {
-        for (index, _) in flat.match_indices(marker) {
-            let rest = &flat[index + marker.len()..];
-            emitted.insert(rest[..rest.find('"').unwrap()].to_string());
-        }
+    // Every code is raised by this gateway, by its variant or, for the rate
+    // limit, through its own constructor.
+    for code in AuthFailureCode::ALL.iter().copied() {
+        let raised = match code {
+            AuthFailureCode::RateLimited => source.contains("rate_limited_failure("),
+            other => {
+                // The whole variant name: a longer name that starts the same
+                // way does not count.
+                let name = format!("AuthFailure::{other:?}");
+                source.match_indices(&name).any(|(at, _)| {
+                    !source[at + name.len()..]
+                        .starts_with(|next: char| next.is_ascii_alphanumeric() || next == '_')
+                })
+            }
+        };
+        assert!(raised, "{code} is never raised");
     }
-    // Codes the gateway emits through named constants.
-    for (constant, code) in [
-        ("RECONNECT_REQUIRED", "reconnect_required"),
-        ("PROVIDER_REJECTED", "provider_rejected"),
-        ("rate_limited_failure(", "rate_limited"),
-    ] {
-        if flat.contains(constant) {
-            emitted.insert(code.to_string());
-        }
-    }
-    let declared = AUTH_FAILURE_CODES
-        .iter()
-        .map(|code| code.to_string())
-        .collect::<std::collections::BTreeSet<_>>();
-    assert_eq!(emitted, declared);
 
-    for code in AUTH_FAILURE_CODES {
+    for code in AuthFailureCode::ALL.iter().copied() {
         let expected = format!("list account authentication failed: {code}");
         let error = auth_failure(code);
-        assert_eq!(auth_failure_code(&error), Some(*code));
-        assert_eq!(error.validation_reason(), auth_failure_reason(code));
+        assert_eq!(auth_failure_code(&error), Some(code));
+        assert_eq!(
+            error.validation_reason(),
+            Some(auth_failure_reason(code).code())
+        );
         match error {
             AppError::ValidationRefused {
                 message, reason, ..
@@ -1335,14 +1338,17 @@ fn auth_failure_message_format_and_code_set_are_pinned() {
                 assert_eq!(message, expected);
                 assert_eq!(
                     reason,
-                    format!("LIST_ACCOUNT_AUTH_{}", code.to_ascii_uppercase())
+                    format!("LIST_ACCOUNT_AUTH_{}", code.code().to_ascii_uppercase())
                 );
             }
             other => panic!("unexpected {other:?}"),
         }
     }
     let limited = rate_limited_failure(None);
-    assert_eq!(auth_failure_code(&limited), Some("rate_limited"));
+    assert_eq!(
+        auth_failure_code(&limited),
+        Some(AuthFailureCode::RateLimited)
+    );
     assert_eq!(
         temporary_failure_reason(&limited),
         Some("LIST_ACCOUNT_AUTH_RATE_LIMITED")

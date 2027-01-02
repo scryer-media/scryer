@@ -1946,3 +1946,131 @@ async fn verify_import_unresolved_episode_resolution_falls_back_to_successful_pa
 
     assert!(verify_import(&app, &td, 1).await);
 }
+
+/// Every facet a download can be recorded with, and whether it is read as a
+/// movie: a missing facet and one that cannot be read are not.
+const RECORDED_FACETS: [(Option<&str>, bool); 6] = [
+    (Some("movie"), true),
+    (Some("series"), false),
+    (Some("anime"), false),
+    (None, false),
+    (Some("audiobook"), false),
+    (Some("Movie"), false),
+];
+
+fn tracked_with_facet(facet: Option<&str>, release: &str) -> TrackedDownload {
+    let mut td = build_tracked_download("title-1", "movie", release);
+    td.facet = crate::RecordedFacet::from_stored(facet.map(str::to_string));
+    td
+}
+
+fn write_sized_video(dir: &std::path::Path, name: &str, mebibytes: u64) {
+    std::fs::File::create(dir.join(name))
+        .expect("create video")
+        .set_len(mebibytes * 1024 * 1024)
+        .expect("size video");
+}
+
+#[tokio::test]
+async fn samples_are_counted_and_resolved_only_for_a_movie() {
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let sample = "sample-paper.lantern.2012.1080p.mkv";
+    write_sized_video(temp_dir.path(), sample, 1);
+    let release = "Paper.Lantern.2012.1080p";
+    let completed =
+        build_completed_download(release, temp_dir.path().to_string_lossy().as_ref(), None);
+    let title = build_title("title-1", "Paper Lantern", MediaFacet::Movie);
+    let app = build_app(vec![title], vec![], vec![], vec![]);
+    for (facet, is_movie) in RECORDED_FACETS {
+        let td = tracked_with_facet(facet, release);
+        assert_eq!(
+            current_visible_video_file_count(&app, &td, Some(&completed)).await,
+            usize::from(is_movie),
+            "{facet:?}"
+        );
+        let units = visible_source_episode_units(&app, &td, &[], Some(&completed)).await;
+        assert_eq!(
+            matches!(units, SourceVideoEpisodeResolution::Unmapped),
+            is_movie,
+            "{facet:?}"
+        );
+        assert_eq!(
+            matches!(units, SourceVideoEpisodeResolution::NoVisibleVideos),
+            !is_movie,
+            "{facet:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn only_a_movie_is_judged_by_its_largest_video() {
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    write_sized_video(temp_dir.path(), "Paper.Lantern.2012.1080p.mkv", 60);
+    write_sized_video(temp_dir.path(), "Paper.Lantern.2012.Featurette.mkv", 5);
+    let release = "Paper.Lantern.2012.1080p";
+    let completed =
+        build_completed_download(release, temp_dir.path().to_string_lossy().as_ref(), None);
+    let title = build_title("title-1", "Paper Lantern", MediaFacet::Movie);
+    let artifacts = vec![build_artifact(
+        "dl-1",
+        "movie-file",
+        "Paper.Lantern.2012.1080p.mkv",
+    )];
+    let app = build_app(vec![title], vec![], vec![], artifacts.clone());
+    for (facet, is_movie) in RECORDED_FACETS {
+        let td = tracked_with_facet(facet, release);
+        assert_eq!(
+            visible_source_files_have_terminal_dispositions(
+                &app,
+                &td,
+                &artifacts,
+                Some(&completed),
+                false,
+            )
+            .await,
+            Some(is_movie),
+            "{facet:?}"
+        );
+        assert_eq!(
+            verify_import_inner(&app, &td, 1, Some(&completed)).await,
+            is_movie,
+            "{facet:?}"
+        );
+        // A video left without a row is let through for anything but a movie.
+        assert_eq!(
+            visible_source_files_have_terminal_dispositions(
+                &app,
+                &td,
+                &[],
+                Some(&completed),
+                true,
+            )
+            .await,
+            Some(!is_movie),
+            "{facet:?}"
+        );
+    }
+}
+
+/// One landed file proves a movie. Anything else is held to the episodes its
+/// release names.
+#[tokio::test]
+async fn one_landed_file_proves_only_a_movie() {
+    let release = "Harbor.Pals.S01E01.1080p.WEB-DL";
+    let title = build_title("title-1", "Harbor Pals", MediaFacet::Series);
+    let season = build_collection("season-1", "title-1", "1");
+    let episodes = vec![
+        build_episode("episode-1", "title-1", "season-1", "1", "1", None),
+        build_episode("episode-2", "title-1", "season-1", "1", "2", None),
+    ];
+    let artifacts = vec![build_artifact(
+        "dl-1",
+        "episode-2",
+        "Harbor.Pals.S01E02.1080p.WEB-DL.mkv",
+    )];
+    let app = build_app(vec![title], vec![season], episodes, artifacts);
+    for (facet, is_movie) in RECORDED_FACETS {
+        let td = tracked_with_facet(facet, release);
+        assert_eq!(verify_import(&app, &td, 1).await, is_movie, "{facet:?}");
+    }
+}

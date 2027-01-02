@@ -20,6 +20,10 @@ import { boundedQuery, QueryTimeoutError } from "@/lib/graphql/bounded-query";
 import { useQueryAuthScope } from "@/lib/hooks/use-query-auth-scope";
 import { getAuthToken } from "@/lib/hooks/use-auth";
 import { useTranslate } from "@/lib/context/translate-context";
+import {
+  type DownloadQueueItemWire,
+  downloadQueueItemsFromWire,
+} from "@/lib/utils/download-queue-wire";
 
 const IMPORT_PAGE_SIZE = 50;
 
@@ -111,10 +115,11 @@ export function useDownloadImport({
             ? IMPORT_PAGE_SIZE
             : Math.max(nextOffsetRef.current, IMPORT_PAGE_SIZE);
           const { data, error } = await boundedQuery(
-            client.query<{ downloadImport: DownloadImportPage }>(
-              downloadImportQuery,
-              { limit, offset, filter },
-            ),
+            client.query<{
+              downloadImport: Omit<DownloadImportPage, "items"> & {
+                items: DownloadQueueItemWire[];
+              };
+            }>(downloadImportQuery, { limit, offset, filter }),
             controller.signal,
           );
           if (!current()) return;
@@ -127,11 +132,12 @@ export function useDownloadImport({
             !Number.isSafeInteger(page.totalCount) ||
             page.totalCount < 0
           ) {
-            throw new Error("Invalid import activity response.");
+            throw new Error(t("error.fallback.failedToLoadImportActivity"));
           }
           const append = more;
+          const pageItems = downloadQueueItemsFromWire(page.items);
           setImportItems((items) =>
-            mergeImportItems(append ? items : [], page.items),
+            mergeImportItems(append ? items : [], pageItems),
           );
           nextOffsetRef.current = offset + page.items.length;
           hasMoreRef.current = page.hasMore;

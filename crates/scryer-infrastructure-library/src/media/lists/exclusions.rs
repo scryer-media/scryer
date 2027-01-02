@@ -264,7 +264,7 @@ impl ListExclusionRepository for ListStore {
         .await?;
         if changed == 0 {
             return Err(AppError::not_found_reason(
-                crate::error_reasons::MEDIA_LIST_EXCLUSION_NOT_FOUND,
+                crate::error_reasons::ListStoreReason::ExclusionNotFound,
                 format!("list exclusion {id}"),
             ));
         }

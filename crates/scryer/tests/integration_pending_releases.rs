@@ -14,7 +14,7 @@ use scryer_application::{
     TitleRepository, UserRepository,
 };
 use scryer_domain::{
-    Id, Library, LibraryGrant, LibraryPermission, LibraryPermissionMask, MediaFacet, Title, User,
+    Id, Library, LibraryPermission, LibraryPermissionMask, MediaFacet, Title, User,
 };
 use scryer_infrastructure_workflow::workflow::stores::{AcquisitionStore, DownloadSubmissionStore};
 use sqlx::{Row, query};
@@ -36,6 +36,8 @@ async fn seed_title(ctx: &TestContext, id: &str) {
 
 async fn seed_title_in_library(ctx: &TestContext, id: &str, library_id: &str) {
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: id.to_string(),
         name: "Test Title".to_string(),
         facet: MediaFacet::Movie,
@@ -245,20 +247,17 @@ async fn direct_wanted_item_lookup_requires_access_to_item_library() {
             account_kind: Default::default(),
             authorization: Default::default(),
         },
+        scryer_domain::PermissionSet {
+            libraries: [(
+                scryer_domain::default_library_id_for_facet(&MediaFacet::Movie),
+                LibraryPermissionMask::VIEW,
+            )]
+            .into(),
+            ..Default::default()
+        },
     )
     .await
     .expect("create viewer");
-    LibraryRepository::set_grants_for_user(
-        &ctx.libraries,
-        &user_id,
-        vec![LibraryGrant {
-            user_id: user_id.clone(),
-            library_id: scryer_domain::default_library_id_for_facet(&MediaFacet::Movie),
-            permissions: LibraryPermissionMask::VIEW,
-        }],
-    )
-    .await
-    .expect("grant default library only");
     let viewer = ctx
         .app
         .attach_user_authorization(viewer)
@@ -267,7 +266,11 @@ async fn direct_wanted_item_lookup_requires_access_to_item_library() {
 
     let error = ctx
         .app
-        .get_wanted_item(&viewer, &wanted.id)
+        .get_wanted_item(
+            &viewer,
+            &wanted.id,
+            scryer_application::ExplanationRead::Read,
+        )
         .await
         .expect_err("viewer should not see another library wanted item");
     assert_matches!(

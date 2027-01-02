@@ -1,0 +1,8 @@
+[
+  "quote \" backslash \\ slash /",
+  "tab\t newline\n return\r backspace\b formfeed\f",
+  "control \u0001 \u001f delete ",
+  "line separator   paragraph  ",
+  "accents é ü, CJK 字幕, emoji 🎬",
+  ""
+]

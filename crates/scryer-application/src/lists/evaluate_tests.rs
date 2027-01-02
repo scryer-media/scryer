@@ -143,7 +143,7 @@ fn a_kind_without_a_route_is_filtered_as_no_route() {
     assert_eq!(
         decisions(&evaluated),
         vec![ItemDecision::Filtered {
-            reason: NO_ROUTE_REASON.to_string()
+            reason: ItemFilterReason::NoRoute.code().to_string()
         }]
     );
 }
@@ -571,4 +571,142 @@ fn filter_changes_preserve_existing_linked_membership_protection() {
         evaluate(&list, vec![item], &[], &HashMap::new())[0].decision,
         ItemDecision::Filtered { .. }
     );
+}
+
+#[tokio::test]
+async fn an_adult_title_is_a_candidate_only_for_someone_shown_them() {
+    use crate::AdultTitles;
+    use crate::lists::resolve::ListMetadataFacts;
+    use crate::lists::test_support::FixtureResolver;
+
+    let known = |key: &str, is_adult| {
+        let mut item = resolved_item(key);
+        item.facts = Some(ListMetadataFacts {
+            is_adult,
+            ..Default::default()
+        });
+        item
+    };
+    let mut owned = known("owned", true);
+    owned.library_title_id = Some("title-owned".into());
+    let items = vec![
+        known("adult", true),
+        known("plain", false),
+        resolved_item("unknown"),
+        owned,
+    ];
+    // One title a sync: a title left out does not use up the cap.
+    let mut list = subscription("list-a");
+    list.max_per_sync = Some(1);
+    let owned_decision = ItemDecision::InLibrary {
+        title_id: "title-owned".into(),
+    };
+    let left_out = |reason: AdultLeftOut| ItemDecision::Filtered {
+        reason: reason.code().into(),
+    };
+    for (adult_titles, expected) in [
+        (
+            AdultTitles::LeaveOut,
+            vec![
+                left_out(AdultLeftOut::Adult),
+                ItemDecision::Candidate,
+                left_out(AdultLeftOut::Unknown),
+                owned_decision.clone(),
+            ],
+        ),
+        (
+            AdultTitles::Include,
+            vec![
+                ItemDecision::Candidate,
+                ItemDecision::Deferred,
+                ItemDecision::Deferred,
+                owned_decision.clone(),
+            ],
+        ),
+    ] {
+        let evaluated = evaluate_for(
+            adult_titles,
+            &list,
+            items.clone(),
+            &[],
+            &HashMap::new(),
+            &FixtureResolver::default(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(decisions(&evaluated), expected, "{adult_titles:?}");
+    }
+}
+
+#[test]
+fn unowned_rows_known_adult_or_unanswered_show_only_to_someone_shown_them() {
+    use crate::AdultTitles;
+
+    let row = |key: &str, is_adult, title_id: Option<&str>| {
+        let mut row = membership("list-a", key, ListMembershipState::Rejected);
+        row.is_adult = is_adult;
+        row.title_id = title_id.map(str::to_string);
+        row
+    };
+    let rows = vec![
+        row("adult", Some(true), None),
+        row("plain", Some(false), None),
+        row("unknown", None, None),
+        row("unknown-owned", None, Some("title-seen")),
+        row("unknown-elsewhere", None, Some("title-unseen")),
+        row("adult-owned", Some(true), Some("title-seen")),
+    ];
+    let keys = |adult_titles| {
+        [false, true].map(|manages_lists| {
+            rows_shown_with(adult_titles, manages_lists, rows.clone(), |title_id| {
+                title_id == "title-seen"
+            })
+            .into_iter()
+            .map(|row| row.item_key)
+            .collect::<Vec<_>>()
+        })
+    };
+    // A title in a library the viewer can see is a fact: it stays, adult or not.
+    // Managing lists changes nothing for any of these.
+    for shown in keys(AdultTitles::LeaveOut) {
+        assert_eq!(shown, ["plain", "unknown-owned", "adult-owned"]);
+    }
+    for shown in keys(AdultTitles::Include) {
+        assert_eq!(shown.len(), rows.len());
+    }
+}
+
+#[test]
+fn an_unmatched_row_shows_to_whoever_manages_lists() {
+    use crate::AdultTitles;
+
+    let row = |key: &str, state, smg_title_id, is_adult| {
+        let mut row = membership("list-a", key, state);
+        row.smg_title_id = smg_title_id;
+        row.is_adult = is_adult;
+        row
+    };
+    let rows = vec![
+        row("unmatched", ListMembershipState::Unresolved, None, None),
+        row(
+            "matched-unanswered",
+            ListMembershipState::Unresolved,
+            Some(7),
+            None,
+        ),
+        row("pending", ListMembershipState::Pending, None, None),
+        row("adult", ListMembershipState::Unresolved, None, Some(true)),
+        row("plain", ListMembershipState::Pending, Some(8), Some(false)),
+    ];
+    let keys = |adult_titles, manages_lists| {
+        rows_shown_with(adult_titles, manages_lists, rows.clone(), |_| false)
+            .into_iter()
+            .map(|row| row.item_key)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(keys(AdultTitles::LeaveOut, true), ["unmatched", "plain"]);
+    assert_eq!(keys(AdultTitles::LeaveOut, false), ["plain"]);
+    for manages_lists in [false, true] {
+        assert_eq!(keys(AdultTitles::Include, manages_lists).len(), rows.len());
+    }
 }

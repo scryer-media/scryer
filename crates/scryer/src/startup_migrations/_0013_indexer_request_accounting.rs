@@ -41,7 +41,7 @@ pub async fn migrate(datastore: &StoreDatastore) -> Result<(), String> {
                 .as_ref()
                 .map(|row| row.text("value_json"))
                 .transpose()?
-                .and_then(|value| serde_json::from_str::<Option<String>>(&value).ok())
+                .and_then(|value| scryer_codec::json::from_str::<Option<String>>(&value).ok())
                 .flatten()
                 .is_some();
             if epoch_is_set {

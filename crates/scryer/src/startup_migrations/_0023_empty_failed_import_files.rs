@@ -457,6 +457,8 @@ mod store_tests {
         async fn title(&self) {
             let facet = scryer_domain::MediaFacet::Movie;
             let title = scryer_domain::Title {
+                options: Default::default(),
+                anime_facts: Default::default(),
                 id: "synthetic-title".to_string(),
                 name: "Lanternfall".to_string(),
                 library_id: "synthetic-library".to_string(),

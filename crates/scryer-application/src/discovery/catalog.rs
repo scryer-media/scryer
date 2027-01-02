@@ -97,7 +97,11 @@ impl CatalogOwnedVisibility {
             || self.target_is_owned(&item.target_key, item.resolved_title_id.as_deref())
     }
 
-    fn target_is_owned(&self, target_key: &str, resolved_title_id: Option<&str>) -> bool {
+    pub(super) fn target_is_owned(
+        &self,
+        target_key: &str,
+        resolved_title_id: Option<&str>,
+    ) -> bool {
         resolved_title_id.is_some_and(|title_id| self.title_ids.contains(title_id))
             || self.target_key_is_owned(target_key)
     }
@@ -244,18 +248,21 @@ pub(super) fn add_catalog_owned_external_keys(
         value_aliases.insert(canonical_value.to_string());
     }
 
+    // A title is known by its facet and by the kind of entity providers file it
+    // under, which are the same word except for anime.
+    let facet_id = facet.as_str();
+    let entity = crate::facet_definition(&facet).metadata_entity.as_str();
     for source in source_aliases {
         for value in &value_aliases {
             insert_catalog_owned_key(keys, identity_keys, &source, value);
-            insert_catalog_owned_key(
-                keys,
-                identity_keys,
-                &source,
-                &format!("{}:{value}", facet.as_str()),
-            );
-            if facet == MediaFacet::Anime {
-                insert_catalog_owned_key(keys, identity_keys, &source, &format!("series:{value}"));
-                insert_catalog_owned_key(keys, identity_keys, &source, &format!("anime:{value}"));
+            insert_catalog_owned_key(keys, identity_keys, &source, &format!("{facet_id}:{value}"));
+            if entity != facet_id {
+                insert_catalog_owned_key(
+                    keys,
+                    identity_keys,
+                    &source,
+                    &format!("{entity}:{value}"),
+                );
             }
         }
     }
@@ -298,11 +305,7 @@ pub(super) fn normalize_catalog_owned_key(value: &str) -> String {
 }
 
 pub(super) fn discovery_media_kind_for_facet(facet: MediaFacet) -> &'static str {
-    match facet {
-        MediaFacet::Movie => "movie",
-        MediaFacet::Series => "series",
-        MediaFacet::Anime => "anime",
-    }
+    crate::facet_definition(&facet).gateway_kind
 }
 
 pub(super) fn catalog_discovery_group_limit(limit: usize) -> usize {
@@ -417,7 +420,7 @@ pub(super) fn catalog_public_section_label(
         // Scryer is an unbiased entry point, so no rail may pitch a provider.
         // The gateway's own title for this section is being renamed in parallel;
         // this override exists so the provider name cannot resurrect here.
-        Some("All-Time Favorites".to_string())
+        Some("Streaming Favorites".to_string())
     } else {
         section
             .title
@@ -559,7 +562,7 @@ pub(super) fn catalog_personalized_groups(
     if groups.len() < max_groups {
         let mut section_items = items
             .iter()
-            .filter(|item| discovery_item_has_collection_signal(item))
+            .filter(|item| discovery_item_shares_collection(item, &HashMap::new()))
             .cloned()
             .collect::<Vec<_>>();
         dedupe_and_sort_discovery_items(&mut section_items);
@@ -980,10 +983,13 @@ pub(super) fn slugify_discovery_section_part(value: &str) -> String {
     }
 }
 
+/// The films that share a collection with a library title.
 pub(super) fn complete_collection_section(
     items: &[DiscoveryItemRecord],
+    candidates_by_id: &HashMap<String, DiscoveryHomeCandidate>,
     include_unresolved: bool,
     limit: usize,
+    viewer: &DiscoveryViewerTaste,
 ) -> Option<DiscoverySectionResult> {
     let mut items = items
         .iter()
@@ -991,11 +997,17 @@ pub(super) fn complete_collection_section(
             discovery_item_media_kind(item) == Some("movie")
                 && !item.owned_in_input
                 && (include_unresolved || item.resolved)
-                && discovery_item_has_collection_signal(item)
+                && discovery_item_shares_collection(item, candidates_by_id)
         })
         .cloned()
         .collect::<Vec<_>>();
     dedupe_and_sort_discovery_items(&mut items);
+    // Stable, so titles nothing watched leads to keep the order they had.
+    items.sort_by(|left, right| {
+        viewer
+            .watched_strength(right)
+            .total_cmp(&viewer.watched_strength(left))
+    });
     section_result(
         "complete_the_collection".to_string(),
         "COMPLETE_THE_COLLECTION".to_string(),
@@ -1004,27 +1016,6 @@ pub(super) fn complete_collection_section(
         items,
         limit,
     )
-}
-
-pub(super) fn discovery_item_has_collection_signal(item: &DiscoveryItemRecord) -> bool {
-    if item.tmdb_collection_id.is_some()
-        || item
-            .tmdb_collection_name
-            .as_deref()
-            .is_some_and(|name| !name.trim().is_empty())
-    {
-        return true;
-    }
-
-    item.relation_types
-        .iter()
-        .chain(item.relation_subtypes.iter())
-        .any(|value| {
-            let value = value.trim().to_ascii_lowercase();
-            value == "tmdb.collection"
-                || value.contains("collection")
-                || value.contains("franchise")
-        })
 }
 
 pub(super) fn section_result(
@@ -1048,6 +1039,7 @@ pub(super) fn section_result(
         total_count,
         items,
         label_key: None,
+        seed: None,
     })
 }
 
@@ -1069,12 +1061,11 @@ pub(super) fn discovery_item_media_kind(item: &DiscoveryItemRecord) -> Option<&'
 }
 
 pub(super) fn normalized_discovery_media_kind(value: &str) -> Option<&'static str> {
-    match value.trim().to_ascii_lowercase().as_str() {
-        "anime" => Some("anime"),
-        "movie" => Some("movie"),
-        "series" => Some("series"),
-        _ => None,
-    }
+    let value = value.trim();
+    crate::facet_definitions()
+        .iter()
+        .map(|definition| definition.gateway_kind)
+        .find(|kind| value.eq_ignore_ascii_case(kind))
 }
 
 pub(super) fn resolve_discovery_matched_subjects(
@@ -1096,11 +1087,11 @@ pub(super) fn resolve_discovery_matched_subjects(
 
     for item in items {
         let titles = item
-            .matched_subject_keys
+            .matched_subjects
             .iter()
-            .flat_map(|key| {
+            .flat_map(|subject| {
                 titles_by_subject_key
-                    .get(key.as_str())
+                    .get(subject.key.as_str())
                     .cloned()
                     .unwrap_or_default()
             })
@@ -1254,25 +1245,6 @@ pub(super) fn contains_case_insensitive(values: &[String], candidate: &str) -> b
     values
         .iter()
         .any(|value| value.eq_ignore_ascii_case(candidate))
-}
-
-pub(super) fn collect_json_text_values(value: &JsonValue, values: &mut Vec<String>) {
-    match value {
-        JsonValue::String(value) => values.push(value.clone()),
-        JsonValue::Number(value) => values.push(value.to_string()),
-        JsonValue::Bool(value) => values.push(value.to_string()),
-        JsonValue::Array(items) => {
-            for item in items {
-                collect_json_text_values(item, values);
-            }
-        }
-        JsonValue::Object(object) => {
-            for value in object.values() {
-                collect_json_text_values(value, values);
-            }
-        }
-        JsonValue::Null => {}
-    }
 }
 
 /// SMG decides whether a signal is strong enough to back a rail

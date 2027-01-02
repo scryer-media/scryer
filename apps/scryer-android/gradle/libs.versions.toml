@@ -1,0 +1,21 @@
+[versions]
+agp = "9.5.3"
+kotlin = "2.5.0"
+androidx-core = "1.18.0"
+androidx-activity = "1.13.0"
+androidx-webkit = "1.18.0"
+# Not a dependency of its own: lifts the lifecycle that core and activity bring in to
+# a release whose bundled lint checks match this lint.
+androidx-lifecycle = "2.11.1"
+junit = "4.13.2"
+
+[libraries]
+androidx-core = { module = "androidx.core:core-ktx", version.ref = "androidx-core" }
+androidx-activity = { module = "androidx.activity:activity-ktx", version.ref = "androidx-activity" }
+androidx-webkit = { module = "androidx.webkit:webkit", version.ref = "androidx-webkit" }
+androidx-lifecycle-runtime = { module = "androidx.lifecycle:lifecycle-runtime-ktx", version.ref = "androidx-lifecycle" }
+junit = { module = "junit:junit", version.ref = "junit" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }

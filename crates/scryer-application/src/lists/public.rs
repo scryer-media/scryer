@@ -25,13 +25,13 @@ use super::catalog::{
     ClassifiedSource, ListProviderManifest, RecognizedListUrl, classify_public_source,
     member_only_providers, merge_provider_catalog, recognize_url,
 };
-use super::evaluate::{ItemDecision, evaluate};
+use super::evaluate::{ItemDecision, evaluate_for, rows_shown_with};
 use super::fetch::{FetchedList, fetch_list};
 use super::gateway::{
     GatewayListChartSource, GatewayListItemResolver, LIST_CHART_LANGUAGE, ListChartCatalogEntry,
 };
 use super::ports::ListSubscriptionQuery;
-use super::refusal::{self, refused};
+use super::refusal::{ListReason, refused};
 use super::resolve::resolve_items;
 use super::runtime::{AppListActions, AppListLibraryLookup};
 use super::sync::{deleted_additions, without_rows};
@@ -232,7 +232,7 @@ pub struct MemberListPolicy {
 
 fn not_found() -> AppError {
     AppError::not_found_reason(
-        crate::error_reasons::lists::SUBSCRIPTION_NOT_FOUND,
+        ListReason::SubscriptionNotFound,
         "list subscription not found",
     )
 }
@@ -365,7 +365,7 @@ pub fn validate_public_settings(
 ) -> AppResult<Vec<MediaFacet>> {
     if matches!(mode, ListMode::Request | ListMode::Discover) {
         return Err(refused(
-            refusal::MODE_NOT_ALLOWED,
+            ListReason::ModeNotAllowed,
             "a public list can search, add, or hold for review",
         ));
     }
@@ -375,7 +375,7 @@ pub fn validate_public_settings(
             for kind in kinds {
                 if !declared_kinds.is_empty() && !declared_kinds.contains(kind) {
                     return Err(refused(
-                        refusal::KIND_NOT_IN_LIST,
+                        ListReason::KindNotInList,
                         format!("this list does not contain {} titles", kind.as_str()),
                     ));
                 }
@@ -389,7 +389,7 @@ pub fn validate_public_settings(
     };
     if kinds.is_empty() {
         return Err(refused(
-            refusal::KINDS_REQUIRED,
+            ListReason::KindsRequired,
             "choose at least one kind of title",
         ));
     }
@@ -397,7 +397,7 @@ pub fn validate_public_settings(
     for route in routes {
         if !kinds.contains(&route.kind) {
             return Err(refused(
-                refusal::ROUTE_KIND_NOT_KEPT,
+                ListReason::RouteKindNotKept,
                 format!(
                     "a route targets {} titles, which this list does not keep",
                     route.kind.as_str()
@@ -406,13 +406,13 @@ pub fn validate_public_settings(
         }
         if seen.contains(&route.kind) {
             return Err(refused(
-                refusal::ROUTE_KIND_DUPLICATED,
+                ListReason::RouteKindDuplicated,
                 format!("only one route per kind; {} has two", route.kind.as_str()),
             ));
         }
         if route.library_id.trim().is_empty() {
             return Err(refused(
-                refusal::ROUTE_LIBRARY_REQUIRED,
+                ListReason::RouteLibraryRequired,
                 "a route needs a library",
             ));
         }
@@ -420,7 +420,7 @@ pub fn validate_public_settings(
     }
     if max_per_sync == Some(0) {
         return Err(refused(
-            refusal::SYNC_CAP_INVALID,
+            ListReason::SyncCapInvalid,
             "the per-sync cap must be at least 1",
         ));
     }
@@ -572,7 +572,7 @@ fn same_source(left: &ListSubscription, right: &ClassifiedSource) -> bool {
 }
 
 impl AppUseCase {
-    async fn can_manage_lists(&self, actor: &User) -> AppResult<bool> {
+    pub(super) async fn can_manage_lists(&self, actor: &User) -> AppResult<bool> {
         match self
             .require_app_permission(actor, AppPermission::ManageLists)
             .await
@@ -651,7 +651,7 @@ impl AppUseCase {
                 _ => {
                     let Some(url) = trimmed(url) else {
                         return Err(refused(
-                            refusal::SOURCE_REQUIRED,
+                            ListReason::SourceRequired,
                             "name a provider and a list, or paste a link",
                         ));
                     };
@@ -687,13 +687,13 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     refused(
-                        refusal::ROUTE_LIBRARY_NOT_FOUND,
+                        ListReason::RouteLibraryNotFound,
                         "a routed library does not exist",
                     )
                 })?;
             if library.facet != route.kind {
                 return Err(refused(
-                    refusal::ROUTE_LIBRARY_KIND_MISMATCH,
+                    ListReason::RouteLibraryKindMismatch,
                     format!(
                         "{} titles cannot go to the {} library",
                         route.kind.as_str(),
@@ -806,9 +806,16 @@ impl AppUseCase {
         let title_libraries = titles
             .into_iter()
             .map(|title| (title.id, title.library_id))
-            .collect();
+            .collect::<HashMap<_, _>>();
         let viewable = self.viewable_library_ids(actor).await?;
         let rows = visible_memberships(&subscription, rows, &title_libraries, &viewable);
+        let adult_titles = self.adult_titles_for(actor).await?;
+        let manages_lists = self.can_manage_lists(actor).await?;
+        let rows = rows_shown_with(adult_titles, manages_lists, rows, |title_id| {
+            title_libraries
+                .get(title_id)
+                .is_some_and(|library_id| viewable.contains(library_id))
+        });
         let mut page = membership_page(rows, limit, offset);
         name_by_library_title(&mut page.items, &title_names);
         Ok(page)
@@ -839,15 +846,18 @@ impl AppUseCase {
             .collect())
     }
 
-    /// Fetch, resolve and evaluate `subscription` without writing anything.
+    /// Fetch, resolve and evaluate `subscription` for `viewer` without writing
+    /// anything. A viewer who is not shown adult titles gets none here, whoever
+    /// owns the list.
     pub(crate) async fn run_preview(
         &self,
+        viewer: &User,
         subscription: &ListSubscription,
         existing: HashMap<String, ListMembership>,
     ) -> AppResult<ListPreview> {
         if subscription.max_per_sync == Some(0) {
             return Err(refused(
-                refusal::SYNC_CAP_INVALID,
+                ListReason::SyncCapInvalid,
                 "the per-sync cap must be at least 1",
             ));
         }
@@ -928,12 +938,15 @@ impl AppUseCase {
         let exclusions = lists.exclusions.list().await?;
         // Weigh a deleted title the list added the way the sync will.
         let deleted = deleted_additions(&AppListActions::new(self), &resolved, &existing).await;
-        let mut evaluated = evaluate(
+        let mut evaluated = evaluate_for(
+            self.adult_titles_for(viewer).await?,
             &subscription,
             resolved,
             &exclusions,
             &without_rows(&existing, &deleted),
-        );
+            &resolver,
+        )
+        .await?;
         enrich_preview_candidates(&mut evaluated, &resolver).await?;
         let mut preview = summarize_preview(&evaluated, &fetched.posters);
         preview.recognized = true;
@@ -959,7 +972,7 @@ impl AppUseCase {
             .into_iter()
             .map(|row| (row.item_key.clone(), row))
             .collect();
-        self.run_preview(&subscription, existing).await
+        self.run_preview(actor, &subscription, existing).await
     }
 
     /// What following a source would do, before following it. An unknown
@@ -989,7 +1002,7 @@ impl AppUseCase {
             draft_subscription(actor, &classified, kinds.clone(), preview_routes(&kinds));
         subscription.filters = draft.preview_filters;
         subscription.max_per_sync = draft.preview_max_per_sync;
-        self.run_preview(&subscription, HashMap::new()).await
+        self.run_preview(actor, &subscription, HashMap::new()).await
     }
 
     pub async fn preview_list_url(&self, actor: &User, url: &str) -> AppResult<ListPreview> {
@@ -1021,7 +1034,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 refused(
-                    refusal::LINK_NOT_RECOGNIZED,
+                    ListReason::LinkNotRecognized,
                     "that link is not a list Scryer can follow",
                 )
             })?;
@@ -1044,7 +1057,7 @@ impl AppUseCase {
             .any(|subscription| same_source(subscription, &classified))
         {
             return Err(refused(
-                refusal::ALREADY_FOLLOWED,
+                ListReason::AlreadyFollowed,
                 "this list is already followed",
             ));
         }
@@ -1272,7 +1285,7 @@ impl AppUseCase {
             .await?;
         let subscription = self.public_subscription(id).await?;
         if !subscription.enabled {
-            return Err(refused(refusal::DISABLED, "this list is turned off"));
+            return Err(refused(ListReason::Disabled, "this list is turned off"));
         }
         self.queue_list_syncs(actor, vec![subscription]).await
     }
@@ -1338,13 +1351,13 @@ impl AppUseCase {
             .collect::<Vec<_>>();
         if external_ids.is_empty() {
             return Err(refused(
-                refusal::EXCLUSION_IDS_REQUIRED,
+                ListReason::ExclusionIdsRequired,
                 "an exclusion needs at least one id",
             ));
         }
         let display_title = trimmed(Some(&input.display_title)).ok_or_else(|| {
             refused(
-                refusal::EXCLUSION_TITLE_REQUIRED,
+                ListReason::ExclusionTitleRequired,
                 "an exclusion needs a title",
             )
         })?;
@@ -1411,10 +1424,7 @@ impl AppUseCase {
             .await?;
         let exclusions = &self.services.lists.exclusions;
         let exclusion = exclusions.get_by_id(id).await?.ok_or_else(|| {
-            AppError::not_found_reason(
-                crate::error_reasons::lists::EXCLUSION_NOT_FOUND,
-                "list exclusion not found",
-            )
+            AppError::not_found_reason(ListReason::ExclusionNotFound, "list exclusion not found")
         })?;
         // Clearing a fingerprint only costs a full read, so it goes first: a
         // failure leaves the exclusion standing rather than half-removed.
@@ -1527,10 +1537,7 @@ impl AppUseCase {
             .get_by_id(user_id)
             .await?
             .ok_or_else(|| {
-                AppError::not_found_reason(
-                    crate::error_reasons::lists::USER_NOT_FOUND,
-                    "user not found",
-                )
+                AppError::not_found_reason(ListReason::UserNotFound, "user not found")
             })?;
         let stored = self
             .services
@@ -1660,6 +1667,6 @@ pub(crate) async fn lifecycle_delete_exclusions(
         .collect())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "3"))]
 #[path = "public_tests.rs"]
 mod tests;

@@ -100,7 +100,7 @@ impl SeedingProfileRepository for SeedingProfileStore {
                 .await?;
                 if rows == 0 {
                     return Err(AppError::not_found_reason(
-                        crate::error_reasons::ACQUISITION_SEEDING_PROFILE_NOT_FOUND,
+                        crate::error_reasons::SeedingProfileReason::NotFound,
                         format!("seeding profile {}", profile.id),
                     ));
                 }
@@ -123,7 +123,7 @@ impl SeedingProfileRepository for SeedingProfileStore {
                 .await?;
                 if rows == 0 {
                     return Err(AppError::not_found_reason(
-                        crate::error_reasons::ACQUISITION_SEEDING_PROFILE_NOT_FOUND,
+                        crate::error_reasons::SeedingProfileReason::NotFound,
                         format!("seeding profile {id}"),
                     ));
                 }
@@ -145,7 +145,7 @@ async fn ensure_unique_name(exec: SqlExec<'_, '_>, name: &str, id: &str) -> AppR
     .await?;
     if conflict.is_some() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_SEEDING_PROFILE_NAME_CONFLICT,
+            crate::error_reasons::SeedingProfileReason::NameConflict,
             format!("seeding profile name '{name}' is already in use"),
         ));
     }

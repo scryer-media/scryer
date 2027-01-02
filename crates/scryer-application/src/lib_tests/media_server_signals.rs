@@ -1,10 +1,10 @@
-//! Media-server watch signals (RFC 137 §7.3, WP-M).
+//! Media-server watch signals.
 //!
 //! Two layers are covered here:
 //!
 //! * the pure identity mapping — movie by TMDB id, episode by series plus
 //!   season/episode numbers, and every case that must stay *unmapped* rather
-//!   than be guessed onto a subject (RFC identity-mapping rule 4);
+//!   than be guessed onto a subject (identity-mapping rule 4);
 //! * the sweep itself — that a participant's failure does not blank their
 //!   stored history, that a disabled connection is recorded as disabled, and
 //!   that unmapped observations are still written.
@@ -24,8 +24,8 @@ use crate::ports::{
     MediaServerSignalSource, ProviderPlayedItem, SignalReadFailure, UserExternalAccountRepository,
 };
 use scryer_domain::{
-    AppPermissionMask, ExternalAccountProvider, ExternalAccountStatus, ExternalId, LibraryGrant,
-    MediaFacet, MediaServerConnection, MediaServerPlaybackEntityKind, MediaServerPlaybackItem,
+    AppPermissionMask, ExternalAccountProvider, ExternalAccountStatus, ExternalId, MediaFacet,
+    MediaServerConnection, MediaServerPlaybackEntityKind, MediaServerPlaybackItem,
     MediaServerProvider, MediaServerSignalKind, MediaServerSignalSyncState, NewUserMediaSignal,
     User, UserExternalAccount, UserMediaSignal,
 };
@@ -150,7 +150,7 @@ fn episode_index(entries: Vec<(&str, i64, i64, &str)>) -> EpisodeNumberIndex {
 
 // ── Mapping ─────────────────────────────────────────────────────────────────
 
-#[test]
+#[cfg_attr(unit_test_group = "2", test)]
 fn a_movie_maps_through_its_tmdb_id() {
     let index = title_index(vec![("tmdb", "603", "title-movie", MediaFacet::Movie)]);
     let subject = resolve_subject(
@@ -163,9 +163,9 @@ fn a_movie_maps_through_its_tmdb_id() {
     assert!(subject.episode_id.is_none());
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "2", test)]
 fn a_movie_never_maps_onto_a_series_that_shares_the_id() {
-    // Facet is part of RFC identity-mapping rule 3, not an afterthought.
+    // Facet is part of identity-mapping rule 3, not an afterthought.
     let index = title_index(vec![("tmdb", "603", "title-series", MediaFacet::Series)]);
     let subject = resolve_subject(
         &played_movie("jf-movie-1", "603"),
@@ -176,7 +176,7 @@ fn a_movie_never_maps_onto_a_series_that_shares_the_id() {
     assert!(!subject.is_mapped());
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "2", test)]
 fn an_episode_maps_through_its_series_plus_season_and_episode_numbers() {
     let titles = title_index(vec![("tvdb", "999", "title-series", MediaFacet::Series)]);
     let episodes = episode_index(vec![("title-series", 2, 5, "episode-25")]);
@@ -187,7 +187,7 @@ fn an_episode_maps_through_its_series_plus_season_and_episode_numbers() {
     assert_eq!(subject.episode_id.as_deref(), Some("episode-25"));
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "2", test)]
 fn an_episode_of_a_laid_out_title_maps_by_its_own_id_before_its_numbers() {
     // The server may number a laid-out cour either way; the episode's own id
     // names one episode whatever numbers it reports.
@@ -220,7 +220,7 @@ fn an_episode_of_a_laid_out_title_maps_by_its_own_id_before_its_numbers() {
     assert!(!subject.is_mapped());
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "2", test)]
 fn an_episode_maps_under_the_anime_facet_too() {
     let titles = title_index(vec![("tvdb", "999", "title-anime", MediaFacet::Anime)]);
     let episodes = episode_index(vec![("title-anime", 1, 1, "episode-11")]);
@@ -230,7 +230,7 @@ fn an_episode_maps_under_the_anime_facet_too() {
     assert_eq!(subject.episode_id.as_deref(), Some("episode-11"));
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "2", test)]
 fn an_episode_whose_series_resolves_but_whose_number_does_not_stays_fully_unmapped() {
     // Half-mapping it to the series would be a show-level rollup, which this
     // wave stores nowhere.
@@ -243,7 +243,7 @@ fn an_episode_whose_series_resolves_but_whose_number_does_not_stays_fully_unmapp
     assert!(subject.episode_id.is_none());
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "2", test)]
 fn an_ambiguous_external_id_resolves_to_nothing() {
     let index = title_index(vec![
         ("tmdb", "603", "title-a", MediaFacet::Movie),
@@ -253,7 +253,7 @@ fn an_ambiguous_external_id_resolves_to_nothing() {
     assert!(resolve_title(&played_movie("jf-movie-1", "603"), &index).is_none());
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "2", test)]
 fn a_duplicate_row_for_one_title_is_not_ambiguity() {
     // The same title reached through the same id twice is one answer, not two.
     let index = title_index(vec![
@@ -267,7 +267,7 @@ fn a_duplicate_row_for_one_title_is_not_ambiguity() {
     );
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "2", test)]
 fn an_episode_without_coordinates_has_nothing_to_join_on() {
     let mut item = played_episode("jf-ep-1", "999", 1, 1);
     item.episode_number = None;
@@ -276,7 +276,7 @@ fn an_episode_without_coordinates_has_nothing_to_join_on() {
     assert!(resolve_episode(&item, "title-series", &episodes).is_none());
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "2", test)]
 fn two_episodes_at_the_same_coordinates_stay_unmapped() {
     let episodes = episode_index(vec![
         ("title-series", 1, 1, "episode-a"),
@@ -429,6 +429,21 @@ impl UserExternalAccountRepository for StubExternalAccounts {
         Ok(None)
     }
 
+    async fn list_user_ids_by_connection(
+        &self,
+        provider: ExternalAccountProvider,
+        connection_id: &str,
+    ) -> AppResult<Vec<String>> {
+        Ok(self
+            .accounts
+            .iter()
+            .filter(|account| {
+                account.provider == provider && account.connection_id == connection_id
+            })
+            .map(|account| account.user_id.clone())
+            .collect())
+    }
+
     async fn list_verified_by_connection(
         &self,
         provider: ExternalAccountProvider,
@@ -458,8 +473,7 @@ impl UserExternalAccountRepository for StubExternalAccounts {
     async fn create_auto_added_user_with_account(
         &self,
         user: User,
-        _: AppPermissionMask,
-        _: Vec<LibraryGrant>,
+        _: scryer_domain::PermissionSet,
         account: UserExternalAccount,
     ) -> AppResult<(User, UserExternalAccount)> {
         Ok((user, account))
@@ -530,7 +544,10 @@ impl MediaServerSignalReader for StubSignalReader {
     ) -> Result<Vec<ProviderPlayedItem>, SignalReadFailure> {
         self.calls.fetch_add(1, Ordering::SeqCst);
         if self.failing.contains(external_user_id) {
-            return Err(SignalReadFailure::new(reasons::ACCESS_DENIED, "status 401"));
+            return Err(SignalReadFailure::new(
+                reasons::WatchSyncReason::AccessDenied,
+                "status 401",
+            ));
         }
         Ok(self
             .items
@@ -544,13 +561,13 @@ impl MediaServerSignalReader for StubSignalReader {
     ) -> Result<Vec<crate::ports::ProviderAccountFavorites>, SignalReadFailure> {
         let Some(favorites) = &self.favorites else {
             return Err(SignalReadFailure::new(
-                reasons::SOURCE_UNAVAILABLE,
+                reasons::WatchSyncReason::SourceUnavailable,
                 "no favourites in this fixture",
             ));
         };
         if self.favorites_failing.load(Ordering::SeqCst) {
             return Err(SignalReadFailure::new(
-                reasons::REQUEST_FAILED,
+                reasons::WatchSyncReason::RequestFailed,
                 "account list unavailable",
             ));
         }
@@ -563,7 +580,7 @@ impl MediaServerSignalReader for StubSignalReader {
                 external_account_id: account.clone(),
                 favorites: if failing {
                     Err(SignalReadFailure::new(
-                        reasons::ITEMS_UNREADABLE,
+                        reasons::WatchSyncReason::ItemsUnreadable,
                         "favourites unavailable",
                     ))
                 } else {
@@ -579,12 +596,17 @@ impl MediaServerSignalReader for StubSignalReader {
         match &self.audience {
             Some(answer) => answer.clone(),
             None => Err(SignalReadFailure::new(
-                reasons::SOURCE_UNAVAILABLE,
+                reasons::WatchSyncReason::SourceUnavailable,
                 "no audience in this fixture",
             )),
         }
     }
 }
+
+type StoredWatchedIdentities = HashMap<
+    crate::media_server_signals::WatchedIdentityKey,
+    crate::media_server_signals::StoredWatchedIdentity,
+>;
 
 /// Mirrors the SQL store's replace-generation contract closely enough that a
 /// sync bug cannot hide behind a permissive double.
@@ -596,6 +618,10 @@ pub(super) struct InMemorySignalRepo {
     rows: Mutex<Vec<UserMediaSignal>>,
     states: Mutex<Vec<MediaServerSignalSyncState>>,
     generations: Mutex<HashMap<(String, String), i64>>,
+    /// Watched identities by connection and external user.
+    watched: Mutex<HashMap<(String, String), StoredWatchedIdentities>>,
+    fail_watched_identities: std::sync::atomic::AtomicBool,
+    pruned_before: Mutex<Option<chrono::DateTime<Utc>>>,
     roster: Mutex<Vec<crate::ports::SignalRosterEntry>>,
     pub(super) audience: Mutex<Vec<crate::ports::AudiencePlay>>,
     pub(super) audience_reads: Mutex<Vec<crate::ports::AudienceRead>>,
@@ -669,6 +695,57 @@ impl MediaServerSignalRepository for InMemorySignalRepo {
                 })
         });
         Ok((before - rows.len()) as u64)
+    }
+
+    async fn merge_watched_identities(
+        &self,
+        connection_id: &str,
+        external_user_id: &str,
+        scryer_user_id: &str,
+        seen: &[crate::media_server_signals::WatchedIdentity],
+        seen_at: chrono::DateTime<Utc>,
+    ) -> AppResult<u64> {
+        if self
+            .fail_watched_identities
+            .load(std::sync::atomic::Ordering::SeqCst)
+        {
+            return Err(AppError::Repository("synthetic store failure".into()));
+        }
+        let mut stored = self.watched.lock().await;
+        let rows = stored
+            .entry((connection_id.to_string(), external_user_id.to_string()))
+            .or_default();
+        let changed = crate::media_server_signals::changed_watched_identities(
+            rows,
+            seen,
+            scryer_user_id,
+            seen_at,
+        );
+        let written = changed.len() as u64;
+        rows.extend(
+            changed
+                .into_iter()
+                .map(|row| (row.identity.key.clone(), row)),
+        );
+        Ok(written)
+    }
+
+    async fn prune_watched_identities(
+        &self,
+        unseen_since: chrono::DateTime<Utc>,
+    ) -> AppResult<u64> {
+        *self.pruned_before.lock().await = Some(unseen_since);
+        Ok(0)
+    }
+
+    async fn watched_discovery_identities(
+        &self,
+        _: &str,
+        _: usize,
+        _: i64,
+        _: usize,
+    ) -> AppResult<crate::media_server_signals::WatchedDiscoveryIdentities> {
+        Ok(Default::default())
     }
 
     async fn replace_participant_signals(
@@ -751,6 +828,15 @@ impl MediaServerSignalRepository for InMemorySignalRepo {
             title_ids,
             MediaServerSignalKind::Episode,
         ))
+    }
+
+    async fn viewer_title_history(
+        &self,
+        _: &str,
+        _: chrono::DateTime<Utc>,
+        _: usize,
+    ) -> AppResult<Vec<crate::ports::ViewerTitleHistory>> {
+        Err(AppError::Repository("not used here".into()))
     }
 
     async fn favorite_signals_for_titles(
@@ -1000,7 +1086,7 @@ async fn seed_movie_title(app: &AppUseCase, title_id: &str, tmdb: &str) {
 
 // ── The sweep ───────────────────────────────────────────────────────────────
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_sweep_stores_a_mapped_movie_signal() {
     let fixture = sync_app(
         vec![jellyfin_connection(true)],
@@ -1051,7 +1137,7 @@ async fn a_sweep_stores_a_mapped_movie_signal() {
 /// A clean sweep of a connection drops what the playback watcher saw it
 /// playing before the sweep started, and only that connection's; a sweep
 /// that did not finish cleanly drops nothing.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_clean_sweep_clears_its_connections_live_reach() {
     use crate::lifecycle_rules::live_reach::LiveReachSighting;
     let sighting = |connection: &str| LiveReachSighting {
@@ -1096,9 +1182,9 @@ async fn a_clean_sweep_clears_its_connections_live_reach() {
         assert_eq!(other["title-series"][PARTICIPANT_SCRYER_ID].place, (1, 8));
     }
 }
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn an_unmapped_observation_is_retained_with_no_subject() {
-    // RFC identity-mapping rule 4: retained, never guessed onto a subject.
+    // Identity-mapping rule 4: retained, never guessed onto a subject.
     // With no external id at all, nothing proves the movie is not a Scryer
     // title the server failed to identify, so the read is incomplete.
     let mut unidentified = played_movie("jf-movie-unknown", "999999");
@@ -1130,7 +1216,7 @@ async fn an_unmapped_observation_is_retained_with_no_subject() {
     assert!(state.last_error.is_some());
     assert_eq!(
         state.last_error_code.as_deref(),
-        Some(reasons::UNMAPPED_PLAYED_MOVIES)
+        Some(reasons::WatchSyncReason::UnmappedPlayedMovies.code())
     );
     assert!(state.last_success_at.is_none());
     // A recent successful sweep must not make a later incomplete answer safe.
@@ -1145,7 +1231,7 @@ async fn an_unmapped_observation_is_retained_with_no_subject() {
     assert_matches!(
         context.freshness,
         crate::lifecycle_rules::facts::WatchSignalFreshness::Unavailable(
-            crate::lifecycle_rules::facts::unknown_reason::SIGNAL_SYNC_INCOMPLETE
+            crate::lifecycle_rules::facts::unknown_reason::UnknownReason::SignalSyncIncomplete
         )
     );
 }
@@ -1154,7 +1240,7 @@ async fn an_unmapped_observation_is_retained_with_no_subject() {
 /// back, so its stored success timestamp describes a picture from before the
 /// gap. Reporting that as fresh would hand a rule a watch picture up to the
 /// whole freshness window old, and those facts gate destructive actions.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_re_enabled_connection_reports_never_swept_until_it_sweeps_again() {
     let fixture = sync_app(
         vec![jellyfin_connection(true)],
@@ -1194,7 +1280,7 @@ async fn a_re_enabled_connection_reports_never_swept_until_it_sweeps_again() {
     assert_matches!(
         context.freshness,
         crate::lifecycle_rules::facts::WatchSignalFreshness::Unavailable(
-            crate::lifecycle_rules::facts::unknown_reason::SIGNAL_SYNC_NEVER_SUCCEEDED
+            crate::lifecycle_rules::facts::unknown_reason::UnknownReason::SignalSyncNeverSucceeded
         ),
         "a pre-disable success is not evidence that the re-enabled connection has swept: {:?}",
         context.freshness
@@ -1225,7 +1311,7 @@ fn late_link() -> UserExternalAccount {
     late
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_sweep_records_each_link_it_read_in_the_roster() {
     let fixture = sync_app(
         vec![jellyfin_connection(true)],
@@ -1250,7 +1336,7 @@ async fn a_sweep_records_each_link_it_read_in_the_roster() {
 /// written after the sweep listed its participants, was never read. Its
 /// timestamps say "swept"; only the roster knows better. Its plays are
 /// unknown, so no watch fact is an answer until a sweep reads it.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_link_the_sweep_did_not_read_is_unobserved_whatever_its_timestamp() {
     let fixture = sync_app(
         vec![jellyfin_connection(true)],
@@ -1273,7 +1359,7 @@ async fn a_link_the_sweep_did_not_read_is_unobserved_whatever_its_timestamp() {
     assert_eq!(
         context.freshness,
         crate::lifecycle_rules::facts::WatchSignalFreshness::Unavailable(
-            crate::lifecycle_rules::facts::unknown_reason::PARTICIPANTS_NOT_YET_SWEPT
+            crate::lifecycle_rules::facts::unknown_reason::UnknownReason::ParticipantsNotYetSwept
         )
     );
     assert!(context.linked_user_ids.contains(PARTICIPANT_SCRYER_ID));
@@ -1283,7 +1369,7 @@ async fn a_link_the_sweep_did_not_read_is_unobserved_whatever_its_timestamp() {
 
 /// A login refreshes `verified_at` but reads the same server account, so a
 /// link the sweep read stays observed until the next sweep.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_read_link_stays_observed_after_a_login_refreshes_it() {
     let fixture = sync_app(
         vec![jellyfin_connection(true)],
@@ -1313,7 +1399,7 @@ async fn a_read_link_stays_observed_after_a_login_refreshes_it() {
 
 /// The same link pointed at a different server account reads someone else's
 /// plays; the roster row describes the old account, so it no longer counts.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_link_repointed_at_another_server_account_is_unobserved() {
     let fixture = sync_app(
         vec![jellyfin_connection(true)],
@@ -1336,7 +1422,7 @@ async fn a_link_repointed_at_another_server_account_is_unobserved() {
     assert_eq!(
         context.freshness,
         crate::lifecycle_rules::facts::WatchSignalFreshness::Unavailable(
-            crate::lifecycle_rules::facts::unknown_reason::PARTICIPANTS_NOT_YET_SWEPT
+            crate::lifecycle_rules::facts::unknown_reason::UnknownReason::ParticipantsNotYetSwept
         )
     );
 }
@@ -1344,7 +1430,7 @@ async fn a_link_repointed_at_another_server_account_is_unobserved() {
 /// A clean sweep state with no roster at all is what an instance looks like
 /// right after the upgrade that added the roster: nobody has been read under
 /// it yet, so nobody is observed.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_clean_sweep_state_without_a_roster_observes_nobody() {
     let signals = Arc::new(InMemorySignalRepo::default());
     signals
@@ -1371,7 +1457,7 @@ async fn a_clean_sweep_state_without_a_roster_observes_nobody() {
     assert_eq!(
         context.freshness,
         crate::lifecycle_rules::facts::WatchSignalFreshness::Unavailable(
-            crate::lifecycle_rules::facts::unknown_reason::PARTICIPANTS_NOT_YET_SWEPT
+            crate::lifecycle_rules::facts::unknown_reason::UnknownReason::ParticipantsNotYetSwept
         )
     );
     assert!(context.unswept_user_ids.contains(PARTICIPANT_SCRYER_ID));
@@ -1379,7 +1465,7 @@ async fn a_clean_sweep_state_without_a_roster_observes_nobody() {
 
 /// A clean sweep over nobody, then links made afterwards: no one is read, and
 /// the reason says to wait for a sweep rather than to link an account.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn links_made_after_a_sweep_over_nobody_are_not_yet_swept() {
     let fixture = sync_app(
         vec![jellyfin_connection(true)],
@@ -1399,7 +1485,7 @@ async fn links_made_after_a_sweep_over_nobody_are_not_yet_swept() {
     assert_eq!(
         nobody.freshness,
         crate::lifecycle_rules::facts::WatchSignalFreshness::Unavailable(
-            crate::lifecycle_rules::facts::unknown_reason::NO_LINKED_PARTICIPANTS
+            crate::lifecycle_rules::facts::unknown_reason::UnknownReason::NoLinkedParticipants
         )
     );
 
@@ -1410,12 +1496,12 @@ async fn links_made_after_a_sweep_over_nobody_are_not_yet_swept() {
     assert_eq!(
         context.freshness,
         crate::lifecycle_rules::facts::WatchSignalFreshness::Unavailable(
-            crate::lifecycle_rules::facts::unknown_reason::PARTICIPANTS_NOT_YET_SWEPT
+            crate::lifecycle_rules::facts::unknown_reason::UnknownReason::ParticipantsNotYetSwept
         )
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn unreadable_prior_sync_state_preserves_the_last_success() {
     let fixture = sync_app(
         vec![jellyfin_connection(true)],
@@ -1445,7 +1531,7 @@ async fn unreadable_prior_sync_state_preserves_the_last_success() {
     assert_eq!(after.last_started_at, before.last_started_at);
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_participant_read_failure_leaves_their_stored_history_alone() {
     let fixture = sync_app(
         vec![jellyfin_connection(true)],
@@ -1511,7 +1597,7 @@ async fn a_participant_read_failure_leaves_their_stored_history_alone() {
     assert!(state.last_success_at.is_none());
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_disabled_connection_is_recorded_as_disabled_and_never_read() {
     let fixture = sync_app(
         vec![jellyfin_connection(false)],
@@ -1540,7 +1626,7 @@ async fn a_disabled_connection_is_recorded_as_disabled_and_never_read() {
     assert!(state.last_error.is_none());
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_connection_with_no_verified_participants_syncs_nothing_and_stays_clean() {
     let mut pending = verified_account();
     pending.status = ExternalAccountStatus::PendingClaim;
@@ -1571,7 +1657,7 @@ async fn a_connection_with_no_verified_participants_syncs_nothing_and_stays_clea
     assert!(state.last_success_at.is_some());
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_connection_without_a_credential_fails_that_connection_alone() {
     let mut connection = jellyfin_connection(true);
     connection.api_key = None;
@@ -1602,7 +1688,7 @@ async fn a_connection_without_a_credential_fails_that_connection_alone() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn an_assembly_with_no_connections_does_nothing_at_all() {
     let fixture = sync_app(Vec::new(), Vec::new(), StubSignalSource::default());
 
@@ -1624,7 +1710,7 @@ async fn an_assembly_with_no_connections_does_nothing_at_all() {
     );
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_successful_sync_retires_unlinked_or_unverified_watchers() {
     let fixture = sync_app(
         vec![jellyfin_connection(true)],
@@ -1678,7 +1764,7 @@ async fn a_successful_sync_retires_unlinked_or_unverified_watchers() {
 /// participant read was incomplete gets no clean-sweep time and keeps its
 /// reason; a connection that read cleanly gets one, and a favourite flag
 /// reported by the adapter is stored with the play.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn emby_and_plex_connections_are_swept_and_only_a_clean_one_records_a_clean_sweep() {
     let mut emby = named_jellyfin_connection("conn-emby", true);
     emby.provider = MediaServerProvider::Emby;
@@ -1735,7 +1821,7 @@ async fn emby_and_plex_connections_are_swept_and_only_a_clean_one_records_a_clea
     assert!(first_plex.last_error.is_none());
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn an_incomplete_emby_read_leaves_the_connection_without_a_clean_sweep() {
     let mut emby = named_jellyfin_connection("conn-emby", true);
     emby.provider = MediaServerProvider::Emby;
@@ -1769,7 +1855,7 @@ async fn an_incomplete_emby_read_leaves_the_connection_without_a_clean_sweep() {
     assert!(state.last_error.is_some());
     assert_eq!(
         state.last_error_code.as_deref(),
-        Some(reasons::ACCESS_DENIED)
+        Some(reasons::WatchSyncReason::AccessDenied.code())
     );
     assert_eq!(state.provider, MediaServerProvider::Emby);
 }
@@ -1778,7 +1864,7 @@ async fn an_incomplete_emby_read_leaves_the_connection_without_a_clean_sweep() {
 /// Scryer does not manage. It is kept, unmapped, and does not hold the sweep
 /// incomplete: a whole watched library full of home videos and films outside
 /// every Scryer library must not freeze the watch gate.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_played_movie_whose_ids_match_no_title_is_foreign_and_the_sweep_stays_clean() {
     let fixture = sync_app(
         vec![jellyfin_connection(true)],
@@ -1820,14 +1906,14 @@ async fn a_played_movie_whose_ids_match_no_title_is_foreign_and_the_sweep_stays_
 /// A connection that cannot be opened (no server selected, say) fails before
 /// any participant is read: nobody's stored history is touched, and the reason
 /// is stored as its code beside the sentence.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_connection_that_cannot_be_opened_records_its_code_and_reads_nobody() {
     let fixture = sync_app(
         vec![jellyfin_connection(true)],
         vec![verified_account()],
         StubSignalSource {
             open_failure: Some(SignalReadFailure::new(
-                reasons::PLEX_SERVER_NOT_SELECTED,
+                reasons::WatchSyncReason::PlexServerNotSelected,
                 "no Plex server selected",
             )),
             ..Default::default()
@@ -1845,14 +1931,14 @@ async fn a_connection_that_cannot_be_opened_records_its_code_and_reads_nobody() 
     let state = fixture.signals.state_for(CONNECTION_ID).await.unwrap();
     assert_eq!(
         state.last_error_code.as_deref(),
-        Some(reasons::PLEX_SERVER_NOT_SELECTED)
+        Some(reasons::WatchSyncReason::PlexServerNotSelected.code())
     );
     assert!(state.last_success_at.is_none());
 }
 
 /// Whatever a provider reads once per connection is read once per sweep, not
 /// once per participant.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_connection_is_opened_once_for_all_of_its_participants() {
     let mut second = verified_account();
     second.id = "link-2".to_string();
@@ -1875,7 +1961,7 @@ async fn a_connection_is_opened_once_for_all_of_its_participants() {
 
 /// The settings surface reads a clean sweep older than the freshness window as
 /// stale, the same way the watch gate does, and a fresh one as current.
-#[test]
+#[cfg_attr(unit_test_group = "2", test)]
 fn a_clean_sweep_outside_the_freshness_window_reads_as_stale() {
     let now = Utc::now();
     let state = |hours_ago: i64, enabled: bool| MediaServerSignalSyncState {
@@ -1903,7 +1989,7 @@ fn a_clean_sweep_outside_the_freshness_window_reads_as_stale() {
 
 /// The sweep state sits beside the connection listing as a diagnostic; a store
 /// that cannot read it leaves the listing without it instead of failing it.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn an_unreadable_sweep_state_is_listed_as_none_rather_than_failing() {
     let fixture = sync_app(
         vec![jellyfin_connection(true)],
@@ -1986,7 +2072,7 @@ async fn sweep_one_unmatched_movie(file_paths: Vec<String>) -> MediaServerSignal
 /// The server identified Scryer's own file as a film Scryer does not have. Its
 /// ids match nothing, but its file is in a Scryer library once the server's
 /// mount is mapped back, so it may be a watched Scryer title: incomplete.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn an_unmatched_movie_whose_file_is_in_a_library_root_keeps_the_sweep_incomplete() {
     let state = sweep_one_unmatched_movie(vec![
         "/mnt/server-library/Example Feature (2001)/feature.mkv".to_string(),
@@ -1994,14 +2080,14 @@ async fn an_unmatched_movie_whose_file_is_in_a_library_root_keeps_the_sweep_inco
     .await;
     assert_eq!(
         state.last_error_code.as_deref(),
-        Some(reasons::UNMAPPED_PLAYED_MOVIES)
+        Some(reasons::WatchSyncReason::UnmappedPlayedMovies.code())
     );
     assert!(state.last_success_at.is_none());
 }
 
 /// Ids that match nothing and a file outside every library root: something
 /// Scryer does not manage, so the sweep stays clean.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn an_unmatched_movie_whose_file_is_outside_every_root_is_foreign() {
     let state =
         sweep_one_unmatched_movie(vec!["/mnt/home-videos/example-clip.mkv".to_string()]).await;
@@ -2010,14 +2096,14 @@ async fn an_unmatched_movie_whose_file_is_outside_every_root_is_foreign() {
 }
 
 /// With no file path reported, the ids alone decide, as before.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn an_unmatched_movie_with_no_file_path_falls_back_to_its_ids() {
     let state = sweep_one_unmatched_movie(Vec::new()).await;
     assert!(state.last_error_code.is_none());
     assert!(state.last_success_at.is_some());
 }
 
-#[test]
+#[cfg_attr(unit_test_group = "2", test)]
 fn library_paths_map_server_paths_back_before_comparing() {
     let mappings = vec![scryer_domain::MediaServerPathMapping {
         source_path: "/srv/scryer/movies".to_string(),
@@ -2042,7 +2128,7 @@ fn audience_play(account: &str, item: ProviderPlayedItem) -> crate::ports::Provi
     }
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_sweep_stores_every_accounts_mapped_plays_and_marks_the_audience_read() {
     let fixture = sync_app(
         vec![jellyfin_connection(true)],
@@ -2059,11 +2145,12 @@ async fn a_sweep_stores_every_accounts_mapped_plays_and_marks_the_audience_read(
     );
     seed_movie_title(&fixture.app, "title-movie", "603").await;
 
-    fixture
+    let report = fixture
         .app
         .run_media_server_signal_sync_job()
         .await
         .expect("sweep");
+    assert_eq!(report.audience_reads_failed, 0);
 
     let audience = fixture.signals.audience.lock().await.clone();
     assert_eq!(audience.len(), 1, "only the mapped play is stored");
@@ -2077,14 +2164,14 @@ async fn a_sweep_stores_every_accounts_mapped_plays_and_marks_the_audience_read(
     assert!(state.last_error.is_none());
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_failed_audience_read_keeps_the_rows_but_clears_the_read_marker() {
     let fixture = sync_app(
         vec![jellyfin_connection(true)],
         vec![verified_account()],
         StubSignalSource {
             audience: Some(Err(SignalReadFailure::new(
-                reasons::ACCESS_DENIED,
+                reasons::WatchSyncReason::AccessDenied,
                 "status 401",
             ))),
             ..Default::default()
@@ -2106,7 +2193,7 @@ async fn a_failed_audience_read_keeps_the_rows_but_clears_the_read_marker() {
         .await
         .unwrap();
 
-    fixture
+    let report = fixture
         .app
         .run_media_server_signal_sync_job()
         .await
@@ -2114,13 +2201,17 @@ async fn a_failed_audience_read_keeps_the_rows_but_clears_the_read_marker() {
 
     assert_eq!(fixture.signals.audience.lock().await.clone(), vec![earlier]);
     assert!(fixture.signals.audience_reads.lock().await.is_empty());
+    // The report says so, though the connection itself swept cleanly.
+    assert_eq!(report.audience_reads_failed, 1);
+    assert_eq!(report.connections_synced, 1);
+    assert_eq!(report.connections_failed, 0);
     // Only the anonymous facts depend on it: the connection swept cleanly.
     let state = fixture.signals.state_for(CONNECTION_ID).await.unwrap();
     assert!(state.last_error.is_none());
     assert!(state.last_success_at.is_some());
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn an_audience_play_of_an_unidentified_movie_leaves_the_audience_unread() {
     let mut unidentified = played_movie("jf-movie-unknown", "999999");
     unidentified.external_ids.clear();
@@ -2143,7 +2234,7 @@ async fn an_audience_play_of_an_unidentified_movie_leaves_the_audience_unread() 
     assert!(fixture.signals.audience.lock().await.is_empty());
 }
 
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn the_audience_gate_opens_only_when_every_enabled_connection_was_read() {
     let fixture = sync_app(
         vec![jellyfin_connection(true)],
@@ -2181,14 +2272,14 @@ async fn the_audience_gate_opens_only_when_every_enabled_connection_was_read() {
     assert_eq!(
         context.audience,
         crate::lifecycle_rules::facts::WatchSignalFreshness::Unavailable(
-            crate::lifecycle_rules::facts::unknown_reason::AUDIENCE_NOT_READ
+            crate::lifecycle_rules::facts::unknown_reason::UnknownReason::AudienceNotRead
         )
     );
 }
 
 /// The audience is every account on the server, so it is read even when no
 /// Scryer user is linked: the anonymous facts stand without one.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_sweep_with_nobody_linked_still_reads_the_audience() {
     let fixture = sync_app(
         vec![jellyfin_connection(true)],
@@ -2222,7 +2313,7 @@ async fn a_sweep_with_nobody_linked_still_reads_the_audience() {
     assert_eq!(
         context.freshness,
         crate::lifecycle_rules::facts::WatchSignalFreshness::Unavailable(
-            crate::lifecycle_rules::facts::unknown_reason::NO_LINKED_PARTICIPANTS
+            crate::lifecycle_rules::facts::unknown_reason::UnknownReason::NoLinkedParticipants
         )
     );
 }
@@ -2230,14 +2321,14 @@ async fn a_sweep_with_nobody_linked_still_reads_the_audience() {
 /// A failed audience read whose marker cannot be removed would leave the
 /// last good read standing for it, so the sweep records the connection as
 /// failed and every watch fact holds.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn an_audience_marker_that_cannot_be_cleared_fails_the_sweep() {
     let fixture = sync_app(
         vec![jellyfin_connection(true)],
         vec![verified_account()],
         StubSignalSource {
             audience: Some(Err(SignalReadFailure::new(
-                reasons::REQUEST_FAILED,
+                reasons::WatchSyncReason::RequestFailed,
                 "connection reset",
             ))),
             ..Default::default()
@@ -2254,16 +2345,18 @@ async fn an_audience_marker_that_cannot_be_cleared_fails_the_sweep() {
         .fail_audience_clear
         .store(true, std::sync::atomic::Ordering::SeqCst);
 
-    fixture
+    let report = fixture
         .app
         .run_media_server_signal_sync_job()
         .await
         .expect("sweep");
+    assert_eq!(report.audience_reads_failed, 1);
+    assert_eq!(report.connections_failed, 1);
 
     let state = fixture.signals.state_for(CONNECTION_ID).await.unwrap();
     assert_eq!(
         state.last_error_code.as_deref(),
-        Some(reasons::STORE_FAILED)
+        Some(reasons::WatchSyncReason::StoreFailed.code())
     );
     let context = fixture.app.lifecycle_watch_context().await.unwrap();
     assert_ne!(
@@ -2323,7 +2416,7 @@ async fn favourite_reads(
 /// episode whose series resolves but whose episode does not counts at series
 /// level; a favourite whose ids no Scryer title claims is outside Scryer and
 /// is dropped. The participant's plays are unchanged by any of it.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_sweep_stores_every_accounts_favourites_beside_unchanged_plays() {
     let mut series = favorite_item("jf-series-fav", MediaServerSignalKind::Series);
     series.external_ids = BTreeMap::from([("tvdb".to_string(), "81189".to_string())]);
@@ -2413,7 +2506,7 @@ async fn a_sweep_stores_every_accounts_favourites_beside_unchanged_plays() {
 /// An episode favourite with no series to place it under could be Scryer's,
 /// so it is stored unplaced and holds that account unknown, and only that
 /// account.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn an_unplaceable_favourite_holds_its_account_unknown_and_nothing_else() {
     let mut orphan = favorite_item("jf-orphan-episode", MediaServerSignalKind::Episode);
     orphan.season_number = Some(1);
@@ -2447,7 +2540,7 @@ async fn an_unplaceable_favourite_holds_its_account_unknown_and_nothing_else() {
     assert_eq!(stranger.read_at, None);
     assert_eq!(
         stranger.failure_reason.as_deref(),
-        Some(reasons::UNPLACED_FAVORITES)
+        Some(reasons::WatchSyncReason::UnplacedFavorites.code())
     );
     assert!(reads[PARTICIPANT_EXTERNAL_ID].read_at.is_some());
     let orphan = fixture
@@ -2471,7 +2564,7 @@ async fn an_unplaceable_favourite_holds_its_account_unknown_and_nothing_else() {
 /// A favourites read that fails, for one account or for the whole account
 /// list, never holds back anyone's plays or the sweep: the stored favourites
 /// stay, and the failed accounts are unknown until a read succeeds.
-#[tokio::test]
+#[cfg_attr(unit_test_group = "2", tokio::test)]
 async fn a_failed_favourites_read_never_holds_back_plays() {
     let mut series = favorite_item("jf-series-fav", MediaServerSignalKind::Series);
     series.external_ids = BTreeMap::from([("tvdb".to_string(), "81189".to_string())]);
@@ -2535,4 +2628,69 @@ async fn a_failed_favourites_read_never_holds_back_plays() {
         assert!(state.last_error.is_none(), "the sweep stays clean");
         failing.store(false, Ordering::SeqCst);
     }
+}
+
+/// A finished film Scryer does not hold is still kept as watched, by its ids,
+/// and stays so after it leaves the server.
+#[cfg_attr(unit_test_group = "2", tokio::test)]
+async fn a_sweep_records_what_was_finished_even_when_no_title_matches() {
+    let fixture = sync_app(
+        vec![jellyfin_connection(true)],
+        vec![verified_account()],
+        StubSignalSource {
+            items: HashMap::from([(
+                PARTICIPANT_EXTERNAL_ID.to_string(),
+                vec![played_movie("jf-movie-unmatched", "999999")],
+            )]),
+            ..Default::default()
+        },
+    );
+    fixture
+        .app
+        .run_media_server_signal_sync_job()
+        .await
+        .expect("sweep");
+
+    let watched = fixture.signals.watched.lock().await;
+    let rows = watched
+        .get(&(
+            CONNECTION_ID.to_string(),
+            PARTICIPANT_EXTERNAL_ID.to_string(),
+        ))
+        .expect("the participant has rows");
+    assert_eq!(
+        rows.values()
+            .map(|row| (row.identity.key.discovery_key(), row.scryer_user_id.clone()))
+            .collect::<Vec<_>>(),
+        [("tmdb:movie:999999".to_string(), verified_account().user_id)]
+    );
+    assert!(fixture.signals.pruned_before.lock().await.is_some());
+}
+
+#[cfg_attr(unit_test_group = "2", tokio::test)]
+async fn watched_identities_that_cannot_be_stored_leave_the_sweep_clean() {
+    let fixture = sync_app(
+        vec![jellyfin_connection(true)],
+        vec![verified_account()],
+        StubSignalSource {
+            items: HashMap::from([(
+                PARTICIPANT_EXTERNAL_ID.to_string(),
+                vec![played_movie("jf-movie-unmatched", "999999")],
+            )]),
+            ..Default::default()
+        },
+    );
+    fixture
+        .signals
+        .fail_watched_identities
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let report = fixture
+        .app
+        .run_media_server_signal_sync_job()
+        .await
+        .expect("sweep");
+    assert_eq!(report.participants_synced, 1);
+    let state = fixture.signals.state_for(CONNECTION_ID).await.unwrap();
+    assert!(state.last_error_code.is_none());
+    assert!(state.last_success_at.is_some());
 }

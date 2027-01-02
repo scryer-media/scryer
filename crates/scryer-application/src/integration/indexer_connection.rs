@@ -48,7 +48,10 @@ impl AppUseCase {
                     .save_caps_if_unchanged(&config, &snapshot)
                     .await?
                 {
-                    return Err(AppError::validation_refused(crate::error_reasons::integration::INDEXER_SETTINGS_CHANGED_DURING_VALIDATION, "Indexer settings changed during validation; reload and test again"));
+                    return Err(AppError::validation_refused(
+                        crate::IntegrationReason::IndexerSettingsChangedDuringValidation,
+                        "Indexer settings changed during validation; reload and test again",
+                    ));
                 }
                 let mut refreshed = config.clone();
                 refreshed.caps_snapshot_json = Some(snapshot);
@@ -119,7 +122,7 @@ impl AppUseCase {
             let client = provider
                 .management_client_for_provider_with_accounting(&temp_config, accounting.as_ref())
                 .ok_or_else(|| {
-                    AppError::validation_refused(crate::error_reasons::integration::NO_INDEXER_MANAGEMENT_CLIENT_AVAILABLE_PROVIDER_TYPE, format!(
+                    AppError::validation_refused(crate::IntegrationReason::NoIndexerManagementClientAvailableProviderType, format!(
                         "no indexer management client available for provider type '{provider_type}'"
                     ))
                 })?;
@@ -141,7 +144,7 @@ impl AppUseCase {
             )
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::integration::NO_INDEXER_PROVIDER_AVAILABLE_PROVIDER_TYPE,
+                    crate::IntegrationReason::NoIndexerProviderAvailableProviderType,
                     format!("no indexer provider available for provider type '{provider_type}'"),
                 )
             })?;
@@ -210,7 +213,10 @@ impl AppUseCase {
             .await
             .map_err(map_error)?;
         if caps_refresh_available && temp_config.is_direct_nab() && caps_snapshot.is_none() {
-            return Err(AppError::validation_refused(crate::error_reasons::integration::INDEXER_CONNECTION_TEST_DID_NOT_RETURN_VALID_NEWZNAB_CAPS_DOCUMENT, "indexer connection test did not return a valid Newznab caps document".to_string()));
+            return Err(AppError::validation_refused(
+                crate::IntegrationReason::IndexerConnectionTestDidNotReturnValidNewznabCapsDocument,
+                "indexer connection test did not return a valid Newznab caps document".to_string(),
+            ));
         }
 
         Ok(ConnectionValidation {
@@ -358,10 +364,10 @@ impl AppUseCase {
         // Build a temporary IndexerConfig to get a client from the provider.
         // Reject obviously invalid API keys (e.g. masked placeholders from
         // Sonarr/Radarr import that were stored before the masking fix).
-        let parsed_config: serde_json::Value = serde_json::from_str(&normalized_config_json)
-            .map_err(|error| {
+        let parsed_config: serde_json::Value =
+            scryer_codec::json::from_str(&normalized_config_json).map_err(|error| {
                 AppError::validation_refused(
-                    crate::error_reasons::integration::INDEXER_CONFIG_INVALID,
+                    crate::IntegrationReason::IndexerConfigInvalid,
                     error.to_string(),
                 )
             })?;
@@ -376,7 +382,10 @@ impl AppUseCase {
                 && trimmed.chars().all(|c| c == '*')
                 && !trimmed.is_empty()
             {
-                return Err(AppError::validation_refused(crate::error_reasons::integration::API_KEY_APPEARS_MASKED_PLACEHOLDER_ENTER_REAL_KEY, "API key appears to be a masked placeholder — enter the real key"));
+                return Err(AppError::validation_refused(
+                    crate::IntegrationReason::ApiKeyAppearsMaskedPlaceholderEnterRealKey,
+                    "API key appears to be a masked placeholder — enter the real key",
+                ));
             }
         }
         let secrets = ConnectionTestSecrets::from_config(&fields, &parsed_config);
@@ -397,13 +406,13 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::integration::PROXY_CONFIGURATION_NOT_FOUND,
+                        crate::IntegrationReason::ProxyConfigurationNotFound,
                         "Proxy configuration was not found.".to_string(),
                     )
                 })?;
             if !proxy_config.is_enabled {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::integration::PROXY_DISABLED_INDEXER,
+                    crate::IntegrationReason::ProxyDisabledIndexer,
                     "Proxy is disabled for this indexer.".to_string(),
                 ));
             }
@@ -416,7 +425,7 @@ impl AppUseCase {
                         .as_ref()
                         .is_some_and(IndexerConfig::is_prowlarr_nab_proxy))
             {
-                return Err(AppError::validation_refused(crate::error_reasons::integration::PROWLARR_INDEXERS_CANNOT_USE_CHALLENGE_SOLVERS, "Prowlarr indexers cannot use challenge solvers; Prowlarr owns challenge handling."
+                return Err(AppError::validation_refused(crate::IntegrationReason::ProwlarrIndexersCannotUseChallengeSolvers, "Prowlarr indexers cannot use challenge solvers; Prowlarr owns challenge handling."
                         .to_string()));
             }
             Some(proxy_config)
@@ -450,6 +459,8 @@ impl AppUseCase {
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             is_enabled: true,
             enable_interactive_search: true,
             enable_auto_search: true,
@@ -521,15 +532,16 @@ impl AppUseCase {
             .ok_or_else(|| AppError::Repository("indexer provider not available".into()))?;
         let management_capabilities = provider.management_capabilities_for_provider(provider_type);
         if !management_capabilities.supports_managed_children_sync {
-            return Err(AppError::validation_refused(crate::error_reasons::integration::PROVIDER_TYPE_DOES_NOT_SUPPORT_MANAGED_CHILD_SYNC, format!(
-                "provider type '{provider_type}' does not support managed child sync"
-            )));
+            return Err(AppError::validation_refused(
+                crate::IntegrationReason::ProviderTypeDoesNotSupportManagedChildSync,
+                format!("provider type '{provider_type}' does not support managed child sync"),
+            ));
         }
 
-        let parsed_config: serde_json::Value = serde_json::from_str(&normalized_config_json)
-            .map_err(|error| {
+        let parsed_config: serde_json::Value =
+            scryer_codec::json::from_str(&normalized_config_json).map_err(|error| {
                 AppError::validation_refused(
-                    crate::error_reasons::integration::INDEXER_CONFIG_INVALID,
+                    crate::IntegrationReason::IndexerConfigInvalid,
                     error.to_string(),
                 )
             })?;
@@ -544,7 +556,10 @@ impl AppUseCase {
                 && trimmed.chars().all(|c| c == '*')
                 && !trimmed.is_empty()
             {
-                return Err(AppError::validation_refused(crate::error_reasons::integration::API_KEY_APPEARS_MASKED_PLACEHOLDER_ENTER_REAL_KEY, "API key appears to be a masked placeholder — enter the real key"));
+                return Err(AppError::validation_refused(
+                    crate::IntegrationReason::ApiKeyAppearsMaskedPlaceholderEnterRealKey,
+                    "API key appears to be a masked placeholder — enter the real key",
+                ));
             }
         }
 
@@ -560,6 +575,8 @@ impl AppUseCase {
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             is_enabled: true,
             enable_interactive_search: false,
             enable_auto_search: false,
@@ -583,9 +600,12 @@ impl AppUseCase {
         let client = provider
             .management_client_for_provider(&temp_config)
             .ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::integration::NO_INDEXER_MANAGEMENT_CLIENT_AVAILABLE_PROVIDER_TYPE, format!(
-                    "no indexer management client available for provider type '{provider_type}'"
-                ))
+                AppError::validation_refused(
+                    crate::IntegrationReason::NoIndexerManagementClientAvailableProviderType,
+                    format!(
+                        "no indexer management client available for provider type '{provider_type}'"
+                    ),
+                )
             })?;
         let validation = if management_capabilities.supports_validate_config {
             client.validate_connection().await?
@@ -728,11 +748,11 @@ fn map_indexer_connection_test_error(error: AppError, secrets: &ConnectionTestSe
             let message = secrets.redact(&message);
             match known_newznab_error_message(&message) {
                 Some(user_message) => AppError::validation_refused(
-                    crate::error_reasons::integration::INDEXER_REQUEST_REJECTED,
+                    crate::IntegrationReason::IndexerRequestRejected,
                     user_message,
                 ),
                 None => AppError::validation_refused(
-                    crate::error_reasons::integration::INDEXER_CONNECTION_TEST_FAILED,
+                    crate::IntegrationReason::IndexerConnectionTestFailed,
                     format!("indexer connection test failed: {message}"),
                 ),
             }
@@ -869,25 +889,25 @@ fn mentions_api_key(message: &str) -> bool {
 fn validate_test_flight_url(raw: &str) -> AppResult<url::Url> {
     let url = url::Url::parse(raw).map_err(|error| {
         AppError::validation_refused(
-            crate::error_reasons::integration::BASE_URL_INVALID,
+            crate::IntegrationReason::BaseUrlInvalid,
             format!("invalid base URL: {error}"),
         )
     })?;
     if !matches!(url.scheme(), "http" | "https") {
         return Err(AppError::validation_refused(
-            crate::error_reasons::integration::BASE_URL_INVALID,
+            crate::IntegrationReason::BaseUrlInvalid,
             "base URL must use http or https",
         ));
     }
     if url.host_str().is_none() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::integration::BASE_URL_HOST_REQUIRED,
+            crate::IntegrationReason::BaseUrlHostRequired,
             "base URL must include a host",
         ));
     }
     if !url.username().is_empty() || url.password().is_some() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::integration::BASE_URL_CREDENTIALS_FORBIDDEN,
+            crate::IntegrationReason::BaseUrlCredentialsForbidden,
             "base URL must not include embedded credentials",
         ));
     }
@@ -948,10 +968,9 @@ fn config_connection_url_value(
     config_json: Option<&str>,
 ) -> Option<IndexerConnectionUrlValue> {
     let raw = config_json?;
-    let object = serde_json::from_str::<serde_json::Value>(raw)
-        .ok()?
-        .as_object()
-        .cloned()?;
+    // Plugin settings are keyed by the plugin's own field names.
+    let config = scryer_codec::json::from_str::<serde_json::Value>(raw).ok()?;
+    let object = config.as_object()?;
     let field = fields
         .iter()
         .find(|field| field.role == Some(scryer_domain::ConfigFieldRole::ConnectionUrl))?;
@@ -1043,7 +1062,7 @@ async fn observed_preflight_test_flight_url(
             tally.note_result(crate::IndexerRequestResult::NoResponse);
             tally.take_dispatch_error().unwrap_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::integration::INDEXER_CONNECTION_UNREACHABLE,
+                    crate::IntegrationReason::IndexerConnectionUnreachable,
                     format_preflight_transport_error(url, &origin, &error.to_string()),
                 )
             })
@@ -1051,7 +1070,7 @@ async fn observed_preflight_test_flight_url(
     tally.note_response(&crate::CapturedIndexerHttpResponse {
         status: response.status().as_u16(),
         headers: Vec::new(),
-        body: Vec::new(),
+        body: bytes::Bytes::new(),
     });
 
     Ok(())
@@ -1123,7 +1142,7 @@ fn connection_test_id_value(id_type: &str) -> String {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unit_test_group = "8"))]
 mod tests {
     use super::*;
     #[tokio::test]
@@ -1479,7 +1498,12 @@ mod tests {
         dynamic_fields: Option<crate::PluginDynamicConfigFields>,
         dynamic_calls: Arc<std::sync::Mutex<Vec<std::collections::BTreeMap<String, String>>>>,
         /// `Err` names the refusal reason the challenge fails with.
-        login_challenge: Option<Result<crate::IndexerLoginChallenge, &'static str>>,
+        login_challenge: Option<
+            Result<
+                crate::IndexerLoginChallenge,
+                crate::login_challenge_refusal::LoginChallengeRefusal,
+            >,
+        >,
     }
 
     impl RecordingIndexerClient {
@@ -1502,7 +1526,10 @@ mod tests {
 
         fn with_login_challenge(
             mut self,
-            challenge: Result<crate::IndexerLoginChallenge, &'static str>,
+            challenge: Result<
+                crate::IndexerLoginChallenge,
+                crate::login_challenge_refusal::LoginChallengeRefusal,
+            >,
         ) -> Self {
             self.login_challenge = Some(challenge);
             self
@@ -1546,7 +1573,7 @@ mod tests {
                 None => Ok(None),
                 Some(Ok(challenge)) => Ok(Some(challenge.clone())),
                 Some(Err(reason)) => Err(AppError::validation_refused(
-                    reason,
+                    *reason,
                     "synthetic challenge refusal",
                 )),
             }
@@ -2676,6 +2703,8 @@ mod tests {
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             is_enabled: true,
             enable_interactive_search: false,
             enable_auto_search: false,
@@ -2764,6 +2793,8 @@ mod tests {
                     max_queries_per_minute: None,
                     max_requests_per_month: None,
                     max_grabs_per_month: None,
+                    max_requests_per_day: None,
+                    max_grabs_per_day: None,
                     is_enabled: true,
                     enable_interactive_search: true,
                     enable_auto_search: true,
@@ -2810,6 +2841,8 @@ mod tests {
                 max_queries_per_minute: None,
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 is_enabled: true,
                 enable_interactive_search: true,
                 enable_auto_search: true,
@@ -2859,6 +2892,8 @@ mod tests {
                     max_queries_per_minute: None,
                     max_requests_per_month: None,
                     max_grabs_per_month: None,
+                    max_requests_per_day: None,
+                    max_grabs_per_day: None,
                     is_enabled: true,
                     enable_interactive_search: true,
                     enable_auto_search: true,
@@ -2894,6 +2929,8 @@ mod tests {
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             disabled_until: None,
             is_enabled: true,
             enable_interactive_search: true,
@@ -2947,6 +2984,8 @@ mod tests {
                     max_queries_per_minute: None,
                     max_requests_per_month: None,
                     max_grabs_per_month: None,
+                    max_requests_per_day: None,
+                    max_grabs_per_day: None,
                     is_enabled: None,
                     enable_interactive_search: None,
                     enable_auto_search: None,
@@ -2995,6 +3034,8 @@ mod tests {
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             disabled_until: None,
             is_enabled: true,
             enable_interactive_search: true,
@@ -3049,6 +3090,8 @@ mod tests {
                     max_queries_per_minute: None,
                     max_requests_per_month: None,
                     max_grabs_per_month: None,
+                    max_requests_per_day: None,
+                    max_grabs_per_day: None,
                     is_enabled: None,
                     enable_interactive_search: None,
                     enable_auto_search: None,
@@ -3085,6 +3128,8 @@ mod tests {
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             disabled_until: None,
             is_enabled: true,
             enable_interactive_search: true,
@@ -3138,6 +3183,8 @@ mod tests {
                 max_queries_per_minute: None,
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 is_enabled: None,
                 enable_interactive_search: None,
                 enable_auto_search: None,
@@ -3175,6 +3222,8 @@ mod tests {
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             disabled_until: None,
             is_enabled: true,
             enable_interactive_search: true,
@@ -3249,6 +3298,8 @@ mod tests {
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             disabled_until: None,
             is_enabled: true,
             enable_interactive_search: true,
@@ -3261,7 +3312,7 @@ mod tests {
             managed_metadata_json: None,
             caps_snapshot_json: None,
             last_health_status: None,
-            last_error_code: Some(crate::error_reasons::indexer_caps::REFRESH_FAILED.into()),
+            last_error_code: Some(crate::IndexerCapsReason::RefreshFailed.code().into()),
             last_error_message: Some("Synthetic capability failure".into()),
             last_error_at: Some(now),
             config_json: None,
@@ -3337,6 +3388,8 @@ mod tests {
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             disabled_until: None,
             is_enabled: true,
             enable_interactive_search: true,
@@ -3461,6 +3514,8 @@ mod tests {
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             disabled_until: None,
             is_enabled: true,
             enable_interactive_search: true,
@@ -3634,6 +3689,8 @@ mod tests {
                     max_queries_per_minute: None,
                     max_requests_per_month: None,
                     max_grabs_per_month: None,
+                    max_requests_per_day: None,
+                    max_grabs_per_day: None,
                     is_enabled: true,
                     enable_interactive_search: true,
                     enable_auto_search: true,
@@ -3701,6 +3758,8 @@ mod tests {
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             disabled_until: None,
             is_enabled: true,
             enable_interactive_search: true,
@@ -3744,7 +3803,7 @@ mod tests {
         let errors = indexer_repo.recorded_errors.lock().await;
         assert_eq!(errors.len(), 2, "{errors:?}");
         assert!(indexer_repo.recorded_error_codes.lock().await.iter().all(
-            |code| code.as_deref() == Some(crate::error_reasons::indexer_caps::REFRESH_FAILED)
+            |code| code.as_deref() == Some(crate::IndexerCapsReason::RefreshFailed.code())
         ));
     }
 
@@ -3762,6 +3821,8 @@ mod tests {
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             disabled_until: None,
             is_enabled: true,
             enable_interactive_search: true,
@@ -3863,6 +3924,8 @@ mod tests {
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             disabled_until: None,
             is_enabled: true,
             enable_interactive_search: true,
@@ -3941,7 +4004,7 @@ mod tests {
         assert_eq!(seen.len(), 1);
         assert_eq!(seen[0].id, crate::CONNECTION_TEST_INDEXER_ID);
         let config: serde_json::Value =
-            serde_json::from_str(seen[0].config_json.as_deref().unwrap()).unwrap();
+            scryer_codec::json::from_str(seen[0].config_json.as_deref().unwrap()).unwrap();
         assert_eq!(config["password"], "stored-secret");
         assert_eq!(config["base_url"], "https://tracker.example");
         assert!(client.calls.lock().unwrap().is_empty(), "no search runs");
@@ -3989,15 +4052,14 @@ mod tests {
         );
         assert!(provider.seen_configs.lock().unwrap().is_empty());
 
-        let refusing =
-            Arc::new(RecordingPluginProvider::new(
-                "synthetic-engine",
-                [fields, vec![challenge_answer_field()]].concat(),
-                searchable_capabilities(),
-                Arc::new(RecordingIndexerClient::new(false).with_login_challenge(Err(
-                    crate::login_challenge_refusal::IMAGE_TYPE_UNSUPPORTED,
-                ))),
-            ));
+        let refusing = Arc::new(RecordingPluginProvider::new(
+            "synthetic-engine",
+            [fields, vec![challenge_answer_field()]].concat(),
+            searchable_capabilities(),
+            Arc::new(RecordingIndexerClient::new(false).with_login_challenge(Err(
+                crate::login_challenge_refusal::LoginChallengeRefusal::ImageTypeUnsupported,
+            ))),
+        ));
         let app = test_app(
             Arc::new(RecordingIndexerConfigRepo::new()),
             Some(refusing),
@@ -4009,7 +4071,9 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             error.validation_reason(),
-            Some(crate::login_challenge_refusal::IMAGE_TYPE_UNSUPPORTED)
+            Some(
+                crate::login_challenge_refusal::LoginChallengeRefusal::ImageTypeUnsupported.code()
+            )
         );
     }
 
@@ -4155,6 +4219,8 @@ mod tests {
                     max_queries_per_minute: None,
                     max_requests_per_month: None,
                     max_grabs_per_month: None,
+                    max_requests_per_day: None,
+                    max_grabs_per_day: None,
                     is_enabled: true,
                     enable_interactive_search: true,
                     enable_auto_search: true,
@@ -4220,6 +4286,8 @@ mod tests {
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             disabled_until: None,
             is_enabled: true,
             enable_interactive_search: true,
@@ -4298,6 +4366,8 @@ mod tests {
                     max_queries_per_minute: None,
                     max_requests_per_month: None,
                     max_grabs_per_month: None,
+                    max_requests_per_day: None,
+                    max_grabs_per_day: None,
                     is_enabled: true,
                     enable_interactive_search: true,
                     enable_auto_search: true,
@@ -4341,6 +4411,8 @@ mod tests {
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             disabled_until: None,
             is_enabled: false,
             enable_interactive_search: false,
@@ -4382,6 +4454,8 @@ mod tests {
                     max_queries_per_minute: None,
                     max_requests_per_month: None,
                     max_grabs_per_month: None,
+                    max_requests_per_day: None,
+                    max_grabs_per_day: None,
                     is_enabled: Some(true),
                     enable_interactive_search: None,
                     enable_auto_search: None,
@@ -4830,7 +4904,8 @@ mod tests {
             "unsupported",
             Some("Prowlarr 1.37.0.5076 is not supported; upgrade to 2.0.0 or newer"),
         );
-        provider.validate_result.reason = Some("ACQUISITION_PROWLARR_VERSION_UNSUPPORTED");
+        provider.validate_result.reason =
+            Some(crate::IntegrationReason::IndexerProviderUnavailable.into());
         let app = test_app(
             Arc::new(RecordingIndexerConfigRepo::new()),
             Some(Arc::new(provider)),
@@ -4850,7 +4925,7 @@ mod tests {
 
         assert_eq!(
             error.validation_reason(),
-            Some("ACQUISITION_PROWLARR_VERSION_UNSUPPORTED")
+            Some("INTEGRATION_INDEXER_PROVIDER_UNAVAILABLE")
         );
         assert_eq!(
             error.to_string(),
@@ -4962,6 +5037,8 @@ mod tests {
                     max_queries_per_minute: None,
                     max_requests_per_month: None,
                     max_grabs_per_month: None,
+                    max_requests_per_day: None,
+                    max_grabs_per_day: None,
                     is_enabled: true,
                     enable_interactive_search: true,
                     enable_auto_search: true,
@@ -5011,6 +5088,8 @@ mod tests {
                     max_queries_per_minute: None,
                     max_requests_per_month: None,
                     max_grabs_per_month: None,
+                    max_requests_per_day: None,
+                    max_grabs_per_day: None,
                     is_enabled: true,
                     enable_interactive_search: true,
                     enable_auto_search: true,
@@ -5051,6 +5130,8 @@ mod tests {
                     max_queries_per_minute: None,
                     max_requests_per_month: None,
                     max_grabs_per_month: None,
+                    max_requests_per_day: None,
+                    max_grabs_per_day: None,
                     is_enabled: true,
                     enable_interactive_search: true,
                     enable_auto_search: true,
@@ -5100,6 +5181,8 @@ mod tests {
                 max_queries_per_minute: None,
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 disabled_until: None,
                 is_enabled: true,
                 enable_interactive_search: false,
@@ -5133,6 +5216,8 @@ mod tests {
                 max_queries_per_minute: None,
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 disabled_until: None,
                 is_enabled: true,
                 enable_interactive_search: true,
@@ -5198,6 +5283,8 @@ mod tests {
                 max_queries_per_minute: None,
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 disabled_until: None,
                 is_enabled: true,
                 enable_interactive_search: false,
@@ -5233,6 +5320,8 @@ mod tests {
                 max_queries_per_minute: None,
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 disabled_until: None,
                 is_enabled: false,
                 enable_interactive_search: false,
@@ -5395,6 +5484,8 @@ mod tests {
                 max_queries_per_minute: None,
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 disabled_until: None,
                 is_enabled: true,
                 enable_interactive_search: false,
@@ -5461,6 +5552,8 @@ mod tests {
                 max_queries_per_minute: None,
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 disabled_until: None,
                 is_enabled: true,
                 enable_interactive_search: false,
@@ -5496,6 +5589,8 @@ mod tests {
                 max_queries_per_minute: None,
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 disabled_until: None,
                 is_enabled: false,
                 enable_interactive_search: false,
@@ -5530,13 +5625,14 @@ mod tests {
             Arc::new(RecordingSettingsRepository::default()),
         );
 
-        let (synced_count, failures) = app
+        let report = app
             .sync_enabled_prowlarr_indexers(&test_admin())
             .await
             .unwrap();
 
-        assert_eq!(synced_count, 1);
-        assert!(failures.is_empty());
+        assert_eq!(report.synced, 1);
+        assert_eq!(report.changed, 0, "an empty plan changes nothing");
+        assert!(report.failures.is_empty());
         assert_eq!(*provider.plan_sync_calls.lock().unwrap(), 1);
         let seen = provider.seen_management_configs.lock().unwrap().clone();
         assert_eq!(seen.len(), 1);
@@ -5559,6 +5655,8 @@ mod tests {
                 max_queries_per_minute: None,
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 disabled_until: None,
                 is_enabled: true,
                 enable_interactive_search: false,
@@ -5592,6 +5690,8 @@ mod tests {
                 max_queries_per_minute: None,
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 disabled_until: None,
                 is_enabled: true,
                 enable_interactive_search: false,
@@ -5657,6 +5757,8 @@ mod tests {
                 max_queries_per_minute: None,
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 disabled_until: None,
                 is_enabled: true,
                 enable_interactive_search: false,
@@ -5718,7 +5820,7 @@ mod tests {
         let sync_app = app.clone();
         let sync_task = tokio::spawn(async move {
             sync_app
-                .sync_indexer_config(&scryer_domain::User::system_execution_actor(), "parent")
+                .sync_indexer_config(&crate::identity::scryer_caller(), "parent")
                 .await
         });
         barrier
@@ -5775,6 +5877,8 @@ mod tests {
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             disabled_until: None,
             is_enabled: true,
             enable_interactive_search: false,
@@ -5856,6 +5960,8 @@ mod tests {
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             disabled_until: None,
             is_enabled: true,
             enable_interactive_search: true,
@@ -5886,6 +5992,8 @@ mod tests {
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             disabled_until: None,
             is_enabled: false,
             enable_interactive_search: false,
@@ -5927,6 +6035,8 @@ mod tests {
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             disabled_until: None,
             is_enabled: true,
             enable_interactive_search: true,
@@ -6062,7 +6172,7 @@ mod tests {
         assert!(!keep.is_enabled);
         assert_eq!(keep.base_url, "https://keep.example");
         assert_eq!(keep.managed_child_key.as_deref(), Some("keep"));
-        let keep_metadata: serde_json::Value = serde_json::from_str(
+        let keep_metadata: serde_json::Value = scryer_codec::json::from_str(
             keep.managed_metadata_json
                 .as_deref()
                 .expect("managed keep metadata"),
@@ -6140,6 +6250,8 @@ mod tests {
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             disabled_until: None,
             is_enabled: true,
             enable_interactive_search: false,
@@ -6172,6 +6284,8 @@ mod tests {
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             disabled_until: None,
             is_enabled: true,
             enable_interactive_search: true,
@@ -6263,6 +6377,8 @@ mod tests {
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             disabled_until,
             is_enabled,
             enable_interactive_search: true,
@@ -6535,6 +6651,8 @@ mod tests {
                 max_queries_per_minute: None,
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 disabled_until: None,
                 is_enabled: true,
                 enable_interactive_search: false,
@@ -6603,6 +6721,8 @@ mod tests {
                 max_queries_per_minute: None,
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 disabled_until: None,
                 is_enabled: true,
                 enable_interactive_search: false,
@@ -6636,6 +6756,8 @@ mod tests {
                 max_queries_per_minute: None,
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 disabled_until: None,
                 is_enabled: true,
                 enable_interactive_search: true,
@@ -6899,6 +7021,8 @@ mod tests {
                 max_queries_per_minute: None,
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 ..Default::default()
             },
             IndexerConfigUpdate {
@@ -7082,6 +7206,8 @@ mod tests {
                         max_queries_per_minute: None,
                         max_requests_per_month: None,
                         max_grabs_per_month: None,
+                        max_requests_per_day: None,
+                        max_grabs_per_day: None,
                         is_enabled: enabled,
                         enable_interactive_search: true,
                         enable_auto_search: true,
@@ -7377,6 +7503,8 @@ mod tests {
                 max_queries_per_minute: None,
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 is_enabled: false,
                 enable_interactive_search: true,
                 enable_auto_search: true,
@@ -7387,7 +7515,7 @@ mod tests {
         }
 
         fn stored_value(config: &IndexerConfig, key: &str) -> Option<String> {
-            serde_json::from_str::<serde_json::Value>(config.config_json.as_deref()?)
+            scryer_codec::json::from_str::<serde_json::Value>(config.config_json.as_deref()?)
                 .ok()?
                 .get(key)?
                 .as_str()
@@ -7445,7 +7573,7 @@ mod tests {
                 .compatibility_blockers
                 .write()
                 .await
-                .insert("cardigann".into(), "synthetic incompatibility".into());
+                .insert("cardigann".into(), crate::PluginBlocker::SettingsRequired);
 
             let values = BTreeMap::from([("definition".to_string(), "alpha".to_string())]);
             let answer = app
