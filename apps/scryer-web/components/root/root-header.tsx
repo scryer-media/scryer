@@ -349,6 +349,7 @@ export const RootHeader = React.memo(function RootHeader({
       selectedFilters: desktopSearchFilters,
       canViewCatalog,
       catalogSearchSections,
+      searchValue: globalSearch,
       visibleCatalogFacets,
       allLimit: GLOBAL_SEARCH_ALL_CATALOG_RESULT_LIMIT,
     });
@@ -356,6 +357,7 @@ export const RootHeader = React.memo(function RootHeader({
     canViewCatalog,
     catalogSearchSections,
     desktopSearchFilters,
+    globalSearch,
     visibleCatalogFacets,
   ]);
   const hiddenCatalogResultCount = countHiddenCatalogResultsForFilters(

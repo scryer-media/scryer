@@ -13,6 +13,7 @@ import {
   type HiddenFacets,
 } from "../../lib/facets/visibility.ts";
 import type { MetadataTvdbSearchItem } from "../../lib/graphql/smg-queries.ts";
+import { nameWords } from "../../lib/utils/name-words.ts";
 import type { MetadataSearchResults } from "../../lib/hooks/use-global-search.ts";
 import { tmdbKindNamesSeries } from "../../lib/utils/metadata-result-external-ids.ts";
 import {
@@ -287,14 +288,33 @@ export function isMetadataResultInLibrary({
   );
 }
 
+/**
+ * Whether a title's whole name is what was searched for, whatever the case,
+ * accents and punctuation of either.
+ */
+function exactNameMatcher(
+  searchValue: string,
+): (title: TitleRecord) => boolean {
+  const query = searchValue.trim().toLowerCase();
+  const words = nameWords(query).join(" ");
+  return (title) => {
+    const name = title.name.trim().toLowerCase();
+    return (
+      query !== "" &&
+      (name === query || (words !== "" && nameWords(name).join(" ") === words))
+    );
+  };
+}
+
 export function buildCatalogSearchSections(
   catalogSearchResults: TitleRecord[],
   searchValue: string,
 ): CatalogSearchSections {
   const query = searchValue.trim().toLowerCase();
+  const isExact = exactNameMatcher(searchValue);
   const rank = (title: TitleRecord) => {
     const name = title.name.trim().toLowerCase();
-    if (!query || name === query) return 0;
+    if (!query || isExact(title)) return 0;
     if (name.startsWith(query)) return 1;
     const matchIndex = name.indexOf(query);
     return matchIndex >= 0 ? 2 + matchIndex : 3 + name.length;
@@ -778,12 +798,14 @@ export function getVisibleCatalogResults({
   activeTab,
   canViewCatalog,
   catalogSearchSections,
+  searchValue,
   visibleCatalogFacets,
   allLimit,
 }: {
   activeTab: GlobalSearchTabKey;
   canViewCatalog: boolean;
   catalogSearchSections: CatalogSearchSections;
+  searchValue: string;
   visibleCatalogFacets: FacetDefinition[];
   allLimit: number;
 }): VisibleCatalogResult[] {
@@ -791,21 +813,29 @@ export function getVisibleCatalogResults({
     selectedFilters: filtersFromActiveTab(activeTab),
     canViewCatalog,
     catalogSearchSections,
+    searchValue,
     visibleCatalogFacets,
     allLimit,
   });
 }
 
+/**
+ * The library results on show. Facets take turns, so each has a place among
+ * the few rows the All tab shows; titles named exactly what was searched for
+ * come before all of them, whichever facet they are in.
+ */
 export function getVisibleCatalogResultsForFilters({
   selectedFilters,
   canViewCatalog,
   catalogSearchSections,
+  searchValue,
   visibleCatalogFacets,
   allLimit,
 }: {
   selectedFilters: readonly GlobalSearchFilterKey[];
   canViewCatalog: boolean;
   catalogSearchSections: CatalogSearchSections;
+  searchValue: string;
   visibleCatalogFacets: FacetDefinition[];
   allLimit: number;
 }): VisibleCatalogResult[] {
@@ -818,24 +848,25 @@ export function getVisibleCatalogResultsForFilters({
     return picked;
   }
 
-  const indices: Record<string, number> = {};
-  const limit =
-    selectedFilters.length === 0 ? allLimit : Number.POSITIVE_INFINITY;
-  while (picked.length < limit) {
-    let added = false;
+  const longest = Math.max(
+    ...visibleCatalogFacets.map(
+      (f) => catalogSearchSections[f.id]?.length ?? 0,
+    ),
+  );
+  for (let index = 0; index < longest; index += 1) {
     for (const f of visibleCatalogFacets) {
-      if (picked.length >= limit) break;
-      const bucket = catalogSearchSections[f.id] ?? [];
-      const idx = indices[f.id] ?? 0;
-      if (idx < bucket.length) {
-        picked.push({ facet: f.id, title: bucket[idx] });
-        indices[f.id] = idx + 1;
-        added = true;
-      }
+      const title = catalogSearchSections[f.id]?.[index];
+      if (title) picked.push({ facet: f.id, title });
     }
-    if (!added) break;
   }
-  return picked;
+
+  const isExact = exactNameMatcher(searchValue);
+  const exact = picked.filter((entry) => isExact(entry.title));
+  const ordered =
+    exact.length === 0
+      ? picked
+      : [...exact, ...picked.filter((entry) => !isExact(entry.title))];
+  return selectedFilters.length === 0 ? ordered.slice(0, allLimit) : ordered;
 }
 
 export function buildGlobalSearchTabs({

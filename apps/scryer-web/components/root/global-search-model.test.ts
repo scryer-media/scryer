@@ -110,6 +110,33 @@ test("buildCatalogSearchSections buckets by facet and ranks query matches", () =
   );
 });
 
+test("a title named exactly what was searched for comes first in every facet mix", () => {
+  const visible = (searchValue: string) =>
+    getVisibleCatalogResults({
+      activeTab: "all",
+      canViewCatalog: true,
+      catalogSearchSections: buildCatalogSearchSections(
+        [
+          title("m1", "Lantern", "MOVIE"),
+          title("m2", "Lantern 2", "MOVIE"),
+          title("s1", "Lantern: Harbour", "SERIES"),
+          title("s2", "Lantern", "SERIES"),
+        ],
+        searchValue,
+      ),
+      searchValue,
+      visibleCatalogFacets: getVisibleCatalogFacets("all", true),
+      allLimit: GLOBAL_SEARCH_ALL_CATALOG_RESULT_LIMIT,
+    }).map(({ title: entry }) => entry.id);
+
+  // The series is the exact match; the rest keep the order they had.
+  assert.deepEqual(visible("Lantern: Harbour"), ["s1", "m1", "m2", "s2"]);
+  // Case, accents and punctuation do not stop a name from being exact.
+  assert.deepEqual(visible("lantern  hárbour"), ["s1", "m1", "m2", "s2"]);
+  // Two exact names in different facets both lead.
+  assert.deepEqual(visible("lantern"), ["m1", "s2", "m2", "s1"]);
+});
+
 test("getVisibleCatalogResults interleaves all-tab library results and preserves type tabs", () => {
   const sections = buildCatalogSearchSections(
     [
@@ -125,6 +152,7 @@ test("getVisibleCatalogResults interleaves all-tab library results and preserves
     activeTab: "all",
     canViewCatalog: true,
     catalogSearchSections: sections,
+    searchValue: "",
     visibleCatalogFacets: getVisibleCatalogFacets("all", true),
     allLimit: GLOBAL_SEARCH_ALL_CATALOG_RESULT_LIMIT,
   });
@@ -139,6 +167,7 @@ test("getVisibleCatalogResults interleaves all-tab library results and preserves
     activeTab: "MOVIE",
     canViewCatalog: true,
     catalogSearchSections: sections,
+    searchValue: "",
     visibleCatalogFacets: getVisibleCatalogFacets("MOVIE", true),
     allLimit: 1,
   });
@@ -211,6 +240,7 @@ test("selection-aware catalog results add selected filters", () => {
     selectedFilters: ["MOVIE", "SERIES"],
     canViewCatalog: true,
     catalogSearchSections: sections,
+    searchValue: "",
     visibleCatalogFacets: movieSeriesFacets,
     allLimit: GLOBAL_SEARCH_ALL_CATALOG_RESULT_LIMIT,
   });
