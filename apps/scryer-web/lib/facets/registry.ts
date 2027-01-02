@@ -26,6 +26,8 @@ export type FacetDefinition = {
   renameTemplateKey: string;
 
   hasEpisodes: boolean;
+  /** Other facets a title may become when it moves to one of their libraries. */
+  convertsTo: readonly Facet[];
   defaultMonitorType: MetadataCatalogMonitorType;
 
   /** TVDB search type hint sent to SMG */
@@ -47,6 +49,7 @@ export const FACET_REGISTRY: FacetDefinition[] = [
     rootFoldersKey: "movies.root_folders",
     renameTemplateKey: "rename.template.movie.global",
     hasEpisodes: false,
+    convertsTo: [],
     defaultMonitorType: "MONITORED",
     tvdbSearchType: "movie",
   },
@@ -64,6 +67,7 @@ export const FACET_REGISTRY: FacetDefinition[] = [
     rootFoldersKey: "series.root_folders",
     renameTemplateKey: "rename.template.series.global",
     hasEpisodes: true,
+    convertsTo: ["ANIME"],
     defaultMonitorType: "FUTURE_EPISODES",
     tvdbSearchType: "series",
   },
@@ -81,6 +85,7 @@ export const FACET_REGISTRY: FacetDefinition[] = [
     rootFoldersKey: "anime.root_folders",
     renameTemplateKey: "rename.template.anime.global",
     hasEpisodes: true,
+    convertsTo: ["SERIES"],
     defaultMonitorType: "FUTURE_EPISODES",
     tvdbSearchType: "anime",
   },
@@ -115,6 +120,14 @@ export function facetById(id: string): FacetDefinition | undefined {
 
 export function facetByScope(scopeId: string): FacetDefinition | undefined {
   return FACETS_BY_SCOPE.get(scopeId as ViewCategoryId);
+}
+
+/** Whether a library of `destination` can take a title of `source`. */
+export function facetAcceptsTitle(source: Facet, destination: Facet): boolean {
+  return (
+    source === destination ||
+    (facetById(source)?.convertsTo.includes(destination) ?? false)
+  );
 }
 
 export function facetByMetadataKey(

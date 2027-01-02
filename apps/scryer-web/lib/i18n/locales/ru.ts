@@ -6519,6 +6519,8 @@ const ru: LocaleDictionary = {
   "move.kindLibraryHeading": "Переместить в другую библиотеку",
   "move.noOtherRoots":
     "В этой библиотеке нет другого корневого каталога для перемещения. Добавьте его в библиотеку или переместите тайтл в другую библиотеку.",
+  "move.noOtherLibraries":
+    "Вы не управляете другой библиотекой, которая может принять этот тайтл.",
   "move.back": "Назад",
   "move.next": "Далее",
   "move.destinationNoSelection": "Тайтлы не выбраны.",
@@ -7741,6 +7743,10 @@ const ru: LocaleDictionary = {
     "Сервер отклонил вход в сетевую папку.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "На сервере нет сетевой папки с таким именем.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "Завершённая загрузка находится в папке, которую могут использовать и другие загрузки, а клиент загрузки не может указать, какие файлы относятся к ней.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "Клиент загрузки ещё не сообщил, какие файлы относятся к этой загрузке.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "Не удалось прочитать завершённую загрузку.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
@@ -13335,7 +13341,7 @@ const ru: LocaleDictionary = {
   "settings.releaseNumberingAlternate": "Альтернативный порядок",
   "settings.releaseNumberingDvd": "Порядок DVD",
   "settings.releaseNumberingHelper":
-    "Как читаются номера эпизодов в названиях релизов.",
+    "Как читаются номера эпизодов в названиях релизов. При альтернативном порядке или порядке DVD сериал показывает в этом порядке и свои эпизоды.",
   "settings.libraryNumberingLabel": "Нумерация в библиотеке",
   "settings.libraryNumberingOfficial": "Официальные сезоны",
   "settings.libraryNumberingCommunity": "Сезоны сообщества",
@@ -13791,6 +13797,17 @@ const ru: LocaleDictionary = {
   "move.changeDestination": "Изменить место назначения",
   "move.manualMappingChanged":
     "Расположение файлов в каталоге изменилось. Проверьте обновлённые папки, прежде чем снова нажать «Далее».",
+  "move.facetConversion":
+    "При этом перемещении тип медиа меняется: {{from}} → {{to}}. Имена файлов не меняются.",
+  "move.facetConversionSampled":
+    "Проверена только часть тайтлов, поэтому могут измениться и другие настройки.",
+  "move.facetSettingsChange": "Настройки, которые затем работают иначе:",
+  "move.facetSettingsUnused":
+    "Настройки, которые сохраняются, но больше не используются:",
+  "move.facetSettingsRemoved": "Значения, которые будут удалены:",
+  "move.facetSettingMalScore": "Оценка MyAnimeList",
+  "move.facetSettingAnimeType": "Тип аниме",
+  "move.facetSettingAnimeStatus": "Статус аниме",
   "move.manualStructure":
     "Используйте указанные ниже папки назначения, сохраняя имена файлов и относительную структуру папок. Кнопка «Далее» обновит каталог, исходя из того, что вы переместили файлы; Scryer не будет их проверять или изменять.",
   "move.manualSource": "Текущая папка",
@@ -15314,6 +15331,17 @@ const ru: LocaleDictionary = {
   "discovery.section.loadMore": "Загрузить ещё",
   "discovery.panel.inLibrary": "В вашей библиотеке",
   "discovery.panel.watchTrailer": "Смотреть трейлер",
+  "discovery.panel.trailer": "Трейлер",
+  "discovery.panel.playTrailer": "Воспроизвести трейлер «{{title}}»",
+  "discovery.panel.openTrailer": "Открыть в новой вкладке",
+  "discovery.panel.noTrailer": "Для этого тайтла трейлер не указан.",
+  "discovery.panel.noWatchOffers":
+    "Для вашей страны не указано предложений по подписке, аренде или покупке.",
+  "discovery.panel.noCast": "Для этого тайтла актёры не указаны.",
+  "discovery.panel.mediaFailed":
+    "Не удалось загрузить актёров, трейлер и варианты просмотра.",
+  "discovery.panel.relatedFailed": "Не удалось загрузить похожие тайтлы.",
+  "discovery.panel.noRelated": "Похожие тайтлы пока неизвестны.",
   "discovery.panel.becauseOf": "Рекомендовано из-за: {{titles}}",
   "discovery.panel.partOfCollection": "Входит в коллекцию «{{collection}}»",
   "discovery.panel.detailFailed":
@@ -16354,6 +16382,8 @@ const ru: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Не удалось сохранить выбор профиля качества.",
   "qualityProfiles.title.useLibrary": "Использовать настройку библиотеки",
+  "rename.blocked.episodeOutsideOrder":
+    "Этот файл содержит эпизод, для которого в порядке эпизодов сериала нет номера, поэтому он сохраняет текущее имя.",
   "rename.blocked.episodeTypeUnknown":
     "Этот файл содержит эпизод типа, неизвестного этой версии Scryer, поэтому он сохраняет текущее имя.",
   "rename.blocked.qualityProfileNamesUnavailable":

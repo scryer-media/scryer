@@ -316,6 +316,10 @@ const tr: LocaleDictionary = {
     "Sunucu ağ paylaşımında oturum açmayı reddetti.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "Sunucuda bu adda bir ağ paylaşımı yok.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "Tamamlanan indirme, başka indirmelerin de kullanabileceği bir klasörde ve indirme istemcisi hangi dosyaların bu indirmeye ait olduğunu söyleyemiyor.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "İndirme istemcisi bu indirmeye hangi dosyaların ait olduğunu henüz bildirmedi.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "Tamamlanan indirme okunamadı.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
@@ -6775,6 +6779,17 @@ const tr: LocaleDictionary = {
   "discovery.section.loadMore": "Daha fazla yükle",
   "discovery.panel.inLibrary": "Kitaplığınızda",
   "discovery.panel.watchTrailer": "Fragmanı izle",
+  "discovery.panel.trailer": "Fragman",
+  "discovery.panel.playTrailer": "{{title}} fragmanını oynat",
+  "discovery.panel.openTrailer": "Yeni sekmede aç",
+  "discovery.panel.noTrailer": "Bu başlık için listelenen bir fragman yok.",
+  "discovery.panel.noWatchOffers":
+    "Ülkeniz için listelenen yayın, kiralama veya satın alma seçeneği yok.",
+  "discovery.panel.noCast": "Bu başlık için listelenen bir oyuncu kadrosu yok.",
+  "discovery.panel.mediaFailed":
+    "Oyuncu kadrosu, fragman ve izleme seçenekleri yüklenemedi.",
+  "discovery.panel.relatedFailed": "Benzer başlıklar yüklenemedi.",
+  "discovery.panel.noRelated": "Henüz bilinen benzer başlık yok.",
   "discovery.panel.becauseOf": "Şunlar nedeniyle önerildi: {{titles}}",
   "discovery.panel.partOfCollection": "{{collection}} koleksiyonunun parçası",
   "discovery.panel.detailFailed":
@@ -9902,7 +9917,7 @@ const tr: LocaleDictionary = {
   "settings.releaseNumberingAlternate": "Alternatif sıra",
   "settings.releaseNumberingDvd": "DVD sırası",
   "settings.releaseNumberingHelper":
-    "Sürüm adlarındaki bölüm numaralarının nasıl okunacağı.",
+    "Sürüm adlarındaki bölüm numaralarının nasıl okunacağı. Alternatif sıra veya DVD sırası seçildiğinde dizi, bölümlerini de o sırada listeler.",
   "settings.libraryNumberingLabel": "Kitaplık numaralandırması",
   "settings.libraryNumberingOfficial": "Resmi sezonlar",
   "settings.libraryNumberingCommunity": "Topluluk sezonları",
@@ -13121,6 +13136,8 @@ const tr: LocaleDictionary = {
   "move.kindLibraryHeading": "Başka bir kitaplığa taşı",
   "move.noOtherRoots":
     "Bu kitaplığın taşınabilecek başka kök klasörü yok. Kitaplığa bir tane ekleyin veya yapımı başka bir kitaplığa taşıyın.",
+  "move.noOtherLibraries":
+    "Bu yapımı alabilecek, yönettiğiniz başka bir kitaplık yok.",
   "move.back": "Geri",
   "move.next": "İleri",
   "move.destinationNoSelection": "Seçili yapım yok.",
@@ -13170,6 +13187,16 @@ const tr: LocaleDictionary = {
   "move.changeDestination": "Hedefi değiştir",
   "move.manualMappingChanged":
     "Katalog konumları değişti. İleri'ye yeniden tıklamadan önce güncellenen klasörleri gözden geçirin.",
+  "move.facetConversion":
+    "Bu taşıma medya türünü değiştirir: {{from}} → {{to}}. Dosya adları aynı kalır.",
+  "move.facetConversionSampled":
+    "Yapımların yalnızca bir örneği denetlendi; başka ayarlar da etkilenebilir.",
+  "move.facetSettingsChange": "Taşımadan sonra farklı çalışacak ayarlar:",
+  "move.facetSettingsUnused": "Korunan ama artık kullanılmayan ayarlar:",
+  "move.facetSettingsRemoved": "Kaldırılan değerler:",
+  "move.facetSettingMalScore": "MyAnimeList puanı",
+  "move.facetSettingAnimeType": "Anime türü",
+  "move.facetSettingAnimeStatus": "Anime durumu",
   "move.manualStructure":
     "Dosya adlarını ve göreli dizinleri koruyarak aşağıdaki hedef klasörleri kullanın. İleri kataloğu günceller ve dosyaları taşıdığınıza güvenir; Scryer onları denetlemez veya değiştirmez.",
   "move.manualSource": "Geçerli klasör",
@@ -15931,6 +15958,8 @@ const tr: LocaleDictionary = {
   "qualityProfiles.title.ownChoice": "Bu yapım için ayarla",
   "qualityProfiles.title.saveFailed": "Kalite profili seçimi kaydedilemedi.",
   "qualityProfiles.title.useLibrary": "Kitaplık ayarını kullan",
+  "rename.blocked.episodeOutsideOrder":
+    "Bu dosya, dizinin bölüm sıralamasında numarası olmayan bir bölüm içeriyor, bu yüzden geçerli adını korur.",
   "rename.blocked.episodeTypeUnknown":
     "Bu dosya, Scryer'ın bu sürümünün bilmediği türde bir bölüm içeriyor, bu yüzden geçerli adını korur.",
   "rename.blocked.qualityProfileNamesUnavailable":

@@ -1285,6 +1285,7 @@ async fn disc_import_source(
             &payload.download_client_item_id,
         );
         let completed = resolve_live_manual_import_source(app, &identity).await?;
+        crate::import::source::ImportSource::of(&completed).ensure_readable()?;
         return Ok(DiscImportSource {
             completed,
             release_evidence,
@@ -1710,6 +1711,7 @@ async fn complete_optical_title(
         client_job_protocol: None,
         output_share: None,
         dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+        content: scryer_domain::DownloadContent::Own,
     };
     let ended = |reason: OpticalReason| {
         DiscImportPlacement::NotPlaced(Box::new(ImportResult {
@@ -2024,7 +2026,7 @@ async fn place_optical_episodes(
             decision: ImportDecision::Skipped,
             skip_reason,
             // The library file that already covers every assigned episode.
-            dest_path: already_present_destination.map(|(path, _)| path),
+            dest_path: already_present_destination.map(|present| present.path),
             error_message: Some(message),
             reason_code,
             episode_ids,

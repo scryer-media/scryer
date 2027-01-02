@@ -2437,6 +2437,76 @@ export const discoveryPanelSubjectQuery = `query DiscoveryPanelSubject($input: D
   }
 }`;
 
+/** What the discovery title panel shows of a title's item beyond its card. */
+export const discoveryPanelDetailQuery = `query DiscoveryPanelDetail($input: DiscoveryItemDetailInput!) {
+  discoveryItemDetail(input: $input) {
+    targetKey
+    targetKind
+    backgroundUrl
+    overview
+    canonicalTags {
+      category
+      name
+    }
+    rating
+    ratingSources
+    externalRatings {
+      source
+      value
+      score
+      normalized
+      votes
+      url
+    }
+    externalIds {
+      source
+      kind
+      id
+      key
+    }
+    sourceTags
+    matchedSubjectTitles
+    tmdbCollectionId
+    tmdbCollectionName
+  }
+}`;
+
+/** What the metadata gateway adds: facts, cast, trailers and where to watch. */
+export const discoveryTitleMediaQuery = `query DiscoveryTitleMedia($input: DiscoveryItemDetailInput!) {
+  discoveryTitleMedia(input: $input) {
+    slug
+    status
+    runtimeMinutes
+    studio
+    seasonCount
+    certificationLabel
+    credits {
+      kind
+      personName
+      personOriginalName
+      personImageUrl
+      character
+      language
+      billingOrder
+      episodeCount
+    }
+    trailers {
+      site
+      key
+      url
+      language
+      name
+      kind
+      official
+    }
+    watchProviders {
+      providerId
+      name
+      access
+    }
+  }
+}`;
+
 /** The cards of the other films in a film's collection, oldest first. */
 export const discoveryCollectionMemberCardsQuery = `query DiscoveryCollectionMemberCards($input: DiscoveryCollectionMembersInput!) {
   discoveryCollectionMembers(input: $input) {
@@ -5412,8 +5482,9 @@ const LIFECYCLE_SEQUENCE_FIELDS = `
 
 /// Candidates, soonest due first. The server returns none while lifecycle
 /// is switched off for the instance.
-export const lifecycleCandidatesQuery = `query LifecycleCandidates($ruleSetId: ID, $states: [LifecycleCandidateState!], $libraryId: ID, $limit: Int) {
-  lifecycleCandidates(ruleSetId: $ruleSetId, states: $states, libraryId: $libraryId, limit: $limit) {
+export const lifecycleCandidatesQuery = `query LifecycleCandidates($ruleSetId: ID, $states: [LifecycleCandidateState!], $libraryId: ID, $limit: Int, $offset: Int) {
+  lifecycleCandidateCount(ruleSetId: $ruleSetId, states: $states, libraryId: $libraryId)
+  lifecycleCandidates(ruleSetId: $ruleSetId, states: $states, libraryId: $libraryId, limit: $limit, offset: $offset) {
     id
     ruleSetId
     ruleName
@@ -5436,12 +5507,13 @@ export const lifecycleCandidatesQuery = `query LifecycleCandidates($ruleSetId: I
   }
 }`;
 
-/// What enabling a destructive rule asks the operator to acknowledge: the same
-/// candidates as the table, reduced to the fields the confirmation lists.
-export const lifecycleArmingCandidatesQuery = `query LifecycleArmingCandidates($ruleSetId: ID, $limit: Int) {
-  lifecycleCandidates(ruleSetId: $ruleSetId, limit: $limit) {
+/// What enabling a destructive rule asks the operator to acknowledge: the
+/// count of its live candidates, and a page of them reduced to the fields the
+/// confirmation lists.
+export const lifecycleArmingCandidatesQuery = `query LifecycleArmingCandidates($ruleSetId: ID, $states: [LifecycleCandidateState!], $limit: Int, $offset: Int) {
+  lifecycleCandidateCount(ruleSetId: $ruleSetId, states: $states)
+  lifecycleCandidates(ruleSetId: $ruleSetId, states: $states, limit: $limit, offset: $offset) {
     id
-    state
     subjectKind
     subjectLabel
     titleName
@@ -6015,100 +6087,6 @@ export const metadataSeriesSummaryQuery = `query MetadataSeriesSummary($input: M
       url
     }
     genresAndThemes
-  }
-}`;
-
-/** The facts and cast the discovery title panel adds to a movie's item. */
-export const metadataMoviePanelQuery = `query MetadataMoviePanel($input: MetadataMovieInput!) {
-  metadataMovie(input: $input) {
-    slug
-    status
-    runtimeMinutes
-    studio
-    tmdbReleaseDate
-    credits {
-      kind
-      personName
-      personOriginalName
-      personImageUrl
-      character
-      language
-      billingOrder
-      episodeCount
-    }
-  }
-}`;
-
-/** The same for a series, with its season numbers and no episodes. */
-export const metadataSeriesPanelQuery = `query MetadataSeriesPanel($input: MetadataSeriesInput!) {
-  metadataSeries(input: $input) {
-    slug
-    status
-    runtimeMinutes
-    network
-    firstAired
-    seasons {
-      number
-    }
-    credits {
-      kind
-      personName
-      personOriginalName
-      personImageUrl
-      character
-      language
-      billingOrder
-      episodeCount
-    }
-  }
-}`;
-
-/**
- * A movie's trailers, asked apart from the panel's facts so that a trailer
- * failure leaves the rest of the panel standing.
- */
-const TITLE_WATCH_PROVIDER_FIELDS = `
-    watchProviders {
-      providerId
-      name
-      access
-    }`;
-
-export const metadataMovieWatchProvidersQuery = `query MetadataMovieWatchProviders($input: MetadataMovieInput!) {
-  metadataMovie(input: $input) {${TITLE_WATCH_PROVIDER_FIELDS}
-  }
-}`;
-
-export const metadataSeriesWatchProvidersQuery = `query MetadataSeriesWatchProviders($input: MetadataSeriesInput!) {
-  metadataSeries(input: $input) {${TITLE_WATCH_PROVIDER_FIELDS}
-  }
-}`;
-
-export const metadataMovieTrailersQuery = `query MetadataMovieTrailers($input: MetadataMovieInput!) {
-  metadataMovie(input: $input) {
-    trailers {
-      site
-      key
-      url
-      language
-      name
-      kind
-      official
-    }
-  }
-}`;
-
-export const metadataSeriesTrailersQuery = `query MetadataSeriesTrailers($input: MetadataSeriesInput!) {
-  metadataSeries(input: $input) {
-    trailers {
-      site
-      key
-      url
-      language
-      name
-      kind
-      official
-    }
   }
 }`;
 
@@ -6817,6 +6795,15 @@ export const locationOperationPreviewQuery = `query LocationOperationPreview($in
             titleId
             titleName
             sharedIdentities
+          }
+          facetConversion {
+            fromFacet
+            toFacet
+            settings {
+              setting
+              label
+              disposition
+            }
           }
         }
       }

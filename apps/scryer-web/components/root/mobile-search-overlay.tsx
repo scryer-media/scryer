@@ -236,6 +236,7 @@ export function MobileSearchOverlay({
       selectedFilters: activeFilters,
       canViewCatalog,
       catalogSearchSections,
+      searchValue: globalSearch,
       visibleCatalogFacets,
       allLimit: GLOBAL_SEARCH_ALL_CATALOG_RESULT_LIMIT,
     });
@@ -243,6 +244,7 @@ export function MobileSearchOverlay({
     activeFilters,
     canViewCatalog,
     catalogSearchSections,
+    globalSearch,
     visibleCatalogFacets,
   ]);
   const visibleCatalogResultCount = canViewCatalog

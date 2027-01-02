@@ -320,6 +320,10 @@ const sr: LocaleDictionary = {
     "Сервер је одбио пријаву на мрежни дељени ресурс.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "Сервер нема мрежни дељени ресурс са тим називом.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "Завршено преузимање је у фасцикли коју могу да користе и друга преузимања, а клијент за преузимање не може да наведе које датотеке му припадају.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "Клијент за преузимање још није навео које датотеке припадају овом преузимању.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "Завршено преузимање није могло да се прочита.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
@@ -6898,6 +6902,17 @@ const sr: LocaleDictionary = {
   "discovery.section.loadMore": "Учитај још",
   "discovery.panel.inLibrary": "У вашој библиотеци",
   "discovery.panel.watchTrailer": "Погледај трејлер",
+  "discovery.panel.trailer": "Трејлер",
+  "discovery.panel.playTrailer": "Пусти трејлер за {{title}}",
+  "discovery.panel.openTrailer": "Отвори у новој картици",
+  "discovery.panel.noTrailer": "За овај наслов није наведен трејлер.",
+  "discovery.panel.noWatchOffers":
+    "За вашу земљу нису наведене понуде за стриминг, изнајмљивање или куповину.",
+  "discovery.panel.noCast": "За овај наслов нису наведени глумци.",
+  "discovery.panel.mediaFailed":
+    "Није могуће учитати глумце, трејлер и где се наслов може гледати.",
+  "discovery.panel.relatedFailed": "Није могуће учитати сличне наслове.",
+  "discovery.panel.noRelated": "Слични наслови још нису познати.",
   "discovery.panel.becauseOf": "Предложено због: {{titles}}",
   "discovery.panel.partOfCollection": "Део колекције {{collection}}",
   "discovery.panel.detailFailed": "Није могуће учитати више о овом наслову.",
@@ -10056,7 +10071,7 @@ const sr: LocaleDictionary = {
   "settings.releaseNumberingAlternate": "Алтернативни редослед",
   "settings.releaseNumberingDvd": "DVD редослед",
   "settings.releaseNumberingHelper":
-    "Како се читају бројеви епизода у именима издања.",
+    "Како се читају бројеви епизода у именима издања. Уз алтернативни или DVD редослед, серија и своје епизоде приказује тим редоследом.",
   "settings.libraryNumberingLabel": "Нумерисање библиотеке",
   "settings.libraryNumberingOfficial": "Званичне сезоне",
   "settings.libraryNumberingCommunity": "Сезоне заједнице",
@@ -13321,6 +13336,8 @@ const sr: LocaleDictionary = {
   "move.kindLibraryHeading": "Премести у другу библиотеку",
   "move.noOtherRoots":
     "Ова библиотека нема другу коренску фасциклу у коју би се премештало. Додајте једну библиотеци или преместите наслов у другу библиотеку.",
+  "move.noOtherLibraries":
+    "Не управљате ниједном другом библиотеком која може да прими овај наслов.",
   "move.back": "Назад",
   "move.next": "Даље",
   "move.destinationNoSelection": "Ниједан наслов није изабран.",
@@ -13372,6 +13389,17 @@ const sr: LocaleDictionary = {
   "move.changeDestination": "Промени одредиште",
   "move.manualMappingChanged":
     "Локације у каталогу су промењене. Прегледајте ажуриране фасцикле пре него што поново кликнете Даље.",
+  "move.facetConversion":
+    "Ово премештање мења врсту медија: {{from}} → {{to}}. Називи датотека остају исти.",
+  "move.facetConversionSampled":
+    "Проверен је само узорак наслова, па могу бити обухваћена и друга подешавања.",
+  "move.facetSettingsChange": "Подешавања која после тога раде другачије:",
+  "move.facetSettingsUnused":
+    "Подешавања која се чувају, али се више не користе:",
+  "move.facetSettingsRemoved": "Вредности које се уклањају:",
+  "move.facetSettingMalScore": "Оцена на MyAnimeList-у",
+  "move.facetSettingAnimeType": "Врста анимеа",
+  "move.facetSettingAnimeStatus": "Статус анимеа",
   "move.manualStructure":
     "Користите одредишне фасцикле испод, уз очување имена датотека и релативних фасцикли. Даље ажурира каталог и верује да сте преместили датотеке; Scryer их неће проверавати нити мењати.",
   "move.manualSource": "Тренутна фасцикла",
@@ -16207,6 +16235,8 @@ const sr: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Избор профила квалитета није могао да се сачува.",
   "qualityProfiles.title.useLibrary": "Користи подешавање библиотеке",
+  "rename.blocked.episodeOutsideOrder":
+    "Ова датотека садржи епизоду за коју редослед епизода серије нема број, па задржава тренутно име.",
   "rename.blocked.episodeTypeUnknown":
     "Ова датотека садржи епизоду типа који ова верзија Scryer-а не познаје, па задржава тренутно име.",
   "rename.blocked.qualityProfileNamesUnavailable":

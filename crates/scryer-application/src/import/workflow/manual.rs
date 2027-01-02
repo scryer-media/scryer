@@ -822,8 +822,11 @@ async fn resolve_authorized_manual_import_source(
 ) -> AppResult<CompletedDownload> {
     if let Some(handle) = app.runtime.acquisition.tracked_download_handle.as_ref() {
         match handle.completed_source(identity.clone()).await {
-            Ok(Some(completed)) if completed_download_matches_source(&completed, identity) => {
+            Ok(Some(mut completed)) if completed_download_matches_source(&completed, identity) => {
                 if retained_manual_import_source_is_admitted(app, identity, &completed).await? {
+                    // The row of a download held from import is kept as its
+                    // client reported it.
+                    remap_completed_download_for_client(app, &mut completed).await;
                     return Ok(completed);
                 }
                 return Err(manual_import_source_unavailable());
@@ -1296,29 +1299,51 @@ async fn qualify_manual_import_video_canonical(
 }
 
 async fn discover_manual_import_video_candidates(
-    trusted_root: &Path,
+    source: impl Into<ImportSource>,
 ) -> AppResult<Vec<QualifiedManualImportVideo>> {
-    let root_reading = Disk::process().follow(trusted_root).await;
-    let (root_kind, _) = followed_manual_import_entry(root_reading).map_err(|error| {
-        manual_import_io_error(
-            &error,
-            format!(
-                "manual import source root is not accessible: {} ({error})",
-                trusted_root.display()
-            ),
-        )
-    })?;
-    let paths = if root_kind == EntryKind::File {
-        vec![trusted_root.to_path_buf()]
-    } else {
-        crate::filesystem_walk::FilesystemWalker::new()
-            .skip_unreadable_subdirectories()
-            .confine_to_root()
-            .walk(trusted_root)?
-            .into_iter()
-            .flat_map(|entry| entry.files.into_iter())
-            .collect()
-    };
+    let source = source.into();
+    let trusted_root = source.root();
+    let mut paths: Vec<PathBuf> = Vec::new();
+    let mut gone = None;
+    for scan_root in source.scan_roots()? {
+        let root_reading = Disk::process().follow(scan_root).await;
+        let root_kind = match followed_manual_import_entry(root_reading) {
+            Ok((kind, _)) => kind,
+            Err(error) => {
+                let refused = manual_import_io_error(
+                    &error,
+                    format!(
+                        "manual import source root is not accessible: {} ({error})",
+                        scan_root.display()
+                    ),
+                );
+                // A listed file an earlier import moved away leaves the rest.
+                if source.lists_files() && error.kind() == std::io::ErrorKind::NotFound {
+                    gone.get_or_insert(refused);
+                    continue;
+                }
+                return Err(refused);
+            }
+        };
+        if root_kind == EntryKind::File {
+            paths.push(scan_root.to_path_buf());
+        } else {
+            paths.extend(
+                crate::filesystem_walk::FilesystemWalker::new()
+                    .skip_unreadable_subdirectories()
+                    .confine_to_root()
+                    .walk(scan_root)?
+                    .into_iter()
+                    .flat_map(|entry| entry.files.into_iter()),
+            );
+        }
+    }
+    paths.retain(|path| source.owns(path));
+    if paths.is_empty()
+        && let Some(refused) = gone
+    {
+        return Err(refused);
+    }
 
     let mut candidates: Vec<QualifiedManualImportVideo> = Vec::new();
     let mut candidate_indexes: std::collections::HashMap<PathBuf, usize> =
@@ -1361,11 +1386,13 @@ async fn discover_manual_import_video_candidates(
 /// Scan a completed download's directory and attempt to auto-match files to episodes.
 async fn preview_manual_import(
     app: &AppUseCase,
-    source_dir: &Path,
+    source: impl Into<ImportSource>,
     title: &scryer_domain::Title,
     release_evidence: &ReleaseEvidence,
     available_episodes: &[scryer_domain::Episode],
 ) -> AppResult<ManualImportPreview> {
+    let source = source.into();
+    let source_dir = source.root();
     let title_id = title.id.as_str();
     let facet = &title.facet;
     // Series/anime: recursive, no sample filtering — the user maps every file
@@ -1375,7 +1402,7 @@ async fn preview_manual_import(
     // as skipped). Name only, never size: the automatic movie path does not
     // size-filter either, and a legitimately small movie must stay importable
     // by hand.
-    let mut video_files = discover_manual_import_video_candidates(source_dir).await?;
+    let mut video_files = discover_manual_import_video_candidates(&source).await?;
     if crate::facet_definition(facet).title_files == crate::TitleFiles::OnePrimary {
         video_files.retain(|candidate| !is_sample_named_file(&candidate.source_entry_path));
     }
@@ -2373,14 +2400,19 @@ pub async fn begin_manual_import_selection(
     let (all_episodes, available_series_movies) =
         manual_import_preview_targets(app, title_id).await?;
 
-    let mut preview_root = download_root.clone();
+    // Other downloads' files may lie in the folder too, and nobody can say
+    // which: they are listed for the user to pick from, and nothing is
+    // extracted or suggested on their word.
+    let folder_is_shared = ImportSource::of(&completed).refusal().is_some();
+    let download_source = ImportSource::for_hand_pick(&completed).at(&download_root);
+    let mut preview_source = download_source.clone();
     let mut trusted_root = download_root.clone();
     let mut archive_workspace_root = None;
     // Manual import ignores samples by name and retains loose media alongside
     // every archive set in a mixed release.
-    let mut archive_extraction_needed =
-        crate::archive_extractor::archive_extraction_would_be_needed(
-            &preview_root,
+    let mut archive_extraction_needed = !folder_is_shared
+        && crate::archive_extractor::archive_extraction_would_be_needed(
+            &download_source,
             is_sample_named_file,
         )?;
 
@@ -2396,7 +2428,7 @@ pub async fn begin_manual_import_selection(
             crate::import::archive_extraction::completed_download_extraction(
                 app,
                 download,
-                &preview_root,
+                &download_source,
             )
             .await?
         }
@@ -2438,7 +2470,7 @@ pub async fn begin_manual_import_selection(
                         crate::import::archive_extraction::extract_download_archives(
                             app,
                             download,
-                            &preview_root,
+                            &download_source,
                             is_sample_named_file,
                             destination,
                             &passwords,
@@ -2449,7 +2481,7 @@ pub async fn begin_manual_import_selection(
                     }
                     None => {
                         crate::archive_extractor::extract_archives_if_needed(
-                            &preview_root,
+                            &download_source,
                             is_sample_named_file,
                             Some(destination),
                             &passwords,
@@ -2473,7 +2505,7 @@ pub async fn begin_manual_import_selection(
                         ),
                     )
                 })?;
-            preview_root = trusted_root.clone();
+            preview_source = ImportSource::from(&trusted_root);
             archive_workspace_root = Some(path_to_stored_string(&trusted_root));
         }
         archive_extraction_needed = false;
@@ -2482,7 +2514,7 @@ pub async fn begin_manual_import_selection(
             .as_ref()
             .and_then(reusable_manual_archive_workspace)
     {
-        preview_root = existing_root.clone();
+        preview_source = ImportSource::from(&existing_root);
         trusted_root = existing_root;
         archive_workspace_root = Some(workspace.to_string());
         archive_extraction_needed = false;
@@ -2520,18 +2552,18 @@ pub async fn begin_manual_import_selection(
     let mut files = Vec::new();
     let mut preview = preview_manual_import(
         app,
-        &preview_root,
+        &preview_source,
         &authorized.title,
         &release_evidence,
         &all_episodes,
     )
     .await?;
-    if archive_workspace_root.is_some() && preview_root != download_root {
-        let replaced = crate::archive_extractor::replaced_archive_sources(&preview_root)?;
+    if archive_workspace_root.is_some() && trusted_root != download_root {
+        let replaced = crate::archive_extractor::replaced_archive_sources(&trusted_root)?;
         preview.files.extend(
             preview_manual_import(
                 app,
-                &download_root,
+                &download_source,
                 &authorized.title,
                 &release_evidence,
                 &all_episodes,
@@ -2541,6 +2573,14 @@ pub async fn begin_manual_import_selection(
             .into_iter()
             .filter(|file| !replaced.contains(&stored_path_to_path_buf(&file.file_path))),
         );
+    }
+    if folder_is_shared {
+        for file in &mut preview.files {
+            file.suggested_episode_id = None;
+            file.suggested_episode_ids = Vec::new();
+            file.suggested_episode_label = None;
+            file.suggested_series_movie_link_id = None;
+        }
     }
     let mut disc_folders = if list_disc_folders {
         {
@@ -3803,7 +3843,29 @@ async fn execute_manual_series_movie_import(
         if code.is_duplicate_file() {
             // The identical file already sits at the destination: the
             // operator's mapping is satisfied, as on the episode path, so the
-            // import settles instead of failing on every retry.
+            // import settles instead of failing on every retry. The manual
+            // import's own event reports it.
+            let link_episode_ids = linked_episode_id.iter().cloned().collect::<Vec<_>>();
+            present_file_at_destination(
+                app,
+                title,
+                &profile_slot,
+                code,
+                &dest_path,
+                &PresentFileRelease {
+                    parsed,
+                    grabbed_title: release_evidence.release_title(Some(source)).as_deref(),
+                    announced_size_bytes: release_evidence.announced_size_bytes(),
+                    release_listing_json: release_evidence.release_listing_json(),
+                    quality_profile: &quality_profile,
+                    episode_ids: &link_episode_ids,
+                    size_basis: crate::quality_profile::CoverageSizeBasis::single(
+                        link.movie.runtime_minutes,
+                    ),
+                    is_filler: false,
+                },
+            )
+            .await?;
             if let Some(completed) = completed {
                 let present_file_id = existing_files
                     .iter()
@@ -4412,8 +4474,14 @@ async fn execute_manual_import_with_release_evidence_inner(
             let replaced_sources =
                 crate::archive_extractor::replaced_archive_sources(&trusted_source_root)?;
             for root in &subtitle_roots {
+                let source = match completed {
+                    Some(download) if download_root.as_ref() == Some(root) => {
+                        ImportSource::of(download).at(root)
+                    }
+                    _ => ImportSource::from(root),
+                };
                 subtitle_videos.extend(
-                    find_video_files(root, listing_leaves_out_samples(&title.facet))?
+                    find_video_files(&source, listing_leaves_out_samples(&title.facet))?
                         .into_iter()
                         .filter(|video| !replaced_sources.contains(video))
                         .map(|video| (video.clone(), video)),
@@ -4493,6 +4561,11 @@ async fn execute_manual_import_with_release_evidence_inner(
     // Indexes into `results` of files whose importer already emitted Import
     // Complete for them; the manual-level event covers only the rest.
     let mut self_notified_results: HashSet<usize> = HashSet::new();
+    // Files the library already held: nothing was placed for them. Those that
+    // got their release details from this import are reported as that.
+    let mut present_results: HashSet<usize> = HashSet::new();
+    let mut recorded_paths: Vec<String> = Vec::new();
+    let mut recorded_episode_ids: Vec<String> = Vec::new();
     // How each file this manual import landed was placed, by its index into
     // `results`.
     let mut result_placements: HashMap<usize, scryer_domain::ImportFilePlacement> = HashMap::new();
@@ -4965,15 +5038,31 @@ async fn execute_manual_import_with_release_evidence_inner(
                             reason_code.as_deref(),
                             already_present_destination
                                 .as_ref()
-                                .map(|(_, id)| id.as_str()),
+                                .map(|present| present.media_file_id.as_str()),
                             &target_episodes,
                         )
                         .await?;
                     }
+                    // No file was placed, so the import's own report leaves
+                    // this one out.
+                    present_results.insert(results.len());
+                    if let Some(present) = already_present_destination
+                        .as_ref()
+                        .filter(|present| present.newly_recorded)
+                    {
+                        recorded_paths.push(present.path.clone());
+                        append_unique_episode_ids(
+                            &mut recorded_episode_ids,
+                            &mapped_episode_ids
+                                .iter()
+                                .map(|id| id.to_string())
+                                .collect::<Vec<_>>(),
+                        );
+                    }
                     results.push(manual_import_file_result(
                         mapping,
                         true,
-                        already_present_destination.map(|(destination, _)| destination),
+                        already_present_destination.map(|present| present.path),
                         None,
                         None,
                     ));
@@ -5065,7 +5154,11 @@ async fn execute_manual_import_with_release_evidence_inner(
         results
             .iter()
             .enumerate()
-            .filter(|(index, result)| result.success && !self_notified_results.contains(index))
+            .filter(|(index, result)| {
+                result.success
+                    && !self_notified_results.contains(index)
+                    && !present_results.contains(index)
+            })
             .map(|(_, result)| result)
     };
     let imported_updates: Vec<scryer_domain::MediaPathUpdate> = upgrade_deleted_paths
@@ -5147,6 +5240,29 @@ async fn execute_manual_import_with_release_evidence_inner(
                     })
                     .filter_map(|index| result_placements.remove(&index))
                     .collect(),
+                profile_slot: release_evidence.profile_slot().clone(),
+            }),
+        ))
+        .await?;
+    }
+    if !recorded_paths.is_empty() {
+        app.append_domain_event(new_title_domain_event(
+            actor,
+            &title,
+            DomainEventPayload::MediaFileReleaseRecorded(MediaFileReleaseRecordedEventData {
+                title: title_context_snapshot(&title),
+                file_paths: recorded_paths,
+                import_id: Some(import_id.to_string()),
+                source_system: completed.map(|download| download.client_type.clone()),
+                source_ref: completed.map(|download| download.download_client_item_id.clone()),
+                source_title: release_evidence.release_title(
+                    files
+                        .first()
+                        .map(|mapping| Path::new(mapping.file_path.as_str())),
+                ),
+                source_path: (files.len() == 1).then(|| files[0].file_path.clone()),
+                quality: None,
+                episode_ids: recorded_episode_ids,
                 profile_slot: release_evidence.profile_slot().clone(),
             }),
         ))

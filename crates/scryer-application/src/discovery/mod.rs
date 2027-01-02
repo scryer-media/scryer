@@ -284,6 +284,7 @@ mod section;
 mod section_kind;
 pub use refusal::DiscoveryReason;
 pub use section_kind::DiscoverySectionKind;
+mod title_panel;
 mod viewer_taste;
 mod watched;
 mod watchlist;
@@ -307,6 +308,9 @@ use section::*;
 use section::{
     discovery_presented_item_key, discovery_shown_item_keys, fill_discovery_public_rails,
 };
+pub(crate) use title_panel::DiscoveryTitlePanelCache;
+pub use title_panel::{DiscoveryTitleMedia, TitlePanel, TitlePanelCard, TitlePanelRequest};
+use title_panel::{OpenedDiscoveryItem, TitlePanelRefs};
 use viewer_taste::*;
 use watched::*;
 use watchlist::*;
@@ -1347,6 +1351,17 @@ impl AppUseCase {
         actor: &User,
         query: DiscoveryItemDetailQuery,
     ) -> AppResult<Option<DiscoveryItemRecord>> {
+        let opened = self.open_discovery_item(actor, query).await?;
+        Ok(opened.map(|opened| opened.item))
+    }
+
+    /// The item a target key opens for the viewer, with what the gateway gave
+    /// beside it when that is where it was read.
+    async fn open_discovery_item(
+        &self,
+        actor: &User,
+        query: DiscoveryItemDetailQuery,
+    ) -> AppResult<Option<OpenedDiscoveryItem>> {
         let target_key = query.target_key.trim();
         if target_key.is_empty() {
             return Ok(None);
@@ -1419,7 +1434,7 @@ impl AppUseCase {
                     self.discovery_gateway_item(&visibility, target_key, facet)
                         .await
                 }
-                (row_card, _) => Ok(row_card),
+                (row_card, _) => Ok(row_card.map(OpenedDiscoveryItem::held)),
             };
         }
         // A title in the viewer's own library opens whatever they are shown.
@@ -1448,7 +1463,7 @@ impl AppUseCase {
             resolve_discovery_matched_subjects(&mut items, &submitted_subjects)?;
         }
 
-        Ok(items.into_iter().next())
+        Ok(items.into_iter().next().map(OpenedDiscoveryItem::held))
     }
 
     /// One discovery item's rank components, read only for this item. The

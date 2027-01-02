@@ -273,6 +273,7 @@ fn series_item() -> MediaServerCatalogItem {
         season_number: None,
         episode_number: None,
         episode_number_end: None,
+        file_names: Vec::new(),
     }
 }
 
@@ -291,6 +292,7 @@ fn episode_item(
         season_number: Some(season),
         episode_number: Some(number),
         episode_number_end: None,
+        file_names: Vec::new(),
     }
 }
 
@@ -1051,4 +1053,296 @@ async fn a_linked_user_who_cannot_view_the_library_gets_no_episode_links() {
             .await,
         Err(AppError::UnauthorizedReason { .. })
     );
+}
+
+fn edition_item(id: &str, tmdb: &str, file_name: &str) -> MediaServerCatalogItem {
+    MediaServerCatalogItem {
+        kind: MediaServerCatalogItemKind::Movie,
+        provider_item_id: id.to_string(),
+        external_ids: vec![ExternalId::new("tmdb", tmdb)],
+        file_names: vec![file_name.to_string()],
+        ..series_item()
+    }
+}
+
+const EDITIONS_MOVIE_ID: &str = "movie-editions";
+
+/// A movie (tmdb 900) whose files are `file_names`, on a server of
+/// `provider`.
+async fn editions_fixture(
+    provider: MediaServerProvider,
+    file_names: &[&str],
+) -> (Fixture, Arc<MockMediaFileRepo>) {
+    let mut fixture = fixture(provider).await;
+    let files = Arc::new(MockMediaFileRepo::default());
+    fixture.app = fixture.app.with_test_overrides({
+        let files = files.clone();
+        |services| services.with_media_files(files)
+    });
+    let mut movie = make_due_hydration_title(EDITIONS_MOVIE_ID, MediaFacet::Movie, 0);
+    movie.external_ids = vec![ExternalId::new("tmdb", "900")];
+    fixture
+        .app
+        .services
+        .catalog
+        .titles
+        .create_or_get_existing(movie)
+        .await
+        .expect("seed movie");
+    for name in file_names {
+        add_edition_file(&files, name).await;
+    }
+    (fixture, files)
+}
+
+async fn add_edition_file(files: &MockMediaFileRepo, name: &str) {
+    files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: EDITIONS_MOVIE_ID.to_string(),
+            file_path: format!("/movies/Harbor/{name}"),
+            ..Default::default()
+        })
+        .await
+        .expect("seed file");
+}
+
+/// One incremental scan for the movie over `recent`; whether it counted the
+/// movie as mapped.
+async fn scan_recent(fixture: &Fixture, recent: Vec<MediaServerCatalogItem>) -> bool {
+    fixture.server.serve(recent);
+    fixture
+        .app
+        .refresh_media_server_playback_mappings_incremental_for_connection(
+            &fixture.connection,
+            &[(
+                MediaServerPlaybackEntityKind::Title,
+                EDITIONS_MOVIE_ID.to_string(),
+            )],
+        )
+        .await
+        .expect("incremental scan")
+        .contains(&(
+            MediaServerPlaybackEntityKind::Title,
+            EDITIONS_MOVIE_ID.to_string(),
+        ))
+}
+
+async fn scan_all(fixture: &Fixture, catalog: Vec<MediaServerCatalogItem>) {
+    fixture.server.serve(catalog);
+    fixture
+        .app
+        .refresh_media_server_playback_mappings_for_connection(&fixture.connection)
+        .await
+        .expect("full scan");
+}
+
+fn has_editions(fixture: &Fixture) -> bool {
+    fixture
+        .app
+        .services
+        .integrations
+        .media_server_edition_items
+        .lists(CONNECTION_ID, EDITIONS_MOVIE_ID)
+}
+
+const THEATRICAL: &str = "Harbor {edition-Theatrical}.mkv";
+const DIRECTORS: &str = "Harbor {edition-Directors Cut}.mkv";
+const EXTENDED: &str = "Harbor {edition-Extended}.mkv";
+
+/// A new edition is the only recent item of a movie the last full scan found
+/// as several: it is not the whole movie, so no mapping is stored for it.
+#[tokio::test]
+async fn an_incremental_scan_stores_no_mapping_for_a_movie_with_editions() {
+    // One file known to Scryer, so only the full scan's list tells.
+    let (fixture, _files) = editions_fixture(MediaServerProvider::Plex, &[THEATRICAL]).await;
+    scan_all(
+        &fixture,
+        vec![
+            edition_item("71", "900", THEATRICAL),
+            edition_item("72", "900", DIRECTORS),
+        ],
+    )
+    .await;
+    assert!(has_editions(&fixture));
+
+    assert!(!scan_recent(&fixture, vec![edition_item("73", "900", EXTENDED)]).await);
+    assert!(stored(&fixture.mappings).is_empty());
+    assert!(has_editions(&fixture));
+}
+
+/// Before any full scan has listed editions, the files Scryer holds tell that
+/// a lone recent item is not the whole movie.
+#[tokio::test]
+async fn an_incremental_scan_before_a_full_one_maps_only_a_whole_movie() {
+    let (fixture, _files) =
+        editions_fixture(MediaServerProvider::Plex, &[THEATRICAL, DIRECTORS]).await;
+
+    assert!(!scan_recent(&fixture, vec![edition_item("72", "900", DIRECTORS)]).await);
+    assert!(stored(&fixture.mappings).is_empty());
+
+    // One item with every file as its versions is the whole movie.
+    let mut merged = edition_item("71", "900", THEATRICAL);
+    merged.file_names.push(DIRECTORS.to_string());
+    assert!(scan_recent(&fixture, vec![merged]).await);
+    assert_eq!(
+        stored(&fixture.mappings),
+        vec![row("title", EDITIONS_MOVIE_ID, "71")]
+    );
+}
+
+/// A second edition of a movie mapped to its first: the mapping is not moved
+/// to the new item, and the movie is listed as several until a full scan.
+#[tokio::test]
+async fn an_incremental_scan_lists_a_movie_that_gained_an_edition() {
+    for provider in [MediaServerProvider::Plex, MediaServerProvider::Jellyfin] {
+        let names = provider == MediaServerProvider::Plex;
+        let item = |id: &str, name: &str| {
+            let mut item = edition_item(id, "900", name);
+            if !names {
+                item.file_names.clear();
+            }
+            item
+        };
+        let (fixture, files) = editions_fixture(provider, &[THEATRICAL]).await;
+        scan_all(&fixture, vec![item("71", THEATRICAL)]).await;
+        let mapped_to_first = vec![row("title", EDITIONS_MOVIE_ID, "71")];
+        assert_eq!(stored(&fixture.mappings), mapped_to_first);
+
+        add_edition_file(&files, DIRECTORS).await;
+        assert!(!scan_recent(&fixture, vec![item("72", DIRECTORS)]).await);
+        assert_eq!(stored(&fixture.mappings), mapped_to_first);
+        assert!(has_editions(&fixture));
+
+        // The next full scan drops the mapping of the one item.
+        scan_all(
+            &fixture,
+            vec![item("71", THEATRICAL), item("72", DIRECTORS)],
+        )
+        .await;
+        assert!(stored(&fixture.mappings).is_empty());
+    }
+}
+
+/// Both items recent at once says the same.
+#[tokio::test]
+async fn an_incremental_scan_that_shows_both_editions_lists_the_movie() {
+    let (fixture, files) = editions_fixture(MediaServerProvider::Plex, &[THEATRICAL]).await;
+    scan_all(&fixture, vec![edition_item("71", "900", THEATRICAL)]).await;
+    add_edition_file(&files, DIRECTORS).await;
+
+    let both = vec![
+        edition_item("71", "900", THEATRICAL),
+        edition_item("72", "900", DIRECTORS),
+    ];
+    assert!(!scan_recent(&fixture, both).await);
+    assert!(has_editions(&fixture));
+}
+
+/// An upgrade that gives a movie's one file a new server item moves the
+/// mapping at once, and a second version of the same item keeps it.
+#[tokio::test]
+async fn an_incremental_scan_maps_a_replaced_or_unchanged_item() {
+    let (fixture, files) = editions_fixture(MediaServerProvider::Jellyfin, &[THEATRICAL]).await;
+    let unnamed = |id: &str| MediaServerCatalogItem {
+        file_names: Vec::new(),
+        ..edition_item(id, "900", THEATRICAL)
+    };
+    scan_all(&fixture, vec![unnamed("71")]).await;
+
+    assert!(scan_recent(&fixture, vec![unnamed("81")]).await);
+    let replaced = vec![row("title", EDITIONS_MOVIE_ID, "81")];
+    assert_eq!(stored(&fixture.mappings), replaced);
+
+    add_edition_file(&files, DIRECTORS).await;
+    assert!(scan_recent(&fixture, vec![unnamed("81")]).await);
+    assert_eq!(stored(&fixture.mappings), replaced);
+    assert!(!has_editions(&fixture));
+}
+
+/// A movie with editions gets one link per server, and no stored mapping:
+/// lifecycle safety reads the mapping as the whole movie.
+#[tokio::test]
+async fn a_movie_with_several_editions_links_to_the_one_with_the_primary_file() {
+    const MOVIE_ID: &str = "movie-harbor";
+    let mut fixture = fixture(MediaServerProvider::Plex).await;
+    let files = Arc::new(MockMediaFileRepo::default());
+    fixture.app = fixture.app.with_test_overrides({
+        let files = files.clone();
+        |services| {
+            services
+                .with_media_files(files)
+                .with_external_account_store(Arc::new(StubExternalAccounts {
+                    accounts: vec![scryer_domain::UserExternalAccount {
+                        provider: scryer_domain::ExternalAccountProvider::Plex,
+                        ..link("linked-viewer", CONNECTION_ID, "srv-user-1")
+                    }],
+                }))
+        }
+    });
+    let mut movie = make_due_hydration_title(MOVIE_ID, MediaFacet::Movie, 0);
+    movie.external_ids = vec![ExternalId::new("tmdb", "900")];
+    fixture
+        .app
+        .services
+        .catalog
+        .titles
+        .create_or_get_existing(movie)
+        .await
+        .expect("seed movie");
+    let viewer = library_viewer(
+        "linked-viewer",
+        Some(&scryer_domain::default_library_id_for_facet(
+            &MediaFacet::Movie,
+        )),
+    );
+    let scanned_link = async |catalog: Vec<MediaServerCatalogItem>| {
+        fixture.server.serve(catalog);
+        fixture
+            .app
+            .refresh_media_server_playback_mappings_for_connection(&fixture.connection)
+            .await
+            .expect("full scan");
+        fixture
+            .app
+            .media_server_playback_links(&viewer, MediaServerPlaybackEntityKind::Title, MOVIE_ID)
+            .await
+            .expect("links")
+            .into_iter()
+            .map(|link| link.href.rsplit("%2F").next().unwrap_or("").to_string())
+            .collect::<Vec<_>>()
+    };
+    let editions = || {
+        vec![
+            edition_item("71", "900", "Harbor {edition-Theatrical}.mkv"),
+            edition_item("72", "900", "Harbor {edition-Directors Cut}.mkv"),
+            edition_item("73", "901", "Another Film.mkv"),
+        ]
+    };
+
+    // No file known: the first edition the server lists.
+    assert_eq!(scanned_link(editions()).await, ["71"]);
+    assert_eq!(
+        fixture.mappings.count(MediaServerPlaybackEntityKind::Title),
+        0
+    );
+
+    files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: MOVIE_ID.to_string(),
+            file_path: "/movies/Harbor/Harbor {edition-Directors Cut}.mkv".to_string(),
+            ..Default::default()
+        })
+        .await
+        .expect("seed file");
+    assert_eq!(scanned_link(editions()).await, ["72"]);
+
+    // One edition left is the whole movie again; none left has no link.
+    let mut catalog = editions();
+    catalog.remove(1);
+    assert_eq!(scanned_link(catalog).await, ["71"]);
+    assert_eq!(
+        fixture.mappings.count(MediaServerPlaybackEntityKind::Title),
+        1
+    );
+    assert!(scanned_link(Vec::new()).await.is_empty());
 }

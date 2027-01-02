@@ -3852,6 +3852,10 @@ const ko: LocaleDictionary = {
     "서버가 네트워크 공유 로그인을 거부했습니다.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "서버에 해당 이름의 네트워크 공유가 없습니다.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "완료된 다운로드가 다른 다운로드와 공유될 수 있는 폴더에 있으며, 다운로드 클라이언트가 어떤 파일이 이 다운로드의 것인지 알려줄 수 없습니다.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "다운로드 클라이언트가 이 다운로드에 속한 파일을 아직 알려주지 않았습니다.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "완료된 다운로드를 읽을 수 없습니다.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
@@ -6554,6 +6558,17 @@ const ko: LocaleDictionary = {
   "discovery.section.loadMore": "더 불러오기",
   "discovery.panel.inLibrary": "라이브러리에 있음",
   "discovery.panel.watchTrailer": "예고편 보기",
+  "discovery.panel.trailer": "예고편",
+  "discovery.panel.playTrailer": "{{title}} 예고편 재생",
+  "discovery.panel.openTrailer": "새 탭에서 열기",
+  "discovery.panel.noTrailer": "이 타이틀에 등록된 예고편이 없습니다.",
+  "discovery.panel.noWatchOffers":
+    "해당 국가에 등록된 스트리밍, 대여 또는 구매 정보가 없습니다.",
+  "discovery.panel.noCast": "이 타이틀에 등록된 출연진이 없습니다.",
+  "discovery.panel.mediaFailed":
+    "출연진, 예고편, 시청 가능한 곳을 불러오지 못했습니다.",
+  "discovery.panel.relatedFailed": "비슷한 타이틀을 불러오지 못했습니다.",
+  "discovery.panel.noRelated": "아직 알려진 비슷한 타이틀이 없습니다.",
   "discovery.panel.becauseOf": "{{titles}} 기반 추천",
   "discovery.panel.partOfCollection": "{{collection}}의 일부",
   "discovery.panel.detailFailed":
@@ -9781,7 +9796,7 @@ const ko: LocaleDictionary = {
   "settings.releaseNumberingAlternate": "대체 순서",
   "settings.releaseNumberingDvd": "DVD 순서",
   "settings.releaseNumberingHelper":
-    "릴리스 이름의 에피소드 번호를 읽는 방식입니다.",
+    "릴리스 이름의 에피소드 번호를 읽는 방식입니다. 대체 순서나 DVD 순서를 선택하면 시리즈의 에피소드 목록도 해당 순서를 따릅니다.",
   "settings.libraryNumberingLabel": "라이브러리 번호 체계",
   "settings.libraryNumberingOfficial": "공식 시즌",
   "settings.libraryNumberingCommunity": "커뮤니티 시즌",
@@ -11557,6 +11572,8 @@ const ko: LocaleDictionary = {
   "move.kindLibraryHeading": "다른 라이브러리로 이동",
   "move.noOtherRoots":
     "이 라이브러리에는 옮길 다른 루트 폴더가 없습니다. 라이브러리에 루트를 추가하거나 타이틀을 다른 라이브러리로 옮기세요.",
+  "move.noOtherLibraries":
+    "이 타이틀을 받을 수 있는, 관리 중인 다른 라이브러리가 없습니다.",
   "move.back": "뒤로",
   "move.next": "다음",
   "move.destinationNoSelection": "선택된 타이틀이 없습니다.",
@@ -11605,6 +11622,16 @@ const ko: LocaleDictionary = {
   "move.changeDestination": "대상 변경",
   "move.manualMappingChanged":
     "카탈로그 위치가 변경되었습니다. 다음을 다시 클릭하기 전에 업데이트된 폴더를 검토하세요.",
+  "move.facetConversion":
+    "이 이동으로 미디어 유형이 {{from}}에서 {{to}}(으)로 바뀝니다. 파일 이름은 그대로 유지됩니다.",
+  "move.facetConversionSampled":
+    "일부 타이틀만 확인했으므로 다른 설정도 영향을 받을 수 있습니다.",
+  "move.facetSettingsChange": "이동 후 다르게 작동하는 설정:",
+  "move.facetSettingsUnused": "유지되지만 더 이상 사용되지 않는 설정:",
+  "move.facetSettingsRemoved": "제거되는 값:",
+  "move.facetSettingMalScore": "MyAnimeList 점수",
+  "move.facetSettingAnimeType": "애니메이션 유형",
+  "move.facetSettingAnimeStatus": "애니메이션 상태",
   "move.manualStructure":
     "파일 이름과 상대 디렉터리를 유지하면서 아래 대상 폴더를 사용하세요. 다음을 누르면 카탈로그가 업데이트되며, 파일을 이동했다고 간주합니다. Scryer는 파일을 확인하거나 변경하지 않습니다.",
   "move.manualSource": "현재 폴더",
@@ -15778,6 +15805,8 @@ const ko: LocaleDictionary = {
   "qualityProfiles.title.ownChoice": "이 타이틀에 설정됨",
   "qualityProfiles.title.saveFailed": "품질 프로필 선택을 저장하지 못했습니다.",
   "qualityProfiles.title.useLibrary": "라이브러리 설정 사용",
+  "rename.blocked.episodeOutsideOrder":
+    "이 파일에는 시리즈의 에피소드 순서에 번호가 없는 에피소드가 있어 현재 이름을 그대로 유지합니다.",
   "rename.blocked.episodeTypeUnknown":
     "이 파일에는 이 버전의 Scryer가 알지 못하는 유형의 에피소드가 있어 현재 이름을 그대로 유지합니다.",
   "rename.blocked.qualityProfileNamesUnavailable":

@@ -1441,6 +1441,19 @@ pub trait MetadataGateway: Send + Sync {
         Ok(answers)
     }
 
+    /// What a title panel shows of one title, in one answer; `None` when the
+    /// gateway does not know the title. An id the gateway merged into another
+    /// answers with that title.
+    async fn title_panel(
+        &self,
+        request: &crate::TitlePanelRequest<'_>,
+    ) -> AppResult<Option<crate::TitlePanel>> {
+        let _ = request;
+        Err(AppError::Repository(
+            "metadata gateway title panel is not implemented".into(),
+        ))
+    }
+
     /// The trailers of one title by its gateway title id, in the gateway's
     /// order. A title the gateway does not know has none.
     async fn title_trailers(

@@ -328,6 +328,10 @@ const pl: LocaleDictionary = {
     "Serwer odrzucił logowanie do udziału sieciowego.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "Serwer nie ma udziału sieciowego o tej nazwie.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "Ukończone pobieranie znajduje się w folderze, z którego mogą korzystać też inne pobierania, a klient pobierania nie potrafi wskazać, które pliki do niego należą.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "Klient pobierania jeszcze nie podał, które pliki należą do tego pobierania.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "Nie udało się odczytać ukończonego pobierania.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
@@ -6966,6 +6970,17 @@ const pl: LocaleDictionary = {
   "discovery.section.loadMore": "Wczytaj więcej",
   "discovery.panel.inLibrary": "W Twojej bibliotece",
   "discovery.panel.watchTrailer": "Obejrzyj zwiastun",
+  "discovery.panel.trailer": "Zwiastun",
+  "discovery.panel.playTrailer": "Odtwórz zwiastun tytułu {{title}}",
+  "discovery.panel.openTrailer": "Otwórz w nowej karcie",
+  "discovery.panel.noTrailer": "Brak zwiastuna dla tego tytułu.",
+  "discovery.panel.noWatchOffers":
+    "Brak ofert streamingu, wypożyczenia lub zakupu dla Twojego kraju.",
+  "discovery.panel.noCast": "Brak obsady dla tego tytułu.",
+  "discovery.panel.mediaFailed":
+    "Nie udało się wczytać obsady, zwiastuna i miejsc, gdzie można obejrzeć tytuł.",
+  "discovery.panel.relatedFailed": "Nie udało się wczytać podobnych tytułów.",
+  "discovery.panel.noRelated": "Nie są jeszcze znane żadne podobne tytuły.",
   "discovery.panel.becauseOf": "Sugerowane ze względu na: {{titles}}",
   "discovery.panel.partOfCollection": "Część kolekcji {{collection}}",
   "discovery.panel.detailFailed":
@@ -10161,7 +10176,7 @@ const pl: LocaleDictionary = {
   "settings.releaseNumberingAlternate": "Kolejność alternatywna",
   "settings.releaseNumberingDvd": "Kolejność DVD",
   "settings.releaseNumberingHelper":
-    "Jak odczytywane są numery odcinków w nazwach wydań.",
+    "Jak odczytywane są numery odcinków w nazwach wydań. Przy kolejności alternatywnej lub DVD serial wyświetla w tej kolejności także swoje odcinki.",
   "settings.libraryNumberingLabel": "Numeracja biblioteki",
   "settings.libraryNumberingOfficial": "Sezony oficjalne",
   "settings.libraryNumberingCommunity": "Sezony społeczności",
@@ -13458,6 +13473,8 @@ const pl: LocaleDictionary = {
   "move.kindLibraryHeading": "Przenieś do innej biblioteki",
   "move.noOtherRoots":
     "Ta biblioteka nie ma innego folderu głównego, do którego można przenieść. Dodaj go do biblioteki lub przenieś tytuł do innej biblioteki.",
+  "move.noOtherLibraries":
+    "Nie zarządzasz żadną inną biblioteką, która może przyjąć ten tytuł.",
   "move.back": "Wstecz",
   "move.next": "Dalej",
   "move.destinationNoSelection": "Nie zaznaczono żadnych tytułów.",
@@ -13508,6 +13525,16 @@ const pl: LocaleDictionary = {
   "move.changeDestination": "Zmień miejsce docelowe",
   "move.manualMappingChanged":
     "Lokalizacje katalogu się zmieniły. Przejrzyj zaktualizowane foldery przed ponownym kliknięciem „Dalej”.",
+  "move.facetConversion":
+    "To przeniesienie zmienia typ multimediów z {{from}} na {{to}}. Nazwy plików pozostają bez zmian.",
+  "move.facetConversionSampled":
+    "Sprawdzono tylko część tytułów, więc zmiana może dotyczyć też innych ustawień.",
+  "move.facetSettingsChange": "Ustawienia, które będą potem działać inaczej:",
+  "move.facetSettingsUnused": "Ustawienia zachowane, ale już nieużywane:",
+  "move.facetSettingsRemoved": "Wartości, które zostaną usunięte:",
+  "move.facetSettingMalScore": "Ocena MyAnimeList",
+  "move.facetSettingAnimeType": "Typ anime",
+  "move.facetSettingAnimeStatus": "Status anime",
   "move.manualStructure":
     "Użyj poniższych folderów docelowych, zachowując nazwy plików i względne katalogi. „Dalej” aktualizuje katalog i zakłada, że pliki zostały przeniesione; Scryer ich nie sprawdzi ani nie zmieni.",
   "move.manualSource": "Bieżący folder",
@@ -16320,6 +16347,8 @@ const pl: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Nie udało się zapisać wyboru profilu jakości.",
   "qualityProfiles.title.useLibrary": "Użyj ustawienia biblioteki",
+  "rename.blocked.episodeOutsideOrder":
+    "Ten plik zawiera odcinek, dla którego kolejność odcinków serialu nie ma numeru, więc zachowuje obecną nazwę.",
   "rename.blocked.episodeTypeUnknown":
     "Ten plik zawiera odcinek typu, którego ta wersja Scryera nie zna, więc zachowuje obecną nazwę.",
   "rename.blocked.qualityProfileNamesUnavailable":

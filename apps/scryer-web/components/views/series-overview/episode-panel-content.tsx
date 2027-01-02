@@ -43,6 +43,7 @@ export type EpisodePanelContentProps = {
     episodeId?: string,
   ) => Promise<void> | void;
   onAssignFileToEpisode?: (fileId: string) => void;
+  onMoveFileToQualityProfile?: (fileId: string) => void;
   onRefreshSubtitles?: () => Promise<void> | void;
   onTabChange: (tab: EpisodePanelTab | "history") => void;
   showHistoryTab: boolean;
@@ -65,6 +66,7 @@ export const EpisodePanelContent = React.memo(function EpisodePanelContent({
   onDeleteFile,
   onMakePrimaryFile,
   onAssignFileToEpisode,
+  onMoveFileToQualityProfile,
   onRefreshSubtitles,
   onTabChange,
   showHistoryTab,
@@ -135,6 +137,7 @@ export const EpisodePanelContent = React.memo(function EpisodePanelContent({
           onDeleteFile={onDeleteFile}
           onMakePrimaryFile={onMakePrimaryFile}
           onAssignFileToEpisode={onAssignFileToEpisode}
+          onMoveFileToQualityProfile={onMoveFileToQualityProfile}
           primaryMovieFileUpdatingId={primaryMovieFileUpdatingId}
         />
       </TabsContent>

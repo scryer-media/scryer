@@ -133,7 +133,19 @@ query Titles($ids: [Int!]!, $language: String!, $includeEpisodes: Boolean! = fal
       }
       episode_orders {
         season_type
-        entries { tvdb_id season_number episode_number absolute_number contiguous_absolute_number name }
+        entries {
+          tvdb_id
+          tmdb_id
+          season_number
+          episode_number
+          absolute_number
+          contiguous_absolute_number
+          name
+          aired
+          runtime_minutes
+          overview
+          image_url
+        }
       }
       anime_mappings {
         mal_id

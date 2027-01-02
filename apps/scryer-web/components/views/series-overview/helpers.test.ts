@@ -11,6 +11,7 @@ import {
   buildSeriesTimelineItems,
   compareEpisodesNewestFirst,
   episodeDisplayNumber,
+  episodeSearchScope,
   episodeSortValue,
   layoutSeasonHeadings,
   seasonHeading,
@@ -283,5 +284,24 @@ test("a newly aired episode not mapped yet still sorts first", () => {
       ["e14", "Season 2: Fixture Saga Part 2"],
       ["e12", "Season 1"],
     ],
+  );
+});
+
+test("an episode without a number has nothing to search for", () => {
+  assert.equal(
+    episodeSearchScope({ seasonNumber: null, episodeNumber: null }, "1"),
+    null,
+  );
+  assert.equal(
+    episodeSearchScope({ seasonNumber: null, episodeNumber: "4" }, null),
+    null,
+  );
+  assert.deepEqual(
+    episodeSearchScope({ seasonNumber: null, episodeNumber: "4" }, "2"),
+    { season: "2", episode: "4" },
+  );
+  assert.deepEqual(
+    episodeSearchScope({ seasonNumber: "0", episodeNumber: "3" }, "1"),
+    { season: "0", episode: "3" },
   );
 });

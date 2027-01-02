@@ -1445,6 +1445,34 @@ pub struct CollectionPosterUrlUpdate {
     pub poster_url: String,
 }
 
+/// One episode row taking its number in another TVDB order. Everything else on
+/// the row, its files, monitoring and history included, stays.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EpisodeRenumber {
+    pub episode_id: String,
+    pub season_number: String,
+    pub episode_number: String,
+    /// The season's collection, or `None` when the season does not exist yet.
+    pub collection_id: Option<String>,
+    /// Set when the episode becomes, or stops being, a special.
+    pub episode_type: Option<scryer_domain::EpisodeType>,
+}
+
+/// A title's episode rows moving from one TVDB order to another.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct EpisodeOrderSwitch {
+    pub renumbered: Vec<EpisodeRenumber>,
+    /// Rows whose episode the new order replaces, or that only the order left
+    /// behind holds. One with a file linked keeps the row, without numbers;
+    /// the others are removed.
+    pub retired_episode_ids: Vec<String>,
+    /// Rows whose number the new order gives to another episode. They lose
+    /// the number and are kept, with or without a file.
+    pub displaced_episode_ids: Vec<String>,
+    /// The order the rows follow afterwards; `None` is the official one.
+    pub follows: Option<scryer_domain::NumberingBridgeSource>,
+}
+
 /// One episode's library layout as [`ShowRepository::apply_episode_layouts`]
 /// writes it; `None` clears it back to the official numbers.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -5750,6 +5778,33 @@ pub trait ShowRepository: Send + Sync {
     ) -> AppResult<()> {
         Ok(())
     }
+    /// The TVDB order `title_id`'s episode rows are numbered by, or `None`
+    /// when they follow the official one. A title that follows an order stores
+    /// no bridge: its rows already carry that order's numbers.
+    async fn get_followed_episode_order(
+        &self,
+        _title_id: &str,
+    ) -> AppResult<Option<scryer_domain::NumberingBridgeSource>> {
+        Ok(None)
+    }
+    /// Record which TVDB order `title_id`'s episode rows follow, in place of
+    /// any stored bridge.
+    async fn set_followed_episode_order(
+        &self,
+        _title_id: &str,
+        _order: scryer_domain::NumberingBridgeSource,
+    ) -> AppResult<()> {
+        Ok(())
+    }
+    /// Renumber `title_id`'s episode rows from one TVDB order to another and
+    /// record the order they now follow, in one transaction.
+    async fn apply_episode_order_switch(
+        &self,
+        _title_id: &str,
+        _switch: &EpisodeOrderSwitch,
+    ) -> AppResult<()> {
+        Ok(())
+    }
     /// The layout seasons `title_id` froze for its `numbering` layout
     /// entries. Defaulted like the bridge: a store that keeps none reports
     /// none.
@@ -6680,6 +6735,9 @@ pub struct MediaServerCatalogItem {
     pub season_number: Option<i32>,
     pub episode_number: Option<i32>,
     pub episode_number_end: Option<i32>,
+    /// Names, without folders, of the files a movie item plays, when the
+    /// payload lists them.
+    pub file_names: Vec<String>,
 }
 
 #[async_trait]
@@ -13057,6 +13115,20 @@ pub trait MediaFileRepository: Send + Sync {
         ))
     }
 
+    /// Give a catalogued file that names no release the details of the release
+    /// its bytes came from. `release` names the row as it was read: its title,
+    /// path, size and quality profile. The write is guarded, so a row that
+    /// changed since, or that already names a release, is left alone. Returns
+    /// whether the row was written.
+    async fn attach_release_to_scanned_media_file(
+        &self,
+        file_id: &str,
+        release: &InsertMediaFileInput,
+    ) -> AppResult<bool> {
+        let _ = (file_id, release);
+        Ok(false)
+    }
+
     async fn score_evaluation_episode_ids(&self, file: &TitleMediaFile) -> AppResult<Vec<String>> {
         let mut ids: Vec<_> = self
             .list_media_files_for_title(&file.title_id)
@@ -13357,6 +13429,13 @@ pub trait MediaFileRepository: Send + Sync {
     /// once, in no particular order.
     async fn list_episode_ids_with_files_for_title(&self, title_id: &str)
     -> AppResult<Vec<String>>;
+
+    /// The episodes of `title_id` that any stored file is linked to, one
+    /// waiting in the recycle bin included, each once. The default answers
+    /// for live files only.
+    async fn list_linked_episode_ids_for_title(&self, title_id: &str) -> AppResult<Vec<String>> {
+        self.list_episode_ids_with_files_for_title(title_id).await
+    }
 
     /// The files of `title_id` that may hold a film: with
     /// `Some(series_movie_link_id)`, the files mapped to that series movie;
@@ -15612,6 +15691,9 @@ pub struct LifecycleCandidateQuery {
     /// judges it. A candidate without decided actions matches none.
     pub action_heads: Vec<scryer_rules::lifecycle_actions::LifecycleActionHead>,
     pub limit: Option<usize>,
+    /// How many matching candidates to skip, soonest due first. Applied only
+    /// together with `limit`.
+    pub offset: usize,
 }
 
 /// One repeat match to record, as [`LifecycleCandidateRepository::record_candidate_match`]
@@ -15663,6 +15745,9 @@ pub trait LifecycleCandidateRepository: Send + Sync {
         &self,
         query: &LifecycleCandidateQuery,
     ) -> AppResult<Vec<scryer_domain::LifecycleCandidate>>;
+
+    /// How many candidates `query` matches, whatever its `limit` and `offset`.
+    async fn count_candidates(&self, query: &LifecycleCandidateQuery) -> AppResult<u64>;
 
     async fn max_subject_match_generation(
         &self,
@@ -18523,6 +18608,38 @@ impl IndexerGrabSelection {
     }
 }
 
+/// The folders download clients write their finished downloads under, as read
+/// during one pass over completed downloads. Each client is asked once in the
+/// pass, however many downloads it finished and whether or not it answers.
+#[derive(Debug, Default)]
+pub struct ClientOutputFolders {
+    by_client: Mutex<HashMap<String, ClientOutputFoldersCell>>,
+}
+
+type ClientOutputFoldersCell = Arc<tokio::sync::OnceCell<Option<Arc<[String]>>>>;
+
+impl ClientOutputFolders {
+    /// The folders of `client_id`, from `read` the first time they are asked
+    /// for. `None` when the client did not say.
+    pub async fn of_client<F>(
+        &self,
+        client_id: &str,
+        read: impl FnOnce() -> F + Send,
+    ) -> Option<Arc<[String]>>
+    where
+        F: Future<Output = Option<Arc<[String]>>> + Send,
+    {
+        let cell = {
+            let mut by_client = self
+                .by_client
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            Arc::clone(by_client.entry(client_id.to_string()).or_default())
+        };
+        cell.get_or_init(read).await.clone()
+    }
+}
+
 #[async_trait]
 pub trait DownloadClient: Send + Sync {
     async fn indexer_grab_clients(
@@ -18931,6 +19048,25 @@ pub trait DownloadClient: Send + Sync {
         _download_client_item_id: &str,
     ) -> AppResult<Vec<scryer_domain::PostedFileName>> {
         Ok(Vec::new())
+    }
+
+    /// Whether [`Self::get_client_status`] is this client's own read, so its
+    /// failure means the client did not answer, not that it has no status.
+    fn reads_client_status(&self) -> bool {
+        false
+    }
+
+    /// Which files under `completed.dest_dir` are the download's, asked when
+    /// its path on this host is settled and before anything there is read.
+    /// Only a client that can write several downloads into one folder has
+    /// more to say than the row it reported. `folders` is what the clients
+    /// said of their own folders earlier in the same pass.
+    async fn completed_download_content(
+        &self,
+        completed: &CompletedDownload,
+        _folders: &ClientOutputFolders,
+    ) -> AppResult<scryer_domain::DownloadContent> {
+        Ok(completed.content.clone())
     }
 
     /// Fetch a single completed download by its client-scoped source

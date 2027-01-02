@@ -325,6 +325,10 @@ const sv: LocaleDictionary = {
     "Servern nekade inloggningen till nätverksresursen.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "Servern har ingen nätverksresurs med det namnet.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "Den slutförda nedladdningen ligger i en mapp som andra nedladdningar också kan använda, och nedladdningsklienten kan inte ange vilka filer som är dess.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "Nedladdningsklienten har ännu inte angett vilka filer som hör till den här nedladdningen.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "Den slutförda nedladdningen kunde inte läsas.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
@@ -6883,6 +6887,18 @@ const sv: LocaleDictionary = {
   "discovery.section.loadMore": "Läs in fler",
   "discovery.panel.inLibrary": "I ditt bibliotek",
   "discovery.panel.watchTrailer": "Se trailer",
+  "discovery.panel.trailer": "Trailer",
+  "discovery.panel.playTrailer": "Spela upp trailern till {{title}}",
+  "discovery.panel.openTrailer": "Öppna i en ny flik",
+  "discovery.panel.noTrailer":
+    "Ingen trailer finns angiven för den här titeln.",
+  "discovery.panel.noWatchOffers":
+    "Inga erbjudanden om streaming, hyra eller köp finns angivna för ditt land.",
+  "discovery.panel.noCast": "Ingen rollista finns angiven för den här titeln.",
+  "discovery.panel.mediaFailed":
+    "Det gick inte att läsa in rollistan, trailern och var du kan titta.",
+  "discovery.panel.relatedFailed": "Det gick inte att läsa in liknande titlar.",
+  "discovery.panel.noRelated": "Inga liknande titlar är kända ännu.",
   "discovery.panel.becauseOf": "Föreslås på grund av {{titles}}",
   "discovery.panel.partOfCollection": "Del av {{collection}}",
   "discovery.panel.detailFailed":
@@ -10073,7 +10089,8 @@ const sv: LocaleDictionary = {
   "settings.releaseNumberingOfficial": "Officiell ordning",
   "settings.releaseNumberingAlternate": "Alternativ ordning",
   "settings.releaseNumberingDvd": "DVD-ordning",
-  "settings.releaseNumberingHelper": "Hur avsnittsnummer i utgåvenamn läses.",
+  "settings.releaseNumberingHelper":
+    "Hur avsnittsnummer i utgåvenamn läses. Med alternativ ordning eller DVD-ordning listar serien även sina avsnitt i den ordningen.",
   "settings.libraryNumberingLabel": "Numrering i biblioteket",
   "settings.libraryNumberingOfficial": "Officiella säsonger",
   "settings.libraryNumberingCommunity": "Communityns säsonger",
@@ -13370,6 +13387,8 @@ const sv: LocaleDictionary = {
   "move.kindLibraryHeading": "Flytta till ett annat bibliotek",
   "move.noOtherRoots":
     "Biblioteket har ingen annan rotmapp att flytta till. Lägg till en i biblioteket eller flytta titeln till ett annat bibliotek.",
+  "move.noOtherLibraries":
+    "Du hanterar inget annat bibliotek som kan ta emot den här titeln.",
   "move.back": "Tillbaka",
   "move.next": "Nästa",
   "move.destinationNoSelection": "Inga titlar är markerade.",
@@ -13421,6 +13440,17 @@ const sv: LocaleDictionary = {
   "move.changeDestination": "Ändra mål",
   "move.manualMappingChanged":
     "Katalogplatserna har ändrats. Granska de uppdaterade mapparna innan du klickar på Nästa igen.",
+  "move.facetConversion":
+    "Den här flytten ändrar medietypen från {{from}} till {{to}}. Filnamnen förblir desamma.",
+  "move.facetConversionSampled":
+    "Bara ett urval av titlarna kontrollerades, så även andra inställningar kan påverkas.",
+  "move.facetSettingsChange": "Inställningar som fungerar annorlunda efteråt:",
+  "move.facetSettingsUnused":
+    "Inställningar som behålls men inte längre används:",
+  "move.facetSettingsRemoved": "Värden som tas bort:",
+  "move.facetSettingMalScore": "MyAnimeList-poäng",
+  "move.facetSettingAnimeType": "Animetyp",
+  "move.facetSettingAnimeStatus": "Animestatus",
   "move.manualStructure":
     "Använd målmapparna nedan och behåll filnamn och relativa kataloger. Nästa uppdaterar katalogen och litar på att du har flyttat filerna; Scryer kontrollerar eller ändrar dem inte.",
   "move.manualSource": "Nuvarande mapp",
@@ -16240,6 +16270,8 @@ const sv: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Det gick inte att spara valet av kvalitetsprofil.",
   "qualityProfiles.title.useLibrary": "Använd bibliotekets inställning",
+  "rename.blocked.episodeOutsideOrder":
+    "Den här filen innehåller ett avsnitt som seriens avsnittsordning inte har något nummer för, så den behåller sitt nuvarande namn.",
   "rename.blocked.episodeTypeUnknown":
     "Den här filen innehåller ett avsnitt av en typ som den här versionen av Scryer inte känner till, så den behåller sitt nuvarande namn.",
   "rename.blocked.qualityProfileNamesUnavailable":

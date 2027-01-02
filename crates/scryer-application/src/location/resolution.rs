@@ -983,8 +983,14 @@ pub async fn file_version(path: &Path) -> AppResult<String> {
         .fingerprint(path)
         .await
         .map_err(|reading| file_error(path, reading.absence()))?;
+    file_version_read(path, &mark).await
+}
+
+/// [`file_version`] of an entry whose read `mark` the caller already has.
+/// Probes: one for a symlink's target; none for a file.
+pub(crate) async fn file_version_read(path: &Path, mark: &crate::disk::Mark) -> AppResult<String> {
     if mark.kind() == Some(crate::disk::EntryKind::Symlink) {
-        let target = disk
+        let target = Disk::process()
             .read_link(path)
             .await
             .map_err(|error| file_error(path, error.words()))?;
@@ -996,7 +1002,7 @@ pub async fn file_version(path: &Path) -> AppResult<String> {
             path_to_stored_string(&target)
         ));
     }
-    file_version_of(path, &mark)
+    file_version_of(path, mark)
 }
 
 /// Whether `actual`, a version read now, still holds `recorded`, as the disk
@@ -1023,6 +1029,72 @@ pub(crate) async fn regular_file_snapshot(path: &Path) -> AppResult<(String, cra
         .map_err(|reading| file_error(path, reading.absence()))?;
     let version = file_version_of(path, &mark)?;
     Ok((version, mark))
+}
+
+/// One read of a library media file's own name: a regular file, or a link
+/// kept as a link. Anything else is refused. Links are not followed. Probes:
+/// one.
+pub(crate) async fn media_entry_mark(path: &Path) -> AppResult<crate::disk::Mark> {
+    use crate::disk::EntryKind;
+    let mark = Disk::process()
+        .fingerprint(path)
+        .await
+        .map_err(|reading| file_error(path, reading.absence()))?;
+    match mark.kind() {
+        Some(EntryKind::File | EntryKind::Symlink) => Ok(mark),
+        _ => Err(file_error(path, "not a regular file or a link")),
+    }
+}
+
+/// What a library media file's name is, and the file its content is read
+/// from: the same read for a regular file, and for a link the file it names.
+pub(crate) struct MediaFileSnapshot {
+    /// The version of the name itself, as [`file_version`] writes it.
+    pub(crate) version: String,
+    content: crate::disk::Mark,
+    linked: bool,
+}
+
+impl MediaFileSnapshot {
+    /// Probes: one read of the name; for a link, one of its target text and
+    /// one of the file it names.
+    pub(crate) async fn read(path: &Path) -> AppResult<Self> {
+        let entry = media_entry_mark(path).await?;
+        let version = file_version_read(path, &entry).await?;
+        if entry.kind() != Some(crate::disk::EntryKind::Symlink) {
+            return Ok(Self {
+                version,
+                content: entry,
+                linked: false,
+            });
+        }
+        let content = Disk::process()
+            .fingerprint_followed(path)
+            .await
+            .map_err(|reading| file_error(path, reading.absence()))?;
+        if content.kind() != Some(crate::disk::EntryKind::File) {
+            return Err(file_error(path, "the link does not name a regular file"));
+        }
+        Ok(Self {
+            version,
+            content,
+            linked: true,
+        })
+    }
+
+    /// Whether the content's file is `size` bytes long.
+    pub(crate) fn is_len(&self, size: u64) -> bool {
+        self.content.is_len(size)
+    }
+
+    /// Whether the name and its content held from this read to `after`. A
+    /// link's own version says nothing of the file it names, so that file is
+    /// held to its own read as well. No probe.
+    pub(crate) fn held_until(&self, after: &Self) -> bool {
+        version_still_holds(&after.version, &self.version)
+            && self.linked == after.linked
+            && (!self.linked || Disk::process().held_between_reads(&self.content, &after.content))
+    }
 }
 
 /// A regular file's stored version from the disk service's read of it.
@@ -1376,5 +1448,56 @@ mod native_name_tests {
                 "scryer-path-v1:{platform}:/library/movie{marker} (3).mkv"
             ))
         );
+    }
+}
+
+#[cfg(all(test, unix, unit_test_group = "6"))]
+mod media_file_snapshot_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_link_holds_only_while_it_and_the_file_it_names_hold() {
+        let temp = tempfile::tempdir().unwrap();
+        let target = temp.path().join("synthetic-target.mkv");
+        let link = temp.path().join("synthetic-link.mkv");
+        std::fs::write(&target, b"synthetic content").unwrap();
+        std::os::unix::fs::symlink(&target, &link).unwrap();
+
+        let before = MediaFileSnapshot::read(&link).await.unwrap();
+        assert!(before.is_len(17), "a link's length is its file's");
+        assert_eq!(before.version, file_version(&link).await.unwrap());
+        assert!(before.held_until(&MediaFileSnapshot::read(&link).await.unwrap()));
+
+        // The same length, written again: the link itself reads as before.
+        std::fs::write(&target, b"SYNTHETIC CONTENT").unwrap();
+        std::fs::File::open(&target)
+            .unwrap()
+            .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000))
+            .unwrap();
+        let rewritten = MediaFileSnapshot::read(&link).await.unwrap();
+        assert_eq!(rewritten.version, before.version);
+        assert!(!before.held_until(&rewritten));
+
+        let other = temp.path().join("synthetic-other.mkv");
+        std::fs::write(&other, b"synthetic content").unwrap();
+        std::fs::remove_file(&link).unwrap();
+        std::os::unix::fs::symlink(&other, &link).unwrap();
+        let repointed = MediaFileSnapshot::read(&link).await.unwrap();
+        assert!(!rewritten.held_until(&repointed));
+
+        std::fs::remove_file(&other).unwrap();
+        assert!(MediaFileSnapshot::read(&link).await.is_err(), "a dead link");
+    }
+
+    #[tokio::test]
+    async fn a_regular_file_holds_by_its_own_version() {
+        let temp = tempfile::tempdir().unwrap();
+        let file = temp.path().join("synthetic.mkv");
+        std::fs::write(&file, b"synthetic").unwrap();
+        let before = MediaFileSnapshot::read(&file).await.unwrap();
+        assert!(before.held_until(&MediaFileSnapshot::read(&file).await.unwrap()));
+        std::fs::write(&file, b"synthetic, longer").unwrap();
+        assert!(!before.held_until(&MediaFileSnapshot::read(&file).await.unwrap()));
+        assert!(MediaFileSnapshot::read(temp.path()).await.is_err());
     }
 }

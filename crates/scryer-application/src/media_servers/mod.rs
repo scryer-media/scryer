@@ -115,6 +115,7 @@ pub(crate) use refresh::map_media_server_path;
 pub(crate) mod scanner;
 mod users;
 
+pub(crate) use playback::EditionItems;
 pub use playback::MediaServerPlaybackLink;
 pub use scanner::start_background_media_server_playback_reconciliation_loop;
 

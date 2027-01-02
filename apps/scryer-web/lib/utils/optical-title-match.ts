@@ -5,30 +5,18 @@
  * names found. A match is only suggested: the operator picks the title.
  */
 
+import { nameWords } from "./name-words.ts";
+
 /** Words a label carries that are never part of the name. */
 const LABEL_NOISE =
   /\b(?:(?:s|season|series|staffel|saison)\s?\d{1,2}(?:\s?(?:d|disc|disk|dvd|bd)\s?\d{1,2})?|(?:1st|2nd|3rd|\d{1,2}th|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth) season|season (?:one|two|three|four|five|six|seven|eight|nine|ten)|(?:d|disc|disk|cd|dvd|bd|vol|volume)\s?(?:\d{1,3}|one|two|three|four)|side [ab]|(?:the )?complete (?:series|collection)|ntsc|pal|region\s?(?:\d|[abc]|free)|r[0-6]|dvd(?: ?video)?|video ts|blu ?ray|bdmv|bdrom|uhd|4k|ws|fs|widescreen|fullscreen|16x9|4x3)\b/g;
 
 const YEAR = /^(?:19|20)\d{2}$/;
 
-/** A name as its words, without case, accents and punctuation. */
-function words(name: string): string[] {
-  return name
-    .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/['’`]/g, "")
-    .replace(/&/g, " and ")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim()
-    .split(" ")
-    .filter((word) => word !== "");
-}
-
 /** The name a disc's volume label carries; empty when it carries none. */
 export function discLabelName(label: string | null): string {
   if (!label) return "";
-  const spaced = words(label).join(" ");
+  const spaced = nameWords(label).join(" ");
   return spaced.replace(LABEL_NOISE, " ").replace(/\s+/g, " ").trim();
 }
 
@@ -64,7 +52,7 @@ const startsWith = (name: readonly string[], start: readonly string[]) =>
  * same name, 1 one name begins the other and is more than half of it, 0 not.
  */
 function labelFit(label: readonly string[], title: LabelledTitle): number {
-  const name = withoutArticle(words(title.name));
+  const name = withoutArticle(nameWords(title.name));
   const same = (other: readonly string[]) => other.join("") === name.join("");
   const year = label.at(-1) ?? "";
   if (label.length > 1 && YEAR.test(year)) {

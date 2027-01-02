@@ -121,36 +121,6 @@ export function TitleSettingsPanel({
   // wizard, which asks whether this is a root move or a library transfer
   // before it asks where. No destination is pre-picked here.
   const [moveOpen, setMoveOpen] = React.useState(false);
-  // Every library, not just the title's own: a destination in another library
-  // is a cross-library transfer (FR-055/FR-056), and the move dialog owns the
-  // rules for which destinations are pickable.
-  const moveLibraries = React.useMemo(
-    () =>
-      libraries.length > 0
-        ? libraries.map((entry) => ({
-            id: entry.id,
-            name:
-              entry.name?.trim() ||
-              (entry.id === title.libraryId
-                ? title.libraryName?.trim() || entry.id
-                : entry.id),
-            roots: entry.roots,
-          }))
-        : [
-            {
-              id: title.libraryId,
-              name: currentLibraryName || title.libraryId,
-              roots: rootFolders,
-            },
-          ],
-    [
-      currentLibraryName,
-      libraries,
-      rootFolders,
-      title.libraryId,
-      title.libraryName,
-    ],
-  );
   const movedTitle = {
     id: title.id,
     name: title.name,
@@ -233,7 +203,6 @@ export function TitleSettingsPanel({
         open={moveOpen}
         onOpenChange={setMoveOpen}
         titles={[movedTitle]}
-        libraries={moveLibraries}
         initialRootId={null}
       />
     </div>

@@ -86,6 +86,37 @@ fn lifecycle_list_limit(limit: Option<i32>) -> usize {
         .min(LIFECYCLE_LIST_MAX_LIMIT) as usize
 }
 
+/// The candidate filter the listing and its count share.
+#[cfg(feature = "resolvers")]
+fn lifecycle_candidate_filter(
+    rule_set_id: Option<ID>,
+    states: Option<Vec<LifecycleCandidateState>>,
+    library_id: Option<ID>,
+    actions: Option<Vec<LifecycleActionHead>>,
+    rule_states: Option<Vec<LifecycleRuleState>>,
+) -> scryer_application::lifecycle_rules::LifecycleCandidateFilter {
+    scryer_application::lifecycle_rules::LifecycleCandidateFilter {
+        rule_set_id: rule_set_id.map(String::from),
+        states: states
+            .unwrap_or_default()
+            .into_iter()
+            .map(crate::mappers::lifecycle_candidate_state_into_application)
+            .collect(),
+        library_id: library_id.map(String::from),
+        action_heads: actions
+            .unwrap_or_default()
+            .into_iter()
+            .map(crate::mappers::lifecycle_action_head_into_application)
+            .collect(),
+        rule_states: rule_states
+            .unwrap_or_default()
+            .into_iter()
+            .map(crate::mappers::lifecycle_rule_state_into_application)
+            .collect(),
+        ..Default::default()
+    }
+}
+
 fn title_catalog_page_limit(limit: Option<i32>) -> usize {
     limit
         .unwrap_or(TITLE_CATALOG_PAGE_SIZE as i32)
@@ -106,7 +137,7 @@ fn lifecycle_list_limit_defaults_and_caps_like_action_runs() {
     assert_eq!(lifecycle_list_limit(None), 50);
     assert_eq!(lifecycle_list_limit(Some(0)), 50);
     assert_eq!(lifecycle_list_limit(Some(-3)), 50);
-    // The web asks for 25 runs and 200 candidates.
+    // The web asks for 25 runs, 100 candidates to list and 200 to confirm.
     assert_eq!(lifecycle_list_limit(Some(25)), 25);
     assert_eq!(lifecycle_list_limit(Some(200)), 200);
     assert_eq!(lifecycle_list_limit(Some(i32::MAX)), 200);
@@ -3123,6 +3154,22 @@ impl JobAndDownloadQueries {
         Ok(item.map(|item| from_discovery_item(&app, item)))
     }
 
+    /// Cast, trailers, where to watch and the other facts of one discovery title, read from the metadata gateway. Returns null when `discoveryItemDetail` would return null for the same input.
+    async fn discovery_title_media(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Discovery item identity and scope used for the lookup.")]
+        input: DiscoveryItemDetailInput,
+    ) -> GqlResult<Option<DiscoveryTitleMediaPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let media = app
+            .discovery_title_media(&actor, discovery_item_detail_query_from_input(input))
+            .await
+            .map_err(to_gql_error)?;
+        Ok(media.map(|media| mappers::from_discovery_title_media(&app, media)))
+    }
+
     /// The ranking components of one discovery item, read only for that item, in the order the metadata gateway gave them. Returns null when `discoveryItemDetail` would return null for the same input, and an empty list when the item has none stored.
     async fn discovery_item_rank_components(
         &self,
@@ -4401,8 +4448,12 @@ impl AcquisitionQueries {
         )]
         rule_states: Option<Vec<LifecycleRuleState>>,
 
-        #[graphql(desc = "Maximum number of candidates to return; defaults to 50, at most 200.")]
+        #[graphql(
+            desc = "Maximum number of candidates to return; defaults to 50, at most 200, or at most 100 when `actionSequence` or `sequenceSteps` is selected."
+        )]
         limit: Option<i32>,
+        #[graphql(desc = "How many candidates to skip, for the pages after the first.")]
+        offset: Option<i32>,
     ) -> GqlResult<Vec<LifecycleCandidate>> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
@@ -4414,26 +4465,16 @@ impl AcquisitionQueries {
             .list_lifecycle_candidates(
                 &actor,
                 scryer_application::lifecycle_rules::LifecycleCandidateFilter {
-                    rule_set_id: rule_set_id.map(String::from),
-                    states: states
-                        .unwrap_or_default()
-                        .into_iter()
-                        .map(crate::mappers::lifecycle_candidate_state_into_application)
-                        .collect(),
-                    library_id: library_id.map(String::from),
-                    action_heads: actions
-                        .unwrap_or_default()
-                        .into_iter()
-                        .map(crate::mappers::lifecycle_action_head_into_application)
-                        .collect(),
-                    rule_states: rule_states
-                        .unwrap_or_default()
-                        .into_iter()
-                        .map(crate::mappers::lifecycle_rule_state_into_application)
-                        .collect(),
                     skip_sequence_projection,
-
                     limit: Some(lifecycle_list_limit(limit)),
+                    offset: usize::try_from(offset.unwrap_or(0)).unwrap_or(0),
+                    ..lifecycle_candidate_filter(
+                        rule_set_id,
+                        states,
+                        library_id,
+                        actions,
+                        rule_states,
+                    )
                 },
             )
             .await
@@ -4442,6 +4483,39 @@ impl AcquisitionQueries {
             .into_iter()
             .map(crate::mappers::from_lifecycle_candidate)
             .collect())
+    }
+
+    /// Count the lifecycle candidates the same filters list across every page of `lifecycleCandidates`; requires system-settings management permission.
+    ///
+    /// Zero while lifecycle is switched off for the instance.
+    async fn lifecycle_candidate_count(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Count candidates of this rule set only.")] rule_set_id: Option<ID>,
+        #[graphql(desc = "Count candidates in these lifecycle states only.")] states: Option<
+            Vec<LifecycleCandidateState>,
+        >,
+        #[graphql(desc = "Count candidates whose subject belongs to this library only.")]
+        library_id: Option<ID>,
+        #[graphql(
+            desc = "Count candidates whose decided actions include at least one of these heads, as their `actions.heads` reports them; a season or episode head matches only a season or episode subject that decided the title head it narrows. A candidate recorded without decided actions matches none. Null or empty applies no action filter."
+        )]
+        actions: Option<Vec<LifecycleActionHead>>,
+        #[graphql(
+            desc = "Count candidates of rules currently in one of these states, as the rule list reports them. Null or empty applies no rule-state filter."
+        )]
+        rule_states: Option<Vec<LifecycleRuleState>>,
+    ) -> GqlResult<i32> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let count = app
+            .count_lifecycle_candidates(
+                &actor,
+                lifecycle_candidate_filter(rule_set_id, states, library_id, actions, rule_states),
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(i32::try_from(count).unwrap_or(i32::MAX))
     }
 
     /// List recorded lifecycle evaluation runs, newest first.

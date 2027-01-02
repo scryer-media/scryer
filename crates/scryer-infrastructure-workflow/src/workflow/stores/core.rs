@@ -2243,9 +2243,12 @@ fn title_history_event_type_parts(
                 ));
             }
             TitleHistoryEventType::Imported => {
-                parts.push("event_type = {}".to_string());
+                parts.push("event_type IN ({}, {})".to_string());
                 args.push(SqlArg::Text(
                     DomainEventType::ImportCompleted.as_str().into(),
+                ));
+                args.push(SqlArg::Text(
+                    DomainEventType::MediaFileReleaseRecorded.as_str().into(),
                 ));
             }
             // A rule's refusal is its own history type, so it is
@@ -2722,6 +2725,7 @@ pub const TITLE_HISTORY_PAGE_DOMAIN_EVENT_TYPES: &[DomainEventType] = &[
     DomainEventType::TitleMoved,
     DomainEventType::TitleRematched,
     DomainEventType::MediaFileReassigned,
+    DomainEventType::MediaFileReleaseRecorded,
     DomainEventType::ReleaseGrabbed,
     DomainEventType::ImportCompleted,
     DomainEventType::ImportRejected,

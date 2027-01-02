@@ -316,6 +316,10 @@ const en: LocaleDictionary = {
     "The server refused the sign-in to the network share.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "The server has no network share with that name.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "The download client put this download in a folder other downloads may use, and does not say which files belong to it.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "The download client has not said yet which files belong to this download.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "The finished download could not be read.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
@@ -6790,6 +6794,17 @@ const en: LocaleDictionary = {
   "discovery.section.loadMore": "Load more",
   "discovery.panel.inLibrary": "In your library",
   "discovery.panel.watchTrailer": "Watch trailer",
+  "discovery.panel.trailer": "Trailer",
+  "discovery.panel.playTrailer": "Play the trailer for {{title}}",
+  "discovery.panel.openTrailer": "Open in a new tab",
+  "discovery.panel.noTrailer": "No trailer is listed for this title.",
+  "discovery.panel.noWatchOffers":
+    "No streaming, rental or purchase offers are listed for your country.",
+  "discovery.panel.noCast": "No cast is listed for this title.",
+  "discovery.panel.mediaFailed":
+    "Couldn't load the cast, the trailer and where to watch.",
+  "discovery.panel.relatedFailed": "Couldn't load similar titles.",
+  "discovery.panel.noRelated": "No similar titles are known yet.",
   "discovery.panel.becauseOf": "Suggested because of {{titles}}",
   "discovery.panel.partOfCollection": "Part of {{collection}}",
   "discovery.panel.detailFailed": "Couldn't load more about this title.",
@@ -9877,7 +9892,7 @@ const en: LocaleDictionary = {
   "settings.releaseNumberingAlternate": "Alternate order",
   "settings.releaseNumberingDvd": "DVD order",
   "settings.releaseNumberingHelper":
-    "How episode numbers in release names are read.",
+    "How episode numbers in release names are read. With alternate or DVD order, the series also lists its episodes in that order.",
   "settings.libraryNumberingLabel": "Library numbering",
   "settings.libraryNumberingOfficial": "Official seasons",
   "settings.libraryNumberingCommunity": "Community seasons",
@@ -13082,6 +13097,8 @@ const en: LocaleDictionary = {
   "move.kindLibraryHeading": "Move to another library",
   "move.noOtherRoots":
     "This library has no other root folder to move to. Add one to the library, or move the title to another library.",
+  "move.noOtherLibraries":
+    "You manage no other library that can take this title.",
   "move.back": "Back",
   "move.next": "Next",
   "move.destinationNoSelection": "No titles are selected.",
@@ -13130,6 +13147,16 @@ const en: LocaleDictionary = {
   "move.changeDestination": "Change destination",
   "move.manualMappingChanged":
     "Catalog locations changed. Review the updated folders before clicking Next again.",
+  "move.facetConversion":
+    "This move changes the media type from {{from}} to {{to}}. File names stay the same.",
+  "move.facetConversionSampled":
+    "Only a sample of the titles was checked, so other settings may be affected too.",
+  "move.facetSettingsChange": "Settings that work differently afterwards:",
+  "move.facetSettingsUnused": "Settings that are kept but no longer used:",
+  "move.facetSettingsRemoved": "Values that are removed:",
+  "move.facetSettingMalScore": "MyAnimeList score",
+  "move.facetSettingAnimeType": "Anime type",
+  "move.facetSettingAnimeStatus": "Anime status",
   "move.manualStructure":
     "Use the destination folders below, preserving filenames and relative directories. Next updates the catalog and trusts that you moved the files; Scryer will not check or change them.",
   "move.manualSource": "Current folder",
@@ -15871,6 +15898,8 @@ const en: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Could not save the quality profile choice.",
   "qualityProfiles.title.useLibrary": "Use library setting",
+  "rename.blocked.episodeOutsideOrder":
+    "This file holds an episode that the series' episode order has no number for, so it keeps its current name.",
   "rename.blocked.episodeTypeUnknown":
     "This file holds an episode of a type this version of Scryer does not know, so it keeps its current name.",
   "rename.blocked.qualityProfileNamesUnavailable":

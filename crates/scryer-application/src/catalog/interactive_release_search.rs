@@ -2327,7 +2327,11 @@ impl AppUseCase {
                 self.runtime
                     .acquisition
                     .invalidate_download_registry_observations();
-                self.record_grabbed_file_names(&download_id, &grab).await;
+                self.record_grabbed_file_names(
+                    &disposition.recorded_download_id(download_id),
+                    &grab,
+                )
+                .await;
                 disposition
             }
             Err(error) => {

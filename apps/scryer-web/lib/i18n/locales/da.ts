@@ -323,6 +323,10 @@ const da: LocaleDictionary = {
     "Serveren afviste login til netværkssharet.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "Serveren har ikke noget netværksshare med det navn.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "Den færdige download ligger i en mappe, som andre downloads også kan bruge, og downloadklienten kan ikke oplyse, hvilke filer der er dens.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "Downloadklienten har endnu ikke oplyst, hvilke filer der hører til denne download.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "Den færdige download kunne ikke læses.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
@@ -6866,6 +6870,18 @@ const da: LocaleDictionary = {
   "discovery.section.loadMore": "Indlæs flere",
   "discovery.panel.inLibrary": "I dit bibliotek",
   "discovery.panel.watchTrailer": "Se trailer",
+  "discovery.panel.trailer": "Trailer",
+  "discovery.panel.playTrailer": "Afspil traileren til {{title}}",
+  "discovery.panel.openTrailer": "Åbn i en ny fane",
+  "discovery.panel.noTrailer":
+    "Der er ikke angivet nogen trailer til denne titel.",
+  "discovery.panel.noWatchOffers":
+    "Der er ikke angivet tilbud om streaming, leje eller køb i dit land.",
+  "discovery.panel.noCast": "Der er ikke angivet medvirkende for denne titel.",
+  "discovery.panel.mediaFailed":
+    "Medvirkende, trailer og hvor titlen kan ses, kunne ikke indlæses.",
+  "discovery.panel.relatedFailed": "Lignende titler kunne ikke indlæses.",
+  "discovery.panel.noRelated": "Der kendes endnu ingen lignende titler.",
   "discovery.panel.becauseOf": "Foreslået på grund af {{titles}}",
   "discovery.panel.partOfCollection": "En del af {{collection}}",
   "discovery.panel.detailFailed": "Kunne ikke indlæse mere om denne titel.",
@@ -10061,7 +10077,7 @@ const da: LocaleDictionary = {
   "settings.releaseNumberingAlternate": "Alternativ rækkefølge",
   "settings.releaseNumberingDvd": "DVD-rækkefølge",
   "settings.releaseNumberingHelper":
-    "Hvordan afsnitsnumre i udgivelsesnavne læses.",
+    "Hvordan afsnitsnumre i udgivelsesnavne læses. Med alternativ rækkefølge eller DVD-rækkefølge viser serien også sine afsnit i den rækkefølge.",
   "settings.libraryNumberingLabel": "Nummerering i biblioteket",
   "settings.libraryNumberingOfficial": "Officielle sæsoner",
   "settings.libraryNumberingCommunity": "Fællesskabets sæsoner",
@@ -13333,6 +13349,8 @@ const da: LocaleDictionary = {
   "move.kindLibraryHeading": "Flyt til et andet bibliotek",
   "move.noOtherRoots":
     "Dette bibliotek har ingen anden rodmappe at flytte til. Føj en til biblioteket, eller flyt titlen til et andet bibliotek.",
+  "move.noOtherLibraries":
+    "Du administrerer ikke andre biblioteker, der kan modtage denne titel.",
   "move.back": "Tilbage",
   "move.next": "Næste",
   "move.destinationNoSelection": "Ingen titler er valgt.",
@@ -13383,6 +13401,18 @@ const da: LocaleDictionary = {
   "move.changeDestination": "Skift destination",
   "move.manualMappingChanged":
     "Katalogplaceringer er ændret. Gennemgå de opdaterede mapper, før du klikker på Næste igen.",
+  "move.facetConversion":
+    "Denne flytning ændrer medietypen fra {{from}} til {{to}}. Filnavnene forbliver de samme.",
+  "move.facetConversionSampled":
+    "Kun et udsnit af titlerne blev kontrolleret, så andre indstillinger kan også være berørt.",
+  "move.facetSettingsChange":
+    "Indstillinger, der fungerer anderledes bagefter:",
+  "move.facetSettingsUnused":
+    "Indstillinger, der bevares, men ikke længere bruges:",
+  "move.facetSettingsRemoved": "Værdier, der fjernes:",
+  "move.facetSettingMalScore": "MyAnimeList-score",
+  "move.facetSettingAnimeType": "Animetype",
+  "move.facetSettingAnimeStatus": "Animestatus",
   "move.manualStructure":
     "Brug destinationsmapperne nedenfor, og bevar filnavne og relative mapper. Næste opdaterer kataloget og stoler på, at du har flyttet filerne; Scryer kontrollerer eller ændrer dem ikke.",
   "move.manualSource": "Nuværende mappe",
@@ -16176,6 +16206,8 @@ const da: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Kunne ikke gemme valget af kvalitetsprofil.",
   "qualityProfiles.title.useLibrary": "Brug bibliotekets indstilling",
+  "rename.blocked.episodeOutsideOrder":
+    "Denne fil indeholder et afsnit, som seriens afsnitsrækkefølge ikke har et nummer til, så den beholder sit nuværende navn.",
   "rename.blocked.episodeTypeUnknown":
     "Denne fil indeholder et afsnit af en type, som denne version af Scryer ikke kender, så den beholder sit nuværende navn.",
   "rename.blocked.qualityProfileNamesUnavailable":

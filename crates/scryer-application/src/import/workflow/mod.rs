@@ -9,6 +9,7 @@ pub(crate) use sidecars::language_suffix as subtitle_language_suffix;
 use crate::disk::{Disk, EntryKind, PathFaultCause, PathReading, Removal, Remove, reason};
 use crate::download_output_share::{HeldShareOutcome, ShareCleanupRefusal};
 use crate::helpers::parse_usable_release_title;
+use crate::import::source::ImportSource;
 use crate::import::source_fault::more_pressing_fault;
 use crate::import::srrdb::{crc32_iso_hdlc_of_file, srrdb_lookup_applies};
 #[cfg(test)]
@@ -35,8 +36,8 @@ use chrono::{DateTime, Utc};
 use scryer_domain::{
     Collection, CollectionType, CompletedDownload, DestDirOrigin, DomainEventPayload,
     DownloadQueueItem, Id, ImportCompletedEventData, ImportDecision, ImportErrorCode, ImportRecord,
-    ImportResult, ImportSkipReason, ImportStatus, ImportType, MediaFacet, PostedFileName, Title,
-    TrackedDownloadState, User,
+    ImportResult, ImportSkipReason, ImportStatus, ImportType, MediaFacet,
+    MediaFileReleaseRecordedEventData, PostedFileName, Title, TrackedDownloadState, User,
 };
 // Only a standalone library suffix makes an import candidate, the same list
 // library scans catalog; probe-only suffixes and disc companions never do.
@@ -943,7 +944,8 @@ pub(crate) async fn completed_import_download_dir(
         StoredCompletedImportRequestPayload::Current(payload) => payload.completed,
         StoredCompletedImportRequestPayload::Legacy(completed) => completed,
     };
-    remap_completed_download_for_client(app, &mut completed).await;
+    crate::download_client_path_mappings::settle_completed_download_location(app, &mut completed)
+        .await;
     let dir = completed.dest_dir.trim();
     (!dir.is_empty()).then(|| stored_path_to_path_buf(dir))
 }

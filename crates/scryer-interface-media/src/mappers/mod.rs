@@ -496,6 +496,7 @@ mod tests {
         let payload = CompletedDownload {
             output_share: None,
             dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+            content: scryer_domain::DownloadContent::Own,
             client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: "weaver".to_string(),

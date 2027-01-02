@@ -1502,15 +1502,6 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
   const canMoveSelectedTitles =
     canRenameSelectedTitles && selectedTitleLibraryIds.length === 1;
   const [bulkMoveDialogOpen, setBulkMoveDialogOpen] = React.useState(false);
-  const bulkMoveLibraries = React.useMemo(
-    () =>
-      libraries.map((library) => ({
-        id: library.id,
-        name: library.name,
-        roots: library.roots,
-      })),
-    [libraries],
-  );
   const bulkMoveTitles = React.useMemo(
     () =>
       editDialogTitles.map((title) => ({
@@ -5780,7 +5771,6 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
         open={bulkMoveDialogOpen}
         onOpenChange={setBulkMoveDialogOpen}
         titles={bulkMoveTitles}
-        libraries={bulkMoveLibraries}
         initialRootId={null}
       />
       <ConfirmDialog

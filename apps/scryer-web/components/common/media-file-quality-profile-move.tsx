@@ -52,7 +52,7 @@ export function useQualityProfileMove({
   onMoved,
 }: {
   qualityProfiles: readonly TitleQualityProfile[] | null | undefined;
-  onMoved: () => Promise<void> | void;
+  onMoved: (moved: QualityProfileMoveTarget) => Promise<void> | void;
 }) {
   const client = useClient();
   const t = useTranslate();
@@ -142,7 +142,7 @@ export function useQualityProfileMove({
     }
     setGlobalStatus(lines.join(" "), { level: "SUCCESS" });
     setTarget(null);
-    await onMoved();
+    await onMoved(target);
   };
 
   const moveDialog = (

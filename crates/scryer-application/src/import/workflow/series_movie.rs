@@ -709,15 +709,15 @@ fn titleless_sample_rule(completed: &CompletedDownload) -> fn(&Path) -> bool {
 }
 
 fn archive_extraction_would_be_needed_best_effort(
-    dir: &Path,
+    source: &ImportSource,
     is_sample: fn(&Path) -> bool,
 ) -> bool {
-    match crate::archive_extractor::archive_extraction_would_be_needed(dir, is_sample) {
+    match crate::archive_extractor::archive_extraction_would_be_needed(source, is_sample) {
         Ok(needed) => needed,
         Err(error) => {
             tracing::warn!(
                 error = %error,
-                path = %dir.display(),
+                path = %source.root().display(),
                 "failed to inspect archive need while building unmatched import detail"
             );
             false
@@ -803,14 +803,14 @@ async fn try_match_titleless_archive_from_inner_video(
     app: &AppUseCase,
     import_id: &str,
     completed: &CompletedDownload,
-    dest_dir: &Path,
+    source: &ImportSource,
     release_evidence: &ReleaseEvidence,
     archive_password: Option<&str>,
     resolved_title_authorization: Option<&User>,
     workspace_reader: Option<&crate::import::archive_extraction::WorkspaceReader>,
 ) -> AppResult<Option<TitlelessArchiveMatch>> {
     let is_sample = titleless_sample_rule(completed);
-    if !archive_extraction_would_be_needed_best_effort(dest_dir, is_sample) {
+    if !archive_extraction_would_be_needed_best_effort(source, is_sample) {
         return Ok(None);
     }
     let download =
@@ -845,7 +845,7 @@ async fn try_match_titleless_archive_from_inner_video(
     let reused = match &download {
         Some(download) => {
             crate::import::archive_extraction::completed_download_extraction(
-                app, download, dest_dir,
+                app, download, source,
             )
             .await?
         }
@@ -866,7 +866,7 @@ async fn try_match_titleless_archive_from_inner_video(
                     crate::import::archive_extraction::extract_download_archives(
                         app,
                         download,
-                        dest_dir,
+                        source,
                         is_sample,
                         destination,
                         &passwords,
@@ -877,7 +877,7 @@ async fn try_match_titleless_archive_from_inner_video(
                 }
                 None => {
                     crate::archive_extractor::extract_archives_if_needed(
-                        dest_dir,
+                        source,
                         is_sample,
                         Some(destination),
                         &passwords,
@@ -899,7 +899,7 @@ async fn try_match_titleless_archive_from_inner_video(
         let mut files = discover_video_files(&extracted_dir, filter_samples)?;
         let replaced = crate::archive_extractor::replaced_archive_sources(&extracted_dir)?;
         files.extend(
-            discover_video_files(dest_dir, filter_samples)?
+            discover_video_files(source, filter_samples)?
                 .into_iter()
                 .filter(|file| {
                     Disk::process()
@@ -986,7 +986,7 @@ async fn try_match_titleless_archive_from_inner_video(
                                 .acquire_archive_extraction()
                                 .await;
                             crate::archive_extractor::extract_archives_if_needed(
-                                dest_dir,
+                                source,
                                 is_sample,
                                 Some(destination),
                                 &passwords,
@@ -1057,7 +1057,8 @@ async fn resolve_completed_import_target(
 ) -> AppResult<CompletedImportTargetResolution> {
     // 2. TITLE MATCHING
     let mut title = None;
-    let dest_dir = Path::new(&completed.dest_dir);
+    let source = ImportSource::of(completed);
+    source.ensure_readable()?;
     let mut extracted_dir: Option<PathBuf> = None;
     let mut archive_processing_pending = false;
     let mut archive_preservation_acquired = extracted_dir.is_some();
@@ -1089,10 +1090,10 @@ async fn resolve_completed_import_target(
         // Without a client-reported release name the largest non-sample video
         // (never an arbitrary first file) is the release claim.
         let release_title = release_evidence.release_title(None).or_else(|| {
-            let files = find_video_files(dest_dir, true)
+            let files = find_video_files(&source, true)
                 .ok()
                 .filter(|files| !files.is_empty())
-                .or_else(|| find_video_files(dest_dir, false).ok())?;
+                .or_else(|| find_video_files(&source, false).ok())?;
             let file = pick_largest_file(&files).ok()?;
             release_evidence.release_title(Some(&file))
         });
@@ -1114,7 +1115,7 @@ async fn resolve_completed_import_target(
             app,
             import_id,
             completed,
-            dest_dir,
+            &source,
             release_evidence,
             archive_password,
             resolved_title_authorization,
@@ -1152,11 +1153,13 @@ async fn resolve_completed_import_target(
         // their original names and try the ordinary release-candidate match
         // again with those. The results are memoized and reused by the file
         // list built further down.
-        let probe_dir = extracted_dir.as_deref().unwrap_or(dest_dir);
-        let probe_files = discover_video_files(probe_dir, true)
+        let probe_source = extracted_dir
+            .as_deref()
+            .map_or_else(|| source.clone(), ImportSource::from);
+        let probe_files = discover_video_files(&probe_source, true)
             .ok()
             .filter(|files| !files.is_empty())
-            .or_else(|| discover_video_files(probe_dir, false).ok())
+            .or_else(|| discover_video_files(&probe_source, false).ok())
             .unwrap_or_default();
         if !probe_files.is_empty() {
             // Nothing has identified the title, so every obfuscated-stem file
@@ -1183,7 +1186,7 @@ async fn resolve_completed_import_target(
         Some(t) => t,
         None => {
             let archive_message = if archive_extraction_would_be_needed_best_effort(
-                dest_dir,
+                &source,
                 titleless_sample_rule(completed),
             ) {
                 "; archived downloads require a facet/category hint and configured library root before Scryer can stage extraction under the import destination"
@@ -1239,7 +1242,7 @@ async fn resolve_completed_import_target(
     let filter_samples = listing_leaves_out_samples(&title.facet);
     if extracted_dir.is_none() {
         let loose_video_available =
-            find_video_files(dest_dir, filter_samples).is_ok_and(|files| !files.is_empty());
+            find_video_files(&source, filter_samples).is_ok_and(|files| !files.is_empty());
         let archive_provider = app
             .services
             .integrations
@@ -1247,7 +1250,7 @@ async fn resolve_completed_import_target(
             .available()
             .cloned();
         let needs_archives = archive_extraction_would_be_needed_best_effort(
-            dest_dir,
+            &source,
             automatic_scan_sample_rule(&title.facet),
         );
         if needs_archives {
@@ -1265,7 +1268,7 @@ async fn resolve_completed_import_target(
         let reused = match &download {
             Some(download) if needs_archives => {
                 crate::import::archive_extraction::completed_download_extraction(
-                    app, download, dest_dir,
+                    app, download, &source,
                 )
                 .await
             }
@@ -1299,7 +1302,7 @@ async fn resolve_completed_import_target(
                         import_id,
                         &title.library_id,
                         title.facet.clone(),
-                        dest_dir,
+                        source.root(),
                         destination.staging_parent(),
                     )
                     .await,
@@ -1332,7 +1335,7 @@ async fn resolve_completed_import_target(
                     crate::import::archive_extraction::extract_download_archives(
                         app,
                         download,
-                        dest_dir,
+                        &source,
                         automatic_scan_sample_rule(&title.facet),
                         destination,
                         &passwords,
@@ -1343,7 +1346,7 @@ async fn resolve_completed_import_target(
                 }
                 (_, destination) => {
                     crate::archive_extractor::extract_archives_if_needed(
-                        dest_dir,
+                        &source,
                         automatic_scan_sample_rule(&title.facet),
                         destination,
                         &passwords,
@@ -1380,13 +1383,15 @@ async fn resolve_completed_import_target(
         };
         workspace_reference.track(extracted_dir.as_deref());
     }
-    let effective_dir = extracted_dir.as_deref().unwrap_or(dest_dir);
+    let effective_source = extracted_dir
+        .as_deref()
+        .map_or_else(|| source.clone(), ImportSource::from);
     let video_files = match (|| {
-        let mut files = discover_video_files(effective_dir, filter_samples)?;
-        if extracted_dir.is_some() {
-            let replaced = crate::archive_extractor::replaced_archive_sources(effective_dir)?;
+        let mut files = discover_video_files(&effective_source, filter_samples)?;
+        if let Some(extracted_dir) = extracted_dir.as_deref() {
+            let replaced = crate::archive_extractor::replaced_archive_sources(extracted_dir)?;
             files.extend(
-                discover_video_files(dest_dir, filter_samples)?
+                discover_video_files(&source, filter_samples)?
                     .into_iter()
                     .filter(|file| {
                         Disk::process()
@@ -1426,7 +1431,7 @@ async fn resolve_completed_import_target(
         // A download whose only payload is executables is a bad grab, not a
         // download awaiting review; everything else keeps the no-video path.
         let unwanted_executable =
-            unwanted_executable_in_download(dest_dir, extracted_dir.as_deref());
+            unwanted_executable_in_download(&source, extracted_dir.as_deref());
         if let Some(ref dir) = extracted_dir {
             crate::archive_extractor::abandon_extracted_dir(dir).await;
         }
@@ -2247,6 +2252,24 @@ async fn import_additional_movie_download(
             )
             .await?,
         );
+        let present = present_file_at_destination(
+            app,
+            title,
+            &profile_slot,
+            code,
+            &dest_path,
+            &PresentFileRelease {
+                parsed: parsed,
+                grabbed_title: source_title.as_deref(),
+                announced_size_bytes: release_evidence.announced_size_bytes(),
+                release_listing_json: release_evidence.release_listing_json(),
+                quality_profile: &quality_profile,
+                episode_ids: &linked_episode_ids,
+                size_basis: crate::quality_profile::CoverageSizeBasis::single(title.runtime_minutes),
+                is_filler: false,
+            },
+        )
+        .await?;
         persist_file_import_artifact(
             app,
             import_id,
@@ -2292,6 +2315,22 @@ async fn import_additional_movie_download(
         let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
         app.update_import_status_and_notify(import_id, status, result_json)
             .await?;
+        if let Some(present) = present.as_ref() {
+            append_present_movie_recorded_event(
+                app,
+                actor,
+                title,
+                import_id,
+                completed,
+                source_title.as_deref(),
+                source_video,
+                present,
+                result.quality.clone(),
+                &linked_episode_ids,
+                &profile_slot,
+            )
+            .await?;
+        }
         return Ok(result);
     }
 
@@ -2885,6 +2924,24 @@ async fn import_movie_download(
             )
             .await?,
         );
+        let present = present_file_at_destination(
+            app,
+            title,
+            &profile_slot,
+            code,
+            &dest_path,
+            &PresentFileRelease {
+                parsed: &parsed,
+                grabbed_title: source_title.as_deref(),
+                announced_size_bytes: release_evidence.announced_size_bytes(),
+                release_listing_json: prepared.release_listing_json.as_deref(),
+                quality_profile: &quality_profile,
+                episode_ids: &[],
+                size_basis: scope_size_basis,
+                is_filler: false,
+            },
+        )
+        .await?;
         persist_file_import_artifact(
             app,
             import_id,
@@ -2930,6 +2987,22 @@ async fn import_movie_download(
         let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
         app.update_import_status_and_notify(import_id, status, result_json)
             .await?;
+        if let Some(present) = present.as_ref() {
+            append_present_movie_recorded_event(
+                app,
+                actor,
+                title,
+                import_id,
+                completed,
+                source_title.as_deref(),
+                &source_video,
+                present,
+                result.quality.clone(),
+                &[],
+                &profile_slot,
+            )
+            .await?;
+        }
         return Ok(result);
     }
 
@@ -3100,7 +3173,23 @@ async fn import_movie_download(
     }
     if let crate::upgrade::SupersededSourceIdentity::Identical(existing_file) = superseded_identity
     {
-        return carry_out_import_rejection(
+        let present = present_episode_file(
+            app,
+            title,
+            existing_file,
+            &PresentFileRelease {
+                parsed: &parsed,
+                grabbed_title: source_title.as_deref(),
+                announced_size_bytes: release_evidence.announced_size_bytes(),
+                release_listing_json: prepared.release_listing_json.as_deref(),
+                quality_profile: &quality_profile,
+                episode_ids: &[],
+                size_basis: scope_size_basis,
+                is_filler: false,
+            },
+        )
+        .await?;
+        let result = carry_out_import_rejection(
             app,
             actor,
             title,
@@ -3125,7 +3214,22 @@ async fn import_movie_download(
             },
             started_at,
         )
-        .await;
+        .await?;
+        append_present_movie_recorded_event(
+            app,
+            actor,
+            title,
+            import_id,
+            completed,
+            source_title.as_deref(),
+            &source_video,
+            &present,
+            result.quality.clone(),
+            &[],
+            &profile_slot,
+        )
+        .await?;
+        return Ok(result);
     }
     if let Some(directive) = plan.blocklist_after_import.as_ref() {
         tracing::info!(title_id = %title.id, code = directive.code.code(), "{}", directive.reason);
@@ -4135,7 +4239,23 @@ async fn import_series_movie_download(
     }
     if let crate::upgrade::SupersededSourceIdentity::Identical(existing_file) = superseded_identity
     {
-        return carry_out_import_rejection(
+        let present = present_episode_file(
+            app,
+            title,
+            existing_file,
+            &PresentFileRelease {
+                parsed: &parsed,
+                grabbed_title: source_title.as_deref(),
+                announced_size_bytes: release_evidence.announced_size_bytes(),
+                release_listing_json: prepared.release_listing_json.as_deref(),
+                quality_profile: &quality_profile,
+                episode_ids: &linked_episode_ids,
+                size_basis: scope_size_basis,
+                is_filler: false,
+            },
+        )
+        .await?;
+        let result = carry_out_import_rejection(
             app,
             actor,
             title,
@@ -4160,7 +4280,22 @@ async fn import_series_movie_download(
             },
             started_at,
         )
-        .await;
+        .await?;
+        append_present_movie_recorded_event(
+            app,
+            actor,
+            title,
+            import_id,
+            completed,
+            source_title.as_deref(),
+            &source_video,
+            &present,
+            result.quality.clone(),
+            &linked_episode_ids,
+            &profile_slot,
+        )
+        .await?;
+        return Ok(result);
     }
     if let Some(directive) = plan.blocklist_after_import.as_ref() {
         tracing::info!(title_id = %title.id, code = directive.code.code(), "{}", directive.reason);

@@ -3917,6 +3917,10 @@ const ja: LocaleDictionary = {
     "サーバーがネットワーク共有へのサインインを拒否しました。",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "サーバーにその名前のネットワーク共有はありません。",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "完了したダウンロードは他のダウンロードと共有されている可能性のあるフォルダーにあり、ダウンロードクライアントはどのファイルがこのダウンロードのものかを示せません。",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "ダウンロードクライアントは、このダウンロードに属するファイルをまだ報告していません。",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "完了したダウンロードを読み取れませんでした。",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
@@ -6691,6 +6695,17 @@ const ja: LocaleDictionary = {
   "discovery.section.loadMore": "さらに読み込む",
   "discovery.panel.inLibrary": "ライブラリにあります",
   "discovery.panel.watchTrailer": "予告編を見る",
+  "discovery.panel.trailer": "予告編",
+  "discovery.panel.playTrailer": "{{title}} の予告編を再生",
+  "discovery.panel.openTrailer": "新しいタブで開く",
+  "discovery.panel.noTrailer": "このタイトルの予告編は登録されていません。",
+  "discovery.panel.noWatchOffers":
+    "お住まいの国での見放題・レンタル・購入の情報はありません。",
+  "discovery.panel.noCast": "このタイトルのキャストは登録されていません。",
+  "discovery.panel.mediaFailed":
+    "キャスト、予告編、視聴できるサービスを読み込めませんでした。",
+  "discovery.panel.relatedFailed": "似ているタイトルを読み込めませんでした。",
+  "discovery.panel.noRelated": "似ているタイトルはまだ見つかっていません。",
   "discovery.panel.becauseOf": "{{titles}} に基づくおすすめ",
   "discovery.panel.partOfCollection": "{{collection}} の一部",
   "discovery.panel.detailFailed": "このタイトルの詳細を読み込めませんでした。",
@@ -10017,7 +10032,7 @@ const ja: LocaleDictionary = {
   "settings.releaseNumberingAlternate": "代替の順序",
   "settings.releaseNumberingDvd": "DVD の順序",
   "settings.releaseNumberingHelper":
-    "リリース名のエピソード番号の読み取り方です。",
+    "リリース名のエピソード番号の読み取り方です。代替の順序または DVD の順序では、シリーズのエピソード一覧もその順序になります。",
   "settings.libraryNumberingLabel": "ライブラリの番号付け",
   "settings.libraryNumberingOfficial": "公式のシーズン",
   "settings.libraryNumberingCommunity": "コミュニティのシーズン",
@@ -11856,6 +11871,8 @@ const ja: LocaleDictionary = {
   "move.kindLibraryHeading": "別のライブラリへ移動",
   "move.noOtherRoots":
     "このライブラリには移動先となる別のルートフォルダがありません。ライブラリにルートを追加するか、別のライブラリへ移動してください。",
+  "move.noOtherLibraries":
+    "このタイトルを受け入れられる、管理できる別のライブラリがありません。",
   "move.back": "戻る",
   "move.next": "次へ",
   "move.destinationNoSelection": "タイトルが選択されていません。",
@@ -11907,6 +11924,16 @@ const ja: LocaleDictionary = {
   "move.changeDestination": "移動先を変更",
   "move.manualMappingChanged":
     "カタログの場所が変わりました。もう一度「次へ」をクリックする前に、更新されたフォルダーを確認してください。",
+  "move.facetConversion":
+    "この移動により、メディアの種類が{{from}}から{{to}}に変わります。ファイル名は変わりません。",
+  "move.facetConversionSampled":
+    "一部のタイトルだけを確認したため、ほかの設定にも影響する場合があります。",
+  "move.facetSettingsChange": "移動後に動作が変わる設定:",
+  "move.facetSettingsUnused": "保持されますが使用されなくなる設定:",
+  "move.facetSettingsRemoved": "削除される値:",
+  "move.facetSettingMalScore": "MyAnimeList スコア",
+  "move.facetSettingAnimeType": "アニメの種類",
+  "move.facetSettingAnimeStatus": "アニメの状態",
   "move.manualStructure":
     "ファイル名と相対ディレクトリを保ったまま、下の移動先フォルダーを使用してください。「次へ」でカタログが更新され、ファイルを移動したものとして扱われます。Scryer はファイルの確認や変更を行いません。",
   "move.manualSource": "現在のフォルダー",
@@ -16189,6 +16216,8 @@ const ja: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "品質プロファイルの選択を保存できませんでした。",
   "qualityProfiles.title.useLibrary": "ライブラリの設定を使用",
+  "rename.blocked.episodeOutsideOrder":
+    "このファイルには、シリーズのエピソード順に番号がないエピソードが含まれているため、現在の名前のままです。",
   "rename.blocked.episodeTypeUnknown":
     "このファイルには、このバージョンの Scryer が認識できない種類のエピソードが含まれているため、現在の名前のままです。",
   "rename.blocked.qualityProfileNamesUnavailable":

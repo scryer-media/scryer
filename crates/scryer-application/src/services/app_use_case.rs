@@ -1845,6 +1845,7 @@ fn should_invalidate_wanted_projection(payload: &scryer_domain::DomainEventPaylo
         | DomainEventPayload::MediaFileAnalyzed(_)
         | DomainEventPayload::MediaFileRenamed(_)
         | DomainEventPayload::MediaFileReassigned(_)
+        | DomainEventPayload::MediaFileReleaseRecorded(_)
         | DomainEventPayload::FilmFileLinked(_)
         | DomainEventPayload::FilmFileLinkBroken(_)
         | DomainEventPayload::FilmFileLinkCleared(_)

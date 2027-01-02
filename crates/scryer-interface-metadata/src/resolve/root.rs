@@ -1,11 +1,9 @@
 use crate::*;
 use graphql_turbo::{ID, Result as GqlResult};
-use scryer_application::{
-    AppUseCase, ImageProxyKind, ImageProxyOwnerType, TitleTrailerKind, TitleTrailerSite,
-    TitleWatchAccess, facet_definition_by_id,
-};
+use scryer_application::{AppUseCase, ImageProxyKind, ImageProxyOwnerType, facet_definition_by_id};
 use scryer_domain::User;
 use scryer_interface_core::to_gql_error;
+use scryer_interface_media::mappers::{from_title_trailers, from_title_watch_providers};
 
 /// The cached backdrop for a looked-up title; a title without one has none,
 /// rather than the placeholder an owner alone would be given.
@@ -203,18 +201,7 @@ pub(crate) async fn title_watch_providers_payload(
         .get_metadata_title_watch_providers(actor, smg_title_id, language)
         .await
         .map_err(to_gql_error)?;
-    Ok(providers
-        .into_iter()
-        .map(|provider| TitleWatchProviderPayload {
-            provider_id: provider.provider_id,
-            name: provider.name,
-            access: match provider.access {
-                TitleWatchAccess::Stream => TitleWatchAccessValue::Stream,
-                TitleWatchAccess::Rent => TitleWatchAccessValue::Rent,
-                TitleWatchAccess::Buy => TitleWatchAccessValue::Buy,
-            },
-        })
-        .collect())
+    Ok(from_title_watch_providers(providers))
 }
 
 /// The trailers of a title outside or inside the library, read from the
@@ -234,24 +221,5 @@ pub(crate) async fn title_trailers_payload(
         .get_metadata_title_trailers(actor, smg_title_id, language)
         .await
         .map_err(to_gql_error)?;
-    Ok(trailers
-        .into_iter()
-        .map(|trailer| TitleTrailerPayload {
-            site: match trailer.site {
-                TitleTrailerSite::Youtube => TitleTrailerSiteValue::Youtube,
-                TitleTrailerSite::Vimeo => TitleTrailerSiteValue::Vimeo,
-                TitleTrailerSite::Dailymotion => TitleTrailerSiteValue::Dailymotion,
-                TitleTrailerSite::Other => TitleTrailerSiteValue::Other,
-            },
-            key: trailer.key,
-            url: trailer.url,
-            language: trailer.language,
-            name: trailer.name,
-            kind: trailer.kind.map(|kind| match kind {
-                TitleTrailerKind::Trailer => TitleTrailerKindValue::Trailer,
-                TitleTrailerKind::Teaser => TitleTrailerKindValue::Teaser,
-            }),
-            official: trailer.official,
-        })
-        .collect())
+    Ok(from_title_trailers(trailers))
 }

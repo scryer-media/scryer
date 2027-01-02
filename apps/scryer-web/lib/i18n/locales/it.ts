@@ -3907,6 +3907,10 @@ const it: LocaleDictionary = {
     "Il server ha rifiutato l'accesso con credenziali alla condivisione di rete.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "Il server non ha una condivisione di rete con quel nome.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "Il download completato si trova in una cartella che altri download possono condividere e il client di download non può indicare quali file gli appartengono.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "Il client di download non ha ancora indicato quali file appartengono a questo download.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "Impossibile leggere il download completato.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
@@ -6707,6 +6711,17 @@ const it: LocaleDictionary = {
   "discovery.section.loadMore": "Carica altri",
   "discovery.panel.inLibrary": "Nella tua libreria",
   "discovery.panel.watchTrailer": "Guarda il trailer",
+  "discovery.panel.trailer": "Trailer",
+  "discovery.panel.playTrailer": "Riproduci il trailer di {{title}}",
+  "discovery.panel.openTrailer": "Apri in una nuova scheda",
+  "discovery.panel.noTrailer": "Nessun trailer indicato per questo titolo.",
+  "discovery.panel.noWatchOffers":
+    "Nessuna offerta di streaming, noleggio o acquisto indicata per il tuo Paese.",
+  "discovery.panel.noCast": "Nessun cast indicato per questo titolo.",
+  "discovery.panel.mediaFailed":
+    "Impossibile caricare il cast, il trailer e dove guardare il titolo.",
+  "discovery.panel.relatedFailed": "Impossibile caricare i titoli simili.",
+  "discovery.panel.noRelated": "Nessun titolo simile ancora noto.",
   "discovery.panel.becauseOf": "Suggerito per via di {{titles}}",
   "discovery.panel.partOfCollection": "Parte di {{collection}}",
   "discovery.panel.detailFailed":
@@ -10110,7 +10125,7 @@ const it: LocaleDictionary = {
   "settings.releaseNumberingAlternate": "Ordine alternativo",
   "settings.releaseNumberingDvd": "Ordine DVD",
   "settings.releaseNumberingHelper":
-    "Come vengono letti i numeri degli episodi nei nomi delle release.",
+    "Come vengono letti i numeri degli episodi nei nomi delle release. Con l'ordine alternativo o DVD, anche la serie elenca i suoi episodi in quell'ordine.",
   "settings.libraryNumberingLabel": "Numerazione della libreria",
   "settings.libraryNumberingOfficial": "Stagioni ufficiali",
   "settings.libraryNumberingCommunity": "Stagioni della community",
@@ -11985,6 +12000,8 @@ const it: LocaleDictionary = {
   "move.kindLibraryHeading": "Sposta in un'altra libreria",
   "move.noOtherRoots":
     "Questa libreria non ha altre cartelle radice in cui spostare. Aggiungine una alla libreria oppure sposta il titolo in un'altra libreria.",
+  "move.noOtherLibraries":
+    "Non gestisci altre librerie che possano accogliere questo titolo.",
   "move.back": "Indietro",
   "move.next": "Avanti",
   "move.destinationNoSelection": "Nessun titolo selezionato.",
@@ -12036,6 +12053,17 @@ const it: LocaleDictionary = {
   "move.changeDestination": "Cambia destinazione",
   "move.manualMappingChanged":
     "Le posizioni del catalogo sono cambiate. Controlla le cartelle aggiornate prima di fare di nuovo clic su Avanti.",
+  "move.facetConversion":
+    "Questo spostamento cambia il tipo di contenuto da {{from}} a {{to}}. I nomi dei file restano gli stessi.",
+  "move.facetConversionSampled":
+    "È stato controllato solo un campione dei titoli, quindi potrebbero essere interessate anche altre impostazioni.",
+  "move.facetSettingsChange":
+    "Impostazioni che in seguito funzionano in modo diverso:",
+  "move.facetSettingsUnused": "Impostazioni conservate ma non più usate:",
+  "move.facetSettingsRemoved": "Valori che vengono rimossi:",
+  "move.facetSettingMalScore": "Punteggio MyAnimeList",
+  "move.facetSettingAnimeType": "Tipo di anime",
+  "move.facetSettingAnimeStatus": "Stato dell'anime",
   "move.manualStructure":
     "Usa le cartelle di destinazione qui sotto, mantenendo i nomi dei file e le directory relative. Avanti aggiorna il catalogo e presume che tu abbia spostato i file; Scryer non li controllerà né li modificherà.",
   "move.manualSource": "Cartella attuale",
@@ -16403,6 +16431,8 @@ const it: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Impossibile salvare la scelta del profilo qualità.",
   "qualityProfiles.title.useLibrary": "Usa l'impostazione della libreria",
+  "rename.blocked.episodeOutsideOrder":
+    "Questo file contiene un episodio per cui l'ordine degli episodi della serie non ha un numero, quindi mantiene il nome attuale.",
   "rename.blocked.episodeTypeUnknown":
     "Questo file contiene un episodio di un tipo che questa versione di Scryer non conosce, quindi mantiene il nome attuale.",
   "rename.blocked.qualityProfileNamesUnavailable":

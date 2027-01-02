@@ -8,6 +8,9 @@
  * Activity panel; this file stays testable with `node --test`.
  */
 
+import { facetAcceptsTitle } from "./facets/registry.ts";
+import type { Facet } from "@/lib/types/titles";
+
 /** GraphQL `Long` arrives as a number or a string depending on magnitude. */
 export type LongValue = number | string;
 
@@ -130,6 +133,24 @@ export type LocationClassifiedTitle = {
    */
   ambiguousDestinationCandidates?:
     LocationAmbiguousDestinationCandidate[] | null;
+  /** What moving between a series and an anime library changes on the title. */
+  facetConversion?: LocationFacetConversion | null;
+};
+
+/** GraphQL `LocationFacetSettingDispositionValue`. */
+export type LocationFacetSettingDisposition =
+  "BECOMES_INVALID" | "RESETS" | "CHANGES_MEANING";
+
+export type LocationFacetConversion = {
+  fromFacet: Facet;
+  toFacet: Facet;
+  settings: {
+    /** Stable key of the setting; see `FACET_SETTING_LABEL_KEYS`. */
+    setting: string;
+    /** The server's own name for it, shown only for a key unknown here. */
+    label: string;
+    disposition: LocationFacetSettingDisposition;
+  }[];
 };
 
 /** One destination title an ambiguous identity points at, as the payload sends it. */
@@ -582,6 +603,95 @@ export function blockingTitles(
   return orderedClassificationGroups(classification)
     .filter((group) => classBlocksStart(group.class))
     .flatMap((group) => group.titles);
+}
+
+/** The settings a conversion can affect, by the key the server names them. */
+const FACET_SETTING_LABEL_KEYS: ReadonlyMap<string, string> = new Map([
+  ["filler_policy", "settings.fillerPolicyLabel"],
+  ["recap_policy", "settings.recapPolicyLabel"],
+  ["inter_season_movies", "settings.interSeasonMoviesLabel"],
+  ["monitor_type", "search.addConfigMonitorType"],
+  ["season_folder", "settings.librarySeasonFoldersLabel"],
+  ["mal_score", "move.facetSettingMalScore"],
+  ["anime_media_type", "move.facetSettingAnimeType"],
+  ["anime_status", "move.facetSettingAnimeStatus"],
+]);
+
+const FACET_DISPOSITION_KEYS: Record<LocationFacetSettingDisposition, string> =
+  {
+    CHANGES_MEANING: "move.facetSettingsChange",
+    BECOMES_INVALID: "move.facetSettingsUnused",
+    RESETS: "move.facetSettingsRemoved",
+  };
+
+const FACET_DISPOSITION_ORDER: LocationFacetSettingDisposition[] = [
+  "CHANGES_MEANING",
+  "BECOMES_INVALID",
+  "RESETS",
+];
+
+export type FacetConversionSummary = {
+  fromFacet: Facet;
+  toFacet: Facet;
+  /** What happens to the titles' settings, each setting named once per row. */
+  effects: {
+    headingKey: string;
+    settings: { setting: string; labelKey: string | null; label: string }[];
+  }[];
+  /** Whether the plan left titles out, so settings could be missing. */
+  sampled: boolean;
+};
+
+/**
+ * What the move converts, over every title it would take: one destination
+ * library gives them all one facet. Null when no title converts. Titles that
+ * cannot move are left out.
+ */
+export function facetConversionSummary(
+  classification: LocationSelectionClassification | null | undefined,
+): FacetConversionSummary | null {
+  const groups = orderedClassificationGroups(classification).filter(
+    (group) => !classBlocksStart(group.class),
+  );
+  let facets: Pick<LocationFacetConversion, "fromFacet" | "toFacet"> | null =
+    null;
+  let sampled = false;
+  const byDisposition = new Map<
+    LocationFacetSettingDisposition,
+    Map<string, string>
+  >();
+  for (const group of groups) {
+    for (const { facetConversion } of group.titles) {
+      if (!facetConversion) continue;
+      facets ??= facetConversion;
+      sampled ||= group.complete === false;
+      for (const { setting, label, disposition } of facetConversion.settings) {
+        const settings = byDisposition.get(disposition) ?? new Map();
+        byDisposition.set(disposition, settings.set(setting, label));
+      }
+    }
+  }
+  if (!facets) return null;
+  return {
+    fromFacet: facets.fromFacet,
+    toFacet: facets.toFacet,
+    effects: FACET_DISPOSITION_ORDER.flatMap((disposition) => {
+      const settings = byDisposition.get(disposition);
+      return settings
+        ? [
+            {
+              headingKey: FACET_DISPOSITION_KEYS[disposition],
+              settings: [...settings].map(([setting, label]) => ({
+                setting,
+                labelKey: FACET_SETTING_LABEL_KEYS.get(setting) ?? null,
+                label,
+              })),
+            },
+          ]
+        : [];
+    }),
+    sampled,
+  };
 }
 
 /** Where one classified title lives now and where it would end up (FR-012). */
@@ -1711,12 +1821,28 @@ export function eligibleSameLibraryRoots<T extends { id: string }>(
   return roots.filter((root) => !occupied.has(root.id));
 }
 
-/** Libraries a cross-library move may land in: every one but the source. */
-export function crossLibraryDestinations<T extends { id: string }>(
+/**
+ * Libraries a cross-library move may land in: every one but the source whose
+ * facet can take the source's titles and is not hidden from this user. Series
+ * and anime libraries take each other's titles; movie libraries take only
+ * movies.
+ */
+export function crossLibraryDestinations<
+  T extends { id: string; facet: Facet },
+>(
   libraries: readonly T[],
   sourceLibraryId: string | null,
+  isFacetVisible: (facet: Facet) => boolean,
 ): T[] {
-  return libraries.filter((library) => library.id !== sourceLibraryId);
+  const sourceFacet = libraries.find(
+    (library) => library.id === sourceLibraryId,
+  )?.facet;
+  return libraries.filter(
+    (library) =>
+      library.id !== sourceLibraryId &&
+      isFacetVisible(library.facet) &&
+      (!sourceFacet || facetAcceptsTitle(sourceFacet, library.facet)),
+  );
 }
 
 /**

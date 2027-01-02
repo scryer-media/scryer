@@ -3,8 +3,8 @@
 
 use super::*;
 use crate::{
-    MovieTitleBulkResult, MovieTitleRef, SeriesMetadata, SeriesTitleBulkResult, SeriesTitleRef,
-    TitleExternalRef, TitleResolution,
+    DiscoveryTitleMedia, MetadataEntity, TitleCredit, TitleExternalRef, TitlePanel, TitlePanelCard,
+    TitlePanelRequest, TitleResolution, TitleTrailer, TitleTrailerSite,
 };
 use scryer_domain::{LibraryPermission, User};
 
@@ -15,51 +15,52 @@ const ANIME_SERIES_MAL_KEY: &str = "mal:anime:63001";
 /// What the gateway was asked, in order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum TitleRead {
-    Movies(Vec<MovieTitleRef>),
-    Series(Vec<SeriesTitleRef>),
+    /// Which title the ids name.
     Resolve(Vec<TitleExternalRef>),
+    /// The title of a gateway id, with its card or without.
+    Panel { smg_id: i64, card: bool },
 }
 
 /// Knows one film, one series and one anime series.
 #[derive(Default)]
 struct TitleGateway {
-    failing: bool,
+    failing: std::sync::atomic::AtomicBool,
     /// The gateway's adult answer for every title, whose tags then all say the
     /// opposite.
     adult: Option<bool>,
     reads: Mutex<Vec<TitleRead>>,
 }
 
-fn harbor_lights() -> MovieMetadata {
-    MovieMetadata {
+fn harbor_lights() -> TitlePanelCard {
+    TitlePanelCard {
         smg_id: Some(501),
         tvdb_id: Some(61_002),
         tmdb_id: Some(61_001),
-        imdb_id: "tt0061003".to_string(),
+        imdb_id: Some("tt0061003".to_string()),
         name: "Harbor Lights".to_string(),
         year: Some(1987),
         overview: "A lighthouse keeper takes in a stranger.".to_string(),
         poster_url: "https://image.tmdb.org/t/p/original/harbor.jpg".to_string(),
         canonical_tags: canonical_genre_tags(&["Drama"]),
-        ..MovieMetadata::default()
+        ..TitlePanelCard::default()
     }
 }
 
-fn the_long_tide() -> SeriesMetadata {
-    SeriesMetadata {
+fn the_long_tide() -> TitlePanelCard {
+    TitlePanelCard {
         smg_id: Some(502),
-        tvdb_id: 62_001,
+        tvdb_id: Some(62_001),
         tmdb_id: Some(62_002),
         name: "The Long Tide".to_string(),
         canonical_tags: canonical_genre_tags(&["Drama"]),
-        ..SeriesMetadata::default()
+        ..TitlePanelCard::default()
     }
 }
 
-fn paper_lantern_club() -> SeriesMetadata {
-    SeriesMetadata {
+fn paper_lantern_club() -> TitlePanelCard {
+    TitlePanelCard {
         smg_id: Some(503),
-        tvdb_id: 63_002,
+        tvdb_id: Some(63_002),
         name: "Paper Lantern Club".to_string(),
         external_ids: vec![
             ExternalId::with_kind("mal", "anime", "63001"),
@@ -67,7 +68,58 @@ fn paper_lantern_club() -> SeriesMetadata {
             ExternalId::with_kind("tmdb", "movie", "61001"),
         ],
         canonical_tags: canonical_genre_tags(&["Anime"]),
-        ..SeriesMetadata::default()
+        ..TitlePanelCard::default()
+    }
+}
+
+/// The gateway's id for a title named by `id` as one of `kind`.
+fn smg_id_named(kind: &str, id: &ExternalId) -> Option<i64> {
+    [
+        ("movie", harbor_lights()),
+        ("series", the_long_tide()),
+        ("series", paper_lantern_club()),
+    ]
+    .into_iter()
+    .find(|(known_kind, title)| {
+        let value = Some(id.value.clone());
+        *known_kind == kind
+            && match id.source.as_str() {
+                "tvdb" => title.tvdb_id.map(|id| id.to_string()) == value,
+                "tmdb" => title.tmdb_id.map(|id| id.to_string()) == value,
+                "imdb" => title.imdb_id == value,
+                source => title
+                    .external_ids
+                    .iter()
+                    .any(|known| known.source == source && known.value == id.value),
+            }
+    })
+    .and_then(|(_, title)| title.smg_id)
+}
+
+fn media_of(smg_id: i64, entity: MetadataEntity) -> DiscoveryTitleMedia {
+    DiscoveryTitleMedia {
+        entity,
+        smg_title_id: Some(smg_id),
+        slug: Some(format!("title-{smg_id}")),
+        status: Some("Released".to_string()),
+        runtime_minutes: Some(97),
+        studio: None,
+        season_count: None,
+        certification_label: None,
+        credits: vec![TitleCredit {
+            person_name: "Ada Example".to_string(),
+            ..TitleCredit::default()
+        }],
+        trailers: vec![TitleTrailer {
+            site: TitleTrailerSite::Youtube,
+            key: "abc".to_string(),
+            url: "https://example.test/abc".to_string(),
+            language: None,
+            name: None,
+            kind: None,
+            official: None,
+        }],
+        watch_providers: Vec::new(),
     }
 }
 
@@ -84,7 +136,7 @@ impl TitleGateway {
 
     async fn record(&self, read: TitleRead) -> AppResult<()> {
         self.reads.lock().await.push(read);
-        if self.failing {
+        if self.failing.load(std::sync::atomic::Ordering::SeqCst) {
             return Err(AppError::Repository("the gateway is unavailable".into()));
         }
         Ok(())
@@ -143,58 +195,6 @@ impl MetadataGateway for TitleGateway {
         Err(unused_gateway_call())
     }
 
-    async fn get_movie_titles(
-        &self,
-        refs: &[MovieTitleRef],
-        _language: &str,
-    ) -> AppResult<MovieTitleBulkResult> {
-        self.record(TitleRead::Movies(refs.to_vec())).await?;
-        let mut film = harbor_lights();
-        self.mark(&mut film.is_adult, &mut film.canonical_tags);
-        Ok(MovieTitleBulkResult {
-            by_ref_index: refs
-                .iter()
-                .enumerate()
-                .filter(|(_, title)| {
-                    title.tmdb_id == film.tmdb_id
-                        || title.imdb_id.as_deref() == Some(film.imdb_id.as_str())
-                })
-                .map(|(index, _)| (index, film.clone()))
-                .collect(),
-            ..MovieTitleBulkResult::default()
-        })
-    }
-
-    async fn get_series_titles(
-        &self,
-        refs: &[SeriesTitleRef],
-        _language: &str,
-        _include_episodes: bool,
-        _include_episode_orders: bool,
-    ) -> AppResult<SeriesTitleBulkResult> {
-        self.record(TitleRead::Series(refs.to_vec())).await?;
-        let mut known = [the_long_tide(), paper_lantern_club()];
-        for series in &mut known {
-            self.mark(&mut series.is_adult, &mut series.canonical_tags);
-        }
-        Ok(SeriesTitleBulkResult {
-            by_ref_index: refs
-                .iter()
-                .enumerate()
-                .filter_map(|(index, title)| {
-                    known
-                        .iter()
-                        .find(|series| {
-                            title.tvdb_id == Some(series.tvdb_id)
-                                || (title.smg_id.is_some() && title.smg_id == series.smg_id)
-                        })
-                        .map(|series| (index, series.clone()))
-                })
-                .collect(),
-            ..SeriesTitleBulkResult::default()
-        })
-    }
-
     async fn resolve_titles(
         &self,
         refs: &[TitleExternalRef],
@@ -203,7 +203,6 @@ impl MetadataGateway for TitleGateway {
     ) -> AppResult<Vec<TitleResolution>> {
         assert!(!create_missing, "opening a title must not create one");
         self.record(TitleRead::Resolve(refs.to_vec())).await?;
-        let series = paper_lantern_club();
         Ok(refs
             .iter()
             .enumerate()
@@ -211,9 +210,7 @@ impl MetadataGateway for TitleGateway {
                 let smg_id = title
                     .external_ids
                     .iter()
-                    .any(|id| id.source == "mal" && id.value == "63001")
-                    .then_some(series.smg_id)
-                    .flatten();
+                    .find_map(|id| smg_id_named(kind, id));
                 TitleResolution {
                     ref_index,
                     resolved: smg_id.is_some(),
@@ -232,23 +229,42 @@ impl MetadataGateway for TitleGateway {
             })
             .collect())
     }
+
+    async fn title_panel(&self, request: &TitlePanelRequest<'_>) -> AppResult<Option<TitlePanel>> {
+        self.record(TitleRead::Panel {
+            smg_id: request.smg_title_id,
+            card: request.include_card,
+        })
+        .await?;
+        let card = [harbor_lights(), the_long_tide(), paper_lantern_club()]
+            .into_iter()
+            .find(|title| title.smg_id == Some(request.smg_title_id));
+        Ok(card.map(|mut card| {
+            self.mark(&mut card.is_adult, &mut card.canonical_tags);
+            TitlePanel {
+                card: request.include_card.then_some(card),
+                media: media_of(request.smg_title_id, request.entity),
+            }
+        }))
+    }
 }
 
 struct Fixture {
     app: crate::AppUseCase,
     gateway: Arc<TitleGateway>,
+    discovery: Arc<RecordingDiscoveryRepository>,
     titles: Arc<super::super::MockTitleRepo>,
 }
 
 fn fixture(gateway: TitleGateway) -> Fixture {
     let gateway = Arc::new(gateway);
     let (app, _admin, titles) = bootstrap_with_metadata_gateway_and_titles(gateway.clone());
-    let app = app.with_test_overrides(|builder| {
-        builder.with_discovery_store(Arc::new(RecordingDiscoveryRepository::default()))
-    });
+    let discovery = Arc::new(RecordingDiscoveryRepository::default());
+    let app = app.with_test_overrides(|builder| builder.with_discovery_store(discovery.clone()));
     Fixture {
         app,
         gateway,
+        discovery,
         titles,
     }
 }
@@ -277,6 +293,266 @@ fn ask(target_key: &str, look_up_facet: Option<MediaFacet>) -> DiscoveryItemDeta
         include_unresolved: true,
         look_up_facet,
     }
+}
+
+fn resolve_of(external_ids: Vec<ExternalId>) -> TitleRead {
+    TitleRead::Resolve(vec![TitleExternalRef {
+        smg_id: None,
+        external_ids,
+    }])
+}
+
+fn rated(country: &str, certification: &str) -> crate::types::ContentRating {
+    crate::types::ContentRating {
+        country: country.to_string(),
+        certifications: vec![crate::types::ContentCertification {
+            value: certification.to_string(),
+            source: "tmdb".to_string(),
+            release_type: None,
+        }],
+        age_rating: None,
+        age_rating_source: None,
+    }
+}
+
+/// Stores a title in the public feed every viewer of its facet reads.
+async fn store_public(fixture: &Fixture, target_key: &str, media_kind: &str) {
+    const RUN: &str = "public-panel";
+    *fixture.discovery.state.lock().await = Some(DiscoverySyncStateRecord {
+        last_public_feed_generation_id: Some(RUN.to_string()),
+        ..DiscoverySyncStateRecord::default()
+    });
+    let mut item = discovery_item_record(
+        RUN,
+        RUN,
+        None,
+        target_key,
+        "Stored Title",
+        media_kind,
+        1.0,
+        &["Drama"],
+        &[],
+        false,
+        true,
+    );
+    item.content_type = Some(media_kind.to_string());
+    item.external_ids.clear();
+    item.content_ratings = vec![rated("GB", "15"), rated("US", "PG-13")];
+    fixture.discovery.items.lock().await.push(item);
+}
+
+#[tokio::test]
+async fn a_stored_title_reads_its_media_in_two_calls_and_reopens_in_none() {
+    let viewer = viewer_of(&every_facet());
+    for (target_key, media_kind, facet, smg_id, asked) in [
+        (
+            FILM_KEY,
+            "movie",
+            MediaFacet::Movie,
+            501,
+            ExternalId::with_kind("tmdb", "movie", "61001"),
+        ),
+        (
+            SERIES_KEY,
+            "series",
+            MediaFacet::Series,
+            502,
+            ExternalId::with_kind("tvdb", "series", "62001"),
+        ),
+        (
+            ANIME_SERIES_MAL_KEY,
+            "anime",
+            MediaFacet::Anime,
+            503,
+            ExternalId::new("mal", "63001"),
+        ),
+    ] {
+        let fixture = fixture(TitleGateway::default());
+        store_public(&fixture, target_key, media_kind).await;
+        let wanted = || ask(target_key, Some(facet.clone()));
+
+        // The detail is the stored item and asks the gateway nothing.
+        let detail = fixture
+            .app
+            .discovery_item_detail(&viewer, wanted())
+            .await
+            .expect("detail should load")
+            .expect("discovery stores the title");
+        assert_eq!(detail.display_title, "Stored Title");
+        assert!(fixture.gateway.reads.lock().await.is_empty());
+
+        for _ in 0..2 {
+            let media = fixture
+                .app
+                .discovery_title_media(&viewer, wanted())
+                .await
+                .expect("media should load")
+                .expect("the title opens");
+            assert_eq!(media.smg_title_id, Some(smg_id), "{target_key}");
+            assert_eq!(media.trailers.len(), 1);
+            assert_eq!(media.certification_label.as_deref(), Some("PG-13"));
+            assert_eq!(
+                *fixture.gateway.reads.lock().await,
+                [
+                    resolve_of(vec![asked.clone()]),
+                    TitleRead::Panel {
+                        smg_id,
+                        card: false
+                    },
+                ],
+                "{target_key}"
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn an_unstored_title_s_item_and_media_share_one_read() {
+    let fixture = fixture(TitleGateway::default());
+    let viewer = viewer_of(&every_facet());
+
+    let (detail, media) = tokio::join!(
+        fixture
+            .app
+            .discovery_item_detail(&viewer, ask(ANIME_SERIES_MAL_KEY, Some(MediaFacet::Anime))),
+        fixture
+            .app
+            .discovery_title_media(&viewer, ask(ANIME_SERIES_MAL_KEY, Some(MediaFacet::Anime))),
+    );
+    let item = detail
+        .expect("detail should load")
+        .expect("the gateway knows the series");
+    assert_eq!(
+        media.expect("media should load"),
+        Some(media_of(503, MetadataEntity::Series))
+    );
+    assert_eq!(fixture.gateway.reads.lock().await.len(), 2);
+
+    // The panel is then opened under the key the item answered with.
+    let media = fixture
+        .app
+        .discovery_title_media(&viewer, ask(&item.target_key, Some(MediaFacet::Anime)))
+        .await
+        .expect("media should load");
+    assert!(media.is_some());
+    assert_eq!(fixture.gateway.reads.lock().await.len(), 2);
+}
+
+#[tokio::test]
+async fn media_is_given_exactly_to_viewers_the_title_opens_for() {
+    for stored in [false, true] {
+        let fixture = fixture(TitleGateway::default());
+        if stored {
+            store_public(&fixture, FILM_KEY, "movie").await;
+        }
+        let allowed = viewer_of(&[MediaFacet::Movie]);
+        let other = viewer_of(&[MediaFacet::Series]);
+        // The allowed viewer's read is kept, and still not given to the other.
+        for (viewer, opens) in [(&other, false), (&allowed, true), (&other, false)] {
+            let before = fixture.gateway.reads.lock().await.len();
+            let query = || ask(FILM_KEY, Some(MediaFacet::Movie));
+            let detail = fixture
+                .app
+                .discovery_item_detail(viewer, query())
+                .await
+                .expect("detail should load");
+            let media = fixture
+                .app
+                .discovery_title_media(viewer, query())
+                .await
+                .expect("media should load");
+            assert_eq!(detail.is_some(), opens, "stored {stored}");
+            assert_eq!(media.is_some(), opens, "stored {stored}");
+            if !opens {
+                assert_eq!(fixture.gateway.reads.lock().await.len(), before);
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn an_adult_title_s_media_needs_both_switches() {
+    for stored in [false, true] {
+        let fixture = fixture(TitleGateway {
+            adult: Some(true),
+            ..TitleGateway::default()
+        });
+        if stored {
+            store_public(&fixture, FILM_KEY, "movie").await;
+            for item in fixture.discovery.items.lock().await.iter_mut() {
+                item.is_adult = true;
+            }
+        }
+        let showing = viewer_of(&every_facet());
+        let mut default_viewer = viewer_of(&every_facet());
+        default_viewer.id = "panel-viewer-default".to_string();
+        let settings = Arc::new(super::hidden_facets::ViewerSettings {
+            hidden_facets: Vec::new(),
+            hide_watched: false,
+            adult_shown_to: vec![showing.id.clone()],
+        });
+        let app = fixture
+            .app
+            .with_test_overrides(|builder| builder.with_user_ui_settings_store(settings));
+        for (allowed, viewer, opens) in [
+            (true, &showing, true),
+            (true, &default_viewer, false),
+            (false, &showing, false),
+        ] {
+            super::hidden_facets::allow_adult_content(&app, allowed).await;
+            let media = app
+                .discovery_title_media(viewer, ask(FILM_KEY, Some(MediaFacet::Movie)))
+                .await
+                .expect("media should load");
+            assert_eq!(
+                media.is_some(),
+                opens,
+                "stored {stored}, instance {allowed}"
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_stored_title_the_gateway_does_not_know_has_empty_media() {
+    let fixture = fixture(TitleGateway::default());
+    store_public(&fixture, "tmdb:movie:69999", "movie").await;
+    let media = fixture
+        .app
+        .discovery_title_media(
+            &viewer_of(&every_facet()),
+            ask("tmdb:movie:69999", Some(MediaFacet::Movie)),
+        )
+        .await
+        .expect("media should load")
+        .expect("the title itself opens");
+    assert_eq!(media.smg_title_id, None);
+    assert!(media.trailers.is_empty() && media.credits.is_empty());
+}
+
+#[tokio::test]
+async fn a_failed_media_read_is_an_error_and_the_next_one_succeeds() {
+    let fixture = fixture(TitleGateway {
+        failing: true.into(),
+        ..TitleGateway::default()
+    });
+    store_public(&fixture, FILM_KEY, "movie").await;
+    let viewer = viewer_of(&every_facet());
+    let failed = fixture
+        .app
+        .discovery_title_media(&viewer, ask(FILM_KEY, Some(MediaFacet::Movie)))
+        .await;
+    assert!(matches!(failed, Err(AppError::Repository(_))));
+    fixture
+        .gateway
+        .failing
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    let media = fixture
+        .app
+        .discovery_title_media(&viewer, ask(FILM_KEY, Some(MediaFacet::Movie)))
+        .await
+        .expect("media should load");
+    assert!(media.is_some());
 }
 
 #[tokio::test]
@@ -310,13 +586,16 @@ async fn a_title_discovery_does_not_store_opens_from_the_gateway() {
             "smg:movie:501"
         ]
     );
-    // One read, of the asked id and nothing else.
+    // Looked up by the asked id and nothing else, then read once.
     assert_eq!(
         *fixture.gateway.reads.lock().await,
-        [TitleRead::Movies(vec![MovieTitleRef {
-            tmdb_id: Some(61_001),
-            ..MovieTitleRef::default()
-        }])]
+        [
+            resolve_of(vec![ExternalId::with_kind("tmdb", "movie", "61001")]),
+            TitleRead::Panel {
+                smg_id: 501,
+                card: true
+            },
+        ]
     );
 }
 
@@ -540,7 +819,7 @@ async fn a_title_in_a_readable_library_is_marked_owned() {
 #[tokio::test]
 async fn a_gateway_failure_is_an_error_and_is_asked_again() {
     let fixture = fixture(TitleGateway {
-        failing: true,
+        failing: true.into(),
         ..TitleGateway::default()
     });
     let viewer = viewer_of(&every_facet());

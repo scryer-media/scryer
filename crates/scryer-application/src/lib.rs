@@ -45,8 +45,9 @@ pub use discovery::{
     DISCOVERY_NEIGHBORS_DEFAULT_LIMIT, DiscoveryCollectionMembersQuery, DiscoveryDismissalOutcome,
     DiscoveryDismissalPage, DiscoveryDismissalRecord, DiscoveryDismissalRefusal,
     DiscoveryDismissalRepository, DiscoveryItemRunKind, DiscoveryNeighborsQuery,
-    DiscoveryNeighborsView, DiscoverySectionKind, LibraryGraphCluster, LibraryGraphEdge,
-    LibraryGraphNode, LibraryGraphQuery, LibraryGraphView, StoredDiscoveryItemRunKind,
+    DiscoveryNeighborsView, DiscoverySectionKind, DiscoveryTitleMedia, LibraryGraphCluster,
+    LibraryGraphEdge, LibraryGraphNode, LibraryGraphQuery, LibraryGraphView,
+    StoredDiscoveryItemRunKind, TitlePanel, TitlePanelCard, TitlePanelRequest,
     catalog_owned_probe_for_targets, catalog_ownership_decisions,
 };
 #[cfg(test)]
@@ -202,6 +203,7 @@ mod polling_worker;
 mod ports;
 pub use acquisition::anime_numbering::{ExactCourTitleMatch, exact_cour_title_match};
 pub use ports::ApprovalProfileChoices;
+pub use ports::ClientOutputFolders;
 pub use ports::ObservationTouch;
 pub use ports::ReadyOpticalImport;
 pub use ports::ReleaseDecisionCodeTally;
@@ -359,15 +361,16 @@ pub use ports::{
     DiscoverySectionSeed, DiscoverySectionSort, DiscoverySourceTagRecord,
     DiscoverySubmittedSubjectRecord, DiscoverySyncRunRecord, DiscoverySyncStateRecord,
     DiscoverySyncStatus, DiscoveryTextCondition, DiscoveryTextField, DiscoveryValueCondition,
-    DiscoveryValueField, EpisodeImageUrlUpdate, EpisodeLayoutWrite, EpisodeWrite, FilmFileLink,
-    FilmFileLinkState, LibraryGraphClusterRecord, LibraryGraphEdgeRecord, LibraryGraphNodeRecord,
-    LibraryGraphRunRecord, LibraryGraphSnapshotRecord, MediaRequestQualityProfileReferenceCounts,
-    MediaRequestResolution, MediaRequestResolutionResult, MediaRequestSubmissionResult,
-    MediaRequestUpdateResult, SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch,
-    SubtitleSyncAlignment, SubtitleSyncClient, SubtitleSyncJob, SubtitleSyncRewrite,
-    TitleArtworkUrlUpdate, TitleDeletePreviewInfo, TitleExternalIdLookup,
-    TitleExternalIdLookupMatch, TitleExternalIdPresence, TitleExternalIdPresenceLookup,
-    UnreadableLibrary, UserUiSettingsRepository,
+    DiscoveryValueField, EpisodeImageUrlUpdate, EpisodeLayoutWrite, EpisodeOrderSwitch,
+    EpisodeRenumber, EpisodeWrite, FilmFileLink, FilmFileLinkState, LibraryGraphClusterRecord,
+    LibraryGraphEdgeRecord, LibraryGraphNodeRecord, LibraryGraphRunRecord,
+    LibraryGraphSnapshotRecord, MediaRequestQualityProfileReferenceCounts, MediaRequestResolution,
+    MediaRequestResolutionResult, MediaRequestSubmissionResult, MediaRequestUpdateResult,
+    SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch, SubtitleSyncAlignment,
+    SubtitleSyncClient, SubtitleSyncJob, SubtitleSyncRewrite, TitleArtworkUrlUpdate,
+    TitleDeletePreviewInfo, TitleExternalIdLookup, TitleExternalIdLookupMatch,
+    TitleExternalIdPresence, TitleExternalIdPresenceLookup, UnreadableLibrary,
+    UserUiSettingsRepository,
 };
 pub(crate) mod normalize;
 pub use acquisition::submission::describe_acquisition_metrics;
@@ -613,6 +616,7 @@ pub use disk::capacity::{
 pub use domain_events::DomainEventActor;
 pub use download_client_config::DownloadClientConfigReason;
 pub use download_client_path_mappings::DownloadPathMappingReason;
+pub use download_client_path_mappings::completed_download_path_is_settled_here;
 pub use download_client_path_mappings::{
     DownloadClientRemotePathMapping, RemotePathMappingOutcome,
     apply_remote_path_mappings_to_completed_download, apply_remote_path_mappings_to_status,

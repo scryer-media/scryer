@@ -123,8 +123,7 @@ struct FetchedCatalogArtifact {
     wasm_encoding: PluginWasmEncoding,
 }
 struct FetchedSignedBlob {
-    raw: Vec<u8>,
-    actual_url: String,
+    blob: FetchedPluginBytes,
     signature_bundle: Vec<u8>,
 }
 fn parse_catalog_release_version(
@@ -576,25 +575,23 @@ fn provider_catalog_families_for_plugin_type(plugin_type: &str) -> Vec<ProviderC
         _ => ProviderCatalogFamily::all().into_iter().collect(),
     }
 }
-async fn fetch_plugin_bytes_from_locations_with_redirect_policy(
+async fn fetch_plugin_bytes_from_locations(
     locations: &[String],
     label: &str,
     scope_prefix: &str,
-    redirect_policy: PluginRedirectPolicy,
     max_bytes: u64,
-) -> AppResult<(Vec<u8>, String)> {
+) -> AppResult<FetchedPluginBytes> {
     let mut last_error = None;
     for (index, url) in locations.iter().enumerate() {
-        match fetch_plugin_bytes_with_redirect_policy(
+        match fetch_plugin_bytes(
             url,
             label,
             format!("{scope_prefix}:{index}"),
-            redirect_policy,
             max_bytes,
         )
         .await
         {
-            Ok(fetched) => return Ok((fetched.bytes, fetched.actual_url)),
+            Ok(fetched) => return Ok(fetched),
             Err(error) => {
                 debug!(%url, error = %error, "plugin fetch location failed");
                 last_error = Some(error);
@@ -608,8 +605,10 @@ async fn fetch_plugin_bytes_from_locations_with_redirect_policy(
     }))
 }
 
-async fn decode_signature_bundle(bundle: Vec<u8>, actual_url: &str) -> AppResult<Vec<u8>> {
-    match artifact_encoding_from_url(actual_url) {
+async fn decode_signature_bundle(fetched: FetchedPluginBytes) -> AppResult<Vec<u8>> {
+    let encoding = artifact_encoding_from_url(fetched.encoding_url());
+    let bundle = fetched.bytes;
+    match encoding {
         Some("zst") => {
             decompress_zstd(
                 bundle,
@@ -633,8 +632,8 @@ async fn decode_signature_bundle(bundle: Vec<u8>, actual_url: &str) -> AppResult
         ),
     }
 }
-async fn decode_catalog_json(raw: Vec<u8>, actual_url: &str, label: &str) -> AppResult<Vec<u8>> {
-    match artifact_encoding_from_url(actual_url) {
+async fn decode_catalog_json(raw: Vec<u8>, encoding_url: &str, label: &str) -> AppResult<Vec<u8>> {
+    match artifact_encoding_from_url(encoding_url) {
         Some("zst") => decompress_zstd(raw, PLUGIN_CATALOG_JSON_OUTPUT_LIMIT, label).await,
         Some("br") => decompress_brotli(raw, PLUGIN_CATALOG_JSON_OUTPUT_LIMIT, label).await,
         _ => bound_uncompressed_bytes(raw, PLUGIN_CATALOG_JSON_OUTPUT_LIMIT, label),
@@ -642,7 +641,7 @@ async fn decode_catalog_json(raw: Vec<u8>, actual_url: &str, label: &str) -> App
 }
 async fn decode_rule_pack_manifest_bytes(
     compressed_manifest: Vec<u8>,
-    actual_url: &str,
+    encoding_url: &str,
     pack_id: &str,
     release: &CatalogV3RulePackRelease,
 ) -> AppResult<Vec<u8>> {
@@ -650,7 +649,7 @@ async fn decode_rule_pack_manifest_bytes(
         .rule_pack_bytes
         .unwrap_or(RULE_PACK_MANIFEST_FALLBACK_OUTPUT_LIMIT);
     let manifest_label = format!("rule pack '{pack_id}' manifest");
-    match artifact_encoding_from_url(actual_url) {
+    match artifact_encoding_from_url(encoding_url) {
         Some("br") => {
             decompress_brotli(
                 compressed_manifest,
@@ -668,56 +667,36 @@ async fn decode_rule_pack_manifest_bytes(
             .await
         }
         _ => Err(AppError::validation_refused(crate::PluginReason::RulePackSelectedArtifactUnsupportedEncoding, format!(
-            "rule pack '{pack_id}' selected artifact '{actual_url}' has unsupported encoding"
+            "rule pack '{pack_id}' selected artifact '{encoding_url}' has unsupported encoding"
         ))),
     }
 }
+/// `data_max_bytes` bounds the blob's transfer; the signature bundle is
+/// bounded by the transfer allowance of its own decoded limit.
 async fn fetch_signed_blob_from_locations(
     data_urls: &[String],
     signature_urls: &[String],
     label: &str,
     data_max_bytes: u64,
 ) -> AppResult<FetchedSignedBlob> {
-    fetch_signed_blob_from_locations_with_redirect_policy(
-        data_urls,
-        signature_urls,
-        label,
-        PluginRedirectPolicy::Reject,
-        data_max_bytes,
-    )
-    .await
-}
-
-/// `data_max_bytes` bounds the blob's transfer; the signature bundle is
-/// bounded by the transfer allowance of its own decoded limit.
-async fn fetch_signed_blob_from_locations_with_redirect_policy(
-    data_urls: &[String],
-    signature_urls: &[String],
-    label: &str,
-    redirect_policy: PluginRedirectPolicy,
-    data_max_bytes: u64,
-) -> AppResult<FetchedSignedBlob> {
     let scope = format!("verified_blob:{}", blake3_digest(label.as_bytes()));
-    let (raw, actual_url) = fetch_plugin_bytes_from_locations_with_redirect_policy(
+    let blob = fetch_plugin_bytes_from_locations(
         data_urls,
         label,
         &format!("{scope}:blob"),
-        redirect_policy,
         data_max_bytes,
     )
     .await?;
-    let (bundle, bundle_url) = fetch_plugin_bytes_from_locations_with_redirect_policy(
+    let bundle = fetch_plugin_bytes_from_locations(
         signature_urls,
         &format!("{label} signature"),
         &format!("{scope}:signature"),
-        redirect_policy,
         plugin_transfer_limit(PLUGIN_SIGNATURE_BUNDLE_OUTPUT_LIMIT),
     )
     .await?;
-    let signature_bundle = decode_signature_bundle(bundle, &bundle_url).await?;
+    let signature_bundle = decode_signature_bundle(bundle).await?;
     Ok(FetchedSignedBlob {
-        raw,
-        actual_url,
+        blob,
         signature_bundle,
     })
 }
@@ -730,8 +709,24 @@ fn central_catalog_required_signer() -> RequiredSigner {
     }
 }
 
-fn central_catalog_redirect_policy() -> PluginRedirectPolicy {
-    PluginRedirectPolicy::FollowValidated
+/// A blob whose signature by `signer` holds, whichever location and redirect
+/// it came through.
+async fn fetch_verified_blob_from_locations(
+    data_urls: &[String],
+    signature_urls: &[String],
+    signer: &RequiredSigner,
+    label: &str,
+    data_max_bytes: u64,
+) -> AppResult<FetchedPluginBytes> {
+    let fetched =
+        fetch_signed_blob_from_locations(data_urls, signature_urls, label, data_max_bytes).await?;
+    verify_signed_blob(
+        fetched.blob.bytes.clone(),
+        fetched.signature_bundle,
+        signer.clone(),
+    )
+    .await?;
+    Ok(fetched.blob)
 }
 
 async fn fetch_verified_central_catalog_blob(
@@ -739,22 +734,15 @@ async fn fetch_verified_central_catalog_blob(
     signature_urls: &[String],
     label: &str,
     data_max_bytes: u64,
-) -> AppResult<(Vec<u8>, String)> {
-    let fetched = fetch_signed_blob_from_locations_with_redirect_policy(
+) -> AppResult<FetchedPluginBytes> {
+    fetch_verified_blob_from_locations(
         data_urls,
         signature_urls,
+        &central_catalog_required_signer(),
         label,
-        central_catalog_redirect_policy(),
         data_max_bytes,
     )
-    .await?;
-    verify_signed_blob(
-        fetched.raw.clone(),
-        fetched.signature_bundle,
-        central_catalog_required_signer(),
-    )
-    .await?;
-    Ok((fetched.raw, fetched.actual_url))
+    .await
 }
 
 async fn fetch_verified_catalog_redirect_candidate(
@@ -765,7 +753,7 @@ async fn fetch_verified_catalog_redirect_candidate(
     let signature_urls = vec![redirect_bundle_url_for(url)];
     // The redirect is never compressed, so its decoded limit bounds the
     // transfer exactly.
-    let (raw, actual_url) = fetch_verified_central_catalog_blob(
+    let fetched = fetch_verified_central_catalog_blob(
         &data_urls,
         &signature_urls,
         label,
@@ -773,12 +761,12 @@ async fn fetch_verified_catalog_redirect_candidate(
     )
     .await?;
     let redirect_raw = bound_uncompressed_bytes(
-        raw,
+        fetched.bytes,
         PLUGIN_CATALOG_REDIRECT_OUTPUT_LIMIT,
         "plugin catalog redirect",
     )?;
     let redirect = parse_and_validate_catalog_v3_redirect(&redirect_raw)?;
-    Ok((redirect, actual_url))
+    Ok((redirect, fetched.requested_url))
 }
 fn validate_community_catalog_v3_delegate(
     source: &CatalogV3CommunitySource,
@@ -960,14 +948,6 @@ mod tests {
             "https://example.test/catalog-v3.redirect.json"
         );
     }
-
-    #[test]
-    fn central_catalog_signed_blobs_follow_validated_redirects() {
-        assert!(matches!(
-            central_catalog_redirect_policy(),
-            PluginRedirectPolicy::FollowValidated
-        ));
-    }
 }
 impl AppUseCase {
     async fn load_rule_pack_catalog(&self) -> AppResult<CatalogV3> {
@@ -1114,7 +1094,7 @@ impl AppUseCase {
                     ))
                 })??;
             match result {
-                Ok((catalog, actual_url)) => {
+                Ok((catalog, answered_url)) => {
                     let catalog_json = scryer_codec::json::to_string(&catalog).map_err(|error| {
                         AppError::Repository(format!(
                             "failed to serialize community plugin catalog cache: {error}"
@@ -1127,7 +1107,7 @@ impl AppUseCase {
                         .upsert_plugin_catalog_source(&PluginCatalogSource {
                             source_key: source_key.clone(),
                             source_kind: "community".to_string(),
-                            source_url: actual_url,
+                            source_url: answered_url,
                             github_repo: Some(repo.slug()),
                             support_tier: community_source.support_tier,
                             catalog_json: Some(catalog_json),
@@ -1226,27 +1206,6 @@ impl AppUseCase {
     }
 }
 impl AppUseCase {
-    async fn fetch_verified_blob_from_locations(
-        &self,
-        data_urls: &[String],
-        signature_urls: &[String],
-        signer: &RequiredSigner,
-        label: &str,
-        data_max_bytes: u64,
-    ) -> AppResult<(Vec<u8>, String)> {
-        let fetched =
-            fetch_signed_blob_from_locations(data_urls, signature_urls, label, data_max_bytes)
-                .await?;
-        verify_signed_blob(
-            fetched.raw.clone(),
-            fetched.signature_bundle,
-            signer.clone(),
-        )
-        .await?;
-        Ok((fetched.raw, fetched.actual_url))
-    }
-}
-impl AppUseCase {
     async fn fetch_verified_catalog_redirect(&self) -> AppResult<(CatalogV3Redirect, String)> {
         let primary_url = plugin_catalog_url();
         let fallback_url = fallback_plugin_catalog_url().to_string();
@@ -1266,7 +1225,7 @@ impl AppUseCase {
         let mut last_error = None;
         for url in candidate_urls {
             match fetch_verified_catalog_redirect_candidate(&url, "plugin catalog redirect").await {
-                Ok((redirect, actual_url)) => return Ok((redirect, actual_url)),
+                Ok((redirect, url)) => return Ok((redirect, url)),
                 Err(error) => {
                     debug!(redirect_url = %url, error = %error, "plugin catalog redirect candidate failed");
                     last_error = Some(error);
@@ -1301,14 +1260,16 @@ impl AppUseCase {
             let signature_urls =
                 primary_and_mirrors(&artifact.signature_url, &artifact.signature_mirror_urls);
             let candidate = async {
-                let (raw, actual_url) = fetch_verified_central_catalog_blob(
+                let fetched = fetch_verified_central_catalog_blob(
                     &data_urls,
                     &signature_urls,
                     "plugin catalog",
                     plugin_transfer_limit(PLUGIN_CATALOG_JSON_OUTPUT_LIMIT),
                 )
                 .await?;
-                let decoded = decode_catalog_json(raw, &actual_url, "plugin catalog").await?;
+                let encoding_url = fetched.encoding_url().to_string();
+                let decoded =
+                    decode_catalog_json(fetched.bytes, &encoding_url, "plugin catalog").await?;
                 parse_and_validate_catalog_v3(&decoded)
             }
             .await;
@@ -1343,19 +1304,20 @@ impl AppUseCase {
         };
         let data_urls = vec![catalog_url.clone()];
         let signature_urls = vec![signed_catalog_json_bundle_url(&catalog_url)];
-        let (raw, actual_url) = self
-            .fetch_verified_blob_from_locations(
-                &data_urls,
-                &signature_urls,
-                &signer,
-                "community plugin catalog",
-                plugin_transfer_limit(PLUGIN_CATALOG_JSON_OUTPUT_LIMIT),
-            )
-            .await?;
-        let decoded = decode_catalog_json(raw, &actual_url, "community plugin catalog").await?;
+        let fetched = fetch_verified_blob_from_locations(
+            &data_urls,
+            &signature_urls,
+            &signer,
+            "community plugin catalog",
+            plugin_transfer_limit(PLUGIN_CATALOG_JSON_OUTPUT_LIMIT),
+        )
+        .await?;
+        let encoding_url = fetched.encoding_url().to_string();
+        let decoded =
+            decode_catalog_json(fetched.bytes, &encoding_url, "community plugin catalog").await?;
         let catalog = parse_and_validate_catalog_v3(&decoded)?;
         validate_community_catalog_v3_delegate(source, &repo, &catalog)?;
-        Ok((catalog, actual_url))
+        Ok((catalog, fetched.requested_url))
     }
 }
 impl AppUseCase {
@@ -1684,28 +1646,28 @@ impl AppUseCase {
         let manifest_bytes = match memo_key.as_deref().and_then(memoized_rule_pack_manifest) {
             Some(manifest_bytes) => manifest_bytes,
             None => {
-                let (compressed_manifest, actual_url) = self
-                    .fetch_verified_blob_from_locations(
-                        &primary_and_mirrors(&artifact.url, &artifact.mirror_urls),
-                        &primary_and_mirrors(
-                            &artifact.signature_url,
-                            &artifact.signature_mirror_urls,
-                        ),
-                        &signer,
-                        "rule pack artifact",
-                        plugin_transfer_limit(
-                            release
-                                .rule_pack_bytes
-                                .unwrap_or(RULE_PACK_MANIFEST_FALLBACK_OUTPUT_LIMIT),
-                        ),
-                    )
-                    .await?;
+                let fetched = fetch_verified_blob_from_locations(
+                    &primary_and_mirrors(&artifact.url, &artifact.mirror_urls),
+                    &primary_and_mirrors(
+                        &artifact.signature_url,
+                        &artifact.signature_mirror_urls,
+                    ),
+                    &signer,
+                    "rule pack artifact",
+                    plugin_transfer_limit(
+                        release
+                            .rule_pack_bytes
+                            .unwrap_or(RULE_PACK_MANIFEST_FALLBACK_OUTPUT_LIMIT),
+                    ),
+                )
+                .await?;
                 verify_digest_set(
                     "compressed rule pack artifact",
                     &artifact.digests,
-                    &compressed_manifest,
+                    &fetched.bytes,
                 )?;
-                decode_rule_pack_manifest_bytes(compressed_manifest, &actual_url, pack_id, &release)
+                let encoding_url = fetched.encoding_url().to_string();
+                decode_rule_pack_manifest_bytes(fetched.bytes, &encoding_url, pack_id, &release)
                     .await?
             }
         };

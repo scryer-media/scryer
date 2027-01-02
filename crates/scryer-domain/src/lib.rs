@@ -1401,6 +1401,17 @@ impl NumberingBridgeSource {
         }
     }
 
+    /// The TVDB `season_type` of the order this source names; `None` for the
+    /// anime community layout.
+    #[must_use]
+    pub fn tvdb_season_type(self) -> Option<&'static str> {
+        match self {
+            Self::AnimeCommunity => None,
+            Self::TvdbAlternate => Some("alternate"),
+            Self::TvdbDvd => Some("dvd"),
+        }
+    }
+
     /// Whether this bridge describes a TVDB alternate order rather than the
     /// anime community layout.
     #[must_use]
@@ -1473,6 +1484,16 @@ impl ReleaseNumbering {
         match self {
             Self::Alternate => Some("alternate"),
             Self::Dvd => Some("dvd"),
+            Self::Auto | Self::Official => None,
+        }
+    }
+
+    /// The TVDB order this setting pins, when it pins one.
+    #[must_use]
+    pub fn pinned_order(self) -> Option<NumberingBridgeSource> {
+        match self {
+            Self::Alternate => Some(NumberingBridgeSource::TvdbAlternate),
+            Self::Dvd => Some(NumberingBridgeSource::TvdbDvd),
             Self::Auto | Self::Official => None,
         }
     }
@@ -2282,9 +2303,8 @@ impl AnimeCommunitySeason {
 
 /// One TVDB episode order (`official`, `alternate`, `dvd`, …) as SMG serves it.
 ///
-/// Scryer reads these only to derive a numbering bridge; nothing else in the
-/// catalog is built from them, so only the fields the bridge builder and the
-/// corroboration rules need are carried.
+/// They derive a numbering bridge, and a series pinned to one of them takes its
+/// episode list from that order, so an entry carries what an episode shows.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct EpisodeOrderSet {
     /// TVDB `season_type`, lowercased by SMG (`"official"`, `"alternate"`, …).
@@ -2305,6 +2325,17 @@ pub struct EpisodeOrderEntry {
     #[serde(default)]
     pub contiguous_absolute_number: Option<i32>,
     pub name: String,
+    #[serde(default)]
+    pub tmdb_id: Option<i64>,
+    /// `YYYY-MM-DD`, empty when unknown.
+    #[serde(default)]
+    pub aired: String,
+    #[serde(default)]
+    pub runtime_minutes: Option<i32>,
+    #[serde(default)]
+    pub overview: String,
+    #[serde(default)]
+    pub image_url: String,
 }
 
 /// Build a numbering bridge from two TVDB episode orders of the same series.
@@ -2620,7 +2651,7 @@ impl TitleTrailerSite {
     /// The one conversion from the gateway's wire value. A site this build
     /// does not know is `Other`, which still carries a usable link.
     pub fn from_gateway(value: &str) -> Self {
-        match value {
+        match value.trim().to_ascii_lowercase().as_str() {
             "youtube" => Self::Youtube,
             "vimeo" => Self::Vimeo,
             "dailymotion" => Self::Dailymotion,
@@ -2640,7 +2671,7 @@ impl TitleTrailerKind {
     /// The one conversion from the gateway's wire value; a value this build
     /// does not know reads as unstated.
     pub fn from_gateway(value: &str) -> Option<Self> {
-        match value {
+        match value.trim().to_ascii_lowercase().as_str() {
             "trailer" => Some(Self::Trailer),
             "teaser" => Some(Self::Teaser),
             _ => None,
@@ -2969,6 +3000,17 @@ pub struct Episode {
     /// library numbering setting, never by the ordinary episode writes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layout: Option<EpisodeLayout>,
+}
+
+impl Episode {
+    /// Whether this is a published episode the episode order its series
+    /// follows has no place for. It is kept, without numbers, only because a
+    /// file is linked to it: nothing searches for it and its file keeps its
+    /// name.
+    #[must_use]
+    pub fn is_outside_episode_order(&self) -> bool {
+        self.season_number.is_none() && self.episode_number.is_none() && self.tvdb_id.is_some()
+    }
 }
 
 /// Which absolute numbering a title's releases are matched on.
@@ -4432,6 +4474,25 @@ pub struct CompletedDownload {
     /// How `dest_dir` was settled.
     #[serde(default)]
     pub dest_dir_origin: DestDirOrigin,
+    /// Which files under `dest_dir` are this download's.
+    #[serde(default)]
+    pub content: DownloadContent,
+}
+
+impl CompletedDownload {
+    /// Whether `dest_dir` ends in the download's own name. Such a folder was
+    /// made for it: a folder several downloads share has a name of its own.
+    pub fn folder_has_its_name(&self) -> bool {
+        let name = self.name.trim();
+        !name.is_empty()
+            && self
+                .dest_dir
+                .trim()
+                .trim_end_matches(['/', '\\'])
+                .rsplit(['/', '\\'])
+                .next()
+                == Some(name)
+    }
 }
 
 /// A finished job's folder on a network share, as the download client names
@@ -4461,6 +4522,30 @@ pub enum DestDirOrigin {
     /// An origin this build does not know, saved by a newer one.
     #[serde(other)]
     Unknown,
+}
+
+/// Which files under a completed download's `dest_dir` belong to it. An import
+/// never reads, and a cleanup never removes, a file outside this.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum DownloadContent {
+    /// `dest_dir`, a file or a folder, is the download's alone.
+    #[default]
+    Own,
+    /// The client reported `dest_dir` as the download's and could not be asked
+    /// whether it puts others there too. It is imported as the download's own,
+    /// and never removed as a whole.
+    OwnUnconfirmed,
+    /// `dest_dir` may hold other downloads' files too. These paths, relative
+    /// to it and naming files or folders, are the download's.
+    Files { paths: Vec<String> },
+    /// `dest_dir` may hold other downloads' files too, and the client cannot
+    /// say which are this one's.
+    Shared,
+    /// Nobody has been able to say yet; also what a form saved by a newer
+    /// build reads as.
+    #[serde(other)]
+    Unsettled,
 }
 
 /// A downloaded file's name on disk and the name it was posted with.
@@ -4778,13 +4863,18 @@ pub enum ImportSourceFault {
     SignInRefused,
     /// The server has no share of that name.
     ShareNotFound,
+    /// The client wrote the download into a folder other downloads use and
+    /// cannot say which files there are this one's.
+    FolderShared,
+    /// The client has not said yet which files are the download's.
+    FilesNotReported,
     /// The source could not be read, for a cause with no code of its own.
     Unreadable,
 }
 
 impl ImportSourceFault {
     /// Every fault, for the tests that keep the codes distinct and worded.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 12] = [
         Self::Missing,
         Self::AccessDenied,
         Self::ShareNotConnected,
@@ -4794,6 +4884,8 @@ impl ImportSourceFault {
         Self::ConnectionLost,
         Self::SignInRefused,
         Self::ShareNotFound,
+        Self::FolderShared,
+        Self::FilesNotReported,
         Self::Unreadable,
     ];
 
@@ -4809,6 +4901,8 @@ impl ImportSourceFault {
             Self::ConnectionLost => "IMPORT_SOURCE_CONNECTION_LOST",
             Self::SignInRefused => "IMPORT_SOURCE_SIGN_IN_REFUSED",
             Self::ShareNotFound => "IMPORT_SOURCE_SHARE_NOT_FOUND",
+            Self::FolderShared => "IMPORT_SOURCE_FOLDER_SHARED",
+            Self::FilesNotReported => "IMPORT_SOURCE_FILES_NOT_REPORTED",
             Self::Unreadable => "IMPORT_SOURCE_UNREADABLE",
         }
     }
@@ -4822,13 +4916,16 @@ impl ImportSourceFault {
     /// waits for them. Any other fault can clear by itself and is retried.
     pub const fn needs_operator(self) -> bool {
         match self {
-            Self::AccessDenied | Self::SignInRefused | Self::ShareNotFound => true,
+            Self::AccessDenied | Self::SignInRefused | Self::ShareNotFound | Self::FolderShared => {
+                true
+            }
             Self::Missing
             | Self::ShareNotConnected
             | Self::HostUnreachable
             | Self::ConnectionRefused
             | Self::TimedOut
             | Self::ConnectionLost
+            | Self::FilesNotReported
             | Self::Unreadable => false,
         }
     }
@@ -6148,6 +6245,7 @@ pub enum DomainEventType {
     MediaFileAnalyzed,
     MediaFileRenamed,
     MediaFileReassigned,
+    MediaFileReleaseRecorded,
     FilmFileLinked,
     FilmFileLinkBroken,
     FilmFileLinkCleared,
@@ -6226,6 +6324,7 @@ impl DomainEventType {
             Self::MediaFileAnalyzed => "media_file_analyzed",
             Self::MediaFileRenamed => "media_file_renamed",
             Self::MediaFileReassigned => "media_file_reassigned",
+            Self::MediaFileReleaseRecorded => "media_file_release_recorded",
             Self::FilmFileLinked => "film_file_linked",
             Self::FilmFileLinkBroken => "film_file_link_broken",
             Self::FilmFileLinkCleared => "film_file_link_cleared",
@@ -6304,6 +6403,7 @@ impl DomainEventType {
             "media_file_analyzed" => Some(Self::MediaFileAnalyzed),
             "media_file_renamed" => Some(Self::MediaFileRenamed),
             "media_file_reassigned" => Some(Self::MediaFileReassigned),
+            "media_file_release_recorded" => Some(Self::MediaFileReleaseRecorded),
             "film_file_linked" => Some(Self::FilmFileLinked),
             "film_file_link_broken" => Some(Self::FilmFileLinkBroken),
             "film_file_link_cleared" => Some(Self::FilmFileLinkCleared),
@@ -6909,6 +7009,33 @@ pub struct MediaFileReassignedEventData {
     /// additional files of it.
     #[serde(default)]
     pub demoted_file_ids: Vec<String>,
+}
+
+/// A download held the bytes of files the library already had, and its release
+/// was recorded on them. No file was placed, changed or moved, so this is not
+/// an import: nothing that follows a new library file follows this.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct MediaFileReleaseRecordedEventData {
+    pub title: TitleContextSnapshot,
+    /// The library files the release was recorded on.
+    pub file_paths: Vec<String>,
+    #[serde(default)]
+    pub import_id: Option<String>,
+    #[serde(default)]
+    pub source_system: Option<String>,
+    #[serde(default)]
+    pub source_ref: Option<String>,
+    #[serde(default)]
+    pub source_title: Option<String>,
+    #[serde(default)]
+    pub source_path: Option<String>,
+    #[serde(default)]
+    pub quality: Option<String>,
+    #[serde(default)]
+    pub episode_ids: Vec<String>,
+    /// The quality profile the files are kept for.
+    #[serde(default, skip_serializing_if = "ProfileSlot::is_main")]
+    pub profile_slot: ProfileSlot,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -7542,6 +7669,7 @@ pub enum DomainEventPayload {
     MediaFileAnalyzed(MediaFileAnalyzedEventData),
     MediaFileRenamed(MediaFileRenamedEventData),
     MediaFileReassigned(MediaFileReassignedEventData),
+    MediaFileReleaseRecorded(MediaFileReleaseRecordedEventData),
     FilmFileLinked(FilmFileLinkEventData),
     FilmFileLinkBroken(FilmFileLinkEventData),
     FilmFileLinkCleared(FilmFileLinkEventData),
@@ -7622,6 +7750,7 @@ impl DomainEventPayload {
             Self::MediaFileAnalyzed(_) => DomainEventType::MediaFileAnalyzed,
             Self::MediaFileRenamed(_) => DomainEventType::MediaFileRenamed,
             Self::MediaFileReassigned(_) => DomainEventType::MediaFileReassigned,
+            Self::MediaFileReleaseRecorded(_) => DomainEventType::MediaFileReleaseRecorded,
             Self::FilmFileLinked(_) => DomainEventType::FilmFileLinked,
             Self::FilmFileLinkBroken(_) => DomainEventType::FilmFileLinkBroken,
             Self::FilmFileLinkCleared(_) => DomainEventType::FilmFileLinkCleared,
@@ -11177,6 +11306,25 @@ pub fn normalize_tags(tags: &[String]) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_trailer_s_site_and_kind_are_read_whatever_their_case() {
+        for (value, site) in [
+            ("youtube", TitleTrailerSite::Youtube),
+            (" YouTube ", TitleTrailerSite::Youtube),
+            ("Vimeo", TitleTrailerSite::Vimeo),
+            ("DailyMotion", TitleTrailerSite::Dailymotion),
+            ("", TitleTrailerSite::Other),
+            ("elsewhere", TitleTrailerSite::Other),
+        ] {
+            assert_eq!(TitleTrailerSite::from_gateway(value), site, "{value}");
+        }
+        assert_eq!(
+            TitleTrailerKind::from_gateway("Trailer"),
+            Some(TitleTrailerKind::Trailer)
+        );
+        assert_eq!(TitleTrailerKind::from_gateway("featurette"), None);
+    }
+
     mod caller_identity {
         use super::super::{CallerAuthentication, CallerIdentity, CallerKind, User};
 

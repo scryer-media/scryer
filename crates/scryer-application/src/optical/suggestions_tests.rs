@@ -716,6 +716,7 @@ fn order_entry(tvdb_id: i64, season: i32, episode: i32) -> scryer_domain::Episod
         absolute_number: None,
         contiguous_absolute_number: None,
         name: String::new(),
+        ..Default::default()
     }
 }
 

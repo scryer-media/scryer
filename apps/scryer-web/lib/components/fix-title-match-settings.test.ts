@@ -47,12 +47,17 @@ async function renderWithTranslation(
   });
 
   try {
-    const [componentModule, contextModule, globalStatusModule] =
-      await Promise.all([
-        server.ssrLoadModule(modulePath),
-        server.ssrLoadModule("/lib/context/translate-context.tsx"),
-        server.ssrLoadModule("/lib/context/global-status-context.tsx"),
-      ]);
+    const [
+      componentModule,
+      contextModule,
+      globalStatusModule,
+      uiSettingsModule,
+    ] = await Promise.all([
+      server.ssrLoadModule(modulePath),
+      server.ssrLoadModule("/lib/context/translate-context.tsx"),
+      server.ssrLoadModule("/lib/context/global-status-context.tsx"),
+      server.ssrLoadModule("/lib/context/ui-settings-react-context.ts"),
+    ]);
     const Component = componentModule[exportName] as ComponentType<
       Record<string, unknown>
     >;
@@ -62,10 +67,17 @@ async function renderWithTranslation(
       globalStatusModule.GlobalStatusContext as Context<
         ((message: string) => void) | null
       >;
+    const UiSettingsContext = uiSettingsModule.UiSettingsContext as Context<{
+      uiSettings: { hiddenFacets: string[] };
+    } | null>;
     let rendered: ReactNode = createElement(
       GlobalStatusContext.Provider,
       { value: () => {} },
-      createElement(Component, props),
+      createElement(
+        UiSettingsContext.Provider,
+        { value: { uiSettings: { hiddenFacets: [] } } },
+        createElement(Component, props),
+      ),
     );
     if (withGraphql) {
       rendered = createElement(Provider, { value: {} as Client }, rendered);

@@ -3879,6 +3879,10 @@ const nl: LocaleDictionary = {
     "De server heeft de aanmelding bij de netwerkshare geweigerd.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "De server heeft geen netwerkshare met die naam.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "De voltooide download staat in een map die andere downloads ook kunnen gebruiken, en de downloadclient kan niet aangeven welke bestanden erbij horen.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "De downloadclient heeft nog niet gemeld welke bestanden bij deze download horen.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "De voltooide download kon niet worden gelezen.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
@@ -6592,6 +6596,17 @@ const nl: LocaleDictionary = {
   "discovery.section.loadMore": "Meer laden",
   "discovery.panel.inLibrary": "In je bibliotheek",
   "discovery.panel.watchTrailer": "Trailer bekijken",
+  "discovery.panel.trailer": "Trailer",
+  "discovery.panel.playTrailer": "De trailer van {{title}} afspelen",
+  "discovery.panel.openTrailer": "Openen in een nieuw tabblad",
+  "discovery.panel.noTrailer": "Er is geen trailer bekend voor deze titel.",
+  "discovery.panel.noWatchOffers":
+    "Er is geen stream-, huur- of koopaanbod bekend voor jouw land.",
+  "discovery.panel.noCast": "Er is geen cast bekend voor deze titel.",
+  "discovery.panel.mediaFailed":
+    "Kan de cast, de trailer en waar te kijken niet laden.",
+  "discovery.panel.relatedFailed": "Kan vergelijkbare titels niet laden.",
+  "discovery.panel.noRelated": "Er zijn nog geen vergelijkbare titels bekend.",
   "discovery.panel.becauseOf": "Voorgesteld vanwege {{titles}}",
   "discovery.panel.partOfCollection": "Onderdeel van {{collection}}",
   "discovery.panel.detailFailed": "Kan niet meer over deze titel laden.",
@@ -10010,7 +10025,7 @@ const nl: LocaleDictionary = {
   "settings.releaseNumberingAlternate": "Alternatieve volgorde",
   "settings.releaseNumberingDvd": "Dvd-volgorde",
   "settings.releaseNumberingHelper":
-    "Hoe afleveringsnummers in releasenamen worden gelezen.",
+    "Hoe afleveringsnummers in releasenamen worden gelezen. Bij alternatieve volgorde of dvd-volgorde toont de serie ook haar afleveringen in die volgorde.",
   "settings.libraryNumberingLabel": "Bibliotheeknummering",
   "settings.libraryNumberingOfficial": "Officiële seizoenen",
   "settings.libraryNumberingCommunity": "Communityseizoenen",
@@ -13601,6 +13616,8 @@ const nl: LocaleDictionary = {
   "move.kindLibraryHeading": "Naar een andere bibliotheek verplaatsen",
   "move.noOtherRoots":
     "Deze bibliotheek heeft geen andere hoofdmap om naartoe te verplaatsen. Voeg er een toe aan de bibliotheek, of verplaats de titel naar een andere bibliotheek.",
+  "move.noOtherLibraries":
+    "Je beheert geen andere bibliotheek die deze titel kan opnemen.",
   "move.back": "Terug",
   "move.next": "Volgende",
   "move.destinationNoSelection": "Er zijn geen titels geselecteerd.",
@@ -13651,6 +13668,17 @@ const nl: LocaleDictionary = {
   "move.changeDestination": "Bestemming wijzigen",
   "move.manualMappingChanged":
     "Cataloguslocaties zijn gewijzigd. Bekijk de bijgewerkte mappen voordat je opnieuw op Volgende klikt.",
+  "move.facetConversion":
+    "Deze verplaatsing wijzigt het mediatype van {{from}} naar {{to}}. Bestandsnamen blijven hetzelfde.",
+  "move.facetConversionSampled":
+    "Alleen een steekproef van de titels is gecontroleerd, dus er kunnen ook andere instellingen veranderen.",
+  "move.facetSettingsChange": "Instellingen die daarna anders werken:",
+  "move.facetSettingsUnused":
+    "Instellingen die behouden blijven maar niet meer worden gebruikt:",
+  "move.facetSettingsRemoved": "Waarden die worden verwijderd:",
+  "move.facetSettingMalScore": "MyAnimeList-score",
+  "move.facetSettingAnimeType": "Animetype",
+  "move.facetSettingAnimeStatus": "Animestatus",
   "move.manualStructure":
     "Gebruik de doelmappen hieronder en behoud de bestandsnamen en relatieve mappen. Volgende werkt de catalogus bij en gaat ervan uit dat je de bestanden hebt verplaatst; Scryer controleert of wijzigt ze niet.",
   "move.manualSource": "Huidige map",
@@ -16253,6 +16281,8 @@ const nl: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Kan de keuze van het kwaliteitsprofiel niet opslaan.",
   "qualityProfiles.title.useLibrary": "Instelling van de bibliotheek gebruiken",
+  "rename.blocked.episodeOutsideOrder":
+    "Dit bestand bevat een aflevering waarvoor de afleveringsvolgorde van de serie geen nummer heeft, dus het houdt zijn huidige naam.",
   "rename.blocked.episodeTypeUnknown":
     "Dit bestand bevat een aflevering van een type dat deze versie van Scryer niet kent, dus het houdt zijn huidige naam.",
   "rename.blocked.qualityProfileNamesUnavailable":

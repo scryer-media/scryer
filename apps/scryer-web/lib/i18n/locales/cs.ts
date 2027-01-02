@@ -1343,6 +1343,10 @@ const cs: LocaleDictionary = {
     "Server odmítl přihlášení k síťové sdílené složce.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "Server nemá síťovou sdílenou složku s tímto názvem.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "Dokončené stahování je ve složce, kterou mohou sdílet i jiná stahování, a klient pro stahování neumí říct, které soubory mu patří.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "Klient pro stahování zatím neoznámil, které soubory patří k tomuto stahování.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "Dokončené stahování se nepodařilo přečíst.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
@@ -3675,6 +3679,17 @@ const cs: LocaleDictionary = {
   "discovery.section.loadMore": "Načíst další",
   "discovery.panel.inLibrary": "Ve vaší knihovně",
   "discovery.panel.watchTrailer": "Přehrát trailer",
+  "discovery.panel.trailer": "Trailer",
+  "discovery.panel.playTrailer": "Přehrát trailer k titulu {{title}}",
+  "discovery.panel.openTrailer": "Otevřít na nové kartě",
+  "discovery.panel.noTrailer": "Pro tento titul není uveden žádný trailer.",
+  "discovery.panel.noWatchOffers":
+    "Pro vaši zemi není uvedena žádná nabídka streamování, půjčení ani koupě.",
+  "discovery.panel.noCast": "Pro tento titul není uvedeno obsazení.",
+  "discovery.panel.mediaFailed":
+    "Obsazení, trailer a možnosti sledování se nepodařilo načíst.",
+  "discovery.panel.relatedFailed": "Podobné tituly se nepodařilo načíst.",
+  "discovery.panel.noRelated": "Zatím nejsou známy žádné podobné tituly.",
   "discovery.panel.becauseOf": "Doporučeno kvůli: {{titles}}",
   "discovery.panel.partOfCollection": "Součást kolekce {{collection}}",
   "discovery.panel.detailFailed":
@@ -6814,7 +6829,7 @@ const cs: LocaleDictionary = {
   "settings.releaseNumberingAlternate": "Alternativní pořadí",
   "settings.releaseNumberingDvd": "Pořadí dle DVD",
   "settings.releaseNumberingHelper":
-    "Jak se čtou čísla epizod v názvech vydání.",
+    "Jak se čtou čísla epizod v názvech vydání. Při alternativním pořadí nebo pořadí dle DVD seriál podle tohoto pořadí uvádí i své epizody.",
   "settings.libraryNumberingLabel": "Číslování knihovny",
   "settings.libraryNumberingOfficial": "Oficiální řady",
   "settings.libraryNumberingCommunity": "Komunitní řady",
@@ -10579,6 +10594,8 @@ const cs: LocaleDictionary = {
   "move.kindLibraryHeading": "Přesunout do jiné knihovny",
   "move.noOtherRoots":
     "Tato knihovna nemá žádnou jinou kořenovou složku, kam přesunout. Přidejte ji do knihovny, nebo přesuňte titul do jiné knihovny.",
+  "move.noOtherLibraries":
+    "Nespravujete žádnou jinou knihovnu, která by mohla tento titul převzít.",
   "move.back": "Zpět",
   "move.next": "Další",
   "move.destinationNoSelection": "Nejsou vybrány žádné tituly.",
@@ -10629,6 +10646,17 @@ const cs: LocaleDictionary = {
   "move.changeDestination": "Změnit cíl",
   "move.manualMappingChanged":
     "Umístění v katalogu se změnila. Před opětovným kliknutím na Další zkontrolujte aktualizované složky.",
+  "move.facetConversion":
+    "Tento přesun změní typ médií z {{from}} na {{to}}. Názvy souborů zůstanou stejné.",
+  "move.facetConversionSampled":
+    "Zkontrolován byl jen vzorek titulů, takže mohou být ovlivněna i další nastavení.",
+  "move.facetSettingsChange": "Nastavení, která budou poté fungovat jinak:",
+  "move.facetSettingsUnused":
+    "Nastavení, která zůstanou zachována, ale už se nepoužijí:",
+  "move.facetSettingsRemoved": "Hodnoty, které budou odstraněny:",
+  "move.facetSettingMalScore": "Hodnocení na MyAnimeList",
+  "move.facetSettingAnimeType": "Typ anime",
+  "move.facetSettingAnimeStatus": "Stav anime",
   "move.manualStructure":
     "Použijte cílové složky níže, zachovejte názvy souborů a relativní adresáře. Další aktualizuje katalog a spoléhá na to, že jste soubory přesunuli; Scryer je nebude kontrolovat ani měnit.",
   "move.manualSource": "Aktuální složka",
@@ -15993,6 +16021,8 @@ const cs: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Volbu profilu kvality se nepodařilo uložit.",
   "qualityProfiles.title.useLibrary": "Použít nastavení knihovny",
+  "rename.blocked.episodeOutsideOrder":
+    "Tento soubor obsahuje epizodu, pro kterou pořadí epizod seriálu nemá číslo, takže si ponechá současný název.",
   "rename.blocked.episodeTypeUnknown":
     "Tento soubor obsahuje epizodu typu, který tato verze Scryeru nezná, takže si ponechá současný název.",
   "rename.blocked.qualityProfileNamesUnavailable":

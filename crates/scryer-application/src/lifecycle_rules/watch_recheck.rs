@@ -41,8 +41,8 @@ pub(crate) enum WatchRecheck {
     UncreditedPlay,
     /// An item or account could not be read back.
     Unavailable,
-    /// An observed connection has no mapped item for the subject, so no
-    /// read was attempted there.
+    /// An observed connection has no mapped item for the subject, or holds it
+    /// as several items, so no read was attempted there.
     Unmapped,
     /// A counted account made an item a favourite since the stored
     /// favourites were read.
@@ -250,7 +250,9 @@ impl AppUseCase {
     /// Any read that cannot be made, any item with no id to read it by, and
     /// a gate that is not open are [`WatchRecheck::Unavailable`]. An entity
     /// an observed connection has no mapped item for is
-    /// [`WatchRecheck::Unmapped`], decided before any read.
+    /// [`WatchRecheck::Unmapped`], decided before any read. So is a movie the
+    /// connection holds as several items: a mapping left from when it had one
+    /// would miss a play of another.
     ///
     /// `favorites`, given only for a rule that reads a favourite fact, are
     /// the title's stored favourite rows. The same answers then also carry
@@ -320,14 +322,18 @@ impl AppUseCase {
                 Err(_) => return WatchRecheck::Unavailable,
             }
         };
+        let editions = &self.services.integrations.media_server_edition_items;
         let resolved = context.enabled_connection_ids.iter().all(|connection_id| {
             entities.iter().all(|(kind, id)| {
-                mapped.iter().any(|item| {
-                    item.connection_id == *connection_id
-                        && item.entity_kind == *kind
-                        && item.entity_id == *id
-                        && !item.provider_item_id.trim().is_empty()
-                })
+                let has_editions = *kind == MediaServerPlaybackEntityKind::Title
+                    && editions.lists(connection_id, id);
+                !has_editions
+                    && mapped.iter().any(|item| {
+                        item.connection_id == *connection_id
+                            && item.entity_kind == *kind
+                            && item.entity_id == *id
+                            && !item.provider_item_id.trim().is_empty()
+                    })
             })
         });
         if !resolved {

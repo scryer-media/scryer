@@ -909,6 +909,29 @@ fn lenient_timestamp(
     }))
 }
 
+/// Is this bound download one nothing was submitted for: a client job that was
+/// only observed, with no submission row, or with the tracker's title-less
+/// stub that a grab for a title takes over?
+async fn observed_download_is_unclaimed_tx(
+    submission_sql: &str,
+    tx: &mut SqlTx<'_>,
+    download_id: &DownloadId,
+    grab: &DownloadSubmission,
+) -> AppResult<bool> {
+    let owner = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        submission_sql,
+        &[SqlArg::Text(download_id.to_string())],
+    )
+    .await?
+    .map(|row| download_submission_from_row(&row))
+    .transpose()?;
+    Ok(match owner {
+        None => true,
+        Some(owner) => owner.is_observation_stub() && !grab.title_id.trim().is_empty(),
+    })
+}
+
 async fn retain_adopted_passwords_tx(
     tx: &mut SqlTx<'_>,
     key: Option<&crate::encryption::EncryptionKey>,
@@ -1423,20 +1446,46 @@ impl DownloadSubmissionRepository for DownloadSubmissionStore {
         let requested_download_id = submission.download_id;
         let locator = ClientJobLocator::from_submission(&submission);
         let encryption_key = crate::config_store::current_encryption_key(&self.encryption_key)?;
+        let submission_sql =
+            download_submission_select_sql(&self.datastore, "WHERE id = {} LIMIT 1");
         run_in_transaction_retrying_unique_violation(
             &self.datastore,
             "record_download_submission_with_identity_disposition",
             move |tx| {
+                let submission_sql = submission_sql.clone();
                 let submission = submission.clone();
                 let submission_identity = submission_identity.clone();
                 let seed_goals = seed_goals.clone();
                 let locator = locator.clone();
                 let encryption_key = encryption_key.clone();
                 Box::pin(async move {
-                    if let Some(download_id) =
-                        active_binding_download_id(SqlExec::Tx(tx), &locator).await?
-                        && download_id != requested_download_id
-                        && !bound_download_is_terminal_tx(tx, &download_id).await?
+                    let bound_elsewhere =
+                        match active_binding_download_id(SqlExec::Tx(tx), &locator).await? {
+                            Some(download_id)
+                                if download_id != requested_download_id
+                                    && !bound_download_is_terminal_tx(tx, &download_id).await? =>
+                            {
+                                Some(download_id)
+                            }
+                            _ => None,
+                        };
+                    // A job the queue check saw before its grab was recorded
+                    // is bound to an observation no submission owns. It is
+                    // this grab's job, so the grab is recorded under that id.
+                    let claims_observed = match bound_elsewhere.as_ref() {
+                        Some(download_id) => {
+                            observed_download_is_unclaimed_tx(
+                                &submission_sql,
+                                tx,
+                                download_id,
+                                &submission,
+                            )
+                            .await?
+                        }
+                        None => false,
+                    };
+                    if let Some(download_id) = bound_elsewhere
+                        && !claims_observed
                     {
                         retain_adopted_passwords_tx(
                             tx,
@@ -1453,6 +1502,19 @@ impl DownloadSubmissionRepository for DownloadSubmissionStore {
                             download_id,
                         });
                     }
+                    // The requested id ends with its intent, so an identity
+                    // that spells it follows the submission to the claimed id.
+                    let submission_identity = match bound_elsewhere {
+                        Some(download_id)
+                            if submission_identity.download_id.as_deref()
+                                == Some(requested_download_id.to_wire().as_str()) =>
+                        {
+                            DownloadSubmissionIdentity {
+                                download_id: Some(download_id.to_wire()),
+                            }
+                        }
+                        _ => submission_identity,
+                    };
                     let effective_download_id = record_download_submission_with_identity_tx(
                         tx,
                         &submission,
@@ -1464,7 +1526,7 @@ impl DownloadSubmissionRepository for DownloadSubmissionStore {
                             "canonical submission {requested_download_id} was not persisted"
                         ))
                     })?;
-                    if effective_download_id == requested_download_id
+                    if (claims_observed || effective_download_id == requested_download_id)
                         && let Some(goals) = seed_goals.as_ref()
                     {
                         SqlRuntime::execute(
@@ -1507,8 +1569,14 @@ impl DownloadSubmissionRepository for DownloadSubmissionStore {
                         )
                         .await?;
                         withdraw_pending_download_submission_tx(tx, &requested_download_id).await?;
-                        CanonicalDownloadIdentityDisposition::AdoptedExisting {
-                            download_id: effective_download_id,
+                        if claims_observed {
+                            CanonicalDownloadIdentityDisposition::ClaimedObserved {
+                                download_id: effective_download_id,
+                            }
+                        } else {
+                            CanonicalDownloadIdentityDisposition::AdoptedExisting {
+                                download_id: effective_download_id,
+                            }
                         }
                     })
                 })
@@ -5138,6 +5206,88 @@ mod seed_goal_tests {
                 .expect("unbound intents should list")
                 .is_empty()
         );
+    }
+
+    /// The client took the job and the queue check recorded it before the
+    /// grab was: the grab owns it, passwords and seed goals included, and
+    /// leaves nothing behind that would hold its title.
+    #[tokio::test]
+    async fn a_grab_takes_over_its_job_seen_before_it_was_recorded() {
+        let store = store().await;
+        *store.encryption_key.write().unwrap() =
+            Some(crate::encryption::EncryptionKey::from_bytes([19; 32]));
+        let registry = super::super::DownloadRegistryStore::new(store.datastore.clone());
+        let requested_id = DownloadId::new();
+        store
+            .record_pending_submission(pending_intent(requested_id))
+            .await
+            .expect("the intent should persist");
+        let mut passwords = scryer_application::DownloadPasswordCandidates::default();
+        passwords.push("synthetic header");
+        store
+            .set_password_candidates(&requested_id, &passwords)
+            .await
+            .expect("the intent keeps its passwords");
+        let scryer_application::ObservationResolution::Resolved {
+            download_id: observed_id,
+            newly_foreign: true,
+            ..
+        } = scryer_application::DownloadRegistryRepository::resolve_observation(
+            &registry,
+            &scryer_application::ObservedClientJob {
+                locator: ClientJobLocator::from_submission(&accepted(requested_id)),
+                wire_token: None,
+                observed_name: None,
+                observed_at: Utc::now(),
+            },
+        )
+        .await
+        .expect("the queue check records the job")
+        else {
+            panic!("a job without a token is recorded as a foreign download");
+        };
+
+        let disposition = store
+            .record_submission_with_identity(
+                accepted(requested_id),
+                submission_identity(requested_id),
+                Some(goals(1.5, None)),
+            )
+            .await
+            .expect("the accepted grab is recorded");
+
+        assert_eq!(
+            disposition,
+            CanonicalDownloadIdentityDisposition::ClaimedObserved {
+                download_id: observed_id,
+            }
+        );
+        let recorded = store
+            .find_by_canonical_download_id(&observed_id)
+            .await
+            .expect("submission should load")
+            .expect("the grab is recorded under the observed id");
+        assert_eq!(recorded.title_id, "title-1");
+        assert_eq!(
+            store.password_candidates(&observed_id).await.unwrap(),
+            passwords
+        );
+        assert_eq!(
+            store
+                .get_seed_goals_by_canonical_download_id(&observed_id)
+                .await
+                .expect("seed goals should load")
+                .and_then(|goals| goals.seed_goal_ratio),
+            Some(1.5)
+        );
+        assert!(
+            store
+                .list_active_unbound_for_title("title-1")
+                .await
+                .expect("unbound intents should list")
+                .is_empty()
+        );
+        assert_eq!(row_count(&store, "downloads", "id", requested_id).await, 0);
     }
 
     #[tokio::test]

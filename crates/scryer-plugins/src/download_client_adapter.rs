@@ -15,7 +15,8 @@ use scryer_application::{
 };
 use scryer_codec::base64::STANDARD as BASE64;
 use scryer_domain::{
-    CompletedDownload, DownloadQueueItem, DownloadQueueState, DownloadSeedingSnapshot,
+    CompletedDownload, DownloadContent, DownloadQueueItem, DownloadQueueState,
+    DownloadSeedingSnapshot,
 };
 use scryer_plugin_sdk::command::{
     PluginCommand, PluginCommandRequest, PluginCommandResult, PluginDownloadClientCommand,
@@ -318,6 +319,23 @@ impl WasmDownloadClient {
         self.descriptor
             .download_client()
             .is_some_and(|provider| provider.capabilities.category_scoped_feedback)
+    }
+
+    fn completed_download(&self, item: PluginCompletedDownload) -> CompletedDownload {
+        map_completed_download(
+            item,
+            &self.client_id,
+            self.descriptor.provider_type(),
+            self.reports_content_paths(),
+        )
+    }
+
+    /// Whether the plugin promises the paths of a finished torrent's content.
+    fn reports_content_paths(&self) -> bool {
+        self.descriptor
+            .download_client()
+            .and_then(|provider| provider.capabilities.torrent.as_ref())
+            .is_some_and(|torrent| torrent.reports_content_paths)
     }
 
     fn plugin_feedback_scope(scope: &DownloadClientFeedbackScope) -> PluginFeedbackScope {
@@ -973,17 +991,21 @@ fn map_completed_download(
     item: PluginCompletedDownload,
     client_id: &str,
     client_type: &str,
+    reports_content_paths: bool,
 ) -> CompletedDownload {
-    let dest_dir = {
-        let mut content_paths = item
-            .content_paths
-            .iter()
-            .map(|path| path.trim())
-            .filter(|path| !path.is_empty());
-        match (content_paths.next(), content_paths.next()) {
-            (Some(content_path), None) => content_path.to_string(),
-            _ => item.dest_dir.clone(),
-        }
+    let content_paths = reported_content_paths(&item);
+    let (dest_dir, content) = match content_paths.as_slice() {
+        // A plugin that names content paths and has none for this download
+        // gives the folder it was saved in, which others can share.
+        [] if reports_content_paths => (item.dest_dir.clone(), DownloadContent::Shared),
+        [] => (item.dest_dir.clone(), DownloadContent::Own),
+        [content_path] => ((*content_path).to_string(), DownloadContent::Own),
+        several => (
+            item.dest_dir.clone(),
+            paths_under(&item.dest_dir, several).map_or(DownloadContent::Shared, |paths| {
+                DownloadContent::Files { paths }
+            }),
+        ),
     };
     let info_hash = normalized_plugin_info_hash(item.info_hash.as_deref())
         .or_else(|| normalized_plugin_info_hash(Some(item.client_item_id.as_str())));
@@ -994,9 +1016,10 @@ fn map_completed_download(
             info_hash_hint: info_hash.as_deref(),
         },
     );
-    CompletedDownload {
+    let mut completed = CompletedDownload {
         output_share: None,
         dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+        content,
         client_job_protocol: None,
         client_type: client_type.to_string(),
         client_id: client_id.to_string(),
@@ -1016,7 +1039,36 @@ fn map_completed_download(
             .map(|path| path.trim().to_string())
             .filter(|path| !path.is_empty())
             .collect(),
+    };
+    if completed.content != DownloadContent::Own && completed.folder_has_its_name() {
+        completed.content = DownloadContent::Own;
     }
+    completed
+}
+
+/// The paths a plugin names as a completed download's content.
+fn reported_content_paths(item: &PluginCompletedDownload) -> Vec<&str> {
+    item.content_paths
+        .iter()
+        .map(|path| path.trim())
+        .filter(|path| !path.is_empty())
+        .collect()
+}
+
+/// `paths` relative to `folder`, or `None` when one lies elsewhere.
+fn paths_under(folder: &str, paths: &[&str]) -> Option<Vec<String>> {
+    let spelled = |path: &str| path.replace('\\', "/");
+    let folder = spelled(folder.trim());
+    let folder = folder.trim_end_matches('/');
+    paths
+        .iter()
+        .map(|path| {
+            spelled(path)
+                .strip_prefix(folder)?
+                .strip_prefix('/')
+                .map(str::to_string)
+        })
+        .collect()
 }
 
 /// The first `limit` rows, in order, without the capacity of the rest.
@@ -1731,9 +1783,7 @@ impl DownloadClient for WasmDownloadClient {
         let activity = self.history_items_from_completed_rows(&items);
         let completed = items
             .into_iter()
-            .map(|item| {
-                map_completed_download(item, &self.client_id, self.descriptor.provider_type())
-            })
+            .map(|item| self.completed_download(item))
             .collect::<Vec<_>>();
         Ok((activity, Some(completed)))
     }
@@ -1785,9 +1835,7 @@ impl DownloadClient for WasmDownloadClient {
         };
         Ok(decode_command_result(result, "download list_completed")?
             .into_iter()
-            .map(|item| {
-                map_completed_download(item, &self.client_id, self.descriptor.provider_type())
-            })
+            .map(|item| self.completed_download(item))
             .collect())
     }
 
@@ -1819,7 +1867,7 @@ impl DownloadClient for WasmDownloadClient {
             self.descriptor.provider_type(),
         )?
         .into_iter()
-        .map(|item| map_completed_download(item, &self.client_id, self.descriptor.provider_type()))
+        .map(|item| self.completed_download(item))
         .collect())
     }
 
@@ -1858,11 +1906,7 @@ impl DownloadClient for WasmDownloadClient {
                 completed.client_item_id, download_client_item_id
             )));
         }
-        Ok(Some(map_completed_download(
-            completed,
-            &self.client_id,
-            self.descriptor.provider_type(),
-        )))
+        Ok(Some(self.completed_download(completed)))
     }
 
     async fn list_recent_completed_downloads(
@@ -1890,9 +1934,7 @@ impl DownloadClient for WasmDownloadClient {
         Ok(
             decode_command_result(result, "download list_recent_completed")?
                 .into_iter()
-                .map(|item| {
-                    map_completed_download(item, &self.client_id, self.descriptor.provider_type())
-                })
+                .map(|item| self.completed_download(item))
                 .collect(),
         )
     }
@@ -1932,7 +1974,7 @@ impl DownloadClient for WasmDownloadClient {
             self.descriptor.provider_type(),
         )?
         .into_iter()
-        .map(|item| map_completed_download(item, &self.client_id, self.descriptor.provider_type()))
+        .map(|item| self.completed_download(item))
         .collect())
     }
 
@@ -3088,6 +3130,7 @@ mod tests {
             },
             "client-1",
             "metube",
+            false,
         );
 
         assert_eq!(
@@ -3272,7 +3315,7 @@ mod tests {
         }))
         .expect("deserialize pre-release_name plugin payload");
 
-        let completed = map_completed_download(legacy, "client-1", "qbittorrent");
+        let completed = map_completed_download(legacy, "client-1", "qbittorrent", false);
         assert_eq!(completed.name, "Mutable qBit Display Label");
         assert_eq!(completed.release_name, None);
     }
@@ -3597,6 +3640,7 @@ mod tests {
             },
             "client-1",
             "qbittorrent",
+            true,
         );
 
         assert_eq!(completed.download_client_item_id, "native-id-2");
@@ -3638,9 +3682,60 @@ mod tests {
                 },
                 "client-1",
                 "plugin-client",
+                false,
             );
 
             assert_eq!(completed.dest_dir, "/downloads/series/Show Season 1");
+        }
+    }
+
+    #[test]
+    fn completed_download_says_which_files_of_a_shared_folder_are_its_own() {
+        for (content_paths, reports_content_paths, expected) in [
+            (
+                vec![
+                    "/downloads/series/one.mkv",
+                    "/downloads/series/Pack/two.mkv",
+                ],
+                true,
+                DownloadContent::Files {
+                    paths: vec!["one.mkv".to_string(), "Pack/two.mkv".to_string()],
+                },
+            ),
+            (
+                vec!["/downloads/series/one.mkv", "/downloads/movies/two.mkv"],
+                true,
+                DownloadContent::Shared,
+            ),
+            (Vec::new(), true, DownloadContent::Shared),
+            (Vec::new(), false, DownloadContent::Own),
+            (
+                vec!["/downloads/series/one.mkv"],
+                true,
+                DownloadContent::Own,
+            ),
+        ] {
+            let completed = map_completed_download(
+                PluginCompletedDownload {
+                    client_item_id: "native-id-4".to_string(),
+                    download_id: None,
+                    info_hash: None,
+                    name: "Show Season 1".to_string(),
+                    release_name: None,
+                    dest_dir: "/downloads/series".to_string(),
+                    category: Some("series".to_string()),
+                    output_kind: None,
+                    content_paths: content_paths.into_iter().map(str::to_string).collect(),
+                    size_bytes: None,
+                    completed_at: None,
+                    parameters: Vec::new(),
+                    subtitle_paths: Vec::new(),
+                },
+                "client-1",
+                "plugin-client",
+                reports_content_paths,
+            );
+            assert_eq!(completed.content, expected);
         }
     }
 
@@ -3671,6 +3766,7 @@ mod tests {
                 },
                 "client-1",
                 "plugin-client",
+                false,
             );
 
             assert_eq!(completed.dest_dir, "/downloads/series/Show Season 1");

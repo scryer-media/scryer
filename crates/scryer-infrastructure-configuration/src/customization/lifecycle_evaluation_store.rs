@@ -261,6 +261,65 @@ fn decided_action_heads_predicate(
     }
 }
 
+/// The `WHERE` text and arguments selecting what `query` matches, its page
+/// left aside, shared by the listing and its count. `None` when the query
+/// can match nothing.
+fn candidate_query_filter(
+    datastore: &StoreDatastore,
+    query: &LifecycleCandidateQuery,
+) -> AppResult<Option<(String, Vec<SqlArg>)>> {
+    let mut clauses: Vec<String> = Vec::new();
+    let mut args: Vec<SqlArg> = Vec::new();
+
+    if let Some(rule_set_id) = query.rule_set_id.as_deref() {
+        clauses.push("rule_set_id = {}".to_string());
+        args.push(SqlArg::Text(rule_set_id.to_string()));
+    }
+    if let Some(rule_set_ids) = query.rule_set_ids.as_ref() {
+        if rule_set_ids.is_empty() {
+            return Ok(None);
+        }
+        // One array parameter, so any number of rule sets fits one statement.
+        clauses.push(format!(
+            "rule_set_id IN ({})",
+            json_text_array_values_sql(datastore)
+        ));
+        args.push(SqlArg::Text(
+            scryer_codec::json::to_string(rule_set_ids)
+                .map_err(|error| AppError::Repository(error.to_string()))?,
+        ));
+    }
+    if !query.action_heads.is_empty() {
+        clauses.push(decided_action_heads_predicate(
+            datastore,
+            &query.action_heads,
+        ));
+    }
+    if let Some(library_id) = query.library_id.as_deref() {
+        clauses.push("library_id = {}".to_string());
+        args.push(SqlArg::Text(library_id.to_string()));
+    }
+    if !query.states.is_empty() {
+        let placeholders = query
+            .states
+            .iter()
+            .map(|_| "{}")
+            .collect::<Vec<_>>()
+            .join(", ");
+        clauses.push(format!("state IN ({placeholders})"));
+        for state in &query.states {
+            args.push(SqlArg::Text(state.as_storage_str().to_string()));
+        }
+    }
+
+    let where_clause = if clauses.is_empty() {
+        String::new()
+    } else {
+        format!(" WHERE {}", clauses.join(" AND "))
+    };
+    Ok(Some((where_clause, args)))
+}
+
 // ── Candidates ──────────────────────────────────────────────────────────────
 
 /// A repeat match: the grace clock (`first_matched_at`, `due_at`) is left as
@@ -351,62 +410,17 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
         &self,
         query: &LifecycleCandidateQuery,
     ) -> AppResult<Vec<LifecycleCandidate>> {
-        let mut clauses: Vec<String> = Vec::new();
-        let mut args: Vec<SqlArg> = Vec::new();
-
-        if let Some(rule_set_id) = query.rule_set_id.as_deref() {
-            clauses.push("rule_set_id = {}".to_string());
-            args.push(SqlArg::Text(rule_set_id.to_string()));
-        }
-        if let Some(rule_set_ids) = query.rule_set_ids.as_ref() {
-            if rule_set_ids.is_empty() {
-                return Ok(Vec::new());
-            }
-            // One array parameter, so any number of rule sets fits one statement.
-            clauses.push(format!(
-                "rule_set_id IN ({})",
-                json_text_array_values_sql(&self.datastore)
-            ));
-            args.push(SqlArg::Text(
-                scryer_codec::json::to_string(rule_set_ids)
-                    .map_err(|error| AppError::Repository(error.to_string()))?,
-            ));
-        }
-        if !query.action_heads.is_empty() {
-            clauses.push(decided_action_heads_predicate(
-                &self.datastore,
-                &query.action_heads,
-            ));
-        }
-        if let Some(library_id) = query.library_id.as_deref() {
-            clauses.push("library_id = {}".to_string());
-            args.push(SqlArg::Text(library_id.to_string()));
-        }
-        if !query.states.is_empty() {
-            let placeholders = query
-                .states
-                .iter()
-                .map(|_| "{}")
-                .collect::<Vec<_>>()
-                .join(", ");
-            clauses.push(format!("state IN ({placeholders})"));
-            for state in &query.states {
-                args.push(SqlArg::Text(state.as_storage_str().to_string()));
-            }
-        }
-
-        let where_clause = if clauses.is_empty() {
-            String::new()
-        } else {
-            format!(" WHERE {}", clauses.join(" AND "))
+        let Some((where_clause, mut args)) = candidate_query_filter(&self.datastore, query)? else {
+            return Ok(Vec::new());
         };
         // Bound in SQL, not after the fact: an unbounded listing of a large
         // library's candidates is exactly the payload this query must not
         // build before discarding most of it.
         let limit_clause = match query.limit {
             Some(limit) => {
-                args.push(SqlArg::I64(limit as i64));
-                " LIMIT {}"
+                args.push(SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)));
+                args.push(SqlArg::I64(i64::try_from(query.offset).unwrap_or(i64::MAX)));
+                " LIMIT {} OFFSET {}"
             }
             None => "",
         };
@@ -421,6 +435,21 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
             .iter()
             .map(row_to_candidate)
             .collect()
+    }
+
+    async fn count_candidates(&self, query: &LifecycleCandidateQuery) -> AppResult<u64> {
+        let Some((where_clause, args)) = candidate_query_filter(&self.datastore, query)? else {
+            return Ok(0);
+        };
+        let sql =
+            format!("SELECT COUNT(*) AS candidate_count FROM lifecycle_candidates{where_clause}");
+        let count = SqlRuntime::fetch_optional(self.datastore.read_exec(), &sql, &args)
+            .await?
+            .as_ref()
+            .map(|row| row.i64("candidate_count"))
+            .transpose()?
+            .unwrap_or(0);
+        Ok(u64::try_from(count).unwrap_or(0))
     }
 
     async fn max_subject_match_generation(

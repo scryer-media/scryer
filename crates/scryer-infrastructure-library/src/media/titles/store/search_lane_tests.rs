@@ -237,6 +237,8 @@ async fn assert_search_lanes(datastore: StoreDatastore) {
         "the fixtures must exercise the lanes"
     );
 
+    assert_exact_name_leads_the_first_page(&store, &datastore).await;
+
     // A title that leaves stops matching without the index being synced by hand.
     TitleRepository::delete(&store, "lane-short").await.unwrap();
     let plan = build_title_search_plan(None, "up").unwrap();
@@ -246,6 +248,71 @@ async fn assert_search_lanes(datastore: StoreDatastore) {
             .unwrap()
             .is_empty()
     );
+}
+
+/// A short name that many longer names hold: the title named exactly so is on
+/// the first page, though its place by title is past it.
+async fn assert_exact_name_leads_the_first_page(store: &TitleStore, datastore: &StoreDatastore) {
+    const PAGE: usize = 20;
+    for number in 0..PAGE + 5 {
+        let id = format!("lane-many-{number:02}");
+        let name = format!("Birch Zephyr {number:02}");
+        create(store, datastore, &(&id, &name, MediaFacet::Movie, &[])).await;
+    }
+    create(
+        store,
+        datastore,
+        &("lane-named", "Zephyr", MediaFacet::Movie, &[]),
+    )
+    .await;
+    // Another name for it is a match like any other, not its own name.
+    create(
+        store,
+        datastore,
+        &("lane-aka", "Zinc Ferry", MediaFacet::Movie, &["Zephyr"]),
+    )
+    .await;
+
+    let page = async |sort: TitleCatalogSort, offset: usize| {
+        let page = TitleRepository::list_for_libraries_catalog(
+            store,
+            Some(MediaFacet::Movie),
+            &[scryer_domain::default_library_id_for_facet(
+                &MediaFacet::Movie,
+            )],
+            Some("zephyr".into()),
+            TitleCatalogFilter::default(),
+            sort,
+            PAGE,
+            offset,
+            Default::default(),
+            Default::default(),
+        )
+        .await
+        .unwrap();
+        page.items
+            .into_iter()
+            .map(|title| title.id)
+            .collect::<Vec<_>>()
+    };
+
+    let many = (0..PAGE + 5)
+        .map(|number| format!("lane-many-{number:02}"))
+        .collect::<Vec<_>>();
+    let mut unsorted = page(TitleCatalogSort::default(), 0).await;
+    unsorted.extend(page(TitleCatalogSort::default(), PAGE).await);
+    let mut expected = vec!["lane-named".to_string()];
+    expected.extend(many.iter().cloned());
+    expected.push("lane-aka".into());
+    assert_eq!(unsorted, expected, "no order asked for");
+
+    // An order the reader chose stays as it is.
+    let by_title = TitleCatalogSort::new(TitleCatalogSortKey::Title, SortDirection::Asc);
+    let mut sorted = page(by_title.clone(), 0).await;
+    sorted.extend(page(by_title, PAGE).await);
+    let mut expected = many;
+    expected.extend(["lane-named".to_string(), "lane-aka".to_string()]);
+    assert_eq!(sorted, expected, "sorted by title");
 }
 
 #[tokio::test]

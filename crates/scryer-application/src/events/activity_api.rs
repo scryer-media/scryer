@@ -354,7 +354,8 @@ fn catalog_refresh_signal(activity: ActivityEvent) -> ActivityEvent {
 }
 
 /// The import lifecycle a `Resolve Imports` holder acts on: an import was
-/// asked for, finished, or was refused. A title event of one of these kinds is
+/// asked for, finished, was refused, or
+/// found its files in the library already and recorded their release. A title event of one of these kinds is
 /// readable in a library where the actor resolves imports, on top of every
 /// library they hold privileged access to.
 fn title_event_is_import_lifecycle(payload: &DomainEventPayload) -> bool {
@@ -363,6 +364,7 @@ fn title_event_is_import_lifecycle(payload: &DomainEventPayload) -> bool {
         DomainEventPayload::ImportRequested(_)
             | DomainEventPayload::ImportCompleted(_)
             | DomainEventPayload::ImportRejected(_)
+            | DomainEventPayload::MediaFileReleaseRecorded(_)
     )
 }
 
@@ -527,6 +529,7 @@ const TITLE_HISTORY_DOMAIN_EVENT_TYPES: &[DomainEventType] = &[
     DomainEventType::TitleMoved,
     DomainEventType::TitleRematched,
     DomainEventType::MediaFileReassigned,
+    DomainEventType::MediaFileReleaseRecorded,
     DomainEventType::ReleaseGrabbed,
     DomainEventType::ImportCompleted,
     DomainEventType::ImportRejected,

@@ -185,6 +185,9 @@ crate::reason_codes! {
         /// The file holds an episode of a type this version does not know, so it
         /// keeps its name.
         EpisodeTypeUnknown => "RENAME_EPISODE_TYPE_UNKNOWN",
+        /// The file holds an episode the episode order its series follows has
+        /// no number for, so it keeps its name.
+        EpisodeOutsideOrder => "RENAME_EPISODE_OUTSIDE_ORDER",
         /// The title's folder cannot move while it holds an additional file the
         /// rename does not move.
         AdditionalFolderMoveBlocked => "LIBRARY_RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED",
@@ -7367,18 +7370,27 @@ fn build_series_media_file_rename_plan_item(
         media_file_id: Some(source.file.id.clone()),
         series_movie_link_ids: source.file.series_movie_link_ids.clone(),
     };
-    if source.episode_ids.iter().any(|id| {
-        episodes_by_id
-            .get(id)
-            .is_some_and(|episode| !episode.episode_type.is_known())
-    }) {
+    let kept_name = source
+        .episode_ids
+        .iter()
+        .filter_map(|id| episodes_by_id.get(id))
+        .find_map(|episode| {
+            if !episode.episode_type.is_known() {
+                Some(RenameReason::EpisodeTypeUnknown)
+            } else if episode.is_outside_episode_order() {
+                Some(RenameReason::EpisodeOutsideOrder)
+            } else {
+                None
+            }
+        });
+    if let Some(reason) = kept_name {
         return rename_plan_item(
             source_item_ids,
             source.file.file_path.clone(),
             None,
             None,
             false,
-            RenameReason::EpisodeTypeUnknown,
+            reason,
             RenameWriteAction::Skip,
             u64::try_from(source.file.size_bytes).ok(),
             None,

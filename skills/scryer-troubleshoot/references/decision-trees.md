@@ -104,12 +104,18 @@ not run them.
      works; operator changes it in the network share settings.
      `IMPORT_SOURCE_ACCESS_DENIED`: the account or the Scryer process may not
      read the folder. `IMPORT_SOURCE_SHARE_NOT_FOUND`: the share was renamed
-     or removed on the server. These three do not retry by themselves:
+     or removed on the server. `IMPORT_SOURCE_FOLDER_SHARED`: the client
+     saved the download straight into a folder other downloads use and gives
+     no list of its files; operator picks the files in manual import, and
+     sets the client to give each download a folder of its own. These four do not retry by themselves:
      operator retries the import from the queue item once the cause is
      fixed. `IMPORT_SOURCE_HOST_UNREACHABLE`,
      `IMPORT_SOURCE_CONNECTION_REFUSED`, `IMPORT_SOURCE_TIMED_OUT`,
      `IMPORT_SOURCE_CONNECTION_LOST`, `IMPORT_SOURCE_SHARE_NOT_CONNECTED`:
      the server or its connection is down; the import retries by itself.
+     `IMPORT_SOURCE_FILES_NOT_REPORTED`: the client has not listed the
+     download's files yet; the import retries by itself, or operator picks
+     the files in manual import.
      `IMPORT_SOURCE_MISSING`: treat as `FILE_NOT_FOUND`.
 3. `ImportHistory.graphql` with limit 25, group by `decision` and
    `skipReason`. `UNRESOLVED_IDENTITY`, `UNPARSEABLE_EPISODE`: file name did

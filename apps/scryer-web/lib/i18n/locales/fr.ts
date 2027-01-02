@@ -3801,6 +3801,10 @@ const fr: LocaleDictionary = {
     "Le serveur a refusé l'identification au partage réseau.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "Le serveur n'a aucun partage réseau portant ce nom.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "Le téléchargement terminé se trouve dans un dossier que d'autres téléchargements peuvent partager, et le client de téléchargement ne peut pas indiquer quels fichiers lui appartiennent.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "Le client de téléchargement n'a pas encore indiqué quels fichiers appartiennent à ce téléchargement.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "Le téléchargement terminé n'a pas pu être lu.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
@@ -6744,6 +6748,20 @@ const fr: LocaleDictionary = {
   "discovery.section.loadMore": "Charger plus",
   "discovery.panel.inLibrary": "Dans votre bibliothèque",
   "discovery.panel.watchTrailer": "Voir la bande-annonce",
+  "discovery.panel.trailer": "Bande-annonce",
+  "discovery.panel.playTrailer": "Lire la bande-annonce de {{title}}",
+  "discovery.panel.openTrailer": "Ouvrir dans un nouvel onglet",
+  "discovery.panel.noTrailer":
+    "Aucune bande-annonce n'est répertoriée pour ce titre.",
+  "discovery.panel.noWatchOffers":
+    "Aucune offre de streaming, de location ou d'achat n'est répertoriée pour votre pays.",
+  "discovery.panel.noCast":
+    "Aucune distribution n'est répertoriée pour ce titre.",
+  "discovery.panel.mediaFailed":
+    "Impossible de charger la distribution, la bande-annonce et les offres de visionnage.",
+  "discovery.panel.relatedFailed":
+    "Impossible de charger les titres similaires.",
+  "discovery.panel.noRelated": "Aucun titre similaire n'est encore connu.",
   "discovery.panel.becauseOf": "Suggéré en raison de {{titles}}",
   "discovery.panel.partOfCollection": "Fait partie de {{collection}}",
   "discovery.panel.detailFailed":
@@ -10188,7 +10206,7 @@ const fr: LocaleDictionary = {
   "settings.releaseNumberingAlternate": "Ordre alternatif",
   "settings.releaseNumberingDvd": "Ordre DVD",
   "settings.releaseNumberingHelper":
-    "Manière de lire les numéros d'épisode dans les noms de release.",
+    "Manière de lire les numéros d'épisode dans les noms de release. Avec l'ordre alternatif ou DVD, la série affiche aussi ses épisodes dans cet ordre.",
   "settings.libraryNumberingLabel": "Numérotation de la bibliothèque",
   "settings.libraryNumberingOfficial": "Saisons officielles",
   "settings.libraryNumberingCommunity": "Saisons de la communauté",
@@ -12078,6 +12096,8 @@ const fr: LocaleDictionary = {
   "move.kindLibraryHeading": "Déplacer vers une autre bibliothèque",
   "move.noOtherRoots":
     "Cette bibliothèque n'a aucun autre dossier racine vers lequel déplacer. Ajoutez-en un à la bibliothèque ou déplacez le titre vers une autre bibliothèque.",
+  "move.noOtherLibraries":
+    "Vous ne gérez aucune autre bibliothèque pouvant recevoir ce titre.",
   "move.back": "Retour",
   "move.next": "Suivant",
   "move.destinationNoSelection": "Aucun titre sélectionné.",
@@ -12129,6 +12149,18 @@ const fr: LocaleDictionary = {
   "move.changeDestination": "Changer de destination",
   "move.manualMappingChanged":
     "Les emplacements du catalogue ont changé. Vérifiez les dossiers mis à jour avant de cliquer à nouveau sur Suivant.",
+  "move.facetConversion":
+    "Ce déplacement change le type de média de {{from}} à {{to}}. Les noms de fichiers restent les mêmes.",
+  "move.facetConversionSampled":
+    "Seul un échantillon des titres a été vérifié ; d'autres réglages peuvent aussi être concernés.",
+  "move.facetSettingsChange":
+    "Réglages qui fonctionneront différemment ensuite :",
+  "move.facetSettingsUnused":
+    "Réglages conservés mais qui ne seront plus utilisés :",
+  "move.facetSettingsRemoved": "Valeurs supprimées :",
+  "move.facetSettingMalScore": "Note MyAnimeList",
+  "move.facetSettingAnimeType": "Type d'animé",
+  "move.facetSettingAnimeStatus": "Statut de l'animé",
   "move.manualStructure":
     "Utilisez les dossiers de destination ci-dessous en conservant les noms de fichiers et les répertoires relatifs. Suivant met à jour le catalogue en considérant que vous avez déplacé les fichiers ; Scryer ne les vérifiera ni ne les modifiera.",
   "move.manualSource": "Dossier actuel",
@@ -16534,6 +16566,8 @@ const fr: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Impossible d'enregistrer le choix du profil de qualité.",
   "qualityProfiles.title.useLibrary": "Utiliser le réglage de la bibliothèque",
+  "rename.blocked.episodeOutsideOrder":
+    "Ce fichier contient un épisode auquel l'ordre des épisodes de la série n'attribue aucun numéro, il garde donc son nom actuel.",
   "rename.blocked.episodeTypeUnknown":
     "Ce fichier contient un épisode d'un type que cette version de Scryer ne connaît pas, il garde donc son nom actuel.",
   "rename.blocked.qualityProfileNamesUnavailable":

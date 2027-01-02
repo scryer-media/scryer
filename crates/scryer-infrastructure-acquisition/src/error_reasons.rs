@@ -292,6 +292,8 @@ scryer_application::reason_codes! {
         HistoryItems => "ACQUISITION_WEAVER_SCHEMA_HISTORY_ITEMS_UNSUPPORTED",
         /// Weaver's published schema does not support PostedFileNames.
         PostedFileNames => "ACQUISITION_WEAVER_SCHEMA_POSTED_FILE_NAMES_UNSUPPORTED",
+        /// Weaver's published schema does not list a finished job's files.
+        CompletedFiles => "ACQUISITION_WEAVER_SCHEMA_COMPLETED_FILES_UNSUPPORTED",
         /// Weaver's published schema does not support PasswordCandidates.
         PasswordCandidates => "ACQUISITION_WEAVER_SCHEMA_PASSWORD_CANDIDATES_UNSUPPORTED",
         /// Weaver's published schema does not support SubmitNzbInput.
@@ -522,6 +524,7 @@ mod tests {
                 "ACQUISITION_WEAVER_SCHEMA_HISTORY_ITEM_UNSUPPORTED",
                 "ACQUISITION_WEAVER_SCHEMA_HISTORY_ITEMS_UNSUPPORTED",
                 "ACQUISITION_WEAVER_SCHEMA_POSTED_FILE_NAMES_UNSUPPORTED",
+                "ACQUISITION_WEAVER_SCHEMA_COMPLETED_FILES_UNSUPPORTED",
                 "ACQUISITION_WEAVER_SCHEMA_PASSWORD_CANDIDATES_UNSUPPORTED",
                 "ACQUISITION_WEAVER_SCHEMA_SUBMIT_NZB_INPUT_UNSUPPORTED",
                 "ACQUISITION_WEAVER_SCHEMA_SUBMIT_INPUT_ARGUMENT_UNSUPPORTED",

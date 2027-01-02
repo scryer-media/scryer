@@ -2745,3 +2745,61 @@ async fn refused_imports_outside_scryer_torrents_stay_import_blocked() {
         assert_eq!(std::fs::read(&source).unwrap(), b"video", "{label}");
     }
 }
+
+#[tokio::test]
+async fn burned_cleanup_takes_only_listed_files_from_a_folder_others_share() {
+    let app = build_app_with_download_client(
+        vec![build_title("title-1", "Synthetic Show", MediaFacet::Series)],
+        vec![],
+        vec![],
+        vec![],
+        Arc::new(NullDownloadClient),
+    );
+    let folder = tempfile::tempdir().expect("category folder");
+    let own = folder.path().join("Pack/one.mkv");
+    let neighbour = folder.path().join("Other/two.mkv");
+    for file in [&own, &neighbour] {
+        std::fs::create_dir_all(file.parent().expect("parent")).expect("folder");
+        std::fs::write(file, b"synthetic").expect("file");
+    }
+    let mut completed = build_completed_download(
+        "Synthetic.Show.S01-GRP",
+        folder.path().to_string_lossy().as_ref(),
+        Some("series"),
+    );
+
+    for content in [
+        scryer_domain::DownloadContent::Shared,
+        scryer_domain::DownloadContent::Unsettled,
+        scryer_domain::DownloadContent::OwnUnconfirmed,
+    ] {
+        completed.content = content;
+        let outcome = crate::import_workflow::delete_burned_download_data(
+            &app,
+            &completed,
+            &[own.clone(), folder.path().to_path_buf()],
+        )
+        .await;
+        assert_eq!(
+            outcome,
+            crate::import_workflow::BurnedDataCleanupOutcome::Skipped("job_dir_shared")
+        );
+        assert!(own.exists() && neighbour.exists());
+    }
+
+    completed.content = scryer_domain::DownloadContent::Files {
+        paths: vec!["Pack/one.mkv".to_string()],
+    };
+    let outcome = crate::import_workflow::delete_burned_download_data(
+        &app,
+        &completed,
+        &[own.clone(), neighbour.clone(), folder.path().to_path_buf()],
+    )
+    .await;
+    assert_eq!(
+        outcome,
+        crate::import_workflow::BurnedDataCleanupOutcome::DeletedFiles(vec![own.clone()])
+    );
+    assert!(!own.exists());
+    assert!(neighbour.exists());
+}

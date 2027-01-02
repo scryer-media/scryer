@@ -439,6 +439,82 @@ fn metadata_identity_hint_from_nfo(
     (hint.has_external_ids() || hint.title.is_some()).then_some(hint)
 }
 
+/// The series title inside a folder named like a release, such as
+/// `[Group] Title (BD 1080p HEVC) [Dual-Audio]`. Such a folder's own text, tags
+/// and all, finds nothing in a metadata search.
+///
+/// Only a name with a bracketed block and technical release tags counts, and
+/// only where the plain `Title (Year)` reading gave no title, or gave one that
+/// still starts with the group's tag. A name with an id is searched by the id.
+/// Every other folder is searched by its own text.
+///
+/// A leading bracket followed by the year is the title, not a group:
+/// `[Title] (Year) [1080p]`.
+fn release_named_folder_title(
+    folder_name: &str,
+    walk: Option<&LibraryTitleWalk>,
+    parsed: &crate::ParsedReleaseMetadata,
+) -> Option<String> {
+    if walk.is_some_and(|walk| {
+        walk.has_external_ids()
+            || walk
+                .title
+                .as_deref()
+                .is_some_and(|title| !title.trim_start().starts_with('['))
+    }) {
+        return None;
+    }
+    let has_bracketed_block = [('[', ']'), ('(', ')')].iter().any(|(open, close)| {
+        folder_name
+            .split_once(*open)
+            .is_some_and(|(_, rest)| rest.contains(*close))
+    });
+    let has_release_tags = parsed.quality.is_some()
+        || parsed.source.is_some()
+        || parsed.video_codec.is_some()
+        || parsed.video_encoding.is_some()
+        || parsed.audio.is_some()
+        || !parsed.audio_codecs.is_empty()
+        || parsed.audio_channels.is_some()
+        || parsed.is_dual_audio
+        || parsed.is_remux
+        || parsed.is_bd_disk;
+    if !has_bracketed_block || !has_release_tags {
+        return None;
+    }
+    if let Some(title) = bracketed_title_before_year(folder_name) {
+        return Some(title);
+    }
+    if !crate::helpers::has_usable_release_title_signal(parsed) {
+        return None;
+    }
+    parsed
+        .normalized_title_variants
+        .iter()
+        .find_map(|title| normalized_non_empty(Some(title.as_str())))
+        .or_else(|| normalized_non_empty(Some(parsed.normalized_title.as_str())))
+}
+
+/// The text of a leading `[...]` that a bracketed year follows directly.
+fn bracketed_title_before_year(folder_name: &str) -> Option<String> {
+    let (title, rest) = folder_name
+        .trim_start()
+        .strip_prefix('[')?
+        .split_once(']')?;
+    let rest = rest.trim_start();
+    let (year, _) = match rest.strip_prefix('(') {
+        Some(rest) => rest.split_once(')')?,
+        None => rest.strip_prefix('[')?.split_once(']')?,
+    };
+    let year = year.trim();
+    (year.len() == 4
+        && year
+            .parse::<u32>()
+            .is_ok_and(|year| (1900..2100).contains(&year)))
+    .then(|| normalized_non_empty(Some(title)))
+    .flatten()
+}
+
 fn metadata_identity_hint_from_filename(
     parsed: &crate::ParsedReleaseMetadata,
     fallback_query: &str,
@@ -2061,10 +2137,17 @@ pub(crate) async fn prepare_series_library_scan_candidate(
     let (fallback_query, extracted_year_hint) = strip_year_suffix(&clean_name);
     let filename_parse =
         parse_library_filename(&LibraryFilenameParseInput::title_folder(folder.as_path()));
-    let folder_walk = filename_parse.query_evidence.file_walk.clone();
-    let fallback_query = folder_walk
-        .as_ref()
-        .and_then(|walk| walk.title.clone())
+    let mut folder_walk = filename_parse.query_evidence.file_walk.clone();
+    let release_title = release_named_folder_title(
+        &folder_name_value,
+        folder_walk.as_ref(),
+        &filename_parse.parsed_release,
+    );
+    if let (Some(walk), Some(title)) = (folder_walk.as_mut(), release_title.as_ref()) {
+        walk.title = Some(title.clone());
+    }
+    let fallback_query = release_title
+        .or_else(|| folder_walk.as_ref().and_then(|walk| walk.title.clone()))
         .unwrap_or(fallback_query)
         .trim()
         .to_string();
@@ -3089,6 +3172,77 @@ mod tests {
             candidate.search_candidates.first().map(String::as_str),
             Some("Fathomline")
         );
+    }
+
+    async fn series_folder_query(name: &str) -> (String, Option<u32>) {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let folder = dir.path().join(name);
+        std::fs::create_dir_all(&folder).expect("create series folder");
+        let candidate = prepare_series_library_scan_candidate(folder, None)
+            .await
+            .expect("prepared candidate");
+        (candidate.query, candidate.year_hint)
+    }
+
+    #[tokio::test]
+    async fn prepare_series_folder_candidate_searches_the_title_of_a_release_named_folder() {
+        for (name, title, year) in [
+            (
+                "[Harborsub] Quiet Lantern (BD 1080p HEVC Opus EAC-3 Atmos) [Dual-Audio] v2",
+                "QUIET LANTERN",
+                None,
+            ),
+            (
+                "[Harborsub] Quiet Lantern (2021) [BD 1080p HEVC] [Dual-Audio]",
+                "QUIET LANTERN",
+                Some(2021),
+            ),
+            (
+                "Quiet Lantern (BD 1080p HEVC) [Dual-Audio]",
+                "QUIET LANTERN",
+                None,
+            ),
+            // The brackets belong to the title when the year follows them.
+            (
+                "[Quiet Lantern] (2023) [1080p]",
+                "Quiet Lantern",
+                Some(2023),
+            ),
+            (
+                "[Quiet Lantern] (2023) 1080p WEB-DL x265",
+                "Quiet Lantern",
+                Some(2023),
+            ),
+        ] {
+            assert_eq!(
+                series_folder_query(name).await,
+                (title.to_string(), year),
+                "{name}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn prepare_series_folder_candidate_keeps_the_query_of_other_folder_shapes() {
+        for (name, query, year) in [
+            ("Quiet Lantern", "Quiet Lantern", None),
+            ("Quiet Lantern (2021)", "Quiet Lantern", Some(2021)),
+            ("Quiet Lantern [2021]", "Quiet Lantern", Some(2021)),
+            ("Quiet Lantern (US)", "Quiet Lantern (US)", None),
+            ("Quiet Lantern Part [II]", "Quiet Lantern Part [II]", None),
+            (
+                "[Harborsub] Quiet Lantern",
+                "[Harborsub] Quiet Lantern",
+                None,
+            ),
+            ("Rascal!! (2022)", "Rascal!!", Some(2022)),
+        ] {
+            assert_eq!(
+                series_folder_query(name).await,
+                (query.to_string(), year),
+                "{name}"
+            );
+        }
     }
 
     #[tokio::test]

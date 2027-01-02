@@ -1597,3 +1597,59 @@ fn a_download_without_a_facet_is_given_none() {
             .is_empty()
     );
 }
+
+#[tokio::test]
+async fn a_folder_the_client_s_own_list_shows_shared_is_not_taken_for_one_download() {
+    use scryer_domain::DownloadContent;
+    let row = |item: &str, name: &str, dest_dir: &str| {
+        let mut row = build_completed_download(name, dest_dir, Some("series"));
+        row.download_client_item_id = item.to_string();
+        row
+    };
+    let job = "/downloads/complete/series/renamed-by-the-client";
+    let category = "/downloads/complete/series";
+    let other_job = "/downloads/complete/series/Other.Show.S01E01-GRP";
+    for (dest_dir, other, expected) in [
+        (
+            job,
+            row("dl-2", "Other.Show.S01E01-GRP", other_job),
+            DownloadContent::OwnUnconfirmed,
+        ),
+        // The same release downloaded again.
+        (
+            job,
+            row("dl-2", "Synthetic.Show.S01E01-GRP", job),
+            DownloadContent::OwnUnconfirmed,
+        ),
+        (
+            category,
+            row("dl-2", "Other.Show.S01E01-GRP", category),
+            DownloadContent::Shared,
+        ),
+        (
+            category,
+            row("dl-2", "Other.Show.S01E01-GRP", other_job),
+            DownloadContent::Shared,
+        ),
+    ] {
+        let app = build_app_with_download_client(
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            Arc::new(TestDownloadClient {
+                content: Some(DownloadContent::OwnUnconfirmed),
+                ..TestDownloadClient::default()
+            }),
+        );
+        let lookup = CompletedDownloadLookup::from_recent_downloads(vec![
+            row("dl-1", "Synthetic.Show.S01E01-GRP", dest_dir),
+            other.clone(),
+        ]);
+        let td = build_tracked_download("title-1", "series", "Synthetic.Show.S01E01-GRP");
+        let found = find_completed_download(&app, &td, Some(&lookup))
+            .await
+            .expect("the finished download");
+        assert_eq!(found.content, expected, "{dest_dir} beside {other:?}");
+    }
+}

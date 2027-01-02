@@ -567,6 +567,37 @@ pub fn ampersand_written_forms(value: &str, language: Option<&str>) -> Vec<Strin
         .collect()
 }
 
+/// A German name with its umlauts and `ß` written out (`Die Müller Straße` as
+/// `Die Mueller Strasse`), the way release groups commonly name it. `None`
+/// when the name has none of those letters, or is not tagged German: `ü` is
+/// not `ue` in Turkish or Spanish.
+pub fn german_written_out_form(value: &str, language: Option<&str>) -> Option<String> {
+    if profile(language, TitleScript::Latin) != Some("de") {
+        return None;
+    }
+    let mut written = String::with_capacity(value.len());
+    let mut changed = false;
+    for ch in value.nfc() {
+        let letters = match ch {
+            'ä' => "ae",
+            'ö' => "oe",
+            'ü' => "ue",
+            'ß' => "ss",
+            'Ä' => "Ae",
+            'Ö' => "Oe",
+            'Ü' => "Ue",
+            'ẞ' => "SS",
+            other => {
+                written.push(other);
+                continue;
+            }
+        };
+        written.push_str(letters);
+        changed = true;
+    }
+    changed.then_some(written)
+}
+
 /// The form a person typing into the library search box is matched against:
 /// [`normalize_title_spelling`] with diacritics folded away and two
 /// affordances a keyboard needs.
@@ -1109,6 +1140,41 @@ mod tests {
         );
     }
     use std::assert_matches;
+
+    #[test]
+    fn a_german_name_is_written_out_only_when_tagged_german() {
+        for language in ["de", "deu", "ger", "de-AT"] {
+            assert_eq!(
+                german_written_out_form("Die Müller Straße", Some(language)).as_deref(),
+                Some("Die Mueller Strasse"),
+                "{language}"
+            );
+        }
+        // Each mark as its own code point reads the same.
+        assert_eq!(
+            german_written_out_form("A\u{0308}rger im O\u{0308}l", Some("deu")).as_deref(),
+            Some("Aerger im Oel")
+        );
+        for (name, language) in [
+            ("Die Müller Straße", None),
+            ("Die Müller Straße", Some("eng")),
+            ("Güneşin Gülü", Some("tur")),
+            ("Der Hafen", Some("deu")),
+            ("Café am Hafen", Some("deu")),
+        ] {
+            assert_eq!(german_written_out_form(name, language), None, "{name}");
+        }
+        // What is searched is a spelling the matcher takes for the same name.
+        let searched = german_written_out_form("Die Müller Straße", Some("deu")).unwrap();
+        assert_matches!(
+            compare_title_spelling(
+                &title_lookup_form(&searched),
+                &title_spelling_text("Die Müller Straße", &title_lookup_form("Die Müller Straße")),
+                Some("deu")
+            ),
+            Some(SpellingEquivalence::Locale(_))
+        );
+    }
 
     #[test]
     fn swedish_resolution_keeps_collation_distinct_from_accent_omission() {

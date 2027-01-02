@@ -1,7 +1,9 @@
 # Candidates a rule has recorded, soonest due first. Empty while lifecycle is off. Read-only.
-# Variables: {"ruleSetId": "<id>", "states": ["OBSERVING", "DUE"], "libraryId": null, "limit": 50}
-query LifecycleCandidates($ruleSetId: ID, $states: [LifecycleCandidateState!], $libraryId: ID, $limit: Int) {
-  lifecycleCandidates(ruleSetId: $ruleSetId, states: $states, libraryId: $libraryId, limit: $limit) {
+# Variables: {"ruleSetId": "<id>", "states": ["OBSERVING", "DUE"], "libraryId": null, "limit": 50, "offset": 0}
+# lifecycleCandidateCount is the total across pages; add `limit` to `offset` for the next page.
+query LifecycleCandidates($ruleSetId: ID, $states: [LifecycleCandidateState!], $libraryId: ID, $limit: Int, $offset: Int) {
+  lifecycleCandidateCount(ruleSetId: $ruleSetId, states: $states, libraryId: $libraryId)
+  lifecycleCandidates(ruleSetId: $ruleSetId, states: $states, libraryId: $libraryId, limit: $limit, offset: $offset) {
     id
     titleName
     subjectKind

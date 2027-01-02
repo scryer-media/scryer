@@ -1248,6 +1248,7 @@ const CANDIDATE_FIELDS: &str = r#"
 fn candidates_query() -> String {
     format!(
         "query($ruleSetId: ID, $states: [LifecycleCandidateState!]) {{
+            lifecycleCandidateCount(ruleSetId: $ruleSetId, states: $states)
             lifecycleCandidates(
                 ruleSetId: $ruleSetId
                 states: $states
@@ -1532,6 +1533,7 @@ async fn a_dry_run_rule_records_a_candidate_shown_only_while_lifecycle_is_on() {
     )
     .await;
     assert_no_errors(&by_state);
+    assert_eq!(by_state["data"]["lifecycleCandidateCount"], 1);
     assert_eq!(
         by_state["data"]["lifecycleCandidates"]
             .as_array()
@@ -1573,6 +1575,7 @@ async fn a_dry_run_rule_records_a_candidate_shown_only_while_lifecycle_is_on() {
     assert_no_errors(&off);
     let hidden = gql(&ctx, &candidates_query(), json!({})).await;
     assert_no_errors(&hidden);
+    assert_eq!(hidden["data"]["lifecycleCandidateCount"], 0);
     assert!(
         hidden["data"]["lifecycleCandidates"]
             .as_array()

@@ -83,6 +83,7 @@ import {
   seasonHeading,
   findLatestSeasonKey,
   compareEpisodesNewestFirst,
+  episodeSearchScope,
   isSpecialsCollection,
   formatDate,
   formatFileSize,
@@ -256,6 +257,7 @@ type Props = {
     episodeId?: string,
   ) => Promise<void> | void;
   onAssignFileToEpisode?: (fileId: string) => void;
+  onMoveFileToQualityProfile?: (fileId: string) => void;
   primaryMovieFileUpdatingId?: string | null;
   /**
    * Open the confirm flow for deleting the media files of the selected
@@ -334,6 +336,7 @@ function SeriesOverviewViewImpl({
   onDeleteFile,
   onMakePrimaryFile,
   onAssignFileToEpisode,
+  onMoveFileToQualityProfile,
   primaryMovieFileUpdatingId = null,
   onRequestDeleteEpisodeFiles,
   episodeSelectionResetToken,
@@ -918,6 +921,11 @@ function SeriesOverviewViewImpl({
     (episode: CollectionEpisode) => {
       if (!title) return;
       const episodeId = episode.id;
+      const searchScope = episodeSearchScope(
+        episode,
+        collections.find((c) => c.id === episode.collectionId)?.collectionIndex,
+      );
+      if (!searchScope) return;
 
       if (!hasDownloadClients) {
         episodeSearchAbortByIdRef.current[episodeId]?.abort();
@@ -948,20 +956,11 @@ function SeriesOverviewViewImpl({
         loading: true,
       });
 
-      const collection = collections.find((c) => c.id === episode.collectionId);
-      const seasonNum =
-        episode.seasonNumber?.trim().replace(/\D+/g, "") ||
-        collection?.collectionIndex?.trim().replace(/\D+/g, "") ||
-        "1";
-      const episodeNum =
-        episode.episodeNumber?.trim().replace(/\D+/g, "") || "1";
-
       runIterativeReleaseSearch(
         client,
         titleReleaseSearchInput(title.id, {
           kind: "episode",
-          season: seasonNum,
-          episode: episodeNum,
+          ...searchScope,
         }),
         {
           signal: abortController.signal,
@@ -1944,6 +1943,11 @@ function SeriesOverviewViewImpl({
                         }
                         onAssignFileToEpisode={
                           canManageTitle ? onAssignFileToEpisode : undefined
+                        }
+                        onMoveFileToQualityProfile={
+                          canManageTitle
+                            ? onMoveFileToQualityProfile
+                            : undefined
                         }
                         primaryMovieFileUpdatingId={primaryMovieFileUpdatingId}
                         releaseBlocklistEntries={releaseBlocklistEntries}

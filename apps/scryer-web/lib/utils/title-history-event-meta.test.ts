@@ -93,6 +93,7 @@ test("every history filter maps to the domain events that produce it", () => {
       "DOWNLOAD_MISSING",
       "IMPORT_COMPLETED",
       "IMPORT_REJECTED",
+      "MEDIA_FILE_RELEASE_RECORDED",
       "RELEASE_BLOCKLISTED",
       "RELEASE_GRABBED",
     ],

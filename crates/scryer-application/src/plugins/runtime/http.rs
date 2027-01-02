@@ -6,16 +6,27 @@ static RULE_PACK_PLUGIN_HTTP_CLIENT: LazyLock<Result<OutboundHttpClient, String>
     LazyLock::new(build_plugin_http_client);
 const PLUGIN_HTTP_MAX_VALIDATED_REDIRECTS: usize = 3;
 
-#[derive(Clone, Copy, Eq, PartialEq)]
-enum PluginRedirectPolicy {
-    Reject,
-    FollowValidated,
-}
-
 #[derive(Debug)]
 struct FetchedPluginBytes {
     bytes: Vec<u8>,
+    /// The URL that was asked for: the download's lasting address. The one
+    /// that answered can be a storage address that soon expires.
+    requested_url: String,
+    /// The URL that answered, after any redirects.
     actual_url: String,
+}
+
+impl FetchedPluginBytes {
+    /// The URL whose name tells how the payload is encoded. A file host may
+    /// answer from a storage address that no longer carries the file's name,
+    /// so the name asked for comes first.
+    fn encoding_url(&self) -> &str {
+        if artifact_encoding_from_url(&self.requested_url).is_some() {
+            &self.requested_url
+        } else {
+            &self.actual_url
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -65,21 +76,77 @@ fn map_plugin_outbound_error(label: &str, error: OutboundHttpError) -> AppError 
         }
     }
 }
-async fn fetch_plugin_bytes_with_redirect_policy(
+/// Where to send the request for `url`: only ever an address on the public
+/// internet, looked up once and then held to. The client does not follow a
+/// redirect by itself, so every hop is checked here.
+async fn plugin_download_address(
+    url: &reqwest::Url,
+) -> AppResult<(reqwest::Client, reqwest::Url)> {
+    #[cfg(all(test, feature = "runtime-plugin-trust", unit_test_group = "5"))]
+    if let Some(local) = local_plugin_host::address_of(url) {
+        return Ok(local);
+    }
+    let target = scryer_outbound_http::prepare_untrusted_public_http_target_from_url(
+        url.clone(),
+        "plugin artifact",
+    )
+    .await
+    .map_err(map_artifact_destination_error)?;
+    Ok((target.client().clone(), target.url().clone()))
+}
+
+/// Stands a mock server in for named public hosts. Every other address is
+/// checked as in the product.
+#[cfg(all(test, feature = "runtime-plugin-trust", unit_test_group = "5"))]
+mod local_plugin_host {
+    tokio::task_local! {
+        static SERVER: (Vec<&'static str>, reqwest::Url);
+    }
+
+    pub(super) async fn serve<F: std::future::Future>(
+        hosts: &[&'static str],
+        server: &str,
+        run: F,
+    ) -> F::Output {
+        let server = reqwest::Url::parse(server).expect("the mock server's address");
+        SERVER.scope((hosts.to_vec(), server), run).await
+    }
+
+    pub(super) fn address_of(url: &reqwest::Url) -> Option<(reqwest::Client, reqwest::Url)> {
+        SERVER
+            .try_with(|(hosts, server)| {
+                let host = url.host_str()?;
+                hosts.contains(&host).then(|| {
+                    let mut local = server.clone();
+                    local.set_path(url.path());
+                    local.set_query(url.query());
+                    (scryer_outbound_http::no_redirect_reqwest_client(), local)
+                })
+            })
+            .ok()
+            .flatten()
+    }
+}
+
+/// Downloads `url`, following at most
+/// [`PLUGIN_HTTP_MAX_VALIDATED_REDIRECTS`] redirects, each to a public HTTPS
+/// address. What comes back is trusted by its signature and digests, never by
+/// where it came from.
+async fn fetch_plugin_bytes(
     url: &str,
     label: &str,
     scope: impl Into<String>,
-    redirect_policy: PluginRedirectPolicy,
     max_bytes: u64,
 ) -> AppResult<FetchedPluginBytes> {
     let outbound_http = plugin_http_client(PluginHttpClientProfile::DefaultFetch)?;
     let scope = scope.into();
     let mut redirects_followed = 0;
-    let mut target =
-        scryer_outbound_http::prepare_untrusted_public_http_target(url, "plugin artifact")
-            .await
+    let requested_url = url;
+    let mut url =
+        scryer_outbound_http::validate_untrusted_public_http_url(requested_url, "plugin artifact")
             .map_err(map_artifact_destination_error)?;
     loop {
+        let (client, address) = plugin_download_address(&url).await?;
         let request_scope = if redirects_followed == 0 {
             scope.clone()
         } else {
@@ -87,16 +154,11 @@ async fn fetch_plugin_bytes_with_redirect_policy(
         };
         let response = outbound_http
             .send(plugin_request_policy(request_scope, label), || {
-                target.client().get(target.url().clone())
+                client.get(address.clone())
             })
             .await
             .map_err(|error| map_plugin_outbound_error(label, error))?;
         if response.status().is_redirection() {
-            if redirect_policy == PluginRedirectPolicy::Reject {
-                return Err(AppError::validation_refused(crate::PluginReason::ArtifactRedirectsNotAllowed, format!(
-                    "plugin artifact redirects are not allowed for {label}"
-                )));
-            }
             if redirects_followed >= PLUGIN_HTTP_MAX_VALIDATED_REDIRECTS {
                 return Err(AppError::validation_refused(crate::PluginReason::ArtifactRedirectLimitExceeded, format!(
                     "plugin artifact redirect limit exceeded for {label}"
@@ -110,13 +172,7 @@ async fn fetch_plugin_bytes_with_redirect_policy(
                         "plugin artifact redirect for {label} did not include a Location header"
                     ))
                 })?;
-            let redirect_url = plugin_redirect_location_url(target.url(), location, label)?;
-            target = scryer_outbound_http::prepare_untrusted_public_http_target_from_url(
-                redirect_url,
-                "plugin artifact",
-            )
-            .await
-            .map_err(map_artifact_destination_error)?;
+            url = plugin_redirect_location_url(&url, location, label)?;
             redirects_followed += 1;
             continue;
         }
@@ -126,7 +182,8 @@ async fn fetch_plugin_bytes_with_redirect_policy(
         let bytes = read_plugin_body_bounded(response, max_bytes, label).await?;
         return Ok(FetchedPluginBytes {
             bytes,
-            actual_url: target.url().to_string(),
+            requested_url: requested_url.to_string(),
+            actual_url: url.to_string(),
         });
     }
 }
@@ -179,11 +236,21 @@ fn plugin_redirect_location_url(
             "plugin artifact redirect for {label} included an invalid Location header: {error}"
         ))
     })?;
-    current_url.join(location).map_err(|error| {
+    let refused = |detail: &str| {
         AppError::validation_refused(crate::PluginReason::ArtifactRedirectIncludedInvalidLocationUrl, format!(
-            "plugin artifact redirect for {label} included an invalid Location URL: {error}"
+            "plugin artifact redirect for {label} included an invalid Location URL: {detail}"
         ))
-    })
+    };
+    let next = current_url
+        .join(location)
+        .map_err(|error| refused(&error.to_string()))?;
+    if next.scheme() != "https" {
+        return Err(refused("it is not an HTTPS address"));
+    }
+    if !next.username().is_empty() || next.password().is_some() {
+        return Err(refused("it carries credentials"));
+    }
+    Ok(next)
 }
 
 fn map_artifact_destination_error(error: scryer_outbound_http::OutboundDestinationError) -> AppError {

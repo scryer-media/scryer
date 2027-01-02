@@ -1,39 +1,36 @@
 import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useClient } from "urql";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import { lifecycleArmingCandidatesQuery } from "@/lib/graphql/queries";
 import { setLifecycleRuleStateMutation } from "@/lib/graphql/mutations";
 import type {
-  LifecycleCandidate,
   LifecycleRuleSetRecord,
   LifecycleRuleState,
 } from "@/lib/types/lifecycle-rule-sets";
 import {
-  isNonTerminalCandidateState,
+  armingCandidateLabel,
+  openedArming,
+  withArmingPage,
+  withRefusedArmingCount,
+  type LifecycleArmingCandidate,
+  type PendingArming,
+} from "@/lib/utils/lifecycle-arming";
+import { LIFECYCLE_CANDIDATE_PAGE_SIZE } from "@/lib/utils/lifecycle-candidate-pages";
+import {
+  LIFECYCLE_NON_TERMINAL_CANDIDATE_STATES,
   parseAcknowledgedCandidateCountMismatch,
   ruleStateNeedsConfirmation,
   setLifecycleRuleStateVariables,
 } from "@/lib/utils/lifecycle-rule-sets";
 
-export const LIFECYCLE_CANDIDATE_LIMIT = 200;
-
-/// Enabling a destructive rule in flight. The count is the number the dialog actually
-/// showed, and the same number it sends as the acknowledgement, so the server's
-/// check compares against what the operator saw rather than a fresher count
-/// they never read.
-type PendingArming = {
-  record: LifecycleRuleSetRecord;
-  candidateCount: number;
-  titles: string[];
-  acknowledged: boolean;
-  loading: boolean;
-  /// Set after the server refused the acknowledgement and the dialog re-asked
-  /// against the count the server reported.
-  countChanged: boolean;
+type LifecycleArmingCandidatesData = {
+  lifecycleCandidates?: LifecycleArmingCandidate[] | null;
+  lifecycleCandidateCount?: number | null;
 };
 
 /// The per-rule Disabled / Dry run / Enabled control, including the reviewed
@@ -53,6 +50,13 @@ export function useLifecycleRuleState({
   const [pendingArming, setPendingArming] = useState<PendingArming | null>(
     null,
   );
+  // Only the newest read may answer: a page asked for before the dialog was
+  // closed or opened for another rule must not join that rule's list.
+  const newestReadRef = useRef(0);
+  const closeArming = useCallback(() => {
+    newestReadRef.current += 1;
+    setPendingArming(null);
+  }, []);
 
   const applyRuleState = useCallback(
     async (
@@ -85,56 +89,78 @@ export function useLifecycleRuleState({
     [client, onChanged, t],
   );
 
-  /// List what the rule could act on once enabled. The dialog shows every
-  /// title and sends the count it showed.
+  /// Reads one page of what the rule could act on once enabled, and how many
+  /// there are in all. Answers the error text to show, null when the page
+  /// joined the list, or undefined when a newer read took over.
+  const loadArmingPage = useCallback(
+    async (
+      record: LifecycleRuleSetRecord,
+      offset: number,
+    ): Promise<string | null | undefined> => {
+      const read = ++newestReadRef.current;
+      const { data, error } = await client
+        .query<LifecycleArmingCandidatesData>(
+          lifecycleArmingCandidatesQuery,
+          {
+            ruleSetId: record.id,
+            states: LIFECYCLE_NON_TERMINAL_CANDIDATE_STATES,
+            limit: LIFECYCLE_CANDIDATE_PAGE_SIZE,
+            offset,
+          },
+          { requestPolicy: "network-only" },
+        )
+        .toPromise();
+      if (newestReadRef.current !== read) return undefined;
+      if (error) {
+        return userFacingGraphQlErrorMessage(
+          error,
+          t("status.failedToLoad"),
+          t,
+        );
+      }
+      setPendingArming((prev) =>
+        prev
+          ? withArmingPage(prev, {
+              rows: data?.lifecycleCandidates ?? [],
+              total: data?.lifecycleCandidateCount ?? 0,
+              offset,
+            })
+          : prev,
+      );
+      return null;
+    },
+    [client, t],
+  );
+
+  /// The dialog counts every candidate and lists them a page at a time; it
+  /// sends the count it showed.
   const openDestructiveArming = useCallback(
     async (record: LifecycleRuleSetRecord) => {
-      setPendingArming({
-        record,
-        candidateCount: 0,
-        titles: [],
-        acknowledged: false,
-        loading: true,
-        countChanged: false,
-      });
-      try {
-        const { data, error } = await client
-          .query(
-            lifecycleArmingCandidatesQuery,
-            { ruleSetId: record.id, limit: LIFECYCLE_CANDIDATE_LIMIT },
-            { requestPolicy: "network-only" },
-          )
-          .toPromise();
-        if (error) throw error;
-        const actionable = (
-          (data?.lifecycleCandidates as Pick<
-            LifecycleCandidate,
-            "state" | "subjectKind" | "subjectLabel" | "titleName"
-          >[]) ?? []
-        ).filter((candidate) => isNonTerminalCandidateState(candidate.state));
+      setPendingArming(openedArming(record));
+      const failure = await loadArmingPage(record, 0);
+      if (failure) {
+        closeArming();
+        setGlobalStatus(failure, { level: "ERROR" });
+      }
+    },
+    [closeArming, loadArmingPage, setGlobalStatus],
+  );
+
+  /// Reads another page into the open dialog. A failed read keeps the
+  /// candidates already listed.
+  const extendArmingList = useCallback(
+    async (record: LifecycleRuleSetRecord, offset: number) => {
+      setPendingArming((prev) =>
+        prev ? { ...prev, listLoading: true, listError: null } : prev,
+      );
+      const failure = await loadArmingPage(record, offset);
+      if (failure) {
         setPendingArming((prev) =>
-          prev && prev.record.id === record.id
-            ? {
-                ...prev,
-                candidateCount: actionable.length,
-                titles: actionable.map((candidate) =>
-                  candidate.subjectKind === "title"
-                    ? candidate.titleName
-                    : `${candidate.titleName} · ${candidate.subjectLabel}`,
-                ),
-                loading: false,
-              }
-            : prev,
-        );
-      } catch (error) {
-        setPendingArming(null);
-        setGlobalStatus(
-          userFacingGraphQlErrorMessage(error, t("status.failedToLoad"), t),
-          { level: "ERROR" },
+          prev ? { ...prev, listLoading: false, listError: failure } : prev,
         );
       }
     },
-    [client, setGlobalStatus, t],
+    [loadArmingPage],
   );
 
   const setRuleState = useCallback(
@@ -168,14 +194,18 @@ export function useLifecycleRuleState({
   /// The server rejects a stale acknowledgement and reports the count it holds.
   /// Rather than dropping the operator back to the table, the dialog adopts
   /// that count, clears the acknowledgement, and asks again against the real
-  /// number.
+  /// number, with the list read anew.
   const confirmDestructiveArming = useCallback(async () => {
     if (!pendingArming || !pendingArming.acknowledged) return;
     const { record, candidateCount } = pendingArming;
-    setPendingArming((prev) => (prev ? { ...prev, loading: true } : prev));
+    // A page still on its way must not answer a dialog that is being sent.
+    newestReadRef.current += 1;
+    setPendingArming((prev) =>
+      prev ? { ...prev, loading: true, listLoading: false } : prev,
+    );
     const result = await applyRuleState(record, "ENABLED", candidateCount);
     if (result.ok) {
-      setPendingArming(null);
+      closeArming();
       setGlobalStatus(
         t("settings.lifecycleRuleStateUpdated", { name: record.name }),
         { level: "SUCCESS" },
@@ -184,7 +214,7 @@ export function useLifecycleRuleState({
     }
     const serverCount = parseAcknowledgedCandidateCountMismatch(result.error);
     if (serverCount === null) {
-      setPendingArming(null);
+      closeArming();
       setGlobalStatus(
         userFacingGraphQlErrorMessage(result, t("status.apiError"), t),
         { level: "ERROR" },
@@ -193,17 +223,20 @@ export function useLifecycleRuleState({
       return;
     }
     setPendingArming((prev) =>
-      prev
-        ? {
-            ...prev,
-            candidateCount: serverCount,
-            acknowledged: false,
-            loading: false,
-            countChanged: true,
-          }
-        : prev,
+      prev ? withRefusedArmingCount(prev, serverCount) : prev,
     );
-  }, [applyRuleState, onChanged, pendingArming, setGlobalStatus, t]);
+    await extendArmingList(record, 0);
+  }, [
+    applyRuleState,
+    closeArming,
+    extendArmingList,
+    onChanged,
+    pendingArming,
+    setGlobalStatus,
+    t,
+  ]);
+
+  const nextArmingOffset = pendingArming?.pages.nextOffset ?? null;
 
   const armingDialog = (
     <ConfirmDialog
@@ -222,7 +255,7 @@ export function useLifecycleRuleState({
       isBusy={pendingArming?.loading ?? false}
       confirmDisabled={!pendingArming?.acknowledged}
       onConfirm={() => void confirmDestructiveArming()}
-      onCancel={() => setPendingArming(null)}
+      onCancel={closeArming}
     >
       {pendingArming ? (
         <div className="space-y-2 text-xs">
@@ -249,15 +282,49 @@ export function useLifecycleRuleState({
                       count: pendingArming.candidateCount,
                     })}
               </p>
-              {pendingArming.titles.length > 0 ? (
+              {pendingArming.pages.rows.length > 0 ? (
                 <ul
                   id="settings-lifecycle-arming-candidates"
                   className="max-h-48 list-disc space-y-0.5 overflow-y-auto pl-5 text-muted-foreground"
                 >
-                  {pendingArming.titles.map((title, index) => (
-                    <li key={`${index}-${title}`}>{title}</li>
+                  {pendingArming.pages.rows.map((candidate) => (
+                    <li key={candidate.id}>
+                      {armingCandidateLabel(candidate)}
+                    </li>
                   ))}
                 </ul>
+              ) : null}
+              {nextArmingOffset !== null ? (
+                <div className="flex items-center gap-2">
+                  <p className="text-[var(--scry-muted3)]">
+                    {t("move.groupShowing", {
+                      shown: pendingArming.pages.rows.length,
+                      total: pendingArming.candidateCount,
+                    })}
+                  </p>
+                  <Button
+                    id="settings-lifecycle-arming-load-more"
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={
+                      pendingArming.loading || pendingArming.listLoading
+                    }
+                    onClick={() =>
+                      void extendArmingList(
+                        pendingArming.record,
+                        nextArmingOffset,
+                      )
+                    }
+                  >
+                    {t("label.loadMore")}
+                  </Button>
+                </div>
+              ) : null}
+              {pendingArming.listError ? (
+                <p role="alert" className="text-[var(--scry-danger-text)]">
+                  {pendingArming.listError}
+                </p>
               ) : null}
               <label className="flex items-start gap-2 pt-1">
                 <Checkbox

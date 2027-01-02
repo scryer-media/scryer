@@ -1356,6 +1356,10 @@ impl DownloadClient for SabnzbdDownloadClient {
             .await
     }
 
+    fn reads_client_status(&self) -> bool {
+        true
+    }
+
     async fn get_client_status(&self) -> AppResult<DownloadClientStatus> {
         let config = self.get_config().await?;
         let full_status = self.get_full_status().await.ok();
@@ -2702,6 +2706,7 @@ fn completed_downloads_from_sab_slots(
             Some(CompletedDownload {
                 output_share: None,
                 dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+                content: scryer_domain::DownloadContent::Own,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "sabnzbd".to_string(),

@@ -9227,7 +9227,7 @@ async fn season_pack_ambiguous_submit_error_defers_without_blocklist_entry() {
 }
 
 #[tokio::test]
-async fn missing_adopted_submission_defers_without_failed_signature_or_blocklist() {
+async fn missing_adopted_submission_settles_without_failed_signature_or_blocklist() {
     let release_title = "Recovered.Movie.2024.1080p.WEB-DL-GRP";
     let download_client = Arc::new(StubDownloadClient::default());
     let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
@@ -9252,10 +9252,10 @@ async fn missing_adopted_submission_defers_without_failed_signature_or_blocklist
 
     app.run_background_acquisition_cycle_once().await;
 
-    // Retry directly so scheduler backoff cannot hide a missing submission
-    // fence. Both repeated grabs must stop before calling the client again.
+    // The accepted grab is recorded by the next attempt, which then owns the
+    // job: no attempt is refused, and none calls the client again.
     for _ in 0..2 {
-        let error = app
+        let outcome = app
             .queue_existing_title_download(
                 &user,
                 &title.id,
@@ -9269,8 +9269,16 @@ async fn missing_adopted_submission_defers_without_failed_signature_or_blocklist
                 SubmissionConflictPolicy::Abort,
             )
             .await
-            .expect_err("unresolved adoption must block another submission");
-        assert!(error.is_download_submit_ambiguous());
+            .expect("the accepted grab settles on the next attempt");
+        // It now answers as the download it is: the same one, or the one in
+        // the way of a different listing of the release.
+        assert!(
+            matches!(
+                &outcome,
+                QueueDownloadOutcome::Queued(queued) if queued.reused_existing
+            ) || matches!(&outcome, QueueDownloadOutcome::Conflict(_)),
+            "{outcome:?}"
+        );
     }
 
     assert_eq!(

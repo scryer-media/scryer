@@ -329,6 +329,10 @@ const el: LocaleDictionary = {
     "Ο διακομιστής απέρριψε τη σύνδεση χρήστη στον κοινόχρηστο φάκελο δικτύου.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "Ο διακομιστής δεν έχει κοινόχρηστο φάκελο δικτύου με αυτό το όνομα.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "Η ολοκληρωμένη λήψη βρίσκεται σε φάκελο που μπορεί να μοιράζονται και άλλες λήψεις, και το πρόγραμμα λήψης δεν μπορεί να πει ποια αρχεία της ανήκουν.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "Το πρόγραμμα λήψης δεν έχει αναφέρει ακόμη ποια αρχεία ανήκουν σε αυτή τη λήψη.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "Δεν ήταν δυνατή η ανάγνωση της ολοκληρωμένης λήψης.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
@@ -7026,6 +7030,20 @@ const el: LocaleDictionary = {
   "discovery.section.loadMore": "Φόρτωση περισσότερων",
   "discovery.panel.inLibrary": "Στη βιβλιοθήκη σας",
   "discovery.panel.watchTrailer": "Προβολή τρέιλερ",
+  "discovery.panel.trailer": "Τρέιλερ",
+  "discovery.panel.playTrailer": "Αναπαραγωγή του τρέιλερ για {{title}}",
+  "discovery.panel.openTrailer": "Άνοιγμα σε νέα καρτέλα",
+  "discovery.panel.noTrailer":
+    "Δεν υπάρχει καταχωρισμένο τρέιλερ για αυτόν τον τίτλο.",
+  "discovery.panel.noWatchOffers":
+    "Δεν υπάρχουν καταχωρισμένες προσφορές ροής, ενοικίασης ή αγοράς για τη χώρα σας.",
+  "discovery.panel.noCast":
+    "Δεν υπάρχουν καταχωρισμένοι ηθοποιοί για αυτόν τον τίτλο.",
+  "discovery.panel.mediaFailed":
+    "Δεν ήταν δυνατή η φόρτωση των ηθοποιών, του τρέιλερ και των επιλογών προβολής.",
+  "discovery.panel.relatedFailed":
+    "Δεν ήταν δυνατή η φόρτωση παρόμοιων τίτλων.",
+  "discovery.panel.noRelated": "Δεν είναι ακόμη γνωστοί παρόμοιοι τίτλοι.",
   "discovery.panel.becauseOf": "Προτείνεται λόγω: {{titles}}",
   "discovery.panel.partOfCollection": "Μέρος της συλλογής {{collection}}",
   "discovery.panel.detailFailed":
@@ -10283,7 +10301,7 @@ const el: LocaleDictionary = {
   "settings.releaseNumberingAlternate": "Εναλλακτική σειρά",
   "settings.releaseNumberingDvd": "Σειρά DVD",
   "settings.releaseNumberingHelper":
-    "Πώς διαβάζονται οι αριθμοί επεισοδίων στα ονόματα κυκλοφοριών.",
+    "Πώς διαβάζονται οι αριθμοί επεισοδίων στα ονόματα κυκλοφοριών. Με εναλλακτική σειρά ή σειρά DVD, και τα επεισόδια της σειράς εμφανίζονται με αυτή τη διάταξη.",
   "settings.libraryNumberingLabel": "Αρίθμηση βιβλιοθήκης",
   "settings.libraryNumberingOfficial": "Επίσημες σεζόν",
   "settings.libraryNumberingCommunity": "Σεζόν της κοινότητας",
@@ -13636,6 +13654,8 @@ const el: LocaleDictionary = {
   "move.kindLibraryHeading": "Μετακίνηση σε άλλη βιβλιοθήκη",
   "move.noOtherRoots":
     "Αυτή η βιβλιοθήκη δεν έχει άλλο ριζικό φάκελο για μετακίνηση. Προσθέστε έναν στη βιβλιοθήκη ή μετακινήστε τον τίτλο σε άλλη βιβλιοθήκη.",
+  "move.noOtherLibraries":
+    "Δεν διαχειρίζεστε άλλη βιβλιοθήκη που να μπορεί να δεχτεί αυτόν τον τίτλο.",
   "move.back": "Πίσω",
   "move.next": "Επόμενο",
   "move.destinationNoSelection": "Δεν έχουν επιλεγεί τίτλοι.",
@@ -13687,6 +13707,18 @@ const el: LocaleDictionary = {
   "move.changeDestination": "Αλλαγή προορισμού",
   "move.manualMappingChanged":
     "Οι θέσεις στον κατάλογο άλλαξαν. Ελέγξτε τους ενημερωμένους φακέλους πριν πατήσετε ξανά Επόμενο.",
+  "move.facetConversion":
+    "Αυτή η μετακίνηση αλλάζει τον τύπο πολυμέσων από {{from}} σε {{to}}. Τα ονόματα των αρχείων μένουν ίδια.",
+  "move.facetConversionSampled":
+    "Ελέγχθηκε μόνο ένα δείγμα των τίτλων, οπότε μπορεί να επηρεάζονται και άλλες ρυθμίσεις.",
+  "move.facetSettingsChange":
+    "Ρυθμίσεις που θα λειτουργούν διαφορετικά στη συνέχεια:",
+  "move.facetSettingsUnused":
+    "Ρυθμίσεις που διατηρούνται αλλά δεν χρησιμοποιούνται πλέον:",
+  "move.facetSettingsRemoved": "Τιμές που αφαιρούνται:",
+  "move.facetSettingMalScore": "Βαθμολογία MyAnimeList",
+  "move.facetSettingAnimeType": "Τύπος anime",
+  "move.facetSettingAnimeStatus": "Κατάσταση anime",
   "move.manualStructure":
     "Χρησιμοποιήστε τους φακέλους προορισμού παρακάτω, διατηρώντας τα ονόματα αρχείων και τους σχετικούς καταλόγους. Το Επόμενο ενημερώνει τον κατάλογο και θεωρεί ότι μετακινήσατε τα αρχεία· το Scryer δεν θα τα ελέγξει ούτε θα τα αλλάξει.",
   "move.manualSource": "Τρέχων φάκελος",
@@ -16554,6 +16586,8 @@ const el: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Δεν ήταν δυνατή η αποθήκευση της επιλογής προφίλ ποιότητας.",
   "qualityProfiles.title.useLibrary": "Χρήση ρύθμισης βιβλιοθήκης",
+  "rename.blocked.episodeOutsideOrder":
+    "Αυτό το αρχείο περιέχει επεισόδιο για το οποίο η σειρά επεισοδίων δεν έχει αριθμό, οπότε διατηρεί το τρέχον όνομά του.",
   "rename.blocked.episodeTypeUnknown":
     "Αυτό το αρχείο περιέχει επεισόδιο τύπου που αυτή η έκδοση του Scryer δεν γνωρίζει, οπότε διατηρεί το τρέχον όνομά του.",
   "rename.blocked.qualityProfileNamesUnavailable":

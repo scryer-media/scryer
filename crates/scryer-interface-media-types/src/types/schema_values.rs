@@ -752,6 +752,8 @@ pub enum DomainEventTypeValue {
     MediaFileRenamed,
     /// An operator assigned a media file to different episodes of its title.
     MediaFileReassigned,
+    /// A download's release was recorded on library files that already held its bytes.
+    MediaFileReleaseRecorded,
     /// A series movie and a movie title of the same film began sharing one file.
     FilmFileLinked,
     /// A series movie and a movie title stopped sharing one file.
@@ -1092,6 +1094,14 @@ pub enum ImportSourceFaultValue {
     /// The host has no share with this name. The import is not retried by itself.
     #[graphql(name = "IMPORT_SOURCE_SHARE_NOT_FOUND")]
     ShareNotFound,
+    /// The download client wrote the download into a folder other downloads use
+    /// and cannot say which files are its own. The import is not retried by
+    /// itself.
+    #[graphql(name = "IMPORT_SOURCE_FOLDER_SHARED")]
+    FolderShared,
+    /// The download client has not said yet which files are the download's.
+    #[graphql(name = "IMPORT_SOURCE_FILES_NOT_REPORTED")]
+    FilesNotReported,
     /// The source could not be read for a cause that has no value of its own.
     #[graphql(name = "IMPORT_SOURCE_UNREADABLE")]
     Unreadable,
@@ -1116,9 +1126,11 @@ pub enum ReleaseNumberingValue {
     Auto,
     /// Always read releases in the catalog's official numbering.
     Official,
-    /// Trust TVDB's alternate order for this title's releases.
+    /// Trust TVDB's alternate order for this title's releases, and list its
+    /// episodes in that order unless the library follows community numbering.
     Alternate,
-    /// Trust TVDB's DVD order for this title's releases.
+    /// Trust TVDB's DVD order for this title's releases, and list its
+    /// episodes in that order unless the library follows community numbering.
     Dvd,
 }
 

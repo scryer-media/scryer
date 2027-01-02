@@ -197,7 +197,7 @@ async fn plugin_accepted_grabs_keep_the_native_id_bound_submission_id() {
 }
 
 #[tokio::test]
-async fn accepted_grab_reports_foreign_adoption_without_mutating_the_foreign_job() {
+async fn accepted_grab_claims_the_job_observed_before_it_was_recorded() {
     let db = std::env::temp_dir().join(format!(
         "scryer_accepted_grab_adopts_foreign_{}.db",
         chrono::Utc::now().timestamp_micros()
@@ -248,36 +248,36 @@ async fn accepted_grab_reports_foreign_adoption_without_mutating_the_foreign_job
             Some(seed_goals()),
         )
         .await
-        .expect("accepted submission should report the adopted canonical id");
+        .expect("accepted submission should claim the observed job");
     assert_eq!(
         disposition,
-        scryer_application::CanonicalDownloadIdentityDisposition::AdoptedExisting {
+        scryer_application::CanonicalDownloadIdentityDisposition::ClaimedObserved {
             download_id: foreign_download_id,
         }
     );
 
-    assert!(
-        submissions
-            .find_by_client_item_id(&locator)
-            .await
-            .expect("submission lookup should succeed")
-            .is_none()
-    );
+    let claimed = submissions
+        .find_by_client_item_id(&locator)
+        .await
+        .expect("submission lookup should succeed")
+        .expect("the grab should be recorded");
+    assert_eq!(claimed.download_id, foreign_download_id);
+    assert_eq!(claimed.title_id, "title-one");
     assert_eq!(
         registry
             .load_download(&foreign_download_id)
             .await
-            .expect("adopted parent should load")
-            .expect("adopted parent should exist")
+            .expect("claimed parent should load")
+            .expect("claimed parent should exist")
             .origin,
-        scryer_application::DownloadOrigin::ForeignObservation
+        scryer_application::DownloadOrigin::ScryerSubmission
     );
     assert!(
         submissions
             .get_seed_goals_for_download(Some(&foreign_download_id), &locator)
             .await
             .expect("seed-goal lookup should succeed")
-            .is_none()
+            .is_some()
     );
     let binding_count: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM download_client_bindings
@@ -338,7 +338,7 @@ async fn grab_claiming_an_observation_stub_makes_the_foreign_job_a_scryer_submis
         scryer_application::DownloadOrigin::ForeignObservation
     );
 
-    // The grab first reports the job's existing identity...
+    // The grab takes the stub over under the job's existing identity...
     let mut grabbed = submission("observed-hash", "title-one");
     grabbed.source_title = Some("Observed.Release.S01E01.1080p".to_string());
     grabbed.request_signature = Some("signature-one".to_string());
@@ -349,19 +349,19 @@ async fn grab_claiming_an_observation_stub_makes_the_foreign_job_a_scryer_submis
         submissions
             .record_submission_with_identity(grabbed.clone(), identity.clone(), Some(seed_goals()),)
             .await
-            .expect("accepted grab should report the observed canonical id"),
-        scryer_application::CanonicalDownloadIdentityDisposition::AdoptedExisting {
+            .expect("accepted grab should claim the observed job"),
+        scryer_application::CanonicalDownloadIdentityDisposition::ClaimedObserved {
             download_id: foreign_download_id,
         }
     );
 
-    // ...and claiming the stub records the grab under that identity.
+    // ...and recording it again under that identity changes nothing.
     grabbed.download_id = foreign_download_id;
     assert_eq!(
         submissions
             .record_submission_with_identity(grabbed, identity, Some(seed_goals()))
             .await
-            .expect("claiming the stub should persist the grab"),
+            .expect("the claimed grab should stay recorded"),
         scryer_application::CanonicalDownloadIdentityDisposition::Requested
     );
 

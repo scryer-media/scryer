@@ -6444,6 +6444,48 @@ enum DiscoveryTextFieldValue {
 }
 
 """
+What a title shows beyond its discovery item. Every field the metadata gateway gives is null or empty for a title it does not know.
+"""
+type DiscoveryTitleMediaPayload {
+	"""
+	The title's name in TVDB addresses, or null when unavailable.
+	"""
+	slug: String
+	"""
+	Release or airing status as the metadata provider spells it, or null when unavailable.
+	"""
+	status: String
+	"""
+	Runtime in minutes, or null when unavailable.
+	"""
+	runtimeMinutes: Int
+	"""
+	A movie's studio or a series' network, or null when unavailable.
+	"""
+	studio: String
+	"""
+	Numbered seasons of a series, specials left out; null for a movie.
+	"""
+	seasonCount: Int
+	"""
+	US certification from the item's content ratings, or null when it has none.
+	"""
+	certificationLabel: String
+	"""
+	Cast and crew in the metadata gateway's order.
+	"""
+	credits: [TitleCreditPayload!]!
+	"""
+	Trailers and teasers in the metadata gateway's order.
+	"""
+	trailers: [TitleTrailerPayload!]!
+	"""
+	Services offering the title in the instance's discovery country.
+	"""
+	watchProviders: [TitleWatchProviderPayload!]!
+}
+
+"""
 Why a discovery item is recommended: the strongest reason its ranking gives.
 """
 enum DiscoveryTopReasonValue {
@@ -6795,6 +6837,10 @@ enum DomainEventTypeValue {
 	An operator assigned a media file to different episodes of its title.
 	"""
 	MEDIA_FILE_REASSIGNED
+	"""
+	A download's release was recorded on library files that already held its bytes.
+	"""
+	MEDIA_FILE_RELEASE_RECORDED
 	"""
 	A series movie and a movie title of the same film began sharing one file.
 	"""
@@ -11095,6 +11141,16 @@ enum ImportSourceFaultValue {
 	The host has no share with this name. The import is not retried by itself.
 	"""
 	IMPORT_SOURCE_SHARE_NOT_FOUND
+	"""
+	The download client wrote the download into a folder other downloads use
+	and cannot say which files are its own. The import is not retried by
+	itself.
+	"""
+	IMPORT_SOURCE_FOLDER_SHARED
+	"""
+	The download client has not said yet which files are the download's.
+	"""
+	IMPORT_SOURCE_FILES_NOT_REPORTED
 	"""
 	The source could not be read for a cause that has no value of its own.
 	"""
@@ -38307,6 +38363,15 @@ type QueryRoot {
 		input: DiscoveryItemDetailInput!
 	): DiscoveryItemPayload
 	"""
+	Cast, trailers, where to watch and the other facts of one discovery title, read from the metadata gateway. Returns null when `discoveryItemDetail` would return null for the same input.
+	"""
+	discoveryTitleMedia(
+		"""
+		Discovery item identity and scope used for the lookup.
+		"""
+		input: DiscoveryItemDetailInput!
+	): DiscoveryTitleMediaPayload
+	"""
 	The ranking components of one discovery item, read only for that item, in the order the metadata gateway gave them. Returns null when `discoveryItemDetail` would return null for the same input, and an empty list when the item has none stored.
 	"""
 	discoveryItemRankComponents(
@@ -39662,10 +39727,41 @@ type QueryRoot {
 		"""
 		ruleStates: [LifecycleRuleState!],
 		"""
-		Maximum number of candidates to return; defaults to 50, at most 200.
+		Maximum number of candidates to return; defaults to 50, at most 200, or at most 100 when `actionSequence` or `sequenceSteps` is selected.
 		"""
-		limit: Int
+		limit: Int,
+		"""
+		How many candidates to skip, for the pages after the first.
+		"""
+		offset: Int
 	): [LifecycleCandidate!]!
+	"""
+	Count the lifecycle candidates the same filters list across every page of `lifecycleCandidates`; requires system-settings management permission.
+	
+	Zero while lifecycle is switched off for the instance.
+	"""
+	lifecycleCandidateCount(
+		"""
+		Count candidates of this rule set only.
+		"""
+		ruleSetId: ID,
+		"""
+		Count candidates in these lifecycle states only.
+		"""
+		states: [LifecycleCandidateState!],
+		"""
+		Count candidates whose subject belongs to this library only.
+		"""
+		libraryId: ID,
+		"""
+		Count candidates whose decided actions include at least one of these heads, as their `actions.heads` reports them; a season or episode head matches only a season or episode subject that decided the title head it narrows. A candidate recorded without decided actions matches none. Null or empty applies no action filter.
+		"""
+		actions: [LifecycleActionHead!],
+		"""
+		Count candidates of rules currently in one of these states, as the rule list reports them. Null or empty applies no rule-state filter.
+		"""
+		ruleStates: [LifecycleRuleState!]
+	): Int!
 	"""
 	List recorded lifecycle evaluation runs, newest first.
 	
@@ -41558,11 +41654,13 @@ enum ReleaseNumberingValue {
 	"""
 	OFFICIAL
 	"""
-	Trust TVDB's alternate order for this title's releases.
+	Trust TVDB's alternate order for this title's releases, and list its
+	episodes in that order unless the library follows community numbering.
 	"""
 	ALTERNATE
 	"""
-	Trust TVDB's DVD order for this title's releases.
+	Trust TVDB's DVD order for this title's releases, and list its
+	episodes in that order unless the library follows community numbering.
 	"""
 	DVD
 }

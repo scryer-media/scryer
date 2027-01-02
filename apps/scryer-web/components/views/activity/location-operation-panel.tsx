@@ -7,9 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { TitlePosterSlot } from "@/components/title-poster-slot";
+import type { MoveDestinationLibrary } from "@/components/dialogs/use-move-destination-libraries";
 import {
   MoveTitlesDialog,
-  type MoveDestinationLibrary,
   type MoveTitleRef,
 } from "@/components/dialogs/move-titles-dialog";
 import {
@@ -181,6 +181,7 @@ function OperationPanel({ operationId, onDismiss }: Props) {
       if (result.error) throw result.error;
       const libraries = (result.data?.libraries ?? []).map((library) => ({
         id: library.id,
+        facet: library.facet,
         name: library.name,
         roots: library.roots,
       }));

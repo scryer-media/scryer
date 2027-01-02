@@ -374,7 +374,11 @@ function CandidateDueCell({ dueAt }: { dueAt: string }) {
 }
 
 export type LifecycleCandidatesPanelProps = {
+  /// The candidates loaded so far, out of `candidatesTotal` matching ones.
   candidates: LifecycleCandidate[];
+  candidatesTotal: number;
+  hasMoreCandidates: boolean;
+  loadMoreCandidates: () => void;
   candidatesLoading: boolean;
   candidatesError: string | null;
   ruleSetRecords: LifecycleRuleSetRecord[];
@@ -589,6 +593,9 @@ function CandidateRows({
 
 export function LifecycleCandidatesPanel({
   candidates,
+  candidatesTotal,
+  hasMoreCandidates,
+  loadMoreCandidates,
   candidatesLoading,
   candidatesError,
   ruleSetRecords,
@@ -648,7 +655,7 @@ export function LifecycleCandidatesPanel({
       count={
         candidatesLoading && candidates.length === 0
           ? undefined
-          : candidates.length
+          : candidatesTotal
       }
       actions={
         <RefreshButton
@@ -767,6 +774,26 @@ export function LifecycleCandidatesPanel({
           </TableBody>
         </Table>
       )}
+      {hasMoreCandidates ? (
+        <div className="flex items-center gap-2">
+          <p className="text-xs text-[var(--scry-muted3)]">
+            {t("move.groupShowing", {
+              shown: candidates.length,
+              total: candidatesTotal,
+            })}
+          </p>
+          <Button
+            id="settings-lifecycle-candidates-load-more"
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={candidatesLoading}
+            onClick={loadMoreCandidates}
+          >
+            {t("label.loadMore")}
+          </Button>
+        </div>
+      ) : null}
       {itemMenu.element}
     </PaneSection>
   );

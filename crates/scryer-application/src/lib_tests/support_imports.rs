@@ -607,6 +607,35 @@ impl MediaFileRepository for MockMediaFileRepo {
         Ok(Some(id))
     }
 
+    async fn attach_release_to_scanned_media_file(
+        &self,
+        file_id: &str,
+        release: &InsertMediaFileInput,
+    ) -> AppResult<bool> {
+        let mut written = false;
+        for file in self.store.lock().await.iter_mut().filter(|file| {
+            file.id == file_id
+                && file.title_id == release.title_id
+                && file.file_path == release.file_path
+                && file.size_bytes == release.size_bytes
+                && file.profile_slot == release.profile_slot
+                && file.acquisition_score.is_none()
+                && file.grabbed_release_title.is_none()
+                && file.release_listing_json.is_none()
+        }) {
+            file.acquisition_score = release.acquisition_score;
+            file.scoring_log.clone_from(&release.scoring_log);
+            file.scene_name.clone_from(&release.scene_name);
+            file.release_group.clone_from(&release.release_group);
+            file.grabbed_release_title
+                .clone_from(&release.grabbed_release_title);
+            file.release_listing_json
+                .clone_from(&release.release_listing_json);
+            written = true;
+        }
+        Ok(written)
+    }
+
     async fn claim_import_destination(
         &self,
         input: &InsertMediaFileInput,

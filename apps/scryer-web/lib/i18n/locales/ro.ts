@@ -326,6 +326,10 @@ const ro: LocaleDictionary = {
     "Serverul a refuzat autentificarea la partajarea de rețea.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "Serverul nu are nicio partajare de rețea cu acest nume.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "Descărcarea finalizată se află într-un folder pe care îl pot folosi și alte descărcări, iar clientul de descărcare nu poate indica fișierele care îi aparțin.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "Clientul de descărcare nu a indicat încă fișierele care aparțin acestei descărcări.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "Descărcarea finalizată nu a putut fi citită.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
@@ -7020,6 +7024,19 @@ const ro: LocaleDictionary = {
   "discovery.section.loadMore": "Încarcă mai multe",
   "discovery.panel.inLibrary": "În biblioteca ta",
   "discovery.panel.watchTrailer": "Vezi trailerul",
+  "discovery.panel.trailer": "Trailer",
+  "discovery.panel.playTrailer": "Redă trailerul pentru {{title}}",
+  "discovery.panel.openTrailer": "Deschide într-o filă nouă",
+  "discovery.panel.noTrailer":
+    "Nu este indicat niciun trailer pentru acest titlu.",
+  "discovery.panel.noWatchOffers":
+    "Nu este indicată nicio ofertă de streaming, închiriere sau cumpărare pentru țara ta.",
+  "discovery.panel.noCast": "Nu este indicată distribuția pentru acest titlu.",
+  "discovery.panel.mediaFailed":
+    "Distribuția, trailerul și locurile de vizionare nu au putut fi încărcate.",
+  "discovery.panel.relatedFailed":
+    "Titlurile asemănătoare nu au putut fi încărcate.",
+  "discovery.panel.noRelated": "Nu se cunosc încă titluri asemănătoare.",
   "discovery.panel.becauseOf": "Sugerat datorită: {{titles}}",
   "discovery.panel.partOfCollection": "Parte din {{collection}}",
   "discovery.panel.detailFailed":
@@ -10252,7 +10269,7 @@ const ro: LocaleDictionary = {
   "settings.releaseNumberingAlternate": "Ordine alternativă",
   "settings.releaseNumberingDvd": "Ordinea DVD",
   "settings.releaseNumberingHelper":
-    "Cum sunt citite numerele episoadelor din numele lansărilor.",
+    "Cum sunt citite numerele episoadelor din numele lansărilor. Cu ordinea alternativă sau ordinea DVD, serialul își afișează și episoadele în acea ordine.",
   "settings.libraryNumberingLabel": "Numerotarea bibliotecii",
   "settings.libraryNumberingOfficial": "Sezoane oficiale",
   "settings.libraryNumberingCommunity": "Sezoanele comunității",
@@ -13594,6 +13611,8 @@ const ro: LocaleDictionary = {
   "move.kindLibraryHeading": "Mută în altă bibliotecă",
   "move.noOtherRoots":
     "Această bibliotecă nu are alt folder rădăcină în care să se mute. Adăugați unul în bibliotecă sau mutați titlul în altă bibliotecă.",
+  "move.noOtherLibraries":
+    "Nu administrați nicio altă bibliotecă ce poate primi acest titlu.",
   "move.back": "Înapoi",
   "move.next": "Înainte",
   "move.destinationNoSelection": "Nu este selectat niciun titlu.",
@@ -13645,6 +13664,16 @@ const ro: LocaleDictionary = {
   "move.changeDestination": "Schimbă destinația",
   "move.manualMappingChanged":
     "Locațiile din catalog s-au schimbat. Verificați folderele actualizate înainte de a apăsa din nou „Înainte”.",
+  "move.facetConversion":
+    "Această mutare schimbă tipul media din {{from}} în {{to}}. Numele fișierelor rămân aceleași.",
+  "move.facetConversionSampled":
+    "A fost verificat doar un eșantion de titluri, deci pot fi afectate și alte setări.",
+  "move.facetSettingsChange": "Setări care vor funcționa diferit după mutare:",
+  "move.facetSettingsUnused": "Setări păstrate, dar care nu mai sunt folosite:",
+  "move.facetSettingsRemoved": "Valori care sunt eliminate:",
+  "move.facetSettingMalScore": "Scor MyAnimeList",
+  "move.facetSettingAnimeType": "Tipul anime-ului",
+  "move.facetSettingAnimeStatus": "Starea anime-ului",
   "move.manualStructure":
     "Folosiți folderele de destinație de mai jos, păstrând numele fișierelor și directoarele relative. „Înainte” actualizează catalogul și are încredere că ați mutat fișierele; Scryer nu le va verifica și nu le va modifica.",
   "move.manualSource": "Folderul actual",
@@ -16509,6 +16538,8 @@ const ro: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Alegerea profilului de calitate nu a putut fi salvată.",
   "qualityProfiles.title.useLibrary": "Folosește setarea bibliotecii",
+  "rename.blocked.episodeOutsideOrder":
+    "Acest fișier conține un episod pentru care ordinea episoadelor serialului nu are un număr, așa că își păstrează numele actual.",
   "rename.blocked.episodeTypeUnknown":
     "Acest fișier conține un episod de un tip pe care această versiune de Scryer nu îl cunoaște, așa că își păstrează numele actual.",
   "rename.blocked.qualityProfileNamesUnavailable":

@@ -942,6 +942,10 @@ const zh_TW: LocaleDictionary = {
     "伺服器拒絕了網路共用的登入。",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "伺服器上沒有該名稱的網路共用。",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "已完成的下載位於可能與其他下載共用的資料夾中，下載用戶端無法指明哪些檔案屬於它。",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "下載用戶端尚未回報哪些檔案屬於此下載。",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "無法讀取已完成的下載。",
   "error.reason.LIST_SOURCE_RATE_LIMITED": "清單提供者要求減少請求次數。",
@@ -3195,6 +3199,16 @@ const zh_TW: LocaleDictionary = {
   "discovery.section.loadMore": "載入更多",
   "discovery.panel.inLibrary": "已在你的媒體庫中",
   "discovery.panel.watchTrailer": "觀看預告片",
+  "discovery.panel.trailer": "預告片",
+  "discovery.panel.playTrailer": "播放 {{title}} 的預告片",
+  "discovery.panel.openTrailer": "在新分頁中開啟",
+  "discovery.panel.noTrailer": "此標題尚無預告片資訊。",
+  "discovery.panel.noWatchOffers":
+    "你所在的國家或地區尚無串流、租借或購買資訊。",
+  "discovery.panel.noCast": "此標題尚無演員資訊。",
+  "discovery.panel.mediaFailed": "無法載入演員、預告片和觀看平台。",
+  "discovery.panel.relatedFailed": "無法載入相似標題。",
+  "discovery.panel.noRelated": "尚無已知的相似標題。",
   "discovery.panel.becauseOf": "因 {{titles}} 而推薦",
   "discovery.panel.partOfCollection": "屬於 {{collection}}",
   "discovery.panel.detailFailed": "無法載入此標題的更多資訊。",
@@ -6326,7 +6340,8 @@ const zh_TW: LocaleDictionary = {
   "settings.releaseNumberingOfficial": "官方順序",
   "settings.releaseNumberingAlternate": "替換順序",
   "settings.releaseNumberingDvd": "DVD 順序",
-  "settings.releaseNumberingHelper": "如何讀取發行名稱中的集數。",
+  "settings.releaseNumberingHelper":
+    "如何讀取發行名稱中的集數。選擇替換順序或 DVD 順序時，影集也會依該順序列出各集。",
   "settings.libraryNumberingLabel": "媒體庫編號",
   "settings.libraryNumberingOfficial": "官方季別",
   "settings.libraryNumberingCommunity": "社群季別",
@@ -9591,6 +9606,7 @@ const zh_TW: LocaleDictionary = {
   "move.kindLibraryHeading": "移動到另一個庫",
   "move.noOtherRoots":
     "當前庫沒有其他可作為目標的根目錄。請為該庫新增根目錄，或把該標題移動到另一個庫。",
+  "move.noOtherLibraries": "你沒有管理其他可接收此標題的庫。",
   "move.back": "返回",
   "move.next": "下一步",
   "move.destinationNoSelection": "未選擇任何標題。",
@@ -9638,6 +9654,15 @@ const zh_TW: LocaleDictionary = {
   "move.changeDestination": "變更目的地",
   "move.manualMappingChanged":
     "目錄位置已變更。在再次按「下一步」之前，請先檢查更新後的資料夾。",
+  "move.facetConversion":
+    "此次移動會將媒體類型從{{from}}變更為{{to}}。檔案名稱維持不變。",
+  "move.facetConversionSampled": "僅檢查了部分標題，其他設定也可能受影響。",
+  "move.facetSettingsChange": "移動後作用會改變的設定：",
+  "move.facetSettingsUnused": "保留但不再使用的設定：",
+  "move.facetSettingsRemoved": "將被移除的值：",
+  "move.facetSettingMalScore": "MyAnimeList 評分",
+  "move.facetSettingAnimeType": "動漫類型",
+  "move.facetSettingAnimeStatus": "動漫狀態",
   "move.manualStructure":
     "請使用下方的目的地資料夾，保留檔案名稱與相對目錄結構。「下一步」將更新目錄並確認您已移動檔案；Scryer 不會檢查或變更這些檔案。",
   "move.manualSource": "目前資料夾",
@@ -14583,6 +14608,8 @@ const zh_TW: LocaleDictionary = {
   "qualityProfiles.title.ownChoice": "已為此作品設定",
   "qualityProfiles.title.saveFailed": "無法儲存品質設定檔選擇。",
   "qualityProfiles.title.useLibrary": "使用媒體庫設定",
+  "rename.blocked.episodeOutsideOrder":
+    "此檔案包含在該影集的集數順序中沒有編號的一集，因此保留目前名稱。",
   "rename.blocked.episodeTypeUnknown":
     "此檔案包含此版本的 Scryer 無法識別其類型的集數，因此保留目前名稱。",
   "rename.blocked.qualityProfileNamesUnavailable":

@@ -116,6 +116,10 @@ async fn import_series_download(
     let mut imported_size_bytes: Option<i64> = None;
     let mut imported_episode_ids: Vec<String> = Vec::new();
     let mut attributed_episode_ids: Vec<String> = Vec::new();
+    // Library files that already held a member's bytes and had its release
+    // recorded on them by this import.
+    let mut recorded_paths: Vec<String> = Vec::new();
+    let mut recorded_episode_ids: Vec<String> = Vec::new();
     let mut imported_link_type: Option<scryer_domain::ImportStrategy> = None;
     let expected_episode_ids =
         expected_episode_ids_for_completed_download(app, title, release_evidence).await;
@@ -250,11 +254,15 @@ async fn import_series_download(
                     truncation_hold = Some(declared_extent);
                 }
                 refused_count += usize::from(refused);
-                if let Some((dest_path, _)) = already_present_destination {
+                if let Some(present) = already_present_destination {
                     subtitle_deliveries.push((
                         source_video.path().to_path_buf(),
-                        stored_path_to_path_buf(&dest_path),
+                        stored_path_to_path_buf(&present.path),
                     ));
+                    if present.newly_recorded {
+                        recorded_paths.push(present.path);
+                        append_unique_episode_ids(&mut recorded_episode_ids, &episode_ids);
+                    }
                 }
                 skipped_count += 1;
                 append_unique_episode_ids(&mut attributed_episode_ids, &episode_ids);
@@ -437,6 +445,27 @@ async fn import_series_download(
         ))
         .await?;
     }
+    // Nothing was placed for these, so they are reported on their own, whatever
+    // the other members did.
+    if !recorded_paths.is_empty() {
+        app.append_domain_event(new_title_domain_event(
+            actor,
+            title,
+            DomainEventPayload::MediaFileReleaseRecorded(MediaFileReleaseRecordedEventData {
+                title: title_context_snapshot(title),
+                file_paths: recorded_paths,
+                import_id: Some(import_id.to_string()),
+                source_system: Some(completed.client_type.clone()),
+                source_ref: Some(completed.download_client_item_id.clone()),
+                source_title: release_evidence.release_title(None),
+                source_path: Some(completed.dest_dir.clone()),
+                quality: None,
+                episode_ids: recorded_episode_ids,
+                profile_slot: release_evidence.profile_slot().clone(),
+            }),
+        ))
+        .await?;
+    }
 
     Ok(result)
 }
@@ -474,7 +503,7 @@ enum EpisodeImportOutcome {
         reason_code: Option<String>,
         skip_reason: Option<ImportSkipReason>,
         episode_ids: Vec<String>,
-        already_present_destination: Option<(String, String)>,
+        already_present_destination: Option<PresentEpisodeFile>,
         /// The file lost a fair comparison with the library (a `Skip`
         /// disposition), rather than being skipped for a reason an operator
         /// has to resolve.
@@ -2736,7 +2765,7 @@ async fn import_single_episode_file(
                 reason_code.as_deref(),
                 already_present_destination
                     .as_ref()
-                    .map(|(_, id)| id.as_str()),
+                    .map(|present| present.media_file_id.as_str()),
                 &target_episodes,
             )
             .await?;

@@ -886,7 +886,7 @@ async fn execute_wanted_upsert_tx(
 /// The statuses of an active pending release, as an SQL list. It is the
 /// predicate of the active-identity unique index, so an `ON CONFLICT` target
 /// that names it matches that index.
-const PENDING_RELEASE_ACTIVE_STATUSES_SQL: &str =
+pub(crate) const PENDING_RELEASE_ACTIVE_STATUSES_SQL: &str =
     "('waiting', 'standby', 'processing', 'needs_review')";
 
 /// The grabbed scopes of `count` titles, newest first.

@@ -21,7 +21,8 @@ pub struct HydrationResult {
     /// facet and for anime SMG has no bridge for.
     pub anime_numbering_bridge: Option<scryer_domain::AnimeNumberingBridge>,
     /// TVDB's published episode orders, when this hydration asked for them.
-    /// Empty for movies and for bulk hydration, which cannot request them.
+    /// Empty for movies, and for a bulk hydration of a title whose episodes
+    /// follow the official order.
     pub episode_orders: Vec<scryer_domain::EpisodeOrderSet>,
     pub movie_metadata: std::collections::HashMap<i64, MovieMetadata>,
     pub more_like_this: Vec<DiscoveryTitle>,

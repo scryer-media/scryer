@@ -13,7 +13,7 @@ use scryer_application::{
     DownloadClient, DownloadClientAddRequest, DownloadGrabResult, DownloadQueuePollerOptions,
     QueuedReleaseSelection, SubmissionConflictPolicy, start_download_queue_poller_with_options,
     tracked_downloads::{
-        TrackedDownloadSnapshotIngestHandle, TrackedDownloadSnapshotScope,
+        TrackedDownloadHandle, TrackedDownloadSnapshotIngestHandle, TrackedDownloadSnapshotScope,
         TrackedDownloadSnapshotUpdate,
     },
 };
@@ -114,8 +114,12 @@ impl RaceHarness {
         });
         let base = app_with_real_imports(&ctx).await;
         let fake: Arc<dyn DownloadClient> = client.clone();
-        let app = base.with_test_overrides(|builder| builder.with_download_client(fake));
-        let (_command_tx, command_rx) = mpsc::channel(8);
+        let (command_tx, command_rx) = mpsc::channel(8);
+        let app = base.with_test_overrides(|builder| {
+            builder
+                .with_download_client(fake)
+                .with_tracked_download_handle(TrackedDownloadHandle::new(command_tx))
+        });
         let (snapshot_tx, snapshot_rx) = mpsc::channel(8);
         let poller_token = tokio_util::sync::CancellationToken::new();
         let poller = tokio::spawn(start_download_queue_poller_with_options(
@@ -178,27 +182,23 @@ impl RaceHarness {
         })
     }
 
-    /// Publish the finished job the client reports for `request`, carrying
-    /// the parameters a Scryer submission stamps on it.
-    async fn publish_completed(
+    /// The job the client reports for `request`.
+    fn queue_item(
         &self,
         request: &DownloadClientAddRequest,
-        dest_dir: &Path,
-        completed_at: chrono::DateTime<chrono::Utc>,
-    ) {
-        let download_id = request.download_id.expect("a grab carries its id");
-        let wire = download_id.to_wire();
-        let parameters = vec![
-            ("*scryer_title_id".to_string(), self.title.id.clone()),
-            ("*scryer_facet".to_string(), "movie".to_string()),
-            (
-                "*scryer_import_purpose".to_string(),
-                request.purpose.as_str().to_string(),
-            ),
-            ("*scryer_download_id".to_string(), wire.clone()),
-        ];
+        state: DownloadQueueState,
+    ) -> DownloadQueueItem {
+        let wire = request
+            .download_id
+            .expect("a grab carries its id")
+            .to_wire();
+        let progress_percent = if state == DownloadQueueState::Completed {
+            100
+        } else {
+            40
+        };
         let name = "Race.Fixture.Movie.2024.Extras.1080p.WEB-DL".to_string();
-        let item = DownloadQueueItem {
+        DownloadQueueItem {
             post_processing_stage: None,
             supports_pause: true,
             supports_resume: true,
@@ -213,8 +213,8 @@ impl RaceHarness {
             client_id: RACE_CLIENT_ID.to_string(),
             client_name: "Race Fixture".to_string(),
             client_type: RACE_CLIENT_TYPE.to_string(),
-            state: DownloadQueueState::Completed,
-            progress_percent: 100,
+            state,
+            progress_percent,
             import_transfer_phase: None,
             import_transfer_bytes: None,
             import_transfer_total_bytes: None,
@@ -228,7 +228,7 @@ impl RaceHarness {
             attention_required: false,
             attention_reason: None,
             download_client_item_id: RACE_JOB_ID.to_string(),
-            download_id: Some(wire.clone()),
+            download_id: Some(wire),
             import_status: None,
             import_type: None,
             import_error_code: None,
@@ -246,10 +246,53 @@ impl RaceHarness {
             seeding: None,
             attention_declared_extent: None,
             attention_source_fault: None,
-        };
+        }
+    }
+
+    /// Publish the job the client is still downloading for `request`. As from a
+    /// torrent client, it names its download and nothing of the title.
+    async fn publish_downloading(&self, request: &DownloadClientAddRequest) {
+        let mut item = self.queue_item(request, DownloadQueueState::Downloading);
+        item.title_id = None;
+        item.facet = None;
+        self.ingest
+            .publish(TrackedDownloadSnapshotUpdate {
+                scope: TrackedDownloadSnapshotScope::Delta,
+                items: vec![item],
+                completed_downloads: Vec::new(),
+                actor_id: None,
+            })
+            .await
+            .expect("publish the running job");
+    }
+
+    /// Publish the finished job the client reports for `request`, carrying
+    /// the parameters a Scryer submission stamps on it.
+    async fn publish_completed(
+        &self,
+        request: &DownloadClientAddRequest,
+        dest_dir: &Path,
+        completed_at: chrono::DateTime<chrono::Utc>,
+    ) {
+        let wire = request
+            .download_id
+            .expect("a grab carries its id")
+            .to_wire();
+        let item = self.queue_item(request, DownloadQueueState::Completed);
+        let parameters = vec![
+            ("*scryer_title_id".to_string(), self.title.id.clone()),
+            ("*scryer_facet".to_string(), "movie".to_string()),
+            (
+                "*scryer_import_purpose".to_string(),
+                request.purpose.as_str().to_string(),
+            ),
+            ("*scryer_download_id".to_string(), wire.clone()),
+        ];
+        let name = item.title_name.clone();
         let completed = CompletedDownload {
             output_share: None,
             dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+            content: scryer_domain::DownloadContent::Own,
             client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: RACE_CLIENT_TYPE.to_string(),
@@ -565,5 +608,154 @@ async fn an_ambiguous_submit_keeps_its_intent_unbound_and_names_the_client() {
     assert!(binding.native_item_id.is_none());
     assert!(binding.ended_at.is_none());
     assert_eq!(binding.client_config_id.as_deref(), Some(RACE_CLIENT_ID));
+    harness.stop().await;
+}
+
+/// The queue check can see the client's job before the grab is recorded, from
+/// a client whose jobs carry no Scryer token. The grab takes its job over, and
+/// the title keeps accepting grabs.
+#[tokio::test]
+async fn a_grab_whose_job_was_seen_first_owns_it_and_leaves_the_title_free() {
+    let mut harness = RaceHarness::new(RaceAnswer::Accept).await;
+    let grab = harness.spawn_additional_file_grab();
+    let request = within_bound("the grab to reach the client", harness.reached.recv())
+        .await
+        .expect("the grab reaches the client");
+    let requested: DownloadId = request.download_id.expect("a grab carries its id");
+
+    let registry = DownloadRegistryStore::new(harness.ctx.db.datastore());
+    let scryer_application::ObservationResolution::Resolved {
+        download_id: observed,
+        newly_foreign: true,
+        ..
+    } = registry
+        .resolve_observation(&scryer_application::ObservedClientJob {
+            locator: scryer_application::ClientJobLocator::new(
+                Some(RACE_CLIENT_ID),
+                RACE_CLIENT_TYPE,
+                RACE_JOB_ID,
+            ),
+            wire_token: None,
+            observed_name: None,
+            observed_at: chrono::Utc::now(),
+        })
+        .await
+        .expect("the queue check records the job")
+    else {
+        panic!("a job without a token is recorded as a foreign download");
+    };
+    assert_ne!(observed, requested);
+
+    harness.answer(RaceAnswer::Accept);
+    let outcome = within_bound("the grab to return", grab)
+        .await
+        .expect("the grab task completes");
+    assert_matches!(
+        outcome,
+        Ok(scryer_application::QueueDownloadOutcome::Queued(ref queued)) if !queued.reused_existing,
+        "the grab owns its job: {outcome:?}"
+    );
+    let recorded = harness
+        .submissions()
+        .find_by_canonical_download_id(&observed)
+        .await
+        .expect("read the submission")
+        .expect("the grab is recorded");
+    assert_eq!(recorded.title_id, harness.title.id);
+    assert!(harness.unbound_intents().await.is_empty());
+
+    let again = within_bound(
+        "the second grab to return",
+        harness.spawn_additional_file_grab(),
+    )
+    .await
+    .expect("the second grab task completes");
+    // The fixture client cannot list its queue, so the grab may stop there,
+    // but not at a title still held by the first one.
+    assert!(
+        !matches!(&again, Err(error) if error.is_download_submit_ambiguous()),
+        "the title is not held: {again:?}"
+    );
+    harness.stop().await;
+}
+
+/// Deleting a title takes its grab record and leaves the running job alone in
+/// the client, so the job has to stay one Scryer can see: listed as an
+/// unmatched download, never behind an ended binding.
+#[tokio::test]
+async fn a_running_download_of_a_deleted_title_stays_listed_as_unmatched() {
+    let mut harness = RaceHarness::new(RaceAnswer::Accept).await;
+    let grab = harness.spawn_additional_file_grab();
+    let request = within_bound("the grab to reach the client", harness.reached.recv())
+        .await
+        .expect("the grab reaches the client");
+    let download_id: DownloadId = request.download_id.expect("a grab carries its id");
+    harness.answer(RaceAnswer::Accept);
+    within_bound("the grab to return", grab)
+        .await
+        .expect("the grab task completes")
+        .expect("the grab is queued");
+
+    let user = harness
+        .app
+        .find_or_create_default_user()
+        .await
+        .expect("default user");
+    let listed = async || {
+        harness
+            .app
+            .find_download_queue_item(
+                &user,
+                Some(RACE_CLIENT_ID),
+                Some(RACE_CLIENT_TYPE),
+                RACE_JOB_ID,
+            )
+            .await
+            .expect("read the queue")
+    };
+    harness.publish_downloading(&request).await;
+    common::wait_until("the running job to be tracked for its title", || async {
+        listed()
+            .await
+            .is_some_and(|item| item.title_id.as_deref() == Some(harness.title.id.as_str()))
+    })
+    .await;
+
+    harness
+        .app
+        .delete_title(&user, &harness.title.id, false, None)
+        .await
+        .expect("delete the title");
+
+    assert!(
+        harness
+            .submissions()
+            .find_by_canonical_download_id(&download_id)
+            .await
+            .expect("read the canonical submission")
+            .is_none(),
+        "the grab record goes with its title"
+    );
+    let binding = DownloadRegistryStore::new(harness.ctx.db.datastore())
+        .load_binding(&download_id)
+        .await
+        .expect("read the binding")
+        .expect("the job keeps its binding");
+    assert_eq!(binding.native_item_id.as_deref(), Some(RACE_JOB_ID));
+    assert!(
+        binding.ended_at.is_none(),
+        "the job is still running in the client"
+    );
+
+    // The client keeps reporting the job. A report can reach the tracker ahead
+    // of the delete's notice, so the reports go on, as a client's do.
+    common::wait_until("the running job to be listed without a title", || async {
+        harness.publish_downloading(&request).await;
+        listed()
+            .await
+            .is_some_and(|item| item.title_id.is_none() && item.tracked_state.is_some())
+    })
+    .await;
+
     harness.stop().await;
 }

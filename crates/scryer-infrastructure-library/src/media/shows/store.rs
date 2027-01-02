@@ -3,14 +3,14 @@ use chrono::Utc;
 use scryer_application::{
     AppError, AppResult, CalendarEntryKind, CalendarFilter, CatalogOwnedProbe,
     CatalogOwnedSeriesMovieRecord, CollectionPosterUrl, CollectionPosterUrlUpdate,
-    CollectionUpdate, EpisodeImageUrlUpdate, EpisodeUpdate, EpisodeWrite, FilmFileLink,
-    FilmFileLinkState, PrimaryCollectionSummary, ScopedExternalId,
-    SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch, ShowRepository, TitleCatalogFilter,
-    TitleExternalIdLookup,
+    CollectionUpdate, EpisodeImageUrlUpdate, EpisodeOrderSwitch, EpisodeRenumber, EpisodeUpdate,
+    EpisodeWrite, FilmFileLink, FilmFileLinkState, PrimaryCollectionSummary,
+    RecordedReleaseDecisionCode, ScopedExternalId, SeriesMovieExternalIdLookupMatch,
+    SeriesMovieTmdbMatch, ShowRepository, TitleCatalogFilter, TitleExternalIdLookup,
 };
 use scryer_domain::{
     AbsoluteScale, AnimeCommunitySeason, AnimeNumberingBridge, CalendarEpisode, Collection,
-    CollectionType, Episode, EpisodeType, Id, MovieEntity, SeriesMovieLink,
+    CollectionType, Episode, EpisodeType, Id, MovieEntity, NumberingBridgeSource, SeriesMovieLink,
 };
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
@@ -20,6 +20,7 @@ use crate::media::canonical_tags::{
     load_movie_entity_metadata_ratings, replace_movie_entity_metadata_ratings_tx,
 };
 use crate::media::id_list_statements::{id_list_statements, max_binds_for_target};
+use crate::media::libraries::state_store::PENDING_RELEASE_ACTIVE_STATUSES_SQL;
 use crate::media::title_credits::{load_movie_entity_credits, replace_movie_entity_credits_tx};
 // Series-movie labels follow the same rules as a title's, so the patch, the
 // per-owner cap and the membership write are the title store's functions
@@ -632,6 +633,62 @@ impl ShowRepository for ShowStore {
         .await;
         // After the transaction, committed or not: a failed commit whose
         // outcome is unknown must not leave the old value cached.
+        self.bridge_cache.invalidate(&cache_key);
+        result
+    }
+
+    async fn get_followed_episode_order(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Option<NumberingBridgeSource>> {
+        get_followed_episode_order_query(self.read_target(), title_id).await
+    }
+
+    async fn set_followed_episode_order(
+        &self,
+        title_id: &str,
+        order: NumberingBridgeSource,
+    ) -> AppResult<()> {
+        let cache_key = title_id.to_string();
+        let title_id = title_id.to_string();
+        let result = SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "set_followed_episode_order",
+            move |tx| {
+                let title_id = title_id.clone();
+                Box::pin(async move {
+                    replace_followed_episode_order_tx(tx, &title_id, Some(order)).await
+                })
+            },
+        )
+        .await;
+        self.bridge_cache.invalidate(&cache_key);
+        result
+    }
+
+    async fn apply_episode_order_switch(
+        &self,
+        title_id: &str,
+        switch: &EpisodeOrderSwitch,
+    ) -> AppResult<()> {
+        let cache_key = title_id.to_string();
+        let title_id = title_id.to_string();
+        let switch = Arc::new(switch.clone());
+        let result = SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "apply_episode_order_switch",
+            move |tx| {
+                let title_id = title_id.clone();
+                let switch = Arc::clone(&switch);
+                Box::pin(async move {
+                    renumber_episodes_tx(tx, &title_id, &switch.renumbered).await?;
+                    retire_episodes_tx(tx, &title_id, &switch.retired_episode_ids).await?;
+                    displace_episodes_tx(tx, &title_id, &switch.displaced_episode_ids).await?;
+                    replace_followed_episode_order_tx(tx, &title_id, switch.follows).await
+                })
+            },
+        )
+        .await;
         self.bridge_cache.invalidate(&cache_key);
         result
     }
@@ -2624,6 +2681,183 @@ async fn replace_anime_numbering_bridge_tx(
             SqlArg::Text(seasons_json),
             SqlArg::Timestamp(Utc::now()),
         ],
+    )
+    .await?;
+    Ok(())
+}
+
+/// What the bridge row's `seasons_json` holds for a title whose rows follow
+/// the order its `source` names: nothing to translate.
+const NO_BRIDGE_SEASONS: &str = "[]";
+
+async fn get_followed_episode_order_query(
+    target: SqlTarget<'_>,
+    title_id: &str,
+) -> AppResult<Option<NumberingBridgeSource>> {
+    let row = SqlRuntime::fetch_optional(
+        SqlExec::Target(target),
+        "SELECT source FROM title_anime_numbering_bridges \
+         WHERE title_id = {} AND seasons_json = {}",
+        &[
+            SqlArg::Text(title_id.to_string()),
+            SqlArg::Text(NO_BRIDGE_SEASONS.to_string()),
+        ],
+    )
+    .await?;
+    Ok(row
+        .map(|row| row.opt_text("source"))
+        .transpose()?
+        .flatten()
+        .as_deref()
+        .map(NumberingBridgeSource::from_str_or_default)
+        .filter(|source| source.is_tvdb_alternate_order()))
+}
+
+async fn replace_followed_episode_order_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    order: Option<NumberingBridgeSource>,
+) -> AppResult<()> {
+    replace_anime_numbering_bridge_tx(tx, title_id, None).await?;
+    if let Some(order) = order {
+        let now = Utc::now();
+        tx.execute(
+            "INSERT INTO title_anime_numbering_bridges \
+             (title_id, generated_on, corroborating_order, source, seasons_json, updated_at) \
+             VALUES ({}, {}, {}, {}, {}, {})",
+            &[
+                SqlArg::Text(title_id.to_string()),
+                SqlArg::Text(now.format("%Y-%m-%d").to_string()),
+                SqlArg::OptText(None),
+                SqlArg::Text(order.as_str().to_string()),
+                SqlArg::Text(NO_BRIDGE_SEASONS.to_string()),
+                SqlArg::Timestamp(now),
+            ],
+        )
+        .await?;
+    }
+    crate::media::titles::store::refresh_title_search_projection_tx(tx, title_id).await
+}
+
+/// One statement per chunk: every column is a `CASE id` over the chunk's rows.
+async fn renumber_episodes_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    renumbered: &[EpisodeRenumber],
+) -> AppResult<()> {
+    for chunk in renumbered.chunks(EPISODE_LAYOUT_CHUNK) {
+        let mut args = Vec::with_capacity(chunk.len() * 9 + 1);
+        let mut case_for = |column: fn(&EpisodeRenumber) -> SqlArg| {
+            let mut sql = String::from("CASE id");
+            for row in chunk {
+                sql.push_str(" WHEN {} THEN {}");
+                args.push(SqlArg::Text(row.episode_id.clone()));
+                args.push(column(row));
+            }
+            sql.push_str(" END");
+            sql
+        };
+        let season = case_for(|row| SqlArg::Text(row.season_number.clone()));
+        let episode = case_for(|row| SqlArg::Text(row.episode_number.clone()));
+        let collection = case_for(|row| SqlArg::OptText(row.collection_id.clone()));
+        let episode_type =
+            case_for(|row| SqlArg::OptText(row.episode_type.map(|kind| kind.as_str().to_string())));
+        let placeholders = vec!["{}"; chunk.len()].join(", ");
+        args.push(SqlArg::Text(title_id.to_string()));
+        args.extend(chunk.iter().map(|row| SqlArg::Text(row.episode_id.clone())));
+        let sql = format!(
+            "UPDATE episodes SET season_number = {season}, episode_number = {episode}, \
+             collection_id = {collection}, episode_type = COALESCE({episode_type}, episode_type) \
+             WHERE title_id = {{}} AND id IN ({placeholders})"
+        );
+        tx.execute(&sql, &args).await?;
+    }
+    Ok(())
+}
+
+/// Removes the rows no file is linked to, and takes the numbers off the rest,
+/// which keep their files. No file is touched.
+async fn retire_episodes_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    episode_ids: &[String],
+) -> AppResult<()> {
+    for chunk in episode_ids.chunks(EPISODE_LAYOUT_CHUNK) {
+        let (placeholders, args) = title_episode_args(title_id, chunk);
+        expire_held_releases_tx(tx, &placeholders, &args).await?;
+        tx.execute(
+            &format!(
+                "DELETE FROM episodes WHERE title_id = {{}} AND id IN ({placeholders}) \
+                 AND NOT EXISTS (SELECT 1 FROM file_episode_map m WHERE m.episode_id = episodes.id)"
+            ),
+            &args,
+        )
+        .await?;
+        clear_episode_numbers_tx(tx, &placeholders, &args).await?;
+    }
+    Ok(())
+}
+
+/// Takes the numbers off the rows and keeps every one of them.
+async fn displace_episodes_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    episode_ids: &[String],
+) -> AppResult<()> {
+    for chunk in episode_ids.chunks(EPISODE_LAYOUT_CHUNK) {
+        let (placeholders, args) = title_episode_args(title_id, chunk);
+        expire_held_releases_tx(tx, &placeholders, &args).await?;
+        clear_episode_numbers_tx(tx, &placeholders, &args).await?;
+    }
+    Ok(())
+}
+
+fn title_episode_args(title_id: &str, episode_ids: &[String]) -> (String, Vec<SqlArg>) {
+    let mut args = Vec::with_capacity(episode_ids.len() + 1);
+    args.push(SqlArg::Text(title_id.to_string()));
+    args.extend(episode_ids.iter().cloned().map(SqlArg::Text));
+    (vec!["{}"; episode_ids.len()].join(", "), args)
+}
+
+async fn clear_episode_numbers_tx(
+    tx: &mut SqlTx<'_>,
+    placeholders: &str,
+    args: &[SqlArg],
+) -> AppResult<()> {
+    tx.execute(
+        &format!(
+            "UPDATE episodes SET season_number = NULL, episode_number = NULL, \
+             absolute_number = NULL, contiguous_absolute_number = NULL \
+             WHERE title_id = {{}} AND id IN ({placeholders})"
+        ),
+        args,
+    )
+    .await?;
+    Ok(())
+}
+
+/// Expires the releases held for episodes that stop being searched for. The
+/// link from a held release to its wanted item is not a foreign key, so
+/// removing the episode would leave them waiting for nothing.
+async fn expire_held_releases_tx(
+    tx: &mut SqlTx<'_>,
+    placeholders: &str,
+    episode_args: &[SqlArg],
+) -> AppResult<()> {
+    let mut args = Vec::with_capacity(episode_args.len() + 1);
+    args.push(SqlArg::Text(
+        RecordedReleaseDecisionCode::WantedItemMissing
+            .as_str()
+            .to_string(),
+    ));
+    args.extend(episode_args.iter().cloned());
+    tx.execute(
+        &format!(
+            "UPDATE pending_releases SET status = 'expired', last_decision_code = {{}} \
+             WHERE status IN {PENDING_RELEASE_ACTIVE_STATUSES_SQL} AND wanted_item_id IN \
+             (SELECT id FROM wanted_items WHERE title_id = {{}} AND episode_id IN ({placeholders}))"
+        ),
+        &args,
     )
     .await?;
     Ok(())

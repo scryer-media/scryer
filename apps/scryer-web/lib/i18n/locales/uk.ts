@@ -325,6 +325,10 @@ const uk: LocaleDictionary = {
     "Сервер відхилив вхід до мережевої папки.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "На сервері немає мережевої папки з такою назвою.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "Завершене завантаження розташоване в папці, яку можуть використовувати й інші завантаження, а клієнт завантаження не може вказати, які файли належать йому.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "Клієнт завантаження ще не повідомив, які файли належать цьому завантаженню.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "Не вдалося прочитати завершене завантаження.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
@@ -6897,6 +6901,17 @@ const uk: LocaleDictionary = {
   "discovery.section.loadMore": "Завантажити ще",
   "discovery.panel.inLibrary": "У вашій бібліотеці",
   "discovery.panel.watchTrailer": "Дивитися трейлер",
+  "discovery.panel.trailer": "Трейлер",
+  "discovery.panel.playTrailer": "Відтворити трейлер «{{title}}»",
+  "discovery.panel.openTrailer": "Відкрити в новій вкладці",
+  "discovery.panel.noTrailer": "Для цього тайтлу трейлер не вказано.",
+  "discovery.panel.noWatchOffers":
+    "Для вашої країни не вказано пропозицій за підпискою, оренди чи купівлі.",
+  "discovery.panel.noCast": "Для цього тайтлу акторів не вказано.",
+  "discovery.panel.mediaFailed":
+    "Не вдалося завантажити акторів, трейлер і варіанти перегляду.",
+  "discovery.panel.relatedFailed": "Не вдалося завантажити схожі тайтли.",
+  "discovery.panel.noRelated": "Схожі тайтли поки невідомі.",
   "discovery.panel.becauseOf": "Рекомендовано через: {{titles}}",
   "discovery.panel.partOfCollection": "Входить до колекції «{{collection}}»",
   "discovery.panel.detailFailed":
@@ -10068,7 +10083,7 @@ const uk: LocaleDictionary = {
   "settings.releaseNumberingAlternate": "Альтернативний порядок",
   "settings.releaseNumberingDvd": "Порядок DVD",
   "settings.releaseNumberingHelper":
-    "Як читаються номери епізодів у назвах релізів.",
+    "Як читаються номери епізодів у назвах релізів. За альтернативного порядку або порядку DVD серіал показує в цьому порядку й свої епізоди.",
   "settings.libraryNumberingLabel": "Нумерація бібліотеки",
   "settings.libraryNumberingOfficial": "Офіційні сезони",
   "settings.libraryNumberingCommunity": "Сезони спільноти",
@@ -13360,6 +13375,8 @@ const uk: LocaleDictionary = {
   "move.kindLibraryHeading": "Перемістити до іншої бібліотеки",
   "move.noOtherRoots":
     "Ця бібліотека не має іншої кореневої папки для переміщення. Додайте її до бібліотеки або перемістіть тайтл до іншої бібліотеки.",
+  "move.noOtherLibraries":
+    "Ви не керуєте іншою бібліотекою, яка може прийняти цей тайтл.",
   "move.back": "Назад",
   "move.next": "Далі",
   "move.destinationNoSelection": "Тайтлів не вибрано.",
@@ -13411,6 +13428,17 @@ const uk: LocaleDictionary = {
   "move.changeDestination": "Змінити місце призначення",
   "move.manualMappingChanged":
     "Розташування в каталозі змінилися. Перегляньте оновлені папки, перш ніж знову натиснути «Далі».",
+  "move.facetConversion":
+    "Це переміщення змінює тип медіа: {{from}} → {{to}}. Назви файлів не змінюються.",
+  "move.facetConversionSampled":
+    "Перевірено лише частину тайтлів, тому можуть змінитися й інші налаштування.",
+  "move.facetSettingsChange": "Налаштування, які надалі працюватимуть інакше:",
+  "move.facetSettingsUnused":
+    "Налаштування, які зберігаються, але більше не використовуються:",
+  "move.facetSettingsRemoved": "Значення, які буде вилучено:",
+  "move.facetSettingMalScore": "Оцінка MyAnimeList",
+  "move.facetSettingAnimeType": "Тип аніме",
+  "move.facetSettingAnimeStatus": "Статус аніме",
   "move.manualStructure":
     "Використовуйте цільові папки нижче, зберігаючи назви файлів і відносні каталоги. «Далі» оновлює каталог і довіряє, що ви перемістили файли; Scryer не перевірятиме й не змінюватиме їх.",
   "move.manualSource": "Поточна папка",
@@ -16224,6 +16252,8 @@ const uk: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Не вдалося зберегти вибір профілю якості.",
   "qualityProfiles.title.useLibrary": "Використовувати налаштування бібліотеки",
+  "rename.blocked.episodeOutsideOrder":
+    "Цей файл містить епізод, для якого в порядку епізодів серіалу немає номера, тож він зберігає поточну назву.",
   "rename.blocked.episodeTypeUnknown":
     "Цей файл містить епізод типу, невідомого цій версії Scryer, тож він зберігає поточну назву.",
   "rename.blocked.qualityProfileNamesUnavailable":

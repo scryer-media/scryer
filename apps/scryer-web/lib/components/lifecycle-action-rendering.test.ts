@@ -156,6 +156,9 @@ function panelProps(
 ): LifecycleCandidatesPanelProps {
   return {
     candidates,
+    candidatesTotal: candidates.length,
+    hasMoreCandidates: false,
+    loadMoreCandidates: () => {},
     candidatesLoading: false,
     candidatesError: null,
     ruleSetRecords: [],

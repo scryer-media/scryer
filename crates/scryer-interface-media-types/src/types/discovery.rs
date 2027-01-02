@@ -1,6 +1,7 @@
 use super::{
     Long, MediaFacetValue, TitleCatalogMatchValue, TitleCatalogNumberOperatorValue,
-    TitleCatalogRatingConditionInput, TitleCatalogTextOperatorValue,
+    TitleCatalogRatingConditionInput, TitleCatalogTextOperatorValue, TitleCreditPayload,
+    TitleTrailerPayload, TitleWatchProviderPayload,
 };
 use chrono::{DateTime, Utc};
 use graphql_turbo::{Enum, ID, InputObject, SimpleObject};
@@ -281,6 +282,29 @@ pub struct DiscoveryItemDetailInput {
     pub include_unresolved: Option<bool>,
     /// When discovery stores no item for the key, read the title from the metadata gateway, taking a key that names no kind as a title of this facet; omitted reads stored items only. Has no effect on rank components or when unresolved records are excluded.
     pub look_up_facet: Option<MediaFacetValue>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// What a title shows beyond its discovery item. Every field the metadata gateway gives is null or empty for a title it does not know.
+pub struct DiscoveryTitleMediaPayload {
+    /// The title's name in TVDB addresses, or null when unavailable.
+    pub slug: Option<String>,
+    /// Release or airing status as the metadata provider spells it, or null when unavailable.
+    pub status: Option<String>,
+    /// Runtime in minutes, or null when unavailable.
+    pub runtime_minutes: Option<i32>,
+    /// A movie's studio or a series' network, or null when unavailable.
+    pub studio: Option<String>,
+    /// Numbered seasons of a series, specials left out; null for a movie.
+    pub season_count: Option<i32>,
+    /// US certification from the item's content ratings, or null when it has none.
+    pub certification_label: Option<String>,
+    /// Cast and crew in the metadata gateway's order.
+    pub credits: Vec<TitleCreditPayload>,
+    /// Trailers and teasers in the metadata gateway's order.
+    pub trailers: Vec<TitleTrailerPayload>,
+    /// Services offering the title in the instance's discovery country.
+    pub watch_providers: Vec<TitleWatchProviderPayload>,
 }
 
 #[derive(SimpleObject, Clone)]

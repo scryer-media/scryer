@@ -25,6 +25,7 @@ import {
   classMovesFiles,
   crossLibraryDestinations,
   eligibleSameLibraryRoots,
+  facetConversionSummary,
   initialMoveStep,
   moveWizardRequestMode,
   moveWizardCanAdvance,
@@ -1733,17 +1734,50 @@ test("a same-library move never offers a root the selection already sits on", ()
 });
 
 test("a cross-library move never offers the source library", () => {
-  const libraries = [{ id: "lib-1" }, { id: "lib-2" }];
+  const libraries = [
+    { id: "lib-1", facet: "SERIES" },
+    { id: "lib-2", facet: "SERIES" },
+  ] as const;
+  const everyFacet = () => true;
 
   assert.deepEqual(
-    crossLibraryDestinations(libraries, "lib-1").map((library) => library.id),
+    crossLibraryDestinations(libraries, "lib-1", everyFacet).map(
+      (library) => library.id,
+    ),
     ["lib-2"],
   );
   // No single source library (a mixed selection) rules nothing out here; the
   // destination control's own disabled reason is what refuses that case.
   assert.deepEqual(
-    crossLibraryDestinations(libraries, null).map((library) => library.id),
+    crossLibraryDestinations(libraries, null, everyFacet).map(
+      (library) => library.id,
+    ),
     ["lib-1", "lib-2"],
+  );
+});
+
+test("series and anime libraries take each other's titles; movies stay with movies", () => {
+  const libraries = [
+    { id: "movies", facet: "MOVIE" },
+    { id: "movies-2", facet: "MOVIE" },
+    { id: "series", facet: "SERIES" },
+    { id: "anime", facet: "ANIME" },
+  ] as const;
+  const from = (
+    sourceLibraryId: string,
+    isVisible: (facet: string) => boolean = () => true,
+  ) =>
+    crossLibraryDestinations(libraries, sourceLibraryId, isVisible).map(
+      (library) => library.id,
+    );
+
+  assert.deepEqual(from("series"), ["anime"]);
+  assert.deepEqual(from("anime"), ["series"]);
+  assert.deepEqual(from("movies"), ["movies-2"]);
+  // A hidden or disabled facet is not offered as a destination.
+  assert.deepEqual(
+    from("series", (facet) => facet !== "ANIME"),
+    [],
   );
 });
 
@@ -1834,4 +1868,106 @@ test("operationGuidanceKey maps a known reason code and refuses the rest", () =>
   assert.equal(operationGuidanceKey(undefined), null);
   assert.equal(operationGuidanceKey(""), null);
   assert.equal(operationGuidanceKey("a_code_from_the_future"), null);
+});
+
+test("a move between series and anime states the conversion and each setting once", () => {
+  const converting = (
+    titleId: string,
+    settings: [string, "BECOMES_INVALID" | "RESETS" | "CHANGES_MEANING"][],
+  ) =>
+    ({
+      titleId,
+      facetConversion: {
+        fromFacet: "ANIME",
+        toFacet: "SERIES",
+        settings: settings.map(([setting, disposition]) => ({
+          setting,
+          label: `server ${setting}`,
+          disposition,
+        })),
+      },
+    }) as LocationClassifiedTitle;
+  const summary = facetConversionSummary({
+    titlesTotal: 4,
+    blocksStart: true,
+    groups: [
+      {
+        class: "CROSS_LIBRARY_TRANSFER",
+        count: 3,
+        complete: false,
+        titles: [
+          converting("a", [
+            ["filler_policy", "BECOMES_INVALID"],
+            ["season_folder", "CHANGES_MEANING"],
+          ]),
+          converting("b", [
+            ["filler_policy", "BECOMES_INVALID"],
+            ["new_setting", "RESETS"],
+          ]),
+        ],
+      },
+      {
+        class: "INCOMPATIBLE",
+        count: 1,
+        titles: [converting("c", [["mal_score", "RESETS"]])],
+      },
+    ],
+  });
+  assert.deepEqual(summary, {
+    fromFacet: "ANIME",
+    toFacet: "SERIES",
+    effects: [
+      {
+        headingKey: "move.facetSettingsChange",
+        settings: [
+          {
+            setting: "season_folder",
+            labelKey: "settings.librarySeasonFoldersLabel",
+            label: "server season_folder",
+          },
+        ],
+      },
+      {
+        headingKey: "move.facetSettingsUnused",
+        settings: [
+          {
+            setting: "filler_policy",
+            labelKey: "settings.fillerPolicyLabel",
+            label: "server filler_policy",
+          },
+        ],
+      },
+      {
+        headingKey: "move.facetSettingsRemoved",
+        settings: [
+          {
+            setting: "new_setting",
+            labelKey: null,
+            label: "server new_setting",
+          },
+        ],
+      },
+    ],
+    sampled: true,
+  });
+});
+
+test("a move that keeps the media type states no conversion", () => {
+  assert.equal(facetConversionSummary(null), null);
+  assert.equal(
+    facetConversionSummary({
+      titlesTotal: 1,
+      blocksStart: false,
+      groups: [
+        {
+          class: "ROOT_MOVE",
+          count: 1,
+          titles: [
+            { titleId: "a", facetConversion: null } as LocationClassifiedTitle,
+          ],
+        },
+      ],
+    }),
+    null,
+  );
 });

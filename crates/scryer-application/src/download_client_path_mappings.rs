@@ -1,5 +1,5 @@
 use crate::{AppError, AppResult, AppUseCase, DownloadClientStatus};
-use scryer_domain::{CompletedDownload, DestDirOrigin};
+use scryer_domain::{CompletedDownload, DestDirOrigin, DownloadContent};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -225,8 +225,52 @@ pub fn apply_remote_path_mappings_to_completed_download(
 /// Settle a completed download's path on this host: from its client's saved
 /// mappings, else from the network share the client names. A client that is
 /// gone, or whose settings cannot be read, leaves the path as the client
-/// reported it.
+/// reported it. Then settle which files there are the download's.
 pub(crate) async fn settle_completed_download_path(
+    app: &AppUseCase,
+    completed: &mut CompletedDownload,
+) {
+    settle_completed_download_location(app, completed).await;
+    settle_completed_download_content(app, completed, &crate::ClientOutputFolders::default()).await;
+}
+
+/// Ask the download's client which files at its settled path are the
+/// download's. A list already known is kept. A client that could not answer
+/// leaves it open, so nothing is read from a folder that may be shared.
+pub(crate) async fn settle_completed_download_content(
+    app: &AppUseCase,
+    completed: &mut CompletedDownload,
+    folders: &crate::ClientOutputFolders,
+) {
+    if matches!(completed.content, DownloadContent::Files { .. })
+        || completed.client_id.trim().is_empty()
+        || completed.dest_dir.trim().is_empty()
+    {
+        return;
+    }
+    completed.content = match app
+        .services
+        .integrations
+        .download_client
+        .completed_download_content(completed, folders)
+        .await
+    {
+        Ok(content) => content,
+        Err(error) => {
+            tracing::warn!(
+                client_id = %completed.client_id,
+                client_type = %completed.client_type,
+                download_client_item_id = %completed.download_client_item_id,
+                error = %error,
+                "the download client could not say which files belong to a completed download"
+            );
+            DownloadContent::Unsettled
+        }
+    };
+}
+
+/// The location half of [`settle_completed_download_path`].
+pub(crate) async fn settle_completed_download_location(
     app: &AppUseCase,
     completed: &mut CompletedDownload,
 ) {
@@ -511,6 +555,13 @@ fn is_volume_root(path: &str, style: RemotePathStyle) -> bool {
     }
 }
 
+/// Whether `dest_dir` is a path on this host the client does not know: a
+/// remote path mapping or a held network share gave it.
+pub fn completed_download_path_is_settled_here(completed: &CompletedDownload) -> bool {
+    completed.dest_dir_origin != DestDirOrigin::Client
+        || completed_download_has_remote_path_mapping_applied(completed)
+}
+
 fn completed_download_has_remote_path_mapping_applied(completed: &CompletedDownload) -> bool {
     completed
         .parameters
@@ -722,6 +773,7 @@ mod tests {
         let mut completed = CompletedDownload {
             output_share: None,
             dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+            content: scryer_domain::DownloadContent::Own,
             client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: "qbittorrent".to_string(),
@@ -752,6 +804,7 @@ mod tests {
         let mut completed = CompletedDownload {
             output_share: None,
             dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+            content: scryer_domain::DownloadContent::Own,
             client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: "qbittorrent".to_string(),

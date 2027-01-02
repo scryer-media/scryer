@@ -2499,7 +2499,16 @@ async fn title_delete_takes_its_pending_imports_and_password_retry_with_it() {
     );
     assert!(!media.exists());
     assert!(registry.is_ended(&retry_id).await);
-    assert!(registry.is_ended(&auto_id).await);
+    // No outcome is recorded for it, so it stays visible as an unmatched
+    // download; only its pending import goes.
+    assert!(!registry.is_ended(&auto_id).await);
+    assert!(
+        submissions
+            .list_for_title(&title.id)
+            .await
+            .unwrap()
+            .is_empty()
+    );
     assert!(!registry.password_retry_ids.lock().await.contains(&retry_id));
     let remaining = imports
         .records

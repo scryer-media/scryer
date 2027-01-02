@@ -948,7 +948,7 @@ impl AppUseCase {
         let release_numbering_changed =
             crate::facet_definition(&title.facet).has_episodes && release_numbering != previous_release_numbering;
         if release_numbering_changed {
-            self.reconcile_numbering_bridge_after_setting_change(&title)
+            self.reconcile_numbering_bridge_after_setting_change(&title, previous_release_numbering)
                 .await;
         }
         // The layout columns follow Library numbering the same way. A

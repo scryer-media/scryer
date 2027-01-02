@@ -14,8 +14,8 @@ use scryer_application::{
 };
 use scryer_codec::json::{JsonError, JsonErrorKind};
 use scryer_domain::{
-    ClientJobProtocol, CompletedDownload, DestDirOrigin, DownloadClientConfig, DownloadOutputShare,
-    DownloadQueueItem, DownloadQueueState, PostedFileName,
+    ClientJobProtocol, CompletedDownload, DestDirOrigin, DownloadClientConfig, DownloadContent,
+    DownloadOutputShare, DownloadQueueItem, DownloadQueueState, PostedFileName,
 };
 use scryer_outbound_http::{
     OutboundHttpClient, OutboundHttpError, OutboundRequestError, RateLimitRegistry, RequestPolicy,
@@ -182,6 +182,7 @@ enum WeaverSchemaFeature {
     HistoryItem,
     HistoryItems,
     PostedFileNames,
+    CompletedFiles,
     PasswordCandidates,
     SubmitNzbInput,
     SubmitInputArgument,
@@ -239,6 +240,7 @@ impl WeaverSchemaFeature {
             Self::HistoryItem => WeaverUnsupportedReason::HistoryItem,
             Self::HistoryItems => WeaverUnsupportedReason::HistoryItems,
             Self::PostedFileNames => WeaverUnsupportedReason::PostedFileNames,
+            Self::CompletedFiles => WeaverUnsupportedReason::CompletedFiles,
             Self::PasswordCandidates => WeaverUnsupportedReason::PasswordCandidates,
             Self::SubmitNzbInput => WeaverUnsupportedReason::SubmitNzbInput,
             Self::SubmitInputArgument => WeaverUnsupportedReason::SubmitInputArgument,
@@ -290,6 +292,7 @@ fn classify_weaver_schema_error(message: &str) -> Option<WeaverSchemaFeature> {
             "historyitem" => Some(WeaverSchemaFeature::HistoryItem),
             "historyitems" => Some(WeaverSchemaFeature::HistoryItems),
             "postedfilenames" => Some(WeaverSchemaFeature::PostedFileNames),
+            "completedfiles" => Some(WeaverSchemaFeature::CompletedFiles),
             "passwordcandidates" => Some(WeaverSchemaFeature::PasswordCandidates),
             "accepted" => Some(WeaverSchemaFeature::SubmissionAccepted),
             "status" => Some(WeaverSchemaFeature::SubmissionStatus),
@@ -863,6 +866,50 @@ struct PostedFileNamesPayload {
 struct PostedFileNamesItem {
     #[serde(default)]
     posted_file_names: Vec<WeaverPostedFileName>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CompletedFilesPayload {
+    completed_files: Option<CompletedFilesPage>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CompletedFilesPage {
+    output_dir: String,
+    files: Vec<CompletedFileRow>,
+    next_cursor: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CompletedFileRow {
+    relative_path: String,
+}
+
+/// Weaver's own ceiling for one `completedFiles` page.
+const COMPLETED_FILES_PAGE: usize = 5_000;
+/// Past this many pages a torrent's list is not read on: its folder then
+/// counts as one Weaver cannot tell apart.
+const MAX_COMPLETED_FILES_PAGES: usize = 4;
+
+/// Where a file list's folder lies as seen from the completed row's: nothing
+/// when they are one folder, else the prefix its paths take. `None` when the
+/// list is about another place.
+fn completed_files_prefix(output_dir: &str, completed: &CompletedDownload) -> Option<String> {
+    if scryer_application::completed_download_path_is_settled_here(completed) {
+        // The row's path is this host's spelling of the folder Weaver named.
+        return Some(String::new());
+    }
+    let trimmed = |path: &str| path.trim().trim_end_matches(['/', '\\']).replace('\\', "/");
+    let (listed, row) = (trimmed(output_dir), trimmed(&completed.dest_dir));
+    let below = listed.strip_prefix(&row)?;
+    if below.is_empty() {
+        Some(String::new())
+    } else {
+        below.strip_prefix('/').map(|below| format!("{below}/"))
+    }
 }
 
 const TARGETED_HISTORY_FALLBACK_LIMIT: usize = 100;
@@ -2292,6 +2339,66 @@ impl WeaverDownloadClient {
             .collect())
     }
 
+    /// The files of a finished torrent, from Weaver's own list of them. Its
+    /// folder can be the category's, where other torrents put theirs too.
+    async fn torrent_content(&self, completed: &CompletedDownload) -> AppResult<DownloadContent> {
+        // Without a list, only a folder made for this torrent is its own.
+        let unlisted = |content| {
+            if completed.folder_has_its_name() {
+                DownloadContent::Own
+            } else {
+                content
+            }
+        };
+        let Ok(job_id) = completed.download_client_item_id.trim().parse::<i32>() else {
+            return Ok(unlisted(DownloadContent::Unsettled));
+        };
+        let mut paths = Vec::new();
+        let mut after: Option<String> = None;
+        for _ in 0..MAX_COMPLETED_FILES_PAGES {
+            let data = match self
+                .graphql_listing::<CompletedFilesPayload>(
+                    graphql_docs::COMPLETED_FILES_QUERY,
+                    json!({
+                        "jobId": job_id,
+                        "first": COMPLETED_FILES_PAGE,
+                        "after": after,
+                    }),
+                )
+                .await
+            {
+                Ok(data) => data,
+                Err(error)
+                    if is_weaver_schema_error(&error, WeaverSchemaFeature::CompletedFiles) =>
+                {
+                    // A Weaver without this list gives every torrent a folder
+                    // of its own, under whatever name it finds free, and
+                    // reports that folder.
+                    debug!(job_id, "weaver does not list a finished job's files");
+                    return Ok(DownloadContent::Own);
+                }
+                Err(error) => return Err(error),
+            };
+            let Some(page) = data.completed_files else {
+                return Ok(unlisted(DownloadContent::Unsettled));
+            };
+            let Some(prefix) = completed_files_prefix(&page.output_dir, completed) else {
+                return Ok(unlisted(DownloadContent::Unsettled));
+            };
+            paths.extend(
+                page.files
+                    .into_iter()
+                    .map(|file| format!("{prefix}{}", file.relative_path)),
+            );
+            match page.next_cursor {
+                Some(next) => after = Some(next),
+                None if paths.is_empty() => return Ok(unlisted(DownloadContent::Unsettled)),
+                None => return Ok(DownloadContent::Files { paths }),
+            }
+        }
+        Ok(unlisted(DownloadContent::Shared))
+    }
+
     /// One bounded `historyItems` page, with the pre-`historyItems` compat
     /// fallback every history read here shares.
     ///
@@ -2635,8 +2742,9 @@ fn weaver_item_to_completed_download(job: &WeaverQueueItem) -> Option<CompletedD
 /// The completed row of a torrent job read from the live queue, for import
 /// while it seeds. Only a torrent whose content Weaver reports ready has one.
 /// Its folder is the job's output folder, else the folder its files are
-/// written in; Weaver gives both as the torrent's own folder. The save path
-/// is never used: it can be a folder other torrents share.
+/// written in. Either can be a folder other torrents share, as the category's
+/// is for a single file added with the "Original" content layout; which files
+/// there are this torrent's is asked before they are read.
 pub fn weaver_torrent_to_completed_download(job: &WeaverQueueItem) -> Option<CompletedDownload> {
     let torrent = job.torrent.as_ref()?;
     if !torrent.content_ready || job.state == WeaverQueueState::Failed {
@@ -2685,6 +2793,11 @@ fn completed_download_at(
     CompletedDownload {
         output_share: job.output_share.as_ref().map(DownloadOutputShare::from),
         dest_dir_origin: DestDirOrigin::Client,
+        content: if job.is_torrent() {
+            DownloadContent::Unsettled
+        } else {
+            DownloadContent::Own
+        },
         subtitle_paths: Vec::new(),
         client_job_protocol: weaver_client_job_protocol(job),
         client_type: "weaver".to_string(),
@@ -3519,6 +3632,18 @@ impl DownloadClient for WeaverDownloadClient {
         self.posted_file_names(download_client_item_id).await
     }
 
+    async fn completed_download_content(
+        &self,
+        completed: &CompletedDownload,
+        _folders: &scryer_application::ClientOutputFolders,
+    ) -> AppResult<DownloadContent> {
+        // Weaver gives every NZB job a folder of its own.
+        if completed.client_job_protocol != Some(ClientJobProtocol::Torrent) {
+            return Ok(completed.content.clone());
+        }
+        self.torrent_content(completed).await
+    }
+
     async fn pause_queue_item(&self, id: &str) -> AppResult<()> {
         let job_id: u64 = id.parse().map_err(|_| {
             AppError::validation_refused(
@@ -3913,15 +4038,15 @@ mod tests {
         QueueItemsPayload, SubmissionPayload, WeaverDocuments, WeaverDownloadClient,
         WeaverQueueItem, WeaverQueueState, graphql_docs, map_weaver_outbound_error,
         map_weaver_status, nzb_only, weaver_http_failure, weaver_item_to_completed_download,
-        weaver_item_to_queue_item,
+        weaver_item_to_queue_item, weaver_torrent_to_completed_download,
     };
     use scryer_application::{
         AppError, DownloadClient, DownloadClientAddRequest, DownloadSubmissionPurpose,
         ResolvedDownloadArtifact,
     };
     use scryer_domain::{
-        ClientJobProtocol, DestDirOrigin, DownloadClientConfig, DownloadOutputShare,
-        DownloadQueueState, MediaFacet, Title,
+        ClientJobProtocol, CompletedDownload, DestDirOrigin, DownloadClientConfig, DownloadContent,
+        DownloadOutputShare, DownloadQueueState, MediaFacet, Title,
     };
     use scryer_outbound_http::OutboundHttpError;
     use std::sync::Arc;
@@ -5885,6 +6010,163 @@ mod tests {
                 ),
                 None => assert!(result.is_err(), "{data}"),
             }
+        }
+    }
+
+    fn finished_torrent(dest_dir: &str) -> CompletedDownload {
+        let job: WeaverQueueItem = serde_json::from_value(json!({
+            "id": 10002,
+            "name": "Synthetic.Show.S01E01-GRP.mkv",
+            "state": "COMPLETE",
+            "progressPercent": 100.0,
+            "totalBytes": 1,
+            "attributes": [],
+            "outputDir": dest_dir,
+            "createdAt": "2026-01-01T00:00:00Z",
+            "protocol": "TORRENT",
+            "torrent": {
+                "id": 10002,
+                "private": false,
+                "ratio": 0.0,
+                "uploadedBytes": 0,
+                "seedingSeconds": 0,
+                "seedingGoalMet": false,
+                "contentReady": true,
+            },
+        }))
+        .expect("torrent job");
+        let completed = weaver_torrent_to_completed_download(&job).expect("a finished torrent");
+        assert_eq!(completed.content, DownloadContent::Unsettled);
+        completed
+    }
+
+    async fn completed_files_answer(body: serde_json::Value) -> (MockServer, WeaverDownloadClient) {
+        let server = MockServer::start().await;
+        let client =
+            WeaverDownloadClient::new(server.uri(), None).with_reported_version(Some("0.17.9"));
+        Mock::given(method("POST"))
+            .and(body_string_contains("completedFiles"))
+            .and(body_string_contains("\"jobId\":10002"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(body))
+            .expect(1)
+            .mount(&server)
+            .await;
+        (server, client)
+    }
+
+    #[tokio::test]
+    async fn a_torrent_in_its_category_folder_names_only_its_own_files() {
+        let (_server, client) = completed_files_answer(json!({"data": {"completedFiles": {
+            "outputDir": "/downloads/series/",
+            "files": [{"relativePath": "Synthetic.Show.S01E01-GRP.mkv"}],
+            "nextCursor": null,
+        }}}))
+        .await;
+        assert_eq!(
+            client
+                .completed_download_content(
+                    &finished_torrent("/downloads/series"),
+                    &Default::default()
+                )
+                .await
+                .expect("the file list"),
+            DownloadContent::Files {
+                paths: vec!["Synthetic.Show.S01E01-GRP.mkv".to_string()]
+            }
+        );
+    }
+
+    #[tokio::test]
+    async fn a_file_list_of_a_folder_inside_the_row_s_is_read_from_the_row_s() {
+        let (_server, client) = completed_files_answer(json!({"data": {"completedFiles": {
+            "outputDir": "/downloads/series/Pack",
+            "files": [{"relativePath": "one.mkv"}],
+            "nextCursor": null,
+        }}}))
+        .await;
+        assert_eq!(
+            client
+                .completed_download_content(
+                    &finished_torrent("/downloads/series"),
+                    &Default::default()
+                )
+                .await
+                .expect("the file list"),
+            DownloadContent::Files {
+                paths: vec!["Pack/one.mkv".to_string()]
+            }
+        );
+    }
+
+    #[tokio::test]
+    async fn a_torrent_without_a_usable_file_list_is_never_its_whole_folder() {
+        for (body, expected) in [
+            (
+                json!({"data": {"completedFiles": null}}),
+                DownloadContent::Unsettled,
+            ),
+            (
+                json!({"data": {"completedFiles": {
+                    "outputDir": "/downloads/series", "files": [], "nextCursor": null
+                }}}),
+                DownloadContent::Unsettled,
+            ),
+            (
+                json!({"data": {"completedFiles": {
+                    "outputDir": "/downloads/movies",
+                    "files": [{"relativePath": "one.mkv"}], "nextCursor": null
+                }}}),
+                DownloadContent::Unsettled,
+            ),
+        ] {
+            let (_server, client) = completed_files_answer(body).await;
+            assert_eq!(
+                client
+                    .completed_download_content(
+                        &finished_torrent("/downloads/series"),
+                        &Default::default()
+                    )
+                    .await
+                    .expect("an answer"),
+                expected
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_torrent_folder_of_its_own_needs_no_file_list() {
+        let (_server, client) =
+            completed_files_answer(json!({"data": {"completedFiles": null}})).await;
+        assert_eq!(
+            client
+                .completed_download_content(
+                    &finished_torrent("/downloads/series/Synthetic.Show.S01E01-GRP.mkv"),
+                    &Default::default()
+                )
+                .await
+                .expect("an answer"),
+            DownloadContent::Own
+        );
+    }
+
+    #[tokio::test]
+    async fn a_weaver_that_cannot_list_files_has_a_folder_for_each_torrent() {
+        for folder in [
+            "/downloads/series/Synthetic.Show.S01E01-GRP.mkv",
+            "/downloads/series/Synthetic Show 1 (2)",
+        ] {
+            let (_server, client) = completed_files_answer(json!({
+                "errors": [{"message": "Unknown field \"completedFiles\" on type \"QueryRoot\"."}]
+            }))
+            .await;
+            assert_eq!(
+                client
+                    .completed_download_content(&finished_torrent(folder), &Default::default())
+                    .await
+                    .expect("an answer"),
+                DownloadContent::Own,
+                "{folder}"
+            );
         }
     }
 

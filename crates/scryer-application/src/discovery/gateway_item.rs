@@ -3,11 +3,7 @@
 
 use super::*;
 use crate::transcoding::content::{ContentSignals, ContentType, classify};
-use crate::types::ContentRating;
-use crate::{
-    ExternalIdProvider, MetadataEntity, MovieMetadata, MovieTitleRef, SeriesMetadata,
-    SeriesTitleRef, TitleExternalRef, TitleRatingSummary,
-};
+use crate::{ExternalIdProvider, MetadataEntity, TitleExternalRef};
 
 /// The middle part of a target key: what its id counts.
 enum TargetKeyKind {
@@ -30,7 +26,7 @@ impl TargetKeyKind {
 
 /// The entity an external id's normalized kind names, `None` for a kind both
 /// movies and series use.
-fn entity_of_id_kind(kind: &str) -> Option<MetadataEntity> {
+pub(super) fn entity_of_id_kind(kind: &str) -> Option<MetadataEntity> {
     [MetadataEntity::Movie, MetadataEntity::Series]
         .into_iter()
         .find(|entity| entity.as_str() == kind)
@@ -46,19 +42,19 @@ fn keyed_facet(entity: MetadataEntity) -> MediaFacet {
 
 /// The id a target key names its title by.
 #[derive(Debug, PartialEq, Eq)]
-enum AskedId {
+pub(super) enum AskedId {
     Tvdb(i64),
     Tmdb(i64),
     Imdb(String),
-    /// An id of MAL, AniDB or AniList. The gateway's title read takes none.
+    /// An id of MAL, AniDB or AniList.
     AnimeCatalogue(ExternalId),
 }
 
 /// A title asked for by target key.
 #[derive(Debug, PartialEq, Eq)]
-struct GatewayTitleAsk {
+pub(super) struct GatewayTitleAsk {
     id: AskedId,
-    entity: MetadataEntity,
+    pub(super) entity: MetadataEntity,
     /// The key in the form discovery stores.
     target_key: String,
 }
@@ -67,7 +63,7 @@ impl GatewayTitleAsk {
     /// `None` for a key outside the vocabulary discovery keys targets on. A
     /// key that names a movie or a series is that; only another takes the
     /// entity of `facet`.
-    fn parse(target_key: &str, facet: &MediaFacet) -> Option<Self> {
+    pub(super) fn parse(target_key: &str, facet: &MediaFacet) -> Option<Self> {
         let mut parts = target_key.split(':');
         let (Some(source), Some(kind), Some(value), None) =
             (parts.next(), parts.next(), parts.next(), parts.next())
@@ -124,6 +120,25 @@ impl GatewayTitleAsk {
         })
     }
 
+    /// Whether the asked id is an anime catalogue's, which a series shares
+    /// with its films.
+    pub(super) fn names_anime_catalogue(&self) -> bool {
+        matches!(self.id, AskedId::AnimeCatalogue(_))
+    }
+
+    /// The asked id as the gateway looks titles up by it.
+    pub(super) fn external_id(&self) -> ExternalId {
+        let of_entity = |provider: ExternalIdProvider, id: String| {
+            ExternalId::with_kind(provider.as_str(), self.entity.as_str(), id)
+        };
+        match &self.id {
+            AskedId::Tvdb(id) => of_entity(ExternalIdProvider::Tvdb, id.to_string()),
+            AskedId::Tmdb(id) => of_entity(ExternalIdProvider::Tmdb, id.to_string()),
+            AskedId::Imdb(id) => of_entity(ExternalIdProvider::Imdb, id.clone()),
+            AskedId::AnimeCatalogue(id) => id.clone(),
+        }
+    }
+
     /// Whether a title of the asked entity could be one the viewer may
     /// discover, as itself or as anime.
     fn may_be_allowed(&self, visibility: &DiscoveryVisibility) -> bool {
@@ -132,83 +147,7 @@ impl GatewayTitleAsk {
     }
 }
 
-/// The ids a title is read by, for either entity.
-#[derive(Default)]
-struct GatewayTitleIds {
-    smg_id: Option<i64>,
-    tvdb_id: Option<i64>,
-    tmdb_id: Option<i64>,
-    imdb_id: Option<String>,
-}
-
-/// What a discovery card shows of a movie or a series.
-struct GatewayTitle {
-    smg_id: Option<i64>,
-    tvdb_id: Option<i64>,
-    tmdb_id: Option<i64>,
-    imdb_id: Option<String>,
-    external_ids: Vec<ExternalId>,
-    name: String,
-    sort_title: String,
-    original_language: Option<String>,
-    year: Option<i32>,
-    overview: String,
-    poster_url: String,
-    background_url: Option<String>,
-    is_adult: bool,
-    canonical_tags: Vec<CanonicalMediaTag>,
-    ratings: TitleRatingSummary,
-    content_ratings: Vec<ContentRating>,
-}
-
-impl From<MovieMetadata> for GatewayTitle {
-    fn from(movie: MovieMetadata) -> Self {
-        Self {
-            smg_id: movie.smg_id,
-            tvdb_id: movie.tvdb_id,
-            tmdb_id: movie.tmdb_id,
-            imdb_id: non_empty_string(&movie.imdb_id),
-            external_ids: movie.external_ids,
-            name: movie.name,
-            sort_title: movie.sort_title,
-            original_language: movie.original_language,
-            year: movie.year,
-            overview: movie.overview,
-            poster_url: movie.poster_url,
-            background_url: movie.background_url,
-            is_adult: movie.is_adult,
-            canonical_tags: movie.canonical_tags,
-            ratings: movie.ratings,
-            content_ratings: movie.content_ratings,
-        }
-    }
-}
-
-impl From<SeriesMetadata> for GatewayTitle {
-    fn from(series: SeriesMetadata) -> Self {
-        Self {
-            smg_id: series.smg_id,
-            tvdb_id: Some(series.tvdb_id),
-            tmdb_id: series.tmdb_id,
-            // A series carries its IMDb id among its external ids only.
-            imdb_id: None,
-            external_ids: series.external_ids,
-            name: series.name,
-            sort_title: series.sort_name,
-            original_language: series.original_language,
-            year: series.year,
-            overview: series.overview,
-            poster_url: series.poster_url,
-            background_url: series.background_url,
-            is_adult: series.is_adult,
-            canonical_tags: series.canonical_tags,
-            ratings: series.ratings,
-            content_ratings: series.content_ratings,
-        }
-    }
-}
-
-impl GatewayTitle {
+impl TitlePanelCard {
     /// The title's own ids, TVDB, TMDB and IMDb first. An id that names the
     /// other entity belongs to a related title and is left out: an anime
     /// series lists its films' ids.
@@ -325,26 +264,42 @@ impl AppUseCase {
     /// The item for a title discovery does not store, read from the metadata
     /// gateway and shown under the gates a stored item passes. `None` for a
     /// key that names no title, a title the gateway does not know, and one the
-    /// viewer may not discover. Only the asked id is sent, and nothing read is
-    /// kept; a gateway failure is the caller's error.
+    /// viewer may not discover. Only the asked id is sent. The gateway's answer
+    /// comes back with the item and is kept for a while; the gates are judged
+    /// anew for each caller. A gateway failure is the caller's error.
     pub(super) async fn discovery_gateway_item(
         &self,
         visibility: &DiscoveryVisibility,
         target_key: &str,
         facet: &MediaFacet,
-    ) -> AppResult<Option<DiscoveryItemRecord>> {
+    ) -> AppResult<Option<OpenedDiscoveryItem>> {
         let Some(ask) = GatewayTitleAsk::parse(target_key, facet) else {
             return Ok(None);
         };
         if !ask.may_be_allowed(visibility) {
             return Ok(None);
         }
-        let Some(title) = self.read_gateway_title(&ask).await? else {
+        let refs = TitlePanelRefs {
+            target_key: ask.target_key.clone(),
+            entity: ask.entity,
+            reference: TitleExternalRef {
+                smg_id: None,
+                external_ids: vec![ask.external_id()],
+            },
+        };
+        let Some(answer) = self.title_panel(&refs, true).await? else {
             return Ok(None);
         };
-        let Some(mut item) = title.into_item(&ask, self.runtime.environment.now()) else {
+        let Some(mut item) = answer
+            .panel
+            .card
+            .clone()
+            .and_then(|card| card.into_item(&ask, self.runtime.environment.now()))
+        else {
             return Ok(None);
         };
+        // The panel goes on under the key the item answers with.
+        self.keep_title_panel_as(&answer, &item.target_key);
         if !visibility
             .presentation
             .item_facet(&item)
@@ -380,95 +335,10 @@ impl AppUseCase {
         if !item.owned_in_input && !visibility.presentation.adult_setting_shows(&item) {
             return Ok(None);
         }
-        Ok(Some(item))
-    }
-
-    async fn read_gateway_title(&self, ask: &GatewayTitleAsk) -> AppResult<Option<GatewayTitle>> {
-        let Some(ids) = self.gateway_title_ids(ask).await? else {
-            return Ok(None);
-        };
-        let language = self.metadata_language().await;
-        Ok(match ask.entity {
-            MetadataEntity::Movie => self
-                .get_movie_titles_for_current_release_market(
-                    &[MovieTitleRef {
-                        smg_id: ids.smg_id,
-                        tvdb_id: ids.tvdb_id,
-                        tmdb_id: ids.tmdb_id,
-                        imdb_id: ids.imdb_id,
-                    }],
-                    &language,
-                )
-                .await?
-                .by_ref_index
-                .remove(&0)
-                .map(GatewayTitle::from),
-            MetadataEntity::Series => self
-                .services
-                .library
-                .metadata_gateway
-                .get_series_titles(
-                    &[SeriesTitleRef {
-                        smg_id: ids.smg_id,
-                        tvdb_id: ids.tvdb_id,
-                        tmdb_id: ids.tmdb_id,
-                        imdb_id: ids.imdb_id,
-                        ..Default::default()
-                    }],
-                    &language,
-                    false,
-                    false,
-                )
-                .await?
-                .by_ref_index
-                .remove(&0)
-                .map(GatewayTitle::from),
-        })
-    }
-
-    /// The ids to read the asked title by. The title read takes no id of an
-    /// anime catalogue, so the gateway first says which title one names.
-    async fn gateway_title_ids(&self, ask: &GatewayTitleAsk) -> AppResult<Option<GatewayTitleIds>> {
-        let ids = match &ask.id {
-            AskedId::Tvdb(id) => GatewayTitleIds {
-                tvdb_id: Some(*id),
-                ..Default::default()
-            },
-            AskedId::Tmdb(id) => GatewayTitleIds {
-                tmdb_id: Some(*id),
-                ..Default::default()
-            },
-            AskedId::Imdb(id) => GatewayTitleIds {
-                imdb_id: Some(id.clone()),
-                ..Default::default()
-            },
-            AskedId::AnimeCatalogue(id) => {
-                let smg_id = self
-                    .services
-                    .library
-                    .metadata_gateway
-                    .resolve_titles(
-                        &[TitleExternalRef {
-                            smg_id: None,
-                            external_ids: vec![id.clone()],
-                        }],
-                        ask.entity.as_str(),
-                        false,
-                    )
-                    .await?
-                    .into_iter()
-                    .find(|resolution| resolution.ref_index == 0 && resolution.resolved)
-                    .and_then(|resolution| resolution.smg_id);
-                let Some(smg_id) = smg_id else {
-                    return Ok(None);
-                };
-                GatewayTitleIds {
-                    smg_id: Some(smg_id),
-                    ..Default::default()
-                }
-            }
-        };
-        Ok(Some(ids))
+        Ok(Some(OpenedDiscoveryItem {
+            item,
+            panel: Some(answer.panel),
+        }))
     }
 }
 

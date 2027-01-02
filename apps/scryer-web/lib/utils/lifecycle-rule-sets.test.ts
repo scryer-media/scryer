@@ -25,7 +25,7 @@ import {
   declaredActionEntries,
   excludeLifecycleSubjectInput,
   initialLifecycleRuleDraft,
-  isNonTerminalCandidateState,
+  LIFECYCLE_NON_TERMINAL_CANDIDATE_STATES,
   lifecycleCountdown,
   lifecycleFilterArgument,
   lifecycleLoadRefusalKey,
@@ -842,25 +842,10 @@ test("every candidate state has a label and a tone", () => {
 });
 
 test("only the states an armed handler could still act on are acknowledged", () => {
-  const states = [
-    "OBSERVING",
-    "PENDING_ACTION",
-    "DUE",
-    "EXECUTING",
-    "BLOCKED",
-    "SUCCEEDED",
-    "FAILED",
-    "CANCELED",
-    "EXCLUDED",
-  ];
-
-  assert.deepEqual(states.filter(isNonTerminalCandidateState), [
-    "OBSERVING",
-    "PENDING_ACTION",
-    "DUE",
-    "EXECUTING",
-    "BLOCKED",
-  ]);
+  assert.deepEqual(
+    [...LIFECYCLE_NON_TERMINAL_CANDIDATE_STATES],
+    ["OBSERVING", "PENDING_ACTION", "DUE", "EXECUTING", "BLOCKED"],
+  );
 });
 
 test("the due countdown picks its unit by magnitude and names overdue as overdue", () => {

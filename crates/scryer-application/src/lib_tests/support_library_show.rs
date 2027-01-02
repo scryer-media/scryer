@@ -331,6 +331,9 @@ pub(super) struct MockShowRepo {
     /// Stands in for a transient store failure on a title's collections read.
     pub(super) fail_title_collections: Mutex<bool>,
     pub(super) anime_numbering_bridges: Mutex<HashMap<String, scryer_domain::AnimeNumberingBridge>>,
+    /// The order a title's rows are numbered by, when not the official one.
+    pub(super) followed_episode_orders:
+        Mutex<HashMap<String, scryer_domain::NumberingBridgeSource>>,
     pub(super) collections: Arc<Mutex<Vec<Collection>>>,
     pub(super) episodes: Arc<Mutex<Vec<Episode>>>,
     pub(super) series_movie_links: Arc<Mutex<Vec<scryer_domain::SeriesMovieLink>>>,
@@ -438,11 +441,72 @@ impl ShowRepository for MockShowRepo {
             .cloned())
     }
 
+    async fn get_followed_episode_order(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Option<scryer_domain::NumberingBridgeSource>> {
+        Ok(self
+            .followed_episode_orders
+            .lock()
+            .await
+            .get(title_id)
+            .copied())
+    }
+
+    async fn set_followed_episode_order(
+        &self,
+        title_id: &str,
+        order: scryer_domain::NumberingBridgeSource,
+    ) -> AppResult<()> {
+        self.anime_numbering_bridges.lock().await.remove(title_id);
+        self.followed_episode_orders
+            .lock()
+            .await
+            .insert(title_id.to_string(), order);
+        Ok(())
+    }
+
+    /// This store holds no file links, so it keeps every retired row; the
+    /// SQL store's tests cover which ones go.
+    async fn apply_episode_order_switch(
+        &self,
+        title_id: &str,
+        switch: &crate::EpisodeOrderSwitch,
+    ) -> AppResult<()> {
+        for episode in self.episodes.lock().await.iter_mut() {
+            if switch.retired_episode_ids.contains(&episode.id)
+                || switch.displaced_episode_ids.contains(&episode.id)
+            {
+                episode.season_number = None;
+                episode.episode_number = None;
+                episode.absolute_number = None;
+                episode.contiguous_absolute_number = None;
+            } else if let Some(row) = switch
+                .renumbered
+                .iter()
+                .find(|row| row.episode_id == episode.id)
+            {
+                episode.season_number = Some(row.season_number.clone());
+                episode.episode_number = Some(row.episode_number.clone());
+                episode.collection_id = row.collection_id.clone();
+                episode.episode_type = row.episode_type.unwrap_or(episode.episode_type);
+            }
+        }
+        self.anime_numbering_bridges.lock().await.remove(title_id);
+        let mut followed = self.followed_episode_orders.lock().await;
+        match switch.follows {
+            Some(order) => followed.insert(title_id.to_string(), order),
+            None => followed.remove(title_id),
+        };
+        Ok(())
+    }
+
     async fn replace_anime_numbering_bridge(
         &self,
         title_id: &str,
         bridge: Option<&scryer_domain::AnimeNumberingBridge>,
     ) -> AppResult<()> {
+        self.followed_episode_orders.lock().await.remove(title_id);
         let mut bridges = self.anime_numbering_bridges.lock().await;
         if let Some(bridge) = bridge {
             bridges.insert(title_id.to_string(), bridge.clone());

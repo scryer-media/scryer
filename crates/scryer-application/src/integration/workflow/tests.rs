@@ -3057,6 +3057,7 @@ mod tests {
             row.completed_source = Some(scryer_domain::CompletedDownload { client_job_protocol: None,
                 output_share: None,
                 dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+                content: scryer_domain::DownloadContent::Own,
                 client_type: row.client_type.clone(), client_id: row.client_id.clone(),
                 download_client_item_id: row.client_item.download_client_item_id.clone(),
                 download_id: Some(row.download_id.to_string()), name: "synthetic payload".into(),

@@ -3458,6 +3458,10 @@ const zh_CN: LocaleDictionary = {
     "服务器拒绝了网络共享的登录。",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "服务器上没有该名称的网络共享。",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "已完成的下载位于可能与其他下载共用的文件夹中，下载客户端无法指明哪些文件属于它。",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "下载客户端尚未报告哪些文件属于此下载。",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "无法读取已完成的下载。",
   "error.reason.LIST_SOURCE_RATE_LIMITED": "列表提供方要求减少请求次数。",
@@ -6305,6 +6309,16 @@ const zh_CN: LocaleDictionary = {
   "discovery.section.loadMore": "加载更多",
   "discovery.panel.inLibrary": "已在你的媒体库中",
   "discovery.panel.watchTrailer": "观看预告片",
+  "discovery.panel.trailer": "预告片",
+  "discovery.panel.playTrailer": "播放 {{title}} 的预告片",
+  "discovery.panel.openTrailer": "在新标签页中打开",
+  "discovery.panel.noTrailer": "此标题暂无预告片信息。",
+  "discovery.panel.noWatchOffers":
+    "您所在的国家/地区暂无流媒体、租借或购买信息。",
+  "discovery.panel.noCast": "此标题暂无演员信息。",
+  "discovery.panel.mediaFailed": "无法加载演员、预告片和观看渠道。",
+  "discovery.panel.relatedFailed": "无法加载相似标题。",
+  "discovery.panel.noRelated": "暂无已知的相似标题。",
   "discovery.panel.becauseOf": "因 {{titles}} 而推荐",
   "discovery.panel.partOfCollection": "属于 {{collection}}",
   "discovery.panel.detailFailed": "无法加载此标题的更多信息。",
@@ -8930,7 +8944,8 @@ const zh_CN: LocaleDictionary = {
   "settings.releaseNumberingOfficial": "官方顺序",
   "settings.releaseNumberingAlternate": "替换顺序",
   "settings.releaseNumberingDvd": "DVD 顺序",
-  "settings.releaseNumberingHelper": "如何读取发布名称中的集数。",
+  "settings.releaseNumberingHelper":
+    "如何读取发布名称中的集数。选择替换顺序或 DVD 顺序时，剧集也会按该顺序列出各集。",
   "settings.libraryNumberingLabel": "媒体库编号",
   "settings.libraryNumberingOfficial": "官方季别",
   "settings.libraryNumberingCommunity": "社区季别",
@@ -10567,6 +10582,7 @@ const zh_CN: LocaleDictionary = {
   "move.kindLibraryHeading": "移动到另一个库",
   "move.noOtherRoots":
     "当前库没有其他可作为目标的根目录。请为该库添加根目录，或把该标题移动到另一个库。",
+  "move.noOtherLibraries": "你没有管理其他可接收此标题的库。",
   "move.back": "返回",
   "move.next": "下一步",
   "move.destinationNoSelection": "未选择任何标题。",
@@ -10614,6 +10630,15 @@ const zh_CN: LocaleDictionary = {
   "move.changeDestination": "变更目的地",
   "move.manualMappingChanged":
     "目录位置已变更。在再次按“下一步”之前，请先检查更新后的文件夹。",
+  "move.facetConversion":
+    "此次移动会将媒体类型从{{from}}更改为{{to}}。文件名保持不变。",
+  "move.facetConversionSampled": "仅检查了部分标题，其他设置也可能受影响。",
+  "move.facetSettingsChange": "移动后作用会改变的设置：",
+  "move.facetSettingsUnused": "保留但不再使用的设置：",
+  "move.facetSettingsRemoved": "将被移除的值：",
+  "move.facetSettingMalScore": "MyAnimeList 评分",
+  "move.facetSettingAnimeType": "动漫类型",
+  "move.facetSettingAnimeStatus": "动漫状态",
   "move.manualStructure":
     "请使用下方的目的地文件夹，保留文件名称与相对目录结构。“下一步”将更新目录并确认您已移动文件；Scryer 不会检查或变更这些文件。",
   "move.manualSource": "当前文件夹",
@@ -14549,6 +14574,8 @@ const zh_CN: LocaleDictionary = {
   "qualityProfiles.title.ownChoice": "已为此作品设置",
   "qualityProfiles.title.saveFailed": "无法保存质量配置文件选择。",
   "qualityProfiles.title.useLibrary": "使用媒体库设置",
+  "rename.blocked.episodeOutsideOrder":
+    "此文件包含在该剧集的剧集顺序中没有编号的一集，因此保留当前名称。",
   "rename.blocked.episodeTypeUnknown":
     "此文件包含此版本的 Scryer 无法识别其类型的剧集，因此保留当前名称。",
   "rename.blocked.qualityProfileNamesUnavailable":

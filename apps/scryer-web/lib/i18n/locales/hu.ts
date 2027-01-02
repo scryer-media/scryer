@@ -320,6 +320,10 @@ const hu: LocaleDictionary = {
     "A kiszolgáló elutasította a bejelentkezést a hálózati megosztásra.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "A kiszolgálón nincs ilyen nevű hálózati megosztás.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "A befejezett letöltés olyan mappában van, amelyet más letöltések is használhatnak, és a letöltőkliens nem tudja megmondani, mely fájlok tartoznak hozzá.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "A letöltőkliens még nem jelezte, mely fájlok tartoznak ehhez a letöltéshez.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "A befejezett letöltés nem olvasható.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
@@ -6918,6 +6922,17 @@ const hu: LocaleDictionary = {
   "discovery.section.loadMore": "Továbbiak betöltése",
   "discovery.panel.inLibrary": "A könyvtáradban",
   "discovery.panel.watchTrailer": "Előzetes megtekintése",
+  "discovery.panel.trailer": "Előzetes",
+  "discovery.panel.playTrailer": "A(z) {{title}} előzetesének lejátszása",
+  "discovery.panel.openTrailer": "Megnyitás új lapon",
+  "discovery.panel.noTrailer": "Ehhez a címhez nincs előzetes megadva.",
+  "discovery.panel.noWatchOffers":
+    "Az országodban nincs ismert streaming-, kölcsönzési vagy vásárlási ajánlat.",
+  "discovery.panel.noCast": "Ehhez a címhez nincs szereplőlista megadva.",
+  "discovery.panel.mediaFailed":
+    "Nem sikerült betölteni a szereplőket, az előzetest és a megtekintési lehetőségeket.",
+  "discovery.panel.relatedFailed": "Nem sikerült betölteni a hasonló címeket.",
+  "discovery.panel.noRelated": "Még nem ismertek hasonló címek.",
   "discovery.panel.becauseOf": "Ajánlva ezek alapján: {{titles}}",
   "discovery.panel.partOfCollection": "A(z) {{collection}} része",
   "discovery.panel.detailFailed":
@@ -10105,7 +10120,7 @@ const hu: LocaleDictionary = {
   "settings.releaseNumberingAlternate": "Alternatív sorrend",
   "settings.releaseNumberingDvd": "DVD-sorrend",
   "settings.releaseNumberingHelper":
-    "Hogyan értelmezze a Scryer a kiadások nevében szereplő epizódszámokat.",
+    "Hogyan értelmezze a Scryer a kiadások nevében szereplő epizódszámokat. Alternatív vagy DVD-sorrend esetén a sorozat az epizódjait is ebben a sorrendben listázza.",
   "settings.libraryNumberingLabel": "Könyvtári számozás",
   "settings.libraryNumberingOfficial": "Hivatalos évadok",
   "settings.libraryNumberingCommunity": "Közösségi évadok",
@@ -13357,6 +13372,8 @@ const hu: LocaleDictionary = {
   "move.kindLibraryHeading": "Áthelyezés másik könyvtárba",
   "move.noOtherRoots":
     "Ennek a könyvtárnak nincs másik gyökérmappája, ahová áthelyezhetné. Adjon hozzá egyet a könyvtárhoz, vagy helyezze át a címet egy másik könyvtárba.",
+  "move.noOtherLibraries":
+    "Nem kezel másik könyvtárat, amely befogadhatná ezt a címet.",
   "move.back": "Vissza",
   "move.next": "Tovább",
   "move.destinationNoSelection": "Nincs kijelölt cím.",
@@ -13407,6 +13424,17 @@ const hu: LocaleDictionary = {
   "move.changeDestination": "Cél módosítása",
   "move.manualMappingChanged":
     "A katalógushelyek megváltoztak. Mielőtt újra a Tovább gombra kattint, nézze át a frissített mappákat.",
+  "move.facetConversion":
+    "Ez az áthelyezés megváltoztatja a médiatípust: {{from}} → {{to}}. A fájlnevek változatlanok maradnak.",
+  "move.facetConversionSampled":
+    "Csak a címek egy mintája lett ellenőrizve, ezért más beállítások is érintettek lehetnek.",
+  "move.facetSettingsChange": "Beállítások, amelyek ezután másképp működnek:",
+  "move.facetSettingsUnused":
+    "Beállítások, amelyek megmaradnak, de már nincsenek használatban:",
+  "move.facetSettingsRemoved": "Eltávolított értékek:",
+  "move.facetSettingMalScore": "MyAnimeList-pontszám",
+  "move.facetSettingAnimeType": "Anime típusa",
+  "move.facetSettingAnimeStatus": "Anime állapota",
   "move.manualStructure":
     "Használja az alábbi célmappákat, a fájlnevek és a relatív könyvtárak megőrzésével. A Tovább frissíti a katalógust, és feltételezi, hogy Ön áthelyezte a fájlokat; a Scryer nem ellenőrzi és nem módosítja őket.",
   "move.manualSource": "Jelenlegi mappa",
@@ -16215,6 +16243,8 @@ const hu: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Nem sikerült menteni a minőségiprofil-választást.",
   "qualityProfiles.title.useLibrary": "Könyvtár beállításának használata",
+  "rename.blocked.episodeOutsideOrder":
+    "Ez a fájl olyan epizódot tartalmaz, amelynek a sorozat epizódsorrendjében nincs száma, így megtartja jelenlegi nevét.",
   "rename.blocked.episodeTypeUnknown":
     "Ez a fájl olyan típusú epizódot tartalmaz, amelyet a Scryer ezen verziója nem ismer, így megtartja jelenlegi nevét.",
   "rename.blocked.qualityProfileNamesUnavailable":

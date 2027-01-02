@@ -70,6 +70,7 @@ import {
 } from "@/lib/title-overview-loader";
 import { SeriesOverviewView } from "@/components/views/series-overview";
 import { FixTitleMatchDialog } from "@/components/dialogs/fix-title-match-dialog";
+import { useQualityProfileMove } from "@/components/common/media-file-quality-profile-move";
 import {
   useEpisodeFileAssignment,
   type EpisodeFileReassignment,
@@ -1968,12 +1969,9 @@ export const SeriesOverviewContainer = React.memo(
     // A reassigned file leaves its old episodes and joins new ones, and a
     // replaced primary is demoted on its episode, so every loaded episode on
     // either side reloads its files along with the title.
-    const handleEpisodeFileAssigned = React.useCallback(
-      async (change: EpisodeFileReassignment) => {
-        const affectedEpisodeIds = new Set([
-          ...change.previousEpisodeIds,
-          ...change.episodeIds,
-        ]);
+    const reloadEpisodeFiles = React.useCallback(
+      async (episodeIds: readonly string[]) => {
+        const affectedEpisodeIds = new Set(episodeIds);
         await refreshTitleDetail();
         await Promise.all(
           Array.from(affectedEpisodeIds)
@@ -1984,6 +1982,14 @@ export const SeriesOverviewContainer = React.memo(
         );
       },
       [fetchEpisodeDetail, refreshTitleDetail],
+    );
+    const handleEpisodeFileAssigned = React.useCallback(
+      (change: EpisodeFileReassignment) =>
+        reloadEpisodeFiles([
+          ...change.previousEpisodeIds,
+          ...change.episodeIds,
+        ]),
+      [reloadEpisodeFiles],
     );
     const episodeFileAssignment = useEpisodeFileAssignment({
       titleId: title?.id ?? null,
@@ -2012,6 +2018,35 @@ export const SeriesOverviewContainer = React.memo(
         });
       },
       [mediaFilesByEpisode, openEpisodeFileAssignment],
+    );
+
+    // A move renames the file and can change its role on every episode it
+    // holds.
+    const qualityProfileMove = useQualityProfileMove({
+      qualityProfiles: title?.qualityProfiles,
+      onMoved: (moved) =>
+        reloadEpisodeFiles(
+          Object.entries(mediaFilesByEpisode)
+            .filter(([, files]) =>
+              files.some((file) => file.id === moved.fileId),
+            )
+            .map(([episodeId]) => episodeId),
+        ),
+    });
+    const openQualityProfileMove = qualityProfileMove.openMove;
+    const handleMoveFileToQualityProfile = React.useCallback(
+      (fileId: string) => {
+        const file = Object.values(mediaFilesByEpisode)
+          .flat()
+          .find((candidate) => candidate.id === fileId);
+        if (!file) return;
+        openQualityProfileMove({
+          fileId,
+          filePath: file.filePath,
+          qualityProfile: file.qualityProfile,
+        });
+      },
+      [mediaFilesByEpisode, openQualityProfileMove],
     );
 
     const deleteTitleConfirmDisabled =
@@ -2413,12 +2448,16 @@ export const SeriesOverviewContainer = React.memo(
           onAssignFileToEpisode={
             canManageTitle ? handleAssignFileToEpisode : undefined
           }
+          onMoveFileToQualityProfile={
+            canManageTitle ? handleMoveFileToQualityProfile : undefined
+          }
           primaryMovieFileUpdatingId={primaryMovieFileUpdatingId}
           onOpenFixMatch={handleOpenFixMatch}
           moreLikeThisActions={moreLikeThisStripProps}
         />
         {moreLikeThisActions.dialogs}
         {episodeFileAssignment.assignmentDialog}
+        {qualityProfileMove.moveDialog}
         <FixTitleMatchDialog
           open={fixMatchOpen}
           onOpenChange={setFixMatchOpen}

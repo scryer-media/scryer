@@ -39,6 +39,14 @@ pub(super) fn evaluate_completed_download_path(
             .map(|fault| Some(crate::import_source_fault_of(fault.cause())))
     };
 
+    // A path that is there is no use while it may hold other downloads' files
+    // and nobody can say which are this one's.
+    let fault = fault.or_else(|| {
+        crate::import::source::ImportSource::of(completed)
+            .refusal()
+            .map(Some)
+    });
+
     let Some(fault) = fault else {
         if td.path_missing_since.take().is_some() {
             td.clear_import_execution_retry();
@@ -60,7 +68,12 @@ pub(super) fn evaluate_completed_download_path(
         td.status = TrackedDownloadStatus::Warning;
         td.status_messages = vec![crate::tracked_downloads::TrackedStatusMessage::new(
             crate::tracked_downloads::TrackedStatusMessageKind::PathWaiting(fault),
-            PATH_WAITING_MESSAGE,
+            match fault {
+                Some(fault @ scryer_domain::ImportSourceFault::FilesNotReported) => {
+                    crate::import_source_fault_sentence(fault)
+                }
+                _ => PATH_WAITING_MESSAGE,
+            },
         )];
         return CompletedDownloadPathState::Retry;
     }
@@ -68,7 +81,12 @@ pub(super) fn evaluate_completed_download_path(
     td.status = TrackedDownloadStatus::Warning;
     td.status_messages = vec![crate::tracked_downloads::TrackedStatusMessage::new(
         crate::tracked_downloads::TrackedStatusMessageKind::PathUnavailable(fault),
-        missing_completed_download_path_message(completed),
+        match fault {
+            Some(fault @ scryer_domain::ImportSourceFault::FilesNotReported) => {
+                crate::import_source_fault_sentence(fault).to_string()
+            }
+            _ => missing_completed_download_path_message(completed),
+        },
     )];
     td.import_execution_retry = Some(crate::tracked_downloads::ImportExecutionRetryState {
         attempts: 1,

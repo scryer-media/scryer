@@ -1568,11 +1568,12 @@ fn episode_progress_rows_sql(
     )
 }
 
-/// Whether `alias` is an episode of a type this version knows. Rows of an
-/// unknown type are never nominated for a search.
-fn known_episode_type_sql(alias: &str) -> String {
+/// The episodes a search may be made for: those of a type this version knows
+/// that have a place in the order their series follows.
+fn searchable_episode_sql(alias: &str) -> String {
     format!(
-        "{alias}.episode_type IN ('{}')",
+        "{alias}.episode_type IN ('{}') AND NOT ({alias}.season_number IS NULL \
+         AND {alias}.episode_number IS NULL AND {alias}.tvdb_id IS NOT NULL)",
         EpisodeType::STORED_NAMES.join("', '")
     )
 }
@@ -2266,6 +2267,66 @@ impl MediaFileRepository for MediaFileStore {
         .await
     }
 
+    async fn attach_release_to_scanned_media_file(
+        &self,
+        file_id: &str,
+        release: &InsertMediaFileInput,
+    ) -> AppResult<bool> {
+        // The scan names the release after the library file, so the release's
+        // own name, group, edition and source win over what the row holds.
+        // What the scan could only leave empty is filled.
+        let affected = execute_write(
+            &self.datastore,
+            "attach_release_to_scanned_media_file",
+            "UPDATE media_files SET
+                acquisition_score = {},
+                scoring_log = {},
+                release_listing_json = {},
+                grabbed_release_title = {},
+                grabbed_at = {},
+                announced_size_bytes = COALESCE({}, announced_size_bytes),
+                scene_name = COALESCE({}, scene_name),
+                release_group = COALESCE({}, release_group),
+                edition = COALESCE({}, edition),
+                source_type = COALESCE({}, source_type),
+                quality_id = COALESCE(NULLIF(quality_id, ''), {}),
+                resolution = COALESCE(NULLIF(resolution, ''), {}),
+                video_codec_parsed = COALESCE(NULLIF(video_codec_parsed, ''), {}),
+                audio_codec_parsed = COALESCE(NULLIF(audio_codec_parsed, ''), {}),
+                audio_channels_parsed = COALESCE(NULLIF(audio_channels_parsed, ''), {})
+             WHERE id = {} AND title_id = {} AND file_path = {}
+               AND size_bytes = {} AND profile_slot = {}
+               AND acquisition_score IS NULL AND grabbed_release_title IS NULL
+               AND indexer_source IS NULL AND release_listing_json IS NULL
+               AND arr_file_evidence IS NULL",
+            vec![
+                SqlArg::OptI32(release.acquisition_score),
+                SqlArg::OptText(release.scoring_log.clone()),
+                SqlArg::OptText(release.release_listing_json.clone()),
+                SqlArg::OptText(release.grabbed_release_title.clone()),
+                self.datastore
+                    .opt_timestamp_text_arg(release.grabbed_at.as_deref())?,
+                SqlArg::OptI64(release.announced_size_bytes),
+                SqlArg::OptText(release.scene_name.clone()),
+                SqlArg::OptText(release.release_group.clone()),
+                SqlArg::OptText(release.edition.clone()),
+                SqlArg::OptText(release.source_type.clone()),
+                SqlArg::OptText(release.quality_label.clone()),
+                SqlArg::OptText(release.resolution.clone()),
+                SqlArg::OptText(release.video_codec_parsed.as_ref().map(ToString::to_string)),
+                SqlArg::OptText(release.audio_codec_parsed.clone()),
+                SqlArg::OptText(release.audio_channels_parsed.clone()),
+                SqlArg::Text(file_id.to_string()),
+                SqlArg::Text(release.title_id.clone()),
+                SqlArg::Text(release.file_path.clone()),
+                SqlArg::I64(release.size_bytes),
+                SqlArg::Text(release.profile_slot.as_str().to_string()),
+            ],
+        )
+        .await?;
+        Ok(affected > 0)
+    }
+
     async fn claim_import_destination(
         &self,
         input: &InsertMediaFileInput,
@@ -2730,6 +2791,19 @@ impl MediaFileRepository for MediaFileStore {
                    AND {}",
                 live_media_file_predicate(dialect, "mf")
             ),
+            &[SqlArg::Text(title_id.to_string())],
+        )
+        .await?;
+        rows.iter().map(|row| row.text("episode_id")).collect()
+    }
+
+    async fn list_linked_episode_ids_for_title(&self, title_id: &str) -> AppResult<Vec<String>> {
+        let rows = SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT DISTINCT fem.episode_id
+             FROM media_files mf
+             INNER JOIN file_episode_map fem ON fem.file_id = mf.id
+             WHERE mf.title_id = {}",
             &[SqlArg::Text(title_id.to_string())],
         )
         .await?;
@@ -4831,7 +4905,7 @@ fn cutoff_unmet_quality_sql(
         facts.source_join("media_files"),
         live_media_file_predicate(dialect, "media_files"),
         bool_column_is_true(dialect, "e.monitored"),
-        known_episode_type_sql("e")
+        searchable_episode_sql("e")
     )
 }
 
@@ -6870,7 +6944,7 @@ fn missing_scope_episode_sql(
           ORDER BY e.id",
         title_monitoring,
         bool_column_is_true(dialect, "e.monitored"),
-        known_episode_type_sql("e"),
+        searchable_episode_sql("e"),
     )
 }
 
@@ -8320,6 +8394,84 @@ mod tests {
         assert_eq!(arr.release_type, Some(ArrFileReleaseType::SingleEpisode));
         assert_eq!(arr.atmos, None);
         assert_eq!(arr.media.video_width, None);
+    }
+
+    #[tokio::test]
+    async fn a_release_is_attached_only_to_an_unchanged_row_that_names_none() {
+        let dir = tempfile::tempdir().unwrap();
+        let services = SqliteServices::new(dir.path().join("attach.db").to_string_lossy())
+            .await
+            .unwrap();
+        let store = media_file_store(&services);
+        let title = make_test_series_title("attach-release-title");
+        title_store(&services).create(title.clone()).await.unwrap();
+
+        let release_for = |name: &str, size_bytes: i64| InsertMediaFileInput {
+            title_id: title.id.clone(),
+            file_path: format!("/data/series/{name}.mkv"),
+            size_bytes,
+            scene_name: Some("Keel.S01E01.1080p.WEB-DL.x264-HARBOR".into()),
+            release_group: Some("HARBOR".into()),
+            quality_label: Some("1080p".into()),
+            resolution: Some("1080p".into()),
+            grabbed_release_title: Some("Keel.S01E01.1080p.WEB-DL.x264-HARBOR".into()),
+            grabbed_at: Some("2026-05-01T00:00:00Z".into()),
+            acquisition_score: Some(420),
+            scoring_log: Some("{}".into()),
+            ..Default::default()
+        };
+        for (name, size_bytes, expected) in [
+            ("scanned", 4_000, true),
+            ("scored", 4_000, false),
+            ("resized", 4_001, false),
+        ] {
+            let id = store
+                .insert_media_file(&InsertMediaFileInput {
+                    title_id: title.id.clone(),
+                    file_path: format!("/data/series/{name}.mkv"),
+                    size_bytes: 4_000,
+                    scene_name: Some("Keel - S01E01".into()),
+                    resolution: Some("720p".into()),
+                    acquisition_score: (name == "scored").then_some(7),
+                    ..Default::default()
+                })
+                .await
+                .unwrap();
+            let release = release_for(name, size_bytes);
+            assert_eq!(
+                store
+                    .attach_release_to_scanned_media_file(&id, &release)
+                    .await
+                    .unwrap(),
+                expected,
+                "{name}"
+            );
+            // A second write finds the details and is refused.
+            assert!(
+                !store
+                    .attach_release_to_scanned_media_file(&id, &release)
+                    .await
+                    .unwrap()
+            );
+            let row = store
+                .get_media_file_by_path(&format!("/data/series/{name}.mkv"))
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(row.resolution.as_deref(), Some("720p"));
+            if expected {
+                assert_eq!(row.acquisition_score, Some(420));
+                assert_eq!(row.scene_name, release.scene_name);
+                assert_eq!(row.release_group.as_deref(), Some("HARBOR"));
+                assert_eq!(row.grabbed_release_title, release.grabbed_release_title);
+                assert!(row.grabbed_at.is_some());
+                assert_eq!(row.quality_label.as_deref(), Some("1080p"));
+            } else {
+                assert_eq!(row.scene_name.as_deref(), Some("Keel - S01E01"));
+                assert_eq!(row.release_group, None);
+                assert_eq!(row.grabbed_release_title, None);
+            }
+        }
     }
 
     #[tokio::test]

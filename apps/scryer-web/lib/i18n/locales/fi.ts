@@ -315,6 +315,10 @@ const fi: LocaleDictionary = {
     "Palvelin hylkäsi kirjautumisen verkkojakoon.",
   "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
     "Palvelimella ei ole sen nimistä verkkojakoa.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FOLDER_SHARED":
+    "Valmis lataus on kansiossa, jota muutkin lataukset voivat käyttää, eikä latauspalvelu osaa kertoa, mitkä tiedostot kuuluvat sille.",
+  "importHistory.sourceFault.IMPORT_SOURCE_FILES_NOT_REPORTED":
+    "Latauspalvelu ei ole vielä ilmoittanut, mitkä tiedostot kuuluvat tähän lataukseen.",
   "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
     "Valmista latausta ei voitu lukea.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
@@ -6883,6 +6887,17 @@ const fi: LocaleDictionary = {
   "discovery.section.loadMore": "Lataa lisää",
   "discovery.panel.inLibrary": "Kirjastossasi",
   "discovery.panel.watchTrailer": "Katso traileri",
+  "discovery.panel.trailer": "Traileri",
+  "discovery.panel.playTrailer": "Toista nimikkeen {{title}} traileri",
+  "discovery.panel.openTrailer": "Avaa uudessa välilehdessä",
+  "discovery.panel.noTrailer": "Tälle nimikkeelle ei ole merkitty traileria.",
+  "discovery.panel.noWatchOffers":
+    "Maassasi ei ole merkittyjä suoratoisto-, vuokraus- tai ostotarjouksia.",
+  "discovery.panel.noCast": "Tälle nimikkeelle ei ole merkitty näyttelijöitä.",
+  "discovery.panel.mediaFailed":
+    "Näyttelijöitä, traileria ja katselupaikkoja ei voitu ladata.",
+  "discovery.panel.relatedFailed": "Samankaltaisia nimikkeitä ei voitu ladata.",
+  "discovery.panel.noRelated": "Samankaltaisia nimikkeitä ei vielä tunneta.",
   "discovery.panel.becauseOf": "Ehdotettu, koska kirjastossasi on {{titles}}",
   "discovery.panel.partOfCollection": "Osa kokoelmaa {{collection}}",
   "discovery.panel.detailFailed":
@@ -10039,7 +10054,7 @@ const fi: LocaleDictionary = {
   "settings.releaseNumberingAlternate": "Vaihtoehtoinen järjestys",
   "settings.releaseNumberingDvd": "DVD-järjestys",
   "settings.releaseNumberingHelper":
-    "Miten julkaisujen nimissä olevat jaksonumerot luetaan.",
+    "Miten julkaisujen nimissä olevat jaksonumerot luetaan. Vaihtoehtoista tai DVD-järjestystä käytettäessä myös sarjan jaksot luetellaan siinä järjestyksessä.",
   "settings.libraryNumberingLabel": "Kirjaston numerointi",
   "settings.libraryNumberingOfficial": "Viralliset kaudet",
   "settings.libraryNumberingCommunity": "Yhteisön kaudet",
@@ -13298,6 +13313,8 @@ const fi: LocaleDictionary = {
   "move.kindLibraryHeading": "Siirrä toiseen kirjastoon",
   "move.noOtherRoots":
     "Tässä kirjastossa ei ole toista juurikansiota, johon siirtää. Lisää sellainen kirjastoon tai siirrä nimike toiseen kirjastoon.",
+  "move.noOtherLibraries":
+    "Et hallitse muita kirjastoja, joihin tämän nimikkeen voi siirtää.",
   "move.back": "Takaisin",
   "move.next": "Seuraava",
   "move.destinationNoSelection": "Nimikkeitä ei ole valittu.",
@@ -13348,6 +13365,18 @@ const fi: LocaleDictionary = {
   "move.changeDestination": "Vaihda kohde",
   "move.manualMappingChanged":
     "Luettelon sijainnit muuttuivat. Tarkista päivitetyt kansiot ennen kuin napsautat taas Seuraava.",
+  "move.facetConversion":
+    "Tämä siirto muuttaa mediatyypin: {{from}} → {{to}}. Tiedostonimet säilyvät ennallaan.",
+  "move.facetConversionSampled":
+    "Vain osa nimikkeistä tarkistettiin, joten muutos voi koskea muitakin asetuksia.",
+  "move.facetSettingsChange":
+    "Asetukset, jotka toimivat siirron jälkeen eri tavalla:",
+  "move.facetSettingsUnused":
+    "Asetukset, jotka säilyvät mutta joita ei enää käytetä:",
+  "move.facetSettingsRemoved": "Arvot, jotka poistetaan:",
+  "move.facetSettingMalScore": "MyAnimeList-pisteet",
+  "move.facetSettingAnimeType": "Animen tyyppi",
+  "move.facetSettingAnimeStatus": "Animen tila",
   "move.manualStructure":
     "Käytä alla olevia kohdekansioita ja säilytä tiedostonimet ja suhteelliset hakemistot. Seuraava päivittää luettelon ja luottaa siihen, että siirsit tiedostot; Scryer ei tarkista tai muuta niitä.",
   "move.manualSource": "Nykyinen kansio",
@@ -16143,6 +16172,8 @@ const fi: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Laatuprofiilin valintaa ei voitu tallentaa.",
   "qualityProfiles.title.useLibrary": "Käytä kirjaston asetusta",
+  "rename.blocked.episodeOutsideOrder":
+    "Tämä tiedosto sisältää jakson, jolla ei ole numeroa sarjan jaksojärjestyksessä, joten se säilyttää nykyisen nimensä.",
   "rename.blocked.episodeTypeUnknown":
     "Tämä tiedosto sisältää jakson, jonka tyyppiä tämä Scryer-versio ei tunne, joten se säilyttää nykyisen nimensä.",
   "rename.blocked.qualityProfileNamesUnavailable":

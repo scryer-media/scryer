@@ -632,6 +632,22 @@ async fn graphql_discovery_neighbors_is_empty_for_a_viewer_outside_the_facet() {
 }
 
 #[tokio::test]
+async fn graphql_discovery_title_media_needs_a_signed_in_viewer_of_the_facet() {
+    const QUERY: &str = r#"{ discoveryTitleMedia(input: { targetKey: "tmdb:series:9001", lookUpFacet: SERIES }) { slug trailers { key } } }"#;
+    let ctx = library_graph_context().await;
+    let library =
+        create_graph_library(&ctx, "Synthetic Panel Movies", "/library-graph-panel").await;
+
+    // A movie-only viewer gets null, as `discoveryItemDetail` gives.
+    let body = schema_exec(&ctx, QUERY, Some(graph_viewer(&library.0))).await;
+    assert_no_errors(&body);
+    assert_eq!(body["data"]["discoveryTitleMedia"], json!(null), "{body}");
+
+    let body = schema_exec(&ctx, QUERY, None).await;
+    assert!(body["errors"][0].is_object(), "{body}");
+}
+
+#[tokio::test]
 async fn graphql_discovery_neighbors_refuses_an_unknown_anchor_with_its_reason() {
     let ctx = library_graph_context().await;
 

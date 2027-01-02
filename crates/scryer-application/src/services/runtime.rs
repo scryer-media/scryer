@@ -2762,6 +2762,8 @@ pub struct AppRuntimeLibraryState {
     pub location_runners: crate::location::ownership_guard::LocationRunnerRegistry,
     /// Composed discovery section lists for paging past the first page.
     pub(crate) discovery_section_cache: Arc<crate::discovery::DiscoverySectionCache>,
+    /// The gateway's latest answers for opened discovery titles.
+    pub(crate) discovery_title_panel_cache: Arc<crate::discovery::DiscoveryTitlePanelCache>,
     /// Previewed root-move plans a confirmation may reuse instead of walking
     /// every title folder again.
     pub(crate) location_plan_cache: Arc<
@@ -3241,6 +3243,7 @@ impl AppRuntimeState {
                     crate::location::ownership_guard::LocationOwnershipRegistry::new(),
                 location_runners: crate::location::ownership_guard::LocationRunnerRegistry::new(),
                 discovery_section_cache: Arc::default(),
+                discovery_title_panel_cache: Arc::default(),
                 location_plan_cache: Arc::default(),
             },
             jobs: AppRuntimeJobState {
