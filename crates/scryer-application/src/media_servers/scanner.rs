@@ -559,9 +559,15 @@ impl AppUseCase {
             return Ok(HashSet::new());
         }
         let catalog = CatalogIndex::build(catalog).await?;
-        let mappings = self
+        let (mappings, edition_items) = self
             .playback_mappings_for_catalog_entities(connection, &catalog, entities)
             .await?;
+        // Listed before the write, so a movie found to have several items is
+        // never read as the one item an earlier scan stored for it.
+        self.services
+            .integrations
+            .media_server_edition_items
+            .add(&connection.id, edition_items);
         let refreshed = mappings
             .iter()
             .map(|item| (item.entity_kind, item.entity_id.clone()))
@@ -806,12 +812,51 @@ impl AppUseCase {
             .collect())
     }
 
+    /// The file names Scryer holds for each of `title_ids`; a file whose path
+    /// ends in no name counts under an empty one. One read for all of them.
+    async fn file_names_by_title(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<HashMap<String, BTreeSet<String>>> {
+        let mut names = HashMap::<String, BTreeSet<String>>::new();
+        if title_ids.is_empty() {
+            return Ok(names);
+        }
+        for file in self
+            .services
+            .library
+            .media_files
+            .list_media_file_summaries_for_titles(title_ids)
+            .await?
+        {
+            let name = Path::new(&file.file_path)
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or_default();
+            names
+                .entry(file.title_id)
+                .or_default()
+                .insert(name.to_string());
+        }
+        Ok(names)
+    }
+
+    /// The mappings of a catalog of recent items and, by title id, the item to
+    /// open for each movie it shows to have several items.
+    ///
+    /// Recent items are not all of a movie's items: a new edition is there
+    /// alone while the older one is not. So one matching item stands for a
+    /// whole movie only when nothing says there are others: the last full scan
+    /// did not list several, and Scryer holds one file of the movie, or the
+    /// item names all of them, or it is the item already stored on a server
+    /// that names no files. Any other movie waits for the next full scan, and
+    /// one whose stored item is a different one has several.
     async fn playback_mappings_for_catalog_entities(
         &self,
         connection: &MediaServerConnection,
         catalog: &CatalogIndex,
         entities: &[PlaybackEntityKey],
-    ) -> AppResult<Vec<MediaServerPlaybackItem>> {
+    ) -> AppResult<(Vec<MediaServerPlaybackItem>, HashMap<String, String>)> {
         let requested_titles = entities
             .iter()
             .filter(|(kind, _)| *kind == MediaServerPlaybackEntityKind::Title)
@@ -843,8 +888,9 @@ impl AppUseCase {
         let mut mappings = Vec::new();
         let now = Utc::now();
 
-        // One read for the titles, and one for the stored series items of the
-        // series the catalog no longer matches by itself.
+        // One read for the titles, and one for the stored items of the series
+        // the catalog no longer matches by itself and of the movies whose one
+        // recent item may not be all of them.
         let titles = self
             .services
             .catalog
@@ -862,12 +908,51 @@ impl AppUseCase {
                 (title, kind, catalog.title_match(title, kind))
             })
             .collect::<Vec<_>>();
-        let unmatched_series = matched
+        let requested_movies = || {
+            matched.iter().filter(|(title, kind, _)| {
+                *kind == MediaServerCatalogItemKind::Movie && requested_titles.contains(&title.id)
+            })
+        };
+        let editions = requested_movies()
+            .filter(|(_, _, item)| item.is_none())
+            .map(|(title, _, _)| (title.id.as_str(), catalog.movie_editions(title)))
+            .filter(|(_, items)| !items.is_empty())
+            .collect::<Vec<_>>();
+        let mut edition_items = self
+            .edition_items_to_open(editions)
+            .await?
+            .into_iter()
+            .collect::<HashMap<_, _>>();
+
+        let listed_editions = &self.services.integrations.media_server_edition_items;
+        let lone_items = requested_movies()
+            .filter_map(|(title, _, item)| Some((title.id.as_str(), (*item)?)))
+            .filter(|(title_id, _)| !listed_editions.lists(&connection.id, title_id))
+            .collect::<HashMap<_, _>>();
+        let file_names = self
+            .file_names_by_title(
+                &lone_items
+                    .keys()
+                    .map(|title_id| title_id.to_string())
+                    .collect::<Vec<_>>(),
+            )
+            .await?;
+        let (whole_movies, unsure_movies): (HashMap<_, _>, HashMap<_, _>) =
+            lone_items.into_iter().partition(|(title_id, item)| {
+                file_names.get(*title_id).is_none_or(|names| {
+                    names.len() <= 1 || names.iter().all(|name| item.file_names.contains(name))
+                })
+            });
+
+        let stored_items_wanted = matched
             .iter()
-            .filter(|(_, kind, item)| *kind == MediaServerCatalogItemKind::Series && item.is_none())
+            .filter(|(title, kind, item)| {
+                (*kind == MediaServerCatalogItemKind::Series && item.is_none())
+                    || unsure_movies.contains_key(title.id.as_str())
+            })
             .map(|(title, _, _)| (MediaServerPlaybackEntityKind::Title, title.id.clone()))
             .collect::<Vec<_>>();
-        let stored_series_items = if unmatched_series.is_empty() {
+        let stored_title_items = if stored_items_wanted.is_empty() {
             HashMap::new()
         } else {
             self.services
@@ -875,7 +960,7 @@ impl AppUseCase {
                 .media_server_connections
                 .list_playback_items_for_entities_on_connection(
                     Some(&connection.id),
-                    &unmatched_series,
+                    &stored_items_wanted,
                 )
                 .await?
                 .into_iter()
@@ -887,9 +972,27 @@ impl AppUseCase {
                 .collect::<HashMap<_, _>>()
         };
 
-        for (title, kind, matched_title) in matched {
+        // The same item again is the whole movie as far as a server that names
+        // no files can say; another item is a second one.
+        let mut unchanged_movies = HashSet::new();
+        for (title_id, item) in unsure_movies {
+            match stored_title_items.get(title_id) {
+                Some(stored) if *stored != item.provider_item_id => {
+                    edition_items.insert(title_id.to_string(), item.provider_item_id.clone());
+                }
+                Some(_) if item.file_names.is_empty() => {
+                    unchanged_movies.insert(title_id);
+                }
+                _ => {}
+            }
+        }
+
+        for (title, kind, matched_title) in matched.iter().copied() {
             if requested_titles.contains(&title.id)
                 && let Some(item) = matched_title
+                && (kind != MediaServerCatalogItemKind::Movie
+                    || whole_movies.contains_key(title.id.as_str())
+                    || unchanged_movies.contains(title.id.as_str()))
             {
                 mappings.push(playback_item(
                     connection,
@@ -904,7 +1007,7 @@ impl AppUseCase {
             }
             let series_provider_item_id = match matched_title {
                 Some(item) => Some(item.provider_item_id.clone()),
-                None => stored_series_items.get(&title.id).cloned(),
+                None => stored_title_items.get(&title.id).cloned(),
             };
             let Some(series_provider_item_id) = series_provider_item_id else {
                 continue;
@@ -927,7 +1030,7 @@ impl AppUseCase {
             }
             seasons.push_into(&mut mappings, connection, now);
         }
-        Ok(mappings)
+        Ok((mappings, edition_items))
     }
 }
 

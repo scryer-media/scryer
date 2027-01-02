@@ -382,6 +382,17 @@ impl RecheckFixture {
         matcher: &str,
         seed: Seed,
     ) -> (String, Vec<scryer_domain::UserMediaSignal>) {
+        self.run_prepared(matcher, seed, |_| {}).await
+    }
+
+    /// As [`Self::run_with`], with `prepare` given the seeded title's id
+    /// before the rule is evaluated.
+    async fn run_prepared(
+        &self,
+        matcher: &str,
+        seed: Seed,
+        prepare: impl FnOnce(&str),
+    ) -> (String, Vec<scryer_domain::UserMediaSignal>) {
         let title = self
             .app
             .add_title(
@@ -426,6 +437,7 @@ impl RecheckFixture {
                     last_seen_at: Utc::now(),
                 });
         }
+        prepare(&title.id);
         self.arm_and_evaluate(scryer_domain::LifecycleRuleSubjectKind::Title, matcher)
             .await;
         let before = self.stored_facts(&title.id).await;
@@ -816,6 +828,47 @@ async fn a_title_with_no_mapped_item_is_held() {
                 stored_play: false,
                 file: true,
                 mapped: false,
+            },
+        )
+        .await;
+
+    assert_eq!(fixture.rechecks.load(Ordering::SeqCst), 0);
+    fixture
+        .assert_held(
+            &title_id,
+            execution_reason::ExecutionReason::WatchRecheckUnmapped.code(),
+        )
+        .await;
+}
+
+/// A movie the server holds as several items, with a mapping left from when
+/// it had one: that item unplayed says nothing of the others, so it is held
+/// without a read.
+#[tokio::test]
+async fn a_mapped_title_the_server_holds_as_several_items_is_held() {
+    let fixture = recheck_app(Ok(ProviderItemRecheck {
+        parent_item_ids: Vec::new(),
+        participants: vec![live(VIEWER_EXTERNAL_ID, false, None)],
+        history: Vec::new(),
+    }));
+    let (title_id, _) = fixture
+        .run_prepared(
+            NOBODY_WATCHED_SOURCE,
+            Seed {
+                stored_play: false,
+                file: true,
+                mapped: true,
+            },
+            |title_id| {
+                fixture
+                    .app
+                    .services
+                    .integrations
+                    .media_server_edition_items
+                    .add(
+                        CONNECTION_ID,
+                        HashMap::from([(title_id.to_string(), "srv-other-edition".to_string())]),
+                    );
             },
         )
         .await;
