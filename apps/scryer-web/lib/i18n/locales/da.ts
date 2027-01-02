@@ -6866,6 +6866,18 @@ const da: LocaleDictionary = {
   "discovery.section.loadMore": "Indlæs flere",
   "discovery.panel.inLibrary": "I dit bibliotek",
   "discovery.panel.watchTrailer": "Se trailer",
+  "discovery.panel.trailer": "Trailer",
+  "discovery.panel.playTrailer": "Afspil traileren til {{title}}",
+  "discovery.panel.openTrailer": "Åbn i en ny fane",
+  "discovery.panel.noTrailer":
+    "Der er ikke angivet nogen trailer til denne titel.",
+  "discovery.panel.noWatchOffers":
+    "Der er ikke angivet tilbud om streaming, leje eller køb i dit land.",
+  "discovery.panel.noCast": "Der er ikke angivet medvirkende for denne titel.",
+  "discovery.panel.mediaFailed":
+    "Medvirkende, trailer og hvor titlen kan ses, kunne ikke indlæses.",
+  "discovery.panel.relatedFailed": "Lignende titler kunne ikke indlæses.",
+  "discovery.panel.noRelated": "Der kendes endnu ingen lignende titler.",
   "discovery.panel.becauseOf": "Foreslået på grund af {{titles}}",
   "discovery.panel.partOfCollection": "En del af {{collection}}",
   "discovery.panel.detailFailed": "Kunne ikke indlæse mere om denne titel.",

@@ -6898,6 +6898,17 @@ const sr: LocaleDictionary = {
   "discovery.section.loadMore": "Учитај још",
   "discovery.panel.inLibrary": "У вашој библиотеци",
   "discovery.panel.watchTrailer": "Погледај трејлер",
+  "discovery.panel.trailer": "Трејлер",
+  "discovery.panel.playTrailer": "Пусти трејлер за {{title}}",
+  "discovery.panel.openTrailer": "Отвори у новој картици",
+  "discovery.panel.noTrailer": "За овај наслов није наведен трејлер.",
+  "discovery.panel.noWatchOffers":
+    "За вашу земљу нису наведене понуде за стриминг, изнајмљивање или куповину.",
+  "discovery.panel.noCast": "За овај наслов нису наведени глумци.",
+  "discovery.panel.mediaFailed":
+    "Није могуће учитати глумце, трејлер и где се наслов може гледати.",
+  "discovery.panel.relatedFailed": "Није могуће учитати сличне наслове.",
+  "discovery.panel.noRelated": "Слични наслови још нису познати.",
   "discovery.panel.becauseOf": "Предложено због: {{titles}}",
   "discovery.panel.partOfCollection": "Део колекције {{collection}}",
   "discovery.panel.detailFailed": "Није могуће учитати више о овом наслову.",

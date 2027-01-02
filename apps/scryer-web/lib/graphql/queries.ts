@@ -2437,6 +2437,76 @@ export const discoveryPanelSubjectQuery = `query DiscoveryPanelSubject($input: D
   }
 }`;
 
+/** What the discovery title panel shows of a title's item beyond its card. */
+export const discoveryPanelDetailQuery = `query DiscoveryPanelDetail($input: DiscoveryItemDetailInput!) {
+  discoveryItemDetail(input: $input) {
+    targetKey
+    targetKind
+    backgroundUrl
+    overview
+    canonicalTags {
+      category
+      name
+    }
+    rating
+    ratingSources
+    externalRatings {
+      source
+      value
+      score
+      normalized
+      votes
+      url
+    }
+    externalIds {
+      source
+      kind
+      id
+      key
+    }
+    sourceTags
+    matchedSubjectTitles
+    tmdbCollectionId
+    tmdbCollectionName
+  }
+}`;
+
+/** What the metadata gateway adds: facts, cast, trailers and where to watch. */
+export const discoveryTitleMediaQuery = `query DiscoveryTitleMedia($input: DiscoveryItemDetailInput!) {
+  discoveryTitleMedia(input: $input) {
+    slug
+    status
+    runtimeMinutes
+    studio
+    seasonCount
+    certificationLabel
+    credits {
+      kind
+      personName
+      personOriginalName
+      personImageUrl
+      character
+      language
+      billingOrder
+      episodeCount
+    }
+    trailers {
+      site
+      key
+      url
+      language
+      name
+      kind
+      official
+    }
+    watchProviders {
+      providerId
+      name
+      access
+    }
+  }
+}`;
+
 /** The cards of the other films in a film's collection, oldest first. */
 export const discoveryCollectionMemberCardsQuery = `query DiscoveryCollectionMemberCards($input: DiscoveryCollectionMembersInput!) {
   discoveryCollectionMembers(input: $input) {
@@ -6015,86 +6085,6 @@ export const metadataSeriesSummaryQuery = `query MetadataSeriesSummary($input: M
       url
     }
     genresAndThemes
-  }
-}`;
-
-/** The facts and cast the discovery title panel adds to a movie's item. */
-export const metadataMoviePanelQuery = `query MetadataMoviePanel($input: MetadataMovieInput!) {
-  metadataMovie(input: $input) {
-    slug
-    status
-    runtimeMinutes
-    studio
-    tmdbReleaseDate
-    trailers {
-      site
-      key
-      url
-      language
-      name
-      kind
-      official
-    }
-    credits {
-      kind
-      personName
-      personOriginalName
-      personImageUrl
-      character
-      language
-      billingOrder
-      episodeCount
-    }
-  }
-}`;
-
-/** The same for a series, with its season numbers and no episodes. */
-export const metadataSeriesPanelQuery = `query MetadataSeriesPanel($input: MetadataSeriesInput!) {
-  metadataSeries(input: $input) {
-    slug
-    status
-    runtimeMinutes
-    network
-    firstAired
-    seasons {
-      number
-    }
-    trailers {
-      site
-      key
-      url
-      language
-      name
-      kind
-      official
-    }
-    credits {
-      kind
-      personName
-      personOriginalName
-      personImageUrl
-      character
-      language
-      billingOrder
-      episodeCount
-    }
-  }
-}`;
-
-const TITLE_WATCH_PROVIDER_FIELDS = `
-    watchProviders {
-      providerId
-      name
-      access
-    }`;
-
-export const metadataMovieWatchProvidersQuery = `query MetadataMovieWatchProviders($input: MetadataMovieInput!) {
-  metadataMovie(input: $input) {${TITLE_WATCH_PROVIDER_FIELDS}
-  }
-}`;
-
-export const metadataSeriesWatchProvidersQuery = `query MetadataSeriesWatchProviders($input: MetadataSeriesInput!) {
-  metadataSeries(input: $input) {${TITLE_WATCH_PROVIDER_FIELDS}
   }
 }`;
 

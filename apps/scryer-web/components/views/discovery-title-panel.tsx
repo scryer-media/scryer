@@ -3,12 +3,15 @@ import {
   ArrowLeft,
   Check,
   EyeOff,
+  Film,
   Heart,
   Layers,
-  Play,
   Plus,
   Send,
+  Sparkles,
   Tv,
+  Users,
+  type LucideIcon,
 } from "lucide-react";
 
 import {
@@ -24,6 +27,7 @@ import { OwnRequestBadge } from "@/components/common/own-request-badge";
 import { HorizontalRailScrollGroup } from "@/components/common/horizontal-scroll-fade";
 import { TitlePosterSlot } from "@/components/title-poster-slot";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ActionTooltip } from "@/components/ui/tooltip";
 import {
   TitleWorkspaceHero,
@@ -36,11 +40,13 @@ import { TitleCastStrip } from "@/components/views/title-cast-strip";
 import { TitleDubCastStrip } from "@/components/views/title-dub-cast-strip";
 import { TitleMoreLikeThisStrip } from "@/components/views/title-more-like-this-strip";
 import { TitleRatingsStrip } from "@/components/views/title-ratings-strip";
+import { TitleTrailerPlayer } from "@/components/views/title-trailer-player";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
   useDiscoveryTitlePanel,
   type DiscoveryPanelSubject,
   type TitleWatchAccess,
+  type TitleWatchProvider,
 } from "@/lib/hooks/use-discovery-title-panel";
 import type { CatalogDiscoveryItem } from "@/lib/types/discovery";
 import {
@@ -51,11 +57,15 @@ import {
   discoveryItemDisplayTitle,
   discoveryTopReasonKey,
 } from "@/lib/utils/discovery-display";
+import { pickDiscoveryTrailer } from "@/lib/utils/discovery-trailer";
 import { cn } from "@/lib/utils";
 import type { OwnRequestState } from "@/lib/utils/own-request-state";
 import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
 import { formatRuntimeLabel } from "@/lib/utils/runtime-label";
-import { titleCastOriginalCredits } from "@/lib/utils/title-cast";
+import {
+  titleCastDubLanguages,
+  titleCastOriginalCredits,
+} from "@/lib/utils/title-cast";
 
 /** The order offers are listed in: what a subscription covers comes first. */
 const WATCH_ACCESS_ORDER: readonly TitleWatchAccess[] = [
@@ -93,24 +103,109 @@ type Props = {
   className?: string;
 };
 
-/** Stands in for a strip of cards while they load. */
-function LoadingStrip({ title }: { title: string }) {
+/** A section of the panel under its heading, in the panel's own surface. */
+function PanelSection({
+  icon,
+  title,
+  children,
+}: {
+  icon: LucideIcon;
+  title: string;
+  children: React.ReactNode;
+}) {
   return (
     <TitleWorkspaceSectionCard className="rounded-[14px] bg-[var(--scry-surf)]">
-      <TitleWorkspaceSectionHeader icon={Layers} title={title} />
+      <TitleWorkspaceSectionHeader icon={icon} title={title} />
+      {children}
+    </TitleWorkspaceSectionCard>
+  );
+}
+
+/** A section with nothing in it, and why. */
+function PanelNote({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="m-0 text-[12.5px] leading-5 text-[var(--scry-muted2)]">
+      {children}
+    </p>
+  );
+}
+
+/** A part that could not be read, with a way to ask again. */
+function PanelFailure({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry: () => void;
+}) {
+  const t = useTranslate();
+  return (
+    <div
+      role="alert"
+      className="flex flex-wrap items-center gap-2 text-[12.5px] text-[var(--scry-muted2)]"
+    >
+      <span>{message}</span>
+      <Button type="button" size="sm" variant="outline" onClick={onRetry}>
+        {t("label.retry")}
+      </Button>
+    </div>
+  );
+}
+
+/** Stands in for a strip of cards while they load. */
+function LoadingStrip({ icon, title }: { icon: LucideIcon; title: string }) {
+  return (
+    <PanelSection icon={icon} title={title}>
       <div
         aria-busy="true"
         aria-label={title}
-        className="flex h-36 gap-[11px] overflow-hidden"
+        className="flex h-40 gap-[11px] overflow-hidden"
       >
-        {[0, 1, 2, 3].map((index) => (
-          <div
+        {[0, 1, 2, 3, 4, 5].map((index) => (
+          <Skeleton
             key={index}
-            className="h-36 w-24 shrink-0 animate-pulse rounded-[10px] bg-white/[0.06]"
+            className="h-40 w-28 shrink-0 rounded-[10px] bg-white/[0.06]"
           />
         ))}
       </div>
-    </TitleWorkspaceSectionCard>
+    </PanelSection>
+  );
+}
+
+/** The services offering the title, by how they offer it. */
+function WatchOffers({ providers }: { providers: TitleWatchProvider[] }) {
+  const t = useTranslate();
+  return (
+    <>
+      <dl className="m-0 space-y-2.5">
+        {WATCH_ACCESS_ORDER.map((access) => {
+          const offered = providers.filter(
+            (provider) => provider.access === access,
+          );
+          if (offered.length === 0) return null;
+          return (
+            <div key={access}>
+              <dt className="text-[11px] font-bold uppercase tracking-[0.04em] text-[var(--scry-muted2)]">
+                {t(WATCH_ACCESS_LABEL_KEY[access])}
+              </dt>
+              <dd className="m-0 mt-1 flex min-w-0 flex-wrap gap-1.5">
+                {offered.map((provider) => (
+                  <span
+                    key={provider.providerId}
+                    className="rounded-[8px] border border-[var(--scry-border2)] bg-white/[0.04] px-2.5 py-1 text-xs text-[var(--scry-text2)]"
+                  >
+                    {provider.name}
+                  </span>
+                ))}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+      <p className="m-0 mt-3 text-[11px] text-[var(--scry-faint2)]">
+        {t("discovery.panel.watchAttribution")}
+      </p>
+    </>
   );
 }
 
@@ -138,17 +233,17 @@ export function DiscoveryTitlePanel({
 }: Props) {
   const t = useTranslate();
   const {
-    detail,
-    detailLoading,
-    detailFailed,
-    facts,
-    trailer,
-    watchProviders,
+    detail: detailPart,
+    media: mediaPart,
     related,
     collection,
-    retry,
+    retryDetail,
+    retryMedia,
+    retryRelated,
     retryCollection,
   } = useDiscoveryTitlePanel(subject);
+  const detail = detailPart.state === "ready" ? detailPart.value : null;
+  const media = mediaPart.state === "ready" ? mediaPart.value : null;
   const scrollRef = React.useRef<HTMLDivElement | null>(null);
   React.useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 });
@@ -177,13 +272,14 @@ export function DiscoveryTitlePanel({
         .filter(Boolean),
     ),
   ].slice(0, 4);
-  const statusLabel = localizedTitleStatus(t, facts?.status);
-  const studio = facts?.studioOrNetwork?.trim() || null;
+  const statusLabel = localizedTitleStatus(t, media?.status);
+  const certification = media?.certificationLabel?.trim() || null;
   const mutedFacts = [
-    formatRuntimeLabel(facts?.runtimeMinutes),
-    facts?.seasonCount
-      ? t("discovery.panel.seasonCount", { count: facts.seasonCount })
+    formatRuntimeLabel(media?.runtimeMinutes),
+    media?.seasonCount
+      ? t("discovery.panel.seasonCount", { count: media.seasonCount })
       : null,
+    media?.studio?.trim() || null,
   ].filter((value): value is string => Boolean(value));
 
   const reasonKey = discoveryTopReasonKey(subject.topReason ?? null);
@@ -192,7 +288,17 @@ export function DiscoveryTitlePanel({
   const collectionTitle = t("discovery.panel.collectionFilms", {
     collection: collectionName ?? "",
   });
-  const credits = facts?.credits ?? [];
+  const credits = media?.credits ?? [];
+  const originalCast = titleCastOriginalCredits(credits);
+  const hasCast =
+    originalCast.length > 0 || titleCastDubLanguages(credits).length > 0;
+  const trailer = pickDiscoveryTrailer(media?.trailers ?? []);
+  const watchProviders = media?.watchProviders ?? [];
+  const posterUrl = selectPosterVariantUrl(subject.posterUrl, "w250");
+  const relatedTitle = t("title.contextMoreLikeThis");
+  const trailerTitle = t("discovery.panel.trailer");
+  const watchTitle = t("discovery.panel.whereToWatch");
+  const castTitle = t("title.topBilledCast");
 
   return (
     <aside
@@ -206,9 +312,9 @@ export function DiscoveryTitlePanel({
     >
       <div
         ref={scrollRef}
-        className="min-h-0 flex-1 overflow-y-auto p-4 pb-[max(2rem,calc(1rem+env(safe-area-inset-bottom)))] max-sm:px-2"
+        className="min-h-0 flex-1 overflow-y-auto p-4 pb-[max(2rem,calc(1rem+env(safe-area-inset-bottom)))] max-sm:px-2 sm:p-5 sm:pb-5"
       >
-        <div className="-mx-4 -mt-4 max-sm:-mx-2">
+        <div className="-mx-4 -mt-4 max-sm:-mx-2 sm:-mx-5 sm:-mt-5">
           <TitleWorkspaceHero
             backgroundUrl={detail?.backgroundUrl ?? null}
             closeLabel={t("label.close")}
@@ -230,7 +336,7 @@ export function DiscoveryTitlePanel({
           >
             <TitleWorkspacePosterFrame belowLeadingAction={Boolean(onBack)}>
               <TitlePosterSlot
-                src={selectPosterVariantUrl(subject.posterUrl, "w250")}
+                src={posterUrl}
                 alt={t("media.posterAlt", { name })}
                 className="h-full w-full object-cover"
                 placeholderClassName="flex h-full w-full items-center justify-center px-2 text-center text-[11px] text-[var(--scry-muted3)]"
@@ -268,35 +374,36 @@ export function DiscoveryTitlePanel({
                   </span>
                 ) : null}
                 {statusLabel ? (
-                  <span className="inline-flex h-6 items-center rounded-[5px] border border-[var(--scry-border2)] px-1.5 text-[11px] font-semibold text-[var(--scry-muted2)]">
+                  <span className="inline-flex h-6 items-center rounded-[7px] bg-[rgba(var(--scry-accent-rgb),0.15)] px-2.5 text-[11px] font-semibold text-[var(--scry-accent-text)]">
                     {statusLabel}
                   </span>
                 ) : null}
-                {studio ? (
-                  <ActionTooltip content={studio}>
-                    <span
-                      tabIndex={0}
-                      className="block h-6 max-w-[12rem] truncate rounded-[5px] text-[12px] font-medium leading-6 text-[var(--scry-muted2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)]"
-                    >
-                      {studio}
-                    </span>
-                  </ActionTooltip>
+                {certification ? (
+                  <span className="inline-flex h-6 max-w-[8rem] items-center truncate rounded-[5px] border border-[var(--scry-border2)] px-1.5 text-[11px] font-bold tracking-wide text-[var(--scry-ink2)] dark:border-white/25 dark:text-[#e6ebf7]">
+                    {certification}
+                  </span>
                 ) : null}
                 {mutedFacts.map((fact, index) => (
                   <span
                     key={`${index}-${fact}`}
-                    className="inline-flex h-6 items-center text-[12px] font-medium text-[var(--scry-muted2)]"
+                    className="text-[12px] font-medium leading-6 text-[var(--scry-muted2)]"
                   >
                     {fact}
                   </span>
                 ))}
+                {mediaPart.state === "loading" ? (
+                  <Skeleton
+                    aria-hidden="true"
+                    className="h-6 w-36 rounded-[7px] bg-white/[0.06]"
+                  />
+                ) : null}
               </div>
               {genreLabels.length > 0 ? (
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {genreLabels.map((genre) => (
                     <span
                       key={genre}
-                      className="inline-flex h-6 max-w-[9.5rem] items-center rounded-[7px] border border-[var(--scry-border2)] bg-[var(--scry-soft)] px-2.5 text-[11px] font-medium text-[var(--scry-muted)]"
+                      className="inline-flex h-6 max-w-[9.5rem] items-center rounded-[7px] border border-[var(--scry-border2)] bg-[var(--scry-soft)] px-2.5 text-[11px] font-semibold text-[var(--scry-ink2)] dark:border-white/10 dark:bg-white/[0.06] dark:text-[#cfd7ee]"
                     >
                       <span className="min-w-0 truncate">{genre}</span>
                     </span>
@@ -340,40 +447,37 @@ export function DiscoveryTitlePanel({
                   })}
                 </p>
               ) : null}
-              {detailLoading ? (
-                <div
+              {detailPart.state === "loading" ? (
+                <Skeleton
                   aria-busy="true"
-                  className="mt-3 h-[6.25rem] animate-pulse rounded-[8px] bg-white/[0.06]"
+                  aria-label={t("label.loading")}
+                  className="mt-3 h-[6.25rem] rounded-[8px] bg-white/[0.06]"
                 />
-              ) : detail?.overview ? (
-                <p className="mt-3 whitespace-pre-line text-[12.5px] leading-5 text-[var(--scry-muted)] dark:text-[#b7c0dd]">
-                  {detail.overview}
-                </p>
-              ) : detailFailed ? (
-                <div className="mt-3 flex flex-wrap items-center gap-2 text-[12.5px] text-[var(--scry-muted2)]">
-                  <span>{t("discovery.panel.detailFailed")}</span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={retry}
-                  >
-                    {t("label.retry")}
-                  </Button>
+              ) : detailPart.state === "failed" ? (
+                <div className="mt-3">
+                  <PanelFailure
+                    message={t("discovery.panel.detailFailed")}
+                    onRetry={retryDetail}
+                  />
                 </div>
-              ) : null}
+              ) : (
+                <p className="mt-3 whitespace-pre-line text-[12.5px] leading-5 text-[var(--scry-muted)] dark:text-[#b7c0dd]">
+                  {detail?.overview?.trim() ||
+                    t("title.descriptionUnavailable")}
+                </p>
+              )}
               {hasExternalLinks ? (
-                <div className="mt-3 flex flex-wrap items-center gap-2 [&_a]:h-8 [&_a]:rounded-[8px] [&_a]:border-[var(--scry-border2)]">
+                <div className="mt-auto flex flex-wrap items-center gap-2 pt-3 [&_a]:h-8 [&_a]:rounded-[8px] [&_a]:border-[var(--scry-border2)] [&_a]:bg-[var(--scry-soft)] [&_a]:px-2.5 [&_a]:py-1 [&_a]:text-[11px] [&_a]:text-[var(--scry-ink2)] [&_a:hover]:bg-[var(--scry-hover)] [&_img]:h-4 [&_img]:w-4 [&_span]:text-[var(--scry-ink2)] dark:[&_a]:border-white/10 dark:[&_a]:bg-white/[0.07] dark:[&_a]:text-[#dbe4fb] dark:[&_a:hover]:bg-white/[0.12] dark:[&_span]:text-[#dbe4fb]">
                   <ImdbExternalLink imdbId={externalId("imdb")} />
                   {movie ? (
                     <TvdbMovieExternalLink
                       tvdbId={externalId("tvdb")}
-                      slug={facts?.slug}
+                      slug={media?.slug}
                     />
                   ) : (
                     <TvdbSeriesExternalLink
                       tvdbId={externalId("tvdb")}
-                      slug={facts?.slug}
+                      slug={media?.slug}
                     />
                   )}
                   <TmdbExternalLink
@@ -403,14 +507,6 @@ export function DiscoveryTitlePanel({
               {t(canAdd ? "discovery.add" : "discovery.request")}
             </Button>
           ) : null}
-          {trailer ? (
-            <Button asChild variant="outline" className="gap-2">
-              <a href={trailer.url} target="_blank" rel="noreferrer noopener">
-                <Play className="h-4 w-4" />
-                {t("discovery.panel.watchTrailer")}
-              </a>
-            </Button>
-          ) : null}
           {onDismiss && !owned ? (
             <Button
               type="button"
@@ -425,67 +521,87 @@ export function DiscoveryTitlePanel({
         </div>
 
         <div className="mt-3 space-y-3">
-          {watchProviders.length > 0 ? (
-            <TitleWorkspaceSectionCard className="rounded-[14px] bg-[var(--scry-surf)]">
-              <TitleWorkspaceSectionHeader
-                icon={Tv}
-                title={t("discovery.panel.whereToWatch")}
+          {mediaPart.state === "failed" ? (
+            <PanelSection icon={Film} title={trailerTitle}>
+              <PanelFailure
+                message={t("discovery.panel.mediaFailed")}
+                onRetry={retryMedia}
               />
-              <dl className="m-0 space-y-2.5">
-                {WATCH_ACCESS_ORDER.map((access) => {
-                  const offered = watchProviders.filter(
-                    (provider) => provider.access === access,
-                  );
-                  if (offered.length === 0) return null;
-                  return (
-                    <div key={access} className="flex items-start gap-3">
-                      <dt className="w-16 shrink-0 pt-1 text-[11px] font-bold uppercase tracking-[0.04em] text-[var(--scry-muted2)]">
-                        {t(WATCH_ACCESS_LABEL_KEY[access])}
-                      </dt>
-                      <dd className="m-0 flex min-w-0 flex-wrap gap-1.5">
-                        {offered.map((provider) => (
-                          <span
-                            key={provider.providerId}
-                            className="rounded-[8px] border border-[var(--scry-border2)] bg-white/[0.04] px-2.5 py-1 text-xs text-[var(--scry-text2)]"
-                          >
-                            {provider.name}
-                          </span>
-                        ))}
-                      </dd>
-                    </div>
-                  );
-                })}
-              </dl>
-              <p className="m-0 mt-3 text-[11px] text-[var(--scry-faint2)]">
-                {t("discovery.panel.watchAttribution")}
-              </p>
-            </TitleWorkspaceSectionCard>
-          ) : null}
-          {!collectionName ? null : collection.state === "loading" ? (
-            <LoadingStrip title={collectionTitle} />
-          ) : collection.state === "failed" ? (
-            <TitleWorkspaceSectionCard className="rounded-[14px] bg-[var(--scry-surf)]">
-              <TitleWorkspaceSectionHeader
-                icon={Layers}
-                title={collectionTitle}
-              />
-              <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-[var(--scry-muted2)]">
-                <span>{t("discovery.panel.collectionFilmsFailed")}</span>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={retryCollection}
-                >
-                  {t("label.retry")}
-                </Button>
+            </PanelSection>
+          ) : (
+            <>
+              {/* Side by side where the panel has room, whatever the page's
+                  own width is. */}
+              <div className="@container">
+                <div className="grid gap-3 @[34rem]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] [&>*]:min-w-0">
+                  {trailer ? (
+                    <TitleTrailerPlayer
+                      key={`${subject.targetKey} ${trailer.site} ${trailer.key} ${trailer.url}`}
+                      trailer={trailer}
+                      titleName={name}
+                      imageUrl={detail?.backgroundUrl ?? posterUrl ?? null}
+                    />
+                  ) : (
+                    <PanelSection icon={Film} title={trailerTitle}>
+                      {mediaPart.state === "loading" ? (
+                        <Skeleton
+                          aria-busy="true"
+                          aria-label={trailerTitle}
+                          className="aspect-video w-full rounded-[10px] bg-white/[0.06]"
+                        />
+                      ) : (
+                        <PanelNote>{t("discovery.panel.noTrailer")}</PanelNote>
+                      )}
+                    </PanelSection>
+                  )}
+                  <PanelSection icon={Tv} title={watchTitle}>
+                    {mediaPart.state === "loading" ? (
+                      <div
+                        aria-busy="true"
+                        aria-label={watchTitle}
+                        className="space-y-2"
+                      >
+                        <Skeleton className="h-7 w-4/5 rounded-[8px] bg-white/[0.06]" />
+                        <Skeleton className="h-7 w-3/5 rounded-[8px] bg-white/[0.06]" />
+                      </div>
+                    ) : watchProviders.length > 0 ? (
+                      <WatchOffers providers={watchProviders} />
+                    ) : (
+                      <PanelNote>
+                        {t("discovery.panel.noWatchOffers")}
+                      </PanelNote>
+                    )}
+                  </PanelSection>
+                </div>
               </div>
-            </TitleWorkspaceSectionCard>
+              {mediaPart.state === "loading" ? (
+                <LoadingStrip icon={Users} title={castTitle} />
+              ) : hasCast ? (
+                <HorizontalRailScrollGroup>
+                  <TitleCastStrip credits={originalCast} />
+                  <TitleDubCastStrip credits={credits} />
+                </HorizontalRailScrollGroup>
+              ) : (
+                <PanelSection icon={Users} title={castTitle}>
+                  <PanelNote>{t("discovery.panel.noCast")}</PanelNote>
+                </PanelSection>
+              )}
+            </>
+          )}
+          {!collectionName ? null : collection.state === "loading" ? (
+            <LoadingStrip icon={Layers} title={collectionTitle} />
+          ) : collection.state === "failed" ? (
+            <PanelSection icon={Layers} title={collectionTitle}>
+              <PanelFailure
+                message={t("discovery.panel.collectionFilmsFailed")}
+                onRetry={retryCollection}
+              />
+            </PanelSection>
           ) : collection.state === "ready" ? (
             <TitleMoreLikeThisStrip
               title={collectionTitle}
               icon={Layers}
-              items={collection.items}
+              items={collection.value}
               fallbackYearLabel=""
               canAddItem={canAddRelated}
               canRequestItem={canRequestRelated}
@@ -493,11 +609,22 @@ export function DiscoveryTitlePanel({
               onOpenItem={onOpenRelated}
             />
           ) : null}
-          {related === null ? (
-            <LoadingStrip title={t("title.contextMoreLikeThis")} />
+          {related.state === "loading" ? (
+            <LoadingStrip icon={Sparkles} title={relatedTitle} />
+          ) : related.state === "failed" ? (
+            <PanelSection icon={Sparkles} title={relatedTitle}>
+              <PanelFailure
+                message={t("discovery.panel.relatedFailed")}
+                onRetry={retryRelated}
+              />
+            </PanelSection>
+          ) : related.value.length === 0 ? (
+            <PanelSection icon={Sparkles} title={relatedTitle}>
+              <PanelNote>{t("discovery.panel.noRelated")}</PanelNote>
+            </PanelSection>
           ) : (
             <TitleMoreLikeThisStrip
-              items={related}
+              items={related.value}
               fallbackYearLabel=""
               canAddItem={canAddRelated}
               canRequestItem={canRequestRelated}
@@ -505,11 +632,6 @@ export function DiscoveryTitlePanel({
               onOpenItem={onOpenRelated}
             />
           )}
-
-          <HorizontalRailScrollGroup>
-            <TitleCastStrip credits={titleCastOriginalCredits(credits)} />
-            <TitleDubCastStrip credits={credits} />
-          </HorizontalRailScrollGroup>
         </div>
       </div>
     </aside>

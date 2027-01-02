@@ -6966,6 +6966,17 @@ const pl: LocaleDictionary = {
   "discovery.section.loadMore": "Wczytaj więcej",
   "discovery.panel.inLibrary": "W Twojej bibliotece",
   "discovery.panel.watchTrailer": "Obejrzyj zwiastun",
+  "discovery.panel.trailer": "Zwiastun",
+  "discovery.panel.playTrailer": "Odtwórz zwiastun tytułu {{title}}",
+  "discovery.panel.openTrailer": "Otwórz w nowej karcie",
+  "discovery.panel.noTrailer": "Brak zwiastuna dla tego tytułu.",
+  "discovery.panel.noWatchOffers":
+    "Brak ofert streamingu, wypożyczenia lub zakupu dla Twojego kraju.",
+  "discovery.panel.noCast": "Brak obsady dla tego tytułu.",
+  "discovery.panel.mediaFailed":
+    "Nie udało się wczytać obsady, zwiastuna i miejsc, gdzie można obejrzeć tytuł.",
+  "discovery.panel.relatedFailed": "Nie udało się wczytać podobnych tytułów.",
+  "discovery.panel.noRelated": "Nie są jeszcze znane żadne podobne tytuły.",
   "discovery.panel.becauseOf": "Sugerowane ze względu na: {{titles}}",
   "discovery.panel.partOfCollection": "Część kolekcji {{collection}}",
   "discovery.panel.detailFailed":

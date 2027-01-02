@@ -3,12 +3,9 @@ import { useClient } from "urql";
 
 import {
   discoveryCollectionMemberCardsQuery,
-  discoveryItemDetailQuery,
   discoveryNeighborCardsQuery,
-  metadataMoviePanelQuery,
-  metadataMovieWatchProvidersQuery,
-  metadataSeriesPanelQuery,
-  metadataSeriesWatchProvidersQuery,
+  discoveryPanelDetailQuery,
+  discoveryTitleMediaQuery,
 } from "@/lib/graphql/queries";
 import type {
   CatalogDiscoveryItem,
@@ -18,22 +15,10 @@ import type {
 import type { TitleCreditRecord } from "@/lib/types/titles";
 import {
   discoveryItemFacet,
-  externalIdsFromDiscoverySignals,
   normalizedDiscoveryItemFacet,
 } from "@/lib/utils/discovery-actions";
-import {
-  discoveryMetadataInputFromKey,
-  pickDiscoveryTrailer,
-  type MetadataInput,
-  type TitleTrailer,
-} from "@/lib/utils/discovery-panel-lookup";
 import { discoveryLookUpFacet } from "@/lib/utils/discovery-target-keys";
-
-export type {
-  TitleTrailer,
-  TitleTrailerKind,
-  TitleTrailerSite,
-} from "@/lib/utils/discovery-panel-lookup";
+import type { TitleTrailer } from "@/lib/utils/discovery-trailer";
 
 /** What a card must carry for the panel to open on it. */
 export type DiscoveryPanelSubject = Pick<
@@ -54,6 +39,25 @@ export type DiscoveryPanelSubject = Pick<
   topReason?: DiscoveryTopReason | null;
 };
 
+/** What the panel shows of the title's discovery item beyond its card. */
+export type DiscoveryPanelDetail = Pick<
+  DiscoveryItem,
+  | "targetKey"
+  | "targetKind"
+  | "backgroundUrl"
+  | "overview"
+  | "rating"
+  | "ratingSources"
+  | "externalRatings"
+  | "externalIds"
+  | "sourceTags"
+  | "matchedSubjectTitles"
+  | "tmdbCollectionId"
+  | "tmdbCollectionName"
+> & {
+  canonicalTags: Array<{ category: string; name: string }>;
+};
+
 /** GraphQL `TitleWatchAccessValue`. */
 export type TitleWatchAccess = "STREAM" | "RENT" | "BUY";
 
@@ -64,281 +68,192 @@ export type TitleWatchProvider = {
   access: TitleWatchAccess;
 };
 
-/** What the metadata lookup adds to a discovery item. */
-export type DiscoveryPanelFacts = {
+/** GraphQL `DiscoveryTitleMediaPayload`: what the metadata gateway adds. */
+export type DiscoveryTitleMedia = {
   slug: string | null;
   status: string | null;
   runtimeMinutes: number | null;
   /** A movie's studio or a series' network. */
-  studioOrNetwork: string | null;
-  /** ISO date of a movie's release or a series' first airing. */
-  releaseDate: string | null;
+  studio: string | null;
   /** Numbered seasons of a series, specials left out; null for a movie. */
   seasonCount: number | null;
+  certificationLabel: string | null;
   credits: TitleCreditRecord[];
+  trailers: TitleTrailer[];
+  watchProviders: TitleWatchProvider[];
 };
+
+/** One part of the panel, read on its own and shown as soon as it arrives. */
+export type DiscoveryPanelPart<T> =
+  { state: "loading" } | { state: "failed" } | { state: "ready"; value: T };
 
 /** The other films of the collection a film belongs to. */
 export type DiscoveryPanelCollection =
   /** Not a film of a known collection, or not known yet. */
-  | { state: "none" }
-  | { state: "loading" }
-  | { state: "failed" }
-  | { state: "ready"; items: CatalogDiscoveryItem[] };
+  { state: "none" } | DiscoveryPanelPart<CatalogDiscoveryItem[]>;
 
 export type DiscoveryTitlePanelData = {
-  /** The item's own detail; null until read, and when it cannot be read. */
-  detail: DiscoveryItem | null;
-  detailLoading: boolean;
-  detailFailed: boolean;
-  facts: DiscoveryPanelFacts | null;
-  /** The trailer to offer, or null when there is none worth offering. */
-  trailer: TitleTrailer | null;
-  /** Where the title can be watched; empty when unknown or nowhere. */
-  watchProviders: TitleWatchProvider[];
-  /** Related titles; null while they load. */
-  related: CatalogDiscoveryItem[] | null;
+  /** The item's own detail; a null value when there is none. */
+  detail: DiscoveryPanelPart<DiscoveryPanelDetail | null>;
+  /** Facts, cast, trailers and offers; a null value when there are none. */
+  media: DiscoveryPanelPart<DiscoveryTitleMedia | null>;
+  related: DiscoveryPanelPart<CatalogDiscoveryItem[]>;
   collection: DiscoveryPanelCollection;
-  retry: () => void;
-  /** Asks again for the collection's films only. */
+  /** Each asks again for its own part only. */
+  retryDetail: () => void;
+  retryMedia: () => void;
+  retryRelated: () => void;
   retryCollection: () => void;
 };
 
-type PanelState = Omit<
-  DiscoveryTitlePanelData,
-  "retry" | "collection" | "retryCollection"
->;
-
 const RELATED_LIMIT = 12;
-const NO_COLLECTION: DiscoveryPanelCollection = { state: "none" };
+const LOADING = { state: "loading" } as const;
 
-/** The identity the metadata lookup takes, or null when the item names none. */
-export function discoveryMetadataInput(
-  item: Parameters<typeof externalIdsFromDiscoverySignals>[0],
-): MetadataInput | null {
-  const ids = externalIdsFromDiscoverySignals(item);
-  const value = (source: string) =>
-    ids.find((id) => id.source === source)?.value?.trim() || undefined;
-  const positive = (text: string | undefined) => {
-    const parsed = Number(text);
-    return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
-  };
-  const input: MetadataInput = {
-    smgId: positive(value("smg")),
-    tvdbId: value("tvdb"),
-    tmdbId: positive(value("tmdb")),
-    imdbId: value("imdb"),
-  };
-  return input.smgId || input.tvdbId || input.tmdbId || input.imdbId
-    ? input
-    : null;
+/** The field a part reads from its answer; undefined when it is missing. */
+type PartReader<T> = (data: Record<string, unknown>) => T | undefined;
+
+const readDetail: PartReader<DiscoveryPanelDetail | null> = (data) =>
+  data.discoveryItemDetail as DiscoveryPanelDetail | null | undefined;
+const readMedia: PartReader<DiscoveryTitleMedia | null> = (data) =>
+  data.discoveryTitleMedia as DiscoveryTitleMedia | null | undefined;
+const readRelated: PartReader<CatalogDiscoveryItem[]> = (data) =>
+  (data.discoveryNeighbors as { items: CatalogDiscoveryItem[] } | null)?.items;
+const readCollection: PartReader<CatalogDiscoveryItem[]> = (data) =>
+  (data.discoveryCollectionMembers as CatalogDiscoveryItem[] | null) ??
+  undefined;
+
+/**
+ * Reads one part of the panel. Nothing is read while `variables` is null. An
+ * answer counts only for the variables and the attempt it was asked with, so a
+ * change of title never shows the title before it.
+ */
+function usePanelPart<T>(
+  query: string,
+  variables: Record<string, unknown> | null,
+  read: PartReader<T>,
+): [DiscoveryPanelPart<T>, () => void] {
+  const client = useClient();
+  const [attempt, setAttempt] = React.useState(0);
+  const [answer, setAnswer] = React.useState<{
+    variables: Record<string, unknown>;
+    attempt: number;
+    part: DiscoveryPanelPart<T>;
+  } | null>(null);
+
+  React.useEffect(() => {
+    if (!variables) return;
+    let current = true;
+    void client
+      // A title added or requested since an earlier read must not come back
+      // from the cache as still addable.
+      .query(query, variables, { requestPolicy: "network-only" })
+      .toPromise()
+      .then(({ data, error }) => {
+        if (!current) return;
+        const value = data ? read(data) : undefined;
+        // A null beside an error is the error, not an empty answer.
+        const failed = value === undefined || (value === null && error);
+        setAnswer({
+          variables,
+          attempt,
+          part: failed ? { state: "failed" } : { state: "ready", value },
+        });
+      });
+    return () => {
+      current = false;
+    };
+  }, [attempt, client, query, read, variables]);
+
+  const retry = React.useCallback(() => setAttempt((value) => value + 1), []);
+  const part =
+    answer && answer.variables === variables && answer.attempt === attempt
+      ? answer.part
+      : LOADING;
+  return [part, retry];
 }
 
-function isMovieTarget(subject: Pick<DiscoveryPanelSubject, "targetKind">) {
-  return normalizedDiscoveryItemFacet(subject.targetKind) === "MOVIE";
+/** A list without the title the panel is open on. */
+function without(
+  part: DiscoveryPanelPart<CatalogDiscoveryItem[]>,
+  targetKey: string,
+): DiscoveryPanelPart<CatalogDiscoveryItem[]> {
+  return part.state === "ready"
+    ? {
+        state: "ready",
+        value: part.value.filter((item) => item.targetKey !== targetKey),
+      }
+    : part;
 }
-
-const EMPTY = {
-  detail: null,
-  detailLoading: false,
-  detailFailed: false,
-  facts: null,
-  trailer: null,
-  watchProviders: [],
-  related: null,
-} satisfies PanelState;
 
 /**
  * Everything the discovery title panel shows beyond the card it opened on.
- * Nothing is read while `subject` is null. Each part loads and fails alone:
- * the item's detail first, then the facts and the trailer its identity
- * unlocks, with the related titles beside them.
+ * The item's detail, what the metadata gateway adds and the related titles are
+ * asked for together, and each loads and fails alone. Only the films of a
+ * collection wait, for the detail that names the collection.
  */
 export function useDiscoveryTitlePanel(
-  subject: DiscoveryPanelSubject | null,
+  subject: DiscoveryPanelSubject,
 ): DiscoveryTitlePanelData {
-  const client = useClient();
-  const [state, setState] = React.useState<PanelState>(EMPTY);
-  // The film whose detail names a collection. It outlives a change of subject
-  // by one render, so it counts only while it is still the open one.
-  const [collectionFilmKey, setCollectionFilmKey] = React.useState<
-    string | null
-  >(null);
-  const [collection, setCollection] =
-    React.useState<DiscoveryPanelCollection>(NO_COLLECTION);
-  const [collectionAttempt, setCollectionAttempt] = React.useState(0);
-  const [attempt, setAttempt] = React.useState(0);
-  const targetKey = subject?.targetKey ?? null;
-  const targetKind = subject?.targetKind ?? null;
-  const contentType = subject?.contentType ?? null;
-
-  React.useEffect(() => {
-    setCollectionFilmKey(null);
-    if (targetKey === null || targetKind === null) {
-      setState(EMPTY);
-      return;
-    }
-    let current = true;
-    const apply = (patch: Partial<PanelState>) => {
-      if (current) setState((previous) => ({ ...previous, ...patch }));
-    };
-    setState({ ...EMPTY, detailLoading: true });
-    const movie = isMovieTarget({ targetKind });
-
-    const facet = discoveryItemFacet({ contentType, targetKind });
-    if (facet) {
-      void client
-        .query(
-          discoveryNeighborCardsQuery,
-          { input: { targetKey, facet, limit: RELATED_LIMIT } },
-          // A title added or requested since an earlier read must not come
-          // back from the cache as still addable.
-          { requestPolicy: "network-only" },
-        )
-        .toPromise()
-        .then(({ data }) => {
-          const items: CatalogDiscoveryItem[] =
-            data?.discoveryNeighbors?.items ?? [];
-          apply({
-            related: items.filter((item) => item.targetKey !== targetKey),
-          });
-        });
-    } else {
-      apply({ related: [] });
-    }
-
-    // The facts and the trailer in one request, the watch offers in another
-    // beside it: a gateway that cannot answer for the offers leaves the rest
-    // of the panel as it is.
-    const readMetadata = (input: MetadataInput) => {
-      const variables = {
-        input: movie ? input : { ...input, includeEpisodes: false },
-      };
-      void client
-        .query(
-          movie ? metadataMoviePanelQuery : metadataSeriesPanelQuery,
-          variables,
-        )
-        .toPromise()
-        .then(({ data: factsData }) => {
-          const found = movie
-            ? factsData?.metadataMovie
-            : factsData?.metadataSeries;
-          if (!found) return;
-          const seasons: Array<{ number: number }> = found.seasons ?? [];
-          apply({
-            facts: {
-              slug: found.slug || null,
-              status: found.status || null,
-              runtimeMinutes: found.runtimeMinutes ?? null,
-              studioOrNetwork: (movie ? found.studio : found.network) || null,
-              releaseDate:
-                (movie ? found.tmdbReleaseDate : found.firstAired) || null,
-              seasonCount: movie
-                ? null
-                : seasons.filter((season) => season.number > 0).length,
-              credits: found.credits ?? [],
-            },
-            trailer: pickDiscoveryTrailer(found.trailers ?? []),
-          });
-        });
-      void client
-        .query(
-          movie
-            ? metadataMovieWatchProvidersQuery
-            : metadataSeriesWatchProvidersQuery,
-          variables,
-        )
-        .toPromise()
-        .then(({ data: watchData }) => {
-          const found = movie
-            ? watchData?.metadataMovie
-            : watchData?.metadataSeries;
-          apply({ watchProviders: found?.watchProviders ?? [] });
-        });
-    };
-    // A key that names the title starts the lookup beside the detail read;
-    // any other waits for the ids the detail carries.
-    const keyInput = discoveryMetadataInputFromKey(targetKey, movie);
-    if (keyInput) readMetadata(keyInput);
-
-    void client
-      .query(discoveryItemDetailQuery, {
-        input: {
-          targetKey,
-          includeUnresolved: true,
-          lookUpFacet: discoveryLookUpFacet(targetKey, facet ?? undefined),
-        },
-      })
-      .toPromise()
-      .then(({ data, error }) => {
-        const detail: DiscoveryItem | null = data?.discoveryItemDetail ?? null;
-        apply({
-          detail,
-          detailLoading: false,
-          detailFailed: Boolean(error) && !detail,
-        });
-        if (current && movie && detail?.tmdbCollectionId) {
-          setCollectionFilmKey(targetKey);
-        }
-        if (keyInput || !current) return;
-        const input = detail ? discoveryMetadataInput(detail) : null;
-        if (input) readMetadata(input);
-      });
-
-    return () => {
-      current = false;
-    };
-  }, [attempt, client, contentType, targetKey, targetKind]);
-
-  React.useEffect(() => {
-    const facet =
-      targetKind === null
-        ? null
-        : discoveryItemFacet({ contentType, targetKind });
-    if (targetKey === null || collectionFilmKey !== targetKey || !facet) {
-      setCollection(NO_COLLECTION);
-      return;
-    }
-    let current = true;
-    setCollection({ state: "loading" });
-    void client
-      .query(
-        discoveryCollectionMemberCardsQuery,
-        { input: { targetKey, facet } },
-        // Read afresh for the same reason as the related titles.
-        { requestPolicy: "network-only" },
-      )
-      .toPromise()
-      .then(({ data }) => {
-        if (!current) return;
-        const items: CatalogDiscoveryItem[] | undefined =
-          data?.discoveryCollectionMembers;
-        setCollection(
-          items
-            ? {
-                state: "ready",
-                items: items.filter((item) => item.targetKey !== targetKey),
-              }
-            : { state: "failed" },
-        );
-      });
-    return () => {
-      current = false;
-    };
-  }, [
-    client,
-    collectionAttempt,
-    collectionFilmKey,
-    contentType,
-    targetKey,
-    targetKind,
-  ]);
-
-  const retry = React.useCallback(() => setAttempt((value) => value + 1), []);
-  const retryCollection = React.useCallback(
-    () => setCollectionAttempt((value) => value + 1),
-    [],
+  const { targetKey, targetKind, contentType } = subject;
+  const facet = discoveryItemFacet({ contentType, targetKind });
+  const titleVariables = React.useMemo(
+    () => ({
+      input: {
+        targetKey,
+        includeUnresolved: true,
+        lookUpFacet: discoveryLookUpFacet(targetKey, facet ?? undefined),
+      },
+    }),
+    [facet, targetKey],
   );
-  return { ...state, collection, retry, retryCollection };
+  const relatedVariables = React.useMemo(
+    () =>
+      facet ? { input: { targetKey, facet, limit: RELATED_LIMIT } } : null,
+    [facet, targetKey],
+  );
+
+  const [detail, retryDetail] = usePanelPart(
+    discoveryPanelDetailQuery,
+    titleVariables,
+    readDetail,
+  );
+  const [media, retryMedia] = usePanelPart(
+    discoveryTitleMediaQuery,
+    titleVariables,
+    readMedia,
+  );
+  const [related, retryRelated] = usePanelPart(
+    discoveryNeighborCardsQuery,
+    relatedVariables,
+    readRelated,
+  );
+
+  const inCollection =
+    normalizedDiscoveryItemFacet(targetKind) === "MOVIE" &&
+    detail.state === "ready" &&
+    Boolean(detail.value?.tmdbCollectionId);
+  const collectionVariables = React.useMemo(
+    () => (inCollection && facet ? { input: { targetKey, facet } } : null),
+    [facet, inCollection, targetKey],
+  );
+  const [collection, retryCollection] = usePanelPart(
+    discoveryCollectionMemberCardsQuery,
+    collectionVariables,
+    readCollection,
+  );
+
+  return {
+    detail,
+    media,
+    related: relatedVariables
+      ? without(related, targetKey)
+      : { state: "ready", value: [] },
+    collection: collectionVariables
+      ? without(collection, targetKey)
+      : { state: "none" },
+    retryDetail,
+    retryMedia,
+    retryRelated,
+    retryCollection,
+  };
 }

@@ -7020,6 +7020,19 @@ const ro: LocaleDictionary = {
   "discovery.section.loadMore": "Încarcă mai multe",
   "discovery.panel.inLibrary": "În biblioteca ta",
   "discovery.panel.watchTrailer": "Vezi trailerul",
+  "discovery.panel.trailer": "Trailer",
+  "discovery.panel.playTrailer": "Redă trailerul pentru {{title}}",
+  "discovery.panel.openTrailer": "Deschide într-o filă nouă",
+  "discovery.panel.noTrailer":
+    "Nu este indicat niciun trailer pentru acest titlu.",
+  "discovery.panel.noWatchOffers":
+    "Nu este indicată nicio ofertă de streaming, închiriere sau cumpărare pentru țara ta.",
+  "discovery.panel.noCast": "Nu este indicată distribuția pentru acest titlu.",
+  "discovery.panel.mediaFailed":
+    "Distribuția, trailerul și locurile de vizionare nu au putut fi încărcate.",
+  "discovery.panel.relatedFailed":
+    "Titlurile asemănătoare nu au putut fi încărcate.",
+  "discovery.panel.noRelated": "Nu se cunosc încă titluri asemănătoare.",
   "discovery.panel.becauseOf": "Sugerat datorită: {{titles}}",
   "discovery.panel.partOfCollection": "Parte din {{collection}}",
   "discovery.panel.detailFailed":

@@ -6897,6 +6897,17 @@ const uk: LocaleDictionary = {
   "discovery.section.loadMore": "Завантажити ще",
   "discovery.panel.inLibrary": "У вашій бібліотеці",
   "discovery.panel.watchTrailer": "Дивитися трейлер",
+  "discovery.panel.trailer": "Трейлер",
+  "discovery.panel.playTrailer": "Відтворити трейлер «{{title}}»",
+  "discovery.panel.openTrailer": "Відкрити в новій вкладці",
+  "discovery.panel.noTrailer": "Для цього тайтлу трейлер не вказано.",
+  "discovery.panel.noWatchOffers":
+    "Для вашої країни не вказано пропозицій за підпискою, оренди чи купівлі.",
+  "discovery.panel.noCast": "Для цього тайтлу акторів не вказано.",
+  "discovery.panel.mediaFailed":
+    "Не вдалося завантажити акторів, трейлер і варіанти перегляду.",
+  "discovery.panel.relatedFailed": "Не вдалося завантажити схожі тайтли.",
+  "discovery.panel.noRelated": "Схожі тайтли поки невідомі.",
   "discovery.panel.becauseOf": "Рекомендовано через: {{titles}}",
   "discovery.panel.partOfCollection": "Входить до колекції «{{collection}}»",
   "discovery.panel.detailFailed":

@@ -6554,6 +6554,17 @@ const ko: LocaleDictionary = {
   "discovery.section.loadMore": "더 불러오기",
   "discovery.panel.inLibrary": "라이브러리에 있음",
   "discovery.panel.watchTrailer": "예고편 보기",
+  "discovery.panel.trailer": "예고편",
+  "discovery.panel.playTrailer": "{{title}} 예고편 재생",
+  "discovery.panel.openTrailer": "새 탭에서 열기",
+  "discovery.panel.noTrailer": "이 타이틀에 등록된 예고편이 없습니다.",
+  "discovery.panel.noWatchOffers":
+    "해당 국가에 등록된 스트리밍, 대여 또는 구매 정보가 없습니다.",
+  "discovery.panel.noCast": "이 타이틀에 등록된 출연진이 없습니다.",
+  "discovery.panel.mediaFailed":
+    "출연진, 예고편, 시청 가능한 곳을 불러오지 못했습니다.",
+  "discovery.panel.relatedFailed": "비슷한 타이틀을 불러오지 못했습니다.",
+  "discovery.panel.noRelated": "아직 알려진 비슷한 타이틀이 없습니다.",
   "discovery.panel.becauseOf": "{{titles}} 기반 추천",
   "discovery.panel.partOfCollection": "{{collection}}의 일부",
   "discovery.panel.detailFailed":

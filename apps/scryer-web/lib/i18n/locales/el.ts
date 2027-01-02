@@ -7026,6 +7026,20 @@ const el: LocaleDictionary = {
   "discovery.section.loadMore": "Φόρτωση περισσότερων",
   "discovery.panel.inLibrary": "Στη βιβλιοθήκη σας",
   "discovery.panel.watchTrailer": "Προβολή τρέιλερ",
+  "discovery.panel.trailer": "Τρέιλερ",
+  "discovery.panel.playTrailer": "Αναπαραγωγή του τρέιλερ για {{title}}",
+  "discovery.panel.openTrailer": "Άνοιγμα σε νέα καρτέλα",
+  "discovery.panel.noTrailer":
+    "Δεν υπάρχει καταχωρισμένο τρέιλερ για αυτόν τον τίτλο.",
+  "discovery.panel.noWatchOffers":
+    "Δεν υπάρχουν καταχωρισμένες προσφορές ροής, ενοικίασης ή αγοράς για τη χώρα σας.",
+  "discovery.panel.noCast":
+    "Δεν υπάρχουν καταχωρισμένοι ηθοποιοί για αυτόν τον τίτλο.",
+  "discovery.panel.mediaFailed":
+    "Δεν ήταν δυνατή η φόρτωση των ηθοποιών, του τρέιλερ και των επιλογών προβολής.",
+  "discovery.panel.relatedFailed":
+    "Δεν ήταν δυνατή η φόρτωση παρόμοιων τίτλων.",
+  "discovery.panel.noRelated": "Δεν είναι ακόμη γνωστοί παρόμοιοι τίτλοι.",
   "discovery.panel.becauseOf": "Προτείνεται λόγω: {{titles}}",
   "discovery.panel.partOfCollection": "Μέρος της συλλογής {{collection}}",
   "discovery.panel.detailFailed":

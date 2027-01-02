@@ -6740,6 +6740,17 @@ const es: LocaleDictionary = {
   "discovery.section.loadMore": "Cargar más",
   "discovery.panel.inLibrary": "En tu biblioteca",
   "discovery.panel.watchTrailer": "Ver tráiler",
+  "discovery.panel.trailer": "Tráiler",
+  "discovery.panel.playTrailer": "Reproducir el tráiler de {{title}}",
+  "discovery.panel.openTrailer": "Abrir en una pestaña nueva",
+  "discovery.panel.noTrailer": "No consta ningún tráiler de este título.",
+  "discovery.panel.noWatchOffers":
+    "No constan ofertas de streaming, alquiler o compra en tu país.",
+  "discovery.panel.noCast": "No consta el reparto de este título.",
+  "discovery.panel.mediaFailed":
+    "No se pudieron cargar el reparto, el tráiler y dónde ver el título.",
+  "discovery.panel.relatedFailed": "No se pudieron cargar títulos similares.",
+  "discovery.panel.noRelated": "Aún no se conocen títulos similares.",
   "discovery.panel.becauseOf": "Sugerido por {{titles}}",
   "discovery.panel.partOfCollection": "Parte de {{collection}}",
   "discovery.panel.detailFailed":

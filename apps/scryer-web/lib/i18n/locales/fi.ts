@@ -6883,6 +6883,17 @@ const fi: LocaleDictionary = {
   "discovery.section.loadMore": "Lataa lisää",
   "discovery.panel.inLibrary": "Kirjastossasi",
   "discovery.panel.watchTrailer": "Katso traileri",
+  "discovery.panel.trailer": "Traileri",
+  "discovery.panel.playTrailer": "Toista nimikkeen {{title}} traileri",
+  "discovery.panel.openTrailer": "Avaa uudessa välilehdessä",
+  "discovery.panel.noTrailer": "Tälle nimikkeelle ei ole merkitty traileria.",
+  "discovery.panel.noWatchOffers":
+    "Maassasi ei ole merkittyjä suoratoisto-, vuokraus- tai ostotarjouksia.",
+  "discovery.panel.noCast": "Tälle nimikkeelle ei ole merkitty näyttelijöitä.",
+  "discovery.panel.mediaFailed":
+    "Näyttelijöitä, traileria ja katselupaikkoja ei voitu ladata.",
+  "discovery.panel.relatedFailed": "Samankaltaisia nimikkeitä ei voitu ladata.",
+  "discovery.panel.noRelated": "Samankaltaisia nimikkeitä ei vielä tunneta.",
   "discovery.panel.becauseOf": "Ehdotettu, koska kirjastossasi on {{titles}}",
   "discovery.panel.partOfCollection": "Osa kokoelmaa {{collection}}",
   "discovery.panel.detailFailed":

@@ -6744,6 +6744,20 @@ const fr: LocaleDictionary = {
   "discovery.section.loadMore": "Charger plus",
   "discovery.panel.inLibrary": "Dans votre bibliothèque",
   "discovery.panel.watchTrailer": "Voir la bande-annonce",
+  "discovery.panel.trailer": "Bande-annonce",
+  "discovery.panel.playTrailer": "Lire la bande-annonce de {{title}}",
+  "discovery.panel.openTrailer": "Ouvrir dans un nouvel onglet",
+  "discovery.panel.noTrailer":
+    "Aucune bande-annonce n'est répertoriée pour ce titre.",
+  "discovery.panel.noWatchOffers":
+    "Aucune offre de streaming, de location ou d'achat n'est répertoriée pour votre pays.",
+  "discovery.panel.noCast":
+    "Aucune distribution n'est répertoriée pour ce titre.",
+  "discovery.panel.mediaFailed":
+    "Impossible de charger la distribution, la bande-annonce et les offres de visionnage.",
+  "discovery.panel.relatedFailed":
+    "Impossible de charger les titres similaires.",
+  "discovery.panel.noRelated": "Aucun titre similaire n'est encore connu.",
   "discovery.panel.becauseOf": "Suggéré en raison de {{titles}}",
   "discovery.panel.partOfCollection": "Fait partie de {{collection}}",
   "discovery.panel.detailFailed":

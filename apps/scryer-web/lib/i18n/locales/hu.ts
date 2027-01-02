@@ -6918,6 +6918,17 @@ const hu: LocaleDictionary = {
   "discovery.section.loadMore": "Továbbiak betöltése",
   "discovery.panel.inLibrary": "A könyvtáradban",
   "discovery.panel.watchTrailer": "Előzetes megtekintése",
+  "discovery.panel.trailer": "Előzetes",
+  "discovery.panel.playTrailer": "A(z) {{title}} előzetesének lejátszása",
+  "discovery.panel.openTrailer": "Megnyitás új lapon",
+  "discovery.panel.noTrailer": "Ehhez a címhez nincs előzetes megadva.",
+  "discovery.panel.noWatchOffers":
+    "Az országodban nincs ismert streaming-, kölcsönzési vagy vásárlási ajánlat.",
+  "discovery.panel.noCast": "Ehhez a címhez nincs szereplőlista megadva.",
+  "discovery.panel.mediaFailed":
+    "Nem sikerült betölteni a szereplőket, az előzetest és a megtekintési lehetőségeket.",
+  "discovery.panel.relatedFailed": "Nem sikerült betölteni a hasonló címeket.",
+  "discovery.panel.noRelated": "Még nem ismertek hasonló címek.",
   "discovery.panel.becauseOf": "Ajánlva ezek alapján: {{titles}}",
   "discovery.panel.partOfCollection": "A(z) {{collection}} része",
   "discovery.panel.detailFailed":

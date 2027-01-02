@@ -6883,6 +6883,18 @@ const sv: LocaleDictionary = {
   "discovery.section.loadMore": "Läs in fler",
   "discovery.panel.inLibrary": "I ditt bibliotek",
   "discovery.panel.watchTrailer": "Se trailer",
+  "discovery.panel.trailer": "Trailer",
+  "discovery.panel.playTrailer": "Spela upp trailern till {{title}}",
+  "discovery.panel.openTrailer": "Öppna i en ny flik",
+  "discovery.panel.noTrailer":
+    "Ingen trailer finns angiven för den här titeln.",
+  "discovery.panel.noWatchOffers":
+    "Inga erbjudanden om streaming, hyra eller köp finns angivna för ditt land.",
+  "discovery.panel.noCast": "Ingen rollista finns angiven för den här titeln.",
+  "discovery.panel.mediaFailed":
+    "Det gick inte att läsa in rollistan, trailern och var du kan titta.",
+  "discovery.panel.relatedFailed": "Det gick inte att läsa in liknande titlar.",
+  "discovery.panel.noRelated": "Inga liknande titlar är kända ännu.",
   "discovery.panel.becauseOf": "Föreslås på grund av {{titles}}",
   "discovery.panel.partOfCollection": "Del av {{collection}}",
   "discovery.panel.detailFailed":

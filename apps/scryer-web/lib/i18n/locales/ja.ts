@@ -6691,6 +6691,17 @@ const ja: LocaleDictionary = {
   "discovery.section.loadMore": "さらに読み込む",
   "discovery.panel.inLibrary": "ライブラリにあります",
   "discovery.panel.watchTrailer": "予告編を見る",
+  "discovery.panel.trailer": "予告編",
+  "discovery.panel.playTrailer": "{{title}} の予告編を再生",
+  "discovery.panel.openTrailer": "新しいタブで開く",
+  "discovery.panel.noTrailer": "このタイトルの予告編は登録されていません。",
+  "discovery.panel.noWatchOffers":
+    "お住まいの国での見放題・レンタル・購入の情報はありません。",
+  "discovery.panel.noCast": "このタイトルのキャストは登録されていません。",
+  "discovery.panel.mediaFailed":
+    "キャスト、予告編、視聴できるサービスを読み込めませんでした。",
+  "discovery.panel.relatedFailed": "似ているタイトルを読み込めませんでした。",
+  "discovery.panel.noRelated": "似ているタイトルはまだ見つかっていません。",
   "discovery.panel.becauseOf": "{{titles}} に基づくおすすめ",
   "discovery.panel.partOfCollection": "{{collection}} の一部",
   "discovery.panel.detailFailed": "このタイトルの詳細を読み込めませんでした。",

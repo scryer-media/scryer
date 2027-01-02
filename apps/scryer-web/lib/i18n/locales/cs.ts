@@ -3675,6 +3675,17 @@ const cs: LocaleDictionary = {
   "discovery.section.loadMore": "Načíst další",
   "discovery.panel.inLibrary": "Ve vaší knihovně",
   "discovery.panel.watchTrailer": "Přehrát trailer",
+  "discovery.panel.trailer": "Trailer",
+  "discovery.panel.playTrailer": "Přehrát trailer k titulu {{title}}",
+  "discovery.panel.openTrailer": "Otevřít na nové kartě",
+  "discovery.panel.noTrailer": "Pro tento titul není uveden žádný trailer.",
+  "discovery.panel.noWatchOffers":
+    "Pro vaši zemi není uvedena žádná nabídka streamování, půjčení ani koupě.",
+  "discovery.panel.noCast": "Pro tento titul není uvedeno obsazení.",
+  "discovery.panel.mediaFailed":
+    "Obsazení, trailer a možnosti sledování se nepodařilo načíst.",
+  "discovery.panel.relatedFailed": "Podobné tituly se nepodařilo načíst.",
+  "discovery.panel.noRelated": "Zatím nejsou známy žádné podobné tituly.",
   "discovery.panel.becauseOf": "Doporučeno kvůli: {{titles}}",
   "discovery.panel.partOfCollection": "Součást kolekce {{collection}}",
   "discovery.panel.detailFailed":

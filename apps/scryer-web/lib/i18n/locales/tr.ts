@@ -6775,6 +6775,17 @@ const tr: LocaleDictionary = {
   "discovery.section.loadMore": "Daha fazla yükle",
   "discovery.panel.inLibrary": "Kitaplığınızda",
   "discovery.panel.watchTrailer": "Fragmanı izle",
+  "discovery.panel.trailer": "Fragman",
+  "discovery.panel.playTrailer": "{{title}} fragmanını oynat",
+  "discovery.panel.openTrailer": "Yeni sekmede aç",
+  "discovery.panel.noTrailer": "Bu başlık için listelenen bir fragman yok.",
+  "discovery.panel.noWatchOffers":
+    "Ülkeniz için listelenen yayın, kiralama veya satın alma seçeneği yok.",
+  "discovery.panel.noCast": "Bu başlık için listelenen bir oyuncu kadrosu yok.",
+  "discovery.panel.mediaFailed":
+    "Oyuncu kadrosu, fragman ve izleme seçenekleri yüklenemedi.",
+  "discovery.panel.relatedFailed": "Benzer başlıklar yüklenemedi.",
+  "discovery.panel.noRelated": "Henüz bilinen benzer başlık yok.",
   "discovery.panel.becauseOf": "Şunlar nedeniyle önerildi: {{titles}}",
   "discovery.panel.partOfCollection": "{{collection}} koleksiyonunun parçası",
   "discovery.panel.detailFailed":

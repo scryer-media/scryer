@@ -15314,6 +15314,17 @@ const ru: LocaleDictionary = {
   "discovery.section.loadMore": "Загрузить ещё",
   "discovery.panel.inLibrary": "В вашей библиотеке",
   "discovery.panel.watchTrailer": "Смотреть трейлер",
+  "discovery.panel.trailer": "Трейлер",
+  "discovery.panel.playTrailer": "Воспроизвести трейлер «{{title}}»",
+  "discovery.panel.openTrailer": "Открыть в новой вкладке",
+  "discovery.panel.noTrailer": "Для этого тайтла трейлер не указан.",
+  "discovery.panel.noWatchOffers":
+    "Для вашей страны не указано предложений по подписке, аренде или покупке.",
+  "discovery.panel.noCast": "Для этого тайтла актёры не указаны.",
+  "discovery.panel.mediaFailed":
+    "Не удалось загрузить актёров, трейлер и варианты просмотра.",
+  "discovery.panel.relatedFailed": "Не удалось загрузить похожие тайтлы.",
+  "discovery.panel.noRelated": "Похожие тайтлы пока неизвестны.",
   "discovery.panel.becauseOf": "Рекомендовано из-за: {{titles}}",
   "discovery.panel.partOfCollection": "Входит в коллекцию «{{collection}}»",
   "discovery.panel.detailFailed":

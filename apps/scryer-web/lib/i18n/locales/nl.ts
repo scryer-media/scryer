@@ -6592,6 +6592,17 @@ const nl: LocaleDictionary = {
   "discovery.section.loadMore": "Meer laden",
   "discovery.panel.inLibrary": "In je bibliotheek",
   "discovery.panel.watchTrailer": "Trailer bekijken",
+  "discovery.panel.trailer": "Trailer",
+  "discovery.panel.playTrailer": "De trailer van {{title}} afspelen",
+  "discovery.panel.openTrailer": "Openen in een nieuw tabblad",
+  "discovery.panel.noTrailer": "Er is geen trailer bekend voor deze titel.",
+  "discovery.panel.noWatchOffers":
+    "Er is geen stream-, huur- of koopaanbod bekend voor jouw land.",
+  "discovery.panel.noCast": "Er is geen cast bekend voor deze titel.",
+  "discovery.panel.mediaFailed":
+    "Kan de cast, de trailer en waar te kijken niet laden.",
+  "discovery.panel.relatedFailed": "Kan vergelijkbare titels niet laden.",
+  "discovery.panel.noRelated": "Er zijn nog geen vergelijkbare titels bekend.",
   "discovery.panel.becauseOf": "Voorgesteld vanwege {{titles}}",
   "discovery.panel.partOfCollection": "Onderdeel van {{collection}}",
   "discovery.panel.detailFailed": "Kan niet meer over deze titel laden.",

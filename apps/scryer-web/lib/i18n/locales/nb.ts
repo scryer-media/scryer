@@ -6880,6 +6880,18 @@ const nb: LocaleDictionary = {
   "discovery.section.loadMore": "Last inn flere",
   "discovery.panel.inLibrary": "I biblioteket ditt",
   "discovery.panel.watchTrailer": "Se trailer",
+  "discovery.panel.trailer": "Trailer",
+  "discovery.panel.playTrailer": "Spill av traileren til {{title}}",
+  "discovery.panel.openTrailer": "Åpne i en ny fane",
+  "discovery.panel.noTrailer": "Ingen trailer er oppført for denne tittelen.",
+  "discovery.panel.noWatchOffers":
+    "Ingen tilbud om strømming, leie eller kjøp er oppført for landet ditt.",
+  "discovery.panel.noCast":
+    "Ingen rollebesetning er oppført for denne tittelen.",
+  "discovery.panel.mediaFailed":
+    "Kunne ikke laste inn rollebesetningen, traileren og hvor du kan se tittelen.",
+  "discovery.panel.relatedFailed": "Kunne ikke laste inn lignende titler.",
+  "discovery.panel.noRelated": "Ingen lignende titler er kjent ennå.",
   "discovery.panel.becauseOf": "Foreslått på grunn av {{titles}}",
   "discovery.panel.partOfCollection": "Del av {{collection}}",
   "discovery.panel.detailFailed": "Kunne ikke laste inn mer om denne tittelen.",

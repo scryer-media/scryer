@@ -6718,6 +6718,18 @@ const de: LocaleDictionary = {
   "discovery.section.loadMore": "Mehr laden",
   "discovery.panel.inLibrary": "In deiner Bibliothek",
   "discovery.panel.watchTrailer": "Trailer ansehen",
+  "discovery.panel.trailer": "Trailer",
+  "discovery.panel.playTrailer": "Trailer zu {{title}} abspielen",
+  "discovery.panel.openTrailer": "In neuem Tab öffnen",
+  "discovery.panel.noTrailer": "Für diesen Titel ist kein Trailer verzeichnet.",
+  "discovery.panel.noWatchOffers":
+    "Für dein Land sind keine Angebote zum Streamen, Leihen oder Kaufen verzeichnet.",
+  "discovery.panel.noCast": "Für diesen Titel ist keine Besetzung verzeichnet.",
+  "discovery.panel.mediaFailed":
+    "Besetzung, Trailer und Anbieter konnten nicht geladen werden.",
+  "discovery.panel.relatedFailed":
+    "Ähnliche Titel konnten nicht geladen werden.",
+  "discovery.panel.noRelated": "Noch sind keine ähnlichen Titel bekannt.",
   "discovery.panel.becauseOf": "Vorgeschlagen wegen {{titles}}",
   "discovery.panel.partOfCollection": "Teil von {{collection}}",
   "discovery.panel.detailFailed":
