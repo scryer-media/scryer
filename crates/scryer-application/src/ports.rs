@@ -13108,6 +13108,20 @@ pub trait MediaFileRepository: Send + Sync {
         ))
     }
 
+    /// Give a catalogued file that names no release the details of the release
+    /// its bytes came from. `release` names the row as it was read: its title,
+    /// path, size and quality profile. The write is guarded, so a row that
+    /// changed since, or that already names a release, is left alone. Returns
+    /// whether the row was written.
+    async fn attach_release_to_scanned_media_file(
+        &self,
+        file_id: &str,
+        release: &InsertMediaFileInput,
+    ) -> AppResult<bool> {
+        let _ = (file_id, release);
+        Ok(false)
+    }
+
     async fn score_evaluation_episode_ids(&self, file: &TitleMediaFile) -> AppResult<Vec<String>> {
         let mut ids: Vec<_> = self
             .list_media_files_for_title(&file.title_id)

@@ -2842,7 +2842,7 @@ pub(crate) fn compute_post_download_acquisition_decision(
     }
 }
 
-fn serialize_post_download_scoring_log(
+pub(crate) fn serialize_post_download_scoring_log(
     decision: &crate::QualityProfileDecision,
     rescore_changes: &[String],
 ) -> Option<String> {

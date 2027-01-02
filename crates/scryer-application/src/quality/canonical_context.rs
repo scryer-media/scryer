@@ -64,7 +64,7 @@ impl ResolvedScoringContext {
     /// context shared by tasks that score at the same moment, or one whose
     /// batch was poisoned by a panic mid-score, scores on a fresh batch
     /// instead: the single-shot path, never a half-used evaluator.
-    fn with_rule_batch<R>(
+    pub(crate) fn with_rule_batch<R>(
         &self,
         score: impl FnOnce(&mut crate::canonical_scoring::RuleEvaluationBatch) -> R,
     ) -> R {

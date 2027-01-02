@@ -2024,7 +2024,7 @@ async fn place_optical_episodes(
             decision: ImportDecision::Skipped,
             skip_reason,
             // The library file that already covers every assigned episode.
-            dest_path: already_present_destination.map(|(path, _)| path),
+            dest_path: already_present_destination.map(|present| present.path),
             error_message: Some(message),
             reason_code,
             episode_ids,

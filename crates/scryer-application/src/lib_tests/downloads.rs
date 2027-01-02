@@ -7897,6 +7897,255 @@ fn assert_payload_untouched(payload: &Path, len: u64) {
     assert_eq!(metadata.len(), len, "the payload is untouched");
 }
 
+/// Put the catalog row of `path` back to what a library scan leaves: the file's
+/// own name as the scene name and nothing of any release.
+async fn forget_release_details(
+    app: &AppUseCase,
+    title_id: &str,
+    path: &str,
+    episode_id: Option<&str>,
+) {
+    let media_files = &app.services.library.media_files;
+    let row = media_files
+        .get_media_file_by_path(path)
+        .await
+        .expect("read the row")
+        .expect("a catalogued file");
+    assert_eq!(row.title_id, title_id);
+    media_files
+        .delete_media_file(&row.id)
+        .await
+        .expect("drop the row");
+    let scanned = media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: row.title_id.clone(),
+            file_path: row.file_path.clone(),
+            size_bytes: row.size_bytes,
+            role: row.role,
+            scene_name: Path::new(path)
+                .file_stem()
+                .map(|stem| stem.to_string_lossy().into_owned()),
+            ..Default::default()
+        })
+        .await
+        .expect("insert the scanned row");
+    if let Some(episode_id) = episode_id {
+        media_files
+            .link_file_to_episode(&scanned, episode_id)
+            .await
+            .expect("link the scanned row");
+        media_files
+            .set_media_file_roles_for_episode(title_id, episode_id, &scanned, &[])
+            .await
+            .expect("keep the scanned row primary");
+    }
+}
+
+/// A file the library scan catalogued before its import could record it gets
+/// the grabbed release when that import finds its bytes already in place, and
+/// the import is reported once. The repeat arrives under the name that lands on
+/// the same file, and under one that would have replaced it.
+#[tokio::test]
+async fn a_scanned_library_file_gets_the_release_its_bytes_came_from() {
+    for repeat_release in [
+        "Fail.Closed.Pack.S01E01.720p.WEB-DL.x264-HARBOR",
+        "Fail.Closed.Pack.S01E01.1080p.WEB-DL.x264-HARBOR",
+    ] {
+        let (
+            FailClosedPackFixture {
+                app,
+                user,
+                title,
+                episode,
+                library_dir: _library_dir,
+                ..
+            },
+            _submissions,
+        ) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+            series_root_at_library_dir: true,
+            ..Default::default()
+        })
+        .await;
+        let app = with_client_job_registry(&app);
+        let source = tempfile::tempdir().expect("source tempdir");
+        write_pack_video(source.path(), "Fail.Closed.Pack.S01E01.720p.WEB-DL.mkv");
+        let initial = series_pack_completed_download(
+            "scanned-row-initial",
+            &title.id,
+            "Fail.Closed.Pack.S01E01.720p.WEB-DL",
+            source.path(),
+        );
+        {
+            let _probe = probe_agrees_with_the_name(1280, 720);
+            crate::import::import::import_completed_download(&app, &user, &initial)
+                .await
+                .expect("initial import");
+        }
+        let events = import_completed_events_for_title(&app, &title.id).await;
+        assert_eq!(events.len(), 1, "{events:?}");
+        let library_path = events[0].media_updates[0].path.clone();
+        let library_bytes = std::fs::read(&library_path).expect("library bytes");
+        forget_release_details(&app, &title.id, &library_path, Some(&episode.id)).await;
+
+        let repeat_source = tempfile::tempdir().expect("repeat tempdir");
+        let repeat_file = repeat_source.path().join(format!("{repeat_release}.mkv"));
+        std::fs::copy(&library_path, &repeat_file).expect("copy the library bytes");
+        let mut first_score = None;
+        for pass in ["scanned-row-repeat-1", "scanned-row-repeat-2"] {
+            let repeat = series_pack_completed_download(
+                pass,
+                &title.id,
+                repeat_release,
+                repeat_source.path(),
+            );
+            observe_client_job(&app, &repeat).await;
+            let (width, height) = if repeat_release.contains("1080p") {
+                (1920, 1080)
+            } else {
+                (1280, 720)
+            };
+            let result = {
+                let _probe = probe_agrees_with_the_name(width, height);
+                crate::import::import::import_completed_download(&app, &user, &repeat)
+                    .await
+                    .expect("repeat import")
+            };
+            assert_eq!(
+                result.skip_reason,
+                Some(scryer_domain::ImportSkipReason::AlreadyImported),
+                "{result:?}"
+            );
+
+            let files = app
+                .services
+                .library
+                .media_files
+                .list_media_files_for_title(&title.id)
+                .await
+                .expect("list media files");
+            assert_eq!(files.len(), 1, "{files:?}");
+            assert_eq!(files[0].file_path, library_path);
+            assert_eq!(files[0].episode_id.as_deref(), Some(episode.id.as_str()));
+            assert!(
+                files[0]
+                    .scene_name
+                    .as_deref()
+                    .is_some_and(|name| name.contains("HARBOR")),
+                "{:?}",
+                files[0].scene_name
+            );
+            assert_eq!(files[0].release_group.as_deref(), Some("HARBOR"));
+            assert!(files[0].acquisition_score.is_some());
+            assert!(files[0].scoring_log.is_some());
+            // The second pass finds the details and changes nothing.
+            assert_eq!(
+                *first_score.get_or_insert(files[0].acquisition_score),
+                files[0].acquisition_score
+            );
+
+            let events = import_completed_events_for_title(&app, &title.id).await;
+            assert_eq!(events.len(), 2, "reported once: {events:?}");
+            assert_eq!(events[1].episode_ids, vec![episode.id.clone()]);
+            assert_eq!(events[1].media_updates.len(), 1);
+            assert_eq!(events[1].media_updates[0].path, library_path);
+            assert!(events[1].file_placements.is_empty());
+            assert!(!events[1].upgrade);
+        }
+        assert_eq!(std::fs::read(&library_path).unwrap(), library_bytes);
+        assert!(repeat_file.exists(), "the download stays where it is");
+    }
+}
+
+/// The same for a film, whose import names the grabbed release on the row.
+#[tokio::test]
+async fn a_scanned_film_file_gets_the_release_its_bytes_came_from() {
+    let (base_app, user) = bootstrap_with_cleanup_tracking(
+        Arc::new(StubDownloadClient::default()),
+        Arc::new(TrackingDownloadSubmissionRepo::default()),
+        Arc::new(TrackingPendingReleaseRepo::default()),
+    );
+    let app = base_app.with_test_overrides(|services| {
+        services
+            .with_imports(Arc::new(TrackingImportRepo::default()))
+            .with_file_importer(Arc::new(CopyingFileImporter))
+            .with_media_files(Arc::new(MockMediaFileRepo::default()))
+    });
+    let app = with_client_job_registry(&app);
+    let library_dir = tempfile::tempdir().expect("library tempdir");
+    register_import_fixture_root(&app, MediaFacet::Movie, library_dir.path()).await;
+    let title = app
+        .add_title(
+            &user,
+            NewTitle {
+                name: "Lantern Cove Ferry".to_string(),
+                facet: MediaFacet::Movie,
+                monitored: true,
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create movie title");
+    let release = "Lantern.Cove.Ferry.2026.1080p.BluRay.x264-HARBOR";
+    let source = tempfile::tempdir().expect("source tempdir");
+    std::fs::File::create(source.path().join(format!("{release}.mkv")))
+        .and_then(|file| file.set_len(128 * 1024 * 1024))
+        .expect("write source video");
+
+    let mut library_path = None;
+    for pass in 1..=3 {
+        let item_id = format!("scanned-film-{pass}");
+        let mut completed = completed_download_fixture_item(
+            &item_id,
+            &title.id,
+            release,
+            &source.path().to_string_lossy(),
+        );
+        completed.client_type = "weaver".to_string();
+        completed.client_id = "weaver-client".to_string();
+        completed.parameters = vec![
+            ("*scryer_title_id".to_string(), title.id.clone()),
+            ("*scryer_facet".to_string(), "movie".to_string()),
+        ];
+        observe_client_job(&app, &completed).await;
+        let result = {
+            let _probe = probe_agrees_with_the_name(1920, 1080);
+            crate::import::import::import_completed_download(&app, &user, &completed)
+                .await
+                .expect("film import")
+        };
+        let events = import_completed_events_for_title(&app, &title.id).await;
+        if pass == 1 {
+            assert_eq!(
+                result.decision,
+                scryer_domain::ImportDecision::Imported,
+                "{result:?}"
+            );
+            let path = result.dest_path.clone().expect("library path");
+            forget_release_details(&app, &title.id, &path, None).await;
+            library_path = Some(path);
+            continue;
+        }
+        assert_eq!(
+            result.skip_reason,
+            Some(scryer_domain::ImportSkipReason::AlreadyImported),
+            "{result:?}"
+        );
+        assert_eq!(events.len(), 2, "reported once: {events:?}");
+        assert_eq!(events[1].dest_path, library_path);
+        let files = app
+            .services
+            .library
+            .media_files
+            .list_media_files_for_title(&title.id)
+            .await
+            .expect("list media files");
+        assert_eq!(files.len(), 1, "{files:?}");
+        assert_eq!(files[0].grabbed_release_title.as_deref(), Some(release));
+        assert_eq!(files[0].release_group.as_deref(), Some("HARBOR"));
+        assert!(files[0].acquisition_score.is_some());
+    }
+}
+
 /// The bytes already in the library arriving again never replace themselves.
 /// Admission accepts a tie, so without this a download whose files stay in the
 /// client's folder recycles its own library copy on every retried pass.
