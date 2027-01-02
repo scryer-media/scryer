@@ -781,12 +781,58 @@ mod catalog_artifact_selection_tests {
 mod signature_bundle_decode_tests {
     use super::*;
 
+    fn fetched(bytes: Vec<u8>, url: &str) -> FetchedPluginBytes {
+        FetchedPluginBytes {
+            bytes,
+            requested_url: url.to_string(),
+            actual_url: url.to_string(),
+        }
+    }
+
+    #[cfg(feature = "runtime-plugin-trust")]
+    #[tokio::test]
+    async fn a_compressed_bundle_is_decoded_after_a_redirect_to_a_nameless_address() {
+        let bundle = br#"{"base64Signature":"signature"}"#.to_vec();
+        let redirected = |bytes| FetchedPluginBytes {
+            bytes,
+            requested_url: "https://files.example.test/download/catalog.json.bundle.zst"
+                .to_string(),
+            actual_url: "https://storage.example.test/assets/12345?sp=r&sig=synthetic".to_string(),
+        };
+        let compressed = compress_zstd(bundle.clone(), 3).await.unwrap();
+        assert_eq!(
+            decode_signature_bundle(redirected(compressed.clone()))
+                .await
+                .expect("the name asked for says the encoding"),
+            bundle
+        );
+        // The catalog itself is read by the same rule.
+        let catalog = redirected(compressed);
+        assert_eq!(
+            decode_catalog_json(
+                catalog.bytes.clone(),
+                catalog.encoding_url(),
+                "plugin catalog"
+            )
+            .await
+            .unwrap(),
+            bundle
+        );
+        // Still held to the bundle's own limit.
+        let oversized = vec![b' '; PLUGIN_SIGNATURE_BUNDLE_OUTPUT_LIMIT as usize + 1];
+        let oversized = compress_zstd(oversized, 3).await.unwrap();
+        assert!(decode_signature_bundle(redirected(oversized)).await.is_err());
+    }
+
     #[tokio::test]
     async fn plain_signature_bundle_is_left_unchanged() {
         let bundle = br#"{"base64Signature":"signature"}"#.to_vec();
 
         let decoded =
-            decode_signature_bundle(bundle.clone(), "https://example.test/plugin.tar.zst.bundle")
+            decode_signature_bundle(fetched(
+                bundle.clone(),
+                "https://example.test/plugin.tar.zst.bundle",
+            ))
                 .await
                 .expect("plain bundle should decode");
 
@@ -802,7 +848,10 @@ mod signature_bundle_decode_tests {
             .expect("bundle should compress");
 
         let decoded =
-            decode_signature_bundle(compressed, "https://example.test/catalog.json.bundle.zst")
+            decode_signature_bundle(fetched(
+                compressed,
+                "https://example.test/catalog.json.bundle.zst",
+            ))
                 .await
                 .expect("zstd bundle should decode");
 
@@ -1053,10 +1102,12 @@ mod bounded_decompression_tests {
         let bundle_compressed = compress_zstd(bundle_payload, 3)
             .await
             .expect("signature bundle payload should compress");
-        let bundle_error = decode_signature_bundle(
-            bundle_compressed,
-            "https://example.test/catalog-v3.min.json.zst.bundle.zst",
-        )
+        let bundle_url = "https://example.test/catalog-v3.min.json.zst.bundle.zst".to_string();
+        let bundle_error = decode_signature_bundle(FetchedPluginBytes {
+            bytes: bundle_compressed,
+            requested_url: bundle_url.clone(),
+            actual_url: bundle_url,
+        })
         .await
         .expect_err("signature bundle over cap should fail");
         assert_limit_error(bundle_error);
