@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   pickDiscoveryTrailer,
+  TRAILER_PLAYER_SANDBOX,
   trailerEmbedUrl,
   trailerLinkUrl,
   type TitleTrailer,
@@ -82,6 +83,48 @@ test("another site or a key of another shape has no player", () => {
   ] as const) {
     assert.equal(trailerEmbedUrl({ site, key }), null, `${site} ${key}`);
   }
+});
+
+test("a hostile key never reaches the player's address", () => {
+  const sites = [
+    ["YOUTUBE", "abcdefghijk"],
+    ["VIMEO", "76979871"],
+    ["DAILYMOTION", "x84sh87"],
+  ] as const;
+  const inserts = [
+    ..."?&#/\\@:%.;=+ \n\r\t\0\"'<>",
+    "..",
+    "%2F",
+    "%3F",
+    "//evil.example/",
+    "\u2028",
+    "\u0430",
+  ];
+  for (const [site, key] of sites) {
+    for (const insert of inserts) {
+      const middle = `${key.slice(0, 4)}${insert}${key.slice(4)}`;
+      const hostile = [middle, `${key}${insert}1`, `1${insert}${key}`];
+      for (const value of hostile) {
+        assert.equal(
+          trailerEmbedUrl({ site, key: value }),
+          null,
+          `${site} ${JSON.stringify(value)}`,
+        );
+      }
+    }
+    assert.equal(
+      trailerEmbedUrl({ site, key: `https://evil.example/${key}` }),
+      null,
+    );
+    assert.equal(trailerEmbedUrl({ site, key: "7".repeat(200) }), null);
+  }
+});
+
+test("the player's frame can run but not leave its box", () => {
+  assert.deepEqual(TRAILER_PLAYER_SANDBOX.split(" ").sort(), [
+    "allow-same-origin",
+    "allow-scripts",
+  ]);
 });
 
 test("only a web address is a link", () => {

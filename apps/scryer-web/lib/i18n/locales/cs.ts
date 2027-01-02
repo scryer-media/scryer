@@ -10646,6 +10646,17 @@ const cs: LocaleDictionary = {
   "move.changeDestination": "Změnit cíl",
   "move.manualMappingChanged":
     "Umístění v katalogu se změnila. Před opětovným kliknutím na Další zkontrolujte aktualizované složky.",
+  "move.facetConversion":
+    "Tento přesun změní typ médií z {{from}} na {{to}}. Názvy souborů zůstanou stejné.",
+  "move.facetConversionSampled":
+    "Zkontrolován byl jen vzorek titulů, takže mohou být ovlivněna i další nastavení.",
+  "move.facetSettingsChange": "Nastavení, která budou poté fungovat jinak:",
+  "move.facetSettingsUnused":
+    "Nastavení, která zůstanou zachována, ale už se nepoužijí:",
+  "move.facetSettingsRemoved": "Hodnoty, které budou odstraněny:",
+  "move.facetSettingMalScore": "Hodnocení na MyAnimeList",
+  "move.facetSettingAnimeType": "Typ anime",
+  "move.facetSettingAnimeStatus": "Stav anime",
   "move.manualStructure":
     "Použijte cílové složky níže, zachovejte názvy souborů a relativní adresáře. Další aktualizuje katalog a spoléhá na to, že jste soubory přesunuli; Scryer je nebude kontrolovat ani měnit.",
   "move.manualSource": "Aktuální složka",

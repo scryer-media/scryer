@@ -199,7 +199,9 @@ pub(crate) async fn delete_burned_download_data(
 ) -> BurnedDataCleanupOutcome {
     let job_dir = stored_path_to_path_buf(&completed_local.dest_dir);
     let source = ImportSource::of(completed_local);
-    if source.refusal().is_some() {
+    if source.refusal().is_some()
+        || completed_local.content == scryer_domain::DownloadContent::OwnUnconfirmed
+    {
         return skipped_burned_data_cleanup(&job_dir, "job_dir_shared");
     }
     // Of a folder other downloads may share, only this one's own rejected

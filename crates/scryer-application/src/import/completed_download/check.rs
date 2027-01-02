@@ -1,6 +1,6 @@
 use super::lookup::{
     apply_download_id_state, completed_download_source_identity, download_id_tracked_state,
-    find_completed_download, maybe_resolve_title_from_completed_download,
+    find_reported_completed_download, maybe_resolve_title_from_completed_download,
     observed_completed_download_identity, observed_queue_item_identity, queue_item_source_identity,
 };
 use super::path_state::{CompletedDownloadPathState, evaluate_completed_download_path};
@@ -101,7 +101,7 @@ pub(crate) async fn check_with_lookup(
         return;
     }
 
-    let Some(completed) = find_completed_download(app, td, completed_lookup).await else {
+    let Some(reported) = find_reported_completed_download(app, td, completed_lookup).await else {
         if completed_lookup.is_some_and(|lookup| !lookup.is_exhaustive()) {
             mark_waiting_for_completed_history(td, completed_lookup);
             return;
@@ -126,12 +126,13 @@ pub(crate) async fn check_with_lookup(
     // into whatever the admission gate decides below; later ticks re-evaluate
     // the same completion and must not repeat the breadcrumb.
     let first_completed_sighting = td.completed_source.is_none();
-    td.completed_source = Some(completed.clone());
 
+    // Settled only once it is admitted: a client can hold many downloads that
+    // never are, and each would cost its reads on every pass.
     match app
         .completed_download_admission(
             tracked_download_is_scryer_origin(td),
-            &completed,
+            &reported.completed,
             td.client_item.category.as_deref(),
         )
         .await
@@ -146,6 +147,7 @@ pub(crate) async fn check_with_lookup(
         }
         crate::services::CompletedDownloadAdmission::ExternalManager => {
             td.import_hold = Some(crate::tracked_downloads::ImportHold::ExternalManager);
+            td.completed_source = Some(reported.completed);
             return;
         }
         crate::services::CompletedDownloadAdmission::NotAdmitted {
@@ -169,9 +171,12 @@ pub(crate) async fn check_with_lookup(
                     "check: completed observation is not admitted by download client category; held from import and hidden from download activity"
                 );
             }
+            td.completed_source = Some(reported.completed);
             return;
         }
     }
+    let completed = reported.settle(app, td).await;
+    td.completed_source = Some(completed.clone());
 
     let completed_identity = observed_completed_download_identity(&completed);
     let completed_source_identity = completed_download_source_identity(&completed);

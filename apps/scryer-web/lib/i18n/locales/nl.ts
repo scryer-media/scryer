@@ -13668,6 +13668,17 @@ const nl: LocaleDictionary = {
   "move.changeDestination": "Bestemming wijzigen",
   "move.manualMappingChanged":
     "Cataloguslocaties zijn gewijzigd. Bekijk de bijgewerkte mappen voordat je opnieuw op Volgende klikt.",
+  "move.facetConversion":
+    "Deze verplaatsing wijzigt het mediatype van {{from}} naar {{to}}. Bestandsnamen blijven hetzelfde.",
+  "move.facetConversionSampled":
+    "Alleen een steekproef van de titels is gecontroleerd, dus er kunnen ook andere instellingen veranderen.",
+  "move.facetSettingsChange": "Instellingen die daarna anders werken:",
+  "move.facetSettingsUnused":
+    "Instellingen die behouden blijven maar niet meer worden gebruikt:",
+  "move.facetSettingsRemoved": "Waarden die worden verwijderd:",
+  "move.facetSettingMalScore": "MyAnimeList-score",
+  "move.facetSettingAnimeType": "Animetype",
+  "move.facetSettingAnimeStatus": "Animestatus",
   "move.manualStructure":
     "Gebruik de doelmappen hieronder en behoud de bestandsnamen en relatieve mappen. Volgende werkt de catalogus bij en gaat ervan uit dat je de bestanden hebt verplaatst; Scryer controleert of wijzigt ze niet.",
   "move.manualSource": "Huidige map",

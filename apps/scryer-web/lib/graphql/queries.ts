@@ -6796,6 +6796,15 @@ export const locationOperationPreviewQuery = `query LocationOperationPreview($in
             titleName
             sharedIdentities
           }
+          facetConversion {
+            fromFacet
+            toFacet
+            settings {
+              setting
+              label
+              disposition
+            }
+          }
         }
       }
     }

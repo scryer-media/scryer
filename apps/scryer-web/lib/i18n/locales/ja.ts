@@ -11924,6 +11924,16 @@ const ja: LocaleDictionary = {
   "move.changeDestination": "移動先を変更",
   "move.manualMappingChanged":
     "カタログの場所が変わりました。もう一度「次へ」をクリックする前に、更新されたフォルダーを確認してください。",
+  "move.facetConversion":
+    "この移動により、メディアの種類が{{from}}から{{to}}に変わります。ファイル名は変わりません。",
+  "move.facetConversionSampled":
+    "一部のタイトルだけを確認したため、ほかの設定にも影響する場合があります。",
+  "move.facetSettingsChange": "移動後に動作が変わる設定:",
+  "move.facetSettingsUnused": "保持されますが使用されなくなる設定:",
+  "move.facetSettingsRemoved": "削除される値:",
+  "move.facetSettingMalScore": "MyAnimeList スコア",
+  "move.facetSettingAnimeType": "アニメの種類",
+  "move.facetSettingAnimeStatus": "アニメの状態",
   "move.manualStructure":
     "ファイル名と相対ディレクトリを保ったまま、下の移動先フォルダーを使用してください。「次へ」でカタログが更新され、ファイルを移動したものとして扱われます。Scryer はファイルの確認や変更を行いません。",
   "move.manualSource": "現在のフォルダー",

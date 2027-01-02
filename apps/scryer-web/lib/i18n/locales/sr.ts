@@ -13389,6 +13389,17 @@ const sr: LocaleDictionary = {
   "move.changeDestination": "Промени одредиште",
   "move.manualMappingChanged":
     "Локације у каталогу су промењене. Прегледајте ажуриране фасцикле пре него што поново кликнете Даље.",
+  "move.facetConversion":
+    "Ово премештање мења врсту медија: {{from}} → {{to}}. Називи датотека остају исти.",
+  "move.facetConversionSampled":
+    "Проверен је само узорак наслова, па могу бити обухваћена и друга подешавања.",
+  "move.facetSettingsChange": "Подешавања која после тога раде другачије:",
+  "move.facetSettingsUnused":
+    "Подешавања која се чувају, али се више не користе:",
+  "move.facetSettingsRemoved": "Вредности које се уклањају:",
+  "move.facetSettingMalScore": "Оцена на MyAnimeList-у",
+  "move.facetSettingAnimeType": "Врста анимеа",
+  "move.facetSettingAnimeStatus": "Статус анимеа",
   "move.manualStructure":
     "Користите одредишне фасцикле испод, уз очување имена датотека и релативних фасцикли. Даље ажурира каталог и верује да сте преместили датотеке; Scryer их неће проверавати нити мењати.",
   "move.manualSource": "Тренутна фасцикла",

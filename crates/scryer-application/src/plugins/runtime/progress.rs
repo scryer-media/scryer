@@ -230,58 +230,69 @@ impl AppUseCase {
             signer,
         )
         .await?;
-        let compressed_artifact = fetched_blob.blob.bytes;
-        let artifact_url = fetched_blob.blob.actual_url;
-        verify_digest_set(
-            "compressed plugin artifact",
-            &resolved.artifact.digests,
-            &compressed_artifact,
-        )?;
-        let wasm_encoding = match artifact_encoding_from_url(&artifact_url) {
-            Some("br") => PluginWasmEncoding::Brotli,
-            Some("zst") => PluginWasmEncoding::Zstd,
-            _ => {
-                return Err(AppError::validation_refused(crate::PluginReason::SelectedArtifactUnsupportedEncoding, format!(
-                    "plugin '{}' selected artifact '{}' has unsupported encoding",
-                    resolved.catalog_entry.id, artifact_url
-                )));
-            }
-        };
-        let wasm = decode_catalog_wasm_artifact(
-            compressed_artifact.clone(),
-            wasm_encoding,
-            resolved.artifact.bytes,
-            &resolved.catalog_entry.id,
-        )
-        .await?;
-        verify_digest_set(
-            "decompressed plugin WASM",
-            &resolved.artifact.wasm_digests,
-            &wasm,
-        )?;
-        let actual_bytes = u64::try_from(wasm.len()).map_err(|_| {
-            AppError::validation_refused(crate::PluginReason::SelectedArtifactTooLargeValidateBytes, format!(
-                "plugin '{}' selected artifact '{}' is too large to validate bytes",
+        decode_catalog_release_wasm(resolved, fetched_blob.blob).await
+    }
+}
+
+/// The plugin in a downloaded artifact whose signature holds, once its bytes
+/// are the ones the catalog declares.
+async fn decode_catalog_release_wasm(
+    resolved: &CatalogPluginResolution,
+    artifact: FetchedPluginBytes,
+) -> AppResult<FetchedCatalogArtifact> {
+    let wasm_encoding = artifact_encoding_from_url(artifact.encoding_url());
+    // The installed plugin is matched to the catalog by this address.
+    let artifact_url = artifact.requested_url;
+    let compressed_artifact = artifact.bytes;
+    verify_digest_set(
+        "compressed plugin artifact",
+        &resolved.artifact.digests,
+        &compressed_artifact,
+    )?;
+    let wasm_encoding = match wasm_encoding {
+        Some("br") => PluginWasmEncoding::Brotli,
+        Some("zst") => PluginWasmEncoding::Zstd,
+        _ => {
+            return Err(AppError::validation_refused(crate::PluginReason::SelectedArtifactUnsupportedEncoding, format!(
+                "plugin '{}' selected artifact '{}' has unsupported encoding",
                 resolved.catalog_entry.id, artifact_url
-            ))
-        })?;
-        if actual_bytes != resolved.artifact.bytes {
-            return Err(AppError::validation_refused(crate::PluginReason::SelectedArtifactBytesMismatch, format!(
-                "plugin '{}' selected artifact '{}' bytes mismatch: expected {}, got {}",
-                resolved.catalog_entry.id, artifact_url, resolved.artifact.bytes, actual_bytes
             )));
         }
-        Ok(FetchedCatalogArtifact {
-            persisted_wasm_bytes: compressed_artifact,
-            wasm_bytes: wasm,
-            artifact_url,
-            artifact_digest: blake3_digest_string(
-                &resolved.artifact.digests,
-                "compressed plugin artifact",
-            )?,
-            wasm_encoding,
-        })
+    };
+    let wasm = decode_catalog_wasm_artifact(
+        compressed_artifact.clone(),
+        wasm_encoding,
+        resolved.artifact.bytes,
+        &resolved.catalog_entry.id,
+    )
+    .await?;
+    verify_digest_set(
+        "decompressed plugin WASM",
+        &resolved.artifact.wasm_digests,
+        &wasm,
+    )?;
+    let actual_bytes = u64::try_from(wasm.len()).map_err(|_| {
+        AppError::validation_refused(crate::PluginReason::SelectedArtifactTooLargeValidateBytes, format!(
+            "plugin '{}' selected artifact '{}' is too large to validate bytes",
+            resolved.catalog_entry.id, artifact_url
+        ))
+    })?;
+    if actual_bytes != resolved.artifact.bytes {
+        return Err(AppError::validation_refused(crate::PluginReason::SelectedArtifactBytesMismatch, format!(
+            "plugin '{}' selected artifact '{}' bytes mismatch: expected {}, got {}",
+            resolved.catalog_entry.id, artifact_url, resolved.artifact.bytes, actual_bytes
+        )));
     }
+    Ok(FetchedCatalogArtifact {
+        persisted_wasm_bytes: compressed_artifact,
+        wasm_bytes: wasm,
+        artifact_url,
+        artifact_digest: blake3_digest_string(
+            &resolved.artifact.digests,
+            "compressed plugin artifact",
+        )?,
+        wasm_encoding,
+    })
 }
 impl AppUseCase {
     async fn prepare_catalog_plugin_install(

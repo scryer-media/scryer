@@ -18608,6 +18608,38 @@ impl IndexerGrabSelection {
     }
 }
 
+/// The folders download clients write their finished downloads under, as read
+/// during one pass over completed downloads. Each client is asked once in the
+/// pass, however many downloads it finished and whether or not it answers.
+#[derive(Debug, Default)]
+pub struct ClientOutputFolders {
+    by_client: Mutex<HashMap<String, ClientOutputFoldersCell>>,
+}
+
+type ClientOutputFoldersCell = Arc<tokio::sync::OnceCell<Option<Arc<[String]>>>>;
+
+impl ClientOutputFolders {
+    /// The folders of `client_id`, from `read` the first time they are asked
+    /// for. `None` when the client did not say.
+    pub async fn of_client<F>(
+        &self,
+        client_id: &str,
+        read: impl FnOnce() -> F + Send,
+    ) -> Option<Arc<[String]>>
+    where
+        F: Future<Output = Option<Arc<[String]>>> + Send,
+    {
+        let cell = {
+            let mut by_client = self
+                .by_client
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            Arc::clone(by_client.entry(client_id.to_string()).or_default())
+        };
+        cell.get_or_init(read).await.clone()
+    }
+}
+
 #[async_trait]
 pub trait DownloadClient: Send + Sync {
     async fn indexer_grab_clients(
@@ -19027,10 +19059,12 @@ pub trait DownloadClient: Send + Sync {
     /// Which files under `completed.dest_dir` are the download's, asked when
     /// its path on this host is settled and before anything there is read.
     /// Only a client that can write several downloads into one folder has
-    /// more to say than the row it reported.
+    /// more to say than the row it reported. `folders` is what the clients
+    /// said of their own folders earlier in the same pass.
     async fn completed_download_content(
         &self,
         completed: &CompletedDownload,
+        _folders: &ClientOutputFolders,
     ) -> AppResult<scryer_domain::DownloadContent> {
         Ok(completed.content.clone())
     }

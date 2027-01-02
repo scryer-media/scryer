@@ -10630,6 +10630,15 @@ const zh_CN: LocaleDictionary = {
   "move.changeDestination": "变更目的地",
   "move.manualMappingChanged":
     "目录位置已变更。在再次按“下一步”之前，请先检查更新后的文件夹。",
+  "move.facetConversion":
+    "此次移动会将媒体类型从{{from}}更改为{{to}}。文件名保持不变。",
+  "move.facetConversionSampled": "仅检查了部分标题，其他设置也可能受影响。",
+  "move.facetSettingsChange": "移动后作用会改变的设置：",
+  "move.facetSettingsUnused": "保留但不再使用的设置：",
+  "move.facetSettingsRemoved": "将被移除的值：",
+  "move.facetSettingMalScore": "MyAnimeList 评分",
+  "move.facetSettingAnimeType": "动漫类型",
+  "move.facetSettingAnimeStatus": "动漫状态",
   "move.manualStructure":
     "请使用下方的目的地文件夹，保留文件名称与相对目录结构。“下一步”将更新目录并确认您已移动文件；Scryer 不会检查或变更这些文件。",
   "move.manualSource": "当前文件夹",

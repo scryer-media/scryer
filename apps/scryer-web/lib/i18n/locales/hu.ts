@@ -13424,6 +13424,17 @@ const hu: LocaleDictionary = {
   "move.changeDestination": "Cél módosítása",
   "move.manualMappingChanged":
     "A katalógushelyek megváltoztak. Mielőtt újra a Tovább gombra kattint, nézze át a frissített mappákat.",
+  "move.facetConversion":
+    "Ez az áthelyezés megváltoztatja a médiatípust: {{from}} → {{to}}. A fájlnevek változatlanok maradnak.",
+  "move.facetConversionSampled":
+    "Csak a címek egy mintája lett ellenőrizve, ezért más beállítások is érintettek lehetnek.",
+  "move.facetSettingsChange": "Beállítások, amelyek ezután másképp működnek:",
+  "move.facetSettingsUnused":
+    "Beállítások, amelyek megmaradnak, de már nincsenek használatban:",
+  "move.facetSettingsRemoved": "Eltávolított értékek:",
+  "move.facetSettingMalScore": "MyAnimeList-pontszám",
+  "move.facetSettingAnimeType": "Anime típusa",
+  "move.facetSettingAnimeStatus": "Anime állapota",
   "move.manualStructure":
     "Használja az alábbi célmappákat, a fájlnevek és a relatív könyvtárak megőrzésével. A Tovább frissíti a katalógust, és feltételezi, hogy Ön áthelyezte a fájlokat; a Scryer nem ellenőrzi és nem módosítja őket.",
   "move.manualSource": "Jelenlegi mappa",

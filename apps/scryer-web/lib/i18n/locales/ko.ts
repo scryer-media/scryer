@@ -11622,6 +11622,16 @@ const ko: LocaleDictionary = {
   "move.changeDestination": "대상 변경",
   "move.manualMappingChanged":
     "카탈로그 위치가 변경되었습니다. 다음을 다시 클릭하기 전에 업데이트된 폴더를 검토하세요.",
+  "move.facetConversion":
+    "이 이동으로 미디어 유형이 {{from}}에서 {{to}}(으)로 바뀝니다. 파일 이름은 그대로 유지됩니다.",
+  "move.facetConversionSampled":
+    "일부 타이틀만 확인했으므로 다른 설정도 영향을 받을 수 있습니다.",
+  "move.facetSettingsChange": "이동 후 다르게 작동하는 설정:",
+  "move.facetSettingsUnused": "유지되지만 더 이상 사용되지 않는 설정:",
+  "move.facetSettingsRemoved": "제거되는 값:",
+  "move.facetSettingMalScore": "MyAnimeList 점수",
+  "move.facetSettingAnimeType": "애니메이션 유형",
+  "move.facetSettingAnimeStatus": "애니메이션 상태",
   "move.manualStructure":
     "파일 이름과 상대 디렉터리를 유지하면서 아래 대상 폴더를 사용하세요. 다음을 누르면 카탈로그가 업데이트되며, 파일을 이동했다고 간주합니다. Scryer는 파일을 확인하거나 변경하지 않습니다.",
   "move.manualSource": "현재 폴더",

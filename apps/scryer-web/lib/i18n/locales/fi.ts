@@ -13365,6 +13365,18 @@ const fi: LocaleDictionary = {
   "move.changeDestination": "Vaihda kohde",
   "move.manualMappingChanged":
     "Luettelon sijainnit muuttuivat. Tarkista päivitetyt kansiot ennen kuin napsautat taas Seuraava.",
+  "move.facetConversion":
+    "Tämä siirto muuttaa mediatyypin: {{from}} → {{to}}. Tiedostonimet säilyvät ennallaan.",
+  "move.facetConversionSampled":
+    "Vain osa nimikkeistä tarkistettiin, joten muutos voi koskea muitakin asetuksia.",
+  "move.facetSettingsChange":
+    "Asetukset, jotka toimivat siirron jälkeen eri tavalla:",
+  "move.facetSettingsUnused":
+    "Asetukset, jotka säilyvät mutta joita ei enää käytetä:",
+  "move.facetSettingsRemoved": "Arvot, jotka poistetaan:",
+  "move.facetSettingMalScore": "MyAnimeList-pisteet",
+  "move.facetSettingAnimeType": "Animen tyyppi",
+  "move.facetSettingAnimeStatus": "Animen tila",
   "move.manualStructure":
     "Käytä alla olevia kohdekansioita ja säilytä tiedostonimet ja suhteelliset hakemistot. Seuraava päivittää luettelon ja luottaa siihen, että siirsit tiedostot; Scryer ei tarkista tai muuta niitä.",
   "move.manualSource": "Nykyinen kansio",

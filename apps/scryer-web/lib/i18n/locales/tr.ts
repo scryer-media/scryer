@@ -13187,6 +13187,16 @@ const tr: LocaleDictionary = {
   "move.changeDestination": "Hedefi değiştir",
   "move.manualMappingChanged":
     "Katalog konumları değişti. İleri'ye yeniden tıklamadan önce güncellenen klasörleri gözden geçirin.",
+  "move.facetConversion":
+    "Bu taşıma medya türünü değiştirir: {{from}} → {{to}}. Dosya adları aynı kalır.",
+  "move.facetConversionSampled":
+    "Yapımların yalnızca bir örneği denetlendi; başka ayarlar da etkilenebilir.",
+  "move.facetSettingsChange": "Taşımadan sonra farklı çalışacak ayarlar:",
+  "move.facetSettingsUnused": "Korunan ama artık kullanılmayan ayarlar:",
+  "move.facetSettingsRemoved": "Kaldırılan değerler:",
+  "move.facetSettingMalScore": "MyAnimeList puanı",
+  "move.facetSettingAnimeType": "Anime türü",
+  "move.facetSettingAnimeStatus": "Anime durumu",
   "move.manualStructure":
     "Dosya adlarını ve göreli dizinleri koruyarak aşağıdaki hedef klasörleri kullanın. İleri kataloğu günceller ve dosyaları taşıdığınıza güvenir; Scryer onları denetlemez veya değiştirmez.",
   "move.manualSource": "Geçerli klasör",

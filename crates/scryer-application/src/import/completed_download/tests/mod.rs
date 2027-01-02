@@ -1481,10 +1481,26 @@ struct TestDownloadClient {
     scoped_recent_completed_calls: Arc<Mutex<ScopedRecentCompletedCalls>>,
     posted_file_names: Vec<scryer_domain::PostedFileName>,
     posted_file_names_calls: Arc<AtomicUsize>,
+    content_calls: Arc<AtomicUsize>,
+    /// What the client answers about a download's files; the row's own when
+    /// unset.
+    content: Option<scryer_domain::DownloadContent>,
 }
 
 #[async_trait]
 impl DownloadClient for TestDownloadClient {
+    async fn completed_download_content(
+        &self,
+        completed: &CompletedDownload,
+        _folders: &crate::ClientOutputFolders,
+    ) -> AppResult<scryer_domain::DownloadContent> {
+        self.content_calls.fetch_add(1, Ordering::SeqCst);
+        Ok(self
+            .content
+            .clone()
+            .unwrap_or_else(|| completed.content.clone()))
+    }
+
     async fn submit_download(&self, _: &DownloadClientAddRequest) -> AppResult<DownloadGrabResult> {
         Err(AppError::Repository("not needed in test".into()))
     }

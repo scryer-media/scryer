@@ -196,7 +196,7 @@ mod catalog_artifact_selection_tests {
         capabilities
     }
 
-    fn artifact(required_features: &[&str], url: &str) -> CatalogV3PluginArtifact {
+    pub(super) fn artifact(required_features: &[&str], url: &str) -> CatalogV3PluginArtifact {
         CatalogV3PluginArtifact {
             runtime: WasiTarget::Wasip2.as_str().to_string(),
             required_features: required_features
@@ -225,7 +225,7 @@ mod catalog_artifact_selection_tests {
         artifact
     }
 
-    fn release(artifacts: Vec<CatalogV3PluginArtifact>) -> CatalogV3PluginRelease {
+    pub(super) fn release(artifacts: Vec<CatalogV3PluginArtifact>) -> CatalogV3PluginRelease {
         CatalogV3PluginRelease {
             version: "1.0.0".to_string(),
             sdk_constraint: scryer_plugin_sdk::current_sdk_constraint(),
@@ -235,7 +235,7 @@ mod catalog_artifact_selection_tests {
         }
     }
 
-    fn plugin(releases: Vec<CatalogV3PluginRelease>) -> CatalogV3PluginEntry {
+    pub(super) fn plugin(releases: Vec<CatalogV3PluginRelease>) -> CatalogV3PluginEntry {
         CatalogV3PluginEntry {
             id: "alpha".to_string(),
             name: "Alpha".to_string(),
@@ -1127,8 +1127,8 @@ mod plugin_http_client_tests {
     use super::{
         MANUAL_PLUGIN_WASM_OUTPUT_LIMIT, PLUGIN_CATALOG_JSON_OUTPUT_LIMIT,
         PLUGIN_HTTP_MAX_VALIDATED_REDIRECTS, PLUGIN_SIGNATURE_BUNDLE_OUTPUT_LIMIT,
-        PluginHttpClientProfile, PluginRedirectPolicy, combined_plugin_catalog_probe_error,
-        fetch_plugin_bytes_with_redirect_policy, plugin_http_client, plugin_redirect_location_url,
+        PluginHttpClientProfile, combined_plugin_catalog_probe_error,
+        fetch_plugin_bytes, plugin_http_client, plugin_redirect_location_url,
         plugin_transfer_limit, read_plugin_body_bounded,
     };
     use crate::AppError;
@@ -1212,11 +1212,10 @@ mod plugin_http_client_tests {
 
     #[tokio::test]
     async fn plugin_artifact_fetch_rejects_private_destinations() {
-        let error = fetch_plugin_bytes_with_redirect_policy(
+        let error = fetch_plugin_bytes(
             "http://127.0.0.1/plugin.wasm",
             "test plugin artifact",
             "test-plugin-artifact",
-            PluginRedirectPolicy::Reject,
             MANUAL_PLUGIN_WASM_OUTPUT_LIMIT,
         )
         .await
@@ -1255,6 +1254,30 @@ mod plugin_http_client_tests {
     }
 
     #[test]
+    fn a_plugin_redirect_leads_only_to_a_plain_https_address() {
+        let current_url =
+            reqwest::Url::parse("https://files.example.test/plugin.wasm.zst").expect("valid URL");
+        for (location, allowed) in [
+            ("https://storage.example.test/assets/1", true),
+            ("//storage.example.test/assets/1", true),
+            ("http://files.example.test/plugin.wasm.zst", false),
+            ("ftp://files.example.test/plugin.wasm.zst", false),
+            ("file:///etc/hosts", false),
+            ("https://user:word@storage.example.test/assets/1", false),
+        ] {
+            let header = reqwest::header::HeaderValue::from_static(location);
+            let result = plugin_redirect_location_url(&current_url, &header, "plugin artifact");
+            assert_eq!(result.is_ok(), allowed, "{location}");
+            if let Err(error) = result {
+                assert_eq!(
+                    error.validation_reason().and_then(crate::PluginReason::parse),
+                    Some(crate::PluginReason::ArtifactRedirectIncludedInvalidLocationUrl)
+                );
+            }
+        }
+    }
+
+    #[test]
     fn plugin_catalog_probe_error_preserves_primary_and_github_failures() {
         let error = combined_plugin_catalog_probe_error(
             Some("failed to download primary: dns failed"),
@@ -1269,6 +1292,177 @@ mod plugin_http_client_tests {
     #[test]
     fn plugin_catalog_probe_error_is_empty_without_probe_failures() {
         assert_eq!(combined_plugin_catalog_probe_error(None, None), None);
+    }
+}
+/// Downloads from a file host that answers each with a redirect to a storage
+/// address without the file's name, as GitHub's release downloads do.
+#[cfg(all(test, feature = "runtime-plugin-trust", unit_test_group = "5"))]
+mod redirected_plugin_download_tests {
+    use super::catalog_artifact_selection_tests::{artifact, plugin, release};
+    use super::*;
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    const HOSTS: [&str; 2] = ["files.example.test", "storage.example.test"];
+    const SIGNED: &[u8] =
+        include_bytes!("../../../test-fixtures/sigstore/fanzub-catalog-v2.1.0.json");
+    const SIGNATURE: &[u8] =
+        include_bytes!("../../../test-fixtures/sigstore/fanzub-catalog-v2.1.0.sigstore.json");
+
+    fn signer() -> RequiredSigner {
+        RequiredSigner {
+            github_repository: "scryer-media/scryer-plugins".to_string(),
+            github_workflow: Some(".github/workflows/release-plugin-v3.yml".to_string()),
+            github_ref: Some("refs/tags/plugins-v3/release/1787972354-109745e51603".to_string()),
+        }
+    }
+
+    async fn redirect(server: &MockServer, from: &str, location: &str) {
+        Mock::given(method("GET"))
+            .and(path(from))
+            .respond_with(ResponseTemplate::new(302).insert_header("Location", location))
+            .mount(server)
+            .await;
+    }
+
+    /// Serves `bytes` for `name`, behind a redirect to storage.
+    async fn store(server: &MockServer, name: &str, asset: u32, bytes: Vec<u8>) -> String {
+        redirect(
+            server,
+            &format!("/download/{name}"),
+            &format!("https://storage.example.test/assets/{asset}?sig=synthetic"),
+        )
+        .await;
+        Mock::given(method("GET"))
+            .and(path(format!("/assets/{asset}")))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(bytes))
+            .mount(server)
+            .await;
+        format!("https://files.example.test/download/{name}")
+    }
+
+    fn reason(error: AppError) -> Option<crate::PluginReason> {
+        error.validation_reason().and_then(crate::PluginReason::parse)
+    }
+
+    #[tokio::test]
+    async fn a_signed_download_behind_a_redirect_is_verified() {
+        let server = MockServer::start().await;
+        let bundle = compress_zstd(SIGNATURE.to_vec(), 3).await.unwrap();
+        let data = vec![store(&server, "signed.json", 1, SIGNED.to_vec()).await];
+        let signature = vec![store(&server, "signed.json.bundle.zst", 2, bundle.clone()).await];
+        let mut altered = SIGNED.to_vec();
+        altered[0] ^= 1;
+        let altered = vec![store(&server, "altered.json", 3, altered).await];
+
+        local_plugin_host::serve(&HOSTS, &server.uri(), async {
+            let fetched =
+                fetch_verified_blob_from_locations(&data, &signature, &signer(), "test", 1 << 20)
+                    .await
+                    .expect("the signature holds");
+            assert_eq!(fetched.bytes, SIGNED);
+            assert_eq!(fetched.requested_url, data[0]);
+
+            let other = RequiredSigner {
+                github_repository: "someone-else/plugins".to_string(),
+                github_workflow: None,
+                github_ref: None,
+            };
+            for (data, signer) in [(&altered, signer()), (&data, other)] {
+                let refused =
+                    fetch_verified_blob_from_locations(data, &signature, &signer, "test", 1 << 20)
+                        .await;
+                assert!(refused.is_err(), "{data:?} by {signer:?}");
+            }
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_plugin_behind_a_redirect_is_decoded_and_keeps_its_catalog_address() {
+        let wasm = b"synthetic plugin bytes".repeat(64);
+        let compressed = compress_zstd(wasm.clone(), 3).await.unwrap();
+        let server = MockServer::start().await;
+        let url = store(&server, "plugin.wasm.zst", 1, compressed.clone()).await;
+        let digests = |bytes: &[u8]| vec![format!("blake3:{}", blake3::hash(bytes).to_hex())];
+        let mut artifact = artifact(&[], &url);
+        artifact.bytes = wasm.len() as u64;
+        artifact.digests = digests(&compressed);
+        artifact.wasm_digests = digests(&wasm);
+        let release = release(vec![artifact.clone()]);
+        let mut resolved = CatalogPluginResolution {
+            catalog_entry: plugin(vec![release.clone()]),
+            release,
+            artifact,
+            source_kind: PluginSourceKind::Downloaded,
+            effective_support_tier: PluginSupportTier::Official,
+            github_repo: GitHubRepo::parse("https://github.com/scryer-media/scryer-plugins")
+                .expect("a repository"),
+        };
+
+        local_plugin_host::serve(&HOSTS, &server.uri(), async {
+            let download = async || {
+                fetch_plugin_bytes(&url, "test", "test", 1 << 20)
+                    .await
+                    .expect("downloaded")
+            };
+            let fetched = decode_catalog_release_wasm(&resolved, download().await)
+                .await
+                .expect("the declared plugin");
+            assert_eq!(fetched.wasm_bytes, wasm);
+            assert_eq!(fetched.wasm_encoding, PluginWasmEncoding::Zstd);
+            assert_eq!(fetched.artifact_url, url);
+
+            resolved.artifact.digests = digests(b"other bytes");
+            assert!(
+                decode_catalog_release_wasm(&resolved, download().await)
+                    .await
+                    .is_err()
+            );
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_redirect_off_the_public_https_web_or_without_end_is_refused() {
+        let server = MockServer::start().await;
+        for (from, location) in [
+            ("/plain", "http://storage.example.test/assets/1"),
+            ("/loopback", "https://127.0.0.1/assets/1"),
+            ("/private", "https://10.0.0.8/assets/1"),
+            ("/metadata", "https://169.254.169.254/latest"),
+            ("/loop", "https://files.example.test/loop"),
+        ] {
+            redirect(&server, from, location).await;
+        }
+        local_plugin_host::serve(&HOSTS, &server.uri(), async {
+            for (from, expected) in [
+                (
+                    "/plain",
+                    crate::PluginReason::ArtifactRedirectIncludedInvalidLocationUrl,
+                ),
+                (
+                    "/loopback",
+                    crate::PluginReason::ArtifactDestinationForbidden,
+                ),
+                (
+                    "/private",
+                    crate::PluginReason::ArtifactDestinationForbidden,
+                ),
+                (
+                    "/metadata",
+                    crate::PluginReason::ArtifactDestinationForbidden,
+                ),
+                ("/loop", crate::PluginReason::ArtifactRedirectLimitExceeded),
+            ] {
+                let url = format!("https://files.example.test{from}");
+                let error = fetch_plugin_bytes(&url, "test", "test", 1 << 20)
+                    .await
+                    .expect_err(from);
+                assert_eq!(reason(error), Some(expected), "{from}");
+            }
+        })
+        .await;
     }
 }
 #[cfg(all(test, feature = "runtime-plugin-trust", unit_test_group = "5"))]

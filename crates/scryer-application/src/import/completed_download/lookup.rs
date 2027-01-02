@@ -14,9 +14,59 @@ pub(crate) struct CompletedDownloadLookup {
     by_download_id: HashMap<(String, String, String), Vec<CompletedDownload>>,
     pub(super) by_canonical:
         HashMap<scryer_domain::download_identity::DownloadId, CompletedDownload>,
+    /// What the clients say of their own folders while this lookup is used,
+    /// shared with its clones.
+    output_folders: std::sync::Arc<crate::ClientOutputFolders>,
+    /// Who the listed downloads put in each folder, by client and folder.
+    folder_users: HashMap<(String, String), FolderUser>,
+}
+
+/// The downloads seen in a folder: one, by name, or several. One name twice is
+/// one release downloaded again.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum FolderUser {
+    One(String),
+    Several,
+}
+
+/// A client's path without its trailing separators; `None` for no path.
+fn folder_spelling(path: &str) -> Option<&str> {
+    let path = path.trim().trim_end_matches(['/', '\\']);
+    (!path.is_empty()).then_some(path)
 }
 
 impl CompletedDownloadLookup {
+    /// Note the folder a listed download is in, and the one that holds it.
+    fn note_folder_user(&mut self, completed: &CompletedDownload) {
+        let Some(folder) = folder_spelling(&completed.dest_dir) else {
+            return;
+        };
+        let holder = folder
+            .rsplit_once(['/', '\\'])
+            .and_then(|(holder, _)| folder_spelling(holder));
+        let name = completed.name.trim();
+        for folder in std::iter::once(folder).chain(holder) {
+            self.folder_users
+                .entry((completed.client_id.trim().to_string(), folder.to_string()))
+                .and_modify(|user| {
+                    if matches!(user, FolderUser::One(seen) if seen != name) {
+                        *user = FolderUser::Several;
+                    }
+                })
+                .or_insert_with(|| FolderUser::One(name.to_string()));
+        }
+    }
+
+    /// Whether another listed download of the same client lies in the folder
+    /// `completed` was reported in.
+    fn folder_has_other_users(&self, completed: &CompletedDownload) -> bool {
+        folder_spelling(&completed.dest_dir).is_some_and(|folder| {
+            self.folder_users
+                .get(&(completed.client_id.trim().to_string(), folder.to_string()))
+                == Some(&FolderUser::Several)
+        })
+    }
+
     pub(super) fn empty_recent() -> Self {
         Self::default()
     }
@@ -553,6 +603,7 @@ fn index_completed_download_into_with_canonical_download_id(
     completed: CompletedDownload,
     canonical_download_id: Option<scryer_domain::download_identity::DownloadId>,
 ) {
+    lookup.note_folder_user(&completed);
     if let Some(canonical_download_id) = canonical_download_id {
         lookup
             .by_canonical
@@ -712,50 +763,88 @@ pub(super) async fn remap_completed_download_for_client(
     crate::download_client_path_mappings::settle_completed_download_path(app, completed).await;
 }
 
+/// The completed row of a tracked download as its client reported it: its path
+/// on this host and its files are not settled, which costs reads of the
+/// client's settings and of the client itself.
+pub(super) struct ReportedCompletedDownload {
+    pub(super) completed: CompletedDownload,
+    output_folders: std::sync::Arc<crate::ClientOutputFolders>,
+    folder_has_other_users: bool,
+}
+
+impl ReportedCompletedDownload {
+    /// The row with its path on this host and its own files settled, ready to
+    /// be read from.
+    pub(super) async fn settle(self, app: &AppUseCase, td: &TrackedDownload) -> CompletedDownload {
+        let Self {
+            mut completed,
+            output_folders,
+            folder_has_other_users,
+        } = self;
+        crate::download_client_path_mappings::settle_completed_download_location(
+            app,
+            &mut completed,
+        )
+        .await;
+        // The client named this download's files on an earlier check of
+        // the same folder; a finished download keeps them.
+        if let Some(known) = td.completed_source.as_ref().filter(|known| {
+            known.dest_dir == completed.dest_dir
+                && matches!(known.content, scryer_domain::DownloadContent::Files { .. })
+        }) {
+            completed.content = known.content.clone();
+        }
+        crate::download_client_path_mappings::settle_completed_download_content(
+            app,
+            &mut completed,
+            &output_folders,
+        )
+        .await;
+        // The client did not say whether it shares the folder; its own list of
+        // finished downloads shows that it does.
+        if folder_has_other_users
+            && completed.content == scryer_domain::DownloadContent::OwnUnconfirmed
+        {
+            completed.content = scryer_domain::DownloadContent::Shared;
+        }
+        completed
+    }
+}
+
 pub(super) async fn find_completed_download(
     app: &AppUseCase,
     td: &TrackedDownload,
     completed_lookup: Option<&CompletedDownloadLookup>,
 ) -> Option<CompletedDownload> {
+    let reported = find_reported_completed_download(app, td, completed_lookup).await?;
+    Some(reported.settle(app, td).await)
+}
+
+pub(super) async fn find_reported_completed_download(
+    app: &AppUseCase,
+    td: &TrackedDownload,
+    completed_lookup: Option<&CompletedDownloadLookup>,
+) -> Option<ReportedCompletedDownload> {
+    let loaded;
     let lookup = match completed_lookup {
-        Some(_) => None,
+        Some(lookup) => lookup,
         None => match super::load_completed_download_lookup(app).await {
-            Ok(lookup) => Some(lookup),
+            Ok(lookup) => {
+                loaded = lookup;
+                &loaded
+            }
             Err(error) => {
                 tracing::warn!(error = %error, "find_completed_download: failed to fetch from client");
                 return None;
             }
         },
     };
-    let completed = match completed_lookup {
-        Some(lookup) => find_completed_download_in_lookup(lookup, td),
-        None => lookup
-            .as_ref()
-            .and_then(|indexed| find_completed_download_in_lookup(indexed, td)),
-    };
-    match completed {
-        Some(completed) => {
-            let mut completed = with_tracked_metadata(td, completed);
-            crate::download_client_path_mappings::settle_completed_download_location(
-                app,
-                &mut completed,
-            )
-            .await;
-            // The client named this download's files on an earlier check of
-            // the same folder; a finished download keeps them.
-            if let Some(known) = td.completed_source.as_ref().filter(|known| {
-                known.dest_dir == completed.dest_dir
-                    && matches!(known.content, scryer_domain::DownloadContent::Files { .. })
-            }) {
-                completed.content = known.content.clone();
-            }
-            crate::download_client_path_mappings::settle_completed_download_content(
-                app,
-                &mut completed,
-            )
-            .await;
-            Some(completed)
-        }
+    match find_completed_download_in_lookup(lookup, td) {
+        Some(completed) => Some(ReportedCompletedDownload {
+            folder_has_other_users: lookup.folder_has_other_users(&completed),
+            completed: with_tracked_metadata(td, completed),
+            output_folders: std::sync::Arc::clone(&lookup.output_folders),
+        }),
         None => {
             tracing::debug!(
                 id = %td.id,

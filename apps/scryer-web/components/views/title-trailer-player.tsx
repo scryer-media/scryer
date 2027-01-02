@@ -8,6 +8,7 @@ import {
 } from "@/components/views/media-content/title-workspace-primitives";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
+  TRAILER_PLAYER_SANDBOX,
   trailerEmbedUrl,
   trailerLinkUrl,
   type TitleTrailer,
@@ -63,6 +64,7 @@ export function TitleTrailerPlayer({ trailer, titleName, imageUrl }: Props) {
               src={embedUrl}
               title={`${heading}: ${trailer.name ?? titleName}`}
               className="absolute inset-0 h-full w-full border-0"
+              sandbox={TRAILER_PLAYER_SANDBOX}
               allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
               allowFullScreen
               // Pages are served with no referrer at all, and a player that is

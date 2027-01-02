@@ -4532,6 +4532,10 @@ pub enum DownloadContent {
     /// `dest_dir`, a file or a folder, is the download's alone.
     #[default]
     Own,
+    /// The client reported `dest_dir` as the download's and could not be asked
+    /// whether it puts others there too. It is imported as the download's own,
+    /// and never removed as a whole.
+    OwnUnconfirmed,
     /// `dest_dir` may hold other downloads' files too. These paths, relative
     /// to it and naming files or folders, are the download's.
     Files { paths: Vec<String> },

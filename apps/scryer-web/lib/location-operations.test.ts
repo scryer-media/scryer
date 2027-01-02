@@ -25,6 +25,7 @@ import {
   classMovesFiles,
   crossLibraryDestinations,
   eligibleSameLibraryRoots,
+  facetConversionSummary,
   initialMoveStep,
   moveWizardRequestMode,
   moveWizardCanAdvance,
@@ -1867,4 +1868,106 @@ test("operationGuidanceKey maps a known reason code and refuses the rest", () =>
   assert.equal(operationGuidanceKey(undefined), null);
   assert.equal(operationGuidanceKey(""), null);
   assert.equal(operationGuidanceKey("a_code_from_the_future"), null);
+});
+
+test("a move between series and anime states the conversion and each setting once", () => {
+  const converting = (
+    titleId: string,
+    settings: [string, "BECOMES_INVALID" | "RESETS" | "CHANGES_MEANING"][],
+  ) =>
+    ({
+      titleId,
+      facetConversion: {
+        fromFacet: "ANIME",
+        toFacet: "SERIES",
+        settings: settings.map(([setting, disposition]) => ({
+          setting,
+          label: `server ${setting}`,
+          disposition,
+        })),
+      },
+    }) as LocationClassifiedTitle;
+  const summary = facetConversionSummary({
+    titlesTotal: 4,
+    blocksStart: true,
+    groups: [
+      {
+        class: "CROSS_LIBRARY_TRANSFER",
+        count: 3,
+        complete: false,
+        titles: [
+          converting("a", [
+            ["filler_policy", "BECOMES_INVALID"],
+            ["season_folder", "CHANGES_MEANING"],
+          ]),
+          converting("b", [
+            ["filler_policy", "BECOMES_INVALID"],
+            ["new_setting", "RESETS"],
+          ]),
+        ],
+      },
+      {
+        class: "INCOMPATIBLE",
+        count: 1,
+        titles: [converting("c", [["mal_score", "RESETS"]])],
+      },
+    ],
+  });
+  assert.deepEqual(summary, {
+    fromFacet: "ANIME",
+    toFacet: "SERIES",
+    effects: [
+      {
+        headingKey: "move.facetSettingsChange",
+        settings: [
+          {
+            setting: "season_folder",
+            labelKey: "settings.librarySeasonFoldersLabel",
+            label: "server season_folder",
+          },
+        ],
+      },
+      {
+        headingKey: "move.facetSettingsUnused",
+        settings: [
+          {
+            setting: "filler_policy",
+            labelKey: "settings.fillerPolicyLabel",
+            label: "server filler_policy",
+          },
+        ],
+      },
+      {
+        headingKey: "move.facetSettingsRemoved",
+        settings: [
+          {
+            setting: "new_setting",
+            labelKey: null,
+            label: "server new_setting",
+          },
+        ],
+      },
+    ],
+    sampled: true,
+  });
+});
+
+test("a move that keeps the media type states no conversion", () => {
+  assert.equal(facetConversionSummary(null), null);
+  assert.equal(
+    facetConversionSummary({
+      titlesTotal: 1,
+      blocksStart: false,
+      groups: [
+        {
+          class: "ROOT_MOVE",
+          count: 1,
+          titles: [
+            { titleId: "a", facetConversion: null } as LocationClassifiedTitle,
+          ],
+        },
+      ],
+    }),
+    null,
+  );
 });

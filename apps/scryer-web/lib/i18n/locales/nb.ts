@@ -13426,6 +13426,17 @@ const nb: LocaleDictionary = {
   "move.changeDestination": "Endre mål",
   "move.manualMappingChanged":
     "Katalogplasseringene er endret. Se gjennom de oppdaterte mappene før du klikker på Neste igjen.",
+  "move.facetConversion":
+    "Denne flyttingen endrer medietypen fra {{from}} til {{to}}. Filnavnene forblir de samme.",
+  "move.facetConversionSampled":
+    "Bare et utvalg av titlene ble kontrollert, så andre innstillinger kan også bli berørt.",
+  "move.facetSettingsChange": "Innstillinger som virker annerledes etterpå:",
+  "move.facetSettingsUnused":
+    "Innstillinger som beholdes, men ikke lenger brukes:",
+  "move.facetSettingsRemoved": "Verdier som fjernes:",
+  "move.facetSettingMalScore": "MyAnimeList-poengsum",
+  "move.facetSettingAnimeType": "Animetype",
+  "move.facetSettingAnimeStatus": "Animestatus",
   "move.manualStructure":
     "Bruk målmappene nedenfor, og behold filnavn og relative mapper. Neste oppdaterer katalogen og stoler på at du har flyttet filene; Scryer verken kontrollerer eller endrer dem.",
   "move.manualSource": "Nåværende mappe",

@@ -13525,6 +13525,16 @@ const pl: LocaleDictionary = {
   "move.changeDestination": "Zmień miejsce docelowe",
   "move.manualMappingChanged":
     "Lokalizacje katalogu się zmieniły. Przejrzyj zaktualizowane foldery przed ponownym kliknięciem „Dalej”.",
+  "move.facetConversion":
+    "To przeniesienie zmienia typ multimediów z {{from}} na {{to}}. Nazwy plików pozostają bez zmian.",
+  "move.facetConversionSampled":
+    "Sprawdzono tylko część tytułów, więc zmiana może dotyczyć też innych ustawień.",
+  "move.facetSettingsChange": "Ustawienia, które będą potem działać inaczej:",
+  "move.facetSettingsUnused": "Ustawienia zachowane, ale już nieużywane:",
+  "move.facetSettingsRemoved": "Wartości, które zostaną usunięte:",
+  "move.facetSettingMalScore": "Ocena MyAnimeList",
+  "move.facetSettingAnimeType": "Typ anime",
+  "move.facetSettingAnimeStatus": "Status anime",
   "move.manualStructure":
     "Użyj poniższych folderów docelowych, zachowując nazwy plików i względne katalogi. „Dalej” aktualizuje katalog i zakłada, że pliki zostały przeniesione; Scryer ich nie sprawdzi ani nie zmieni.",
   "move.manualSource": "Bieżący folder",

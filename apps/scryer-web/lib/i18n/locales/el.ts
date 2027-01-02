@@ -13707,6 +13707,18 @@ const el: LocaleDictionary = {
   "move.changeDestination": "Αλλαγή προορισμού",
   "move.manualMappingChanged":
     "Οι θέσεις στον κατάλογο άλλαξαν. Ελέγξτε τους ενημερωμένους φακέλους πριν πατήσετε ξανά Επόμενο.",
+  "move.facetConversion":
+    "Αυτή η μετακίνηση αλλάζει τον τύπο πολυμέσων από {{from}} σε {{to}}. Τα ονόματα των αρχείων μένουν ίδια.",
+  "move.facetConversionSampled":
+    "Ελέγχθηκε μόνο ένα δείγμα των τίτλων, οπότε μπορεί να επηρεάζονται και άλλες ρυθμίσεις.",
+  "move.facetSettingsChange":
+    "Ρυθμίσεις που θα λειτουργούν διαφορετικά στη συνέχεια:",
+  "move.facetSettingsUnused":
+    "Ρυθμίσεις που διατηρούνται αλλά δεν χρησιμοποιούνται πλέον:",
+  "move.facetSettingsRemoved": "Τιμές που αφαιρούνται:",
+  "move.facetSettingMalScore": "Βαθμολογία MyAnimeList",
+  "move.facetSettingAnimeType": "Τύπος anime",
+  "move.facetSettingAnimeStatus": "Κατάσταση anime",
   "move.manualStructure":
     "Χρησιμοποιήστε τους φακέλους προορισμού παρακάτω, διατηρώντας τα ονόματα αρχείων και τους σχετικούς καταλόγους. Το Επόμενο ενημερώνει τον κατάλογο και θεωρεί ότι μετακινήσατε τα αρχεία· το Scryer δεν θα τα ελέγξει ούτε θα τα αλλάξει.",
   "move.manualSource": "Τρέχων φάκελος",

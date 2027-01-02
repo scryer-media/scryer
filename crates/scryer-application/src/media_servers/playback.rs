@@ -30,8 +30,11 @@ pub struct MediaServerPlaybackLink {
 /// The stored mapping stands for the whole title: lifecycle safety and watch
 /// signals read it, so a movie with several items has none. A link only has to
 /// open the movie, so its item is kept apart from the mapping. Each full scan
-/// replaces its connection's entries, and the first one runs at start-up. Only
-/// movies with several items have an entry.
+/// replaces its connection's entries, and the first one runs at start-up. An
+/// incremental scan that finds another item of a movie adds an entry, which
+/// stays until the next full scan. Only movies with several items have an
+/// entry, and while a movie has one, a stored mapping left from before stands
+/// for one of its items only.
 #[derive(Clone, Default)]
 pub(crate) struct EditionItems(Arc<RwLock<HashMap<String, HashMap<String, String>>>>);
 
@@ -43,6 +46,27 @@ impl EditionItems {
         } else {
             connections.insert(connection_id.to_string(), items);
         }
+    }
+
+    /// Adds entries between full scans; a movie already listed keeps its item.
+    pub(crate) fn add(&self, connection_id: &str, items: HashMap<String, String>) {
+        if items.is_empty() {
+            return;
+        }
+        let mut connections = self.0.write().unwrap_or_else(PoisonError::into_inner);
+        let listed = connections.entry(connection_id.to_string()).or_default();
+        for (title_id, item_id) in items {
+            listed.entry(title_id).or_insert(item_id);
+        }
+    }
+
+    /// Whether the connection holds the title as several items.
+    pub(crate) fn lists(&self, connection_id: &str, title_id: &str) -> bool {
+        self.0
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(connection_id)
+            .is_some_and(|items| items.contains_key(title_id))
     }
 
     /// `(connection id, title id, provider item id)` of every entry for

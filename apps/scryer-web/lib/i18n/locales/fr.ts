@@ -12149,6 +12149,18 @@ const fr: LocaleDictionary = {
   "move.changeDestination": "Changer de destination",
   "move.manualMappingChanged":
     "Les emplacements du catalogue ont changé. Vérifiez les dossiers mis à jour avant de cliquer à nouveau sur Suivant.",
+  "move.facetConversion":
+    "Ce déplacement change le type de média de {{from}} à {{to}}. Les noms de fichiers restent les mêmes.",
+  "move.facetConversionSampled":
+    "Seul un échantillon des titres a été vérifié ; d'autres réglages peuvent aussi être concernés.",
+  "move.facetSettingsChange":
+    "Réglages qui fonctionneront différemment ensuite :",
+  "move.facetSettingsUnused":
+    "Réglages conservés mais qui ne seront plus utilisés :",
+  "move.facetSettingsRemoved": "Valeurs supprimées :",
+  "move.facetSettingMalScore": "Note MyAnimeList",
+  "move.facetSettingAnimeType": "Type d'animé",
+  "move.facetSettingAnimeStatus": "Statut de l'animé",
   "move.manualStructure":
     "Utilisez les dossiers de destination ci-dessous en conservant les noms de fichiers et les répertoires relatifs. Suivant met à jour le catalogue en considérant que vous avez déplacé les fichiers ; Scryer ne les vérifiera ni ne les modifiera.",
   "move.manualSource": "Dossier actuel",

@@ -142,17 +142,17 @@ impl AppUseCase {
         };
         let data_urls = vec![catalog_url.to_string()];
         let signature_urls = vec![signed_catalog_json_bundle_url(catalog_url)];
-        let (catalog_raw, actual_url) = self
-            .fetch_verified_blob_from_locations(
-                &data_urls,
-                &signature_urls,
-                &signer,
-                "manual plugin catalog",
-                plugin_transfer_limit(PLUGIN_CATALOG_JSON_OUTPUT_LIMIT),
-            )
-            .await?;
+        let fetched = fetch_verified_blob_from_locations(
+            &data_urls,
+            &signature_urls,
+            &signer,
+            "manual plugin catalog",
+            plugin_transfer_limit(PLUGIN_CATALOG_JSON_OUTPUT_LIMIT),
+        )
+        .await?;
+        let encoding_url = fetched.encoding_url().to_string();
         let catalog_raw =
-            decode_catalog_json(catalog_raw, &actual_url, "manual plugin catalog").await?;
+            decode_catalog_json(fetched.bytes, &encoding_url, "manual plugin catalog").await?;
         let catalog = parse_and_validate_catalog_v3(&catalog_raw)?;
         let plugin = single_manual_catalog_plugin(&catalog, &repo)?;
         let cpu_class = self.runtime_performance().await.cpu_class;

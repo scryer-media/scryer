@@ -71,7 +71,7 @@ impl ImportSource {
     pub(crate) fn of(completed: &CompletedDownload) -> Self {
         let root = PathBuf::from(&completed.dest_dir);
         let scope = match &completed.content {
-            DownloadContent::Own => Scope::All,
+            DownloadContent::Own | DownloadContent::OwnUnconfirmed => Scope::All,
             DownloadContent::Files { paths } => ListedFiles::under(&root, paths)
                 .map_or(Scope::Refused(ImportSourceFault::FolderShared), |listed| {
                     Scope::Listed(Arc::new(listed))
@@ -80,6 +80,21 @@ impl ImportSource {
             DownloadContent::Unsettled => Scope::Refused(ImportSourceFault::FilesNotReported),
         };
         Self { root, scope }
+    }
+
+    /// What a person may pick from in `completed`: what an import may read, or
+    /// the whole folder where nobody can say which files are the download's.
+    /// Nothing there may be taken, or offered as a match, but what the person
+    /// picks.
+    pub(crate) fn for_hand_pick(completed: &CompletedDownload) -> Self {
+        let source = Self::of(completed);
+        match source.scope {
+            Scope::Refused(_) => Self {
+                scope: Scope::All,
+                ..source
+            },
+            Scope::All | Scope::Listed(_) => source,
+        }
     }
 
     /// The download's file or folder. It may hold other downloads' files.
@@ -279,6 +294,19 @@ mod tests {
             let error = source.ensure_readable().expect_err("refused");
             assert_eq!(error.import_source_fault(), Some(fault));
         }
+    }
+
+    #[test]
+    fn a_person_picks_from_a_folder_nobody_can_tell_apart() {
+        let root = Path::new("/downloads/series");
+        for content in [DownloadContent::Shared, DownloadContent::Unsettled] {
+            let source = ImportSource::for_hand_pick(&download(root, content));
+            source.ensure_readable().expect("readable");
+            assert!(source.owns(&root.join("any.mkv")));
+        }
+        let listed = ImportSource::for_hand_pick(&download(root, files(&["one.mkv"])));
+        assert!(listed.owns(&root.join("one.mkv")));
+        assert!(!listed.owns(&root.join("any.mkv")));
     }
 
     #[test]
