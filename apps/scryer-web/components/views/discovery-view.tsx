@@ -2529,14 +2529,14 @@ export function DiscoveryView({
           <>
             {/* Wide screens: the panel takes the filter rail's place beside the
               page. Narrower ones: it slides over the page. */}
-            <div className="max-xl:fixed max-xl:inset-0 max-xl:z-50 xl:flex xl:min-h-0 xl:w-[min(34rem,42vw)] xl:flex-none">
+            <div className="max-xl:fixed max-xl:inset-0 max-xl:z-50 xl:flex xl:min-h-0 xl:w-[min(46rem,46vw)] xl:flex-none">
               <button
                 type="button"
                 aria-label={t("label.close")}
                 className="absolute inset-0 bg-slate-950/65 backdrop-blur-sm xl:hidden"
                 onClick={closePanel}
               />
-              <div className="flex min-h-0 max-xl:absolute max-xl:bottom-0 max-xl:right-0 max-xl:top-0 max-xl:w-[min(34rem,100%)] max-xl:shadow-[-18px_0_38px_rgba(0,0,0,0.36)] xl:w-full">
+              <div className="flex min-h-0 max-xl:absolute max-xl:bottom-0 max-xl:right-0 max-xl:top-0 max-xl:w-[min(46rem,100%)] max-xl:shadow-[-18px_0_38px_rgba(0,0,0,0.36)] xl:w-full">
                 {titlePanel}
               </div>
             </div>
