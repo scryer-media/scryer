@@ -888,7 +888,6 @@ async fn resolve_live_manual_import_source(
         return Err(manual_import_source_unavailable());
     }
     remap_completed_download_for_client(app, &mut completed).await;
-    ImportSource::of(&completed).ensure_readable()?;
 
     Ok(completed)
 }
@@ -2401,14 +2400,18 @@ pub async fn begin_manual_import_selection(
     let (all_episodes, available_series_movies) =
         manual_import_preview_targets(app, title_id).await?;
 
-    let download_source = ImportSource::of(&completed).at(&download_root);
+    // Other downloads' files may lie in the folder too, and nobody can say
+    // which: they are listed for the user to pick from, and nothing is
+    // extracted or suggested on their word.
+    let folder_is_shared = ImportSource::of(&completed).refusal().is_some();
+    let download_source = ImportSource::for_hand_pick(&completed).at(&download_root);
     let mut preview_source = download_source.clone();
     let mut trusted_root = download_root.clone();
     let mut archive_workspace_root = None;
     // Manual import ignores samples by name and retains loose media alongside
     // every archive set in a mixed release.
-    let mut archive_extraction_needed =
-        crate::archive_extractor::archive_extraction_would_be_needed(
+    let mut archive_extraction_needed = !folder_is_shared
+        && crate::archive_extractor::archive_extraction_would_be_needed(
             &download_source,
             is_sample_named_file,
         )?;
@@ -2570,6 +2573,14 @@ pub async fn begin_manual_import_selection(
             .into_iter()
             .filter(|file| !replaced.contains(&stored_path_to_path_buf(&file.file_path))),
         );
+    }
+    if folder_is_shared {
+        for file in &mut preview.files {
+            file.suggested_episode_id = None;
+            file.suggested_episode_ids = Vec::new();
+            file.suggested_episode_label = None;
+            file.suggested_series_movie_link_id = None;
+        }
     }
     let mut disc_folders = if list_disc_folders {
         {

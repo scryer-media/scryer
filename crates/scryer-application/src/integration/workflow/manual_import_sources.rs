@@ -271,7 +271,7 @@ impl AppUseCase {
         let download_root = disk.canonicalize(&completed.dest_dir).await.ok();
         let download_source = download_root
             .as_deref()
-            .map(|root| crate::import::source::ImportSource::of(&completed).at(root));
+            .map(|root| crate::import::source::ImportSource::for_hand_pick(&completed).at(root));
         let mapped_candidate_ids = mappings
             .iter()
             .map(|mapping| mapping.candidate_id.as_str())

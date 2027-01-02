@@ -3188,9 +3188,11 @@ async fn run_host_payload_cleanup(
                     .next_back();
             }
             // A folder the client shares between downloads is never the job's.
-            let name_matches_release = completed.content
-                != scryer_domain::DownloadContent::Shared
-                && target
+            let name_matches_release = !matches!(
+                completed.content,
+                scryer_domain::DownloadContent::Shared
+                    | scryer_domain::DownloadContent::Unsettled
+            ) && target
                 .file_name()
                 .and_then(|name| name.to_str())
                 .zip(source_title.as_deref())

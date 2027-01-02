@@ -1285,6 +1285,7 @@ async fn disc_import_source(
             &payload.download_client_item_id,
         );
         let completed = resolve_live_manual_import_source(app, &identity).await?;
+        crate::import::source::ImportSource::of(&completed).ensure_readable()?;
         return Ok(DiscImportSource {
             completed,
             release_evidence,

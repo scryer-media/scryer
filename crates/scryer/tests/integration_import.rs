@@ -2011,6 +2011,175 @@ async fn import_takes_only_the_download_s_own_file_from_a_folder_others_share() 
     }
 }
 
+/// A client that lists one finished download.
+struct OneFinishedDownload(CompletedDownload);
+
+#[async_trait::async_trait]
+impl scryer_application::DownloadClient for OneFinishedDownload {
+    async fn submit_download(
+        &self,
+        _request: &scryer_application::DownloadClientAddRequest,
+    ) -> scryer_application::AppResult<scryer_application::DownloadGrabResult> {
+        Err(scryer_application::AppError::Repository(
+            "this client takes no downloads".to_string(),
+        ))
+    }
+
+    async fn list_completed_downloads(
+        &self,
+    ) -> scryer_application::AppResult<Vec<CompletedDownload>> {
+        Ok(vec![self.0.clone()])
+    }
+
+    async fn get_completed_download_for_source(
+        &self,
+        client_id: &str,
+        client_type: &str,
+        download_client_item_id: &str,
+    ) -> scryer_application::AppResult<Option<CompletedDownload>> {
+        Ok((self.0.client_id == client_id
+            && self.0.client_type == client_type
+            && self.0.download_client_item_id == download_client_item_id)
+            .then(|| self.0.clone()))
+    }
+}
+
+/// Nobody can say which files of the folder are the download's, so the user
+/// does: every file is listed, none is matched to an episode, and the import
+/// takes the picked one alone.
+#[tokio::test]
+async fn a_manual_import_from_a_shared_folder_takes_exactly_the_picked_file() {
+    let ctx = TestContext::new().await;
+    let app = app_with_real_imports(&ctx).await;
+    let user = ctx.app.find_or_create_default_user().await.unwrap();
+    let client = ctx
+        .app
+        .create_download_client_config(
+            &user,
+            scryer_application::NewDownloadClientConfig {
+                name: "Primary NZBGet".to_string(),
+                client_type: "nzbget".to_string(),
+                config_json: "{}".to_string(),
+                client_priority: 1,
+                is_enabled: true,
+                proxy_config_id: None,
+            },
+        )
+        .await
+        .expect("the download client");
+    let category = tempfile::tempdir().expect("category folder");
+    let names = [
+        "Other.Show.S01E01.1080p.WEB-DL.H264.mkv",
+        "Pack.Show.S01E01.1080p.WEB-DL.H264.mkv",
+        "Pack.Show.S01E01.2160p.WEB-DL.H264-OTHER.mkv",
+    ];
+    let bytes = names.map(|name| {
+        let path = copy_import_fixture(category.path(), 1080, name);
+        pad_file_past_series_sample_threshold(&path);
+        std::fs::read(path).expect("file")
+    });
+    let archive = category.path().join("Third.Show.S01E01-GRP.rar");
+    std::fs::write(&archive, b"another download's archive").expect("archive");
+    let dest_root = tempfile::tempdir().expect("dest tempdir");
+    let title = add_short_form_series_title(
+        &ctx,
+        "title-picked-from-shared",
+        "Pack Show",
+        dest_root.path().to_str().unwrap(),
+    )
+    .await;
+    let episode = seed_short_form_series_episode(&ctx, &title).await;
+    let mut completed = scryer_completed(
+        "dl-picked-from-shared",
+        category.path().to_str().unwrap(),
+        &title.id,
+        "series",
+    );
+    completed.client_id = client.id.clone();
+    completed.category = Some("series".to_string());
+    completed.content = scryer_domain::DownloadContent::Shared;
+    observe_client_job(&ctx, &completed).await;
+    let app = app.with_test_overrides(|builder| {
+        builder.with_download_client(Arc::new(OneFinishedDownload(completed.clone())))
+    });
+
+    let preview = scryer_application::begin_manual_import_selection(
+        &app,
+        &user,
+        &completed.client_id,
+        &completed.client_type,
+        &completed.download_client_item_id,
+        &title.id,
+        false,
+        false,
+    )
+    .await
+    .expect("the folder's files are listed");
+    assert!(!preview.archive_extraction_needed);
+    let listed = preview
+        .files
+        .iter()
+        .map(|file| file.file_name.as_str())
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(listed, std::collections::BTreeSet::from(names));
+    for file in &preview.files {
+        assert!(
+            file.suggested_episode_id.is_none()
+                && file.suggested_episode_ids.is_empty()
+                && file.suggested_episode_label.is_none()
+                && file.suggested_series_movie_link_id.is_none(),
+            "{} is matched to nothing",
+            file.file_name
+        );
+    }
+
+    let picked = preview
+        .files
+        .iter()
+        .find(|file| file.file_name == names[1])
+        .expect("the picked file");
+    let queued = app
+        .queue_manual_import_selection(
+            &user,
+            preview.selection_id.clone(),
+            vec![scryer_application::ManualImportCandidateMapping {
+                candidate_id: picked.candidate_id.clone(),
+                episode_ids: vec![episode.id.clone()],
+                series_movie_link_id: None,
+                disc_selection: None,
+                profile_slot: None,
+            }],
+        )
+        .await
+        .expect("the pick is queued");
+    let record = ImportStore::new(ctx.db.datastore())
+        .get_import_by_id(&queued.import_id)
+        .await
+        .expect("the import's record")
+        .expect("the import's record exists");
+    let payload: scryer_application::ManualImportRequestPayload =
+        serde_json::from_str(&record.payload_json).expect("the queued payload");
+    let (status, result) =
+        scryer_application::execute_queued_manual_import(&app, &queued.import_id, &payload)
+            .await
+            .expect("the manual import runs");
+    assert_eq!(status, scryer_domain::ImportStatus::Completed, "{result:?}");
+
+    let media_files = ctx
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .expect("list media files");
+    assert_eq!(media_files.len(), 1);
+    assert!(std::fs::read(&media_files[0].file_path).expect("imported file") == bytes[1]);
+    for (name, before) in names.iter().zip(&bytes) {
+        if *name != names[1] {
+            assert!(std::fs::read(category.path().join(name)).expect("neighbour stays") == *before);
+        }
+    }
+    assert!(archive.exists());
+}
+
 const BETTER_COPY_PACK_RELEASE: &str = "Pack.Show.S01.720p.WEB-DL.H264-GRP";
 
 /// What importing a pack over a better library episode left behind.
