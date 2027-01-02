@@ -567,3 +567,71 @@ async fn an_ambiguous_submit_keeps_its_intent_unbound_and_names_the_client() {
     assert_eq!(binding.client_config_id.as_deref(), Some(RACE_CLIENT_ID));
     harness.stop().await;
 }
+
+/// The queue check can see the client's job before the grab is recorded, from
+/// a client whose jobs carry no Scryer token. The grab takes its job over, and
+/// the title keeps accepting grabs.
+#[tokio::test]
+async fn a_grab_whose_job_was_seen_first_owns_it_and_leaves_the_title_free() {
+    let mut harness = RaceHarness::new(RaceAnswer::Accept).await;
+    let grab = harness.spawn_additional_file_grab();
+    let request = within_bound("the grab to reach the client", harness.reached.recv())
+        .await
+        .expect("the grab reaches the client");
+    let requested: DownloadId = request.download_id.expect("a grab carries its id");
+
+    let registry = DownloadRegistryStore::new(harness.ctx.db.datastore());
+    let scryer_application::ObservationResolution::Resolved {
+        download_id: observed,
+        newly_foreign: true,
+        ..
+    } = registry
+        .resolve_observation(&scryer_application::ObservedClientJob {
+            locator: scryer_application::ClientJobLocator::new(
+                Some(RACE_CLIENT_ID),
+                RACE_CLIENT_TYPE,
+                RACE_JOB_ID,
+            ),
+            wire_token: None,
+            observed_name: None,
+            observed_at: chrono::Utc::now(),
+        })
+        .await
+        .expect("the queue check records the job")
+    else {
+        panic!("a job without a token is recorded as a foreign download");
+    };
+    assert_ne!(observed, requested);
+
+    harness.answer(RaceAnswer::Accept);
+    let outcome = within_bound("the grab to return", grab)
+        .await
+        .expect("the grab task completes");
+    assert_matches!(
+        outcome,
+        Ok(scryer_application::QueueDownloadOutcome::Queued(ref queued)) if !queued.reused_existing,
+        "the grab owns its job: {outcome:?}"
+    );
+    let recorded = harness
+        .submissions()
+        .find_by_canonical_download_id(&observed)
+        .await
+        .expect("read the submission")
+        .expect("the grab is recorded");
+    assert_eq!(recorded.title_id, harness.title.id);
+    assert!(harness.unbound_intents().await.is_empty());
+
+    let again = within_bound(
+        "the second grab to return",
+        harness.spawn_additional_file_grab(),
+    )
+    .await
+    .expect("the second grab task completes");
+    // The fixture client cannot list its queue, so the grab may stop there,
+    // but not at a title still held by the first one.
+    assert!(
+        !matches!(&again, Err(error) if error.is_download_submit_ambiguous()),
+        "the title is not held: {again:?}"
+    );
+    harness.stop().await;
+}

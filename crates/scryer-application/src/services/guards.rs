@@ -395,8 +395,7 @@ pub(crate) enum UncertainDownloadSubmissionClaim {
         seed_goals: Option<PersistedSeedGoals>,
     },
     Ambiguous {
-        download_id: scryer_domain::download_identity::DownloadId,
-        submission: Option<DownloadSubmission>,
+        submission: DownloadSubmission,
     },
 }
 
@@ -413,14 +412,8 @@ impl UncertainDownloadSubmissionClaim {
         }
     }
 
-    pub(crate) fn ambiguous(
-        download_id: scryer_domain::download_identity::DownloadId,
-        submission: Option<DownloadSubmission>,
-    ) -> Self {
-        Self::Ambiguous {
-            download_id,
-            submission,
-        }
+    pub(crate) fn ambiguous(submission: DownloadSubmission) -> Self {
+        Self::Ambiguous { submission }
     }
 }
 

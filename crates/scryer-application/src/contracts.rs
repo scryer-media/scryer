@@ -383,10 +383,33 @@ impl PersistedSeedGoals {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CanonicalDownloadIdentityDisposition {
+    /// The grab is recorded under the id it asked for.
     Requested,
+    /// The client job belongs to an earlier submission, which keeps it; the
+    /// grab recorded nothing.
     AdoptedExisting {
         download_id: scryer_domain::download_identity::DownloadId,
     },
+    /// The client job had been observed before its grab was recorded, and no
+    /// submission owned it. The grab is recorded under the id the observation
+    /// gave it, and the intent under the requested id is withdrawn.
+    ClaimedObserved {
+        download_id: scryer_domain::download_identity::DownloadId,
+    },
+}
+
+impl CanonicalDownloadIdentityDisposition {
+    /// The id the grab's own submission is recorded under; the requested one
+    /// when it was recorded there or not at all.
+    pub fn recorded_download_id(
+        self,
+        requested: scryer_domain::download_identity::DownloadId,
+    ) -> scryer_domain::download_identity::DownloadId {
+        match self {
+            Self::Requested | Self::AdoptedExisting { .. } => requested,
+            Self::ClaimedObserved { download_id } => download_id,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
