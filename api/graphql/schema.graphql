@@ -41609,11 +41609,13 @@ enum ReleaseNumberingValue {
 	"""
 	OFFICIAL
 	"""
-	Trust TVDB's alternate order for this title's releases.
+	Trust TVDB's alternate order for this title's releases, and list its
+	episodes in that order unless the library follows community numbering.
 	"""
 	ALTERNATE
 	"""
-	Trust TVDB's DVD order for this title's releases.
+	Trust TVDB's DVD order for this title's releases, and list its
+	episodes in that order unless the library follows community numbering.
 	"""
 	DVD
 }

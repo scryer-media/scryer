@@ -10085,7 +10085,7 @@ const nb: LocaleDictionary = {
   "settings.releaseNumberingAlternate": "Alternativ rekkefølge",
   "settings.releaseNumberingDvd": "DVD-rekkefølge",
   "settings.releaseNumberingHelper":
-    "Hvordan episodenumre i utgivelsesnavn leses.",
+    "Hvordan episodenumre i utgivelsesnavn leses. Med alternativ rekkefølge eller DVD-rekkefølge viser serien også episodene sine i den rekkefølgen.",
   "settings.libraryNumberingLabel": "Biblioteksnummerering",
   "settings.libraryNumberingOfficial": "Offisielle sesonger",
   "settings.libraryNumberingCommunity": "Fellesskapets sesonger",
@@ -16223,6 +16223,8 @@ const nb: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Kunne ikke lagre valget av kvalitetsprofil.",
   "qualityProfiles.title.useLibrary": "Bruk bibliotekets innstilling",
+  "rename.blocked.episodeOutsideOrder":
+    "Denne filen inneholder en episode som seriens episoderekkefølge ikke har noe nummer for, så den beholder det nåværende navnet.",
   "rename.blocked.episodeTypeUnknown":
     "Denne filen inneholder en episode av en type som denne versjonen av Scryer ikke kjenner, så den beholder det nåværende navnet.",
   "rename.blocked.qualityProfileNamesUnavailable":

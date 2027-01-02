@@ -10116,7 +10116,7 @@ const hu: LocaleDictionary = {
   "settings.releaseNumberingAlternate": "Alternatív sorrend",
   "settings.releaseNumberingDvd": "DVD-sorrend",
   "settings.releaseNumberingHelper":
-    "Hogyan értelmezze a Scryer a kiadások nevében szereplő epizódszámokat.",
+    "Hogyan értelmezze a Scryer a kiadások nevében szereplő epizódszámokat. Alternatív vagy DVD-sorrend esetén a sorozat az epizódjait is ebben a sorrendben listázza.",
   "settings.libraryNumberingLabel": "Könyvtári számozás",
   "settings.libraryNumberingOfficial": "Hivatalos évadok",
   "settings.libraryNumberingCommunity": "Közösségi évadok",
@@ -16226,6 +16226,8 @@ const hu: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Nem sikerült menteni a minőségiprofil-választást.",
   "qualityProfiles.title.useLibrary": "Könyvtár beállításának használata",
+  "rename.blocked.episodeOutsideOrder":
+    "Ez a fájl olyan epizódot tartalmaz, amelynek a sorozat epizódsorrendjében nincs száma, így megtartja jelenlegi nevét.",
   "rename.blocked.episodeTypeUnknown":
     "Ez a fájl olyan típusú epizódot tartalmaz, amelyet a Scryer ezen verziója nem ismer, így megtartja jelenlegi nevét.",
   "rename.blocked.qualityProfileNamesUnavailable":

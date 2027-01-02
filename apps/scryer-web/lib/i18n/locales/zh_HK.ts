@@ -6331,7 +6331,8 @@ const zh_HK: LocaleDictionary = {
   "settings.releaseNumberingOfficial": "官方順序",
   "settings.releaseNumberingAlternate": "替換順序",
   "settings.releaseNumberingDvd": "DVD 順序",
-  "settings.releaseNumberingHelper": "如何讀取發行名稱中的集數。",
+  "settings.releaseNumberingHelper":
+    "如何讀取發行名稱中的集數。選擇替換順序或 DVD 順序時，劇集亦會按該順序列出各集。",
   "settings.libraryNumberingLabel": "媒體庫編號",
   "settings.libraryNumberingOfficial": "官方季別",
   "settings.libraryNumberingCommunity": "社群季別",
@@ -14578,6 +14579,8 @@ const zh_HK: LocaleDictionary = {
   "qualityProfiles.title.ownChoice": "已為此作品設定",
   "qualityProfiles.title.saveFailed": "無法儲存質素設定檔選擇。",
   "qualityProfiles.title.useLibrary": "使用媒體庫設定",
+  "rename.blocked.episodeOutsideOrder":
+    "此檔案包含在該劇集的集數順序中沒有編號的一集，因此保留目前名稱。",
   "rename.blocked.episodeTypeUnknown":
     "此檔案包含此版本的 Scryer 無法識別其類型的集數，因此保留目前名稱。",
   "rename.blocked.qualityProfileNamesUnavailable":

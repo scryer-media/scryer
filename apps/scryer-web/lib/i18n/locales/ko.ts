@@ -9792,7 +9792,7 @@ const ko: LocaleDictionary = {
   "settings.releaseNumberingAlternate": "대체 순서",
   "settings.releaseNumberingDvd": "DVD 순서",
   "settings.releaseNumberingHelper":
-    "릴리스 이름의 에피소드 번호를 읽는 방식입니다.",
+    "릴리스 이름의 에피소드 번호를 읽는 방식입니다. 대체 순서나 DVD 순서를 선택하면 시리즈의 에피소드 목록도 해당 순서를 따릅니다.",
   "settings.libraryNumberingLabel": "라이브러리 번호 체계",
   "settings.libraryNumberingOfficial": "공식 시즌",
   "settings.libraryNumberingCommunity": "커뮤니티 시즌",
@@ -15789,6 +15789,8 @@ const ko: LocaleDictionary = {
   "qualityProfiles.title.ownChoice": "이 타이틀에 설정됨",
   "qualityProfiles.title.saveFailed": "품질 프로필 선택을 저장하지 못했습니다.",
   "qualityProfiles.title.useLibrary": "라이브러리 설정 사용",
+  "rename.blocked.episodeOutsideOrder":
+    "이 파일에는 시리즈의 에피소드 순서에 번호가 없는 에피소드가 있어 현재 이름을 그대로 유지합니다.",
   "rename.blocked.episodeTypeUnknown":
     "이 파일에는 이 버전의 Scryer가 알지 못하는 유형의 에피소드가 있어 현재 이름을 그대로 유지합니다.",
   "rename.blocked.qualityProfileNamesUnavailable":

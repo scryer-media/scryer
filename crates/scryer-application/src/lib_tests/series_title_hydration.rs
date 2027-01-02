@@ -1134,3 +1134,161 @@ async fn a_first_still_from_the_image_refresh_asks_for_the_titles_masters() {
         .expect("image refresh again");
     assert!(asked().is_empty());
 }
+
+fn order_entry(
+    tvdb_id: i64,
+    season_number: i32,
+    episode_number: i32,
+) -> scryer_domain::EpisodeOrderEntry {
+    scryer_domain::EpisodeOrderEntry {
+        tvdb_id,
+        season_number: Some(season_number),
+        episode_number: Some(episode_number),
+        name: format!("Disc {tvdb_id}"),
+        aired: "2026-02-02".to_string(),
+        runtime_minutes: Some(22),
+        ..Default::default()
+    }
+}
+
+/// A series whose second and last aired episode is two parts on disc.
+fn series_with_split_finale(tvdb_id: i64, name: &str) -> SeriesMetadata {
+    let (first, finale) = (tvdb_id * 100 + 1, tvdb_id * 100 + 2);
+    SeriesMetadata {
+        episode_orders: vec![
+            scryer_domain::EpisodeOrderSet {
+                season_type: "official".to_string(),
+                entries: vec![order_entry(first, 1, 1), order_entry(finale, 1, 2)],
+            },
+            scryer_domain::EpisodeOrderSet {
+                season_type: "dvd".to_string(),
+                entries: vec![
+                    order_entry(first, 1, 1),
+                    order_entry(tvdb_id * 100 + 51, 1, 2),
+                    order_entry(tvdb_id * 100 + 52, 1, 3),
+                ],
+            },
+        ],
+        ..tvdb_series(tvdb_id, None, name)
+    }
+}
+
+fn numbered(rows: &[(&str, &str, i64)]) -> Vec<(String, String, Option<String>, Option<String>)> {
+    rows.iter()
+        .map(|(season, episode, tvdb_id)| {
+            (
+                season.to_string(),
+                episode.to_string(),
+                Some(tvdb_id.to_string()),
+                None,
+            )
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn only_a_series_pinned_to_an_order_takes_its_episodes_from_it() {
+    use scryer_domain::{NumberingBridgeSource, ReleaseNumbering};
+    let (pinned_id, auto_id) = (84_001, 84_002);
+    let gateway = Arc::new(SeriesTitleGateway::serving(vec![
+        series_with_split_finale(pinned_id, "Glass Causeway"),
+        series_with_split_finale(auto_id, "Paper Lighthouse"),
+    ]));
+    let (app, user, _) = bootstrap_with_metadata_gateway_and_titles(gateway.clone());
+    let mut targets = Vec::new();
+    for (tvdb_id, name, numbering) in [
+        (auto_id, "Paper Lighthouse", None),
+        (pinned_id, "Glass Causeway", Some(ReleaseNumbering::Dvd)),
+    ] {
+        let mut request = series_title(
+            name,
+            vec![ExternalId::new("tvdb".to_string(), tvdb_id.to_string())],
+        );
+        request.options.release_numbering = numbering;
+        let created = app
+            .add_title_with_outcome(&user, request)
+            .await
+            .expect("title should be created")
+            .title;
+        targets.push(target(&created));
+    }
+    let (auto, pinned) = (targets[0].title.id.clone(), targets[1].title.id.clone());
+
+    let outcome = app
+        .hydrate_titles_bulk(targets.clone())
+        .await
+        .expect("the batch should run");
+    assert_eq!(outcome.hydrated_titles.len(), 2);
+
+    let aired = numbered(&[("1", "1", auto_id * 100 + 1), ("1", "2", auto_id * 100 + 2)]);
+    let disc = numbered(&[
+        ("1", "1", pinned_id * 100 + 1),
+        ("1", "2", pinned_id * 100 + 51),
+        ("1", "3", pinned_id * 100 + 52),
+    ]);
+    assert_eq!(stored_episodes(&app, &user, &auto).await, aired);
+    assert_eq!(stored_episodes(&app, &user, &pinned).await, disc);
+    let shows = &app.services.catalog.shows;
+    assert_eq!(
+        shows
+            .get_followed_episode_order(&pinned)
+            .await
+            .expect("read the followed order"),
+        Some(NumberingBridgeSource::TvdbDvd)
+    );
+    assert_eq!(
+        shows
+            .get_followed_episode_order(&auto)
+            .await
+            .expect("read the followed order"),
+        None
+    );
+    assert!(
+        shows
+            .get_anime_numbering_bridge(&pinned)
+            .await
+            .expect("read the bridge")
+            .is_none(),
+        "rows that carry the order's numbers need no translation"
+    );
+    {
+        let calls = gateway.title_calls.lock().await;
+        let asked = calls
+            .iter()
+            .map(|(refs, _, orders)| (refs[0].tvdb_id, refs.len(), *orders))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            asked,
+            [(Some(auto_id), 1, false), (Some(pinned_id), 1, true)],
+            "orders are asked for only where the episodes follow one"
+        );
+    }
+
+    // A single hydration carries the orders for every series; auto still
+    // lists the aired episodes.
+    app.hydrate_title_single_apq_with_language(targets[0].clone(), "eng")
+        .await
+        .expect("hydrate the auto series");
+    assert_eq!(stored_episodes(&app, &user, &auto).await, aired);
+
+    // A second pass over the pinned series keeps its rows.
+    let before = shows
+        .list_episodes_for_title(&pinned)
+        .await
+        .expect("list episodes")
+        .into_iter()
+        .map(|episode| episode.id)
+        .collect::<std::collections::BTreeSet<_>>();
+    app.hydrate_titles_bulk(vec![targets[1].clone()])
+        .await
+        .expect("the batch should run");
+    assert_eq!(stored_episodes(&app, &user, &pinned).await, disc);
+    let after = shows
+        .list_episodes_for_title(&pinned)
+        .await
+        .expect("list episodes")
+        .into_iter()
+        .map(|episode| episode.id)
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(after, before);
+}

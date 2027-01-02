@@ -1953,25 +1953,50 @@ impl AppUseCase {
     /// and the SMG redirects its fetch followed, or the failure reason.
     ///
     /// Same routing as [`Self::fetch_series_for_single_hydration`], except that
-    /// episode orders are not requested: bulk hydration never carried them,
-    /// and the numbering-bridge bookkeeping relies on that. `None` means the
-    /// scan was cancelled.
+    /// episode orders are requested only for the titles whose episodes follow
+    /// one, in a request of their own; the numbering-bridge bookkeeping relies
+    /// on the others carrying none. `None` means the scan was cancelled.
     async fn fetch_series_for_bulk_hydration(
         &self,
         series_targets: &[(HydrationTarget, SeriesTitleRef)],
         language: &str,
         cancel_token: Option<&tokio_util::sync::CancellationToken>,
     ) -> Option<Vec<Result<(SeriesMetadata, Vec<(i64, i64)>), HydrationFailure>>> {
+        let (with_orders, without_orders): (Vec<usize>, Vec<usize>) = (0..series_targets.len())
+            .partition(|index| {
+                episode_order::pinned_row_order(&series_targets[*index].0.title).is_some()
+            });
+        let mut fetched = Vec::with_capacity(series_targets.len());
+        for (indexes, orders) in [(without_orders, false), (with_orders, true)] {
+            if indexes.is_empty() {
+                continue;
+            }
+            let refs = indexes
+                .iter()
+                .map(|index| series_targets[*index].1.clone())
+                .collect::<Vec<_>>();
+            let series = self
+                .fetch_series_refs_for_bulk_hydration(&refs, language, orders, cancel_token)
+                .await?;
+            fetched.extend(indexes.into_iter().zip(series));
+        }
+        fetched.sort_by_key(|(index, _)| *index);
+        Some(fetched.into_iter().map(|(_, series)| series).collect())
+    }
+
+    async fn fetch_series_refs_for_bulk_hydration(
+        &self,
+        refs: &[SeriesTitleRef],
+        language: &str,
+        include_episode_orders: bool,
+        cancel_token: Option<&tokio_util::sync::CancellationToken>,
+    ) -> Option<Vec<Result<(SeriesMetadata, Vec<(i64, i64)>), HydrationFailure>>> {
         const MISSING: &str = "bulk metadata response missing title";
         let gateway = &self.services.library.metadata_gateway;
-        let refs = series_targets
-            .iter()
-            .map(|(_, series_ref)| series_ref.clone())
-            .collect::<Vec<_>>();
 
         match await_cancellable(
             cancel_token,
-            gateway.get_series_titles(&refs, language, true, false),
+            gateway.get_series_titles(refs, language, true, include_episode_orders),
         )
         .await?
         {
@@ -2020,10 +2045,13 @@ impl AppUseCase {
     /// from the official one the catalog follows. The title's
     /// `release_numbering` setting overrides both: `official` stores nothing at
     /// all, and `alternate`/`dvd` store only the TVDB order they name, even for
-    /// an anime title SMG supplies a community bridge for.
+    /// an anime title SMG supplies a community bridge for. A title whose
+    /// episode rows follow the pinned order has nothing to translate and is
+    /// not brought here.
     ///
-    /// One exception to "unconditional". `metadataBulk` has no argument for
-    /// episode orders, so bulk hydration always arrives here with none — which
+    /// One exception to "unconditional". Bulk hydration asks for episode
+    /// orders only for a title whose rows follow one, so every other title
+    /// arrives here from it with none — which
     /// is indistinguishable, from inside this function, from a single-title
     /// hydration that asked for orders and found no differing alternate one.
     /// Clearing on the first reading would delete a TVDB-derived bridge on
@@ -2121,17 +2149,36 @@ impl AppUseCase {
     /// operator just changed. A row the new setting does not read is cleared at
     /// once, so nothing trusts it while the rebuild runs; then, unless the
     /// title is now pinned to `official`, a single-title hydration — the only
-    /// kind that fetches TVDB episode orders — rebuilds the bridge in the
-    /// background. A failed rebuild is logged and left to the next hydration.
-    pub(crate) async fn reconcile_numbering_bridge_after_setting_change(&self, title: &Title) {
+    /// kind that fetches TVDB episode orders for any title — rebuilds the
+    /// bridge in the background. A failed rebuild is logged and left to the
+    /// next hydration.
+    ///
+    /// The same hydration moves the episode rows to the order the new setting
+    /// pins, or back to the official one, so leaving a pinned order always
+    /// runs it.
+    pub(crate) async fn reconcile_numbering_bridge_after_setting_change(
+        &self,
+        title: &Title,
+        previous: scryer_domain::ReleaseNumbering,
+    ) {
         let preference = title.options.effective_release_numbering();
-        match self
-            .services
-            .catalog
-            .shows
-            .get_anime_numbering_bridge(&title.id)
+        let shows = &self.services.catalog.shows;
+        let stored_bridge = shows.get_anime_numbering_bridge(&title.id).await;
+        let rows_may_be_renumbered = match self
+            .confirm_followed_order(title, previous, &stored_bridge)
             .await
         {
+            Ok(followed) => followed.is_some(),
+            Err(error) => {
+                warn!(
+                    title_id = %title.id,
+                    error = %error,
+                    "failed to read the episode order a series follows after a release numbering change"
+                );
+                true
+            }
+        };
+        match stored_bridge {
             Ok(Some(stored)) if !preference.admits_bridge_source(stored.source) => {
                 if let Err(error) = self
                     .services
@@ -2160,7 +2207,7 @@ impl AppUseCase {
                 );
             }
         }
-        if preference == scryer_domain::ReleaseNumbering::Official
+        if (preference == scryer_domain::ReleaseNumbering::Official && !rows_may_be_renumbered)
             || series_title_ref(title).is_none()
         {
             return;
@@ -2183,6 +2230,31 @@ impl AppUseCase {
                 );
             }
         });
+    }
+
+    /// The order the title's rows follow while its setting leaves `previous`.
+    ///
+    /// A restore drops the record of it, and without one the next hydration
+    /// would take the rows for official and rewrite them by number. A title
+    /// that was pinned and stores no bridge is therefore recorded as following
+    /// the pin again; where its rows are official after all, moving them back
+    /// changes nothing, because rows are matched by episode id.
+    async fn confirm_followed_order(
+        &self,
+        title: &Title,
+        previous: scryer_domain::ReleaseNumbering,
+        stored_bridge: &AppResult<Option<scryer_domain::AnimeNumberingBridge>>,
+    ) -> AppResult<Option<scryer_domain::NumberingBridgeSource>> {
+        let shows = &self.services.catalog.shows;
+        let followed = shows.get_followed_episode_order(&title.id).await?;
+        if followed.is_some() || !matches!(stored_bridge, Ok(None)) {
+            return Ok(followed);
+        }
+        let Some(order) = previous.pinned_order() else {
+            return Ok(None);
+        };
+        shows.set_followed_episode_order(&title.id, order).await?;
+        Ok(Some(order))
     }
 
     /// Lay out a title set to Library numbering = Community from the bridge
@@ -2209,8 +2281,9 @@ impl AppUseCase {
     }
 
     /// Bring the episode layout in line with a `library_numbering` setting the
-    /// operator just changed. Leaving Community needs nothing here: the store
-    /// clears the layout in the transaction that saves the setting. Community
+    /// operator just changed. Leaving Community clears the layout in the
+    /// transaction that saves the setting, so it needs a hydration here only
+    /// when a pinned release order then numbers the episodes. Community
     /// writes the layout at once from the stored bridge when that is the
     /// community bridge SMG numbered; otherwise a single-title hydration in
     /// the background writes it, unless `hydration_queued` says the caller
@@ -2224,6 +2297,9 @@ impl AppUseCase {
     ) -> AppResult<()> {
         use scryer_domain::{LibraryNumbering, NumberingBridgeSource};
         if title.options.effective_library_numbering() != LibraryNumbering::Community {
+            if episode_order::pinned_row_order(title).is_some() && !hydration_queued {
+                self.hydrate_after_library_numbering_change(title);
+            }
             return Ok(());
         }
         let stored = self
@@ -2239,8 +2315,15 @@ impl AppUseCase {
         if let Some(bridge) = stored {
             return self.write_community_layout(title, Some(&bridge)).await;
         }
-        if hydration_queued || series_title_ref(title).is_none() {
-            return Ok(());
+        if !hydration_queued {
+            self.hydrate_after_library_numbering_change(title);
+        }
+        Ok(())
+    }
+
+    fn hydrate_after_library_numbering_change(&self, title: &Title) {
+        if series_title_ref(title).is_none() {
+            return;
         }
         let app = self.clone();
         let target = HydrationTarget {
@@ -2260,7 +2343,6 @@ impl AppUseCase {
                 );
             }
         });
-        Ok(())
     }
 
     /// Write the layout for the Library numbering just saved on `title`
@@ -2666,24 +2748,95 @@ impl AppUseCase {
             }
         };
 
-        if !result.seasons.is_empty() || !result.episodes.is_empty() {
-            self.create_series_seasons_and_episodes_with_movie_metadata(
-                &title,
-                &result.seasons,
-                &result.episodes,
-                &result.anime_mappings,
-                &result.anime_movies,
-                &result.movie_metadata,
-            )
-            .await;
-        }
-
-        self.replace_numbering_bridge_after_hydration(
-            &title,
-            result.anime_numbering_bridge.as_ref(),
+        let pinned_order = episode_order::pinned_row_order(&title);
+        let followed_order = if has_episodes {
+            self.services
+                .catalog
+                .shows
+                .get_followed_episode_order(&title.id)
+                .await?
+        } else {
+            None
+        };
+        let row_numbering = episode_order::row_numbering(
+            pinned_order,
+            followed_order,
             &result.episode_orders,
-        )
-        .await;
+            &result.seasons,
+            &result.episodes,
+        );
+        match &row_numbering {
+            episode_order::RowNumbering::Unknown => {
+                debug!(
+                    title_id = %title.id,
+                    "hydration carried no episode orders; keeping the episodes of the pinned order"
+                );
+            }
+            episode_order::RowNumbering::Pinned {
+                order,
+                seasons,
+                episodes,
+            } => {
+                self.switch_episode_order(
+                    &title,
+                    followed_order,
+                    Some(*order),
+                    episodes,
+                    &result.episodes,
+                )
+                .await?;
+                self.create_series_catalog(
+                    &title,
+                    SeriesCatalogMetadata {
+                        seasons,
+                        episodes,
+                        official_episodes: Some(&result.episodes),
+                        anime_mappings: &result.anime_mappings,
+                        anime_movies: &result.anime_movies,
+                        movie_metadata: &result.movie_metadata,
+                    },
+                )
+                .await;
+            }
+            episode_order::RowNumbering::Official => {
+                if !result.episodes.is_empty() {
+                    self.switch_episode_order(
+                        &title,
+                        followed_order,
+                        None,
+                        &result.episodes,
+                        &result.episodes,
+                    )
+                    .await?;
+                }
+                // Rows still in another order are not rewritten by official
+                // number.
+                let rows_are_official = followed_order.is_none() || !result.episodes.is_empty();
+                if rows_are_official && !(result.seasons.is_empty() && result.episodes.is_empty())
+                {
+                    self.create_series_catalog(
+                        &title,
+                        SeriesCatalogMetadata {
+                            seasons: &result.seasons,
+                            episodes: &result.episodes,
+                            official_episodes: None,
+                            anime_mappings: &result.anime_mappings,
+                            anime_movies: &result.anime_movies,
+                            movie_metadata: &result.movie_metadata,
+                        },
+                    )
+                    .await;
+                }
+                if rows_are_official {
+                    self.replace_numbering_bridge_after_hydration(
+                        &title,
+                        result.anime_numbering_bridge.as_ref(),
+                        &result.episode_orders,
+                    )
+                    .await;
+                }
+            }
+        }
         if has_episodes {
             self.write_library_layout_after_hydration(
                 &title,
@@ -3402,6 +3555,7 @@ mod numbering_bridge_from_orders_tests {
             absolute_number: None,
             contiguous_absolute_number: None,
             name: name.to_string(),
+            ..Default::default()
         }
     }
 
@@ -3805,7 +3959,7 @@ mod numbering_bridge_replacement_tests {
             .expect("store the derived bridge");
 
         title.options.release_numbering = Some(ReleaseNumbering::Alternate);
-        app.reconcile_numbering_bridge_after_setting_change(&title)
+        app.reconcile_numbering_bridge_after_setting_change(&title, ReleaseNumbering::Auto)
             .await;
         assert_eq!(
             stored_source(&app, &title.id).await,
@@ -3814,7 +3968,7 @@ mod numbering_bridge_replacement_tests {
         );
 
         title.options.release_numbering = Some(ReleaseNumbering::Dvd);
-        app.reconcile_numbering_bridge_after_setting_change(&title)
+        app.reconcile_numbering_bridge_after_setting_change(&title, ReleaseNumbering::Auto)
             .await;
         assert_eq!(
             stored_source(&app, &title.id).await,

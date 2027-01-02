@@ -10085,7 +10085,8 @@ const sv: LocaleDictionary = {
   "settings.releaseNumberingOfficial": "Officiell ordning",
   "settings.releaseNumberingAlternate": "Alternativ ordning",
   "settings.releaseNumberingDvd": "DVD-ordning",
-  "settings.releaseNumberingHelper": "Hur avsnittsnummer i utgåvenamn läses.",
+  "settings.releaseNumberingHelper":
+    "Hur avsnittsnummer i utgåvenamn läses. Med alternativ ordning eller DVD-ordning listar serien även sina avsnitt i den ordningen.",
   "settings.libraryNumberingLabel": "Numrering i biblioteket",
   "settings.libraryNumberingOfficial": "Officiella säsonger",
   "settings.libraryNumberingCommunity": "Communityns säsonger",
@@ -16252,6 +16253,8 @@ const sv: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Det gick inte att spara valet av kvalitetsprofil.",
   "qualityProfiles.title.useLibrary": "Använd bibliotekets inställning",
+  "rename.blocked.episodeOutsideOrder":
+    "Den här filen innehåller ett avsnitt som seriens avsnittsordning inte har något nummer för, så den behåller sitt nuvarande namn.",
   "rename.blocked.episodeTypeUnknown":
     "Den här filen innehåller ett avsnitt av en typ som den här versionen av Scryer inte känner till, så den behåller sitt nuvarande namn.",
   "rename.blocked.qualityProfileNamesUnavailable":

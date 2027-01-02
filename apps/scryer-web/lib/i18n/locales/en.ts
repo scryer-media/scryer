@@ -9888,7 +9888,7 @@ const en: LocaleDictionary = {
   "settings.releaseNumberingAlternate": "Alternate order",
   "settings.releaseNumberingDvd": "DVD order",
   "settings.releaseNumberingHelper":
-    "How episode numbers in release names are read.",
+    "How episode numbers in release names are read. With alternate or DVD order, the series also lists its episodes in that order.",
   "settings.libraryNumberingLabel": "Library numbering",
   "settings.libraryNumberingOfficial": "Official seasons",
   "settings.libraryNumberingCommunity": "Community seasons",
@@ -15882,6 +15882,8 @@ const en: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Could not save the quality profile choice.",
   "qualityProfiles.title.useLibrary": "Use library setting",
+  "rename.blocked.episodeOutsideOrder":
+    "This file holds an episode that the series' episode order has no number for, so it keeps its current name.",
   "rename.blocked.episodeTypeUnknown":
     "This file holds an episode of a type this version of Scryer does not know, so it keeps its current name.",
   "rename.blocked.qualityProfileNamesUnavailable":

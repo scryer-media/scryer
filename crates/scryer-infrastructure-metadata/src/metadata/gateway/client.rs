@@ -4435,7 +4435,11 @@ mod tests {
                         "season_type": "alternate",
                         "entries": [
                             { "tvdb_id": 9001, "season_number": 1, "episode_number": 25, "absolute_number": null, "name": "Lantern Pass" },
-                            { "tvdb_id": 9002, "season_number": 1, "episode_number": 26, "absolute_number": null, "name": "Salt Marsh Relay" }
+                            {
+                                "tvdb_id": 9002, "season_number": 1, "episode_number": 26, "absolute_number": null,
+                                "name": "Salt Marsh Relay", "tmdb_id": null, "aired": "2031-05-02",
+                                "runtime_minutes": 22, "overview": "The tide turns.", "image_url": "https://images.example/9002.jpg"
+                            }
                         ]
                     },
                     { "season_type": "dvd", "entries": [] }
@@ -4462,6 +4466,13 @@ mod tests {
         assert_eq!(alternate.entries[0].episode_number, Some(25));
         assert_eq!(alternate.entries[0].absolute_number, None);
         assert_eq!(alternate.entries[1].name, "Salt Marsh Relay");
+        assert_eq!(alternate.entries[1].aired, "2031-05-02");
+        assert_eq!(alternate.entries[1].runtime_minutes, Some(22));
+        assert_eq!(alternate.entries[1].overview, "The tide turns.");
+        assert_eq!(
+            alternate.entries[1].image_url,
+            "https://images.example/9002.jpg"
+        );
     }
 
     #[test]
@@ -9866,8 +9877,7 @@ struct SeriesItem {
     #[serde(default)]
     anime_numbering_bridge: Option<AnimeNumberingBridgeItem>,
     /// TVDB's published episode orders (`official`, `alternate`, `dvd`, …).
-    /// Only present when the caller asked for them; `metadataBulk` has no
-    /// argument for them at all, so bulk hydration never carries orders.
+    /// Only present when the caller asked for them.
     #[serde(default)]
     episode_orders: Vec<EpisodeOrderSetItem>,
 }
@@ -9895,6 +9905,16 @@ struct EpisodeOrderEntryItem {
     contiguous_absolute_number: Option<i32>,
     #[serde(default)]
     name: String,
+    #[serde(default)]
+    tmdb_id: Option<i64>,
+    #[serde(default)]
+    aired: String,
+    #[serde(default)]
+    runtime_minutes: Option<i32>,
+    #[serde(default)]
+    overview: String,
+    #[serde(default)]
+    image_url: String,
 }
 
 /// The gateway's episode orders as the domain reads them. Orders with no
@@ -9919,6 +9939,11 @@ fn episode_orders_from_gateway(items: Vec<EpisodeOrderSetItem>) -> Vec<EpisodeOr
                         absolute_number: entry.absolute_number,
                         contiguous_absolute_number: entry.contiguous_absolute_number,
                         name: entry.name,
+                        tmdb_id: entry.tmdb_id,
+                        aired: entry.aired,
+                        runtime_minutes: entry.runtime_minutes,
+                        overview: entry.overview,
+                        image_url: entry.image_url,
                     })
                     .collect(),
             })

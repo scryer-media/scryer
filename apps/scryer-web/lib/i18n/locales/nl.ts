@@ -10021,7 +10021,7 @@ const nl: LocaleDictionary = {
   "settings.releaseNumberingAlternate": "Alternatieve volgorde",
   "settings.releaseNumberingDvd": "Dvd-volgorde",
   "settings.releaseNumberingHelper":
-    "Hoe afleveringsnummers in releasenamen worden gelezen.",
+    "Hoe afleveringsnummers in releasenamen worden gelezen. Bij alternatieve volgorde of dvd-volgorde toont de serie ook haar afleveringen in die volgorde.",
   "settings.libraryNumberingLabel": "Bibliotheeknummering",
   "settings.libraryNumberingOfficial": "Officiële seizoenen",
   "settings.libraryNumberingCommunity": "Communityseizoenen",
@@ -16264,6 +16264,8 @@ const nl: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Kan de keuze van het kwaliteitsprofiel niet opslaan.",
   "qualityProfiles.title.useLibrary": "Instelling van de bibliotheek gebruiken",
+  "rename.blocked.episodeOutsideOrder":
+    "Dit bestand bevat een aflevering waarvoor de afleveringsvolgorde van de serie geen nummer heeft, dus het houdt zijn huidige naam.",
   "rename.blocked.episodeTypeUnknown":
     "Dit bestand bevat een aflevering van een type dat deze versie van Scryer niet kent, dus het houdt zijn huidige naam.",
   "rename.blocked.qualityProfileNamesUnavailable":

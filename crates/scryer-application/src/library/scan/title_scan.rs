@@ -4011,8 +4011,23 @@ impl AppUseCase {
                 } else {
                     (None, None)
                 };
+                // Setting an episode order renumbers the episodes, not the files,
+                // so a catalogued file's name may still carry another order's
+                // number. Its stored episodes stand, and a replacement above
+                // is the only thing that changes them.
+                let kept_episode_ids = stored_episode_ids.filter(|_| {
+                    replaced_episode_ids.is_none()
+                        && title.options.effective_release_numbering()
+                            != scryer_domain::ReleaseNumbering::Auto
+                });
                 let target_episodes = if is_disc_image {
                     Vec::new()
+                } else if let Some(kept_episode_ids) = kept_episode_ids {
+                    title_episodes
+                        .iter()
+                        .filter(|episode| kept_episode_ids.contains(&episode.id))
+                        .cloned()
+                        .collect()
                 } else {
                     arr_targets.unwrap_or_else(|| filename_parse.target_episodes())
                 };

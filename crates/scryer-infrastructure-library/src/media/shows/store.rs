@@ -3,14 +3,14 @@ use chrono::Utc;
 use scryer_application::{
     AppError, AppResult, CalendarEntryKind, CalendarFilter, CatalogOwnedProbe,
     CatalogOwnedSeriesMovieRecord, CollectionPosterUrl, CollectionPosterUrlUpdate,
-    CollectionUpdate, EpisodeImageUrlUpdate, EpisodeUpdate, EpisodeWrite, FilmFileLink,
-    FilmFileLinkState, PrimaryCollectionSummary, ScopedExternalId,
+    CollectionUpdate, EpisodeImageUrlUpdate, EpisodeOrderSwitch, EpisodeRenumber, EpisodeUpdate,
+    EpisodeWrite, FilmFileLink, FilmFileLinkState, PrimaryCollectionSummary, ScopedExternalId,
     SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch, ShowRepository, TitleCatalogFilter,
     TitleExternalIdLookup,
 };
 use scryer_domain::{
     AbsoluteScale, AnimeCommunitySeason, AnimeNumberingBridge, CalendarEpisode, Collection,
-    CollectionType, Episode, EpisodeType, Id, MovieEntity, SeriesMovieLink,
+    CollectionType, Episode, EpisodeType, Id, MovieEntity, NumberingBridgeSource, SeriesMovieLink,
 };
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
@@ -632,6 +632,62 @@ impl ShowRepository for ShowStore {
         .await;
         // After the transaction, committed or not: a failed commit whose
         // outcome is unknown must not leave the old value cached.
+        self.bridge_cache.invalidate(&cache_key);
+        result
+    }
+
+    async fn get_followed_episode_order(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Option<NumberingBridgeSource>> {
+        get_followed_episode_order_query(self.read_target(), title_id).await
+    }
+
+    async fn set_followed_episode_order(
+        &self,
+        title_id: &str,
+        order: NumberingBridgeSource,
+    ) -> AppResult<()> {
+        let cache_key = title_id.to_string();
+        let title_id = title_id.to_string();
+        let result = SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "set_followed_episode_order",
+            move |tx| {
+                let title_id = title_id.clone();
+                Box::pin(async move {
+                    replace_followed_episode_order_tx(tx, &title_id, Some(order)).await
+                })
+            },
+        )
+        .await;
+        self.bridge_cache.invalidate(&cache_key);
+        result
+    }
+
+    async fn apply_episode_order_switch(
+        &self,
+        title_id: &str,
+        switch: &EpisodeOrderSwitch,
+    ) -> AppResult<()> {
+        let cache_key = title_id.to_string();
+        let title_id = title_id.to_string();
+        let switch = Arc::new(switch.clone());
+        let result = SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "apply_episode_order_switch",
+            move |tx| {
+                let title_id = title_id.clone();
+                let switch = Arc::clone(&switch);
+                Box::pin(async move {
+                    renumber_episodes_tx(tx, &title_id, &switch.renumbered).await?;
+                    retire_unplaced_episodes_tx(tx, &title_id, &switch.unplaced_episode_ids)
+                        .await?;
+                    replace_followed_episode_order_tx(tx, &title_id, switch.follows).await
+                })
+            },
+        )
+        .await;
         self.bridge_cache.invalidate(&cache_key);
         result
     }
@@ -2626,6 +2682,128 @@ async fn replace_anime_numbering_bridge_tx(
         ],
     )
     .await?;
+    Ok(())
+}
+
+/// What the bridge row's `seasons_json` holds for a title whose rows follow
+/// the order its `source` names: nothing to translate.
+const NO_BRIDGE_SEASONS: &str = "[]";
+
+async fn get_followed_episode_order_query(
+    target: SqlTarget<'_>,
+    title_id: &str,
+) -> AppResult<Option<NumberingBridgeSource>> {
+    let row = SqlRuntime::fetch_optional(
+        SqlExec::Target(target),
+        "SELECT source FROM title_anime_numbering_bridges \
+         WHERE title_id = {} AND seasons_json = {}",
+        &[
+            SqlArg::Text(title_id.to_string()),
+            SqlArg::Text(NO_BRIDGE_SEASONS.to_string()),
+        ],
+    )
+    .await?;
+    Ok(row
+        .map(|row| row.opt_text("source"))
+        .transpose()?
+        .flatten()
+        .as_deref()
+        .map(NumberingBridgeSource::from_str_or_default)
+        .filter(|source| source.is_tvdb_alternate_order()))
+}
+
+async fn replace_followed_episode_order_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    order: Option<NumberingBridgeSource>,
+) -> AppResult<()> {
+    replace_anime_numbering_bridge_tx(tx, title_id, None).await?;
+    if let Some(order) = order {
+        let now = Utc::now();
+        tx.execute(
+            "INSERT INTO title_anime_numbering_bridges \
+             (title_id, generated_on, corroborating_order, source, seasons_json, updated_at) \
+             VALUES ({}, {}, {}, {}, {}, {})",
+            &[
+                SqlArg::Text(title_id.to_string()),
+                SqlArg::Text(now.format("%Y-%m-%d").to_string()),
+                SqlArg::OptText(None),
+                SqlArg::Text(order.as_str().to_string()),
+                SqlArg::Text(NO_BRIDGE_SEASONS.to_string()),
+                SqlArg::Timestamp(now),
+            ],
+        )
+        .await?;
+    }
+    crate::media::titles::store::refresh_title_search_projection_tx(tx, title_id).await
+}
+
+/// One statement per chunk: every column is a `CASE id` over the chunk's rows.
+async fn renumber_episodes_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    renumbered: &[EpisodeRenumber],
+) -> AppResult<()> {
+    for chunk in renumbered.chunks(EPISODE_LAYOUT_CHUNK) {
+        let mut args = Vec::with_capacity(chunk.len() * 9 + 1);
+        let mut case_for = |column: fn(&EpisodeRenumber) -> SqlArg| {
+            let mut sql = String::from("CASE id");
+            for row in chunk {
+                sql.push_str(" WHEN {} THEN {}");
+                args.push(SqlArg::Text(row.episode_id.clone()));
+                args.push(column(row));
+            }
+            sql.push_str(" END");
+            sql
+        };
+        let season = case_for(|row| SqlArg::Text(row.season_number.clone()));
+        let episode = case_for(|row| SqlArg::Text(row.episode_number.clone()));
+        let collection = case_for(|row| SqlArg::OptText(row.collection_id.clone()));
+        let episode_type =
+            case_for(|row| SqlArg::OptText(row.episode_type.map(|kind| kind.as_str().to_string())));
+        let placeholders = vec!["{}"; chunk.len()].join(", ");
+        args.push(SqlArg::Text(title_id.to_string()));
+        args.extend(chunk.iter().map(|row| SqlArg::Text(row.episode_id.clone())));
+        let sql = format!(
+            "UPDATE episodes SET season_number = {season}, episode_number = {episode}, \
+             collection_id = {collection}, episode_type = COALESCE({episode_type}, episode_type) \
+             WHERE title_id = {{}} AND id IN ({placeholders})"
+        );
+        tx.execute(&sql, &args).await?;
+    }
+    Ok(())
+}
+
+/// Removes the rows no file is linked to, and takes the numbers off the rest,
+/// which keep their files. No file is touched.
+async fn retire_unplaced_episodes_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    episode_ids: &[String],
+) -> AppResult<()> {
+    for chunk in episode_ids.chunks(EPISODE_LAYOUT_CHUNK) {
+        let placeholders = vec!["{}"; chunk.len()].join(", ");
+        let mut args = Vec::with_capacity(chunk.len() + 1);
+        args.push(SqlArg::Text(title_id.to_string()));
+        args.extend(chunk.iter().cloned().map(SqlArg::Text));
+        tx.execute(
+            &format!(
+                "DELETE FROM episodes WHERE title_id = {{}} AND id IN ({placeholders}) \
+                 AND NOT EXISTS (SELECT 1 FROM file_episode_map m WHERE m.episode_id = episodes.id)"
+            ),
+            &args,
+        )
+        .await?;
+        tx.execute(
+            &format!(
+                "UPDATE episodes SET season_number = NULL, episode_number = NULL, \
+                 absolute_number = NULL, contiguous_absolute_number = NULL \
+                 WHERE title_id = {{}} AND id IN ({placeholders})"
+            ),
+            &args,
+        )
+        .await?;
+    }
     Ok(())
 }
 

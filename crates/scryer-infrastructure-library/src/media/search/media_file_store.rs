@@ -1568,11 +1568,12 @@ fn episode_progress_rows_sql(
     )
 }
 
-/// Whether `alias` is an episode of a type this version knows. Rows of an
-/// unknown type are never nominated for a search.
-fn known_episode_type_sql(alias: &str) -> String {
+/// The episodes a search may be made for: those of a type this version knows
+/// that have a place in the order their series follows.
+fn searchable_episode_sql(alias: &str) -> String {
     format!(
-        "{alias}.episode_type IN ('{}')",
+        "{alias}.episode_type IN ('{}') AND NOT ({alias}.season_number IS NULL \
+         AND {alias}.episode_number IS NULL AND {alias}.tvdb_id IS NOT NULL)",
         EpisodeType::STORED_NAMES.join("', '")
     )
 }
@@ -4831,7 +4832,7 @@ fn cutoff_unmet_quality_sql(
         facts.source_join("media_files"),
         live_media_file_predicate(dialect, "media_files"),
         bool_column_is_true(dialect, "e.monitored"),
-        known_episode_type_sql("e")
+        searchable_episode_sql("e")
     )
 }
 
@@ -6870,7 +6871,7 @@ fn missing_scope_episode_sql(
           ORDER BY e.id",
         title_monitoring,
         bool_column_is_true(dialect, "e.monitored"),
-        known_episode_type_sql("e"),
+        searchable_episode_sql("e"),
     )
 }
 

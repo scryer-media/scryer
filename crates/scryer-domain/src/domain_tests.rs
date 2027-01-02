@@ -1166,6 +1166,7 @@ fn order_entry(tvdb_id: i64, season: i32, episode: i32, name: &str) -> EpisodeOr
         absolute_number: None,
         contiguous_absolute_number: None,
         name: name.to_string(),
+        ..Default::default()
     }
 }
 

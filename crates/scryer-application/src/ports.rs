@@ -1445,6 +1445,30 @@ pub struct CollectionPosterUrlUpdate {
     pub poster_url: String,
 }
 
+/// One episode row taking its number in another TVDB order. Everything else on
+/// the row, its files, monitoring and history included, stays.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EpisodeRenumber {
+    pub episode_id: String,
+    pub season_number: String,
+    pub episode_number: String,
+    /// The season's collection, or `None` when the season does not exist yet.
+    pub collection_id: Option<String>,
+    /// Set when the episode becomes, or stops being, a special.
+    pub episode_type: Option<scryer_domain::EpisodeType>,
+}
+
+/// A title's episode rows moving from one TVDB order to another.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct EpisodeOrderSwitch {
+    pub renumbered: Vec<EpisodeRenumber>,
+    /// Rows the new order has no place for. One with a file linked keeps the
+    /// row, without numbers; the others are removed.
+    pub unplaced_episode_ids: Vec<String>,
+    /// The order the rows follow afterwards; `None` is the official one.
+    pub follows: Option<scryer_domain::NumberingBridgeSource>,
+}
+
 /// One episode's library layout as [`ShowRepository::apply_episode_layouts`]
 /// writes it; `None` clears it back to the official numbers.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -5747,6 +5771,33 @@ pub trait ShowRepository: Send + Sync {
         &self,
         _title_id: &str,
         _bridge: Option<&scryer_domain::AnimeNumberingBridge>,
+    ) -> AppResult<()> {
+        Ok(())
+    }
+    /// The TVDB order `title_id`'s episode rows are numbered by, or `None`
+    /// when they follow the official one. A title that follows an order stores
+    /// no bridge: its rows already carry that order's numbers.
+    async fn get_followed_episode_order(
+        &self,
+        _title_id: &str,
+    ) -> AppResult<Option<scryer_domain::NumberingBridgeSource>> {
+        Ok(None)
+    }
+    /// Record which TVDB order `title_id`'s episode rows follow, in place of
+    /// any stored bridge.
+    async fn set_followed_episode_order(
+        &self,
+        _title_id: &str,
+        _order: scryer_domain::NumberingBridgeSource,
+    ) -> AppResult<()> {
+        Ok(())
+    }
+    /// Renumber `title_id`'s episode rows from one TVDB order to another and
+    /// record the order they now follow, in one transaction.
+    async fn apply_episode_order_switch(
+        &self,
+        _title_id: &str,
+        _switch: &EpisodeOrderSwitch,
     ) -> AppResult<()> {
         Ok(())
     }

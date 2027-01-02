@@ -283,26 +283,29 @@ impl AppUseCase {
         anime_mappings: &[AnimeMapping],
         anime_movies: &[AnimeMovie],
     ) {
-        self.create_series_seasons_and_episodes_with_movie_metadata(
+        self.create_series_catalog(
             title,
-            seasons,
-            episodes,
-            anime_mappings,
-            anime_movies,
-            &HashMap::new(),
+            SeriesCatalogMetadata {
+                seasons,
+                episodes,
+                official_episodes: None,
+                anime_mappings,
+                anime_movies,
+                movie_metadata: &HashMap::new(),
+            },
         )
         .await;
     }
 
-    pub(crate) async fn create_series_seasons_and_episodes_with_movie_metadata(
-        &self,
-        title: &Title,
-        seasons: &[SeasonMetadata],
-        episodes: &[EpisodeMetadata],
-        anime_mappings: &[AnimeMapping],
-        anime_movies: &[AnimeMovie],
-        movie_metadata: &HashMap<i64, crate::MovieMetadata>,
-    ) {
+    async fn create_series_catalog(&self, title: &Title, metadata: SeriesCatalogMetadata<'_>) {
+        let SeriesCatalogMetadata {
+            seasons,
+            episodes,
+            official_episodes,
+            anime_mappings,
+            anime_movies,
+            movie_metadata,
+        } = metadata;
         let monitor_type = if title.monitored {
             title.options.effective_monitor_type()
         } else {
@@ -561,7 +564,7 @@ impl AppUseCase {
         // we can determine where each series movie falls narratively.
         let mut season_last_aired: std::collections::BTreeMap<i32, String> =
             std::collections::BTreeMap::new();
-        for ep in episodes.iter() {
+        for ep in official_episodes.unwrap_or(episodes) {
             if ep.season_number > 0 && !ep.aired.is_empty() {
                 season_last_aired
                     .entry(ep.season_number)
@@ -762,6 +765,9 @@ impl AppUseCase {
                     && ((skip_filler && ep.is_filler && !existing.is_filler)
                         || (skip_recap && ep.is_recap && !existing.is_recap));
                 let update = EpisodeUpdate {
+                    // A row that took its number in another order arrives
+                    // here before its season existed.
+                    collection_id: collection_id.filter(|_| existing.collection_id.is_none()),
                     episode_label: title_changed.then(|| new_title.clone()),
                     title: title_changed.then_some(new_title),
                     air_date: air_date_changed.then(|| air_date.clone()),
@@ -892,14 +898,51 @@ impl AppUseCase {
         .await;
 
         if crate::facet_definition(&title.facet).has_anime_entries {
-            let episode_lookup_by_number: HashMap<(i32, i32), Episode> = existing_episode_lookup
-                .values()
-                .filter_map(|episode| {
-                    let season = episode.season_number.as_deref()?.parse::<i32>().ok()?;
-                    let episode_number = episode.episode_number.as_deref()?.parse::<i32>().ok()?;
-                    Some(((season, episode_number), episode.clone()))
-                })
-                .collect();
+            // Upstream's anime mappings and films name official numbers.
+            let episode_lookup_by_number: HashMap<(i32, i32), Episode> = match official_episodes {
+                Some(official) => {
+                    let by_tvdb_id = existing_episode_lookup
+                        .values()
+                        .filter_map(|episode| {
+                            Some((episode.tvdb_id.as_deref()?.parse::<i64>().ok()?, episode))
+                        })
+                        .collect::<HashMap<_, _>>();
+                    official
+                        .iter()
+                        .filter_map(|ep| {
+                            let row = by_tvdb_id.get(&ep.tvdb_id)?;
+                            Some(((ep.season_number, ep.episode_number), (*row).clone()))
+                        })
+                        .collect()
+                }
+                None => existing_episode_lookup
+                    .values()
+                    .filter_map(|episode| {
+                        let season = episode.season_number.as_deref()?.parse::<i32>().ok()?;
+                        let episode_number =
+                            episode.episode_number.as_deref()?.parse::<i32>().ok()?;
+                        Some(((season, episode_number), episode.clone()))
+                    })
+                    .collect(),
+            };
+            // A season another order splits or merges is not the official
+            // season the mappings describe, so it takes none of its ids.
+            if official_episodes.is_some() {
+                let mut moved_seasons = HashSet::new();
+                for ((season, _), episode) in &episode_lookup_by_number {
+                    if episode.season_number.as_deref() != Some(season.to_string().as_str()) {
+                        moved_seasons.insert(*season);
+                        if let Some(now_in) = episode
+                            .season_number
+                            .as_deref()
+                            .and_then(|number| number.parse::<i32>().ok())
+                        {
+                            moved_seasons.insert(now_in);
+                        }
+                    }
+                }
+                season_number_to_collection.retain(|season, _| !moved_seasons.contains(season));
+            }
 
             if inter_season_movies {
                 sync_series_movie_links(
@@ -940,6 +983,19 @@ impl AppUseCase {
             }
         }
     }
+}
+
+/// What a metadata refresh hands the season and episode sync.
+struct SeriesCatalogMetadata<'a> {
+    seasons: &'a [SeasonMetadata],
+    /// Numbered in the order the title's rows follow.
+    episodes: &'a [EpisodeMetadata],
+    /// The same series in official numbers, which the anime data uses. `None`
+    /// when `episodes` are numbered officially themselves.
+    official_episodes: Option<&'a [EpisodeMetadata]>,
+    anime_mappings: &'a [AnimeMapping],
+    anime_movies: &'a [AnimeMovie],
+    movie_metadata: &'a HashMap<i64, crate::MovieMetadata>,
 }
 
 /// What a queued episode write of a metadata refresh is for, which decides

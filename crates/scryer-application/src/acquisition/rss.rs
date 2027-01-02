@@ -4818,7 +4818,8 @@ impl AppUseCase {
     }
 
     /// Whether an episode scope is a monitorable RSS target: the episode
-    /// and its owning collection are monitored, and its type is known.
+    /// and its owning collection are monitored, its type is known, and the
+    /// order the series follows has a place for it.
     /// Missing vs below-cutoff vs satisfied is decided downstream — the cutoff
     /// early-return inside `try_grab_rss_release` is authoritative for "satisfied → skip", so a
     /// below-cutoff episode with a file still flows through for upgrade.
@@ -4826,7 +4827,10 @@ impl AppUseCase {
         episode: &Episode,
         monitored_collection_ids: &HashSet<String>,
     ) -> bool {
-        if !episode.monitored || !episode.episode_type.is_known() {
+        if !episode.monitored
+            || !episode.episode_type.is_known()
+            || episode.is_outside_episode_order()
+        {
             return false;
         }
         episode

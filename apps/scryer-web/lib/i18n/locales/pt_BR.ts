@@ -10115,7 +10115,7 @@ const pt_BR: LocaleDictionary = {
   "settings.releaseNumberingAlternate": "Ordem alternativa",
   "settings.releaseNumberingDvd": "Ordem do DVD",
   "settings.releaseNumberingHelper":
-    "Como os números de episódio nos nomes de lançamento são lidos.",
+    "Como os números de episódio nos nomes de lançamento são lidos. Com a ordem alternativa ou do DVD, a série também lista seus episódios nessa ordem.",
   "settings.libraryNumberingLabel": "Numeração da biblioteca",
   "settings.libraryNumberingOfficial": "Temporadas oficiais",
   "settings.libraryNumberingCommunity": "Temporadas da comunidade",
@@ -16375,6 +16375,8 @@ const pt_BR: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Não foi possível salvar a escolha de perfil de qualidade.",
   "qualityProfiles.title.useLibrary": "Usar a configuração da biblioteca",
+  "rename.blocked.episodeOutsideOrder":
+    "Este arquivo contém um episódio para o qual a ordem de episódios da série não tem número, então mantém o nome atual.",
   "rename.blocked.episodeTypeUnknown":
     "Este arquivo contém um episódio de um tipo que esta versão do Scryer não conhece, então mantém o nome atual.",
   "rename.blocked.qualityProfileNamesUnavailable":

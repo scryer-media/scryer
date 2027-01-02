@@ -10067,7 +10067,7 @@ const sr: LocaleDictionary = {
   "settings.releaseNumberingAlternate": "Алтернативни редослед",
   "settings.releaseNumberingDvd": "DVD редослед",
   "settings.releaseNumberingHelper":
-    "Како се читају бројеви епизода у именима издања.",
+    "Како се читају бројеви епизода у именима издања. Уз алтернативни или DVD редослед, серија и своје епизоде приказује тим редоследом.",
   "settings.libraryNumberingLabel": "Нумерисање библиотеке",
   "settings.libraryNumberingOfficial": "Званичне сезоне",
   "settings.libraryNumberingCommunity": "Сезоне заједнице",
@@ -16218,6 +16218,8 @@ const sr: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Избор профила квалитета није могао да се сачува.",
   "qualityProfiles.title.useLibrary": "Користи подешавање библиотеке",
+  "rename.blocked.episodeOutsideOrder":
+    "Ова датотека садржи епизоду за коју редослед епизода серије нема број, па задржава тренутно име.",
   "rename.blocked.episodeTypeUnknown":
     "Ова датотека садржи епизоду типа који ова верзија Scryer-а не познаје, па задржава тренутно име.",
   "rename.blocked.qualityProfileNamesUnavailable":
