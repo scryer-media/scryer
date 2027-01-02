@@ -12045,6 +12045,17 @@ const de: LocaleDictionary = {
   "move.changeDestination": "Ziel ändern",
   "move.manualMappingChanged":
     "Die Katalogorte haben sich geändert. Prüfe die aktualisierten Ordner, bevor du erneut auf „Weiter“ klickst.",
+  "move.facetConversion":
+    "Diese Verschiebung ändert den Medientyp von {{from}} zu {{to}}. Die Dateinamen bleiben gleich.",
+  "move.facetConversionSampled":
+    "Nur eine Stichprobe der Titel wurde geprüft, daher können weitere Einstellungen betroffen sein.",
+  "move.facetSettingsChange": "Einstellungen, die danach anders wirken:",
+  "move.facetSettingsUnused":
+    "Einstellungen, die erhalten bleiben, aber nicht mehr verwendet werden:",
+  "move.facetSettingsRemoved": "Werte, die entfernt werden:",
+  "move.facetSettingMalScore": "MyAnimeList-Bewertung",
+  "move.facetSettingAnimeType": "Anime-Typ",
+  "move.facetSettingAnimeStatus": "Anime-Status",
   "move.manualStructure":
     "Verwende die Zielordner unten und behalte Dateinamen und relative Verzeichnisse bei. „Weiter“ aktualisiert den Katalog und vertraut darauf, dass du die Dateien verschoben hast; Scryer prüft oder ändert sie nicht.",
   "move.manualSource": "Aktueller Ordner",

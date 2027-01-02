@@ -13797,6 +13797,17 @@ const ru: LocaleDictionary = {
   "move.changeDestination": "Изменить место назначения",
   "move.manualMappingChanged":
     "Расположение файлов в каталоге изменилось. Проверьте обновлённые папки, прежде чем снова нажать «Далее».",
+  "move.facetConversion":
+    "При этом перемещении тип медиа меняется: {{from}} → {{to}}. Имена файлов не меняются.",
+  "move.facetConversionSampled":
+    "Проверена только часть тайтлов, поэтому могут измениться и другие настройки.",
+  "move.facetSettingsChange": "Настройки, которые затем работают иначе:",
+  "move.facetSettingsUnused":
+    "Настройки, которые сохраняются, но больше не используются:",
+  "move.facetSettingsRemoved": "Значения, которые будут удалены:",
+  "move.facetSettingMalScore": "Оценка MyAnimeList",
+  "move.facetSettingAnimeType": "Тип аниме",
+  "move.facetSettingAnimeStatus": "Статус аниме",
   "move.manualStructure":
     "Используйте указанные ниже папки назначения, сохраняя имена файлов и относительную структуру папок. Кнопка «Далее» обновит каталог, исходя из того, что вы переместили файлы; Scryer не будет их проверять или изменять.",
   "move.manualSource": "Текущая папка",

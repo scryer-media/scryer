@@ -12106,6 +12106,16 @@ const es: LocaleDictionary = {
   "move.changeDestination": "Cambiar destino",
   "move.manualMappingChanged":
     "Las ubicaciones del catálogo han cambiado. Revisa las carpetas actualizadas antes de volver a hacer clic en Siguiente.",
+  "move.facetConversion":
+    "Este traslado cambia el tipo de contenido de {{from}} a {{to}}. Los nombres de los archivos no cambian.",
+  "move.facetConversionSampled":
+    "Solo se comprobó una muestra de los títulos, así que puede haber otros ajustes afectados.",
+  "move.facetSettingsChange": "Ajustes que después funcionan de otra forma:",
+  "move.facetSettingsUnused": "Ajustes que se conservan pero ya no se usan:",
+  "move.facetSettingsRemoved": "Valores que se eliminan:",
+  "move.facetSettingMalScore": "Puntuación de MyAnimeList",
+  "move.facetSettingAnimeType": "Tipo de anime",
+  "move.facetSettingAnimeStatus": "Estado del anime",
   "move.manualStructure":
     "Usa las carpetas de destino de abajo, conservando los nombres de archivo y los directorios relativos. Siguiente actualiza el catálogo y confía en que hayas movido los archivos; Scryer no los comprobará ni los cambiará.",
   "move.manualSource": "Carpeta actual",

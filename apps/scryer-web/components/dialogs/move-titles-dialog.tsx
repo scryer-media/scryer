@@ -56,6 +56,7 @@ import {
   crossLibraryDestinations,
   destinationLibraryDisabledReasonKey,
   eligibleSameLibraryRoots,
+  facetConversionSummary,
   initialMoveStep,
   moveWizardRequestMode,
   isAmbiguousDestinationBlock,
@@ -82,6 +83,7 @@ import {
   transferStatement,
   typedConfirmationSatisfied,
   type ClassifiedTitlePlacement,
+  type FacetConversionSummary,
   type LocationClassifiedTitle,
   type LocationOperationPreview,
   type LocationPlanItem,
@@ -96,6 +98,7 @@ import type { LibraryRootRecord } from "@/lib/types/titles";
 import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { LoadingMark } from "@/components/common/loading-mark";
+import { facetBadgeLabelKey } from "@/lib/facets/helpers";
 import { useFacets } from "@/lib/facets/use-facets";
 import {
   useMoveDestinationLibraries,
@@ -390,6 +393,10 @@ export function MoveTitlesDialog({
         ),
       ),
     [groups],
+  );
+  const conversion = React.useMemo(
+    () => facetConversionSummary(preview?.classification),
+    [preview],
   );
   // The titles the classification refuses, which the user must deselect before
   // the plan can start (FR-086).
@@ -886,6 +893,7 @@ export function MoveTitlesDialog({
             <p className="text-sm text-muted-foreground">
               {t("move.manualStructure")}
             </p>
+            {conversion ? <FacetConversionNotice summary={conversion} /> : null}
             <LocationOperationErrorNotice
               id="move-manual-preview-error"
               message={previewError ?? startError}
@@ -1093,6 +1101,10 @@ export function MoveTitlesDialog({
                     </>
                   ) : null}
                 </dl>
+
+                {conversion ? (
+                  <FacetConversionNotice summary={conversion} />
+                ) : null}
 
                 {planKindCounts.length > 0 ? (
                   <div className="flex flex-wrap gap-2">
@@ -1393,6 +1405,42 @@ function SummaryCell({ label, value }: { label: string; value: string }) {
     <div className="min-w-0">
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="truncate text-foreground">{value}</dd>
+    </div>
+  );
+}
+
+/** That the move changes the titles' media type, and what that does to them. */
+function FacetConversionNotice({
+  summary,
+}: {
+  summary: FacetConversionSummary;
+}) {
+  const t = useTranslate();
+  return (
+    <div
+      id="move-titles-facet-conversion"
+      className="space-y-2 rounded-lg border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] px-3 py-3 text-sm text-[var(--scry-warning-text)]"
+    >
+      <p className="flex items-start gap-2 font-medium">
+        <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        {t("move.facetConversion", {
+          from: t(facetBadgeLabelKey(summary.fromFacet)),
+          to: t(facetBadgeLabelKey(summary.toFacet)),
+        })}
+      </p>
+      {summary.effects.map(({ headingKey, settings }) => (
+        <div key={headingKey}>
+          <p>{t(headingKey)}</p>
+          <ul className="list-disc pl-5">
+            {settings.map(({ setting, labelKey, label }) => (
+              <li key={setting}>{labelKey ? t(labelKey) : label}</li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      {summary.sampled ? (
+        <p className="text-xs">{t("move.facetConversionSampled")}</p>
+      ) : null}
     </div>
   );
 }

@@ -13147,6 +13147,16 @@ const en: LocaleDictionary = {
   "move.changeDestination": "Change destination",
   "move.manualMappingChanged":
     "Catalog locations changed. Review the updated folders before clicking Next again.",
+  "move.facetConversion":
+    "This move changes the media type from {{from}} to {{to}}. File names stay the same.",
+  "move.facetConversionSampled":
+    "Only a sample of the titles was checked, so other settings may be affected too.",
+  "move.facetSettingsChange": "Settings that work differently afterwards:",
+  "move.facetSettingsUnused": "Settings that are kept but no longer used:",
+  "move.facetSettingsRemoved": "Values that are removed:",
+  "move.facetSettingMalScore": "MyAnimeList score",
+  "move.facetSettingAnimeType": "Anime type",
+  "move.facetSettingAnimeStatus": "Anime status",
   "move.manualStructure":
     "Use the destination folders below, preserving filenames and relative directories. Next updates the catalog and trusts that you moved the files; Scryer will not check or change them.",
   "move.manualSource": "Current folder",

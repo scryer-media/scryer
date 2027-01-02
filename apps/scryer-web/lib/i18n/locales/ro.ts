@@ -13664,6 +13664,16 @@ const ro: LocaleDictionary = {
   "move.changeDestination": "Schimbă destinația",
   "move.manualMappingChanged":
     "Locațiile din catalog s-au schimbat. Verificați folderele actualizate înainte de a apăsa din nou „Înainte”.",
+  "move.facetConversion":
+    "Această mutare schimbă tipul media din {{from}} în {{to}}. Numele fișierelor rămân aceleași.",
+  "move.facetConversionSampled":
+    "A fost verificat doar un eșantion de titluri, deci pot fi afectate și alte setări.",
+  "move.facetSettingsChange": "Setări care vor funcționa diferit după mutare:",
+  "move.facetSettingsUnused": "Setări păstrate, dar care nu mai sunt folosite:",
+  "move.facetSettingsRemoved": "Valori care sunt eliminate:",
+  "move.facetSettingMalScore": "Scor MyAnimeList",
+  "move.facetSettingAnimeType": "Tipul anime-ului",
+  "move.facetSettingAnimeStatus": "Starea anime-ului",
   "move.manualStructure":
     "Folosiți folderele de destinație de mai jos, păstrând numele fișierelor și directoarele relative. „Înainte” actualizează catalogul și are încredere că ați mutat fișierele; Scryer nu le va verifica și nu le va modifica.",
   "move.manualSource": "Folderul actual",

@@ -13428,6 +13428,17 @@ const uk: LocaleDictionary = {
   "move.changeDestination": "Змінити місце призначення",
   "move.manualMappingChanged":
     "Розташування в каталозі змінилися. Перегляньте оновлені папки, перш ніж знову натиснути «Далі».",
+  "move.facetConversion":
+    "Це переміщення змінює тип медіа: {{from}} → {{to}}. Назви файлів не змінюються.",
+  "move.facetConversionSampled":
+    "Перевірено лише частину тайтлів, тому можуть змінитися й інші налаштування.",
+  "move.facetSettingsChange": "Налаштування, які надалі працюватимуть інакше:",
+  "move.facetSettingsUnused":
+    "Налаштування, які зберігаються, але більше не використовуються:",
+  "move.facetSettingsRemoved": "Значення, які буде вилучено:",
+  "move.facetSettingMalScore": "Оцінка MyAnimeList",
+  "move.facetSettingAnimeType": "Тип аніме",
+  "move.facetSettingAnimeStatus": "Статус аніме",
   "move.manualStructure":
     "Використовуйте цільові папки нижче, зберігаючи назви файлів і відносні каталоги. «Далі» оновлює каталог і довіряє, що ви перемістили файли; Scryer не перевірятиме й не змінюватиме їх.",
   "move.manualSource": "Поточна папка",
