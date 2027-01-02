@@ -13371,6 +13371,8 @@ const uk: LocaleDictionary = {
   "move.kindLibraryHeading": "Перемістити до іншої бібліотеки",
   "move.noOtherRoots":
     "Ця бібліотека не має іншої кореневої папки для переміщення. Додайте її до бібліотеки або перемістіть тайтл до іншої бібліотеки.",
+  "move.noOtherLibraries":
+    "Ви не керуєте іншою бібліотекою, яка може прийняти цей тайтл.",
   "move.back": "Назад",
   "move.next": "Далі",
   "move.destinationNoSelection": "Тайтлів не вибрано.",

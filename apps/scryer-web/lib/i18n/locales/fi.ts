@@ -13309,6 +13309,8 @@ const fi: LocaleDictionary = {
   "move.kindLibraryHeading": "Siirrä toiseen kirjastoon",
   "move.noOtherRoots":
     "Tässä kirjastossa ei ole toista juurikansiota, johon siirtää. Lisää sellainen kirjastoon tai siirrä nimike toiseen kirjastoon.",
+  "move.noOtherLibraries":
+    "Et hallitse muita kirjastoja, joihin tämän nimikkeen voi siirtää.",
   "move.back": "Takaisin",
   "move.next": "Seuraava",
   "move.destinationNoSelection": "Nimikkeitä ei ole valittu.",

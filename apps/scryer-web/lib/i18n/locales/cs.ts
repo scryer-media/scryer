@@ -10590,6 +10590,8 @@ const cs: LocaleDictionary = {
   "move.kindLibraryHeading": "Přesunout do jiné knihovny",
   "move.noOtherRoots":
     "Tato knihovna nemá žádnou jinou kořenovou složku, kam přesunout. Přidejte ji do knihovny, nebo přesuňte titul do jiné knihovny.",
+  "move.noOtherLibraries":
+    "Nespravujete žádnou jinou knihovnu, která by mohla tento titul převzít.",
   "move.back": "Zpět",
   "move.next": "Další",
   "move.destinationNoSelection": "Nejsou vybrány žádné tituly.",

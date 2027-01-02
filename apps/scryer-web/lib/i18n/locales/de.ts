@@ -11988,6 +11988,8 @@ const de: LocaleDictionary = {
   "move.kindLibraryHeading": "In eine andere Bibliothek verschieben",
   "move.noOtherRoots":
     "Diese Bibliothek hat keinen weiteren Stammordner als Ziel. Füge der Bibliothek einen hinzu oder verschiebe den Titel in eine andere Bibliothek.",
+  "move.noOtherLibraries":
+    "Du verwaltest keine andere Bibliothek, die diesen Titel aufnehmen kann.",
   "move.back": "Zurück",
   "move.next": "Weiter",
   "move.destinationNoSelection": "Es sind keine Titel ausgewählt.",

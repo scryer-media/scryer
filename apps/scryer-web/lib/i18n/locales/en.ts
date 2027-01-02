@@ -13093,6 +13093,8 @@ const en: LocaleDictionary = {
   "move.kindLibraryHeading": "Move to another library",
   "move.noOtherRoots":
     "This library has no other root folder to move to. Add one to the library, or move the title to another library.",
+  "move.noOtherLibraries":
+    "You manage no other library that can take this title.",
   "move.back": "Back",
   "move.next": "Next",
   "move.destinationNoSelection": "No titles are selected.",

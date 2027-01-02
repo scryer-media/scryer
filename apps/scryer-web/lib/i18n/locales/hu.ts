@@ -13368,6 +13368,8 @@ const hu: LocaleDictionary = {
   "move.kindLibraryHeading": "Áthelyezés másik könyvtárba",
   "move.noOtherRoots":
     "Ennek a könyvtárnak nincs másik gyökérmappája, ahová áthelyezhetné. Adjon hozzá egyet a könyvtárhoz, vagy helyezze át a címet egy másik könyvtárba.",
+  "move.noOtherLibraries":
+    "Nem kezel másik könyvtárat, amely befogadhatná ezt a címet.",
   "move.back": "Vissza",
   "move.next": "Tovább",
   "move.destinationNoSelection": "Nincs kijelölt cím.",

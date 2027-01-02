@@ -11996,6 +11996,8 @@ const it: LocaleDictionary = {
   "move.kindLibraryHeading": "Sposta in un'altra libreria",
   "move.noOtherRoots":
     "Questa libreria non ha altre cartelle radice in cui spostare. Aggiungine una alla libreria oppure sposta il titolo in un'altra libreria.",
+  "move.noOtherLibraries":
+    "Non gestisci altre librerie che possano accogliere questo titolo.",
   "move.back": "Indietro",
   "move.next": "Avanti",
   "move.destinationNoSelection": "Nessun titolo selezionato.",

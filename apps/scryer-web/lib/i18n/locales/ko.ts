@@ -11568,6 +11568,8 @@ const ko: LocaleDictionary = {
   "move.kindLibraryHeading": "다른 라이브러리로 이동",
   "move.noOtherRoots":
     "이 라이브러리에는 옮길 다른 루트 폴더가 없습니다. 라이브러리에 루트를 추가하거나 타이틀을 다른 라이브러리로 옮기세요.",
+  "move.noOtherLibraries":
+    "이 타이틀을 받을 수 있는, 관리 중인 다른 라이브러리가 없습니다.",
   "move.back": "뒤로",
   "move.next": "다음",
   "move.destinationNoSelection": "선택된 타이틀이 없습니다.",

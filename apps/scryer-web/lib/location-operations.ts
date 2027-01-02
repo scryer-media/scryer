@@ -8,6 +8,9 @@
  * Activity panel; this file stays testable with `node --test`.
  */
 
+import { facetAcceptsTitle } from "./facets/registry.ts";
+import type { Facet } from "@/lib/types/titles";
+
 /** GraphQL `Long` arrives as a number or a string depending on magnitude. */
 export type LongValue = number | string;
 
@@ -1711,12 +1714,28 @@ export function eligibleSameLibraryRoots<T extends { id: string }>(
   return roots.filter((root) => !occupied.has(root.id));
 }
 
-/** Libraries a cross-library move may land in: every one but the source. */
-export function crossLibraryDestinations<T extends { id: string }>(
+/**
+ * Libraries a cross-library move may land in: every one but the source whose
+ * facet can take the source's titles and is not hidden from this user. Series
+ * and anime libraries take each other's titles; movie libraries take only
+ * movies.
+ */
+export function crossLibraryDestinations<
+  T extends { id: string; facet: Facet },
+>(
   libraries: readonly T[],
   sourceLibraryId: string | null,
+  isFacetVisible: (facet: Facet) => boolean,
 ): T[] {
-  return libraries.filter((library) => library.id !== sourceLibraryId);
+  const sourceFacet = libraries.find(
+    (library) => library.id === sourceLibraryId,
+  )?.facet;
+  return libraries.filter(
+    (library) =>
+      library.id !== sourceLibraryId &&
+      isFacetVisible(library.facet) &&
+      (!sourceFacet || facetAcceptsTitle(sourceFacet, library.facet)),
+  );
 }
 
 /**

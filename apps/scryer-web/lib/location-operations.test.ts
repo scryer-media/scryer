@@ -1733,17 +1733,50 @@ test("a same-library move never offers a root the selection already sits on", ()
 });
 
 test("a cross-library move never offers the source library", () => {
-  const libraries = [{ id: "lib-1" }, { id: "lib-2" }];
+  const libraries = [
+    { id: "lib-1", facet: "SERIES" },
+    { id: "lib-2", facet: "SERIES" },
+  ] as const;
+  const everyFacet = () => true;
 
   assert.deepEqual(
-    crossLibraryDestinations(libraries, "lib-1").map((library) => library.id),
+    crossLibraryDestinations(libraries, "lib-1", everyFacet).map(
+      (library) => library.id,
+    ),
     ["lib-2"],
   );
   // No single source library (a mixed selection) rules nothing out here; the
   // destination control's own disabled reason is what refuses that case.
   assert.deepEqual(
-    crossLibraryDestinations(libraries, null).map((library) => library.id),
+    crossLibraryDestinations(libraries, null, everyFacet).map(
+      (library) => library.id,
+    ),
     ["lib-1", "lib-2"],
+  );
+});
+
+test("series and anime libraries take each other's titles; movies stay with movies", () => {
+  const libraries = [
+    { id: "movies", facet: "MOVIE" },
+    { id: "movies-2", facet: "MOVIE" },
+    { id: "series", facet: "SERIES" },
+    { id: "anime", facet: "ANIME" },
+  ] as const;
+  const from = (
+    sourceLibraryId: string,
+    isVisible: (facet: string) => boolean = () => true,
+  ) =>
+    crossLibraryDestinations(libraries, sourceLibraryId, isVisible).map(
+      (library) => library.id,
+    );
+
+  assert.deepEqual(from("series"), ["anime"]);
+  assert.deepEqual(from("anime"), ["series"]);
+  assert.deepEqual(from("movies"), ["movies-2"]);
+  // A hidden or disabled facet is not offered as a destination.
+  assert.deepEqual(
+    from("series", (facet) => facet !== "ANIME"),
+    [],
   );
 });
 

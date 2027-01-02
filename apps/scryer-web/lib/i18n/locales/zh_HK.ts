@@ -9590,6 +9590,7 @@ const zh_HK: LocaleDictionary = {
   "move.kindLibraryHeading": "移動到另一個庫",
   "move.noOtherRoots":
     "當前庫沒有其他可作為目標的根目錄。請為該庫添加根目錄，或把該標題移動到另一個庫。",
+  "move.noOtherLibraries": "你沒有管理其他可接收此標題的庫。",
   "move.back": "返回",
   "move.next": "下一步",
   "move.destinationNoSelection": "未選擇任何標題。",

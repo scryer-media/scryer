@@ -13607,6 +13607,8 @@ const ro: LocaleDictionary = {
   "move.kindLibraryHeading": "Mută în altă bibliotecă",
   "move.noOtherRoots":
     "Această bibliotecă nu are alt folder rădăcină în care să se mute. Adăugați unul în bibliotecă sau mutați titlul în altă bibliotecă.",
+  "move.noOtherLibraries":
+    "Nu administrați nicio altă bibliotecă ce poate primi acest titlu.",
   "move.back": "Înapoi",
   "move.next": "Înainte",
   "move.destinationNoSelection": "Nu este selectat niciun titlu.",

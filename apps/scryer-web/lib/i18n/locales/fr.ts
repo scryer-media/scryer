@@ -12092,6 +12092,8 @@ const fr: LocaleDictionary = {
   "move.kindLibraryHeading": "Déplacer vers une autre bibliothèque",
   "move.noOtherRoots":
     "Cette bibliothèque n'a aucun autre dossier racine vers lequel déplacer. Ajoutez-en un à la bibliothèque ou déplacez le titre vers une autre bibliothèque.",
+  "move.noOtherLibraries":
+    "Vous ne gérez aucune autre bibliothèque pouvant recevoir ce titre.",
   "move.back": "Retour",
   "move.next": "Suivant",
   "move.destinationNoSelection": "Aucun titre sélectionné.",

@@ -13612,6 +13612,8 @@ const nl: LocaleDictionary = {
   "move.kindLibraryHeading": "Naar een andere bibliotheek verplaatsen",
   "move.noOtherRoots":
     "Deze bibliotheek heeft geen andere hoofdmap om naartoe te verplaatsen. Voeg er een toe aan de bibliotheek, of verplaats de titel naar een andere bibliotheek.",
+  "move.noOtherLibraries":
+    "Je beheert geen andere bibliotheek die deze titel kan opnemen.",
   "move.back": "Terug",
   "move.next": "Volgende",
   "move.destinationNoSelection": "Er zijn geen titels geselecteerd.",

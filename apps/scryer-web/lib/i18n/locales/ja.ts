@@ -11867,6 +11867,8 @@ const ja: LocaleDictionary = {
   "move.kindLibraryHeading": "別のライブラリへ移動",
   "move.noOtherRoots":
     "このライブラリには移動先となる別のルートフォルダがありません。ライブラリにルートを追加するか、別のライブラリへ移動してください。",
+  "move.noOtherLibraries":
+    "このタイトルを受け入れられる、管理できる別のライブラリがありません。",
   "move.back": "戻る",
   "move.next": "次へ",
   "move.destinationNoSelection": "タイトルが選択されていません。",

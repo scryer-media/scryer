@@ -13132,6 +13132,8 @@ const tr: LocaleDictionary = {
   "move.kindLibraryHeading": "Başka bir kitaplığa taşı",
   "move.noOtherRoots":
     "Bu kitaplığın taşınabilecek başka kök klasörü yok. Kitaplığa bir tane ekleyin veya yapımı başka bir kitaplığa taşıyın.",
+  "move.noOtherLibraries":
+    "Bu yapımı alabilecek, yönettiğiniz başka bir kitaplık yok.",
   "move.back": "Geri",
   "move.next": "İleri",
   "move.destinationNoSelection": "Seçili yapım yok.",

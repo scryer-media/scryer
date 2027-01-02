@@ -13469,6 +13469,8 @@ const pl: LocaleDictionary = {
   "move.kindLibraryHeading": "Przenieś do innej biblioteki",
   "move.noOtherRoots":
     "Ta biblioteka nie ma innego folderu głównego, do którego można przenieść. Dodaj go do biblioteki lub przenieś tytuł do innej biblioteki.",
+  "move.noOtherLibraries":
+    "Nie zarządzasz żadną inną biblioteką, która może przyjąć ten tytuł.",
   "move.back": "Wstecz",
   "move.next": "Dalej",
   "move.destinationNoSelection": "Nie zaznaczono żadnych tytułów.",

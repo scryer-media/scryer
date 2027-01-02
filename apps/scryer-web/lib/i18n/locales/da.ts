@@ -13345,6 +13345,8 @@ const da: LocaleDictionary = {
   "move.kindLibraryHeading": "Flyt til et andet bibliotek",
   "move.noOtherRoots":
     "Dette bibliotek har ingen anden rodmappe at flytte til. Føj en til biblioteket, eller flyt titlen til et andet bibliotek.",
+  "move.noOtherLibraries":
+    "Du administrerer ikke andre biblioteker, der kan modtage denne titel.",
   "move.back": "Tilbage",
   "move.next": "Næste",
   "move.destinationNoSelection": "Ingen titler er valgt.",

@@ -96,6 +96,13 @@ import type { LibraryRootRecord } from "@/lib/types/titles";
 import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { LoadingMark } from "@/components/common/loading-mark";
+import { useFacets } from "@/lib/facets/use-facets";
+import {
+  useMoveDestinationLibraries,
+  type MoveDestinationLibrary,
+} from "./use-move-destination-libraries";
+
+const NO_LIBRARIES: MoveDestinationLibrary[] = [];
 
 /** A title the move workflow was opened for. */
 export type MoveTitleRef = {
@@ -107,18 +114,12 @@ export type MoveTitleRef = {
   rootFolderPath?: string | null;
 };
 
-/** A library the destination controls may offer. */
-export type MoveDestinationLibrary = {
-  id: string;
-  name: string;
-  roots: LibraryRootRecord[];
-};
-
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   titles: MoveTitleRef[];
-  libraries: MoveDestinationLibrary[];
+  /** Libraries the caller already read; left out, the dialog reads them. */
+  libraries?: MoveDestinationLibrary[];
   /** Root the destination control opens on, when the caller already picked one. */
   initialRootId?: string | null;
   /** Fires with the accepted operation id after a successful confirm. */
@@ -143,12 +144,17 @@ export function MoveTitlesDialog({
   open,
   onOpenChange,
   titles,
-  libraries,
+  libraries: suppliedLibraries,
   initialRootId,
   onStarted,
 }: Props) {
   const client = useClient();
   const t = useTranslate();
+  const { isVisible } = useFacets();
+  const loadsLibraries = suppliedLibraries === undefined;
+  const loaded = useMoveDestinationLibraries(open && loadsLibraries);
+  const libraries = suppliedLibraries ?? loaded.libraries ?? NO_LIBRARIES;
+  const librariesPending = loadsLibraries && loaded.libraries === null;
 
   const sourceLibraryIds = React.useMemo(
     () => Array.from(new Set(titles.map((title) => title.libraryId))),
@@ -234,8 +240,8 @@ export function MoveTitlesDialog({
     [libraryById, soleSourceLibraryId, titles],
   );
   const otherLibraries = React.useMemo(
-    () => crossLibraryDestinations(libraries, soleSourceLibraryId),
-    [libraries, soleSourceLibraryId],
+    () => crossLibraryDestinations(libraries, soleSourceLibraryId, isVisible),
+    [isVisible, libraries, soleSourceLibraryId],
   );
   const rootPathById = React.useMemo(() => {
     const paths = new Map<string, string>();
@@ -637,6 +643,29 @@ export function MoveTitlesDialog({
             idPrefix="move-titles"
             heading={t("move.startedHeading")}
           />
+        ) : librariesPending ? (
+          <div
+            id="move-titles-libraries-pending"
+            className="flex min-h-48 flex-col items-center justify-center gap-4"
+          >
+            {loaded.error ? (
+              <>
+                <LocationOperationErrorNotice
+                  id="move-titles-libraries-error"
+                  message={userFacingGraphQlErrorMessage(
+                    loaded.error,
+                    t("status.failedToLoad"),
+                    t,
+                  )}
+                />
+                <Button variant="outline" onClick={loaded.reload}>
+                  {t("label.retry")}
+                </Button>
+              </>
+            ) : (
+              <LoadingMark size="full" className="h-9 w-9 text-primary" />
+            )}
+          </div>
         ) : step === "kind" ? (
           <div className="grid grid-cols-1 min-h-48 content-center gap-3 sm:grid-cols-2">
             <Button
@@ -671,6 +700,7 @@ export function MoveTitlesDialog({
               variant="outline"
               className="h-auto flex-col gap-3 whitespace-normal p-6 text-base has-[>svg]:px-6"
               id="move-titles-kind-library"
+              disabled={otherLibraries.length === 0}
               onClick={() => chooseKindAndAdvance("library")}
             >
               <Library
@@ -678,6 +708,14 @@ export function MoveTitlesDialog({
                 className="size-10 text-[var(--scry-muted2)]"
               />
               {t("move.kindLibraryHeading")}
+              {otherLibraries.length === 0 ? (
+                <span
+                  id="move-titles-no-other-libraries"
+                  className="text-xs text-[var(--scry-warning-text)]"
+                >
+                  {t("move.noOtherLibraries")}
+                </span>
+              ) : null}
             </Button>
           </div>
         ) : step === "destination" ? (

@@ -12050,6 +12050,8 @@ const es: LocaleDictionary = {
   "move.kindLibraryHeading": "Mover a otra biblioteca",
   "move.noOtherRoots":
     "Esta biblioteca no tiene otra carpeta raíz a la que mover. Añade una a la biblioteca o mueve el título a otra biblioteca.",
+  "move.noOtherLibraries":
+    "No administras ninguna otra biblioteca que pueda recibir este título.",
   "move.back": "Atrás",
   "move.next": "Siguiente",
   "move.destinationNoSelection": "No hay títulos seleccionados.",

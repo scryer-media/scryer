@@ -10577,6 +10577,7 @@ const zh_CN: LocaleDictionary = {
   "move.kindLibraryHeading": "移动到另一个库",
   "move.noOtherRoots":
     "当前库没有其他可作为目标的根目录。请为该库添加根目录，或把该标题移动到另一个库。",
+  "move.noOtherLibraries": "你没有管理其他可接收此标题的库。",
   "move.back": "返回",
   "move.next": "下一步",
   "move.destinationNoSelection": "未选择任何标题。",

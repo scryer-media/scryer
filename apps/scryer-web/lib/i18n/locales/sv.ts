@@ -13382,6 +13382,8 @@ const sv: LocaleDictionary = {
   "move.kindLibraryHeading": "Flytta till ett annat bibliotek",
   "move.noOtherRoots":
     "Biblioteket har ingen annan rotmapp att flytta till. Lägg till en i biblioteket eller flytta titeln till ett annat bibliotek.",
+  "move.noOtherLibraries":
+    "Du hanterar inget annat bibliotek som kan ta emot den här titeln.",
   "move.back": "Tillbaka",
   "move.next": "Nästa",
   "move.destinationNoSelection": "Inga titlar är markerade.",
