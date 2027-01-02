@@ -12436,8 +12436,6 @@ const ru: LocaleDictionary = {
   "profile.apiKeyMfaTitle": "Подтвердите личность для создания ключа API",
   "profile.apiKeyMfaDescription":
     "Введите код из приложения-аутентификатора или код восстановления, чтобы продолжить создание ключа API.",
-  "profile.apiKeyMfaCode":
-    "Код из приложения-аутентификатора или код восстановления",
   "settings.indexerClients": "Управление клиентами",
   "indexerClients.endpoints": "Конечные точки",
   "indexerClients.existing": "Клиенты индексаторов",
@@ -14561,7 +14559,6 @@ const ru: LocaleDictionary = {
     "При удалении приложения немедленно отзываются все выданные ему разрешения и токены OAuth. Это действие нельзя отменить.",
   "uiAttr.Copy_OAuth_client_ID": "Скопировать ID клиента OAuth",
   "uiAttr.Current_password": "Текущий пароль",
-  "uiAttr.TOTP_or_recovery_code": "TOTP или код восстановления",
   "uiAttr.Restrict_API_keys_to_system_settings_users":
     "Разрешать API-ключи только пользователям с доступом к системным настройкам",
   "uiAttr.Require_MFA_for_Emby_login": "Требовать MFA при входе через Emby",
@@ -14576,8 +14573,6 @@ const ru: LocaleDictionary = {
   "uiAttr.Select_a_server": "Выберите сервер",
   "uiAttr.Preparing_authorization": "Подготовка авторизации",
   "uiAttr.Granted_scopes": "Предоставленные права доступа",
-  "uiAttr.Authenticator_or_recovery_code":
-    "Код приложения-аутентификатора или код восстановления",
   "uiAttr.Enter_a_code_from_your_authenticator_app_or_a_recovery_code":
     "Введите код из приложения-аутентификатора или код восстановления.",
   "catalog.summary.movie": "{{formattedCount}} фильм",

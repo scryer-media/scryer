@@ -22,6 +22,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   accountSecurityPasswordVerifyMutation,
   deleteMyPasskeyMutation,
@@ -2129,15 +2130,26 @@ export function SettingsProfileContainer({ userId, username }: Props) {
           ) : null}
           {securityReauthenticationMethod === "totp" && totpStatus?.enabled ? (
             <>
-              <Input
-                value={securityReauthenticationCode}
-                onChange={(event) =>
-                  setSecurityReauthenticationCode(event.target.value)
-                }
-                autoComplete="one-time-code"
-                placeholder={t("uiAttr.TOTP_or_recovery_code")}
-                disabled={securityReauthenticationBusy}
-              />
+              {/* The label keeps Bitwarden from reading the recovery wording
+                  above; see TotpCodeForm. */}
+              <div>
+                <Label
+                  htmlFor="settings-profile-reauth-totp-code"
+                  className="sr-only"
+                >
+                  {t("auth.totpCode")}
+                </Label>
+                <Input
+                  id="settings-profile-reauth-totp-code"
+                  value={securityReauthenticationCode}
+                  onChange={(event) =>
+                    setSecurityReauthenticationCode(event.target.value)
+                  }
+                  autoComplete="one-time-code"
+                  placeholder={t("auth.totpCode")}
+                  disabled={securityReauthenticationBusy}
+                />
+              </div>
               <Button
                 type="button"
                 onClick={handleTotpSecurityReauthentication}

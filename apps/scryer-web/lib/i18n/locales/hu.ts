@@ -5599,7 +5599,6 @@ const hu: LocaleDictionary = {
   "profile.apiKeyMfaTitle": "Ellenőrzés API-kulcs létrehozásához",
   "profile.apiKeyMfaDescription":
     "Az API-kulcs létrehozásának folytatásához adjon meg hitelesítő- vagy helyreállítási kódot.",
-  "profile.apiKeyMfaCode": "Hitelesítő- vagy helyreállítási kód",
   "settings.mfaStepUpDescription":
     "A konfigurációs beállítások megtekintése vagy módosítása előtt adjon meg egy hitelesítőkódot.",
   "settings.mfaStepUpSubmit": "Folytatás",
@@ -15152,7 +15151,6 @@ const hu: LocaleDictionary = {
     "Az alkalmazás törlése azonnal visszavonja a meglévő OAuth-engedélyeit és tokenjeit. Ez nem vonható vissza.",
   "uiAttr.Copy_OAuth_client_ID": "OAuth-kliensazonosító másolása",
   "uiAttr.Current_password": "Jelenlegi jelszó",
-  "uiAttr.TOTP_or_recovery_code": "TOTP- vagy helyreállítási kód",
   "uiAttr.Restrict_API_keys_to_system_settings_users":
     "API-kulcsok korlátozása a rendszerbeállításokhoz hozzáférő felhasználókra",
   "uiAttr.Require_MFA_for_Emby_login":
@@ -15167,7 +15165,6 @@ const hu: LocaleDictionary = {
   "uiAttr.Select_a_server": "Válasszon szervert",
   "uiAttr.Preparing_authorization": "Engedélyezés előkészítése",
   "uiAttr.Granted_scopes": "Megadott hatókörök",
-  "uiAttr.Authenticator_or_recovery_code": "Hitelesítő vagy helyreállítási kód",
   "uiAttr.Enter_a_code_from_your_authenticator_app_or_a_recovery_code":
     "Adjon meg egy kódot a hitelesítő alkalmazásából, vagy egy helyreállítási kódot.",
   "catalog.summary.movie": "{{formattedCount}} cím",

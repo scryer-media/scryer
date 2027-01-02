@@ -1186,7 +1186,7 @@ export default function LoginPage() {
               inputId="login-verification-totp-code"
               submitId="login-verification-totp-submit"
               code={verificationTotpCode}
-              title={t("uiAttr.Authenticator_or_recovery_code")}
+              title={t("auth.totpCode")}
               description={t(
                 "uiAttr.Enter_a_code_from_your_authenticator_app_or_a_recovery_code",
               )}

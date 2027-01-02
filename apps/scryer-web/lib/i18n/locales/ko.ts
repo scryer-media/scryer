@@ -5187,7 +5187,6 @@ const ko: LocaleDictionary = {
   "profile.apiKeyMfaTitle": "API 키를 만들려면 인증하세요",
   "profile.apiKeyMfaDescription":
     "API 키 생성을 계속하려면 인증 앱 코드나 복구 코드를 입력하세요.",
-  "profile.apiKeyMfaCode": "인증 앱 코드 또는 복구 코드",
   "settings.mfaStepUpDescription":
     "구성 설정을 보거나 변경하기 전에 인증 앱 코드를 입력하세요.",
   "settings.mfaStepUpSubmit": "계속",
@@ -14377,7 +14376,6 @@ const ko: LocaleDictionary = {
     "이 애플리케이션을 삭제하면 기존 OAuth 권한 부여와 토큰이 즉시 폐기됩니다. 이 작업은 되돌릴 수 없습니다.",
   "uiAttr.Copy_OAuth_client_ID": "OAuth 클라이언트 ID 복사",
   "uiAttr.Current_password": "현재 비밀번호",
-  "uiAttr.TOTP_or_recovery_code": "TOTP 또는 복구 코드",
   "uiAttr.Restrict_API_keys_to_system_settings_users":
     "API 키를 시스템 설정 권한 사용자로 제한",
   "uiAttr.Require_MFA_for_Emby_login": "Emby 로그인에 MFA 필요",
@@ -14391,7 +14389,6 @@ const ko: LocaleDictionary = {
   "uiAttr.Select_a_server": "서버 선택",
   "uiAttr.Preparing_authorization": "승인 준비 중",
   "uiAttr.Granted_scopes": "부여된 범위",
-  "uiAttr.Authenticator_or_recovery_code": "인증 앱 또는 복구 코드",
   "uiAttr.Enter_a_code_from_your_authenticator_app_or_a_recovery_code":
     "인증 앱의 코드 또는 복구 코드를 입력하세요.",
   "catalog.summary.movie": "타이틀 {{formattedCount}}개",

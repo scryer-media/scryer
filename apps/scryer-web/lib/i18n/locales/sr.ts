@@ -5576,7 +5576,6 @@ const sr: LocaleDictionary = {
   "profile.apiKeyMfaTitle": "Потврдите за прављење API кључа",
   "profile.apiKeyMfaDescription":
     "Унесите код из апликације за аутентификацију или код за опоравак да бисте наставили прављење API кључа.",
-  "profile.apiKeyMfaCode": "Код за аутентификацију или опоравак",
   "settings.mfaStepUpDescription":
     "Унесите код из апликације за аутентификацију пре прегледа или промене подешавања конфигурације.",
   "settings.mfaStepUpSubmit": "Настави",
@@ -15155,7 +15154,6 @@ const sr: LocaleDictionary = {
     "Брисање ове апликације одмах опозива њена постојећа OAuth одобрења и токене. Ово не може да се поништи.",
   "uiAttr.Copy_OAuth_client_ID": "Копирај OAuth ID клијента",
   "uiAttr.Current_password": "Тренутна лозинка",
-  "uiAttr.TOTP_or_recovery_code": "TOTP или код за опоравак",
   "uiAttr.Restrict_API_keys_to_system_settings_users":
     "Ограничи API кључеве на кориснике са системским подешавањима",
   "uiAttr.Require_MFA_for_Emby_login": "Захтевај MFA за Emby пријаву",
@@ -15169,7 +15167,6 @@ const sr: LocaleDictionary = {
   "uiAttr.Select_a_server": "Изаберите сервер",
   "uiAttr.Preparing_authorization": "Припрема ауторизације",
   "uiAttr.Granted_scopes": "Одобрени опсези",
-  "uiAttr.Authenticator_or_recovery_code": "Аутентификатор или код за опоравак",
   "uiAttr.Enter_a_code_from_your_authenticator_app_or_a_recovery_code":
     "Унесите код из апликације за аутентификацију или код за опоравак.",
   "catalog.summary.movie": "{{formattedCount}} наслов",

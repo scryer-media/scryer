@@ -5669,7 +5669,6 @@ const el: LocaleDictionary = {
   "profile.apiKeyMfaTitle": "Επαλήθευση για δημιουργία κλειδιού API",
   "profile.apiKeyMfaDescription":
     "Εισαγάγετε κωδικό εφαρμογής ελέγχου ταυτότητας ή κωδικό ανάκτησης για να συνεχίσετε τη δημιουργία του κλειδιού API.",
-  "profile.apiKeyMfaCode": "Κωδικός εφαρμογής ελέγχου ταυτότητας ή ανάκτησης",
   "settings.mfaStepUpDescription":
     "Εισαγάγετε κωδικό εφαρμογής ελέγχου ταυτότητας πριν δείτε ή αλλάξετε ρυθμίσεις διαμόρφωσης.",
   "settings.mfaStepUpSubmit": "Συνέχεια",
@@ -15474,7 +15473,6 @@ const el: LocaleDictionary = {
     "Η διαγραφή αυτής της εφαρμογής ανακαλεί αμέσως τις υπάρχουσες παραχωρήσεις OAuth και τα tokens της. Δεν μπορεί να αναιρεθεί.",
   "uiAttr.Copy_OAuth_client_ID": "Αντιγραφή αναγνωριστικού πελάτη OAuth",
   "uiAttr.Current_password": "Τρέχων κωδικός πρόσβασης",
-  "uiAttr.TOTP_or_recovery_code": "TOTP ή κωδικός ανάκτησης",
   "uiAttr.Restrict_API_keys_to_system_settings_users":
     "Περιορισμός κλειδιών API σε χρήστες ρυθμίσεων συστήματος",
   "uiAttr.Require_MFA_for_Emby_login": "Απαίτηση MFA για σύνδεση με Emby",
@@ -15489,8 +15487,6 @@ const el: LocaleDictionary = {
   "uiAttr.Select_a_server": "Επιλέξτε διακομιστή",
   "uiAttr.Preparing_authorization": "Προετοιμασία εξουσιοδότησης",
   "uiAttr.Granted_scopes": "Παραχωρημένα εύρη",
-  "uiAttr.Authenticator_or_recovery_code":
-    "Κωδικός εφαρμογής ελέγχου ταυτότητας ή κωδικός ανάκτησης",
   "uiAttr.Enter_a_code_from_your_authenticator_app_or_a_recovery_code":
     "Εισαγάγετε έναν κωδικό από την εφαρμογή ελέγχου ταυτότητας ή έναν κωδικό ανάκτησης.",
   "catalog.summary.movie": "{{formattedCount}} τίτλος",

@@ -5560,7 +5560,6 @@ const da: LocaleDictionary = {
   "profile.apiKeyMfaTitle": "Bekræft for at oprette en API-nøgle",
   "profile.apiKeyMfaDescription":
     "Angiv en kode fra godkendelsesappen eller en gendannelseskode for at fortsætte med at oprette din API-nøgle.",
-  "profile.apiKeyMfaCode": "Kode fra godkendelsesapp eller gendannelseskode",
   "settings.mfaStepUpDescription":
     "Angiv en kode fra godkendelsesappen, før du ser eller ændrer konfigurationsindstillinger.",
   "settings.mfaStepUpSubmit": "Fortsæt",
@@ -15125,7 +15124,6 @@ const da: LocaleDictionary = {
     "Sletning af denne applikation tilbagekalder straks dens eksisterende OAuth-tilladelser og tokens. Dette kan ikke fortrydes.",
   "uiAttr.Copy_OAuth_client_ID": "Kopiér OAuth-klient-id",
   "uiAttr.Current_password": "Nuværende adgangskode",
-  "uiAttr.TOTP_or_recovery_code": "TOTP eller gendannelseskode",
   "uiAttr.Restrict_API_keys_to_system_settings_users":
     "Begræns API-nøgler til brugere med systemindstillinger",
   "uiAttr.Require_MFA_for_Emby_login": "Kræv MFA for Emby-login",
@@ -15139,8 +15137,6 @@ const da: LocaleDictionary = {
   "uiAttr.Select_a_server": "Vælg en server",
   "uiAttr.Preparing_authorization": "Forbereder godkendelse",
   "uiAttr.Granted_scopes": "Tildelte omfang",
-  "uiAttr.Authenticator_or_recovery_code":
-    "Godkendelsesapp eller gendannelseskode",
   "uiAttr.Enter_a_code_from_your_authenticator_app_or_a_recovery_code":
     "Angiv en kode fra din godkendelsesapp eller en gendannelseskode.",
   "catalog.summary.movie": "{{formattedCount}} titel",

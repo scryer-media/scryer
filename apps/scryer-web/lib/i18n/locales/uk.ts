@@ -5582,7 +5582,6 @@ const uk: LocaleDictionary = {
   "profile.apiKeyMfaTitle": "Підтвердьте, щоб створити ключ API",
   "profile.apiKeyMfaDescription":
     "Введіть код автентифікатора або код відновлення, щоб продовжити створення ключа API.",
-  "profile.apiKeyMfaCode": "Код автентифікатора або відновлення",
   "settings.mfaStepUpDescription":
     "Введіть код автентифікатора, перш ніж переглядати чи змінювати параметри конфігурації.",
   "settings.mfaStepUpSubmit": "Продовжити",
@@ -15163,7 +15162,6 @@ const uk: LocaleDictionary = {
     "Видалення цього застосунку негайно відкликає його наявні дозволи й токени OAuth. Це неможливо скасувати.",
   "uiAttr.Copy_OAuth_client_ID": "Копіювати ID клієнта OAuth",
   "uiAttr.Current_password": "Поточний пароль",
-  "uiAttr.TOTP_or_recovery_code": "TOTP або код відновлення",
   "uiAttr.Restrict_API_keys_to_system_settings_users":
     "Обмежити API-ключі користувачами системних налаштувань",
   "uiAttr.Require_MFA_for_Emby_login": "Вимагати MFA для входу через Emby",
@@ -15177,8 +15175,6 @@ const uk: LocaleDictionary = {
   "uiAttr.Select_a_server": "Виберіть сервер",
   "uiAttr.Preparing_authorization": "Підготовка авторизації",
   "uiAttr.Granted_scopes": "Надані області доступу",
-  "uiAttr.Authenticator_or_recovery_code":
-    "Код автентифікатора або код відновлення",
   "uiAttr.Enter_a_code_from_your_authenticator_app_or_a_recovery_code":
     "Введіть код із застосунку-автентифікатора або код відновлення.",
   "catalog.summary.movie": "{{formattedCount}} тайтл",
