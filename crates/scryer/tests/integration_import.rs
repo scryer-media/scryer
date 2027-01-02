@@ -2056,7 +2056,7 @@ async fn a_manual_import_from_a_shared_folder_takes_exactly_the_picked_file() {
         .app
         .create_download_client_config(
             &user,
-            scryer_application::NewDownloadClientConfig {
+            scryer_domain::NewDownloadClientConfig {
                 name: "Primary NZBGet".to_string(),
                 client_type: "nzbget".to_string(),
                 config_json: "{}".to_string(),
